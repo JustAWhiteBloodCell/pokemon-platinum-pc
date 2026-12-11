@@ -1,4 +1,4 @@
-"""Command 81, stopping the music (game-scripts.md, Command 81), from the house state of script_commands.py: as the
+"""Command 81, stopping the music (script-commands/000-099.md, Command 81), from the house state of script_commands.py: as the
 test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands and a cry. The sequences playing are the
 bits of the word at [0x021CEB80] + 4 (script_sound.py); the music's bit is the one set as found, before 73 (the
 sounds 73 and the cry play take others). Checked, each from a fresh load:

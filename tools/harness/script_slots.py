@@ -1,5 +1,5 @@
-"""Command 754, which resets the special slot of save section 10 (game-scripts.md, Command 754), and commands 302 and
-303, whether a record of save section 14 is in use (game-scripts.md, Commands 302 and 303), from the house state of
+"""Command 754, which resets the special slot of save section 10 (script-commands/700-799.md, Command 754), and commands 302 and
+303, whether a record of save section 14 is in use (script-commands/300-399.md, Commands 302 and 303), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the sections are written as each case says and the test-bed
 script after 73 rewritten to the case's commands and a cry of 0x8004. Section n lies at the save (block 0 - 0x14) +
 0x14 + the word at save + 0x2002C + 16 x n.

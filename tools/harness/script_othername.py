@@ -1,4 +1,4 @@
-"""Command 207, the other character's name (game-scripts.md, Command 207), from the house state of
+"""Command 207, the other character's name (script-commands/200-299.md, Command 207), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the profile's gender byte (0x0227E230) is set and the test-bed script after 73
 is rewritten to `207 2`, a cry and 2. The routine that puts a string in a message buffer (PUT; the explainer's
 pointer) is watched: r1 is the buffer, r2 the string (a u16 length at +2, the codes from +8). The string is compared

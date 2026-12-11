@@ -1,4 +1,4 @@
-"""Commands 375 and 305-308 (game-scripts.md, Command 375 and Commands 305-308), from the house state of
+"""Commands 375 and 305-308 (script-commands/300-399.md, Command 375 and Commands 305-308), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands
 and a cry of 0x800C. 150 gives Turtwig (387) where a party is needed (script_gift.py). The error routine (0x02022974) is
 hooked. Save section 5 is read at block 0 + 0x1160 (RAM 0x0227F310): byte 0 flags, byte 1 the app count, byte 3 + N

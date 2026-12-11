@@ -1,4 +1,4 @@
-"""Whether 641 reads a traded Pokémon's contest values (game-scripts.md, Command 641; trade.md, the record): from the
+"""Whether 641 reads a traded Pokémon's contest values (script-commands/600-699.md, Command 641; trade.md, the record): from the
 house state as script_trade.py, the test-bed script after 73 is rewritten to `150 387 17 0 0x800C; 550 T; 553 0`,
 then `641 0 n 0x4000+n` for n 0-4 and `2`. The five variables are compared with trade record T's contest values
 (+0x24-0x34 of fld_trade.narc member T). Checked for each record T 0-3, each in its own process (one emulator a

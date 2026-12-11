@@ -135,7 +135,7 @@ struct SavedPhrase {
 	std::uint32_t greetings = 1U << 1, trendy = 0;
 	bool operator==(const SavedPhrase &) const = default;
 };
-// 757's number as the font's codes (game-scripts.md, Command 757): its decimal digits, after spaces or zeros up to its
+// 757's number as the font's codes (script-commands/700-799.md, Command 757): its decimal digits, after spaces or zeros up to its
 // count of digits. The script runner refuses more digits than the count.
 [[nodiscard]] std::vector<std::uint16_t> paddedDigits(const script::BufferNumber &number);
 // 811's event bits (script::Input::partyEventSlots): bit X when party member X is in `saved` (by personality) with bit
@@ -144,7 +144,7 @@ struct SavedPhrase {
 										   std::span<const formats::PartyMember> saved);
 // 559's count (script::Input::ribbonCount): how many of the 80 ribbons some party member that is not an egg holds,
 // by its entry in `saved` (by personality): bits 0-27 of section A + 0x1C, the u32 at B + 0x14 and bits 0-19 of
-// C + 0x18 (game-scripts.md, Command 559). A member not in the save holds none (O132).
+// C + 0x18 (script-commands/500-599.md, Command 559). A member not in the save holds none (O132).
 [[nodiscard]] std::uint8_t partyRibbonCount(std::span<const sim::battle::Battler> party,
 											std::span<const formats::PartyMember> saved);
 // 695's marks (script::Input::partyBadSlots): bit X when party member X is in `saved` (by personality) with bit 2 of
@@ -173,7 +173,7 @@ struct WalkwayPlace {
 inline constexpr std::uint16_t kWalkwayStepFrames = 2, kWalkwayStepsPerQuarter = 16, kWalkwayFirstStep = 3;
 [[nodiscard]] float walkwayQuarters(const script::Walkways &walkways);
 
-// A Great Marsh visit's end by steps or balls (game-scripts.md, Commands 514 and 795): kMarshTimeUpScript once a step
+// A Great Marsh visit's end by steps or balls (script-commands/500-599.md, Commands 514 and 795): kMarshTimeUpScript once a step
 // brings the steps to kMarshStepLimit, kMarshNoBallsScript for a step taken with no balls left.
 inline constexpr std::uint16_t kMarshStepLimit = 500, kMarshTimeUpScript = 8801, kMarshNoBallsScript = 8802;
 // A Marsh battle that ends with no balls left starts kMarshNoBallsScript after a catch, kMarshOutOfBallsScript
@@ -183,10 +183,10 @@ inline constexpr std::uint16_t kMarshOutOfBallsScript = 8809;
 // ends the visit, if this step ends it.
 [[nodiscard]] rom::Result<std::optional<std::uint16_t>> marshStep(script::ScriptState &scripts);
 
-// How many of the PC's box slots hold a Pokémon, for 594 (game-scripts.md, Command 594).
+// How many of the PC's box slots hold a Pokémon, for 594 (script-commands/500-599.md, Command 594).
 [[nodiscard]] std::uint16_t filledBoxSlots(const sim::wild::State &wild);
 
-// Each party member's five contest conditions, for 641 (game-scripts.md, Command 641): a Pokémon received in an in-game
+// Each party member's five contest conditions, for 641 (script-commands/600-699.md, Command 641): a Pokémon received in an in-game
 // trade has its record's (sim::trade::Traded::contest, found by personality), and every other one 0, as nothing in play
 // raises them yet.
 [[nodiscard]] std::vector<std::array<std::uint8_t, script::kConditions>> partyConditions(const sim::wild::State &wild);
@@ -195,7 +195,7 @@ inline constexpr std::uint16_t kMarshOutOfBallsScript = 8809;
 // 360-364).
 inline constexpr rom::CodeTable kDoorModelTable{5, 0x27D14};
 inline constexpr std::uint32_t kDoorModelCount = 20;
-// The prop whose texture animations 572 plays (game-scripts.md, Command 572): loaded with its poses as doors are. Its
+// The prop whose texture animations 572 plays (script-commands/500-599.md, Command 572): loaded with its poses as doors are. Its
 // pose steps every kPropPoseFrames frames from kPropFirstFrame after the 572 and goes round as many times as 572's set
 // (4, or 3 in the Battle Tower; overworld-view.md, 572's prop).
 inline constexpr std::uint32_t kAnimatedPropModel = 0x1F2;
@@ -238,11 +238,11 @@ struct SoundLengths {
 // Makes the bag changes scripts asked for (123, 124), in order; stops at the first one the bag refuses.
 [[nodiscard]] rom::Result<void> applyItems(sim::bag::Bag &bag, std::span<const std::uint8_t> pockets,
 										   std::span<const script::ItemChange> changes);
-// Sets the bag's answers for 123-126 and 128 (game-scripts.md, Commands 123 and 124, 125 and 126, 127 and 128),
+// Sets the bag's answers for 123-126 and 128 (script-commands/100-199.md, Commands 123 and 124, 125 and 126, 127 and 128),
 // with the changes still pending made first. `bag` and `pockets` must outlive `input`'s use.
 void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std::uint8_t> pockets);
 // What 480 and 484 read of save section 23 (script::Input::towerBest, frontierMarks and frontierByte): `save`'s, or a
-// new game's zeros where there is none (game-scripts.md, Commands 480 and 484). 709 and 721 never clear record 0.
+// new game's zeros where there is none (script-commands/400-499.md, Commands 480 and 484). 709 and 721 never clear record 0.
 void giveFrontier(script::Input &input, const formats::Save *save);
 
 // The inverse of a column-major 4x4 matrix, by elimination; none if it has none.
@@ -278,7 +278,7 @@ struct MessageBox {
 	[[nodiscard]] bool out() const { return shown && page + 1 >= pages && printed(); }
 };
 
-// The value of the floor box's variable that closes it (game-scripts.md, Command 285; tools/harness/field_floor_box.py).
+// The value of the floor box's variable that closes it (script-commands/200-299.md, Command 285; tools/harness/field_floor_box.py).
 inline constexpr std::uint16_t kFloorBoxClosed = 0xFFFF;
 
 // The sound a press that turns the box's page plays (tools/harness/message_frame.py).
@@ -412,7 +412,7 @@ public:
 	// goes on at the next step. Refused with no screen open or a slot past the party.
 	[[nodiscard]] rom::Result<void> choosePartyMember(std::optional<std::uint8_t> slot);
 	// 187's naming screen closes with `name` (character codes): none, or only spaces, keeps the member's nickname;
-	// another becomes it (script::nameChosen; game-scripts.md, Command 187).
+	// another becomes it (script::nameChosen; script-commands/100-199.md, Command 187).
 	[[nodiscard]] rom::Result<void> nameMember(std::vector<std::uint16_t> name);
 	// Starts script `number` (the field menu's Save runs a common one; one below 2000 is the zone's own), from the next
 	// step, with `reply` for its 399 to write (game-scripts.md, The SAVE script). Refused while a script runs or a
@@ -720,7 +720,7 @@ public:
 	double longestStallMs() const { return longestStallMs_; }
 	// The longest a call to at() took after the first, waits and installing new scenery included.
 	double longestCallMs() const { return longestCallMs_; }
-	// Draws the player in the saving look (game-scripts.md, Commands 600 and 601) while `saving`, from
+	// Draws the player in the saving look (script-commands/600-699.md, Commands 600 and 601) while `saving`, from
 	// ScriptState::savingLook. The boy's is look 198; the girl's is not known, and she keeps her look (O76).
 	void wearSavingLook(bool saving) { saving_ = saving; }
 	// Draws the doors scripts open and shut (ScriptState::doors; O79) from now on.

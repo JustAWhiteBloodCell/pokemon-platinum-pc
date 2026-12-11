@@ -116,7 +116,7 @@ void typing() {
 	press(full, k, {Action::Menu, Action::Confirm});
 	PT_CHECK(full.done);
 
-	// A Pokémon's nickname: ten letters, and OK with none closes the screen (game-scripts.md, Command 187).
+	// A Pokémon's nickname: ten letters, and OK with none closes the screen (script-commands/100-199.md, Command 187).
 	apps::NamingScreen nickname{.length = 10, .emptyKeeps = true};
 	press(nickname, k, {Action::Confirm});
 	for (int i = 0; i < 11; ++i) {
@@ -214,7 +214,7 @@ void playersRom() {
 
 }  // namespace
 
-// 187's fades and its name window (game-scripts.md, Command 187; field-menus.md, Naming a member): black for 25 frames,
+// 187's fades and its name window (script-commands/100-199.md, Command 187; field-menus.md, Naming a member): black for 25 frames,
 // then a sixteenth lighter every 2; after OK the prompt darkens from 3 frames, the rest from 37.
 void fades() {
 	PT_CHECK(apps::namingFadeIn(0) == 16 && apps::namingFadeIn(24) == 16 && apps::namingFadeIn(25) == 15);

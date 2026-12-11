@@ -1,6 +1,6 @@
 # The records screens
 
-Script command 437 opens a records corner (game-scripts.md, Command 437): a menu of records over the field and a page
+Script command 437 opens a records corner (script-commands/400-499.md, Command 437): a menu of records over the field and a page
 for each, with the message box below. The script waits until the menu closes. Commands 712 (a Battle Frontier record)
 and 473 (the Battle Tower's) open screens of their own; play does not draw them yet (O140, O142). This page says what
 the game does, as the harness and the explainer showed it, and what the engine does: `src/apps/records_screen.*`

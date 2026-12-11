@@ -1,4 +1,4 @@
-"""Command 524, the talked-to person's own message (game-scripts.md, Command 524), from the house state of
+"""Command 524, the talked-to person's own message (script-commands/500-599.md, Command 524), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to `524` (or `44 n`) and a
 cry, and the text routine (overlay 5, 0x021DD444) is hooked. The test-bed person is object record 1 (records of 0x128
 bytes from 0x022A1A18). A is pressed for 2 frames every 30 frames from frame 60. Checked, each from a fresh load:

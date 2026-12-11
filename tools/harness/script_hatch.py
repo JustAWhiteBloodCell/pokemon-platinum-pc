@@ -1,4 +1,4 @@
-"""Command 428, an egg hatched (game-scripts.md, Command 428), from the house state of script_commands.py (no Pokémon
+"""Command 428, an egg hatched (script-commands/400-499.md, Command 428), from the house state of script_commands.py (no Pokémon
 in the party): as the test-bed script's 73 starts, her script after 73 is rewritten to `151 387 11` (an egg), 428,
 `40 0x4080 1` and 2. As 428 starts, the egg's friendship (section A + 0x0C, an egg's hatch counter) may be set to 0,
 the section data encrypted again with the new checksum (as script_firstnotegg.py does). The 40's handler marks the

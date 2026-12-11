@@ -1,4 +1,4 @@
-"""Command 235, the scripted white-out (game-scripts.md, Command 235), from make_states' battle-jit.dst: the opening's
+"""Command 235, the scripted white-out (script-commands/200-299.md, Command 235), from make_states' battle-jit.dst: the opening's
 battle on Route 201 (zone 342), lost with the player's Turtwig written to 1 HP. As the 236 after the battle starts, the
 script after its operand is rewritten to 235 and an end, so 235 runs where the game's scripts run it: after a lost
 battle, with no 161 to start the map. A is pressed for 6 frames in every 30. Checked, each from a fresh load, with the

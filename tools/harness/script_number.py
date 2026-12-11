@@ -1,4 +1,4 @@
-"""Commands 213 and 757, a number in a message buffer (game-scripts.md, Commands 213 and 757), from the house state of
+"""Commands 213 and 757, a number in a message buffer (script-commands/200-299.md, Commands 213 and 757), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `40 0x800C v`, `213 1 0x800C`
 (or `213 2 5`), a cry and 2. The routine that puts a string in a message buffer (PUT, as script_othername.py) is
 watched: r1 is the buffer, r2 the string. Checked, each from a fresh load: 0, 7, 123 and 65535 in 0x800C put their

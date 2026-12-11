@@ -233,7 +233,7 @@ rom::Result<formats::PartyMember> Game::tradedEntry(const sim::battle::Battler &
 namespace {
 static_assert(formats::kFrontierRecords == script::kFrontierRecordIds);
 
-// What 709, 721, 725 and 732 wrote (ScriptState::frontierClears) put in a save (game-scripts.md, Commands 709 and
+// What 709, 721, 725 and 732 wrote (ScriptState::frontierClears) put in a save (script-commands/700-799.md, Commands 709 and
 // 721, Commands 725 and 732).
 void clearFrontier(formats::Save &s, const script::FrontierClears &clears) {
 	for (std::size_t id = 0; id < s.frontier.size(); ++id) {
@@ -359,7 +359,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 			formats::PartyMember m = startSave_->party[*found];
 			update(m, b);
 			// A nickname given in play (187) goes in with the bit, which is clear when it is the species' name
-			// (game-scripts.md, Command 187).
+			// (script-commands/100-199.md, Command 187).
 			if (std::ranges::any_of(b.nickname, [](std::uint16_t c) { return c != 0; }) && b.nickname != m.nickname()) {
 				auto shown = speciesName(b);
 				if (!shown) {

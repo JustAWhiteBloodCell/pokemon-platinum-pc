@@ -1,4 +1,4 @@
-"""Command 327's list, the badge mart (game-scripts.md, Command 327; O65), from the house state of script_commands.py
+"""Command 327's list, the badge mart (script-commands/300-399.md, Command 327; O65), from the house state of script_commands.py
 with script_shop.py's run: as the test-bed script's 73 starts, the badge byte (block 0 + 0x82) is set, the ARM9 table at
 0x020EBAFC (19 pairs of u16 item and u16 level, 4 bytes each) changed where a case says, and the test-bed script after 73
 rewritten to `327 0` and a cry; the list the shop routine is given is read. Checked, each from a fresh load:

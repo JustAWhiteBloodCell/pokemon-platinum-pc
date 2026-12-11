@@ -1,4 +1,4 @@
-"""Command 610, whether the party holds a species (game-scripts.md, Command 610), from the house state of
+"""Command 610, whether the party holds a species (script-commands/600-699.md, Command 610), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to gifts (150), `610 S
 0x800C` and a cry of 0x800C plus 1 (0x800C at 7 first). Checked, each from a fresh load:
 - with Turtwig (387) and Piplup (390) in the party, S 390 and S 387 give 1, S 25 gives 0; with no gift, 0;

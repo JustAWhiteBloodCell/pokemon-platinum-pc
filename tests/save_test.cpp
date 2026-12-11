@@ -160,7 +160,7 @@ void readsBack() {
 	PT_CHECK(d && d->money == 3500);
 }
 
-// 727's bit alone: bit 0 of block 0 + 0x2811 (game-scripts.md, Command 727).
+// 727's bit alone: bit 0 of block 0 + 0x2811 (script-commands/700-799.md, Command 727).
 void extraSaveBit() {
 	Blob c = chip();
 	c[saveHalfSize + 0x2811] = 0x01;
@@ -169,7 +169,7 @@ void extraSaveBit() {
 	PT_CHECK(s && s->extraSaveMade);
 }
 
-// 644's list: the Unown forms seen at block 0 + 0x1434 (section 7 + 0x10C; game-scripts.md, Command 644).
+// 644's list: the Unown forms seen at block 0 + 0x1434 (section 7 + 0x10C; script-commands/600-699.md, Command 644).
 void unownList() {
 	Blob c = chip();
 	c[saveHalfSize + 0x1434] = 5;

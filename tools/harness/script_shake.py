@@ -1,4 +1,4 @@
-"""Command 671, a camera shake that the script waits for (game-scripts.md, Command 671), from the house state of
+"""Command 671, a camera shake that the script waits for (script-commands/600-699.md, Command 671), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `671 V`, a cry
 and 2. Logged by frame: the 671, sound 1749 starting (the sound routine, r0) and the cry. Checked for V 0 and 1:
 - sound 1749 starts after the 671 and the cry comes later (the script waits for the shake);

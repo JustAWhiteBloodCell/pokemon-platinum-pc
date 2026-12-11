@@ -229,7 +229,7 @@ void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 	}
 	PT_CHECK(ok);
 	PT_CHECK((*drawing)->loads() > 1 && (*drawing)->triangles() > 0);
-	// The saving look (game-scripts.md, Commands 600 and 601): the boy is drawn with look 198's texture.
+	// The saving look (script-commands/600-699.md, Commands 600 and 601): the boy is drawn with look 198's texture.
 	const auto textures = [&]() {
 		auto scene = (*drawing)->at((*game)->state(), 4.0f / 3);
 		std::vector<const render::Texture *> out;
@@ -673,7 +673,7 @@ void servedAtOnce() {
 }
 
 // 480 and 484 in play read section 23 of the save play started from, a new game's zeros without one
-// (apps::giveFrontier; game-scripts.md, Commands 480 and 484).
+// (apps::giveFrontier; script-commands/400-499.md, Commands 480 and 484).
 void frontierGiven() {
 	constexpr std::uint16_t kRank = 480, kByte = 484, kEnd = 2, kTableEnd = 0xFD13, kRanked = 0x8004, kRead = 0x8005;
 	const std::vector<std::uint8_t> file{2, 0, 0, 0, kTableEnd & 0xFF, kTableEnd >> 8, kRank & 0xFF, kRank >> 8,
@@ -828,7 +828,7 @@ void marshStepped() {
 }
 
 // 594's count is the box slots that hold a Pokémon: none, then slots 0, 31 and 539, as the harness checked
-// (game-scripts.md, Command 594).
+// (script-commands/500-599.md, Command 594).
 void boxSlotsCounted() {
 	sim::wild::State wild;
 	PT_CHECK(apps::filledBoxSlots(wild) == 0);
@@ -854,7 +854,7 @@ void conditionsGiven() {
 			 conditions[1] == traded.contest));
 }
 
-// 572's prop in Hearthome City's zone 105 (game-scripts.md, Command 572): still until kPropFirstFrame, then a new pose
+// 572's prop in Hearthome City's zone 105 (script-commands/500-599.md, Command 572): still until kPropFirstFrame, then a new pose
 // every kPropPoseFrames frames, and after as many rounds of its poses as the set (4, and the Battle Tower's 3) back on
 // the first and still.
 void propAnimated(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
@@ -1114,7 +1114,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(options.scripts.score == 40 && options.scripts.records[5] == 7 && options.scripts.records[0x50] == 9);
 	PT_CHECK(options.scripts.accessories[3] == 2 && options.scripts.backdrops[4] == 0 && options.scripts.backdrops[0] == 0x12);
 	options.scripts.score = 41;  // as 608 would leave it
-	// As 709 0 0 and 721 0 would leave them (game-scripts.md, Commands 709 and 721).
+	// As 709 0 0 and 721 0 would leave them (script-commands/700-799.md, Commands 709 and 721).
 	options.scripts.frontierClears.records[0x0B / 8] = 1 << 0x0B % 8;
 	options.scripts.frontierClears.records[0x23 / 8] = 1 << 0x23 % 8;
 	options.scripts.frontierClears.factory = options.scripts.frontierClears.hall = 1;
@@ -1219,7 +1219,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(six && six->party.size() == 6 && six->boxes[0].has_value());
 	if (six && six->boxes[0])
 		checkCaught(*six->boxes[0], *six);
-	// An egg from 151 (game-scripts.md, Command 151): its entry as the game builds it, and read back as an egg
+	// An egg from 151 (script-commands/100-199.md, Command 151): its entry as the game builds it, and read back as an egg
 	// (tools/harness/script_egg.py).
 	{
 		formats::Save with = s;
@@ -1264,7 +1264,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 // stands and a catch, saved by play into PT_SAVE_OUT for the harness to load (saves.md, Saving from play). Before play
 // starts, the score gains 3, record 5 gains 1, accessory 3 has 2 and backdrop 17 is got next, as scripts would leave
 // them; the Battle Frontier's records 4, 0x0B, 0x23, 0x47 and 0x4B are 100, 5, 9, 3 and 7 and its four bytes of bits
-// 0xFF in the save, and play saves 709 0 0's, 721 0's and 725 0's writes (game-scripts.md, Commands 709 and 721, 725
+// 0xFF in the save, and play saves 709 0 0's, 721 0's and 725 0's writes (script-commands/700-799.md, Commands 709 and 721, 725
 // and 732).
 void playersSaveCatch(const rom::Image &image, const apps::PlayOptions &base) {
 	const char *in = std::getenv("PT_SAVE");
@@ -1483,7 +1483,7 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		named.scripts.bufferValues[4] = 17;
 		named.scripts.buffers[5] = script::Text::PocketName;
 		named.scripts.bufferValues[5] = 3;
-		// 211's: TM01's move, 264 (game-scripts.md, Command 211), from bank 647.
+		// 211's: TM01's move, 264 (script-commands/200-299.md, Command 211), from bank 647.
 		named.scripts.buffers[6] = script::Text::MachineMove;
 		named.scripts.bufferValues[6] = 328;
 		// 207's, 220's and 213's: entry 1 of bank 553, species 387's name from bank 412, and 1024 in digits.
@@ -1826,7 +1826,7 @@ void grassToBattle(const rom::Image &image) {
 	            c.scripts().contexts.empty() ? "ended" : "still runs", healed, c.scriptError().empty() ? "" : ", error: ",
 	            c.scriptError().c_str(), c.wild().party[0].hp, c.wild().party[0].maxHp);
 
-	// 235's white-out (game-scripts.md, Command 235): the same wake as a lost battle's, with the party as it is (the
+	// 235's white-out (script-commands/200-299.md, Command 235): the same wake as a lost battle's, with the party as it is (the
 	// common script's 334 heals it) and no money taken.
 	weak.scripts.whiteOut = true;
 	weak.respawn = sim::wild::homeRespawn;
@@ -2287,7 +2287,7 @@ void mart(const rom::Image &image, apps::PlayOptions options) {
 	}
 }
 
-// The starter screen's hand-off (game-scripts.md, Commands 180 and 181): the pick goes to the scripts and closes the
+// The starter screen's hand-off (script-commands/100-199.md, Commands 180 and 181): the pick goes to the scripts and closes the
 // screen; with no screen open, or a cursor past 2, it is refused.
 void starterPick(const rom::Image &image, apps::PlayOptions options) {
 	auto shut = apps::Game::create(image, options);
@@ -2304,7 +2304,7 @@ void starterPick(const rom::Image &image, apps::PlayOptions options) {
 }
 
 // 553's trade, from play: the swap on the step that sees it, the demo's frames until kTradeFrames or its exit; 677's
-// party screen closed with a member or none (game-scripts.md, Commands 550-554).
+// party screen closed with a member or none (script-commands/500-599.md, Commands 550-554).
 void tradeFromPlay(const rom::Image &image, apps::PlayOptions options) {
 	sim::battle::Battler lead;
 	lead.species = 66;
@@ -2342,7 +2342,7 @@ void tradeFromPlay(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(past && !(*past)->step({}));
 }
 
-// Oreburgh's trader (zone 54, person 1, script file 60 entry 1; game-scripts.md, Commands 550-554), end to end: the
+// Oreburgh's trader (zone 54, person 1, script file 60 entry 1; script-commands/500-599.md, Commands 550-554), end to end: the
 // talk, YES, the party pick, the species check against 552's, the swap and its frames, flag 0x85, and the thanks; with
 // a Pokémon the trainer does not want, no trade.
 void oreburghTrade(const rom::Image &image, apps::PlayOptions options) {
@@ -2385,7 +2385,7 @@ void oreburghTrade(const rom::Image &image, apps::PlayOptions options) {
 
 // 187's naming screen in play: the field menus open it for the member the script names and give its name back once;
 // Game::nameMember answers the script, and a name with a letter becomes the member's nickname, saved with the
-// IV word's bit 31 set, clear again when it is the species' name (game-scripts.md, Command 187).
+// IV word's bit 31 set, clear again when it is the species' name (script-commands/100-199.md, Command 187).
 void namesMember(const rom::Image &image, const apps::PlayOptions &base) {
 	auto blank = formats::readSave(blankChip());
 	PT_CHECK(blank.has_value());
@@ -2426,7 +2426,7 @@ void namesMember(const rom::Image &image, const apps::PlayOptions &base) {
 			return std::nullopt;
 		PT_CHECK(!menus->naming() && menus->step(**game, {}) && menus->naming());
 		PT_CHECK(menus->naming()->length == script::kNicknameLength && menus->naming()->emptyKeeps);
-		// The screen takes keys from kNamingKeysFrom frames after 187 (game-scripts.md, Command 187).
+		// The screen takes keys from kNamingKeysFrom frames after 187 (script-commands/100-199.md, Command 187).
 		for (std::uint32_t f = 1; f <= apps::kNamingKeysFrom; ++f)
 			PT_CHECK(menus->step(**game, {}));
 		for (const std::uint16_t c : letters)
@@ -2619,7 +2619,7 @@ void oreburghTradeSaved(const rom::Image &image, const apps::PlayOptions &base) 
 	PT_CHECK(e.section(3)[0x1C] == ((t.level & 0x7F) | (t.trainerGender ? 0x80 : 0)) && t.trainerGender == 1);
 }
 
-// Floaroma's friendship checker (zone 443, person 3, script file 1088 entry 4; game-scripts.md, Commands 583 and 441):
+// Floaroma's friendship checker (zone 443, person 3, script file 1088 entry 4; script-commands/500-599.md, Commands 583 and 441):
 // 583 then 441 on the party, compared with 150 and 50; 160, 60 and 10 each give their own message.
 void friendshipChecker(const rom::Image &image, apps::PlayOptions options) {
 	const auto heard = [&](std::uint8_t friendship) {
@@ -2655,7 +2655,7 @@ void friendshipChecker(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(heard(150) == high && heard(50) == mid);
 }
 
-// The Valley Windworks' Drifloon (zone 200, person 4, script file 216 entry 6; game-scripts.md, Command 701), end to
+// The Valley Windworks' Drifloon (zone 200, person 4, script file 216 entry 6; script-commands/700-799.md, Command 701), end to
 // end: the talk, 701's wild battle with Drifloon at level 15, the run away, then 236 and flag 0xAA8.
 void windworksDrifloon(const rom::Image &image, apps::PlayOptions options) {
 	constexpr std::uint16_t kDrifloon = 425, kBeaten = 0xAA8;
@@ -2668,7 +2668,7 @@ void windworksDrifloon(const rom::Image &image, apps::PlayOptions options) {
 	lead.moves = {33, 0, 0, 0};
 	options.party = {lead};
 	options.zone = 200;
-	// The zone's entry script shows Drifloon on a Friday once variable 0x4089 is 2 (game-scripts.md, Command 564).
+	// The zone's entry script shows Drifloon on a Friday once variable 0x4089 is 2 (script-commands/500-599.md, Command 564).
 	constexpr std::uint16_t kWindworksVariable = 0x4089, kWindworksDone = 2;
 	options.date = {26, 1, 2};
 	options.at = std::array<std::int32_t, 2>{241, 661};
@@ -2703,7 +2703,7 @@ void windworksDrifloon(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(g.scripts().contexts.empty() && beaten && *beaten && g.scriptError().empty());
 }
 
-// 808's forms in play (game-scripts.md, Command 808; saves.md, Forms): the harness's level-5 Giratina takes Origin
+// 808's forms in play (script-commands/800-899.md, Command 808; saves.md, Forms): the harness's level-5 Giratina takes Origin
 // at the next step, with its stats and ability, and 808's request is cleared.
 void giratinaFormed(const rom::Image &image, apps::PlayOptions options) {
 	auto data = sim::battle::readData(image);
@@ -2764,7 +2764,7 @@ void levelScripts(const rom::Image &image, apps::PlayOptions options) {
 		PT_CHECK(started == (value == 1) && (!started || (*g)->scripts().number == kRowScript));
 		PT_CHECK((*g)->scriptError().empty());
 	}
-	// The Sunyshore Gym's entry script (373) sets its walkways up (game-scripts.md, Commands 373 and 374).
+	// The Sunyshore Gym's entry script (373) sets its walkways up (script-commands/300-399.md, Commands 373 and 374).
 	constexpr std::uint16_t kGymZone = 154;
 	options.zone = kGymZone;
 	options.scripts = {};
@@ -2776,7 +2776,7 @@ void levelScripts(const rom::Image &image, apps::PlayOptions options) {
 
 // The opening's first battle, end to end: Route 201's briefcase (zone 342's person 12, script 13), the starter screen,
 // the starter given by 150, the rival's battle by 293, and what its script does after a win or a loss
-// (game-scripts.md, Command 293; battle.md, Losing).
+// (script-commands/200-299.md, Command 293; battle.md, Losing).
 void opening(const rom::Image &image, apps::PlayOptions options) {
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 342;
@@ -3009,7 +3009,7 @@ void playersRom() {
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 3;
 	const fs::Tree tree(*image);
-	// The house door Twinleaf's script names for 360 (game-scripts.md, Commands 360-364) is one of the door models.
+	// The house door Twinleaf's script names for 360 (script-commands/300-399.md, Commands 360-364) is one of the door models.
 	auto doors = apps::doorModels(*image);
 	auto source = sim::romFieldSource(*image);
 	PT_CHECK(doors && doors->size() == 20 && source);

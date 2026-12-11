@@ -71,13 +71,13 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x1288 | 4 | Tile x of the location the map is loaded around | `confirmed` with 0x128C: the bedroom loads only when these and the zone agree (t5); x 115, 114 after one step left, 4 in the bedroom. Changed alone it does not move the player (p1e) |
 | 0x128C | 4 | Tile y of that location: 854; 6 in the bedroom | `confirmed` with 0x1288 |
 | 0x1290 | 4 | Facing kept in the location: 3 right, 2 left, 0 in the bedroom | `likely` as a copy; changed alone it does not turn the player (f1) |
-| 0x12A8 | 4 | Zone of section 6's record 2, the location the last map change left (records of 0x14 bytes: zone, warp, x, z, facing) | `confirmed` in RAM: 411 in the house entered from Twinleaf, 412 after a warp out of it, read by command 512 (game-scripts.md, Commands 512 and 284) |
-| 0x12BC | 0x14 | Record 3, the return point: zone, warp, x, z, facing as u32; zero in the house state | `confirmed` in RAM: command 284 maps its zone to a lift's floor (game-scripts.md, Commands 512 and 284), and a warp that leads back goes to its warp (`tools/harness/field_warp_back.py`, field-movement.md, Warps that lead back). Play reads it and writes it back |
+| 0x12A8 | 4 | Zone of section 6's record 2, the location the last map change left (records of 0x14 bytes: zone, warp, x, z, facing) | `confirmed` in RAM: 411 in the house entered from Twinleaf, 412 after a warp out of it, read by command 512 (script-commands/500-599.md, Commands 512 and 284) |
+| 0x12BC | 0x14 | Record 3, the return point: zone, warp, x, z, facing as u32; zero in the house state | `confirmed` in RAM: command 284 maps its zone to a lift's floor (script-commands/500-599.md, Commands 512 and 284), and a warp that leads back goes to its warp (`tools/harness/field_warp_back.py`, field-movement.md, Warps that lead back). Play reads it and writes it back |
 | 0x12E4 | 2 | Section 6 + 0x64, the music override: 0x480 after 200 1, 0 after 200 0 | `confirmed` in RAM (field-movement.md, The bicycle) |
 | 0x130C | 2 | Section 6 + 0x8C, the bike's gear: 0 steady, 1 speeding up; a new B press on the bike switches it | `confirmed` in RAM (field-movement.md, The bicycle) |
 | 0x1294, 0x12A8 | 0x14 each | Two more records of the same shape (zone, -1 or 0, x, y, facing): zone 311 at (46, 54), and zone 311 or 415 | `guess`: other remembered places |
 | 0x12E8 | 2 | Respawn id, 1-20: where a lost battle wakes the player ([battle.md](battle.md#losing)); 1 in a new game | `confirmed` in RAM (0x0227F498): written 2, a loss woke the player in zone 420; written 3, walking back into zone 420 set it to 2; the save's word is read as a copy of RAM, `likely` |
-| 0x2811 | 1 | Bit 0: the bit command 727 gives (section 10 + 0x74D; [game-scripts.md](game-scripts.md), Command 727) | `likely`: section 10 lies at block 0 + 0x20C4 in RAM in `grass-jit.dst` (the section table, as `tools/harness/script_marsh.py` reads it), and 727 reads + 0x74D, `confirmed` by `script_save_bit.py`; the byte has not been changed in a save file and loaded. Play reads it and does not write it |
+| 0x2811 | 1 | Bit 0: the bit command 727 gives (section 10 + 0x74D; [script-commands/700-799.md](script-commands/700-799.md), Command 727) | `likely`: section 10 lies at block 0 + 0x20C4 in RAM in `grass-jit.dst` (the section table, as `tools/harness/script_marsh.py` reads it), and 727 reads + 0x74D, `confirmed` by `script_save_bit.py`; the byte has not been changed in a save file and loaded. Play reads it and does not write it |
 | 0x2818 | 8 | Section 10 + 0x754, the phrase command 782 edits: u16 kind (4 for 782), sentence, two words (0xFFFF none) ([field-menus.md](../design/field-menus.md#the-phrase-screen)) | `likely`: the explainer's reading; `script_phrase_screen.py` saw only the u16 at 0x281C change when CONFIRM changed the first word. Play reads and writes it |
 | 0xCEB0 | 8 | Section 34: u32 bits of the greetings unlocked (bank 441's first six), then u32 bits of the trendy words unlocked | `likely`: section 34 at block 0 + 0xCEB0 by the section table in RAM; setting the words there opened the words in `menu_phrase.py`'s cases "greetings-all" and "trendy-one"; not changed in a save file and loaded. Play reads and writes it |
 | 0x2865 | 1 | The player's facing at Continue: 0 up, 1 down, 2 left, 3 right | `confirmed`: set to 2 alone, the player's record in RAM faces left after Continue (fa); 0x2866 beside it holds the same value and changes nothing (fb) |
@@ -89,23 +89,23 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x1328 | 4 | 0xBEEFCAFE, the Pokédex's mark | `likely`: in RAM (0x0227F4D8, c1) |
 | 0x132C | 0x40 | The Pokédex's caught bits: species *n* at bit (*n* - 1) mod 8 of byte (*n* - 1) / 8 | `confirmed` in RAM: Starly's (396) bit went from 0 to 1 when it was caught, after the throw and before any save (c1) |
 | 0x136C | 0x40 | The seen bits, the same way | `confirmed` in RAM: a wild Pokémon met and not caught is marked seen when the battle ends (s1, below), and a caught one with its caught bit (c1, c2) |
-| 0x1434 | 28 | Section 7 + 0x10C, the Unown forms seen, in the order first seen, 0xFF after the last; 644 counts them | `confirmed` in RAM by `tools/harness/script_unown_seen.py` ([game-scripts.md](game-scripts.md), Command 644); that the save holds section 7 at 0x1328 is from the mark above, `likely` |
-| 0x1640 | 1 | Section 7 + 0x318: the Pokédex's gender page, which 556 gives ([game-scripts.md](game-scripts.md), Command 556); play loads and saves it | `confirmed` (`tools/harness/script_dex_genders.py`) |
-| 0x1641 | 1 | Section 7 + 0x319: the Pokédex's other languages' entries, which 555 gives ([game-scripts.md](game-scripts.md), Command 555); play loads and saves it | `confirmed` (`tools/harness/script_dex_genders.py`) |
+| 0x1434 | 28 | Section 7 + 0x10C, the Unown forms seen, in the order first seen, 0xFF after the last; 644 counts them | `confirmed` in RAM by `tools/harness/script_unown_seen.py` ([script-commands/600-699.md](script-commands/600-699.md), Command 644); that the save holds section 7 at 0x1328 is from the mark above, `likely` |
+| 0x1640 | 1 | Section 7 + 0x318: the Pokédex's gender page, which 556 gives ([script-commands/500-599.md](script-commands/500-599.md), Command 556); play loads and saves it | `confirmed` (`tools/harness/script_dex_genders.py`) |
+| 0x1641 | 1 | Section 7 + 0x319: the Pokédex's other languages' entries, which 555 gives ([script-commands/500-599.md](script-commands/500-599.md), Command 555); play loads and saves it | `confirmed` (`tools/harness/script_dex_genders.py`) |
 | 0x1642, 0x1643 | 1 each | The Pokédex given (commands 343 and 344) and the national order (557) | `confirmed`: see [pokedex.md](pokedex.md), The save |
 | 0x0E20, 0x0E40, 0x1830 | | Each went up by one with the one step | `guess`: step counters |
 | 0x3CE8 | 4 | Section 12's count that gives a trainer-card star at 50 (low 20 bits) | `confirmed` with three other star tests together ([trainer-card.md](trainer-card.md#stars)); its meaning is a `guess` |
-| 0x4470 | 200 | Section 12 + 0x810: the bytes command 133 tests for a 0; the store of Underground goods ids, 329's purchase written into its first 0 | `confirmed` ([game-scripts.md](game-scripts.md), Command 133; `tools/harness/shop_goods_buy.py`) |
+| 0x4470 | 200 | Section 12 + 0x810: the bytes command 133 tests for a 0; the store of Underground goods ids, 329's purchase written into its first 0 | `confirmed` ([script-commands/100-199.md](script-commands/100-199.md), Command 133; `tools/harness/shop_goods_buy.py`) |
 | 0x6374 | 0x120 | Section 21: the 12 seal capsules, 8 placements of 3 bytes each, the first a seal id | `confirmed` for the seal id: placements on capsules 0 and 3 counted toward 148's limit (`tools/harness/script_seals.py`); the other two bytes not run |
 | 0x6494 | 80 | Section 21 + 0x120: the count of each seal in the case, by id - 1; 330's purchase adds to it, refused past 99 | `confirmed` (`tools/harness/shop_goods_buy.py`) |
 | 0x7234 | 2 | Section 23 + 0x954: the Battle Points, which 728's purchases spend | `confirmed` (`tools/harness/shop_goods_buy.py`) |
-| 0x723C | 2 | Section 23 + 0x95C: the bits 480 tests (game-scripts.md, Command 480); read only | `confirmed` (`tools/harness/script_frontier_prize.py`) |
-| 0x74BB | 1 | Section 23 + 0xBDB: the byte 484 gives (game-scripts.md, Command 484); read only | `confirmed` (`tools/harness/script_frontier_byte.py`) |
-| 0x7EF8 | 1 | Section 23 + 0x1618: bit A + 4B cleared by 709 (game-scripts.md, Commands 709 and 721); written back | `confirmed` (`tools/harness/script_frontier_clear.py`) |
+| 0x723C | 2 | Section 23 + 0x95C: the bits 480 tests (script-commands/400-499.md, Command 480); read only | `confirmed` (`tools/harness/script_frontier_prize.py`) |
+| 0x74BB | 1 | Section 23 + 0xBDB: the byte 484 gives (script-commands/400-499.md, Command 484); read only | `confirmed` (`tools/harness/script_frontier_byte.py`) |
+| 0x7EF8 | 1 | Section 23 + 0x1618: bit A + 4B cleared by 709 (script-commands/700-799.md, Commands 709 and 721); written back | `confirmed` (`tools/harness/script_frontier_clear.py`) |
 | 0x7EFC | 1 | Section 23 + 0x161C: bit A cleared by 721; written back | `confirmed` (`tools/harness/script_frontier_clear.py`) |
-| 0x7F00 | 1 | Section 23 + 0x1620: bit A cleared by 725 (game-scripts.md, Commands 725 and 732); written back | `confirmed` (`tools/harness/script_frontier_clear.py`) |
+| 0x7F00 | 1 | Section 23 + 0x1620: bit A cleared by 725 (script-commands/700-799.md, Commands 725 and 732); written back | `confirmed` (`tools/harness/script_frontier_clear.py`) |
 | 0x7F04 | 1 | Section 23 + 0x1624: bit A cleared by 732; written back | `confirmed` (`tools/harness/script_frontier_clear.py`) |
-| 0x4E38 | 0x40 | Section 14 + 0x7F4: the Fashion Case. A 4-bit count for each accessory 0-60, eight to a u32 (id *i* at bits 4 × (*i* mod 8) of word *i* / 8); from + 0x20 an owned bit for each accessory 61-99 (the explainer's reading, `likely`); from + 0x28 a byte for each backdrop 0-17, 0x12 when not owned, else the order it was got in | `confirmed`: in RAM, 466 and 469 changed these bytes as predicted ([game-scripts.md](game-scripts.md), Commands 466 and 469); written by play, the game loaded them byte for byte (o102, [Saving from play](#saving-from-play)) |
+| 0x4E38 | 0x40 | Section 14 + 0x7F4: the Fashion Case. A 4-bit count for each accessory 0-60, eight to a u32 (id *i* at bits 4 × (*i* mod 8) of word *i* / 8); from + 0x20 an owned bit for each accessory 61-99 (the explainer's reading, `likely`); from + 0x28 a byte for each backdrop 0-17, 0x12 when not owned, else the order it was got in | `confirmed`: in RAM, 466 and 469 changed these bytes as predicted ([script-commands/400-499.md](script-commands/400-499.md), Commands 466 and 469); written by play, the game loaded them byte for byte (o102, [Saving from play](#saving-from-play)) |
 | 0x5B88 | 0x620 | Section 19: the badges' polish (8 u32), then the trainer card's signature at + 0x20 | `confirmed` ([trainer-card.md](trainer-card.md)) |
 | 0x61B0 | 0x1BC | Section 20: the records, encrypted; it changes at each step, as a record counts steps | `confirmed` ([trainer-card.md](trainer-card.md#records)) |
 | 0x68E0 | 0x1630 | Section 23: the Battle Frontier. Record id n below 0x64 is the u16 at + 2n; the first ten are the Battle Tower's best (even) and last (odd) streaks by rule, the even ones tested for a trainer-card star at 100 | `confirmed`: the size from the game's table of sections in RAM, the ids by `tools/harness/records_frontier_values.py` ([records-screen.md](../design/records-screen.md#the-battle-frontiers-record)); the star test with three others together |
@@ -227,7 +227,7 @@ the save's own Pokémon.
 
 ### A given Pokémon's entry
 
-Command 150 ([game-scripts.md](game-scripts.md), Command 150) builds its Pokémon from four draws of the field
+Command 150 ([script-commands/100-199.md](script-commands/100-199.md), Command 150) builds its Pokémon from four draws of the field
 generator (0x021BFB14), each the high half of the next value: the personality value is draw 1 | draw 2 << 16, and the
 IVs are (draw 3 & 0x7FFF) | (draw 4 & 0x7FFF) << 15, in the IVs' order (HP, attack and defence in the first word).
 Unlike a wild Pokémon ([battle.md](battle.md), The wild Pokémon) there is no nature draw and no redraw. The rest is
@@ -247,7 +247,7 @@ holding a Potion (A + 2 = 17), with the same personality and IVs as without it (
 
 ### An egg's entry
 
-Command 151 ([game-scripts.md](game-scripts.md), Command 151) builds its egg as 150 builds a level-1 Pokémon (the
+Command 151 ([script-commands/100-199.md](script-commands/100-199.md), Command 151) builds its egg as 150 builds a level-1 Pokémon (the
 same four draws, personality, IVs, moves and stats), and the entry then differs from a given one in these fields
 (`confirmed` by `tools/harness/script_egg.py`, `151 175 11` against `150 175 1 0` from seed 0x12345678; the explainer
 named the fields):
@@ -393,7 +393,7 @@ the grass, catches a Starly and saves; `tools/harness/save_load.py --party` boot
 party entries in RAM, each byte for byte the file's with its checksum holding, and one more species caught.
 
 A nickname given in play by 187 is written into the member's entry (C + 0x00, the end mark then 0), with bit 31 of
-the IV word set, or clear when it is the species' name ([game-scripts.md](game-scripts.md), Command 187); `play_test`
+the IV word set, or clear when it is the species' name ([script-commands/100-199.md](script-commands/100-199.md), Command 187); `play_test`
 saves one and reads it back. Not run in the harness: the game loading a nickname play wrote.
 
 Play also writes the game records with the trainer score as record 1 (`formats::writeRecords`: the started file's
@@ -409,7 +409,7 @@ verified: that the game shows the loaded values on a screen (the trainer card, t
 
 Play also writes save section 23's Battle Frontier records below 0x64 and its four bytes at + 0x1618, + 0x161C,
 + 0x1620 and + 0x1624 (block 0 + 0x7EF8 to 0x7F04), with what 709, 721, 725 and 732 wrote made
-([game-scripts.md](game-scripts.md), Commands 709 and 721, Commands 725 and 732); the rest of the section stays as
+([script-commands/700-799.md](script-commands/700-799.md), Commands 709 and 721, Commands 725 and 732); the rest of the section stays as
 it was.
 
 `confirmed` by the p0 save: `play_test` (with `PT_SAVE` and `PT_SAVE_OUT`) sets records 4, 0x0B, 0x23, 0x47 and 0x4B

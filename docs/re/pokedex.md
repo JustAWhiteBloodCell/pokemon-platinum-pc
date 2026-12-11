@@ -117,8 +117,8 @@ Save section 7, 0x324 bytes, at block 0 + 0x1328 (RAM 0x0227F4D8 in the usual st
 | 0x10A, 0x10B | 1 each | Burmy, Wormadam: three forms of 2 bits in the order seen, 3 none | `confirmed` for Burmy's first form; `likely` |
 | 0x10C | 28 | Unown's letters in the order seen, 0xFF none | `confirmed` for one letter kept once; `likely` |
 | 0x128 + *n* | 1 | Species *n*'s languages caught: bits for the language codes 1 (Japanese), 2 (English), 3 (French), 5 (German), 4 (Italian), 7 (Spanish); other codes none | `confirmed` for English, below; the others `likely` |
-| 0x318 | 1 | The gender page given: script command 556 sets it to 1; play loads and saves it | `confirmed`: script_dex_genders.py ([game-scripts.md](game-scripts.md), Command 556) |
-| 0x319 | 1 | The other languages' entries given: script command 555 sets it to 1; play loads and saves it | `confirmed`: script_dex_genders.py ([game-scripts.md](game-scripts.md), Command 555) |
+| 0x318 | 1 | The gender page given: script command 556 sets it to 1; play loads and saves it | `confirmed`: script_dex_genders.py ([script-commands/500-599.md](script-commands/500-599.md), Command 556) |
+| 0x319 | 1 | The other languages' entries given: script command 555 sets it to 1; play loads and saves it | `confirmed`: script_dex_genders.py ([script-commands/500-599.md](script-commands/500-599.md), Command 555) |
 | 0x31A | 1 | The player has the Pokédex: 344 sets it, 343 reads it | `confirmed`: dex_records.py; and clear, the start menu's first row opens no Pokédex (dex_list.py) |
 | 0x31B | 1 | The national Pokédex: 557 with mode 1 sets it, with mode 2 reads it | `confirmed`: dex_records.py, and The list |
 | 0x31C | 4 | Rotom's forms seen: six of 3 bits, 7 none | `confirmed` for its first form; `likely` |

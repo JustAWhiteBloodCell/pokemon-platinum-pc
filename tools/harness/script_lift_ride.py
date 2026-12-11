@@ -1,4 +1,4 @@
-"""Commands 603 and 604, the lifts of Iron Island and the Pokémon League (game-scripts.md, Commands 603 and 604), from
+"""Commands 603 and 604, the lifts of Iron Island and the Pokémon League (script-commands/600-699.md, Commands 603 and 604), from
 the house state of script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to a warp
 (190) onto the lift's tile, 604 once or twice, a cry and 2. The zone's level script runs 603 on arrival. Logged by
 frame: each 604 with the map block (save section 10 + 0x700: kind, then data halfwords floor +4, row +6) and the

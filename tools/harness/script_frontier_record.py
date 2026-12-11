@@ -1,4 +1,4 @@
-"""Command 712, the Battle Frontier record screen (game-scripts.md, Command 712), from the house state of
+"""Command 712, the Battle Frontier record screen (script-commands/700-799.md, Command 712), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to `712 A B C` and a cry
 (for variables, as the ROM's one use has them, `40` into 0x8001, 0x8000 and 0x8003 first). Checked, each from a fresh
 load:

@@ -277,7 +277,7 @@ enum class Command : std::uint16_t {
 	SetVolume = 643,
 	StoreVisits = 638,
 	PickWarps = 645,
-	// Four Underground counts (game-scripts.md, Commands 659, 646, 647, 648 and 638); what each counts is not known.
+	// Four Underground counts (script-commands/600-699.md, Commands 659, 646, 647, 648 and 638); what each counts is not known.
 	UndergroundCountB = 646,
 	UndergroundCountC = 647,
 	UndergroundCountD = 648,

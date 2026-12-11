@@ -1,4 +1,4 @@
-"""Commands 785 and 786, people of a zone's own list (game-scripts.md, Commands 785 and 786), from the house state of
+"""Commands 785 and 786, people of a zone's own list (script-commands/700-799.md, Commands 785 and 786), from the house state of
 script_commands.py: the test-bed script after 73 is rewritten to `190 579 0 0 0 1` (a warp to zone 579), a 60-frame
 count (3), the case's commands and a cry. The people in use (person records from 0x022A1A18, 0x128 bytes each, bit 0
 of the flag word; the local id at + 8) with ids 128-133 are read as the first 785 or 786 starts and at the cry. The error routine

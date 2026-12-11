@@ -1,4 +1,4 @@
-"""Command 151, an egg given (game-scripts.md, Command 151), from the house state of script_commands.py (no Pokémon in
+"""Command 151, an egg given (script-commands/100-199.md, Command 151), from the house state of script_commands.py (no Pokémon in
 the party), as script_gift.py: as the test-bed script's 73 starts, the field generator is pinned, the party's count
 may be set and her script after 73 is rewritten to the case's commands, a cry and 2. Party entry 0 is decoded
 (sections A-D as battle_turns.py does), and save block 0 outside the party is compared from the 73 to the cry.

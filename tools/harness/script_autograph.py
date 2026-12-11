@@ -1,4 +1,4 @@
-"""Command 299, the autograph screen (game-scripts.md, Command 299), from the house state of script_commands.py: as
+"""Command 299, the autograph screen (script-commands/200-299.md, Command 299), from the house state of script_commands.py: as
 the test-bed script's 73 starts, her script after 73 is rewritten to 299 and a cry, and save block 0 + 0x5000-0x6FFF
 may be filled with 0xFF. Touches are held 6 frames (the screen takes a press only after its animation). The screen
 asks for an autograph drawn on the touch screen, with DONE (touched at 228, 181); DONE asks whether it is right, YES

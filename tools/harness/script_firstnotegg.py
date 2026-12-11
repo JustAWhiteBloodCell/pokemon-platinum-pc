@@ -1,4 +1,4 @@
-"""Command 583, the first party slot that is not an egg (game-scripts.md, Command 583), from the house state as
+"""Command 583, the first party slot that is not an egg (script-commands/500-599.md, Command 583), from the house state as
 trade_swap.py: the test-bed script after 73 is rewritten to give two level-5 Turtwig (150) and run `583 0x4000`.
 As 583 starts, the egg bit (bit 30 of the IV word, section B +0x10) of the first `eggs` members is set, their
 section data encrypted again with the new checksum. Checked, each in its own process: no egg gives 0, an egg in slot 0

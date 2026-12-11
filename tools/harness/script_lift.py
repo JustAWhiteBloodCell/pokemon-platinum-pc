@@ -1,4 +1,4 @@
-"""Command 824 (game-scripts.md, Command 824), from the house state of script_commands.py: as the test-bed script's 73 starts,
+"""Command 824 (script-commands/800-899.md, Command 824), from the house state of script_commands.py: as the test-bed script's 73 starts,
 the test-bed person's id (+0x08) is set to 0xF and her +0x64 (the test-bed person's tile x) as each case says, and the test-bed script after 73 rewritten to `824`
 and a cry. Checked, each from a fresh load, as the cry comes:
 - as found her +0x64 is the test-bed person's tile x (the house's event file puts her at x 3... read here, not assumed);

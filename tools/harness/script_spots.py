@@ -1,4 +1,4 @@
-"""Command 812, marking a spot of a seven-spot table (game-scripts.md, Command 812), from the house state of
+"""Command 812, marking a spot of a seven-spot table (script-commands/800-899.md, Command 812), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `40 0x8004 mask`, `812 0x8004
 table x y` and a cry of 0x8004, so the cry's argument is the mask after it. Checked, each from a fresh load:
 - for tables 588, 590 and 592, each spot k of the engine's list sets bit k of an empty mask;

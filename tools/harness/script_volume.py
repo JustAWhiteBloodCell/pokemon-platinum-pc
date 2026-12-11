@@ -1,4 +1,4 @@
-"""Command 643, a sound player's volume (game-scripts.md, Command 643), from the house state of script_commands.py:
+"""Command 643, a sound player's volume (script-commands/600-699.md, Command 643), from the house state of script_commands.py:
 as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's 643 and a cry; the volume byte (+ 0x40) of
 each sound player handle (the words at 0x021BDA90 + 4 × slot) is read as 73 starts and at the cry. Checked, each from
 a fresh load:

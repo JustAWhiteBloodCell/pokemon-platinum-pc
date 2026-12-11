@@ -1,4 +1,4 @@
-"""Commands 169, 170, 800 and 738, which open a screen and wait (game-scripts.md, Commands 169, 170, 800 and 738),
+"""Commands 169, 170, 800 and 738, which open a screen and wait (script-commands/100-199.md, Commands 169, 170, 800 and 738),
 from the house state of script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to
 the command and a cry, and the cry's frame is logged, with no key, or with A or B pressed every 20 frames from frame
 120. Checked, each from a fresh load:

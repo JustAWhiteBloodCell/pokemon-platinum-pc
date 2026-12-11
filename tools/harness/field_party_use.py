@@ -16,7 +16,7 @@ Checked, each from a fresh load:
   the spin ends facing down, and left held first turns the player on frame 705;
 - Sweet Scent on (116, 854), grass, with the generator pinned after the menu to five values: the encounter slot is drawn
   on frame 320 every time; on (115, 854) none is drawn in 420 frames, and the running script's number (the event's
-  environment + 0xA, game-scripts.md, Command 228) is 2028;
+  environment + 0xA, script-commands/200-299.md, Command 228) is 2028;
 - Flash with the word 16 and Defog with every badge and 14, A pressed every 30 frames: scripts 10015 and 10014 start,
   and the word is 0 after 600 frames;
 - from the house state of script_commands.py: 190 to Pokémon Center zone 420 makes +0x68 2; walking up from (106, 886)
@@ -40,7 +40,7 @@ ESCAPE, WEATHER, HEAL = LOCATION + 0x50, LOCATION + 0x66, LOCATION + 0x68
 ZONES, ROUTE = 0x020E601C, 342
 SLOT_LR = 0x0224190B  # battle_wild.py: the draw that picks the encounter slot
 START_SCRIPT = 0x0203E918  # the explainer's: starts a field script, its number in r1
-NUMBER = sc.ENVIRONMENT + 0xA  # the running event's script number (game-scripts.md, Command 228)
+NUMBER = sc.ENVIRONMENT + 0xA  # the running event's script number (script-commands/200-299.md, Command 228)
 # Move number and the party menu's check routine.
 MOVES = {"fly": (19, 0x02070950), "defog": (432, 0x02070B98), "flash": (148, 0x02070E5C),
          "teleport": (100, 0x02070EEC), "dig": (91, 0x02070FCC), "scent": (230, 0x020710A4)}

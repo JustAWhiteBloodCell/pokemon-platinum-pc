@@ -1,4 +1,4 @@
-"""Command 594, the PC's free box slots (game-scripts.md, Command 594), from the house state of script_commands.py:
+"""Command 594, the PC's free box slots (script-commands/500-599.md, Command 594), from the house state of script_commands.py:
 the test-bed script after 73 is rewritten to `150 387 5 0 0x800D` (a Pokémon for the party), `594 0x800C` and a cry
 of 0x800C; as 594 starts, the party's first entry (its first 0x88 bytes, the boxed form) is copied into box slots.
 The boxes lie at save section 37 + 4, 18 boxes of 0xFF0 bytes, each 30 slots of 0x88 bytes; section n lies at the

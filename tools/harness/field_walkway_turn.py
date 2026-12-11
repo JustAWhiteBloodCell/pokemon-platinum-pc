@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""374's walkway turn, frame by frame (game-scripts.md, Command 374; overworld-view.md, The Sunyshore Gym's walkways;
+"""374's walkway turn, frame by frame (script-commands/300-399.md, Command 374; overworld-view.md, The Sunyshore Gym's walkways;
 O129). From the house state of script_commands.py, the test-bed script after 73 is rewritten as field_walkways.py
 does: a warp (190) to zone 154's tile (3, 8), a 60-frame wait (3), `374 T` and a cry, with 373's rotation 2. From the
 73 on, the upper screen is drawn each frame: printed, by turn, the frames after the 374 on which its rows above the

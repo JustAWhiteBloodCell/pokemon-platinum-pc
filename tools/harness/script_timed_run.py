@@ -1,4 +1,4 @@
-"""Command 595, a timed run (game-scripts.md, Command 595), from the house state of script_commands.py: as the
+"""Command 595, a timed run (script-commands/500-599.md, Command 595), from the house state of script_commands.py: as the
 test-bed script's 73 starts, the script after 73 is rewritten to `595 S`, a count of W frames (3), `595 1` and a cry.
 The run's record is at RAM 0x021C07FC (the explainer's address): the tick count at + 0x40 and the bonus at + 0x48.
 Checked, each from a fresh load:

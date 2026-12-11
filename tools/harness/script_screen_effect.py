@@ -1,4 +1,4 @@
-"""Command 525, overlay 6's effects (game-scripts.md, Command 525), from the house state of script_commands.py: as
+"""Command 525, overlay 6's effects (script-commands/500-599.md, Command 525), from the house state of script_commands.py: as
 the test-bed script's 73 starts, the script after 73 is rewritten to an optional warp (190) into zone 220 or 221 at
 tile (31, 50), `525 M V`, then a loop `525 P V`, `17 V 0`, `28 1 back` as file 237 polls, and a cry; 525's handler
 and the error routine (0x02022974) are hooked. The ROM uses modes 0 and 1 (file 236, zone 220) and 4 and 6 (file 237,

@@ -908,7 +908,7 @@ int main(int argc, char **argv) {
 	// The field with the scripts' menus over it; the board takes the message box's place.
 	const auto fieldScene = [&]() -> rom::Result<render::Scene> {
 		const apps::Game &g = **game;
-		// Both screens only the black backdrop (game-scripts.md, Command 337); and the map closed by 504 until 161,
+		// Both screens only the black backdrop (script-commands/300-399.md, Command 337); and the map closed by 504 until 161,
 		// where the game would show what the script opens next (O135).
 		if (g.scripts().screensBlank || g.scripts().fieldClosed) {
 			return render::Scene{};

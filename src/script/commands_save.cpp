@@ -22,7 +22,7 @@ Commands::Meaning look(bool on) {
 	};
 }
 
-// 659, 646, 647 and 648 (game-scripts.md, Commands 659, 646, 647, 648 and 638): a variable out, which gets the
+// 659, 646, 647 and 648 (script-commands/600-699.md, Commands 659, 646, 647, 648 and 638): a variable out, which gets the
 // command's event variable in kUndergroundCounts as it is. By the explainer's reading the Underground adds to each; a
 // Hearthome person gives a reward when one reaches 100. 638: a variable out, which gets 1 when event variable
 // kStoreVariable is at least kStoreVisitsNeeded, else 0.
@@ -54,7 +54,7 @@ Result<Flow> onStoreVisits(Machine &m) {
 						[](std::uint16_t v) { return static_cast<std::uint16_t>(v >= kStoreVisitsNeeded ? 1 : 0); });
 }
 
-// 460 (game-scripts.md, Command 461): the journal is given; the script goes on in the same step.
+// 460 (script-commands/400-499.md, Command 461): the journal is given; the script goes on in the same step.
 Result<Flow> onGiveJournal(Machine &m) {
 	if (auto set = setFlag(m.state(), kJournalFlag, true); !set) {
 		return std::unexpected(set.error());
@@ -62,7 +62,7 @@ Result<Flow> onGiveJournal(Machine &m) {
 	return Flow::Continue;
 }
 
-// 461 (game-scripts.md, Command 461): five values, the first two a kind and a parameter. Without the journal it
+// 461 (script-commands/400-499.md, Command 461): five values, the first two a kind and a parameter. Without the journal it
 // writes nothing.
 Result<Flow> onAddJournal(Machine &m) {
 	auto read = values<5>(m);
@@ -78,7 +78,7 @@ Result<Flow> onAddJournal(Machine &m) {
 	}
 	const std::array<std::uint16_t, 5> v = *read;
 	const std::uint16_t kind = v[0];
-	// The kinds kept as they are, and those kept with their parameter, as ranges (game-scripts.md, Command 461).
+	// The kinds kept as they are, and those kept with their parameter, as ranges (script-commands/400-499.md, Command 461).
 	using Kinds = std::array<std::array<std::uint16_t, 2>, 2>;
 	constexpr Kinds kPlainKinds{{{16, 17}, {36, 40}}}, kParameterKinds{{{18, 19}, {21, 26}}};
 	const auto within = [kind](const Kinds &ranges) {
@@ -106,8 +106,8 @@ Result<Flow> onAddJournal(Machine &m) {
 	return Flow::Yield;
 }
 
-// 566 (game-scripts.md, Command 566).
-// 566 and 696 (game-scripts.md, Command 566): an entry of group 2 of the record's kind stays while its count is under 3;
+// 566 (script-commands/500-599.md, Command 566).
+// 566 and 696 (script-commands/500-599.md, Command 566): an entry of group 2 of the record's kind stays while its count is under 3;
 // otherwise it, or the first free entry, takes the record.
 Result<void> writeGroup2(ScriptState &s, const Record &r) {
 	constexpr std::uint8_t kRenewAt = 3;
@@ -141,7 +141,7 @@ Result<Flow> onAddRecord(Machine &m) {
 	return Flow::Continue;
 }
 
-// 780 (game-scripts.md, Command 780): a record of kind kKind with value 1 and place 0, written as 566 writes its own.
+// 780 (script-commands/700-799.md, Command 780): a record of kind kKind with value 1 and place 0, written as 566 writes its own.
 Result<Flow> onAddRecord780(Machine &m) {
 	if (!m.input().date) {
 		return fail("780 needs the game clock's date");
@@ -154,7 +154,7 @@ Result<Flow> onAddRecord780(Machine &m) {
 	return Flow::Continue;
 }
 
-// 696 (game-scripts.md, Command 696): a record of kind 10 of the party slot (a value), written as 566 writes its own.
+// 696 (script-commands/600-699.md, Command 696): a record of kind 10 of the party slot (a value), written as 566 writes its own.
 Result<Flow> onRecordMember(Machine &m) {
 	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!slot) {
@@ -179,7 +179,7 @@ Result<Flow> onRecordMember(Machine &m) {
 	return Flow::Continue;
 }
 
-// 484 (game-scripts.md, Command 484): `Input::frontierByte`, whole.
+// 484 (script-commands/400-499.md, Command 484): `Input::frontierByte`, whole.
 Result<Flow> onReadFrontierByte(Machine &m) {
 	auto out = m.u16();
 	if (!out) {
@@ -196,14 +196,14 @@ Result<Flow> onReadFrontierByte(Machine &m) {
 }
 
 namespace {
-// The A that 709, 721, 725 and 732 take: 0-2; with 3 the game never goes on (game-scripts.md, Commands 709 and 721).
+// The A that 709, 721, 725 and 732 take: 0-2; with 3 the game never goes on (script-commands/700-799.md, Commands 709 and 721).
 constexpr std::uint16_t kFrontierLevels = 3;
 // The Factory's records: from 0x0A + 8A + 4B, the last streak at + 1 and the trades at + 3 (records-screen.md, The
 // Battle Frontier's record); the Hall's last streak at 0x23 + 12A.
 constexpr std::uint16_t kFactoryFirst = 0x0A, kFactoryPerLevel = 8, kFactoryPerMode = 4, kFactoryStreak = 1,
 						kFactoryTrades = 3, kHallFirst = 0x23, kHallPerLevel = 12, kFactoryModes = 2;
 // The Castle's records from 0x46 + 8A: the last streak at + 1 and points at + 2 made 0, + 5 to + 7 made 1; the
-// Arcade's last streak at 0x5E + 2A + 1 (game-scripts.md, Commands 725 and 732).
+// Arcade's last streak at 0x5E + 2A + 1 (script-commands/700-799.md, Commands 725 and 732).
 constexpr std::uint16_t kCastleFirst = 0x46, kCastlePerLevel = 8, kArcadeFirst = 0x5E, kArcadePerLevel = 2,
 						kArcadeStreak = 1;
 constexpr std::array<std::uint16_t, 2> kCastleZeroed{1, 2};
@@ -229,7 +229,7 @@ Result<std::uint16_t> frontierLevel(Machine &m, std::uint16_t command) {
 }
 }
 
-// 709 A B (game-scripts.md, Command 709): the Factory's last streak and trades for A and B, and its bit A + 4B.
+// 709 A B (script-commands/700-799.md, Command 709): the Factory's last streak and trades for A and B, and its bit A + 4B.
 Result<Flow> onClearFactoryStreak(Machine &m) {
 	auto level = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!level) {
@@ -250,7 +250,7 @@ Result<Flow> onClearFactoryStreak(Machine &m) {
 	return Flow::Continue;
 }
 
-// 721 A (game-scripts.md, Command 721): the Hall's last streak for A, and its bit A.
+// 721 A (script-commands/700-799.md, Command 721): the Hall's last streak for A, and its bit A.
 Result<Flow> onClearHallStreak(Machine &m) {
 	auto level = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!level) {
@@ -266,7 +266,7 @@ Result<Flow> onClearHallStreak(Machine &m) {
 }
 
 namespace {
-// 480's answer from the Tower's best streak and the bits of section 23 + 0x95C (game-scripts.md, Command 480): three
+// 480's answer from the Tower's best streak and the bits of section 23 + 0x95C (script-commands/400-499.md, Command 480): three
 // tiers of streak, each with a bit that ends the tier and a bit that picks the second answer.
 struct StreakTier {
 	std::uint16_t from;  // the streak the tier starts at
@@ -293,7 +293,7 @@ std::uint16_t towerTier(std::uint16_t best, std::uint16_t marks) {
 }
 }
 
-// 480 (game-scripts.md, Command 480): `towerTier` of `Input::towerBest` and `Input::frontierMarks`.
+// 480 (script-commands/400-499.md, Command 480): `towerTier` of `Input::towerBest` and `Input::frontierMarks`.
 Result<Flow> onRankTowerStreak(Machine &m) {
 	auto out = m.u16();
 	if (!out) {
@@ -309,7 +309,7 @@ Result<Flow> onRankTowerStreak(Machine &m) {
 	return Flow::Continue;
 }
 
-// 725 A (game-scripts.md, Commands 725 and 732): the Castle's records for A, and its bit A.
+// 725 A (script-commands/700-799.md, Commands 725 and 732): the Castle's records for A, and its bit A.
 Result<Flow> onClearCastleStreak(Machine &m) {
 	constexpr std::uint16_t kCommand = 725;
 	auto level = frontierLevel(m, kCommand);
@@ -328,7 +328,7 @@ Result<Flow> onClearCastleStreak(Machine &m) {
 	return Flow::Continue;
 }
 
-// 732 A (game-scripts.md, Commands 725 and 732): the Arcade's last streak for A, and its bit A.
+// 732 A (script-commands/700-799.md, Commands 725 and 732): the Arcade's last streak for A, and its bit A.
 Result<Flow> onClearArcadeStreak(Machine &m) {
 	constexpr std::uint16_t kCommand = 732;
 	auto level = frontierLevel(m, kCommand);
@@ -341,7 +341,7 @@ Result<Flow> onClearArcadeStreak(Machine &m) {
 	return Flow::Continue;
 }
 
-// 702 (game-scripts.md, Command 702): the flag counts here, the rest from `Input::savedStars`.
+// 702 (script-commands/700-799.md, Command 702): the flag counts here, the rest from `Input::savedStars`.
 Result<Flow> onCountStars(Machine &m) {
 	constexpr std::uint16_t kFirstAnyFlag = 0x968, kLastAnyFlag = 0x96C, kSavedMost = 3;
 	auto out = m.u16();
@@ -376,7 +376,7 @@ Result<Flow> onCountStars(Machine &m) {
 	return Flow::Continue;
 }
 
-// 568 (game-scripts.md, Command 568).
+// 568 (script-commands/500-599.md, Command 568).
 Result<Flow> onRecordRoom(Machine &m) {
 	auto kind = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	auto out = m.u16();
@@ -432,7 +432,7 @@ Result<Flow> onMarkSection12(Machine &m) {
 	return Flow::Continue;
 }
 
-// 754 (game-scripts.md, Command 754): tag 9, the rest cleared.
+// 754 (script-commands/700-799.md, Command 754): tag 9, the rest cleared.
 Result<Flow> onResetSpecialSlot(Machine &m) {
 	constexpr std::uint8_t kTag = 9;
 	std::array<std::uint8_t, kSpecialSlotSize> slot{};
@@ -441,7 +441,7 @@ Result<Flow> onResetSpecialSlot(Machine &m) {
 	return Flow::Continue;
 }
 
-// 302 and 303 (game-scripts.md, Commands 302 and 303): the record's number as it is, then a variable, which gets 1
+// 302 and 303 (script-commands/300-399.md, Commands 302 and 303): the record's number as it is, then a variable, which gets 1
 // when that record of save section 14 (302) or of its second group (303) is in use; the script goes on next frame.
 Result<Flow> recordInUse(Machine &m, std::uint16_t records, const std::optional<std::uint16_t> &used) {
 	auto x = m.u16();
@@ -461,7 +461,7 @@ Result<Flow> recordInUse(Machine &m, std::uint16_t records, const std::optional<
 	return Flow::Yield;
 }
 
-// 447 (game-scripts.md, Command 447): a variable, which gets 1 if the Day Care has an egg waiting, else 0.
+// 447 (script-commands/400-499.md, Command 447): a variable, which gets 1 if the Day Care has an egg waiting, else 0.
 Result<Flow> onEggWaiting(Machine &m) {
 	auto out = m.u16();
 	if (!out) {
@@ -474,7 +474,7 @@ Result<Flow> onEggWaiting(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 594 (game-scripts.md, Command 594): the PC's empty box slots, 18 boxes of 30 less those that hold a Pokémon.
+// 594 (script-commands/500-599.md, Command 594): the PC's empty box slots, 18 boxes of 30 less those that hold a Pokémon.
 Result<std::uint16_t> freeBoxSlotsAnswer(Machine &m) {
 	constexpr std::uint16_t kBoxSlots = 18 * 30;
 	if (!m.input().filledBoxSlots) {
@@ -486,7 +486,7 @@ Result<std::uint16_t> freeBoxSlotsAnswer(Machine &m) {
 	return static_cast<std::uint16_t>(kBoxSlots - *m.input().filledBoxSlots);
 }
 
-// 514 (game-scripts.md, Command 514): a byte; 0 starts a Great Marsh visit, 1 ends it, any other does nothing.
+// 514 (script-commands/500-599.md, Command 514): a byte; 0 starts a Great Marsh visit, 1 ends it, any other does nothing.
 Result<Flow> onVisitMarsh(Machine &m) {
 	constexpr std::uint8_t kStart = 0, kEnd = 1;
 	auto mode = m.u8();
@@ -509,13 +509,13 @@ Result<Flow> onVisitMarsh(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 795 (game-scripts.md, Command 795): the Great Marsh visit's catches.
+// 795 (script-commands/500-599.md, Command 795): the Great Marsh visit's catches.
 Result<std::uint16_t> marshCatchesAnswer(Machine &m) {
 	return std::uint16_t{m.state().marsh.record[kMarshCatches]};
 }
 
-// 727 (game-scripts.md, Command 727): bit 0 of the byte at save section 10 + 0x74D.
-// 726 (game-scripts.md, Command 726): with the extra save data not made, asks whoever keeps the save to make it and
+// 727 (script-commands/700-799.md, Command 727): bit 0 of the byte at save section 10 + 0x74D.
+// 726 (script-commands/700-799.md, Command 726): with the extra save data not made, asks whoever keeps the save to make it and
 // waits; with it made, does nothing.
 Result<Flow> onMakeExtraSave(Machine &m) {
 	if (!m.input().extraSaveMade) {
@@ -536,7 +536,7 @@ Result<std::uint16_t> extraSaveMadeAnswer(Machine &m) {
 	return std::uint16_t{*m.input().extraSaveMade ? std::uint16_t{1} : std::uint16_t{0}};
 }
 
-// 805 (game-scripts.md, Command 805): 0 with the extra save data not made, else the count of species with a record
+// 805 (script-commands/800-899.md, Command 805): 0 with the extra save data not made, else the count of species with a record
 // in its chunk 0x20.
 Result<std::uint16_t> hallSpeciesAnswer(Machine &m) {
 	if (!m.input().extraSaveMade) {
@@ -551,7 +551,7 @@ Result<std::uint16_t> hallSpeciesAnswer(Machine &m) {
 	return *m.input().hallSpecies;
 }
 
-// 574 (game-scripts.md, Command 574): a mode, then what the mode takes; every mode goes on at once. 0, 7 and 8 load
+// 574 (script-commands/500-599.md, Command 574): a mode, then what the mode takes; every mode goes on at once. 0, 7 and 8 load
 // and drop the gift block, which the engine does not keep. 1 writes whether a gift waits, 2 its type, 3 whether it can
 // be received; 4 asks whoever keeps the save to give it; 5 and 6 write the bank and entry of the line for a gift
 // received and for one not. Modes 3-6 need a gift waiting, and a mode past 8 is refused.
@@ -609,7 +609,7 @@ Result<Flow> onMysteryGift(Machine &m) {
 	return Flow::Continue;
 }
 
-// 388 (game-scripts.md, Command 388): a mode (a value): 0 asks for the player's pose at a berry tree and holds the
+// 388 (script-commands/300-399.md, Command 388): a mode (a value): 0 asks for the player's pose at a berry tree and holds the
 // script kTreePoseFrames; 1 asks for the usual form back and yields a frame. Other modes are refused.
 Result<Flow> onTreePose(Machine &m) {
 	auto mode = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -625,7 +625,7 @@ Result<Flow> onTreePose(Machine &m) {
 	return Flow::Yield;
 }
 
-// 387 (game-scripts.md, Command 387): an item (a value), the berry to plant in the tree the script runs for, asked
+// 387 (script-commands/300-399.md, Command 387): an item (a value), the berry to plant in the tree the script runs for, asked
 // of whoever keeps the save; the script goes on at once. The game takes any item; the engine refuses one that is
 // not a berry, and more than kBerries at once.
 Result<Flow> onPlantBerry(Machine &m) {
@@ -645,7 +645,7 @@ Result<Flow> onPlantBerry(Machine &m) {
 	return Flow::Continue;
 }
 
-// 540 (game-scripts.md, Command 540): a byte, the roaming Pokémon to start, asked of whoever keeps the save; the
+// 540 (script-commands/500-599.md, Command 540): a byte, the roaming Pokémon to start, asked of whoever keeps the save; the
 // script goes on at once. The game asserts past 5; the engine refuses it, and more than kRoamers at once.
 Result<Flow> onStartRoamer(Machine &m) {
 	auto roamer = m.u8();
@@ -663,7 +663,7 @@ Result<Flow> onStartRoamer(Machine &m) {
 	return Flow::Continue;
 }
 
-// 596 (game-scripts.md, Command 596): 1 when all 6 entries of save section 32 hold a Pokémon, else 0.
+// 596 (script-commands/500-599.md, Command 596): 1 when all 6 entries of save section 32 hold a Pokémon, else 0.
 Result<std::uint16_t> transferFullAnswer(Machine &m) {
 	if (!m.input().transferFull) {
 		return fail("596 asks for save section 32, and no save gives it here");
@@ -682,7 +682,7 @@ Result<Flow> onPhotoUsed(Machine &m) {
 	return recordInUse(m, kPhotos, photos ? std::optional<std::uint16_t>{*photos} : std::nullopt);
 }
 
-// 557 (game-scripts.md, Command 557): mode 1 sets the marks, mode 2 reads section 7's; another mode writes
+// 557 (script-commands/500-599.md, Command 557): mode 1 sets the marks, mode 2 reads section 7's; another mode writes
 // nothing, as the game does past its error routine.
 Result<Flow> onSection7Mark(Machine &m) {
 	auto mode = m.u8();
@@ -772,7 +772,7 @@ Result<Flow> onHideSaveInfo(Machine &m) {
 	return Flow::Continue;
 }
 
-// 466 (game-scripts.md, Command 466): an accessory id and a count, both values; the count adds up to a cap.
+// 466 (script-commands/400-499.md, Command 466): an accessory id and a count, both values; the count adds up to a cap.
 Result<Flow> onGiveAccessory(Machine &m) {
 	auto read = values<2>(m);
 	if (!read) {
@@ -789,7 +789,7 @@ Result<Flow> onGiveAccessory(Machine &m) {
 	return Flow::Continue;
 }
 
-// 469 (game-scripts.md, Command 469): a backdrop id, a value; a new one records how many were owned before it.
+// 469 (script-commands/400-499.md, Command 469): a backdrop id, a value; a new one records how many were owned before it.
 Result<Flow> onGiveBackdrop(Machine &m) {
 	auto read = values<1>(m);
 	if (!read) {
@@ -807,8 +807,8 @@ Result<Flow> onGiveBackdrop(Machine &m) {
 	return Flow::Continue;
 }
 
-// 608 (game-scripts.md, Command 608): an event, a plain number; its points join the trainer score, up to a cap.
-// 485 (game-scripts.md, Command 485): game record n (a number) counts one more, up to its cap.
+// 608 (script-commands/600-699.md, Command 608): an event, a plain number; its points join the trainer score, up to a cap.
+// 485 (script-commands/400-499.md, Command 485): game record n (a number) counts one more, up to its cap.
 Result<Flow> onCountRecord(Machine &m) {
 	auto id = m.u16();
 	if (!id) {
@@ -826,7 +826,7 @@ Result<Flow> onCountRecord(Machine &m) {
 	return Flow::Continue;
 }
 
-// 821 (game-scripts.md, Command 821): game record n (a number) gains a 4-byte amount, the sum taken in 32 bits, up to
+// 821 (script-commands/800-899.md, Command 821): game record n (a number) gains a 4-byte amount, the sum taken in 32 bits, up to
 // its cap.
 Result<Flow> onAddToRecord(Machine &m) {
 	auto id = m.u16();
@@ -864,12 +864,12 @@ Result<Flow> onAddScore(Machine &m, Command command) {
 	return Flow::Continue;
 }
 
-// 608 and 778 (game-scripts.md, Commands 608 and 778): an event as written; its points go to the trainer score, capped.
+// 608 and 778 (script-commands/600-699.md, Commands 608 and 778): an event as written; its points go to the trainer score, capped.
 Commands::Meaning addScore(Command command) {
 	return [command](Machine &m) -> Result<Flow> { return onAddScore(m, command); };
 }
 
-// 595 (game-scripts.md, Command 595): a value, 0 to start a timed run, 1 to end it. The end works out the bonus from
+// 595 (script-commands/500-599.md, Command 595): a value, 0 to start a timed run, 1 to end it. The end works out the bonus from
 // the whole seconds the run took and adds kTimedRunEvent to the score; another value is refused.
 Result<Flow> onTimedRun(Machine &m) {
 	constexpr std::uint16_t kStart = 0, kEnd = 1;
@@ -899,7 +899,7 @@ Result<Flow> onTimedRun(Machine &m) {
 	return setFlag(s, kTimedRunFlag, false).transform([] { return Flow::Continue; });
 }
 
-// 624 (game-scripts.md, Command 624): a value V, 0-3, then a byte: not 0 writes V's mark into variable
+// 624 (script-commands/600-699.md, Command 624): a value V, 0-3, then a byte: not 0 writes V's mark into variable
 // kFirstMarkVariable + V, 0 writes 0 there.
 Result<Flow> onSetEventMark(Machine &m) {
 	auto v = values<1>(m);
@@ -926,7 +926,7 @@ Result<std::uint16_t> saveStatusAnswer(Machine &m) {
 	return std::uint16_t{*m.input().saveStatus};
 }
 
-// 133 (game-scripts.md, Command 133): 1 with a free byte in section 12's store. Its two values change nothing.
+// 133 (script-commands/100-199.md, Command 133): 1 with a free byte in section 12's store. Its two values change nothing.
 Result<std::uint16_t> storeRoomAnswer(Machine &m) {
 	if (auto unused = values<2>(m); !unused) {
 		return std::unexpected(unused.error());
@@ -937,7 +937,7 @@ Result<std::uint16_t> storeRoomAnswer(Machine &m) {
 	return std::uint16_t{*m.input().storeRoom};
 }
 
-// 586 (game-scripts.md, Command 586): the count's low 20 bits, of which a variable keeps the low 16.
+// 586 (script-commands/500-599.md, Command 586): the count's low 20 bits, of which a variable keeps the low 16.
 Result<std::uint16_t> section12CountAnswer(Machine &m) {
 	constexpr std::uint32_t kCountBits = 0xFFFFF;
 	if (!m.input().section12Count) {

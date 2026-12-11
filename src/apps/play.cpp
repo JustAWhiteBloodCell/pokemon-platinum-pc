@@ -630,7 +630,7 @@ rom::Result<MessageBox> Game::boxFor(const script::ScriptState &scripts, const M
 	out.shown = m;
 	out.pages = pagesOf((*bank)[m.index]);
 	out.buffers = std::move(*buffers);
-	// 43 draws the whole text at once, so the box shows its last page printed (game-scripts.md, Command 43).
+	// 43 draws the whole text at once, so the box shows its last page printed (script-commands/000-099.md, Command 43).
 	out.page = m.atOnce ? static_cast<std::uint16_t>(out.pages - 1) : std::uint16_t{0};
 	out.breaks = lineBreaksOf((*bank)[m.index], out.page, out.buffers);
 	if (m.atOnce) {
@@ -681,7 +681,7 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 			}
 			std::uint16_t item = scripts.bufferValues[n];
 			if (kind == script::Text::MachineMove) {
-				// Not a TM or HM: move 0 (game-scripts.md, Command 211).
+				// Not a TM or HM: move 0 (script-commands/200-299.md, Command 211).
 				const std::size_t k = item - std::size_t{formats::item::firstMachine};
 				item = item >= formats::item::firstMachine && k < wildWorld_->machineMoves.size()
 						   ? wildWorld_->machineMoves[k]
@@ -823,7 +823,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		seen = static_cast<std::uint16_t>(seen + (regionalDex_[s] != 0 && (wild_.dexSeen[(s - 1) / 8] >> (s - 1) % 8 & 1)));
 	}
 	told.regionalSeen = seen;
-	// 288 counts the seen bits of species 1-493 (game-scripts.md, Command 288).
+	// 288 counts the seen bits of species 1-493 (script-commands/300-399.md, Command 288).
 	constexpr std::size_t kLastSpecies = 493;
 	std::uint16_t seenAll = 0;
 	for (std::size_t s = 1; s <= kLastSpecies; ++s) {
@@ -839,7 +839,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		told.sealCase->stored[seal - 1u] = goodsHeld_.seals[seal - 1u];
 		told.sealCase->held[seal - 1u] = static_cast<std::uint16_t>(sim::mart::sealsHeld(goodsHeld_, seal));
 	}
-	// 791's height: the player's record keeps twice the tiles (+ 0x68; game-scripts.md, Command 824), and a tile is
+	// 791's height: the player's record keeps twice the tiles (+ 0x68; script-commands/800-899.md, Command 824), and a tile is
 	// 1 << 16 of the 20.12 height.
 	constexpr int kHalfTileShift = 15;
 	told.playerGridHeight = state.y >> kHalfTileShift;
@@ -850,7 +850,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.partyConditions = partyConditions(wild_);
 	told.returnZone = static_cast<std::uint16_t>(state.returnPoint.zone);  // 16 bits, as 284 reads it
 	told.facing = static_cast<std::uint8_t>(state.facing);
-	// 524's word: the talked-to person's event word 6 (game-scripts.md, Command 524).
+	// 524's word: the talked-to person's event word 6 (script-commands/500-599.md, Command 524).
 	if (state.talking) {
 		if (const auto e = world_->talkEvent(state.zone, *state.talking)) {
 			told.talkerKind = e->kind;
@@ -859,7 +859,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.ungrounded = sim::anyUngrounded(state);
 	told.fieldSeed = wild_.field.state;
 	told.hour = hour_;
-	// The date with its weekday, 0 Sunday: 1 January 2000 was a Saturday (game-scripts.md, Command 564).
+	// The date with its weekday, 0 Sunday: 1 January 2000 was a Saturday (script-commands/500-599.md, Command 564).
 	constexpr std::uint32_t kWeekdayOfDayZero = 6, kWeekdays = 7;
 	if (const auto days = sim::new_game::dayCount({date_[0], date_[1], date_[2]})) {
 		told.date = std::array<std::uint8_t, 4>{static_cast<std::uint8_t>((kWeekdayOfDayZero + *days) % kWeekdays),
@@ -892,7 +892,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		auto door = world_->doorAt(state.zone, x, z, doorModels_);
 		return door ? *door : std::nullopt;  // a grid that cannot be read has no door; moving on it fails first
 	};
-	// 368's switch under the player (game-scripts.md, Command 368); a grid that cannot be read has none.
+	// 368's switch under the player (script-commands/300-399.md, Command 368); a grid that cannot be read has none.
 	auto waterSwitch = world_->propOn(state.zone, state.x, state.z, script::kWaterSwitches);
 	told.waterSwitch = waterSwitch && *waterSwitch ? **waterSwitch : std::uint16_t{0};
 	told.cryOf = cryOf_;
@@ -1141,13 +1141,13 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 			}
 		}
 	}
-	// 808's forms (game-scripts.md, Command 808; saves.md, Forms).
+	// 808's forms (script-commands/800-899.md, Command 808; saves.md, Forms).
 	if (const auto rule = std::exchange(scripts.giratinaForms, std::nullopt)) {
 		if (auto set = giratinaForms(wild.party, *rule); !set) {
 			return set;
 		}
 	}
-	// 235's white-out (game-scripts.md, Command 235): as a lost battle's, in place of the script.
+	// 235's white-out (script-commands/200-299.md, Command 235): as a lost battle's, in place of the script.
 	if (std::exchange(scripts.whiteOut, false)) {
 		if (auto woke = whiteOut(wild, state, scripts); !woke) {
 			return std::unexpected(woke.error());
@@ -1155,12 +1155,12 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		if (auto set = giratinaForms(wild.party, script::GiratinaForms::ByItem); !set) {
 			return set;
 		}
-		scripts.musicStopped = false;  // the new zone's music starts (game-scripts.md, Commands 80 and 81)
+		scripts.musicStopped = false;  // the new zone's music starts (script-commands/000-099.md, Commands 80 and 81)
 		scripts.music.reset();
 	}
-	// The badges 348 gave (game-scripts.md, Command 348).
+	// The badges 348 gave (script-commands/300-399.md, Command 348).
 	wild.badges = static_cast<std::uint8_t>(wild.badges | std::exchange(scripts.badgesGiven, 0));
-	// The respawn 332 set (game-scripts.md, Command 332).
+	// The respawn 332 set (script-commands/300-399.md, Command 332).
 	if (const auto respawn = std::exchange(scripts.respawnGiven, 0); respawn != 0) {
 		wild.respawn = respawn;
 	}
@@ -1259,13 +1259,13 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	scripts.sounds.clear();
 	scripts.cries.clear();
 	scripts.soundsStopped.clear();
-	// The floor box's task closes it in the frame its variable reads kFloorBoxClosed (game-scripts.md, Command 285).
+	// The floor box's task closes it in the frame its variable reads kFloorBoxClosed (script-commands/200-299.md, Command 285).
 	if (scripts.floorBox) {
 		if (auto v = script::variable(scripts, scripts.floorBox->variable); v && *v == kFloorBoxClosed) {
 			scripts.floorBox.reset();
 		}
 	}
-	// 283's return point is kept in save section 6's record 3, the field's (game-scripts.md, Command 283).
+	// 283's return point is kept in save section 6's record 3, the field's (script-commands/200-299.md, Command 283).
 	if (const auto &point = scripts.returnPoint) {
 		next->returnPoint = {point->zone, point->warp, point->x, point->z, point->facing};
 		scripts.returnPoint.reset();
@@ -1804,7 +1804,7 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 		}
 	}
 	if (state.zone != state_.zone) {
-		scripts.musicStopped = false;  // the new zone's music starts (game-scripts.md, Commands 80 and 81)
+		scripts.musicStopped = false;  // the new zone's music starts (script-commands/000-099.md, Commands 80 and 81)
 		scripts.music.reset();
 	}
 	state_ = std::move(state);
@@ -2051,7 +2051,7 @@ void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std
 		}
 		return *held != 0 ? std::optional<std::uint16_t>{*held} : std::nullopt;
 	};
-	// Items past the table read as item 0, as the game reads them (game-scripts.md, Commands 127 and 128).
+	// Items past the table read as item 0, as the game reads them (script-commands/100-199.md, Commands 127 and 128).
 	input.itemPocket = [pockets](std::uint16_t item) -> rom::Result<std::uint8_t> {
 		if (pockets.empty()) {
 			return std::unexpected(Error{"there is no item table"});
@@ -2139,7 +2139,7 @@ std::uint8_t savedSlots(std::span<const sim::battle::Battler> party, std::span<c
 }  // namespace
 
 std::uint8_t partyEventSlots(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved) {
-	constexpr std::size_t kEventAt = 0x18;  // section B (game-scripts.md, Command 811)
+	constexpr std::size_t kEventAt = 0x18;  // section B (script-commands/800-899.md, Command 811)
 	constexpr std::uint8_t kEventBit = 0x01;
 	return savedSlots(party, saved,
 					  [](const formats::PartyMember &m) { return (m.section(1)[kEventAt] & kEventBit) != 0; });
@@ -2176,7 +2176,7 @@ std::uint8_t partyRibbonCount(std::span<const sim::battle::Battler> party, std::
 }
 
 std::uint8_t partyBadSlots(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved) {
-	constexpr std::uint16_t kBadBit = 0x04;  // the entry's word at + 4 (game-scripts.md, Command 695)
+	constexpr std::uint16_t kBadBit = 0x04;  // the entry's word at + 4 (script-commands/600-699.md, Command 695)
 	return savedSlots(party, saved, [](const formats::PartyMember &m) { return (m.flags & kBadBit) != 0; });
 }
 
@@ -2265,7 +2265,7 @@ float walkwayQuarters(const script::Walkways &walkways) {
 	if (!walkways.turn || walkways.turn->kind >= script::kWalkwayTurns) {
 		return rotation;
 	}
-	// By 374's kind of turn: a quarter on, a quarter back, a half (game-scripts.md, Command 374).
+	// By 374's kind of turn: a quarter on, a quarter back, a half (script-commands/300-399.md, Command 374).
 	constexpr std::array<int, script::kWalkwayTurns> kQuartersByTurn{1, -1, 2};
 	const int quarters = kQuartersByTurn[walkways.turn->kind];
 	const int steps = std::abs(quarters) * kWalkwayStepsPerQuarter;

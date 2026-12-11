@@ -1,4 +1,4 @@
-"""The zone's weather word, and commands 195 (Flash) and 196 (Defog) that clear it (game-scripts.md, Commands 195 and
+"""The zone's weather word, and commands 195 (Flash) and 196 (Defog) that clear it (script-commands/100-199.md, Commands 195 and
 196), from the house state of script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is
 rewritten to a warp (190) to a zone's first warp tile, then 2, or then 195 or 196 and 2. The word is the u16 at RAM
 0x0227F496, block 0 + 0x53A, the zone word's record + 0x66; the explainer named the routines. Checked, 250 frames after

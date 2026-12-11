@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Command 572's prop animation in every zone whose scripts use it (game-scripts.md, Command 572), as
+"""Command 572's prop animation in every zone whose scripts use it (script-commands/500-599.md, Command 572), as
 script_prop_animation.py runs it in zone 105: from the house state of script_commands.py, the test-bed script after
 73 is rewritten to a warp (190) to the zone's first warp tile, then `572 A SET`, a cry and 2 (zone 327, with no warp, at the tile in front of its person). The zones and sets come
 from a survey of the script files: 18, 105, 114, 142, 463 and 516 with set 4, and the Battle Tower's 327 with set 3.

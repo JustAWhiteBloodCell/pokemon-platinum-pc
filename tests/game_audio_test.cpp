@@ -255,7 +255,7 @@ void playersRom() {
 	PT_CHECK(a->hear({std::nullopt, 0, std::nullopt, {apps::kPageSound}}) && player(apps::kPageSound) && player(music));
 	PT_CHECK(a->render(first) && !player(apps::kPageSound) && player(music) && a->music() == music);
 	PT_CHECK(b->render(other) && first != other);  // the sound was heard
-	// 74 stops a sound that plays: the music goes on (game-scripts.md, Command 74).
+	// 74 stops a sound that plays: the music goes on (script-commands/000-099.md, Command 74).
 	apps::AudioCue stop;
 	PT_CHECK(a->hear({std::nullopt, 0, std::nullopt, {apps::kPageSound}}) && player(apps::kPageSound));
 	stop.stoppedSounds = {apps::kPageSound};

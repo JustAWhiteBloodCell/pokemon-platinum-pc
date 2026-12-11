@@ -1,4 +1,4 @@
-"""Command 390, moving a person's event template (game-scripts.md, Command 390), from the house state of
+"""Command 390, moving a person's event template (script-commands/300-399.md, Command 390), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the zone's person templates are found through the script context
 (+0x80, the field system; its +0x14, the event data: +4 the person count, +0x14 the templates, 0x20 bytes each) and her
 script after 73 rewritten to `390 id x z` and a cry. Checked, each from a fresh load, as the cry comes:

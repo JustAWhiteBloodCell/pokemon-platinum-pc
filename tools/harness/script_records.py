@@ -1,4 +1,4 @@
-"""Commands 485 and 821, a game record counted or added to (game-scripts.md, Commands 485 and 821), from the house
+"""Commands 485 and 821, a game record counted or added to (script-commands/400-499.md, Commands 485 and 821), from the house
 state of script_commands.py: as the test-bed script's 73 starts, a record may be set (decrypted, changed and encrypted
 again as card_picture.py does) and her script after 73 is rewritten to the case's 485s (or 821), a cry and 2; the
 record is read as the cry comes. Checked,

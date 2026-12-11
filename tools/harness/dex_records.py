@@ -1,7 +1,7 @@
 """The save's Pokédex records beyond the bits, and the unlocks (pokedex.md, The save). From the house state of
 script_commands.py, the test-bed script after its 73 is rewritten, and block 0 (0x0227E1B0) is compared before and
 after; the Pokédex section is block 0 + 0x1328. A cry of a variable (76) shows its value. Command 150 gives Pokémon
-(game-scripts.md, Command 150): with the field generator pinned as 73 starts, the personality values are known
+(script-commands/100-199.md, Command 150): with the field generator pinned as 73 starts, the personality values are known
 before the run (saves.md, A given Pokémon's entry), and `predicted` gives the records the doc's rule makes of them.
 Checked, each from a fresh load:
 - 343 before and after 344, and 557 with mode 2 before and after mode 1: the cries give 0, 1, 0, 1; block 0 changes

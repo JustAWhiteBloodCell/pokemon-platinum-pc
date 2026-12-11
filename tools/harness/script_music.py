@@ -1,4 +1,4 @@
-"""Command 80, playing a sequence as the field's music (game-scripts.md, Command 80), from the house state of
+"""Command 80, playing a sequence as the field's music (script-commands/000-099.md, Command 80), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands and a cry, and
 each frame the current music (u16 at 0x021BEB04) is read. Checked, each from a fresh load:
 - `80 1098` and `80 1002` (both on player 1 by the archive): the current music is the sequence from 80's frame for

@@ -107,10 +107,10 @@ inline constexpr std::size_t savedFlagBytes = 364;      // flags 0-2911; flag 0 
 // The trainer card's sources in block 0 (docs/re/trainer-card.md): section 0's two dates, section 19 (the badges'
 // polish words, then the signature) and section 20 (the records, stored encrypted).
 inline constexpr std::size_t cardCaseBytes = 0x620, recordsBytes = 0x1BC, recordCount = 0x94;
-inline constexpr std::size_t kStoreBytes = 200;  // section 12's store (game-scripts.md, Command 133)
+inline constexpr std::size_t kStoreBytes = 200;  // section 12's store (script-commands/100-199.md, Command 133)
 inline constexpr std::size_t kFrontierRecords = 100;  // section 23's u16 records below 0x64
 inline constexpr std::size_t kCapsuleBytes = 0x120, kSealKinds = 80;  // section 21's capsules and seal counts
-// The Fashion Case (game-scripts.md, Commands 466 and 469; saves.md): a 4-bit count for each accessory below
+// The Fashion Case (script-commands/400-499.md, Commands 466 and 469; saves.md): a 4-bit count for each accessory below
 // kCountedAccessories, eight to a word, then from + 0x28 a byte for each backdrop.
 inline constexpr std::size_t kCountedAccessories = 61, kBackdrops = 18;
 inline constexpr std::size_t signatureAt = 0x20, signatureBytes = 0x600;
@@ -155,7 +155,7 @@ std::array<std::uint8_t, partyEntrySize> writePartyMember(const PartyMember &m);
 
 // The Pokédex's caught and seen bits (saves.md, Pokédex): species n at bit (n - 1) % 8 of byte (n - 1) / 8.
 inline constexpr std::size_t dexBytes = 0x40;
-// The Unown forms the Pokédex has seen, in the order first seen, 0xFF after the last (game-scripts.md, Command 644).
+// The Unown forms the Pokédex has seen, in the order first seen, 0xFF after the last (script-commands/600-699.md, Command 644).
 inline constexpr std::size_t unownForms = 28;
 inline constexpr std::uint8_t noUnownForm = 0xFF;
 
@@ -210,17 +210,17 @@ struct Save {
 	std::array<std::uint8_t, kCapsuleBytes> capsules{};
 	std::array<std::uint8_t, kSealKinds> sealCounts{};
 	std::uint16_t battlePoints = 0;
-	// Section 23's u16 at + 0x95C, read by 480, and its byte at + 0xBDB, read by 484 (game-scripts.md, Commands 480
+	// Section 23's u16 at + 0x95C, read by 480, and its byte at + 0xBDB, read by 484 (script-commands/400-499.md, Commands 480
 	// and 484); read only.
 	std::uint16_t frontierMarks = 0;
 	std::uint8_t frontierByte = 0;
 	// Section 23's bytes at + 0x1618, + 0x161C, + 0x1620 and + 0x1624, whose bits 709, 721, 725 and 732 clear
-	// (game-scripts.md, Commands 709 and 721, Commands 725 and 732); written back, with the records in `frontier`.
+	// (script-commands/700-799.md, Commands 709 and 721, Commands 725 and 732); written back, with the records in `frontier`.
 	std::uint8_t factoryBits = 0, hallBits = 0, castleBits = 0, arcadeBits = 0;
 	std::array<std::uint16_t, 8> rivalName{};  // as name
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;
-	// Section 6's record 2's zone, the zone the last map change left (block 0 + 0x12A8; game-scripts.md, Commands 512
+	// Section 6's record 2's zone, the zone the last map change left (block 0 + 0x12A8; script-commands/500-599.md, Commands 512
 	// and 284).
 	std::uint32_t previousZone = 0;
 	// Section 6's record 3 (block 0 + 0x12BC): where a warp that leads back takes the player (field-movement.md, Warps

@@ -258,7 +258,7 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 		sounds_[player] = std::move(*made);
 		return {};
 	};
-	// 74 stops its sequence wherever it plays (game-scripts.md, Command 74).
+	// 74 stops its sequence wherever it plays (script-commands/000-099.md, Command 74).
 	for (const std::uint16_t s : cue.stoppedSounds) {
 		std::erase_if(sounds_, [s](const auto &on) { return on.second && on.second->sequence == s; });
 	}

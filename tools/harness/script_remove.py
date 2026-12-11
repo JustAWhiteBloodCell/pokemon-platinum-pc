@@ -1,4 +1,4 @@
-"""Command 101, removing a person (game-scripts.md, Command 101), from the house state of script_commands.py: as the
+"""Command 101, removing a person (script-commands/100-199.md, Command 101), from the house state of script_commands.py: as the
 test-bed script's 73 starts, the test-bed person's record's flag word (+0x1C) is set to 1,000 and the test-bed script after 73 rewritten to `101 id`,
 then a cry. Checked, each from a fresh load:
 - 101 with the test-bed person's id (0, or a variable holding it) sets flag 1,000 and clears bit 0 of the test-bed person's record's first word (in use);

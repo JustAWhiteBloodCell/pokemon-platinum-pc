@@ -1,4 +1,4 @@
-"""Commands 349, 288 and 199, counts and a state read into a variable (game-scripts.md, Commands 349, 288 and 199),
+"""Commands 349, 288 and 199, counts and a state read into a variable (script-commands/300-399.md, Commands 349, 288 and 199),
 from the house state of script_commands.py: as the test-bed script's 73 starts, save block 0's badge byte (+ 0x82),
 the Pokédex's seen bits (+ 0x136C) or the player record's state word (the field system + 0x3C, then + 0x1C) is
 written as each case says, and the

@@ -1,4 +1,4 @@
-"""Command 113, whether the player has at least an amount of money (game-scripts.md, Command 113), from the house
+"""Command 113, whether the player has at least an amount of money (script-commands/100-199.md, Command 113), from the house
 state of script_commands.py: as the test-bed script's 73 starts, save block 0's money (+ 0x7C) is written, and the
 script after 73 is rewritten to `113 0x800C N` (N four bytes), a cry of 0x800C and 2; the cry's species is the answer.
 Checked, each from a fresh load:

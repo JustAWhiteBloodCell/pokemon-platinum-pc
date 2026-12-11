@@ -1,4 +1,4 @@
-"""Commands 826 and 827, a choice menu placed by its right or bottom edge (game-scripts.md, Commands 826 and 827),
+"""Commands 826 and 827, a choice menu placed by its right or bottom edge (script-commands/800-899.md, Commands 826 and 827),
 from the house state of script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to
 `64 20 12 0 1 0x8004`, the case's 826 or 827 (a byte operand), two or three `66` options, `67` and a cry. The menu's
 box on the top screen, 30 frames in, is the bounding box of the pixels that differ from the same script with a count

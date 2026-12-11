@@ -1,4 +1,4 @@
-"""Command 651, an event variable against its target (game-scripts.md, Command 651), from the house state of
+"""Command 651, an event variable against its target (script-commands/600-699.md, Command 651), from the house state of
 script_commands.py: as the test-bed script's 73 starts, saved variable 0x4043 + N is written (in the saved block) and
 the script after 73 is rewritten to `651 N 0x4080` and a cry; 0x4080 is read as the cry comes. Checked, each from a
 fresh load:

@@ -1,4 +1,4 @@
-"""Command 109, a person's movement code (game-scripts.md, Command 109), from the house state of script_commands.py:
+"""Command 109, a person's movement code (script-commands/100-199.md, Command 109), from the house state of script_commands.py:
 as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands, then a cry (76 25 0) and 2. Her
 record (script_commands.HER_RECORD) is read at the cry and its +0x14 (the movement code) and +0x28 (the facing)
 compared. Checked, each from a fresh load:

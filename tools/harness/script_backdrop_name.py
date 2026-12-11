@@ -1,4 +1,4 @@
-"""Command 627, a dress-up backdrop's name into a buffer (game-scripts.md, Command 627), from the house state of
+"""Command 627, a dress-up backdrop's name into a buffer (script-commands/600-699.md, Command 627), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to `627 S V` (S a byte, V a
 value) and a cry, and the routine that fills a buffer from the backdrops' bank (0x0200C01C) is hooked. Checked, each
 from a fresh load:

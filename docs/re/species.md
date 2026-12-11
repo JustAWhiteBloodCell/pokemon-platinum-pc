@@ -45,7 +45,7 @@ an egg's placeholders and alternate forms of some species is a `guess`. Member 0
 regional Pokédex or 0 for none. Species 0 has none, and the numbers run 1 to 210, each once (`confirmed` by
 `tools/re/check_species.py`). That they are the regional numbers is `confirmed` by
 `tools/harness/script_party_dex.py`: command 286 counts a seen species only where its word is not 0, 210 with every
-seen bit set (game-scripts.md, Commands 408 and 286).
+seen bit set (script-commands/400-499.md, Commands 408 and 286).
 
 ## Experience tables
 

@@ -1,4 +1,4 @@
-"""Commands 369, 367, 372, 371 and 752, which reset the map block (game-scripts.md, Command 369), from the house state of
+"""Commands 369, 367, 372, 371 and 752, which reset the map block (script-commands/300-399.md, Command 369), from the house state of
 script_commands.py: as the test-bed script's 73 starts, save section 10's map block (+ 0x700, as script_gym.py finds
 it) is filled with a kind of 7 and data bytes of 0x5A, and the script after 73 is rewritten to the case's commands, a
 cry and 2. Checked, each from a fresh load:

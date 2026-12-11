@@ -1,4 +1,4 @@
-"""Command 621, a message in other glyphs (game-scripts.md, Command 621), from the house state of script_commands.py:
+"""Command 621, a message in other glyphs (script-commands/600-699.md, Command 621), from the house state of script_commands.py:
 as the test-bed script's 73 starts, the script after 73 is rewritten to `621 N` (N a u16) or `44 n` (a byte) and a
 cry. The text routine (overlay 5, 0x021DD444) is hooked as it is called, and the top screen is read 40 frames on.
 Checked, each from a fresh load:

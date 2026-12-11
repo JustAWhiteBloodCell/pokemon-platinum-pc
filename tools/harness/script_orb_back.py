@@ -1,4 +1,4 @@
-"""Command 797, the Griseous Orb back to the bag (game-scripts.md, Command 797), from the house state of
+"""Command 797, the Griseous Orb back to the bag (script-commands/700-799.md, Command 797), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to gifts (150) of Giratina
 (487) and Turtwig (387), each holding item H, `808 0` (Giratina's form by its item), `40 V 0x1234`, `797 V` (V a saved variable, 0x4080)
 and a cry. At the cry each member's species, held item and form (as script_form.py decodes them), the variable and the

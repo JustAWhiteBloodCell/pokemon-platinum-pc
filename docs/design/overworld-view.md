@@ -34,7 +34,7 @@ and anything that moves (characters, animated tiles, water).
 
 ## Doors
 
-A placement whose model is a door (play's `doorModels`, game-scripts.md, Commands 360-364) becomes a `ZoneDoor`: its
+A placement whose model is a door (play's `doorModels`, script-commands/300-399.md, Commands 360-364) becomes a `ZoneDoor`: its
 tile, batches of its own in the scene, and its poses. The poses come from `arc/bm_anime_list.narc`, whose member for
 the model holds four bm_anime.narc members as s32 from +4 (-1 none): the first opens the door, the second shuts it.
 Each is a joint animation (BCA0), and the door is posed at each of its frames, where it stands. For model 67,
@@ -48,7 +48,7 @@ explainer) leaves the door drawn shut, with a note.
 
 ### 572's prop
 
-Command 572 (game-scripts.md, Command 572) plays animation A of the zone's prop of model 0x1F2. Play loads that model
+Command 572 (script-commands/500-599.md, Command 572) plays animation A of the zone's prop of model 0x1F2. Play loads that model
 as a door (`kAnimatedPropModel`), so the prop has its poses. Its bm_anime_list entry names bm_anime members 35 and 36,
 both BTA0 (texture moves), of 31 poses each.
 

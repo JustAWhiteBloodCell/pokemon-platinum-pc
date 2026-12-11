@@ -1,4 +1,4 @@
-"""Command 388, the player's pose at a berry tree (game-scripts.md, Command 388), from the house state of
+"""Command 388, the player's pose at a berry tree (script-commands/300-399.md, Command 388), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to `388 M` (M a value) and a
 cry, and the player's form request (overlay 5's 0x021DFB54, r1 the form) is hooked. Checked, each from a fresh load:
 - `388 0`, from below her and from her left, with no key and with A or B pressed every 20 frames: form 0x10 is asked

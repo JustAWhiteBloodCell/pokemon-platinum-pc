@@ -1,4 +1,4 @@
-"""Commands 586 and 133, two reads of save section 12 (game-scripts.md, Commands 586 and 133), from the house state of
+"""Commands 586 and 133, two reads of save section 12 (script-commands/500-599.md, Commands 586 and 133), from the house state of
 script_commands.py: as the test-bed script's 73 starts, section 12 is changed as each case says and the test-bed script
 after 73 rewritten to the command with its answer in 0x8004, then a cry of 0x8004, so the cry's argument is the
 answer. Section 12 lies at the save (block 0 - 0x14) + 0x14 + the word at save + 0x2002C + 16 x 12. Checked, each from

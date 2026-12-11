@@ -1,4 +1,4 @@
-"""Command 702, a count of achievements into a variable (game-scripts.md, Command 702), from the house state of
+"""Command 702, a count of achievements into a variable (script-commands/700-799.md, Command 702), from the house state of
 script_commands.py: as the test-bed script's 73 starts, flags and save section 23 are set as each case says and the test-bed script
 after 73 rewritten to `702 0x8004` and a cry of 0x8004, so the cry's argument is the count. Flag n is bit n % 8 of the
 byte at block 0 + 0x240 + n / 8; section 23 lies at the save (block 0 - 0x14) + 0x14 + the word at save + 0x2002C +

@@ -1,4 +1,4 @@
-"""Command 658, a roll of P in 101 (game-scripts.md, Command 658), from the house state of script_commands.py: as the
+"""Command 658, a roll of P in 101 (script-commands/600-699.md, Command 658), from the house state of script_commands.py: as the
 test-bed script's 73 starts, the script after 73 is rewritten to `40 0x4000 7`, `658 P 0x4000` (P a byte) and a cry
 of 0x4000, and the field generator (0x021BFB14) is pinned to a seed as 658 starts. With r the high half of the
 generator's next state % 101, checked, each from a fresh load:

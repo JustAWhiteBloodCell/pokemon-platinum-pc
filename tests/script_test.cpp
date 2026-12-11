@@ -772,7 +772,7 @@ void flow() {
 	}
 
 	// 466 adds to an accessory's count up to 9 and ignores ids 61-99; 469 records each new backdrop's order
-	// (game-scripts.md, Commands 466 and 469). Operands are values: 0x8004 holds 60.
+	// (script-commands/400-499.md, Commands 466 and 469). Operands are values: 0x8004 holds 60.
 	{
 		Builder fc(1);
 		fc.entry(0);
@@ -1346,7 +1346,7 @@ void flow() {
 		in.date.reset();
 		PT_CHECK(script::start(undated, one(rmf), {0, 0, 0}) && !script::step(undated, commands, one(rmf), in));
 	}
-	// The look chooser (game-scripts.md, Commands 217 and 340-342): 340 names the four offered looks' classes in
+	// The look chooser (script-commands/200-299.md, Commands 217 and 340-342): 340 names the four offered looks' classes in
 	// buffers 0-3; 341 and 668 give a row's class and look; 342 sets the look; 217 names the look's class; 836 names
 	// a class; 838 empties a buffer. Rows past 3, a look that is not the gender's and no looks given are refused.
 	{
@@ -3385,7 +3385,7 @@ void movements() {
 // an update against 560,190 a frame, and a sound plays from 2 updates after its frame. 75 goes on 2 steps after the
 // step its player goes quiet, or 3 after it on a quiet player; 78 starts a jingle on player 2 with a countdown of 15,
 // and 79 waits as 75 does on player 2, then 2 steps for each count (docs/re/sound.md, Length).
-// 123-126 ask the bag (game-scripts.md, Commands 123 and 124, Commands 125 and 126): 123 gives n when they fit and
+// 123-126 ask the bag (script-commands/100-199.md, Commands 123 and 124, Commands 125 and 126): 123 gives n when they fit and
 // 124 takes n when the first slot holds them, each as a change the bag's answers see at once; 125 tests room and 126
 // at least n in the first slot; item and n may be variables; none waits.
 void bagTests() {

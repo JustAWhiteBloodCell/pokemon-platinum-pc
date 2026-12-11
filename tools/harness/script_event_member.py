@@ -1,4 +1,4 @@
-"""Commands 811 and 796 (game-scripts.md, Commands 811 and 796), from the house state of script_commands.py: as
+"""Commands 811 and 796 (script-commands/800-899.md, Commands 811 and 796), from the house state of script_commands.py: as
 the test-bed script's 73 starts, the script after 73 is rewritten to gifts (150) of two Pokémon, `811 0x800C` (or
 `796 0x800C S`) and a cry of 0x800C plus 1. As the command starts, party members may get section B + 0x18 bit 0 (the
 explainer's field 0x6E, `guess`: the fateful-encounter bit) or the egg bit (section B + 0x10, bit 30), their checksums

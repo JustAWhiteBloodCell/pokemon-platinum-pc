@@ -1,4 +1,4 @@
-"""Command 717, which switches the drawn weather (game-scripts.md, Command 717), from the house state of
+"""Command 717, which switches the drawn weather (script-commands/700-799.md, Command 717), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the field system is read through the context (+0x80), and the
 test-bed script after 73 is rewritten to 717, a cry and 2. Read each frame: the weather controller (the field system's
 +4, then +0xC) and its effect id (+4), and the zone's weather word (RAM 0x0227F496, script_weather.py). Checked:

@@ -73,7 +73,7 @@ Commands::Meaning setUp(Command command) {
 	};
 }
 
-// 826 and 827 (game-scripts.md, Commands 826 and 827): bit 0 of a byte; the script goes on at the next step.
+// 826 and 827 (script-commands/800-899.md, Commands 826 and 827): bit 0 of a byte; the script goes on at the next step.
 Commands::Meaning edge(Command command, bool Menu::*side) {
 	return [command, side](Machine &m) -> Result<Flow> {
 		auto on = m.u8();
@@ -108,7 +108,7 @@ Commands::Meaning show(Command command, bool list) {
 	};
 }
 
-// 524 (game-scripts.md, Command 524): no operands; shows the message of the script's bank that the talked-to person's
+// 524 (script-commands/500-599.md, Command 524): no operands; shows the message of the script's bank that the talked-to person's
 // event word 6 names, as 44 does.
 Result<Flow> onShowTalkerMessage(Machine &m) {
 	if (!m.input().talkerKind) {
@@ -120,7 +120,7 @@ Result<Flow> onShowTalkerMessage(Machine &m) {
 	return Flow::Yield;
 }
 
-// 72 (game-scripts.md, Command 72): a byte, the columns; shows the choice menu as 67 does, its options in that many
+// 72 (script-commands/000-099.md, Command 72): a byte, the columns; shows the choice menu as 67 does, its options in that many
 // columns. 0 columns draw no menu in the game, and are refused.
 Result<Flow> onShowMenuInColumns(Machine &m) {
 	auto columns = m.u8();
@@ -150,7 +150,7 @@ Result<Flow> onShowMessage(Machine &m) {
 	return Flow::Yield;
 }
 
-// 43 (game-scripts.md, Command 43): 44's message printed whole at once; the script goes on at once. The game is
+// 43 (script-commands/000-099.md, Command 43): 44's message printed whole at once; the script goes on at once. The game is
 // held while the glyphs load from the card, a load time the engine does not keep.
 Result<Flow> onShowMessageAtOnce(Machine &m) {
 	auto index = m.u8();
@@ -162,7 +162,7 @@ Result<Flow> onShowMessageAtOnce(Machine &m) {
 	return Flow::Continue;
 }
 
-// 285 (game-scripts.md, Command 285): two bytes, x and y, then a variable and a value, as written; opens the lift's
+// 285 (script-commands/200-299.md, Command 285): two bytes, x and y, then a variable and a value, as written; opens the lift's
 // floor box there for whoever draws the field, and sets the variable to kFloorBoxOpen (the box closes when it reads
 // 0xFFFF). The game is held while its glyphs load; the engine goes on at once.
 Result<Flow> onFloorBox(Machine &m) {
@@ -181,7 +181,7 @@ Result<Flow> onFloorBox(Machine &m) {
 	return Flow::Continue;
 }
 
-// 45 (game-scripts.md, Command 45): 44 with the message's number in a value, of which the low byte counts.
+// 45 (script-commands/000-099.md, Command 45): 44 with the message's number in a value, of which the low byte counts.
 Result<Flow> onShowMessageBy(Machine &m) {
 	auto index = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!index) {
@@ -193,7 +193,7 @@ Result<Flow> onShowMessageBy(Machine &m) {
 	return Flow::Yield;
 }
 
-// 621 (game-scripts.md, Command 621): 44 with the message's number a u16 as written, printed in other glyphs.
+// 621 (script-commands/600-699.md, Command 621): 44 with the message's number a u16 as written, printed in other glyphs.
 Result<Flow> onShowOtherGlyphs(Machine &m) {
 	auto index = m.u16();
 	if (!index) {
@@ -222,7 +222,7 @@ Result<Flow> onWaitKeyOrWay(Machine &m) {
 	return Flow::Yield;
 }
 
-// 757 (game-scripts.md, Command 757): a buffer (a byte), a 4-byte number, a style and a count of digits. Style 0 takes
+// 757 (script-commands/700-799.md, Command 757): a buffer (a byte), a 4-byte number, a style and a count of digits. Style 0 takes
 // the number's own count and pads nothing, 1 pads with spaces, 2 with zeros, 3 pads nothing. A number with more digits
 // than the count gives a text not known, and so do styles past 3.
 Result<Flow> onBufferPaddedNumber(Machine &m) {
@@ -254,7 +254,7 @@ Result<Flow> onBufferPaddedNumber(Machine &m) {
 	return Flow::Continue;
 }
 
-// 207 (game-scripts.md, Command 207): a boy's other character is entry 1, a girl's entry 0.
+// 207 (script-commands/200-299.md, Command 207): a boy's other character is entry 1, a girl's entry 0.
 Result<Flow> onBufferOtherName(Machine &m) {
 	auto n = m.u8();
 	if (!n) {
@@ -268,7 +268,7 @@ Result<Flow> onBufferOtherName(Machine &m) {
 	return Flow::Continue;
 }
 
-// 220 (game-scripts.md, Command 220): the rival's starter is the one after the player's, 387, 390, 393 and round.
+// 220 (script-commands/200-299.md, Command 220): the rival's starter is the one after the player's, 387, 390, 393 and round.
 Result<Flow> onBufferRivalStarter(Machine &m) {
 	auto n = m.u8();
 	if (!n) {
@@ -315,7 +315,7 @@ Result<Flow> onBufferMemberName(Machine &m) {
 	return Flow::Continue;
 }
 
-// 208 (game-scripts.md, Command 208): a party member's species name, the slot a value.
+// 208 (script-commands/200-299.md, Command 208): a party member's species name, the slot a value.
 Result<Flow> onBufferMemberSpecies(Machine &m) {
 	auto n = m.u8();
 	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -512,7 +512,7 @@ Commands::Meaning bufferName(Text text) {
 	};
 }
 
-// 209-211, 213 and 828 (game-scripts.md, Commands 209 and 828, Command 210, Command 211, Command 213): a buffer (a
+// 209-211, 213 and 828 (script-commands/200-299.md, Commands 209 and 828, Command 210, Command 211, Command 213): a buffer (a
 // byte, never a variable) and an item, a pocket or a number (a value).
 Commands::Meaning bufferValue(Text text) {
 	return [text](Machine &m) -> Result<Flow> {
@@ -533,7 +533,7 @@ Commands::Meaning bufferValue(Text text) {
 	};
 }
 
-// 627 (game-scripts.md, Command 627): 609's operands, a backdrop's name; the script goes on at the next frame.
+// 627 (script-commands/600-699.md, Command 627): 609's operands, a backdrop's name; the script goes on at the next frame.
 Result<Flow> onBufferBackdrop(Machine &m) {
 	auto filled = bufferValue(Text::BackdropName)(m);
 	if (!filled) {
@@ -543,7 +543,7 @@ Result<Flow> onBufferBackdrop(Machine &m) {
 	return Flow::Yield;
 }
 
-// 839 (game-scripts.md, Commands 839 and 835): a buffer (a byte) and a floor (a byte, 0-5), whose name the buffer
+// 839 (script-commands/800-899.md, Commands 839 and 835): a buffer (a byte) and a floor (a byte, 0-5), whose name the buffer
 // names: floor 0 (the basement) is kBasementEntry of the floors' bank, floors 1-5 the entries from kFirstFloorEntry.
 Result<Flow> onBufferFloor(Machine &m) {
 	constexpr std::uint8_t kFloors = 6;
@@ -561,7 +561,7 @@ Result<Flow> onBufferFloor(Machine &m) {
 	return Flow::Continue;
 }
 
-// 217, 340-342, 668, 836 and 838 (game-scripts.md, Commands 217 and 340-342): the person who changes the player's
+// 217, 340-342, 668, 836 and 838 (script-commands/200-299.md, Commands 217 and 340-342): the person who changes the player's
 // look. A buffer is a byte, never a variable.
 Result<std::uint8_t> bufferNumber(Machine &m) {
 	auto n = m.u8();
@@ -657,7 +657,7 @@ Result<Flow> onGetGender(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 113 (game-scripts.md, Command 113): a variable out, then an amount of four bytes, never a variable. The variable
+// 113 (script-commands/100-199.md, Command 113): a variable out, then an amount of four bytes, never a variable. The variable
 // gets 1 if the player has at least that much money, else 0.
 Result<Flow> onHasMoney(Machine &m) {
 	auto out = m.u16();
@@ -690,7 +690,7 @@ constexpr CountBox kMoneyBox{&ScriptState::moneyBox, kMoneyBoxRows, "money", Com
 constexpr CountBox kCoinBox{&ScriptState::coinBox, kCoinBoxRows, "coins", Command::OpenCoinBox, Command::CloseCoinBox,
 							Command::RedrawCoinBox};
 
-// 114 and 117 (game-scripts.md, Commands 114, 115 and 116; Commands 117, 118 and 119): two values, the box's tile.
+// 114 and 117 (script-commands/100-199.md, Commands 114, 115 and 116; Commands 117, 118 and 119): two values, the box's tile.
 // The game draws it at once, with the count as it is then.
 Result<Flow> openBox(Machine &m, const CountBox &kind) {
 	auto x = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });

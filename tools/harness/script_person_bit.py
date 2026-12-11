@@ -1,4 +1,4 @@
-"""Commands 433 and 434, clearing and setting bit 0x200 of a person's flag word (game-scripts.md, Commands 433 and
+"""Commands 433 and 434, clearing and setting bit 0x200 of a person's flag word (script-commands/400-499.md, Commands 433 and
 434), from the house state of script_commands.py: the test-bed script after 73 is rewritten to the case's commands and
 a cry, and the test-bed person's flag word (her record + 0) is read after 30 frames, with the top screen (the last 3
 frames rendered, so the 3D scene is current). Checked, each from a fresh load:

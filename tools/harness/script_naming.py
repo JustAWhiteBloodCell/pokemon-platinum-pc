@@ -1,4 +1,4 @@
-"""Command 187, a party member's nickname from the naming screen (game-scripts.md, Command 187), from the house state
+"""Command 187, a party member's nickname from the naming screen (script-commands/100-199.md, Command 187), from the house state
 of script_commands.py, as script_egg.py: the test-bed script's 73 is followed by `150 175 5 0 0x800C` (a gift in slot
 0), `187 0 0x800C`, then a cry of 0x800C and 2. Keys go to the screen from frame 160. Party entry 0 is decoded as
 script_egg.py does. Checked, each from a fresh load:

@@ -1,4 +1,4 @@
-"""Command 348, give a badge (game-scripts.md, Command 348), from the test-bed script (script_commands.patched): the
+"""Command 348, give a badge (script-commands/300-399.md, Command 348), from the test-bed script (script_commands.patched): the
 script after 73 is rewritten to the 348s below and an end, and the badge byte (block 0 +0x82) read before and after.
 Checked, each from a fresh load:
 - 348 (0) gives 0x01, 348 (3) 0x08, 348 (0) then 348 (7) 0x81;

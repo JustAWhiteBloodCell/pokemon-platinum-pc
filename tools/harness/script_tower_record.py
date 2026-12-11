@@ -1,4 +1,4 @@
-"""Command 473, the Battle Tower's record screen (game-scripts.md, Command 473), from the house state of
+"""Command 473, the Battle Tower's record screen (script-commands/400-499.md, Command 473), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to `473 A B` and a cry (for
 variables, as the ROM's one use has them, `40` into 0x8000 and 0x8001 first). Checked, each from a fresh load:
 - with no key the script has not gone on 400 frames after 473;

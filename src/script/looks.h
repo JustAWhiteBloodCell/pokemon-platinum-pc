@@ -9,7 +9,7 @@
 #include "script/runner.h"
 #include "script/state.h"
 
-// The looks the player may take (game-scripts.md, Commands 217 and 340-342; new-game.md), from the ARM9 code.
+// The looks the player may take (script-commands/200-299.md, Commands 217 and 340-342; new-game.md), from the ARM9 code.
 namespace pt::script {
 
 // By the trainer id's low three bits, four u32 rows: each an index into the gender's looks.

@@ -26,7 +26,7 @@ using Files = std::function<rom::Result<rom::Bytes>(std::uint16_t file)>;
 using MovementOf = std::function<std::optional<std::uint16_t>(std::uint16_t id)>;
 // The event flag of the person present with local id `id`, or none if no one is (command 101).
 using FlagOf = std::function<std::optional<std::uint16_t>(std::uint16_t id)>;
-// The model of a door prop near tile (x, z), as 360 searches (game-scripts.md, Commands 360-364), none if there is none.
+// The model of a door prop near tile (x, z), as 360 searches (script-commands/300-399.md, Commands 360-364), none if there is none.
 using DoorAt = std::function<std::optional<std::uint16_t>(std::uint16_t x, std::uint16_t z)>;
 // The entry of the trainers' message bank holding trainer `trainer`'s line of kind `kind`, none if they have no such
 // line (command 230; trtblofs.narc and trtbl.narc).
@@ -41,7 +41,7 @@ struct SoundLength {
 	std::optional<std::uint32_t> updates;
 };
 // A sound's player and length; none when the archive has no such sound; an error when its sequence cannot be read.
-// A party member as 696 records it (game-scripts.md, Command 696): none for a slot past the party.
+// A party member as 696 records it (script-commands/600-699.md, Command 696): none for a slot past the party.
 struct MemberNote {
 	std::uint16_t species = 0;
 	std::uint8_t gender = 0, language = 0, version = 0;
@@ -60,13 +60,13 @@ using ItemPocket = std::function<rom::Result<std::uint8_t>(std::uint16_t item)>;
 using ItemRoom =
 	std::function<rom::Result<bool>(std::uint16_t item, std::uint16_t n, std::span<const ItemChange> pending)>;
 
-// A look a player may take (game-scripts.md, Commands 217 and 340-342): its id and the trainer class it is named by.
+// A look a player may take (script-commands/200-299.md, Commands 217 and 340-342): its id and the trainer class it is named by.
 struct Look {
 	std::uint8_t id = 0;
 	std::uint16_t trainerClass = 0;
 };
 inline constexpr std::size_t kLookRows = 4;
-// A Pokémon's contest conditions: cool, beauty, cute, smart and tough (game-scripts.md, Command 641).
+// A Pokémon's contest conditions: cool, beauty, cute, smart and tough (script-commands/600-699.md, Command 641).
 inline constexpr std::size_t kConditions = 5;
 
 // The DS's key bits, as `Input::pressed` gives them.
@@ -74,7 +74,7 @@ namespace pad {
 inline constexpr std::uint16_t a = 0x1, b = 0x2, right = 0x10, left = 0x20, up = 0x40, down = 0x80, x = 0x400;
 }
 
-// The Mystery Gift waiting to be delivered, as 574 asks for it (game-scripts.md, Command 574): its type (0 for none,
+// The Mystery Gift waiting to be delivered, as 574 asks for it (script-commands/500-599.md, Command 574): its type (0 for none,
 // 1-13), whether it can be received now, and the bank and entry of the line for a gift received and for one not.
 struct MysteryGift {
 	std::uint16_t type = 0;
@@ -82,7 +82,7 @@ struct MysteryGift {
 	std::uint16_t receivedBank = 0, receivedEntry = 0, failedBank = 0, failedEntry = 0;
 };
 
-// The seal case (game-scripts.md, Command 148): by seal id - 1, the count in the case and the count held, the case's
+// The seal case (script-commands/100-199.md, Command 148): by seal id - 1, the count in the case and the count held, the case's
 // and those placed on the ball capsules together.
 struct SealCase {
 	std::array<std::uint8_t, kSealKinds> stored{};
@@ -128,7 +128,7 @@ struct Input {
 	// Whether a person present has no ground under them, asked by 813; none where no field is given.
 	std::optional<bool> ungrounded = {};
 	// How many of 702's counts that live outside the scripts' state hold (0-3): 482 or more species in the
-	// Pokédex, a save section 23 record at 100 or more, and the section 12 record at 4 (game-scripts.md, Command 702);
+	// Pokédex, a save section 23 record at 100 or more, and the section 12 record at 4 (script-commands/700-799.md, Command 702);
 	// none where no one gives them.
 	std::optional<std::uint8_t> savedStars = {};
 	// The field generator's state (docs/re/rng.md, G1), drawn from by 645; none where no field is given.
@@ -140,10 +140,10 @@ struct Input {
 	std::optional<std::uint8_t> fitSlots = {};
 	// Whether any party slot has a non-zero virus byte (section D +0x1A), asked by 281; none where no party is given.
 	std::optional<bool> infected = {};
-	// Save section 14's records 0-10 in use (game-scripts.md, Command 302), bit X for record X, asked by 302; none where no save
+	// Save section 14's records 0-10 in use (script-commands/300-399.md, Command 302), bit X for record X, asked by 302; none where no save
 	// gives them.
 	std::optional<std::uint16_t> usedRecords = {};
-	// What saving would be, asked by 300 (game-scripts.md, Command 300): 0 a save exists and is to be overwritten
+	// What saving would be, asked by 300 (script-commands/300-399.md, Command 300): 0 a save exists and is to be overwritten
 	// whole, 1 no save exists, 2 a full save is due, 3 a save exists; none where no save is given, and 300 then fails.
 	std::optional<std::uint8_t> saveStatus = {};
 	DoorAt doorAt = {};  // asked by 360; empty where no field is, and 360 then fails
@@ -166,10 +166,10 @@ struct Input {
 	std::span<const std::uint16_t> tradeWanted = {};
 	// Each party member's friendship (party entry A +0x0C), in party order, asked by 441; none where no party is given.
 	std::optional<std::vector<std::uint8_t>> partyFriendship = {};
-	// Whether any of the 200 bytes at save section 12 + 0x810 is 0, asked by 133 (game-scripts.md, Command 133);
+	// Whether any of the 200 bytes at save section 12 + 0x810 is 0, asked by 133 (script-commands/100-199.md, Command 133);
 	// none where no save is given.
 	std::optional<bool> storeRoom = {};
-	// Save section 12's word at + 0x88 (block 0 + 0x3CE8), asked by 586 (game-scripts.md, Command 586); none where no
+	// Save section 12's word at + 0x88 (block 0 + 0x3CE8), asked by 586 (script-commands/500-599.md, Command 586); none where no
 	// save is given.
 	std::optional<std::uint32_t> section12Count = {};
 	// The party's slots whose original trainer's id has the player's low half, bit i for slot i, asked by 409; none
@@ -187,10 +187,10 @@ struct Input {
 	bool onBicycle = false;  // asked by 199
 	// The player's money (save block 0 + 0x7C), asked by 113; none where no save is given, and 113 then fails.
 	std::optional<std::uint32_t> money = {};
-	// Save section 14's second group of records 0-4 in use (game-scripts.md, Command 303), bit X for record X, asked by
+	// Save section 14's second group of records 0-4 in use (script-commands/300-399.md, Command 303), bit X for record X, asked by
 	// 303; none where no save gives them.
 	std::optional<std::uint8_t> usedPhotos = {};
-	// The model of the Pastoria Gym's switch (game-scripts.md, Command 368) placed on the player's tile, 0 for none,
+	// The model of the Pastoria Gym's switch (script-commands/300-399.md, Command 368) placed on the player's tile, 0 for none,
 	// asked by 368; none where no field is given, and 368 then fails.
 	std::optional<std::uint16_t> waterSwitch = {};
 	// Whether the Day Care has an egg waiting (save section 8 + 0x1D8 not 0), asked by 447; none where no save gives
@@ -199,29 +199,29 @@ struct Input {
 	// How many of the PC's 540 box slots hold a Pokémon, asked by 594; none where no save gives the boxes, and 594
 	// then fails.
 	std::optional<std::uint16_t> filledBoxSlots = {};
-	// Each party member's five contest conditions (game-scripts.md, Command 641), in party order, asked by 641; none
+	// Each party member's five contest conditions (script-commands/600-699.md, Command 641), in party order, asked by 641; none
 	// where no party is given, and 641 then fails.
 	std::optional<std::vector<std::array<std::uint8_t, kConditions>>> partyConditions = {};
-	// Bit 0 of the byte at save section 10 + 0x74D, asked by 727 (game-scripts.md, Command 727; that it marks the extra
+	// Bit 0 of the byte at save section 10 + 0x74D, asked by 727 (script-commands/700-799.md, Command 727; that it marks the extra
 	// save data made is a guess); none where no save gives it, and 727 then fails.
 	std::optional<bool> extraSaveMade = {};
-	// Bit X set when party slot X has bit 0 of its section B + 0x18 (game-scripts.md, Command 811; that it marks an
+	// Bit X set when party slot X has bit 0 of its section B + 0x18 (script-commands/800-899.md, Command 811; that it marks an
 	// event Pokémon is a guess), asked by 811; none where no party is given, and 811 then fails.
 	std::optional<std::uint8_t> partyEventSlots = {};
 	// Bit X set when party slot X's data is marked bad: its checksum fails or bit 2 of its word at + 4 is set
-	// (game-scripts.md, Command 695), asked by 695; none where no party is given, and 695 then fails.
+	// (script-commands/600-699.md, Command 695), asked by 695; none where no party is given, and 695 then fails.
 	std::optional<std::uint8_t> partyBadSlots = {};
-	// Bit K set when the prop that 573 of kind K moves is near the player (game-scripts.md, Command 573: model 0x21A
+	// Bit K set when the prop that 573 of kind K moves is near the player (script-commands/500-599.md, Command 573: model 0x21A
 	// for kind 2, 0x22 for kind 3), asked by 573 of kind 2 or 3; none where no field gives it, and 573 then fails.
 	std::optional<std::uint8_t> sailProps = {};
 	// How many Unown forms the Pokédex has seen: the bytes of save section 7 + 0x10C before the first 0xFF, 0 to 28
-	// (game-scripts.md, Command 644), asked by 644; none where no Pokédex is given, and 644 then fails.
+	// (script-commands/600-699.md, Command 644), asked by 644; none where no Pokédex is given, and 644 then fails.
 	std::optional<std::uint8_t> unownSeen = {};
-	// How many species 0-492 have a cell not 0 in the extra save data's chunk 0x20 (game-scripts.md, Command 805; the
+	// How many species 0-492 have a cell not 0 in the extra save data's chunk 0x20 (script-commands/800-899.md, Command 805; the
 	// Battle Hall's records, by the explainer's guess), asked by 805 once the extra save data is made; none where no
 	// save gives it, and 805 then fails.
 	std::optional<std::uint16_t> hallSpecies = {};
-	// Whether all 6 entries of save section 32 hold a Pokémon (game-scripts.md, Command 596; the Pal Park transfer, by
+	// Whether all 6 entries of save section 32 hold a Pokémon (script-commands/500-599.md, Command 596; the Pal Park transfer, by
 	// the explainer's guess), asked by 596; none where no save gives it, and 596 then fails.
 	std::optional<bool> transferFull = {};
 	// The player's grid height, as their record keeps it (+ 0x68, in half tiles), asked by 791 with `playerAt`; none
@@ -236,7 +236,7 @@ struct Input {
 	// The talked-to person's event word 6 (formats::Person::kind; the game's object record + 0x18), asked by 524; none
 	// where no one was talked to, and 524 then fails.
 	std::optional<std::uint16_t> talkerKind = {};
-	// How many trainers stand near the player for the Vs. Seeker (game-scripts.md, Command 522), asked by 522 at a full
+	// How many trainers stand near the player for the Vs. Seeker (script-commands/500-599.md, Command 522), asked by 522 at a full
 	// charge; none where no field gives it, and 522 then fails.
 	std::optional<std::uint8_t> seekerTrainers = {};
 	// The ARM9 table 371 reads (0x020F04CC, 24 bytes), as bits: bit i set where byte i is not 0 (game-scripts.md,
@@ -245,11 +245,11 @@ struct Input {
 	// Whether a party member is an egg whose hatch counter (friendship, section A + 0x0C) is 0, asked by 428; none
 	// where no party is given. 428 fails without one, as the game halts.
 	std::optional<bool> eggReady = {};
-	// The byte at save section 23 + 0xBDB, which 484 gives (game-scripts.md, Command 484); none where no save is
+	// The byte at save section 23 + 0xBDB, which 484 gives (script-commands/400-499.md, Command 484); none where no save is
 	// given, and 484 then fails.
 	std::optional<std::uint8_t> frontierByte = {};
 	// Save section 23's u16 at + 0 (record 0, the Battle Tower's best streak by rule 0) and its u16 at + 0x95C, which
-	// 480 reads (game-scripts.md, Command 480); none where no save is given, and 480 then fails.
+	// 480 reads (script-commands/400-499.md, Command 480); none where no save is given, and 480 then fails.
 	std::optional<std::uint16_t> towerBest = {};
 	std::optional<std::uint16_t> frontierMarks = {};
 	// The game clock in seconds since 1 January 2000, as the save's clock fields count, asked by 803; none where no

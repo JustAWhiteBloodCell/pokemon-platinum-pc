@@ -1,4 +1,4 @@
-"""Commands 360-364, a door a script opens and closes (game-scripts.md, Commands 360-364), from the house state of
+"""Commands 360-364, a door a script opens and closes (script-commands/300-399.md, Commands 360-364), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `190 411 0 105 876 1` (a warp to
 Twinleaf Town, below the house's door), `400 50` (so the screen is shown), `360 3 27 9 11 77` (the house's door,
 tag 77), the case's commands and a cry. Both screens are compared with the same script without the case's commands

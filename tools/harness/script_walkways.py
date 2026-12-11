@@ -1,4 +1,4 @@
-"""Commands 373 and 374, the walkways of zones 154-156 (game-scripts.md, Commands 373 and 374). From the house state
+"""Commands 373 and 374, the walkways of zones 154-156 (script-commands/300-399.md, Commands 373 and 374). From the house state
 of script_commands.py, the test-bed script after 73 is rewritten to `190 zone 0 0 0 1` (a warp to tile (0, 0)) and,
 for 374, a 60-frame count (3), `374 T` and a cry. The zone's script entry 0 runs 373 as the map loads; as it starts,
 its operand and the player's z (the location record 0x0227F430 + 0xC) are logged, or z is changed. Save section 10's

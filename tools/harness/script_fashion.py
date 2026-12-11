@@ -1,4 +1,4 @@
-"""Commands 466 and 469, the Fashion Case's accessories and backdrops (game-scripts.md, Commands 466 and 469), from the
+"""Commands 466 and 469, the Fashion Case's accessories and backdrops (script-commands/400-499.md, Commands 466 and 469), from the
 test-bed script (script_commands.patched). The script after 73 is rewritten to 466 (4, 1), 466 (4, 9), 466 (70, 1),
 466 (0x8004, 3) with 0x8004 set to 60 by a 40 first, 469 (0), 469 (5), 469 (0) and an end. The routines that write the
 block (ACCESSORY and BACKDROP, their first argument the case's address) are watched, and the case read as each starts

@@ -1,4 +1,4 @@
-"""Command 803 (game-scripts.md, Command 803), from the house state of script_commands.py: as the test-bed script's 73
+"""Command 803 (script-commands/800-899.md, Command 803), from the house state of script_commands.py: as the test-bed script's 73
 starts, the u64 at the field system (the script context + 0x80) + 0xC4 is set to the clock's seconds (0x30E91FDB in
 this state: 2026-01-01 12:06:51, counted from 1 January 2000 as the save's clock fields are) less D, and the script
 after 73 is rewritten to `40 0x8004 0x77`, `803 0x8004` and a cry of 0x8004. Checked, each from a fresh load:

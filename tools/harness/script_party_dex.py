@@ -1,4 +1,4 @@
-"""Commands 408 and 286 (game-scripts.md, Commands 408 and 286), from the house state of script_commands.py: as the
+"""Commands 408 and 286 (script-commands/400-499.md, Commands 408 and 286), from the house state of script_commands.py: as the
 test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands and a cry. 150 gives Turtwig (387) and
 Piplup (390) first where a party is needed (script_gift.py); a result goes to the cry, plus 1 so species 0 makes no
 cry of its own, or is copied to saved variable 0x4100 and read there. The error routine (0x02022974) is hooked. The

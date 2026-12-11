@@ -31,10 +31,10 @@ picked option's value to a variable. [game-scripts.md](re/game-scripts.md), Choi
 
 **Field move.** A move used outside battle (Cut, Rock Smash, Strength, Rock Climb, Surf, Defog, Waterfall, Flash),
 run by a common script of file 409, started by facing the thing or from the party menu. The **cut-in** is the
-picture of the Pokémon that 197 shows before the move. [game-scripts.md](re/game-scripts.md), Commands 154, 214 and 197.
+picture of the Pokémon that 197 shows before the move. [script-commands/100-199.md](re/script-commands/100-199.md), Commands 154, 214 and 197.
 
 **Pokétch and its apps.** The watch the player gets in Jubilife City (command 305) and the programs on it, numbered
-0-24, which scripts add one at a time (307). Kept in save section 5. [game-scripts.md](re/game-scripts.md), Commands 305-308.
+0-24, which scripts add one at a time (307). Kept in save section 5. [script-commands/300-399.md](re/script-commands/300-399.md), Commands 305-308.
 
 **Runner pass (ROM pass).** The part of `tests/script_test.cpp` that, when `PT_ROM` is set, runs every entry of
 every script file of the player's ROM in our script runner for up to 64 frames, with fixed answers in place of a

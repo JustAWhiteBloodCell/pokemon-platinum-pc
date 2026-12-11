@@ -13,7 +13,7 @@
 namespace pt::script {
 
 // Event numbers: common scripts from 2000; trainers' from 3000, the second trainer of a pair's from 5000
-// (game-scripts.md, Command 228).
+// (script-commands/200-299.md, Command 228).
 constexpr std::uint16_t kFirstCommonScript = 2000, kFirstTrainerScript = 3000, kSecondTrainerScript = 5000;
 
 // The event's number within its range: trainers count from 1 in each.

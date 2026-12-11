@@ -9,7 +9,7 @@
 #include "rom/rom.h"
 #include "script/state.h"
 
-// The items a shop of commands 327 and 328 sells, from the ARM9 code (game-scripts.md, Commands 328 and 327).
+// The items a shop of commands 327 and 328 sells, from the ARM9 code (script-commands/300-399.md, Commands 328 and 327).
 namespace pt::script {
 
 // 327's table: a u16 item and a u16 level per pair; it sells the items whose level the badge count reaches.

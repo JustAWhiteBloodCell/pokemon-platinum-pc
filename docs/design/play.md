@@ -170,7 +170,7 @@ is drawn.
 The box (`apps::MessageBox`) is simulation state: the message the scripts show (command 44 sets it, 52 clears it),
 its page and how many it has, the letters printed and the timing of the next. Letters print at the text speed,
 and A or B speeds them (re/options.md, Text speed in the field). The message is out when its last page is printed. A message command 43 shows (`Message::atOnce`) opens on its
-last page with every letter printed, as the game draws it whole (game-scripts.md, Command 43). A page ends at the text's waits for a new box (0x25BC), two lines a
+last page with every letter printed, as the game draws it whole (script-commands/000-099.md, Command 43). A page ends at the text's waits for a new box (0x25BC), two lines a
 page (`confirmed`, `tools/harness/message_pages.py`: the rival's mother's message 0, bank 555, is 4 pages of 2, 1,
 2 and 2 lines in the game, the box closing on the press after the last, as `pagesOf` splits it; the lines start 10
 rows into the box, 16 apart). A wait to scroll (0x25BD) is taken as a new page, a guess (O35).
@@ -196,7 +196,7 @@ the scripts mark with the player's name (command 205) holds `PlayOptions::player
 0x68 (`startFromSave`, which also gives the scripts the player's gender from 0x80), and one marked with the rival's
 (command 206) holds `PlayOptions::rivalName`, from block 0 + 0x27E8. A buffer marked by 207 or 220 holds the
 letters of its entry of bank 553 or 412 (the species' name), one marked by 213 its value in decimal digits, and
-one marked by 214 the nickname of that party member, up to its 0xFFFF (game-scripts.md, Commands 207, 220 and 213,
+one marked by 214 the nickname of that party member, up to its 0xFFFF (script-commands/200-299.md, Commands 207, 220 and 213,
 Commands 154, 214 and 197). The scripts get each party member's species and four moves. Colours: the colour command (0xFF00) draws
 the letters after it in the window's colours 2p+1 and 2p+2, and 255 goes back to 1 and 2, as the signboard does
 (field-menus.md). `confirmed` on the starter screen's question, whose species is red in the game's picture and the

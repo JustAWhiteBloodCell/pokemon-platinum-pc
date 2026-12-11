@@ -1,6 +1,6 @@
 # The mart's screen
 
-Script commands 328 and 327 open a mart (game-scripts.md, Commands 328 and 327): a menu to buy or sell, the list of
+Script commands 328 and 327 open a mart (script-commands/300-399.md, Commands 328 and 327): a menu to buy or sell, the list of
 what it sells, a quantity box, YES/NO, and selling from the bag's screen. The script waits until the mart closes and
 reads nothing back. This page says what the game does, as the harness showed it, and what the engine does of it:
 the rules in `src/apps/shop_screen.*` (`apps::stepShopScreen`), the deal in `src/sim/mart.*`, tested by

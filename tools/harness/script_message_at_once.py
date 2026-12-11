@@ -1,4 +1,4 @@
-"""Command 43, a message printed whole at once (game-scripts.md, Command 43), from the house state of
+"""Command 43, a message printed whole at once (script-commands/000-099.md, Command 43), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to `43 n` (a byte) or `44 n`
 and a cry, the routines are hooked (the entry read, 0x0200AF48; the expansion, 0x0200C388; the printer, 0x0201D738; the
 ROM read, 0x02006DC8), and the message box rows of the top screen are kept each frame. Checked, each from a fresh load:

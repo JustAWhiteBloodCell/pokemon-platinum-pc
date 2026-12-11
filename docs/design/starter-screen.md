@@ -1,6 +1,6 @@
 # Starter screen
 
-The screen that command 180 opens on Route 201 (game-scripts.md, Commands 180 and 181): a briefcase opens, three
+The screen that command 180 opens on Route 201 (script-commands/100-199.md, Commands 180 and 181): a briefcase opens, three
 balls lie in it, the player picks one and takes it with YES. The engine draws it from the player's ROM:
 `src/apps/starter_screen.*`. `pt_play` runs it while the scripts wait at 180, and hands the pick back with
 `Game::chooseStarter` (In play).

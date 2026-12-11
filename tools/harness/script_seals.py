@@ -1,4 +1,4 @@
-"""Command 148 (game-scripts.md, Command 148), from the house state of script_commands.py: as the test-bed script's 73
+"""Command 148 (script-commands/100-199.md, Command 148), from the house state of script_commands.py: as the test-bed script's 73
 starts, save section 21's count of seal 5 (+ 0x120 + 4) is set to C, seal 5 may be placed on capsules (the 12 records
 of 0x18 bytes from + 0, 8 places of 3 bytes each, the first byte the seal id), and the script after 73 is rewritten to
 the case's 148s and a cry. At the cry the count is read. Checked, each from a fresh load:

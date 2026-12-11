@@ -76,7 +76,7 @@ the counts above support): each 5-bit color widened to 6 bits (doubled, plus 1 i
 ## In play
 
 `apps::TradePlay` follows 553's request (`script::TradeDemo`, which `Game::trade` fills on 553's step and the game
-clears 2928 frames later, game-scripts.md, Commands 550-554). From the request's frame 30 the demo has the whole
+clears 2928 frames later, script-commands/500-599.md, Commands 550-554). From the request's frame 30 the demo has the whole
 screen for its 2825 frames, stepped to the request's frame on each game step; the field and its script wait under it,
 and the script goes on when the request ends, 74 frames after the demo. Its music holds the field's as a battle's
 does, and its sounds, fanfare and cries go to the cues. The message box shows the given Pokémon's species name in

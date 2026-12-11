@@ -1,4 +1,4 @@
-"""Command 693, setting the escape point (game-scripts.md, Command 693), from the house state of script_commands.py: as
+"""Command 693, setting the escape point (script-commands/600-699.md, Command 693), from the house state of script_commands.py: as
 the test-bed script's 73 starts, the script after 73 is rewritten to `693 Z X Y` and a cry (for variables, `40` into
 0x8004-0x8006 first), and save section 6's record 4 (+ 0x50, 5 words) is read as the cry comes. Section n lies at the
 save (block 0 - 0x14) + 0x14 + the word at save + 0x2002C + 16 x n. Checked, each from a fresh load:

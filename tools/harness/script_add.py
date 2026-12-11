@@ -1,4 +1,4 @@
-"""Command 100, placing one person from the zone's templates (game-scripts.md, Command 100), from the house state of
+"""Command 100, placing one person from the zone's templates (script-commands/100-199.md, Command 100), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed person's template (the zone's only person template, found as in
 script_template.py) and the test-bed person's record are changed as each case says and the test-bed script after 73 rewritten to the case's
 commands and a cry. The object records are 0x128 bytes each from the player's. Checked, each from a fresh load, as the

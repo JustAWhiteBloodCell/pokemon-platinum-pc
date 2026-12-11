@@ -1,4 +1,4 @@
-"""Command 441, a party member's friendship (game-scripts.md, Command 441), from the house state as trade_swap.py: the
+"""Command 441, a party member's friendship (script-commands/400-499.md, Command 441), from the house state as trade_swap.py: the
 test-bed script after 73 is rewritten to give two level-5 Turtwig (150), set 0x8000 to 1, and run `441 0x4000 0x8000`.
 As 441 starts, member 1's friendship (section A +0x0C) is set to `value`, its section data encrypted again with the
 new checksum. Checked, each in its own process: left as given it is 70, Turtwig's base friendship; set, it is 160, 60

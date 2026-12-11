@@ -1,4 +1,4 @@
-"""Command 409, whether a party member's original trainer is the player (game-scripts.md, Command 409), from the house
+"""Command 409, whether a party member's original trainer is the player (script-commands/400-499.md, Command 409), from the house
 state of script_commands.py (no Pokémon in the party): as the test-bed script's 73 starts, her script after 73 is
 rewritten to `150 175 5 0 0x800C` (a Pokémon of the player's), 0x8005 set to slot 0, `409 0x8005 0x800C`, a cry of
 0x800C and 2. As 409 runs, the player's trainer id (block 0 + 0x78, two u16) may be changed. Checked, each from a fresh

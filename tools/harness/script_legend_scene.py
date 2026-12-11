@@ -1,4 +1,4 @@
-"""Command 763, the scene of an app of its own (game-scripts.md, Command 763), from the house state of
+"""Command 763, the scene of an app of its own (script-commands/700-799.md, Command 763), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to `40 0x800C 7`, 763 and a
 cry, and the app launcher (0x0203CD84) is watched for its template. Checked, each from a fresh load:
 - no key: the launcher starts template 0x020F680C (overlay 100) 15 frames after 763, and no cry comes in 1,500 frames;

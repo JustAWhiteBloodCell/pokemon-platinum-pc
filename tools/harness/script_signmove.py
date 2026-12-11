@@ -1,4 +1,4 @@
-"""Command 395, move a sign (game-scripts.md, Command 395), from the test-bed script (script_commands.patched). The
+"""Command 395, move a sign (script-commands/300-399.md, Command 395), from the test-bed script (script_commands.patched). The
 house has no signs: its loaded events (the field system +0x14) count 0 signs and point to none (+0 and +0x10). As
 MOVE (the routine 395 calls, r0 the field system) starts, the count is made 2 and the pointer a made-up array at
 FAKE of two 20-byte records, (243, 654) and (10, 11) as x (+4) and y (+8). Checked: 395 (1, 0x8004, 650) with 0x8004

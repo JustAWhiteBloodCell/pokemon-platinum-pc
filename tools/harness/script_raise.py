@@ -1,4 +1,4 @@
-"""Commands 817 and 818 (game-scripts.md, Commands 817 and 818), from the house state of script_commands.py, as
+"""Commands 817 and 818 (script-commands/800-899.md, Commands 817 and 818), from the house state of script_commands.py, as
 script_lift.py: as the test-bed script's 73 starts, the test-bed person's id (+0x08) is set as each case says and the
 test-bed script after 73 rewritten to the case's commands and a cry. Checked, each from a fresh load, as the cry comes:
 - with her id 0x20 or 2, 817 sets her +0x74 to 9 << 16 and her +0x68 to 18 and adds 0x2000 to her status; nothing

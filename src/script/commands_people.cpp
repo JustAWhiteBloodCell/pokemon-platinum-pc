@@ -18,7 +18,7 @@ namespace {
 constexpr std::size_t kMoveStepBytes = 4, kMoveCountAt = 2;
 constexpr std::uint8_t kMostMoving = 0xFF;
 
-// 813, 814 and 825 (game-scripts.md, Command 813): their status bit only shows people with no ground, whom the engine
+// 813, 814 and 825 (script-commands/800-899.md, Command 813): their status bit only shows people with no ground, whom the engine
 // does not hide or hold.
 Commands::Meaning showBit(Command command) {
 	return [command](Machine &m) -> Result<Flow> {
@@ -32,7 +32,7 @@ Commands::Meaning showBit(Command command) {
 	};
 }
 
-// 433 and 434 (game-scripts.md, Commands 433 and 434): a person's id, a value. The game clears or sets bit 0x200 of
+// 433 and 434 (script-commands/400-499.md, Commands 433 and 434): a person's id, a value. The game clears or sets bit 0x200 of
 // that person's flag word, which shows or hides the person in drawing; the field is asked to. Both go on at once.
 Commands::Meaning showPerson(Command command, bool shown) {
 	return [command, shown](Machine &m) -> Result<Flow> {
@@ -49,7 +49,7 @@ Commands::Meaning showPerson(Command command, bool shown) {
 	};
 }
 
-// 283 (game-scripts.md, Command 283): a zone, a warp, an x and a z tile and a facing, values; asks whoever keeps the
+// 283 (script-commands/200-299.md, Command 283): a zone, a warp, an x and a z tile and a facing, values; asks whoever keeps the
 // save to write them as its return point, and goes on at once.
 Result<Flow> onSetReturnPoint(Machine &m) {
 	auto v = values<5>(m);
@@ -60,7 +60,7 @@ Result<Flow> onSetReturnPoint(Machine &m) {
 	return Flow::Continue;
 }
 
-// 693 (game-scripts.md, Command 693): a zone, an x and a z tile, values; asks the field to keep them as its escape
+// 693 (script-commands/600-699.md, Command 693): a zone, an x and a z tile, values; asks the field to keep them as its escape
 // point, and goes on at once.
 Result<Flow> onSetEscapePoint(Machine &m) {
 	auto v = values<3>(m);
@@ -173,7 +173,7 @@ Result<Flow> onApplyPlayer(Machine &m) {
 	return Flow::Continue;
 }
 
-// 101 (game-scripts.md, Command 101): the person present with that id (a value) has their flag set and goes; an id
+// 101 (script-commands/100-199.md, Command 101): the person present with that id (a value) has their flag set and goes; an id
 // no one has changes nothing.
 Result<Flow> onRemovePerson(Machine &m) {
 	auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -192,8 +192,8 @@ Result<Flow> onRemovePerson(Machine &m) {
 	return Flow::Continue;
 }
 
-// 776 and 777 (game-scripts.md, Commands 776 and 777): x and z are values.
-// 776 and 102 (game-scripts.md, Commands 776 and 777, 102 and 103): the stand-in on a tile (two values); 102 also
+// 776 and 777 (script-commands/700-799.md, Commands 776 and 777): x and z are values.
+// 776 and 102 (script-commands/700-799.md, Commands 776 and 777, 102 and 103): the stand-in on a tile (two values); 102 also
 // puts the camera on it.
 Commands::Meaning makeStandIn(bool camera) {
 	return [camera](Machine &m) -> Result<Flow> {
@@ -220,7 +220,7 @@ Commands::Meaning dropStandIn(Command command) {
 	};
 }
 
-// 445 (game-scripts.md, Command 445).
+// 445 (script-commands/400-499.md, Command 445).
 Result<Flow> onPlayerFacing(Machine &m) {
 	auto out = m.u16();
 	if (!out) {
@@ -240,13 +240,13 @@ Result<Flow> onLiftPerson(Machine &m) {
 	return Flow::Continue;
 }
 
-// 817 (game-scripts.md, Commands 817 and 818).
+// 817 (script-commands/800-899.md, Commands 817 and 818).
 Result<Flow> onRaisePeople(Machine &m) {
 	m.state().raise = true;
 	return Flow::Continue;
 }
 
-// 396 (game-scripts.md, Command 396): id and facing, each a value. The person (255 the player) turns at once, for the
+// 396 (script-commands/500-599.md, Command 396): id and facing, each a value. The person (255 the player) turns at once, for the
 // field to make; the script goes on in the same frame.
 Result<Flow> onTurnAtOnce(Machine &m) {
 	auto read = values<2>(m);
@@ -261,7 +261,7 @@ Result<Flow> onTurnAtOnce(Machine &m) {
 	return Flow::Continue;
 }
 
-// 391 (game-scripts.md, Command 391): id, x, y, z and facing, each a value.
+// 391 (script-commands/300-399.md, Command 391): id, x, y, z and facing, each a value.
 Result<Flow> onPlacePerson(Machine &m) {
 	auto read = values<5>(m);
 	if (!read) {
@@ -275,7 +275,7 @@ Result<Flow> onPlacePerson(Machine &m) {
 	return Flow::Continue;
 }
 
-// 390 (game-scripts.md, Command 390): id, x and z, each a value. People already placed stay where they are.
+// 390 (script-commands/300-399.md, Command 390): id, x and z, each a value. People already placed stay where they are.
 Result<Flow> onMoveTemplate(Machine &m) {
 	auto read = values<3>(m);
 	if (!read) {
@@ -286,7 +286,7 @@ Result<Flow> onMoveTemplate(Machine &m) {
 	return Flow::Continue;
 }
 
-// 392 (game-scripts.md, Command 392): an id and a movement code, each a value.
+// 392 (script-commands/300-399.md, Command 392): an id and a movement code, each a value.
 Result<Flow> onSetTemplateMovement(Machine &m) {
 	auto read = values<2>(m);
 	if (!read) {
@@ -297,7 +297,7 @@ Result<Flow> onSetTemplateMovement(Machine &m) {
 	return Flow::Continue;
 }
 
-// 393 (game-scripts.md, Command 393): an id and a facing, each a value.
+// 393 (script-commands/300-399.md, Command 393): an id and a facing, each a value.
 Result<Flow> onSetTemplateFacing(Machine &m) {
 	auto read = values<2>(m);
 	if (!read) {
@@ -308,7 +308,7 @@ Result<Flow> onSetTemplateFacing(Machine &m) {
 	return Flow::Continue;
 }
 
-// 100 (game-scripts.md, Command 100): an id, a value; placed after the template moves asked before it.
+// 100 (script-commands/100-199.md, Command 100): an id, a value; placed after the template moves asked before it.
 Result<Flow> onAddPerson(Machine &m) {
 	auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!who) {
@@ -318,7 +318,7 @@ Result<Flow> onAddPerson(Machine &m) {
 	return Flow::Continue;
 }
 
-// 785 and 786 (game-scripts.md, Commands 785 and 786): a local id, a value; the field adds or removes the person of the
+// 785 and 786 (script-commands/700-799.md, Commands 785 and 786): a local id, a value; the field adds or removes the person of the
 // zone's own list. Both go on in the same frame.
 Commands::Meaning changeListed(Command command, bool remove) {
 	return [command, remove](Machine &m) -> Result<Flow> {
@@ -351,7 +351,7 @@ Result<Flow> onPlayerTile(Machine &m) {
 	return Flow::Continue;
 }
 
-// 791 (game-scripts.md, Command 791): three variables get the player's tile x, height in whole tiles (the grid height
+// 791 (script-commands/700-799.md, Command 791): three variables get the player's tile x, height in whole tiles (the grid height
 // halved toward zero, as a u16) and tile z.
 Result<Flow> onPlayerPlace(Machine &m) {
 	constexpr std::int32_t kHalvesATile = 2;
@@ -383,7 +383,7 @@ Result<Flow> onSettleTalker(Machine &m) {
 	return Flow::Continue;
 }
 
-// 109 (game-scripts.md, Command 109): the person present with that id (a value) takes the movement code as written.
+// 109 (script-commands/100-199.md, Command 109): the person present with that id (a value) takes the movement code as written.
 Result<Flow> onSetMovement(Machine &m) {
 	auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!who) {
@@ -406,7 +406,7 @@ Result<Flow> onSetMovement(Machine &m) {
 	return Flow::Continue;
 }
 
-// 108 (game-scripts.md, Command 108): a local id (a value) and a byte, 1 to keep the person when the player walks
+// 108 (script-commands/100-199.md, Command 108): a local id (a value) and a byte, 1 to keep the person when the player walks
 // into another zone, 0 to let them go with it.
 Result<Flow> onKeepPerson(Machine &m) {
 	auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -421,7 +421,7 @@ Result<Flow> onKeepPerson(Machine &m) {
 	return Flow::Continue;
 }
 
-// 98 and 99 (game-scripts.md, Commands 98 and 99): a local id, as written.
+// 98 and 99 (script-commands/000-099.md, Commands 98 and 99): a local id, as written.
 Commands::Meaning pauseBy(bool paused) {
 	return [paused](Machine &m) -> Result<Flow> {
 		auto who = m.u16();

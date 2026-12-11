@@ -1,4 +1,4 @@
-"""Command 150, a Pokémon given (game-scripts.md, Command 150), from the house state of script_commands.py (no Pokémon
+"""Command 150, a Pokémon given (script-commands/100-199.md, Command 150), from the house state of script_commands.py (no Pokémon
 in the party): as the test-bed script's 73 starts, the party's count (the word before the party, PARTY - 4) may be set and her
 script after 73 is rewritten to `150 species level item 0x800C`, a cry of 0x800C and 2, so the cry shows the result.
 The party's count and entry 0's species (section A, decrypted as battle_turns.py does) are read after the cry, and

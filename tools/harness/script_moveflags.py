@@ -1,4 +1,4 @@
-"""Commands 352, 353, 463, 464 and 465 (game-scripts.md, Commands 352, 353, 463, 464 and 465), from the house state of
+"""Commands 352, 353, 463, 464 and 465 (script-commands/300-399.md, Commands 352, 353, 463, 464 and 465), from the house state of
 script_commands.py: as the test-bed script's 73 starts, chosen flags are set (block 0 + 0x240 + n / 8, as
 script_virus.py), and the test-bed script after 73 is rewritten to the case's command, 0x800C plus 1 and its cry, and
 2 (0x800C at 0x1233 first, so a command that writes no variable cries 0x1234). The error routine (0x02022974) is

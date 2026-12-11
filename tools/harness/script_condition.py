@@ -1,4 +1,4 @@
-"""Command 641, a party member's contest condition (game-scripts.md, Command 641), from the house state of
+"""Command 641, a party member's contest condition (script-commands/600-699.md, Command 641), from the house state of
 script_commands.py: the test-bed script after 73 is rewritten to two gifts (`150 387 5 0 0x800D`, `150 390 5 0
 0x800D`), `641 slot n 0x800C` and a cry of 0x800C; while 641 runs, the game's party-field getter (0x02074470) is
 hooked. Checked, each from a fresh load:

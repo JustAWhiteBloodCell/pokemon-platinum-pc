@@ -1,4 +1,4 @@
-"""Command 645, new destinations for warps 0-3 (game-scripts.md, Command 645), from the house state of
+"""Command 645, new destinations for warps 0-3 (script-commands/600-699.md, Command 645), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the player's tile in the location record (the field system, at script
 context +0x80, holds it at +0x1C: tile x at +8, z at +0xC) is set as each case says and the test-bed script after 73
 rewritten to `645 a b` and a cry; as 645 starts, the generator (0x021BFB14) is pinned to a seed found here for the

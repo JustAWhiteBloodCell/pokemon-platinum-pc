@@ -1,4 +1,4 @@
-"""Commands 726 and 727, bit 0 of the byte at save section 10 + 0x74D (game-scripts.md, Command 727), from the house state of
+"""Commands 726 and 727, bit 0 of the byte at save section 10 + 0x74D (script-commands/700-799.md, Command 727), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the byte is written and the script after 73 is rewritten to
 `727 0x800C` and a cry of 0x800C. Section n lies at the save (block 0 - 0x14) + 0x14 + the word at save + 0x2002C +
 16 x n. Checked, each from a fresh load:

@@ -1,4 +1,4 @@
-"""Command 161, the field map starting again (game-scripts.md, Command 161), from the house state of
+"""Command 161, the field map starting again (script-commands/100-199.md, Command 161), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands and a cry of
 25 (76 25 0). The starter screen (Commands 180 and 181, script_starter.py) is the screen 161 follows: A is pressed
 for 4 frames in every 40 from frame `press` until 181 runs. The first cry of 25 counts (the screen plays its own

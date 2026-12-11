@@ -1,4 +1,4 @@
-"""Command 808, Giratina's form (game-scripts.md, Command 808), from the house state of script_commands.py: as the
+"""Command 808, Giratina's form (script-commands/800-899.md, Command 808), from the house state of script_commands.py: as the
 test-bed script's 73 starts, the script after 73 is rewritten to gifts (150) of Giratina (487) and Turtwig (387),
 both holding the same item, `808 V` once or twice, a cry and an end. At the cry each party member's species, held item
 and form (section B + 0x18, bits 3-7) are decoded. The error routine (0x02022974) is hooked. Checked, each from a fresh

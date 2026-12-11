@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The people of a zone's own list (field-movement.md, Listed people; game-scripts.md, Commands 785 and 786), from
+"""The people of a zone's own list (field-movement.md, Listed people; script-commands/700-799.md, Commands 785 and 786), from
 the house state of script_commands.py: the test-bed script after 73 is rewritten to set variable 0x4055 (40), warp to
 the zone (190), count 60 frames (3), run the case's commands and cry. At the cry, every person record in use (from
 0x022A1A18, 0x128 bytes each, bit 0 of the flag word) with a local id of 128 or more is read: id (+8), facing (+0x28),

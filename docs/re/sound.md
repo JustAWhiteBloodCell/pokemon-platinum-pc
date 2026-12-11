@@ -136,7 +136,7 @@ ADPCM. Decoded waves sound right in `pt_listen`).
 ## Length
 
 How long a sequence plays, as the scripts wait for it (commands 75 and 79,
-[game-scripts.md](game-scripts.md), Commands 75, 78 and 79).
+[script-commands/000-099.md](script-commands/000-099.md), Commands 75, 78 and 79).
 
 **The clock** (`confirmed` by `tools/harness/script_sound.py`, 2026-12-07; the explainer's reading of the sound
 thread pointed at it): the sequencer updates every 174,592 cycles of the 33.5 MHz clock (2,728 OS ticks of 64 cycles),

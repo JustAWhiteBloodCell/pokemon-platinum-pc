@@ -1,4 +1,4 @@
-"""Commands 208, 215 and 448 (game-scripts.md, Commands 208, 215 and 448), from the house state as
+"""Commands 208, 215 and 448 (script-commands/200-299.md, Commands 208, 215 and 448), from the house state as
 script_firstnotegg.py: the test-bed script after 73 is rewritten to give a level-5 Turtwig (387) and a level-5 Chimchar
 (390) with 150, then each case's commands and a cry. The routine that puts a string in a message buffer (PUT, as in
 script_rivalstarter.py) is watched. Checked, each case in its own process:

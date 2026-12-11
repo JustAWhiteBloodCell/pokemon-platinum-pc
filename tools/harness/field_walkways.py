@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The walkways' blocked tiles in zone 154 (field-movement.md, Walkways; game-scripts.md, Commands 373 and 374). From
+"""The walkways' blocked tiles in zone 154 (field-movement.md, Walkways; script-commands/300-399.md, Commands 373 and 374). From
 the house state of script_commands.py, the test-bed script after 73 is rewritten as script_walkways.py does, to a warp
 (190) onto tile (3, 8), the room's first prop, then for rotations 3, 1 and 0 a `374 T` (0, 1 and 2), then a cry. 373
 gives rotation 2. After the cry, a direction is held for STEP frames and released

@@ -1,4 +1,4 @@
-"""The lifts' ride frame by frame (game-scripts.md, Commands 603 and 604; field-movement.md, Lifts), set up as
+"""The lifts' ride frame by frame (script-commands/600-699.md, Commands 603 and 604; field-movement.md, Lifts), set up as
 script_lift_ride.py does: a warp (190) onto the lift's tile, 604, a cry. The player's height (+0x74 of the player's
 record) is read every frame from the 604 to the cry. Checked:
 - zone 291 from (11, 23), down from 144.0: the height first changes 4 frames after the 604, to the lift's 143.0

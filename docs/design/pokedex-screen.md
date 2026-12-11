@@ -111,7 +111,7 @@ top left at (0, 81). The title is bank 697 message 103 at (16, 0) in the outline
 colours of hardware sprite row 4 (member 14's row 2: the page loads member 14's five rows at rows 2-6), at y 32 and x
 (72 - w) / 2 + 8 for its width w. The page opens at the time of the game clock's hour (`dexAreaTime`): morning for
 4-9, day for 10-19, night for 0-3 and 20-23, which is command 438's periods with 0 morning, 1 and 2 day, 3 and 4
-night ([game-scripts.md](../re/game-scripts.md), Command 438). Evidence, `confirmed` by `dexscreen_picture.py ...
+night ([script-commands/400-499.md](../re/script-commands/400-499.md), Command 438). Evidence, `confirmed` by `dexscreen_picture.py ...
 AREA BLEND=13 CAUGHT=41 HOUR=N` against `dex_screen_view --area 41 --time T`: 0 pixels differ for Zubat, whose night
 areas differ from its day ones, at hours 0, 3, 4, 9, 10, 16, 17, 19, 20 and 23. The explainer's reading said the
 time comes from the period the field hands the Pokédex. The time dial on the lower screen, which changes it, is not

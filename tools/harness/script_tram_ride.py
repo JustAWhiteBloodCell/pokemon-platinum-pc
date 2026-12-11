@@ -1,4 +1,4 @@
-"""Command 527, the Great Marsh tram's ride (game-scripts.md, Command 527), from the house state of
+"""Command 527, the Great Marsh tram's ride (script-commands/500-599.md, Command 527), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to a warp (190) to tile
 (65, 106) of zone 504, a 60-frame count, a ride to the starting stop when it is not 2 (`40 0x8006 S`, `527 0x8006 3`
 from stop 2), then `40 0x8005 D`, `527 0x8005 3` (the tram alone) and a cry. The zone's own level

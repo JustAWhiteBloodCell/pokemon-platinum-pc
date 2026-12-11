@@ -1,4 +1,4 @@
-"""Command 192, Surf (game-scripts.md, Command 192), from the house state of script_commands.py: as the test-bed
+"""Command 192, Surf (script-commands/100-199.md, Command 192), from the house state of script_commands.py: as the test-bed
 script's 73 starts, the test-bed script after 73 is rewritten to 150 (Turtwig, script_gift.py), `190 411 0 108 890 1`
 (Twinleaf, beside its pond, facing down at tile (108, 891), behaviour 0x10), `192 0`, a cry and 2. The player's record
 (tile x and z at +0x58 and +0x60, facing at +0x28) and two words that turn 2 as the player mounts, RAM 0x0227F4C0 (in

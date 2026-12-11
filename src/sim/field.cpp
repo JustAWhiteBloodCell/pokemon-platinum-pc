@@ -79,7 +79,7 @@ std::array<std::int32_t, 2> ahead(Facing facing) {
 	return {0, 0};
 }
 
-// Movement codes 14-17 stand facing up, down, left and right (game-scripts.md, Command 109).
+// Movement codes 14-17 stand facing up, down, left and right (script-commands/100-199.md, Command 109).
 constexpr std::uint16_t kFaceMovement = 14;
 
 // The state's fields as the rules see them, in `fieldsOf`'s order.
@@ -1519,7 +1519,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			keep(moves[kept]);
 		}
 	}
-	// 785 and 786 (game-scripts.md, Commands 785 and 786): 785 puts up the first listed record of the id whose
+	// 785 and 786 (script-commands/700-799.md, Commands 785 and 786): 785 puts up the first listed record of the id whose
 	// condition holds, nothing for an id already up; 786 takes a listed person away. An id with no such record or
 	// person changes nothing, as the game's error routine does. The game's frame before a new person is not kept (O131).
 	const auto listedChanges = std::exchange(scripts.listedPeople, {});
@@ -1551,11 +1551,11 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			}
 		}
 	}
-	// 693 (game-scripts.md, Command 693): the escape location becomes the tile given, facing down.
+	// 693 (script-commands/600-699.md, Command 693): the escape location becomes the tile given, facing down.
 	if (const auto point = std::exchange(scripts.escapePoint, std::nullopt)) {
 		state.escape = Location{point->zone, point->x, point->z, Facing::Down};
 	}
-	// 433 and 434 (game-scripts.md, Commands 433 and 434): show or hide the person with the id in drawing only.
+	// 433 and 434 (script-commands/400-499.md, Commands 433 and 434): show or hide the person with the id in drawing only.
 	for (const script::PersonShown &shown : std::exchange(scripts.peopleShown, {})) {
 		for (Person &p : state.people) {
 			if (p.id == shown.id && !p.hidden) {
@@ -1616,7 +1616,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 	const auto asked = std::exchange(scripts.placements, {});
 	for (const script::Placement &pl : asked) {
 		const std::int32_t x = pl.x, z = pl.z;
-		// y counts half tiles (game-scripts.md, Command 391).
+		// y counts half tiles (script-commands/300-399.md, Command 391).
 		const std::int32_t given = static_cast<std::int32_t>(pl.y) << 15;
 		auto ground = height(state.zone, x, z, given);
 		if (!ground) {
@@ -1646,7 +1646,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		who->motion = Motion::Stand;
 		who->frame = who->length = 0;
 	}
-	// 396 (game-scripts.md, Command 396): the person, or the player, turns at once, with no step.
+	// 396 (script-commands/500-599.md, Command 396): the person, or the player, turns at once, with no step.
 	for (const script::Turn &t : std::exchange(scripts.turns, {})) {
 		const auto facing = static_cast<Facing>(t.facing);
 		if (t.id == kPlayerId) {
@@ -1659,10 +1659,10 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		}
 		who->facing = facing;
 	}
-	// 714 (game-scripts.md, Commands 713 and 714): the Eterna Gym's turn is shown at once. The game walks the player,
+	// 714 (script-commands/700-799.md, Commands 713 and 714): the Eterna Gym's turn is shown at once. The game walks the player,
 	// turns the clock and opens a door first, and its walkable tiles follow the count (O107).
 	scripts.gymTurn.reset();
-	// 200 (game-scripts.md, Command 200): on or off the bike at once, standing still. Getting off leaves a surfer
+	// 200 (script-commands/200-299.md, Command 200): on or off the bike at once, standing still. Getting off leaves a surfer
 	// surfing.
 	if (const auto bike = std::exchange(scripts.bikeAsked, std::nullopt)) {
 		if (*bike) {
@@ -1672,13 +1672,13 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		}
 		state.speed = 0;
 	}
-	// 192 (game-scripts.md, Command 192): the rules give the hop its length (field-movement.md, Surfing).
+	// 192 (script-commands/100-199.md, Command 192): the rules give the hop its length (field-movement.md, Surfing).
 	if (std::exchange(scripts.surfAsked, false)) {
 		state.ride = Ride::Surf;
 		state.motion = Motion::Hop;
 		state.frame = state.length = 0;
 	}
-	// 191 (game-scripts.md, Command 191): a tile at a time on fixed frames, the second tile whatever it is, then on while
+	// 191 (script-commands/100-199.md, Command 191): a tile at a time on fixed frames, the second tile whatever it is, then on while
 	// the tile ahead is a wall for the facing, then the tile past it; the mount ends with the last.
 	if (std::exchange(scripts.climbAsked, false)) {
 		state.climb = Climb{0, kClimbFirst, false};
@@ -1715,11 +1715,11 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			return done;
 		}
 	}
-	// 195 and 196 (game-scripts.md, Commands 195 and 196).
+	// 195 and 196 (script-commands/100-199.md, Commands 195 and 196).
 	if (std::exchange(scripts.clearWeather, false)) {
 		state.weather = 0;
 	}
-	// 193 (game-scripts.md, Command 193): two tiles ahead at once, on the ground there nearest the player's height.
+	// 193 (script-commands/100-199.md, Command 193): two tiles ahead at once, on the ground there nearest the player's height.
 	if (std::exchange(scripts.waterfallAsked, false)) {
 		const auto [dx, dz] = ahead(state.facing);
 		const std::int32_t x = state.x + 2 * dx, z = state.z + 2 * dz;
@@ -1763,7 +1763,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 }
 
 Result<void> FieldWorld::entered(std::uint16_t zone, script::ScriptState &scripts) {
-	// 606's rounds belong to the prop of the zone it ran in (game-scripts.md, Commands 606 and 607).
+	// 606's rounds belong to the prop of the zone it ran in (script-commands/600-699.md, Commands 606 and 607).
 	if (scripts.propRounds && scripts.propRounds->zone != zone) {
 		scripts.propRounds.reset();
 	}
@@ -2296,7 +2296,7 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 	}
 	scripts.settleTalker = false;
-	// 101's removals (game-scripts.md, Command 101): the first person present with the id goes.
+	// 101's removals (script-commands/100-199.md, Command 101): the first person present with the id goes.
 	for (const std::uint16_t id : scripts.removed) {
 		const auto gone = std::ranges::find_if(state.people, [id](const Person &p) { return p.id == id && !p.hidden; });
 		if (gone != state.people.end()) {
@@ -2304,7 +2304,7 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 	}
 	scripts.removed.clear();
-	// 109's codes (game-scripts.md, Command 109): codes 14-17 also face the person up, down, left or right at once.
+	// 109's codes (script-commands/100-199.md, Command 109): codes 14-17 also face the person up, down, left or right at once.
 	for (const script::MovementSet &set : scripts.movementSets) {
 		const auto who =
 			std::ranges::find_if(state.people, [&](const Person &p) { return p.id == set.id && !p.hidden; });
@@ -2330,7 +2330,7 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 	}
 	scripts.keeps.clear();
-	// 776 and 777 (game-scripts.md, Commands 776 and 777): the stand-in is hidden, has no look and stands at height
+	// 776 and 777 (script-commands/700-799.md, Commands 776 and 777): the stand-in is hidden, has no look and stands at height
 	// 0; it is a person only for 94 to move. 102 puts the camera on it, and deleting it puts the camera back.
 	for (const script::StandInChange &c : scripts.standIns) {
 		std::erase_if(state.people, [](const Person &p) { return p.index == kStandInIndex; });
@@ -2346,7 +2346,7 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 	}
 	scripts.standIns.clear();
-	// 817 (game-scripts.md, Commands 817 and 818): people 0x20 and 2 go up.
+	// 817 (script-commands/800-899.md, Commands 817 and 818): people 0x20 and 2 go up.
 	if (std::exchange(scripts.raise, false)) {
 		for (Person &p : state.people) {
 			if (!p.hidden && std::ranges::find(script::kRaisedIds, p.id) != script::kRaisedIds.end()) {
@@ -2354,7 +2354,7 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 			}
 		}
 	}
-	// 824's lift (game-scripts.md, Command 824): person 0xF's height by their tile x, in tiles.
+	// 824's lift (script-commands/800-899.md, Command 824): person 0xF's height by their tile x, in tiles.
 	if (std::exchange(scripts.lift, false)) {
 		constexpr std::uint16_t kLifted = 0xF;
 		const auto who = std::ranges::find_if(state.people, [](const Person &p) { return p.id == kLifted && !p.hidden; });
@@ -2435,7 +2435,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		return next;
 	}
 	FieldInput input = scripts.contexts.empty() ? given : FieldInput{};
-	// B runs only with the running shoes (game-scripts.md, Commands 345 and 346).
+	// B runs only with the running shoes (script-commands/300-399.md, Commands 345 and 346).
 	input.run = input.run && scripts.runningShoes;
 	auto fields = fieldsOf(state);
 	constexpr std::int64_t kNone = -1;  // the rules' NONE

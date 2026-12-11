@@ -1,4 +1,4 @@
-"""Command 87, a sequence played only on player 7 (game-scripts.md, Command 87), from the house state of
+"""Command 87, a sequence played only on player 7 (script-commands/000-099.md, Command 87), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `87 n` and a cry. Each frame the
 sequences' playing bits (the word at [0x021CEB80] + 4) and the sound players' counts (0x021CB3AC + 0x24 x player) are
 read. Checked, each from a fresh load:

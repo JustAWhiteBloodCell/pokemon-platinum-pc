@@ -1,4 +1,4 @@
-"""Command 447, whether the Day Care has an egg waiting (game-scripts.md, Command 447), from the house state of
+"""Command 447, whether the Day Care has an egg waiting (script-commands/400-499.md, Command 447), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the u32 at save section 8 (the Day Care's record) + 0x1D8 is
 written, and the script after 73 is rewritten to `447 0x800C`, a cry of 0x800C and 2; the cry's species is the answer.
 Section 8 lies at the save (block 0 - 0x14) + 0x14 + the word at save + 0x2002C + 16 x 8. Checked, each from a fresh

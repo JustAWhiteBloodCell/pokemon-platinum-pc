@@ -1,4 +1,4 @@
-"""Command 368, the Pastoria Gym's switches (game-scripts.md, Command 368), from the house state of script_commands.py:
+"""Command 368, the Pastoria Gym's switches (script-commands/300-399.md, Command 368), from the house state of script_commands.py:
 as the test-bed script's 73 starts, the script after 73 is rewritten to a warp (190) to the gym, zone 122, onto a tile,
 then 368 once or twice, a cry and 2. The gym's level script runs 367 on entry, so the level starts at 1. Logged by
 frame: each 368 with the level byte (save section 10 + 0x704) as it starts, the tile the game searches for a switch

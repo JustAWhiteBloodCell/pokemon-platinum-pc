@@ -14,7 +14,7 @@ namespace pt::script {
 
 namespace {
 
-// 84 and 85 (game-scripts.md, Commands 84 and 85): numbers read as they are; a fade already running is kept.
+// 84 and 85 (script-commands/000-099.md, Commands 84 and 85): numbers read as they are; a fade already running is kept.
 Result<Flow> fadeTo(Machine &m, std::uint16_t volume, std::uint16_t ticks) {
 	if (volume > fullVolume) {
 		return fail(std::format("84 fades to volume {}, past {}", volume, fullVolume));
@@ -42,7 +42,7 @@ Result<Flow> onPlaySound(Machine &m) {
 	return Flow::Continue;
 }
 
-// 74 (game-scripts.md, Command 74): a sound (a value) to stop, asked of whoever plays it; its player is quiet from now
+// 74 (script-commands/000-099.md, Command 74): a sound (a value) to stop, asked of whoever plays it; its player is quiet from now
 // when the sound's player is known. The script goes on at once.
 Result<Flow> onStopSound(Machine &m) {
 	auto n = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -62,7 +62,7 @@ Result<Flow> onStopSound(Machine &m) {
 	return Flow::Continue;
 }
 
-// 75 waits on the player its sound plays on, whatever that player plays (game-scripts.md, Commands 75, 78 and 79).
+// 75 waits on the player its sound plays on, whatever that player plays (script-commands/000-099.md, Commands 75, 78 and 79).
 Result<Flow> onWaitSound(Machine &m) {
 	auto operand = m.u16();
 	if (!operand) {
@@ -105,7 +105,7 @@ Result<Flow> onUnfadeMusic(Machine &m) {
 	return fadeTo(m, fullVolume, *ticks);
 }
 
-// 82 (game-scripts.md, Command 82): full volume, with a running fade's countdown kept.
+// 82 (script-commands/000-099.md, Command 82): full volume, with a running fade's countdown kept.
 Result<Flow> onRestartMusic(Machine &m) {
 	ScriptState &s = m.state();
 	s.musicStopped = false;
@@ -114,7 +114,7 @@ Result<Flow> onRestartMusic(Machine &m) {
 	return Flow::Continue;
 }
 
-// 87 (game-scripts.md, Command 87): its number is read as it is, never as a variable.
+// 87 (script-commands/000-099.md, Command 87): its number is read as it is, never as a variable.
 Result<Flow> onPlayOnPlayer7(Machine &m) {
 	constexpr std::uint8_t kOnlyPlayer = 7;
 	auto n = m.u16();
@@ -138,7 +138,7 @@ Result<Flow> onPlayOnPlayer7(Machine &m) {
 	return Flow::Continue;
 }
 
-// 80 (game-scripts.md, Command 80): the sequence's number as written; only the music's player is known.
+// 80 (script-commands/000-099.md, Command 80): the sequence's number as written; only the music's player is known.
 Result<Flow> onPlayMusic(Machine &m) {
 	constexpr std::uint8_t kMusicPlayer = 1;
 	auto n = m.u16();
@@ -198,7 +198,7 @@ Result<Flow> onWaitJingle(Machine &m) {
 	return Flow::Yield;
 }
 
-// 81 (game-scripts.md, Command 81): its operand is read and not used.
+// 81 (script-commands/000-099.md, Command 81): its operand is read and not used.
 Result<Flow> onStopMusic(Machine &m) {
 	if (auto unused = m.u16(); !unused) {
 		return std::unexpected(unused.error());
@@ -207,7 +207,7 @@ Result<Flow> onStopMusic(Machine &m) {
 	return Flow::Continue;
 }
 
-// 643 (game-scripts.md, Command 643): a sequence and a volume, both values; the volume stops at 127.
+// 643 (script-commands/600-699.md, Command 643): a sequence and a volume, both values; the volume stops at 127.
 Result<Flow> onSetVolume(Machine &m) {
 	auto read = values<2>(m);
 	if (!read) {
@@ -246,7 +246,7 @@ Result<Flow> onPlayCry(Machine &m) {
 	return Flow::Continue;
 }
 
-// 77 waits for the cries' player as 75 does for a sound's (game-scripts.md, Command 77).
+// 77 waits for the cries' player as 75 does for a sound's (script-commands/000-099.md, Command 77).
 Result<Flow> onWaitCry(Machine &m) {
 	if (!m.input().cryOf) {
 		return fail("77 needs the cries' lengths, and none are given");
@@ -260,7 +260,7 @@ Result<Flow> onWaitCry(Machine &m) {
 	return Flow::Yield;
 }
 
-// 200 (game-scripts.md, Command 200): a byte, 1 to get on the bike, else to get off. Getting on plays the bike's
+// 200 (script-commands/200-299.md, Command 200): a byte, 1 to get on the bike, else to get off. Getting on plays the bike's
 // music; getting off drops the music a script set, so the zone's own plays again. The field makes the change.
 Result<Flow> onBike(Machine &m) {
 	auto on = m.u8();
@@ -276,7 +276,7 @@ Result<Flow> onBike(Machine &m) {
 	return Flow::Continue;
 }
 
-// 199 (game-scripts.md, Command 199): 1 on the bike, else 0.
+// 199 (script-commands/300-399.md, Command 199): 1 on the bike, else 0.
 Result<std::uint16_t> onBicycleAnswer(Machine &m) { return std::uint16_t{m.input().onBicycle}; }
 
 }  // namespace

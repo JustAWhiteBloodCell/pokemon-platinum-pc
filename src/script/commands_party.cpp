@@ -15,7 +15,7 @@ namespace pt::script {
 
 namespace {
 
-// 123-126 (game-scripts.md, Commands 123 and 124, Commands 125 and 126): an item and a count, each a value.
+// 123-126 (script-commands/100-199.md, Commands 123 and 124, Commands 125 and 126): an item and a count, each a value.
 Result<std::pair<std::uint16_t, std::uint16_t>> itemAndCount(Machine &m) {
 	auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!item) {
@@ -28,7 +28,7 @@ Result<std::pair<std::uint16_t, std::uint16_t>> itemAndCount(Machine &m) {
 	return std::pair{*item, *n};
 }
 
-// 808 (game-scripts.md, Command 808): a value, 0 for the form by the held item, else form 1 for every Giratina; the
+// 808 (script-commands/800-899.md, Command 808): a value, 0 for the form by the held item, else form 1 for every Giratina; the
 // script goes on in the next frame.
 Result<Flow> onGiratinaForms(Machine &m) {
 	auto rule = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -41,7 +41,7 @@ Result<Flow> onGiratinaForms(Machine &m) {
 	return Flow::Yield;
 }
 
-// 797 (game-scripts.md, Command 797): a variable. Each Griseous Orb the party holds goes to the bag; when the bag has
+// 797 (script-commands/700-799.md, Command 797): a variable. Each Griseous Orb the party holds goes to the bag; when the bag has
 // no room for them all, the variable gets kOrbsRefused and nothing changes. Otherwise it gets 0 and the party's forms
 // go back to 0; the script goes on a frame later when orbs moved, else at once.
 Result<Flow> onOrbsBack(Machine &m) {
@@ -79,7 +79,7 @@ Result<Flow> onOrbsBack(Machine &m) {
 	return Flow::Yield;
 }
 
-// 610 (game-scripts.md, Command 610): 1 into the variable when a party member is of the species (a value), else 0;
+// 610 (script-commands/600-699.md, Command 610): 1 into the variable when a party member is of the species (a value), else 0;
 // the script goes on a frame later. Eggs count as no species here, as 408 gives them (not tried in the game).
 Result<Flow> onHasSpecies(Machine &m) {
 	auto species = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -100,7 +100,7 @@ Result<Flow> onHasSpecies(Machine &m) {
 	return Flow::Yield;
 }
 
-// 811 (game-scripts.md, Command 811): 1 when a party member that is not an egg is of kEventSpecies and has its event
+// 811 (script-commands/800-899.md, Command 811): 1 when a party member that is not an egg is of kEventSpecies and has its event
 // bit, else 0.
 Result<std::uint16_t> hasEventMemberAnswer(Machine &m) {
 	const auto &party = m.input().partySpecies;
@@ -116,7 +116,7 @@ Result<std::uint16_t> hasEventMemberAnswer(Machine &m) {
 	return 0;
 }
 
-// 559 (game-scripts.md, Command 559): how many different ribbons the party holds. The game's scan takes 2 frames a
+// 559 (script-commands/500-599.md, Command 559): how many different ribbons the party holds. The game's scan takes 2 frames a
 // member; the engine goes on at once.
 Result<std::uint16_t> ribbonCountAnswer(Machine &m) {
 	if (!m.input().ribbonCount) {
@@ -125,7 +125,7 @@ Result<std::uint16_t> ribbonCountAnswer(Machine &m) {
 	return std::uint16_t{*m.input().ribbonCount};
 }
 
-// 148 (game-scripts.md, Command 148): a seal (1-80) and a signed count N, both values. N below 0 takes N from the case
+// 148 (script-commands/100-199.md, Command 148): a seal (1-80) and a signed count N, both values. N below 0 takes N from the case
 // unless that would go below 0; else it gives N unless the seal's held count, the case's and the capsules' together,
 // would pass kMostSeals. Nothing is told to the script; goes on at once.
 Result<Flow> onGiveSeals(Machine &m) {
@@ -158,7 +158,7 @@ Result<Flow> onGiveSeals(Machine &m) {
 	return Flow::Continue;
 }
 
-// 796 (game-scripts.md, Command 796): a variable, then a species (a value); the variable gets the first slot whose
+// 796 (script-commands/700-799.md, Command 796): a variable, then a species (a value); the variable gets the first slot whose
 // member, not an egg, is of the species and has its event bit, else kNoSlot; goes on at once.
 Result<Flow> onFindEventMember(Machine &m) {
 	constexpr std::uint16_t kNoSlot = 0xFF;
@@ -188,7 +188,7 @@ Result<Flow> onFindEventMember(Machine &m) {
 	return Flow::Continue;
 }
 
-// 695 (game-scripts.md, Command 695): 1 when a party member's data is marked bad, else 0. The game's scan takes 2 or 3
+// 695 (script-commands/600-699.md, Command 695): 1 when a party member's data is marked bad, else 0. The game's scan takes 2 or 3
 // frames when it finds none; the engine goes on at once.
 Result<std::uint16_t> hasBadEggAnswer(Machine &m) {
 	if (!m.input().partyBadSlots) {
@@ -202,7 +202,7 @@ Result<Flow> onHealParty(Machine &m) {
 	return Flow::Continue;
 }
 
-// 180 and 181 (game-scripts.md, Commands 180 and 181): the starter screen, then its pick into kStarterVariable.
+// 180 and 181 (script-commands/100-199.md, Commands 180 and 181): the starter screen, then its pick into kStarterVariable.
 Result<Flow> onOpenStarters(Machine &m) {
 	m.state().starterScreen = true;
 	m.state().starterPick.reset();
@@ -222,7 +222,7 @@ Result<Flow> onTakeStarter(Machine &m) {
 	return Flow::Continue;
 }
 
-// 150 (game-scripts.md, Command 150): species, level and item (values), then the variable for the result.
+// 150 (script-commands/100-199.md, Command 150): species, level and item (values), then the variable for the result.
 Result<Flow> onGivePokemon(Machine &m) {
 	auto read = values<3>(m);
 	if (!read) {
@@ -244,7 +244,7 @@ Result<Flow> onGivePokemon(Machine &m) {
 	return Flow::Yield;
 }
 
-// 151 (game-scripts.md, Command 151): an egg of a species from a place (values). A full party takes nothing and the
+// 151 (script-commands/100-199.md, Command 151): an egg of a species from a place (values). A full party takes nothing and the
 // script goes on; otherwise the egg is given as 150 gives a Pokémon.
 Result<Flow> onGiveEgg(Machine &m) {
 	auto read = values<2>(m);
@@ -266,7 +266,7 @@ Result<Flow> onGiveEgg(Machine &m) {
 	return Flow::Yield;
 }
 
-// 187 (game-scripts.md, Command 187): a party member's nickname from the naming screen. A slot (a value), then the
+// 187 (script-commands/100-199.md, Command 187): a party member's nickname from the naming screen. A slot (a value), then the
 // variable that gets kNameWritten or kNameKept once the screen has closed.
 Result<Flow> onNameMember(Machine &m) {
 	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -287,7 +287,7 @@ Result<Flow> onNameMember(Machine &m) {
 	return Flow::Yield;
 }
 
-// 550-554, 677 and 403 (game-scripts.md, Commands 550-554): an in-game trade. 550 loads a record by its number (a
+// 550-554, 677 and 403 (script-commands/500-599.md, Commands 550-554): an in-game trade. 550 loads a record by its number (a
 // byte), 552 gives the species its trainer wants, 553 trades a party member (a value) for it, 554 lets the record go.
 Result<Flow> onLoadTrade(Machine &m) {
 	auto n = m.u8();
@@ -334,7 +334,7 @@ Result<Flow> onEndTrade(Machine &m) {
 }
 
 // 677 opens the party screen to pick a member; 403 gives the pick, or kNoPartyPick. 401 opens the same screen
-// without 677's check on the member picked, which the engine does not make either (game-scripts.md, Command 401).
+// without 677's check on the member picked, which the engine does not make either (script-commands/400-499.md, Command 401).
 Result<Flow> onOpenPartyPick(Machine &m) {
 	m.state().partyScreen = true;
 	m.state().partyPick.reset();
@@ -349,7 +349,7 @@ Result<std::uint16_t> partyPickAnswer(Machine &m) {
 	return *m.state().partyPick;
 }
 
-// 222 (game-scripts.md, Command 222): the variable gets kStarterVariable's value.
+// 222 (script-commands/200-299.md, Command 222): the variable gets kStarterVariable's value.
 Result<Flow> onReadStarter(Machine &m) {
 	auto out = m.u16();
 	if (!out) {
@@ -363,7 +363,7 @@ Result<Flow> onReadStarter(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 411 (game-scripts.md, Command 411): a variable, then the slot left out (a value; 6 or more leaves none out).
+// 411 (script-commands/400-499.md, Command 411): a variable, then the slot left out (a value; 6 or more leaves none out).
 Result<Flow> onCountFitBut(Machine &m) {
 	auto out = m.u16();
 	if (!out) {
@@ -389,7 +389,7 @@ Result<Flow> onCountFitBut(Machine &m) {
 	return Flow::Continue;
 }
 
-// 328 (game-scripts.md, Command 328): waits until the shop is closed.
+// 328 (script-commands/300-399.md, Command 328): waits until the shop is closed.
 Result<Flow> onOpenShop(Machine &m) {
 	auto list = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!list) {
@@ -403,7 +403,7 @@ Result<Flow> onOpenShop(Machine &m) {
 	return Flow::Yield;
 }
 
-// 329 and 330 (game-scripts.md, Commands 329 and 330): a shop of goods of the kind, its list a value; waits until
+// 329 and 330 (script-commands/300-399.md, Commands 329 and 330): a shop of goods of the kind, its list a value; waits until
 // the shop is closed.
 Result<Flow> openGoodsShop(Machine &m, std::uint8_t kind) {
 	auto list = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -419,7 +419,7 @@ Result<Flow> openGoodsShop(Machine &m, std::uint8_t kind) {
 	return Flow::Yield;
 }
 
-// 728 (game-scripts.md, Command 728): a byte, the list as written; a shop of kind 3, paid in BP, waits until closed.
+// 728 (script-commands/700-799.md, Command 728): a byte, the list as written; a shop of kind 3, paid in BP, waits until closed.
 // The game does not check the list; one past the 2 lists is refused here.
 Result<Flow> onOpenBattlePointsShop(Machine &m) {
 	auto list = m.u8();
@@ -445,7 +445,7 @@ Commands::Meaning openScreen(Screen screen) {
 	};
 }
 
-// 782 (game-scripts.md, Command 782): a variable. Opens the phrase screen and waits until it is left; the variable
+// 782 (script-commands/700-799.md, Command 782): a variable. Opens the phrase screen and waits until it is left; the variable
 // gets 0 now, as quitting leaves it, and whoever runs the screen writes 1 there on CONFIRM.
 Result<Flow> onPhraseScreen(Machine &m) {
 	auto out = m.u16();
@@ -462,7 +462,7 @@ Result<Flow> onPhraseScreen(Machine &m) {
 	return Flow::Yield;
 }
 
-// 428 (game-scripts.md, Command 428): no operands. Opens the hatch of the party's first egg whose counter is 0 and
+// 428 (script-commands/400-499.md, Command 428): no operands. Opens the hatch of the party's first egg whose counter is 0 and
 // waits until it is over; the game halts where there is none, and so 428 fails.
 Result<Flow> onHatch(Machine &m) {
 	const auto &ready = m.input().eggReady;
@@ -478,7 +478,7 @@ Result<Flow> onHatch(Machine &m) {
 	return Flow::Yield;
 }
 
-// 437 (game-scripts.md, Command 437): a value picking the records screen, 0-5; waits until the screen is closed.
+// 437 (script-commands/400-499.md, Command 437): a value picking the records screen, 0-5; waits until the screen is closed.
 Result<Flow> onShowRecords(Machine &m) {
 	auto screen = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!screen) {
@@ -492,7 +492,7 @@ Result<Flow> onShowRecords(Machine &m) {
 	return Flow::Yield;
 }
 
-// 712 (game-scripts.md, Command 712): three values, the first two cut to a byte as the game does; waits until the
+// 712 (script-commands/700-799.md, Command 712): three values, the first two cut to a byte as the game does; waits until the
 // screen is closed.
 Result<Flow> onShowFrontierRecord(Machine &m) {
 	constexpr std::uint16_t kByte = 0xFF;
@@ -506,7 +506,7 @@ Result<Flow> onShowFrontierRecord(Machine &m) {
 	return Flow::Yield;
 }
 
-// 473 (game-scripts.md, Command 473): two values; waits until the screen is closed.
+// 473 (script-commands/400-499.md, Command 473): two values; waits until the screen is closed.
 Result<Flow> onShowTowerRecord(Machine &m) {
 	auto v = values<2>(m);
 	if (!v) {
@@ -527,7 +527,7 @@ Result<Flow> onOpenBadgeShop(Machine &m) {
 	return Flow::Yield;
 }
 
-// 154, 214 and 197 (game-scripts.md, Commands 154, 214 and 197).
+// 154, 214 and 197 (script-commands/100-199.md, Commands 154, 214 and 197).
 Result<Flow> onMemberWithMove(Machine &m) {
 	auto target = m.u16();
 	auto move = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -548,7 +548,7 @@ Result<Flow> onMemberWithMove(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 305-308 (game-scripts.md, Commands 305-308).
+// 305-308 (script-commands/300-399.md, Commands 305-308).
 Result<Flow> onGiveWatch(Machine &m) {
 	if ((m.state().watch & kWatchGiven) != 0) {
 		return fail("305 with the Pokétch given already, which held the game's script past 240 frames");
@@ -574,20 +574,20 @@ Result<Flow> onAddWatchApp(Machine &m) {
 	return Flow::Continue;
 }
 
-// 345 and 346 (game-scripts.md, Commands 345 and 346).
-// 343 and 344 (game-scripts.md, Commands 343 and 344): the Pokédex given, a byte of save section 7.
+// 345 and 346 (script-commands/300-399.md, Commands 345 and 346).
+// 343 and 344 (script-commands/300-399.md, Commands 343 and 344): the Pokédex given, a byte of save section 7.
 Result<Flow> onGiveDex(Machine &m) {
 	m.state().dexGiven = true;
 	return Flow::Continue;
 }
 
-// 556 (game-scripts.md, Command 556): the Pokédex's gender page given, a byte of save section 7; goes on at once.
+// 556 (script-commands/500-599.md, Command 556): the Pokédex's gender page given, a byte of save section 7; goes on at once.
 Result<Flow> onGiveDexGenders(Machine &m) {
 	m.state().dexGenders = true;
 	return Flow::Continue;
 }
 
-// 555 (game-scripts.md, Command 555): the Pokédex's other languages' entries given, the next byte; goes on at once.
+// 555 (script-commands/500-599.md, Command 555): the Pokédex's other languages' entries given, the next byte; goes on at once.
 Result<Flow> onGiveDexLanguages(Machine &m) {
 	m.state().dexLanguages = true;
 	return Flow::Continue;
@@ -613,7 +613,7 @@ Result<std::uint16_t> hasBadgeAnswer(Machine &m) {
 	return static_cast<std::uint16_t>(((*m.input().badges | m.state().badgesGiven) >> *badge) & 1);
 }
 
-// 348 (game-scripts.md, Command 348): a badge, a value. Badges 8 and more were not seen to change anything.
+// 348 (script-commands/300-399.md, Command 348): a badge, a value. Badges 8 and more were not seen to change anything.
 Result<Flow> onGiveBadge(Machine &m) {
 	auto badge = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!badge) {
@@ -626,7 +626,7 @@ Result<Flow> onGiveBadge(Machine &m) {
 	return Flow::Continue;
 }
 
-// 349 (game-scripts.md, Command 349): the badges held, 0-8, with those 348 gave.
+// 349 (script-commands/300-399.md, Command 349): the badges held, 0-8, with those 348 gave.
 Result<std::uint16_t> badgeCountAnswer(Machine &m) {
 	if (!m.input().badges) {
 		return fail("349 asks for the badges, and no save is given here");
@@ -701,7 +701,7 @@ Result<std::uint16_t> bagHasAnswer(Machine &m) {
 	return static_cast<std::uint16_t>(*held && **held >= asked->second);
 }
 
-// 127, 128 and 679 (game-scripts.md, Commands 127 and 128, Command 679): an item, a value.
+// 127, 128 and 679 (script-commands/100-199.md, Commands 127 and 128, Command 679): an item, a value.
 Result<std::uint16_t> isMachineAnswer(Machine &m) {
 	constexpr std::uint16_t kFirstMachine = 328, kLastMachine = 427;
 	auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -735,7 +735,7 @@ Result<std::uint16_t> itemPocketAnswer(Machine &m) {
 	return std::uint16_t{*pocket};
 }
 
-// 408 (game-scripts.md, Command 408): the index comes from a variable, never a number.
+// 408 (script-commands/400-499.md, Command 408): the index comes from a variable, never a number.
 Result<std::uint16_t> partyMemberSpeciesAnswer(Machine &m) {
 	auto index = m.u16().and_then([&](std::uint16_t o) { return variable(m.state(), o); });
 	if (!index) {
@@ -750,7 +750,7 @@ Result<std::uint16_t> partyMemberSpeciesAnswer(Machine &m) {
 	return (*m.input().partySpecies)[*index];
 }
 
-// 409 (game-scripts.md, Command 409): 0 when the party slot in a variable has the player as its original trainer, else 1.
+// 409 (script-commands/400-499.md, Command 409): 0 when the party slot in a variable has the player as its original trainer, else 1.
 Result<std::uint16_t> notPlayersAnswer(Machine &m) {
 	auto index = m.u16().and_then([&](std::uint16_t o) { return variable(m.state(), o); });
 	if (!index) {
@@ -765,7 +765,7 @@ Result<std::uint16_t> notPlayersAnswer(Machine &m) {
 	return static_cast<std::uint16_t>((unsigned{*m.input().playersSlots} >> *index & 1u) == 0 ? 1 : 0);
 }
 
-// 375 (game-scripts.md, Command 375): eggs count.
+// 375 (script-commands/300-399.md, Command 375): eggs count.
 Result<std::uint16_t> partyCountAnswer(Machine &m) {
 	if (!m.input().partySpecies) {
 		return fail("375 asks for the party, and no party is given here");
@@ -773,7 +773,7 @@ Result<std::uint16_t> partyCountAnswer(Machine &m) {
 	return static_cast<std::uint16_t>(m.input().partySpecies->size());
 }
 
-// 441 (game-scripts.md, Command 441): a variable, then a party slot (a value); the variable gets the member's friendship.
+// 441 (script-commands/400-499.md, Command 441): a variable, then a party slot (a value); the variable gets the member's friendship.
 Result<Flow> onFriendship(Machine &m) {
 	auto out = m.u16();
 	if (!out) {
@@ -796,7 +796,7 @@ Result<Flow> onFriendship(Machine &m) {
 	return Flow::Continue;
 }
 
-// 641 (game-scripts.md, Command 641): a party slot and a condition (values), then a variable, which gets the member's
+// 641 (script-commands/600-699.md, Command 641): a party slot and a condition (values), then a variable, which gets the member's
 // condition. The game checks neither value; here a slot past the party or a condition past the five is refused.
 Result<Flow> onCondition(Machine &m) {
 	auto read = values<2>(m);
@@ -821,7 +821,7 @@ Result<Flow> onCondition(Machine &m) {
 	return Flow::Continue;
 }
 
-// 448 (game-scripts.md, Command 448): 1 if a party member that is not an egg is of the species (a value), else 0.
+// 448 (script-commands/200-299.md, Command 448): 1 if a party member that is not an egg is of the species (a value), else 0.
 Result<Flow> onPartyHasSpecies(Machine &m) {
 	auto out = m.u16();
 	auto species = out.and_then([&](std::uint16_t) { return m.u16(); }).and_then([&](std::uint16_t o) {
@@ -840,7 +840,7 @@ Result<Flow> onPartyHasSpecies(Machine &m) {
 	return Flow::Continue;
 }
 
-// 583 (game-scripts.md, Command 583): the first party slot that is not an egg, or 0 with none.
+// 583 (script-commands/500-599.md, Command 583): the first party slot that is not an egg, or 0 with none.
 Result<std::uint16_t> firstNotEggAnswer(Machine &m) {
 	if (!m.input().partySpecies) {
 		return fail("583 asks for the party, and no party is given here");
@@ -872,7 +872,7 @@ Result<std::uint16_t> regionalSeenCountAnswer(Machine &m) {
 	return *m.input().regionalSeen;
 }
 
-// 288 (game-scripts.md, Command 288): every seen species counts, with or without a regional number.
+// 288 (script-commands/300-399.md, Command 288): every seen species counts, with or without a regional number.
 Result<std::uint16_t> seenCountAnswer(Machine &m) {
 	if (!m.input().seen) {
 		return fail("288 asks for the Pokédex, and none is given here");
@@ -880,7 +880,7 @@ Result<std::uint16_t> seenCountAnswer(Machine &m) {
 	return *m.input().seen;
 }
 
-// 644 (game-scripts.md, Command 644).
+// 644 (script-commands/600-699.md, Command 644).
 Result<std::uint16_t> unownSeenCountAnswer(Machine &m) {
 	if (!m.input().unownSeen) {
 		return fail("644 asks for the Pokédex, and none is given here");
@@ -895,7 +895,7 @@ Result<std::uint16_t> hatchedCountAnswer(Machine &m) {
 	return std::uint16_t{*m.input().hatched};
 }
 
-// 281 (game-scripts.md, Command 281): eggs and fainted slots count.
+// 281 (script-commands/200-299.md, Command 281): eggs and fainted slots count.
 Result<std::uint16_t> anyVirusAnswer(Machine &m) {
 	if (!m.input().infected) {
 		return fail("281 asks for the party's virus marks, and no party is given here");

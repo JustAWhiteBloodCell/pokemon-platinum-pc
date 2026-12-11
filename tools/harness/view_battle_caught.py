@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The last battle's result after a catch and after running (game-scripts.md, Command 700; O126), from
+"""The last battle's result after a catch and after running (script-commands/700-799.md, Command 700; O126), from
 balls-wild-interp.dst (battle_turns.py state, a wild battle met in the field). Cases: a Master Ball thrown as
 view_battle_throw.py throws one, and Run touched. Then A (the catch) or B (the run) is tapped every 32 frames until the
 battle is over. Prints (frame, result, environment): each change of the battle's result (the low 6 bits of

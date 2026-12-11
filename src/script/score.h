@@ -8,7 +8,7 @@
 #include "rom/rom.h"
 #include "script/state.h"
 
-// The trainer score that command 608 adds to, from the ARM9 code (game-scripts.md, Command 608).
+// The trainer score that command 608 adds to, from the ARM9 code (script-commands/600-699.md, Command 608).
 namespace pt::script {
 
 // A u16 of points for each event 608 names.
@@ -18,7 +18,7 @@ inline constexpr std::size_t kScoreEvents = 51;
 // The points of every event, in order. Refused: a table outside the code.
 [[nodiscard]] Result<std::vector<std::uint16_t>> scorePoints(rom::Bytes arm9);
 
-// The game records' caps (game-scripts.md, Command 485): a byte for each record, 1 for the larger cap.
+// The game records' caps (script-commands/400-499.md, Command 485): a byte for each record, 1 for the larger cap.
 inline constexpr rom::CodeTable kRecordCapFlags{std::nullopt, 0x100984};
 
 // Each record's cap, in id order. Refused: a table outside the code, a flag past 1.

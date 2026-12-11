@@ -114,7 +114,7 @@ Result<Flow> onCanFightDouble(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 293 (game-scripts.md, Command 293): one trainer (a value), alone; a loss lets the script go on, as for 229.
+// 293 (script-commands/200-299.md, Command 293): one trainer (a value), alone; a loss lets the script go on, as for 229.
 Result<Flow> onRivalBattle(Machine &m) {
 	auto trainer = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!trainer) {
@@ -125,7 +125,7 @@ Result<Flow> onRivalBattle(Machine &m) {
 	return Flow::Yield;
 }
 
-// 701 and 792 (game-scripts.md, Commands 701 and 792): a wild Pokémon's species and level (values; the level's low
+// 701 and 792 (script-commands/700-799.md, Commands 701 and 792): a wild Pokémon's species and level (values; the level's low
 // byte). The result goes to battleResult, for 236; a loss neither heals nor whites out: the script runs 235. 792's
 // marks on the foe are not modelled (O165).
 Result<Flow> onWildBattle(Machine &m) {
@@ -142,13 +142,13 @@ Result<Flow> onWildBattle(Machine &m) {
 	return Flow::Yield;
 }
 
-// 235 (game-scripts.md, Command 235): after a lost scripted battle, the game's white-out, which replaces the script.
+// 235 (script-commands/200-299.md, Command 235): after a lost scripted battle, the game's white-out, which replaces the script.
 Result<Flow> onWhiteOut(Machine &m) {
 	m.state().whiteOut = true;
 	return Flow::Yield;
 }
 
-// 700 (game-scripts.md, Command 700): 0 when the last battle ended in a catch (battleEnd::kCaught), else 1; the
+// 700 (script-commands/700-799.md, Command 700): 0 when the last battle ended in a catch (battleEnd::kCaught), else 1; the
 // script goes on in the next frame.
 Result<Flow> onNotCaught(Machine &m) {
 	auto out = m.u16();

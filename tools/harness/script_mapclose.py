@@ -1,4 +1,4 @@
-"""Command 504, the field map closing (game-scripts.md, Command 504), from the house state of script_commands.py: as
+"""Command 504, the field map closing (script-commands/500-599.md, Command 504), from the house state of script_commands.py: as
 the test-bed script's 73 starts, the script after 73 is rewritten to the case's commands and a cry of 25 (76 25 0).
 Checked, each from a fresh load:
 - `504`: the cry comes 7 frames after 504;

@@ -1,4 +1,4 @@
-"""Commands 125 and 126, the bag's tests (game-scripts.md, Commands 125 and 126), from the house state of
+"""Commands 125 and 126, the bag's tests (script-commands/100-199.md, Commands 125 and 126), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the bag (block 0 + 0x630, saves.md, The bag) is written and the test-bed script
 after 73 rewritten to `125 or 126 item n 0x8004`, then a cry of 0x8004. Checked, each from a fresh load:
 - 126 gives 1 when the first slot holding the item in the item's own pocket has n or more, else 0 (an absent item

@@ -1,4 +1,4 @@
-"""Commands 713 and 714, the Eterna Gym's count of turns (game-scripts.md, Commands 713 and 714), from the house state of
+"""Commands 713 and 714, the Eterna Gym's count of turns (script-commands/700-799.md, Commands 713 and 714), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to set variable 0x404B to
 k, warp (190) to the gym, zone 67, tile (11, 21), then run the command and a cry. The gym's block lies at save section
 10 + 0x700 (section 10 at the save (block 0 - 0x14) + 0x14 + the word at save + 0x2002C + 16 x 10): its kind (word 0)

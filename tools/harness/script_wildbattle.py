@@ -1,4 +1,4 @@
-"""Command 701's operands (game-scripts.md, Command 701), from the house state of script_commands.py: the test-bed
+"""Command 701's operands (script-commands/700-799.md, Command 701), from the house state of script_commands.py: the test-bed
 script after 73 is rewritten to `40 0x8004 425; 40 0x8005 0x10F; 701 0x8004 0x8005`. Checked: the battle's wild
 Pokémon (battler 1, battle_force.py's layout: species +0, level +0x34) is species 425 at level 15, so both operands
 are values and the level is the low byte. About 30 s. usage: run.sh script_wildbattle.py ROM

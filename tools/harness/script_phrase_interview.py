@@ -1,4 +1,4 @@
-"""Command 165, an interview in phrases (game-scripts.md, Command 165), from the house state of script_commands.py: as
+"""Command 165, an interview in phrases (script-commands/100-199.md, Command 165), from the house state of script_commands.py: as
 the test-bed script's 73 starts, the script after 73 is rewritten to 165 and a cry, keys are pressed for 2 frames at
 set frames, and the cry's frame is logged. A man's lines ask a question, then a phrase screen as 782's opens for the
 answer (read off the screen). Checked, each from a fresh load:

@@ -1,4 +1,4 @@
-"""Command 670 (game-scripts.md, Command 670), from the house state of script_commands.py: as the test-bed script's 73
+"""Command 670 (script-commands/600-699.md, Command 670), from the house state of script_commands.py: as the test-bed script's 73
 starts, the test-bed script after 73 is rewritten to `40 0x8005 0xBEEF`, `670 K 0x8005`, a copy of 0x8005 to 0x800C
 plus 1 and its cry, and 2. Variable 0x8005 is at RAM 0x022A6572 in this state (found by its 0xBEEF as 670 starts) and is
 read after each frame. Checked, each from a fresh load, for K 0, 1 and 2:

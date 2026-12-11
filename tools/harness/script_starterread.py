@@ -1,4 +1,4 @@
-"""Command 222, the starter's species back from 0x4030 (game-scripts.md, Command 222), from the house state of
+"""Command 222, the starter's species back from 0x4030 (script-commands/200-299.md, Command 222), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `40 0x4030 v`, `40 0x8004 77`,
 `222 0x8004`, a cry of 0x8004 (76 0x8004 0) and 2, so the cry shows what 222 left. Checked, each from a fresh load:
 - v 390 gives a cry of 390, v 393 393 and v 5 5: 222 copies the saved variable 0x4030 into its variable, whatever

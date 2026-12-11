@@ -1,4 +1,4 @@
-"""Command 644, the count of Unown forms seen (game-scripts.md, Command 644), from the house state of
+"""Command 644, the count of Unown forms seen (script-commands/600-699.md, Command 644), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the Pokédex's list of Unown forms (save section 7 + 0x10C,
 28 bytes, found from the save's section table) is written, and the script after 73 is rewritten to `644 V` and a cry.
 Checked, each from a fresh load:

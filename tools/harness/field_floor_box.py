@@ -1,4 +1,4 @@
-"""The lift's floor box (game-scripts.md, Command 285), in the TV station's lift: from the house state of
+"""The lift's floor box (script-commands/200-299.md, Command 285), in the TV station's lift: from the house state of
 script_commands.py, `190` to floor zone 11, up into the car (zone 18), left to the attendant, then A every 40
 frames. The box's variable is 0x40CE; the window routines are 0x0201A7E8 (add) and 0x0201A8FC (remove). Checked, each
 from a fresh load:

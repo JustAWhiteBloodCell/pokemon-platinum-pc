@@ -1,4 +1,4 @@
-"""Commands 526 and 528, the Great Marsh tram's map block and its stop (game-scripts.md, Commands 526 and 528), from
+"""Commands 526 and 528, the Great Marsh tram's map block and its stop (script-commands/500-599.md, Commands 526 and 528), from
 the house state of script_commands.py: as the test-bed script's 73 starts, save section 10's map block (+ 0x700, 0x28
 bytes) is filled with 0x55 and given a kind word and a stop word (+ 4), and the script after 73 is rewritten to the
 command and a cry. Section n lies at the save (block 0 - 0x14) + 0x14 + the word at save + 0x2002C + 16 x n. Checked,

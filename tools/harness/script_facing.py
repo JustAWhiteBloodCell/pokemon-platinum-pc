@@ -1,4 +1,4 @@
-"""Command 445, the player's facing into a variable (game-scripts.md, Command 445), from the house state of
+"""Command 445, the player's facing into a variable (script-commands/400-499.md, Command 445), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the player's facing word (record + 0x28) is set and the test-bed script after
 73 rewritten to `445 0x8004` and a cry of 0x8004, so the cry's argument is the answer. Checked, each from a fresh
 load:

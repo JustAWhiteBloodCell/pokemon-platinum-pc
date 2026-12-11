@@ -25,10 +25,10 @@ end, [intro.md](intro.md)).
 
 `apps::GameAudio::hear` takes the cue. The field's music and the battle's have a voice each; while the battle's plays,
 the field's is held where it is and goes on after the battle. It is held the same way while `ScriptState::musicPaused`
-is set (78 until 79 lets its script go on; game-scripts.md, Commands 75, 78 and 79), and the jingle plays on its own
+is set (78 until 79 lets its script go on; script-commands/000-099.md, Commands 75, 78 and 79), and the jingle plays on its own
 player. While `ScriptState::musicStopped` is set (81, until play sees the player in another zone; game-scripts.md,
 Command 81) the cue has no music and says `stopped`: the field's voice is dropped, and the next zone's music starts
-from its beginning. When the scripts' `musicStarts` changes (82; game-scripts.md, Command 82) the cue says `restart`: the field's voice is
+from its beginning. When the scripts' `musicStarts` changes (82; script-commands/000-099.md, Command 82) the cue says `restart`: the field's voice is
 dropped and the zone's music starts from its beginning (O74). The cue's `volume` is `script::volumeNow` of the scripts' fade (84 and 85; game-scripts.md,
 Commands 84 and 85), and the field's voice is scaled by it over 127; it plays on beneath, even at 0 (O72). Any other sequence starts on the sound player its
 archive record names (the INFO record's player byte), in place of what that player plays. A sound command 74 stopped
@@ -40,7 +40,7 @@ plays goes on. Each sequence is read once and kept. A sequence that cannot be re
 
 ### Volume
 
-When the scripts' `sequenceVolume` (643; game-scripts.md, Command 643) changes, the cue carries it once. `hear` gives
+When the scripts' `sequenceVolume` (643; script-commands/600-699.md, Command 643) changes, the cue carries it once. `hear` gives
 it to the voice on the sequence's player (its archive record's): the sound on that player, else the field's music if
 it is on that player; with nothing there it is dropped, as the game writes nothing without a handle. The voice is
 then scaled by (volume / the sequence's own volume) squared, which is what the player gives a sequence at that

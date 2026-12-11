@@ -66,7 +66,7 @@ struct ZoneBatch {
 
 struct ZoneScene;
 
-// A door of the scene, which a script may open and shut (game-scripts.md, Commands 360-364; O79).
+// A door of the scene, which a script may open and shut (script-commands/300-399.md, Commands 360-364; O79).
 struct ZoneDoor {
 	std::uint32_t model = 0;    // of build_model.narc
 	std::int32_t x = 0, z = 0;  // its tile on the grid, from its placement

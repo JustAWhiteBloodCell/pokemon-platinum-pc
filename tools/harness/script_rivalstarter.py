@@ -1,4 +1,4 @@
-"""Command 220, the rival's starter's name (game-scripts.md, Command 220), from the house state of script_commands.py:
+"""Command 220, the rival's starter's name (script-commands/200-299.md, Command 220), from the house state of script_commands.py:
 as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `40 0x4030 v`, `220 2`, a cry and 2. The routine that
 puts a string in a message buffer (PUT, as in script_othername.py) is watched, and the string compared with the
 entries of message bank 412 of pl_msg.narc, the species' names (entry n is species n). Checked, each from a fresh

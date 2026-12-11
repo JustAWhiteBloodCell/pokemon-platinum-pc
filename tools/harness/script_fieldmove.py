@@ -1,4 +1,4 @@
-"""Commands 154, 214 and 197 (game-scripts.md, Commands 154, 214 and 197), from the house state of
+"""Commands 154, 214 and 197 (script-commands/100-199.md, Commands 154, 214 and 197), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands
 and a cry, with Turtwig (387) and Piplup (390), level 5, given first by 150 (script_gift.py). Turtwig knows moves 33
 and 110, Piplup neither; neither knows 1, 15 or 45. The error routine (0x02022974) is hooked. Checked, each from a fresh

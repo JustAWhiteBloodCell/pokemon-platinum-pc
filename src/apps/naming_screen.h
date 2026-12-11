@@ -19,7 +19,7 @@
 namespace pt::apps {
 
 // The prompts: bank 422, entry 0 for the player, 3 for the rival, 1 for a Pokémon's nickname (its buffer 0 the species'
-// name; game-scripts.md, Command 187).
+// name; script-commands/100-199.md, Command 187).
 inline constexpr std::uint16_t kNamingBank = 422, kPlayerPrompt = 0, kPokemonPrompt = 1, kRivalPrompt = 3;
 inline constexpr std::size_t kNameLength = 7;
 // The three pages' key rows, by offset in the ARM9 code, five rows of 13 character codes each (intro.md, Keys).
@@ -42,7 +42,7 @@ inline constexpr std::array<NamingButton, kKeyColumns> kButtonRow{
 
 // Row 0 is the button row, rows 1-5 the page's keys. The cursor starts on the first key, hidden. A name has at most
 // `length` letters (kNameLength for a trainer, script::kNicknameLength for a Pokémon). With `emptyKeeps`, OK with no
-// name closes the screen, the name then kept (a Pokémon's, game-scripts.md, Command 187).
+// name closes the screen, the name then kept (a Pokémon's, script-commands/100-199.md, Command 187).
 struct NamingScreen {
 	std::uint8_t page = 0, column = 0, row = 1;
 	bool cursorShown = false;
@@ -88,7 +88,7 @@ struct NamingWindow {
 };
 [[nodiscard]] NamingWindow namingNameWindow(std::size_t length);
 
-// 187's screen (game-scripts.md, Command 187): `frames` after it opens it is black, then fades in by sixteenths, and it
+// 187's screen (script-commands/100-199.md, Command 187): `frames` after it opens it is black, then fades in by sixteenths, and it
 // takes keys from kNamingKeysFrom. After OK the game's top screen (the prompt: our rows from kPromptTop) darkens, then
 // its bottom one (the rest), the screen closing kNamingClosing frames after OK. Levels are sixteenths toward black.
 inline constexpr std::uint32_t kNamingKeysFrom = 73, kNamingClosing = 68;

@@ -56,7 +56,7 @@ end
 
 -- A warp's tile can be entered even when its bit 15 is set (a guess: 198 of the ROM's 1,213 warps sit on such
 -- tiles, doors among them).
--- In the Eterna Gym, its grid for the input's count of turns blocks tiles as well (game-scripts.md, Commands 713 and
+-- In the Eterna Gym, its grid for the input's count of turns blocks tiles as well (script-commands/700-799.md, Commands 713 and
 -- 714), and in the Sunyshore Gym the walkways' rectangles for their rotation (field-movement.md, Walkways).
 local function blocked(zone, x, z, input)
 	local p = permission(zone, x, z)

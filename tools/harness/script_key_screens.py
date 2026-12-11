@@ -1,4 +1,4 @@
-"""Commands 278 and 634, which open a screen and wait until it is left with A or B (game-scripts.md, Commands 278 and
+"""Commands 278 and 634, which open a screen and wait until it is left with A or B (script-commands/200-299.md, Commands 278 and
 634), from the house state of script_commands.py: as the test-bed script's 73 starts, the script after 73 is
 rewritten to the command and a cry, one key is pressed for 2 frames at a set frame, and the cry's frame is logged.
 Checked, each from a fresh load:

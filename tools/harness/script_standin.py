@@ -1,4 +1,4 @@
-"""Commands 776 and 777 and special object 0xF1 (game-scripts.md, Commands 776 and 777), from the house state of
+"""Commands 776 and 777 and special object 0xF1 (script-commands/700-799.md, Commands 776 and 777), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's
 commands, then a cry (76 25 0) and 2. The people's records (16 of 0x128 bytes from the player's) are read at the
 cry and 60 frames on; the error routine is watched. Checked, each from a fresh load:

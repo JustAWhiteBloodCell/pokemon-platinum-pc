@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What bit 0x200 of a person's flag word does (game-scripts.md, Commands 433 and 434; O127), from the house state of
+"""What bit 0x200 of a person's flag word does (script-commands/400-499.md, Commands 433 and 434; O127), from the house state of
 script_commands.py: the test-bed script after 73 is rewritten to the case's command and an end, and the player, below
 and facing the test-bed person, then waits, presses A again and holds up. Per case it reads:
 - her flag word (her record + 0) each frame for 30 frames after the command, and every write to it with its writer;

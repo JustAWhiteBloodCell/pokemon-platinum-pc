@@ -218,7 +218,7 @@ void soundWaits() {
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(g), {0, 0, 0}) && !script::step(t, commands, one(g), in));
 	}
-	// 195 and 196 ask the field to clear the weather and go on the next frame (game-scripts.md, Commands 195 and 196).
+	// 195 and 196 ask the field to clear the weather and go on the next frame (script-commands/100-199.md, Commands 195 and 196).
 	for (const std::uint16_t command : {flash, defog}) {
 		Builder b(1);
 		b.entry(0);

@@ -351,7 +351,7 @@ void people() {
 	r.state.x = 10, r.state.facing = Facing::Down;
 	r.hold(down);
 	PT_CHECK(r.state.zone == 1 && r.state.people.empty() && r.state.templates.empty());
-	// A warp keeps the zone it left as the previous zone (game-scripts.md, Commands 512 and 284), saved with the rest.
+	// A warp keeps the zone it left as the previous zone (script-commands/500-599.md, Commands 512 and 284), saved with the rest.
 	PT_CHECK(r.state.previousZone == 0);
 	auto marked = r.state;
 	marked.returnPoint = {139, 2, 18, 2, 1};
@@ -659,7 +659,7 @@ void runsATile() {
 	PT_CHECK(r.state.x == 3);
 }
 
-// Without the running shoes B walks (game-scripts.md, Commands 345 and 346).
+// Without the running shoes B walks (script-commands/300-399.md, Commands 345 and 346).
 void walksWithoutShoes() {
 	Run r;
 	r.scripts.runningShoes = false;
@@ -1663,7 +1663,7 @@ void facingTiles() {
 	PT_CHECK(started(24, 11, Facing::Up, {}) == 0);
 }
 
-// 193's ask puts the player two tiles ahead, past the waterfall, on the ground there (game-scripts.md, Command 193).
+// 193's ask puts the player two tiles ahead, past the waterfall, on the ground there (script-commands/100-199.md, Command 193).
 void waterfall() {
 	Run r;
 	r.state = {0, 3, 27, 0, Facing::Up, Motion::Stand, 0, 0, 1};
@@ -1768,7 +1768,7 @@ void strength() {
 	r.state.arrived = true;
 	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.state.arrived);
 	PT_CHECK(!*script::flag(r.scripts, sim::strengthFlag));
-	// 606's rounds stay in the zone they started in and end on entering another (game-scripts.md, Commands 606
+	// 606's rounds stay in the zone they started in and end on entering another (script-commands/600-699.md, Commands 606
 	// and 607).
 	for (const std::uint16_t started : {r.state.zone, static_cast<std::uint16_t>(r.state.zone + 1)}) {
 		r.scripts.propRounds = script::PropRounds{40, false, started};

@@ -1,4 +1,4 @@
-"""Command 522, the Vs. Seeker's check (game-scripts.md, Command 522), from the house state of script_commands.py: as
+"""Command 522, the Vs. Seeker's check (script-commands/500-599.md, Command 522), from the house state of script_commands.py: as
 the test-bed script's 73 starts, variable 0x4033 (the charge) is set to the case's value and the script after 73 is
 rewritten to `40 0x800C 7`, `522 0x800C` and a cry of 0x800C. Checked, each from a fresh load:
 - charge 0 and 99: the cry's argument is 1, the charge is as set, and the frames from 522 to the cry;

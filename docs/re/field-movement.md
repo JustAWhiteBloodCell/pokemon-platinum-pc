@@ -51,7 +51,7 @@ through a step.
 ## Surfing
 
 `confirmed` by `tools/harness/script_surf.py` (from the test-bed script, the player put on the water of Twinleaf's
-pond by command 192; [game-scripts.md](game-scripts.md), Command 192): while surfing, each step on the water takes 8
+pond by command 192; [script-commands/100-199.md](script-commands/100-199.md), Command 192): while surfing, each step on the water takes 8
 frames, against a walk's 16. Stepping back onto the bank (from behaviour 0x10 to a tile of behaviour 0) takes 16
 frames, and the player's state, 2 while surfing, is 0 the frame after the player is on the bank. Which behaviours are
 water is the explainer's reading (`likely`): behaviours 0x10-0x15, 0x19, 0x22, 0x2A, 0x50-0x53, 0x73, 0x78 and 0x7C, the
@@ -67,7 +67,7 @@ player surf at once and hop onto the faced tile, on it 16 frames later, as the h
 ## The bicycle
 
 `confirmed` by `tools/harness/field_bike.py`, from the test-bed script: a 190 warp to Twinleaf below the house's door,
-then `200 1` (game-scripts.md, Command 200), and the player's map object traced each frame. The player record (the
+then `200 1` (script-commands/200-299.md, Command 200), and the player's map object traced each frame. The player record (the
 field system + 0x3C) keeps the state word at +0x1C (1 on the bike), the speed level at +0x24 and, at +0x38, a pointer
 to the gear, a u16 of the save (block 0 + 0x130C, section 6 + 0x8C). The map object (the record + 0x30) keeps the look
 at +0x10 (0x15 on the bike for the boy), the tile at +0x58 and +0x60, and the position in 16.16 at +0x70 and +0x78,
@@ -188,7 +188,7 @@ The walk's stride animates both, a guess.
 `confirmed` by `tools/harness/field_facing.py` (from the test-bed script, the player warped by command 190, with a party
 of one written to the save, the badge byte set, and A pressed with no one on the faced tile; which script starts is
 told by its first message): with no person in the way, A starts a field move's script from the faced tile's
-behaviour, all three from file 409 ([game-scripts.md](game-scripts.md), Commands 154, 214 and 197):
+behaviour, all three from file 409 ([script-commands/100-199.md](script-commands/100-199.md), Commands 154, 214 and 197):
 
 - a waterfall (0x13) starts 10006, Waterfall's, even for a walker with no badge (zone 172, standing on water);
 - a climb wall starts 10003, Rock Climb's: 0x4B facing up (zone 132), 0x4C facing left (zone 336), with no badge and no
@@ -251,7 +251,7 @@ and Teleport).
 | Teleport (100) | 1 without bit 15, or with map type 1; 3 with flag 0x961; 1 with 0x967 or 0x979; else 0 |
 | Dig (91) | 1 unless the map type is 3 and bit 14 is set; 3 with flag 0x961; else 0 |
 | Sweet Scent (230) | 1 with flag 0x979; else 0 |
-| Flash (148) | 0 when the weather word (game-scripts.md, Commands 195 and 196) is 16; else 1. No badge |
+| Flash (148) | 0 when the weather word (script-commands/100-199.md, Commands 195 and 196) is 16; else 1. No badge |
 | Defog (432) | 2 without badge 4; 0 when the weather word is 14; else 1 |
 
 Run: every move on Route 201 with no badge (Fly 2, Defog 2, Flash 1, Teleport 0, Dig 1, Sweet Scent 0); every badge
@@ -285,7 +285,7 @@ link (field system +0x70) is not played.
   699. The engine plays both spins (`sim::kDigSpin`, `sim::kDigArrivalSpin`) and the fades (`apps::useFade`).
 - **Sweet Scent** on a grass tile draws the encounter slot on frame 320 and a wild battle starts, with the field
   generator pinned after the menu to five values: no rate check. On plain ground it draws nothing and starts script
-  2028 ("nothing here"; the running event's number, game-scripts.md, Command 228; the explainer read 2029). That the
+  2028 ("nothing here"; the running event's number, script-commands/200-299.md, Command 228; the explainer read 2029). That the
   slot and Pokémon are drawn as a step's is `likely`.
 - **Fly** opens the town map; see [Fly](#fly).
 
@@ -296,7 +296,7 @@ link (field system +0x70) is not played.
   grid 0) makes it (411, -1, x, z, 0), the tile walked from and the facing; 190 from a house into zone 411 leaves it.
   A white-out sets it to the heal point's outside tile with facing 1 (both white-out states). By the explainer's
   reading only a warp tile from an outdoor zone into one that is not writes it (`likely`): 190 into a building from
-  outdoors is not run. Command 693 writes it too (game-scripts.md, Command 693), and the Escape Rope then leads there:
+  outdoors is not run. Command 693 writes it too (script-commands/600-699.md, Command 693), and the Escape Rope then leads there:
   with the record written as 693 writes it, (33, -1, 58, 714, 1) and (266, -1, 762, 714, 1), the rope's warp on frame
   289 put the player on that zone and tile, and with the record left as it was on (411, (105, 876)) (`confirmed` by
   `tools/harness/field_escape_point.py`, from `grass-jit.dst` made a cave as `bag_use_rope.py` does). Dig reads the
@@ -345,7 +345,7 @@ on frame `flyFrames` (346) facing down, the pad read again `flyArrivalFrames` (2
 
 `confirmed` by `tools/harness/field_water.py`, from the test-bed script: a warp (190) into the gym, zone 122, whose
 level script runs 367 and so puts the water at level 1, then the player's height written or not and one step up
-pressed; the explainer named the rule and the plane. The water (game-scripts.md, Commands 367 and 368) has a level
+pressed; the explainer named the rule and the plane. The water (script-commands/300-399.md, Commands 367 and 368) has a level
 of 0, 1 or 2, a height of 0, 32.0 or 64.0. Tiles of behaviour 0x57 are entered only from the height of level 1: from
 (13, 36) at 32.0 the player stepped onto (13, 35), and at 0 or 64.0, written first, stayed. Tiles of 0x56 are
 entered only from 0: from (13, 22) at 0 onto (13, 21), and at 32.0 the player stayed. 0x58 is level 2's by the
@@ -387,7 +387,7 @@ at (3, 6) of event files 17, 104, 113, 141, 442 and 492: the lift cars, zones 18
 - With record 3's warp -1 and tile (12, 8), the player came out at (0, 1), not at the record's tile: placed at
   (0, 0) and stepped out. By the explainer's reading the warp's task is handed only the zone and the warp and fills
   x and z with 0 (`likely`; the landing is `confirmed`).
-- Command 283 writes record 3 (game-scripts.md, Command 283).
+- Command 283 writes record 3 (script-commands/200-299.md, Command 283).
 
 The engine keeps record 3 in `sim::FieldState::returnPoint`, read from the save and written back to it. `step.lua`
 follows a warp of zone 0xFFF to the record's warp, and copies the warp taken into the record when the warp arrived
@@ -399,7 +399,7 @@ whose zone or warp does not exist is not followed. As for every warp, the step o
 
 ### Lifts
 
-The lifts of 603 and 604 (game-scripts.md, Commands 603 and 604): Iron Island's and the Pokémon League's.
+The lifts of 603 and 604 (script-commands/600-699.md, Commands 603 and 604): Iron Island's and the Pokémon League's.
 `confirmed` by `tools/harness/field_lift_ride.py`, the player on the lift's tile:
 - The player's height first changes 4 frames after the 604, then once every 2 frames. Each change is 1.0 on Iron
   Island (zone 291, down from 144.0 to 16.0, 128 changes) and 2.0 at the League (zone 176, up from 0 to 160.0, 80
@@ -472,7 +472,7 @@ Sunyshore Gym's walkways).
 
 ## Great Marsh steps
 
-While flag 0x967 is set (a Great Marsh visit, game-scripts.md, Commands 514 and 795), each step that ends on a tile
+While flag 0x967 is set (a Great Marsh visit, script-commands/500-599.md, Commands 514 and 795), each step that ends on a tile
 counts. With balls left (save section 6 + 0x98), the steps (+ 0x96) gain one on the step's last frame (24 of a walk), and
 once they are 500 or more script 8801 starts on that frame ("Time's up"). With no balls, the steps stay and script 8802
 starts ("run out of Safari Balls"). The flag is the only test: the steps count on Route 201 too. In the engine,
@@ -551,7 +551,7 @@ and the door's walk, which play does not model (O25).
 ## Listed people
 
 The Distortion World's zones 573-577 and 579-583 have people outside their event files: commands 785 and 786 add and
-remove them ([game-scripts.md](game-scripts.md), Commands 785 and 786), and the zone's load puts some up. Overlay 9
+remove them ([script-commands/700-799.md](script-commands/700-799.md), Commands 785 and 786), and the zone's load puts some up. Overlay 9
 (loaded at 0x02249960) holds the table at 0x02252EB4: pairs of a u32 zone and a pointer, ended by a null pointer. Each
 pointer leads to a null-ended list of pointers to 0x28-byte records (records are shared between lists):
 
@@ -635,7 +635,7 @@ runs step triggers, and keeps the Pastoria Gym's water levels, each with the tim
   645), and `moved0`-`moved7`: the tile (x | z << 16) a warp stands on after command 394 moved it, -1 for one where
   the event file has it (Command 394). `scripts/field/timing.lua`: the frames each motion takes, from [Timings](#timings).
 - The rules as they stand: a press in a new direction turns in place; a press in the facing direction
-  walks (runs with B, once `ScriptState::runningShoes` is set: game-scripts.md, Commands 345 and 346) one tile, unless the tile is blocked (off the grid, bit 15 set and no warp, or in the Eterna Gym its grid for the count of turns: game-scripts.md, Commands 713 and 714), when the player
+  walks (runs with B, once `ScriptState::runningShoes` is set: script-commands/300-399.md, Commands 345 and 346) one tile, unless the tile is blocked (off the grid, bit 15 set and no warp, or in the Eterna Gym its grid for the count of turns: script-commands/700-799.md, Commands 713 and 714), when the player
   bumps; on arriving, the zone becomes the cell's zone, the height that of the plate under the tile's middle nearest
   the old height, and a warp on the tile moves the player to its target zone's arrival warp, except on mats and stairs,
   whose warp is taken by walking off them as [Warps](#warps) says. A warp to 0xFFF ("elsewhere") is not followed. A
@@ -663,7 +663,7 @@ runs step triggers, and keeps the Pastoria Gym's water levels, each with the tim
   facing and 72 frees it (`facingLocked`, saved, field state version 14): while locked, faces, walks and turns keep
   the facing (`confirmed`, `script_movement.py`; game-scripts.md, Movement lists). While a list moves the player
   `Field::step` runs no rules and reads no pad. A warp drops the running lists (O40).
-- `FieldState::previousZone` is save section 6's record 2's zone (game-scripts.md, Commands 512 and 284): a warp (a
+- `FieldState::previousZone` is save section 6's record 2's zone (script-commands/500-599.md, Commands 512 and 284): a warp (a
   move of more than one tile into another zone), 190, a party move and a white-out set it to the zone left; a walk
   across a border does not. `FieldState::returnPoint` is record 3 ([Warps that lead back](#warps-that-lead-back)).
   A step keeps every part of the state the rules do not set.

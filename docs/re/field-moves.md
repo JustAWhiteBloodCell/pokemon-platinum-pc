@@ -73,7 +73,7 @@ The explainer named the archive and members.
   (render command 0x07, [models.md](models.md)) facing the camera.
 - The animations are 45 frames. The picture changes on odd frames from 5 after 670: at frame k (from 5) it shows
   animation frame (k - 3) / 2, so frame 1 first and frame 43 at 89; at 91 the break is gone (in frame 44 every material's
-  alpha is 0). V is set at 92 (game-scripts.md, Command 670).
+  alpha is 0). V is set at 92 (script-commands/600-699.md, Command 670).
 - In the game, Cut's leaves falling past the player from about frame 49 are hidden behind the player.
 - The model stands on the faced tile, (108, 889) here, south of the player and so nearer the camera: its placing
   routine is called once, with x, y and z (20.12) of 1736, 16 and 14232 units (a harness exec hook, `confirmed`).

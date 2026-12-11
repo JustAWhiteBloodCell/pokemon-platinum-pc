@@ -1,4 +1,4 @@
-"""Commands 813, 814 and 825 (game-scripts.md, Command 813), from the house state of script_commands.py: as the test-bed script's 73 starts,
+"""Commands 813, 814 and 825 (script-commands/800-899.md, Command 813), from the house state of script_commands.py: as the test-bed script's 73 starts,
 the test-bed script after 73 is rewritten to `813` and a cry. The people's records are 0x128 bytes each from the player's;
 the player's is first and the test-bed person's next. Checked, each from a fresh load, as the cry comes:
 - 813 adds 0x2000 to the test-bed person's status word (+0) and changes nothing else of the first 0x80 bytes of either

@@ -1,4 +1,4 @@
-"""Command 540, starting a roaming Pokémon (game-scripts.md, Command 540), from the house state of script_commands.py:
+"""Command 540, starting a roaming Pokémon (script-commands/500-599.md, Command 540), from the house state of script_commands.py:
 as the test-bed script's 73 starts, the script after 73 is rewritten to `540 S` (S a byte) and a cry, and save section
 25's record S (+ 0xD0 + 0x14 x S, 20 bytes) is read as the cry comes. Section n lies at the save (block 0 - 0x14) +
 0x14 + the word at save + 0x2002C + 16 x n. Checked, each from a fresh load, for S 0 to 5:
