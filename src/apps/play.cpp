@@ -832,6 +832,12 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.partyConditions = partyConditions(wild_);
 	told.returnZone = static_cast<std::uint16_t>(state.returnPoint.zone);  // 16 bits, as 284 reads it
 	told.facing = static_cast<std::uint8_t>(state.facing);
+	// 524's word: the talked-to person's event word 6 (game-scripts.md, Command 524).
+	if (state.talking) {
+		if (const auto e = world_->talkEvent(state.zone, *state.talking)) {
+			told.talkerKind = e->kind;
+		}
+	}
 	told.ungrounded = sim::anyUngrounded(state);
 	told.fieldSeed = wild_.field.state;
 	told.hour = hour_;

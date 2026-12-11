@@ -571,6 +571,9 @@ placed again on entering it, unseen cleared.
 
 ## In the engine
 
+Play walks and runs, rides the Bicycle, jumps ledges, takes warps and doors (with the lifts' exits that lead back),
+and keeps the Pastoria Gym's water levels, each with the timings above.
+
 - `src/sim/field.*`: the state (`sim::FieldState`: zone, tile x and z on the zone's grid, height y in 20.12, facing,
   motion, the motion's frame and length, frames so far), saved and loaded whole (versioned, checksummed). The world
   (`sim::FieldWorld`) answers from the ROM, once read and then kept: a tile's permission word, the ground's height at

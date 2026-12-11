@@ -1263,7 +1263,7 @@ Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script:
 	return out;
 }
 
-Result<std::uint16_t> FieldWorld::talkScript(std::uint16_t zone, std::uint16_t index) {
+Result<formats::Person> FieldWorld::talkEvent(std::uint16_t zone, std::uint16_t index) {
 	if (index >= kFirstListedIndex) {
 		auto records = listed(zone);
 		if (!records) {
@@ -1273,7 +1273,7 @@ Result<std::uint16_t> FieldWorld::talkScript(std::uint16_t zone, std::uint16_t i
 		if (at >= records->size()) {
 			return fail(std::format("zone {} has no listed person {}", zone, at));
 		}
-		return (*records)[at].person.script;
+		return (*records)[at].person;
 	}
 	auto events = source_->people(zone);
 	if (!events) {
@@ -1282,7 +1282,15 @@ Result<std::uint16_t> FieldWorld::talkScript(std::uint16_t zone, std::uint16_t i
 	if (index >= events->size()) {
 		return fail(std::format("zone {} has no person {}", zone, index));
 	}
-	return (*events)[index].script;
+	return (*events)[index];
+}
+
+Result<std::uint16_t> FieldWorld::talkScript(std::uint16_t zone, std::uint16_t index) {
+	auto e = talkEvent(zone, index);
+	if (!e) {
+		return std::unexpected(e.error());
+	}
+	return e->script;
 }
 
 Result<std::optional<Person>> FieldWorld::listedPerson(std::uint16_t zone, std::size_t index, const ListedRecord &r,

@@ -107,6 +107,7 @@ public:
 			return std::vector<formats::Person>{};
 		formats::Person a, b;
 		a.id = 4, a.look = 5, a.movement = 9, a.facing = 2, a.x = 7, a.z = 7, a.height = 9, a.script = 1;
+		a.kind = 3;
 		b.id = 1, b.look = 6, b.movement = 12, b.facing = 4, b.x = 12, b.z = 3, b.height = 3;
 		formats::Person c;
 		c.id = 9, c.look = 101, c.flag = 20, c.x = 2, c.z = 2;
@@ -152,7 +153,7 @@ public:
 		using sim::ListedWhen;
 		const auto record = [](ListedWhen when, std::uint16_t value, std::uint16_t id, std::uint16_t x) {
 			formats::Person e;
-			e.id = id, e.look = 84, e.x = x, e.z = 4, e.script = 7;
+			e.id = id, e.look = 84, e.kind = 7, e.x = x, e.z = 4, e.script = 7;
 			return sim::ListedRecord{when, value, e};
 		};
 		if (zone == 5)
@@ -1909,7 +1910,19 @@ void partyUses() {
 	PT_CHECK(!r.state.partyUse);
 }
 
+// The talked-to person's event (524's word 6 in play): an event file's by index, a listed record's from
+// kFirstListedIndex (zone 5 lists 6 records and zone 6's one); none past either.
+void talkEvents() {
+	Run r;
+	const auto e = r.world.talkEvent(0, 0);
+	PT_CHECK(e && e->kind == 3 && e->script == 1);
+	const auto listed = r.world.talkEvent(5, sim::kFirstListedIndex);
+	PT_CHECK(listed && listed->kind == 7 && listed->id == 128);
+	PT_CHECK(!r.world.talkEvent(0, 3) && !r.world.talkEvent(5, sim::kFirstListedIndex + 7));
+}
+
 int main() {
+	talkEvents();
 	partyUses();
 	strength();
 	weather();

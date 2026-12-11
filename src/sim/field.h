@@ -565,6 +565,9 @@ public:
 	// The functions rules call, by these names.
 	std::vector<lua::HostFunction> hostFunctions();
 
+	// The event of person `index` of the zone: its event file's, or its listed record's.
+	Result<formats::Person> talkEvent(std::uint16_t zone, std::uint16_t index);
+
 private:
 	// The model of the first prop of `models` placed on a tile in the ranges, block by block in grid order.
 	Result<std::optional<std::uint16_t>> propIn(std::uint16_t zone, std::array<std::int32_t, 2> xs,
