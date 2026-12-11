@@ -26,7 +26,8 @@
 //              1 the question printed with YES/NO, 2 the answer printed, the N items gone (pocket-screen.md, Trash)
 //   --shop     the mart's screen (shop-screen.md) at STAGE (0 the menu, 1 the list, 2 the quantity, 3 YES/NO), its
 //              list of the items A, B, ... scrolled by S with the cursor on row R, the money M (3000 by default) and
-//              the quantity N (1): 256 x 192 at (0, 0)
+//              the quantity N (1): 256 x 192 at (0, 0); with --goods KIND,LIST a shop of goods' list instead of
+//              --stock (shop-screen.md, Shops of goods: 1 goods, 2 seals, 3 Battle Points; M the points for 3)
 //   --save-info the save prompt's window (field-menus.md, Save) for a player NAME standing in ZONE, with that many
 //              badges, that play time and, given SEEN, the Pokédex row: 120 x 96 (or 112) at (0, 0)
 //   --font     the member of graphic/pl_font.narc to write with; 0 by default
@@ -164,6 +165,7 @@ int main(int argc, char **argv) {
 	std::optional<std::array<std::uint16_t, 2>> shopAt;
 	std::vector<int> saveInfo;
 	std::uint8_t shopStage = 0;
+	std::optional<std::array<std::uint16_t, 2>> goodsShop;
 	std::vector<std::uint16_t> stock;
 	std::uint32_t money = 3000;
 	std::uint16_t count = 1;
@@ -229,6 +231,8 @@ int main(int argc, char **argv) {
 		} else if (arg == "--shop") {
 			shopStage = static_cast<std::uint8_t>(std::atoi(value.c_str()));
 			shopAt = pair(value.substr(value.find(',') == std::string::npos ? value.size() : value.find(',') + 1));
+		} else if (arg == "--goods") {
+			goodsShop = pair(value);
 		} else if (arg == "--save-info") {
 			for (std::size_t from = 0; from < value.size();) {
 				const std::size_t comma = value.find(',', from);
@@ -269,6 +273,16 @@ int main(int argc, char **argv) {
 			return fail(prices.error().message);
 		}
 		apps::ShopScreen screen = apps::openShopScreen(stock);
+		if (goodsShop) {
+			auto data = sim::mart::readGoods(*image);
+			auto list = data ? apps::goodsStockOf(*data, static_cast<sim::mart::GoodsKind>((*goodsShop)[0]),
+												  static_cast<std::size_t>((*goodsShop)[1]))
+							 : std::unexpected(data.error());
+			if (!list) {
+				return fail(list.error().message);
+			}
+			screen = apps::openGoodsScreen(list->kind, std::move(list->numbers), std::move(list->rows));
+		}
 		screen.stage = std::array{apps::ShopStage::Menu, apps::ShopStage::List, apps::ShopStage::Count,
 								  apps::ShopStage::Confirm}[shopStage % 4];
 		screen.line.reset();
@@ -276,14 +290,17 @@ int main(int argc, char **argv) {
 		const auto item = apps::shopShownItem(screen, {});
 		screen.item = item.value_or(0);
 		screen.count = count;
-		screen.unit = item && *item < prices->size() ? (*prices)[*item] : 0;
+		const std::size_t row = apps::pocketIndex(screen.place);
+		screen.unit = screen.goods ? (row < screen.rows.size() ? screen.rows[row].price : 0)
+					  : item && *item < prices->size() ? (*prices)[*item]
+													   : 0;
 		if (screen.stage == apps::ShopStage::Count) {
 			screen.line = apps::ShopLine{apps::kMartBank, apps::kMartHowMany};
 		} else if (screen.stage == apps::ShopStage::Confirm) {
 			screen.line = apps::ShopLine{apps::kMartBank, apps::kMartTotal};
 		}
 		std::optional<apps::ItemIcon> icon;
-		if (item) {
+		if (item && (!screen.goods || screen.goods == sim::mart::GoodsKind::Points)) {
 			auto read = apps::readItemIcon(tree, art->pockets, item);
 			if (!read) {
 				return fail(read.error().message);

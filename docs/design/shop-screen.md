@@ -97,6 +97,40 @@ waits; play draws it over the field and no message box. A deal goes through `Gam
 the simulation's money and bag. When the screen closes, `Game::closeShop` clears the mart and the script goes on at the
 next step. The bag's kept place for selling is kept between marts while play runs.
 
+## Shops of goods
+
+Commands 329, 330 and 728 open the same screen as shops of goods ([game-scripts.md](../re/game-scripts.md), Commands
+329 and 330, and 728): kind 1 Underground goods, kind 2 seals, kind 3 bag items paid in Battle Points. Evidence:
+`tools/harness/shop_goods_buy.py` (`confirmed`) buys the first of list 0 of each from the test-bed script, and the
+explainer named the tables and lines (`likely` where not run).
+
+- **What they sell.** The ARM9's word table at 0x02100AF8 holds 329's 2 lists then 330's 7, and 0x02100AF0 728's 2,
+  each of u16 numbers ended by 0xFFFF (`sim::mart::parseGoods`). Run: 329's list 0 starts with goods 7, 330's with
+  seal 1, 728's with item 333.
+- **Prices.** Goods: the u32 at + 0 of the goods table's row (0x020EC5A8, 0x1C bytes a goods id); seals: the u16 at
+  + 6 of the seal record (0x020F64D0, 10 bytes a seal id, 81 records); items: overlay 7's table at 0x0224F3F8, 41
+  pairs of item and points. Run: goods 7 costs 500 and seal 1 50, taken from the money; item 333 costs 32 points,
+  taken from the points (100 to 68) with the money unchanged.
+- **What a purchase writes.** Goods: one id into the first 0 of section 12's 200 bytes (the store, `Save::store`),
+  one at a time; with no 0 left nothing changes. Seals: the count byte of the seal (section 21 + 0x120 + id - 1) rises
+  by the count; at 99 held, with those placed on the capsules (section 21's first 0x120 bytes, `likely`), nothing
+  changes. Items: into the bag, paid from section 23's u16 at + 0x954 (`Save::battlePoints`); with 0 points nothing
+  changes. Run for each: the change and its refusal.
+- **The flow.** As the mart's, but (from the game's screen, frame by frame): goods and seals have BUY and SEE YA!, no
+  SELL; goods go straight from the list to the total (entry 5) and YES/NO, one at a time; seals have the quantity box.
+  The Battle Points' menu is YES (29) and NO (30), its NO says entry 31; its lines are 33 (how many), 35 (the total),
+  37 (too few points) and 6 (thanks). The thanks and refusals of goods are 11 and 12, of seals 13 and 14.
+- **The picture.** Goods and seals: shop_gra member 3's screen, names and descriptions from banks 626 (entry the id,
+  description the id + 0x8A) and 12 and 542 (the seal record's + 2 and + 8), the description at the box's left with no
+  icon. The Battle Points: the points in one window ("{n} BP", entry 32), the list's prices and the quantity box's
+  total as "{n} BP" (34 and 38).
+
+In play, `ShopPlay` opens the screen for `ScriptState::goodsShop` with `Game::goodsStock`, and deals go through
+`Game::buyGoods` (`sim::mart::buyGoods`). `Game` holds the goods, seal counts, capsules and points
+(`sim::mart::Holdings`) from the save, keeps them in the game's state and writes the store, counts and points back
+when saving. `pt_menu --shop STAGE,S,R --goods KIND,LIST` draws one.
+
 ## Not done
 
+See O125 for the shops of goods.
 See O65: the selling screens' picture, line 6's plural names and pocket icon, keys held down, and the fades.

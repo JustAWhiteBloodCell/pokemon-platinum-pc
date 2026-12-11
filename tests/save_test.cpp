@@ -240,6 +240,10 @@ void writes() {
 	s->accessories[7] = 3;
 	s->accessories[60] = 2;
 	s->backdrops[17] = 0;
+	s->store[3] = 21;
+	s->sealCounts[79] = 99;
+	s->battlePoints = 9999;
+	s->capsules[0] = 44;  // read only: not written
 	auto out = formats::writeSave(base, *s);
 	PT_CHECK(out.has_value());
 	if (!out)
@@ -257,6 +261,7 @@ void writes() {
 	PT_CHECK(r->dexGiven == 1 && r->dexNational == 5 && r->profileMark && (rom::Bytes(*out)[0x1643] == 5));
 	PT_CHECK(r->options == 0x4ED2 && r->repel == 150 && rom::Bytes(*out)[0x8073] == 150);
 	PT_CHECK(r->records == s->records && r->accessories == s->accessories && r->backdrops == s->backdrops);
+	PT_CHECK(r->store[3] == 21 && r->sealCounts[79] == 99 && r->battlePoints == 9999 && r->capsules[0] != 44);
 	// Accessory 60's count is nibble 4 of the case's eighth word, the low half of its byte 2; the high half, past the
 	// counted ids, is left as it was (the read took the upper half, the write went to the lower).
 	PT_CHECK(rom::Bytes(*out)[0x4E38 + 0x1E] == ((rom::Bytes(base)[saveHalfSize + 0x4E38 + 0x1E] & 0xF0) | 2));
@@ -480,6 +485,9 @@ void blockZero() {
 	test::put32(b, 0x3CE8, 50);
 	b[0x4470] = 9;
 	b[0x4470 + 199] = 4;
+	b[0x6374] = 5;                    // a seal 5 on capsule 0
+	b[0x6374 + 0x120 + 4] = 7;        // 7 of seal 5 in the case
+	test::put16(b, 0x7234, 1234);     // Battle Points
 	test::put32(b, 0x4E38, 0x90000003);  // accessory 0 has 3, accessory 7 has 9
 	b[0x4E38 + 0x28] = 0x12;
 	b[0x4E38 + 0x28 + 17] = 1;
@@ -489,6 +497,7 @@ void blockZero() {
 	PT_CHECK(s && s->cardCase[0] == 140 && s->cardCase.back() == 0xAB && s->records.back() == 0x12);
 	PT_CHECK(s && s->starValues[4] == 100 && s->starWord == 50);
 	PT_CHECK(s && s->store.front() == 9 && s->store.back() == 4 && s->store[1] == 0);
+	PT_CHECK(s && s->capsules[0] == 5 && s->sealCounts[4] == 7 && s->sealCounts[3] == 0 && s->battlePoints == 1234);
 	PT_CHECK(s && s->accessories[0] == 3 && s->accessories[7] == 9 && s->accessories[1] == 0);
 	PT_CHECK(s && s->backdrops[0] == 0x12 && s->backdrops[17] == 1);
 	b.pop_back();

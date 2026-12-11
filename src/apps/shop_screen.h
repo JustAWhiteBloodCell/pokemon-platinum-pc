@@ -14,6 +14,7 @@
 #include "apps/pocket_screen.h"
 #include "input/controls.h"
 #include "sim/bag.h"
+#include "sim/mart.h"
 
 // The mart that script commands 328 and 327 open (docs/design/shop-screen.md): its menu, the list of what it sells,
 // the quantity box, YES/NO, and selling from the bag's screen. Rules only: the purchase and the sale are the caller's,
@@ -26,6 +27,15 @@ inline constexpr std::uint16_t kMartBye = 1, kMartAgain = 2, kMartPoor = 3, kMar
 							   kMartTotal = 5, kMartThanks = 6, kMartNoRoom = 7, kMartCancel = 8, kMartPrice = 9,
 							   kMartBonus = 10, kMartBuy = 15, kMartSell = 16, kMartLeave = 17, kMartMoney = 18, kMartFunds = 19,
 							   kMartInBag = 20, kMartTimes = 21, kMartSum = 22;
+// The shops of goods' own lines in bank 543 (shop-screen.md, Shops of goods): goods sent to the PC and the PC full;
+// a seal placed in the case and the case full; the Battle Points' YES and NO, goodbye, the points window, how many, the
+// price in the list, the total (and for a machine, with its move), too few points, the total in the quantity box.
+inline constexpr std::uint16_t kGoodsSent = 11, kGoodsFull = 12, kSealPlaced = 13, kSealsFull = 14;
+inline constexpr std::uint16_t kPointsYes = 29, kPointsNo = 30, kPointsBye = 31, kPointsHeld = 32, kPointsHowMany = 33,
+							   kPointsPrice = 34, kPointsTotal = 35, kPointsMachineTotal = 36, kPointsPoor = 37,
+							   kPointsSum = 38;
+// The names of goods (bank 626, the entry by id; descriptions from kGoodsDescriptions on) and of seals.
+inline constexpr std::uint16_t kGoodsBank = 626, kGoodsDescriptions = sim::mart::kGoodsKinds;
 inline constexpr std::uint16_t kSellRefused = 74, kSellHowMany = 75, kSellOffer = 76, kSellDone = 77, kSellMoney = 78,
 							   kSellFunds = 79, kSellTimes = 80, kSellSum = 81;
 // The menu's window, in tiles, at tile (1, 1).
@@ -66,7 +76,7 @@ struct ShopDeal {
 
 // What the screen reads of the game each step.
 struct ShopFacts {
-	std::uint32_t money = 0;
+	std::uint32_t money = 0;  // or a shop of Battle Points' points
 	const sim::bag::Bag *bag = nullptr;
 	std::span<const std::uint16_t> prices;  // by item
 	std::span<const std::uint8_t> pockets;  // by item: its bag pocket
@@ -75,6 +85,8 @@ struct ShopFacts {
 
 struct ShopScreen {
 	std::vector<std::uint16_t> stock;  // in the list's order
+	std::optional<sim::mart::GoodsKind> goods;  // a shop of goods, else the mart
+	std::vector<GoodsRow> rows;                 // a shop of goods': by the stock's order
 	ShopStage stage = ShopStage::Menu, after = ShopStage::Menu;
 	std::uint8_t menu = 0;             // the menu's cursor
 	PocketPlace place{0, 0};           // the list's: row 0 is its first shown
@@ -92,6 +104,9 @@ struct ShopScreen {
 };
 
 [[nodiscard]] ShopScreen openShopScreen(std::vector<std::uint16_t> stock);
+// A shop of goods (shop-screen.md, Shops of goods): `rows` as many as `stock`.
+[[nodiscard]] ShopScreen openGoodsScreen(sim::mart::GoodsKind kind, std::vector<std::uint16_t> stock,
+										 std::vector<GoodsRow> rows);
 
 // The list's length: the stock, then CANCEL.
 [[nodiscard]] constexpr std::size_t shopListLength(const ShopScreen &screen) { return screen.stock.size() + 1; }
@@ -99,13 +114,13 @@ struct ShopScreen {
 // One frame (shop-screen.md, The flow). Returns the deal YES agreed to; the caller makes it and calls shopDealt.
 [[nodiscard]] std::optional<ShopDeal> stepShopScreen(ShopScreen &screen, const ShopFacts &facts,
 													 const input::Actions &pressed);
-// The deal was made (with a Premier Ball as `bonus`), or refused: the lines that follow it.
+// The deal was made (with a Premier Ball as `bonus`), or refused for want of room: the lines that follow it.
 void shopDealt(ShopScreen &screen, const ShopDeal &deal, bool made, bool bonus);
 
 // The screen's art (shop-screen.md, The picture): graphic/shop_gra.narc member 0's tiles in member 1's colours under
-// member 2's screen; its sprites, the cursor (cells 8, tiles 7) and the arrows (cells 5, tiles 4), in member 10's
-// colours; the menus' windows and the message box; the words of banks 543, 7 and 361; and the bag's art, for the items'
-// names, descriptions and icons and for selling.
+// member 2's screen (member 3's for goods and seals); its sprites, the cursor (cells 8, tiles 7) and the arrows (cells
+// 5, tiles 4), in member 10's colours; the menus' windows and the message box; the words of banks 543, 7 and 361; and
+// the bag's art, for the items' names, descriptions and icons and for selling.
 struct ShopArt {
 	formats::g2d::Tiles tiles;
 	std::vector<std::uint16_t> colors;
@@ -116,6 +131,9 @@ struct ShopArt {
 	MessageArt box;
 	std::vector<formats::Message> mart, sell, yesNo;
 	PocketArt pockets;
+	// The shops of goods': shop_gra member 3's screen for goods and seals, and the words of banks 626, 12 and 542.
+	formats::g2d::Screen goodsScreen;
+	std::vector<formats::Message> goodsNames, sealNames, sealDescriptions;
 };
 [[nodiscard]] rom::Result<ShopArt> readShopArt(const fs::Tree &tree);
 // Each item's price, by item: field 0 of its record (items.md), through the ARM9's item table.

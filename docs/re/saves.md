@@ -91,7 +91,10 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x1642, 0x1643 | 1 each | The Pokédex given (commands 343 and 344) and the national order (557) | `confirmed`: see [pokedex.md](pokedex.md), The save |
 | 0x0E20, 0x0E40, 0x1830 | | Each went up by one with the one step | `guess`: step counters |
 | 0x3CE8 | 4 | Section 12's count that gives a trainer-card star at 50 (low 20 bits) | `confirmed` with three other star tests together ([trainer-card.md](trainer-card.md#stars)); its meaning is a `guess` |
-| 0x4470 | 200 | Section 12 + 0x810: the bytes command 133 tests for a 0 (a store, `guess`) | `confirmed` ([game-scripts.md](game-scripts.md), Command 133) |
+| 0x4470 | 200 | Section 12 + 0x810: the bytes command 133 tests for a 0; the store of Underground goods ids, 329's purchase written into its first 0 | `confirmed` ([game-scripts.md](game-scripts.md), Command 133; `tools/harness/shop_goods_buy.py`) |
+| 0x6374 | 0x120 | Section 21: the 12 seal capsules, 8 placements of 3 bytes each, the first a seal id | `likely` (the explainer's reading; not run) |
+| 0x6494 | 80 | Section 21 + 0x120: the count of each seal in the case, by id - 1; 330's purchase adds to it, refused past 99 | `confirmed` (`tools/harness/shop_goods_buy.py`) |
+| 0x7234 | 2 | Section 23 + 0x954: the Battle Points, which 728's purchases spend | `confirmed` (`tools/harness/shop_goods_buy.py`) |
 | 0x4E38 | 0x40 | Section 14 + 0x7F4: the Fashion Case. A 4-bit count for each accessory 0-60, eight to a u32 (id *i* at bits 4 × (*i* mod 8) of word *i* / 8); from + 0x20 an owned bit for each accessory 61-99 (the explainer's reading, `likely`); from + 0x28 a byte for each backdrop 0-17, 0x12 when not owned, else the order it was got in | `confirmed`: in RAM, 466 and 469 changed these bytes as predicted ([game-scripts.md](game-scripts.md), Commands 466 and 469); written by play, the game loaded them byte for byte (o102, [Saving from play](#saving-from-play)) |
 | 0x5B88 | 0x620 | Section 19: the badges' polish (8 u32), then the trainer card's signature at + 0x20 | `confirmed` ([trainer-card.md](trainer-card.md)) |
 | 0x61B0 | 0x1BC | Section 20: the records, encrypted; it changes at each step, as a record counts steps | `confirmed` ([trainer-card.md](trainer-card.md#records)) |

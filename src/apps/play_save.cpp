@@ -239,6 +239,9 @@ formats::Save Game::liveSave() const {
 	std::ranges::copy(scripts_.flags, s.flags.begin());
 	s.money = wild_.money;
 	s.badges = wild_.badges;
+	s.store = goodsHeld_.store;
+	s.sealCounts = goodsHeld_.seals;
+	s.battlePoints = goodsHeld_.points;
 	s.dexCaught = wild_.dexCaught;
 	s.dexSeen = wild_.dexSeen;
 	s.dexGiven = scripts_.dexGiven ? 1 : 0;
@@ -273,6 +276,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	std::ranges::copy(scripts_.flags, s.flags.begin());
 	s.money = wild_.money;
 	s.badges = wild_.badges;
+	s.store = goodsHeld_.store;
+	s.sealCounts = goodsHeld_.seals;
+	s.battlePoints = goodsHeld_.points;
 	s.respawn = wild_.respawn;
 	s.repel = wild_.repel;
 	s.pockets = wild_.bag;

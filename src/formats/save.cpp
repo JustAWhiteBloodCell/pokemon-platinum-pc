@@ -19,6 +19,7 @@ constexpr std::size_t unownSeenAt = 0x1434;  // section 7 (block 0 + 0x1328) + 0
 constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C, dexGivenAt = 0x1642, dexNationalAt = 0x1643;
 constexpr std::size_t optionsAt = 0x64, regionAt = 0x81, startedAt = 0x34, fameEnteredAt = 0x3C, cardCaseAt = 0x5B88, recordsAt = 0x61B0,
                       starValuesAt = 0x68E0, starWordAt = 0x3CE8, storeAt = 0x4470;
+constexpr std::size_t capsulesAt = 0x6374, sealCountsAt = capsulesAt + kCapsuleBytes, battlePointsAt = 0x7234;
 constexpr std::size_t fashionAt = 0x4E38, backdropsAt = fashionAt + 0x28;
 constexpr std::size_t accessoriesPerWord = 8, accessoryBits = 4;
 constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
@@ -108,6 +109,9 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 		s.starValues[i] = le16(b, starValuesAt + 2 * i);
 	s.starWord = le32(b, starWordAt);
 	std::copy_n(b.begin() + storeAt, kStoreBytes, s.store.begin());
+	std::copy_n(b.begin() + capsulesAt, kCapsuleBytes, s.capsules.begin());
+	std::copy_n(b.begin() + sealCountsAt, kSealKinds, s.sealCounts.begin());
+	s.battlePoints = le16(b, battlePointsAt);
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		s.rivalName[i] = le16(b, rivalNameAt + 2 * i);
 	std::uint32_t count = le32(b, partyCountAt);
@@ -366,6 +370,9 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 		put16(b + nameAt + 2 * i, s.name[i]);
 	put32(b + trainerIdAt, s.trainerId);
 	put32(b + moneyAt, s.money);
+	std::ranges::copy(s.store, b + storeAt);
+	std::ranges::copy(s.sealCounts, b + sealCountsAt);
+	put16(b + battlePointsAt, s.battlePoints);
 	b[genderAt] = s.gender;
 	b[badgesAt] = s.badges;
 	b[lookAt] = s.look;

@@ -257,7 +257,71 @@ void inPlay() {
 
 }  // namespace
 
+// The shops of goods (shop-screen.md, Shops of goods): goods have BUY and SEE YA!, and go one at a time straight to the
+// total, to the PC or to "the PC is full"; seals have the quantity box and their own lines; the Battle Points' menu is
+// YES and NO, with its own lines and the points as the funds.
+void goodsShops() {
+	using sim::mart::GoodsKind;
+	Mart m;
+	apps::ShopScreen g = apps::openGoodsScreen(GoodsKind::Goods, {7, 8}, {{500, 7, 0x91}, {1000, 8, 0x92}});
+	PT_CHECK(g.stage == ShopStage::Menu && g.line && g.line->entry == apps::kMartAgain);
+	(void)m.step(g, {Action::Down});
+	(void)m.step(g, {Action::Down});
+	PT_CHECK(g.menu == 1);
+	(void)m.step(g, {Action::Up});
+	(void)m.step(g, {Action::Confirm});
+	PT_CHECK(g.stage == ShopStage::List);
+	(void)m.step(g, {Action::Confirm});
+	PT_CHECK(g.stage == ShopStage::Confirm && g.count == 1 && g.unit == 500 && g.line->entry == apps::kMartTotal);
+	auto deal = m.step(g, {Action::Confirm});
+	PT_CHECK(deal && deal->item == 7 && deal->count == 1 && deal->money == 500);
+	apps::shopDealt(g, *deal, true, false);
+	PT_CHECK(g.line->entry == apps::kGoodsSent);
+	(void)m.step(g, {Action::Confirm});
+	(void)m.step(g, {Action::Confirm});
+	deal = m.step(g, {Action::Confirm});
+	apps::shopDealt(g, *deal, false, false);
+	PT_CHECK(g.line->entry == apps::kGoodsFull);
+	(void)m.step(g, {Action::Confirm});
+	(void)m.step(g, {Action::Cancel});
+	(void)m.step(g, {Action::Cancel});
+	PT_CHECK(g.stage == ShopStage::Told && g.line->entry == apps::kMartBye);
+
+	apps::ShopScreen seals = apps::openGoodsScreen(GoodsKind::Seals, {1}, {{50, 1, 0}});
+	(void)m.step(seals, {Action::Confirm});
+	(void)m.step(seals, {Action::Confirm});
+	PT_CHECK(seals.stage == ShopStage::Count && seals.most == 60 && seals.line->entry == apps::kMartHowMany);
+	(void)m.step(seals, {Action::Up});
+	(void)m.step(seals, {Action::Confirm});
+	deal = m.step(seals, {Action::Confirm});
+	PT_CHECK(deal && deal->count == 2 && deal->money == 100);
+	apps::shopDealt(seals, *deal, false, false);
+	PT_CHECK(seals.line->entry == apps::kSealsFull);
+
+	apps::ShopScreen points = apps::openGoodsScreen(GoodsKind::Points, {333, 334}, {{32, 0, 0}, {5000, 0, 0}});
+	PT_CHECK(!points.line);
+	Mart p;
+	p.money = 100;  // the points
+	p.pockets.resize(400, 0);
+	(void)p.step(points, {Action::Confirm});
+	(void)p.step(points, {Action::Confirm});
+	PT_CHECK(points.stage == ShopStage::Count && points.most == 3 && points.line->entry == apps::kPointsHowMany);
+	(void)p.step(points, {Action::Confirm});
+	PT_CHECK(points.stage == ShopStage::Confirm && points.line->entry == apps::kPointsTotal);
+	(void)p.step(points, {Action::Cancel});
+	(void)p.step(points, {Action::Down});
+	(void)p.step(points, {Action::Confirm});
+	PT_CHECK(points.stage == ShopStage::Told && points.line->entry == apps::kPointsPoor);
+	(void)p.step(points, {Action::Confirm});
+	(void)p.step(points, {Action::Cancel});
+	PT_CHECK(points.stage == ShopStage::Menu && !points.line);
+	(void)p.step(points, {Action::Down});
+	(void)p.step(points, {Action::Confirm});
+	PT_CHECK(points.line->entry == apps::kPointsBye);
+}
+
 int main() {
+	goodsShops();
 	menu();
 	list();
 	buying();

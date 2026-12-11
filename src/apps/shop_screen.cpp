@@ -22,10 +22,23 @@ void tell(ShopScreen &screen, ShopLine line, ShopStage after, std::optional<Shop
 	screen.stage = ShopStage::Told;
 }
 
+using sim::mart::GoodsKind;
+
+bool sells(const ShopScreen &screen, GoodsKind kind) { return screen.goods == kind; }
+
+// The line the menu shows: the Battle Points' none, the others "anything else?".
+std::optional<ShopLine> menuLine(const ShopScreen &screen) {
+	return sells(screen, GoodsKind::Points) ? std::nullopt : std::optional(ShopLine{kMartBank, kMartAgain});
+}
+
 void toMenu(ShopScreen &screen) {
 	screen.stage = ShopStage::Menu;
-	screen.line = ShopLine{kMartBank, kMartAgain};
+	screen.line = menuLine(screen);
 }
+
+// The menu's last entry, its goodbye: SEE YA! after BUY and SELL; a shop of goods has no SELL, the Battle Points'
+// YES and NO.
+std::uint8_t menuLast(const ShopScreen &screen) { return screen.goods ? 1 : 2; }
 
 // Up and Down by one, round from one end to the other; Right and Left by ten, stopping at the ends.
 void countKeys(ShopScreen &screen, const input::Actions &pressed) {
@@ -73,6 +86,16 @@ ShopScreen openShopScreen(std::vector<std::uint16_t> stock) {
 	return screen;
 }
 
+ShopScreen openGoodsScreen(GoodsKind kind, std::vector<std::uint16_t> stock, std::vector<GoodsRow> rows) {
+	ShopScreen screen;
+	screen.stock = std::move(stock);
+	screen.goods = kind;
+	screen.rows = std::move(rows);
+	screen.rows.resize(screen.stock.size());
+	screen.line = menuLine(screen);
+	return screen;
+}
+
 std::optional<ShopDeal> stepShopScreen(ShopScreen &screen, const ShopFacts &facts, const input::Actions &pressed) {
 	screen.sounds.clear();
 	const bool confirm = input::has(pressed, Action::Confirm), cancel = input::has(pressed, Action::Cancel);
@@ -89,23 +112,25 @@ std::optional<ShopDeal> stepShopScreen(ShopScreen &screen, const ShopFacts &fact
 				screen.line = std::exchange(screen.next, std::nullopt);
 			} else {
 				screen.stage = screen.after;
-				screen.line = screen.after == ShopStage::Menu ? std::optional(ShopLine{kMartBank, kMartAgain}) : std::nullopt;
+				screen.line = screen.after == ShopStage::Menu ? menuLine(screen) : std::nullopt;
 				screen.closed = screen.after == ShopStage::Closed;
 			}
 		}
 		break;
 	case ShopStage::Menu:
-		if (up != down && (up ? screen.menu > 0 : screen.menu < 2)) {
+		if (up != down && (up ? screen.menu > 0 : screen.menu < menuLast(screen))) {
 			screen.menu = static_cast<std::uint8_t>(up ? screen.menu - 1 : screen.menu + 1);
 			screen.sounds.push_back(kShopMoveSound);
 		}
 		if (confirm || cancel) {
 			screen.sounds.push_back(kShopChoiceSound);
-			const std::uint8_t chosen = cancel ? 2 : screen.menu;
+			const std::uint8_t chosen = cancel ? menuLast(screen) : screen.menu;
 			screen.line.reset();
 			if (chosen == 0) {
 				screen.stage = ShopStage::List;
-			} else if (chosen == 1 && facts.bag != nullptr) {
+			} else if (sells(screen, GoodsKind::Points)) {
+				tell(screen, {kMartBank, kPointsBye}, ShopStage::Closed);
+			} else if (chosen == 1 && !screen.goods && facts.bag != nullptr) {
 				screen.pockets = openPocketScreen(screen.pocketMemory, *facts.bag);
 				screen.stage = ShopStage::Selling;
 			} else {
@@ -142,13 +167,20 @@ std::optional<ShopDeal> stepShopScreen(ShopScreen &screen, const ShopFacts &fact
 		} else if (confirm) {
 			screen.sounds.push_back(kShopChoiceSound);
 			screen.item = screen.stock[index];
-			screen.unit = screen.item < facts.prices.size() ? facts.prices[screen.item] : 0;
+			screen.unit = screen.goods ? screen.rows[index].price
+						  : screen.item < facts.prices.size() ? facts.prices[screen.item]
+															  : 0;
+			screen.count = 1;
 			if (screen.unit == 0 || facts.money < screen.unit) {
-				tell(screen, {kMartBank, kMartPoor}, ShopStage::List);
+				tell(screen, {kMartBank, sells(screen, GoodsKind::Points) ? kPointsPoor : kMartPoor}, ShopStage::List);
+			} else if (sells(screen, GoodsKind::Goods)) {
+				// Goods are bought one at a time: straight to the total (shop-screen.md, Shops of goods).
+				screen.yesNo = 0;
+				screen.line = ShopLine{kMartBank, kMartTotal};
+				screen.stage = ShopStage::Confirm;
 			} else {
 				screen.most = static_cast<std::uint16_t>(std::min<std::uint32_t>(kShopMost, facts.money / screen.unit));
-				screen.count = 1;
-				screen.line = ShopLine{kMartBank, kMartHowMany};
+				screen.line = ShopLine{kMartBank, sells(screen, GoodsKind::Points) ? kPointsHowMany : kMartHowMany};
 				screen.stage = ShopStage::Count;
 			}
 		}
@@ -163,14 +195,18 @@ std::optional<ShopDeal> stepShopScreen(ShopScreen &screen, const ShopFacts &fact
 			screen.line.reset();
 		} else if (confirm) {
 			screen.sounds.push_back(kShopChoiceSound);
-			auto room = buying && facts.bag != nullptr ? sim::bag::room(*facts.bag, facts.pockets, screen.item, screen.count)
-													   : rom::Result<bool>(true);
+			// The bag's room before the total; seals' room is the deal's.
+			const bool bagged = buying && facts.bag != nullptr && !sells(screen, GoodsKind::Seals);
+			auto room = bagged ? sim::bag::room(*facts.bag, facts.pockets, screen.item, screen.count)
+							   : rom::Result<bool>(true);
 			if (!room || !*room) {
 				screen.count = 1;
 				tell(screen, {kMartBank, kMartNoRoom}, ShopStage::List);
 			} else {
 				screen.yesNo = 0;
-				screen.line = buying ? ShopLine{kMartBank, kMartTotal} : ShopLine{kSellBank, kSellOffer};
+				screen.line = !buying ? ShopLine{kSellBank, kSellOffer}
+							  : sells(screen, GoodsKind::Points) ? ShopLine{kMartBank, kPointsTotal}
+																 : ShopLine{kMartBank, kMartTotal};
 				screen.stage = buying ? ShopStage::Confirm : ShopStage::SellConfirm;
 			}
 		} else {
@@ -230,15 +266,21 @@ std::optional<ShopDeal> stepShopScreen(ShopScreen &screen, const ShopFacts &fact
 void shopDealt(ShopScreen &screen, const ShopDeal &deal, bool made, bool bonus) {
 	const bool buying = deal.kind == ShopDeal::Kind::Buy;
 	screen.bonus = made && bonus;
+	const std::uint16_t full = sells(screen, GoodsKind::Goods) ? kGoodsFull
+							   : sells(screen, GoodsKind::Seals) ? kSealsFull
+																 : kMartNoRoom;
 	if (!made) {
 		screen.count = 1;
-		tell(screen, buying ? ShopLine{kMartBank, kMartNoRoom} : ShopLine{kSellBank, kSellRefused},
+		tell(screen, buying ? ShopLine{kMartBank, full} : ShopLine{kSellBank, kSellRefused},
 			 buying ? ShopStage::List : ShopStage::Selling);
 		return;
 	}
 	screen.sounds.push_back(kShopRegisterSound);
 	if (buying) {
-		tell(screen, {kMartBank, kMartThanks}, ShopStage::List,
+		const std::uint16_t thanks = sells(screen, GoodsKind::Goods) ? kGoodsSent
+									 : sells(screen, GoodsKind::Seals) ? kSealPlaced
+																	   : kMartThanks;
+		tell(screen, {kMartBank, thanks}, ShopStage::List,
 			 screen.bonus ? std::optional(ShopLine{kMartBank, kMartBonus}) : std::nullopt);
 	} else {
 		tell(screen, {kSellBank, kSellDone}, ShopStage::Selling);
@@ -328,6 +370,35 @@ std::vector<std::uint16_t> nameOf(const ShopArt &art, std::uint16_t item) {
 	return item < art.pockets.names.size() ? characters(art.pockets.names[item]) : std::vector<std::uint16_t>{};
 }
 
+// The banks a shop of goods names and describes its rows from; none for items, which the bag's art names.
+std::pair<const std::vector<formats::Message> *, const std::vector<formats::Message> *> goodsBanks(const ShopArt &art,
+																									 const ShopScreen &screen) {
+	if (screen.goods == sim::mart::GoodsKind::Goods) {
+		return {&art.goodsNames, &art.goodsNames};
+	}
+	if (screen.goods == sim::mart::GoodsKind::Seals) {
+		return {&art.sealNames, &art.sealDescriptions};
+	}
+	return {nullptr, nullptr};
+}
+
+// The name of the list's row `index`, or of the screen's item when none is given.
+std::vector<std::uint16_t> rowName(const ShopArt &art, const ShopScreen &screen, std::size_t index) {
+	const auto [names, descriptions] = goodsBanks(art, screen);
+	if (names != nullptr && index < screen.rows.size() && screen.rows[index].name < names->size()) {
+		return characters((*names)[screen.rows[index].name]);
+	}
+	return index < screen.stock.size() ? nameOf(art, screen.stock[index]) : std::vector<std::uint16_t>{};
+}
+
+// The row of the screen's item: the cursor's in the list.
+std::size_t itemRow(const ShopScreen &screen) {
+	const std::size_t index = pocketIndex(screen.place);
+	return index < screen.stock.size() && screen.stock[index] == screen.item
+			   ? index
+			   : static_cast<std::size_t>(std::ranges::find(screen.stock, screen.item) - screen.stock.begin());
+}
+
 }  // namespace
 
 Result<ShopArt> readShopArt(const fs::Tree &tree) {
@@ -359,9 +430,18 @@ Result<ShopArt> readShopArt(const fs::Tree &tree) {
 	if (!mart || !sell || !yesNo) {
 		return std::unexpected(!mart ? mart.error() : !sell ? sell.error() : yesNo.error());
 	}
+	auto goodsScreen = shopMember<formats::g2d::Screen>(tree, 3, formats::g2d::readScreen);
+	auto goodsNames = shopBank(tree, kGoodsBank, glyphs, std::size_t{kGoodsDescriptions} * 2);
+	auto sealNames = shopBank(tree, sim::mart::kSealNames, glyphs, 1);
+	auto sealDescriptions = shopBank(tree, sim::mart::kSealDescriptions, glyphs, 1);
+	if (!goodsScreen || !goodsNames || !sealNames || !sealDescriptions) {
+		return std::unexpected(!goodsScreen ? goodsScreen.error() : !goodsNames ? goodsNames.error()
+							   : !sealNames ? sealNames.error() : sealDescriptions.error());
+	}
 	return ShopArt{std::move(*tiles), std::move(all), std::move(*screen), std::move(*cursor), std::move(*arrows),
 				   std::move(*spriteColors), std::move(*menu), std::move(*box), std::move(*mart), std::move(*sell),
-				   std::move(*yesNo), std::move(*pockets)};
+				   std::move(*yesNo), std::move(*pockets), std::move(*goodsScreen), std::move(*goodsNames),
+				   std::move(*sealNames), std::move(*sealDescriptions)};
 }
 
 Result<std::vector<std::uint16_t>> readItemPrices(const fs::Tree &tree) {
@@ -407,6 +487,14 @@ render::Picture shopPicture(const ShopArt &art, const ShopScreen &screen, const 
 	const auto amount = [&](const std::vector<formats::Message> &bank, std::uint16_t entry, std::uint32_t n,
 							std::size_t width, std::int64_t right, std::int64_t y) {
 		const std::vector<std::uint16_t> number = digits(n);
+		if (&bank == &art.mart && (entry == kPointsHeld || entry == kPointsPrice || entry == kPointsSum)) {
+			// "{n} BP": the number first, the whole ending at `right`.
+			MessageBuffers b;
+			b[0] = number;
+			const std::vector<std::uint16_t> codes = entryCodes(bank, entry, b);
+			writeLetters(out, font, codes, right - lettersWidth(font, codes), y, ink, shadow);
+			return;
+		}
 		const std::vector<std::uint16_t> lead = entryCodes(bank, entry, {});
 		const std::int64_t room =
 			lettersWidth(font, number) + static_cast<std::int64_t>(width > number.size() ? width - number.size() : 0) * digitWidth;
@@ -416,28 +504,45 @@ render::Picture shopPicture(const ShopArt &art, const ShopScreen &screen, const 
 	const auto window = [&](std::uint32_t tx, std::uint32_t ty, std::uint32_t w, std::uint32_t h) {
 		paste(out, menuWindow(art.menu, w, h), 8 * std::int64_t{tx} - 8, 8 * std::int64_t{ty} - 8);
 	};
+	const bool points = screen.goods == sim::mart::GoodsKind::Points;
+	const auto [goodsNames, goodsDescriptions] = goodsBanks(art, screen);
 	const bool listed = screen.stage == ShopStage::List || screen.stage == ShopStage::Count ||
 						screen.stage == ShopStage::Confirm || (screen.stage == ShopStage::Told && screen.after == ShopStage::List);
 	if (selling && screen.pockets) {
 		out = pocketPicture(art.pockets, shown.bag != nullptr ? *shown.bag : sim::bag::Bag{}, *screen.pockets, icon);
+	} else if (points && (screen.stage == ShopStage::Menu || (screen.stage == ShopStage::Told && !listed))) {
+		// The Battle Points' YES and NO, where the mart's YES/NO goes.
+		window(23, 13, 7, 4);
+		writeLetters(out, font, entryCodes(art.mart, kPointsYes), 192, 104, ink, shadow);
+		writeLetters(out, font, entryCodes(art.mart, kPointsNo), 192, 120, ink, shadow);
+		if (screen.stage == ShopStage::Menu) {
+			const std::uint16_t arrow = kMenuCursor;
+			writeLetters(out, font, std::span(&arrow, 1), 184, 104 + 16 * screen.menu, ink, shadow);
+		}
 	} else if (screen.stage == ShopStage::Menu || (screen.stage == ShopStage::Told && !listed)) {
-		window(1, 1, kShopMenuColumns, 6);
-		for (std::uint8_t k = 0; k < 3; ++k) {
-			writeLetters(out, font, entryCodes(art.mart, static_cast<std::uint16_t>(kMartBuy + k)), 16, 8 + 16 * k, ink, shadow);
+		// The mart's BUY, SELL and SEE YA!; a shop of goods has no SELL.
+		const std::vector<std::uint16_t> entries = screen.goods ? std::vector<std::uint16_t>{kMartBuy, kMartLeave}
+																: std::vector<std::uint16_t>{kMartBuy, kMartSell, kMartLeave};
+		window(1, 1, kShopMenuColumns, static_cast<std::uint32_t>(2 * entries.size()));
+		for (std::size_t k = 0; k < entries.size(); ++k) {
+			writeLetters(out, font, entryCodes(art.mart, entries[k]), 16, 8 + 16 * static_cast<std::int64_t>(k), ink, shadow);
 		}
 		if (screen.stage == ShopStage::Menu) {
 			const std::uint16_t arrow = kMenuCursor;
 			writeLetters(out, font, std::span(&arrow, 1), 8, 8 + 16 * screen.menu, ink, shadow);
 		}
 	} else if (listed) {
-		drawLayer(out, art.screen, art.tiles, art.colors);
+		drawLayer(out, goodsNames != nullptr ? art.goodsScreen : art.screen, art.tiles, art.colors);
 		for (std::uint8_t r = 0; r < kShopRowsShown; ++r) {
 			const std::size_t index = std::size_t{screen.place.scroll} + r;
 			const std::int64_t y = 16 + 16 * r;
 			if (index < screen.stock.size()) {
 				const std::uint16_t item = screen.stock[index];
-				writeLetters(out, font, nameOf(art, item), 96, y, ink, shadow);
-				amount(art.mart, kMartPrice, shown.prices.size() > item ? shown.prices[item] : 0, 4, 248, y);
+				writeLetters(out, font, rowName(art, screen, index), 96, y, ink, shadow);
+				const std::uint32_t price = screen.goods ? screen.rows[index].price
+											: shown.prices.size() > item ? shown.prices[item]
+																		 : 0;
+				amount(art.mart, points ? kPointsPrice : kMartPrice, price, 4, 248, y);
 			} else if (index == screen.stock.size()) {
 				// Its row is cleared to the window's colour, unlike the items' (shop-screen.md, The picture).
 				for (std::int64_t py = y; py < y + 16; ++py) {
@@ -453,20 +558,29 @@ render::Picture shopPicture(const ShopArt &art, const ShopScreen &screen, const 
 				drawCellAt(out, art.cursor.cells, 0, art.cursor.tiles, art.spriteColors, 172, 16 * screen.place.row + 24);
 			}
 			const std::optional<std::uint16_t> item = shopShownItem(screen, {});
+			const std::size_t index = pocketIndex(screen.place);
+			// Goods' and seals' descriptions from their banks, at the box's left, with no icon.
+			const bool described = goodsDescriptions != nullptr && index < screen.rows.size() &&
+								   screen.rows[index].description < goodsDescriptions->size();
+			const formats::Message *description =
+				goodsDescriptions != nullptr ? (described ? &(*goodsDescriptions)[screen.rows[index].description] : nullptr)
+				: item && *item < art.pockets.descriptions.size() ? &art.pockets.descriptions[*item]
+																  : nullptr;
+			const std::int64_t left = goodsDescriptions != nullptr ? 8 : 40;
 			std::int64_t line = 0;
-			if (item && *item < art.pockets.descriptions.size()) {
+			if (description != nullptr) {
 				std::vector<std::uint16_t> codes;
-				for (const formats::Token &t : art.pockets.descriptions[*item].tokens) {
+				for (const formats::Token &t : description->tokens) {
 					if (t.kind == formats::Token::Kind::Character) {
 						codes.push_back(t.code);
 					} else if (t.kind == formats::Token::Kind::Layout && t.code == formats::text::newline) {
-						writeLetters(out, font, codes, 40, 144 + 16 * line++, 0x7FFF, 0x0000);
+						writeLetters(out, font, codes, left, 144 + 16 * line++, 0x7FFF, 0x0000);
 						codes.clear();
 					}
 				}
-				writeLetters(out, font, codes, 40, 144 + 16 * line, 0x7FFF, 0x0000);
+				writeLetters(out, font, codes, left, 144 + 16 * line, 0x7FFF, 0x0000);
 			}
-			if (icon != nullptr) {
+			if (icon != nullptr && goodsDescriptions == nullptr) {
 				drawCellAt(out, art.pockets.itemCells, 0, icon->tiles, icon->colors, 22, 172);
 			}
 		} else {
@@ -484,7 +598,11 @@ render::Picture shopPicture(const ShopArt &art, const ShopScreen &screen, const 
 			drawCellAt(out, art.arrows.cells, art.arrows.cells.cells.size() - 1, art.arrows.tiles, art.spriteColors, 177, 133);
 		}
 	}
-	if (listed || selling) {
+	if (points && listed) {
+		// The points in one line, "100 BP", right in the window.
+		window(1, 1, 9, 2);
+		amount(art.mart, kPointsHeld, shown.money, 4, 80, 8);
+	} else if (listed || selling) {
 		window(1, 1, 9, 4);
 		writeLetters(out, font, entryCodes(selling ? art.sell : art.mart, selling ? kSellMoney : kMartMoney), 8, 8, ink, shadow);
 		amount(selling ? art.sell : art.mart, selling ? kSellFunds : kMartFunds, shown.money, 6, 80, 24);
@@ -501,7 +619,8 @@ render::Picture shopPicture(const ShopArt &art, const ShopScreen &screen, const 
 		MessageBuffers b;
 		b[0] = digits(screen.count, 2);
 		writeLetters(out, font, entryCodes(buying ? art.mart : art.sell, buying ? kMartTimes : kSellTimes, b), 152, 112, ink, shadow);
-		amount(buying ? art.mart : art.sell, buying ? kMartSum : kSellSum, screen.unit * screen.count, 6, 248, 112);
+		amount(buying ? art.mart : art.sell, !buying ? kSellSum : points ? kPointsSum : kMartSum, screen.unit * screen.count,
+			   6, 248, 112);
 		drawCellAt(out, art.arrows.cells, 0, art.arrows.tiles, art.spriteColors, 162, 108);
 		drawCellAt(out, art.arrows.cells, art.arrows.cells.cells.size() - 1, art.arrows.tiles, art.spriteColors, 162, 132);
 	}
@@ -517,12 +636,16 @@ render::Picture shopPicture(const ShopArt &art, const ShopScreen &screen, const 
 		if (screen.line->entry < bank.size()) {
 			MessageBuffers b;
 			const std::uint16_t count = screen.dealt && screen.stage == ShopStage::Told ? screen.dealt->count : screen.count;
-			b[0] = nameOf(art, screen.item);
+			b[0] = screen.goods ? rowName(art, screen, itemRow(screen)) : nameOf(art, screen.item);
 			b[1] = digits(count);
 			b[2] = digits(screen.unit * count);
 			if (screen.line->bank == kSellBank) {
 				b[0] = nameOf(art, screen.item);
 				b[1] = digits(screen.unit * count);
+			}
+			if (screen.line->bank == kMartBank && screen.line->entry == kPointsTotal) {
+				// "{name} will be {points} BP for {count}."
+				b[2] = digits(screen.unit * count);
 			}
 			if (screen.line->bank == kMartBank && screen.line->entry == kMartThanks) {
 				const std::uint8_t pocket = screen.item < shown.pocketOf.size() ? shown.pocketOf[screen.item] : 0;
@@ -544,7 +667,7 @@ Result<ShopPlay> ShopPlay::create(const fs::Tree &tree) {
 
 ShopFacts ShopPlay::facts(const Game &game) const {
 	ShopFacts f;
-	f.money = game.wild().money;
+	f.money = screen_ && screen_->goods ? game.goodsFunds() : game.wild().money;
 	f.bag = &game.wild().bag;
 	f.prices = game.prices();
 	f.pockets = game.itemPockets();
@@ -557,11 +680,20 @@ ShopFacts ShopPlay::facts(const Game &game) const {
 
 Result<bool> ShopPlay::step(Game &game, const input::Actions &pressed) {
 	sounds_.clear();
-	if (!game.scripts().shop || game.battle()) {
+	const bool goods = game.scripts().goodsShop.has_value();
+	if ((!game.scripts().shop && !goods) || game.battle()) {
 		screen_.reset();
 		return false;
 	}
-	if (!screen_) {
+	if (!screen_ && goods) {
+		auto stock = game.goodsStock();
+		if (!stock) {
+			game.closeGoodsShop();
+			return std::unexpected(rom::Error{"the shop of goods: " + stock.error().message});
+		}
+		screen_ = openGoodsScreen(stock->kind, std::move(stock->numbers), std::move(stock->rows));
+		drawn_ = false;
+	} else if (!screen_) {
 		auto stock = game.shopStock();
 		if (!stock) {
 			game.closeShop();
@@ -576,7 +708,15 @@ Result<bool> ShopPlay::step(Game &game, const input::Actions &pressed) {
 	if (pressed.any() || deal) {
 		drawn_ = false;
 	}
-	if (deal) {
+	if (deal && screen.goods) {
+		auto bought = game.buyGoods(deal->item, deal->count);
+		if (!bought) {
+			game.closeGoodsShop();
+			screen_.reset();
+			return std::unexpected(rom::Error{"the shop of goods: " + bought.error().message});
+		}
+		shopDealt(screen, *deal, *bought == sim::mart::GoodsRefusal::None, false);
+	} else if (deal) {
 		if (deal->kind == ShopDeal::Kind::Buy) {
 			auto bought = game.buy(deal->item, deal->count);
 			shopDealt(screen, *deal, bought.has_value(), bought.value_or(false));
@@ -586,9 +726,11 @@ Result<bool> ShopPlay::step(Game &game, const input::Actions &pressed) {
 		}
 	}
 	sounds_ = screen.sounds;
-	pocketMemory_ = screen.pocketMemory;
+	if (!screen.goods) {
+		pocketMemory_ = screen.pocketMemory;
+	}
 	if (screen.closed) {
-		game.closeShop();
+		screen.goods ? game.closeGoodsShop() : game.closeShop();
 		screen_.reset();
 	}
 	return true;
@@ -601,14 +743,17 @@ Result<std::span<const PlayDrawing::Overlay>> ShopPlay::overlays(render::Rendere
 	}
 	if (!drawn_ || !texture_) {
 		const sim::bag::Bag &bag = game.wild().bag;
-		const std::optional<std::uint16_t> item = shopShownItem(*screen_, bag);
+		// Goods and seals have no icon; the Battle Points' items do.
+		const bool iconless = screen_->goods && screen_->goods != sim::mart::GoodsKind::Points;
+		const std::optional<std::uint16_t> item = iconless ? std::nullopt : shopShownItem(*screen_, bag);
 		auto icon = icons_.find(item);
 		if (icon == icons_.end()) {
 			auto read = readItemIcon(*tree_, art_.pockets, item);
 			icon = icons_.emplace(item, read ? std::optional<ItemIcon>(std::move(*read)) : std::nullopt).first;
 		}
 		const auto held = sim::bag::count(bag, game.itemPockets(), screen_->item);
-		const ShopShown shown{game.wild().money, held ? *held : std::uint16_t{0}, &bag, game.prices(), game.itemPockets()};
+		const ShopShown shown{screen_->goods ? game.goodsFunds() : game.wild().money, held ? *held : std::uint16_t{0}, &bag,
+							  game.prices(), game.itemPockets()};
 		auto made = renderer.makeTexture(shopPicture(art_, *screen_, shown, icon->second ? &*icon->second : nullptr),
 										 {render::Filter::Nearest, true});
 		if (!made) {

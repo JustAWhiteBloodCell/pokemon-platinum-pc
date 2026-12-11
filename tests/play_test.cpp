@@ -284,12 +284,48 @@ void useFades() {
 	PT_CHECK(apps::useFade(state, std::nullopt) == apps::UseFade{});
 }
 
-// A shop of goods closes at once in play, nothing bought (O125).
-void goodsShopClosed() {
-	script::ScriptState scripts;
-	scripts.goodsShop = script::GoodsShop{};
-	apps::closeGoodsShop(scripts);
-	PT_CHECK(!scripts.goodsShop);
+// The shops of goods from the player's ROM (tools/harness/shop_goods_buy.py): 329's list 0 starts with goods 7 at 500,
+// 330's with seal 1 at 50, and 728's with item 333 at 32 points; buying takes the money or points and keeps the goods,
+// and the game's state keeps what is held.
+void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base) {
+	formats::Save save;
+	save.zone = 342;
+	save.x = 115;
+	save.y = 854;
+	save.money = 1000;
+	save.battlePoints = 100;
+	save.name.fill(0xFFFF);
+	const auto opened = [&](std::uint8_t kind) -> std::unique_ptr<apps::Game> {
+		apps::PlayOptions options = base;
+		if (!apps::startFromSave(save, options))
+			return nullptr;
+		options.scripts.goodsShop = script::GoodsShop{kind, 0};
+		auto game = apps::Game::create(image, options);
+		return game ? std::move(*game) : nullptr;
+	};
+	struct Case {
+		std::uint8_t kind;
+		std::uint16_t first;
+		std::uint32_t price;
+	};
+	for (const Case c : {Case{1, 7, 500}, Case{2, 1, 50}, Case{3, 333, 32}}) {
+		auto game = opened(c.kind);
+		PT_CHECK(game != nullptr);
+		if (!game)
+			continue;
+		auto stock = game->goodsStock();
+		PT_CHECK(stock && !stock->numbers.empty() && stock->numbers[0] == c.first && stock->rows[0].price == c.price);
+		const std::uint32_t before = game->goodsFunds();
+		PT_CHECK(game->buyGoods(c.first, 1) == sim::mart::GoodsRefusal::None && game->goodsFunds() == before - c.price);
+		const sim::mart::Holdings held = game->goodsHeld();
+		PT_CHECK(c.kind != 1 || held.store[0] == 7);
+		PT_CHECK(c.kind != 2 || held.seals[0] == 1);
+		PT_CHECK(c.kind != 3 || (held.points == 68 && game->wild().money == 1000));
+		const std::vector<std::uint8_t> state = game->save();
+		PT_CHECK(game->load(state).has_value() && game->goodsHeld() == held && game->save() == state);
+		game->closeGoodsShop();
+		PT_CHECK(!game->scripts().goodsShop && !game->goodsStock());
+	}
 }
 
 // 527's ride, 573's trip, 437's and 712's screens and 726's extra save are served in the frame they are asked (O128,
@@ -932,8 +968,8 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		PT_CHECK(walksAgain(g));
 		PT_CHECK(g.load(mid).has_value() && g.save() == mid && g.box().shown);  // mid-talk, the box with it
 		std::vector<std::uint8_t> wrong = mid;
-		wrong[wrong.size() - 2] = 0;  // no pages
-		wrong.back() = 0;
+		wrong[wrong.size() - 2] = 0xFF;  // the Battle Points held past 9999
+		wrong.back() = 0xFF;
 		PT_CHECK(!g.load(wrong) && g.save() == mid);
 	}
 	{
@@ -2437,7 +2473,7 @@ void playersRom() {
 	drawnTour(*image, tree, options);
 	propAnimated(*image, tree, options);
 	boxSlotsCounted();
-	goodsShopClosed();
+	goodsShopSold(*image, options);
 	servedAtOnce();
 	eventSlots();
 	paddedNumbers();

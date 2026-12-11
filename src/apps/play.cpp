@@ -190,6 +190,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"the marts' lists: the ARM9 code lies outside the ROM"});
 	}
 	const rom::Bytes code = image.bytes().subspan(arm9.romOffset, arm9.size);
+	auto goods = sim::mart::readGoods(image);
+	if (!goods) {
+		return std::unexpected(Error{"the shops of goods: " + goods.error().message});
+	}
+	game->goods_ = std::move(*goods);
 	for (std::uint16_t list = 0; list < formats::item::martListCount; ++list) {
 		game->martLists_.push_back(script::shopItems(code, arm9.ramAddress, script::Shop{false, list}, 0));
 	}
@@ -238,6 +243,12 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->wild_.currentBox = options.currentBox;
 	game->wild_.boxFilled = options.boxFilled;
 	game->startSave_ = options.startSave;
+	if (options.startSave) {
+		game->goodsHeld_.store = options.startSave->store;
+		game->goodsHeld_.seals = options.startSave->sealCounts;
+		game->goodsHeld_.capsules = options.startSave->capsules;
+		game->goodsHeld_.points = std::min(options.startSave->battlePoints, sim::mart::kMostPoints);
+	}
 	game->date_ = options.date;
 	game->wild_.dexCaught = options.dexCaught;
 	game->wild_.dexSeen = options.dexSeen;
@@ -858,8 +869,8 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		friendship.push_back(b.friendship);
 	}
 	told.partyFriendship = std::move(friendship);
-	// Section 12 as saved, or a new game's: an empty store and a count of 0. Nothing played changes them.
-	told.storeRoom = !startSave_ || std::ranges::find(startSave_->store, std::uint8_t{0}) != startSave_->store.end();
+	// Section 12's store as held (goods bought go in it), and its count as saved or a new game's 0.
+	told.storeRoom = std::ranges::find(goodsHeld_.store, std::uint8_t{0}) != goodsHeld_.store.end();
 	told.section12Count = startSave_ ? startSave_->starWord : 0;
 	// 727's bit as saved, or a new game's 0; 726 played sets it (serveAtOnce), but it is not written (O133).
 	told.extraSaveMade = startSave_ && startSave_->extraSaveMade;
@@ -1060,7 +1071,6 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		scripts.turnToPlayer = false;
 		scripts.message.reset();
 	}
-	closeGoodsShop(scripts);
 	if (serveAtOnce(scripts) && startSave_) {
 		startSave_->extraSaveMade = true;
 	}
@@ -1351,6 +1361,46 @@ rom::Result<void> Game::chooseStarter(std::uint8_t cursor) {
 		return std::unexpected(Error{"the starter: " + chosen.error().message});
 	}
 	return {};
+}
+
+rom::Result<GoodsStock> Game::goodsStock() const {
+	if (!scripts_.goodsShop) {
+		return std::unexpected(Error{"no shop of goods is open"});
+	}
+	return goodsStockOf(goods_, static_cast<sim::mart::GoodsKind>(scripts_.goodsShop->kind), scripts_.goodsShop->list);
+}
+
+rom::Result<GoodsStock> goodsStockOf(const sim::mart::GoodsData &data, sim::mart::GoodsKind kind, std::size_t which) {
+	auto list = sim::mart::goodsList(data, kind, which);
+	if (!list) {
+		return std::unexpected(list.error());
+	}
+	GoodsStock out{kind, {list->begin(), list->end()}, {}};
+	for (const std::uint16_t number : *list) {
+		auto price = sim::mart::goodsPrice(data, kind, number);
+		GoodsRow row{price.value_or(0), number, number};
+		if (kind == sim::mart::GoodsKind::Goods) {
+			row.description = static_cast<std::uint16_t>(number + sim::mart::kGoodsKinds);
+		} else if (kind == sim::mart::GoodsKind::Seals) {
+			row.name = data.seals[number].name;
+			row.description = data.seals[number].description;
+		}
+		out.rows.push_back(row);
+	}
+	return out;
+}
+
+std::uint32_t Game::goodsFunds() const {
+	const bool points = scripts_.goodsShop && scripts_.goodsShop->kind == script::kBattlePointsKind;
+	return points ? goodsHeld_.points : wild_.money;
+}
+
+rom::Result<sim::mart::GoodsRefusal> Game::buyGoods(std::uint16_t number, std::uint16_t count) {
+	if (!scripts_.goodsShop) {
+		return std::unexpected(Error{"no shop of goods is open"});
+	}
+	return sim::mart::buyGoods(goods_, goodsHeld_, wild_.money, wild_.bag, wildWorld_->itemPockets,
+							   static_cast<sim::mart::GoodsKind>(scripts_.goodsShop->kind), number, count);
 }
 
 rom::Result<std::vector<std::uint16_t>> Game::shopStock() const {
@@ -1748,9 +1798,11 @@ std::vector<std::uint8_t> Game::save() const {
 	out.push_back(box_.first ? 1 : 0);
 	out.push_back(box_.sped.value_or(0xFF));
 	out.push_back(box_.held ? 1 : 0);
-	const std::vector<std::uint8_t> wild = sim::wild::save(wild_);
+	const std::vector<std::uint8_t> wild = sim::wild::save(wild_), held = sim::mart::saveHoldings(goodsHeld_);
 	put32(out, static_cast<std::uint32_t>(wild.size()));
 	out.insert(out.end(), wild.begin(), wild.end());
+	put32(out, static_cast<std::uint32_t>(held.size()));
+	out.insert(out.end(), held.begin(), held.end());
 	return out;
 }
 
@@ -1769,12 +1821,21 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 		return fail("its scripts' length does not leave the message box");
 	}
 	const std::size_t wildAt = scriptsAt + scriptsLength + kBoxBytes + 4;
-	if (get32(bytes, wildAt - 4) != bytes.size() - wildAt) {
-		return fail("its wild state's length does not reach the end");
+	const std::uint32_t wildLength = get32(bytes, wildAt - 4);
+	if (wildLength > bytes.size() - wildAt || bytes.size() - wildAt - wildLength < 4) {
+		return fail("its wild state's length does not leave the goods held");
 	}
-	auto wild = sim::wild::load(bytes.subspan(wildAt));
+	const std::size_t heldAt = wildAt + wildLength + 4;
+	if (get32(bytes, heldAt - 4) != bytes.size() - heldAt) {
+		return fail("its goods held's length does not reach the end");
+	}
+	auto wild = sim::wild::load(bytes.subspan(wildAt, wildLength));
 	if (!wild) {
 		return fail(wild.error().message);
+	}
+	auto held = sim::mart::loadHoldings(bytes.subspan(heldAt));
+	if (!held) {
+		return fail(held.error().message);
 	}
 	auto field = sim::load(bytes.subspan(4, fieldLength));
 	if (!field) {
@@ -1826,6 +1887,7 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	if (wild->party.size() > 6) {
 		return fail("its party has more than six");
 	}
+	goodsHeld_ = std::move(*held);
 	state_ = std::move(*field);
 	scripts_ = std::move(*scripts);
 	box_ = box;
@@ -1925,10 +1987,6 @@ rom::Result<SoundLengths> soundLengths(const fs::Tree &tree) {
 		});
 	};
 	return out;
-}
-
-void closeGoodsShop(script::ScriptState &scripts) {
-	scripts.goodsShop.reset();
 }
 
 namespace {

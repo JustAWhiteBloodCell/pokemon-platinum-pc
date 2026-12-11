@@ -31,6 +31,7 @@
 #include "script/state.h"
 #include "sim/field.h"
 #include "sim/form.h"
+#include "sim/mart.h"
 #include "sim/traded.h"
 #include "sim/wild.h"
 
@@ -98,9 +99,22 @@ struct PlayOptions {
 // in poketool/trainer/trdata.narc (docs/re/game-scripts.md), none past the archive or for a short record.
 [[nodiscard]] rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree);
 
-// The shop of goods 329 or 330 opened (ScriptState::goodsShop): play draws none yet, so it closes in the frame it
-// opens, with nothing bought, and its script goes on the frame after (O125).
-void closeGoodsShop(script::ScriptState &scripts);
+// A row of a shop of goods: its price in the shop's currency, and its name's and description's entries (Goods: bank
+// kGoodsBank; Seals: sim::mart::kSealNames and kSealDescriptions; Points: the item's).
+struct GoodsRow {
+	std::uint32_t price = 0;
+	std::uint16_t name = 0, description = 0;
+	bool operator==(const GoodsRow &) const = default;
+};
+// What a shop of goods sells (Game::goodsStock): its kind, its numbers in order and their rows.
+struct GoodsStock {
+	sim::mart::GoodsKind kind = sim::mart::GoodsKind::Goods;
+	std::vector<std::uint16_t> numbers;
+	std::vector<GoodsRow> rows;
+};
+// A shop of goods' list from the ROM's data, with each number's price, name and description.
+[[nodiscard]] rom::Result<GoodsStock> goodsStockOf(const sim::mart::GoodsData &data, sim::mart::GoodsKind kind,
+												   std::size_t list);
 // Requests play makes nothing for yet, served in the frame they are asked so that no script waits for ever: 527's tram
 // ride ends at once with 527's new stop and no ride drawn (O128); 573's trip becomes 190's warp to where it leaves the
 // player, no ship drawn (O137); 437's records screen and 712's Battle Frontier record close, none drawn (O138, O140).
@@ -327,6 +341,17 @@ public:
 	[[nodiscard]] rom::Result<std::uint32_t> sell(std::uint16_t item, std::uint16_t count);
 	// The mart closes and its script goes on at the next step.
 	void closeShop() { scripts_.shop.reset(); }
+	// The shop of goods a script opened (commands 329, 330 and 728), which waits until closeGoodsShop(): what it sells
+	// (shop-screen.md, Shops of goods). An error when none is open or the ROM's list is refused.
+	[[nodiscard]] rom::Result<GoodsStock> goodsStock() const;
+	// What pays at the open shop of goods: the Battle Points at 728's, else the money.
+	[[nodiscard]] std::uint32_t goodsFunds() const;
+	// A purchase at the open shop of goods (sim::mart::buyGoods): made, or refused for want of money or room. On an
+	// error, or with no shop open, nothing changes.
+	[[nodiscard]] rom::Result<sim::mart::GoodsRefusal> buyGoods(std::uint16_t number, std::uint16_t count);
+	void closeGoodsShop() { scripts_.goodsShop.reset(); }
+	// The goods, seals and Battle Points held (shop-screen.md, Shops of goods): the save's, written back on saving.
+	[[nodiscard]] const sim::mart::Holdings &goodsHeld() const { return goodsHeld_; }
 	// The options screen closed with `word` as the options word (options.md).
 	void setOptions(std::uint16_t word);
 	// The starter screen 180 opened closes with the ball at `cursor` (0-2) picked (script::chooseStarter); its script
@@ -503,6 +528,8 @@ private:
 	std::vector<std::uint16_t> regionalDex_;  // each species' regional Pokédex number, from pl_pokezukan.narc
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::vector<std::uint16_t> prices_;  // by item, from wildWorld_
+	sim::mart::GoodsData goods_;         // the shops of goods', from the ARM9 code and overlay 7
+	sim::mart::Holdings goodsHeld_;
 	// The marts' lists from the ARM9 code: 328's by list, 327's by the badge count, each as script::shopItems gave it.
 	std::vector<script::Result<std::vector<std::uint16_t>>> martLists_, badgeMarts_;
 	std::uint8_t hour_ = 12;
