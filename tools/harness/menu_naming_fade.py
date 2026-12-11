@@ -1,6 +1,7 @@
-"""Command 187's screen: its fades and when it first takes keys (game-scripts.md, Command 187), from the house state
-of script_commands.py, as script_naming.py: the test-bed script's 73 is followed by `150 175 5 0 0x800C` (a gift in
-slot 0), `187 0 0x800C`, then a cry of 0x800C and 2. Frames are counted from the state's load; 187 runs on frame 4.
+"""Command 187's screen: its fades and when it first takes keys (script-commands/100-199.md, Command 187), from the
+house state of script_commands.py, as script_naming.py: the test-bed script's 73 is followed by `150 175 5 0 0x800C`
+(a gift in slot 0), `187 0 0x800C`, then a cry of 0x800C and 2. Frames are counted from the state's load; 187 runs
+on frame 4.
 - Fades: both engines' master brightness (0x0400006C, 0x0400106C) is read after each frame, with START on 160 and A
   on 180 (OK). Checked: both are 15 sixteenths toward black after frame 29 and a sixteenth lighter every 2 frames, 0
   after 59; after OK the top screen's engine (B while the screen is up) darkens a sixteenth every 2 frames from 1

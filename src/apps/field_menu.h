@@ -112,8 +112,8 @@ struct SaveInfo {
 // The window with its frame, to put at the screen's (0, 0).
 [[nodiscard]] render::Picture saveInfoPicture(const MenuArt &art, const formats::Font &font,
 											  const std::vector<formats::Message> &bank, const SaveInfo &info);
-// The money box scripts open with 114 (game-scripts.md, Commands 114, 115 and 116): bank 543's entry 18, its label,
-// and entry 19, the amount's letters, which the mart's window uses too; 10 x 4 tiles in the menu's window.
+// The money box scripts open with 114 (script-commands/100-199.md, Commands 114, 115 and 116): bank 543's entry 18, its
+// label, and entry 19, the amount's letters, which the mart's window uses too; 10 x 4 tiles in the menu's window.
 inline constexpr std::uint16_t kMoneyBoxBank = 543, kMoneyLabel = 18, kMoneyAmount = 19;
 inline constexpr std::uint32_t kMoneyBoxColumns = 10, kMoneyBoxRows = 4;
 // The window with its frame, to put a tile up and left of the box's tile: the label on the top line, the amount in
@@ -249,8 +249,8 @@ public:
 	// Whether a screen that closed the field (the bag, the party, the Pokédex, the trainer card, the options) closed
 	// since the last call: the field starts again (Game::fieldStarted).
 	[[nodiscard]] bool takeFieldBack() { return std::exchange(fieldBack_, false); }
-	// 187's naming screen while it is open (game-scripts.md, Command 187), and the name it closed with, once: the
-	// caller answers the script (Game::nameMember).
+	// 187's naming screen while it is open (script-commands/100-199.md, Command 187), and the name it closed with,
+	// once: the caller answers the script (Game::nameMember).
 	[[nodiscard]] const std::optional<NamingScreen> &naming() const { return naming_; }
 	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeName() { return std::exchange(named_, std::nullopt); }
 	// 782's phrase screen while it is open (field-menus.md, The phrase screen), and how it closed, once: CONFIRM's two

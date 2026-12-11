@@ -706,7 +706,8 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	if (!asked || asked->closed) {
 		naming_.reset();  // a state loaded without 187's screen closes it
 	} else if (!naming_ && !named_ && asked->slot < party.size()) {
-		// 187 opens the naming screen over the field, the script waiting for its name (game-scripts.md, Command 187).
+		// 187 opens the naming screen over the field, the script waiting for its name (script-commands/100-199.md,
+		// Command 187).
 		naming_ = NamingScreen{.length = script::kNicknameLength, .emptyKeeps = true};
 		namingFrames_ = 0;
 		const std::uint16_t species = party[asked->slot].species;

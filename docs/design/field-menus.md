@@ -22,10 +22,10 @@ which the message box uses. `confirmed` with the YES/NO menu below.
 
 ## YES/NO menu
 
-Command 62 ([game-scripts.md](../re/game-scripts.md), Command 62) shows it (`apps::yesNoPicture`): the window 6 x 4
-tiles at tile (25, 13), so its picture 64 x 48 at (192, 96); bank 361 of `msgdata/pl_msg.narc`, entry 41 (YES) at the
-window's pixel (8, 0) and entry 42 (NO) at (8, 16), in font 0; the cursor is a letter of the font, character code
-0x11F (the right-pointing arrow), at (0, 0) or (0, 16). The question's message box stays drawn below it.
+Command 62 ([script-commands/000-099.md](../re/script-commands/000-099.md), Command 62) shows it (`apps::yesNoPicture`):
+the window 6 x 4 tiles at tile (25, 13), so its picture 64 x 48 at (192, 96); bank 361 of `msgdata/pl_msg.narc`, entry
+41 (YES) at the window's pixel (8, 0) and entry 42 (NO) at (8, 16), in font 0; the cursor is a letter of the font,
+character code 0x11F (the right-pointing arrow), at (0, 0) or (0, 16). The question's message box stays drawn below it.
 
 `confirmed` by `menu_yesno.py`: with 62 written into the test-bed script, every pixel of the engine's
 picture, the cursor on YES and then, after Down, on NO, equals the game's (2,636 pixels each, 0 differ). Its sound
@@ -57,9 +57,9 @@ then showed the top rows and no cursor), 70's help texts (no script in the ROM g
 
 ## The swirl
 
-Command 800 ([game-scripts.md](../re/game-scripts.md), Commands 169, 170, 800 and 738), at Spear Pillar (zone 221's
-script 1, file 237), shows a vortex on the top screen and ends by itself. `apps::swirlAt` gives what it shows a number
-of frames after 800, and `apps::SwirlDrawing` draws it. Frames count from 800's:
+Command 800 ([script-commands/100-199.md](../re/script-commands/100-199.md), Commands 169, 170, 800 and 738), at Spear
+Pillar (zone 221's script 1, file 237), shows a vortex on the top screen and ends by itself. `apps::swirlAt` gives what
+it shows a number of frames after 800, and `apps::SwirlDrawing` draws it. Frames count from 800's:
 
 - `demo/title/titledemo.narc` member 0x10 is the model, posed by its joint animation (member 0x12) and texture move
   (member 0x11). The first picture is at frame 11 with the animations' frame 1; a picture every 2 frames after it
@@ -87,8 +87,8 @@ checked in a window against the game beside it.
 
 ## The phrase screen
 
-Command 782 ([game-scripts.md](../re/game-scripts.md), Command 782) opens a screen to edit a phrase of two words, on
-both screens; 165's interview opens the same screen. `apps::readPhraseArt` reads its layers from
+Command 782 ([script-commands/700-799.md](../re/script-commands/700-799.md), Command 782) opens a screen to edit a
+phrase of two words, on both screens; 165's interview opens the same screen. `apps::readPhraseArt` reads its layers from
 `graphic/pmsi.narc`, and `phraseTop` and `phraseBottom` draw them as the screen opens. On the top screen: member 4's
 screen with tiles 5 is the backdrop (BG3), 2 with 3 the word list (BG1, 512 x 256) and 0 with 1 the frame (BG0), all
 in palette 6. On the bottom screen: 11 with tiles 20, in palette 21. The explainer named the members and layers
@@ -212,8 +212,8 @@ save's phrase (section 10 + 0x754: the kind, 4 for 782, the sentence and two wor
 `Save::phrase`) and the locks of section 34 (`Save::greetingsUnlocked`, `trendyUnlocked`), event flag 0x964 and the
 species seen, step it with the field's keys and show its top screen. CONFIRM writes 1 to 782's variable and keeps the
 words with kind 4; quitting leaves both. The phrase and section 34 are in the game's state and written back on
-saving (`play_test`'s `phraseServed`). The game takes a second A after CONFIRM (game-scripts.md, Command 782, whose
-last sentence still says play closes 782 at once); the engine ends on the first (O162).
+saving (`play_test`'s `phraseServed`). The game takes a second A after CONFIRM (script-commands/700-799.md, Command 782,
+whose last sentence still says play closes 782 at once); the engine ends on the first (O162).
 
 `tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in its cases (named above and in the script)
 and compares each with the engine's pictures in DIR where they are there. What
@@ -349,12 +349,13 @@ on an encounter tile a battle starts, otherwise script 2028 runs; `play_test` fi
 
 ### Picking a member
 
-Command 677 (an in-game trade's script, game-scripts.md, Commands 550-554), and 401 (game-scripts.md, Command 401), open the same party screen over the field
-while its script waits (`ScriptState::partyScreen`), with `FieldMenus::picking()` set. The cursor moves as above. A
-on a member closes it with that member picked, and B or A on CANCEL with none: `stepMenusInPlay` hands the answer to
-`Game::choosePartyMember`, and the script goes on at the next step. No member menu opens. `field_menu_test` picks the
-second member, and leaves with B. Ours, not measured: the game's screen in this mode (its prompt, and any menu on A)
-was not read, so the field menu's prompt and picture are shown (O104).
+Command 677 (an in-game trade's script, script-commands/500-599.md, Commands 550-554), and 401
+(script-commands/400-499.md, Command 401), open the same party screen over the field while its script waits
+(`ScriptState::partyScreen`), with `FieldMenus::picking()` set. The cursor moves as above. A on a member closes it with
+that member picked, and B or A on CANCEL with none: `stepMenusInPlay` hands the answer to `Game::choosePartyMember`, and
+the script goes on at the next step. No member menu opens. `field_menu_test` picks the second member, and leaves with B.
+Ours, not measured: the game's screen in this mode (its prompt, and any menu on A) was not read, so the field menu's
+prompt and picture are shown (O104).
 
 ### Giving an item
 
@@ -476,19 +477,19 @@ already), back on 92-102, to white on 262-272 and back after the rope ends.
 
 ### Naming a member
 
-Command 187 (game-scripts.md, Command 187) opens our naming screen ([intro.md](intro.md), Our screen) over the field
-for a party member's nickname: ten letters, the prompt bank 422 entry 1 with the member's species' name, and OK with
-nothing typed closing it (`NamingScreen::emptyKeeps`). `FieldMenus::naming()` is the screen while it is open, and
-`takeName()` the name it closed with, once: `stepMenusInPlay` hands it to `Game::nameMember`, which writes it into
+Command 187 (script-commands/100-199.md, Command 187) opens our naming screen ([intro.md](intro.md), Our screen) over
+the field for a party member's nickname: ten letters, the prompt bank 422 entry 1 with the member's species' name, and
+OK with nothing typed closing it (`NamingScreen::emptyKeeps`). `FieldMenus::naming()` is the screen while it is open,
+and `takeName()` the name it closed with, once: `stepMenusInPlay` hands it to `Game::nameMember`, which writes it into
 the member unless it is empty or only spaces, and answers the script. `play_test` names a member from a save and saves
 it, and keeps a name with nothing typed. Letters typed on the PC's keyboard go to it (`FieldMenus::type`), as on the
 opening's naming screen, while the keys that type are not the controls'.
 
-The screen keeps 187's timing (game-scripts.md, Command 187; `naming_screen.h`): black for 25 frames, then lighter by
-a sixteenth every 2 frames; keys and typed letters only from kNamingKeysFrom (73) frames after it opens. After OK the
-name goes to the script at once, and the screen stays over the field for kNamingClosing (68) frames while it fades
-out: our prompt box (the game's top screen) first, then the rest (its bottom screen). `namedMemberPicture` adds what
-the game shows beside the name, in our layout: the member's party icon (frame 0, as the party screen reads it) left
+The screen keeps 187's timing (script-commands/100-199.md, Command 187; `naming_screen.h`): black for 25 frames, then
+lighter by a sixteenth every 2 frames; keys and typed letters only from kNamingKeysFrom (73) frames after it opens.
+After OK the name goes to the script at once, and the screen stays over the field for kNamingClosing (68) frames while
+it fades out: our prompt box (the game's top screen) first, then the rest (its bottom screen). `namedMemberPicture` adds
+what the game shows beside the name, in our layout: the member's party icon (frame 0, as the party screen reads it) left
 of the name's window and its gender sign right of it, in the party screen's blue or red. `field_menu_test` checks the
 key timing, the closing frames, and that the icon, the sign and the fades are drawn; `menu_naming_fade.py` is the
 harness's side. Ours, not measured: whether the game's icon moves, and where the game's screen comes from before
@@ -531,10 +532,10 @@ device with PlayDrawing and finds every opaque pixel of each picture in its plac
 
 ## Screen fades
 
-Command 188 (game-scripts.md, Command 188) leaves `ScriptState::fade`: in or out, black or white, the steps, the step
-frames and the frames since 188. `apps::fadeLevel` gives the master brightness it shows on that frame, in sixteenths
-toward the colour (`confirmed`: `tools/harness/menu_fade.py` reads 0x0400006C on each frame of six fades, out then
-in, of 1, 3, 4, 5, 6 and 7 steps of 1 to 3 frames, black and white, and the rule gives every value of all twelve):
+Command 188 (script-commands/100-199.md, Command 188) leaves `ScriptState::fade`: in or out, black or white, the steps,
+the step frames and the frames since 188. `apps::fadeLevel` gives the master brightness it shows on that frame, in
+sixteenths toward the colour (`confirmed`: `tools/harness/menu_fade.py` reads 0x0400006C on each frame of six fades, out
+then in, of 1, 3, 4, 5, 6 and 7 steps of 1 to 3 frames, black and white, and the rule gives every value of all twelve):
 
 - each step is a share of 4096 / steps, rounded down; step k shows from frame 2 × step frames × k − 1 after 188's;
 - a fade out shows (k × share) / 256 rounded down, and 16 at the last step; a fade in, (4096 − k × share) / 256 rounded
@@ -577,27 +578,27 @@ did. `FieldMenus` draws the info window while `ScriptState::saveInfo` is set: th
 in, the player's name, the badges, and the play time as the save play started from holds it. At 301's request
 (`saveAsked`) `pt_play` writes `Game::saveBytes` to the `--save` file at once, beside it and then renamed over it, and
 answers with `Game::saveFinished`; while `savingLook` is set, `PlayDrawing::wearSavingLook` draws the boy in look 198
-(game-scripts.md, Commands 600 and 601; the girl's is not run, O76); the written bytes are the next save's base, so the halves alternate as the game's
-do. The game holds its loop for the write (about 1,250 frames on a first save); play does not wait. Started with no
-`--save` file, the write fails and the script says its error line. `play_test` runs the script through twice from a
-synthetic save, answering every question with A: each time the window shows, the file is asked for and written to the
-other half, and the reply is 1.
+(script-commands/600-699.md, Commands 600 and 601; the girl's is not run, O76); the written bytes are the next save's
+base, so the halves alternate as the game's do. The game holds its loop for the write (about 1,250 frames on a first
+save); play does not wait. Started with no `--save` file, the write fails and the script says its error line.
+`play_test` runs the script through twice from a synthetic save, answering every question with A: each time the window
+shows, the file is asked for and written to the other half, and the reply is 1.
 
 
 ## Money box
 
-Command 114 opens it and 115 closes it ([game-scripts.md](../re/game-scripts.md), Commands 114, 115 and 116).
-`apps::moneyBoxPicture` draws the menu's window, 10 x 4 tiles and its frame, with bank 543's entry 18 on the top line
-and the money after entry 19's letters, right-aligned in six digits' room, on the next. `FieldMenus` puts it with
-its frame a tile up and left of `ScriptState::moneyBox`'s tile. It reads the money as 114 opens the box and at each
-116, so a purchase shows only after the script's 116, as in the game. Not compared with the game's picture yet.
+Command 114 opens it and 115 closes it ([script-commands/100-199.md](../re/script-commands/100-199.md), Commands 114,
+115 and 116). `apps::moneyBoxPicture` draws the menu's window, 10 x 4 tiles and its frame, with bank 543's entry 18 on
+the top line and the money after entry 19's letters, right-aligned in six digits' room, on the next. `FieldMenus` puts
+it with its frame a tile up and left of `ScriptState::moneyBox`'s tile. It reads the money as 114 opens the box and at
+each 116, so a purchase shows only after the script's 116, as in the game. Not compared with the game's picture yet.
 
 ## Floor box
 
-Command 285 opens it in the lifts' scripts ([game-scripts.md](../re/game-scripts.md), Command 285). By the
-explainer's reading (`likely`) the box is a window of 11 x 4 tiles at 285's tile, with its frame. Bank 361's entry 15
-sits at the window's (0, 0), and the template's word 0, buffer 0, at (32, 16), printed once as the box opens. A task
-closes it in the first frame its variable reads 0xFFFF.
+Command 285 opens it in the lifts' scripts ([script-commands/200-299.md](../re/script-commands/200-299.md), Command
+285). By the explainer's reading (`likely`) the box is a window of 11 x 4 tiles at 285's tile, with its frame. Bank
+361's entry 15 sits at the window's (0, 0), and the template's word 0, buffer 0, at (32, 16), printed once as the box
+opens. A task closes it in the first frame its variable reads 0xFFFF.
 
 `confirmed` by `tools/harness/field_floor_box.py`, in the TV station's lift:
 - The variable reads 0xEEEE as 285's frame ends, whatever it held before; the script later sets it to 0xFFFF.
