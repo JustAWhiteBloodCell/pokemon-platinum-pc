@@ -107,6 +107,24 @@ Commands::Meaning show(Command command, bool list) {
 	};
 }
 
+// 72 (game-scripts.md, Command 72): a byte, the columns; shows the choice menu as 67 does, its options in that many
+// columns. 0 columns draw no menu in the game, and are refused.
+Result<Flow> onShowMenuInColumns(Machine &m) {
+	auto columns = m.u8();
+	if (!columns) {
+		return std::unexpected(columns.error());
+	}
+	if (*columns == 0) {
+		return fail("72: a menu of 0 columns draws no options");
+	}
+	auto &menu = m.state().menu;
+	auto shown = show(Command::ShowMenuInColumns, false)(m);
+	if (shown && menu) {
+		menu->columns = *columns;
+	}
+	return shown;
+}
+
 // The box says when the message is out (each page takes a press).
 Result<Flow> onShowMessage(Machine &m) {
 	auto index = m.u8();
@@ -751,6 +769,7 @@ void addTextCommands(Commands &c) {
 	c.set(Command::AddListOption, onAddListOption);
 	c.set(Command::ShowMenu, show(Command::ShowMenu, false));
 	c.set(Command::ShowList, show(Command::ShowList, true));
+	c.set(Command::ShowMenuInColumns, onShowMenuInColumns);
 	c.set(Command::YesNo, onYesNo);
 	c.set(Command::OpenWindow, onOpenWindow);
 	c.set(Command::TrainerLine, onTrainerLine);

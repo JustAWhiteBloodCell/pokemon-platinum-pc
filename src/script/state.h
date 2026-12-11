@@ -190,6 +190,8 @@ struct Menu {
 	// x is its right edge, not its left (826); y its bottom edge, not its top (827).
 	bool fromRight = false, fromBottom = false;
 	bool list = false;  // 68's scrolling list, which does not wrap
+	// 72 shows the options in this many columns, filled down each column first; 67 and 68 show one.
+	std::uint8_t columns = 1;
 	bool operator==(const Menu &) const = default;
 };
 

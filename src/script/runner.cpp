@@ -16,8 +16,8 @@ std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std
 constexpr std::uint16_t kEntryEnd = 0xFD13;
 
 // The choice menu's answer this frame, if it ends: keys count from `kMenuDeaf` frames after 67, one a frame, A before B
-// before up before down; up and down wrap only with 4 or more options, and never in 68's list (game-scripts.md,
-// Choice menus, List menus).
+// before up before down before left and right; up and down wrap only with 4 or more options, and never in 68's list;
+// left and right move by a column in 72's columns (game-scripts.md, Choice menus, List menus, Command 72).
 std::optional<std::uint16_t> answered(Menu &menu, const Input &input) {
 	if (++menu.age < kMenuDeaf) {
 		return std::nullopt;
@@ -36,6 +36,15 @@ std::optional<std::uint16_t> answered(Menu &menu, const Input &input) {
 	} else if ((input.pressed & pad::down) != 0) {
 		menu.cursor = menu.cursor + 1 < count ? static_cast<std::uint8_t>(menu.cursor + 1)
 				: count >= wrapsFrom ? std::uint8_t{0} : menu.cursor;
+	} else if (menu.columns > 1 && (input.pressed & (pad::left | pad::right)) != 0) {
+		// 72's columns are filled down first, so a column over is a column's height away; the cursor stops at the
+		// first and the last column (not run past them in the game).
+		const auto rows = static_cast<std::uint8_t>((count + menu.columns - 1) / menu.columns);
+		if ((input.pressed & pad::left) != 0) {
+			menu.cursor = menu.cursor >= rows ? static_cast<std::uint8_t>(menu.cursor - rows) : menu.cursor;
+		} else {
+			menu.cursor = menu.cursor + rows < count ? static_cast<std::uint8_t>(menu.cursor + rows) : menu.cursor;
+		}
 	}
 	return std::nullopt;
 }

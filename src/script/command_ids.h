@@ -43,6 +43,7 @@ enum class Command : std::uint16_t {
 	SetReturnPoint = 283,
 	FloorBox = 285,
 	OrbsBack = 797,
+	ShowMenuInColumns = 72,
 	AtTarget = 651,
 	ClearFlag614 = 614,
 	WaitKey = 48,

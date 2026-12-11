@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, ballCapsules = 169, townMapView = 170, overlay121 = 800, cardPick = 738, mysteryGift = 574, setReturnPoint = 283, floorBox = 285, orbsBack = 797, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, ballCapsules = 169, townMapView = 170, overlay121 = 800, cardPick = 738, mysteryGift = 574, setReturnPoint = 283, floorBox = 285, orbsBack = 797, showMenuInColumns = 72, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -4263,6 +4263,41 @@ void bagTests() {
 			script::ScriptState t;
 			PT_CHECK(script::start(t, one(bad), {0, 0, 0}) && !script::step(t, commands, one(bad), x == 0 ? script::Input{} : in));
 		}
+	}
+	// 72 shows the menu in columns filled down first: with 6 options in 2, right moves 3 on and left 3 back; with 1
+	// column right does nothing; 0 columns are refused (tools/harness/script_menu_columns.py).
+	{
+		const auto pick = [&](std::uint8_t columns, std::vector<std::uint16_t> keys) -> std::optional<std::uint16_t> {
+			Builder f(1);
+			f.entry(0);
+			f.op(setUpMenu).u8(7).u8(2).u8(0).u8(1).u16(0x8004);
+			for (std::uint8_t e = 0; e < 6; ++e) {
+				f.op(addOption).u8(e).u8(static_cast<std::uint8_t>(10 + e));
+			}
+			f.op(showMenuInColumns).u8(columns).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+			for (int frame = 0; frame < 60 && !s.contexts.empty(); ++frame) {
+				script::Input in;
+				const auto k = static_cast<std::size_t>(frame / 8);
+				in.pressed = frame % 8 == 7 && k < keys.size() ? keys[k] : std::uint16_t{0};
+				if (!script::step(s, commands, one(file), in)) {
+					return std::nullopt;
+				}
+				if (frame == 2) {
+					PT_CHECK(s.menu && s.menu->columns == columns && script::load(script::save(s)) == s);
+				}
+			}
+			return s.contexts.empty() ? script::variable(s, 0x8004).value_or(0xFFFF) : std::optional<std::uint16_t>{};
+		};
+		PT_CHECK(pick(2, {script::pad::right, script::pad::a}) == 13);
+		PT_CHECK(pick(2, {script::pad::down, script::pad::a}) == 11);
+		PT_CHECK(pick(2, {script::pad::right, script::pad::left, script::pad::a}) == 10);
+		PT_CHECK(pick(3, {script::pad::right, script::pad::right, script::pad::a}) == 14);
+		PT_CHECK(pick(2, {script::pad::right, script::pad::right, script::pad::a}) == 13);
+		PT_CHECK(pick(1, {script::pad::right, script::pad::a}) == 10);
+		PT_CHECK(!pick(0, {script::pad::a}));
 	}
 	// 826 and 827 mark the menu's x and y as its right and bottom edges by bit 0 of their byte, each going on at the
 	// next step; with no menu they fail (tools/harness/script_edge.py).
