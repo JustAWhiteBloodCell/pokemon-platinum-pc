@@ -23,6 +23,15 @@ void moveTo(PhraseScreen &screen, PhraseCursor cursor, std::int32_t lag = kMoveS
 	screen.sounds.push_back(kPhraseMoveSound);
 }
 
+// Asks `question` from where the cursor is, its cursor on `answer`.
+void ask(PhraseScreen &screen, PhraseQuestion question, std::uint8_t answer) {
+	screen.view.asked = screen.view.cursor;
+	screen.view.cursor = PhraseCursor::Question;
+	screen.view.question = question;
+	screen.view.quit = answer;
+	screen.sounds.push_back(kPhraseMoveSound);
+}
+
 // On the phrase: Down to CONFIRM, A to the groups, B asks whether to quit with the cursor on NO; the question and
 // its window show at once and the arrows go on stepping. `menu` switches between GROUP MODE and ABC MODE, as the
 // bottom screen's buttons do.
@@ -37,21 +46,20 @@ void onSlot(PhraseScreen &screen, input::Actions keys, const PhraseChoices &) {
 	} else if (pressed(keys, Action::Down)) {
 		moveTo(screen, PhraseCursor::Confirm);
 	} else if (pressed(keys, Action::Cancel)) {
-		screen.view.cursor = PhraseCursor::Quit;
-		screen.view.quit = kQuitNo;
-		screen.sounds.push_back(kPhraseMoveSound);
+		ask(screen, PhraseQuestion::Quit, kQuitNo);
 	}
 }
 
-// The quit question: Up and Down between YES and NO; A on YES leaves the phrase as it was, A on NO and B go back to
-// the phrase.
-void onQuit(PhraseScreen &screen, input::Actions keys, const PhraseChoices &) {
+// A question: Up and Down between YES and NO; A on YES quits, leaving the phrase as it was, or ends with the phrase;
+// A on NO and B go back to where it was asked, its cursor's blink started again (B on the answer question: `guess`).
+void onQuestion(PhraseScreen &screen, input::Actions keys, const PhraseChoices &) {
 	std::uint8_t &q = screen.view.quit;
 	if (pressed(keys, Action::Confirm) && q == kQuitYes) {
-		screen.end = PhraseEnd::Quit;
+		screen.end = screen.view.question == PhraseQuestion::Answer ? PhraseEnd::Confirmed : PhraseEnd::Quit;
 		screen.sounds.push_back(kPhraseMoveSound);
 	} else if (pressed(keys, Action::Confirm) || pressed(keys, Action::Cancel)) {
-		screen.view.cursor = PhraseCursor::Slot;
+		screen.view.cursor = screen.view.asked;
+		screen.view.clock = 0;
 		screen.sounds.push_back(kPhraseMoveSound);
 	} else if ((pressed(keys, Action::Up) && q == kQuitNo) || (pressed(keys, Action::Down) && q == kQuitYes)) {
 		q = q == kQuitYes ? kQuitNo : kQuitYes;
@@ -59,13 +67,14 @@ void onQuit(PhraseScreen &screen, input::Actions keys, const PhraseChoices &) {
 	}
 }
 
-// On CONFIRM or CANCEL: Up to the phrase, Left and Right between them; A on CONFIRM ends with the phrase, on CANCEL
-// (and B) without it.
+// On CONFIRM or CANCEL: Up to the phrase, Left and Right between them; A on CONFIRM asks whether the phrase is the
+// answer, on YES; A on CANCEL and B ask whether to quit, on NO.
 void onPlate(PhraseScreen &screen, input::Actions keys, const PhraseChoices &) {
 	const bool onConfirm = screen.view.cursor == PhraseCursor::Confirm;
-	if (pressed(keys, Action::Confirm) || pressed(keys, Action::Cancel)) {
-		screen.end = onConfirm && pressed(keys, Action::Confirm) ? PhraseEnd::Confirmed : PhraseEnd::Quit;
-		screen.sounds.push_back(kPhraseMoveSound);
+	if (pressed(keys, Action::Confirm) && onConfirm) {
+		ask(screen, PhraseQuestion::Answer, kQuitYes);
+	} else if (pressed(keys, Action::Confirm) || pressed(keys, Action::Cancel)) {
+		ask(screen, PhraseQuestion::Quit, kQuitNo);
 	} else if (pressed(keys, Action::Up)) {
 		moveTo(screen, PhraseCursor::Slot);
 	} else if (pressed(keys, Action::Right) && onConfirm) {
@@ -159,7 +168,7 @@ void onWord(PhraseScreen &screen, input::Actions keys, const PhraseChoices &choi
 
 using Handler = void (*)(PhraseScreen &, input::Actions, const PhraseChoices &);
 // One handler per place the cursor stands, in PhraseCursor's order.
-constexpr std::array<Handler, 6> kHandlers{onSlot, onPlate, onPlate, onGroup, onWord, onQuit};
+constexpr std::array<Handler, 6> kHandlers{onSlot, onPlate, onPlate, onGroup, onWord, onQuestion};
 
 }  // namespace
 

@@ -4,7 +4,7 @@
 //  usage: pt_play [--rom ROM] [--save FILE] [--new-game] [--name NAME] [--rival NAME] [--girl] [--zone N] [--at X,Z]
 // [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
 //                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--break K,F[,L]] [--surf N] [--message B,M,P[,L] [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
-//                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute]
+//                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute] [--keys S:K,... with --picture --talk]
 //   --rom       the player's ROM; PT_ROM by default
 //   The window opens on the title, then the main menu: CONTINUE starts from --save's file, NEW GAME plays Rowan's
 //   talk and starts a new game (title-screen.md, Flow; intro.md). --zone, --at, --tour and --new-game skip the title.
@@ -27,6 +27,8 @@
 //               a fourth number draws only the page's first L letters, as lettersOf counts them
 //   --buffer    with --message: message buffer N holds these character codes (hexadecimal); repeatable
 //   --talk      with --picture: the player stands and presses Confirm on the first step, instead of the walk
+//   --keys      with --picture and --talk: presses key K on step S (a b u d l r m: Confirm, Cancel, the pad, Menu),
+//               the field menus stepped as in play, and prints when 782's phrase screen opens and closes
 //   --facing    the way the player faces at the start; down by default
 //   --break     with --picture: draws 670's break of kind K as it is F frames after 670, for comparing with the game's
 //               (tools/harness/break_check.py); with L, one picture for each frame F to L, OUT_N.ppm for frame N
@@ -45,6 +47,7 @@
 // While a battle is on, its screen takes the place of the field (docs/design/battle-view.md, Playing): the moves of
 // the walk move the menu's cursor, Confirm chooses and Cancel goes back.
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <deque>
 #include <functional>
@@ -94,6 +97,54 @@ namespace {
 int fail(const std::string &message) {
 	std::fprintf(stderr, "pt_play: %s\n", message.c_str());
 	return 1;
+}
+
+// --keys' letters: Confirm, Cancel, the pad and Menu.
+std::optional<input::Action> keyAction(char key) {
+	using input::Action;
+	constexpr std::array<std::pair<char, Action>, 7> kKeys{{{'a', Action::Confirm}, {'b', Action::Cancel},
+															 {'u', Action::Up}, {'d', Action::Down},
+															 {'l', Action::Left}, {'r', Action::Right},
+															 {'m', Action::Menu}}};
+	const auto found = std::ranges::find(kKeys, key, &std::pair<char, Action>::first);
+	return found == kKeys.end() ? std::nullopt : std::optional{found->second};
+}
+
+// --keys: `steps` steps with `keysAt`'s presses, the field menus stepped first as in play, printing when 782's
+// phrase screen opens and closes and the save's phrase after.
+using KeysAt = std::vector<std::pair<std::uint64_t, input::Action>>;
+rom::Result<void> stepWithKeys(apps::Game &game, const fs::Tree &tree, const KeysAt &keysAt, std::uint64_t steps) {
+	auto menus = apps::FieldMenus::create(tree);
+	if (!menus) {
+		return std::unexpected(menus.error());
+	}
+	std::vector<std::string> errors;
+	bool open = false;
+	for (std::uint64_t step = 0; step < steps; ++step) {
+		input::Actions pressed;
+		for (const auto &[at, action] : keysAt) {
+			if (at == step) {
+				pressed.set(static_cast<std::size_t>(action));
+			}
+		}
+		if (!apps::stepMenusInPlay(*menus, game, pressed, {}, errors)) {
+			if (auto stepped = game.step({}, input::has(pressed, input::Action::Confirm)); !stepped) {
+				return std::unexpected(stepped.error());
+			}
+		}
+		for (const std::string &e : std::exchange(errors, {})) {
+			std::fprintf(stderr, "pt_play: %s\n", e.c_str());
+		}
+		if (menus->phrase().has_value() != open) {
+			open = !open;
+			std::printf("step %llu: the phrase screen %s\n", static_cast<unsigned long long>(step),
+						open ? "opens" : "closes");
+		}
+	}
+	const auto &phrase = game.phrase().phrase;
+	std::printf("phrase: kind %u, sentence %u, words %u %u; scripts running: %zu\n", phrase[0], phrase[1], phrase[2],
+				phrase[3], game.scripts().contexts.size());
+	return {};
 }
 
 bool writePpm(const std::string &path, const render::Picture &picture) {
@@ -416,6 +467,7 @@ int main(int argc, char **argv) {
 	std::optional<std::size_t> messageLetters;
 	apps::MessageBuffers buffers;
 	bool software = false, touring = false, loadNow = false, talk = false, mute = false;
+	std::vector<std::pair<std::uint64_t, input::Action>> keysAt;  // --keys
 	int speed = 1;
 	std::uint64_t quitAfter = 0, frame = 10;
 	double benchSeconds = 0, pace = 0;
@@ -501,6 +553,20 @@ int main(int argc, char **argv) {
 			quitAfter = std::strtoull(value.c_str(), nullptr, 10);
 		} else if (arg == "--picture") {
 			picture = value;
+		} else if (arg == "--keys") {
+			for (std::size_t at = 0; at < value.size();) {
+				const std::size_t comma = std::min(value.find(',', at), value.size());
+				const std::string key = value.substr(at, comma - at);
+				const std::size_t colon = key.find(':');
+				const auto action = colon == std::string::npos || colon + 2 != key.size()
+										? std::nullopt
+										: keyAction(key[colon + 1]);
+				if (!action) {
+					return fail("--keys takes STEP:KEY,... with KEY one of a b u d l r m");
+				}
+				keysAt.emplace_back(std::strtoull(key.substr(0, colon).c_str(), nullptr, 10), *action);
+				at = comma + 1;
+			}
 		} else if (arg == "--break") {
 			const std::size_t comma = value.find(','), second = value.find(',', comma + 1);
 			if (comma == std::string::npos) {
@@ -772,7 +838,10 @@ int main(int argc, char **argv) {
 	}
 
 	if (!picture.empty()) {
-		for (std::uint64_t step = 0; step < quitAfter; ++step) {
+		if (auto keyed = keysAt.empty() ? rom::Result<void>{} : stepWithKeys(**game, tree, keysAt, quitAfter); !keyed) {
+			return fail(keyed.error().message);
+		}
+		for (std::uint64_t step = 0; keysAt.empty() && step < quitAfter; ++step) {
 			if (auto stepped = talk ? (*game)->step({}, step == 0) : (*game)->step(tour.next((*game)->state())); !stepped) {
 				return fail(stepped.error().message);
 			}

@@ -80,6 +80,7 @@ constexpr std::size_t kLocked = 12, kChoose = 0, kConfirm = 0, kCancel = 1, kLas
 // The quit question: bank 437's entry 8 in the message box, and its YES and NO (entries 9 and 10) in a window 8 tiles
 // wide and 4 high with its frame's top left at (176, 112).
 constexpr std::size_t kQuitLine = 8, kQuitYes = 9, kQuitNo = 10;
+constexpr std::size_t kAnswerLine = 6;  // the answer question's line (A on CONFIRM), in the same window
 constexpr std::uint32_t kQuitColumns = 8;
 constexpr std::array<std::int64_t, 2> kQuitAt{176, 112};
 // Its letters and their shadow are this screen's palette row 11's colours 1 and 2.
@@ -673,8 +674,10 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	inside(list, kWindowRight, kWindowBottom);
 	drawLayer(frame, art.frame, art.frameTiles, art.colors);
 	drawBoxFrame(frame, art.box);
-	const bool asking = view.cursor == PhraseCursor::Quit;
-	writeWindow(frame, art, kMessageWindow, art.lines[asking ? kQuitLine : kChoose], 0, kMessageTextY,
+	const bool asking = view.cursor == PhraseCursor::Question;
+	const PhraseCursor at = asking ? view.asked : view.cursor;  // a question keeps the cursor where it was asked
+	const std::size_t line = !asking ? kChoose : view.question == PhraseQuestion::Answer ? kAnswerLine : kQuitLine;
+	writeWindow(frame, art, kMessageWindow, art.lines[line], 0, kMessageTextY,
 				kMessageWindow.ink, kMessageWindow.shadow);
 	if (asking) {
 		place(frame, yesNoPicture(art.menu, art.font, characters(art.lines[kQuitYes]), characters(art.lines[kQuitNo]),
@@ -696,9 +699,9 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	writeWindow(frame, art, kPhraseWindow, none, 0, 0, kPhraseWindow.ink, kPhraseWindow.shadow);
 	writeSentence(frame, art, view, art.colors);
 	place(out, backdrop);
-	if ((view.cursor == PhraseCursor::Confirm || view.cursor == PhraseCursor::Cancel) && blinkShown(view.clock)) {
-		const auto &at = kPlateCursorAt[view.cursor == PhraseCursor::Confirm ? 0 : 1];
-		drawCellAt(out, art.cells, kPlateCursor, art.spriteTiles, art.spriteColors, at[0], at[1]);
+	if ((at == PhraseCursor::Confirm || at == PhraseCursor::Cancel) && blinkShown(view.clock)) {
+		const auto &plate = kPlateCursorAt[at == PhraseCursor::Confirm ? 0 : 1];
+		drawCellAt(out, art.cells, kPlateCursor, art.spriteTiles, art.spriteColors, plate[0], plate[1]);
 	}
 	if (listing) {
 		const std::vector<std::uint16_t> words = phraseWords(art, view.group, view.locks);
@@ -751,10 +754,11 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 				   kGroupCursorAt[1] + static_cast<std::int32_t>(kGroupRowStep) * row);
 	}
 	place(out, frame);
-	if (choosing || listing || asking || (view.cursor == PhraseCursor::Slot && blinkShown(view.clock))) {
+	const bool slotShown = at == PhraseCursor::Slot && (asking || blinkShown(view.clock));
+	if (choosing || listing || slotShown) {
 		drawCellAt(out, art.cells, kSlotFrame, art.spriteTiles, art.spriteColors, kSlotFrameAt[0], kSlotFrameAt[1]);
 	}
-	if ((view.cursor == PhraseCursor::Slot || asking) && view.clock >= 0) {
+	if (at == PhraseCursor::Slot && view.clock >= 0) {
 		const std::int32_t step = arrowStep(view.arrows);
 		drawCellAt(out, art.cells, kLeftArrow, art.spriteTiles, art.spriteColors, kArrowAt[0][0] - step,
 				   kArrowAt[0][1]);

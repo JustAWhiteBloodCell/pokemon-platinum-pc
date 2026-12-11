@@ -113,8 +113,14 @@ void inputCases() {
 		PT_CHECK(play(s, {Action::Down, Action::Down, Action::Down, Action::Down, Action::Down, Action::Down},
 					  choices) == moves(5));
 		PT_CHECK(s.view.word == 10 && s.view.top == 1);
-		// A puts the word in the slot and goes back to the phrase; CONFIRM ends with it.
+		// A puts the word in the slot and goes back to the phrase; A on CONFIRM asks, on YES, and A ends with it.
 		PT_CHECK(play(s, {Action::Confirm, Action::Down, Action::Confirm}, choices) == moves(3));
+		PT_CHECK(s.view.cursor == apps::PhraseCursor::Question && s.view.question == apps::PhraseQuestion::Answer);
+		PT_CHECK(s.view.quit == 0 && s.end == apps::PhraseEnd::Open);
+		// NO goes back to CONFIRM; asked again, YES ends with the phrase.
+		PT_CHECK(play(s, {Action::Down, Action::Confirm}, choices) == moves(2) &&
+				 s.view.cursor == apps::PhraseCursor::Confirm);
+		PT_CHECK(play(s, {Action::Confirm, Action::Confirm}, choices) == moves(2));
 		PT_CHECK(s.view.words[0] == 10 && s.end == apps::PhraseEnd::Confirmed);
 	}
 	{
@@ -128,7 +134,7 @@ void inputCases() {
 		PT_CHECK(play(s, {Action::Menu}, choices) == mode && s.view.abc);
 		PT_CHECK(play(s, {Action::Menu}, choices) == mode && !s.view.abc);
 		// B asks first, on NO; Up to YES and A leaves.
-		PT_CHECK(play(s, {Action::Cancel}, choices) == moves(1) && s.view.cursor == apps::PhraseCursor::Quit);
+		PT_CHECK(play(s, {Action::Cancel}, choices) == moves(1) && s.view.cursor == apps::PhraseCursor::Question);
 		PT_CHECK(s.view.quit == 1 && s.end == apps::PhraseEnd::Open);
 		PT_CHECK(play(s, {Action::Up, Action::Confirm}, choices) == moves(2) && s.end == apps::PhraseEnd::Quit);
 	}
@@ -231,6 +237,11 @@ void playersRom() {
 		{"greetings-all", {Action::Confirm, Action::Down, Action::Down, Action::Right, Action::Confirm}},
 		{"trendy-one", {Action::Confirm, Action::Down, Action::Down, Action::Down, Action::Right, Action::Confirm}},
 		{"quit-question", {Action::Cancel}},
+		{"confirm-a", {Action::Down, Action::Confirm}},
+		{"confirm-no", {Action::Down, Action::Confirm, Action::Down, Action::Confirm}},
+		{"confirm-b", {Action::Down, Action::Cancel}},
+		{"cancel-a", {Action::Down, Action::Right, Action::Confirm}},
+		{"confirm-b-no", {Action::Down, Action::Cancel, Action::Confirm}},
 		{"quit-no", {Action::Cancel, Action::Confirm}},
 		{"quit-back", {Action::Cancel, Action::Cancel}},
 		{"abc-mode", {Action::Menu}},

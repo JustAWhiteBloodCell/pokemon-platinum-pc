@@ -2541,9 +2541,9 @@ void phraseServed(const rom::Image &image, const apps::PlayOptions &base) {
 	if (const auto quit = served({Action::Cancel, Action::Up, Action::Confirm})) {
 		PT_CHECK(quit->second == 0 && quit->first.phrase == s.phrase && quit->first.greetingsUnlocked == 0x3F);
 	}
-	// STATUS's third word in the first slot, then CONFIRM.
+	// STATUS's third word in the first slot, then CONFIRM and YES to its question.
 	if (const auto kept = served({Action::Confirm, Action::Down, Action::Right, Action::Confirm, Action::Down,
-								  Action::Confirm, Action::Down, Action::Confirm})) {
+								  Action::Confirm, Action::Down, Action::Confirm, Action::Confirm})) {
 		PT_CHECK(kept->second == 1 && kept->first.phrase[2] == kThirdStatus);
 		PT_CHECK(kept->first.phrase[3] == apps::kNoPhraseWord && kept->first.trendyUnlocked == 1);
 	}

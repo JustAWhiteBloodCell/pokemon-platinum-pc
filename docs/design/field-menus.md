@@ -181,6 +181,11 @@ case or in probes of the same start (presses at chosen gaps), `confirmed`:
   cursor's 6 x 12 cell row 11's colour 15. The arrows go on stepping and the slot's frame stays. A on NO and B go
   back to the phrase ("quit-no", "quit-back"); A on YES leaves the phrase as it was (not pressed in a case: the
   field follows).
+- On CONFIRM or CANCEL, B and A on CANCEL ask the same question ("confirm-b", "cancel-a"); A on CONFIRM asks in its
+  place bank 437 entry 6, the cursor on YES ("confirm-a"). The slot's frame and arrows go and the plate's frame
+  stays. A on NO goes back to the plate, its frame's blink started again ("confirm-no", "confirm-b-no"); A on YES
+  ends the screen, with the phrase or without it (script_phrase_screen.py's two A's on CONFIRM give 1). B on the
+  answer question is not pressed (a `guess`: as NO).
 - On the groups the arrows move over the 3 x 4 grid, and Down from the last row reaches the groups' CANCEL, framed by
   cell 11 centred at (132, 150) ("groups-cancel"). A on a group not open plays 0x5F2 and stays; on an open one it
   opens its list with the cursor on the first word.
@@ -199,7 +204,7 @@ case or in probes of the same start (presses at chosen gaps), `confirmed`:
   lists opened 30 frames apart their steps fell on the same frames, the first 9 short of a multiple of 20 after the
   screen opens. The game's picture after a frame shows the sprites of the frame before.
 - `phrase_screen_test` steps the screen through each case's presses from its opening and draws it at the case's
-  frame; menu_phrase.py finds every pixel of both screens equal in all twenty-four cases
+  frame; menu_phrase.py finds every pixel of both screens equal in all twenty-nine cases
   (two cases set section 34 first, the test giving each its `PhraseLocks`).
 - The mode buttons (touched on the DS) take `menu` on the phrase ([controls.md](controls.md)).
 
@@ -212,8 +217,10 @@ save's phrase (section 10 + 0x754: the kind, 4 for 782, the sentence and two wor
 `Save::phrase`) and the locks of section 34 (`Save::greetingsUnlocked`, `trendyUnlocked`), event flag 0x964 and the
 species seen, step it with the field's keys and show its top screen. CONFIRM writes 1 to 782's variable and keeps the
 words with kind 4; quitting leaves both. The phrase and section 34 are in the game's state and written back on
-saving (`play_test`'s `phraseServed`). The game takes a second A after CONFIRM (script-commands/700-799.md, Command 782,
-whose last sentence still says play closes 782 at once); the engine ends on the first (O162).
+saving (`play_test`'s `phraseServed`). From 782's one script, zone 28's person 12 at (12, 13), `pt_play --zone 28
+--at 12,14 --facing up --talk --keys ... --picture OUT` (keys A every 40 steps) opens the screen at step 417; a
+STATUS word, CONFIRM and YES close it with kind 4 and the word kept, and the script goes on with its message for 1,
+while B, Up and A (YES to the quit question) close it with the phrase unchanged and the script's other message.
 
 `tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in its cases (named above and in the script)
 and compares each with the engine's pictures in DIR where they are there. What
@@ -225,7 +232,8 @@ it showed (`confirmed` for those runs, from the screens, the sounds 0x02005748 s
   sprites. A on a group still shown as ??? starts sound 0x5F2 and nothing else.
 - Each cursor move starts sound 0x5DC; touching a mode's button starts 0x5E4, swaps the two buttons' colours and,
   for ABC MODE, puts the letters A to Z in place of the groups.
-- B asks the quit question in the message box, with a Yes and No menu at the right.
+- B asks the quit question in the message box, with a Yes and No menu at the right; A on CONFIRM asks whether the
+  phrase is the answer, the same way.
 - The GROUP MODE and ABC MODE buttons are not sprites (the bottom screen shows none outside a list): a layer, likely
   from the eight small screens, members 12 to 19 (a `guess`).
 - The lists need more than 20 frames to open: a key 20 frames after A is lost.

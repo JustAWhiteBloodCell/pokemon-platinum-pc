@@ -83,8 +83,11 @@ inline constexpr std::size_t kPhraseWords = 2;
 // Where the cursor stands: while the phrase is chosen, on a word's slot or on CONFIRM or CANCEL; or, a slot chosen,
 // on one of the groups (PhraseView::group, kPhraseGroups for the groups' CANCEL); or, a group chosen, on one of its
 // words (PhraseView::word, in phraseWords' order, the list's first shown row PhraseView::top).
-// Quit: B on the phrase asks whether to leave without doing anything, YES or NO (PhraseView::quit).
-enum class PhraseCursor : std::uint8_t { Slot, Confirm, Cancel, Group, Word, Quit };
+// Question: a YES or NO question over the phrase (PhraseView::question, its cursor PhraseView::quit), asked from the
+// slot or a button (PhraseView::asked).
+enum class PhraseCursor : std::uint8_t { Slot, Confirm, Cancel, Group, Word, Question };
+// The questions: whether to quit (B, or A on CANCEL), or whether the phrase is the answer (A on CONFIRM).
+enum class PhraseQuestion : std::uint8_t { Quit, Answer };
 
 struct PhraseView {
 	PhraseCursor cursor = PhraseCursor::Slot;
@@ -96,6 +99,8 @@ struct PhraseView {
 	bool blended = false;   // the groups seen again after a list: blended over the layers below
 	bool abc = false;       // ABC MODE: the letters' page in place of the groups
 	std::uint8_t quit = 1;  // the question's cursor: 0 YES, 1 NO
+	PhraseQuestion question = PhraseQuestion::Quit;
+	PhraseCursor asked = PhraseCursor::Slot;  // where the question was asked from, and NO goes back to
 	std::uint16_t sentence = 0;
 	std::array<std::uint16_t, kPhraseWords> words{kNoWord, kNoWord};
 	std::array<bool, kPhraseGroups> groups{};
