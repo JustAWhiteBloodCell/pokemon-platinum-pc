@@ -127,8 +127,15 @@ variable there changes the branch the script takes).
 | below 0x4000 | not a variable: the lookup gives nothing |
 | 0x4000-0x411F | one of 288 saved variables, 2 bytes each in the save data; a higher id calls what is likely an assertion |
 | 0x8000-0x800D | one of 14 temporaries, fields of the running scripts' shared environment (ids map to its fields 41-54) |
+| 0x800E and up | not a variable: the lookup checks the end of the temporaries and gives nothing |
 
-A second helper (0x0203F150) gives a variable's value, or for an operand below 0x4000 the operand itself.
+A second helper (0x0203F150) gives a variable's value, or, where the lookup gives nothing, the operand itself: below
+0x4000 and from 0x800E on (`confirmed` by `tools/harness/script_plain_values.py`: the cry of 0x800E, 0x9000, 0xC000
+and 0xFFFE gave those numbers, 0x800D its value, and 1 added to by 0x800E and 0xFFFE gave 0x800F and 0xFFFF; 148 took
+0xFFFB-0xFFFE as negative counts, Command 148). Every command that takes a value uses this helper, by the explainer's
+reading (`likely`). Saved ids past 0x411F read past the block (the explainer's reading); the engine refuses them. A
+command that writes a variable has no such test: ids below 0x4000 or from 0x800E write to address 0 (`guess`), and
+the engine refuses them.
 
 **Flags** are bits, flag *n* at bit *n* mod 8 of byte *n* / 8, low bit first. Flag 0 is no flag: it reads clear and
 setting it does nothing. 1-2911 live in 364 bytes right after the 288 saved variables, in the same block (a higher id
@@ -2520,7 +2527,7 @@ capsules). A seal S (1-80) and a count N, both values; N is signed. N below 0 ta
 or more gives N unless the seal's count with those placed on the ball capsules would pass 99: 97 and five gives of 1
 gave 99; 97 and one of 3 stayed 97 (refused whole); 96 with two placed on capsules and five of 1 gave 97. S through a
 variable (0x8004 at 5) gave 2 of seal 5. The script is told nothing and goes on in its own frame. A count such as
-0xFFFE names no variable and is taken as the number (O174). File 1085 entry 1 gives five of a seal through 0x8007.
+0xFFFE names no variable and is the number (Variables and flags). File 1085 entry 1 gives five of a seal through 0x8007.
 The engine checks against `Input::sealCase` and the changes still waiting in `ScriptState::seals`, which play applies
 to the shops' holdings after each step.
 

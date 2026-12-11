@@ -134,12 +134,11 @@ Result<Flow> onGiveSeals(Machine &m) {
 	if (!seal) {
 		return std::unexpected(seal.error());
 	}
-	// A negative count such as 0xFFFE names no variable, and the game takes it as the number itself (O174).
-	auto count = m.u16();
-	if (!count) {
-		return std::unexpected(count.error());
+	// A negative count such as 0xFFFE names no variable and is the number itself.
+	auto raw = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!raw) {
+		return std::unexpected(raw.error());
 	}
-	const auto raw = variable(m.state(), *count).value_or(*count);
 	const auto &sealCase = m.input().sealCase;
 	if (!sealCase) {
 		return fail("148 asks for the seal case, and no save is given here");
@@ -147,7 +146,7 @@ Result<Flow> onGiveSeals(Machine &m) {
 	if (*seal == 0 || *seal > kSealKinds) {
 		return fail(std::format("148: seal {}", *seal));
 	}
-	const auto n = static_cast<std::int16_t>(raw);
+	const auto n = static_cast<std::int16_t>(*raw);
 	int waiting = 0;
 	for (const SealChange &c : m.state().seals) {
 		waiting += c.seal == *seal ? c.n : 0;

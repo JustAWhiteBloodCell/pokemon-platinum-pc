@@ -187,7 +187,9 @@ Result<void> setVariable(ScriptState &s, std::uint16_t id, std::uint16_t value) 
 }
 
 Result<std::uint16_t> value(const ScriptState &s, std::uint16_t operand) {
-	if (operand < kFirstSaved) {
+	// Past the temporaries the game's lookup finds no variable and the operand is the number itself
+	// (game-scripts.md, Values).
+	if (operand < kFirstSaved || operand >= kFirstTemporary + kTemporaryCount) {
 		return operand;
 	}
 	return variable(s, operand);

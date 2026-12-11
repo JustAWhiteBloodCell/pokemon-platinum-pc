@@ -15,7 +15,9 @@ void variablesAndFlags() {
 	PT_CHECK(!script::setVariable(s, 0x3FFF, 1));
 	PT_CHECK(script::variable(s, 0x4000) == 7 && script::variable(s, 0x800D) == 9);
 	PT_CHECK(script::value(s, 0x3FFF) == 0x3FFF && script::value(s, 0x411F) == 8);
-	PT_CHECK(!script::value(s, 0x7000));
+	PT_CHECK(!script::value(s, 0x7000) && !script::value(s, 0x4120));
+	// Past the temporaries an operand is the number itself (tools/harness/script_plain_values.py).
+	PT_CHECK(script::value(s, 0x800E) == 0x800E && script::value(s, 0xFFFE) == 0xFFFE);
 
 	PT_CHECK(script::setFlag(s, 0, true));
 	PT_CHECK(script::flag(s, 0) == false);

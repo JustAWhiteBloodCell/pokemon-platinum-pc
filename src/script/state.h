@@ -1205,7 +1205,8 @@ void tradeFrame(ScriptState &s);
 // A variable by id (`kFirstSaved` and `kFirstTemporary` on); any other id is an error.
 Result<std::uint16_t> variable(const ScriptState &s, std::uint16_t id);
 Result<void> setVariable(ScriptState &s, std::uint16_t id, std::uint16_t value);
-// An operand that may name a variable: below `kFirstSaved` it is the number itself.
+// An operand that may name a variable: below `kFirstSaved`, and from the end of the temporaries on, it is the number
+// itself; saved variables past `savedCount` are an error.
 Result<std::uint16_t> value(const ScriptState &s, std::uint16_t operand);
 
 // A flag by id (below `savedFlagCount` saved, `kFirstTemporaryFlag` on temporary). Flag 0 reads clear and setting it does nothing, as in the
