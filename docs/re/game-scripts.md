@@ -1607,8 +1607,10 @@ variables only (a variable works in their place). Record id n is the u16 at sect
   clears bit A + 4B of section 23 + 0x1618.
 - 721 A, with A 0-2, zeroes record 0x23 + 12A, the Battle Hall's last streak, and clears bit A of section 23 + 0x161C.
 - Neither changes any other byte of the blocks, and the script goes on in the same frame.
-- With A 3 neither reached the cry in 60 frames, with the section at 0xFF, 0 or 1 (not explained; the explainer read
-  a branch for A 3 that clears records 0x66 or 0x68, or 0x6A, and a fourth streak record, `likely`).
+- With A 3 neither reached the cry in 60 frames, with the section at 0xFF, 0 or 1. The explainer's reading
+  (`likely`, not run): A 3 clears records of id 100 or more (0x66 or 0x68, 0x6A, and one from 0x72-0x7B), whose
+  routine calls an address that holds that routine only while a Battle Frontier overlay is loaded; on the field it
+  lands in another routine's exit and the game goes astray, before section 23 is read.
 That the bits mark a challenge under way is the explainer's reading (`likely`; records-screen.md). Their uses are
 file 376 entry 2 (709, A and B in 0x40B8 and 0x40B9) and file 377 entry 2 (721, A in 0x40BB), each after a save and
 a message. The engine keeps what they clear in `ScriptState::frontierClears` (a bit per record id below 0x64, and the
