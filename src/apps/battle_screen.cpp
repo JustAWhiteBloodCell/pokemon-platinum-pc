@@ -267,7 +267,9 @@ FighterLooks fighterLooks(const Battler &battler, const sim::battle::Data &data,
 		if (move != 0 && move < data.moves.size()) {
 			looks.moveTypes[k] = data.moves[move].type;
 			looks.maxPp[k] = data.moves[move].pp;
-			looks.batonPass[k] = data.moves[move].effect == static_cast<std::uint16_t>(sim::battle::Effect::BatonPass);
+			const auto effect = static_cast<sim::battle::Effect>(data.moves[move].effect);
+			using sim::battle::Effect;
+			looks.sendsBack[k] = effect == Effect::BatonPass || effect == Effect::UTurn;
 		}
 	}
 	looks.female = isFemale(battler, data);
@@ -282,7 +284,7 @@ FighterLooks fighterLooks(const Battler &battler, const sim::battle::Data &data,
 void BattleScreen::look(const FighterLooks &looks) {
 	moveTypes = looks.moveTypes;
 	maxPp = looks.maxPp;
-	batonPass = looks.batonPass;
+	sendsBack = looks.sendsBack;
 	female[0] = looks.female;
 	growth = looks.growth;
 	exp = shown.battlers[0].experience;
@@ -445,10 +447,11 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 			} else {
 				const Battler &self = screen.shown.battlers[0];
 				if (self.moves[screen.move] != 0 && self.pp[screen.move] > 0) {
-					// Baton Pass with a member able to come in: the members open to pick it first.
+					// Baton Pass or U-turn with a member able to come in: the members open to pick it first
+					// (battle-moves.md, U-turn: the game asks after the hit; the pick makes no draw).
 					const auto benched = [&](std::size_t k) { return k != screen.fighting && screen.party[k].hp > 0; };
 					const std::size_t count = std::min<std::size_t>(screen.party.size(), 6);
-					if (screen.batonPass[screen.move & 3] &&
+					if (screen.sendsBack[screen.move & 3] &&
 						std::ranges::any_of(std::views::iota(std::size_t{0}, count), benched)) {
 						screen.menu = BattleMenu::Members;
 						screen.member = screen.fighting;

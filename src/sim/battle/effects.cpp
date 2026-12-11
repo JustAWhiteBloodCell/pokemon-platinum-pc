@@ -2787,8 +2787,8 @@ Result<void> playRoar(Context &c) {
 	return {};
 }
 
-// Which of the bench Baton Pass brings in: the trainer's pick as after a faint (no draw), or the member of
-// the party place the player chose with the move.
+// Which of the bench Baton Pass or U-turn brings in: the trainer's pick as after a faint (no draw), or the
+// member of the party place the player chose with the move.
 Result<std::size_t> passedTo(Context &c, const Bench &bench) {
 	BattleState &s = c.state;
 	const std::span<const Battler> members(bench.member.data(), bench.count);
@@ -2799,7 +2799,7 @@ Result<std::size_t> passedTo(Context &c, const Bench &bench) {
 	const auto places = std::span(bench.place).first(bench.count);
 	const auto at = c.choice.passTo ? std::ranges::find(places, *c.choice.passTo) : places.end();
 	if (at == places.end() || members[static_cast<std::size_t>(at - places.begin())].hp == 0) {
-		return fail("battle: the player's Baton Pass needs a member able to fight chosen to come in");
+		return fail("battle: the player's Baton Pass or U-turn needs a member able to fight chosen");
 	}
 	return static_cast<std::size_t>(at - places.begin());
 }
@@ -2845,8 +2845,8 @@ Result<void> playBatonPass(Context &c) {
 
 // U-turn (battle-moves.md, U-turn): a hit with no chance draw; then, with the user and its target standing
 // and a member of the user's side able to fight, the user goes back and the member its trainer picks as
-// after a faint comes in, with no pass of its own. The player's, one that knocks its target out
-// with a member to send, and one in a double battle are refused.
+// after a faint comes in, or the member the player chose with the move, with no pass of its own. One that
+// knocks its target out with a member to send, and one in a double battle, are refused.
 Result<void> playUTurn(Context &c) {
 	BattleState &s = c.state;
 	if (s.count == kDoubleCount || s.multi) {
@@ -2871,9 +2871,6 @@ Result<void> playUTurn(Context &c) {
 	if (s.battlers[target].hp == 0) {
 		return fail("battle: U-turn knocking its target out with a member to send is not measured");
 	}
-	if (c.who == 0) {
-		return fail("battle: the player's U-turn with a member to send is not played");
-	}
 	if (s.rocks[c.who]) {
 		return fail("battle: U-turn onto Stealth Rock is not measured");
 	}
@@ -2882,7 +2879,7 @@ Result<void> playUTurn(Context &c) {
 		return std::unexpected(picked.error());
 	}
 	swapIn(s, c.who, *picked);
-	c.turn.forcedIn = bench.out;
+	(c.who == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
 	pass(s);
 	return {};
 }

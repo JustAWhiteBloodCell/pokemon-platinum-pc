@@ -93,7 +93,7 @@ enum class BattleMenu : std::uint8_t { None, Commands, Moves, Members, Pockets, 
 struct FighterLooks {
 	std::array<std::uint8_t, 4> moveTypes{};
 	std::array<std::uint8_t, 4> maxPp{};
-	std::array<bool, 4> batonPass{};  // the move's effect is Baton Pass's: the members open to pick who comes in
+	std::array<bool, 4> sendsBack{};  // Baton Pass or U-turn: the members open to pick who comes in
 	std::optional<bool> female;
 	std::optional<formats::ExperienceTable> growth;
 	bool traded = false;  // its original trainer is not the player: the boosted experience line
@@ -126,7 +126,7 @@ struct BattleScreen {
 	// From the ROM's data: the player's moves' types and full PP, each side's gender (none: genderless).
 	std::array<std::uint8_t, 4> moveTypes{};
 	std::array<std::uint8_t, 4> maxPp{};
-	std::array<bool, 4> batonPass{};
+	std::array<bool, 4> sendsBack{};
 	std::array<std::optional<bool>, 2> female{};
 	// The player's: the experience drawn, and the totals of its growth rate by level (none: no EXP bar).
 	std::uint32_t exp = 0;

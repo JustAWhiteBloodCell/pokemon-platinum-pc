@@ -377,6 +377,14 @@ CASES.update({
 	                                       ("two1-", 0x01, 0x6BE00000, ((19, (33,)), (390, (369, 33)))),
 	                                       ("two3-", 0x03, 0x6BF00000, ((19, (33,)), (390, (369, 33)))))
 	   for k in range(4)},
+	# The player's U-turn with its second member, a Chimchar with Tackle, picked on the party screen as after
+	# Baton Pass, against the trainer's lead at 200 HP with Tackle and Leer, under flags 0 and 0x03.
+	**{f"uturn-mine{flags}-{k}": Case(TRAINER, (0x6DA00000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                                  None, 5,
+	                                  {(0, 0x0C): u16(369), (0, 0x2C): bytes([20]), (1, HP): u16(200),
+	                                   (1, MAX_HP): u16(200)},
+	                                  switch="baton", player_hp=(200, 200), mine=((390, (33,)),), flags=flags)
+	   for flags in (0, 3) for k in range(6)},
 	# Roost (355, effect 214): the player's, at 100 of 200 HP, Flying alone or Fire and Flying, against the wild
 	# Starly's Earthquake (89), which a Flying type takes nothing from, and Lick (122), a Ghost move a Normal type
 	# takes nothing from; the player moves first. The trainer's Roost at 100 of 200 HP beside Tackle, under flags

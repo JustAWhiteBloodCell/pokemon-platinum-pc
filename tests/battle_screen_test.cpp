@@ -410,7 +410,7 @@ void batonPassPicks() {
 	(void)runBeats(s, pacing);
 	s.party = {start.battlers[0], start.battlers[0], start.battlers[0]};
 	s.party[1].hp = 0;
-	s.batonPass[1] = true;
+	s.sendsBack[1] = true;
 	s.shown.battlers[0].moves[1] = 226;
 	s.shown.battlers[0].pp[1] = 5;
 	const auto pick = [&](std::initializer_list<Action> keys) { return apps::stepBattleScreen(s, press(keys), pacing); };
@@ -436,7 +436,12 @@ void batonPassPicks() {
 		d.moves[1].effect = static_cast<std::uint16_t>(sim::battle::Effect::BatonPass);
 	}
 	const apps::FighterLooks looks = apps::fighterLooks(passer, d, false);
-	PT_CHECK(looks.batonPass[3] && !looks.batonPass[0]);
+	PT_CHECK(looks.sendsBack[3] && !looks.sendsBack[0]);
+	// U-turn too (battle-moves.md, U-turn).
+	if (d.moves.size() > 1) {
+		d.moves[1].effect = static_cast<std::uint16_t>(sim::battle::Effect::UTurn);
+	}
+	PT_CHECK(apps::fighterLooks(passer, d, false).sendsBack[3]);
 }
 
 // The members' menu, a switch's beats and the fighter drawn after it; and the menu that stays after a faint.
@@ -902,7 +907,7 @@ void batonPassBattle(const rom::Image &image, const fs::Tree &tree) {
 		}
 		passed = passed || (g.wild().battle && g.wild().fighting == 1);
 		if (play->screen() && passed) {
-			PT_CHECK(play->screen()->batonPass[0] == false && play->screen()->maxPp[0] == 35);
+			PT_CHECK(play->screen()->sendsBack[0] == false && play->screen()->maxPp[0] == 35);
 		}
 	}
 	std::printf("battle_screen_test: Baton Pass: picked %d, passed %d, fighting %u, outcome %d\n", picked, passed,
