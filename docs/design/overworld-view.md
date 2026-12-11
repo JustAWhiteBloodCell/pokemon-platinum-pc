@@ -66,8 +66,7 @@ after the 572 and 0x5F1 250 frames after it (`ScriptState::sounds`), as measured
 18, 105, 114, 142, 463 and 516, all with set 4, both animations give the same sounds and wait as above. The Battle
 Tower's zone 327 uses set 3: 0x5F1 starts 188 frames after the 572, the script goes on at 254, and the prop's last
 change is 191 frames after it, against 253 in zone 105. That is one round of 62 frames less, so the set is the number
-of rounds, and play goes round the poses as many times as the set. The script's wait and 0x5F1 for set 3 are not yet
-the engine's (O114).
+of rounds, and play goes round the poses as many times as the set; the script's wait and 0x5F1 follow the set too.
 
 ### The Sunyshore Gym's walkways
 
