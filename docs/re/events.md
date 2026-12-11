@@ -83,7 +83,8 @@ Word 6 is always a warp of the target zone (`confirmed`). Guess: target 0xFFF go
 | 12 | 2 | Value (0-12) |
 | 14 | 2 | A saved variable, 0x4000-0x7FFF ([variables](game-scripts.md#variables)) |
 
-Guess: stepping into the area runs the script while the variable equals the value.
+A walk that ends on a tile of the area runs the script while the variable equals the value (`confirmed` by
+`tools/harness/field_trigger.py`; [field-movement.md](field-movement.md#step-triggers), Step triggers).
 
 ## Scripts
 
