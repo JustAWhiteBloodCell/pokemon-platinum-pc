@@ -1158,7 +1158,8 @@ void sweetScent(const rom::Image &image) {
 
 // The Great Marsh's battle in play (O123), on Route 201's grass with the Marsh's flag set: the step's battle is the
 // Marsh's with the visit's balls, each ball thrown comes back to the visit, and a catch counts in its record byte 7.
-void marshBattle(const rom::Image &image) {
+// With 2 balls the second catches, and with none left 8802 starts (field_marsh_end.py).
+void marshBattle(const rom::Image &image, std::uint16_t balls) {
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 342;
@@ -1177,7 +1178,7 @@ void marshBattle(const rom::Image &image) {
 	lead.pp = {35, 40, 0, 0};
 	options.party = {lead};
 	PT_CHECK(script::setFlag(options.scripts, script::kMarshFlag, true));
-	options.scripts.marsh.balls = script::kMarshBalls;
+	options.scripts.marsh.balls = balls;
 	auto made = apps::Game::create(image, options);
 	PT_CHECK(made.has_value());
 	if (!made)
@@ -1186,18 +1187,18 @@ void marshBattle(const rom::Image &image) {
 	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
 	for (int frames = 0; frames < 60 && !g.battle(); ++frames)
 		PT_CHECK(g.step({.dx = 1}));
-	PT_CHECK(g.battle() && g.battle()->marsh && g.battle()->balls == script::kMarshBalls);
+	PT_CHECK(g.battle() && g.battle()->marsh && g.battle()->balls == balls);
 	int thrown = 0;
-	for (; thrown < script::kMarshBalls && g.battle(); ++thrown) {
+	for (; thrown < balls && g.battle(); ++thrown) {
 		auto t = g.choose({.kind = sim::wild::Choice::Kind::Ball});
 		PT_CHECK(t && t->marsh && g.scripts().marsh.balls == t->marsh->balls);
 		if (!t)
 			return;
 	}
-	PT_CHECK(!g.battle() && g.scripts().marsh.balls == script::kMarshBalls - thrown);
-	const bool caught = g.wild().last == sim::wild::Outcome::Caught;
-	PT_CHECK(g.scripts().marsh.record[script::kMarshCatches] == (caught ? 1 : 0));
-	std::printf("play_test: the Marsh's battle: %d ball(s), %s\n", thrown, caught ? "caught" : "not caught");
+	PT_CHECK(thrown == 2 && !g.battle() && g.scripts().marsh.balls == balls - thrown);
+	PT_CHECK(g.wild().last == sim::wild::Outcome::Caught && g.scripts().marsh.record[script::kMarshCatches] == 1);
+	const bool ending = g.scripts().marsh.balls == 0;
+	PT_CHECK(!ending || (g.scripts().number == apps::kMarshNoBallsScript && !g.scripts().contexts.empty()));
 }
 
 void grassToBattle(const rom::Image &image) {
@@ -2452,7 +2453,8 @@ void playersRom() {
 	};
 	const auto one = walk(), two = walk();
 	PT_CHECK(one && two && *one == *two);
-	marshBattle(*image);
+	marshBattle(*image, script::kMarshBalls);
+	marshBattle(*image, 2);
 	grassToBattle(*image);
 	sweetScent(*image);
 	doublesThrough(*image);

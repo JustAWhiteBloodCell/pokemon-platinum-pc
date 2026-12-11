@@ -155,6 +155,9 @@ inline constexpr std::uint16_t kWalkwayStepFrames = 2, kWalkwayStepsPerQuarter =
 // A Great Marsh visit's end by steps or balls (game-scripts.md, Commands 514 and 795): kMarshTimeUpScript once a step
 // brings the steps to kMarshStepLimit, kMarshNoBallsScript for a step taken with no balls left.
 inline constexpr std::uint16_t kMarshStepLimit = 500, kMarshTimeUpScript = 8801, kMarshNoBallsScript = 8802;
+// A Marsh battle that ends with no balls left starts kMarshNoBallsScript after a catch, kMarshOutOfBallsScript
+// otherwise (Game::choose).
+inline constexpr std::uint16_t kMarshOutOfBallsScript = 8809;
 // A step that ended on a tile while flag kMarshFlag is set: with balls left, the steps gain one. Gives the script that
 // ends the visit, if this step ends it.
 [[nodiscard]] rom::Result<std::optional<std::uint16_t>> marshStep(script::ScriptState &scripts);

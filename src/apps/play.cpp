@@ -1638,9 +1638,21 @@ rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {
 	if (turn->marsh) {
 		scripts_.marsh.balls = turn->marsh->balls;
 	}
-	if (marsh && !wild_.battle && wild_.last == sim::wild::Outcome::Caught) {
+	if (!marsh || wild_.battle) {
+		return turn;
+	}
+	const bool caught = wild_.last == sim::wild::Outcome::Caught;
+	if (caught) {
 		std::uint8_t &catches = scripts_.marsh.record[script::kMarshCatches];
 		catches = static_cast<std::uint8_t>(std::min(catches + 1, 0xFF));
+	}
+	// With no balls left the visit ends: 8802 after a catch, 8809 otherwise (field-movement.md, Great Marsh steps).
+	if (scripts_.marsh.balls == 0) {
+		const std::uint16_t ending = caught ? kMarshNoBallsScript : kMarshOutOfBallsScript;
+		if (auto started = script::start(scripts_, files_, formats::resolveScript(ending, 0, 0)); !started) {
+			return std::unexpected(Error{"the Great Marsh's end: " + started.error().message});
+		}
+		scripts_.number = ending;
 	}
 	return turn;
 }

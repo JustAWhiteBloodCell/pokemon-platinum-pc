@@ -407,12 +407,18 @@ nothing; set, 5, 498, 499 and 600 steps become 6, 499, 500 and 601 on frame 24, 
 at 500 and 601; 0 balls, the steps kept and 8802 started; the upper screen shows each script's message. Where to look
 came from the explainer, `likely` from its reading, not run: the count is part of the game's after-step chain, which does
 not reach it when an earlier event of the step fires or the player's state bit 0 is set (`guess`: forced and sliding
-moves); after a Marsh battle, a result of 4 starts 8802 and any other 8809 (O123). `guess`: the order against the
+moves). `guess`: the order against the
 repel's step and the encounter.
+
+After a Marsh battle that leaves no balls, 8802 starts if the Pokémon was caught and 8809 if not; with balls left
+nothing starts. `confirmed` by `tools/harness/field_marsh_end.py` from battle_marsh.py's state: the last ball's catch
+started 8802 and its miss 8809, a catch with one ball left started nothing (the explainer's reading: the battle's end
+task tests the balls, then the battle's result word, 4 for a catch).
 
 In play (O123): while flag 0x967 is set a step's battle starts with `sim::wild::beginMarsh` and the visit's balls; its
 menu is BALL, BAIT, MUD and RUN (the battle bank's entries 931, 932, 933 and 936; their places in the menu `likely`);
-each turn's balls left go back to `ScriptState::marsh.balls`, and a catch adds one to the record's byte 7. Run by
+each turn's balls left go back to `ScriptState::marsh.balls`, a catch adds one to the record's byte 7, and a battle that
+leaves no balls starts 8802 or 8809 as above. Run by
 `tests/play_test.cpp` (`marshBattle`) on Route 201's grass, not against the game.
 
 ## Level scripts
