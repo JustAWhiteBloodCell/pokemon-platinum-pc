@@ -174,7 +174,7 @@ Result<Flow> onReadFrontierByte(Machine &m) {
 	}
 	const auto byte = m.input().frontierByte;
 	if (!byte) {
-		return fail("484 needs the byte at save section 23 + 0xBDB (O168)");
+		return fail("484 needs the byte at save section 23 + 0xBDB ");
 	}
 	if (auto set = setVariable(m.state(), *out, *byte); !set) {
 		return std::unexpected(set.error());
@@ -268,7 +268,7 @@ Result<Flow> onRankTowerStreak(Machine &m) {
 	}
 	const auto best = m.input().towerBest, marks = m.input().frontierMarks;
 	if (!best || !marks) {
-		return fail("480 needs save section 23's u16 at + 0 and + 0x95C (O170)");
+		return fail("480 needs save section 23's u16 at + 0 and + 0x95C");
 	}
 	if (auto set = setVariable(m.state(), *out, towerTier(*best, *marks)); !set) {
 		return std::unexpected(set.error());

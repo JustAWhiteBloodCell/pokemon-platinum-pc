@@ -225,6 +225,9 @@ struct SoundLengths {
 // Sets the bag's answers for 123-126 and 128 (game-scripts.md, Commands 123 and 124, 125 and 126, 127 and 128),
 // with the changes still pending made first. `bag` and `pockets` must outlive `input`'s use.
 void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std::uint8_t> pockets);
+// What 480 and 484 read of save section 23 (script::Input::towerBest, frontierMarks and frontierByte): `save`'s, or a
+// new game's zeros where there is none (game-scripts.md, Commands 480 and 484). 709 and 721 never clear record 0.
+void giveFrontier(script::Input &input, const formats::Save *save);
 
 // The inverse of a column-major 4x4 matrix, by elimination; none if it has none.
 [[nodiscard]] std::optional<render::Matrix> inverse(const render::Matrix &m);
@@ -374,11 +377,8 @@ public:
 	// The player's name, as the save or a new game gives it.
 	[[nodiscard]] const std::array<std::uint16_t, 8> &playerName() const { return playerName_; }
 	// The Battle Frontier's u16 records by id of the save play started from (save section 23; records-screen.md,
-	// The Battle Frontier's record), or a new game's zeros.
-	[[nodiscard]] std::span<const std::uint16_t> frontier() const {
-		static constexpr std::array<std::uint16_t, formats::kFrontierRecords> kNone{};
-		return startSave_ ? std::span<const std::uint16_t>(startSave_->frontier) : std::span<const std::uint16_t>(kNone);
-	}
+	// The Battle Frontier's record), or a new game's zeros, with those 709 and 721 cleared at 0.
+	[[nodiscard]] std::array<std::uint16_t, formats::kFrontierRecords> frontier() const;
 	// The goods, seals and Battle Points held (shop-screen.md, Shops of goods): the save's, written back on saving.
 	[[nodiscard]] const sim::mart::Holdings &goodsHeld() const { return goodsHeld_; }
 	// The options screen closed with `word` as the options word (options.md).
@@ -484,7 +484,8 @@ public:
 	// The battery save play started from (PlayOptions::startSave), or null for a new game.
 	const formats::Save *startSave() const { return startSave_ ? &*startSave_ : nullptr; }
 	// The battery save file with play saved in it as the game saves (formats::writeSave): the place, facing, saved
-	// variables and flags, money, badges, respawn, bag, party and current box (docs/re/saves.md, Saving from play).
+	// variables and flags, money, badges, respawn, bag, party and current box (docs/re/saves.md, Saving from play),
+	// and the Battle Frontier's records and bits that 709 and 721 cleared.
 	// A Pokémon caught in play gets the entry the game builds for a catch. The Pokédex's bits are written.
 	// The caller writes the file. Refused: no save to start from, a battle on, and a catch
 	// whose saved entry cannot be built (its zone's background past the terrain table, saves.md, A caught Pokémon's entry).

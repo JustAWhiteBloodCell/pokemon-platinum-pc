@@ -668,6 +668,33 @@ void servedAtOnce() {
 	PT_CHECK(opened.contexts.empty() && !opened.screen);
 }
 
+// 480 and 484 in play read section 23 of the save play started from, a new game's zeros without one
+// (apps::giveFrontier; game-scripts.md, Commands 480 and 484).
+void frontierGiven() {
+	constexpr std::uint16_t kRank = 480, kByte = 484, kEnd = 2, kTableEnd = 0xFD13, kRanked = 0x8004, kRead = 0x8005;
+	const std::vector<std::uint8_t> file{2, 0, 0, 0, kTableEnd & 0xFF, kTableEnd >> 8, kRank & 0xFF, kRank >> 8,
+										 kRanked & 0xFF, kRanked >> 8, kByte & 0xFF, kByte >> 8,
+										 kRead & 0xFF, kRead >> 8, kEnd, 0};
+	const script::Files files = [&file](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		return n == 0 ? rom::Result<rom::Bytes>(rom::Bytes(file)) : std::unexpected(rom::Error{"no such file"});
+	};
+	const script::Commands commands = script::Commands::engine();
+	const auto answers = [&](const formats::Save *save) -> std::pair<std::uint16_t, std::uint16_t> {
+		script::Input input;
+		apps::giveFrontier(input, save);
+		script::ScriptState s;
+		PT_CHECK(script::start(s, files, {0, 0, 0}).has_value() && script::step(s, commands, files, input).has_value());
+		PT_CHECK(s.contexts.empty());
+		return {script::variable(s, kRanked).value_or(0xFFFF), script::variable(s, kRead).value_or(0xFFFF)};
+	};
+	formats::Save save;
+	save.frontier[0] = 150;  // the Tower's best streak: the third tier
+	save.frontierMarks = 1 << 13 | 1 << 0;  // the first two tiers ended
+	save.frontierByte = 7;
+	PT_CHECK((answers(&save) == std::pair<std::uint16_t, std::uint16_t>{3, 7}));
+	PT_CHECK((answers(nullptr) == std::pair<std::uint16_t, std::uint16_t>{0, 0}));
+}
+
 // 800's swirl stays open through play's serving and is drawn from its first picture, until the runner ends it and the
 // script goes on, 266 frames after 800 (field-menus.md, The swirl).
 void swirlServed() {
@@ -1051,6 +1078,10 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	s.accessories[3] = 2;
 	s.backdrops.fill(script::kBackdropNotOwned);
 	s.backdrops[4] = 0;
+	s.frontier[4] = 100;  // kept
+	s.frontier[0x0B] = 5;  // the Factory's last streak for A 0 and B 0: cleared by 709
+	s.frontier[0x23] = 9;  // the Hall's last streak for A 0: cleared by 721
+	s.factoryBits = s.hallBits = 0xFF;
 	auto file = formats::writeSave(blankChip(), s);
 	PT_CHECK(file.has_value());
 	auto save = file ? formats::readSave(*file) : blank;
@@ -1065,6 +1096,10 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(options.scripts.score == 40 && options.scripts.records[5] == 7 && options.scripts.records[0x50] == 9);
 	PT_CHECK(options.scripts.accessories[3] == 2 && options.scripts.backdrops[4] == 0 && options.scripts.backdrops[0] == 0x12);
 	options.scripts.score = 41;  // as 608 would leave it
+	// As 709 0 0 and 721 0 would leave them (game-scripts.md, Commands 709 and 721).
+	options.scripts.frontierClears.records[0x0B / 8] = 1 << 0x0B % 8;
+	options.scripts.frontierClears.records[0x23 / 8] = 1 << 0x23 % 8;
+	options.scripts.frontierClears.factory = options.scripts.frontierClears.hall = 1;
 	options.scripts.records[5] = 8;
 	options.scripts.accessories[3] = 3;
 	options.scripts.backdrops[0] = 1;
@@ -1079,6 +1114,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	if (!game)
 		return;
 	PT_CHECK((*game)->startSave() && (*game)->startSave()->money == 3000);
+	PT_CHECK((*game)->frontier()[0x0B] == 0 && (*game)->frontier()[0x23] == 0 && (*game)->frontier()[4] == 100);
 	PT_CHECK((*game)->box().frame == 1);
 	for (int i = 0; i < 40; ++i)
 		PT_CHECK((*game)->step({.dx = static_cast<std::int8_t>(i < 8 ? -1 : 0)}).has_value());
@@ -1093,6 +1129,8 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	         back->facing == static_cast<std::uint32_t>(field.facing) && back->flags == (*game)->scripts().flags &&
 	         back->money == 3000 && back->pockets[1] == save->pockets[1] && back->party.size() == 1);
 	PT_CHECK(back && back->playHours == 13 && back->playMinutes == 1 && back->playSeconds == 10);
+	PT_CHECK(back && back->frontier[0x0B] == 0 && back->frontier[0x23] == 0 && back->frontier[4] == 100);
+	PT_CHECK(back && back->factoryBits == 0xFE && back->hallBits == 0xFE);
 	PT_CHECK(back && back->dexGiven == 1 && back->dexNational == 1 && back->profileMark && back->options == 0x0402);
 	if (back) {
 		auto kept = formats::readRecords(back->records);
@@ -2950,6 +2988,7 @@ void playersRom() {
 	warpUnderTrigger(*image, options);
 	servedAtOnce();
 	swirlServed();
+	frontierGiven();
 	eventSlots();
 	paddedNumbers();
 	marshStepped();

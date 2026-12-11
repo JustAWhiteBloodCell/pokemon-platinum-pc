@@ -230,6 +230,27 @@ rom::Result<formats::PartyMember> Game::tradedEntry(const sim::battle::Battler &
 	return m;
 }
 
+namespace {
+static_assert(formats::kFrontierRecords == script::kFrontierRecordIds);
+
+// What 709 and 721 cleared (ScriptState::frontierClears) put in a save (game-scripts.md, Commands 709 and 721).
+void clearFrontier(formats::Save &s, const script::FrontierClears &clears) {
+	for (std::size_t id = 0; id < s.frontier.size(); ++id) {
+		if ((clears.records[id / 8] >> id % 8 & 1) != 0) {
+			s.frontier[id] = 0;
+		}
+	}
+	s.factoryBits = static_cast<std::uint8_t>(s.factoryBits & ~clears.factory);
+	s.hallBits = static_cast<std::uint8_t>(s.hallBits & ~clears.hall);
+}
+}
+
+std::array<std::uint16_t, formats::kFrontierRecords> Game::frontier() const {
+	formats::Save s = startSave_ ? *startSave_ : formats::Save{};
+	clearFrontier(s, scripts_.frontierClears);
+	return s.frontier;
+}
+
 formats::Save Game::liveSave() const {
 	formats::Save s = startSave_ ? *startSave_ : formats::Save{};
 	s.name = playerName_;
@@ -242,6 +263,7 @@ formats::Save Game::liveSave() const {
 	s.store = goodsHeld_.store;
 	s.sealCounts = goodsHeld_.seals;
 	s.battlePoints = goodsHeld_.points;
+	clearFrontier(s, scripts_.frontierClears);
 	s.dexCaught = wild_.dexCaught;
 	s.dexSeen = wild_.dexSeen;
 	s.dexGiven = scripts_.dexGiven ? 1 : 0;
@@ -279,6 +301,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.store = goodsHeld_.store;
 	s.sealCounts = goodsHeld_.seals;
 	s.battlePoints = goodsHeld_.points;
+	clearFrontier(s, scripts_.frontierClears);
 	s.respawn = wild_.respawn;
 	s.repel = wild_.repel;
 	s.pockets = wild_.bag;

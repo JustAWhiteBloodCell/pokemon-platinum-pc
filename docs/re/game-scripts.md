@@ -1581,7 +1581,8 @@ cry of 0x8004, with the byte written before 73 starts; the explainer named the r
 variable, which takes the byte at save section 23 + 0xBDB (0xADC + 0xFF), whole: 0 as found, and 0, 1, 2, 5, 0x80 and
 0xFF written there each came back. The script goes on in the same frame. Its one use, file 367 entry 12, branches on
 0 against the rest. What the byte means is not known; that it marks a saved Battle Frontier challenge is a `guess`.
-The engine takes the byte from `Input::frontierByte` and fails without it (O168).
+The engine takes the byte from `Input::frontierByte` and fails without it; play gives the byte of the save it
+started from, or a new game's 0 (`apps::giveFrontier`).
 
 **Command 480** (`confirmed` by `tools/harness/script_frontier_prize.py`, from the test-bed script: `480 0x8004` and
 a cry of 0x8004, with save section 23 changed before 73 starts; the explainer named the routine, the values and the
@@ -1596,7 +1597,8 @@ Run: N 19 with no bits, 0; 20, 1; 20 with bit 14, 4; 20 with bits 13, 0 and 1, 0
 and 3 as well, 0; 100 with bits 13, 0, 14 and 2, 3; 200 with bits 0 and 1, 1. The script goes on in the same frame.
 That the tiers are prizes for the streak, the ending bits marking one given, is the explainer's `guess`. Its uses
 are file 367 entry 21, twice, branching on 0, 1 and 2. The engine takes N from `Input::towerBest` and the bits from
-`Input::frontierMarks`, and fails without them (O170).
+`Input::frontierMarks`, and fails without them; play gives those of the save it started from, or a new game's
+zeros (`apps::giveFrontier`).
 
 **Commands 709 and 721** (`confirmed` by `tools/harness/script_frontier_clear.py`, from the test-bed script: the
 command and a cry, with every byte of save section 23 at 0xFF before 73 starts, and the save's blocks compared at 73
@@ -1614,8 +1616,8 @@ variables only (a variable works in their place). Record id n is the u16 at sect
 That the bits mark a challenge under way is the explainer's reading (`likely`; records-screen.md). Their uses are
 file 376 entry 2 (709, A and B in 0x40B8 and 0x40B9) and file 377 entry 2 (721, A in 0x40BB), each after a save and
 a message. The engine keeps what they clear in `ScriptState::frontierClears` (a bit per record id below 0x64, and the
-bits cleared from + 0x1618 and + 0x161C), and refuses A 3 and B past 1. Nothing reads it yet: play shows the
-records of the save it started from, and its saves do not apply the clears (O169).
+bits cleared from + 0x1618 and + 0x161C), and refuses A 3 and B past 1. Play shows the Battle Frontier's records with
+the clears made (712, the trainer card's stars) and writes them, and the bits, into the save (`Game::saveBytes`).
 
 **Command 702** (`confirmed` in part by `tools/harness/script_stars.py`, from the test-bed script: `702 0x8004` and a
 cry of 0x8004, with flags and save section 23 changed before 73 starts; the explainer named the routine and the

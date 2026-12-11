@@ -20,6 +20,9 @@ constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C, dexGivenAt = 0x1
 constexpr std::size_t optionsAt = 0x64, regionAt = 0x81, startedAt = 0x34, fameEnteredAt = 0x3C, cardCaseAt = 0x5B88, recordsAt = 0x61B0,
                       starValuesAt = 0x68E0, starWordAt = 0x3CE8, storeAt = 0x4470;
 constexpr std::size_t capsulesAt = 0x6374, sealCountsAt = capsulesAt + kCapsuleBytes, battlePointsAt = 0x7234;
+// Section 23 starts at starValuesAt (game-scripts.md, Commands 480, 484, 709 and 721).
+constexpr std::size_t frontierMarksAt = starValuesAt + 0x95C, frontierByteAt = starValuesAt + 0xBDB,
+					  factoryBitsAt = starValuesAt + 0x1618, hallBitsAt = starValuesAt + 0x161C;
 constexpr std::size_t fashionAt = 0x4E38, backdropsAt = fashionAt + 0x28;
 constexpr std::size_t accessoriesPerWord = 8, accessoryBits = 4;
 constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
@@ -116,6 +119,10 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	std::copy_n(b.begin() + capsulesAt, kCapsuleBytes, s.capsules.begin());
 	std::copy_n(b.begin() + sealCountsAt, kSealKinds, s.sealCounts.begin());
 	s.battlePoints = le16(b, battlePointsAt);
+	s.frontierMarks = le16(b, frontierMarksAt);
+	s.frontierByte = b[frontierByteAt];
+	s.factoryBits = b[factoryBitsAt];
+	s.hallBits = b[hallBitsAt];
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		s.rivalName[i] = le16(b, rivalNameAt + 2 * i);
 	std::uint32_t count = le32(b, partyCountAt);
@@ -380,6 +387,10 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	std::ranges::copy(s.store, b + storeAt);
 	std::ranges::copy(s.sealCounts, b + sealCountsAt);
 	put16(b + battlePointsAt, s.battlePoints);
+	for (std::size_t i = 0; i < s.frontier.size(); ++i)
+		put16(b + starValuesAt + 2 * i, s.frontier[i]);
+	b[factoryBitsAt] = s.factoryBits;
+	b[hallBitsAt] = s.hallBits;
 	b[genderAt] = s.gender;
 	b[badgesAt] = s.badges;
 	b[lookAt] = s.look;

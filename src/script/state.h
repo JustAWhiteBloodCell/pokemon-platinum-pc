@@ -1026,7 +1026,8 @@ struct ScriptState {
 	std::optional<SequenceVolume> sequenceVolume;
 	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (game-scripts.md, Command 674); no reader is known.
 	bool section12Mark = false;
-	// What 709 and 721 cleared in save section 23 since the save was read, for whoever keeps the save (O169).
+	// What 709 and 721 cleared in save section 23 since the save was read, for whoever keeps the save; play
+	// writes them into its save.
 	FrontierClears frontierClears;
 	// The list 461 writes once flag `kJournalFlag` is set (game-scripts.md, Command 461): up to four words,
 	// kind | parameter << 16, oldest first.

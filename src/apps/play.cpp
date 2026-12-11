@@ -791,6 +791,14 @@ UseFade useFade(const sim::FieldState &state, std::optional<std::uint64_t> ropeE
 	return {0, static_cast<std::uint8_t>(kFadeLevels - level(std::min<std::uint64_t>(since + 1, kFadeLevels)))};
 }
 
+void giveFrontier(script::Input &input, const formats::Save *save) {
+	const formats::Save none;
+	const formats::Save &s = save ? *save : none;
+	input.towerBest = s.frontier[0];
+	input.frontierMarks = s.frontierMarks;
+	input.frontierByte = s.frontierByte;
+}
+
 script::Input Game::scriptInput(const sim::FieldState &state, const script::ScriptState &scripts, bool out, bool press,
 							   std::uint16_t pad) const {
 	const auto fighters = static_cast<std::uint8_t>(std::count_if(
@@ -821,6 +829,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	}
 	told.seen = seenAll;
 	told.zone = state.zone;
+	giveFrontier(told, startSave_ ? &*startSave_ : nullptr);
 	// 791's height: the player's record keeps twice the tiles (+ 0x68; game-scripts.md, Command 824), and a tile is
 	// 1 << 16 of the 20.12 height.
 	constexpr int kHalfTileShift = 15;

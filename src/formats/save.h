@@ -203,6 +203,13 @@ struct Save {
 	std::array<std::uint8_t, kCapsuleBytes> capsules{};
 	std::array<std::uint8_t, kSealKinds> sealCounts{};
 	std::uint16_t battlePoints = 0;
+	// Section 23's u16 at + 0x95C, read by 480, and its byte at + 0xBDB, read by 484 (game-scripts.md, Commands 480
+	// and 484); read only.
+	std::uint16_t frontierMarks = 0;
+	std::uint8_t frontierByte = 0;
+	// Section 23's bytes at + 0x1618 and + 0x161C, whose bits 709 and 721 clear (game-scripts.md, Commands 709 and
+	// 721); written back, with the records in `frontier`.
+	std::uint8_t factoryBits = 0, hallBits = 0;
 	std::array<std::uint16_t, 8> rivalName{};  // as name
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;
