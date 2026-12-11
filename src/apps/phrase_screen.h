@@ -34,10 +34,21 @@ struct PhraseArt {
 	formats::g2d::Cells cells;  // the top screen's sprites: members 7 (cells), 9 (tiles) and 10 (colours)
 	formats::g2d::Tiles spriteTiles;
 	formats::g2d::Palettes spriteColors;
+	formats::g2d::Cells buttonCells;  // the bottom screen's: members 22 (cells), 24 (tiles) and 25 (colours)
+	formats::g2d::Tiles buttonTiles;
+	formats::g2d::Palettes buttonColors;
 	std::vector<formats::Message> groups, plates, lines, sentences;
 	std::vector<std::vector<formats::Message>> words;  // the eleven word banks, in the ids' order
 };
 [[nodiscard]] rom::Result<PhraseArt> readPhraseArt(const fs::Tree &tree);
+
+// The list's columns and the rows it shows at once.
+inline constexpr std::size_t kPhraseListColumns = 2, kPhraseListRows = 5;
+
+// A group's words as its list shows them, in the order of their letters' codes (field-menus.md, The phrase screen):
+// for STATUS the types' and abilities' names but the abilities' first and last entries. Empty for the groups not traced
+// yet.
+[[nodiscard]] std::vector<std::uint16_t> phraseWords(const PhraseArt &art, std::size_t group);
 
 // A word's id names one of eleven banks by range (field-menus.md, The phrase screen); kNoWord is an empty slot.
 inline constexpr std::uint16_t kNoWord = 0xFFFF;
@@ -46,19 +57,21 @@ inline constexpr std::size_t kPhraseWords = 2;
 // What the screen shows as it opens: the phrase's sentence (in bank 449, command 782's kind) and words, and which
 // groups the player may pick from (the rest show as ???).
 // Where the cursor stands: while the phrase is chosen, on a word's slot or on CONFIRM or CANCEL; or, a slot chosen,
-// on one of the groups (PhraseView::group, kPhraseGroups for the groups' CANCEL).
-enum class PhraseCursor : std::uint8_t { Slot, Confirm, Cancel, Group };
+// on one of the groups (PhraseView::group, kPhraseGroups for the groups' CANCEL); or, a group chosen, on one of its
+// words (PhraseView::word, in phraseWords' order, the list's first shown row PhraseView::top).
+enum class PhraseCursor : std::uint8_t { Slot, Confirm, Cancel, Group, Word };
 
 struct PhraseView {
 	PhraseCursor cursor = PhraseCursor::Slot;
-	std::size_t group = 0;
+	std::size_t group = 0, word = 0, top = 0;
 	std::uint16_t sentence = 0;
 	std::array<std::uint16_t, kPhraseWords> words{kNoWord, kNoWord};
 	std::array<bool, kPhraseGroups> groups{};
 };
 
-// The top and bottom screens as the screen opens, the list at its top and the phrase's word chosen.
+// The top and bottom screens in the view's state; the bottom one shows the list's scroll buttons while a list is
+// shown.
 [[nodiscard]] render::Picture phraseTop(const PhraseArt &art, const PhraseView &view);
-[[nodiscard]] render::Picture phraseBottom(const PhraseArt &art);
+[[nodiscard]] render::Picture phraseBottom(const PhraseArt &art, const PhraseView &view);
 
 }  // namespace pt::apps

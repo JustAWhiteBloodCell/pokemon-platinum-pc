@@ -1,6 +1,7 @@
 // Command 782's phrase screen (docs/design/field-menus.md, The phrase screen): with PT_ROM, its art read from the
 // player's ROM and drawn, and with PT_PHRASE_PICTURES the "open" case's screens written there for
 // tools/harness/menu_phrase.py.
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -66,7 +67,7 @@ void playersRom() {
 	for (const std::size_t g : {4u, 5u, 6u, 7u, 8u, 9u, 11u}) {
 		view.groups[g] = true;
 	}
-	const render::Picture top = apps::phraseTop(*art, view), bottom = apps::phraseBottom(*art);
+	const render::Picture top = apps::phraseTop(*art, view), bottom = apps::phraseBottom(*art, view);
 	// The word's slot, 96 x 16 from (26, 8), in the kind's colours (row 5's colour 14 as row 0); the word's letters in
 	// it, and none in an empty slot.
 	constexpr std::uint32_t slotX = 26, slotY = 8, slotW = 96, slotH = 16, rowColors = 16, kindSlot = 5 * 16 + 14;
@@ -89,6 +90,20 @@ void playersRom() {
 	const render::Picture onGroups = apps::phraseTop(*art, choosing);
 	constexpr std::uint32_t cancelRowX = 128, cancelRowY = 150;
 	PT_CHECK(at(onGroups, cancelRowX, cancelRowY) != at(top, cancelRowX, cancelRowY));
+	// STATUS lists the 18 types and 122 abilities, BAD DREAMS (ability 123, id 1105) and the dash left out, sorted by
+	// their letters; the list's down button shows, the up button not until it moves.
+	const std::vector<std::uint16_t> status = apps::phraseWords(*art, 4);
+	constexpr std::uint16_t badDreams = 496 + 468 + 18 + 123;
+	PT_CHECK(status.size() == 18 + 122);
+	PT_CHECK(std::ranges::find(status, badDreams) == status.end());
+	PT_CHECK(apps::phraseWords(*art, 5).empty());
+	apps::PhraseView listing = view;
+	listing.cursor = apps::PhraseCursor::Word;
+	listing.group = 4;
+	const render::Picture listBottom = apps::phraseBottom(*art, listing);
+	constexpr std::uint32_t downX = 192, downY = 136, upY = 56;
+	PT_CHECK(at(listBottom, downX, downY) != at(bottom, downX, downY));
+	PT_CHECK(at(listBottom, downX, upY) == at(bottom, downX, upY));
 	// The bottom screen's GROUP MODE label is drawn over its button.
 	PT_CHECK(!plain(bottom, 50, 40, 35, 26));
 	if (const char *folder = std::getenv("PT_PHRASE_PICTURES")) {
@@ -97,12 +112,18 @@ void playersRom() {
 		for (const auto &[name, cursor, group] : {std::tuple{"confirm", apps::PhraseCursor::Confirm, 0u},
 												  std::tuple{"cancel", apps::PhraseCursor::Cancel, 0u},
 												  std::tuple{"groups", apps::PhraseCursor::Group, 0u},
-												  std::tuple{"group-status", apps::PhraseCursor::Group, 4u}}) {
+												  std::tuple{"group-status", apps::PhraseCursor::Group, 4u},
+												  std::tuple{"status-list", apps::PhraseCursor::Word, 4u},
+												  std::tuple{"status-list-down", apps::PhraseCursor::Word, 4u}}) {
 			apps::PhraseView moved = view;
 			moved.cursor = cursor;
 			moved.group = group;
+			if (std::string(name) == "status-list-down") {
+				moved.word = 10;  // CLEAR BODY, as the game shows after menu_phrase.py's presses: the list a row down
+				moved.top = 1;
+			}
 			write(folder, (std::string(name) + ".top").c_str(), apps::phraseTop(*art, moved));
-			write(folder, (std::string(name) + ".bottom").c_str(), bottom);
+			write(folder, (std::string(name) + ".bottom").c_str(), apps::phraseBottom(*art, moved));
 		}
 	}
 }

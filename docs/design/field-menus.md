@@ -136,10 +136,28 @@ More of the "open" case, read the same way:
   are fitted by matching the game's own layer memory, drawn in Python, to its screen. The cursor on the groups'
   CANCEL is not drawn yet.
 
-`phraseTop` and `phraseBottom` draw all of that. Beside the game's "open", "confirm", "cancel", "groups" and "group-status" cases,
-`tools/harness/menu_phrase.py` finds every pixel of both screens equal at 5 bits (`confirmed`). Not done (O162):
-the lists,
-the words' lists, input, fades and sounds, and reading the save's phrase. Play still closes 782 at once, a quit.
+- A group chosen, its words show as a list on BG2 (BG1 off; DISPCNT 0x5D10): a full-screen window of palette row 12,
+  the words in two columns at x 32 and 144, rows 24 apart from y 48, five rows shown, in colours 1 and 2. The layer
+  is blended over the ones below at 15 and 1 sixteenths (BLDCNT 0x3F44, BLDALPHA 0x010F) and shows only inside
+  window 0 (WINOUT 0x3B). BG3 stands 40 up so its plates hide under the phrase (40 and 44 draw the same). A press
+  past the fifth row moves the list a row (BG2's scroll, 24). Sprites at priority 2: cell 5 frames the word,
+  centred at (72, 56) for the first shown row's left word, 112 right and 24 down; cells 6 and 7 point down at
+  (240, 145) and up at (240, 63) while rows lie past the bottom or top. The arrows bob a pixel (member 8's
+  animation, not drawn); the points are where the game's screens show them. Cell 1 still frames the slot.
+- On the bottom screen the list shows scroll buttons, `graphic/pmsi.narc` members 22 (cells), 24 and 25: cell 0
+  (up) centred at (192, 56) and cell 2 (down) at (192, 136), each shown while rows lie past that end.
+- STATUS lists the 18 types' and the abilities' names (banks 624 and 611) in the order of their letters' codes,
+  leaving out the abilities' first entry (a dash) and BAD DREAMS (entry 123): the game's first twelve words agree.
+  The other groups' words are not traced yet (`guess`: banks 439 to 445 for TRAINER to UNION; POKéMON and MOVE
+  split banks 412 and 648 in some way).
+- Layer offsets in each state are fitted by drawing the game's own layer memory in Python and matching it to its
+  screen; the scroll registers cannot be read back.
+
+`phraseTop` and `phraseBottom` draw all of that. Beside the game's cases open, confirm, cancel, groups,
+group-status, status-list and status-list-down, `tools/harness/menu_phrase.py` finds every pixel of both screens
+equal at 5 bits (`confirmed`). Not done (O162): the other groups' words, which words are unlocked (save section 34,
+`guess`), the ABC mode and quit question, input, fades and sounds, and reading the save's phrase. Play still closes
+782 at once, a quit.
 
 `tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in ten cases (the screen as it opens; the cursor
 on CONFIRM and on CANCEL; the groups; STATUS chosen; its list, and the list moved down 6 rows; B's question; ABC

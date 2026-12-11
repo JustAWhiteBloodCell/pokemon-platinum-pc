@@ -14,7 +14,12 @@ using rom::Result;
 constexpr const char *kArchive = "graphic/pmsi.narc";
 constexpr std::size_t kFrameScreen = 0, kFrameTiles = 1, kListScreen = 2, kListTiles = 3, kBackdropScreen = 4,
 					  kBackdropTiles = 5, kColors = 6, kModeScreen = 11, kGroupModeChosen = 15, kAbcModeNot = 16,
-					  kModeTiles = 20, kModeColors = 21, kCells = 7, kSpriteTiles = 9, kSpriteColors = 10;
+					  kModeTiles = 20, kModeColors = 21, kCells = 7, kSpriteTiles = 9, kSpriteColors = 10,
+					  kButtonCells = 22, kButtonTiles = 24, kButtonColors = 25;
+// The bottom screen's scroll buttons while a list is shown: cells 0 (up) and 2 (down), centred at these points, each
+// shown while rows lie past the list's top or bottom.
+constexpr std::size_t kUpButton = 0, kDownButton = 2;
+constexpr std::array<std::int32_t, 2> kUpButtonAt{192, 56}, kDownButtonAt{192, 136};
 // The arrows at the phrase's sides while the cursor is on a slot: cells 9 (pointing left) and 8, centred at these
 // points (read from the game's OAM).
 constexpr std::size_t kLeftArrow = 9, kRightArrow = 8;
@@ -22,6 +27,24 @@ constexpr std::array<std::array<std::int32_t, 2>, 2> kArrowAt{{{6, 24}, {250, 24
 // The cursor on a plate: cell 2 centred on CONFIRM or CANCEL, under the layers of priority below 3.
 constexpr std::size_t kPlateCursor = 2;
 constexpr std::array<std::array<std::int32_t, 2>, 2> kPlateCursorAt{{{64, 56}, {192, 56}}};
+// A group's list (BG2, priority 2): the words in two columns at x 32 and 144, rows 24 apart from y 48, in palette
+// row 12's colours 1 and 2, the layer blended over the ones below at 15 and 1 sixteenths (BLDCNT 0x3F44, BLDALPHA
+// 0x010F) inside window 0. BG3 stands 40 up so its plates hide under the phrase (40 and 44 draw the same).
+constexpr std::int64_t kListX = 32, kListColumnStep = 112, kListY = 48, kListRowStep = 24, kListTextY = 0;
+constexpr std::size_t kListRow = 12;
+constexpr std::uint8_t kListInk = 1, kListShadow = 2;
+constexpr unsigned kListAlpha = 15, kUnderAlpha = 1;
+constexpr std::int64_t kBackdropUp = 40;
+// Its sprites at priority 2: cell 5 frames the chosen word, centred at kWordCursorAt for the first shown row's left
+// word; cells 6 and 7 point down and up while rows lie past the list's bottom or top. The arrows bob a pixel (member
+// 8's animation, not drawn); these are where the game's screens show them 40 frames after a press.
+constexpr std::size_t kWordCursor = 5, kDownArrow = 6, kUpArrow = 7;
+constexpr std::array<std::int32_t, 2> kWordCursorAt{72, 56}, kDownArrowAt{240, 145}, kUpArrowAt{240, 63};
+// The STATUS group's banks (the types' and the abilities' names). Its list leaves out the abilities' first entry (a
+// dash) and their last, BAD DREAMS, which the game's list does not show.
+constexpr std::size_t kStatusGroup = 4, kTypeBank = 2, kAbilityBank = 3;
+constexpr std::uint16_t kAbilitiesLeftOut = 1;
+
 // Choosing a group: cell 1 frames the slot over everything, and cell 3 frames the group under the phrase's layer,
 // centred at kGroupCursorAt, a column and a row of the grid apart.
 constexpr std::size_t kSlotFrame = 1, kGroupCursor = 3;
@@ -272,6 +295,21 @@ void inside(render::Picture &p, std::int64_t right, std::int64_t bottom) {
 	}
 }
 
+// `over`'s drawn pixels onto `out`, each channel (over * a + out * b) / 16 at 5 bits, at most 31.
+void blend(render::Picture &out, const render::Picture &over, unsigned a, unsigned b) {
+	constexpr unsigned kTop = 31;
+	for (std::size_t i = 0; i < out.rgba.size(); i += render::kRgbaBytes) {
+		if (over.rgba[i + render::kAlpha] == 0) {
+			continue;
+		}
+		for (std::size_t k = 0; k < render::kColorChannels; ++k) {
+			const unsigned mixed = (over.rgba[i + k] >> 3) * a + (out.rgba[i + k] >> 3) * b;
+			const unsigned five = std::min(kTop, mixed / kSixteenths);
+			out.rgba[i + k] = static_cast<std::uint8_t>(five << 3 | five >> 2);
+		}
+	}
+}
+
 // Each colour of the rows above `rows` darkened as the DS's brightness decrease does it, at 5 bits a channel.
 void darken(render::Picture &p, std::int64_t rows, unsigned evy) {
 	for (std::size_t i = 0; i < std::size_t{kWidth} * static_cast<std::size_t>(rows) * render::kRgbaBytes;
@@ -321,9 +359,24 @@ Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 	if (!spriteColors) {
 		return std::unexpected(spriteColors.error());
 	}
-	if (cells->cells.size() <= std::max({kLeftArrow, kRightArrow, kPlateCursor})) {
+	if (cells->cells.size() <= std::max({kLeftArrow, kRightArrow, kPlateCursor, kWordCursor, kDownArrow, kUpArrow})) {
 		return std::unexpected(Error{std::string(kArchive) + ": too few cells"});
 	}
+	auto buttonCells = member<formats::g2d::Cells>(tree, kButtonCells, formats::g2d::readCells);
+	auto buttonTiles = buttonCells ? member<formats::g2d::Tiles>(tree, kButtonTiles, formats::g2d::readTiles)
+								   : std::unexpected(buttonCells.error());
+	auto buttonColors = buttonTiles
+							? member<formats::g2d::Palettes>(tree, kButtonColors, formats::g2d::readPalettes)
+							: std::unexpected(buttonTiles.error());
+	if (!buttonColors) {
+		return std::unexpected(buttonColors.error());
+	}
+	if (buttonCells->cells.size() <= std::max(kUpButton, kDownButton)) {
+		return std::unexpected(Error{std::string(kArchive) + ": too few button cells"});
+	}
+	art.buttonCells = std::move(*buttonCells);
+	art.buttonTiles = std::move(*buttonTiles);
+	art.buttonColors = std::move(*buttonColors);
 	art.cells = std::move(*cells);
 	art.spriteTiles = std::move(*spriteTiles);
 	art.spriteColors = std::move(*spriteColors);
@@ -385,6 +438,29 @@ Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 	return art;
 }
 
+std::vector<std::uint16_t> phraseWords(const PhraseArt &art, std::size_t group) {
+	if (group != kStatusGroup || art.words.size() <= kAbilityBank) {
+		return {};
+	}
+	std::vector<std::uint16_t> ids;
+	std::uint16_t first = 0;
+	for (std::size_t b = 0; b < kAbilityBank + 1; ++b) {
+		if (b == kTypeBank || b == kAbilityBank) {
+			const std::uint16_t end = b == kAbilityBank ? kWordCounts[b] - kAbilitiesLeftOut : kWordCounts[b];
+			for (std::uint16_t i = b == kAbilityBank ? 1 : 0; i < end; ++i) {
+				ids.push_back(static_cast<std::uint16_t>(first + i));
+			}
+		}
+		first = static_cast<std::uint16_t>(first + kWordCounts[b]);
+	}
+	const auto codes = [&](std::uint16_t id) {
+		const formats::Message *m = wordText(art, id);
+		return m != nullptr ? characters(*m) : std::vector<std::uint16_t>{};
+	};
+	std::ranges::stable_sort(ids, [&](std::uint16_t a, std::uint16_t b) { return codes(a) < codes(b); });
+	return ids;
+}
+
 render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	render::Picture out = clear();
 	for (std::int64_t y = 0; y < kHeight; ++y) {
@@ -392,7 +468,10 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 			putPixel15(out, x, y, art.colors[0]);  // the backdrop colour
 		}
 	}
-	render::Picture backdrop = clear(), frame = clear();
+	render::Picture frame = clear();
+	render::Picture backdrop{{art.backdrop.width, art.backdrop.height},
+							 std::vector<std::uint8_t>(
+								 std::size_t{art.backdrop.width} * art.backdrop.height * render::kRgbaBytes, 0)};
 	render::Picture list{{art.list.width, art.list.height},
 						 std::vector<std::uint8_t>(
 							 std::size_t{art.list.width} * art.list.height * render::kRgbaBytes, 0)};
@@ -415,6 +494,8 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	writeWindow(list, art, kGroupsCancel, art.plates[kCancel], cancelLeft, kGroupsCancelTextY, kGroupsCancel.ink,
 				kGroupsCancel.shadow);
 	const bool choosing = view.cursor == PhraseCursor::Group;
+	const bool listing = view.cursor == PhraseCursor::Word;
+	backdrop = shifted(backdrop, 0, listing ? kBackdropUp : 0);
 	list = shifted(list, kListRight, choosing ? kGroupsUp : kListUp);
 	if (!choosing) {
 		darken(list, kWindowBottom, kDarken);
@@ -432,7 +513,41 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 		const auto &at = kPlateCursorAt[view.cursor == PhraseCursor::Confirm ? 0 : 1];
 		drawCellAt(out, art.cells, kPlateCursor, art.spriteTiles, art.spriteColors, at[0], at[1]);
 	}
-	place(out, list);
+	if (listing) {
+		const std::vector<std::uint16_t> words = phraseWords(art, view.group);
+		render::Picture shown = clear();
+		const std::uint16_t ink = colorAt(art.colors, kListRow, kListInk);
+		const std::uint16_t shadow = colorAt(art.colors, kListRow, kListShadow);
+		for (std::size_t r = 0; r < kPhraseListRows; ++r) {
+			for (std::size_t k = 0; k < kPhraseListColumns; ++k) {
+				const std::size_t i = (view.top + r) * kPhraseListColumns + k;
+				const formats::Message *word = i < words.size() ? wordText(art, words[i]) : nullptr;
+				if (word != nullptr) {
+					const std::int64_t x = kListX + kListColumnStep * static_cast<std::int64_t>(k);
+					const std::int64_t y = kListY + kListRowStep * static_cast<std::int64_t>(r) + kListTextY;
+					writeLetters(shown, art.font, characters(*word), x, y, ink, shadow);
+				}
+			}
+		}
+		inside(shown, kWindowRight, kWindowBottom);
+		blend(out, shown, kListAlpha, kUnderAlpha);
+		const std::size_t rows = (words.size() + kPhraseListColumns - 1) / kPhraseListColumns;
+		if (view.word >= view.top * kPhraseListColumns) {
+			const auto row = static_cast<std::int32_t>(view.word / kPhraseListColumns - view.top);
+			const auto column = static_cast<std::int32_t>(view.word % kPhraseListColumns);
+			drawCellAt(out, art.cells, kWordCursor, art.spriteTiles, art.spriteColors,
+					   kWordCursorAt[0] + static_cast<std::int32_t>(kListColumnStep) * column,
+					   kWordCursorAt[1] + static_cast<std::int32_t>(kListRowStep) * row);
+		}
+		if (view.top > 0) {
+			drawCellAt(out, art.cells, kUpArrow, art.spriteTiles, art.spriteColors, kUpArrowAt[0], kUpArrowAt[1]);
+		}
+		if (view.top + kPhraseListRows < rows) {
+			drawCellAt(out, art.cells, kDownArrow, art.spriteTiles, art.spriteColors, kDownArrowAt[0], kDownArrowAt[1]);
+		}
+	} else {
+		place(out, list);
+	}
 	if (choosing && view.group < kPhraseGroups) {
 		const auto column = static_cast<std::int32_t>(view.group % kGroupColumns);
 		const auto row = static_cast<std::int32_t>(view.group / kGroupColumns);
@@ -441,7 +556,7 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 				   kGroupCursorAt[1] + static_cast<std::int32_t>(kGroupRowStep) * row);
 	}
 	place(out, frame);
-	if (choosing) {
+	if (choosing || listing) {
 		drawCellAt(out, art.cells, kSlotFrame, art.spriteTiles, art.spriteColors, kSlotFrameAt[0], kSlotFrameAt[1]);
 	}
 	if (view.cursor == PhraseCursor::Slot) {
@@ -451,7 +566,7 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	return out;
 }
 
-render::Picture phraseBottom(const PhraseArt &art) {
+render::Picture phraseBottom(const PhraseArt &art, const PhraseView &view) {
 	render::Picture out = clear();
 	for (std::int64_t y = 0; y < kHeight; ++y) {
 		for (std::int64_t x = 0; x < kWidth; ++x) {
@@ -484,6 +599,17 @@ render::Picture phraseBottom(const PhraseArt &art) {
 			const std::int64_t y = kButtonAt[b][1] * kTile + kLabelTop[b] + kLabelLine * static_cast<std::int64_t>(i);
 			writeCells(out, art.buttonFont, lines[i], x, y,
 					   colors);
+		}
+	}
+	if (view.cursor == PhraseCursor::Word) {
+		const std::size_t rows = (phraseWords(art, view.group).size() + kPhraseListColumns - 1) / kPhraseListColumns;
+		if (view.top > 0) {
+			drawCellAt(out, art.buttonCells, kUpButton, art.buttonTiles, art.buttonColors, kUpButtonAt[0],
+					   kUpButtonAt[1]);
+		}
+		if (view.top + kPhraseListRows < rows) {
+			drawCellAt(out, art.buttonCells, kDownButton, art.buttonTiles, art.buttonColors, kDownButtonAt[0],
+					   kDownButtonAt[1]);
 		}
 	}
 	return out;
