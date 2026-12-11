@@ -49,6 +49,17 @@ Commands::Meaning showPerson(Command command, bool shown) {
 	};
 }
 
+// 283 (game-scripts.md, Command 283): a zone, a warp, an x and a z tile and a facing, values; asks whoever keeps the
+// save to write them as its return point, and goes on at once.
+Result<Flow> onSetReturnPoint(Machine &m) {
+	auto v = values<5>(m);
+	if (!v) {
+		return std::unexpected(v.error());
+	}
+	m.state().returnPoint = ReturnPoint{(*v)[0], (*v)[1], (*v)[2], (*v)[3], (*v)[4]};
+	return Flow::Continue;
+}
+
 // 693 (game-scripts.md, Command 693): a zone, an x and a z tile, values; asks the field to keep them as its escape
 // point, and goes on at once.
 Result<Flow> onSetEscapePoint(Machine &m) {
@@ -433,6 +444,7 @@ void addPeopleCommands(Commands &c) {
 	c.set(Command::ClearPersonBit, showPerson(Command::ClearPersonBit, true));
 	c.set(Command::SetPersonBit, showPerson(Command::SetPersonBit, false));
 	c.set(Command::SetEscapePoint, onSetEscapePoint);
+	c.set(Command::SetReturnPoint, onSetReturnPoint);
 	c.set(Command::PlayerPlace, onPlayerPlace);
 	c.set(Command::ShowPeople, showBit(Command::ShowPeople));
 	c.set(Command::UnshowPeople, showBit(Command::UnshowPeople));

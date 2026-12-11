@@ -131,6 +131,20 @@ Result<Flow> onShowMessageAtOnce(Machine &m) {
 	return Flow::Continue;
 }
 
+// 285 (game-scripts.md, Command 285): two bytes, x and y, then a variable and a value, as written; opens the lift's
+// floor box there for whoever draws the field. The game is held while its glyphs load; the engine goes on at once.
+Result<Flow> onFloorBox(Machine &m) {
+	auto x = m.u8();
+	auto y = x ? m.u8() : std::unexpected(x.error());
+	auto variableId = y ? m.u16() : std::unexpected(y.error());
+	auto shown = variableId ? m.u16() : std::unexpected(variableId.error());
+	if (!shown) {
+		return std::unexpected(shown.error());
+	}
+	m.state().floorBox = FloorBox{*x, *y, *variableId, *shown};
+	return Flow::Continue;
+}
+
 // 45 (game-scripts.md, Command 45): 44 with the message's number in a value, of which the low byte counts.
 Result<Flow> onShowMessageBy(Machine &m) {
 	auto index = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -687,6 +701,7 @@ void addTextCommands(Commands &c) {
 	}
 	c.set(Command::ShowMessage, onShowMessage);
 	c.set(Command::ShowMessageAtOnce, onShowMessageAtOnce);
+	c.set(Command::FloorBox, onFloorBox);
 	c.set(Command::ShowMessageBy, onShowMessageBy);
 	c.set(Command::ShowOtherGlyphs, onShowOtherGlyphs);
 	c.set(Command::WaitPress, onWaitPress);

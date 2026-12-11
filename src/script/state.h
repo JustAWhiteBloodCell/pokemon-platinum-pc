@@ -247,6 +247,21 @@ inline constexpr std::uint16_t kTreePoseFrames = 185;
 
 // The escape point 693 sets (game-scripts.md, Command 693): save section 6's record 4, a zone and a tile, with no warp
 // and facing down. By the explainer's guess it is where Dig and the Escape Rope lead.
+// A return point as 283 writes it to save section 6 + 0x3C (game-scripts.md, Command 283): a zone, a warp, an x and
+// a z tile and a facing, each kept as a u32 there.
+struct ReturnPoint {
+	std::uint16_t zone = 0, warp = 0, x = 0, z = 0, facing = 0;
+	bool operator==(const ReturnPoint &) const = default;
+};
+
+// The lift's floor box 285 opens (game-scripts.md, Command 285): its tile x and y on background 3, and the variable
+// and value it names.
+struct FloorBox {
+	std::uint8_t x = 0, y = 0;
+	std::uint16_t variable = 0, value = 0;
+	bool operator==(const FloorBox &) const = default;
+};
+
 struct EscapePoint {
 	std::uint16_t zone = 0, x = 0, z = 0;
 	bool operator==(const EscapePoint &) const = default;
@@ -787,6 +802,11 @@ struct ScriptState {
 	// Set by 574 mode 4: whoever keeps the save gives the first waiting Mystery Gift, marks its slot received and
 	// clears this. Play gives none yet (O154).
 	bool mysteryGiftGiven = false;
+	// Asked by 283: whoever keeps the save writes it as save section 6's return point and clears this. Play keeps none
+	// yet (O155).
+	std::optional<ReturnPoint> returnPoint;
+	// Opened by 285, for whoever draws the field to show; nothing closes it yet. Play draws none (O156).
+	std::optional<FloorBox> floorBox;
 	// Asked by 645, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpChange> warpChanges;
 	// Asked by 394, in order; the field keeps them for the zone and clears this.

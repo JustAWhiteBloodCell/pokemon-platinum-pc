@@ -40,6 +40,8 @@ enum class Command : std::uint16_t {
 	PlantBerry = 387,
 	TreePose = 388,
 	MysteryGift = 574,
+	SetReturnPoint = 283,
+	FloorBox = 285,
 	AtTarget = 651,
 	ClearFlag614 = 614,
 	WaitKey = 48,

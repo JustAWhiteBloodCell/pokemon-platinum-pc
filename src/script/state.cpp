@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 119;
+constexpr std::uint32_t kVersion = 121;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -642,6 +642,17 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.treePose.value_or(0), 1);
 	put(out, s.screen ? static_cast<std::uint8_t>(*s.screen) : 0, 1);
 	put(out, s.mysteryGiftGiven ? 1 : 0, 1);
+	put(out, s.returnPoint ? 1 : 0, 1);
+	const ReturnPoint point = s.returnPoint.value_or(ReturnPoint{});
+	for (const std::uint16_t v : {point.zone, point.warp, point.x, point.z, point.facing}) {
+		put(out, v, 2);
+	}
+	const FloorBox floor = s.floorBox.value_or(FloorBox{});
+	put(out, s.floorBox ? 1 : 0, 1);
+	put(out, floor.x, 1);
+	put(out, floor.y, 1);
+	put(out, floor.variable, 2);
+	put(out, floor.value, 2);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1568,6 +1579,27 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the script state has a bad Mystery Gift mark");
 	} else {
 		s.mysteryGiftGiven = given == 1;
+	}
+	const auto returning = r.get(1);
+	std::array<std::uint16_t, 5> point{};
+	for (std::uint16_t &v : point) {
+		v = static_cast<std::uint16_t>(r.get(2));
+	}
+	if (returning > 1 || (returning == 0 && point != std::array<std::uint16_t, 5>{})) {
+		return fail("the script state has a bad return point");
+	}
+	if (returning == 1) {
+		s.returnPoint = ReturnPoint{point[0], point[1], point[2], point[3], point[4]};
+	}
+	const auto floored = r.get(1), floorX = r.get(1), floorY = r.get(1), floorVariable = r.get(2),
+			   floorValue = r.get(2);
+	const FloorBox floor{static_cast<std::uint8_t>(floorX), static_cast<std::uint8_t>(floorY),
+						 static_cast<std::uint16_t>(floorVariable), static_cast<std::uint16_t>(floorValue)};
+	if (floored > 1 || (floored == 0 && floor != FloorBox{})) {
+		return fail("the script state has a bad floor box");
+	}
+	if (floored == 1) {
+		s.floorBox = floor;
 	}
 	const auto propFrames = propAnimationFrames(static_cast<std::uint8_t>(propSet));
 	if (animated > 1 || (animated == 1 && (propSet == 0 || propElapsed >= propFrames))) {
