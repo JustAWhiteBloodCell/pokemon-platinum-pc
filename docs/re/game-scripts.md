@@ -806,7 +806,8 @@ routine). A sound (a value), the pair of 73: the game's stop routine (0x020057A4
 it and 0, after `73 0x5DC` with 0x5DC, and with 0x8004 holding 0x602 with 0x602; the script goes on at once. Its 3
 uses (files 201 and 331) follow a 73 of a sound; file 331's entry 1 now ends, and file 201's two go on to 43 (Command 43).
 The engine asks whoever plays sounds to stop it in `ScriptState::soundsStopped`, in order, and quiets its sound
-player (`ScriptState::playing`) when `Input::soundOf` gives the player (O149).
+player (`ScriptState::playing`) when `Input::soundOf` gives the player. Play takes them in `Game::heard()` and drops
+the voice playing each.
 
 **Command 387** (`confirmed` by `tools/harness/script_plant_berry.py`, from the test-bed script, mom standing in for
 the tree; the explainer named the routines and the record). An item (a value): it plants that berry in the tree the
