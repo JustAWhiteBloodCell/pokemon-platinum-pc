@@ -630,6 +630,27 @@ rom::Result<void> FieldMenus::flyFrom(const Game &game, std::uint8_t slot) {
 	return {};
 }
 
+namespace {
+
+// What locks the phrase screen's words in `game`: section 34's bits, event flag 0x964 for the moves and the species
+// seen (field-menus.md, The phrase screen).
+PhraseLocks phraseLocksOf(const Game &game) {
+	constexpr std::uint16_t kMovesFlag = 0x964;
+	constexpr std::size_t kBitsPerByte = 8;
+	PhraseLocks locks{.greetings = game.phrase().greetings, .trendy = game.phrase().trendy};
+	const auto moves = script::flag(game.scripts(), kMovesFlag);
+	locks.moves = moves && *moves;
+	const auto &seen = game.wild().dexSeen;
+	locks.seen.assign(seen.size() * kBitsPerByte + 1, false);
+	for (std::size_t species = 1; species < locks.seen.size(); ++species) {
+		const unsigned byte = seen[(species - 1) / kBitsPerByte];
+		locks.seen[species] = ((byte >> ((species - 1) % kBitsPerByte)) & 1U) != 0;
+	}
+	return locks;
+}
+
+}  // namespace
+
 bool FieldMenus::step(const Game &game, const input::Actions &pressed, const input::Actions &held) {
 	sounds_.clear();
 	if (townMap_) {
@@ -695,6 +716,19 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		namingBuffers_ = {};
 		namingBuffers_[0] = species < species_.size() ? charactersOf(species_[species]) : std::vector<std::uint16_t>{};
 	}
+	if (game.scripts().screen != script::Screen::Phrase) {
+		phrase_.reset();  // a state loaded without 782's screen closes it
+	} else if (!phrase_ && !phraseEnded_) {
+		// 782 opens the phrase screen over the field, the script waiting for it (field-menus.md, The phrase screen).
+		const SavedPhrase &saved = game.phrase();
+		const PhraseLocks locks = phraseLocksOf(game);
+		phraseChoices_ = phraseChoices(phraseArt_, saved.phrase[kPhraseSentenceAt], locks);
+		phrase_ = PhraseScreen{};
+		phrase_->view.sentence = saved.phrase[kPhraseSentenceAt];
+		std::ranges::copy_n(saved.phrase.begin() + kPhraseWordsAt, kPhraseWords, phrase_->view.words.begin());
+		phrase_->view.groups = phraseChoices_.open;
+		phrase_->view.locks = locks;
+	}
 	if (game.scripts().partyScreen && !partyCursor_ && !partyPick_) {
 		// 677 opens the party screen over the field, the script waiting for its pick (field-menus.md, Picking a member).
 		partyCursor_ = 0;
@@ -750,6 +784,15 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	}
 	if (namingClosing_) {
 		return true;  // the screen fading out still covers the field
+	}
+	if (phrase_) {
+		stepPhrase(*phrase_, pressed, phraseChoices_);
+		sounds_.insert(sounds_.end(), phrase_->sounds.begin(), phrase_->sounds.end());
+		if (phrase_->end != PhraseEnd::Open) {
+			phraseEnded_ = phrase_->end == PhraseEnd::Confirmed ? std::optional{phrase_->view.words} : std::nullopt;
+			phrase_.reset();
+		}
+		return true;
 	}
 	if (options_) {
 		stepOptionsScreen(*options_, pressed);
@@ -1019,6 +1062,11 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 		return std::unexpected(rom::Error{"the naming screen: " + namingArt.error().message});
 	}
 	out.namingArt_ = std::move(*namingArt);
+	auto phraseArt = readPhraseArt(tree);
+	if (!phraseArt) {
+		return std::unexpected(rom::Error{"the phrase screen: " + phraseArt.error().message});
+	}
+	out.phraseArt_ = std::move(*phraseArt);
 	out.dexArt_ = std::move(*dexArt);
 	out.dexPage_ = std::move(*dexPage);
 	out.dexAreaArt_ = std::move(*areaArt);
@@ -1226,6 +1274,16 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	}
 	if (cardError_) {
 		return std::unexpected(*std::exchange(cardError_, std::nullopt));
+	}
+	if (phrase_) {
+		if (phraseDrawn_ != phrase_->view || !phraseTexture_) {
+			if (auto kept = keep(renderer, phraseTexture_, phraseTop(phraseArt_, phrase_->view)); !kept) {
+				return std::unexpected(kept.error());
+			}
+			phraseDrawn_ = phrase_->view;
+		}
+		overlays_.push_back({{0, 0}, {256, 192}, phraseTexture_.get()});
+		return {};
 	}
 	if (naming_ || namingClosing_) {
 		const NamingScreen &screen = naming_ ? *naming_ : *namingClosing_;
@@ -1649,6 +1707,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	}
 	if (auto name = menus.takeName()) {
 		failed(game.nameMember(std::move(*name)));
+	}
+	if (const auto phrase = menus.takePhrase()) {
+		failed(game.closePhrase(*phrase));
 	}
 	if (const auto flight = menus.takeFly()) {
 		failed(game.use(sim::PartyUse::Fly, flight->first, flight->second));

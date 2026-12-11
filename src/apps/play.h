@@ -124,6 +124,17 @@ struct GoodsStock {
 // FrontierRecordPlay), which close them.
 // Returns whether 726 asked for the extra save data, which then counts as made, nothing written (O133).
 [[nodiscard]] bool serveAtOnce(script::ScriptState &scripts);
+
+// The phrase 782 edits and the words it may use (field-menus.md, The phrase screen): save section 10 + 0x754's kind,
+// sentence and two words, and section 34's bits of the greetings and the trendy words unlocked. A new game's has no
+// words and HELLO, its own language's greeting, alone (`guess` for the phrase).
+inline constexpr std::uint16_t kNoPhraseWord = 0xFFFF, kPhraseKind = 4;  // 782's kind
+inline constexpr std::size_t kPhraseKindAt = 0, kPhraseSentenceAt = 1, kPhraseWordsAt = 2;
+struct SavedPhrase {
+	std::array<std::uint16_t, 4> phrase{0, 0, kNoPhraseWord, kNoPhraseWord};
+	std::uint32_t greetings = 1U << 1, trendy = 0;
+	bool operator==(const SavedPhrase &) const = default;
+};
 // 757's number as the font's codes (game-scripts.md, Command 757): its decimal digits, after spaces or zeros up to its
 // count of digits. The script runner refuses more digits than the count.
 [[nodiscard]] std::vector<std::uint16_t> paddedDigits(const script::BufferNumber &number);
@@ -386,6 +397,12 @@ public:
 	[[nodiscard]] std::array<std::uint16_t, formats::kFrontierRecords> frontier() const;
 	// The goods, seals and Battle Points held (shop-screen.md, Shops of goods): the save's, written back on saving.
 	[[nodiscard]] const sim::mart::Holdings &goodsHeld() const { return goodsHeld_; }
+	// The phrase 782 edits and the words it may use (SavedPhrase): the save's, written back on saving.
+	[[nodiscard]] const SavedPhrase &phrase() const { return phrase_; }
+	// 782's phrase screen closes: CONFIRM with its two words writes 1 to 782's variable and keeps the phrase, kind
+	// 782's, its sentence as it was; none leaves both as they were. The script goes on at the next step. Refused
+	// with no phrase screen open.
+	[[nodiscard]] rom::Result<void> closePhrase(std::optional<std::array<std::uint16_t, 2>> words);
 	// The options screen closed with `word` as the options word (options.md).
 	void setOptions(std::uint16_t word);
 	// The starter screen 180 opened closes with the ball at `cursor` (0-2) picked (script::chooseStarter); its script
@@ -568,6 +585,7 @@ private:
 	std::vector<std::uint16_t> prices_;  // by item, from wildWorld_
 	sim::mart::GoodsData goods_;         // the shops of goods', from the ARM9 code and overlay 7
 	sim::mart::Holdings goodsHeld_;
+	SavedPhrase phrase_;
 	// The marts' lists from the ARM9 code: 328's by list, 327's by the badge count, each as script::shopItems gave it.
 	std::vector<script::Result<std::vector<std::uint16_t>>> martLists_, badgeMarts_;
 	std::uint8_t hour_ = 12;

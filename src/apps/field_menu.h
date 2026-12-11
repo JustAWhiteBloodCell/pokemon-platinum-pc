@@ -20,6 +20,7 @@
 #include "apps/menu_window.h"
 #include "apps/naming_screen.h"
 #include "apps/options_screen.h"
+#include "apps/phrase_screen.h"
 #include "apps/pocket_screen.h"
 #include "apps/pocket_screen_menu.h"
 #include "apps/town_map.h"
@@ -252,6 +253,12 @@ public:
 	// caller answers the script (Game::nameMember).
 	[[nodiscard]] const std::optional<NamingScreen> &naming() const { return naming_; }
 	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeName() { return std::exchange(named_, std::nullopt); }
+	// 782's phrase screen while it is open (field-menus.md, The phrase screen), and how it closed, once: CONFIRM's two
+	// words, or none for a quit. The caller answers the script (Game::closePhrase).
+	[[nodiscard]] const std::optional<PhraseScreen> &phrase() const { return phrase_; }
+	[[nodiscard]] std::optional<std::optional<std::array<std::uint16_t, 2>>> takePhrase() {
+		return std::exchange(phraseEnded_, std::nullopt);
+	}
 	// A letter typed on the PC's keyboard, for the naming screen if it is open.
 	void type(std::uint16_t code);
 	void pictureEnded();
@@ -378,6 +385,12 @@ private:
 	OptionsArt optionsArt_;
 	std::optional<OptionsScreen> options_;
 	NamingArt namingArt_;
+	PhraseArt phraseArt_;
+	std::optional<PhraseScreen> phrase_;
+	PhraseChoices phraseChoices_;
+	std::optional<std::optional<std::array<std::uint16_t, 2>>> phraseEnded_;
+	std::optional<PhraseView> phraseDrawn_;
+	std::shared_ptr<const render::Texture> phraseTexture_;
 	// The species' party icon, read once; none for eggs and forms (O49).
 	const PartyIcon *iconOf(std::uint16_t species);
 	// 187's screen with the member's icon and gender sign, faded (naming_screen.h).

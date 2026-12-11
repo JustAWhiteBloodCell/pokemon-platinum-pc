@@ -100,6 +100,7 @@ struct PhraseView {
 	std::array<std::uint16_t, kPhraseWords> words{kNoWord, kNoWord};
 	std::array<bool, kPhraseGroups> groups{};
 	PhraseLocks locks{};  // what the lists leave out
+	bool operator==(const PhraseView &) const = default;
 };
 // Which of ABC MODE's letters begin a word of the open groups, and the letter a word's first character falls under.
 [[nodiscard]] std::array<bool, kPhraseLetters> phraseLetters(const PhraseArt &art, const PhraseView &view);

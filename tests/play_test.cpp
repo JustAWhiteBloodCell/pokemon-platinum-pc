@@ -631,7 +631,7 @@ void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base) {
 }
 
 // 527's ride, 573's trip, 473's list of leaders, the screens of 169, 170 and 738 and 726's extra save are served
-// in the frame they are asked (O128, O137, O142, O153, O133); 437's and 712's screens and 800's swirl stay.
+// in the frame they are asked (O128, O137, O142, O153, O133); 437's, 712's and 782's screens and 800's swirl stay.
 void servedAtOnce() {
 	script::ScriptState scripts;
 	scripts.tramRide = script::TramRide{0, 2, true};
@@ -650,6 +650,10 @@ void servedAtOnce() {
 	scripts.towerRecord.reset();
 	PT_CHECK((scripts.warpTo == script::WarpTo{418, 12, 34, 3}));
 	PT_CHECK(!apps::serveAtOnce(scripts));
+	scripts.screen = script::Screen::Phrase;  // 782's screen is served by the field menus
+	(void)apps::serveAtOnce(scripts);
+	PT_CHECK(scripts.screen == script::Screen::Phrase);
+	scripts.screen.reset();
 	// A script that opens 170's screen goes on once play serves it: one entry (its offset 2, past the 0xFD13 that ends
 	// the table), then 170 and 2 (end).
 	constexpr std::uint16_t kTownMapView = 170, kEnd = 2, kTableEnd = 0xFD13;
@@ -1458,8 +1462,9 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		PT_CHECK(walksAgain(g));
 		PT_CHECK(g.load(mid).has_value() && g.save() == mid && g.box().shown);  // mid-talk, the box with it
 		std::vector<std::uint8_t> wrong = mid;
-		wrong[wrong.size() - 2] = 0xFF;  // the Battle Points held past 9999
-		wrong.back() = 0xFF;
+		constexpr std::size_t kPhraseBytes = 16;  // the phrase after the goods held
+		wrong[wrong.size() - kPhraseBytes - 2] = 0xFF;  // the Battle Points held past 9999
+		wrong[wrong.size() - kPhraseBytes - 1] = 0xFF;
 		PT_CHECK(!g.load(wrong) && g.save() == mid);
 	}
 	{
@@ -2453,6 +2458,95 @@ void namesMember(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
+// 782's phrase screen in play: the field menus open it with the save's phrase and its unlocked words; quitting
+// leaves 782's variable 0 and the phrase as it was, CONFIRM writes 1 and keeps the words, saved back with section 34
+// (field-menus.md, The phrase screen).
+void phraseServed(const rom::Image &image, const apps::PlayOptions &base) {
+	auto blank = formats::readSave(blankChip());
+	PT_CHECK(blank.has_value());
+	if (!blank)
+		return;
+	formats::Save s = *blank;
+	s.zone = 342;
+	s.x = 115;
+	s.y = 854;
+	s.name.fill(0xFFFF);
+	s.trainerId = 0xC8CE7175;
+	formats::PartyMember m;
+	m.personality = 0x8F5A81AF;
+	m.section(0)[0] = 387 & 0xFF;
+	m.section(0)[1] = 387 >> 8;
+	for (std::size_t i = 0; i < 4; ++i)
+		m.section(0)[4 + i] = static_cast<std::uint8_t>(0xC8CE7175u >> 8 * i);
+	m.section(1)[0] = 33;
+	m.battle[4] = 6;
+	m.battle[6] = m.battle[8] = 20;
+	s.party = {m};
+	constexpr std::uint16_t kRegards = 1281, kAirLock = 1058, kVariable = 0x8004;
+	s.phrase = {apps::kPhraseKind, 0, kRegards, apps::kNoPhraseWord};
+	s.greetingsUnlocked = 0x3F;  // every greeting
+	s.trendyUnlocked = 1;
+	auto file = formats::writeSave(blankChip(), s);
+	auto save = file ? formats::readSave(*file) : blank;
+	PT_CHECK(file && save);
+	if (!file || !save)
+		return;
+	const fs::Tree tree(image);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(menus.has_value());
+	const auto press = [](input::Action a) {
+		input::Actions out;
+		out.set(static_cast<std::size_t>(a));
+		return out;
+	};
+	// Opens the screen as 782 V leaves the scripts, then presses `keys` 40 frames apart.
+	// The save written after, and 782's variable.
+	const auto served = [&](const std::vector<input::Action> &keys)
+		-> std::optional<std::pair<formats::Save, std::uint16_t>> {
+		apps::PlayOptions o = base;
+		PT_CHECK(apps::startFromSave(*save, o).has_value());
+		o.saveFile = *file;
+		o.scripts.screen = script::Screen::Phrase;
+		o.scripts.screenVariable = kVariable;
+		auto game = apps::Game::create(image, o);
+		PT_CHECK(game.has_value());
+		if (!game || !menus)
+			return std::nullopt;
+		std::vector<std::string> errors;
+		PT_CHECK(apps::stepMenusInPlay(*menus, **game, {}, {}, errors) && menus->phrase());
+		if (!menus->phrase())
+			return std::nullopt;
+		const apps::PhraseView &view = menus->phrase()->view;
+		PT_CHECK(view.words[0] == kRegards && view.words[1] == apps::kNoPhraseWord && view.locks.greetings == 0x3F);
+		PT_CHECK(view.groups[7] && view.groups[10] && !view.groups[0]);
+		constexpr int kGap = 40;
+		for (const input::Action k : keys) {
+			for (int f = 0; f < kGap; ++f)  // the menus step the field again once the screen has closed
+				(void)apps::stepMenusInPlay(*menus, **game, f == 0 ? press(k) : input::Actions{}, {}, errors);
+		}
+		PT_CHECK(errors.empty() && !menus->phrase() && !(*game)->scripts().screen);
+		PT_CHECK(!(*game)->closePhrase(std::nullopt));  // closed already
+		auto out = (*game)->saveBytes();
+		auto back = out ? formats::readSave(*out) : std::unexpected(out.error());
+		PT_CHECK(back.has_value());
+		const auto v = script::variable((*game)->scripts(), kVariable);
+		PT_CHECK(v.has_value());
+		if (!back || !v)
+			return std::nullopt;
+		return std::pair{*back, *v};
+	};
+	using input::Action;
+	if (const auto quit = served({Action::Cancel, Action::Up, Action::Confirm})) {
+		PT_CHECK(quit->second == 0 && quit->first.phrase == s.phrase && quit->first.greetingsUnlocked == 0x3F);
+	}
+	// STATUS's third word in the first slot, then CONFIRM.
+	if (const auto kept = served({Action::Confirm, Action::Down, Action::Right, Action::Confirm, Action::Down,
+								  Action::Confirm, Action::Down, Action::Confirm})) {
+		PT_CHECK(kept->second == 1 && kept->first.phrase[2] == kAirLock);
+		PT_CHECK(kept->first.phrase[3] == apps::kNoPhraseWord && kept->first.trendyUnlocked == 1);
+	}
+}
+
 // Oreburgh's trade from a save, then saved: friendship read from the save (A +0x0C), and the traded Pokémon's entry as
 // trade.md, The swap, has it.
 void oreburghTradeSaved(const rom::Image &image, const apps::PlayOptions &base) {
@@ -3044,6 +3138,7 @@ void playersRom() {
 	oreburghTrade(*image, options);
 	oreburghTradeSaved(*image, options);
 	namesMember(*image, options);
+	phraseServed(*image, options);
 	windworksDrifloon(*image, options);
 	levelScripts(*image, options);
 	giratinaFormed(*image, options);

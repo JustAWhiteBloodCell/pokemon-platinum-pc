@@ -268,6 +268,9 @@ formats::Save Game::liveSave() const {
 	s.store = goodsHeld_.store;
 	s.sealCounts = goodsHeld_.seals;
 	s.battlePoints = goodsHeld_.points;
+	s.phrase = phrase_.phrase;
+	s.greetingsUnlocked = phrase_.greetings;
+	s.trendyUnlocked = phrase_.trendy;
 	clearFrontier(s, scripts_.frontierClears);
 	s.dexCaught = wild_.dexCaught;
 	s.dexSeen = wild_.dexSeen;
@@ -308,6 +311,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.store = goodsHeld_.store;
 	s.sealCounts = goodsHeld_.seals;
 	s.battlePoints = goodsHeld_.points;
+	s.phrase = phrase_.phrase;
+	s.greetingsUnlocked = phrase_.greetings;
+	s.trendyUnlocked = phrase_.trendy;
 	clearFrontier(s, scripts_.frontierClears);
 	s.respawn = wild_.respawn;
 	s.repel = wild_.repel;

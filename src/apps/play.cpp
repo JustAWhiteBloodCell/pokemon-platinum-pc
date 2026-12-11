@@ -248,6 +248,8 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		game->goodsHeld_.seals = options.startSave->sealCounts;
 		game->goodsHeld_.capsules = options.startSave->capsules;
 		game->goodsHeld_.points = std::min(options.startSave->battlePoints, sim::mart::kMostPoints);
+		game->phrase_ = SavedPhrase{options.startSave->phrase, options.startSave->greetingsUnlocked,
+									options.startSave->trendyUnlocked};
 	}
 	game->date_ = options.date;
 	game->wild_.dexCaught = options.dexCaught;
@@ -1413,6 +1415,21 @@ rom::Result<void> Game::choosePartyMember(std::optional<std::uint8_t> slot) {
 	return {};
 }
 
+rom::Result<void> Game::closePhrase(std::optional<std::array<std::uint16_t, 2>> words) {
+	if (scripts_.screen != script::Screen::Phrase) {
+		return std::unexpected(Error{"no phrase screen is open"});
+	}
+	if (words) {
+		if (auto set = script::setVariable(scripts_, scripts_.screenVariable, 1); !set) {
+			return std::unexpected(Error{"782's variable: " + set.error().message});
+		}
+		phrase_.phrase[kPhraseKindAt] = kPhraseKind;
+		std::ranges::copy(*words, phrase_.phrase.begin() + kPhraseWordsAt);
+	}
+	scripts_.screen.reset();
+	return {};
+}
+
 rom::Result<void> Game::nameMember(std::vector<std::uint16_t> name) {
 	const std::optional<script::Naming> &asked = scripts_.naming;
 	if (!asked || asked->closed || asked->slot >= wild_.party.size()) {
@@ -1876,6 +1893,7 @@ std::uint32_t get32(std::span<const std::uint8_t> b, std::size_t at) {
 
 // shown, bank, index, page, pages, letters, wait, first, sped (0xFF none), held; then the wild state's length and bytes
 constexpr std::size_t kBoxBytes = 15;
+constexpr std::size_t kPhraseBytes = 16;  // SavedPhrase at the state's end: four u16s, then two u32s
 
 }  // namespace
 
@@ -1902,6 +1920,12 @@ std::vector<std::uint8_t> Game::save() const {
 	out.insert(out.end(), wild.begin(), wild.end());
 	put32(out, static_cast<std::uint32_t>(held.size()));
 	out.insert(out.end(), held.begin(), held.end());
+	for (const std::uint16_t w : phrase_.phrase) {
+		out.push_back(static_cast<std::uint8_t>(w));
+		out.push_back(static_cast<std::uint8_t>(w >> 8));
+	}
+	put32(out, phrase_.greetings);
+	put32(out, phrase_.trendy);
 	return out;
 }
 
@@ -1925,14 +1949,21 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 		return fail("its wild state's length does not leave the goods held");
 	}
 	const std::size_t heldAt = wildAt + wildLength + 4;
-	if (get32(bytes, heldAt - 4) != bytes.size() - heldAt) {
-		return fail("its goods held's length does not reach the end");
+	if (bytes.size() - heldAt < kPhraseBytes || get32(bytes, heldAt - 4) != bytes.size() - heldAt - kPhraseBytes) {
+		return fail("its goods held's length does not reach the phrase at the end");
 	}
+	const std::size_t phraseAt = bytes.size() - kPhraseBytes;
+	SavedPhrase phrase;
+	for (std::size_t i = 0; i < phrase.phrase.size(); ++i) {
+		phrase.phrase[i] = static_cast<std::uint16_t>(bytes[phraseAt + 2 * i] | bytes[phraseAt + 2 * i + 1] << 8);
+	}
+	phrase.greetings = get32(bytes, phraseAt + 2 * phrase.phrase.size());
+	phrase.trendy = get32(bytes, phraseAt + 2 * phrase.phrase.size() + 4);
 	auto wild = sim::wild::load(bytes.subspan(wildAt, wildLength));
 	if (!wild) {
 		return fail(wild.error().message);
 	}
-	auto held = sim::mart::loadHoldings(bytes.subspan(heldAt));
+	auto held = sim::mart::loadHoldings(bytes.subspan(heldAt, phraseAt - heldAt));
 	if (!held) {
 		return fail(held.error().message);
 	}
@@ -1987,6 +2018,7 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 		return fail("its party has more than six");
 	}
 	goodsHeld_ = std::move(*held);
+	phrase_ = phrase;
 	state_ = std::move(*field);
 	scripts_ = std::move(*scripts);
 	box_ = box;
@@ -2169,8 +2201,8 @@ bool serveAtOnce(script::ScriptState &scripts) {
 	if (scripts.towerRecord && scripts.towerRecord->a != 0) {
 		scripts.towerRecord.reset();
 	}
-	if (scripts.screen != script::Screen::Overlay121) {
-		scripts.screen.reset();  // 800's swirl is drawn; the runner ends it
+	if (scripts.screen != script::Screen::Overlay121 && scripts.screen != script::Screen::Phrase) {
+		scripts.screen.reset();  // 800's swirl is drawn and the runner ends it; 782's is served (closePhrase)
 	}
 	if (const auto sail = std::exchange(scripts.sail, std::nullopt)) {
 		scripts.warpTo = script::WarpTo{sail->zone, sail->x, sail->z, sail->facing};

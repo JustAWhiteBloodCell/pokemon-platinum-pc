@@ -27,7 +27,7 @@ gives them to the party, uses medicine, repels and the Escape Rope, and throws t
 | 🟡 | People and scripts | 3,431 of 4,079 scripts run to their end; zones' level scripts run when the game runs them ([game-scripts](docs/re/game-scripts.md), [level scripts](docs/re/field-movement.md#level-scripts)) |
 | 🟡 | Battles | 634 of 921 trainers use only played moves; singles match the game turn by turn; doubles and multis play ([battle](docs/re/battle.md)) |
 | 🟡 | Trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
-| 🟡 | Menus | Field, choice and list menus; party, bag, mart, records, save, starter and nickname screens; the Spear Pillar swirl ([field menus](docs/design/field-menus.md)) |
+| 🟡 | Menus | Field, choice and list menus; party, bag, mart, records, save, starter, nickname and phrase screens; the Spear Pillar swirl ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | Read and written as the game does, records, score and Fashion Case included ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | Music, sound effects and cries in the field, Rowan's talk, the starter choice and battles, moves' sounds included ([play audio](docs/design/play-audio.md)) |

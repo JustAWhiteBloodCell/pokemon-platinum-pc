@@ -33,6 +33,9 @@ constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the play
 constexpr std::size_t repelAt = 0x8073;    // a repel's steps left (docs/re/saves.md)
 constexpr std::size_t extraSaveAt = 0x2811;  // section 10 + 0x74D, its bit 0 read by 727 (docs/re/saves.md)
 constexpr std::uint8_t extraSaveBit = 0x01;
+// The phrase 782 edits, section 10 + 0x754: four u16s; section 34's two u32s of unlocked words (field-menus.md, The
+// phrase screen).
+constexpr std::size_t phraseAt = 0x2818, phraseUnlocksAt = 0xCEB0;
 constexpr std::size_t partyCountAt = 0x9C, partyAt = 0xA0, rivalNameAt = 0x27E8;
 constexpr std::size_t variablesAt = 0xDAC, flagsAt = variablesAt + 2 * savedVariableCount;
 // The zone the game continues in, and the player's record: its facing byte and its tile (docs/re/saves.md).
@@ -101,6 +104,11 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.dexGiven = b[dexGivenAt];
 	s.dexGenders = b[dexGendersAt];
 	s.dexLanguages = b[dexLanguagesAt];
+	for (std::size_t i = 0; i < s.phrase.size(); ++i) {
+		s.phrase[i] = le16(b, phraseAt + 2 * i);
+	}
+	s.greetingsUnlocked = le32(b, phraseUnlocksAt);
+	s.trendyUnlocked = le32(b, phraseUnlocksAt + 4);
 	s.dexNational = b[dexNationalAt];
 	s.profileMark = (b[profileFlagsAt] & profileMarkBit) != 0;
 	s.region = b[regionAt];
@@ -413,6 +421,11 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[dexGivenAt] = s.dexGiven;
 	b[dexGendersAt] = s.dexGenders;
 	b[dexLanguagesAt] = s.dexLanguages;
+	for (std::size_t i = 0; i < s.phrase.size(); ++i) {
+		put16(b + phraseAt + 2 * i, s.phrase[i]);
+	}
+	put32(b + phraseUnlocksAt, s.greetingsUnlocked);
+	put32(b + phraseUnlocksAt + 4, s.trendyUnlocked);
 	b[dexNationalAt] = s.dexNational;
 	std::ranges::copy(s.records, b + recordsAt);
 	for (std::size_t id = 0; id < kCountedAccessories; ++id) {

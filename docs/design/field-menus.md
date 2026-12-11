@@ -205,9 +205,15 @@ case or in probes of the same start (presses at chosen gaps), `confirmed`:
 
 `phraseTop` and `phraseBottom` draw all of that, and `tools/harness/menu_phrase.py` finds every pixel of both
 screens equal at 5 bits in each case with an engine picture (`confirmed`). Not done (O162): POKéMON's and MOVE's
-lists opened in a case, the cursor on ABC MODE's letters, the fades, and reading the save's phrase (section 10
-+ 0x754: the kind, 4 for 782, the sentence and two words, by the explainer's reading). Play still closes 782 at once,
-a quit.
+lists opened in a case, the cursor on ABC MODE's letters and the fades.
+
+Play (`FieldMenus`, `Game::closePhrase`): when 782 opens the screen, the field menus open it over the field with the
+save's phrase (section 10 + 0x754: the kind, 4 for 782, the sentence and two words, by the explainer's reading;
+`Save::phrase`) and the locks of section 34 (`Save::greetingsUnlocked`, `trendyUnlocked`), event flag 0x964 and the
+species seen, step it with the field's keys and show its top screen. CONFIRM writes 1 to 782's variable and keeps the
+words with kind 4; quitting leaves both. The phrase and section 34 are in the game's state and written back on
+saving (`play_test`'s `phraseServed`). The game takes a second A after CONFIRM (game-scripts.md, Command 782, whose
+last sentence still says play closes 782 at once); the engine ends on the first (O162).
 
 `tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in its cases (named above and in the script)
 and compares each with the engine's pictures in DIR where they are there. What
