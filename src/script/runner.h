@@ -238,6 +238,10 @@ struct Input {
 	// The byte at save section 23 + 0xBDB, which 484 gives (game-scripts.md, Command 484); none where no save is
 	// given, and 484 then fails.
 	std::optional<std::uint8_t> frontierByte = {};
+	// Save section 23's u16 at + 0 (record 0, the Battle Tower's best streak by rule 0) and its u16 at + 0x95C, which
+	// 480 reads (game-scripts.md, Command 480); none where no save is given, and 480 then fails.
+	std::optional<std::uint16_t> towerBest = {};
+	std::optional<std::uint16_t> frontierMarks = {};
 };
 
 // What a command leaves its script to do next.

@@ -232,6 +232,50 @@ Result<Flow> onClearHallStreak(Machine &m) {
 	return Flow::Continue;
 }
 
+namespace {
+// 480's answer from the Tower's best streak and the bits of section 23 + 0x95C (game-scripts.md, Command 480): three
+// tiers of streak, each with a bit that ends the tier and a bit that picks the second answer.
+struct StreakTier {
+	std::uint16_t from;  // the streak the tier starts at
+	std::uint8_t done, second;  // its bits of the marks
+	std::uint16_t answer;  // with `second` set, answer + 3
+};
+constexpr std::array<StreakTier, 3> kStreakTiers{{{20, 13, 14, 1}, {50, 0, 2, 2}, {100, 1, 3, 3}}};
+constexpr std::uint16_t kSecondAnswer = 3, kNoTier = 0;
+
+std::uint16_t towerTier(std::uint16_t best, std::uint16_t marks) {
+	const auto set = [&](std::uint8_t bit) { return (marks >> bit & 1) != 0; };
+	if (std::ranges::all_of(kStreakTiers, [&](const StreakTier &t) { return set(t.done); })) {
+		return kNoTier;
+	}
+	for (const StreakTier &t : kStreakTiers) {
+		if (best < t.from) {
+			return kNoTier;
+		}
+		if (!set(t.done)) {
+			return static_cast<std::uint16_t>(t.answer + (set(t.second) ? kSecondAnswer : 0));
+		}
+	}
+	return kNoTier;
+}
+}
+
+// 480 (game-scripts.md, Command 480): `towerTier` of `Input::towerBest` and `Input::frontierMarks`.
+Result<Flow> onRankTowerStreak(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto best = m.input().towerBest, marks = m.input().frontierMarks;
+	if (!best || !marks) {
+		return fail("480 needs save section 23's u16 at + 0 and + 0x95C (O170)");
+	}
+	if (auto set = setVariable(m.state(), *out, towerTier(*best, *marks)); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
 // 702 (game-scripts.md, Command 702): the flag counts here, the rest from `Input::savedStars`.
 Result<Flow> onCountStars(Machine &m) {
 	constexpr std::uint16_t kFirstAnyFlag = 0x968, kLastAnyFlag = 0x96C, kSavedMost = 3;
@@ -848,6 +892,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::RecordMember, onRecordMember);
 	c.set(Command::CountStars, onCountStars);
 	c.set(Command::ReadFrontierByte, onReadFrontierByte);
+	c.set(Command::RankTowerStreak, onRankTowerStreak);
 	c.set(Command::ClearFactoryStreak, onClearFactoryStreak);
 	c.set(Command::ClearHallStreak, onClearHallStreak);
 	c.set(Command::RecordRoom, onRecordRoom);

@@ -119,6 +119,7 @@ enum class Command : std::uint16_t {
 	GivePokemon = 150,
 	GiveEgg = 151,
 	NotPlayersMember = 409,
+	RankTowerStreak = 480,
 	ReadFrontierByte = 484,
 	CountRecord = 485,
 	RecordMember = 696,
