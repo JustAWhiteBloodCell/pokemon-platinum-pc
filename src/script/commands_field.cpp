@@ -741,6 +741,37 @@ Result<Flow> onPropAnimation(Machine &m) {
 	return Flow::Yield;
 }
 
+// 606 (game-scripts.md, Commands 606 and 607): no operands. Starts the zone prop's looping animation, unless one has
+// started already; the script goes on at once.
+Result<Flow> onStartPropRounds(Machine &m) {
+	if (!m.state().propRounds) {
+		m.state().propRounds = PropRounds{};
+	}
+	return Flow::Continue;
+}
+
+// 607: no operands. Waits for the end of the animation's first round at least kPropRoundMargin frames off and parks it
+// there, or kPropParkedFrames once it is parked.
+Result<Flow> onParkPropRounds(Machine &m) {
+	auto &rounds = m.state().propRounds;
+	if (!rounds) {
+		return fail("607 with no animation that 606 started");
+	}
+	std::uint32_t frames = kPropParkedFrames;
+	if (!rounds->parked) {
+		const std::uint32_t from = rounds->elapsed + kPropRoundMargin;
+		std::uint32_t end = kPropFirstRound;
+		if (from > end) {
+			end += (from - end + kPropRound - 1) / kPropRound * kPropRound;
+		}
+		frames = end - rounds->elapsed;
+		rounds->parked = true;
+	}
+	m.context().until = Until::Frames;
+	m.context().wait = static_cast<std::uint16_t>(frames - 1);
+	return Flow::Yield;
+}
+
 // 713 (game-scripts.md, Commands 713 and 714): the game zeroes the gym's saved count, and the gym's set-up, which runs
 // after it on every entry, copies kGymTurnVariable over it. The engine keeps only the variable, so nothing changes.
 Result<Flow> onResetGym(Machine &) { return Flow::Continue; }
@@ -774,6 +805,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::SetRespawn, onSetRespawn);
 	c.set(Command::DrawWeather, onDrawWeather);
 	c.set(Command::PropAnimation, onPropAnimation);
+	c.set(Command::StartPropRounds, onStartPropRounds);
+	c.set(Command::ParkPropRounds, onParkPropRounds);
 	c.set(Command::Shake, onShake);
 	c.set(Command::ResetWater, onResetWater);
 	c.set(Command::PressWaterSwitch, onPressWaterSwitch);

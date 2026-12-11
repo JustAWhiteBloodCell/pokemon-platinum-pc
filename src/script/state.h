@@ -469,6 +469,16 @@ constexpr std::uint16_t propEndFrame(std::uint8_t set) {
 constexpr std::uint16_t propAnimationFrames(std::uint8_t set) {
 	return static_cast<std::uint16_t>(propEndFrame(set) + kPropEndSoundFrames);
 }
+// The looping animation of a zone's prop that 606 started (game-scripts.md, Commands 606 and 607), for whoever draws
+// it: the frames since 606, and whether 607 has parked it at the end of a round.
+struct PropRounds {
+	std::uint16_t elapsed = 0;
+	bool parked = false;
+	bool operator==(const PropRounds &) const = default;
+};
+// Its first round ends this many frames after 606, each later one this many after the last; 607 goes on at the end
+// of the first round at least kPropRoundMargin frames off, or after kPropParkedFrames once the animation is parked.
+inline constexpr std::uint16_t kPropFirstRound = 131, kPropRound = 122, kPropRoundMargin = 8, kPropParkedFrames = 6;
 // A Great Marsh visit (game-scripts.md, Commands 514 and 795): save section 6's balls left (+ 0x98) and steps
 // (+ 0x96), and the 8-byte record at save section 27 + 0xB80, whose byte `kMarshVisiting` 514 sets as a visit starts
 // and whose byte `kMarshCatches` counts the visit's catches.
@@ -1100,6 +1110,7 @@ struct ScriptState {
 	std::optional<Lift> rideLift;
 	// The prop animation 572 started, until it ends.
 	std::optional<PropAnimation> propAnimation;
+	std::optional<PropRounds> propRounds;
 	// 200's ask (game-scripts.md, Command 200): true to get on the bike, false to get off, for the field.
 	std::optional<bool> bikeAsked;
 	// The message is the field's, not a script's: the registered item's (field-movement.md, The bicycle). It

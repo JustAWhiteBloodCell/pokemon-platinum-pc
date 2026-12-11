@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, ballCapsules = 169, townMapView = 170, overlay121 = 800, cardPick = 738, mysteryGift = 574, setReturnPoint = 283, floorBox = 285, orbsBack = 797, showMenuInColumns = 72, showTalkerMessage = 524, setMapBlockBits = 371, screenEffect = 525, phraseScreen = 782, contestRecord = 278, unnamed634 = 634, geonet = 517, phraseInterview = 165, hatch = 428, fieldNibble = 735, autograph = 299, specialWildBattle = 792, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, ballCapsules = 169, townMapView = 170, overlay121 = 800, cardPick = 738, mysteryGift = 574, setReturnPoint = 283, floorBox = 285, orbsBack = 797, showMenuInColumns = 72, showTalkerMessage = 524, setMapBlockBits = 371, screenEffect = 525, phraseScreen = 782, contestRecord = 278, unnamed634 = 634, geonet = 517, phraseInterview = 165, hatch = 428, fieldNibble = 735, autograph = 299, specialWildBattle = 792, startPropRounds = 606, parkPropRounds = 607, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -4289,6 +4289,44 @@ void bagTests() {
 		ps.screen.reset();
 		PT_CHECK(script::setVariable(ps, 0x4080, 1) && script::step(ps, commands, one(phraseFile), {}));
 		PT_CHECK(ps.contexts.empty() && script::variable(ps, 0x4080) == 1);
+	}
+	// 606 starts the prop's rounds and goes on; 607 then goes on at the end of the first round at least 8 frames off
+	// and parks it, and a later 607 waits 6 frames; 607 with no rounds started fails
+	// (tools/harness/script_prop_rounds.py).
+	for (const auto &[at, goesOn] : {std::pair<int, int>{157, 253}, {241, 253}, {245, 253}, {249, 375}, {407, 497}}) {
+		Builder pb(2);
+		pb.entry(0);
+		pb.op(startPropRounds).op(cmd::end);
+		pb.entry(1);
+		pb.op(parkPropRounds).op(setNumber).u16(0x4000).u16(1).op(parkPropRounds).op(setNumber).u16(0x4001).u16(1);
+		pb.op(cmd::end);
+		const Blob propFile = pb.done();
+		script::ScriptState ps;
+		PT_CHECK(script::start(ps, one(propFile), {0, 0, 0}) && script::step(ps, commands, one(propFile), {}));
+		PT_CHECK(ps.contexts.empty() && (ps.propRounds == script::PropRounds{}));
+		for (int f = 1; f < at; ++f) {
+			PT_CHECK(script::step(ps, commands, one(propFile), {}));
+		}
+		// The frame's counters move before its commands run, so 607 sees `at`.
+		PT_CHECK(ps.propRounds->elapsed == at - 1 && script::start(ps, one(propFile), {0, 0, 1}));
+		int frame = at;
+		for (; frame < at + 1000 && script::variable(ps, 0x4000) == 0; ++frame) {
+			PT_CHECK(script::step(ps, commands, one(propFile), {}));
+		}
+		PT_CHECK(frame - 1 == goesOn && ps.propRounds->parked && script::load(script::save(ps)) == ps);
+		const int parkedAt = frame - 1;
+		for (; frame < parkedAt + 100 && script::variable(ps, 0x4001) == 0; ++frame) {
+			PT_CHECK(script::step(ps, commands, one(propFile), {}));
+		}
+		PT_CHECK(frame - 1 == parkedAt + script::kPropParkedFrames);
+	}
+	{
+		Builder pb(1);
+		pb.entry(0);
+		pb.op(parkPropRounds).op(cmd::end);
+		const Blob propFile = pb.done();
+		script::ScriptState ps;
+		PT_CHECK(script::start(ps, one(propFile), {0, 0, 0}) && !script::step(ps, commands, one(propFile), {}));
 	}
 	// 735 gives one field draw's low four bits and goes on at once; it fails with no generator
 	// (tools/harness/script_field_nibble.py).

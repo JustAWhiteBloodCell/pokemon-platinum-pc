@@ -327,6 +327,8 @@ enum class Command : std::uint16_t {
 	ClearPersonBit = 433,
 	SetPersonBit = 434,
 	Geonet = 517,
+	StartPropRounds = 606,
+	ParkPropRounds = 607,
 	Unnamed634 = 634,
 	FieldNibble = 735,
 	ShowPeople = 813,

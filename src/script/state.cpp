@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 126;
+constexpr std::uint32_t kVersion = 127;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -648,6 +648,9 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.treePose.value_or(0), 1);
 	put(out, s.screen ? static_cast<std::uint8_t>(*s.screen) : 0, 1);
 	put(out, s.screenVariable, 2);
+	put(out, s.propRounds ? 1 : 0, 1);
+	put(out, s.propRounds ? s.propRounds->elapsed : 0, 2);
+	put(out, s.propRounds && s.propRounds->parked ? 1 : 0, 1);
 	put(out, s.mysteryGiftGiven ? 1 : 0, 1);
 	put(out, s.returnPoint ? 1 : 0, 1);
 	const ReturnPoint point = s.returnPoint.value_or(ReturnPoint{});
@@ -1600,6 +1603,17 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		s.screen = static_cast<Screen>(opened);
 	}
 	s.screenVariable = static_cast<std::uint16_t>(r.get(2));
+	{
+		const auto rounds = r.get(1);
+		const auto elapsed = static_cast<std::uint16_t>(r.get(2));
+		const auto parked = r.get(1);
+		if (rounds > 1 || parked > 1 || (rounds == 0 && (elapsed != 0 || parked != 0))) {
+			return fail("the script state has a bad prop animation of 606");
+		}
+		if (rounds) {
+			s.propRounds = PropRounds{elapsed, parked == 1};
+		}
+	}
 	if (const auto given = r.get(1); given > 1) {
 		return fail("the script state has a bad Mystery Gift mark");
 	} else {

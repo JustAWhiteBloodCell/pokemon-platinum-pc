@@ -540,6 +540,10 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		++state.walkways->turn->elapsed >= walkwayTurnFrames(state.walkways->turn->kind)) {
 		state.walkways->turn.reset();
 	}
+	if (state.propRounds && !state.propRounds->parked &&
+		state.propRounds->elapsed < std::numeric_limits<std::uint16_t>::max()) {
+		++state.propRounds->elapsed;
+	}
 	if (state.propAnimation) {
 		const std::uint16_t elapsed = ++state.propAnimation->elapsed;
 		if (elapsed == kPropStartFrame) {
