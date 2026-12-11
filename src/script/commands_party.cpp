@@ -587,6 +587,12 @@ Result<Flow> onGiveDexGenders(Machine &m) {
 	return Flow::Continue;
 }
 
+// 555 (game-scripts.md, Command 555): the Pokédex's other languages' entries given, the next byte; goes on at once.
+Result<Flow> onGiveDexLanguages(Machine &m) {
+	m.state().dexLanguages = true;
+	return Flow::Continue;
+}
+
 Result<Flow> onGiveShoes(Machine &m) {
 	m.state().runningShoes = true;
 	return Flow::Continue;
@@ -979,6 +985,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::AnyVirus, given(Command::AnyVirus, anyVirusAnswer));
 	c.set(Command::GiveDex, onGiveDex);
 	c.set(Command::GiveDexGenders, onGiveDexGenders);
+	c.set(Command::GiveDexLanguages, onGiveDexLanguages);
 	c.set(Command::ReadDex, given(Command::ReadDex, readDexAnswer));
 	c.set(Command::GiveShoes, onGiveShoes);
 	c.set(Command::ReadShoes, given(Command::ReadShoes, readShoesAnswer));

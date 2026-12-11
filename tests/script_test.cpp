@@ -4814,6 +4814,14 @@ void bagTests() {
 		script::ScriptState s;
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
 		PT_CHECK(s.contexts.empty() && s.dexGenders && script::load(script::save(s)) == s);
+		// 555 the other languages' entries, the same way.
+		Builder g(1);
+		g.entry(0);
+		g.op(giveDexLanguages).op(cmd::end);
+		const Blob file555 = g.done();
+		script::ScriptState l;
+		PT_CHECK(script::start(l, one(file555), {0, 0, 0}) && script::step(l, commands, one(file555), {}));
+		PT_CHECK(l.contexts.empty() && l.dexLanguages && !l.dexGenders && script::load(script::save(l)) == l);
 	}
 	// 709 and 721 (tools/harness/script_frontier_clear.py): the records and bits each clears, going on at once; A 3,
 	// and B past 1, are refused.

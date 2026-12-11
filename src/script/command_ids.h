@@ -30,6 +30,7 @@ enum class Command : std::uint16_t {
 	ShowMessage = 44,
 	ShowMessageBy = 45,
 	GiveSeals = 148,
+	GiveDexLanguages = 555,
 	GiveDexGenders = 556,
 	RibbonCount = 559,
 	DrawPicks = 756,
