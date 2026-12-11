@@ -1,5 +1,7 @@
 #include "sim/battle/effects.h"
 
+#include "sim/battle/ai.h"
+
 #include <algorithm>
 #include <array>
 #include <format>
@@ -2656,6 +2658,46 @@ Result<void> playRoar(Context &c) {
 	return {};
 }
 
+// Baton Pass (battle-moves.md, Baton Pass): no draw of its own. It fails with no member on the user's side
+// to come in. Otherwise the user goes back, the member its trainer picks as after a faint comes in, and the
+// stages and the kept bits of the condition and move-effect words pass to it; then the newcomer's ability
+// pass. The player's Baton Pass, one in a double battle and one onto Stealth Rock are refused.
+Result<void> playBatonPass(Context &c) {
+	BattleState &s = c.state;
+	if (s.count == kDoubleCount || s.multi || c.who != 1) {
+		return fail("battle: Baton Pass by the player or in a double battle is not measured");
+	}
+	Action a = actionOf(c, c.who);
+	a.hit = s.reserves != 0 && std::ranges::any_of(std::span(s.reserve).first(s.reserves),
+	                                                [](const Battler &b) { return b.hp != 0; });
+	if (!a.hit) {
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	if (s.rocks[1]) {
+		return fail("battle: Baton Pass onto Stealth Rock is not measured");
+	}
+	const std::span<const Battler> reserves(s.reserve.data(), s.reserves);
+	auto picked = s.reserves == 1 ? Result<std::size_t>{0} :
+	                                nextMember(reserves, s.battlers[1], s.battlers[0], c.data);
+	if (!picked) {
+		return std::unexpected(picked.error());
+	}
+	const Battler leaving = s.battlers[1];
+	c.turn.actions.push_back(a);
+	swapIn(s, 1, *picked);
+	Battler &in = s.battlers[1];
+	in.stages = leaving.stages;
+	in.condition = leaving.condition & kPassedCondition;
+	in.moveEffects = leaving.moveEffects & kPassedMoveEffects;
+	s.rng.next();  // the newcomer's ability pass
+	s.rng.next();
+	c.turn.forcedIn = s.enemyMember;
+	pass(s);
+	return {};
+}
+
 // Teleport fails in a trainer's battle: no draw, the pass at the end (battle.md, Teleport).
 Result<void> playTeleport(Context &c) {
 	if (c.state.kind != Kind::Trainer) {
@@ -2720,6 +2762,7 @@ const Family kMimicFamily{.handler = playMimic, .chosen = true};
 const Family kFocusFamily{.handler = playFocus, .user = true};
 const Family kTeleportFamily{.handler = playTeleport, .user = true};
 const Family kRoarFamily{.handler = playRoar, .chosen = true, .aimed = true};
+const Family kBatonFamily{.handler = playBatonPass, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kHazeFamily{.handler = playHaze, .field = true};
@@ -2738,7 +2781,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 138> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 139> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2877,6 +2920,7 @@ const std::array<std::pair<Effect, const Family *>, 138> kFamilies{{
 	{Effect::HighCritical, &kDamageFamily},
 	{Effect::Earthquake, &kDamageFamily},
 	{Effect::Roar, &kRoarFamily},
+	{Effect::BatonPass, &kBatonFamily},
 }};
 
 const Family *familyOf(const Move &m) {

@@ -677,7 +677,7 @@ constexpr std::uint32_t kGravityFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
 // Magnitude is measured under flags 0, 1, 2 and 7 (battle-moves.md, Magnitude).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 18> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 19> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
 	{Effect::WaterSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
@@ -698,6 +698,8 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 18> kMeasuredFlags{{
 	{Effect::Roar, kRingFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle-moves.md, Sucker
 	// Punch).
+	// battle-moves.md, Baton Pass: flag 2 draws for it; flag 5 has a test of its own
+	{Effect::BatonPass, kRingFlags},
 	{Effect::SuckerPunch, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Strongest)},
 }};
 // The status moves flag 0 may read Safeguard for, not measured at a side under it (battle-moves.md,
@@ -719,7 +721,8 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::Assist, Effect::MirrorMove,
                                      Effect::WorrySeed, Effect::HelpingHand, Effect::Tailwind,
                                      Effect::Sandstorm, Effect::StealthRock, Effect::SunnyDay,
-                                     Effect::RainDance, Effect::Hail, Effect::Roar};
+                                     Effect::RainDance, Effect::Hail, Effect::Roar,
+                                     Effect::BatonPass};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, const Lasting &lasting) {
@@ -903,7 +906,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 55> kUselessWhen{{
+const std::array<Useless, 56> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -941,6 +944,8 @@ const std::array<Useless, 55> kUselessWhen{{
 	{Effect::Selfdestruct, [](const Scoring &c, const Move &) { return c.selfReserves == 0 && c.targetReserves != 0; }},
 	{Effect::Selfdestruct, [](const Scoring &c, const Move &) { return c.selfReserves == 0; }, score::kLastBlast},
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
+	// Baton Pass with no member on the AI's side to come in (battle-moves.md, Baton Pass).
+	{Effect::BatonPass, [](const Scoring &c, const Move &) { return c.selfReserves == 0; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
 	 [](const Scoring &c, const Move &) {
@@ -1098,7 +1103,8 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Assist,
                                 Effect::Payback, Effect::FuryCutter, Effect::Disable, Effect::HelpingHand,
                                 Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
-                                Effect::Tailwind, Effect::Sandstorm, Effect::StealthRock, Effect::Roar};
+                                Effect::Tailwind, Effect::Sandstorm, Effect::StealthRock, Effect::Roar,
+                                Effect::BatonPass};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 

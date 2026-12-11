@@ -99,6 +99,7 @@ enum class Effect : std::uint16_t {
 	Stomp = 150,
 	Teleport = 153,
 	Roar = 28,  // and Whirlwind
+	BatonPass = 127,  // the user goes back, and what it keeps passes to the member that comes in
 	SuckerPunch = 248,  // damage only at a target about to use a move with power
 	Swagger = 118,      // the target's Attack two stages up, then confused
 	Revenge = 185,  // Revenge and Avalanche: double power after damage from the target this turn
@@ -337,6 +338,8 @@ inline constexpr std::uint32_t kImprisoning = 0x2000, kImprisonSeen = 0x40000000
 // Magnet Rise's bit in the move-effect word; 0x0400 (guess: Ingrain) keeps a battler on the ground
 // (battle-moves.md, Magnet Rise).
 inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
+// What Baton Pass hands on of the condition word and of the move-effect word (battle-moves.md, Baton Pass).
+inline constexpr std::uint32_t kPassedCondition = 0x15100007, kPassedMoveEffects = 0x0FA3843F;
 // Mud Sport's and Water Sport's marks in the move-effect word (battle-moves.md, Mud Sport; Water Sport).
 inline constexpr std::uint32_t kMudSport = 0x10000, kWaterSport = 0x20000;
 // What a move's power is divided by under the Sport of its type, rounded down (battle-moves.md, Mud Sport).

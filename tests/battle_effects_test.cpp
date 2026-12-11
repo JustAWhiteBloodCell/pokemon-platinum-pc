@@ -910,6 +910,39 @@ void roar() {
 	PT_CHECK(!step(rocky, {.enemySlot = 1}, d));
 }
 
+// Baton Pass (battle-moves.md, Baton Pass) by a trainer's Pokémon in a single battle: the reserve comes in
+// with its stages and Focus Energy, and the one that went out waits among the reserves with neither; with no
+// reserve it fails and nothing changes.
+void batonPass() {
+	Data d = data();
+	constexpr std::uint16_t kBatonMove = 137;  // not the ROM's number
+	d.moves[kBatonMove] = mv(Effect::BatonPass, 2, 0, 0, 0);
+	d.moves[kBatonMove].target = raw(Target::User);
+	BattleState s = wild(31);
+	s.kind = Kind::Trainer;
+	s.battlers[1].moves = {kBatonMove, 0, 0, 0};
+	s.battlers[1].pp = {20, 0, 0, 0};
+	s.battlers[1].stages[Attack] = kNeutralStage + 2;
+	s.battlers[1].condition = kFocused;
+	const Battler lead = s.battlers[1];
+	BattleState alone = s;
+	s.reserve[0] = lead;
+	s.reserve[0].species = 16;
+	s.reserve[0].stages.fill(kNeutralStage);
+	s.reserve[0].condition = 0;
+	s.reserveMember[0] = 1;
+	s.reserves = 1;
+	s.enemyParty = 2;
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && t->forcedIn == 1 && s.battlers[1].species == 16 && s.enemyMember == 1);
+	PT_CHECK(s.battlers[1].stages[Attack] == kNeutralStage + 2 && s.battlers[1].condition == kFocused);
+	PT_CHECK(s.reserve[0].species == lead.species && s.reserve[0].stages[Attack] == kNeutralStage &&
+	         s.reserve[0].condition == 0);
+	t = step(alone, {.enemySlot = 0}, d);
+	PT_CHECK(t && !t->forcedIn && alone.battlers[1].species == lead.species &&
+	         alone.battlers[1].stages[Attack] == kNeutralStage + 2);
+}
+
 // Wake-Up Slap (battle-moves.md, Wake-Up Slap): double power at a sleeping target, which it wakes if it
 // stands.
 void wakeUpSlap() {
@@ -1029,6 +1062,7 @@ void wrapAndBind() {
 int main() {
 	paralysis();
 	roar();
+	batonPass();
 	confusion();
 	drainHeal();
 	sleepAndWave();

@@ -591,6 +591,9 @@ CASES.update({
 # Only the player's HP is raised: a battler's edit would not reach its party entry, which a switch reads back.
 ROAR, WHIRLWIND = 46, 18
 STEALTH_ROCK = 446
+BATON_PASS = 226
+WITHDRAW = 110
+FOCUSED = 0x100000   # the condition word's Focus Energy bit (battle-moves.md, Focus Energy)
 PHAZED = ((16, (33,)), (19, (33,)))
 PLAYER_LONG = {(0, f): u16(200) for f in (HP, MAX_HP)}
 CASES.update({
@@ -631,6 +634,18 @@ CASES.update({
 	                                  (1, 0x2D): bytes([35])}, player_hp=(200, 200),
 	                                 mine=((387, (33,)), (390, (33,))), flags=flags)
 	   for flags in (0x01, 0x03, 0x23) for k in range(6)},
+	# The trainer's lead with Baton Pass in slot 0, forced, two reserves behind it: the one it passes to comes
+	# in as after a faint. With its Attack at +2 and Defence at -2, or confused with Focus Energy, what
+	# passes. The player's slot 0 is Withdraw: a faint would raise its level, which sets its HP from the
+	# party's own stats.
+	**{f"baton-{name}{k}": Case(TRAINER, (0x3A000000 + 0x4D5E6F7 * k + i * 0x1000000) & 0xFFFFFFFF, 0, 5,
+	                            {(1, 0x0C): u16(BATON_PASS), (1, 0x2C): bytes([20]), (0, 0x0C): u16(WITHDRAW),
+	                             **extra},
+	                            switch="enemy", reserves=PHAZED, player_hp=(200, 200), flags=0)
+	   for i, (name, extra) in enumerate((("plain", {}),
+	                                      ("stages", {(1, 0x19): bytes([8]), (1, 0x1A): bytes([4])}),
+	                                      ("confused", {(1, 0x70): (7 | FOCUSED).to_bytes(4, "little")})))
+	   for k in range(4)},
 	# The wild Starly's Roar in its slot 0, forced, at the player: below the player's level it draws the level
 	# test; at 60, not.
 	**{f"roar-atplayer{k}": Case(WILD, (0x34000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, 0, 6,

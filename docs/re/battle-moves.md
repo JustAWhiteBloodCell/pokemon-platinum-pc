@@ -1087,8 +1087,6 @@ does not play (refused); Copycat in a single battle (refused); flag 2's block (r
 
 ## Assist
 
-## Assist
-
 **Effect 180** (Assist 274, Normal, status, target 0x01) plays a move of another member of the user's own
 party (`~/pt-explainer/out/effects-28-127-181-9.txt`, part 3, `likely`). The game reads every party member
 except the user, fainted ones too, and lists each move slot's move. It leaves out 0, and the moves on the
@@ -1554,6 +1552,31 @@ Roar chosen 29 times and 12 of the player's members switched. With flag 0's -10 
 come in, 16 of 34. The doubles' roar-three cases now play too: 142 of 144 turns the same, the 2 others the
 switch in a double battle (refused). They record it: the accuracy draw, one pick draw at equal levels, then
 the switch-in's passes and sorts.
+
+## Baton Pass
+
+**Effect 127** (Baton Pass 226, Normal, status, target 0x10, the user) has no draw of its own. It fails when
+no member on the user's side can come in. Otherwise the user goes back, and the member its trainer picks comes
+in, as after a faint (in a single battle, the engine's pick of the trainer's next Pokémon). The newcomer keeps
+the leaver's stat stages, and from its condition word (battler +0x70) the bits 0x15100007, from its
+move-effect word (+0x80) the bits 0x0FA3843F; everything else is cleared as on any switch. Then the newcomer's
+two ability-pass draws and the pass, as when Roar brings one in
+(`~/pt-explainer/out/effects-28-127-181-9.txt`, part 2).
+
+`confirmed` for the trainer's Baton Pass in a single battle: `battle_turns.py`'s baton cases, the first
+trainer's lead with Baton Pass forced, two reserves behind it, the player using Withdraw so nothing faints:
+plain, with Attack +2 and Defence -2, and confused for 7 turns with Focus Energy, 4 each. 12 cases, 60 of 60
+turns the same; the first reserve came in each time. The stages passed: without them, 40 of 44 the same. Focus
+Energy and the confusion count passed: with only one of them, 43 of 47.
+
+The AI (`likely`): flag 0 gives -10 when no member on its side can come in, with no draw; flags 1, 3 and 7
+have no term. Flag 2 draws for it by the AI's own stages and HP, and flag 5 has a test of its own; both are
+refused.
+
+**Not measured:** the bits passed other than the stages, Focus Energy and the confusion count (`likely`:
+Substitute, Leech Seed, Ingrain, Curse and others not named); which member comes in when the pick differs from
+the party order (the cases' two reserves score alike); the player's Baton Pass (refused); one in a double
+battle (refused); one onto Stealth Rock (refused).
 
 ## Stealth Rock
 
