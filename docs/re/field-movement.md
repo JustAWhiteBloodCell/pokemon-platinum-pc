@@ -292,7 +292,11 @@ link (field system +0x70) is not played.
   grid 0) makes it (411, -1, x, z, 0), the tile walked from and the facing; 190 from a house into zone 411 leaves it.
   A white-out sets it to the heal point's outside tile with facing 1 (both white-out states). By the explainer's
   reading only a warp tile from an outdoor zone into one that is not writes it (`likely`): 190 into a building from
-  outdoors is not run.
+  outdoors is not run. Command 693 writes it too (game-scripts.md, Command 693), and the Escape Rope then leads there:
+  with the record written as 693 writes it, (33, -1, 58, 714, 1) and (266, -1, 762, 714, 1), the rope's warp on frame
+  289 put the player on that zone and tile, and with the record left as it was on (411, (105, 876)) (`confirmed` by
+  `tools/harness/field_escape_point.py`, from `grass-jit.dst` made a cave as `bag_use_rope.py` does). Dig reads the
+  same record (above); after 693 it is not run.
 
 In the engine: `sim::partyUseOf` names a move's use, `FieldWorld::check` answers the table above from the zone's
 header flags (`FieldSource::zoneFlags`), the badges and the flags, and `FieldWorld::use` makes the use on the frame of
