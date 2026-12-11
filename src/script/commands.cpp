@@ -199,8 +199,8 @@ Commands::Meaning randomBelow(Command command) {
 	};
 }
 
-// 658 (script-commands/600-699.md, Command 658): a chance P (a byte), then a variable; one field draw r % 101 gives 1 when r <= P,
-// else 0, so P 100 or more always gives 1. The script goes on at once.
+// 658 (script-commands/600-699.md, Command 658): a chance P (a byte), then a variable; one field draw r % 101 gives 1
+// when r <= P, else 0, so P 100 or more always gives 1. The script goes on at once.
 Result<Flow> onPercentRoll(Machine &m) {
 	constexpr std::uint16_t kFaces = 101;
 	auto p = m.u8();
@@ -219,7 +219,8 @@ Result<Flow> onPercentRoll(Machine &m) {
 	return Flow::Continue;
 }
 
-// 735 (script-commands/700-799.md, Command 735): a variable; one field draw's low four bits, 0-15. The script goes on at once.
+// 735 (script-commands/700-799.md, Command 735): a variable; one field draw's low four bits, 0-15. The script goes on
+// at once.
 Result<Flow> onFieldNibble(Machine &m) {
 	constexpr std::uint16_t kLowBits = 0xF;
 	auto out = m.u16();
@@ -236,8 +237,8 @@ Result<Flow> onFieldNibble(Machine &m) {
 	return Flow::Continue;
 }
 
-// 651 (script-commands/600-699.md, Command 651): N (a byte), then a variable; 1 when event variable kFirstTargeted + N holds
-// its target, else 0. The game takes N 4 past its table; the engine refuses it. The script goes on at once.
+// 651 (script-commands/600-699.md, Command 651): N (a byte), then a variable; 1 when event variable kFirstTargeted + N
+// holds its target, else 0. The game takes N 4 past its table; the engine refuses it. The script goes on at once.
 Result<Flow> onAtTarget(Machine &m) {
 	constexpr std::uint16_t kFirstTargeted = 0x4043;
 	constexpr std::array<std::uint16_t, 4> kTargets{4617, 4370, 4387, 4355};
@@ -279,15 +280,15 @@ Result<Flow> onAlwaysTwelve(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 93 (script-commands/500-599.md, Command 93): no operands. The game loads sound scene 0x3F, which plays nothing by itself; the
-// engine keeps no sound scenes (O176), and the script goes on at the next frame.
+// 93 (script-commands/500-599.md, Command 93): no operands. The game loads sound scene 0x3F, which plays nothing by
+// itself; the engine keeps no sound scenes (O176), and the script goes on at the next frame.
 Result<Flow> onSoundScene93(Machine &m) {
 	m.context().until = Until::Frames;
 	return Flow::Yield;
 }
 
-// 794 (script-commands/500-599.md, Command 794): a species (a value), marked seen in the Pokédex by play; the script goes on
-// kFrames later.
+// 794 (script-commands/500-599.md, Command 794): a species (a value), marked seen in the Pokédex by play; the script
+// goes on kFrames later.
 Result<Flow> onMarkSeen(Machine &m) {
 	constexpr std::uint16_t kFrames = 3;
 	auto species = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -303,8 +304,8 @@ Result<Flow> onMarkSeen(Machine &m) {
 	return Flow::Yield;
 }
 
-// 505 (script-commands/500-599.md, Command 505): its value is read and nothing is done. 335 (Command 335) has no operands and
-// does nothing.
+// 505 (script-commands/500-599.md, Command 505): its value is read and nothing is done. 335 (Command 335) has no
+// operands and does nothing.
 Result<Flow> onNothing505(Machine &m) {
 	auto got = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!got) {
@@ -330,7 +331,8 @@ Result<Flow> onTimeOfDay(Machine &m) {
 	return Flow::Continue;
 }
 
-// 564 and 616 (script-commands/500-599.md, Commands 564 and 616): the clock's weekday (0 Sunday) and hour, into a variable.
+// 564 and 616 (script-commands/500-599.md, Commands 564 and 616): the clock's weekday (0 Sunday) and hour, into a
+// variable.
 Result<std::uint16_t> weekdayAnswer(Machine &m) {
 	if (!m.input().date) {
 		return fail("564 needs the clock's date");
@@ -345,10 +347,10 @@ Result<std::uint16_t> hourAnswer(Machine &m) {
 	return std::uint16_t{*m.input().hour};
 }
 
-// 756 (script-commands/700-799.md, Command 756): four variables. All four start as kNoPick; the first gets a pick of eight
-// from kFirstPicks, the next two picks of nine that differ from the earlier ones (the ninth is none), and the last a
-// pick of six from kSecondPicks (the sixth is none); each pick draws the field generator until it is done, at most
-// kPickTries times. Goes on at once.
+// 756 (script-commands/700-799.md, Command 756): four variables. All four start as kNoPick; the first gets a pick of
+// eight from kFirstPicks, the next two picks of nine that differ from the earlier ones (the ninth is none), and the
+// last a pick of six from kSecondPicks (the sixth is none); each pick draws the field generator until it is done, at
+// most kPickTries times. Goes on at once.
 Result<Flow> onDrawPicks(Machine &m) {
 	constexpr std::array<std::uint16_t, 9> kFirstPicks{0x7E, 0x7F, 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x01};
 	constexpr std::array<std::uint16_t, 5> kSecondPicks{0x8D, 0x8E, 0x8F, 0x90, 0x91};
@@ -411,8 +413,9 @@ Result<Flow> onDrawPicks(Machine &m) {
 	return Flow::Continue;
 }
 
-// 758 (script-commands/700-799.md, Command 758): values A and B, then a variable; with no Nintendo Wi-Fi Connection settings
-// saved, which play never has, the variable gets 0, no app opens, and the script goes on at the next step (O173).
+// 758 (script-commands/700-799.md, Command 758): values A and B, then a variable; with no Nintendo Wi-Fi Connection
+// settings saved, which play never has, the variable gets 0, no app opens, and the script goes on at the next step
+// (O173).
 Result<Flow> onWifiApp(Machine &m) {
 	for (int operand = 0; operand < 2; ++operand) {
 		if (auto v = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); }); !v) {
@@ -430,8 +433,8 @@ Result<Flow> onWifiApp(Machine &m) {
 	return Flow::Yield;
 }
 
-// 803 (script-commands/800-899.md, Command 803): 1 when two minutes have passed since the field system's stamp (+ 0xC4), which
-// is 0 as found and which no command is known to write (O171).
+// 803 (script-commands/800-899.md, Command 803): 1 when two minutes have passed since the field system's stamp (+
+// 0xC4), which is 0 as found and which no command is known to write (O171).
 Result<std::uint16_t> clockPassedAnswer(Machine &m) {
 	constexpr std::uint64_t kClockStamp = 0, kPassedSeconds = 120;
 	if (!m.input().clockSeconds) {
@@ -449,8 +452,8 @@ Result<Flow> onCheckHeaps(Machine &m) {
 	return Flow::Continue;
 }
 
-// 352 and 353 (script-commands/300-399.md, Commands 352, 353, 463, 464 and 465), and 358 and 359 (Commands 358 and 359): one
-// reads its flag into a variable, the other sets it.
+// 352 and 353 (script-commands/300-399.md, Commands 352, 353, 463, 464 and 465), and 358 and 359 (Commands 358 and
+// 359): one reads its flag into a variable, the other sets it.
 Commands::Meaning readFlag(std::uint16_t number) {
 	return [number](Machine &m) -> Result<Flow> {
 		auto target = m.u16();

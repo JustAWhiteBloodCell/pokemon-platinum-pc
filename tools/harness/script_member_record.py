@@ -1,4 +1,5 @@
-"""Command 696, a record of a party member (script-commands/600-699.md, Command 696), from the house state of script_commands.py
+"""Command 696, a record of a party member (script-commands/600-699.md, Command 696), from the house state of
+script_commands.py
 (no Pokémon in the party), as script_story.py reads 566's: as the test-bed script's 73 starts, the field generator is
 pinned (personality 0x84EA0B71, low byte 113) and her script after 73 is rewritten to `150 species 5 0 0x800C`, 0x8005
 set to slot 0, the case's 696s on 0x8005, a cry and 2. Save section 27's group 2 (block 0 + 0x818C, four entries of

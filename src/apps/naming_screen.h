@@ -88,9 +88,10 @@ struct NamingWindow {
 };
 [[nodiscard]] NamingWindow namingNameWindow(std::size_t length);
 
-// 187's screen (script-commands/100-199.md, Command 187): `frames` after it opens it is black, then fades in by sixteenths, and it
-// takes keys from kNamingKeysFrom. After OK the game's top screen (the prompt: our rows from kPromptTop) darkens, then
-// its bottom one (the rest), the screen closing kNamingClosing frames after OK. Levels are sixteenths toward black.
+// 187's screen (script-commands/100-199.md, Command 187): `frames` after it opens it is black, then fades in by
+// sixteenths, and it takes keys from kNamingKeysFrom. After OK the game's top screen (the prompt: our rows from
+// kPromptTop) darkens, then its bottom one (the rest), the screen closing kNamingClosing frames after OK. Levels are
+// sixteenths toward black.
 inline constexpr std::uint32_t kNamingKeysFrom = 73, kNamingClosing = 68;
 inline constexpr std::int64_t kPromptTop = 144;
 [[nodiscard]] std::uint8_t namingFadeIn(std::uint32_t frames);

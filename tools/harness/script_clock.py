@@ -1,4 +1,5 @@
-"""Commands 564 and 616, the clock's weekday and hour (script-commands/500-599.md, Commands 564 and 616), from the test-bed script
+"""Commands 564 and 616, the clock's weekday and hour (script-commands/500-599.md, Commands 564 and 616), from the
+test-bed script
 (script_commands.patched): 564 into 0x4080, 616 into 0x4081 and 438 into 0x4082. Checked, each from a fresh load:
 - as found (the harness clock, 2026-01-01, a Thursday, at 12): 564 gives 4, the word at +0xC of the RTC's date cache
   (RAM 0x021BF5D8), and 616 gives 12;

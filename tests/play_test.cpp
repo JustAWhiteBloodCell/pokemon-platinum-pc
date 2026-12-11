@@ -2,7 +2,8 @@
 // With PT_ROM: the game starts in a zone of the player's ROM, the tour walks the same way twice, and the player's
 // character has its 32 frames, each one textured quad. With PT_WILD_WALK too (tools/harness/battle_walk.py writes it),
 // each of the game's recorded walks into Route 201's grass is walked again by the Game with the same pins: the same
-// steps, the same step counter, the same step starts the battle, with the same battlers, and the first turn ends the same.
+// steps, the same step counter, the same step starts the battle, with the same battlers, and the first turn ends the
+// same.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -67,7 +68,8 @@ void padKeys() {
 	PT_CHECK(apps::padPressed({.dz = 1, .run = true}, {.dz = 1}, true) == (pad::b | pad::a));
 }
 
-// The bag's answers for 123-126 and its changes come from sim::bag over the bag given: 3 Potions (item 17) in Medicine (pocket 1).
+// The bag's answers for 123-126 and its changes come from sim::bag over the bag given: 3 Potions (item 17) in Medicine
+// (pocket 1).
 void bagAnswers() {
 	sim::bag::Bag bag{};
 	bag[1].push_back({17, 3});
@@ -854,9 +856,9 @@ void conditionsGiven() {
 			 conditions[1] == traded.contest));
 }
 
-// 572's prop in Hearthome City's zone 105 (script-commands/500-599.md, Command 572): still until kPropFirstFrame, then a new pose
-// every kPropPoseFrames frames, and after as many rounds of its poses as the set (4, and the Battle Tower's 3) back on
-// the first and still.
+// 572's prop in Hearthome City's zone 105 (script-commands/500-599.md, Command 572): still until kPropFirstFrame, then
+// a new pose every kPropPoseFrames frames, and after as many rounds of its poses as the set (4, and the Battle Tower's
+// 3) back on the first and still.
 void propAnimated(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
 	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
 	PT_CHECK(device.has_value());
@@ -1264,8 +1266,8 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 // stands and a catch, saved by play into PT_SAVE_OUT for the harness to load (saves.md, Saving from play). Before play
 // starts, the score gains 3, record 5 gains 1, accessory 3 has 2 and backdrop 17 is got next, as scripts would leave
 // them; the Battle Frontier's records 4, 0x0B, 0x23, 0x47 and 0x4B are 100, 5, 9, 3 and 7 and its four bytes of bits
-// 0xFF in the save, and play saves 709 0 0's, 721 0's and 725 0's writes (script-commands/700-799.md, Commands 709 and 721, 725
-// and 732).
+// 0xFF in the save, and play saves 709 0 0's, 721 0's and 725 0's writes (script-commands/700-799.md, Commands 709 and
+// 721, 725 and 732).
 void playersSaveCatch(const rom::Image &image, const apps::PlayOptions &base) {
 	const char *in = std::getenv("PT_SAVE");
 	const char *out = std::getenv("PT_SAVE_OUT");
@@ -1612,10 +1614,10 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 }
 
 // Into Route 201's grass from the tile beside it (zone 342, harness.md's grass-jit.dst) with a field seed whose rate
-// checks pass and whose slot draw gives slot 0: the step onto the grass starts a battle, the field waits while it runs, and when the wild Pokémon
-// faints the field goes on from the same state with the party's HP and PP as the battle left them.
-// Sweet Scent from the party menu on Route 201 (field-movement.md, From the party menu): on the grass its end starts a
-// battle, on the tile beside it script 2028.
+// checks pass and whose slot draw gives slot 0: the step onto the grass starts a battle, the field waits while it runs,
+// and when the wild Pokémon faints the field goes on from the same state with the party's HP and PP as the battle left
+// them. Sweet Scent from the party menu on Route 201 (field-movement.md, From the party menu): on the grass its end
+// starts a battle, on the tile beside it script 2028.
 void sweetScent(const rom::Image &image) {
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
@@ -1826,8 +1828,8 @@ void grassToBattle(const rom::Image &image) {
 	            c.scripts().contexts.empty() ? "ended" : "still runs", healed, c.scriptError().empty() ? "" : ", error: ",
 	            c.scriptError().c_str(), c.wild().party[0].hp, c.wild().party[0].maxHp);
 
-	// 235's white-out (script-commands/200-299.md, Command 235): the same wake as a lost battle's, with the party as it is (the
-	// common script's 334 heals it) and no money taken.
+	// 235's white-out (script-commands/200-299.md, Command 235): the same wake as a lost battle's, with the party as it
+	// is (the common script's 334 heals it) and no money taken.
 	weak.scripts.whiteOut = true;
 	weak.respawn = sim::wild::homeRespawn;
 	auto scripted = apps::Game::create(image, weak);
@@ -2287,8 +2289,8 @@ void mart(const rom::Image &image, apps::PlayOptions options) {
 	}
 }
 
-// The starter screen's hand-off (script-commands/100-199.md, Commands 180 and 181): the pick goes to the scripts and closes the
-// screen; with no screen open, or a cursor past 2, it is refused.
+// The starter screen's hand-off (script-commands/100-199.md, Commands 180 and 181): the pick goes to the scripts and
+// closes the screen; with no screen open, or a cursor past 2, it is refused.
 void starterPick(const rom::Image &image, apps::PlayOptions options) {
 	auto shut = apps::Game::create(image, options);
 	PT_CHECK(shut && !(*shut)->chooseStarter(0));
@@ -2342,9 +2344,9 @@ void tradeFromPlay(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(past && !(*past)->step({}));
 }
 
-// Oreburgh's trader (zone 54, person 1, script file 60 entry 1; script-commands/500-599.md, Commands 550-554), end to end: the
-// talk, YES, the party pick, the species check against 552's, the swap and its frames, flag 0x85, and the thanks; with
-// a Pokémon the trainer does not want, no trade.
+// Oreburgh's trader (zone 54, person 1, script file 60 entry 1; script-commands/500-599.md, Commands 550-554), end to
+// end: the talk, YES, the party pick, the species check against 552's, the swap and its frames, flag 0x85, and the
+// thanks; with a Pokémon the trainer does not want, no trade.
 void oreburghTrade(const rom::Image &image, apps::PlayOptions options) {
 	constexpr std::uint16_t kTraded = 0x85, kWanted = 66, kReceived = 63;
 	const auto talk = [&](std::uint16_t species) {
@@ -2619,8 +2621,8 @@ void oreburghTradeSaved(const rom::Image &image, const apps::PlayOptions &base) 
 	PT_CHECK(e.section(3)[0x1C] == ((t.level & 0x7F) | (t.trainerGender ? 0x80 : 0)) && t.trainerGender == 1);
 }
 
-// Floaroma's friendship checker (zone 443, person 3, script file 1088 entry 4; script-commands/500-599.md, Commands 583 and 441):
-// 583 then 441 on the party, compared with 150 and 50; 160, 60 and 10 each give their own message.
+// Floaroma's friendship checker (zone 443, person 3, script file 1088 entry 4; script-commands/500-599.md, Commands 583
+// and 441): 583 then 441 on the party, compared with 150 and 50; 160, 60 and 10 each give their own message.
 void friendshipChecker(const rom::Image &image, apps::PlayOptions options) {
 	const auto heard = [&](std::uint8_t friendship) {
 		sim::battle::Battler lead;
@@ -2655,8 +2657,8 @@ void friendshipChecker(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(heard(150) == high && heard(50) == mid);
 }
 
-// The Valley Windworks' Drifloon (zone 200, person 4, script file 216 entry 6; script-commands/700-799.md, Command 701), end to
-// end: the talk, 701's wild battle with Drifloon at level 15, the run away, then 236 and flag 0xAA8.
+// The Valley Windworks' Drifloon (zone 200, person 4, script file 216 entry 6; script-commands/700-799.md, Command
+// 701), end to end: the talk, 701's wild battle with Drifloon at level 15, the run away, then 236 and flag 0xAA8.
 void windworksDrifloon(const rom::Image &image, apps::PlayOptions options) {
 	constexpr std::uint16_t kDrifloon = 425, kBeaten = 0xAA8;
 	constexpr std::uint8_t kLevel = 15;
@@ -2668,7 +2670,8 @@ void windworksDrifloon(const rom::Image &image, apps::PlayOptions options) {
 	lead.moves = {33, 0, 0, 0};
 	options.party = {lead};
 	options.zone = 200;
-	// The zone's entry script shows Drifloon on a Friday once variable 0x4089 is 2 (script-commands/500-599.md, Command 564).
+	// The zone's entry script shows Drifloon on a Friday once variable 0x4089 is 2 (script-commands/500-599.md, Command
+	// 564).
 	constexpr std::uint16_t kWindworksVariable = 0x4089, kWindworksDone = 2;
 	options.date = {26, 1, 2};
 	options.at = std::array<std::int32_t, 2>{241, 661};
@@ -2703,8 +2706,8 @@ void windworksDrifloon(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(g.scripts().contexts.empty() && beaten && *beaten && g.scriptError().empty());
 }
 
-// 808's forms in play (script-commands/800-899.md, Command 808; saves.md, Forms): the harness's level-5 Giratina takes Origin
-// at the next step, with its stats and ability, and 808's request is cleared.
+// 808's forms in play (script-commands/800-899.md, Command 808; saves.md, Forms): the harness's level-5 Giratina takes
+// Origin at the next step, with its stats and ability, and 808's request is cleared.
 void giratinaFormed(const rom::Image &image, apps::PlayOptions options) {
 	auto data = sim::battle::readData(image);
 	PT_CHECK(data.has_value());
@@ -3009,7 +3012,8 @@ void playersRom() {
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 3;
 	const fs::Tree tree(*image);
-	// The house door Twinleaf's script names for 360 (script-commands/300-399.md, Commands 360-364) is one of the door models.
+	// The house door Twinleaf's script names for 360 (script-commands/300-399.md, Commands 360-364) is one of the door
+	// models.
 	auto doors = apps::doorModels(*image);
 	auto source = sim::romFieldSource(*image);
 	PT_CHECK(doors && doors->size() == 20 && source);

@@ -1,4 +1,5 @@
-"""Command 391, putting a person on a tile (script-commands/300-399.md, Command 391), from the house state of script_commands.py:
+"""Command 391, putting a person on a tile (script-commands/300-399.md, Command 391), from the house state of
+script_commands.py:
 as the test-bed script's 73 starts, the test-bed person's tile is read and the test-bed script after 73 rewritten to `391 id x y z facing` and a cry.
 Checked, each from a fresh load, as the cry comes:
 - on her (id 0) with x + 2, her y, z + 1 and facing 3: +0x64 and +0x6C (tile x, z) move by 2 and 1, +0x70 and +0x78

@@ -1,4 +1,5 @@
-"""Commands 117, 118 and 119, the coins box (script-commands/100-199.md, Commands 117, 118 and 119), from the house state of
+"""Commands 117, 118 and 119, the coins box (script-commands/100-199.md, Commands 117, 118 and 119), from the house
+state of
 script_commands.py, with script_moneybox.py's run: the test-bed script after 73 is rewritten to the case's commands, a
 cry and 2, and 12 frames later the top screen's BG3 map is read. Checked, each from a fresh load:
 - `117 20 1` puts a box of 10 x 2 tiles at (20, 1), numbered from 0x29 in palette 13, in the money box's frame (palette

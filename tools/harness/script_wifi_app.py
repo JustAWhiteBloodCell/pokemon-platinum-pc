@@ -1,4 +1,5 @@
-"""Command 758 (script-commands/700-799.md, Command 758), from the house state of script_commands.py, whose save has no Nintendo
+"""Command 758 (script-commands/700-799.md, Command 758), from the house state of script_commands.py, whose save has
+no Nintendo
 Wi-Fi Connection settings: as the test-bed script's 73 starts, the script after 73 is rewritten to `40 0x800C 7`,
 `758 A B 0x800C` and a cry of 0x800C plus 1. Checked, each from a fresh load:
 - A 0x8005, B 0x8004 (its use in file 211) and A 0, B 0 give 0;

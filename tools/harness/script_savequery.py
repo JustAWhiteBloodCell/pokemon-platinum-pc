@@ -1,4 +1,5 @@
-"""Commands 300 and 400 of the field menu's SAVE script (script-commands/300-399.md, Commands 300 and 400), from the house state of
+"""Commands 300 and 400 of the field menu's SAVE script (script-commands/300-399.md, Commands 300 and 400), from the
+house state of
 script_commands.py: as the test-bed script's 73 starts, the save handle (the pointer at 0x021C0794) is changed where a case
 says and the test-bed script after 73 rewritten to the case's commands and a cry of 0x8004. Checked, each from a fresh load:
 - `300 0x8004` with 0x8004 at 0x77 gives 1 as found (the handle's word + 4 at 0); + 4 at 1, + 8 at 0, + 0xC at 1: 2;

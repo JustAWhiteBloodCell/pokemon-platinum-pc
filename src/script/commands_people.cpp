@@ -1,5 +1,5 @@
-// People and the player: holding, facing, moving, placing and showing them: what the engine does for each command (docs/design/script-runner.md).
-// What each command does, with its evidence, is in docs/re/game-scripts.md.
+// People and the player: holding, facing, moving, placing and showing them: what the engine does for each command
+// (docs/design/script-runner.md). What each command does, with its evidence, is in docs/re/game-scripts.md.
 
 #include <algorithm>
 #include <array>
@@ -18,8 +18,8 @@ namespace {
 constexpr std::size_t kMoveStepBytes = 4, kMoveCountAt = 2;
 constexpr std::uint8_t kMostMoving = 0xFF;
 
-// 813, 814 and 825 (script-commands/800-899.md, Command 813): their status bit only shows people with no ground, whom the engine
-// does not hide or hold.
+// 813, 814 and 825 (script-commands/800-899.md, Command 813): their status bit only shows people with no ground, whom
+// the engine does not hide or hold.
 Commands::Meaning showBit(Command command) {
 	return [command](Machine &m) -> Result<Flow> {
 		if (!m.input().ungrounded) {
@@ -32,8 +32,9 @@ Commands::Meaning showBit(Command command) {
 	};
 }
 
-// 433 and 434 (script-commands/400-499.md, Commands 433 and 434): a person's id, a value. The game clears or sets bit 0x200 of
-// that person's flag word, which shows or hides the person in drawing; the field is asked to. Both go on at once.
+// 433 and 434 (script-commands/400-499.md, Commands 433 and 434): a person's id, a value. The game clears or sets bit
+// 0x200 of that person's flag word, which shows or hides the person in drawing; the field is asked to. Both go on at
+// once.
 Commands::Meaning showPerson(Command command, bool shown) {
 	return [command, shown](Machine &m) -> Result<Flow> {
 		auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -49,8 +50,8 @@ Commands::Meaning showPerson(Command command, bool shown) {
 	};
 }
 
-// 283 (script-commands/200-299.md, Command 283): a zone, a warp, an x and a z tile and a facing, values; asks whoever keeps the
-// save to write them as its return point, and goes on at once.
+// 283 (script-commands/200-299.md, Command 283): a zone, a warp, an x and a z tile and a facing, values; asks whoever
+// keeps the save to write them as its return point, and goes on at once.
 Result<Flow> onSetReturnPoint(Machine &m) {
 	auto v = values<5>(m);
 	if (!v) {
@@ -60,8 +61,8 @@ Result<Flow> onSetReturnPoint(Machine &m) {
 	return Flow::Continue;
 }
 
-// 693 (script-commands/600-699.md, Command 693): a zone, an x and a z tile, values; asks the field to keep them as its escape
-// point, and goes on at once.
+// 693 (script-commands/600-699.md, Command 693): a zone, an x and a z tile, values; asks the field to keep them as its
+// escape point, and goes on at once.
 Result<Flow> onSetEscapePoint(Machine &m) {
 	auto v = values<3>(m);
 	if (!v) {
@@ -173,8 +174,8 @@ Result<Flow> onApplyPlayer(Machine &m) {
 	return Flow::Continue;
 }
 
-// 101 (script-commands/100-199.md, Command 101): the person present with that id (a value) has their flag set and goes; an id
-// no one has changes nothing.
+// 101 (script-commands/100-199.md, Command 101): the person present with that id (a value) has their flag set and goes;
+// an id no one has changes nothing.
 Result<Flow> onRemovePerson(Machine &m) {
 	auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!who) {
@@ -192,9 +193,9 @@ Result<Flow> onRemovePerson(Machine &m) {
 	return Flow::Continue;
 }
 
-// 776 and 777 (script-commands/700-799.md, Commands 776 and 777): x and z are values.
-// 776 and 102 (script-commands/700-799.md, Commands 776 and 777, 102 and 103): the stand-in on a tile (two values); 102 also
-// puts the camera on it.
+// 776 and 777 (script-commands/700-799.md, Commands 776 and 777): x and z are values. 776 and 102
+// (script-commands/700-799.md, Commands 776 and 777, 102 and 103): the stand-in on a tile (two values); 102 also puts
+// the camera on it.
 Commands::Meaning makeStandIn(bool camera) {
 	return [camera](Machine &m) -> Result<Flow> {
 		auto read = values<2>(m);
@@ -246,8 +247,8 @@ Result<Flow> onRaisePeople(Machine &m) {
 	return Flow::Continue;
 }
 
-// 396 (script-commands/500-599.md, Command 396): id and facing, each a value. The person (255 the player) turns at once, for the
-// field to make; the script goes on in the same frame.
+// 396 (script-commands/500-599.md, Command 396): id and facing, each a value. The person (255 the player) turns at
+// once, for the field to make; the script goes on in the same frame.
 Result<Flow> onTurnAtOnce(Machine &m) {
 	auto read = values<2>(m);
 	if (!read) {
@@ -318,8 +319,8 @@ Result<Flow> onAddPerson(Machine &m) {
 	return Flow::Continue;
 }
 
-// 785 and 786 (script-commands/700-799.md, Commands 785 and 786): a local id, a value; the field adds or removes the person of the
-// zone's own list. Both go on in the same frame.
+// 785 and 786 (script-commands/700-799.md, Commands 785 and 786): a local id, a value; the field adds or removes the
+// person of the zone's own list. Both go on in the same frame.
 Commands::Meaning changeListed(Command command, bool remove) {
 	return [command, remove](Machine &m) -> Result<Flow> {
 		auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -351,8 +352,8 @@ Result<Flow> onPlayerTile(Machine &m) {
 	return Flow::Continue;
 }
 
-// 791 (script-commands/700-799.md, Command 791): three variables get the player's tile x, height in whole tiles (the grid height
-// halved toward zero, as a u16) and tile z.
+// 791 (script-commands/700-799.md, Command 791): three variables get the player's tile x, height in whole tiles (the
+// grid height halved toward zero, as a u16) and tile z.
 Result<Flow> onPlayerPlace(Machine &m) {
 	constexpr std::int32_t kHalvesATile = 2;
 	std::array<std::uint16_t, 3> out{};
@@ -383,7 +384,8 @@ Result<Flow> onSettleTalker(Machine &m) {
 	return Flow::Continue;
 }
 
-// 109 (script-commands/100-199.md, Command 109): the person present with that id (a value) takes the movement code as written.
+// 109 (script-commands/100-199.md, Command 109): the person present with that id (a value) takes the movement code as
+// written.
 Result<Flow> onSetMovement(Machine &m) {
 	auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!who) {
@@ -406,8 +408,8 @@ Result<Flow> onSetMovement(Machine &m) {
 	return Flow::Continue;
 }
 
-// 108 (script-commands/100-199.md, Command 108): a local id (a value) and a byte, 1 to keep the person when the player walks
-// into another zone, 0 to let them go with it.
+// 108 (script-commands/100-199.md, Command 108): a local id (a value) and a byte, 1 to keep the person when the player
+// walks into another zone, 0 to let them go with it.
 Result<Flow> onKeepPerson(Machine &m) {
 	auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!who) {

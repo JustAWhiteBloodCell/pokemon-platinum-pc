@@ -1,4 +1,5 @@
-"""Command 695 (script-commands/600-699.md, Command 695), from the house state of script_commands.py: as the test-bed script's 73
+"""Command 695 (script-commands/600-699.md, Command 695), from the house state of script_commands.py: as the test-bed
+script's 73
 starts, the script after 73 is rewritten to gifts (150) of Turtwig and Piplup, `695 0x800C` and a cry of 0x800C plus
 1. As 695 starts, the second member may get the egg bit (section B + 0x10, bit 30, its checksum made again), a broken
 checksum (the word at + 6 plus 1), or bit 2 of its word at + 4. Checked, each from a fresh load:

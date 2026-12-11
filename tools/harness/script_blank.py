@@ -1,4 +1,5 @@
-"""Command 337, both screens blank (script-commands/300-399.md, Command 337), from the house state of script_commands.py: as the
+"""Command 337, both screens blank (script-commands/300-399.md, Command 337), from the house state of
+script_commands.py: as the
 test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands, a cry (76 25 0) and 2. The display
 registers are read each frame: DISPCNT of both engines (bit 13, window 0 on), WININ and WINOUT of the main engine,
 WIN0H, and the backdrop (palette entry 0) of both. Checked, each from a fresh load:

@@ -1,4 +1,5 @@
-"""Command 411, a count of the party's Pokémon that can fight with one slot left out (script-commands/400-499.md, Command 411),
+"""Command 411, a count of the party's Pokémon that can fight with one slot left out (script-commands/400-499.md,
+Command 411),
 from the house state of script_commands.py: as the test-bed script's 73 starts, a party is written to save section 2 (the
 save, block 0 - 0x14, + 0x14 + the word at save + 0x2002C + 16 x 2: +0 the capacity, +4 the count, slots of 0xEC
 bytes from +8, each with PID 0 and u16 +4 bit 0 set so that it is read unencrypted; the egg bit is bit 30 of the word

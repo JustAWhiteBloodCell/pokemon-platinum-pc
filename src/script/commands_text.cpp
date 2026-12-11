@@ -108,8 +108,8 @@ Commands::Meaning show(Command command, bool list) {
 	};
 }
 
-// 524 (script-commands/500-599.md, Command 524): no operands; shows the message of the script's bank that the talked-to person's
-// event word 6 names, as 44 does.
+// 524 (script-commands/500-599.md, Command 524): no operands; shows the message of the script's bank that the talked-to
+// person's event word 6 names, as 44 does.
 Result<Flow> onShowTalkerMessage(Machine &m) {
 	if (!m.input().talkerKind) {
 		return fail("524 asks for the talked-to person, and no one was talked to here");
@@ -120,8 +120,8 @@ Result<Flow> onShowTalkerMessage(Machine &m) {
 	return Flow::Yield;
 }
 
-// 72 (script-commands/000-099.md, Command 72): a byte, the columns; shows the choice menu as 67 does, its options in that many
-// columns. 0 columns draw no menu in the game, and are refused.
+// 72 (script-commands/000-099.md, Command 72): a byte, the columns; shows the choice menu as 67 does, its options in
+// that many columns. 0 columns draw no menu in the game, and are refused.
 Result<Flow> onShowMenuInColumns(Machine &m) {
 	auto columns = m.u8();
 	if (!columns) {
@@ -150,8 +150,8 @@ Result<Flow> onShowMessage(Machine &m) {
 	return Flow::Yield;
 }
 
-// 43 (script-commands/000-099.md, Command 43): 44's message printed whole at once; the script goes on at once. The game is
-// held while the glyphs load from the card, a load time the engine does not keep.
+// 43 (script-commands/000-099.md, Command 43): 44's message printed whole at once; the script goes on at once. The game
+// is held while the glyphs load from the card, a load time the engine does not keep.
 Result<Flow> onShowMessageAtOnce(Machine &m) {
 	auto index = m.u8();
 	if (!index) {
@@ -162,9 +162,9 @@ Result<Flow> onShowMessageAtOnce(Machine &m) {
 	return Flow::Continue;
 }
 
-// 285 (script-commands/200-299.md, Command 285): two bytes, x and y, then a variable and a value, as written; opens the lift's
-// floor box there for whoever draws the field, and sets the variable to kFloorBoxOpen (the box closes when it reads
-// 0xFFFF). The game is held while its glyphs load; the engine goes on at once.
+// 285 (script-commands/200-299.md, Command 285): two bytes, x and y, then a variable and a value, as written; opens the
+// lift's floor box there for whoever draws the field, and sets the variable to kFloorBoxOpen (the box closes when it
+// reads 0xFFFF). The game is held while its glyphs load; the engine goes on at once.
 Result<Flow> onFloorBox(Machine &m) {
 	constexpr std::uint16_t kFloorBoxOpen = 0xEEEE;
 	auto x = m.u8();
@@ -222,9 +222,9 @@ Result<Flow> onWaitKeyOrWay(Machine &m) {
 	return Flow::Yield;
 }
 
-// 757 (script-commands/700-799.md, Command 757): a buffer (a byte), a 4-byte number, a style and a count of digits. Style 0 takes
-// the number's own count and pads nothing, 1 pads with spaces, 2 with zeros, 3 pads nothing. A number with more digits
-// than the count gives a text not known, and so do styles past 3.
+// 757 (script-commands/700-799.md, Command 757): a buffer (a byte), a 4-byte number, a style and a count of digits.
+// Style 0 takes the number's own count and pads nothing, 1 pads with spaces, 2 with zeros, 3 pads nothing. A number
+// with more digits than the count gives a text not known, and so do styles past 3.
 Result<Flow> onBufferPaddedNumber(Machine &m) {
 	auto n = m.u8();
 	auto value = n ? m.s32() : std::unexpected(n.error());
@@ -268,7 +268,8 @@ Result<Flow> onBufferOtherName(Machine &m) {
 	return Flow::Continue;
 }
 
-// 220 (script-commands/200-299.md, Command 220): the rival's starter is the one after the player's, 387, 390, 393 and round.
+// 220 (script-commands/200-299.md, Command 220): the rival's starter is the one after the player's, 387, 390, 393 and
+// round.
 Result<Flow> onBufferRivalStarter(Machine &m) {
 	auto n = m.u8();
 	if (!n) {
@@ -512,8 +513,8 @@ Commands::Meaning bufferName(Text text) {
 	};
 }
 
-// 209-211, 213 and 828 (script-commands/200-299.md, Commands 209 and 828, Command 210, Command 211, Command 213): a buffer (a
-// byte, never a variable) and an item, a pocket or a number (a value).
+// 209-211, 213 and 828 (script-commands/200-299.md, Commands 209 and 828, Command 210, Command 211, Command 213): a
+// buffer (a byte, never a variable) and an item, a pocket or a number (a value).
 Commands::Meaning bufferValue(Text text) {
 	return [text](Machine &m) -> Result<Flow> {
 		auto n = m.u8();
@@ -543,8 +544,9 @@ Result<Flow> onBufferBackdrop(Machine &m) {
 	return Flow::Yield;
 }
 
-// 839 (script-commands/800-899.md, Commands 839 and 835): a buffer (a byte) and a floor (a byte, 0-5), whose name the buffer
-// names: floor 0 (the basement) is kBasementEntry of the floors' bank, floors 1-5 the entries from kFirstFloorEntry.
+// 839 (script-commands/800-899.md, Commands 839 and 835): a buffer (a byte) and a floor (a byte, 0-5), whose name the
+// buffer names: floor 0 (the basement) is kBasementEntry of the floors' bank, floors 1-5 the entries from
+// kFirstFloorEntry.
 Result<Flow> onBufferFloor(Machine &m) {
 	constexpr std::uint8_t kFloors = 6;
 	constexpr std::uint16_t kBasementEntry = 121, kFirstFloorEntry = 116;
@@ -561,8 +563,8 @@ Result<Flow> onBufferFloor(Machine &m) {
 	return Flow::Continue;
 }
 
-// 217, 340-342, 668, 836 and 838 (script-commands/200-299.md, Commands 217 and 340-342): the person who changes the player's
-// look. A buffer is a byte, never a variable.
+// 217, 340-342, 668, 836 and 838 (script-commands/200-299.md, Commands 217 and 340-342): the person who changes the
+// player's look. A buffer is a byte, never a variable.
 Result<std::uint8_t> bufferNumber(Machine &m) {
 	auto n = m.u8();
 	if (!n) {
@@ -657,8 +659,8 @@ Result<Flow> onGetGender(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 113 (script-commands/100-199.md, Command 113): a variable out, then an amount of four bytes, never a variable. The variable
-// gets 1 if the player has at least that much money, else 0.
+// 113 (script-commands/100-199.md, Command 113): a variable out, then an amount of four bytes, never a variable. The
+// variable gets 1 if the player has at least that much money, else 0.
 Result<Flow> onHasMoney(Machine &m) {
 	auto out = m.u16();
 	auto amount = out.and_then([&](std::uint16_t) { return m.s32(); });
@@ -690,8 +692,8 @@ constexpr CountBox kMoneyBox{&ScriptState::moneyBox, kMoneyBoxRows, "money", Com
 constexpr CountBox kCoinBox{&ScriptState::coinBox, kCoinBoxRows, "coins", Command::OpenCoinBox, Command::CloseCoinBox,
 							Command::RedrawCoinBox};
 
-// 114 and 117 (script-commands/100-199.md, Commands 114, 115 and 116; Commands 117, 118 and 119): two values, the box's tile.
-// The game draws it at once, with the count as it is then.
+// 114 and 117 (script-commands/100-199.md, Commands 114, 115 and 116; Commands 117, 118 and 119): two values, the box's
+// tile. The game draws it at once, with the count as it is then.
 Result<Flow> openBox(Machine &m, const CountBox &kind) {
 	auto x = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	auto y = x.and_then([&](std::uint16_t) { return m.u16(); }).and_then([&](std::uint16_t o) {

@@ -1,5 +1,5 @@
-// The field: warps, fades, doors, field moves and the healing machine: what the engine does for each command (docs/design/script-runner.md).
-// What each command does, with its evidence, is in docs/re/game-scripts.md.
+// The field: warps, fades, doors, field moves and the healing machine: what the engine does for each command
+// (docs/design/script-runner.md). What each command does, with its evidence, is in docs/re/game-scripts.md.
 
 #include <algorithm>
 #include <array>
@@ -15,7 +15,8 @@ namespace pt::script {
 
 namespace {
 
-// 191, 192 and 193 (script-commands/100-199.md, Commands 191, 192 and 193): a climb waits on the field, the others `frames`.
+// 191, 192 and 193 (script-commands/100-199.md, Commands 191, 192 and 193): a climb waits on the field, the others
+// `frames`.
 Commands::Meaning mount(Command command, MountKind kind, std::uint16_t frames) {
 	return [command, kind, frames](Machine &m) -> Result<Flow> {
 		auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -48,7 +49,8 @@ Result<Door *> tagged(Machine &m, Command command) {
 	return &*found;
 }
 
-// The sound a door's open (animation 0) or close makes, by the door's model (script-commands/300-399.md, Commands 360-364).
+// The sound a door's open (animation 0) or close makes, by the door's model (script-commands/300-399.md, Commands
+// 360-364).
 std::optional<std::uint16_t> doorSound(std::uint16_t model, std::uint8_t animation) {
 	constexpr std::array<std::uint16_t, 6> kHeavy{70, 75, 298, 427, 456, 484};
 	constexpr std::uint16_t kSliding = 442;
@@ -101,8 +103,8 @@ Result<Flow> onRestartField(Machine &m) {
 	return Flow::Yield;
 }
 
-// 504 (script-commands/500-599.md, Command 504): the field map closes. With it closed already the game calls its error routine,
-// and the script goes on all the same.
+// 504 (script-commands/500-599.md, Command 504): the field map closes. With it closed already the game calls its error
+// routine, and the script goes on all the same.
 Result<Flow> onCloseField(Machine &m) {
 	const bool closed = m.state().fieldClosed;
 	m.state().fieldClosed = true;
@@ -416,10 +418,9 @@ Result<Flow> onClearWeather(Machine &m) {
 	return Flow::Yield;
 }
 
-// 369, 372 and 367 (script-commands/300-399.md, Commands 369, 367 and 372): the map block is zeroed and given a kind. 369's is
-// the lift's and 372's kind 4, which nothing here reads: no lift is up and there is no water. 367's is the Pastoria
-// Gym's, with the water at kStartingWaterLevel.
-// Save section 10's map block, emptied: no kind holds it.
+// 369, 372 and 367 (script-commands/300-399.md, Commands 369, 367 and 372): the map block is zeroed and given a kind.
+// 369's is the lift's and 372's kind 4, which nothing here reads: no lift is up and there is no water. 367's is the
+// Pastoria Gym's, with the water at kStartingWaterLevel. Save section 10's map block, emptied: no kind holds it.
 void emptyMapBlock(ScriptState &s) {
 	s.liftUp = false;
 	s.waterLevel.reset();
@@ -441,8 +442,8 @@ Result<Flow> onResetWater(Machine &m) {
 	return Flow::Continue;
 }
 
-// 371 (script-commands/300-399.md, Command 371): no operands. The map block is emptied and given kind 3, its data word 0 the
-// ROM's table as bits (Input::mapBlockBits).
+// 371 (script-commands/300-399.md, Command 371): no operands. The map block is emptied and given kind 3, its data word
+// 0 the ROM's table as bits (Input::mapBlockBits).
 Result<Flow> onSetMapBlockBits(Machine &m) {
 	if (!m.input().mapBlockBits) {
 		return fail("371 asks for the ROM's table of bits, and none is given here");
@@ -452,8 +453,8 @@ Result<Flow> onSetMapBlockBits(Machine &m) {
 	return Flow::Continue;
 }
 
-// 525 (script-commands/500-599.md, Command 525): a mode byte and a variable. Modes 0 and 4 start effect 0 or 4 and give 0; 1
-// and 6 give 1 and end it once its frames are past, else 0. The script goes on at the next step. The ROM uses no
+// 525 (script-commands/500-599.md, Command 525): a mode byte and a variable. Modes 0 and 4 start effect 0 or 4 and give
+// 0; 1 and 6 give 1 and end it once its frames are past, else 0. The script goes on at the next step. The ROM uses no
 // other mode, and they are refused (2, 3, 5, 7-9 start or free effects not run here; above 9 the game halts).
 Result<Flow> onScreenEffect(Machine &m) {
 	enum Mode : std::uint8_t { StartZero = 0, PollZero = 1, StartFour = 4, PollFour = 6 };
@@ -490,8 +491,8 @@ Result<Flow> onScreenEffect(Machine &m) {
 	return Flow::Yield;
 }
 
-// 526 (script-commands/500-599.md, Commands 526 and 528): no operands. A map block of another kind becomes the tram's, at stop
-// kStartingTramStop; the tram's own block is kept.
+// 526 (script-commands/500-599.md, Commands 526 and 528): no operands. A map block of another kind becomes the tram's,
+// at stop kStartingTramStop; the tram's own block is kept.
 Result<Flow> onSetUpTram(Machine &m) {
 	if (!m.state().tramStop) {
 		emptyMapBlock(m.state());
@@ -515,9 +516,9 @@ Result<Flow> onTramAt(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 527 (script-commands/500-599.md, Command 527): a variable holding the stop asked for, then a mode as written: 3 the tram
-// alone, 4 with the player aboard. The stop changes at once by kNextStop, which leaves the stop the tram is at even
-// when asked for it; the script waits until the field has made the ride.
+// 527 (script-commands/500-599.md, Command 527): a variable holding the stop asked for, then a mode as written: 3 the
+// tram alone, 4 with the player aboard. The stop changes at once by kNextStop, which leaves the stop the tram is at
+// even when asked for it; the script waits until the field has made the ride.
 Result<Flow> onRideTram(Machine &m) {
 	constexpr std::uint16_t kAlone = 3, kAboard = 4;
 	// The next stop by the stop the tram is at and the one asked for (0, 1, or any other).
@@ -541,9 +542,10 @@ Result<Flow> onRideTram(Machine &m) {
 	return Flow::Yield;
 }
 
-// 573 (script-commands/500-599.md, Command 573): a kind and a facing, each a byte, then a zone, x and z as written. The script
-// waits until the field has made the trip and left the player there. A kind that moves a prop (2 or 3) with that prop
-// not near the player makes the game call its error routine: nothing moves, and the script goes on in the next frame.
+// 573 (script-commands/500-599.md, Command 573): a kind and a facing, each a byte, then a zone, x and z as written. The
+// script waits until the field has made the trip and left the player there. A kind that moves a prop (2 or 3) with that
+// prop not near the player makes the game call its error routine: nothing moves, and the script goes on in the next
+// frame.
 Result<Flow> onSail(Machine &m) {
 	constexpr std::uint8_t kFirstPropKind = 2;
 	auto kind = m.u8();
@@ -572,8 +574,8 @@ Result<Flow> onSail(Machine &m) {
 	return Flow::Yield;
 }
 
-// 373 (script-commands/300-399.md, Commands 373 and 374): a room, 0 to 2. The map block becomes the room's walkways, at the
-// room's starting rotation, or at 0 with the player on the room's row kHomeZ.
+// 373 (script-commands/300-399.md, Commands 373 and 374): a room, 0 to 2. The map block becomes the room's walkways, at
+// the room's starting rotation, or at 0 with the player on the room's row kHomeZ.
 Result<Flow> onSetUpWalkways(Machine &m) {
 	constexpr std::array<std::uint8_t, kWalkwayRooms> kStartingRotation{2, 1, 0};
 	constexpr std::array<std::uint16_t, kWalkwayRooms> kHomeZ{14, 21, 25};
@@ -618,9 +620,9 @@ Result<Flow> onTurnWalkways(Machine &m) {
 	return Flow::Yield;
 }
 
-// 368 (script-commands/300-399.md, Command 368): the switch on the player's tile sets the Pastoria Gym's water level at once and
-// holds the script while the switches turn and the water moves 1.0 a step to the new level, kLevelSteps for each
-// level. The water at its level again takes one step out and back, but at level 1 none. No switch holds it
+// 368 (script-commands/300-399.md, Command 368): the switch on the player's tile sets the Pastoria Gym's water level at
+// once and holds the script while the switches turn and the water moves 1.0 a step to the new level, kLevelSteps for
+// each level. The water at its level again takes one step out and back, but at level 1 none. No switch holds it
 // kNoSwitchFrames. Nothing draws the switches or the water or plays sound 1626 yet (O115).
 Result<Flow> onPressWaterSwitch(Machine &m) {
 	constexpr std::uint16_t kNoSwitchFrames = 2, kSwitchFrames = 30, kStepFrames = 2, kEndFrames = 2, kLevelSteps = 32;
@@ -646,10 +648,10 @@ Result<Flow> onPressWaterSwitch(Machine &m) {
 	m.context().wait = static_cast<std::uint16_t>(frames - 1);
 	return Flow::Yield;
 }
-// 522 (script-commands/500-599.md, Command 522): the Vs. Seeker's check, a variable for the answer. Under a full charge (variable
-// 0x4033) it gives kNotCharged; full, with no trainer near (Input::seekerTrainers 0) it gives kNobodyNear and the charge
-// stays. Either way the script waits kFrames. Trainers near would react, which is not made (O175), so 522 fails then,
-// and with no count given.
+// 522 (script-commands/500-599.md, Command 522): the Vs. Seeker's check, a variable for the answer. Under a full charge
+// (variable 0x4033) it gives kNotCharged; full, with no trainer near (Input::seekerTrainers 0) it gives kNobodyNear and
+// the charge stays. Either way the script waits kFrames. Trainers near would react, which is not made (O175), so 522
+// fails then, and with no count given.
 Result<Flow> onVsSeeker(Machine &m) {
 	constexpr std::uint16_t kCharge = 0x4033, kFull = 100, kNotCharged = 1, kNobodyNear = 2, kFrames = 7;
 	auto target = m.u16();
@@ -717,7 +719,8 @@ Result<Flow> onRideLift(Machine &m) {
 	return Flow::Yield;
 }
 
-// 332 (script-commands/300-399.md, Command 332): the respawn id (a value; a variable works in its place), written as it is.
+// 332 (script-commands/300-399.md, Command 332): the respawn id (a value; a variable works in its place), written as it
+// is.
 Result<Flow> onSetRespawn(Machine &m) {
 	auto read = values<1>(m);
 	if (!read) {
@@ -727,15 +730,16 @@ Result<Flow> onSetRespawn(Machine &m) {
 	return Flow::Continue;
 }
 
-// 717 (script-commands/700-799.md, Command 717): no operands. The drawn weather becomes effect 26; the script yields a frame.
+// 717 (script-commands/700-799.md, Command 717): no operands. The drawn weather becomes effect 26; the script yields a
+// frame.
 Result<Flow> onDrawWeather(Machine &m) {
 	constexpr std::uint8_t kEffect = 26;
 	m.state().drawnWeather = kEffect;
 	return Flow::Yield;
 }
 
-// 671 (script-commands/600-699.md, Command 671): a shake K (0 or 1) of the camera with sound 1749. The script waits the shake's
-// frames from kShakeFrames; nothing shakes the camera or plays the sound yet (O116).
+// 671 (script-commands/600-699.md, Command 671): a shake K (0 or 1) of the camera with sound 1749. The script waits the
+// shake's frames from kShakeFrames; nothing shakes the camera or plays the sound yet (O116).
 Result<Flow> onShake(Machine &m) {
 	constexpr std::array<std::uint16_t, 2> kShakeFrames{131, 297};
 	auto read = values<1>(m);
@@ -751,9 +755,9 @@ Result<Flow> onShake(Machine &m) {
 	return Flow::Yield;
 }
 
-// 572 (script-commands/500-599.md, Command 572): an animation A (0 or 1) and a set B (values; their low bytes) for the zone's
-// prop of model 0x1F2, kept in `propAnimation` for whoever draws it. The script waits `propAnimationFrames(B)`; a
-// set of 0, whose end sound would start before the first, is refused.
+// 572 (script-commands/500-599.md, Command 572): an animation A (0 or 1) and a set B (values; their low bytes) for the
+// zone's prop of model 0x1F2, kept in `propAnimation` for whoever draws it. The script waits `propAnimationFrames(B)`;
+// a set of 0, whose end sound would start before the first, is refused.
 Result<Flow> onPropAnimation(Machine &m) {
 	constexpr std::uint16_t kLowByte = 0xFF, kAnimations = 2;
 	auto read = values<2>(m);
@@ -774,8 +778,8 @@ Result<Flow> onPropAnimation(Machine &m) {
 	return Flow::Yield;
 }
 
-// 606 (script-commands/600-699.md, Commands 606 and 607): no operands. Starts the zone prop's looping animation, unless one has
-// started already; the script goes on at once.
+// 606 (script-commands/600-699.md, Commands 606 and 607): no operands. Starts the zone prop's looping animation, unless
+// one has started already; the script goes on at once.
 Result<Flow> onStartPropRounds(Machine &m) {
 	if (!m.state().propRounds) {
 		m.state().propRounds = PropRounds{0, false, m.input().zone};
@@ -805,8 +809,9 @@ Result<Flow> onParkPropRounds(Machine &m) {
 	return Flow::Yield;
 }
 
-// 713 (script-commands/700-799.md, Commands 713 and 714): the game zeroes the gym's saved count, and the gym's set-up, which runs
-// after it on every entry, copies kGymTurnVariable over it. The engine keeps only the variable, so nothing changes.
+// 713 (script-commands/700-799.md, Commands 713 and 714): the game zeroes the gym's saved count, and the gym's set-up,
+// which runs after it on every entry, copies kGymTurnVariable over it. The engine keeps only the variable, so nothing
+// changes.
 Result<Flow> onResetGym(Machine &) { return Flow::Continue; }
 
 // 714: the next turn of the Eterna Gym, which the field shows; at the last turn, one pass and nothing else.

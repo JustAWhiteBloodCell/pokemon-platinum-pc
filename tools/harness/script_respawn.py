@@ -1,4 +1,5 @@
-"""Command 332, setting the respawn id (script-commands/300-399.md, Command 332), from the house state of script_commands.py: the
+"""Command 332, setting the respawn id (script-commands/300-399.md, Command 332), from the house state of
+script_commands.py: the
 test-bed script after 73 is rewritten to the case's commands and a cry, and the respawn id (RAM 0x0227F498, as in
 script_whiteout.py) is read before and as the cry comes. Checked, each from a fresh load:
 - `332 9`: the id goes from 1 to 9;

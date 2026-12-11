@@ -1,4 +1,5 @@
-"""Commands 566 and 780 (script-commands/500-599.md, Commands 566 and 780), from the house state of script_commands.py: as the test-bed script's 73 starts,
+"""Commands 566 and 780 (script-commands/500-599.md, Commands 566 and 780), from the house state of
+script_commands.py: as the test-bed script's 73 starts,
 section 27 of the save (the save is block 0 - 0x14; the section at save + 0x14 + the word at save + 0x2002C +
 16 x 27) is changed as each case says and the test-bed script after 73 rewritten to `566 v`, then a cry. Group 2 of the section
 holds four entries of 0x30 bytes from +0x0C. Checked, each from a fresh load:

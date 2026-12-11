@@ -1,4 +1,5 @@
-"""Command 285, the lift's floor box (script-commands/200-299.md, Command 285), from the house state of script_commands.py: as the
+"""Command 285, the lift's floor box (script-commands/200-299.md, Command 285), from the house state of
+script_commands.py: as the
 test-bed script's 73 starts, the script after 73 is rewritten to `40 0x40CE n`, `285 x y 0x40CE v` (two bytes, a
 variable and a value) and a cry, and the routines are hooked (overlay 5's box routine 0x021DCB24; the window add
 0x0201A7E8; the ROM read 0x02006DC8). Checked, each from a fresh load:

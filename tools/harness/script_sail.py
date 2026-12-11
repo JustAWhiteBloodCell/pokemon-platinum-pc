@@ -1,4 +1,5 @@
-"""Command 573, a trip that moves the player to another zone (script-commands/500-599.md, Command 573), from the house state of
+"""Command 573, a trip that moves the player to another zone (script-commands/500-599.md, Command 573), from the
+house state of
 script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to `573 K B C D E` and a cry,
 after a warp (190) and a 60-frame count when the case names a place to start. Checked, each from a fresh load:
 - kinds 0 and 1 from the house: the zone becomes C 229 frames after 573, the player is at tile (D, E) facing B when

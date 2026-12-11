@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The Great Marsh's step count in the field (script-commands/500-599.md, Commands 514 and 795), from `grass-jit.dst` (Route 201,
+"""The Great Marsh's step count in the field (script-commands/500-599.md, Commands 514 and 795), from `grass-jit.dst`
+(Route 201,
 zone 342, plain ground). Save section 6's steps (+ 0x96) and balls (+ 0x98) and flag 0x967 are set, then left is held
 for one step. Prints, by case, the steps before and after and the frames they changed, and the scripts started.
 About 1 min. usage: run.sh field_marsh_steps.py ROM STATE.dst

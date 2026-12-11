@@ -1,4 +1,5 @@
-"""Command 74, stopping a sound effect (script-commands/000-099.md, Command 74), from the house state of script_commands.py: as
+"""Command 74, stopping a sound effect (script-commands/000-099.md, Command 74), from the house state of
+script_commands.py: as
 the test-bed script's 73 starts, the script after 73 is rewritten to the case's commands and a cry, and the sound
 routines are hooked (start 0x02005748, stop 0x020057A4). Checked, each from a fresh load:
 - `73 0x5DC`, `74 0x5DC`: the stop routine is called once, in 74's frame, with r0 0x5DC and r1 0;

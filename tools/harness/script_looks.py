@@ -1,4 +1,5 @@
-"""The look chooser's commands 217, 340-342, 668, 836 and 838 (script-commands/200-299.md, Commands 217 and 340-342), from the
+"""The look chooser's commands 217, 340-342, 668, 836 and 838 (script-commands/200-299.md, Commands 217 and 340-342),
+from the
 test-bed script (script_commands.patched). The trainer record is block 0 +0x68: trainer id +0x10, gender +0x18, look
 +0x1B. NAME is the routine that copies a class's name into a buffer (r1 the buffer, r2 the class). Checked:
 - with the id's low byte 0 and 5 and gender 0 and 1, 341, 668 and 342 on each row 0-3, then 217 to buffer 0: the

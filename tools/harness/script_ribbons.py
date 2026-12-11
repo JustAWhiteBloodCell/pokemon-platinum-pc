@@ -1,4 +1,5 @@
-"""Command 559 (script-commands/500-599.md, Command 559), from the house state of script_commands.py: as the test-bed script's 73
+"""Command 559 (script-commands/500-599.md, Command 559), from the house state of script_commands.py: as the test-bed
+script's 73
 starts, the script after 73 is rewritten to gifts (150), `40 0x800C 7`, `559 0x800C`, `38 0x800C 1` and a cry of
 0x800C. As 559 starts, bytes of the members' sections may be set (decrypted, set and encrypted again with the new
 checksum). Checked, each from a fresh load, the cry giving 559's answer plus 1:

@@ -1,4 +1,5 @@
-"""Command 674 (script-commands/600-699.md, Command 674), from the house state of script_commands.py: as the test-bed script's 73 starts,
+"""Command 674 (script-commands/600-699.md, Command 674), from the house state of script_commands.py: as the test-bed
+script's 73 starts,
 the test-bed script after it is rewritten to `674 v`, then a cry. Save section 12 lies at the save (block 0 - 0x14) + 0x14 +
 the word at save + 0x2002C + 16 x 12 (0x3C60 here). Checked, each from a fresh load:
 - 674 with 135 or 136 (or a variable holding 135) sets byte +0x9D of section 12 to 1, and nothing else of its first

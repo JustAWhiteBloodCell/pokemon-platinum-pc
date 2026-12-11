@@ -1,4 +1,5 @@
-"""Command 700, whether the last battle's result is not 4 (script-commands/700-799.md, Command 700), from the house state of
+"""Command 700, whether the last battle's result is not 4 (script-commands/700-799.md, Command 700), from the house
+state of
 script_commands.py, as script_commands.outcome runs 236 and 237: `700 0x8004` and a cry of 0x8004 after the test-bed
 script's 73, with the event environment's word + 0x0C (the last battle's result) set as 700 starts. Checked, each from
 a fresh load:

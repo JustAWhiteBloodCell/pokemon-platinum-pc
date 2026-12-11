@@ -1,4 +1,5 @@
-"""Commands 98 and 99, a person's own movement paused (script-commands/000-099.md, Commands 98 and 99), from the house state of
+"""Commands 98 and 99, a person's own movement paused (script-commands/000-099.md, Commands 98 and 99), from the
+house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands, a cry and 2.
 The test-bed person's record's first word (script_commands.HER_RECORD) is read as the cry comes. Checked, each from a fresh load:
 - as found bit 0x40 is clear; `98 0` sets it and changes no other bit of the word; `98 0` then `99 0` clears it

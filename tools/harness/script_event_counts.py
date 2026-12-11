@@ -1,4 +1,5 @@
-"""Commands 659, 646, 647, 648 and 638, which read event variables (script-commands/600-699.md, Commands 659, 646, 647, 648 and
+"""Commands 659, 646, 647, 648 and 638, which read event variables (script-commands/600-699.md, Commands 659, 646,
+647, 648 and
 638), from the house state of script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73
 is rewritten to `40 VARIABLE N`, the command into 0x800C, a cry of 0x800C and 2; the cry's species is the answer.
 Checked, each from a fresh load:

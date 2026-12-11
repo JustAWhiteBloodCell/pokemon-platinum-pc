@@ -313,7 +313,8 @@ Result<DoorAnimations> doorAnimationsOf(const fs::Tree &tree, std::uint32_t mode
 		}
 		bytes.emplace_back(file->begin(), file->end());
 		const std::string name = "bm_anime member " + std::to_string(member) + ": ";
-		// A door's animations move its joints; the 572 prop's move its textures (script-commands/500-599.md, Command 572).
+		// A door's animations move its joints; the 572 prop's move its textures (script-commands/500-599.md, Command
+		// 572).
 		if (bytes.back().size() >= 4 && std::equal(kSrtTag.begin(), kSrtTag.end(), bytes.back().begin())) {
 			auto animation = formats::TextureSrtAnimation::readFile(bytes.back());
 			if (!animation) {

@@ -1,4 +1,5 @@
-"""Commands 556 and 555 (script-commands/500-599.md, Commands 556 and 555), from the house state of script_commands.py: as the test-bed script's 73
+"""Commands 556 and 555 (script-commands/500-599.md, Commands 556 and 555), from the house state of
+script_commands.py: as the test-bed script's 73
 starts, the byte at save section 7 + 0x318 (block 0 + 0x1640) is set to 0, the save's blocks are read, and the script
 after 73 is rewritten to `40 0x8004 0x77`, the case's commands and a cry; at the cry the blocks are read again.
 Checked, each from a fresh load:

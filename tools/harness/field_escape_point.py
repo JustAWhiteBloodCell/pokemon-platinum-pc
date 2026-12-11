@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Where the Escape Rope leads after 693 (script-commands/600-699.md, Command 693; field-movement.md, From the party menu; O146).
+"""Where the Escape Rope leads after 693 (script-commands/600-699.md, Command 693; field-movement.md, From the party
+menu; O146).
 As bag_use_rope.py does, from `grass-jit.dst` with the zone header's map type 3 and bit 14 (a cave), USE on an Escape
 Rope from the field bag; before the USE, save section 6's record 4 (+ 0x50, 5 words) is written as 693 writes it:
 (Z, 0xFFFFFFFF, X, Y, 1) with one of the ROM's two uses, (33, 58, 714) or (266, 762, 714). A case with the record left

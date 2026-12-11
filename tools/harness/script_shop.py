@@ -1,4 +1,5 @@
-"""Commands 328 and 327, opening a shop (script-commands/300-399.md, Command 328), from the house state of script_commands.py: as the
+"""Commands 328 and 327, opening a shop (script-commands/300-399.md, Command 328), from the house state of
+script_commands.py: as the
 test-bed script's 73 starts, the test-bed script after 73 is rewritten to `328 list` and a cry. The shop routine (overlay 7, 0x0224CDA4)
 is hooked as it is called. Checked, each from a fresh load:
 - 328 with list 8, or with 0x8004 holding 8, calls the routine in its own frame with r2 the word at 0x02100B1C + 4 x 8

@@ -1,4 +1,5 @@
-"""Command 596, whether all 6 entries of save section 32 hold a Pokémon (script-commands/500-599.md, Command 596), from the house
+"""Command 596, whether all 6 entries of save section 32 hold a Pokémon (script-commands/500-599.md, Command 596),
+from the house
 state of script_commands.py: as the test-bed script's 73 starts, the first N of section 32's 6 entries of 0xEC bytes
 are overwritten with party member 0 of the white-out state (whiteout-center.dst, block 0 + 0xA0), and the script after
 73 is rewritten to `40 0x800C 7`, `596 0x800C` and a cry of 0x800C. Section n lies at the save (block 0 - 0x14) + 0x14 +

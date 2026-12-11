@@ -1,4 +1,5 @@
-"""Command 108, keeping a person across zone changes (script-commands/100-199.md, Command 108), from the test-bed script, on her
+"""Command 108, keeping a person across zone changes (script-commands/100-199.md, Command 108), from the test-bed
+script, on her
 (local id 0). KEPT is bit 0x400 of the first word of her person record. Checked, each from a fresh load:
 - 108 (0, 1): the bit is set, and nothing else in the word changes;
 - 108 (0, 1), then 108 (0, 0): the word is as before;

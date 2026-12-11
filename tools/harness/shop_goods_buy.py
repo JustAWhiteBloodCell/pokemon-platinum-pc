@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Buying from the shops of goods that 329, 330 and 728 open (script-commands/300-399.md, Commands 329 and 330, and 728), from the
+"""Buying from the shops of goods that 329, 330 and 728 open (script-commands/300-399.md, Commands 329 and 330, and
+728), from the
 house state of script_commands.py: the script after 73 is rewritten to the command, its list 0, and a cry; then A is
 pressed every 30 frames (BUY, the list's first entry, and whatever the shop asks) until what the kind buys changes, and
 B every 20 frames after until the cry. Watched, by the explainer's reading: the money (block 0 + 0x7C); for 329,

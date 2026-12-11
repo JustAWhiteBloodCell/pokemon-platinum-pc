@@ -351,7 +351,8 @@ void people() {
 	r.state.x = 10, r.state.facing = Facing::Down;
 	r.hold(down);
 	PT_CHECK(r.state.zone == 1 && r.state.people.empty() && r.state.templates.empty());
-	// A warp keeps the zone it left as the previous zone (script-commands/500-599.md, Commands 512 and 284), saved with the rest.
+	// A warp keeps the zone it left as the previous zone (script-commands/500-599.md, Commands 512 and 284), saved with
+	// the rest.
 	PT_CHECK(r.state.previousZone == 0);
 	auto marked = r.state;
 	marked.returnPoint = {139, 2, 18, 2, 1};
@@ -916,7 +917,8 @@ void warps() {
 	r.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 1};
 	r.hold(down);
 	PT_CHECK(r.state.zone == 1 && r.state.x == 3 && r.state.z == 7 && r.state.y == fx(2));
-	// Holds alternate with the pad's frames: each starts on an even frame. The arrival is an exit mat: stepping off and back on does not warp; walking down off it does, even into its wall.
+	// Holds alternate with the pad's frames: each starts on an even frame. The arrival is an exit mat: stepping off and
+	// back on does not warp; walking down off it does, even into its wall.
 	r.hold(left);
 	r.hold(left);
 	PT_CHECK(r.state.zone == 1 && r.state.x == 2);
@@ -1663,7 +1665,8 @@ void facingTiles() {
 	PT_CHECK(started(24, 11, Facing::Up, {}) == 0);
 }
 
-// 193's ask puts the player two tiles ahead, past the waterfall, on the ground there (script-commands/100-199.md, Command 193).
+// 193's ask puts the player two tiles ahead, past the waterfall, on the ground there (script-commands/100-199.md,
+// Command 193).
 void waterfall() {
 	Run r;
 	r.state = {0, 3, 27, 0, Facing::Up, Motion::Stand, 0, 0, 1};

@@ -1,4 +1,5 @@
-"""Commands 512 and 284, the previous zone and the floor of the return zone (script-commands/500-599.md, Commands 512 and 284),
+"""Commands 512 and 284, the previous zone and the floor of the return zone (script-commands/500-599.md, Commands 512
+and 284),
 from the house state of script_commands.py: the test-bed script after 73 is rewritten to the case's commands, then the
 command into 0x800C, a cry of 0x800C and 2; the cry's species is the answer. Save section 6's five location records
 (block 0 + 0x1280, 0x14 bytes each: zone, warp, x, z, facing) are read before and after.

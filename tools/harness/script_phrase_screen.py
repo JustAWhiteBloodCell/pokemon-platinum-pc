@@ -1,4 +1,5 @@
-"""Command 782, the phrase screen (script-commands/700-799.md, Command 782), from the house state of script_commands.py: as the
+"""Command 782, the phrase screen (script-commands/700-799.md, Command 782), from the house state of
+script_commands.py: as the
 test-bed script's 73 starts, V (a saved variable, 0x4080) is set to 0x1234 and the script after 73 is rewritten to
 `782 V` and a cry. Keys are held 2 frames. Checked, each from a fresh load:
 - the screen (a phrase of words with CONFIRM and CANCEL, read off the screen) stays open with no key: no cry 600

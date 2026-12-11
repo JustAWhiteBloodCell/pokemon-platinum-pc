@@ -1,4 +1,5 @@
-"""Command 735, a field draw's low four bits of the high half (script-commands/700-799.md, Command 735), from the house state of
+"""Command 735, a field draw's low four bits of the high half (script-commands/700-799.md, Command 735), from the
+house state of
 script_commands.py: as the test-bed script's 73 starts, her script after 73 is rewritten to `735 V` and a cry, V a
 saved variable set to 0x1234 first. As 735 starts, the field generator (docs/re/rng.md, G1, at 0x021BFB14) is set to
 a seed; at the cry, V and the generator are read. Checked, each seed from a fresh load (0x12345678, 0, 0xFFFFFFFF and

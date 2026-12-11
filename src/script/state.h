@@ -102,7 +102,8 @@ inline constexpr std::uint8_t kGymTurns = 4;
 inline constexpr std::uint16_t kGiftFrames = 3;
 // The first of the special places an egg can come from; 151 adds its operand (script-commands/100-199.md, Command 151).
 inline constexpr std::uint16_t kSpecialPlaces = 2000;
-// Frames 161 holds its script while the field map starts again; Route 201's (script-commands/100-199.md, Command 161; O85).
+// Frames 161 holds its script while the field map starts again; Route 201's (script-commands/100-199.md, Command 161;
+// O85).
 inline constexpr std::uint16_t kFieldRestartFrames = 64;
 // Frames 504 holds its script while the field map closes, and with the map already closed (game-scripts.md,
 // Command 504).
@@ -135,9 +136,9 @@ inline constexpr std::uint16_t kAfterServe = 4;
 // The flag 460 sets: the journal is given, and 461 writes to it (script-commands/400-499.md, Command 461).
 inline constexpr std::uint16_t kJournalFlag = 0x963;
 
-// A screen fade (command 188; script-commands/100-199.md, Command 188): both screens to the colour or back from it, in `steps`
-// equal steps of 2 × `stepFrames` frames. It stays after it is over: the screen keeps the colour after a fade out.
-// The shop lists 328 can open: item lists of an ARM9 table (script-commands/300-399.md, Command 328).
+// A screen fade (command 188; script-commands/100-199.md, Command 188): both screens to the colour or back from it, in
+// `steps` equal steps of 2 × `stepFrames` frames. It stays after it is over: the screen keeps the colour after a fade
+// out. The shop lists 328 can open: item lists of an ARM9 table (script-commands/300-399.md, Command 328).
 inline constexpr std::uint16_t kShopLists = 20;
 
 // A shop 328 or 327 opened: one of the fixed lists, or (327) the mart whose stock grows with the badges, from the
@@ -148,26 +149,26 @@ struct Shop {
 	bool operator==(const Shop &) const = default;
 };
 
-// A shop of goods 329, 330 or 728 opened (script-commands/300-399.md, Commands 329 and 330, and 728): the game's shop kind, 1 for
-// 329, 2 for 330 and 3 for 728 (paid in BP), and the list of its kind in the ARM9's tables.
+// A shop of goods 329, 330 or 728 opened (script-commands/300-399.md, Commands 329 and 330, and 728): the game's shop
+// kind, 1 for 329, 2 for 330 and 3 for 728 (paid in BP), and the list of its kind in the ARM9's tables.
 struct GoodsShop {
 	std::uint8_t kind = 0, list = 0;
 	bool operator==(const GoodsShop &) const = default;
 };
 inline constexpr std::uint8_t kGoodsKind = 1, kShop330Kind = 2, kBattlePointsKind = 3, kLastGoodsKind = 3;
-// The records screen 437 opens (script-commands/400-499.md, Command 437): its operand is 0 to this less 1, and the operand modulo
-// kRecordLists picks the list (0 battles, 1 Pokémon, 2 contests).
+// The records screen 437 opens (script-commands/400-499.md, Command 437): its operand is 0 to this less 1, and the
+// operand modulo kRecordLists picks the list (0 battles, 1 Pokémon, 2 contests).
 inline constexpr std::uint8_t kRecordScreens = 6, kRecordLists = 3;
-// The Battle Frontier record screen 712 opens (script-commands/700-799.md, Command 712): its three values as the game keeps them,
-// the first two cut to a byte. By the screen, the first picks the rules (0 single, 1 double, 2 and 3 multi) and the
-// second the facility.
+// The Battle Frontier record screen 712 opens (script-commands/700-799.md, Command 712): its three values as the game
+// keeps them, the first two cut to a byte. By the screen, the first picks the rules (0 single, 1 double, 2 and 3 multi)
+// and the second the facility.
 struct FrontierRecord {
 	std::uint8_t rules = 0, facility = 0;
 	std::uint16_t third = 0;
 	bool operator==(const FrontierRecord &) const = default;
 };
-// The Battle Tower record screen 473 opens (script-commands/400-499.md, Command 473): its two values as given. By the screen, A 0
-// shows the records of one kind of battle room and B picks which; A 1 shows another list.
+// The Battle Tower record screen 473 opens (script-commands/400-499.md, Command 473): its two values as given. By the
+// screen, A 0 shows the records of one kind of battle room and B picks which; A 1 shows another list.
 struct TowerRecord {
 	std::uint16_t a = 0, b = 0;
 	bool operator==(const TowerRecord &) const = default;
@@ -207,8 +208,8 @@ struct Menu {
 };
 
 // Save section 23's Battle Frontier records (u16 record id n at + 2n, saves.md) and bits that 709, 721, 725 and 732
-// write (script-commands/700-799.md, Commands 709 and 721, Commands 725 and 732). A set bit of `records` makes the record 0, of
-// `ones` 1, whatever the save held; a set bit of the four bytes clears that bit.
+// write (script-commands/700-799.md, Commands 709 and 721, Commands 725 and 732). A set bit of `records` makes the
+// record 0, of `ones` 1, whatever the save held; a set bit of the four bytes clears that bit.
 inline constexpr std::size_t kFrontierRecordIds = 100;
 struct FrontierClears {
 	using RecordBits = std::array<std::uint8_t, (kFrontierRecordIds + 7) / 8>;  // bit n: record id n
@@ -262,9 +263,9 @@ struct ListedPerson {
 };
 inline constexpr std::size_t kListedPeople = 19;
 
-// A person of the zone's event file that 433 shows or 434 hides from drawing, by id (script-commands/400-499.md, Commands 433 and
-// 434); the person still blocks steps and can be spoken to. At most kPeopleShown are asked between two places of the
-// field (our bound, not the game's).
+// A person of the zone's event file that 433 shows or 434 hides from drawing, by id (script-commands/400-499.md,
+// Commands 433 and 434); the person still blocks steps and can be spoken to. At most kPeopleShown are asked between two
+// places of the field (our bound, not the game's).
 struct PersonShown {
 	std::uint16_t id = 0;
 	bool shown = false;
@@ -280,17 +281,17 @@ inline constexpr std::uint8_t kBerries = 64;
 inline constexpr std::uint8_t kTreePoseCrouch = 0, kTreePoseUsual = 1;
 inline constexpr std::uint16_t kTreePoseFrames = 185;
 
-// The escape point 693 sets (script-commands/600-699.md, Command 693): save section 6's record 4, a zone and a tile, with no warp
-// and facing down. By the explainer's guess it is where Dig and the Escape Rope lead.
-// A return point as 283 writes it to save section 6 + 0x3C (script-commands/200-299.md, Command 283): a zone, a warp, an x and
-// a z tile and a facing, each kept as a u32 there.
+// The escape point 693 sets (script-commands/600-699.md, Command 693): save section 6's record 4, a zone and a tile,
+// with no warp and facing down. By the explainer's guess it is where Dig and the Escape Rope lead. A return point as
+// 283 writes it to save section 6 + 0x3C (script-commands/200-299.md, Command 283): a zone, a warp, an x and a z tile
+// and a facing, each kept as a u32 there.
 struct ReturnPoint {
 	std::uint16_t zone = 0, warp = 0, x = 0, z = 0, facing = 0;
 	bool operator==(const ReturnPoint &) const = default;
 };
 
-// The lift's floor box 285 opens (script-commands/200-299.md, Command 285): its tile x and y on background 3, and the variable
-// and value it names.
+// The lift's floor box 285 opens (script-commands/200-299.md, Command 285): its tile x and y on background 3, and the
+// variable and value it names.
 struct FloorBox {
 	std::uint8_t x = 0, y = 0;
 	std::uint16_t variable = 0, value = 0;
@@ -340,14 +341,15 @@ struct MovementSet {
 	bool operator==(const MovementSet &) const = default;
 };
 
-// The in-game trades (script-commands/500-599.md, Commands 550-554; trade.md): how many records there are, what 403 gives when the
-// party screen is left with no member, and the frames from 553 to the next command: 30 to the demo, its 2825, and 74
-// back to the field.
+// The in-game trades (script-commands/500-599.md, Commands 550-554; trade.md): how many records there are, what 403
+// gives when the party screen is left with no member, and the frames from 553 to the next command: 30 to the demo, its
+// 2825, and 74 back to the field.
 inline constexpr std::uint8_t kTradeCount = 4;
 inline constexpr std::uint8_t kPartySize = 6;
 inline constexpr std::uint8_t kNoPartyPick = 0xFF;
-// 187's naming screen (script-commands/100-199.md, Command 187): a nickname of at most kNicknameLength letters; its variable gets
-// kNameWritten or kNameKept; the script goes on this many frames after the OK press that closes the screen.
+// 187's naming screen (script-commands/100-199.md, Command 187): a nickname of at most kNicknameLength letters; its
+// variable gets kNameWritten or kNameKept; the script goes on this many frames after the OK press that closes the
+// screen.
 inline constexpr std::size_t kNicknameLength = 10;
 inline constexpr std::uint16_t kNameWritten = 0, kNameKept = 1;
 inline constexpr std::uint16_t kNameWrittenFrames = 128, kNameKeptFrames = 127;
@@ -372,8 +374,8 @@ struct TradeDemo {
 	bool operator==(const TradeDemo &) const = default;
 };
 
-// A Pokémon command 150 gives (script-commands/100-199.md, Command 150), or an egg 151 gives (Command 151), for whoever keeps
-// the party to build and add.
+// A Pokémon command 150 gives (script-commands/100-199.md, Command 150), or an egg 151 gives (Command 151), for whoever
+// keeps the party to build and add.
 struct Gift {
 	std::uint16_t species = 0;
 	std::uint8_t level = 0;  // 0 for an egg, whose level is the party keeper's
@@ -422,11 +424,11 @@ struct CutIn {
 inline constexpr std::uint16_t kCutInFrames = 122, kCutInCryFrame = 73;
 // Which field move a Mount plays.
 enum class MountKind : std::uint8_t { Surf = 0, Climb = 1, Waterfall = 2 };
-// 192's Surf, 191's Rock Climb or 193's Waterfall (script-commands/100-199.md, Commands 191, 192 and 193): the party slot and its
-// species, and frames since the command. The cut-in starts `kMountCutInFrame` frames in. Surf: the field puts the
-// player on the water from `kMountRideFrame`, and the script goes on after `kMountFrames`. Rock Climb: the field starts
-// the climb at `kMountRideFrame` and drops the mount when it ends. Waterfall: at `kWaterfallFrames` the field carries
-// the player over the waterfall and the script goes on.
+// 192's Surf, 191's Rock Climb or 193's Waterfall (script-commands/100-199.md, Commands 191, 192 and 193): the party
+// slot and its species, and frames since the command. The cut-in starts `kMountCutInFrame` frames in. Surf: the field
+// puts the player on the water from `kMountRideFrame`, and the script goes on after `kMountFrames`. Rock Climb: the
+// field starts the climb at `kMountRideFrame` and drops the mount when it ends. Waterfall: at `kWaterfallFrames` the
+// field carries the player over the waterfall and the script goes on.
 struct Mount {
 	std::uint8_t slot = 0;
 	std::uint16_t species = 0;
@@ -438,8 +440,8 @@ inline constexpr std::uint16_t kMountCutInFrame = 2, kMountRideFrame = 125, kMou
 // By MountKind: the frame the field is asked for the ride, and the frame the script goes on (none: the field ends it).
 inline constexpr std::array<std::uint16_t, 3> kMountAsks{kMountRideFrame, kMountRideFrame, kWaterfallFrames};
 inline constexpr std::array<std::optional<std::uint16_t>, 3> kMountEnds{kMountFrames, std::nullopt, kWaterfallFrames};
-// The break 670 starts (script-commands/600-699.md, Command 670): its kind (0 Cut, 1 Rock Smash, 2 file 215's), the variable it
-// sets to 1 `kBreakFrames` frames after 670, and frames since it started.
+// The break 670 starts (script-commands/600-699.md, Command 670): its kind (0 Cut, 1 Rock Smash, 2 file 215's), the
+// variable it sets to 1 `kBreakFrames` frames after 670, and frames since it started.
 struct Break {
 	std::uint8_t kind = 0;
 	std::uint16_t variable = 0;
@@ -463,7 +465,8 @@ struct KeepSet {
 	bool operator==(const KeepSet &) const = default;
 };
 
-// A door a script set up with 360 (script-commands/300-399.md, Commands 360-364), by its tag, for 363 and 364 to open and close.
+// A door a script set up with 360 (script-commands/300-399.md, Commands 360-364), by its tag, for 363 and 364 to open
+// and close.
 struct Door {
 	std::uint8_t tag = 0;
 	std::uint16_t x = 0, z = 0;  // the tile 360 named
@@ -474,9 +477,9 @@ struct Door {
 };
 inline constexpr std::uint8_t kDoorOpens = 0, kDoorCloses = 1, kDoorStill = 0xFF;
 inline constexpr std::size_t kMostDoors = 16;
-// The animation of a zone's prop of model 0x1F2 that 572 started (script-commands/500-599.md, Command 572), for whoever draws it
-// and plays its sounds: the animation (0 or 1), the set the command named (the rounds of its poses), and the frames
-// since it started, up to `propAnimationFrames(set)`, when it ends.
+// The animation of a zone's prop of model 0x1F2 that 572 started (script-commands/500-599.md, Command 572), for whoever
+// draws it and plays its sounds: the animation (0 or 1), the set the command named (the rounds of its poses), and the
+// frames since it started, up to `propAnimationFrames(set)`, when it ends.
 struct PropAnimation {
 	std::uint8_t animation = 0, set = 0;
 	std::uint16_t elapsed = 0;
@@ -494,8 +497,8 @@ constexpr std::uint16_t propEndFrame(std::uint8_t set) {
 constexpr std::uint16_t propAnimationFrames(std::uint8_t set) {
 	return static_cast<std::uint16_t>(propEndFrame(set) + kPropEndSoundFrames);
 }
-// The looping animation of a zone's prop that 606 started (script-commands/600-699.md, Commands 606 and 607), for whoever draws
-// it: the frames since 606, and whether 607 has parked it at the end of a round.
+// The looping animation of a zone's prop that 606 started (script-commands/600-699.md, Commands 606 and 607), for
+// whoever draws it: the frames since 606, and whether 607 has parked it at the end of a round.
 struct PropRounds {
 	std::uint16_t elapsed = 0;
 	bool parked = false;
@@ -584,8 +587,8 @@ inline constexpr std::uint32_t kJingleCountFrames = 2;
 // A party's slots.
 inline constexpr std::uint16_t kPartySlots = 6;
 
-// The current music's volume fade (script-commands/000-099.md, Command 84): from and to (0-127), over `ticks` sound ticks, every
-// other frame, `left` of them still to come.
+// The current music's volume fade (script-commands/000-099.md, Command 84): from and to (0-127), over `ticks` sound
+// ticks, every other frame, `left` of them still to come.
 struct VolumeFade {
 	std::uint8_t from = 127;
 	std::uint8_t to = 127;
@@ -595,54 +598,55 @@ struct VolumeFade {
 };
 inline constexpr std::uint8_t fullVolume = 127;
 inline constexpr std::size_t kSpecialSlotSize = 0x24;
-// The Fashion Case (script-commands/400-499.md, Commands 466 and 469): accessory counts by id, at most `kAccessoryMax`, for ids
-// below `kAccessoryIds` (466 ignores ids up to `kAccessoryLimit` and refuses the rest); and by backdrop id the order
-// it was got in, or `kBackdropNotOwned`.
+// The Fashion Case (script-commands/400-499.md, Commands 466 and 469): accessory counts by id, at most `kAccessoryMax`,
+// for ids below `kAccessoryIds` (466 ignores ids up to `kAccessoryLimit` and refuses the rest); and by backdrop id the
+// order it was got in, or `kBackdropNotOwned`.
 inline constexpr std::size_t kAccessoryIds = 61, kAccessoryLimit = 100, kBackdropCount = 18;
 inline constexpr std::uint8_t kAccessoryMax = 9, kBackdropNotOwned = 0x12;
 // The trainer score's cap (script-commands/600-699.md, Command 608).
 inline constexpr std::uint32_t kScoreMax = 99'999'999;
-// A timed run of 595 (script-commands/500-599.md, Command 595): its flag, the score event its end adds, and the seconds past which
-// its bonus is 0. Seconds are whole: frames x kCyclesAFrame / kArm9Clock, as the game's tick count gives them.
+// A timed run of 595 (script-commands/500-599.md, Command 595): its flag, the score event its end adds, and the seconds
+// past which its bonus is 0. Seconds are whole: frames x kCyclesAFrame / kArm9Clock, as the game's tick count gives
+// them.
 inline constexpr std::uint16_t kTimedRunFlag = 0x979, kTimedRunEvent = 17;
 inline constexpr std::uint16_t kTimedRunSeconds = 1000, kTimeBonusPerSecond = 2;
 inline constexpr std::uint64_t kCyclesAFrame = 560'190, kArm9Clock = 33'513'982;
-// The marks 624 writes into variables kFirstMarkVariable + V, V 0-3 (script-commands/600-699.md, Command 624; the ARM9's table
-// at 0x020EFA74).
+// The marks 624 writes into variables kFirstMarkVariable + V, V 0-3 (script-commands/600-699.md, Command 624; the
+// ARM9's table at 0x020EFA74).
 inline constexpr std::uint16_t kFirstMarkVariable = 0x4036;
 inline constexpr std::array<std::uint16_t, 4> kEventMarks{520, 553, 786, 4136};
 // The game record that holds the trainer score; ScriptState keeps it in `score`, and a save stores it here.
 inline constexpr std::size_t kScoreRecord = 1;
-// The game records (trainer-card.md, Records; script-commands/400-499.md, Command 485): ids below kWideRecords are u32, the rest
-// u16, and each stops at one of two caps by a flag in the ARM9 code (`recordCaps`).
+// The game records (trainer-card.md, Records; script-commands/400-499.md, Command 485): ids below kWideRecords are u32,
+// the rest u16, and each stops at one of two caps by a flag in the ARM9 code (`recordCaps`).
 inline constexpr std::size_t kRecordCount = 0x94, kWideRecords = 0x47;
 // The weather effects the field can draw, 0 to this less 1 (script-commands/700-799.md, Command 717).
 inline constexpr std::uint8_t kWeatherEffects = 0x1F;
-// Two saved flags the scripts read and set (script-commands/300-399.md, Commands 352, 353 and 354; Commands 358 and 359), by the
-// explainer's reading (`likely`): kCompanionFlag is set while a partner trainer walks with the player, and kFameFlag
-// once the player has entered the Hall of Fame (sim::field and sim::card name them the same).
+// Two saved flags the scripts read and set (script-commands/300-399.md, Commands 352, 353 and 354; Commands 358 and
+// 359), by the explainer's reading (`likely`): kCompanionFlag is set while a partner trainer walks with the player, and
+// kFameFlag once the player has entered the Hall of Fame (sim::field and sim::card name them the same).
 inline constexpr std::uint16_t kCompanionFlag = 0x961, kFameFlag = 0x964;
 // The Pastoria Gym's water levels, 0 to this less 1, and the level 367 sets (script-commands/300-399.md, Command 367).
 inline constexpr std::uint8_t kWaterLevels = 3, kStartingWaterLevel = 1;
 // The Great Marsh tram's stops (script-commands/500-599.md, Commands 526 and 528): 0 to 2, and the stop 526 sets it at.
 inline constexpr std::uint8_t kTramStops = 3, kStartingTramStop = 2;
-// A ride 527 asks the field for (script-commands/500-599.md, Command 527): the tram goes from one stop to the next, by itself or
-// with the player aboard.
+// A ride 527 asks the field for (script-commands/500-599.md, Command 527): the tram goes from one stop to the next, by
+// itself or with the player aboard.
 struct TramRide {
 	std::uint8_t from = 0, to = 0;
 	bool aboard = false;
 	bool operator==(const TramRide &) const = default;
 };
-// A trip 573 asks the field for (script-commands/500-599.md, Command 573): its kind, 0-3, then where it leaves the player: a zone,
-// a tile and a facing. Kinds 2 and 3 move a prop of the zone with the player; 0 and 1 move none.
+// A trip 573 asks the field for (script-commands/500-599.md, Command 573): its kind, 0-3, then where it leaves the
+// player: a zone, a tile and a facing. Kinds 2 and 3 move a prop of the zone with the player; 0 and 1 move none.
 inline constexpr std::uint8_t kSailKinds = 4;
 struct Sail {
 	std::uint8_t kind = 0, facing = 0;
 	std::uint16_t zone = 0, x = 0, z = 0;
 	bool operator==(const Sail &) const = default;
 };
-// Asked by 808 (script-commands/800-899.md, Command 808): how each Giratina in the party takes its form, by its held item (form
-// 1 with item kFormItem, else 0) or form 1 whatever it holds.
+// Asked by 808 (script-commands/800-899.md, Command 808): how each Giratina in the party takes its form, by its held
+// item (form 1 with item kFormItem, else 0) or form 1 whatever it holds.
 enum class GiratinaForms : std::uint8_t { ByItem, Other };
 inline constexpr std::uint8_t kLastGiratinaForms = static_cast<std::uint8_t>(GiratinaForms::Other);
 inline constexpr std::uint16_t kGiratina = 487, kFormItem = 112;
@@ -672,9 +676,9 @@ struct Walkways {
 inline constexpr std::array<std::uint32_t, kWaterLevels> kWaterSwitches{0xF1, 0xF0, 0xEF};
 // The rows of the game's lift table (script-commands/600-699.md, Commands 603 and 604) and a lift's floors.
 inline constexpr std::uint8_t kLiftRows = 9, kLiftFloors = 2;
-// The lifts of 603 and 604 (script-commands/600-699.md, Commands 603 and 604), a row of the game's table each: the zone, the
-// arrival z that puts the lift at floor 0, its height at each floor in whole units, and whether it is the League's,
-// which goes up only and twice as fast.
+// The lifts of 603 and 604 (script-commands/600-699.md, Commands 603 and 604), a row of the game's table each: the
+// zone, the arrival z that puts the lift at floor 0, its height at each floor in whole units, and whether it is the
+// League's, which goes up only and twice as fast.
 struct LiftRow {
 	std::uint16_t zone, belowZ;
 	std::array<std::uint16_t, kLiftFloors> height;
@@ -699,7 +703,8 @@ inline constexpr std::uint32_t kWideCap = 999'999, kWideLargerCap = 999'999'999,
 	return static_cast<std::uint8_t>(f.to + (f.from - f.to) * f.left / f.ticks);
 }
 
-// A change a script made to the bag: 123 gives `n` of the item, 124 takes them (script-commands/100-199.md, Commands 123 and 124).
+// A change a script made to the bag: 123 gives `n` of the item, 124 takes them (script-commands/100-199.md, Commands
+// 123 and 124).
 struct ItemChange {
 	std::uint16_t item = 0;
 	std::uint16_t n = 0;
@@ -717,8 +722,8 @@ struct SealChange {
 };
 
 // A trainer battle asked for by 229, 239 or 672: trainer numbers, 0 for none. The game's setup takes the battle's kind
-// from them (one enemy, the same enemy twice, two enemies, with a partner; game-scripts.md).
-// How a battle ended (script-commands/200-299.md, Commands 236 and 237): 4 after a catch and 5 after running, by engine-core's
+// from them (one enemy, the same enemy twice, two enemies, with a partner; game-scripts.md). How a battle ended
+// (script-commands/200-299.md, Commands 236 and 237): 4 after a catch and 5 after running, by engine-core's
 // tools/harness/view_battle_caught.py.
 namespace battleEnd {
 inline constexpr std::uint32_t kWon = 1, kLost = 2, kDraw = 3, kCaught = 4, kRan = 5;
@@ -731,7 +736,8 @@ struct BattleRequest {
 	std::uint16_t enemy1 = 0;
 	std::uint16_t partner = 0;
 	std::uint16_t enemy2 = 0;
-	// 701's wild Pokémon (script-commands/700-799.md, Command 701), with no trainer: its species and level; 0 for a trainer battle.
+	// 701's wild Pokémon (script-commands/700-799.md, Command 701), with no trainer: its species and level; 0 for a
+	// trainer battle.
 	std::uint16_t wildSpecies = 0;
 	std::uint8_t wildLevel = 0;
 	bool operator==(const BattleRequest &) const = default;
@@ -773,8 +779,8 @@ enum class Text : std::uint8_t {
 	BackdropName = 17,  // 627: a dress-up backdrop's name, message bank 388, entry the buffer's value
 };
 inline constexpr Text kLastText = Text::BackdropName;
-// How 757 fills a number's place to its count of digits (script-commands/700-799.md, Command 757): with nothing, with the font's
-// space or with its '0'.
+// How 757 fills a number's place to its count of digits (script-commands/700-799.md, Command 757): with nothing, with
+// the font's space or with its '0'.
 enum class NumberPad : std::uint8_t { None, Spaces, Zeros };
 inline constexpr NumberPad kLastNumberPad = NumberPad::Zeros;
 // A number 757 put in a message buffer: the value, at most `digits` decimal digits, padded before them by `pad`.
@@ -848,7 +854,8 @@ struct ScriptState {
 	std::vector<Context> contexts;
 	// Sounds the scripts asked for (command 73), in order, until whoever plays them takes them.
 	std::vector<std::uint16_t> sounds;
-	// Sounds the scripts asked to stop (command 74), in order, until whoever plays them takes them (play, in Game::heard).
+	// Sounds the scripts asked to stop (command 74), in order, until whoever plays them takes them (play, in
+	// Game::heard).
 	std::vector<std::uint16_t> soundsStopped;
 	// Cries the scripts asked for (command 76), by species, until whoever plays them takes them.
 	std::vector<std::uint16_t> cries;
@@ -917,8 +924,8 @@ struct ScriptState {
 	// 776's and 777's changes, in order, until the field takes them; and whether a stand-in is made, for 94 and 777.
 	std::vector<StandInChange> standIns;
 	bool standIn = false;
-	// The Pokétch, save section 5's first bytes (script-commands/300-399.md, Commands 305-308): `watch` holds `kWatchGiven` (305)
-	// and `kWatchAppMarkedBit`; bit N of `watchApps` app N is added (307). A new game has app 0.
+	// The Pokétch, save section 5's first bytes (script-commands/300-399.md, Commands 305-308): `watch` holds
+	// `kWatchGiven` (305) and `kWatchAppMarkedBit`; bit N of `watchApps` app N is added (307). A new game has app 0.
 	std::uint8_t watch = 0;
 	std::uint32_t watchApps = 1;
 	// The cut-in 197 started, for whoever draws it, until it is over.
@@ -958,8 +965,8 @@ struct ScriptState {
 	// The player's gender from the profile (0 or 1; the game's profile byte +0x18), for command 333. Set by whoever
 	// starts or loads the game.
 	std::uint8_t gender = 0;
-	// The player's look (the profile's byte +0x1B, script-commands/200-299.md, Commands 217 and 340-342), which 342 sets. Set
-	// by whoever starts or loads the game.
+	// The player's look (the profile's byte +0x1B, script-commands/200-299.md, Commands 217 and 340-342), which 342
+	// sets. Set by whoever starts or loads the game.
 	std::uint8_t look = 0;
 	// The number the running event was started with (the person's script number, for a talk), for command 228. Set
 	// by whoever starts the event; the contexts it starts do not change it.
@@ -984,7 +991,8 @@ struct ScriptState {
 	// Asked by 58 and 59: the player turns to face this way (0 up, 1 down, 2 left, 3 right); the field makes it and
 	// clears this.
 	std::optional<std::uint8_t> turnPlayer;
-	// The shop 328 or 327 opened (script-commands/300-399.md, Command 328), until whoever runs the shop closes it and clears this.
+	// The shop 328 or 327 opened (script-commands/300-399.md, Command 328), until whoever runs the shop closes it and
+	// clears this.
 	std::optional<Shop> shop;
 	// The shop of goods 329 or 330 opened, until whoever runs it closes it and clears this. Play runs none yet (O125).
 	std::optional<GoodsShop> goodsShop;
@@ -1007,9 +1015,9 @@ struct ScriptState {
 	bool heal = false;
 	// Asked by 808: whoever holds the party sets each Giratina's form so, and clears this (O130).
 	std::optional<GiratinaForms> giratinaForms;
-	// Asked by 797 (script-commands/700-799.md, Command 797): whoever keeps the party sets the forms of Rotom, Giratina and Shaymin
-	// to 0, and when this is true first clears each held Griseous Orb (item 112), which 797 put in the bag. Play does
-	// neither yet (O157).
+	// Asked by 797 (script-commands/700-799.md, Command 797): whoever keeps the party sets the forms of Rotom, Giratina
+	// and Shaymin to 0, and when this is true first clears each held Griseous Orb (item 112), which 797 put in the bag.
+	// Play does neither yet (O157).
 	std::optional<bool> orbsBack;
 	// Changes to the player's look gathered by 203 (bits of the game's request word), until 204 hands them over.
 	std::uint16_t playerChanges = 0;
@@ -1044,12 +1052,12 @@ struct ScriptState {
 	// 557 sets (script-commands/500-599.md, Command 557); play loads and saves them.
 	std::uint8_t section7Mark = 0;
 	bool profileMark = false;
-	// The running shoes (save section 6 + 0x8E), which 346 gives and 345 reads (script-commands/300-399.md, Commands 345 and 346;
-	// O80).
+	// The running shoes (save section 6 + 0x8E), which 346 gives and 345 reads (script-commands/300-399.md, Commands
+	// 345 and 346; O80).
 	bool runningShoes = false;
 	bool dexGiven = false;
-	// The Pokédex's gender page given, save section 7 + 0x318, which 556 sets (script-commands/500-599.md, Command 556); play
-	// loads and saves it.
+	// The Pokédex's gender page given, save section 7 + 0x318, which 556 sets (script-commands/500-599.md, Command
+	// 556); play loads and saves it.
 	bool dexGenders = false;
 	// The Pokédex's other languages' entries given, save section 7 + 0x319, which 555 sets (game-scripts.md, Command
 	// 555); play loads and saves it.
@@ -1058,7 +1066,8 @@ struct ScriptState {
 	std::uint16_t options = kNewGameOptions;
 	// The last volume 643 asked for, until whoever plays sounds takes it (O80).
 	std::optional<SequenceVolume> sequenceVolume;
-	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (script-commands/600-699.md, Command 674); no reader is known.
+	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (script-commands/600-699.md, Command 674); no reader is
+	// known.
 	bool section12Mark = false;
 	// What 709, 721, 725 and 732 wrote in save section 23 since the save was read, for whoever keeps the save; play
 	// writes them into its save.
@@ -1083,7 +1092,8 @@ struct ScriptState {
 	}();
 	// The trainer score (game record 1), which 608 adds to.
 	std::uint32_t score = 0;
-	// Frames since 595 started a timed run, until 595 ends it (script-commands/500-599.md, Command 595); none with no run.
+	// Frames since 595 started a timed run, until 595 ends it (script-commands/500-599.md, Command 595); none with no
+	// run.
 	std::optional<std::uint32_t> timedRun;
 	// What 595 last gave for its run's time, (kTimedRunSeconds - seconds) x 2, or 0 (RAM 0x021C07FC + 0x48).
 	std::uint16_t timeBonus = 0;
@@ -1103,17 +1113,19 @@ struct ScriptState {
 	bool saveInfo = false;
 	// The turning clock at the message box's bottom right corner, from 397 until 398, for whoever draws it.
 	bool saveClock = false;
-	// The player wears the saving look (script-commands/600-699.md, Commands 600 and 601), from 600 until 601, for the field.
+	// The player wears the saving look (script-commands/600-699.md, Commands 600 and 601), from 600 until 601, for the
+	// field.
 	bool savingLook = false;
 	// Asked by 301: whoever saves writes the game, then clears this and sets `saveWritten`.
 	bool saveAsked = false;
 	bool saveWritten = false;
-	// Asked by 726 (script-commands/700-799.md, Command 726): whoever keeps the save makes the extra save data, sets bit 0 of
-	// section 10 + 0x74D, then clears this (O133).
+	// Asked by 726 (script-commands/700-799.md, Command 726): whoever keeps the save makes the extra save data, sets
+	// bit 0 of section 10 + 0x74D, then clears this (O133).
 	bool extraSaveAsked = false;
 	// Both screens show only the black backdrop, from 337 until a fade starts (188), for whoever draws them.
 	bool screensBlank = false;
-	// The field map is closed, from 504 until 161 starts it again (script-commands/500-599.md, Command 504), for the field (O135).
+	// The field map is closed, from 504 until 161 starts it again (script-commands/500-599.md, Command 504), for the
+	// field (O135).
 	bool fieldClosed = false;
 	// From 150 until whoever keeps the party calls giftTaken.
 	std::optional<Gift> gift;
@@ -1142,20 +1154,20 @@ struct ScriptState {
 	// Started by 525, for whoever draws the field to show (play shows none, O161); 525's polls end it once its frames
 	// are past.
 	std::optional<ScreenEffect> screenEffect;
-	// The money box (script-commands/100-199.md, Commands 114, 115 and 116), from 114 until 115, for whoever draws it: its
-	// tile, and how many times 116 asked for the amount again, so the drawing reads the money only then.
+	// The money box (script-commands/100-199.md, Commands 114, 115 and 116), from 114 until 115, for whoever draws it:
+	// its tile, and how many times 116 asked for the amount again, so the drawing reads the money only then.
 	struct MoneyBox {
 		std::uint8_t x = 0, y = 0;
 		std::uint8_t redraws = 0;
 		bool operator==(const MoneyBox &) const = default;
 	};
 	std::optional<MoneyBox> moneyBox;
-	// The coins box (script-commands/100-199.md, Commands 117, 118 and 119), kept as the money box is, from 117 until 118. Nothing
-	// draws it yet (O117).
+	// The coins box (script-commands/100-199.md, Commands 117, 118 and 119), kept as the money box is, from 117 until
+	// 118. Nothing draws it yet (O117).
 	std::optional<MoneyBox> coinBox;
-	// The lift of Iron Island or the Pokémon League (script-commands/600-699.md, Commands 603 and 604): save section 10's map
-	// block with kind 7, its row of the game's lift table (kLiftRows) and the floor it stands at, 0 below and 1
-	// above; none while the block holds another kind. The field rides it (sim::FieldState::lift; field-movement.md,
+	// The lift of Iron Island or the Pokémon League (script-commands/600-699.md, Commands 603 and 604): save section
+	// 10's map block with kind 7, its row of the game's lift table (kLiftRows) and the floor it stands at, 0 below and
+	// 1 above; none while the block holds another kind. The field rides it (sim::FieldState::lift; field-movement.md,
 	// Lifts).
 	struct Lift {
 		std::uint8_t row = 0, floor = 0;
@@ -1224,8 +1236,8 @@ Result<void> setVariable(ScriptState &s, std::uint16_t id, std::uint16_t value);
 // itself; saved variables past `savedCount` are an error.
 Result<std::uint16_t> value(const ScriptState &s, std::uint16_t operand);
 
-// A flag by id (below `savedFlagCount` saved, `kFirstTemporaryFlag` on temporary). Flag 0 reads clear and setting it does nothing, as in the
-// game; any other id is an error.
+// A flag by id (below `savedFlagCount` saved, `kFirstTemporaryFlag` on temporary). Flag 0 reads clear and setting it
+// does nothing, as in the game; any other id is an error.
 Result<bool> flag(const ScriptState &s, std::uint16_t id);
 Result<void> setFlag(ScriptState &s, std::uint16_t id, bool on);
 

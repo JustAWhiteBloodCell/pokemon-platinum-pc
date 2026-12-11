@@ -1,4 +1,5 @@
-"""Command 200 with 0, getting off the bike (script-commands/200-299.md, Command 200), from the test-bed script, on foot. The current
+"""Command 200 with 0, getting off the bike (script-commands/200-299.md, Command 200), from the test-bed script, on
+foot. The current
 music is the u16 at MUSIC; script_quiet.played gives whether the music's bit plays each frame. Checked, each from a
 fresh load:
 - 200 (0): the zone's music routine runs for zone 412 and plays its music, 1004, already the current music;

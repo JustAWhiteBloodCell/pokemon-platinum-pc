@@ -1,8 +1,8 @@
 // The first playable build (docs/design/play.md): walk the player around the overworld of the player's ROM. The field's
 // step is the Lua rules of scripts/field/, reloaded when a file changes; the zone is drawn around the player through
 // the field camera, which follows them; warps change zones.
-//
-// usage: pt_play [--rom ROM] [--save FILE] [--new-game] [--name NAME] [--rival NAME] [--girl] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
+//  usage: pt_play [--rom ROM] [--save FILE] [--new-game] [--name NAME] [--rival NAME] [--girl] [--zone N] [--at X,Z]
+// [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
 //                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--break K,F[,L]] [--surf N] [--message B,M,P[,L] [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute]
 //   --rom       the player's ROM; PT_ROM by default
@@ -908,8 +908,8 @@ int main(int argc, char **argv) {
 	// The field with the scripts' menus over it; the board takes the message box's place.
 	const auto fieldScene = [&]() -> rom::Result<render::Scene> {
 		const apps::Game &g = **game;
-		// Both screens only the black backdrop (script-commands/300-399.md, Command 337); and the map closed by 504 until 161,
-		// where the game would show what the script opens next (O135).
+		// Both screens only the black backdrop (script-commands/300-399.md, Command 337); and the map closed by 504
+		// until 161, where the game would show what the script opens next (O135).
 		if (g.scripts().screensBlank || g.scripts().fieldClosed) {
 			return render::Scene{};
 		}

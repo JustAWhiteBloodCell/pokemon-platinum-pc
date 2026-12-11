@@ -1,4 +1,5 @@
-"""Commands 606 and 607, a prop animation started and waited for (script-commands/600-699.md, Commands 606 and 607), from the house
+"""Commands 606 and 607, a prop animation started and waited for (script-commands/600-699.md, Commands 606 and 607),
+from the house
 state of script_commands.py: as the test-bed script's 73 starts, her script after 73 is rewritten to a warp (190) to
 zone 494, then the case's commands and a cry. Zone 494's level script (file 347 entry 1) runs 606 as the zone loads, in
 frame F; frames below are counted from F. `3 N` waits 2 × N frames here. Checked, each from a fresh load:

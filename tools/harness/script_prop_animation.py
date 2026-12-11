@@ -1,4 +1,5 @@
-"""Command 572, a map prop's animation that the script waits for (script-commands/500-599.md, Command 572), from the house state
+"""Command 572, a map prop's animation that the script waits for (script-commands/500-599.md, Command 572), from the
+house state
 of script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to a warp (190) to
 zone 105's first warp tile (a Hearthome City zone with a prop of model 0x1F2), then `572 A 4`, a cry and 2. Logged,
 by frame: the 572, sounds 0x612 and 0x5F1 starting (the sound routine, r0), and the cry. Checked for A 0 and 1:

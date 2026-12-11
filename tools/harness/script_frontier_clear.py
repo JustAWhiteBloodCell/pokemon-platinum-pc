@@ -1,4 +1,5 @@
-"""Commands 709, 721, 725 and 732 (script-commands/700-799.md, Commands 709 and 721, Commands 725 and 732), from the house state of script_commands.py: as the
+"""Commands 709, 721, 725 and 732 (script-commands/700-799.md, Commands 709 and 721, Commands 725 and 732), from the
+house state of script_commands.py: as the
 test-bed script's 73 starts, every byte of save section 23 is set to 0xFF, the save's blocks are read, and the script
 after 73 is rewritten to `40 0x8004 0x77`, the command and a cry; at the cry the blocks are read again. A run with no
 command between changes nothing in the blocks. Checked, each from a fresh load:

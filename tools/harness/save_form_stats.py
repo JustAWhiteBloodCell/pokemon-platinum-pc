@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""A party Giratina's stats and ability before and after command 808 (script-commands/800-899.md, Command 808; O130), from the
+"""A party Giratina's stats and ability before and after command 808 (script-commands/800-899.md, Command 808; O130),
+from the
 house state of script_commands.py as script_form.py runs it: the script after 73 is rewritten to a gift (150) of a
 level-5 Giratina (487), holding item ORB or none, then `808 V` for each V given, a cry and an end. At the cry, and as
 the first 808 starts, party entry 0 is decoded: its personality, IVs (section B's word + 0x10), ability (section A's

@@ -23,9 +23,9 @@ constexpr std::int32_t kCell = 16, kSlot = 12;
 constexpr std::uint32_t kNameColumns = 12, kNameRows = 2, kBoardColumns = 28, kBoardRows = 12;
 constexpr std::int64_t kInside = kTileSize;
 constexpr std::uint32_t kWindowFrameTiles = 2;  // menuWindow's frame: a tile on each side
-// 187's fades (script-commands/100-199.md, Command 187): from 187's frame, black until kFadeInFirst, then a sixteenth lighter
-// every kFadeStepFrames; after OK, the prompt a sixteenth darker every kFadeStepFrames from kPromptFadeFirst, then the
-// rest from kRestFadeFirst.
+// 187's fades (script-commands/100-199.md, Command 187): from 187's frame, black until kFadeInFirst, then a sixteenth
+// lighter every kFadeStepFrames; after OK, the prompt a sixteenth darker every kFadeStepFrames from kPromptFadeFirst,
+// then the rest from kRestFadeFirst.
 constexpr std::uint32_t kFadeInFirst = 25, kFadeStepFrames = 2, kPromptFadeFirst = 3, kRestFadeFirst = 37;
 constexpr std::uint8_t kBlack = 16;
 // The rows under a name's empty slot and under the page's button, from a letter's top; the page mark's inset.

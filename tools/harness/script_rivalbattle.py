@@ -1,4 +1,5 @@
-"""Command 293, the rival's battle, and 236 after it (script-commands/200-299.md, Command 293), from make_states' battle-jit.dst:
+"""Command 293, the rival's battle, and 236 after it (script-commands/200-299.md, Command 293), from make_states'
+battle-jit.dst:
 the opening's battle on Route 201 (zone 342), the player's Turtwig against trainer 851's Chimchar, which Route 201's
 script 12 started with 293. One side's HP is written to 1 and A is pressed for 6 frames in every 30. The handlers of
 the commands that follow (236, 161, 98, 188, 334, 190) and the battle's result test RESULT (r0 is the result) are

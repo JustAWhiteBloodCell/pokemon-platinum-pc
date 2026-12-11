@@ -1,4 +1,5 @@
-"""Command 574, Mystery Gift delivery (script-commands/500-599.md, Command 574), from the house state of script_commands.py: as
+"""Command 574, Mystery Gift delivery (script-commands/500-599.md, Command 574), from the house state of
+script_commands.py: as
 the test-bed script's 73 starts, a gift is planted in save block 0x1F's first slot (or none), the script after 73 is
 rewritten to a run of 574 modes writing 0x4080-0x4085 and a cry, and the routines are hooked (the bag's room check
 0x0207D55C and add 0x0207D570). Block 0x1F lies at the save (the word at 0x021C0794) + 0x14 + the word at save +

@@ -1,4 +1,5 @@
-"""Command 756 (script-commands/700-799.md, Command 756), from the house state of script_commands.py: as the test-bed script's 73
+"""Command 756 (script-commands/700-799.md, Command 756), from the house state of script_commands.py: as the test-bed
+script's 73
 starts, the script after 73 is rewritten to `756 0x8004 0x8005 0x8006 0x8007` and a cry of each of the four; as 756
 starts the field generator (0x021BFB14) is pinned to a seed. For 40 seeds, each from a fresh load, the four answers
 and the generator's state at the first cry are those of `picks` below: the explainer's reading of the routine and its

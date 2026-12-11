@@ -1,4 +1,5 @@
-"""Command 624, set or clear a mark in variables 0x4036-0x4039 (script-commands/600-699.md, Command 624), from the house state of
+"""Command 624, set or clear a mark in variables 0x4036-0x4039 (script-commands/600-699.md, Command 624), from the
+house state of
 script_commands.py: as the test-bed script's 73 starts, the four variables are written 0xFFFF and the script after 73
 is rewritten to `624 V B` (V a value, B a byte) and a cry. Checked, each from a fresh load:
 - 624 V 1 writes the mark for V into variable 0x4036 + V, and changes no other of the four: 520, 553, 786 and 4136 for

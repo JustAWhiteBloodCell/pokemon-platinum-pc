@@ -62,7 +62,8 @@ struct Person {
 	bool facingLocked = false;  // movement actions 71 and 72 (game-scripts.md, Movement lists)
 	bool paused = false;        // the person's own movement, by commands 98 and 99 (game-scripts.md)
 	bool kept = false;          // stays when the player walks into another zone, by command 108 (game-scripts.md)
-	// Not drawn, by command 434 until 433 (script-commands/400-499.md, Commands 433 and 434); the person still blocks and talks.
+	// Not drawn, by command 434 until 433 (script-commands/400-499.md, Commands 433 and 434); the person still blocks
+	// and talks.
 	bool unseen = false;
 	bool operator==(const Person &) const = default;
 };
@@ -76,8 +77,8 @@ struct Scripted {
 	bool operator==(const Scripted &) const = default;
 };
 
-// 191's climb (script-commands/100-199.md, Command 191): frames since it started, the frame of the next tile, and whether that
-// tile is the last.
+// 191's climb (script-commands/100-199.md, Command 191): frames since it started, the frame of the next tile, and
+// whether that tile is the last.
 struct Climb {
 	std::uint16_t elapsed = 0, next = 0;
 	bool last = false;
@@ -236,8 +237,9 @@ struct Town {
 };
 inline constexpr rom::CodeTable kTowns{std::nullopt, 0xE97B4};
 inline constexpr std::size_t kTownCount = 20;
-// The Eterna Gym's walkable tiles by its count of turns (script-commands/700-799.md, Commands 713 and 714): over x 5-17, z 7-19,
-// a 13 x 13 grid of bytes, rows by z, for each count 0 to script::kGymTurns; a non-zero byte blocks the tile.
+// The Eterna Gym's walkable tiles by its count of turns (script-commands/700-799.md, Commands 713 and 714): over x
+// 5-17, z 7-19, a 13 x 13 grid of bytes, rows by z, for each count 0 to script::kGymTurns; a non-zero byte blocks the
+// tile.
 inline constexpr std::uint16_t kGymZone = 67;
 inline constexpr std::int32_t kGymGridX = 5, kGymGridZ = 7, kGymGridSide = 13;
 inline constexpr std::size_t kGymGridCells = std::size_t{kGymGridSide} * kGymGridSide;
@@ -355,10 +357,11 @@ struct FieldState {
 	// (field-movement.md, The bicycle).
 	std::uint16_t registered = 0;
 	std::optional<Climb> climb{};  // while 191 climbs a wall: the pad and the rules leave the player alone
-	// The zone's weather: its header's, set on entering it; 195 and 196 clear it (script-commands/100-199.md, Commands 195 and 196).
+	// The zone's weather: its header's, set on entering it; 195 and 196 clear it (script-commands/100-199.md, Commands
+	// 195 and 196).
 	std::uint16_t weather = 0;
-	// Save section 6's record 2's zone (script-commands/500-599.md, Commands 512 and 284): the zone a map change left, set by
-	// every warp, 190 and party move but not by a walk across a border.
+	// Save section 6's record 2's zone (script-commands/500-599.md, Commands 512 and 284): the zone a map change left,
+	// set by every warp, 190 and party move but not by a walk across a border.
 	std::uint16_t previousZone = 0;
 	// Save section 6's record 3, the return point: where a warp that leads back takes the player. Arriving on such a
 	// warp keeps the warp taken there; 283 sets it (field-movement.md, Warps that lead back).
@@ -384,9 +387,9 @@ struct FieldState {
 	// Movement lists being played, in the order the scripts gave them. While one moves the player, the pad and the
 	// rules leave the player alone.
 	std::vector<Scripted> scripted{};
-	// Event templates of this zone that commands 390 (tile), 392 (movement) and 393 (facing) changed, by local id, one of each at
-	// most: what a person built from them would get.
-	// Dropped when the zone's events are read again (script-commands/300-399.md, Command 390).
+	// Event templates of this zone that commands 390 (tile), 392 (movement) and 393 (facing) changed, by local id, one
+	// of each at most: what a person built from them would get. Dropped when the zone's events are read again
+	// (script-commands/300-399.md, Command 390).
 	std::vector<script::TemplateMove> templates{};
 	// Warps of this zone that command 645 sent elsewhere, by index: the zone each now leads to. Dropped when the zone's
 	// events are read again (script-commands/600-699.md, Command 645).
@@ -516,9 +519,9 @@ public:
 	Result<std::int64_t> height(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y);
 	// The zone of the cell the tile is in, where the grid has a zone plane; else the zone itself.
 	Result<std::int64_t> zoneAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
-	// The model of a door near the tile, as 360 looks for one (script-commands/300-399.md, Commands 360-364): the first placement,
-	// block by block in grid order around the tile, whose model is in `doors` and whose tile lies within x - 1 to
-	// x + 2 and z to z + 1. None if there is none.
+	// The model of a door near the tile, as 360 looks for one (script-commands/300-399.md, Commands 360-364): the first
+	// placement, block by block in grid order around the tile, whose model is in `doors` and whose tile lies within x -
+	// 1 to x + 2 and z to z + 1. None if there is none.
 	Result<std::optional<std::uint16_t>> doorAt(std::uint16_t zone, std::int32_t x, std::int32_t z,
 												std::span<const std::uint32_t> doors);
 	// The model of a prop placed on the tile whose model is in `models`, as 368 looks for a switch (game-scripts.md,

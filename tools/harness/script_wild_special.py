@@ -1,4 +1,5 @@
-"""Command 792's operands (script-commands/700-799.md, Command 792), as script_wildbattle.py does for 701, from the house state of
+"""Command 792's operands (script-commands/700-799.md, Command 792), as script_wildbattle.py does for 701, from the
+house state of
 script_commands.py: the test-bed script after 73 is rewritten to `40 0x8004 492; 40 0x8005 0x11E; 792 0x8004 0x8005`.
 Checked: the battle's wild Pokémon (battler 1, battle_force.py's layout: species +0, level +0x34) is species 492 at
 level 30, so both operands are values and the level is the low byte. About 30 s.

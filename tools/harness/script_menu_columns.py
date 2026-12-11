@@ -1,4 +1,5 @@
-"""Command 72, a choice menu in columns (script-commands/000-099.md, Command 72), from the house state of script_commands.py: as
+"""Command 72, a choice menu in columns (script-commands/000-099.md, Command 72), from the house state of
+script_commands.py: as
 the test-bed script's 73 starts, the script after 73 is rewritten to `64 x 2 0 1 V` (x 7 unless said) (V a saved variable, 0x4080),
 six `66 e e` options (e 0-5), `72 N` (a byte) or 67, and a cry. Keys are held 2 frames, 12 apart, from 30 frames after
 the menu shows. Checked, each from a fresh load:

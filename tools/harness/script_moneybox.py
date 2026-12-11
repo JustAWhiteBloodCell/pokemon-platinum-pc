@@ -1,4 +1,5 @@
-"""Commands 114, 115 and 116, the money box (script-commands/100-199.md, Commands 114, 115 and 116), from the house state of
+"""Commands 114, 115 and 116, the money box (script-commands/100-199.md, Commands 114, 115 and 116), from the house
+state of
 script_commands.py: the test-bed script after 73 is rewritten to the case's commands, a cry and 2, and 12 frames
 later the top screen's BG3 map and the window's tiles are read.
 Checked, each from a fresh load:

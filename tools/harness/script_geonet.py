@@ -1,4 +1,5 @@
-"""Command 517, Geonet (script-commands/500-599.md, Command 517), from the house state of script_commands.py: as the test-bed
+"""Command 517, Geonet (script-commands/500-599.md, Command 517), from the house state of script_commands.py: as the
+test-bed
 script's 73 starts, the script after 73 is rewritten to 517 and a cry, keys are pressed for 2 frames at set frames, and
 the cry's frame is logged. The screen shows a grid behind a box of text, then a menu (read off the screen). Checked,
 each from a fresh load:

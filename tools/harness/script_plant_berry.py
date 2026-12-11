@@ -1,4 +1,5 @@
-"""Command 387, planting a berry (script-commands/300-399.md, Command 387), from the house state of script_commands.py: as the
+"""Command 387, planting a berry (script-commands/300-399.md, Command 387), from the house state of
+script_commands.py: as the
 test-bed script's 73 starts, the script after 73 is rewritten to `40 0x8000 150`, `387 item` and a cry, and the save
 (block 0 - 0x14 on, 0x20100 bytes) is read as 73 starts and as the cry comes. The person the script runs for (mom,
 there) stands in for the tree. Checked, each from a fresh load, for item 149 and for 0x8000 (holding 150):

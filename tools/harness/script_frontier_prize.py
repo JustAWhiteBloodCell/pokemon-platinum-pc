@@ -1,4 +1,5 @@
-"""Command 480 (script-commands/400-499.md, Command 480), from the house state of script_commands.py: as the test-bed script's
+"""Command 480 (script-commands/400-499.md, Command 480), from the house state of script_commands.py: as the test-bed
+script's
 73 starts, the u16 at save section 23 + 0 (N) and the u16 at + 0x95C (bits W) are written, and the script after 73 is
 rewritten to `40 0x8004 0x77`, `480 0x8004` and a cry of 0x8004, so the cry's argument is 480's answer. Checked, each
 from a fresh load, against the explainer's reading of the decision (bits a 13, b 0, c 1, d 14, e 2, f 3 of W):

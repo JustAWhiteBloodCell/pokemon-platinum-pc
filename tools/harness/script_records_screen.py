@@ -1,4 +1,5 @@
-"""Command 437, the records screen (script-commands/400-499.md, Command 437), from the house state of script_commands.py: as the
+"""Command 437, the records screen (script-commands/400-499.md, Command 437), from the house state of
+script_commands.py: as the
 test-bed script's 73 starts, the script after 73 is rewritten to `437 V` and a cry (for a variable, `40 0x8004 V`
 first and `437 0x8004`). Checked, each from a fresh load:
 - with no key pressed the script has not gone on 600 frames after 437;

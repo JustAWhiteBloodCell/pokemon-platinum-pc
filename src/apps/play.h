@@ -135,8 +135,8 @@ struct SavedPhrase {
 	std::uint32_t greetings = 1U << 1, trendy = 0;
 	bool operator==(const SavedPhrase &) const = default;
 };
-// 757's number as the font's codes (script-commands/700-799.md, Command 757): its decimal digits, after spaces or zeros up to its
-// count of digits. The script runner refuses more digits than the count.
+// 757's number as the font's codes (script-commands/700-799.md, Command 757): its decimal digits, after spaces or zeros
+// up to its count of digits. The script runner refuses more digits than the count.
 [[nodiscard]] std::vector<std::uint16_t> paddedDigits(const script::BufferNumber &number);
 // 811's event bits (script::Input::partyEventSlots): bit X when party member X is in `saved` (by personality) with bit
 // 0 of its section B + 0x18 set. A member play caught or was given is not in the save, so it has none (O132).
@@ -173,8 +173,8 @@ struct WalkwayPlace {
 inline constexpr std::uint16_t kWalkwayStepFrames = 2, kWalkwayStepsPerQuarter = 16, kWalkwayFirstStep = 3;
 [[nodiscard]] float walkwayQuarters(const script::Walkways &walkways);
 
-// A Great Marsh visit's end by steps or balls (script-commands/500-599.md, Commands 514 and 795): kMarshTimeUpScript once a step
-// brings the steps to kMarshStepLimit, kMarshNoBallsScript for a step taken with no balls left.
+// A Great Marsh visit's end by steps or balls (script-commands/500-599.md, Commands 514 and 795): kMarshTimeUpScript
+// once a step brings the steps to kMarshStepLimit, kMarshNoBallsScript for a step taken with no balls left.
 inline constexpr std::uint16_t kMarshStepLimit = 500, kMarshTimeUpScript = 8801, kMarshNoBallsScript = 8802;
 // A Marsh battle that ends with no balls left starts kMarshNoBallsScript after a catch, kMarshOutOfBallsScript
 // otherwise (Game::choose).
@@ -186,18 +186,18 @@ inline constexpr std::uint16_t kMarshOutOfBallsScript = 8809;
 // How many of the PC's box slots hold a Pokémon, for 594 (script-commands/500-599.md, Command 594).
 [[nodiscard]] std::uint16_t filledBoxSlots(const sim::wild::State &wild);
 
-// Each party member's five contest conditions, for 641 (script-commands/600-699.md, Command 641): a Pokémon received in an in-game
-// trade has its record's (sim::trade::Traded::contest, found by personality), and every other one 0, as nothing in play
-// raises them yet.
+// Each party member's five contest conditions, for 641 (script-commands/600-699.md, Command 641): a Pokémon received in
+// an in-game trade has its record's (sim::trade::Traded::contest, found by personality), and every other one 0, as
+// nothing in play raises them yet.
 [[nodiscard]] std::vector<std::array<std::uint8_t, script::kConditions>> partyConditions(const sim::wild::State &wild);
 
 // The door models 360 looks for: the 20 build_model.narc members in a table of overlay 5 (game-scripts.md, Commands
 // 360-364).
 inline constexpr rom::CodeTable kDoorModelTable{5, 0x27D14};
 inline constexpr std::uint32_t kDoorModelCount = 20;
-// The prop whose texture animations 572 plays (script-commands/500-599.md, Command 572): loaded with its poses as doors are. Its
-// pose steps every kPropPoseFrames frames from kPropFirstFrame after the 572 and goes round as many times as 572's set
-// (4, or 3 in the Battle Tower; overworld-view.md, 572's prop).
+// The prop whose texture animations 572 plays (script-commands/500-599.md, Command 572): loaded with its poses as doors
+// are. Its pose steps every kPropPoseFrames frames from kPropFirstFrame after the 572 and goes round as many times as
+// 572's set (4, or 3 in the Battle Tower; overworld-view.md, 572's prop).
 inline constexpr std::uint32_t kAnimatedPropModel = 0x1F2;
 // The models of 604's lifts (field-movement.md, Lifts): Iron Island's and the League's. The ride moves the first
 // placed in the scene.
@@ -238,11 +238,12 @@ struct SoundLengths {
 // Makes the bag changes scripts asked for (123, 124), in order; stops at the first one the bag refuses.
 [[nodiscard]] rom::Result<void> applyItems(sim::bag::Bag &bag, std::span<const std::uint8_t> pockets,
 										   std::span<const script::ItemChange> changes);
-// Sets the bag's answers for 123-126 and 128 (script-commands/100-199.md, Commands 123 and 124, 125 and 126, 127 and 128),
-// with the changes still pending made first. `bag` and `pockets` must outlive `input`'s use.
+// Sets the bag's answers for 123-126 and 128 (script-commands/100-199.md, Commands 123 and 124, 125 and 126, 127 and
+// 128), with the changes still pending made first. `bag` and `pockets` must outlive `input`'s use.
 void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std::uint8_t> pockets);
 // What 480 and 484 read of save section 23 (script::Input::towerBest, frontierMarks and frontierByte): `save`'s, or a
-// new game's zeros where there is none (script-commands/400-499.md, Commands 480 and 484). 709 and 721 never clear record 0.
+// new game's zeros where there is none (script-commands/400-499.md, Commands 480 and 484). 709 and 721 never clear
+// record 0.
 void giveFrontier(script::Input &input, const formats::Save *save);
 
 // The inverse of a column-major 4x4 matrix, by elimination; none if it has none.
@@ -278,7 +279,8 @@ struct MessageBox {
 	[[nodiscard]] bool out() const { return shown && page + 1 >= pages && printed(); }
 };
 
-// The value of the floor box's variable that closes it (script-commands/200-299.md, Command 285; tools/harness/field_floor_box.py).
+// The value of the floor box's variable that closes it (script-commands/200-299.md, Command 285;
+// tools/harness/field_floor_box.py).
 inline constexpr std::uint16_t kFloorBoxClosed = 0xFFFF;
 
 // The sound a press that turns the box's page plays (tools/harness/message_frame.py).
@@ -499,18 +501,19 @@ public:
 	[[nodiscard]] rom::Result<MessageBuffers> buffers() const { return buffersOf(scripts_); }
 	// The last script that failed, with its command, until another fails; empty if none has.
 	const std::string &scriptError() const { return scriptError_; }
-	// The whole simulation state, the field's, the scripts' and the wild one's, as bytes; load() takes them back whole or not at all.
+	// The whole simulation state, the field's, the scripts' and the wild one's, as bytes; load() takes them back whole
+	// or not at all.
 	[[nodiscard]] std::vector<std::uint8_t> save() const;
 	[[nodiscard]] rom::Result<void> load(std::span<const std::uint8_t> bytes);
 	const std::filesystem::path &rules() const { return rules_; }
 	// The battery save play started from (PlayOptions::startSave), or null for a new game.
 	const formats::Save *startSave() const { return startSave_ ? &*startSave_ : nullptr; }
 	// The battery save file with play saved in it as the game saves (formats::writeSave): the place, facing, saved
-	// variables and flags, money, badges, respawn, bag, party and current box (docs/re/saves.md, Saving from play),
-	// and the Battle Frontier's records and bits that 709 and 721 cleared.
-	// A Pokémon caught in play gets the entry the game builds for a catch. The Pokédex's bits are written.
-	// The caller writes the file. Refused: no save to start from, a battle on, and a catch
-	// whose saved entry cannot be built (its zone's background past the terrain table, saves.md, A caught Pokémon's entry).
+	// variables and flags, money, badges, respawn, bag, party and current box (docs/re/saves.md, Saving from play), and
+	// the Battle Frontier's records and bits that 709 and 721 cleared. A Pokémon caught in play gets the entry the game
+	// builds for a catch. The Pokédex's bits are written. The caller writes the file. Refused: no save to start from, a
+	// battle on, and a catch whose saved entry cannot be built (its zone's background past the terrain table, saves.md,
+	// A caught Pokémon's entry).
 	[[nodiscard]] rom::Result<std::vector<std::uint8_t>> saveBytes() const;
 	// Block 0's fields as play holds them now, for the trainer card (trainer-card.md): the save play started from (a new
 	// Save for a new game) with the player's name, id and gender, money, badges, flags, the Pokédex and the play time.
@@ -821,7 +824,8 @@ private:
 	rom::Result<const formats::Events *> eventsOf(std::uint16_t zone);
 	// The looks of a zone's people that have no frames yet.
 	rom::Result<std::vector<std::uint16_t>> newLooks(std::uint16_t zone);
-	// Where the nearest warp leads whose far side is neither drawn nor made: the far zone, its grid and the arrival's place.
+	// Where the nearest warp leads whose far side is neither drawn nor made: the far zone, its grid and the arrival's
+	// place.
 	rom::Result<std::optional<std::tuple<std::uint16_t, std::uint16_t, std::array<float, 3>>>> warpAhead(const sim::FieldState &state);
 
 	render::Renderer &renderer_;

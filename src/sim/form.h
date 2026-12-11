@@ -34,8 +34,8 @@ using Records = std::map<std::uint16_t, formats::SpeciesRecord>;
 // a fainted Pokémon stays at 0, Shedinja at 1, and a sum of 0 leaves the HP as it was.
 void setForm(battle::Battler &b, std::uint8_t form, const formats::SpeciesRecord &record);
 
-// Giratina's form by 808's rule (script-commands/800-899.md, Command 808): by its item, Origin (1) with the Griseous Orb, else
-// Altered (0); or Origin whatever it holds.
+// Giratina's form by 808's rule (script-commands/800-899.md, Command 808): by its item, Origin (1) with the Griseous
+// Orb, else Altered (0); or Origin whatever it holds.
 inline constexpr std::uint8_t kAltered = 0, kOrigin = 1;
 [[nodiscard]] std::uint8_t giratinaForm(const battle::Battler &b, script::GiratinaForms rule);
 

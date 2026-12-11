@@ -1,4 +1,5 @@
-"""Commands 329, 330 and 728, opening a shop of goods (script-commands/300-399.md, Commands 329 and 330, and 728), from the house state of
+"""Commands 329, 330 and 728, opening a shop of goods (script-commands/300-399.md, Commands 329 and 330, and 728),
+from the house state of
 script_commands.py: as the test-bed script's 73 starts, the script after 73 is rewritten to the command and a cry, and
 the shop routine (overlay 7, 0x0224CDA4) is hooked as it is called, as script_shop.py does for 328. Checked, each from
 a fresh load:

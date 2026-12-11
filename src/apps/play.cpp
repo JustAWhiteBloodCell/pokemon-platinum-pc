@@ -839,8 +839,8 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		told.sealCase->stored[seal - 1u] = goodsHeld_.seals[seal - 1u];
 		told.sealCase->held[seal - 1u] = static_cast<std::uint16_t>(sim::mart::sealsHeld(goodsHeld_, seal));
 	}
-	// 791's height: the player's record keeps twice the tiles (+ 0x68; script-commands/800-899.md, Command 824), and a tile is
-	// 1 << 16 of the 20.12 height.
+	// 791's height: the player's record keeps twice the tiles (+ 0x68; script-commands/800-899.md, Command 824), and a
+	// tile is 1 << 16 of the 20.12 height.
 	constexpr int kHalfTileShift = 15;
 	told.playerGridHeight = state.y >> kHalfTileShift;
 	told.previousZone = state.previousZone;
@@ -1259,7 +1259,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	scripts.sounds.clear();
 	scripts.cries.clear();
 	scripts.soundsStopped.clear();
-	// The floor box's task closes it in the frame its variable reads kFloorBoxClosed (script-commands/200-299.md, Command 285).
+	// The floor box's task closes it in the frame its variable reads kFloorBoxClosed (script-commands/200-299.md,
+	// Command 285).
 	if (scripts.floorBox) {
 		if (auto v = script::variable(scripts, scripts.floorBox->variable); v && *v == kFloorBoxClosed) {
 			scripts.floorBox.reset();

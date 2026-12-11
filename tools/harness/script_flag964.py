@@ -1,4 +1,5 @@
-"""Commands 358 and 359 (script-commands/300-399.md, Commands 358 and 359), run as script_moveflags.py runs 352 and 353: as the
+"""Commands 358 and 359 (script-commands/300-399.md, Commands 358 and 359), run as script_moveflags.py runs 352 and
+353: as the
 test-bed script's 73 starts, chosen flags are set, and the script after 73 is rewritten to the case's command,
 0x800C plus 1 and its cry (0x800C at 0x1233 first). Checked, each from a fresh load:
 - `358 0x800C` reads flag 0x964 into 0x800C (1 or 0) and changes no flag;

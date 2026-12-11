@@ -49,8 +49,8 @@ std::optional<std::uint16_t> answered(Menu &menu, const Input &input) {
 	return std::nullopt;
 }
 
-// What a Leave or Page wait gives this frame, if it ends (script-commands/000-099.md, Commands 58 and 59). A direction turns
-// the player; of several, up comes first, then down, left, right.
+// What a Leave or Page wait gives this frame, if it ends (script-commands/000-099.md, Commands 58 and 59). A direction
+// turns the player; of several, up comes first, then down, left, right.
 std::optional<std::uint16_t> leftSign(ScriptState &state, Until until, const Input &input) {
 	if (until == Until::Page && input.messageOut) {
 		return 2;
@@ -71,8 +71,8 @@ std::optional<std::uint16_t> leftSign(ScriptState &state, Until until, const Inp
 	return std::nullopt;
 }
 
-// What the YES/NO menu gives this frame, if it is answered (script-commands/000-099.md, Command 62): A the entry under the
-// cursor, B NO; up and down move the cursor, which stops at the ends.
+// What the YES/NO menu gives this frame, if it is answered (script-commands/000-099.md, Command 62): A the entry under
+// the cursor, B NO; up and down move the cursor, which stops at the ends.
 std::optional<std::uint16_t> chosen(ScriptState &state, const Input &input) {
 	std::uint8_t &cursor = *state.choice;
 	if ((input.pressed & pad::a) != 0) {
@@ -115,7 +115,8 @@ Next goOnIn(Context &c, std::uint16_t frames) {
 	return Next::Hold;
 }
 
-// The caller goes on 4 frames after the 21; this poll is the frame after it (script-commands/000-099.md, Commands 20 and 21).
+// The caller goes on 4 frames after the 21; this poll is the frame after it (script-commands/000-099.md, Commands 20
+// and 21).
 Result<Next> afterCalled(ScriptState &state, Context &c, const Input &) {
 	constexpr std::uint16_t kAfterPoll = 3;
 	return state.calling ? Next::Hold : goOnIn(c, kAfterPoll);

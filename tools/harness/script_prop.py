@@ -1,4 +1,5 @@
-"""Command 360, which sets a door up (script-commands/300-399.md, Commands 360-364), from the house state of script_commands.py: as
+"""Command 360, which sets a door up (script-commands/300-399.md, Commands 360-364), from the house state of
+script_commands.py: as
 the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `190 411 0 105 876 1` (a warp to Twinleaf Town, below the
 house's door), `400 50` (so the screen is shown), the case's 360 and a cry. The door routine (overlay 5,
 0x021D41C8) and the error routine (0x02022974) are hooked. Checked, each from a fresh load:

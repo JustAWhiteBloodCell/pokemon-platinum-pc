@@ -516,7 +516,8 @@ void flow() {
 		PT_CHECK(rs.contexts.empty() && (rs.returnPoint == script::ReturnPoint{11, 2, 18, 2, 1}));
 		PT_CHECK(script::load(script::save(rs)) == rs);
 	}
-	// 285 opens the floor box at x and y for the drawing and goes on in the same frame (tools/harness/script_floor_box.py).
+	// 285 opens the floor box at x and y for the drawing and goes on in the same frame
+	// (tools/harness/script_floor_box.py).
 	{
 		Builder fb(1);
 		fb.entry(0);
@@ -1143,8 +1144,8 @@ void flow() {
 	const Blob b8f = b8.done();
 	script::ScriptState noBadge8;
 	PT_CHECK(script::start(noBadge8, one(b8f), {0, 0, 0}) && !script::step(noBadge8, commands, one(b8f), atCenter));
-	// 608 and 778 add an event's points (a plain number) to the score, up to 99,999,999; an event past the table (0x8004 is
-	// not read as a variable), or no table, is refused.
+	// 608 and 778 add an event's points (a plain number) to the score, up to 99,999,999; an event past the table
+	// (0x8004 is not read as a variable), or no table, is refused.
 	{
 		const std::array<std::uint16_t, 3> pointsTable{1, 2, 30};
 		script::Input in;
@@ -1321,8 +1322,8 @@ void flow() {
 		PT_CHECK(!added(0x94, 0, 1));
 	}
 	// 696 writes a record of kind 10 of a party slot (a value) into group 2 as 566 writes its own: the date, the
-	// species, gender, language, game and name; a second leaves it (tools/harness/script_member_record.py). A slot past the
-	// party, or no date, is refused.
+	// species, gender, language, game and name; a second leaves it (tools/harness/script_member_record.py). A slot past
+	// the party, or no date, is refused.
 	{
 		Builder rm(1);
 		rm.entry(0);
@@ -1346,9 +1347,10 @@ void flow() {
 		in.date.reset();
 		PT_CHECK(script::start(undated, one(rmf), {0, 0, 0}) && !script::step(undated, commands, one(rmf), in));
 	}
-	// The look chooser (script-commands/200-299.md, Commands 217 and 340-342): 340 names the four offered looks' classes in
-	// buffers 0-3; 341 and 668 give a row's class and look; 342 sets the look; 217 names the look's class; 836 names
-	// a class; 838 empties a buffer. Rows past 3, a look that is not the gender's and no looks given are refused.
+	// The look chooser (script-commands/200-299.md, Commands 217 and 340-342): 340 names the four offered looks'
+	// classes in buffers 0-3; 341 and 668 give a row's class and look; 342 sets the look; 217 names the look's class;
+	// 836 names a class; 838 empties a buffer. Rows past 3, a look that is not the gender's and no looks given are
+	// refused.
 	{
 		const std::array<script::Look, 3> genderLooks{{{3, 60}, {5, 6}, {11, 24}}};
 		script::Input in;
@@ -3381,13 +3383,13 @@ void movements() {
 	}
 }
 
-// 73 starts its sound on the sound's player, and 75 waits until that player is quiet: the clock gives 174,592 cycles
-// an update against 560,190 a frame, and a sound plays from 2 updates after its frame. 75 goes on 2 steps after the
-// step its player goes quiet, or 3 after it on a quiet player; 78 starts a jingle on player 2 with a countdown of 15,
-// and 79 waits as 75 does on player 2, then 2 steps for each count (docs/re/sound.md, Length).
-// 123-126 ask the bag (script-commands/100-199.md, Commands 123 and 124, Commands 125 and 126): 123 gives n when they fit and
-// 124 takes n when the first slot holds them, each as a change the bag's answers see at once; 125 tests room and 126
-// at least n in the first slot; item and n may be variables; none waits.
+// 73 starts its sound on the sound's player, and 75 waits until that player is quiet: the clock gives 174,592 cycles an
+// update against 560,190 a frame, and a sound plays from 2 updates after its frame. 75 goes on 2 steps after the step
+// its player goes quiet, or 3 after it on a quiet player; 78 starts a jingle on player 2 with a countdown of 15, and 79
+// waits as 75 does on player 2, then 2 steps for each count (docs/re/sound.md, Length). 123-126 ask the bag
+// (script-commands/100-199.md, Commands 123 and 124, Commands 125 and 126): 123 gives n when they fit and 124 takes n
+// when the first slot holds them, each as a change the bag's answers see at once; 125 tests room and 126 at least n in
+// the first slot; item and n may be variables; none waits.
 void bagTests() {
 	const auto commands = script::Commands::engine();
 	const auto build = [](std::vector<std::array<std::uint16_t, 3>> asks) {
@@ -4309,8 +4311,9 @@ void bagTests() {
 		script::ScriptState ns;
 		PT_CHECK(script::start(ns, one(none), {0, 0, 0}) && !script::step(ns, commands, one(none), {}));
 	}
-	// 787 changes nothing and goes on (tools/harness/script_heap.py); 754 writes tag 9 to the special slot and clears the rest; 302 answers a section 14 record's use and goes on at
-	// the next step, failing past record 10 or with no save (tools/harness/script_slots.py).
+	// 787 changes nothing and goes on (tools/harness/script_heap.py); 754 writes tag 9 to the special slot and clears
+	// the rest; 302 answers a section 14 record's use and goes on at the next step, failing past record 10 or with no
+	// save (tools/harness/script_slots.py).
 	{
 		Builder f(1);
 		f.entry(0);

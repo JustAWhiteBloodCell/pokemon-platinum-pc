@@ -1,4 +1,5 @@
-"""Command 557, which sets or reads a mark in save section 7 (script-commands/500-599.md, Command 557), from the house state of
+"""Command 557, which sets or reads a mark in save section 7 (script-commands/500-599.md, Command 557), from the
+house state of
 script_commands.py: as the test-bed script's 73 starts, the save is written as a case says and the test-bed script after 73 rewritten
 to `40 0x8004 0x77`, `40 0x8005 0x77`, the case's commands, `38 0x8004 16` and a cry of 0x8004 (so the cry is the variable + 16). Section n lies as in
 script_slots.py; the profile is section 1 + 4. Checked, each from a fresh load:

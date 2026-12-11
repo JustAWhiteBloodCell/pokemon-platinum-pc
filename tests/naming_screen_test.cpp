@@ -214,8 +214,8 @@ void playersRom() {
 
 }  // namespace
 
-// 187's fades and its name window (script-commands/100-199.md, Command 187; field-menus.md, Naming a member): black for 25 frames,
-// then a sixteenth lighter every 2; after OK the prompt darkens from 3 frames, the rest from 37.
+// 187's fades and its name window (script-commands/100-199.md, Command 187; field-menus.md, Naming a member): black for
+// 25 frames, then a sixteenth lighter every 2; after OK the prompt darkens from 3 frames, the rest from 37.
 void fades() {
 	PT_CHECK(apps::namingFadeIn(0) == 16 && apps::namingFadeIn(24) == 16 && apps::namingFadeIn(25) == 15);
 	PT_CHECK(apps::namingFadeIn(26) == 15 && apps::namingFadeIn(27) == 14 && apps::namingFadeIn(53) == 1);

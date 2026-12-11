@@ -1,4 +1,5 @@
-"""Commands 514 and 795, a Great Marsh visit's start and end and its catches (script-commands/500-599.md, Commands 514 and 795),
+"""Commands 514 and 795, a Great Marsh visit's start and end and its catches (script-commands/500-599.md, Commands
+514 and 795),
 from the house state of script_commands.py: as the test-bed script's 73 starts, save section 6's balls (+ 0x98) and
 steps (+ 0x96) are set to 7 and 5, the 8 bytes at save section 27 + 0xB80 to 55 66 77 88 99 AA BB and a catch count,
 and flag 0x967 to the other of what 514 should leave; the script after 73 is rewritten to the command and a cry. Section

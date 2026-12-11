@@ -1,4 +1,5 @@
-"""Command 484 (script-commands/400-499.md, Command 484), from the house state of script_commands.py: as the test-bed script's
+"""Command 484 (script-commands/400-499.md, Command 484), from the house state of script_commands.py: as the test-bed
+script's
 73 starts, the byte at save section 23 + 0xBDB is written and the script after 73 is rewritten to `40 0x8004 0x77`,
 `484 0x8004` and a cry of 0x8004, so the cry's argument is 484's answer. Checked, each from a fresh load:
 - 484 gives the byte as found (0 in this save), and 0, 1, 2, 5, 0x80 and 0xFF written there, whole;

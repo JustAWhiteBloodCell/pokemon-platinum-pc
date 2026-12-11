@@ -1,4 +1,5 @@
-"""Commands 608 and 778, add to the trainer score (script-commands/600-699.md, Commands 608 and 778), from the test-bed script
+"""Commands 608 and 778, add to the trainer score (script-commands/600-699.md, Commands 608 and 778), from the
+test-bed script
 (script_commands.patched). The game-record block is encrypted, so the score is read where the routine that adds
 (ADD, r1 the event) has read it: at READ_BACK, the return from its read of record 1, r0 the score. Checked, each from a
 fresh load:

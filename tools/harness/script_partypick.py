@@ -1,4 +1,5 @@
-"""Command 401, the party screen's pick without 677's check (script-commands/400-499.md, Commands 401 and 403), from the house
+"""Command 401, the party screen's pick without 677's check (script-commands/400-499.md, Commands 401 and 403), from
+the house
 state as script_trade.py: the test-bed script after 73 is rewritten to `150 387 17 0 0x800C`, sometimes an egg
 (`151 175 11`), then `401; 403 0x4001`. Checked, each from a fresh load, with the frames 401, 403 and the press start:
 - B on the party screen: 0x4001 is 0xFF;

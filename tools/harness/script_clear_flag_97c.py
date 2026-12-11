@@ -1,4 +1,5 @@
-"""Command 614, clearing event flag 0x97C (script-commands/600-699.md, Command 614), from the house state of script_commands.py:
+"""Command 614, clearing event flag 0x97C (script-commands/600-699.md, Command 614), from the house state of
+script_commands.py:
 as the test-bed script's 73 starts, flag 0x97C (and, to see that no other moves, its neighbours 0x97B and 0x97D) is
 set in the saved block and the script after 73 is rewritten to `614` and a cry; the block's flag bytes are read as
 73 starts and as the cry comes. Checked, from a fresh load: 0x97C is clear, no other flag byte changed, 0x97B and

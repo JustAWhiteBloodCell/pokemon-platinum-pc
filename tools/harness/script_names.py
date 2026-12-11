@@ -1,4 +1,5 @@
-"""Commands 209 and 828, an item's name into a message buffer (script-commands/200-299.md, Commands 209 and 828), from the house
+"""Commands 209 and 828, an item's name into a message buffer (script-commands/200-299.md, Commands 209 and 828),
+from the house
 state of script_commands.py: as the test-bed script's 73 starts, the test-bed script after it is rewritten to `209 or 828 n item`, then
 a cry. The routines they call are watched: the message bank opened (0x0200B144, its third argument), the entry read
 (0x0200B1B8, its second) and the buffer written (0x0200B448, its second). Checked, each from a fresh load:

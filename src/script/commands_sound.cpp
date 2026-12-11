@@ -42,8 +42,8 @@ Result<Flow> onPlaySound(Machine &m) {
 	return Flow::Continue;
 }
 
-// 74 (script-commands/000-099.md, Command 74): a sound (a value) to stop, asked of whoever plays it; its player is quiet from now
-// when the sound's player is known. The script goes on at once.
+// 74 (script-commands/000-099.md, Command 74): a sound (a value) to stop, asked of whoever plays it; its player is
+// quiet from now when the sound's player is known. The script goes on at once.
 Result<Flow> onStopSound(Machine &m) {
 	auto n = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!n) {
@@ -62,7 +62,8 @@ Result<Flow> onStopSound(Machine &m) {
 	return Flow::Continue;
 }
 
-// 75 waits on the player its sound plays on, whatever that player plays (script-commands/000-099.md, Commands 75, 78 and 79).
+// 75 waits on the player its sound plays on, whatever that player plays (script-commands/000-099.md, Commands 75, 78
+// and 79).
 Result<Flow> onWaitSound(Machine &m) {
 	auto operand = m.u16();
 	if (!operand) {
@@ -260,8 +261,8 @@ Result<Flow> onWaitCry(Machine &m) {
 	return Flow::Yield;
 }
 
-// 200 (script-commands/200-299.md, Command 200): a byte, 1 to get on the bike, else to get off. Getting on plays the bike's
-// music; getting off drops the music a script set, so the zone's own plays again. The field makes the change.
+// 200 (script-commands/200-299.md, Command 200): a byte, 1 to get on the bike, else to get off. Getting on plays the
+// bike's music; getting off drops the music a script set, so the zone's own plays again. The field makes the change.
 Result<Flow> onBike(Machine &m) {
 	auto on = m.u8();
 	if (!on) {
