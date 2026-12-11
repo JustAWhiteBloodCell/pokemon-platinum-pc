@@ -328,8 +328,8 @@ void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
-// 527's ride, 573's trip, 437's and 712's screens and 726's extra save are served in the frame they are asked (O128,
-// O137, O138, O140, O133).
+// 527's ride, 573's trip, 712's and 473's screens and 726's extra save are served in the frame they are asked (O128,
+// O137, O140, O142, O133); 437's screen stays for RecordsPlay.
 void servedAtOnce() {
 	script::ScriptState scripts;
 	scripts.tramRide = script::TramRide{0, 2, true};
@@ -339,7 +339,7 @@ void servedAtOnce() {
 	scripts.frontierRecord = script::FrontierRecord{};
 	scripts.towerRecord = script::TowerRecord{1, 2};
 	PT_CHECK(apps::serveAtOnce(scripts));
-	PT_CHECK(!scripts.tramRide && !scripts.sail && !scripts.extraSaveAsked && !scripts.recordsScreen);
+	PT_CHECK(!scripts.tramRide && !scripts.sail && !scripts.extraSaveAsked && scripts.recordsScreen == 1);
 	PT_CHECK(!scripts.frontierRecord && !scripts.towerRecord);
 	PT_CHECK((scripts.warpTo == script::WarpTo{418, 12, 34, 3}));
 	PT_CHECK(!apps::serveAtOnce(scripts));

@@ -70,6 +70,7 @@
 #include "apps/game_audio.h"
 #include "apps/starter_screen.h"
 #include "apps/play.h"
+#include "apps/records_screen.h"
 #include "apps/shop_screen.h"
 #include "apps/trade_screen_play.h"
 #include "apps/cut_in.h"
@@ -845,6 +846,10 @@ int main(int argc, char **argv) {
 	if (!shop) {
 		return fail(shop.error().message);
 	}
+	auto records = apps::RecordsPlay::create(tree);
+	if (!records) {
+		return fail(records.error().message);
+	}
 	auto trade = apps::TradePlay::create(tree, cache);
 	if (!trade) {
 		return fail(trade.error().message);
@@ -857,6 +862,7 @@ int main(int argc, char **argv) {
 		battle->forget();
 		menus->forget();
 		shop->forget();
+		records->forget();
 		trade->forget();
 		cutIn->forget();
 		drawing.reset();
@@ -902,6 +908,14 @@ int main(int argc, char **argv) {
 		drawing->showPropAnimation(g.scripts().propAnimation);
 		drawing->showWalkways(g.scripts().walkways);
 		drawing->showBreak(g.scripts().breakEffect);
+		if (records->open()) {
+			// The records screen draws its own windows over the field.
+			auto overlays = records->overlays(*renderer, g);
+			if (!overlays) {
+				return std::unexpected(overlays.error());
+			}
+			return drawing->at(g.state(), kAspect, apps::MessageBox{}, *overlays);
+		}
 		if (shop->open()) {
 			// The mart draws its own lines.
 			auto overlays = shop->overlays(*renderer, g);
@@ -1027,6 +1041,7 @@ int main(int argc, char **argv) {
 		for (std::uint64_t i = 0; i < due && running; ++i) {
 			(*game)->countFrame();
 			bool fieldStepped = false, menuStepped = false, battleStepped = false, shopStepped = false;
+			bool recordsStepped = false;
 			// Opened by 180; a state loaded without it closes it.
 			if (starter.has_value() != (*game)->scripts().starterScreen) {
 				starter = (*game)->scripts().starterScreen ? std::optional<apps::StarterScreen>(apps::StarterScreen{}) : std::nullopt;
@@ -1056,6 +1071,11 @@ int main(int argc, char **argv) {
 				battlePressed = {};
 				confirm = false;
 				shopStepped = true;
+			} else if (records->step(**game, battlePressed)) {
+				// The records screen has the frame: the field and 437's script wait.
+				battlePressed = {};
+				confirm = false;
+				recordsStepped = true;
 			} else if (apps::stepMenusInPlay(*menus, **game, std::exchange(battlePressed, {}), controls->held(), menuErrors)) {
 				// The field menu has the frame: the field waits.
 				confirm = false;
@@ -1101,6 +1121,7 @@ int main(int argc, char **argv) {
 								  : menuStepped   ? std::span<const std::uint16_t>(menus->sounds())
 								  : battleStepped ? std::span<const std::uint16_t>(battle->sounds())
 								  : shopStepped   ? std::span<const std::uint16_t>(shop->sounds())
+								  : recordsStepped ? std::span<const std::uint16_t>(records->sounds())
 												  : std::span<const std::uint16_t>();
 				apps::AudioCue cue = cues->next(**game, fieldStepped, more);
 				if (starter && starter->cry) {
@@ -1153,6 +1174,7 @@ int main(int argc, char **argv) {
 		battle->pictureEnded();
 		menus->pictureEnded();
 		shop->pictureEnded();
+		records->pictureEnded();
 		trade->pictureEnded();
 		cutIn->pictureEnded();
 		const sim::FieldState &s = (*game)->state();
