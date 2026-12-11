@@ -56,6 +56,30 @@ void choices() {
 		auto got = chooseEnemy(s, d);
 		PT_CHECK(got && *got == want && s.rng.state == r.state);
 	}
+	// Flag 0 with Roar beside Tackle (battle-moves.md, Roar and Whirlwind): -10 at a player with no member to
+	// come in, so always Tackle; no term with one, so the tie-break picks either.
+	{
+		Data roaring = d;
+		constexpr std::uint16_t kRoarMove = 46;
+		constexpr std::int8_t kRoarPriority = -6;
+		roaring.moves[kRoarMove] = mv(Effect::Roar, 2, 0, 0, 100, kRoarPriority);
+		std::array<int, 2> picked{};
+		for (std::uint8_t reserves : {std::uint8_t{0}, std::uint8_t{1}}) {
+			for (std::uint32_t seed = 0; seed < 32; ++seed) {
+				BattleState s = wild(seed * 0x9E3779B9u);
+				s.kind = Kind::Trainer;
+				s.aiFlags = 1;
+				s.playerReserves = reserves;
+				s.battlers[1].moves = {kRoarMove, 33, 0, 0};
+				s.battlers[1].pp = {20, 30, 0, 0};
+				auto got = chooseEnemy(s, roaring);
+				PT_CHECK(got.has_value());
+				if (got && *got == 0)
+					picked[reserves] += 1;
+			}
+		}
+		PT_CHECK(picked[0] == 0 && picked[1] > 0);
+	}
 	// Flag 0 against a species of two abilities: two guesses for Tackle, three for Growl, one for Growl at the lowest
 	// Attack stage, then the tie-break (battle.md, The AI's ability guess).
 	struct Guess {

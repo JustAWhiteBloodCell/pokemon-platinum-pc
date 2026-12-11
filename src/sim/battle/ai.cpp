@@ -694,7 +694,8 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 18> kMeasuredFlags{{
 	{Effect::RainDance, kSportFlags},  // battle-moves.md, Rain Dance and Hail
 	{Effect::Hail, kSportFlags},
 	{Effect::StealthRock, kSportFlags},  // battle-moves.md, Stealth Rock
-	{Effect::Roar, kRingFlags},  // battle-moves.md, Roar and Whirlwind: flag 2 draws for it
+	// battle-moves.md, Roar and Whirlwind: flag 2 draws for it; flag 5's is the status moves' own
+	{Effect::Roar, kRingFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle-moves.md, Sucker
 	// Punch).
 	{Effect::SuckerPunch, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Strongest)},
@@ -1190,11 +1191,6 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	if (auto r = guessAbilities(c, s, m); !r) {
 		return r;
-	}
-	// Roar and Whirlwind at a side with a member to come in: the AI's terms past flag 0's tests are not
-	// measured (battle-moves.md, Roar and Whirlwind).
-	if (m.effect == Effect::Roar && c.targetReserves != 0 && c.target.ability != Ability::SuctionCups) {
-		return fail("battle: trainer AI flag 0 with Roar at a side with a reserve is not measured");
 	}
 	const Battler &self = c.self, &target = c.target;
 	if ((m.effect == Effect::Confuse || m.effect == Effect::Swagger) && (target.condition & kConfusionTurns) != 0) {

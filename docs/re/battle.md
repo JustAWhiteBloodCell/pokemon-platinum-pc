@@ -1175,6 +1175,10 @@ What the battle's last screens draw, and the money message's text, are not follo
 
 ## The engine's turn
 
+**Where it stands.** Single battles play catching, items, held berries and 322 of 470 moves as the game does
+(a move counts when it plays in single battles). Double battles play for all 28 double trainers, and
+Jubilife's multi battle plays to its end ([battle-doubles.md](battle-doubles.md)).
+
 `src/sim/battle/` ([battle-engine.md](../design/battle-engine.md)) plays a single battle a turn at a time from the rules on this page: the enemy's choice (wild, and
 the trainer flags of the table above for moves of effect 0, 18 and 19), `force_enemy` as an input that replaces the
 choice after the AI has drawn, turn order, damage with stages and critical hits, accuracy, PP and the draws of a turn.

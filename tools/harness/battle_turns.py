@@ -590,6 +590,7 @@ CASES.update({
 # At the wild Starly the battle ends; with the player at level 1 and the Starly at 60, the level draw fails often.
 # Only the player's HP is raised: a battler's edit would not reach its party entry, which a switch reads back.
 ROAR, WHIRLWIND = 46, 18
+STEALTH_ROCK = 446
 PHAZED = ((16, (33,)), (19, (33,)))
 PLAYER_LONG = {(0, f): u16(200) for f in (HP, MAX_HP)}
 CASES.update({
@@ -614,6 +615,22 @@ CASES.update({
 	                            {(1, 0x0C): u16(ROAR), (1, 0x2C): bytes([20]), (1, LEVEL): bytes([2])},
 	                            player_hp=(200, 200), mine=((387, (33,)), (390, (33,))), flags=0)
 	   for k in range(6)},
+	# Flag 0 alone: the trainer's lead with Stealth Rock beside Tackle. Stealth Rock loses 10 at a side with
+	# no member to come in, so with the player alone the AI picks Tackle; with two more members both score the
+	# same.
+	**{f"rocks-{name}{k}": Case(TRAINER, (0x38000000 + 0x4D5E6F7 * k + (name == "mine") * 0x1000000)
+	                            & 0xFFFFFFFF, None, 4,
+	                            {(1, 0x0C): u16(STEALTH_ROCK), (1, 0x0E): u16(33), (1, 0x2C): bytes([20]),
+	                             (1, 0x2D): bytes([35])}, player_hp=(200, 200), mine=mine, flags=1)
+	   for name, mine in (("alone", ()), ("mine", ((387, (33,)), (390, (33,))))) for k in range(6)},
+	# The AI's own choice of Roar beside Tackle at the player with two more members, under flag 0, flags 0
+	# and 1, and the rival's own flags 0, 1 and 5 (0x23): flag 0 has no term for it there, flag 1 none.
+	**{f"roar-ai{flags:x}-{k}": Case(TRAINER, (0x39000000 + 0x4D5E6F7 * k + flags * 0x10000) & 0xFFFFFFFF,
+	                                 None, 4,
+	                                 {(1, 0x0C): u16(ROAR), (1, 0x0E): u16(33), (1, 0x2C): bytes([20]),
+	                                  (1, 0x2D): bytes([35])}, player_hp=(200, 200),
+	                                 mine=((387, (33,)), (390, (33,))), flags=flags)
+	   for flags in (0x01, 0x03, 0x23) for k in range(6)},
 	# The wild Starly's Roar in its slot 0, forced, at the player: below the player's level it draws the level
 	# test; at 60, not.
 	**{f"roar-atplayer{k}": Case(WILD, (0x34000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, 0, 6,

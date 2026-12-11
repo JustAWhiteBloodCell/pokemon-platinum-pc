@@ -1517,8 +1517,8 @@ foe after the switch is a `guess`, as after the player's own switch (no record c
 
 The AI (`likely` where marked):
 - flag 0: -10 with no member on the target's side to come in, or at Suction Cups; Roar's -10 at Soundproof is
-  refused with the sound load. With a member to come in, the AI's Roar is refused: the game's AI chose Roar
-  over Tackle there (the roar-three cases), by terms not measured;
+  refused with the sound load. With a member to come in there is no term (`confirmed`, the roar-ai cases
+  below); flag 5 adds the status moves' draw;
 - flag 2 draws for it (`likely`: N=64, then N=128 at a target in for more than 3 turns, N=128 at a side with
   hazards or a stage at +3, else -3), so it is refused; flags 1, 3 and 7 add nothing (`likely`).
 
@@ -1547,10 +1547,13 @@ the same; with no level test, 44 of 47.
 **Not measured:** the switch in a double battle; Suction Cups,
 Ingrain and Soundproof; flag 2; the AI's terms at a side with a reserve.
 
-Roar and Whirlwind are counted among the moves the engine plays. The AI's terms for them at a side with a
-member to come in are not measured, so a trainer's AI with Roar there is refused (the roar-mine cases write
-the flags to 0). The roar-three cases record the double's switch: the accuracy draw, one pick draw at equal
-levels, then the switch-in's passes and sorts.
+Roar and Whirlwind are counted among the moves the engine plays. `confirmed` for the AI: `battle_turns.py`'s
+roar-ai cases, the first trainer's lead with Roar beside Tackle, choosing for itself under flags 0x01, 0x03
+and the rival's own 0x23, at the player at 200 HP with two more members: 18 cases, 72 of 72 turns the same,
+Roar chosen 29 times and 12 of the player's members switched. With flag 0's -10 at a side with a member to
+come in, 16 of 34. The doubles' roar-three cases now play too: 142 of 144 turns the same, the 2 others the
+switch in a double battle (refused). They record it: the accuracy draw, one pick draw at equal levels, then
+the switch-in's passes and sorts.
 
 ## Stealth Rock
 
@@ -1568,8 +1571,7 @@ after the send-out, before the faint check. The engine plays it for a double bat
 from it, and the single battle's switches onto rocks, are refused.
 
 The AI:
-- flag 0: -10 with rocks already on the target's side, or (`likely`: no record turns on it) with no member
-  there left to come in;
+- flag 0: -10 with rocks already on the target's side, or with no member there left to come in;
 - flag 1: no change; at a target four times weak to Rock it is refused (a draw there is a `guess`);
 - flag 2: a draw at 128 for +1, and after a pass, when the AI knows Roar or Whirlwind, a draw at 64 for +1
   (`likely`: no record reaches it);
@@ -1582,6 +1584,11 @@ in onto rocks at a neutral score. Without the first draw, 41 of them are the sam
 rocks lie, 51; without the pass when it takes, 84; with the neutral share 4, 93; with no loss on coming in,
 93; without flag 0's -10 for rocks already there, 92. The foes are at 999 HP so none falls: a level gained
 raises friendship, which the engine does not play.
+
+`confirmed` for the member to come in: `battle_turns.py`'s rocks cases, the first trainer's lead with Stealth
+Rock beside Tackle under flag 0 alone, at the player alone (rocks-alone) and with two more members, copies of
+the first (rocks-mine): 12 cases, 48 of 48 turns the same. With the player's members not given to the battle,
+26 of 32.
 
 **Not measured:** the shares other than the neutral one; a faint from the rocks; a single battle's switches
 onto rocks (refused); Magic Guard; Rapid Spin and Defog.
