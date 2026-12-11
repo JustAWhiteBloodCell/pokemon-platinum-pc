@@ -545,7 +545,6 @@ Result<Flow> onSetUpWalkways(Machine &m) {
 
 // 374: a turn, 0 to 2: a quarter turn on (0), a quarter turn back (1) or a half turn (2). The rotation changes at
 // once, sound kWalkwayTurnSound is asked for, the turn starts for the drawing, and the script goes on when it ends.
-// Nothing draws the turn yet (O129).
 Result<Flow> onTurnWalkways(Machine &m) {
 	constexpr std::array<std::uint8_t, kWalkwayTurns> kSteps{1, kRotations - 1, 2};
 	auto turn = m.u8();
@@ -688,8 +687,8 @@ Result<Flow> onShake(Machine &m) {
 }
 
 // 572 (game-scripts.md, Command 572): an animation A (0 or 1) and a set B (values; their low bytes) for the zone's
-// prop of model 0x1F2, kept in `propAnimation` for whoever draws it. The script waits kPropAnimationFrames, as in
-// Hearthome City (O114).
+// prop of model 0x1F2, kept in `propAnimation` for whoever draws it. The script waits `propAnimationFrames(B)`; a
+// set of 0, whose end sound would start before the first, is refused.
 Result<Flow> onPropAnimation(Machine &m) {
 	constexpr std::uint16_t kLowByte = 0xFF, kAnimations = 2;
 	auto read = values<2>(m);
@@ -700,9 +699,13 @@ Result<Flow> onPropAnimation(Machine &m) {
 	if (animation >= kAnimations) {
 		return fail(std::format("572: animation {} of a prop that has {}", animation, kAnimations));
 	}
-	m.state().propAnimation = PropAnimation{animation, static_cast<std::uint8_t>((*read)[1] & kLowByte), 0};
+	const auto set = static_cast<std::uint8_t>((*read)[1] & kLowByte);
+	if (set == 0) {
+		return fail("572: a prop animation of set 0");
+	}
+	m.state().propAnimation = PropAnimation{animation, set, 0};
 	m.context().until = Until::Frames;
-	m.context().wait = kPropAnimationFrames - 1;
+	m.context().wait = propAnimationFrames(set) - 1;
 	return Flow::Yield;
 }
 

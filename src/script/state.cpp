@@ -1548,7 +1548,8 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		}
 		s.berriesPlanted.push_back(static_cast<std::uint8_t>(berry));
 	}
-	if (animated > 1 || propElapsed >= kPropAnimationFrames) {
+	const auto propFrames = propAnimationFrames(static_cast<std::uint8_t>(propSet));
+	if (animated > 1 || (animated == 1 && (propSet == 0 || propElapsed >= propFrames))) {
 		return fail("the script state has a bad prop animation");
 	}
 	if (animated == 1) {

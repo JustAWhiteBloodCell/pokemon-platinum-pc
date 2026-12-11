@@ -530,9 +530,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		const std::uint16_t elapsed = ++state.propAnimation->elapsed;
 		if (elapsed == kPropStartFrame) {
 			state.sounds.push_back(kPropStartSound);
-		} else if (elapsed == kPropEndFrame) {
+		} else if (elapsed == propEndFrame(state.propAnimation->set)) {
 			state.sounds.push_back(kPropEndSound);
-		} else if (elapsed >= kPropAnimationFrames) {
+		} else if (elapsed >= propAnimationFrames(state.propAnimation->set)) {
 			state.propAnimation.reset();
 		}
 	}

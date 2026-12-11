@@ -404,17 +404,25 @@ struct Door {
 inline constexpr std::uint8_t kDoorOpens = 0, kDoorCloses = 1, kDoorStill = 0xFF;
 inline constexpr std::size_t kMostDoors = 16;
 // The animation of a zone's prop of model 0x1F2 that 572 started (game-scripts.md, Command 572), for whoever draws it
-// and plays its sounds: the animation (0 or 1), the set the command named, and the frames since it started, up to
-// `kPropAnimationFrames`, when it ends.
+// and plays its sounds: the animation (0 or 1), the set the command named (the rounds of its poses), and the frames
+// since it started, up to `propAnimationFrames(set)`, when it ends.
 struct PropAnimation {
 	std::uint8_t animation = 0, set = 0;
 	std::uint16_t elapsed = 0;
 	bool operator==(const PropAnimation &) const = default;
 };
-inline constexpr std::uint16_t kPropAnimationFrames = 316;
-// The sounds the animation asks for, and the frames after 572 they start on (game-scripts.md, Command 572).
+// The sounds the animation asks for, and the frames after 572 they start on; each round of poses takes
+// kPropRoundFrames (game-scripts.md, Command 572).
 inline constexpr std::uint16_t kPropStartSound = 0x612, kPropStartFrame = 4;
-inline constexpr std::uint16_t kPropEndSound = 0x5F1, kPropEndFrame = 250;
+inline constexpr std::uint16_t kPropEndSound = 0x5F1, kPropRoundFrames = 62, kPropEndAfterRounds = 2;
+// After the end sound starts, the animation runs this many frames more.
+inline constexpr std::uint16_t kPropEndSoundFrames = 66;
+constexpr std::uint16_t propEndFrame(std::uint8_t set) {
+	return static_cast<std::uint16_t>(kPropEndAfterRounds + kPropRoundFrames * set);
+}
+constexpr std::uint16_t propAnimationFrames(std::uint8_t set) {
+	return static_cast<std::uint16_t>(propEndFrame(set) + kPropEndSoundFrames);
+}
 // A Great Marsh visit (game-scripts.md, Commands 514 and 795): save section 6's balls left (+ 0x98) and steps
 // (+ 0x96), and the 8-byte record at save section 27 + 0xB80, whose byte `kMarshVisiting` 514 sets as a visit starts
 // and whose byte `kMarshCatches` counts the visit's catches.
@@ -1023,8 +1031,7 @@ struct ScriptState {
 	// Asked by 573: the field makes the trip and leaves the player at its end, then clears this (O137).
 	std::optional<Sail> sail;
 	// The walkways of zones 154-156: save section 10's map block with kind 5, its u32 at + 4 (the rotation) and + 8
-	// (the room) (game-scripts.md, Commands 373 and 374); none while the block holds another kind. Nothing turns or
-	// draws the walkways in the field yet (O129).
+	// (the room) (game-scripts.md, Commands 373 and 374); none while the block holds another kind.
 	std::optional<Walkways> walkways;
 	// The Great Marsh's balls, steps and record. Nothing walks the Marsh, counts its steps or catches yet (O123).
 	Marsh marsh;

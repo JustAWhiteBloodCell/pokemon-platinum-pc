@@ -1430,34 +1430,42 @@ void flow() {
 	// animation other than 0 or 1 fails
 	// (tools/harness/script_prop_animation.py).
 	{
-		const auto propFile = [](std::uint16_t animation) {
+		const auto propFile = [](std::uint16_t animation, std::uint16_t set) {
 			Builder pb(1);
 			pb.entry(0);
-			pb.op(propAnimation).u16(animation).u16(4);
+			pb.op(propAnimation).u16(animation).u16(set);
 			pb.op(cmd::end);
 			return pb.done();
 		};
-		const Blob propf = propFile(1);
-		script::ScriptState ps;
-		PT_CHECK(script::start(ps, one(propf), {0, 0, 0}) && script::step(ps, commands, one(propf), {}));
-		// The animation is kept for the drawing until its frames are over.
-		PT_CHECK(ps.propAnimation && ps.propAnimation->animation == 1 && ps.propAnimation->set == 4);
-		PT_CHECK(script::load(script::save(ps)) == ps);
-		// Its sounds start 4 and 250 frames after the 572's frame.
-		int frames = 1, startedOn = 0, endedOn = 0;
-		ps.sounds.clear();
-		while (!ps.contexts.empty() && frames < 400 && script::step(ps, commands, one(propf), {})) {
-			++frames;
-			for (const std::uint16_t sound : ps.sounds) {
-				(sound == script::kPropStartSound ? startedOn : endedOn) = frames;
-			}
+		// Set 4 (Hearthome City and five other zones) and set 3 (the Battle Tower): the end sound and the end come a
+		// round of 62 frames apart (tools/harness/field_prop_zones.py).
+		struct PropRun {
+			std::uint16_t set;
+			int endSoundOn, endedOn;
+		};
+		for (const PropRun run : {PropRun{4, 250, 316}, PropRun{3, 188, 254}}) {
+			const Blob propf = propFile(1, run.set);
+			script::ScriptState ps;
+			PT_CHECK(script::start(ps, one(propf), {0, 0, 0}) && script::step(ps, commands, one(propf), {}));
+			// The animation is kept for the drawing until its frames are over.
+			PT_CHECK(ps.propAnimation && ps.propAnimation->animation == 1 && ps.propAnimation->set == run.set);
+			PT_CHECK(script::load(script::save(ps)) == ps);
+			int frames = 1, startedOn = 0, endedOn = 0;
 			ps.sounds.clear();
+			while (!ps.contexts.empty() && frames < 400 && script::step(ps, commands, one(propf), {})) {
+				++frames;
+				for (const std::uint16_t sound : ps.sounds) {
+					(sound == script::kPropStartSound ? startedOn : endedOn) = frames;
+				}
+				ps.sounds.clear();
+			}
+			PT_CHECK(ps.contexts.empty() && frames == 1 + run.endedOn && !ps.propAnimation);
+			PT_CHECK(startedOn == 1 + script::kPropStartFrame && endedOn == 1 + run.endSoundOn);
 		}
-		PT_CHECK(ps.contexts.empty() && frames == 317 && !ps.propAnimation);
-		PT_CHECK(startedOn == 1 + script::kPropStartFrame && endedOn == 1 + script::kPropEndFrame);
-		const Blob bad = propFile(2);
-		script::ScriptState bs;
-		PT_CHECK(script::start(bs, one(bad), {0, 0, 0}) && !script::step(bs, commands, one(bad), {}));
+		for (const Blob &bad : {propFile(2, 4), propFile(0, 0)}) {
+			script::ScriptState bs;
+			PT_CHECK(script::start(bs, one(bad), {0, 0, 0}) && !script::step(bs, commands, one(bad), {}));
+		}
 	}
 	// 671 holds the script 131 frames for shake 0 and 297 for shake 1; shake 2 fails (tools/harness/script_shake.py).
 	{

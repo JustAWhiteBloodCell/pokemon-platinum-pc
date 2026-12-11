@@ -1143,10 +1143,14 @@ animation A (0 or 1) and a set B (4 in six of its seven uses, 3 in the Battle To
 low bytes. It plays animation A of the zone's prop of model 0x1F2 and holds the script: sound 0x612 started 4 frames
 after the 572 and sound 0x5F1 250 frames after the 572, and the next command ran 316 frames after the 572, for A 0
 and A 1 alike. By the explainer's reading the wait is the animation and then sound 0x5F1 to its end, a map without
-the prop goes to the error routine, and so does an A other than 0 or 1 (`likely`, not run). The engine keeps the
-animation and its set in `ScriptState::propAnimation` for 316 frames, holds the script 316 frames and refuses an A
-other than 0 or 1; play draws the prop's poses and the script asks for both sounds (overworld-view.md, 572's
-prop); the wait in other zones and with set 3 is not measured (O114).
+the prop goes to the error routine, and so does an A other than 0 or 1 (`likely`, not run). In every zone that uses it
+(`confirmed` by `tools/harness/field_prop_zones.py`, for A 0 and 1): zones 18, 105, 114, 142, 463 and 516 with set 4
+as above; the Battle Tower's zone 327 with set 3, 0x612 at 4 frames, 0x5F1 at 188 and the next command at 254. The
+prop's poses go round B times, 62 frames a round, so 0x5F1 starts 2 + 62 x B frames after the 572 and the script goes
+on 66 frames after that (`likely` for a set other than 3 and 4, which no script uses). The engine keeps the animation
+and its set in `ScriptState::propAnimation` for that many frames and holds the script as long; it refuses an A other
+than 0 or 1 and a set of 0. Play draws the prop's poses, B rounds, and the script asks for both sounds
+(overworld-view.md, 572's prop).
 
 **Command 671** (`confirmed` by `tools/harness/script_shake.py`, from the test-bed script: `671 K`, then a cry; the
 explainer named the routines). One value, a shake K, 0 or 1 in all 9 uses (Pastoria City's, zone 120, entries 19 and
@@ -1866,8 +1870,8 @@ or more and T 3 or more call the error routine; 374 turns the room's 3, 6 or 13 
 `ScriptState::walkways`, emptied with the other kinds of the block, and fails on a room or a turn past 2, or a 374
 with no walkways. 374 asks for the sound and keeps the turn in progress in `ScriptState::walkways` (its kind and the
 frames since, gone once its 34 or 66 frames are over) for the drawing. The field blocks tiles by the rotation
-(field-movement.md, Walkways), and play draws the walkways at their rotation (overworld-view.md); nothing draws the
-turn yet (O129).
+(field-movement.md, Walkways), and play draws the walkways at their rotation and their turn on the game's frames
+(overworld-view.md, The Sunyshore Gym's walkways).
 
 **Commands 603 and 604** (`confirmed` by `tools/harness/script_lift_ride.py`, from the test-bed script: a warp (190)
 onto a lift's zone, whose level script runs 603, then 604 once or twice and a cry; the explainer named the routines
