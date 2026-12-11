@@ -33,7 +33,7 @@ SYSTEM = BATTLE_RNG - 0x2448    # the battle system: its generator at + 0x2448 (
 BALLS = SYSTEM + 0x2414         # u16: the balls left (the explainer's reading; a throw takes one)
 # The bait and mud bytes in the context, 6 at the start (the explainer's reading).
 CATCH, FLEE = 0x311C, 0x311D
-SPECIES, LEVEL, HP, MAX_HP = 0x00, 0x34, 0x4C, 0x50
+SPECIES, SPEED, LEVEL, HP, MAX_HP = 0x00, 0x06, 0x34, 0x4C, 0x50
 FOE = 1
 # Ball, Bait, Run and Mud, as touched.
 BUTTONS = {"b": (128, 90), "t": (40, 170), "r": (128, 175), "m": (215, 170)}
@@ -47,6 +47,7 @@ class Case(NamedTuple):
 	balls: int = 30
 	hp: int | None = None   # the wild Pokemon's HP, out of its maximum
 	species: int | None = None   # the wild Pokemon made another species: its catch and flee rates
+	tie: bool = False   # the wild Pokemon's speed made the lead's
 
 
 def spread(base: int, k: int, step_: int) -> int:
@@ -77,6 +78,9 @@ CASES: dict[str, Case] = {
 	   for k in range(4)},
 	**{f"marsh-hardlast{k}": Case(spread(0xB3D15E8B, k, 0x30516A1), "mmbbb", balls=2, species=130)
 	   for k in range(6)},
+	# The wild Pokemon at the lead's speed: the sorts a tie adds to a turn.
+	**{f"marsh-tie{k}": Case(spread(0xB4C2E971, k, 0x2F4051F), "tmbbbbbb", species=115, tie=True) for k in range(6)},
+	**{f"marsh-tierun{k}": Case(spread(0xB5A0D3C7, k, 0x30516A1), "tr", species=115, tie=True) for k in range(3)},
 }
 
 
@@ -107,6 +111,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		n.w16(foe + HP, case.hp)
 	if case.species is not None:
 		n.w16(foe + SPECIES, case.species)
+	if case.tie:
+		n.w16(foe + SPEED, n.u16(BATTLERS + SPEED))
 	n.w32(BATTLE_RNG, case.seed)
 	draws: list[str] = []
 	last = [n.frame]

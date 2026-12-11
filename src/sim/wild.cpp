@@ -300,9 +300,6 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 	}
 	if (marshBalls) {
 		battle::BattleState &b = *next.battle;
-		if (b.battlers[0].speed == b.battlers[1].speed) {
-			return fail("wild: the Great Marsh's battle at equal speeds is not measured");
-		}
 		b.marsh = true;
 		b.balls = *marshBalls;
 		if (auto r = battle::marshFleeTest(b, world.battle); !r) {

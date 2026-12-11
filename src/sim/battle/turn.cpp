@@ -983,6 +983,9 @@ Result<Turn> stepMarsh(BattleState &state, const TurnInput &input, const Data &d
 	BattleState next = state;
 	next.turns += 1;
 	opening(next);
+	// At equal speeds the game sorts after the opening, after the action and around the closing pair; a sort
+	// draws only then (battle.md, The Great Marsh's battle).
+	(void)sortBySpeed(next);
 	if (*input.marsh == MarshAction::Run) {
 		next.over = next.ran = true;
 		m.balls = next.balls;
@@ -1018,12 +1021,16 @@ Result<Turn> stepMarsh(BattleState &state, const TurnInput &input, const Data &d
 			moveByte(next, thrown->chance, thrown->chanceStep);
 		}
 	}
+	(void)sortBySpeed(next);
 	if (!next.over && next.fleeing) {
 		m.fled = next.over = true;
 	}
 	if (!next.over) {
+		(void)sortBySpeed(next);
+		(void)sortBySpeed(next);
 		next.rng.next();  // the closing pair, as a battle's start makes (battle.md, The Great Marsh's battle)
 		next.rng.next();
+		(void)sortBySpeed(next);
 		if (auto r = marshFleeTest(next, data); !r) {
 			return std::unexpected(r.error());
 		}

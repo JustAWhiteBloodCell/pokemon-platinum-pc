@@ -586,6 +586,11 @@ void gamesMarsh() {
 		s.marshCatch = static_cast<std::uint8_t>(c.catchByte);
 		s.marshFlee = static_cast<std::uint8_t>(c.fleeByte);
 		s.battlers[0] = s.battlers[1];
+		// The lead's speed and the wild Pokemon's in battle_marsh.py's state; a tie case makes them equal.
+		constexpr std::uint16_t kLeadSpeed = 9, kWildSpeed = 6;
+		s.battlers[0].speed = kLeadSpeed;
+		s.battlers[0].hp = s.battlers[0].maxHp = 1;  // standing, so the sorts compare it
+		s.battlers[1].speed = c.name.starts_with("marsh-tie") ? kLeadSpeed : kWildSpeed;
 		s.battlers[1].species = static_cast<std::uint16_t>(c.species);
 		s.battlers[1].level = static_cast<std::uint8_t>(c.level);
 		s.battlers[1].hp = static_cast<std::uint16_t>(c.hp);

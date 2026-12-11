@@ -2687,10 +2687,19 @@ The engine plays it in `battle::step` (TurnInput::marsh) and `sim::wild::beginMa
 Mud, Run), which put a catch in the party or a box with the Safari Ball (5). A flight and the last ball's miss
 end the battle as a run; Turn::marsh says which, and gives the balls left.
 
+**At equal speeds** the lead's and the wild Pokémon's, the speed sort draws (LR 0x022535C7), as in any battle.
+The start makes one before the pass pair and one after it, before the menu's flee draw, as `battle::begin`
+does. A turn makes one after its four opening draws, before even a run, and one after the action; if the
+battle goes on, two more before the closing pair and one after it, before the flee draw. `confirmed`:
+`battle_marsh.py`'s marsh-tie cases, the wild Pokémon's speed written to the lead's (9) after the start, bait,
+mud and balls until it flees, and marsh-tierun, bait then a run: 20 of 20 actions the same. Without any one of
+the four sorts in a turn, none of them. The start's draws were seen in a run that wrote the speed as the
+battle set it: one sort before the pair and one after, as above.
+
 **Not measured:** the Great Marsh's own encounters (the engine uses the zone's record); the field generator's
-draws for a throw's picture (the engine makes none); whether the start's sorts differ at equal speeds
-(refused); a flee rate of 0; the Safari Ball's place and terrain in the caught Pokémon's entry; Smoke Ball;
-what the field does after the battle (O123).
+draws for a throw's picture (the engine makes none); a catch or the last ball's miss at equal speeds (the
+battle is over, so the draws after the action change nothing kept); a flee rate of 0; the Safari Ball's place
+and terrain in the caught Pokémon's entry; Smoke Ball; what the field does after the battle (O123).
 
 ## Healing items
 
