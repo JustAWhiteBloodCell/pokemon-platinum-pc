@@ -1382,11 +1382,15 @@ std::vector<lua::HostFunction> FieldWorld::hostFunctions() {
 			 return a[0] >= 0 && a[0] <= UINT8_MAX && isWater(static_cast<std::uint8_t>(a[0])) ? 1 : 0;
 		 }},
 		{"warp_z", 2, [=](Args a) { return warpField(a, WarpZ); }},
-		// Whether a return point leads anywhere: its zone is one and has the warp.
+		// Whether a return point leads anywhere: its zone is one and has the warp, or with no warp the zone has warps.
 		{"can_land", 2,
 		 [this](Args a) -> std::expected<std::int64_t, lua::Error> {
-			 const bool zone = a[0] >= 0 && a[0] <= kMostU16;
-			 return zone && warp(static_cast<std::uint16_t>(a[0]), a[1]).has_value() ? 1 : 0;
+			 if (a[0] < 0 || a[0] > kMostU16) {
+				 return 0;
+			 }
+			 const auto zone = static_cast<std::uint16_t>(a[0]);
+			 const bool lands = a[1] == formats::kNoWarp ? warpsOf(zone).has_value() : warp(zone, a[1]).has_value();
+			 return lands ? 1 : 0;
 		 }},
 	};
 }

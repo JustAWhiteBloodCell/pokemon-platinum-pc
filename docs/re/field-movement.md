@@ -380,15 +380,16 @@ at (3, 6) of event files 17, 104, 113, 141, 442 and 492: the lift cars, zones 18
 - Taking a warp of zone 0xFFF leads to record 3: onto its warp's tile in its zone. Record 3 is kept. Out of the car
   the player stood on the door at (18, 3) and stepped out of it to (18, 4), facing down, as from any door. Set in the
   car to zone 11, warp 0, the player came out of warp 0's tile (9, 18) at (9, 19).
-- With record 3's warp -1 and tile (12, 8), the player came out at (0, 1), not at the record's tile; why is not known
-  (O159). The explainer reads that the record's x and z are used then (`likely`, not borne out).
+- With record 3's warp -1 and tile (12, 8), the player came out at (0, 1), not at the record's tile: placed at
+  (0, 0) and stepped out. By the explainer's reading the warp's task is handed only the zone and the warp and fills
+  x and z with 0 (`likely`; the landing is `confirmed`).
 - Command 283 writes record 3 (game-scripts.md, Command 283).
 
 The engine keeps record 3 in `sim::FieldState::returnPoint`, read from the save and written back to it. `step.lua`
 follows a warp of zone 0xFFF to the record's warp, and copies the warp taken into the record when the warp arrived
-on leads back. Play puts 283's point there, so in play the TV station's lift rides: the attendant's menu picks a
-floor, its script's 283 makes that floor's door the return point, and the exit leads there (`play_test`). A record with no warp, or a zone or warp that does not exist, is not
-followed. As for every warp, the step out of the door is not modelled (O25).
+on leads back; a record with no warp leads to the zone's tile (0, 0). Play puts 283's point there, so in play the TV station's lift rides: the attendant's menu picks a
+floor, its script's 283 makes that floor's door the return point, and the exit leads there (`play_test`). A record
+whose zone or warp does not exist is not followed. As for every warp, the step out of the door is not modelled (O25).
 
 **Zone 5** is a room no warp of the ROM leads to. It shares its room (grid 123) with zones 416 and 417, whose warps
 sit on the mat at (4, 8); zone 5's own warp is at (4, 14), six tiles below the floor, on open tiles outside the room.

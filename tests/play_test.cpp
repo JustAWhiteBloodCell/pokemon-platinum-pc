@@ -341,6 +341,20 @@ void warpsBack(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(moved && g.state().zone == rode.zone && rode.zone != kFloor && rode.warp != formats::kNoWarp);
 	// The floor box opened with the talk and closed as its script set the variable to kFloorBoxClosed.
 	PT_CHECK(boxed && !g.scripts().floorBox);
+	// With no warp in the record the exit leads to the zone's tile (0, 0), as the game passes on only zone and warp.
+	apps::PlayOptions inCar = base;
+	inCar.zone = kCar;
+	inCar.at = std::array<std::int32_t, 2>{3, 6};
+	inCar.facing = sim::Facing::Down;
+	inCar.returnPoint = {kFloor, formats::kNoWarp, 12, 8, 1};
+	if (auto car = apps::Game::create(image, inCar)) {
+		for (int k = 0; k < 120 && (*car)->state().zone == kCar; ++k) {
+			PT_CHECK((*car)->step({.dz = 1}).has_value());
+		}
+		PT_CHECK((*car)->state().zone == kFloor && (*car)->state().x == 0 && (*car)->state().z == 0);
+	} else {
+		PT_CHECK(false);
+	}
 	apps::PlayOptions pointed = base;
 	pointed.scripts.returnPoint = script::ReturnPoint{kCar, 0, 1, 2, 3};
 	auto set = apps::Game::create(image, pointed);

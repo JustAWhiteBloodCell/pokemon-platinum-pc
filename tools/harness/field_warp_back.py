@@ -5,8 +5,8 @@ in the car down is held onto its exit, the warp of zone 0xFFF and arrival 0x100.
 - after the door: save section 6's record 3 (+ 0x3C) is record 1 (+ 0x14): zone 11, warp 2, (18, 3), facing up;
 - out of the car: back in zone 11 on the door's tile and stepped out of it, (18, 4) facing down, record 3 unchanged;
 - with record 3 set in the car to zone 11, warp 0: on zone 11's warp 0 tile (9, 18) and stepped out, (9, 19);
-- with record 3 set to zone 11, no warp (-1), tile (12, 8), facing down: where the player lands is printed (it was
-  (0, 1), not the record's tile).
+- with record 3 set to zone 11, no warp (-1), tile (12, 8), facing down: on tile (0, 0), not the record's, and
+  stepped out to (0, 1).
 About 3 min. usage: run.sh field_warp_back.py ROM
 """
 import struct
@@ -110,7 +110,7 @@ def main() -> int:
     got = ride(nds, (FLOOR, 0, 0, 0, UP))
     check("record 3 at warp 0: out of warp 0's tile", got["out"] and got["tile"] == (9, 19, DOWN), got)
     got = ride(nds, (FLOOR, NO_WARP, 12, 8, DOWN))
-    print("     record 3 with no warp, tile (12, 8): out at", got["tile"], "in", "zone 11" if got["out"] else "the car")
+    check("record 3 with no warp: out of tile (0, 0)", got["out"] and got["tile"] == (0, 1, DOWN), got)
     print("all ok" if bad == 0 else f"{bad} failed")
     return 1 if bad else 0
 
