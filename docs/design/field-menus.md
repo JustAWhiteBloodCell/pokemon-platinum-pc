@@ -110,11 +110,24 @@ case (`confirmed` for that run, then drawn and compared):
   window at (24, 8), 216 x 32, row 0, fill 13. Palette row 14 is the window frame's (`graphic/pl_winframe.narc`
   member 24), row 15 not traced.
 
+More of the "open" case, read the same way:
+
+- Palette row 0 holds pmsi member 6's row 5 while the screen shows 782's phrase (the game's row 0 equals the
+  file's row 5 at every index; `confirmed` for this kind, `guess` that other kinds pick other rows).
+- The phrase: bank 449 entry 0 here, its word slot (command 0x11C, parameter the slot) a 96 x 16 fill of colour 14
+  with 2 pixels clear at each side, the word in it with shadow colour 6, the sentence's other letters ink 1 and
+  shadow 2, lines 16 apart, from the window's top left at (24, 8). The probe's save shows word 1281, bank 441
+  entry 99. Word ids map to eleven banks by range: 412, 648, 624, 611, then 439 to 445, taking 496, 468, 18,
+  124, 38, 38, 107, 104, 47, 32 and 23 ids (`likely` from the explainer; the one word shown agrees).
+- The message box's frame is the field's, style 0 (readMessageArt), around a window of tile rows 21 and 22.
+- The bottom buttons' labels (bank 437 entries 11 and 12, two lines) are in `graphic/pl_font.narc` member 2,
+  glyph values 1, 2 and 3 in the button's row's colours 1, 2 and 3 (row 1 for GROUP MODE, row 0 for ABC MODE),
+  centred in an 88-pixel button from 14 pixels down, a pixel higher on the chosen one.
+
 `phraseTop` and `phraseBottom` draw all of that. Beside the game's "open" case (menu_phrase.py's pictures,
-`phrase_screen_test` with `PT_PHRASE_PICTURES`), every pixel of the top screen is equal at 5 bits but for the
-phrase's box (its sentence, word and the arrow sprites at its sides) and the message box's frame: 13,192 differ. On
-the bottom screen 984 differ, the buttons' labels (bank 437 entries 11 and 12), not drawn yet. Not done either (O162):
-the cursor, the words' lists, input, fades and sounds. Play still closes 782 at once, a quit.
+`phrase_screen_test` with `PT_PHRASE_PICTURES`), the bottom screen is equal at 5 bits and 268 pixels of the top
+differ, all of them the two arrow sprites at the phrase's sides. Not done (O162): the sprites, the cursor, the
+words' lists, input, fades and sounds. Play still closes 782 at once, a quit.
 
 `tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in ten cases (the screen as it opens; the cursor
 on CONFIRM and on CANCEL; the groups; STATUS chosen; its list, and the list moved down 6 rows; B's question; ABC

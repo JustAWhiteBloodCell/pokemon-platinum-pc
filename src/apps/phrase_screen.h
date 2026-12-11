@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "apps/menu_draw.h"
+#include "apps/play.h"
 #include "formats/g2d.h"
 #include "formats/text.h"
 #include "fs/tree.h"
@@ -21,19 +22,29 @@ inline constexpr std::size_t kPhraseGroups = 12;
 
 // graphic/pmsi.narc's layers: on the top screen the frame (BG0), the list (BG1, 512 x 256) and the backdrop (BG3) in
 // one palette; on the bottom screen one layer, the mode buttons copied into it, and its own palette. The text: the
-// groups' names (bank 436), CONFIRM and CANCEL (438) and the screen's lines (437).
+// groups' names (bank 436), CONFIRM and CANCEL (438) and the screen's lines (437), in pl_font's members 0 and 2 (the
+// buttons'). The message box's frame is the field's (readMessageArt).
 struct PhraseArt {
 	formats::g2d::Screen frame, list, backdrop, modes;
 	formats::g2d::Tiles frameTiles, listTiles, backdropTiles, modeTiles;
 	std::array<formats::g2d::Screen, 2> buttons;  // GROUP MODE chosen, ABC MODE not
 	std::vector<std::uint16_t> colors, modeColors;
-	formats::Font font;
-	std::vector<formats::Message> groups, plates, lines;
+	formats::Font font, buttonFont;
+	MessageArt box;  // the message's frame, the field's in style 0
+	std::vector<formats::Message> groups, plates, lines, sentences;
+	std::vector<std::vector<formats::Message>> words;  // the eleven word banks, in the ids' order
 };
 [[nodiscard]] rom::Result<PhraseArt> readPhraseArt(const fs::Tree &tree);
 
-// What the screen shows as it opens: which groups the player may pick from (the rest show as ???).
+// A word's id names one of eleven banks by range (field-menus.md, The phrase screen); kNoWord is an empty slot.
+inline constexpr std::uint16_t kNoWord = 0xFFFF;
+inline constexpr std::size_t kPhraseWords = 2;
+
+// What the screen shows as it opens: the phrase's sentence (in bank 449, command 782's kind) and words, and which
+// groups the player may pick from (the rest show as ???).
 struct PhraseView {
+	std::uint16_t sentence = 0;
+	std::array<std::uint16_t, kPhraseWords> words{kNoWord, kNoWord};
 	std::array<bool, kPhraseGroups> groups{};
 };
 

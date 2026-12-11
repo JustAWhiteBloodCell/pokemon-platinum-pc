@@ -16,13 +16,28 @@ constexpr std::size_t kFrameScreen = 0, kFrameTiles = 1, kListScreen = 2, kListT
 					  kBackdropTiles = 5, kColors = 6, kModeScreen = 11, kGroupModeChosen = 15, kAbcModeNot = 16,
 					  kModeTiles = 20, kModeColors = 21;
 // The message banks: the groups' names, the plates' words and the screen's lines.
-constexpr std::uint16_t kGroupBank = 436, kLineBank = 437, kPlateBank = 438;
-constexpr std::size_t kLocked = 12, kChoose = 0, kConfirm = 0, kCancel = 1;
+constexpr std::uint16_t kGroupBank = 436, kLineBank = 437, kPlateBank = 438, kSentenceBank = 449;
+// The word banks in the ids' order, and how many ids each takes (field-menus.md, The phrase screen).
+constexpr std::array<std::uint16_t, 11> kWordBanks{412, 648, 624, 611, 439, 440, 441, 442, 443, 444, 445};
+constexpr std::array<std::uint16_t, 11> kWordCounts{496, 468, 18, 124, 38, 38, 107, 104, 47, 32, 23};
+constexpr std::uint16_t kWordIdBits = 0x0FFF;
+// The sentence's slot command (its parameter the slot) and the sentence's colours: palette row 0 is row 5's while
+// 782's kind is shown.
+constexpr std::uint16_t kSlotCommand = 0x11C;
+constexpr std::size_t kKindRow = 5;
+constexpr std::size_t kLocked = 12, kChoose = 0, kConfirm = 0, kCancel = 1, kLastLine = 12;
 constexpr std::uint32_t kWidth = 256, kHeight = 192;
 constexpr std::int64_t kTile = kTileSize;
 
-// The bottom screen's buttons, in tiles.
+// The bottom screen's buttons, in tiles, their palette rows and their labels (bank 437) in pl_font's member 2, two
+// lines centred in the button from the label's top down, a line kLabelLine apart, glyph values 1, 2 and 3 in the
+// row's colours 1, 2 and 3. The chosen button's label stands a pixel higher.
 constexpr std::array<std::array<std::int64_t, 2>, 2> kButtonAt{{{3, 3}, {3, 14}}};
+constexpr std::array<std::size_t, 2> kButtonRow{1, 0}, kButtonLabel{11, 12};
+constexpr std::array<std::int64_t, 2> kLabelTop{13, 14};
+constexpr std::int64_t kButtonWidth = 88, kLabelLine = 16;
+constexpr std::size_t kButtonFont = 2;
+constexpr std::uint8_t kLetter = 1, kLetterShadow = 2, kLetterBack = 3;
 
 // A window of text: its place and size in pixels, its palette row and the colours in it.
 struct Window {
@@ -39,7 +54,14 @@ constexpr std::int64_t kGroupColumnStep = 80, kGroupRowStep = 24, kGroupColumns 
 constexpr std::uint8_t kLockedInk = 3, kLockedShadow = 4;
 constexpr std::array<Window, 2> kPlateWindows{{{24, 48, 80, 16, 13, 14, 1, 2}, {152, 48, 80, 16, 13, 14, 1, 2}}};
 constexpr Window kMessageWindow{16, 168, 216, 16, 11, 9, 1, 2};
+// The message's frame, the field's tiles (play.md, Talking) around kMessageWindow: tile rows 20 to 23, the window's
+// columns 2 to 28 with two frame columns at each side and one more at the right.
+constexpr std::int64_t kBoxTop = 20, kBoxBottom = 23, kBoxLeft = 2, kBoxRight = 29;
+constexpr std::size_t kTopBand = 0, kMiddleBand = 6, kBottomBand = 12, kBandMiddle = 2, kBandRight = 3;
 constexpr Window kPhraseWindow{24, 8, 216, 32, 0, 13, 1, 2};
+// A word's slot in the sentence: kSlotGap clear at each side, its width and fill; the sentence's lines are 16 apart.
+constexpr std::int64_t kSlotWidth = 96, kSlotGap = 2, kSentenceLine = 16;
+constexpr std::uint8_t kSlotFill = 14, kSlotShadow = 6;
 // The text's top in its window.
 constexpr std::int64_t kGroupTextY = 0, kPlateTextY = 0, kMessageTextY = 0;
 // BG1, the list, shows only inside window 0, x 0 to 254 and y 0 to 159 (WIN0H 0xFF, WIN0V 0xA0, WINOUT 0x3D), and is
@@ -52,7 +74,8 @@ Result<T> member(const fs::Tree &tree, std::size_t n, Result<T> (*read)(std::spa
 	auto bytes = tree.member(kArchive, n);
 	auto out = bytes ? read(*bytes) : std::unexpected(Error{bytes.error().message});
 	if (!out) {
-		return std::unexpected(Error{std::string(kArchive) + " member " + std::to_string(n) + ": " + out.error().message});
+		return std::unexpected(
+			Error{std::string(kArchive) + " member " + std::to_string(n) + ": " + out.error().message});
 	}
 	return out;
 }
@@ -94,6 +117,111 @@ void writeWindow(render::Picture &out, const PhraseArt &art, const Window &w, co
 				 colorAt(art.colors, w.row, shadow));
 }
 
+// The message box's frame around kMessageWindow, colour 0 left clear.
+void drawBoxFrame(render::Picture &out, const MessageArt &box) {
+	for (std::int64_t row = kBoxTop; row <= kBoxBottom; ++row) {
+		const std::size_t band = row == kBoxTop ? kTopBand : row == kBoxBottom ? kBottomBand : kMiddleBand;
+		for (std::int64_t column = kBoxLeft - 2; column < kBoxRight + 3; ++column) {
+			std::size_t tile = band + kBandMiddle;
+			if (column < kBoxLeft) {
+				tile = band + static_cast<std::size_t>(column + 2 - kBoxLeft);
+			} else if (column >= kBoxRight) {
+				tile = band + kBandRight + static_cast<std::size_t>(column - kBoxRight);
+			} else if (band == kMiddleBand) {
+				continue;  // the window's own cells
+			}
+			for (std::uint32_t y = 0; y < kTileSize; ++y) {
+				for (std::uint32_t x = 0; x < kTileSize; ++x) {
+					const std::uint8_t v = box.frame.pixel(tile, x, y);
+					if (v != 0) {
+						putPixel15(out, column * kTile + x, row * kTile + y, box.frameColors[v]);
+					}
+				}
+			}
+		}
+	}
+}
+
+// A word's text, or nothing for an id no bank holds.
+const formats::Message *wordText(const PhraseArt &art, std::uint16_t id) {
+	std::uint16_t n = id & kWordIdBits;
+	for (std::size_t b = 0; b < kWordCounts.size() && b < art.words.size(); ++b) {
+		if (n < kWordCounts[b]) {
+			return n < art.words[b].size() ? &art.words[b][n] : nullptr;
+		}
+		n = static_cast<std::uint16_t>(n - kWordCounts[b]);
+	}
+	return nullptr;
+}
+
+// The phrase's sentence in kPhraseWindow: its letters, and at each slot the slot's fill with the word in it.
+void writeSentence(render::Picture &out, const PhraseArt &art, const PhraseView &view,
+				   const std::vector<std::uint16_t> &colors) {
+	const Window &w = kPhraseWindow;
+	const std::uint16_t ink = colorAt(colors, w.row, w.ink), shadow = colorAt(colors, w.row, w.shadow);
+	if (view.sentence >= art.sentences.size()) {
+		return;
+	}
+	std::int64_t x = w.x, y = w.y;
+	for (const formats::Token &t : art.sentences[view.sentence].tokens) {
+		if (t.kind == formats::Token::Kind::Character) {
+			const std::uint16_t code = t.code;
+			x = writeLetters(out, art.font, std::span(&code, 1), x, y, ink, shadow);
+		} else if (t.kind == formats::Token::Kind::Layout && t.code == formats::text::newline) {
+			x = w.x;
+			y += kSentenceLine;
+		} else if (t.kind == formats::Token::Kind::Command && t.code == kSlotCommand && !t.params.empty()) {
+			const std::size_t slot = t.params[0];
+			const std::uint16_t fill = colorAt(colors, w.row, kSlotFill);
+			x += kSlotGap;
+			for (std::int64_t py = y; py < y + kSentenceLine; ++py) {
+				for (std::int64_t px = x; px < x + kSlotWidth; ++px) {
+					putPixel15(out, px, py, fill);
+				}
+			}
+			if (slot < view.words.size()) {
+				if (const formats::Message *word = wordText(art, view.words[slot])) {
+					writeLetters(out, art.font, characters(*word), x, y, ink, colorAt(colors, w.row, kSlotShadow));
+				}
+			}
+			x += kSlotWidth + kSlotGap;
+		}
+	}
+}
+
+// A message's lines, split at its line breaks, without its commands.
+std::vector<std::vector<std::uint16_t>> textLines(const formats::Message &message) {
+	std::vector<std::vector<std::uint16_t>> out(1);
+	for (const formats::Token &t : message.tokens) {
+		if (t.kind == formats::Token::Kind::Character) {
+			out.back().push_back(t.code);
+		} else if (t.kind == formats::Token::Kind::Layout && t.code == formats::text::newline) {
+			out.emplace_back();
+		}
+	}
+	return out;
+}
+
+// The letters from (x, y) with each glyph value 1 to 3 in colours[value - 1], 0 left clear.
+void writeCells(render::Picture &out, const formats::Font &font, std::span<const std::uint16_t> codes, std::int64_t x,
+				std::int64_t y, const std::array<std::uint16_t, 3> &colors) {
+	for (const std::uint16_t code : codes) {
+		if (code < 1 || code > font.glyphs.size()) {
+			continue;
+		}
+		const std::size_t g = code - 1u;
+		for (int gy = 0; gy < formats::Font::cell; ++gy) {
+			for (int gx = 0; gx < formats::Font::cell; ++gx) {
+				const std::uint8_t v = font.glyphs[g][static_cast<std::size_t>(gy * formats::Font::cell + gx)];
+				if (v != 0 && gx < (g < font.widths.size() ? font.widths[g] : formats::Font::cell)) {
+					putPixel15(out, x + gx, y + gy, colors[v - 1u]);
+				}
+			}
+		}
+		x += g < font.widths.size() ? font.widths[g] : formats::Font::cell;
+	}
+}
+
 // `over`'s drawn pixels onto `out`.
 void place(render::Picture &out, const render::Picture &over) {
 	for (std::size_t i = 0; i < out.rgba.size(); i += render::kRgbaBytes) {
@@ -109,7 +237,8 @@ render::Picture shifted(const render::Picture &p, std::int64_t right, std::int64
 	const auto wide = static_cast<std::int64_t>(p.extent.width);
 	for (std::int64_t y = 0; y + up < static_cast<std::int64_t>(p.extent.height) && y < kHeight; ++y) {
 		for (std::int64_t x = 0; x < kWidth; ++x) {
-			const auto from = static_cast<std::size_t>((y + up) * wide + (x - right + wide) % wide) * render::kRgbaBytes;
+			const auto from =
+				static_cast<std::size_t>((y + up) * wide + (x - right + wide) % wide) * render::kRgbaBytes;
 			const auto to = static_cast<std::size_t>(y * kWidth + x) * render::kRgbaBytes;
 			std::copy_n(&p.rgba[from], render::kRgbaBytes, &out.rgba[to]);
 		}
@@ -185,15 +314,44 @@ Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 		return std::unexpected(Error{"the phrase screen's font: " + font.error().message});
 	}
 	art.font = std::move(*font);
+	auto bf = tree.member("graphic/pl_font.narc", kButtonFont);
+	auto bfont = bf ? formats::readFont(*bf) : std::unexpected(Error{bf.error().message});
+	if (!bfont) {
+		return std::unexpected(Error{"button font: " + bfont.error().message});
+	}
+	art.buttonFont = std::move(*bfont);
+	auto box = readMessageArt(tree);
+	if (!box) {
+		return std::unexpected(Error{"the phrase screen's message box: " + box.error().message});
+	}
+	art.box = std::move(*box);
 	auto groups = bank(tree, kGroupBank, art.font, kLocked + 1);
 	auto plates = groups ? bank(tree, kPlateBank, art.font, kCancel + 1) : std::unexpected(groups.error());
-	auto lines = plates ? bank(tree, kLineBank, art.font, kChoose + 1) : std::unexpected(plates.error());
+	auto lines = plates ? bank(tree, kLineBank, art.font, kLastLine + 1) : std::unexpected(plates.error());
 	if (!lines) {
 		return std::unexpected(lines.error());
 	}
 	art.groups = std::move(*groups);
 	art.plates = std::move(*plates);
 	art.lines = std::move(*lines);
+	auto sentences = bank(tree, kSentenceBank, art.font, 1);
+	if (!sentences) {
+		return std::unexpected(sentences.error());
+	}
+	art.sentences = std::move(*sentences);
+	for (std::size_t b = 0; b < kWordBanks.size(); ++b) {
+		auto words = bank(tree, kWordBanks[b], art.font, kWordCounts[b]);
+		if (!words) {
+			return std::unexpected(words.error());
+		}
+		art.words.push_back(std::move(*words));
+	}
+	// Palette row 0 is the kind's row (see kKindRow).
+	if (art.colors.size() < (kKindRow + 1) * kRowColors) {
+		return std::unexpected(Error{std::string(kArchive) + ": the palette has no row for the phrase's kind"});
+	}
+	const auto kindRow = art.colors.begin() + static_cast<std::ptrdiff_t>(kKindRow * kRowColors);
+	std::copy_n(kindRow, kRowColors, art.colors.begin());
 	return art;
 }
 
@@ -206,7 +364,8 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	}
 	render::Picture backdrop = clear(), frame = clear();
 	render::Picture list{{art.list.width, art.list.height},
-						 std::vector<std::uint8_t>(std::size_t{art.list.width} * art.list.height * render::kRgbaBytes, 0)};
+						 std::vector<std::uint8_t>(
+							 std::size_t{art.list.width} * art.list.height * render::kRgbaBytes, 0)};
 	drawLayer(backdrop, art.backdrop, art.backdropTiles, art.colors);
 	for (std::size_t i = 0; i < kPlateWindows.size(); ++i) {
 		const Window &w = kPlateWindows[i];
@@ -225,10 +384,12 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	darken(list, kWindowBottom, kDarken);
 	inside(list, kWindowRight, kWindowBottom);
 	drawLayer(frame, art.frame, art.frameTiles, art.colors);
+	drawBoxFrame(frame, art.box);
 	writeWindow(frame, art, kMessageWindow, art.lines[kChoose], 0, kMessageTextY, kMessageWindow.ink,
 				kMessageWindow.shadow);
 	const formats::Message none;
 	writeWindow(frame, art, kPhraseWindow, none, 0, 0, kPhraseWindow.ink, kPhraseWindow.shadow);
+	writeSentence(frame, art, view, art.colors);
 	place(out, backdrop);
 	place(out, list);
 	place(out, frame);
@@ -247,7 +408,8 @@ render::Picture phraseBottom(const PhraseArt &art) {
 		const formats::g2d::Screen &button = art.buttons[b];
 		for (unsigned y = 0; y < button.height / kTileSize; ++y) {
 			for (unsigned x = 0; x < button.width / kTileSize; ++x) {
-				const auto tx = static_cast<unsigned>(kButtonAt[b][0]) + x, ty = static_cast<unsigned>(kButtonAt[b][1]) + y;
+				const auto tx = static_cast<unsigned>(kButtonAt[b][0]) + x;
+				const auto ty = static_cast<unsigned>(kButtonAt[b][1]) + y;
 				if (tx < modes.width / kTileSize && ty < modes.height / kTileSize) {
 					modes.entries[static_cast<std::size_t>(&modes.at(tx, ty) - modes.entries.data())] = button.at(x, y);
 				}
@@ -255,6 +417,20 @@ render::Picture phraseBottom(const PhraseArt &art) {
 		}
 	}
 	drawLayer(out, modes, art.modeTiles, art.modeColors);
+	for (std::size_t b = 0; b < art.buttons.size(); ++b) {
+		const std::size_t row = kButtonRow[b];
+		const std::array<std::uint16_t, 3> colors{colorAt(art.modeColors, row, kLetter),
+												  colorAt(art.modeColors, row, kLetterShadow),
+												  colorAt(art.modeColors, row, kLetterBack)};
+		const auto lines = textLines(art.lines[kButtonLabel[b]]);
+		for (std::size_t i = 0; i < lines.size(); ++i) {
+			const std::int64_t left = (kButtonWidth - lettersWidth(art.buttonFont, lines[i])) / 2;
+			const std::int64_t x = kButtonAt[b][0] * kTile + left;
+			const std::int64_t y = kButtonAt[b][1] * kTile + kLabelTop[b] + kLabelLine * static_cast<std::int64_t>(i);
+			writeCells(out, art.buttonFont, lines[i], x, y,
+					   colors);
+		}
+	}
 	return out;
 }
 

@@ -1,5 +1,6 @@
 // Command 782's phrase screen (docs/design/field-menus.md, The phrase screen): with PT_ROM, its art read from the
-// player's ROM and drawn, and with PT_PHRASE_PICTURES the "open" case's screens written there for tools/harness/menu_phrase.py.
+// player's ROM and drawn, and with PT_PHRASE_PICTURES the "open" case's screens written there for
+// tools/harness/menu_phrase.py.
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -19,6 +20,24 @@ void write(const char *folder, const char *name, const render::Picture &p) {
 		}
 		std::fclose(f);
 	}
+}
+
+// The colour at (x, y), 5 bits a channel packed as the DS's.
+std::uint16_t at(const render::Picture &p, std::uint32_t x, std::uint32_t y) {
+	const std::size_t i = (std::size_t{y} * p.extent.width + x) * render::kRgbaBytes;
+	return static_cast<std::uint16_t>((p.rgba[i] >> 3) | (p.rgba[i + 1] >> 3) << 5 | (p.rgba[i + 2] >> 3) << 10);
+}
+
+// Whether every pixel of the box is one colour.
+bool plain(const render::Picture &p, std::uint32_t x0, std::uint32_t y0, std::uint32_t w, std::uint32_t h) {
+	for (std::uint32_t y = y0; y < y0 + h; ++y) {
+		for (std::uint32_t x = x0; x < x0 + w; ++x) {
+			if (at(p, x, y) != at(p, x0, y0)) {
+				return false;
+			}
+		}
+	}
+	return true;
 }
 
 void playersRom() {
@@ -42,10 +61,22 @@ void playersRom() {
 	PT_CHECK(art->list.width == 512 && art->list.height == 256 && art->frame.width == 256 && art->frame.height == 256);
 	// The groups menu_phrase.py's save shows: STATUS to FEELINGS, and UNION.
 	apps::PhraseView view;
+	view.words[0] = 1281;  // the word the probe's save shows, in bank 441
 	for (const std::size_t g : {4u, 5u, 6u, 7u, 8u, 9u, 11u}) {
 		view.groups[g] = true;
 	}
 	const render::Picture top = apps::phraseTop(*art, view), bottom = apps::phraseBottom(*art);
+	// The word's slot, 96 x 16 from (26, 8), in the kind's colours (row 5's colour 14 as row 0); the word's letters in
+	// it, and none in an empty slot.
+	constexpr std::uint32_t slotX = 26, slotY = 8, slotW = 96, slotH = 16, rowColors = 16, kindSlot = 5 * 16 + 14;
+	PT_CHECK(art->colors.size() > kindSlot && at(top, slotX + slotW - 1, slotY) == (art->colors[kindSlot] & 0x7FFF));
+	PT_CHECK(art->colors[14] == art->colors[kindSlot] && art->colors.size() >= rowColors);
+	PT_CHECK(!plain(top, slotX, slotY, slotW, slotH));
+	apps::PhraseView empty = view;
+	empty.words[0] = apps::kNoWord;
+	PT_CHECK(plain(apps::phraseTop(*art, empty), slotX, slotY, slotW, slotH));
+	// The bottom screen's GROUP MODE label is drawn over its button.
+	PT_CHECK(!plain(bottom, 50, 40, 35, 26));
 	if (const char *folder = std::getenv("PT_PHRASE_PICTURES")) {
 		write(folder, "open.top", top);
 		write(folder, "open.bottom", bottom);
