@@ -207,6 +207,7 @@ returns to 0 on the frame of the 94 plus the sum of the repeats' lengths plus 2.
 | 20-23 | the same, fastest | 4 |
 | 32-35 | face the direction, not moving, for a while | 18 |
 | 36-39 | the same, shorter | 10 |
+| 40-43 | the same, shortest | 6 |
 | 117-119 | walk 3 tiles up, down, left | 48 |
 | 60, 61, 62, 63, 64, 65, 66 | nothing seen in the record: wait | 4, 6, 10, 18, 32, 34, 66 |
 | 67, 68 | the same (the explainer: rise and fall 20 tiles in the drawing only) | 40 |
@@ -260,16 +261,16 @@ the player's run frames (O103).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818, 151, 409, 485, 696, 187, 401, 369, 349, 288, 199, 114, 115, 116, 512, 284, 332, 113, 717, 659, 638, 646, 647, 648, 303, 572, 367, 372, 671, 368, 117, 118, 119, 447, 603, 604, 839, 835, 594, 514, 795, 641, 329, 330, 700, 727, 433, 434, 526, 528, 669, 358, 359, 373, 374, 808, 785, 786, 610, 811, 50, 69, 726, 695, 504, 821, 757, 527, 573, 437, 644, 712, 778, 595, 728, 624, 473, 621, 805, 596, 693, 627, 658, 791, 540, 74, 387, 43, 651, 614, 388, 169, 170, 800, 738, 574, 283, 285, 797, 72, 524, 371, 525, 782, 278, 634, 517, 165, 428, 735, 299, 792, 606, 607, 484, 709, 721, 480, 725, 732, 440, 556, 803, 796, 758, 756, 148, 780, 559, 555, 335, 752, 522 and 192. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818, 151, 409, 485, 696, 187, 401, 369, 349, 288, 199, 114, 115, 116, 512, 284, 332, 113, 717, 659, 638, 646, 647, 648, 303, 572, 367, 372, 671, 368, 117, 118, 119, 447, 603, 604, 839, 835, 594, 514, 795, 641, 329, 330, 700, 727, 433, 434, 526, 528, 669, 358, 359, 373, 374, 808, 785, 786, 610, 811, 50, 69, 726, 695, 504, 821, 757, 527, 573, 437, 644, 712, 778, 595, 728, 624, 473, 621, 805, 596, 693, 627, 658, 791, 540, 74, 387, 43, 651, 614, 388, 169, 170, 800, 738, 574, 283, 285, 797, 72, 524, 371, 525, 782, 278, 634, 517, 165, 428, 735, 299, 792, 606, 607, 484, 709, 721, 480, 725, 732, 440, 556, 803, 796, 758, 756, 148, 780, 559, 555, 335, 752, 522, 582, 93, 396, 794 and 192. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop (and shop of goods), records screen (437, 712) and screen of 169, 170, 800, 278, 634, 517, 165, 428, 299 and 738 closed at once, each starter screen closed at once on the first starter, each naming screen closed at once with the name kept, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) and trip (573, with its prop near the player) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
 at every 62, and the first option of every choice menu, but the last option of a menu shown again in the same entry, by
 its variable, bank and options), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, no money, no Day Care egg waiting, no Unown form seen, empty PC boxes, no Mystery Gift waiting, no Great Marsh visit (its balls, steps and record 0), bit 0 of save section 10 + 0x74D clear, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, save section 23 + 0xBDB at 0 (484), section 23's u16 at + 0 and + 0x95C at 0 (480), of the 4,079 entries of the ROM's command
-files 3,425 end,
-121 stop at a command with no meaning yet (71 different commands), 484 at another error, most of them (394) at a
+files 3,431 end,
+119 stop at a command with no meaning yet (69 different commands), 478 at another error, most of them (394) at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), the rest at a 187, 208, 214 or 408 naming a party slot past an
-empty party, a 441 or 641 with no party given, people not present, movement action 41, a 233 whose number names a trainer past the archive (event
-number 3927), a 568 of kind 6 or 9 (O60), a 368 with no water level, a 527 or 528 with no tram, a 374 with no walkways or a 604 with no lift (each entry runs alone, without the zone's 367, 526, 373 or 603), a 603 in zone 0, a 387 of item 0 (no berry chosen) and a missing signboard, and 49 still run (A at every choice menu, the lifts' rides after 285, 525's effect 4, 43's messages between sounds, 388's pose, a 572's or 671's wait past the pass's 64 frames, or file 213's entries
+empty party, a 441 or 641 with no party given, people not present, a 233 whose number names a trainer past the archive (event
+number 3927), a 368 with no water level, a 527 or 528 with no tram, a 374 with no walkways or a 604 with no lift (each entry runs alone, without the zone's 367, 526, 373 or 603), a 603 in zone 0, a 387 of item 0 (no berry chosen) and a missing signboard, and 51 still run (A at every choice menu, the lifts' rides after 285, 525's effect 4, 43's messages between sounds, 388's pose, a 572's or 671's wait past the pass's 64 frames, or file 213's entries
 12-15, not looked at). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
 
 | Command | Entries stopped |
@@ -1698,6 +1699,22 @@ or 8, 1, and at index 1 or 9, 0; 99 at index 4, 0; flags 0x964 and 0x969 with 10
 in the same frame. That these are the stars of the trainer card is a `guess`. The engine counts the flags from the
 script state and takes the other three from `Input::savedStars`, and fails without it (O67).
 
+**Commands 582, 93, 396 and 794** (`confirmed` by `tools/harness/script_spear_pillar.py`, from the test-bed script in
+the house: `40 0x800C 7`, the command and a cry of 0x800C; the save's blocks and both facings read at 73 and at the
+cry; the explainer named the routines). Spear Pillar's scripts (file 236 entries 3 and 4) use all four.
+
+| Id | Operands | Does |
+|---|---|---|
+| 582 | variable | Gives 12, whatever the state; in its frame, no byte of the save changed |
+| 93 | none | Calls the sound-scene routine (0x02004550) with 0x3F, which by the explainer's reading loads a set of sounds and plays none; the script goes on at the next frame, no byte changed. The engine keeps no sound scenes (O176) |
+| 396 | id, facing (values) | The person with the id, 255 the player, faces that way at once, with no step: `396 0xFF 2` turned the player from up to left, `396 0 3` the test-bed person from down to right, in its frame |
+| 794 | species (a value) | Marks the species seen: `794 483` set bit 2 and `794 484` bit 3 of Pokédex + 0x80 (the seen bits at + 0x44, [pokedex.md](pokedex.md)) and changed no other byte; the next command runs 3 frames later. The game makes a level-50 Pokémon of the species to register it, by the explainer's reading; for species with genders or forms the first-seen bytes would be written too (not run: the ROM uses 794 only for 483 and 484, which have neither) |
+
+The engine gives 12 for 582 and waits a frame for 93. 396 adds to `ScriptState::turns`, which the field applies
+after the step, and fails on an id no one present has. 794 adds to `ScriptState::seenSpecies` for play to set in the
+Pokédex's seen bits, which play does not do yet (O177), and the script waits 3 frames. With them, Spear Pillar's entries 3 and 4 no
+longer stop at a refused command; they run past the pass's 64 frames, at 525's effect.
+
 **Command 391** (`confirmed` by `tools/harness/script_place.py`, from the test-bed script: `391 id x y z facing` and
 a cry; the explainer named the routine). Five values (a variable works in their place): an id (255 the player), a
 tile x, a height y in half tiles, a tile z and a facing. It puts the person there at once: tile x and z (+0x64, +0x6C)
@@ -1715,9 +1732,13 @@ from +0x18C, with 566's layout (kind at +0, count at +1), and writes the variabl
 frame. The group has room when: no entry of the kind has count 0, and either an entry of the kind has count 3 or more,
 or, with no entry of the kind, some entry is empty (kind 0) or has count 3 or more. With no room the variable gets 0. With
 room it gets 1, except for kinds 2, 7, 11, 13, 14 and 19, which give the byte at section + 0xB7C, 0xB4C, 0xB7A,
-0xB56, 0xB88 and 0xBA6 as it is (5 gives 5). Kinds 6 and 9 then call routines of their own, which were not read or
-run, and kind 0 or past 19 reads outside the game's table (the explainer's reading, `likely`); the engine fails on
-those (O60). What writes the six bytes is not known.
+0xB56, 0xB88 and 0xBA6 as it is (5 gives 5). Kind 6 gives bit 0 of save section 5's byte 0, the Pokétch given (305
+sets it): 1 set, 0 clear. Kind 9 gives 1 when section 14's record 0 is in use (its u32 0x2345, as 302 asks) and 0
+when it is empty (0x1234); with no room both give 0 whatever the bit or record (the explainer named both checks).
+Kind 0 or past 19 reads outside the game's table (the explainer's reading, `likely`); the engine fails on those. What
+writes the six bytes is not known. The engine answers kind 6 from `ScriptState::watch` and kind 9 from
+`Input::usedRecords`, which play does not give yet (O73), so Jubilife TV's level script (file 12 entry 3) still
+fails in play; the Pokétch Co.'s (file 8 entry 4) works.
 
 **Command 210** (`confirmed` by `tools/harness/script_names.py`, as for 209). Its operands are those of 209, the
 second a bag pocket, 0-7, as 128 gives it. It puts entry `pocket` of message bank 396, the pockets' names, into buffer

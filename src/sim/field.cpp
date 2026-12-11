@@ -1646,6 +1646,19 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		who->motion = Motion::Stand;
 		who->frame = who->length = 0;
 	}
+	// 396 (game-scripts.md, Command 396): the person, or the player, turns at once, with no step.
+	for (const script::Turn &t : std::exchange(scripts.turns, {})) {
+		const auto facing = static_cast<Facing>(t.facing);
+		if (t.id == kPlayerId) {
+			state.facing = facing;
+			continue;
+		}
+		const auto who = std::ranges::find_if(state.people, [&](const Person &p) { return p.id == t.id && !p.hidden; });
+		if (who == state.people.end()) {
+			return fail(std::format("396 on id {}, whom no one present has", t.id));
+		}
+		who->facing = facing;
+	}
 	// 714 (game-scripts.md, Commands 713 and 714): the Eterna Gym's turn is shown at once. The game walks the player,
 	// turns the clock and opens a door first, and its walkable tiles follow the count (O107).
 	scripts.gymTurn.reset();

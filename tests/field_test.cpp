@@ -516,6 +516,17 @@ void settlesTheTalker() {
 		scripts.placements = {{77, 1, 0, 1, 0}};
 		PT_CHECK(!r.world.place(moved, scripts).has_value() && scripts.placements.empty());
 	}
+	// 396: a person and the player turn at once, nothing else changed (tools/harness/script_spear_pillar.py); an id no
+	// one has fails.
+	{
+		auto turned = r.state;
+		scripts.turns = {{4, 3}, {255, 2}};
+		PT_CHECK(r.world.place(turned, scripts).has_value() && scripts.turns.empty());
+		PT_CHECK(turned.people[0].facing == Facing::Right && turned.facing == Facing::Left);
+		PT_CHECK(turned.people[0].x == r.state.people[0].x && turned.x == r.state.x && turned.z == r.state.z);
+		scripts.turns = {{77, 1}};
+		PT_CHECK(!r.world.place(turned, scripts).has_value() && scripts.turns.empty());
+	}
 	// 100 (tools/harness/script_add.py): a person from the first template with the id, a copy beside one present, at
 	// a tile 390 moved the template to and with a movement 392 gave it, only when the change came first; none for an
 	// id with no template or with its flag set.

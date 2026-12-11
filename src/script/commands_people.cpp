@@ -246,6 +246,21 @@ Result<Flow> onRaisePeople(Machine &m) {
 	return Flow::Continue;
 }
 
+// 396 (game-scripts.md, Command 396): id and facing, each a value. The person (255 the player) turns at once, for the
+// field to make; the script goes on in the same frame.
+Result<Flow> onTurnAtOnce(Machine &m) {
+	auto read = values<2>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const auto [id, facing] = *read;
+	if (facing >= kFacings) {
+		return fail(std::format("396: facing {} is not one of the four", facing));
+	}
+	m.state().turns.push_back(Turn{id, static_cast<std::uint8_t>(facing)});
+	return Flow::Continue;
+}
+
 // 391 (game-scripts.md, Command 391): id, x, y, z and facing, each a value.
 Result<Flow> onPlacePerson(Machine &m) {
 	auto read = values<5>(m);
@@ -453,6 +468,7 @@ void addPeopleCommands(Commands &c) {
 	c.set(Command::RaisePeople, onRaisePeople);
 	c.set(Command::UnshowRaised, showBit(Command::UnshowRaised));
 	c.set(Command::PlacePerson, onPlacePerson);
+	c.set(Command::TurnAtOnce, onTurnAtOnce);
 	c.set(Command::MoveTemplate, onMoveTemplate);
 	c.set(Command::SetTemplateMovement, onSetTemplateMovement);
 	c.set(Command::SetTemplateFacing, onSetTemplateFacing);

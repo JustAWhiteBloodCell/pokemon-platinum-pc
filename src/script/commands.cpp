@@ -268,6 +268,41 @@ Result<Flow> onClearFlag614(Machine &m) {
 	return Flow::Continue;
 }
 
+// 582 (game-scripts.md, Command 582): a variable gets kAnswer, whatever the state.
+Result<Flow> onAlwaysTwelve(Machine &m) {
+	constexpr std::uint16_t kAnswer = 12;
+	auto target = m.u16();
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	auto set = setVariable(m.state(), *target, kAnswer);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 93 (game-scripts.md, Command 93): no operands. The game loads sound scene 0x3F, which plays nothing by itself; the
+// engine keeps no sound scenes (O176), and the script goes on at the next frame.
+Result<Flow> onSoundScene93(Machine &m) {
+	m.context().until = Until::Frames;
+	return Flow::Yield;
+}
+
+// 794 (game-scripts.md, Command 794): a species (a value), marked seen in the Pokédex by play; the script goes on
+// kFrames later.
+Result<Flow> onMarkSeen(Machine &m) {
+	constexpr std::uint16_t kFrames = 3;
+	auto species = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!species) {
+		return std::unexpected(species.error());
+	}
+	if (*species == 0 || *species > kLastSpecies) {
+		return fail(std::format("794: species {} is not one of 1-{}", *species, kLastSpecies));
+	}
+	m.state().seenSpecies.push_back(*species);
+	m.context().until = Until::Frames;
+	m.context().wait = static_cast<std::uint16_t>(kFrames - 1);
+	return Flow::Yield;
+}
+
 // 505 (game-scripts.md, Command 505): its value is read and nothing is done. 335 (Command 335) has no operands and
 // does nothing.
 Result<Flow> onNothing505(Machine &m) {
@@ -558,6 +593,9 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::AtTarget, onAtTarget);
 	c.set(Command::ClearFlag614, onClearFlag614);
 	c.set(Command::Nothing505, onNothing505);
+	c.set(Command::AlwaysTwelve, onAlwaysTwelve);
+	c.set(Command::SoundScene93, onSoundScene93);
+	c.set(Command::MarkSeen, onMarkSeen);
 	c.set(Command::Nothing335, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 	c.set(Command::TimeOfDay, onTimeOfDay);
 	c.set(Command::Weekday, given(Command::Weekday, weekdayAnswer));

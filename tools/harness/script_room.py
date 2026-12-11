@@ -7,6 +7,9 @@ bytes, kind at +0 and count at +1) is cleared and set as each case says, and the
 - four entries of another kind, count 1, give 0; one of them with count 3 gives 1;
 - kinds 2, 7, 11, 13, 14 and 19 give, in an empty group, the byte at section + 0xB7C, 0xB4C, 0xB7A, 0xB56, 0xB88 or
   0xBA6 as it is set (0 or 5), and 0 with no room, whatever the byte;
+- kind 6 in an empty group gives bit 0 of save section 5's byte 0 (the Pokétch given, as 305 sets it): 1 set, 0
+  clear; kind 9 gives 1 when section 14's record 0 starts with the u32 0x2345 and 0 with 0x1234 (empty); with no room
+  both give 0, the bit set and the record 0x2345 (the explainer named both checks);
 - the cry comes in 568's frame.
 About 3 min. usage: run.sh script_room.py ROM
 """
@@ -21,9 +24,12 @@ from script_commands import words  # noqa: E402
 SAVE = 0x0227E1B0 - 0x14
 GROUP = 0x18C
 BYTES = {2: 0xB7C, 7: 0xB4C, 11: 0xB7A, 13: 0xB56, 14: 0xB88, 19: 0xBA6}
+WATCH_SECTION, RECORDS_SECTION = 5, 14
+RECORD_EMPTY, RECORD_USED = 0x1234, 0x2345
 
 
-def answered(nds: Nds, kind: int, entries: list[tuple[int, int]], bytes_at: dict[int, int] | None = None) -> tuple:
+def answered(nds: Nds, kind: int, entries: list[tuple[int, int]], bytes_at: dict[int, int] | None = None,
+             other: list[tuple] | None = None) -> tuple:
     """568's answer for `kind` with group 1 holding `entries` (kind, count) and section bytes `bytes_at` set, and the
     frames from 568 to the cry."""
     nds.load(str(sc.HOUSE))
@@ -37,6 +43,9 @@ def answered(nds: Nds, kind: int, entries: list[tuple[int, int]], bytes_at: dict
             nds.write(section + GROUP + 0x30 * i, bytes([k, n]))
         for off, v in (bytes_at or {}).items():
             nds.write(section + off, bytes([v]))
+        for n, off, change in other or []:
+            at = SAVE + 0x14 + nds.u32(SAVE + 0x2002C + 16 * n) + off
+            nds.write(at, change(nds.read(at, 4)))
         patch = words(40, 0x8004, 0x77) + words(568, kind, 0x8004) + words(76, 0x8004, 0, 2)
         nds.write(nds.u32(nds.register("r0") + 8) + 2, patch)
 
@@ -80,6 +89,18 @@ def main() -> int:
     check("kinds 2, 7, 11, 13, 14 and 19 give their byte", got == [0, 5] * len(BYTES), got)
     got = [answered(nds, k, [(k, 1)], {off: 5})[0] for k, off in BYTES.items()]
     check("with no room the byte is not read", got == [0] * len(BYTES), got)
+    def watch(given: bool) -> list:
+        return [(WATCH_SECTION, 0, lambda old: bytes([old[0] & ~1 | given]) + old[1:])]
+
+    def record(word: int) -> list:
+        return [(RECORDS_SECTION, 0, lambda old: word.to_bytes(4, "little"))]
+
+    got = [answered(nds, 6, [], other=watch(g))[0] for g in (True, False)]
+    check("kind 6 gives the Pokétch's bit", got == [1, 0], got)
+    got = [answered(nds, 9, [], other=record(w))[0] for w in (RECORD_USED, RECORD_EMPTY)]
+    check("kind 9 gives section 14's record 0 in use", got == [1, 0], got)
+    got = [answered(nds, 6, [(6, 0)], other=watch(True))[0], answered(nds, 9, [(9, 0)], other=record(RECORD_USED))[0]]
+    check("kinds 6 and 9 with no room", got == [0, 0], got)
     return 1 if failed else 0
 
 

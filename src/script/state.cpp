@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 135;
+constexpr std::uint32_t kVersion = 136;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -300,6 +300,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		put(out, pl.z, 2);
 		put(out, pl.facing, 1);
 	}
+	put(out, s.turns.size(), 4);
+	for (const Turn &t : s.turns) {
+		put(out, t.id, 2);
+		put(out, t.facing, 1);
+	}
 	put(out, s.additions.size(), 4);
 	for (const Addition &a : s.additions) {
 		put(out, a.id, 2);
@@ -330,6 +335,10 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	for (const SealChange &c : s.seals) {
 		put(out, c.seal, 1);
 		put(out, static_cast<std::uint16_t>(c.n), 2);
+	}
+	put(out, s.seenSpecies.size(), 4);
+	for (const std::uint16_t species : s.seenSpecies) {
+		put(out, species, 2);
 	}
 	put(out, s.message ? 1 : 0, 1);
 	put(out, s.message ? s.message->bank : 0, 2);
@@ -879,6 +888,17 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		}
 		s.placements.push_back(pl);
 	}
+	const auto turns = r.get(4);
+	if (turns > kMostSounds) {
+		return fail(std::format("the script state has {} turns", turns));
+	}
+	for (std::uint64_t i = 0; i < turns && !r.past; ++i) {
+		const Turn t{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint8_t>(r.get(1))};
+		if (t.facing >= kFacings) {
+			return fail("the script state has a turn with a bad facing");
+		}
+		s.turns.push_back(t);
+	}
 	const auto additions = r.get(4);
 	if (additions > kMostSounds) {
 		return fail(std::format("the script state has {} people to place", additions));
@@ -951,6 +971,17 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 			return fail("the script state has a bad seal change");
 		}
 		s.seals.push_back(change);
+	}
+	const auto seen = r.get(4);
+	if (seen > kMostSounds) {
+		return fail(std::format("the script state has {} species to mark seen", seen));
+	}
+	for (std::uint64_t i = 0; i < seen && !r.past; ++i) {
+		const auto species = static_cast<std::uint16_t>(r.get(2));
+		if (species == 0 || species > kLastSpecies) {
+			return fail("the script state has a bad species to mark seen");
+		}
+		s.seenSpecies.push_back(species);
 	}
 	const auto shown = r.get(1);
 	const auto bank = static_cast<std::uint16_t>(r.get(2));

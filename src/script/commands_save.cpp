@@ -400,11 +400,17 @@ Result<Flow> onRecordRoom(Machine &m) {
 	}
 	std::uint16_t answer = room ? 1 : 0;
 	if (room) {
-		constexpr std::array<std::uint16_t, 2> kUnread{6, 9};
-		if (std::ranges::contains(kUnread, *kind)) {
-			return fail(std::format("568: kind {}'s own check is not known (O60)", *kind));
-		}
-		if (const auto at = std::ranges::find(kGroup1Kinds, *kind); at != kGroup1Kinds.end()) {
+		// Kind 6 answers whether the Pokétch is given; kind 9 whether section 14's record 0 is in use (as 302 asks).
+		constexpr std::uint16_t kWatchKind = 6, kRecordKind = 9;
+		if (*kind == kWatchKind) {
+			answer = (m.state().watch & kWatchGiven) != 0 ? 1 : 0;
+		} else if (*kind == kRecordKind) {
+			const auto &used = m.input().usedRecords;
+			if (!used) {
+				return fail("568 of kind 9 asks for save section 14's records, and no save gives them here");
+			}
+			answer = static_cast<std::uint16_t>(*used & 1);
+		} else if (const auto at = std::ranges::find(kGroup1Kinds, *kind); at != kGroup1Kinds.end()) {
 			answer = m.state().kindBytes[static_cast<std::size_t>(at - kGroup1Kinds.begin())];
 		}
 	}

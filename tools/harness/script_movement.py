@@ -9,7 +9,8 @@ For each action of the table below, with counts 1 and 2: the count stays 1 from 
 Then a two-entry list (12 twice, then 1): the count and the cry 3 frames after it reaches 0.
 
 The table is the engine's (src/script/movement.h), written again here as what the game is checked against.
-Prints one line a check, exits 1 if any differs. About 3 minutes. usage: run.sh tools/harness/script_movement.py ROM
+Prints one line a check, exits 1 if any differs. About 3 minutes. With actions given, only their checks of the table.
+usage: run.sh tools/harness/script_movement.py ROM [ACTION...]
 """
 import struct
 import sys
@@ -30,6 +31,7 @@ TABLE = {**{a: ("face", a, 2, 0) for a in range(4)},
          **{a: ("walk", a - 20, 4, 1) for a in range(20, 24)},
          **{a: ("turn", a - 32, 18, 0) for a in range(32, 36)},
          **{a: ("turn", a - 36, 10, 0) for a in range(36, 40)},
+         **{a: ("turn", a - 40, 6, 0) for a in range(40, 44)},
          **{a: ("walk", a - 117, 48, 3) for a in range(117, 120)},
          60: ("wait", None, 4, 0), 64: ("wait", None, 32, 0), 67: ("wait", None, 40, 0), 68: ("wait", None, 40, 0),
          70: ("wait", None, 2, 0), 72: ("wait", None, 2, 0), 74: ("wait", None, 2, 0),
@@ -79,7 +81,10 @@ def moved(nds: Nds, steps: list[tuple[int, int]], frames: int) -> tuple:
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
     failed = 0
+    only = {int(a) for a in sys.argv[2:]}
     for action, (kind, direction, length, tiles) in TABLE.items():
+        if only and action not in only:
+            continue
         for count in (1, 2):
             start, back, _, before, (tile, facing) = moved(nds, [(action, count)], 40 + count * length + 20)
             dx, dz = STEP[direction] if direction is not None else (0, 0)

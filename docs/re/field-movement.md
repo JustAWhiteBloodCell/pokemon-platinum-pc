@@ -543,8 +543,9 @@ every zone change (the field's step, 190's warp, a white-out, a game not loaded 
 again after it, Start and Built after a warp, a battle's end, a start and `fieldStarted` (the field menu's screens), and
 the rows on a frame with no script, no message and no party use, before talking. A script run at once that waits on more
 than frames, or fails, is dropped with its error kept (`scriptError`), and the zone is entered all the same. Entering each
-zone from a new game, 40 zones' scripts fail so: 34 on a command with no meaning yet, 3 on 811 with no party event
-bits (O132), 2 on 568's kinds with no check (O60), 1 on 447 with no save. Not made: the frames a border crossing adds to the step (O32), and the wait for the fade
+zone from a new game, 40 zones' scripts failed so when counted: 34 on a command with no meaning yet, 3 on 811 with no
+party event bits (O132), 2 on 568's kinds 6 and 9, 1 on 447 with no save. Kind 6 now answers; kind 9 waits on section
+14's records (O73). Not made: the frames a border crossing adds to the step (O32), and the wait for the fade
 and the door's walk, which play does not model (O25).
 
 ## Listed people

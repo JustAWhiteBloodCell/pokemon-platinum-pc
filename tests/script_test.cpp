@@ -1470,6 +1470,52 @@ void flow() {
 		PT_CHECK(pressed(0, 0xEF) == Pressed(161, 2) && pressed(2, 0) == Pressed(3, 2));
 		PT_CHECK(pressed(std::nullopt, 0xF1).first == -1 && pressed(1, std::nullopt).first == -1);
 	}
+	// Spear Pillar's 582, 93, 396 and 794 (tools/harness/script_spear_pillar.py): 582 gives 12 in its frame; 93 goes
+	// on at the next frame; 396 asks the field to turn someone at once, in its frame; 794 asks play to mark a species
+	// seen and goes on 3 frames later. A facing past 3 and species 0 or past 493 fail.
+	{
+		Builder spear(1);
+		spear.entry(0);
+		spear.op(alwaysTwelve).u16(0x800C).op(turnAtOnce).u16(0xFF).u16(2).op(cmd::end);
+		const Blob spearFile = spear.done();
+		script::ScriptState pillar;
+		PT_CHECK(script::start(pillar, one(spearFile), {0, 0, 0}) && script::step(pillar, commands, one(spearFile), {}));
+		PT_CHECK(pillar.contexts.empty() && script::variable(pillar, 0x800C) == 12);
+		PT_CHECK((pillar.turns == std::vector<script::Turn>{{0xFF, 2}}));
+		PT_CHECK(script::load(script::save(pillar)) == pillar);
+		const auto frames = [&](Builder &b) {
+			script::ScriptState run;
+			const Blob built = b.done();
+			int count = 0;
+			if (!script::start(run, one(built), {0, 0, 0})) {
+				return std::pair{-1, run};
+			}
+			while (!run.contexts.empty() && count < 20 && script::step(run, commands, one(built), {})) {
+				++count;
+			}
+			return std::pair{run.contexts.empty() ? count : -1, run};
+		};
+		Builder scene(1);
+		scene.entry(0);
+		scene.op(soundScene93).op(cmd::end);
+		PT_CHECK(frames(scene).first == 2);
+		Builder seen(1);
+		seen.entry(0);
+		seen.op(markSeen).u16(483).op(markSeen).u16(484).op(cmd::end);
+		const auto marked = frames(seen);
+		PT_CHECK(marked.first == 7 && (marked.second.seenSpecies == std::vector<std::uint16_t>{483, 484}));
+		PT_CHECK(script::load(script::save(marked.second)) == marked.second);
+		for (const std::uint16_t bad : {std::uint16_t{0}, std::uint16_t{494}}) {
+			Builder b(1);
+			b.entry(0);
+			b.op(markSeen).u16(bad).op(cmd::end);
+			PT_CHECK(frames(b).first == -1);
+		}
+		Builder facing(1);
+		facing.entry(0);
+		facing.op(turnAtOnce).u16(0xFF).u16(4).op(cmd::end);
+		PT_CHECK(frames(facing).first == -1);
+	}
 	// 522, the Vs. Seeker: under a full charge it gives 1, full with no trainer near 2, the charge kept, each after 7
 	// frames; trainers near, or no count, fail (tools/harness/script_vs_seeker.py).
 	{
@@ -3266,6 +3312,13 @@ void movements() {
 				 a->frames == want[(code - 4) / 4]);
 	}
 	PT_CHECK(!script::action(24));
+	// The turn families: 32-35 18 frames, 36-39 10 and 40-43 6, facing the code's direction.
+	for (std::uint16_t code = 32; code < 44; ++code) {
+		const auto a = script::action(code);
+		const std::uint16_t want[] = {18, 10, 6};
+		PT_CHECK(a && a->act == script::Act::Turn && a->direction == (code & 3) && a->frames == want[(code - 32) / 4]);
+	}
+	PT_CHECK(!script::action(44));
 	for (const auto &[code, frames] : {std::pair{60, 4}, {64, 32}, {67, 40}, {68, 40}, {70, 2}, {74, 2}}) {
 		const auto a = script::action(static_cast<std::uint16_t>(code));
 		PT_CHECK(a && a->act == script::Act::Wait && a->frames == frames);
@@ -4935,19 +4988,23 @@ void bagTests() {
 	// 568: the cases tools/harness/script_room.py ran.
 	{
 		auto room = [&](std::uint16_t kind, std::vector<std::pair<std::uint8_t, std::uint8_t>> entries,
-						std::uint8_t kindByte = 0) -> std::optional<std::uint16_t> {
+						std::uint8_t kindByte = 0, std::uint8_t watch = 0,
+						std::optional<std::uint16_t> used = std::nullopt) -> std::optional<std::uint16_t> {
 			Builder f(1);
 			f.entry(0);
 			f.op(recordRoom).u16(kind).u16(0x8004).op(cmd::end);
 			const Blob file = f.done();
 			script::ScriptState s;
 			s.kindBytes.fill(kindByte);
+			s.watch = watch;
+			script::Input given;
+			given.usedRecords = used;
 			for (std::size_t i = 0; i < entries.size(); ++i) {
 				s.group1[i].kind = entries[i].first;
 				s.group1[i].count = entries[i].second;
 			}
 			PT_CHECK(script::setVariable(s, 0x8004, 0x77) && script::start(s, one(file), {0, 0, 0}));
-			if (!script::step(s, commands, one(file), {})) {
+			if (!script::step(s, commands, one(file), given)) {
 				return std::nullopt;
 			}
 			PT_CHECK(s.contexts.empty());
@@ -4960,7 +5017,11 @@ void bagTests() {
 		for (const std::uint16_t k : script::kGroup1Kinds) {
 			PT_CHECK(room(k, {}, 0) == 0u && room(k, {}, 5) == 5u && room(k, {{static_cast<std::uint8_t>(k), 1}}, 5) == 0u);
 		}
-		PT_CHECK(!room(6, {}) && !room(9, {}) && room(9, {{9, 0}}) == 0u && !room(0, {}) && !room(20, {}));
+		// Kind 6 gives the Pokétch's bit; kind 9 record 0 of section 14 in use, and fails with no save to ask.
+		PT_CHECK(room(6, {}, 0, script::kWatchGiven) == 1u && room(6, {}, 0, 0) == 0u);
+		PT_CHECK(room(6, {{6, 0}}, 0, script::kWatchGiven) == 0u);
+		PT_CHECK(room(9, {}, 0, 0, 0b101) == 1u && room(9, {}, 0, 0, 0b110) == 0u && room(9, {{9, 0}}, 0, 0, 1) == 0u);
+		PT_CHECK(!room(9, {}) && room(9, {{9, 0}}) == 0u && !room(0, {}) && !room(20, {}));
 	}
 	// 674: 135 or 136 (a value) sets the section 12 mark; other values leave it.
 	for (const auto &[v, marks] : {std::pair{135, true}, {136, true}, {0x4010, false}, {134, false}, {137, false}}) {

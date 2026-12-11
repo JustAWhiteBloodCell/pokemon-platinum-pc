@@ -33,12 +33,13 @@ struct Action {
 // The action codes by family (game-scripts.md, Movement lists): each family's four codes face up, down, left and
 // right in turn.
 inline constexpr std::uint16_t kFaceLast = 3, kWalkFirst = 4, kWalkLast = 23, kSlowTurnFirst = 32, kSlowTurnLast = 35,
-							   kFastTurnFirst = 36, kFastTurnLast = 39, kLongWalkFirst = 117, kLongWalkLast = 119;
+							   kFastTurnFirst = 36, kFastTurnLast = 39, kFastestTurnFirst = 40, kFastestTurnLast = 43,
+							   kLongWalkFirst = 117, kLongWalkLast = 119;
 inline constexpr std::uint16_t kDirectionMask = 3, kFamilyCodes = 4;
 // The frames each family's repeat takes: a face; a walk of the slowest family, halved by each family after it; the
 // turns; the three-tile walks.
 inline constexpr std::uint16_t kFaceFrames = 2, kSlowestWalkFrames = 64, kSlowTurnFrames = 18, kFastTurnFrames = 10,
-							   kLongWalkFrames = 48;
+							   kFastestTurnFrames = 6, kLongWalkFrames = 48;
 inline constexpr std::uint8_t kLongWalkTiles = 3;
 
 struct CodedAction {
@@ -84,6 +85,8 @@ constexpr std::optional<Action> action(std::uint16_t code) {
 		return Action{Act::Turn, dir, kSlowTurnFrames};
 	if (within(kFastTurnFirst, kFastTurnLast))
 		return Action{Act::Turn, dir, kFastTurnFrames};
+	if (within(kFastestTurnFirst, kFastestTurnLast))
+		return Action{Act::Turn, dir, kFastestTurnFrames};
 	// Up, down and left (116 steps right facing left, which is not modelled).
 	if (within(kLongWalkFirst, kLongWalkLast))
 		return Action{Act::Walk, static_cast<std::uint8_t>(code - kLongWalkFirst), kLongWalkFrames, kLongWalkTiles};

@@ -228,6 +228,13 @@ struct Placement {
 	bool operator==(const Placement &) const = default;
 };
 
+// A person (or the player, 255) turned at once by 396 (game-scripts.md, Command 396), for the field to make.
+struct Turn {
+	std::uint16_t id = 0;
+	std::uint8_t facing = 0;
+	bool operator==(const Turn &) const = default;
+};
+
 // A change to a person's event template: its tile (command 390), its movement code (392) or its facing (393).
 struct TemplateMove {
 	enum class What : std::uint8_t { Tile = 0, Movement = 1, Facing = 2 };
@@ -392,7 +399,7 @@ inline constexpr std::uint16_t kPlayerObject = 0xFF;
 // The ways an object faces, and the badges a save holds.
 // The bike's music, which getting on plays and keeps over the zone's (game-scripts.md, Command 200).
 inline constexpr std::uint16_t kBikeMusic = 0x480;
-inline constexpr std::uint16_t kFacings = 4, kBadges = 8;
+inline constexpr std::uint16_t kFacings = 4, kBadges = 8, kLastSpecies = 493;
 // The warps 645 changes, the zone's first.
 inline constexpr std::uint8_t kWarpsChanged = 4;
 // The Pokétch's apps the game keeps, and the frames 305 holds its script while the touch screen changes
@@ -850,6 +857,8 @@ struct ScriptState {
 	bool raise = false;
 	// Asked by 391, in order; the field makes them and clears this.
 	std::vector<Placement> placements;
+	// Asked by 396, in order; the field makes them and clears this.
+	std::vector<Turn> turns;
 	// Asked by 390, in order; the field keeps them for the zone and clears this.
 	std::vector<TemplateMove> templateMoves;
 	// Asked by 100, in order; the field places them and clears this.
@@ -931,6 +940,8 @@ struct ScriptState {
 	std::vector<ItemChange> items;
 	// Changes to the seal case (148), in order, until play applies them; 148's later answers see them.
 	std::vector<SealChange> seals;
+	// Species 794 marked seen (1 to kLastSpecies), in order, for play to set their Pokédex bits (O177: not yet).
+	std::vector<std::uint16_t> seenSpecies;
 	// The message the scripts last asked for (command 44), for the message box to show.
 	std::optional<Message> message;
 	// The player and the people are held still by a script (from command 96 to command 97): the game's bit 0x40 on
