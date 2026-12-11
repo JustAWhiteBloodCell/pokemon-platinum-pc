@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 129;
+constexpr std::uint32_t kVersion = 130;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -652,6 +652,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.propRounds ? 1 : 0, 1);
 	put(out, s.propRounds ? s.propRounds->elapsed : 0, 2);
 	put(out, s.propRounds && s.propRounds->parked ? 1 : 0, 1);
+	put(out, s.propRounds && s.propRounds->zone ? 1 : 0, 1);
+	put(out, s.propRounds ? s.propRounds->zone.value_or(0) : 0, 2);
 	put(out, s.mysteryGiftGiven ? 1 : 0, 1);
 	put(out, s.returnPoint ? 1 : 0, 1);
 	const ReturnPoint point = s.returnPoint.value_or(ReturnPoint{});
@@ -1609,11 +1611,15 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		const auto rounds = r.get(1);
 		const auto elapsed = static_cast<std::uint16_t>(r.get(2));
 		const auto parked = r.get(1);
-		if (rounds > 1 || parked > 1 || (rounds == 0 && (elapsed != 0 || parked != 0))) {
+		const auto zoned = r.get(1);
+		const auto zone = static_cast<std::uint16_t>(r.get(2));
+		if (rounds > 1 || parked > 1 || zoned > 1 || (zoned == 0 && zone != 0) ||
+			(rounds == 0 && (elapsed != 0 || parked != 0 || zoned != 0))) {
 			return fail("the script state has a bad prop animation of 606");
 		}
 		if (rounds) {
-			s.propRounds = PropRounds{elapsed, parked == 1};
+			const auto from = zoned == 1 ? std::optional<std::uint16_t>{zone} : std::nullopt;
+			s.propRounds = PropRounds{elapsed, parked == 1, from};
 		}
 	}
 	if (const auto given = r.get(1); given > 1) {

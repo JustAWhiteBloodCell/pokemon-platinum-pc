@@ -476,6 +476,9 @@ constexpr std::uint16_t propAnimationFrames(std::uint8_t set) {
 struct PropRounds {
 	std::uint16_t elapsed = 0;
 	bool parked = false;
+	// The zone 606 ran in; entering another ends the rounds (`sim::FieldWorld::entered`). None where no field was
+	// given.
+	std::optional<std::uint16_t> zone;
 	bool operator==(const PropRounds &) const = default;
 };
 // Its first round ends this many frames after 606, each later one this many after the last; 607 goes on at the end

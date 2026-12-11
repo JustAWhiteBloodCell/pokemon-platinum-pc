@@ -4325,6 +4325,14 @@ void bagTests() {
 		script::ScriptState ps;
 		PT_CHECK(script::start(ps, one(propFile), {0, 0, 0}) && script::step(ps, commands, one(propFile), {}));
 		PT_CHECK(ps.contexts.empty() && (ps.propRounds == script::PropRounds{}));
+		{
+			script::ScriptState zoned;
+			script::Input in;
+			in.zone = 494;
+			PT_CHECK(script::start(zoned, one(propFile), {0, 0, 0}));
+			PT_CHECK(script::step(zoned, commands, one(propFile), in));
+			PT_CHECK(zoned.propRounds && zoned.propRounds->zone == 494 && script::load(script::save(zoned)) == zoned);
+		}
 		for (int f = 1; f < at; ++f) {
 			PT_CHECK(script::step(ps, commands, one(propFile), {}));
 		}

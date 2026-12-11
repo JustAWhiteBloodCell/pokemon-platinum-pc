@@ -745,7 +745,7 @@ Result<Flow> onPropAnimation(Machine &m) {
 // started already; the script goes on at once.
 Result<Flow> onStartPropRounds(Machine &m) {
 	if (!m.state().propRounds) {
-		m.state().propRounds = PropRounds{};
+		m.state().propRounds = PropRounds{0, false, m.input().zone};
 	}
 	return Flow::Continue;
 }

@@ -1696,7 +1696,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			c.next = static_cast<std::uint16_t>(c.elapsed + (wall ? kClimbStep : kClimbLast));
 		}
 	}
-	// Strength ends on entering another zone (field-movement.md, Strength).
+	// Strength and 606's rounds end on entering another zone (field-movement.md, Strength).
 	if (std::exchange(state.arrived, false)) {
 		if (auto done = entered(state.zone, scripts); !done) {
 			return done;
@@ -1750,6 +1750,10 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 }
 
 Result<void> FieldWorld::entered(std::uint16_t zone, script::ScriptState &scripts) {
+	// 606's rounds belong to the prop of the zone it ran in (game-scripts.md, Commands 606 and 607).
+	if (scripts.propRounds && scripts.propRounds->zone != zone) {
+		scripts.propRounds.reset();
+	}
 	if (auto cleared = script::setFlag(scripts, strengthFlag, false); !cleared) {
 		return fail(cleared.error().message);
 	}
