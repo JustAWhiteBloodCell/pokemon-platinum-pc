@@ -12,7 +12,7 @@ only refused move of:
 
 | Move | Effect | Party slots | Trainers | Alone |
 |---|---|---|---|---|
-| Brick Break 280 | 186 | 30 | 26 | 4 |
+| Brick Break 280 (played since) | 186 | 30 | 26 | 4 |
 | Bounce 340 | 263 | 29 | 26 | 6 |
 | Thunder Fang 422 (played since) | 275 | 28 | 24 | 13 |
 | Ingrain 275 | 181 | 23 | 21 | 3 |
@@ -23,7 +23,8 @@ only refused move of:
 | Assurance 372 (played since) | 231 | 18 | 17 | 7 |
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
-With Vital Throw, the four fangs, Roost and Assurance played, 610 of 921 trainers use no refused move.
+With Vital Throw, the four fangs, Roost, Assurance and Brick Break played, 616 of 921 trainers use no refused
+move.
 
 ## Recoil
 
@@ -499,6 +500,23 @@ and barred cases find the first mover by the first HP to fall when a side has no
 **Not measured, refused by the engine:** Struggle in a double battle and under Encore. `likely` from the
 explainer's reading: a semi-invulnerable target still dodges it, Protect stops it with no cost, and Encore,
 Disable, Mimic and Sketch refuse it.
+
+## Brick Break
+
+**Effect 186** (Brick Break) is plain damage with the usual draws. Once its accuracy test passes at a standing
+target, before the damage, the target side's Reflect and Light Screen both end, with no draw; so the screens
+never lower its damage. A target of a type it cannot touch still loses them; a miss leaves them. `confirmed`:
+`battle_turns.py`'s brick cases, the trainer's Brick Break against the player's Reflect, forced or chosen
+under flags 0x01 and 0x07, at a Ghost player, at a player with evasion +6, and the player's against the
+trainer's Reflect: 24 cases, 144 of 144 turns the same. With a pass at the break, the generator 2 draws ahead
+at the break; with no break, 29 of 53; with a miss breaking them, 2 draws ahead after a miss; with a
+Ghost keeping them, 2 draws behind. The explainer's reading had a miss break them and a Ghost keep them
+(`guess`); the records show the reverse.
+
+**The AI's flag 2** adds 1 to Brick Break at a target side with Reflect or Light Screen up, with no draw.
+`confirmed`: the brick-strength cases, the trainer's Brick Break beside Strength under flags 0x07 against the
+player's Reflect: 6 cases, 36 of 36 turns the same; without the term, 10 of 16. Flags 0x01 and 0x07 have no
+other term for it. Not measured, refused: Brick Break in a double battle.
 
 ## Roost
 

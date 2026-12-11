@@ -768,7 +768,7 @@ std::unexpected<Error> untouchable(const Context &c, std::uint8_t target) {
 // The damaging effects with no chance after the hit.
 constexpr std::array kNoChance{Effect::PlainDamage, Effect::PriorityDamage,   Effect::NeverMiss, Effect::Drain,
                                Effect::Recoil,      Effect::RecoilThird,      Effect::LowerOwnDefences,
-                               Effect::Pursuit,     Effect::GyroBall,   Effect::VitalThrow};
+                               Effect::Pursuit,     Effect::GyroBall,   Effect::VitalThrow, Effect::BrickBreak};
 
 bool hasChance(Effect e) {
 	return std::ranges::find(kNoChance, e) == kNoChance.end();
@@ -1120,6 +1120,17 @@ Result<Move> poweredAt(const Context &c, std::uint8_t target) {
 // One target of a damaging move: the critical, random factor and accuracy draws, the damage, drain or recoil,
 // the chance, and a pass after a hit (battle.md, A move's draws; battle-doubles.md, Double battles: passes).
 // A single battle plays a hit on a target its type cannot touch, with no pass after.
+// Brick Break's break (battle-moves.md, Brick Break): after its accuracy test passes at a standing target, even
+// one of a type it cannot touch, and before the damage, the target side's Reflect and Light Screen both end, with
+// no draw. A miss leaves them.
+void breakScreens(Context &c, std::uint8_t target, const Action &a) {
+	BattleState &s = c.state;
+	if (!a.hit || s.battlers[target].hp == 0) {
+		return;
+	}
+	s.screens[target % kSides] = {};
+}
+
 Result<void> hitOne(Context &c, std::uint8_t target) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
@@ -1148,6 +1159,12 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	}
 	if (!a.hit && m.effect == Effect::CrashOnMiss) {
 		return crashed(c, target, a, random);
+	}
+	if (m.effect == Effect::BrickBreak) {
+		if (s.count == kDoubleCount) {
+			return fail("battle: Brick Break in a double battle is not measured");
+		}
+		breakScreens(c, target, a);
 	}
 	if (a.hit && untouched(m, foe, c.data.types) && m.effect == Effect::CrashOnMiss) {
 		return crashed(c, target, a, random);
@@ -2856,7 +2873,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 145> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 146> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2949,6 +2966,7 @@ const std::array<std::pair<Effect, const Family *>, 145> kFamilies{{
 	{Effect::WakeUpSlap, &kDamageFamily},
 	{Effect::Revenge, &kDamageFamily},
 	{Effect::Payback, &kDamageFamily},
+	{Effect::BrickBreak, &kDamageFamily},
 	{Effect::Assurance, &kDamageFamily},
 	{Effect::BugBite, &kDamageFamily},  // battle-moves.md, Bug Bite and Pluck
 	{Effect::KnockOff, &kDamageFamily},  // battle-moves.md, Knock Off

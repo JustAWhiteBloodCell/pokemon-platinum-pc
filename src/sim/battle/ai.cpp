@@ -542,6 +542,8 @@ constexpr std::uint32_t kHpHealthy = 90, kHpHurt = 70, kHpLow = 40;
 constexpr std::uint8_t kLowStage = 3, kLowAccuracy = 4;
 // The score steps of flags 2, 3, 5 and 10 (battle.md, Flag 2; Flag 3; Flag 5; Flag 10).
 constexpr int kFavour = 2, kDisfavour = -2, kSlowerDrop = -3;
+// Brick Break's term at a target side with Reflect or Light Screen up (battle-moves.md, Brick Break).
+constexpr int kScreenBreak = 1;
 // Bide's own HP threshold under flag 2 (battle-moves.md, Bide).
 constexpr std::uint32_t kBideHealthy = 90;
 // Flag 2's Mud Sport: +1 at an Electric target while the AI's HP is at half or more, else -1
@@ -1117,8 +1119,8 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Encore, Effect::Selfdestruct, Effect::Rollout, Effect::Endure,
                                 Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                 Effect::Assist,
-                                Effect::Payback, Effect::Assurance, Effect::FuryCutter, Effect::Disable,
-                                Effect::HelpingHand,
+                                Effect::Payback, Effect::Assurance, Effect::BrickBreak, Effect::FuryCutter,
+                                Effect::Disable, Effect::HelpingHand,
                                 Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
                                 Effect::Tailwind, Effect::Sandstorm, Effect::StealthRock, Effect::Roar,
                                 Effect::BatonPass};
@@ -1284,6 +1286,10 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	const std::uint32_t own = hpPercent(self), theirs = hpPercent(target);
 	if (m.effect == Effect::Bide && own <= kBideHealthy) {
 		c.score[s] += kDisfavour;
+	}
+	if (m.effect == Effect::BrickBreak &&
+	    std::ranges::any_of(c.targetScreens, [](Screened up) { return up != Screened::None; })) {
+		c.score[s] += kScreenBreak;
 	}
 	if (m.effect == Effect::Drain && moveScore(m, target, c.data) <= kHalfScore) {
 		c.chance(s, kFlag2Odds, kResistedDrain);

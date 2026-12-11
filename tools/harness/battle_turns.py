@@ -261,6 +261,30 @@ CASES.update({
 	   for name, state, who, flags, base in (("player", WILD, 0, 0, 0x61800000), ("wild", WILD, 1, 0, 0x61900000),
 	                                         ("trainer", TRAINER, 1, 0x01, 0x61A00000))
 	   for k in range(6)},
+	# Brick Break (280, effect 186) against Reflect (115): the player's Reflect against the trainer's Brick Break
+	# beside Tackle, forced or chosen under flags 0x01 and 0x07; at a Ghost player, which it cannot touch; at a
+	# player with evasion +6, so it misses often; and the player's Brick Break against the trainer's forced
+	# Reflect. Both sides at 200 HP, six turns (battle-moves.md, Brick Break).
+	**{f"brick-{name}{k}": Case(TRAINER, (0x40000000 + 0x5D6E7F1 * k + i * 0x1000000) & 0xFFFFFFFF, forced, 6,
+	                            {(1, 0x0C): u16(mine[1]), (1, 0x0E): u16(33), (1, 0x2C): bytes([15]),
+	                             (1, 0x2D): bytes([35]), (1, HP): u16(200), (1, MAX_HP): u16(200),
+	                             (0, 0x0C): u16(mine[0]), (0, 0x2C): bytes([20]), **extra},
+	                            player_hp=(200, 200), flags=flags)
+	   for i, (name, forced, flags, mine, extra) in enumerate((
+	       ("forced", 0, 0, (115, 280), {}),
+	       ("ai1-", None, 0x01, (115, 280), {}),
+	       ("ai7-", None, 0x07, (115, 280), {}),
+	       ("ghost", 0, 0, (115, 280), {(0, TYPES): bytes([7, 7])}),
+	       ("evade", 0, 0, (115, 280), {(0, 0x1F): bytes([12])}),
+	       ("mine", 0, 0, (280, 115), {})))
+	   for k in range(4)},
+	# The trainer's Brick Break beside Strength (70), which outscores it, under flags 0x07, against the player's
+	# Reflect: flag 2's term for a screen up (battle-moves.md, Brick Break).
+	**{f"brick-strength{k}": Case(TRAINER, (0x46000000 + 0x5D6E7F1 * k) & 0xFFFFFFFF, None, 6,
+	                              {(1, 0x0C): u16(280) + u16(70), (1, 0x2C): bytes([15, 15]), (1, HP): u16(200),
+	                               (1, MAX_HP): u16(200), (0, 0x0C): u16(115), (0, 0x2C): bytes([20])},
+	                              player_hp=(200, 200), flags=0x07)
+	   for k in range(6)},
 	# Roost (355, effect 214): the player's, at 100 of 200 HP, Flying alone or Fire and Flying, against the wild
 	# Starly's Earthquake (89), which a Flying type takes nothing from, and Lick (122), a Ghost move a Normal type
 	# takes nothing from; the player moves first. The trainer's Roost at 100 of 200 HP beside Tackle, under flags

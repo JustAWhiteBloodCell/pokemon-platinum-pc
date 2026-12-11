@@ -138,6 +138,7 @@ enum class Effect : std::uint16_t {
 	WorrySeed = 247,  // the target's ability becomes Insomnia
 	HelpingHand = 176,  // the partner's moves this turn at one and a half times the power
 	Tickle = 205,     // the target's Attack and Defense one stage down each
+	BrickBreak = 186,  // a hit that ignores Reflect and Light Screen and breaks both at the target's side
 	Payback = 230,    // double power at a target that has acted this turn
 	Assurance = 231,  // double power at a target that has lost HP this turn
 	BugBite = 224,    // Bug Bite and Pluck: the target's berry eaten; plain damage where no item is held
