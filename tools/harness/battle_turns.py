@@ -285,6 +285,19 @@ CASES.update({
 	                               (1, MAX_HP): u16(200), (0, 0x0C): u16(115), (0, 0x2C): bytes([20])},
 	                              player_hp=(200, 200), flags=0x07)
 	   for k in range(6)},
+	# Bounce (340, effect 263): the player's against the wild Starly's Tackle, and against its Gust (16) and
+	# Twister (239), which reach a battler in the air; the Starly's beside Tackle; the trainer's beside Tackle
+	# under flags 0x01 and 0x03 (battle-moves.md, Bounce).
+	**{f"bounce-{name}{k}": Case(WILD, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                             {**LONG, **extra, (1, 0x2C): bytes([20, 20])})
+	   for name, base, extra in (
+	       ("tackle", 0x65A00000, {**player_move(340, 20), (1, 0x0C): u16(33) + u16(33)}),
+	       ("gust", 0x65B00000, {**player_move(340, 20), (1, 0x0C): u16(16) + u16(239)}),
+	       ("wild", 0x65C00000, {(1, 0x0C): u16(340) + u16(33)}))
+	   for k in range(6)},
+	**{f"bounce-{name}{k}": Case(TRAINER, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                             {**LONG, (1, 0x0C): u16(340) + u16(33), (1, 0x2C): bytes([20, 30])}, flags=flags)
+	   for name, flags, base in (("ai1-", 0x01, 0x65D00000), ("ai3-", 0x03, 0x65E00000)) for k in range(6)},
 	# Moves at a type they cannot touch, in a wild battle: the Starly's Earthquake (89) and Mud-Slap (189) at a
 	# Flying player and at a player with Levitate (26), its Lick (122) at a Normal player, its Thunder Shock (84)
 	# at a Ground player, and the player's Tackle at a Ghost Starly (battle.md, A type it cannot touch).

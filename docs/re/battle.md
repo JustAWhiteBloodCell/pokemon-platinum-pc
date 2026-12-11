@@ -481,12 +481,13 @@ also blocks it (see battle-moves.md, Safeguard); sun cannot come up: the engine 
 
 **Twister** (move 239, effect 146, at both foes) plays as a flinch chance of 20 (Flinching). `confirmed`:
 `battle_turns.py`'s twister cases (48 of 48 turns the same) and `battle_doubles.py`'s for both player battlers (36 of
-36, 27 flinches). Its doubled power against a battler in Fly or Bounce cannot come up: the engine plays neither.
+36, 27 flinches). Its doubled power against a battler in the air is Gust's (battle-moves.md, Bounce).
 
-**Gust** (move 16, effect 149, Flying, power 40) plays as plain damage: its doubled power at a battler in Fly or
-Bounce cannot come up, as for Twister. The AI scores it as plain damage (the sound load under flag 0). `confirmed`:
-`battle_doubles.py`'s gust cases, Gust beside Tackle for the player battlers against Tackle and Growl or Leer, and for
-Magnemite and Ralts against Tackle, five turns at 999 HP: 12 cases, 60 of 60 turns the same.
+**Gust** (move 16, effect 149, Flying, power 40) plays as plain damage, at double power at a battler in the
+air from Bounce, as Twister (battle-moves.md, Bounce). The AI scores it as plain damage (the sound load under
+flag 0). `confirmed`: `battle_doubles.py`'s gust cases, Gust beside Tackle for the player battlers against
+Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, five turns at 999 HP: 12 cases, 60 of 60
+turns the same.
 
 **Splash** (move 150, effect 85) does nothing: no draw, a pass as for a move that takes, and the pass at the end. The
 AI scores it as a status move (the sound load under flag 0). `confirmed`: `battle_doubles.py`'s splash cases, as the

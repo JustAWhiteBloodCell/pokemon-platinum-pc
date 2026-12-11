@@ -78,6 +78,8 @@ struct StatChange {
 // The slot a battler that is not asked must use: in Bide's turns the first holding a move of effect 26, and with the
 // recharge mark the first holding a move of effect 80 (battle-moves.md, Bide; Recharge).
 [[nodiscard]] std::optional<std::uint8_t> lockedSlot(const Battler &battler, const Data &data);
+// Whether the battler is in the air between Bounce's turns (battle-moves.md, Bounce).
+[[nodiscard]] bool airborne(const Battler &battler, const Data &data);
 
 // The move in `data` with id `id`. Refused: 0 or an id past the data's.
 [[nodiscard]] Result<const formats::move::Move *> moveOf(const Data &data, std::uint16_t id);

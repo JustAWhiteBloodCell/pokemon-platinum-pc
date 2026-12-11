@@ -939,6 +939,15 @@ bool unhurt(const Move &m, const Battler &target, const formats::move::TypeTable
 	return untouched(m, target, types) || (m.type == Type::Ground && target.ability == Ability::Levitate);
 }
 
+// The moves that reach a battler in the air (battle-moves.md, Bounce).
+constexpr std::array kReachAloft{Effect::Gust, Effect::Twister};
+
+// Whether `target` is in the air from Bounce, out of the move's reach.
+bool aloft(const Context &c, std::uint8_t target, const Move &m) {
+	return airborne(c.state.battlers[target], c.data) &&
+	       !std::ranges::contains(kReachAloft, static_cast<Effect>(m.effect));
+}
+
 // The screen a move meets at `target`: its side's Reflect for a physical move, Light Screen for a special one.
 Screened screenedAt(const BattleState &s, std::uint8_t target, const Move &m) {
 	if (m.kind == MoveKind::Status) {
@@ -1056,6 +1065,12 @@ Result<std::uint16_t> assurancePower(const Context &c, const Move &m, std::uint8
 	return static_cast<std::uint16_t>(hurt ? m.power * kAssuranceTenths / kTenths : m.power);
 }
 
+// Gust's and Twister's power: doubled at a battler in the air (battle-moves.md, Bounce).
+Result<std::uint16_t> aloftPower(const Context &c, const Move &m, std::uint8_t target) {
+	const bool up = airborne(c.state.battlers[target], c.data);
+	return static_cast<std::uint16_t>(up ? m.power * kAloftTenths / kTenths : m.power);
+}
+
 // Fury Cutter's power: doubled for each hit in a row before it (battle-moves.md, Fury Cutter).
 Result<std::uint16_t> furyPower(const Context &c, const Move &m, std::uint8_t) {
 	return static_cast<std::uint16_t>(m.power << c.state.furyCuts[c.who]);
@@ -1079,7 +1094,9 @@ Result<std::uint16_t> friendshipPower(const Context &c, const Move &m, std::uint
 
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 10> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 12> kPowerHooks{{
+	{Effect::Gust, aloftPower},
+	{Effect::Twister, aloftPower},
 	{Effect::FuryCutter, furyPower},
 	{Effect::Payback, paybackPower},
 	{Effect::Assurance, assurancePower},
@@ -1145,7 +1162,10 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	}
 	// Spit Up has no random factor and so no draw for it (battle-moves.md, Stockpile, Spit Up and Swallow).
 	const std::uint8_t random = m.effect == Effect::SpitUp ? kRandomTop : randomFactor(s);
-	if (m.effect == Effect::NeverMiss || m.effect == Effect::VitalThrow) {
+	if (aloft(c, target, m)) {
+		s.rng.next();  // in the air: the accuracy draw is made, and the move misses (battle-moves.md, Bounce)
+		a.hit = false;
+	} else if (m.effect == Effect::NeverMiss || m.effect == Effect::VitalThrow) {
 		a.hit = !shielded(c, target, m);  // no accuracy draw (battle-moves.md, Swift; Vital Throw)
 	} else {
 		auto hit = aimHits(c, target, m);
@@ -2170,6 +2190,38 @@ Result<void> playMorningSun(Context &c) {
 	return {};
 }
 
+// Bounce (battle-moves.md, Bounce): on its first turn the user goes up, with two passes, and the move is locked;
+// on the second it comes down and strikes as a move with a chance to paralyse. A battler held between the turns
+// is refused.
+Result<void> playBounce(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	if (c.state.count == kDoubleCount) {
+		return fail("battle: Bounce in a double battle is not measured");
+	}
+	if (!airborne(self, c.data)) {
+		self.condition |= kChargeLock;
+		Action a = actionOf(c, c.who);
+		c.turn.actions.push_back(a);
+		pass(c.state);  // its going up, and the move's end
+		pass(c.state);
+		return {};
+	}
+	self.condition &= ~kChargeLock;
+	Move strike = c.move;
+	strike.effect = raw(Effect::ParalysisChance);
+	Context down{.state = c.state, .who = c.who, .choice = c.choice, .move = strike, .data = c.data,
+	             .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	             .previous = c.previous};
+	if (auto r = hitOne(down, aimAt(c.state, c.who, c.choice.target)); !r) {
+		return r;
+	}
+	if (!c.turn.actions.back().hit) {
+		pass(c.state);  // a miss as it comes down passes once more
+	}
+	pass(c.state);
+	return {};
+}
+
 // Roost (battle-moves.md, Roost): no draw; the user heals half its maximum HP, at least 1, a pass if it heals
 // and one at the end; it fails at full HP. After a heal its Flying type is gone until the step ends: the other
 // type stands alone, and a battler of Flying alone has no type.
@@ -2442,8 +2494,8 @@ Result<void> playSwagger(Context &c) {
 Result<void> playGravity(Context &c) {
 	BattleState &s = c.state;
 	for (std::uint8_t b = 0; b < s.count; ++b) {
-		if ((s.battlers[b].moveEffects & kMagnetRisen) != 0) {
-			return fail("battle: Gravity beside Magnet Rise is not measured");
+		if ((s.battlers[b].moveEffects & kMagnetRisen) != 0 || airborne(s.battlers[b], c.data)) {
+			return fail("battle: Gravity beside Magnet Rise or a battler in the air is not measured");
 		}
 	}
 	Action a = actionOf(c, c.who);
@@ -2828,6 +2880,7 @@ const Family kAcupressureFamily{.handler = playAcupressure, .userOrAlly = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
 const Family kRoostFamily{.handler = playRoost, .user = true};
+const Family kBounceFamily{.handler = playBounce, .chosen = true, .aimed = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
@@ -2870,7 +2923,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 146> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 147> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2974,6 +3027,7 @@ const std::array<std::pair<Effect, const Family *>, 146> kFamilies{{
 	{Effect::MorningSun, &kMorningSunFamily},
 	{Effect::Recover, &kMorningSunFamily},
 	{Effect::Roost, &kRoostFamily},
+	{Effect::Bounce, &kBounceFamily},
 	{Effect::Refresh, &kRefreshFamily},
 	{Effect::Acupressure, &kAcupressureFamily},
 	{Effect::Feint, &kFeintFamily},
@@ -3041,6 +3095,17 @@ Result<void> play(Context &c, const Move &m) {
 	}
 	if (!family->aimed && (m.flags & kProtectable) != 0 && guarded) {
 		return fail(std::format("battle: move of effect {} beside a protected battler is not measured", m.effect));
+	}
+	// Only a plain hit's miss at a battler in the air is measured (battle-moves.md, Bounce).
+	constexpr std::array kAtFoes{Target::Chosen, Target::Varies, Target::RandomFoe, Target::BothFoes,
+	                             Target::AllOthers};
+	bool foeAloft = false;
+	for (std::uint8_t b = 0; b < c.state.count; ++b) {
+		foeAloft = foeAloft || (b != c.who && airborne(c.state.battlers[b], c.data));
+	}
+	if (foeAloft && family != &kDamageFamily && family != &kBounceFamily &&
+	    std::ranges::contains(kAtFoes, static_cast<Target>(m.target))) {
+		return fail(std::format("battle: move of effect {} at a battler in the air is not measured", m.effect));
 	}
 	return family->handler(c);
 }
@@ -3340,6 +3405,9 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	if (!*moves && rolling) {
 		return fail(std::format("battle: battler {} kept from moving in Rollout's chain is not measured", who));
 	}
+	if (!*moves && airborne(self, data)) {
+		return fail(std::format("battle: battler {} kept from coming down from Bounce is not measured", who));
+	}
 	if (!*moves) {
 		state.used[who] = 0;  // no move ran: the last move is cleared (battle-moves.md, Spite)
 		state.furyCuts[who] = 0;  // and Fury Cutter's count (battle-moves.md, Fury Cutter)
@@ -3354,7 +3422,9 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	const auto spent = static_cast<std::size_t>(std::find(self.moves.begin(), self.moves.end(), id) - self.moves.begin());
 	// No PP on Bide's later turns or in Rollout's chain (battle-moves.md, Bide; Rollout).
 	const bool biding = m.effect == Effect::Bide && (self.condition & kBideTurns) != 0;
-	if (!biding && !rolling && !struggling) {  // Struggle spends no PP (battle-moves.md, Struggle)
+	// No PP as Bounce comes down (battle-moves.md, Bounce).
+	const bool landing = m.effect == Effect::Bounce && airborne(self, data);
+	if (!biding && !rolling && !struggling && !landing) {  // Struggle spends no PP (battle-moves.md, Struggle)
 		if (self.pp[spent] == 0) {
 			return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not "
 			                        "measured", id, choice.slot, spent));

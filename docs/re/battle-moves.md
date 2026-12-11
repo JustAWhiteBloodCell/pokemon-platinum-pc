@@ -13,7 +13,7 @@ only refused move of:
 | Move | Effect | Party slots | Trainers | Alone |
 |---|---|---|---|---|
 | Brick Break 280 (played since) | 186 | 30 | 26 | 4 |
-| Bounce 340 | 263 | 29 | 26 | 6 |
+| Bounce 340 (played since) | 263 | 29 | 26 | 6 |
 | Thunder Fang 422 (played since) | 275 | 28 | 24 | 13 |
 | Ingrain 275 | 181 | 23 | 21 | 3 |
 | U-turn 369 | 228 | 21 | 21 | 3 |
@@ -23,8 +23,8 @@ only refused move of:
 | Assurance 372 (played since) | 231 | 18 | 17 | 7 |
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
-With Vital Throw, the four fangs, Roost, Assurance and Brick Break played, 616 of 921 trainers use no refused
-move.
+With Vital Throw, the four fangs, Roost, Assurance, Brick Break and Bounce played, 622 of 921 trainers use no
+refused move.
 
 ## Recoil
 
@@ -500,6 +500,28 @@ and barred cases find the first mover by the first HP to fall when a side has no
 **Not measured, refused by the engine:** Struggle in a double battle and under Encore. `likely` from the
 explainer's reading: a semi-invulnerable target still dodges it, Protect stops it with no cost, and Encore,
 Disable, Mimic and Sketch refuse it.
+
+## Bounce
+
+**Effect 263** (Bounce 340) takes two turns. On the first its user goes up, with no draw and two passes,
+spends the PP, and holds the condition word's lock 0x1000 (the bit Bide's lock uses), which takes its next
+choice from it. On the second it comes down with no PP spent, the lock gone, and strikes as a move with a
+chance to paralyse: accuracy, critical hit, random factor, then the chance's draw (30); a miss passes once
+more. While it is up, a foe's move misses after its accuracy draw, except Gust and Twister, which strike it at
+double power. `confirmed`: `battle_turns.py`'s bounce cases, the player's Bounce against the wild Starly's
+Tackle and against its Gust and Twister, the Starly's beside Tackle, and the trainer's beside Tackle under
+flags 0x01 and 0x03: 35 cases, 232 of 232 turns the same. With no accuracy draw at a battler up, 59 of 82;
+with Gust not doubled, 184 of 190; with PP spent as it comes down, 34 of 63. With one pass on the way up, the
+generator was 2 draws behind; with no extra pass for a miss coming down, 2 behind.
+
+**Where it is up** is not in the record's battler words; the engine reads it from the lock with Bounce as the
+locked move (the explainer reads a bit 0x40 at +0x80, `likely`). The trainer's AI under flags 0x01 and 0x03
+scores it as a damaging move, and is not asked while the lock holds.
+
+**Not measured, refused by the engine:** Bounce in a double battle; a status move, or a move of another
+handler (multi-hit, Selfdestruct), at a battler up; a battler up kept from coming down (asleep, flinched,
+fully paralysed, confused); Gravity beside a battler up; the AI's flag 2 rules (`likely` from the explainer:
+Power Herb, Protect, and tests not decoded).
 
 ## Brick Break
 

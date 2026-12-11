@@ -96,7 +96,7 @@ enum class Effect : std::uint16_t {
 	RaiseAllChance = 140,  // AncientPower: a chance to raise the user's five stats by one
 	RaiseAttackChance = 139,  // Metal Claw: a chance to raise the user's attack by one
 	Twister = 146,
-	Gust = 149,  // plain damage; double at a target in the air (Fly, Bounce: not played)
+	Gust = 149,  // plain damage; double at a target in the air (Bounce)
 	Stomp = 150,
 	Teleport = 153,
 	Roar = 28,  // and Whirlwind
@@ -130,6 +130,7 @@ enum class Effect : std::uint16_t {
 	FakeOut = 158,
 	WeightPower = 196,  // Low Kick and Grass Knot: power from the target's weight
 	PoisonFang = 202,  // a damaging hit with a chance to poison badly
+	Bounce = 263,      // a turn in the air, then a hit with a chance to paralyse
 	Roost = 214,       // half the maximum HP back, and no Flying type for the rest of the turn
 	MudSport = 201,  // while its user carries the mark, Electric moves' power is halved
 	WaterSport = 210,  // while its user carries the mark, Fire moves' power is halved
@@ -356,6 +357,8 @@ inline constexpr std::uint16_t kSlapTenths = 20, kTenths = 10;
 inline constexpr std::uint16_t kRevengeTenths = 20;  // battle-moves.md, Revenge and Avalanche
 inline constexpr std::uint16_t kPaybackTenths = 20;  // battle-moves.md, Payback
 inline constexpr std::uint16_t kAssuranceTenths = 20;  // battle-moves.md, Assurance
+// Gust and Twister at a battler in the air (battle-moves.md, Bounce).
+inline constexpr std::uint16_t kAloftTenths = 20;
 inline constexpr std::uint16_t kHelpedTenths = 15;   // battle-moves.md, Helping Hand
 // Acupressure's raise (battle-moves.md, Acupressure).
 inline constexpr std::uint8_t kAcupressureRise = 2;
@@ -379,6 +382,9 @@ inline constexpr std::uint32_t kMinimized = 0x100;
 // Aqua Ring's mark in the move-effect word, and the share of maximum HP it heals at each turn's end
 // (battle-moves.md, Aqua Ring).
 inline constexpr std::uint32_t kAquaRing = 0x1000000;
+// The condition word's lock of a move over two turns: Bounce's user holds it between its turns, in the air
+// (battle-moves.md, Bounce). Bide's lock is the same bit, with Bide's turns beside it.
+inline constexpr std::uint32_t kChargeLock = kBideLock;
 // Leech Seed's mark and the seeder's battler in the bits below it (battle-moves.md, Leech Seed).
 inline constexpr std::uint32_t kSeeded = 0x4, kSeeder = 0x3;
 inline constexpr std::uint16_t kSeedShare = 8;

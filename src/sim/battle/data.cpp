@@ -45,10 +45,11 @@ Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 
 // The condition bits that take a battler's choice from it, and the effect of the move it must use
 // (battle-moves.md, Bide; Recharge).
-constexpr std::array<std::pair<std::uint32_t, Effect>, 4> kLocks{{{kBideTurns, Effect::Bide},
+constexpr std::array<std::pair<std::uint32_t, Effect>, 5> kLocks{{{kBideTurns, Effect::Bide},
                                                                   {kRecharging, Effect::Recharge},
                                                                   {kRollLock, Effect::Rollout},
-                                                                  {kUproarTurns, Effect::Uproar}}};
+                                                                  {kUproarTurns, Effect::Uproar},
+                                                                  {kChargeLock, Effect::Bounce}}};
 
 std::optional<std::uint8_t> lockedSlot(const Battler &b, const Data &data) {
 	for (const auto &[bits, effect] : kLocks) {
@@ -62,6 +63,11 @@ std::optional<std::uint8_t> lockedSlot(const Battler &b, const Data &data) {
 		}
 	}
 	return std::nullopt;
+}
+
+bool airborne(const Battler &b, const Data &data) {
+	const auto slot = lockedSlot(b, data);
+	return slot && (b.condition & kBideTurns) == 0 && data.moves[b.moves[*slot]].effect == Effect::Bounce;
 }
 
 bool statLowering(const Move &m) {
@@ -112,7 +118,8 @@ constexpr std::array kDamagingEffects{
     Effect::FakeOut,      Effect::RaiseAllChance, Effect::WakeUpSlap,   Effect::WeightPower, Effect::RaiseAttackChance, Effect::HighCritical,
     Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge, Effect::FreezeChance, Effect::Flail,
     Effect::Gust, Effect::Magnitude, Effect::Rage, Effect::HiddenPower, Effect::Selfdestruct, Effect::Rollout, Effect::SpitUp, Effect::Return, Effect::Frustration,
-    Effect::Payback, Effect::Assurance, Effect::BrickBreak, Effect::FuryCutter, Effect::BugBite, Effect::KnockOff,
+    Effect::Payback, Effect::Assurance, Effect::BrickBreak, Effect::Bounce, Effect::FuryCutter, Effect::BugBite,
+    Effect::KnockOff,
     Effect::Chatter, Effect::Uproar,
 };
 

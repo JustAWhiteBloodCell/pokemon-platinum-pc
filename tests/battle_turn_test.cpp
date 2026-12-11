@@ -164,6 +164,18 @@ void turns() {
 	PT_CHECK(step(roost, {}, d).has_value());
 	PT_CHECK(roost.battlers[0].hp > 1 && roost.battlers[0].types[1] == raw(Type::Flying) &&
 	         std::ranges::none_of(roost.roosted, [](const auto &kept) { return kept.has_value(); }));
+	// Bounce: up on the first turn, with no damage and its move locked; down on the second, with no PP spent
+	// (battle-moves.md, Bounce).
+	BattleState bounce = wild(3);
+	bounce.battlers[0].moves = {340, 0, 0, 0};
+	bounce.battlers[0].pp = {10, 0, 0, 0};
+	bounce.battlers[1].moves = {33, 0, 0, 0};  // Tackle: a status move at a battler in the air is refused
+	bounce.battlers[1].pp = {35, 0, 0, 0};
+	const std::uint16_t foeHp = bounce.battlers[1].hp;
+	PT_CHECK(step(bounce, {}, d).has_value());
+	PT_CHECK(bounce.battlers[1].hp == foeHp && airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
+	PT_CHECK(step(bounce, {}, d).has_value());
+	PT_CHECK(!airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
 	// A hit at a type it cannot touch plays, with no damage (battle.md, A type it cannot touch).
 	BattleState ghost = wild(3);
 	ghost.battlers[1].types = {raw(Type::Ghost), raw(Type::Ghost)};

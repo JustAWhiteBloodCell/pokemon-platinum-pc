@@ -59,6 +59,8 @@ inline Data data() {
 	d.moves[120] = mv(Effect::Foresight, 2, 0, 0, 0);             // not the ROM's number: Foresight
 	d.moves[121] = mv(Effect::MeanLook, 2, 0, 0, 0);              // not the ROM's number: Mean Look
 	d.moves[165] = mv(49, 0, 50, 0, 0);  // Struggle: power 50, no accuracy; its own effect is not read
+	d.moves[340] = mv(Effect::Bounce, 0, 85, 2, 85);
+	d.moves[340].effectChance = 30;
 	d.moves[355] = mv(Effect::Roost, 2, 0, 2, 0);
 	d.moves[355].target = raw(Target::User);
 	d.moves[372] = mv(Effect::Assurance, 1, 50, 17, 100);
