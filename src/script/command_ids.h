@@ -58,6 +58,7 @@ enum class Command : std::uint16_t {
 	AddListOption = 70,
 	ShowList = 71,
 	PlaySound = 73,
+	StopSound = 74,
 	WaitSound = 75,
 	PlayCry = 76,
 	WaitCry = 77,

@@ -725,6 +725,8 @@ struct ScriptState {
 	std::vector<Context> contexts;
 	// Sounds the scripts asked for (command 73), in order, until whoever plays them takes them.
 	std::vector<std::uint16_t> sounds;
+	// Sounds the scripts asked to stop (command 74), in order, until whoever plays them takes them (O149).
+	std::vector<std::uint16_t> soundsStopped;
 	// Cries the scripts asked for (command 76), by species, until whoever plays them takes them.
 	std::vector<std::uint16_t> cries;
 	// Asked by 824: person 0xF is lifted to a height set by their tile x; the field makes it and clears this.

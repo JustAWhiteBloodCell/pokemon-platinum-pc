@@ -42,6 +42,26 @@ Result<Flow> onPlaySound(Machine &m) {
 	return Flow::Continue;
 }
 
+// 74 (game-scripts.md, Command 74): a sound (a value) to stop, asked of whoever plays it; its player is quiet from now
+// when the sound's player is known. The script goes on at once.
+Result<Flow> onStopSound(Machine &m) {
+	auto n = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	m.state().soundsStopped.push_back(*n);
+	if (m.input().soundOf) {
+		auto length = m.input().soundOf(*n);
+		if (!length) {
+			return fail(length.error().message);
+		}
+		if (*length && (*length)->player < kSoundPlayers) {
+			m.state().playing[(*length)->player] = 0;
+		}
+	}
+	return Flow::Continue;
+}
+
 // 75 waits on the player its sound plays on, whatever that player plays (game-scripts.md, Commands 75, 78 and 79).
 Result<Flow> onWaitSound(Machine &m) {
 	auto operand = m.u16();
@@ -265,6 +285,7 @@ void addSoundCommands(Commands &c) {
 	c.set(Command::Bike, onBike);
 	c.set(Command::OnBicycle, given(Command::OnBicycle, onBicycleAnswer));
 	c.set(Command::PlaySound, onPlaySound);
+	c.set(Command::StopSound, onStopSound);
 	c.set(Command::WaitSound, onWaitSound);
 	c.set(Command::FadeMusic, onFadeMusic);
 	c.set(Command::UnfadeMusic, onUnfadeMusic);
