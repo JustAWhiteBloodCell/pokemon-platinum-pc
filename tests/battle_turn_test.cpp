@@ -164,6 +164,16 @@ void turns() {
 	PT_CHECK(step(roost, {}, d).has_value());
 	PT_CHECK(roost.battlers[0].hp > 1 && roost.battlers[0].types[1] == raw(Type::Flying) &&
 	         std::ranges::none_of(roost.roosted, [](const auto &kept) { return kept.has_value(); }));
+	// A hit at a type it cannot touch plays, with no damage (battle.md, A type it cannot touch).
+	BattleState ghost = wild(3);
+	ghost.battlers[1].types = {raw(Type::Ghost), raw(Type::Ghost)};
+	const std::uint16_t ghostHp = ghost.battlers[1].hp;
+	auto spooked = step(ghost, {}, d);
+	PT_CHECK(spooked.has_value() && ghost.battlers[1].hp == ghostHp);
+	if (spooked) {
+		const auto mine = std::ranges::find_if(spooked->actions, [](const Action &a) { return a.battler == 0; });
+		PT_CHECK(mine != spooked->actions.end() && mine->damage == 0);
+	}
 }
 
 // Running (battle.md, Running): faster or Run Away gets away with no draw; slower, the sixth draw of the turn (after

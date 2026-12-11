@@ -531,7 +531,7 @@ With Flying kept, 78 of 89; with Flying alone left Normal, 104 of 112; with a th
 **When Flying comes back** is not measured apart: the engine gives it back as the step ends, or as the battler
 is switched out. The explainer's reading has it cleared at the next turn's start (`guess`); nothing at a
 turn's end in a single battle reads a type that Roost changes. Roost at full HP leaves Flying, so a recorded
-Earthquake then meets the older refusal of a move at a type it cannot touch (5 turns). Not measured, refused:
+Earthquake then does nothing (battle.md, A type it cannot touch): 138 of 138 turns the same. Not measured, refused:
 Roost in a double battle, and the AI's flag 0x04 rules (`likely` from the explainer: draws at 70% HP and
 above).
 
@@ -693,8 +693,9 @@ a foe that may have Levitate.
 too, with the double battle's 3/4 at each hit while at least 2 battlers other than the defender stand (see
 Discharge). Its draws per target are the usual ones: accuracy, critical hit, random factor. It doubles its power at a
 battler underground from Dig (the defender's +0x80 bit 0x80), which the engine never holds: that bit is refused as a
-battler's state. Levitate's hold against Ground moves is not played: a Ground move beside a battler with Levitate is
-refused, as is one beside a Flying or Levitate battler under Gravity (`~/pt-explainer/out/effect-147.txt`).
+battler's state. Levitate's hold against Ground moves is played in a single battle (battle.md, A type it cannot
+touch); in a double battle a Ground move beside a battler with Levitate is refused, as is one beside a Flying or
+Levitate battler under Gravity (`~/pt-explainer/out/effect-147.txt`).
 
 The AI:
 - flag 0 has no entry for 147, only the start every damaging move gets (the absorb and sound loads);

@@ -765,15 +765,6 @@ std::unexpected<Error> untouchable(const Context &c, std::uint8_t target) {
 	                        target));
 }
 
-// The damaging effects with no chance after the hit.
-constexpr std::array kNoChance{Effect::PlainDamage, Effect::PriorityDamage,   Effect::NeverMiss, Effect::Drain,
-                               Effect::Recoil,      Effect::RecoilThird,      Effect::LowerOwnDefences,
-                               Effect::Pursuit,     Effect::GyroBall,   Effect::VitalThrow, Effect::BrickBreak};
-
-bool hasChance(Effect e) {
-	return std::ranges::find(kNoChance, e) == kNoChance.end();
-}
-
 using AfterHit = Result<void> (*)(Context &, std::uint8_t target, Action &);
 
 // Drain: the user gains half the HP the target lost (battle.md, Drain).
@@ -942,6 +933,12 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	return {};
 }
 
+// A move its target takes nothing from: of a type it cannot touch, or a Ground move at a battler with Levitate
+// (battle.md, A type it cannot touch).
+bool unhurt(const Move &m, const Battler &target, const formats::move::TypeTable &types) {
+	return untouched(m, target, types) || (m.type == Type::Ground && target.ability == Ability::Levitate);
+}
+
 // The screen a move meets at `target`: its side's Reflect for a physical move, Light Screen for a special one.
 Screened screenedAt(const BattleState &s, std::uint8_t target, const Move &m) {
 	if (m.kind == MoveKind::Status) {
@@ -963,7 +960,7 @@ Result<void> crashed(Context &c, std::uint8_t target, Action &a, std::uint8_t ra
 		return fail("battle: Jump Kick's crash at a side with a screen is not measured");
 	}
 	const std::uint16_t most = foe.maxHp / kCrashShare;
-	if (untouched(c.move, foe, c.data.types)) {
+	if (unhurt(c.move, foe, c.data.types)) {
 		a.recoiled = most;
 	} else {
 		auto d = damage(self, foe, c.move, c.data.types, a.critical, random);
@@ -1166,13 +1163,13 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		}
 		breakScreens(c, target, a);
 	}
-	if (a.hit && untouched(m, foe, c.data.types) && m.effect == Effect::CrashOnMiss) {
+	if (a.hit && unhurt(m, foe, c.data.types) && m.effect == Effect::CrashOnMiss) {
 		return crashed(c, target, a, random);
 	}
-	if (a.hit && untouched(m, foe, c.data.types)) {
+	if (a.hit && unhurt(m, foe, c.data.types)) {
 		// Magnet Rise's immunity is measured with a chance and in a double battle (battle-moves.md, Magnet
 		// Rise).
-		if (!lifted(m, foe) && (s.count == 4 || hasChance(static_cast<Effect>(m.effect)))) {
+		if (!lifted(m, foe) && s.count == 4) {
 			return untouchable(c, target);
 		}
 		c.turn.actions.push_back(a);
@@ -1326,7 +1323,7 @@ Result<void> playMultiHit(Context &c) {
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
 	Action a = actionOf(c, target);
-	if (untouched(c.move, foe, c.data.types)) {
+	if (unhurt(c.move, foe, c.data.types)) {
 		return untouchable(c, target);
 	}
 	const std::uint32_t count = strikes(c);
@@ -1394,7 +1391,7 @@ Result<void> playFixed(Context &c) {
 		return std::unexpected(hit.error());
 	}
 	a.hit = *hit;
-	if (untouched(c.move, foe, c.data.types)) {
+	if (unhurt(c.move, foe, c.data.types)) {
 		if (s.count == 4) {
 			return untouchable(c, target);
 		}
@@ -3178,7 +3175,7 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	const std::array<std::uint8_t, 4> order{0, 1, 2, 3};
 	Context c{.state = state, .who = who, .choice = {.slot = slot, .target = target}, .move = m, .data = data,
 	          .speedOrder = order, .turn = turn, .biding = false, .id = id};
-	if (untouched(m, foe, data.types)) {
+	if (unhurt(m, foe, data.types)) {
 		return untouchable(c, target);
 	}
 	Action a = actionOf(c, target);
@@ -3228,10 +3225,12 @@ std::uint16_t heldHeal(Battler &b, const Data &data) {
 	return gained;
 }
 
-// Levitate's hold against Ground moves is not played: a Ground move that can reach a battler with it is refused
-// (battle-moves.md, Earthquake).
+// Levitate's hold against Ground moves is played in a single battle, as a type that cannot be touched
+// (battle.md, A type it cannot touch); in a double battle, or against Mold Breaker, a Ground move that can
+// reach a battler with it is refused (battle-moves.md, Earthquake).
 Result<void> levitating(const BattleState &state, std::uint8_t who, const Move &m) {
-	if (m.type != Type::Ground || m.kind == MoveKind::Status) {
+	if (m.type != Type::Ground || m.kind == MoveKind::Status ||
+	    (state.count < kDoubleCount && state.battlers[who].ability != Ability::MoldBreaker)) {
 		return {};
 	}
 	for (std::uint8_t b = 0; b < state.count; ++b) {

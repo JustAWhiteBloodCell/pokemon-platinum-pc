@@ -285,6 +285,18 @@ CASES.update({
 	                               (1, MAX_HP): u16(200), (0, 0x0C): u16(115), (0, 0x2C): bytes([20])},
 	                              player_hp=(200, 200), flags=0x07)
 	   for k in range(6)},
+	# Moves at a type they cannot touch, in a wild battle: the Starly's Earthquake (89) and Mud-Slap (189) at a
+	# Flying player and at a player with Levitate (26), its Lick (122) at a Normal player, its Thunder Shock (84)
+	# at a Ground player, and the player's Tackle at a Ghost Starly (battle.md, A type it cannot touch).
+	**{f"immune-{name}{k}": Case(WILD, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                             {**LONG, **extra, (1, 0x2C): bytes([20, 20])})
+	   for name, base, extra in (
+	       ("quake", 0x64A00000, {(0, TYPES): bytes([2, 2]), (1, 0x0C): u16(89) + u16(189)}),
+	       ("levitate", 0x64B00000, {(0, ABILITY): bytes([26]), (1, 0x0C): u16(89) + u16(189)}),
+	       ("lick", 0x64C00000, {(0, TYPES): bytes([0, 0]), (1, 0x0C): u16(122) + u16(122)}),
+	       ("shock", 0x64D00000, {(0, TYPES): bytes([4, 4]), (1, 0x0C): u16(84) + u16(84)}),
+	       ("tackle", 0x64E00000, {(1, TYPES): bytes([7, 7]), (1, 0x0C): u16(33) + u16(45)}))
+	   for k in range(6)},
 	# Roost (355, effect 214): the player's, at 100 of 200 HP, Flying alone or Fire and Flying, against the wild
 	# Starly's Earthquake (89), which a Flying type takes nothing from, and Lick (122), a Ghost move a Normal type
 	# takes nothing from; the player moves first. The trainer's Roost at 100 of 200 HP beside Tackle, under flags

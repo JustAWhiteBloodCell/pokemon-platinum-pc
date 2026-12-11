@@ -397,7 +397,7 @@ full-paralysis draw made for the flinched, tfang has 136 of 138.
 
 **Not measured, refused by the engine:** Inner Focus (39) and Shield Dust (19) on the target, Serene Grace (32) on the
 user, a flinch on a battler asleep or confused (which check comes first is not measured), and an effect-31 move on a
-target its type cannot touch.
+target its type cannot touch in a double battle (played in a single battle: A type it cannot touch).
 
 **Stomp** (effect 150) plays as effect 31 with Stomp's chance of 30, and its doubled power against a target that used
 Minimize (the target's word +0x80 bit 0x100, as the explainer reads it) cannot come up: the engine plays no Minimize.
@@ -1195,6 +1195,19 @@ When the player's last Pokémon able to fight faints, the battle is lost (`confi
 
 What the battle's last screens draw, and the money message's text, are not followed here.
 
+## A type it cannot touch
+
+**In a single battle**, a damaging move played as one hit, at a target of a type it cannot touch, makes its
+usual draws, the critical hit, the random factor and the accuracy test, and then does nothing: no damage, no
+added chance and so no draw for one, no pass. A Ground move at a battler with Levitate plays the same way.
+`confirmed`: `battle_turns.py`'s immune cases, the wild Starly's Earthquake and Mud-Slap at a Flying player
+and at a player with Levitate, its Lick at a Normal player, its Thunder Shock at a Ground player, and the
+player's Tackle at a Ghost Starly: 27 cases, 162 of 162 turns the same. With Levitate not holding, 132 of 137;
+with no draws at such a target, 0 of 27.
+
+**Not measured, refused by the engine:** the same in a double battle; Levitate against a user with Mold
+Breaker; multi-strike moves and the other handlers that refuse such a target on their own.
+
 ## The engine's turn
 
 **Where it stands.** Single battles play catching, items, held berries and 327 of 470 moves as the game does
@@ -1211,8 +1224,8 @@ them). The records are built to avoid refusals, so the counts say little of what
 | a combined accuracy stage below 0 | 6 | played, held at 0 (Accuracy and evasion) |
 | a crash that knocks its user out | 4 | played (battle-moves.md, Jump Kick) |
 | a faint from poison or a burn | 7 | played (Burn and poison) |
-
 | a move with no PP left (Struggle; a trainer's slot without PP) | 0 | played (battle-moves.md, Struggle) |
+| a hit at a type it cannot touch, or a Ground move at Levitate | 5 | played (A type it cannot touch) |
 
 After these, no record meets a refusal. The refusals play has still to meet are not counted here.
 
