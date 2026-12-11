@@ -2028,16 +2028,21 @@ Weather Ball and Solar Beam, which the engine does not play.
 sends the target out for another member of its trainer's party (`~/pt-explainer/out/effects-28-127-181-9.txt`,
 part 1). After the accuracy draw, in order:
 - at a target with Suction Cups (21) or Ingrain (move-effect bit 0x400) it fails, with no draw;
-- in a wild battle, the level test below and then the battle ends: nothing comes in (`likely`);
+- in a wild battle, the level test below and then the battle ends: nothing comes in, and nothing draws after
+  it, neither the pass nor the turn's end (`confirmed` for the player's Roar in a single battle);
 - in a trainer battle it fails unless the target's trainer has more members able to fight than places out: in
   a double both places count, so the move fails with one reserve and a fainted partner. Then the level test,
-  and the member that comes in is drawn: r % party count, drawn again until it lands on one able to fight that
-  is not out. The trainer and the player are not asked (`likely`);
+  and the member that comes in is drawn: r % party count, fainted members counted, drawn again until it lands
+  on one able to fight that is not out. No one is asked. The newcomer comes in as on the trainer's own
+  switch-out, then its ability pass and the pass at the end; in a single battle no sort (`confirmed` for the
+  player's Roar at a single battle's trainer);
 - the level test: no draw when the user's level is at least the target's; else one draw, passing when ((r &
-  0xFF) x (the two levels' sum)) >> 8, plus 1, is greater than the target's level / 4 (`likely`).
+  0xFF) x (the two levels' sum)) >> 8, plus 1, is greater than the target's level / 4 (`confirmed`).
 
-A failure has the pass at the end only. The engine plays the failure; it refuses the switch the move forces,
-the wild battle it ends, a multi battle's split parties and a target with Soundproof.
+A failure has the pass at the end only. The engine plays the failure, the player's Roar at a single battle's
+trainer and at a wild Pokémon. It refuses the switch at the player's side and in a double battle, a wild
+Pokémon's Roar, a wild double battle, a multi battle's split parties, a target with Soundproof, Stealth Rock
+on the target's side, and a Roar before its target moved in the turn.
 
 The AI (`likely` where marked):
 - flag 0: -10 with no member on the target's side to come in, or at Suction Cups; Roar's -10 at Soundproof is
@@ -2053,13 +2058,20 @@ against Tackle and Growl or Leer; and Magnemite's Roar beside Growl, with Ralts 
 flag 0's -10, 89. The 6 roar-three cases, with the player's third member as a reserve, are refused at every
 turn.
 
-**Not measured:** the switch, the level test and the pick; a wild battle's end; Suction Cups, Ingrain and
-Soundproof; flag 2; the AI's terms at a side with a reserve.
+`confirmed` in single battles: `battle_turns.py`'s roar cases, the player at 200 HP with Roar or Whirlwind
+against trainer 368's lead with two reserves (roar-trainer, roar-whirl, and roar-low with the player at level
+2, below the trainer's), and against the wild Starly (roar-wild, and roar-wildlow with the player at level 1
+and the Starly at 60). 30 cases, 99 of 99 turns the same, with 56 switches and 10 ends. Changed each in turn:
+with no level test at the trainer, 58 of 63 the same; passing at reach equal to a quarter, 82 of 83; picking %
+(party size + 1), 4 of 18; without the newcomer's ability pass, or without the pass at the end, 0 of 14; with
+no level test at the wild Starly, 4 of 10.
 
-Roar and Whirlwind are not counted among the moves the engine plays: only their failures are. The switch they
-force needs the player's party in the battle state and a switch partway through a turn (the newcomer's sorts
-and passes), which Baton Pass needs too. The roar-three cases record it: the accuracy draw, one pick draw at
-equal levels, then the switch-in's passes and sorts.
+**Not measured:** the switch at the player's side and in a double battle; a wild Pokémon's Roar; Suction Cups,
+Ingrain and Soundproof; flag 2; the AI's terms at a side with a reserve.
+
+Roar and Whirlwind are not counted: their use at the player is refused, as the switch there needs the player's
+party in the battle state, which Baton Pass needs too. The roar-three cases record the double's switch: the
+accuracy draw, one pick draw at equal levels, then the switch-in's passes and sorts.
 
 ## Stealth Rock
 

@@ -503,6 +503,10 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			state.lastMove = turn.actions.back().move;  // missed or not
 			state.lastMoveUnknown = false;
 		}
+		if (state.ran) {
+			state.turns += 1;  // a move ended the battle: no more draws (battle.md, Roar and Whirlwind)
+			return {};
+		}
 		if (faintEnds(state)) {
 			if (i == 0) {
 				state.rng.next();  // the fainted side's action, not made
@@ -689,7 +693,7 @@ namespace {
 // The trainer's switch out): the turn's opening draws, the newcomer's ability pass, the player's move, the closing pair.
 Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t playerSlot, const Data &data, Turn turn) {
 	BattleState next = state;
-	const Battler newcomer = next.reserve[index];
+	const Battler &newcomer = next.reserve[index];
 	if (next.rocks[1]) {
 		return fail("battle: the trainer's switch out onto Stealth Rock is not measured");
 	}
@@ -698,33 +702,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	}
 	opening(next);
 	const std::uint8_t member = next.reserveMember[index];
-	// The one going out keeps its HP and PP and takes its place again among the reserves, in party order.
-	next.reserve[index] = next.battlers[1];
-	next.reserve[index].stages.fill(kNeutralStage);
-	next.reserve[index].condition = 0;
-	next.reserve[index].status &= ~kToxicCounter;  // battle.md, Toxic
-	next.reserve[index].moveEffects = 0;
-	next.reserve[index].counters = 0;
-	next.reserveMember[index] = next.enemyMember;
-	for (std::size_t i = index; i + 1 < next.reserves && next.reserveMember[i] > next.reserveMember[i + 1]; ++i) {
-		std::swap(next.reserve[i], next.reserve[i + 1]);
-		std::swap(next.reserveMember[i], next.reserveMember[i + 1]);
-	}
-	for (std::size_t i = index; i > 0 && next.reserveMember[i - 1] > next.reserveMember[i]; --i) {
-		std::swap(next.reserve[i], next.reserve[i - 1]);
-		std::swap(next.reserveMember[i], next.reserveMember[i - 1]);
-	}
-	next.battlers[1] = newcomer;
-	next.battlers[1].stages.fill(kNeutralStage);
-	unlock(next, 1);
-	next.battlers[1].condition = 0;
-	next.battlers[1].moveEffects = 0;
-	next.battlers[1].counters = 0;
-	let(next, 1);
-	next.trapper[1] = kNoBattler;
-	next.enemyMember = member;
-	next.lastMove = 0;
-	next.lastMoveUnknown = false;
+	swapEnemy(next, index);
 	next.rng.next();  // the newcomer's ability pass
 	next.rng.next();
 	if (auto r = alone(next, 0, playerSlot, data, turn); !r) {

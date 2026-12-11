@@ -97,6 +97,7 @@ struct BattleState {
 	std::array<Battler, 5> reserve{};
 	std::array<std::uint8_t, 5> reserveMember{};  // each one's place in the trainer's party
 	std::uint8_t enemyMember = 0;                 // the place of the one out
+	std::uint8_t enemyParty = 0;                  // the trainer's party size, fainted members too; Roar's pick
 	// The player's last move used on the enemy, hit or missed, 0 after a new enemy comes in; unknown after the
 	// player's switch, where what the game keeps is not measured.
 	std::uint16_t lastMove = 0;
@@ -268,6 +269,7 @@ struct Turn {
 	std::vector<MemberGain> gains{};
 	std::uint32_t moneyLost = 0;  // set by sim::wild when the player loses (battle.md, Losing)
 	std::optional<std::uint8_t> enemySwitched{};  // the trainer's member it switched to, by party place
+	std::optional<std::uint8_t> forcedIn{};  // the trainer's member Roar forced in, by party place
 	std::uint32_t prize = 0;      // set by sim::wild when the player beats a trainer (battle.md, Prize money)
 	// A ball thrown: its item, and the shakes that passed, 0-4; four, or a Master Ball, catch.
 	struct Throw {

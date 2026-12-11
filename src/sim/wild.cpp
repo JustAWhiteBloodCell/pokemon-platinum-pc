@@ -16,6 +16,7 @@ std::unexpected<Error> fail(std::string message) {
 // The trainer's members behind the first, in party order: they wait in the battle as reserves.
 void setReserves(battle::BattleState &b, std::span<const battle::Battler> party) {
 	b.reserves = 0;
+	b.enemyParty = static_cast<std::uint8_t>(party.size());
 	for (std::size_t m = 1; m < party.size() && b.reserves < b.reserve.size(); ++m) {
 		b.reserveMember[b.reserves] = static_cast<std::uint8_t>(m);
 		b.reserve[b.reserves++] = party[m];
@@ -807,8 +808,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			next.field.next();
 		}
 	}
-	if (turn->enemySwitched) {
-		next.enemyMember = *turn->enemySwitched;
+	// The trainer's own switch, or one Roar forced (battle.md, Roar and Whirlwind): a new foe to see and to share.
+	if (const auto in = turn->enemySwitched ? turn->enemySwitched : turn->forcedIn; in) {
+		next.enemyMember = *in;
 		markDex(next.dexSeen, b.battlers[1].species);
 		next.participants = static_cast<std::uint8_t>(1u << next.fighting);
 	}

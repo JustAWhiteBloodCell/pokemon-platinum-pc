@@ -428,6 +428,7 @@ void gamesTurns() {
 		if (r.action == "enemy" && r.member && reserves.empty())
 			reserves.push_back(*r.member);
 		s.reserves = static_cast<std::uint8_t>(reserves.size());
+		s.enemyParty = static_cast<std::uint8_t>(1 + reserves.size());
 		for (std::size_t i = 0; i < reserves.size(); ++i) {
 			s.reserve[i] = reserves[i];
 			s.reserveMember[i] = static_cast<std::uint8_t>(i + 1);

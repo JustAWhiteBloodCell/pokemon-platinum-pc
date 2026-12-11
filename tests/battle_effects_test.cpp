@@ -869,6 +869,33 @@ void minimize() {
 	PT_CHECK(t && s.battlers[0].stages[Evasion] == kMaxStage && (s.battlers[0].moveEffects & kMinimized) != 0);
 }
 
+// Roar (battle.md, Roar and Whirlwind) in a single battle: at a wild Pokémon it ends the battle as a run; at a
+// trainer's it brings in the reserve, the one that went out among the reserves again.
+void roar() {
+	Data d = data();
+	constexpr std::uint16_t kRoarMove = 136;  // not the ROM's number
+	d.moves[kRoarMove] = mv(Effect::Roar, 2, 0, 0, 100, -6);
+	BattleState s = wild(30);
+	s.battlers[0].moves = {kRoarMove, 0, 0, 0};
+	s.battlers[0].pp = {20, 0, 0, 0};
+	BattleState trainer = s;
+	auto t = step(s, {.enemySlot = 1}, d);
+	PT_CHECK(t && s.over && s.ran);
+	trainer.kind = Kind::Trainer;
+	const Battler lead = trainer.battlers[1];
+	trainer.reserve[0] = lead;
+	trainer.reserve[0].species = 16;
+	trainer.reserveMember[0] = 1;
+	trainer.reserves = 1;
+	trainer.enemyParty = 2;
+	t = step(trainer, {.enemySlot = 1}, d);
+	PT_CHECK(t && t->forcedIn == 1 && trainer.battlers[1].species == 16 && trainer.enemyMember == 1);
+	PT_CHECK(trainer.reserves == 1 && trainer.reserve[0].species == lead.species && trainer.reserveMember[0] == 0);
+	BattleState rocky = trainer;
+	rocky.rocks[1] = true;
+	PT_CHECK(!step(rocky, {.enemySlot = 1}, d));
+}
+
 // Wake-Up Slap (battle.md, Wake-Up Slap): double power at a sleeping target, which it wakes if it stands.
 void wakeUpSlap() {
 	Data d = data();
@@ -984,6 +1011,7 @@ void wrapAndBind() {
 
 int main() {
 	paralysis();
+	roar();
 	confusion();
 	drainHeal();
 	sleepAndWave();

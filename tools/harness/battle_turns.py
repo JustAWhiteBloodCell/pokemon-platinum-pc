@@ -583,6 +583,30 @@ CASES.update({
 	                              {**FOUR, **LONG, **player_move(MIRROR_MOVE, 20)}) for k in range(4)},
 })
 
+# Roar (46) and Whirlwind (18), effect 28, by the player at the trainer's Pokemon in a single battle, the trainer
+# with two reserves (Pidgey with Tackle, Rattata with Tackle): each use that hits forces a switch, the newcomer
+# picked by draws over the party. With the player at level 2, below the trainer's, a level draw comes first.
+# At the wild Starly the battle ends; with the player at level 1 and the Starly at 60, the level draw fails often.
+# Only the player's HP is raised: a battler's edit would not reach its party entry, which a switch reads back.
+ROAR, WHIRLWIND = 46, 18
+PHAZED = ((16, (33,)), (19, (33,)))
+PLAYER_LONG = {(0, f): u16(200) for f in (HP, MAX_HP)}
+CASES.update({
+	**{f"roar-trainer{k}": Case(TRAINER, (0x2F000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                            {**PLAYER_LONG, **player_move(ROAR, 20)}, switch="enemy", reserves=PHAZED) for k in range(6)},
+	**{f"roar-whirl{k}": Case(TRAINER, (0x30000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                          {**PLAYER_LONG, **player_move(WHIRLWIND, 20)}, switch="enemy", reserves=PHAZED)
+	   for k in range(4)},
+	**{f"roar-wild{k}": Case(WILD, (0x32000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
+	                         {**PLAYER_LONG, **player_move(ROAR, 20)}) for k in range(4)},
+	**{f"roar-wildlow{k}": Case(WILD, (0x33000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                            {**PLAYER_LONG, **player_move(WHIRLWIND, 20), (0, LEVEL): bytes([1]),
+	                             (1, LEVEL): bytes([60])}) for k in range(6)},
+	**{f"roar-low{k}": Case(TRAINER, (0x31000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                        {**PLAYER_LONG, **player_move(ROAR, 20), (0, LEVEL): bytes([2])}, switch="enemy",
+	                        reserves=PHAZED) for k in range(6)},
+})
+
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236
@@ -811,6 +835,12 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				ended = n.frame
 			if case.switch == "turn1" and not switched and state["in_choice"]:
 				break
+		if (not case.run and state["first"] is not None and hp(0) > 0 and hp(1) > 0
+		        and n.frame - state["drawn"] >= 1800):
+			# A move ended the battle with no faint (Roar at a wild Pokemon): nothing draws again; it is
+			# recorded as a run's end (battle.md, Roar and Whirlwind).
+			turns.append(f"turn {state['rng']:08x} 2 {state['lines']}")
+			break
 		if case.run and state["first"] is None and n.frame - state["drawn"] >= 900:   # nothing draws again
 			# Away (2), or held by Mean Look (-1): the game says it cannot escape and asks again, the enemy's choice
 			# already drawn and no turn played (battle.md, Mean Look).

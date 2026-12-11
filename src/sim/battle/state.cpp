@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 44;
+constexpr std::uint32_t kVersion = 45;
 
 }  // namespace
 
@@ -64,7 +64,7 @@ namespace {
 constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
-                              1 + 2 + 1 + 1 + 1 + 4 * 2;
+                              1 + 2 + 1 + 1 + 1 + 4 * 2 + 1;
 
 }  // namespace
 
@@ -187,6 +187,7 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 		put(out, s.reserveMember[i], 1);
 	}
 	put(out, s.enemyMember, 1);
+	put(out, s.enemyParty, 1);
 	put(out, s.lastMove, 2);
 	put(out, s.lastMoveUnknown ? 1 : 0, 1);
 	put(out, s.playerReserves, 1);
@@ -305,6 +306,7 @@ Result<void> loadSingle(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		s.reserveMember[i] = static_cast<std::uint8_t>(get(bytes, at, 1));
 	}
 	s.enemyMember = static_cast<std::uint8_t>(get(bytes, at, 1));
+	s.enemyParty = static_cast<std::uint8_t>(get(bytes, at, 1));
 	s.lastMove = static_cast<std::uint16_t>(get(bytes, at, 2));
 	unknown = static_cast<std::uint32_t>(get(bytes, at, 1));
 	if (s.reserves > s.reserve.size()) {
