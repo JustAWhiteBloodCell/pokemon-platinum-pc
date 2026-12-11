@@ -93,6 +93,7 @@ enum class BattleMenu : std::uint8_t { None, Commands, Moves, Members, Pockets, 
 struct FighterLooks {
 	std::array<std::uint8_t, 4> moveTypes{};
 	std::array<std::uint8_t, 4> maxPp{};
+	std::array<bool, 4> batonPass{};  // the move's effect is Baton Pass's: the members open to pick who comes in
 	std::optional<bool> female;
 	std::optional<formats::ExperienceTable> growth;
 	bool traded = false;  // its original trainer is not the player: the boosted experience line
@@ -115,6 +116,8 @@ struct BattleScreen {
 	std::vector<sim::battle::Battler> party;
 	std::uint8_t fighting = 0;
 	bool mustSwitch = false;                   // the fighter fainted: the members, with no way back, until one is sent
+	// Baton Pass's move slot while the members are open to pick who it passes to (battle-moves.md, Baton Pass).
+	std::optional<std::uint8_t> passing;
 	std::optional<sim::battle::Battler> coming;  // the member a SendIn beat brings out, and how it looks
 	FighterLooks comingLooks;
 	bool notice = false;                       // the box says a command is not there yet
@@ -123,6 +126,7 @@ struct BattleScreen {
 	// From the ROM's data: the player's moves' types and full PP, each side's gender (none: genderless).
 	std::array<std::uint8_t, 4> moveTypes{};
 	std::array<std::uint8_t, 4> maxPp{};
+	std::array<bool, 4> batonPass{};
 	std::array<std::optional<bool>, 2> female{};
 	// The player's: the experience drawn, and the totals of its growth rate by level (none: no EXP bar).
 	std::uint32_t exp = 0;

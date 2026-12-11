@@ -1,6 +1,7 @@
 #include "apps/battle_screen.h"
 
 #include <algorithm>
+#include <ranges>
 #include <string>
 #include <span>
 #include <string_view>
@@ -266,6 +267,7 @@ FighterLooks fighterLooks(const Battler &battler, const sim::battle::Data &data,
 		if (move != 0 && move < data.moves.size()) {
 			looks.moveTypes[k] = data.moves[move].type;
 			looks.maxPp[k] = data.moves[move].pp;
+			looks.batonPass[k] = data.moves[move].effect == static_cast<std::uint16_t>(sim::battle::Effect::BatonPass);
 		}
 	}
 	looks.female = isFemale(battler, data);
@@ -280,6 +282,7 @@ FighterLooks fighterLooks(const Battler &battler, const sim::battle::Data &data,
 void BattleScreen::look(const FighterLooks &looks) {
 	moveTypes = looks.moveTypes;
 	maxPp = looks.maxPp;
+	batonPass = looks.batonPass;
 	female[0] = looks.female;
 	growth = looks.growth;
 	exp = shown.battlers[0].experience;
@@ -378,10 +381,14 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 				screen.answered = cursor;
 				return std::nullopt;
 			}
+			if (const auto slot = std::exchange(screen.passing, std::nullopt)) {
+				return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Move, .slot = *slot, .passTo = cursor};
+			}
 			return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Switch, .member = cursor};
 		}
 		if (input::has(pressed, Action::Cancel) && !screen.mustSwitch) {
-			screen.menu = screen.asking ? BattleMenu::Question : BattleMenu::Commands;
+			screen.menu = screen.asking ? BattleMenu::Question : screen.passing ? BattleMenu::Moves : BattleMenu::Commands;
+			screen.passing.reset();
 		}
 		return std::nullopt;
 	}
@@ -438,6 +445,16 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 			} else {
 				const Battler &self = screen.shown.battlers[0];
 				if (self.moves[screen.move] != 0 && self.pp[screen.move] > 0) {
+					// Baton Pass with a member able to come in: the members open to pick it first.
+					const auto benched = [&](std::size_t k) { return k != screen.fighting && screen.party[k].hp > 0; };
+					const std::size_t count = std::min<std::size_t>(screen.party.size(), 6);
+					if (screen.batonPass[screen.move & 3] &&
+						std::ranges::any_of(std::views::iota(std::size_t{0}, count), benched)) {
+						screen.menu = BattleMenu::Members;
+						screen.member = screen.fighting;
+						screen.passing = screen.move;
+						return std::nullopt;
+					}
 					screen.menu = BattleMenu::None;
 					return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Move, .slot = screen.move};
 				}
@@ -1574,6 +1591,11 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 		playTurn(*screen_, *turn, game.battle(), game.battle() ? std::nullopt : game.wild().last, data_, text_, pacing_,
 				 &moveSounds_);
+		// Baton Pass or Roar brought the player's member in: its moves are the menu's (its coming in is not drawn, O164).
+		if (turn->playerForcedIn && game.battle()) {
+			const Battler &in = game.battle()->battlers[0];
+			screen_->look(fighterLooks(in, data_, in.trainerId != game.wild().trainerId));
+		}
 		screen_->mustSwitch = sim::wild::waiting(game.wild());
 		if (game.wild().switchOffered) {
 			askSwitch(*screen_, game.wild().trainer, data_, text_, pacing_);

@@ -144,6 +144,14 @@ its other way, fleeing; which of the five call-back lines (984-988) the game pic
 the lines of the experience the other members that took part get (`Turn::gains`), which the battle gives them all the
 same.
 
+**Baton Pass** ([battle-moves.md](../re/battle-moves.md), Baton Pass). The battle needs the member to pass to with the
+move (`wild::Choice::passTo`), where the DS asks after the move. So choosing a move whose effect is Baton Pass's
+(`FighterLooks::batonPass`), while a member who can fight is not out, opens the members first; the one confirmed is
+the move's `passTo`, and Cancel goes back to the moves. With no one to pass to the move is chosen at once, and fails in
+the battle. The member who comes in takes the moves' menu; its coming in is not drawn (O164), nor is one Roar or
+Whirlwind forces in. `battle_screen_test` (`batonPassPicks`) checks the menu on synthetic data; the pass in a battle
+is `battle_effects_test`'s.
+
 **Battle scene** (options word bit 7, [options.md](../re/options.md)). With the scene OFF, a move's line stays 51
 frames after its letters, not 125: the game plays no animation. `tools/harness/view_battle_scene.py` (trainer 195,
 the player's Tackle, the generator pinned) logs the frames: with the scene ON, the foe's HP drops 212 frames after the

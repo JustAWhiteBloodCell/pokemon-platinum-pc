@@ -401,6 +401,44 @@ void throwing() {
 	PT_CHECK(caught.lines == (std::vector<std::uint16_t>{857, 867}));
 }
 
+// Baton Pass (battle-moves.md, Baton Pass): with a member able to come in, the move opens the members, and the one
+// picked is the move's passTo; B goes back to the moves. With none able, the move is chosen at once.
+void batonPassPicks() {
+	const apps::Pacing pacing;
+	const auto start = battle(sim::battle::Kind::Trainer);
+	apps::BattleScreen s = apps::openBattle(start, data(), text(), pacing);
+	(void)runBeats(s, pacing);
+	s.party = {start.battlers[0], start.battlers[0], start.battlers[0]};
+	s.party[1].hp = 0;
+	s.batonPass[1] = true;
+	s.shown.battlers[0].moves[1] = 226;
+	s.shown.battlers[0].pp[1] = 5;
+	const auto pick = [&](std::initializer_list<Action> keys) { return apps::stepBattleScreen(s, press(keys), pacing); };
+	s.menu = apps::BattleMenu::Moves;
+	s.move = 1;
+	PT_CHECK(!pick({Action::Confirm}) && s.menu == apps::BattleMenu::Members && s.passing == 1 && s.member == 0);
+	PT_CHECK(!pick({Action::Cancel}) && s.menu == apps::BattleMenu::Moves && !s.passing);
+	(void)pick({Action::Confirm});
+	(void)pick({Action::Down});
+	const auto passed = pick({Action::Confirm});
+	PT_CHECK(passed && passed->kind == sim::wild::Choice::Kind::Move && passed->slot == 1 && passed->passTo == 2 &&
+			 s.menu == apps::BattleMenu::None && !s.passing);
+	// No one to pass to: the move at once, and it fails in the battle.
+	s.party[2].hp = 0;
+	s.menu = apps::BattleMenu::Moves;
+	const auto alone = pick({Action::Confirm});
+	PT_CHECK(alone && alone->kind == sim::wild::Choice::Kind::Move && alone->slot == 1 && !alone->passTo);
+	// fighterLooks marks the move by its effect.
+	auto d = data();
+	sim::battle::Battler passer = start.battlers[0];
+	passer.moves[3] = 1;
+	if (d.moves.size() > 1) {
+		d.moves[1].effect = static_cast<std::uint16_t>(sim::battle::Effect::BatonPass);
+	}
+	const apps::FighterLooks looks = apps::fighterLooks(passer, d, false);
+	PT_CHECK(looks.batonPass[3] && !looks.batonPass[0]);
+}
+
 // The members' menu, a switch's beats and the fighter drawn after it; and the menu that stays after a faint.
 void switching() {
 	const apps::Pacing pacing;
@@ -1113,6 +1151,7 @@ int main() {
 	berry();
 	throwing();
 	switching();
+	batonPassPicks();
 	question();
 	playersRom();
 	playersGame();
