@@ -35,6 +35,7 @@ enum class Command : std::uint16_t {
 	BufferBackdrop = 627,
 	PercentRoll = 658,
 	PlayerPlace = 791,
+	StartRoamer = 540,
 	WaitKey = 48,
 	WaitPress = 49,
 	WaitKeyOrWay = 50,

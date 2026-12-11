@@ -370,6 +370,24 @@ Result<std::uint16_t> hallSpeciesAnswer(Machine &m) {
 	return *m.input().hallSpecies;
 }
 
+// 540 (game-scripts.md, Command 540): a byte, the roaming Pokémon to start, asked of whoever keeps the save; the
+// script goes on at once. The game asserts past 5; the engine refuses it, and more than kRoamers at once.
+Result<Flow> onStartRoamer(Machine &m) {
+	auto roamer = m.u8();
+	if (!roamer) {
+		return std::unexpected(roamer.error());
+	}
+	if (*roamer >= kRoamers) {
+		return fail(std::format("540 with {}: the roaming Pokémon are 0-{}", *roamer, kRoamers - 1));
+	}
+	auto &asked = m.state().roamersStarted;
+	if (asked.size() >= kRoamers) {
+		return fail(std::format("540: more than {} roaming Pokémon asked at once", kRoamers));
+	}
+	asked.push_back(*roamer);
+	return Flow::Continue;
+}
+
 // 596 (game-scripts.md, Command 596): 1 when all 6 entries of save section 32 hold a Pokémon, else 0.
 Result<std::uint16_t> transferFullAnswer(Machine &m) {
 	if (!m.input().transferFull) {
@@ -688,6 +706,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::ExtraSaveMade, given(Command::ExtraSaveMade, extraSaveMadeAnswer));
 	c.set(Command::HallSpeciesCount, given(Command::HallSpeciesCount, hallSpeciesAnswer));
 	c.set(Command::TransferFull, given(Command::TransferFull, transferFullAnswer));
+	c.set(Command::StartRoamer, onStartRoamer);
 	c.set(Command::MakeExtraSave, onMakeExtraSave);
 	c.set(Command::VisitMarsh, onVisitMarsh);
 	c.set(Command::MarshCatches, given(Command::MarshCatches, marshCatchesAnswer));

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 112;
+constexpr std::uint32_t kVersion = 113;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -624,6 +624,10 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.escapePoint ? s.escapePoint->zone : 0, 2);
 	put(out, s.escapePoint ? s.escapePoint->x : 0, 2);
 	put(out, s.escapePoint ? s.escapePoint->z : 0, 2);
+	put(out, s.roamersStarted.size(), 1);
+	for (const std::uint8_t roamer : s.roamersStarted) {
+		put(out, roamer, 1);
+	}
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1504,6 +1508,17 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	if (escapeAsked == 1) {
 		s.escapePoint = EscapePoint{static_cast<std::uint16_t>(escapeZone), static_cast<std::uint16_t>(escapeX),
 									static_cast<std::uint16_t>(escapeZ)};
+	}
+	const auto roamers = r.get(1);
+	if (roamers > kRoamers) {
+		return fail(std::format("the script state has {} roaming Pokémon to start", roamers));
+	}
+	for (std::uint64_t i = 0; i < roamers && !r.past; ++i) {
+		const auto roamer = r.get(1);
+		if (roamer >= kRoamers) {
+			return fail("the script state has a bad roaming Pokémon to start");
+		}
+		s.roamersStarted.push_back(static_cast<std::uint8_t>(roamer));
 	}
 	if (animated > 1 || propElapsed >= kPropAnimationFrames) {
 		return fail("the script state has a bad prop animation");

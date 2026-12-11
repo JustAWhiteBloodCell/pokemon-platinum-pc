@@ -226,6 +226,8 @@ struct PersonShown {
 	bool operator==(const PersonShown &) const = default;
 };
 inline constexpr std::size_t kPeopleShown = 32;
+// The roaming Pokémon 540 starts (game-scripts.md, Command 540): save section 25 keeps a record for each.
+inline constexpr std::uint8_t kRoamers = 6;
 
 // The escape point 693 sets (game-scripts.md, Command 693): save section 6's record 4, a zone and a tile, with no warp
 // and facing down. By the explainer's guess it is where Dig and the Escape Rope lead.
@@ -741,6 +743,9 @@ struct ScriptState {
 	std::vector<PersonShown> peopleShown;
 	// Asked by 693; the field keeps it as its escape point and clears this.
 	std::optional<EscapePoint> escapePoint;
+	// Asked by 540, in order: the roaming Pokémon (0 to kRoamers - 1) to start, for whoever keeps the save to make
+	// and place, and clear this. Play makes none yet (O148).
+	std::vector<std::uint8_t> roamersStarted;
 	// Asked by 645, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpChange> warpChanges;
 	// Asked by 394, in order; the field keeps them for the zone and clears this.
