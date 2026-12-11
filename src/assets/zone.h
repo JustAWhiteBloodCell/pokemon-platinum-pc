@@ -70,6 +70,7 @@ struct ZoneScene;
 struct ZoneDoor {
 	std::uint32_t model = 0;    // of build_model.narc
 	std::int32_t x = 0, z = 0;  // its tile on the grid, from its placement
+	float height = 0;           // where it stands, in the scene's units
 	// The open (0) and close (1) animations a scene a frame, the door alone where it stands; empty where the ROM has no
 	// joint animation for it.
 	std::array<std::vector<ZoneScene>, 2> poses;

@@ -126,6 +126,33 @@ inline constexpr std::uint16_t kPartyArrivalFrames = 297, kFlyArrivalFrames = 29
 // The same for the Escape Rope, counting the A on USE as 1.
 inline constexpr std::uint16_t kRopeFrames = 289, kRopeArrivalFrames = 140;
 
+// A lift of 603 and 604 (field-movement.md, Lifts): its row of script::kLifts, the floor it stands at or rides to, and
+// the frames since 604 started the ride, counting that frame as 0; kLiftStill while it stands. The ride steps the
+// lift and the player kLiftStep (twice for the League's going up) every kLiftStepFrames frames from kLiftFirstStep;
+// the sound starts on kLiftSoundFrame and stops with the last step, kLiftArrivedSound plays kLiftArrivedAfter frames
+// after it, and the player is free again kLiftEndAfter frames after it.
+struct LiftRide {
+	std::uint8_t row = 0, floor = 0;
+	std::uint16_t elapsed = 0;
+	bool operator==(const LiftRide &) const = default;
+};
+inline constexpr std::uint16_t kLiftStill = 0xFFFF;
+inline constexpr std::uint16_t kLiftFirstStep = 4, kLiftStepFrames = 2, kLiftSoundFrame = 2;
+inline constexpr std::uint16_t kLiftArrivedAfter = 2, kLiftEndAfter = 4;
+inline constexpr std::int32_t kLiftStep = 1 << 12;  // 1.0 in 20.12
+inline constexpr std::uint16_t kLiftSound = 0x611, kLeagueLiftSound = 0x614, kLiftArrivedSound = 0x61A;
+// The steps of the ride to `ride.floor`, the frame of the last, and the lift's height in 20.12 at `ride.elapsed`.
+[[nodiscard]] std::uint16_t liftSteps(const LiftRide &ride);
+[[nodiscard]] std::uint16_t liftLastStep(const LiftRide &ride);
+[[nodiscard]] std::int32_t liftHeight(const LiftRide &ride);
+// The player stands still while the lift rides, until kLiftEndAfter frames after its last step.
+[[nodiscard]] bool liftRiding(const LiftRide &ride);
+// What the ride plays in its frame: the sounds started, and those stopped.
+struct LiftSounds {
+	std::vector<std::uint16_t> started, stopped;
+};
+[[nodiscard]] LiftSounds liftSounds(const LiftRide &ride);
+
 // The Escape Rope's spin (field-menus.md, Escape Rope): from each frame on, counting the A on USE as 1, the player
 // faces the way given, as the harness saw it (tools/harness/bag_use_rope.py); its sound starts on kRopeSoundFrame.
 // After the warp the player faces the escape location's way.
@@ -337,6 +364,8 @@ struct FieldState {
 	// warp keeps the warp taken there; 283 sets it (field-movement.md, Warps that lead back).
 	formats::LocationRecord returnPoint{};
 	std::optional<Push> push{};
+	// The lift of 603 and 604 under the player, as the script set it up and rode it (field-movement.md, Lifts).
+	std::optional<LiftRide> lift{};
 	// The step entered another zone by walking: `FieldWorld::place` then clears Strength's flag.
 	bool arrived = false;
 	// Where Dig leads: the tile a warp from an outdoor zone into another was taken from (field-movement.md, From the

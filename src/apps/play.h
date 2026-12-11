@@ -182,6 +182,9 @@ inline constexpr std::uint32_t kDoorModelCount = 20;
 // pose steps every kPropPoseFrames frames from kPropFirstFrame after the 572 and goes round as many times as 572's set
 // (4, or 3 in the Battle Tower; overworld-view.md, 572's prop).
 inline constexpr std::uint32_t kAnimatedPropModel = 0x1F2;
+// The models of 604's lifts (field-movement.md, Lifts): Iron Island's and the League's. The ride moves the first
+// placed in the scene.
+inline constexpr std::array<std::uint32_t, 2> kLiftModels{0x102, 0x1F6};
 // The fades of the Escape Rope, Dig, Teleport and Fly (field-menus.md, Escape Rope; field-movement.md, From the party
 // menu), as tools/harness/bag_use_rope.py and field_move_spin.py saw them: a fade takes kUseFadeSteps steps (Fly's
 // first, from its town map, fewer), one every kUseFadeStepFrames frames, its first kUseFadeStepFrames frames after the
@@ -388,8 +391,9 @@ public:
 	// 187's naming screen closes with `name` (character codes): none, or only spaces, keeps the member's nickname;
 	// another becomes it (script::nameChosen; game-scripts.md, Command 187).
 	[[nodiscard]] rom::Result<void> nameMember(std::vector<std::uint16_t> name);
-	// Starts common script `number` (the field menu's Save runs one), from the next step, with `reply` for its 399 to
-	// write (game-scripts.md, The SAVE script). Refused while a script runs or a battle is on.
+	// Starts script `number` (the field menu's Save runs a common one; one below 2000 is the zone's own), from the next
+	// step, with `reply` for its 399 to write (game-scripts.md, The SAVE script). Refused while a script runs or a
+	// battle is on.
 	[[nodiscard]] rom::Result<void> startScript(std::uint16_t number, std::optional<std::uint16_t> reply = {});
 	// The party menu's field moves (field-movement.md, From the party menu): its check of `use` here, and the use by
 	// party member `slot` on the frame of the A that picks it. Teleport goes to the outside tile of the place to wake
@@ -701,6 +705,9 @@ public:
 	// Draws the Sunyshore Gym's walkway props (ScriptState::walkways) at rest at their rotation, from now on; none draws
 	// none (field-movement.md, Walkways).
 	void showWalkways(std::optional<script::Walkways> shown) { shownWalkways_ = shown; }
+	// Draws the lift of 603 and 604 (sim::FieldState::lift) at its height, from now on; none leaves it where the map
+	// places it (field-movement.md, Lifts).
+	void showLift(std::optional<sim::LiftRide> shown) { shownLift_ = shown; }
 	// Draws 670's break of a tree or rock (ScriptState::breakEffect) on the tile the player faces, from now on; none
 	// draws nothing (docs/design/field-moves.md, Break).
 	void showBreak(std::optional<script::Break> shown) { shownBreak_ = shown; }
@@ -847,6 +854,7 @@ private:
 	std::vector<std::uint32_t> doorModels_;
 	std::vector<script::Door> shownDoors_;
 	std::optional<script::PropAnimation> shownProp_;
+	std::optional<sim::LiftRide> shownLift_;
 	std::optional<script::Walkways> shownWalkways_;
 	std::optional<sim::WalkwayRooms> walkwayRooms_;  // read when walkways are first shown
 	std::optional<std::uint16_t> walkwayZone_;  // the zone whose textures walkwayFrames_ wear

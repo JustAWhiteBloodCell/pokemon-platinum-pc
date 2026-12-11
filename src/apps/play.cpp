@@ -1218,11 +1218,18 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		next->partyUse->elapsed == sim::kRopeSoundFrame) {
 		sounds.push_back(sim::kRopeSound);
 	}
+	std::vector<std::uint16_t> liftStopped;
+	if (next->lift) {
+		sim::LiftSounds lift = sim::liftSounds(*next->lift);
+		sounds.insert(sounds.end(), lift.started.begin(), lift.started.end());
+		liftStopped = std::move(lift.stopped);
+	}
 	if (state.partyUse && state.partyUse->use == sim::PartyUse::EscapeRope && !next->partyUse) {
 		ropeEnded_ = next->frames;
 	}
 	std::vector<std::uint16_t> cries = std::move(scripts.cries);
 	std::vector<std::uint16_t> stopped = std::move(scripts.soundsStopped);
+	stopped.insert(stopped.end(), liftStopped.begin(), liftStopped.end());
 	scripts.sounds.clear();
 	scripts.cries.clear();
 	scripts.soundsStopped.clear();
@@ -1458,10 +1465,9 @@ rom::Result<void> Game::startScript(std::uint16_t number, std::optional<std::uin
 	if (!scripts_.contexts.empty() || wild_.battle || wild_.doubles) {
 		return std::unexpected(Error{"script " + std::to_string(number) + ": another script or a battle is on"});
 	}
-	if (auto started = script::start(scripts_, files_, formats::resolveScript(number, 0, 0)); !started) {
-		return std::unexpected(Error{"script " + std::to_string(number) + ": " + started.error().message});
+	if (auto started = world_->startScript(state_, scripts_, files_, number); !started) {
+		return std::unexpected(Error{started.error().message});
 	}
-	scripts_.number = number;
 	scripts_.reply = reply;
 	return {};
 }
@@ -2896,6 +2902,7 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 	options.radius = kRadius;
 	options.doors = doorModels_;
 	options.doors.push_back(kAnimatedPropModel);
+	options.doors.insert(options.doors.end(), kLiftModels.begin(), kLiftModels.end());
 	auto scene = assets::loadZone(image_, tree_, store_, zone, options);
 	if (!scene) {
 		return std::unexpected(Error{"zone " + std::to_string(zone) + ": " + scene.error().message});
@@ -3350,6 +3357,28 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			if (sceneDoors_[d].model == kAnimatedPropModel && !poses.empty()) {
 				pose(d, poses[std::min(step, poses.size() * shownProp_->set) % poses.size()]);
 			}
+		}
+	}
+	// The lift: the first of its models in the scene, its still copy hidden and drawn again at the lift's height.
+	const auto lift = std::ranges::find_if(sceneDoors_, [](const assets::ZoneDoor &d) {
+		return std::ranges::contains(kLiftModels, d.model);
+	});
+	if (shownLift_ && lift != sceneDoors_.end()) {
+		const auto d = static_cast<std::size_t>(lift - sceneDoors_.begin());
+		const float rise = units({0, sim::liftHeight(*shownLift_), 0})[1] - lift->height;
+		for (std::size_t i = 0; i < zoneBatches_ && rise != 0; ++i) {
+			if (batchDoor_[i] != d) {
+				continue;
+			}
+			const auto first = static_cast<std::uint32_t>(indices_.size());
+			for (std::uint32_t k = batches_[i].first; k < batches_[i].first + batchCount_[i]; ++k) {
+				render::Vertex v = vertices_[indices_[k]];
+				v.position[1] += rise;
+				indices_.push_back(static_cast<std::uint32_t>(vertices_.size()));
+				vertices_.push_back(v);
+			}
+			batches_.push_back({first, batchCount_[i], batches_[i].material});
+			batches_[i].count = 0;
 		}
 	}
 	if (auto drawn = drawWalkways(state.zone); !drawn) {

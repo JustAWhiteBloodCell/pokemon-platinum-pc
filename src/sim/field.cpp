@@ -17,7 +17,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 28;
+constexpr std::uint32_t kVersion = 29;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // Movement code 0x30: the person follows the player (game-scripts.md, Movement 0x30).
@@ -330,6 +330,10 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.push ? 1 : 0, 1);
 	put(out, s.push ? s.push->person : 0, 2);
 	put(out, s.push ? s.push->elapsed : 0, 2);
+	put(out, s.lift ? 1 : 0, 1);
+	put(out, s.lift ? s.lift->row : 0, 1);
+	put(out, s.lift ? s.lift->floor : 0, 1);
+	put(out, s.lift ? s.lift->elapsed : 0, 2);
 	put(out, s.arrived ? 1 : 0, 1);
 	put(out, s.previousZone, 2);
 	for (const std::uint32_t word : {s.returnPoint.zone, s.returnPoint.warp, s.returnPoint.x, s.returnPoint.z,
@@ -462,8 +466,18 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		s.climb = Climb{static_cast<std::uint16_t>(climbed), static_cast<std::uint16_t>(savedNext), savedLast == 1};
 	}
 	s.weather = static_cast<std::uint16_t>(get(bytes, at, 2));
-	const auto pushing = get(bytes, at, 1), pushed = get(bytes, at, 2), pushElapsed = get(bytes, at, 2),
-			   arrived = get(bytes, at, 1);
+	const auto pushing = get(bytes, at, 1), pushed = get(bytes, at, 2), pushElapsed = get(bytes, at, 2);
+	const auto lifted = get(bytes, at, 1), liftRow = get(bytes, at, 1), liftFloor = get(bytes, at, 1),
+			   liftElapsed = get(bytes, at, 2);
+	if (lifted > 1 || liftRow >= script::kLiftRows || liftFloor >= script::kLiftFloors ||
+		(lifted == 0 && (liftRow != 0 || liftFloor != 0 || liftElapsed != 0))) {
+		return fail("the field state has a damaged lift");
+	}
+	if (lifted == 1) {
+		s.lift = LiftRide{static_cast<std::uint8_t>(liftRow), static_cast<std::uint8_t>(liftFloor),
+						  static_cast<std::uint16_t>(liftElapsed)};
+	}
+	const auto arrived = get(bytes, at, 1);
 	if (pushing > 1 || arrived > 1 || (pushing == 1 && pushElapsed >= kBoulderFrames) ||
 		(pushing == 0 && (pushed != 0 || pushElapsed != 0))) {
 		return fail("the field state has a damaged push");
@@ -2148,7 +2162,78 @@ bool play(const Scripted &m, Body body) {
 
 }  // namespace
 
+std::uint16_t liftSteps(const LiftRide &ride) {
+	const script::LiftRow &row = script::kLifts.at(ride.row);
+	const std::uint16_t units = row.height[1] - row.height[0];
+	// The League's lift goes up only, two units a step.
+	return row.league ? units / 2 : units;
+}
+
+std::uint16_t liftLastStep(const LiftRide &ride) {
+	return static_cast<std::uint16_t>(kLiftFirstStep + kLiftStepFrames * (liftSteps(ride) - 1));
+}
+
+std::int32_t liftHeight(const LiftRide &ride) {
+	const script::LiftRow &row = script::kLifts.at(ride.row);
+	const std::int32_t to = std::int32_t{row.height[ride.floor]} * kLiftStep;
+	if (ride.elapsed == kLiftStill || ride.elapsed >= liftLastStep(ride)) {
+		return to;
+	}
+	const std::int32_t from = std::int32_t{row.height[1 - ride.floor]} * kLiftStep;
+	const std::int32_t steps =
+		ride.elapsed < kLiftFirstStep ? 0 : (ride.elapsed - kLiftFirstStep) / kLiftStepFrames + 1;
+	const std::int32_t step = row.league ? 2 * kLiftStep : kLiftStep;
+	return to > from ? std::min(to, from + steps * step) : std::max(to, from - steps * step);
+}
+
+bool liftRiding(const LiftRide &ride) {
+	return ride.elapsed != kLiftStill && ride.elapsed < liftLastStep(ride) + kLiftEndAfter;
+}
+
+LiftSounds liftSounds(const LiftRide &ride) {
+	LiftSounds out;
+	const std::uint16_t sound = script::kLifts.at(ride.row).league ? kLeagueLiftSound : kLiftSound;
+	if (ride.elapsed == kLiftSoundFrame) {
+		out.started.push_back(sound);
+	}
+	if (ride.elapsed == liftLastStep(ride)) {
+		out.stopped.push_back(sound);
+	}
+	if (ride.elapsed == liftLastStep(ride) + kLiftArrivedAfter) {
+		out.started.push_back(kLiftArrivedSound);
+	}
+	return out;
+}
+
+namespace {
+// The lift of 603 and 604 after the script's frame (field-movement.md, Lifts): set up, it stands; a new floor starts
+// the ride; riding, it goes on a frame and, from its first step, carries the player.
+void rideLift(FieldState &state, const script::ScriptState &scripts) {
+	if (!scripts.rideLift) {
+		state.lift.reset();
+		return;
+	}
+	const script::ScriptState::Lift &now = *scripts.rideLift;
+	if (!state.lift || state.lift->row != now.row) {
+		state.lift = LiftRide{now.row, now.floor, kLiftStill};
+		return;
+	}
+	LiftRide &ride = *state.lift;
+	if (ride.floor != now.floor) {
+		ride = LiftRide{now.row, now.floor, 0};
+	} else if (liftRiding(ride)) {
+		++ride.elapsed;
+	} else {
+		ride.elapsed = kLiftStill;
+	}
+	if (ride.elapsed != kLiftStill && ride.elapsed >= kLiftFirstStep) {
+		state.y = liftHeight(ride);
+	}
+}
+}  // namespace
+
 void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
+	rideLift(state, scripts);
 	if (scripts.turnToPlayer && state.talking) {
 		for (Person &p : state.people) {
 			if (p.index == *state.talking) {
@@ -2296,8 +2381,9 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	if (state.partyUse) {
 		return playUse(state, scripts);
 	}
-	if (state.climb || std::ranges::any_of(state.scripted, [](const Scripted &m) { return m.object == kPlayerId; })) {
-		// A script moves the player (94, or 191's climb): the rules and the pad wait; the frame count goes on, as the pad's
+	if (state.climb || (state.lift && liftRiding(*state.lift)) ||
+		std::ranges::any_of(state.scripted, [](const Scripted &m) { return m.object == kPlayerId; })) {
+		// A script moves the player (94, 191's climb, or 604's lift): the rules and the pad wait; the frame count goes on, as the pad's
 		// every-other-frame reading counts by it.
 		FieldState next = state;
 		++next.frames;

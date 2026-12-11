@@ -11,6 +11,7 @@
 #include <numbers>
 #include <optional>
 #include <sstream>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -416,6 +417,52 @@ void liftsRide(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
+// Iron Island's lift (field-movement.md, Lifts): on zone 291's lift tile, its trigger's script (2; play does not run
+// triggers yet, O163) rides the lift down from the top, or up from below; the player's height follows the ride, which
+// plays its sounds, and the player is free when it ends, on the other floor.
+void liftRidesInPlay(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kZone = 291, kTriggerScript = 2;
+	constexpr std::int32_t kLiftX = 11, kLiftZ = 23, kBelowZ = 26;  // 603 sets the lift below for an arrival at z 26
+	constexpr std::int32_t kTop = 144 << 12, kBottom = 16 << 12;
+	for (const bool fromTop : {true, false}) {
+		apps::PlayOptions options = base;
+		options.zone = kZone;
+		options.at = std::array<std::int32_t, 2>{kLiftX, fromTop ? kLiftZ : kBelowZ};
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game)
+			continue;
+		apps::Game &g = **game;
+		for (int k = 0; k < 40 && g.state().z != kLiftZ; ++k) {
+			PT_CHECK(g.step(g.state().motion == sim::Motion::Stand ? sim::FieldInput{.dz = -1} : sim::FieldInput{})
+						 .has_value());
+		}
+		for (int k = 0; k < 20; ++k) {
+			PT_CHECK(g.step({}).has_value());
+		}
+		PT_CHECK(g.startScript(kTriggerScript).has_value());
+		std::vector<std::int32_t> heights;
+		std::vector<std::uint16_t> started, stopped;
+		int riding = 0, steps = 0;
+		for (int k = 0; k < 600 && (riding == 0 || !g.scripts().contexts.empty()); ++k) {
+			const std::int32_t y = g.state().y;
+			PT_CHECK(g.step({}).has_value());
+			steps += g.state().y != y ? 1 : 0;
+			const auto &h = g.heard();
+			started.insert(started.end(), h.sounds.begin(), h.sounds.end());
+			stopped.insert(stopped.end(), h.stopped.begin(), h.stopped.end());
+			riding += g.state().lift && sim::liftRiding(*g.state().lift) ? 1 : 0;
+		}
+		std::printf("play_test: lift %s: at %d,%d y %d floor %d riding %d steps %d sounds %zu stopped %zu error [%s]\n",
+					fromTop ? "down" : "up", g.state().x, g.state().z, g.state().y,
+					g.state().lift ? g.state().lift->floor : -1, riding, steps, started.size(), stopped.size(),
+					g.scriptError().c_str());
+		PT_CHECK(g.scriptError().empty() && steps == 128 && g.state().y == (fromTop ? kBottom : kTop));
+		PT_CHECK(std::ranges::contains(started, sim::kLiftSound) && std::ranges::contains(started, sim::kLiftArrivedSound));
+		PT_CHECK(std::ranges::contains(stopped, sim::kLiftSound));
+	}
+}
+
 // 74's stopped sounds leave the state with the step that heard them, for the audio to stop (play-audio.md).
 void soundsStopped(const rom::Image &image, const apps::PlayOptions &base) {
 	apps::PlayOptions options = base;
@@ -696,6 +743,62 @@ void propAnimated(const rom::Image &image, const fs::Tree &tree, apps::PlayOptio
 		PT_CHECK(poses > 1 && poses < 100 && uvs(last) == first && uvs(last + kStep) == first &&
 				 uvs(last - kStep) != first);
 	}
+}
+
+// 604's lift is drawn at its height (field-movement.md, Lifts): in zone 291, at the top, its model's copy stands 128
+// units above where the map places it, below none; standing still, as the map has it.
+void liftDrawn(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	PT_CHECK(device.has_value());
+	if (!device) {
+		return;
+	}
+	auto renderer = render::Renderer::create(**device, render::Settings::accurate());
+	PT_CHECK(renderer.has_value());
+	if (!renderer) {
+		return;
+	}
+	options.zone = 291;
+	options.at = std::array<std::int32_t, 2>{11, 23};
+	auto game = apps::Game::create(image, options);
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	PT_CHECK(game && drawing);
+	if (!game || !drawing) {
+		return;
+	}
+	const auto heights = [&](std::optional<sim::LiftRide> lift) {
+		(*drawing)->showLift(lift);
+		auto scene = (*drawing)->at((*game)->state(), 4.0f / 3);
+		std::vector<float> out;
+		if (scene) {
+			for (const render::Batch &b : scene->main.batches) {
+				for (std::uint32_t k = b.first; k < b.first + b.count; ++k) {
+					out.push_back(scene->vertices[scene->indices[k]].position[1]);
+				}
+			}
+		}
+		return out;
+	};
+	constexpr float kRise = 128;  // 144.0 from 16.0
+	const auto still = heights(std::nullopt), below = heights(sim::LiftRide{0, 0, sim::kLiftStill}),
+			   above = heights(sim::LiftRide{0, 1, sim::kLiftStill});
+	PT_CHECK(!still.empty() && below == still && above.size() == still.size());
+	// The copy is drawn after the scenery: what is in one scene and not the other, in order, differs by the rise.
+	std::multiset<float> gone(still.begin(), still.end()), added;
+	for (const float y : above) {
+		if (const auto at = gone.find(y); at != gone.end()) {
+			gone.erase(at);
+		} else {
+			added.insert(y);
+		}
+	}
+	std::vector<float> rises;
+	for (auto a = added.begin(), g = gone.begin(); a != added.end() && g != gone.end(); ++a, ++g) {
+		rises.push_back(*a - *g);
+	}
+	std::printf("play_test: lift drawn: %zu of %zu vertices moved\n", rises.size(), still.size());
+	PT_CHECK(!rises.empty() && rises.size() == added.size() && added.size() == gone.size() &&
+			 std::ranges::all_of(rises, [](float r) { return r == kRise; }));
 }
 
 // A battery save's place, flags and variables start the game (docs/re/saves.md), people placed by them; the game's
@@ -2718,12 +2821,14 @@ void playersRom() {
 	PT_CHECK(models && models->contains("billboad") && models->at("billboad") == assets::kBillboardModel);
 	drawnTour(*image, tree, options);
 	propAnimated(*image, tree, options);
+	liftDrawn(*image, tree, options);
 	boxSlotsCounted();
 	goodsShopSold(*image, options);
 	soundsStopped(*image, options);
 	messageAtOnce(*image, options);
 	warpsBack(*image, options);
 	liftsRide(*image, options);
+	liftRidesInPlay(*image, options);
 	servedAtOnce();
 	eventSlots();
 	paddedNumbers();

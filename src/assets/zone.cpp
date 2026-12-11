@@ -475,6 +475,7 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 				door = static_cast<std::uint32_t>(doors.size());
 				ZoneDoor d;
 				d.model = p.model;
+				d.height = at[1];
 				// From the block's centre in 20.12 units to the tile, 16 units a tile.
 				d.x = static_cast<std::int32_t>(cell % grid->width) * 32 + ((p.position[0] + (256 << 12)) >> 16);
 				d.z = static_cast<std::int32_t>(cell / grid->width) * 32 + ((p.position[2] + (256 << 12)) >> 16);

@@ -795,6 +795,7 @@ int main(int argc, char **argv) {
 				breakShown->elapsed = shown;
 			}
 			(*drawing)->showBreak(breakShown);
+			(*drawing)->showLift((*game)->state().lift);
 			sim::FieldState shownState = (*game)->state();
 			if (surfShown) {
 				shownState.ride = sim::Ride::Surf;
@@ -919,6 +920,7 @@ int main(int argc, char **argv) {
 		drawing->showDoors(g.scripts().doors);
 		drawing->showPropAnimation(g.scripts().propAnimation);
 		drawing->showWalkways(g.scripts().walkways);
+		drawing->showLift(g.state().lift);
 		drawing->showBreak(g.scripts().breakEffect);
 		if (records->open() || tower->open() || frontierRecord->open()) {
 			// The records screens draw their own pictures over the field.

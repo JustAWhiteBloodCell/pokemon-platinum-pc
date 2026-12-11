@@ -349,7 +349,9 @@ void people() {
 	marked.returnPoint = {139, 2, 18, 2, 1};
 	marked.registered = 450;
 	marked.previousZone = 7;
+	marked.lift = sim::LiftRide{3, 1, 17};
 	PT_CHECK(sim::load(sim::save(marked)) == marked);
+	marked.lift.reset();
 	// A step keeps what the rules do not see: the return point, the registered item, the previous zone.
 	if (auto kept = r.field->step(marked, {}, scripts)) {
 		PT_CHECK(kept->returnPoint == marked.returnPoint && kept->registered == 450 && kept->previousZone == 7);
@@ -1921,8 +1923,67 @@ void talkEvents() {
 	PT_CHECK(!r.world.talkEvent(0, 3) && !r.world.talkEvent(5, sim::kFirstListedIndex + 7));
 }
 
+// 604's ride (field-movement.md, Lifts), as tools/harness/field_lift_ride.py saw it: counting the 604's frame as 0,
+// the player's height first changes on frame 4, then every 2 frames by 1.0 (2.0 up the League's), N times; the player
+// stands still until 4 frames after the last step; the sound starts on frame 2 and stops with the last step, and
+// 0x61A starts 2 frames after it.
+void liftRides() {
+	struct Ride {
+		std::uint8_t row, from;
+		std::int32_t step;
+		std::uint16_t steps, sound;
+	};
+	for (const Ride ride : {Ride{0, 1, -fx(1), 128, sim::kLiftSound}, Ride{3, 0, fx(2), 80, sim::kLeagueLiftSound}}) {
+		Run r;
+		r.scripts.rideLift = script::ScriptState::Lift{ride.row, ride.from};
+		r.world.follow(r.state, r.scripts);
+		PT_CHECK(r.state.lift && r.state.lift->elapsed == sim::kLiftStill);
+		const std::int32_t start = std::int32_t{script::kLifts[ride.row].height[ride.from]} * fx(1);
+		r.state.y = start;
+		r.scripts.rideLift->floor = static_cast<std::uint8_t>(1 - ride.from);
+		std::vector<int> changes;
+		std::vector<std::pair<int, std::uint16_t>> started, stopped;
+		bool steady = true;
+		int free = -1;
+		for (int f = 0; f < 400 && free < 0; ++f) {
+			const std::int32_t before = r.state.y;
+			r.world.follow(r.state, r.scripts);
+			if (r.state.y != before) {
+				changes.push_back(f);
+				steady = steady && r.state.y == start + ride.step * static_cast<std::int32_t>(changes.size());
+			}
+			const sim::LiftSounds heard = sim::liftSounds(*r.state.lift);
+			for (const std::uint16_t s : heard.started)
+				started.emplace_back(f, s);
+			for (const std::uint16_t s : heard.stopped)
+				stopped.emplace_back(f, s);
+			const std::int32_t x = r.state.x;
+			r.step(right);
+			if (!sim::liftRiding(*r.state.lift))
+				free = f;
+			PT_CHECK(r.state.x == x || !sim::liftRiding(*r.state.lift) || free >= 0);
+		}
+		const int last = 4 + 2 * (ride.steps - 1);
+		PT_CHECK(steady && changes.size() == ride.steps && changes.front() == 4 && changes.back() == last);
+		PT_CHECK(free == last + 4);
+		using Heard = std::vector<std::pair<int, std::uint16_t>>;
+		PT_CHECK((started == Heard{{2, ride.sound}, {last + 2, sim::kLiftArrivedSound}}));
+		PT_CHECK((stopped == Heard{{last, ride.sound}}));
+	}
+	// The League's lift at its top stays: no ride.
+	Run r;
+	r.scripts.rideLift = script::ScriptState::Lift{3, 1};
+	r.world.follow(r.state, r.scripts);
+	r.world.follow(r.state, r.scripts);
+	PT_CHECK(r.state.lift && r.state.lift->elapsed == sim::kLiftStill);
+	r.scripts.rideLift.reset();
+	r.world.follow(r.state, r.scripts);
+	PT_CHECK(!r.state.lift);
+}
+
 int main() {
 	talkEvents();
+	liftRides();
 	partyUses();
 	strength();
 	weather();

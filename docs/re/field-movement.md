@@ -406,7 +406,10 @@ By the explainer's reading (`likely`):
   its y at each step.
 - The field's collision plane takes the new height only at the end.
 - The sound starts 2 frames after the 604 and stops with the last step; 0x61A plays 2 frames before the end.
-The engine holds the script those frames, but nothing moves yet (O119).
+In the engine, `sim::FieldState::lift` keeps the ride: `FieldWorld::follow` starts it when 604 changes
+`ScriptState::rideLift`'s floor and steps it each frame, the player's height with it; the player stands still until
+it ends. Play plays its sounds and draws the first placed lift model (0x102 or 0x1F6) at the ride's height, its still
+copy hidden (`field_test`, `liftRides`; `play_test`, `liftRidesInPlay` and `liftDrawn`). What differs is in O119.
 
 **Zone 5** is a room no warp of the ROM leads to. It shares its room (grid 123) with zones 416 and 417, whose warps
 sit on the mat at (4, 8); zone 5's own warp is at (4, 14), six tiles below the floor, on open tiles outside the room.
