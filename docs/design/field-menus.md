@@ -142,14 +142,26 @@ More of the "open" case, read the same way:
   window 0 (WINOUT 0x3B). BG3 stands 40 up so its plates hide under the phrase (40 and 44 draw the same). A press
   past the fifth row moves the list a row (BG2's scroll, 24). Sprites at priority 2: cell 5 frames the word,
   centred at (72, 56) for the first shown row's left word, 112 right and 24 down; cells 6 and 7 point down at
-  (240, 145) and up at (240, 63) while rows lie past the bottom or top. The arrows bob a pixel (member 8's
-  animation, not drawn); the points are where the game's screens show them. Cell 1 still frames the slot.
+  (240, 144) and up at (240, 64) while rows lie past the bottom or top, stepping outward (below). Cell 1 still
+  frames the slot.
 - On the bottom screen the list shows scroll buttons, `graphic/pmsi.narc` members 22 (cells), 24 and 25: cell 0
   (up) centred at (192, 56) and cell 2 (down) at (192, 136), each shown while rows lie past that end.
-- STATUS lists the 18 types' and the abilities' names (banks 624 and 611) in the order of their letters' codes,
-  leaving out the abilities' first entry (a dash) and BAD DREAMS (entry 123): the game's first twelve words agree.
-  The other groups' words are not traced yet (`guess`: banks 439 to 445 for TRAINER to UNION; POKéMON and MOVE
-  split banks 412 and 648 in some way).
+- STATUS lists the types' and the abilities' names (banks 624 and 611), leaving out the types' ??? (entry 9) and
+  the abilities' dash (0), MULTITYPE (121) and BAD DREAMS (123): 138 words, whose pages at the top, rows 16, 32 and
+  51 and the end ("status-list-end" and probes) equal the game's. TRAINER to UNION (groups 5 to 11) each list one
+  bank, 439 to 445 in order: the first page of each open one equals the game's ("trainer-list" to "union-list"),
+  but GREETINGS shows fewer words than its bank holds (BONJOUR and the other foreign greetings are not there; which
+  words are locked, and where the save keeps them, is open). POKéMON and MOVE (groups 0 to 3, locked here) are not
+  traced (`guess`: banks 412 and 648).
+- A list's order (`likely`, from those pages): by character, a space before every mark, the marks before digits and
+  letters, and those by their codes; so GREETINGS starts with its "..." and BYE FOR NOW comes before BYE-BYE.
+- ABC MODE (the bottom screen's ABC MODE touched, or `menu` on the phrase; sound 0x5E4) shows BG1's right half in
+  place of the groups, at the same offsets: A to Z in 10 columns 16 pixels apart and rows 16 apart, A's glyph at
+  (47, 92) of the half, then the font's ! (0x1AB) in the third row's last column for words that begin with anything
+  else. A letter no open group's word begins with is in the locked ??? colours (X and Z here). On the bottom screen
+  the chosen button's screen is member 15 and the other's 16, wherever each stands, the chosen in palette row 1 and
+  its label a pixel higher; touching GROUP MODE (or `menu` again) goes back ("abc-mode", "abc-mode-back"). What
+  the cursor does on the letters is not pressed yet.
 - Layer offsets in each state are fitted by drawing the game's own layer memory in Python and matching it to its
   screen; the scroll registers cannot be read back.
 
@@ -177,24 +189,22 @@ case or in probes of the same start (presses at chosen gaps), `confirmed`:
 - The sprites animate (member 8): the cursor in use blinks 16 frames shown and 16 hidden, and the arrows step a pixel
   outward every 4 frames, 5 steps, then back. Read from the game's OAM frame by frame, the clock that drives both
   restarts when the cursor moves or its part shows: 18 frames after the screen opens, 2 after a move on the phrase,
-  plates or groups, 1 after a move in a list, 26 after the groups open, 35 after a list opens (its arrows start 12
-  sooner), 42 after a word is chosen and 29 after B in a list. The game's picture after a frame shows the sprites of
-  the frame before.
+  plates or groups, 1 after a move in a list, 26 after the groups open, 35 after a list opens, 42 after a word is
+  chosen and 29 after B in a list. A list's arrows step instead with the screen's own clock, opened or moved: in two
+  lists opened 30 frames apart their steps fell on the same frames, the first 9 short of a multiple of 20 after the
+  screen opens. The game's picture after a frame shows the sprites of the frame before.
 - `phrase_screen_test` steps the screen through each case's presses from its opening and draws it at the case's
-  frame; menu_phrase.py finds every pixel of both screens equal in all thirteen cases with an engine picture.
-- The mode buttons (touched on the DS) take `menu` ([controls.md](controls.md)); not stepped until the ABC mode is
-  drawn.
+  frame; menu_phrase.py finds every pixel of both screens equal in all twenty-one cases with an engine picture
+  (GREETINGS's list has none until its locked words are known).
+- The mode buttons (touched on the DS) take `menu` on the phrase ([controls.md](controls.md)).
 
-`phraseTop` and `phraseBottom` draw all of that. Beside the game's cases open, confirm, cancel, groups,
-group-status, status-list, status-list-down, word-chosen, list-back, groups-cancel, quit-question, quit-no and
-quit-back,
-`tools/harness/menu_phrase.py` finds every pixel of both screens equal at 5 bits (`confirmed`). Not done (O162):
-the other groups' words, which words are unlocked (save section 34, `guess`), the ABC mode, the fades, and reading
+`phraseTop` and `phraseBottom` draw all of that, and `tools/harness/menu_phrase.py` finds every pixel of both
+screens equal at 5 bits in each case with an engine picture (`confirmed`). Not done (O162): POKéMON's and MOVE's
+words, which words are locked (save section 34, `guess`), the cursor on ABC MODE's letters, the fades, and reading
 the save's phrase. Play still closes 782 at once, a quit.
 
-`tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in ten cases (the screen as it opens; the cursor
-on CONFIRM and on CANCEL; the groups; STATUS chosen; its list, and the list moved down 6 rows; B's question; ABC
-MODE touched, and GROUP MODE after it) and compares each with the engine's pictures in DIR where they are there. What
+`tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in its cases (named above and in the script)
+and compares each with the engine's pictures in DIR where they are there. What
 it showed (`confirmed` for those runs, from the screens, the sounds 0x02005748 starts and the shown OAM entries):
 
 - A on the phrase's word opens the groups: the plates lose their darkening, a CANCEL plate appears below them and a

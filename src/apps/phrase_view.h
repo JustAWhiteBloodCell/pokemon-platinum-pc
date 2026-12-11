@@ -29,7 +29,7 @@ inline constexpr std::size_t kPhraseGroups = 12;
 struct PhraseArt {
 	formats::g2d::Screen frame, list, backdrop, modes;
 	formats::g2d::Tiles frameTiles, listTiles, backdropTiles, modeTiles;
-	std::array<formats::g2d::Screen, 2> buttons;  // GROUP MODE chosen, ABC MODE not
+	std::array<formats::g2d::Screen, 2> buttons;  // a mode button chosen and not
 	std::vector<std::uint16_t> colors, modeColors;
 	formats::Font font, buttonFont;
 	MessageArt box;  // the message's frame, the field's in style 0
@@ -46,6 +46,11 @@ struct PhraseArt {
 [[nodiscard]] rom::Result<PhraseArt> readPhraseArt(const fs::Tree &tree);
 
 // The list's columns and the rows it shows at once.
+// ABC MODE's letters: A to Z, then one for the words that begin with anything else.
+inline constexpr std::size_t kAlphabet = 26, kPhraseLetters = kAlphabet + 1;
+inline constexpr std::uint16_t kLetterA = 0x12B;  // the font's A; B to Z follow it
+inline constexpr std::uint16_t kOthersMark = 0x1AB;  // the font's !, the other words' mark
+inline constexpr std::size_t kOthersCell = 29;      // its place in the letters' 10-column grid
 inline constexpr std::size_t kPhraseListColumns = 2, kPhraseListRows = 5;
 
 // A group's words as its list shows them, in the order of their letters' codes (field-menus.md, The phrase screen):
@@ -73,12 +78,19 @@ struct PhraseView {
 	// Frames since the cursor's place was shown or moved, negative while its part opens and its sprites are hidden:
 	// the cursor blinks by it and the arrows step by `arrows` (field-menus.md, The phrase screen).
 	std::int32_t clock = 0, arrows = 0;
+	std::int32_t frames = 0;  // frames since the screen opened
 	bool blended = false;   // the groups seen again after a list: blended over the layers below
+	bool abc = false;       // ABC MODE: the letters' page in place of the groups
 	std::uint8_t quit = 1;  // the question's cursor: 0 YES, 1 NO
 	std::uint16_t sentence = 0;
 	std::array<std::uint16_t, kPhraseWords> words{kNoWord, kNoWord};
 	std::array<bool, kPhraseGroups> groups{};
 };
+// Which of ABC MODE's letters begin a word of the open groups, and the letter a word's first character falls under.
+[[nodiscard]] std::array<bool, kPhraseLetters> phraseLetters(const PhraseArt &art, const PhraseView &view);
+[[nodiscard]] std::size_t phraseLetter(std::uint16_t code);
+// A word's text by its id, or none for an id past the banks.
+[[nodiscard]] const formats::Message *phraseWordText(const PhraseArt &art, std::uint16_t id);
 
 // The top and bottom screens in the view's state; the bottom one shows the list's scroll buttons while a list is
 // shown.

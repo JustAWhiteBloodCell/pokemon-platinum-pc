@@ -24,9 +24,13 @@ void moveTo(PhraseScreen &screen, PhraseCursor cursor, std::int32_t lag = kMoveS
 }
 
 // On the phrase: Down to CONFIRM, A to the groups, B asks whether to quit with the cursor on NO; the question and
-// its window show at once and the arrows go on stepping.
+// its window show at once and the arrows go on stepping. `menu` switches between GROUP MODE and ABC MODE, as the
+// bottom screen's buttons do.
 void onSlot(PhraseScreen &screen, input::Actions keys, const PhraseChoices &) {
-	if (pressed(keys, Action::Confirm)) {
+	if (pressed(keys, Action::Menu)) {
+		screen.view.abc = !screen.view.abc;
+		screen.sounds.push_back(kPhraseModeSound);
+	} else if (pressed(keys, Action::Confirm)) {
 		screen.view.group = 0;
 		screen.opening = kGroupsOpenFrames;
 		moveTo(screen, PhraseCursor::Group, kGroupsSprites);
@@ -86,7 +90,6 @@ void onGroup(PhraseScreen &screen, input::Actions keys, const PhraseChoices &) {
 			screen.view.top = 0;
 			screen.opening = kListOpenFrames;
 			moveTo(screen, PhraseCursor::Word, kListSprites);
-			screen.view.arrows += kListArrowsLead;
 		} else {
 			screen.sounds.push_back(kPhraseLockedSound);
 		}
@@ -173,6 +176,7 @@ void stepPhrase(PhraseScreen &screen, input::Actions pressed, const PhraseChoice
 	screen.sounds.clear();
 	++screen.view.clock;
 	++screen.view.arrows;
+	++screen.view.frames;
 	if (screen.end != PhraseEnd::Open) {
 		return;
 	}

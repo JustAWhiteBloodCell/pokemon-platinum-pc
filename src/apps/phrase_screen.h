@@ -21,10 +21,9 @@ inline constexpr std::uint16_t kGroupsOpenFrames = 27, kListOpenFrames = 36;
 
 // The frames from a press to the cursor's sprites showing again (PhraseView::clock 0), read from the game's OAM
 // frame by frame: as the screen opens, a move on the phrase, plates or groups, a move in a list, the groups opening,
-// a list opening (its arrows start stepping 12 frames sooner), a list closing with its word (A) and back to the
-// groups (B).
+// a list opening, a list closing with its word (A) and back to the groups (B).
 inline constexpr std::int32_t kOpenSprites = 18, kMoveSprites = 2, kListMoveSprites = 1, kGroupsSprites = 26,
-							  kListSprites = 35, kListArrowsLead = 12, kListCloseSprites = 42, kListBackSprites = 29;
+							  kListSprites = 35, kListCloseSprites = 42, kListBackSprites = 29;
 
 // What the screen chooses from: each group's words (phraseWords) and how many slots the sentence has.
 struct PhraseChoices {

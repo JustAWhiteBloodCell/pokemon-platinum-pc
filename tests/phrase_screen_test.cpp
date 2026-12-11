@@ -100,6 +100,10 @@ void inputCases() {
 		PT_CHECK(play(s, {Action::Confirm, Action::Confirm}, choices) ==
 				 (std::vector<std::uint16_t>{apps::kPhraseMoveSound, apps::kPhraseLockedSound}));
 		PT_CHECK(play(s, {Action::Cancel}, choices) == moves(1) && s.view.cursor == apps::PhraseCursor::Slot);
+		// Menu switches to ABC MODE and back, with the mode buttons' sound.
+		const std::vector<std::uint16_t> mode{apps::kPhraseModeSound};
+		PT_CHECK(play(s, {Action::Menu}, choices) == mode && s.view.abc);
+		PT_CHECK(play(s, {Action::Menu}, choices) == mode && !s.view.abc);
 		// B asks first, on NO; Up to YES and A leaves.
 		PT_CHECK(play(s, {Action::Cancel}, choices) == moves(1) && s.view.cursor == apps::PhraseCursor::Quit);
 		PT_CHECK(s.view.quit == 1 && s.end == apps::PhraseEnd::Open);
@@ -155,13 +159,15 @@ void playersRom() {
 	const render::Picture onGroups = apps::phraseTop(*art, choosing);
 	constexpr std::uint32_t cancelRowX = 128, cancelRowY = 150;
 	PT_CHECK(at(onGroups, cancelRowX, cancelRowY) != at(top, cancelRowX, cancelRowY));
-	// STATUS lists the 18 types and 122 abilities, BAD DREAMS (ability 123, id 1105) and the dash left out, sorted by
-	// their letters; the list's down button shows, the up button not until it moves.
+	// STATUS lists 17 of the 18 types and 121 of the 124 abilities: ???, the dash, MULTITYPE and BAD DREAMS (ability
+	// 123, id 1105) left out; the list's down button shows, the up button not until it moves.
 	const std::vector<std::uint16_t> status = apps::phraseWords(*art, 4);
 	constexpr std::uint16_t badDreams = 496 + 468 + 18 + 123;
-	PT_CHECK(status.size() == 18 + 122);
+	PT_CHECK(status.size() == 17 + 121);
 	PT_CHECK(std::ranges::find(status, badDreams) == status.end());
-	PT_CHECK(apps::phraseWords(*art, 5).empty());
+	// TRAINER lists bank 439's words.
+	PT_CHECK(apps::phraseWords(*art, 5).size() == 38);
+	PT_CHECK(apps::phraseWords(*art, 0).empty());
 	PT_CHECK(apps::phraseSlots(*art, 0) == 1 && apps::phraseChoices(*art, 0).words[4] == status);
 	apps::PhraseView listing = view;
 	listing.cursor = apps::PhraseCursor::Word;
@@ -176,6 +182,8 @@ void playersRom() {
 	// shows: the game's picture after frame 99 + 30 n shows the sprites of frame 98 + 30 n.
 	using input::Action;
 	const apps::PhraseChoices choices = apps::phraseChoices(*art, 0);
+	std::vector<Action> statusEnd{Action::Confirm, Action::Down, Action::Right, Action::Confirm};
+	statusEnd.insert(statusEnd.end(), 72, Action::Down);
 	const std::vector<std::pair<const char *, std::vector<Action>>> cases{
 		{"open", {}},
 		{"confirm", {Action::Down}},
@@ -189,9 +197,19 @@ void playersRom() {
 						 Action::Confirm}},
 		{"list-back", {Action::Confirm, Action::Down, Action::Right, Action::Confirm, Action::Cancel, Action::Cancel}},
 		{"groups-cancel", {Action::Confirm, Action::Down, Action::Down, Action::Down, Action::Down}},
+		{"status-list-end", statusEnd},
+		{"trainer-list", {Action::Confirm, Action::Down, Action::Right, Action::Right, Action::Confirm}},
+		{"people-list", {Action::Confirm, Action::Down, Action::Down, Action::Confirm}},
+		{"lifestyle-list",
+		 {Action::Confirm, Action::Down, Action::Down, Action::Right, Action::Right, Action::Confirm}},
+		{"feelings-list", {Action::Confirm, Action::Down, Action::Down, Action::Down, Action::Confirm}},
+		{"union-list",
+		 {Action::Confirm, Action::Down, Action::Down, Action::Down, Action::Right, Action::Right, Action::Confirm}},
 		{"quit-question", {Action::Cancel}},
 		{"quit-no", {Action::Cancel, Action::Confirm}},
 		{"quit-back", {Action::Cancel, Action::Cancel}},
+		{"abc-mode", {Action::Menu}},
+		{"abc-mode-back", {Action::Menu, Action::Menu}},
 	};
 	constexpr int firstPress = 60, gap = 30, shown = 98;
 	for (const auto &[name, keys] : cases) {
