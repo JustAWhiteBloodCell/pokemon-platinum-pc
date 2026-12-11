@@ -253,15 +253,15 @@ the player's run frames (O103).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818, 151, 409, 485, 696, 187, 401, 369, 349, 288, 199, 114, 115, 116, 512, 284, 332, 113, 717, 659, 638, 646, 647, 648, 303, 572, 367, 372, 671, 368, 117, 118, 119, 447, 603, 604, 839, 835, 594, 514, 795, 641, 329, 330, 700, 727, 433, 434, 526, 528, 669, 358, 359, 373, 374, 808, 785, 786, 610, 811, 50, 69, 726, 695, 504, 821, 757, 527, 573, 437, 644, 712, 778, 595, 728, 624, 473, 621, 805, 596, 693, 627, 658, 791, 540, 74, 387 and 192. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818, 151, 409, 485, 696, 187, 401, 369, 349, 288, 199, 114, 115, 116, 512, 284, 332, 113, 717, 659, 638, 646, 647, 648, 303, 572, 367, 372, 671, 368, 117, 118, 119, 447, 603, 604, 839, 835, 594, 514, 795, 641, 329, 330, 700, 727, 433, 434, 526, 528, 669, 358, 359, 373, 374, 808, 785, 786, 610, 811, 50, 69, 726, 695, 504, 821, 757, 527, 573, 437, 644, 712, 778, 595, 728, 624, 473, 621, 805, 596, 693, 627, 658, 791, 540, 74, 387, 43 and 192. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop (and shop of goods) and records screen (437, 712) closed at once, each starter screen closed at once on the first starter, each naming screen closed at once with the name kept, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) and trip (573, with its prop near the player) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
 at every 62, and the first option of every choice menu, but the last option of a menu shown again in the same entry, by
-its variable, bank and options), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, no money, no Day Care egg waiting, no Unown form seen, empty PC boxes, no Great Marsh visit (its balls, steps and record 0), bit 0 of save section 10 + 0x74D clear, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, of the 4,079 entries of the ROM's command files 3,383 end,
-172 stop at a command with no meaning yet (115 different commands), 483 at another error, most of them (394) at a
+its variable, bank and options), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, no money, no Day Care egg waiting, no Unown form seen, empty PC boxes, no Great Marsh visit (its balls, steps and record 0), bit 0 of save section 10 + 0x74D clear, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, of the 4,079 entries of the ROM's command files 3,384 end,
+168 stop at a command with no meaning yet (114 different commands), 483 at another error, most of them (394) at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), the rest at a 187, 208, 214 or 408 naming a party slot past an
 empty party, a 441 or 641 with no party given, people not present, movement action 41, a 233 whose number names a trainer past the archive (event
-number 3927), a 568 of kind 6 or 9 (O60), a 368 with no water level, a 527 or 528 with no tram, a 374 with no walkways or a 604 with no lift (each entry runs alone, without the zone's 367, 526, 373 or 603), a 603 in zone 0, a 387 of item 0 (no berry chosen) and a missing signboard, and 41 still run (A at every choice menu, a 572's or 671's wait past the pass's 64 frames, or file 213's entries
+number 3927), a 568 of kind 6 or 9 (O60), a 368 with no water level, a 527 or 528 with no tram, a 374 with no walkways or a 604 with no lift (each entry runs alone, without the zone's 367, 526, 373 or 603), a 603 in zone 0, a 387 of item 0 (no berry chosen) and a missing signboard, and 44 still run (A at every choice menu, 43's messages between sounds, a 572's or 671's wait past the pass's 64 frames, or file 213's entries
 12-15, not looked at). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
 
 | Command | Entries stopped |
@@ -597,16 +597,16 @@ with no key the next command does not run in 300 frames; with B pressed every 20
 and the script goes on (frame 140). That 329's numbers are Underground goods (bank 626, furniture and dolls) is the
 explainer's reading (`likely`); what 330 sells, and whether its 7 lists are by weekday, is a `guess`. 329 has 2 uses
 and 330 has 14 (survey_script_commands.py). The engine sets `ScriptState::goodsShop` to the kind and list and waits
-(`Until::GoodsShop`) until whoever runs the shop clears it; play closes it in the frame it opens, nothing bought
-(`apps::closeGoodsShop`), and draws no shop screen yet (O125).
+(`Until::GoodsShop`) until whoever runs the shop clears it; play runs the shop of goods (shop-screen.md, Shops of
+goods; `tools/harness/shop_goods_buy.py`), with what it does not do yet in O125.
 
 **Command 728** (`confirmed` by the same run of `tools/harness/script_goods_shop.py`). A byte as written, a list: it
 calls the same shop routine in its frame with r3 3, a shop paid in Battle Points by the explainer's reading (`likely`),
 and r2 the list's word from the table at 0x02100AF0, of 2 lists (15 and 26 numbers, ended by 0xFFFF); it waits while
 the shop is open, and B closes it as for 329. The game does not check the list (by the explainer's reading 2 would
 read 329's first list); the engine refuses one past 1. Its 4 uses are in files 365 and 374, with 0 and 1; the 4 entries
-that stopped at 728 now end. The engine sets `ScriptState::goodsShop` to kind 3 and the list, so play closes it as
-it does 329's and 330's (O125).
+that stopped at 728 now end. The engine sets `ScriptState::goodsShop` to kind 3 and the list, and play runs it as it
+does 329's and 330's (O125).
 
 **Command 437** (`confirmed` by `tools/harness/script_records_screen.py`, from the test-bed script: `437 V` and a
 cry; the explainer named the routines). A value V opens a screen of records, a menu asking which record to
@@ -679,7 +679,8 @@ zone, an x tile and a z tile. Save section 6 + 0x50 becomes (Z, 0xFFFFFFFF, X, Y
 facing 1, in the command's frame. Both ROM uses, (33, 58, 714) and (266, 762, 714), gave that, and the same with the
 three in 0x8004-0x8006. Record 4 is the same record as the last outdoor spot (Commands 512 and 284); that Dig and the
 Escape Rope lead there is the explainer's `guess`. Its 2 uses (file 47 entry 2, file 288 entry 0) now end. The engine
-asks the field to keep the three as its escape point in `ScriptState::escapePoint` (O146).
+asks the field to keep the three as its escape point in `ScriptState::escapePoint`; play makes the tile the field's
+escape location, facing down. Whether Dig and the Escape Rope lead there is O146.
 
 **Command 627** (`confirmed` by `tools/harness/script_backdrop_name.py`, from the test-bed script; the explainer named
 the routine and the bank). 609's operands, a buffer (a byte) and a backdrop (a value): `627 0 0x8004` with 0x8004 at 2
@@ -702,7 +703,20 @@ cry, with the player's record + 0x64, + 0x68 and + 0x6C written as 791 starts; t
 fields). Three variables, which get the player's tile x (+ 0x64), height (+ 0x68) halved toward zero, and tile z
 (+ 0x6C), in the command's frame: heights 7, 8, 0 and -3 gave 3, 4, 0 and 0xFFFF. Its 2 uses (file 382, entries 1 and
 2) now pass it: entry 2 ends, and entry 1 stops later, at movement action 106. The engine reads the tile from
-`Input::playerAt` (as 105) and the height from `Input::playerGridHeight`, and fails when either is not given (O147).
+`Input::playerAt` (as 105) and the height from `Input::playerGridHeight`, and fails when either is not given; play
+gives both.
+
+**Command 43** (`confirmed` by `tools/harness/script_message_at_once.py`, from the test-bed script: `43 n` or `44 n`
+and a cry; the explainer named the routines). A byte, a message of the script's bank, as 44's. 43 and 44 read the
+same bank and entry, expand it into the same buffer and print that buffer; 43's printer draws the whole text at once,
+not a glyph at a time, and does not wait for A. For entries 1 and 5 the game is held 11 or 12 frames inside the print
+(the next command runs then, and the game's ROM read routine ran 10 or more times in each frame between), and the box
+does not change after: by the explainer's reading the glyphs load from the card a little at a time (`likely`), a load
+time and not a rule of the game. An entry of several pages is drawn whole, so the box shows its last page (`likely`;
+the box matched none of 44's first pages). Entry 9, past the test bed's bank, printed nothing and the script went on
+in 43's frame. Its 10 uses (survey_script_commands.py) print entries 9-33, most between sounds; file 273's entry 1 now ends, and
+file 44's entry 1 and file 201's entries 0 and 13 run on past the pass's 64 frames. The engine sets the message with
+`Message::atOnce` and goes on in the same frame, without the load time (O151).
 
 **Command 540** (`confirmed` by `tools/harness/script_roamer.py`, from the test-bed script: `540 S` and a cry, save
 section 25's records read as the cry comes; the explainer named the routines and the tables). A byte S, 0-5: it starts
@@ -717,7 +731,7 @@ keeps the save to start each S in `ScriptState::roamersStarted`, in order, and g
 **Command 74** (`confirmed` by `tools/harness/script_stop_sound.py`, from the test-bed script; the explainer named the
 routine). A sound (a value), the pair of 73: the game's stop routine (0x020057A4) is called once in 74's frame with
 it and 0, after `73 0x5DC` with 0x5DC, and with 0x8004 holding 0x602 with 0x602; the script goes on at once. Its 3
-uses (files 201 and 331) follow a 73 of a sound; file 331's entry 1 now ends, and file 201's two stop later, at 43.
+uses (files 201 and 331) follow a 73 of a sound; file 331's entry 1 now ends, and file 201's two go on to 43 (Command 43).
 The engine asks whoever plays sounds to stop it in `ScriptState::soundsStopped`, in order, and quiets its sound
 player (`ScriptState::playing`) when `Input::soundOf` gives the player (O149).
 

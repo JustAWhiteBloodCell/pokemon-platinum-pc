@@ -119,6 +119,18 @@ Result<Flow> onShowMessage(Machine &m) {
 	return Flow::Yield;
 }
 
+// 43 (game-scripts.md, Command 43): 44's message printed whole at once; the script goes on at once. The game is
+// held while the glyphs load from the card, a load time the engine does not keep.
+Result<Flow> onShowMessageAtOnce(Machine &m) {
+	auto index = m.u8();
+	if (!index) {
+		return std::unexpected(index.error());
+	}
+	m.state().message = Message{.bank = m.context().messages, .index = *index, .atOnce = true};
+	m.state().windowOpen = true;
+	return Flow::Continue;
+}
+
 // 45 (game-scripts.md, Command 45): 44 with the message's number in a value, of which the low byte counts.
 Result<Flow> onShowMessageBy(Machine &m) {
 	auto index = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -674,6 +686,7 @@ void addTextCommands(Commands &c) {
 		c.set(kind->redraw, [kind](Machine &m) { return redrawBox(m, *kind); });
 	}
 	c.set(Command::ShowMessage, onShowMessage);
+	c.set(Command::ShowMessageAtOnce, onShowMessageAtOnce);
 	c.set(Command::ShowMessageBy, onShowMessageBy);
 	c.set(Command::ShowOtherGlyphs, onShowOtherGlyphs);
 	c.set(Command::WaitPress, onWaitPress);

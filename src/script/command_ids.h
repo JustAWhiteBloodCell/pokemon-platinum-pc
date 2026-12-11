@@ -26,6 +26,7 @@ enum class Command : std::uint16_t {
 	SetNumber = 40,
 	Copy = 41,
 	SetValue = 42,
+	ShowMessageAtOnce = 43,
 	ShowMessage = 44,
 	ShowMessageBy = 45,
 	ShowOtherGlyphs = 621,

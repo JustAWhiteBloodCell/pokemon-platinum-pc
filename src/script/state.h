@@ -628,6 +628,8 @@ struct Message {
 	std::uint16_t index = 0;
 	// 621 prints it in other glyphs, read off the screen as the Unown's (game-scripts.md, Command 621).
 	bool otherGlyphs = false;
+	// 43 prints it whole at once, and the script goes on without waiting (game-scripts.md, Command 43).
+	bool atOnce = false;
 	bool operator==(const Message &) const = default;
 };
 
