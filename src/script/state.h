@@ -231,6 +231,9 @@ inline constexpr std::uint8_t kRoamers = 6;
 // The berries 387 plants (game-scripts.md, Command 387): items kFirstBerryItem on, berry 1 the first.
 inline constexpr std::uint16_t kFirstBerryItem = 149;
 inline constexpr std::uint8_t kBerries = 64;
+// 388's modes, and the frames mode 0 holds the script (game-scripts.md, Command 388).
+inline constexpr std::uint8_t kTreePoseCrouch = 0, kTreePoseUsual = 1;
+inline constexpr std::uint16_t kTreePoseFrames = 185;
 
 // The escape point 693 sets (game-scripts.md, Command 693): save section 6's record 4, a zone and a tile, with no warp
 // and facing down. By the explainer's guess it is where Dig and the Escape Rope lead.
@@ -764,6 +767,10 @@ struct ScriptState {
 	// Asked by 387, in order: the berry (1 to kBerries) to plant in the tree the script runs for, for whoever keeps
 	// the save to plant and clear this. Play plants none yet (O150).
 	std::vector<std::uint8_t> berriesPlanted;
+	// Asked by 388, for whoever draws the player to take and clear: `kTreePoseCrouch` (the pose at a berry tree, held
+	// `kTreePoseFrames`) or `kTreePoseUsual` (back to the form for walking, the bicycle or surfing). Play shows neither
+	// yet (O152).
+	std::optional<std::uint8_t> treePose;
 	// Asked by 645, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpChange> warpChanges;
 	// Asked by 394, in order; the field keeps them for the zone and clears this.

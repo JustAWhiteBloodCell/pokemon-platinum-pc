@@ -370,6 +370,22 @@ Result<std::uint16_t> hallSpeciesAnswer(Machine &m) {
 	return *m.input().hallSpecies;
 }
 
+// 388 (game-scripts.md, Command 388): a mode (a value): 0 asks for the player's pose at a berry tree and holds the
+// script kTreePoseFrames; 1 asks for the usual form back and yields a frame. Other modes are refused.
+Result<Flow> onTreePose(Machine &m) {
+	auto mode = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!mode) {
+		return std::unexpected(mode.error());
+	}
+	if (*mode > kTreePoseUsual) {
+		return fail(std::format("388 with mode {}: the modes are 0 and 1", *mode));
+	}
+	m.state().treePose = static_cast<std::uint8_t>(*mode);
+	m.context().until = Until::Frames;
+	m.context().wait = *mode == kTreePoseCrouch ? kTreePoseFrames - 1 : 0;
+	return Flow::Yield;
+}
+
 // 387 (game-scripts.md, Command 387): an item (a value), the berry to plant in the tree the script runs for, asked
 // of whoever keeps the save; the script goes on at once. The game takes any item; the engine refuses one that is
 // not a berry, and more than kBerries at once.
@@ -728,6 +744,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::TransferFull, given(Command::TransferFull, transferFullAnswer));
 	c.set(Command::StartRoamer, onStartRoamer);
 	c.set(Command::PlantBerry, onPlantBerry);
+	c.set(Command::TreePose, onTreePose);
 	c.set(Command::MakeExtraSave, onMakeExtraSave);
 	c.set(Command::VisitMarsh, onVisitMarsh);
 	c.set(Command::MarshCatches, given(Command::MarshCatches, marshCatchesAnswer));

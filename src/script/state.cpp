@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 116;
+constexpr std::uint32_t kVersion = 117;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -638,6 +638,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	for (const std::uint8_t berry : s.berriesPlanted) {
 		put(out, berry, 1);
 	}
+	put(out, s.treePose ? 1 : 0, 1);
+	put(out, s.treePose.value_or(0), 1);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1547,6 +1549,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 			return fail("the script state has a bad berry to plant");
 		}
 		s.berriesPlanted.push_back(static_cast<std::uint8_t>(berry));
+	}
+	const auto posed = r.get(1), pose = r.get(1);
+	if (posed > 1 || pose > kTreePoseUsual || (posed == 0 && pose != 0)) {
+		return fail("the script state has a bad pose at a berry tree");
+	}
+	if (posed == 1) {
+		s.treePose = static_cast<std::uint8_t>(pose);
 	}
 	const auto propFrames = propAnimationFrames(static_cast<std::uint8_t>(propSet));
 	if (animated > 1 || (animated == 1 && (propSet == 0 || propElapsed >= propFrames))) {

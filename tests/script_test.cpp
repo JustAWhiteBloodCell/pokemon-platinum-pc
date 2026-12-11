@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -197,6 +197,7 @@ void saveAndLoad() {
 	s.roamersStarted = {3, 4, 5};
 	s.soundsStopped = {0x5DC};
 	s.berriesPlanted = {1, 64};
+	s.treePose = script::kTreePoseUsual;
 	s.warpTo = script::WarpTo{411, 5, 6, 3};
 	s.sail = script::Sail{3, 3, 288, 100, 502};
 	s.recordsScreen = 5;
@@ -597,6 +598,34 @@ void flow() {
 		PT_CHECK(script::start(ss, one(stopf), {0, 0, 0}) && script::step(ss, commands, one(stopf), in) && ss.contexts.empty());
 		PT_CHECK((ss.soundsStopped == std::vector<std::uint16_t>{0x5DC}) && ss.playing[2] == 0);
 		PT_CHECK(script::load(script::save(ss)) == ss);
+	}
+	// 388 0 asks for the pose at a berry tree and holds the script 185 frames; 388 1 asks for the usual form and yields
+	// a frame; 388 2 is refused (tools/harness/script_tree_pose.py).
+	{
+		Builder pb(1);
+		pb.entry(0);
+		pb.op(treePose).u16(0).op(cmd::end);
+		const Blob pf = pb.done();
+		script::ScriptState ps;
+		PT_CHECK(script::start(ps, one(pf), {0, 0, 0}) && script::step(ps, commands, one(pf), {}));
+		PT_CHECK(ps.treePose == script::kTreePoseCrouch && script::load(script::save(ps)) == ps);
+		int frames = 1;
+		while (!ps.contexts.empty() && frames < 400 && script::step(ps, commands, one(pf), {})) {
+			++frames;
+		}
+		PT_CHECK(ps.contexts.empty() && frames == 1 + script::kTreePoseFrames);
+		Builder ub(1);
+		ub.entry(0);
+		ub.op(treePose).u16(1).op(cmd::end);
+		const Blob uf = ub.done();
+		script::ScriptState us;
+		PT_CHECK(script::start(us, one(uf), {0, 0, 0}) && script::step(us, commands, one(uf), {}) && !us.contexts.empty());
+		PT_CHECK(us.treePose == script::kTreePoseUsual && script::step(us, commands, one(uf), {}) && us.contexts.empty());
+		Builder bad(1);
+		bad.entry(0);
+		bad.op(treePose).u16(2).op(cmd::end);
+		script::ScriptState none;
+		PT_CHECK(!runAll(none, bad.done()));
 	}
 	// 651 writes 1 when event variable 0x4043 + N holds its target, else 0; N 4 is refused
 	// (tools/harness/script_variable_target.py). 614 clears flag 0x97C (tools/harness/script_clear_flag_97c.py).
