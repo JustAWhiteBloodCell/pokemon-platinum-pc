@@ -124,10 +124,12 @@ More of the "open" case, read the same way:
   glyph values 1, 2 and 3 in the button's row's colours 1, 2 and 3 (row 1 for GROUP MODE, row 0 for ABC MODE),
   centred in an 88-pixel button from 14 pixels down, a pixel higher on the chosen one.
 
-`phraseTop` and `phraseBottom` draw all of that. Beside the game's "open" case (menu_phrase.py's pictures,
-`phrase_screen_test` with `PT_PHRASE_PICTURES`), the bottom screen is equal at 5 bits and 268 pixels of the top
-differ, all of them the two arrow sprites at the phrase's sides. Not done (O162): the sprites, the cursor, the
-words' lists, input, fades and sounds. Play still closes 782 at once, a quit.
+- The arrows at the phrase's sides are pmsi's cells 9 (its OAM entry flipped, pointing left) and 8, from members
+  7, 9 and 10, centred at (6, 24) and (250, 24): the game's OAM shows two 16 x 16 entries of tile 112 there.
+
+`phraseTop` and `phraseBottom` draw all of that. Beside the game's "open" case, `tools/harness/menu_phrase.py` finds
+every pixel of both screens equal at 5 bits (`confirmed`). Not done (O162): the cursor sprites the other cases show,
+the words' lists, input, fades and sounds, and reading the save's phrase. Play still closes 782 at once, a quit.
 
 `tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in ten cases (the screen as it opens; the cursor
 on CONFIRM and on CANCEL; the groups; STATUS chosen; its list, and the list moved down 6 rows; B's question; ABC

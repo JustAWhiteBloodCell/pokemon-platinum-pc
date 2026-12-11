@@ -14,7 +14,10 @@ using rom::Result;
 constexpr const char *kArchive = "graphic/pmsi.narc";
 constexpr std::size_t kFrameScreen = 0, kFrameTiles = 1, kListScreen = 2, kListTiles = 3, kBackdropScreen = 4,
 					  kBackdropTiles = 5, kColors = 6, kModeScreen = 11, kGroupModeChosen = 15, kAbcModeNot = 16,
-					  kModeTiles = 20, kModeColors = 21;
+					  kModeTiles = 20, kModeColors = 21, kCells = 7, kSpriteTiles = 9, kSpriteColors = 10;
+// The arrows at the phrase's sides: cells 9 (pointing left) and 8, centred at these points (read from the game's OAM).
+constexpr std::size_t kLeftArrow = 9, kRightArrow = 8;
+constexpr std::array<std::array<std::int32_t, 2>, 2> kArrowAt{{{6, 24}, {250, 24}}};
 // The message banks: the groups' names, the plates' words and the screen's lines.
 constexpr std::uint16_t kGroupBank = 436, kLineBank = 437, kPlateBank = 438, kSentenceBank = 449;
 // The word banks in the ids' order, and how many ids each takes (field-menus.md, The phrase screen).
@@ -297,6 +300,21 @@ Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 		}
 		*into = std::move(*read);
 	}
+	auto cells = member<formats::g2d::Cells>(tree, kCells, formats::g2d::readCells);
+	auto spriteTiles = cells ? member<formats::g2d::Tiles>(tree, kSpriteTiles, formats::g2d::readTiles)
+							 : std::unexpected(cells.error());
+	auto spriteColors = spriteTiles
+							? member<formats::g2d::Palettes>(tree, kSpriteColors, formats::g2d::readPalettes)
+							: std::unexpected(spriteTiles.error());
+	if (!spriteColors) {
+		return std::unexpected(spriteColors.error());
+	}
+	if (cells->cells.size() <= std::max(kLeftArrow, kRightArrow)) {
+		return std::unexpected(Error{std::string(kArchive) + ": too few cells"});
+	}
+	art.cells = std::move(*cells);
+	art.spriteTiles = std::move(*spriteTiles);
+	art.spriteColors = std::move(*spriteColors);
 	auto colors = member<formats::g2d::Palettes>(tree, kColors, formats::g2d::readPalettes);
 	auto modeColors = colors ? member<formats::g2d::Palettes>(tree, kModeColors, formats::g2d::readPalettes)
 							 : std::unexpected(colors.error());
@@ -393,6 +411,8 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	place(out, backdrop);
 	place(out, list);
 	place(out, frame);
+	drawCellAt(out, art.cells, kLeftArrow, art.spriteTiles, art.spriteColors, kArrowAt[0][0], kArrowAt[0][1]);
+	drawCellAt(out, art.cells, kRightArrow, art.spriteTiles, art.spriteColors, kArrowAt[1][0], kArrowAt[1][1]);
 	return out;
 }
 

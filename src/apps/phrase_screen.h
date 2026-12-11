@@ -31,6 +31,9 @@ struct PhraseArt {
 	std::vector<std::uint16_t> colors, modeColors;
 	formats::Font font, buttonFont;
 	MessageArt box;  // the message's frame, the field's in style 0
+	formats::g2d::Cells cells;  // the top screen's sprites: members 7 (cells), 9 (tiles) and 10 (colours)
+	formats::g2d::Tiles spriteTiles;
+	formats::g2d::Palettes spriteColors;
 	std::vector<formats::Message> groups, plates, lines, sentences;
 	std::vector<std::vector<formats::Message>> words;  // the eleven word banks, in the ids' order
 };
