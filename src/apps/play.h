@@ -43,7 +43,8 @@ namespace pt::apps {
 struct PlayOptions {
 	std::filesystem::path rules = "scripts/field";
 	std::uint16_t zone = 0;
-	std::uint16_t previousZone = 0, returnZone = 0;  // as sim::FieldState's, from the save
+	std::uint16_t previousZone = 0;  // as sim::FieldState's, from the save
+	formats::LocationRecord returnPoint{};  // as sim::FieldState's, from the save
 	bool fastGear = false;
 	std::uint16_t registered = 0;  // the item on Y, from the save
 	std::optional<std::array<std::int32_t, 2>> at;  // a tile; by default the zone's first warp

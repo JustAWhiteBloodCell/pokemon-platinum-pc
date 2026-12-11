@@ -345,8 +345,16 @@ void people() {
 	// A warp keeps the zone it left as the previous zone (game-scripts.md, Commands 512 and 284), saved with the rest.
 	PT_CHECK(r.state.previousZone == 0);
 	auto marked = r.state;
-	marked.returnZone = 139;
+	marked.returnPoint = {139, 2, 18, 2, 1};
+	marked.registered = 450;
+	marked.previousZone = 7;
 	PT_CHECK(sim::load(sim::save(marked)) == marked);
+	// A step keeps what the rules do not see: the return point, the registered item, the previous zone.
+	if (auto kept = r.field->step(marked, {}, scripts)) {
+		PT_CHECK(kept->returnPoint == marked.returnPoint && kept->registered == 450 && kept->previousZone == 7);
+	} else {
+		PT_CHECK(false);
+	}
 	for (int k = 0; k < 100 && r.state.zone == 1; ++k)
 		r.step(down);
 	PT_CHECK(r.state.zone == 0 && r.state.people == before && r.state.previousZone == 1);

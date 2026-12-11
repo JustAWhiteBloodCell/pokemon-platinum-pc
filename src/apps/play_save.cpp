@@ -263,7 +263,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	formats::Save s = *startSave_;
 	s.zone = state_.zone;
 	s.previousZone = state_.previousZone;
-	s.returnZone = state_.returnZone;
+	s.returnPoint = state_.returnPoint;
 	s.bikeGear = state_.fastGear ? 1 : 0;
 	s.registeredItem = state_.registered;
 	if (state_.x < 0 || state_.z < 0 || state_.x > 0xFFFF || state_.z > 0xFFFF) {

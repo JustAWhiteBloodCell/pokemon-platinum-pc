@@ -12,6 +12,7 @@
 #include "formats/event.h"
 #include "formats/gamescript.h"
 #include "formats/map.h"
+#include "formats/save.h"
 #include "lua/rules.h"
 #include "rom/rom.h"
 #include "script/runner.h"
@@ -329,10 +330,12 @@ struct FieldState {
 	std::optional<Climb> climb{};  // while 191 climbs a wall: the pad and the rules leave the player alone
 	// The zone's weather: its header's, set on entering it; 195 and 196 clear it (game-scripts.md, Commands 195 and 196).
 	std::uint16_t weather = 0;
-	// Save section 6's records 2 and 3 (game-scripts.md, Commands 512 and 284): the zone a map change left, set by
-	// every warp, 190 and party move but not by a walk across a border; and the zone the last exit back leads to,
-	// which only the save gives yet (exits back are not followed: O111).
-	std::uint16_t previousZone = 0, returnZone = 0;
+	// Save section 6's record 2's zone (game-scripts.md, Commands 512 and 284): the zone a map change left, set by
+	// every warp, 190 and party move but not by a walk across a border.
+	std::uint16_t previousZone = 0;
+	// Save section 6's record 3, the return point: where a warp that leads back takes the player. Arriving on such a
+	// warp keeps the warp taken there; 283 sets it (field-movement.md, Warps that lead back).
+	formats::LocationRecord returnPoint{};
 	std::optional<Push> push{};
 	// The step entered another zone by walking: `FieldWorld::place` then clears Strength's flag.
 	bool arrived = false;

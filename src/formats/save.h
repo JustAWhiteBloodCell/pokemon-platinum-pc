@@ -118,6 +118,15 @@ inline constexpr std::size_t signatureAt = 0x20, signatureBytes = 0x600;
 // The bag's pockets, in the order of the bag screen's tabs (docs/re/saves.md, "Bag").
 enum class Pocket : std::uint8_t { items, medicine, balls, machines, berries, mail, battle, key };
 inline constexpr std::size_t pocketCount = 8;
+
+// A location record of save section 6 (docs/re/saves.md): five u32 words as the game keeps them, a zone, a warp of the
+// zone, an x and a z tile and a facing. With a warp other than kNoWarp the player lands on that warp's tile, and the x
+// and z are not read (field-movement.md, Warps that lead back).
+inline constexpr std::uint32_t kNoWarp = 0xFFFFFFFF;
+struct LocationRecord {
+	std::uint32_t zone = 0, warp = kNoWarp, x = 0, z = 0, facing = 0;
+	bool operator==(const LocationRecord &) const = default;
+};
 // Where each pocket starts in block 0, and how many 4-byte slots it has.
 inline constexpr std::size_t bagAt = 0x630;
 inline constexpr std::array<std::size_t, pocketCount> pocketAt{0x000, 0x51C, 0x6BC, 0x35C, 0x5BC, 0x4EC, 0x6F8, 0x294};
@@ -197,9 +206,12 @@ struct Save {
 	std::array<std::uint16_t, 8> rivalName{};  // as name
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;
-	// Section 6's records 2 and 3, their zone words only (game-scripts.md, Commands 512 and 284): the zone the last
-	// map change left (block 0 + 0x12A8) and the zone the last exit back leads to (0x12BC).
-	std::uint32_t previousZone = 0, returnZone = 0;
+	// Section 6's record 2's zone, the zone the last map change left (block 0 + 0x12A8; game-scripts.md, Commands 512
+	// and 284).
+	std::uint32_t previousZone = 0;
+	// Section 6's record 3 (block 0 + 0x12BC): where a warp that leads back takes the player (field-movement.md, Warps
+	// that lead back).
+	LocationRecord returnPoint;
 	// The bike's gear, section 6's u16 at + 0x8C (block 0 + 0x130C): 0 the steady gear, 1 the one that speeds up
 	// (re/field-movement.md, The bicycle).
 	std::uint16_t bikeGear = 0;

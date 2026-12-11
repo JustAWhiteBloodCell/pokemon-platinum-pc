@@ -212,7 +212,7 @@ void writes() {
 	s->look = 70;  // block 0 +0x83
 	s->zone = 415;
 	s->previousZone = 412;  // block 0 + 0x12A8 and 0x12BC
-	s->returnZone = 139;
+	s->returnPoint = {139, 2, 18, 0xFFFFFFFF, 1};
 	s->registeredItem = kBicycle;  // block 0 + 0xDA0
 	s->x = 4;
 	s->y = 6;
@@ -255,7 +255,7 @@ void writes() {
 		return;
 	PT_CHECK(r->half == 0 && r->footers[0].first == 2 && r->footers[1].first == 2);
 	PT_CHECK(r->money == 123456 && r->badges == 0xFF && r->look == 70 && r->zone == 415 && r->x == 4 && r->y == 6 && r->facing == 2);
-	PT_CHECK(r->previousZone == 412 && r->returnZone == 139 && rom::le32(rom::Bytes(*out), 0x12A8) == 412);
+	PT_CHECK(r->previousZone == 412 && r->returnPoint == s->returnPoint && rom::le32(rom::Bytes(*out), 0x12C8) == 0xFFFFFFFF && rom::le32(rom::Bytes(*out), 0x12A8) == 412);
 	PT_CHECK(r->registeredItem == kBicycle);
 	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1288) == 4 && rom::le32(rom::Bytes(*out), 0x128C) == 6);
 	PT_CHECK(r->dexGiven == 1 && r->dexNational == 5 && r->profileMark && (rom::Bytes(*out)[0x1643] == 5));

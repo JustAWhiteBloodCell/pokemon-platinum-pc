@@ -369,6 +369,26 @@ Of the ROM's 1,213 warps, 389 sit on 0x65, 0x5E or 0x5F tiles. The rest sit on a
 0x69 177, 0x6F 107, 0x6A, 0x6D, 0x6C 70-odd each, 0x67, 0x62, 0x63, 0x6B, 0x2C, 0x60) and 54 on behaviour 0: the
 engine takes those on stepping onto the tile (`guess`, question 8).
 
+### Warps that lead back
+
+`confirmed` by `tools/harness/field_warp_back.py`, from the TV station's floor zone 11 into its lift's car, zone 18;
+the explainer named the routines and the records. Six warps of the ROM have target zone 0xFFF and arrival 0x100, all
+at (3, 6) of event files 17, 104, 113, 141, 442 and 492: the lift cars, zones 18, 105, 114, 142, 463 and 516.
+- Arriving on a warp whose own arrival is 0x100 copies save section 6's record 1 (+ 0x14, the warp just taken: zone,
+  warp, x, z, facing) into record 3 (+ 0x3C), word for word: through the floor's door (warp 2 at (18, 3)), record 3
+  was (11, 2, 18, 3, 0).
+- Taking a warp of zone 0xFFF leads to record 3: onto its warp's tile in its zone. Record 3 is kept. Out of the car
+  the player stood on the door at (18, 3) and stepped out of it to (18, 4), facing down, as from any door. Set in the
+  car to zone 11, warp 0, the player came out of warp 0's tile (9, 18) at (9, 19).
+- With record 3's warp -1 and tile (12, 8), the player came out at (0, 1), not at the record's tile; why is not known
+  (O159). The explainer reads that the record's x and z are used then (`likely`, not borne out).
+- Command 283 writes record 3 (game-scripts.md, Command 283).
+
+The engine keeps record 3 in `sim::FieldState::returnPoint`, read from the save and written back to it. `step.lua`
+follows a warp of zone 0xFFF to the record's warp, and copies the warp taken into the record when the warp arrived
+on leads back. Play puts 283's point there. A record with no warp, or a zone or warp that does not exist, is not
+followed. As for every warp, the step out of the door is not modelled (O25).
+
 **Zone 5** is a room no warp of the ROM leads to. It shares its room (grid 123) with zones 416 and 417, whose warps
 sit on the mat at (4, 8); zone 5's own warp is at (4, 14), six tiles below the floor, on open tiles outside the room.
 Started there (pt_play starts on a zone's first warp), the player walks in the empty part of the block. Likely an
@@ -588,9 +608,10 @@ placed again on entering it, unseen cleared.
   facing and 72 frees it (`facingLocked`, saved, field state version 14): while locked, faces, walks and turns keep
   the facing (`confirmed`, `script_movement.py`; game-scripts.md, Movement lists). While a list moves the player
   `Field::step` runs no rules and reads no pad. A warp drops the running lists (O40).
-- `FieldState::previousZone` and `returnZone` are save section 6's records 2 and 3 (game-scripts.md, Commands 512 and
-  284): a warp (a move of more than one tile into another zone), 190, a party move and a white-out set the previous
-  zone to the zone left; a walk across a border does not. The return zone comes from the save only (O111).
+- `FieldState::previousZone` is save section 6's record 2's zone (game-scripts.md, Commands 512 and 284): a warp (a
+  move of more than one tile into another zone), 190, a party move and a white-out set it to the zone left; a walk
+  across a border does not. `FieldState::returnPoint` is record 3 ([Warps that lead back](#warps-that-lead-back)).
+  A step keeps every part of the state the rules do not set.
 - Heights: block-local, the tile's middle at ((tile × 16 + 8) − 256) units from the block's centre, rows by z
   (maps.md, both guesses). The grid's height plane is not applied (its units are unknown).
 

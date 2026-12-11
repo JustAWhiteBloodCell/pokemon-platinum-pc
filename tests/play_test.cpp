@@ -287,6 +287,36 @@ void useFades() {
 // The shops of goods from the player's ROM (tools/harness/shop_goods_buy.py): 329's list 0 starts with goods 7 at 500,
 // 330's with seal 1 at 50, and 728's with item 333 at 32 points; buying takes the money or points and keeps the goods,
 // and the game's state keeps what is held.
+// A warp that leads back (field-movement.md, Warps that lead back): the door into a lift's car keeps itself as the
+// return point, and the car's exit leads back to it; 283's return point is the field's.
+void warpsBack(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kFloor = 11, kCar = 18, kDoor = 2;  // a TV station floor, its lift's car, the car's door
+	constexpr std::int32_t kDoorX = 18, kDoorZ = 3;
+	apps::PlayOptions options = base;
+	options.zone = kFloor;
+	options.at = std::array<std::int32_t, 2>{kDoorX, kDoorZ + 1};
+	options.facing = sim::Facing::Up;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game)
+		return;
+	apps::Game &g = **game;
+	for (int k = 0; k < 120 && g.state().zone != kCar; ++k) {
+		PT_CHECK(g.step({.dz = -1}).has_value());
+	}
+	const formats::LocationRecord door{kFloor, kDoor, kDoorX, kDoorZ, static_cast<std::uint32_t>(sim::Facing::Up)};
+	PT_CHECK(g.state().zone == kCar && g.state().returnPoint == door);
+	for (int k = 0; k < 300 && g.state().zone == kCar; ++k) {
+		PT_CHECK(g.step({.dz = 1}, k % 2 == 0).has_value());
+	}
+	PT_CHECK(g.state().zone == kFloor && g.state().x == kDoorX && g.state().z == kDoorZ);
+	apps::PlayOptions pointed = base;
+	pointed.scripts.returnPoint = script::ReturnPoint{kCar, 0, 1, 2, 3};
+	auto set = apps::Game::create(image, pointed);
+	PT_CHECK(set && (*set)->step({}).has_value() && !(*set)->scripts().returnPoint &&
+			 ((*set)->state().returnPoint == formats::LocationRecord{kCar, 0, 1, 2, 3}));
+}
+
 // 74's stopped sounds leave the state with the step that heard them, for the audio to stop (play-audio.md).
 void soundsStopped(const rom::Image &image, const apps::PlayOptions &base) {
 	apps::PlayOptions options = base;
@@ -2593,6 +2623,7 @@ void playersRom() {
 	goodsShopSold(*image, options);
 	soundsStopped(*image, options);
 	messageAtOnce(*image, options);
+	warpsBack(*image, options);
 	servedAtOnce();
 	eventSlots();
 	paddedNumbers();

@@ -139,12 +139,29 @@ local function warp_here(state, input)
 	return w
 end
 
--- A warp a script sent elsewhere (command 645) leads to the zone it was given, from the same arrival.
+-- A warp that leads back (zone ELSEWHERE) has this arrival: it goes to the return point, save section 6's record 3,
+-- onto the record's warp (field-movement.md, Warps that lead back). A record with no warp is not followed (O159).
+local LEADS_BACK = 0x100
+local NO_WARP = 0xFFFFFFFF
+local WORD = 0x100000000  -- a record keeps the tile as a u32 word
+
+-- A warp a script sent elsewhere (command 645) leads to the zone it was given, from the same arrival. Arriving on a
+-- warp that leads back keeps the warp taken as the return point, as the game copies record 1 into record 3.
 local function follow(state, input, w)
 	local sent = w < SENT_WARPS and input["warp" .. w] or NONE
 	local target = sent ~= NONE and sent or warp_zone(state.zone, w)
-	if target == ELSEWHERE then return end  -- back where the player came from: not followed yet
 	local arrival = warp_arrival(state.zone, w)
+	if target == ELSEWHERE then
+		-- Another arrival there stops the game; a record that leads nowhere is not followed.
+		if arrival ~= LEADS_BACK or state.back_warp == NO_WARP or can_land(state.back_zone, state.back_warp) == 0 then
+			return
+		end
+		target, arrival = state.back_zone, state.back_warp
+	end
+	if warp_arrival(target, arrival) == LEADS_BACK then
+		state.back_zone, state.back_warp, state.back_x, state.back_z = state.zone, w, state.x % WORD, state.z % WORD
+		state.back_facing = state.facing
+	end
 	state.x = warp_x(target, arrival)
 	state.z = warp_z(target, arrival)
 	state.zone = target

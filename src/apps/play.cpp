@@ -101,7 +101,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	sim::FieldState start;
 	start.zone = options.zone;
 	start.previousZone = options.previousZone;
-	start.returnZone = options.returnZone;
+	start.returnPoint = options.returnPoint;
 	start.fastGear = options.fastGear;
 	start.registered = options.registered;
 	start.x = at[0];
@@ -830,7 +830,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.money = wild_.money;
 	told.filledBoxSlots = filledBoxSlots(wild_);
 	told.partyConditions = partyConditions(wild_);
-	told.returnZone = state.returnZone;
+	told.returnZone = static_cast<std::uint16_t>(state.returnPoint.zone);  // 16 bits, as 284 reads it
 	told.facing = static_cast<std::uint8_t>(state.facing);
 	told.ungrounded = sim::anyUngrounded(state);
 	told.fieldSeed = wild_.field.state;
@@ -1220,6 +1220,11 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	scripts.sounds.clear();
 	scripts.cries.clear();
 	scripts.soundsStopped.clear();
+	// 283's return point is kept in save section 6's record 3, the field's (game-scripts.md, Command 283).
+	if (const auto &point = scripts.returnPoint) {
+		next->returnPoint = {point->zone, point->warp, point->x, point->z, point->facing};
+		scripts.returnPoint.reset();
+	}
 	// Sweet Scent's wait ended: a battle on an encounter tile, otherwise its script (field-movement.md, From the party
 	// menu).
 	if (next->scented) {
@@ -1745,7 +1750,7 @@ rom::Result<void> Game::whiteOut(const sim::wild::State &wild, sim::FieldState &
 	const sim::FieldState left = state;
 	state = {};
 	state.previousZone = left.zone;
-	state.returnZone = left.returnZone;
+	state.returnPoint = left.returnPoint;
 	state.escape = sim::Location{respawn->outsideZone, respawn->outsideX, respawn->outsideZ, sim::Facing::Down};
 	state.zone = respawn->zone;
 	state.x = respawn->x;
@@ -2193,7 +2198,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.zone = static_cast<std::uint16_t>(save.zone);
 	// Zone ids are 16 bits wide in the game's records; the high half is dropped as 512 drops it.
 	options.previousZone = static_cast<std::uint16_t>(save.previousZone);
-	options.returnZone = static_cast<std::uint16_t>(save.returnZone);
+	options.returnPoint = save.returnPoint;
 	options.fastGear = save.bikeGear != 0;
 	options.registered = static_cast<std::uint16_t>(save.registeredItem);
 	options.at = std::array<std::int32_t, 2>{save.x, save.y};

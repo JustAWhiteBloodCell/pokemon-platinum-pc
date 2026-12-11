@@ -17,7 +17,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 27;
+constexpr std::uint32_t kVersion = 28;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // Movement code 0x30: the person follows the player (game-scripts.md, Movement 0x30).
@@ -97,6 +97,11 @@ enum FieldAt : std::uint8_t {
 	AtRide,
 	AtGear,
 	AtSpeed,
+	AtBackZone,
+	AtBackWarp,
+	AtBackX,
+	AtBackZ,
+	AtBackFacing,
 	FieldCount
 };
 
@@ -117,11 +122,16 @@ std::array<lua::Field, FieldCount> fieldsOf(const FieldState &s) {
 			 {"cycle", s.cycle, 0, static_cast<std::int64_t>(kMostCycle)},
 			 {"ride", value(s.ride), 0, value(Ride::Surf)},
 			 {"gear", s.fastGear ? 1 : 0, 0, 1},
-			 {"speed", s.speed, 0, kBikeTopSpeed}}};
+			 {"speed", s.speed, 0, kBikeTopSpeed},
+			 {"back_zone", s.returnPoint.zone, 0, UINT32_MAX},
+			 {"back_warp", s.returnPoint.warp, 0, UINT32_MAX},
+			 {"back_x", s.returnPoint.x, 0, UINT32_MAX},
+			 {"back_z", s.returnPoint.z, 0, UINT32_MAX},
+			 {"back_facing", s.returnPoint.facing, 0, UINT32_MAX}}};
 }
 
-FieldState stateOf(std::span<const lua::Field> f) {
-	FieldState s;
+// The state with the rules' fields put back into it; the rest is as it was.
+FieldState stateOf(FieldState s, std::span<const lua::Field> f) {
 	s.zone = static_cast<std::uint16_t>(f[AtZone].value);
 	s.x = static_cast<std::int32_t>(f[AtX].value);
 	s.z = static_cast<std::int32_t>(f[AtZ].value);
@@ -135,6 +145,8 @@ FieldState stateOf(std::span<const lua::Field> f) {
 	s.ride = static_cast<Ride>(f[AtRide].value);  // in range: the rules' fields are checked against theirs
 	s.fastGear = f[AtGear].value == 1;
 	s.speed = static_cast<std::uint8_t>(f[AtSpeed].value);
+	const auto word = [&](FieldAt at) { return static_cast<std::uint32_t>(f[at].value); };
+	s.returnPoint = {word(AtBackZone), word(AtBackWarp), word(AtBackX), word(AtBackZ), word(AtBackFacing)};
 	return s;
 }
 
@@ -320,7 +332,10 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.push ? s.push->elapsed : 0, 2);
 	put(out, s.arrived ? 1 : 0, 1);
 	put(out, s.previousZone, 2);
-	put(out, s.returnZone, 2);
+	for (const std::uint32_t word : {s.returnPoint.zone, s.returnPoint.warp, s.returnPoint.x, s.returnPoint.z,
+									 s.returnPoint.facing}) {
+		put(out, word, 4);
+	}
 	put(out, s.registered, 2);
 	const auto location = [&](const std::optional<Location> &l) {
 		put(out, l ? 1 : 0, 1);
@@ -458,7 +473,10 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	}
 	s.arrived = arrived == 1;
 	s.previousZone = static_cast<std::uint16_t>(get(bytes, at, 2));
-	s.returnZone = static_cast<std::uint16_t>(get(bytes, at, 2));
+	for (std::uint32_t *word : {&s.returnPoint.zone, &s.returnPoint.warp, &s.returnPoint.x, &s.returnPoint.z,
+								&s.returnPoint.facing}) {
+		*word = static_cast<std::uint32_t>(get(bytes, at, 4));
+	}
 	s.registered = static_cast<std::uint16_t>(get(bytes, at, 2));
 	// A location's flag, zone, x, z and facing; none when the flag is 0 and the rest is 0.
 	const auto location = [&](std::optional<Location> &l) -> bool {
@@ -1364,6 +1382,12 @@ std::vector<lua::HostFunction> FieldWorld::hostFunctions() {
 			 return a[0] >= 0 && a[0] <= UINT8_MAX && isWater(static_cast<std::uint8_t>(a[0])) ? 1 : 0;
 		 }},
 		{"warp_z", 2, [=](Args a) { return warpField(a, WarpZ); }},
+		// Whether a return point leads anywhere: its zone is one and has the warp.
+		{"can_land", 2,
+		 [this](Args a) -> std::expected<std::int64_t, lua::Error> {
+			 const bool zone = a[0] >= 0 && a[0] <= kMostU16;
+			 return zone && warp(static_cast<std::uint16_t>(a[0]), a[1]).has_value() ? 1 : 0;
+		 }},
 	};
 }
 
@@ -2342,19 +2366,8 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	if (auto r = rules_.step(fields, in); !r) {
 		return fail(r.error().message);
 	}
-	FieldState next = stateOf(fields);
-	next.facingLocked = state.facingLocked;
-	next.people = state.people;
-	next.talking = state.talking;
-	next.climb = state.climb;
-	next.weather = state.weather;
-	next.push = state.push;
-	next.arrived = state.arrived;
-	next.scripted = state.scripted;
-	next.templates = state.templates;
-	next.warps = state.warps;
-	next.movedWarps = state.movedWarps;
-	next.focusStandIn = state.focusStandIn;
+	FieldState next = stateOf(state, fields);
+	next.scented = false;
 	// The boulder being pushed slides on; one the rules just began pushing starts.
 	const auto boulder = [&](std::uint16_t index) {
 		return std::ranges::find_if(next.people, [&](const Person &p) { return p.index == index; });
