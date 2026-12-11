@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "battle_fixture.h"
+#include "record_format.h"
 #include "rom/rom.h"
 #include "rom_fixture.h"
 #include "sim/battle/effects.h"
@@ -381,9 +382,7 @@ std::vector<Recorded> readTurns(const char *path) {
 	std::vector<Recorded> out;
 	std::ifstream file(path);
 	std::string line;
-	if (!std::getline(file, line) || line != kFormat) {
-		std::printf("battle_turn_test: %s is not a record of %s: record it again (battle_turns.py record)\n", path,
-		            std::string(kFormat).c_str());
+	if (!pt::test::recordFormat(file, kFormat, path)) {
 		PT_CHECK(false);
 		return out;
 	}
@@ -597,6 +596,10 @@ void gamesMarsh() {
 	if (!d)
 		return;
 	std::ifstream in(path);
+	if (!pt::test::recordFormat(in, "format battle_marsh 1", path)) {
+		PT_CHECK(false);
+		return;
+	}
 	struct Step {
 		char action = 0;
 		std::vector<std::array<unsigned, 4>> draws;  // return address, catch byte, flee byte, balls

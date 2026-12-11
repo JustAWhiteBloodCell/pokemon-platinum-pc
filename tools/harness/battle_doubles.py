@@ -1396,6 +1396,11 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	n.close()
 
 
+# The record's first line; the replay refuses a file without it, so another kind of record is not misread.
+# Raise the number whenever a line gains or loses a field.
+FORMAT = "format battle_doubles 1"
+
+
 def record(rom: str, out: Path) -> None:
 	WORK.mkdir(parents=True, exist_ok=True)
 	jobs = []
@@ -1408,7 +1413,7 @@ def record(rom: str, out: Path) -> None:
 			jobs[0][1].wait()
 	for part, p in jobs:
 		p.wait()
-	out.write_text("".join(part.read_text() for part, _ in jobs if part.exists()))
+	out.write_text(FORMAT + "\n" + "".join(part.read_text() for part, _ in jobs if part.exists()))
 	print(f"wrote {out}: {sum(1 for part, _ in jobs if part.exists())} of {len(jobs)} cases")
 
 

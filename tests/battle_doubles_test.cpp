@@ -14,8 +14,10 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "record_format.h"
 #include "rom/rom.h"
 #include "rom_fixture.h"
 #include "sim/battle.h"
@@ -1779,10 +1781,18 @@ bool readBattler(std::istringstream &in, Battler &b) {
 	return true;
 }
 
+// The record's format (tools/harness/battle_doubles.py, FORMAT): a file of another kind or version is refused
+// rather than misread.
+constexpr std::string_view kFormat = "format battle_doubles 1";
+
 std::vector<Recorded> readRecord(const char *path) {
 	std::vector<Recorded> out;
 	std::ifstream file(path);
 	std::string line;
+	if (!pt::test::recordFormat(file, kFormat, path)) {
+		PT_CHECK(false);
+		return out;
+	}
 	while (std::getline(file, line)) {
 		std::istringstream in(line);
 		std::string word;
