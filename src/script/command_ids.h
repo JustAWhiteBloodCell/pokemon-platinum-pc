@@ -301,6 +301,7 @@ enum class Command : std::uint16_t {
 	BallCapsules = 169,
 	TownMapView = 170,
 	ContestRecord = 278,
+	Autograph = 299,
 	Overlay121 = 800,
 	CardPick = 738,
 	UnownSeenCount = 644,

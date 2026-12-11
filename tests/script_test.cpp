@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, ballCapsules = 169, townMapView = 170, overlay121 = 800, cardPick = 738, mysteryGift = 574, setReturnPoint = 283, floorBox = 285, orbsBack = 797, showMenuInColumns = 72, showTalkerMessage = 524, setMapBlockBits = 371, screenEffect = 525, phraseScreen = 782, contestRecord = 278, unnamed634 = 634, geonet = 517, phraseInterview = 165, hatch = 428, fieldNibble = 735, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, ballCapsules = 169, townMapView = 170, overlay121 = 800, cardPick = 738, mysteryGift = 574, setReturnPoint = 283, floorBox = 285, orbsBack = 797, showMenuInColumns = 72, showTalkerMessage = 524, setMapBlockBits = 371, screenEffect = 525, phraseScreen = 782, contestRecord = 278, unnamed634 = 634, geonet = 517, phraseInterview = 165, hatch = 428, fieldNibble = 735, autograph = 299, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -692,8 +692,9 @@ void flow() {
 		script::ScriptState none;
 		PT_CHECK(!runAll(none, bad.done()));
 	}
-	// 169, 170, 800, 738, 278, 634, 517 and 165 open their screen and wait until it is left
-	// (tools/harness/script_screens.py, script_key_screens.py, script_geonet.py, script_phrase_interview.py).
+	// 169, 170, 800, 738, 278, 634, 517, 165 and 299 open their screen and wait until it is left
+	// (tools/harness/script_screens.py, script_key_screens.py, script_geonet.py, script_phrase_interview.py,
+	// script_autograph.py).
 	for (const auto &[op, screen] : {std::pair{ballCapsules, script::Screen::BallCapsules},
 									 std::pair{townMapView, script::Screen::TownMapView},
 									 std::pair{overlay121, script::Screen::Overlay121},
@@ -701,7 +702,8 @@ void flow() {
 									 std::pair{contestRecord, script::Screen::ContestRecord},
 									 std::pair{unnamed634, script::Screen::Unnamed634},
 									 std::pair{geonet, script::Screen::Geonet},
-									 std::pair{phraseInterview, script::Screen::PhraseInterview}}) {
+									 std::pair{phraseInterview, script::Screen::PhraseInterview},
+									 std::pair{autograph, script::Screen::Autograph}}) {
 		Builder sb(1);
 		sb.entry(0);
 		sb.op(op).op(cmd::end);

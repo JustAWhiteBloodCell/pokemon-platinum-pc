@@ -363,7 +363,7 @@ Result<Flow> onOpenBattlePointsShop(Machine &m) {
 	return Flow::Yield;
 }
 
-// 169, 170, 800, 738, 278, 634, 517 and 165 (game-scripts.md, each command's paragraph): no operands; each opens its screen and
+// 169, 170, 800, 738, 278, 634, 517, 165 and 299 (game-scripts.md, each command's paragraph): no operands; each opens its screen and
 // waits until it is left.
 Commands::Meaning openScreen(Screen screen) {
 	return [screen](Machine &m) -> Result<Flow> {
@@ -864,6 +864,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::Geonet, openScreen(Screen::Geonet));
 	c.set(Command::PhraseInterview, openScreen(Screen::PhraseInterview));
 	c.set(Command::Hatch, onHatch);
+	c.set(Command::Autograph, openScreen(Screen::Autograph));
 	c.set(Command::ShowFrontierRecord, onShowFrontierRecord);
 	c.set(Command::ShowTowerRecord, onShowTowerRecord);
 	c.set(Command::IsMachine, given(Command::IsMachine, isMachineAnswer));
