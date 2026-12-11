@@ -232,6 +232,9 @@ struct Input {
 	// The ARM9 table 371 reads (0x020F04CC, 24 bytes), as bits: bit i set where byte i is not 0 (game-scripts.md,
 	// Command 371); none where no ROM gives it, and 371 then fails.
 	std::optional<std::uint32_t> mapBlockBits = {};
+	// Whether a party member is an egg whose hatch counter (friendship, section A + 0x0C) is 0, asked by 428; none
+	// where no party is given. 428 fails without one, as the game halts.
+	std::optional<bool> eggReady = {};
 };
 
 // What a command leaves its script to do next.

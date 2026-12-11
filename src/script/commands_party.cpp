@@ -389,6 +389,21 @@ Result<Flow> onPhraseScreen(Machine &m) {
 	return Flow::Yield;
 }
 
+// 428 (game-scripts.md, Command 428): no operands. Opens the hatch of the party's first egg whose counter is 0 and
+// waits until it is over; the game halts where there is none, and so 428 fails.
+Result<Flow> onHatch(Machine &m) {
+	const auto &ready = m.input().eggReady;
+	if (!ready) {
+		return fail("428 asks whether an egg is ready to hatch, and no party is given here");
+	}
+	if (!*ready) {
+		return fail("428 with no egg ready to hatch: the game halts");
+	}
+	m.state().screen = Screen::Hatch;
+	m.context().until = Until::Screen;
+	return Flow::Yield;
+}
+
 // 437 (game-scripts.md, Command 437): a value picking the records screen, 0-5; waits until the screen is closed.
 Result<Flow> onShowRecords(Machine &m) {
 	auto screen = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -848,6 +863,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::Unnamed634, openScreen(Screen::Unnamed634));
 	c.set(Command::Geonet, openScreen(Screen::Geonet));
 	c.set(Command::PhraseInterview, openScreen(Screen::PhraseInterview));
+	c.set(Command::Hatch, onHatch);
 	c.set(Command::ShowFrontierRecord, onShowFrontierRecord);
 	c.set(Command::ShowTowerRecord, onShowTowerRecord);
 	c.set(Command::IsMachine, given(Command::IsMachine, isMachineAnswer));

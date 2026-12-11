@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, ballCapsules = 169, townMapView = 170, overlay121 = 800, cardPick = 738, mysteryGift = 574, setReturnPoint = 283, floorBox = 285, orbsBack = 797, showMenuInColumns = 72, showTalkerMessage = 524, setMapBlockBits = 371, screenEffect = 525, phraseScreen = 782, contestRecord = 278, unnamed634 = 634, geonet = 517, phraseInterview = 165, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, ballCapsules = 169, townMapView = 170, overlay121 = 800, cardPick = 738, mysteryGift = 574, setReturnPoint = 283, floorBox = 285, orbsBack = 797, showMenuInColumns = 72, showTalkerMessage = 524, setMapBlockBits = 371, screenEffect = 525, phraseScreen = 782, contestRecord = 278, unnamed634 = 634, geonet = 517, phraseInterview = 165, hatch = 428, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -3091,6 +3091,7 @@ void playersRom() {
 			every.mysteryGift = script::MysteryGift{};
 			every.partyHeldItems = std::vector<std::uint16_t>{};
 			every.talkerKind = 0;
+			every.eggReady = true;
 			every.mapBlockBits = 0;
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
@@ -4287,6 +4288,27 @@ void bagTests() {
 		ps.screen.reset();
 		PT_CHECK(script::setVariable(ps, 0x4080, 1) && script::step(ps, commands, one(phraseFile), {}));
 		PT_CHECK(ps.contexts.empty() && script::variable(ps, 0x4080) == 1);
+	}
+	// 428 fails with no party or no egg ready, and otherwise opens the hatch and waits until it is over
+	// (tools/harness/script_hatch.py).
+	{
+		Builder hb(1);
+		hb.entry(0);
+		hb.op(hatch).op(cmd::end);
+		const Blob hatchFile = hb.done();
+		for (const std::optional<bool> ready : {std::optional<bool>{}, std::optional<bool>{false}}) {
+			script::ScriptState hs;
+			script::Input given;
+			given.eggReady = ready;
+			PT_CHECK(script::start(hs, one(hatchFile), {0, 0, 0}) && !script::step(hs, commands, one(hatchFile), given));
+		}
+		script::ScriptState hs;
+		script::Input given;
+		given.eggReady = true;
+		PT_CHECK(script::start(hs, one(hatchFile), {0, 0, 0}) && script::step(hs, commands, one(hatchFile), given));
+		PT_CHECK(hs.screen == script::Screen::Hatch && script::load(script::save(hs)) == hs);
+		hs.screen.reset();
+		PT_CHECK(script::step(hs, commands, one(hatchFile), given) && hs.contexts.empty());
 	}
 	// 525 starts effect 4 and its poll gives 1 once kEffectFourFrames have passed, the loop polling at each step as file
 	// 237 does; effect 0's poll does not end effect 4; unused modes fail (tools/harness/script_screen_effect.py).

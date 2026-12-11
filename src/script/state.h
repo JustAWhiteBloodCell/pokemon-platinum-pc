@@ -87,8 +87,9 @@ enum class Screen : std::uint8_t {
 	Unnamed634 = 7,  // 634: not named; left with A or B
 	Geonet = 8,  // 517: text, then a menu, left with B
 	PhraseInterview = 9,  // 165: questions answered with phrases; left when the player changes their mind with B
+	Hatch = 10,  // 428: the party's first egg whose counter is 0 hatches, and the player may nickname it
 };
-inline constexpr Screen kLastScreen = Screen::PhraseInterview;
+inline constexpr Screen kLastScreen = Screen::Hatch;
 inline constexpr std::uint16_t kTimedScreenFrames = 266;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (game-scripts.md, Commands 713 and 714).
@@ -828,7 +829,7 @@ struct ScriptState {
 	// `kTreePoseFrames`) or `kTreePoseUsual` (back to the form for walking, the bicycle or surfing). Play shows neither
 	// yet (O152).
 	std::optional<std::uint8_t> treePose;
-	// Opened by 169, 170, 800, 738, 782, 278, 634, 517 or 165; whoever runs the screen clears this when it is left, and the
+	// Opened by 169, 170, 800, 738, 782, 278, 634, 517, 165 or 428; whoever runs the screen clears this when it is left, and the
 	// script goes on. Play runs none of them yet (O153).
 	std::optional<Screen> screen;
 	// The variable 782's phrase screen answers in, 0 for none (game-scripts.md, Command 782).
