@@ -309,6 +309,16 @@ Result<std::uint16_t> hourAnswer(Machine &m) {
 	return std::uint16_t{*m.input().hour};
 }
 
+// 803 (game-scripts.md, Command 803): 1 when two minutes have passed since the field system's stamp (+ 0xC4), which
+// is 0 as found and which no command is known to write (O171).
+Result<std::uint16_t> clockPassedAnswer(Machine &m) {
+	constexpr std::uint64_t kClockStamp = 0, kPassedSeconds = 120;
+	if (!m.input().clockSeconds) {
+		return fail("803 needs the clock");
+	}
+	return std::uint16_t{*m.input().clockSeconds - kClockStamp >= kPassedSeconds};
+}
+
 // 787 (game-scripts.md, Command 787): the game's heap check shows nothing, and the engine keeps no heaps.
 Result<Flow> onCheckHeaps(Machine &m) {
 	auto mode = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -465,6 +475,7 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::TimeOfDay, onTimeOfDay);
 	c.set(Command::Weekday, given(Command::Weekday, weekdayAnswer));
 	c.set(Command::Hour, given(Command::Hour, hourAnswer));
+	c.set(Command::ClockPassed, given(Command::ClockPassed, clockPassedAnswer));
 	c.set(Command::CheckHeaps, onCheckHeaps);
 	c.set(Command::ReadCompanion, readFlag(kCompanionFlag));
 	c.set(Command::SetCompanion, raiseFlag(kCompanionFlag));

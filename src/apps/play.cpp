@@ -855,6 +855,9 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	if (const auto days = sim::new_game::dayCount({date_[0], date_[1], date_[2]})) {
 		told.date = std::array<std::uint8_t, 4>{static_cast<std::uint8_t>((kWeekdayOfDayZero + *days) % kWeekdays),
 												date_[2], date_[1], date_[0]};
+		// 803's clock: seconds since 1 January 2000, to the hour play keeps.
+		constexpr std::uint64_t kDaySeconds = 86400, kHourSeconds = 3600;
+		told.clockSeconds = std::uint64_t{*days} * kDaySeconds + std::uint64_t{hour_} * kHourSeconds;
 	}
 	std::uint8_t fit = 0;
 	for (std::size_t i = 0; i < wild_.party.size() && i < 6; ++i) {

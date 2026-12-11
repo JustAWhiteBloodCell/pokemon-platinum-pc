@@ -242,6 +242,9 @@ struct Input {
 	// 480 reads (game-scripts.md, Command 480); none where no save is given, and 480 then fails.
 	std::optional<std::uint16_t> towerBest = {};
 	std::optional<std::uint16_t> frontierMarks = {};
+	// The game clock in seconds since 1 January 2000, as the save's clock fields count, asked by 803; none where no
+	// clock is given.
+	std::optional<std::uint64_t> clockSeconds = {};
 };
 
 // What a command leaves its script to do next.

@@ -1247,9 +1247,10 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 
 // With PT_SAVE and PT_SAVE_OUT set: the player's save, a Master Ball given, a step east into the grass from where it
 // stands and a catch, saved by play into PT_SAVE_OUT for the harness to load (saves.md, Saving from play). Before play
-// starts, the score gains 3, record 5 gains 1, accessory 3 has 2 and backdrop 17 is got next, as scripts would leave them;
-// the Battle Frontier's records 4, 0x0B, 0x23, 0x47 and 0x4B are 100, 5, 9, 3 and 7 and its four bytes of bits 0xFF in
-// the save, and play saves 709 0 0's, 721 0's and 725 0's writes (game-scripts.md, Commands 709 and 721, 725 and 732).
+// starts, the score gains 3, record 5 gains 1, accessory 3 has 2 and backdrop 17 is got next, as scripts would leave
+// them; the Battle Frontier's records 4, 0x0B, 0x23, 0x47 and 0x4B are 100, 5, 9, 3 and 7 and its four bytes of bits
+// 0xFF in the save, and play saves 709 0 0's, 721 0's and 725 0's writes (game-scripts.md, Commands 709 and 721, 725
+// and 732).
 void playersSaveCatch(const rom::Image &image, const apps::PlayOptions &base) {
 	const char *in = std::getenv("PT_SAVE");
 	const char *out = std::getenv("PT_SAVE_OUT");
