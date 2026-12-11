@@ -149,8 +149,9 @@ move (`wild::Choice::passTo`), where the DS asks after the move. So choosing a m
 (`FighterLooks::batonPass`), while a member who can fight is not out, opens the members first; the one confirmed is
 the move's `passTo`, and Cancel goes back to the moves. With no one to pass to the move is chosen at once, and fails in
 the battle. The member who comes in takes the moves' menu; its coming in is not drawn (O164), nor is one Roar or
-Whirlwind forces in. `battle_screen_test` (`batonPassPicks`) checks the menu on synthetic data; the pass in a battle
-is `battle_effects_test`'s.
+Whirlwind forces in. `battle_screen_test` checks the menu on synthetic data (`batonPassPicks`), and plays Route 201's
+grass battle with a lead whose only move is Baton Pass: the members open, the second member comes in, the moves'
+menu is its own, and it wins (`batonPassBattle`).
 
 **Battle scene** (options word bit 7, [options.md](../re/options.md)). With the scene OFF, a move's line stays 51
 frames after its letters, not 125: the game plays no animation. `tools/harness/view_battle_scene.py` (trainer 195,

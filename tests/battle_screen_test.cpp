@@ -857,6 +857,59 @@ void faintThenSwitch(const rom::Image &image, const fs::Tree &tree, const render
 	std::printf("battle_screen_test: the lead fainted and the second member won, %zu lines\n", lines.size());
 }
 
+// The same grass with a fast lead whose only move is Baton Pass: Fight, the move, the members open, the second member
+// is picked and comes in; it keeps fighting with its own moves and wins.
+void batonPassBattle(const rom::Image &image, const fs::Tree &tree) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	constexpr std::uint16_t kBatonPass = 226, kTackle = 33;
+	const sim::battle::Battler lead{.species = 387, .level = 30, .attack = 14, .defence = 13, .speed = 200, .spAttack = 11,
+									.spDefence = 13, .hp = 60, .maxHp = 60, .moves = {kBatonPass, 0, 0, 0}, .pp = {40, 0, 0, 0}};
+	const sim::battle::Battler second{.species = 390, .level = 30, .attack = 80, .defence = 60, .speed = 70, .spAttack = 60,
+									  .spDefence = 60, .hp = 90, .maxHp = 90, .moves = {kTackle, 0, 0, 0}, .pp = {35, 0, 0, 0}};
+	options.party = {lead, second};
+	auto made = apps::Game::create(image, options);
+	auto play = apps::BattlePlay::create(image, tree);
+	PT_CHECK(made.has_value() && play.has_value());
+	if (!made || !play) {
+		return;
+	}
+	apps::Game &g = **made;
+	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
+	for (int frames = 0; frames < 60 && !play->active(g); ++frames) {
+		PT_CHECK(g.step({.dx = 1}));
+	}
+	PT_CHECK(play->active(g));
+	play->setDrain(apps::HpDrain::Game, 0);
+	bool picked = false, passed = false;
+	for (int frames = 0; frames < 40000 && play->active(g); ++frames) {
+		if (!play->screen()) {
+			PT_CHECK(play->step(g, {}).has_value());
+			continue;
+		}
+		const auto &screen = *play->screen();
+		if (screen.menu == apps::BattleMenu::Members && screen.passing && !picked) {
+			picked = true;
+			PT_CHECK(play->step(g, press({Action::Right})).has_value());
+			PT_CHECK(play->step(g, press({Action::Confirm})).has_value());
+		} else if (screen.menu != apps::BattleMenu::None) {
+			PT_CHECK(play->step(g, press({Action::Confirm})).has_value());
+		} else {
+			PT_CHECK(play->step(g, {}).has_value());
+		}
+		passed = passed || (g.wild().battle && g.wild().fighting == 1);
+		if (play->screen() && passed) {
+			PT_CHECK(play->screen()->batonPass[0] == false && play->screen()->maxPp[0] == 35);
+		}
+	}
+	std::printf("battle_screen_test: Baton Pass: picked %d, passed %d, fighting %u, outcome %d\n", picked, passed,
+				g.wild().fighting, static_cast<int>(g.wild().last.value_or(sim::wild::Outcome::Ran)));
+	PT_CHECK(picked && passed && !play->active(g) && g.wild().last == sim::wild::Outcome::Won && g.wild().fighting == 1);
+}
+
 // The same grass with a Master Ball in the bag: Bag, the ball pocket, the ball; the throw plays and the wild Pokémon
 // joins the party.
 void catchFromGrass(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
@@ -1131,6 +1184,7 @@ void playersGame() {
 		const auto fast = playFromGrass(*image, tree, **device, apps::HpDrain::Fast);
 		PT_CHECK(!game.empty() && game == fast);
 		faintThenSwitch(*image, tree, **device);
+		batonPassBattle(*image, tree);
 		catchFromGrass(*image, tree, **device);
 		doubleFromScript(*image, tree, **device);
 		multiFromScript(*image, tree);
