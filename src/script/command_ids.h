@@ -123,6 +123,7 @@ enum class Command : std::uint16_t {
 	RecordMember = 696,
 	MemberWithMove = 154,
 	RestartField = 161,
+	PhraseInterview = 165,
 	OpenStarters = 180,
 	TakeStarter = 181,
 	NameMember = 187,
