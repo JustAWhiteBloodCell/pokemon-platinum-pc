@@ -653,7 +653,7 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::Splash, Effect::Charge, Effect::Endeavor, Effect::Encore,
                                      Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
-                                     Effect::Assist,
+                                     Effect::Assist, Effect::MirrorMove,
                                      Effect::Return, Effect::Frustration, Effect::Payback, Effect::Tickle,
                                      Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
                                      Effect::FuryCutter, Effect::Disable, Effect::WorrySeed,
@@ -710,7 +710,8 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::Curse, Effect::Spite, Effect::Splash, Effect::Charge,
                                      Effect::Endeavor, Effect::Encore, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::Swallow, Effect::Disable,
-                                     Effect::Assist, Effect::WorrySeed, Effect::HelpingHand, Effect::Tailwind,
+                                     Effect::Assist, Effect::MirrorMove,
+                                     Effect::WorrySeed, Effect::HelpingHand, Effect::Tailwind,
                                      Effect::Sandstorm, Effect::StealthRock, Effect::SunnyDay,
                                      Effect::RainDance, Effect::Hail, Effect::Roar};
 

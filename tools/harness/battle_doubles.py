@@ -1066,6 +1066,27 @@ CASES.update({
 	                           {**PLAYER, **moves(3, ASSIST, 45), **BIG})
 	   for k in range(6)},
 })
+# Mirror Move (119, effect 9: the last move that hit the user, or in a double a drawn one used at it) for player
+# battler 0 beside Tackle against Tackle and Growl or Leer; and for Magnemite beside Ralts's Tackle and Growl,
+# against the player battlers on Tackle; for player battler 0 against foes at accuracy stage 0, who miss often;
+# and against Magnemite's Mimic (102), which lacks the mirror flag. Every battler at 999 HP, eight turns.
+MIRROR_MOVE = 119
+CASES.update({
+	**{f"mirror-player{k}": Case((0xE3000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                             {**moves(0, MIRROR_MOVE, 33), **moves(2, 33, 33), **PLAIN_FOES, **BIG})
+	   for k in range(8)},
+	**{f"mirror-foes{k}": Case((0xE4000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                           {**PLAYER, **moves(1, MIRROR_MOVE, 33), **moves(3, 33, 45), **BIG})
+	   for k in range(8)},
+	**{f"mirror-miss{k}": Case((0xE5000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                           {**moves(0, MIRROR_MOVE, 33), **moves(2, 33, 33), **PLAIN_FOES, **BIG,
+	                            (1, 0x1E): bytes([0]), (3, 0x1E): bytes([0])})
+	   for k in range(8)},
+	**{f"mirror-mimic{k}": Case((0xE6000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                            {**moves(0, MIRROR_MOVE, 33), **moves(2, 33, 33), **moves(1, MIMIC, 33),
+	                             **moves(3, 33, 45), **BIG})
+	   for k in range(8)},
+})
 # Chatter by a foe Chatot (441): Magnemite made Chatot, with Chatter beside Tackle, against the player
 # battlers on Tackle, every battler at 999 HP, eight turns; its confusion chance comes from the default cry.
 CHATOT, SPECIES = 441, 0x00

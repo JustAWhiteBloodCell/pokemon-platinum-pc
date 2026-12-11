@@ -67,6 +67,7 @@ enum class Effect : std::uint16_t {
 	Swallow = 162,    // a heal of a quarter, a half or all the maximum HP by the count; the count and its stages go
 	Copycat = 242,   // the last move any battler used, played as if chosen
 	Assist = 180,    // a move of another party member's, picked by a draw
+	MirrorMove = 9,  // the last move that hit the user, played as if chosen
 	LevelDamage = 87,
 	LockOn = 94,
 	MeanLook = 106,
@@ -388,6 +389,7 @@ inline constexpr std::uint16_t kSpitPower = 100;
 inline constexpr std::uint8_t kRolloutUses = 5, kCurlFactor = 2;  // doubled once more after Defense Curl
 inline constexpr std::uint32_t kRollLock = kBideLock;  // the lock bit Bide shares
 inline constexpr std::uint8_t kEncoreLeast = 3, kEncoreSpread = 5, kEncoreMost = kEncoreLeast + kEncoreSpread - 1;
+// The ROM's list Encore and Mirror Move compare effects with (battle.md, Encore; Mirror Move).
 inline constexpr std::array<MoveId, 6> kEncoreBarred{MoveId::Transform,  MoveId::Mimic,  MoveId::Sketch,
                                                      MoveId::MirrorMove, MoveId::Encore, MoveId::Struggle};
 // Self-Destruct and Explosion halve the defender's defence before its stage (battle.md, Self-Destruct).

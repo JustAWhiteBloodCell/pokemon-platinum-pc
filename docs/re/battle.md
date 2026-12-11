@@ -1643,6 +1643,35 @@ whose moves Mimic changed, where the engine reads the changed ones; the guess th
 bar more moves (Gravity's and Heal Block's); a side with a member in reserve, a single battle and a multi
 battle (refused).
 
+## Mirror Move
+
+## Mirror Move
+
+**Effect 9** (Mirror Move 119, Flying, status, target 0x01) plays the last move aimed at the user that has bit
+0x10 of its flags byte (the mirror flag: Tackle, Growl and Leer have it, Mirror Move, Assist, Copycat, Mimic
+and Swords Dance do not), whether it hit or missed (`~/pt-explainer/out/effects-28-127-181-9.txt`, part 4; the
+game keeps it at ctx+0x3084 + 2 x battler, `likely`). The engine keeps it in `BattleState::mirrored`, set
+after each move for every battler the move was aimed at, and cleared as a battler comes in. With no move, or
+one whose effect is the effect of a move on the ROM's list Encore reads (Transform, Mimic, Sketch, Mirror
+Move, Encore, Struggle), it fails with a pass. Else the move plays as if chosen; a move at one chosen battler
+takes a foe drawn then, as Copycat's does, and the game writes that target into the user's chosen-target slot.
+
+In a double battle with no move kept, the explainer reads a second table, the last move each battler used at
+the user, and draws a battler from it until one has a move (LR 0x02242FE7). In the records it never draws: the
+two are written together, so the table has a move only when the first does. It could differ for a battler that
+came in during the battle, which the engine refuses.
+
+The AI has terms only under flag 2 (not played).
+
+`confirmed`: `battle_doubles.py`'s mirror cases in trainer 368's double, eight turns at 999 HP: Mirror Move
+beside Tackle for player battler 0 against Tackle and Growl or Leer, and against them at accuracy stage 0, so
+they often miss; for Magnemite beside Ralts's Tackle and Growl; and for player battler 0 against Magnemite's
+Mimic. 256 of 256 turns the same. With only a move that hit kept, 102 of the 128 turns at accuracy stage 0 are
+the same; without the flag test, 127; without the drawn foe, 83 of the other 128.
+
+**Not measured:** the second table's draws (refused: a battler that came in); a move on Encore's list kept;
+Mirror Move in a single battle (refused); flag 2's terms.
+
 ## Leech Seed
 
 **Effect 84** (Leech Seed 73, Grass, status, accuracy 90, at one chosen battler) seeds the target. After the accuracy

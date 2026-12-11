@@ -1055,6 +1055,35 @@ void assist() {
 	PT_CHECK(!step(reserve, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 }
 
+// Mirror Move (battle.md, Mirror Move): with no move aimed at the user it fails; after a foe's move with the mirror
+// flag, aimed at it, it plays that move; one without the flag leaves it as it was.
+void mirrorMove() {
+	Data d = data();
+	constexpr std::uint16_t kMirrorMove = 74, kPlainMove = 73;  // not the ROM's numbers
+	constexpr std::uint8_t kMirrorFlag = 0x10;
+	d.moves[kMirrorMove] = mv(raw(Effect::MirrorMove), raw(MoveKind::Status), 0, raw(Target::Varies));
+	d.moves[kMirrorMove].accuracy = 0;
+	d.moves[kPlainMove] = d.moves[45];
+	d.moves[45].flags |= kMirrorFlag;
+	d.moves[kPlainMove].flags = 0;
+	BattleState s = four(60, 10, 19, 9, 0x3171);  // the fastest: Mirror Move comes first
+	s.battlers[0].moves = {kMirrorMove, 0, 0, 0};
+	s.battlers[0].pp = {20, 0, 0, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.battlers[1].moves = {45, 0, 0, 0};
+	s.battlers[3].moves = {kPlainMove, 0, 0, 0};
+	auto first = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(first && !first->actions.empty() && first->actions.front().battler == 0 &&
+	         !first->actions.front().hit);
+	PT_CHECK(s.mirrored[0] == 45);
+	auto second = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(second && !second->actions.empty() && second->actions.front().battler == 0 &&
+	         second->actions.front().move == 45);
+	BattleState single = s;
+	single.count = 2;
+	PT_CHECK(!step(single, {.player = {Choice{0, 1}}}, d));
+}
+
 // Stockpile, Spit Up and Swallow (battle.md): three counts with their stages, a fourth fails; Swallow at a count of
 // 2 heals half the maximum HP and takes the count and its stages away.
 void stockpile() {
@@ -1779,8 +1808,8 @@ void gamesTurns() {
 		std::uint8_t reserves = three || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
 		// What the record does not hold, from the engine's last turn: the holds, Bide's stores, Lucky Chant,
 		// the screens, the last moves used, Gravity, Safeguard, Protect's counters, Taunt's, Charge's,
-		// Encore's and Disable's turns, Lock-On, Future Sight, the compared speeds, the turn count and when
-		// each battler came in.
+		// Encore's and Disable's turns, Lock-On, Future Sight, the compared speeds, the turn count, when each
+		// battler came in and the moves Mirror Move reads.
 		BattleState carried{.kind = Kind::Trainer, .count = 4};
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
@@ -1802,6 +1831,7 @@ void gamesTurns() {
 			s.aimedAt = carried.aimedAt;
 			s.rolls = carried.rolls;
 			s.battleLast = carried.battleLast;
+			s.mirrored = carried.mirrored;
 			s.stockpile = carried.stockpile;
 			s.piledDefence = carried.piledDefence;
 			s.piledSpDefence = carried.piledSpDefence;
@@ -2141,6 +2171,7 @@ int main() {
 	leechSeed();
 	copycat();
 	assist();
+	mirrorMove();
 	stockpile();
 	friendship();
 	payback();

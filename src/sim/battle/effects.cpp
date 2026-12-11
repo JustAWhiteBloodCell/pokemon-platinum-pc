@@ -499,6 +499,7 @@ void pass(BattleState &state) {
 void let(BattleState &state, std::uint8_t battler) {
 	state.arrived[battler] = state.turns;
 	state.used[battler] = 0;  // `guess`: the slot's last move is cleared as a battler comes in (battle.md, Mimic)
+	state.mirrored[battler] = 0;  // and the move Mirror Move would play (battle.md, Mirror Move)
 	state.protects[battler] = 0;  // `guess`: so is Protect's counter (battle.md, Protect and Detect)
 	state.taunted[battler] = 0;   // `guess`: and Taunt's turns (battle.md, Taunt)
 	state.charged[battler] = 0;   // and Charge's, as its mark goes on a switch (battle.md, Charge)
@@ -1794,6 +1795,42 @@ Result<void> playAssist(Context &c) {
 	return play(calledContext, m);
 }
 
+// Mirror Move (battle.md, Mirror Move): the last move with the mirror flag aimed at the user. With none, or one
+// whose effect is on Encore's list, it fails with a pass; else the move is played as if chosen, a foe drawn as
+// Metronome's is. A single battle, and a battler that came in during the battle, where the game's draws for a
+// move used at it before are not measured, are refused.
+Result<void> playMirrorMove(Context &c) {
+	BattleState &s = c.state;
+	if (s.count != kDoubleCount || s.arrived[c.who] != 0) {
+		return fail("battle: Mirror Move in a single battle, or by a battler that came in, is not measured");
+	}
+	const std::uint16_t called = s.mirrored[c.who];
+	const bool barred = called == 0 || called >= c.data.moves.size() ||
+	                    std::ranges::any_of(kEncoreBarred, [&](MoveId id) {
+		                    return raw(id) < c.data.moves.size() &&
+		                           c.data.moves[raw(id)].effect == c.data.moves[called].effect;
+	                    });
+	if (barred) {
+		Action a = actionOf(c, c.who);
+		a.hit = false;
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	if (auto p = played(called, c.data); !p) {
+		return fail(std::format("battle: Mirror Move called move {}, which is not played: {}", called,
+		                        p.error().message));
+	}
+	const Move &m = c.data.moves[called];
+	const Move used = sported(charged(hidden(m, s.battlers[c.who]), s.battlers[c.who]),
+	                          sportsOn(std::span(s.battlers).first(s.count)));
+	const std::uint8_t target = m.target == Target::Chosen ? pickFoe(s, c.who) : c.choice.target;
+	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target},
+	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
+	                      .id = called};
+	return play(calledContext, m);
+}
+
 // Follow Me (battle.md, Follow Me): no draw and no failure; the user's side takes it as its Follow Me user, the last
 // one this turn, for the rest of the turn.
 Result<void> playFollowMe(Context &c) {
@@ -2544,10 +2581,11 @@ const Family kSpitUpFamily{.handler = playSpitUp, .chosen = true, .aimed = true}
 const Family kSwallowFamily{.handler = playSwallow, .user = true};
 const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAssistFamily{.handler = playAssist, .varies = true};
+const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 137> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 138> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2674,6 +2712,7 @@ const std::array<std::pair<Effect, const Family *>, 137> kFamilies{{
 	{Effect::FollowMe, &kFollowFamily},
 	{Effect::Metronome, &kMetronomeFamily},
 	{Effect::Assist, &kAssistFamily},
+	{Effect::MirrorMove, &kMirrorMoveFamily},
 	{Effect::Copycat, &kCopycatFamily},
 	{Effect::Stockpile, &kStockpileFamily},
 	{Effect::SpitUp, &kSpitUpFamily},
@@ -2904,6 +2943,21 @@ Result<void> levitating(const BattleState &state, std::uint8_t who, const Move &
 	}
 	return {};
 }
+// The bit of a move's flags that lets Mirror Move copy it (battle.md, Mirror Move).
+constexpr std::uint8_t kMirrorFlag = 0x10;
+
+// After a move with the mirror flag: each battler it was aimed at, hit or missed, keeps it as the last move at it
+// (battle.md, Mirror Move).
+void noteMirrored(BattleState &state, const Turn &turn, std::size_t from, const Data &data) {
+	for (std::size_t i = from; i < turn.actions.size(); ++i) {
+		const Action &a = turn.actions[i];
+		const bool mirrorable = a.move < data.moves.size() && (data.moves[a.move].flags & kMirrorFlag) != 0;
+		if (mirrorable && a.target < state.count && a.target != a.battler) {
+			state.mirrored[a.target] = a.move;
+		}
+	}
+}
+
 
 // What Gravity changes that the engine does not play is refused: a barred move used, and a Ground move beside a
 // battler that is Flying or has Levitate, which Gravity brings down (battle.md, Gravity).
@@ -2985,7 +3039,9 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	Context c{.state = state, .who = who, .choice = choice, .move = used, .data = data, .speedOrder = speedOrder,
 	          .turn = turn, .biding = biding, .id = id,
 	          .previous = previous};
+	const std::size_t before = turn.actions.size();
 	auto r = play(c, m);
+	noteMirrored(state, turn, before, data);
 	state.battleLast = id;  // after the move: Copycat reads the one before it (battle.md, Copycat)
 	// Fury Cutter's count: one more after a hit, 0 after a miss; another move leaves it (battle.md, Fury
 	// Cutter).
