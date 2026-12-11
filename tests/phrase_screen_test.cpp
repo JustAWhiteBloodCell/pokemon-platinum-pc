@@ -100,7 +100,10 @@ void inputCases() {
 		PT_CHECK(play(s, {Action::Confirm, Action::Confirm}, choices) ==
 				 (std::vector<std::uint16_t>{apps::kPhraseMoveSound, apps::kPhraseLockedSound}));
 		PT_CHECK(play(s, {Action::Cancel}, choices) == moves(1) && s.view.cursor == apps::PhraseCursor::Slot);
-		PT_CHECK(play(s, {Action::Cancel}, choices) == moves(1) && s.end == apps::PhraseEnd::Quit);
+		// B asks first, on NO; Up to YES and A leaves.
+		PT_CHECK(play(s, {Action::Cancel}, choices) == moves(1) && s.view.cursor == apps::PhraseCursor::Quit);
+		PT_CHECK(s.view.quit == 1 && s.end == apps::PhraseEnd::Open);
+		PT_CHECK(play(s, {Action::Up, Action::Confirm}, choices) == moves(2) && s.end == apps::PhraseEnd::Quit);
 	}
 }
 
@@ -186,6 +189,9 @@ void playersRom() {
 						 Action::Confirm}},
 		{"list-back", {Action::Confirm, Action::Down, Action::Right, Action::Confirm, Action::Cancel, Action::Cancel}},
 		{"groups-cancel", {Action::Confirm, Action::Down, Action::Down, Action::Down, Action::Down}},
+		{"quit-question", {Action::Cancel}},
+		{"quit-no", {Action::Cancel, Action::Confirm}},
+		{"quit-back", {Action::Cancel, Action::Cancel}},
 	};
 	constexpr int firstPress = 60, gap = 30, shown = 98;
 	for (const auto &[name, keys] : cases) {

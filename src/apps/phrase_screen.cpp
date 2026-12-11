@@ -8,6 +8,7 @@ using input::Action;
 
 // The groups' grid: 3 columns, 4 rows, and a fifth row holding only the groups' CANCEL.
 constexpr std::size_t kGroupColumns = 3, kGroupRows = 4, kGroupsCancel = kPhraseGroups;
+constexpr std::uint8_t kQuitYes = 0, kQuitNo = 1;
 
 bool pressed(input::Actions keys, Action action) { return input::has(keys, action); }
 
@@ -22,7 +23,8 @@ void moveTo(PhraseScreen &screen, PhraseCursor cursor, std::int32_t lag = kMoveS
 	screen.sounds.push_back(kPhraseMoveSound);
 }
 
-// On the phrase: Down to CONFIRM, A to the groups, B leaves the phrase as it was (O162: the game asks first).
+// On the phrase: Down to CONFIRM, A to the groups, B asks whether to quit with the cursor on NO; the question and
+// its window show at once and the arrows go on stepping.
 void onSlot(PhraseScreen &screen, input::Actions keys, const PhraseChoices &) {
 	if (pressed(keys, Action::Confirm)) {
 		screen.view.group = 0;
@@ -31,7 +33,24 @@ void onSlot(PhraseScreen &screen, input::Actions keys, const PhraseChoices &) {
 	} else if (pressed(keys, Action::Down)) {
 		moveTo(screen, PhraseCursor::Confirm);
 	} else if (pressed(keys, Action::Cancel)) {
+		screen.view.cursor = PhraseCursor::Quit;
+		screen.view.quit = kQuitNo;
+		screen.sounds.push_back(kPhraseMoveSound);
+	}
+}
+
+// The quit question: Up and Down between YES and NO; A on YES leaves the phrase as it was, A on NO and B go back to
+// the phrase.
+void onQuit(PhraseScreen &screen, input::Actions keys, const PhraseChoices &) {
+	std::uint8_t &q = screen.view.quit;
+	if (pressed(keys, Action::Confirm) && q == kQuitYes) {
 		screen.end = PhraseEnd::Quit;
+		screen.sounds.push_back(kPhraseMoveSound);
+	} else if (pressed(keys, Action::Confirm) || pressed(keys, Action::Cancel)) {
+		screen.view.cursor = PhraseCursor::Slot;
+		screen.sounds.push_back(kPhraseMoveSound);
+	} else if ((pressed(keys, Action::Up) && q == kQuitNo) || (pressed(keys, Action::Down) && q == kQuitYes)) {
+		q = q == kQuitYes ? kQuitNo : kQuitYes;
 		screen.sounds.push_back(kPhraseMoveSound);
 	}
 }
@@ -137,7 +156,7 @@ void onWord(PhraseScreen &screen, input::Actions keys, const PhraseChoices &choi
 
 using Handler = void (*)(PhraseScreen &, input::Actions, const PhraseChoices &);
 // One handler per place the cursor stands, in PhraseCursor's order.
-constexpr std::array<Handler, 5> kHandlers{onSlot, onPlate, onPlate, onGroup, onWord};
+constexpr std::array<Handler, 6> kHandlers{onSlot, onPlate, onPlate, onGroup, onWord, onQuit};
 
 }  // namespace
 

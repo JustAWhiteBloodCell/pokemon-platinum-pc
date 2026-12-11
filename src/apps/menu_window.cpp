@@ -77,10 +77,11 @@ render::Picture menuWindow(const MenuArt &art, std::uint32_t columns, std::uint3
 }
 
 render::Picture yesNoPicture(const MenuArt &art, const formats::Font &font, const std::vector<std::uint16_t> &yes,
-							 const std::vector<std::uint16_t> &no, std::uint8_t cursor, std::uint32_t columns) {
+							 const std::vector<std::uint16_t> &no, std::uint8_t cursor, std::uint32_t columns,
+							 std::int64_t wordsX) {
 	render::Picture out = menuWindow(art, columns, 4);
-	letters(out, font, art, yes, 8 + 8, 8 + 0);
-	letters(out, font, art, no, 8 + 8, 8 + 16);
+	letters(out, font, art, yes, 8 + wordsX, 8 + 0);
+	letters(out, font, art, no, 8 + wordsX, 8 + 16);
 	letters(out, font, art, std::array{kMenuCursor}, 8, 8 + 16 * std::int64_t{cursor > 0});
 	return out;
 }

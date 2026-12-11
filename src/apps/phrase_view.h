@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "apps/menu_draw.h"
+#include "apps/menu_window.h"
 #include "apps/play.h"
 #include "formats/g2d.h"
 #include "formats/text.h"
@@ -35,6 +36,7 @@ struct PhraseArt {
 	formats::g2d::Cells cells;  // the top screen's sprites: members 7 (cells), 9 (tiles) and 10 (colours)
 	formats::g2d::Tiles spriteTiles;
 	formats::g2d::Palettes spriteColors;
+	MenuArt menu;  // the quit question's YES/NO window (readMenuArt)
 	formats::g2d::Cells buttonCells;  // the bottom screen's: members 22 (cells), 24 (tiles) and 25 (colours)
 	formats::g2d::Tiles buttonTiles;
 	formats::g2d::Palettes buttonColors;
@@ -62,7 +64,8 @@ inline constexpr std::size_t kPhraseWords = 2;
 // Where the cursor stands: while the phrase is chosen, on a word's slot or on CONFIRM or CANCEL; or, a slot chosen,
 // on one of the groups (PhraseView::group, kPhraseGroups for the groups' CANCEL); or, a group chosen, on one of its
 // words (PhraseView::word, in phraseWords' order, the list's first shown row PhraseView::top).
-enum class PhraseCursor : std::uint8_t { Slot, Confirm, Cancel, Group, Word };
+// Quit: B on the phrase asks whether to leave without doing anything, YES or NO (PhraseView::quit).
+enum class PhraseCursor : std::uint8_t { Slot, Confirm, Cancel, Group, Word, Quit };
 
 struct PhraseView {
 	PhraseCursor cursor = PhraseCursor::Slot;
@@ -70,7 +73,8 @@ struct PhraseView {
 	// Frames since the cursor's place was shown or moved, negative while its part opens and its sprites are hidden:
 	// the cursor blinks by it and the arrows step by `arrows` (field-menus.md, The phrase screen).
 	std::int32_t clock = 0, arrows = 0;
-	bool blended = false;  // the groups seen again after a list: blended over the layers below
+	bool blended = false;   // the groups seen again after a list: blended over the layers below
+	std::uint8_t quit = 1;  // the question's cursor: 0 YES, 1 NO
 	std::uint16_t sentence = 0;
 	std::array<std::uint16_t, kPhraseWords> words{kNoWord, kNoWord};
 	std::array<bool, kPhraseGroups> groups{};

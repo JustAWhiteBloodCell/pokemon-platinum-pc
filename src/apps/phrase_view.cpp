@@ -64,6 +64,19 @@ constexpr std::uint16_t kWordIdBits = 0x0FFF;
 constexpr std::uint16_t kSlotCommand = 0x11C;
 constexpr std::size_t kKindRow = 5;
 constexpr std::size_t kLocked = 12, kChoose = 0, kConfirm = 0, kCancel = 1, kLastLine = 12;
+// The quit question: bank 437's entry 8 in the message box, and its YES and NO (entries 9 and 10) in a window 8 tiles
+// wide and 4 high with its frame's top left at (176, 112).
+constexpr std::size_t kQuitLine = 8, kQuitYes = 9, kQuitNo = 10;
+constexpr std::uint32_t kQuitColumns = 8;
+constexpr std::array<std::int64_t, 2> kQuitAt{176, 112};
+// Its letters and their shadow are this screen's palette row 11's colours 1 and 2.
+constexpr std::size_t kQuitRow = 11;
+constexpr std::uint8_t kQuitInk = 1, kQuitShadow = 2;
+constexpr std::int64_t kQuitWordsX = 14;  // the words from the window's left, 6 further in than the field's
+// The cursor's cell, 6 x 12 from (8, 9) of the picture on the cursor's row, 16 down for NO, is row 11's colour 15
+// where the window's paper shows.
+constexpr std::int64_t kQuitCursorX = 8, kQuitCursorY = 9, kQuitCursorW = 6, kQuitCursorH = 12, kQuitRowStep = 16;
+constexpr std::uint8_t kQuitCursorPaper = 15;
 constexpr std::uint32_t kWidth = 256, kHeight = 192;
 constexpr std::int64_t kTile = kTileSize;
 
@@ -264,6 +277,22 @@ void writeCells(render::Picture &out, const formats::Font &font, std::span<const
 	}
 }
 
+// `over`'s drawn pixels onto `out` with its top left at (x, y).
+void place(render::Picture &out, const render::Picture &over, std::int64_t x, std::int64_t y) {
+	for (std::uint32_t oy = 0; oy < over.extent.height; ++oy) {
+		for (std::uint32_t ox = 0; ox < over.extent.width; ++ox) {
+			const std::int64_t tx = x + ox, ty = y + oy;
+			const std::size_t from = (std::size_t{oy} * over.extent.width + ox) * render::kRgbaBytes;
+			if (over.rgba[from + render::kAlpha] == 0 || tx < 0 || ty < 0 || tx >= out.extent.width ||
+				ty >= out.extent.height) {
+				continue;
+			}
+			const auto to = static_cast<std::size_t>(ty * out.extent.width + tx) * render::kRgbaBytes;
+			std::copy_n(&over.rgba[from], render::kRgbaBytes, &out.rgba[to]);
+		}
+	}
+}
+
 // `over`'s drawn pixels onto `out`.
 void place(render::Picture &out, const render::Picture &over) {
 	for (std::size_t i = 0; i < out.rgba.size(); i += render::kRgbaBytes) {
@@ -411,6 +440,11 @@ Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 		return std::unexpected(Error{"button font: " + bfont.error().message});
 	}
 	art.buttonFont = std::move(*bfont);
+	auto menu = readMenuArt(tree);
+	if (!menu) {
+		return std::unexpected(Error{"the phrase screen's YES/NO window: " + menu.error().message});
+	}
+	art.menu = std::move(*menu);
 	auto box = readMessageArt(tree);
 	if (!box) {
 		return std::unexpected(Error{"the phrase screen's message box: " + box.error().message});
@@ -440,6 +474,9 @@ Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 	// Palette row 0 is the kind's row (see kKindRow).
 	if (art.colors.size() < (kKindRow + 1) * kRowColors) {
 		return std::unexpected(Error{std::string(kArchive) + ": the palette has no row for the phrase's kind"});
+	}
+	for (const std::uint8_t k : {kQuitInk, kQuitShadow}) {
+		art.menu.windowColors[k] = colorAt(art.colors, kQuitRow, k);
 	}
 	const auto kindRow = art.colors.begin() + static_cast<std::ptrdiff_t>(kKindRow * kRowColors);
 	std::copy_n(kindRow, kRowColors, art.colors.begin());
@@ -520,8 +557,25 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	inside(list, kWindowRight, kWindowBottom);
 	drawLayer(frame, art.frame, art.frameTiles, art.colors);
 	drawBoxFrame(frame, art.box);
-	writeWindow(frame, art, kMessageWindow, art.lines[kChoose], 0, kMessageTextY, kMessageWindow.ink,
-				kMessageWindow.shadow);
+	const bool asking = view.cursor == PhraseCursor::Quit;
+	writeWindow(frame, art, kMessageWindow, art.lines[asking ? kQuitLine : kChoose], 0, kMessageTextY,
+				kMessageWindow.ink, kMessageWindow.shadow);
+	if (asking) {
+		place(frame, yesNoPicture(art.menu, art.font, characters(art.lines[kQuitYes]), characters(art.lines[kQuitNo]),
+								  view.quit, kQuitColumns, kQuitWordsX),
+			  kQuitAt[0], kQuitAt[1]);
+		const std::uint16_t paper = art.menu.windowColors[kQuitCursorPaper];
+		const std::uint16_t cell = colorAt(art.colors, kQuitRow, kQuitCursorPaper);
+		const std::int64_t top = kQuitAt[1] + kQuitCursorY + kQuitRowStep * view.quit;
+		for (std::int64_t y = top; y < top + kQuitCursorH; ++y) {
+			for (std::int64_t x = kQuitAt[0] + kQuitCursorX; x < kQuitAt[0] + kQuitCursorX + kQuitCursorW; ++x) {
+				const auto i = static_cast<std::size_t>(y * kWidth + x) * render::kRgbaBytes;
+				if (std::equal(&frame.rgba[i], &frame.rgba[i] + render::kRgbaBytes, rgbaOf15(paper).begin())) {
+					putPixel15(frame, x, y, cell);
+				}
+			}
+		}
+	}
 	const formats::Message none;
 	writeWindow(frame, art, kPhraseWindow, none, 0, 0, kPhraseWindow.ink, kPhraseWindow.shadow);
 	writeSentence(frame, art, view, art.colors);
@@ -581,10 +635,10 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 				   kGroupCursorAt[1] + static_cast<std::int32_t>(kGroupRowStep) * row);
 	}
 	place(out, frame);
-	if (choosing || listing || (view.cursor == PhraseCursor::Slot && blinkShown(view.clock))) {
+	if (choosing || listing || asking || (view.cursor == PhraseCursor::Slot && blinkShown(view.clock))) {
 		drawCellAt(out, art.cells, kSlotFrame, art.spriteTiles, art.spriteColors, kSlotFrameAt[0], kSlotFrameAt[1]);
 	}
-	if (view.cursor == PhraseCursor::Slot && view.clock >= 0) {
+	if ((view.cursor == PhraseCursor::Slot || asking) && view.clock >= 0) {
 		const std::int32_t step = arrowStep(view.arrows);
 		drawCellAt(out, art.cells, kLeftArrow, art.spriteTiles, art.spriteColors, kArrowAt[0][0] - step,
 				   kArrowAt[0][1]);

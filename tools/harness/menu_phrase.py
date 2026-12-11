@@ -44,6 +44,8 @@ CASES = {
     "list-back": ("a", "down", "right", "a", "b", "b"),
     "groups-cancel": ("a",) + ("down",) * 4,
     "quit-question": ("b",),
+    "quit-no": ("b", "a"),
+    "quit-back": ("b", "b"),
     "abc-mode": (ABC_MODE,),
     "abc-mode-back": (ABC_MODE, GROUP_MODE),
 }

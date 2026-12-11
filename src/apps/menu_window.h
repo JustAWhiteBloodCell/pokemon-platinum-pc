@@ -35,11 +35,13 @@ inline constexpr std::uint16_t kMenuCursor = 0x11F;
 
 // The YES/NO menu: its window 6 x 4 tiles at tile (25, 13), so its picture 64 x 48 at (192, 96); YES at the window's
 // (8, 0), NO at (8, 16), the cursor at (0, 16 x cursor). `yes` and `no` are the entries' character codes. Another
-// screen's window may be narrower (`columns`).
+// screen's window may be narrower (`columns`) or set the words further in (`wordsX`, from the window's left).
 inline constexpr std::array<std::int32_t, 2> kYesNoAt{192, 96};
+inline constexpr std::int64_t kYesNoWordsX = 8;
 [[nodiscard]] render::Picture yesNoPicture(const MenuArt &art, const formats::Font &font,
 										   const std::vector<std::uint16_t> &yes, const std::vector<std::uint16_t> &no,
-										   std::uint8_t cursor, std::uint32_t columns = 6);
+										   std::uint8_t cursor, std::uint32_t columns = 6,
+										   std::int64_t wordsX = kYesNoWordsX);
 
 // A script's menu (field-menus.md, Script menus): the choice menu 64-67 or 72 shows, or 68-71's list. The window
 // holds the options in `columns` columns filled down each column first, a row 16 pixels; the cursor stands before the

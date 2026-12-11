@@ -157,8 +157,13 @@ Input (`stepPhrase` in `phrase_screen.h`; the drawing is `phrase_view.h`), each 
 case or in probes of the same start (presses at chosen gaps), `confirmed`:
 
 - On the phrase, Down goes to CONFIRM, then Right to CANCEL and Left back, Up to the phrase. A on the phrase opens the
-  groups with the cursor on the first, open or not. Each move and each A plays 0x5DC; B on the phrase played 0x5DC
-  too (the quit question follows; here B ends the screen without the phrase until that is drawn).
+  groups with the cursor on the first, open or not. Each move and each A plays 0x5DC.
+- B on the phrase (0x5DC) asks at once, in the same frame's picture 2 frames on, whether to quit: bank 437 entry 8 in
+  the message box and YES and NO (entries 9 and 10) in a window 8 x 4 tiles, its frame's top left at (176, 112),
+  the cursor on NO. Its letters are row 11's colours 1 and 2, the words 14 pixels from the window's left, and the
+  cursor's 6 x 12 cell row 11's colour 15. The arrows go on stepping and the slot's frame stays. A on NO and B go
+  back to the phrase ("quit-no", "quit-back"); A on YES leaves the phrase as it was (not pressed in a case: the
+  field follows).
 - On the groups the arrows move over the 3 x 4 grid, and Down from the last row reaches the groups' CANCEL, framed by
   cell 11 centred at (132, 150) ("groups-cancel"). A on a group not open plays 0x5F2 and stays; on an open one it
   opens its list with the cursor on the first word.
@@ -176,15 +181,16 @@ case or in probes of the same start (presses at chosen gaps), `confirmed`:
   sooner), 42 after a word is chosen and 29 after B in a list. The game's picture after a frame shows the sprites of
   the frame before.
 - `phrase_screen_test` steps the screen through each case's presses from its opening and draws it at the case's
-  frame; menu_phrase.py finds every pixel of both screens equal in all ten cases with an engine picture.
+  frame; menu_phrase.py finds every pixel of both screens equal in all thirteen cases with an engine picture.
 - The mode buttons (touched on the DS) take `menu` ([controls.md](controls.md)); not stepped until the ABC mode is
   drawn.
 
 `phraseTop` and `phraseBottom` draw all of that. Beside the game's cases open, confirm, cancel, groups,
-group-status, status-list, status-list-down, word-chosen, list-back and groups-cancel,
+group-status, status-list, status-list-down, word-chosen, list-back, groups-cancel, quit-question, quit-no and
+quit-back,
 `tools/harness/menu_phrase.py` finds every pixel of both screens equal at 5 bits (`confirmed`). Not done (O162):
-the other groups' words, which words are unlocked (save section 34, `guess`), the ABC mode and quit question, the
-fades, and reading the save's phrase. Play still closes 782 at once, a quit.
+the other groups' words, which words are unlocked (save section 34, `guess`), the ABC mode, the fades, and reading
+the save's phrase. Play still closes 782 at once, a quit.
 
 `tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in ten cases (the screen as it opens; the cursor
 on CONFIRM and on CANCEL; the groups; STATUS chosen; its list, and the list moved down 6 rows; B's question; ABC
