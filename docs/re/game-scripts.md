@@ -279,6 +279,26 @@ ran with menus (files 92, 209, 344, 375, 423 and 440) end too; file 479's entry 
 
 `script_test` prints the full list.
 
+## Screens
+
+The screen commands each open a screen and hold the script until it is left. The engine sets `ScriptState::screen`
+and waits (`Until::Screen`) until whoever runs the screen clears it; play runs none of them and clears each in the
+frame it opens, none drawn (O153). Each command's paragraph below has the evidence.
+
+| Command | `Screen` | The screen, and how it is left | Record |
+|---|---|---|---|
+| 169 | `BallCapsules` | The Ball Capsule editor; B | `script_screens.py` |
+| 170 | `TownMapView` | The Town Map to look at; B | `script_screens.py` |
+| 800 | `Overlay121` | Not named; it ends by itself after 266 frames | `script_screens.py` |
+| 738 | `CardPick` | Three cards to pick from; not with A or B | `script_screens.py` |
+| 782 | `Phrase` | A phrase of words; CONFIRM writes 1 to its variable, a quit leaves 0 | `script_phrase_screen.py` |
+| 278 | `ContestRecord` | The player's link contest record; A or B | `script_key_screens.py` |
+| 634 | `Unnamed634` | Not named; A or B | `script_key_screens.py` |
+| 517 | `Geonet` | Geonet: text, then a menu; B | `script_geonet.py` |
+| 165 | `PhraseInterview` | Questions answered with phrases; B when the player changes their mind | `script_phrase_interview.py` |
+| 428 | `Hatch` | The party's first egg whose counter is 0 hatches; the nickname question | `script_hatch.py` |
+| 299 | `Autograph` | An autograph drawn by touch; YES after DONE saves it | `script_autograph.py` |
+
 ## Link-only and out of scope
 
 These commands need another DS or the Nintendo Wi-Fi Connection, which this port does not make. The engine refuses

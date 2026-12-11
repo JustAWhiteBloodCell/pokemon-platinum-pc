@@ -363,8 +363,7 @@ Result<Flow> onOpenBattlePointsShop(Machine &m) {
 	return Flow::Yield;
 }
 
-// 169, 170, 800, 738, 278, 634, 517, 165 and 299 (game-scripts.md, each command's paragraph): no operands; each opens its screen and
-// waits until it is left.
+// The screen commands with no operands (game-scripts.md, Screens): each opens its screen and waits until it is left.
 Commands::Meaning openScreen(Screen screen) {
 	return [screen](Machine &m) -> Result<Flow> {
 		m.state().screen = screen;

@@ -77,6 +77,7 @@ enum class Until : std::uint8_t {
 };
 inline constexpr Until kLastUntil = Until::Screen;
 // A screen a command opens and waits on (game-scripts.md, Commands 169, 170, 800 and 738).
+// The screens the screen commands open (game-scripts.md, Screens).
 enum class Screen : std::uint8_t {
 	BallCapsules = 1,  // 169: left with B
 	TownMapView = 2,  // 170: the Town Map to look at, left with B
@@ -830,8 +831,8 @@ struct ScriptState {
 	// `kTreePoseFrames`) or `kTreePoseUsual` (back to the form for walking, the bicycle or surfing). Play shows neither
 	// yet (O152).
 	std::optional<std::uint8_t> treePose;
-	// Opened by 169, 170, 800, 738, 782, 278, 634, 517, 165, 428 or 299; whoever runs the screen clears this when it is left, and the
-	// script goes on. Play runs none of them yet (O153).
+	// Opened by the screen commands (game-scripts.md, Screens); whoever runs the screen clears this when it is left,
+	// and the script goes on. Play runs none of them yet (O153).
 	std::optional<Screen> screen;
 	// The variable 782's phrase screen answers in, 0 for none (game-scripts.md, Command 782).
 	std::uint16_t screenVariable = 0;

@@ -692,9 +692,7 @@ void flow() {
 		script::ScriptState none;
 		PT_CHECK(!runAll(none, bad.done()));
 	}
-	// 169, 170, 800, 738, 278, 634, 517, 165 and 299 open their screen and wait until it is left
-	// (tools/harness/script_screens.py, script_key_screens.py, script_geonet.py, script_phrase_interview.py,
-	// script_autograph.py).
+	// The screen commands with no operands open their screen and wait until it is left (game-scripts.md, Screens).
 	for (const auto &[op, screen] : {std::pair{ballCapsules, script::Screen::BallCapsules},
 									 std::pair{townMapView, script::Screen::TownMapView},
 									 std::pair{overlay121, script::Screen::Overlay121},
