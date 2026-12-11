@@ -425,12 +425,15 @@ variable 0x4000:
   runs 2 frames later. The player stays on the tile with the pad still held.
 - With the variable 1 the player walks on to (11, 24) on frame 32, and nothing runs.
 - Standing on the tile after a warp, or being moved onto it by a script's movement list (94), runs nothing.
-Guess: the trigger comes before the step's repel count and encounter check, which then do not happen. Not run: two
-triggers over one tile (the engine takes the first in the file), a run's or a bike's step.
+By the explainer's reading (`likely`): the check runs once, on the frame a step onto the tile ends, whether walked,
+run or ridden; a trigger that fires comes before the warp under the player, the Great Marsh's step count, the repel
+and the encounter, none of which then happen; of two triggers over a tile the first in the file whose variable holds
+its value runs; the word at +10 is not read. Not run in the harness: two triggers over one tile, a run's or a bike's
+step, a warp under a trigger.
 
 In the engine, `FieldWorld::trigger` finds the script. Play asks it when a walk ends on a new tile with no script
-running and the Great Marsh's count has not ended the visit, starts the script with a frame's wait, and skips the
-repel and the encounter (`field_test`, `triggers`; `play_test`, `liftRidesInPlay`).
+running, starts the script with a frame's wait, and skips the Great Marsh's step, the repel and the encounter; a warp
+under a trigger is taken all the same (`field_test`, `triggers`; `play_test`, `liftRidesInPlay`).
 
 ## Walkways
 

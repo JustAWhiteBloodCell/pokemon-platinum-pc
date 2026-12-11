@@ -1279,23 +1279,23 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	const bool stepped = landed && next->motion == sim::Motion::Stand && state.scripted.empty() && scripts.contexts.empty();
 	// A Great Marsh visit counts the step, and may end on it; then nothing else follows the step (field-movement.md,
 	// Great Marsh steps).
-	std::optional<std::uint16_t> marshEnd;
-	if (stepped) {
-		auto ended = marshStep(scripts);
-		if (!ended) {
-			return std::unexpected(ended.error());
-		}
-		marshEnd = *ended;
-	}
-	// The step trigger on the tile reached (events.md, Triggers): its script holds the player there, and no repel or
-	// encounter follows.
+	// The step trigger on the tile reached comes first (field-movement.md, Step triggers): its script holds the player
+	// there, and no Great Marsh step, repel or encounter follows.
 	std::optional<std::uint16_t> triggered;
-	if (stepped && !marshEnd && next->zone == state.zone) {
+	if (stepped && next->zone == state.zone) {
 		auto number = world_->trigger(*next, scripts);
 		if (!number) {
 			return std::unexpected(Error{number.error().message});
 		}
 		triggered = *number;
+	}
+	std::optional<std::uint16_t> marshEnd;
+	if (stepped && !triggered) {
+		auto ended = marshStep(scripts);
+		if (!ended) {
+			return std::unexpected(ended.error());
+		}
+		marshEnd = *ended;
 	}
 	if (triggered) {
 		if (auto started = world_->startScript(*next, scripts, files_, *triggered); !started) {
