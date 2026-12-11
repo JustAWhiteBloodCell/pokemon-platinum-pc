@@ -2482,8 +2482,8 @@ void phraseServed(const rom::Image &image, const apps::PlayOptions &base) {
 	m.battle[4] = 6;
 	m.battle[6] = m.battle[8] = 20;
 	s.party = {m};
-	constexpr std::uint16_t kRegards = 1281, kAirLock = 1058, kVariable = 0x8004;
-	s.phrase = {apps::kPhraseKind, 0, kRegards, apps::kNoPhraseWord};
+	constexpr std::uint16_t kFirstWord = 1281, kThirdStatus = 1058, kVariable = 0x8004;
+	s.phrase = {apps::kPhraseKind, 0, kFirstWord, apps::kNoPhraseWord};
 	s.greetingsUnlocked = 0x3F;  // every greeting
 	s.trendyUnlocked = 1;
 	auto file = formats::writeSave(blankChip(), s);
@@ -2517,7 +2517,7 @@ void phraseServed(const rom::Image &image, const apps::PlayOptions &base) {
 		if (!menus->phrase())
 			return std::nullopt;
 		const apps::PhraseView &view = menus->phrase()->view;
-		PT_CHECK(view.words[0] == kRegards && view.words[1] == apps::kNoPhraseWord && view.locks.greetings == 0x3F);
+		PT_CHECK(view.words[0] == kFirstWord && view.words[1] == apps::kNoPhraseWord && view.locks.greetings == 0x3F);
 		PT_CHECK(view.groups[7] && view.groups[10] && !view.groups[0]);
 		constexpr int kGap = 40;
 		for (const input::Action k : keys) {
@@ -2542,7 +2542,7 @@ void phraseServed(const rom::Image &image, const apps::PlayOptions &base) {
 	// STATUS's third word in the first slot, then CONFIRM.
 	if (const auto kept = served({Action::Confirm, Action::Down, Action::Right, Action::Confirm, Action::Down,
 								  Action::Confirm, Action::Down, Action::Confirm})) {
-		PT_CHECK(kept->second == 1 && kept->first.phrase[2] == kAirLock);
+		PT_CHECK(kept->second == 1 && kept->first.phrase[2] == kThirdStatus);
 		PT_CHECK(kept->first.phrase[3] == apps::kNoPhraseWord && kept->first.trendyUnlocked == 1);
 	}
 }

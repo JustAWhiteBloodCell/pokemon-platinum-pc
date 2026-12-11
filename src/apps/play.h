@@ -127,7 +127,7 @@ struct GoodsStock {
 
 // The phrase 782 edits and the words it may use (field-menus.md, The phrase screen): save section 10 + 0x754's kind,
 // sentence and two words, and section 34's bits of the greetings and the trendy words unlocked. A new game's has no
-// words and HELLO, its own language's greeting, alone (`guess` for the phrase).
+// words and bank 441 entry 1, its own language's greeting, alone (`guess` for the phrase).
 inline constexpr std::uint16_t kNoPhraseWord = 0xFFFF, kPhraseKind = 4;  // 782's kind
 inline constexpr std::size_t kPhraseKindAt = 0, kPhraseSentenceAt = 1, kPhraseWordsAt = 2;
 struct SavedPhrase {

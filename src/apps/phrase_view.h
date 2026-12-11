@@ -58,7 +58,7 @@ inline constexpr std::size_t kPhraseListColumns = 2, kPhraseListRows = 5;
 // for STATUS the types' and abilities' names but the abilities' first and last entries. Empty for the groups not traced
 // yet.
 // What locks words (field-menus.md, The phrase screen): save section 34's u32 at + 0, bit n the greeting bank 441's
-// entry n (n 0 to 5; a new game sets its own language's, HELLO's in this one), and its u32 at + 4, bit n the trendy
+// entry n (n 0 to 5; a new game sets its own language's, entry 1 in this one), and its u32 at + 4, bit n the trendy
 // word n; whether the moves are open (event flag 0x964); and which species are seen, by species.
 inline constexpr std::uint32_t kOwnGreeting = 1U << 1;
 inline constexpr std::size_t kPhraseTrendyWords = 32;

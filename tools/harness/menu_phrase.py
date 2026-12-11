@@ -62,7 +62,7 @@ CASES = {
     "abc-mode-back": (ABC_MODE, GROUP_MODE),
 }
 # Section 34's two words where a case sets them before 782 opens: all six greetings, or trendy word 0 with the
-# save's greeting (HELLO).
+# save's greeting (bank 441 entry 1).
 CASE_UNLOCKS = {"greetings-all": (0x3F, 0), "trendy-one": (0x2, 1)}
 
 

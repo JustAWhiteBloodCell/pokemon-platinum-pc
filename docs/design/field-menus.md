@@ -149,14 +149,14 @@ More of the "open" case, read the same way:
 - Each group lists the word ids of its own list in ARM9, in that list's order (the lists are sorted already): a
   table at ARM9 + 0xF7864 (RAM 0x020F7864) of 12 rows of 12 bytes, a row's u32 at + 4 the list's RAM address and
   at + 8 its count of entries; an entry 0xFFFE is a run, a count n and n ids of which the first is listed (the
-  explainer's reading, `likely` for the runs, which no list read here has). STATUS's count is 138 (no ???, dash,
-  MULTITYPE or BAD DREAMS), and its pages at the top, rows 16, 32 and 51 and the end ("status-list-end" and probes)
-  equal the game's, as do the first pages of TRAINER, PEOPLE, GREETINGS, LIFESTYLE, FEELINGS and UNION (cases
-  "trainer-list" to "union-list"): `confirmed`.
+  explainer's reading, `likely` for the runs, which no list read here has). STATUS's count is 138
+  (no types' entry 9 and no abilities' entries 0, 121 and 123), and its pages at the top, rows 16, 32 and 51 and the
+  end ("status-list-end" and probes) equal the game's, as do the first pages of TRAINER, PEOPLE, GREETINGS,
+  LIFESTYLE, FEELINGS and UNION (cases "trainer-list" to "union-list"): `confirmed`.
 - Locks (the explainer's reading; `confirmed` where a case says): save section 34's u32 at + 0 has a bit per greeting
-  of bank 441's first six ids (KONNICHIWA, HELLO, BONJOUR, CIAO, HALLO, HOLA; a new game sets its own language's,
-  HELLO in this one), and its u32 at + 4 a bit per trendy word (group 10, bank 444's 32). With + 0 set to 0x3F
-  GREETINGS shows BONJOUR ("greetings-all"), and with + 4 set to 1 group 10 opens with its first word alone
+  of bank 441's first six entries (0 to 5, one per language; a new game sets its own language's, entry 1 in this
+  one), and its u32 at + 4 a bit per trendy word (group 10, bank 444's 32). With + 0 set to 0x3F
+  GREETINGS shows bank 441 entry 2 ("greetings-all"), and with + 4 set to 1 group 10 opens with its first word alone
   ("trendy-one"). Groups 0 and 1 list species and show those seen (`likely`); groups 2 and 3 list moves and show all
   of them once event flag 0x964 is set, else none (`likely`). Nothing else is locked. A group is open while its list
   keeps a word (`likely`: so in this save groups 0 to 3 and 10 show ???).

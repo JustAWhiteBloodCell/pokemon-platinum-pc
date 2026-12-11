@@ -182,12 +182,12 @@ void playersRom() {
 	const render::Picture onGroups = apps::phraseTop(*art, choosing);
 	constexpr std::uint32_t cancelRowX = 128, cancelRowY = 150;
 	PT_CHECK(at(onGroups, cancelRowX, cancelRowY) != at(top, cancelRowX, cancelRowY));
-	// STATUS lists 17 of the 18 types and 121 of the 124 abilities: ???, the dash, MULTITYPE and BAD DREAMS (ability
-	// 123, id 1105) left out; the list's down button shows, the up button not until it moves.
+	// STATUS lists 17 of the 18 types and 121 of the 124 abilities: the types' entry 9 and the abilities'
+	// entries 0, 121 and 123 (id 1105) left out; the list's down button shows, the up button not until it moves.
 	const std::vector<std::uint16_t> status = apps::phraseWords(*art, 4, {});
-	constexpr std::uint16_t badDreams = 496 + 468 + 18 + 123;
+	constexpr std::uint16_t lastAbility = 496 + 468 + 18 + 123;
 	PT_CHECK(status.size() == 17 + 121);
-	PT_CHECK(std::ranges::find(status, badDreams) == status.end());
+	PT_CHECK(std::ranges::find(status, lastAbility) == status.end());
 	// TRAINER lists bank 439's words.
 	PT_CHECK(apps::phraseWords(*art, 5, {}).size() == 38);
 	PT_CHECK(apps::phraseWords(*art, 0, {}).empty());
@@ -237,7 +237,8 @@ void playersRom() {
 		{"abc-mode-back", {Action::Menu, Action::Menu}},
 	};
 	constexpr int firstPress = 60, gap = 30, shown = 98;
-	// The cases' save opens STATUS to FEELINGS and UNION (the new game's HELLO only); two set section 34 first.
+	// The cases' save opens STATUS to FEELINGS and UNION (the new game's greeting, bank 441 entry 1, only); two set
+	// section 34 first.
 	const std::map<std::string, apps::PhraseLocks> unlocks{{"greetings-all", {.greetings = 0x3F}},
 															{"trendy-one", {.trendy = 1}}};
 	for (const auto &[name, keys] : cases) {
@@ -259,10 +260,10 @@ void playersRom() {
 			apps::stepPhrase(screen, pressed, caseChoices);
 		}
 		if (std::string(name) == "status-list-down") {
-			PT_CHECK(screen.view.word == 10 && screen.view.top == 1);  // CLEAR BODY, as the game shows
+			PT_CHECK(screen.view.word == 10 && screen.view.top == 1);  // STATUS's eleventh word, as the game shows
 		}
 		if (std::string(name) == "word-chosen") {
-			PT_CHECK(screen.view.words[0] == status.at(2));  // AIR LOCK
+			PT_CHECK(screen.view.words[0] == status.at(2));  // STATUS's third word
 		}
 		if (const char *folder = std::getenv("PT_PHRASE_PICTURES")) {
 			write(folder, (std::string(name) + ".top").c_str(), apps::phraseTop(*art, screen.view));
