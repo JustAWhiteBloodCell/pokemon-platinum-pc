@@ -235,6 +235,9 @@ struct Input {
 	// Whether a party member is an egg whose hatch counter (friendship, section A + 0x0C) is 0, asked by 428; none
 	// where no party is given. 428 fails without one, as the game halts.
 	std::optional<bool> eggReady = {};
+	// The byte at save section 23 + 0xBDB, which 484 gives (game-scripts.md, Command 484); none where no save is
+	// given, and 484 then fails.
+	std::optional<std::uint8_t> frontierByte = {};
 };
 
 // What a command leaves its script to do next.

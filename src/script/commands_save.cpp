@@ -166,6 +166,22 @@ Result<Flow> onRecordMember(Machine &m) {
 	return Flow::Continue;
 }
 
+// 484 (game-scripts.md, Command 484): `Input::frontierByte`, whole.
+Result<Flow> onReadFrontierByte(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto byte = m.input().frontierByte;
+	if (!byte) {
+		return fail("484 needs the byte at save section 23 + 0xBDB (O168)");
+	}
+	if (auto set = setVariable(m.state(), *out, *byte); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
 // 702 (game-scripts.md, Command 702): the flag counts here, the rest from `Input::savedStars`.
 Result<Flow> onCountStars(Machine &m) {
 	constexpr std::uint16_t kFirstAnyFlag = 0x968, kLastAnyFlag = 0x96C, kSavedMost = 3;
@@ -781,6 +797,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::AddToRecord, onAddToRecord);
 	c.set(Command::RecordMember, onRecordMember);
 	c.set(Command::CountStars, onCountStars);
+	c.set(Command::ReadFrontierByte, onReadFrontierByte);
 	c.set(Command::RecordRoom, onRecordRoom);
 	c.set(Command::MarkSection12, onMarkSection12);
 	c.set(Command::ResetSpecialSlot, onResetSpecialSlot);
