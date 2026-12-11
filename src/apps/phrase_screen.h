@@ -45,7 +45,11 @@ inline constexpr std::size_t kPhraseWords = 2;
 
 // What the screen shows as it opens: the phrase's sentence (in bank 449, command 782's kind) and words, and which
 // groups the player may pick from (the rest show as ???).
+// Where the cursor stands while the phrase is chosen: on a word's slot, or on CONFIRM or CANCEL.
+enum class PhraseCursor : std::uint8_t { Slot, Confirm, Cancel };
+
 struct PhraseView {
+	PhraseCursor cursor = PhraseCursor::Slot;
 	std::uint16_t sentence = 0;
 	std::array<std::uint16_t, kPhraseWords> words{kNoWord, kNoWord};
 	std::array<bool, kPhraseGroups> groups{};

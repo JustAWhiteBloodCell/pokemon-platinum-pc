@@ -15,9 +15,13 @@ constexpr const char *kArchive = "graphic/pmsi.narc";
 constexpr std::size_t kFrameScreen = 0, kFrameTiles = 1, kListScreen = 2, kListTiles = 3, kBackdropScreen = 4,
 					  kBackdropTiles = 5, kColors = 6, kModeScreen = 11, kGroupModeChosen = 15, kAbcModeNot = 16,
 					  kModeTiles = 20, kModeColors = 21, kCells = 7, kSpriteTiles = 9, kSpriteColors = 10;
-// The arrows at the phrase's sides: cells 9 (pointing left) and 8, centred at these points (read from the game's OAM).
+// The arrows at the phrase's sides while the cursor is on a slot: cells 9 (pointing left) and 8, centred at these
+// points (read from the game's OAM).
 constexpr std::size_t kLeftArrow = 9, kRightArrow = 8;
 constexpr std::array<std::array<std::int32_t, 2>, 2> kArrowAt{{{6, 24}, {250, 24}}};
+// The cursor on a plate: cell 2 centred on CONFIRM or CANCEL, under the layers of priority below 3.
+constexpr std::size_t kPlateCursor = 2;
+constexpr std::array<std::array<std::int32_t, 2>, 2> kPlateCursorAt{{{64, 56}, {192, 56}}};
 // The message banks: the groups' names, the plates' words and the screen's lines.
 constexpr std::uint16_t kGroupBank = 436, kLineBank = 437, kPlateBank = 438, kSentenceBank = 449;
 // The word banks in the ids' order, and how many ids each takes (field-menus.md, The phrase screen).
@@ -309,7 +313,7 @@ Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 	if (!spriteColors) {
 		return std::unexpected(spriteColors.error());
 	}
-	if (cells->cells.size() <= std::max(kLeftArrow, kRightArrow)) {
+	if (cells->cells.size() <= std::max({kLeftArrow, kRightArrow, kPlateCursor})) {
 		return std::unexpected(Error{std::string(kArchive) + ": too few cells"});
 	}
 	art.cells = std::move(*cells);
@@ -409,10 +413,16 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	writeWindow(frame, art, kPhraseWindow, none, 0, 0, kPhraseWindow.ink, kPhraseWindow.shadow);
 	writeSentence(frame, art, view, art.colors);
 	place(out, backdrop);
+	if (view.cursor != PhraseCursor::Slot) {
+		const auto &at = kPlateCursorAt[view.cursor == PhraseCursor::Confirm ? 0 : 1];
+		drawCellAt(out, art.cells, kPlateCursor, art.spriteTiles, art.spriteColors, at[0], at[1]);
+	}
 	place(out, list);
 	place(out, frame);
-	drawCellAt(out, art.cells, kLeftArrow, art.spriteTiles, art.spriteColors, kArrowAt[0][0], kArrowAt[0][1]);
-	drawCellAt(out, art.cells, kRightArrow, art.spriteTiles, art.spriteColors, kArrowAt[1][0], kArrowAt[1][1]);
+	if (view.cursor == PhraseCursor::Slot) {
+		drawCellAt(out, art.cells, kLeftArrow, art.spriteTiles, art.spriteColors, kArrowAt[0][0], kArrowAt[0][1]);
+		drawCellAt(out, art.cells, kRightArrow, art.spriteTiles, art.spriteColors, kArrowAt[1][0], kArrowAt[1][1]);
+	}
 	return out;
 }
 

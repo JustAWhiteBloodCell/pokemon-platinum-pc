@@ -75,11 +75,25 @@ void playersRom() {
 	apps::PhraseView empty = view;
 	empty.words[0] = apps::kNoWord;
 	PT_CHECK(plain(apps::phraseTop(*art, empty), slotX, slotY, slotW, slotH));
+	// On CONFIRM the arrows at the phrase's sides go and the plate's cursor shows; on the slot, the other way.
+	apps::PhraseView confirm = view;
+	confirm.cursor = apps::PhraseCursor::Confirm;
+	const render::Picture onConfirm = apps::phraseTop(*art, confirm);
+	constexpr std::uint32_t arrowX = 6, arrowY = 24, plateEdgeX = 20, plateEdgeY = 47;
+	PT_CHECK(at(onConfirm, arrowX, arrowY) != at(top, arrowX, arrowY));
+	PT_CHECK(at(onConfirm, plateEdgeX, plateEdgeY) != at(top, plateEdgeX, plateEdgeY));
 	// The bottom screen's GROUP MODE label is drawn over its button.
 	PT_CHECK(!plain(bottom, 50, 40, 35, 26));
 	if (const char *folder = std::getenv("PT_PHRASE_PICTURES")) {
 		write(folder, "open.top", top);
 		write(folder, "open.bottom", bottom);
+		for (const auto &[name, cursor] : {std::pair{"confirm", apps::PhraseCursor::Confirm},
+										   std::pair{"cancel", apps::PhraseCursor::Cancel}}) {
+			apps::PhraseView moved = view;
+			moved.cursor = cursor;
+			write(folder, (std::string(name) + ".top").c_str(), apps::phraseTop(*art, moved));
+			write(folder, (std::string(name) + ".bottom").c_str(), bottom);
+		}
 	}
 }
 

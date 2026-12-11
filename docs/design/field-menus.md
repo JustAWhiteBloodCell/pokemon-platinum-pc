@@ -127,8 +127,13 @@ More of the "open" case, read the same way:
 - The arrows at the phrase's sides are pmsi's cells 9 (its OAM entry flipped, pointing left) and 8, from members
   7, 9 and 10, centred at (6, 24) and (250, 24): the game's OAM shows two 16 x 16 entries of tile 112 there.
 
-`phraseTop` and `phraseBottom` draw all of that. Beside the game's "open" case, `tools/harness/menu_phrase.py` finds
-every pixel of both screens equal at 5 bits (`confirmed`). Not done (O162): the cursor sprites the other cases show,
+- With the cursor on CONFIRM or CANCEL the arrows go, and cell 2 shows centred on the plate, (64, 56) or (192, 56), at
+  priority 3, under the list's and frame's layers. Choosing a group (A) shows cell 1 around the slot and cell 3 on
+  the groups' grid, with the list scrolled; that is drawn with the lists (O162).
+
+`phraseTop` and `phraseBottom` draw all of that. Beside the game's "open", "confirm" and "cancel" cases,
+`tools/harness/menu_phrase.py` finds every pixel of both screens equal at 5 bits (`confirmed`). Not done (O162):
+the groups' and lists' cursors,
 the words' lists, input, fades and sounds, and reading the save's phrase. Play still closes 782 at once, a quit.
 
 `tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in ten cases (the screen as it opens; the cursor
