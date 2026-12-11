@@ -131,6 +131,7 @@ enum class Effect : std::uint16_t {
 	WeightPower = 196,  // Low Kick and Grass Knot: power from the target's weight
 	PoisonFang = 202,  // a damaging hit with a chance to poison badly
 	Bounce = 263,      // a turn in the air, then a hit with a chance to paralyse
+	UTurn = 228,       // a hit, then the user goes back for a member of its side
 	Roost = 214,       // half the maximum HP back, and no Flying type for the rest of the turn
 	MudSport = 201,  // while its user carries the mark, Electric moves' power is halved
 	WaterSport = 210,  // while its user carries the mark, Fire moves' power is halved

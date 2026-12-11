@@ -358,6 +358,25 @@ CASES.update({
 	   for name, base, level, attack, special in (("a", 0x6AA00000, 5, 14, 10), ("b", 0x6AB00000, 5, 16, 11),
 	                                              ("c", 0x6AC00000, 8, 16, 11), ("d", 0x6AD00000, 8, 19, 12))
 	   for k in range(4)},
+	# U-turn (369, effect 228): the player's and the wild Starly's, with no one to switch to, and the
+	# trainer's with one reserve and with two (Rattata with Tackle, then a copy with U-turn), under flags
+	# 0x01 and 0x03, against the player's Growl: the trainer's Pokémon keep the HP of their party entries,
+	# and none faints.
+	**{f"uturn-{name}{k}": Case(WILD, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                            {**LONG, **extra, (1, 0x2C): bytes([20, 20])})
+	   for name, base, extra in (("player", 0x6BA00000,
+	                              {**player_move(369, 20), (1, 0x0C): u16(33) + u16(45)}),
+	                             ("wild", 0x6BB00000, {(1, 0x0C): u16(369) + u16(33)}))
+	   for k in range(6)},
+	**{f"uturn-{name}{k}": Case(TRAINER, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                            {**player_move(45, 40), **{(0, f): u16(200) for f in (HP, MAX_HP)},
+	                             (1, 0x0C): u16(369) + u16(33), (1, 0x2C): bytes([20, 30])},
+	                            flags=flags, switch="enemy", reserves=reserves)
+	   for name, flags, base, reserves in (("one1-", 0x01, 0x6BC00000, ((19, (33,)),)),
+	                                       ("one3-", 0x03, 0x6BD00000, ((19, (33,)),)),
+	                                       ("two1-", 0x01, 0x6BE00000, ((19, (33,)), (390, (369, 33)))),
+	                                       ("two3-", 0x03, 0x6BF00000, ((19, (33,)), (390, (369, 33)))))
+	   for k in range(4)},
 	# Roost (355, effect 214): the player's, at 100 of 200 HP, Flying alone or Fire and Flying, against the wild
 	# Starly's Earthquake (89), which a Flying type takes nothing from, and Lick (122), a Ghost move a Normal type
 	# takes nothing from; the player moves first. The trainer's Roost at 100 of 200 HP beside Tackle, under flags

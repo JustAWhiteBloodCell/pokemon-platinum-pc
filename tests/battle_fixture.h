@@ -61,6 +61,7 @@ inline Data data() {
 	d.moves[165] = mv(49, 0, 50, 0, 0);  // Struggle: power 50, no accuracy; its own effect is not read
 	d.moves[340] = mv(Effect::Bounce, 0, 85, 2, 85);
 	d.moves[340].effectChance = 30;
+	d.moves[369] = mv(Effect::UTurn, 0, 70, 6, 100);
 	d.moves[355] = mv(Effect::Roost, 2, 0, 2, 0);
 	d.moves[355].target = raw(Target::User);
 	d.moves[372] = mv(Effect::Assurance, 1, 50, 17, 100);

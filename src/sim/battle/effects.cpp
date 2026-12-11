@@ -2843,6 +2843,50 @@ Result<void> playBatonPass(Context &c) {
 	return {};
 }
 
+// U-turn (battle-moves.md, U-turn): a hit with no chance draw; then, with the user and its target standing
+// and a member of the user's side able to fight, the user goes back and the member its trainer picks as
+// after a faint comes in, with no pass of its own. The player's, one that knocks its target out
+// with a member to send, and one in a double battle are refused.
+Result<void> playUTurn(Context &c) {
+	BattleState &s = c.state;
+	if (s.count == kDoubleCount || s.multi) {
+		return fail("battle: U-turn in a double battle is not measured");
+	}
+	Move strike = c.move;
+	strike.effect = raw(Effect::PlainDamage);
+	Context hit{.state = c.state, .who = c.who, .choice = c.choice, .move = strike, .data = c.data,
+	            .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	            .previous = c.previous};
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	if (auto r = hitOne(hit, target); !r) {
+		return r;
+	}
+	const Bench bench = benchOf(s, c.who);
+	const bool able = std::ranges::any_of(std::span(bench.member).first(bench.count),
+	                                      [](const Battler &b) { return b.hp != 0; });
+	if (!c.turn.actions.back().hit || s.battlers[c.who].hp == 0 || !able) {
+		pass(s);
+		return {};
+	}
+	if (s.battlers[target].hp == 0) {
+		return fail("battle: U-turn knocking its target out with a member to send is not measured");
+	}
+	if (c.who == 0) {
+		return fail("battle: the player's U-turn with a member to send is not played");
+	}
+	if (s.rocks[c.who]) {
+		return fail("battle: U-turn onto Stealth Rock is not measured");
+	}
+	auto picked = passedTo(c, bench);
+	if (!picked) {
+		return std::unexpected(picked.error());
+	}
+	swapIn(s, c.who, *picked);
+	c.turn.forcedIn = bench.out;
+	pass(s);
+	return {};
+}
+
 // Teleport fails in a trainer's battle: no draw, the pass at the end (battle.md, Teleport).
 Result<void> playTeleport(Context &c) {
 	if (c.state.kind != Kind::Trainer) {
@@ -2886,6 +2930,7 @@ const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
 const Family kRoostFamily{.handler = playRoost, .user = true};
 const Family kBounceFamily{.handler = playBounce, .chosen = true, .aimed = true};
+const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
@@ -2928,7 +2973,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 148> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 149> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3023,6 +3068,7 @@ const std::array<std::pair<Effect, const Family *>, 148> kFamilies{{
 	{Effect::Revenge, &kDamageFamily},
 	{Effect::Payback, &kDamageFamily},
 	{Effect::BrickBreak, &kDamageFamily},
+	{Effect::UTurn, &kUTurnFamily},
 	{Effect::Assurance, &kDamageFamily},
 	{Effect::BugBite, &kDamageFamily},  // battle-moves.md, Bug Bite and Pluck
 	{Effect::KnockOff, &kDamageFamily},  // battle-moves.md, Knock Off

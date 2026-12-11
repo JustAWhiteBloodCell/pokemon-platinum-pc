@@ -16,14 +16,14 @@ only refused move of:
 | Bounce 340 (played since) | 263 | 29 | 26 | 6 |
 | Thunder Fang 422 (played since) | 275 | 28 | 24 | 13 |
 | Ingrain 275 (played since) | 181 | 23 | 21 | 3 |
-| U-turn 369 | 228 | 21 | 21 | 3 |
+| U-turn 369 (played since) | 228 | 21 | 21 | 3 |
 | Poison Fang 305 (played since) | 202 | 24 | 20 | 11 |
 | Roost 355 (played since) | 214 | 21 | 19 | 7 |
 | Vital Throw 233 (played since) | 78 | 19 | 18 | 14 |
 | Assurance 372 (played since) | 231 | 18 | 17 | 7 |
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
-With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce and Ingrain played, 626 of 921
+With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain and U-turn played, 629 of 921
 trainers use no refused move.
 
 ## Recoil
@@ -500,6 +500,24 @@ and barred cases find the first mover by the first HP to fall when a side has no
 **Not measured, refused by the engine:** Struggle in a double battle and under Encore. `likely` from the
 explainer's reading: a semi-invulnerable target still dodges it, Protect stops it with no cost, and Encore,
 Disable, Mimic and Sketch refuse it.
+
+## U-turn
+
+**Effect 228** (U-turn 369) hits as a plain damaging move: accuracy, critical hit and random factor, and no
+chance draw. Then, if it hit, its user still stands and a member of its side can fight, the user goes back and
+another comes in, with no draw and no pass of its own; the move's end follows. A trainer's comes in by the
+pick after a faint (battle.md, The trainer's next Pokémon), read with the U-turn's user in its battler slot.
+With no member to send, the move is a plain hit. The trainer's AI under flags 0x01 and 0x03 scores it as plain
+damage. `confirmed`: `battle_turns.py`'s uturn cases, the player's and the wild Starly's U-turn with no member
+to send, and the trainer's beside Tackle with Rattata (Tackle) behind it, or Rattata and a copy with U-turn,
+under flags 0x01 and 0x03, against the player's Growl: 26 cases, 156 of 156 turns the same, with 36 switches.
+With the first member always sent, 117 of 124; with a pass for the newcomer, 78 of 92.
+
+**Not measured, refused by the engine:** the player's U-turn with a member to send (the game opens the party
+screen); a U-turn that knocks its target out with a member to send (the explainer reads both the replacement
+and the switch as coming, in an order not traced); U-turn onto Stealth Rock, in a double battle, and under the
+AI's flag 2 (which draws for it, in the explainer's reading). In the cases, a trainer's Pokémon that comes
+back keeps the HP of its party entry: a case's edit to the battler's HP is not kept when it goes back.
 
 ## Ingrain
 

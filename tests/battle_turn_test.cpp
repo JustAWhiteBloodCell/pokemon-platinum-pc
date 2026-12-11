@@ -176,6 +176,18 @@ void turns() {
 	PT_CHECK(bounce.battlers[1].hp == foeHp && airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
 	PT_CHECK(step(bounce, {}, d).has_value());
 	PT_CHECK(!airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
+	// U-turn with no member to send: a plain hit, and the user stays; with one, the player's is refused
+	// (battle-moves.md, U-turn).
+	BattleState uturn = wild(3);
+	uturn.battlers[0].moves = {369, 0, 0, 0};
+	uturn.battlers[0].pp = {20, 0, 0, 0};
+	const Battler user = uturn.battlers[0];
+	BattleState benched = uturn;
+	PT_CHECK(step(uturn, {}, d).has_value());
+	PT_CHECK(uturn.battlers[1].hp < foeHp && uturn.battlers[0].species == user.species);
+	benched.playerReserves = 1;
+	benched.playerBench[0] = user;
+	PT_CHECK(!step(benched, {}, d).has_value());
 	// A hit at a type it cannot touch plays, with no damage (battle.md, A type it cannot touch).
 	BattleState ghost = wild(3);
 	ghost.battlers[1].types = {raw(Type::Ghost), raw(Type::Ghost)};
