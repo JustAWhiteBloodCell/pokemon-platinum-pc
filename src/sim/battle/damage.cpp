@@ -53,10 +53,9 @@ Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &
 	if (move.accuracy == 0) {
 		return fail("battle: a move without an accuracy (never misses?) is not measured");
 	}
-	const int stage = attacker.stages[Accuracy] - defender.stages[Evasion] + kNeutralStage;
-	if (stage < kMinStage || stage > kMaxStage) {
-		return fail(std::format("battle: combined accuracy stage {}", stage));
-	}
+	// The combined stage is held within the table's stages (battle.md, Accuracy and evasion).
+	const int combined = attacker.stages[Accuracy] - defender.stages[Evasion] + kNeutralStage;
+	const int stage = std::clamp(combined, int{kMinStage}, int{kMaxStage});
 	std::uint32_t chance = move.accuracy * std::uint32_t{kAccuracyRatio[static_cast<std::size_t>(stage)]} / kPercent;
 	if (gravity) {
 		chance = chance * kGravityAccuracyTop / kGravityAccuracyShare;

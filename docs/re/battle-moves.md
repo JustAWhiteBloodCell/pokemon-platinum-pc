@@ -108,8 +108,14 @@ with no pass. At a target its type cannot touch it crashes too, for half the tar
 trainer's Pokémon's beside Tackle, and the player's at a Ghost-type Starly (100 HP lost each turn, half its 200): 16
 cases, 102 of 102 turns the same. Hi Jump Kick is `likely` the same: no case used it.
 
-**Not measured, refused by the engine:** Magic Guard and Reckless on the user, a crash that knocks the user out, and the
-trainer's AI with effect 45 under flags past 0, 1, 5 and 7.
+**A crash that knocks its user out.** The user faints there, and its turn ends with the battle: the foe's move
+is not made. As at any faint, its stages go back to neutral, in a single battle too. `confirmed`: the
+jumpkick-ghost cases, where the second crash fells the player: 4 of 4 faint turns the same; in one the
+Starly's Growl had lowered the player's attack, which the record shows back at neutral, and without that reset
+the turn differs.
+
+**Not measured, refused by the engine:** Magic Guard and Reckless on the user, and the trainer's AI with
+effect 45 under flags past 0, 1, 5 and 7.
 
 ## Pursuit
 

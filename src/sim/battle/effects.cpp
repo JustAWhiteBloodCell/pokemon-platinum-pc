@@ -700,7 +700,7 @@ Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data
 
 Result<void> knockedOut(BattleState &s, std::uint8_t target, const Data &data, Turn &turn) {
 	Battler &foe = s.battlers[target];
-	if (foe.hp != 0 || s.count != 4) {
+	if (foe.hp != 0) {
 		return {};
 	}
 	foe.stages.fill(kNeutralStage);
@@ -709,7 +709,8 @@ Result<void> knockedOut(BattleState &s, std::uint8_t target, const Data &data, T
 	foe.counters = 0;
 	let(s, target);
 	s.trapper[target] = kNoBattler;
-	return target % 2 == 1 ? giveExperience(s, foe, data, turn) : Result<void>{};
+	// A single battle's experience is given as the battle ends.
+	return target % 2 == 1 && s.count == 4 ? giveExperience(s, foe, data, turn) : Result<void>{};
 }
 
 namespace {
@@ -967,12 +968,11 @@ Result<void> crashed(Context &c, std::uint8_t target, Action &a, std::uint8_t ra
 		}
 		a.recoiled = std::min<std::uint16_t>(*d / kCrashShare, most);
 	}
-	if (a.recoiled >= self.hp) {
-		return fail("battle: a crash that knocks the user out is not measured");
-	}
+	// A crash may knock its user out (battle-moves.md, Jump Kick).
+	a.recoiled = std::min(a.recoiled, self.hp);
 	self.hp = static_cast<std::uint16_t>(self.hp - a.recoiled);
 	c.turn.actions.push_back(a);
-	return {};
+	return knockedOut(s, c.who, c.data, c.turn);
 }
 
 // Whether a move that reaches more than one battler hits `target`: a standing foe, or for Discharge's field any

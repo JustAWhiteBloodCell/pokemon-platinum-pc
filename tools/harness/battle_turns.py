@@ -253,6 +253,10 @@ CASES.update({
 	                              {**LONG, (1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 15])})
 	   for name, move, base in (("tfang", THUNDER_FANG, 0x61200000), ("ffang", FIRE_FANG, 0x61400000))
 	   for k in range(8)},
+	# The combined accuracy stage held at the table's floor: the player's Tackle at accuracy -6 against the
+	# wild Starly at evasion +6, a combined -6 (battle.md, Accuracy and evasion).
+	**{f"accfloor{k}": Case(WILD, (0x61700000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                        {**LONG, (0, 0x1E): bytes([0]), (1, 0x1F): bytes([12])}) for k in range(8)},
 	# Poison Fang (305, effect 202): a bad poison chance of 30%, for the player against the wild Starly and
 	# for the trainer beside Tackle, both sides at 999 HP, so the poison's growing hurt fells few.
 	**{f"pfang-player{k}": Case(WILD, (0x61500000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,

@@ -195,6 +195,11 @@ capped at 100. Binary search for the edge of the draw value, move 21 (accuracy 7
 | 7 | acc 7 | 0-98 | 133 |
 | 8, 12 | acc 8, 12; eva 0 | 0-99 | 166 or more: capped |
 
+**Past the table.** The combined stage is held within 0 to 12: below 0 it reads as 0. `confirmed`: `battle_turns.py`'s
+accfloor cases, the player's Tackle at accuracy -6 against the wild Starly at evasion +6, a combined -6: 8 cases, 48 of
+48 turns the same, 15 hits (the 31 of 100 that ratio 33 gives Tackle's 95); and 6 jumpkick turns at a combined -1. With
+a miss every time below 0, 6 of 13. Above 12 is `likely` held the same: the ratio is capped there anyway.
+
 `confirmed` for the stages tried. The engine takes 36, 43, 200, 233, 266 and 300 for stages 1, 2 and 9-12: stages 2 and
 9-11 came up in two turns each of the stat-stage cases (Stat-stage moves), all the same as the game's (`likely`);
 stage 1 is a `guess` (not seen). The draw is taken mod 100
@@ -1195,6 +1200,19 @@ What the battle's last screens draw, and the money message's text, are not follo
 **Where it stands.** Single battles play catching, items, held berries and 327 of 470 moves as the game does
 (a move counts when it plays in single battles). Double battles play for all 28 double trainers, and
 Jubilife's multi battle plays to its end ([battle-doubles.md](battle-doubles.md)).
+
+**The turn's refusals.** Each refusal the recorded games meet, counted by replaying every singles record in the
+current line format (89 files under `build/`; older files in another format are left out, as the replay misreads
+them). The records are built to avoid refusals, so the counts say little of what play meets. On 2026-12-11:
+
+| Refusal | Turns | Now |
+|---|---|---|
+| a flinch of a battler with a status | 7 | played for burn, poison and paralysis (Flinching) |
+| a combined accuracy stage below 0 | 6 | played, held at 0 (Accuracy and evasion) |
+| a crash that knocks its user out | 4 | played (battle-moves.md, Jump Kick) |
+| a faint from poison or a burn | 7 | played (Burn and poison) |
+
+After these, no record meets a refusal. Struggle and the other refusals play has still to meet are not counted here.
 
 `src/sim/battle/` ([battle-engine.md](../design/battle-engine.md)) plays a single battle a turn at a time from the rules on this page: the enemy's choice (wild, and
 the trainer flags of the table above for moves of effect 0, 18 and 19), `force_enemy` as an input that replaces the
