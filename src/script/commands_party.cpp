@@ -954,6 +954,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::PhraseInterview, openScreen(Screen::PhraseInterview));
 	c.set(Command::Hatch, onHatch);
 	c.set(Command::Autograph, openScreen(Screen::Autograph));
+	c.set(Command::Legend, openScreen(Screen::Legend));
 	c.set(Command::ShowFrontierRecord, onShowFrontierRecord);
 	c.set(Command::ShowTowerRecord, onShowTowerRecord);
 	c.set(Command::IsMachine, given(Command::IsMachine, isMachineAnswer));

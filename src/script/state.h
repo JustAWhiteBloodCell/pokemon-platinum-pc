@@ -90,8 +90,9 @@ enum class Screen : std::uint8_t {
 	PhraseInterview = 9,  // 165: questions answered with phrases; left when the player changes their mind with B
 	Hatch = 10,  // 428: the party's first egg whose counter is 0 hatches, and the player may nickname it
 	Autograph = 11,  // 299: an autograph drawn by touch, saved at block 0 + 0x5BA8 when the player confirms it
+	Legend = 12,  // 763: pages of text over a scene, an app of its own (overlay 100), left at its last page with A
 };
-inline constexpr Screen kLastScreen = Screen::Autograph;
+inline constexpr Screen kLastScreen = Screen::Legend;
 inline constexpr std::uint16_t kTimedScreenFrames = 266;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (game-scripts.md, Commands 713 and 714).

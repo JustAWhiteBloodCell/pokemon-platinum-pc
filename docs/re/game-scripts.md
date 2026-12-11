@@ -260,9 +260,8 @@ the player's run frames (O103).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818, 151, 409, 485, 696, 187, 401, 369, 349, 288, 199, 114, 115, 116, 512, 284, 332, 113, 717, 659, 638, 646, 647, 648, 303, 572, 367, 372, 671, 368, 117, 118, 119, 447, 603, 604, 839, 835, 594, 514, 795, 641, 329, 330, 700, 727, 433, 434, 526, 528, 669, 358, 359, 373, 374, 808, 785, 786, 610, 811, 50, 69, 726, 695, 504, 821, 757, 527, 573, 437, 644, 712, 778, 595, 728, 624, 473, 621, 805, 596, 693, 627, 658, 791, 540, 74, 387, 43, 651, 614, 388, 169, 170, 800, 738, 574, 283, 285, 797, 72, 524, 371, 525, 782, 278, 634, 517, 165, 428, 735, 299, 792, 606, 607, 484, 709, 721, 480, 725, 732, 440, 556, 803, 796, 758, 756, 148, 780, 559, 555, 335, 752, 522, 582, 93, 396, 794 and 192. Run from a fresh state
-for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop (and shop of goods), records screen (437, 712) and screen of 169, 170, 800, 278, 634, 517, 165, 428, 299 and 738 closed at once, each starter screen closed at once on the first starter, each naming screen closed at once with the name kept, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) and trip (573, with its prop near the player) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
+Variables and flags, and every other command `src/script/command_ids.h` names. Run from a fresh state
+for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop (and shop of goods), records screen (437, 712) and screen of 169, 170, 800, 278, 634, 517, 165, 428, 299, 738 and 763 closed at once, each starter screen closed at once on the first starter, each naming screen closed at once with the name kept, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) and trip (573, with its prop near the player) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
 at every 62, and the first option of every choice menu, but the last option of a menu shown again in the same entry, by
 its variable, bank and options), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, no money, no Day Care egg waiting, no Unown form seen, empty PC boxes, no Mystery Gift waiting, no Great Marsh visit (its balls, steps and record 0), bit 0 of save section 10 + 0x74D clear, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, save section 23 + 0xBDB at 0 (484), section 23's u16 at + 0 and + 0x95C at 0 (480), of the 4,079 entries of the ROM's command
 files 3,431 end,
@@ -308,6 +307,7 @@ none of the others, clearing each in the frame it opens, none drawn (O153). Each
 | 165 | `PhraseInterview` | Questions answered with phrases; B when the player changes their mind | `script_phrase_interview.py` |
 | 428 | `Hatch` | The party's first egg whose counter is 0 hatches; the nickname question | `script_hatch.py` |
 | 299 | `Autograph` | An autograph drawn by touch; YES after DONE saves it | `script_autograph.py` |
+| 763 | `Legend` | Pages of text over a scene, an app of its own; A through the pages | `script_legend_scene.py` |
 
 ## Link-only and out of scope
 
@@ -1698,6 +1698,14 @@ Run: as found, 0; flag 0x964, 1, and with 0x96A as well, 2; each of 0x968 to 0x9
 or 8, 1, and at index 1 or 9, 0; 99 at index 4, 0; flags 0x964 and 0x969 with 100 at index 4, 3. The script goes on
 in the same frame. That these are the stars of the trainer card is a `guess`. The engine counts the flags from the
 script state and takes the other three from `Input::savedStars`, and fails without it (O67).
+
+**Command 763** (`confirmed` by `tools/harness/script_legend_scene.py`, from the test-bed script: 763 and a cry; the
+app launcher watched; the explainer named the routines). No operands. Spear Pillar's scripts (file 236 entries 3 and
+4) use it. 15 frames after it (a fade, by the explainer's reading) the launcher starts the app template at 0x020F680C
+(overlay 100), with the player's name and gender, by the explainer's reading. Pages of text show over a stone floor;
+with no key the script does not go on in 1,500 frames, and with A pressed every 30 frames from frame 100 it goes on
+at frame 1,938, once the app is left. What the app draws, and how many pages, is not read here. The engine opens
+`Screen::Legend` and waits until it is left; play closes it at once, drawing none (O153).
 
 **Commands 582, 93, 396 and 794** (`confirmed` by `tools/harness/script_spear_pillar.py`, from the test-bed script in
 the house: `40 0x800C 7`, the command and a cry of 0x800C; the save's blocks and both facings read at 73 and at the

@@ -617,7 +617,8 @@ void flow() {
 									 std::pair{unnamed634, script::Screen::Unnamed634},
 									 std::pair{geonet, script::Screen::Geonet},
 									 std::pair{phraseInterview, script::Screen::PhraseInterview},
-									 std::pair{autograph, script::Screen::Autograph}}) {
+									 std::pair{autograph, script::Screen::Autograph},
+									 std::pair{legend, script::Screen::Legend}}) {
 		Builder sb(1);
 		sb.entry(0);
 		sb.op(op).op(cmd::end);
