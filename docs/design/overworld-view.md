@@ -162,6 +162,21 @@ Texture choice: every block of Route 201 draws with the textures the game shows,
 Putting the building set first, for blocks or for buildings, changes nothing there. Buildings were not in view, so the
 order for them, and which building texture set an area takes, are still a `guess`.
 
+## Translucent parts last
+
+The DS draws translucent polygons after the opaque ones (GBATEK; a `guess` as written there). A model's translucent
+parts are those whose material alpha is below 31 (buildings' shadows, `h_kage`, alpha 9; the Pokémon Center door,
+27) and those whose texture has texels neither clear nor opaque (A3I5 and A5I3: Jubilife's lamps and fountain,
+Twinleaf's lake edge, Route 201's ledge fringe). `ZoneBuilder` puts them after the rest of each scene. Drawn in
+texture order instead, a translucent part in front of an opaque one hid it with its depth: the swirl of command 800
+lost its wall behind the dark ring (field-menus.md, The swirl).
+
+`likely`, from the harness on 2026-12-11: with `compare_zone.py` on Route 201 (grass-jit), Twinleaf (twinleaf-edge,
+zone 411) and Sandgem (sandgem-out, zone 418), the engine's pictures from the game's camera are the same before and
+after, pixel for pixel. In `pt_zone`'s own view, 299 pixels change in Jubilife (the tower's lamps) and 301 on
+Route 201 (the ledge fringe, now lighter over the grass, as the game's picture has it). Jubilife was not compared with
+the game. The swirl, where the order showed, matches the game with it.
+
 ## The viewer
 
 `pt_zone --zone N` shows a zone through the field camera; `--game-camera` takes a block as the harness reads it. The arrows walk the point looked at at running speed (a tile in 8 DS frames), `[` and

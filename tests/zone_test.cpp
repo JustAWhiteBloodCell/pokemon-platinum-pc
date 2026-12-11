@@ -91,6 +91,29 @@ void builds() {
 	PT_CHECK(empty.vertices.empty() && empty.batches.empty() && empty.images.empty());
 }
 
+// Translucent polygons after the opaque, as the DS draws them: a shadow of alpha 9 without a texture comes after a
+// textured triangle whose texels are all clear or opaque (overworld-view.md, Translucent parts last).
+void translucentLast() {
+	const Blob file = textureFile("tex", "pal");
+	auto set = formats::TextureSet::readFile(file);
+	PT_CHECK(set.has_value());
+	if (!set)
+		return;
+	const std::vector<const formats::TextureSet *> sets{&*set};
+	const std::vector<std::string> sources{"synthetic"};
+	constexpr std::uint8_t kShadowAlpha = 9;
+	convert::Mesh mesh = twoTriangles("tex");
+	mesh.materials[1].alpha = kShadowAlpha;
+	assets::ZoneBuilder builder(nullptr);
+	PT_CHECK(builder.add(mesh, {0, 0, 0}, sets, sources).has_value());
+	const assets::ZoneScene scene = builder.finish();
+	PT_CHECK(scene.batches.size() == 2);
+	if (scene.batches.size() == 2) {
+		PT_CHECK(scene.batches[0].image == 0u && scene.batches[0].first == 0);
+		PT_CHECK(!scene.batches[1].image && scene.batches[1].blend && scene.batches[1].first == 3);
+	}
+}
+
 std::array<float, 3> project(const assets::ClipMatrix &m, std::array<float, 3> p) {
 	std::array<float, 4> out{};
 	for (std::size_t r = 0; r < 4; ++r)
@@ -214,6 +237,7 @@ int main() {
 	places();
 	looksUp();
 	builds();
+	translucentLast();
 	cameras();
 	lights();
 	playersRom();

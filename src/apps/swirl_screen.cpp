@@ -39,7 +39,6 @@ constexpr std::uint16_t kTableStep = 16;
 constexpr float kOne = 4096;
 // The master brightness's levels: at the last, black.
 constexpr unsigned kFadeSteps = 16;
-constexpr std::uint8_t kOpaque = 255;
 
 }  // namespace
 
@@ -80,13 +79,7 @@ Result<std::unique_ptr<SwirlDrawing>> SwirlDrawing::create(render::Renderer &ren
 		return std::unexpected(Error{std::string("the swirl's model: ") + scene.error().message});
 	}
 	std::vector<std::shared_ptr<const render::Texture>> textures;
-	std::vector<bool> seeThrough;
 	for (const assets::ZoneImage &picture : scene->images) {
-		bool partial = false;
-		for (std::size_t i = render::kAlpha; i < picture.image.rgba.size() && !partial; i += render::kRgbaBytes) {
-			partial = picture.image.rgba[i] != 0 && picture.image.rgba[i] != kOpaque;
-		}
-		seeThrough.push_back(partial);
 		auto texture = renderer.makeTexture({{picture.image.width, picture.image.height}, picture.image.rgba},
 											{render::Filter::Nearest, picture.clampS && picture.clampT});
 		if (!texture) {
@@ -100,13 +93,11 @@ Result<std::unique_ptr<SwirlDrawing>> SwirlDrawing::create(render::Renderer &ren
 	out->indices_ = scene->indices;
 	for (const assets::ZoneBatch &b : scene->batches) {
 		const std::uint32_t group = b.group.value_or(0);
-		out->parts_.push_back({b.first, b.count, group, b.image ? textures.at(*b.image) : nullptr, b.blend,
-							   b.image && seeThrough.at(*b.image)});
+		// The builder puts translucent parts last (overworld-view.md, Translucent parts last): else the dark ring's depth
+		// hides the wall behind it.
+		out->parts_.push_back({b.first, b.count, group, b.image ? textures.at(*b.image) : nullptr, b.blend});
 		out->lastGroup_ = std::max(out->lastGroup_, group);
 	}
-	// What its texels let through is drawn after what is behind it, as the DS draws translucent polygons last: else its
-	// depth hides the parts behind (the dark ring over the wall).
-	std::ranges::stable_partition(out->parts_, [](const Part &p) { return !p.seeThrough; });
 	return out;
 }
 

@@ -21,6 +21,9 @@ constexpr const char *kBuildings = "fielddata/build_model/build_model.narc";
 constexpr const char *kBuildingTextures = "fielddata/areadata/area_build_model/areabm_texset.narc";
 constexpr const char *kMapTextures = "fielddata/areadata/area_map_tex/map_tex_set.narc";
 constexpr const char *kCharacters = "data/mmodel/mmodel.narc";
+// An image's RGBA texels: the alpha byte of each, and the alpha of an opaque one.
+constexpr std::size_t kTexelBytes = 4, kAlphaByte = 3;
+constexpr std::uint8_t kOpaqueTexel = 255;
 
 template <typename T> Result<T> fromCache(cache::Store *store, const cache::Key &key, auto build, auto load) {
 	auto saved = store != nullptr ? store->getOrBuild(key, build) : build();
@@ -183,7 +186,9 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 		}
 		const auto &chosen = images[b.material];
 		const bool blend = chosen.has_value() || alphas[b.material] < 31;
-		auto &into = byKey_[{blend, chosen ? static_cast<std::int64_t>(*chosen) : -1, group ? static_cast<std::int64_t>(*group) : -1,
+		// Translucent: the material's alpha, or texels neither clear nor opaque (A3I5 and A5I3 textures).
+		const bool translucent = alphas[b.material] < 31 || (chosen && seeThrough(*chosen));
+		auto &into = byKey_[{translucent, blend, chosen ? static_cast<std::int64_t>(*chosen) : -1, group ? static_cast<std::int64_t>(*group) : -1,
 							 mesh.materials[b.material].polygonId}];
 		for (std::uint32_t i = b.first; i < b.first + b.count; ++i) {
 			const std::uint32_t v = mesh.indices[i];
@@ -224,6 +229,21 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 	return {};
 }
 
+bool ZoneBuilder::seeThrough(std::uint32_t image) {
+	if (seeThrough_.size() <= image) {
+		seeThrough_.resize(image + 1);
+	}
+	if (!seeThrough_[image]) {
+		const std::vector<std::uint8_t> &rgba = scene_.images.at(image).image.rgba;
+		bool partial = false;
+		for (std::size_t i = kAlphaByte; i < rgba.size() && !partial; i += kTexelBytes) {
+			partial = rgba[i] != 0 && rgba[i] != kOpaqueTexel;
+		}
+		seeThrough_[image] = partial;
+	}
+	return *seeThrough_[image];
+}
+
 ZoneScene ZoneBuilder::finish() {
 	ZoneScene out = std::move(scene_);
 	out.indices.clear();
@@ -231,7 +251,7 @@ ZoneScene ZoneBuilder::finish() {
 	for (const auto &[key, indices] : byKey_) {
 		const auto first = static_cast<std::uint32_t>(out.indices.size());
 		out.indices.insert(out.indices.end(), indices.begin(), indices.end());
-		const auto [blend, image, group, polygonId] = key;
+		const auto [translucent, blend, image, group, polygonId] = key;
 		out.batches.push_back({first, static_cast<std::uint32_t>(indices.size()),
 							   image < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(image)), blend,
 							   group < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(group)), polygonId});
@@ -250,6 +270,7 @@ ZoneScene ZoneBuilder::finish() {
 	}
 	byKey_.clear();
 	images_.clear();
+	seeThrough_.clear();
 	scene_ = {};
 	return out;
 }

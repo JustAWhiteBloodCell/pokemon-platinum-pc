@@ -79,8 +79,8 @@ times as far.
 
 Beside the game's pictures (`menu_swirl.py ROM DIR`, `PT_SWIRL_PICTURES`), the shape, size, zoom, the dark ring's
 soft edge and the highlights' turn match; the mean difference of a picture is 3% to 10% (frames 20 to 210), not pixel
-for pixel (O167). The parts whose textures have texels neither clear nor opaque are drawn after the others, as the
-DS draws translucent polygons last: drawn in texture order, the dark ring's depth hid the wall behind it, which made
+for pixel (O167). Its translucent parts are drawn after the others, as the DS draws them (overworld-view.md, Translucent
+parts last): drawn in texture order, the dark ring's depth hid the wall behind it, which made
 its edge hard and the vortex look small. In play, `pt_play` draws it on the top screen from `ScriptState::screenFrames`, and
 plays the sound, while the runner holds the script; `play_test` checks the script goes on 266 frames after 800. Not
 checked in a window against the game beside it.
