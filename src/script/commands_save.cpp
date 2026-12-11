@@ -182,6 +182,56 @@ Result<Flow> onReadFrontierByte(Machine &m) {
 	return Flow::Continue;
 }
 
+namespace {
+// The Battle Frontier's facilities 709 and 721 take: 0-2; with 3 the game never goes on (game-scripts.md, Commands
+// 709 and 721).
+constexpr std::uint16_t kFrontierLevels = 3;
+// The Factory's records: from 0x0A + 8A + 4B, the last streak at + 1 and the trades at + 3 (records-screen.md, The
+// Battle Frontier's record); the Hall's last streak at 0x23 + 12A.
+constexpr std::uint16_t kFactoryFirst = 0x0A, kFactoryPerLevel = 8, kFactoryPerMode = 4, kFactoryStreak = 1,
+						kFactoryTrades = 3, kHallFirst = 0x23, kHallPerLevel = 12, kFactoryModes = 2;
+
+void clearRecord(FrontierClears &clears, std::uint16_t id) {
+	clears.records[id / 8] = static_cast<std::uint8_t>(clears.records[id / 8] | 1 << id % 8);
+}
+}
+
+// 709 A B (game-scripts.md, Command 709): the Factory's last streak and trades for A and B, and its bit A + 4B.
+Result<Flow> onClearFactoryStreak(Machine &m) {
+	auto level = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!level) {
+		return std::unexpected(level.error());
+	}
+	auto mode = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!mode) {
+		return std::unexpected(mode.error());
+	}
+	if (*level >= kFrontierLevels || *mode >= kFactoryModes) {
+		return fail(std::format("709 {} {}: the game goes on only with A 0-2 and B 0 or 1", *level, *mode));
+	}
+	FrontierClears &clears = m.state().frontierClears;
+	const auto first = static_cast<std::uint16_t>(kFactoryFirst + kFactoryPerLevel * *level + kFactoryPerMode * *mode);
+	clearRecord(clears, static_cast<std::uint16_t>(first + kFactoryStreak));
+	clearRecord(clears, static_cast<std::uint16_t>(first + kFactoryTrades));
+	clears.factory = static_cast<std::uint8_t>(clears.factory | 1 << (*level + kFactoryPerMode * *mode));
+	return Flow::Continue;
+}
+
+// 721 A (game-scripts.md, Command 721): the Hall's last streak for A, and its bit A.
+Result<Flow> onClearHallStreak(Machine &m) {
+	auto level = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!level) {
+		return std::unexpected(level.error());
+	}
+	if (*level >= kFrontierLevels) {
+		return fail(std::format("721 {}: the game goes on only with A 0-2", *level));
+	}
+	FrontierClears &clears = m.state().frontierClears;
+	clearRecord(clears, static_cast<std::uint16_t>(kHallFirst + kHallPerLevel * *level));
+	clears.hall = static_cast<std::uint8_t>(clears.hall | 1 << *level);
+	return Flow::Continue;
+}
+
 // 702 (game-scripts.md, Command 702): the flag counts here, the rest from `Input::savedStars`.
 Result<Flow> onCountStars(Machine &m) {
 	constexpr std::uint16_t kFirstAnyFlag = 0x968, kLastAnyFlag = 0x96C, kSavedMost = 3;
@@ -798,6 +848,8 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::RecordMember, onRecordMember);
 	c.set(Command::CountStars, onCountStars);
 	c.set(Command::ReadFrontierByte, onReadFrontierByte);
+	c.set(Command::ClearFactoryStreak, onClearFactoryStreak);
+	c.set(Command::ClearHallStreak, onClearHallStreak);
 	c.set(Command::RecordRoom, onRecordRoom);
 	c.set(Command::MarkSection12, onMarkSection12);
 	c.set(Command::ResetSpecialSlot, onResetSpecialSlot);

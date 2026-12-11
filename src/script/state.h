@@ -205,6 +205,16 @@ struct Menu {
 	bool operator==(const Menu &) const = default;
 };
 
+// Save section 23's Battle Frontier records (u16 record id n at + 2n, saves.md) and bits that 709 and 721 clear
+// (game-scripts.md, Commands 709 and 721). A set bit is a clear: the record or the bit is 0 whatever the save held.
+inline constexpr std::size_t kFrontierRecordIds = 100;
+struct FrontierClears {
+	std::array<std::uint8_t, (kFrontierRecordIds + 7) / 8> records{};  // bit n: record id n
+	std::uint8_t factory = 0;  // bits of section 23 + 0x1618
+	std::uint8_t hall = 0;  // bits of section 23 + 0x161C
+	bool operator==(const FrontierClears &) const = default;
+};
+
 // A person (or the player, 255) put on a tile by 391, for the field to make (game-scripts.md, Command 391).
 struct Placement {
 	std::uint16_t id = 0;
@@ -1016,6 +1026,8 @@ struct ScriptState {
 	std::optional<SequenceVolume> sequenceVolume;
 	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (game-scripts.md, Command 674); no reader is known.
 	bool section12Mark = false;
+	// What 709 and 721 cleared in save section 23 since the save was read, for whoever keeps the save (O169).
+	FrontierClears frontierClears;
 	// The list 461 writes once flag `kJournalFlag` is set (game-scripts.md, Command 461): up to four words,
 	// kind | parameter << 16, oldest first.
 	std::array<std::uint32_t, 4> journal{};
