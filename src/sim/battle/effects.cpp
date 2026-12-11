@@ -1987,11 +1987,13 @@ Result<void> playFollowMe(Context &c) {
 	return {};
 }
 
-// The mark each self-marking move sets in its user's move-effect word (battle.md: Mud Sport; Water Sport; Aqua Ring).
-constexpr std::array<std::pair<Effect, std::uint32_t>, 3> kMarks{{
+// The mark each self-marking move sets in its user's move-effect word (battle.md: Mud Sport; Water Sport;
+// Aqua Ring; battle-moves.md, Ingrain).
+constexpr std::array<std::pair<Effect, std::uint32_t>, 4> kMarks{{
 	{Effect::MudSport, kMudSport},
 	{Effect::WaterSport, kWaterSport},
 	{Effect::AquaRing, kAquaRing},
+	{Effect::Ingrain, kRooted},
 }};
 
 // Mud Sport, Water Sport and Aqua Ring (battle-moves.md, Mud Sport; Water Sport; Aqua Ring): no draw; it
@@ -2017,6 +2019,9 @@ Result<void> playMark(Context &c) {
 // five turns.
 Result<void> playMagnetRise(Context &c) {
 	Battler &self = c.state.battlers[c.who];
+	if ((self.moveEffects & kRooted) != 0) {
+		return fail("battle: Magnet Rise by a battler rooted by Ingrain is not measured");
+	}
 	Action a = actionOf(c, c.who);
 	a.hit = (self.counters & kRiseTurns) == 0 && self.ability != Ability::Levitate;
 	if (a.hit) {
@@ -2923,7 +2928,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 147> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 148> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3012,6 +3017,7 @@ const std::array<std::pair<Effect, const Family *>, 147> kFamilies{{
 	{Effect::MudSport, &kMudSportFamily},
 	{Effect::WaterSport, &kMudSportFamily},
 	{Effect::AquaRing, &kAquaRingFamily},
+	{Effect::Ingrain, &kAquaRingFamily},
 	{Effect::Minimize, &kStatFamily},
 	{Effect::WakeUpSlap, &kDamageFamily},
 	{Effect::Revenge, &kDamageFamily},

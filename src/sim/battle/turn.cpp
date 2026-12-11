@@ -99,8 +99,8 @@ Result<void> playable(const Battler &b, const Data &data) {
 	if ((b.condition & ~kPlayedConditions) != 0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
-	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kWaterSport | kAquaRing | kMinimized |
-	                       kCharged | kSeeded | kSeeder)) != 0) {
+	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kWaterSport | kAquaRing |
+	                       kRooted | kMinimized | kCharged | kSeeded | kSeeder)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
 	}
 	if ((b.counters & ~(kRiseTurns | kMimicked)) != 0) {
@@ -298,6 +298,13 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 		if ((x.moveEffects & kAquaRing) != 0 && x.hp > 0) {
 			turn.ringed[b] = std::min<std::uint16_t>(std::max<std::uint16_t>(x.maxHp / kAquaRingShare, 1), x.maxHp - x.hp);
 			x.hp = static_cast<std::uint16_t>(x.hp + turn.ringed[b]);
+		}
+		// Ingrain's roots heal next, with no draw (battle-moves.md, Ingrain).
+		if ((x.moveEffects & kRooted) != 0 && x.hp > 0) {
+			const auto rooted =
+				std::min<std::uint16_t>(std::max<std::uint16_t>(x.maxHp / kIngrainShare, 1), x.maxHp - x.hp);
+			turn.ringed[b] = static_cast<std::uint16_t>(turn.ringed[b] + rooted);
+			x.hp = static_cast<std::uint16_t>(x.hp + rooted);
 		}
 		// The held items' check comes after Aqua Ring, before the losses (battle-moves.md, Held items).
 		turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + heldHeal(x, data));
@@ -566,6 +573,9 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 	}
 	if (self.speed == foe.speed) {
 		return fail("battle: running at equal speeds is not measured");
+	}
+	if ((self.moveEffects & kRooted) != 0) {
+		return fail("battle: running while rooted by Ingrain is not measured");
 	}
 	if ((self.condition & kHeld) != 0 && self.ability != Ability::RunAway) {
 		// it cannot escape and is asked again: no turn, the enemy's choice drawn (battle-moves.md, Mean Look)
@@ -846,6 +856,9 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 			return std::unexpected(v.error());
 		}
 		value = *v;
+	}
+	if (input.switchTo && (state.battlers[0].moveEffects & kRooted) != 0) {
+		return fail("battle: a switch while rooted by Ingrain is not measured");
 	}
 	if (input.switchTo && (state.battlers[0].condition & kHeld) != 0) {
 		return fail("battle: a switch while held by Mean Look is not measured");

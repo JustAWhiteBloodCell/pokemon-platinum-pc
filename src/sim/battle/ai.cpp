@@ -693,7 +693,7 @@ constexpr std::uint32_t kGravityFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
 // Magnitude is measured under flags 0, 1, 2 and 7 (battle-moves.md, Magnitude).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 19> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 20> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
 	{Effect::WaterSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
@@ -702,6 +702,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 19> kMeasuredFlags{{
 	{Effect::RaiseAttackChance, kSportFlags},
 	{Effect::WeightPower, kSportFlags},
 	{Effect::AquaRing, kRingFlags},
+	{Effect::Ingrain, kRingFlags},
 	{Effect::Gravity, kGravityFlags},
 	{Effect::Magnitude, kMagnitudeFlags},
 	{Effect::Mimic, kSportFlags},
@@ -727,6 +728,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::Foresight, Effect::MeanLook, Effect::Haze, Effect::Imprison,
                                      Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
                                      Effect::MudSport, Effect::WaterSport, Effect::AquaRing, Effect::FollowMe,
+                                     Effect::Ingrain,
                                      Effect::Metronome, Effect::Reflect, Effect::LightScreen,
                                      Effect::MorningSun, Effect::Recover, Effect::Roost, Effect::Refresh,
                                      Effect::Acupressure, Effect::Gravity, Effect::Mimic, Effect::Toxic,
@@ -922,7 +924,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 57> kUselessWhen{{
+const std::array<Useless, 58> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -986,6 +988,7 @@ const std::array<Useless, 57> kUselessWhen{{
 	{Effect::MudSport, [](const Scoring &c, const Move &) { return (c.self.moveEffects & kMudSport) != 0; }},
 	{Effect::WaterSport, [](const Scoring &c, const Move &) { return (c.self.moveEffects & kWaterSport) != 0; }},
 	{Effect::AquaRing, [](const Scoring &c, const Move &) { return (c.self.moveEffects & kAquaRing) != 0; }},
+	{Effect::Ingrain, [](const Scoring &c, const Move &) { return (c.self.moveEffects & kRooted) != 0; }},
 	{Effect::Reflect, [](const Scoring &c, const Move &) { return c.screened[kReflect]; }, score::kScreenUp},
 	{Effect::LightScreen, [](const Scoring &c, const Move &) { return c.screened[kLightScreen]; }, score::kScreenUp},
 	{Effect::MorningSun, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; }, score::kFullHp},
@@ -1107,7 +1110,7 @@ constexpr AbilityLoad kMagnitudeLoad{{Ability::MoldBreaker, Ability::Levitate}, 
 // The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
 constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect::Poison, Effect::FocusEnergy,
                                 Effect::FakeOut, Effect::Drain, Effect::MudSport, Effect::WaterSport,
-                                Effect::AquaRing, Effect::RaiseAllChance, Effect::WakeUpSlap,
+                                Effect::AquaRing, Effect::Ingrain, Effect::RaiseAllChance, Effect::WakeUpSlap,
                                 Effect::FollowMe, Effect::Metronome, Effect::RaiseAttackChance,
                                 Effect::Reflect, Effect::LightScreen, Effect::MorningSun, Effect::Recover,
                                 Effect::Roost,

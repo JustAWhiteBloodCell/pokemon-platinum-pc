@@ -333,6 +333,19 @@ CASES.update({
 	                              {**player_move(45, 40), (1, 0x70): bytes([4, 0, 0, 0]), (1, HP): u16(3),
 	                               (1, LEVEL): bytes([2])},
 	                              switch="enemy") for k in range(10)},
+	# Ingrain (275, effect 181): the player's, used again each turn, below its maximum HP against the Starly's
+	# Tackle and Growl; the wild Starly's beside Tackle; the trainer's beside Tackle under flags 0x01 and
+	# 0x03.
+	**{f"ingrain-{name}{k}": Case(WILD, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                              {**LONG, **extra, (1, 0x2C): bytes([20, 20])})
+	   for name, base, extra in (
+	       ("player", 0x68A00000, {**player_move(275, 20), (0, HP): u16(100), (1, 0x0C): u16(33) + u16(45)}),
+	       ("wild", 0x68B00000, {(1, HP): u16(100), (1, 0x0C): u16(275) + u16(33)}))
+	   for k in range(6)},
+	**{f"ingrain-{name}{k}": Case(TRAINER, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                              {**LONG, (1, HP): u16(100), (1, 0x0C): u16(275) + u16(33),
+	                               (1, 0x2C): bytes([20, 30])}, flags=flags)
+	   for name, flags, base in (("ai1-", 0x01, 0x68D00000), ("ai3-", 0x03, 0x68E00000)) for k in range(6)},
 	# Roost (355, effect 214): the player's, at 100 of 200 HP, Flying alone or Fire and Flying, against the wild
 	# Starly's Earthquake (89), which a Flying type takes nothing from, and Lick (122), a Ghost move a Normal type
 	# takes nothing from; the player moves first. The trainer's Roost at 100 of 200 HP beside Tackle, under flags

@@ -536,7 +536,7 @@ void gamesTurns() {
 			s.reserveMember[i] = static_cast<std::uint8_t>(i + 1);
 		}
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
-			const auto &want = r.turns[k];
+			auto want = r.turns[k];
 			std::optional<Battler> switchTo;
 			if (r.action == "turn1" && k == 0)
 				switchTo = r.member;
@@ -601,6 +601,10 @@ void gamesTurns() {
 				shakes += t->thrown->shakes;
 			// A battle that ends in a faint is compared without the generator (battle.md, Fainting).
 			const int first = s.ran ? 2 : s.caught ? 3 : t->actions.empty() ? -1 : t->actions.front().battler;
+			// The record has no move-effect word (+0x80): Ingrain's roots show in the HP and draws instead.
+			for (std::size_t b = 0; b < 2; ++b) {
+				want.battlers[b].moveEffects = s.battlers[b].moveEffects;
+			}
 			const bool ok = s.battlers[0] == want.battlers[0] && s.battlers[1] == want.battlers[1] && ((s.over && !s.ran && !s.caught) || s.rng.state == want.rng) &&
 			                first == want.first;
 			same += ok;

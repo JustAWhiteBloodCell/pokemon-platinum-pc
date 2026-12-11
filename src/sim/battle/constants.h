@@ -149,6 +149,7 @@ enum class Effect : std::uint16_t {
 	GyroBall = 219,  // power from the target's speed over the user's
 	LuckyChant = 240,
 	AquaRing = 251,  // the user heals at each turn's end while it carries the mark
+	Ingrain = 181,   // the same, rooted
 	MagnetRise = 252,  // the user is out of Ground moves' reach for five turns
 	WakeUpSlap = 217,  // double power at a sleeping target, which it wakes
 	Gravity = 215,  // five turns: accuracy up, Flying and Levitate grounded, some moves barred
@@ -343,8 +344,8 @@ inline constexpr std::uint32_t kGyroScale = 25, kGyroCap = 150;
 // The move-effect word, battler +0x80 (battle.md, Battlers): Imprison's mark on its user, and the mark every use of it
 // leaves on both foes (battle-moves.md, Imprison).
 inline constexpr std::uint32_t kImprisoning = 0x2000, kImprisonSeen = 0x40000000;
-// Magnet Rise's bit in the move-effect word; 0x0400 (guess: Ingrain) keeps a battler on the ground
-// (battle-moves.md, Magnet Rise).
+// Magnet Rise's bit in the move-effect word; Ingrain's roots, 0x0400, keep a battler on the ground
+// (battle-moves.md, Magnet Rise; Ingrain).
 inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
 // What Baton Pass hands on of the condition word and of the move-effect word (battle-moves.md, Baton Pass).
 inline constexpr std::uint32_t kPassedCondition = 0x15100007, kPassedMoveEffects = 0x0FA3843F;
@@ -389,6 +390,7 @@ inline constexpr std::uint32_t kChargeLock = kBideLock;
 inline constexpr std::uint32_t kSeeded = 0x4, kSeeder = 0x3;
 inline constexpr std::uint16_t kSeedShare = 8;
 inline constexpr std::uint16_t kAquaRingShare = 16;
+inline constexpr std::uint16_t kIngrainShare = 16;  // battle-moves.md, Ingrain
 // Magnitude's power (battle-moves.md, Magnitude): one draw modulo kMagnitudeSpan per use, and the first band
 // whose top it is below.
 inline constexpr std::uint32_t kMagnitudeSpan = 100;

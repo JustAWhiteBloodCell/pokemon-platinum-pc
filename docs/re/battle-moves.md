@@ -15,7 +15,7 @@ only refused move of:
 | Brick Break 280 (played since) | 186 | 30 | 26 | 4 |
 | Bounce 340 (played since) | 263 | 29 | 26 | 6 |
 | Thunder Fang 422 (played since) | 275 | 28 | 24 | 13 |
-| Ingrain 275 | 181 | 23 | 21 | 3 |
+| Ingrain 275 (played since) | 181 | 23 | 21 | 3 |
 | U-turn 369 | 228 | 21 | 21 | 3 |
 | Poison Fang 305 (played since) | 202 | 24 | 20 | 11 |
 | Roost 355 (played since) | 214 | 21 | 19 | 7 |
@@ -23,8 +23,8 @@ only refused move of:
 | Assurance 372 (played since) | 231 | 18 | 17 | 7 |
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
-With Vital Throw, the four fangs, Roost, Assurance, Brick Break and Bounce played, 622 of 921 trainers use no
-refused move.
+With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce and Ingrain played, 626 of 921
+trainers use no refused move.
 
 ## Recoil
 
@@ -361,10 +361,10 @@ turns the same, the +0x80 and +0x8C words recorded each turn.
 risen target gets flag 0's -10 for a move that cannot touch. This is the explainer's reading (`likely`), and the AI's
 choices in the cases agree with it.
 
-**Not measured, refused by the engine:** bit 0x0400 of the move-effect word (`guess`: Ingrain, which the explainer says
-keeps a battler on the ground and makes Magnet Rise fail), flag 7 with an Electric status move beside Lightning Rod,
-and the trainer's AI with effect 252 under flags past 0, 1, 5 and 7. A switch or a faint clears both words (`guess`:
-no case switched). Gravity and Iron Ball are not played.
+**Not measured, refused by the engine:** Magnet Rise by a battler rooted by Ingrain (the explainer says it
+fails), flag 7 with an Electric status move beside Lightning Rod, and the trainer's AI with effect 252 under
+flags past 0, 1, 5 and 7. A switch or a faint clears both words (`guess`: no case switched). Gravity and Iron
+Ball are not played.
 
 ## Gyro Ball
 
@@ -500,6 +500,23 @@ and barred cases find the first mover by the first HP to fall when a side has no
 **Not measured, refused by the engine:** Struggle in a double battle and under Encore. `likely` from the
 explainer's reading: a semi-invulnerable target still dodges it, Protect stops it with no cost, and Encore,
 Disable, Mimic and Sketch refuse it.
+
+## Ingrain
+
+**Effect 181** (Ingrain 275) roots its user: no draw, a pass for its message, then the move's end, and the
+move-effect word's bit 0x0400 set. Used again while rooted, it fails with its PP spent and no pass for the
+message. At each turn's end a rooted battler below its maximum HP regains a sixteenth of it, at least 1, with
+no draw, after Aqua Ring's heal. The trainer's AI under flags 0x01 and 0x03 scores it as Aqua Ring: a
+fail-when test on the roots. `confirmed`: `battle_turns.py`'s ingrain cases, the player's Ingrain at 100 of
+200 HP against the wild Starly's Tackle and Growl, the wild Starly's beside Tackle, and the trainer's beside
+Tackle under flags 0x01 and 0x03, six turns each: 24 cases, 144 of 144 turns the same. With an eighth healed,
+7 of 31; with the AI blind to the roots, 111 of 120. The record has no move-effect word, so the bit itself is
+`likely` (the explainer reads it at +0x80); the replay takes it from the engine.
+
+**Not measured, refused by the engine:** running or switching while rooted (the explainer reads both as
+refused by the menu); Magnet Rise while rooted; Heal Block; the order beside Aqua Ring, Leech Seed and the
+held items when more than one acts in a turn; the AI's other flags. Roar and Whirlwind at a rooted target fail
+with no draw, as at Suction Cups (Roar and Whirlwind).
 
 ## Bounce
 
