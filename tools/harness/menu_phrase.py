@@ -1,0 +1,147 @@
+"""Command 782's phrase screen (docs/design/field-menus.md, The phrase screen): the game's screens in each case, to
+check the engine's drawing against. From the house state of script_commands.py, as the test-bed script's 73 starts,
+the script after it is rewritten to `782 V` and a cry. Keys are held 2 frames; a touch is held 2 frames. Each case
+takes both screens SHOT frames after its last input, and logs the sounds the game starts (0x02005748) and how many
+sprites each screen shows (OAM entries not hidden).
+
+With DIR, the game's screens are written there as CASE.game.top.ppm and CASE.game.bottom.ppm. Where DIR holds the
+engine's CASE.top.ppm or CASE.bottom.ppm (magenta where the engine draws nothing yet), every other pixel must equal
+the game's at 5 bits a colour; a case without the engine's pictures is reported, not failed. About 2 min.
+usage: run.sh menu_phrase.py ROM DIR
+"""
+import struct
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import script_commands as sc  # noqa: E402
+from nds import Nds  # noqa: E402
+from script_commands import words  # noqa: E402
+
+PHRASE, CRY = 782, 76
+V = sc.LEFT_SIGN
+PLAY_SOUND = 0x02005748
+OAM = {"top": 0, "bottom": 0x400}  # offsets in the emulator's OAM region
+OAM_ENTRIES, OAM_HIDDEN, PARKED = 128, 0x0200, 64
+OPEN = 60  # frames from 782 to the screen's first input, past its fade in
+SHOT = 40
+GAP = 30  # frames between inputs: the lists take more than 20 to open
+W, H = 256, 192
+CLEAR = b"\xff\x00\xff"
+GROUP_MODE, ABC_MODE = (68, 53), (68, 141)  # the bottom screen's buttons' centres, read off the game's screen
+
+# name: inputs after the screen opens, each a key name or a touch (x, y) on the bottom screen
+CASES = {
+    "open": (),
+    "confirm": ("down",),
+    "cancel": ("down", "right"),
+    "groups": ("a",),
+    "group-status": ("a", "down", "right"),
+    "status-list": ("a", "down", "right", "a"),
+    "status-list-down": ("a", "down", "right", "a") + ("down",) * 6,
+    "quit-question": ("b",),
+    "abc-mode": (ABC_MODE,),
+    "abc-mode-back": (ABC_MODE, GROUP_MODE),
+}
+
+
+def shown_sprites(nds: Nds, screen: str) -> int:
+    """OAM entries neither disabled (attribute 0 bits 8-9 = 2) nor parked below the screen (y 192 to 191 + 64)."""
+    at = OAM[screen]
+    oam = bytes(nds.region("oam")[at:at + OAM_ENTRIES * 8])
+    attrs = [struct.unpack_from("<H", oam, 8 * k)[0] for k in range(OAM_ENTRIES)]
+    return sum(1 for a in attrs if a & 0x0300 != OAM_HIDDEN and not H <= a & 0xFF < H + PARKED)
+
+
+def run_case(nds: Nds, inputs: tuple) -> dict:
+    nds.load(str(sc.HOUSE))
+    sc.keys(nds, sc.TO_HER)
+    patched, frame, sounds, opened = [], [0], [], []
+
+    def on73(addr, size):
+        if not patched:
+            patched.append(1)
+            nds.write(nds.u32(nds.register("r0") + 8) + 2, words(PHRASE, V) + words(CRY, 1, 0, 2))
+
+    def sound(addr, size):
+        if opened:
+            sounds.append((frame[0] - opened[0], nds.register("r0")))
+
+    hooks = {sc.handler(nds, 73): on73, sc.handler(nds, PHRASE): lambda a, s: opened.append(frame[0]),
+             PLAY_SOUND: sound}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    nds.hold("a")
+    schedule = {}
+    total = None
+    for f in range(OPEN + GAP * len(inputs) + SHOT + 400):
+        frame[0] = f
+        if f == 4:
+            nds.hold()
+        if opened and total is None:
+            start = opened[0] + OPEN
+            schedule = {start + GAP * i: x for i, x in enumerate(inputs)}
+            total = start + GAP * len(inputs) + SHOT
+        if f in schedule:
+            x = schedule[f]
+            if isinstance(x, tuple):
+                nds.touch(*x)
+            else:
+                nds.hold(x)
+        if f - 2 in schedule:
+            nds.hold()
+            nds.touch(None)
+        last = total is not None and f + 1 == total
+        nds.run(1, render=2 if last else 0)
+        if last:
+            break
+    for a in hooks:
+        nds.hook("exec", a, None)
+    rgb = nds.screens()
+    half = W * H * 3
+    return {"top": rgb[:half], "bottom": rgb[half:], "sounds": sounds,
+            "sprites": {s: shown_sprites(nds, s) for s in OAM}}
+
+
+def compare(ours: bytes, game: bytes) -> tuple[int, int]:
+    shown = differ = 0
+    for i in range(0, len(ours), 3):
+        if ours[i:i + 3] == CLEAR:
+            continue
+        shown += 1
+        differ += any(a >> 3 != b >> 3 for a, b in zip(ours[i:i + 3], game[i:i + 3]))
+    return shown, differ
+
+
+def ppm(path: Path) -> bytes | None:
+    if not path.exists():
+        return None
+    body = path.read_bytes()[-W * H * 3:]  # past the header, a 256 x 192 picture's bytes end the file
+    return body if len(body) == W * H * 3 else None
+
+
+def main() -> int:
+    nds = Nds(sys.argv[1], jit=False)
+    folder = Path(sys.argv[2])
+    folder.mkdir(parents=True, exist_ok=True)
+    failed = False
+    for name, inputs in CASES.items():
+        got = run_case(nds, inputs)
+        line = []
+        for screen in ("top", "bottom"):
+            (folder / f"{name}.game.{screen}.ppm").write_bytes(b"P6\n256 192\n255\n" + got[screen])
+            ours = ppm(folder / f"{name}.{screen}.ppm")
+            if ours is None:
+                line.append(f"{screen}: no engine picture")
+                continue
+            shown, differ = compare(ours, got[screen])
+            failed |= differ != 0 or shown == 0
+            line.append(f"{screen}: {differ} of {shown} pixels differ")
+        sounds = ", ".join(f"{f}:{s:#x}" for f, s in got["sounds"]) or "none"
+        print(f"{name}: {'; '.join(line)}; sprites top {got['sprites']['top']} bottom {got['sprites']['bottom']}; "
+              f"sounds {sounds}", flush=True)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

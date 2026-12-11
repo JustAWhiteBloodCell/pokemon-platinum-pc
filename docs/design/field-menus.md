@@ -98,8 +98,24 @@ Beside the game's screens 60 frames after 782, the layers stand where the game's
 the CONFIRM and CANCEL plates, the twelve group plates, the message box and the bottom screen's stripes. Not drawn
 yet (O162): the text; the group plates' darkening while the phrase has the cursor; the phrase box's colours, green
 where the game's are teal (the window frame's palette, loaded over the screen's, by the explainer's reading); the
-cursor and the bottom screen's GROUP MODE and ABC MODE buttons, which are sprites; the words' lists; input, fades
-and sounds. Play still closes 782 at once, a quit.
+cursor; the bottom screen's GROUP MODE and ABC MODE buttons; the words' lists; input, fades and sounds. Play still
+closes 782 at once, a quit.
+
+`tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in ten cases (the screen as it opens; the cursor
+on CONFIRM and on CANCEL; the groups; STATUS chosen; its list, and the list moved down 6 rows; B's question; ABC
+MODE touched, and GROUP MODE after it) and compares each with the engine's pictures in DIR where they are there. What
+it showed (`confirmed` for those runs, from the screens, the sounds 0x02005748 starts and the shown OAM entries):
+
+- A on the phrase's word opens the groups: the plates lose their darkening, a CANCEL plate appears below them and a
+  red frame marks the cursor. A on STATUS opens its words, ability names in alphabetical order, two columns of five
+  rows; past the fifth row the list moves a row at a time, and the bottom screen shows up and down arrows, its only
+  sprites. A on a group still shown as ??? starts sound 0x5F2 and nothing else.
+- Each cursor move starts sound 0x5DC; touching a mode's button starts 0x5E4, swaps the two buttons' colours and,
+  for ABC MODE, puts the letters A to Z in place of the groups.
+- B asks the quit question in the message box, with a Yes and No menu at the right.
+- The GROUP MODE and ABC MODE buttons are not sprites (the bottom screen shows none outside a list): a layer, likely
+  from the eight small screens, members 12 to 19 (a `guess`).
+- The lists need more than 20 frames to open: a key 20 frames after A is lost.
 
 ### The screens left, by how a story meets them
 
