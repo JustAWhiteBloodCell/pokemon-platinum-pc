@@ -17,8 +17,8 @@
 
 namespace pt::apps {
 
-// Bank 22 of msgdata/pl_msg.narc: the page's title by room kind, the rooms' names, PREV, RECORD and the streak's
-// format (buffer 0).
+// Bank 22 of msgdata/pl_msg.narc: the page's title by room kind, the rooms' names, the last and best streaks' labels
+// and the streak's format (buffer 0).
 inline constexpr std::uint16_t kTowerBank = 22, kTowerPrevious = 9, kTowerRecord = 11, kTowerStreak = 13;
 inline constexpr std::uint16_t kTowerSound = 0x5DC;
 

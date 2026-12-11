@@ -22,7 +22,7 @@ constexpr std::size_t kTitleColorsMember = 6, kTitleInk = 15, kTitleShadow = 2;
 constexpr std::array<std::uint16_t, kRoomKinds> kTitles{0, 1};
 constexpr std::array<std::array<std::uint16_t, kRoomsShown>, kRoomKinds> kRoomNames{{{3, 6}, {4, 7}}};
 // Where the letters go (records-screen.md, The Battle Tower's record): the title centred on x 128; each room's name at
-// x 8, PREV and RECORD at x 84, the streak's words at x 152 with the number ending at x 240.
+// x 8, the last and best streaks' labels at x 84, the streak's words at x 152 with the number ending at x 240.
 constexpr std::int64_t kTitleCentre = 128, kTitleY = 16, kNameX = 8, kLabelX = 84, kStreakX = 152, kStreakRight = 240;
 constexpr std::array<std::int64_t, kRoomsShown> kRoomY{72, 139};
 constexpr std::int64_t kRecordBelow = 24, kNameLine = 16;

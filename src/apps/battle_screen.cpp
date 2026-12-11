@@ -654,7 +654,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 	if (turn.thrown) {
 		playThrow(screen, *turn.thrown, text, pacing);
 	}
-	// After a move the user's berry, then the target's; at the turn's end any other (battle.md, Held items).
+	// After a move the user's berry, then the target's; at the turn's end any other (battle-moves.md, Held items).
 	std::array<bool, 2> eaten{};
 	const auto eat = [&](std::uint8_t side) {
 		const Battler &b = screen.shown.battlers[side];
@@ -994,7 +994,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 namespace {
 
 
-constexpr std::uint16_t kBothFoes = 0x04;  // a move's target field when it hits both foes (battle.md, Double battles)
+constexpr std::uint16_t kBothFoes = 0x04;  // a move's target field when it hits both foes (battle-doubles.md, Double battles)
 
 Beat doubleLine(const DoubleScreen &screen, const BattleText &text, const Pacing &pacing, std::uint16_t bank,
 				std::uint16_t entry, std::uint8_t battler, std::uint32_t after) {
@@ -1016,7 +1016,7 @@ void lookAt(DoubleScreen &screen, const sim::battle::Data &data) {
 }
 
 // The menu for the first standing battler of the player's from `from` on, or the end of asking. In a multi battle
-// the partner's battler 2 chooses for itself (battle.md, Multi battles): only battler 0 is asked.
+// the partner's battler 2 chooses for itself (battle-doubles.md, Multi battles): only battler 0 is asked.
 bool ask(DoubleScreen &screen, std::uint8_t from) {
 	const std::uint8_t last = screen.shown.multi ? 0 : 2;
 	for (std::uint8_t b = from; b <= last; b = static_cast<std::uint8_t>(b + 2)) {

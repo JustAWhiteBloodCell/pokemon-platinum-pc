@@ -23,7 +23,7 @@ from view_battle_scene import (BLOCK0, FIGHT, FIRST_MOVE, MENU_SETTLES, MESSAGE_
                                PARTY_SECTION, SCENE_OFF_BIT, TRAINER, WHAT_WILL)
 
 SEQUENCE, PRINT = 0x02005748, 0x0201D738  # a sequence started (r0), a message printed to the box
-ITEM = 0x78  # u16: the battler's held item (battle.md, Held items)
+ITEM = 0x78  # u16: the battler's held item (battle-moves.md, Held items)
 SITRUS = 158
 START_HP = {"self": 0, "hit": 1}  # over half the maximum
 

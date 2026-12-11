@@ -1524,7 +1524,7 @@ std::vector<Walk> readWalks(const char *path) {
 }
 
 // A double trainer's battle from a script's request, played to its end as pt_play plays it: trainer 112, the first of
-// the ROM's double trainers with only moves and AI choices the engine plays (battle.md, Double battles: the ROM's
+// the ROM's double trainers with only moves and AI choices the engine plays (battle-doubles.md, Double battles: the ROM's
 // trainers), against three Turtwigs; the first at 1 HP, so a member comes in for it.
 void doublesThrough(const rom::Image &image) {
 	apps::PlayOptions options;

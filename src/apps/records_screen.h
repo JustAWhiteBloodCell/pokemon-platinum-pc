@@ -17,9 +17,9 @@
 
 namespace pt::apps {
 
-// Bank 532 of msgdata/pl_msg.narc (records-screen.md, Text): the records' names from entry 0, EXIT, a page's line
-// ("rank. name", buffers 0 and 1), the values' formats (buffer 0), the menu's question, the records' descriptions from
-// entry 23, and the delete hint.
+// Bank 532 of msgdata/pl_msg.narc (records-screen.md, Text): the records' names from entry 0, the way out, a page's
+// line (rank and name, buffers 0 and 1), the values' formats (buffer 0), the menu's question, the records'
+// descriptions from entry 23, and the delete hint.
 inline constexpr std::uint16_t kRecordsBank = 532, kRecordsExit = 13, kRecordsLine = 14, kRecordsQuestion = 22,
 							   kRecordsDescriptions = 23, kRecordsDeleteHint = 36;
 inline constexpr std::size_t kRecordKinds = 13;
@@ -47,7 +47,7 @@ inline constexpr std::array<RecordFormat, kRecordKinds> kRecordFormats{{{9999, 1
 																		{100, 20},
 																		{65535, 17}}};
 
-// The screen: the menu with its cursor (count is EXIT), or a record's page.
+// The screen: the menu with its cursor (count is the way out), or a record's page.
 struct RecordsScreen {
 	RecordsList list;
 	std::uint8_t cursor = 0;
@@ -55,7 +55,7 @@ struct RecordsScreen {
 };
 [[nodiscard]] RecordsScreen openRecords(std::uint16_t operand);
 
-// One frame of presses: up and down move the cursor without wrapping; A on a record opens its page and on EXIT
+// One frame of presses: up and down move the cursor without wrapping; A on a record opens its page and on the way out
 // closes, B closes; on a page A or B goes back to the menu. Each of these plays kRecordsSound. Returns whether it
 // closed.
 inline constexpr std::uint16_t kRecordsSound = 0x5DC;

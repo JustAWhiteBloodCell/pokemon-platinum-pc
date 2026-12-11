@@ -630,7 +630,7 @@ void doubles() {
 			 w.asking == 0);
 }
 
-// A multi battle (battle.md, Multi battles): the partner's battler 2 is never asked, so the choices come back once
+// A multi battle (battle-doubles.md, Multi battles): the partner's battler 2 is never asked, so the choices come back once
 // battler 0 has its move and target. Battler 0 down with no member left ends the battle, the partner standing or not,
 // so nothing is asked.
 void multi() {
@@ -925,7 +925,7 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 	std::printf("battle_screen_test: trainer 687's double battle in play, the first turn refused: %s\n", refused.c_str());
 }
 
-// Command 672's multi battle as Jubilife's script starts it (battle.md, Multi battles): partner 613 with the player
+// Command 672's multi battle as Jubilife's script starts it (battle-doubles.md, Multi battles): partner 613 with the player
 // against 414 and 415, each with one Pokémon, from a script in play, run to its end with Confirm at each menu: the
 // partner is never asked. A strong Turtwig wins: both prizes are paid and the field goes on.
 void multiFromScript(const rom::Image &image, const fs::Tree &tree) {

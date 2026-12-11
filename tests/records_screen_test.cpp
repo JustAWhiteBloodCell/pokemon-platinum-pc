@@ -33,8 +33,8 @@ void menus() {
 	PT_CHECK(apps::openRecords(5).list.count == 3 && apps::openRecords(5).list.first == 10);
 }
 
-// Up and down stop at the ends; A opens a record and goes back; A on EXIT or B closes; each press that does something
-// plays the sound.
+// Up and down stop at the ends; A opens a record and goes back; A on the way out or B closes; each press that does
+// something plays the sound.
 void moves() {
 	apps::RecordsScreen s = apps::openRecords(2);
 	auto r = apps::stepRecords(s, press({Action::Up}));
@@ -50,7 +50,7 @@ void moves() {
 	for (int i = 0; i < 5; ++i) {
 		(void)apps::stepRecords(s, press({Action::Down}));
 	}
-	PT_CHECK(s.cursor == 3);  // EXIT
+	PT_CHECK(s.cursor == 3);  // the way out
 	r = apps::stepRecords(s, press({Action::Confirm}));
 	PT_CHECK(r.closed && r.sounds.size() == 1);
 	apps::RecordsScreen b = apps::openRecords(0);

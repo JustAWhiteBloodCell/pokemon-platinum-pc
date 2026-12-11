@@ -212,7 +212,7 @@ explainer's reading (out/berry-heal.txt, `likely`); the scene off is not run. `b
 in singles; doubles use the same beats, not run against the game.
 
 **Double battles** (`apps::doubleBattlePicture`, `apps::doubleHpBoxPicture`). Battlers 0 and 2 are the player's
-(left and right), 1 and 3 the other side's ([battle.md](../re/battle.md#double-battles)). Each battler's box is two
+(left and right), 1 and 3 the other side's ([battle-doubles.md](../re/battle-doubles.md#double-battles)). Each battler's box is two
 64 x 64 objects as in a single battle, from its own tiles member of `battle/graphic/pl_batt_obj.narc`: 200, 194, 203
 and 197 by battler, with the same colours member. Their top lefts are (128, 75), (0, -12), (134, 104) and (-6, 17);
 box 1 is drawn over box 3 and box 2 over box 0. The other side's boxes have the single battle's places for the name,
