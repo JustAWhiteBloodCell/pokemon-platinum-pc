@@ -50,6 +50,9 @@ class SpeedGateTest(unittest.TestCase):
 		                                "vulkan: below 10.0x\nopengl: below 10.0x\n"))
 		self.assertFalse(check.judge_r1(slow_gl, "vulkan: pt_play: vkCreateInstance failed: VkResult -1\n"))
 		self.assertFalse(check.judge_r1("", "build failed\n"))
+		self.assertFalse(check.ran_vulkan("", "build failed\n"))
+		self.assertTrue(check.ran_vulkan(slow_gl, "vulkan: pt_play: vkCreateInstance failed: VkResult -1\n"))
+		self.assertTrue(check.ran_vulkan("vulkan  llvmpipe: 500 steps/s\n", ""))
 		self.assertTrue(check.judge_r1("vulkan  llvmpipe (LLVM 22.1.8, 256 bits): 500 steps/s, 8.4x\n" + slow_gl,
 		                               "vulkan: below 10.0x\n"))
 

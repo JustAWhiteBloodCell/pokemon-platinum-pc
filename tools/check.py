@@ -182,6 +182,7 @@ def main():
 # the player's ROM, so it runs only when PT_ROM names it; without a graphics card it is skipped, as software drivers
 # say nothing about the machine R1 is for.
 GATE_ZONE = "3"
+BENCH_TRIES = 2
 SOFTWARE_DRAWING = re.compile(r"llvmpipe|lavapipe|softpipe|swiftshader", re.I)
 
 
@@ -192,11 +193,23 @@ def speed_gate():
 	if not pathlib.Path("/dev/dri").exists():
 		print("speed gate skipped: no graphics card")
 		return True
-	done = subprocess.run([sys.executable, str(ROOT / "tools" / "bench.py"), "--play", GATE_ZONE, "--require", "10"],
-	                      cwd=ROOT, capture_output=True, text=True)
-	print(done.stdout, end="")
-	print(done.stderr, end="", file=sys.stderr)
+	# A bench that never reached Vulkan (its build or start failed, as under a busy machine's memory) runs once more.
+	for attempt in range(BENCH_TRIES):
+		done = subprocess.run([sys.executable, str(ROOT / "tools" / "bench.py"), "--play", GATE_ZONE, "--require", "10"],
+		                      cwd=ROOT, capture_output=True, text=True)
+		print(done.stdout, end="")
+		print(done.stderr, end="", file=sys.stderr)
+		if ran_vulkan(done.stdout, done.stderr):
+			break
+		print(f"the bench stopped before Vulkan ran (exit {done.returncode}): its build or start failed, output above"
+		      + ("; running it again" if attempt + 1 < BENCH_TRIES else ""))
 	return judge_r1(done.stdout, done.stderr)
+
+
+def ran_vulkan(out, err):
+	"""Whether the bench's output has a Vulkan result or a Vulkan failure: else it stopped before Vulkan ran."""
+	return any(line.split()[:1] == ["vulkan"] for line in out.splitlines()) or any(
+		line.startswith("vulkan:") for line in err.splitlines())
 
 
 def judge_r1(out, err):
@@ -204,7 +217,7 @@ def judge_r1(out, err):
 	results = {line.split()[0]: line for line in out.splitlines() if line.split()[:1] in (["vulkan"], ["opengl"])}
 	failures = {line.split(":")[0]: line for line in err.splitlines() if line.startswith(("vulkan:", "opengl:"))}
 	if "vulkan" not in results and "vulkan" not in failures:
-		print("R1 failed: the bench did not run Vulkan")
+		print("R1 not measured: the bench stopped before Vulkan ran (its build or start failed, not the speed)")
 		return False
 	if "opengl" in failures:
 		print("OpenGL not judged for R1 for now (O36)")
