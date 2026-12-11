@@ -279,6 +279,19 @@ ran with menus (files 92, 209, 344, 375, 423 and 440) end too; file 479's entry 
 
 `script_test` prints the full list.
 
+## Link-only and out of scope
+
+These commands need another DS or the Nintendo Wi-Fi Connection, which this port does not make. The engine refuses
+them, and `tools/re/rank_refused.py` reads this table and leaves them out of its ranking. Each reason is from the
+explainer's reading of the handler (`likely`); none was run.
+
+| Command | Why |
+|---|---|
+| 163 | Runs the Wi-Fi task in its mode 2: the Wi-Fi menu and what it starts (file 213 entry 10, file 423) |
+| 179 | Runs the same Wi-Fi task in its mode 1, a check of the player's Wi-Fi profile before the menu |
+| 246 | Starts the Colosseum's link battle from a work block the link set-up leaves in script slot 0x13 (file 213 entry 2, started by no script) |
+| 569 | The Colosseum reception's Battle Mode choice before a link battle (file 213 entry 1, message bank 221) |
+
 ## The queue, read statically
 
 What the commands that block the most scripts may do, from the ROM alone: which routines each handler calls (and how
