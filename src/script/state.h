@@ -804,8 +804,8 @@ struct ScriptState {
 	// Set by 574 mode 4: whoever keeps the save gives the first waiting Mystery Gift, marks its slot received and
 	// clears this. Play gives none yet (O154).
 	bool mysteryGiftGiven = false;
-	// Asked by 283: whoever keeps the save writes it as save section 6's return point and clears this. Play keeps none
-	// yet (O155).
+	// Asked by 283: whoever keeps the save writes it as save section 6's return point and clears this; play keeps it as
+	// the field's return point (sim::FieldState::returnPoint).
 	std::optional<ReturnPoint> returnPoint;
 	// Opened by 285, for whoever draws the field to show; nothing closes it yet. Play draws none (O156).
 	std::optional<FloorBox> floorBox;

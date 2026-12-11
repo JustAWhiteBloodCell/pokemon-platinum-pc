@@ -781,7 +781,8 @@ the routines and the record). Five values, a zone, a warp, an x and a z tile and
 6 + 0x3C (0x14 bytes) becomes the five as u32 words, and nothing else in the section changes; `283 11 2 18 2 1` (its
 first use, file 18) and the same through 0x8004-0x8008 alike. By the explainer's reading it is a special return
 point, also written by other routines (`likely`); what reads it is not looked at. The engine asks whoever keeps the
-save to write it in `ScriptState::returnPoint` and goes on at once (O155).
+save to write it in `ScriptState::returnPoint` and goes on at once; play puts it in the field's return point
+(`sim::FieldState::returnPoint`) and clears it.
 
 **Command 285** (`confirmed` by `tools/harness/script_floor_box.py`, from the test-bed script; the explainer named the
 routines). Two bytes x and y, then a variable and a value, as written (0x40CE for both in its uses): in its frame the
@@ -2010,8 +2011,9 @@ gets the floor that record 3's zone is in a lift's building, counted down to 0 a
 566, 1, 11, 103, 164, 141 and 461). By the explainer's reading record 3 is set when the player arrives through a
 warp that leads back (destination 0x100), from record 1, the last warp tile stepped on, and by command 283
 (`likely`). The lift scripts (files 107 and 116) run 284 between 3 and 283. The engine keeps the zones in
-`sim::FieldState::previousZone` and `returnZone`, read from the save and saved; each warp, 190, party move and
-white-out sets the previous zone. The return zone changes only by a save, as exits back are not followed (O111).
+`sim::FieldState::previousZone` and `returnPoint` (record 3), read from the save and saved; each warp, 190, party move
+and white-out sets the previous zone, and warps that lead back follow record 3
+([field-movement.md](field-movement.md#warps-that-lead-back)).
 
 **Command 608** (`confirmed` by `tools/harness/script_score.py`, from the test-bed script; the explainer named the
 routines and the table). One plain number, never a variable: an event. It adds that event's points to the trainer
