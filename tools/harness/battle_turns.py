@@ -261,6 +261,30 @@ CASES.update({
 	   for name, state, who, flags, base in (("player", WILD, 0, 0, 0x61800000), ("wild", WILD, 1, 0, 0x61900000),
 	                                         ("trainer", TRAINER, 1, 0x01, 0x61A00000))
 	   for k in range(6)},
+	# Roost (355, effect 214): the player's, at 100 of 200 HP, Flying alone or Fire and Flying, against the wild
+	# Starly's Earthquake (89), which a Flying type takes nothing from, and Lick (122), a Ghost move a Normal type
+	# takes nothing from; the player moves first. The trainer's Roost at 100 of 200 HP beside Tackle, under flags
+	# 0x01 and 0x03 (battle-moves.md, Roost).
+	**{f"roost-{name}{k}": Case(WILD, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                            {**LONG, **player_move(355, 20), (0, TYPES): types, (0, HP): u16(100),
+	                             (1, 0x0C): u16(89) + u16(122), (1, 0x2C): bytes([20, 20])})
+	   for name, types, base in (("fly", bytes([2, 2]), 0x62A00000), ("flyfire", bytes([10, 2]), 0x62B00000))
+	   for k in range(6)},
+	**{f"roost-{name}{k}": Case(TRAINER, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                            {**LONG, (1, HP): u16(100), (1, 0x0C): u16(355) + u16(33),
+	                             (1, 0x2C): bytes([20, 30])},
+	                            flags=flags)
+	   for name, flags, base in (("ai1-", 0x01, 0x62C00000), ("ai3-", 0x03, 0x62D00000)) for k in range(6)},
+	# Assurance (372, effect 231): the player's against the wild Starly's Take Down (36), whose recoil costs the
+	# Starly HP before a slower player's Assurance, and Tackle; slower and faster; and the trainer's beside
+	# Tackle under flags 0x01 and 0x03 (battle-moves.md, Assurance).
+	**{f"assure-{name}{k}": Case(WILD, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                             {**LONG, **speed, **player_move(372, 20), (1, 0x0C): u16(36) + u16(33),
+	                              (1, 0x2C): bytes([20, 20])})
+	   for name, speed, base in (("slow", SLOW, 0x63A00000), ("fast", {}, 0x63B00000)) for k in range(6)},
+	**{f"assure-{name}{k}": Case(TRAINER, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                             {**LONG, (1, 0x0C): u16(372) + u16(33), (1, 0x2C): bytes([20, 30])}, flags=flags)
+	   for name, flags, base in (("ai1-", 0x01, 0x63C00000), ("ai3-", 0x03, 0x63D00000)) for k in range(6)},
 	# A trainer's slot with no PP beside one with: its first slot at 0 PP, its second with 30, under flags
 	# 0x01 and 0x07 (battle-moves.md, Struggle).
 	**{f"barred-{name}{k}": Case(TRAINER, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,

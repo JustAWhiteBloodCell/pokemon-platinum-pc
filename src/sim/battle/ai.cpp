@@ -662,7 +662,7 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
 // Screen; Morning Sun; Feint).
 constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut,
                                      Effect::Minimize, Effect::WakeUpSlap, Effect::Reflect,
-                                     Effect::LightScreen, Effect::MorningSun, Effect::Recover,
+                                     Effect::LightScreen, Effect::MorningSun, Effect::Recover, Effect::Roost,
                                      Effect::Refresh, Effect::Acupressure, Effect::Feint, Effect::Revenge,
                                      Effect::Swagger, Effect::Recharge, Effect::Safeguard, Effect::Flail,
                                      Effect::Protect, Effect::Taunt, Effect::Curse, Effect::Spite,
@@ -670,7 +670,8 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                      Effect::Assist, Effect::MirrorMove,
-                                     Effect::Return, Effect::Frustration, Effect::Payback, Effect::Tickle,
+                                     Effect::Return, Effect::Frustration, Effect::Payback, Effect::Assurance,
+                                     Effect::Tickle,
                                      Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
                                      Effect::FuryCutter, Effect::Disable, Effect::WorrySeed,
                                      Effect::HelpingHand, Effect::Tailwind};
@@ -725,7 +726,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
                                      Effect::MudSport, Effect::WaterSport, Effect::AquaRing, Effect::FollowMe,
                                      Effect::Metronome, Effect::Reflect, Effect::LightScreen,
-                                     Effect::MorningSun, Effect::Recover, Effect::Refresh,
+                                     Effect::MorningSun, Effect::Recover, Effect::Roost, Effect::Refresh,
                                      Effect::Acupressure, Effect::Gravity, Effect::Mimic, Effect::Toxic,
                                      Effect::WillOWisp, Effect::Safeguard, Effect::Protect, Effect::Taunt,
                                      Effect::Curse, Effect::Spite, Effect::Splash, Effect::Charge,
@@ -919,7 +920,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 56> kUselessWhen{{
+const std::array<Useless, 57> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -988,6 +989,7 @@ const std::array<Useless, 56> kUselessWhen{{
 	{Effect::MorningSun, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; }, score::kFullHp},
 	{Effect::Recover, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; },
 	 score::kFullHp},
+	{Effect::Roost, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; }, score::kFullHp},
 	// Acupressure with one of the AI's own stages at +6, or past +2 with Simple (battle-moves.md,
 	// Acupressure).
 	{Effect::Acupressure, [](const Scoring &c, const Move &) {
@@ -1106,6 +1108,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::AquaRing, Effect::RaiseAllChance, Effect::WakeUpSlap,
                                 Effect::FollowMe, Effect::Metronome, Effect::RaiseAttackChance,
                                 Effect::Reflect, Effect::LightScreen, Effect::MorningSun, Effect::Recover,
+                                Effect::Roost,
                                 Effect::Refresh, Effect::Acupressure, Effect::Feint, Effect::Gravity,
                                 Effect::Mimic, Effect::HighCritical, Effect::Earthquake, Effect::Revenge,
                                 Effect::SuckerPunch, Effect::Recharge, Effect::Safeguard, Effect::Flail,
@@ -1114,7 +1117,8 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Encore, Effect::Selfdestruct, Effect::Rollout, Effect::Endure,
                                 Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                 Effect::Assist,
-                                Effect::Payback, Effect::FuryCutter, Effect::Disable, Effect::HelpingHand,
+                                Effect::Payback, Effect::Assurance, Effect::FuryCutter, Effect::Disable,
+                                Effect::HelpingHand,
                                 Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
                                 Effect::Tailwind, Effect::Sandstorm, Effect::StealthRock, Effect::Roar,
                                 Effect::BatonPass};

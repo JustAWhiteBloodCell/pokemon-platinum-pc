@@ -130,6 +130,7 @@ enum class Effect : std::uint16_t {
 	FakeOut = 158,
 	WeightPower = 196,  // Low Kick and Grass Knot: power from the target's weight
 	PoisonFang = 202,  // a damaging hit with a chance to poison badly
+	Roost = 214,       // half the maximum HP back, and no Flying type for the rest of the turn
 	MudSport = 201,  // while its user carries the mark, Electric moves' power is halved
 	WaterSport = 210,  // while its user carries the mark, Fire moves' power is halved
 	CalmMind = 211,
@@ -138,6 +139,7 @@ enum class Effect : std::uint16_t {
 	HelpingHand = 176,  // the partner's moves this turn at one and a half times the power
 	Tickle = 205,     // the target's Attack and Defense one stage down each
 	Payback = 230,    // double power at a target that has acted this turn
+	Assurance = 231,  // double power at a target that has lost HP this turn
 	BugBite = 224,    // Bug Bite and Pluck: the target's berry eaten; plain damage where no item is held
 	Uproar = 159,     // locked for 3 to 6 turns at a random foe; nobody sleeps meanwhile
 	Chatter = 267,    // plain damage; a Chatot's confusion chance by its recorded cry
@@ -352,6 +354,7 @@ inline constexpr std::uint8_t kMudSportShare = 2;
 inline constexpr std::uint16_t kSlapTenths = 20, kTenths = 10;
 inline constexpr std::uint16_t kRevengeTenths = 20;  // battle-moves.md, Revenge and Avalanche
 inline constexpr std::uint16_t kPaybackTenths = 20;  // battle-moves.md, Payback
+inline constexpr std::uint16_t kAssuranceTenths = 20;  // battle-moves.md, Assurance
 inline constexpr std::uint16_t kHelpedTenths = 15;   // battle-moves.md, Helping Hand
 // Acupressure's raise (battle-moves.md, Acupressure).
 inline constexpr std::uint8_t kAcupressureRise = 2;

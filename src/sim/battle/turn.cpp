@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <utility>
 
 namespace pt::sim::battle {
 namespace {
@@ -452,6 +453,9 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 }
 
 Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn) {
+	for (std::size_t b = 0; b < turn.opened.size(); ++b) {
+		turn.opened[b] = state.battlers[b].hp;
+	}
 	std::array<int, 4> priority{};
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		if (standing(state, b)) {
@@ -1107,6 +1111,12 @@ Result<Turn> step(BattleState &live, const TurnInput &input, const Data &data) {
 	            : state.count == 2 ? stepSingle(state, input, data)
 	                               : stepDouble(state, input, data);
 	if (turn) {
+		// Roost's Flying type comes back when the step ends (battle-moves.md, Roost).
+		for (std::size_t b = 0; b < state.battlers.size(); ++b) {
+			if (const auto kept = std::exchange(state.roosted[b], std::nullopt)) {
+				state.battlers[b].types = *kept;
+			}
+		}
 		live = std::move(state);
 	}
 	return turn;

@@ -136,6 +136,9 @@ struct BattleState {
 	// By battler: the turn it came in on, which Fake Out's test compares with `turns` (battle-moves.md, Fake
 	// Out).
 	std::array<std::uint32_t, 4> arrived{};
+	// By battler: its types before Roost took Flying away; given back when the step ends or it is switched out,
+	// so this is empty between steps (battle-moves.md, Roost).
+	std::array<std::optional<std::array<std::uint8_t, 2>>, 4> roosted{};
 	// By side: the battler whose Follow Me draws the other side's single-target moves this turn
 	// (battle-moves.md, Follow Me).
 	std::array<std::uint8_t, 2> followed{kNoBattler, kNoBattler};
@@ -253,6 +256,8 @@ struct Turn {
 	std::array<Choice, 2> enemy{};  // a double battle's battlers 1 and 3, as the AI chose
 	std::optional<Choice> partner{};  // a multi battle's battler 2, as the AI chose; input.player[1] is not read
 	std::vector<Action> actions;  // the moves used, in order; a battler that did not move has none
+	// By battler: its HP as the turn's moves began (battle-moves.md, Assurance).
+	std::array<std::uint16_t, 4> opened{};
 	std::array<bool, 4> fullyParalysed{};  // by battler (battle.md, Paralysis)
 	std::array<bool, 4> hurtItself{};      // by battler, in its confusion (battle.md, Confusion)
 	std::array<bool, 4> slept{};           // by battler: asleep as its move came (battle.md, Sleep)

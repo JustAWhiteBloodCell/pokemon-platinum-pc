@@ -6,6 +6,7 @@
 #include <array>
 #include <format>
 #include <span>
+#include <utility>
 
 namespace pt::sim::battle {
 namespace {
@@ -565,6 +566,9 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index) {
 	const std::uint8_t place = b.place[index];
 	Battler &going = b.member[index];
 	going = state.battlers[battler];
+	if (const auto kept = std::exchange(state.roosted[battler], std::nullopt)) {
+		going.types = *kept;  // its Flying type back as it leaves (battle-moves.md, Roost)
+	}
 	going.stages.fill(kNeutralStage);
 	going.condition = 0;
 	going.status &= ~kToxicCounter;  // battle-moves.md, Toxic
@@ -1044,6 +1048,17 @@ Result<std::uint16_t> paybackPower(const Context &c, const Move &m, std::uint8_t
 	return static_cast<std::uint16_t>(acted ? m.power * kPaybackTenths / kTenths : m.power);
 }
 
+// Assurance's power: doubled at a target that has lost HP this turn. In a single battle the target's HP can
+// only fall before it, by its own action, so HP below the turn's opening is that loss (battle-moves.md,
+// Assurance).
+Result<std::uint16_t> assurancePower(const Context &c, const Move &m, std::uint8_t target) {
+	if (c.state.count == kDoubleCount) {
+		return fail("battle: Assurance in a double battle is not measured");
+	}
+	const bool hurt = c.state.battlers[target].hp < c.turn.opened[target];
+	return static_cast<std::uint16_t>(hurt ? m.power * kAssuranceTenths / kTenths : m.power);
+}
+
 // Fury Cutter's power: doubled for each hit in a row before it (battle-moves.md, Fury Cutter).
 Result<std::uint16_t> furyPower(const Context &c, const Move &m, std::uint8_t) {
 	return static_cast<std::uint16_t>(m.power << c.state.furyCuts[c.who]);
@@ -1067,9 +1082,10 @@ Result<std::uint16_t> friendshipPower(const Context &c, const Move &m, std::uint
 
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 9> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 10> kPowerHooks{{
 	{Effect::FuryCutter, furyPower},
 	{Effect::Payback, paybackPower},
+	{Effect::Assurance, assurancePower},
 	{Effect::Return, friendshipPower},
 	{Effect::Frustration, friendshipPower},
 	{Effect::Flail, flailPower},
@@ -2140,6 +2156,36 @@ Result<void> playMorningSun(Context &c) {
 	return {};
 }
 
+// Roost (battle-moves.md, Roost): no draw; the user heals half its maximum HP, at least 1, a pass if it heals
+// and one at the end; it fails at full HP. After a heal its Flying type is gone until the step ends: the other
+// type stands alone, and a battler of Flying alone has no type.
+Result<void> playRoost(Context &c) {
+	if (c.state.count == kDoubleCount) {
+		return fail("battle: Roost in a double battle is not measured");
+	}
+	Battler &self = c.state.battlers[c.who];
+	Action a = actionOf(c, c.who);
+	a.hit = self.hp < self.maxHp;
+	if (a.hit) {
+		const std::uint32_t heal = std::max<std::uint32_t>(self.maxHp / kSunlessHealShare, 1u);
+		self.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(self.hp + heal, self.maxHp));
+		std::optional<std::array<std::uint8_t, 2>> &kept = c.state.roosted[c.who];
+		if (!kept && std::ranges::contains(self.types, raw(Type::Flying))) {
+			kept = self.types;
+			for (std::size_t i = 0; i < self.types.size(); ++i) {
+				const std::uint8_t other = (*kept)[1 - i];
+				if (self.types[i] == raw(Type::Flying)) {
+					self.types[i] = other == raw(Type::Flying) ? raw(Type::Typeless) : other;
+				}
+			}
+		}
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Acupressure (battle-moves.md, Acupressure): at the user, or its partner where chosen and standing. The
 // stages below +6, Attack to evasion in order, are listed; with none it fails with no draw. Else one draw
 // picks one, which rises 2 (at most to +6), with a pass. A pass at the end.
@@ -2767,6 +2813,7 @@ const Family kRefreshFamily{.handler = playRefresh, .user = true};
 const Family kAcupressureFamily{.handler = playAcupressure, .userOrAlly = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
+const Family kRoostFamily{.handler = playRoost, .user = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
@@ -2809,7 +2856,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 143> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 145> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2902,6 +2949,7 @@ const std::array<std::pair<Effect, const Family *>, 143> kFamilies{{
 	{Effect::WakeUpSlap, &kDamageFamily},
 	{Effect::Revenge, &kDamageFamily},
 	{Effect::Payback, &kDamageFamily},
+	{Effect::Assurance, &kDamageFamily},
 	{Effect::BugBite, &kDamageFamily},  // battle-moves.md, Bug Bite and Pluck
 	{Effect::KnockOff, &kDamageFamily},  // battle-moves.md, Knock Off
 	{Effect::Chatter, &kChatterFamily},
@@ -2910,6 +2958,7 @@ const std::array<std::pair<Effect, const Family *>, 143> kFamilies{{
 	{Effect::Reflect, &kScreenFamily},
 	{Effect::MorningSun, &kMorningSunFamily},
 	{Effect::Recover, &kMorningSunFamily},
+	{Effect::Roost, &kRoostFamily},
 	{Effect::Refresh, &kRefreshFamily},
 	{Effect::Acupressure, &kAcupressureFamily},
 	{Effect::Feint, &kFeintFamily},

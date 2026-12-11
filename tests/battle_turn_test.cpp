@@ -154,6 +154,16 @@ void turns() {
 		PT_CHECK(mine != struggled->actions.end() && mine->move == 165 && mine->hit &&
 		         mine->recoiled == std::max(1, tired.battlers[0].maxHp / 4) && tired.battlers[0].pp[0] == 0);
 	}
+	// Roost heals half the maximum HP and takes Flying away only for the turn: the types are back after it
+	// (battle-moves.md, Roost).
+	BattleState roost = wild(3);
+	roost.battlers[0].types = {raw(Type::Fire), raw(Type::Flying)};
+	roost.battlers[0].moves = {355, 0, 0, 0};
+	roost.battlers[0].pp = {10, 0, 0, 0};
+	roost.battlers[0].hp = 1;
+	PT_CHECK(step(roost, {}, d).has_value());
+	PT_CHECK(roost.battlers[0].hp > 1 && roost.battlers[0].types[1] == raw(Type::Flying) &&
+	         std::ranges::none_of(roost.roosted, [](const auto &kept) { return kept.has_value(); }));
 }
 
 // Running (battle.md, Running): faster or Run Away gets away with no draw; slower, the sixth draw of the turn (after

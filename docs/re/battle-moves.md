@@ -18,12 +18,12 @@ only refused move of:
 | Ingrain 275 | 181 | 23 | 21 | 3 |
 | U-turn 369 | 228 | 21 | 21 | 3 |
 | Poison Fang 305 (played since) | 202 | 24 | 20 | 11 |
-| Roost 355 | 214 | 21 | 19 | 7 |
+| Roost 355 (played since) | 214 | 21 | 19 | 7 |
 | Vital Throw 233 (played since) | 78 | 19 | 18 | 14 |
-| Assurance 372 | 231 | 18 | 17 | 7 |
+| Assurance 372 (played since) | 231 | 18 | 17 | 7 |
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
-With Vital Throw and the four fangs played, 592 of 921 trainers use no refused move.
+With Vital Throw, the four fangs, Roost and Assurance played, 610 of 921 trainers use no refused move.
 
 ## Recoil
 
@@ -499,6 +499,37 @@ and barred cases find the first mover by the first HP to fall when a side has no
 **Not measured, refused by the engine:** Struggle in a double battle and under Encore. `likely` from the
 explainer's reading: a semi-invulnerable target still dodges it, Protect stops it with no cost, and Encore,
 Disable, Mimic and Sketch refuse it.
+
+## Roost
+
+**Effect 214** (Roost) makes no draw: its user heals half its maximum HP, at least 1, with a pass if it heals
+and one at the end; at full HP it fails. After a heal its Flying type is gone for the rest of the turn: the
+other type stands alone, and a battler of Flying alone has no type, so a Ghost move touches it. The trainer's
+AI under flags 0x01 and 0x03 scores it as Recover's, lower at full HP. `confirmed`: `battle_turns.py`'s roost
+cases, the player's Roost at 100 of 200 HP, Flying alone or Fire and Flying, before the wild Starly's
+Earthquake and Lick, and the trainer's at 100 of 200 HP beside Tackle: 23 cases, 121 of 121 turns the same.
+With Flying kept, 78 of 89; with Flying alone left Normal, 104 of 112; with a third healed, 4 of 27.
+
+**When Flying comes back** is not measured apart: the engine gives it back as the step ends, or as the battler
+is switched out. The explainer's reading has it cleared at the next turn's start (`guess`); nothing at a
+turn's end in a single battle reads a type that Roost changes. Roost at full HP leaves Flying, so a recorded
+Earthquake then meets the older refusal of a move at a type it cannot touch (5 turns). Not measured, refused:
+Roost in a double battle, and the AI's flag 0x04 rules (`likely` from the explainer: draws at 70% HP and
+above).
+
+## Assurance
+
+**Effect 231** (Assurance) is plain damage at power 50, doubled to 100 at a target that has lost HP this turn,
+from any source; every other factor applies to the doubled power. In a single battle the target can lose HP
+before Assurance only by its own action (recoil, a crash, Struggle, hurting itself), and cannot lose and
+regain HP in one action, so the engine compares the target's HP with its HP as the turn's moves began.
+`confirmed`: `battle_turns.py`'s assure cases, the player's Assurance slower and faster than the wild Starly's
+Take Down and Tackle, and the trainer's beside Tackle under flags 0x01 and 0x03: 24 cases, 144 of 144 turns
+the same. Never doubled, 111 of 117; always doubled, 10 of 34.
+
+**Not measured, refused:** Assurance in a double battle, where a partner's hit and a heal after it make the HP
+compare wrong; and the AI's flag 0x04 rules (`likely` from the explainer: lower at a resisting target, then a
+draw).
 
 ## Stat drops by chance
 
