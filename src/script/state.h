@@ -81,7 +81,7 @@ inline constexpr Until kLastUntil = Until::Screen;
 enum class Screen : std::uint8_t {
 	BallCapsules = 1,  // 169: left with B
 	TownMapView = 2,  // 170: the Town Map to look at, left with B
-	Overlay121 = 3,  // 800: not named; it ends by itself after kTimedScreenFrames
+	Overlay121 = 3,  // 800: not named; the runner ends it after kTimedScreenFrames
 	CardPick = 4,  // 738: three cards to pick from; not left with A or B
 	Phrase = 5,  // 782: a phrase of words to edit; CONFIRM writes 1 to `screenVariable`, quitting leaves its 0
 	ContestRecord = 6,  // 278: the player's link contest record, left with A or B
@@ -846,6 +846,8 @@ struct ScriptState {
 	// Opened by the screen commands (game-scripts.md, Screens); whoever runs the screen clears this when it is left,
 	// and the script goes on. Play runs none of them yet (O153).
 	std::optional<Screen> screen;
+	// Frames since `screen` opened, counted while it is open, for whoever draws it.
+	std::uint16_t screenFrames = 0;
 	// The variable 782's phrase screen answers in, 0 for none (game-scripts.md, Command 782).
 	std::uint16_t screenVariable = 0;
 	// Set by 574 mode 4: whoever keeps the save gives the first waiting Mystery Gift, marks its slot received and

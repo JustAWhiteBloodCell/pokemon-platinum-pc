@@ -692,6 +692,22 @@ void flow() {
 		script::ScriptState none;
 		PT_CHECK(!runAll(none, bad.done()));
 	}
+	// 800's screen counts its frames and the runner ends it itself: the script goes on 266 frames after 800
+	// (tools/harness/script_screens.py).
+	{
+		Builder sb(1);
+		sb.entry(0);
+		sb.op(overlay121).op(cmd::end);
+		const Blob screenFile = sb.done();
+		script::ScriptState ss;
+		PT_CHECK(script::start(ss, one(screenFile), {0, 0, 0}) && script::step(ss, commands, one(screenFile), {}));
+		int frame = 1;
+		for (; frame < 400 && !ss.contexts.empty(); ++frame) {
+			PT_CHECK(script::step(ss, commands, one(screenFile), {}));
+			PT_CHECK(ss.contexts.empty() || ss.screenFrames == frame);
+		}
+		PT_CHECK(frame - 1 == script::kTimedScreenFrames && !ss.screen);
+	}
 	// The screen commands with no operands open their screen and wait until it is left (game-scripts.md, Screens).
 	for (const auto &[op, screen] : {std::pair{ballCapsules, script::Screen::BallCapsules},
 									 std::pair{townMapView, script::Screen::TownMapView},

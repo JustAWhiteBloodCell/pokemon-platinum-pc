@@ -366,6 +366,7 @@ Result<Flow> onOpenBattlePointsShop(Machine &m) {
 // The screen commands with no operands (game-scripts.md, Screens): each opens its screen and waits until it is left.
 Commands::Meaning openScreen(Screen screen) {
 	return [screen](Machine &m) -> Result<Flow> {
+		m.state().screenFrames = 0;
 		m.state().screen = screen;
 		m.context().until = Until::Screen;
 		return Flow::Yield;
@@ -382,6 +383,7 @@ Result<Flow> onPhraseScreen(Machine &m) {
 	if (auto set = setVariable(m.state(), *out, 0); !set) {
 		return std::unexpected(set.error());
 	}
+	m.state().screenFrames = 0;
 	m.state().screen = Screen::Phrase;
 	m.state().screenVariable = *out;
 	m.context().until = Until::Screen;
@@ -398,6 +400,7 @@ Result<Flow> onHatch(Machine &m) {
 	if (!*ready) {
 		return fail("428 with no egg ready to hatch: the game halts");
 	}
+	m.state().screenFrames = 0;
 	m.state().screen = Screen::Hatch;
 	m.context().until = Until::Screen;
 	return Flow::Yield;

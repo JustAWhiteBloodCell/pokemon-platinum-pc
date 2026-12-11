@@ -281,15 +281,16 @@ ran with menus (files 92, 209, 344, 375, 423 and 440) end too; file 479's entry 
 
 ## Screens
 
-The screen commands each open a screen and hold the script until it is left. The engine sets `ScriptState::screen`
-and waits (`Until::Screen`) until whoever runs the screen clears it; play runs none of them and clears each in the
+The screen commands each open a screen and hold the script until it is left. The engine sets `ScriptState::screen`,
+counts the frames since in `ScriptState::screenFrames` for whoever draws it, and waits (`Until::Screen`) until whoever
+runs the screen clears it, or the runner does for 800; play runs none of them and clears each in the
 frame it opens, none drawn (O153). Each command's paragraph below has the evidence.
 
 | Command | `Screen` | The screen, and how it is left | Record |
 |---|---|---|---|
 | 169 | `BallCapsules` | The Ball Capsule editor; B | `script_screens.py` |
 | 170 | `TownMapView` | The Town Map to look at; B | `script_screens.py` |
-| 800 | `Overlay121` | Not named; it ends by itself after 266 frames | `script_screens.py` |
+| 800 | `Overlay121` | Not named; it ends by itself after 266 frames, which the runner counts | `script_screens.py` |
 | 738 | `CardPick` | Three cards to pick from; not with A or B | `script_screens.py` |
 | 782 | `Phrase` | A phrase of words; CONFIRM writes 1 to its variable, a quit leaves 0 | `script_phrase_screen.py` |
 | 278 | `ContestRecord` | The player's link contest record; A or B | `script_key_screens.py` |
@@ -793,7 +794,8 @@ the screens). No operands: each opens a screen and holds the script until it is 
   (`guess`); how its screen is left is not looked at.
 Each has one use (file 211 entry 23; file 1 entry 8; file 237 entry 1; file 374 entry 23), between a fade out (188,
 189) and 161; all four now end. The engine sets `ScriptState::screen` to the screen and waits (`Until::Screen`)
-until whoever runs it clears it; play closes it at once, none drawn (O153).
+until whoever runs it clears it; play closes it at once, none drawn (O153). The runner ends 800's screen itself
+after 266 frames.
 
 **Commands 278 and 634** (`confirmed` by `tools/harness/script_key_screens.py`, from the test-bed script: the command
 and a cry, with one key pressed for 2 frames at a set frame; the explainer named the routines). No operands: each opens

@@ -531,6 +531,15 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	if (state.timedRun && *state.timedRun != std::numeric_limits<std::uint32_t>::max()) {
 		++*state.timedRun;
 	}
+	// 800's screen ends by itself (game-scripts.md, Commands 169, 170, 800 and 738).
+	if (state.screen) {
+		if (state.screenFrames < std::numeric_limits<std::uint16_t>::max()) {
+			++state.screenFrames;
+		}
+		if (*state.screen == Screen::Overlay121 && state.screenFrames >= kTimedScreenFrames) {
+			state.screen.reset();
+		}
+	}
 	if (state.screenEffect && state.screenEffect->elapsed < std::numeric_limits<std::uint16_t>::max()) {
 		++state.screenEffect->elapsed;
 	}
