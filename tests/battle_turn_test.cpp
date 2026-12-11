@@ -142,6 +142,17 @@ void turns() {
 	for (int i = 0; i < 30 && !ko.over; ++i)
 		PT_CHECK(step(ko, {}, d).has_value());
 	PT_CHECK(ko.over && ko.battlers[1].hp == 0 && !step(ko, {}, d));
+	// With no move that has PP, the player's battler struggles whatever slot it chose: no PP spent, and a
+	// quarter of its maximum HP lost after the hit (battle-moves.md, Struggle).
+	BattleState tired = wild(3);
+	tired.battlers[0].pp = {0, 0, 0, 0};
+	auto struggled = step(tired, {.player = {Choice{.slot = 2}}}, d);
+	PT_CHECK(struggled.has_value());
+	if (struggled) {
+		const auto mine = std::ranges::find_if(struggled->actions, [](const Action &a) { return a.battler == 0; });
+		PT_CHECK(mine != struggled->actions.end() && mine->move == 165 && mine->hit &&
+		         mine->recoiled == std::max(1, tired.battlers[0].maxHp / 4) && tired.battlers[0].pp[0] == 0);
+	}
 }
 
 // Running (battle.md, Running): faster or Run Away gets away with no draw; slower, the sixth draw of the turn (after

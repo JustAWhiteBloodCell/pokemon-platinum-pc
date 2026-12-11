@@ -449,6 +449,10 @@ inline constexpr std::uint32_t kParalysedSpeedShare = 4, kPinchShare = 3;
 // Shares of HP, as divisors: a hold's loss and poison's or a burn's of the maximum, a drain's and recoil's of the
 // damage (battle-moves.md, Wrap and Bind; battle.md, Burn and poison; Drain; battle-moves.md, Recoil).
 inline constexpr int kTrapShare = 16, kResidualShare = 8, kToxicShare = 16;
+// The choice of a battler with no move that has PP: Struggle, from no slot (battle-moves.md, Struggle).
+inline constexpr std::uint8_t kStruggleSlot = 4;
+// Struggle's cost: a quarter of its user's maximum HP, at least 1.
+inline constexpr std::uint16_t kStruggleShare = 4;
 inline constexpr std::uint16_t kDrainShare = 2, kRecoilShare = 4, kRecoilThirdShare = 3, kCrashShare = 2;
 inline constexpr unsigned kPursuitFactor = 2;  // Pursuit's power at a battler switching out
 

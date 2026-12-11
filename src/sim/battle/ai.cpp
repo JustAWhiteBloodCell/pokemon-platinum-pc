@@ -374,6 +374,9 @@ Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::op
 		*switchTo = *tested;
 		return 0;
 	}
+	if (struggles(state.battlers[1])) {
+		return kStruggleSlot;  // no move to score: no draw (battle-moves.md, Struggle)
+	}
 	for (int i = 0; i < 4; ++i) {
 		state.rng.next();  // one per slot; nothing seen depended on them (battle.md, the trainer's draw 1)
 	}
@@ -526,7 +529,7 @@ Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
 		}
 	}
 	if (count == 0) {
-		return fail("battle: the wild Pokémon has no move with PP");
+		return kStruggleSlot;  // no draw (battle-moves.md, Struggle)
 	}
 	return slots[static_cast<std::size_t>(state.rng.next() % count)];
 }
@@ -1731,8 +1734,9 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			c.score[s] = score::kEmpty;
 			continue;
 		}
-		if (self.pp[s] == 0) {
-			return fail("battle: a trainer's move without PP is not measured");
+		if (self.pp[s] == 0) {  // barred: its script does not run (battle-moves.md, Struggle)
+			c.score[s] = score::kEmpty;
+			continue;
 		}
 		auto m = moveOf(data, self.moves[s]);
 		if (!m) {

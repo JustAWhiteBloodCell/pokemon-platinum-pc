@@ -83,6 +83,10 @@ struct StatChange {
 [[nodiscard]] Result<const formats::move::Move *> moveOf(const Data &data, std::uint16_t id);
 // Whether `battler` has a move in `slot` with PP left.
 [[nodiscard]] bool usable(const Battler &battler, std::size_t slot);
+// Whether `battler` has no move with PP left, so that it struggles (battle-moves.md, Struggle).
+[[nodiscard]] bool struggles(const Battler &battler);
+// The move of a choice's slot: Struggle for `kStruggleSlot`.
+[[nodiscard]] std::uint16_t moveIn(const Battler &battler, std::uint8_t slot);
 
 // Whether the engine plays `item` held in battle: none, or one of the hold effects it plays (battle-moves.md,
 // Held items).

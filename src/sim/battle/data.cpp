@@ -23,6 +23,19 @@ bool usable(const Battler &b, std::size_t slot) {
 	return b.moves[slot] != 0 && b.pp[slot] > 0;
 }
 
+bool struggles(const Battler &b) {
+	for (std::size_t slot = 0; slot < b.moves.size(); ++slot) {
+		if (usable(b, slot)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+std::uint16_t moveIn(const Battler &b, std::uint8_t slot) {
+	return slot == kStruggleSlot ? raw(MoveId::Struggle) : b.moves[slot];
+}
+
 Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 	if (id == 0 || id >= data.moves.size()) {
 		return fail(std::format("battle: no move {}", id));

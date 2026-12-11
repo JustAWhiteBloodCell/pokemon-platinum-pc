@@ -1212,7 +1212,9 @@ them). The records are built to avoid refusals, so the counts say little of what
 | a crash that knocks its user out | 4 | played (battle-moves.md, Jump Kick) |
 | a faint from poison or a burn | 7 | played (Burn and poison) |
 
-After these, no record meets a refusal. Struggle and the other refusals play has still to meet are not counted here.
+| a move with no PP left (Struggle; a trainer's slot without PP) | 0 | played (battle-moves.md, Struggle) |
+
+After these, no record meets a refusal. The refusals play has still to meet are not counted here.
 
 `src/sim/battle/` ([battle-engine.md](../design/battle-engine.md)) plays a single battle a turn at a time from the rules on this page: the enemy's choice (wild, and
 the trainer flags of the table above for moves of effect 0, 18 and 19), `force_enemy` as an input that replaces the

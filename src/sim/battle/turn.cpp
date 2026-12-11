@@ -113,6 +113,9 @@ std::uint8_t lockedTarget(const BattleState &s, std::uint8_t who) {
 // at a foe when the move takes one.
 Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice &c, const Data &data) {
 	const Battler &self = s.battlers[b];
+	if (c.slot == kStruggleSlot && struggles(self)) {
+		return moveOf(data, raw(MoveId::Struggle));
+	}
 	const bool biding = lockedSlot(self, data) == c.slot;  // Bide's later turns or a recharge: PP not needed
 	if (c.slot >= self.moves.size() || self.moves[c.slot] == 0 || (self.pp[c.slot] == 0 && !biding)) {
 		return fail(std::format("battle: battler {} has no usable move in slot {}", b, c.slot));
@@ -464,7 +467,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 		// A raging battler that chose another move keeps only the rage bit of its condition word: the game's AND
 		// wipes the others (battle-moves.md, Rage). The bit itself goes as it acts.
 		Battler &x = state.battlers[b];
-		const std::uint16_t chosen = x.moves[choice[b].slot];
+		const std::uint16_t chosen = moveIn(x, choice[b].slot);
 		const bool rage = chosen < data.moves.size() && data.moves[chosen].effect == raw(Effect::Rage);
 		if ((x.condition & kRaging) != 0 && !rage) {
 			x.condition &= kRaging;
@@ -477,7 +480,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 	std::array<bool, 4> acting{};
 	std::uint8_t left = 0;
 	for (std::uint8_t b = 0; b < state.count; ++b) {
-		turn.pending[b] = standing(state, b) ? state.battlers[b].moves[choice[b].slot] : std::uint16_t{0};
+		turn.pending[b] = standing(state, b) ? moveIn(state.battlers[b], choice[b].slot) : std::uint16_t{0};
 		acting[b] = standing(state, b);
 		left = static_cast<std::uint8_t>(left + (acting[b] ? 1 : 0));
 	}
@@ -493,7 +496,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			continue;
 		}
 		// Rage's mark goes as a battler that chose another move acts (battle-moves.md, Rage).
-		const std::uint16_t chosen = state.battlers[who].moves[choice[who].slot];
+		const std::uint16_t chosen = moveIn(state.battlers[who], choice[who].slot);
 		if (chosen >= data.moves.size() || data.moves[chosen].effect != raw(Effect::Rage)) {
 			state.battlers[who].condition &= ~kRaging;
 		}
@@ -837,7 +840,8 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 	if (input.switchTo && (input.run || state.kind == Kind::Trainer || input.switchTo->hp == 0)) {
 		return fail("battle: a switch is played only alone, in a wild battle, to a Pokémon able to fight");
 	}
-	if (!input.run && !input.switchTo && !input.ball && !input.heal && (input.player[0].slot > 3 || !usable(state.battlers[0], input.player[0].slot))) {
+	if (!input.run && !input.switchTo && !input.ball && !input.heal && !struggles(state.battlers[0]) &&
+	    (input.player[0].slot > 3 || !usable(state.battlers[0], input.player[0].slot))) {
 		return fail(std::format("battle: the player's slot {} has no move with PP", input.player[0].slot));
 	}
 	for (std::uint8_t i = 0; i < state.count; ++i) {
@@ -896,7 +900,9 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 		return switched(state, *input.switchTo, enemySlot, data, std::move(turn));
 	}
 	std::array<Choice, 4> choice{};
-	choice[0] = {.slot = lockedSlot(state.battlers[0], data).value_or(input.player[0].slot), .target = 1,
+	// With no move that has PP, the player's battler struggles whatever it chose (battle-moves.md, Struggle).
+	const std::uint8_t playerSlot = struggles(state.battlers[0]) ? kStruggleSlot : input.player[0].slot;
+	choice[0] = {.slot = lockedSlot(state.battlers[0], data).value_or(playerSlot), .target = 1,
 	             .passTo = input.player[0].passTo};
 	choice[1] = {.slot = enemySlot, .target = 0};
 	if (auto r = fight(state, choice, data, turn); !r) {
@@ -1113,8 +1119,9 @@ Result<void> aimed(const BattleState &state, std::uint8_t battler, const Choice 
 	if (auto m = checked(state, battler, choice, data); !m) {
 		return std::unexpected(m.error());
 	}
-	if (data.moves[state.battlers[battler].moves[choice.slot]].target == Target::Chosen &&
-	    !standing(state, choice.target)) {
+	const bool aimed = choice.slot != kStruggleSlot &&
+	                   data.moves[state.battlers[battler].moves[choice.slot]].target == Target::Chosen;
+	if (aimed && !standing(state, choice.target)) {
 		return fail(std::format("battle: battler {} aims at battler {}, which has fainted", battler, choice.target));
 	}
 	return {};

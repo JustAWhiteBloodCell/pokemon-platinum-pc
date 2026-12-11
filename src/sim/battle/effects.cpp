@@ -3213,14 +3213,45 @@ Result<void> underGravity(const BattleState &state, std::uint8_t who, std::uint1
 	return {};
 }
 
+// Struggle (battle-moves.md, Struggle): a hit with no accuracy draw and no type, so no type factor and no
+// same-type bonus; then its user loses a quarter of its maximum HP, at least 1, which may knock it out after
+// the target.
+Result<void> playStruggle(Context &c) {
+	Move hit = c.move;
+	hit.type = raw(Type::Typeless);
+	hit.effect = raw(Effect::NeverMiss);
+	Context struck{.state = c.state, .who = c.who, .choice = c.choice, .move = hit, .data = c.data,
+	               .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	               .previous = c.previous};
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	if (auto r = hitOne(struck, target); !r) {
+		return r;
+	}
+	Action &a = c.turn.actions.back();
+	if (a.hit) {
+		Battler &self = c.state.battlers[c.who];
+		a.recoiled = std::min(std::max<std::uint16_t>(1, self.maxHp / kStruggleShare), self.hp);
+		self.hp = static_cast<std::uint16_t>(self.hp - a.recoiled);
+		if (auto r = knockedOut(c.state, c.who, c.data, c.turn); !r) {
+			return r;
+		}
+	}
+	pass(c.state);
+	return {};
+}
+
 Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data &data,
                  const std::array<std::uint8_t, 4> &speedOrder, Turn &turn) {
 	Battler &self = state.battlers[who];
+	const bool struggling = choice.slot == kStruggleSlot;
+	if (struggling && (state.encored[who] != 0 || state.count != 2)) {
+		return fail("battle: Struggle under Encore or in a double battle is not measured");
+	}
 	if (state.encored[who] != 0) {
 		choice.slot = state.encoreSlot[who];  // Encore, even one that landed this turn, holds the slot (battle.md)
 	}
-	const std::uint16_t id = self.moves[choice.slot];
-	if (auto p = played(id, data); !p) {
+	const std::uint16_t id = moveIn(self, choice.slot);
+	if (auto p = struggling ? moveOf(data, id).transform([](const Move *) {}) : played(id, data); !p) {
 		return p;
 	}
 	if (imprisoned(state, who, id)) {
@@ -3257,7 +3288,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	const auto spent = static_cast<std::size_t>(std::find(self.moves.begin(), self.moves.end(), id) - self.moves.begin());
 	// No PP on Bide's later turns or in Rollout's chain (battle-moves.md, Bide; Rollout).
 	const bool biding = m.effect == Effect::Bide && (self.condition & kBideTurns) != 0;
-	if (!biding && !rolling) {
+	if (!biding && !rolling && !struggling) {  // Struggle spends no PP (battle-moves.md, Struggle)
 		if (self.pp[spent] == 0) {
 			return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not "
 			                        "measured", id, choice.slot, spent));
@@ -3271,7 +3302,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	          .turn = turn, .biding = biding, .id = id,
 	          .previous = previous};
 	const std::size_t before = turn.actions.size();
-	auto r = play(c, m);
+	auto r = struggling ? playStruggle(c) : play(c, m);
 	noteMirrored(state, turn, before, data);
 	state.battleLast = id;  // after the move: Copycat reads the one before it (battle-moves.md, Copycat)
 	// Fury Cutter's count: one more after a hit, 0 after a miss; another move leaves it (battle-moves.md,

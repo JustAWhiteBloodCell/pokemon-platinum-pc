@@ -253,6 +253,19 @@ CASES.update({
 	                              {**LONG, (1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 15])})
 	   for name, move, base in (("tfang", THUNDER_FANG, 0x61200000), ("ffang", FIRE_FANG, 0x61400000))
 	   for k in range(8)},
+	# Struggle (165): the player's battler with no PP left against the wild Starly; the wild Starly with none
+	# against the player's Tackle; and the trainer's with none, under flags 0x01. 200 HP each, so the quarter
+	# of the user's maximum HP that Struggle costs fells it on the fourth use.
+	**{f"struggle-{name}{k}": Case(state, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                               {**LONG, (who, 0x2C): bytes(4)}, flags=flags)
+	   for name, state, who, flags, base in (("player", WILD, 0, 0, 0x61800000), ("wild", WILD, 1, 0, 0x61900000),
+	                                         ("trainer", TRAINER, 1, 0x01, 0x61A00000))
+	   for k in range(6)},
+	# A trainer's slot with no PP beside one with: its first slot at 0 PP, its second with 30, under flags
+	# 0x01 and 0x07 (battle-moves.md, Struggle).
+	**{f"barred-{name}{k}": Case(TRAINER, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
+	                             {**LONG, (1, 0x2C): bytes([0, 30])}, flags=flags)
+	   for name, flags, base in (("ai1-", 0x01, 0x61B00000), ("ai7-", 0x07, 0x61C00000)) for k in range(6)},
 	# The combined accuracy stage held at the table's floor: the player's Tackle at accuracy -6 against the
 	# wild Starly at evasion +6, a combined -6 (battle.md, Accuracy and evasion).
 	**{f"accfloor{k}": Case(WILD, (0x61700000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
@@ -846,6 +859,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				turns.append(f"turn {state['rng']:08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
 				state["first"] = None
 				state["moved"] = False
+			state["hp_open"] = (hp(0), hp(1))
 		elif lr == OPENING_LR and state["first"] is not None and state.get("moved"):
 			# A turn with no choice draw before it (a wild Pokémon in Bide's turns): it starts at its opening draws.
 			turns.append(f"turn {state['rng']:08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
@@ -853,6 +867,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			state["moved"] = False
 			state["in_choice"] = False
 			state["opened"] = True
+			state["hp_open"] = (hp(0), hp(1))
 		elif lr not in CHOICE_LRS:
 			state["in_choice"] = False
 		if lr == CRIT_LR:
@@ -878,6 +893,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	pp = lambda i: (n.read(BATTLERS + BATTLER_SIZE * i + 0x2C, 4), n.u32(BATTLERS + BATTLER_SIZE * i + 0x70) & 0x1300) \
 		if i == 0 or n.u16(BATTLERS + BATTLER_SIZE) == species[0] else None
 	hp = lambda i: n.u16(BATTLERS + BATTLER_SIZE * i + HP)
+	state["hp_open"] = (hp(0), hp(1))   # the first turn opens with the case's HP
 	ended = None
 	switched = False
 	coming = [False]
@@ -956,6 +972,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			continue
 		species[0] = n.u16(BATTLERS + BATTLER_SIZE)
 		before = (pp(0), pp(1))
+		# Struggle spends no PP: with a side that has none, the first HP to change after the turn opened is the
+		# first mover's target's.
+		struggling = any(p is not None and not any(p[0]) for p in before)
 		for k in range(60):
 			if case.forced is not None:
 				force_enemy(n, move=case.forced)
@@ -971,6 +990,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				before = now   # a turn with no choice began: its first mover is the next to change
 			if state["first"] is None and (now[0] != before[0] or (now[1] is not None and now[1] != before[1])):
 				state["first"] = 0 if now[0] != before[0] else 1
+				state["moved"] = True
+			elif state["first"] is None and struggling and (hp(0), hp(1)) != state.get("hp_open", (hp(0), hp(1))):
+				state["first"] = 1 if hp(0) != state["hp_open"][0] else 0
 				state["moved"] = True
 			if case.switch == "enemy" and not switched:
 				if hp(1) == 0:

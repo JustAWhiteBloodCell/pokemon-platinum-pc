@@ -479,6 +479,27 @@ same, 11 bad poisonings, 7 of them to a faint at the turn's end.
 **Not measured, refused by the engine:** Synchronize on the target; Serene Grace on the user. A double battle
 plays it as the poison chance.
 
+## Struggle
+
+**Move 165**, used by a battler with no move that has PP: the player's whatever it chose (FIGHT gives no move
+menu), the wild Pokémon's with no pick draw, and the trainer's with no AI at all: no setup draws, no script,
+no pick. It is a hit with no accuracy draw and no type, so no type factor and no same-type bonus: the
+critical-hit and random-factor draws, the damage, then its user loses a quarter of its maximum HP, at least 1,
+which may knock it out after the target; no PP is spent. `confirmed`: `battle_turns.py`'s struggle cases, the
+player's, the wild Starly's and the trainer's battler with no PP, 200 HP each: 17 cases, 68 of 68 turns the
+same, the struggler fainting from the cost in each. With the cost a quarter of the damage, 0 of 17; with
+Normal type, 44 of 50; with an accuracy draw, 0 of 17; with the trainer's AI drawing as for a move, the
+generator 5 draws ahead on every first turn.
+
+**A trainer's slot with no PP** beside one with PP is passed over: its script does not run and it cannot be
+picked. `confirmed`: the barred cases, the trainer's first slot at 0 PP beside its second at 30, under flags
+0x01 and 0x07: 12 cases, 60 of 60 turns the same; scored as a usable slot, 14 of 26, 12 refused. The struggle
+and barred cases find the first mover by the first HP to fall when a side has no PP, as Struggle spends none.
+
+**Not measured, refused by the engine:** Struggle in a double battle and under Encore. `likely` from the
+explainer's reading: a semi-invulnerable target still dodges it, Protect stops it with no cost, and Encore,
+Disable, Mimic and Sketch refuse it.
+
 ## Stat drops by chance
 
 **Effects 68-73** (Aurora Beam; Iron Tail; Bubble, Bubble Beam, Rock Tomb, Mud Shot; Mist Ball; Psychic, Acid, Shadow
