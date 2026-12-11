@@ -116,6 +116,36 @@ Result<std::uint16_t> hasEventMemberAnswer(Machine &m) {
 	return 0;
 }
 
+// 796 (game-scripts.md, Command 796): a variable, then a species (a value); the variable gets the first slot whose
+// member, not an egg, is of the species and has its event bit, else kNoSlot; goes on at once.
+Result<Flow> onFindEventMember(Machine &m) {
+	constexpr std::uint16_t kNoSlot = 0xFF;
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto species = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!species) {
+		return std::unexpected(species.error());
+	}
+	const auto &party = m.input().partySpecies;
+	const auto &events = m.input().partyEventSlots;
+	if (!party || !events) {
+		return fail("796 asks for the party, and no party is given here");
+	}
+	std::uint16_t found = kNoSlot;
+	for (std::size_t slot = 0; slot < party->size(); ++slot) {
+		if ((*party)[slot] != 0 && (*party)[slot] == *species && (*events >> slot & 1) != 0) {
+			found = static_cast<std::uint16_t>(slot);
+			break;
+		}
+	}
+	if (auto set = setVariable(m.state(), *out, found); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
 // 695 (game-scripts.md, Command 695): 1 when a party member's data is marked bad, else 0. The game's scan takes 2 or 3
 // frames when it finds none; the engine goes on at once.
 Result<std::uint16_t> hasBadEggAnswer(Machine &m) {
@@ -842,6 +872,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::HasSpecies, onHasSpecies);
 	c.set(Command::HasBadEgg, given(Command::HasBadEgg, hasBadEggAnswer));
 	c.set(Command::HasEventMember, given(Command::HasEventMember, hasEventMemberAnswer));
+	c.set(Command::FindEventMember, onFindEventMember);
 	c.set(Command::HasBadge, given(Command::HasBadge, hasBadgeAnswer));
 	c.set(Command::GiveBadge, onGiveBadge);
 	c.set(Command::BadgeCount, given(Command::BadgeCount, badgeCountAnswer));

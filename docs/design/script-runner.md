@@ -1,7 +1,8 @@
 # Script runner
 
 Runs the game's own event scripts ([game-scripts.md](../re/game-scripts.md)) inside the simulation. Code:
-`src/script/`. Tests: `tests/script_test.cpp`.
+`src/script/`. Tests: `tests/script_test.cpp`, and `tests/script_world_test.cpp` for sound waits, shops, the save
+script, doors, the shoes and the Pokédex (their shared parts in `tests/script_fixture.h`).
 
 ## State
 
