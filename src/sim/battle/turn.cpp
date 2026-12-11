@@ -710,7 +710,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	}
 	opening(next);
 	const std::uint8_t member = next.reserveMember[index];
-	swapEnemy(next, index);
+	swapIn(next, 1, index);
 	next.rng.next();  // the newcomer's ability pass
 	next.rng.next();
 	if (auto r = alone(next, 0, playerSlot, data, turn); !r) {

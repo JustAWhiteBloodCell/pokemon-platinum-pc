@@ -25,7 +25,7 @@ gives them to the party, uses medicine, repels and the Escape Rope, and throws t
 |---|---|---|
 | ✅ | Overworld | Walking, running, the Bicycle, ledges, warps, doors and the Pastoria Gym's water levels, with the game's timings; reflections and building outlines ([view](docs/design/overworld-view.md), [play](docs/design/play.md), [bike](docs/re/field-movement.md), [reflection](docs/design/field-moves.md)) |
 | 🟡 | People and scripts | 3,393 of 4,079 scripts run to their end; zones' level scripts run when the game runs them ([game-scripts](docs/re/game-scripts.md), [level scripts](docs/re/field-movement.md#level-scripts)) |
-| 🟡 | Battles | Singles, catching, items, held berries and 320 of 470 moves match the game turn by turn; doubles play for all 28 double trainers, Jubilife's multi battle plays to its end ([battle](docs/re/battle.md)) |
+| 🟡 | Battles | Singles, catching, items, held berries and 322 of 470 moves match the game turn by turn; doubles play for all 28 double trainers, Jubilife's multi battle plays to its end ([battle](docs/re/battle.md)) |
 | 🟡 | Trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | Field menu, party (also a trade script's pick), bag (medicine, repels, Escape Rope), mart and shops of goods, records corner, Battle Tower and Frontier records, save, starter and nickname screens ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |

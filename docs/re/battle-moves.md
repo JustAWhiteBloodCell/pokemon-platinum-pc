@@ -1503,15 +1503,17 @@ part 1). After the accuracy draw, in order:
   a double both places count, so the move fails with one reserve and a fainted partner. Then the level test,
   and the member that comes in is drawn: r % party count, fainted members counted, drawn again until it lands
   on one able to fight that is not out. No one is asked. The newcomer comes in as on the trainer's own
-  switch-out, then its ability pass and the pass at the end; in a single battle no sort (`confirmed` for the
-  player's Roar at a single battle's trainer);
+  switch-out, then its ability pass and the pass at the end; in a single battle no sort (`confirmed` in a
+  single battle at either side);
 - the level test: no draw when the user's level is at least the target's; else one draw, passing when ((r &
   0xFF) x (the two levels' sum)) >> 8, plus 1, is greater than the target's level / 4 (`confirmed`).
 
-A failure has the pass at the end only. The engine plays the failure, the player's Roar at a single battle's
-trainer and at a wild Pokémon, and the wild Pokémon's Roar at the player. It refuses the switch at the
-player's side and in a double battle, a wild double battle, a multi battle's split parties, a target with
-Soundproof, Stealth Rock on the target's side, and a Roar before its target moved in the turn.
+A failure has the pass at the end only. The engine plays the failure, and in a single battle the switch at
+either side and the wild battle's end, whoever uses it. The player's members able to fight come in from the
+battle's copy of the party, which the wild layer makes before each turn. It refuses the switch in a double
+battle, a wild double battle, a multi battle's split parties, a target with Soundproof, Stealth Rock on the
+target's side, and a Roar before its target moved in the turn. That the player's last move is unknown to the
+foe after the switch is a `guess`, as after the player's own switch (no record changes with it).
 
 The AI (`likely` where marked):
 - flag 0: -10 with no member on the target's side to come in, or at Suction Cups; Roar's -10 at Soundproof is
@@ -1536,14 +1538,19 @@ with no level test at the trainer, 58 of 63 the same; passing at reach equal to 
 no level test at the wild Starly, 4 of 10. The roar-atplayer cases give the wild Starly Roar in slot 0 and
 force it, at the player at level 6 above the Starly's 3 (roar-atplayer, a level draw) and with the Starly at
 60 (roar-atplayerhigh, none): 10 cases, 11 of 11 turns the same, 9 battles ended by the Starly's Roar; with
-no level test, 4 of 10.
+no level test, 4 of 10. The roar-mine cases give the trainer's lead Roar in slot 0 and force it, its AI
+flags written to 0, at the player at 200 HP with two more members, copies of the first (a Turtwig and a
+Chimchar with Tackle) in each copy of the party (roar-mine, and roar-minelow with the trainer at level 2): 12
+cases, 51 of 51 turns the same, 23 of them the player's member switched. Picking % (party size + 1), 1 of 13
+the same; with no level test, 44 of 47.
 
-**Not measured:** the switch at the player's side and in a double battle; Suction Cups,
+**Not measured:** the switch in a double battle; Suction Cups,
 Ingrain and Soundproof; flag 2; the AI's terms at a side with a reserve.
 
-Roar and Whirlwind are not counted: their use at the player is refused, as the switch there needs the player's
-party in the battle state, which Baton Pass needs too. The roar-three cases record the double's switch: the
-accuracy draw, one pick draw at equal levels, then the switch-in's passes and sorts.
+Roar and Whirlwind are counted among the moves the engine plays. The AI's terms for them at a side with a
+member to come in are not measured, so a trainer's AI with Roar there is refused (the roar-mine cases write
+the flags to 0). The roar-three cases record the double's switch: the accuracy draw, one pick draw at equal
+levels, then the switch-in's passes and sorts.
 
 ## Stealth Rock
 

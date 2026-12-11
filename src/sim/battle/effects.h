@@ -99,10 +99,11 @@ void let(BattleState &state, std::uint8_t battler);
 // The Lock-On on `battler` and by it end, as it leaves (battle-moves.md, Lock-On).
 void unlock(BattleState &state, std::uint8_t battler);
 
-// A single battle's trainer switches its Pokémon out for reserve `index`: the one going out keeps its HP and PP
-// and takes its place among the reserves again, in party order, and the newcomer comes in with nothing of the one
-// before it kept (battle.md, The trainer's switch-out test; battle-moves.md, Roar and Whirlwind). No draws.
-void swapEnemy(BattleState &state, std::size_t index);
+// In a single battle, `side`'s Pokémon goes out for its reserve `index` (the trainer's, or the player's
+// bench): the one going out keeps its HP and PP and takes its place among the reserves again, in party order,
+// and the newcomer comes in with nothing of the one before it kept (battle.md, The trainer's switch-out test;
+// battle-moves.md, Roar and Whirlwind). No draws.
+void swapIn(BattleState &state, std::uint8_t side, std::size_t index);
 
 // The weather whose effects hold: none while a standing battler has Cloud Nine or Air Lock (battle.md,
 // Sandstorm).

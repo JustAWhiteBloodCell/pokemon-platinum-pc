@@ -102,8 +102,15 @@ struct BattleState {
 	// player's switch, where what the game keeps is not measured.
 	std::uint16_t lastMove = 0;
 	bool lastMoveUnknown = false;
+	// The player's members able to come in, the one out not counted. In a single battle each is in
+	// playerBench, in party order, for Roar's switch (battle-moves.md, Roar and Whirlwind); a double battle
+	// keeps only the count.
+	std::uint8_t playerReserves = 0;
+	std::array<Battler, 5> playerBench{};
+	std::array<std::uint8_t, 5> playerBenchMember{};  // each one's place in the player's party
+	std::uint8_t playerMember = 0;                    // the place of the one out
+	std::uint8_t playerParty = 0;                     // the party size, fainted members too
 	// A double battle.
-	std::uint8_t playerReserves = 0;      // the player's members able to come in for a fainted battler
 	std::uint8_t replacing = kNoBattler;   // the fainted player battler waiting for a member (replace)
 	// By battler: who holds it with Wrap or Bind; the hold ends when that battler faints or leaves
 	// (battle-moves.md, Wrap and Bind).
@@ -287,6 +294,7 @@ struct Turn {
 	std::uint32_t moneyLost = 0;  // set by sim::wild when the player loses (battle.md, Losing)
 	std::optional<std::uint8_t> enemySwitched{};  // the trainer's member it switched to, by party place
 	std::optional<std::uint8_t> forcedIn{};  // the trainer's member Roar forced in, by party place
+	std::optional<std::uint8_t> playerForcedIn{};  // the player's member Roar forced in, by party place
 	std::uint32_t prize = 0;      // set by sim::wild when the player beats a trainer (battle.md, Prize money)
 	// A ball thrown: its item, and the shakes that passed, 0-4; four, or a Master Ball, catch.
 	struct Throw {

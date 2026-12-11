@@ -48,6 +48,36 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 	return b;
 }
 
+// A single battle's view of the player's party before each turn: the members able to come in, as the battle
+// holds them, for Roar's switch (battle-moves.md, Roar and Whirlwind).
+Result<void> seatBench(const State &state, battle::BattleState &b, const World &world) {
+	b.playerReserves = 0;
+	b.playerMember = state.fighting;
+	b.playerParty = static_cast<std::uint8_t>(state.party.size());
+	for (std::size_t i = 0; i < state.party.size() && b.playerReserves < b.playerBench.size(); ++i) {
+		if (i == state.fighting || !battle::able(state.party[i])) {
+			continue;
+		}
+		auto member = fighterOf(state.party[i], world);
+		if (!member) {
+			return std::unexpected(member.error());
+		}
+		b.playerBench[b.playerReserves] = *member;
+		b.playerBenchMember[b.playerReserves] = static_cast<std::uint8_t>(i);
+		b.playerReserves += 1;
+	}
+	return {};
+}
+
+// What a member that left the battle keeps in the party: its HP, PP, status and held item.
+void keep(battle::Battler &entry, const battle::Battler &out) {
+	entry.hp = out.hp;
+	entry.pp = out.pp;
+	entry.status = out.status & ~battle::kToxicCounter;  // battle-moves.md, Toxic
+	// a berry used up stays gone after the battle (battle-moves.md, Held items)
+	entry.item = out.item;
+}
+
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
 constexpr std::uint32_t kVersion = 31;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
@@ -776,12 +806,10 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		return battle::Turn{};
 	}
 	if (newcomer) {
-		battle::Battler &out = next.party[next.fighting];
-		out.hp = b.battlers[0].hp;
-		out.pp = b.battlers[0].pp;
-		out.status = b.battlers[0].status & ~battle::kToxicCounter;  // battle-moves.md, Toxic
-		// a berry used up stays gone after the battle (battle-moves.md, Held items)
-		out.item = b.battlers[0].item;
+		keep(next.party[next.fighting], b.battlers[0]);
+	}
+	if (auto r = seatBench(next, b, world); !r) {
+		return std::unexpected(r.error());
 	}
 	auto turn = battle::step(
 		b, battle::TurnInput{.player = {battle::Choice{.slot = choice.slot}},
@@ -797,6 +825,16 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	if (newcomer) {
 		next.fighting = choice.member;
 		next.participants = static_cast<std::uint8_t>(next.participants | 1u << choice.member);
+	}
+	if (turn->playerForcedIn) {
+		// Roar sent the player's member out: it keeps what it had, back on the bench.
+		for (std::size_t i = 0; i < b.playerReserves; ++i) {
+			if (b.playerBenchMember[i] == next.fighting) {
+				keep(next.party[next.fighting], b.playerBench[i]);
+			}
+		}
+		next.fighting = *turn->playerForcedIn;
+		next.participants = static_cast<std::uint8_t>(next.participants | 1u << next.fighting);
 	}
 	if (heal && *heal == 0) {
 		turn->healed = healedOther;

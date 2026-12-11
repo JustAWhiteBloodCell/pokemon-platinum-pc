@@ -531,37 +531,59 @@ void unlock(BattleState &state, std::uint8_t battler) {
 	}
 }
 
-void swapEnemy(BattleState &state, std::size_t index) {
-	const Battler newcomer = state.reserve[index];
-	const std::uint8_t member = state.reserveMember[index];
-	Battler &going = state.reserve[index];
-	going = state.battlers[1];
+namespace {
+
+// A single battle side's reserves: the trainer's, or the player's bench.
+struct Bench {
+	std::uint8_t &count;
+	std::array<Battler, 5> &member;
+	std::array<std::uint8_t, 5> &place;
+	std::uint8_t &out;
+	std::uint8_t &party;
+};
+
+Bench benchOf(BattleState &s, std::uint8_t side) {
+	if (side == 1) {
+		return Bench{s.reserves, s.reserve, s.reserveMember, s.enemyMember, s.enemyParty};
+	}
+	return Bench{s.playerReserves, s.playerBench, s.playerBenchMember, s.playerMember, s.playerParty};
+}
+
+}  // namespace
+
+void swapIn(BattleState &state, std::uint8_t side, std::size_t index) {
+	Bench b = benchOf(state, side);
+	const Battler newcomer = b.member[index];
+	const std::uint8_t place = b.place[index];
+	Battler &going = b.member[index];
+	going = state.battlers[side];
 	going.stages.fill(kNeutralStage);
 	going.condition = 0;
 	going.status &= ~kToxicCounter;  // battle-moves.md, Toxic
 	going.moveEffects = 0;
 	going.counters = 0;
-	state.reserveMember[index] = state.enemyMember;
-	for (std::size_t i = index; i + 1 < state.reserves && state.reserveMember[i] > state.reserveMember[i + 1]; ++i) {
-		std::swap(state.reserve[i], state.reserve[i + 1]);
-		std::swap(state.reserveMember[i], state.reserveMember[i + 1]);
+	b.place[index] = b.out;
+	for (std::size_t i = index; i + 1 < b.count && b.place[i] > b.place[i + 1]; ++i) {
+		std::swap(b.member[i], b.member[i + 1]);
+		std::swap(b.place[i], b.place[i + 1]);
 	}
-	for (std::size_t i = index; i > 0 && state.reserveMember[i - 1] > state.reserveMember[i]; --i) {
-		std::swap(state.reserve[i], state.reserve[i - 1]);
-		std::swap(state.reserveMember[i], state.reserveMember[i - 1]);
+	for (std::size_t i = index; i > 0 && b.place[i - 1] > b.place[i]; --i) {
+		std::swap(b.member[i], b.member[i - 1]);
+		std::swap(b.place[i], b.place[i - 1]);
 	}
-	Battler &in = state.battlers[1];
+	Battler &in = state.battlers[side];
 	in = newcomer;
 	in.stages.fill(kNeutralStage);
-	unlock(state, 1);
+	unlock(state, side);
 	in.condition = 0;
 	in.moveEffects = 0;
 	in.counters = 0;
-	let(state, 1);
-	state.trapper[1] = kNoBattler;
-	state.enemyMember = member;
+	let(state, side);
+	state.trapper[side] = kNoBattler;
+	b.out = place;
+	// The player's last move at the foe: 0 after a new foe, and not known after the player's own switch.
 	state.lastMove = 0;
-	state.lastMoveUnknown = false;
+	state.lastMoveUnknown = side == 0;
 }
 
 namespace {
@@ -2539,9 +2561,9 @@ Result<void> playLeechSeed(Context &c) {
 	return {};
 }
 
-// Roar's switch at a single battle's trainer (battle-moves.md, Roar and Whirlwind): with the user below the
-// target's level, a draw whose low byte times the two levels' sum, over 256, plus 1, must pass a quarter of
-// the target's level, or the move fails. Then draws pick a place in the trainer's party, % its size, again
+// Roar's switch in a single battle, at either side (battle-moves.md, Roar and Whirlwind): with the user below
+// the target's level, a draw whose low byte times the two levels' sum, over 256, plus 1, must pass a quarter
+// of the target's level, or the move fails. Then draws pick a place in the target's party, % its size, again
 // until a reserve's; that reserve comes in, with its ability pass. A target that has not yet moved this turn,
 // and Stealth Rock on its side, are refused.
 constexpr std::uint32_t kLevelByte = 0xFF, kLevelShift = 8, kLevelQuarter = 4;
@@ -2555,13 +2577,14 @@ bool levelPasses(BattleState &s, const Battler &user, const Battler &foe) {
 	return (roll * (user.level + foe.level) >> kLevelShift) + 1 > foe.level / kLevelQuarter;
 }
 
-Result<void> roarOut(Context &c, Action &a) {
+Result<void> roarOut(Context &c, Action &a, std::uint8_t target) {
 	BattleState &s = c.state;
-	const Battler &user = s.battlers[c.who], &foe = s.battlers[1];
-	if (std::ranges::none_of(c.turn.actions, [](const Action &x) { return x.battler == 1; })) {
+	const Battler &user = s.battlers[c.who], &foe = s.battlers[target];
+	if (std::ranges::none_of(c.turn.actions, [target](const Action &x) { return x.battler == target; })) {
 		return fail("battle: Roar before its target moved is not measured");
 	}
-	if (s.rocks[1] || s.enemyParty <= s.reserves || s.enemyParty > s.reserve.size() + 1) {
+	Bench bench = benchOf(s, target);
+	if (s.rocks[target] || bench.party <= bench.count || bench.party > bench.member.size() + 1) {
 		return fail("battle: Roar's switch onto Stealth Rock, or with no party size, is not measured");
 	}
 	if (!levelPasses(s, user, foe)) {
@@ -2570,18 +2593,18 @@ Result<void> roarOut(Context &c, Action &a) {
 		pass(s);
 		return {};
 	}
-	const auto reserved = std::span(s.reserveMember).first(s.reserves);
+	const auto reserved = std::span(bench.place).first(bench.count);
 	auto found = reserved.end();
 	while (found == reserved.end()) {
-		const auto place = static_cast<std::uint8_t>(s.rng.next() % s.enemyParty);
+		const auto place = static_cast<std::uint8_t>(s.rng.next() % bench.party);
 		found = std::ranges::find(reserved, place);
 	}
 	a.hit = true;
 	c.turn.actions.push_back(a);
-	swapEnemy(s, static_cast<std::size_t>(found - reserved.begin()));
+	swapIn(s, target, static_cast<std::size_t>(found - reserved.begin()));
 	s.rng.next();  // the newcomer's ability pass
 	s.rng.next();
-	c.turn.forcedIn = s.enemyMember;
+	(target == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
 	pass(s);
 	return {};
 }
@@ -2589,8 +2612,8 @@ Result<void> roarOut(Context &c, Action &a) {
 // Roar and Whirlwind (battle-moves.md, Roar and Whirlwind): after the accuracy draw, it fails at a target
 // with Suction Cups or Ingrain. A single wild battle ends after the level test. In a trainer battle it fails
 // unless the target's side has more members able to fight than battlers out (in a double both of its places
-// count, a fainted partner's too), and forces a switch at a single battle's trainer (`roarOut`). The switch
-// at the player's side or in a double, a wild double battle and a multi battle's split parties are refused.
+// count, a fainted partner's too), and in a single battle forces a switch (`roarOut`). The switch in a
+// double, a wild double battle and a multi battle's split parties are refused.
 Result<void> playRoar(Context &c) {
 	BattleState &s = c.state;
 	if (s.multi || (s.kind == Kind::Wild && s.count == kDoubleCount)) {
@@ -2623,10 +2646,10 @@ Result<void> playRoar(Context &c) {
 		return {};
 	}
 	if (*hit && !kept && out + reserves > places) {
-		if (s.count == kDoubleCount || target != 1) {
-			return fail("battle: a switch forced by Roar is not measured outside a single battle's trainer");
+		if (s.count == kDoubleCount) {
+			return fail("battle: a switch forced by Roar in a double battle is not measured");
 		}
-		return roarOut(c, a);
+		return roarOut(c, a, target);
 	}
 	c.turn.actions.push_back(a);
 	pass(s);

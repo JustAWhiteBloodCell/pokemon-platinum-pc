@@ -315,6 +315,7 @@ struct Recorded {
 		std::uint32_t personality;
 	};
 	std::vector<Reserve> reserves;
+	std::vector<Reserve> mine;  // the player's members after the first, copies of it (battle_turns.py)
 	struct After {
 		std::uint32_t rng;
 		std::array<Battler, 2> battlers;
@@ -376,14 +377,15 @@ std::vector<Recorded> readTurns(const char *path) {
 			Battler m;
 			PT_CHECK(readBattler(in, m));
 			out.back().member = m;
-		} else if (word == "reserve" && !out.empty()) {
+		} else if ((word == "reserve" || word == "mine") && !out.empty()) {
 			unsigned species = 0, personality = 0;
 			std::array<unsigned, 4> moves{};
 			in >> species >> moves[0] >> moves[1] >> moves[2] >> moves[3] >> personality;
-			out.back().reserves.push_back({std::uint16_t(species),
-			                               {std::uint16_t(moves[0]), std::uint16_t(moves[1]), std::uint16_t(moves[2]),
-			                                std::uint16_t(moves[3])},
-			                               personality});
+			(word == "mine" ? out.back().mine : out.back().reserves)
+			    .push_back({std::uint16_t(species),
+			                {std::uint16_t(moves[0]), std::uint16_t(moves[1]), std::uint16_t(moves[2]),
+			                 std::uint16_t(moves[3])},
+			                personality});
 		} else if (word == "battler" && !out.empty()) {
 			int i = 0;
 			in >> i;
@@ -430,6 +432,20 @@ void gamesTurns() {
 			reserves.push_back(*r.member);
 		s.reserves = static_cast<std::uint8_t>(reserves.size());
 		s.enemyParty = static_cast<std::uint8_t>(1 + reserves.size());
+		// The player's members after the first, on the bench as the battle begins, built as the trainer's
+		// are.
+		for (std::size_t i = 0; i < r.mine.size() && r.member; ++i) {
+			Battler b = *r.member;
+			b.species = r.mine[i].species;
+			b.types = d->species[r.mine[i].species].types;
+			b.moves = r.mine[i].moves;
+			s.playerBench[i] = b;
+			s.playerBenchMember[i] = static_cast<std::uint8_t>(i + 1);
+		}
+		if (!r.mine.empty()) {
+			s.playerReserves = static_cast<std::uint8_t>(r.mine.size());
+			s.playerParty = static_cast<std::uint8_t>(1 + r.mine.size());
+		}
 		for (std::size_t i = 0; i < reserves.size(); ++i) {
 			s.reserve[i] = reserves[i];
 			s.reserveMember[i] = static_cast<std::uint8_t>(i + 1);

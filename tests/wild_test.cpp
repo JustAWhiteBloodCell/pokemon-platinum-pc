@@ -435,6 +435,47 @@ void trainers() {
 	PT_CHECK(!three.battle && three.last == wild::Outcome::Won && seen == 7);
 }
 
+// A trainer's Roar at the player in a single battle (battle-moves.md, Roar and Whirlwind): the battle holds
+// the party's other members able to fight; the one Roar brings in fights on, and the one sent out keeps its
+// HP.
+void roared() {
+	wild::World w = world();
+	constexpr std::uint16_t kRoarMove = 46;
+	constexpr std::int8_t kRoarPriority = -6;
+	w.battle.moves.resize(kRoarMove + 1);
+	w.battle.moves[kRoarMove] = mv(0);
+	w.battle.moves[kRoarMove].kind = 2;
+	w.battle.moves[kRoarMove].effect = battle::raw(battle::Effect::Roar);
+	w.battle.moves[kRoarMove].priority = kRoarPriority;
+	w.battle.trainers.resize(2);
+	w.battle.parties.resize(2);
+	w.battle.classGenders = {0, 0, 1};
+	w.battle.trainers[1].trainerClass = 2;
+	formats::trainer::Member m;
+	m.level = 3;
+	m.species = 2;
+	w.battle.parties[1] = {m};
+	w.battle.prizeRates = {0, 0, 25};
+	wild::State s = walker(1);
+	s.party = {member(1, 60), member(1, 50)};
+	s.party[1].species = 2;
+	s.battleSeed = 0x310CFF19;
+	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 1}) && s.battle);
+	if (!s.battle)
+		return;
+	s.battle->battlers[1].moves = {kRoarMove, 0, 0, 0};
+	s.battle->battlers[1].pp = {20, 0, 0, 0};
+	for (int i = 0; i < 10 && s.battle && s.fighting == 0; ++i) {
+		PT_CHECK(wild::choose(s, w, {}));
+	}
+	PT_CHECK(s.battle && s.fighting == 1 && s.battle->battlers[0].species == 2);
+	PT_CHECK(s.battle && s.battle->playerMember == 1);
+	PT_CHECK(s.party[0].hp == s.battle->playerBench[0].hp && s.party[0].pp == s.battle->playerBench[0].pp);
+	PT_CHECK((s.participants & 3) == 3);
+	auto back = wild::load(wild::save(s));
+	PT_CHECK(back && *back == s);
+}
+
 // Where a loss wakes the player, and entering a zone that changes it.
 void respawns() {
 	const wild::World w = world();
@@ -1087,6 +1128,7 @@ int main() {
 	sweetScent();
 	turnsAndReturn();
 	trainers();
+	roared();
 	respawns();
 	saveAndLoad();
 	catching();

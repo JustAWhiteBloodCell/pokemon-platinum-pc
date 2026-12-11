@@ -70,6 +70,7 @@ class Case(NamedTuple):
 	heal: int = 0         # use this item on the first member on every turn that begins with it hurt, else A
 	player_hp: tuple = ()  # the first member's HP and maximum HP in every copy of its entry, before anything else
 	flags: int | None = None  # the trainer AI's flags word, written over the trainer's at every choice
+	mine: tuple = ()  # the player's members after the first, each a copy of it with (species, moves)
 
 
 def u16(v: int) -> bytes:
@@ -602,6 +603,17 @@ CASES.update({
 	**{f"roar-wildlow{k}": Case(WILD, (0x33000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
 	                            {**PLAYER_LONG, **player_move(WHIRLWIND, 20), (0, LEVEL): bytes([1]),
 	                             (1, LEVEL): bytes([60])}) for k in range(6)},
+	# The trainer's lead with Roar in slot 0, forced, at the player with two more members, copies of the first
+	# with Tackle (a Turtwig and a Chimchar): each Roar that hits picks one of them by draws over the party.
+	# At the trainer's level 2, below the player's, a level test comes first. The trainer's AI flags are 0:
+	# its scores for Roar at a side with a member to come in are not measured.
+	**{f"roar-mine{k}": Case(TRAINER, (0x36000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, 0, 6,
+	                         {(1, 0x0C): u16(ROAR), (1, 0x2C): bytes([20])}, player_hp=(200, 200),
+	                         mine=((387, (33,)), (390, (33,))), flags=0) for k in range(6)},
+	**{f"roar-minelow{k}": Case(TRAINER, (0x37000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, 0, 6,
+	                            {(1, 0x0C): u16(ROAR), (1, 0x2C): bytes([20]), (1, LEVEL): bytes([2])},
+	                            player_hp=(200, 200), mine=((387, (33,)), (390, (33,))), flags=0)
+	   for k in range(6)},
 	# The wild Starly's Roar in its slot 0, forced, at the player: below the player's level it draws the level
 	# test; at 60, not.
 	**{f"roar-atplayer{k}": Case(WILD, (0x34000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, 0, 6,
@@ -618,6 +630,7 @@ CASES.update({
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236
+RAM_START, RAM_SIZE = 0x02000000, 0x400000   # main RAM
 
 
 ORDERS = ["ABCD", "ABDC", "ACBD", "ACDB", "ADBC", "ADCB", "BACD", "BADC", "BCAD", "BCDA", "BDAC", "BDCA",
@@ -646,15 +659,24 @@ def edited(entry: bytes, species: int, moves: tuple) -> bytes:
 	return struct.pack("<IHH", pid, flags, check) + struct.pack("<64H", *crypt(sections, check)) + entry[0x88:]
 
 
-# Party entry 0's copies in RAM while a battle is on: the save's and two the battle keeps (found by their bytes).
-PARTY_COPIES = (PARTY, 0x022A66D0, 0x022C9A48)
+
+
+def party_copies(n: Nds) -> list[int]:
+	"""Every copy of party entry 0 in RAM: the save's and those the battle keeps, which move from one battle
+	to another (found by the entry's first 16 bytes; the count is the word before each)."""
+	head, ram, found = n.read(PARTY, 16), n.read(RAM_START, RAM_SIZE), []
+	k = ram.find(head)
+	while k >= 0:
+		found.append(RAM_START + k)
+		k = ram.find(head, k + 1)
+	return found
 
 
 def set_hp(n: Nds, hp: int, max_hp: int) -> None:
 	"""Party member 0's HP and maximum HP, in its battler and in every copy of its entry (the bag reads a copy)."""
 	n.write(BATTLERS + HP, u16(hp))
 	n.write(BATTLERS + MAX_HP, u16(max_hp))
-	for at in PARTY_COPIES:
+	for at in party_copies(n):
 		pid = n.u32(at)
 		values = crypt(list(struct.unpack_from("<50H", n.read(at + 0x88, 100))), pid)
 		values[3], values[4] = hp, max_hp   # +6 and +8 of the battle values (saves.md, Party entry)
@@ -694,6 +716,13 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			n.w32(a - 4, 1 + len(extra))
 	if case.player_hp:
 		set_hp(n, *case.player_hp)
+	if case.mine:
+		member = fighter(n, 0)
+		first = n.read(PARTY, ENTRY)
+		for a in party_copies(n):
+			for k, (species, moves) in enumerate(case.mine, 1):
+				n.write(a + ENTRY * k, edited(first, species, moves))
+			n.write(a - 4, bytes([1 + len(case.mine)]))
 	for (who, offset), data in case.edits.items():
 		n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
 	n.w32(BATTLE_RNG, case.seed)
@@ -703,6 +732,12 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	pid = n.u32(TRAINER_PARTIES[0])
 	for species, moves in case.reserves:   # species, four moves, the personality value (the copied entry's)
 		lines.append("reserve " + " ".join(str(v) for v in (species, *moves, *[0] * (4 - len(moves)), pid)))
+	if case.mine:
+		if not case.switch:
+			lines.append(f"member {member}")   # the first as the battle began: each of the player's is a copy
+		mine = n.u32(PARTY)
+		for species, moves in case.mine:
+			lines.append("mine " + " ".join(str(v) for v in (species, *moves, *[0] * (4 - len(moves)), mine)))
 	turns: list[str] = []
 	flags: list[int] = []
 	crits = [0]
