@@ -1545,16 +1545,22 @@ Chimchar with Tackle) in each copy of the party (roar-mine, and roar-minelow wit
 cases, 51 of 51 turns the same, 23 of them the player's member switched. Picking % (party size + 1), 1 of 13
 the same; with no level test, 44 of 47.
 
-**Not measured:** the switch in a double battle; Suction Cups, Ingrain and Soundproof; flag 2 at Spikes and
-Toxic Spikes.
+**Not measured:** the switch in a double battle at the trainer's side; Suction Cups, Ingrain and Soundproof;
+flag 2 at Spikes and Toxic Spikes. Play seats no party in a double battle yet, so there the switch is refused.
+
+`confirmed` for the switch at the player's side in a double battle: `battle_doubles.py`'s roar-three cases,
+the foes choosing Roar beside Tackle against the player's two Turtwigs with a third in the party: 18 cases,
+108 of 108 turns the same, 13 of the player's battlers switched. The pick is `r % party size` until a member
+on the bench, as in a single battle; the newcomer's ability pass is a pass, a draw for each battler, so 4 in a
+double and 2 in a single. With the single battle's 2 draws in a double, 98 of 108; with the pick over one
+more, 100 of 108.
 
 Roar and Whirlwind are counted among the moves the engine plays. `confirmed` for the AI: `battle_turns.py`'s
 roar-ai cases, the first trainer's lead with Roar beside Tackle, choosing for itself under flags 0x01, 0x03
 and the rival's own 0x23, at the player at 200 HP with two more members: 18 cases, 72 of 72 turns the same,
 Roar chosen 29 times and 12 of the player's members switched. With flag 0's -10 at a side with a member to
-come in, 16 of 34. The doubles' roar-three cases now play too: 142 of 144 turns the same, the 2 others the
-switch in a double battle (refused). They record it: the accuracy draw, one pick draw at equal levels, then
-the switch-in's passes and sorts.
+come in, 16 of 34. The doubles' roar-three cases now play too: 144 of 144 turns the same. They record it: the
+accuracy draw, one pick draw at equal levels, then the switch-in's passes and sorts.
 
 `confirmed` for flag 2: `battle_turns.py`'s roar-flag2 cases, the same lead and player under flags 0x04 and
 0x07 for eight turns, both sides at 200 HP, with the player's Attack at +3 or not: 16 cases, 128 of 128 turns

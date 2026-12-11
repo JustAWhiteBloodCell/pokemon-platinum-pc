@@ -532,6 +532,32 @@ void roar() {
 	wild.kind = Kind::Wild;
 	wild.reserves = 0;
 	PT_CHECK(!step(wild, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	// The trainer's Roar at a player battler with a third member on the bench: the pick draws until it lands
+	// on the bench's place, and the member comes in, the one going out on the bench in its place.
+	int switched = 0;
+	for (std::uint32_t seed = 1; seed < 40; ++seed) {
+		BattleState at = four(20, 10, 19, 9, seed);
+		at.battlers[1].moves = {kRoarMove, 0, 0, 0};
+		at.battlers[1].pp = {20, 0, 0, 0};
+		at.playerBench[0] = at.battlers[2];
+		at.playerBench[0].species = 390;
+		at.playerBenchMember[0] = 2;
+		at.playerReserves = 1;
+		at.playerMember = 0;
+		at.partnerMember = 1;
+		at.playerParty = 3;
+		const std::array<std::uint16_t, 2> before{at.battlers[0].species, at.battlers[2].species};
+		t = step(at, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		PT_CHECK(t.has_value());
+		if (!t || !t->playerForcedIn)
+			continue;
+		switched += 1;
+		const std::uint8_t in = at.battlers[0].species == 390 ? 0 : 2;
+		PT_CHECK(*t->playerForcedIn == 2 && at.battlers[in].species == 390);
+		PT_CHECK((in == 0 ? at.playerMember : at.partnerMember) == 2);
+		PT_CHECK(at.playerBench[0].species == before[in / 2] && at.playerBenchMember[0] == in / 2);
+	}
+	PT_CHECK(switched > 0);
 }
 
 // Rain Dance and Hail (battle-moves.md, Rain Dance and Hail): rain makes a Water move's damage x 15 / 10 and
@@ -1825,6 +1851,17 @@ void gamesTurns() {
 		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes") ||
 		                   r.name.starts_with("roar-three");
 		std::uint8_t reserves = three || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
+		// A roar-three case's third member, for Roar's pick: as it first comes in, found by its party's
+		// maximum HP where the battlers out have the case's (battle_doubles.py, BIG).
+		std::optional<Battler> third;
+		for (std::size_t k = 0; k < r.turns.size() && r.name.starts_with("roar-three") && !third; ++k) {
+			for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
+				if (!third && r.turns[k].battlers[b].maxHp != r.start[b].maxHp) {
+					third = r.turns[k].battlers[b];
+					third->hp = third->maxHp;
+				}
+			}
+		}
 		// What the record does not hold, from the engine's last turn: the holds, Bide's stores, Lucky Chant,
 		// the screens, the last moves used, Gravity, Safeguard, Protect's counters, Taunt's, Charge's,
 		// Encore's and Disable's turns, Lock-On, Future Sight, the compared speeds, the turn count, when each
@@ -1883,6 +1920,20 @@ void gamesTurns() {
 			}
 			s.playerId = r.start[0].trainerId;
 			s.playerReserves = reserves;
+			if (third && k == 0) {
+				s.playerBench[0] = *third;
+				s.playerBenchMember[0] = 2;
+				s.playerMember = 0;
+				s.partnerMember = 1;
+				s.playerParty = 3;
+			} else if (third) {
+				s.playerReserves = carried.playerReserves;
+				s.playerBench = carried.playerBench;
+				s.playerBenchMember = carried.playerBenchMember;
+				s.playerMember = carried.playerMember;
+				s.partnerMember = carried.partnerMember;
+				s.playerParty = carried.playerParty;
+			}
 			std::uint8_t down = 0;
 			for (std::uint8_t b = 0; b < 4; ++b)
 				down += s.battlers[b].hp == 0;

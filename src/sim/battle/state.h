@@ -102,13 +102,13 @@ struct BattleState {
 	// player's switch, where what the game keeps is not measured.
 	std::uint16_t lastMove = 0;
 	bool lastMoveUnknown = false;
-	// The player's members able to come in, the one out not counted. In a single battle each is in
-	// playerBench, in party order, for Roar's switch (battle-moves.md, Roar and Whirlwind); a double battle
-	// keeps only the count.
+	// The player's members able to come in, those out not counted, each in playerBench in party order, for
+	// Roar's switch (battle-moves.md, Roar and Whirlwind); a double battle may keep only the count.
 	std::uint8_t playerReserves = 0;
 	std::array<Battler, 5> playerBench{};
 	std::array<std::uint8_t, 5> playerBenchMember{};  // each one's place in the player's party
-	std::uint8_t playerMember = 0;                    // the place of the one out
+	std::uint8_t playerMember = 0;                    // the place of the one out: battler 0's
+	std::uint8_t partnerMember = 0;                   // in a double battle, battler 2's place
 	std::uint8_t playerParty = 0;                     // the party size, fainted members too
 	// A double battle.
 	std::uint8_t replacing = kNoBattler;   // the fainted player battler waiting for a member (replace)

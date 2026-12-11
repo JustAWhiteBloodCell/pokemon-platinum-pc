@@ -70,6 +70,7 @@ class Case(NamedTuple):
 	three: bool = False   # from STATE3: a fainted player battler is replaced by the third member
 	multi: bool = False   # from STATEM: battler 2 is the partner's, chosen by its AI
 	reserve_down: bool = False   # the player's second member at 0 HP, so battler 0's faint has no replacement
+	whole_hp: bool = False   # the player's party entries take the battlers' maximum HP too, not only their HP
 
 
 def u16(v: int) -> bytes:
@@ -1042,8 +1043,8 @@ CASES.update({
 # Roar (46) and Whirlwind (18), effect 28, in trainer 368's double, where neither side has a member to come
 # in, so each fails: for the player battlers beside Tackle against Tackle and Growl or Leer; for Magnemite
 # beside Growl (flag 0's -10 with no reserve), with Ralts on Tackle and Growl; and with the player's third
-# member, a reserve, so flag 0 gives no -10 and a Roar that the foes choose forces a switch, which the engine
-# refuses. Every battler at 999 HP, six turns.
+# member, a reserve, so flag 0 gives no -10 and a Roar that the foes choose forces a switch. Every battler at
+# 999 HP, six turns; with the third member, the party entries of the two out take 999 as their maximum too.
 ROAR, WHIRLWIND = 46, 18
 CASES.update({
 	**{f"roar-player{k}": Case((0xD9000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
@@ -1056,8 +1057,9 @@ CASES.update({
 	                         {**PLAYER, **moves(1, ROAR, 45), **moves(3, 33, 45), **BIG})
 	   for k in range(6)},
 	**{f"roar-three{k}": Case((0xDC000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
-	                          {**PLAYER, **moves(1, ROAR, 33), **moves(3, 33, 45), **BIG}, three=True)
-	   for k in range(6)},
+	                          {**PLAYER, **moves(1, ROAR, 33), **moves(3, 33, 45), **BIG}, three=True,
+	                          whole_hp=True)
+	   for k in range(18)},
 })
 # Assist (274, effect 180: a move of the party's other members, one draw) in trainer 368's double, where each
 # side's party is the two out. The game reads the partner's party entry, so the partner keeps its own moves:
@@ -1204,9 +1206,10 @@ def growth(n: Nds, i: int) -> list[int]:
 	return [struct.unpack_from("<I", block, 8)[0], *block[16:22], struct.unpack_from("<I", block, 4)[0]]
 
 
-def party_match(n: Nds, i: int, slot: int | None = None) -> None:
-	"""Copy a player battler's moves, PP and HP into its party entry (or the entry at `slot`), so a level-up, which
-	rebuilds the battler from the entry, keeps the case's edits (saves.md, Party entry)."""
+def party_match(n: Nds, i: int, slot: int | None = None, whole: bool = False) -> None:
+	"""Copy a player battler's moves, PP and HP into its party entry (or the entry at `slot`), so a
+	level-up, which rebuilds the battler from the entry, keeps the case's edits (saves.md, Party entry); with
+	`whole` its maximum HP too, so a member switched out and back keeps it."""
 	b = n.read(BATTLERS + BATTLER_SIZE * i, BATTLER_SIZE)
 	e = PLAYER_PARTY + 0xEC * (SLOTS.setdefault(i, n.u8(CONTEXT + PARTY_SLOT + i)) if slot is None else slot)
 	pid, flags, _ = struct.unpack("<IHH", n.read(e, 8))
@@ -1218,6 +1221,8 @@ def party_match(n: Nds, i: int, slot: int | None = None) -> None:
 	check = sum(halves) & 0xFFFF
 	n.write(e, struct.pack("<IHH", pid, flags, check) + struct.pack("<64H", *crypt(halves, check)))
 	stats = crypt(list(struct.unpack("<50H", n.read(e + 0x88, 100))), pid)
+	if whole:
+		stats[4] = b[MAX_HP] | b[MAX_HP + 1] << 8
 	stats[3] = min(b[HP] | b[HP + 1] << 8, stats[4])  # within the entry's max HP, which a level-up starts from
 	n.write(e + 0x88, struct.pack("<50H", *crypt(stats, pid)))
 
@@ -1305,14 +1310,15 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		if who == 2 and case.three and offset in (MOVES, PP):
 			n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
 	if case.three:
-		party_match(n, 2, slot=2)   # the third member: the case's moves for battler 2, at full HP
+		# the third member: the case's moves for battler 2, at full HP
+		party_match(n, 2, slot=2, whole=case.whole_hp)
 	for (who, offset), data in case.edits.items():
 		at = BATTLERS + BATTLER_SIZE * who + offset
 		if offset == GENDER:
 			data = bytes([n.read(at, 1)[0] & 0xF0 | data[0]])
 		n.write(at, data)
 	for i in (0,) if case.multi else (0, 2):
-		party_match(n, i)
+		party_match(n, i, whole=case.whole_hp)
 	if case.reserve_down:
 		party_hp(n, 1, 0)
 	n.w32(BATTLE_RNG, case.seed)
