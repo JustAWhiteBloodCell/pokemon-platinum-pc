@@ -93,7 +93,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x0E20, 0x0E40, 0x1830 | | Each went up by one with the one step | `guess`: step counters |
 | 0x3CE8 | 4 | Section 12's count that gives a trainer-card star at 50 (low 20 bits) | `confirmed` with three other star tests together ([trainer-card.md](trainer-card.md#stars)); its meaning is a `guess` |
 | 0x4470 | 200 | Section 12 + 0x810: the bytes command 133 tests for a 0; the store of Underground goods ids, 329's purchase written into its first 0 | `confirmed` ([game-scripts.md](game-scripts.md), Command 133; `tools/harness/shop_goods_buy.py`) |
-| 0x6374 | 0x120 | Section 21: the 12 seal capsules, 8 placements of 3 bytes each, the first a seal id | `likely` (the explainer's reading; not run) |
+| 0x6374 | 0x120 | Section 21: the 12 seal capsules, 8 placements of 3 bytes each, the first a seal id | `confirmed` for the seal id: placements on capsules 0 and 3 counted toward 148's limit (`tools/harness/script_seals.py`); the other two bytes not run |
 | 0x6494 | 80 | Section 21 + 0x120: the count of each seal in the case, by id - 1; 330's purchase adds to it, refused past 99 | `confirmed` (`tools/harness/shop_goods_buy.py`) |
 | 0x7234 | 2 | Section 23 + 0x954: the Battle Points, which 728's purchases spend | `confirmed` (`tools/harness/shop_goods_buy.py`) |
 | 0x723C | 2 | Section 23 + 0x95C: the bits 480 tests (game-scripts.md, Command 480); read only | `confirmed` (`tools/harness/script_frontier_prize.py`) |

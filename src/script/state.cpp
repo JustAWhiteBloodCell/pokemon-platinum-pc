@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 133;
+constexpr std::uint32_t kVersion = 134;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -323,6 +323,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		put(out, c.item, 2);
 		put(out, c.n, 2);
 		put(out, c.take ? 1 : 0, 1);
+	}
+	put(out, s.seals.size(), 4);
+	for (const SealChange &c : s.seals) {
+		put(out, c.seal, 1);
+		put(out, static_cast<std::uint16_t>(c.n), 2);
 	}
 	put(out, s.message ? 1 : 0, 1);
 	put(out, s.message ? s.message->bank : 0, 2);
@@ -933,6 +938,17 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		}
 		change.take = take == 1;
 		s.items.push_back(change);
+	}
+	const auto sealChanges = r.get(4);
+	if (sealChanges > kMostSounds) {
+		return fail(std::format("the script state has {} seal changes waiting", sealChanges));
+	}
+	for (std::uint64_t i = 0; i < sealChanges && !r.past; ++i) {
+		const SealChange change{static_cast<std::uint8_t>(r.get(1)), static_cast<std::int16_t>(r.get(2))};
+		if (change.seal == 0 || change.seal > kSealKinds) {
+			return fail("the script state has a bad seal change");
+		}
+		s.seals.push_back(change);
 	}
 	const auto shown = r.get(1);
 	const auto bank = static_cast<std::uint16_t>(r.get(2));

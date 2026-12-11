@@ -82,6 +82,13 @@ struct MysteryGift {
 	std::uint16_t receivedBank = 0, receivedEntry = 0, failedBank = 0, failedEntry = 0;
 };
 
+// The seal case (game-scripts.md, Command 148): by seal id - 1, the count in the case and the count held, the case's
+// and those placed on the ball capsules together.
+struct SealCase {
+	std::array<std::uint8_t, kSealKinds> stored{};
+	std::array<std::uint16_t, kSealKinds> held{};
+};
+
 struct Input {
 	bool messageOut = false;  // the message box's text is all out
 	bool press = false;  // A was pressed this frame
@@ -245,6 +252,8 @@ struct Input {
 	// The game clock in seconds since 1 January 2000, as the save's clock fields count, asked by 803; none where no
 	// clock is given.
 	std::optional<std::uint64_t> clockSeconds = {};
+	// The seal case, asked by 148; none where no save is given, and 148 then fails.
+	std::optional<SealCase> sealCase = {};
 };
 
 // What a command leaves its script to do next.

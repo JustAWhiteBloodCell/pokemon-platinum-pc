@@ -830,6 +830,13 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.seen = seenAll;
 	told.zone = state.zone;
 	giveFrontier(told, startSave_ ? &*startSave_ : nullptr);
+	static_assert(script::kSealKinds == sim::mart::kSealKinds);
+	// The seal case for 148: the shops' holdings, as the save gave them and the shops changed them.
+	told.sealCase.emplace();
+	for (std::uint16_t seal = 1; seal <= script::kSealKinds; ++seal) {
+		told.sealCase->stored[seal - 1u] = goodsHeld_.seals[seal - 1u];
+		told.sealCase->held[seal - 1u] = static_cast<std::uint16_t>(sim::mart::sealsHeld(goodsHeld_, seal));
+	}
 	// 791's height: the player's record keeps twice the tiles (+ 0x68; game-scripts.md, Command 824), and a tile is
 	// 1 << 16 of the 20.12 height.
 	constexpr int kHalfTileShift = 15;
@@ -1159,6 +1166,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		return std::unexpected(applied.error());
 	}
 	scripts.items.clear();
+	// The seal case changes the scripts made this step (148), which 148 kept within 0 and the most held.
+	for (const script::SealChange &c : std::exchange(scripts.seals, {})) {
+		goodsHeld_.seals[c.seal - 1u] = static_cast<std::uint8_t>(goodsHeld_.seals[c.seal - 1u] + c.n);
+	}
 	// A battle a script asked for (229, 239, 672) begins now, and the field waits for it from this frame.
 	if (scripts.battle && scripts.battle->wildSpecies != 0) {
 		// 701's wild battle (battle.md, A scripted wild battle), on the player's tile.

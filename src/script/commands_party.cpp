@@ -116,6 +116,40 @@ Result<std::uint16_t> hasEventMemberAnswer(Machine &m) {
 	return 0;
 }
 
+// 148 (game-scripts.md, Command 148): a seal (1-80) and a signed count N, both values. N below 0 takes N from the case
+// unless that would go below 0; else it gives N unless the seal's held count, the case's and the capsules' together,
+// would pass kMostSeals. Nothing is told to the script; goes on at once.
+Result<Flow> onGiveSeals(Machine &m) {
+	constexpr int kMostSeals = 99;
+	auto seal = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!seal) {
+		return std::unexpected(seal.error());
+	}
+	// A negative count such as 0xFFFE names no variable, and the game takes it as the number itself (O174).
+	auto count = m.u16();
+	if (!count) {
+		return std::unexpected(count.error());
+	}
+	const auto raw = variable(m.state(), *count).value_or(*count);
+	const auto &sealCase = m.input().sealCase;
+	if (!sealCase) {
+		return fail("148 asks for the seal case, and no save is given here");
+	}
+	if (*seal == 0 || *seal > kSealKinds) {
+		return fail(std::format("148: seal {}", *seal));
+	}
+	const auto n = static_cast<std::int16_t>(raw);
+	int waiting = 0;
+	for (const SealChange &c : m.state().seals) {
+		waiting += c.seal == *seal ? c.n : 0;
+	}
+	const int stored = sealCase->stored[*seal - 1u] + waiting, held = sealCase->held[*seal - 1u] + waiting;
+	if (n < 0 ? stored + n >= 0 : held + n <= kMostSeals) {
+		m.state().seals.push_back({static_cast<std::uint8_t>(*seal), n});
+	}
+	return Flow::Continue;
+}
+
 // 796 (game-scripts.md, Command 796): a variable, then a species (a value); the variable gets the first slot whose
 // member, not an egg, is of the species and has its event bit, else kNoSlot; goes on at once.
 Result<Flow> onFindEventMember(Machine &m) {
@@ -873,6 +907,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::HasBadEgg, given(Command::HasBadEgg, hasBadEggAnswer));
 	c.set(Command::HasEventMember, given(Command::HasEventMember, hasEventMemberAnswer));
 	c.set(Command::FindEventMember, onFindEventMember);
+	c.set(Command::GiveSeals, onGiveSeals);
 	c.set(Command::HasBadge, given(Command::HasBadge, hasBadgeAnswer));
 	c.set(Command::GiveBadge, onGiveBadge);
 	c.set(Command::BadgeCount, given(Command::BadgeCount, badgeCountAnswer));

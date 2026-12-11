@@ -699,6 +699,15 @@ struct ItemChange {
 	bool operator==(const ItemChange &) const = default;
 };
 
+// A change a script made to the seal case: 148 gives `n` of seal `seal` (1-80), or takes them when `n` is below 0
+// (game-scripts.md, Command 148). kSealKinds is how many seal ids there are.
+inline constexpr std::size_t kSealKinds = 80;
+struct SealChange {
+	std::uint8_t seal = 0;
+	std::int16_t n = 0;
+	bool operator==(const SealChange &) const = default;
+};
+
 // A trainer battle asked for by 229, 239 or 672: trainer numbers, 0 for none. The game's setup takes the battle's kind
 // from them (one enemy, the same enemy twice, two enemies, with a partner; game-scripts.md).
 // How a battle ended (game-scripts.md, Commands 236 and 237): 4 after a catch and 5 after running, by engine-core's
@@ -920,6 +929,8 @@ struct ScriptState {
 	std::vector<MovementSet> movementSets;
 	// Changes to the bag (123, 124), in order, until whoever keeps the bag applies them; the bag's answers see them.
 	std::vector<ItemChange> items;
+	// Changes to the seal case (148), in order, until play applies them; 148's later answers see them.
+	std::vector<SealChange> seals;
 	// The message the scripts last asked for (command 44), for the message box to show.
 	std::optional<Message> message;
 	// The player and the people are held still by a script (from command 96 to command 97): the game's bit 0x40 on

@@ -3033,6 +3033,7 @@ void playersRom() {
 			every.frontierByte = 0;
 			every.towerBest = 0;
 			every.frontierMarks = 0;
+			every.sealCase.emplace();
 			every.clockSeconds = 820584411;  // 2026-01-01 12:06:51, the harness's clock
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
@@ -4485,6 +4486,48 @@ void bagTests() {
 			script::Input given;
 			given.fieldSeed = seed;
 			PT_CHECK(script::start(e, one(bad), {0, 0, 0}) && !script::step(e, commands, one(bad), given));
+		}
+		// 148 gives or takes seals, within 0 and 99 held, and goes on at once (tools/harness/script_seals.py).
+		{
+			using Changes = std::optional<std::vector<script::SealChange>>;
+			const auto sealsAfter = [&](std::uint8_t stored, std::uint16_t placed,
+										std::vector<std::int16_t> gives) -> Changes {
+				Builder b(1);
+				b.entry(0);
+				for (const std::int16_t n : gives) {
+					b.op(giveSeals).u16(5).u16(static_cast<std::uint16_t>(n));
+				}
+				b.op(cmd::end);
+				const Blob file148 = b.done();
+				script::Input given;
+				given.sealCase.emplace();
+				given.sealCase->stored[4] = stored;
+				given.sealCase->held[4] = static_cast<std::uint16_t>(stored + placed);
+				script::ScriptState e;
+				if (!script::start(e, one(file148), {0, 0, 0}) || !script::step(e, commands, one(file148), given) ||
+					!e.contexts.empty() || script::load(script::save(e)) != e) {
+					return std::nullopt;
+				}
+				return e.seals;
+			};
+			const auto total = [](const Changes &made) {
+				int n = 0;
+				for (const script::SealChange &c : made.value_or(std::vector<script::SealChange>{})) {
+					n += c.seal == 5 ? c.n : 0;
+				}
+				return n;
+			};
+			PT_CHECK(total(sealsAfter(97, 0, {1, 1, 1, 1, 1})) == 2);
+			PT_CHECK(total(sealsAfter(97, 0, {3})) == 0);
+			PT_CHECK(total(sealsAfter(96, 2, {1, 1, 1, 1, 1})) == 1);
+			PT_CHECK(total(sealsAfter(3, 0, {-5})) == 0 && total(sealsAfter(3, 0, {-2})) == -2);
+			PT_CHECK(total(sealsAfter(3, 0, {-3})) == -3 && total(sealsAfter(0, 0, {2})) == 2);
+			Builder nb(1);
+			nb.entry(0);
+			nb.op(giveSeals).u16(5).u16(1).op(cmd::end);
+			const Blob none = nb.done();
+			script::ScriptState e;
+			PT_CHECK(script::start(e, one(none), {0, 0, 0}) && !script::step(e, commands, one(none), {}));
 		}
 		// 756 draws four picks from the field generator, at once (tools/harness/script_draw_picks.py: these seeds'
 		// answers and end states are the game's).
