@@ -66,7 +66,7 @@ void playersRom() {
 		return;
 	}
 	const char *folder = std::getenv("PT_SWIRL_PICTURES");
-	for (const std::uint32_t elapsed : {20u, 60u, 100u, 140u, 180u, 210u}) {
+	for (const std::uint32_t elapsed : {20u, 60u, 100u, 140u, 180u, 210u, 220u, 240u}) {
 		const apps::SwirlShot shot = apps::swirlAt(elapsed);
 		const render::Scene scene = (*drawing)->scene(shot);
 		PT_CHECK(!scene.main.batches.empty());

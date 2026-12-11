@@ -56,6 +56,7 @@ private:
 		std::uint32_t first = 0, count = 0, group = 0;
 		std::shared_ptr<const render::Texture> texture;
 		bool blend = false;
+		bool seeThrough = false;  // its texture has texels neither clear nor opaque
 	};
 	render::Renderer &renderer_;
 	std::vector<render::Vertex> vertices_, faded_;
