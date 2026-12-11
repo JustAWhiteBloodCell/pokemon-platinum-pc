@@ -1036,6 +1036,9 @@ struct ScriptState {
 	// The lift of a Hearthome zone is up: save section 10's map block, with kind 2, data byte 0 (game-scripts.md,
 	// Command 369). 369 puts it down; the ride that raises it (370) is not made yet (O110).
 	bool liftUp = false;
+	// Data word 0 of save section 10's map block when 371 gave it kind 3: 24 bits from a table of the ROM (game-scripts.md,
+	// Command 371). What reads them is not known (O160).
+	std::optional<std::uint32_t> mapBlockBits;
 	// The money box (game-scripts.md, Commands 114, 115 and 116), from 114 until 115, for whoever draws it: its
 	// tile, and how many times 116 asked for the amount again, so the drawing reads the money only then.
 	struct MoneyBox {

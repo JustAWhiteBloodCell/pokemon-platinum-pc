@@ -45,6 +45,7 @@ enum class Command : std::uint16_t {
 	OrbsBack = 797,
 	ShowMenuInColumns = 72,
 	ShowTalkerMessage = 524,
+	SetMapBlockBits = 371,
 	AtTarget = 651,
 	ClearFlag614 = 614,
 	WaitKey = 48,

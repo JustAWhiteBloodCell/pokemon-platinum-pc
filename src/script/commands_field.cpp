@@ -427,6 +427,7 @@ void emptyMapBlock(ScriptState &s) {
 	s.tramStop.reset();
 	s.tramRide.reset();
 	s.walkways.reset();
+	s.mapBlockBits.reset();
 }
 
 Result<Flow> onZeroMapBlock(Machine &m) {
@@ -437,6 +438,17 @@ Result<Flow> onZeroMapBlock(Machine &m) {
 Result<Flow> onResetWater(Machine &m) {
 	emptyMapBlock(m.state());
 	m.state().waterLevel = kStartingWaterLevel;
+	return Flow::Continue;
+}
+
+// 371 (game-scripts.md, Command 371): no operands. The map block is emptied and given kind 3, its data word 0 the
+// ROM's table as bits (Input::mapBlockBits).
+Result<Flow> onSetMapBlockBits(Machine &m) {
+	if (!m.input().mapBlockBits) {
+		return fail("371 asks for the ROM's table of bits, and none is given here");
+	}
+	emptyMapBlock(m.state());
+	m.state().mapBlockBits = *m.input().mapBlockBits;
 	return Flow::Continue;
 }
 
@@ -748,6 +760,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::SetUpLift, onSetUpLift);
 	c.set(Command::RideLift, onRideLift);
 	c.set(Command::ClearMapBlock, onZeroMapBlock);
+	c.set(Command::SetMapBlockBits, onSetMapBlockBits);
 	c.set(Command::SetUpTram, onSetUpTram);
 	c.set(Command::TramAt, onTramAt);
 	c.set(Command::RideTram, onRideTram);

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 123;
+constexpr std::uint32_t kVersion = 124;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -550,6 +550,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, naming.closed ? 1 : 0, 1);
 	put(out, naming.written ? 1 : 0, 1);
 	put(out, s.liftUp ? 1 : 0, 1);
+	put(out, s.mapBlockBits ? 1 : 0, 1);
+	put(out, s.mapBlockBits.value_or(0), 4);
 	const ScriptState::MoneyBox box = s.moneyBox.value_or(ScriptState::MoneyBox{});
 	put(out, s.moneyBox ? 1 : 0, 1);
 	put(out, box.x, 1);
@@ -1393,6 +1395,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the script state has a bad lift");
 	}
 	s.liftUp = liftUp == 1;
+	const auto hasBits = r.get(1), bits = r.get(4);
+	if (hasBits > 1 || (hasBits == 0 && bits != 0)) {
+		return fail("the script state has bad map block bits");
+	}
+	if (hasBits == 1) {
+		s.mapBlockBits = static_cast<std::uint32_t>(bits);
+	}
 	const auto boxOpen = r.get(1), boxX = r.get(1), boxY = r.get(1), redraws = r.get(1);
 	if (boxOpen > 1) {
 		return fail("the script state has a bad money box");
