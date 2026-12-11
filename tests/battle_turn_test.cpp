@@ -8,7 +8,10 @@
 #include <cstdlib>
 #include <format>
 #include <fstream>
+#include <algorithm>
 #include <map>
+#include <set>
+#include <tuple>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -16,6 +19,8 @@
 #include "battle_fixture.h"
 #include "rom/rom.h"
 #include "rom_fixture.h"
+#include "sim/battle/effects.h"
+#include "sim/battle/party.h"
 #include "sim/battle/turn.h"
 #include "sim/rng.h"
 
@@ -660,6 +665,56 @@ void gamesMarsh() {
 	PT_CHECK(played > 0 && same == played);
 }
 
+// With PT_ROM and PT_RANK_MOVES set, the moves the engine refuses ranked by the trainers that hold them, single
+// battles first (battle-moves.md, The refused moves by use): each move's id, effect, the party slots that know
+// it, the trainers it holds up and those it alone holds up, held items left aside. Ids and counts only.
+void rankRefusedMoves() {
+	const char *rom = std::getenv("PT_ROM");
+	if (rom == nullptr || std::getenv("PT_RANK_MOVES") == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	auto d = image ? readData(*image) : Result<Data>(std::unexpected(Error{"no ROM"}));
+	PT_CHECK(d.has_value());
+	if (!d)
+		return;
+	struct Use {
+		int slots = 0, trainers = 0, alone = 0;
+	};
+	std::map<std::uint16_t, Use> singles, doubles;
+	int playable = 0, counted = 0;
+	for (std::uint16_t t = 1; t < d->trainers.size(); ++t) {
+		auto party = trainerParty(t, *d);
+		if (!party || party->empty())
+			continue;
+		++counted;
+		auto &uses = d->trainers[t].battleKind == 2 ? doubles : singles;
+		std::set<std::uint16_t> refused;
+		for (const Battler &b : *party) {
+			for (std::uint16_t m : b.moves) {
+				if (m != 0 && !played(m, *d)) {
+					uses[m].slots += 1;
+					refused.insert(m);
+				}
+			}
+		}
+		for (std::uint16_t m : refused) {
+			uses[m].trainers += 1;
+			uses[m].alone += refused.size() == 1;
+		}
+		playable += refused.empty();
+	}
+	std::printf("battle_turn_test: %d trainers, %d with no refused move\n", counted, playable);
+	for (const auto &[kind, uses] : {std::pair{"single", &singles}, std::pair{"double", &doubles}}) {
+		std::vector<std::pair<std::uint16_t, Use>> ranked(uses->begin(), uses->end());
+		std::ranges::sort(ranked, [](const auto &a, const auto &b) {
+			return std::tie(b.second.trainers, b.second.slots) < std::tie(a.second.trainers, a.second.slots);
+		});
+		for (const auto &[m, u] : ranked)
+			std::printf("refused %s move %u effect %u: %d slots, %d trainers, %d alone\n", kind, m, d->moves[m].effect,
+			            u.slots, u.trainers, u.alone);
+	}
+}
+
 int main() {
 	generator();
 	turns();
@@ -668,5 +723,6 @@ int main() {
 	healing();
 	gamesTurns();
 	gamesMarsh();
+	rankRefusedMoves();
 	return test::finish("battle_turn_test");
 }

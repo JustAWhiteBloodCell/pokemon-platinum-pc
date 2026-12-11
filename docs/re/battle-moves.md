@@ -3,6 +3,26 @@
 Each move effect the engine plays, as measured. The battle states, the battler layout, the generator and the
 terms are in [battle.md](battle.md); double battles are in [battle-doubles.md](battle-doubles.md).
 
+## The refused moves by use
+
+`battle_turn_test` with `PT_ROM` and `PT_RANK_MOVES` ranks the moves the engine refuses by the trainers whose
+parties know them, from the ROM's trainer parties (921 trainers, 553 with no refused move, held items left
+aside). The top 10 in single battles on 2026-12-11, by trainers held up; "alone" counts the trainers it is the
+only refused move of:
+
+| Move | Effect | Party slots | Trainers | Alone |
+|---|---|---|---|---|
+| Brick Break 280 | 186 | 30 | 26 | 4 |
+| Bounce 340 | 263 | 29 | 26 | 6 |
+| Thunder Fang 422 | 275 | 28 | 24 | 13 |
+| Ingrain 275 | 181 | 23 | 21 | 3 |
+| U-turn 369 | 228 | 21 | 21 | 3 |
+| Poison Fang 305 | 202 | 24 | 20 | 11 |
+| Roost 355 | 214 | 21 | 19 | 7 |
+| Vital Throw 233 | 78 | 19 | 18 | 14 |
+| Assurance 372 | 231 | 18 | 17 | 7 |
+| Fire Fang 424 | 273 | 18 | 17 | 1 |
+
 ## Recoil
 
 **Effect 48** (Take Down, Submission) deals damage as plain damage, with the same draws and none of its own. After a
