@@ -322,6 +322,17 @@ CASES.update({
 	       ("boom", 0x66C00000, {(0, TYPES): bytes([7, 7]), (1, 0x0C): u16(120) + u16(33),
 	                             (1, 0x2C): bytes([5, 20])}))
 	   for k in range(6)},
+	# A confused battler knocking itself out: the wild Starly confused for four turns at 3 HP, against the
+	# player's Growl, which does no damage (battle.md, Confusion).
+	**{f"confko-wild{k}": Case(WILD, (0x67A00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
+	                           {**player_move(45, 40), (1, 0x70): bytes([4, 0, 0, 0]), (1, HP): u16(3)})
+	   for k in range(10)},
+	# The trainer's first Pokémon the same, at level 2 so the player gains too little to grow, with a copy of
+	# it behind, sent in after it faints.
+	**{f"confko-trainer{k}": Case(TRAINER, (0x67B00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
+	                              {**player_move(45, 40), (1, 0x70): bytes([4, 0, 0, 0]), (1, HP): u16(3),
+	                               (1, LEVEL): bytes([2])},
+	                              switch="enemy") for k in range(10)},
 	# Roost (355, effect 214): the player's, at 100 of 200 HP, Flying alone or Fire and Flying, against the wild
 	# Starly's Earthquake (89), which a Flying type takes nothing from, and Lick (122), a Ghost move a Normal type
 	# takes nothing from; the player moves first. The trainer's Roost at 100 of 200 HP beside Tackle, under flags

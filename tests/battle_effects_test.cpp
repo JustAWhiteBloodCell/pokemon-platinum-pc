@@ -147,11 +147,14 @@ void confusion() {
 	weak.attack = weak.defence = 20;
 	weak.hp = weak.maxHp = 1;
 	weak.condition = 5;
+	// At 1 HP the self-hit knocks it out (battle.md, Confusion).
 	int knockedOut = 0;
 	for (std::uint32_t seed = 0; seed < 16; ++seed) {
 		Battler w = weak;
 		Lcg r{seed};
-		knockedOut += !hurtsItself(r, w, d.types);
+		auto in = hurtsItself(r, w, d.types);
+		PT_CHECK(in.has_value());
+		knockedOut += in && *in && w.hp == 0;
 	}
 	PT_CHECK(knockedOut > 0);
 	// Supersonic on a confused Starly: it lands, nothing changes, and a miss's draws follow.

@@ -317,11 +317,17 @@ same, 51 confused and 57 self-hits. Doubles: 12 cases, 120 of 120 turns, 18 conf
 in both of the Starly's slots the game takes the PP from the first, in a single battle as in a double one (Double
 battles).
 
-**Not measured, refused by the engine:** a battler both confused and paralysed (the explainer reads the coin as first,
-and the paralysis draw only after it moves), a self-hit that knocks the battler out, Own Tempo (20) on the target,
-Shield Dust (19) and Serene Grace (32) with Confusion, Supersonic under flags 2, 8 or 10 or on Own Tempo, Supersonic
-in a double battle, other condition bits, and a run, switch, ball or item while a battler is confused. The explainer
-also reads a substitute and Safeguard as blocking both moves; neither is played.
+**A self-hit that knocks the battler out** faints it as any hit would. In a single battle the turn then ends
+as after a faint; if it moved first, the other battler's move goes at no target: its PP is spent and it makes
+no draw. `confirmed`: `battle_turns.py`'s confko cases, a wild Starly and a trainer's first Pokémon confused
+at 3 HP against the player's Growl, the trainer's at level 2 with a copy sent in after it: 19 cases, 55 of 55
+turns the same. With a draw in place of the other's move, 23 of 29.
+
+**Not measured, refused by the engine:** a battler both confused and paralysed (the explainer reads the coin
+as first, and the paralysis draw only after it moves), Own Tempo (20) on the target, Shield Dust (19) and
+Serene Grace (32) with Confusion, Supersonic under flags 2, 8 or 10 or on Own Tempo, Supersonic in a double
+battle, other condition bits, and a run, switch, ball or item while a battler is confused. The explainer also
+reads a substitute and Safeguard as blocking both moves; neither is played.
 
 ## Drain
 

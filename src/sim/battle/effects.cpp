@@ -110,10 +110,7 @@ Result<bool> hurtsItself(Lcg &rng, Battler &b, const formats::move::TypeTable &t
 	if (!d) {
 		return std::unexpected(d.error());
 	}
-	if (*d >= b.hp) {
-		return fail("battle: a confused battler knocking itself out is not measured");
-	}
-	b.hp -= *d;
+	b.hp = static_cast<std::uint16_t>(b.hp - std::min<std::uint32_t>(*d, b.hp));  // it may knock itself out
 	return true;
 }
 
@@ -3198,6 +3195,12 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 		return std::unexpected(hurt.error());
 	}
 	turn.hurtItself[who] = *hurt;
+	if (*hurt && self.hp == 0) {
+		if (auto r = knockedOut(s, who, data, turn); !r) {
+			return std::unexpected(r.error());
+		}
+		return false;
+	}
 	if (*hurt || cannotMove(s.rng, self)) {
 		turn.fullyParalysed[who] = !*hurt;
 		self.condition &= ~(kBideLock | kBideTurns);  // full paralysis ends Bide (battle-moves.md, Bide)

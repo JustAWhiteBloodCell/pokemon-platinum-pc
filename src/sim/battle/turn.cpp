@@ -51,6 +51,16 @@ bool faintEnds(BattleState &state) {
 	return true;
 }
 
+// After the first mover knocks itself out in its confusion, the other's move goes at no target: its PP spent,
+// with no draw (battle.md, Confusion).
+void moveAtNothing(BattleState &state, std::uint8_t who, const Choice &choice, Turn &turn) {
+	Battler &self = state.battlers[who];
+	if (choice.slot < self.pp.size() && self.pp[choice.slot] > 0) {
+		self.pp[choice.slot] -= 1;
+	}
+	turn.actions.push_back({.battler = who, .slot = choice.slot, .move = moveIn(self, choice.slot)});
+}
+
 // A single battle's one move of the turn, after an action that is not a move: the move, then the turn's closing pair,
 // one draw after a faint.
 Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn) {
@@ -518,7 +528,9 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			return {};
 		}
 		if (faintEnds(state)) {
-			if (i == 0) {
+			if (i == 0 && turn.hurtItself[who]) {
+				moveAtNothing(state, order[1], choice[order[1]], turn);
+			} else if (i == 0) {
 				state.rng.next();  // the fainted side's action, not made
 			}
 			state.rng.next();  // the turn's end
