@@ -403,6 +403,17 @@ and 1 to record 5, gives accessory 3 a count of 2 and backdrop 17, then catches 
 byte for byte the file's, the records' checksum holding, score 26, record 5 1, accessory 3 2 and backdrop 17 0. Not
 verified: that the game shows the loaded values on a screen (the trainer card, the case).
 
+Play also writes save section 23's Battle Frontier records below 0x64 and its four bytes at + 0x1618, + 0x161C,
++ 0x1620 and + 0x1624 (block 0 + 0x7EF8 to 0x7F04), with what 709, 721, 725 and 732 wrote made
+([game-scripts.md](game-scripts.md), Commands 709 and 721, Commands 725 and 732); the rest of the section stays as
+it was.
+
+`confirmed` by the p0 save: `play_test` (with `PT_SAVE` and `PT_SAVE_OUT`) sets records 4, 0x0B, 0x23, 0x47 and 0x4B
+to 100, 5, 9, 3 and 7 and the four bytes to 0xFF in the save, then saves with 709 0 0's, 721 0's and 725 0's writes;
+`tools/harness/save_load.py --frontier` boots the file, continues to the saved tile, and finds section 23 in RAM byte
+for byte the file's, with records 100, 0, 0, 0 and 1 and the bytes 0xFE, 0xFE, 0xFE and 0xFF; the party entries,
+the records section and the case are the file's too, their checksums holding.
+
 Play counts the play time with `Game::countFrame` once a simulated frame, whatever has the frame (field, menus,
 battles), from the save's value; `play_test` adds 5,983 frames to 12:59:30 and saves 13:01:10.
 

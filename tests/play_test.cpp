@@ -1244,7 +1244,9 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 
 // With PT_SAVE and PT_SAVE_OUT set: the player's save, a Master Ball given, a step east into the grass from where it
 // stands and a catch, saved by play into PT_SAVE_OUT for the harness to load (saves.md, Saving from play). Before play
-// starts, the score gains 3, record 5 gains 1, accessory 3 has 2 and backdrop 17 is got next, as scripts would leave them.
+// starts, the score gains 3, record 5 gains 1, accessory 3 has 2 and backdrop 17 is got next, as scripts would leave them;
+// the Battle Frontier's records 4, 0x0B, 0x23, 0x47 and 0x4B are 100, 5, 9, 3 and 7 and its four bytes of bits 0xFF in
+// the save, and play saves 709 0 0's, 721 0's and 725 0's writes (game-scripts.md, Commands 709 and 721, 725 and 732).
 void playersSaveCatch(const rom::Image &image, const apps::PlayOptions &base) {
 	const char *in = std::getenv("PT_SAVE");
 	const char *out = std::getenv("PT_SAVE_OUT");
@@ -1259,6 +1261,10 @@ void playersSaveCatch(const rom::Image &image, const apps::PlayOptions &base) {
 		return;
 	}
 	save->pockets[2].push_back({1, 1});
+	for (const auto &[id, value] : {std::pair{4, 100}, {0x0B, 5}, {0x23, 9}, {0x47, 3}, {0x4B, 7}}) {
+		save->frontier[static_cast<std::size_t>(id)] = static_cast<std::uint16_t>(value);
+	}
+	save->factoryBits = save->hallBits = save->castleBits = save->arcadeBits = 0xFF;
 	auto given = formats::writeSave(bytes, *save);
 	auto start = given ? formats::readSave(*given) : std::unexpected(given.error());
 	apps::PlayOptions o = base;
@@ -1268,6 +1274,14 @@ void playersSaveCatch(const rom::Image &image, const apps::PlayOptions &base) {
 	o.scripts.score += 3;
 	++o.scripts.records[5];
 	o.scripts.accessories[3] = 2;
+	script::FrontierClears &clears = o.scripts.frontierClears;
+	for (const int id : {0x0B, 0x0D, 0x23, 0x47, 0x48}) {
+		clears.records[static_cast<std::size_t>(id / 8)] |= static_cast<std::uint8_t>(1 << id % 8);
+	}
+	for (const int id : {0x4B, 0x4C, 0x4D}) {
+		clears.ones[static_cast<std::size_t>(id / 8)] |= static_cast<std::uint8_t>(1 << id % 8);
+	}
+	clears.factory = clears.hall = clears.castle = 1;
 	o.scripts.backdrops[17] = static_cast<std::uint8_t>(
 		std::ranges::count_if(o.scripts.backdrops, [](std::uint8_t b) { return b != script::kBackdropNotOwned; }));
 	std::printf("play_test: score %u, record 5 %u, backdrop 17 %u\n", o.scripts.score, o.scripts.records[5],

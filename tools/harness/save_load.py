@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Boot a battery save the engine wrote, continue it, and print what the game loaded (docs/re/saves.md, "Writing").
 
-	save_load.py ROM DSV [--battle] [--party] [--records]
+	save_load.py ROM DSV [--battle] [--party] [--records] [--frontier]
 
 DSV is copied into a new battery folder under .harness/battery/load/. The run boots it as save_boot.py does, then
 prints the player's tile and facing, the money, the badges, variable 0x411F, the byte of flags 2904-2911 and the
 first eight slots of the Items pocket, from RAM. With --records also the game records section and the Fashion Case:
 whether each is the file's byte for byte, whether the records' checksum holds, the score (record 1), record 5, the
-count of accessory 3 and the backdrop bytes. With --battle it then starts a wild battle in the grass as
+count of accessory 3 and the backdrop bytes. With --frontier also save section 23 (the Battle Frontier, block 0 +
+0x68E0): whether it is the file's byte for byte, records 4, 0x0B, 0x23, 0x47 and 0x4B, and its bytes at + 0x1618,
++ 0x161C, + 0x1620 and + 0x1624. With --battle it then starts a wild battle in the grass as
 save_party.py does and prints the player's battler: species, level, moves and PP. Prints numbers only.
 Run through tools/harness/run.sh."""
 import argparse
@@ -28,6 +30,7 @@ BLOCK0 = 0x0227E1B0        # block 0's copy in RAM (saves.md)
 BLOCK1 = 0x0228B0DC        # block 1's (saves.md, Boxes)
 FACING = 0x022A1A18 + 0x28  # the player's record's facing (saves.md, fa)
 FASHION, FASHION_SIZE = 0x4E38, 0x40  # the Fashion Case in block 0 (saves.md, The Fashion Case)
+FRONTIER, FRONTIER_SIZE = 0x68E0, 0x1630  # section 23 in block 0 (saves.md)
 
 
 def newer(data: bytes) -> bytes:
@@ -46,6 +49,7 @@ def main() -> int:
 	ap.add_argument("--party", action="store_true", help="also each party entry: its species, whether its checksum "
 	                "holds, and whether its bytes are the file's; and the Pokédex's caught and seen counts")
 	ap.add_argument("--records", action="store_true")
+	ap.add_argument("--frontier", action="store_true")
 	a = ap.parse_args()
 	shutil.rmtree(FOLDER, ignore_errors=True)
 	(FOLDER / "desmume").mkdir(parents=True)
@@ -88,6 +92,12 @@ def main() -> int:
 		      "score", struct.unpack_from("<I", plain, 4)[0], "record 5", struct.unpack_from("<I", plain, 20)[0])
 		print("case file", "same" if case == half[FASHION:FASHION + FASHION_SIZE] else "differs",
 		      "accessory 3", case[1] >> 4, "backdrops", *case[0x28:0x3A])
+	if a.frontier:
+		half = newer(Path(a.dsv).read_bytes())
+		raw = n.read(BLOCK0 + FRONTIER, FRONTIER_SIZE)
+		print("frontier file", "same" if raw == half[FRONTIER:FRONTIER + FRONTIER_SIZE] else "differs",
+		      "records", *(struct.unpack_from("<H", raw, 2 * i)[0] for i in (4, 0x0B, 0x23, 0x47, 0x4B)),
+		      "bits", *(hex(raw[o]) for o in (0x1618, 0x161C, 0x1620, 0x1624)))
 	if a.battle:
 		# Counter at 5, the quiet seed for the step's own draws, then a seed that starts a battle (battle_wild.py).
 		n.write(0x0229F9F0, bytes([5]))
