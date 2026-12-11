@@ -547,12 +547,16 @@ public:
 	// lists, played a frame a call, each taking one off `scripts.moving` when done) and forgets the talk once no
 	// script runs.
 	void follow(FieldState &state, script::ScriptState &scripts) const;
-	// After `follow`: keeps 390's, 392's and 393's template changes for an id the zone has a template for and 645's warp changes for a
-	// warp the zone has; places the people 100 asked for from the zone's templates, with what 390, 392 and 393 changed; puts
-	// the people and the player 391 asked for on their tiles, on the ground nearest the height given, standing and
-	// facing as asked (failing for a 391 id no one present has); makes 191's climb a tile at a time, 192's surf, 193's
-	// carry and 195's and 196's clearing of the weather; makes 693's tile the escape location; clears Strength's flag after a step into another zone; and
-	// last makes 190's warp, entering its zone, which clears it too.
+	// After `follow`, in this order:
+	// - keeps 390's, 392's and 393's template changes for an id the zone has a template for, and 645's warp changes for
+	//   a warp the zone has;
+	// - places the people 100 asked for from the zone's templates, with what 390, 392 and 393 changed;
+	// - puts the people and the player 391 asked for on their tiles, on the ground nearest the height given, standing
+	//   and facing as asked (failing for a 391 id no one present has);
+	// - makes 191's climb a tile at a time, 192's surf, 193's carry and 195's and 196's clearing of the weather;
+	// - makes 693's tile the escape location;
+	// - clears Strength's flag after a step into another zone;
+	// - last makes 190's warp, entering its zone, which clears it too.
 	Result<void> place(FieldState &state, script::ScriptState &scripts);
 
 	// The functions rules call, by these names.

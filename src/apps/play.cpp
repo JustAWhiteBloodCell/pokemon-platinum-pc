@@ -3315,13 +3315,13 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			break;
 		}
 	}
-	// 572's prop: every prop of the model in the scene, round its poses kPropLoops times and back to the first.
+	// 572's prop: every prop of the model in the scene, round its poses as many times as the set and back to the first.
 	if (shownProp_ && shownProp_->animation <= 1 && shownProp_->elapsed >= kPropFirstFrame) {
 		const std::size_t step = (std::size_t{shownProp_->elapsed} - kPropFirstFrame) / kPropPoseFrames;
 		for (std::size_t d = 0; d < sceneDoors_.size() && d < doorFrames_.size(); ++d) {
 			const auto &poses = doorFrames_[d][shownProp_->animation];
 			if (sceneDoors_[d].model == kAnimatedPropModel && !poses.empty()) {
-				pose(d, poses[std::min(step, poses.size() * kPropLoops) % poses.size()]);
+				pose(d, poses[std::min(step, poses.size() * shownProp_->set) % poses.size()]);
 			}
 		}
 	}

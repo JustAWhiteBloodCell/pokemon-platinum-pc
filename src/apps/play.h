@@ -175,7 +175,8 @@ inline constexpr std::uint16_t kMarshOutOfBallsScript = 8809;
 inline constexpr rom::CodeTable kDoorModelTable{5, 0x27D14};
 inline constexpr std::uint32_t kDoorModelCount = 20;
 // The prop whose texture animations 572 plays (game-scripts.md, Command 572): loaded with its poses as doors are. Its
-// pose steps every kPropPoseFrames frames from kPropFirstFrame after the 572 and goes round kPropLoops times.
+// pose steps every kPropPoseFrames frames from kPropFirstFrame after the 572 and goes round as many times as 572's set
+// (4, or 3 in the Battle Tower; overworld-view.md, 572's prop).
 inline constexpr std::uint32_t kAnimatedPropModel = 0x1F2;
 // The fades of the Escape Rope, Dig, Teleport and Fly (field-menus.md, Escape Rope; field-movement.md, From the party
 // menu), as tools/harness/bag_use_rope.py and field_move_spin.py saw them: a fade takes kUseFadeSteps steps (Fly's
@@ -202,7 +203,7 @@ struct UseFade {
 // The fades now: those of the Escape Rope, Dig, Teleport or Fly in use, or the Escape Rope's white going back after it
 // ended on field frame `ropeEndedOn`.
 [[nodiscard]] UseFade useFade(const sim::FieldState &state, std::optional<std::uint64_t> ropeEndedOn);
-inline constexpr std::uint16_t kPropFirstFrame = 5, kPropPoseFrames = 2, kPropLoops = 4;
+inline constexpr std::uint16_t kPropFirstFrame = 5, kPropPoseFrames = 2;
 [[nodiscard]] rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image);
 // Each sound's player and length, and each species' cry's, from the ROM's sound archive (docs/re/sound.md, Length).
 struct SoundLengths {

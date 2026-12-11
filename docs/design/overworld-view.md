@@ -57,11 +57,17 @@ top-screen pixels that change each frame (`confirmed` for that run): the prop fi
 then every other frame, with the same counts every 62 frames (31 poses, two frames each). The last change is 253
 frames after the 572, then nothing but a 44-pixel change every 64 frames that is not the prop. So the poses go round
 four times, and the last step comes back to the first pose. Play draws the prop still until 5 frames after the 572
-(`kPropFirstFrame`). From then it draws pose (frames - 5) / 2, wrapping round the poses, and after four rounds
-(`kPropLoops`) it holds the first pose until the animation ends at 316 frames. Whether the first pose is shown on
+(`kPropFirstFrame`). From then it draws pose (frames - 5) / 2, wrapping round the poses, and after four rounds (the set; see
+below) it holds the first pose until the animation ends at 316 frames. Whether the first pose is shown on
 frame 5 or 6 is `likely`, because a frame's picture can lag its frame by one. The script asks for sounds 0x612 4 frames
-after the 572 and 0x5F1 250 frames after it (`ScriptState::sounds`), as measured. Not measured: animation 1, set 3, and
-zones other than 105.
+after the 572 and 0x5F1 250 frames after it (`ScriptState::sounds`), as measured.
+
+`tools/harness/field_prop_zones.py` ran 572 in every zone whose scripts use it (`confirmed` for those runs): in zones
+18, 105, 114, 142, 463 and 516, all with set 4, both animations give the same sounds and wait as above. The Battle
+Tower's zone 327 uses set 3: 0x5F1 starts 188 frames after the 572, the script goes on at 254, and the prop's last
+change is 191 frames after it, against 253 in zone 105. That is one round of 62 frames less, so the set is the number
+of rounds, and play goes round the poses as many times as the set. The script's wait and 0x5F1 for set 3 are not yet
+the engine's (O114).
 
 ### The Sunyshore Gym's walkways
 

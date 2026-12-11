@@ -455,7 +455,8 @@ void conditionsGiven() {
 }
 
 // 572's prop in Hearthome City's zone 105 (game-scripts.md, Command 572): still until kPropFirstFrame, then a new pose
-// every kPropPoseFrames frames, and after kPropLoops rounds of its poses back on the first and still.
+// every kPropPoseFrames frames, and after as many rounds of its poses as the set (4, and the Battle Tower's 3) back on
+// the first and still.
 void propAnimated(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
 	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
 	PT_CHECK(device.has_value());
@@ -474,8 +475,9 @@ void propAnimated(const rom::Image &image, const fs::Tree &tree, apps::PlayOptio
 	if (!game || !drawing) {
 		return;
 	}
+	std::uint8_t set = 4;
 	const auto uvs = [&](std::optional<std::uint16_t> elapsed) {
-		(*drawing)->showPropAnimation(elapsed ? std::optional(script::PropAnimation{0, 4, *elapsed}) : std::nullopt);
+		(*drawing)->showPropAnimation(elapsed ? std::optional(script::PropAnimation{0, set, *elapsed}) : std::nullopt);
 		auto scene = (*drawing)->at((*game)->state(), 4.0f / 3);
 		std::vector<std::array<float, 2>> out;
 		if (scene) {
@@ -494,9 +496,11 @@ void propAnimated(const rom::Image &image, const fs::Tree &tree, apps::PlayOptio
 	while (poses < 100 && uvs(static_cast<std::uint16_t>(kFirst + poses * kStep)) != first) {
 		++poses;
 	}
-	const auto last = static_cast<std::uint16_t>(kFirst + poses * kStep * apps::kPropLoops);
-	PT_CHECK(poses > 1 && poses < 100 && uvs(last) == first && uvs(last + kStep) == first &&
-			 uvs(last - kStep) != first);
+	for (set = 4; set >= 3; --set) {
+		const auto last = static_cast<std::uint16_t>(kFirst + poses * kStep * set);
+		PT_CHECK(poses > 1 && poses < 100 && uvs(last) == first && uvs(last + kStep) == first &&
+				 uvs(last - kStep) != first);
+	}
 }
 
 // A battery save's place, flags and variables start the game (docs/re/saves.md), people placed by them; the game's
