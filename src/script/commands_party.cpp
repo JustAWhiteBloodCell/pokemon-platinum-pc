@@ -325,6 +325,16 @@ Result<Flow> onOpenBattlePointsShop(Machine &m) {
 	return Flow::Yield;
 }
 
+// 169, 170, 800 and 738 (game-scripts.md, Commands 169, 170, 800 and 738): no operands; each opens its screen and
+// waits until it is left.
+Commands::Meaning openScreen(Screen screen) {
+	return [screen](Machine &m) -> Result<Flow> {
+		m.state().screen = screen;
+		m.context().until = Until::Screen;
+		return Flow::Yield;
+	};
+}
+
 // 437 (game-scripts.md, Command 437): a value picking the records screen, 0-5; waits until the screen is closed.
 Result<Flow> onShowRecords(Machine &m) {
 	auto screen = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -774,6 +784,10 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::OpenShop330, [](Machine &m) { return openGoodsShop(m, kShop330Kind); });
 	c.set(Command::OpenBattlePointsShop, onOpenBattlePointsShop);
 	c.set(Command::ShowRecords, onShowRecords);
+	c.set(Command::BallCapsules, openScreen(Screen::BallCapsules));
+	c.set(Command::TownMapView, openScreen(Screen::TownMapView));
+	c.set(Command::Overlay121, openScreen(Screen::Overlay121));
+	c.set(Command::CardPick, openScreen(Screen::CardPick));
 	c.set(Command::ShowFrontierRecord, onShowFrontierRecord);
 	c.set(Command::ShowTowerRecord, onShowTowerRecord);
 	c.set(Command::IsMachine, given(Command::IsMachine, isMachineAnswer));

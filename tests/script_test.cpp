@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, ballCapsules = 169, townMapView = 170, overlay121 = 800, cardPick = 738, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -198,6 +198,7 @@ void saveAndLoad() {
 	s.soundsStopped = {0x5DC};
 	s.berriesPlanted = {1, 64};
 	s.treePose = script::kTreePoseUsual;
+	s.screen = script::Screen::CardPick;
 	s.warpTo = script::WarpTo{411, 5, 6, 3};
 	s.sail = script::Sail{3, 3, 288, 100, 502};
 	s.recordsScreen = 5;
@@ -598,6 +599,22 @@ void flow() {
 		PT_CHECK(script::start(ss, one(stopf), {0, 0, 0}) && script::step(ss, commands, one(stopf), in) && ss.contexts.empty());
 		PT_CHECK((ss.soundsStopped == std::vector<std::uint16_t>{0x5DC}) && ss.playing[2] == 0);
 		PT_CHECK(script::load(script::save(ss)) == ss);
+	}
+	// 169, 170, 800 and 738 open their screen and wait until it is left (tools/harness/script_screens.py).
+	for (const auto &[op, screen] : {std::pair{ballCapsules, script::Screen::BallCapsules},
+									 std::pair{townMapView, script::Screen::TownMapView},
+									 std::pair{overlay121, script::Screen::Overlay121},
+									 std::pair{cardPick, script::Screen::CardPick}}) {
+		Builder sb(1);
+		sb.entry(0);
+		sb.op(op).op(cmd::end);
+		const Blob screenFile = sb.done();
+		script::ScriptState ss;
+		PT_CHECK(script::start(ss, one(screenFile), {0, 0, 0}) && script::step(ss, commands, one(screenFile), {}));
+		PT_CHECK(ss.screen == screen && script::load(script::save(ss)) == ss);
+		PT_CHECK(script::step(ss, commands, one(screenFile), {}) && !ss.contexts.empty());
+		ss.screen.reset();
+		PT_CHECK(script::step(ss, commands, one(screenFile), {}) && ss.contexts.empty());
 	}
 	// 388 0 asks for the pose at a berry tree and holds the script 185 frames; 388 1 asks for the usual form and yields
 	// a frame; 388 2 is refused (tools/harness/script_tree_pose.py).
@@ -3024,6 +3041,7 @@ void playersRom() {
 				s.recordsScreen.reset();
 				s.frontierRecord.reset();
 				s.towerRecord.reset();
+				s.screen.reset();
 				s.warpTo.reset();
 				// No party here: each Pokémon given (150) is taken at once.
 				if (s.gift) {

@@ -73,8 +73,18 @@ enum class Until : std::uint8_t {
 	Records = 37,  // the records screen 437 opened to close
 	FrontierRecord = 38,  // the Battle Frontier record screen 712 opened to close
 	TowerRecord = 39,  // the Battle Tower record screen 473 opened to close
+	Screen = 40,  // the screen 169, 170, 800 or 738 opened to close
 };
-inline constexpr Until kLastUntil = Until::TowerRecord;
+inline constexpr Until kLastUntil = Until::Screen;
+// A screen a command opens and waits on (game-scripts.md, Commands 169, 170, 800 and 738).
+enum class Screen : std::uint8_t {
+	BallCapsules = 1,  // 169: left with B
+	TownMapView = 2,  // 170: the Town Map to look at, left with B
+	Overlay121 = 3,  // 800: not named; it ends by itself after kTimedScreenFrames
+	CardPick = 4,  // 738: three cards to pick from; not left with A or B
+};
+inline constexpr Screen kLastScreen = Screen::CardPick;
+inline constexpr std::uint16_t kTimedScreenFrames = 266;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (game-scripts.md, Commands 713 and 714).
 inline constexpr std::uint16_t kGymTurnVariable = 0x404B;
@@ -771,6 +781,9 @@ struct ScriptState {
 	// `kTreePoseFrames`) or `kTreePoseUsual` (back to the form for walking, the bicycle or surfing). Play shows neither
 	// yet (O152).
 	std::optional<std::uint8_t> treePose;
+	// Opened by 169, 170, 800 or 738; whoever runs the screen clears this when it is left, and the script goes on.
+	// Play runs none of them yet (O153).
+	std::optional<Screen> screen;
 	// Asked by 645, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpChange> warpChanges;
 	// Asked by 394, in order; the field keeps them for the zone and clears this.
