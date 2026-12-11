@@ -84,6 +84,10 @@ which moves every other frame.
 - Moving in either gear, another direction held takes the next tile that way at the same pace, with no turn. From
   standing, another direction turns first, as on foot. A few tiles came a frame early or late (5 and 3 for 4), as the
   game's frames slip; the sums keep the pace.
+- From standing, the first tile comes by the parity of the press, as the pad is read every other frame (Timings): right
+  held after a wait of 1-4 frames gave the tile 16 or 17 frames on on foot, 6 or 7 in gear 0 and 12 or 13 in gear 1,
+  all three a frame later on the same parity (`confirmed` by `field_bike.py`). The engine's starts agree on its own
+  parity (`play_test`, `triggerRunAndBike`).
 - The Bicycle on Y (`confirmed` by `tools/harness/field_bicycle.py`): the registered item is save section 3's word
   at +0x770, 0 in a new game's house. With the Bicycle (item 450) there, Y in Twinleaf runs the Bicycle's check
   (0x02068948) and gets on; Y again gets off. With nothing registered Y runs item 0's routine (0x02068EFC, the
@@ -437,8 +441,8 @@ in the harness: two triggers over one tile.
 In the engine, `FieldWorld::trigger` finds the script. Play asks it when a walk ends on a new tile with no script
 running, starts the script with a frame's wait, and skips the Great Marsh's step, the repel and the encounter. The
 field step is given the tiles beside the player where a trigger would run (`trigger0`-`trigger3`), and a walk onto
-one takes no warp there. The engine's bike reaches the tile of this run on frame 18, a frame after the game's, within
-the slip The bicycle notes (`field_test`, `triggers`; `play_test`, `liftRidesInPlay`, `triggerRunAndBike` and
+one takes no warp there. The bike's run pressed on the other parity from the walk's in the harness (the pad is read
+every other frame, Timings); started on that parity, the engine's bike gives 17 and 19 too (`field_test`, `triggers`; `play_test`, `liftRidesInPlay`, `triggerRunAndBike` and
 `warpUnderTrigger`).
 
 ## Walkways

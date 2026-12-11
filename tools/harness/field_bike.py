@@ -12,8 +12,11 @@ Checked, each from a fresh load:
   level going 2, 3; let go at the top, a tile in 6 and one in 8, the level down a step each, then standing at 0;
 - gear 1, let go for 10 frames at the top and held again: after the 6 and the 8, on from level 1, tiles 8, 6, then 4
   apart;
-- in either gear, down held after right while moving: the next tile is below at the same pace, no turn.
-About 1 min. usage: run.sh field_bike.py ROM
+- in either gear, down held after right while moving: the next tile is below at the same pace, no turn;
+- from standing, right held after waiting 1-4 frames: the first tile comes 16 or 17 frames on foot, 6 or 7 in gear 0
+  and 12 or 13 in gear 1 by the wait's parity, the same parity a frame later for all three (the pad is read every
+  other frame, field-movement.md, Timings).
+About 2 min. usage: run.sh field_bike.py ROM
 """
 import sys
 from pathlib import Path
@@ -139,6 +142,17 @@ def main() -> int:
 		pace = gaps(rows)
 		check(f"gear {gear}: down while moving, no turn", bool(turned) and rows[turned[0]][1] == rows[turned[0] - 1][1]
 		      and max(pace) <= (7 if gear == 0 else 8), pace)
+	firsts = []
+	for wait in range(1, 5):
+		for tail, gear in ((OFF, 0), (b"", 0), (b"", 1)):
+			player, obj = ride(nds, tail)
+			if gear:
+				shift(nds)
+			nds.run(wait)
+			rows = trace(nds, player, obj, [(("right",), 20)])
+			firsts.append(next(r[0] for r in rows if r[1] != rows[0][1]))
+	check("from standing, by the parity of the press: 16/17 on foot, 6/7 in gear 0, 12/13 in gear 1",
+	      firsts == [16, 6, 12, 17, 7, 13] * 2, firsts)
 	return 1 if failed else 0
 
 

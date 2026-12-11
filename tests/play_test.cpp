@@ -419,14 +419,14 @@ void liftsRide(const rom::Image &image, const apps::PlayOptions &base) {
 
 // A trigger reached running or on the bike (field-movement.md, Step triggers): from (11, 20) down onto Iron Island's
 // lift tile, the 604 comes 2 frames after the tile is reached, as tools/harness/field_trigger.py saw on frames 24 and
-// 26 running, 17 and 19 on the bike. The engine's bike reaches the tile on frame 18: its first tile from standing
-// comes a frame later than the game's, within the slip field-movement.md (The bicycle) notes.
+// 26 running, 17 and 19 on the bike. The field reads the pad every other frame (field-movement.md, Timings), and the
+// harness's bike run pressed on the other parity from its walk and run: the engine's bike starts a frame later to match.
 void triggerRunAndBike(const rom::Image &image, const apps::PlayOptions &base) {
 	struct Way {
 		bool bike;
 		int reached;
 	};
-	for (const Way way : {Way{false, 24}, Way{true, 18}}) {
+	for (const Way way : {Way{false, 24}, Way{true, 17}}) {
 		apps::PlayOptions options = base;
 		options.zone = 291;
 		options.at = std::array<std::int32_t, 2>{11, 20};
@@ -442,6 +442,7 @@ void triggerRunAndBike(const rom::Image &image, const apps::PlayOptions &base) {
 		}
 		if (way.bike) {
 			PT_CHECK(g.pressItem().has_value() && g.state().ride == sim::Ride::Bike);
+			PT_CHECK(g.step({}).has_value());  // the other parity
 		}
 		const std::uint8_t floor = g.scripts().rideLift ? g.scripts().rideLift->floor : 0;
 		int reached = -1, rode = -1;
