@@ -310,6 +310,33 @@ void warpsBack(const rom::Image &image, const apps::PlayOptions &base) {
 		PT_CHECK(g.step({.dz = 1}, k % 2 == 0).has_value());
 	}
 	PT_CHECK(g.state().zone == kFloor && g.state().x == kDoorX && g.state().z == kDoorZ);
+	// Back in and riding: the attendant's menu picks another floor, which 283 makes the return point; the exit leads
+	// there.
+	constexpr std::int32_t kAttendantSide = 2, kExitX = 3;
+	for (int k = 0; k < 30; ++k) {
+		PT_CHECK(g.step({.dz = 1}).has_value());
+	}
+	for (int k = 0; k < 120 && g.state().zone != kCar; ++k) {
+		PT_CHECK(g.step({.dz = -1}).has_value());
+	}
+	for (int k = 0; k < 40 && g.state().x > kAttendantSide; ++k) {
+		PT_CHECK(g.step({.dx = -1}).has_value());
+	}
+	bool moved = false;
+	for (int k = 0; k < 3000 && g.state().zone == kCar; ++k) {
+		const script::ScriptState &sc = g.scripts();
+		sim::FieldInput in{};
+		const bool pick = sc.menu && sc.menu->shown && !moved;
+		if (pick) {
+			in.dz = 1;  // the next floor down the list
+			moved = true;
+		} else if (sc.contexts.empty() && k > 0) {
+			in = g.state().x < kExitX ? sim::FieldInput{.dx = 1} : sim::FieldInput{.dz = 1};
+		}
+		PT_CHECK(g.step(in, !pick && k % 10 == 0).has_value());
+	}
+	const formats::LocationRecord rode = g.state().returnPoint;
+	PT_CHECK(moved && g.state().zone == rode.zone && rode.zone != kFloor && rode.warp != formats::kNoWarp);
 	apps::PlayOptions pointed = base;
 	pointed.scripts.returnPoint = script::ReturnPoint{kCar, 0, 1, 2, 3};
 	auto set = apps::Game::create(image, pointed);

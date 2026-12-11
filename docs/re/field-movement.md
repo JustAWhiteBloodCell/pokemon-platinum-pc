@@ -386,7 +386,8 @@ at (3, 6) of event files 17, 104, 113, 141, 442 and 492: the lift cars, zones 18
 
 The engine keeps record 3 in `sim::FieldState::returnPoint`, read from the save and written back to it. `step.lua`
 follows a warp of zone 0xFFF to the record's warp, and copies the warp taken into the record when the warp arrived
-on leads back. Play puts 283's point there. A record with no warp, or a zone or warp that does not exist, is not
+on leads back. Play puts 283's point there, so in play the TV station's lift rides: the attendant's menu picks a
+floor, its script's 283 makes that floor's door the return point, and the exit leads there (`play_test`). A record with no warp, or a zone or warp that does not exist, is not
 followed. As for every warp, the step out of the door is not modelled (O25).
 
 **Zone 5** is a room no warp of the ROM leads to. It shares its room (grid 123) with zones 416 and 417, whose warps
