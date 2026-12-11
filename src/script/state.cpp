@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 125;
+constexpr std::uint32_t kVersion = 126;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -647,6 +647,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.treePose ? 1 : 0, 1);
 	put(out, s.treePose.value_or(0), 1);
 	put(out, s.screen ? static_cast<std::uint8_t>(*s.screen) : 0, 1);
+	put(out, s.screenVariable, 2);
 	put(out, s.mysteryGiftGiven ? 1 : 0, 1);
 	put(out, s.returnPoint ? 1 : 0, 1);
 	const ReturnPoint point = s.returnPoint.value_or(ReturnPoint{});
@@ -1598,6 +1599,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	} else if (opened != 0) {
 		s.screen = static_cast<Screen>(opened);
 	}
+	s.screenVariable = static_cast<std::uint16_t>(r.get(2));
 	if (const auto given = r.get(1); given > 1) {
 		return fail("the script state has a bad Mystery Gift mark");
 	} else {

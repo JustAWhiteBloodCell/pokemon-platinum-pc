@@ -47,6 +47,7 @@ enum class Command : std::uint16_t {
 	ShowTalkerMessage = 524,
 	SetMapBlockBits = 371,
 	ScreenEffect = 525,
+	PhraseScreen = 782,
 	AtTarget = 651,
 	ClearFlag614 = 614,
 	WaitKey = 48,

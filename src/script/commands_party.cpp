@@ -373,6 +373,22 @@ Commands::Meaning openScreen(Screen screen) {
 	};
 }
 
+// 782 (game-scripts.md, Command 782): a variable. Opens the phrase screen and waits until it is left; the variable
+// gets 0 now, as quitting leaves it, and whoever runs the screen writes 1 there on CONFIRM.
+Result<Flow> onPhraseScreen(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (auto set = setVariable(m.state(), *out, 0); !set) {
+		return std::unexpected(set.error());
+	}
+	m.state().screen = Screen::Phrase;
+	m.state().screenVariable = *out;
+	m.context().until = Until::Screen;
+	return Flow::Yield;
+}
+
 // 437 (game-scripts.md, Command 437): a value picking the records screen, 0-5; waits until the screen is closed.
 Result<Flow> onShowRecords(Machine &m) {
 	auto screen = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -827,6 +843,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::TownMapView, openScreen(Screen::TownMapView));
 	c.set(Command::Overlay121, openScreen(Screen::Overlay121));
 	c.set(Command::CardPick, openScreen(Screen::CardPick));
+	c.set(Command::PhraseScreen, onPhraseScreen);
 	c.set(Command::ShowFrontierRecord, onShowFrontierRecord);
 	c.set(Command::ShowTowerRecord, onShowTowerRecord);
 	c.set(Command::IsMachine, given(Command::IsMachine, isMachineAnswer));
