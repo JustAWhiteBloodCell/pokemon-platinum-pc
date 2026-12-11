@@ -47,7 +47,8 @@ public:
 	SwirlDrawing(Made, render::Renderer &renderer) : renderer_(renderer) {}
 	[[nodiscard]] static rom::Result<std::unique_ptr<SwirlDrawing>> create(render::Renderer &renderer, const fs::Tree &tree,
 																		  cache::Store *store);
-	// The model at the shot's frame through the game's camera, on black, the fade not applied.
+	// The model at the shot's frame through the game's camera, on black. The fade, master brightness toward black,
+	// scales the vertex colors, which the texture is multiplied with.
 	[[nodiscard]] render::Scene scene(const SwirlShot &shot);
 
 private:
@@ -57,7 +58,7 @@ private:
 		bool blend = false;
 	};
 	render::Renderer &renderer_;
-	std::vector<render::Vertex> vertices_;
+	std::vector<render::Vertex> vertices_, faded_;
 	std::vector<std::uint32_t> indices_;
 	std::vector<Part> parts_;
 	std::uint32_t lastGroup_ = 0;

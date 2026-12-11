@@ -5,6 +5,7 @@
 #include <numbers>
 #include <string>
 
+#include "apps/field_menu.h"
 #include "assets/zone_camera.h"
 
 namespace pt::apps {
@@ -36,6 +37,8 @@ constexpr std::int32_t kAspect = 0x1555, kNear = 0x100, kFar = 0x12C0000;
 // The sine table's steps: the angle in 16ths of the table's 65536.
 constexpr std::uint16_t kTableStep = 16;
 constexpr float kOne = 4096;
+// The master brightness's levels: at the last, black.
+constexpr unsigned kFadeSteps = 16;
 
 }  // namespace
 
@@ -104,9 +107,16 @@ render::Scene SwirlDrawing::scene(const SwirlShot &shot) {
 			batches_.push_back({part.first, part.count, {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None}});
 		}
 	}
+	const unsigned dark = fadeLevel(shot.fade);
+	faded_ = vertices_;
+	for (render::Vertex &v : faded_) {
+		for (std::size_t k = 0; k < render::kColorChannels; ++k) {
+			v.color[k] = static_cast<std::uint8_t>(v.color[k] - v.color[k] * dark / kFadeSteps);
+		}
+	}
 	const auto [sin, cos] = swirlSinCos(shot.perspective);
 	const assets::GameCamera camera{kEye, {0, 0, 0}, sin, cos, kAspect, kNear, kFar};
-	return {vertices_, indices_, {batches_, assets::gameView(camera), {0, 0, 0, 1}}, {}};
+	return {faded_, indices_, {batches_, assets::gameView(camera), {0, 0, 0, 1}}, {}};
 }
 
 }  // namespace pt::apps

@@ -18,6 +18,7 @@
 #include "apps/field_menu.h"
 #include "apps/play.h"
 #include "apps/pocket_screen_menu.h"
+#include "apps/swirl_screen.h"
 #include "assets/zone_people.h"
 #include "rom_fixture.h"
 
@@ -629,8 +630,8 @@ void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
-// 527's ride, 573's trip, 473's list of leaders, the screens of 169, 170, 800 and 738 and 726's extra save are served
-// in the frame they are asked (O128, O137, O142, O153, O133); 437's and 712's screens stay for their screens.
+// 527's ride, 573's trip, 473's list of leaders, the screens of 169, 170 and 738 and 726's extra save are served
+// in the frame they are asked (O128, O137, O142, O153, O133); 437's and 712's screens and 800's swirl stay.
 void servedAtOnce() {
 	script::ScriptState scripts;
 	scripts.tramRide = script::TramRide{0, 2, true};
@@ -665,6 +666,37 @@ void servedAtOnce() {
 		(void)apps::serveAtOnce(opened);
 	}
 	PT_CHECK(opened.contexts.empty() && !opened.screen);
+}
+
+// 800's swirl stays open through play's serving and is drawn from its first picture, until the runner ends it and the
+// script goes on, 266 frames after 800 (field-menus.md, The swirl).
+void swirlServed() {
+	constexpr std::uint16_t kSwirl = 800, kEnd = 2, kTableEnd = 0xFD13;
+	const std::vector<std::uint8_t> file{2, 0, 0, 0, kTableEnd & 0xFF, kTableEnd >> 8, kSwirl & 0xFF, kSwirl >> 8, kEnd, 0};
+	const script::Files files = [&file](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		return n == 0 ? rom::Result<rom::Bytes>(rom::Bytes(file)) : std::unexpected(rom::Error{"no such file"});
+	};
+	const script::Commands commands = script::Commands::engine();
+	script::ScriptState s;
+	PT_CHECK(script::start(s, files, {0, 0, 0}).has_value());
+	std::uint32_t frames = 0, shown = 0;
+	PT_CHECK(script::step(s, commands, files).has_value());
+	(void)apps::serveAtOnce(s);
+	while (s.screen == script::Screen::Overlay121 && frames < 2 * apps::kSwirlFrames) {
+		++frames;
+		PT_CHECK(script::step(s, commands, files).has_value());
+		(void)apps::serveAtOnce(s);
+		if (s.screen == script::Screen::Overlay121) {
+			shown += apps::swirlAt(s.screenFrames).shown;
+			PT_CHECK(s.screenFrames == frames);
+		}
+	}
+	PT_CHECK(frames == apps::kSwirlFrames && !s.screen);
+	PT_CHECK(shown == apps::kSwirlFrames - 11);  // from the first picture, 11 frames after 800
+	if (!s.contexts.empty()) {
+		PT_CHECK(script::step(s, commands, files).has_value());
+	}
+	PT_CHECK(s.contexts.empty());
 }
 
 // 811's event bits and 695's marks come from the saved entry with the member's personality; a member not in the save
@@ -2917,6 +2949,7 @@ void playersRom() {
 	triggerRunAndBike(*image, options);
 	warpUnderTrigger(*image, options);
 	servedAtOnce();
+	swirlServed();
 	eventSlots();
 	paddedNumbers();
 	marshStepped();

@@ -84,15 +84,10 @@ void playersRom() {
 		if (folder == nullptr) {
 			continue;
 		}
-		// The fade as master brightness takes each colour toward black by level / 16.
-		const unsigned level = apps::fadeLevel(shot.fade);
 		if (std::FILE *f = std::fopen((std::string(folder) + "/engine_" + std::to_string(elapsed) + ".ppm").c_str(), "wb")) {
 			std::fprintf(f, "P6 %u %u 255\n", drawn->extent.width, drawn->extent.height);
 			for (std::size_t i = 0; i < drawn->rgba.size(); i += 4) {
-				for (std::size_t k = 0; k < 3; ++k) {
-					const auto c = static_cast<unsigned char>(drawn->rgba[i + k] - drawn->rgba[i + k] * level / 16);
-					std::fwrite(&c, 1, 1, f);
-				}
+				std::fwrite(&drawn->rgba[i], 1, 3, f);
 			}
 			std::fclose(f);
 		}

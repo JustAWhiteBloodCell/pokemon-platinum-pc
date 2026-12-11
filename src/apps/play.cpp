@@ -2115,7 +2115,9 @@ bool serveAtOnce(script::ScriptState &scripts) {
 	if (scripts.towerRecord && scripts.towerRecord->a != 0) {
 		scripts.towerRecord.reset();
 	}
-	scripts.screen.reset();
+	if (scripts.screen != script::Screen::Overlay121) {
+		scripts.screen.reset();  // 800's swirl is drawn; the runner ends it
+	}
 	if (const auto sail = std::exchange(scripts.sail, std::nullopt)) {
 		scripts.warpTo = script::WarpTo{sail->zone, sail->x, sail->z, sail->facing};
 	}

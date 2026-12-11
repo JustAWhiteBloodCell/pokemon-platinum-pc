@@ -79,7 +79,9 @@ times as far.
 
 Beside the game's pictures (`menu_swirl.py ROM DIR`, `PT_SWIRL_PICTURES`), the shape, size, zoom and the highlights'
 turn match. Not yet: the dark disk's edge, a soft gradient in the game and hard in the engine, and the vortex smaller
-in the engine early on (O167). Play does not show it yet: it closes 800 at once (O153).
+in the engine early on (O167). In play, `pt_play` draws it on the top screen from `ScriptState::screenFrames`, and
+plays the sound, while the runner holds the script; `play_test` checks the script goes on 266 frames after 800. Not
+checked in a window against the game beside it.
 
 ## Field menu
 

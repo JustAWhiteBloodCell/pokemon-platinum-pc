@@ -69,6 +69,7 @@
 #include "apps/field_menu.h"
 #include "apps/game_audio.h"
 #include "apps/starter_screen.h"
+#include "apps/swirl_screen.h"
 #include "apps/play.h"
 #include "apps/records_screen.h"
 #include "apps/records_screen_frontier.h"
@@ -827,6 +828,7 @@ int main(int argc, char **argv) {
 	std::optional<render::Renderer> renderer;
 	std::unique_ptr<apps::PlayDrawing> drawing;
 	std::unique_ptr<apps::StarterDrawing> starterDrawing;
+	std::unique_ptr<apps::SwirlDrawing> swirlDrawing;  // made at 800's first picture
 	std::optional<apps::StarterScreen> starter;  // from 180 until the pick
 	auto battle = apps::BattlePlay::create(*image, tree);
 	if (!battle) {
@@ -880,6 +882,7 @@ int main(int argc, char **argv) {
 		cutIn->forget();
 		drawing.reset();
 		starterDrawing.reset();
+		swirlDrawing.reset();
 		renderer.reset();
 		auto made = render::Renderer::create(window->device(), settings);
 		if (!made) {
@@ -912,6 +915,21 @@ int main(int argc, char **argv) {
 		}
 		if (starter) {
 			return starterDrawing->scene(*starter, kAspect);
+		}
+		if (g.scripts().screen == script::Screen::Overlay121) {
+			// 800's swirl has the top screen until the runner ends it (field-menus.md, The swirl).
+			const apps::SwirlShot shot = apps::swirlAt(g.scripts().screenFrames);
+			if (!shot.shown) {
+				return render::Scene{};
+			}
+			if (!swirlDrawing) {
+				auto made = apps::SwirlDrawing::create(*renderer, tree, cache);
+				if (!made) {
+					return std::unexpected(made.error());
+				}
+				swirlDrawing = std::move(*made);
+			}
+			return swirlDrawing->scene(shot);
 		}
 		if (trade->screen()) {
 			return trade->scene(*renderer);  // the trade demo has the whole screen (trade.md, In play)
@@ -1142,8 +1160,13 @@ int main(int argc, char **argv) {
 			}
 			const bool tradeShown = traded && *traded;
 			if (cues) {
+				const script::ScriptState &told = (*game)->scripts();
+				const bool swirlSound = told.screen == script::Screen::Overlay121 &&
+										told.screenFrames == apps::kSwirlSoundFrame;
+				static constexpr std::array<std::uint16_t, 1> kSwirl{apps::kSwirlSound};
 				const auto more = tradeShown      ? std::span<const std::uint16_t>(trade->sounds())
 								  : starter       ? std::span<const std::uint16_t>(starter->sounds)
+								  : swirlSound    ? std::span<const std::uint16_t>(kSwirl)
 								  : menuStepped   ? std::span<const std::uint16_t>(menus->sounds())
 								  : battleStepped ? std::span<const std::uint16_t>(battle->sounds())
 								  : shopStepped   ? std::span<const std::uint16_t>(shop->sounds())
