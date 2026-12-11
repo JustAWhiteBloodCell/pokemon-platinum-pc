@@ -877,10 +877,10 @@ the replay above ties each draw to the game's.
 
 ## The Great Marsh's battle
 
-A wild battle met while flag 0x967 is set (a Great Marsh visit, [game-scripts.md](game-scripts.md), Commands
-514 and 795) is the Marsh's: battle type bit 0x20 (`likely`). Its bottom-screen menu is Ball (128, 90), Bait
-(40, 170), Run (128, 175) and Mud (215, 170); the player's Pokémon is not sent out and there are no moves or
-bag.
+A wild battle met while flag 0x967 is set (a Great Marsh visit,
+[script-commands/500-599.md](script-commands/500-599.md), Commands 514 and 795) is the Marsh's: battle type
+bit 0x20 (`likely`). Its bottom-screen menu is Ball (128, 90), Bait (40, 170), Run (128, 175) and Mud (215,
+170); the player's Pokémon is not sent out and there are no moves or bag.
 
 - **Balls.** The visit's count (save section 6 + 0x98) goes to the battle system's + 0x2414 (the battle
   generator - 0x34) as it starts and back as it ends (`likely`: a battle whose second ball caught left 28 of

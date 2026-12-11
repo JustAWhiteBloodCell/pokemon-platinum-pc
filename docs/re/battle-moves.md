@@ -24,7 +24,7 @@ only refused move of:
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
 With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance,
-Toxic Spikes, Beat Up and Dig played, 666 of 921 trainers use no refused move.
+Toxic Spikes, Beat Up, Dig, Brine and Yawn played, 679 of 921 trainers use no refused move.
 
 ## Recoil
 
@@ -579,6 +579,40 @@ reaching underground, 119 of 137; with Earthquake not doubled, 192 of 198; with 
 **Not measured, refused by the engine:** as for Bounce, and a status move at a battler underground. The
 explainer reads Future Sight, Doom Desire, Memento and Helping Hand reaching it too (`likely`), and the AI's
 flag 2 sharing Bounce's rules.
+
+## Brine
+
+**Effect 221** (Brine 362) is a plain hit (accuracy, critical hit, random factor) whose power doubles, 65 to
+130 before every other factor, at a target whose HP is at most half its maximum, the half rounded down: 100 of
+200 and 100 of 201 double, 101 of either does not. `confirmed`: `battle_turns.py`'s brine cases, the player's
+Brine at the wild Starly at 99, 100, 101 and 200 of 200 and 100 and 101 of 201: 18 cases, 102 of 102 turns the
+same. Doubling only below half, 84 of 90; with the half rounded up, 93 of 96; never doubling, 63 of 78.
+
+**The trainer's AI** scores it as a damaging move under flags 0 and 1, its estimate at power 65 whatever the
+target's HP. Flag 2 gives -1 at a target it hurts at half or less (immune or resisting); else, at a target at
+50% of its HP or less (`hpPercent`), +1 and a draw at 128 for another +1. `confirmed`: the brine-ai and
+brine-x cases, the trainer's Brine beside Tackle under flags 0x01, 0x03, 0x04 and 0x07 at a Normal player at
+100, 101, 102 and 200 of 200 and a Water player: 50 cases, 200 of 200 turns the same. With no draw, 74 of 97;
+with the test below 50%, 96 of 111; with no +1, 132 of 140; with no -1, 146 of 149.
+
+## Yawn
+
+**Effect 187** (Yawn 281) makes no draw. It fails at a target with a status or already drowsy; else the
+target's move-effect word takes the count 0x1000, with a pass, and a pass at the end. Each turn's end takes
+0x800 off, after the lasting effects' counts (`guess` on the exact place: the explainer reads it late in the
+per-battler order); at 0 a target with no status falls asleep, one draw for 2 to 5 turns as any sleep. So it
+sleeps at the end of the turn after the move. `confirmed`: `battle_turns.py`'s yawn cases, the player's Yawn
+alone and beside Tackle at the wild Starly, the Starly's at the player, and the trainer's beside Tackle under
+flags 0x01, 0x03 and 0x07: 29 cases, 232 of 232 turns the same. Asleep a turn early, 18 of 47; with no draw
+for its length, 47 of 76.
+
+**The trainer's AI** under flag 0 gives -10 at a target with a status (with it not, 176 of 188), and in the
+explainer's reading at Safeguard or Insomnia and Vital Spirit; flags 1 and 2 add nothing. Switching out clears
+the count (the explainer's reading, `likely`).
+
+**Not measured, refused by the engine:** Yawn at Insomnia, Vital Spirit or Leaf Guard, under Safeguard or in
+an uproar, and the AI's flags past 0, 1, 2 and 7; two battlers falling asleep at one turn's end; a drowsy
+battler in Bounce or Dig.
 
 ## Brick Break
 

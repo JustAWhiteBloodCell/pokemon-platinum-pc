@@ -148,6 +148,8 @@ enum class Effect : std::uint16_t {
 	BrickBreak = 186,  // a hit that ignores Reflect and Light Screen and breaks both at the target's side
 	Payback = 230,    // double power at a target that has acted this turn
 	Assurance = 231,  // double power at a target that has lost HP this turn
+	Brine = 221,      // double power at a target at half its maximum HP or less
+	Yawn = 187,       // the target falls asleep at the end of the next turn
 	BugBite = 224,    // Bug Bite and Pluck: the target's berry eaten; plain damage where no item is held
 	Uproar = 159,     // locked for 3 to 6 turns at a random foe; nobody sleeps meanwhile
 	Chatter = 267,    // plain damage; a Chatot's confusion chance by its recorded cry
@@ -358,6 +360,9 @@ inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
 // The move-effect word's marks between a two-turn move's turns: in the air (Bounce), underground (Dig)
 // (battle-moves.md, Bounce; Dig).
 inline constexpr std::uint32_t kInAir = 0x40, kUnderground = 0x80;
+// The move-effect word's drowsy count from Yawn: set to 2 at the move, 1 off at each turn's end, asleep at 0
+// (battle-moves.md, Yawn).
+inline constexpr std::uint32_t kDrowsy = 0x1800, kDrowsyStart = 0x1000, kDrowsyTurn = 0x0800;
 // What Baton Pass hands on of the condition word and of the move-effect word (battle-moves.md, Baton Pass).
 inline constexpr std::uint32_t kPassedCondition = 0x15100007, kPassedMoveEffects = 0x0FA3843F;
 // Mud Sport's and Water Sport's marks in the move-effect word (battle-moves.md, Mud Sport; Water Sport).
@@ -369,6 +374,7 @@ inline constexpr std::uint16_t kSlapTenths = 20, kTenths = 10;
 inline constexpr std::uint16_t kRevengeTenths = 20;  // battle-moves.md, Revenge and Avalanche
 inline constexpr std::uint16_t kPaybackTenths = 20;  // battle-moves.md, Payback
 inline constexpr std::uint16_t kAssuranceTenths = 20;  // battle-moves.md, Assurance
+inline constexpr std::uint16_t kBrineTenths = 20;      // battle-moves.md, Brine
 // Gust and Twister at a battler in the air (battle-moves.md, Bounce).
 inline constexpr std::uint16_t kAloftTenths = 20;
 inline constexpr std::uint16_t kHelpedTenths = 15;   // battle-moves.md, Helping Hand

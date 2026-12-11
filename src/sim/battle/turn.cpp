@@ -100,7 +100,8 @@ Result<void> playable(const Battler &b, const Data &data) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
 	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kWaterSport | kAquaRing |
-	                       kRooted | kMinimized | kCharged | kSeeded | kSeeder | kInAir | kUnderground)) != 0) {
+	                       kRooted | kMinimized | kCharged | kSeeded | kSeeder | kInAir | kUnderground |
+	                       kDrowsy)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
 	}
 	if ((b.counters & ~(kRiseTurns | kMimicked)) != 0) {
@@ -258,6 +259,29 @@ Result<void> uproarStep(BattleState &state, const Turn &turn) {
 				std::format("battle: battler {}'s uproar without a hit this turn is not measured", b));
 		}
 		x.condition -= kUproarTurn;
+	}
+	return {};
+}
+
+// Yawn's drowsy count at the turn's end (battle-moves.md, Yawn): 1 off; at 0 a battler with no status falls
+// asleep, one draw for its turns, 2 to 5. Two falling asleep at one end, or one in Bounce or Dig, are refused.
+Result<void> drowsyStep(BattleState &state, const Data &data) {
+	int asleep = 0;
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		Battler &x = state.battlers[b];
+		if ((x.moveEffects & kDrowsy) == 0 || x.hp == 0) {
+			continue;
+		}
+		x.moveEffects -= kDrowsyTurn;
+		if ((x.moveEffects & kDrowsy) != 0 || x.status != 0) {
+			continue;
+		}
+		if (++asleep > 1 || airborne(x, data) || underground(x, data) ||
+		    std::ranges::any_of(state.battlers, [](const Battler &y) { return (y.condition & kUproarTurns) != 0; })) {
+			return fail(std::format("battle: battler {} falling asleep from Yawn beside another, in an uproar or in "
+			                        "Bounce or Dig is not measured", b));
+		}
+		x.status = state.rng.next() % kLengthSpan + kSleepShortest;
 	}
 	return {};
 }
@@ -431,7 +455,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			x.moveEffects &= ~kMagnetRisen;
 		}
 	}
-	return {};
+	return drowsyStep(state, data);  // `guess`: after Magnet Rise; the explainer reads it late in the order
 }
 
 // The moves of a turn (battle.md, Turn order; battle-doubles.md, Double battles: a whole turn): the order by

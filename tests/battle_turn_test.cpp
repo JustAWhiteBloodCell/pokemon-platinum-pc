@@ -188,6 +188,31 @@ void turns() {
 	PT_CHECK(step(dig, {}, d).has_value());
 	PT_CHECK((dig.battlers[0].moveEffects & kUnderground) == 0 && !underground(dig.battlers[0], d));
 	PT_CHECK(dig.battlers[0].pp[0] == 9);
+	// Brine (battle-moves.md, Brine): the same draws take more from a target at half its maximum HP.
+	const auto brineLoss = [&](std::uint16_t hp) {
+		BattleState brine = wild(5);
+		brine.battlers[0].moves = {362, 0, 0, 0};
+		brine.battlers[0].pp = {10, 0, 0, 0};
+		brine.battlers[1].moves = {33, 0, 0, 0};
+		brine.battlers[1].pp = {35, 0, 0, 0};
+		brine.battlers[1].maxHp = 400;
+		brine.battlers[1].hp = hp;
+		PT_CHECK(step(brine, {}, d).has_value());
+		return hp - brine.battlers[1].hp;
+	};
+	PT_CHECK(brineLoss(200) > brineLoss(201));
+	// Yawn (battle-moves.md, Yawn): drowsy at the move, a turn off at its end, asleep at the next end.
+	BattleState yawn = wild(3);
+	yawn.battlers[0].moves = {281, 0, 0, 0};
+	yawn.battlers[0].pp = {10, 0, 0, 0};
+	yawn.battlers[1].moves = {33, 0, 0, 0};
+	yawn.battlers[1].pp = {35, 0, 0, 0};
+	yawn.battlers[1].hp = yawn.battlers[1].maxHp = 200;
+	PT_CHECK(step(yawn, {}, d).has_value());
+	PT_CHECK((yawn.battlers[1].moveEffects & kDrowsy) == kDrowsyTurn && yawn.battlers[1].status == 0);
+	PT_CHECK(step(yawn, {}, d).has_value());
+	PT_CHECK((yawn.battlers[1].moveEffects & kDrowsy) == 0 &&
+	         (yawn.battlers[1].status & kSleepTurns) >= kSleepShortest);
 	// Beat Up (battle-moves.md, Beat Up): a strike for the user and for each member behind it standing
 	// with no status; a member with a status strikes only as the user.
 	Data beatData = d;

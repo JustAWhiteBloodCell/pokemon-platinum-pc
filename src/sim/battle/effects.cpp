@@ -1089,6 +1089,13 @@ Result<std::uint16_t> paybackPower(const Context &c, const Move &m, std::uint8_t
 	return static_cast<std::uint16_t>(acted ? m.power * kPaybackTenths / kTenths : m.power);
 }
 
+// Brine's power: doubled at a target at half its maximum HP or less (battle-moves.md, Brine).
+Result<std::uint16_t> brinePower(const Context &c, const Move &m, std::uint8_t target) {
+	const Battler &b = c.state.battlers[target];
+	const bool low = b.hp <= b.maxHp / 2;
+	return static_cast<std::uint16_t>(low ? m.power * kBrineTenths / kTenths : m.power);
+}
+
 // Assurance's power: doubled at a target that has lost HP this turn. In a single battle the target's HP can
 // only fall before it, by its own action, so HP below the turn's opening is that loss (battle-moves.md,
 // Assurance).
@@ -1135,13 +1142,14 @@ Result<std::uint16_t> friendshipPower(const Context &c, const Move &m, std::uint
 
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 13> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 14> kPowerHooks{{
 	{Effect::Gust, aloftPower},
 	{Effect::Twister, aloftPower},
 	{Effect::Earthquake, undergroundPower},
 	{Effect::FuryCutter, furyPower},
 	{Effect::Payback, paybackPower},
 	{Effect::Assurance, assurancePower},
+	{Effect::Brine, brinePower},
 	{Effect::Return, friendshipPower},
 	{Effect::Frustration, friendshipPower},
 	{Effect::Flail, flailPower},
@@ -1773,6 +1781,29 @@ Result<void> playForesight(Context &c) {
 	pass(c.state);
 	c.turn.actions.push_back(a);
 	pass(c.state);
+	return {};
+}
+
+// Yawn (battle-moves.md, Yawn): no draw; it fails at a target with a status or already drowsy, else the target
+// is drowsy, with a pass, and falls asleep at the end of the next turn. A pass at the end. Insomnia, Vital Spirit,
+// Leaf Guard, Safeguard and an uproar are refused.
+Result<void> playYawn(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	constexpr std::array kWakeful{Ability::Insomnia, Ability::VitalSpirit, Ability::LeafGuard};
+	if (std::ranges::contains(kWakeful, static_cast<Ability>(foe.ability)) || s.safeguard[target % kSides] != 0 ||
+	    std::ranges::any_of(s.battlers, [](const Battler &x) { return (x.condition & kUproarTurns) != 0; })) {
+		return fail("battle: Yawn at Insomnia, Vital Spirit, Leaf Guard, Safeguard or in an uproar is not measured");
+	}
+	Action a = actionOf(c, target);
+	a.hit = foe.status == 0 && (foe.moveEffects & kDrowsy) == 0;
+	if (a.hit) {
+		foe.moveEffects |= kDrowsyStart;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
 	return {};
 }
 
@@ -3152,6 +3183,7 @@ const Family kRoarFamily{.handler = playRoar, .chosen = true, .aimed = true};
 const Family kBatonFamily{.handler = playBatonPass, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
+const Family kYawnFamily{.handler = playYawn, .chosen = true};
 const Family kHazeFamily{.handler = playHaze, .field = true};
 const Family kForeseeFamily{.handler = playFutureSight, .chosen = true};
 const Family kImprisonFamily{.handler = playImprison, .user = true};
@@ -3168,7 +3200,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 154> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 156> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3252,6 +3284,7 @@ const std::array<std::pair<Effect, const Family *>, 154> kFamilies{{
 	{Effect::WillOWisp, &kStatusFamily},
 	{Effect::Foresight, &kForesightFamily},
 	{Effect::MeanLook, &kMeanLookFamily},
+	{Effect::Yawn, &kYawnFamily},
 	{Effect::Haze, &kHazeFamily},
 	{Effect::FutureSight, &kForeseeFamily},
 	{Effect::GyroBall, &kDamageFamily},
@@ -3268,6 +3301,7 @@ const std::array<std::pair<Effect, const Family *>, 154> kFamilies{{
 	{Effect::BrickBreak, &kDamageFamily},
 	{Effect::UTurn, &kUTurnFamily},
 	{Effect::Assurance, &kDamageFamily},
+	{Effect::Brine, &kDamageFamily},  // battle-moves.md, Brine
 	{Effect::BugBite, &kDamageFamily},  // battle-moves.md, Bug Bite and Pluck
 	{Effect::KnockOff, &kDamageFamily},  // battle-moves.md, Knock Off
 	{Effect::Chatter, &kChatterFamily},

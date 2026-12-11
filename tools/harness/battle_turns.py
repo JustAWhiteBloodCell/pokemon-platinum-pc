@@ -269,6 +269,44 @@ CASES.update({
 	                           {**player_move(TOXIC_SPIKES, 20), **CONFUSED_LEAD}, switch="enemy",
 	                           reserves=((396, (33,)),)) for k in range(8)},
 })
+# Brine (362, effect 221): the player's at the wild Starly (Tackle only) at HP about half its maximum, even and
+# odd maxima; the trainer's beside Tackle at the player at about half, under flags 0x01 and 0x03.
+BRINE = 362
+CASES.update({
+	**{f"brine-{hp}of{mx}-{k}": Case(WILD, (0x72000000 + 0x4D5E6F7 * k + hp * 0x10000 + mx) & 0xFFFFFFFF, None, 3,
+	                                 {**player_move(BRINE, 10), (1, HP): u16(hp), (1, MAX_HP): u16(mx),
+	                                  (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])})
+	   for hp, mx in ((100, 200), (101, 200), (99, 200), (100, 201), (101, 201), (200, 200)) for k in range(3)},
+	**{f"brine-ai{flags}-{hp}-{k}": Case(TRAINER, (0x72800000 + 0x4D5E6F7 * k + flags * 0x100000 + hp)
+	                                     & 0xFFFFFFFF, None, 4,
+	                                     {**LONG, (0, HP): u16(hp), (0, TYPES): bytes([0, 0]),
+	                                      (1, 0x0C): u16(33) + u16(BRINE), (1, 0x2C): bytes([30, 10])}, flags=flags)
+	   for flags in (0x01, 0x03) for hp in (100, 200) for k in range(3)},
+	**{f"brine-x{flags}-{hp}{'w' if water else ''}-{k}": Case(TRAINER, (0x72C00000 + 0x4D5E6F7 * k + flags * 0x100000
+	                                                          + hp * 2 + water) & 0xFFFFFFFF, None, 4,
+	                                     {**LONG, (1, 0x0C): u16(33) + u16(BRINE), (1, 0x2C): bytes([30, 10]),
+	                                      (0, HP): u16(hp), (0, TYPES): bytes([11, 11] if water else [0, 0])},
+	                                     flags=flags)
+	   for flags in (0x04, 0x07) for hp, water in ((100, 0), (101, 0), (102, 0), (200, 0), (100, 1))
+	   for k in range(4)},
+})
+# Yawn (281, effect 187): the player's alone and beside Tackle at the wild Starly (Tackle); the Starly's beside
+# Tackle at the player's Tackle; the trainer's beside Tackle under flags 0x01, 0x03 and 0x07.
+YAWN = 281
+CASES.update({
+	**{f"yawn-{name}{k}": Case(WILD, (0x73000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 8,
+	                           {**LONG, **extra})
+	   for i, (name, extra) in enumerate((
+	       ("player", {**player_move(YAWN, 10), (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])}),
+	       ("mix", {(0, 0x0C): u16(YAWN) + u16(33), (0, 0x2C): bytes([10, 35]),
+	                (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])}),
+	       ("wild", {(1, 0x0C): u16(YAWN) + u16(33), (1, 0x2C): bytes([10, 35])})))
+	   for k in range(5)},
+	**{f"yawn-ai{flags}-{k}": Case(TRAINER, (0x73800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                               None, 8, {**LONG, (1, 0x0C): u16(33) + u16(YAWN), (1, 0x2C): bytes([30, 10])},
+	                               flags=flags)
+	   for flags in (0x01, 0x03, 0x07) for k in range(5)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

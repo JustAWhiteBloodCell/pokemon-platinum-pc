@@ -567,6 +567,10 @@ constexpr std::uint8_t kPressOdds = 80;
 constexpr std::uint8_t kSimpleLimit = kNeutralStage + 3;
 // Flag 2's change to a drain move the target resists (battle.md, Absorb).
 constexpr int kResistedDrain = -3;
+// Flag 2's Brine (battle-moves.md, Brine): -1 at a target it does not hurt fully; at a target's HP share at most
+// this, +1 and a draw for another +1.
+constexpr std::uint32_t kBrineLowHp = 50;
+constexpr int kBrineChange = 1;
 
 // The chance steps' thresholds (battle.md, Flag 2; Flag 3; Flag 5; Flag 7; Flag 10): a step passes when the draw's low
 // byte is at least it.
@@ -695,9 +699,10 @@ constexpr std::uint32_t kRingFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Set
 // Gravity is measured under flags 0, 1 and 7: flag 2 draws for it (battle-moves.md, Gravity).
 constexpr std::uint32_t kGravityFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
-// Magnitude is measured under flags 0, 1, 2 and 7 (battle-moves.md, Magnitude).
+// Magnitude and Yawn are measured under flags 0, 1, 2 and 7 (battle-moves.md, Magnitude; Yawn).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 21> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 22> kMeasuredFlags{{
+	{Effect::Yawn, kMagnitudeFlags},  // battle-moves.md, Yawn
 	{Effect::MudSport, kSportFlags},
 	{Effect::WaterSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
@@ -726,14 +731,15 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 21> kMeasuredFlags{{
 }};
 // The status moves flag 0 may read Safeguard for, not measured at a side under it (battle-moves.md,
 // Safeguard).
-constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic};
+constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic,
+                                      Effect::Yawn};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
 constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
                                      Effect::Bide, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
                                      Effect::Foresight, Effect::MeanLook, Effect::Haze, Effect::Imprison,
                                      Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
                                      Effect::MudSport, Effect::WaterSport, Effect::AquaRing, Effect::FollowMe,
-                                     Effect::Ingrain,
+                                     Effect::Ingrain, Effect::Yawn,
                                      Effect::Metronome, Effect::Reflect, Effect::LightScreen,
                                      Effect::MorningSun, Effect::Recover, Effect::Roost, Effect::Refresh,
                                      Effect::Rest,
@@ -857,7 +863,7 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (e == Effect::LowerSpeedChance && expert) {
 		return fail("battle: trainer AI flag 2 with a speed-drop chance (effect 70) is not measured");
 	}
-	if ((e == Effect::PutToSleep || e == Effect::Paralyse) &&
+	if ((e == Effect::PutToSleep || e == Effect::Paralyse || e == Effect::Yawn) &&
 	    (std::ranges::any_of(kStatusBlocks, [&](Ability a) { return target.ability == a; }) ||
 	     (e == Effect::Paralyse && (effectFlags(m.type, target.types, data.types) & noneFlag) != 0))) {
 		return fail(std::format("battle: the trainer AI with effect {} on ability {} or an immune type is not measured",
@@ -1240,7 +1246,8 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	} else if ((m.effect == Effect::Confuse || m.effect == Effect::Swagger) && c.targetGuarded) {
 		c.score[s] += score::kUseless;  // battle-moves.md, Safeguard
 	}
-	if ((m.effect == Effect::PutToSleep || m.effect == Effect::Paralyse) && target.status != 0) {
+	if ((m.effect == Effect::PutToSleep || m.effect == Effect::Paralyse || m.effect == Effect::Yawn) &&
+	    target.status != 0) {
 		c.score[s] += score::kUseless;
 	}
 	// A damaging move the chart gives no effect against the target (battle.md, The enemy's choice: flag 0).
@@ -1310,6 +1317,14 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::Drain && moveScore(m, target, c.data) <= kHalfScore) {
 		c.chance(s, kFlag2Odds, kResistedDrain);
+	}
+	if (m.effect == Effect::Brine) {
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] -= kBrineChange;
+		} else if (theirs <= kBrineLowHp) {
+			c.score[s] += kBrineChange;
+			c.chance(s, kHalfOdds, kBrineChange);
+		}
 	}
 	// The Sports: +1 at a target of the type they weaken, else -1, and -1 under half HP (battle-moves.md, Mud
 	// Sport; Water Sport).
