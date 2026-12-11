@@ -509,6 +509,12 @@ Result<Flow> onGiveDex(Machine &m) {
 	return Flow::Continue;
 }
 
+// 556 (game-scripts.md, Command 556): the Pokédex's gender page given, a byte of save section 7; goes on at once.
+Result<Flow> onGiveDexGenders(Machine &m) {
+	m.state().dexGenders = true;
+	return Flow::Continue;
+}
+
 Result<Flow> onGiveShoes(Machine &m) {
 	m.state().runningShoes = true;
 	return Flow::Continue;
@@ -897,6 +903,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::HatchedCount, given(Command::HatchedCount, hatchedCountAnswer));
 	c.set(Command::AnyVirus, given(Command::AnyVirus, anyVirusAnswer));
 	c.set(Command::GiveDex, onGiveDex);
+	c.set(Command::GiveDexGenders, onGiveDexGenders);
 	c.set(Command::ReadDex, given(Command::ReadDex, readDexAnswer));
 	c.set(Command::GiveShoes, onGiveShoes);
 	c.set(Command::ReadShoes, given(Command::ReadShoes, readShoesAnswer));

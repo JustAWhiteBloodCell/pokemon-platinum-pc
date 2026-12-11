@@ -1064,6 +1064,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	s.party = {m};
 	s.pockets[2] = {{1, 2}};  // two Master Balls
 	s.dexGiven = 1;  // the Pokédex, in the national order, carried through (O78)
+	s.dexGenders = 1;  // and its gender page (556)
 	s.dexNational = 1;
 	s.profileMark = true;
 	s.options = 0x0402;  // fast text, frame 1
@@ -1093,6 +1094,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(!(*apps::Game::create(image, options))->saveBytes());  // a new game: nothing to save into
 	PT_CHECK(apps::startFromSave(*save, options).has_value());
 	PT_CHECK(options.scripts.dexGiven && options.scripts.section7Mark == 1 && options.scripts.profileMark);
+	PT_CHECK(options.scripts.dexGenders);
 	PT_CHECK(options.scripts.options == 0x0402);
 	PT_CHECK(options.scripts.score == 40 && options.scripts.records[5] == 7 && options.scripts.records[0x50] == 9);
 	PT_CHECK(options.scripts.accessories[3] == 2 && options.scripts.backdrops[4] == 0 && options.scripts.backdrops[0] == 0x12);
@@ -1136,6 +1138,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(back && back->factoryBits == 0xFE && back->hallBits == 0xFE && back->castleBits == 0xFE);
 	PT_CHECK(back && back->frontier[0x4B] == 1);
 	PT_CHECK(back && back->dexGiven == 1 && back->dexNational == 1 && back->profileMark && back->options == 0x0402);
+	PT_CHECK(back && back->dexGenders == 1);
 	if (back) {
 		auto kept = formats::readRecords(back->records);
 		PT_CHECK(kept && (*kept)[script::kScoreRecord] == 41 && (*kept)[5] == 8 && (*kept)[0x50] == 9);

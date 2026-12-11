@@ -231,6 +231,7 @@ void writes() {
 	formats::setDexBit(s->dexSeen, 513);  // past the bits: nothing
 	formats::setDexBit(s->dexSeen, 0);
 	s->dexGiven = 1;
+	s->dexGenders = 1;
 	s->dexNational = 5;
 	s->profileMark = true;
 	s->options = 0x4ED2;
@@ -262,6 +263,7 @@ void writes() {
 	PT_CHECK(r->registeredItem == kBicycle);
 	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1288) == 4 && rom::le32(rom::Bytes(*out), 0x128C) == 6);
 	PT_CHECK(r->dexGiven == 1 && r->dexNational == 5 && r->profileMark && (rom::Bytes(*out)[0x1643] == 5));
+	PT_CHECK(r->dexGenders == 1 && rom::Bytes(*out)[0x1640] == 1);
 	PT_CHECK(r->options == 0x4ED2 && r->repel == 150 && rom::Bytes(*out)[0x8073] == 150);
 	PT_CHECK(r->records == s->records && r->accessories == s->accessories && r->backdrops == s->backdrops);
 	PT_CHECK(r->store[3] == 21 && r->sealCounts[79] == 99 && r->battlePoints == 9999 && r->capsules[0] != 44);

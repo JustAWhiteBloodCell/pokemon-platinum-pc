@@ -2268,6 +2268,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.dexCaught = save.dexCaught;
 	options.dexSeen = save.dexSeen;
 	options.scripts.dexGiven = save.dexGiven != 0;
+	options.scripts.dexGenders = save.dexGenders != 0;
 	options.scripts.section7Mark = save.dexNational;
 	options.scripts.profileMark = save.profileMark;
 	// A new game has no records section yet: every record is 0 (trainer-card.md, Records).

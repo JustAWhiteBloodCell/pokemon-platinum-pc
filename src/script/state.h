@@ -1025,6 +1025,9 @@ struct ScriptState {
 	// O80).
 	bool runningShoes = false;
 	bool dexGiven = false;
+	// The Pokédex's gender page given, save section 7 + 0x318, which 556 sets (game-scripts.md, Command 556); play
+	// loads and saves it.
+	bool dexGenders = false;
 	// The options word (block 0 + 0x64, options.md); the options screen changes it, play loads and saves it.
 	std::uint16_t options = kNewGameOptions;
 	// The last volume 643 asked for, until whoever plays sounds takes it (O80).

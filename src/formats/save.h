@@ -178,6 +178,7 @@ struct Save {
 	// The Pokédex section's bytes + 0x31A (given) and + 0x31B (the national order), and bit 0x02 of the profile's
 	// byte + 0x1D (pokedex.md, The save).
 	std::uint8_t dexGiven = 0, dexNational = 0;
+	std::uint8_t dexGenders = 0;  // section 7 + 0x318 (block 0 + 0x1640): the gender page, which 556 gives
 	bool profileMark = false;
 	std::uint8_t region = 0;  // the profile's byte + 0x19 (trainer-card.md)
 	std::uint16_t options = 0;  // section 1's options word, block 0 + 0x64 (options.md)

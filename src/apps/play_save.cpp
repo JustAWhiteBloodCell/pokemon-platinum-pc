@@ -272,6 +272,7 @@ formats::Save Game::liveSave() const {
 	s.dexCaught = wild_.dexCaught;
 	s.dexSeen = wild_.dexSeen;
 	s.dexGiven = scripts_.dexGiven ? 1 : 0;
+	s.dexGenders = scripts_.dexGenders ? 1 : 0;
 	s.dexNational = scripts_.section7Mark;
 	s.options = scripts_.options;
 	s.playHours = wild_.playTime.hours;
@@ -314,6 +315,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.dexCaught = wild_.dexCaught;
 	s.dexSeen = wild_.dexSeen;
 	s.dexGiven = scripts_.dexGiven ? 1 : 0;
+	s.dexGenders = scripts_.dexGenders ? 1 : 0;
 	s.dexNational = scripts_.section7Mark;
 	s.profileMark = scripts_.profileMark;
 	std::array<std::uint32_t, formats::recordCount> records = scripts_.records;

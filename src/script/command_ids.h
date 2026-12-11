@@ -29,6 +29,7 @@ enum class Command : std::uint16_t {
 	ShowMessageAtOnce = 43,
 	ShowMessage = 44,
 	ShowMessageBy = 45,
+	GiveDexGenders = 556,
 	ShowOtherGlyphs = 621,
 	HallSpeciesCount = 805,
 	TransferFull = 596,
