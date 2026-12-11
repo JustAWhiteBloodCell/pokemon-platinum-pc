@@ -25,7 +25,7 @@ gives them to the party, uses medicine, repels and the Escape Rope, and throws t
 |---|---|---|
 | ✅ | Overworld | Walking, running, the Bicycle, warps, doors and lifts with the game's timings; reflections and outlines ([view](docs/design/overworld-view.md), [play](docs/design/play.md), [bike](docs/re/field-movement.md), [reflection](docs/design/field-moves.md)) |
 | 🟡 | People and scripts | 3,400 of 4,079 scripts run to their end; zones' level scripts run when the game runs them ([game-scripts](docs/re/game-scripts.md), [level scripts](docs/re/field-movement.md#level-scripts)) |
-| 🟡 | Battles | Singles match the game turn by turn, with 323 of 470 moves, catching, items and berries; doubles and multis play ([battle](docs/re/battle.md)) |
+| 🟡 | Battles | 567 of 921 trainers use only moves the engine plays; singles match the game turn by turn; doubles and multis play ([battle](docs/re/battle.md)) |
 | 🟡 | Trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | The field menu, party, bag, marts, records screens, save, starter and nickname screens draw from the ROM ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |

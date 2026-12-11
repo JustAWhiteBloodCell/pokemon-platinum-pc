@@ -19,9 +19,11 @@ only refused move of:
 | U-turn 369 | 228 | 21 | 21 | 3 |
 | Poison Fang 305 | 202 | 24 | 20 | 11 |
 | Roost 355 | 214 | 21 | 19 | 7 |
-| Vital Throw 233 | 78 | 19 | 18 | 14 |
+| Vital Throw 233 (played since) | 78 | 19 | 18 | 14 |
 | Assurance 372 | 231 | 18 | 17 | 7 |
 | Fire Fang 424 | 273 | 18 | 17 | 1 |
+
+With Vital Throw played, 567 of 921 trainers use no refused move.
 
 ## Recoil
 
@@ -447,6 +449,18 @@ cases, 12 cases, 72 of 72 turns the same. The trainer's AI scores it as a damagi
 
 **Not measured, refused by the engine:** the trainer's AI with effect 17 under other flags; a semi-invulnerable
 target. Swift in a double battle aims at both foes (battle-doubles.md, Double battles: spread moves).
+
+## Vital Throw
+
+**Effect 78** (Vital Throw; accuracy 0, priority -1 in the move data) is a hit with no accuracy draw, as
+Swift: the critical-hit and random-factor draws, then the after-move draws, and it moves after the other
+battler as its priority says. `confirmed`: `battle_turns.py`'s vital cases, Vital Throw beside Tackle for the
+trainer's lead, forced or chosen by its AI under flags 0x01 and 0x03, both sides at 200 HP: 12 cases, 60 of 60
+turns the same, 42 Vital Throws, every one a hit. With the accuracy draw of other moves, 2 of 14 turns the
+same. The AI scores it as a damaging move, measured under flags 0 and 1.
+
+**Not measured:** a double battle, where the engine plays it as Swift's single target; flags 5 and 7, which it
+plays as for Swift; flags 2 and 3, which it refuses.
 
 ## Stat drops by chance
 

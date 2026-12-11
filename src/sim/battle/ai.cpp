@@ -652,7 +652,8 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,       Effect::LockOn,    Effect::Teleport,
                                      Effect::RecoilThird, Effect::LowerOwnDefences, Effect::DoubleHit, Effect::Foresight,
                                      Effect::MeanLook,    Effect::Haze,             Effect::CrashOnMiss, Effect::Pursuit,
-                                     Effect::FutureSight, Effect::Imprison,         Effect::MagnetRise, Effect::GyroBall};
+                                     Effect::FutureSight, Effect::Imprison,         Effect::MagnetRise, Effect::GyroBall,
+                                     Effect::VitalThrow};
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out; Minimize; Wake-Up Slap; Reflect and Light
 // Screen; Morning Sun; Feint).

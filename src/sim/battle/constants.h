@@ -23,6 +23,7 @@ enum class Effect : std::uint16_t {
 	RaiseSpAttack = 13,
 	RaiseEvasion = 16,
 	NeverMiss = 17,  // Swift
+	VitalThrow = 78,  // a hit that never misses, at its move's priority of -1
 	LowerAttack = 18,
 	LowerDefence = 19,
 	LowerSpeed = 20,

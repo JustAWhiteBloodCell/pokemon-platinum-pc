@@ -758,7 +758,7 @@ std::unexpected<Error> untouchable(const Context &c, std::uint8_t target) {
 // The damaging effects with no chance after the hit.
 constexpr std::array kNoChance{Effect::PlainDamage, Effect::PriorityDamage,   Effect::NeverMiss, Effect::Drain,
                                Effect::Recoil,      Effect::RecoilThird,      Effect::LowerOwnDefences,
-                               Effect::Pursuit,     Effect::GyroBall};
+                               Effect::Pursuit,     Effect::GyroBall,   Effect::VitalThrow};
 
 bool hasChance(Effect e) {
 	return std::ranges::find(kNoChance, e) == kNoChance.end();
@@ -1114,8 +1114,8 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	}
 	// Spit Up has no random factor and so no draw for it (battle-moves.md, Stockpile, Spit Up and Swallow).
 	const std::uint8_t random = m.effect == Effect::SpitUp ? kRandomTop : randomFactor(s);
-	if (m.effect == Effect::NeverMiss) {
-		a.hit = !shielded(c, target, m);  // no accuracy draw (battle-moves.md, Swift)
+	if (m.effect == Effect::NeverMiss || m.effect == Effect::VitalThrow) {
+		a.hit = !shielded(c, target, m);  // no accuracy draw (battle-moves.md, Swift; Vital Throw)
 	} else {
 		auto hit = aimHits(c, target, m);
 		if (!hit) {
@@ -2802,10 +2802,11 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 139> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 140> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
+	{Effect::VitalThrow, &kDamageFamily},
 	{Effect::Drain, &kDamageFamily},
 	{Effect::Recoil, &kDamageFamily},
 	{Effect::RecoilThird, &kDamageFamily},

@@ -594,6 +594,7 @@ CASES.update({
 ROAR, WHIRLWIND = 46, 18
 STEALTH_ROCK = 446
 BATON_PASS = 226
+VITAL_THROW = 233
 WITHDRAW = 110
 FOCUSED = 0x100000   # the condition word's Focus Energy bit (battle-moves.md, Focus Energy)
 PHAZED = ((16, (33,)), (19, (33,)))
@@ -657,6 +658,15 @@ CASES.update({
 		player_hp=(200, 200), mine=((387, (33,)), (390, (33,))), flags=flags)
 	   for i, (name, extra) in enumerate((("", {}), ("-raised", {(0, 0x19): bytes([9])})))
 	   for flags in (0x04, 0x07) for k in range(4)},
+	# Vital Throw beside Tackle for the trainer's lead, forced or chosen by its AI under flags 0x01 and
+	# 0x03, both sides at 200 HP: the refused moves by use (battle-moves.md).
+	**{f"vital-{name}{k}": Case(TRAINER, (0x3F000000 + 0x4D5E6F7 * k + i * 0x1000000) & 0xFFFFFFFF, forced, 5,
+	                            {(1, 0x0C): u16(VITAL_THROW), (1, 0x0E): u16(33), (1, 0x2C): bytes([10]),
+	                             (1, 0x2D): bytes([35]), (1, HP): u16(200), (1, MAX_HP): u16(200)},
+	                            player_hp=(200, 200), flags=flags)
+	   for i, (name, forced, flags) in enumerate((("forced", 0, 0), ("ai1-", None, 0x01),
+	                                              ("ai3-", None, 0x03)))
+	   for k in range(4)},
 	# The player's Baton Pass in its slot 0 to its second member, a Chimchar with Tackle, against the
 	# trainer's lead at 200 HP: plain, with Attack +2 and Defence -2, and confused for 7 turns with Focus
 	# Energy.
