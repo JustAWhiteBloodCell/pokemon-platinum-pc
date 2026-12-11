@@ -830,6 +830,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::Waterfall, mount(Command::Waterfall, MountKind::Waterfall, kWaterfallFrames));
 	c.set(Command::ResetGym, onResetGym);
 	c.set(Command::ResetLift, onZeroMapBlock);
+	c.set(Command::SetMapKindTen, onZeroMapBlock);  // kind 10 holds no state the engine keeps
 	c.set(Command::TurnGym, onTurnGym);
 	c.set(Command::Flash, onClearWeather);
 	c.set(Command::Defog, onClearWeather);

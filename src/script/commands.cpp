@@ -268,7 +268,8 @@ Result<Flow> onClearFlag614(Machine &m) {
 	return Flow::Continue;
 }
 
-// 505 (game-scripts.md, Command 505): its value is read and nothing is done.
+// 505 (game-scripts.md, Command 505): its value is read and nothing is done. 335 (Command 335) has no operands and
+// does nothing.
 Result<Flow> onNothing505(Machine &m) {
 	auto got = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!got) {
@@ -557,6 +558,7 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::AtTarget, onAtTarget);
 	c.set(Command::ClearFlag614, onClearFlag614);
 	c.set(Command::Nothing505, onNothing505);
+	c.set(Command::Nothing335, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 	c.set(Command::TimeOfDay, onTimeOfDay);
 	c.set(Command::Weekday, given(Command::Weekday, weekdayAnswer));
 	c.set(Command::Hour, given(Command::Hour, hourAnswer));

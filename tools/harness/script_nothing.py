@@ -1,9 +1,10 @@
-"""Command 505, which changes nothing (game-scripts.md, Command 505), from the house state of script_commands.py: as
+"""Commands 505 and 335, which change nothing (game-scripts.md, Commands 505 and 335), from the house state of script_commands.py: as
 the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `40 0x8004 0x77`, `505 v` and a cry of 0x8004. Checked,
 each from a fresh load, as the cry comes:
 - with v 0, 0x1234 and 0x8004 (a variable) the cry's argument is 0x77, and nothing of the saved flags and variables
   (block 0 + 0x240, 0x16C bytes, and the variables before them) changes;
-- the cry comes in 505's frame.
+- the cry comes in 505's frame;
+- `335` (no operands) the same: 0x77, nothing changed, in its frame.
 About 1 min. usage: run.sh script_nothing.py ROM
 """
 import sys
@@ -17,7 +18,7 @@ from script_commands import words  # noqa: E402
 SAVED = sc.BLOCK, 0x240 + 0x16C
 
 
-def ran(nds: Nds, v: int) -> tuple:
+def ran(nds: Nds, v: int | None, command: int = 505) -> tuple:
     """The cry's argument after `505 v`, whether the saved flags and variables are as before, and the frames from
     505 to the cry."""
     nds.load(str(sc.HOUSE))
@@ -26,7 +27,8 @@ def ran(nds: Nds, v: int) -> tuple:
 
     def on73(addr, size):
         saved.append(nds.read(*SAVED))
-        patch = words(40, 0x8004, 0x77) + words(505, v) + words(76, 0x8004, 0, 2)
+        asked = words(command, v) if v is not None else words(command)
+        patch = words(40, 0x8004, 0x77) + asked + words(76, 0x8004, 0, 2)
         nds.write(nds.u32(nds.register("r0") + 8) + 2, patch)
 
     def cried(addr, size):
@@ -34,7 +36,7 @@ def ran(nds: Nds, v: int) -> tuple:
         if len(saved) == 1:
             saved.append(nds.read(*SAVED))
 
-    hooks = {sc.handler(nds, 73): on73, sc.handler(nds, 505): lambda a, n: log.append(("505", frame[0], 0)),
+    hooks = {sc.handler(nds, 73): on73, sc.handler(nds, command): lambda a, n: log.append(("505", frame[0], 0)),
              sc.CRY: cried}
     for a, f in hooks.items():
         nds.hook("exec", a, f)
@@ -60,7 +62,10 @@ def main() -> int:
     got = [ran(nds, v) for v in (0, 0x1234, 0x8004)]
     ok = got == [(0x77, True, 0)] * 3
     print(f"{'ok  ' if ok else 'FAIL'} 505 0, 0x1234 and 0x8004: {got}", flush=True)
-    return 0 if ok else 1
+    other = ran(nds, None, 335)
+    ok335 = other == (0x77, True, 0)
+    print(f"{'ok  ' if ok335 else 'FAIL'} 335: {other}", flush=True)
+    return 0 if ok and ok335 else 1
 
 
 if __name__ == "__main__":

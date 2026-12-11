@@ -1437,6 +1437,12 @@ void flow() {
 		zf.entry(0);
 		zf.op(clearMapBlock).op(cmd::end);
 		PT_CHECK(runAll(ws, zf.done()) && !ws.waterLevel);
+		// 752 gives the block kind 10 and empties it (script_hearthome_lift.py).
+		ws.liftUp = true;
+		Builder tf(1);
+		tf.entry(0);
+		tf.op(setMapKindTen).op(cmd::end);
+		PT_CHECK(runAll(ws, tf.done()) && !ws.liftUp);
 		// 368 on a switch sets the level at once and holds the script while the water moves: 1 to 0 or 2 takes 96
 		// frames, 0 to 0 34, 1 to 1 30, no switch 2; with no level or no field it fails
 		// (tools/harness/script_water_switch.py).
@@ -4123,12 +4129,13 @@ void bagTests() {
 		PT_CHECK((s.additions == std::vector<script::Addition>{{3, 0}, {0, 1}}));
 	}
 	// 392 asks the field to change a template's movement (values; a variable works), in order with 390's moves; 505
-	// reads its value and changes nothing, in the same frame (tools/harness/script_add.py, script_nothing.py).
+	// reads its value and changes nothing, as 335 does, in the same frame (tools/harness/script_add.py,
+	// script_nothing.py).
 	{
 		Builder f(1);
 		f.entry(0);
 		f.op(moveTemplate).u16(0).u16(6).u16(7).op(setTemplateMovement).u16(0).u16(0x8004);
-		f.op(nothing505).u16(0x8004).op(cmd::end);
+		f.op(nothing505).u16(0x8004).op(nothing335).op(cmd::end);
 		const Blob file = f.done();
 		script::ScriptState s;
 		PT_CHECK(script::setVariable(s, 0x8004, 15) && script::start(s, one(file), {0, 0, 0}));

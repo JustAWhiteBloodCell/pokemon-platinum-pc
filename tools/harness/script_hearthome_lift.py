@@ -1,4 +1,4 @@
-"""Commands 369, 367, 372 and 371, which reset the map block (game-scripts.md, Command 369), from the house state of
+"""Commands 369, 367, 372, 371 and 752, which reset the map block (game-scripts.md, Command 369), from the house state of
 script_commands.py: as the test-bed script's 73 starts, save section 10's map block (+ 0x700, as script_gym.py finds
 it) is filled with a kind of 7 and data bytes of 0x5A, and the script after 73 is rewritten to the case's commands, a
 cry and 2. Checked, each from a fresh load:
@@ -7,6 +7,7 @@ cry and 2. Checked, each from a fresh load:
   kind 4 and every data byte 0; each in its own frame;
 - `371`: kind 3, data word 0 the 24 bytes of the ARM9 table at 0x020F04CC read as bits (bit i set where byte i is
   not 0) and the other data bytes 0, in its frame;
+- `752`: kind 10 and every data byte 0, in its frame;
 - no 369 (the control): the block is as written.
 About 20 s. usage: run.sh script_hearthome_lift.py ROM
 """
@@ -22,7 +23,7 @@ SAVE = 0x0227E1B0 - 0x14
 DATA_BYTES = 0x20
 FILLED_KIND, FILL = 7, 0x5A
 LIFT_KIND = 2
-WATER_KIND, CLEARED_KIND, BITS_KIND = 1, 4, 3
+WATER_KIND, CLEARED_KIND, BITS_KIND, KIND_TEN = 1, 4, 3, 10
 BITS_TABLE, BITS = 0x020F04CC, 24
 
 
@@ -87,6 +88,9 @@ def main() -> int:
 	check("371 writes kind 3 and the table's bits", bits.get("kind") == BITS_KIND
 	      and bits.get("data") == word.to_bytes(4, "little") + bytes(DATA_BYTES - 4) and bits.get("cry") == bits.get("cmd"),
 	      {"kind": bits.get("kind"), "bits": bin(word).count("1"), "cmd": bits.get("cmd"), "cry": bits.get("cry")})
+	ten = ran(nds, [752])
+	check("752 writes kind 10 and data 0", ten.get("kind") == KIND_TEN and ten.get("data") == bytes(DATA_BYTES)
+	      and ten.get("cry") == ten.get("cmd"), {k: ten.get(k) for k in ("kind", "cmd", "cry")})
 	control = ran(nds, [])
 	check("control: the block as written", control.get("kind") == FILLED_KIND and control.get("data") == bytes([FILL]) * DATA_BYTES,
 	      control.get("kind"))

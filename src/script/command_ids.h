@@ -252,6 +252,8 @@ enum class Command : std::uint16_t {
 	GiveAccessory = 466,
 	GiveBackdrop = 469,
 	Nothing505 = 505,
+	SetMapKindTen = 752,
+	Nothing335 = 335,
 	PreviousZone = 512,
 	ZoneNumber = 513,
 	SettleTalker = 523,
