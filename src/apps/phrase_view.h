@@ -67,6 +67,10 @@ enum class PhraseCursor : std::uint8_t { Slot, Confirm, Cancel, Group, Word };
 struct PhraseView {
 	PhraseCursor cursor = PhraseCursor::Slot;
 	std::size_t group = 0, word = 0, top = 0;
+	// Frames since the cursor's place was shown or moved, negative while its part opens and its sprites are hidden:
+	// the cursor blinks by it and the arrows step by `arrows` (field-menus.md, The phrase screen).
+	std::int32_t clock = 0, arrows = 0;
+	bool blended = false;  // the groups seen again after a list: blended over the layers below
 	std::uint16_t sentence = 0;
 	std::array<std::uint16_t, kPhraseWords> words{kNoWord, kNoWord};
 	std::array<bool, kPhraseGroups> groups{};

@@ -169,24 +169,47 @@ void playersRom() {
 	PT_CHECK(at(listBottom, downX, upY) == at(bottom, downX, upY));
 	// The bottom screen's GROUP MODE label is drawn over its button.
 	PT_CHECK(!plain(bottom, 50, 40, 35, 26));
-	if (const char *folder = std::getenv("PT_PHRASE_PICTURES")) {
-		write(folder, "open.top", top);
-		write(folder, "open.bottom", bottom);
-		for (const auto &[name, cursor, group] : {std::tuple{"confirm", apps::PhraseCursor::Confirm, 0u},
-												  std::tuple{"cancel", apps::PhraseCursor::Cancel, 0u},
-												  std::tuple{"groups", apps::PhraseCursor::Group, 0u},
-												  std::tuple{"group-status", apps::PhraseCursor::Group, 4u},
-												  std::tuple{"status-list", apps::PhraseCursor::Word, 4u},
-												  std::tuple{"status-list-down", apps::PhraseCursor::Word, 4u}}) {
-			apps::PhraseView moved = view;
-			moved.cursor = cursor;
-			moved.group = group;
-			if (std::string(name) == "status-list-down") {
-				moved.word = 10;  // CLEAR BODY, as the game shows after menu_phrase.py's presses: the list a row down
-				moved.top = 1;
+	// Each case of menu_phrase.py stepped from the screen's opening with its presses, drawn at the frame its picture
+	// shows: the game's picture after frame 99 + 30 n shows the sprites of frame 98 + 30 n.
+	using input::Action;
+	const apps::PhraseChoices choices = apps::phraseChoices(*art, 0);
+	const std::vector<std::pair<const char *, std::vector<Action>>> cases{
+		{"open", {}},
+		{"confirm", {Action::Down}},
+		{"cancel", {Action::Down, Action::Right}},
+		{"groups", {Action::Confirm}},
+		{"group-status", {Action::Confirm, Action::Down, Action::Right}},
+		{"status-list", {Action::Confirm, Action::Down, Action::Right, Action::Confirm}},
+		{"status-list-down", {Action::Confirm, Action::Down, Action::Right, Action::Confirm, Action::Down, Action::Down,
+							  Action::Down, Action::Down, Action::Down, Action::Down}},
+		{"word-chosen", {Action::Confirm, Action::Down, Action::Right, Action::Confirm, Action::Down, Action::Down,
+						 Action::Confirm}},
+		{"list-back", {Action::Confirm, Action::Down, Action::Right, Action::Confirm, Action::Cancel, Action::Cancel}},
+		{"groups-cancel", {Action::Confirm, Action::Down, Action::Down, Action::Down, Action::Down}},
+	};
+	constexpr int firstPress = 60, gap = 30, shown = 98;
+	for (const auto &[name, keys] : cases) {
+		apps::PhraseScreen screen;
+		screen.view = view;
+		screen.view.clock = screen.view.arrows = -apps::kOpenSprites;
+		const int end = shown + gap * static_cast<int>(keys.size());
+		for (int t = 1; t <= end; ++t) {
+			input::Actions pressed;
+			const int k = (t - firstPress) / gap;
+			if (t >= firstPress && (t - firstPress) % gap == 0 && k < static_cast<int>(keys.size())) {
+				pressed.set(static_cast<std::size_t>(keys[static_cast<std::size_t>(k)]));
 			}
-			write(folder, (std::string(name) + ".top").c_str(), apps::phraseTop(*art, moved));
-			write(folder, (std::string(name) + ".bottom").c_str(), apps::phraseBottom(*art, moved));
+			apps::stepPhrase(screen, pressed, choices);
+		}
+		if (std::string(name) == "status-list-down") {
+			PT_CHECK(screen.view.word == 10 && screen.view.top == 1);  // CLEAR BODY, as the game shows
+		}
+		if (std::string(name) == "word-chosen") {
+			PT_CHECK(screen.view.words[0] == status.at(2));  // AIR LOCK
+		}
+		if (const char *folder = std::getenv("PT_PHRASE_PICTURES")) {
+			write(folder, (std::string(name) + ".top").c_str(), apps::phraseTop(*art, screen.view));
+			write(folder, (std::string(name) + ".bottom").c_str(), apps::phraseBottom(*art, screen.view));
 		}
 	}
 }

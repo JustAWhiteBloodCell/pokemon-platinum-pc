@@ -39,6 +39,10 @@ CASES = {
     "group-status": ("a", "down", "right"),
     "status-list": ("a", "down", "right", "a"),
     "status-list-down": ("a", "down", "right", "a") + ("down",) * 6,
+    # The list drops a press 30 frames after its A (it opens for 36): the first of each pair below is dropped.
+    "word-chosen": ("a", "down", "right", "a", "down", "down", "a"),
+    "list-back": ("a", "down", "right", "a", "b", "b"),
+    "groups-cancel": ("a",) + ("down",) * 4,
     "quit-question": ("b",),
     "abc-mode": (ABC_MODE,),
     "abc-mode-back": (ABC_MODE, GROUP_MODE),

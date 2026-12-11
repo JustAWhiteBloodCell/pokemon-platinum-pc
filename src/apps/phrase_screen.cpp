@@ -11,8 +11,14 @@ constexpr std::size_t kGroupColumns = 3, kGroupRows = 4, kGroupsCancel = kPhrase
 
 bool pressed(input::Actions keys, Action action) { return input::has(keys, action); }
 
-void moveTo(PhraseScreen &screen, PhraseCursor cursor) {
+// The cursor at its new place, its sprites shown again `lag` frames on.
+void moveTo(PhraseScreen &screen, PhraseCursor cursor, std::int32_t lag = kMoveSprites) {
 	screen.view.cursor = cursor;
+	screen.view.clock = -lag;
+	screen.view.arrows = -lag;
+	if (cursor != PhraseCursor::Group) {
+		screen.view.blended = false;
+	}
 	screen.sounds.push_back(kPhraseMoveSound);
 }
 
@@ -21,7 +27,7 @@ void onSlot(PhraseScreen &screen, input::Actions keys, const PhraseChoices &) {
 	if (pressed(keys, Action::Confirm)) {
 		screen.view.group = 0;
 		screen.opening = kGroupsOpenFrames;
-		moveTo(screen, PhraseCursor::Group);
+		moveTo(screen, PhraseCursor::Group, kGroupsSprites);
 	} else if (pressed(keys, Action::Down)) {
 		moveTo(screen, PhraseCursor::Confirm);
 	} else if (pressed(keys, Action::Cancel)) {
@@ -60,7 +66,8 @@ void onGroup(PhraseScreen &screen, input::Actions keys, const PhraseChoices &) {
 			screen.view.word = 0;
 			screen.view.top = 0;
 			screen.opening = kListOpenFrames;
-			moveTo(screen, PhraseCursor::Word);
+			moveTo(screen, PhraseCursor::Word, kListSprites);
+			screen.view.arrows += kListArrowsLead;
 		} else {
 			screen.sounds.push_back(kPhraseLockedSound);
 		}
@@ -96,11 +103,12 @@ void onWord(PhraseScreen &screen, input::Actions keys, const PhraseChoices &choi
 		if (v.word < words.size() && screen.slot < v.words.size()) {
 			v.words[screen.slot] = words[v.word];
 		}
-		moveTo(screen, PhraseCursor::Slot);
+		moveTo(screen, PhraseCursor::Slot, kListCloseSprites);
 		return;
 	}
 	if (pressed(keys, Action::Cancel)) {
-		moveTo(screen, PhraseCursor::Group);
+		moveTo(screen, PhraseCursor::Group, kListBackSprites);
+		screen.view.blended = true;
 		return;
 	}
 	std::size_t to = v.word;
@@ -124,7 +132,7 @@ void onWord(PhraseScreen &screen, input::Actions keys, const PhraseChoices &choi
 	} else if (row >= v.top + kPhraseListRows) {
 		v.top = row + 1 - kPhraseListRows;
 	}
-	moveTo(screen, PhraseCursor::Word);
+	moveTo(screen, PhraseCursor::Word, kListMoveSprites);
 }
 
 using Handler = void (*)(PhraseScreen &, input::Actions, const PhraseChoices &);
@@ -144,6 +152,8 @@ PhraseChoices phraseChoices(const PhraseArt &art, std::uint16_t sentence) {
 
 void stepPhrase(PhraseScreen &screen, input::Actions pressed, const PhraseChoices &choices) {
 	screen.sounds.clear();
+	++screen.view.clock;
+	++screen.view.arrows;
 	if (screen.end != PhraseEnd::Open) {
 		return;
 	}

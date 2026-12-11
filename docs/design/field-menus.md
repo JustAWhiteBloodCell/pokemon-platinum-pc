@@ -153,29 +153,38 @@ More of the "open" case, read the same way:
 - Layer offsets in each state are fitted by drawing the game's own layer memory in Python and matching it to its
   screen; the scroll registers cannot be read back.
 
-Input (`stepPhrase` in `phrase_screen.h`; the drawing is `phrase_view.h`), from menu_phrase.py's cases and
-probes of the same start (presses at chosen gaps) (`confirmed` where a case shows it):
+Input (`stepPhrase` in `phrase_screen.h`; the drawing is `phrase_view.h`), each point pressed in a menu_phrase.py
+case or in probes of the same start (presses at chosen gaps), `confirmed`:
 
 - On the phrase, Down goes to CONFIRM, then Right to CANCEL and Left back, Up to the phrase. A on the phrase opens the
   groups with the cursor on the first, open or not. Each move and each A plays 0x5DC; B on the phrase played 0x5DC
   too (the quit question follows; here B ends the screen without the phrase until that is drawn).
-- On the groups the arrows move over the 3 x 4 grid; Down from the last row reaches the groups' CANCEL (`guess`, not
-  pressed yet). A on a group not open plays 0x5F2 and stays; on an open one it opens its list with the cursor on the
-  first word.
+- On the groups the arrows move over the 3 x 4 grid, and Down from the last row reaches the groups' CANCEL, framed by
+  cell 11 centred at (132, 150) ("groups-cancel"). A on a group not open plays 0x5F2 and stays; on an open one it
+  opens its list with the cursor on the first word.
 - In a list the arrows move over the two columns; a move past the fifth shown row moves the list a row. A puts the
-  word in the slot and goes back to the phrase (`guess` from the slot's drawing; not pressed in a case yet), B back to
-  the groups (`guess`).
+  word in the slot and goes back to the phrase ("word-chosen"); B goes back to the groups with the cursor on the
+  group ("list-back"). Back on the groups after a list, BG1 stays blended at 15 and 1 sixteenths (BLDCNT 0x3F42,
+  BLDALPHA 0x010F, read from 2 to 120 frames after B) and BG3 stays 40 up.
 - Presses are dropped while a part opens: from the A that opens the groups, a press 27 frames later is dropped and 28
   taken; from the A that opens a list, 36 dropped and 37 taken (presses at gaps 4 to 58 frames). Moves take a press
   on the next frame.
-- The mode buttons (touched on the DS) and the screen's own sounds are not stepped yet; a key for them follows pc.md
-  R3.
+- The sprites animate (member 8): the cursor in use blinks 16 frames shown and 16 hidden, and the arrows step a pixel
+  outward every 4 frames, 5 steps, then back. Read from the game's OAM frame by frame, the clock that drives both
+  restarts when the cursor moves or its part shows: 18 frames after the screen opens, 2 after a move on the phrase,
+  plates or groups, 1 after a move in a list, 26 after the groups open, 35 after a list opens (its arrows start 12
+  sooner), 42 after a word is chosen and 29 after B in a list. The game's picture after a frame shows the sprites of
+  the frame before.
+- `phrase_screen_test` steps the screen through each case's presses from its opening and draws it at the case's
+  frame; menu_phrase.py finds every pixel of both screens equal in all ten cases with an engine picture.
+- The mode buttons (touched on the DS) take `menu` ([controls.md](controls.md)); not stepped until the ABC mode is
+  drawn.
 
 `phraseTop` and `phraseBottom` draw all of that. Beside the game's cases open, confirm, cancel, groups,
-group-status, status-list and status-list-down, `tools/harness/menu_phrase.py` finds every pixel of both screens
-equal at 5 bits (`confirmed`). Not done (O162): the other groups' words, which words are unlocked (save section 34,
-`guess`), the ABC mode and quit question, input, fades and sounds, and reading the save's phrase. Play still closes
-782 at once, a quit.
+group-status, status-list, status-list-down, word-chosen, list-back and groups-cancel,
+`tools/harness/menu_phrase.py` finds every pixel of both screens equal at 5 bits (`confirmed`). Not done (O162):
+the other groups' words, which words are unlocked (save section 34, `guess`), the ABC mode and quit question, the
+fades, and reading the save's phrase. Play still closes 782 at once, a quit.
 
 `tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in ten cases (the screen as it opens; the cursor
 on CONFIRM and on CANCEL; the groups; STATUS chosen; its list, and the list moved down 6 rows; B's question; ABC
