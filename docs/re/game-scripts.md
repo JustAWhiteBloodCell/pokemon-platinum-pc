@@ -629,8 +629,9 @@ as the ROM's one use (file 500, entries 0-5) has them. Read off the screen (`lik
 double, 2 multi, and 3 multi with both kinds of partner; B picks the facility, 1 the Tower, 2 and 3 the Factory, 4
 the Castle, 5 the Hall, and 0, 6 and 7 the Arcade. C changed nothing seen. A 3 with B 0 did not close with B in 280
 frames and is not explained. The engine sets `ScriptState::frontierRecord` to the three (A and B cut to a byte) and
-waits (`Until::FrontierRecord`) until whoever runs the screen clears it. Play closes the screen in the frame it opens and
-draws none yet (`apps::serveAtOnce`, O140).
+waits (`Until::FrontierRecord`) until whoever runs the screen clears it. Play draws its pages and closes them with B
+(`FrontierRecordPlay`, [records-screen.md](../design/records-screen.md#the-battle-frontiers-record)); only A 3 at a facility
+other than the Tower still closes in the frame it opens, none drawn (`apps::serveAtOnce`, O140).
 
 **Command 473** (`confirmed` by `tools/harness/script_tower_record.py`, from the test-bed script: `473 A B` and a cry;
 the explainer named the routines and the app's overlay, 90). Two values. It opens a Battle Tower record screen and
@@ -640,7 +641,9 @@ and 1. A 1 calls the game's error routine and the screen still opens; A 0 does n
 them in 0x8000 and 0x8001, as the ROM's one use (file 367, entries 9-11) has them. Read off the screen (`likely`): A
 0 shows two kinds of battle room's win streaks, B 0 single and double, B 1 multi and link; A 1 shows a list of
 leaders. A 2 with B 0 did not close with B in 280 frames and is not explained. The engine sets
-`ScriptState::towerRecord` to the two and waits (`Until::TowerRecord`) until whoever runs the screen clears it (O142).
+`ScriptState::towerRecord` to the two and waits (`Until::TowerRecord`) until whoever runs the screen clears it. Play
+draws A 0's streaks (`TowerRecordPlay`); A other than 0 closes in the frame it opens, none drawn (`apps::serveAtOnce`,
+O142).
 
 **Command 621** (`confirmed` by `tools/harness/script_other_glyphs.py`, from the test-bed script: `621 N` or `44 n`
 and a cry, the text routine hooked and the top screen read 40 frames on; the explainer named the routines). A u16 as
