@@ -83,6 +83,7 @@ enum class Effect : std::uint16_t {
 	SonicBoom = 130,
 	DragonRage = 41,   // 40 damage
 	Recover = 32,      // half the maximum HP back
+	Rest = 37,         // the user's other status cleared, asleep for three turns' tries, healed in full
 	Refresh = 193,     // the user's poison, burn or paralysis cured
 	Acupressure = 226,  // one stage below +6, drawn, of the user or its partner +2
 	Tailwind = 225,     // the user's side's speed doubled for three turn ends
@@ -312,6 +313,7 @@ enum class MoveKind : std::uint8_t { Physical = 0, Special = 1, Status = 2 };
 // The status word, battler +0x6C (battle.md, Battlers): sleep's turns, then poison, burn, freeze, paralysis, bad poison.
 inline constexpr std::uint32_t kSleepTurns = 0x07, kPoisoned = 0x08, kBurned = 0x10, kFreezeBit = 0x20, kParalysed = 0x40;
 inline constexpr std::uint32_t kSleepBits = kSleepTurns, kOtherStatusBits = 0xD8;
+inline constexpr std::uint32_t kRestSleep = 3;  // Rest's sleep counter: asleep two tries, awake at the third
 // Badly poisoned (battle-moves.md, Toxic): the bit, and the counter in bits 8-11 that rises by 1 to 15 at
 // each turn's end.
 // A switch-out or the battle's end keeps the bit and clears the counter.

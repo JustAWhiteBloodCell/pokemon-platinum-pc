@@ -23,8 +23,8 @@ only refused move of:
 | Assurance 372 (played since) | 231 | 18 | 17 | 7 |
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
-With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain and U-turn played, 629 of 921
-trainers use no refused move.
+With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn and Rest played, 629 of
+921 trainers use no refused move.
 
 ## Recoil
 
@@ -594,6 +594,21 @@ turn's end in a single battle reads a type that Roost changes. Roost at full HP 
 Earthquake then does nothing (battle.md, A type it cannot touch): 138 of 138 turns the same. Not measured, refused:
 Roost in a double battle, and the AI's flag 0x04 rules (`likely` from the explainer: draws at 70% HP and
 above).
+
+## Rest
+
+**Effect 37** (Rest 156) makes no draw. At full HP it fails, with its PP spent. Otherwise every status bit but the
+sleep counter is cleared (poison too), the counter is set to 3 and the HP to the maximum, with a pass for the heal and
+one at the end. The counter counts down as any sleep's (battle.md, Sleep): asleep on two tries, awake and moving on
+the third. `confirmed`: `battle_turns.py`'s rest cases, the player's Rest at 100 of 200 HP, then again once awake,
+against the wild Starly's Tackle and Growl; the same poisoned; at full HP; the wild Starly's Rest below its maximum
+beside Tackle; the trainer's beside Tackle under flags 0x01 and 0x03: 36 cases, 288 of 288 turns the same, in format
+3. With no pass for the heal, 16 of 52; with a counter of 2, 16 of 52; with the poison kept, 240 of 246.
+
+The AI under flags 0 and 1 has no test of its own for Rest (the explainer reads none, `likely`); flag 2 has its own
+Rest block, with draws, and is refused as for Recover. The explainer reads its failures, in order, as Insomnia or
+Vital Spirit, already asleep, an uproar unless the user has Soundproof, and full HP (`likely`); the engine refuses the
+first three, not measured.
 
 ## Assurance
 

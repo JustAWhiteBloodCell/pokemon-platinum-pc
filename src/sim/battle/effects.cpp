@@ -2195,6 +2195,33 @@ Result<void> playMorningSun(Context &c) {
 	return {};
 }
 
+// Rest (battle-moves.md, Rest): no draw. At full HP it fails; otherwise the user's other status is cleared,
+// its sleep counter set to kRestSleep and its HP to the maximum. Insomnia, Vital Spirit, an uproar and a user
+// already asleep are refused.
+Result<void> playRest(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	if (self.ability == Ability::Insomnia || self.ability == Ability::VitalSpirit) {
+		return fail(std::format("battle: Rest with ability {} is not measured", self.ability));
+	}
+	if ((self.status & kSleepTurns) != 0) {
+		return fail("battle: Rest by a battler asleep is not measured");
+	}
+	const auto active = std::span(c.state.battlers).first(c.state.count);
+	if (std::ranges::any_of(active, [](const Battler &b) { return (b.condition & kUproarTurns) != 0; })) {
+		return fail("battle: Rest during an uproar is not measured");
+	}
+	Action a = actionOf(c, c.who);
+	a.hit = self.hp < self.maxHp;
+	if (a.hit) {
+		self.status = kRestSleep;
+		self.hp = self.maxHp;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Bounce (battle-moves.md, Bounce): on its first turn the user goes up, with two passes, and the move is locked;
 // on the second it comes down and strikes as a move with a chance to paralyse. A battler held between the turns
 // is refused.
@@ -2926,6 +2953,7 @@ const Family kAcupressureFamily{.handler = playAcupressure, .userOrAlly = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
 const Family kRoostFamily{.handler = playRoost, .user = true};
+const Family kRestFamily{.handler = playRest, .user = true};
 const Family kBounceFamily{.handler = playBounce, .chosen = true, .aimed = true};
 const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
@@ -2970,7 +2998,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 149> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 150> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3076,6 +3104,7 @@ const std::array<std::pair<Effect, const Family *>, 149> kFamilies{{
 	{Effect::MorningSun, &kMorningSunFamily},
 	{Effect::Recover, &kMorningSunFamily},
 	{Effect::Roost, &kRoostFamily},
+	{Effect::Rest, &kRestFamily},  // battle-moves.md, Rest
 	{Effect::Bounce, &kBounceFamily},
 	{Effect::Refresh, &kRefreshFamily},
 	{Effect::Acupressure, &kAcupressureFamily},

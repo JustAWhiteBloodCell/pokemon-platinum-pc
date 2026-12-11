@@ -377,6 +377,22 @@ CASES.update({
 	                                       ("two1-", 0x01, 0x6BE00000, ((19, (33,)), (390, (369, 33)))),
 	                                       ("two3-", 0x03, 0x6BF00000, ((19, (33,)), (390, (369, 33)))))
 	   for k in range(4)},
+	# Rest (156, effect 37): the player's at 100 of 200 HP, then used again while asleep and awake, against
+	# the Starly's Tackle and Growl; the same poisoned (0x08); at full HP; the wild Starly's below its maximum
+	# beside Tackle; the trainer's beside Tackle under flags 0x01 and 0x03.
+	**{f"rest-{name}{k}": Case(WILD, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                           {**LONG, **extra, (1, 0x2C): bytes([20, 20])})
+	   for name, base, extra in (
+	       ("player", 0x6CA00000, {**player_move(156, 10), (0, HP): u16(100), (1, 0x0C): u16(33) + u16(45)}),
+	       ("poison", 0x6CB00000, {**player_move(156, 10), (0, HP): u16(100), (0, 0x6C): bytes([8, 0, 0, 0]),
+	                               (1, 0x0C): u16(33) + u16(45)}),
+	       ("full", 0x6CC00000, {**player_move(156, 10), (1, 0x0C): u16(33) + u16(45)}),
+	       ("wild", 0x6CD00000, {(1, HP): u16(100), (1, 0x0C): u16(156) + u16(33)}))
+	   for k in range(6)},
+	**{f"rest-{name}{k}": Case(TRAINER, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                           {**LONG, (1, HP): u16(100), (1, 0x0C): u16(156) + u16(33),
+	                            (1, 0x2C): bytes([10, 30])}, flags=flags)
+	   for name, flags, base in (("ai1-", 0x01, 0x6CE00000), ("ai3-", 0x03, 0x6CF00000)) for k in range(6)},
 	# The player's U-turn with its second member, a Chimchar with Tackle, picked on the party screen as after
 	# Baton Pass, against the trainer's lead at 200 HP with Tackle and Leer, under flags 0 and 0x03.
 	**{f"uturn-mine{flags}-{k}": Case(TRAINER, (0x6DA00000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,

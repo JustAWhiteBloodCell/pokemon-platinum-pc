@@ -661,10 +661,11 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
                                      Effect::VitalThrow, Effect::Bounce, Effect::UTurn};
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out; Minimize; Wake-Up Slap; Reflect and Light
-// Screen; Morning Sun; Feint).
+// Screen; Morning Sun; Feint; battle-moves.md, Rest).
 constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut,
                                      Effect::Minimize, Effect::WakeUpSlap, Effect::Reflect,
                                      Effect::LightScreen, Effect::MorningSun, Effect::Recover, Effect::Roost,
+                                     Effect::Rest,
                                      Effect::Refresh, Effect::Acupressure, Effect::Feint, Effect::Revenge,
                                      Effect::Swagger, Effect::Recharge, Effect::Safeguard, Effect::Flail,
                                      Effect::Protect, Effect::Taunt, Effect::Curse, Effect::Spite,
@@ -731,6 +732,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::Ingrain,
                                      Effect::Metronome, Effect::Reflect, Effect::LightScreen,
                                      Effect::MorningSun, Effect::Recover, Effect::Roost, Effect::Refresh,
+                                     Effect::Rest,
                                      Effect::Acupressure, Effect::Gravity, Effect::Mimic, Effect::Toxic,
                                      Effect::WillOWisp, Effect::Safeguard, Effect::Protect, Effect::Taunt,
                                      Effect::Curse, Effect::Spite, Effect::Splash, Effect::Charge,
@@ -1113,7 +1115,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::AquaRing, Effect::Ingrain, Effect::RaiseAllChance, Effect::WakeUpSlap,
                                 Effect::FollowMe, Effect::Metronome, Effect::RaiseAttackChance,
                                 Effect::Reflect, Effect::LightScreen, Effect::MorningSun, Effect::Recover,
-                                Effect::Roost,
+                                Effect::Roost, Effect::Rest,
                                 Effect::Refresh, Effect::Acupressure, Effect::Feint, Effect::Gravity,
                                 Effect::Mimic, Effect::HighCritical, Effect::Earthquake, Effect::Revenge,
                                 Effect::SuckerPunch, Effect::Recharge, Effect::Safeguard, Effect::Flail,

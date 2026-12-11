@@ -176,6 +176,22 @@ void turns() {
 	PT_CHECK(bounce.battlers[1].hp == foeHp && airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
 	PT_CHECK(step(bounce, {}, d).has_value());
 	PT_CHECK(!airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
+	// Rest (battle-moves.md, Rest): the poison cleared, asleep with the counter at 3, healed in full; at full
+	// HP it fails with its PP spent.
+	BattleState rest = wild(3);
+	rest.battlers[0].moves = {156, 0, 0, 0};
+	rest.battlers[0].pp = {10, 0, 0, 0};
+	rest.battlers[0].hp = 5;
+	rest.battlers[0].status = kPoisoned;
+	BattleState rested = rest;
+	PT_CHECK(step(rested, {}, d).has_value());
+	PT_CHECK(rested.battlers[0].status == kRestSleep);
+	// Healed, then at most a Tackle.
+	PT_CHECK(rested.battlers[0].hp + d.moves[33].power > rested.battlers[0].maxHp);
+	rest.battlers[0].hp = rest.battlers[0].maxHp;
+	rest.battlers[0].status = 0;
+	PT_CHECK(step(rest, {}, d).has_value());
+	PT_CHECK(rest.battlers[0].status == 0 && rest.battlers[0].pp[0] == 9);
 	// U-turn with no member to send: a plain hit, and the user stays; with one, the player's needs the
 	// member chosen, and it comes in (battle-moves.md, U-turn).
 	BattleState uturn = wild(3);
