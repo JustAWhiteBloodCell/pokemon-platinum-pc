@@ -663,7 +663,7 @@ def battler_line(n: Nds, i: int) -> str:
 
 STATUS = 0x6C   # the battler's status word: 0x40 paralysed (battle.md, Paralysis)
 CONDITION = 0x70   # the condition word: bits 0-2 the confusion counter (battle.md, Confusion)
-HELD = 0x04000000  # in the condition word: held by Mean Look (battle.md, Mean Look)
+HELD = 0x04000000  # in the condition word: held by Mean Look (battle-moves.md, Mean Look)
 
 
 def fighter(n: Nds, i: int) -> str:
@@ -733,8 +733,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			flags.append(n.u32(at))
 
 	n.hook("exec", FLAGS_STORED, flags_stored)
-	# A battler's PP and its Bide bits (+0x70 & 0x1300, which change only as its own move begins: battle.md, Bide), or
-	# None while the trainer's battler is not the one the turn began with (a switch out).
+	# A battler's PP and its Bide bits (+0x70 & 0x1300, which change only as its own move begins:
+	# battle-moves.md, Bide), or None while the trainer's battler is not the one the turn began with (a switch
+	# out).
 	species = [0]
 	pp = lambda i: (n.read(BATTLERS + BATTLER_SIZE * i + 0x2C, 4), n.u32(BATTLERS + BATTLER_SIZE * i + 0x70) & 0x1300) \
 		if i == 0 or n.u16(BATTLERS + BATTLER_SIZE) == species[0] else None
@@ -838,12 +839,12 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		if (not case.run and state["first"] is not None and hp(0) > 0 and hp(1) > 0
 		        and n.frame - state["drawn"] >= 1800):
 			# A move ended the battle with no faint (Roar at a wild Pokemon): nothing draws again; it is
-			# recorded as a run's end (battle.md, Roar and Whirlwind).
+			# recorded as a run's end (battle-moves.md, Roar and Whirlwind).
 			turns.append(f"turn {state['rng']:08x} 2 {state['lines']}")
 			break
 		if case.run and state["first"] is None and n.frame - state["drawn"] >= 900:   # nothing draws again
 			# Away (2), or held by Mean Look (-1): the game says it cannot escape and asks again, the enemy's choice
-			# already drawn and no turn played (battle.md, Mean Look).
+			# already drawn and no turn played (battle-moves.md, Mean Look).
 			held = n.u32(BATTLERS + CONDITION) & HELD
 			turns.append(f"turn {state['rng']:08x} {-1 if held else 2} {state['lines']}")
 			break

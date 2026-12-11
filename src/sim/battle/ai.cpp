@@ -21,8 +21,8 @@ using formats::move::TypeTable;
 namespace {
 
 // The trainer AI's damage estimate for flags 1 and 7: no critical hit, the highest random factor (battle.md, flags).
-// The target side's screens cut it as in the battle (battle.md, Reflect and Light Screen), and in a double battle a
-// move at more than one battler takes the spread 3/4 (battle.md, Earthquake).
+// The target side's screens cut it as in the battle (battle-moves.md, Reflect and Light Screen), and in a
+// double battle a move at more than one battler takes the spread 3/4 (battle-moves.md, Earthquake).
 Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data,
                                const Screens &screens, bool doubles) {
 	const bool spread = doubles && (m.target == Target::BothFoes || m.target == Target::AllOthers);
@@ -36,7 +36,7 @@ Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender,
 
 namespace {
 
-// Future Sight, a damaging move the AI estimates as one landing now (battle.md, Future Sight).
+// Future Sight, a damaging move the AI estimates as one landing now (battle-moves.md, Future Sight).
 constexpr std::array kForeseeing{Effect::FutureSight};
 bool foresees(const Move &m) {
 	return std::ranges::any_of(kForeseeing, [&](Effect e) { return m.effect == e; });
@@ -62,25 +62,26 @@ bool fixedAmount(const Move &m) {
 namespace {
 
 // The AI's effectiveness score of move `m` at `target`: the chart's, or 0 where Magnet Rise lifts it, as the battle's
-// type routine reads it (battle.md, Magnet Rise).
+// type routine reads it (battle-moves.md, Magnet Rise).
 std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data) {
 	return lifted(m, target) ? 0 : typeScore(m.type, target.types, data.types, kNeutralScore);
 }
 
-// A target Leech Seed cannot take: already seeded, or Grass (battle.md, Leech Seed).
+// A target Leech Seed cannot take: already seeded, or Grass (battle-moves.md, Leech Seed).
 bool seedless(const Battler &b) {
 	return (b.moveEffects & kSeeded) != 0 || b.types[0] == Type::Grass || b.types[1] == Type::Grass;
 }
 
-// The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle.md, Sucker Punch; Recharge;
-// Magnitude; Self-Destruct; Stockpile, Spit Up and Swallow).
+// The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle-moves.md, Sucker
+// Punch; Recharge; Magnitude; Self-Destruct; Stockpile, Spit Up and Swallow).
 constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail, Effect::Magnitude,
                                   Effect::Selfdestruct, Effect::SpitUp};
 bool unestimated(const Move &m) {
 	return std::ranges::find(kUnestimated, static_cast<Effect>(m.effect)) != kUnestimated.end();
 }
 
-// The moves whose power the AI works out from the compared speeds, as the battle does (battle.md, Gyro Ball).
+// The moves whose power the AI works out from the compared speeds, as the battle does (battle-moves.md, Gyro
+// Ball).
 constexpr std::array kSpeedPowered{Effect::GyroBall};
 
 Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data,
@@ -286,7 +287,7 @@ Result<Decision> resistTest(BattleState &state, std::span<const Battler> reserve
 Result<Decision> switchTest(BattleState &state, const Data &data) {
 	const Battler &self = state.battlers[1], &target = state.battlers[0];
 	if (state.reserves == 0 || (self.condition & kTrapTurns) != 0) {
-		return Decision{};  // held: no switch, and not the test's first step (battle.md, Wrap and Bind)
+		return Decision{};  // held: no switch, and not the test's first step (battle-moves.md, Wrap and Bind)
 	}
 	const std::span<const Battler> reserves(state.reserve.data(), state.reserves);
 	if (auto r = switchMeasured(self, target, reserves, data); !r) {
@@ -320,7 +321,7 @@ Result<Decision> switchTest(BattleState &state, const Data &data) {
 namespace {
 
 // The AI's choice with a move Imprison blocks is refused: the game leaves it out of the choice in a way not measured
-// (battle.md, Imprison).
+// (battle-moves.md, Imprison).
 Result<void> unblocked(const BattleState &state, std::uint8_t battler) {
 	for (std::uint16_t m : state.battlers[battler].moves) {
 		if (state.gravity != 0 && std::ranges::contains(kGrounded, m)) {
@@ -537,32 +538,33 @@ constexpr std::uint32_t kHpHealthy = 90, kHpHurt = 70, kHpLow = 40;
 constexpr std::uint8_t kLowStage = 3, kLowAccuracy = 4;
 // The score steps of flags 2, 3, 5 and 10 (battle.md, Flag 2; Flag 3; Flag 5; Flag 10).
 constexpr int kFavour = 2, kDisfavour = -2, kSlowerDrop = -3;
-// Bide's own HP threshold under flag 2 (battle.md, Bide).
+// Bide's own HP threshold under flag 2 (battle-moves.md, Bide).
 constexpr std::uint32_t kBideHealthy = 90;
-// Flag 2's Mud Sport: +1 at an Electric target while the AI's HP is at half or more, else -1 (battle.md, Mud Sport).
+// Flag 2's Mud Sport: +1 at an Electric target while the AI's HP is at half or more, else -1
+// (battle-moves.md, Mud Sport).
 constexpr std::uint32_t kSportHealthy = 50;
 constexpr int kSportChange = 1;
 // Flag 2's weather moves: -1 below this share of HP in percent, else +1 with another weather up (battle.md,
 // Sunny Day; Rain Dance and Hail).
 constexpr std::uint32_t kWeatherHealthy = 40;
 constexpr int kWeatherChange = 1;
-// Flag 7's Helping Hand at the AI's partner: a draw while the partner's HP is above half (battle.md, Helping
-// Hand).
+// Flag 7's Helping Hand at the AI's partner: a draw while the partner's HP is above half (battle-moves.md,
+// Helping Hand).
 constexpr std::uint8_t kHelpOdds = 64;
 constexpr std::uint32_t kHelpHealthy = 50;
 // Flag 7's Acupressure at the AI's partner: the HP bands and the second draw's threshold (battle.md,
 // Acupressure).
 constexpr std::uint32_t kPressLowHp = 51, kPressHighHp = 90;
 constexpr std::uint8_t kPressOdds = 80;
-// Flag 0's Acupressure limit with Simple: past +2 (battle.md, Acupressure).
+// Flag 0's Acupressure limit with Simple: past +2 (battle-moves.md, Acupressure).
 constexpr std::uint8_t kSimpleLimit = kNeutralStage + 3;
 // Flag 2's change to a drain move the target resists (battle.md, Absorb).
 constexpr int kResistedDrain = -3;
 
 // The chance steps' thresholds (battle.md, Flag 2; Flag 3; Flag 5; Flag 7; Flag 10): a step passes when the draw's low
 // byte is at least it.
-// Flag 2's Stealth Rock draws: the first, and the second with Roar or Whirlwind known (battle.md, Stealth
-// Rock).
+// Flag 2's Stealth Rock draws: the first, and the second with Roar or Whirlwind known (battle-moves.md,
+// Stealth Rock).
 constexpr std::uint8_t kRockOdds = 128, kRoarOdds = 64;
 constexpr std::uint8_t kHalfOdds = 128, kFlag2Odds = 50, kSpeedOdds = 70, kAccuracyHurtOdds = 70, kAccuracyOdds = 100, kOwnAccuracyOdds = 80,
                        kSetupOdds = 80, kStatusOdds = 100, kResistedOdds = 64, kQuickOdds = 50, kSuperOdds = 100,
@@ -627,7 +629,8 @@ std::uint32_t hpPercent(const Battler &b) {
 
 // Whether the AI's scoring of move `m` at `target` is measured (battle.md, The enemy's choice); refused by name if
 // not.
-// A battler's speed as the AI's compare reads it: doubled while Tailwind blows on its side (battle.md, Tailwind).
+// A battler's speed as the AI's compare reads it: doubled while Tailwind blows on its side (battle-moves.md,
+// Tailwind).
 std::uint32_t aiSpeed(const Battler &b, bool wind) {
 	return wind ? orderSpeed(b) * kTailwindFactor : orderSpeed(b);
 }
@@ -658,21 +661,21 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
                                      Effect::FuryCutter, Effect::Disable, Effect::WorrySeed,
                                      Effect::HelpingHand, Effect::Tailwind};
-// Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
-// Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
+// Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7
+// (battle-moves.md, Mud Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
                                       aiFlag::mask(aiFlag::Bit::Expert) | aiFlag::mask(aiFlag::Bit::Setup) |
                                       aiFlag::mask(aiFlag::Bit::Strongest);
 constexpr std::uint32_t kBasicFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
-// Aqua Ring is measured under flags 0, 1, 3 and 7: flag 2's draw is not (battle.md, Aqua Ring).
+// Aqua Ring is measured under flags 0, 1, 3 and 7: flag 2's draw is not (battle-moves.md, Aqua Ring).
 constexpr std::uint32_t kRingFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Setup);
 // The flags each of these effects is measured under (battle.md: Mud Sport; Follow Me; AncientPower; Metal Claw; Low
 // Kick and Grass Knot; Aqua Ring).
-// Gravity is measured under flags 0, 1 and 7: flag 2 draws for it (battle.md, Gravity).
+// Gravity is measured under flags 0, 1 and 7: flag 2 draws for it (battle-moves.md, Gravity).
 constexpr std::uint32_t kGravityFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
-// Magnitude is measured under flags 0, 1, 2 and 7 (battle.md, Magnitude).
+// Magnitude is measured under flags 0, 1, 2 and 7 (battle-moves.md, Magnitude).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::array<std::pair<Effect, std::uint32_t>, 18> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
@@ -686,16 +689,18 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 18> kMeasuredFlags{{
 	{Effect::Gravity, kGravityFlags},
 	{Effect::Magnitude, kMagnitudeFlags},
 	{Effect::Mimic, kSportFlags},
-	{Effect::Sandstorm, kSportFlags},  // battle.md, Sandstorm
-	{Effect::SunnyDay, kSportFlags},  // battle.md, Sunny Day
-	{Effect::RainDance, kSportFlags},  // battle.md, Rain Dance and Hail
+	{Effect::Sandstorm, kSportFlags},  // battle-moves.md, Sandstorm
+	{Effect::SunnyDay, kSportFlags},  // battle-moves.md, Sunny Day
+	{Effect::RainDance, kSportFlags},  // battle-moves.md, Rain Dance and Hail
 	{Effect::Hail, kSportFlags},
-	{Effect::StealthRock, kSportFlags},  // battle.md, Stealth Rock
-	{Effect::Roar, kRingFlags},  // battle.md, Roar and Whirlwind: flag 2 draws for it
-	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle.md, Sucker Punch).
+	{Effect::StealthRock, kSportFlags},  // battle-moves.md, Stealth Rock
+	{Effect::Roar, kRingFlags},  // battle-moves.md, Roar and Whirlwind: flag 2 draws for it
+	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle-moves.md, Sucker
+	// Punch).
 	{Effect::SuckerPunch, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Strongest)},
 }};
-// The status moves flag 0 may read Safeguard for, not measured at a side under it (battle.md, Safeguard).
+// The status moves flag 0 may read Safeguard for, not measured at a side under it (battle-moves.md,
+// Safeguard).
 constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
 constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
@@ -726,7 +731,7 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		            "type is not measured");
 	}
 	// The weather moves' flags have terms for the AI's own abilities that work in the weather; flag 0 skips
-	// its tests for some (battle.md, Sunny Day; Rain Dance and Hail).
+	// its tests for some (battle-moves.md, Sunny Day; Rain Dance and Hail).
 	if (const Weather w = weatherSetBy(m.effect); w != Weather::None && weatherAbility(w, self.ability)) {
 		return fail(std::format("battle: the trainer AI's move of effect {} with ability {} is not measured",
 		                        m.effect, self.ability));
@@ -748,7 +753,8 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail(std::format("battle: the trainer AI with an Electric move at ability {} is not measured",
 		                        target.ability));
 	}
-	// Flag 0's -10 at a Wonder Guard target the move is not super effective at (battle.md, Magnitude; Endeavor).
+	// Flag 0's -10 at a Wonder Guard target the move is not super effective at (battle-moves.md, Magnitude;
+	// Endeavor).
 	if ((e == Effect::Magnitude || e == Effect::Endeavor || e == Effect::HiddenPower || e == Effect::Return ||
 	     e == Effect::Frustration) &&
 	    target.ability == Ability::WonderGuard) {
@@ -779,7 +785,7 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		                        target.ability));
 	}
 	// Will-O-Wisp: flag 0's -10 at Water Veil or Magic Guard, and flag 1's draw at a target 4 times weak to Fire
-	// (battle.md, Will-O-Wisp).
+	// (battle-moves.md, Will-O-Wisp).
 	if (e == Effect::WillOWisp &&
 	    (target.ability == Ability::WaterVeil || target.ability == Ability::MagicGuard ||
 	     (aiFlag::has(flags, aiFlag::Bit::Attack) &&
@@ -787,16 +793,16 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail(std::format("battle: the trainer AI with Will-O-Wisp at ability {} or a target 4 times weak to "
 		                        "Fire is not measured", target.ability));
 	}
-	// Leech Seed: flag 0's -10 at Magic Guard (battle.md, Leech Seed).
+	// Leech Seed: flag 0's -10 at Magic Guard (battle-moves.md, Leech Seed).
 	if (e == Effect::LeechSeed && target.ability == Ability::MagicGuard) {
 		return fail("battle: the trainer AI with Leech Seed at Magic Guard is not measured");
 	}
-	// Curse: flag 0's tests with Simple, and its -10 at Magic Guard for a Ghost (battle.md, Curse).
+	// Curse: flag 0's tests with Simple, and its -10 at Magic Guard for a Ghost (battle-moves.md, Curse).
 	if (e == Effect::Curse && (self.ability == Ability::Simple || target.ability == Ability::MagicGuard)) {
 		return fail("battle: the trainer AI with Curse beside Simple or Magic Guard is not measured");
 	}
-	// Flag 1's draw for Reversal at a target 4 times weak to it, and for Detect (battle.md, Flail and Reversal;
-	// Protect and Detect).
+	// Flag 1's draw for Reversal at a target 4 times weak to it, and for Detect (battle-moves.md, Flail and
+	// Reversal; Protect and Detect).
 	if ((e == Effect::Flail || e == Effect::Protect) && aiFlag::has(flags, aiFlag::Bit::Attack) &&
 	    typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore) {
 		return fail("battle: the trainer AI with Reversal or Detect at a target 4 times weak to it is not measured");
@@ -897,15 +903,16 @@ struct Useless {
 	int change = score::kUseless;
 };
 const std::array<Useless, 55> kUselessWhen{{
-	// Endeavor at a type it cannot touch (battle.md, Endeavor); Hidden Power again (battle.md, Hidden Power).
+	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
+	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::Encore, [](const Scoring &c, const Move &) { return c.targetEncored; }, score::kEncored},
 	{Effect::Disable, [](const Scoring &c, const Move &) { return c.targetDisabled; }, score::kDisabled},
-	// Helping Hand with no partner standing (battle.md, Helping Hand; `guess`).
+	// Helping Hand with no partner standing (battle-moves.md, Helping Hand; `guess`).
 	{Effect::HelpingHand, [](const Scoring &c, const Move &) { return c.partner == nullptr; }},
 	// Worry Seed at an ability it cannot change or that already keeps sleep off, or at a sleeping target with
-	// no move to use asleep (battle.md, Worry Seed).
+	// no move to use asleep (battle-moves.md, Worry Seed).
 	{Effect::WorrySeed, [](const Scoring &c, const Move &) {
 		 constexpr std::array kKept{Ability::Truant, Ability::Insomnia, Ability::VitalSpirit,
 		                            Ability::Multitype};
@@ -915,8 +922,9 @@ const std::array<Useless, 55> kUselessWhen{{
 		 return std::ranges::contains(kKept, static_cast<Ability>(c.target.ability)) ||
 		        ((c.target.status & kSleepBits) != 0 && !sleepMove);
 	 }},
-	// Stockpile at a count of 3; Spit Up and Swallow at 0, Swallow also at a type it cannot touch and, as Recover's
-	// block, at full HP (battle.md, Stockpile, Spit Up and Swallow). Spit Up's untouched target is the damage test's.
+	// Stockpile at a count of 3; Spit Up and Swallow at 0, Swallow also at a type it cannot touch and, as
+	// Recover's block, at full HP (battle-moves.md, Stockpile, Spit Up and Swallow). Spit Up's untouched
+	// target is the damage test's.
 	{Effect::Stockpile, [](const Scoring &c, const Move &) { return c.stockpile == kStockpileMost; }},
 	{Effect::SpitUp, [](const Scoring &c, const Move &m) {
 		 return c.stockpile == 0 && !untouched(m, c.target, c.data.types);
@@ -924,10 +932,10 @@ const std::array<Useless, 55> kUselessWhen{{
 	{Effect::Swallow, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::Swallow, [](const Scoring &c, const Move &) { return c.stockpile == 0; }},
 	{Effect::Swallow, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; }, score::kFullHp},
-	// Copycat before any move, when the AI moves first (battle.md, Copycat).
+	// Copycat before any move, when the AI moves first (battle-moves.md, Copycat).
 	{Effect::Copycat, [](const Scoring &c, const Move &) { return c.nothingUsed && c.selfSpeed > c.targetSpeed; }},
 	// Self-Destruct: at a type it cannot touch; by the AI's last member against a side with more, or with none
-	// (battle.md, Self-Destruct).
+	// (battle-moves.md, Self-Destruct).
 	{Effect::Selfdestruct, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::Selfdestruct, [](const Scoring &c, const Move &) { return c.selfReserves == 0 && c.targetReserves != 0; }},
 	{Effect::Selfdestruct, [](const Scoring &c, const Move &) { return c.selfReserves == 0; }, score::kLastBlast},
@@ -961,13 +969,14 @@ const std::array<Useless, 55> kUselessWhen{{
 	{Effect::MorningSun, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; }, score::kFullHp},
 	{Effect::Recover, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; },
 	 score::kFullHp},
-	// Acupressure with one of the AI's own stages at +6, or past +2 with Simple (battle.md, Acupressure).
+	// Acupressure with one of the AI's own stages at +6, or past +2 with Simple (battle-moves.md,
+	// Acupressure).
 	{Effect::Acupressure, [](const Scoring &c, const Move &) {
 		 const auto stages = std::span(c.self.stages).subspan(Attack);
 		 const std::uint8_t limit = c.self.ability == Ability::Simple ? kSimpleLimit : kMaxStage;
 		 return std::ranges::any_of(stages, [&](std::uint8_t st) { return st >= limit; });
 	 }},
-	// Refresh with nothing to cure (battle.md, Refresh).
+	// Refresh with nothing to cure (battle-moves.md, Refresh).
 	{Effect::Refresh, [](const Scoring &c, const Move &) {
 		 return (c.self.status & (kPoisoned | kBadlyPoisoned | kBurned | kParalysed)) == 0;
 	 }},
@@ -985,10 +994,11 @@ const std::array<Useless, 55> kUselessWhen{{
 		        });
 	 }},
 	{Effect::Safeguard, [](const Scoring &c, const Move &) { return c.guarded; }, score::kSafeguardUp},
-	{Effect::Tailwind, [](const Scoring &c, const Move &) { return c.winds[0]; }},  // battle.md, Tailwind
+	// battle-moves.md, Tailwind
+	{Effect::Tailwind, [](const Scoring &c, const Move &) { return c.winds[0]; }},
 	{Effect::Sandstorm, [](const Scoring &c, const Move &) { return c.weather == Weather::Sand; },
-	 score::kWeatherUp},  // battle.md, Sandstorm
-	// Sunny Day at a target with Hydration and a status, else with sun up (battle.md, Sunny Day).
+	 score::kWeatherUp},  // battle-moves.md, Sandstorm
+	// Sunny Day at a target with Hydration and a status, else with sun up (battle-moves.md, Sunny Day).
 	{Effect::SunnyDay,
 	 [](const Scoring &c, const Move &) {
 		 return c.target.ability == Ability::Hydration && c.target.status != 0;
@@ -996,7 +1006,7 @@ const std::array<Useless, 55> kUselessWhen{{
 	{Effect::SunnyDay, [](const Scoring &c, const Move &) { return c.weather == Weather::Sun; },
 	 score::kWeatherUp},
 	// Rain Dance at a target with Hydration and a status, else with rain up; Hail with hail up, else at a
-	// target with Ice Body (battle.md, Rain Dance and Hail).
+	// target with Ice Body (battle-moves.md, Rain Dance and Hail).
 	{Effect::RainDance,
 	 [](const Scoring &c, const Move &) {
 		 return c.target.ability == Ability::Hydration && c.target.status != 0;
@@ -1008,23 +1018,24 @@ const std::array<Useless, 55> kUselessWhen{{
 	 score::kWeatherUp},
 	{Effect::Hail, [](const Scoring &c, const Move &) { return c.target.ability == Ability::IceBody; },
 	 score::kWeatherUp},
-	// Knock Off at a target with no item, or with Sticky Hold (battle.md, Knock Off).
+	// Knock Off at a target with no item, or with Sticky Hold (battle-moves.md, Knock Off).
 	{Effect::KnockOff, [](const Scoring &c, const Move &) {
 		 return c.target.item == 0 || c.target.ability == Ability::StickyHold;
 	 }},
-	// Stealth Rock with rocks already on the target's side, or no member there to come in (battle.md, Stealth
-	// Rock).
+	// Stealth Rock with rocks already on the target's side, or no member there to come in (battle-moves.md,
+	// Stealth Rock).
 	{Effect::StealthRock,
 	 [](const Scoring &c, const Move &) { return c.targetRocks || c.targetReserves == 0; }},
-	{Effect::LeechSeed, [](const Scoring &c, const Move &) { return seedless(c.target); }},  // battle.md, Leech Seed
-	// Roar and Whirlwind with no member on the target's side to come in, or at Suction Cups (battle.md, Roar
-	// and Whirlwind); Roar's test for Soundproof is not measured, as the sound load refuses Soundproof.
+	// battle-moves.md, Leech Seed
+	{Effect::LeechSeed, [](const Scoring &c, const Move &) { return seedless(c.target); }},
+	// Roar and Whirlwind with no member on the target's side to come in, or at Suction Cups (battle-moves.md,
+	// Roar and Whirlwind); Roar's test for Soundproof is not measured, as the sound load refuses Soundproof.
 	{Effect::Roar,
 	 [](const Scoring &c, const Move &) {
 		 return c.targetReserves == 0 || c.target.ability == Ability::SuctionCups;
 	 }},
 	// Curse: a Ghost's at a target already cursed; another's with its Attack stage at the limit, else its Defence's
-	// (battle.md, Curse).
+	// (battle-moves.md, Curse).
 	{Effect::Curse,
 	 [](const Scoring &c, const Move &) {
 		 return ghostly(c.self) ? (c.target.condition & kCursed) != 0 : c.self.stages[Attack] == kMaxStage;
@@ -1043,8 +1054,8 @@ const std::array<Useless, 55> kUselessWhen{{
 	 }},
 }};
 
-// Flag 0: a move that cannot work loses (battle.md, The enemy's choice; Confusion; Sleep; Teleport; Lucky Chant;
-// Lock-On; Calm Mind).
+// Flag 0: a move that cannot work loses (battle.md, The enemy's choice; Confusion; Sleep; Teleport;
+// battle-moves.md, Lucky Chant; Lock-On; Calm Mind).
 // One of flag 0's loads of the target's ability, and the abilities its script tests next (battle.md, The AI's
 // ability guess).
 struct AbilityLoad {
@@ -1064,11 +1075,11 @@ constexpr AbilityLoad kWispLoad{{Ability::WaterVeil, Ability::MagicGuard}, 2};
 constexpr AbilityLoad kCurseLoad{{Ability::MagicGuard}, 1};
 constexpr AbilityLoad kNoGuardLoad{{Ability::NoGuard}, 1};
 constexpr AbilityLoad kWonderGuardLoad{{Ability::WonderGuard}, 1};
-constexpr AbilityLoad kDampLoad{{Ability::Damp}, 1};  // Self-Destruct's (battle.md, Self-Destruct)
-// Worry Seed's (battle.md, Worry Seed).
+constexpr AbilityLoad kDampLoad{{Ability::Damp}, 1};  // Self-Destruct's (battle-moves.md, Self-Destruct)
+// Worry Seed's (battle-moves.md, Worry Seed).
 constexpr AbilityLoad kWorryLoad{
 	{Ability::Truant, Ability::Insomnia, Ability::VitalSpirit, Ability::Multitype}, 4};
-// Magnitude's: a Mold Breaker test on the load before, then Levitate's load (battle.md, Magnitude).
+// Magnitude's: a Mold Breaker test on the load before, then Levitate's load (battle-moves.md, Magnitude).
 constexpr AbilityLoad kMagnitudeLoad{{Ability::MoldBreaker, Ability::Levitate}, 2};
 // The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
 constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect::Poison, Effect::FocusEnergy,
@@ -1127,17 +1138,17 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	} else if (m.effect == Effect::SunnyDay || m.effect == Effect::RainDance) {
 		loads[count++] = &kRainLoad;
 	} else if (m.effect == Effect::Hail) {
-		// Only past the test for hail already up (battle.md, Rain Dance and Hail).
+		// Only past the test for hail already up (battle-moves.md, Rain Dance and Hail).
 		if (c.weather != Weather::Hail) {
 			loads[count++] = &kIceBodyLoad;
 		}
 	} else if (m.effect == Effect::Curse) {
-		// A Ghost's Curse loads the target's again unless it is already cursed (battle.md, Curse).
+		// A Ghost's Curse loads the target's again unless it is already cursed (battle-moves.md, Curse).
 		if (ghostly(c.self) && (target.condition & kCursed) == 0) {
 			loads[count++] = &kCurseLoad;
 		}
 	} else if (m.effect == Effect::LeechSeed) {
-		// Only past the seeded and Grass tests (battle.md, Leech Seed).
+		// Only past the seeded and Grass tests (battle-moves.md, Leech Seed).
 		if (!seedless(target)) {
 			loads[count++] = &kCurseLoad;
 		}
@@ -1152,7 +1163,7 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	} else if (m.effect == Effect::WorrySeed) {
 		loads[count++] = &kWorryLoad;
 	} else if (m.effect == Effect::Tickle) {
-		// Clear Body's load, unless the user has Mold Breaker (battle.md, Tickle).
+		// Clear Body's load, unless the user has Mold Breaker (battle-moves.md, Tickle).
 		if (c.self.ability != raw(Ability::MoldBreaker)) {
 			loads[count++] = &kClearBodyLoad;
 		}
@@ -1181,7 +1192,7 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 		return r;
 	}
 	// Roar and Whirlwind at a side with a member to come in: the AI's terms past flag 0's tests are not
-	// measured (battle.md, Roar and Whirlwind).
+	// measured (battle-moves.md, Roar and Whirlwind).
 	if (m.effect == Effect::Roar && c.targetReserves != 0 && c.target.ability != Ability::SuctionCups) {
 		return fail("battle: trainer AI flag 0 with Roar at a side with a reserve is not measured");
 	}
@@ -1189,7 +1200,7 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	if ((m.effect == Effect::Confuse || m.effect == Effect::Swagger) && (target.condition & kConfusionTurns) != 0) {
 		c.score[s] += score::kConfused;
 	} else if ((m.effect == Effect::Confuse || m.effect == Effect::Swagger) && c.targetGuarded) {
-		c.score[s] += score::kUseless;  // battle.md, Safeguard
+		c.score[s] += score::kUseless;  // battle-moves.md, Safeguard
 	}
 	if ((m.effect == Effect::PutToSleep || m.effect == Effect::Paralyse) && target.status != 0) {
 		c.score[s] += score::kUseless;
@@ -1201,7 +1212,7 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	for (const Useless &u : kUselessWhen) {
 		if (m.effect == u.effect && u.test(c, m)) {
 			c.score[s] += u.change;
-			return {};  // the first penalty ends flag 0's script for the move (battle.md, Captivate)
+			return {};  // the first penalty ends flag 0's script for the move (battle-moves.md, Captivate)
 		}
 	}
 	const auto change = statChange(m);
@@ -1239,7 +1250,7 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	if (c.estimated[s] >= c.target.hp) {
 		c.score[s] += m.effect == Effect::PriorityDamage ? score::kQuickKnockOut : score::kKnockOut;
 	} else if (c.estimated[s] != 0 && c.estimated[s] < c.best) {
-		// -1 for a weaker move, not for one estimated at 0 (battle.md, Magnitude).
+		// -1 for a weaker move, not for one estimated at 0 (battle-moves.md, Magnitude).
 		c.score[s] += score::kWeaker;
 	} else if (moveScore(m, c.target, c.data) == kFourTimesScore) {
 		return fail("battle: trainer AI flag 1 with a four-times effective move short of a knock-out is not measured");
@@ -1247,7 +1258,8 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	return {};
 }
 
-// Flag 2's stat-drop blocks (battle.md, Flag 2), Bide's (battle.md, Bide) and a resisted drain's (battle.md, Absorb).
+// Flag 2's stat-drop blocks (battle.md, Flag 2), Bide's (battle-moves.md, Bide) and a resisted drain's
+// (battle.md, Absorb).
 Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	const Battler &self = c.self, &target = c.target;
 	const std::uint32_t own = hpPercent(self), theirs = hpPercent(target);
@@ -1257,8 +1269,8 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	if (m.effect == Effect::Drain && moveScore(m, target, c.data) <= kHalfScore) {
 		c.chance(s, kFlag2Odds, kResistedDrain);
 	}
-	// The Sports: +1 at a target of the type they weaken, else -1, and -1 under half HP (battle.md, Mud Sport; Water
-	// Sport).
+	// The Sports: +1 at a target of the type they weaken, else -1, and -1 under half HP (battle-moves.md, Mud
+	// Sport; Water Sport).
 	constexpr std::array<std::pair<Effect, Type>, 2> kSportTargets{{{Effect::MudSport, Type::Electric},
 	                                                                 {Effect::WaterSport, Type::Fire}}};
 	for (const auto &[sport, weakened] : kSportTargets) {
@@ -1268,14 +1280,14 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		}
 	}
 	// Stealth Rock: a draw for +1, and on a pass a second for +1 when the AI knows Roar or Whirlwind
-	// (battle.md, Stealth Rock).
+	// (battle-moves.md, Stealth Rock).
 	if (m.effect == Effect::StealthRock && c.chance(s, kRockOdds, 1) &&
 	    std::ranges::any_of(self.moves,
 	                        [](std::uint16_t k) { return k == MoveId::Roar || k == MoveId::Whirlwind; })) {
 		c.chance(s, kRoarOdds, 1);
 	}
 	// The weather moves: -1 at low HP, else +1 with another weather up, and Hail's +2 more when the AI knows
-	// Blizzard (battle.md, Sunny Day; Rain Dance and Hail).
+	// Blizzard (battle-moves.md, Sunny Day; Rain Dance and Hail).
 	if (const Weather w = weatherSetBy(m.effect); w != Weather::None && m.effect != Effect::Sandstorm) {
 		const bool other = c.weather != Weather::None && c.weather != w;
 		const bool blizzard = w == Weather::Hail && std::ranges::contains(self.moves, raw(MoveId::Blizzard));
@@ -1349,7 +1361,7 @@ Result<void> scoreStatus(Scoring &c, std::size_t s, const Move &m) {
 	return {};
 }
 
-// Flag 7's term for Discharge, which also hits the AI's partner (battle.md, Discharge): no draw.
+// Flag 7's term for Discharge, which also hits the AI's partner (battle-doubles.md, Discharge): no draw.
 Result<int> dischargePartner(const Battler *partner) {
 	if (partner == nullptr) {
 		return fail("battle: trainer AI flag 7 with Discharge and no partner standing is not measured");
@@ -1364,8 +1376,8 @@ Result<int> dischargePartner(const Battler *partner) {
 	return has(Type::Ground) ? score::kPartnerSafe : score::kPartnerHit;
 }
 
-// Flag 7's partner branch for Future Sight (battle.md, Future Sight), not decoded: refused beside a partner that knows
-// Future Sight or Doom Desire.
+// Flag 7's partner branch for Future Sight (battle-moves.md, Future Sight), not decoded: refused beside a
+// partner that knows Future Sight or Doom Desire.
 Result<int> futureSightPartner(const Battler *partner) {
 	const auto knows = [&](MoveId id) { return std::ranges::find(partner->moves, raw(id)) != partner->moves.end(); };
 	if (partner != nullptr && (knows(MoveId::FutureSight) || knows(MoveId::DoomDesire))) {
@@ -1375,7 +1387,7 @@ Result<int> futureSightPartner(const Battler *partner) {
 	return 0;
 }
 
-// Flag 7's term for Earthquake, which also hits the AI's partner (battle.md, Earthquake): no draw.
+// Flag 7's term for Earthquake, which also hits the AI's partner (battle-moves.md, Earthquake): no draw.
 Result<int> quakePartner(const Battler *partner) {
 	if (partner == nullptr) {
 		return fail("battle: trainer AI flag 7 with Earthquake and no partner standing is not measured");
@@ -1410,8 +1422,9 @@ Result<void> partnerTerm(Scoring &c, std::size_t s) {
 	return {};
 }
 
-// Follow Me under flag 7 (battle.md, Follow Me): one draw, and on 64 or more a change by the AI's own HP band and its
-// partner's, each band above 30%, 50% and 90% of the HP. Rows are the AI's band, columns its partner's, lowest first.
+// Follow Me under flag 7 (battle-moves.md, Follow Me): one draw, and on 64 or more a change by the AI's own
+// HP band and its partner's, each band above 30%, 50% and 90% of the HP. Rows are the AI's band, columns its
+// partner's, lowest first.
 constexpr std::uint8_t kFollowOdds = 64;
 constexpr std::array<std::uint32_t, 3> kFollowBands{30, 50, 90};
 constexpr std::array<std::array<int, 4>, 4> kFollowChange{{
@@ -1431,10 +1444,11 @@ Result<void> followTerm(Scoring &c, std::size_t s) {
 	return {};
 }
 
-// Flag 7's Gravity block (battle.md, Gravity): what floats is Levitate, the Flying type or Magnet Rise. The AI reads
-// its own side's abilities; a foe's counts only when its species has Levitate alone, and a species with Levitate as
-// one of two is refused, as the AI's memory of a shown ability is not played. Every slot is read, fainted or not:
-// the engine refuses a fainted one, whose stale values it does not keep as the game does.
+// Flag 7's Gravity block (battle-moves.md, Gravity): what floats is Levitate, the Flying type or Magnet Rise.
+// The AI reads its own side's abilities; a foe's counts only when its species has Levitate alone, and a
+// species with Levitate as one of two is refused, as the AI's memory of a shown ability is not played. Every
+// slot is read, fainted or not: the engine refuses a fainted one, whose stale values it does not keep as the
+// game does.
 constexpr std::uint8_t kFloatOdds = 64;
 
 Result<bool> floats(const Scoring &c, const Battler *b, bool foe) {
@@ -1483,9 +1497,9 @@ Result<void> gravityTerm(Scoring &c, std::size_t s) {
 	return {};
 }
 
-// Flag 7's Sandstorm block (battle.md, Sandstorm): +2 for the AI itself and +2 for its partner, each that is
-// a Rock type or has Sand Veil. No draw. Without a partner standing it is refused: what the game reads there
-// is not measured.
+// Flag 7's Sandstorm block (battle-moves.md, Sandstorm): +2 for the AI itself and +2 for its partner, each
+// that is a Rock type or has Sand Veil. No draw. Without a partner standing it is refused: what the game
+// reads there is not measured.
 Result<void> sandTerm(Scoring &c, std::size_t s) {
 	if (c.partner == nullptr) {
 		return fail("battle: trainer AI flag 7 with Sandstorm and no partner standing is not measured");
@@ -1497,8 +1511,8 @@ Result<void> sandTerm(Scoring &c, std::size_t s) {
 	return {};
 }
 
-// Flag 7's Sunny Day, Rain Dance and Hail blocks (battle.md, Sunny Day; Rain Dance and Hail): terms for the
-// AI and its partner with an ability that works in the weather, which are refused, and Hail's +2 for each
+// Flag 7's Sunny Day, Rain Dance and Hail blocks (battle-moves.md, Sunny Day; Rain Dance and Hail): terms for
+// the AI and its partner with an ability that works in the weather, which are refused, and Hail's +2 for each
 // that knows Blizzard. Without a partner standing it is refused, as Sandstorm's.
 Result<void> weatherTerm(Scoring &c, std::size_t s) {
 	const Move &m = *c.moves[s];
@@ -1542,14 +1556,14 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 	    t != kStatusTerms.end()) {
 		return t->second(c, s);
 	}
-	// A move the AI estimates at 0 goes the status moves' way, to the move list (battle.md, Flail and Reversal;
-	// Magnitude).
+	// A move the AI estimates at 0 goes the status moves' way, to the move list (battle-moves.md, Flail and
+	// Reversal; Magnitude).
 	if (statLowering(m) || !aiDamaging(m) || unestimated(m)) {
 		return partnerTerm(c, s);
 	}
 	if (partnerHelps()) {
 		// Past the move list and the type tests, a move with an estimate gains, the fixed-damage ones aside
-		// (battle.md, Helping Hand).
+		// (battle-moves.md, Helping Hand).
 		const bool listed = std::ranges::any_of(kPartnerTerms, [&](const auto &row) {
 			return c.self.moves[s] == raw(row.first);
 		});
@@ -1608,7 +1622,7 @@ constexpr std::array<FlagUnit, 11> kFlagUnits{scoreBasic,   scoreAttack,  scoreE
                                              scoreNothing, scoreFlag9,   scoreSetupList};
 
 // A special move's estimate at a Rock target in sand is refused, as is a Fire or Water move's in sun or rain:
-// whether the AI's estimate reads the weather is not measured (battle.md, Sandstorm; Sunny Day).
+// whether the AI's estimate reads the weather is not measured (battle-moves.md, Sandstorm; Sunny Day).
 Result<void> weatherEstimated(const Scoring &c, const Move &m) {
 	const bool rock = std::ranges::find(c.target.types, raw(Type::Rock)) != c.target.types.end();
 	if (c.weather == Weather::Sand && m.kind == MoveKind::Special && rock) {
@@ -1729,7 +1743,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			}
 		}
 	}
-	// A disabled move is scored as any, and left out after (battle.md, Disable).
+	// A disabled move is scored as any, and left out after (battle-moves.md, Disable).
 	for (std::size_t s = 0; s < c.moves.size(); ++s) {
 		if (lasting.disabled != 0 && self.moves[s] == lasting.disabled) {
 			c.score[s] = score::kBarred;
@@ -1740,9 +1754,10 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 
 namespace {
 
-// ORed into the trainer's flags in a double battle (battle.md, Double battles: the AI).
+// ORed into the trainer's flags in a double battle (battle-doubles.md, Double battles: the AI).
 constexpr std::uint32_t kDoubleFlag = aiFlag::mask(aiFlag::Bit::Strongest);
-// The values the AI draws before a target's scores and before each target's (battle.md, Double battles: the AI).
+// The values the AI draws before a target's scores and before each target's (battle-doubles.md, Double
+// battles: the AI).
 constexpr std::size_t kAiValues = 4;
 
 }  // namespace
@@ -1758,8 +1773,9 @@ struct Aim {
 Result<Aim> bestAgainst(BattleState &state, std::uint8_t battler, std::uint8_t i, const Data &data) {
 	const Battler &self = state.battlers[battler];
 	const std::uint8_t ally = battler ^ 2u;
-	// The second battler of a one-trainer double reads no flags of the trainer's (battle.md, Double battles: the AI);
-	// in a multi battle each AI battler reads its own trainer's (battle.md, Multi battles).
+	// The second battler of a one-trainer double reads no flags of the trainer's (battle-doubles.md, Double
+	// battles: the AI); in a multi battle each AI battler reads its own trainer's (battle-doubles.md, Multi
+	// battles).
 	const std::array<std::uint32_t, 4> trainerFlags{0, state.aiFlags, state.partnerFlags,
 	                                                state.multi ? state.secondFlags : 0};
 	const std::uint32_t flags = trainerFlags[battler] | kDoubleFlag;
@@ -1781,7 +1797,7 @@ Result<Aim> bestAgainst(BattleState &state, std::uint8_t battler, std::uint8_t i
 		return fail("battle: the trainer's battler has no move");
 	}
 	if (top < 0) {
-		// The game keeps each target's best as an unsigned byte (battle.md, Double battles: the AI).
+		// The game keeps each target's best as an unsigned byte (battle-doubles.md, Double battles: the AI).
 		return fail("battle: the trainer AI with a best score below 0 is not measured");
 	}
 	return Aim{.slot = tied[static_cast<std::size_t>(state.rng.next() % count)], .score = top};
@@ -1922,7 +1938,8 @@ Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data 
 	const std::uint8_t target = tied[static_cast<std::size_t>(state.rng.next() % count)];
 	const std::uint16_t chosen = state.battlers[battler].moves[bestSlot[target]];
 	const bool self = chosen < data.moves.size() && selfAimed(state.battlers[battler], data.moves[chosen]);
-	// A move at the user or its partner, picked at a foe, is aimed at the user (battle.md, Acupressure).
+	// A move at the user or its partner, picked at a foe, is aimed at the user (battle-moves.md,
+	// Acupressure).
 	const bool foeAimed = chosen < data.moves.size() && data.moves[chosen].target == Target::UserOrAlly &&
 	                      target % 2 != battler % 2;
 	return Choice{.slot = bestSlot[target], .target = self || foeAimed ? battler : target};

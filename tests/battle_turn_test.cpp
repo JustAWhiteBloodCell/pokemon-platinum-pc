@@ -66,7 +66,8 @@ void turns() {
 	PT_CHECK(gt && gt->actions.size() == 2 && gt->actions[1].move == 45);
 	PT_CHECK(gt && g.rng.state == after(0xF2A74DE4, 1 + 4 + (gt->actions[0].hit ? 7 : 5) + (gt->actions[1].hit ? 5 : 3) + 2));
 	PT_CHECK(gt && g.battlers[0].stages[Attack] == (gt->actions[1].hit ? 5 : 6));
-	// Swift draws no accuracy: it hits at the lowest accuracy against the highest evasion (battle.md, Swift).
+	// Swift draws no accuracy: it hits at the lowest accuracy against the highest evasion (battle-moves.md,
+	// Swift).
 	for (std::uint32_t seed = 0; seed < 50; ++seed) {
 		BattleState w = wild(seed);
 		w.battlers[0].moves = {101, 0, 0, 0};

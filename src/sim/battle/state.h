@@ -76,8 +76,8 @@ struct BattleState {
 	std::array<Battler, 4> battlers{};  // 0 and 2 the player's, 1 and 3 the foe's
 	Lcg rng{};                          // the battle's own generator (battle.md, The battle's generator)
 	std::uint32_t aiFlags = 0;          // the trainer's (trainers.md); 0 for a wild battle
-	// A multi battle (battle.md, Multi battles): battler 2 is an AI partner's and battler 3 a second trainer's, each
-	// with its own trainer's AI flags. Only battler 0's party gains experience.
+	// A multi battle (battle-doubles.md, Multi battles): battler 2 is an AI partner's and battler 3 a second
+	// trainer's, each with its own trainer's AI flags. Only battler 0's party gains experience.
 	bool multi = false;
 	std::uint32_t partnerFlags = 0;
 	std::uint32_t secondFlags = 0;
@@ -105,70 +105,81 @@ struct BattleState {
 	// A double battle.
 	std::uint8_t playerReserves = 0;      // the player's members able to come in for a fainted battler
 	std::uint8_t replacing = kNoBattler;   // the fainted player battler waiting for a member (replace)
-	// By battler: who holds it with Wrap or Bind; the hold ends when that battler faints or leaves (battle.md, Wrap
-	// and Bind).
+	// By battler: who holds it with Wrap or Bind; the hold ends when that battler faints or leaves
+	// (battle-moves.md, Wrap and Bind).
 	std::array<std::uint8_t, 4> trapper{kNoBattler, kNoBattler, kNoBattler, kNoBattler};
-	// By battler, while it bides: the damage taken, and the last battler that dealt it (battle.md, Bide).
+	// By battler, while it bides: the damage taken, and the last battler that dealt it (battle-moves.md,
+	// Bide).
 	std::array<std::uint16_t, 4> stored{};
 	std::array<std::uint8_t, 4> struckBy{kNoBattler, kNoBattler, kNoBattler, kNoBattler};
-	std::array<std::uint8_t, 2> chant{};  // Lucky Chant's turns left by side (battle.md, Lucky Chant)
-	// By battler: Lock-On's turns left on it, and the battler whose lock it is (battle.md, Lock-On).
+	std::array<std::uint8_t, 2> chant{};  // Lucky Chant's turns left by side (battle-moves.md, Lucky Chant)
+	// By battler: Lock-On's turns left on it, and the battler whose lock it is (battle-moves.md, Lock-On).
 	std::array<std::uint8_t, 4> locked{};
 	std::array<std::uint8_t, 4> lockedBy{kNoBattler, kNoBattler, kNoBattler, kNoBattler};
 	// By slot: Future Sight's turns left before it lands there, its user, its move and the damage worked out at use
-	// (battle.md, Future Sight). The slot is hit, whoever stands in it then.
+	// (battle-moves.md, Future Sight). The slot is hit, whoever stands in it then.
 	std::array<std::uint8_t, 4> foreseen{};
 	std::array<std::uint8_t, 4> foreseenBy{kNoBattler, kNoBattler, kNoBattler, kNoBattler};
 	std::array<std::uint16_t, 4> foreseenMove{}, foreseenDamage{};
 	// By side: a Future Sight is due there (the side word's 0x10). Kept when it would land on an empty slot.
 	std::array<bool, 2> foreseeing{};
-	// Each slot's speed as the last turn-order compare stored it; Gyro Ball reads these (battle.md, Gyro Ball). 0 until
-	// the first compare.
+	// Each slot's speed as the last turn-order compare stored it; Gyro Ball reads these (battle-moves.md,
+	// Gyro Ball). 0 until the first compare.
 	std::array<std::uint32_t, 4> compared{};
-	// By battler: the turn it came in on, which Fake Out's test compares with `turns` (battle.md, Fake Out).
+	// By battler: the turn it came in on, which Fake Out's test compares with `turns` (battle-moves.md, Fake
+	// Out).
 	std::array<std::uint32_t, 4> arrived{};
-	// By side: the battler whose Follow Me draws the other side's single-target moves this turn (battle.md, Follow Me).
+	// By side: the battler whose Follow Me draws the other side's single-target moves this turn
+	// (battle-moves.md, Follow Me).
 	std::array<std::uint8_t, 2> followed{kNoBattler, kNoBattler};
-	// By side, then Reflect and Light Screen (kReflect, kLightScreen): the screen's turns left, 0 for none (battle.md, Reflect and Light
-	// Screen).
+	// By side, then Reflect and Light Screen (kReflect, kLightScreen): the screen's turns left, 0 for none
+	// (battle-moves.md, Reflect and Light Screen).
 	std::array<std::array<std::uint8_t, 2>, 2> screens{};
-	// By battler: the move it last used, which Mimic copies and Spite cuts (battle.md, Mimic; Spite); 0 for none since
-	// it came in, or when its last action ran no move.
+	// By battler: the move it last used, which Mimic copies and Spite cuts (battle-moves.md, Mimic; Spite); 0
+	// for none since it came in, or when its last action ran no move.
 	std::array<std::uint16_t, 4> used{};
-	std::uint8_t gravity = 0;  // Gravity's turns left, 0 for none (battle.md, Gravity)
-	std::array<std::uint8_t, 2> safeguard{};  // Safeguard's turns left by side, 0 for none (battle.md, Safeguard)
-	// By battler: Protect's uses in a row, 0-3 (battle.md, Protect and Detect); 0 as a battler comes in.
+	std::uint8_t gravity = 0;  // Gravity's turns left, 0 for none (battle-moves.md, Gravity)
+	// Safeguard's turns left by side, 0 for none (battle-moves.md, Safeguard)
+	std::array<std::uint8_t, 2> safeguard{};
+	// By battler: Protect's uses in a row, 0-3 (battle-moves.md, Protect and Detect); 0 as a battler comes
+	// in.
 	std::array<std::uint8_t, 4> protects{};
-	// By battler: Taunt's turns left, 0 for none; moves of power 0 are barred while it runs (battle.md, Taunt).
+	// By battler: Taunt's turns left, 0 for none; moves of power 0 are barred while it runs (battle-moves.md,
+	// Taunt).
 	std::array<std::uint8_t, 4> taunted{};
-	// By battler: the turn ends left before Charge's mark goes, 0 for none (battle.md, Charge); 0 as it comes in.
+	// By battler: the turn ends left before Charge's mark goes, 0 for none (battle-moves.md, Charge); 0 as it
+	// comes in.
 	std::array<std::uint8_t, 4> charged{};
 	// By battler: the move Encore holds it to, 0 for none, that move's slot, and the count the turn ends lower
-	// (battle.md, Encore); none as it comes in.
+	// (battle-moves.md, Encore); none as it comes in.
 	std::array<std::uint16_t, 4> encored{};
 	std::array<std::uint8_t, 4> encoreSlot{}, encoreLeft{};
-	// By battler: the target of its last choice, which an encored battler keeps (battle.md, Encore).
+	// By battler: the target of its last choice, which an encored battler keeps (battle-moves.md, Encore).
 	std::array<std::uint8_t, 4> aimedAt{};
-	// By battler: Rollout's uses left in its chain, while the lock is on (battle.md, Rollout); none as it comes in.
+	// By battler: Rollout's uses left in its chain, while the lock is on (battle-moves.md, Rollout); none as
+	// it comes in.
 	std::array<std::uint8_t, 4> rolls{};
-	// The last move any battler used, which Copycat calls; 0 before the first (battle.md, Copycat).
+	// The last move any battler used, which Copycat calls; 0 before the first (battle-moves.md, Copycat).
 	std::uint16_t battleLast = 0;
 	// By battler: the last move with the mirror flag aimed at it, hit or missed, which Mirror Move plays (battle.md,
 	// Mirror Move); none as it comes in.
 	std::array<std::uint16_t, 4> mirrored{};
-	// By battler: Stockpile's count, and the Defense and Sp. Def stages it added (battle.md, Stockpile, Spit Up and
-	// Swallow); none as it comes in.
+	// By battler: Stockpile's count, and the Defense and Sp. Def stages it added (battle-moves.md, Stockpile,
+	// Spit Up and Swallow); none as it comes in.
 	std::array<std::uint8_t, 4> stockpile{}, piledDefence{}, piledSpDefence{};
-	// By battler: the move Disable bars, 0 for none, and the count the turn ends lower (battle.md, Disable);
-	// none as it comes in.
+	// By battler: the move Disable bars, 0 for none, and the count the turn ends lower (battle-moves.md,
+	// Disable); none as it comes in.
 	std::array<std::uint16_t, 4> disabled{};
 	std::array<std::uint8_t, 4> disableLeft{};
-	// By battler: Fury Cutter's hits in a row, up to kFuryMost (battle.md, Fury Cutter); none as it comes in.
+	// By battler: Fury Cutter's hits in a row, up to kFuryMost (battle-moves.md, Fury Cutter); none as it
+	// comes in.
 	std::array<std::uint8_t, 4> furyCuts{};
-	std::array<std::uint8_t, 2> tailwind{};  // Tailwind's turn ends left by side, 0 for none (battle.md, Tailwind)
-	Weather weather = Weather::None;  // the field's weather, and its turn ends left (battle.md, Sandstorm)
+	// Tailwind's turn ends left by side, 0 for none (battle-moves.md, Tailwind)
+	std::array<std::uint8_t, 2> tailwind{};
+	// the field's weather, and its turn ends left (battle-moves.md, Sandstorm)
+	Weather weather = Weather::None;
 	std::uint8_t weatherLeft = 0;
-	std::array<bool, 2> rocks{};  // by side: Stealth Rock's rocks lie there (battle.md, Stealth Rock)
+	std::array<bool, 2> rocks{};  // by side: Stealth Rock's rocks lie there (battle-moves.md, Stealth Rock)
 	// The Great Marsh's battle (battle.md, The Great Marsh's battle): the balls left; the catch and flee
 	// bytes that bait and mud move, 0-12; and whether the wild Pokémon flees this turn, drawn as the menu
 	// opened.
@@ -215,7 +226,7 @@ struct Action {
 	bool raisedSelf = false;       // the move's chance raised the user's five stats
 	bool inflicted = false;        // a status move put the target to sleep, kParalysed or confused it
 	std::uint8_t strikes = 0;      // the strikes that landed, for a multi-hit move
-	std::uint16_t recoiled = 0;    // HP the user lost to recoil or its Curse (battle.md, Recoil; Curse)
+	std::uint16_t recoiled = 0;    // HP the user lost to recoil or its Curse (battle-moves.md, Recoil; Curse)
 	bool operator==(const Action &) const = default;
 };
 
@@ -236,28 +247,34 @@ struct Turn {
 	std::array<bool, 4> hurtItself{};      // by battler, in its confusion (battle.md, Confusion)
 	std::array<bool, 4> slept{};           // by battler: asleep as its move came (battle.md, Sleep)
 	std::array<bool, 4> frozen{};          // by battler: frozen as its move came (battle.md, Freeze)
-	std::array<bool, 4> recharged{};       // by battler: its action spent recharging (battle.md, Recharge)
+	// by battler: its action spent recharging (battle-moves.md, Recharge)
+	std::array<bool, 4> recharged{};
 	std::array<bool, 4> flinched{};        // by battler: a flinch chance passed against it (battle.md, Flinching)
 	std::array<std::uint16_t, 4> residual{};  // by battler: HP lost to poison or a burn at the turn's end
 	std::array<std::uint16_t, 4> squeezed{};  // by battler: HP lost to a trap at the turn's end
-	std::array<std::uint16_t, 4> cursed{};    // by battler: HP lost to a curse at the turn's end (battle.md, Curse)
+	// by battler: HP lost to a curse at the turn's end (battle-moves.md, Curse)
+	std::array<std::uint16_t, 4> cursed{};
 	std::array<std::uint16_t, 4> ringed{};    // by battler: HP Aqua Ring gave back at the turn's end
 	std::array<std::uint16_t, 4> sapped{};    // by battler: HP lost to Leech Seed at the turn's end
 	std::array<std::uint16_t, 4> sanded{};    // by battler: HP lost to sand or hail at the turn's end
-	// By battler: the move it chose this turn and has not used yet, 0 for none (battle.md, Sucker Punch).
+	// By battler: the move it chose this turn and has not used yet, 0 for none (battle-moves.md, Sucker
+	// Punch).
 	std::array<std::uint16_t, 4> pending{};
-	// By battler: protected this turn by Protect or Detect, until Feint lifts it (battle.md, Protect and Detect).
+	// By battler: protected this turn by Protect or Detect, until Feint lifts it (battle-moves.md, Protect
+	// and Detect).
 	std::array<bool, 4> shielded{};
-	// By battler: a partner's Helping Hand took on it this turn (battle.md, Helping Hand).
+	// By battler: a partner's Helping Hand took on it this turn (battle-moves.md, Helping Hand).
 	std::array<bool, 4> helped{};
-	std::array<bool, 4> endured{};  // by battler: Endure took this turn, so a hit leaves it 1 HP (battle.md, Endure)
+	// by battler: Endure took this turn, so a hit leaves it 1 HP (battle-moves.md, Endure)
+	std::array<bool, 4> endured{};
 	// By battler: its move was barred as it came, by Disable or, of power 0, by Taunt (battle.md: Disable;
 	// Taunt).
 	std::array<bool, 4> barred{};
 	// By battler: the battlers still to act when its move came, itself counted; 0 where not counted (battle.md,
 	// Protect and Detect).
 	std::array<std::uint8_t, 4> left{};
-	std::array<std::uint16_t, 4> berried{};   // by battler: HP a held item gave back (battle.md, Held items)
+	// by battler: HP a held item gave back (battle-moves.md, Held items)
+	std::array<std::uint16_t, 4> berried{};
 	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins a single battle: the fighter's
 	// Experience given: in a double battle by the engine as each foe falls, to each standing player battler; in a
 	// single battle by sim::wild, to each party member that took part.

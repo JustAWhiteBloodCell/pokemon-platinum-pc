@@ -400,7 +400,8 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 	d.rng.state = next.battleSeed.value_or(next.field.state);
 	next.battleSeed.reset();
 	d.aiFlags = trainer.aiFlags;
-	d.criticals = true;  // trainer 368's double battle draws for critical hits (battle.md, Double battles)
+	// trainer 368's double battle draws for critical hits (battle-doubles.md, Double battles)
+	d.criticals = true;
 	battle::noteSpeeds(d);  // the sorts as the battle opens
 	d.playerId = next.trainerId;
 	for (const battle::Battler &foe : *party) {
@@ -452,7 +453,7 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 	d.aiFlags = world.battle.trainers[start.enemy1].aiFlags;
 	d.partnerFlags = world.battle.trainers[start.partner].aiFlags;
 	d.secondFlags = world.battle.trainers[start.enemy2].aiFlags;
-	d.criticals = true;  // as in trainer 368's double battle (battle.md, Double battles)
+	d.criticals = true;  // as in trainer 368's double battle (battle-doubles.md, Double battles)
 	State next = state;
 	d.rng.state = next.battleSeed.value_or(next.field.state);
 	next.battleSeed.reset();
@@ -778,8 +779,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		battle::Battler &out = next.party[next.fighting];
 		out.hp = b.battlers[0].hp;
 		out.pp = b.battlers[0].pp;
-		out.status = b.battlers[0].status & ~battle::kToxicCounter;  // battle.md, Toxic
-		out.item = b.battlers[0].item;  // a berry used up stays gone after the battle (battle.md, Held items)
+		out.status = b.battlers[0].status & ~battle::kToxicCounter;  // battle-moves.md, Toxic
+		// a berry used up stays gone after the battle (battle-moves.md, Held items)
+		out.item = b.battlers[0].item;
 	}
 	auto turn = battle::step(
 		b, battle::TurnInput{.player = {battle::Choice{.slot = choice.slot}},
@@ -808,7 +810,8 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			next.field.next();
 		}
 	}
-	// The trainer's own switch, or one Roar forced (battle.md, Roar and Whirlwind): a new foe to see and to share.
+	// The trainer's own switch, or one Roar forced (battle-moves.md, Roar and Whirlwind): a new foe to see
+	// and to share.
 	if (const auto in = turn->enemySwitched ? turn->enemySwitched : turn->forcedIn; in) {
 		next.enemyMember = *in;
 		markDex(next.dexSeen, b.battlers[1].species);
@@ -950,7 +953,8 @@ void giveBack(battle::Battler &entry, const battle::Battler &out) {
 	entry.hp = out.hp;
 	entry.maxHp = out.maxHp;
 	for (std::size_t slot = 0; slot < entry.moves.size(); ++slot) {
-		if ((out.counters & battle::kMimickedFirst << slot) == 0) {  // a mimicked slot keeps the party's move (battle.md, Mimic)
+		// a mimicked slot keeps the party's move (battle-moves.md, Mimic)
+		if ((out.counters & battle::kMimickedFirst << slot) == 0) {
 			entry.moves[slot] = out.moves[slot];
 			entry.pp[slot] = out.pp[slot];
 		}
@@ -1024,7 +1028,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 		next.money -= lost;
 	} else {
 		constexpr std::uint32_t moneyLimit = 999999;
-		// A multi battle pays both trainers' prizes (battle.md, Multi battles).
+		// A multi battle pays both trainers' prizes (battle-doubles.md, Multi battles).
 		for (std::uint16_t paying : {next.trainer, next.secondTrainer}) {
 			if (paying == 0) {
 				continue;

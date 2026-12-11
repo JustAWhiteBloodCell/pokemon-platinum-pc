@@ -51,13 +51,14 @@ namespace pt::sim::battle {
 [[nodiscard]] Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const formats::move::Move &move);
 
 // A burn or poison chance's draw after a hit, and the status it gives (battle.md, Burn and poison).
-// A stat-drop chance after a hit (battle.md, Stat drops by chance): one draw, then the stage falls by 1 unless the
-// target is down, at stage 0, or kept by Keen Eye. Refused: the abilities that change or block it, until measured.
+// A stat-drop chance after a hit (battle-moves.md, Stat drops by chance): one draw, then the stage falls by 1
+// unless the target is down, at stage 0, or kept by Keen Eye. Refused: the abilities that change or block it,
+// until measured.
 [[nodiscard]] Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target,
                                         const formats::move::Move &move);
 
-// A held item's heal (battle.md, Held items): at half the maximum HP or less, a berry heals and is used up, with no
-// draw. The HP it gave back; 0 for a battler down, above half, or holding none.
+// A held item's heal (battle-moves.md, Held items): at half the maximum HP or less, a berry heals and is used
+// up, with no draw. The HP it gave back; 0 for a battler down, above half, or holding none.
 [[nodiscard]] std::uint16_t heldHeal(Battler &battler, const Data &data);
 
 [[nodiscard]] Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target,
@@ -66,8 +67,8 @@ namespace pt::sim::battle {
 // The HP poison or a burn takes at the turn's end: an eighth of the maximum, at least 1; 0 without them.
 [[nodiscard]] std::uint16_t residual(Battler &b);
 
-// A trap's turn end (battle.md, Wrap and Bind): the counter falls by 1 and, while it is not 0, the battler loses a
-// sixteenth of its maximum HP, at least 1. Returns the HP to lose. Refused: Magic Guard.
+// A trap's turn end (battle-moves.md, Wrap and Bind): the counter falls by 1 and, while it is not 0, the
+// battler loses a sixteenth of its maximum HP, at least 1. Returns the HP to lose. Refused: Magic Guard.
 [[nodiscard]] Result<std::uint16_t> squeeze(Battler &b);
 
 // Wrap's or Bind's hold after a hit on a standing target not already held: the length draw, r % 4 + 3.
@@ -80,37 +81,37 @@ void hold(Lcg &rng, Battler &target);
 // Whether `battler` is one of the battle's and has HP left.
 [[nodiscard]] bool standing(const BattleState &state, std::uint8_t battler);
 
-// A pass's draws (battle.md, Double battles: passes): Trace's pick, one for each battler, standing or not, whose
-// foes all stand without an ability Trace refuses. A single battle with a battler down draws none.
+// A pass's draws (battle-doubles.md, Double battles: passes): Trace's pick, one for each battler, standing or
+// not, whose foes all stand without an ability Trace refuses. A single battle with a battler down draws none.
 [[nodiscard]] std::uint8_t passDraws(const BattleState &state);
 
 // What the screens on `target`'s side make of a physical and a special move at it: 2/3 in a double battle while both
-// battlers of that side stand, else a half (battle.md, Reflect and Light Screen).
+// battlers of that side stand, else a half (battle-moves.md, Reflect and Light Screen).
 [[nodiscard]] Screens screensAt(const BattleState &state, std::uint8_t target);
 void pass(BattleState &state);
 
-// The holds `battler` has on others end, as it faints or leaves (battle.md, Wrap and Bind).
+// The holds `battler` has on others end, as it faints or leaves (battle-moves.md, Wrap and Bind).
 void let(BattleState &state, std::uint8_t battler);
-// In a double battle a battler at 0 HP is reset at once, its holds end and the experience is given (battle.md, Double
-// battles: the end); a single battle ends instead, and nothing is done here.
+// In a double battle a battler at 0 HP is reset at once, its holds end and the experience is given
+// (battle-doubles.md, Double battles: the end); a single battle ends instead, and nothing is done here.
 [[nodiscard]] Result<void> knockedOut(BattleState &state, std::uint8_t battler, const Data &data, Turn &turn);
 
-// The Lock-On on `battler` and by it end, as it leaves (battle.md, Lock-On).
+// The Lock-On on `battler` and by it end, as it leaves (battle-moves.md, Lock-On).
 void unlock(BattleState &state, std::uint8_t battler);
 
 // A single battle's trainer switches its Pokémon out for reserve `index`: the one going out keeps its HP and PP
 // and takes its place among the reserves again, in party order, and the newcomer comes in with nothing of the one
-// before it kept (battle.md, The trainer's switch-out test; Roar and Whirlwind). No draws.
+// before it kept (battle.md, The trainer's switch-out test; battle-moves.md, Roar and Whirlwind). No draws.
 void swapEnemy(BattleState &state, std::size_t index);
 
 // The weather whose effects hold: none while a standing battler has Cloud Nine or Air Lock (battle.md,
 // Sandstorm).
 [[nodiscard]] Weather weatherAt(const BattleState &state);
 // Whether `ability` works in `weather`: what each does there is not measured, so they are refused while it is
-// up (battle.md, Sunny Day; Rain Dance and Hail).
+// up (battle-moves.md, Sunny Day; Rain Dance and Hail).
 [[nodiscard]] bool weatherAbility(Weather weather, std::uint8_t ability);
-// The weather a weather move sets, None for any other move (battle.md, Sandstorm; Sunny Day; Rain Dance and
-// Hail).
+// The weather a weather move sets, None for any other move (battle-moves.md, Sandstorm; Sunny Day; Rain Dance
+// and Hail).
 [[nodiscard]] Weather weatherSetBy(std::uint16_t effect);
 // `target` as a move's damage reads it: in sand, a Rock type's Special Defence x 15 / 10 (battle.md,
 // Sandstorm).
@@ -119,20 +120,21 @@ void swapEnemy(BattleState &state, std::size_t index);
 // Sandstorm).
 [[nodiscard]] bool veiled(const BattleState &state, std::uint8_t user, std::uint8_t target);
 
-// What `battler`, just come in, loses to Stealth Rock on its side (battle.md, Stealth Rock): its maximum HP
-// over the share for the chart's Rock score against it, at least 1; nothing with Magic Guard or at a score of
-// 0. A faint from it is refused.
+// What `battler`, just come in, loses to Stealth Rock on its side (battle-moves.md, Stealth Rock): its
+// maximum HP over the share for the chart's Rock score against it, at least 1; nothing with Magic Guard or at
+// a score of 0. A faint from it is refused.
 [[nodiscard]] Result<std::uint16_t> rocksIn(const BattleState &state, std::uint8_t battler, const Data &data);
 
 // `battler`'s speed in the turn-order compare: orderSpeed, doubled while Tailwind blows on its side (battle.md,
 // Tailwind).
 [[nodiscard]] std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler);
 
-// A turn-order compare's record of each standing battler's speed, which Gyro Ball reads (battle.md, Gyro Ball).
+// A turn-order compare's record of each standing battler's speed, which Gyro Ball reads (battle-moves.md,
+// Gyro Ball).
 void noteSpeeds(BattleState &state);
 
 // Whether move `move` is blocked for `battler`: a battler on the other side has Imprison's mark and knows it, standing or
-// not (battle.md, Imprison).
+// not (battle-moves.md, Imprison).
 [[nodiscard]] bool imprisoned(const BattleState &state, std::uint8_t battler, std::uint16_t move);
 
 // Whether the engine plays move `move`: a handler for its effect that plays its target field. Refused with the effect
@@ -145,12 +147,13 @@ void noteSpeeds(BattleState &state);
 [[nodiscard]] Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data &data,
                                const std::array<std::uint8_t, 4> &speedOrder, Turn &turn);
 
-// Pursuit at a battler switching out (battle.md, Pursuit): the pursuer's PP, then a critical and a random factor with
-// no accuracy draw, at double power, and a pass. The pursuer does not act again that turn.
+// Pursuit at a battler switching out (battle-moves.md, Pursuit): the pursuer's PP, then a critical and a
+// random factor with no accuracy draw, at double power, and a pass. The pursuer does not act again that turn.
 [[nodiscard]] Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std::uint8_t target,
                                   const Data &data, Turn &turn);
 
-// Future Sight's step at a turn's end (battle.md, Future Sight): the countdowns fall, and one at 0 lands.
+// Future Sight's step at a turn's end (battle-moves.md, Future Sight): the countdowns fall, and one at 0
+// lands.
 [[nodiscard]] Result<void> foreseenLanding(BattleState &state, const Data &data, Turn &turn);
 
 }  // namespace pt::sim::battle

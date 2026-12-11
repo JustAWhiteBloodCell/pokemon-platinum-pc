@@ -283,15 +283,17 @@ void burnAndPoison() {
 	PT_CHECK(unburnedSpecial && burnedSpecial && *unburnedSpecial == *burnedSpecial);
 	attacker.ability = 62;  // Guts
 	PT_CHECK(!damage(attacker, defender, tackle, d.types, false, 100));
-	// A double battle's spread move: 3/4 of the base, after the burn's half, before the 2 (battle.md, Double battles).
+	// A double battle's spread move: 3/4 of the base, after the burn's half, before the 2 (battle-doubles.md,
+	// Double battles).
 	auto spread = damage(measured(), defender, tackle, d.types, false, 100, true);
 	attacker.ability = 0;
 	auto burnedSpread = damage(attacker, defender, tackle, d.types, false, 100, true);
 	PT_CHECK(spread && *spread == base * 3 / 4 + 2 && burnedSpread && *burnedSpread == base / 2 * 3 / 4 + 2);
 }
 
-// Stat drops by chance (battle.md, Stat drops by chance): one draw after a hit, below the chance lowers the effect's
-// stage by 1; none at stage 0, on a fallen target, or Keen Eye's accuracy; Clear Body is refused.
+// Stat drops by chance (battle-moves.md, Stat drops by chance): one draw after a hit, below the chance lowers
+// the effect's stage by 1; none at stage 0, on a fallen target, or Keen Eye's accuracy; Clear Body is
+// refused.
 void dropsByChance() {
 	Move acid = mv(72, 1, 40, 3, 100);
 	acid.effectChance = 10;
@@ -325,8 +327,8 @@ void dropsByChance() {
 	PT_CHECK(!chanceToLower(r, user, target, mud).has_value());
 }
 
-// Bide (battle.md, Bide): one PP, the lock and a counter of 2; the next turn stores; the third deals twice the
-// damage taken since, and a full paralysis ends it.
+// Bide (battle-moves.md, Bide): one PP, the lock and a counter of 2; the next turn stores; the third deals
+// twice the damage taken since, and a full paralysis ends it.
 void bideTurns3() {
 	const Data d = data();
 	for (std::uint32_t seed = 0; seed < 40; ++seed) {
@@ -374,8 +376,8 @@ void calmMind() {
 	}
 }
 
-// Lucky Chant (battle.md, Lucky Chant): 5 turns on the user's side, counted down at each turn's end; used again
-// while it lasts, it fails.
+// Lucky Chant (battle-moves.md, Lucky Chant): 5 turns on the user's side, counted down at each turn's end;
+// used again while it lasts, it fails.
 void luckyChantTurns() {
 	const Data d = data();
 	BattleState s = wild(9);
@@ -390,7 +392,8 @@ void luckyChantTurns() {
 	PT_CHECK(step(s, {.enemySlot = 0}, d) && s.chant[0] == 4);
 }
 
-// Lock-On (battle.md, Lock-On): the next turn the user's move hits whatever its accuracy draw; then it has ended.
+// Lock-On (battle-moves.md, Lock-On): the next turn the user's move hits whatever its accuracy draw; then it
+// has ended.
 void lockOnTurns() {
 	const Data d = data();
 	int hitLocked = 0, hitAfter = 0;
@@ -412,8 +415,8 @@ void lockOnTurns() {
 	PT_CHECK(hitLocked == 20 && hitAfter < 5);
 }
 
-// Brave Bird (battle.md, Brave Bird): the user loses a third of the HP the target lost, at least 1, also when the
-// target faints.
+// Brave Bird (battle-moves.md, Brave Bird): the user loses a third of the HP the target lost, at least 1,
+// also when the target faints.
 void braveBird() {
 	const Data d = data();
 	for (const std::uint16_t foeHp : {std::uint16_t{300}, std::uint16_t{6}}) {
@@ -429,8 +432,8 @@ void braveBird() {
 	}
 }
 
-// Close Combat (battle.md, Close Combat): the user's defence and special defence one stage down, no draw; a stage at
-// its floor stays.
+// Close Combat (battle-moves.md, Close Combat): the user's defence and special defence one stage down, no
+// draw; a stage at its floor stays.
 void closeCombat() {
 	const Data d = data();
 	for (const auto &[def, want] : std::array<std::array<std::uint8_t, 2>, 2>{{{6, 5}, {0, 0}}}) {
@@ -443,7 +446,7 @@ void closeCombat() {
 	}
 }
 
-// Double Hit (battle.md, Double Hit): two strikes with no count draw; a knock-out at the first ends it.
+// Double Hit (battle-moves.md, Double Hit): two strikes with no count draw; a knock-out at the first ends it.
 void doubleHit() {
 	const Data d = data();
 	for (const auto &[foeHp, want] : std::array<std::array<std::uint16_t, 2>, 2>{{{300, 2}, {1, 1}}}) {
@@ -458,8 +461,8 @@ void doubleHit() {
 	}
 }
 
-// Foresight (battle.md, Foresight): no draw; once identified, a Ghost type takes a Normal move whose row follows the
-// chart's mark.
+// Foresight (battle-moves.md, Foresight): no draw; once identified, a Ghost type takes a Normal move whose
+// row follows the chart's mark.
 void foresight() {
 	Data d = data();
 	d.types.split = 2;  // the Normal-against-Ghost row after the mark
@@ -481,7 +484,8 @@ void foresight() {
 	PT_CHECK(hits > 0 && s.battlers[1].hp < 300);
 }
 
-// Mean Look (battle.md, Mean Look): the target is held; used again it fails; a held player's run takes no turn.
+// Mean Look (battle-moves.md, Mean Look): the target is held; used again it fails; a held player's run takes
+// no turn.
 void meanLook() {
 	const Data d = data();
 	BattleState s = wild(7);
@@ -501,8 +505,8 @@ void meanLook() {
 	PT_CHECK(run && !s.ran && !s.over && s.turns == turns && s.battlers[1].pp[0] == pp);
 }
 
-// Future Sight (battle.md, Future Sight): the random factor drawn at use, failing while one is due on the slot; the
-// stored damage lands at the end of the turn two after, with one accuracy draw.
+// Future Sight (battle-moves.md, Future Sight): the random factor drawn at use, failing while one is due on
+// the slot; the stored damage lands at the end of the turn two after, with one accuracy draw.
 void futureSight() {
 	const Data d = data();
 	BattleState s = wild(9);
@@ -529,8 +533,8 @@ void futureSight() {
 	PT_CHECK(saved && *saved == s);
 }
 
-// Imprison (battle.md, Imprison): it marks the foe either way and works when the foe knows one of the user's moves; then
-// the foe's choice, which would leave the shared move out, is refused.
+// Imprison (battle-moves.md, Imprison): it marks the foe either way and works when the foe knows one of the
+// user's moves; then the foe's choice, which would leave the shared move out, is refused.
 void imprison() {
 	const Data d = data();
 	const auto usedBy = [](const Result<Turn> &t, std::uint8_t b) {
@@ -560,8 +564,8 @@ void imprison() {
 	PT_CHECK(saved && *saved == s);
 }
 
-// Magnet Rise (battle.md, Magnet Rise): five turns out of a Ground move's reach, counted down at each turn's end; it
-// fails while they run and with Levitate.
+// Magnet Rise (battle-moves.md, Magnet Rise): five turns out of a Ground move's reach, counted down at each
+// turn's end; it fails while they run and with Levitate.
 void magnetRise() {
 	const Data d = data();
 	BattleState s = wild(12);
@@ -593,8 +597,8 @@ void magnetRise() {
 	PT_CHECK(none && floating.battlers[0].counters == 0);
 }
 
-// Gyro Ball (battle.md, Gyro Ball): 25 times the target's compared speed over the user's, plus 1, at most 150; the
-// turn's first sort stores the speeds before the move.
+// Gyro Ball (battle-moves.md, Gyro Ball): 25 times the target's compared speed over the user's, plus 1, at
+// most 150; the turn's first sort stores the speeds before the move.
 void gyroBall() {
 	PT_CHECK(gyroPower(40, 120) == 76u && gyroPower(10, 100) == kGyroCap && gyroPower(120, 40) == 9u && !gyroPower(0, 40));
 	const Data d = data();
@@ -615,8 +619,9 @@ void gyroBall() {
 	PT_CHECK(saved && *saved == s);
 }
 
-// Captivate (battle.md, Captivate): special attack two stages down at a foe of the other gender; it fails at the same
-// gender and at a genderless one. Genders from the species' ratio and the personality's low byte.
+// Captivate (battle-moves.md, Captivate): special attack two stages down at a foe of the other gender; it
+// fails at the same gender and at a genderless one. Genders from the species' ratio and the personality's low
+// byte.
 void captivate() {
 	Data d = data();
 	d.species.resize(3);
@@ -639,7 +644,7 @@ void captivate() {
 	PT_CHECK(after(2, 0x80) == kNeutralStage);      // a genderless foe
 }
 
-// Haze (battle.md, Haze): every battler's stages back to neutral, no draw.
+// Haze (battle-moves.md, Haze): every battler's stages back to neutral, no draw.
 void haze() {
 	const Data d = data();
 	BattleState s = wild(8);
@@ -652,8 +657,8 @@ void haze() {
 	PT_CHECK(t && s.battlers[0].stages[Attack] == kNeutralStage && s.battlers[1].stages[Evasion] == kNeutralStage);
 }
 
-// Jump Kick (battle.md, Jump Kick): on a miss the user loses half the would-be damage, at most half the target's
-// maximum HP.
+// Jump Kick (battle-moves.md, Jump Kick): on a miss the user loses half the would-be damage, at most half the
+// target's maximum HP.
 void jumpKick() {
 	const Data d = data();
 	BattleState s = wild(9);
@@ -668,8 +673,8 @@ void jumpKick() {
 			         s.battlers[0].hp == 300 - a.recoiled);
 }
 
-// Pursuit (battle.md, Pursuit): at the player's switch the enemy's Pursuit hits the battler leaving, its PP spent, and
-// the enemy does not act again: the newcomer is untouched.
+// Pursuit (battle-moves.md, Pursuit): at the player's switch the enemy's Pursuit hits the battler leaving,
+// its PP spent, and the enemy does not act again: the newcomer is untouched.
 void pursuit() {
 	const Data d = data();
 	BattleState s = wild(10);
@@ -697,7 +702,8 @@ void levelDamageUntouched() {
 	PT_CHECK(t && s.battlers[1].hp == hp);
 }
 
-// Focus Energy (battle.md, Focus Energy): no draw; it sets the user's focus bit and fails when the bit is set.
+// Focus Energy (battle-moves.md, Focus Energy): no draw; it sets the user's focus bit and fails when the bit
+// is set.
 void focusEnergy() {
 	Data d = data();
 	d.moves[130] = mv(Effect::FocusEnergy, 2, 0, 0, 0);  // not the ROM's number
@@ -712,8 +718,8 @@ void focusEnergy() {
 	PT_CHECK(t && (s.battlers[0].condition & kFocused) != 0 && s.battlers[0].pp[0] == 28);
 }
 
-// Poison Gas (battle.md, Poison Gas): poisons a target with no status, and not one with a status already. At a Poison
-// or Steel type, or at Immunity, it is refused.
+// Poison Gas (battle-moves.md, Poison Gas): poisons a target with no status, and not one with a status
+// already. At a Poison or Steel type, or at Immunity, it is refused.
 void poisonGas() {
 	Data d = data();
 	d.moves[131] = mv(Effect::Poison, 2, 0, raw(Type::Poison), 100);  // not the ROM's number
@@ -735,7 +741,8 @@ void poisonGas() {
 	PT_CHECK(after(raw(Type::Normal), 0, kBurned) == kBurned);
 }
 
-// Fake Out (battle.md, Fake Out): it hits on its user's first turn; later its failure is refused, not played.
+// Fake Out (battle-moves.md, Fake Out): it hits on its user's first turn; later its failure is refused, not
+// played.
 void fakeOut() {
 	Data d = data();
 	d.moves[132] = mv(Effect::FakeOut, 0, 40, 0, 100, 1);  // not the ROM's number
@@ -750,8 +757,8 @@ void fakeOut() {
 	PT_CHECK(!step(s, {.enemySlot = 0}, d));
 }
 
-// Mud Sport (battle.md, Mud Sport): no draw; it marks its user and fails while the mark is there. With the mark on any
-// battler an Electric move's power is halved.
+// Mud Sport (battle-moves.md, Mud Sport): no draw; it marks its user and fails while the mark is there. With
+// the mark on any battler an Electric move's power is halved.
 void mudSport() {
 	Data d = data();
 	d.moves[133] = mv(Effect::MudSport, 2, 0, raw(Type::Ground), 0);  // not the ROM's number
@@ -781,7 +788,8 @@ void mudSport() {
 	PT_CHECK(struck(true) > 0 && struck(true) < struck(false));
 	PT_CHECK(sported(d.moves[134], kMudSport).power == 20 && sported(d.moves[134], 0).power == 40 &&
 	         sported(d.moves[33], kMudSport).power == d.moves[33].power);
-	// Water Sport (battle.md, Water Sport): the same with its own mark, for Fire moves; each Sport halves its type once.
+	// Water Sport (battle-moves.md, Water Sport): the same with its own mark, for Fire moves; each Sport
+	// halves its type once.
 	d.moves[136] = mv(Effect::WaterSport, 2, 0, raw(Type::Water), 0);  // not the ROM's number
 	d.moves[136].target = raw(Target::Field);
 	d.moves[137] = mv(Effect::PlainDamage, 1, 41, raw(Type::Fire), 100);  // not the ROM's number: an odd power
@@ -795,8 +803,8 @@ void mudSport() {
 	         sported(d.moves[134], kWaterSport).power == 40);
 }
 
-// AncientPower (battle.md, AncientPower): after the hit, the chance's draw; when it passes, each of the user's five
-// stats one stage up, one at the top left there.
+// AncientPower (battle-moves.md, AncientPower): after the hit, the chance's draw; when it passes, each of the
+// user's five stats one stage up, one at the top left there.
 void ancientPower() {
 	Data d = data();
 	d.moves[135] = mv(Effect::RaiseAllChance, 1, 60, raw(Type::Rock), 100);  // not the ROM's number
@@ -816,7 +824,7 @@ void ancientPower() {
 		raised = raised || (a.battler == 0 && a.raisedSelf);
 	PT_CHECK(raised);
 
-	// Metal Claw (battle.md, Metal Claw): the same chance, the attack alone.
+	// Metal Claw (battle-moves.md, Metal Claw): the same chance, the attack alone.
 	d.moves[135].effect = raw(Effect::RaiseAttackChance);
 	BattleState claw = wild(18);
 	claw.battlers[0].moves = {135, 0, 0, 0};
@@ -828,8 +836,8 @@ void ancientPower() {
 	         claw.battlers[0].stages[Defence] == kNeutralStage);
 }
 
-// Aqua Ring (battle.md, Aqua Ring): no draw; it marks its user and fails while the mark is there. A marked battler
-// gets a sixteenth of its maximum HP back at the turn's end, at most what it lacks.
+// Aqua Ring (battle-moves.md, Aqua Ring): no draw; it marks its user and fails while the mark is there. A
+// marked battler gets a sixteenth of its maximum HP back at the turn's end, at most what it lacks.
 void aquaRing() {
 	Data d = data();
 	d.moves[136] = mv(Effect::AquaRing, 2, 0, raw(Type::Water), 0);  // not the ROM's number
@@ -851,8 +859,8 @@ void aquaRing() {
 	PT_CHECK(t && failed && t->ringed[0] == 5 && s.battlers[0].hp == 160);
 }
 
-// Minimize (battle.md, Minimize): evasion one stage up, with no draw, and the user marked even when the stage is at the
-// top already.
+// Minimize (battle-moves.md, Minimize): evasion one stage up, with no draw, and the user marked even when the
+// stage is at the top already.
 void minimize() {
 	Data d = data();
 	d.moves[137] = mv(Effect::Minimize, 2, 0, 0, 0);  // not the ROM's number
@@ -869,8 +877,8 @@ void minimize() {
 	PT_CHECK(t && s.battlers[0].stages[Evasion] == kMaxStage && (s.battlers[0].moveEffects & kMinimized) != 0);
 }
 
-// Roar (battle.md, Roar and Whirlwind) in a single battle: at a wild Pokémon it ends the battle as a run; at a
-// trainer's it brings in the reserve, the one that went out among the reserves again.
+// Roar (battle-moves.md, Roar and Whirlwind) in a single battle: at a wild Pokémon it ends the battle as a
+// run; at a trainer's it brings in the reserve, the one that went out among the reserves again.
 void roar() {
 	Data d = data();
 	constexpr std::uint16_t kRoarMove = 136;  // not the ROM's number
@@ -896,7 +904,8 @@ void roar() {
 	PT_CHECK(!step(rocky, {.enemySlot = 1}, d));
 }
 
-// Wake-Up Slap (battle.md, Wake-Up Slap): double power at a sleeping target, which it wakes if it stands.
+// Wake-Up Slap (battle-moves.md, Wake-Up Slap): double power at a sleeping target, which it wakes if it
+// stands.
 void wakeUpSlap() {
 	Data d = data();
 	d.moves[138] = mv(Effect::WakeUpSlap, 0, 60, raw(Type::Fighting), 100);  // not the ROM's number
@@ -914,8 +923,9 @@ void wakeUpSlap() {
 	PT_CHECK(struck(false) > 0 && struck(true) > struck(false));
 }
 
-// Metronome (battle.md, Metronome): refused in a single battle, where its foe draw is not measured. Its list reads to
-// the end mark, skipping the gap mark, and refuses a list with no end. The doubles test plays the call.
+// Metronome (battle-moves.md, Metronome): refused in a single battle, where its foe draw is not measured. Its
+// list reads to the end mark, skipping the gap mark, and refuses a list with no end. The doubles test plays
+// the call.
 void metronome() {
 	Data d = data();
 	constexpr std::uint8_t kNoType = 0;
@@ -971,8 +981,9 @@ void freezing() {
 	PT_CHECK(thawed > 0 && thawed < 64);
 }
 
-// Wrap and Bind (battle.md, Wrap and Bind): one draw, r % 4 + 3, into the condition's bits 13-15, none for a target
-// already held or down; at each turn end the counter falls and, while not 0, a sixteenth of the maximum HP is lost.
+// Wrap and Bind (battle-moves.md, Wrap and Bind): one draw, r % 4 + 3, into the condition's bits 13-15, none
+// for a target already held or down; at each turn end the counter falls and, while not 0, a sixteenth of the
+// maximum HP is lost.
 void wrapAndBind() {
 	for (std::uint32_t seed = 0; seed < 64; ++seed) {
 		Battler b;

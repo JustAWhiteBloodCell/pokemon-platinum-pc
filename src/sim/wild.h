@@ -111,8 +111,8 @@ struct State {
 	std::uint8_t repel = 0;
 	std::vector<battle::Battler> party;  // the player's, in order; battle fields that do not apply are as the save left them
 	std::optional<battle::BattleState> battle;
-	// A trainer's double battle, instead of `battle` (battle.md, Double battles), with the party members out as
-	// battlers 0 and 2.
+	// A trainer's double battle, instead of `battle` (battle-doubles.md, Double battles), with the party
+	// members out as battlers 0 and 2.
 	std::optional<battle::BattleState> doubles;
 	std::array<std::uint8_t, 2> doublesMembers{};
 	std::uint8_t fighting = 0;  // the party member out in the battle
@@ -191,18 +191,20 @@ struct TrainerStart {
 	bool shift = false;  // the player's battle style is SHIFT (State::shift)
 };
 
-// Begins a single battle against `enemy1`'s first Pokémon (battle::trainerParty), with the party's first member able to
-// fight, the trainer's AI flags, and the critical-hit draw off, as in the first trainer battle (O38). A trainer whose
-// record asks for a double battle (battle kind 2) gets one instead (`doubles`): its first two Pokémon against the
-// party's first two able to fight, the others able to fight its reserves, the critical-hit draw on, as in trainer
-// 368's (battle.md, Double battles); the draws as a double battle starts are not known, and its first turn draws from
-// the seed. With a partner and a second enemy (command 672) it is a multi battle (battle.md, Multi battles): the party's
-// first member able to fight as battler 0, the partner's first Pokémon as battler 2 and each enemy's first as battlers
-// 1 and 3, each with its own trainer's AI flags; the others able to fight in the party are battler 0's reserves, and
-// the doubles members are both the player's one out. Refused: a partner without a second enemy or the other way round,
-// a multi battle's trainer with more than one Pokémon (their replacements are not played), a double battle's trainer
-// with other than two Pokémon (its replacements are not played) or a party with fewer than two able to fight, nobody
-// able to fight, a battle already on, and what trainerParty refuses. On an error the state is unchanged.
+// Begins a single battle against `enemy1`'s first Pokémon (battle::trainerParty), with the party's first
+// member able to fight, the trainer's AI flags, and the critical-hit draw off, as in the first trainer battle
+// (O38). A trainer whose record asks for a double battle (battle kind 2) gets one instead (`doubles`): its
+// first two Pokémon against the party's first two able to fight, the others able to fight its reserves, the
+// critical-hit draw on, as in trainer 368's (battle-doubles.md, Double battles); the draws as a double battle
+// starts are not known, and its first turn draws from the seed. With a partner and a second enemy (command
+// 672) it is a multi battle (battle-doubles.md, Multi battles): the party's first member able to fight as
+// battler 0, the partner's first Pokémon as battler 2 and each enemy's first as battlers 1 and 3, each with
+// its own trainer's AI flags; the others able to fight in the party are battler 0's reserves, and the doubles
+// members are both the player's one out. Refused: a partner without a second enemy or the other way round, a
+// multi battle's trainer with more than one Pokémon (their replacements are not played), a double battle's
+// trainer with other than two Pokémon (its replacements are not played) or a party with fewer than two able
+// to fight, nobody able to fight, a battle already on, and what trainerParty refuses. On an error the state
+// is unchanged.
 [[nodiscard]] Result<void> beginTrainer(State &state, const World &world, const TrainerStart &start);
 
 // The player's choice in a battle's menu.

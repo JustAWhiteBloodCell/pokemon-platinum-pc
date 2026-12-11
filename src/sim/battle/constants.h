@@ -301,7 +301,8 @@ enum class MoveKind : std::uint8_t { Physical = 0, Special = 1, Status = 2 };
 // The status word, battler +0x6C (battle.md, Battlers): sleep's turns, then poison, burn, freeze, paralysis, bad poison.
 inline constexpr std::uint32_t kSleepTurns = 0x07, kPoisoned = 0x08, kBurned = 0x10, kFreezeBit = 0x20, kParalysed = 0x40;
 inline constexpr std::uint32_t kSleepBits = kSleepTurns, kOtherStatusBits = 0xD8;
-// Badly poisoned (battle.md, Toxic): the bit, and the counter in bits 8-11 that rises by 1 to 15 at each turn's end.
+// Badly poisoned (battle-moves.md, Toxic): the bit, and the counter in bits 8-11 that rises by 1 to 15 at
+// each turn's end.
 // A switch-out or the battle's end keeps the bit and clears the counter.
 inline constexpr std::uint32_t kBadlyPoisoned = 0x80, kToxicCounter = 0x0F00, kToxicStep = 0x100, kToxicMost = 15;
 inline constexpr std::uint32_t kToxicShift = 8;
@@ -309,93 +310,100 @@ inline constexpr std::uint32_t kToxicShift = 8;
 // Defense Curl.
 inline constexpr std::uint32_t kConfusionTurns = 0x7, kBideTurn = 0x100, kBideTurns = 0x300, kBideLock = 0x1000;
 inline constexpr std::uint32_t kTrapTurn = 0x2000, kTrapTurns = 0xE000, kCurled = 0x40000000;
-// The mark a recharge move's hit leaves on its user: its next action is spent recharging (battle.md, Recharge).
+// The mark a recharge move's hit leaves on its user: its next action is spent recharging (battle-moves.md,
+// Recharge).
 inline constexpr std::uint32_t kRecharging = 0x00400000;
 // Uproar's turns in the condition word, bits 4-6, which also lock its user; set after its first hit to a draw
-// % 4 + 3, and lowered by 1 at each turn's end (battle.md, Uproar).
+// % 4 + 3, and lowered by 1 at each turn's end (battle-moves.md, Uproar).
 inline constexpr std::uint32_t kUproarTurns = 0x70, kUproarTurn = 0x10;
 inline constexpr unsigned kUproarShift = 4;
 inline constexpr std::uint32_t kUproarSpread = 4, kUproarLeast = 3;
 // Haze clears Focus Energy's bit; Mean Look's hold; Foresight's identified mark (battle.md: Haze; Mean Look; Foresight).
 inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdentified = 0x20000000;
-// A Ghost's Curse on the battler: it loses a quarter of its maximum HP at each turn's end (battle.md, Curse).
+// A Ghost's Curse on the battler: it loses a quarter of its maximum HP at each turn's end (battle-moves.md,
+// Curse).
 inline constexpr std::uint32_t kCursed = 0x10000000;
-// Rage's mark on its user: each damaging hit it takes raises its attack by 1 (battle.md, Rage).
+// Rage's mark on its user: each damaging hit it takes raises its attack by 1 (battle-moves.md, Rage).
 inline constexpr std::uint32_t kRaging = 0x00800000;
-inline constexpr std::uint32_t kBideStart = 2 * kBideTurn;  // Bide's two turns of storing (battle.md, Bide)
+// Bide's two turns of storing (battle-moves.md, Bide)
+inline constexpr std::uint32_t kBideStart = 2 * kBideTurn;
 inline constexpr unsigned kTrapShift = 13;                 // the hold's counter, bits 13-15
-// Gyro Ball's power: 25 times the target's speed over the user's, plus 1, at most 150 (battle.md, Gyro Ball).
+// Gyro Ball's power: 25 times the target's speed over the user's, plus 1, at most 150 (battle-moves.md, Gyro
+// Ball).
 inline constexpr std::uint32_t kGyroScale = 25, kGyroCap = 150;
 // The move-effect word, battler +0x80 (battle.md, Battlers): Imprison's mark on its user, and the mark every use of it
-// leaves on both foes (battle.md, Imprison).
+// leaves on both foes (battle-moves.md, Imprison).
 inline constexpr std::uint32_t kImprisoning = 0x2000, kImprisonSeen = 0x40000000;
-// Magnet Rise's bit in the move-effect word; 0x0400 (guess: Ingrain) keeps a battler on the ground (battle.md, Magnet
-// Rise).
+// Magnet Rise's bit in the move-effect word; 0x0400 (guess: Ingrain) keeps a battler on the ground
+// (battle-moves.md, Magnet Rise).
 inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
-// Mud Sport's and Water Sport's marks in the move-effect word (battle.md, Mud Sport; Water Sport).
+// Mud Sport's and Water Sport's marks in the move-effect word (battle-moves.md, Mud Sport; Water Sport).
 inline constexpr std::uint32_t kMudSport = 0x10000, kWaterSport = 0x20000;
-// What a move's power is divided by under the Sport of its type, rounded down (battle.md, Mud Sport).
+// What a move's power is divided by under the Sport of its type, rounded down (battle-moves.md, Mud Sport).
 inline constexpr std::uint8_t kMudSportShare = 2;
-// Wake-Up Slap's power at a sleeping target, in tenths of the move's (battle.md, Wake-Up Slap).
+// Wake-Up Slap's power at a sleeping target, in tenths of the move's (battle-moves.md, Wake-Up Slap).
 inline constexpr std::uint16_t kSlapTenths = 20, kTenths = 10;
-inline constexpr std::uint16_t kRevengeTenths = 20;  // battle.md, Revenge and Avalanche
-inline constexpr std::uint16_t kPaybackTenths = 20;  // battle.md, Payback
-inline constexpr std::uint16_t kHelpedTenths = 15;   // battle.md, Helping Hand
-// Acupressure's raise (battle.md, Acupressure).
+inline constexpr std::uint16_t kRevengeTenths = 20;  // battle-moves.md, Revenge and Avalanche
+inline constexpr std::uint16_t kPaybackTenths = 20;  // battle-moves.md, Payback
+inline constexpr std::uint16_t kHelpedTenths = 15;   // battle-moves.md, Helping Hand
+// Acupressure's raise (battle-moves.md, Acupressure).
 inline constexpr std::uint8_t kAcupressureRise = 2;
-// Fury Cutter's count of hits in a row: the power doubles for each, up to this (battle.md, Fury Cutter).
+// Fury Cutter's count of hits in a row: the power doubles for each, up to this (battle-moves.md, Fury
+// Cutter).
 inline constexpr std::uint8_t kFuryMost = 4;
 // Low Kick and Grass Knot's power by the target's weight in hectograms: the first row whose limit is at least the weight,
-// else kHeaviestPower (battle.md, Low Kick and Grass Knot).
+// else kHeaviestPower (battle-moves.md, Low Kick and Grass Knot).
 struct WeightRow {
 	std::uint32_t limit;
 	std::uint16_t power;
 };
 inline constexpr std::array<WeightRow, 5> kWeightPowers{{{100, 20}, {250, 40}, {500, 60}, {1000, 80}, {2000, 100}}};
 inline constexpr std::uint16_t kHeaviestPower = 120;
-// Metronome's pick: (value mod 467) + 1; the engine gives up after kMetronomeTries picks (battle.md, Metronome).
+// Metronome's pick: (value mod 467) + 1; the engine gives up after kMetronomeTries picks (battle-moves.md,
+// Metronome).
 inline constexpr std::uint16_t kMetronomeSpan = 467;
 inline constexpr std::uint32_t kMetronomeTries = 1000;
-// Minimize's mark in the move-effect word, set even when the stage cannot rise (battle.md, Minimize).
+// Minimize's mark in the move-effect word, set even when the stage cannot rise (battle-moves.md, Minimize).
 inline constexpr std::uint32_t kMinimized = 0x100;
-// Aqua Ring's mark in the move-effect word, and the share of maximum HP it heals at each turn's end (battle.md, Aqua
-// Ring).
+// Aqua Ring's mark in the move-effect word, and the share of maximum HP it heals at each turn's end
+// (battle-moves.md, Aqua Ring).
 inline constexpr std::uint32_t kAquaRing = 0x1000000;
-// Leech Seed's mark and the seeder's battler in the bits below it (battle.md, Leech Seed).
+// Leech Seed's mark and the seeder's battler in the bits below it (battle-moves.md, Leech Seed).
 inline constexpr std::uint32_t kSeeded = 0x4, kSeeder = 0x3;
 inline constexpr std::uint16_t kSeedShare = 8;
 inline constexpr std::uint16_t kAquaRingShare = 16;
-// Magnitude's power (battle.md, Magnitude): one draw modulo kMagnitudeSpan per use, and the first band whose top it
-// is below.
+// Magnitude's power (battle-moves.md, Magnitude): one draw modulo kMagnitudeSpan per use, and the first band
+// whose top it is below.
 inline constexpr std::uint32_t kMagnitudeSpan = 100;
 inline constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 7> kMagnitudeBands{
 	{{5, 10}, {15, 30}, {35, 50}, {65, 70}, {85, 90}, {95, 110}, {100, 150}}};
-// Hidden Power (battle.md, Hidden Power): from each IV a bit, weighted 1 for HP up to 32 for sp. def, summed to 0-63;
-// the power is the least plus the second bits' sum x the span / the top; the type is 1 plus the lowest bits' sum x the
-// types / the top, one more from the skipped type (9, none) on.
+// Hidden Power (battle-moves.md, Hidden Power): from each IV a bit, weighted 1 for HP up to 32 for sp. def,
+// summed to 0-63; the power is the least plus the second bits' sum x the span / the top; the type is 1 plus
+// the lowest bits' sum x the types / the top, one more from the skipped type (9, none) on.
 inline constexpr std::uint32_t kHiddenLeast = 30, kHiddenSpan = 40, kHiddenTypes = 15, kHiddenTop = 63;
 inline constexpr std::uint8_t kHiddenSkipped = 9;
 // The IV word, battler +0x14: six IVs of five bits, HP first.
 inline constexpr std::uint32_t kIvCount = 6, kIvBits = 5, kIvMask = 31;
-// Encore (battle.md, Encore): its count, the least and the draw's spread above it, so 3 to 7; it ends at the turn end
-// after the count reaches 0, so 4 to 8 turn ends, the use's included. And the moves whose effect it cannot hold a
-// battler to.
-// Rollout's chain: five uses, the base power doubled once for each use before (battle.md, Rollout).
-// Stockpile's count and Spit Up's power for each (battle.md, Stockpile, Spit Up and Swallow).
+// Encore (battle-moves.md, Encore): its count, the least and the draw's spread above it, so 3 to 7; it ends
+// at the turn end after the count reaches 0, so 4 to 8 turn ends, the use's included. And the moves whose
+// effect it cannot hold a battler to.
+// Rollout's chain: five uses, the base power doubled once for each use before (battle-moves.md, Rollout).
+// Stockpile's count and Spit Up's power for each (battle-moves.md, Stockpile, Spit Up and Swallow).
 inline constexpr std::uint8_t kStockpileMost = 3;
-// Return's and Frustration's power: the friendship (or 255 less it) times 10 / 25 (battle.md, Frustration and Return).
+// Return's and Frustration's power: the friendship (or 255 less it) times 10 / 25 (battle-moves.md,
+// Frustration and Return).
 inline constexpr std::uint16_t kFriendshipTop = 255, kFriendScale = 10, kFriendShare = 25;
 inline constexpr std::uint16_t kSpitPower = 100;
 inline constexpr std::uint8_t kRolloutUses = 5, kCurlFactor = 2;  // doubled once more after Defense Curl
 inline constexpr std::uint32_t kRollLock = kBideLock;  // the lock bit Bide shares
 inline constexpr std::uint8_t kEncoreLeast = 3, kEncoreSpread = 5, kEncoreMost = kEncoreLeast + kEncoreSpread - 1;
-// The ROM's list Encore and Mirror Move compare effects with (battle.md, Encore; Mirror Move).
+// The ROM's list Encore and Mirror Move compare effects with (battle-moves.md, Encore; Mirror Move).
 inline constexpr std::array<MoveId, 6> kEncoreBarred{MoveId::Transform,  MoveId::Mimic,  MoveId::Sketch,
                                                      MoveId::MirrorMove, MoveId::Encore, MoveId::Struggle};
-// Self-Destruct and Explosion halve the defender's defence before its stage (battle.md, Self-Destruct).
+// Self-Destruct and Explosion halve the defender's defence before its stage (battle-moves.md, Self-Destruct).
 inline constexpr std::uint32_t kExplosionShare = 2;
 // Charge's mark in the move-effect word: the user's Electric moves at double power; and the turn ends it lasts, the
-// use's included (battle.md, Charge).
+// use's included (battle-moves.md, Charge).
 inline constexpr std::uint32_t kCharged = 0x200;
 inline constexpr std::uint8_t kChargeTurns = 2, kChargeFactor = 2;
 // The counter word, battler +0x8C (battle.md, Battlers): Magnet Rise's turns in bits 13-15, 5 at its use.
@@ -403,7 +411,7 @@ inline constexpr std::uint32_t kRiseTurn = 0x2000, kRiseTurns = 0xE000, kRiseSta
 
 // Stat stages (battle.md, Stages): 0-12, 6 neutral.
 inline constexpr std::uint8_t kMinStage = 0, kNeutralStage = 6, kMaxStage = 12;
-inline constexpr std::uint8_t kSwaggerStages = 2;  // battle.md, Swagger
+inline constexpr std::uint8_t kSwaggerStages = 2;  // battle-moves.md, Swagger
 inline constexpr std::uint8_t kStageCount = kMaxStage + 1;
 
 // Draws and odds (battle.md, A move's draws).
@@ -421,7 +429,7 @@ inline constexpr std::uint32_t kLengthSpan = 4;         // sleep and confusion: 
 inline constexpr std::uint32_t kSleepShortest = 2, kConfusionShortest = 2, kHoldShortest = 3;
 inline constexpr std::uint32_t kMultiHitSpan = 4;       // 2-5 strikes (battle.md, Multi-hit moves)
 inline constexpr std::uint32_t kMultiHitFewest = 2;
-inline constexpr std::uint32_t kDoubleHitStrikes = 2;  // battle.md, Double Hit
+inline constexpr std::uint32_t kDoubleHitStrikes = 2;  // battle-moves.md, Double Hit
 
 // The damage formula's steps (battle.md, Damage): the level's part, level × 2 / 5 + 2; the divisor and the 2 added;
 // a boost of half again (same type, a pinch ability); a burn's half; a spread move's 3/4; a critical hit's double;
@@ -432,86 +440,90 @@ inline constexpr std::uint64_t kBurnShare = 2, kSpreadTop = 3, kSpreadShare = 4,
 inline constexpr std::uint32_t kParalysedSpeedShare = 4, kPinchShare = 3;
 
 // Shares of HP, as divisors: a hold's loss and poison's or a burn's of the maximum, a drain's and recoil's of the
-// damage (battle.md, Wrap and Bind; Burn and poison; Drain; Recoil).
+// damage (battle-moves.md, Wrap and Bind; battle.md, Burn and poison; Drain; battle-moves.md, Recoil).
 inline constexpr int kTrapShare = 16, kResidualShare = 8, kToxicShare = 16;
 inline constexpr std::uint16_t kDrainShare = 2, kRecoilShare = 4, kRecoilThirdShare = 3, kCrashShare = 2;
 inline constexpr unsigned kPursuitFactor = 2;  // Pursuit's power at a battler switching out
 
-// Lasting effects' turns (battle.md, Lucky Chant; Lock-On).
+// Lasting effects' turns (battle-moves.md, Lucky Chant; Lock-On).
 inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
-// Reflect's and Light Screen's places in BattleState::screens, and their turns (battle.md, Reflect and Light Screen).
+// Reflect's and Light Screen's places in BattleState::screens, and their turns (battle-moves.md, Reflect and
+// Light Screen).
 // Light Clay (item 269) adds 3 turns; the engine refuses it.
 enum Screen : std::uint8_t { kReflect = 0, kLightScreen = 1 };
 inline constexpr std::uint8_t kScreenTurns = 5;
-inline constexpr std::uint8_t kSafeguardTurns = 5;  // battle.md, Safeguard
+inline constexpr std::uint8_t kSafeguardTurns = 5;  // battle-moves.md, Safeguard
 // Tailwind's count of turn ends, and what it multiplies its side's speed by in the turn-order compare (battle.md,
 // Tailwind).
 inline constexpr std::uint8_t kTailwindTurns = 3;
 inline constexpr std::uint32_t kTailwindFactor = 2;
-// The weather (battle.md, Sandstorm; Sunny Day): what a move set, and its turn ends. Cloud Nine or Air Lock
-// on the field stops its effects while it lasts.
+// The weather (battle-moves.md, Sandstorm; Sunny Day): what a move set, and its turn ends. Cloud Nine or Air
+// Lock on the field stops its effects while it lasts.
 enum class Weather : std::uint8_t { None = 0, Sand = 1, Sun = 2, Rain = 3, Hail = 4 };
 inline constexpr std::uint8_t kWeatherTurns = 5;
 // Sand's loss at each turn's end, as a share of the maximum HP, at least 1; a Rock defender's Special Defence
 // in sand, in tenths; Sand Veil's accuracy in sand, in hundredths; Morning Sun's heal in a weather other than
-// sun, as a share of the maximum HP, at least 1 (battle.md, Sandstorm).
+// sun, as a share of the maximum HP, at least 1 (battle-moves.md, Sandstorm).
 inline constexpr std::uint16_t kSandShare = 16;
 inline constexpr std::uint32_t kSandDefenceTenths = 15;
 inline constexpr std::uint32_t kSandVeilPercent = 80;
 inline constexpr std::uint16_t kWeatherHealShare = 4;
 // Sun's and rain's damage step after the spread 3/4: the move of the type it favours x 15 / 10, the other / 2
-// (battle.md, Sunny Day; Rain Dance and Hail); Morning Sun's heal in sun, the maximum HP x 20 / 30, at least
-// 1 (battle.md, Sunny Day).
+// (battle-moves.md, Sunny Day; Rain Dance and Hail); Morning Sun's heal in sun, the maximum HP x 20 / 30, at
+// least 1 (battle-moves.md, Sunny Day).
 inline constexpr std::uint64_t kWeatherBoostTenths = 15, kWeatherCutShare = 2;
 inline constexpr std::uint32_t kSunHealTop = 20, kSunHealShare = 30;
-// Flail and Reversal (battle.md, Flail and Reversal): the user's HP in 64ths of its maximum, at least 1 while it
-// stands, and the power of the first band whose top it does not pass.
+// Flail and Reversal (battle-moves.md, Flail and Reversal): the user's HP in 64ths of its maximum, at least 1
+// while it stands, and the power of the first band whose top it does not pass.
 inline constexpr std::uint32_t kFlailScale = 64;
 inline constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 6> kFlailBands{
 	{{1, 200}, {5, 150}, {12, 100}, {21, 80}, {42, 40}, {64, 20}}};
-// Protect and Detect (battle.md, Protect and Detect): the move flag of the moves a protection stops, and the 16-bit
-// draw's top for each use in a row, the counter's 2 bits; the counter stops at the last.
+// Protect and Detect (battle-moves.md, Protect and Detect): the move flag of the moves a protection stops,
+// and the 16-bit draw's top for each use in a row, the counter's 2 bits; the counter stops at the last.
 inline constexpr std::uint8_t kProtectable = 0x02;
 inline constexpr std::array<std::uint16_t, 4> kProtectOdds{0xFFFF, 0x7FFF, 0x3FFF, 0x1FFF};
-// Curse (battle.md, Curse): a Ghost user pays its maximum HP over this, a cursed battler loses its maximum HP over
-// that at each turn's end, each at least 1.
+// Curse (battle-moves.md, Curse): a Ghost user pays its maximum HP over this, a cursed battler loses its
+// maximum HP over that at each turn's end, each at least 1.
 inline constexpr std::uint16_t kCurseCostShare = 2, kCurseLossShare = 4;
-inline constexpr std::uint8_t kSpitePp = 4;  // the PP Spite takes, at most (battle.md, Spite)
+inline constexpr std::uint8_t kSpitePp = 4;  // the PP Spite takes, at most (battle-moves.md, Spite)
 // Taunt's turns: the least, and the draw's spread above it, so 3 to 5; the turn's end of the use counts (battle.md,
 // Taunt).
-// The item Worry Seed fails at (battle.md, Worry Seed).
+// The item Worry Seed fails at (battle-moves.md, Worry Seed).
 inline constexpr std::uint16_t kGriseousOrb = 112;
-// Disable's count: 3 to 6 (battle.md, Disable).
+// Disable's count: 3 to 6 (battle-moves.md, Disable).
 inline constexpr std::uint8_t kDisableLeast = 3, kDisableSpread = 4,
                               kDisableMost = kDisableLeast + kDisableSpread - 1;
 inline constexpr std::uint8_t kTauntLeast = 3, kTauntSpread = 3, kTauntMost = kTauntLeast + kTauntSpread - 1;
 // The moves that keep the counter when they were the user's last: Protect, Detect, Endure.
 inline constexpr std::array<MoveId, 3> kProtectChain{MoveId::Protect, MoveId::Detect, MoveId::Endure};
-// Gravity's turns, and its accuracy factor, applied last: accuracy x 10 / 6 (battle.md, Gravity).
+// Gravity's turns, and its accuracy factor, applied last: accuracy x 10 / 6 (battle-moves.md, Gravity).
 inline constexpr std::uint8_t kGravityTurns = 5;
 inline constexpr std::uint32_t kGravityAccuracyTop = 10, kGravityAccuracyShare = 6;
 // The moves no battler may choose or use under Gravity: Fly, Bounce, Jump Kick, Hi Jump Kick, Splash, Magnet Rise.
 inline constexpr std::array<std::uint16_t, 6> kGrounded{19, 340, 26, 136, 150, 393};
-// The moves Mimic cannot copy: Metronome, Struggle, Sketch, Mimic, Chatter (battle.md, Mimic).
+// The moves Mimic cannot copy: Metronome, Struggle, Sketch, Mimic, Chatter (battle-moves.md, Mimic).
 inline constexpr std::array<std::uint16_t, 5> kUnmimicable{118, 165, 166, 102, 448};
-// Mimic's copy: at most this PP; the copied slot's bit, kMimickedFirst << slot, in the counter word (battle.md, Mimic).
+// Mimic's copy: at most this PP; the copied slot's bit, kMimickedFirst << slot, in the counter word
+// (battle-moves.md, Mimic).
 inline constexpr std::uint8_t kMimicPp = 5;
 inline constexpr std::uint32_t kMimickedFirst = 0x04, kMimicked = 0x3C;
 inline constexpr std::uint16_t kLightClay = 269;
-// The held items' hold effects the engine plays (battle.md, Held items): none, a flat heal (Oran Berry's 10) and a
-// share of the maximum HP in percent (Sitrus Berry's 25), each at half the maximum HP or less, once.
+// The held items' hold effects the engine plays (battle-moves.md, Held items): none, a flat heal (Oran
+// Berry's 10) and a share of the maximum HP in percent (Sitrus Berry's 25), each at half the maximum HP or
+// less, once.
 enum class HoldEffect : std::uint8_t { None = 0, HealFlat = 0x01, HealShare = 0x0D };
 inline constexpr std::uint32_t kHealPercent = 100, kBerryShare = 2;
-inline constexpr std::uint8_t kKlutz = 103;  // its holder's item does nothing (battle.md, Held items)
-// Morning Sun's heal with no weather: the maximum HP over this (battle.md, Morning Sun).
+inline constexpr std::uint8_t kKlutz = 103;  // its holder's item does nothing (battle-moves.md, Held items)
+// Morning Sun's heal with no weather: the maximum HP over this (battle-moves.md, Morning Sun).
 inline constexpr std::uint16_t kSunlessHealShare = 2;
 // Chatot, whose Chatter can confuse, and the chance of a foe's, with no recorded cry: confused when the
-// draw % 100 is at most this (battle.md, Chatter).
+// draw % 100 is at most this (battle-moves.md, Chatter).
 inline constexpr std::uint16_t kChatot = 441;
 inline constexpr std::uint8_t kFoeChatterChance = 0;
 // A screen halves the damage, or in a double battle with both battlers of the defender's side standing takes it to 2/3.
 inline constexpr std::uint64_t kScreenShare = 2, kDoubleScreenTop = 2, kDoubleScreenShare = 3;
-// Future Sight's countdown, set at use and lowered at each turn's end: it lands at 0 (battle.md, Future Sight).
+// Future Sight's countdown, set at use and lowered at each turn's end: it lands at 0 (battle-moves.md, Future
+// Sight).
 inline constexpr std::uint8_t kForeseeTurns = 3;
 // SonicBoom's damage (battle.md, Fixed damage).
 inline constexpr std::uint16_t kSonicBoomDamage = 20;
@@ -556,8 +568,10 @@ inline constexpr int kBarred = 0;
 inline constexpr int kUseless = -10;      // flag 0: a move that cannot work
 inline constexpr int kCalmMindHalf = -8;  // flag 0: Calm Mind or Tickle, only the second stage at its limit
 inline constexpr int kConfused = -5;      // flag 0: confusing a confused target
-inline constexpr int kEncored = -8;       // flag 0: Encore at a target already encored (battle.md, Encore)
-inline constexpr int kDisabled = -8;      // flag 0: Disable at a target already disabled (battle.md, Disable)
+// flag 0: Encore at a target already encored (battle-moves.md, Encore)
+inline constexpr int kEncored = -8;
+// flag 0: Disable at a target already disabled (battle-moves.md, Disable)
+inline constexpr int kDisabled = -8;
 inline constexpr int kLastBlast = -1;     // flag 0: Self-Destruct with both sides on their last (battle.md)
 inline constexpr int kScreenUp = -8;      // flag 0: a screen already on the side
 inline constexpr int kFullHp = -8;        // flag 0: Morning Sun at full HP
@@ -566,27 +580,30 @@ inline constexpr int kSafeguardUp = -8;   // flag 0: Safeguard already on the si
 inline constexpr int kWeatherUp = -8;     // flag 0: Sandstorm or Sunny Day with its weather already up
 inline constexpr int kKnockOut = 4, kQuickKnockOut = 6, kWeaker = -1;  // flag 1
 inline constexpr int kFlag9 = 5;
-// Flag 7 beside a partner that knows Helping Hand: a move with a damage estimate (battle.md, Helping Hand).
+// Flag 7 beside a partner that knows Helping Hand: a move with a damage estimate (battle-moves.md, Helping
+// Hand).
 inline constexpr int kHelpedAttack = 1;
 // Flag 7 at the AI's own partner: Helping Hand on a draw of 64 or more, below it; any other move (battle.md,
 // Helping Hand).
 inline constexpr int kHelpWell = 2, kHelpPoorly = -1, kAllyMove = -30;
-// Flag 7's Acupressure at the AI's partner by its HP: low; high, on the draws (battle.md, Acupressure).
+// Flag 7's Acupressure at the AI's partner by its HP: low; high, on the draws (battle-moves.md, Acupressure).
 inline constexpr int kPressLow = -1, kPressWell = 2;
-// Flag 0's Acupressure with one of the AI's own stages at +6 (battle.md, Acupressure).
+// Flag 0's Acupressure with one of the AI's own stages at +6 (battle-moves.md, Acupressure).
 inline constexpr int kPressTop = -10;
-// Flag 7's partner term for Discharge (battle.md, Discharge): a partner it cannot hurt, one weak to it, any other.
+// Flag 7's partner term for Discharge (battle-doubles.md, Discharge): a partner it cannot hurt, one weak to
+// it, any other.
 inline constexpr int kPartnerSafe = 3, kPartnerWeak = -10, kPartnerHit = -3;
-// Flag 7's partner term for Earthquake (battle.md, Earthquake): a partner that floats, one it hurts badly, any other.
+// Flag 7's partner term for Earthquake (battle-moves.md, Earthquake): a partner that floats, one it hurts
+// badly, any other.
 inline constexpr int kQuakeFloats = 2, kQuakeWeak = -10, kQuakeHit = -3;
 inline constexpr int kForeseen = -12;  // flag 0: Future Sight while one is due on either side
-// Flag 7's terms for Gravity (battle.md, Gravity): already up; for each battler of the AI's side that floats; for each
-// foe that floats, on a draw of 64 or more.
+// Flag 7's terms for Gravity (battle-moves.md, Gravity): already up; for each battler of the AI's side that
+// floats; for each foe that floats, on a draw of 64 or more.
 inline constexpr int kGravityUp = -30, kOwnFloats = -5, kFoeFloats = 3;
 // Flag 7: Sandstorm, for the AI and for its partner, each a Rock type or with Sand Veil.
 inline constexpr int kSandSheltered = 2;
 // Flag 7: Hail, for the AI and for its partner that knows Blizzard; flag 2: Hail's further rise when the AI
-// knows Blizzard (battle.md, Rain Dance and Hail).
+// knows Blizzard (battle-moves.md, Rain Dance and Hail).
 inline constexpr int kBlizzardKnown = 2;
 }  // namespace score
 
@@ -595,8 +612,8 @@ inline constexpr std::uint32_t kChanceMask = 0xFF;
 
 // Effectiveness as the AI scores it: 40 × the chart's factors (battle.md, Flag 7).
 inline constexpr std::uint32_t kNeutralScore = 40, kHalfScore = 20, kQuarterScore = 10, kDoubleScore = 80, kFourTimesScore = 160;
-// Stealth Rock (battle.md, Stealth Rock): the share of the maximum HP a battler coming in loses, at least 1,
-// by the chart's score for Rock against it; a score of 0 loses nothing.
+// Stealth Rock (battle-moves.md, Stealth Rock): the share of the maximum HP a battler coming in loses, at
+// least 1, by the chart's score for Rock against it; a score of 0 loses nothing.
 inline constexpr std::array<std::pair<std::uint32_t, std::uint16_t>, 5> kRockShares{
 	{{kFourTimesScore, 2}, {kDoubleScore, 4}, {kNeutralScore, 8}, {kHalfScore, 16}, {kQuarterScore, 32}}};
 // The chart's factors are in tenths (moves.md, Type table).

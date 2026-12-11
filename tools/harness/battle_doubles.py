@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Double battles' turns, recorded for the engine to replay (docs/re/battle.md, Double battles).
+"""Double battles' turns, recorded for the engine to replay (docs/re/battle-doubles.md, Double battles).
 
 	battle_doubles.py state ROM                 make doubles-trainer-interp.dst, 5 frames before the first choice
 	battle_doubles.py record ROM [--out FILE]   play every case below; write the start and each turn's draws and end
@@ -49,11 +49,15 @@ WAIT = 600    # frames with no draw while a player battler is down: the game wai
 LEAD = 5
 TYPES, ABILITY, LEVEL, HP, MAX_HP, STATUS, CONDITION = 0x24, 0x27, 0x34, 0x4C, 0x50, 0x6C, 0x70
 MOVES, PP, IVS, PERSONALITY = 0x0C, 0x2C, 0x14, 0x68
-MOVE_EFFECTS = 0x80             # the move-effect word: Imprison's marks, Magnet Rise's bit (battle.md, Imprison)
-COUNTERS = 0x8C                 # the counter word: Magnet Rise's turns (battle.md, Magnet Rise)
-ITEM = 0x78                     # u16: the held item (battle.md, Held items: guess, from public notes; the heal shows it)
-FRIENDSHIP = 0x35               # the friendship Frustration and Return read (battle.md, Frustration and Return)
-GENDER = 0x7E                   # low nibble: 0 male, 1 female, 2 none; an edit keeps the high nibble (battle.md, Captivate)
+# the move-effect word: Imprison's marks, Magnet Rise's bit (battle-moves.md, Imprison)
+MOVE_EFFECTS = 0x80
+COUNTERS = 0x8C                 # the counter word: Magnet Rise's turns (battle-moves.md, Magnet Rise)
+# u16: the held item (battle-moves.md, Held items: guess, from public notes; the heal shows it)
+ITEM = 0x78
+# the friendship Frustration and Return read (battle-moves.md, Frustration and Return)
+FRIENDSHIP = 0x35
+# low nibble: 0 male, 1 female, 2 none; an edit keeps the high nibble (battle-moves.md, Captivate)
+GENDER = 0x7E
 PARTY_SLOT = 0x219C               # + battler: its member's place in the party
 PLAYER_PARTY = 0x022C9A48         # the battle's copy of the player's party, where experience is written as it is won
 IDLE = 2400   # frames with no draw: the battle has ended or waits for something A does not give
@@ -88,10 +92,11 @@ CASES = {
 	**{f"plain{k}": Case((0x5C000000 + 0x3A5C7E1 * k) & 0xFFFFFFFF, 8, PLAIN) for k in range(8)},
 	**{f"long{k}": Case((0x7D000000 + 0x2B4C6E1 * k) & 0xFFFFFFFF, 6, {**PLAIN, **LONG}) for k in range(4)},
 }
-# The battle's end and turns with two down (battle.md, Double battles: the end). Only the foes' fields and the player's
-# HP are changed: a level-up rebuilds a player battler's stats from its party entry. The foes at 8 HP and
-# defence 5, so both fall (a win); the foes' attack raised and the player's HP low, so both player battlers fall (a
-# loss); one of each side at 1 HP and the other foe at 200, so turns begin with one of each side down.
+# The battle's end and turns with two down (battle-doubles.md, Double battles: the end). Only the foes' fields
+# and the player's HP are changed: a level-up rebuilds a player battler's stats from its party entry. The foes
+# at 8 HP and defence 5, so both fall (a win); the foes' attack raised and the player's HP low, so both player
+# battlers fall (a loss); one of each side at 1 HP and the other foe at 200, so turns begin with one of each
+# side down.
 ATTACK, DEFENCE = 0x02, 0x04
 WEAK_FOES = {(1, HP): u16(8), (3, HP): u16(8), (1, DEFENCE): u16(5), (3, DEFENCE): u16(5)}
 STRONG_FOES = {(1, ATTACK): u16(60), (3, ATTACK): u16(60), (0, HP): u16(12), (2, HP): u16(12)}
@@ -101,8 +106,9 @@ CASES.update({
 	**{f"loss{k}": Case((0x4F000000 + 0x3D6B8F1 * k) & 0xFFFFFFFF, 6, {**PLAIN, **STRONG_FOES}) for k in range(4)},
 	**{f"one-each{k}": Case((0x50000000 + 0x1E2D3C4 * k) & 0xFFFFFFFF, 8, {**PLAIN, **ONE_EACH}) for k in range(6)},
 })
-# Trainer 368's Metal Sound (319, effect 62) beside Tackle, scored under the double battle's flag 7; long, so the
-# special defence falls to its limit and flag 0 takes 10 off (battle.md, Double battles: stat-stage moves).
+# Trainer 368's Metal Sound (319, effect 62) beside Tackle, scored under the double battle's flag 7; long, so
+# the special defence falls to its limit and flag 0 takes 10 off (battle-doubles.md, Double battles:
+# stat-stage moves).
 METAL = {**PLAYER, **moves(1, 33, 319), **moves(3, 33, 45), **LONG}
 CASES.update({f"metal{k}": Case((0x51000000 + 0x2D4E6F1 * k) & 0xFFFFFFFF, 10, METAL) for k in range(6)})
 # Withdraw (110, the user's defence +1) alone for battler 2, and beside Ralts' Tackle, past the limit of 12.
@@ -140,15 +146,16 @@ CASES.update({f"takedown{k}": Case((0x5C800000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 6,
 # Pokémon's own maximum, where the engine keeps the HP at the maximum.
 STRONG = {**moves(0, 413, 370), **moves(2, 458, 458), **moves(1, 33, 413), **moves(3, 370, 458), **LONG}
 CASES.update({f"strong{k}": Case((0x59000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 4, STRONG) for k in range(6)})
-# Quick Attack (98, priority +1) for both player battlers: the turn's order puts priority first, at speeds 9, 10, 9 and
-# 9 (battle.md, Double battles: sorting by speed). Flag 7 with Quick Attack in the AI is not measured (O90).
+# Quick Attack (98, priority +1) for both player battlers: the turn's order puts priority first, at speeds 9,
+# 10, 9 and 9 (battle-doubles.md, Double battles: sorting by speed). Flag 7 with Quick Attack in the AI is not
+# measured (O90).
 QUICK_DOUBLES = {**moves(0, 98, 98), **moves(2, 98, 98), **PLAIN_FOES, **LONG}
 CASES.update({f"quick{k}": Case((0x54000000 + 0x2B3C4D7 * k) & 0xFFFFFFFF, 8, QUICK_DOUBLES) for k in range(6)})
 # Ralts with Quick Attack beside Tackle, scored under flag 7 (O90).
 QUICK_AI = {**PLAYER, **moves(1, 33, 45), **moves(3, 33, 98), **LONG}
 CASES.update({f"quick-ai{k}": Case((0x55000000 + 0x3C4D5E9 * k) & 0xFFFFFFFF, 10, QUICK_AI) for k in range(10)})
-# A replacement (battle.md, Double battles: a replacement): battler 0 or 2 at 1 HP, so it falls and the third member
-# comes in after the turn.
+# A replacement (battle-doubles.md, Double battles: a replacement): battler 0 or 2 at 1 HP, so it falls and
+# the third member comes in after the turn.
 CASES.update({f"replace{k}": Case((0x53000000 + 0x1A2B3C5 * k) & 0xFFFFFFFF, 6,
                                   {**PLAIN, (k % 2 * 2, HP): u16(1)}, three=True) for k in range(6)})
 
@@ -282,10 +289,11 @@ CASES.update({
 	                         {**PLAYER, **moves(1, 33, FAINT_ATTACK), **moves(3, FAINT_ATTACK, 33), **LONG})
 	   for k in range(6)},
 })
-# Discharge (435, effect 6 at every battler but the user: a 30% chance to paralyse; battle.md, Discharge) for both
-# player battlers, which hits the ally too; for both foes beside Tackle, where flag 7 weighs the partner's type (Ralts
-# as it is, or made Water); and at foes of 8 HP, so a foe falls before the rest are hit. Ralts' ability is made Run
-# Away: Synchronize on a target of a move that reaches more than one is not played.
+# Discharge (435, effect 6 at every battler but the user: a 30% chance to paralyse; battle-doubles.md,
+# Discharge) for both player battlers, which hits the ally too; for both foes beside Tackle, where flag 7
+# weighs the partner's type (Ralts as it is, or made Water); and at foes of 8 HP, so a foe falls before the
+# rest are hit. Ralts' ability is made Run Away: Synchronize on a target of a move that reaches more than one
+# is not played.
 DISCHARGE, RUN_AWAY, WATER = 435, 50, 11
 CALM_RALTS = {(3, ABILITY): bytes([RUN_AWAY])}
 DISCHARGE_FOES = {**PLAYER, **moves(1, 33, DISCHARGE), **moves(3, DISCHARGE, 33), **SOLID, **CALM_RALTS}
@@ -506,17 +514,19 @@ CASES.update({
 	                          {**PLAYER, **moves(1, EARTHQUAKE, 33), **moves(3, 33, EARTHQUAKE), **SOLID})
 	   for k in range(6)},
 })
-# Held items 158 (hold effect 13: a quarter of the maximum HP at half or less) and 155 (effect 1: 10 HP), checked after
-# a move and at the turn's end (battle.md, Held items). Magnemite and Ralts hold them against Tackle and Growl or Leer,
-# at 160 of 300 HP (a hit brings them to half) or at 150 (the turn's end, if nothing hits first). Six turns.
+# Held items 158 (hold effect 13: a quarter of the maximum HP at half or less) and 155 (effect 1: 10 HP),
+# checked after a move and at the turn's end (battle-moves.md, Held items). Magnemite and Ralts hold them
+# against Tackle and Growl or Leer, at 160 of 300 HP (a hit brings them to half) or at 150 (the turn's end, if
+# nothing hits first). Six turns.
 SITRUS, ORAN = 158, 155
 CASES.update({
 	**{f"berry{k}": Case((0x8B000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
 	                     {**PLAIN, **SOLID, (1, ITEM): u16((SITRUS, ORAN)[k % 2]), (3, ITEM): u16(SITRUS),
 	                      (1, HP): u16((160, 150)[k // 2 % 2]), (3, HP): u16((150, 160)[k // 2 % 2])})
 	   for k in range(8)},
-	# The battle won in a turn, the player's battler 0 holding 158: at 152 HP a foe's Tackle brings it to half and it
-	# is used up; at 300 it is kept. Then the field's party entry shows the item (battle.md, Held items).
+	# The battle won in a turn, the player's battler 0 holding 158: at 152 HP a foe's Tackle brings it to half
+	# and it is used up; at 300 it is kept. Then the field's party entry shows the item (battle-moves.md, Held
+	# items).
 	**{f"berry-won{k}": Case((0x8D000000 + 0x2F4051F * k) & 0xFFFFFFFF, 2,
 	                         {**PLAIN, **SOLID, (0, ITEM): u16(SITRUS), (0, HP): u16((152, 300)[k % 2]),
 	                          (1, HP): u16(1), (3, HP): u16(1)}) for k in range(4)},
@@ -747,7 +757,7 @@ CASES.update({
 	   for k in range(6)},
 })
 # Rage's clear with another bit of +0x70 set: the rage-foes cases with Defense Curl's bit (0x40000000) on both foes,
-# which must survive the clear (battle.md, Rage).
+# which must survive the clear (battle-moves.md, Rage).
 CURLED = (0x40000000).to_bytes(4, "little")
 CASES.update({
 	f"rage-curled{k}": Case((0xBE000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,

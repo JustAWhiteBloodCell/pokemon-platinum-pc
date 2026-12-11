@@ -31,31 +31,35 @@ struct Lasting {
 	bool targetLocked = false;  // anyone's Lock-On is on the target
 	bool foreseeing = false;    // a Future Sight is due on either side
 	// The speeds the last turn-order compare stored for self, the target and self's partner: Gyro Ball's power reads
-	// them (battle.md, Gyro Ball).
+	// them (battle-moves.md, Gyro Ball).
 	std::uint32_t selfSpeed = 0, targetSpeed = 0, partnerSpeed = 0;
-	// Self's partner after it fainted: flag 7's strongest move still counts its moves (battle.md, Double battles: the
-	// AI).
+	// Self's partner after it fainted: flag 7's strongest move still counts its moves (battle-doubles.md,
+	// Double battles: the AI).
 	const Battler *fallenPartner = nullptr;
-	bool settled = false;  // self came in before this turn: Fake Out fails (battle.md, Fake Out)
-	// The Sports' marks some battler carries: Electric or Fire estimates are halved (battle.md, Mud Sport; Water Sport).
+	bool settled = false;  // self came in before this turn: Fake Out fails (battle-moves.md, Fake Out)
+	// The Sports' marks some battler carries: Electric or Fire estimates are halved (battle-moves.md, Mud
+	// Sport; Water Sport).
 	std::uint32_t sports = 0;
-	// Reflect and Light Screen (kReflect, kLightScreen) are on self's side (battle.md, Reflect and Light Screen).
+	// Reflect and Light Screen (kReflect, kLightScreen) are on self's side (battle-moves.md, Reflect and
+	// Light Screen).
 	std::array<bool, 2> screened{};
 	Screens targetScreens{};  // what the target's side's screens make of a physical and a special estimate
-	bool gravity = false;     // Gravity's turns run (battle.md, Gravity)
-	// Safeguard is on self's side, and on the target's (battle.md, Safeguard).
+	bool gravity = false;     // Gravity's turns run (battle-moves.md, Gravity)
+	// Safeguard is on self's side, and on the target's (battle-moves.md, Safeguard).
 	bool guarded = false, targetGuarded = false;
-	// Tailwind blows on self's side, and on the target's (battle.md, Tailwind).
+	// Tailwind blows on self's side, and on the target's (battle-moves.md, Tailwind).
 	std::array<bool, 2> winds{};
-	Weather weather = Weather::None;  // the weather up, Cloud Nine or not (battle.md, Sandstorm)
-	bool targetRocks = false;  // Stealth Rock's rocks lie on the target's side (battle.md, Stealth Rock)
-	bool taunted = false;  // self is taunted: its moves of power 0 are barred (battle.md, Taunt)
-	std::uint16_t disabled = 0;  // the move Disable bars for self, 0 for none (battle.md, Disable)
-	bool targetEncored = false;  // Encore's count on the target is not 0 (battle.md, Encore)
-	bool targetDisabled = false;  // Disable's count on the target is not 0 (battle.md, Disable)
-	bool nothingUsed = false;  // no battler has used a move yet, so Copycat has none (battle.md, Copycat)
-	std::uint8_t stockpile = 0;  // self's Stockpile count (battle.md, Stockpile, Spit Up and Swallow)
-	// Each side's party members that could come in, self's and the target's (battle.md, Self-Destruct).
+	Weather weather = Weather::None;  // the weather up, Cloud Nine or not (battle-moves.md, Sandstorm)
+	// Stealth Rock's rocks lie on the target's side (battle-moves.md, Stealth Rock)
+	bool targetRocks = false;
+	bool taunted = false;  // self is taunted: its moves of power 0 are barred (battle-moves.md, Taunt)
+	std::uint16_t disabled = 0;  // the move Disable bars for self, 0 for none (battle-moves.md, Disable)
+	bool targetEncored = false;  // Encore's count on the target is not 0 (battle-moves.md, Encore)
+	bool targetDisabled = false;  // Disable's count on the target is not 0 (battle-moves.md, Disable)
+	// no battler has used a move yet, so Copycat has none (battle-moves.md, Copycat)
+	bool nothingUsed = false;
+	std::uint8_t stockpile = 0;  // self's Stockpile count (battle-moves.md, Stockpile, Spit Up and Swallow)
+	// Each side's party members that could come in, self's and the target's (battle-moves.md, Self-Destruct).
 	std::uint8_t selfReserves = 0, targetReserves = 0;
 };
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
@@ -68,8 +72,8 @@ struct Lasting {
 [[nodiscard]] Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data,
                                                  std::optional<std::size_t> *switchTo);
 
-// A double battle's enemy battler `battler`, drawing as the game does (battle.md, Double battles: the AI):
-// the foe pick, four values, then for each other standing battler four values and its slots' scores
+// A double battle's enemy battler `battler`, drawing as the game does (battle-doubles.md, Double battles: the
+// AI): the foe pick, four values, then for each other standing battler four values and its slots' scores
 // (scoreMoves, flag 7 added), and a tie-break among its best; then a tie-break among the foes, and the ally
 // with a best of 100 or more, with the highest best score. Only Helping Hand and Acupressure bring the ally's
 // best that high (battle.md: Helping Hand; Acupressure).

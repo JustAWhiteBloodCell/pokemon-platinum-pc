@@ -1,7 +1,8 @@
-// The double battle turn on synthetic moves built here (docs/re/battle.md, Double battles): the speed sort and its
-// tie draws, the passes, the AI's draws and targets, refusals, and the state's save and load. With PT_ROM and
-// PT_BATTLE_DOUBLES set (tools/harness/battle_doubles.py record writes the file), every recorded turn of the game's
-// cases with the moves the engine plays is played from the same state and seed and must end the same.
+// The double battle turn on synthetic moves built here (docs/re/battle-doubles.md, Double battles): the speed
+// sort and its tie draws, the passes, the AI's draws and targets, refusals, and the state's save and load.
+// With PT_ROM and PT_BATTLE_DOUBLES set (tools/harness/battle_doubles.py record writes the file), every
+// recorded turn of the game's cases with the moves the engine plays is played from the same state and seed
+// and must end the same.
 
 #include <algorithm>
 #include <cstdio>
@@ -147,7 +148,8 @@ void passes() {
 	PT_CHECK(passDraws(s) == 2);
 }
 
-// Follow Me (battle.md, Follow Me): the other side's moves at one foe go to its user for the rest of the turn.
+// Follow Me (battle-moves.md, Follow Me): the other side's moves at one foe go to its user for the rest of
+// the turn.
 void followMe() {
 	const Data d = data();
 	BattleState s = four(9, 10, 9, 9, 0x2468ACE0);
@@ -158,8 +160,8 @@ void followMe() {
 	PT_CHECK(s.followed[0] == kNoBattler && s.followed[1] == kNoBattler);  // cleared at the turn's end
 }
 
-// Metronome (battle.md, Metronome): a pick until the move is neither the user's nor on the ROM's list, then the called
-// move as if chosen; a called move at one foe goes to the other side's Follow Me user.
+// Metronome (battle-moves.md, Metronome): a pick until the move is neither the user's nor on the ROM's list,
+// then the called move as if chosen; a called move at one foe goes to the other side's Follow Me user.
 void metronome() {
 	Data d = data();
 	constexpr std::uint16_t kMetronome = 97;  // not the ROM's number
@@ -213,8 +215,9 @@ void sideAndSelf() {
 	PT_CHECK(t && !acted(0) && s.screens[0][kReflect] == kScreenTurns - 2);
 }
 
-// Gravity and Mimic (battle.md, Gravity; Mimic): five field turns, counted down, failing while up, and a barred move
-// refused; Mimic takes the target's last move into its slot with at most 5 PP and marks the slot.
+// Gravity and Mimic (battle-moves.md, Gravity; Mimic): five field turns, counted down, failing while up, and
+// a barred move refused; Mimic takes the target's last move into its slot with at most 5 PP and marks the
+// slot.
 void gravityAndMimic() {
 	Data d = data();
 	constexpr std::uint16_t kGravityMove = 93, kMimicMove = 94, kFly = 19;  // 93 and 94 not the ROM's numbers
@@ -247,7 +250,8 @@ void gravityAndMimic() {
 	PT_CHECK(r && m.battlers[0].moves[0] == 45);  // kept for the battle
 }
 
-// Revenge (battle.md, Revenge and Avalanche): double power at a target that dealt the user damage earlier this turn.
+// Revenge (battle-moves.md, Revenge and Avalanche): double power at a target that dealt the user damage
+// earlier this turn.
 void revenge() {
 	Data d = data();
 	constexpr std::uint16_t kRevengeMove = 90;  // not the ROM's number
@@ -276,7 +280,8 @@ std::optional<Action> actionBy(const Result<Turn> &t, std::uint8_t who) {
 	return a == t->actions.end() ? std::nullopt : std::optional<Action>(*a);
 }
 
-// Sucker Punch (battle.md, Sucker Punch): it strikes only a target that has chosen a damaging move and not used it.
+// Sucker Punch (battle-moves.md, Sucker Punch): it strikes only a target that has chosen a damaging move and
+// not used it.
 void suckerPunch() {
 	Data d = data();
 	constexpr std::uint16_t kSuckerMove = 92;  // not the ROM's number
@@ -305,8 +310,8 @@ void suckerPunch() {
 	PT_CHECK(sucker > 20 && sucker < 80);
 }
 
-// Swagger (battle.md, Swagger): the target's Attack two stages up, then confusion; at +6 only the confusion, and it
-// fails at +6 on a confused target.
+// Swagger (battle-moves.md, Swagger): the target's Attack two stages up, then confusion; at +6 only the
+// confusion, and it fails at +6 on a confused target.
 void swagger() {
 	Data d = data();
 	constexpr std::uint16_t kSwaggerMove = 93;  // not the ROM's number
@@ -332,8 +337,8 @@ void swagger() {
 	PT_CHECK(failed && !failed->hit && still == kMaxStage);
 }
 
-// A recharge move (battle.md, Recharge): a hit marks the user, a miss does not; the next action is spent
-// with no draw and no PP, and a recharging foe is not asked.
+// A recharge move (battle-moves.md, Recharge): a hit marks the user, a miss does not; the next action is
+// spent with no draw and no PP, and a recharging foe is not asked.
 void recharge() {
 	Data d = data();
 	constexpr std::uint16_t kBeamMove = 94;  // not the ROM's number
@@ -377,7 +382,7 @@ void freezeChance() {
 	PT_CHECK(frozen(raw(Type::Normal)) && !frozen(raw(Type::Ice)));
 }
 
-// Will-O-Wisp (battle.md, Will-O-Wisp): a burn; Synchronize passes it back; a Fire type is refused.
+// Will-O-Wisp (battle-moves.md, Will-O-Wisp): a burn; Synchronize passes it back; a Fire type is refused.
 void willOWisp() {
 	Data d = data();
 	constexpr std::uint16_t kWispMove = 96;  // not the ROM's number
@@ -394,8 +399,8 @@ void willOWisp() {
 	PT_CHECK(!step(f, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 }
 
-// Safeguard (battle.md, Safeguard): five turns on the side, failing while up; a status move and a secondary chance at
-// the side give nothing.
+// Safeguard (battle-moves.md, Safeguard): five turns on the side, failing while up; a status move and a
+// secondary chance at the side give nothing.
 void safeguard() {
 	Data d = data();
 	constexpr std::uint16_t kGuardMove = 97, kChanceMove = 98;  // not the ROM's numbers
@@ -419,7 +424,8 @@ void safeguard() {
 	PT_CHECK(t && s.safeguard[0] == 0);
 }
 
-// Tailwind (battle.md, Tailwind): the side's speed doubled in the turn order for three turn ends, failing while up.
+// Tailwind (battle-moves.md, Tailwind): the side's speed doubled in the turn order for three turn ends,
+// failing while up.
 void tailwind() {
 	Data d = data();
 	constexpr std::uint16_t kWindMove = 97;  // not the ROM's number
@@ -438,9 +444,9 @@ void tailwind() {
 	PT_CHECK(t && s.tailwind[0] == 0 && (sortBySpeed(s) == std::array<std::uint8_t, 4>{1, 3, 2, 0}));
 }
 
-// Sandstorm (battle.md, Sandstorm): five turn ends, failing while up; a sixteenth lost at each but by Rock,
-// Ground, Steel and Sand Veil; a Rock defender's Special Defence x 1.5; Sand Veil's accuracy x 0.8; Cloud
-// Nine stops it.
+// Sandstorm (battle-moves.md, Sandstorm): five turn ends, failing while up; a sixteenth lost at each but by
+// Rock, Ground, Steel and Sand Veil; a Rock defender's Special Defence x 1.5; Sand Veil's accuracy x 0.8;
+// Cloud Nine stops it.
 void sandstorm() {
 	Data d = data();
 	constexpr std::uint16_t kSandMove = 97;  // not the ROM's number
@@ -468,8 +474,9 @@ void sandstorm() {
 	PT_CHECK(t && s.weather == Weather::None && s.weatherLeft == 0 && t->sanded[0] == 0);
 }
 
-// Sunny Day (battle.md, Sunny Day): five turn ends, failing while up, hurting nobody; Sandstorm puts sand in
-// its place; a Fire move's damage x 15 / 10 and a Water move's / 2 before the 2 added; Cloud Nine stops it.
+// Sunny Day (battle-moves.md, Sunny Day): five turn ends, failing while up, hurting nobody; Sandstorm puts
+// sand in its place; a Fire move's damage x 15 / 10 and a Water move's / 2 before the 2 added; Cloud Nine
+// stops it.
 void sunnyDay() {
 	Data d = data();
 	constexpr std::uint16_t kSunMove = 97, kSandMove = 98;  // not the ROM's numbers
@@ -504,9 +511,9 @@ void sunnyDay() {
 	PT_CHECK(t && s.weather == Weather::Sand && s.weatherLeft == kWeatherTurns - 1);
 }
 
-// Roar and Whirlwind (battle.md, Roar and Whirlwind): with no member on the target's side to come in, it
-// fails after its accuracy draw; with one, the switch it forces is refused, and in a wild battle the end it
-// makes.
+// Roar and Whirlwind (battle-moves.md, Roar and Whirlwind): with no member on the target's side to come in,
+// it fails after its accuracy draw; with one, the switch it forces is refused, and in a wild battle the end
+// it makes.
 void roar() {
 	Data d = data();
 	constexpr std::uint16_t kRoarMove = 96;  // not the ROM's number
@@ -527,9 +534,9 @@ void roar() {
 	PT_CHECK(!step(wild, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 }
 
-// Rain Dance and Hail (battle.md, Rain Dance and Hail): rain makes a Water move's damage x 15 / 10 and a Fire
-// move's / 2; hail takes a sixteenth of the maximum HP from all but Ice types; each fails while up and puts
-// itself in place of the other.
+// Rain Dance and Hail (battle-moves.md, Rain Dance and Hail): rain makes a Water move's damage x 15 / 10 and
+// a Fire move's / 2; hail takes a sixteenth of the maximum HP from all but Ice types; each fails while up and
+// puts itself in place of the other.
 void rainAndHail() {
 	Data d = data();
 	constexpr std::uint16_t kRainMove = 97, kHailMove = 98;  // not the ROM's numbers
@@ -560,8 +567,8 @@ void rainAndHail() {
 	         dealt(fire, Weather::Rain) == base / 2 && dealt(water, Weather::Hail) == base);
 }
 
-// Chatter (battle.md, Chatter): plain damage by a battler that is not Chatot; the player's Chatot is refused,
-// and a foe Chatot draws for its confusion chance.
+// Chatter (battle-moves.md, Chatter): plain damage by a battler that is not Chatot; the player's Chatot is
+// refused, and a foe Chatot draws for its confusion chance.
 void chatter() {
 	Data d = data();
 	constexpr std::uint16_t kChatterMove = 97;  // not the ROM's number
@@ -583,8 +590,8 @@ void chatter() {
 	         step(other, {.player = {Choice{0, 1}, Choice{0, 1}}}, d) && foe.rng != other.rng);
 }
 
-// Uproar (battle.md, Uproar): its first hit sets 3 to 6 turns, which lock the user with no PP spent; each
-// turn's end lowers them by 1.
+// Uproar (battle-moves.md, Uproar): its first hit sets 3 to 6 turns, which lock the user with no PP spent;
+// each turn's end lowers them by 1.
 void uproar() {
 	Data d = data();
 	constexpr std::uint16_t kUproarMove = 97;  // not the ROM's number
@@ -602,8 +609,9 @@ void uproar() {
 	         (s.battlers[0].condition & kUproarTurns) >> kUproarShift == turns - 1);
 }
 
-// Stealth Rock (battle.md, Stealth Rock): rocks on the foes' side, failing while there; a member coming in
-// there loses its maximum HP over 8 at a neutral Rock score, over 2 at four times; nothing with Magic Guard.
+// Stealth Rock (battle-moves.md, Stealth Rock): rocks on the foes' side, failing while there; a member coming
+// in there loses its maximum HP over 8 at a neutral Rock score, over 2 at four times; nothing with Magic
+// Guard.
 void stealthRock() {
 	Data d = data();
 	constexpr std::uint16_t kRockMove = 97;  // not the ROM's number
@@ -633,7 +641,7 @@ void stealthRock() {
 	PT_CHECK(replace(s, 0, guarded, d) && s.battlers[0].hp == 100);
 }
 
-// Flail and Reversal (battle.md, Flail and Reversal): the less HP the user has left, the more power.
+// Flail and Reversal (battle-moves.md, Flail and Reversal): the less HP the user has left, the more power.
 void flail() {
 	Data d = data();
 	constexpr std::uint16_t kFlailMove = 99;  // not the ROM's number
@@ -655,8 +663,9 @@ void flail() {
 	PT_CHECK(full > 0 && mid > full && low > mid && least > low);
 }
 
-// Protect and Detect (battle.md, Protect and Detect): a protected battler is missed by a move that respects it; each use
-// in a row halves the chance, and a failure starts the count again; the last to act fails; Feint lifts it.
+// Protect and Detect (battle-moves.md, Protect and Detect): a protected battler is missed by a move that
+// respects it; each use in a row halves the chance, and a failure starts the count again; the last to act
+// fails; Feint lifts it.
 void protect() {
 	Data d = data();
 	constexpr auto kProtectMove = static_cast<std::uint16_t>(MoveId::Protect);
@@ -700,8 +709,8 @@ void protect() {
 	PT_CHECK(struck && struck->hit && struck->damage > 0);
 }
 
-// Taunt (battle.md, Taunt): 3 to 5 turns, counting the turn's end of the use; it fails at a target already taunted; a
-// taunted battler's move of power 0 is barred as it comes, and cannot be chosen.
+// Taunt (battle-moves.md, Taunt): 3 to 5 turns, counting the turn's end of the use; it fails at a target
+// already taunted; a taunted battler's move of power 0 is barred as it comes, and cannot be chosen.
 void taunt() {
 	Data d = data();
 	constexpr std::uint16_t kTauntMove = 93;  // not the ROM's number
@@ -734,8 +743,9 @@ void taunt() {
 	PT_CHECK(step(chosen, {.player = {Choice{1, 1}, Choice{0, 3}}}, d) && chosen.taunted[0] == kTauntLeast - 1);
 }
 
-// Curse (battle.md, Curse): another user's Speed down, Attack and Defence up; a Ghost pays half its maximum HP to
-// curse the target, which loses a quarter at each turn's end, and fails at a target already cursed.
+// Curse (battle-moves.md, Curse): another user's Speed down, Attack and Defence up; a Ghost pays half its
+// maximum HP to curse the target, which loses a quarter at each turn's end, and fails at a target already
+// cursed.
 void curse() {
 	Data d = data();
 	constexpr std::uint16_t kCurseMove = 92;  // not the ROM's number
@@ -761,7 +771,8 @@ void curse() {
 	PT_CHECK(again && !again->hit && g.battlers[0].hp == paid);
 }
 
-// Spite (battle.md, Spite): the target's last move loses 4 PP, or what it has left; with no last move it fails.
+// Spite (battle-moves.md, Spite): the target's last move loses 4 PP, or what it has left; with no last move
+// it fails.
 void spite() {
 	Data d = data();
 	constexpr std::uint16_t kSpiteMove = 91;  // not the ROM's number
@@ -804,8 +815,8 @@ void gustAndSplash() {
 	PT_CHECK(splash.count == 4 && splash.battlers[1].hp == 100 && splash.battlers[0].stages == tackle.battlers[0].stages);
 }
 
-// Charge (battle.md, Charge): the mark, sp. def +1 even at a repeat, an Electric move at double power, and the mark
-// gone after the next turn's end.
+// Charge (battle-moves.md, Charge): the mark, sp. def +1 even at a repeat, an Electric move at double power,
+// and the mark gone after the next turn's end.
 void charge() {
 	Data d = data();
 	constexpr std::uint16_t kChargeMove = 88, kSparkMove = 87;  // not the ROM's numbers
@@ -829,7 +840,7 @@ void charge() {
 	PT_CHECK((s.battlers[0].moveEffects & kCharged) != 0 && s.battlers[0].stages[SpDefence] == kMaxStage);
 }
 
-// Magnitude (battle.md, Magnitude): its bands, and one use that strikes every other battler.
+// Magnitude (battle-moves.md, Magnitude): its bands, and one use that strikes every other battler.
 void magnitude() {
 	PT_CHECK(kMagnitudeBands.front().second == 10 && kMagnitudeBands.back().first == kMagnitudeSpan &&
 	         kMagnitudeBands.back().second == 150);
@@ -845,7 +856,8 @@ void magnitude() {
 	PT_CHECK(s.battlers[0].hp == 100);
 }
 
-// Endeavor (battle.md, Endeavor): the target's HP down to the user's; no change at a target with no more.
+// Endeavor (battle-moves.md, Endeavor): the target's HP down to the user's; no change at a target with no
+// more.
 void endeavor() {
 	Data d = data();
 	constexpr std::uint16_t kEndeavorMove = 85;  // not the ROM's number
@@ -864,8 +876,8 @@ void endeavor() {
 	PT_CHECK(even.count == 4 && even.battlers[1].hp == 100);
 }
 
-// Rage (battle.md, Rage): a hit leaves the mark, each later hit on the user raises its attack, and the mark goes as it
-// acts with another move; the attack it gained stays.
+// Rage (battle-moves.md, Rage): a hit leaves the mark, each later hit on the user raises its attack, and the
+// mark goes as it acts with another move; the attack it gained stays.
 void rage() {
 	Data d = data();
 	constexpr std::uint16_t kRageMove = 84;  // not the ROM's number
@@ -879,12 +891,13 @@ void rage() {
 	PT_CHECK(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
 	const std::uint8_t raised = s.battlers[0].stages[Attack];
 	PT_CHECK((s.battlers[0].condition & kRaging) != 0 && raised > kNeutralStage && s.battlers[0].hp < 100);
-	s.battlers[0].condition |= kCurled;  // wiped as the raging battler chooses another move (battle.md, Rage)
+	// wiped as the raging battler chooses another move (battle-moves.md, Rage)
+	s.battlers[0].condition |= kCurled;
 	PT_CHECK(step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d).has_value());
 	PT_CHECK(s.battlers[0].condition == 0 && s.battlers[0].stages[Attack] >= raised);
 }
 
-// Hidden Power (battle.md, Hidden Power): its type and power from the IVs.
+// Hidden Power (battle-moves.md, Hidden Power): its type and power from the IVs.
 void hiddenPower() {
 	Move m = mv(raw(Effect::HiddenPower), raw(MoveKind::Special), 1, raw(Target::Chosen));
 	Battler b = fighter(10);
@@ -898,8 +911,8 @@ void hiddenPower() {
 	PT_CHECK(hidden(mv(0, 0, 35, 0x00), b).power == 35);
 }
 
-// Encore (battle.md, Encore): it holds the target to its last move for 3 to 7 counts, and fails at a target that has
-// not moved.
+// Encore (battle-moves.md, Encore): it holds the target to its last move for 3 to 7 counts, and fails at a
+// target that has not moved.
 void encore() {
 	Data d = data();
 	constexpr std::uint16_t kEncoreMove = 83;  // not the ROM's number
@@ -921,8 +934,8 @@ void encore() {
 	PT_CHECK(fresh.count == 4 && fresh.encored[1] == 0);
 }
 
-// Self-Destruct (battle.md, Self-Destruct): the user faints and every other battler, the ally too, takes a hit; Damp
-// on the field is refused.
+// Self-Destruct (battle-moves.md, Self-Destruct): the user faints and every other battler, the ally too,
+// takes a hit; Damp on the field is refused.
 void selfdestruct() {
 	Data d = data();
 	constexpr std::uint16_t kBlastMove = 82;  // not the ROM's number
@@ -942,7 +955,8 @@ void selfdestruct() {
 	PT_CHECK(!step(damp, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
 }
 
-// Rollout (battle.md, Rollout): the lock for five uses, PP spent on the first only, and the chain's end at the fifth.
+// Rollout (battle-moves.md, Rollout): the lock for five uses, PP spent on the first only, and the chain's end
+// at the fifth.
 void rollout() {
 	Data d = data();
 	constexpr std::uint16_t kRolloutMove = 81;  // not the ROM's number
@@ -964,7 +978,8 @@ void rollout() {
 	PT_CHECK(s.battlers[0].pp[0] == 19 && s.battlers[0].pp[1] == 35);
 }
 
-// Endure (battle.md, Endure): taken first, it leaves the user 1 HP through a hit that would knock it out.
+// Endure (battle-moves.md, Endure): taken first, it leaves the user 1 HP through a hit that would knock it
+// out.
 void endure() {
 	Data d = data();
 	constexpr std::uint16_t kEndureMove = 80;  // not the ROM's number
@@ -979,8 +994,8 @@ void endure() {
 	PT_CHECK(s.battlers[0].hp == 1);
 }
 
-// Leech Seed (battle.md, Leech Seed): the mark and the seeder's battler on the target, an eighth of its maximum HP to
-// the seeder at the turn's end, and a failure at a Grass target.
+// Leech Seed (battle-moves.md, Leech Seed): the mark and the seeder's battler on the target, an eighth of its
+// maximum HP to the seeder at the turn's end, and a failure at a Grass target.
 void leechSeed() {
 	Data d = data();
 	constexpr std::uint16_t kSeedMove = 79;  // not the ROM's number
@@ -1002,7 +1017,8 @@ void leechSeed() {
 	PT_CHECK(grass.count == 4 && grass.battlers[1].moveEffects == 0);
 }
 
-// Copycat (battle.md, Copycat): it fails before any move is used, and later plays the last one used, by any battler.
+// Copycat (battle-moves.md, Copycat): it fails before any move is used, and later plays the last one used, by
+// any battler.
 void copycat() {
 	Data d = data();
 	constexpr std::uint16_t kCopycatMove = 78;  // not the ROM's number
@@ -1027,8 +1043,8 @@ void copycat() {
 	         !failed->actions.front().hit);
 }
 
-// Assist (battle.md, Assist): one draw picks a move of the partner's, which plays as if chosen; with none to
-// pick it fails with no draw; a side with a member in reserve is refused.
+// Assist (battle-moves.md, Assist): one draw picks a move of the partner's, which plays as if chosen; with
+// none to pick it fails with no draw; a side with a member in reserve is refused.
 void assist() {
 	Data d = data();
 	constexpr std::uint16_t kAssistMove = 75;  // not the ROM's number
@@ -1055,8 +1071,8 @@ void assist() {
 	PT_CHECK(!step(reserve, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 }
 
-// Mirror Move (battle.md, Mirror Move): with no move aimed at the user it fails; after a foe's move with the mirror
-// flag, aimed at it, it plays that move; one without the flag leaves it as it was.
+// Mirror Move (battle-moves.md, Mirror Move): with no move aimed at the user it fails; after a foe's move
+// with the mirror flag, aimed at it, it plays that move; one without the flag leaves it as it was.
 void mirrorMove() {
 	Data d = data();
 	constexpr std::uint16_t kMirrorMove = 74, kPlainMove = 73;  // not the ROM's numbers
@@ -1109,8 +1125,8 @@ void stockpile() {
 	PT_CHECK(s.battlers[0].hp == 110 && s.stockpile[0] == 0 && s.battlers[0].stages[Defence] == kNeutralStage);
 }
 
-// Payback (battle.md, Payback): double power at a target that has acted this turn, the plain power at one
-// still to act.
+// Payback (battle-moves.md, Payback): double power at a target that has acted this turn, the plain power at
+// one still to act.
 void payback() {
 	Data d = data();
 	constexpr std::uint16_t kPaybackMove = 84, kFifty = 85, kHundred = 86;  // not the ROM's numbers
@@ -1132,8 +1148,8 @@ void payback() {
 	PT_CHECK(damageAt(kPaybackMove, 30) == damageAt(kFifty, 30));
 }
 
-// Bug Bite and Knock Off with no item held (battle.md, Bug Bite and Pluck; Knock Off): the plain hit of their
-// power.
+// Bug Bite and Knock Off with no item held (battle-moves.md, Bug Bite and Pluck; Knock Off): the plain hit of
+// their power.
 void itemless() {
 	Data d = data();
 	// Not the ROM's numbers.
@@ -1158,7 +1174,8 @@ void itemless() {
 	PT_CHECK(knocked && struck && knock == weak);
 }
 
-// Tickle (battle.md, Tickle): the target's Attack and Defense one stage down each; with both at -6 it fails.
+// Tickle (battle-moves.md, Tickle): the target's Attack and Defense one stage down each; with both at -6 it
+// fails.
 void tickle() {
 	Data d = data();
 	constexpr std::uint16_t kTickleMove = 84;  // not the ROM's number
@@ -1179,8 +1196,8 @@ void tickle() {
 	PT_CHECK(limited[Attack] == kMinStage && limited[Defence] == kMinStage);
 }
 
-// Disable (battle.md, Disable): the target's last move is barred for 3 to 6 turns, less the first turn's end;
-// a target with no last move makes it fail; the player cannot choose a disabled move.
+// Disable (battle-moves.md, Disable): the target's last move is barred for 3 to 6 turns, less the first
+// turn's end; a target with no last move makes it fail; the player cannot choose a disabled move.
 void disable() {
 	Data d = data();
 	constexpr std::uint16_t kDisableMove = 84;  // not the ROM's number
@@ -1206,7 +1223,7 @@ void disable() {
 	PT_CHECK(!step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
 }
 
-// Worry Seed (battle.md, Worry Seed): the target's ability becomes Insomnia; at Truant it fails.
+// Worry Seed (battle-moves.md, Worry Seed): the target's ability becomes Insomnia; at Truant it fails.
 void worrySeed() {
 	Data d = data();
 	constexpr std::uint16_t kSeedMove = 84;  // not the ROM's number
@@ -1224,8 +1241,8 @@ void worrySeed() {
 	PT_CHECK(run(Ability::Truant) == raw(Ability::Truant));
 }
 
-// Helping Hand (battle.md, Helping Hand): it helps a partner still to act; at a partner that has had its turn
-// it fails.
+// Helping Hand (battle-moves.md, Helping Hand): it helps a partner still to act; at a partner that has had
+// its turn it fails.
 void helpingHand() {
 	Data d = data();
 	constexpr std::uint16_t kHelpMove = 84;  // not the ROM's number
@@ -1326,8 +1343,8 @@ void friendship() {
 	PT_CHECK(friendPower(b, frustration) == 1 && friendPower(b, back) == 102);
 }
 
-// Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
-// Synchronize the user gets plain poison.
+// Toxic (battle-moves.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP
+// times it; at Synchronize the user gets plain poison.
 void toxic() {
 	Data d = data();
 	constexpr std::uint16_t kToxicMove = 91;  // not the ROM's number
@@ -1348,9 +1365,9 @@ void toxic() {
 	PT_CHECK(t && (y.battlers[1].status & kBadlyPoisoned) != 0 && y.battlers[0].status == kPoisoned);
 }
 
-// Held berries (battle.md, Held items): a share of the maximum HP, or a flat heal, once, at half or less: after a move
-// that brings the holder there, and at the turn's end. An item of hold effect 0 does nothing, with Klutz too; another
-// hold effect, or a berry with Klutz, is refused.
+// Held berries (battle-moves.md, Held items): a share of the maximum HP, or a flat heal, once, at half or
+// less: after a move that brings the holder there, and at the turn's end. An item of hold effect 0 does
+// nothing, with Klutz too; another hold effect, or a berry with Klutz, is refused.
 void heldItems() {
 	Data d = data();
 	constexpr std::uint16_t kShare = 1, kFlat = 2, kOther = 3, kInert = 4;  // not the ROM's numbers
@@ -1382,7 +1399,8 @@ void heldItems() {
 	PT_CHECK(!step(klutz, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 }
 
-// Earthquake (battle.md, Earthquake): every other battler, the user's partner too; refused beside Levitate.
+// Earthquake (battle-moves.md, Earthquake): every other battler, the user's partner too; refused beside
+// Levitate.
 void earthquake() {
 	Data d = data();
 	constexpr std::uint16_t kQuake = 92;  // not the ROM's number
@@ -1406,8 +1424,8 @@ int drawsBetween(sim::Lcg before, const sim::Lcg &after, int limit = 200) {
 	return -1;
 }
 
-// Flag 7's Gravity block (battle.md, Gravity): one draw for each foe that floats, in each target's walk; none for the
-// AI's own side; a fainted slot refused.
+// Flag 7's Gravity block (battle-moves.md, Gravity): one draw for each foe that floats, in each target's
+// walk; none for the AI's own side; a fainted slot refused.
 void gravityAi() {
 	Data d = data();
 	constexpr std::uint16_t kGravityMove = 93;  // not the ROM's number
@@ -1456,7 +1474,7 @@ void ai() {
 }
 
 // Only the first foe scores with the trainer's flags: flag 0 takes 10 from a sleep move at a battler with a status for
-// battler 1 alone (battle.md, Double battles: each foe's flags).
+// battler 1 alone (battle-doubles.md, Double battles: each foe's flags).
 void flagsPerFoe() {
 	const Data d = data();
 	int sleeps1 = 0, sleeps3 = 0;
@@ -1516,7 +1534,8 @@ void turns() {
 	last.battlers[1].hp = 1;
 	auto end = step(last, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(end && last.over && last.battlers[1].hp == 0 && !step(last, {}, d));
-	// 64 × 6 / 7 = 54, shared by two: 27, × 3 / 2 in a trainer battle: 40 each (battle.md, Double battles).
+	// 64 × 6 / 7 = 54, shared by two: 27, × 3 / 2 in a trainer battle: 40 each (battle-doubles.md, Double
+	// battles).
 	PT_CHECK(end && end->gains.size() == 2 && end->gains[0].battler == 0 && end->gains[1].battler == 2 &&
 	         end->gains[0].gain.experience == 40 && last.battlers[2].experience == 256);
 }
@@ -1593,7 +1612,7 @@ void replacements() {
 }
 
 // A move at every battler but the user hits each standing one in speed order, the ally too, with the 3/4 while at
-// least 2 battlers other than the target stand, the user counted (battle.md, Discharge).
+// least 2 battlers other than the target stand, the user counted (battle-doubles.md, Discharge).
 void allOthers() {
 	const Data d = data();
 	BattleState s = four(30, 20, 40, 5, 0x1234);
@@ -1637,7 +1656,7 @@ void menuChecks() {
 	PT_CHECK(!aimed(s, 0, Choice{0, 1}, d));
 }
 
-// A hold ends when its trapper's place is filled (battle.md, Wrap and Bind); others' holds stay.
+// A hold ends when its trapper's place is filled (battle-moves.md, Wrap and Bind); others' holds stay.
 void heldUntilReplaced() {
 	BattleState s = four(9, 10, 9, 9, 0x1234);
 	s.battlers[0].hp = 0;
@@ -1869,10 +1888,9 @@ void gamesTurns() {
 				down += s.battlers[b].hp == 0;
 			threes += down == 1;
 			const std::array<std::uint16_t, 4> was{s.battlers[0].hp, s.battlers[1].hp, s.battlers[2].hp, s.battlers[3].hp};
-			// A foe's target is not compared in Bide's turns or recharging, where the game's record keeps an old one
-			// (battle.md, Bide; Recharge),
-			// nor for Metronome, Copycat or Assist, which pick their own and write it there (battle.md, Metronome;
-			// Copycat; Assist).
+			// A foe's target is not compared in Bide's turns or recharging, where the game's record keeps an
+			// old one (battle-moves.md, Bide; Recharge), nor for Metronome, Copycat or Assist, which pick
+			// their own and write it there (battle-moves.md, Metronome; Copycat; Assist).
 			const auto aimless = [&](std::uint8_t b) {
 				const std::uint16_t chosen = s.battlers[b].moves[want.slots[b] % 4];
 				const bool calls = chosen < d->moves.size() &&
@@ -1924,7 +1942,7 @@ void gamesTurns() {
 				}
 			}
 			if (multi && s.over && !(s.battlers[0].hp == 0) && r.money.size() == 2) {
-				// A win pays both foes' prizes (battle.md, Multi battles).
+				// A win pays both foes' prizes (battle-doubles.md, Multi battles).
 				auto one = prize(kMultiFoes[0], *d), two = prize(kMultiFoes[1], *d);
 				if (!one || !two || r.money[1] - r.money[0] != *one + *two) {
 					ok = false;
@@ -2001,8 +2019,8 @@ void gamesTurns() {
 	PT_CHECK(played > 0 && same == played);
 }
 
-// With PT_ROM: what each trainer of battle kind 2 uses that a double battle does not play (battle.md, Double battles:
-// the ROM's trainers).
+// With PT_ROM: what each trainer of battle kind 2 uses that a double battle does not play (battle-doubles.md,
+// Double battles: the ROM's trainers).
 void trainersSurvey() {
 	const char *rom = std::getenv("PT_ROM");
 	if (rom == nullptr)
@@ -2062,8 +2080,9 @@ void trainersSurvey() {
 
 }  // namespace
 
-// A multi battle (battle.md, Multi battles): the AI chooses for the partner, only battler 0 gains or is replaced, the
-// battle is lost when battler 0 is down with no member left, and a fallen ally's moves still count for the strongest.
+// A multi battle (battle-doubles.md, Multi battles): the AI chooses for the partner, only battler 0 gains or
+// is replaced, the battle is lost when battler 0 is down with no member left, and a fallen ally's moves still
+// count for the strongest.
 void multis() {
 	const Data d = data();
 	auto multi = [](std::uint32_t seed) {

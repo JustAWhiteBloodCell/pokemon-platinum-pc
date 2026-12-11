@@ -25,9 +25,12 @@ struct Data {
 	std::vector<formats::ExperienceTable> growth;  // by growth rate (species.md, Experience tables)
 	std::array<std::uint8_t, 9> lossRates{};       // by badge count (battle.md, Losing)
 	std::vector<std::uint8_t> prizeRates;          // by trainer class (battle.md, Prize money)
-	std::vector<std::uint32_t> weights;        // by species, in hectograms (pokedex.md; battle.md, Low Kick and Grass Knot)
-	std::vector<std::uint16_t> uncallable;         // the moves Metronome never calls (battle.md, Metronome)
-	// By item: its hold effect and parameter, bytes 2 and 3 of its record (items.md; battle.md, Held items).
+	// by species, in hectograms (pokedex.md; battle-moves.md, Low Kick and Grass Knot)
+	std::vector<std::uint32_t> weights;
+	// the moves Metronome never calls (battle-moves.md, Metronome)
+	std::vector<std::uint16_t> uncallable;
+	// By item: its hold effect and parameter, bytes 2 and 3 of its record (items.md; battle-moves.md, Held
+	// items).
 	std::vector<std::array<std::uint8_t, 2>> holds;
 };
 
@@ -38,7 +41,7 @@ inline constexpr std::uint32_t kPrizeRatesOffset = 0x359E0;
 inline constexpr std::uint32_t kLossRatesOffset = 0x33424;
 inline constexpr std::uint32_t kClassGendersOffset = 0xF0714;
 // Metronome's list of moves it never calls, in the type table's overlay: halfwords to kListEnd, kListGap between its
-// parts (battle.md, Metronome).
+// parts (battle-moves.md, Metronome).
 inline constexpr std::uint32_t kUncallableOffset = 0x33B1C;
 inline constexpr std::uint16_t kListEnd = 0xFFFF, kListGap = 0xFFFE;
 inline constexpr std::size_t kUncallableMost = 64;  // more entries than this before the end mark is a damaged list
@@ -55,7 +58,7 @@ inline constexpr std::size_t kUncallableMost = 64;  // more entries than this be
 
 [[nodiscard]] bool statLowering(const formats::move::Move &move);
 
-// A damaging move with a chance to lower one of the target's stages (battle.md, Stat drops by chance).
+// A damaging move with a chance to lower one of the target's stages (battle-moves.md, Stat drops by chance).
 [[nodiscard]] bool lowersByChance(const formats::move::Move &move);
 
 // A move whose effect only changes one stage (battle.md, Stat-stage moves): which stage, by how much, and whose.
@@ -68,12 +71,12 @@ struct StatChange {
 
 [[nodiscard]] std::optional<StatChange> statChange(const formats::move::Move &move);
 
-// Whether `one` and `other` are of opposite genders, from their personalities and species (battle.md, Captivate);
-// false when either is genderless or its species is not in the data.
+// Whether `one` and `other` are of opposite genders, from their personalities and species (battle-moves.md,
+// Captivate); false when either is genderless or its species is not in the data.
 [[nodiscard]] bool attracted(const Battler &one, const Battler &other, const Data &data);
 
 // The slot a battler that is not asked must use: in Bide's turns the first holding a move of effect 26, and with the
-// recharge mark the first holding a move of effect 80 (battle.md, Bide; Recharge).
+// recharge mark the first holding a move of effect 80 (battle-moves.md, Bide; Recharge).
 [[nodiscard]] std::optional<std::uint8_t> lockedSlot(const Battler &battler, const Data &data);
 
 // The move in `data` with id `id`. Refused: 0 or an id past the data's.
@@ -81,17 +84,18 @@ struct StatChange {
 // Whether `battler` has a move in `slot` with PP left.
 [[nodiscard]] bool usable(const Battler &battler, std::size_t slot);
 
-// Whether the engine plays `item` held in battle: none, or one of the hold effects it plays (battle.md, Held items).
+// Whether the engine plays `item` held in battle: none, or one of the hold effects it plays (battle-moves.md,
+// Held items).
 [[nodiscard]] bool holdPlayed(std::uint16_t item, const Data &data);
 
-// Whether the battler is a Ghost type, whose Curse is the cursing one (battle.md, Curse).
+// Whether the battler is a Ghost type, whose Curse is the cursing one (battle-moves.md, Curse).
 [[nodiscard]] bool ghostly(const Battler &b);
 
 // Whether the move, chosen by `b`, is aimed at `b` itself as it is chosen: Curse by a battler that is not a Ghost
-// (battle.md, Curse).
+// (battle-moves.md, Curse).
 [[nodiscard]] bool selfAimed(const Battler &b, const formats::move::Move &m);
 
-// Whether a held item does nothing in battle: none held, or hold effect 0 (battle.md, Held items).
+// Whether a held item does nothing in battle: none held, or hold effect 0 (battle-moves.md, Held items).
 [[nodiscard]] bool holdInert(std::uint16_t item, const Data &data);
 
 }  // namespace pt::sim::battle

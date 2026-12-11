@@ -138,7 +138,8 @@ Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const
 	}
 	constexpr std::array<Stage, 6> stages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy};
 	const Stage stage = stages[static_cast<std::size_t>(move.effect - raw(Effect::LowerAttackChance))];
-	// The draw of a paralysis chance, before the target's HP is checked (battle.md, Stat drops by chance).
+	// The draw of a paralysis chance, before the target's HP is checked (battle-moves.md, Stat drops by
+	// chance).
 	if (rng.next() % kPercent >= move.effectChance || target.hp == 0) {
 		return false;
 	}
@@ -247,7 +248,7 @@ std::uint16_t residual(Battler &b) {
 		return static_cast<std::uint16_t>(std::max(1, b.maxHp / kResidualShare));  // battle.md, Burn and poison
 	}
 	const int share = std::max(1, b.maxHp / kToxicShare);
-	// The counter rises before the loss (battle.md, Toxic).
+	// The counter rises before the loss (battle-moves.md, Toxic).
 	const std::uint32_t counter = std::min((b.status & kToxicCounter) >> kToxicShift, kToxicMost - 1) + 1;
 	b.status = (b.status & ~kToxicCounter) | counter << kToxicShift;
 	return static_cast<std::uint16_t>(share * static_cast<int>(counter));
@@ -269,7 +270,8 @@ Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, con
 	return true;
 }
 
-// Synchronize passes a poison move's status back to its user as plain poison, Toxic's too (battle.md, Toxic).
+// Synchronize passes a poison move's status back to its user as plain poison, Toxic's too (battle-moves.md,
+// Toxic).
 namespace {
 
 // What Synchronize passes back for a status move, and the types and abilities that keep it off (battle.md, Burn and
@@ -305,7 +307,8 @@ Result<void> synchronized(Battler &user, const Battler &target, const Move &move
 
 namespace {
 
-// The status each status move but sleep gives (battle.md, Paralysis; Burn and poison; Toxic; Will-O-Wisp).
+// The status each status move but sleep gives (battle.md, Paralysis; Burn and poison; battle-moves.md, Toxic;
+// Will-O-Wisp).
 constexpr std::array<std::pair<Effect, std::uint32_t>, 4> kInflicted{{{Effect::Paralyse, kParalysed},
                                                                      {Effect::Poison, kPoisoned},
                                                                      {Effect::Toxic, kBadlyPoisoned},
@@ -498,17 +501,19 @@ void pass(BattleState &state) {
 
 void let(BattleState &state, std::uint8_t battler) {
 	state.arrived[battler] = state.turns;
-	state.used[battler] = 0;  // `guess`: the slot's last move is cleared as a battler comes in (battle.md, Mimic)
-	state.mirrored[battler] = 0;  // and the move Mirror Move would play (battle.md, Mirror Move)
-	state.protects[battler] = 0;  // `guess`: so is Protect's counter (battle.md, Protect and Detect)
-	state.taunted[battler] = 0;   // `guess`: and Taunt's turns (battle.md, Taunt)
-	state.charged[battler] = 0;   // and Charge's, as its mark goes on a switch (battle.md, Charge)
-	state.encored[battler] = 0;   // and Encore's (battle.md, Encore)
+	// `guess`: the slot's last move is cleared as a battler comes in (battle-moves.md, Mimic)
+	state.used[battler] = 0;
+	state.mirrored[battler] = 0;  // and the move Mirror Move would play (battle-moves.md, Mirror Move)
+	state.protects[battler] = 0;  // `guess`: so is Protect's counter (battle-moves.md, Protect and Detect)
+	state.taunted[battler] = 0;   // `guess`: and Taunt's turns (battle-moves.md, Taunt)
+	state.charged[battler] = 0;   // and Charge's, as its mark goes on a switch (battle-moves.md, Charge)
+	state.encored[battler] = 0;   // and Encore's (battle-moves.md, Encore)
 	state.encoreLeft[battler] = 0;
-	state.rolls[battler] = 0;     // and Rollout's chain, as its lock goes (battle.md, Rollout)
+	state.rolls[battler] = 0;     // and Rollout's chain, as its lock goes (battle-moves.md, Rollout)
 	state.stockpile[battler] = state.piledDefence[battler] = state.piledSpDefence[battler] = 0;  // and Stockpile's
-	state.disabled[battler] = state.disableLeft[battler] = 0;  // `guess`: and Disable's (battle.md, Disable)
-	state.furyCuts[battler] = 0;  // `guess`: and Fury Cutter's count (battle.md, Fury Cutter)
+	// `guess`: and Disable's (battle-moves.md, Disable)
+	state.disabled[battler] = state.disableLeft[battler] = 0;
+	state.furyCuts[battler] = 0;  // `guess`: and Fury Cutter's count (battle-moves.md, Fury Cutter)
 	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
 		if (state.trapper[held] == battler) {
 			state.battlers[held].condition &= ~kTrapTurns;
@@ -533,7 +538,7 @@ void swapEnemy(BattleState &state, std::size_t index) {
 	going = state.battlers[1];
 	going.stages.fill(kNeutralStage);
 	going.condition = 0;
-	going.status &= ~kToxicCounter;  // battle.md, Toxic
+	going.status &= ~kToxicCounter;  // battle-moves.md, Toxic
 	going.moveEffects = 0;
 	going.counters = 0;
 	state.reserveMember[index] = state.enemyMember;
@@ -572,14 +577,15 @@ struct Context {
 	Turn &turn;
 	bool biding;       // a later turn of Bide
 	std::uint16_t id;  // the move's number: the chosen one's, or the move Metronome called
-	std::uint8_t reached = 0;  // the targets the move has struck before this one (battle.md, Slash)
-	std::uint16_t previous = 0;  // the move the user last used before this one (battle.md, Protect and Detect)
+	std::uint8_t reached = 0;  // the targets the move has struck before this one (battle-moves.md, Slash)
+	// the move the user last used before this one (battle-moves.md, Protect and Detect)
+	std::uint16_t previous = 0;
 };
 
 using Handler = Result<void> (*)(Context &);
 
 // The HP a hit of `amount` takes from `target`: at most what it has, and one short of that after Endure took this turn
-// (battle.md, Endure).
+// (battle-moves.md, Endure).
 std::uint16_t taken(const Context &c, std::uint8_t target, std::uint32_t amount) {
 	const std::uint16_t hp = c.state.battlers[target].hp;
 	if (amount < hp) {
@@ -594,9 +600,9 @@ std::array<std::uint8_t, 2> foesOf(std::uint8_t b) {
 }
 
 // The chosen foe, or when it is down a retarget: the draw's low bit picks a foe, the other when that one is down
-// (battle.md, Double battles).
+// (battle-doubles.md, Double battles).
 std::uint8_t aimAt(BattleState &s, std::uint8_t who, std::uint8_t chosen) {
-	// Follow Me on the other side draws the move to its user while it stands (battle.md, Follow Me).
+	// Follow Me on the other side draws the move to its user while it stands (battle-moves.md, Follow Me).
 	const std::uint8_t follow = s.followed[(who + 1u) % kSides];
 	if (follow != kNoBattler && standing(s, follow)) {
 		return follow;
@@ -609,7 +615,8 @@ std::uint8_t aimAt(BattleState &s, std::uint8_t who, std::uint8_t chosen) {
 	return standing(s, target) ? target : (foes[0] == target ? foes[1] : foes[0]);
 }
 
-// The accuracy hook: the draw at `target`; under `who`'s Lock-On a miss still hits (battle.md, Lock-On).
+// The accuracy hook: the draw at `target`; under `who`'s Lock-On a miss still hits (battle-moves.md,
+// Lock-On).
 // Whether the target's protection stops the move: it protected itself this turn and the move respects it (battle.md,
 // Protect and Detect).
 bool shielded(const Context &c, std::uint8_t target, const Move &m) {
@@ -631,9 +638,10 @@ Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 	return hit;
 }
 
-// The damage hook's critical hit: the draw at the stage of Focus Energy and the move, which Lucky Chant on the target's
-// side ignores (battle.md, Critical hits; Focus Energy; Slash; Lucky Chant). A move of effect 43 adds its stage again
-// at each target after the first (`reached`). Super Luck, Sniper, Battle Armor and Shell Armor are refused.
+// The damage hook's critical hit: the draw at the stage of Focus Energy and the move, which Lucky Chant on
+// the target's side ignores (battle.md, Critical hits; battle-moves.md, Focus Energy; Slash; Lucky Chant). A
+// move of effect 43 adds its stage again at each target after the first (`reached`). Super Luck, Sniper,
+// Battle Armor and Shell Armor are refused.
 Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, const Move &move,
                          std::uint8_t reached = 0) {
 	const auto by = static_cast<Ability>(s.battlers[who].ability), at = static_cast<Ability>(s.battlers[target].ability);
@@ -651,7 +659,8 @@ std::uint8_t randomFactor(BattleState &s) {
 	return static_cast<std::uint8_t>(kRandomTop - s.rng.next() % kRandomSpan);
 }
 
-// A foe's experience, shared between the player's standing battlers (battle.md, Double battles: experience).
+// A foe's experience, shared between the player's standing battlers (battle-doubles.md, Double battles:
+// experience).
 Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data, Turn &turn);
 
 }  // namespace
@@ -673,7 +682,7 @@ Result<void> knockedOut(BattleState &s, std::uint8_t target, const Data &data, T
 namespace {
 
 Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data, Turn &turn) {
-	// In a multi battle battler 2 is the partner's, which gains nothing (battle.md, Multi battles).
+	// In a multi battle battler 2 is the partner's, which gains nothing (battle-doubles.md, Multi battles).
 	const bool partnerGains = !s.multi && standing(s, 2);
 	const auto share = static_cast<std::uint8_t>(standing(s, 0) + (partnerGains ? 1 : 0));
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
@@ -690,7 +699,7 @@ Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data
 	return {};
 }
 
-// Damage dealt to `target`, with the hooks after it: Bide's store (battle.md, Bide).
+// Damage dealt to `target`, with the hooks after it: Bide's store (battle-moves.md, Bide).
 void strike(Context &c, std::uint8_t target, std::uint16_t dealt) {
 	BattleState &s = c.state;
 	Battler &foe = s.battlers[target];
@@ -699,7 +708,7 @@ void strike(Context &c, std::uint8_t target, std::uint16_t dealt) {
 		s.stored[target] = static_cast<std::uint16_t>(s.stored[target] + dealt);
 		s.struckBy[target] = c.who;
 	}
-	// A raging battler still standing gains an attack stage, with no draw (battle.md, Rage).
+	// A raging battler still standing gains an attack stage, with no draw (battle-moves.md, Rage).
 	if ((foe.condition & kRaging) != 0 && foe.hp > 0 && foe.stages[Attack] != kMaxStage) {
 		++foe.stages[Attack];
 	}
@@ -730,12 +739,12 @@ bool hasChance(Effect e) {
 using AfterHit = Result<void> (*)(Context &, std::uint8_t target, Action &);
 
 // Drain: the user gains half the HP the target lost (battle.md, Drain).
-// Whether Safeguard covers `target`'s side (battle.md, Safeguard).
+// Whether Safeguard covers `target`'s side (battle-moves.md, Safeguard).
 bool guarded(const BattleState &s, std::uint8_t target) {
 	return s.safeguard[target % kSides] != 0;
 }
 
-// The secondary chances Safeguard stops after their draw (battle.md, Safeguard).
+// The secondary chances Safeguard stops after their draw (battle-moves.md, Safeguard).
 constexpr std::array kStatusChances{Effect::ParalysisChance, Effect::ConfusionChance, Effect::PoisonChance,
                                     Effect::BurnChance,      Effect::BurnAndThaw,     Effect::FreezeChance,
                                     Effect::IceFang};
@@ -779,7 +788,7 @@ Result<void> thirdRecoil(Context &c, std::uint8_t, Action &a) {
 }
 
 // Close Combat: the user's defence, then its special defence, one stage down with no draw, also when the target
-// faints; a stage at its floor stays (battle.md, Close Combat).
+// faints; a stage at its floor stays (battle-moves.md, Close Combat).
 Result<void> lowerOwnDefences(Context &c, std::uint8_t, Action &) {
 	Battler &self = c.state.battlers[c.who];
 	if (self.ability == Ability::Simple) {
@@ -794,7 +803,7 @@ Result<void> lowerOwnDefences(Context &c, std::uint8_t, Action &) {
 }
 
 // What a damaging hit does to its user, by the move's effect.
-// Wake-Up Slap wakes a target it leaves standing (battle.md, Wake-Up Slap).
+// Wake-Up Slap wakes a target it leaves standing (battle-moves.md, Wake-Up Slap).
 Result<void> wakeAfter(Context &c, std::uint8_t target, Action &) {
 	Battler &foe = c.state.battlers[target];
 	if (foe.hp > 0) {
@@ -836,7 +845,8 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	};
 	Result<void> r{};
 	if (guarded(s, target) && std::ranges::find(kStatusChances, e) != kStatusChances.end()) {
-		s.rng.next();  // the chance's draw is made; Safeguard stops what it would give (battle.md, Safeguard)
+		// the chance's draw is made; Safeguard stops what it would give (battle-moves.md, Safeguard)
+		s.rng.next();
 	} else if (e == Effect::ParalysisChance) {
 		r = take(chanceToParalyse(s.rng, self, foe, m), a.paralysedTarget);
 	} else if (e == Effect::ConfusionChance) {
@@ -858,16 +868,16 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 			}
 		}
 	} else if ((e == Effect::IceFang || e == Effect::FreezeChance) && s.weather == Weather::Sun) {
-		return fail("battle: a freeze chance in sun is not measured");  // battle.md, Sunny Day
+		return fail("battle: a freeze chance in sun is not measured");  // battle-moves.md, Sunny Day
 	} else if (e == Effect::IceFang || e == Effect::FreezeChance) {
 		r = take(chanceToFreeze(s.rng, self, foe, m), a.statusTarget);
 	} else if (e == Effect::Chatter && self.species == kChatot && foe.hp > 0) {
-		// A foe Chatot's confusion chance, a draw % 100 at most the chance (battle.md, Chatter).
+		// A foe Chatot's confusion chance, a draw % 100 at most the chance (battle-moves.md, Chatter).
 		Move chattered = m;
 		chattered.effectChance = kFoeChatterChance + 1;
 		r = take(chanceToConfuse(s.rng, self, foe, chattered), a.confusedTarget);
 	} else if (e == Effect::Uproar && (self.condition & kUproarTurns) == 0) {
-		// The uproar's turns, a draw % 4 + 3, set by its first hit (battle.md, Uproar).
+		// The uproar's turns, a draw % 4 + 3, set by its first hit (battle-moves.md, Uproar).
 		self.condition |= (s.rng.next() % kUproarSpread + kUproarLeast) << kUproarShift;
 	} else if (const RaiseChance *raise = raiseChanceOf(m)) {
 		r = take(chanceToRaise(s.rng, self, foe, m, *raise), a.raisedSelf);
@@ -900,8 +910,9 @@ Screened screenedAt(const BattleState &s, std::uint8_t target, const Move &m) {
 	return screensAt(s, target)[m.kind == MoveKind::Physical ? kReflect : kLightScreen];
 }
 
-// Jump Kick's crash on a miss: the user loses half the damage the hit would have dealt, at most half the target's
-// maximum HP; at a target its type cannot touch, half the target's maximum HP. No pass (battle.md, Jump Kick).
+// Jump Kick's crash on a miss: the user loses half the damage the hit would have dealt, at most half the
+// target's maximum HP; at a target its type cannot touch, half the target's maximum HP. No pass
+// (battle-moves.md, Jump Kick).
 Result<void> crashed(Context &c, std::uint8_t target, Action &a, std::uint8_t random) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
@@ -930,14 +941,15 @@ Result<void> crashed(Context &c, std::uint8_t target, Action &a, std::uint8_t ra
 }
 
 // Whether a move that reaches more than one battler hits `target`: a standing foe, or for Discharge's field any
-// standing battler but the user (battle.md, Double battles: spread moves; Discharge).
+// standing battler but the user (battle-doubles.md, Double battles: spread moves; Discharge).
 bool reaches(const BattleState &s, std::uint8_t who, std::uint8_t target, const Move &m) {
 	const bool foe = target % 2 != who % 2;
 	return standing(s, target) && target != who && (foe || m.target == Target::AllOthers);
 }
 
-// The double battle's 3/4, counted at each hit: for both foes while the target's partner stands; for every battler
-// but the user while at least 2 battlers other than the target stand, the user counted (battle.md, Discharge).
+// The double battle's 3/4, counted at each hit: for both foes while the target's partner stands; for every
+// battler but the user while at least 2 battlers other than the target stand, the user counted
+// (battle-doubles.md, Discharge).
 bool spreadHit(const BattleState &s, std::uint8_t who, std::uint8_t target, const Move &m) {
 	constexpr int kOthersForSpread = 2;
 	if (m.target == Target::BothFoes) {
@@ -953,8 +965,8 @@ bool spreadHit(const BattleState &s, std::uint8_t who, std::uint8_t target, cons
 	return others >= kOthersForSpread;
 }
 
-// Gyro Ball's power at `target` (battle.md, Gyro Ball), from the speeds the last compare stored. A speed changed since
-// that compare is refused: whether the game compares again first is not measured.
+// Gyro Ball's power at `target` (battle-moves.md, Gyro Ball), from the speeds the last compare stored. A
+// speed changed since that compare is refused: whether the game compares again first is not measured.
 Result<std::uint16_t> gyroBallPower(const Context &c, const Move &, std::uint8_t target) {
 	const BattleState &s = c.state;
 	const std::uint8_t who = c.who;
@@ -967,13 +979,13 @@ Result<std::uint16_t> gyroBallPower(const Context &c, const Move &, std::uint8_t
 	return gyroPower(s.compared[who], s.compared[target]);
 }
 
-// Wake-Up Slap's power: doubled at a sleeping target (battle.md, Wake-Up Slap).
+// Wake-Up Slap's power: doubled at a sleeping target (battle-moves.md, Wake-Up Slap).
 Result<std::uint16_t> slapPower(const Context &c, const Move &m, std::uint8_t target) {
 	const bool asleep = (c.state.battlers[target].status & kSleepTurns) != 0;
 	return static_cast<std::uint16_t>(asleep ? m.power * kSlapTenths / kTenths : m.power);
 }
 
-// Low Kick and Grass Knot's power: by the target's weight (battle.md, Low Kick and Grass Knot).
+// Low Kick and Grass Knot's power: by the target's weight (battle-moves.md, Low Kick and Grass Knot).
 Result<std::uint16_t> weightPower(const Context &c, const Move &, std::uint8_t target) {
 	const std::uint16_t species = c.state.battlers[target].species;
 	if (species >= c.data.weights.size()) {
@@ -983,7 +995,7 @@ Result<std::uint16_t> weightPower(const Context &c, const Move &, std::uint8_t t
 }
 
 // Revenge and Avalanche's power: doubled when the target dealt the user damage earlier this turn; a status move, a
-// miss and a partner aimed at elsewhere do not count (battle.md, Revenge and Avalanche).
+// miss and a partner aimed at elsewhere do not count (battle-moves.md, Revenge and Avalanche).
 Result<std::uint16_t> revengePower(const Context &c, const Move &m, std::uint8_t target) {
 	const bool struck = std::ranges::any_of(c.turn.actions, [&](const Action &a) {
 		return a.battler == target && a.target == c.who && a.damage > 0;
@@ -991,18 +1003,18 @@ Result<std::uint16_t> revengePower(const Context &c, const Move &m, std::uint8_t
 	return static_cast<std::uint16_t>(struck ? m.power * kRevengeTenths / kTenths : m.power);
 }
 
-// Payback's power: doubled at a target that has had its turn's action already (battle.md, Payback).
+// Payback's power: doubled at a target that has had its turn's action already (battle-moves.md, Payback).
 Result<std::uint16_t> paybackPower(const Context &c, const Move &m, std::uint8_t target) {
 	const bool acted = c.turn.pending[target] == 0;
 	return static_cast<std::uint16_t>(acted ? m.power * kPaybackTenths / kTenths : m.power);
 }
 
-// Fury Cutter's power: doubled for each hit in a row before it (battle.md, Fury Cutter).
+// Fury Cutter's power: doubled for each hit in a row before it (battle-moves.md, Fury Cutter).
 Result<std::uint16_t> furyPower(const Context &c, const Move &m, std::uint8_t) {
 	return static_cast<std::uint16_t>(m.power << c.state.furyCuts[c.who]);
 }
 
-// Flail and Reversal's power from the user's HP at its use (battle.md, Flail and Reversal).
+// Flail and Reversal's power from the user's HP at its use (battle-moves.md, Flail and Reversal).
 Result<std::uint16_t> flailPower(const Context &c, const Move &, std::uint8_t) {
 	const Battler &self = c.state.battlers[c.who];
 	if (self.maxHp == 0) {
@@ -1013,7 +1025,7 @@ Result<std::uint16_t> flailPower(const Context &c, const Move &, std::uint8_t) {
 	return band == kFlailBands.end() ? kFlailBands.back().second : band->second;
 }
 
-// Return's and Frustration's power (battle.md, Frustration and Return).
+// Return's and Frustration's power (battle-moves.md, Frustration and Return).
 Result<std::uint16_t> friendshipPower(const Context &c, const Move &m, std::uint8_t) {
 	return friendPower(c.state.battlers[c.who], m);
 }
@@ -1047,16 +1059,16 @@ Result<Move> poweredAt(const Context &c, std::uint8_t target) {
 			m.power = *power;
 		}
 	}
-	// After the power is chosen (battle.md, Helping Hand).
+	// After the power is chosen (battle-moves.md, Helping Hand).
 	if (c.turn.helped[c.who]) {
 		m.power = static_cast<std::uint16_t>(m.power * kHelpedTenths / kTenths);
 	}
 	return m;
 }
 
-// One target of a damaging move: the critical, random factor and accuracy draws, the damage, drain or recoil, the
-// chance, and a pass after a hit (battle.md, A move's draws; Double battles: passes). A single battle plays a hit on
-// a target its type cannot touch, with no pass after.
+// One target of a damaging move: the critical, random factor and accuracy draws, the damage, drain or recoil,
+// the chance, and a pass after a hit (battle.md, A move's draws; battle-doubles.md, Double battles: passes).
+// A single battle plays a hit on a target its type cannot touch, with no pass after.
 Result<void> hitOne(Context &c, std::uint8_t target) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
@@ -1072,10 +1084,10 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		}
 		a.critical = *critical;
 	}
-	// Spit Up has no random factor and so no draw for it (battle.md, Stockpile, Spit Up and Swallow).
+	// Spit Up has no random factor and so no draw for it (battle-moves.md, Stockpile, Spit Up and Swallow).
 	const std::uint8_t random = m.effect == Effect::SpitUp ? kRandomTop : randomFactor(s);
 	if (m.effect == Effect::NeverMiss) {
-		a.hit = !shielded(c, target, m);  // no accuracy draw (battle.md, Swift)
+		a.hit = !shielded(c, target, m);  // no accuracy draw (battle-moves.md, Swift)
 	} else {
 		auto hit = aimHits(c, target, m);
 		if (!hit) {
@@ -1090,7 +1102,8 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		return crashed(c, target, a, random);
 	}
 	if (a.hit && untouched(m, foe, c.data.types)) {
-		// Magnet Rise's immunity is measured with a chance and in a double battle (battle.md, Magnet Rise).
+		// Magnet Rise's immunity is measured with a chance and in a double battle (battle-moves.md, Magnet
+		// Rise).
 		if (!lifted(m, foe) && (s.count == 4 || hasChance(static_cast<Effect>(m.effect)))) {
 			return untouchable(c, target);
 		}
@@ -1126,9 +1139,10 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 }
 
 // A damaging move at its chosen foe, or at each standing battler it reaches in speed order, a battler down by then
-// skipped (battle.md, Double battles: spread moves; Discharge), then the pass at the move's end.
+// skipped (battle-doubles.md, Double battles: spread moves; Discharge), then the pass at the move's end.
 Result<void> playDamage(Context &c) {
-	// Fake Out works only on the turn its user came in (battle.md, Fake Out); a failure's draws are not measured.
+	// Fake Out works only on the turn its user came in (battle-moves.md, Fake Out); a failure's draws are not
+	// measured.
 	if (c.move.effect == Effect::FakeOut && c.state.arrived[c.who] != c.state.turns) {
 		return fail("battle: Fake Out after its user's first turn is not measured");
 	}
@@ -1158,7 +1172,8 @@ Result<void> playDamage(Context &c) {
 	return {};
 }
 
-// Magnitude (battle.md, Magnitude): one draw picks the power for every target, then the move plays as Earthquake.
+// Magnitude (battle-moves.md, Magnitude): one draw picks the power for every target, then the move plays as
+// Earthquake.
 Result<void> playMagnitude(Context &c) {
 	const std::uint32_t roll = c.state.rng.next() % kMagnitudeSpan;
 	const auto *band = std::ranges::find_if(kMagnitudeBands, [&](const auto &b) { return roll < b.first; });
@@ -1170,7 +1185,7 @@ Result<void> playMagnitude(Context &c) {
 	return playDamage(rolledContext);
 }
 
-// Rage (battle.md, Rage): plain damage; a hit leaves the mark on the user, a miss clears it.
+// Rage (battle-moves.md, Rage): plain damage; a hit leaves the mark on the user, a miss clears it.
 Result<void> playRage(Context &c) {
 	if (auto r = playDamage(c); !r) {
 		return r;
@@ -1180,8 +1195,9 @@ Result<void> playRage(Context &c) {
 	return {};
 }
 
-// Rollout and Ice Ball (battle.md, Rollout): the first use locks the user for five; each doubles the base power
-// once for every use before it, and once more after Defense Curl. A miss ends the chain, and so does the fifth use.
+// Rollout and Ice Ball (battle-moves.md, Rollout): the first use locks the user for five; each doubles the
+// base power once for every use before it, and once more after Defense Curl. A miss ends the chain, and so
+// does the fifth use.
 Result<void> playRollout(Context &c) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
@@ -1208,8 +1224,8 @@ Result<void> playRollout(Context &c) {
 	return {};
 }
 
-// Self-Destruct and Explosion (battle.md, Self-Destruct): the user's HP goes to 0 before the first target, every other
-// battler is struck as by Earthquake at half defence, and the user faints after.
+// Self-Destruct and Explosion (battle-moves.md, Self-Destruct): the user's HP goes to 0 before the first
+// target, every other battler is struck as by Earthquake at half defence, and the user faints after.
 Result<void> playSelfdestruct(Context &c) {
 	BattleState &s = c.state;
 	for (std::uint8_t b = 0; b < s.count; ++b) {
@@ -1284,7 +1300,8 @@ Result<void> playMultiHit(Context &c) {
 	return {};
 }
 
-// Each fixed-damage effect's amount at `target` (battle.md, Fixed damage; Endeavor); 0: the move fails.
+// Each fixed-damage effect's amount at `target` (battle.md, Fixed damage; battle-moves.md, Endeavor); 0: the
+// move fails.
 using FixedAmount = std::uint16_t (*)(const Context &, std::uint8_t target);
 constexpr std::array<std::pair<Effect, FixedAmount>, 4> kFixedAmounts{{
 	{Effect::SonicBoom, [](const Context &, std::uint8_t) { return kSonicBoomDamage; }},
@@ -1347,7 +1364,7 @@ Result<void> playStatus(Context &c) {
 	}
 	a.hit = *hit;
 	if (a.hit && guarded(s, target)) {
-		// Safeguard stops it after the accuracy draw, with no other draw (battle.md, Safeguard).
+		// Safeguard stops it after the accuracy draw, with no other draw (battle-moves.md, Safeguard).
 	} else if (a.hit) {
 		if (c.move.effect == Effect::Confuse) {
 			if ((foe.condition & kConfusionTurns) == 0) {
@@ -1377,8 +1394,8 @@ Result<void> playStatus(Context &c) {
 	return {};
 }
 
-// Captivate's test at a foe it hit, before the stage changes (battle.md, Captivate): the foe must be of the user's
-// other gender.
+// Captivate's test at a foe it hit, before the stage changes (battle-moves.md, Captivate): the foe must be of
+// the user's other gender.
 Result<bool> captivates(const Context &c, const Battler &foe) {
 	if (foe.ability == Ability::Oblivious) {
 		return fail("battle: Captivate at Oblivious is not measured");
@@ -1480,9 +1497,9 @@ Result<void> playStat(Context &c) {
 	return {};
 }
 
-// Bide (battle.md, Bide): the lock, a turn of storing, then twice the damage taken at the last battler that dealt it,
-// or a foe drawn when that one is down. No draw of its own; a pass on each turn as for a move that lands, and at the
-// end.
+// Bide (battle-moves.md, Bide): the lock, a turn of storing, then twice the damage taken at the last battler
+// that dealt it, or a foe drawn when that one is down. No draw of its own; a pass on each turn as for a move
+// that lands, and at the end.
 Result<void> playBide(Context &c) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
@@ -1518,7 +1535,8 @@ Result<void> playBide(Context &c) {
 	return {};
 }
 
-// Lock-On: no draw (its accuracy is 0), the lock on the target, a pass and one at the end (battle.md, Lock-On).
+// Lock-On: no draw (its accuracy is 0), the lock on the target, a pass and one at the end (battle-moves.md,
+// Lock-On).
 Result<void> playLock(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
 	Action a = actionOf(c, target);
@@ -1532,7 +1550,7 @@ Result<void> playLock(Context &c) {
 }
 
 // Foresight: no draw and no failure; the target is identified, so the chart's rows after its mark are skipped
-// against it. A pass for its message and one at the end (battle.md, Foresight).
+// against it. A pass for its message and one at the end (battle-moves.md, Foresight).
 Result<void> playForesight(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
 	Action a = actionOf(c, target);
@@ -1560,8 +1578,9 @@ Result<void> playMeanLook(Context &c) {
 	return {};
 }
 
-// Future Sight at its use (battle.md, Future Sight): while one is due on the target's slot it fails after an accuracy
-// draw; else one draw, the random factor, gives the damage it will deal, and the slot's countdown starts.
+// Future Sight at its use (battle-moves.md, Future Sight): while one is due on the target's slot it fails
+// after an accuracy draw; else one draw, the random factor, gives the damage it will deal, and the slot's
+// countdown starts.
 Result<void> playFutureSight(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
@@ -1589,8 +1608,8 @@ Result<void> playFutureSight(Context &c) {
 	return {};
 }
 
-// Imprison (battle.md, Imprison): no draw. Both foes take a mark whether it works or not; it fails when the user has
-// Imprison's mark already, or when no battler on the other side knows one of the user's moves.
+// Imprison (battle-moves.md, Imprison): no draw. Both foes take a mark whether it works or not; it fails when
+// the user has Imprison's mark already, or when no battler on the other side knows one of the user's moves.
 Result<void> playImprison(Context &c) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
@@ -1617,8 +1636,9 @@ Result<void> playImprison(Context &c) {
 
 Result<void> play(Context &c, const Move &m);
 
-// The foe a move without a chosen target strikes (battle.md, Metronome): the other side's Follow Me user while it stands;
-// else with both foes standing one draw, whose low bit picks the foe; else the standing one.
+// The foe a move without a chosen target strikes (battle-moves.md, Metronome): the other side's Follow Me
+// user while it stands; else with both foes standing one draw, whose low bit picks the foe; else the standing
+// one.
 std::uint8_t pickFoe(BattleState &s, std::uint8_t who) {
 	const std::uint8_t follow = s.followed[(who + 1u) % kSides];
 	if (follow != kNoBattler && standing(s, follow)) {
@@ -1631,8 +1651,9 @@ std::uint8_t pickFoe(BattleState &s, std::uint8_t who) {
 	return standing(s, foes[0]) ? foes[0] : foes[1];
 }
 
-// Uproar (battle.md, Uproar): the foe drawn as it starts, as `pickFoe`, then plain damage at it; its first
-// hit's chance sets the uproar's turns (`secondary`). Beside Follow Me, and a later miss, it is refused.
+// Uproar (battle-moves.md, Uproar): the foe drawn as it starts, as `pickFoe`, then plain damage at it; its
+// first hit's chance sets the uproar's turns (`secondary`). Beside Follow Me, and a later miss, it is
+// refused.
 Result<void> playUproar(Context &c) {
 	BattleState &s = c.state;
 	if (s.followed[(c.who + 1u) % kSides] != kNoBattler) {
@@ -1654,8 +1675,9 @@ Result<void> playUproar(Context &c) {
 	return {};
 }
 
-// Metronome (battle.md, Metronome): one draw a pick, move (value mod 467) + 1, again while the user knows it or it is on
-// the ROM's list; then the called move plays as if chosen, at a foe it picks when it takes one.
+// Metronome (battle-moves.md, Metronome): one draw a pick, move (value mod 467) + 1, again while the user
+// knows it or it is on the ROM's list; then the called move plays as if chosen, at a foe it picks when it
+// takes one.
 Result<void> playMetronome(Context &c) {
 	if (c.state.gravity != 0) {
 		return fail("battle: Metronome under Gravity is not measured");
@@ -1692,8 +1714,9 @@ Result<void> playMetronome(Context &c) {
 
 Result<void> playFailed(Context &c);
 
-// Stockpile (battle.md, Stockpile, Spit Up and Swallow): at a count of 3 it fails; else the count rises with a pass,
-// and Defense and Sp. Def each rise a stage where not at the limit, with no pass, the stages it added counted.
+// Stockpile (battle-moves.md, Stockpile, Spit Up and Swallow): at a count of 3 it fails; else the count rises
+// with a pass, and Defense and Sp. Def each rise a stage where not at the limit, with no pass, the stages it
+// added counted.
 Result<void> playStockpile(Context &c) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
@@ -1715,7 +1738,8 @@ Result<void> playStockpile(Context &c) {
 	return {};
 }
 
-// The count goes and the stages it added come off, each at least 0 (battle.md, Stockpile, Spit Up and Swallow).
+// The count goes and the stages it added come off, each at least 0 (battle-moves.md, Stockpile, Spit Up and
+// Swallow).
 void unpile(BattleState &s, std::uint8_t who) {
 	Battler &self = s.battlers[who];
 	self.stages[Defence] = static_cast<std::uint8_t>(std::max(self.stages[Defence] - s.piledDefence[who], 0));
@@ -1762,8 +1786,9 @@ Result<void> playSwallow(Context &c) {
 	return {};
 }
 
-// Copycat (battle.md, Copycat): the last move any battler used, unless none was or it is on Metronome's list, which
-// fails with no draw and a pass at the end; else that move as if chosen, at a foe drawn when it takes one.
+// Copycat (battle-moves.md, Copycat): the last move any battler used, unless none was or it is on Metronome's
+// list, which fails with no draw and a pass at the end; else that move as if chosen, at a foe drawn when it
+// takes one.
 Result<void> playCopycat(Context &c) {
 	BattleState &s = c.state;
 	const std::uint16_t copied = s.battleLast;
@@ -1790,10 +1815,11 @@ Result<void> playCopycat(Context &c) {
 	return play(calledContext, m);
 }
 
-// Assist (battle.md, Assist): the moves of the user's party but itself, a fainted member's too, one entry a move
-// slot, without 0 and Metronome's list; with none it fails, else one draw picks one, % the count, and it is
-// played as if chosen, a foe drawn as Metronome's is. The engine keeps a double battle's party only when its
-// members are the two out, so a side with a member in reserve, a single battle and a multi battle are refused.
+// Assist (battle-moves.md, Assist): the moves of the user's party but itself, a fainted member's too, one
+// entry a move slot, without 0 and Metronome's list; with none it fails, else one draw picks one, % the
+// count, and it is played as if chosen, a foe drawn as Metronome's is. The engine keeps a double battle's
+// party only when its members are the two out, so a side with a member in reserve, a single battle and a
+// multi battle are refused.
 Result<void> playAssist(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t reserves = c.who % kSides == 0 ? s.playerReserves : s.reserves;
@@ -1828,10 +1854,10 @@ Result<void> playAssist(Context &c) {
 	return play(calledContext, m);
 }
 
-// Mirror Move (battle.md, Mirror Move): the last move with the mirror flag aimed at the user. With none, or one
-// whose effect is on Encore's list, it fails with a pass; else the move is played as if chosen, a foe drawn as
-// Metronome's is. A battler that came in during the battle, where the game's draws for a move used at it before
-// are not measured, is refused.
+// Mirror Move (battle-moves.md, Mirror Move): the last move with the mirror flag aimed at the user. With
+// none, or one whose effect is on Encore's list, it fails with a pass; else the move is played as if chosen,
+// a foe drawn as Metronome's is. A battler that came in during the battle, where the game's draws for a move
+// used at it before are not measured, is refused.
 Result<void> playMirrorMove(Context &c) {
 	BattleState &s = c.state;
 	if (s.arrived[c.who] != 0) {
@@ -1864,8 +1890,8 @@ Result<void> playMirrorMove(Context &c) {
 	return play(calledContext, m);
 }
 
-// Follow Me (battle.md, Follow Me): no draw and no failure; the user's side takes it as its Follow Me user, the last
-// one this turn, for the rest of the turn.
+// Follow Me (battle-moves.md, Follow Me): no draw and no failure; the user's side takes it as its Follow Me
+// user, the last one this turn, for the rest of the turn.
 Result<void> playFollowMe(Context &c) {
 	c.state.followed[c.who % kSides] = c.who;
 	Action a = actionOf(c, c.who);
@@ -1883,8 +1909,8 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 3> kMarks{{
 	{Effect::AquaRing, kAquaRing},
 }};
 
-// Mud Sport, Water Sport and Aqua Ring (battle.md, Mud Sport; Water Sport; Aqua Ring): no draw; it fails while its
-// user carries the move's mark, else the mark is set.
+// Mud Sport, Water Sport and Aqua Ring (battle-moves.md, Mud Sport; Water Sport; Aqua Ring): no draw; it
+// fails while its user carries the move's mark, else the mark is set.
 Result<void> playMark(Context &c) {
 	const auto found = std::ranges::find(kMarks, static_cast<Effect>(c.move.effect), &std::pair<Effect, std::uint32_t>::first);
 	if (found == kMarks.end()) {
@@ -1902,7 +1928,8 @@ Result<void> playMark(Context &c) {
 	return {};
 }
 
-// Magnet Rise (battle.md, Magnet Rise): no draw; it fails while its turns run, or with Levitate; else five turns.
+// Magnet Rise (battle-moves.md, Magnet Rise): no draw; it fails while its turns run, or with Levitate; else
+// five turns.
 Result<void> playMagnetRise(Context &c) {
 	Battler &self = c.state.battlers[c.who];
 	Action a = actionOf(c, c.who);
@@ -1917,7 +1944,8 @@ Result<void> playMagnetRise(Context &c) {
 	return {};
 }
 
-// Haze: no draw and no failure; every battler's stages back to neutral and Focus Energy cleared (battle.md, Haze).
+// Haze: no draw and no failure; every battler's stages back to neutral and Focus Energy cleared
+// (battle-moves.md, Haze).
 Result<void> playHaze(Context &c) {
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {
 		c.state.battlers[b].stages.fill(kNeutralStage);
@@ -1931,8 +1959,8 @@ Result<void> playHaze(Context &c) {
 	return {};
 }
 
-// Focus Energy: no draw, a pass if it takes and one at the end; it fails while the user has it (battle.md, Focus
-// Energy).
+// Focus Energy: no draw, a pass if it takes and one at the end; it fails while the user has it
+// (battle-moves.md, Focus Energy).
 Result<void> playFocus(Context &c) {
 	Battler &self = c.state.battlers[c.who];
 	Action a = actionOf(c, c.who);
@@ -1946,10 +1974,10 @@ Result<void> playFocus(Context &c) {
 	return {};
 }
 
-// Lucky Chant: no draw, a pass if it takes and one at the end; it fails while the side has it (battle.md, Lucky
-// Chant).
-// Safeguard (battle.md, Safeguard): no draw; five turns on the user's side, a pass if it takes and one at the end,
-// as Lucky Chant; it fails while the side has it.
+// Lucky Chant: no draw, a pass if it takes and one at the end; it fails while the side has it
+// (battle-moves.md, Lucky Chant).
+// Safeguard (battle-moves.md, Safeguard): no draw; five turns on the user's side, a pass if it takes and one
+// at the end, as Lucky Chant; it fails while the side has it.
 Result<void> playSafeguard(Context &c) {
 	std::uint8_t &left = c.state.safeguard[c.who % kSides];
 	Action a = actionOf(c, c.who);
@@ -1963,8 +1991,8 @@ Result<void> playSafeguard(Context &c) {
 	return {};
 }
 
-// Chatter (battle.md, Chatter): plain damage, with no draw but by a foe Chatot (`secondary`). The player's
-// Chatot is refused: its odds come from the cry the player recorded, which the engine does not keep.
+// Chatter (battle-moves.md, Chatter): plain damage, with no draw but by a foe Chatot (`secondary`). The
+// player's Chatot is refused: its odds come from the cry the player recorded, which the engine does not keep.
 Result<void> playChatter(Context &c) {
 	if (c.state.battlers[c.who].species == kChatot && c.who % kSides == 0) {
 		return fail("battle: Chatter by the player's Chatot is not measured");
@@ -1972,9 +2000,9 @@ Result<void> playChatter(Context &c) {
 	return playDamage(c);
 }
 
-// Sandstorm, Sunny Day, Rain Dance and Hail (battle.md, Sandstorm; Sunny Day; Rain Dance and Hail): no draw;
-// five turn ends of the move's weather in place of any other, a pass if it takes and one at the end; it fails
-// while that weather is up, Cloud Nine or not.
+// Sandstorm, Sunny Day, Rain Dance and Hail (battle-moves.md, Sandstorm; Sunny Day; Rain Dance and Hail): no
+// draw; five turn ends of the move's weather in place of any other, a pass if it takes and one at the end; it
+// fails while that weather is up, Cloud Nine or not.
 Result<void> playWeather(Context &c) {
 	BattleState &s = c.state;
 	const Weather set = weatherSetBy(c.move.effect);
@@ -1990,8 +2018,9 @@ Result<void> playWeather(Context &c) {
 	return {};
 }
 
-// Stealth Rock (battle.md, Stealth Rock): in a double battle, the foe pick's draw first, taken or not; rocks on
-// the foes' side, a pass if it takes and one at the end, as Safeguard; it fails while they lie there.
+// Stealth Rock (battle-moves.md, Stealth Rock): in a double battle, the foe pick's draw first, taken or not;
+// rocks on the foes' side, a pass if it takes and one at the end, as Safeguard; it fails while they lie
+// there.
 Result<void> playStealthRock(Context &c) {
 	bool &rocks = c.state.rocks[(c.who + 1u) % kSides];
 	if (c.state.count == kDoubleCount) {
@@ -2008,8 +2037,8 @@ Result<void> playStealthRock(Context &c) {
 	return {};
 }
 
-// Tailwind (battle.md, Tailwind): no draw; three turn ends on the user's side, a pass if it takes and one at the end,
-// as Safeguard; it fails while the side has it.
+// Tailwind (battle-moves.md, Tailwind): no draw; three turn ends on the user's side, a pass if it takes and
+// one at the end, as Safeguard; it fails while the side has it.
 Result<void> playTailwind(Context &c) {
 	std::uint8_t &left = c.state.tailwind[c.who % kSides];
 	Action a = actionOf(c, c.who);
@@ -2036,7 +2065,7 @@ Result<void> playChant(Context &c) {
 }
 
 // Reflect and Light Screen: no draw, a pass if it takes and one at the end, as Lucky Chant; it fails while the side has
-// it (battle.md, Reflect and Light Screen). Light Clay's longer screen is refused.
+// it (battle-moves.md, Reflect and Light Screen). Light Clay's longer screen is refused.
 Result<void> playScreen(Context &c) {
 	if (c.state.battlers[c.who].item == kLightClay) {
 		return fail("battle: a screen with Light Clay is not measured");
@@ -2055,9 +2084,9 @@ Result<void> playScreen(Context &c) {
 }
 
 // Morning Sun, Synthesis and Moonlight, and Recover's moves: no draw; the user heals half its maximum HP, a
-// pass if it heals and one at the end; it fails at full HP (battle.md, Morning Sun). Morning Sun's moves in
-// sand, rain or hail heal a quarter, at least 1 (battle.md, Sandstorm; Rain Dance and Hail), and in sun
-// 20/30, at least 1 (battle.md, Sunny Day).
+// pass if it heals and one at the end; it fails at full HP (battle-moves.md, Morning Sun). Morning Sun's
+// moves in sand, rain or hail heal a quarter, at least 1 (battle-moves.md, Sandstorm; Rain Dance and Hail),
+// and in sun 20/30, at least 1 (battle-moves.md, Sunny Day).
 Result<void> playMorningSun(Context &c) {
 	Battler &self = c.state.battlers[c.who];
 	Action a = actionOf(c, c.who);
@@ -2076,9 +2105,9 @@ Result<void> playMorningSun(Context &c) {
 	return {};
 }
 
-// Acupressure (battle.md, Acupressure): at the user, or its partner where chosen and standing. The stages
-// below +6, Attack to evasion in order, are listed; with none it fails with no draw. Else one draw picks one,
-// which rises 2 (at most to +6), with a pass. A pass at the end.
+// Acupressure (battle-moves.md, Acupressure): at the user, or its partner where chosen and standing. The
+// stages below +6, Attack to evasion in order, are listed; with none it fails with no draw. Else one draw
+// picks one, which rises 2 (at most to +6), with a pass. A pass at the end.
 Result<void> playAcupressure(Context &c) {
 	BattleState &s = c.state;
 	const auto partner = static_cast<std::uint8_t>(c.who ^ 2u);
@@ -2104,7 +2133,7 @@ Result<void> playAcupressure(Context &c) {
 	return {};
 }
 
-// Refresh (battle.md, Refresh): no draw; with the user poisoned, badly poisoned, burned or paralysed it
+// Refresh (battle-moves.md, Refresh): no draw; with the user poisoned, badly poisoned, burned or paralysed it
 // clears the status word, with a pass, and fails otherwise, asleep or frozen too. A pass at the end.
 Result<void> playRefresh(Context &c) {
 	Battler &self = c.state.battlers[c.who];
@@ -2120,7 +2149,7 @@ Result<void> playRefresh(Context &c) {
 	return {};
 }
 
-// A move that fails after the accuracy draw, with the pass at the end (battle.md, Feint).
+// A move that fails after the accuracy draw, with the pass at the end (battle-moves.md, Feint).
 Result<void> playFailed(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
 	Action a = actionOf(c, target);
@@ -2132,7 +2161,7 @@ Result<void> playFailed(Context &c) {
 }
 
 // Feint works only at a target that protected itself this turn: it lifts the protection, then deals plain damage;
-// elsewhere it fails (battle.md, Feint).
+// elsewhere it fails (battle-moves.md, Feint).
 Result<void> playFeint(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
 	if (!c.turn.shielded[target]) {
@@ -2142,8 +2171,9 @@ Result<void> playFeint(Context &c) {
 	return playDamage(c);
 }
 
-// Protect and Detect (battle.md, Protect and Detect): the counter is cleared unless the user's last move was one of
-// the chain; then one 16-bit draw, which must not pass the counter's top, and the user must not be the last to act.
+// Protect and Detect (battle-moves.md, Protect and Detect): the counter is cleared unless the user's last
+// move was one of the chain; then one 16-bit draw, which must not pass the counter's top, and the user must
+// not be the last to act.
 // Success marks the user for the turn and counts up, with a pass; failure clears the counter. A pass at the end.
 Result<void> playProtect(Context &c) {
 	BattleState &s = c.state;
@@ -2169,12 +2199,13 @@ Result<void> playProtect(Context &c) {
 	return {};
 }
 
-// Curse's stages for a user that is not a Ghost, in the game's order; each at its limit stays (battle.md, Curse).
+// Curse's stages for a user that is not a Ghost, in the game's order; each at its limit stays
+// (battle-moves.md, Curse).
 constexpr std::array<std::pair<Stage, std::int8_t>, 3> kCurseStages{{{Speed, -1}, {Attack, 1}, {Defence, 1}}};
 
-// Curse (battle.md, Curse), no accuracy draw. A Ghost user pays half its maximum HP to curse the target, which fails
-// at a target already cursed or protected; any other user's stages change, with no failure. A pass if it takes, and
-// one at the end.
+// Curse (battle-moves.md, Curse), no accuracy draw. A Ghost user pays half its maximum HP to curse the
+// target, which fails at a target already cursed or protected; any other user's stages change, with no
+// failure. A pass if it takes, and one at the end.
 Result<void> playCurse(Context &c) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
@@ -2209,8 +2240,9 @@ Result<void> playCurse(Context &c) {
 	return {};
 }
 
-// Spite (battle.md, Spite): after the accuracy draw, the target's last move, in the first slot that holds it, loses
-// 4 PP or what it has left; it fails when the target has no last move, no longer holds it, or has no PP left for it.
+// Spite (battle-moves.md, Spite): after the accuracy draw, the target's last move, in the first slot that
+// holds it, loses 4 PP or what it has left; it fails when the target has no last move, no longer holds it, or
+// has no PP left for it.
 // A pass if it takes, and one at the end.
 Result<void> playSpite(Context &c) {
 	BattleState &s = c.state;
@@ -2233,8 +2265,8 @@ Result<void> playSpite(Context &c) {
 	return {};
 }
 
-// Taunt (battle.md, Taunt): after the accuracy draw it fails at a target already taunted; else one draw sets the
-// target's turns, 3 to 5, with a pass. A pass at the end.
+// Taunt (battle-moves.md, Taunt): after the accuracy draw it fails at a target already taunted; else one draw
+// sets the target's turns, 3 to 5, with a pass. A pass at the end.
 Result<void> playTaunt(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
@@ -2254,8 +2286,8 @@ Result<void> playTaunt(Context &c) {
 	return {};
 }
 
-// Sucker Punch (battle.md, Sucker Punch): damage when its target has yet to use a move with power this turn; else it
-// fails after the accuracy draw, as Feint does.
+// Sucker Punch (battle-moves.md, Sucker Punch): damage when its target has yet to use a move with power this
+// turn; else it fails after the accuracy draw, as Feint does.
 Result<void> playSuckerPunch(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
 	const std::uint16_t coming = c.turn.pending[target];
@@ -2265,7 +2297,8 @@ Result<void> playSuckerPunch(Context &c) {
 	return playFailed(c);
 }
 
-// A recharge move (battle.md, Recharge): plain damage; a hit that lands marks the user, a miss or no effect does not.
+// A recharge move (battle-moves.md, Recharge): plain damage; a hit that lands marks the user, a miss or no
+// effect does not.
 Result<void> playRecharge(Context &c) {
 	const std::size_t before = c.turn.actions.size();
 	if (auto r = playDamage(c); !r) {
@@ -2279,8 +2312,8 @@ Result<void> playRecharge(Context &c) {
 	return {};
 }
 
-// Swagger (battle.md, Swagger): after the accuracy draw, the target's Attack two stages up unless at the top, then
-// confusion unless confused; it fails at the top and confused.
+// Swagger (battle-moves.md, Swagger): after the accuracy draw, the target's Attack two stages up unless at
+// the top, then confusion unless confused; it fails at the top and confused.
 Result<void> playSwagger(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
@@ -2309,8 +2342,8 @@ Result<void> playSwagger(Context &c) {
 	return {};
 }
 
-// Gravity (battle.md, Gravity): no draw; five turns, failing while they run. Gravity beside a battler under Magnet
-// Rise is refused: what it clears is not measured.
+// Gravity (battle-moves.md, Gravity): no draw; five turns, failing while they run. Gravity beside a battler
+// under Magnet Rise is refused: what it clears is not measured.
 Result<void> playGravity(Context &c) {
 	BattleState &s = c.state;
 	for (std::uint8_t b = 0; b < s.count; ++b) {
@@ -2329,8 +2362,8 @@ Result<void> playGravity(Context &c) {
 	return {};
 }
 
-// Mimic (battle.md, Mimic): no draw and only the pass at the end; the target's last used move takes Mimic's slot for
-// the battle, with at most 5 PP.
+// Mimic (battle-moves.md, Mimic): no draw and only the pass at the end; the target's last used move takes
+// Mimic's slot for the battle, with at most 5 PP.
 // It fails with no last move, one the user knows, or one on the list. Single battles, whose party keeps only the PP,
 // are refused.
 Result<void> playMimic(Context &c) {
@@ -2365,8 +2398,8 @@ Result<void> playSplash(Context &c) {
 	return {};
 }
 
-// Charge (battle.md, Charge): no draw and no failure; the mark and its two turns, again at each use, then sp. def +1
-// with a pass, none at the limit, and the pass at the end.
+// Charge (battle-moves.md, Charge): no draw and no failure; the mark and its two turns, again at each use,
+// then sp. def +1 with a pass, none at the limit, and the pass at the end.
 Result<void> playCharge(Context &c) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
@@ -2383,8 +2416,9 @@ Result<void> playCharge(Context &c) {
 	return {};
 }
 
-// Encore (battle.md, Encore): after the accuracy draw it fails at a target already encored, one that has not moved,
-// or whose last move is gone, out of PP or of a barred effect; else one draw sets its count, with a pass.
+// Encore (battle-moves.md, Encore): after the accuracy draw it fails at a target already encored, one that
+// has not moved, or whose last move is gone, out of PP or of a barred effect; else one draw sets its count,
+// with a pass.
 Result<void> playEncore(Context &c) {
 	BattleState &s = c.state;
 	if (s.count != kDoubleCount) {
@@ -2414,9 +2448,9 @@ Result<void> playEncore(Context &c) {
 	return {};
 }
 
-// Disable (battle.md, Disable): after the accuracy draw it fails at a target with a move already disabled, or
-// whose last move is none, gone or out of PP; else one draw sets the count, 3 to 6, with a pass. A pass at
-// the end.
+// Disable (battle-moves.md, Disable): after the accuracy draw it fails at a target with a move already
+// disabled, or whose last move is none, gone or out of PP; else one draw sets the count, 3 to 6, with a pass.
+// A pass at the end.
 Result<void> playDisable(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
@@ -2439,9 +2473,9 @@ Result<void> playDisable(Context &c) {
 	return {};
 }
 
-// Helping Hand (battle.md, Helping Hand): no draw; it fails outside a double battle, at a partner down or
-// that has had its turn, or when the user or the partner is already helped. Else the partner is helped this
-// turn, with a pass. A pass at the end.
+// Helping Hand (battle-moves.md, Helping Hand): no draw; it fails outside a double battle, at a partner down
+// or that has had its turn, or when the user or the partner is already helped. Else the partner is helped
+// this turn, with a pass. A pass at the end.
 Result<void> playHelpingHand(Context &c) {
 	BattleState &s = c.state;
 	const auto partner = static_cast<std::uint8_t>(c.who ^ 2u);
@@ -2457,9 +2491,9 @@ Result<void> playHelpingHand(Context &c) {
 	return {};
 }
 
-// Worry Seed (battle.md, Worry Seed): after the accuracy draw it fails at Truant, Multitype or a Griseous
-// Orb; else the target's ability becomes Insomnia, with a pass. A pass at the end. A sleeping target is
-// refused: its waking is not measured.
+// Worry Seed (battle-moves.md, Worry Seed): after the accuracy draw it fails at Truant, Multitype or a
+// Griseous Orb; else the target's ability becomes Insomnia, with a pass. A pass at the end. A sleeping target
+// is refused: its waking is not measured.
 Result<void> playWorrySeed(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
@@ -2483,8 +2517,8 @@ Result<void> playWorrySeed(Context &c) {
 	return {};
 }
 
-// Leech Seed (battle.md, Leech Seed): after the accuracy draw it fails at a Grass target or one already seeded; else
-// the target gets the mark and the user's battler. A pass if it takes, and one at the end.
+// Leech Seed (battle-moves.md, Leech Seed): after the accuracy draw it fails at a Grass target or one already
+// seeded; else the target gets the mark and the user's battler. A pass if it takes, and one at the end.
 Result<void> playLeechSeed(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
@@ -2505,11 +2539,11 @@ Result<void> playLeechSeed(Context &c) {
 	return {};
 }
 
-// Roar's switch at a single battle's trainer (battle.md, Roar and Whirlwind): with the user below the target's
-// level, a draw whose low byte times the two levels' sum, over 256, plus 1, must pass a quarter of the target's
-// level, or the move fails. Then draws pick a place in the trainer's party, % its size, again until a reserve's;
-// that reserve comes in, with its ability pass. A target that has not yet moved this turn, and Stealth Rock on its
-// side, are refused.
+// Roar's switch at a single battle's trainer (battle-moves.md, Roar and Whirlwind): with the user below the
+// target's level, a draw whose low byte times the two levels' sum, over 256, plus 1, must pass a quarter of
+// the target's level, or the move fails. Then draws pick a place in the trainer's party, % its size, again
+// until a reserve's; that reserve comes in, with its ability pass. A target that has not yet moved this turn,
+// and Stealth Rock on its side, are refused.
 constexpr std::uint32_t kLevelByte = 0xFF, kLevelShift = 8, kLevelQuarter = 4;
 
 // Roar's level test: a user at the target's level or above passes with no draw.
@@ -2552,11 +2586,11 @@ Result<void> roarOut(Context &c, Action &a) {
 	return {};
 }
 
-// Roar and Whirlwind (battle.md, Roar and Whirlwind): after the accuracy draw, it fails at a target with
-// Suction Cups or Ingrain. A single wild battle ends after the level test. In a trainer battle it fails unless
-// the target's side has more members able to fight than battlers out (in a double both of its places count, a
-// fainted partner's too), and forces a switch at a single battle's trainer (`roarOut`). The switch at the
-// player's side or in a double, a wild double battle and a multi battle's split parties are refused.
+// Roar and Whirlwind (battle-moves.md, Roar and Whirlwind): after the accuracy draw, it fails at a target
+// with Suction Cups or Ingrain. A single wild battle ends after the level test. In a trainer battle it fails
+// unless the target's side has more members able to fight than battlers out (in a double both of its places
+// count, a fainted partner's too), and forces a switch at a single battle's trainer (`roarOut`). The switch
+// at the player's side or in a double, a wild double battle and a multi battle's split parties are refused.
 Result<void> playRoar(Context &c) {
 	BattleState &s = c.state;
 	if (s.multi || (s.kind == Kind::Wild && s.count == kDoubleCount)) {
@@ -2581,7 +2615,7 @@ Result<void> playRoar(Context &c) {
 		if (target != 1) {
 			return fail("battle: a wild Pokémon's Roar at the player is not measured");
 		}
-		// A wild battle ends after the level test: nothing comes in (battle.md, Roar and Whirlwind).
+		// A wild battle ends after the level test: nothing comes in (battle-moves.md, Roar and Whirlwind).
 		a.hit = levelPasses(s, s.battlers[c.who], foe);
 		c.turn.actions.push_back(a);
 		s.over = s.ran = a.hit;
@@ -2618,7 +2652,8 @@ struct Family {
 	Handler handler;
 	bool chosen = false, bothFoes = false, allOthers = false, user = false, userSide = false, field = false,
 	     varies = false, ally = false, userOrAlly = false, foeSide = false, randomFoe = false;
-	bool aimed = false;  // its handler's accuracy draw meets a protection (battle.md, Protect and Detect)
+	// its handler's accuracy draw meets a protection (battle-moves.md, Protect and Detect)
+	bool aimed = false;
 };
 
 const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = true, .allOthers = true, .aimed = true};
@@ -2771,10 +2806,10 @@ const std::array<std::pair<Effect, const Family *>, 138> kFamilies{{
 	{Effect::WakeUpSlap, &kDamageFamily},
 	{Effect::Revenge, &kDamageFamily},
 	{Effect::Payback, &kDamageFamily},
-	{Effect::BugBite, &kDamageFamily},  // battle.md, Bug Bite and Pluck
-	{Effect::KnockOff, &kDamageFamily},  // battle.md, Knock Off
+	{Effect::BugBite, &kDamageFamily},  // battle-moves.md, Bug Bite and Pluck
+	{Effect::KnockOff, &kDamageFamily},  // battle-moves.md, Knock Off
 	{Effect::Chatter, &kChatterFamily},
-	{Effect::Uproar, &kUproarFamily},  // battle.md, Uproar
+	{Effect::Uproar, &kUproarFamily},  // battle-moves.md, Uproar
 	{Effect::FuryCutter, &kDamageFamily},
 	{Effect::Reflect, &kScreenFamily},
 	{Effect::MorningSun, &kMorningSunFamily},
@@ -2836,7 +2871,7 @@ const Family *familyOf(const Move &m) {
 }
 
 // The move's family plays it. A move a protection stops, of a family whose handler does not test it, is refused
-// while another battler is protected (battle.md, Protect and Detect).
+// while another battler is protected (battle-moves.md, Protect and Detect).
 Result<void> play(Context &c, const Move &m) {
 	const Family *family = familyOf(m);
 	bool guarded = false;
@@ -2894,7 +2929,7 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 		return fail(std::format("battle: Bide's turns of battler {} confused, asleep or frozen are not measured", who));
 	}
 	// The recharge comes after the sleep and freeze checks and before the others, and spends the action with no draw;
-	// asleep or frozen the mark would wait for the turn's end (battle.md, Recharge).
+	// asleep or frozen the mark would wait for the turn's end (battle-moves.md, Recharge).
 	if ((self.condition & kRecharging) != 0) {
 		if ((self.status & (kSleepTurns | kFreezeBit)) != 0) {
 			return fail(std::format("battle: battler {} recharging while asleep or frozen is not measured", who));
@@ -2911,7 +2946,7 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 		if (self.status != 0 || confused) {
 			return fail(std::format("battle: a flinch of battler {} with a status or confusion is not measured", who));
 		}
-		self.condition &= ~(kBideLock | kBideTurns);  // a flinch ends Bide (battle.md, Bide)
+		self.condition &= ~(kBideLock | kBideTurns);  // a flinch ends Bide (battle-moves.md, Bide)
 		return false;
 	}
 	if (sleeps(self)) {
@@ -2934,7 +2969,7 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 	turn.hurtItself[who] = *hurt;
 	if (*hurt || cannotMove(s.rng, self)) {
 		turn.fullyParalysed[who] = !*hurt;
-		self.condition &= ~(kBideLock | kBideTurns);  // full paralysis ends Bide (battle.md, Bide)
+		self.condition &= ~(kBideLock | kBideTurns);  // full paralysis ends Bide (battle-moves.md, Bide)
 		return false;
 	}
 	return true;
@@ -3028,7 +3063,7 @@ std::uint16_t heldHeal(Battler &b, const Data &data) {
 }
 
 // Levitate's hold against Ground moves is not played: a Ground move that can reach a battler with it is refused
-// (battle.md, Earthquake).
+// (battle-moves.md, Earthquake).
 Result<void> levitating(const BattleState &state, std::uint8_t who, const Move &m) {
 	if (m.type != Type::Ground || m.kind == MoveKind::Status) {
 		return {};
@@ -3040,11 +3075,11 @@ Result<void> levitating(const BattleState &state, std::uint8_t who, const Move &
 	}
 	return {};
 }
-// The bit of a move's flags that lets Mirror Move copy it (battle.md, Mirror Move).
+// The bit of a move's flags that lets Mirror Move copy it (battle-moves.md, Mirror Move).
 constexpr std::uint8_t kMirrorFlag = 0x10;
 
 // After a move with the mirror flag: each battler it was aimed at, hit or missed, keeps it as the last move at it
-// (battle.md, Mirror Move).
+// (battle-moves.md, Mirror Move).
 void noteMirrored(BattleState &state, const Turn &turn, std::size_t from, const Data &data) {
 	for (std::size_t i = from; i < turn.actions.size(); ++i) {
 		const Action &a = turn.actions[i];
@@ -3057,7 +3092,7 @@ void noteMirrored(BattleState &state, const Turn &turn, std::size_t from, const 
 
 
 // What Gravity changes that the engine does not play is refused: a barred move used, and a Ground move beside a
-// battler that is Flying or has Levitate, which Gravity brings down (battle.md, Gravity).
+// battler that is Flying or has Levitate, which Gravity brings down (battle-moves.md, Gravity).
 Result<void> underGravity(const BattleState &state, std::uint8_t who, std::uint16_t id, const Move &m) {
 	if (state.gravity == 0) {
 		return {};
@@ -3110,18 +3145,18 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 		return fail(std::format("battle: battler {} kept from moving in Rollout's chain is not measured", who));
 	}
 	if (!*moves) {
-		state.used[who] = 0;  // no move ran: the last move is cleared (battle.md, Spite)
-		state.furyCuts[who] = 0;  // and Fury Cutter's count (battle.md, Fury Cutter)
+		state.used[who] = 0;  // no move ran: the last move is cleared (battle-moves.md, Spite)
+		state.furyCuts[who] = 0;  // and Fury Cutter's count (battle-moves.md, Fury Cutter)
 		pass(state);  // the move's end still passes
 		return {};
 	}
-	// An encored battler aims at a foe drawn as it moves (battle.md, Encore).
+	// An encored battler aims at a foe drawn as it moves (battle-moves.md, Encore).
 	if (state.encored[who] != 0 && m.target == Target::Chosen) {
 		choice.target = pickFoe(state, who);
 	}
-	// The PP comes off the first slot holding the move (battle.md, Double battles).
+	// The PP comes off the first slot holding the move (battle-doubles.md, Double battles).
 	const auto spent = static_cast<std::size_t>(std::find(self.moves.begin(), self.moves.end(), id) - self.moves.begin());
-	// No PP on Bide's later turns or in Rollout's chain (battle.md, Bide; Rollout).
+	// No PP on Bide's later turns or in Rollout's chain (battle-moves.md, Bide; Rollout).
 	const bool biding = m.effect == Effect::Bide && (self.condition & kBideTurns) != 0;
 	if (!biding && !rolling) {
 		if (self.pp[spent] == 0) {
@@ -3139,9 +3174,9 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	const std::size_t before = turn.actions.size();
 	auto r = play(c, m);
 	noteMirrored(state, turn, before, data);
-	state.battleLast = id;  // after the move: Copycat reads the one before it (battle.md, Copycat)
-	// Fury Cutter's count: one more after a hit, 0 after a miss; another move leaves it (battle.md, Fury
-	// Cutter).
+	state.battleLast = id;  // after the move: Copycat reads the one before it (battle-moves.md, Copycat)
+	// Fury Cutter's count: one more after a hit, 0 after a miss; another move leaves it (battle-moves.md,
+	// Fury Cutter).
 	if (m.effect == Effect::FuryCutter) {
 		const bool cut =
 			std::ranges::any_of(turn.actions, [&](const Action &a) { return a.battler == who && a.hit; });
@@ -3151,8 +3186,9 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	return r;
 }
 
-// Future Sight at a turn's end (battle.md, Future Sight): each slot's countdown falls, and at 0 the move lands on
-// whoever stands there: one accuracy draw for the stored user, then the stored damage, with no type factor.
+// Future Sight at a turn's end (battle-moves.md, Future Sight): each slot's countdown falls, and at 0 the
+// move lands on whoever stands there: one accuracy draw for the stored user, then the stored damage, with no
+// type factor.
 Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 	std::uint8_t landed = 0;
 	for (std::uint8_t b = 0; b < s.count; ++b) {

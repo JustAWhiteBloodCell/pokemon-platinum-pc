@@ -71,8 +71,8 @@ void damageAndStages() {
 	resists.defence = 999;
 	auto least = damage(weak, resists, d.moves[33], d.types, false, 85);
 	PT_CHECK(least && *least == 1);
-	// A screen after the formula's 23, before the 2 added: a half, or 2/3; a critical hit skips it (battle.md, Reflect and
-	// Light Screen).
+	// A screen after the formula's 23, before the 2 added: a half, or 2/3; a critical hit skips it
+	// (battle-moves.md, Reflect and Light Screen).
 	auto half = damage(a, t, d.moves[33], d.types, false, 100, false, Screened::Half);
 	auto twoThirds = damage(a, t, d.moves[33], d.types, false, 100, false, Screened::TwoThirds);
 	auto critical = damage(a, t, d.moves[33], d.types, true, 100, false, Screened::Half);
@@ -83,7 +83,8 @@ void damageAndStages() {
 
 }  // namespace
 
-// Low Kick and Grass Knot (battle.md, Low Kick and Grass Knot): the first row whose limit is at least the weight.
+// Low Kick and Grass Knot (battle-moves.md, Low Kick and Grass Knot): the first row whose limit is at least
+// the weight.
 void weights() {
 	PT_CHECK(powerByWeight(0) == 20 && powerByWeight(100) == 20 && powerByWeight(101) == 40);
 	PT_CHECK(powerByWeight(500) == 60 && powerByWeight(1000) == 80 && powerByWeight(2000) == 100);

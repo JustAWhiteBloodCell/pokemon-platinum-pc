@@ -121,7 +121,7 @@ bool lifted(const Move &move, const Battler &target) {
 	return move.type == Type::Ground && (target.counters & kRiseTurns) != 0;
 }
 
-// Each Sport's mark and the type whose power it halves (battle.md, Mud Sport; Water Sport).
+// Each Sport's mark and the type whose power it halves (battle-moves.md, Mud Sport; Water Sport).
 constexpr std::array<std::pair<std::uint32_t, Type>, 2> kSports{{{kMudSport, Type::Electric}, {kWaterSport, Type::Fire}}};
 
 std::uint32_t sportsOn(std::span<const Battler> battlers) {
@@ -254,7 +254,7 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	if (physical && (attacker.status & kBurned) != 0) {
 		x /= kBurnShare;  // battle.md, Burn and poison
 	}
-	if (!critical && screened == Screened::Half) {  // battle.md, Reflect and Light Screen
+	if (!critical && screened == Screened::Half) {  // battle-moves.md, Reflect and Light Screen
 		x /= kScreenShare;
 	} else if (!critical && screened == Screened::TwoThirds) {
 		x = x * kDoubleScreenTop / kDoubleScreenShare;
@@ -262,7 +262,8 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	if (spread) {
 		x = x * kSpreadTop / kSpreadShare;
 	}
-	// Sun favours Fire over Water, and rain Water over Fire (battle.md, Sunny Day; Rain Dance and Hail).
+	// Sun favours Fire over Water, and rain Water over Fire (battle-moves.md, Sunny Day; Rain Dance and
+	// Hail).
 	constexpr std::array<std::tuple<Weather, Type, Type>, 2> kWeatherTypes{
 		{{Weather::Sun, Type::Fire, Type::Water}, {Weather::Rain, Type::Water, Type::Fire}}};
 	for (const auto &[w, favoured, cut] : kWeatherTypes) {

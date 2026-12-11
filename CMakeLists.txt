@@ -276,7 +276,7 @@ foreach(module state damage party effects ai turn)
 	target_link_libraries(battle_${module}_test PRIVATE pt_battle pt_fs)
 	add_test(NAME battle_${module} COMMAND battle_${module}_test)
 endforeach()
-# A double battle against a trainer (docs/re/battle.md, Double battles).
+# A double battle against a trainer (docs/re/battle-doubles.md, Double battles).
 add_executable(battle_doubles_test tests/battle_doubles_test.cpp)
 target_link_libraries(battle_doubles_test PRIVATE pt_battle)
 add_test(NAME battle_doubles COMMAND battle_doubles_test)

@@ -30,8 +30,8 @@ Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 	return &data.moves[id];
 }
 
-// The condition bits that take a battler's choice from it, and the effect of the move it must use (battle.md, Bide;
-// Recharge).
+// The condition bits that take a battler's choice from it, and the effect of the move it must use
+// (battle-moves.md, Bide; Recharge).
 constexpr std::array<std::pair<std::uint32_t, Effect>, 4> kLocks{{{kBideTurns, Effect::Bide},
                                                                   {kRecharging, Effect::Recharge},
                                                                   {kRollLock, Effect::Rollout},
@@ -292,7 +292,7 @@ Result<void> readClassTables(const rom::Image &image, rom::Bytes overlay, std::u
 	return {};
 }
 
-// Each item's hold effect and parameter (items.md; battle.md, Held items), through the ARM9 item table.
+// Each item's hold effect and parameter (items.md; battle-moves.md, Held items), through the ARM9 item table.
 Result<void> readHolds(const rom::Image &image, const fs::Tree &tree, Data &data) {
 	const auto &arm9 = image.header().arm9;
 	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size()) {

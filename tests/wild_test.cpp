@@ -848,7 +848,8 @@ void terrains() {
 	PT_CHECK(wild::terrainOf(w, 0x00, 4) == 104 && wild::terrainOf(w, 0x05, 22) == 122 && !wild::terrainOf(w, 0x05, 23));
 }
 
-// A trainer of battle kind 2 with two Pokémon: a double battle (battle.md, Double battles), played to its end.
+// A trainer of battle kind 2 with two Pokémon: a double battle (battle-doubles.md, Double battles), played to
+// its end.
 void doubles() {
 	wild::World w = world();
 	w.battle.trainers.resize(6);
