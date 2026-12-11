@@ -217,6 +217,38 @@ Result<Flow> onPercentRoll(Machine &m) {
 	return Flow::Continue;
 }
 
+// 651 (game-scripts.md, Command 651): N (a byte), then a variable; 1 when event variable kFirstTargeted + N holds
+// its target, else 0. The game takes N 4 past its table; the engine refuses it. The script goes on at once.
+Result<Flow> onAtTarget(Machine &m) {
+	constexpr std::uint16_t kFirstTargeted = 0x4043;
+	constexpr std::array<std::uint16_t, 4> kTargets{4617, 4370, 4387, 4355};
+	auto n = m.u8();
+	auto out = n ? m.u16() : std::unexpected(n.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (*n >= kTargets.size()) {
+		return fail(std::format("651 with {}: the targets are 0-{}", *n, kTargets.size() - 1));
+	}
+	auto held = variable(m.state(), static_cast<std::uint16_t>(kFirstTargeted + *n));
+	if (!held) {
+		return std::unexpected(held.error());
+	}
+	if (auto set = setVariable(m.state(), *out, *held == kTargets[*n] ? 1 : 0); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
+// 614 (game-scripts.md, Command 614): clears event flag kCleared614; the script goes on at once.
+Result<Flow> onClearFlag614(Machine &m) {
+	constexpr std::uint16_t kCleared614 = 0x97C;
+	if (auto cleared = setFlag(m.state(), kCleared614, false); !cleared) {
+		return std::unexpected(cleared.error());
+	}
+	return Flow::Continue;
+}
+
 // 505 (game-scripts.md, Command 505): its value is read and nothing is done.
 Result<Flow> onNothing505(Machine &m) {
 	auto got = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -406,6 +438,8 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::EndCalled, onEndCalled);
 	c.set(Command::RandomBelow, onRandomBelow);
 	c.set(Command::PercentRoll, onPercentRoll);
+	c.set(Command::AtTarget, onAtTarget);
+	c.set(Command::ClearFlag614, onClearFlag614);
 	c.set(Command::Nothing505, onNothing505);
 	c.set(Command::TimeOfDay, onTimeOfDay);
 	c.set(Command::Weekday, given(Command::Weekday, weekdayAnswer));

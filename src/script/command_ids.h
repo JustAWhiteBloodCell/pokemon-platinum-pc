@@ -38,6 +38,8 @@ enum class Command : std::uint16_t {
 	PlayerPlace = 791,
 	StartRoamer = 540,
 	PlantBerry = 387,
+	AtTarget = 651,
+	ClearFlag614 = 614,
 	WaitKey = 48,
 	WaitPress = 49,
 	WaitKeyOrWay = 50,

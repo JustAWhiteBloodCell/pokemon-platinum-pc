@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -597,6 +597,25 @@ void flow() {
 		PT_CHECK(script::start(ss, one(stopf), {0, 0, 0}) && script::step(ss, commands, one(stopf), in) && ss.contexts.empty());
 		PT_CHECK((ss.soundsStopped == std::vector<std::uint16_t>{0x5DC}) && ss.playing[2] == 0);
 		PT_CHECK(script::load(script::save(ss)) == ss);
+	}
+	// 651 writes 1 when event variable 0x4043 + N holds its target, else 0; N 4 is refused
+	// (tools/harness/script_variable_target.py). 614 clears flag 0x97C (tools/harness/script_clear_flag_97c.py).
+	{
+		Builder tb(1);
+		tb.entry(0);
+		tb.op(setNumber).u16(0x4046).u16(4355).op(atTarget).u8(3).u16(0x4080);
+		tb.op(atTarget).u8(0).u16(0x4081).op(clearFlag614).op(cmd::end);
+		const Blob tf = tb.done();
+		script::ScriptState ts;
+		PT_CHECK(script::setFlag(ts, 0x97C, true) && script::setFlag(ts, 0x97D, true));
+		PT_CHECK(script::start(ts, one(tf), {0, 0, 0}) && script::step(ts, commands, one(tf), {}) && ts.contexts.empty());
+		PT_CHECK(script::variable(ts, 0x4080).value_or(9) == 1 && script::variable(ts, 0x4081).value_or(9) == 0);
+		PT_CHECK(!script::flag(ts, 0x97C).value_or(true) && script::flag(ts, 0x97D).value_or(false));
+		Builder bad(1);
+		bad.entry(0);
+		bad.op(atTarget).u8(4).u16(0x4080).op(cmd::end);
+		script::ScriptState none;
+		PT_CHECK(!runAll(none, bad.done()));
 	}
 	// 43 shows its message whole at once and goes on in the same frame (tools/harness/script_message_at_once.py).
 	{
