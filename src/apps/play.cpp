@@ -816,6 +816,10 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	}
 	told.seen = seenAll;
 	told.zone = state.zone;
+	// 791's height: the player's record keeps twice the tiles (+ 0x68; game-scripts.md, Command 824), and a tile is
+	// 1 << 16 of the 20.12 height.
+	constexpr int kHalfTileShift = 15;
+	told.playerGridHeight = state.y >> kHalfTileShift;
 	told.previousZone = state.previousZone;
 	told.onBicycle = state.ride == sim::Ride::Bike;
 	told.money = wild_.money;

@@ -766,6 +766,11 @@ void listedPeople() {
 		return std::ranges::find(r.state.people, id, &sim::Person::id)->unseen;
 	};
 	PT_CHECK(unseen(129) && !unseen(133) && count(129) == 1 && sim::load(sim::save(r.state)) == r.state);
+
+	// 693's tile becomes the escape location, facing down, and is cleared.
+	r.scripts.escapePoint = script::EscapePoint{.zone = 266, .x = 762, .z = 714};
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.escapePoint);
+	PT_CHECK((r.state.escape == sim::Location{266, 762, 714, sim::Facing::Down}));
 }
 
 // Overlay 9's table: two zones, the second with a list that ends at once; then damage.

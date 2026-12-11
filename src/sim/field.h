@@ -551,7 +551,7 @@ public:
 	// warp the zone has; places the people 100 asked for from the zone's templates, with what 390, 392 and 393 changed; puts
 	// the people and the player 391 asked for on their tiles, on the ground nearest the height given, standing and
 	// facing as asked (failing for a 391 id no one present has); makes 191's climb a tile at a time, 192's surf, 193's
-	// carry and 195's and 196's clearing of the weather; clears Strength's flag after a step into another zone; and
+	// carry and 195's and 196's clearing of the weather; makes 693's tile the escape location; clears Strength's flag after a step into another zone; and
 	// last makes 190's warp, entering its zone, which clears it too.
 	Result<void> place(FieldState &state, script::ScriptState &scripts);
 

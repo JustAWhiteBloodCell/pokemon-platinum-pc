@@ -1493,6 +1493,10 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			}
 		}
 	}
+	// 693 (game-scripts.md, Command 693): the escape location becomes the tile given, facing down.
+	if (const auto point = std::exchange(scripts.escapePoint, std::nullopt)) {
+		state.escape = Location{point->zone, point->x, point->z, Facing::Down};
+	}
 	// 433 and 434 (game-scripts.md, Commands 433 and 434): show or hide the person with the id in drawing only.
 	for (const script::PersonShown &shown : std::exchange(scripts.peopleShown, {})) {
 		for (Person &p : state.people) {
