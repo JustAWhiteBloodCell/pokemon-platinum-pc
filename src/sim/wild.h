@@ -216,6 +216,7 @@ struct Choice {
 	std::uint8_t member = 0;                  // the party member to send in, for Switch; the one it is used on, for Item
 	std::uint16_t item = 0;                   // the bag's item used, for Item
 	std::optional<std::uint8_t> enemySlot{};  // a test's force, as battle::TurnInput
+	std::optional<std::uint8_t> passTo{};     // with Baton Pass, the party member that comes in
 };
 
 // One turn of the battle, or a switch (battle.md, Switching): the fighter's HP and PP go back to its party entry and

@@ -900,7 +900,8 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 		return switched(state, *input.switchTo, enemySlot, data, std::move(turn));
 	}
 	std::array<Choice, 4> choice{};
-	choice[0] = {.slot = lockedSlot(state.battlers[0], data).value_or(input.player[0].slot), .target = 1};
+	choice[0] = {.slot = lockedSlot(state.battlers[0], data).value_or(input.player[0].slot), .target = 1,
+	             .passTo = input.player[0].passTo};
 	choice[1] = {.slot = enemySlot, .target = 0};
 	if (auto r = fight(state, choice, data, turn); !r) {
 		return std::unexpected(r.error());

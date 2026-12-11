@@ -812,7 +812,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		return std::unexpected(r.error());
 	}
 	auto turn = battle::step(
-		b, battle::TurnInput{.player = {battle::Choice{.slot = choice.slot}},
+		b, battle::TurnInput{.player = {battle::Choice{.slot = choice.slot, .passTo = choice.passTo}},
 		                  .enemySlot = choice.enemySlot,
 		                  .run = choice.kind == Choice::Kind::Run,
 		                  .switchTo = newcomer,
@@ -827,7 +827,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		next.participants = static_cast<std::uint8_t>(next.participants | 1u << choice.member);
 	}
 	if (turn->playerForcedIn) {
-		// Roar sent the player's member out: it keeps what it had, back on the bench.
+		// Roar or Baton Pass sent the player's member out: it keeps what it had, back on the bench.
 		for (std::size_t i = 0; i < b.playerReserves; ++i) {
 			if (b.playerBenchMember[i] == next.fighting) {
 				keep(next.party[next.fighting], b.playerBench[i]);

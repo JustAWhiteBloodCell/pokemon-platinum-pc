@@ -910,7 +910,7 @@ void roar() {
 	PT_CHECK(!step(rocky, {.enemySlot = 1}, d));
 }
 
-// Baton Pass (battle-moves.md, Baton Pass) by a trainer's Pokémon in a single battle: the reserve comes in
+// Baton Pass (battle-moves.md, Baton Pass) in a single battle, by a trainer's Pokémon: the reserve comes in
 // with its stages and Focus Energy, and the one that went out waits among the reserves with neither; with no
 // reserve it fails and nothing changes.
 void batonPass() {
@@ -941,6 +941,23 @@ void batonPass() {
 	t = step(alone, {.enemySlot = 0}, d);
 	PT_CHECK(t && !t->forcedIn && alone.battlers[1].species == lead.species &&
 	         alone.battlers[1].stages[Attack] == kNeutralStage + 2);
+	// The player's, to the member of the party place it chose; with none chosen it is refused.
+	BattleState mine = wild(32);
+	mine.kind = Kind::Trainer;
+	mine.battlers[0].moves = {kBatonMove, 0, 0, 0};
+	mine.battlers[0].pp = {20, 0, 0, 0};
+	mine.battlers[0].stages[Defence] = kNeutralStage - 2;
+	mine.playerBench[0] = mine.battlers[0];
+	mine.playerBench[0].species = 390;
+	mine.playerBench[0].stages.fill(kNeutralStage);
+	mine.playerBenchMember[0] = 2;
+	mine.playerReserves = 1;
+	mine.playerParty = 3;
+	BattleState unchosen = mine;
+	PT_CHECK(!step(unchosen, {.player = {Choice{.slot = 0}}}, d));
+	t = step(mine, {.player = {Choice{.slot = 0, .passTo = 2}}}, d);
+	PT_CHECK(t && t->playerForcedIn == 2 && mine.battlers[0].species == 390 && mine.playerMember == 2);
+	PT_CHECK(mine.battlers[0].stages[Defence] == kNeutralStage - 2 && mine.playerBenchMember[0] == 0);
 }
 
 // Wake-Up Slap (battle-moves.md, Wake-Up Slap): double power at a sleeping target, which it wakes if it

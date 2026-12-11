@@ -64,7 +64,9 @@ class Case(NamedTuple):
 	edits: dict   # (battler, offset) -> bytes
 	run: bool = False   # touch Run in place of A
 	switch: str = ""    # "turn1": switch to party member 1 on the first turn; "faint": send member 1 in after a faint;
-	                    # "enemy": the trainer has a copy of its Pokémon as a second, sent in after the first faints
+	                    # "enemy": the trainer has a copy of its Pokémon as a second, sent in after the first
+	                    # faints; "baton": after the player's Baton Pass, member 1 is picked on the party
+	                    # screen
 	reserves: tuple = ()  # with "enemy": the trainer's members after the first, each a copy with (species, moves)
 	ball: int = 0         # throw this ball's item every turn in place of A
 	heal: int = 0         # use this item on the first member on every turn that begins with it hurt, else A
@@ -646,6 +648,18 @@ CASES.update({
 	                                      ("stages", {(1, 0x19): bytes([8]), (1, 0x1A): bytes([4])}),
 	                                      ("confused", {(1, 0x70): (7 | FOCUSED).to_bytes(4, "little")})))
 	   for k in range(4)},
+	# The player's Baton Pass in its slot 0 to its second member, a Chimchar with Tackle, against the
+	# trainer's lead at 200 HP: plain, with Attack +2 and Defence -2, and confused for 7 turns with Focus
+	# Energy.
+	**{f"baton-mine-{name}{k}": Case(TRAINER, (0x3D000000 + 0x4D5E6F7 * k + i * 0x1000000) & 0xFFFFFFFF,
+	                                 None, 5,
+	                                 {(0, 0x0C): u16(BATON_PASS), (0, 0x2C): bytes([20]), (1, HP): u16(200),
+	                                  (1, MAX_HP): u16(200), **extra},
+	                                 switch="baton", player_hp=(200, 200), mine=((390, (33,)),), flags=0)
+	   for i, (name, extra) in enumerate((("plain", {}),
+	                                      ("stages", {(0, 0x19): bytes([8]), (0, 0x1A): bytes([4])}),
+	                                      ("confused", {(0, 0x70): (7 | FOCUSED).to_bytes(4, "little")})))
+	   for k in range(4)},
 	# The wild Starly's Roar in its slot 0, forced, at the player: below the player's level it draws the level
 	# test; at 60, not.
 	**{f"roar-atplayer{k}": Case(WILD, (0x34000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, 0, 6,
@@ -818,6 +832,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	ended = None
 	switched = False
 	coming = [False]
+	lead = n.u16(BATTLERS)
+	baton_pp = n.read(BATTLERS + 0x2C, 1)[0]
+	passed = lambda: case.switch == "baton" and n.read(BATTLERS + 0x2C, 1)[0] != baton_pp   # noqa: E731
 
 	watched = [None]   # the PP both sides had as a heal case's move began: the first to change moved first
 
@@ -884,6 +901,10 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			touches(NEXT_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
 			switched, ended = True, None
 			continue
+		if passed() and not switched and not state["in_choice"] and n.frame - state["drawn"] >= 240:
+			touches(SECOND_MEMBER, SHIFT_BUTTON)   # the party screen waits, with no draw
+			switched = n.u16(BATTLERS) != lead
+			continue
 		species[0] = n.u16(BATTLERS + BATTLER_SIZE)
 		before = (pp(0), pp(1))
 		for k in range(60):
@@ -892,7 +913,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			if case.run:
 				n.touch(*RUN_BUTTON) if k < 6 else n.touch(None)
 			else:
-				waits = (case.switch == "turn1" or (case.switch == "faint" and hp(0) == 0)) and not switched
+				waits = (case.switch == "turn1" or (case.switch == "faint" and hp(0) == 0) or passed()) \
+					and not switched
 				n.hold(*(("a",) if k < 6 and not waits else ()))
 			n.run(1)
 			now = (pp(0), pp(1))

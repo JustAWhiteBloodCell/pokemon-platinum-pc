@@ -201,6 +201,9 @@ struct BattleState {
 struct Choice {
 	std::uint8_t slot = 0;
 	std::uint8_t target = 1;
+	// With the player's Baton Pass: the party place of the member that comes in (battle-moves.md, Baton
+	// Pass)
+	std::optional<std::uint8_t> passTo{};
 	bool operator==(const Choice &) const = default;
 };
 
@@ -293,8 +296,10 @@ struct Turn {
 	std::vector<MemberGain> gains{};
 	std::uint32_t moneyLost = 0;  // set by sim::wild when the player loses (battle.md, Losing)
 	std::optional<std::uint8_t> enemySwitched{};  // the trainer's member it switched to, by party place
-	std::optional<std::uint8_t> forcedIn{};  // the trainer's member Roar forced in, by party place
-	std::optional<std::uint8_t> playerForcedIn{};  // the player's member Roar forced in, by party place
+	// The trainer's member Roar or Baton Pass brought in, by party place.
+	std::optional<std::uint8_t> forcedIn{};
+	// The player's member Roar or Baton Pass brought in, by party place.
+	std::optional<std::uint8_t> playerForcedIn{};
 	std::uint32_t prize = 0;      // set by sim::wild when the player beats a trainer (battle.md, Prize money)
 	// A ball thrown: its item, and the shakes that passed, 0-4; four, or a Master Ball, catch.
 	struct Throw {

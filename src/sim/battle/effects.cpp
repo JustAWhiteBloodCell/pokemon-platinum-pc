@@ -1730,7 +1730,7 @@ Result<void> playMetronome(Context &c) {
 	if (m.target == Target::Chosen) {
 		target = pickFoe(s, c.who);
 	}
-	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target},
+	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
 	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
 	                      .id = called};
 	return play(calledContext, m);
@@ -1833,7 +1833,7 @@ Result<void> playCopycat(Context &c) {
 	const Move &m = c.data.moves[copied];
 	const Move used = sported(charged(hidden(m, s.battlers[c.who]), s.battlers[c.who]), sportsOn(std::span(s.battlers).first(s.count)));
 	const std::uint8_t target = m.target == Target::Chosen ? pickFoe(s, c.who) : c.choice.target;
-	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target},
+	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
 	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
 	                      .id = copied};
 	return play(calledContext, m);
@@ -1872,7 +1872,7 @@ Result<void> playAssist(Context &c) {
 	const Move used = sported(charged(hidden(m, s.battlers[c.who]), s.battlers[c.who]),
 	                          sportsOn(std::span(s.battlers).first(s.count)));
 	const std::uint8_t target = m.target == Target::Chosen ? pickFoe(s, c.who) : c.choice.target;
-	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target},
+	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
 	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
 	                      .id = called};
 	return play(calledContext, m);
@@ -1908,7 +1908,7 @@ Result<void> playMirrorMove(Context &c) {
 	const Move used = sported(charged(hidden(m, s.battlers[c.who]), s.battlers[c.who]),
 	                          sportsOn(std::span(s.battlers).first(s.count)));
 	const std::uint8_t target = m.target == Target::Chosen ? pickFoe(s, c.who) : c.choice.target;
-	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target},
+	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
 	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
 	                      .id = called};
 	return play(calledContext, m);
@@ -2658,42 +2658,59 @@ Result<void> playRoar(Context &c) {
 	return {};
 }
 
+// Which of the bench Baton Pass brings in: the trainer's pick as after a faint (no draw), or the member of
+// the party place the player chose with the move.
+Result<std::size_t> passedTo(Context &c, const Bench &bench) {
+	BattleState &s = c.state;
+	const std::span<const Battler> members(bench.member.data(), bench.count);
+	if (c.who == 1) {
+		return bench.count == 1 ? Result<std::size_t>{0} :
+		                          nextMember(members, s.battlers[1], s.battlers[0], c.data);
+	}
+	const auto places = std::span(bench.place).first(bench.count);
+	const auto at = c.choice.passTo ? std::ranges::find(places, *c.choice.passTo) : places.end();
+	if (at == places.end() || members[static_cast<std::size_t>(at - places.begin())].hp == 0) {
+		return fail("battle: the player's Baton Pass needs a member able to fight chosen to come in");
+	}
+	return static_cast<std::size_t>(at - places.begin());
+}
+
 // Baton Pass (battle-moves.md, Baton Pass): no draw of its own. It fails with no member on the user's side
-// to come in. Otherwise the user goes back, the member its trainer picks as after a faint comes in, and the
+// to come in. Otherwise the user goes back, the member its trainer picks (`passedTo`) comes in, and the
 // stages and the kept bits of the condition and move-effect words pass to it; then the newcomer's ability
-// pass. The player's Baton Pass, one in a double battle and one onto Stealth Rock are refused.
+// pass. One in a double battle and one onto Stealth Rock are refused.
 Result<void> playBatonPass(Context &c) {
 	BattleState &s = c.state;
-	if (s.count == kDoubleCount || s.multi || c.who != 1) {
-		return fail("battle: Baton Pass by the player or in a double battle is not measured");
+	const std::uint8_t side = c.who;
+	if (s.count == kDoubleCount || s.multi) {
+		return fail("battle: Baton Pass in a double battle is not measured");
 	}
-	Action a = actionOf(c, c.who);
-	a.hit = s.reserves != 0 && std::ranges::any_of(std::span(s.reserve).first(s.reserves),
-	                                                [](const Battler &b) { return b.hp != 0; });
+	Bench bench = benchOf(s, side);
+	Action a = actionOf(c, side);
+	a.hit = std::ranges::any_of(std::span(bench.member).first(bench.count),
+	                            [](const Battler &b) { return b.hp != 0; });
 	if (!a.hit) {
 		c.turn.actions.push_back(a);
 		pass(s);
 		return {};
 	}
-	if (s.rocks[1]) {
+	if (s.rocks[side]) {
 		return fail("battle: Baton Pass onto Stealth Rock is not measured");
 	}
-	const std::span<const Battler> reserves(s.reserve.data(), s.reserves);
-	auto picked = s.reserves == 1 ? Result<std::size_t>{0} :
-	                                nextMember(reserves, s.battlers[1], s.battlers[0], c.data);
+	auto picked = passedTo(c, bench);
 	if (!picked) {
 		return std::unexpected(picked.error());
 	}
-	const Battler leaving = s.battlers[1];
+	const Battler leaving = s.battlers[side];
 	c.turn.actions.push_back(a);
-	swapIn(s, 1, *picked);
-	Battler &in = s.battlers[1];
+	swapIn(s, side, *picked);
+	Battler &in = s.battlers[side];
 	in.stages = leaving.stages;
 	in.condition = leaving.condition & kPassedCondition;
 	in.moveEffects = leaving.moveEffects & kPassedMoveEffects;
 	s.rng.next();  // the newcomer's ability pass
 	s.rng.next();
-	c.turn.forcedIn = s.enemyMember;
+	(side == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
 	pass(s);
 	return {};
 }

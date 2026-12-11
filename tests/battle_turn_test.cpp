@@ -463,9 +463,11 @@ void gamesTurns() {
 				const std::map<int, std::uint16_t> amounts{{17, 20}, {26, 50}, {25, 200}, {24, 0xFFFF}, {23, 0xFFFF}};
 				heal = amounts.at(std::stoi(r.action.substr(4)));
 			}
+			// A baton case picks the second member on the party screen after the player's Baton Pass.
+			const auto passTo = r.action == "baton" ? std::optional<std::uint8_t>{1} : std::nullopt;
 			auto t = step(s,
-			              {.player = {Choice{.slot = 0}}, .enemySlot = r.forced, .run = r.run, .switchTo = switchTo, .ball = ball,
-			               .heal = heal},
+			              {.player = {Choice{.slot = 0, .passTo = passTo}}, .enemySlot = r.forced,
+			               .run = r.run, .switchTo = switchTo, .ball = ball, .heal = heal},
 			              *d);
 			switches += switchTo.has_value();
 			faints += t && s.over && !s.ran && !s.caught;

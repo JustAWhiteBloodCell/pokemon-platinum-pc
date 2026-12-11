@@ -1573,10 +1573,18 @@ The AI (`likely`): flag 0 gives -10 when no member on its side can come in, with
 have no term. Flag 2 draws for it by the AI's own stages and HP, and flag 5 has a test of its own; both are
 refused.
 
+`confirmed` for the player's Baton Pass: the party screen opens after the move and waits, with no draw, for
+the member to come in; the engine takes it with the move, as `Choice::passTo`, the member's party place, and
+refuses the player's Baton Pass without one. `battle_turns.py`'s baton-mine cases, the player's lead with
+Baton Pass in slot 0 and a Chimchar with Tackle as its second member, picked on the party screen, against the
+first trainer's lead at 200 HP, plain, with Attack +2 and Defence -2, and confused for 7 turns with Focus
+Energy: 12 cases, 60 of 60 turns the same. Without the stages passed, 17 of 26; with only Focus Energy or only
+the confusion count, 42 of 46.
+
 **Not measured:** the bits passed other than the stages, Focus Energy and the confusion count (`likely`:
-Substitute, Leech Seed, Ingrain, Curse and others not named); which member comes in when the pick differs from
-the party order (the cases' two reserves score alike); the player's Baton Pass (refused); one in a double
-battle (refused); one onto Stealth Rock (refused).
+Substitute, Leech Seed, Ingrain, Curse and others not named); which member the trainer's pick brings in when
+it differs from the party order (the cases' two reserves score alike); one in a double battle (refused); one
+onto Stealth Rock (refused).
 
 ## Stealth Rock
 
