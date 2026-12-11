@@ -320,8 +320,10 @@ battles).
 **A self-hit that knocks the battler out** faints it as any hit would. In a single battle the turn then ends
 as after a faint; if it moved first, the other battler's move goes at no target: its PP is spent and it makes
 no draw. `confirmed`: `battle_turns.py`'s confko cases, a wild Starly and a trainer's first Pokémon confused
-at 3 HP against the player's Growl, the trainer's at level 2 with a copy sent in after it: 19 cases, 55 of 55
-turns the same. With a draw in place of the other's move, 23 of 29.
+at 3 HP against the player's Growl, the trainer's with a copy sent in after it: 19 cases, 55 of 55 turns the
+same in format 2 (the trainer's at level 2, so the player did not rise), and in format 3, with the player's
+Turtwig rising a level as the trainer's faints, 55 of 55 again. With a draw in place of the other's move, 23
+of 29.
 
 **Not measured, refused by the engine:** a battler both confused and paralysed (the explainer reads the coin
 as first, and the paralysis draw only after it moves), Own Tempo (20) on the target, Shield Dust (19) and
@@ -1071,10 +1073,10 @@ picks the same member in all six, and all six match turn by turn, with the switc
 **After a level-up.** When the faint raised the player's Pokémon a level, the estimate reads its new Defence and
 Special Defence. `confirmed`: `battle_turns.py`'s pick-level cases, Rattata with Tackle then Squirtle with Swift
 behind a first at 1 HP whose level (5 or 8), Attack and Special Attack make the estimates pick one against the
-Turtwig's old 11 and the other against its new 13 (level 6) or 14 (level 7): 16 cases, all 16 as the new stats give,
-8 of each member. `battle_ai_test` checks `battle::nextMember` on the four settings with the ROM's data, 4 of 4. The
-turn replay does not level the fighter (the record has no experience), so these records are not replayed turn by
-turn. `sim::wild` gives the experience, then picks.
+Turtwig's old 11 and the other against its new 13 (level 6) or 14 (level 7): 16 cases, all 16 as the new stats give, 8
+of each member, and in format 3 64 of 64 turns the same with the level-up replayed; with no gain before the pick, 1 of
+17. `battle_ai_test` checks `battle::nextMember` on the four settings with the ROM's data, 4 of 4. `sim::wild` gives
+the experience, then picks.
 
 ## Battle style
 
@@ -1256,6 +1258,15 @@ them). The records are built to avoid refusals, so the counts say little of what
 | a hit at a type it cannot touch, or a Ground move at Levitate | 5 | played (A type it cannot touch) |
 
 After these, no record meets a refusal. The refusals play has still to meet are not counted here.
+
+**Record formats.** `battle_turns.py` writes format 3: each battler's 30 words of format 2, then its personality, IVs,
+the party entry's experience, six effort values and original trainer's id (zeros for the foe), and its move-effect
+word. `battle_turn_test` reads both. With format 3 it compares the move-effect word, and gives the fighter its
+experience as a foe faints (Experience): in full when a trainer's next comes in, and only the experience and effort
+values at the battle's last faint, as the record's line is taken before the battler's level rises there. With format 2
+it takes the move-effect word from the engine and gives no experience. A case that edits the player's moves or PP
+writes them to its party entry too, since a level-up rebuilds the battler from the entry. `confirmed` in format 3: the
+confko, pick-level, trainer-next and ingrain cases, 283 of 283 turns the same.
 
 `src/sim/battle/` ([battle-engine.md](../design/battle-engine.md)) plays a single battle a turn at a time from the rules on this page: the enemy's choice (wild, and
 the trainer flags of the table above for moves of effect 0, 18 and 19), `force_enemy` as an input that replaces the

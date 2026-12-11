@@ -27,6 +27,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_force import BATTLE_RNG, BATTLERS, BATTLER_SIZE, ENEMY, STATES, force_enemy  # noqa: E402
 from nds import ROOT, Nds, lcg_draws  # noqa: E402
+from battle_doubles import IVS, MOVE_EFFECTS, MOVES, PERSONALITY, PP, growth, party_match  # noqa: E402
 
 WORK = ROOT / ".harness" / "work"
 HERE = Path(__file__).resolve().parent
@@ -327,11 +328,10 @@ CASES.update({
 	**{f"confko-wild{k}": Case(WILD, (0x67A00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
 	                           {**player_move(45, 40), (1, 0x70): bytes([4, 0, 0, 0]), (1, HP): u16(3)})
 	   for k in range(10)},
-	# The trainer's first Pokémon the same, at level 2 so the player gains too little to grow, with a copy of
-	# it behind, sent in after it faints.
+	# The trainer's first Pokémon the same, with a copy of it behind, sent in after it faints: the player's
+	# Turtwig rises a level first.
 	**{f"confko-trainer{k}": Case(TRAINER, (0x67B00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
-	                              {**player_move(45, 40), (1, 0x70): bytes([4, 0, 0, 0]), (1, HP): u16(3),
-	                               (1, LEVEL): bytes([2])},
+	                              {**player_move(45, 40), (1, 0x70): bytes([4, 0, 0, 0]), (1, HP): u16(3)},
 	                              switch="enemy") for k in range(10)},
 	# Ingrain (275, effect 181): the player's, used again each turn, below its maximum HP against the Starly's
 	# Tackle and Growl; the wild Starly's beside Tackle; the trainer's beside Tackle under flags 0x01 and
@@ -350,7 +350,7 @@ CASES.update({
 	# trainer's next Pokémon): Rattata with Tackle, then Squirtle with Swift (129), and a first at 1 HP whose
 	# level, Attack and Special Attack make the damage estimates pick one against the Turtwig's old Defence and
 	# Special Defence (11) and the other against its new (13 at level 6, 14 at 7); the first has only Scratch,
-	# so no stage changes. battle_ai_test checks the picks; the turn replay does not level the fighter.
+	# so no stage changes.
 	**{f"pick-level-{name}{k}": Case(TRAINER, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
 	                                 {(1, HP): u16(1), (1, LEVEL): bytes([level]), (1, 0x02): u16(attack),
 	                                  (1, 0x08): u16(special), (1, 0x0C): u16(10) + u16(0)},
@@ -940,14 +940,18 @@ HELD = 0x04000000  # in the condition word: held by Mean Look (battle-moves.md, 
 
 
 def fighter(n: Nds, i: int) -> str:
-	"""battler_line, the status word and the condition word, as the records carry them."""
+	"""battler_line, the status and condition words, the personality and IVs, the party entry's experience,
+	effort values and original trainer's id (zeros for the foe; battle_doubles.growth), and the move-effect
+	word, as the records carry them."""
 	at = BATTLERS + BATTLER_SIZE * i
-	return f"{battler_line(n, i)} {n.u32(at + STATUS)} {n.u32(at + CONDITION)}"
+	extra = (n.u32(at + STATUS), n.u32(at + CONDITION), n.u32(at + PERSONALITY), n.u32(at + IVS),
+	         *growth(n, i), n.u32(at + MOVE_EFFECTS))
+	return f"{battler_line(n, i)} " + " ".join(str(v) for v in extra)
 
 
 # The record's first line; battle_turn_test refuses a file without it. Raise the number whenever a line gains or
-# loses a field: version 2 has 30 fields for each battler.
-FORMAT = "format battle_turns 2"
+# loses a field: version 3 has 41 fields for each battler (2 had 30: none after the condition word).
+FORMAT = "format battle_turns 3"
 
 
 def run_case(rom: str, name: str, out: Path) -> None:
@@ -973,6 +977,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			n.write(a - 4, bytes([1 + len(case.mine)]))
 	for (who, offset), data in case.edits.items():
 		n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
+	# The player's moves and PP into its party entry too: a level-up rebuilds the battler from the entry.
+	if any(who == 0 and offset in (MOVES, PP) for who, offset in case.edits):
+		party_match(n, 0)
 	n.w32(BATTLE_RNG, case.seed)
 	lines = [f"battler {i} {fighter(n, i)}" for i in (0, 1)]
 	if case.switch:

@@ -528,8 +528,8 @@ no draw, after Aqua Ring's heal. The trainer's AI under flags 0x01 and 0x03 scor
 fail-when test on the roots. `confirmed`: `battle_turns.py`'s ingrain cases, the player's Ingrain at 100 of
 200 HP against the wild Starly's Tackle and Growl, the wild Starly's beside Tackle, and the trainer's beside
 Tackle under flags 0x01 and 0x03, six turns each: 24 cases, 144 of 144 turns the same. With an eighth healed,
-7 of 31; with the AI blind to the roots, 111 of 120. The record has no move-effect word, so the bit itself is
-`likely` (the explainer reads it at +0x80); the replay takes it from the engine.
+7 of 31; with the AI blind to the roots, 111 of 120. In format 3, which records the move-effect word, 138 of 138
+turns the same with bit 0x0400 set from the first use (battle.md, The engine's turn: Record formats).
 
 **Not measured, refused by the engine:** running or switching while rooted (the explainer reads both as
 refused by the menu); Magnet Rise while rooted; Heal Block; the order beside Aqua Ring, Leech Seed and the
