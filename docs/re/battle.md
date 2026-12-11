@@ -385,9 +385,14 @@ turns the same, 50 chances passed. `battle_doubles.py`'s flinch cases: Bite for 
 sixth a foe is knocked out, and the level gained rebuilds the player battlers' HP from the party, which the 200-HP
 cases do not match), and for both foes beside Tackle: 12 cases, 78 of 78 turns the same, 39 chances passed.
 
+**A flinched battler with a status.** The flinch comes before the paralysis check: a flinched paralysed battler makes no
+full-paralysis draw, and a burned or poisoned one loses its move as any other. `confirmed`: the tfang and ffang cases
+(battle.md, Thunder Fang and Fire Fang) flinch 2 paralysed and 5 burned battlers, 286 of 286 turns the same; with a
+full-paralysis draw made for the flinched, tfang has 136 of 138.
+
 **Not measured, refused by the engine:** Inner Focus (39) and Shield Dust (19) on the target, Serene Grace (32) on the
-user, a flinch on a battler with a status other than freeze, or confusion (which check comes first is not measured), and an effect-31
-move on a target its type cannot touch.
+user, a flinch on a battler asleep or confused (which check comes first is not measured), and an effect-31 move on a
+target its type cannot touch.
 
 **Stomp** (effect 150) plays as effect 31 with Stomp's chance of 30, and its doubled power against a target that used
 Minimize (the target's word +0x80 bit 0x100, as the explainer reads it) cannot come up: the engine plays no Minimize.
@@ -404,6 +409,11 @@ cannot reach (Fire for a burn; Poison or Steel for poison) is burned (status bit
 
 **The turn's end.** Each battler burned or poisoned loses an eighth of its maximum HP, rounded down, at least 1, with
 no draw, in the turn's order (the explainer reads the speed list, each battler's steps before the next's).
+
+**A faint at the turn's end.** A battler the loss brings to 0 HP faints there, as one knocked out by a hit, in a single
+battle as in a double. `confirmed` up to the faint: the pfang cases (battle-moves.md, Poison Fang) bring 7 battlers to 0
+by a bad poison, 4 of them the player's, and match on every turn; what follows the faint (experience, the battle's end,
+a replacement) is the hit's, `likely`, not compared there.
 
 **Damage.** A burned attacker's physical damage is halved before the 2 is added (the base damage, rounded down, then
 halved, rounded down); special moves are not. The explainer reads Guts (62) raising attack by half with any status
@@ -451,9 +461,8 @@ also blocks it (see battle-moves.md, Safeguard); sun cannot come up: the engine 
 of the freeze: the two draws from 0x02247E5D after a hit, the status first (as the paralysis chance or the burn chance,
 with their checks), then the flinch, both made every time (the explainer's reading, `likely`). `confirmed`:
 `battle_turns.py`'s tfang and ffang cases, the player's against the wild Starly and the trainer's beside Tackle, 36
-cases: of the turns the engine plays, 136 of 136 and 128 of 128 the same, with 2 paralyses and 10 burns given; 8 turns
-are refused for limits the engine already had (a flinch of a battler with a status, a faint from a burn). Without the
-flinch draw, 64 of 74 and 1 of 19. Not measured: double battles, where the engine plays them as Ice Fang.
+cases: 144 of 144 and 142 of 142 turns the same, with 2 paralyses and 10 burns given. Without the flinch draw, 64 of 74
+and 1 of 19. Not measured: double battles, where the engine plays them as Ice Fang.
 
 **The freeze chance** (effect 5: Ice Punch 8, Ice Beam 58, Powder Snow 181 at both foes, each chance 10) deals damage as
 plain damage, then after each hit makes the burn chance's draw (0x022538B3): below the chance mod 100 a standing target
@@ -1183,7 +1192,7 @@ What the battle's last screens draw, and the money message's text, are not follo
 
 ## The engine's turn
 
-**Where it stands.** Single battles play catching, items, held berries and 326 of 470 moves as the game does
+**Where it stands.** Single battles play catching, items, held berries and 327 of 470 moves as the game does
 (a move counts when it plays in single battles). Double battles play for all 28 double trainers, and
 Jubilife's multi battle plays to its end ([battle-doubles.md](battle-doubles.md)).
 

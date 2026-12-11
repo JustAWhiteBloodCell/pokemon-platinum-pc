@@ -291,10 +291,6 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			return r;
 		}
 		const std::uint16_t lost = residual(x);
-		if (lost >= x.hp && lost > 0 && state.count != 4) {
-			return fail(std::format("battle: battler {} fainting from poison or a burn in a single battle is not "
-			                        "measured", b));
-		}
 		turn.residual[b] = std::min(lost, x.hp);
 		x.hp = static_cast<std::uint16_t>(x.hp - turn.residual[b]);
 		if (turn.residual[b] > 0) {

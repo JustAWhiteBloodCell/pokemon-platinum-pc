@@ -17,13 +17,13 @@ only refused move of:
 | Thunder Fang 422 (played since) | 275 | 28 | 24 | 13 |
 | Ingrain 275 | 181 | 23 | 21 | 3 |
 | U-turn 369 | 228 | 21 | 21 | 3 |
-| Poison Fang 305 | 202 | 24 | 20 | 11 |
+| Poison Fang 305 (played since) | 202 | 24 | 20 | 11 |
 | Roost 355 | 214 | 21 | 19 | 7 |
 | Vital Throw 233 (played since) | 78 | 19 | 18 | 14 |
 | Assurance 372 | 231 | 18 | 17 | 7 |
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
-With Vital Throw, Thunder Fang and Fire Fang played, 581 of 921 trainers use no refused move.
+With Vital Throw and the four fangs played, 592 of 921 trainers use no refused move.
 
 ## Recoil
 
@@ -461,6 +461,17 @@ same. The AI scores it as a damaging move, measured under flags 0 and 1.
 
 **Not measured:** a double battle, where the engine plays it as Swift's single target; flags 5 and 7, which it
 plays as for Swift; flags 2 and 3, which it refuses.
+
+## Poison Fang
+
+**Effect 202** (Poison Fang 305, chance 30) is the poison chance with a bad poison: after a hit, one draw
+below the chance mod 100 sets status bit 0x80 with the counter at 0, as Toxic, on a standing target with no
+status and not of type Poison or Steel. `confirmed`: `battle_turns.py`'s pfang cases, the player's Poison Fang
+against the wild Starly and the trainer's beside Tackle, both sides at 999 HP: 15 cases, 112 of 112 turns the
+same, 11 bad poisonings, 7 of them to a faint at the turn's end.
+
+**Not measured, refused by the engine:** Synchronize on the target; Serene Grace on the user. A double battle
+plays it as the poison chance.
 
 ## Stat drops by chance
 

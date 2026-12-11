@@ -192,7 +192,11 @@ Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target, cons
 	if (user.ability == Ability::SereneGrace) {
 		return fail("battle: a burn or poison chance with Serene Grace is not measured");
 	}
-	const bool burn = move.effect != Effect::PoisonChance;
+	const bool badly = move.effect == Effect::PoisonFang;
+	const bool burn = move.effect != Effect::PoisonChance && !badly;
+	if (badly && target.ability == Ability::Synchronize) {
+		return fail("battle: Synchronize on a target of Poison Fang is not measured");
+	}
 	// The draw of a paralysis chance, before the target's HP is checked (battle.md, Burn and poison).
 	if (rng.next() % kPercent >= move.effectChance || target.hp == 0) {
 		return false;
@@ -209,7 +213,8 @@ Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target, cons
 	if (target.status != 0 || kept(target)) {
 		return false;
 	}
-	const std::uint32_t bit = burn ? kBurned : kPoisoned;
+	// Poison Fang's is a bad poison (battle-moves.md, Poison Fang).
+	const std::uint32_t bit = burn ? kBurned : badly ? kBadlyPoisoned : kPoisoned;
 	target.status |= bit;
 	if (target.ability == Ability::Synchronize && user.status == 0) {  // passed back to the user, as paralysis (battle.md)
 		if (kept(user) || user.ability == keeps || user.ability == Ability::LeafGuard) {
@@ -775,7 +780,8 @@ bool guarded(const BattleState &s, std::uint8_t target) {
 // The secondary chances Safeguard stops after their draw (battle-moves.md, Safeguard).
 constexpr std::array kStatusChances{Effect::ParalysisChance, Effect::ConfusionChance, Effect::PoisonChance,
                                     Effect::BurnChance,      Effect::BurnAndThaw,     Effect::FreezeChance,
-                                    Effect::IceFang,         Effect::FireFang,        Effect::ThunderFang};
+                                    Effect::IceFang,         Effect::FireFang,        Effect::ThunderFang,
+                                    Effect::PoisonFang};
 
 Result<void> drainAfter(Context &c, std::uint8_t target, Action &a) {
 	Battler &self = c.state.battlers[c.who];
@@ -880,7 +886,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	} else if (e == Effect::ConfusionChance) {
 		r = take(chanceToConfuse(s.rng, self, foe, m), a.confusedTarget);
 	} else if (e == Effect::PoisonChance || e == Effect::BurnChance || e == Effect::BurnAndThaw ||
-	           e == Effect::FireFang) {
+	           e == Effect::FireFang || e == Effect::PoisonFang) {
 		Lcg peek = s.rng;
 		if ((foe.status & kFreezeBit) != 0 && peek.next() % kPercent < m.effectChance) {
 			return fail("battle: a burn chance passed on a frozen target is not measured: which comes first, the burn "
@@ -2803,7 +2809,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 142> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 143> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2829,6 +2835,7 @@ const std::array<std::pair<Effect, const Family *>, 142> kFamilies{{
 	{Effect::IceFang, &kDamageFamily},
 	{Effect::FireFang, &kDamageFamily},
 	{Effect::ThunderFang, &kDamageFamily},
+	{Effect::PoisonFang, &kDamageFamily},
 	{Effect::Trap, &kDamageFamily},
 	{Effect::LowerAttackChance, &kDamageFamily},
 	{Effect::LowerDefenceChance, &kDamageFamily},
@@ -3033,8 +3040,10 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 		return false;
 	}
 	if (turn.flinched[who]) {
-		if (self.status != 0 || confused) {
-			return fail(std::format("battle: a flinch of battler {} with a status or confusion is not measured", who));
+		// Burn, poison and paralysis play no part before the flinch (battle.md, Flinching).
+		if ((self.status & kSleepTurns) != 0 || confused) {
+			return fail(std::format("battle: a flinch of battler {} asleep or confused is not measured",
+			                        who));
 		}
 		self.condition &= ~(kBideLock | kBideTurns);  // a flinch ends Bide (battle-moves.md, Bide)
 		return false;

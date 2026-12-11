@@ -81,6 +81,7 @@ def u16(v: int) -> bytes:
 
 STRONG = {(0, LEVEL): bytes([30]), (0, 0x02): u16(60), (1, HP): u16(120), (1, MAX_HP): u16(120)}
 LONG = {(i, f): u16(200) for i in (0, 1) for f in (HP, MAX_HP)}   # many turns before anyone faints
+HUGE = {(i, f): u16(999) for i in (0, 1) for f in (HP, MAX_HP)}   # more still, under a growing hurt
 SLOW = {**LONG, (0, 0x06): u16(50), (1, 0x06): u16(100)}   # the player slower: a run draws
 RUN_AWAY = 0x32
 FOUR = {(1, 0x0C): u16(10) + u16(43) + u16(33) + u16(45), (1, 0x2C): bytes([30, 30, 30, 30])}
@@ -239,7 +240,7 @@ CASES.update({
 # (a Fire hit thaws it), and the player frozen against the Starly. Twister (239, effect 146: flinch chance 20%) for
 # the player.
 ICE_FANG, TWISTER = 423, 239
-THUNDER_FANG, FIRE_FANG = 422, 424
+THUNDER_FANG, FIRE_FANG, POISON_FANG = 422, 424, 305
 FROZEN = 0x20
 CASES.update({
 	# Thunder Fang (422, effect 275) and Fire Fang (424, effect 273): a paralysis or burn chance of 10%, then a
@@ -251,6 +252,15 @@ CASES.update({
 	**{f"{name}-trainer{k}": Case(TRAINER, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
 	                              {**LONG, (1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 15])})
 	   for name, move, base in (("tfang", THUNDER_FANG, 0x61200000), ("ffang", FIRE_FANG, 0x61400000))
+	   for k in range(8)},
+	# Poison Fang (305, effect 202): a bad poison chance of 30%, for the player against the wild Starly and
+	# for the trainer beside Tackle, both sides at 999 HP, so the poison's growing hurt fells few.
+	**{f"pfang-player{k}": Case(WILD, (0x61500000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                            {**HUGE, **player_move(POISON_FANG, 15)}, player_hp=(999, 999))
+	   for k in range(8)},
+	**{f"pfang-trainer{k}": Case(TRAINER, (0x61600000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                             {**HUGE, (1, 0x0C): u16(33) + u16(POISON_FANG), (1, 0x2C): bytes([30, 15])},
+	                             player_hp=(999, 999))
 	   for k in range(8)},
 	**{f"fang-player{k}": Case(WILD, (0x60100000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
 	                           {**LONG, **player_move(ICE_FANG, 15)}) for k in range(8)},

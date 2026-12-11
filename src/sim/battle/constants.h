@@ -129,6 +129,7 @@ enum class Effect : std::uint16_t {
 	DefenseCurl = 156,
 	FakeOut = 158,
 	WeightPower = 196,  // Low Kick and Grass Knot: power from the target's weight
+	PoisonFang = 202,  // a damaging hit with a chance to poison badly
 	MudSport = 201,  // while its user carries the mark, Electric moves' power is halved
 	WaterSport = 210,  // while its user carries the mark, Fire moves' power is halved
 	CalmMind = 211,
