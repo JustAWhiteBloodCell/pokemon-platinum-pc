@@ -628,7 +628,12 @@ rom::Result<MessageBox> Game::boxFor(const script::ScriptState &scripts, const M
 	out.shown = m;
 	out.pages = pagesOf((*bank)[m.index]);
 	out.buffers = std::move(*buffers);
-	out.breaks = lineBreaksOf((*bank)[m.index], 0, out.buffers);
+	// 43 draws the whole text at once, so the box shows its last page printed (game-scripts.md, Command 43).
+	out.page = m.atOnce ? static_cast<std::uint16_t>(out.pages - 1) : std::uint16_t{0};
+	out.breaks = lineBreaksOf((*bank)[m.index], out.page, out.buffers);
+	if (m.atOnce) {
+		out.letters = static_cast<std::uint16_t>(out.breaks.size());
+	}
 	out.held = box.held;
 	return out;
 }

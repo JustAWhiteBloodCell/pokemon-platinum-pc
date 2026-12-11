@@ -169,7 +169,8 @@ is drawn.
 
 The box (`apps::MessageBox`) is simulation state: the message the scripts show (command 44 sets it, 52 clears it),
 its page and how many it has, the letters printed and the timing of the next. Letters print at the text speed,
-and A or B speeds them (re/options.md, Text speed in the field). The message is out when its last page is printed. A page ends at the text's waits for a new box (0x25BC), two lines a
+and A or B speeds them (re/options.md, Text speed in the field). The message is out when its last page is printed. A message command 43 shows (`Message::atOnce`) opens on its
+last page with every letter printed, as the game draws it whole (game-scripts.md, Command 43). A page ends at the text's waits for a new box (0x25BC), two lines a
 page (`confirmed`, `tools/harness/message_pages.py`: the rival's mother's message 0, bank 555, is 4 pages of 2, 1,
 2 and 2 lines in the game, the box closing on the press after the last, as `pagesOf` splits it; the lines start 10
 rows into the box, 16 apart). A wait to scroll (0x25BD) is taken as a new page, a guess (O35).

@@ -301,6 +301,32 @@ void soundsStopped(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(g.step({}).has_value() && g.heard().stopped.empty());
 }
 
+// 43's message is drawn whole at once: the box opens on its last page, every letter printed (game-scripts.md, Command
+// 43); 44's starts on its first page with none.
+void messageAtOnce(const rom::Image &image, const apps::PlayOptions &base) {
+	const auto boxOf = [&](script::Message m) -> std::optional<apps::MessageBox> {
+		apps::PlayOptions options = base;
+		options.scripts.message = m;
+		auto game = apps::Game::create(image, options);
+		if (!game || !(*game)->step({}).has_value()) {
+			return std::nullopt;
+		}
+		return (*game)->box();
+	};
+	bool tried = false;
+	for (std::uint16_t i = 0; i < 40 && !tried; ++i) {
+		const auto typed = boxOf({213, i});
+		if (!typed || typed->pages < 2) {
+			continue;
+		}
+		tried = true;
+		const auto whole = boxOf({213, i, false, true});
+		PT_CHECK(typed->page == 0 && !typed->printed());
+		PT_CHECK(whole && whole->page == whole->pages - 1 && whole->printed() && whole->out());
+	}
+	PT_CHECK(tried);
+}
+
 void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base) {
 	formats::Save save;
 	save.zone = 342;
@@ -2566,6 +2592,7 @@ void playersRom() {
 	boxSlotsCounted();
 	goodsShopSold(*image, options);
 	soundsStopped(*image, options);
+	messageAtOnce(*image, options);
 	servedAtOnce();
 	eventSlots();
 	paddedNumbers();
