@@ -42,6 +42,7 @@ enum class Command : std::uint16_t {
 	MysteryGift = 574,
 	SetReturnPoint = 283,
 	FloorBox = 285,
+	OrbsBack = 797,
 	AtTarget = 651,
 	ClearFlag614 = 614,
 	WaitKey = 48,

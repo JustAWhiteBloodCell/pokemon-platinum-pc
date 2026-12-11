@@ -914,6 +914,10 @@ struct ScriptState {
 	bool heal = false;
 	// Asked by 808: whoever holds the party sets each Giratina's form so, and clears this (O130).
 	std::optional<GiratinaForms> giratinaForms;
+	// Asked by 797 (game-scripts.md, Command 797): whoever keeps the party sets the forms of Rotom, Giratina and Shaymin
+	// to 0, and when this is true first clears each held Griseous Orb (item 112), which 797 put in the bag. Play does
+	// neither yet (O157).
+	std::optional<bool> orbsBack;
 	// Changes to the player's look gathered by 203 (bits of the game's request word), until 204 hands them over.
 	std::uint16_t playerChanges = 0;
 	// Handed over by 204, for the field to make and clear: bit 8 the pose of handing over the Pokémon, bit 0 back to

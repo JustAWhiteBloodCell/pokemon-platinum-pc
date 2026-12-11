@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 121;
+constexpr std::uint32_t kVersion = 122;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -653,6 +653,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, floor.y, 1);
 	put(out, floor.variable, 2);
 	put(out, floor.value, 2);
+	put(out, s.orbsBack ? (*s.orbsBack ? 2 : 1) : 0, 1);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1600,6 +1601,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (floored == 1) {
 		s.floorBox = floor;
+	}
+	if (const auto orbs = r.get(1); orbs > 2) {
+		return fail("the script state has a bad orbs request");
+	} else if (orbs != 0) {
+		s.orbsBack = orbs == 2;
 	}
 	const auto propFrames = propAnimationFrames(static_cast<std::uint8_t>(propSet));
 	if (animated > 1 || (animated == 1 && (propSet == 0 || propElapsed >= propFrames))) {

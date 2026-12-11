@@ -41,6 +41,44 @@ Result<Flow> onGiratinaForms(Machine &m) {
 	return Flow::Yield;
 }
 
+// 797 (game-scripts.md, Command 797): a variable. Each Griseous Orb the party holds goes to the bag; when the bag has
+// no room for them all, the variable gets kOrbsRefused and nothing changes. Otherwise it gets 0 and the party's forms
+// go back to 0; the script goes on a frame later when orbs moved, else at once.
+Result<Flow> onOrbsBack(Machine &m) {
+	constexpr std::uint16_t kGriseousOrb = 112, kOrbsRefused = 0xFF;
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.input().partyHeldItems) {
+		return fail("797 asks for the party's held items, and no party is given here");
+	}
+	const auto orbs = static_cast<std::uint16_t>(std::ranges::count(*m.input().partyHeldItems, kGriseousOrb));
+	if (orbs != 0) {
+		if (!m.input().itemRoom) {
+			return fail("797 asks for the bag, and no bag is given here");
+		}
+		auto fits = m.input().itemRoom(kGriseousOrb, orbs, m.state().items);
+		if (!fits) {
+			return fail(std::format("797: {}", fits.error().message));
+		}
+		if (!*fits) {
+			return setVariable(m.state(), *out, kOrbsRefused).transform([] { return Flow::Continue; });
+		}
+		m.state().items.push_back({kGriseousOrb, orbs, false});
+	}
+	if (auto set = setVariable(m.state(), *out, 0); !set) {
+		return std::unexpected(set.error());
+	}
+	m.state().orbsBack = orbs != 0;
+	if (orbs == 0) {
+		return Flow::Continue;
+	}
+	m.context().until = Until::Frames;
+	m.context().wait = 0;
+	return Flow::Yield;
+}
+
 // 610 (game-scripts.md, Command 610): 1 into the variable when a party member is of the species (a value), else 0;
 // the script goes on a frame later. Eggs count as no species here, as 408 gives them (not tried in the game).
 Result<Flow> onHasSpecies(Machine &m) {
@@ -761,6 +799,7 @@ Result<std::uint16_t> readShoesAnswer(Machine &m) {
 void addPartyCommands(Commands &c) {
 	c.set(Command::HealParty, onHealParty);
 	c.set(Command::GiratinaForms, onGiratinaForms);
+	c.set(Command::OrbsBack, onOrbsBack);
 	c.set(Command::HasSpecies, onHasSpecies);
 	c.set(Command::HasBadEgg, given(Command::HasBadEgg, hasBadEggAnswer));
 	c.set(Command::HasEventMember, given(Command::HasEventMember, hasEventMemberAnswer));
