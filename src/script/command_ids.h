@@ -36,6 +36,7 @@ enum class Command : std::uint16_t {
 	PercentRoll = 658,
 	PlayerPlace = 791,
 	StartRoamer = 540,
+	PlantBerry = 387,
 	WaitKey = 48,
 	WaitPress = 49,
 	WaitKeyOrWay = 50,
