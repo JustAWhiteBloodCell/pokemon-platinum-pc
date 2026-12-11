@@ -370,6 +370,64 @@ Result<std::uint16_t> hallSpeciesAnswer(Machine &m) {
 	return *m.input().hallSpecies;
 }
 
+// 574 (game-scripts.md, Command 574): a mode, then what the mode takes; every mode goes on at once. 0, 7 and 8 load
+// and drop the gift block, which the engine does not keep. 1 writes whether a gift waits, 2 its type, 3 whether it can
+// be received; 4 asks whoever keeps the save to give it; 5 and 6 write the bank and entry of the line for a gift
+// received and for one not. Modes 3-6 need a gift waiting, and a mode past 8 is refused.
+Result<Flow> onMysteryGift(Machine &m) {
+	enum Mode : std::uint16_t { Load, Waiting, Type, Receivable, Give, ReceivedLine, FailedLine, Drop, DropToo };
+	auto mode = m.u16();
+	if (!mode) {
+		return std::unexpected(mode.error());
+	}
+	if (*mode > DropToo) {
+		return fail(std::format("574 with mode {}: the modes are 0-{}", *mode, std::to_underlying(DropToo)));
+	}
+	if (*mode == Load || *mode == Drop || *mode == DropToo) {
+		return Flow::Continue;
+	}
+	const auto &gift = m.input().mysteryGift;
+	if (!gift) {
+		return fail(std::format("574 mode {} needs the Mystery Gift waiting, and none is given", *mode));
+	}
+	if (*mode >= Receivable && gift->type == 0) {
+		return fail(std::format("574 mode {}: no Mystery Gift waits", *mode));
+	}
+	if (*mode == Give) {
+		m.state().mysteryGiftGiven = true;
+		return Flow::Continue;
+	}
+	const auto write = [&m](std::uint16_t answer) -> Result<void> {
+		auto out = m.u16();
+		if (!out) {
+			return std::unexpected(out.error());
+		}
+		return setVariable(m.state(), *out, answer);
+	};
+	Result<void> written;
+	switch (*mode) {
+	case Waiting:
+		written = write(gift->type != 0 ? 1 : 0);
+		break;
+	case Type:
+		written = write(gift->type);
+		break;
+	case Receivable:
+		written = write(gift->receivable ? 1 : 0);
+		break;
+	case ReceivedLine:
+		written = write(gift->receivedBank).and_then([&] { return write(gift->receivedEntry); });
+		break;
+	default:
+		written = write(gift->failedBank).and_then([&] { return write(gift->failedEntry); });
+		break;
+	}
+	if (!written) {
+		return std::unexpected(written.error());
+	}
+	return Flow::Continue;
+}
+
 // 388 (game-scripts.md, Command 388): a mode (a value): 0 asks for the player's pose at a berry tree and holds the
 // script kTreePoseFrames; 1 asks for the usual form back and yields a frame. Other modes are refused.
 Result<Flow> onTreePose(Machine &m) {
@@ -745,6 +803,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::StartRoamer, onStartRoamer);
 	c.set(Command::PlantBerry, onPlantBerry);
 	c.set(Command::TreePose, onTreePose);
+	c.set(Command::MysteryGift, onMysteryGift);
 	c.set(Command::MakeExtraSave, onMakeExtraSave);
 	c.set(Command::VisitMarsh, onVisitMarsh);
 	c.set(Command::MarshCatches, given(Command::MarshCatches, marshCatchesAnswer));

@@ -74,6 +74,14 @@ namespace pad {
 inline constexpr std::uint16_t a = 0x1, b = 0x2, right = 0x10, left = 0x20, up = 0x40, down = 0x80, x = 0x400;
 }
 
+// The Mystery Gift waiting to be delivered, as 574 asks for it (game-scripts.md, Command 574): its type (0 for none,
+// 1-13), whether it can be received now, and the bank and entry of the line for a gift received and for one not.
+struct MysteryGift {
+	std::uint16_t type = 0;
+	bool receivable = false;
+	std::uint16_t receivedBank = 0, receivedEntry = 0, failedBank = 0, failedEntry = 0;
+};
+
 struct Input {
 	bool messageOut = false;  // the message box's text is all out
 	bool press = false;  // A was pressed this frame
@@ -212,6 +220,9 @@ struct Input {
 	// The player's grid height, as their record keeps it (+ 0x68, in half tiles), asked by 791 with `playerAt`; none
 	// where no field is, and 791 then fails.
 	std::optional<std::int32_t> playerGridHeight = {};
+	// The first Mystery Gift waiting in save block 0x1F, asked by 574; none where no save gives it, and 574's modes
+	// 1-6 then fail.
+	std::optional<MysteryGift> mysteryGift = {};
 };
 
 // What a command leaves its script to do next.

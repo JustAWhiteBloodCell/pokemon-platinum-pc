@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 118;
+constexpr std::uint32_t kVersion = 119;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -641,6 +641,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.treePose ? 1 : 0, 1);
 	put(out, s.treePose.value_or(0), 1);
 	put(out, s.screen ? static_cast<std::uint8_t>(*s.screen) : 0, 1);
+	put(out, s.mysteryGiftGiven ? 1 : 0, 1);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1562,6 +1563,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the script state has a bad screen open");
 	} else if (opened != 0) {
 		s.screen = static_cast<Screen>(opened);
+	}
+	if (const auto given = r.get(1); given > 1) {
+		return fail("the script state has a bad Mystery Gift mark");
+	} else {
+		s.mysteryGiftGiven = given == 1;
 	}
 	const auto propFrames = propAnimationFrames(static_cast<std::uint8_t>(propSet));
 	if (animated > 1 || (animated == 1 && (propSet == 0 || propElapsed >= propFrames))) {

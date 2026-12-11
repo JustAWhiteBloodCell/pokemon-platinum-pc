@@ -39,6 +39,7 @@ enum class Command : std::uint16_t {
 	StartRoamer = 540,
 	PlantBerry = 387,
 	TreePose = 388,
+	MysteryGift = 574,
 	AtTarget = 651,
 	ClearFlag614 = 614,
 	WaitKey = 48,

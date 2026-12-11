@@ -784,6 +784,9 @@ struct ScriptState {
 	// Opened by 169, 170, 800 or 738; whoever runs the screen clears this when it is left, and the script goes on.
 	// Play runs none of them yet (O153).
 	std::optional<Screen> screen;
+	// Set by 574 mode 4: whoever keeps the save gives the first waiting Mystery Gift, marks its slot received and
+	// clears this. Play gives none yet (O154).
+	bool mysteryGiftGiven = false;
 	// Asked by 645, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpChange> warpChanges;
 	// Asked by 394, in order; the field keeps them for the zone and clears this.

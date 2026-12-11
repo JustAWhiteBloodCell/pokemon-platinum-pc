@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, ballCapsules = 169, townMapView = 170, overlay121 = 800, cardPick = 738, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, ballCapsules = 169, townMapView = 170, overlay121 = 800, cardPick = 738, mysteryGift = 574, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -199,6 +199,7 @@ void saveAndLoad() {
 	s.berriesPlanted = {1, 64};
 	s.treePose = script::kTreePoseUsual;
 	s.screen = script::Screen::CardPick;
+	s.mysteryGiftGiven = true;
 	s.warpTo = script::WarpTo{411, 5, 6, 3};
 	s.sail = script::Sail{3, 3, 288, 100, 502};
 	s.recordsScreen = 5;
@@ -599,6 +600,37 @@ void flow() {
 		PT_CHECK(script::start(ss, one(stopf), {0, 0, 0}) && script::step(ss, commands, one(stopf), in) && ss.contexts.empty());
 		PT_CHECK((ss.soundsStopped == std::vector<std::uint16_t>{0x5DC}) && ss.playing[2] == 0);
 		PT_CHECK(script::load(script::save(ss)) == ss);
+	}
+	// 574's modes read the waiting Mystery Gift from Input, write their variables and go on at once; 4 asks for the gift
+	// to be given; with none waiting, mode 3 is refused (tools/harness/script_mystery_gift.py).
+	{
+		Builder gb(1);
+		gb.entry(0);
+		gb.op(mysteryGift).u16(0).op(mysteryGift).u16(1).u16(0x4080).op(mysteryGift).u16(2).u16(0x4081);
+		gb.op(mysteryGift).u16(3).u16(0x4082).op(mysteryGift).u16(5).u16(0x4083).u16(0x4084);
+		gb.op(mysteryGift).u16(6).u16(0x4085).u16(0x4086).op(mysteryGift).u16(4).op(mysteryGift).u16(7).op(cmd::end);
+		const Blob giftFile = gb.done();
+		script::ScriptState gs;
+		script::Input in;
+		in.mysteryGift = script::MysteryGift{3, true, 379, 9, 379, 5};
+		PT_CHECK(script::start(gs, one(giftFile), {0, 0, 0}) && script::step(gs, commands, one(giftFile), in) && gs.contexts.empty());
+		const std::array<std::uint16_t, 7> want{1, 3, 1, 379, 9, 379, 5};
+		for (std::uint16_t k = 0; k < want.size(); ++k) {
+			PT_CHECK(script::variable(gs, static_cast<std::uint16_t>(0x4080 + k)).value_or(0xFFFF) == want[k]);
+		}
+		PT_CHECK(gs.mysteryGiftGiven && script::load(script::save(gs)) == gs);
+		Builder nb(1);
+		nb.entry(0);
+		nb.op(mysteryGift).u16(1).u16(0x4080).op(mysteryGift).u16(3).u16(0x4081).op(cmd::end);
+		const Blob noGiftFile = nb.done();
+		script::ScriptState ns;
+		in.mysteryGift = script::MysteryGift{};
+		PT_CHECK(script::start(ns, one(noGiftFile), {0, 0, 0}) && !script::step(ns, commands, one(noGiftFile), in));
+		Builder bad(1);
+		bad.entry(0);
+		bad.op(mysteryGift).u16(9).op(cmd::end);
+		script::ScriptState none;
+		PT_CHECK(!runAll(none, bad.done()));
 	}
 	// 169, 170, 800 and 738 open their screen and wait until it is left (tools/harness/script_screens.py).
 	for (const auto &[op, screen] : {std::pair{ballCapsules, script::Screen::BallCapsules},
@@ -2991,6 +3023,7 @@ void playersRom() {
 			every.transferFull = false;
 			every.playerAt = std::array<std::uint16_t, 2>{0, 0};
 			every.playerGridHeight = 0;
+			every.mysteryGift = script::MysteryGift{};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				if (s.menu && s.menu->shown && !s.menu->options.empty()) {
