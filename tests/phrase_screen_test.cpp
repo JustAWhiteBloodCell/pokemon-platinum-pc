@@ -1,5 +1,5 @@
 // Command 782's phrase screen (docs/design/field-menus.md, The phrase screen): with PT_ROM, its art read from the
-// player's ROM and drawn, and with PT_PHRASE_PICTURES the screens written there to set beside the game's.
+// player's ROM and drawn, and with PT_PHRASE_PICTURES the "open" case's screens written there for tools/harness/menu_phrase.py.
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -40,10 +40,15 @@ void playersRom() {
 		return;
 	}
 	PT_CHECK(art->list.width == 512 && art->list.height == 256 && art->frame.width == 256 && art->frame.height == 256);
-	const render::Picture top = apps::phraseTop(*art), bottom = apps::phraseBottom(*art);
+	// The groups menu_phrase.py's save shows: STATUS to FEELINGS, and UNION.
+	apps::PhraseView view;
+	for (const std::size_t g : {4u, 5u, 6u, 7u, 8u, 9u, 11u}) {
+		view.groups[g] = true;
+	}
+	const render::Picture top = apps::phraseTop(*art, view), bottom = apps::phraseBottom(*art);
 	if (const char *folder = std::getenv("PT_PHRASE_PICTURES")) {
-		write(folder, "engine_top", top);
-		write(folder, "engine_bottom", bottom);
+		write(folder, "open.top", top);
+		write(folder, "open.bottom", bottom);
 	}
 }
 

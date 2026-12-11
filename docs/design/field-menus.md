@@ -94,12 +94,27 @@ screen with tiles 5 is the backdrop (BG3), 2 with 3 the word list (BG1, 512 x 25
 in palette 6. On the bottom screen: 11 with tiles 20, in palette 21. The explainer named the members and layers
 (`likely`; it read the list as 256 x 512, the file says 512 x 256).
 
-Beside the game's screens 60 frames after 782, the layers stand where the game's do: the backdrop, the phrase's box,
-the CONFIRM and CANCEL plates, the twelve group plates, the message box and the bottom screen's stripes. Not drawn
-yet (O162): the text; the group plates' darkening while the phrase has the cursor; the phrase box's colours, green
-where the game's are teal (the window frame's palette, loaded over the screen's, by the explainer's reading); the
-cursor; the bottom screen's GROUP MODE and ABC MODE buttons; the words' lists; input, fades and sounds. Play still
-closes 782 at once, a quit.
+What the game draws over the layers, read in the harness from its registers, palette and screen memory in the "open"
+case (`confirmed` for that run, then drawn and compared):
+
+- The bottom screen shows only BG0. The game copies two of the eight 11 x 7-tile screens (members 12 to 19) into it:
+  member 15, GROUP MODE chosen, at tile (3, 3), and member 16, ABC MODE not chosen, at (3, 14).
+- The top screen shows BG0, BG1 and BG3. BG1, the list, stands 4 pixels right and 2 up, so its column 508 shows at
+  the screen's left (scroll registers read back as 0 in the harness; the offset is read off the screen). It shows only
+  inside window 0, x 0 to 254 and y 0 to 159 (WIN0H 0x00FF, WIN0V 0x00A0, WINOUT 0x3D), darkened there by 10
+  sixteenths (BLDCNT 0x00C2, BLDY 10) while the phrase has the cursor.
+- Text windows: the groups' names (bank 436 in the grid's order; 12 is ??? for a group not open yet) in 72 x 16
+  windows on BG1 from (8, 72), 80 apart and 24 down, palette row 11, filled with colour 15, ink 1 and shadow 2, a
+  locked one's ??? ink 3 and shadow 4, centred; CONFIRM and CANCEL (bank 438) in 80 x 16 windows on BG3 at (24, 48)
+  and (152, 48), row 13, fill 14, centred; the message (bank 437 entry 0) at (16, 168), row 11, fill 9; the phrase's
+  window at (24, 8), 216 x 32, row 0, fill 13. Palette row 14 is the window frame's (`graphic/pl_winframe.narc`
+  member 24), row 15 not traced.
+
+`phraseTop` and `phraseBottom` draw all of that. Beside the game's "open" case (menu_phrase.py's pictures,
+`phrase_screen_test` with `PT_PHRASE_PICTURES`), every pixel of the top screen is equal at 5 bits but for the
+phrase's box (its sentence, word and the arrow sprites at its sides) and the message box's frame: 13,192 differ. On
+the bottom screen 984 differ, the buttons' labels (bank 437 entries 11 and 12), not drawn yet. Not done either (O162):
+the cursor, the words' lists, input, fades and sounds. Play still closes 782 at once, a quit.
 
 `tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in ten cases (the screen as it opens; the cursor
 on CONFIRM and on CANCEL; the groups; STATUS chosen; its list, and the list moved down 6 rows; B's question; ABC
