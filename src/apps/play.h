@@ -131,6 +131,11 @@ struct GoodsStock {
 // 0 of its section B + 0x18 set. A member play caught or was given is not in the save, so it has none (O132).
 [[nodiscard]] std::uint8_t partyEventSlots(std::span<const sim::battle::Battler> party,
 										   std::span<const formats::PartyMember> saved);
+// 559's count (script::Input::ribbonCount): how many of the 80 ribbons some party member that is not an egg holds,
+// by its entry in `saved` (by personality): bits 0-27 of section A + 0x1C, the u32 at B + 0x14 and bits 0-19 of
+// C + 0x18 (game-scripts.md, Command 559). A member not in the save holds none (O132).
+[[nodiscard]] std::uint8_t partyRibbonCount(std::span<const sim::battle::Battler> party,
+											std::span<const formats::PartyMember> saved);
 // 695's marks (script::Input::partyBadSlots): bit X when party member X is in `saved` (by personality) with bit 2 of
 // its word at + 4 set. An entry whose checksum fails is refused when the save is read, and play makes no bad data, so
 // no other member is marked (O134).

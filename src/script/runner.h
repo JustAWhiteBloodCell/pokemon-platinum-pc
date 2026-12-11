@@ -254,6 +254,9 @@ struct Input {
 	std::optional<std::uint64_t> clockSeconds = {};
 	// The seal case, asked by 148; none where no save is given, and 148 then fails.
 	std::optional<SealCase> sealCase = {};
+	// How many different ribbons the party's members that are not eggs hold, asked by 559; none where no party is
+	// given, and 559 then fails.
+	std::optional<std::uint8_t> ribbonCount = {};
 };
 
 // What a command leaves its script to do next.

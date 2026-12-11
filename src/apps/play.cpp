@@ -912,6 +912,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 								  : std::span<const formats::PartyMember>{};
 	told.partyEventSlots = partyEventSlots(wild_.party, saved);
 	told.partyBadSlots = partyBadSlots(wild_.party, saved);
+	told.ribbonCount = partyRibbonCount(wild_.party, saved);
 	// 644's count: the started save's list before its first 0xFF, or a new game's 0; Unown caught in play are not added
 	// (O139).
 	told.unownSeen = startSave_ ? static_cast<std::uint8_t>(std::ranges::find(startSave_->unownSeen,
@@ -2110,6 +2111,36 @@ std::uint8_t partyEventSlots(std::span<const sim::battle::Battler> party, std::s
 	constexpr std::uint8_t kEventBit = 0x01;
 	return savedSlots(party, saved,
 					  [](const formats::PartyMember &m) { return (m.section(1)[kEventAt] & kEventBit) != 0; });
+}
+
+std::uint8_t partyRibbonCount(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved) {
+	// Each run of ribbon bits: the section (A 0, B 1, C 2), the u32's offset in it, and the bits that are ribbons.
+	struct Ribbons {
+		std::size_t section;
+		std::size_t at;
+		std::uint32_t bits;
+	};
+	constexpr std::array<Ribbons, 3> kRibbons{{{0, 0x1C, 0x0FFFFFFFu}, {1, 0x14, 0xFFFFFFFFu}, {2, 0x18, 0x000FFFFFu}}};
+	std::array<std::uint32_t, kRibbons.size()> held{};
+	for (const sim::battle::Battler &member : party) {
+		const auto found = std::ranges::find(saved, member.personality, &formats::PartyMember::personality);
+		if (member.egg || found == saved.end()) {
+			continue;
+		}
+		for (std::size_t r = 0; r < kRibbons.size(); ++r) {
+			const auto &bytes = found->section(kRibbons[r].section);
+			std::uint32_t word = 0;
+			for (std::size_t b = 0; b < sizeof word; ++b) {
+				word |= static_cast<std::uint32_t>(bytes[kRibbons[r].at + b]) << (8 * b);
+			}
+			held[r] |= word & kRibbons[r].bits;
+		}
+	}
+	int count = 0;
+	for (const std::uint32_t h : held) {
+		count += std::popcount(h);
+	}
+	return static_cast<std::uint8_t>(count);
 }
 
 std::uint8_t partyBadSlots(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved) {

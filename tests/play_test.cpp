@@ -742,6 +742,16 @@ void eventSlots() {
 	saved[1].flags = 0x04;
 	saved[0].flags = 0x03;
 	PT_CHECK(apps::partyBadSlots(party, saved) == 0x01 && apps::partyBadSlots(party, {}) == 0);
+	// 559's count: ribbons any member holds, once each, bits past each run not counted, an egg's not counted
+	// (tools/harness/script_ribbons.py).
+	saved[1].section(0)[0x1C] = 0x07;  // member 0: three ribbons
+	saved[0].section(0)[0x1C] = 0x03;  // member 1: two of the same
+	saved[0].section(1)[0x14] = 0x01;  // and one more
+	saved[0].section(0)[0x1F] = 0xF0;  // past A's 28 ribbon bits
+	saved[0].section(2)[0x1A] = 0xF0;  // past C's 20
+	PT_CHECK(apps::partyRibbonCount(party, saved) == 4 && apps::partyRibbonCount(party, {}) == 0);
+	party[0].egg = true;
+	PT_CHECK(apps::partyRibbonCount(party, saved) == 3);
 }
 
 // 757's numbers as the harness saw them: 1234 in 6 with spaces and with zeros, 120,000 in 6, and 1234 unpadded (O136).

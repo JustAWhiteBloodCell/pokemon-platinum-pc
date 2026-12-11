@@ -2335,6 +2335,20 @@ void flow() {
 		PT_CHECK(event({387, 485}, 0b10) == 0);
 		PT_CHECK(event({387, 485}, 0b01) == 0);
 		PT_CHECK(!event({486}, std::nullopt));
+		// 559 gives the party's ribbon count, at once.
+		{
+			Builder rb(1);
+			rb.entry(0);
+			rb.op(ribbonCount).u16(0x800C).op(cmd::end);
+			const Blob rf = rb.done();
+			script::Input in;
+			in.ribbonCount = 4;
+			script::ScriptState rs;
+			PT_CHECK(script::start(rs, one(rf), {0, 0, 0}) && script::step(rs, commands, one(rf), in));
+			PT_CHECK(rs.contexts.empty() && script::variable(rs, 0x800C) == 4);
+			script::ScriptState none;
+			PT_CHECK(script::start(none, one(rf), {0, 0, 0}) && !script::step(none, commands, one(rf), {}));
+		}
 		// 796: the first slot of the species with the bit, not an egg, else 0xFF, at once.
 		const auto find = [&](std::uint16_t species, std::vector<std::uint16_t> party,
 							  std::optional<std::uint8_t> slots) {
@@ -3034,6 +3048,7 @@ void playersRom() {
 			every.towerBest = 0;
 			every.frontierMarks = 0;
 			every.sealCase.emplace();
+			every.ribbonCount = 0;
 			every.clockSeconds = 820584411;  // 2026-01-01 12:06:51, the harness's clock
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);

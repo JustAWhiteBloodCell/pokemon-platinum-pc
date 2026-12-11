@@ -116,6 +116,15 @@ Result<std::uint16_t> hasEventMemberAnswer(Machine &m) {
 	return 0;
 }
 
+// 559 (game-scripts.md, Command 559): how many different ribbons the party holds. The game's scan takes 2 frames a
+// member; the engine goes on at once.
+Result<std::uint16_t> ribbonCountAnswer(Machine &m) {
+	if (!m.input().ribbonCount) {
+		return fail("559 asks for the party, and no party is given here");
+	}
+	return std::uint16_t{*m.input().ribbonCount};
+}
+
 // 148 (game-scripts.md, Command 148): a seal (1-80) and a signed count N, both values. N below 0 takes N from the case
 // unless that would go below 0; else it gives N unless the seal's held count, the case's and the capsules' together,
 // would pass kMostSeals. Nothing is told to the script; goes on at once.
@@ -908,6 +917,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::HasEventMember, given(Command::HasEventMember, hasEventMemberAnswer));
 	c.set(Command::FindEventMember, onFindEventMember);
 	c.set(Command::GiveSeals, onGiveSeals);
+	c.set(Command::RibbonCount, given(Command::RibbonCount, ribbonCountAnswer));
 	c.set(Command::HasBadge, given(Command::HasBadge, hasBadgeAnswer));
 	c.set(Command::GiveBadge, onGiveBadge);
 	c.set(Command::BadgeCount, given(Command::BadgeCount, badgeCountAnswer));

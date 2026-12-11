@@ -31,6 +31,7 @@ enum class Command : std::uint16_t {
 	ShowMessageBy = 45,
 	GiveSeals = 148,
 	GiveDexGenders = 556,
+	RibbonCount = 559,
 	DrawPicks = 756,
 	WifiApp = 758,
 	AddRecord780 = 780,
