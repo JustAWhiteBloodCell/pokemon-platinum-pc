@@ -55,6 +55,32 @@ of three widths, and 826 alone and with 827. In play `FieldMenus` draws it while
 (`field_menu_test`, 0 pixels differ over Route 201). Not run: a list whose first cursor is past its 8 rows (the game
 then showed the top rows and no cursor), 70's help texts (no script in the ROM gives one), options with buffers.
 
+## The swirl
+
+Command 800 ([game-scripts.md](../re/game-scripts.md), Commands 169, 170, 800 and 738), at Spear Pillar (zone 221's
+script 1, file 237), shows a vortex on the top screen and ends by itself. `apps::swirlAt` gives what it shows a number
+of frames after 800, and `apps::SwirlDrawing` draws it. Frames count from 800's:
+
+- `demo/title/titledemo.narc` member 0x10 is the model, posed by its joint animation (member 0x12) and texture move
+  (member 0x11). The first picture is at frame 11 with the animations' frame 1; a picture every 2 frames after it
+  moves them on a frame.
+- The camera looks down from (0, 160, 0.234) at the model's origin, aspect 0x1555. Its perspective angle starts at
+  4004 (65536ths of a turn) and falls each 2 frames by a speed / 256. The speed starts at 0x3C00 and falls by 0x80 a
+  step to 0x1000. The angle stops at 84, at the fade out's end. The half field of view's sine and cosine are the
+  game's table at the angle's 16ths.
+- The screen fades in from black over 16 steps from frame 11, and out to black over 20 steps from 218, 2 frames a step
+  (`fadeLevel`). Sound 0x5D3 starts at 76, and the script goes on at 266.
+
+`confirmed` by `tools/harness/menu_swirl.py` (8 checks: the archive and model read, the 126 pictures' frames, the
+camera block each picture, the master brightness, the sound and the cry). The explainer named the routines; the
+camera's angle is a zoom, not the roll the explainer first read. `swirl_screen_test` checks the timeline against the
+logged values. The game's far plane, 300, clips the funnel's tail in the engine's units, so the drawing uses one ten
+times as far.
+
+Beside the game's pictures (`menu_swirl.py ROM DIR`, `PT_SWIRL_PICTURES`), the shape, size, zoom and the highlights'
+turn match. Not yet: the dark disk's edge, a soft gradient in the game and hard in the engine, and the vortex smaller
+in the engine early on (O167). Play does not show it yet: it closes 800 at once (O153).
+
 ## Field menu
 
 X opens it in the field (`apps::fieldMenuPicture`, `apps::FieldMenus::step`). Its words are bank 367's entries: 0
