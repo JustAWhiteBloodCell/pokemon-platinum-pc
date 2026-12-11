@@ -173,28 +173,30 @@ Result<Flow> onEndCalled(Machine &m) {
 	return Flow::Continue;
 }
 
-// 439 (game-scripts.md, Command 439): a variable and n (a value); goes on at the next step.
-Result<Flow> onRandomBelow(Machine &m) {
-	auto out = m.u16();
-	if (!out) {
-		return std::unexpected(out.error());
-	}
-	auto n = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
-	if (!n) {
-		return std::unexpected(n.error());
-	}
-	if (*n == 0) {
-		return fail("439: a random number below 0");
-	}
-	auto drawn = fieldDraw(m, "439");
-	if (!drawn) {
-		return std::unexpected(drawn.error());
-	}
-	if (auto set = setVariable(m.state(), *out, static_cast<std::uint16_t>(*drawn % *n)); !set) {
-		return std::unexpected(set.error());
-	}
-	m.context().until = Until::Frames;
-	return Flow::Yield;
+// 439 and 440 (game-scripts.md, Commands 439 and 440): a variable and n (a value); goes on at the next step.
+Commands::Meaning randomBelow(Command command) {
+	return [command](Machine &m) -> Result<Flow> {
+		auto out = m.u16();
+		if (!out) {
+			return std::unexpected(out.error());
+		}
+		auto n = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!n) {
+			return std::unexpected(n.error());
+		}
+		if (*n == 0) {
+			return fail(std::format("{}: a random number below 0", command));
+		}
+		auto drawn = fieldDraw(m, std::format("{}", command));
+		if (!drawn) {
+			return std::unexpected(drawn.error());
+		}
+		if (auto set = setVariable(m.state(), *out, static_cast<std::uint16_t>(*drawn % *n)); !set) {
+			return std::unexpected(set.error());
+		}
+		m.context().until = Until::Frames;
+		return Flow::Yield;
+	};
 }
 
 // 658 (game-scripts.md, Command 658): a chance P (a byte), then a variable; one field draw r % 101 gives 1 when r <= P,
@@ -453,7 +455,8 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::GetStartedIndex, onGetStartedIndex);
 	c.set(Command::CallScript, onCallScript);
 	c.set(Command::EndCalled, onEndCalled);
-	c.set(Command::RandomBelow, onRandomBelow);
+	c.set(Command::RandomBelow, randomBelow(Command::RandomBelow));
+	c.set(Command::RandomBelowToo, randomBelow(Command::RandomBelowToo));
 	c.set(Command::PercentRoll, onPercentRoll);
 	c.set(Command::FieldNibble, onFieldNibble);
 	c.set(Command::AtTarget, onAtTarget);

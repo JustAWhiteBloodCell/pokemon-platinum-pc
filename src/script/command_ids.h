@@ -230,6 +230,7 @@ enum class Command : std::uint16_t {
 	CountFitBut = 411,
 	TimeOfDay = 438,
 	RandomBelow = 439,
+	RandomBelowToo = 440,
 	Friendship = 441,
 	Condition = 641,
 	PlayerFacing = 445,

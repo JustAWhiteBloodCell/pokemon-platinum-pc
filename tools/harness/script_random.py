@@ -1,12 +1,13 @@
-"""Commands 439, a random number below N into a variable, and 45, a message by a value (game-scripts.md, Commands 439
-and 45), from the house state of script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to
+"""Commands 439 and 440, a random number below N into a variable, and 45, a message by a value (game-scripts.md,
+Commands 439 and 45, Command 440), from the house state of script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to
 the case's commands and a cry of 0x8004. Checked, each from a fresh load:
 - 439 0x8004 n with the field generator (0x021BFB14) pinned to S as 439 starts: the generator ends at S advanced once
   and the cry's argument is its high half % n, for n 10, 7, 1 and n 10 through a variable; the cry comes one frame
   after 439's;
+- 440 the same: n 10, 7, 100 and 0xFFFF, and 100 through a variable;
 - 45 0x8004 with 0x8004 at 0x0105 asks the text routine (0x021DD444) for message 5, as 44 5 does, and the top
   screen 120 frames on is the same as 44 5's.
-About 2 min. usage: run.sh script_random.py ROM
+About 3 min. usage: run.sh script_random.py ROM
 """
 import hashlib
 import sys
@@ -32,7 +33,7 @@ def ran(nds: Nds, patch: bytes, command: int, press=False) -> tuple:
 
     def started(addr, size):
         log.append(("cmd", frame[0]))
-        if command == 439:
+        if command in (439, 440):
             nds.pin_rng(SEED)
 
     def cried(addr, size):
@@ -99,6 +100,11 @@ def main() -> int:
         check(f"439 n {n}", got[0] == (after >> 16) % n and got[1] == after and got[3] == 1, got)
     got = ran(nds, words(40, 0x8005, 10) + words(439, 0x8004, 0x8005), 439)
     check("439 n through a variable", got[0] == (after >> 16) % 10 and got[1] == after and got[3] == 1, got)
+    for n in (10, 7, 100, 0xFFFF):
+        got = ran(nds, words(440, 0x8004, n), 440)
+        check(f"440 n {n}", got[0] == (after >> 16) % n and got[1] == after and got[3] == 1, got)
+    got = ran(nds, words(40, 0x8005, 100) + words(440, 0x8004, 0x8005), 440)
+    check("440 n through a variable", got[0] == (after >> 16) % 100 and got[1] == after and got[3] == 1, got)
     by44 = shown(nds, words(44, 5))
     by45 = shown(nds, words(40, 0x8004, 0x0105) + words(45, 0x8004))
     check("45 0x0105 as 44 5", by45 == by44 and by44[0][-1:] == [5], (by44, by45))
