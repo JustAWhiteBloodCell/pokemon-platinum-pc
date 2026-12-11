@@ -452,6 +452,44 @@ Result<Flow> onSetMapBlockBits(Machine &m) {
 	return Flow::Continue;
 }
 
+// 525 (game-scripts.md, Command 525): a mode byte and a variable. Modes 0 and 4 start effect 0 or 4 and give 0; 1
+// and 6 give 1 and end it once its frames are past, else 0. The script goes on at the next step. The ROM uses no
+// other mode, and they are refused (2, 3, 5, 7-9 start or free effects not run here; above 9 the game halts).
+Result<Flow> onScreenEffect(Machine &m) {
+	enum Mode : std::uint8_t { StartZero = 0, PollZero = 1, StartFour = 4, PollFour = 6 };
+	auto mode = m.u8();
+	auto out = mode ? m.u16() : std::unexpected(mode.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto &effect = m.state().screenEffect;
+	std::uint16_t result = 0;
+	switch (*mode) {
+	case StartZero:
+	case StartFour:
+		effect = ScreenEffect{*mode, 0};
+		break;
+	case PollZero:
+	case PollFour: {
+		const std::uint8_t kind = *mode == PollZero ? StartZero : StartFour;
+		const std::uint16_t frames = kind == StartZero ? kEffectZeroFrames : kEffectFourFrames;
+		if (effect && effect->kind == kind && effect->elapsed >= frames) {
+			effect.reset();
+			result = 1;
+		}
+		break;
+	}
+	default:
+		return fail(std::format("525: mode {} is not used by the ROM and not run here", *mode));
+	}
+	if (auto set = setVariable(m.state(), *out, result); !set) {
+		return std::unexpected(set.error());
+	}
+	m.context().until = Until::Frames;
+	m.context().wait = 0;
+	return Flow::Yield;
+}
+
 // 526 (game-scripts.md, Commands 526 and 528): no operands. A map block of another kind becomes the tram's, at stop
 // kStartingTramStop; the tram's own block is kept.
 Result<Flow> onSetUpTram(Machine &m) {
@@ -761,6 +799,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::RideLift, onRideLift);
 	c.set(Command::ClearMapBlock, onZeroMapBlock);
 	c.set(Command::SetMapBlockBits, onSetMapBlockBits);
+	c.set(Command::ScreenEffect, onScreenEffect);
 	c.set(Command::SetUpTram, onSetUpTram);
 	c.set(Command::TramAt, onTramAt);
 	c.set(Command::RideTram, onRideTram);

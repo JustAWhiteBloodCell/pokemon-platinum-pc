@@ -264,6 +264,14 @@ struct FloorBox {
 	bool operator==(const FloorBox &) const = default;
 };
 
+// An effect of overlay 6 that 525 started (game-scripts.md, Command 525): effect 0 or 4, and the frames since.
+struct ScreenEffect {
+	std::uint8_t kind = 0;
+	std::uint16_t elapsed = 0;
+	bool operator==(const ScreenEffect &) const = default;
+};
+inline constexpr std::uint16_t kEffectZeroFrames = 423, kEffectFourFrames = 102;
+
 struct EscapePoint {
 	std::uint16_t zone = 0, x = 0, z = 0;
 	bool operator==(const EscapePoint &) const = default;
@@ -1039,6 +1047,9 @@ struct ScriptState {
 	// Data word 0 of save section 10's map block when 371 gave it kind 3: 24 bits from a table of the ROM (game-scripts.md,
 	// Command 371). What reads them is not known (O160).
 	std::optional<std::uint32_t> mapBlockBits;
+	// Started by 525, for whoever draws the field to show (play shows none, O161); 525's polls end it once its frames
+	// are past.
+	std::optional<ScreenEffect> screenEffect;
 	// The money box (game-scripts.md, Commands 114, 115 and 116), from 114 until 115, for whoever draws it: its
 	// tile, and how many times 116 asked for the amount again, so the drawing reads the money only then.
 	struct MoneyBox {

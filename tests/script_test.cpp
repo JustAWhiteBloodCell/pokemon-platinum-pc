@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, ballCapsules = 169, townMapView = 170, overlay121 = 800, cardPick = 738, mysteryGift = 574, setReturnPoint = 283, floorBox = 285, orbsBack = 797, showMenuInColumns = 72, showTalkerMessage = 524, setMapBlockBits = 371, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, startRoamer = 540, stopSound = 74, plantBerry = 387, showMessageAtOnce = 43, atTarget = 651, clearFlag614 = 614, treePose = 388, ballCapsules = 169, townMapView = 170, overlay121 = 800, cardPick = 738, mysteryGift = 574, setReturnPoint = 283, floorBox = 285, orbsBack = 797, showMenuInColumns = 72, showTalkerMessage = 524, setMapBlockBits = 371, screenEffect = 525, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -4265,6 +4265,49 @@ void bagTests() {
 			script::ScriptState t;
 			PT_CHECK(script::start(t, one(bad), {0, 0, 0}) && !script::step(t, commands, one(bad), x == 0 ? script::Input{} : in));
 		}
+	}
+	// 525 starts effect 4 and its poll gives 1 once kEffectFourFrames have passed, the loop polling at each step as file
+	// 237 does; effect 0's poll does not end effect 4; unused modes fail (tools/harness/script_screen_effect.py).
+	{
+		Builder eb(1);
+		eb.entry(0);
+		eb.op(screenEffect).u8(4).u16(0x4080);
+		eb.label("poll");
+		eb.op(screenEffect).u8(6).u16(0x4080).op(compareNumber).u16(0x4080).u16(0).op(cmd::jumpIf).u8(1).to("poll");
+		eb.op(cmd::end);
+		const Blob effectFile = eb.done();
+		script::ScriptState es;
+		PT_CHECK(script::start(es, one(effectFile), {0, 0, 0}));
+		int frames = 0;
+		while (!es.contexts.empty() && frames < 200 && script::step(es, commands, one(effectFile), {})) {
+			++frames;
+			if (frames == 50) {
+				PT_CHECK(es.screenEffect && es.screenEffect->kind == 4 && script::load(script::save(es)) == es);
+			}
+		}
+		PT_CHECK(es.contexts.empty() && !es.screenEffect && script::variable(es, 0x4080) == 1);
+		PT_CHECK(frames >= script::kEffectFourFrames && frames <= script::kEffectFourFrames + 2);
+		for (const std::uint8_t mode : {std::uint8_t{2}, std::uint8_t{7}, std::uint8_t{10}}) {
+			Builder bad(1);
+			bad.entry(0);
+			bad.op(screenEffect).u8(mode).u16(0x4080).op(cmd::end);
+			const Blob badFile = bad.done();
+			script::ScriptState bs;
+			PT_CHECK(script::start(bs, one(badFile), {0, 0, 0}) && !script::step(bs, commands, one(badFile), {}));
+		}
+		Builder wrong(1);
+		wrong.entry(0);
+		wrong.op(screenEffect).u8(4).u16(0x4080).op(screenEffect).u8(1).u16(0x4080).op(cmd::end);
+		const Blob wrongFile = wrong.done();
+		script::ScriptState ws;
+		PT_CHECK(script::start(ws, one(wrongFile), {0, 0, 0}));
+		for (int i = 0; i < 200 && !ws.contexts.empty(); ++i) {
+			PT_CHECK(script::step(ws, commands, one(wrongFile), {}));
+			if (ws.screenEffect) {
+				ws.screenEffect->elapsed = 1000;
+			}
+		}
+		PT_CHECK(ws.screenEffect && script::variable(ws, 0x4080) == 0);
 	}
 	// 371 empties the map block and keeps the ROM's bits as its kind 3; 369 then clears them; with no bits given it
 	// fails (tools/harness/script_hearthome_lift.py).

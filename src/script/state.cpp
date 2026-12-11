@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 124;
+constexpr std::uint32_t kVersion = 125;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -552,6 +552,9 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.liftUp ? 1 : 0, 1);
 	put(out, s.mapBlockBits ? 1 : 0, 1);
 	put(out, s.mapBlockBits.value_or(0), 4);
+	put(out, s.screenEffect ? 1 : 0, 1);
+	put(out, s.screenEffect ? s.screenEffect->kind : 0, 1);
+	put(out, s.screenEffect ? s.screenEffect->elapsed : 0, 2);
 	const ScriptState::MoneyBox box = s.moneyBox.value_or(ScriptState::MoneyBox{});
 	put(out, s.moneyBox ? 1 : 0, 1);
 	put(out, box.x, 1);
@@ -1401,6 +1404,14 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (hasBits == 1) {
 		s.mapBlockBits = static_cast<std::uint32_t>(bits);
+	}
+	const auto effectOn = r.get(1), effectKind = r.get(1), effectElapsed = r.get(2);
+	if (effectOn > 1 || (effectOn == 0 && (effectKind != 0 || effectElapsed != 0)) ||
+		(effectOn == 1 && effectKind != 0 && effectKind != 4)) {
+		return fail("the script state has a bad screen effect");
+	}
+	if (effectOn == 1) {
+		s.screenEffect = ScreenEffect{static_cast<std::uint8_t>(effectKind), static_cast<std::uint16_t>(effectElapsed)};
 	}
 	const auto boxOpen = r.get(1), boxX = r.get(1), boxY = r.get(1), redraws = r.get(1);
 	if (boxOpen > 1) {

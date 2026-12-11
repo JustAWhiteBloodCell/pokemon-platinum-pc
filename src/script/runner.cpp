@@ -528,6 +528,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	if (state.timedRun && *state.timedRun != std::numeric_limits<std::uint32_t>::max()) {
 		++*state.timedRun;
 	}
+	if (state.screenEffect && state.screenEffect->elapsed < std::numeric_limits<std::uint16_t>::max()) {
+		++state.screenEffect->elapsed;
+	}
 	for (Door &d : state.doors) {
 		if (d.animation != kDoorStill && d.elapsed < kDoorFrames) {
 			++d.elapsed;
