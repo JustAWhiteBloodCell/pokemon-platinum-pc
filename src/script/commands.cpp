@@ -309,6 +309,25 @@ Result<std::uint16_t> hourAnswer(Machine &m) {
 	return std::uint16_t{*m.input().hour};
 }
 
+// 758 (game-scripts.md, Command 758): values A and B, then a variable; with no Nintendo Wi-Fi Connection settings
+// saved, which play never has, the variable gets 0, no app opens, and the script goes on at the next step (O173).
+Result<Flow> onWifiApp(Machine &m) {
+	for (int operand = 0; operand < 2; ++operand) {
+		if (auto v = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); }); !v) {
+			return std::unexpected(v.error());
+		}
+	}
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (auto set = setVariable(m.state(), *out, 0); !set) {
+		return std::unexpected(set.error());
+	}
+	m.context().until = Until::Frames;
+	return Flow::Yield;
+}
+
 // 803 (game-scripts.md, Command 803): 1 when two minutes have passed since the field system's stamp (+ 0xC4), which
 // is 0 as found and which no command is known to write (O171).
 Result<std::uint16_t> clockPassedAnswer(Machine &m) {
@@ -476,6 +495,7 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::Weekday, given(Command::Weekday, weekdayAnswer));
 	c.set(Command::Hour, given(Command::Hour, hourAnswer));
 	c.set(Command::ClockPassed, given(Command::ClockPassed, clockPassedAnswer));
+	c.set(Command::WifiApp, onWifiApp);
 	c.set(Command::CheckHeaps, onCheckHeaps);
 	c.set(Command::ReadCompanion, readFlag(kCompanionFlag));
 	c.set(Command::SetCompanion, raiseFlag(kCompanionFlag));

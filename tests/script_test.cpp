@@ -4486,6 +4486,18 @@ void bagTests() {
 			given.fieldSeed = seed;
 			PT_CHECK(script::start(e, one(bad), {0, 0, 0}) && !script::step(e, commands, one(bad), given));
 		}
+		// 758 with no Wi-Fi settings gives 0 and goes on at the next step (tools/harness/script_wifi_app.py).
+		{
+			Builder b(1);
+			b.entry(0);
+			b.op(wifiApp).u16(0x8005).u16(0x8004).u16(0x800C).op(cmd::end);
+			const Blob file758 = b.done();
+			script::ScriptState e;
+			PT_CHECK(script::start(e, one(file758), {0, 0, 0}) && script::setVariable(e, 0x800C, 7));
+			PT_CHECK(script::step(e, commands, one(file758), {}) && !e.contexts.empty());
+			PT_CHECK(script::variable(e, 0x800C) == 0);
+			PT_CHECK(script::step(e, commands, one(file758), {}) && e.contexts.empty());
+		}
 		// 440 as 439 (tools/harness/script_random.py): one draw, high half % n, at the next frame.
 		{
 			Builder b(1);
