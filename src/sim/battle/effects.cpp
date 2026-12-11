@@ -1417,6 +1417,90 @@ Result<void> playMultiHit(Context &c) {
 	return {};
 }
 
+// A party member that strikes with Beat Up: its place in the party, species and level.
+struct Striker {
+	std::uint8_t place = 0;
+	std::uint16_t species = 0;
+	std::uint8_t level = 0;
+};
+
+// Beat Up's strikers in party order (battle-moves.md, Beat Up): the user at its own place, status or not, and
+// each other member standing with no status.
+std::vector<Striker> beatUpStrikers(const BattleState &s, std::uint8_t who) {
+	const Battler &self = s.battlers[who];
+	const bool mine = who % kSides == 0;
+	std::vector<Striker> out{{.place = mine ? s.playerMember : s.enemyMember, .species = self.species,
+	                          .level = self.level}};
+	const std::size_t count = mine ? s.playerReserves : s.kind == Kind::Trainer ? s.reserves : 0;
+	for (std::size_t i = 0; i < count; ++i) {
+		const Battler &b = mine ? s.playerBench[i] : s.reserve[i];
+		if (b.hp > 0 && b.status == 0) {
+			out.push_back({.place = mine ? s.playerBenchMember[i] : s.reserveMember[i], .species = b.species,
+			               .level = b.level});
+		}
+	}
+	std::ranges::sort(out, {}, &Striker::place);
+	return out;
+}
+
+// Beat Up (battle-moves.md, Beat Up): a strike for each striker, each with a critical and a random factor's
+// draw, the accuracy draw at the first. A strike's damage is the striker's base Attack and level against the
+// target's base Defence, doubled on a critical hit, then times the random factor, at least 1: no stages, type
+// chart, STAB, items or abilities. A pass after each strike while the target stands, and one at the end.
+Result<void> playBeatUp(Context &c) {
+	BattleState &s = c.state;
+	if (s.count == kDoubleCount) {
+		return fail("battle: Beat Up in a double battle is not measured");
+	}
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	if (foe.species >= c.data.species.size() || c.data.species[foe.species].baseStats[kBaseDefence] == 0) {
+		return fail("battle: Beat Up at a species with no base Defence");
+	}
+	const std::uint32_t defence = c.data.species[foe.species].baseStats[kBaseDefence];
+	Action a = actionOf(c, target);
+	const auto strikers = beatUpStrikers(s, c.who);
+	for (std::size_t i = 0; i < strikers.size() && foe.hp > 0; ++i) {
+		const Striker &by = strikers[i];
+		if (by.species >= c.data.species.size()) {
+			return fail("battle: a Beat Up striker of an unknown species");
+		}
+		auto drawn = s.criticals ? criticalHit(s, c.who, target, c.move) : Result<bool>(false);
+		if (!drawn) {
+			return std::unexpected(drawn.error());
+		}
+		const std::uint8_t random = randomFactor(s);
+		if (i == 0) {
+			auto hit = aimHits(c, target, c.move);
+			if (!hit) {
+				return std::unexpected(hit.error());
+			}
+			a.hit = *hit;
+			if (!a.hit) {
+				break;
+			}
+		}
+		const std::uint32_t attack = c.data.species[by.species].baseStats[kBaseAttack];
+		const std::uint32_t levelTerm = kLevelScale * by.level / kLevelShare + kLevelBase;
+		std::uint32_t amount = attack * kBeatUpPower * levelTerm / defence / kBeatUpShare + kBeatUpLeast;
+		amount *= *drawn ? static_cast<std::uint32_t>(kCriticalFactor) : 1u;
+		amount = std::max<std::uint32_t>(amount * random / kRandomTop, 1);
+		const std::uint16_t dealt = taken(c, target, amount);
+		strike(c, target, dealt);
+		a.damage = static_cast<std::uint16_t>(a.damage + dealt);
+		a.critical = a.critical || *drawn;
+		a.strikes += 1;
+		if (foe.hp > 0) {
+			pass(s);
+		} else if (auto r = fainted(c, target); !r) {
+			return r;
+		}
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Each fixed-damage effect's amount at `target` (battle.md, Fixed damage; battle-moves.md, Endeavor); 0: the
 // move fails.
 using FixedAmount = std::uint16_t (*)(const Context &, std::uint8_t target);
@@ -2987,6 +3071,7 @@ const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = tr
 const Family kChatterFamily{.handler = playChatter, .chosen = true, .aimed = true};
 const Family kUproarFamily{.handler = playUproar, .randomFoe = true, .aimed = true};
 const Family kMultiHitFamily{.handler = playMultiHit, .chosen = true, .aimed = true};
+const Family kBeatUpFamily{.handler = playBeatUp, .chosen = true, .aimed = true};
 const Family kFixedFamily{.handler = playFixed, .chosen = true, .aimed = true};
 const Family kStatusFamily{.handler = playStatus, .chosen = true, .aimed = true};
 const Family kStatFamily{.handler = playStat, .chosen = true, .bothFoes = true, .user = true, .aimed = true};
@@ -3050,7 +3135,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 152> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 153> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3085,6 +3170,7 @@ const std::array<std::pair<Effect, const Family *>, 152> kFamilies{{
 	{Effect::LowerSpDefenceChance, &kDamageFamily},
 	{Effect::LowerAccuracyChance, &kDamageFamily},
 	{Effect::MultiHit, &kMultiHitFamily},
+	{Effect::BeatUp, &kBeatUpFamily},  // battle-moves.md, Beat Up
 	{Effect::DoubleHit, &kMultiHitFamily},
 	{Effect::LevelDamage, &kFixedFamily},
 	{Effect::SonicBoom, &kFixedFamily},

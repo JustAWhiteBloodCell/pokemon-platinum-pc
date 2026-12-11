@@ -176,6 +176,26 @@ void turns() {
 	PT_CHECK(bounce.battlers[1].hp == foeHp && airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
 	PT_CHECK(step(bounce, {}, d).has_value());
 	PT_CHECK(!airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
+	// Beat Up (battle-moves.md, Beat Up): a strike for the user and for each member behind it standing
+	// with no status; a member with a status strikes only as the user.
+	Data beatData = d;
+	beatData.species[1].baseStats = {50, 60, 40, 50, 50, 50};
+	BattleState beat = wild(3);
+	beat.battlers[0].species = beat.battlers[1].species = 1;
+	beat.battlers[0].moves = {251, 0, 0, 0};
+	beat.battlers[0].pp = {10, 0, 0, 0};
+	beat.battlers[1].hp = beat.battlers[1].maxHp = 200;
+	beat.playerParty = 3;
+	beat.playerReserves = 2;
+	beat.playerBench = {beat.battlers[0], beat.battlers[0]};
+	beat.playerBench[1].status = kPoisoned;
+	beat.playerBenchMember = {1, 2};
+	const auto beaten = step(beat, {}, beatData);
+	PT_CHECK(beaten.has_value());
+	if (beaten) {
+		const auto by = std::ranges::find(beaten->actions, std::uint8_t{0}, &Action::battler);
+		PT_CHECK(by != beaten->actions.end() && (!by->hit || by->strikes == 2));
+	}
 	// Toxic Spikes (battle-moves.md, Toxic Spikes): a layer on the foe's side each use, failing at two; the
 	// trainer's next comes in badly poisoned at two layers, with one draw.
 	BattleState spiky = wild(3);

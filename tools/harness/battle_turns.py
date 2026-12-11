@@ -235,6 +235,20 @@ CASES.update({
 	   for flags in (0x01, 0x03) for i, (name, mine) in enumerate((("bench", ((390, (33,)),)), ("alone", ())))
 	   for k in range(4)},
 })
+# Beat Up (251, effect 154): the player's against the wild Starly at 200 HP, alone and with a Chimchar and a
+# Piplup behind; the trainer's beside Tackle with a Chimchar and a Turtwig behind, under flags 0x01 and 0x03.
+BEAT_UP = 251
+CASES.update({
+	**{f"beatup-{name}{k}": Case(WILD, (0x70000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                             {**LONG, **player_move(BEAT_UP, 10)}, mine=mine)
+	   for i, (name, mine) in enumerate((("alone", ()), ("party", ((390, (33,)), (393, (33,))))))
+	   for k in range(6)},
+	**{f"beatup-ai{flags}-{k}": Case(TRAINER, (0x70800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                                 None, 6,
+	                                 {**LONG, (1, 0x0C): u16(33) + u16(BEAT_UP), (1, 0x2C): bytes([30, 10])},
+	                                 switch="enemy", reserves=((390, (33,)), (387, (33,))), flags=flags)
+	   for flags in (0x01, 0x03) for k in range(6)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

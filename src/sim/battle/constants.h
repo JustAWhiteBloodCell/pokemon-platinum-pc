@@ -91,6 +91,7 @@ enum class Effect : std::uint16_t {
 	SunnyDay = 137,     // sun for five turn ends: Fire hits harder and Water ones softer
 	RainDance = 136,    // rain for five turn ends: Water hits harder and Fire ones softer
 	Hail = 164,         // hail for five turn ends: a sixteenth of the maximum HP lost at each but by Ice
+	BeatUp = 154,       // a strike for the user and each other member standing with no status
 	ToxicSpikes = 249,  // poison layers on the foes' side, at most two: a newcomer there is poisoned
 	StealthRock = 266,  // rocks on the foes' side: each battler coming in there loses HP by its Rock weakness
 	FuryCutter = 119,  // power doubled for each hit in a row before it, up to 16 times
@@ -460,6 +461,10 @@ inline constexpr std::uint32_t kDoubleHitStrikes = 2;  // battle-moves.md, Doubl
 // a boost of half again (same type, a pinch ability); a burn's half; a spread move's 3/4; a critical hit's double;
 // paralysis's quarter of the speed (battle.md, Paralysis); a pinch at a third of the HP.
 inline constexpr std::uint32_t kLevelScale = 2, kLevelShare = 5, kLevelBase = 2, kFormulaDivisor = 50, kFormulaBase = 2;
+// Beat Up's strike (battle-moves.md, Beat Up): base Attack times kBeatUpPower times the level term, over the
+// target's base Defence, over kBeatUpShare, plus kBeatUpLeast.
+inline constexpr std::uint32_t kBeatUpPower = 10, kBeatUpShare = kFormulaDivisor, kBeatUpLeast = kFormulaBase;
+inline constexpr std::size_t kBaseAttack = 1, kBaseDefence = 2;  // species.md, Personal records: base stats
 inline constexpr std::uint64_t kBoostTenths = 15;
 inline constexpr std::uint64_t kBurnShare = 2, kSpreadTop = 3, kSpreadShare = 4, kCriticalFactor = 2;
 inline constexpr std::uint32_t kParalysedSpeedShare = 4, kPinchShare = 3;

@@ -23,8 +23,8 @@ only refused move of:
 | Assurance 372 (played since) | 231 | 18 | 17 | 7 |
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
-With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance and
-Toxic Spikes played, 646 of 921 trainers use no refused move.
+With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance,
+Toxic Spikes and Beat Up played, 658 of 921 trainers use no refused move.
 
 ## Recoil
 
@@ -1835,6 +1835,21 @@ the first (rocks-mine): 12 cases, 48 of 48 turns the same. With the player's mem
 
 **Not measured:** the shares other than the neutral one; a faint from the rocks; a single battle's switches
 onto rocks (refused); Magic Guard; Rapid Spin and Defog.
+
+## Beat Up
+
+**Effect 154** (Beat Up 251) strikes once for the user and once for each other party member standing with no status,
+in party order (the order is the explainer's reading, `likely`: the records' strikers are too alike to tell it). Each
+strike makes a critical draw and a random factor's draw, and the first an accuracy draw after them; a miss there ends
+the move. A strike's damage is the striker's species' base Attack × 10 × (its level × 2 / 5 + 2), over the target's
+species' base Defence, over 50, plus 2; doubled on a critical hit, then times the random factor over 100, at least 1.
+No stages, type chart, STAB, items or abilities count. A pass follows each strike while the target stands, and one
+ends the move, as a multi-hit move's. The trainer's AI estimates it as a plain hit of power 10 with the user's own
+stats and scores it under flags 0, 1, 5 and 7 as other damaging moves. A double battle is refused. `confirmed`:
+`battle_turns.py`'s beatup cases, the player's Beat Up against the wild Starly at 200 HP, alone and with a Chimchar
+and a Piplup behind, and the trainer's beside Tackle with a Chimchar and a Turtwig behind under flags 0x01 and 0x03:
+24 cases, 138 of 138 turns the same. With the user striking alone, 74 of 86; with an accuracy draw at every strike, 74
+of 86.
 
 ## Toxic Spikes
 
