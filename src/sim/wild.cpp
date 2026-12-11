@@ -907,16 +907,13 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			if (!fighter) {
 				return std::unexpected(fighter.error());
 			}
-			if (b.reserves > 1 && fighter->level != b.battlers[0].level) {
-				return fail("wild: a trainer's choice of its next Pokémon after the player's rose a level is not "
-				            "measured (O44)");
-			}
+			// The trainer's pick reads the fighter as it rose (battle.md, The trainer's next Pokémon).
+			fighter->stages = b.battlers[0].stages;
+			b.battlers[0] = *fighter;
 			auto member = battle::sendInNext(b, world.battle);
 			if (!member) {
 				return std::unexpected(member.error());
 			}
-			fighter->stages = b.battlers[0].stages;
-			b.battlers[0] = *fighter;
 			next.enemyMember = *member;
 			markDex(next.dexSeen, b.battlers[1].species);
 			next.participants = static_cast<std::uint8_t>(1u << next.fighting);

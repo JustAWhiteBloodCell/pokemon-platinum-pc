@@ -385,6 +385,45 @@ void gamesNextMembers() {
 	}
 	PT_CHECK(same == std::size(cases));
 	std::printf("battle_ai_test: the trainer's next Pokémon: %zu of %zu as the game picked\n", same, std::size(cases));
+	// battle_turns.py's pick-level cases: the Turtwig rose from level 5 (Defence and Special Defence 11)
+	// on the first faint, and the game's pick between Rattata with Tackle and Squirtle with Swift is the
+	// one its new stats give; its old stats give the other (battle.md, The trainer's next Pokémon).
+	struct Risen {
+		std::uint8_t level;
+		std::uint16_t attack, spAttack, risenDefences, sent, other;
+	};
+	constexpr std::uint16_t kRattata = 19, kSquirtle = 7, kTackle = 33, kSwift = 129, kOldDefences = 11;
+	const Risen risen[] = {{5, 14, 10, 13, kRattata, kSquirtle}, {5, 16, 11, 13, kSquirtle, kRattata},
+	                       {8, 16, 11, 14, kRattata, kSquirtle}, {8, 19, 12, 14, kSquirtle, kRattata}};
+	std::size_t risenSame = 0;
+	for (const Risen &c : risen) {
+		std::vector<Battler> party(2);
+		party[0].species = kRattata;
+		party[0].moves = {kTackle, 0, 0, 0};
+		party[1].species = kSquirtle;
+		party[1].moves = {kSwift, 0, 0, 0};
+		for (Battler &b : party) {
+			b.types = d->species[b.species].types;
+			b.hp = b.maxHp = 19;
+		}
+		Battler fainted;
+		fainted.types = {10, 10};
+		fainted.level = c.level;
+		fainted.attack = c.attack;
+		fainted.spAttack = c.spAttack;
+		Battler opponent;
+		opponent.types = {12, 12};
+		opponent.defence = opponent.spDefence = c.risenDefences;
+		Battler old = opponent;
+		old.defence = old.spDefence = kOldDefences;
+		auto pick = nextMember(party, fainted, opponent, *d);
+		auto before = nextMember(party, fainted, old, *d);
+		const bool ok = pick && before && party[*pick].species == c.sent && party[*before].species == c.other;
+		risenSame += ok;
+	}
+	PT_CHECK(risenSame == std::size(risen));
+	std::printf("battle_ai_test: after a level-up: %zu of %zu as the game picked\n", risenSame,
+	            std::size(risen));
 }
 
 }  // namespace

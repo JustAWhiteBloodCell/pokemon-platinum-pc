@@ -165,6 +165,13 @@ void gamesExperience() {
 		{turtwig(204, 6, speed1), foe(396, 3), Kind::Wild, true, 240, 7, {25, 16, 14, 9, 12, 14}, speed2, 23, 25, 0},
 		{turtwig(204, 6, speed1), foe(396, 5), Kind::Wild, true, 264, 7, {25, 16, 14, 9, 12, 14}, speed2, 23, 25, 0},
 		{turtwig(135, 5, {}), foe(390, 3), Kind::Trainer, true, 195, 6, {23, 14, 13, 9, 11, 13}, speed1, 21, 23, 0},
+		// The first of a trainer's two fainting, before the next comes in (battle.md, Experience).
+		{turtwig(135, 5, {}), foe(390, 8), Kind::Trainer, false, 246, 7, {25, 16, 14, 9, 12, 14},
+		 speed1, 21, 25, 0},
+		{turtwig(135, 5, {}), foe(390, 10), Kind::Trainer, false, 273, 7, {25, 16, 14, 9, 12, 14},
+		 speed1, 21, 25, 0},
+		{turtwig(135, 5, {}), foe(390, 12), Kind::Trainer, false, 301, 7, {25, 16, 14, 9, 12, 14},
+		 speed1, 21, 25, 0},
 	};
 	int same = 0;
 	for (const Case &c : cases) {

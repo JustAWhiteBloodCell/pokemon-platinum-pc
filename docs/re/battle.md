@@ -985,7 +985,14 @@ player's Turtwig of `wild-jit.dst` and `battle-jit.dst`, 3 of them the traded ca
 
 `battle::gain` plays this; `sim::wild` calls it when the player wins and gives the result in `Turn::gain`.
 `tests/battle_party_test.cpp` replays the 11 wins from the ROM's data (`PT_ROM`): **11 of 11 the same** experience, level,
-stats, HP, effort values and learnt move. Shared experience is in Switching. Not played (O44): a move learnt with four already
+stats, HP, effort values and learnt move.
+
+**At a faint mid-battle.** When the first of a trainer's two Pokémon faints, the experience is given at once, before
+the next comes in, as for a win (`confirmed`: 11 cases, the player's Tackle knocking out the trainer's first at 1 HP
+and levels 3, 5, 6, 8, 10 and 12, with the party entry's experience and effort values read after the turn; scratch copy
+of `battle_turns.py`, not kept): 40, 69, 82, 111, 138 and 166 gained, a rise to level 6 or 7 with the stats above.
+`battle_party_test` has the 8, 10 and 12 as three more rows: **14 of 14 the same**. `sim::wild` gives it there as at a
+win. Shared experience is in Switching. Not played (O44): a move learnt with four already
 known (the game asks which to forget; the engine keeps the four), evolution after the battle, items that change the
 experience, and the other-language bonus.
 
@@ -1060,6 +1067,14 @@ Six cases with three reserves are recorded as `tools/harness/battle_turns.py` re
 Squirtle (trainer-pick-damage0, 1), two where the type score picks Pidgey (Charmander, Rattata, Pidgey;
 trainer-pick-type0, 1), and two where it picks the first of two Pidgeys (trainer-pick-tie0, 1). `battle::nextMember`
 picks the same member in all six, and all six match turn by turn, with the switch-out test below.
+
+**After a level-up.** When the faint raised the player's Pokémon a level, the estimate reads its new Defence and
+Special Defence. `confirmed`: `battle_turns.py`'s pick-level cases, Rattata with Tackle then Squirtle with Swift
+behind a first at 1 HP whose level (5 or 8), Attack and Special Attack make the estimates pick one against the
+Turtwig's old 11 and the other against its new 13 (level 6) or 14 (level 7): 16 cases, all 16 as the new stats give,
+8 of each member. `battle_ai_test` checks `battle::nextMember` on the four settings with the ROM's data, 4 of 4. The
+turn replay does not level the fighter (the record has no experience), so these records are not replayed turn by
+turn. `sim::wild` gives the experience, then picks.
 
 ## Battle style
 
@@ -1139,8 +1154,8 @@ Wonder Guard's battles are not played. It refuses what is not measured: test c's
 with a forced enemy move, the opponent's Shadow Tag, Arena Trap, Wonder Guard, Levitate, Normalize or Magnet Pull
 against Steel, a reserve holding an item or with Wonder Guard, Levitate or Normalize, and the last move after the
 player's own switch, when a test would read it. After a faint, `battle::sendInNext` picks the next one with
-`battle::nextMember` from the reserves; `sim::wild` refuses a pick after the player's Pokémon rose a level (which
-battler the estimate then reads is not measured).
+`battle::nextMember` from the reserves, with the player's Pokémon as the experience left it (The trainer's next
+Pokémon).
 
 **Recorded cases.** `tools/harness/battle_turns.py` counts the chain's draws with the choice they come before. Three
 cases have a lead with Peck and one reserve (trainer-lead-peck0 to 2), and twelve a lead with Scratch and Leer and one
@@ -1290,9 +1305,8 @@ chance), 11 (Withdraw, Harden), each 29 to 47.
 ([trainers.md](trainers.md), Building a trainer's Pokémon) with the trainer's AI flags and the critical-hit draw off, as
 in the first trainer battle (O38). A turn with a held item the engine does not play (see battle-moves.md, Held items) on
 either side is refused. When a trainer's Pokémon faints and others are left, the experience is given (the fighter's
-battler takes a level-up, its stages kept) and the one `battle::nextMember` picks comes in (`battle::sendIn`, side 1;
-The trainer's next Pokémon). With two or more left, a pick after the player's Pokémon rose a level is refused: which
-battler the estimate then reads is not measured (O44).
+battler takes a level-up, its stages kept) and the one `battle::nextMember` picks against it comes in
+(`battle::sendIn`, side 1; The trainer's next Pokémon).
 
 **From the field.** `battle::begin` starts a battle as "The battle's start" says: the seed, then six draws (eight when
 the speeds are equal, Turn order).

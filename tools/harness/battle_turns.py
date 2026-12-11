@@ -346,6 +346,18 @@ CASES.update({
 	                              {**LONG, (1, HP): u16(100), (1, 0x0C): u16(275) + u16(33),
 	                               (1, 0x2C): bytes([20, 30])}, flags=flags)
 	   for name, flags, base in (("ai1-", 0x01, 0x68D00000), ("ai3-", 0x03, 0x68E00000)) for k in range(6)},
+	# The trainer's next Pokémon after the player's Turtwig rose a level on the first faint (battle.md, The
+	# trainer's next Pokémon): Rattata with Tackle, then Squirtle with Swift (129), and a first at 1 HP whose
+	# level, Attack and Special Attack make the damage estimates pick one against the Turtwig's old Defence and
+	# Special Defence (11) and the other against its new (13 at level 6, 14 at 7); the first has only Scratch,
+	# so no stage changes. battle_ai_test checks the picks; the turn replay does not level the fighter.
+	**{f"pick-level-{name}{k}": Case(TRAINER, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
+	                                 {(1, HP): u16(1), (1, LEVEL): bytes([level]), (1, 0x02): u16(attack),
+	                                  (1, 0x08): u16(special), (1, 0x0C): u16(10) + u16(0)},
+	                                 switch="enemy", reserves=((19, (33,)), (7, (129,))))
+	   for name, base, level, attack, special in (("a", 0x6AA00000, 5, 14, 10), ("b", 0x6AB00000, 5, 16, 11),
+	                                              ("c", 0x6AC00000, 8, 16, 11), ("d", 0x6AD00000, 8, 19, 12))
+	   for k in range(4)},
 	# Roost (355, effect 214): the player's, at 100 of 200 HP, Flying alone or Fire and Flying, against the wild
 	# Starly's Earthquake (89), which a Flying type takes nothing from, and Lick (122), a Ghost move a Normal type
 	# takes nothing from; the player moves first. The trainer's Roost at 100 of 200 HP beside Tackle, under flags

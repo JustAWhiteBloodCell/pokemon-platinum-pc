@@ -433,6 +433,17 @@ void trainers() {
 		seen = static_cast<std::uint8_t>(seen | 1u << three.enemyMember);
 	}
 	PT_CHECK(!three.battle && three.last == wild::Outcome::Won && seen == 7);
+	// The same with the player's Pokémon a point short of level 21: it rises at the first faint, and the
+	// battle goes on with the risen fighter out as the next is picked (battle.md, The trainer's next
+	// Pokémon).
+	wild::State rising = walker(1);
+	rising.party[0].experience = w.battle.growth[0][21] - 1;
+	PT_CHECK(wild::beginTrainer(rising, w, {.enemy1 = 2}));
+	for (int i = 0; i < 60 && rising.battle && rising.battle->reserves == 2; ++i) {
+		PT_CHECK(wild::choose(rising, w, {}));
+	}
+	PT_CHECK(rising.battle && rising.battle->reserves == 1 && rising.party[0].level == 21 &&
+	         rising.battle->battlers[0].level == 21);
 }
 
 // A trainer's Roar at the player in a single battle (battle-moves.md, Roar and Whirlwind): the battle holds
