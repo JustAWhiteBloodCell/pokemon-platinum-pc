@@ -42,6 +42,11 @@ constexpr std::uint16_t kHitSound = 1790, kNotVeryHitSound = 1789, kSuperHitSoun
 // When the ball breaks open after `shakes` shakes, from the throw's sound.
 constexpr std::array<std::uint32_t, 4> kBreakAt{285, 355, 425, 505};
 constexpr std::uint16_t kBattleBank = kBattleMessages;
+// The Great Marsh's commands in the battle bank (battle.md, The Great Marsh's battle), in the menu's order: BALL, BAIT,
+// MUD and RUN, which the menu's four places choose (`likely`: the words are the bank's, the places not measured).
+constexpr std::array<std::uint16_t, 4> kMarshWords{931, 932, 933, 936};
+using MarshKind = sim::wild::Choice::Kind;
+constexpr std::array<MarshKind, 4> kMarshChoices{MarshKind::Ball, MarshKind::Bait, MarshKind::Mud, MarshKind::Run};
 // Character codes (text.md, Characters).
 constexpr std::uint16_t kDigit0 = 0x121, kCapitalA = 0x12B, kSpace = 0x1DE;
 
@@ -406,6 +411,11 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 			screen.notice = false;
 		}
 		if (input::has(pressed, Action::Confirm)) {
+			if (screen.menu == BattleMenu::Commands && screen.shown.marsh) {
+				// The Great Marsh's menu chooses at once.
+				screen.menu = BattleMenu::None;
+				return sim::wild::Choice{.kind = kMarshChoices[screen.command & 3]};
+			}
 			if (screen.menu == BattleMenu::Commands) {
 				if (screen.command == 0) {
 					screen.menu = BattleMenu::Moves;
@@ -832,11 +842,14 @@ std::vector<std::uint16_t> plainCodes(std::string_view text) {
 }
 
 // The command menu: Fight, Bag, Pokémon and Run (or Cancel) in two rows, the cursor at `cursor`.
-void drawCommands(render::Picture &out, const Pen &pen, const BattleText &text, std::uint8_t cursor, bool cancel = false) {
+void drawCommands(render::Picture &out, const Pen &pen, const BattleText &text, std::uint8_t cursor,
+				  bool cancel = false, bool marsh = false) {
 	panel(out, text.box, 18, 18, 14, 6);
 	for (std::uint8_t k = 0; k < 4; ++k) {
 		const std::int64_t x = k % 2 == 0 ? 160 : 208, y = k < 2 ? 156 : 172;
-		const std::size_t word = k == 3 && cancel ? kCancelWord : std::size_t{kCommandWords} + k;
+		const std::size_t word = marsh                ? std::size_t{kMarshWords[k]}
+								 : k == 3 && cancel ? kCancelWord
+													: std::size_t{kCommandWords} + k;
 		if (word < text.battle.size()) {
 			pen.write(charactersOf(text.battle[word]), x, y);
 		}
@@ -958,7 +971,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	render::Picture out = battlePicture(drawn);
 	const Pen pen{out, text.font, rgba(text.box.windowColors[1]), rgba(text.box.windowColors[2])};
 	if (screen.menu == BattleMenu::Commands) {
-		drawCommands(out, pen, text, screen.command);
+		drawCommands(out, pen, text, screen.command, false, screen.shown.marsh);
 	} else if (screen.menu == BattleMenu::Moves) {
 		drawMoves(out, pen, text, screen.shown.battlers[0], screen.move, screen.maxPp, screen.moveTypes);
 	} else if (screen.menu == BattleMenu::Members) {
@@ -1347,7 +1360,8 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	const Pen pen{out, text.font, rgba(text.box.windowColors[1]), rgba(text.box.windowColors[2])};
 	const std::size_t k = screen.asking / 2u & 1u;
 	if (screen.menu == BattleMenu::Commands) {
-		drawCommands(out, pen, text, screen.command, screen.asking == 2 && screen.shown.battlers[0].hp > 0);
+		drawCommands(out, pen, text, screen.command, screen.asking == 2 && screen.shown.battlers[0].hp > 0,
+					 screen.shown.marsh);
 	} else if (screen.menu == BattleMenu::Moves) {
 		drawMoves(out, pen, text, screen.shown.battlers[screen.asking & 3], screen.move, screen.looks[k].maxPp,
 				  screen.looks[k].moveTypes);

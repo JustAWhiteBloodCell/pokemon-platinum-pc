@@ -1156,6 +1156,50 @@ void sweetScent(const rom::Image &image) {
 	PT_CHECK(!path.first && path.second == sim::scentNothingScript);
 }
 
+// The Great Marsh's battle in play (O123), on Route 201's grass with the Marsh's flag set: the step's battle is the
+// Marsh's with the visit's balls, each ball thrown comes back to the visit, and a catch counts in its record byte 7.
+void marshBattle(const rom::Image &image) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	sim::battle::Battler lead;  // the level 6 Turtwig of grassToBattle
+	lead.species = 387;
+	lead.level = 6;
+	lead.attack = 14;
+	lead.defence = 13;
+	lead.speed = 9;
+	lead.spAttack = 11;
+	lead.spDefence = 13;
+	lead.hp = lead.maxHp = 23;
+	lead.moves = {33, 110, 0, 0};
+	lead.pp = {35, 40, 0, 0};
+	options.party = {lead};
+	PT_CHECK(script::setFlag(options.scripts, script::kMarshFlag, true));
+	options.scripts.marsh.balls = script::kMarshBalls;
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made)
+		return;
+	apps::Game &g = **made;
+	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
+	for (int frames = 0; frames < 60 && !g.battle(); ++frames)
+		PT_CHECK(g.step({.dx = 1}));
+	PT_CHECK(g.battle() && g.battle()->marsh && g.battle()->balls == script::kMarshBalls);
+	int thrown = 0;
+	for (; thrown < script::kMarshBalls && g.battle(); ++thrown) {
+		auto t = g.choose({.kind = sim::wild::Choice::Kind::Ball});
+		PT_CHECK(t && t->marsh && g.scripts().marsh.balls == t->marsh->balls);
+		if (!t)
+			return;
+	}
+	PT_CHECK(!g.battle() && g.scripts().marsh.balls == script::kMarshBalls - thrown);
+	const bool caught = g.wild().last == sim::wild::Outcome::Caught;
+	PT_CHECK(g.scripts().marsh.record[script::kMarshCatches] == (caught ? 1 : 0));
+	std::printf("play_test: the Marsh's battle: %d ball(s), %s\n", thrown, caught ? "caught" : "not caught");
+}
+
 void grassToBattle(const rom::Image &image) {
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
@@ -2408,6 +2452,7 @@ void playersRom() {
 	};
 	const auto one = walk(), two = walk();
 	PT_CHECK(one && two && *one == *two);
+	marshBattle(*image);
 	grassToBattle(*image);
 	sweetScent(*image);
 	doublesThrough(*image);

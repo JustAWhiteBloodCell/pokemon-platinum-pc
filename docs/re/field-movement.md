@@ -410,6 +410,11 @@ not reach it when an earlier event of the step fires or the player's state bit 0
 moves); after a Marsh battle, a result of 4 starts 8802 and any other 8809 (O123). `guess`: the order against the
 repel's step and the encounter.
 
+In play (O123): while flag 0x967 is set a step's battle starts with `sim::wild::beginMarsh` and the visit's balls; its
+menu is BALL, BAIT, MUD and RUN (the battle bank's entries 931, 932, 933 and 936; their places in the menu `likely`);
+each turn's balls left go back to `ScriptState::marsh.balls`, and a catch adds one to the record's byte 7. Run by
+`tests/play_test.cpp` (`marshBattle`) on Route 201's grass, not against the game.
+
 ## Level scripts
 
 A zone's level script file (game-scripts.md, Level scripts) holds entries of four types. The game runs them so:

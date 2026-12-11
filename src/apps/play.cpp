@@ -1270,7 +1270,11 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		}
 		if (*permission != sim::FieldWorld::none) {
 			const auto behaviour = static_cast<std::uint8_t>(*permission & 0xFF);
-			if (auto met = sim::wild::arrive(wild, *wildWorld_, next->zone, behaviour, hour_); !met) {
+			// In the Great Marsh a battle that begins is the Marsh's, with the visit's balls (O123).
+			auto met = script::flag(scripts, script::kMarshFlag).value_or(false)
+						   ? sim::wild::beginMarsh(wild, *wildWorld_, next->zone, behaviour, hour_, scripts.marsh.balls)
+						   : sim::wild::arrive(wild, *wildWorld_, next->zone, behaviour, hour_);
+			if (!met) {
 				return std::unexpected(met.error());
 			}
 		}
@@ -1622,12 +1626,21 @@ rom::Result<std::uint32_t> Game::sell(std::uint16_t item, std::uint16_t count) {
 
 rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {
 	sim::wild::State wild = wild_;
+	const bool marsh = wild.battle && wild.battle->marsh;
 	auto turn = sim::wild::choose(wild, *wildWorld_, choice);
 	if (!turn) {
 		return turn;
 	}
 	if (auto taken = afterTurn(std::move(wild)); !taken) {
 		return std::unexpected(taken.error());
+	}
+	// The Great Marsh's battle gives the balls left back to the visit, and a catch counts in its record (O123).
+	if (turn->marsh) {
+		scripts_.marsh.balls = turn->marsh->balls;
+	}
+	if (marsh && !wild_.battle && wild_.last == sim::wild::Outcome::Caught) {
+		std::uint8_t &catches = scripts_.marsh.record[script::kMarshCatches];
+		catches = static_cast<std::uint8_t>(std::min(catches + 1, 0xFF));
 	}
 	return turn;
 }
