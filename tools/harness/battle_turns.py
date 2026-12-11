@@ -792,6 +792,11 @@ def fighter(n: Nds, i: int) -> str:
 	return f"{battler_line(n, i)} {n.u32(at + STATUS)} {n.u32(at + CONDITION)}"
 
 
+# The record's first line; battle_turn_test refuses a file without it. Raise the number whenever a line gains or
+# loses a field: version 2 has 30 fields for each battler.
+FORMAT = "format battle_turns 2"
+
+
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
 	n = Nds(rom, jit=False)
@@ -998,7 +1003,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	head = (f"case {name} {kind} {flags[0] if flags else 0:x} {1 if crits[0] else 0} {case.seed:08x} "
 	        f"{'-' if case.forced is None else case.forced} "
 	        f"{'run' if case.run else f'ball{case.ball}' if case.ball else f'heal{case.heal}' if case.heal else case.switch or 'move'}")
-	out.write_text("\n".join([head, *lines, *turns]) + "\n")
+	out.write_text("\n".join([FORMAT, head, *lines, *turns]) + "\n")
 	n.close()
 
 
@@ -1058,8 +1063,8 @@ def record(rom: str, out: Path) -> int:
 		if running.pop(name).returncode != 0 or not parts[name].exists():
 			failed.append(name)
 			print(f"{name}: the run failed\n{err[-1500:]}")
-	text = "".join(parts[name].read_text() for name in CASES if parts[name].exists())
-	out.write_text(text)
+	text = "".join(parts[name].read_text().removeprefix(FORMAT + "\n") for name in CASES if parts[name].exists())
+	out.write_text(FORMAT + "\n" + text)
 	turns = text.count("\nturn ")
 	print(f"recorded {len(CASES) - len(failed)} cases, {turns} turns, in {out}")
 	return 1 if failed else 0

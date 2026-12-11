@@ -8,12 +8,14 @@
 #include <cstdlib>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <algorithm>
 #include <map>
 #include <set>
 #include <tuple>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "battle_fixture.h"
@@ -356,14 +358,39 @@ bool readBattler(std::istringstream &in, Battler &b) {
 	return true;
 }
 
+// The record's format (tools/harness/battle_turns.py, FORMAT) and the words of each line that carries battlers: a
+// file of another version, or a line of another length, is refused whole rather than misread.
+constexpr std::string_view kFormat = "format battle_turns 2";
+constexpr std::size_t kBattlerWords = 30;
+const std::map<std::string, std::size_t> kLineWords{{"battler", 2 + kBattlerWords},
+                                                    {"member", 1 + kBattlerWords},
+                                                    {"turn", 3 + 2 * kBattlerWords}};
+
 std::vector<Recorded> readTurns(const char *path) {
 	std::vector<Recorded> out;
 	std::ifstream file(path);
 	std::string line;
-	while (std::getline(file, line)) {
+	if (!std::getline(file, line) || line != kFormat) {
+		std::printf("battle_turn_test: %s is not a record of %s: record it again (battle_turns.py record)\n", path,
+		            std::string(kFormat).c_str());
+		PT_CHECK(false);
+		return out;
+	}
+	for (std::size_t number = 2; std::getline(file, line); ++number) {
 		std::istringstream in(line);
 		std::string word;
 		in >> word;
+		if (auto words = kLineWords.find(word); words != kLineWords.end()) {
+			std::istringstream count(line);
+			const auto n = static_cast<std::size_t>(std::distance(std::istream_iterator<std::string>(count),
+			                                                      std::istream_iterator<std::string>()));
+			if (n != words->second) {
+				std::printf("battle_turn_test: %s line %zu: %zu words, not %zu: record it again\n", path,
+				            number, n, words->second);
+				PT_CHECK(false);
+				return {};
+			}
+		}
 		if (word == "case") {
 			Recorded r;
 			std::string kind, forced, action;
