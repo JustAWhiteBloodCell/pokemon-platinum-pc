@@ -71,6 +71,7 @@
 #include "apps/starter_screen.h"
 #include "apps/play.h"
 #include "apps/records_screen.h"
+#include "apps/records_screen_tower.h"
 #include "apps/shop_screen.h"
 #include "apps/trade_screen_play.h"
 #include "apps/cut_in.h"
@@ -850,6 +851,10 @@ int main(int argc, char **argv) {
 	if (!records) {
 		return fail(records.error().message);
 	}
+	auto tower = apps::TowerRecordPlay::create(tree);
+	if (!tower) {
+		return fail(tower.error().message);
+	}
 	auto trade = apps::TradePlay::create(tree, cache);
 	if (!trade) {
 		return fail(trade.error().message);
@@ -863,6 +868,7 @@ int main(int argc, char **argv) {
 		menus->forget();
 		shop->forget();
 		records->forget();
+		tower->forget();
 		trade->forget();
 		cutIn->forget();
 		drawing.reset();
@@ -908,9 +914,9 @@ int main(int argc, char **argv) {
 		drawing->showPropAnimation(g.scripts().propAnimation);
 		drawing->showWalkways(g.scripts().walkways);
 		drawing->showBreak(g.scripts().breakEffect);
-		if (records->open()) {
-			// The records screen draws its own windows over the field.
-			auto overlays = records->overlays(*renderer, g);
+		if (records->open() || tower->open()) {
+			// The records screens draw their own pictures over the field.
+			auto overlays = records->open() ? records->overlays(*renderer, g) : tower->overlays(*renderer, g);
 			if (!overlays) {
 				return std::unexpected(overlays.error());
 			}
@@ -1041,7 +1047,7 @@ int main(int argc, char **argv) {
 		for (std::uint64_t i = 0; i < due && running; ++i) {
 			(*game)->countFrame();
 			bool fieldStepped = false, menuStepped = false, battleStepped = false, shopStepped = false;
-			bool recordsStepped = false;
+			bool recordsStepped = false, towerStepped = false;
 			// Opened by 180; a state loaded without it closes it.
 			if (starter.has_value() != (*game)->scripts().starterScreen) {
 				starter = (*game)->scripts().starterScreen ? std::optional<apps::StarterScreen>(apps::StarterScreen{}) : std::nullopt;
@@ -1071,6 +1077,11 @@ int main(int argc, char **argv) {
 				battlePressed = {};
 				confirm = false;
 				shopStepped = true;
+			} else if (tower->step(**game, battlePressed)) {
+				// The Battle Tower's record has the frame: the field and 473's script wait.
+				battlePressed = {};
+				confirm = false;
+				towerStepped = true;
 			} else if (records->step(**game, battlePressed)) {
 				// The records screen has the frame: the field and 437's script wait.
 				battlePressed = {};
@@ -1122,6 +1133,7 @@ int main(int argc, char **argv) {
 								  : battleStepped ? std::span<const std::uint16_t>(battle->sounds())
 								  : shopStepped   ? std::span<const std::uint16_t>(shop->sounds())
 								  : recordsStepped ? std::span<const std::uint16_t>(records->sounds())
+								  : towerStepped   ? std::span<const std::uint16_t>(tower->sounds())
 												  : std::span<const std::uint16_t>();
 				apps::AudioCue cue = cues->next(**game, fieldStepped, more);
 				if (starter && starter->cry) {
@@ -1175,6 +1187,7 @@ int main(int argc, char **argv) {
 		menus->pictureEnded();
 		shop->pictureEnded();
 		records->pictureEnded();
+		tower->pictureEnded();
 		trade->pictureEnded();
 		cutIn->pictureEnded();
 		const sim::FieldState &s = (*game)->state();

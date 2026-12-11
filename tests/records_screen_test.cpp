@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "apps/records_screen.h"
+#include "apps/records_screen_tower.h"
 #include "rom_fixture.h"
 
 using namespace pt;
@@ -129,6 +130,37 @@ void inPlay() {
 	PT_CHECK(play->step(g, press({Action::Cancel})) && play->open());               // back to the menu
 	PT_CHECK(play->step(g, press({Action::Cancel})) && !play->open() && !g.scripts().recordsScreen);
 	PT_CHECK(!play->step(g, {}));
+
+	// 473's streaks: the page is the whole screen, the multi rooms' differs in its title and names; A closes it.
+	auto towerArt = apps::readTowerArt(tree);
+	PT_CHECK(towerArt.has_value());
+	if (!towerArt) {
+		return;
+	}
+	const render::Picture rooms0 = apps::towerPicture(*towerArt, {0}, {});
+	const render::Picture rooms1 = apps::towerPicture(*towerArt, {1}, {});
+	PT_CHECK(alpha(rooms0, 0, 0) != 0 && alpha(rooms0, 255, 191) != 0 && rooms0.rgba != rooms1.rgba);
+	options.scripts.recordsScreen.reset();
+	options.scripts.towerRecord = script::TowerRecord{0, 1};
+	auto towerGame = apps::Game::create(*image, options);
+	auto tower = apps::TowerRecordPlay::create(tree);
+	PT_CHECK(towerGame && tower);
+	if (!towerGame || !tower) {
+		return;
+	}
+	apps::Game &t = **towerGame;
+	PT_CHECK(tower->step(t, {}) && tower->open());
+	PT_CHECK(tower->step(t, press({Action::Down})) && tower->open() && tower->sounds().empty());
+	PT_CHECK(tower->step(t, press({Action::Confirm})) && !tower->open() && !t.scripts().towerRecord);
+	PT_CHECK(tower->sounds() == std::vector<std::uint16_t>{apps::kTowerSound});
+}
+
+// 473's rooms: B 0 the single (u16s 0, 1) and double (2, 3) rooms, B 1 the multi (4, 5) and link (6, 7).
+void towerRooms() {
+	const std::array<std::uint16_t, 10> frontier{10, 11, 12, 13, 14, 15, 16, 17, 18, 19};
+	const apps::TowerStreaks a = apps::towerStreaks({0}, frontier), b = apps::towerStreaks({1}, frontier);
+	PT_CHECK(a.best[0] == 10 && a.previous[0] == 11 && a.best[1] == 12 && a.previous[1] == 13);
+	PT_CHECK(b.best[0] == 14 && b.previous[0] == 15 && b.best[1] == 16 && b.previous[1] == 17);
 }
 
 }  // namespace
@@ -137,6 +169,7 @@ int main() {
 	menus();
 	moves();
 	values();
+	towerRooms();
 	inPlay();
 	return test::finish("records_screen_test");
 }

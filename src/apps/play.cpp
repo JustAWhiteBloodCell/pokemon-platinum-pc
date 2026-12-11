@@ -2067,7 +2067,9 @@ std::vector<std::uint16_t> paddedDigits(const script::BufferNumber &number) {
 bool serveAtOnce(script::ScriptState &scripts) {
 	scripts.tramRide.reset();
 	scripts.frontierRecord.reset();
-	scripts.towerRecord.reset();
+	if (scripts.towerRecord && scripts.towerRecord->a != 0) {
+		scripts.towerRecord.reset();
+	}
 	if (const auto sail = std::exchange(scripts.sail, std::nullopt)) {
 		scripts.warpTo = script::WarpTo{sail->zone, sail->x, sail->z, sail->facing};
 	}

@@ -341,6 +341,10 @@ void servedAtOnce() {
 	PT_CHECK(apps::serveAtOnce(scripts));
 	PT_CHECK(!scripts.tramRide && !scripts.sail && !scripts.extraSaveAsked && scripts.recordsScreen == 1);
 	PT_CHECK(!scripts.frontierRecord && !scripts.towerRecord);
+	scripts.towerRecord = script::TowerRecord{0, 1};  // the streaks' page stays for TowerRecordPlay
+	(void)apps::serveAtOnce(scripts);
+	PT_CHECK(scripts.towerRecord.has_value());
+	scripts.towerRecord.reset();
 	PT_CHECK((scripts.warpTo == script::WarpTo{418, 12, 34, 3}));
 	PT_CHECK(!apps::serveAtOnce(scripts));
 }

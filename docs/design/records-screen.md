@@ -4,7 +4,8 @@ Script command 437 opens a records corner (game-scripts.md, Command 437): a menu
 for each, with the message box below. The script waits until the menu closes. Commands 712 (a Battle Frontier record)
 and 473 (the Battle Tower's) open screens of their own; play does not draw them yet (O140, O142). This page says what
 the game does, as the harness and the explainer showed it, and what the engine does: `src/apps/records_screen.*`
-(`apps::stepRecords`, `apps::recordsPicture`, `apps::RecordsPlay`), tested by `tests/records_screen_test.cpp`.
+(`apps::stepRecords`, `apps::recordsPicture`, `apps::RecordsPlay`) and `src/apps/records_screen_tower.*`
+(`apps::towerPicture`, `apps::TowerRecordPlay`), tested by `tests/records_screen_test.cpp`.
 
 How the runs open it: `tools/harness/records_shots.py` rewrites the test-bed script of `script_commands.py`'s house
 state to the command and a cry, as `script_records_screen.py` does, and writes both screens after it opens and after
@@ -55,6 +56,28 @@ by its format's cap:
 
 `apps::ownRecord` gives them, from `Game::frontier()` and the script state's records. The pictures above show 0 for a
 new game's save; no other value has been compared with the game.
+
+## The Battle Tower's record
+
+`473 A B` with A 0 shows two battle rooms' streaks: B 0 the single and double rooms, B 1 the multi and link rooms.
+A or B closes it with sound 0x5DC and the script goes on; other keys do nothing. Play draws it in place of the field
+(`apps::TowerRecordPlay`).
+
+- The picture: graphic/btower.narc's screen 6 (tiles 5, colours 4) on the backdrop, colour 0 of the colours; the
+  same screen for both values of B.
+- Text: bank 22. The title is entry B (0 "Battle Room Results", 1 the multi rooms'), centred on x 128 at y 16, in
+  graphic/pl_font.narc member 6's colours 15 and 2. Each room's two-line name (single 3, double 6, multi 4, link 7)
+  at x 8, PREV (9) and RECORD (11) at x 84, and the streak (13, its number in buffer 0) at x 152 with the number
+  ending at x 240. The rooms' first lines are at y 72 and 139, RECORD 24 below PREV. The letters take colours
+  2p + 1 and 2p + 2 of btower's colour row 1 for each colour command p in the entry.
+- The numbers: room i's (single 0, double 1, multi 2, link 3) best streak is the frontier's u16 2i and its last
+  2i + 1 (`apps::towerStreaks`; the explainer's reading, `likely`).
+
+`confirmed`: `pt_menu --tower B` for B 0 and 1 falls on the game's pictures to the last pixel (colours compared at 5
+bits), with every streak 0. Not compared: other numbers, and CURRENT (10) in place of PREV, which the game shows
+while a challenge is under way (`guess`, not played).
+
+A 1 shows a list of leaders from the save, with a cursor and two pages; play closes it at once (O142).
 
 ## Not done (O138)
 

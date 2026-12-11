@@ -117,8 +117,9 @@ struct GoodsStock {
 												   std::size_t list);
 // Requests play makes nothing for yet, served in the frame they are asked so that no script waits for ever: 527's tram
 // ride ends at once with 527's new stop and no ride drawn (O128); 573's trip becomes 190's warp to where it leaves the
-// player, no ship drawn (O137); 712's Battle Frontier record and 473's Battle Tower record close, none drawn (O140,
-// O142). 437's records screen stays open for its screen (RecordsPlay), which closes it (Game::closeRecords).
+// player, no ship drawn (O137); 712's Battle Frontier record and 473's list of leaders (A other than 0) close, none
+// drawn (O140, O142). 437's records screen and 473's streaks stay open for their screens (RecordsPlay,
+// TowerRecordPlay), which close them.
 // Returns whether 726 asked for the extra save data, which then counts as made, nothing written (O133).
 [[nodiscard]] bool serveAtOnce(script::ScriptState &scripts);
 // 757's number as the font's codes (game-scripts.md, Command 757): its decimal digits, after spaces or zeros up to its
@@ -358,6 +359,8 @@ public:
 	void closeGoodsShop() { scripts_.goodsShop.reset(); }
 	// The records screen 437 opened (ScriptState::recordsScreen) is done: its script goes on.
 	void closeRecords() { scripts_.recordsScreen.reset(); }
+	// 473's Battle Tower record (ScriptState::towerRecord) is done: its script goes on.
+	void closeTowerRecord() { scripts_.towerRecord.reset(); }
 	// The player's name, as the save or a new game gives it.
 	[[nodiscard]] const std::array<std::uint16_t, 8> &playerName() const { return playerName_; }
 	// The Battle Frontier's first ten u16s of the save play started from (save section 23; records-screen.md,

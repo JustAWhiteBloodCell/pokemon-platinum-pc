@@ -4,7 +4,7 @@
 // usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY] |
 //                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
 //                --bag P,S,R (--items COUNT | --item ITEM [--menu CURSOR | --trash N,STAGE]) | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
-//                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME] | --records V,CURSOR[,PAGE]) [--font N]
+//                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME] | --records V,CURSOR[,PAGE] | --tower B) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
 //   --board    a signboard of commands 54-57: 256 x 48, drawn at (0, 144); with --message, the first page of that
@@ -32,6 +32,7 @@
 //              badges, that play time and, given SEEN, the Pokédex row: 120 x 96 (or 112) at (0, 0)
 //   --records  437's records screen (records-screen.md) for operand V, its cursor on CURSOR, and with PAGE that
 //              record's page, the player named NAME (or AAAAAAA) with every value 0: 256 x 192 at (0, 0)
+//   --tower    473's Battle Tower record for A 0 and B (records-screen.md), every streak 0: 256 x 192 at (0, 0)
 //   --font     the member of graphic/pl_font.narc to write with; 0 by default
 #include <algorithm>
 #include <array>
@@ -48,6 +49,7 @@
 #include "apps/party_medicine.h"
 #include "apps/party_screen.h"
 #include "apps/records_screen.h"
+#include "apps/records_screen_tower.h"
 #include "apps/shop_screen.h"
 #include "apps/pocket_screen.h"
 #include "apps/menu_draw.h"
@@ -170,6 +172,7 @@ int main(int argc, char **argv) {
 	std::uint8_t shopStage = 0;
 	std::optional<std::array<std::uint16_t, 2>> goodsShop;
 	std::vector<int> recordsAt;
+	std::optional<std::uint16_t> towerRooms;
 	std::vector<std::uint16_t> stock;
 	std::uint32_t money = 3000;
 	std::uint16_t count = 1;
@@ -235,6 +238,8 @@ int main(int argc, char **argv) {
 		} else if (arg == "--shop") {
 			shopStage = static_cast<std::uint8_t>(std::atoi(value.c_str()));
 			shopAt = pair(value.substr(value.find(',') == std::string::npos ? value.size() : value.find(',') + 1));
+		} else if (arg == "--tower") {
+			towerRooms = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--records") {
 			for (std::size_t from = 0; from < value.size();) {
 				const std::size_t comma = value.find(',', from);
@@ -267,7 +272,7 @@ int main(int argc, char **argv) {
 	}
 	if (romPath.empty() || picture.empty() ||
 		int{yesNo.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} +
-			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} != 1) {
+			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} + int{towerRooms.has_value()} != 1) {
 		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
 					"--field CURSOR, --party COUNT or --bag P,S,R");
 	}
@@ -276,6 +281,13 @@ int main(int argc, char **argv) {
 		return fail(image.error().message);
 	}
 	const fs::Tree tree(*image);
+	if (towerRooms) {
+		auto art = apps::readTowerArt(tree);
+		if (!art) {
+			return fail(art.error().message);
+		}
+		return writePicture(apps::towerPicture(*art, {*towerRooms}, {}), picture);
+	}
 	if (!recordsAt.empty()) {
 		auto art = apps::readRecordsArt(tree);
 		if (!art) {
