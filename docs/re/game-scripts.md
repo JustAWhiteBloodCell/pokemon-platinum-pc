@@ -2057,7 +2057,7 @@ off it, at (11, 26), stayed at 16.0. By the explainer's reading the prop moves 1
 rows' heights are 16.0 and 144.0 on Iron Island, and 0 and 160.0, 80.0 (zones 178-184) or 240.0 (185) at the League;
 2 frames a step and 6 more fit the 262 and 166 (`likely` for the rows not run). The engine keeps
 `ScriptState::rideLift` (row and floor), sets it from `Input::zone` and the player's tile, and holds the script
-those frames; nothing moves the player or the lift, or plays the sounds (O119). 370, a lift of Hearthome's zones 93
+those frames; the field rides the lift with the player and plays its sounds (field-movement.md, Lifts; O119). 370, a lift of Hearthome's zones 93
 and 95 (Command 369), cannot end there: no 0x102 prop stands in them, and run there it did not go on in 900 frames
 (`likely` a leftover, by the explainer's reading). Their map block, 232 (both zones' only one), places only model
 0x104 (`confirmed` by reading the block's placements from the ROM, as `tools/re/check_maps.py` parses them), so no

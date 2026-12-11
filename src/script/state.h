@@ -827,8 +827,8 @@ struct ScriptState {
 	// `kTreePoseFrames`) or `kTreePoseUsual` (back to the form for walking, the bicycle or surfing). Play shows neither
 	// yet (O152).
 	std::optional<std::uint8_t> treePose;
-	// Opened by 169, 170, 800, 738, 782, 278, 634 or 517; whoever runs the screen clears this when it is left, and the script goes on.
-	// Play runs none of them yet (O153).
+	// Opened by 169, 170, 800, 738, 782, 278, 634 or 517; whoever runs the screen clears this when it is left, and the
+	// script goes on. Play runs none of them yet (O153).
 	std::optional<Screen> screen;
 	// The variable 782's phrase screen answers in, 0 for none (game-scripts.md, Command 782).
 	std::uint16_t screenVariable = 0;
@@ -1068,8 +1068,8 @@ struct ScriptState {
 	// The lift of a Hearthome zone is up: save section 10's map block, with kind 2, data byte 0 (game-scripts.md,
 	// Command 369). 369 puts it down; the ride that raises it (370) is not made yet (O110).
 	bool liftUp = false;
-	// Data word 0 of save section 10's map block when 371 gave it kind 3: 24 bits from a table of the ROM (game-scripts.md,
-	// Command 371). What reads them is not known (O160).
+	// Data word 0 of save section 10's map block when 371 gave it kind 3: 24 bits from a table of the ROM
+	// (game-scripts.md, Command 371). What reads them is not known (O160).
 	std::optional<std::uint32_t> mapBlockBits;
 	// Started by 525, for whoever draws the field to show (play shows none, O161); 525's polls end it once its frames
 	// are past.
@@ -1087,7 +1087,8 @@ struct ScriptState {
 	std::optional<MoneyBox> coinBox;
 	// The lift of Iron Island or the Pokémon League (game-scripts.md, Commands 603 and 604): save section 10's map
 	// block with kind 7, its row of the game's lift table (kLiftRows) and the floor it stands at, 0 below and 1
-	// above; none while the block holds another kind. Nothing moves the player or draws the lift yet (O119).
+	// above; none while the block holds another kind. The field rides it (sim::FieldState::lift; field-movement.md,
+	// Lifts).
 	struct Lift {
 		std::uint8_t row = 0, floor = 0;
 		bool operator==(const Lift &) const = default;
