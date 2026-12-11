@@ -85,6 +85,22 @@ its edge hard and the vortex look small. In play, `pt_play` draws it on the top 
 plays the sound, while the runner holds the script; `play_test` checks the script goes on 266 frames after 800. Not
 checked in a window against the game beside it.
 
+### The screens left, by how a story meets them
+
+Which of the screens play does not draw yet (O153) a story playthrough must pass. From a walk of the ROM's script and
+event files (`likely`: static, every jump and call followed whether taken or not; not run): each command has one
+use, in one entry, and no other entry reaches it.
+
+| Command | Its entry | Started by | On the story's path |
+|---|---|---|---|
+| 299, autograph | common script 9011 (file 213, entry 11) | a person in each of 18 zones | no: talking to them is a choice |
+| 165, interview | common script 2033 (file 211, entry 33) | a person in zone 326 | no |
+| 170, Town Map | common script 2508 (file 1, entry 8) | no event, sign, trigger or command 20: the code | not known |
+| 782, phrases | zone 28's script file, entry 18 | zone 28's own script | no |
+
+None is mandatory, so the order is the story's: 782's phrase screen in zone 28 comes first, and 165's interview
+opens the same phrase screen for its answers.
+
 ## Field menu
 
 X opens it in the field (`apps::fieldMenuPicture`, `apps::FieldMenus::step`). Its words are bank 367's entries: 0
