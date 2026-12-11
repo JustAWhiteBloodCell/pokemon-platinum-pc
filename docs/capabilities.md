@@ -46,6 +46,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | starter-screen | starter screen, starter choice, briefcase | docs/design/starter-screen.md src/apps/starter_screen* src/apps/pt_starter* tests/starter_screen_test.cpp tools/harness/starter_* |
 | pokedex-view | pokedex screen, dex page, list page, entry page | docs/design/pokedex-screen.md src/apps/dex_screen* tests/dex_screen_test.cpp tools/harness/dexscreen_* |
 | trainer-card | trainer card, card screen, badges case, signature | docs/design/trainer-card.md docs/re/trainer-card.md src/apps/card_screen* src/sim/card* tests/card_screen_test.cpp tests/card_test.cpp tools/harness/card_* |
+| records-screen | records screen, frontier record, tower record | docs/design/records-screen.md src/apps/records_screen* tests/records_screen_test.cpp tools/harness/records_* |
 | options | options menu, its settings and what each changes | docs/design/options.md docs/re/options.md src/apps/options_screen* src/sim/options* tests/options_screen_test.cpp tests/options_test.cpp tools/harness/options_* |
 | title-screen | title screen, main menu, continue, new game's name and gender options | docs/design/title-screen.md src/apps/title_screen* src/apps/pt_title* tests/title_screen_test.cpp tools/harness/title_* |
 | intro | intro, professor's talk, naming screen, name entry | docs/re/intro.md docs/design/intro.md src/apps/naming_screen* src/apps/intro* tests/naming_screen_test.cpp tests/intro_test.cpp tools/harness/intro_* |
