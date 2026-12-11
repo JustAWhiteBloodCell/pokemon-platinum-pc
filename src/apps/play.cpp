@@ -2066,7 +2066,6 @@ std::vector<std::uint16_t> paddedDigits(const script::BufferNumber &number) {
 
 bool serveAtOnce(script::ScriptState &scripts) {
 	scripts.tramRide.reset();
-	scripts.frontierRecord.reset();
 	if (scripts.towerRecord && scripts.towerRecord->a != 0) {
 		scripts.towerRecord.reset();
 	}

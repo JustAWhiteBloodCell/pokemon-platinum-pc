@@ -103,12 +103,13 @@ Result<T> towerMember(const fs::Tree &tree, std::size_t n, Result<T> (*read)(std
 
 }  // namespace
 
-TowerStreaks towerStreaks(const TowerPage &page, const std::array<std::uint16_t, 10> &frontier) {
+TowerStreaks towerStreaks(const TowerPage &page, std::span<const std::uint16_t> frontier) {
 	TowerStreaks out;
 	for (std::size_t i = 0; i < kRoomsShown; ++i) {
 		const std::size_t room = std::size_t{page.rooms % kRoomKinds} * kRoomsShown + i;
-		out.best[i] = frontier[room * kFrontierStep];
-		out.previous[i] = frontier[room * kFrontierStep + 1];
+		const std::size_t best = room * kFrontierStep;
+		out.best[i] = best < frontier.size() ? frontier[best] : 0;
+		out.previous[i] = best + 1 < frontier.size() ? frontier[best + 1] : 0;
 	}
 	return out;
 }

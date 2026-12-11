@@ -30,7 +30,7 @@ struct TowerPage {
 struct TowerStreaks {
 	std::array<std::uint16_t, 2> previous{}, best{};
 };
-[[nodiscard]] TowerStreaks towerStreaks(const TowerPage &page, const std::array<std::uint16_t, 10> &frontier);
+[[nodiscard]] TowerStreaks towerStreaks(const TowerPage &page, std::span<const std::uint16_t> frontier);
 
 // graphic/btower.narc's page (tiles 5, colours 4, screen 6), the font, its title's colours and bank 22.
 struct TowerArt {

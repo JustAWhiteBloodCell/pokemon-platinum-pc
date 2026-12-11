@@ -117,9 +117,9 @@ struct GoodsStock {
 												   std::size_t list);
 // Requests play makes nothing for yet, served in the frame they are asked so that no script waits for ever: 527's tram
 // ride ends at once with 527's new stop and no ride drawn (O128); 573's trip becomes 190's warp to where it leaves the
-// player, no ship drawn (O137); 712's Battle Frontier record and 473's list of leaders (A other than 0) close, none
-// drawn (O140, O142); the screens of 169, 170, 800 and 738 close, none drawn (O153). 437's records screen and 473's
-// streaks stay open for their screens (RecordsPlay, TowerRecordPlay), which close them.
+// player, no ship drawn (O137); 473's list of leaders (A other than 0) closes, none drawn (O142); the screens of 169,
+// 170, 800 and 738 close, none drawn (O153). 437's records screen, 473's streaks and 712's Battle Frontier record
+// stay open for their screens (RecordsPlay, TowerRecordPlay, FrontierRecordPlay), which close them.
 // Returns whether 726 asked for the extra save data, which then counts as made, nothing written (O133).
 [[nodiscard]] bool serveAtOnce(script::ScriptState &scripts);
 // 757's number as the font's codes (game-scripts.md, Command 757): its decimal digits, after spaces or zeros up to its
@@ -361,12 +361,15 @@ public:
 	void closeRecords() { scripts_.recordsScreen.reset(); }
 	// 473's Battle Tower record (ScriptState::towerRecord) is done: its script goes on.
 	void closeTowerRecord() { scripts_.towerRecord.reset(); }
+	// 712's Battle Frontier record (ScriptState::frontierRecord) is done: its script goes on.
+	void closeFrontierRecord() { scripts_.frontierRecord.reset(); }
 	// The player's name, as the save or a new game gives it.
 	[[nodiscard]] const std::array<std::uint16_t, 8> &playerName() const { return playerName_; }
-	// The Battle Frontier's first ten u16s of the save play started from (save section 23; records-screen.md,
-	// Values), or a new game's zeros.
-	[[nodiscard]] std::array<std::uint16_t, 10> frontier() const {
-		return startSave_ ? startSave_->starValues : std::array<std::uint16_t, 10>{};
+	// The Battle Frontier's u16 records by id of the save play started from (save section 23; records-screen.md,
+	// The Battle Frontier's record), or a new game's zeros.
+	[[nodiscard]] std::span<const std::uint16_t> frontier() const {
+		static constexpr std::array<std::uint16_t, formats::kFrontierRecords> kNone{};
+		return startSave_ ? std::span<const std::uint16_t>(startSave_->frontier) : std::span<const std::uint16_t>(kNone);
 	}
 	// The goods, seals and Battle Points held (shop-screen.md, Shops of goods): the save's, written back on saving.
 	[[nodiscard]] const sim::mart::Holdings &goodsHeld() const { return goodsHeld_; }

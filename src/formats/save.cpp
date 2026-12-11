@@ -107,6 +107,8 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	std::copy_n(b.begin() + backdropsAt, kBackdrops, s.backdrops.begin());
 	for (std::size_t i = 0; i < s.starValues.size(); ++i)
 		s.starValues[i] = le16(b, starValuesAt + 2 * i);
+	for (std::size_t i = 0; i < s.frontier.size(); ++i)
+		s.frontier[i] = le16(b, starValuesAt + 2 * i);
 	s.starWord = le32(b, starWordAt);
 	std::copy_n(b.begin() + storeAt, kStoreBytes, s.store.begin());
 	std::copy_n(b.begin() + capsulesAt, kCapsuleBytes, s.capsules.begin());

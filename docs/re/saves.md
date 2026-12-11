@@ -98,7 +98,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x4E38 | 0x40 | Section 14 + 0x7F4: the Fashion Case. A 4-bit count for each accessory 0-60, eight to a u32 (id *i* at bits 4 × (*i* mod 8) of word *i* / 8); from + 0x20 an owned bit for each accessory 61-99 (the explainer's reading, `likely`); from + 0x28 a byte for each backdrop 0-17, 0x12 when not owned, else the order it was got in | `confirmed`: in RAM, 466 and 469 changed these bytes as predicted ([game-scripts.md](game-scripts.md), Commands 466 and 469); written by play, the game loaded them byte for byte (o102, [Saving from play](#saving-from-play)) |
 | 0x5B88 | 0x620 | Section 19: the badges' polish (8 u32), then the trainer card's signature at + 0x20 | `confirmed` ([trainer-card.md](trainer-card.md)) |
 | 0x61B0 | 0x1BC | Section 20: the records, encrypted; it changes at each step, as a record counts steps | `confirmed` ([trainer-card.md](trainer-card.md#records)) |
-| 0x68E0 | 0x14 | Section 23: ten u16, the even ones tested for a trainer-card star at 100 | `confirmed` with three other star tests together; its meaning is a `guess` |
+| 0x68E0 | 0x1630 | Section 23: the Battle Frontier. Record id n below 0x64 is the u16 at + 2n; the first ten are the Battle Tower's best (even) and last (odd) streaks by rule, the even ones tested for a trainer-card star at 100 | `confirmed`: the size from the game's table of sections in RAM, the ids by `tools/harness/records_frontier_values.py` ([records-screen.md](../design/records-screen.md#the-battle-frontiers-record)); the star test with three others together |
 
 ### The bag
 

@@ -4,7 +4,7 @@
 // usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY] |
 //                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
 //                --bag P,S,R (--items COUNT | --item ITEM [--menu CURSOR | --trash N,STAGE]) | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
-//                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME] | --records V,CURSOR[,PAGE] | --tower B) [--font N]
+//                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME] | --records V,CURSOR[,PAGE] | --tower B | --frontier A,B) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
 //   --board    a signboard of commands 54-57: 256 x 48, drawn at (0, 144); with --message, the first page of that
@@ -33,6 +33,8 @@
 //   --records  437's records screen (records-screen.md) for operand V, its cursor on CURSOR, and with PAGE that
 //              record's page, the player named NAME (or AAAAAAA) with every value 0: 256 x 192 at (0, 0)
 //   --tower    473's Battle Tower record for A 0 and B (records-screen.md), every streak 0: 256 x 192 at (0, 0)
+//   --frontier 712's Battle Frontier record for A and B, C 1 (records-screen.md), every number 0; with --values 1, the
+//              records as tools/harness/records_frontier_values.py sets them: 256 x 192 at (0, 0)
 //   --font     the member of graphic/pl_font.narc to write with; 0 by default
 #include <algorithm>
 #include <array>
@@ -49,6 +51,7 @@
 #include "apps/party_medicine.h"
 #include "apps/party_screen.h"
 #include "apps/records_screen.h"
+#include "apps/records_screen_frontier.h"
 #include "apps/records_screen_tower.h"
 #include "apps/shop_screen.h"
 #include "apps/pocket_screen.h"
@@ -173,6 +176,8 @@ int main(int argc, char **argv) {
 	std::optional<std::array<std::uint16_t, 2>> goodsShop;
 	std::vector<int> recordsAt;
 	std::optional<std::uint16_t> towerRooms;
+	std::optional<std::array<std::uint16_t, 2>> frontierAt;
+	bool frontierValues = false;
 	std::vector<std::uint16_t> stock;
 	std::uint32_t money = 3000;
 	std::uint16_t count = 1;
@@ -238,6 +243,10 @@ int main(int argc, char **argv) {
 		} else if (arg == "--shop") {
 			shopStage = static_cast<std::uint8_t>(std::atoi(value.c_str()));
 			shopAt = pair(value.substr(value.find(',') == std::string::npos ? value.size() : value.find(',') + 1));
+		} else if (arg == "--frontier") {
+			frontierAt = pair(value);
+		} else if (arg == "--values") {
+			frontierValues = value == "1";
 		} else if (arg == "--tower") {
 			towerRooms = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--records") {
@@ -272,7 +281,7 @@ int main(int argc, char **argv) {
 	}
 	if (romPath.empty() || picture.empty() ||
 		int{yesNo.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} +
-			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} + int{towerRooms.has_value()} != 1) {
+			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} + int{towerRooms.has_value()} + int{frontierAt.has_value()} != 1) {
 		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
 					"--field CURSOR, --party COUNT or --bag P,S,R");
 	}
@@ -281,6 +290,21 @@ int main(int argc, char **argv) {
 		return fail(image.error().message);
 	}
 	const fs::Tree tree(*image);
+	if (frontierAt) {
+		auto art = apps::readFrontierArt(tree);
+		const auto page = apps::frontierPage(static_cast<std::uint8_t>((*frontierAt)[0]),
+											 static_cast<std::uint8_t>((*frontierAt)[1]), 1);
+		if (!art || !page) {
+			return fail(art ? "712 shows no page for that A and B" : art.error().message);
+		}
+		// The harness's records: each id's u16 1000 + the id, and the Hall's species record (0x24) C.
+		std::array<std::uint16_t, formats::kFrontierRecords> records{};
+		constexpr std::uint16_t kFirstValue = 1000, kHallSpeciesId = 0x24;
+		for (std::size_t id = 0; id < records.size() && frontierValues; ++id) {
+			records[id] = id == kHallSpeciesId ? 1 : static_cast<std::uint16_t>(kFirstValue + id);
+		}
+		return writePicture(apps::frontierPicture(*art, *page, apps::frontierShown(*page, records)), picture);
+	}
 	if (towerRooms) {
 		auto art = apps::readTowerArt(tree);
 		if (!art) {

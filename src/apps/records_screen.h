@@ -67,7 +67,7 @@ struct RecordsStep {
 
 // The player's own value of record `record` (records-screen.md, Values): the Battle Tower's best streaks from the
 // frontier's u16s 0, 2, 4, 6 and 8, then the game's records, capped by kRecordFormats.
-[[nodiscard]] std::uint32_t ownRecord(std::size_t record, const std::array<std::uint16_t, 10> &frontier,
+[[nodiscard]] std::uint32_t ownRecord(std::size_t record, std::span<const std::uint16_t> frontier,
 									  std::span<const std::uint32_t> records);
 
 // The art: the menu window's, the message box's, the font, bank 532 and graphic/ranking.narc's cursor (cell 0) and

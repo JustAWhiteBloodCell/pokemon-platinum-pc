@@ -328,8 +328,8 @@ void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
-// 527's ride, 573's trip, 712's and 473's screens, the screens of 169, 170, 800 and 738 and 726's extra save are
-// served in the frame they are asked (O128, O137, O140, O142, O153, O133); 437's screen stays for RecordsPlay.
+// 527's ride, 573's trip, 473's list of leaders, the screens of 169, 170, 800 and 738 and 726's extra save are served
+// in the frame they are asked (O128, O137, O142, O153, O133); 437's and 712's screens stay for their screens.
 void servedAtOnce() {
 	script::ScriptState scripts;
 	scripts.tramRide = script::TramRide{0, 2, true};
@@ -341,7 +341,7 @@ void servedAtOnce() {
 	scripts.screen = script::Screen::TownMapView;
 	PT_CHECK(apps::serveAtOnce(scripts));
 	PT_CHECK(!scripts.tramRide && !scripts.sail && !scripts.extraSaveAsked && scripts.recordsScreen == 1);
-	PT_CHECK(!scripts.frontierRecord && !scripts.towerRecord && !scripts.screen);
+	PT_CHECK(scripts.frontierRecord && !scripts.towerRecord && !scripts.screen);
 	scripts.towerRecord = script::TowerRecord{0, 1};  // the streaks' page stays for TowerRecordPlay
 	(void)apps::serveAtOnce(scripts);
 	PT_CHECK(scripts.towerRecord.has_value());

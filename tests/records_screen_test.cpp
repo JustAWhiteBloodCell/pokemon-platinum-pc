@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "apps/records_screen.h"
+#include "apps/records_screen_frontier.h"
 #include "apps/records_screen_tower.h"
 #include "rom_fixture.h"
 
@@ -153,6 +154,63 @@ void inPlay() {
 	PT_CHECK(tower->step(t, press({Action::Down})) && tower->open() && tower->sounds().empty());
 	PT_CHECK(tower->step(t, press({Action::Confirm})) && !tower->open() && !t.scripts().towerRecord);
 	PT_CHECK(tower->sounds() == std::vector<std::uint16_t>{apps::kTowerSound});
+
+	// 712: the Castle's page opens and B closes it; A 3 at the Castle closes at once.
+	options.scripts.towerRecord.reset();
+	options.scripts.frontierRecord = script::FrontierRecord{0, 4, 1};
+	auto frontierGame = apps::Game::create(*image, options);
+	auto frontier = apps::FrontierRecordPlay::create(tree);
+	PT_CHECK(frontierGame && frontier);
+	if (!frontierGame || !frontier) {
+		return;
+	}
+	apps::Game &f = **frontierGame;
+	PT_CHECK(frontier->step(f, {}) && frontier->open());
+	PT_CHECK(frontier->step(f, press({Action::Cancel})) && !frontier->open() && !f.scripts().frontierRecord);
+	PT_CHECK(frontier->sounds() == std::vector<std::uint16_t>{apps::kFrontierSound});
+	options.scripts.frontierRecord = script::FrontierRecord{3, 4, 1};
+	auto unexplained = apps::Game::create(*image, options);
+	PT_CHECK(unexplained.has_value());
+	if (unexplained) {
+		PT_CHECK(!frontier->step(**unexplained, {}) && !(*unexplained)->scripts().frontierRecord);
+	}
+}
+
+// 712's pages: B picks the facility (0, 6, 7 and above the Arcade), A 3 only the Tower's; each page's numbers come
+// from its records by id, as records_frontier_values.py showed them.
+void frontierPages() {
+	using apps::Facility;
+	PT_CHECK(apps::frontierPage(0, 1, 0)->facility == Facility::Tower);
+	PT_CHECK(apps::frontierPage(0, 2, 0)->facility == Facility::Factory);
+	PT_CHECK(apps::frontierPage(0, 3, 0)->facility == Facility::Factory);
+	PT_CHECK(apps::frontierPage(0, 4, 0)->facility == Facility::Castle);
+	PT_CHECK(apps::frontierPage(0, 5, 0)->facility == Facility::Hall);
+	PT_CHECK(apps::frontierPage(0, 0, 0)->facility == Facility::Arcade && !apps::frontierPage(0, 0, 0)->arcadeWindows);
+	PT_CHECK(apps::frontierPage(0, 6, 0)->arcadeWindows && apps::frontierPage(0, 9, 0)->facility == Facility::Arcade);
+	PT_CHECK(apps::frontierPage(3, 1, 0) && !apps::frontierPage(3, 2, 0) && !apps::frontierPage(4, 1, 0));
+
+	std::array<std::uint16_t, 100> records{};
+	for (std::size_t id = 0; id < records.size(); ++id) {
+		records[id] = static_cast<std::uint16_t>(1000 + id);
+	}
+	records[0x24] = 1;  // the Hall's single species
+	const auto numbers = [&](std::uint8_t a, std::uint8_t b) {
+		return apps::frontierShown(*apps::frontierPage(a, b, 1), records).numbers;
+	};
+	using N = std::vector<std::uint32_t>;
+	PT_CHECK((numbers(0, 1) == N{1001, 1000}));
+	PT_CHECK((numbers(2, 1) == N{1005, 1004, 1007, 1006} && numbers(3, 1) == N{1007, 1006, 1007, 1006}));
+	PT_CHECK((numbers(0, 2) == N{1011, 1013, 1010, 1012, 1015, 1017, 1014, 1016}));
+	PT_CHECK((numbers(2, 2) == N{1027, 1029, 1026, 1028, 1031, 1033, 1030, 1032}));
+	PT_CHECK((numbers(0, 4) == N{1071, 1072, 1070, 1074} && numbers(1, 4) == N{1079, 1080, 1078, 1082}));
+	PT_CHECK((numbers(0, 5) == N{1035, 0} && numbers(2, 5) == N{0, 0}));
+	PT_CHECK((numbers(0, 6) == N{1095, 1094} && numbers(1, 0) == N{1097, 1096}));
+	for (std::uint8_t a = 0; a < 3; ++a) {
+		for (std::uint8_t b = 0; b < 7; ++b) {
+			const auto page = apps::frontierPage(a, b, 1);
+			PT_CHECK(apps::frontierShown(*page, records).numbers.size() == apps::frontierNumbers(*page));
+		}
+	}
 }
 
 // 473's rooms: B 0 the single (u16s 0, 1) and double (2, 3) rooms, B 1 the multi (4, 5) and link (6, 7).
@@ -170,6 +228,7 @@ int main() {
 	moves();
 	values();
 	towerRooms();
+	frontierPages();
 	inPlay();
 	return test::finish("records_screen_test");
 }

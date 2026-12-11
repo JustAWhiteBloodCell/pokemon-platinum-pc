@@ -124,11 +124,11 @@ RecordsStep stepRecords(RecordsScreen &screen, const input::Actions &pressed) {
 	return out;
 }
 
-std::uint32_t ownRecord(std::size_t record, const std::array<std::uint16_t, 10> &frontier,
+std::uint32_t ownRecord(std::size_t record, std::span<const std::uint16_t> frontier,
 						std::span<const std::uint32_t> records) {
 	std::uint64_t value = 0;
 	if (record < kTowerRecords) {
-		value = frontier[record * kFrontierStep];
+		value = record * kFrontierStep < frontier.size() ? frontier[record * kFrontierStep] : 0;
 	} else {
 		switch (record) {
 		case kAverage: {

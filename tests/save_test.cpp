@@ -483,6 +483,7 @@ void blockZero() {
 	b[0x61B0 + 0x1BB] = 0x12;
 	test::put16(b, 0x68E0 + 8, 100);
 	test::put32(b, 0x3CE8, 50);
+	test::put16(b, 0x68E0 + 2 * 0x63, 777);  // the Frontier's last u16 record
 	b[0x4470] = 9;
 	b[0x4470 + 199] = 4;
 	b[0x6374] = 5;                    // a seal 5 on capsule 0
@@ -496,6 +497,7 @@ void blockZero() {
 	PT_CHECK(s && s->fameEntered == (std::uint64_t{1} << 32 | 1005167133));
 	PT_CHECK(s && s->cardCase[0] == 140 && s->cardCase.back() == 0xAB && s->records.back() == 0x12);
 	PT_CHECK(s && s->starValues[4] == 100 && s->starWord == 50);
+	PT_CHECK(s && s->frontier[4] == 100 && s->frontier[0x63] == 777);
 	PT_CHECK(s && s->store.front() == 9 && s->store.back() == 4 && s->store[1] == 0);
 	PT_CHECK(s && s->capsules[0] == 5 && s->sealCounts[4] == 7 && s->sealCounts[3] == 0 && s->battlePoints == 1234);
 	PT_CHECK(s && s->accessories[0] == 3 && s->accessories[7] == 9 && s->accessories[1] == 0);

@@ -108,6 +108,7 @@ inline constexpr std::size_t savedFlagBytes = 364;      // flags 0-2911; flag 0 
 // polish words, then the signature) and section 20 (the records, stored encrypted).
 inline constexpr std::size_t cardCaseBytes = 0x620, recordsBytes = 0x1BC, recordCount = 0x94;
 inline constexpr std::size_t kStoreBytes = 200;  // section 12's store (game-scripts.md, Command 133)
+inline constexpr std::size_t kFrontierRecords = 100;  // section 23's u16 records below 0x64
 inline constexpr std::size_t kCapsuleBytes = 0x120, kSealKinds = 80;  // section 21's capsules and seal counts
 // The Fashion Case (game-scripts.md, Commands 466 and 469; saves.md): a 4-bit count for each accessory below
 // kCountedAccessories, eight to a word, then from + 0x28 a byte for each backdrop.
@@ -181,6 +182,9 @@ struct Save {
 	// What the card's stars test (trainer-card.md, Stars): section 23's first ten u16 (block 0 + 0x68E0) and section
 	// 12's word at block 0 + 0x3CE8.
 	std::array<std::uint16_t, 10> starValues{};
+	// Section 23's first 100 u16 (block 0 + 0x68E0): the Battle Frontier's records by id (records-screen.md, The
+	// Battle Frontier's record), of which starValues are the first ten.
+	std::array<std::uint16_t, kFrontierRecords> frontier{};
 	std::uint32_t starWord = 0;
 	// Section 12's 200 bytes at + 0x810 (block 0 + 0x4470), of which 133 asks whether any is 0.
 	std::array<std::uint8_t, kStoreBytes> store{};

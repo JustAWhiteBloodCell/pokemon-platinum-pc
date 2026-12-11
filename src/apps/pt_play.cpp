@@ -71,6 +71,7 @@
 #include "apps/starter_screen.h"
 #include "apps/play.h"
 #include "apps/records_screen.h"
+#include "apps/records_screen_frontier.h"
 #include "apps/records_screen_tower.h"
 #include "apps/shop_screen.h"
 #include "apps/trade_screen_play.h"
@@ -851,6 +852,10 @@ int main(int argc, char **argv) {
 	if (!records) {
 		return fail(records.error().message);
 	}
+	auto frontierRecord = apps::FrontierRecordPlay::create(tree);
+	if (!frontierRecord) {
+		return fail(frontierRecord.error().message);
+	}
 	auto tower = apps::TowerRecordPlay::create(tree);
 	if (!tower) {
 		return fail(tower.error().message);
@@ -869,6 +874,7 @@ int main(int argc, char **argv) {
 		shop->forget();
 		records->forget();
 		tower->forget();
+		frontierRecord->forget();
 		trade->forget();
 		cutIn->forget();
 		drawing.reset();
@@ -914,9 +920,11 @@ int main(int argc, char **argv) {
 		drawing->showPropAnimation(g.scripts().propAnimation);
 		drawing->showWalkways(g.scripts().walkways);
 		drawing->showBreak(g.scripts().breakEffect);
-		if (records->open() || tower->open()) {
+		if (records->open() || tower->open() || frontierRecord->open()) {
 			// The records screens draw their own pictures over the field.
-			auto overlays = records->open() ? records->overlays(*renderer, g) : tower->overlays(*renderer, g);
+			auto overlays = records->open() ? records->overlays(*renderer, g)
+							: tower->open() ? tower->overlays(*renderer, g)
+											: frontierRecord->overlays(*renderer, g);
 			if (!overlays) {
 				return std::unexpected(overlays.error());
 			}
@@ -1047,7 +1055,7 @@ int main(int argc, char **argv) {
 		for (std::uint64_t i = 0; i < due && running; ++i) {
 			(*game)->countFrame();
 			bool fieldStepped = false, menuStepped = false, battleStepped = false, shopStepped = false;
-			bool recordsStepped = false, towerStepped = false;
+			bool recordsStepped = false, towerStepped = false, frontierStepped = false;
 			// Opened by 180; a state loaded without it closes it.
 			if (starter.has_value() != (*game)->scripts().starterScreen) {
 				starter = (*game)->scripts().starterScreen ? std::optional<apps::StarterScreen>(apps::StarterScreen{}) : std::nullopt;
@@ -1077,6 +1085,11 @@ int main(int argc, char **argv) {
 				battlePressed = {};
 				confirm = false;
 				shopStepped = true;
+			} else if (frontierRecord->step(**game, battlePressed)) {
+				// The Battle Frontier's record has the frame: the field and 712's script wait.
+				battlePressed = {};
+				confirm = false;
+				frontierStepped = true;
 			} else if (tower->step(**game, battlePressed)) {
 				// The Battle Tower's record has the frame: the field and 473's script wait.
 				battlePressed = {};
@@ -1134,6 +1147,7 @@ int main(int argc, char **argv) {
 								  : shopStepped   ? std::span<const std::uint16_t>(shop->sounds())
 								  : recordsStepped ? std::span<const std::uint16_t>(records->sounds())
 								  : towerStepped   ? std::span<const std::uint16_t>(tower->sounds())
+								  : frontierStepped ? std::span<const std::uint16_t>(frontierRecord->sounds())
 												  : std::span<const std::uint16_t>();
 				apps::AudioCue cue = cues->next(**game, fieldStepped, more);
 				if (starter && starter->cry) {
@@ -1188,6 +1202,7 @@ int main(int argc, char **argv) {
 		shop->pictureEnded();
 		records->pictureEnded();
 		tower->pictureEnded();
+		frontierRecord->pictureEnded();
 		trade->pictureEnded();
 		cutIn->pictureEnded();
 		const sim::FieldState &s = (*game)->state();

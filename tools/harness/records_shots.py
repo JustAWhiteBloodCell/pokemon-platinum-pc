@@ -21,7 +21,7 @@ CASES = {
     "records0a": ((RECORDS, 0), ["a", "down", "a"]),
     "records1": ((RECORDS, 1), ["a", "b", "down", "a"]),
     "records2": ((RECORDS, 2), ["a", "b", "down", "a"]),
-    **{f"frontier{a}-{b}": ((FRONTIER, a, b, 1), []) for a in range(4) for b in range(1, 6)},
+    **{f"frontier{a}-{b}": ((FRONTIER, a, b, 1), []) for a in range(4) for b in range(0, 8)},
     "tower0-0": ((TOWER, 0, 0), []),
     "tower0-1": ((TOWER, 0, 1), []),
     "tower1-0": ((TOWER, 1, 0), ["down", "down"]),

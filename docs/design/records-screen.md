@@ -5,7 +5,8 @@ for each, with the message box below. The script waits until the menu closes. Co
 and 473 (the Battle Tower's) open screens of their own; play does not draw them yet (O140, O142). This page says what
 the game does, as the harness and the explainer showed it, and what the engine does: `src/apps/records_screen.*`
 (`apps::stepRecords`, `apps::recordsPicture`, `apps::RecordsPlay`) and `src/apps/records_screen_tower.*`
-(`apps::towerPicture`, `apps::TowerRecordPlay`), tested by `tests/records_screen_test.cpp`.
+(`apps::towerPicture`, `apps::TowerRecordPlay`) and `src/apps/records_screen_frontier.*` (`apps::frontierPicture`,
+`apps::frontierShown`, `apps::FrontierRecordPlay`), tested by `tests/records_screen_test.cpp`.
 
 How the runs open it: `tools/harness/records_shots.py` rewrites the test-bed script of `script_commands.py`'s house
 state to the command and a cry, as `script_records_screen.py` does, and writes both screens after it opens and after
@@ -78,6 +79,46 @@ bits), with every streak 0. Not compared: other numbers, and entry 10 in place o
 game shows while a challenge is under way (`guess`, not played).
 
 A 1 shows a list of leaders from the save, with a cursor and two pages; play closes it at once (O142).
+
+## The Battle Frontier's record
+
+`712 A B C` shows one page: A the rules (0 single, 1 double, 2 multi, 3 multi with both kinds of partner), B the
+facility (1 the Tower, 2 and 3 the Factory, 4 the Castle, 5 the Hall, any other the Arcade), C the Hall's species.
+A or B closes it with sound 0x5DC (`apps::FrontierRecordPlay`). With A 3, only the Tower's page opens; at the other
+facilities the game shows nothing in the runs, and play closes 712 at once (O140).
+
+- The picture: resource/eng/frontier_graphic/frontier_bg.narc's screen 0x7B (tiles 0x7C, colours 0xAA) on the
+  backdrop; the same for every page. The letters are in graphic/pl_font.narc member 6's colours 1 and 2.
+- Text: bank 16. The title: the facility's name (21 + the facility, Tower first, Arcade last) at x 24 and the rules'
+  (26-28, A 3 as A 2) ending at x 232, both at y 16. Rows are 24 apart from y 56 (16 within a pair): the last
+  streak's label (29) and the best's (31) at x 16, the words (38) at x 84 and the number (40, buffer 0) ending at
+  x 172.
+- The Tower: one pair for rules A, or for A 2 and 3 two pairs headed by entries 32 and 33, the first for rules A and
+  the second for rules 3.
+- The Factory: headed by entry 36 ending at x 240, two parts (Level 50, entry 34, and Open Level, 35, 64 apart), each
+  pair with a second number (40) ending at x 240. B 2 and 3 show the same page.
+- The Castle: headed by entry 37 ending at x 240, a pair from y 80, each with a second number in entry 41 ending at
+  x 240.
+- The Hall: entry 39 with C's species name (bank 412) at y 56, then a pair from y 80.
+- The Arcade: a pair with the words of entry 43 at x 74 and the number ending at x 181, from y 56 for B 0 and 7 and
+  from y 64 for B 6.
+
+The numbers, by record id of section 23 (saves.md; `apps::frontierShown`), last then best:
+- Tower: 2r + 1 and 2r for rules r;
+- Factory: from 0x0A + 8A + 4 × the level: + 1 and + 3 (streak, trades) on the last row, + 0 and + 2 on the best;
+- Castle: from 0x46 + 8A: + 1 and + 2 (streak, points) on the last row, + 0 and + 4 on the best;
+- Hall: from 0x23 + 12A: the last streak, shown only if the record after it holds C; the best streak of C's species
+  is in another save block, not read: play shows 0 (O140);
+- Arcade: from 0x5E + 2A: + 1 on the last row, + 0 on the best.
+
+`confirmed`: `tools/harness/records_frontier_values.py` sets every record id below 0x64 to 1000 + the id (and 0x24 to
+C) and takes 12 pages: the Tower for A 0, 2 and 3, the Factory for A 0, 1 and 2, the Castle for A 0 and 1, the Hall
+for A 0 and 2, and the Arcade for A 0 with B 6 and A 1 with B 0. `pt_menu --frontier A,B --values 1` falls on each to
+the last pixel (colours at 5 bits), and on the pictures with every record 0 for A 0 with B 0-7, A 1 with B 0-6, A 2
+with B 1-6 and A 3 with B 1. Where to look came from the explainer (`likely`); the ids and the layout are what the
+runs show. Not played: entry 30 in place of 29 as the last streak's label while a challenge is under way (the
+explainer's reading: a bit of section 23 + 0x1618 by rules and level for the Factory, + 0x1620 for the Castle and +
+0x1624 for the Arcade, `likely`), and A 3's records of 0x70 and above.
 
 ## Not done (O138)
 
