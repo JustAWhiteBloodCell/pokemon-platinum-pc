@@ -179,6 +179,15 @@ first turn with both at 12. `battle_doubles.py`'s calm cases, battler 2's Calm M
 Tackle beside it: 6 cases, 60 of 60 turns the same, and with the pass after a failed one, every case differs from
 turn 7.
 
+**Dragon Dance** (effect 212) is Calm Mind with Attack and Speed in place of the two special stats, in that order:
+each rises on its own, it fails only with both at 12, and flag 0 takes 10 off with Attack at 12 and 8 with only Speed
+at 12 (the explainer's reading, `likely`, which also has flag 0 take 10 off under Trick Room, not played; Simple, flag
+2 and flag 3 are refused as for Calm Mind). The turn's order is fixed before the raise. `confirmed`:
+`battle_turns.py`'s dance cases, the player's Dragon Dance for eight turns from stage 6, with Attack, Speed or both at
+12, and the trainer's Pokémon (flags 0x03) with Tackle beside Dragon Dance, from stage 6 and with Attack or Speed at
+12, and beside Growl with its Speed at 12 and the player's Attack at stage 0: 34 cases, 240 of 240 turns the same;
+with Speed raised first, 197 of 205.
+
 ## Accuracy and evasion
 
 A hit when the accuracy draw mod 100 is below floor(accuracy x ratio / 100), where the ratio depends on the attacker's

@@ -23,8 +23,8 @@ only refused move of:
 | Assurance 372 (played since) | 231 | 18 | 17 | 7 |
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
-With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn and Rest played, 629 of
-921 trainers use no refused move.
+With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest and Dragon Dance
+played, 634 of 921 trainers use no refused move.
 
 ## Recoil
 

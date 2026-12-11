@@ -196,6 +196,29 @@ CASES.update({
 	                                {**LONG, (1, 0x0C): u16(45) + u16(CALM_MIND), (1, 0x2C): bytes([40, 20]),
 	                                 (1, 0x1D): bytes([12]), (0, 0x19): bytes([0])}) for k in range(8)},
 })
+# Dragon Dance (349, effect 212: the user's attack and speed +1): as Calm Mind's cases, with attack at
+# 0x19 and speed at 0x1B, the trainer's under flags 0x03.
+DRAGON_DANCE = 349
+ENEMY_DANCE = {(1, 0x0C): u16(33) + u16(DRAGON_DANCE), (1, 0x2C): bytes([30, 20])}
+CASES.update({
+	**{f"dance-{name}{k}": Case(WILD, (0x6E000000 + 0x2B3C4D5 * (5 * k + i)) & 0xFFFFFFFF, None, 8,
+	                            {**LONG, **player_move(DRAGON_DANCE), **extra})
+	   for i, (name, extra) in enumerate((("player", {}), ("atk-max", {(0, 0x19): bytes([12])}),
+	                                      ("spe-max", {(0, 0x1B): bytes([12])}),
+	                                      ("both-max", {(0, 0x19): bytes([12]), (0, 0x1B): bytes([12])})))
+	   for k in range(3)},
+	**{f"dance-trainer{k}": Case(TRAINER, (0x6E800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                             {**LONG, **ENEMY_DANCE}, flags=0x03) for k in range(6)},
+	**{f"dance-trainer-{name}{k}": Case(TRAINER, (0x6E900000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF,
+	                                    None, 6,
+	                                    {**LONG, **ENEMY_DANCE, (1, at): bytes([12])}, flags=0x03)
+	   for i, (name, at) in enumerate((("atk-max", 0x19), ("spe-max", 0x1B))) for k in range(4)},
+	**{f"dance-trainer-growl{k}": Case(TRAINER, (0x6EC00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                                   {**LONG, (1, 0x0C): u16(45) + u16(DRAGON_DANCE),
+	                                    (1, 0x2C): bytes([40, 20]),
+	                                    (1, 0x1B): bytes([12]), (0, 0x19): bytes([0])}, flags=0x03)
+	   for k in range(8)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

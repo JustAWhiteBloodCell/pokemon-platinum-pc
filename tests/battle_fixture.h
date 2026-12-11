@@ -63,6 +63,8 @@ inline Data data() {
 	d.moves[340].effectChance = 30;
 	d.moves[369] = mv(Effect::UTurn, 0, 70, 6, 100);
 	d.moves[156] = mv(Effect::Rest, 2, 0, 14, 0);
+	d.moves[349] = mv(Effect::DragonDance, 2, 0, 16, 0);
+	d.moves[349].target = raw(Target::User);
 	d.moves[156].target = raw(Target::User);
 	d.moves[355] = mv(Effect::Roost, 2, 0, 2, 0);
 	d.moves[355].target = raw(Target::User);

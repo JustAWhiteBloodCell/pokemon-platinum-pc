@@ -176,6 +176,15 @@ void turns() {
 	PT_CHECK(bounce.battlers[1].hp == foeHp && airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
 	PT_CHECK(step(bounce, {}, d).has_value());
 	PT_CHECK(!airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
+	// Dragon Dance (battle.md, Dragon Dance): Attack and Speed +1; with Attack at +6, Speed still rises.
+	BattleState dance = wild(3);
+	dance.battlers[0].moves = {349, 0, 0, 0};
+	dance.battlers[0].pp = {20, 0, 0, 0};
+	dance.battlers[0].stages[Attack] = kMaxStage;
+	PT_CHECK(step(dance, {}, d).has_value());
+	// Speed rose though Attack could not; the foe's Growl may then take Attack one below the limit.
+	const auto &danced = dance.battlers[0].stages;
+	PT_CHECK(danced[Speed] == kNeutralStage + 1 && danced[Attack] >= kMaxStage - 1);
 	// Rest (battle-moves.md, Rest): the poison cleared, asleep with the counter at 3, healed in full; at full
 	// HP it fails with its PP spent.
 	BattleState rest = wild(3);

@@ -137,6 +137,7 @@ enum class Effect : std::uint16_t {
 	MudSport = 201,  // while its user carries the mark, Electric moves' power is halved
 	WaterSport = 210,  // while its user carries the mark, Fire moves' power is halved
 	CalmMind = 211,
+	DragonDance = 212,  // the user's Attack and Speed +1
 	Disable = 86,     // the target's last move barred for 3 to 6 turns
 	WorrySeed = 247,  // the target's ability becomes Insomnia
 	HelpingHand = 176,  // the partner's moves this turn at one and a half times the power

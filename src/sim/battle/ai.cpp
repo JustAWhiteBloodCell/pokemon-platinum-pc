@@ -877,7 +877,7 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 		return {};
 	}
 	if (change->also != Hp && aiFlag::has(flags, aiFlag::Bit::Setup)) {
-		return fail("battle: trainer AI flag 3 with Calm Mind is not measured");
+		return fail("battle: trainer AI flag 3 with Calm Mind or Dragon Dance is not measured");
 	}
 	if (change->self && expert) {
 		return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", e));  // O90
