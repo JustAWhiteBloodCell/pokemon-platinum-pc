@@ -458,10 +458,10 @@ public:
 	void countFrame() { sim::wild::advance(wild_.playTime, 1); }
 	const std::optional<sim::battle::BattleState> &battle() const { return wild_.battle; }
 	const std::optional<sim::battle::BattleState> &doubles() const { return wild_.doubles; }
-	// What the last step asked to be heard, in order: sound effects (the scripts' command 73, and the page turn's) and
-	// cries by species (command 76). Not part of the state: each step replaces them.
+	// What the last step asked to be heard, in order: sound effects (the scripts' command 73, and the page turn's),
+	// cries by species (command 76) and sounds to stop (command 74). Not part of the state: each step replaces them.
 	struct Heard {
-		std::vector<std::uint16_t> sounds, cries;
+		std::vector<std::uint16_t> sounds, cries, stopped;
 	};
 	const Heard &heard() const { return heard_; }
 	// The last script that failed, with its command, until another fails; empty if none has.

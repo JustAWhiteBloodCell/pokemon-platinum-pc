@@ -122,6 +122,7 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 	}
 	if (stepped) {
 		cue.sounds = game.heard().sounds;
+		cue.stoppedSounds = game.heard().stopped;
 		for (const std::uint16_t species : game.heard().cries) {
 			cue.cries.push_back({species});
 		}
@@ -257,6 +258,10 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 		sounds_[player] = std::move(*made);
 		return {};
 	};
+	// 74 stops its sequence wherever it plays (game-scripts.md, Command 74).
+	for (const std::uint16_t s : cue.stoppedSounds) {
+		std::erase_if(sounds_, [s](const auto &on) { return on.second && on.second->sequence == s; });
+	}
 	for (const std::uint16_t s : cue.sounds) {
 		if (auto started = start(voice(s)); !started) {
 			return started;

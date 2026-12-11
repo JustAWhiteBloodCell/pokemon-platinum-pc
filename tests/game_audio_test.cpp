@@ -255,6 +255,11 @@ void playersRom() {
 	PT_CHECK(a->hear({std::nullopt, 0, std::nullopt, {apps::kPageSound}}) && player(apps::kPageSound) && player(music));
 	PT_CHECK(a->render(first) && !player(apps::kPageSound) && player(music) && a->music() == music);
 	PT_CHECK(b->render(other) && first != other);  // the sound was heard
+	// 74 stops a sound that plays: the music goes on (game-scripts.md, Command 74).
+	apps::AudioCue stop;
+	PT_CHECK(a->hear({std::nullopt, 0, std::nullopt, {apps::kPageSound}}) && player(apps::kPageSound));
+	stop.stoppedSounds = {apps::kPageSound};
+	PT_CHECK(a->hear(stop) && !player(apps::kPageSound) && player(music));
 	PT_CHECK(!a->hear({std::uint16_t{0xFFF0}, 0, std::nullopt, {}}));  // no such sequence
 	music2(tree, music, (*zones)[412][0]);
 	volume643(tree, music);

@@ -287,6 +287,20 @@ void useFades() {
 // The shops of goods from the player's ROM (tools/harness/shop_goods_buy.py): 329's list 0 starts with goods 7 at 500,
 // 330's with seal 1 at 50, and 728's with item 333 at 32 points; buying takes the money or points and keeps the goods,
 // and the game's state keeps what is held.
+// 74's stopped sounds leave the state with the step that heard them, for the audio to stop (play-audio.md).
+void soundsStopped(const rom::Image &image, const apps::PlayOptions &base) {
+	apps::PlayOptions options = base;
+	options.scripts.soundsStopped = {0x5DC, 0x602};
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game)
+		return;
+	apps::Game &g = **game;
+	PT_CHECK(g.step({}).has_value());
+	PT_CHECK((g.heard().stopped == std::vector<std::uint16_t>{0x5DC, 0x602}) && g.scripts().soundsStopped.empty());
+	PT_CHECK(g.step({}).has_value() && g.heard().stopped.empty());
+}
+
 void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base) {
 	formats::Save save;
 	save.zone = 342;
@@ -2551,6 +2565,7 @@ void playersRom() {
 	propAnimated(*image, tree, options);
 	boxSlotsCounted();
 	goodsShopSold(*image, options);
+	soundsStopped(*image, options);
 	servedAtOnce();
 	eventSlots();
 	paddedNumbers();

@@ -78,6 +78,7 @@ struct AudioCue {
 	std::vector<Cry> cries{};  // cries started this step, in order, after the sounds
 	std::vector<PannedSound> panned{};  // sequences started this step with a pan, after the cries
 	bool mono = false;         // the options' sound is MONO: every voice at the centre
+	std::vector<std::uint16_t> stoppedSounds{};  // sequences a script stopped this step (74), before the sounds start
 	bool operator==(const AudioCue &) const = default;
 };
 

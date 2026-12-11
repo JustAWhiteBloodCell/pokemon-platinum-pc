@@ -31,7 +31,10 @@ Command 81) the cue has no music and says `stopped`: the field's voice is droppe
 from its beginning. When the scripts' `musicStarts` changes (82; game-scripts.md, Command 82) the cue says `restart`: the field's voice is
 dropped and the zone's music starts from its beginning (O74). The cue's `volume` is `script::volumeNow` of the scripts' fade (84 and 85; game-scripts.md,
 Commands 84 and 85), and the field's voice is scaled by it over 127; it plays on beneath, even at 0 (O72). Any other sequence starts on the sound player its
-archive record names (the INFO record's player byte), in place of what that player plays. Music asked again while it
+archive record names (the INFO record's player byte), in place of what that player plays. A sound command 74 stopped
+(`ScriptState::soundsStopped`, which play moves into the step's `Game::heard()` and clears) comes in the cue's
+`stoppedSounds`: whatever voice plays that sequence is dropped before the cue's sounds start (game-scripts.md,
+Command 74). Music asked again while it
 plays goes on. Each sequence is read once and kept. A sequence that cannot be read or played is reported once by
 `pt_play` and play goes on.
 

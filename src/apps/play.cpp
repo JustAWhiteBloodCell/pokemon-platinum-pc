@@ -1211,8 +1211,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		ropeEnded_ = next->frames;
 	}
 	std::vector<std::uint16_t> cries = std::move(scripts.cries);
+	std::vector<std::uint16_t> stopped = std::move(scripts.soundsStopped);
 	scripts.sounds.clear();
 	scripts.cries.clear();
+	scripts.soundsStopped.clear();
 	// Sweet Scent's wait ended: a battle on an encounter tile, otherwise its script (field-movement.md, From the party
 	// menu).
 	if (next->scented) {
@@ -1291,7 +1293,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	scripts_ = std::move(scripts);
 	box_ = *shown;
 	box_.frame = frameOf(scripts_.options);
-	heard_ = {std::move(sounds), std::move(cries)};
+	heard_ = {std::move(sounds), std::move(cries), std::move(stopped)};
 	return {};
 }
 
