@@ -2453,6 +2453,22 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 			beside[f] = boulder ? kPushable : kPerson;
 		}
 	}
+	// The tiles beside the player whose step trigger would run on arriving (field-movement.md, Step triggers), x | z
+	// << 16, `none` for the others: a walk onto one does not take a warp there, for the trigger comes first.
+	std::array<std::int64_t, script::kFacings> triggered{};
+	triggered.fill(kNone);
+	for (std::uint8_t f = 0; f < triggered.size() && scripts.contexts.empty(); ++f) {
+		const auto [dx, dz] = ahead(static_cast<Facing>(f));
+		FieldState there = state;
+		there.x += dx, there.z += dz;
+		auto script = there.x < 0 || there.z < 0 ? Result<std::optional<std::uint16_t>>{} : world_->trigger(there, scripts);
+		if (!script) {
+			return std::unexpected(script.error());
+		}
+		if (*script) {
+			triggered[f] = there.x | static_cast<std::int64_t>(there.z) << kTileZShift;
+		}
+	}
 	auto strength = script::flag(scripts, strengthFlag);
 	if (!strength) {
 		return fail(strength.error().message);
@@ -2464,7 +2480,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	static_assert(kMovableWarps == 8, "one input per moved warp below");
 	// dx, dz, run, shift, strength, the gym's count, the water's level and the walkways
 	constexpr std::size_t kPlainInputs = 8;
-	const std::array<lua::Field, kPlainInputs + sent.size() + kMovableWarps + beside.size()> in{
+	const std::array<lua::Field, kPlainInputs + sent.size() + kMovableWarps + beside.size() + triggered.size()> in{
 		{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
 		 {"dz", std::clamp<std::int64_t>(input.dz, -1, 1), -1, 1},
 		 {"run", input.run ? 1 : 0, 0, 1},
@@ -2488,7 +2504,11 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		 {"beside0", beside[0], kNobody, kPushable},
 		 {"beside1", beside[1], kNobody, kPushable},
 		 {"beside2", beside[2], kNobody, kPushable},
-		 {"beside3", beside[3], kNobody, kPushable}}};
+		 {"beside3", beside[3], kNobody, kPushable},
+		 {"trigger0", triggered[0], kNone, kTileMost},
+		 {"trigger1", triggered[1], kNone, kTileMost},
+		 {"trigger2", triggered[2], kNone, kTileMost},
+		 {"trigger3", triggered[3], kNone, kTileMost}}};
 	if (auto r = rules_.step(fields, in); !r) {
 		return fail(r.error().message);
 	}

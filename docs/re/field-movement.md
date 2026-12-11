@@ -425,15 +425,21 @@ variable 0x4000:
   runs 2 frames later. The player stays on the tile with the pad still held.
 - With the variable 1 the player walks on to (11, 24) on frame 32, and nothing runs.
 - Standing on the tile after a warp, or being moved onto it by a script's movement list (94), runs nothing.
-By the explainer's reading (`likely`): the check runs once, on the frame a step onto the tile ends, whether walked,
-run or ridden; a trigger that fires comes before the warp under the player, the Great Marsh's step count, the repel
-and the encounter, none of which then happen; of two triggers over a tile the first in the file whose variable holds
-its value runs; the word at +10 is not read. Not run in the harness: two triggers over one tile, a run's or a bike's
-step, a warp under a trigger.
+- Running (from (11, 20), B held) the tile is reached on frame 24 and 604 runs on 26; on the bike, 17 and 19.
+- A trigger beats a warp under it: the ROM has six warps under triggers, in zones 203, 284, 414, 464 and 494. Down
+  onto those of zones 203, 284 and 494, the warp leads on while the variable does not match; while it does, the
+  trigger's script starts on the frame after the tile is reached and the player stays on the warp's tile.
+By the explainer's reading (`likely`): the check runs once, on the frame a step onto the tile ends; a trigger that
+fires comes before the Great Marsh's step count, the repel and the encounter, none of which then happen; of two
+triggers over a tile the first in the file whose variable holds its value runs; the word at +10 is not read. Not run
+in the harness: two triggers over one tile.
 
 In the engine, `FieldWorld::trigger` finds the script. Play asks it when a walk ends on a new tile with no script
-running, starts the script with a frame's wait, and skips the Great Marsh's step, the repel and the encounter; a warp
-under a trigger is taken all the same (`field_test`, `triggers`; `play_test`, `liftRidesInPlay`).
+running, starts the script with a frame's wait, and skips the Great Marsh's step, the repel and the encounter. The
+field step is given the tiles beside the player where a trigger would run (`trigger0`-`trigger3`), and a walk onto
+one takes no warp there. The engine's bike reaches the tile of this run on frame 18, a frame after the game's, within
+the slip The bicycle notes (`field_test`, `triggers`; `play_test`, `liftRidesInPlay`, `triggerRunAndBike` and
+`warpUnderTrigger`).
 
 ## Walkways
 

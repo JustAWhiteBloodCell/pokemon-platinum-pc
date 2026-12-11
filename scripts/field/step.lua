@@ -173,10 +173,22 @@ local function follow(state, input, w)
 	settle(state, input)
 end
 
--- On a new tile: the zone of its cell, the ground's height, and its warp unless it is one taken by walking off.
+-- Whether a step trigger runs on the tile (input.trigger0-3, the tiles beside the player where one would): then the
+-- trigger comes first and a warp there is not taken (field-movement.md, Step triggers).
+local function triggered(state, input)
+	local tile = state.x | state.z << TILE_Z_SHIFT
+	for f = 0, 3 do
+		if input["trigger" .. f] == tile then return true end
+	end
+	return false
+end
+
+-- On a new tile: the zone of its cell, the ground's height, and its warp unless it is one taken by walking off or a
+-- step trigger there runs first.
 local function arrive(state, input)
 	state.zone = zone_at(state.zone, state.x, state.z)
 	settle(state, input)
+	if triggered(state, input) then return end
 	local w = warp_here(state, input)
 	if w == NONE or EXITS[behaviour(state.zone, state.x, state.z)] ~= nil then return end
 	follow(state, input, w)

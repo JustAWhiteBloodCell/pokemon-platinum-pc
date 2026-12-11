@@ -417,6 +417,86 @@ void liftsRide(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
+// A trigger reached running or on the bike (field-movement.md, Step triggers): from (11, 20) down onto Iron Island's
+// lift tile, the 604 comes 2 frames after the tile is reached, as tools/harness/field_trigger.py saw on frames 24 and
+// 26 running, 17 and 19 on the bike. The engine's bike reaches the tile on frame 18: its first tile from standing
+// comes a frame later than the game's, within the slip field-movement.md (The bicycle) notes.
+void triggerRunAndBike(const rom::Image &image, const apps::PlayOptions &base) {
+	struct Way {
+		bool bike;
+		int reached;
+	};
+	for (const Way way : {Way{false, 24}, Way{true, 18}}) {
+		apps::PlayOptions options = base;
+		options.zone = 291;
+		options.at = std::array<std::int32_t, 2>{11, 20};
+		options.scripts.runningShoes = true;
+		options.registered = apps::kBicycle;
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game)
+			continue;
+		apps::Game &g = **game;
+		for (int k = 0; k < 20; ++k) {
+			PT_CHECK(g.step({}).has_value());
+		}
+		if (way.bike) {
+			PT_CHECK(g.pressItem().has_value() && g.state().ride == sim::Ride::Bike);
+		}
+		const std::uint8_t floor = g.scripts().rideLift ? g.scripts().rideLift->floor : 0;
+		int reached = -1, rode = -1;
+		for (int k = 0; k < 100 && rode < 0; ++k) {
+			PT_CHECK(g.step({.dz = 1, .run = !way.bike}).has_value());
+			if (reached < 0 && g.state().z == 23)
+				reached = k;
+			if (g.scripts().rideLift && g.scripts().rideLift->floor != floor)
+				rode = k;
+		}
+		std::printf("play_test: trigger %s: reached %d, 604 %d\n", way.bike ? "by bike" : "running", reached, rode);
+		PT_CHECK(reached == way.reached && rode == reached + 2);
+	}
+}
+
+// A warp under a trigger (field-movement.md, Step triggers): onto zone 494's warp at (8, 13) from above, the warp
+// leads to zone 497 while variable 0x410D is 0; while it is 1 the trigger's script starts instead, on the frame the
+// tile is reached, and the player stays on the warp's tile (tools/harness/field_trigger.py). Zones 203 and 284, with
+// the other warps under triggers, set their variable as the player enters. (Zone 494's own level script stops on 606,
+// which has no meaning yet.)
+void warpUnderTrigger(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kZone = 494, kVariable = 0x410D, kOtherZone = 497;
+	constexpr std::int32_t kWarpX = 8, kWarpZ = 13;
+	for (const std::uint16_t value : {std::uint16_t{0}, std::uint16_t{1}}) {
+		apps::PlayOptions options = base;
+		options.zone = kZone;
+		options.at = std::array<std::int32_t, 2>{kWarpX, kWarpZ - 1};
+		options.facing = sim::Facing::Down;
+		PT_CHECK(script::setVariable(options.scripts, kVariable, value).has_value());
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game)
+			continue;
+		apps::Game &g = **game;
+		for (int k = 0; k < 20; ++k) {
+			PT_CHECK(g.step({}).has_value());
+		}
+		int reached = -1, started = -1;
+		for (int k = 0; k < 120; ++k) {
+			const bool idle = g.scripts().contexts.empty();
+			PT_CHECK(g.step({.dz = 1}).has_value());
+			if (reached < 0 && g.state().zone == kZone && g.state().z == kWarpZ)
+				reached = k;
+			if (started < 0 && idle && !g.scripts().contexts.empty())
+				started = k;
+		}
+		if (value == 0) {
+			PT_CHECK(g.state().zone == kOtherZone);
+		} else {
+			PT_CHECK(g.state().zone == kZone && g.state().x == kWarpX && g.state().z == kWarpZ && reached >= 0 &&
+					 started == reached);
+		}
+	}
+}
+
 // Iron Island's lift (field-movement.md, Lifts): walking onto zone 291's lift tile, its step trigger (events.md,
 // Triggers) runs script 2, whose 604 comes 2 frames after the tile is reached, as tools/harness/field_trigger.py saw;
 // the player stays on the tile with the pad still held. The lift rides down from the top, or up from below; the
@@ -2833,6 +2913,8 @@ void playersRom() {
 	warpsBack(*image, options);
 	liftsRide(*image, options);
 	liftRidesInPlay(*image, options);
+	triggerRunAndBike(*image, options);
+	warpUnderTrigger(*image, options);
 	servedAtOnce();
 	eventSlots();
 	paddedNumbers();
