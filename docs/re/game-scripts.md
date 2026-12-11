@@ -719,7 +719,8 @@ time and not a rule of the game. An entry of several pages is drawn whole, so th
 the box matched none of 44's first pages). Entry 9, past the test bed's bank, printed nothing and the script went on
 in 43's frame. Its 10 uses (survey_script_commands.py) print entries 9-33, most between sounds; file 273's entry 1 now ends, and
 file 44's entry 1 and file 201's entries 0 and 13 run on past the pass's 64 frames. The engine sets the message with
-`Message::atOnce` and goes on in the same frame, without the load time (O151).
+`Message::atOnce` and goes on in the same frame, without the load time; play opens it on its last page, fully
+printed.
 
 **Command 651** (`confirmed` by `tools/harness/script_variable_target.py`, from the test-bed script: event
 variable 0x4043 + N written, then `651 N 0x4080` and a cry; the explainer named the routines and the table). A byte N
