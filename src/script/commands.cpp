@@ -217,6 +217,23 @@ Result<Flow> onPercentRoll(Machine &m) {
 	return Flow::Continue;
 }
 
+// 735 (game-scripts.md, Command 735): a variable; one field draw's low four bits, 0-15. The script goes on at once.
+Result<Flow> onFieldNibble(Machine &m) {
+	constexpr std::uint16_t kLowBits = 0xF;
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto drawn = fieldDraw(m, "735");
+	if (!drawn) {
+		return std::unexpected(drawn.error());
+	}
+	if (auto set = setVariable(m.state(), *out, static_cast<std::uint16_t>(*drawn & kLowBits)); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
 // 651 (game-scripts.md, Command 651): N (a byte), then a variable; 1 when event variable kFirstTargeted + N holds
 // its target, else 0. The game takes N 4 past its table; the engine refuses it. The script goes on at once.
 Result<Flow> onAtTarget(Machine &m) {
@@ -438,6 +455,7 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::EndCalled, onEndCalled);
 	c.set(Command::RandomBelow, onRandomBelow);
 	c.set(Command::PercentRoll, onPercentRoll);
+	c.set(Command::FieldNibble, onFieldNibble);
 	c.set(Command::AtTarget, onAtTarget);
 	c.set(Command::ClearFlag614, onClearFlag614);
 	c.set(Command::Nothing505, onNothing505);

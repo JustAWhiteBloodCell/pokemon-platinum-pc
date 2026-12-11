@@ -327,6 +327,7 @@ enum class Command : std::uint16_t {
 	SetPersonBit = 434,
 	Geonet = 517,
 	Unnamed634 = 634,
+	FieldNibble = 735,
 	ShowPeople = 813,
 	AddListedPerson = 785,
 	RemoveListedPerson = 786,
