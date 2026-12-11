@@ -332,6 +332,7 @@ enum class Command : std::uint16_t {
 	ShowPeople = 813,
 	AddListedPerson = 785,
 	RemoveListedPerson = 786,
+	SpecialWildBattle = 792,
 	UnshowPeople = 814,
 	RaisePeople = 817,
 	UnshowRaised = 818,

@@ -125,8 +125,9 @@ Result<Flow> onRivalBattle(Machine &m) {
 	return Flow::Yield;
 }
 
-// 701 (game-scripts.md, Command 701): a wild Pokémon's species and level (values; the level's low byte). The result
-// goes to battleResult, for 236; a loss neither heals nor whites out: the script runs 235.
+// 701 and 792 (game-scripts.md, Commands 701 and 792): a wild Pokémon's species and level (values; the level's low
+// byte). The result goes to battleResult, for 236; a loss neither heals nor whites out: the script runs 235. 792's
+// marks on the foe are not modelled (O165).
 Result<Flow> onWildBattle(Machine &m) {
 	auto read = values<2>(m);
 	if (!read) {
@@ -191,6 +192,7 @@ void addBattleCommands(Commands &c) {
 	c.set(Command::TrainerBattle, battle(Battle::Trainers));
 	c.set(Command::RivalBattle, onRivalBattle);
 	c.set(Command::WildBattle, onWildBattle);
+	c.set(Command::SpecialWildBattle, onWildBattle);
 	c.set(Command::PartnerBattle, battle(Battle::Partnered));
 	c.set(Command::FirstTrainerBattle, battle(Battle::First));
 	c.set(Command::WhiteOut, onWhiteOut);
