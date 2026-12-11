@@ -948,7 +948,7 @@ struct ScriptState {
 	std::vector<ItemChange> items;
 	// Changes to the seal case (148), in order, until play applies them; 148's later answers see them.
 	std::vector<SealChange> seals;
-	// Species 794 marked seen (1 to kLastSpecies), in order, for play to set their Pokédex bits (O177: not yet).
+	// Species 794 marked seen (1 to kLastSpecies), in order, for play to set their Pokédex bits at the step's end.
 	std::vector<std::uint16_t> seenSpecies;
 	// The message the scripts last asked for (command 44), for the message box to show.
 	std::optional<Message> message;
@@ -1045,8 +1045,8 @@ struct ScriptState {
 	VolumeFade musicVolume;
 	// This step is a sound tick, which lowers `musicVolume.left`; ticks come on every other step.
 	bool soundTick = false;
-	// Save section 10's special slot (script-commands/700-799.md, Command 754): none until 754 writes it,
-	// since no save gives it here.
+	// Save section 10's special slot (script-commands/700-799.md, Command 754): play gives the save's; none until 754
+	// writes it where no save is given.
 	std::optional<std::array<std::uint8_t, kSpecialSlotSize>> specialSlot;
 	// Save section 7's byte, which 557 sets to 1 and reads, and the profile's bit, which
 	// 557 sets (script-commands/500-599.md, Command 557); play loads and saves them.

@@ -11,7 +11,7 @@ COMMANDS = {
 	"100-199.md": "**Command 190** (a warp). **102** makes a person.\n\n**Commands 150 and 151** (gifts).\n",
 	"400-499.md": "**Commands 475-477** (a session).\n",
 }
-GAME_SCRIPTS = "| 48 | none | wait |\n\n**94** takes a person.\n"
+GAME_SCRIPTS = "| 48 | none | wait |\n| 190 | five values | a warp |\n\n**94** takes a person.\n"
 
 
 def tree(root):
@@ -32,7 +32,7 @@ class CommandRefsTest(unittest.TestCase):
 		self.dir.cleanup()
 
 	def test_homes(self):
-		self.assertEqual(self.where[190], "100-199.md")
+		self.assertEqual(self.where[190], "100-199.md")  # its paragraph, though game-scripts.md's table lists it
 		self.assertEqual(self.where[102], "100-199.md")
 		self.assertEqual(self.where[151], "100-199.md")
 		self.assertEqual(self.where[476], "400-499.md")

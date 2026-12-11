@@ -153,8 +153,8 @@ struct SavedPhrase {
 [[nodiscard]] std::uint8_t partyBadSlots(std::span<const sim::battle::Battler> party,
 										 std::span<const formats::PartyMember> saved);
 
-// The game's word for a battle's outcome, which 236, 237 and 700 read (script::battleEnd; game-scripts.md, Command
-// 700): a catch 4 and a run 5, as tools/harness/view_battle_caught.py saw the battle's own result.
+// The game's word for a battle's outcome, which 236, 237 and 700 read (script::battleEnd; script-commands/700-799.md,
+// Command 700): a catch 4 and a run 5, as tools/harness/view_battle_caught.py saw the battle's own result.
 [[nodiscard]] std::uint32_t battleResult(sim::wild::Outcome outcome);
 
 // Where a walkway prop stands and how it is turned at `rotation` (field-movement.md, Walkways): at its tile's middle,
@@ -191,8 +191,8 @@ inline constexpr std::uint16_t kMarshOutOfBallsScript = 8809;
 // nothing in play raises them yet.
 [[nodiscard]] std::vector<std::array<std::uint8_t, script::kConditions>> partyConditions(const sim::wild::State &wild);
 
-// The door models 360 looks for: the 20 build_model.narc members in a table of overlay 5 (game-scripts.md, Commands
-// 360-364).
+// The door models 360 looks for: the 20 build_model.narc members in a table of overlay 5 (script-commands/300-399.md,
+// Commands 360-364).
 inline constexpr rom::CodeTable kDoorModelTable{5, 0x27D14};
 inline constexpr std::uint32_t kDoorModelCount = 20;
 // The prop whose texture animations 572 plays (script-commands/500-599.md, Command 572): loaded with its poses as doors
@@ -245,6 +245,9 @@ void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std
 // new game's zeros where there is none (script-commands/400-499.md, Commands 480 and 484). 709 and 721 never clear
 // record 0.
 void giveFrontier(script::Input &input, const formats::Save *save);
+// What 302 and 303 ask of save section 14 (script::Input::usedRecords and usedPhotos): `save`'s, or none in use where
+// there is none, as a new game marks none (script-commands/300-399.md, Commands 302 and 303; new-game.md).
+void giveUsedRecords(script::Input &input, const formats::Save *save);
 
 // The inverse of a column-major 4x4 matrix, by elimination; none if it has none.
 [[nodiscard]] std::optional<render::Matrix> inverse(const render::Matrix &m);

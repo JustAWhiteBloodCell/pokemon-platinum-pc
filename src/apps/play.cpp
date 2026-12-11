@@ -801,6 +801,11 @@ void giveFrontier(script::Input &input, const formats::Save *save) {
 	input.frontierByte = s.frontierByte;
 }
 
+void giveUsedRecords(script::Input &input, const formats::Save *save) {
+	input.usedRecords = save ? save->usedRecords : 0;
+	input.usedPhotos = save ? save->usedPhotos : 0;
+}
+
 script::Input Game::scriptInput(const sim::FieldState &state, const script::ScriptState &scripts, bool out, bool press,
 							   std::uint16_t pad) const {
 	const auto fighters = static_cast<std::uint8_t>(std::count_if(
@@ -910,6 +915,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.section12Count = startSave_ ? startSave_->starWord : 0;
 	// 727's bit as saved, or a new game's 0; 726 played sets it (serveAtOnce), but it is not written (O133).
 	told.extraSaveMade = startSave_ && startSave_->extraSaveMade;
+	giveUsedRecords(told, startSave_ ? &*startSave_ : nullptr);
 	const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
 								  : std::span<const formats::PartyMember>{};
 	told.partyEventSlots = partyEventSlots(wild_.party, saved);
@@ -1170,6 +1176,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	scripts.items.clear();
 	// The seal case changes the scripts made this step (148), which 148 kept within 0 and the most held.
+	// The species 794 marks seen (script-commands/700-799.md, Command 794) go in the Pokédex's seen bits.
+	for (const std::uint16_t species : std::exchange(scripts.seenSpecies, {})) {
+		formats::setDexBit(wild.dexSeen, species);
+	}
 	for (const script::SealChange &c : std::exchange(scripts.seals, {})) {
 		goodsHeld_.seals[c.seal - 1u] = static_cast<std::uint8_t>(goodsHeld_.seals[c.seal - 1u] + c.n);
 	}
@@ -2334,6 +2344,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.gender = save.gender;
 	options.scripts.look = save.look;
 	options.scripts.options = save.options;
+	options.scripts.specialSlot = save.specialSlot;
 	options.party.clear();
 	options.trainerId = save.trainerId;
 	options.money = save.money;

@@ -10,14 +10,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 COMMANDS = "docs/re/script-commands"
-GAME_SCRIPTS = "docs/re/game-scripts.md"
 SUFFIXES = (".cpp", ".h", ".py", ".md", ".lua", ".txt", ".cmake")
 # A paragraph's heading: bold at the start of a line, holding the ids ("**Command 568**", "**Commands 302 and 303**",
 # "**Commands 475-477**"); or a bold id inside a paragraph ("**102** makes the same person").
 HEADING = re.compile(r"^\*\*([^*]*\d[^*]*)\*\*")
 BOLD_ID = re.compile(r"\*\*(\d+)\*\*")
-# Ids game-scripts.md documents itself, in its tables ("| 48 | none |") or its own bold ids.
-TABLE_ID = re.compile(r"^\| (\d+) \|", re.M)
 # The old form, plain or as a markdown link, across a line break and a comment's marks: the groups are the link's
 # path before the file name (None when plain), the words between the file and the id, and the id.
 GAP = r"(?:\s|//|#)+"
@@ -26,8 +23,8 @@ OLD = re.compile(r"(?<![\w/])(?:\[game-scripts\.md\]\(([^)]*?)game-scripts\.md\)
 
 
 def homes(root=ROOT):
-	"""Each id with a paragraph in script-commands/, and the file's name; ids game-scripts.md documents are left
-	out."""
+	"""Each id with a paragraph in script-commands/, and the file's name. An id without one (48 and 50, in
+	game-scripts.md's tables, or 94 in its own section) is left out."""
 	found = {}
 	for f in sorted((root / COMMANDS).glob("*.md")):
 		for line in f.read_text().split("\n"):
@@ -39,9 +36,6 @@ def homes(root=ROOT):
 			ids += [int(n) for n in BOLD_ID.findall(line)]
 			for n in ids:
 				found.setdefault(n, f.name)
-	own = (root / GAME_SCRIPTS).read_text()
-	for n in TABLE_ID.findall(own) + BOLD_ID.findall(own):
-		found.pop(int(n), None)
 	return found
 
 

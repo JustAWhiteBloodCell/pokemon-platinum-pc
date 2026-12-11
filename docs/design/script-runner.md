@@ -145,8 +145,9 @@ writes 1 or 0; 705/706, 397/398 and 600/601 set and clear `saveInfo`, `saveClock
 draws them; 399 writes `reply` when the starter gave one; 400 waits with `Until::Timer`. 557 sets or reads `section7Mark` (the national Pokédex) and sets `profileMark` (script-commands/500-599.md, Command 557; O78); 344 sets `dexGiven` and 343 reads it (script-commands/300-399.md, Commands 343 and 344). 360-364 keep doors in `doors` by tag, found through `Input::doorAt`, open and close them with their sound, and 361 waits `doorFrames` (`Until::Door`; script-commands/300-399.md, Commands 360-364; O79). 346 sets `runningShoes` and 345 reads it; 643 sets `sequenceVolume` (script-commands/300-399.md, Commands 345 and 346, Command 643; O80). 328 sets `shop` to its list (0-19), and 327 to the badge mart, and waits (`Until::Shop`) until whoever
 runs the shop clears it; the shop changes the bag and money, and the script reads nothing back
 (script-commands/300-399.md,
-Command 328; [shop-screen.md](shop-screen.md)). 568 reads `group1` and, for six kinds, `kindBytes`; kind 6 reads `watch`, and kind 9 `Input::usedRecords` (game-scripts.md,
-Command 568; O60, O73).
+Command 328; [shop-screen.md](shop-screen.md)). 568 reads `group1` and, for six kinds, `kindBytes`; kind 6 reads
+`watch`, and kind 9 `Input::usedRecords`, which play gives from the save (script-commands/500-599.md, Command 568;
+O60).
 
 The bag's commands ask the runner's input: 123 and 125 call `Input::itemRoom` (item, n) and 124 and 126
 `Input::itemCount` (the count in the first slot of the item's own pocket, none if no slot holds it), and each writes 1

@@ -565,8 +565,8 @@ void soundsStopped(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(g.step({}).has_value() && g.heard().stopped.empty());
 }
 
-// 43's message is drawn whole at once: the box opens on its last page, every letter printed (game-scripts.md, Command
-// 43); 44's starts on its first page with none.
+// 43's message is drawn whole at once: the box opens on its last page, every letter printed
+// (script-commands/000-099.md, Command 43); 44's starts on its first page with none.
 void messageAtOnce(const rom::Image &image, const apps::PlayOptions &base) {
 	const auto boxOf = [&](script::Message m) -> std::optional<apps::MessageBox> {
 		apps::PlayOptions options = base;
@@ -698,6 +698,37 @@ void frontierGiven() {
 	save.frontierMarks = 1 << 13 | 1 << 0;  // the first two tiers ended
 	save.frontierByte = 7;
 	PT_CHECK((answers(&save) == std::pair<std::uint16_t, std::uint16_t>{3, 7}));
+	PT_CHECK((answers(nullptr) == std::pair<std::uint16_t, std::uint16_t>{0, 0}));
+}
+
+// 302 and 303 answer from the save's section 14, and nothing is in use without a save (apps::giveUsedRecords;
+// script-commands/300-399.md, Commands 302 and 303).
+void usedRecordsGiven() {
+	constexpr std::uint16_t kRecord = 302, kPhoto = 303, kEnd = 2, kTableEnd = 0xFD13, kRecords = 0x8004,
+							kPhotos = 0x8005, kX = 3;
+	const std::vector<std::uint8_t> file{2, 0, 0, 0, kTableEnd & 0xFF, kTableEnd >> 8, kRecord & 0xFF, kRecord >> 8,
+										 kX, 0, kRecords & 0xFF, kRecords >> 8, kPhoto & 0xFF, kPhoto >> 8,
+										 kX, 0, kPhotos & 0xFF, kPhotos >> 8, kEnd, 0};
+	const script::Files files = [&file](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		return n == 0 ? rom::Result<rom::Bytes>(rom::Bytes(file)) : std::unexpected(rom::Error{"no such file"});
+	};
+	const script::Commands commands = script::Commands::engine();
+	const auto answers = [&](const formats::Save *save) -> std::pair<std::uint16_t, std::uint16_t> {
+		script::Input input;
+		apps::giveUsedRecords(input, save);
+		script::ScriptState s;
+		PT_CHECK(script::start(s, files, {0, 0, 0}).has_value());
+		for (int frame = 0; frame < 4 && !s.contexts.empty(); ++frame) {
+			PT_CHECK(script::step(s, commands, files, input).has_value());
+		}
+		PT_CHECK(s.contexts.empty());
+		return {script::variable(s, kRecords).value_or(0xFFFF), script::variable(s, kPhotos).value_or(0xFFFF)};
+	};
+	formats::Save save;
+	save.usedRecords = 1 << kX;
+	PT_CHECK((answers(&save) == std::pair<std::uint16_t, std::uint16_t>{1, 0}));
+	save.usedPhotos = 1 << kX;
+	PT_CHECK((answers(&save) == std::pair<std::uint16_t, std::uint16_t>{1, 1}));
 	PT_CHECK((answers(nullptr) == std::pair<std::uint16_t, std::uint16_t>{0, 0}));
 }
 
@@ -978,8 +1009,11 @@ void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
 	save.gender = 1;
 	save.trainerId = 0xC8CE7175;
 	save.pockets[1] = {{17, 3}};
+	save.specialSlot[0] = 6;  // a slot as 754 leaves it, but tag 6 (script-commands/700-799.md, Command 754)
 	apps::PlayOptions options = base;
 	PT_CHECK(apps::startFromSave(save, options).has_value());
+	PT_CHECK(options.scripts.specialSlot && *options.scripts.specialSlot == save.specialSlot);
+	options.scripts.seenSpecies = {25, 493};  // as 794 leaves them (script-commands/700-799.md, Command 794)
 	PT_CHECK(options.zone == 342 && options.at == (std::array<std::int32_t, 2>{115, 854}) &&
 			 options.facing == sim::Facing::Right && options.scripts.saved[0x20] == 97 && options.playerName == save.name &&
 			 options.scripts.gender == 1);
@@ -995,6 +1029,11 @@ void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
 		return std::ranges::any_of(state.people, [&](const sim::Person &p) { return p.id == id && p.look == look; });
 	};
 	PT_CHECK(!s.people.empty() && !has(s, 6, 97) && !has(s, 2, 148));  // hidden by flags 377 and 370
+	// 794's species go in the Pokédex's seen bits at the next step, and leave the scripts.
+	PT_CHECK((*game)->step({}).has_value() && (*game)->scripts().seenSpecies.empty());
+	PT_CHECK((*game)->wild().dexSeen[24 / 8] >> 24 % 8 & 1 && (*game)->wild().dexSeen[492 / 8] >> 492 % 8 & 1);
+	PT_CHECK(!((*game)->wild().dexSeen[23 / 8] >> 23 % 8 & 1));
+	options.scripts.seenSpecies.clear();
 
 	save.flags[377 / 8] = static_cast<std::uint8_t>(save.flags[377 / 8] & ~(1 << 377 % 8));
 	PT_CHECK(apps::startFromSave(save, options).has_value());
@@ -3120,6 +3159,7 @@ void playersRom() {
 	servedAtOnce();
 	swirlServed();
 	frontierGiven();
+	usedRecordsGiven();
 	eventSlots();
 	paddedNumbers();
 	marshStepped();
