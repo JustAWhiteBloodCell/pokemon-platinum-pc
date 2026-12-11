@@ -447,6 +447,14 @@ and the trainer's beside Tackle), 112 of 112 turns the same with 24 frozen turns
 `battle_doubles.py`'s fang cases (both foes beside Tackle), 42 of 42 turns the same with 10 frozen turns. Safeguard
 also blocks it (see battle-moves.md, Safeguard); sun cannot come up: the engine plays no weather.
 
+**Thunder Fang and Fire Fang** (moves 422 and 424, effects 275 and 273) are Ice Fang with a paralysis or a burn in place
+of the freeze: the two draws from 0x02247E5D after a hit, the status first (as the paralysis chance or the burn chance,
+with their checks), then the flinch, both made every time (the explainer's reading, `likely`). `confirmed`:
+`battle_turns.py`'s tfang and ffang cases, the player's against the wild Starly and the trainer's beside Tackle, 36
+cases: of the turns the engine plays, 136 of 136 and 128 of 128 the same, with 2 paralyses and 10 burns given; 8 turns
+are refused for limits the engine already had (a flinch of a battler with a status, a faint from a burn). Without the
+flinch draw, 64 of 74 and 1 of 19. Not measured: double battles, where the engine plays them as Ice Fang.
+
 **The freeze chance** (effect 5: Ice Punch 8, Ice Beam 58, Powder Snow 181 at both foes, each chance 10) deals damage as
 plain damage, then after each hit makes the burn chance's draw (0x022538B3): below the chance mod 100 a standing target
 with no status, neither type Ice, and not Magma Armor or Shield Dust is frozen. The draw is made even when nothing can
@@ -1175,7 +1183,7 @@ What the battle's last screens draw, and the money message's text, are not follo
 
 ## The engine's turn
 
-**Where it stands.** Single battles play catching, items, held berries and 324 of 470 moves as the game does
+**Where it stands.** Single battles play catching, items, held berries and 326 of 470 moves as the game does
 (a move counts when it plays in single battles). Double battles play for all 28 double trainers, and
 Jubilife's multi battle plays to its end ([battle-doubles.md](battle-doubles.md)).
 

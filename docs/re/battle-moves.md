@@ -14,16 +14,16 @@ only refused move of:
 |---|---|---|---|---|
 | Brick Break 280 | 186 | 30 | 26 | 4 |
 | Bounce 340 | 263 | 29 | 26 | 6 |
-| Thunder Fang 422 | 275 | 28 | 24 | 13 |
+| Thunder Fang 422 (played since) | 275 | 28 | 24 | 13 |
 | Ingrain 275 | 181 | 23 | 21 | 3 |
 | U-turn 369 | 228 | 21 | 21 | 3 |
 | Poison Fang 305 | 202 | 24 | 20 | 11 |
 | Roost 355 | 214 | 21 | 19 | 7 |
 | Vital Throw 233 (played since) | 78 | 19 | 18 | 14 |
 | Assurance 372 | 231 | 18 | 17 | 7 |
-| Fire Fang 424 | 273 | 18 | 17 | 1 |
+| Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
-With Vital Throw played, 567 of 921 trainers use no refused move.
+With Vital Throw, Thunder Fang and Fire Fang played, 581 of 921 trainers use no refused move.
 
 ## Recoil
 

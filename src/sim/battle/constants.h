@@ -152,7 +152,9 @@ enum class Effect : std::uint16_t {
 	FlareBlitz = 253,
 	RecoilThird = 198,       // Brave Bird: a third of the HP lost back
 	LowerOwnDefences = 229,  // Close Combat: the user's defence, then special defence, one stage down
+	FireFang = 273,
 	IceFang = 274,
+	ThunderFang = 275,
 };
 
 // Abilities the engine reads (species.md: the ability numbers).

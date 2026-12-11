@@ -239,8 +239,19 @@ CASES.update({
 # (a Fire hit thaws it), and the player frozen against the Starly. Twister (239, effect 146: flinch chance 20%) for
 # the player.
 ICE_FANG, TWISTER = 423, 239
+THUNDER_FANG, FIRE_FANG = 422, 424
 FROZEN = 0x20
 CASES.update({
+	# Thunder Fang (422, effect 275) and Fire Fang (424, effect 273): a paralysis or burn chance of 10%, then a
+	# flinch chance, as Ice Fang, for the player against the wild Starly and for the trainer beside Tackle.
+	**{f"{name}-player{k}": Case(WILD, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                             {**LONG, **player_move(move, 15)})
+	   for name, move, base in (("tfang", THUNDER_FANG, 0x61100000), ("ffang", FIRE_FANG, 0x61300000))
+	   for k in range(10)},
+	**{f"{name}-trainer{k}": Case(TRAINER, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                              {**LONG, (1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 15])})
+	   for name, move, base in (("tfang", THUNDER_FANG, 0x61200000), ("ffang", FIRE_FANG, 0x61400000))
+	   for k in range(8)},
 	**{f"fang-player{k}": Case(WILD, (0x60100000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
 	                           {**LONG, **player_move(ICE_FANG, 15)}) for k in range(8)},
 	**{f"fang-trainer{k}": Case(TRAINER, (0x60200000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
