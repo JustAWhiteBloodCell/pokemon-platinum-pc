@@ -388,8 +388,25 @@ at (3, 6) of event files 17, 104, 113, 141, 442 and 492: the lift cars, zones 18
 The engine keeps record 3 in `sim::FieldState::returnPoint`, read from the save and written back to it. `step.lua`
 follows a warp of zone 0xFFF to the record's warp, and copies the warp taken into the record when the warp arrived
 on leads back; a record with no warp leads to the zone's tile (0, 0). Play puts 283's point there, so in play the TV station's lift rides: the attendant's menu picks a
-floor, its script's 283 makes that floor's door the return point, and the exit leads there (`play_test`). A record
+floor, its script's 283 makes that floor's door the return point, and the exit leads there; the Veilstone store's
+lift rides the same way, and Hearthome's car takes the player to its other floor by its own script (`play_test`,
+`liftsRide`). A record
 whose zone or warp does not exist is not followed. As for every warp, the step out of the door is not modelled (O25).
+
+### Lifts
+
+The lifts of 603 and 604 (game-scripts.md, Commands 603 and 604): Iron Island's and the Pokémon League's.
+`confirmed` by `tools/harness/field_lift_ride.py`, the player on the lift's tile:
+- The player's height first changes 4 frames after the 604, then once every 2 frames. Each change is 1.0 on Iron
+  Island (zone 291, down from 144.0 to 16.0, 128 changes) and 2.0 at the League (zone 176, up from 0 to 160.0, 80
+  changes). The first change puts the player at the lift's height, 143.0 from the ground's 16.0 there.
+- The script goes on 4 frames after the last change.
+By the explainer's reading (`likely`):
+- The ride moves the first placement of model 0x102 or 0x1F6 in the loaded blocks, and sets the player's height to
+  its y at each step.
+- The field's collision plane takes the new height only at the end.
+- The sound starts 2 frames after the 604 and stops with the last step; 0x61A plays 2 frames before the end.
+The engine holds the script those frames, but nothing moves yet (O119).
 
 **Zone 5** is a room no warp of the ROM leads to. It shares its room (grid 123) with zones 416 and 417, whose warps
 sit on the mat at (4, 8); zone 5's own warp is at (4, 14), six tiles below the floor, on open tiles outside the room.

@@ -362,6 +362,60 @@ void warpsBack(const rom::Image &image, const apps::PlayOptions &base) {
 			 ((*set)->state().returnPoint == formats::LocationRecord{kCar, 0, 1, 2, 3}));
 }
 
+// The lifts whose cars lead back (field-movement.md, Warps that lead back): in the TV station's and the Veilstone
+// store's, the attendant's menu picks another floor, 283 makes that floor's door the return point and the exit leads
+// there; Hearthome's car takes the player to its other floor by itself.
+void liftsRide(const rom::Image &image, const apps::PlayOptions &base) {
+	struct Lift {
+		std::uint16_t floor, car;
+		std::int32_t doorX, doorZ;
+		std::int32_t talkX, talkZ;  // where the player stands to talk, facing `talk`
+		std::int8_t talkDx, talkDz;
+		bool asks;  // an attendant asks which floor; else the car's own script rides
+	};
+	constexpr std::int32_t kExitX = 3;
+	for (const Lift l : {Lift{11, 18, 18, 3, 2, 6, -1, 0, true}, Lift{137, 142, 15, 2, 2, 6, -1, 0, true},
+						 Lift{103, 105, 18, 2, 0, 0, 0, 0, false}}) {
+		apps::PlayOptions options = base;
+		options.zone = l.floor;
+		options.at = std::array<std::int32_t, 2>{l.doorX, l.doorZ + 1};
+		options.facing = sim::Facing::Up;
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game)
+			continue;
+		apps::Game &g = **game;
+		for (int k = 0; k < 120 && g.state().zone != l.car; ++k) {
+			PT_CHECK(g.step({.dz = -1}).has_value());
+		}
+		for (int k = 0; l.asks && k < 60 && g.state().x > l.talkX; ++k) {
+			PT_CHECK(g.step({.dx = -1}).has_value());
+		}
+		for (int k = 0; l.asks && k < 10; ++k) {
+			PT_CHECK(g.step({.dx = l.talkDx, .dz = l.talkDz}).has_value());
+		}
+		for (int k = 0; k < 20; ++k) {
+			PT_CHECK(g.step({}).has_value());
+		}
+		bool moved = false;
+		const auto talking = [&] {
+			return g.state().zone == l.car && !((moved || !l.asks) && g.scripts().contexts.empty());
+		};
+		for (int k = 0; k < 3000 && talking(); ++k) {
+			const script::ScriptState &sc = g.scripts();
+			const bool pick = sc.menu && sc.menu->shown && !moved;
+			moved = moved || pick || sc.choice.has_value();  // a lift of two floors asks YES or NO
+			PT_CHECK(g.step({.dz = static_cast<std::int8_t>(pick ? 1 : 0)}, l.asks && !pick && k % 10 == 0).has_value());
+		}
+		for (int k = 0; k < 200 && g.state().zone == l.car; ++k) {
+			PT_CHECK(g.step(g.state().x < kExitX ? sim::FieldInput{.dx = 1} : sim::FieldInput{.dz = 1}).has_value());
+		}
+		const formats::LocationRecord rode = g.state().returnPoint;
+		PT_CHECK((moved || !l.asks) && g.state().zone != l.floor && g.state().zone != l.car && g.scriptError().empty());
+		PT_CHECK(!l.asks || (g.state().zone == rode.zone && !g.scripts().floorBox));
+	}
+}
+
 // 74's stopped sounds leave the state with the step that heard them, for the audio to stop (play-audio.md).
 void soundsStopped(const rom::Image &image, const apps::PlayOptions &base) {
 	apps::PlayOptions options = base;
@@ -2669,6 +2723,7 @@ void playersRom() {
 	soundsStopped(*image, options);
 	messageAtOnce(*image, options);
 	warpsBack(*image, options);
+	liftsRide(*image, options);
 	servedAtOnce();
 	eventSlots();
 	paddedNumbers();
