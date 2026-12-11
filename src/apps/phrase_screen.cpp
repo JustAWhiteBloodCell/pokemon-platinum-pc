@@ -163,10 +163,11 @@ constexpr std::array<Handler, 6> kHandlers{onSlot, onPlate, onPlate, onGroup, on
 
 }  // namespace
 
-PhraseChoices phraseChoices(const PhraseArt &art, std::uint16_t sentence) {
+PhraseChoices phraseChoices(const PhraseArt &art, std::uint16_t sentence, const PhraseLocks &locks) {
 	PhraseChoices choices;
 	for (std::size_t g = 0; g < kPhraseGroups; ++g) {
-		choices.words[g] = phraseWords(art, g);
+		choices.words[g] = phraseWords(art, g, locks);
+		choices.open[g] = !choices.words[g].empty();
 	}
 	choices.slots = phraseSlots(art, sentence);
 	return choices;

@@ -29,6 +29,9 @@ GAP = 30  # frames between inputs: the lists take more than 20 to open
 W, H = 256, 192
 CLEAR = b"\xff\x00\xff"
 GROUP_MODE, ABC_MODE = (68, 53), (68, 141)  # the bottom screen's buttons' centres, read off the game's screen
+# Save section N is at SECTIONS + the u32 at SAVE_TABLE + 16 N; section 34's u32s at + 0 and + 4 are the greetings'
+# and the trendy words' unlocked bits (field-menus.md, The phrase screen).
+SECTIONS, SAVE_TABLE, SECTION_ROW, UNLOCKS = 0x0227E1B0, 0x0227E1B0 - 0x14 + 0x2002C, 16, 34
 
 # name: inputs after the screen opens, each a key name or a touch (x, y) on the bottom screen
 CASES = {
@@ -50,12 +53,17 @@ CASES = {
     "lifestyle-list": ("a", "down", "down", "right", "right", "a"),
     "feelings-list": ("a", "down", "down", "down", "a"),
     "union-list": ("a", "down", "down", "down", "right", "right", "a"),
+    "greetings-all": ("a", "down", "down", "right", "a"),
+    "trendy-one": ("a", "down", "down", "down", "right", "a"),
     "quit-question": ("b",),
     "quit-no": ("b", "a"),
     "quit-back": ("b", "b"),
     "abc-mode": (ABC_MODE,),
     "abc-mode-back": (ABC_MODE, GROUP_MODE),
 }
+# Section 34's two words where a case sets them before 782 opens: all six greetings, or trendy word 0 with the
+# save's greeting (HELLO).
+CASE_UNLOCKS = {"greetings-all": (0x3F, 0), "trendy-one": (0x2, 1)}
 
 
 def shown_sprites(nds: Nds, screen: str) -> int:
@@ -66,7 +74,7 @@ def shown_sprites(nds: Nds, screen: str) -> int:
     return sum(1 for a in attrs if a & 0x0300 != OAM_HIDDEN and not H <= a & 0xFF < H + PARKED)
 
 
-def run_case(nds: Nds, inputs: tuple) -> dict:
+def run_case(nds: Nds, inputs: tuple, unlocks: tuple[int, int] | None = None) -> dict:
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
     patched, frame, sounds, opened = [], [0], [], []
@@ -75,6 +83,9 @@ def run_case(nds: Nds, inputs: tuple) -> dict:
         if not patched:
             patched.append(1)
             nds.write(nds.u32(nds.register("r0") + 8) + 2, words(PHRASE, V) + words(CRY, 1, 0, 2))
+            if unlocks is not None:
+                at = SECTIONS + nds.u32(SAVE_TABLE + SECTION_ROW * UNLOCKS)
+                nds.write(at, struct.pack("<II", *unlocks))
 
     def sound(addr, size):
         if opened:
@@ -139,7 +150,7 @@ def main() -> int:
     folder.mkdir(parents=True, exist_ok=True)
     failed = False
     for name, inputs in CASES.items():
-        got = run_case(nds, inputs)
+        got = run_case(nds, inputs, CASE_UNLOCKS.get(name))
         line = []
         for screen in ("top", "bottom"):
             (folder / f"{name}.game.{screen}.ppm").write_bytes(b"P6\n256 192\n255\n" + got[screen])

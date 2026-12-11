@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
+#include <map>
 #include <vector>
 #include <string>
 #include <tuple>
@@ -60,6 +61,28 @@ std::vector<std::uint16_t> play(apps::PhraseScreen &screen, std::initializer_lis
 		}
 	}
 	return sounds;
+}
+
+// What locks words, on synthetic lists: species unseen, moves closed, greetings and trendy words by their bits.
+void locks() {
+	apps::PhraseArt art;
+	constexpr std::uint16_t greeting = 1182, trendy = 1440, move = 600, species = 25;  // bank 441's and 444's first
+	art.lists[0] = {species};
+	art.lists[2] = {move};
+	art.lists[7] = {greeting, greeting + 1, greeting + 6};
+	art.lists[10] = {trendy, trendy + 1};
+	const apps::PhraseLocks fresh;
+	PT_CHECK(apps::phraseWords(art, 0, fresh).empty() && apps::phraseWords(art, 2, fresh).empty());
+	PT_CHECK((apps::phraseWords(art, 7, fresh) == std::vector<std::uint16_t>{greeting + 1, greeting + 6}));
+	PT_CHECK(apps::phraseWords(art, 10, fresh).empty());
+	apps::PhraseLocks open{.greetings = 1, .trendy = 2, .moves = true, .seen = std::vector<bool>(species + 1)};
+	open.seen[species] = true;
+	PT_CHECK(apps::phraseWords(art, 0, open) == std::vector<std::uint16_t>{species});
+	PT_CHECK(apps::phraseWords(art, 2, open) == std::vector<std::uint16_t>{move});
+	PT_CHECK((apps::phraseWords(art, 7, open) == std::vector<std::uint16_t>{greeting, greeting + 6}));
+	PT_CHECK(apps::phraseWords(art, 10, open) == std::vector<std::uint16_t>{trendy + 1});
+	const apps::PhraseChoices choices = apps::phraseChoices(art, 0, fresh);
+	PT_CHECK(!choices.open[0] && choices.open[7] && !choices.open[10]);
 }
 
 // The cases of menu_phrase.py, on synthetic choices: STATUS open with 140 words, the screen's other groups as the
@@ -161,14 +184,14 @@ void playersRom() {
 	PT_CHECK(at(onGroups, cancelRowX, cancelRowY) != at(top, cancelRowX, cancelRowY));
 	// STATUS lists 17 of the 18 types and 121 of the 124 abilities: ???, the dash, MULTITYPE and BAD DREAMS (ability
 	// 123, id 1105) left out; the list's down button shows, the up button not until it moves.
-	const std::vector<std::uint16_t> status = apps::phraseWords(*art, 4);
+	const std::vector<std::uint16_t> status = apps::phraseWords(*art, 4, {});
 	constexpr std::uint16_t badDreams = 496 + 468 + 18 + 123;
 	PT_CHECK(status.size() == 17 + 121);
 	PT_CHECK(std::ranges::find(status, badDreams) == status.end());
 	// TRAINER lists bank 439's words.
-	PT_CHECK(apps::phraseWords(*art, 5).size() == 38);
-	PT_CHECK(apps::phraseWords(*art, 0).empty());
-	PT_CHECK(apps::phraseSlots(*art, 0) == 1 && apps::phraseChoices(*art, 0).words[4] == status);
+	PT_CHECK(apps::phraseWords(*art, 5, {}).size() == 38);
+	PT_CHECK(apps::phraseWords(*art, 0, {}).empty());
+	PT_CHECK(apps::phraseSlots(*art, 0) == 1 && apps::phraseChoices(*art, 0, {}).words[4] == status);
 	apps::PhraseView listing = view;
 	listing.cursor = apps::PhraseCursor::Word;
 	listing.group = 4;
@@ -181,7 +204,6 @@ void playersRom() {
 	// Each case of menu_phrase.py stepped from the screen's opening with its presses, drawn at the frame its picture
 	// shows: the game's picture after frame 99 + 30 n shows the sprites of frame 98 + 30 n.
 	using input::Action;
-	const apps::PhraseChoices choices = apps::phraseChoices(*art, 0);
 	std::vector<Action> statusEnd{Action::Confirm, Action::Down, Action::Right, Action::Confirm};
 	statusEnd.insert(statusEnd.end(), 72, Action::Down);
 	const std::vector<std::pair<const char *, std::vector<Action>>> cases{
@@ -205,6 +227,9 @@ void playersRom() {
 		{"feelings-list", {Action::Confirm, Action::Down, Action::Down, Action::Down, Action::Confirm}},
 		{"union-list",
 		 {Action::Confirm, Action::Down, Action::Down, Action::Down, Action::Right, Action::Right, Action::Confirm}},
+		{"greetings-list", {Action::Confirm, Action::Down, Action::Down, Action::Right, Action::Confirm}},
+		{"greetings-all", {Action::Confirm, Action::Down, Action::Down, Action::Right, Action::Confirm}},
+		{"trendy-one", {Action::Confirm, Action::Down, Action::Down, Action::Down, Action::Right, Action::Confirm}},
 		{"quit-question", {Action::Cancel}},
 		{"quit-no", {Action::Cancel, Action::Confirm}},
 		{"quit-back", {Action::Cancel, Action::Cancel}},
@@ -212,9 +237,17 @@ void playersRom() {
 		{"abc-mode-back", {Action::Menu, Action::Menu}},
 	};
 	constexpr int firstPress = 60, gap = 30, shown = 98;
+	// The cases' save opens STATUS to FEELINGS and UNION (the new game's HELLO only); two set section 34 first.
+	const std::map<std::string, apps::PhraseLocks> unlocks{{"greetings-all", {.greetings = 0x3F}},
+															{"trendy-one", {.trendy = 1}}};
 	for (const auto &[name, keys] : cases) {
+		const auto set = unlocks.find(name);
+		const apps::PhraseLocks locks = set == unlocks.end() ? apps::PhraseLocks{} : set->second;
+		const apps::PhraseChoices caseChoices = apps::phraseChoices(*art, 0, locks);
 		apps::PhraseScreen screen;
 		screen.view = view;
+		screen.view.locks = locks;
+		screen.view.groups = caseChoices.open;
 		screen.view.clock = screen.view.arrows = -apps::kOpenSprites;
 		const int end = shown + gap * static_cast<int>(keys.size());
 		for (int t = 1; t <= end; ++t) {
@@ -223,7 +256,7 @@ void playersRom() {
 			if (t >= firstPress && (t - firstPress) % gap == 0 && k < static_cast<int>(keys.size())) {
 				pressed.set(static_cast<std::size_t>(keys[static_cast<std::size_t>(k)]));
 			}
-			apps::stepPhrase(screen, pressed, choices);
+			apps::stepPhrase(screen, pressed, caseChoices);
 		}
 		if (std::string(name) == "status-list-down") {
 			PT_CHECK(screen.view.word == 10 && screen.view.top == 1);  // CLEAR BODY, as the game shows
@@ -242,6 +275,7 @@ void playersRom() {
 
 int main() {
 	inputCases();
+	locks();
 	playersRom();
 	return test::finish("phrase_screen_test");
 }

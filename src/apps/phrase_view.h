@@ -42,6 +42,7 @@ struct PhraseArt {
 	formats::g2d::Palettes buttonColors;
 	std::vector<formats::Message> groups, plates, lines, sentences;
 	std::vector<std::vector<formats::Message>> words;  // the eleven word banks, in the ids' order
+	std::array<std::vector<std::uint16_t>, kPhraseGroups> lists;  // each group's words in their order (ARM9's lists)
 };
 [[nodiscard]] rom::Result<PhraseArt> readPhraseArt(const fs::Tree &tree);
 
@@ -56,7 +57,20 @@ inline constexpr std::size_t kPhraseListColumns = 2, kPhraseListRows = 5;
 // A group's words as its list shows them, in the order of their letters' codes (field-menus.md, The phrase screen):
 // for STATUS the types' and abilities' names but the abilities' first and last entries. Empty for the groups not traced
 // yet.
-[[nodiscard]] std::vector<std::uint16_t> phraseWords(const PhraseArt &art, std::size_t group);
+// What locks words (field-menus.md, The phrase screen): save section 34's u32 at + 0, bit n the greeting bank 441's
+// entry n (n 0 to 5; a new game sets its own language's, HELLO's in this one), and its u32 at + 4, bit n the trendy
+// word n; whether the moves are open (event flag 0x964); and which species are seen, by species.
+inline constexpr std::uint32_t kOwnGreeting = 1U << 1;
+inline constexpr std::size_t kPhraseTrendyWords = 32;
+struct PhraseLocks {
+	std::uint32_t greetings = kOwnGreeting, trendy = 0;
+	bool moves = false;
+	std::vector<bool> seen{};
+	bool operator==(const PhraseLocks &) const = default;
+};
+// A group's words, in its list's order, those `locks` keeps out left out; a group with none is not open.
+[[nodiscard]] std::vector<std::uint16_t> phraseWords(const PhraseArt &art, std::size_t group,
+													 const PhraseLocks &locks);
 // How many word slots a sentence of bank 449 has (its slot commands); 0 for a sentence it does not hold.
 [[nodiscard]] std::size_t phraseSlots(const PhraseArt &art, std::uint16_t sentence);
 
@@ -85,6 +99,7 @@ struct PhraseView {
 	std::uint16_t sentence = 0;
 	std::array<std::uint16_t, kPhraseWords> words{kNoWord, kNoWord};
 	std::array<bool, kPhraseGroups> groups{};
+	PhraseLocks locks{};  // what the lists leave out
 };
 // Which of ABC MODE's letters begin a word of the open groups, and the letter a word's first character falls under.
 [[nodiscard]] std::array<bool, kPhraseLetters> phraseLetters(const PhraseArt &art, const PhraseView &view);

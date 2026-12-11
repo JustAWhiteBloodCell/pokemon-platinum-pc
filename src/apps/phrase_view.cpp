@@ -48,16 +48,18 @@ constexpr std::int64_t kBackdropUp = 40;
 // steps.
 constexpr std::size_t kWordCursor = 5, kDownArrow = 6, kUpArrow = 7;
 constexpr std::array<std::int32_t, 2> kWordCursorAt{72, 56}, kDownArrowAt{240, 144}, kUpArrowAt{240, 64};
-// The STATUS group's banks (the types' and the abilities' names). Its list leaves out the types' ??? (entry 9) and
-// the abilities' dash (0), MULTITYPE (121) and BAD DREAMS (123), which the game's list does not show.
-constexpr std::size_t kStatusGroup = 4, kTypeBank = 2, kAbilityBank = 3;
-constexpr std::array<std::pair<std::size_t, std::uint16_t>, 4> kLeftOut{
-	{{kTypeBank, 9}, {kAbilityBank, 0}, {kAbilityBank, 121}, {kAbilityBank, 123}}};
-// The lists' order (`guess`): by character, a space first, then the marks, then digits and letters.
-constexpr std::uint16_t kSpace = 0x1DE, kFirstAlnum = 0x121, kLastAlnum = 0x15E, kAlnumAfter = 0x1000;
-// TRAINER (group 5) to UNION (11) take one bank each, group g the word banks' (g - 1)th: 439 to 445 (`guess`,
-// field-menus.md).
-constexpr std::size_t kFirstBankGroup = 5, kGroupToBank = 1;
+// Each group's list (field-menus.md, The phrase screen): ARM9's table of 12 rows of 12 bytes, a row's u32 at + 4 the
+// list's RAM address and its u32 at + 8 the count of entries. An entry is a word id, or kRun followed by a count n
+// and n ids, the first of which is listed.
+constexpr rom::CodeTable kGroupLists{std::nullopt, 0xF7864};
+constexpr std::uint32_t kArm9Base = 0x02000000, kListRowBytes = 12, kListAt = 4, kListCount = 8;
+constexpr std::uint16_t kRun = 0xFFFE;
+constexpr std::uint32_t kEntryBytes = 2;
+constexpr std::size_t kMaxListBytes = 0x1000;  // the longest list's bytes, folded runs included, is far below this
+// What locks a group's words: groups 0 and 1 hold species (seen), 2 and 3 moves (all or none), 7 the greetings
+// (bank 441's first six ids, a bit each) and 10 the trendy words (bank 444's 32, a bit each).
+constexpr std::size_t kSpeciesGroups = 2, kMoveGroups = 4, kGreetingsGroup = 7, kTrendyGroup = 10;
+constexpr std::size_t kGreetingsBank = 6, kTrendyBank = 9, kGreetings = 6;
 
 // Choosing a group: cell 1 frames the slot over everything, and cell 3 frames the group under the phrase's layer,
 // centred at kGroupCursorAt, a column and a row of the grid apart.
@@ -375,6 +377,50 @@ void darken(render::Picture &p, std::int64_t rows, unsigned evy) {
 
 }  // namespace
 
+// A u16 of ARM9 at RAM address `at`.
+Result<std::uint16_t> arm9u16(const rom::Image &image, std::uint32_t at) {
+	if (at < kArm9Base) {
+		return std::unexpected(Error{"the phrase lists: an address below ARM9"});
+	}
+	auto bytes = rom::codeAt(image, rom::CodeTable{std::nullopt, at - kArm9Base}, sizeof(std::uint16_t));
+	if (!bytes) {
+		return std::unexpected(bytes.error());
+	}
+	return rom::le16(*bytes, 0);
+}
+
+Result<std::array<std::vector<std::uint16_t>, kPhraseGroups>> readGroupLists(const rom::Image &image) {
+	auto table = rom::codeAt(image, kGroupLists, kPhraseGroups * kListRowBytes);
+	if (!table) {
+		return std::unexpected(Error{"the phrase lists' table: " + table.error().message});
+	}
+	std::array<std::vector<std::uint16_t>, kPhraseGroups> out;
+	for (std::size_t g = 0; g < kPhraseGroups; ++g) {
+		std::uint32_t at = rom::le32(*table, g * kListRowBytes + kListAt);
+		const std::uint32_t count = rom::le32(*table, g * kListRowBytes + kListCount);
+		const std::uint32_t end = at + kMaxListBytes;
+		while (out[g].size() < count) {
+			auto entry = at < end ? arm9u16(image, at) : std::unexpected(Error{"a phrase list runs too long"});
+			if (!entry) {
+				return std::unexpected(entry.error());
+			}
+			at += kEntryBytes;
+			if (*entry != kRun) {
+				out[g].push_back(*entry);
+				continue;
+			}
+			auto n = arm9u16(image, at);
+			auto first = n ? arm9u16(image, at + kEntryBytes) : std::unexpected(n.error());
+			if (!first || *n == 0) {
+				return std::unexpected(first ? Error{"a phrase list's run of no words"} : first.error());
+			}
+			out[g].push_back(*first);
+			at += kEntryBytes * (1U + *n);
+		}
+	}
+	return out;
+}
+
 Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 	PhraseArt art;
 	const std::array<std::pair<formats::g2d::Screen *, std::size_t>, 6> screens{
@@ -486,6 +532,11 @@ Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 		}
 		art.words.push_back(std::move(*words));
 	}
+	auto lists = readGroupLists(tree.image());
+	if (!lists) {
+		return std::unexpected(lists.error());
+	}
+	art.lists = std::move(*lists);
 	// Palette row 0 is the kind's row (see kKindRow).
 	if (art.colors.size() < (kKindRow + 1) * kRowColors) {
 		return std::unexpected(Error{std::string(kArchive) + ": the palette has no row for the phrase's kind"});
@@ -498,38 +549,44 @@ Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 	return art;
 }
 
-std::vector<std::uint16_t> phraseWords(const PhraseArt &art, std::size_t group) {
-	if (group < kStatusGroup || group >= kPhraseGroups || art.words.size() < kWordBanks.size()) {
+// The first id of word bank `bank` (the order of kWordBanks).
+std::uint16_t firstId(std::size_t bank) {
+	std::uint32_t first = 0;
+	for (std::size_t b = 0; b < bank && b < kWordCounts.size(); ++b) {
+		first += kWordCounts[b];
+	}
+	return static_cast<std::uint16_t>(first);
+}
+
+bool wordUnlocked(std::uint16_t id, std::size_t group, const PhraseLocks &locks) {
+	if (group < kSpeciesGroups) {
+		return id < locks.seen.size() && locks.seen[id];
+	}
+	if (group < kMoveGroups) {
+		return locks.moves;
+	}
+	const std::uint16_t greetings = firstId(kGreetingsBank), trendy = firstId(kTrendyBank);
+	if (group == kGreetingsGroup && id >= greetings && id < greetings + kGreetings) {
+		return ((locks.greetings >> (id - greetings)) & 1U) != 0;
+	}
+	if (group == kTrendyGroup) {
+		const unsigned n = id - trendy;
+		return id >= trendy && n < kPhraseTrendyWords && ((locks.trendy >> n) & 1U) != 0;
+	}
+	return true;
+}
+
+std::vector<std::uint16_t> phraseWords(const PhraseArt &art, std::size_t group, const PhraseLocks &locks) {
+	if (group >= art.lists.size()) {
 		return {};
 	}
-	std::vector<std::uint16_t> ids;
-	std::uint16_t first = 0;
-	for (std::size_t b = 0; b < kWordBanks.size(); ++b) {
-		const bool status = group == kStatusGroup && (b == kTypeBank || b == kAbilityBank);
-		if (status || (group != kStatusGroup && group >= kFirstBankGroup && b == group - kGroupToBank)) {
-			for (std::uint16_t i = 0; i < kWordCounts[b]; ++i) {
-				if (std::ranges::find(kLeftOut, std::pair{b, i}) != kLeftOut.end()) {
-					continue;
-				}
-				ids.push_back(static_cast<std::uint16_t>(first + i));
-			}
+	std::vector<std::uint16_t> out;
+	for (const std::uint16_t id : art.lists[group]) {
+		if (wordUnlocked(id, group, locks)) {
+			out.push_back(id);
 		}
-		first = static_cast<std::uint16_t>(first + kWordCounts[b]);
 	}
-	const auto codes = [&](std::uint16_t id) {
-		const formats::Message *m = wordText(art, id);
-		std::vector<std::uint16_t> key = m != nullptr ? characters(*m) : std::vector<std::uint16_t>{};
-		for (std::uint16_t &k : key) {
-			if (k == kSpace) {
-				k = 0;
-			} else if (k >= kFirstAlnum && k <= kLastAlnum) {
-				k = static_cast<std::uint16_t>(k + kAlnumAfter);
-			}
-		}
-		return key;
-	};
-	std::ranges::stable_sort(ids, [&](std::uint16_t a, std::uint16_t b) { return codes(a) < codes(b); });
-	return ids;
+	return out;
 }
 
 std::array<bool, kPhraseLetters> phraseLetters(const PhraseArt &art, const PhraseView &view) {
@@ -538,7 +595,7 @@ std::array<bool, kPhraseLetters> phraseLetters(const PhraseArt &art, const Phras
 		if (!view.groups[g]) {
 			continue;
 		}
-		for (const std::uint16_t id : phraseWords(art, g)) {
+		for (const std::uint16_t id : phraseWords(art, g, view.locks)) {
 			const formats::Message *word = wordText(art, id);
 			const std::vector<std::uint16_t> codes = word != nullptr ? characters(*word) : std::vector<std::uint16_t>{};
 			if (!codes.empty()) {
@@ -644,7 +701,7 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 		drawCellAt(out, art.cells, kPlateCursor, art.spriteTiles, art.spriteColors, at[0], at[1]);
 	}
 	if (listing) {
-		const std::vector<std::uint16_t> words = phraseWords(art, view.group);
+		const std::vector<std::uint16_t> words = phraseWords(art, view.group, view.locks);
 		render::Picture shown = clear();
 		const std::uint16_t ink = colorAt(art.colors, kListRow, kListInk);
 		const std::uint16_t shadow = colorAt(art.colors, kListRow, kListShadow);
@@ -745,7 +802,8 @@ render::Picture phraseBottom(const PhraseArt &art, const PhraseView &view) {
 		}
 	}
 	if (view.cursor == PhraseCursor::Word) {
-		const std::size_t rows = (phraseWords(art, view.group).size() + kPhraseListColumns - 1) / kPhraseListColumns;
+		const std::size_t rows =
+			(phraseWords(art, view.group, view.locks).size() + kPhraseListColumns - 1) / kPhraseListColumns;
 		if (view.top > 0) {
 			drawCellAt(out, art.buttonCells, kUpButton, art.buttonTiles, art.buttonColors, kUpButtonAt[0],
 					   kUpButtonAt[1]);

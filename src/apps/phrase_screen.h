@@ -26,11 +26,13 @@ inline constexpr std::int32_t kOpenSprites = 18, kMoveSprites = 2, kListMoveSpri
 							  kListSprites = 35, kListCloseSprites = 42, kListBackSprites = 29;
 
 // What the screen chooses from: each group's words (phraseWords) and how many slots the sentence has.
+// A group is open while it has a word (`likely`, field-menus.md).
 struct PhraseChoices {
 	std::array<std::vector<std::uint16_t>, kPhraseGroups> words;
+	std::array<bool, kPhraseGroups> open{};
 	std::size_t slots = 1;
 };
-[[nodiscard]] PhraseChoices phraseChoices(const PhraseArt &art, std::uint16_t sentence);
+[[nodiscard]] PhraseChoices phraseChoices(const PhraseArt &art, std::uint16_t sentence, const PhraseLocks &locks);
 
 // How the screen ended: CONFIRM chose the phrase, or the player left it as it was.
 enum class PhraseEnd : std::uint8_t { Open, Confirmed, Quit };

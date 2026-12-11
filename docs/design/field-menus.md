@@ -146,15 +146,20 @@ More of the "open" case, read the same way:
   frames the slot.
 - On the bottom screen the list shows scroll buttons, `graphic/pmsi.narc` members 22 (cells), 24 and 25: cell 0
   (up) centred at (192, 56) and cell 2 (down) at (192, 136), each shown while rows lie past that end.
-- STATUS lists the types' and the abilities' names (banks 624 and 611), leaving out the types' ??? (entry 9) and
-  the abilities' dash (0), MULTITYPE (121) and BAD DREAMS (123): 138 words, whose pages at the top, rows 16, 32 and
-  51 and the end ("status-list-end" and probes) equal the game's. TRAINER to UNION (groups 5 to 11) each list one
-  bank, 439 to 445 in order: the first page of each open one equals the game's ("trainer-list" to "union-list"),
-  but GREETINGS shows fewer words than its bank holds (BONJOUR and the other foreign greetings are not there; which
-  words are locked, and where the save keeps them, is open). POKéMON and MOVE (groups 0 to 3, locked here) are not
-  traced (`guess`: banks 412 and 648).
-- A list's order (`likely`, from those pages): by character, a space before every mark, the marks before digits and
-  letters, and those by their codes; so GREETINGS starts with its "..." and BYE FOR NOW comes before BYE-BYE.
+- Each group lists the word ids of its own list in ARM9, in that list's order (the lists are sorted already): a
+  table at ARM9 + 0xF7864 (RAM 0x020F7864) of 12 rows of 12 bytes, a row's u32 at + 4 the list's RAM address and
+  at + 8 its count of entries; an entry 0xFFFE is a run, a count n and n ids of which the first is listed (the
+  explainer's reading, `likely` for the runs, which no list read here has). STATUS's count is 138 (no ???, dash,
+  MULTITYPE or BAD DREAMS), and its pages at the top, rows 16, 32 and 51 and the end ("status-list-end" and probes)
+  equal the game's, as do the first pages of TRAINER, PEOPLE, GREETINGS, LIFESTYLE, FEELINGS and UNION (cases
+  "trainer-list" to "union-list"): `confirmed`.
+- Locks (the explainer's reading; `confirmed` where a case says): save section 34's u32 at + 0 has a bit per greeting
+  of bank 441's first six ids (KONNICHIWA, HELLO, BONJOUR, CIAO, HALLO, HOLA; a new game sets its own language's,
+  HELLO in this one), and its u32 at + 4 a bit per trendy word (group 10, bank 444's 32). With + 0 set to 0x3F
+  GREETINGS shows BONJOUR ("greetings-all"), and with + 4 set to 1 group 10 opens with its first word alone
+  ("trendy-one"). Groups 0 and 1 list species and show those seen (`likely`); groups 2 and 3 list moves and show all
+  of them once event flag 0x964 is set, else none (`likely`). Nothing else is locked. A group is open while its list
+  keeps a word (`likely`: so in this save groups 0 to 3 and 10 show ???).
 - ABC MODE (the bottom screen's ABC MODE touched, or `menu` on the phrase; sound 0x5E4) shows BG1's right half in
   place of the groups, at the same offsets: A to Z in 10 columns 16 pixels apart and rows 16 apart, A's glyph at
   (47, 92) of the half, then the font's ! (0x1AB) in the third row's last column for words that begin with anything
@@ -194,14 +199,15 @@ case or in probes of the same start (presses at chosen gaps), `confirmed`:
   lists opened 30 frames apart their steps fell on the same frames, the first 9 short of a multiple of 20 after the
   screen opens. The game's picture after a frame shows the sprites of the frame before.
 - `phrase_screen_test` steps the screen through each case's presses from its opening and draws it at the case's
-  frame; menu_phrase.py finds every pixel of both screens equal in all twenty-one cases with an engine picture
-  (GREETINGS's list has none until its locked words are known).
+  frame; menu_phrase.py finds every pixel of both screens equal in all twenty-four cases
+  (two cases set section 34 first, the test giving each its `PhraseLocks`).
 - The mode buttons (touched on the DS) take `menu` on the phrase ([controls.md](controls.md)).
 
 `phraseTop` and `phraseBottom` draw all of that, and `tools/harness/menu_phrase.py` finds every pixel of both
 screens equal at 5 bits in each case with an engine picture (`confirmed`). Not done (O162): POKéMON's and MOVE's
-words, which words are locked (save section 34, `guess`), the cursor on ABC MODE's letters, the fades, and reading
-the save's phrase. Play still closes 782 at once, a quit.
+lists opened in a case, the cursor on ABC MODE's letters, the fades, and reading the save's phrase (section 10
++ 0x754: the kind, 4 for 782, the sentence and two words, by the explainer's reading). Play still closes 782 at once,
+a quit.
 
 `tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in its cases (named above and in the script)
 and compares each with the engine's pictures in DIR where they are there. What
