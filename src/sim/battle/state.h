@@ -47,8 +47,8 @@ struct Battler {
 	// The party entry's friendship (saves.md, Party entry: block A +0x0C); the species' base value for one built here.
 	// No battle changes it yet.
 	std::uint8_t friendship = 0;
-	// An egg (saves.md, Party entry: bit 30 of the IV word), as 151 gives one (game-scripts.md, Command 151); its
-	// friendship counts the egg's cycles. An egg never fights.
+	// An egg (saves.md, Party entry: bit 30 of the IV word), as 151 gives one (script-commands/100-199.md,
+	// Command 151); its friendship counts the egg's cycles. An egg never fights.
 	bool egg = false;
 	std::uint8_t form = 0;  // its form (saves.md, Party entry: B + 0x18 bits 3-7); 0 for most species
 	bool operator==(const Battler &) const = default;

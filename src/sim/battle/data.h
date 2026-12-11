@@ -80,6 +80,8 @@ struct StatChange {
 [[nodiscard]] std::optional<std::uint8_t> lockedSlot(const Battler &battler, const Data &data);
 // Whether the battler is in the air between Bounce's turns (battle-moves.md, Bounce).
 [[nodiscard]] bool airborne(const Battler &battler, const Data &data);
+// Whether `battler` is underground between Dig's two turns (battle-moves.md, Dig).
+[[nodiscard]] bool underground(const Battler &battler, const Data &data);
 
 // The move in `data` with id `id`. Refused: 0 or an id past the data's.
 [[nodiscard]] Result<const formats::move::Move *> moveOf(const Data &data, std::uint16_t id);

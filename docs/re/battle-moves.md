@@ -24,7 +24,7 @@ only refused move of:
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
 With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance,
-Toxic Spikes and Beat Up played, 658 of 921 trainers use no refused move.
+Toxic Spikes, Beat Up and Dig played, 666 of 921 trainers use no refused move.
 
 ## Recoil
 
@@ -552,14 +552,33 @@ flags 0x01 and 0x03: 35 cases, 232 of 232 turns the same. With no accuracy draw 
 with Gust not doubled, 184 of 190; with PP spent as it comes down, 34 of 63. With one pass on the way up, the
 generator was 2 draws behind; with no extra pass for a miss coming down, 2 behind.
 
-**Where it is up** is not in the record's battler words; the engine reads it from the lock with Bounce as the
-locked move (the explainer reads a bit 0x40 at +0x80, `likely`). The trainer's AI under flags 0x01 and 0x03
-scores it as a damaging move, and is not asked while the lock holds.
+**Where it is up** the engine reads from the lock with Bounce as the locked move, and it keeps the move-effect
+word's bit 0x40 set between the turns as Dig keeps 0x80 (the explainer's reading; format 2's bounce records do
+not hold the word, so 0x40 is `likely`, and Dig's 0x80 `confirmed` below). The trainer's AI under flags 0x01
+and 0x03 scores it as a damaging move, and is not asked while the lock holds. Power Herb, which the explainer
+reads as striking on the first turn, is a held item the engine does not play, so a holder is refused.
 
 **Not measured, refused by the engine:** Bounce in a double battle; a status move, or a move of another
 handler (multi-hit, Selfdestruct), at a battler up; a battler up kept from coming down (asleep, flinched,
 fully paralysed, confused); Gravity beside a battler up; the AI's flag 2 rules (`likely` from the explainer:
 Power Herb, Protect, and tests not decoded).
+
+## Dig
+
+**Effect 256** (Dig 91) is Bounce's two turns with the user underground in place of up: the same lock, passes
+and PP, the move-effect word's bit 0x80 set from the first turn to the strike, and on the second turn a plain
+hit (accuracy, critical hit, random factor). While it is underground a foe's move misses after its accuracy
+draw, except Earthquake, which strikes it at double power, and Magnitude (refused, as a move of its own
+handler). Its strike, and Bounce's, at a target its type cannot touch (Dig at a Flying type) makes its draws
+and passes once more, as after a miss. `confirmed`: `battle_turns.py`'s dig cases, the player's Dig against
+the wild Starly's Tackle and against its Earthquake, the Starly's beside Tackle against the player's Tackle,
+and the trainer's beside Tackle under flags 0x01 and 0x03: 30 cases, 240 of 240 turns the same. With Tackle
+reaching underground, 119 of 137; with Earthquake not doubled, 192 of 198; with no pass at the Flying target,
+156 of 168.
+
+**Not measured, refused by the engine:** as for Bounce, and a status move at a battler underground. The
+explainer reads Future Sight, Doom Desire, Memento and Helping Hand reaching it too (`likely`), and the AI's
+flag 2 sharing Bounce's rules.
 
 ## Brick Break
 
@@ -1857,14 +1876,16 @@ of 86.
 as Stealth Rock. At two layers it fails. With its target down after a confused self-hit, it still lays its layer; a
 failed one then is refused (the game drew one fewer than the engine's pass, in the one case met). A Pokémon sent in
 after a faint onto the layers is poisoned at one layer and badly at two (status 0x08, or 0x80 with the counter at 0,
-which rises at the turn's end as Toxic's), with one draw as the poison lands. Nothing happens to one with Magic Guard,
-one in the air (Flying, Levitate), one with a status, a Steel type, or one on a side under Safeguard (the explainer's
-reading, `likely`). A grounded Poison type taking the layers up, Gravity, Immunity and Leaf Guard are refused, and so
-is every other way in onto them: a free or chosen switch, Roar, Baton Pass, U-turn, the trainer's switch out, a double
-battle. The layers stay to the battle's end; Rapid Spin clears them (`likely`, not played). `confirmed`:
-`battle_turns.py`'s tspikes-in cases, the player's Toxic Spikes against a trainer's lead confused at 3 HP with a copy
-behind it: 12 cases, 68 of 69 turns the same, with the copy in poisoned at one layer in 10 and badly at two in 2, and
-1 refused. With no draw as the poison lands, 15 of 25; with bad poison at one layer, 20 of 29.
+which rises at the turn's end as Toxic's), with one draw as it comes in onto the layers, poisoned or not. A Flying
+type or one with Levitate is not poisoned; nor, in the explainer's reading (`likely`), one with a status, a Steel
+type, or one on a side under Safeguard. A grounded Poison type taking the layers up, Magic Guard, Gravity, Immunity
+and Leaf Guard are refused, and so is every other way in onto them: a free or chosen switch, Roar, Baton Pass, U-turn,
+the trainer's switch out, a double battle. The layers stay to the battle's end; Rapid Spin clears them (`likely`, not
+played). `confirmed`: `battle_turns.py`'s tspikes-in cases, the player's Toxic Spikes against a trainer's lead
+confused at 3 HP with a copy behind it: 12 cases, 68 of 69 turns the same, with the copy in poisoned at one layer in
+10 and badly at two in 2, and 1 refused. And the tspikes-fly cases, the same with a Starly behind, which comes in
+unpoisoned: 8 cases, 44 of 45 turns the same, 1 refused. With no draw at the entry, 15 of 25 and 15 of 21; with bad
+poison at one layer, 20 of 29.
 
 The trainer's AI scores it as Stealth Rock: under flag 0, 10 off at two layers on the target's side, or with no member
 there to come in; under flag 2, a draw for +1, and on a pass a second for +1 when it knows Roar or Whirlwind.

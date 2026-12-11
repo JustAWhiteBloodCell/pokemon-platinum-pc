@@ -13,8 +13,7 @@ namespace pt::sim::battle {
 // After side `side`'s Pokémon fainted with the other standing: `newcomer` in, and its ability pass's two draws
 // (battle.md, Switching, Fainting), so the battle goes on, poisoned first by Toxic Spikes on its side
 // (battle-moves.md, Toxic Spikes). Side 1 only in a trainer battle.
-[[nodiscard]] Result<void> sendIn(BattleState &state, const Battler &newcomer, const Data &data,
-                                 std::uint8_t side = 0);
+[[nodiscard]] Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t side = 0);
 
 // The player's free switch that the SHIFT style offers after the trainer's send-in (battle.md, Battle style):
 // `newcomer` takes side 0 as sendIn puts it, with no ability pass and no draw. Refused: a battle that is over or not a

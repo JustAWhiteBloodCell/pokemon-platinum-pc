@@ -82,7 +82,8 @@ struct Catch {
 	std::uint8_t place = 0;  // the zone's (World::zonePlaces)
 	std::optional<std::uint8_t> terrain;  // none where it is not known (terrainOf)
 	std::uint8_t level = 0;
-	std::optional<std::uint16_t> eggPlace{};  // an egg's: 2000 and 151's place (game-scripts.md, Command 151)
+	// an egg's: 2000 and 151's place (script-commands/100-199.md, Command 151)
+	std::optional<std::uint16_t> eggPlace{};
 	bool operator==(const Catch &) const = default;
 };
 
@@ -276,21 +277,22 @@ struct Choice {
 // `ball` and the battle's place and terrain go into State::caught, and the species' caught and seen bits are set.
 [[nodiscard]] Result<void> catchInto(State &state, const World &world, const battle::Battler &foe, std::uint16_t ball);
 
-// Command 150's Pokémon (game-scripts.md, Command 150), given in `zone`: built by battle::givenPokemon, with the
-// trainer id, the held item and the total experience of its level, met in the zone's place with a Poké Ball and terrain
-// 24. With six in the party it is built (the four draws are made) and dropped: false, and nothing else changes.
-// Otherwise it joins the party, State::caught records it and the species' caught and seen bits are set: true. Refused:
-// a zone past the World's, a species or growth rate the data does not have.
+// Command 150's Pokémon (script-commands/100-199.md, Command 150), given in `zone`: built by
+// battle::givenPokemon, with the trainer id, the held item and the total experience of its level, met in the
+// zone's place with a Poké Ball and terrain 24. With six in the party it is built (the four draws are made)
+// and dropped: false, and nothing else changes. Otherwise it joins the party, State::caught records it and
+// the species' caught and seen bits are set: true. Refused: a zone past the World's, a species or growth rate
+// the data does not have.
 [[nodiscard]] Result<bool> receive(State &state, const World &world, std::uint16_t zone, std::uint16_t species,
                                    std::uint8_t level, std::uint16_t item);
 
 inline constexpr std::uint8_t kEggLevel = 1;
 
-// Command 151's egg (game-scripts.md, Command 151) from `place` (2000 and the operand): with six in the party nothing
-// is built or drawn and false. Otherwise built by battle::givenPokemon at level 1 (the four draws), with the trainer
-// id, its level's experience and its species' egg cycles as friendship, marked an egg; it joins the party and
-// State::caught records it with a Poké Ball, met at place 0 on terrain 0 at level 0: true. The Pokédex is not marked.
-// Refused: a species or growth rate the data does not have.
+// Command 151's egg (script-commands/100-199.md, Command 151) from `place` (2000 and the operand): with six
+// in the party nothing is built or drawn and false. Otherwise built by battle::givenPokemon at level 1 (the
+// four draws), with the trainer id, its level's experience and its species' egg cycles as friendship, marked
+// an egg; it joins the party and State::caught records it with a Poké Ball, met at place 0 on terrain 0 at
+// level 0: true. The Pokédex is not marked. Refused: a species or growth rate the data does not have.
 [[nodiscard]] Result<bool> receiveEgg(State &state, const World &world, std::uint16_t species, std::uint16_t place);
 
 // Where a loss wakes the player: the respawn entry of `state.respawn`. Refused: an id outside 1-20.

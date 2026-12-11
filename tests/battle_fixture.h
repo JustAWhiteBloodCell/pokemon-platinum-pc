@@ -64,6 +64,7 @@ inline Data data() {
 	d.moves[369] = mv(Effect::UTurn, 0, 70, 6, 100);
 	d.moves[156] = mv(Effect::Rest, 2, 0, 14, 0);
 	d.moves[349] = mv(Effect::DragonDance, 2, 0, 16, 0);
+	d.moves[91] = mv(Effect::Dig, 0, 80, 4, 100);
 	d.moves[251] = mv(Effect::BeatUp, 0, 10, 17, 100);
 	d.moves[390] = mv(Effect::ToxicSpikes, 2, 0, 3, 0);
 	d.moves[390].target = raw(Target::FoeSide);

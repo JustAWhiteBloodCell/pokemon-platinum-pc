@@ -249,6 +249,26 @@ CASES.update({
 	                                 switch="enemy", reserves=((390, (33,)), (387, (33,))), flags=flags)
 	   for flags in (0x01, 0x03) for k in range(6)},
 })
+# Dig (91, effect 256): the player's against the wild Starly's Tackle and Growl, and against its Earthquake;
+# the wild Starly's beside Tackle against the player's Tackle; the trainer's beside Tackle under flags 0x01 and
+# 0x03. Toxic Spikes' fly cases: the trainer's next a Starly, a Flying type, onto the player's layers.
+DIG = 91
+CASES.update({
+	**{f"dig-{name}{k}": Case(WILD, (0x71000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 8,
+	                          {**LONG, **extra})
+	   for i, (name, extra) in enumerate((
+	       ("player", {**player_move(DIG, 10), (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])}),
+	       ("eq", {**player_move(DIG, 10), (1, 0x0C): u16(89) + u16(0), (1, 0x2C): bytes([10, 0])}),
+	       ("wild", {(1, 0x0C): u16(DIG) + u16(33), (1, 0x2C): bytes([10, 35])})))
+	   for k in range(6)},
+	**{f"dig-ai{flags}-{k}": Case(TRAINER, (0x71800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                              None, 8, {**LONG, (1, 0x0C): u16(33) + u16(DIG), (1, 0x2C): bytes([30, 10])},
+	                              flags=flags)
+	   for flags in (0x01, 0x03) for k in range(6)},
+	**{f"tspikes-fly{k}": Case(TRAINER, (0x71C00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                           {**player_move(TOXIC_SPIKES, 20), **CONFUSED_LEAD}, switch="enemy",
+	                           reserves=((396, (33,)),)) for k in range(8)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

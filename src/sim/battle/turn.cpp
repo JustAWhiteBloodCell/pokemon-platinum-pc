@@ -100,7 +100,7 @@ Result<void> playable(const Battler &b, const Data &data) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
 	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kWaterSport | kAquaRing |
-	                       kRooted | kMinimized | kCharged | kSeeded | kSeeder)) != 0) {
+	                       kRooted | kMinimized | kCharged | kSeeded | kSeeder | kInAir | kUnderground)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
 	}
 	if ((b.counters & ~(kRiseTurns | kMimicked)) != 0) {
@@ -784,7 +784,7 @@ void enter(BattleState &state, const Battler &newcomer, std::uint8_t side) {
 
 }  // namespace
 
-Result<void> sendIn(BattleState &state, const Battler &newcomer, const Data &data, std::uint8_t side) {
+Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t side) {
 	if (side > 1 || (side == 1 && state.kind != Kind::Trainer) || !state.over || state.ran ||
 	    state.battlers[side].hp != 0 || state.battlers[1 - side].hp == 0 || newcomer.hp == 0) {
 		return fail("battle: a Pokémon is sent in only after its side's fainted, to one able to fight");
@@ -793,7 +793,7 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, const Data &dat
 		return fail("battle: a Pokémon sent in onto Stealth Rock in a single battle is not measured");
 	}
 	enter(state, newcomer, side);
-	if (auto r = spikesIn(state, side, data); !r) {
+	if (auto r = spikesIn(state, side); !r) {
 		return r;
 	}
 	state.over = false;
@@ -826,7 +826,7 @@ Result<std::uint8_t> sendInNext(BattleState &state, const Data &data) {
 	const std::size_t at = *picked;
 	const std::uint8_t member = state.reserveMember[at];
 	BattleState next = state;
-	if (auto r = sendIn(next, state.reserve[at], data, 1); !r) {
+	if (auto r = sendIn(next, state.reserve[at], 1); !r) {
 		return std::unexpected(r.error());
 	}
 	for (std::size_t i = at; i + 1 < next.reserves; ++i) {

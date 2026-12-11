@@ -444,19 +444,23 @@ bool hazardous(const BattleState &state, std::uint8_t battler) {
 	return state.rocks[battler % kSides] || state.toxicSpikes[battler % kSides] != 0;
 }
 
-Result<void> spikesIn(BattleState &state, std::uint8_t battler, const Data &data) {
+Result<void> spikesIn(BattleState &state, std::uint8_t battler) {
 	Battler &x = state.battlers[battler];
 	std::uint8_t &layers = state.toxicSpikes[battler % kSides];
-	if (layers == 0 || x.hp == 0 || x.ability == Ability::MagicGuard) {
+	if (layers == 0 || x.hp == 0) {
 		return {};
 	}
+	if (x.ability == Ability::MagicGuard) {
+		return fail("battle: Toxic Spikes at Magic Guard is not measured");
+	}
+	state.rng.next();  // one draw as a battler comes in onto the layers, poisoned or not, measured; its use is not known
 	if (state.gravity != 0) {
 		return fail("battle: Toxic Spikes under Gravity is not measured");
 	}
-	if (airborne(x, data)) {
-		return {};
-	}
 	const auto typed = [&](Type t) { return std::ranges::contains(x.types, raw(t)); };
+	if (typed(Type::Flying) || x.ability == Ability::Levitate) {
+		return {};  // off the ground
+	}
 	if (typed(Type::Poison)) {
 		return fail("battle: a Poison type taking up Toxic Spikes is not measured");
 	}
@@ -468,7 +472,6 @@ Result<void> spikesIn(BattleState &state, std::uint8_t battler, const Data &data
 		return fail(std::format("battle: Toxic Spikes at ability {} is not measured", x.ability));
 	}
 	x.status = layers == kToxicSpikesMost ? kBadlyPoisoned : kPoisoned;
-	state.rng.next();  // one draw as the poison lands, measured; its use is not known
 	return {};
 }
 
@@ -968,13 +971,16 @@ bool unhurt(const Move &m, const Battler &target, const formats::move::TypeTable
 	return untouched(m, target, types) || (m.type == Type::Ground && target.ability == Ability::Levitate);
 }
 
-// The moves that reach a battler in the air (battle-moves.md, Bounce).
+// The moves that reach a battler in the air, and underground (battle-moves.md, Bounce; Dig).
 constexpr std::array kReachAloft{Effect::Gust, Effect::Twister};
+constexpr std::array kReachUnderground{Effect::Earthquake, Effect::Magnitude};
 
-// Whether `target` is in the air from Bounce, out of the move's reach.
+// Whether `target` is in the air from Bounce or underground from Dig, out of the move's reach.
 bool aloft(const Context &c, std::uint8_t target, const Move &m) {
-	return airborne(c.state.battlers[target], c.data) &&
-	       !std::ranges::contains(kReachAloft, static_cast<Effect>(m.effect));
+	const Battler &b = c.state.battlers[target];
+	const auto e = static_cast<Effect>(m.effect);
+	return (airborne(b, c.data) && !std::ranges::contains(kReachAloft, e)) ||
+	       (underground(b, c.data) && !std::ranges::contains(kReachUnderground, e));
 }
 
 // The screen a move meets at `target`: its side's Reflect for a physical move, Light Screen for a special one.
@@ -1100,6 +1106,12 @@ Result<std::uint16_t> aloftPower(const Context &c, const Move &m, std::uint8_t t
 	return static_cast<std::uint16_t>(up ? m.power * kAloftTenths / kTenths : m.power);
 }
 
+// Earthquake's power: doubled at a battler underground (battle-moves.md, Dig).
+Result<std::uint16_t> undergroundPower(const Context &c, const Move &m, std::uint8_t target) {
+	const bool down = underground(c.state.battlers[target], c.data);
+	return static_cast<std::uint16_t>(down ? m.power * kAloftTenths / kTenths : m.power);
+}
+
 // Fury Cutter's power: doubled for each hit in a row before it (battle-moves.md, Fury Cutter).
 Result<std::uint16_t> furyPower(const Context &c, const Move &m, std::uint8_t) {
 	return static_cast<std::uint16_t>(m.power << c.state.furyCuts[c.who]);
@@ -1123,9 +1135,10 @@ Result<std::uint16_t> friendshipPower(const Context &c, const Move &m, std::uint
 
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 12> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 13> kPowerHooks{{
 	{Effect::Gust, aloftPower},
 	{Effect::Twister, aloftPower},
+	{Effect::Earthquake, undergroundPower},
 	{Effect::FuryCutter, furyPower},
 	{Effect::Payback, paybackPower},
 	{Effect::Assurance, assurancePower},
@@ -2356,16 +2369,34 @@ Result<void> playRest(Context &c) {
 	return {};
 }
 
-// Bounce (battle-moves.md, Bounce): on its first turn the user goes up, with two passes, and the move is locked;
-// on the second it comes down and strikes as a move with a chance to paralyse. A battler held between the turns
-// is refused.
+// The two-turn moves, and the effect each strikes with on its second turn (battle-moves.md, Bounce; Dig).
+struct TwoTurn {
+	Effect effect, strike;
+	std::uint32_t mark;  // in the move-effect word between the turns
+};
+constexpr std::array<TwoTurn, 2> kTwoTurnStrikes{{{Effect::Bounce, Effect::ParalysisChance, kInAir},
+                                                 {Effect::Dig, Effect::PlainDamage, kUnderground}}};
+
+// Whether `b` is between the turns of Bounce or Dig.
+bool hiddenAway(const Battler &b, const Data &data) {
+	return airborne(b, data) || underground(b, data);
+}
+
+// Bounce and Dig (battle-moves.md, Bounce; Dig): on the first turn the user goes up or underground, with two
+// passes, and the move is locked; on the second it comes back and strikes, Bounce as a move with a chance to
+// paralyse, Dig as a plain hit. A battler held between the turns is refused.
 Result<void> playBounce(Context &c) {
 	Battler &self = c.state.battlers[c.who];
 	if (c.state.count == kDoubleCount) {
-		return fail("battle: Bounce in a double battle is not measured");
+		return fail(std::format("battle: move of effect {} in a double battle is not measured", c.move.effect));
 	}
-	if (!airborne(self, c.data)) {
+	const auto *row = std::ranges::find(kTwoTurnStrikes, static_cast<Effect>(c.move.effect), &TwoTurn::effect);
+	if (row == kTwoTurnStrikes.end()) {
+		return fail(std::format("battle: no two-turn strike for effect {}", c.move.effect));
+	}
+	if (!hiddenAway(self, c.data)) {
 		self.condition |= kChargeLock;
+		self.moveEffects |= row->mark;
 		Action a = actionOf(c, c.who);
 		c.turn.actions.push_back(a);
 		pass(c.state);  // its going up, and the move's end
@@ -2373,16 +2404,18 @@ Result<void> playBounce(Context &c) {
 		return {};
 	}
 	self.condition &= ~kChargeLock;
+	self.moveEffects &= ~row->mark;
 	Move strike = c.move;
-	strike.effect = raw(Effect::ParalysisChance);
+	strike.effect = raw(row->strike);
 	Context down{.state = c.state, .who = c.who, .choice = c.choice, .move = strike, .data = c.data,
 	             .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
 	             .previous = c.previous};
 	if (auto r = hitOne(down, aimAt(c.state, c.who, c.choice.target)); !r) {
 		return r;
 	}
-	if (!c.turn.actions.back().hit) {
-		pass(c.state);  // a miss as it comes down passes once more
+	const std::uint8_t target = c.turn.actions.back().target;
+	if (!c.turn.actions.back().hit || unhurt(strike, c.state.battlers[target], c.data.types)) {
+		pass(c.state);  // a miss as it comes back, or a target its type cannot touch, passes once more
 	}
 	pass(c.state);
 	return {};
@@ -2660,8 +2693,8 @@ Result<void> playSwagger(Context &c) {
 Result<void> playGravity(Context &c) {
 	BattleState &s = c.state;
 	for (std::uint8_t b = 0; b < s.count; ++b) {
-		if ((s.battlers[b].moveEffects & kMagnetRisen) != 0 || airborne(s.battlers[b], c.data)) {
-			return fail("battle: Gravity beside Magnet Rise or a battler in the air is not measured");
+		if ((s.battlers[b].moveEffects & kMagnetRisen) != 0 || hiddenAway(s.battlers[b], c.data)) {
+			return fail("battle: Gravity beside Magnet Rise or a battler in the air or underground is not measured");
 		}
 	}
 	Action a = actionOf(c, c.who);
@@ -3135,7 +3168,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 153> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 154> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3246,6 +3279,7 @@ const std::array<std::pair<Effect, const Family *>, 153> kFamilies{{
 	{Effect::Roost, &kRoostFamily},
 	{Effect::Rest, &kRestFamily},  // battle-moves.md, Rest
 	{Effect::Bounce, &kBounceFamily},
+	{Effect::Dig, &kBounceFamily},  // battle-moves.md, Dig
 	{Effect::Refresh, &kRefreshFamily},
 	{Effect::Acupressure, &kAcupressureFamily},
 	{Effect::Feint, &kFeintFamily},
@@ -3314,16 +3348,17 @@ Result<void> play(Context &c, const Move &m) {
 	if (!family->aimed && (m.flags & kProtectable) != 0 && guarded) {
 		return fail(std::format("battle: move of effect {} beside a protected battler is not measured", m.effect));
 	}
-	// Only a plain hit's miss at a battler in the air is measured (battle-moves.md, Bounce).
+	// Only a plain hit's miss at a battler in the air or underground is measured (battle-moves.md, Bounce; Dig).
 	constexpr std::array kAtFoes{Target::Chosen, Target::Varies, Target::RandomFoe, Target::BothFoes,
 	                             Target::AllOthers};
 	bool foeAloft = false;
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {
-		foeAloft = foeAloft || (b != c.who && airborne(c.state.battlers[b], c.data));
+		foeAloft = foeAloft || (b != c.who && hiddenAway(c.state.battlers[b], c.data));
 	}
 	if (foeAloft && family != &kDamageFamily && family != &kBounceFamily &&
 	    std::ranges::contains(kAtFoes, static_cast<Target>(m.target))) {
-		return fail(std::format("battle: move of effect {} at a battler in the air is not measured", m.effect));
+		return fail(std::format("battle: move of effect {} at a battler in the air or underground is not measured",
+		                        m.effect));
 	}
 	return family->handler(c);
 }
@@ -3629,8 +3664,8 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	if (!*moves && rolling) {
 		return fail(std::format("battle: battler {} kept from moving in Rollout's chain is not measured", who));
 	}
-	if (!*moves && airborne(self, data)) {
-		return fail(std::format("battle: battler {} kept from coming down from Bounce is not measured", who));
+	if (!*moves && hiddenAway(self, data)) {
+		return fail(std::format("battle: battler {} kept from coming back from Bounce or Dig is not measured", who));
 	}
 	if (!*moves) {
 		state.used[who] = 0;  // no move ran: the last move is cleared (battle-moves.md, Spite)
@@ -3646,8 +3681,8 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	const auto spent = static_cast<std::size_t>(std::find(self.moves.begin(), self.moves.end(), id) - self.moves.begin());
 	// No PP on Bide's later turns or in Rollout's chain (battle-moves.md, Bide; Rollout).
 	const bool biding = m.effect == Effect::Bide && (self.condition & kBideTurns) != 0;
-	// No PP as Bounce comes down (battle-moves.md, Bounce).
-	const bool landing = m.effect == Effect::Bounce && airborne(self, data);
+	// No PP as Bounce comes down or Dig comes up (battle-moves.md, Bounce; Dig).
+	const bool landing = (m.effect == Effect::Bounce || m.effect == Effect::Dig) && hiddenAway(self, data);
 	if (!biding && !rolling && !struggling && !landing) {  // Struggle spends no PP (battle-moves.md, Struggle)
 		if (self.pp[spent] == 0) {
 			return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not "

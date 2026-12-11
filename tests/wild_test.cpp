@@ -1091,9 +1091,9 @@ void gifts() {
 	PT_CHECK(got && *got && s.party.size() == 3 && s.party.back().item == 17);
 }
 
-// Command 151's egg (game-scripts.md, Command 151; tools/harness/script_egg.py): the four draws as for 150, at
-// level 1, an egg with its species' cycles as friendship, no Pokédex bit; nothing with six in the party. An egg
-// never fights: the battle sends in the first member that is not one.
+// Command 151's egg (script-commands/100-199.md, Command 151; tools/harness/script_egg.py): the four draws as
+// for 150, at level 1, an egg with its species' cycles as friendship, no Pokédex bit; nothing with six in the
+// party. An egg never fights: the battle sends in the first member that is not one.
 void eggs() {
 	wild::World w = world();
 	wild::State s;

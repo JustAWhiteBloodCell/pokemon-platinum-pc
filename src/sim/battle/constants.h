@@ -128,12 +128,13 @@ enum class Effect : std::uint16_t {
 	Charge = 174,     // sp. def +1; the user's Electric moves at double power to the next turn's end
 	Spite = 100,      // the target's last move loses 4 PP, or what it has left
 	Curse = 109,      // a Ghost's: half its HP for a curse on the target; else Speed down, Attack and Defense up
-	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)
+	Earthquake = 147,  // every other battler, the partner too; double power at a battler underground (Dig)
 	DefenseCurl = 156,
 	FakeOut = 158,
 	WeightPower = 196,  // Low Kick and Grass Knot: power from the target's weight
 	PoisonFang = 202,  // a damaging hit with a chance to poison badly
 	Bounce = 263,      // a turn in the air, then a hit with a chance to paralyse
+	Dig = 256,         // a turn underground, then a hit
 	UTurn = 228,       // a hit, then the user goes back for a member of its side
 	Roost = 214,       // half the maximum HP back, and no Flying type for the rest of the turn
 	MudSport = 201,  // while its user carries the mark, Electric moves' power is halved
@@ -354,6 +355,9 @@ inline constexpr std::uint32_t kImprisoning = 0x2000, kImprisonSeen = 0x40000000
 // Magnet Rise's bit in the move-effect word; Ingrain's roots, 0x0400, keep a battler on the ground
 // (battle-moves.md, Magnet Rise; Ingrain).
 inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
+// The move-effect word's marks between a two-turn move's turns: in the air (Bounce), underground (Dig)
+// (battle-moves.md, Bounce; Dig).
+inline constexpr std::uint32_t kInAir = 0x40, kUnderground = 0x80;
 // What Baton Pass hands on of the condition word and of the move-effect word (battle-moves.md, Baton Pass).
 inline constexpr std::uint32_t kPassedCondition = 0x15100007, kPassedMoveEffects = 0x0FA3843F;
 // Mud Sport's and Water Sport's marks in the move-effect word (battle-moves.md, Mud Sport; Water Sport).

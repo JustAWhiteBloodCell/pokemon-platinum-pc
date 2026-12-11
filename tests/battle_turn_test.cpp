@@ -176,6 +176,18 @@ void turns() {
 	PT_CHECK(bounce.battlers[1].hp == foeHp && airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
 	PT_CHECK(step(bounce, {}, d).has_value());
 	PT_CHECK(!airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
+	// Dig (battle-moves.md, Dig): underground for a turn with the lock and the move-effect mark, then a hit
+	// with no PP spent, the mark gone.
+	BattleState dig = wild(3);
+	dig.battlers[0].moves = {91, 0, 0, 0};
+	dig.battlers[0].pp = {10, 0, 0, 0};
+	dig.battlers[1].moves = {33, 0, 0, 0};  // Tackle: a status move at a battler underground is refused
+	dig.battlers[1].pp = {35, 0, 0, 0};
+	PT_CHECK(step(dig, {}, d).has_value());
+	PT_CHECK((dig.battlers[0].moveEffects & kUnderground) != 0 && underground(dig.battlers[0], d));
+	PT_CHECK(step(dig, {}, d).has_value());
+	PT_CHECK((dig.battlers[0].moveEffects & kUnderground) == 0 && !underground(dig.battlers[0], d));
+	PT_CHECK(dig.battlers[0].pp[0] == 9);
 	// Beat Up (battle-moves.md, Beat Up): a strike for the user and for each member behind it standing
 	// with no status; a member with a status strikes only as the user.
 	Data beatData = d;
@@ -685,7 +697,7 @@ void gamesTurns() {
 			}
 			switchedOut += t && t->enemySwitched.has_value();
 			if (t && r.action == "faint" && r.member && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0) {
-				PT_CHECK(sendIn(s, *r.member, *d).has_value());
+				PT_CHECK(sendIn(s, *r.member).has_value());
 				++sentIn;
 			}
 			++played;

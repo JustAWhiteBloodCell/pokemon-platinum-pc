@@ -660,7 +660,7 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
                                      Effect::RecoilThird, Effect::LowerOwnDefences, Effect::DoubleHit, Effect::Foresight,
                                      Effect::MeanLook,    Effect::Haze,             Effect::CrashOnMiss, Effect::Pursuit,
                                      Effect::FutureSight, Effect::Imprison,         Effect::MagnetRise, Effect::GyroBall,
-                                     Effect::VitalThrow, Effect::Bounce, Effect::UTurn,
+                                     Effect::VitalThrow, Effect::Bounce, Effect::Dig, Effect::UTurn,
                                      Effect::BeatUp};
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out; Minimize; Wake-Up Slap; Reflect and Light
