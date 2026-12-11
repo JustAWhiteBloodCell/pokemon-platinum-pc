@@ -148,8 +148,9 @@ struct WalkwayPlace {
 };
 [[nodiscard]] WalkwayPlace walkwayPlace(const sim::WalkwayProp &prop, float rotation);
 // The walkways' rotation as drawn, in quarter turns: the rotation, and during 374's turn short of it by the steps to
-// come, a 1/64 turn every kWalkwayStepFrames frames from the turn's start (game-scripts.md, Command 374; `likely`).
-inline constexpr std::uint16_t kWalkwayStepFrames = 2, kWalkwayStepsPerQuarter = 16;
+// come, a 1/64 turn every kWalkwayStepFrames frames, the first kWalkwayFirstStep frames after the 374, so the last
+// comes the frame before the turn ends (overworld-view.md, The Sunyshore Gym's walkways; field_walkway_turn.py).
+inline constexpr std::uint16_t kWalkwayStepFrames = 2, kWalkwayStepsPerQuarter = 16, kWalkwayFirstStep = 3;
 [[nodiscard]] float walkwayQuarters(const script::Walkways &walkways);
 
 // A Great Marsh visit's end by steps or balls (game-scripts.md, Commands 514 and 795): kMarshTimeUpScript once a step

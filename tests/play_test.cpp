@@ -400,10 +400,15 @@ void walkwayPlaced() {
 	const auto near = [](float a, float b) { return std::abs(a - b) < 1e-6f; };
 	PT_CHECK(near(apps::walkwayQuarters({0, 1, {}}), 1));
 	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 0}}), 0));
-	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 16}}), 0.5f));
+	// The game's steps (field_walkway_turn.py): the first 3 frames after the 374, then every 2, the last at 33 (65).
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 2}}), 0));
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 3}}), 1.0f / 16));
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 17}}), 0.5f));
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 32}}), 15.0f / 16));
 	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 33}}), 1));
-	PT_CHECK(near(apps::walkwayQuarters({0, 3, script::WalkwayTurn{1, 8}}), 3.75f));
-	PT_CHECK(near(apps::walkwayQuarters({0, 2, script::WalkwayTurn{2, 32}}), 1));
+	PT_CHECK(near(apps::walkwayQuarters({0, 3, script::WalkwayTurn{1, 9}}), 3.75f));
+	PT_CHECK(near(apps::walkwayQuarters({0, 2, script::WalkwayTurn{2, 33}}), 1));
+	PT_CHECK(near(apps::walkwayQuarters({0, 2, script::WalkwayTurn{2, 64}}), 31.0f / 16));
 	PT_CHECK(near(apps::walkwayQuarters({0, 2, script::WalkwayTurn{2, 65}}), 2));
 }
 

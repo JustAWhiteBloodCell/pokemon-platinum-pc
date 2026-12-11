@@ -386,13 +386,14 @@ test, which then decides the others. The rectangles lie on each side of a prop's
 its four sides open. In the engine, `FieldWorld::walkwayBlocks`, from the rules' `walkways` input; play draws the
 props by the same tables (overworld-view.md, The Sunyshore Gym's walkways).
 
-Evidence, `confirmed` by `tools/harness/field_walkways.py`: in zone 154, from room 0's first prop's tile (3, 8), at
-each rotation (373's 2, then `374` 0, 1 or 2 for 3, 1 and 0), a step each way: the 16 steps moved or stayed as the
-tables say (rotation 0 opens left and down, 1 right and down, 2 right and up, 3 left and up); `field_test` checks the
-same against the player's ROM. Where to look came from the explainer, which also read, `likely`, not run: the test
-runs in any zone while the block is kind 5; the props stand at the tile's middle, raised half a tile and turned about x
-with flag bit 3, at an angle of (flags & 3) + R quarter turns, R taken away with bit 2; 374 plays 0x63F and every prop
-of the room turns 0x400 (1/64 of a turn) a step, the other way for turn 1 and bit 2, 16 steps a quarter turn (O129).
+Evidence, `confirmed` by `tools/harness/field_walkways.py`: in zone 154, from room 0's first prop's tile (3, 8), at each
+rotation (373's 2, then `374` 0, 1 or 2 for 3, 1 and 0), a step each way: the 16 steps moved or stayed as the tables say
+(rotation 0 opens left and down, 1 right and down, 2 right and up, 3 left and up); `field_test` checks the same against
+the player's ROM. Where to look came from the explainer, which also read, `likely`, not run: the test runs in any zone
+while the block is kind 5; the props stand at the tile's middle, raised half a tile and turned about x with flag bit 3,
+at an angle of (flags & 3) + R quarter turns, R taken away with bit 2; 374 plays 0x63F and every prop of the room turns
+0x400 (1/64 of a turn) a step, the other way for turn 1 and bit 2, 16 steps a quarter turn (overworld-view.md, The
+Sunyshore Gym's walkways).
 
 ## Great Marsh steps
 

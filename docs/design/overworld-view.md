@@ -57,8 +57,8 @@ top-screen pixels that change each frame (`confirmed` for that run): the prop fi
 then every other frame, with the same counts every 62 frames (31 poses, two frames each). The last change is 253
 frames after the 572, then nothing but a 44-pixel change every 64 frames that is not the prop. So the poses go round
 four times, and the last step comes back to the first pose. Play draws the prop still until 5 frames after the 572
-(`kPropFirstFrame`). From then it draws pose (frames - 5) / 2, wrapping round the poses, and after four rounds (the set; see
-below) it holds the first pose until the animation ends at 316 frames. Whether the first pose is shown on
+(`kPropFirstFrame`). From then it draws pose (frames - 5) / 2, wrapping round the poses, and after four rounds (the
+set; see below) it holds the first pose until the animation ends at 316 frames. Whether the first pose is shown on
 frame 5 or 6 is `likely`, because a frame's picture can lag its frame by one. The script asks for sounds 0x612 4 frames
 after the 572 and 0x5F1 250 frames after it (`ScriptState::sounds`), as measured.
 
@@ -73,14 +73,18 @@ the engine's (O114).
 
 The walkways' props are not in the zone's map: the game's code places them while the map block holds the walkways
 (field-movement.md, Walkways). While `ScriptState::walkways` is set, play loads the room's models alone with the zone's
-textures (`assets::ZoneOptions::props`, the first time in a zone) and draws each prop where `apps::walkwayPlace` puts
-it at the rotation. Compared by eye with the game's upper screen in zone 154, from room 0's first prop's tile at each of
+textures (`assets::ZoneOptions::props`, the first time in a zone) and draws each prop where `apps::walkwayPlace` puts it
+at the rotation. Compared by eye with the game's upper screen in zone 154, from room 0's first prop's tile at each of
 the four rotations (`tools/harness/field_walkways.py ROM SHOTS`, after 373 and a 374): the walkways' arms lie the same
 way in all four, with the camera framed a little differently. That run drew play's props with the walkways set by hand;
-play sets them up as the game does, by the zones' entry scripts (373). During 374's turn
-(`script::WalkwayTurn`) the props are drawn short of the new rotation by the steps still to come, a 1/64 turn every 2
-frames from the turn's start (`apps::walkwayQuarters`), by the explainer's reading (`likely`): a turn is not yet
-compared with the game frame by frame (O129).
+play sets them up as the game does, by the zones' entry scripts (373). During 374's turn (`script::WalkwayTurn`) the
+props are drawn short of the new rotation by the steps still to come (`apps::walkwayQuarters`).
+`tools/harness/field_walkway_turn.py` draws the game's upper screen every frame of each turn in zone 154 (`confirmed`
+for those runs): above the sparks, which change on their own, nothing changes without a turn; with one, the picture
+changes every other frame from 5 frames after the 374, 16 times for a quarter turn (to 35, either way) and 32 for the
+half (to 67), about 4,200-4,400 pixels each, a 1/64 turn a step. As for 572's prop, play takes a picture to show its
+state two frames before: a step 3 frames after the 374 and every 2 frames on, the last on frame 33 (65), the frame
+before the turn ends at 34 (66). That two-frame lag is `likely`.
 
 ## The field camera
 

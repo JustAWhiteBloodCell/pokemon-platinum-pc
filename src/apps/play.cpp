@@ -2134,7 +2134,9 @@ float walkwayQuarters(const script::Walkways &walkways) {
 	constexpr std::array<int, script::kWalkwayTurns> kQuartersByTurn{1, -1, 2};
 	const int quarters = kQuartersByTurn[walkways.turn->kind];
 	const int steps = std::abs(quarters) * kWalkwayStepsPerQuarter;
-	const int done = std::min<int>(walkways.turn->elapsed / kWalkwayStepFrames, steps);
+	const int elapsed = walkways.turn->elapsed;
+	const int done =
+		elapsed < kWalkwayFirstStep ? 0 : std::min<int>((elapsed - kWalkwayFirstStep) / kWalkwayStepFrames + 1, steps);
 	const int direction = quarters < 0 ? -1 : 1;
 	return rotation - static_cast<float>(direction * (steps - done)) / static_cast<float>(kWalkwayStepsPerQuarter);
 }
