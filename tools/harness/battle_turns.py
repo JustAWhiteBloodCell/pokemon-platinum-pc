@@ -602,6 +602,14 @@ CASES.update({
 	**{f"roar-wildlow{k}": Case(WILD, (0x33000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
 	                            {**PLAYER_LONG, **player_move(WHIRLWIND, 20), (0, LEVEL): bytes([1]),
 	                             (1, LEVEL): bytes([60])}) for k in range(6)},
+	# The wild Starly's Roar in its slot 0, forced, at the player: below the player's level it draws the level
+	# test; at 60, not.
+	**{f"roar-atplayer{k}": Case(WILD, (0x34000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, 0, 6,
+	                             {**PLAYER_LONG, (1, 0x0C): u16(ROAR), (1, 0x2C): bytes([20])})
+	   for k in range(6)},
+	**{f"roar-atplayerhigh{k}": Case(TWO, (0x35000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, 0, 4,
+	                                 {**PLAYER_LONG, (1, 0x0C): u16(ROAR), (1, 0x2C): bytes([20]),
+	                                  (1, LEVEL): bytes([60])}) for k in range(4)},
 	**{f"roar-low{k}": Case(TRAINER, (0x31000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
 	                        {**PLAYER_LONG, **player_move(ROAR, 20), (0, LEVEL): bytes([2])}, switch="enemy",
 	                        reserves=PHAZED) for k in range(6)},

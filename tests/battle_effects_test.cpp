@@ -877,8 +877,8 @@ void minimize() {
 	PT_CHECK(t && s.battlers[0].stages[Evasion] == kMaxStage && (s.battlers[0].moveEffects & kMinimized) != 0);
 }
 
-// Roar (battle-moves.md, Roar and Whirlwind) in a single battle: at a wild Pokémon it ends the battle as a
-// run; at a trainer's it brings in the reserve, the one that went out among the reserves again.
+// Roar (battle-moves.md, Roar and Whirlwind) in a single battle: at a wild Pokémon, or by one, it ends the
+// battle as a run; at a trainer's it brings in the reserve, the one that went out among the reserves again.
 void roar() {
 	Data d = data();
 	constexpr std::uint16_t kRoarMove = 136;  // not the ROM's number
@@ -889,6 +889,12 @@ void roar() {
 	BattleState trainer = s;
 	auto t = step(s, {.enemySlot = 1}, d);
 	PT_CHECK(t && s.over && s.ran);
+	// The wild Pokémon's own Roar ends it too; at a level above the player's it draws no level test.
+	BattleState roared = wild(30);
+	roared.battlers[1].moves = {kRoarMove, 0, 0, 0};
+	roared.battlers[1].level = 60;
+	t = step(roared, {.enemySlot = 0}, d);
+	PT_CHECK(t && roared.over && roared.ran && t->actions.back().battler == 1);
 	trainer.kind = Kind::Trainer;
 	const Battler lead = trainer.battlers[1];
 	trainer.reserve[0] = lead;

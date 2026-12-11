@@ -2612,10 +2612,8 @@ Result<void> playRoar(Context &c) {
 	const int reserves = target % kSides == 0 ? s.playerReserves : s.reserves;
 	const bool kept = foe.ability == Ability::SuctionCups || (foe.moveEffects & kRooted) != 0;
 	if (*hit && !kept && s.kind == Kind::Wild) {
-		if (target != 1) {
-			return fail("battle: a wild Pokémon's Roar at the player is not measured");
-		}
-		// A wild battle ends after the level test: nothing comes in (battle-moves.md, Roar and Whirlwind).
+		// A wild battle ends after the level test, whichever side used it: nothing comes in
+		// (battle-moves.md, Roar and Whirlwind).
 		a.hit = levelPasses(s, s.battlers[c.who], foe);
 		c.turn.actions.push_back(a);
 		s.over = s.ran = a.hit;

@@ -1498,7 +1498,7 @@ sends the target out for another member of its trainer's party (`~/pt-explainer/
 part 1). After the accuracy draw, in order:
 - at a target with Suction Cups (21) or Ingrain (move-effect bit 0x400) it fails, with no draw;
 - in a wild battle, the level test below and then the battle ends: nothing comes in, and nothing draws after
-  it, neither the pass nor the turn's end (`confirmed` for the player's Roar in a single battle);
+  it, neither the pass nor the turn's end (`confirmed` in a single battle, used by either side);
 - in a trainer battle it fails unless the target's trainer has more members able to fight than places out: in
   a double both places count, so the move fails with one reserve and a fainted partner. Then the level test,
   and the member that comes in is drawn: r % party count, fainted members counted, drawn again until it lands
@@ -1509,9 +1509,9 @@ part 1). After the accuracy draw, in order:
   0xFF) x (the two levels' sum)) >> 8, plus 1, is greater than the target's level / 4 (`confirmed`).
 
 A failure has the pass at the end only. The engine plays the failure, the player's Roar at a single battle's
-trainer and at a wild Pokémon. It refuses the switch at the player's side and in a double battle, a wild
-Pokémon's Roar, a wild double battle, a multi battle's split parties, a target with Soundproof, Stealth Rock
-on the target's side, and a Roar before its target moved in the turn.
+trainer and at a wild Pokémon, and the wild Pokémon's Roar at the player. It refuses the switch at the
+player's side and in a double battle, a wild double battle, a multi battle's split parties, a target with
+Soundproof, Stealth Rock on the target's side, and a Roar before its target moved in the turn.
 
 The AI (`likely` where marked):
 - flag 0: -10 with no member on the target's side to come in, or at Suction Cups; Roar's -10 at Soundproof is
@@ -1533,9 +1533,12 @@ against trainer 368's lead with two reserves (roar-trainer, roar-whirl, and roar
 and the Starly at 60). 30 cases, 99 of 99 turns the same, with 56 switches and 10 ends. Changed each in turn:
 with no level test at the trainer, 58 of 63 the same; passing at reach equal to a quarter, 82 of 83; picking %
 (party size + 1), 4 of 18; without the newcomer's ability pass, or without the pass at the end, 0 of 14; with
-no level test at the wild Starly, 4 of 10.
+no level test at the wild Starly, 4 of 10. The roar-atplayer cases give the wild Starly Roar in slot 0 and
+force it, at the player at level 6 above the Starly's 3 (roar-atplayer, a level draw) and with the Starly at
+60 (roar-atplayerhigh, none): 10 cases, 11 of 11 turns the same, 9 battles ended by the Starly's Roar; with
+no level test, 4 of 10.
 
-**Not measured:** the switch at the player's side and in a double battle; a wild Pokémon's Roar; Suction Cups,
+**Not measured:** the switch at the player's side and in a double battle; Suction Cups,
 Ingrain and Soundproof; flag 2; the AI's terms at a side with a reserve.
 
 Roar and Whirlwind are not counted: their use at the player is refused, as the switch there needs the player's
