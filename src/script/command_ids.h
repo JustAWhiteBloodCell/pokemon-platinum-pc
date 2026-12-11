@@ -323,6 +323,7 @@ enum class Command : std::uint16_t {
 	MarkSpot = 812,
 	ClearPersonBit = 433,
 	SetPersonBit = 434,
+	Geonet = 517,
 	Unnamed634 = 634,
 	ShowPeople = 813,
 	AddListedPerson = 785,
