@@ -428,6 +428,11 @@ target_link_libraries(pt_phrase_screen PUBLIC pt_menu_draw pt_play_core pt_input
 add_executable(phrase_screen_test tests/phrase_screen_test.cpp)
 target_link_libraries(phrase_screen_test PRIVATE pt_phrase_screen)
 add_test(NAME phrase_screen COMMAND phrase_screen_test)
+add_library(pt_autograph_screen STATIC src/apps/autograph_screen.cpp)
+target_link_libraries(pt_autograph_screen PUBLIC pt_input)
+add_executable(autograph_screen_test tests/autograph_screen_test.cpp)
+target_link_libraries(autograph_screen_test PRIVATE pt_autograph_screen)
+add_test(NAME autograph_screen COMMAND autograph_screen_test)
 # Command 800's swirl (docs/design/field-menus.md, The swirl).
 add_library(pt_swirl_screen STATIC src/apps/swirl_screen.cpp)
 target_link_libraries(pt_swirl_screen PUBLIC pt_field_menu pt_play_core)

@@ -254,6 +254,31 @@ use, in one entry, and no other entry reaches it.
 None is mandatory, so the order is the story's: 782's phrase screen in zone 28 comes first, and 165's interview
 opens the same phrase screen for its answers.
 
+## The autograph screen
+
+Command 299 ([script-commands/200-299.md](../re/script-commands/200-299.md), Command 299) opens a screen to draw an
+autograph by touch. `apps::stepAutograph` keeps its state (`autograph_screen.h`); what it shows is not drawn yet, and
+play still closes 299 at once (O153). `tools/harness/menu_autograph.py` takes the game's screens, sounds and canvas in
+its cases, `confirmed` where it shows:
+
+- The canvas is 192 x 64 pixels at the bottom screen's (32, 72), paper (240, 240, 240) and ink black. YES writes it
+  to save block 0 + 0x5BA8 as 0x600 bytes: one bit a pixel in 8 x 8 tiles, 24 tiles a row, a byte a tile's row, its
+  leftmost pixel in the low bit (all 134 pixels a stroke set in the save lie on the line on the screen).
+- Each frame touched draws Bresenham's line from the last frame's point to this one, the error starting at half the
+  longer side, and inks a 2 x 2 square a pixel right of and below each of its points; the first frame of a touch only
+  keeps its point. The harness's touches land a pixel right of and below where it touches. `autograph_screen_test`
+  draws the cases' strokes (five slopes and ways, and a dot) and its canvas equals the save's byte for byte.
+- The pen's sound 0x69A starts on a stroke's first move of 3 pixels or more, and again where it turns back on an axis
+  (the explainer's reading; once a stroke in the cases).
+- The screen fades in from black over 36 frames, from 8 frames after 299; touches count from 45. DONE (x 192 to 255,
+  y 150 to 189, the explainer's reading) plays 0x5DD and asks at once, in the message box, whether the autograph is
+  right (bank 425 entry 10); YES and NO (x 200 to 247, y 48 to 79 and 88 to 119) take a touch 49 frames later, play
+  0x5E4 and take effect 17 frames after it. YES fades the screen out over 32 frames and ends it with the canvas
+  written; NO asks whether to redo it (entry 11), where YES clears the canvas and NO keeps it, both back to drawing.
+  The keys do nothing (case "keys").
+- On the PC the pad moves a pen 2 pixels a frame and Confirm held touches where it is; `menu` touches DONE
+  ([controls.md](controls.md)). Ours, as the engine has no pointer position yet.
+
 ## Field menu
 
 X opens it in the field (`apps::fieldMenuPicture`, `apps::FieldMenus::step`). Its words are bank 367's entries: 0
