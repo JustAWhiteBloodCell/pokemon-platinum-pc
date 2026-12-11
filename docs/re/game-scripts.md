@@ -753,7 +753,7 @@ the screens). No operands: each opens a screen and holds the script until it is 
   (`guess`); how its screen is left is not looked at.
 Each has one use (file 211 entry 23; file 1 entry 8; file 237 entry 1; file 374 entry 23), between a fade out (188,
 189) and 161; all four now end. The engine sets `ScriptState::screen` to the screen and waits (`Until::Screen`)
-until whoever runs it clears it (O153).
+until whoever runs it clears it; play closes it at once, none drawn (O153).
 
 **Command 574** (`confirmed` by `tools/harness/script_mystery_gift.py`, from the test-bed script: a gift planted in
 save block 0x1F's first slot, or none, then a run of 574 modes and a cry; the explainer named the routines and the

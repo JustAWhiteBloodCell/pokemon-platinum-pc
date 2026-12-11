@@ -328,8 +328,8 @@ void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
-// 527's ride, 573's trip, 712's and 473's screens and 726's extra save are served in the frame they are asked (O128,
-// O137, O140, O142, O133); 437's screen stays for RecordsPlay.
+// 527's ride, 573's trip, 712's and 473's screens, the screens of 169, 170, 800 and 738 and 726's extra save are
+// served in the frame they are asked (O128, O137, O140, O142, O153, O133); 437's screen stays for RecordsPlay.
 void servedAtOnce() {
 	script::ScriptState scripts;
 	scripts.tramRide = script::TramRide{0, 2, true};
@@ -338,15 +338,32 @@ void servedAtOnce() {
 	scripts.recordsScreen = std::uint8_t{1};
 	scripts.frontierRecord = script::FrontierRecord{};
 	scripts.towerRecord = script::TowerRecord{1, 2};
+	scripts.screen = script::Screen::TownMapView;
 	PT_CHECK(apps::serveAtOnce(scripts));
 	PT_CHECK(!scripts.tramRide && !scripts.sail && !scripts.extraSaveAsked && scripts.recordsScreen == 1);
-	PT_CHECK(!scripts.frontierRecord && !scripts.towerRecord);
+	PT_CHECK(!scripts.frontierRecord && !scripts.towerRecord && !scripts.screen);
 	scripts.towerRecord = script::TowerRecord{0, 1};  // the streaks' page stays for TowerRecordPlay
 	(void)apps::serveAtOnce(scripts);
 	PT_CHECK(scripts.towerRecord.has_value());
 	scripts.towerRecord.reset();
 	PT_CHECK((scripts.warpTo == script::WarpTo{418, 12, 34, 3}));
 	PT_CHECK(!apps::serveAtOnce(scripts));
+	// A script that opens 170's screen goes on once play serves it: one entry (its offset 2, past the 0xFD13 that ends
+	// the table), then 170 and 2 (end).
+	constexpr std::uint16_t kTownMapView = 170, kEnd = 2, kTableEnd = 0xFD13;
+	const std::vector<std::uint8_t> file{2, 0, 0, 0, kTableEnd & 0xFF, kTableEnd >> 8, kTownMapView & 0xFF, kTownMapView >> 8,
+										 kEnd, 0};
+	const script::Files files = [&file](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		return n == 0 ? rom::Result<rom::Bytes>(rom::Bytes(file)) : std::unexpected(rom::Error{"no such file"});
+	};
+	const script::Commands commands = script::Commands::engine();
+	script::ScriptState opened;
+	PT_CHECK(script::start(opened, files, {0, 0, 0}).has_value());
+	for (int frame = 0; frame < 3 && !opened.contexts.empty(); ++frame) {
+		PT_CHECK(script::step(opened, commands, files).has_value());
+		(void)apps::serveAtOnce(opened);
+	}
+	PT_CHECK(opened.contexts.empty() && !opened.screen);
 }
 
 // 811's event bits and 695's marks come from the saved entry with the member's personality; a member not in the save

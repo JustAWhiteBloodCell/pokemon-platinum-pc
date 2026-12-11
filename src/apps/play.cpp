@@ -2070,6 +2070,7 @@ bool serveAtOnce(script::ScriptState &scripts) {
 	if (scripts.towerRecord && scripts.towerRecord->a != 0) {
 		scripts.towerRecord.reset();
 	}
+	scripts.screen.reset();
 	if (const auto sail = std::exchange(scripts.sail, std::nullopt)) {
 		scripts.warpTo = script::WarpTo{sail->zone, sail->x, sail->z, sail->facing};
 	}
