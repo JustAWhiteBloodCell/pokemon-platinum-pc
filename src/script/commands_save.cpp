@@ -141,6 +141,19 @@ Result<Flow> onAddRecord(Machine &m) {
 	return Flow::Continue;
 }
 
+// 780 (game-scripts.md, Command 780): a record of kind kKind with value 1 and place 0, written as 566 writes its own.
+Result<Flow> onAddRecord780(Machine &m) {
+	if (!m.input().date) {
+		return fail("780 needs the game clock's date");
+	}
+	constexpr std::uint8_t kKind = 0x19;
+	constexpr std::uint16_t kValue = 1, kPlace = 0;
+	if (auto put = writeGroup2(m.state(), Record{kKind, 0, *m.input().date, kValue, kPlace}); !put) {
+		return fail(std::format("780 {}", put.error().message));
+	}
+	return Flow::Continue;
+}
+
 // 696 (game-scripts.md, Command 696): a record of kind 10 of the party slot (a value), written as 566 writes its own.
 Result<Flow> onRecordMember(Machine &m) {
 	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -939,6 +952,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::TimedRun, onTimedRun);
 	c.set(Command::SetEventMark, onSetEventMark);
 	c.set(Command::AddRecord, onAddRecord);
+	c.set(Command::AddRecord780, onAddRecord780);
 	c.set(Command::CountRecord, onCountRecord);
 	c.set(Command::AddToRecord, onAddToRecord);
 	c.set(Command::RecordMember, onRecordMember);

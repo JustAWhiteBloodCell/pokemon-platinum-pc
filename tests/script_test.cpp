@@ -3808,6 +3808,18 @@ void bagTests() {
 		PT_CHECK((run({other}, 2, true) == Records{other, five, {}, {}}));
 		PT_CHECK((!run({other, other, other, other}, 2, true)));
 		PT_CHECK(!run({}, 2, false));
+		// 780 writes kind 0x19 with value 1 and place 0 the same way (script_story.py).
+		Builder f780(1);
+		f780.entry(0);
+		f780.op(addRecord780).op(addRecord780).op(cmd::end);
+		const Blob file780 = f780.done();
+		script::ScriptState s780;
+		s780.group2 = {other};
+		script::Input dated;
+		dated.date = std::array<std::uint8_t, 4>{6, 4, 1, 26};
+		PT_CHECK(script::start(s780, one(file780), {0, 0, 0}) && script::step(s780, commands, one(file780), dated));
+		PT_CHECK(s780.contexts.empty());
+		PT_CHECK((s780.group2 == Records{other, {0x19, 0, {6, 4, 1, 26}, 1, 0}, {}, {}}));
 	}
 	// 445: the facing as tools/harness/script_facing.py set it, into a variable; no field, no answer.
 	for (const std::uint8_t way : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{3}}) {
