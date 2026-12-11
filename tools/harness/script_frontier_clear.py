@@ -1,4 +1,4 @@
-"""Commands 709 and 721 (game-scripts.md, Commands 709 and 721), from the house state of script_commands.py: as the
+"""Commands 709, 721, 725 and 732 (game-scripts.md, Commands 709 and 721, Commands 725 and 732), from the house state of script_commands.py: as the
 test-bed script's 73 starts, every byte of save section 23 is set to 0xFF, the save's blocks are read, and the script
 after 73 is rewritten to `40 0x8004 0x77`, the command and a cry; at the cry the blocks are read again. A run with no
 command between changes nothing in the blocks. Checked, each from a fresh load:
@@ -6,9 +6,12 @@ command between changes nothing in the blocks. Checked, each from a fresh load:
   streak and trades for A and B) and clears bit A + 4B of section 23 + 0x1618, and changes no other byte;
 - 721 A (A 0-2) zeroes record 0x23 + 12A (the Hall's last streak) and clears bit A of section 23 + 0x161C, and
   changes no other byte;
+- 725 A (A 0-2) zeroes records 0x47 + 8A and 0x48 + 8A (the Castle's last streak and points), sets records
+  0x4B + 8A, 0x4C + 8A and 0x4D + 8A to 1, and clears bit A of section 23 + 0x1620;
+- 732 A (A 0-2) zeroes record 0x5F + 2A (the Arcade's last streak) and clears bit A of section 23 + 0x1624;
 - each goes on in its own frame (the cry comes in the command's frame);
-- with A 3 neither reaches the cry in 60 frames, with the section at 0xFF, 0 or 1.
-Record id n is the u16 at section 23 + 2n (saves.md). The explainer named the routines. About 4 min.
+- with A 3 none reaches the cry in 60 frames (709 and 721 with the section at 0xFF, 0 or 1).
+Record id n is the u16 at section 23 + 2n (saves.md). The explainer named the routines. About 6 min.
 usage: run.sh script_frontier_clear.py ROM
 """
 import sys
@@ -23,7 +26,7 @@ SAVE = 0x0227E1B0 - 0x14
 BLOCKS = SAVE + 0x14
 SECTION = 23
 SPAN = 0x20000  # both blocks
-FACTORY_BITS, HALL_BITS = 0x1618, 0x161C
+FACTORY_BITS, HALL_BITS, CASTLE_BITS, ARCADE_BITS = 0x1618, 0x161C, 0x1620, 0x1624
 FRAMES = 60
 
 
@@ -73,8 +76,8 @@ def run(nds: Nds, patch: bytes, fill=0xFF):
     return changed, (cry - start if start is not None else None)
 
 
-def record(n: int) -> dict:
-    return {2 * n: 0, 2 * n + 1: 0}
+def record(n: int, value=0) -> dict:
+    return {2 * n: value & 0xFF, 2 * n + 1: value >> 8}
 
 
 def main() -> int:
@@ -99,6 +102,19 @@ def main() -> int:
         want[HALL_BITS] = 0xFF & ~(1 << a)
         got = run(nds, words(721, a))
         check(f"721 {a}", got == (want, 0), got)
+    for a in range(3):
+        want = record(0x47 + 8 * a) | record(0x48 + 8 * a)
+        for n in (0x4B, 0x4C, 0x4D):
+            want |= record(n + 8 * a, 1)
+        want[CASTLE_BITS] = 0xFF & ~(1 << a)
+        got = run(nds, words(725, a))
+        check(f"725 {a}", got == (want, 0), got)
+        want = record(0x5F + 2 * a)
+        want[ARCADE_BITS] = 0xFF & ~(1 << a)
+        got = run(nds, words(732, a))
+        check(f"732 {a}", got == (want, 0), got)
+    check("725 3: no cry", run(nds, words(725, 3)) is None, "")
+    check("732 3: no cry", run(nds, words(732, 3)) is None, "")
     for fill in (0xFF, 0, 1):
         check(f"709 3 0 with {fill:#x}: no cry", run(nds, words(709, 3, 0), fill) is None, "")
         check(f"721 3 with {fill:#x}: no cry", run(nds, words(721, 3), fill) is None, "")

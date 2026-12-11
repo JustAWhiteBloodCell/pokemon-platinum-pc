@@ -207,9 +207,9 @@ struct Save {
 	// and 484); read only.
 	std::uint16_t frontierMarks = 0;
 	std::uint8_t frontierByte = 0;
-	// Section 23's bytes at + 0x1618 and + 0x161C, whose bits 709 and 721 clear (game-scripts.md, Commands 709 and
-	// 721); written back, with the records in `frontier`.
-	std::uint8_t factoryBits = 0, hallBits = 0;
+	// Section 23's bytes at + 0x1618, + 0x161C, + 0x1620 and + 0x1624, whose bits 709, 721, 725 and 732 clear
+	// (game-scripts.md, Commands 709 and 721, Commands 725 and 732); written back, with the records in `frontier`.
+	std::uint8_t factoryBits = 0, hallBits = 0, castleBits = 0, arcadeBits = 0;
 	std::array<std::uint16_t, 8> rivalName{};  // as name
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 131;
+constexpr std::uint32_t kVersion = 132;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -425,11 +425,15 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.music ? 1 : 0, 1);
 	put(out, s.music.value_or(0), 2);
 	put(out, s.section12Mark ? 1 : 0, 1);
-	for (const std::uint8_t cleared : s.frontierClears.records) {
-		put(out, cleared, 1);
+	for (const auto *bits : {&s.frontierClears.records, &s.frontierClears.ones}) {
+		for (const std::uint8_t cleared : *bits) {
+			put(out, cleared, 1);
+		}
 	}
-	put(out, s.frontierClears.factory, 1);
-	put(out, s.frontierClears.hall, 1);
+	for (const std::uint8_t bits : {s.frontierClears.factory, s.frontierClears.hall, s.frontierClears.castle,
+									s.frontierClears.arcade}) {
+		put(out, bits, 1);
+	}
 	put(out, s.lift ? 1 : 0, 1);
 	put(out, s.raise ? 1 : 0, 1);
 	for (const std::uint32_t w : s.journal) {
@@ -1156,12 +1160,17 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the script state has a bad section 12 mark");
 	}
 	s.section12Mark = mark == 1;
-	for (std::uint8_t &cleared : s.frontierClears.records) {
-		cleared = static_cast<std::uint8_t>(r.get(1));
+	for (auto *bits : {&s.frontierClears.records, &s.frontierClears.ones}) {
+		for (std::uint8_t &cleared : *bits) {
+			cleared = static_cast<std::uint8_t>(r.get(1));
+		}
 	}
-	s.frontierClears.factory = static_cast<std::uint8_t>(r.get(1));
-	s.frontierClears.hall = static_cast<std::uint8_t>(r.get(1));
-	if (s.frontierClears.records.back() >> (kFrontierRecordIds % 8) != 0) {
+	for (std::uint8_t *bits : {&s.frontierClears.factory, &s.frontierClears.hall, &s.frontierClears.castle,
+							   &s.frontierClears.arcade}) {
+		*bits = static_cast<std::uint8_t>(r.get(1));
+	}
+	if (s.frontierClears.records.back() >> (kFrontierRecordIds % 8) != 0 ||
+		s.frontierClears.ones.back() >> (kFrontierRecordIds % 8) != 0) {
 		return fail("the script state clears a Battle Frontier record past the last");
 	}
 	const auto lift = r.get(1), raised = r.get(1);

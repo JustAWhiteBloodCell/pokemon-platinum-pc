@@ -233,15 +233,20 @@ rom::Result<formats::PartyMember> Game::tradedEntry(const sim::battle::Battler &
 namespace {
 static_assert(formats::kFrontierRecords == script::kFrontierRecordIds);
 
-// What 709 and 721 cleared (ScriptState::frontierClears) put in a save (game-scripts.md, Commands 709 and 721).
+// What 709, 721, 725 and 732 wrote (ScriptState::frontierClears) put in a save (game-scripts.md, Commands 709 and
+// 721, Commands 725 and 732).
 void clearFrontier(formats::Save &s, const script::FrontierClears &clears) {
 	for (std::size_t id = 0; id < s.frontier.size(); ++id) {
 		if ((clears.records[id / 8] >> id % 8 & 1) != 0) {
 			s.frontier[id] = 0;
+		} else if ((clears.ones[id / 8] >> id % 8 & 1) != 0) {
+			s.frontier[id] = 1;
 		}
 	}
 	s.factoryBits = static_cast<std::uint8_t>(s.factoryBits & ~clears.factory);
 	s.hallBits = static_cast<std::uint8_t>(s.hallBits & ~clears.hall);
+	s.castleBits = static_cast<std::uint8_t>(s.castleBits & ~clears.castle);
+	s.arcadeBits = static_cast<std::uint8_t>(s.arcadeBits & ~clears.arcade);
 }
 }
 

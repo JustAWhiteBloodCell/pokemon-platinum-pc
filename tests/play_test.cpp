@@ -1081,7 +1081,8 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	s.frontier[4] = 100;  // kept
 	s.frontier[0x0B] = 5;  // the Factory's last streak for A 0 and B 0: cleared by 709
 	s.frontier[0x23] = 9;  // the Hall's last streak for A 0: cleared by 721
-	s.factoryBits = s.hallBits = 0xFF;
+	s.factoryBits = s.hallBits = s.castleBits = 0xFF;
+	s.frontier[0x4B] = 7;  // the Castle's + 5 for A 0: made 1 by 725
 	auto file = formats::writeSave(blankChip(), s);
 	PT_CHECK(file.has_value());
 	auto save = file ? formats::readSave(*file) : blank;
@@ -1100,6 +1101,8 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	options.scripts.frontierClears.records[0x0B / 8] = 1 << 0x0B % 8;
 	options.scripts.frontierClears.records[0x23 / 8] = 1 << 0x23 % 8;
 	options.scripts.frontierClears.factory = options.scripts.frontierClears.hall = 1;
+	options.scripts.frontierClears.ones[0x4B / 8] = 1 << 0x4B % 8;  // and part of 725 0
+	options.scripts.frontierClears.castle = 1;
 	options.scripts.records[5] = 8;
 	options.scripts.accessories[3] = 3;
 	options.scripts.backdrops[0] = 1;
@@ -1130,7 +1133,8 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	         back->money == 3000 && back->pockets[1] == save->pockets[1] && back->party.size() == 1);
 	PT_CHECK(back && back->playHours == 13 && back->playMinutes == 1 && back->playSeconds == 10);
 	PT_CHECK(back && back->frontier[0x0B] == 0 && back->frontier[0x23] == 0 && back->frontier[4] == 100);
-	PT_CHECK(back && back->factoryBits == 0xFE && back->hallBits == 0xFE);
+	PT_CHECK(back && back->factoryBits == 0xFE && back->hallBits == 0xFE && back->castleBits == 0xFE);
+	PT_CHECK(back && back->frontier[0x4B] == 1);
 	PT_CHECK(back && back->dexGiven == 1 && back->dexNational == 1 && back->profileMark && back->options == 0x0402);
 	if (back) {
 		auto kept = formats::readRecords(back->records);

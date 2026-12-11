@@ -183,16 +183,36 @@ Result<Flow> onReadFrontierByte(Machine &m) {
 }
 
 namespace {
-// The Battle Frontier's facilities 709 and 721 take: 0-2; with 3 the game never goes on (game-scripts.md, Commands
-// 709 and 721).
+// The A that 709, 721, 725 and 732 take: 0-2; with 3 the game never goes on (game-scripts.md, Commands 709 and 721).
 constexpr std::uint16_t kFrontierLevels = 3;
 // The Factory's records: from 0x0A + 8A + 4B, the last streak at + 1 and the trades at + 3 (records-screen.md, The
 // Battle Frontier's record); the Hall's last streak at 0x23 + 12A.
 constexpr std::uint16_t kFactoryFirst = 0x0A, kFactoryPerLevel = 8, kFactoryPerMode = 4, kFactoryStreak = 1,
 						kFactoryTrades = 3, kHallFirst = 0x23, kHallPerLevel = 12, kFactoryModes = 2;
+// The Castle's records from 0x46 + 8A: the last streak at + 1 and points at + 2 made 0, + 5 to + 7 made 1; the
+// Arcade's last streak at 0x5E + 2A + 1 (game-scripts.md, Commands 725 and 732).
+constexpr std::uint16_t kCastleFirst = 0x46, kCastlePerLevel = 8, kArcadeFirst = 0x5E, kArcadePerLevel = 2,
+						kArcadeStreak = 1;
+constexpr std::array<std::uint16_t, 2> kCastleZeroed{1, 2};
+constexpr std::array<std::uint16_t, 3> kCastleOnes{5, 6, 7};
 
-void clearRecord(FrontierClears &clears, std::uint16_t id) {
-	clears.records[id / 8] = static_cast<std::uint8_t>(clears.records[id / 8] | 1 << id % 8);
+// Record `id` made 0, or 1 with `one`, whatever the save held.
+void writeRecord(FrontierClears &clears, std::uint16_t id, bool one = false) {
+	const auto bit = static_cast<std::uint8_t>(1 << id % 8);
+	auto &set = one ? clears.ones : clears.records;
+	auto &other = one ? clears.records : clears.ones;
+	set[id / 8] = static_cast<std::uint8_t>(set[id / 8] | bit);
+	other[id / 8] = static_cast<std::uint8_t>(other[id / 8] & ~bit);
+}
+void clearRecord(FrontierClears &clears, std::uint16_t id) { writeRecord(clears, id); }
+
+// 725's and 732's one operand, A (a value).
+Result<std::uint16_t> frontierLevel(Machine &m, std::uint16_t command) {
+	auto level = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (level && *level >= kFrontierLevels) {
+		return fail(std::format("{} {}: the game goes on only with A 0-2", command, *level));
+	}
+	return level;
 }
 }
 
@@ -273,6 +293,38 @@ Result<Flow> onRankTowerStreak(Machine &m) {
 	if (auto set = setVariable(m.state(), *out, towerTier(*best, *marks)); !set) {
 		return std::unexpected(set.error());
 	}
+	return Flow::Continue;
+}
+
+// 725 A (game-scripts.md, Commands 725 and 732): the Castle's records for A, and its bit A.
+Result<Flow> onClearCastleStreak(Machine &m) {
+	constexpr std::uint16_t kCommand = 725;
+	auto level = frontierLevel(m, kCommand);
+	if (!level) {
+		return std::unexpected(level.error());
+	}
+	FrontierClears &clears = m.state().frontierClears;
+	const auto first = static_cast<std::uint16_t>(kCastleFirst + kCastlePerLevel * *level);
+	for (const std::uint16_t at : kCastleZeroed) {
+		writeRecord(clears, static_cast<std::uint16_t>(first + at));
+	}
+	for (const std::uint16_t at : kCastleOnes) {
+		writeRecord(clears, static_cast<std::uint16_t>(first + at), true);
+	}
+	clears.castle = static_cast<std::uint8_t>(clears.castle | 1 << *level);
+	return Flow::Continue;
+}
+
+// 732 A (game-scripts.md, Commands 725 and 732): the Arcade's last streak for A, and its bit A.
+Result<Flow> onClearArcadeStreak(Machine &m) {
+	constexpr std::uint16_t kCommand = 732;
+	auto level = frontierLevel(m, kCommand);
+	if (!level) {
+		return std::unexpected(level.error());
+	}
+	FrontierClears &clears = m.state().frontierClears;
+	writeRecord(clears, static_cast<std::uint16_t>(kArcadeFirst + kArcadePerLevel * *level + kArcadeStreak));
+	clears.arcade = static_cast<std::uint8_t>(clears.arcade | 1 << *level);
 	return Flow::Continue;
 }
 
@@ -895,6 +947,8 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::RankTowerStreak, onRankTowerStreak);
 	c.set(Command::ClearFactoryStreak, onClearFactoryStreak);
 	c.set(Command::ClearHallStreak, onClearHallStreak);
+	c.set(Command::ClearCastleStreak, onClearCastleStreak);
+	c.set(Command::ClearArcadeStreak, onClearArcadeStreak);
 	c.set(Command::RecordRoom, onRecordRoom);
 	c.set(Command::MarkSection12, onMarkSection12);
 	c.set(Command::ResetSpecialSlot, onResetSpecialSlot);

@@ -282,6 +282,8 @@ enum class Command : std::uint16_t {
 	CountStars = 702,
 	ClearFactoryStreak = 709,
 	ClearHallStreak = 721,
+	ClearCastleStreak = 725,
+	ClearArcadeStreak = 732,
 	ResetLift = 369,
 	ResetGym = 713,
 	TurnGym = 714,
