@@ -113,6 +113,14 @@ public:
 		c.id = 9, c.look = 101, c.flag = 20, c.x = 2, c.z = 2;
 		return std::vector<formats::Person>{a, b, c};
 	}
+	// Zone 0's trigger: script 6 at (3, 5) to (4, 5) while variable 0x4010 is 2; no other zone has one.
+	Result<std::vector<formats::Trigger>> triggers(std::uint16_t zone) override {
+		if (zone > 6)
+			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		if (zone != 0)
+			return std::vector<formats::Trigger>{};
+		return std::vector<formats::Trigger>{{6, 3, 5, 2, 1, 2, 0x4010}};
+	}
 	Result<formats::ScriptRef> zoneScripts(std::uint16_t zone) override {
 		if (zone > 3)
 			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
@@ -1981,8 +1989,27 @@ void liftRides() {
 	PT_CHECK(!r.state.lift);
 }
 
+// A step trigger (events.md, Triggers): its script where its area holds the tile and its variable its value.
+void triggers() {
+	Run r;
+	const auto at = [&](std::int32_t x, std::int32_t z) {
+		r.state.x = x, r.state.z = z;
+		auto found = r.world.trigger(r.state, r.scripts);
+		PT_CHECK(found.has_value());
+		return found ? *found : std::nullopt;
+	};
+	constexpr std::optional<std::uint16_t> kScript{6}, kNone{};
+	PT_CHECK(at(3, 5) == kNone);  // the variable 0
+	PT_CHECK(script::setVariable(r.scripts, 0x4010, 2).has_value());
+	PT_CHECK(at(3, 5) == kScript && at(4, 5) == kScript);
+	PT_CHECK(at(5, 5) == kNone && at(3, 4) == kNone && at(2, 5) == kNone);
+	r.state.zone = 1;
+	PT_CHECK(at(3, 5) == kNone);
+}
+
 int main() {
 	talkEvents();
+	triggers();
 	liftRides();
 	partyUses();
 	strength();

@@ -470,6 +470,7 @@ public:
 	virtual Result<FieldGrid> grid(std::uint16_t number) = 0;
 	virtual Result<std::vector<formats::Warp>> warps(std::uint16_t zone) = 0;
 	virtual Result<std::vector<formats::Person>> people(std::uint16_t zone) = 0;
+	virtual Result<std::vector<formats::Trigger>> triggers(std::uint16_t zone) = 0;
 	// The zone's own script file and message bank (its header's), for numbers 1-1999.
 	virtual Result<formats::ScriptRef> zoneScripts(std::uint16_t zone) = 0;
 	// The zone's weather, its header's byte 0x14 (encounter-tables.md).
@@ -573,6 +574,9 @@ public:
 	// (`script::value`).
 	Result<std::optional<std::uint16_t>> levelScript(std::uint16_t zone, LevelKind kind,
 													 const script::ScriptState &scripts);
+	// The script of the zone's first step trigger whose area holds the player's tile and whose variable holds its value
+	// (events.md, Triggers), if any. Asked when a walk ends on a new tile.
+	Result<std::optional<std::uint16_t>> trigger(const FieldState &state, const script::ScriptState &scripts);
 
 	// After the scripts' frame: makes what they asked of the field (104: the person talked to turns to face the
 	// player; 523: the person talked to gets movement code 14 + facing; 58, 59: the player turns; 94: movement

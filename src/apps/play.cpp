@@ -1287,7 +1287,23 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		}
 		marshEnd = *ended;
 	}
-	if (marshEnd) {
+	// The step trigger on the tile reached (events.md, Triggers): its script holds the player there, and no repel or
+	// encounter follows.
+	std::optional<std::uint16_t> triggered;
+	if (stepped && !marshEnd && next->zone == state.zone) {
+		auto number = world_->trigger(*next, scripts);
+		if (!number) {
+			return std::unexpected(Error{number.error().message});
+		}
+		triggered = *number;
+	}
+	if (triggered) {
+		if (auto started = world_->startScript(*next, scripts, files_, *triggered); !started) {
+			return std::unexpected(Error{started.error().message});
+		}
+		// Its first command runs 2 frames after the tile is reached (tools/harness/field_trigger.py): a frame's wait.
+		scripts.contexts.back().wait = 1;
+	} else if (marshEnd) {
 		if (auto started = script::start(scripts, files_, formats::resolveScript(*marshEnd, 0, 0)); !started) {
 			return std::unexpected(Error{"the Great Marsh's end: " + started.error().message});
 		}

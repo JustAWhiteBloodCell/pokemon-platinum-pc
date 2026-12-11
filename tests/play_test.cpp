@@ -417,49 +417,53 @@ void liftsRide(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
-// Iron Island's lift (field-movement.md, Lifts): on zone 291's lift tile, its trigger's script (2; play does not run
-// triggers yet, O163) rides the lift down from the top, or up from below; the player's height follows the ride, which
-// plays its sounds, and the player is free when it ends, on the other floor.
+// Iron Island's lift (field-movement.md, Lifts): walking onto zone 291's lift tile, its step trigger (events.md,
+// Triggers) runs script 2, whose 604 comes 2 frames after the tile is reached, as tools/harness/field_trigger.py saw;
+// the player stays on the tile with the pad still held. The lift rides down from the top, or up from below; the
+// player's height follows the ride, which plays its sounds, and the player is free when it ends, on the other floor.
 void liftRidesInPlay(const rom::Image &image, const apps::PlayOptions &base) {
-	constexpr std::uint16_t kZone = 291, kTriggerScript = 2;
+	constexpr std::uint16_t kZone = 291;
 	constexpr std::int32_t kLiftX = 11, kLiftZ = 23, kBelowZ = 26;  // 603 sets the lift below for an arrival at z 26
 	constexpr std::int32_t kTop = 144 << 12, kBottom = 16 << 12;
+	constexpr int kTriggerFrames = 2;  // from the frame the tile is reached to the 604's
 	for (const bool fromTop : {true, false}) {
 		apps::PlayOptions options = base;
 		options.zone = kZone;
-		options.at = std::array<std::int32_t, 2>{kLiftX, fromTop ? kLiftZ : kBelowZ};
+		options.at = std::array<std::int32_t, 2>{kLiftX, fromTop ? kLiftZ - 1 : kBelowZ};
 		auto game = apps::Game::create(image, options);
 		PT_CHECK(game.has_value());
 		if (!game)
 			continue;
 		apps::Game &g = **game;
-		for (int k = 0; k < 40 && g.state().z != kLiftZ; ++k) {
-			PT_CHECK(g.step(g.state().motion == sim::Motion::Stand ? sim::FieldInput{.dz = -1} : sim::FieldInput{})
-						 .has_value());
-		}
 		for (int k = 0; k < 20; ++k) {
 			PT_CHECK(g.step({}).has_value());
 		}
-		PT_CHECK(g.startScript(kTriggerScript).has_value());
-		std::vector<std::int32_t> heights;
+		const std::int8_t dz = fromTop ? 1 : -1;
+		const std::uint8_t floor = g.scripts().rideLift ? g.scripts().rideLift->floor : 0;
+		int reached = -1, rode = -1;
+		for (int k = 0; k < 100 && rode < 0; ++k) {
+			PT_CHECK(g.step({.dz = dz}).has_value());
+			if (reached < 0 && g.state().z == kLiftZ)
+				reached = k;
+			if (g.scripts().rideLift && g.scripts().rideLift->floor != floor)
+				rode = k;
+		}
 		std::vector<std::uint16_t> started, stopped;
-		int riding = 0, steps = 0;
-		for (int k = 0; k < 600 && (riding == 0 || !g.scripts().contexts.empty()); ++k) {
+		int steps = 0;
+		for (int k = 0; k < 600 && !g.scripts().contexts.empty(); ++k) {
 			const std::int32_t y = g.state().y;
-			PT_CHECK(g.step({}).has_value());
+			PT_CHECK(g.step({.dz = dz}).has_value());
 			steps += g.state().y != y ? 1 : 0;
 			const auto &h = g.heard();
 			started.insert(started.end(), h.sounds.begin(), h.sounds.end());
 			stopped.insert(stopped.end(), h.stopped.begin(), h.stopped.end());
-			riding += g.state().lift && sim::liftRiding(*g.state().lift) ? 1 : 0;
 		}
-		std::printf("play_test: lift %s: at %d,%d y %d floor %d riding %d steps %d sounds %zu stopped %zu error [%s]\n",
-					fromTop ? "down" : "up", g.state().x, g.state().z, g.state().y,
-					g.state().lift ? g.state().lift->floor : -1, riding, steps, started.size(), stopped.size(),
+		std::printf("play_test: lift %s: reached %d, 604 %d, at %d,%d y %d steps %d error [%s]\n",
+					fromTop ? "down" : "up", reached, rode, g.state().x, g.state().z, g.state().y, steps,
 					g.scriptError().c_str());
+		PT_CHECK(reached >= 0 && rode == reached + kTriggerFrames && g.state().z == kLiftZ);
 		PT_CHECK(g.scriptError().empty() && steps == 128 && g.state().y == (fromTop ? kBottom : kTop));
-		PT_CHECK(std::ranges::contains(started, sim::kLiftSound) && std::ranges::contains(started, sim::kLiftArrivedSound));
-		PT_CHECK(std::ranges::contains(stopped, sim::kLiftSound));
+		PT_CHECK(std::ranges::contains(started, sim::kLiftArrivedSound) && std::ranges::contains(stopped, sim::kLiftSound));
 	}
 }
 

@@ -416,6 +416,22 @@ sit on the mat at (4, 8); zone 5's own warp is at (4, 14), six tiles below the f
 Started there (pt_play starts on a zone's first warp), the player walks in the empty part of the block. Likely an
 unused zone with stale data, not a rule to follow.
 
+## Step triggers
+
+A trigger of the zone's event file (events.md, Triggers) runs its script when a walk ends on a tile of its area while
+its variable equals its value. `confirmed` by `tools/harness/field_trigger.py` on zone 291's trigger, (11, 23),
+variable 0x4000:
+- With down held from (11, 22), the tile is reached on the walk's 16th frame and the script's first command (604)
+  runs 2 frames later. The player stays on the tile with the pad still held.
+- With the variable 1 the player walks on to (11, 24) on frame 32, and nothing runs.
+- Standing on the tile after a warp, or being moved onto it by a script's movement list (94), runs nothing.
+Guess: the trigger comes before the step's repel count and encounter check, which then do not happen. Not run: two
+triggers over one tile (the engine takes the first in the file), a run's or a bike's step.
+
+In the engine, `FieldWorld::trigger` finds the script. Play asks it when a walk ends on a new tile with no script
+running and the Great Marsh's count has not ended the visit, starts the script with a frame's wait, and skips the
+repel and the encounter (`field_test`, `triggers`; `play_test`, `liftRidesInPlay`).
+
 ## Walkways
 
 The Sunyshore Gym's walkways (zones 154-156, rooms 0-2 of commands 373 and 374, game-scripts.md) block tiles by their
@@ -575,7 +591,7 @@ placed again on entering it, unseen cleared.
 ## In the engine
 
 Play walks and runs, rides the Bicycle, jumps ledges, takes warps and doors (with the lifts' exits that lead back),
-and keeps the Pastoria Gym's water levels, each with the timings above.
+runs step triggers, and keeps the Pastoria Gym's water levels, each with the timings above.
 
 - `src/sim/field.*`: the state (`sim::FieldState`: zone, tile x and z on the zone's grid, height y in 20.12, facing,
   motion, the motion's frame and length, frames so far), saved and loaded whole (versioned, checksummed). The world

@@ -221,6 +221,14 @@ public:
 		return e->people;
 	}
 
+	Result<std::vector<formats::Trigger>> triggers(std::uint16_t zone) override {
+		auto e = events(zone);
+		if (!e) {
+			return std::unexpected(e.error());
+		}
+		return e->triggers;
+	}
+
 	Result<formats::ScriptRef> zoneScripts(std::uint16_t zone) override {
 		if (zone >= zones_.size()) {
 			return fail("no zone " + std::to_string(zone));
@@ -1916,6 +1924,26 @@ Result<std::optional<std::uint16_t>> FieldWorld::levelScript(std::uint16_t zone,
 		}
 		if (*held == *wanted) {
 			return row.script;
+		}
+	}
+	return std::nullopt;
+}
+
+Result<std::optional<std::uint16_t>> FieldWorld::trigger(const FieldState &state, const script::ScriptState &scripts) {
+	auto triggers = source_->triggers(state.zone);
+	if (!triggers) {
+		return std::unexpected(triggers.error());
+	}
+	for (const formats::Trigger &t : *triggers) {
+		if (state.x < t.x || state.x >= t.x + t.width || state.z < t.z || state.z >= t.z + t.depth) {
+			continue;
+		}
+		auto held = script::variable(scripts, t.variable);
+		if (!held) {
+			return fail(std::format("zone {}'s trigger: {}", state.zone, held.error().message));
+		}
+		if (*held == t.value) {
+			return t.script;
 		}
 	}
 	return std::nullopt;
