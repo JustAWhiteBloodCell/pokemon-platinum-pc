@@ -376,6 +376,24 @@ Command 114 opens it and 115 closes it ([game-scripts.md](../re/game-scripts.md)
 and the money after entry 19's letters, right-aligned in six digits' room, on the next. `FieldMenus` puts it with
 its frame a tile up and left of `ScriptState::moneyBox`'s tile. It reads the money as 114 opens the box and at each
 116, so a purchase shows only after the script's 116, as in the game. Not compared with the game's picture yet.
+
+## Floor box
+
+Command 285 opens it in the lifts' scripts ([game-scripts.md](../re/game-scripts.md), Command 285). By the
+explainer's reading (`likely`) the box is a window of 11 x 4 tiles at 285's tile, with its frame. Bank 361's entry 15
+sits at the window's (0, 0), and the template's word 0, buffer 0, at (32, 16), printed once as the box opens. A task
+closes it in the first frame its variable reads 0xFFFF.
+
+`confirmed` by `tools/harness/field_floor_box.py`, in the TV station's lift:
+- The variable reads 0xEEEE as 285's frame ends, whatever it held before; the script later sets it to 0xFFFF.
+- The box's window goes in the frame the variable first reads 0xFFFF, whether the script or the harness writes it.
+- `pt_menu --floor-box 116` (bank 361's entry 116, the floor 839 names there) matches the game's box 60 frames after
+  285, every one of its 4,396 pixels at 5 bits a colour, placed a tile up and left of the box's tile (20, 1).
+
+`apps::floorBoxPicture` draws it in the menu's window. `FieldMenus` takes buffer 0 as `ScriptState::floorBox`
+appears and puts the box a tile up and left of its tile. Play closes the box in the step its variable reads
+`kFloorBoxClosed`.
+
 ## Not done
 
 No sound for the YES/NO menu (O50). Eggs' and forms' icons, the status and

@@ -1220,6 +1220,12 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	scripts.sounds.clear();
 	scripts.cries.clear();
 	scripts.soundsStopped.clear();
+	// The floor box's task closes it in the frame its variable reads kFloorBoxClosed (game-scripts.md, Command 285).
+	if (scripts.floorBox) {
+		if (auto v = script::variable(scripts, scripts.floorBox->variable); v && *v == kFloorBoxClosed) {
+			scripts.floorBox.reset();
+		}
+	}
 	// 283's return point is kept in save section 6's record 3, the field's (game-scripts.md, Command 283).
 	if (const auto &point = scripts.returnPoint) {
 		next->returnPoint = {point->zone, point->warp, point->x, point->z, point->facing};

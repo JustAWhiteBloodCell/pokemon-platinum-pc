@@ -4,9 +4,12 @@
 // usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY] |
 //                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
 //                --bag P,S,R (--items COUNT | --item ITEM [--menu CURSOR | --trash N,STAGE]) | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
-//                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME] | --records V,CURSOR[,PAGE] | --tower B | --frontier A,B) [--font N]
+//                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME] | --records V,CURSOR[,PAGE] | --tower B | --frontier A,B |
+//                --floor-box ENTRY) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
+//   --floor-box  285's floor box with bank 361's entry ENTRY as its floor (field-menus.md, Floor box): 104 x 48, drawn
+//              a tile up and left of the box's tile
 //   --board    a signboard of commands 54-57: 256 x 48, drawn at (0, 144); with --message, the first page of that
 //              message of pl_msg.narc on it, else no text
 //   --field    the field menu on X with Pokémon, Bag, the player, Save, Options and Exit, the cursor on that row:
@@ -158,6 +161,7 @@ int main(int argc, char **argv) {
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture;
 	std::optional<std::uint8_t> yesNo, field, party;
+	std::optional<std::uint16_t> floorEntry;
 	std::uint8_t partyCursor = 0, iconFrame = 0;
 	std::uint16_t held = 0;
 	std::optional<std::array<std::uint16_t, 3>> giveAt;      // ITEM, STAGE, OLD
@@ -273,6 +277,8 @@ int main(int argc, char **argv) {
 			money = static_cast<std::uint32_t>(std::max(0, std::atoi(value.c_str())));
 		} else if (arg == "--count") {
 			count = static_cast<std::uint16_t>(std::max(1, std::atoi(value.c_str())));
+		} else if (arg == "--floor-box") {
+			floorEntry = static_cast<std::uint16_t>(std::max(0, std::atoi(value.c_str())));
 		} else if (arg == "--yes-no") {
 			yesNo = static_cast<std::uint8_t>(std::atoi(value.c_str()) != 0);
 		} else {
@@ -280,7 +286,7 @@ int main(int argc, char **argv) {
 		}
 	}
 	if (romPath.empty() || picture.empty() ||
-		int{yesNo.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} +
+		int{yesNo.has_value()} + int{floorEntry.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} +
 			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} + int{towerRooms.has_value()} + int{frontierAt.has_value()} != 1) {
 		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
 					"--field CURSOR, --party COUNT or --bag P,S,R");
@@ -546,6 +552,12 @@ int main(int argc, char **argv) {
 			rows[2].push_back(static_cast<std::uint16_t>(0x12B + (c - 'A')));  // text.md, Characters
 		}
 		drawn = apps::fieldMenuPicture(*art, *font, rows, *field);
+	} else if (floorEntry) {
+		if (bank->size() <= std::max(*floorEntry, apps::kFloorTitleEntry)) {
+			return fail("bank " + std::to_string(apps::kYesNoBank) + " has no entry " + std::to_string(*floorEntry));
+		}
+		drawn = apps::floorBoxPicture(*art, *font, charactersOf((*bank)[apps::kFloorTitleEntry]),
+									  charactersOf((*bank)[*floorEntry]));
 	} else {
 		if (bank->size() <= apps::kNoEntry) {
 			return fail("bank " + std::to_string(apps::kYesNoBank) + " has no entry " + std::to_string(apps::kNoEntry));

@@ -288,7 +288,8 @@ void useFades() {
 // 330's with seal 1 at 50, and 728's with item 333 at 32 points; buying takes the money or points and keeps the goods,
 // and the game's state keeps what is held.
 // A warp that leads back (field-movement.md, Warps that lead back): the door into a lift's car keeps itself as the
-// return point, and the car's exit leads back to it; 283's return point is the field's.
+// return point, and the car's exit leads back to it; 283's return point is the field's. The ride's floor box (285)
+// closes when its variable reads kFloorBoxClosed.
 void warpsBack(const rom::Image &image, const apps::PlayOptions &base) {
 	constexpr std::uint16_t kFloor = 11, kCar = 18, kDoor = 2;  // a TV station floor, its lift's car, the car's door
 	constexpr std::int32_t kDoorX = 18, kDoorZ = 3;
@@ -322,9 +323,10 @@ void warpsBack(const rom::Image &image, const apps::PlayOptions &base) {
 	for (int k = 0; k < 40 && g.state().x > kAttendantSide; ++k) {
 		PT_CHECK(g.step({.dx = -1}).has_value());
 	}
-	bool moved = false;
+	bool moved = false, boxed = false;
 	for (int k = 0; k < 3000 && g.state().zone == kCar; ++k) {
 		const script::ScriptState &sc = g.scripts();
+		boxed = boxed || sc.floorBox.has_value();
 		sim::FieldInput in{};
 		const bool pick = sc.menu && sc.menu->shown && !moved;
 		if (pick) {
@@ -337,6 +339,8 @@ void warpsBack(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 	const formats::LocationRecord rode = g.state().returnPoint;
 	PT_CHECK(moved && g.state().zone == rode.zone && rode.zone != kFloor && rode.warp != formats::kNoWarp);
+	// The floor box opened with the talk and closed as its script set the variable to kFloorBoxClosed.
+	PT_CHECK(boxed && !g.scripts().floorBox);
 	apps::PlayOptions pointed = base;
 	pointed.scripts.returnPoint = script::ReturnPoint{kCar, 0, 1, 2, 3};
 	auto set = apps::Game::create(image, pointed);

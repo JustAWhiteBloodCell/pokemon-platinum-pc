@@ -119,6 +119,13 @@ inline constexpr std::uint32_t kMoneyBoxColumns = 10, kMoneyBoxRows = 4;
 // six digits' room on the next, ending at the window's right.
 [[nodiscard]] render::Picture moneyBoxPicture(const MenuArt &art, const formats::Font &font,
 											  const std::vector<formats::Message> &bank, std::uint32_t money);
+// The lift's floor box 285 opens (field-menus.md, Floor box): 11 x 4 tiles in the menu's window, bank 361's entry 15
+// at the window's (0, 0) and the floor, buffer 0 as 285 found it, at (32, 16).
+inline constexpr std::uint16_t kFloorTitleEntry = 15;
+inline constexpr std::uint32_t kFloorBoxColumns = 11, kFloorBoxRows = 4;
+// The window with its frame, to put a tile up and left of the box's tile.
+[[nodiscard]] render::Picture floorBoxPicture(const MenuArt &art, const formats::Font &font,
+											  std::span<const std::uint16_t> title, std::span<const std::uint16_t> floor);
 // Each zone's place byte (+0x12 of its header): the entry of bank 433 that names it.
 [[nodiscard]] rom::Result<std::vector<std::uint8_t>> placesOfZones(const fs::Tree &tree);
 
@@ -295,6 +302,10 @@ private:
 	std::vector<formats::Message> moneyBank_;
 	std::optional<std::pair<script::ScriptState::MoneyBox, std::uint32_t>> moneyShown_, moneyDrawn_;
 	std::shared_ptr<const render::Texture> moneyTexture_;
+	// The floor box: bank 361's entry 15, and the box with the floor it shows, taken as 285 opens it.
+	std::vector<std::uint16_t> floorTitle_;
+	std::optional<std::pair<script::FloorBox, std::vector<std::uint16_t>>> floorShown_, floorDrawn_;
+	std::shared_ptr<const render::Texture> floorTexture_;
 	std::vector<std::uint16_t> sounds_;
 	FieldEntry last_ = FieldEntry::Pokemon;  // the entry chosen last, where the cursor starts
 	std::optional<FieldMenu> menuDrawn_;

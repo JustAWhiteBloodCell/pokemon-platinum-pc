@@ -273,6 +273,19 @@ render::Picture moneyBoxPicture(const MenuArt &art, const formats::Font &font, c
 	return out;
 }
 
+render::Picture floorBoxPicture(const MenuArt &art, const formats::Font &font, std::span<const std::uint16_t> title,
+								std::span<const std::uint16_t> floor) {
+	render::Picture out = menuWindow(art, kFloorBoxColumns, kFloorBoxRows);
+	if (art.windowColors.size() < 3) {
+		return out;
+	}
+	constexpr std::int64_t kWindow = 8, kFloorX = 32, kLine = 16;  // the window's place in the picture: past the frame
+	const std::uint16_t ink = art.windowColors[1], shadow = art.windowColors[2];
+	writeLetters(out, font, title, kWindow, kWindow, ink, shadow);
+	writeLetters(out, font, floor, kWindow + kFloorX, kWindow + kLine, ink, shadow);
+	return out;
+}
+
 Result<std::vector<std::uint8_t>> placesOfZones(const fs::Tree &tree) {
 	const rom::Image &image = tree.image();
 	const auto &arm9 = image.header().arm9;
@@ -833,6 +846,16 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	} else if (!moneyShown_ || moneyShown_->first != *box) {
 		moneyShown_ = {*box, game.wild().money};
 	}
+	// 285's box shows buffer 0 as it was when the box opened.
+	if (const auto &box = game.scripts().floorBox; !box) {
+		floorShown_.reset();
+	} else if (!floorShown_ || floorShown_->first != *box) {
+		auto buffers = game.buffers();
+		std::vector<std::uint16_t> floor = buffers ? (*buffers)[0] : std::vector<std::uint16_t>{};
+		constexpr std::uint16_t kBufferEnd = 0xFFFF;  // a buffer's text ends at this code
+		floor.erase(std::ranges::find(floor, kBufferEnd), floor.end());
+		floorShown_ = {*box, std::move(floor)};
+	}
 	if (game.scripts().saveInfo) {
 		saveShown_ = saveInfoOf(game);
 	} else {
@@ -912,7 +935,7 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	if (!bank) {
 		return std::unexpected(rom::Error{"the field's menus: " + bank.error().message});
 	}
-	if (bank->size() <= kNoEntry) {
+	if (bank->size() <= std::max(kNoEntry, kFloorTitleEntry)) {
 		return std::unexpected(rom::Error{"the field's menus: bank " + std::to_string(kYesNoBank) + " has no YES/NO words"});
 	}
 	auto entriesFile = banks->member(kFieldMenuBank);
@@ -954,6 +977,7 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 		return std::unexpected(rom::Error{"the moves' names, bank " + std::to_string(kMoveNameBank) + ": " + moves.error().message});
 	}
 	out.moveNames_ = std::move(*moves);
+	out.floorTitle_ = charactersOf((*bank)[kFloorTitleEntry]);
 	auto dexArt = readDexArt(tree);
 	auto dexPage = dexArt ? readDexEntryArt(tree) : std::unexpected(dexArt.error());
 	auto areaArt = dexPage ? readDexAreaArt(tree, *dexPage) : std::unexpected(dexPage.error());
@@ -1336,6 +1360,19 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		overlays_.push_back({{8.0f * static_cast<float>(x - 1), 8.0f * static_cast<float>(y - 1)},
 							 {static_cast<float>(8 * (kMoneyBoxColumns + 2)), static_cast<float>(8 * (kMoneyBoxRows + 2))},
 							 moneyTexture_.get()});
+	}
+	if (scripts.floorBox && floorShown_) {
+		if (floorDrawn_ != floorShown_ || !floorTexture_) {
+			if (auto kept = keep(renderer, floorTexture_, floorBoxPicture(menu_, font_, floorTitle_, floorShown_->second));
+				!kept) {
+				return std::unexpected(kept.error());
+			}
+			floorDrawn_ = floorShown_;
+		}
+		const script::FloorBox &floor = floorShown_->first;
+		overlays_.push_back({{8.0f * static_cast<float>(floor.x - 1), 8.0f * static_cast<float>(floor.y - 1)},
+							 {static_cast<float>(8 * (kFloorBoxColumns + 2)), static_cast<float>(8 * (kFloorBoxRows + 2))},
+							 floorTexture_.get()});
 	}
 	if (scripts.saveInfo && saveShown_) {
 		if (saveInfoDrawn_ != saveShown_ || !saveInfoTexture_) {

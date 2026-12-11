@@ -7,6 +7,7 @@
 #include <string>
 
 #include "apps/field_menu.h"
+#include "apps/menu_draw.h"
 #include "assets/battle_art.h"
 #include "sim/bag.h"
 #include "rom_fixture.h"
@@ -378,6 +379,17 @@ void drawnInPlay(const rom::Image &image) {
 		const render::Picture rich = apps::moneyBoxPicture(*art, *font, *money, 123456);
 		PT_CHECK(poor.extent.width == 96 && poor.extent.height == 48 && poor.rgba != rich.rgba);
 		PT_CHECK(apps::moneyBoxPicture(*art, *font, *money, 123456).rgba == rich.rgba);
+	}
+	// 285's floor box: 11 x 4 tiles and its frame, the floor drawn from what is given (the game's picture:
+	// tools/harness/field_floor_box.py).
+	auto floorFile = banks->member(apps::kYesNoBank);
+	auto floors = floorFile && font ? formats::readBank(*floorFile, font->glyphs.size()) : std::unexpected(rom::Error{"bank 361"});
+	PT_CHECK(floors && floors->size() > apps::kFloorTitleEntry);
+	if (floors && art) {
+		const std::vector<std::uint16_t> title = apps::characters((*floors)[apps::kFloorTitleEntry]);
+		const render::Picture bare = apps::floorBoxPicture(*art, *font, title, {});
+		const render::Picture first = apps::floorBoxPicture(*art, *font, title, std::vector<std::uint16_t>{0x122});
+		PT_CHECK(bare.extent.width == 104 && bare.extent.height == 48 && bare.rgba != first.rgba);
 	}
 }
 

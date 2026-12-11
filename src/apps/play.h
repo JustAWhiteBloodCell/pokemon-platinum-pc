@@ -255,6 +255,9 @@ struct MessageBox {
 	[[nodiscard]] bool out() const { return shown && page + 1 >= pages && printed(); }
 };
 
+// The value of the floor box's variable that closes it (game-scripts.md, Command 285; tools/harness/field_floor_box.py).
+inline constexpr std::uint16_t kFloorBoxClosed = 0xFFFF;
+
 // The sound a press that turns the box's page plays (tools/harness/message_frame.py).
 inline constexpr std::uint16_t kPageSound = 1500;
 
@@ -465,6 +468,8 @@ public:
 		std::vector<std::uint16_t> sounds, cries, stopped;
 	};
 	const Heard &heard() const { return heard_; }
+	// What the scripts' buffers hold now, in character codes; for views, which show them as the game puts them in.
+	[[nodiscard]] rom::Result<MessageBuffers> buffers() const { return buffersOf(scripts_); }
 	// The last script that failed, with its command, until another fails; empty if none has.
 	const std::string &scriptError() const { return scriptError_; }
 	// The whole simulation state, the field's, the scripts' and the wild one's, as bytes; load() takes them back whole or not at all.
