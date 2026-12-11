@@ -153,6 +153,24 @@ More of the "open" case, read the same way:
 - Layer offsets in each state are fitted by drawing the game's own layer memory in Python and matching it to its
   screen; the scroll registers cannot be read back.
 
+Input (`stepPhrase` in `phrase_screen.h`; the drawing is `phrase_view.h`), from menu_phrase.py's cases and
+probes of the same start (presses at chosen gaps) (`confirmed` where a case shows it):
+
+- On the phrase, Down goes to CONFIRM, then Right to CANCEL and Left back, Up to the phrase. A on the phrase opens the
+  groups with the cursor on the first, open or not. Each move and each A plays 0x5DC; B on the phrase played 0x5DC
+  too (the quit question follows; here B ends the screen without the phrase until that is drawn).
+- On the groups the arrows move over the 3 x 4 grid; Down from the last row reaches the groups' CANCEL (`guess`, not
+  pressed yet). A on a group not open plays 0x5F2 and stays; on an open one it opens its list with the cursor on the
+  first word.
+- In a list the arrows move over the two columns; a move past the fifth shown row moves the list a row. A puts the
+  word in the slot and goes back to the phrase (`guess` from the slot's drawing; not pressed in a case yet), B back to
+  the groups (`guess`).
+- Presses are dropped while a part opens: from the A that opens the groups, a press 27 frames later is dropped and 28
+  taken; from the A that opens a list, 36 dropped and 37 taken (presses at gaps 4 to 58 frames). Moves take a press
+  on the next frame.
+- The mode buttons (touched on the DS) and the screen's own sounds are not stepped yet; a key for them follows pc.md
+  R3.
+
 `phraseTop` and `phraseBottom` draw all of that. Beside the game's cases open, confirm, cancel, groups,
 group-status, status-list and status-list-down, `tools/harness/menu_phrase.py` finds every pixel of both screens
 equal at 5 bits (`confirmed`). Not done (O162): the other groups' words, which words are unlocked (save section 34,

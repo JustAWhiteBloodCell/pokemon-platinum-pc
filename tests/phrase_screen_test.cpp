@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
+#include <vector>
 #include <string>
 #include <tuple>
 
@@ -40,6 +42,66 @@ bool plain(const render::Picture &p, std::uint32_t x0, std::uint32_t y0, std::ui
 		}
 	}
 	return true;
+}
+
+// menu_phrase.py's presses, 30 frames apart, the screen stepped every frame; the sounds started, in order.
+std::vector<std::uint16_t> play(apps::PhraseScreen &screen, std::initializer_list<input::Action> keys,
+								const apps::PhraseChoices &choices) {
+	constexpr int gap = 30;
+	std::vector<std::uint16_t> sounds;
+	for (const input::Action key : keys) {
+		for (int f = 0; f < gap; ++f) {
+			input::Actions pressed;
+			if (f == 0) {
+				pressed.set(static_cast<std::size_t>(key));
+			}
+			apps::stepPhrase(screen, pressed, choices);
+			sounds.insert(sounds.end(), screen.sounds.begin(), screen.sounds.end());
+		}
+	}
+	return sounds;
+}
+
+// The cases of menu_phrase.py, on synthetic choices: STATUS open with 140 words, the screen's other groups as the
+// probe's save shows them. Each ends where the game's screen showed the cursor, with one move sound per press the
+// game sounded.
+void inputCases() {
+	using input::Action;
+	apps::PhraseChoices choices;
+	for (std::uint16_t i = 0; i < 140; ++i) {
+		choices.words[4].push_back(i);
+	}
+	apps::PhraseScreen start;
+	for (const std::size_t g : {4u, 5u, 6u, 7u, 8u, 9u, 11u}) {
+		start.view.groups[g] = true;
+	}
+	const auto moves = [](std::size_t n) { return std::vector<std::uint16_t>(n, apps::kPhraseMoveSound); };
+	{
+		apps::PhraseScreen s = start;
+		PT_CHECK(play(s, {Action::Down}, choices) == moves(1) && s.view.cursor == apps::PhraseCursor::Confirm);
+		PT_CHECK(play(s, {Action::Right}, choices) == moves(1) && s.view.cursor == apps::PhraseCursor::Cancel);
+	}
+	{
+		apps::PhraseScreen s = start;
+		PT_CHECK(play(s, {Action::Confirm, Action::Down, Action::Right}, choices) == moves(3));
+		PT_CHECK(s.view.cursor == apps::PhraseCursor::Group && s.view.group == 4);
+		PT_CHECK(play(s, {Action::Confirm}, choices) == moves(1) && s.view.cursor == apps::PhraseCursor::Word);
+		// The list drops the first press, 30 frames after its A (it opens for 36), then takes five.
+		PT_CHECK(play(s, {Action::Down, Action::Down, Action::Down, Action::Down, Action::Down, Action::Down},
+					  choices) == moves(5));
+		PT_CHECK(s.view.word == 10 && s.view.top == 1);
+		// A puts the word in the slot and goes back to the phrase; CONFIRM ends with it.
+		PT_CHECK(play(s, {Action::Confirm, Action::Down, Action::Confirm}, choices) == moves(3));
+		PT_CHECK(s.view.words[0] == 10 && s.end == apps::PhraseEnd::Confirmed);
+	}
+	{
+		apps::PhraseScreen s = start;
+		// A on a group not open yet plays its sound and stays; B goes back to the phrase.
+		PT_CHECK(play(s, {Action::Confirm, Action::Confirm}, choices) ==
+				 (std::vector<std::uint16_t>{apps::kPhraseMoveSound, apps::kPhraseLockedSound}));
+		PT_CHECK(play(s, {Action::Cancel}, choices) == moves(1) && s.view.cursor == apps::PhraseCursor::Slot);
+		PT_CHECK(play(s, {Action::Cancel}, choices) == moves(1) && s.end == apps::PhraseEnd::Quit);
+	}
 }
 
 void playersRom() {
@@ -97,6 +159,7 @@ void playersRom() {
 	PT_CHECK(status.size() == 18 + 122);
 	PT_CHECK(std::ranges::find(status, badDreams) == status.end());
 	PT_CHECK(apps::phraseWords(*art, 5).empty());
+	PT_CHECK(apps::phraseSlots(*art, 0) == 1 && apps::phraseChoices(*art, 0).words[4] == status);
 	apps::PhraseView listing = view;
 	listing.cursor = apps::PhraseCursor::Word;
 	listing.group = 4;
@@ -131,6 +194,7 @@ void playersRom() {
 }  // namespace
 
 int main() {
+	inputCases();
 	playersRom();
 	return test::finish("phrase_screen_test");
 }

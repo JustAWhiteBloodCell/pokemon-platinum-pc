@@ -1,0 +1,80 @@
+#pragma once
+
+// Command 782's phrase screen's drawing (docs/design/field-menus.md, The phrase screen): a phrase of two words to
+// edit, with CONFIRM and CANCEL and the words' groups on the top screen, and the list's modes on the bottom one.
+// phrase_screen.h moves its cursor.
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+#include "apps/menu_draw.h"
+#include "apps/play.h"
+#include "formats/g2d.h"
+#include "formats/text.h"
+#include "fs/tree.h"
+#include "render/types.h"
+#include "rom/rom.h"
+
+namespace pt::apps {
+
+// The word groups as bank 436 names them, in the grid's order, left to right and down.
+inline constexpr std::size_t kPhraseGroups = 12;
+
+// graphic/pmsi.narc's layers: on the top screen the frame (BG0), the list (BG1, 512 x 256) and the backdrop (BG3) in
+// one palette; on the bottom screen one layer, the mode buttons copied into it, and its own palette. The text: the
+// groups' names (bank 436), CONFIRM and CANCEL (438) and the screen's lines (437), in pl_font's members 0 and 2 (the
+// buttons'). The message box's frame is the field's (readMessageArt).
+struct PhraseArt {
+	formats::g2d::Screen frame, list, backdrop, modes;
+	formats::g2d::Tiles frameTiles, listTiles, backdropTiles, modeTiles;
+	std::array<formats::g2d::Screen, 2> buttons;  // GROUP MODE chosen, ABC MODE not
+	std::vector<std::uint16_t> colors, modeColors;
+	formats::Font font, buttonFont;
+	MessageArt box;  // the message's frame, the field's in style 0
+	formats::g2d::Cells cells;  // the top screen's sprites: members 7 (cells), 9 (tiles) and 10 (colours)
+	formats::g2d::Tiles spriteTiles;
+	formats::g2d::Palettes spriteColors;
+	formats::g2d::Cells buttonCells;  // the bottom screen's: members 22 (cells), 24 (tiles) and 25 (colours)
+	formats::g2d::Tiles buttonTiles;
+	formats::g2d::Palettes buttonColors;
+	std::vector<formats::Message> groups, plates, lines, sentences;
+	std::vector<std::vector<formats::Message>> words;  // the eleven word banks, in the ids' order
+};
+[[nodiscard]] rom::Result<PhraseArt> readPhraseArt(const fs::Tree &tree);
+
+// The list's columns and the rows it shows at once.
+inline constexpr std::size_t kPhraseListColumns = 2, kPhraseListRows = 5;
+
+// A group's words as its list shows them, in the order of their letters' codes (field-menus.md, The phrase screen):
+// for STATUS the types' and abilities' names but the abilities' first and last entries. Empty for the groups not traced
+// yet.
+[[nodiscard]] std::vector<std::uint16_t> phraseWords(const PhraseArt &art, std::size_t group);
+// How many word slots a sentence of bank 449 has (its slot commands); 0 for a sentence it does not hold.
+[[nodiscard]] std::size_t phraseSlots(const PhraseArt &art, std::uint16_t sentence);
+
+// A word's id names one of eleven banks by range (field-menus.md, The phrase screen); kNoWord is an empty slot.
+inline constexpr std::uint16_t kNoWord = 0xFFFF;
+inline constexpr std::size_t kPhraseWords = 2;
+
+// What the screen shows as it opens: the phrase's sentence (in bank 449, command 782's kind) and words, and which
+// groups the player may pick from (the rest show as ???).
+// Where the cursor stands: while the phrase is chosen, on a word's slot or on CONFIRM or CANCEL; or, a slot chosen,
+// on one of the groups (PhraseView::group, kPhraseGroups for the groups' CANCEL); or, a group chosen, on one of its
+// words (PhraseView::word, in phraseWords' order, the list's first shown row PhraseView::top).
+enum class PhraseCursor : std::uint8_t { Slot, Confirm, Cancel, Group, Word };
+
+struct PhraseView {
+	PhraseCursor cursor = PhraseCursor::Slot;
+	std::size_t group = 0, word = 0, top = 0;
+	std::uint16_t sentence = 0;
+	std::array<std::uint16_t, kPhraseWords> words{kNoWord, kNoWord};
+	std::array<bool, kPhraseGroups> groups{};
+};
+
+// The top and bottom screens in the view's state; the bottom one shows the list's scroll buttons while a list is
+// shown.
+[[nodiscard]] render::Picture phraseTop(const PhraseArt &art, const PhraseView &view);
+[[nodiscard]] render::Picture phraseBottom(const PhraseArt &art, const PhraseView &view);
+
+}  // namespace pt::apps

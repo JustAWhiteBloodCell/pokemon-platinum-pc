@@ -1,77 +1,44 @@
 #pragma once
 
-// Command 782's phrase screen (docs/design/field-menus.md, The phrase screen): a phrase of two words to edit, with
-// CONFIRM and CANCEL and the words' groups on the top screen, and the list's modes on the bottom one.
+// Command 782's phrase screen's state and input (docs/design/field-menus.md, The phrase screen): the cursor moves
+// over the phrase, CONFIRM and CANCEL, the groups and a group's words; phrase_view.h draws it.
 
 #include <array>
 #include <cstdint>
 #include <vector>
 
-#include "apps/menu_draw.h"
-#include "apps/play.h"
-#include "formats/g2d.h"
-#include "formats/text.h"
-#include "fs/tree.h"
-#include "render/types.h"
-#include "rom/rom.h"
+#include "apps/phrase_view.h"
+#include "input/controls.h"
 
 namespace pt::apps {
 
-// The word groups as bank 436 names them, in the grid's order, left to right and down.
-inline constexpr std::size_t kPhraseGroups = 12;
+// The sounds the screen starts (tools/harness/menu_phrase.py): a move or a choice, A on a group not open yet, and a
+// mode button.
+inline constexpr std::uint16_t kPhraseMoveSound = 0x5DC, kPhraseLockedSound = 0x5F2, kPhraseModeSound = 0x5E4;
 
-// graphic/pmsi.narc's layers: on the top screen the frame (BG0), the list (BG1, 512 x 256) and the backdrop (BG3) in
-// one palette; on the bottom screen one layer, the mode buttons copied into it, and its own palette. The text: the
-// groups' names (bank 436), CONFIRM and CANCEL (438) and the screen's lines (437), in pl_font's members 0 and 2 (the
-// buttons'). The message box's frame is the field's (readMessageArt).
-struct PhraseArt {
-	formats::g2d::Screen frame, list, backdrop, modes;
-	formats::g2d::Tiles frameTiles, listTiles, backdropTiles, modeTiles;
-	std::array<formats::g2d::Screen, 2> buttons;  // GROUP MODE chosen, ABC MODE not
-	std::vector<std::uint16_t> colors, modeColors;
-	formats::Font font, buttonFont;
-	MessageArt box;  // the message's frame, the field's in style 0
-	formats::g2d::Cells cells;  // the top screen's sprites: members 7 (cells), 9 (tiles) and 10 (colours)
-	formats::g2d::Tiles spriteTiles;
-	formats::g2d::Palettes spriteColors;
-	formats::g2d::Cells buttonCells;  // the bottom screen's: members 22 (cells), 24 (tiles) and 25 (colours)
-	formats::g2d::Tiles buttonTiles;
-	formats::g2d::Palettes buttonColors;
-	std::vector<formats::Message> groups, plates, lines, sentences;
-	std::vector<std::vector<formats::Message>> words;  // the eleven word banks, in the ids' order
+// Frames after the A that opens the groups or a group's list in which presses are dropped while it opens.
+inline constexpr std::uint16_t kGroupsOpenFrames = 27, kListOpenFrames = 36;
+
+// What the screen chooses from: each group's words (phraseWords) and how many slots the sentence has.
+struct PhraseChoices {
+	std::array<std::vector<std::uint16_t>, kPhraseGroups> words;
+	std::size_t slots = 1;
 };
-[[nodiscard]] rom::Result<PhraseArt> readPhraseArt(const fs::Tree &tree);
+[[nodiscard]] PhraseChoices phraseChoices(const PhraseArt &art, std::uint16_t sentence);
 
-// The list's columns and the rows it shows at once.
-inline constexpr std::size_t kPhraseListColumns = 2, kPhraseListRows = 5;
+// How the screen ended: CONFIRM chose the phrase, or the player left it as it was.
+enum class PhraseEnd : std::uint8_t { Open, Confirmed, Quit };
 
-// A group's words as its list shows them, in the order of their letters' codes (field-menus.md, The phrase screen):
-// for STATUS the types' and abilities' names but the abilities' first and last entries. Empty for the groups not traced
-// yet.
-[[nodiscard]] std::vector<std::uint16_t> phraseWords(const PhraseArt &art, std::size_t group);
-
-// A word's id names one of eleven banks by range (field-menus.md, The phrase screen); kNoWord is an empty slot.
-inline constexpr std::uint16_t kNoWord = 0xFFFF;
-inline constexpr std::size_t kPhraseWords = 2;
-
-// What the screen shows as it opens: the phrase's sentence (in bank 449, command 782's kind) and words, and which
-// groups the player may pick from (the rest show as ???).
-// Where the cursor stands: while the phrase is chosen, on a word's slot or on CONFIRM or CANCEL; or, a slot chosen,
-// on one of the groups (PhraseView::group, kPhraseGroups for the groups' CANCEL); or, a group chosen, on one of its
-// words (PhraseView::word, in phraseWords' order, the list's first shown row PhraseView::top).
-enum class PhraseCursor : std::uint8_t { Slot, Confirm, Cancel, Group, Word };
-
-struct PhraseView {
-	PhraseCursor cursor = PhraseCursor::Slot;
-	std::size_t group = 0, word = 0, top = 0;
-	std::uint16_t sentence = 0;
-	std::array<std::uint16_t, kPhraseWords> words{kNoWord, kNoWord};
-	std::array<bool, kPhraseGroups> groups{};
+struct PhraseScreen {
+	PhraseView view;
+	std::size_t slot = 0;     // the slot the words are chosen for
+	std::uint16_t opening = 0;  // frames left in which presses are dropped
+	PhraseEnd end = PhraseEnd::Open;
+	std::vector<std::uint16_t> sounds;  // started on this frame
+	bool operator==(const PhraseScreen &) const = default;
 };
 
-// The top and bottom screens in the view's state; the bottom one shows the list's scroll buttons while a list is
-// shown.
-[[nodiscard]] render::Picture phraseTop(const PhraseArt &art, const PhraseView &view);
-[[nodiscard]] render::Picture phraseBottom(const PhraseArt &art, const PhraseView &view);
+// One DS frame with the keys newly pressed on it.
+void stepPhrase(PhraseScreen &screen, input::Actions pressed, const PhraseChoices &choices);
 
 }  // namespace pt::apps
