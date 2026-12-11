@@ -233,6 +233,7 @@ void writes() {
 	s->dexGiven = 1;
 	s->dexGenders = 1;
 	s->dexLanguages = 1;
+	s->specialSlot.fill(0x5A);
 	s->phrase = {4, 0, 1105, 0xFFFF};
 	s->greetingsUnlocked = 0x3F;
 	s->trendyUnlocked = 0x80000001;
@@ -269,6 +270,7 @@ void writes() {
 	PT_CHECK(r->dexGiven == 1 && r->dexNational == 5 && r->profileMark && (rom::Bytes(*out)[0x1643] == 5));
 	PT_CHECK(r->dexGenders == 1 && rom::Bytes(*out)[0x1640] == 1);
 	PT_CHECK(r->dexLanguages == 1 && rom::Bytes(*out)[0x1641] == 1);
+	PT_CHECK(r->specialSlot.back() == 0x5A && rom::Bytes(*out)[0x27C4] == 0x5A && rom::Bytes(*out)[0x27C4 + 0x24] != 0x5A);
 	PT_CHECK(r->phrase == s->phrase && rom::le16(rom::Bytes(*out), 0x281C) == 1105);
 	PT_CHECK(r->greetingsUnlocked == 0x3F && rom::le32(rom::Bytes(*out), 0xCEB4) == 0x80000001);
 	PT_CHECK(r->options == 0x4ED2 && r->repel == 150 && rom::Bytes(*out)[0x8073] == 150);
@@ -509,6 +511,12 @@ void blockZero() {
 	test::put32(b, 0x4E38, 0x90000003);  // accessory 0 has 3, accessory 7 has 9
 	b[0x4E38 + 0x28] = 0x12;
 	b[0x4E38 + 0x28 + 17] = 1;
+	test::put32(b, 0x4644, 0x2345);              // section 14's record 0 in use
+	test::put32(b, 0x4644 + 0x74 * 10, 0x2345);  // and its last, 10
+	test::put32(b, 0x4644 + 0x74 * 3, 0x2344);   // not the mark
+	test::put32(b, 0x4B40 + 0x98 * 4, 0x2345);   // its last photo, 4
+	test::put32(b, 0x27C4, 9);                   // section 10's special slot: tag 9
+	b[0x27C4 + 0x23] = 7;
 	auto s = formats::readBlockZero(b);
 	PT_CHECK(s && s->money == 3500 && s->region == 2 && s->started == 820584273);
 	PT_CHECK(s && s->fameEntered == (std::uint64_t{1} << 32 | 1005167133));
@@ -520,6 +528,8 @@ void blockZero() {
 	PT_CHECK(s && s->frontierMarks == 0x2001 && s->frontierByte == 9 && s->hallBits == 3);
 	PT_CHECK(s && s->accessories[0] == 3 && s->accessories[7] == 9 && s->accessories[1] == 0);
 	PT_CHECK(s && s->backdrops[0] == 0x12 && s->backdrops[17] == 1);
+	PT_CHECK(s && s->usedRecords == (1u | 1u << 10) && s->usedPhotos == 1u << 4);
+	PT_CHECK(s && s->specialSlot[0] == 9 && s->specialSlot[1] == 0 && s->specialSlot.back() == 7);
 	b.pop_back();
 	PT_CHECK(!formats::readBlockZero(b));
 }

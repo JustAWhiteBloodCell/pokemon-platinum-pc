@@ -8,6 +8,7 @@ script after 73 rewritten to the case's commands and a cry of 0x8004. Section n 
 Checked, each from a fresh load:
 - 754 with the bytes section 10 + 0x6FC to + 0x727 at 0xA5: at the cry the u32 at + 0x700 is 9, + 0x704 to + 0x723
   are 0, and + 0x6FC to + 0x6FF and + 0x724 to + 0x727 still 0xA5; the cry comes in 754's frame;
+- the section table gives section 10 at block 0 + 0x20C4 and section 14 at + 0x4644;
 - `302 X 0x8004` with 0x8004 at 0x77 first: X 0 as found gives 0; with the u32 at section 14 + 0x74 X set to 0x2345,
   X 0 and X 3 give 1, X 2 (record 3 marked) gives 0; 0x2344 gives 0; the cry comes 1 frame after 302's;
 - `303 X 0x8004` the same over section 14's second group, the u32 at + 0x4FC + 0x98 X: X 0 as found gives 0, X 2 and
@@ -72,6 +73,11 @@ def main() -> int:
         nonlocal failed
         failed += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {name}: {got}", flush=True)
+
+    # Where the sections lie in block 0 (the save's u32 at + 0x2002C + 16 n), as formats::Save reads them.
+    nds.load(str(sc.HOUSE))
+    table = [nds.u32(SAVE + 0x2002C + 16 * n) for n in (10, 14)]
+    check("sections 10 and 14 at block 0 + 0x20C4 and + 0x4644", table == [0x20C4, 0x4644], [hex(t) for t in table])
 
     _, gap, slot = ran(nds, 754, words(754), lambda n, s: n.write(s(10) + 0x6FC, bytes([0xA5]) * 0x2C))
     want = bytes([0xA5]) * 4 + (9).to_bytes(4, "little") + bytes(0x20) + bytes([0xA5]) * 4

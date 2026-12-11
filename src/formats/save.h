@@ -159,6 +159,7 @@ inline constexpr std::size_t dexBytes = 0x40;
 // Command 644).
 inline constexpr std::size_t unownForms = 28;
 inline constexpr std::uint8_t noUnownForm = 0xFF;
+inline constexpr std::size_t specialSlotBytes = 0x24;  // section 10 + 0x700 to + 0x723 (Save::specialSlot)
 
 struct Save {
 	std::size_t half = 0;  // the half read: 0 or 1
@@ -186,6 +187,14 @@ struct Save {
 	// (field-menus.md, The phrase screen). Written back.
 	std::array<std::uint16_t, 4> phrase{};
 	std::uint32_t greetingsUnlocked = 0, trendyUnlocked = 0;
+	// Section 14 (block 0 + 0x4644): bit X when record X of its first 11 (0x74 bytes each) has the u32 0x2345 at its
+	// start, and bit X when photo X of the 5 from + 0x4FC (0x98 bytes each) has it (script-commands/300-399.md,
+	// Commands 302 and 303). Read only.
+	std::uint16_t usedRecords = 0;
+	std::uint8_t usedPhotos = 0;
+	// Section 10's special slot, + 0x700 to + 0x723 (block 0 + 0x27C4): a u32 tag and its data, which 754 resets
+	// (script-commands/700-799.md, Command 754). Written back.
+	std::array<std::uint8_t, specialSlotBytes> specialSlot{};
 	bool profileMark = false;
 	std::uint8_t region = 0;  // the profile's byte + 0x19 (trainer-card.md)
 	std::uint16_t options = 0;  // section 1's options word, block 0 + 0x64 (options.md)

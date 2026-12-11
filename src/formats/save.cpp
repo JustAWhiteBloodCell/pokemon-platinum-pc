@@ -36,6 +36,12 @@ constexpr std::uint8_t extraSaveBit = 0x01;
 // The phrase 782 edits, section 10 + 0x754: four u16s; section 34's two u32s of unlocked words (field-menus.md, The
 // phrase screen).
 constexpr std::size_t phraseAt = 0x2818, phraseUnlocksAt = 0xCEB0;
+// Section 14's records and photos, and the u32 that marks one in use (script-commands/300-399.md, Commands 302 and
+// 303); section 10's special slot (script-commands/700-799.md, Command 754).
+constexpr std::size_t recordsInUseAt = 0x4644, recordInUseBytes = 0x74, recordsInUse = 11;
+constexpr std::size_t photosInUseAt = recordsInUseAt + 0x4FC, photoInUseBytes = 0x98, photosInUse = 5;
+constexpr std::uint32_t inUseMark = 0x2345;
+constexpr std::size_t specialSlotAt = 0x27C4;
 constexpr std::size_t partyCountAt = 0x9C, partyAt = 0xA0, rivalNameAt = 0x27E8;
 constexpr std::size_t variablesAt = 0xDAC, flagsAt = variablesAt + 2 * savedVariableCount;
 // The zone the game continues in, and the player's record: its facing byte and its tile (docs/re/saves.md).
@@ -108,6 +114,15 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 		s.phrase[i] = le16(b, phraseAt + 2 * i);
 	}
 	s.greetingsUnlocked = le32(b, phraseUnlocksAt);
+	for (std::size_t x = 0; x < recordsInUse; ++x) {
+		if (le32(b, recordsInUseAt + recordInUseBytes * x) == inUseMark)
+			s.usedRecords = static_cast<std::uint16_t>(s.usedRecords | 1u << x);
+	}
+	for (std::size_t x = 0; x < photosInUse; ++x) {
+		if (le32(b, photosInUseAt + photoInUseBytes * x) == inUseMark)
+			s.usedPhotos = static_cast<std::uint8_t>(s.usedPhotos | 1u << x);
+	}
+	std::copy_n(b.begin() + specialSlotAt, specialSlotBytes, s.specialSlot.begin());
 	s.trendyUnlocked = le32(b, phraseUnlocksAt + 4);
 	s.dexNational = b[dexNationalAt];
 	s.profileMark = (b[profileFlagsAt] & profileMarkBit) != 0;
@@ -425,6 +440,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 		put16(b + phraseAt + 2 * i, s.phrase[i]);
 	}
 	put32(b + phraseUnlocksAt, s.greetingsUnlocked);
+	std::ranges::copy(s.specialSlot, b + specialSlotAt);
 	put32(b + phraseUnlocksAt + 4, s.trendyUnlocked);
 	b[dexNationalAt] = s.dexNational;
 	std::ranges::copy(s.records, b + recordsAt);
