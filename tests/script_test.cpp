@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -4053,6 +4053,28 @@ void bagTests() {
 			script::Input given;
 			given.fieldSeed = seed;
 			PT_CHECK(script::start(e, one(bad), {0, 0, 0}) && !script::step(e, commands, one(bad), given));
+		}
+		// 658 draws once: the high half % 101 at most P gives 1, in the same frame
+		// (tools/harness/script_percent.py).
+		const auto rolled = [&](std::uint8_t p, std::uint32_t seed) -> std::optional<int> {
+			Builder pr(1);
+			pr.entry(0);
+			pr.op(percentRoll).u8(p).u16(0x4000).op(cmd::end);
+			const Blob prf = pr.done();
+			script::ScriptState ps;
+			script::Input given;
+			given.fieldSeed = seed;
+			if (!script::start(ps, one(prf), {0, 0, 0}) || !script::step(ps, commands, one(prf), given) ||
+				!ps.contexts.empty() || ps.fieldSeed != seed * 0x41C64E6Du + 0x6073u) {
+				return std::nullopt;
+			}
+			return script::variable(ps, 0x4000).value_or(0xFFFF);
+		};
+		constexpr std::uint16_t kFaces = 101;
+		for (std::uint32_t seed = 0; seed < 300; ++seed) {
+			const std::uint16_t r = static_cast<std::uint16_t>(((seed * 0x41C64E6Du + 0x6073u) >> 16) % kFaces);
+			PT_CHECK(rolled(10, seed) == (r <= 10 ? 1 : 0) && rolled(0, seed) == (r == 0 ? 1 : 0));
+			PT_CHECK(rolled(150, seed) == 1 && rolled(100, seed) == 1);
 		}
 		Builder g(1);
 		g.entry(0);

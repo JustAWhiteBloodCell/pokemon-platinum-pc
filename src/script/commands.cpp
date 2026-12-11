@@ -197,6 +197,26 @@ Result<Flow> onRandomBelow(Machine &m) {
 	return Flow::Yield;
 }
 
+// 658 (game-scripts.md, Command 658): a chance P (a byte), then a variable; one field draw r % 101 gives 1 when r <= P,
+// else 0, so P 100 or more always gives 1. The script goes on at once.
+Result<Flow> onPercentRoll(Machine &m) {
+	constexpr std::uint16_t kFaces = 101;
+	auto p = m.u8();
+	auto out = p ? m.u16() : std::unexpected(p.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto drawn = fieldDraw(m, "658");
+	if (!drawn) {
+		return std::unexpected(drawn.error());
+	}
+	const bool hit = *drawn % kFaces <= *p;
+	if (auto set = setVariable(m.state(), *out, hit ? 1 : 0); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
 // 505 (game-scripts.md, Command 505): its value is read and nothing is done.
 Result<Flow> onNothing505(Machine &m) {
 	auto got = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -385,6 +405,7 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::CallScript, onCallScript);
 	c.set(Command::EndCalled, onEndCalled);
 	c.set(Command::RandomBelow, onRandomBelow);
+	c.set(Command::PercentRoll, onPercentRoll);
 	c.set(Command::Nothing505, onNothing505);
 	c.set(Command::TimeOfDay, onTimeOfDay);
 	c.set(Command::Weekday, given(Command::Weekday, weekdayAnswer));
