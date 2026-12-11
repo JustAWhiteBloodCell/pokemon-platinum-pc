@@ -162,14 +162,19 @@ Result<Flow> onShowMessageAtOnce(Machine &m) {
 }
 
 // 285 (game-scripts.md, Command 285): two bytes, x and y, then a variable and a value, as written; opens the lift's
-// floor box there for whoever draws the field. The game is held while its glyphs load; the engine goes on at once.
+// floor box there for whoever draws the field, and sets the variable to kFloorBoxOpen (the box closes when it reads
+// 0xFFFF). The game is held while its glyphs load; the engine goes on at once.
 Result<Flow> onFloorBox(Machine &m) {
+	constexpr std::uint16_t kFloorBoxOpen = 0xEEEE;
 	auto x = m.u8();
 	auto y = x ? m.u8() : std::unexpected(x.error());
 	auto variableId = y ? m.u16() : std::unexpected(y.error());
 	auto shown = variableId ? m.u16() : std::unexpected(variableId.error());
 	if (!shown) {
 		return std::unexpected(shown.error());
+	}
+	if (auto set = setVariable(m.state(), *variableId, kFloorBoxOpen); !set) {
+		return std::unexpected(set.error());
 	}
 	m.state().floorBox = FloorBox{*x, *y, *variableId, *shown};
 	return Flow::Continue;

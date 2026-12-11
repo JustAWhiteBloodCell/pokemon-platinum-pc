@@ -815,7 +815,8 @@ struct ScriptState {
 	// Asked by 283: whoever keeps the save writes it as save section 6's return point and clears this; play keeps it as
 	// the field's return point (sim::FieldState::returnPoint).
 	std::optional<ReturnPoint> returnPoint;
-	// Opened by 285, for whoever draws the field to show; nothing closes it yet. Play draws none (O156).
+	// Opened by 285, for whoever draws the field to show; play draws the box and closes it when its variable reads
+	// 0xFFFF.
 	std::optional<FloorBox> floorBox;
 	// Asked by 645, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpChange> warpChanges;

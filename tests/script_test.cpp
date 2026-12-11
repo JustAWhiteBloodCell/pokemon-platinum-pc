@@ -625,6 +625,7 @@ void flow() {
 		script::ScriptState fs;
 		PT_CHECK(script::start(fs, one(boxFile), {0, 0, 0}) && script::step(fs, commands, one(boxFile), {}));
 		PT_CHECK(fs.contexts.empty() && (fs.floorBox == script::FloorBox{20, 1, 0x40CE, 7}));
+		PT_CHECK(script::variable(fs, 0x40CE) == 0xEEEE);
 	}
 	// 797 puts the party's Griseous Orbs (112) in the bag and asks for the forms back; a bag with no room for them all
 	// sets 0xFF and changes nothing (tools/harness/script_orb_back.py).

@@ -7,7 +7,8 @@ variable and a value) and a cry, and the routines are hooked (overlay 5's box ro
 - the next command runs 2 frames after 285, with the game's ROM read routine called in each frame between: the game
   is held while the box's glyphs load (a load time, as for 43);
 - with the variable at 1234 or 56 and the value 0x40CE or 7, the box is the same picture at x, y (a title line, and a
-  second line empty here; by the explainer's reading it shows the variable).
+  second line empty here; by the explainer's reading it shows the variable);
+- the variable reads 0xEEEE at the next command, whatever it held.
 The explainer named the routines. About 30 s. usage: run.sh script_floor_box.py ROM
 """
 import collections
@@ -22,7 +23,7 @@ from script_commands import words  # noqa: E402
 
 FLOOR_BOX, SET_NUMBER, CRY = 285, 40, 76
 BOX, WINDOW, READ = 0x021DCB24, 0x0201A7E8, 0x02006DC8
-VARIABLE, BACKGROUND, LOAD_FRAMES = 0x40CE, 3, 2
+VARIABLE, BACKGROUND, LOAD_FRAMES, OPENED = 0x40CE, 3, 2, 0xEEEE
 
 
 def ran(nds: Nds, x: int, y: int, held: int, value: int) -> dict:
@@ -37,11 +38,15 @@ def ran(nds: Nds, x: int, y: int, held: int, value: int) -> dict:
             run = words(SET_NUMBER, VARIABLE, held) + struct.pack("<HBBHH", FLOOR_BOX, x, y, VARIABLE, value)
             nds.write(nds.u32(r("r0") + 8) + 2, run + words(CRY, 1, 0, 2))
 
+    def on_next(addr, size):
+        if "next" not in got:
+            got["next"], got["held"] = frame[0], nds.u16(sc.BLOCK + 2 * (VARIABLE - 0x4000))
+
     hooks = {sc.handler(nds, 73): on73, sc.handler(nds, FLOOR_BOX): lambda a, s: got.setdefault("at", frame[0]),
              BOX: lambda a, s: got["boxes"].append((frame[0], r("r1"), r("r2"))),
              WINDOW: lambda a, s: got["windows"].append((frame[0], r("r2"), r("r3"))),
              READ: lambda a, s: got["reads"].update([frame[0]]),
-             sc.handler(nds, CRY): lambda a, s: got.setdefault("next", frame[0])}
+             sc.handler(nds, CRY): on_next}
     for a, f in hooks.items():
         nds.hook("exec", a, f)
     nds.hold("a")
@@ -64,11 +69,11 @@ def main() -> int:
         got = ran(nds, x, y, held, value)
         at, nxt = got.get("at"), got.get("next")
         ok = (at is not None and got["boxes"] == [(at, x, y)] and got["windows"] == [(at, BACKGROUND, x)]
-              and nxt == at + LOAD_FRAMES and all(got["reads"][f] for f in range(at, nxt)))
+              and nxt == at + LOAD_FRAMES and all(got["reads"][f] for f in range(at, nxt)) and got.get("held") == OPENED)
         failed += not ok
         screens.setdefault((x, y), []).append(got["screen"])
         print(f"{'ok  ' if ok else 'FAIL'} 285 {x} {y} with {held} and {value:#x}: the box at {x}, {y} on background"
-              f" {BACKGROUND}, the next command {LOAD_FRAMES} frames on with the ROM read" + ("" if ok else f": {got}"),
+              f" {BACKGROUND}, the next command {LOAD_FRAMES} frames on with the ROM read, the variable {OPENED:#x}" + ("" if ok else f": {got}"),
               flush=True)
     same = all(len(set(v)) == 1 for v in screens.values())
     failed += not same

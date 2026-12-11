@@ -802,9 +802,12 @@ routines). Two bytes x and y, then a variable and a value, as written (0x40CE fo
 game's box routine is called with x and y and a window is added on background 3 at x, a box of two lines whose first
 is a lift's title; the second was empty there, whatever the variable (1234, 56) and the value (0x40CE, 7), and by the
 explainer's reading shows the variable (`likely`). The next command ran 2 frames after 285, the game's ROM read
-routine running in each frame between: a load time, as for 43. What closes the box is not looked at. Its uses, with
-283's, are the lifts' entries (file 18 and file 147 entry 0, file 1111 entry 0); they now run on past the pass's 64
-frames. The engine sets `ScriptState::floorBox` for whoever draws the field and goes on at once (O156).
+routine running in each frame between: a load time, as for 43. At the next command the variable read 0xEEEE, whatever
+it held. `tools/harness/field_floor_box.py`, in the TV station's lift, confirms that the box's window goes in the frame
+the variable first reads 0xFFFF, which the lift script sets after the ride ([field-menus.md](../design/field-menus.md),
+Floor box). Its uses, with 283's, are the lifts' entries (file 18 and file 147 entry 0, file 1111 entry 0); they now
+run on past the pass's 64 frames. The engine sets the variable to 0xEEEE and `ScriptState::floorBox` and goes on at
+once; play draws the box and closes it when the variable reads 0xFFFF.
 
 **Command 524** (`confirmed` by `tools/harness/script_talker_message.py`, from the test-bed script, the person talked
 to being object record 1; the explainer named the routines). No operands. It shows a message of the script's bank as
