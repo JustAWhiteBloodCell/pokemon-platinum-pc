@@ -49,6 +49,17 @@ Commands::Meaning showPerson(Command command, bool shown) {
 	};
 }
 
+// 693 (game-scripts.md, Command 693): a zone, an x and a z tile, values; asks the field to keep them as its escape
+// point, and goes on at once.
+Result<Flow> onSetEscapePoint(Machine &m) {
+	auto v = values<3>(m);
+	if (!v) {
+		return std::unexpected(v.error());
+	}
+	m.state().escapePoint = EscapePoint{(*v)[0], (*v)[1], (*v)[2]};
+	return Flow::Continue;
+}
+
 // Holds everyone, then waits until no one is mid-step. The game marks the player as still settling and clears the mark
 // at its first poll; the poll that finds no one marked ends the frame (open-items.md, O34).
 Result<Flow> onHoldPeople(Machine &m) {
@@ -395,6 +406,7 @@ void addPeopleCommands(Commands &c) {
 	c.set(Command::PlayerFacing, onPlayerFacing);
 	c.set(Command::ClearPersonBit, showPerson(Command::ClearPersonBit, true));
 	c.set(Command::SetPersonBit, showPerson(Command::SetPersonBit, false));
+	c.set(Command::SetEscapePoint, onSetEscapePoint);
 	c.set(Command::ShowPeople, showBit(Command::ShowPeople));
 	c.set(Command::UnshowPeople, showBit(Command::UnshowPeople));
 	c.set(Command::UnshowLifted, showBit(Command::UnshowLifted));

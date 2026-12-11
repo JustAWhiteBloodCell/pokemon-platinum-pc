@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 111;
+constexpr std::uint32_t kVersion = 112;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -620,6 +620,10 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		put(out, p.id, 2);
 		put(out, p.shown ? 1 : 0, 1);
 	}
+	put(out, s.escapePoint ? 1 : 0, 1);
+	put(out, s.escapePoint ? s.escapePoint->zone : 0, 2);
+	put(out, s.escapePoint ? s.escapePoint->x : 0, 2);
+	put(out, s.escapePoint ? s.escapePoint->z : 0, 2);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1491,6 +1495,15 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 			return fail("the script state has a bad person to show or hide");
 		}
 		s.peopleShown.push_back(PersonShown{id, isShown == 1});
+	}
+	const auto escapeAsked = r.get(1);
+	const auto escapeZone = r.get(2), escapeX = r.get(2), escapeZ = r.get(2);
+	if (escapeAsked > 1) {
+		return fail("the script state has a bad escape point");
+	}
+	if (escapeAsked == 1) {
+		s.escapePoint = EscapePoint{static_cast<std::uint16_t>(escapeZone), static_cast<std::uint16_t>(escapeX),
+									static_cast<std::uint16_t>(escapeZ)};
 	}
 	if (animated > 1 || propElapsed >= kPropAnimationFrames) {
 		return fail("the script state has a bad prop animation");

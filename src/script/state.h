@@ -227,6 +227,13 @@ struct PersonShown {
 };
 inline constexpr std::size_t kPeopleShown = 32;
 
+// The escape point 693 sets (game-scripts.md, Command 693): save section 6's record 4, a zone and a tile, with no warp
+// and facing down. By the explainer's guess it is where Dig and the Escape Rope lead.
+struct EscapePoint {
+	std::uint16_t zone = 0, x = 0, z = 0;
+	bool operator==(const EscapePoint &) const = default;
+};
+
 // Where command 190 sends the player: a zone, a tile and a facing.
 struct WarpTo {
 	std::uint16_t zone = 0;
@@ -730,6 +737,8 @@ struct ScriptState {
 	std::vector<ListedPerson> listedPeople;
 	// Asked by 433 and 434, in order; the field shows or hides each person in drawing and clears this.
 	std::vector<PersonShown> peopleShown;
+	// Asked by 693; the field keeps it as its escape point and clears this.
+	std::optional<EscapePoint> escapePoint;
 	// Asked by 645, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpChange> warpChanges;
 	// Asked by 394, in order; the field keeps them for the zone and clears this.
