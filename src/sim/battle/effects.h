@@ -126,6 +126,16 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index);
 // a score of 0. A faint from it is refused.
 [[nodiscard]] Result<std::uint16_t> rocksIn(const BattleState &state, std::uint8_t battler, const Data &data);
 
+// Whether Stealth Rock or Toxic Spikes lie on `battler`'s side: a newcomer there other than after a faint is
+// refused.
+[[nodiscard]] bool hazardous(const BattleState &state, std::uint8_t battler);
+
+// Toxic Spikes on the side of `battler`, just come in (battle-moves.md, Toxic Spikes): poisoned at one
+// layer, badly at two, with no draw; nothing for Magic Guard, a battler in the air, one with a status, a
+// Steel type or a side under Safeguard. A Poison type taking the layers up, Gravity, Immunity and Leaf Guard
+// are refused.
+[[nodiscard]] Result<void> spikesIn(BattleState &state, std::uint8_t battler, const Data &data);
+
 // `battler`'s speed in the turn-order compare: orderSpeed, doubled while Tailwind blows on its side (battle.md,
 // Tailwind).
 [[nodiscard]] std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler);

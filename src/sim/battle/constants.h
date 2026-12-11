@@ -91,6 +91,7 @@ enum class Effect : std::uint16_t {
 	SunnyDay = 137,     // sun for five turn ends: Fire hits harder and Water ones softer
 	RainDance = 136,    // rain for five turn ends: Water hits harder and Fire ones softer
 	Hail = 164,         // hail for five turn ends: a sixteenth of the maximum HP lost at each but by Ice
+	ToxicSpikes = 249,  // poison layers on the foes' side, at most two: a newcomer there is poisoned
 	StealthRock = 266,  // rocks on the foes' side: each battler coming in there loses HP by its Rock weakness
 	FuryCutter = 119,  // power doubled for each hit in a row before it, up to 16 times
 	MorningSun = 132,  // Morning Sun, Synthesis, Moonlight: the user heals by the weather
@@ -314,6 +315,7 @@ enum class MoveKind : std::uint8_t { Physical = 0, Special = 1, Status = 2 };
 // The status word, battler +0x6C (battle.md, Battlers): sleep's turns, then poison, burn, freeze, paralysis, bad poison.
 inline constexpr std::uint32_t kSleepTurns = 0x07, kPoisoned = 0x08, kBurned = 0x10, kFreezeBit = 0x20, kParalysed = 0x40;
 inline constexpr std::uint32_t kSleepBits = kSleepTurns, kOtherStatusBits = 0xD8;
+inline constexpr std::uint8_t kToxicSpikesMost = 2;  // Toxic Spikes' layers: one poisons, two badly
 inline constexpr std::uint32_t kRestSleep = 3;  // Rest's sleep counter: asleep two tries, awake at the third
 // Badly poisoned (battle-moves.md, Toxic): the bit, and the counter in bits 8-11 that rises by 1 to 15 at
 // each turn's end.

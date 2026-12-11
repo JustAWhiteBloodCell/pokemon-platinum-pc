@@ -190,6 +190,8 @@ struct BattleState {
 	Weather weather = Weather::None;
 	std::uint8_t weatherLeft = 0;
 	std::array<bool, 2> rocks{};  // by side: Stealth Rock's rocks lie there (battle-moves.md, Stealth Rock)
+	// by side: Toxic Spikes' layers there (battle-moves.md, Toxic Spikes)
+	std::array<std::uint8_t, 2> toxicSpikes{};
 	// The Great Marsh's battle (battle.md, The Great Marsh's battle): the balls left; the catch and flee
 	// bytes that bait and mud move, 0-12; and whether the wild Pokémon flees this turn, drawn as the menu
 	// opened.

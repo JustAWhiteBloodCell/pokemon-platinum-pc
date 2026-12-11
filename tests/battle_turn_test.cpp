@@ -176,6 +176,29 @@ void turns() {
 	PT_CHECK(bounce.battlers[1].hp == foeHp && airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
 	PT_CHECK(step(bounce, {}, d).has_value());
 	PT_CHECK(!airborne(bounce.battlers[0], d) && bounce.battlers[0].pp[0] == 9);
+	// Toxic Spikes (battle-moves.md, Toxic Spikes): a layer on the foe's side each use, failing at two; the
+	// trainer's next comes in badly poisoned at two layers, with one draw.
+	BattleState spiky = wild(3);
+	spiky.kind = Kind::Trainer;
+	spiky.battlers[0].moves = {390, 0, 0, 0};
+	spiky.battlers[0].pp = {20, 0, 0, 0};
+	for (int use = 0; use < 3; ++use) {
+		PT_CHECK(step(spiky, {}, d).has_value());
+	}
+	PT_CHECK(spiky.toxicSpikes[1] == kToxicSpikesMost && spiky.toxicSpikes[0] == 0);
+	PT_CHECK(spiky.battlers[0].pp[0] == 17);
+	spiky.battlers[1].hp = 0;
+	spiky.over = true;
+	spiky.reserves = 1;
+	spiky.reserve[0] = spiky.battlers[1];
+	spiky.reserve[0].hp = spiky.reserve[0].maxHp;
+	spiky.reserve[0].status = 0;
+	Lcg drawn = spiky.rng;
+	drawn.next();
+	drawn.next();
+	drawn.next();
+	PT_CHECK(sendInNext(spiky, d).has_value());
+	PT_CHECK(spiky.battlers[1].status == kBadlyPoisoned && spiky.rng == drawn);
 	// Dragon Dance (battle.md, Dragon Dance): Attack and Speed +1; with Attack at +6, Speed still rises.
 	BattleState dance = wild(3);
 	dance.battlers[0].moves = {349, 0, 0, 0};
@@ -642,7 +665,7 @@ void gamesTurns() {
 			}
 			switchedOut += t && t->enemySwitched.has_value();
 			if (t && r.action == "faint" && r.member && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0) {
-				PT_CHECK(sendIn(s, *r.member).has_value());
+				PT_CHECK(sendIn(s, *r.member, *d).has_value());
 				++sentIn;
 			}
 			++played;

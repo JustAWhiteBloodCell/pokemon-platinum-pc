@@ -23,8 +23,8 @@ only refused move of:
 | Assurance 372 (played since) | 231 | 18 | 17 | 7 |
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
-With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest and Dragon Dance
-played, 634 of 921 trainers use no refused move.
+With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance and
+Toxic Spikes played, 646 of 921 trainers use no refused move.
 
 ## Recoil
 
@@ -1835,6 +1835,27 @@ the first (rocks-mine): 12 cases, 48 of 48 turns the same. With the player's mem
 
 **Not measured:** the shares other than the neutral one; a faint from the rocks; a single battle's switches
 onto rocks (refused); Magic Guard; Rapid Spin and Defog.
+
+## Toxic Spikes
+
+**Effect 249** (Toxic Spikes 390) lays a layer on the foes' side, with no draw: a pass if it takes and one at the end,
+as Stealth Rock. At two layers it fails. With its target down after a confused self-hit, it still lays its layer; a
+failed one then is refused (the game drew one fewer than the engine's pass, in the one case met). A Pokémon sent in
+after a faint onto the layers is poisoned at one layer and badly at two (status 0x08, or 0x80 with the counter at 0,
+which rises at the turn's end as Toxic's), with one draw as the poison lands. Nothing happens to one with Magic Guard,
+one in the air (Flying, Levitate), one with a status, a Steel type, or one on a side under Safeguard (the explainer's
+reading, `likely`). A grounded Poison type taking the layers up, Gravity, Immunity and Leaf Guard are refused, and so
+is every other way in onto them: a free or chosen switch, Roar, Baton Pass, U-turn, the trainer's switch out, a double
+battle. The layers stay to the battle's end; Rapid Spin clears them (`likely`, not played). `confirmed`:
+`battle_turns.py`'s tspikes-in cases, the player's Toxic Spikes against a trainer's lead confused at 3 HP with a copy
+behind it: 12 cases, 68 of 69 turns the same, with the copy in poisoned at one layer in 10 and badly at two in 2, and
+1 refused. With no draw as the poison lands, 15 of 25; with bad poison at one layer, 20 of 29.
+
+The trainer's AI scores it as Stealth Rock: under flag 0, 10 off at two layers on the target's side, or with no member
+there to come in; under flag 2, a draw for +1, and on a pass a second for +1 when it knows Roar or Whirlwind.
+`confirmed` for flags 0x01 and 0x03: the tspikes-ai cases, the trainer's beside Tackle with the player's Chimchar
+behind and with none: 15 cases, 90 of 90 turns the same; with a bench it laid one or two layers and never a third, and
+with none it never used it. With the AI blind to the layers, 86 of 89.
 
 ## Bug Bite and Pluck
 

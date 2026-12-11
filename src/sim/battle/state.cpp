@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 47;
+constexpr std::uint32_t kVersion = 48;
 
 }  // namespace
 
@@ -64,7 +64,7 @@ namespace {
 constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
-                              1 + 2 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1;
+                              1 + 2 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2;
 
 }  // namespace
 
@@ -286,6 +286,9 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (bool side : s.rocks) {
 		put(out, side ? 1 : 0, 1);
 	}
+	for (std::uint8_t layers : s.toxicSpikes) {
+		put(out, layers, 1);
+	}
 	put(out, s.marsh ? 1 : 0, 1);
 	put(out, s.balls, 2);
 	put(out, s.marshCatch, 1);
@@ -493,6 +496,12 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 			return fail("the battle state has a damaged Stealth Rock mark");
 		}
 		side = v == 1;
+	}
+	for (std::uint8_t &layers : s.toxicSpikes) {
+		layers = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (layers > kToxicSpikesMost) {
+			return fail("the battle state has more Toxic Spikes layers than two");
+		}
 	}
 	const auto marsh = get(bytes, at, 1);
 	s.balls = static_cast<std::uint16_t>(get(bytes, at, 2));

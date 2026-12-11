@@ -36,6 +36,7 @@ void saveAndLoad() {
 	s.screens = {{{2, 0}, {0, 5}}};
 	s.used = {33, 0, 45, 102};
 	s.gravity = 3;
+	s.toxicSpikes = {0, 2};
 	auto bytes = save(s);
 	auto back = load(bytes);
 	PT_CHECK(back && *back == s);
@@ -55,6 +56,9 @@ void saveAndLoad() {
 	BattleState screened = s;
 	screened.screens[0][kLightScreen] = kScreenTurns + 1;
 	PT_CHECK(!load(save(screened)));
+	BattleState spiked = s;
+	spiked.toxicSpikes[0] = kToxicSpikesMost + 1;
+	PT_CHECK(!load(save(spiked)));
 	BattleState heavy = s;
 	heavy.gravity = kGravityTurns + 1;
 	PT_CHECK(!load(save(heavy)));

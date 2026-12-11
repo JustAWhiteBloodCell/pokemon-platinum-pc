@@ -440,6 +440,38 @@ Result<std::uint16_t> rocksIn(const BattleState &state, std::uint8_t battler, co
 	return loss;
 }
 
+bool hazardous(const BattleState &state, std::uint8_t battler) {
+	return state.rocks[battler % kSides] || state.toxicSpikes[battler % kSides] != 0;
+}
+
+Result<void> spikesIn(BattleState &state, std::uint8_t battler, const Data &data) {
+	Battler &x = state.battlers[battler];
+	std::uint8_t &layers = state.toxicSpikes[battler % kSides];
+	if (layers == 0 || x.hp == 0 || x.ability == Ability::MagicGuard) {
+		return {};
+	}
+	if (state.gravity != 0) {
+		return fail("battle: Toxic Spikes under Gravity is not measured");
+	}
+	if (airborne(x, data)) {
+		return {};
+	}
+	const auto typed = [&](Type t) { return std::ranges::contains(x.types, raw(t)); };
+	if (typed(Type::Poison)) {
+		return fail("battle: a Poison type taking up Toxic Spikes is not measured");
+	}
+	if (x.status != 0 || typed(Type::Steel) || state.safeguard[battler % kSides] != 0) {
+		return {};
+	}
+	const bool sunGuard = x.ability == Ability::LeafGuard && weatherAt(state) == Weather::Sun;
+	if (x.ability == Ability::Immunity || sunGuard) {
+		return fail(std::format("battle: Toxic Spikes at ability {} is not measured", x.ability));
+	}
+	x.status = layers == kToxicSpikesMost ? kBadlyPoisoned : kPoisoned;
+	state.rng.next();  // one draw as the poison lands, measured; its use is not known
+	return {};
+}
+
 std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler) {
 	const std::uint32_t speed = orderSpeed(state.battlers[battler]);
 	return state.tailwind[battler % kSides] != 0 ? speed * kTailwindFactor : speed;
@@ -2127,6 +2159,24 @@ Result<void> playStealthRock(Context &c) {
 	return {};
 }
 
+// Toxic Spikes (battle-moves.md, Toxic Spikes): no draw; a layer on the foes' side, a pass if it takes and
+// one at the end, as Stealth Rock; it fails at two layers.
+Result<void> playToxicSpikes(Context &c) {
+	if (c.state.count == kDoubleCount) {
+		return fail("battle: Toxic Spikes in a double battle is not measured");
+	}
+	std::uint8_t &layers = c.state.toxicSpikes[(c.who + 1u) % kSides];
+	Action a = actionOf(c, c.who);
+	a.hit = layers < kToxicSpikesMost;
+	if (a.hit) {
+		++layers;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Tailwind (battle-moves.md, Tailwind): no draw; three turn ends on the user's side, a pass if it takes and
 // one at the end, as Safeguard; it fails while the side has it.
 Result<void> playTailwind(Context &c) {
@@ -2741,8 +2791,9 @@ Result<void> roarOut(Context &c, Action &a, std::uint8_t target) {
 		return fail("battle: Roar before its target moved is not measured");
 	}
 	Bench bench = benchOf(s, target);
-	if (s.rocks[target % kSides] || bench.party <= bench.count || bench.party > bench.member.size() + 1) {
-		return fail("battle: Roar's switch onto Stealth Rock, or with no party size, is not measured");
+	if (hazardous(s, target) || bench.party <= bench.count || bench.party > bench.member.size() + 1) {
+		return fail("battle: Roar's switch onto Stealth Rock or Toxic Spikes, or with no party size, is not "
+		            "measured");
 	}
 	if (!levelPasses(s, user, foe)) {
 		a.hit = false;
@@ -2850,8 +2901,8 @@ Result<void> playBatonPass(Context &c) {
 		pass(s);
 		return {};
 	}
-	if (s.rocks[side]) {
-		return fail("battle: Baton Pass onto Stealth Rock is not measured");
+	if (hazardous(s, side)) {
+		return fail("battle: Baton Pass onto Stealth Rock or Toxic Spikes is not measured");
 	}
 	auto picked = passedTo(c, bench);
 	if (!picked) {
@@ -2898,8 +2949,8 @@ Result<void> playUTurn(Context &c) {
 	if (s.battlers[target].hp == 0) {
 		return fail("battle: U-turn knocking its target out with a member to send is not measured");
 	}
-	if (s.rocks[c.who]) {
-		return fail("battle: U-turn onto Stealth Rock is not measured");
+	if (hazardous(s, c.who)) {
+		return fail("battle: U-turn onto Stealth Rock or Toxic Spikes is not measured");
 	}
 	auto picked = passedTo(c, bench);
 	if (!picked) {
@@ -2946,6 +2997,7 @@ const Family kSafeguardFamily{.handler = playSafeguard, .userSide = true};
 const Family kTailwindFamily{.handler = playTailwind, .userSide = true};
 const Family kWeatherFamily{.handler = playWeather, .field = true};
 const Family kStealthRockFamily{.handler = playStealthRock, .foeSide = true};
+const Family kToxicSpikesFamily{.handler = playToxicSpikes, .foeSide = true};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kRefreshFamily{.handler = playRefresh, .user = true};
@@ -2998,7 +3050,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 151> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 152> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3074,6 +3126,7 @@ const std::array<std::pair<Effect, const Family *>, 151> kFamilies{{
 	{Effect::RainDance, &kWeatherFamily},
 	{Effect::Hail, &kWeatherFamily},
 	{Effect::StealthRock, &kStealthRockFamily},
+	{Effect::ToxicSpikes, &kToxicSpikesFamily},  // battle-moves.md, Toxic Spikes
 	{Effect::FocusEnergy, &kFocusFamily},
 	{Effect::Poison, &kStatusFamily},
 	{Effect::Toxic, &kStatusFamily},

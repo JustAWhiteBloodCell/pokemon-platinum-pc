@@ -350,6 +350,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .guarded = state.safeguard[self % kSides] != 0, .targetGuarded = state.safeguard[target % kSides] != 0,
 	        .winds = {state.tailwind[self % kSides] != 0, state.tailwind[target % kSides] != 0},
 	        .weather = state.weather, .targetRocks = state.rocks[target % kSides],
+	        .targetSpikes = state.toxicSpikes[target % kSides],
 	        .taunted = state.taunted[self] != 0, .disabled = state.disabled[self],
 	        .targetEncored = state.encoreLeft[target] != 0, .targetDisabled = state.disableLeft[target] != 0,
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
@@ -613,6 +614,7 @@ struct Scoring {
 	std::array<bool, 2> winds;
 	Weather weather;
 	bool targetRocks;
+	std::uint8_t targetSpikes;
 	bool targetEncored;
 	bool targetDisabled;
 	bool nothingUsed;
@@ -694,7 +696,7 @@ constexpr std::uint32_t kGravityFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
 // Magnitude is measured under flags 0, 1, 2 and 7 (battle-moves.md, Magnitude).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 20> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 21> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
 	{Effect::WaterSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
@@ -712,6 +714,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 20> kMeasuredFlags{{
 	{Effect::RainDance, kSportFlags},  // battle-moves.md, Rain Dance and Hail
 	{Effect::Hail, kSportFlags},
 	{Effect::StealthRock, kSportFlags},  // battle-moves.md, Stealth Rock
+	{Effect::ToxicSpikes, kSportFlags},  // battle-moves.md, Toxic Spikes
 	// battle-moves.md, Roar and Whirlwind: flag 5's is the status moves' own
 	{Effect::Roar, kRingFlags | aiFlag::mask(aiFlag::Bit::Expert) | aiFlag::mask(aiFlag::Bit::Status)},
 	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle-moves.md, Sucker
@@ -741,6 +744,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::Assist, Effect::MirrorMove,
                                      Effect::WorrySeed, Effect::HelpingHand, Effect::Tailwind,
                                      Effect::Sandstorm, Effect::StealthRock, Effect::SunnyDay,
+                                     Effect::ToxicSpikes,
                                      Effect::RainDance, Effect::Hail, Effect::Roar,
                                      Effect::BatonPass};
 
@@ -926,7 +930,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 58> kUselessWhen{{
+const std::array<Useless, 59> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -1054,6 +1058,12 @@ const std::array<Useless, 58> kUselessWhen{{
 	// Stealth Rock).
 	{Effect::StealthRock,
 	 [](const Scoring &c, const Move &) { return c.targetRocks || c.targetReserves == 0; }},
+	// Toxic Spikes at two layers on the target's side, or no member there to come in (battle-moves.md, Toxic
+	// Spikes).
+	{Effect::ToxicSpikes,
+	 [](const Scoring &c, const Move &) {
+		 return c.targetSpikes == kToxicSpikesMost || c.targetReserves == 0;
+	 }},
 	// battle-moves.md, Leech Seed
 	{Effect::LeechSeed, [](const Scoring &c, const Move &) { return seedless(c.target); }},
 	// Roar and Whirlwind with no member on the target's side to come in, or at Suction Cups (battle-moves.md,
@@ -1128,6 +1138,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::UTurn, Effect::Disable, Effect::HelpingHand,
                                 Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
                                 Effect::Tailwind, Effect::Sandstorm, Effect::StealthRock, Effect::Roar,
+                                Effect::ToxicSpikes,
                                 Effect::BatonPass};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
@@ -1321,9 +1332,9 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			c.score[s] += kRoarDisfavour;
 		}
 	}
-	// Stealth Rock: a draw for +1, and on a pass a second for +1 when the AI knows Roar or Whirlwind
-	// (battle-moves.md, Stealth Rock).
-	if (m.effect == Effect::StealthRock && c.chance(s, kRockOdds, 1) &&
+	// Stealth Rock and Toxic Spikes: a draw for +1, and on a pass a second for +1 when the AI knows Roar or
+	// Whirlwind (battle-moves.md, Stealth Rock; Toxic Spikes).
+	if ((m.effect == Effect::StealthRock || m.effect == Effect::ToxicSpikes) && c.chance(s, kRockOdds, 1) &&
 	    std::ranges::any_of(self.moves,
 	                        [](std::uint16_t k) { return k == MoveId::Roar || k == MoveId::Whirlwind; })) {
 		c.chance(s, kRoarOdds, 1);
@@ -1741,7 +1752,8 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner,
 	          .fallenPartner = lasting.fallenPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
-	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .targetTurnsIn = lasting.targetTurnsIn, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .weather = lasting.weather, .targetRocks = lasting.targetRocks, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
+	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .targetTurnsIn = lasting.targetTurnsIn, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .weather = lasting.weather, .targetRocks = lasting.targetRocks,
+	          .targetSpikes = lasting.targetSpikes, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
 	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {

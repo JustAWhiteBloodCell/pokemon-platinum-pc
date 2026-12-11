@@ -54,6 +54,8 @@ struct Lasting {
 	Weather weather = Weather::None;  // the weather up, Cloud Nine or not (battle-moves.md, Sandstorm)
 	// Stealth Rock's rocks lie on the target's side (battle-moves.md, Stealth Rock)
 	bool targetRocks = false;
+	// Toxic Spikes' layers on the target's side (battle-moves.md, Toxic Spikes)
+	std::uint8_t targetSpikes = 0;
 	bool taunted = false;  // self is taunted: its moves of power 0 are barred (battle-moves.md, Taunt)
 	std::uint16_t disabled = 0;  // the move Disable bars for self, 0 for none (battle-moves.md, Disable)
 	bool targetEncored = false;  // Encore's count on the target is not 0 (battle-moves.md, Encore)

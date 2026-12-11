@@ -535,8 +535,21 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			return {};
 		}
 		if (faintEnds(state)) {
-			if (i == 0 && turn.hurtItself[who]) {
-				moveAtNothing(state, order[1], choice[order[1]], turn);
+			const std::uint8_t other = order[1];
+			const Battler &mover = state.battlers[other];
+			const bool layer = choice[other].slot < mover.moves.size() &&
+			                   data.moves[mover.moves[choice[other].slot]].effect == raw(Effect::ToxicSpikes);
+			if (i == 0 && turn.hurtItself[who] && layer) {
+				// Toxic Spikes lands on the side with its target down (battle-moves.md, Toxic Spikes).
+				if (state.toxicSpikes[(other + 1u) % kSides] == kToxicSpikesMost) {
+					return fail("battle: Toxic Spikes failing after its target knocked itself out is not "
+					            "measured");
+				}
+				if (auto r = act(state, other, choice[other], data, speedOrder, turn); !r) {
+					return r;
+				}
+			} else if (i == 0 && turn.hurtItself[who]) {
+				moveAtNothing(state, other, choice[other], turn);
 			} else if (i == 0) {
 				state.rng.next();  // the fainted side's action, not made
 			}
@@ -727,8 +740,8 @@ namespace {
 Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t playerSlot, const Data &data, Turn turn) {
 	BattleState next = state;
 	const Battler &newcomer = next.reserve[index];
-	if (next.rocks[1]) {
-		return fail("battle: the trainer's switch out onto Stealth Rock is not measured");
+	if (hazardous(next, 1)) {
+		return fail("battle: the trainer's switch out onto Stealth Rock or Toxic Spikes is not measured");
 	}
 	if (next.battlers[0].speed == next.battlers[1].speed || next.battlers[0].speed == newcomer.speed) {
 		return fail("battle: the trainer's switch out at equal speeds is not measured");
@@ -771,7 +784,7 @@ void enter(BattleState &state, const Battler &newcomer, std::uint8_t side) {
 
 }  // namespace
 
-Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t side) {
+Result<void> sendIn(BattleState &state, const Battler &newcomer, const Data &data, std::uint8_t side) {
 	if (side > 1 || (side == 1 && state.kind != Kind::Trainer) || !state.over || state.ran ||
 	    state.battlers[side].hp != 0 || state.battlers[1 - side].hp == 0 || newcomer.hp == 0) {
 		return fail("battle: a Pokémon is sent in only after its side's fainted, to one able to fight");
@@ -780,6 +793,9 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t si
 		return fail("battle: a Pokémon sent in onto Stealth Rock in a single battle is not measured");
 	}
 	enter(state, newcomer, side);
+	if (auto r = spikesIn(state, side, data); !r) {
+		return r;
+	}
 	state.over = false;
 	state.rng.next();  // its ability pass
 	state.rng.next();
@@ -790,8 +806,8 @@ Result<void> shiftIn(BattleState &state, const Battler &newcomer) {
 	if (state.kind != Kind::Trainer || state.over || newcomer.hp == 0) {
 		return fail("battle: a free switch is made only in a trainer battle that goes on, to one able to fight");
 	}
-	if (state.rocks[0]) {
-		return fail("battle: a free switch onto Stealth Rock is not measured");
+	if (hazardous(state, 0)) {
+		return fail("battle: a free switch onto Stealth Rock or Toxic Spikes is not measured");
 	}
 	enter(state, newcomer, 0);
 	return {};
@@ -810,7 +826,7 @@ Result<std::uint8_t> sendInNext(BattleState &state, const Data &data) {
 	const std::size_t at = *picked;
 	const std::uint8_t member = state.reserveMember[at];
 	BattleState next = state;
-	if (auto r = sendIn(next, state.reserve[at], 1); !r) {
+	if (auto r = sendIn(next, state.reserve[at], data, 1); !r) {
 		return std::unexpected(r.error());
 	}
 	for (std::size_t i = at; i + 1 < next.reserves; ++i) {
@@ -863,8 +879,8 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 	if (input.switchTo && (state.battlers[0].condition & kHeld) != 0) {
 		return fail("battle: a switch while held by Mean Look is not measured");
 	}
-	if (input.switchTo && state.rocks[0]) {
-		return fail("battle: a switch onto Stealth Rock is not measured");
+	if (input.switchTo && hazardous(state, 0)) {
+		return fail("battle: a switch onto Stealth Rock or Toxic Spikes is not measured");
 	}
 	if (input.switchTo && (input.run || state.kind == Kind::Trainer || input.switchTo->hp == 0)) {
 		return fail("battle: a switch is played only alone, in a wild battle, to a Pokémon able to fight");
@@ -1175,6 +1191,9 @@ Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &me
 	unlock(state, battler);
 	state.playerReserves -= 1;
 	state.replacing = kNoBattler;
+	if (state.toxicSpikes[battler % kSides] != 0) {
+		return fail("battle: a member sent in onto Toxic Spikes in a double battle is not measured");
+	}
 	auto rocked = rocksIn(state, battler, data);  // battle-moves.md, Stealth Rock
 	if (!rocked) {
 		return std::unexpected(rocked.error());

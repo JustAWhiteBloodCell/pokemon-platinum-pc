@@ -219,6 +219,22 @@ CASES.update({
 	                                    (1, 0x1B): bytes([12]), (0, 0x19): bytes([0])}, flags=0x03)
 	   for k in range(8)},
 })
+# Toxic Spikes (390, effect 249): the player's, with the trainer's lead confused at 3 HP, as the confko
+# cases, its copy coming in onto one or two layers after it knocks itself out; the trainer's beside Tackle
+# under flags 0x01 and 0x03, with the player's second member a Chimchar and with none.
+TOXIC_SPIKES = 390
+CONFUSED_LEAD = {(1, 0x70): bytes([4, 0, 0, 0]), (1, HP): u16(3)}
+ENEMY_SPIKES = {(1, 0x0C): u16(33) + u16(TOXIC_SPIKES), (1, 0x2C): bytes([30, 20])}
+CASES.update({
+	**{f"tspikes-in{k}": Case(TRAINER, (0x6F000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                          {**player_move(TOXIC_SPIKES, 20), **CONFUSED_LEAD}, switch="enemy")
+	   for k in range(12)},
+	**{f"tspikes-ai{flags}-{name}{k}": Case(TRAINER, (0x6F800000 + 0x4D5E6F7 * k + flags * 0x10000
+	                                                  + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                                        {**LONG, **ENEMY_SPIKES}, mine=mine, flags=flags)
+	   for flags in (0x01, 0x03) for i, (name, mine) in enumerate((("bench", ((390, (33,)),)), ("alone", ())))
+	   for k in range(4)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.
