@@ -31,6 +31,30 @@ window's pixel (8, 0) and entry 42 (NO) at (8, 16), in font 0; the cursor is a l
 picture, the cursor on YES and then, after Down, on NO, equals the game's (2,636 pixels each, 0 differ). Its sound
 (1500 on a move or an answer, `likely`) is not played: play plays no sound yet (O50).
 
+## Script menus
+
+The choice menu of commands 64-67 and 72 and the list of 68-71 ([game-scripts.md](../re/game-scripts.md), Choice
+menus, List menus, Command 72) are drawn by `apps::scriptMenuPicture` in the YES/NO menu's window and colours, placed
+by `apps::scriptMenuAt`:
+
+- The window is at the menu's tile (x, y); with 826 its right edge is at tile x, with 827 its bottom edge at tile y.
+  The frame is a tile outside it.
+- Each column is the widest option's width + 12 pixels, rounded up to whole tiles; a row is 2 tiles. 72's columns are
+  filled down first, their letters the widest width + 22 pixels apart (not on the tiles), and letters past the
+  window's right edge are cut.
+- The choice menu's cursor (the font's 0x11F) is at the window's (0, 16 x row) and the option's letters at
+  (11, 16 x row). The list's are a pixel lower, the cursor at x 2 and the letters at 12.
+- A list shows at most 8 rows. Its top row moves only when the cursor leaves the rows shown, so after scrolling down,
+  up keeps the list where it is (`apps::listTop`). Play keeps the top row with the drawing, as it changes no answer.
+- The options' texts are their entries of the menu's bank, a buffer's letters where the entry names one.
+
+`confirmed` by `tools/harness/menu_script.py`: with the menu written into the test-bed script, every pixel of the
+engine's picture (pt_menu --script-menu) equals the game's in 14 cases (0 differ): two and three options, the cursor
+on another, a list of 3 and of 10 scrolled down by 9 Downs and back up by 3 Ups, 72 with 2 and 3 columns and options
+of three widths, and 826 alone and with 827. In play `FieldMenus` draws it while `ScriptState::menu` is shown
+(`field_menu_test`, 0 pixels differ over Route 201). Not run: a list whose first cursor is past its 8 rows (the game
+then showed the top rows and no cursor), 70's help texts (no script in the ROM gives one), options with buffers.
+
 ## Field menu
 
 X opens it in the field (`apps::fieldMenuPicture`, `apps::FieldMenus::step`). Its words are bank 367's entries: 0

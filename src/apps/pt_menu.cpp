@@ -5,9 +5,13 @@
 //                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
 //                --bag P,S,R (--items COUNT | --item ITEM [--menu CURSOR | --trash N,STAGE]) | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
 //                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME] | --records V,CURSOR[,PAGE] | --tower B | --frontier A,B |
-//                --floor-box ENTRY) [--font N]
+//                --floor-box ENTRY | --script-menu X,Y,CURSOR,COLUMNS,LIST,RIGHT,BOTTOM[,TOP] --entries A,B,...) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
+//   --script-menu  a script's menu (field-menus.md, Script menus) at tile (X, Y) with bank 361's entries A, B, ... as
+//              its options, the cursor on option CURSOR, in COLUMNS columns (72), a list (68-71) if LIST is 1, placed
+//              by its right or bottom edge if RIGHT or BOTTOM is 1 (826, 827), a list's rows from TOP: 256 x 192 at
+//              (0, 0)
 //   --floor-box  285's floor box with bank 361's entry ENTRY as its floor (field-menus.md, Floor box): 104 x 48, drawn
 //              a tile up and left of the box's tile
 //   --board    a signboard of commands 54-57: 256 x 48, drawn at (0, 144); with --message, the first page of that
@@ -182,7 +186,7 @@ int main(int argc, char **argv) {
 	std::optional<std::uint16_t> towerRooms;
 	std::optional<std::array<std::uint16_t, 2>> frontierAt;
 	bool frontierValues = false;
-	std::vector<std::uint16_t> stock;
+	std::vector<std::uint16_t> stock, scriptMenu, menuEntries;
 	std::uint32_t money = 3000;
 	std::uint16_t count = 1;
 	const auto pair = [](const std::string &value) {
@@ -267,6 +271,13 @@ int main(int argc, char **argv) {
 				saveInfo.push_back(std::atoi(value.substr(from, comma - from).c_str()));
 				from = comma == std::string::npos ? value.size() : comma + 1;
 			}
+		} else if (arg == "--script-menu" || arg == "--entries") {
+			auto &into = arg == "--entries" ? menuEntries : scriptMenu;
+			for (std::size_t from = 0; from < value.size();) {
+				const std::size_t comma = value.find(',', from);
+				into.push_back(static_cast<std::uint16_t>(std::atoi(value.substr(from, comma - from).c_str())));
+				from = comma == std::string::npos ? value.size() : comma + 1;
+			}
 		} else if (arg == "--stock") {
 			for (std::size_t from = 0; from < value.size();) {
 				const std::size_t comma = value.find(',', from);
@@ -287,7 +298,7 @@ int main(int argc, char **argv) {
 	}
 	if (romPath.empty() || picture.empty() ||
 		int{yesNo.has_value()} + int{floorEntry.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} +
-			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} + int{towerRooms.has_value()} + int{frontierAt.has_value()} != 1) {
+			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} + int{towerRooms.has_value()} + int{frontierAt.has_value()} + int{!scriptMenu.empty()} != 1) {
 		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
 					"--field CURSOR, --party COUNT or --bag P,S,R");
 	}
@@ -479,7 +490,27 @@ int main(int argc, char **argv) {
 		return fail(!bank ? bank.error().message : art.error().message);
 	}
 	render::Picture drawn;
-	if (board) {
+	if (!scriptMenu.empty()) {
+		constexpr std::size_t kMenuNumbers = 7;
+		if (scriptMenu.size() < kMenuNumbers || scriptMenu.size() > kMenuNumbers + 1 || menuEntries.empty()) {
+			return fail("--script-menu takes X,Y,CURSOR,COLUMNS,LIST,RIGHT,BOTTOM[,TOP], and --entries the options");
+		}
+		std::vector<std::vector<std::uint16_t>> texts;
+		for (const std::uint16_t e : menuEntries) {
+			if (e >= bank->size()) {
+				return fail("bank " + std::to_string(apps::kYesNoBank) + " has no entry " + std::to_string(e));
+			}
+			texts.push_back(charactersOf((*bank)[e]));
+		}
+		const render::Picture menu = apps::scriptMenuPicture(
+			*art, *font, texts,
+			{static_cast<std::uint8_t>(scriptMenu[3]), scriptMenu[2], scriptMenu[4] != 0,
+			 scriptMenu.size() > kMenuNumbers ? scriptMenu[kMenuNumbers] : std::size_t{0}});
+		const auto at = apps::scriptMenuAt(static_cast<std::uint8_t>(scriptMenu[0]), static_cast<std::uint8_t>(scriptMenu[1]),
+										   scriptMenu[5] != 0, scriptMenu[6] != 0, menu.extent);
+		drawn = render::Picture{{256, 192}, std::vector<std::uint8_t>(std::size_t{256} * 192 * 4, 0)};
+		apps::pasteOpaque(drawn, menu, at[0], at[1]);
+	} else if (board) {
 		const auto [style, number] = *board;
 		auto boardArt = apps::readBoardArt(tree);
 		auto textArt = boardArt ? apps::readMessageArt(tree) : std::unexpected(boardArt.error());

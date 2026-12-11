@@ -80,6 +80,33 @@ void yesNo() {
 	PT_CHECK(narrow.extent.width == 56 && narrow.extent.height == 48 && at(narrow, 48, 20) == rgba(6000));
 }
 
+// A script's menu (field-menus.md, Script menus) with the test font, 8 wide a letter.
+void scriptMenu() {
+	const apps::MenuArt a = art();
+	const formats::Font f = font();
+	using Texts = std::vector<std::vector<std::uint16_t>>;
+	// Widest 24: a column of ceil((24 + 12) / 8) = 5 tiles, 3 options of 2 tiles each; the cursor at the window's
+	// (0, 0), the letters at (11, 16 x row).
+	const render::Picture three = apps::scriptMenuPicture(a, f, Texts{{5, 6, 7}, {5}, {5, 6}}, {.cursor = 1});
+	PT_CHECK(three.extent.width == 56 && three.extent.height == 64);
+	PT_CHECK(at(three, 8 + 11, 8) == rgba(2001) && at(three, 8 + 11, 8 + 32) == rgba(2001) && at(three, 8, 8)[3] != 0 &&
+			 at(three, 8, 8) == rgba(30001) && at(three, 8, 24) == rgba(2001));
+	// A list: the cursor at (2, 1), the letters at (12, 1).
+	const render::Picture list = apps::scriptMenuPicture(a, f, Texts{{5}, {5}}, {.cursor = 0, .list = true});
+	PT_CHECK(at(list, 8 + 2, 9) == rgba(2001) && at(list, 8 + 12, 9) == rgba(2001) && at(list, 8 + 11, 8) == rgba(30001));
+	// Two columns: 2 x 5 tiles, the second's letters 24 + 22 pixels on; letters past the window are cut.
+	const render::Picture columns = apps::scriptMenuPicture(a, f, Texts{{5, 6, 7}, {5}, {5}, {5}}, {.columns = 2});
+	PT_CHECK(columns.extent.width == 8 * 12 && columns.extent.height == 48);
+	PT_CHECK(at(columns, 8 + 46 + 11, 8) == rgba(2001) && at(columns, 8 + 46 + 11, 24) == rgba(2001));
+	// A list of 10 shows 8 rows from its top; the top moves only when the cursor leaves them.
+	const render::Picture scrolled = apps::scriptMenuPicture(a, f, Texts(10, {5}), {.cursor = 9, .list = true, .top = 2});
+	PT_CHECK(scrolled.extent.height == 8 * 18 && at(scrolled, 8 + 2, 9 + 7 * 16) == rgba(2001));
+	PT_CHECK(apps::listTop(0, 7) == 0 && apps::listTop(0, 8) == 1 && apps::listTop(2, 6) == 2 && apps::listTop(2, 1) == 1);
+	// Placed at tile (20, 12), or by its right and bottom edges there.
+	PT_CHECK((apps::scriptMenuAt(20, 12, false, false, {56, 64}) == std::array<std::int32_t, 2>{152, 88}));
+	PT_CHECK((apps::scriptMenuAt(20, 12, true, true, {56, 64}) == std::array<std::int32_t, 2>{152 - 40, 88 - 48}));
+}
+
 // Board frame tile t is all colour t % 15 + 1, picture tiles all 14; style s's colour n is s x 100 + n.
 void board() {
 	apps::BoardArt b;
@@ -201,6 +228,24 @@ void drawnInPlay(const rom::Image &image) {
 	std::printf("field_menu_test: YES/NO and the board drawn in play, %zu and %zu pixels differ\n",
 				differing(*drawn, yesNo, {192, 96}), differing(*drawn, board, {0, 144}));
 	menus->forget();
+
+	// A script's menu at tile (1, 1) with bank 361's entries 0-2, the cursor on the second.
+	{
+		script::ScriptState menuScripts;
+		menuScripts.menu = script::Menu{.x = 1, .y = 1, .cursor = 1, .bank = apps::kYesNoBank,
+										 .options = {{0, 0}, {1, 1}, {2, 2}}, .shown = true};
+		auto menuOverlays = menus->overlays(*renderer, menuScripts, {});
+		PT_CHECK(menuOverlays && menuOverlays->size() == 1 && (*menuOverlays)[0].at == (std::array<float, 2>{0, 0}));
+		if (menuOverlays && menuOverlays->size() == 1) {
+			auto menuScene = (*drawing)->at((*game)->state(), 4.0f / 3, {}, *menuOverlays);
+			auto menuDrawn = menuScene ? renderer->render(*menuScene) : std::unexpected(render::Error{menuScene.error().message});
+			const render::Picture menu = apps::scriptMenuPicture(*art, *font, {words(0), words(1), words(2)}, {.cursor = 1});
+			PT_CHECK(menuDrawn && differing(*menuDrawn, menu, {0, 0}) == 0);
+			std::printf("field_menu_test: a script's menu drawn in play, %zu pixels differ\n",
+						menuDrawn ? differing(*menuDrawn, menu, {0, 0}) : 0);
+		}
+		menus->forget();
+	}
 
 	// A black fade at its end hides the whole screen, the menus and the box with it.
 	scripts.fade = script::Fade{.steps = 1, .stepFrames = 1, .elapsed = 2};
@@ -1268,6 +1313,7 @@ void playersRom() {
 int main() {
 	window();
 	yesNo();
+	scriptMenu();
 	fieldMenu();
 	fades();
 	iconFrames();

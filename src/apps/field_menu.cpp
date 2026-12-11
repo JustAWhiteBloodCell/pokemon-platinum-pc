@@ -27,6 +27,26 @@ std::vector<std::uint16_t> charactersOf(const formats::Message &message) {
 	return out;
 }
 
+// A message's letters with each buffer command's buffer in its place, as a menu's option shows them.
+std::vector<std::uint16_t> lettersWithBuffers(const formats::Message &message, const MessageBuffers &buffers) {
+	constexpr std::uint16_t kBufferGroup = 0x01, kBufferEnd = 0xFFFF;
+	std::vector<std::uint16_t> out;
+	for (const formats::Token &t : message.tokens) {
+		if (t.kind == formats::Token::Kind::Character) {
+			out.push_back(t.code);
+		} else if (t.kind == formats::Token::Kind::Command && t.code >> 8 == kBufferGroup && !t.params.empty() &&
+				   t.params[0] < buffers.size()) {
+			for (const std::uint16_t code : buffers[t.params[0]]) {
+				if (code == kBufferEnd) {
+					break;
+				}
+				out.push_back(code);
+			}
+		}
+	}
+	return out;
+}
+
 // The repels' messages in bank 7 (field-menus.md, Repel): used, and refused while one works.
 constexpr std::uint16_t kFieldItemBank = 7, kRepelUsedEntry = 61, kRepelWorksEntry = 62;
 
@@ -1019,6 +1039,28 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	return out;
 }
 
+rom::Result<render::Picture> FieldMenus::scriptMenuOf(const script::Menu &menu, const MessageBuffers &buffers) {
+	auto bank = menuBanks_.find(menu.bank);
+	if (bank == menuBanks_.end()) {
+		auto banks = tree_->archive("msgdata/pl_msg.narc");
+		auto file = banks ? banks->member(menu.bank) : std::unexpected(banks.error());
+		auto read = file ? formats::readBank(*file, font_.glyphs.size()) : std::unexpected(file.error());
+		if (!read) {
+			return std::unexpected(rom::Error{"the menu's bank " + std::to_string(menu.bank) + ": " + read.error().message});
+		}
+		bank = menuBanks_.emplace(menu.bank, std::move(*read)).first;
+	}
+	std::vector<std::vector<std::uint16_t>> texts;
+	for (const script::MenuOption &option : menu.options) {
+		if (option.entry >= bank->second.size()) {
+			return std::unexpected(rom::Error{"the menu's option " + std::to_string(option.entry) + " is past bank " +
+											  std::to_string(menu.bank)});
+		}
+		texts.push_back(lettersWithBuffers(bank->second[option.entry], buffers));
+	}
+	return scriptMenuPicture(menu_, font_, texts, {menu.columns, menu.cursor, menu.list, listTop_});
+}
+
 bool FieldMenus::boardShown(const script::ScriptState &scripts, const MessageBox &box) {
 	return scripts.board.has_value() && box.shown.has_value();
 }
@@ -1393,6 +1435,29 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		}
 		overlays_.push_back({{static_cast<float>(kYesNoAt[0]), static_cast<float>(kYesNoAt[1])}, {64, 48}, yesNo_.get()});
 	}
+	if (scripts.menu && scripts.menu->shown) {
+		const script::Menu &menu = *scripts.menu;
+		listTop_ = menu.list ? listTop(listTop_, menu.cursor) : 0;
+		script::Menu key = menu;
+		key.age = 0;
+		if (!scriptMenuDrawn_ || *scriptMenuDrawn_ != std::tuple(key, listTop_, box.buffers) || !scriptMenu_) {
+			auto picture = scriptMenuOf(menu, box.buffers);
+			if (!picture) {
+				return std::unexpected(picture.error());
+			}
+			scriptMenuExtent_ = picture->extent;
+			scriptMenuAt_ = scriptMenuAt(menu.x, menu.y, menu.fromRight, menu.fromBottom, picture->extent);
+			if (auto kept = keep(renderer, scriptMenu_, *picture); !kept) {
+				return std::unexpected(kept.error());
+			}
+			scriptMenuDrawn_ = std::tuple(key, listTop_, box.buffers);
+		}
+		overlays_.push_back({{static_cast<float>(scriptMenuAt_[0]), static_cast<float>(scriptMenuAt_[1])},
+							 {static_cast<float>(scriptMenuExtent_.width), static_cast<float>(scriptMenuExtent_.height)},
+							 scriptMenu_.get()});
+	} else {
+		listTop_ = 0;
+	}
 	if (open_) {
 		if (!menuDrawn_ || menuDrawn_->entries != open_->entries || menuDrawn_->cursor != open_->cursor || !menuTexture_) {
 			std::vector<std::vector<std::uint16_t>> rows;
@@ -1538,6 +1603,8 @@ void FieldMenus::forget() {
 	cardDrawn_.reset();
 	menuDrawn_.reset();
 	yesNoDrawn_.reset();
+	scriptMenu_.reset();
+	scriptMenuDrawn_.reset();
 	boardDrawn_.reset();
 	leaving_.clear();
 	gone_.clear();

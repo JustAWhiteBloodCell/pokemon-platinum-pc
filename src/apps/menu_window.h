@@ -41,4 +41,25 @@ inline constexpr std::array<std::int32_t, 2> kYesNoAt{192, 96};
 										   const std::vector<std::uint16_t> &yes, const std::vector<std::uint16_t> &no,
 										   std::uint8_t cursor, std::uint32_t columns = 6);
 
+// A script's menu (field-menus.md, Script menus): the choice menu 64-67 or 72 shows, or 68-71's list. The window
+// holds the options in `columns` columns filled down each column first, a row 16 pixels; the cursor stands before the
+// option under it. `texts` are the options' letters. A list shows its rows from `top`, which the cursor moves only to
+// keep itself in view (listTop).
+inline constexpr std::size_t kListRows = 8;  // a list shows at most this many rows and scrolls
+struct ScriptMenuLook {
+	std::uint8_t columns = 1;
+	std::size_t cursor = 0;
+	bool list = false;
+	std::size_t top = 0;
+};
+// A list's top row once the cursor is at `cursor`, from `top` before: the list scrolls only when the cursor leaves
+// its rows.
+[[nodiscard]] std::size_t listTop(std::size_t top, std::size_t cursor);
+[[nodiscard]] render::Picture scriptMenuPicture(const MenuArt &art, const formats::Font &font,
+												const std::vector<std::vector<std::uint16_t>> &texts, ScriptMenuLook look);
+// Where the picture of a script's menu goes on the screen: its window at tile (x, y), or with `fromRight` ending at
+// tile x, with `fromBottom` at tile y (Commands 826 and 827); the frame is a tile outside the window.
+[[nodiscard]] std::array<std::int32_t, 2> scriptMenuAt(std::uint8_t x, std::uint8_t y, bool fromRight, bool fromBottom,
+													   render::Extent picture);
+
 }  // namespace pt::apps

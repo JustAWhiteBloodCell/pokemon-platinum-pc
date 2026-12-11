@@ -430,6 +430,15 @@ private:
 	std::shared_ptr<const render::Texture> mapTexture_, irisTexture_, coverTexture_;
 	std::shared_ptr<const render::Texture> menuTexture_, noticeTexture_;
 	std::optional<std::uint8_t> yesNoDrawn_;
+	// A script's menu (field-menus.md, Script menus): its options' banks as read, the list's top row, and what the
+	// picture shows.
+	rom::Result<render::Picture> scriptMenuOf(const script::Menu &menu, const MessageBuffers &buffers);
+	std::map<std::uint16_t, std::vector<formats::Message>> menuBanks_;
+	std::size_t listTop_ = 0;
+	std::optional<std::tuple<script::Menu, std::size_t, MessageBuffers>> scriptMenuDrawn_;
+	std::shared_ptr<const render::Texture> scriptMenu_;
+	std::array<std::int32_t, 2> scriptMenuAt_{};
+	render::Extent scriptMenuExtent_{};
 	std::optional<std::pair<script::Board, MessageBox>> boardDrawn_;
 	std::shared_ptr<const render::Texture> yesNo_, boardTexture_;
 	std::optional<std::pair<bool, std::uint8_t>> fadeDrawn_;

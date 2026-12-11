@@ -85,4 +85,69 @@ render::Picture yesNoPicture(const MenuArt &art, const formats::Font &font, cons
 	return out;
 }
 
+namespace {
+
+// Where a script's menu puts its letters in the window (field-menus.md, Script menus): the cursor, then the options'
+// texts; a list one row lower and its cursor further in.
+struct MenuPlaces {
+	std::int64_t cursorX, textX, top;
+};
+constexpr MenuPlaces kChoicePlaces{0, 11, 0}, kListPlaces{2, 12, 1};
+constexpr std::uint32_t kMenuRowTiles = 2, kTile = 8;
+// Each column of the window takes the widest option's width plus kColumnRoom pixels, rounded up to whole tiles; the
+// columns' letters stand the widest width plus kColumnGap pixels apart, not on the tiles.
+constexpr std::int64_t kColumnRoom = 12, kColumnGap = 22;
+
+}  // namespace
+
+render::Picture scriptMenuPicture(const MenuArt &art, const formats::Font &font,
+								  const std::vector<std::vector<std::uint16_t>> &texts, ScriptMenuLook look) {
+	const MenuPlaces places = look.list ? kListPlaces : kChoicePlaces;
+	const std::size_t columns = std::max<std::size_t>(look.columns, 1);
+	const std::size_t perColumn = look.list ? std::min(texts.size(), kListRows) : (texts.size() + columns - 1) / columns;
+	std::int64_t widest = 0;
+	for (const auto &t : texts) {
+		widest = std::max(widest, lettersWidth(font, t));
+	}
+	const std::int64_t pitch = widest + kColumnGap;
+	const auto across = static_cast<std::uint32_t>((widest + kColumnRoom + kTile - 1) / kTile) * static_cast<std::uint32_t>(columns);
+	const auto rows = static_cast<std::uint32_t>(std::max<std::size_t>(perColumn, 1)) * kMenuRowTiles;
+	render::Picture out = menuWindow(art, across, rows);
+	// The letters are drawn in the window alone: a column's that runs past its right edge is cut there.
+	render::Picture inside{{across * kTile, rows * kTile}, std::vector<std::uint8_t>(std::size_t{across} * rows * kTile * kTile * 4, 0)};
+	const std::size_t first = look.list ? look.top : 0;
+	for (std::size_t i = first; i < texts.size() && i < first + perColumn * columns; ++i) {
+		const std::size_t slot = i - first;
+		const std::int64_t x = static_cast<std::int64_t>(slot / perColumn) * pitch;
+		const std::int64_t y = places.top + static_cast<std::int64_t>(slot % perColumn * kMenuRowTiles * kTile);
+		letters(inside, font, art, texts[i], x + places.textX, y);
+		if (i == look.cursor) {
+			letters(inside, font, art, std::array{kMenuCursor}, x + places.cursorX, y);
+		}
+	}
+	pasteOpaque(out, inside, kTile, kTile);
+	return out;
+}
+
+std::size_t listTop(std::size_t top, std::size_t cursor) {
+	if (cursor < top) {
+		return cursor;
+	}
+	return cursor >= top + kListRows ? cursor + 1 - kListRows : top;
+}
+
+std::array<std::int32_t, 2> scriptMenuAt(std::uint8_t x, std::uint8_t y, bool fromRight, bool fromBottom,
+										 render::Extent picture) {
+	const auto windowWidth = static_cast<std::int32_t>(picture.width) - 2 * static_cast<std::int32_t>(kTile);
+	const auto windowHeight = static_cast<std::int32_t>(picture.height) - 2 * static_cast<std::int32_t>(kTile);
+	std::int32_t left = static_cast<std::int32_t>(kTile) * x, top = static_cast<std::int32_t>(kTile) * y;
+	if (fromRight) {
+		left -= windowWidth;
+	}
+	if (fromBottom) {
+		top -= windowHeight;
+	}
+	return {left - static_cast<std::int32_t>(kTile), top - static_cast<std::int32_t>(kTile)};
+}
+
 }  // namespace pt::apps
