@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <tuple>
 
 #include "apps/phrase_screen.h"
 #include "rom_fixture.h"
@@ -82,15 +83,24 @@ void playersRom() {
 	constexpr std::uint32_t arrowX = 6, arrowY = 24, plateEdgeX = 20, plateEdgeY = 47;
 	PT_CHECK(at(onConfirm, arrowX, arrowY) != at(top, arrowX, arrowY));
 	PT_CHECK(at(onConfirm, plateEdgeX, plateEdgeY) != at(top, plateEdgeX, plateEdgeY));
+	// Choosing a group the list is lit and moved up, so the groups' CANCEL row shows where the message's frame is not.
+	apps::PhraseView choosing = view;
+	choosing.cursor = apps::PhraseCursor::Group;
+	const render::Picture onGroups = apps::phraseTop(*art, choosing);
+	constexpr std::uint32_t cancelRowX = 128, cancelRowY = 150;
+	PT_CHECK(at(onGroups, cancelRowX, cancelRowY) != at(top, cancelRowX, cancelRowY));
 	// The bottom screen's GROUP MODE label is drawn over its button.
 	PT_CHECK(!plain(bottom, 50, 40, 35, 26));
 	if (const char *folder = std::getenv("PT_PHRASE_PICTURES")) {
 		write(folder, "open.top", top);
 		write(folder, "open.bottom", bottom);
-		for (const auto &[name, cursor] : {std::pair{"confirm", apps::PhraseCursor::Confirm},
-										   std::pair{"cancel", apps::PhraseCursor::Cancel}}) {
+		for (const auto &[name, cursor, group] : {std::tuple{"confirm", apps::PhraseCursor::Confirm, 0u},
+												  std::tuple{"cancel", apps::PhraseCursor::Cancel, 0u},
+												  std::tuple{"groups", apps::PhraseCursor::Group, 0u},
+												  std::tuple{"group-status", apps::PhraseCursor::Group, 4u}}) {
 			apps::PhraseView moved = view;
 			moved.cursor = cursor;
+			moved.group = group;
 			write(folder, (std::string(name) + ".top").c_str(), apps::phraseTop(*art, moved));
 			write(folder, (std::string(name) + ".bottom").c_str(), bottom);
 		}

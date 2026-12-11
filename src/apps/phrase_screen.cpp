@@ -22,6 +22,10 @@ constexpr std::array<std::array<std::int32_t, 2>, 2> kArrowAt{{{6, 24}, {250, 24
 // The cursor on a plate: cell 2 centred on CONFIRM or CANCEL, under the layers of priority below 3.
 constexpr std::size_t kPlateCursor = 2;
 constexpr std::array<std::array<std::int32_t, 2>, 2> kPlateCursorAt{{{64, 56}, {192, 56}}};
+// Choosing a group: cell 1 frames the slot over everything, and cell 3 frames the group under the phrase's layer,
+// centred at kGroupCursorAt, a column and a row of the grid apart.
+constexpr std::size_t kSlotFrame = 1, kGroupCursor = 3;
+constexpr std::array<std::int32_t, 2> kSlotFrameAt{74, 16}, kGroupCursorAt{48, 54};
 // The message banks: the groups' names, the plates' words and the screen's lines.
 constexpr std::uint16_t kGroupBank = 436, kLineBank = 437, kPlateBank = 438, kSentenceBank = 449;
 // The word banks in the ids' order, and how many ids each takes (field-menus.md, The phrase screen).
@@ -54,7 +58,11 @@ struct Window {
 };
 // The groups' windows: 3 columns 80 pixels apart, 4 rows 24 apart, on the list's layer.
 // BG1 stands 4 pixels right of and 2 above its screen's place (read off the game's screen).
-constexpr std::int64_t kListRight = 4, kListUp = 2;
+// Choosing a group it stands 26 up, not darkened, so the groups' CANCEL row (tile rows 21 and 22) shows.
+constexpr std::int64_t kListRight = 4, kListUp = 2, kGroupsUp = 26;
+constexpr Window kGroupsCancel{8, 168, 232, 16, 11, 15, 1, 2};
+// Its text stands 4 pixels right of the window's centre.
+constexpr std::int64_t kGroupsCancelTextY = 0, kGroupsCancelTextRight = 4;
 constexpr Window kGroupWindow{8, 72, 72, 16, 11, 15, 1, 2};
 constexpr std::int64_t kGroupColumnStep = 80, kGroupRowStep = 24, kGroupColumns = 3;
 // A locked group's ??? (field-menus.md, The phrase screen).
@@ -402,8 +410,15 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 		writeWindow(list, art, w, art.groups[open ? g : kLocked], -1, kGroupTextY, open ? w.ink : kLockedInk,
 					open ? w.shadow : kLockedShadow);
 	}
-	list = shifted(list, kListRight, kListUp);
-	darken(list, kWindowBottom, kDarken);
+	const std::int64_t cancelWidth = lettersWidth(art.font, characters(art.plates[kCancel]));
+	const std::int64_t cancelLeft = (kGroupsCancel.w - cancelWidth) / 2 + kGroupsCancelTextRight;
+	writeWindow(list, art, kGroupsCancel, art.plates[kCancel], cancelLeft, kGroupsCancelTextY, kGroupsCancel.ink,
+				kGroupsCancel.shadow);
+	const bool choosing = view.cursor == PhraseCursor::Group;
+	list = shifted(list, kListRight, choosing ? kGroupsUp : kListUp);
+	if (!choosing) {
+		darken(list, kWindowBottom, kDarken);
+	}
 	inside(list, kWindowRight, kWindowBottom);
 	drawLayer(frame, art.frame, art.frameTiles, art.colors);
 	drawBoxFrame(frame, art.box);
@@ -413,12 +428,22 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	writeWindow(frame, art, kPhraseWindow, none, 0, 0, kPhraseWindow.ink, kPhraseWindow.shadow);
 	writeSentence(frame, art, view, art.colors);
 	place(out, backdrop);
-	if (view.cursor != PhraseCursor::Slot) {
+	if (view.cursor == PhraseCursor::Confirm || view.cursor == PhraseCursor::Cancel) {
 		const auto &at = kPlateCursorAt[view.cursor == PhraseCursor::Confirm ? 0 : 1];
 		drawCellAt(out, art.cells, kPlateCursor, art.spriteTiles, art.spriteColors, at[0], at[1]);
 	}
 	place(out, list);
+	if (choosing && view.group < kPhraseGroups) {
+		const auto column = static_cast<std::int32_t>(view.group % kGroupColumns);
+		const auto row = static_cast<std::int32_t>(view.group / kGroupColumns);
+		drawCellAt(out, art.cells, kGroupCursor, art.spriteTiles, art.spriteColors,
+				   kGroupCursorAt[0] + static_cast<std::int32_t>(kGroupColumnStep) * column,
+				   kGroupCursorAt[1] + static_cast<std::int32_t>(kGroupRowStep) * row);
+	}
 	place(out, frame);
+	if (choosing) {
+		drawCellAt(out, art.cells, kSlotFrame, art.spriteTiles, art.spriteColors, kSlotFrameAt[0], kSlotFrameAt[1]);
+	}
 	if (view.cursor == PhraseCursor::Slot) {
 		drawCellAt(out, art.cells, kLeftArrow, art.spriteTiles, art.spriteColors, kArrowAt[0][0], kArrowAt[0][1]);
 		drawCellAt(out, art.cells, kRightArrow, art.spriteTiles, art.spriteColors, kArrowAt[1][0], kArrowAt[1][1]);

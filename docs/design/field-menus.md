@@ -129,11 +129,16 @@ More of the "open" case, read the same way:
 
 - With the cursor on CONFIRM or CANCEL the arrows go, and cell 2 shows centred on the plate, (64, 56) or (192, 56), at
   priority 3, under the list's and frame's layers. Choosing a group (A) shows cell 1 around the slot and cell 3 on
-  the groups' grid, with the list scrolled; that is drawn with the lists (O162).
+  the groups' grid. In that state the list layer stands 26 pixels up (4 right still) and is not darkened (BLDCNT
+  0x0082, BLDY 0), so its CANCEL row (bank 438, a 232 x 16 window at layer (8, 168), the text 4 pixels right of
+  centre) shows above the message. Cell 1 is centred at (74, 16), over every layer; cell 3 at (48, 54) for the first
+  group, 80 right a column and 24 down a row, at priority 1. The scroll registers cannot be read back; the offsets
+  are fitted by matching the game's own layer memory, drawn in Python, to its screen. The cursor on the groups'
+  CANCEL is not drawn yet.
 
-`phraseTop` and `phraseBottom` draw all of that. Beside the game's "open", "confirm" and "cancel" cases,
+`phraseTop` and `phraseBottom` draw all of that. Beside the game's "open", "confirm", "cancel", "groups" and "group-status" cases,
 `tools/harness/menu_phrase.py` finds every pixel of both screens equal at 5 bits (`confirmed`). Not done (O162):
-the groups' and lists' cursors,
+the lists,
 the words' lists, input, fades and sounds, and reading the save's phrase. Play still closes 782 at once, a quit.
 
 `tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in ten cases (the screen as it opens; the cursor
