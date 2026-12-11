@@ -1079,9 +1079,9 @@ void mirrorMove() {
 	auto second = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(second && !second->actions.empty() && second->actions.front().battler == 0 &&
 	         second->actions.front().move == 45);
-	BattleState single = s;
-	single.count = 2;
-	PT_CHECK(!step(single, {.player = {Choice{0, 1}}}, d));
+	BattleState arrived = s;
+	arrived.arrived[0] = 1;
+	PT_CHECK(!step(arrived, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 }
 
 // Stockpile, Spit Up and Swallow (battle.md): three counts with their stages, a fourth fails; Swallow at a count of

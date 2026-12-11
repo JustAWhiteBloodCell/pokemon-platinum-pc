@@ -1797,12 +1797,12 @@ Result<void> playAssist(Context &c) {
 
 // Mirror Move (battle.md, Mirror Move): the last move with the mirror flag aimed at the user. With none, or one
 // whose effect is on Encore's list, it fails with a pass; else the move is played as if chosen, a foe drawn as
-// Metronome's is. A single battle, and a battler that came in during the battle, where the game's draws for a
-// move used at it before are not measured, are refused.
+// Metronome's is. A battler that came in during the battle, where the game's draws for a move used at it before
+// are not measured, is refused.
 Result<void> playMirrorMove(Context &c) {
 	BattleState &s = c.state;
-	if (s.count != kDoubleCount || s.arrived[c.who] != 0) {
-		return fail("battle: Mirror Move in a single battle, or by a battler that came in, is not measured");
+	if (s.arrived[c.who] != 0) {
+		return fail("battle: Mirror Move by a battler that came in during the battle is not measured");
 	}
 	const std::uint16_t called = s.mirrored[c.who];
 	const bool barred = called == 0 || called >= c.data.moves.size() ||

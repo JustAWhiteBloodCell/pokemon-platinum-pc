@@ -569,6 +569,20 @@ CASES.update({
 	                          {**LONG, **player_move(SEISMIC_TOSS, 20), (1, TYPES): GHOST_TYPES}) for k in range(6)},
 })
 
+# Mirror Move (119, effect 9: the last move with the mirror flag aimed at the user) in a single battle: for the
+# player against the wild Starly, for the wild Starly beside Tackle, and for the player against the trainer's
+# Pokemon with Scratch, Leer, Tackle and Growl. Eight turns, 200 HP each.
+MIRROR_MOVE = 119
+CASES.update({
+	**{f"mirror-player{k}": Case(WILD, (0x2C000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                             {**LONG, **player_move(MIRROR_MOVE, 20)}) for k in range(6)},
+	**{f"mirror-wild{k}": Case(WILD, (0x2D000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                           {**LONG, (1, 0x0C): u16(33) + u16(MIRROR_MOVE), (1, 0x2C): bytes([35, 20])})
+	   for k in range(6)},
+	**{f"mirror-trainer{k}": Case(TRAINER, (0x2E000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                              {**FOUR, **LONG, **player_move(MIRROR_MOVE, 20)}) for k in range(4)},
+})
+
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236

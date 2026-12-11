@@ -1638,12 +1638,13 @@ Ralts's own, and for Ralts beside Magnemite's own, six turns at 999 HP. 108 of 1
 picks. With the user's own moves listed instead of the partner's, 56 of them are the same; without the drawn
 foe, 61; with the pick % (count + 1), 66.
 
+Assist plays in double battles only, so it is not counted among the moves the engine plays: a single
+battle's party, with members in reserve, is not in the battle state yet.
+
 **Not measured:** a partner with a move on Metronome's list, or with none to pick (the failure); a partner
 whose moves Mimic changed, where the engine reads the changed ones; the guess that 0x02256044 and 0x02256078
 bar more moves (Gravity's and Heal Block's); a side with a member in reserve, a single battle and a multi
 battle (refused).
-
-## Mirror Move
 
 ## Mirror Move
 
@@ -1667,10 +1668,13 @@ The AI has terms only under flag 2 (not played).
 beside Tackle for player battler 0 against Tackle and Growl or Leer, and against them at accuracy stage 0, so
 they often miss; for Magnemite beside Ralts's Tackle and Growl; and for player battler 0 against Magnemite's
 Mimic. 256 of 256 turns the same. With only a move that hit kept, 102 of the 128 turns at accuracy stage 0 are
-the same; without the flag test, 127; without the drawn foe, 83 of the other 128.
+the same; without the flag test, 127; without the drawn foe, 83 of the other 128. In a single battle,
+`battle_turns.py`'s mirror cases: Mirror Move for the player against the wild Starly and against the trainer's
+Pokémon with Scratch, Leer, Tackle and Growl, and for the wild Starly beside Tackle, eight turns at 200 HP:
+120 of 120 turns the same, and 14 of 29 when it always fails. A single battle has no foe to draw.
 
 **Not measured:** the second table's draws (refused: a battler that came in); a move on Encore's list kept;
-Mirror Move in a single battle (refused); flag 2's terms.
+flag 2's terms.
 
 ## Leech Seed
 
