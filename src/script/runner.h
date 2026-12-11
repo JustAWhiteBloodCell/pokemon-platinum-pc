@@ -226,6 +226,9 @@ struct Input {
 	// Each party member's held item (section A + 0x02), in party order, asked by 797; none where no party is given, and
 	// 797 then fails.
 	std::optional<std::vector<std::uint16_t>> partyHeldItems = {};
+	// The talked-to person's event word 6 (formats::Person::kind; the game's object record + 0x18), asked by 524; none
+	// where no one was talked to, and 524 then fails.
+	std::optional<std::uint16_t> talkerKind = {};
 };
 
 // What a command leaves its script to do next.

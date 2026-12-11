@@ -136,3 +136,4 @@
 | O155 | Command 283 (game-scripts.md, Command 283): play does not write `ScriptState::returnPoint` to save section 6 + 0x3C, nor clear it; what reads that record is not looked at | A return point 283 sets is lost in play |
 | O156 | Command 285 (game-scripts.md, Command 285): play draws no floor box for `ScriptState::floorBox`, and no command is known to close it | A lift shows no floor box in play |
 | O157 | Command 797 (game-scripts.md, Command 797): play does not serve `ScriptState::orbsBack` (clear each held Griseous Orb, set the forms of Rotom, Giratina and Shaymin to 0), nor give the party's held items in `Input::partyHeldItems` | 797 stops in play, and its orbs would stay held |
+| O158 | Command 524 (game-scripts.md, Command 524): play does not give the talked-to person's event word 6 in `Input::talkerKind`; that the game's object record + 0x18 is that word is `likely`, seen only for a word of 0 | 524 stops in play |

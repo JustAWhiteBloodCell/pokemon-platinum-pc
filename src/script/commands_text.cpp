@@ -107,6 +107,18 @@ Commands::Meaning show(Command command, bool list) {
 	};
 }
 
+// 524 (game-scripts.md, Command 524): no operands; shows the message of the script's bank that the talked-to person's
+// event word 6 names, as 44 does.
+Result<Flow> onShowTalkerMessage(Machine &m) {
+	if (!m.input().talkerKind) {
+		return fail("524 asks for the talked-to person, and no one was talked to here");
+	}
+	m.state().message = Message{m.context().messages, *m.input().talkerKind};
+	m.state().windowOpen = true;
+	m.context().until = Until::MessageOut;
+	return Flow::Yield;
+}
+
 // 72 (game-scripts.md, Command 72): a byte, the columns; shows the choice menu as 67 does, its options in that many
 // columns. 0 columns draw no menu in the game, and are refused.
 Result<Flow> onShowMenuInColumns(Machine &m) {
@@ -718,6 +730,7 @@ void addTextCommands(Commands &c) {
 		c.set(kind->redraw, [kind](Machine &m) { return redrawBox(m, *kind); });
 	}
 	c.set(Command::ShowMessage, onShowMessage);
+	c.set(Command::ShowTalkerMessage, onShowTalkerMessage);
 	c.set(Command::ShowMessageAtOnce, onShowMessageAtOnce);
 	c.set(Command::FloorBox, onFloorBox);
 	c.set(Command::ShowMessageBy, onShowMessageBy);
