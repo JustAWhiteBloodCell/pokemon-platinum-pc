@@ -419,6 +419,12 @@ add_test(NAME cut_in COMMAND cut_in_test)
 add_executable(field_effect_test tests/field_effect_test.cpp)
 target_link_libraries(field_effect_test PRIVATE pt_play_core)
 add_test(NAME field_effect COMMAND field_effect_test)
+# Command 782's phrase screen (docs/design/field-menus.md, The phrase screen).
+add_library(pt_phrase_screen STATIC src/apps/phrase_screen.cpp)
+target_link_libraries(pt_phrase_screen PUBLIC pt_menu_draw)
+add_executable(phrase_screen_test tests/phrase_screen_test.cpp)
+target_link_libraries(phrase_screen_test PRIVATE pt_phrase_screen)
+add_test(NAME phrase_screen COMMAND phrase_screen_test)
 # Command 800's swirl (docs/design/field-menus.md, The swirl).
 add_library(pt_swirl_screen STATIC src/apps/swirl_screen.cpp)
 target_link_libraries(pt_swirl_screen PUBLIC pt_field_menu pt_play_core)

@@ -85,6 +85,22 @@ its edge hard and the vortex look small. In play, `pt_play` draws it on the top 
 plays the sound, while the runner holds the script; `play_test` checks the script goes on 266 frames after 800. Not
 checked in a window against the game beside it.
 
+## The phrase screen
+
+Command 782 ([game-scripts.md](../re/game-scripts.md), Command 782) opens a screen to edit a phrase of two words, on
+both screens; 165's interview opens the same screen. `apps::readPhraseArt` reads its layers from
+`graphic/pmsi.narc`, and `phraseTop` and `phraseBottom` draw them as the screen opens. On the top screen: member 4's
+screen with tiles 5 is the backdrop (BG3), 2 with 3 the word list (BG1, 512 x 256) and 0 with 1 the frame (BG0), all
+in palette 6. On the bottom screen: 11 with tiles 20, in palette 21. The explainer named the members and layers
+(`likely`; it read the list as 256 x 512, the file says 512 x 256).
+
+Beside the game's screens 60 frames after 782, the layers stand where the game's do: the backdrop, the phrase's box,
+the CONFIRM and CANCEL plates, the twelve group plates, the message box and the bottom screen's stripes. Not drawn
+yet (O162): the text; the group plates' darkening while the phrase has the cursor; the phrase box's colours, green
+where the game's are teal (the window frame's palette, loaded over the screen's, by the explainer's reading); the
+cursor and the bottom screen's GROUP MODE and ABC MODE buttons, which are sprites; the words' lists; input, fades
+and sounds. Play still closes 782 at once, a quit.
+
 ### The screens left, by how a story meets them
 
 Which of the screens play does not draw yet (O153) a story playthrough must pass. From a walk of the ROM's script and
