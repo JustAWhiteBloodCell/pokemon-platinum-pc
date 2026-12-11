@@ -309,6 +309,72 @@ Result<std::uint16_t> hourAnswer(Machine &m) {
 	return std::uint16_t{*m.input().hour};
 }
 
+// 756 (game-scripts.md, Command 756): four variables. All four start as kNoPick; the first gets a pick of eight
+// from kFirstPicks, the next two picks of nine that differ from the earlier ones (the ninth is none), and the last a
+// pick of six from kSecondPicks (the sixth is none); each pick draws the field generator until it is done, at most
+// kPickTries times. Goes on at once.
+Result<Flow> onDrawPicks(Machine &m) {
+	constexpr std::array<std::uint16_t, 9> kFirstPicks{0x7E, 0x7F, 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x01};
+	constexpr std::array<std::uint16_t, 5> kSecondPicks{0x8D, 0x8E, 0x8F, 0x90, 0x91};
+	constexpr std::uint16_t kNoPick = 0xFFF, kFirstOfEight = 7;
+	constexpr int kPickTries = 8;
+	std::array<std::uint16_t, 4> out{};
+	for (std::uint16_t &o : out) {
+		auto id = m.u16();
+		if (!id) {
+			return std::unexpected(id.error());
+		}
+		o = *id;
+		if (auto set = setVariable(m.state(), o, kNoPick); !set) {
+			return std::unexpected(set.error());
+		}
+	}
+	// A pick of `count`, where count - 1 is none, avoiding `avoid`; none after kPickTries draws.
+	const auto pick = [&m](std::uint16_t count, std::initializer_list<std::uint16_t> avoid) -> Result<std::uint16_t> {
+		const std::uint16_t none = count - 1;
+		for (int i = 0; i < kPickTries; ++i) {
+			auto drawn = fieldDraw(m, "756");
+			if (!drawn) {
+				return std::unexpected(drawn.error());
+			}
+			const auto d = static_cast<std::uint16_t>(*drawn % count);
+			if (d == none || std::ranges::find(avoid, d) == avoid.end()) {
+				return d;
+			}
+		}
+		return none;
+	};
+	auto first = fieldDraw(m, "756");
+	if (!first) {
+		return std::unexpected(first.error());
+	}
+	const auto a = static_cast<std::uint16_t>(*first & kFirstOfEight);
+	auto b = pick(kFirstPicks.size(), {a});
+	if (!b) {
+		return std::unexpected(b.error());
+	}
+	auto c = pick(kFirstPicks.size(), {a, *b});
+	if (!c) {
+		return std::unexpected(c.error());
+	}
+	auto d = pick(kSecondPicks.size() + 1, {});
+	if (!d) {
+		return std::unexpected(d.error());
+	}
+	const std::array<std::optional<std::uint16_t>, 4> got{
+		kFirstPicks[a], *b < kFirstPicks.size() - 1 ? std::optional{kFirstPicks[*b]} : std::nullopt,
+		*c < kFirstPicks.size() - 1 ? std::optional{kFirstPicks[*c]} : std::nullopt,
+		*d < kSecondPicks.size() ? std::optional{kSecondPicks[*d]} : std::nullopt};
+	for (std::size_t i = 0; i < out.size(); ++i) {
+		if (got[i]) {
+			if (auto set = setVariable(m.state(), out[i], *got[i]); !set) {
+				return std::unexpected(set.error());
+			}
+		}
+	}
+	return Flow::Continue;
+}
+
 // 758 (game-scripts.md, Command 758): values A and B, then a variable; with no Nintendo Wi-Fi Connection settings
 // saved, which play never has, the variable gets 0, no app opens, and the script goes on at the next step (O173).
 Result<Flow> onWifiApp(Machine &m) {
@@ -496,6 +562,7 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::Hour, given(Command::Hour, hourAnswer));
 	c.set(Command::ClockPassed, given(Command::ClockPassed, clockPassedAnswer));
 	c.set(Command::WifiApp, onWifiApp);
+	c.set(Command::DrawPicks, onDrawPicks);
 	c.set(Command::CheckHeaps, onCheckHeaps);
 	c.set(Command::ReadCompanion, readFlag(kCompanionFlag));
 	c.set(Command::SetCompanion, raiseFlag(kCompanionFlag));

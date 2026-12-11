@@ -4486,6 +4486,27 @@ void bagTests() {
 			given.fieldSeed = seed;
 			PT_CHECK(script::start(e, one(bad), {0, 0, 0}) && !script::step(e, commands, one(bad), given));
 		}
+		// 756 draws four picks from the field generator, at once (tools/harness/script_draw_picks.py: these seeds'
+		// answers and end states are the game's).
+		using Picks = std::array<std::uint16_t, 4>;
+		const std::array<std::tuple<std::uint32_t, Picks, std::uint32_t>, 3> drawn{
+			{{0xE7282C2Fu, {0x81, 0x7F, 0x83, 0xFFF}, 0x34611E03u},
+			 {0x83C8DCEFu, {0x7F, 0xFFF, 0x7E, 0x91}, 0xF73C1AC3u},
+			 {0xCE50585Fu, {0x82, 0x7E, 0x7F, 0x90}, 0x2517DD33u}}};
+		for (const auto &[seed, want, end] : drawn) {
+			Builder b(1);
+			b.entry(0);
+			b.op(drawPicks).u16(0x8004).u16(0x8005).u16(0x8006).u16(0x8007).op(cmd::end);
+			const Blob file756 = b.done();
+			script::ScriptState e;
+			script::Input given;
+			given.fieldSeed = seed;
+			PT_CHECK(script::start(e, one(file756), {0, 0, 0}) && script::step(e, commands, one(file756), given));
+			PT_CHECK(e.contexts.empty() && e.fieldSeed == end);
+			for (std::uint16_t i = 0; i < 4; ++i) {
+				PT_CHECK(script::variable(e, static_cast<std::uint16_t>(0x8004 + i)) == want[i]);
+			}
+		}
 		// 758 with no Wi-Fi settings gives 0 and goes on at the next step (tools/harness/script_wifi_app.py).
 		{
 			Builder b(1);
