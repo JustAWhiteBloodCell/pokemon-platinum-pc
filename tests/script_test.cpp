@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, percentRoll = 658, playerPlace = 791, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -577,6 +577,31 @@ void flow() {
 		const Blob pmf = pm.done();
 		script::ScriptState full;
 		PT_CHECK(script::start(full, one(pmf), {0, 0, 0}) && !script::step(full, commands, one(pmf), {}));
+	}
+	// 791 writes the player's tile x, height in whole tiles (halved toward zero) and tile z, in the same frame; with no
+	// field given it is refused (tools/harness/script_player_place.py).
+	{
+		Builder pp(1);
+		pp.entry(0);
+		pp.op(playerPlace).u16(0x8004).u16(0x8005).u16(0x8006).op(cmd::end);
+		const Blob ppf = pp.done();
+		const auto placed = [&](std::int32_t height) -> std::optional<std::array<std::uint16_t, 3>> {
+			script::ScriptState ps;
+			script::Input in;
+			in.playerAt = std::array<std::uint16_t, 2>{300, 502};
+			in.playerGridHeight = height;
+			if (!script::start(ps, one(ppf), {0, 0, 0}) || !script::step(ps, commands, one(ppf), in) ||
+				!ps.contexts.empty()) {
+				return std::nullopt;
+			}
+			return std::array<std::uint16_t, 3>{*script::variable(ps, 0x8004), *script::variable(ps, 0x8005),
+												*script::variable(ps, 0x8006)};
+		};
+		using Place = std::array<std::uint16_t, 3>;
+		PT_CHECK((placed(7) == Place{300, 3, 502}) && (placed(8) == Place{300, 4, 502}));
+		PT_CHECK((placed(-3) == Place{300, 0xFFFF, 502}) && (placed(0) == Place{300, 0, 502}));
+		script::ScriptState none;
+		PT_CHECK(!runAll(none, ppf));
 	}
 	// 693 asks the field to keep a zone and a tile (values) as its escape point, in the same frame
 	// (tools/harness/script_escape_point.py).
@@ -2825,6 +2850,8 @@ void playersRom() {
 			every.unownSeen = 0;
 			every.hallSpecies = 0;
 			every.transferFull = false;
+			every.playerAt = std::array<std::uint16_t, 2>{0, 0};
+			every.playerGridHeight = 0;
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				if (s.menu && s.menu->shown && !s.menu->options.empty()) {

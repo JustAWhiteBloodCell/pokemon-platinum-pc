@@ -325,6 +325,32 @@ Result<Flow> onPlayerTile(Machine &m) {
 	return Flow::Continue;
 }
 
+// 791 (game-scripts.md, Command 791): three variables get the player's tile x, height in whole tiles (the grid height
+// halved toward zero, as a u16) and tile z.
+Result<Flow> onPlayerPlace(Machine &m) {
+	constexpr std::int32_t kHalvesATile = 2;
+	std::array<std::uint16_t, 3> out{};
+	for (std::uint16_t &o : out) {
+		auto id = m.u16();
+		if (!id) {
+			return std::unexpected(id.error());
+		}
+		o = *id;
+	}
+	if (!m.input().playerAt || !m.input().playerGridHeight) {
+		return fail("791 asks for the player's tile and height, and no field is given here");
+	}
+	const auto [x, z] = *m.input().playerAt;
+	const auto height = static_cast<std::uint16_t>(*m.input().playerGridHeight / kHalvesATile);
+	auto set = setVariable(m.state(), out[0], x)
+				   .and_then([&] { return setVariable(m.state(), out[1], height); })
+				   .and_then([&] { return setVariable(m.state(), out[2], z); });
+	if (!set) {
+		return fail(std::format("791: {}", set.error().message));
+	}
+	return Flow::Continue;
+}
+
 // The field makes the change: it knows who was talked to.
 Result<Flow> onSettleTalker(Machine &m) {
 	m.state().settleTalker = true;
@@ -407,6 +433,7 @@ void addPeopleCommands(Commands &c) {
 	c.set(Command::ClearPersonBit, showPerson(Command::ClearPersonBit, true));
 	c.set(Command::SetPersonBit, showPerson(Command::SetPersonBit, false));
 	c.set(Command::SetEscapePoint, onSetEscapePoint);
+	c.set(Command::PlayerPlace, onPlayerPlace);
 	c.set(Command::ShowPeople, showBit(Command::ShowPeople));
 	c.set(Command::UnshowPeople, showBit(Command::UnshowPeople));
 	c.set(Command::UnshowLifted, showBit(Command::UnshowLifted));

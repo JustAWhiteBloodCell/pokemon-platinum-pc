@@ -209,6 +209,9 @@ struct Input {
 	// Whether all 6 entries of save section 32 hold a Pokémon (game-scripts.md, Command 596; the Pal Park transfer, by
 	// the explainer's guess), asked by 596; none where no save gives it, and 596 then fails.
 	std::optional<bool> transferFull = {};
+	// The player's grid height, as their record keeps it (+ 0x68, in half tiles), asked by 791 with `playerAt`; none
+	// where no field is, and 791 then fails.
+	std::optional<std::int32_t> playerGridHeight = {};
 };
 
 // What a command leaves its script to do next.
