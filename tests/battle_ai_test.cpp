@@ -79,6 +79,25 @@ void choices() {
 			}
 		}
 		PT_CHECK(picked[0] == 0 && picked[1] > 0);
+		// Flag 2 alone: -3 at a player in for 3 turns or fewer, so always Tackle; past 3 turns, two draws for
+		// +2 each, so Roar at times (battle-moves.md, Roar and Whirlwind).
+		std::array<int, 2> settled{};
+		for (std::uint32_t turns : {3u, 4u}) {
+			for (std::uint32_t seed = 0; seed < 32; ++seed) {
+				BattleState s = wild(seed * 0x9E3779B9u);
+				s.kind = Kind::Trainer;
+				s.aiFlags = 1u << 2;
+				s.playerReserves = 1;
+				s.turns = turns;
+				s.battlers[1].moves = {kRoarMove, 33, 0, 0};
+				s.battlers[1].pp = {20, 30, 0, 0};
+				auto got = chooseEnemy(s, roaring);
+				PT_CHECK(got.has_value());
+				if (got && *got == 0)
+					settled[turns - 3] += 1;
+			}
+		}
+		PT_CHECK(settled[0] == 0 && settled[1] > 0);
 	}
 	// Flag 0 against a species of two abilities: two guesses for Tackle, three for Growl, one for Growl at the lowest
 	// Attack stage, then the tie-break (battle.md, The AI's ability guess).

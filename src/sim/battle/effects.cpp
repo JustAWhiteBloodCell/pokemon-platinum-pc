@@ -581,6 +581,9 @@ void swapIn(BattleState &state, std::uint8_t side, std::size_t index) {
 	in.moveEffects = 0;
 	in.counters = 0;
 	let(state, side);
+	// It came in during the turn: it counts from the next, as one sent in after a faint (battle-moves.md,
+	// Roar and Whirlwind).
+	state.arrived[side] = state.turns + 1;
 	state.trapper[side] = kNoBattler;
 	b.out = place;
 	// The player's last move at the foe: 0 after a new foe, and not known after the player's own switch.

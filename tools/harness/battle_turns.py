@@ -648,6 +648,15 @@ CASES.update({
 	                                      ("stages", {(1, 0x19): bytes([8]), (1, 0x1A): bytes([4])}),
 	                                      ("confused", {(1, 0x70): (7 | FOCUSED).to_bytes(4, "little")})))
 	   for k in range(4)},
+	# Flag 2's term for Roar beside Tackle, by how long the player's battler has been in, at 200 HP against
+	# the trainer's at 200, with two more members; and with the player's Attack at +3.
+	**{f"roar-flag2{name}{flags:x}-{k}": Case(
+		TRAINER, (0x3E000000 + 0x4D5E6F7 * k + flags * 0x10000 + i) & 0xFFFFFFFF, None, 8,
+		{(1, 0x0C): u16(ROAR), (1, 0x0E): u16(33), (1, 0x2C): bytes([20]), (1, 0x2D): bytes([35]),
+		 (1, HP): u16(200), (1, MAX_HP): u16(200), **extra},
+		player_hp=(200, 200), mine=((387, (33,)), (390, (33,))), flags=flags)
+	   for i, (name, extra) in enumerate((("", {}), ("-raised", {(0, 0x19): bytes([9])})))
+	   for flags in (0x04, 0x07) for k in range(4)},
 	# The player's Baton Pass in its slot 0 to its second member, a Chimchar with Tackle, against the
 	# trainer's lead at 200 HP: plain, with Attack +2 and Defence -2, and confused for 7 turns with Focus
 	# Energy.

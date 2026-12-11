@@ -37,6 +37,8 @@ struct Lasting {
 	// Double battles: the AI).
 	const Battler *fallenPartner = nullptr;
 	bool settled = false;  // self came in before this turn: Fake Out fails (battle-moves.md, Fake Out)
+	// The turns since the target came in: flag 2's Roar reads it (battle-moves.md, Roar and Whirlwind).
+	std::uint32_t targetTurnsIn = 0;
 	// The Sports' marks some battler carries: Electric or Fire estimates are halved (battle-moves.md, Mud
 	// Sport; Water Sport).
 	std::uint32_t sports = 0;

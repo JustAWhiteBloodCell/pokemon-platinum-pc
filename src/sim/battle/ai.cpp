@@ -343,6 +343,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .targetSpeed = state.compared[target], .partnerSpeed = state.compared[self ^ 2u],
 	        .fallenPartner = state.count == 4 && !standing(state, self ^ 2u) ? &state.battlers[self ^ 2u] : nullptr,
 	        .settled = state.arrived[self] != state.turns,
+	        .targetTurnsIn = state.turns - state.arrived[target],
 	        .sports = sportsOn(std::span(state.battlers).first(state.count)),
 	        .screened = {state.screens[self % kSides][kReflect] != 0, state.screens[self % kSides][kLightScreen] != 0},
 	        .targetScreens = screensAt(state, target), .gravity = state.gravity != 0,
@@ -566,6 +567,13 @@ constexpr int kResistedDrain = -3;
 // Flag 2's Stealth Rock draws: the first, and the second with Roar or Whirlwind known (battle-moves.md,
 // Stealth Rock).
 constexpr std::uint8_t kRockOdds = 128, kRoarOdds = 64;
+// Flag 2's Roar and Whirlwind (battle-moves.md, Roar and Whirlwind): at a target in for more than 3 turns, a
+// draw at 64 and one at 128, each for +2; else at a target's stage above +2 or rocks on its side, one at 128
+// for +2; else -3.
+constexpr std::uint32_t kRoarSettledTurns = 3;
+constexpr int kRoarFavour = 2, kRoarDisfavour = -3;
+constexpr std::uint8_t kRoarRaisedStage = kNeutralStage + 2;
+constexpr std::array kRoarStages{Attack, Defence, SpAttack, SpDefence, Evasion};
 constexpr std::uint8_t kHalfOdds = 128, kFlag2Odds = 50, kSpeedOdds = 70, kAccuracyHurtOdds = 70, kAccuracyOdds = 100, kOwnAccuracyOdds = 80,
                        kSetupOdds = 80, kStatusOdds = 100, kResistedOdds = 64, kQuickOdds = 50, kSuperOdds = 100,
                        kFourTimesOdds = 64;
@@ -591,6 +599,7 @@ struct Scoring {
 	std::uint32_t turn;
 	const Data &data;
 	bool chanting, targetLocked, foreseeing, settled;
+	std::uint32_t targetTurnsIn;
 	std::uint32_t sports;
 	std::array<bool, 2> screened;
 	Screens targetScreens;
@@ -694,8 +703,8 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 19> kMeasuredFlags{{
 	{Effect::RainDance, kSportFlags},  // battle-moves.md, Rain Dance and Hail
 	{Effect::Hail, kSportFlags},
 	{Effect::StealthRock, kSportFlags},  // battle-moves.md, Stealth Rock
-	// battle-moves.md, Roar and Whirlwind: flag 2 draws for it; flag 5's is the status moves' own
-	{Effect::Roar, kRingFlags | aiFlag::mask(aiFlag::Bit::Status)},
+	// battle-moves.md, Roar and Whirlwind: flag 5's is the status moves' own
+	{Effect::Roar, kRingFlags | aiFlag::mask(aiFlag::Bit::Expert) | aiFlag::mask(aiFlag::Bit::Status)},
 	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle-moves.md, Sucker
 	// Punch).
 	// battle-moves.md, Baton Pass: flag 2 draws for it; flag 5 has a test of its own
@@ -1281,6 +1290,18 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			c.score[s] += own >= kSportHealthy && hit ? kSportChange : -kSportChange;
 		}
 	}
+	if (m.effect == Effect::Roar) {
+		const bool raised =
+			std::ranges::any_of(kRoarStages, [&](Stage k) { return target.stages[k] > kRoarRaisedStage; });
+		if (c.targetTurnsIn > kRoarSettledTurns) {
+			c.chance(s, kRoarOdds, kRoarFavour);
+			c.chance(s, kRockOdds, kRoarFavour);
+		} else if (raised || c.targetRocks) {
+			c.chance(s, kRockOdds, kRoarFavour);
+		} else {
+			c.score[s] += kRoarDisfavour;
+		}
+	}
 	// Stealth Rock: a draw for +1, and on a pass a second for +1 when the AI knows Roar or Whirlwind
 	// (battle-moves.md, Stealth Rock).
 	if (m.effect == Effect::StealthRock && c.chance(s, kRockOdds, 1) &&
@@ -1701,7 +1722,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner,
 	          .fallenPartner = lasting.fallenPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
-	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .weather = lasting.weather, .targetRocks = lasting.targetRocks, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
+	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .targetTurnsIn = lasting.targetTurnsIn, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .weather = lasting.weather, .targetRocks = lasting.targetRocks, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
 	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {

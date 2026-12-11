@@ -1517,8 +1517,11 @@ The AI (`likely` where marked):
 - flag 0: -10 with no member on the target's side to come in, or at Suction Cups; Roar's -10 at Soundproof is
   refused with the sound load. With a member to come in there is no term (`confirmed`, the roar-ai cases
   below); flag 5 adds the status moves' draw;
-- flag 2 draws for it (`likely`: N=64, then N=128 at a target in for more than 3 turns, N=128 at a side with
-  hazards or a stage at +3, else -3), so it is refused; flags 1, 3 and 7 add nothing (`likely`).
+- flag 2: at a target in for more than 3 turns, a draw at 64 and then one at 128, each for +2; else, at a
+  target with Attack, Defence, Sp. Atk, Sp. Def or evasion at +3 or more, or rocks on its side, one draw at
+  128 for +2; else -3 with no draw (`confirmed`, the roar-flag2 cases below; Spikes and Toxic Spikes, which
+  the explainer also names, are not played). A member that comes in during a turn counts its turns from the
+  next turn, as one sent in after a faint; flags 1, 3 and 7 add nothing (`likely`).
 
 `confirmed`: `battle_doubles.py`'s roar cases in trainer 368's double, where neither side has a member to come
 in, every battler at 999 HP for six turns: Roar for the player battlers beside Tackle, and Whirlwind for both,
@@ -1542,8 +1545,8 @@ Chimchar with Tackle) in each copy of the party (roar-mine, and roar-minelow wit
 cases, 51 of 51 turns the same, 23 of them the player's member switched. Picking % (party size + 1), 1 of 13
 the same; with no level test, 44 of 47.
 
-**Not measured:** the switch in a double battle; Suction Cups,
-Ingrain and Soundproof; flag 2; the AI's terms at a side with a reserve.
+**Not measured:** the switch in a double battle; Suction Cups, Ingrain and Soundproof; flag 2 at Spikes and
+Toxic Spikes.
 
 Roar and Whirlwind are counted among the moves the engine plays. `confirmed` for the AI: `battle_turns.py`'s
 roar-ai cases, the first trainer's lead with Roar beside Tackle, choosing for itself under flags 0x01, 0x03
@@ -1552,6 +1555,12 @@ Roar chosen 29 times and 12 of the player's members switched. With flag 0's -10 
 come in, 16 of 34. The doubles' roar-three cases now play too: 142 of 144 turns the same, the 2 others the
 switch in a double battle (refused). They record it: the accuracy draw, one pick draw at equal levels, then
 the switch-in's passes and sorts.
+
+`confirmed` for flag 2: `battle_turns.py`'s roar-flag2 cases, the same lead and player under flags 0x04 and
+0x07 for eight turns, both sides at 200 HP, with the player's Attack at +3 or not: 16 cases, 128 of 128 turns
+the same, Roar chosen 24 times. With "3 turns or more" for "more than 3", 55 of 70; without the stage branch,
+56 of 64; without the -3, 24 of 39; with the first draw at 128, 115 of 117. With a member that came in during
+a turn counted from that turn, 90 of 98.
 
 ## Baton Pass
 
