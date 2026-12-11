@@ -310,6 +310,18 @@ CASES.update({
 	       ("shock", 0x64D00000, {(0, TYPES): bytes([4, 4]), (1, 0x0C): u16(84) + u16(84)}),
 	       ("tackle", 0x64E00000, {(1, TYPES): bytes([7, 7]), (1, 0x0C): u16(33) + u16(45)}))
 	   for k in range(6)},
+	# Multi-strike moves and Selfdestruct at a type they cannot touch: the player's Double Kick (24) and Fury
+	# Attack (31) at a Ghost Starly beside Tackle and Growl; the Starly's Selfdestruct (120) beside Tackle at a
+	# Ghost player (battle.md, A type it cannot touch).
+	**{f"immune2-{name}{k}": Case(WILD, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6, {**LONG, **extra})
+	   for name, base, extra in (
+	       ("dkick", 0x66A00000, {**player_move(24, 20), (1, TYPES): bytes([7, 7]), (1, 0x0C): u16(33) + u16(45),
+	                              (1, 0x2C): bytes([20, 20])}),
+	       ("fury", 0x66B00000, {**player_move(31, 20), (1, TYPES): bytes([7, 7]), (1, 0x0C): u16(33) + u16(45),
+	                             (1, 0x2C): bytes([20, 20])}),
+	       ("boom", 0x66C00000, {(0, TYPES): bytes([7, 7]), (1, 0x0C): u16(120) + u16(33),
+	                             (1, 0x2C): bytes([5, 20])}))
+	   for k in range(6)},
 	# Roost (355, effect 214): the player's, at 100 of 200 HP, Flying alone or Fire and Flying, against the wild
 	# Starly's Earthquake (89), which a Flying type takes nothing from, and Lick (122), a Ghost move a Normal type
 	# takes nothing from; the player moves first. The trainer's Roost at 100 of 200 HP beside Tackle, under flags

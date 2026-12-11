@@ -1343,7 +1343,8 @@ Result<void> playMultiHit(Context &c) {
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
 	Action a = actionOf(c, target);
-	if (unhurt(c.move, foe, c.data.types)) {
+	const bool untouchedFoe = unhurt(c.move, foe, c.data.types);
+	if (untouchedFoe && s.count == kDoubleCount) {
 		return untouchable(c, target);
 	}
 	const std::uint32_t count = strikes(c);
@@ -1360,7 +1361,9 @@ Result<void> playMultiHit(Context &c) {
 				return std::unexpected(hit.error());
 			}
 			a.hit = *hit;
-			if (!a.hit) {
+			// At a type it cannot touch the first strike's draws are made, and nothing more (battle.md, A type
+			// it cannot touch).
+			if (!a.hit || untouchedFoe) {
 				break;
 			}
 		}

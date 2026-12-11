@@ -1206,8 +1206,14 @@ and at a player with Levitate, its Lick at a Normal player, its Thunder Shock at
 player's Tackle at a Ghost Starly: 27 cases, 162 of 162 turns the same. With Levitate not holding, 132 of 137;
 with no draws at such a target, 0 of 27.
 
+**Multi-strike moves** at such a target make their count's draws, then the first strike's critical hit, random
+factor and accuracy draw, and stop there; Selfdestruct's moves knock their user out as against any target.
+`confirmed`: `battle_turns.py`'s immune2 cases, the player's Double Kick and Fury Attack at a Ghost Starly and
+the Starly's Selfdestruct at a Ghost player: 18 cases, 81 of 81 turns the same. With no draws at such a
+target, 9 of 21.
+
 **Not measured, refused by the engine:** the same in a double battle; Levitate against a user with Mold
-Breaker; multi-strike moves and the other handlers that refuse such a target on their own.
+Breaker.
 
 ## The engine's turn
 

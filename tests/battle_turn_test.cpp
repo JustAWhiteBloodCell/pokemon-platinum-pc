@@ -186,6 +186,17 @@ void turns() {
 		const auto mine = std::ranges::find_if(spooked->actions, [](const Action &a) { return a.battler == 0; });
 		PT_CHECK(mine != spooked->actions.end() && mine->damage == 0);
 	}
+	// A multi-strike move there too: no strike lands (battle.md, A type it cannot touch).
+	BattleState twice = wild(3);
+	twice.battlers[1].types = {raw(Type::Ghost), raw(Type::Ghost)};
+	twice.battlers[0].moves = {119, 0, 0, 0};
+	twice.battlers[0].pp = {10, 0, 0, 0};
+	auto doubled = step(twice, {}, d);
+	PT_CHECK(doubled.has_value() && twice.battlers[1].hp == ghostHp);
+	if (doubled) {
+		const auto mine = std::ranges::find_if(doubled->actions, [](const Action &a) { return a.battler == 0; });
+		PT_CHECK(mine != doubled->actions.end() && mine->strikes == 0 && mine->damage == 0);
+	}
 }
 
 // Running (battle.md, Running): faster or Run Away gets away with no draw; slower, the sixth draw of the turn (after
