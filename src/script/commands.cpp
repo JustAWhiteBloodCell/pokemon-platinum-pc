@@ -328,6 +328,38 @@ Result<Flow> onMarkSeen(Machine &m) {
 	return Flow::Yield;
 }
 
+// 520 (script-commands/500-599.md, Commands 520 and 521): a species and a gender (values); the species' picture shows
+// in a window and is marked seen, and the script goes on kFrames later (the game's picture load). 521 (no operands)
+// closes the window and goes on at the next frame.
+Result<Flow> onShowPicture(Machine &m) {
+	constexpr std::uint16_t kFrames = 7;
+	auto species = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	auto gender = species.and_then([&](std::uint16_t) { return m.u16(); }).and_then([&](std::uint16_t o) {
+		return value(m.state(), o);
+	});
+	if (!gender) {
+		return std::unexpected(gender.error());
+	}
+	if (*species == 0 || *species > kLastSpecies || *gender > kLastPictureGender) {
+		return fail(std::format("520: species {} with gender {} has no picture", *species, *gender));
+	}
+	m.state().picture = SpeciesPicture{*species, static_cast<std::uint8_t>(*gender)};
+	m.state().seenSpecies.push_back(*species);
+	m.context().until = Until::Frames;
+	m.context().wait = static_cast<std::uint16_t>(kFrames - 1);
+	return Flow::Yield;
+}
+
+Result<Flow> onClosePicture(Machine &m) {
+	if (!m.state().picture) {
+		return fail("521 closes a picture window, and none is open");
+	}
+	m.state().picture.reset();
+	m.context().until = Until::Frames;
+	m.context().wait = 0;
+	return Flow::Yield;
+}
+
 // 505 (script-commands/500-599.md, Command 505): its value is read and nothing is done. 335 (Command 335) has no
 // operands and does nothing.
 Result<Flow> onNothing505(Machine &m) {
@@ -627,6 +659,8 @@ void addFlowCommands(Commands &c) {
 	// (O178), and the script goes on in the same frame.
 	c.set(Command::DistortionEffectEnd, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 	c.set(Command::MarkSeen, onMarkSeen);
+	c.set(Command::ShowPicture, onShowPicture);
+	c.set(Command::ClosePicture, onClosePicture);
 	c.set(Command::EndLink, onEndLink);
 	c.set(Command::Nothing335, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 	c.set(Command::TimeOfDay, onTimeOfDay);

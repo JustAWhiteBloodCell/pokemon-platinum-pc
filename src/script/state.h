@@ -120,8 +120,10 @@ struct ScriptState {
 	std::vector<ItemChange> items;
 	// Changes to the seal case (148), in order, until play applies them; 148's later answers see them.
 	std::vector<SealChange> seals;
-	// Species 794 marked seen (1 to kLastSpecies), in order, for play to set their Pokédex bits at the step's end.
+	// Species 794 and 520 marked seen (1 to kLastSpecies), in order, for play to set their Pokédex bits at the step's end.
 	std::vector<std::uint16_t> seenSpecies;
+	// The picture 520 shows, until 521 closes it.
+	std::optional<SpeciesPicture> picture;
 	// The message the scripts last asked for (command 44), for the message box to show.
 	std::optional<Message> message;
 	// The player and the people are held still by a script (from command 96 to command 97): the game's bit 0x40 on

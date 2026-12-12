@@ -149,4 +149,37 @@ void bag5() {
 		script::ScriptState none;
 		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file), {}));
 	}
+	// 520 and 521 (tools/harness/script_picture_window.py): the picture and the species seen, the script on 7 frames
+	// later; 521 closes it and goes on at the next frame; a saved state keeps the window; bad operands fail.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(showPicture).u16(488).u16(1).op(closePicture).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		PT_CHECK((s.picture == script::SpeciesPicture{488, 1}) && s.seenSpecies == std::vector<std::uint16_t>{488});
+		PT_CHECK(script::load(script::save(s)) == s);
+		int frames = 1;
+		while (s.picture && frames < 20) {
+			PT_CHECK(script::step(s, commands, one(file)));
+			++frames;
+		}
+		PT_CHECK(frames == 8 && !s.picture && !s.contexts.empty());
+		PT_CHECK(script::step(s, commands, one(file)) && s.contexts.empty());
+		for (const auto &[species, gender] : {std::pair{0, 0}, std::pair{494, 0}, std::pair{481, 3}}) {
+			Builder b(1);
+			b.entry(0);
+			b.op(showPicture).u16(static_cast<std::uint16_t>(species)).u16(static_cast<std::uint16_t>(gender));
+			const Blob bad = b.done();
+			script::ScriptState t;
+			PT_CHECK(script::start(t, one(bad), {0, 0, 0}) && !script::step(t, commands, one(bad)));
+		}
+		Builder b(1);
+		b.entry(0);
+		b.op(closePicture);
+		const Blob shut = b.done();
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(shut), {0, 0, 0}) && !script::step(t, commands, one(shut)));
+	}
 }

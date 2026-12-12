@@ -327,6 +327,14 @@ struct PersonShown {
 	bool operator==(const PersonShown &) const = default;
 };
 inline constexpr std::size_t kPeopleShown = 32;
+// The Pokémon picture 520 shows in a window until 521 closes it (script-commands/500-599.md, Commands 520 and 521):
+// a species and the gender its picture is drawn with (0 male, 1 female, 2 none).
+struct SpeciesPicture {
+	std::uint16_t species = 0;
+	std::uint8_t gender = 0;
+	bool operator==(const SpeciesPicture &) const = default;
+};
+inline constexpr std::uint8_t kLastPictureGender = 2;
 // The roaming Pokémon 540 starts (script-commands/500-599.md, Command 540): save section 25 keeps a record for each.
 inline constexpr std::uint8_t kRoamers = 6;
 // The berries 387 plants (script-commands/300-399.md, Command 387): items kFirstBerryItem on, berry 1 the first.

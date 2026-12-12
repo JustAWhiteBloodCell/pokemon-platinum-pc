@@ -25,6 +25,9 @@ void saveItems(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const std::uint16_t species : s.seenSpecies) {
 		put(out, species, 2);
 	}
+	put(out, s.picture ? 1 : 0, 1);
+	put(out, s.picture ? s.picture->species : 0, 2);
+	put(out, s.picture ? s.picture->gender : 0, 1);
 	put(out, s.message ? 1 : 0, 1);
 	put(out, s.message ? s.message->bank : 0, 2);
 	put(out, s.message ? s.message->index : 0, 2);
@@ -144,6 +147,15 @@ Result<void> loadItems(Reader &r, ScriptState &s) {
 			return fail("the script state has a bad species to mark seen");
 		}
 		s.seenSpecies.push_back(species);
+	}
+	const auto hasPicture = r.get(1);
+	const SpeciesPicture picture{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint8_t>(r.get(1))};
+	if (hasPicture > 1 || (hasPicture == 0 && picture != SpeciesPicture{}) ||
+		(hasPicture == 1 && (picture.species == 0 || picture.species > kLastSpecies || picture.gender > kLastPictureGender))) {
+		return fail("the script state has a damaged picture window");
+	}
+	if (hasPicture == 1) {
+		s.picture = picture;
 	}
 	const auto shown = r.get(1);
 	const auto bank = static_cast<std::uint16_t>(r.get(2));
