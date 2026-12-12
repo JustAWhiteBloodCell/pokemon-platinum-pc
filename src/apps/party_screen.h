@@ -72,6 +72,8 @@ struct PartyMemberShown {
 	std::uint16_t hp = 0, maxHp = 0;
 	std::uint16_t species = 0;  // for its icon
 	HeldMark held = HeldMark::None;
+	// 404's pick: whether it may enter the contest, shown in place of its HP (party_screen_contest.h); none elsewhere.
+	std::optional<bool> able = std::nullopt;
 	bool operator==(const PartyMemberShown &) const = default;
 };
 // The frame (0 or 1) a member's icon shows `frames` frames after the screen opened (field-menus.md, Party screen): it
@@ -84,6 +86,8 @@ struct PartyPanel {
 	bool member = false;
 	bool chosen = false;  // the cursor's
 	std::uint8_t hpClass = 4;
+	// No HP bar's box: its tile row drawn as the plain row under it (404's pick, as the game's pictures show it).
+	bool noBar = false;
 };
 
 // A member's icon in `frame` (0 or 1) centred at (cx, cy), in its colour row.
@@ -107,9 +111,11 @@ void drawGenderSign(render::Picture &out, const PartyArt &art, bool female, std:
 // (open on the cursor) and their icons (`icons[n]`, in frame `frames[n]`) over it, then the held-item marks with
 // their top left 8 below each icon's centre, where it sits unchosen. `prompt`, the box's words when not the art's;
 // `picked`, the member at the cursor is picked: the cursor's frame takes the next colour row (grey for orange).
+// `noPrompt`: the box is not drawn (404's question replaces it, field-menus.md, The contest's pick).
 [[nodiscard]] render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<PartyMemberShown>> members,
 										   std::uint8_t cursor, std::span<const PartyIcon *const> icons = {},
 										   std::array<std::uint8_t, 6> frames = {},
-										   const std::vector<std::uint16_t> *prompt = nullptr, bool picked = false);
+										   const std::vector<std::uint16_t> *prompt = nullptr, bool picked = false,
+										   bool noPrompt = false);
 
 }  // namespace pt::apps

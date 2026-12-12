@@ -11,6 +11,7 @@
 #include "apps/menu_draw.h"
 #include "apps/field_menu.h"
 #include "apps/menu_window.h"
+#include "apps/party_screen_contest.h"
 #include "assets/battle_art.h"
 #include "input/controls.h"
 #include "sim/options.h"
@@ -167,6 +168,50 @@ int fameScene(const fs::Tree &tree, const formats::Font &font, std::array<std::u
 		look.pokemon.push_back(&s.picture);
 	}
 	return writePicture(apps::famePicture(look, screen), picture);
+}
+
+int contestScene(const fs::Tree &tree, const formats::Font &font, std::uint8_t able, std::uint8_t cursor,
+				 std::uint8_t iconFrame, std::optional<std::array<std::uint8_t, 2>> menu, const std::string &picture) {
+	auto party = apps::readPartyArt(tree);
+	auto contest = party ? apps::readContestArt(tree, party->font) : std::unexpected(party.error());
+	auto names = tree.member(apps::kBankArchive, kSpeciesNames);
+	auto species = names ? formats::readBank(*names, font.glyphs.size()) : std::unexpected(rom::Error{"no names"});
+	auto menuArt = apps::readMenuArt(tree, apps::MenuStyle::Plain);
+	if (!party || !contest || !species || !menuArt) {
+		return fail((!party ? party.error() : !contest ? contest.error() : !species ? species.error() : menuArt.error())
+						.message);
+	}
+	constexpr std::array<std::uint16_t, 2> kMembers{387, 390};
+	constexpr std::uint8_t kLevel = 5;
+	std::vector<std::optional<apps::PartyMemberShown>> members(6);
+	std::vector<apps::PartyIcon> icons;
+	std::array<const apps::PartyIcon *, 6> iconsShown{};
+	std::array<std::uint8_t, 6> frames{};
+	for (std::size_t n = 0; n < kMembers.size(); ++n) {
+		auto icon = apps::readPartyIcon(tree, *party, kMembers[n]);
+		if (!icon || kMembers[n] >= species->size()) {
+			return fail("the icon or name of species " + std::to_string(kMembers[n]));
+		}
+		icons.push_back(std::move(*icon));
+		members[n] = apps::PartyMemberShown{apps::characters((*species)[kMembers[n]]), false, kLevel, 1, 1, kMembers[n]};
+		members[n]->able = (able >> n & 1) != 0;
+		frames[n] = iconFrame;
+	}
+	for (std::size_t n = 0; n < icons.size(); ++n) {
+		iconsShown[n] = &icons[n];
+	}
+	render::Picture out = apps::partyPicture(*party, members, cursor, iconsShown, frames, nullptr, menu.has_value(),
+											 menu.has_value());
+	apps::drawContestLabels(out, *party, *contest, members);
+	if (menu && (*menu)[0] < kMembers.size()) {
+		const apps::PartyMemberShown &m = *members[(*menu)[0]];
+		apps::drawContestQuestion(out, *party, *contest, m.name);
+		const auto rows = apps::contestRows(*contest, *m.able);
+		const render::Picture window = apps::contestMenuPicture(*menuArt, *party, rows, (*menu)[1]);
+		apps::pasteOpaque(out, window, apps::kScreenWidth - window.extent.width,
+						  apps::kScreenHeight - window.extent.height);
+	}
+	return writePicture(out, picture);
 }
 
 }  // namespace pt::menu_tool

@@ -612,6 +612,29 @@ the script goes on at the next step. No member menu opens. `field_menu_test` pic
 Ours, not measured: the game's screen in this mode (its prompt, and any menu on A) was not read, so the field menu's
 prompt and picture are shown (O104).
 
+### The contest's pick
+
+Command 404 (script-commands/400-499.md, Commands 404 and 405) opens the same screen with its terms in
+`ScriptState::contestPick` (`src/apps/party_screen_contest.*`). As it is drawn, each member is checked with
+`script::mayEnter`: whether it can fight, its moves, and its ribbon word of section C + 0x18. In each member's panel,
+bank 453's entry 0xB4, "ABLE!", or 0xB5, "UNABLE!", takes the HP's place at tile (6, 4) from the panel, in the names'
+colours. The HP numbers and bar are not drawn, and the bar's box is not either: its tile row in sheet 22 is drawn as
+the plain row under it from column 6. The level and gender stay.
+
+A on a member plays 0x5DC and opens its menu: the cursor's frame turns grey as in GIVE, and the box at the bottom is
+replaced by a smaller one, 13 tiles wide, that prints entry 0x25, "Do what with <member>?", whole. At the bottom
+right, a window of the YES/NO menu's frame, 12 tiles wide and two rows of tiles an item, lists ENTER (0x9A), SUMMARY
+(0x92) and CANCEL (0x98) for a member that may enter, and SUMMARY and CANCEL for one that may not. Its letters are in
+the party screen's font and colours 1 and 2 of its colour row 0; the cursor's arrow is at the window's left and the
+items 8 pixels on. The cursor starts on the first item and wraps. ENTER closes the screen with the member picked, as
+677's A does. CANCEL or B closes the menu and keeps the cursor. Ours: SUMMARY also closes with the member, as the game
+would after its summary screen, but 405 is not told that SUMMARY was chosen (O190). Ours, not measured: 0x5DC on each
+move and choice in the menu.
+
+Evidence: the explainer gave the entries, places and colours (`likely`). `tools/harness/menu_contest.py` makes them
+`confirmed`: the screen as it opens, Turtwig's menu and Chimchar's (may not enter) against `pt_menu --contest`, every
+pixel equal. `field_menu_test` opens both menus, cancels each and enters Turtwig.
+
 ### Giving an item
 
 GIVE in the field bag's item menu opens the party screen in its give mode over the bag (`apps::Give`,

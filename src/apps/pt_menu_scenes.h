@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "formats/text.h"
@@ -24,6 +25,10 @@ int hatchScene(const rom::Image &image, const fs::Tree &tree, const formats::Fon
 int creditsScene(const fs::Tree &tree, const formats::Font &font, std::array<std::uint32_t, 2> at,
 				 const std::string &picture);
 int clearSaveScene(const fs::Tree &tree, const formats::Font &font, std::uint32_t at, const std::string &picture);
+// 404's party screen (--contest): Turtwig and Chimchar at level 5, male, member n able if bit n of `able` is set, the
+// cursor on `cursor` and the icons in `iconFrame`; with `menu`, the menu open for that member, its cursor on `item`.
+int contestScene(const fs::Tree &tree, const formats::Font &font, std::uint8_t able, std::uint8_t cursor,
+				 std::uint8_t iconFrame, std::optional<std::array<std::uint8_t, 2>> menu, const std::string &picture);
 int fameScene(const fs::Tree &tree, const formats::Font &font, std::array<std::uint32_t, 2> at,
 			  const std::string &picture);
 

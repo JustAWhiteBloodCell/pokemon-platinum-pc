@@ -290,12 +290,27 @@ void FieldMenus::takeParty(const Game &game) {
 									   b.maxHp, b.species,
 									   b.item == 0 ? HeldMark::None : mail ? HeldMark::Mail : HeldMark::Item};
 	}
+	if (const auto &contest = game.scripts().contestPick; contest && picking_) {
+		// 404's terms (field-menus.md, The contest's pick): the ribbons are section C's word (kRibbonWords' third).
+		const formats::Save *saved = game.startSave();
+		std::span<const formats::PartyMember> savedParty;
+		if (saved != nullptr) {
+			savedParty = saved->party;
+		}
+		const auto ribbons = partyRibbonWords(party, savedParty, game.scripts().ribbonsKept);
+		constexpr std::size_t kContestWord = 2;
+		for (std::size_t n = 0; n < std::min<std::size_t>(party.size(), 6); ++n) {
+			const script::ContestEntrant entrant{sim::battle::able(party[n]), party[n].moves, ribbons[n][kContestWord]};
+			members_[n]->able = script::mayEnter(*contest, entrant);
+		}
+	}
 	bag_ = game.wild().bag;
 	letterFrames_ = sim::options::letterFrames(sim::options::fromWord(game.scripts().options).at(sim::options::Row::TextSpeed));
 	if (picking_ && !game.scripts().partyScreen) {
 		// A state loaded without 677's screen closes it.
 		partyCursor_.reset();
 		picking_ = false;
+		contestMenu_.reset();
 	}
 }
 
@@ -364,11 +379,32 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 		}
 		return true;
 	}
+	if (contestMenu_) {
+		++partyFrames_;
+		bool moved = false;
+		const std::optional<ContestItem> item = stepContestMenu(*contestMenu_, pressed, moved);
+		if (moved || item) {
+			sounds_.push_back(kChoiceSound);
+		}
+		if (item == ContestItem::Cancel) {
+			contestMenu_.reset();  // back to the members, the cursor kept
+		} else if (item) {
+			// ENTER and SUMMARY both close the screen with the member; 405 tells them apart (not yet: O190).
+			partyPick_ = contestMenu_->member;
+			contestMenu_.reset();
+			partyCursor_.reset();
+			picking_ = false;
+		}
+		return true;
+	}
 	if (partyCursor_) {
 		++partyFrames_;
 		const auto [back, pick] = stepPartyCursor(party.size(), pressed);
 		const std::uint8_t cursor = *partyCursor_;
-		if (picking_ && (back || pick)) {
+		if (picking_ && pick && cursor < members_.size() && members_[cursor] && members_[cursor]->able) {
+			contestMenu_ = ContestMenu{cursor, *members_[cursor]->able, 0};
+			sounds_.push_back(kChoiceSound);
+		} else if (picking_ && (back || pick)) {
 			partyPick_ = pick ? std::optional<std::uint8_t>(cursor) : std::nullopt;
 			partyCursor_.reset();
 			picking_ = false;

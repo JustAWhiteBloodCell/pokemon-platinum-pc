@@ -19,6 +19,7 @@
 #include "apps/credits_screen.h"
 #include "apps/fame_screen.h"
 #include "apps/fame_screen_save.h"
+#include "apps/party_screen_contest.h"
 #include "apps/hatch_screen.h"
 #include "apps/card_screen.h"
 #include "apps/dex_screen.h"
@@ -189,6 +190,8 @@ public:
 	[[nodiscard]] std::optional<std::optional<std::uint8_t>> takePartyPick() { return std::exchange(partyPick_, std::nullopt); }
 	// The member menu while it is open over the party screen.
 	[[nodiscard]] const std::optional<MemberMenu> &memberMenu() const { return memberMenu_; }
+	// 404's menu for a member while it is open over its party screen (field-menus.md, The contest's pick).
+	[[nodiscard]] const std::optional<ContestMenu> &contestMenu() const { return contestMenu_; }
 	// A field move picked in the member menu since the last call, and the member: the caller asks the game's check
 	// (Game::checkUse) and answers with answerUse.
 	[[nodiscard]] std::optional<std::pair<sim::PartyUse, std::uint8_t>> takeUse() { return std::exchange(picked_, std::nullopt); }
@@ -353,6 +356,10 @@ private:
 	bool picking_ = false;                                    // the party screen is 677's
 	std::optional<std::optional<std::uint8_t>> partyPick_;  // 677's answer, until stepMenusInPlay takes it
 	std::optional<MemberMenu> memberMenu_, memberDrawn_;
+	std::optional<ContestArt> contestArt_;  // read as 404's screen is first drawn
+	std::optional<ContestMenu> contestMenu_;
+	std::optional<std::optional<ContestMenu>> contestDrawn_;  // the menu the party's picture was drawn with
+	std::optional<ContestMenu> contestWindowDrawn_;           // the menu in memberTexture_
 	std::optional<std::pair<sim::PartyUse, std::uint8_t>> picked_;
 	std::vector<formats::Message> moveNames_;  // bank 648
 	std::shared_ptr<const render::Texture> memberTexture_;

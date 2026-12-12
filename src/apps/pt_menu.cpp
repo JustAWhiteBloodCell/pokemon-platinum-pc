@@ -3,6 +3,7 @@
 //
 // usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY] |
 //                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
+//                --contest ABLE[,MEMBER,ITEM] [--cursor N] [--icon-frame F] |
 //                --bag P,S,R (--items COUNT | --item ITEM [--menu CURSOR | --trash N,STAGE]) | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
 //                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME] | --records V,CURSOR[,PAGE] | --tower B | --frontier A,B |
 //                --floor-box ENTRY |
@@ -35,6 +36,8 @@
 //              message of pl_msg.narc on it, else no text
 //   --field    the field menu on X with Pokémon, Bag, the player, Save, Options and Exit, the cursor on that row:
 //              104 x 160, drawn at (152, 0); NAME, in capitals A-Z, is the player's
+//   --contest  404's party screen (field-menus.md, The contest's pick) for Turtwig and Chimchar at level 5, member n
+//              able if bit n of ABLE is set, with the menu for MEMBER open on item ITEM: 256 x 192 at (0, 0)
 //   --party    the party screen with COUNT members at full HP, its cursor on member N (COUNT for CANCEL; 0 by
 //              default) and the icons in frame F (0 or 1): 256 x 192 at (0, 0); with --held, the first member holds
 //              item H; with --give, the screen in GIVE's mode for ITEM at STAGE (0 the prompt, 1 the answer printed,
@@ -170,6 +173,7 @@ int main(int argc, char **argv) {
 	std::optional<std::uint8_t> yesNo, field, party;
 	std::optional<std::uint16_t> floorEntry;
 	std::uint8_t partyCursor = 0, iconFrame = 0;
+	std::optional<std::array<std::uint8_t, 3>> contestAt;
 	std::uint16_t held = 0;
 	std::optional<std::array<std::uint16_t, 3>> giveAt;      // ITEM, STAGE, OLD
 	std::optional<std::array<std::uint16_t, 3>> medicineAt;  // ENTRY, HP, POINTS
@@ -215,6 +219,14 @@ int main(int argc, char **argv) {
 			message = pair(value);
 		} else if (arg == "--field") {
 			field = static_cast<std::uint8_t>(std::atoi(value.c_str()));
+		} else if (arg == "--contest") {
+			std::array<std::uint8_t, 3> v{0, 0xFF, 0};
+			for (std::size_t k = 0, from = 0; k < v.size() && from <= value.size(); ++k) {
+				v[k] = static_cast<std::uint8_t>(std::atoi(value.c_str() + from));
+				const std::size_t comma = value.find(',', from);
+				from = comma == std::string::npos ? value.size() + 1 : comma + 1;
+			}
+			contestAt = v;
 		} else if (arg == "--party") {
 			party = static_cast<std::uint8_t>(std::min(6, std::max(0, std::atoi(value.c_str()))));
 		} else if (arg == "--held") {
@@ -325,7 +337,8 @@ int main(int argc, char **argv) {
 		int{yesNo.has_value()} + int{floorEntry.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} +
 			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} + int{towerRooms.has_value()} +
 			int{frontierAt.has_value()} + int{!scriptMenu.empty()} + int{!tutorCosts.empty()} + int{hatchAt.has_value()} +
-				int{fameAt.has_value()} + int{creditsAt.has_value()} + int{clearSaveAt.has_value()} != 1) {
+				int{fameAt.has_value()} + int{creditsAt.has_value()} + int{clearSaveAt.has_value()} +
+				int{contestAt.has_value()} != 1) {
 		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
 					"--field CURSOR, --party COUNT or --bag P,S,R");
 	}
@@ -478,6 +491,12 @@ int main(int argc, char **argv) {
 	auto bankFile = banks ? banks->member(message ? (*message)[0] : field ? apps::kFieldMenuBank : apps::kYesNoBank) : std::unexpected(banks.error());
 	auto bank = font && bankFile ? formats::readBank(*bankFile, font->glyphs.size())
 								 : std::unexpected(font ? bankFile.error() : font.error());
+	if (contestAt) {
+		const auto &[able, member, item] = *contestAt;
+		const auto menu = member == 0xFF ? std::nullopt : std::optional(std::array<std::uint8_t, 2>{member, item});
+		return font ? menu_tool::contestScene(tree, *font, able, partyCursor, iconFrame, menu, picture)
+					: fail(font.error().message);
+	}
 	if (hatchAt) {
 		return font ? menu_tool::hatchScene(*image, tree, *font, *hatchAt, picture) : fail(font.error().message);
 	}

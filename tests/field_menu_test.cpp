@@ -219,6 +219,7 @@ void playersRom() {
 	cardInPlay(*image);
 	optionsInPlay(*image);
 	partyPickInPlay(*image);
+	contestPickInPlay(*image);
 	namingInPlay(*image);
 	itemMenuInPlay(*image);
 	giveTiming(fs::Tree(*image));

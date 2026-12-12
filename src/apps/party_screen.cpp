@@ -229,7 +229,9 @@ render::Picture partyBackground(const PartyArt &art, std::span<const PartyPanel,
 		for (unsigned y = 0; y < 6; ++y) {
 			for (unsigned x = 0; x < 16; ++x) {
 				// The first panel's piece is the sheet's top one, the others' the one below it.
-				const auto &e = art.pieces.at(x, (!panel.member ? 12u : n == 0 ? 0u : 6u) + y);
+				constexpr unsigned kBarRow = 3, kBarFrom = 6;
+				const unsigned from = panel.noBar && y == kBarRow && x >= kBarFrom ? y + 1 : y;
+				const auto &e = art.pieces.at(x, (!panel.member ? 12u : n == 0 ? 0u : 6u) + from);
 				drawEntry(out, art.tiles, colors, e, panel.member ? row : e.palette, px + x, py + y);
 			}
 		}
@@ -264,12 +266,14 @@ void drawGenderSign(render::Picture &out, const PartyArt &art, bool female, std:
 
 render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<PartyMemberShown>> members,
 							 std::uint8_t cursor, std::span<const PartyIcon *const> icons,
-							 std::array<std::uint8_t, 6> frames, const std::vector<std::uint16_t> *prompt, bool picked) {
+							 std::array<std::uint8_t, 6> frames, const std::vector<std::uint16_t> *prompt, bool picked,
+							 bool noPrompt) {
 	std::array<PartyPanel, 6> panels{};
 	for (std::size_t n = 0; n < std::min<std::size_t>(members.size(), 6); ++n) {
 		if (const auto &m = members[n]) {
 			const std::uint32_t fill = barFill(m->hp, m->maxHp, 48);
-			panels[n] = {true, n == cursor, static_cast<std::uint8_t>(fill == 0 ? 0 : fill > 24 ? 4 : fill * 5 >= 48 ? 2 : 1)};
+			const auto hpClass = static_cast<std::uint8_t>(fill == 0 ? 0 : fill > 24 ? 4 : fill * 5 >= 48 ? 2 : 1);
+			panels[n] = {true, n == cursor, hpClass, m->able.has_value()};
 		}
 	}
 	render::Picture out = partyBackground(art, panels);
@@ -303,6 +307,9 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 		small(out, art.digits, 11, x + 5, y + 34, c(0, 15), c(0, 14));
 		small(out, art.digits, 12, x + 13, y + 34, c(0, 15), c(0, 14));
 		number(out, art.digits, m->level, x + 21, y + 34, false, c(0, 15), c(0, 14));
+		if (m->able) {
+			continue;  // the contest's label takes the HP's place (drawContestLabels)
+		}
 		number(out, art.digits, m->hp, x + 56 + 4, y + 34, true, c(0, 15), c(0, 14));
 		small(out, art.digits, 10, x + 56 + 28, y + 34, c(0, 15), c(0, 14));
 		number(out, art.digits, m->maxHp, x + 56 + 36, y + 34, false, c(0, 15), c(0, 14));
@@ -353,6 +360,9 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 			drawCellAt(out, art.heldMark.cells, cell, art.heldMark.tiles, art.markColors, kIconAt[n][0] + kMarkFromIcon,
 					 kIconAt[n][1] + kMarkFromIcon);
 		}
+	}
+	if (noPrompt) {
+		return out;
 	}
 	// The box: the message box's frame tiles in its scheme (play.md, Talking), 2 on the left and 3 on the right of the
 	// window, its rows the top, middle and bottom bands.

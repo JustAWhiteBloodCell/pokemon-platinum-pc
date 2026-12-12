@@ -79,6 +79,7 @@ void dexInPlay(const rom::Image &image);
 void cardInPlay(const rom::Image &image);
 void optionsInPlay(const rom::Image &image);
 void partyPickInPlay(const rom::Image &image);
+void contestPickInPlay(const rom::Image &image);
 void itemMenuInPlay(const rom::Image &image);
 void trashInPlay(const rom::Image &image);
 void repelInPlay(const rom::Image &image);

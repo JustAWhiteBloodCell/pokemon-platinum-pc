@@ -310,21 +310,37 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		if (medicine_ && medicine_->member < shown.size() && shown[medicine_->member]) {
 			shown[medicine_->member]->hp = medicineHpShown(*medicine_);
 		}
+		const bool contest = std::ranges::any_of(shown, [](const auto &m) { return m && m->able; });
+		if (contest && !contestArt_) {
+			auto art = readContestArt(*tree_, partyArt_.font);
+			if (!art) {
+				return std::unexpected(art.error());
+			}
+			contestArt_ = std::move(*art);
+		}
 		if (!partyDrawn_ || std::get<0>(*partyDrawn_) != *partyCursor_ || std::get<1>(*partyDrawn_) != shown ||
 			std::get<2>(*partyDrawn_) != frames || std::get<3>(*partyDrawn_) != give_ ||
-			std::get<4>(*partyDrawn_) != medicine_ || !partyTexture_) {
+			std::get<4>(*partyDrawn_) != medicine_ || contestDrawn_ != contestMenu_ || !partyTexture_) {
 			const std::vector<std::uint16_t> *prompt = give_ && giveArt_			   ? &giveArt_->prompt
 													   : medicine_ && medicineArt_ ? &medicineArt_->prompt
 																				   : nullptr;
 			const bool picked = (give_ && give_->stage != GiveStage::Choosing) ||
-								(medicine_ && medicine_->stage != MedicineStage::Choosing);
-			render::Picture picture = partyPicture(partyArt_, shown, *partyCursor_, icons, frames, prompt, picked);
+								(medicine_ && medicine_->stage != MedicineStage::Choosing) || contestMenu_;
+			render::Picture picture = partyPicture(partyArt_, shown, *partyCursor_, icons, frames, prompt, picked,
+												   contestMenu_.has_value());
 			if (give_ && giveArt_ && itemMenuArt_) {
 				drawGive(picture, *giveArt_, *itemMenuArt_, partyArt_.font, partyArt_.box, *give_);
 			}
 			if (medicine_ && medicineArt_) {
 				drawMedicine(picture, *medicineArt_, partyArt_.font, partyArt_.box, *medicine_);
 			}
+			if (contest) {
+				drawContestLabels(picture, partyArt_, *contestArt_, shown);
+				if (contestMenu_ && shown[contestMenu_->member]) {
+					drawContestQuestion(picture, partyArt_, *contestArt_, shown[contestMenu_->member]->name);
+				}
+			}
+			contestDrawn_ = contestMenu_;
 			if (auto kept = keep(renderer, partyTexture_, picture); !kept) {
 				return std::unexpected(kept.error());
 			}
@@ -345,6 +361,21 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			}
 			// The window's frame is a tile wider all round (menuWindow).
 			const auto w = static_cast<float>((kMemberMenuColumns + 2) * 8), h = static_cast<float>((2 * rows.size() + 2) * 8);
+			overlays_.push_back({{256 - w, 192 - h}, {w, h}, memberTexture_.get()});
+		}
+		if (contestMenu_ && contestArt_) {
+			const auto rows = contestRows(*contestArt_, contestMenu_->able);
+			if (contestWindowDrawn_ != contestMenu_ || !memberTexture_) {
+				// The member menu's texture: the two menus are never open together.
+				render::Picture menu = contestMenuPicture(menu_, partyArt_, rows, contestMenu_->cursor);
+				if (auto kept = keep(renderer, memberTexture_, menu); !kept) {
+					return std::unexpected(kept.error());
+				}
+				contestWindowDrawn_ = contestMenu_;
+				memberDrawn_.reset();
+			}
+			const auto w = static_cast<float>((kContestMenuColumns + 2) * 8);
+			const auto h = static_cast<float>((2 * rows.size() + 2) * 8);
 			overlays_.push_back({{256 - w, 192 - h}, {w, h}, memberTexture_.get()});
 		}
 		return {};
