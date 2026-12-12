@@ -306,10 +306,13 @@ slot n is cleared from everyone when the battler in slot n faints or anything co
 infatuated battler's own bits go as it leaves, and Baton Pass does not pass them. No turn counter. (`likely`,
 from the explainer; the cure by Oblivious gained later, a Mental Herb and bag items is not played.)
 `confirmed` for the draw: the charm cases above, where the infatuated battler's moves stop on an even draw.
-With odd draws stopping, 95 of 110; with no stop, 106 of 121. The clearing at a faint or a switch is not run
-in the harness. The trainer AI under flag 2 reads infatuation for Attract, Wrap, Mean Look, Counter, Mirror
-Coat, Metal Burst, Focus Punch, Revenge, Protect and Feint (`likely`, from the explainer); the engine refuses
-the AI under flag 2 when either battler is infatuated.
+With odd draws stopping, 95 of 110; with no stop, 106 of 121. `confirmed` for the clearing at a faint:
+`battle_turns.py`'s love cases, the player infatuated with a trainer's lead at 1 HP that falls to its Tackle,
+then its copy sent in: 7 cases, 35 of 35 turns the same; with the bit not cleared, 3 of 10. The clearing at a
+switch is not run in the harness (a switch beside a condition is refused). The trainer AI under flag 2 reads
+infatuation for Attract, Wrap, Mean Look, Counter, Mirror Coat, Metal Burst, Focus Punch, Revenge, Protect and
+Feint (`likely`, from the explainer); the engine refuses the AI under flag 2 when either battler is
+infatuated.
 
 ## Confusion
 
@@ -1406,7 +1409,7 @@ ability that acts with a status. The table is in data.cpp (`abilityPlayed`); wha
 knowledge, a `guess` for each until a harness run plays it.
 
 Refused always: Drizzle, Speed Boost, Water Absorb, Compound Eyes, Color Change, Rough Skin, Wonder Guard,
-Effect Spore, Huge Power, Poison Point, Soundproof, Sand Stream, Pressure, Flame Body, Truant, Hustle,
+Effect Spore, Huge Power, Poison Point, Sand Stream, Pressure, Flame Body, Truant, Hustle,
 Forecast, Marvel Scale, Drought, Pure Power, Tangled Feet, Steadfast, Anger Point, Heatproof, Dry Skin,
 Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall, Technician, Forewarn, Unaware,
 Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, Snow Warning and Bad Dreams. Refused only where they
@@ -1418,11 +1421,11 @@ Honey Gather, Anticipation and Frisk do nothing the battle reads (`guess`); Stur
 moves, which are refused.
 
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
-Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634; with Rivalry, 662. The
-abilities left, ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the number alone after:
-Soundproof 28 (10), Pressure 20 (5), Hustle 17 (10), Pure Power 15 (7), Steadfast 13 (2), Snow Warning 11 (2),
-Flame Body 8 (4). None of the recorded battles (build/*.txt) but the static, fat, charm and rival cases holds
-one.
+Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634; with Rivalry, 662; with
+Soundproof, 674. The abilities left, ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the
+number alone after: Pressure 20 (5), Hustle 17 (10), Pure Power 15 (7), Steadfast 13 (2), Snow Warning 11 (2),
+Flame Body 8 (4). None of the recorded battles (build/*.txt) but the static, fat, charm, rival and sound cases
+holds one.
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep
@@ -1479,6 +1482,21 @@ Pokémon given it choosing under flag 0x01: 30 cases, 144 of 144 turns the same.
 87; with the genders' factors swapped, 69 of 85. The AI's estimate without it changed no choice in these
 cases. Refused, as not measured: a pinch boost beside it, Future Sight's damage and the confusion self-hit of
 a holder.
+
+**Soundproof** (43): after the accuracy draw, a sound move at its holder fails, also when the draw already
+missed; a Mold Breaker attacker is not blocked. The sound moves: Growl, Roar, Sing, Supersonic, Screech,
+Snore, Uproar, Metal Sound, GrassWhistle, Hyper Voice, Bug Buzz and Chatter; a damaging one makes its critical
+and roll draws first, as they come before the accuracy draw (`likely`, from the explainer). The trainer AI
+under flag 0 gives -10 to a move on its own list, the same without Hyper Voice, at a target whose species'
+ability is Soundproof, unless the AI has Mold Breaker; it reads the species' ability, not the battler's.
+`confirmed`: `battle_turns.py`'s sound cases, a wild Starly with Soundproof taking the player's Growl, Sing,
+Supersonic, Screech and Hyper Voice, and Growl from a player with Mold Breaker: 22 cases, 92 of 92 turns the
+same, 79 of them blocked; with nothing blocked, 18 of 37; with Mold Breaker blocked too, 76 of 80. And a
+trainer's Pokémon with Tackle and Growl, or Tackle and Hyper Voice, under flag 0x01 at the player made a
+Whismur (Soundproof alone): 44 of 44 played turns the same; without the -10, 28 of 39; with Hyper Voice on the
+AI's list, 32 of 42. At a Turtwig given Soundproof the AI chose Growl, so the battler's ability is not read.
+Refused, as not measured: the AI at a battler whose ability is not its species' one, where either is
+Soundproof, and Soundproof in a double battle; Heal Bell and Perish Song, which read it too, are not played.
 
 ## The AI's ability guess
 

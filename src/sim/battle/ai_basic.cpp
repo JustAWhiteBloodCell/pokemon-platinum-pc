@@ -370,6 +370,19 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	if (aiDamaging(m) && untouched(m, target, c.data.types)) {
 		c.score[s] += score::kUseless;
 	}
+	// A move on the AI's sound list at Soundproof, unless the AI has Mold Breaker (battle.md, Abilities).
+	// The AI reads the species' ability: a battler whose ability is not its species' one is refused (two
+	// abilities, one of them Soundproof, the guess refuses).
+	const auto &kinds = c.data.species[target.species].abilities;
+	const bool single = kinds[1] == 0 || kinds[1] == kinds[0];
+	const auto sound = raw(Ability::Soundproof);
+	if (single && kinds[0] != target.ability && (kinds[0] == sound || target.ability == sound)) {
+		return fail("battle: the trainer AI at Soundproof not its species' own is not measured");
+	}
+	if (single && kinds[0] == sound && self.ability != Ability::MoldBreaker &&
+	    std::ranges::contains(kAiSoundMoves, static_cast<MoveId>(self.moves[s]))) {
+		c.score[s] += score::kUseless;
+	}
 	for (const Useless &u : kUselessWhen) {
 		if (m.effect == u.effect && u.test(c, m)) {
 			c.score[s] += u.change;

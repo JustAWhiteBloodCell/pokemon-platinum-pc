@@ -288,6 +288,29 @@ void turns() {
 		PT_CHECK(paralysed > kSeeds / 6 && paralysed < kSeeds / 2);
 		PT_CHECK(limberSame == kSeeds);  // the paralysis acts only from the next move
 	}
+	// Soundproof (battle.md, Abilities): Growl at its holder misses after the accuracy draw, unless the user
+	// has Mold Breaker.
+	{
+		const auto growled = [&](std::uint32_t seed, Ability user) {
+			BattleState one = wild(seed);
+			one.battlers[1].ability = raw(Ability::Soundproof);
+			one.battlers[0].ability = raw(user);
+			one.battlers[0].moves = {45, 0, 0, 0};
+			one.battlers[0].pp = {40, 0, 0, 0};
+			auto played = step(one, {}, d);
+			PT_CHECK(played.has_value());
+			return std::pair{one, played ? played->actions.front().hit : false};
+		};
+		int broke = 0;
+		for (std::uint32_t seed = 0; seed < 20; ++seed) {
+			const auto [blocked, hit] = growled(seed, Ability::Overgrow);
+			PT_CHECK(!hit && blocked.battlers[1].stages[Attack] == kNeutralStage);
+			const auto [broken, through] = growled(seed, Ability::MoldBreaker);
+			PT_CHECK(through == (broken.battlers[1].stages[Attack] < kNeutralStage));
+			broke += through ? 1 : 0;
+		}
+		PT_CHECK(broke > 10);
+	}
 	// Rivalry (battle.md, Abilities): power 125/100 at the attacker's own gender, 75/100 at the other, after
 	// Thick Fat; nothing with a genderless one; refused without the genders.
 	{

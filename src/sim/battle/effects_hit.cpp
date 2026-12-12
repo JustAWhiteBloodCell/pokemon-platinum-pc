@@ -57,7 +57,16 @@ bool shielded(const Context &c, std::uint8_t target, const Move &m) {
 	return target != c.who && c.turn.shielded[target] && (m.flags & kProtectable) != 0;
 }
 
-// The accuracy draw; a protection makes the move miss after it.
+// Whether Soundproof on `target` blocks the move: a sound move, an attacker without Mold Breaker (battle.md,
+// Abilities).
+bool soundproofed(const Context &c, std::uint8_t target) {
+	const Battler &at = c.state.battlers[target];
+	const bool breaks = c.state.battlers[c.who].ability == raw(Ability::MoldBreaker);
+	return at.ability == raw(Ability::Soundproof) && !breaks &&
+	       std::ranges::contains(kSoundMoves, static_cast<MoveId>(c.id));
+}
+
+// The accuracy draw; a protection, then Soundproof, makes the move miss after it.
 Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 	BattleState &s = c.state;
 	const std::uint8_t who = c.who;
@@ -68,6 +77,12 @@ Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 	}
 	if (hit && shielded(c, target, m)) {
 		return false;
+	}
+	if (soundproofed(c, target)) {
+		if (c.state.count == kDoubleCount) {
+			return fail("battle: Soundproof in a double battle is not measured");
+		}
+		return false;  // a miss already made blocks too: one outcome
 	}
 	return hit;
 }

@@ -87,7 +87,7 @@ namespace {
 constexpr std::array kUnplayedAbilities{
 	Ability::Drizzle, Ability::SpeedBoost, Ability::WaterAbsorb, Ability::CompoundEyes,
 	Ability::ColorChange, Ability::RoughSkin, Ability::WonderGuard, Ability::EffectSpore,
-	Ability::HugePower, Ability::PoisonPoint, Ability::Soundproof, Ability::SandStream,
+	Ability::HugePower, Ability::PoisonPoint, Ability::SandStream,
 	Ability::Pressure, Ability::FlameBody, Ability::Truant, Ability::Hustle,
 	Ability::Forecast, Ability::MarvelScale, Ability::Drought, Ability::PurePower,
 	Ability::TangledFeet, Ability::Steadfast, Ability::AngerPoint, Ability::Heatproof,

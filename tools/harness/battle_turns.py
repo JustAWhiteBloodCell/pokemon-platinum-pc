@@ -550,6 +550,38 @@ CASES.update({
 	                                                  (1, 0x2C): bytes([35, 35])})))
 	   for k in range(8)},
 })
+# Infatuation's end: the player starts infatuated with the trainer's lead (condition bit 16 + 1), which
+# falls to the player's Tackle at 1 HP and level 2 (too little experience for a level); its copy comes in,
+# and no infatuation draw should follow.
+CASES.update({
+	f"love-faint{k}": Case(TRAINER, (0x87C00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
+	                       {(1, HP): u16(1), (1, LEVEL): bytes([2]),
+	                        **{(0, f): u16(200) for f in (HP, MAX_HP)},
+	                        **player_move(33, 35),
+	                        (0, 0x70): (0x20000).to_bytes(4, "little")}, switch="enemy")
+	for k in range(8)
+})
+# Soundproof (43): the wild Starly holds it and the player uses a sound move every turn: Growl (45), Sing
+# (47), Supersonic (48), Screech (103) and Hyper Voice (304), and Growl from a player with Mold Breaker
+# (104); and a trainer's Pokémon with Tackle and Growl, or Tackle and Hyper Voice, chooses under flag 0x01
+# at a player made a Whismur (293, which has Soundproof alone), and with Growl at the Turtwig given
+# Soundproof (the AI reads the species' ability: it chooses Growl).
+SOUNDPROOF, MOLD_BREAKER, HYPER_VOICE = 43, 104, 304
+WHISMUR = {(0, 0x00): u16(293)}
+CASES.update({
+	**{f"sound-{name}{k}": Case(WILD, (0x88000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 4,
+	                            {**LONG, **player_move(move, 20), (1, ABILITY): bytes([SOUNDPROOF]), **extra})
+	   for i, (name, move, extra) in enumerate((("growl", 45, {}), ("sing", 47, {}), ("supersonic", 48, {}),
+	                                            ("screech", 103, {}), ("voice", HYPER_VOICE, {}),
+	                                            ("breaker", 45, {(0, ABILITY): bytes([MOLD_BREAKER])})))
+	   for k in range(4)},
+	**{f"sound-ai-{name}{k}": Case(TRAINER, (0x88800000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 4,
+	                               {**LONG, (0, ABILITY): bytes([SOUNDPROOF]), (1, 0x0C): u16(33) + u16(move),
+	                                (1, 0x2C): bytes([35, 10]), **species}, flags=0x01)
+	   for i, (name, move, species) in enumerate((("growl", 45, WHISMUR), ("voice", HYPER_VOICE, WHISMUR),
+	                                              ("edited", 45, {})))
+	   for k in range(6)},
+})
 # Rivalry (79): the male player's Turtwig and the wild Starly made male or female (as the charm cases); the
 # Starly with Rivalry Tackles the player, or the player with it Tackles the Starly; and a trainer's Pokémon
 # given it chooses under flag 0x01, its gender left as the game made it.
