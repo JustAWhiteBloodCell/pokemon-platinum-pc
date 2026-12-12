@@ -436,6 +436,7 @@ rom::Result<void> FieldMenus::openCredits(const Game &game) {
 		return std::unexpected(rom::Error{"176's credits: " + art.error().message});
 	}
 	creditsArt_ = std::move(*art);
+	creditsLayers_ = {};
 	return {};
 }
 

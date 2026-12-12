@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -87,6 +88,17 @@ private:
 	std::optional<std::uint32_t> leave_;
 };
 
-[[nodiscard]] render::Picture creditsPicture(const CreditsArt &art, const formats::Font &font, const CreditsShot &shot);
+// The backdrops' layers drawn whole, each once for each star palette it shows: a frame then only scrolls one.
+class CreditsLayers {
+public:
+	[[nodiscard]] const render::Picture &of(const CreditsArt &art, std::size_t backdrop, std::uint8_t stars);
+
+private:
+	std::map<std::pair<std::size_t, std::uint8_t>, render::Picture> drawn_;
+};
+
+// A frame of the credits; with `layers`, the backdrops' layers are kept there between frames.
+[[nodiscard]] render::Picture creditsPicture(const CreditsArt &art, const formats::Font &font, const CreditsShot &shot,
+											 CreditsLayers *layers = nullptr);
 
 }  // namespace pt::apps

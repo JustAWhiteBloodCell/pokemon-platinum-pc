@@ -141,16 +141,22 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		return std::unexpected(*std::exchange(fameError_, std::nullopt));
 	}
 	if ((fame_ && fameArt_) || fameEnded_) {
-		// The scene and the credits change most frames: drawn each one. After them, black.
-		FameLook look{fameArt_ ? &*fameArt_ : nullptr, {}, fameTrainer_ ? &*fameTrainer_ : nullptr, &font_};
-		for (const auto &sprite : fameSprites_) {
-			look.pokemon.push_back(sprite ? &sprite->picture : nullptr);
-		}
-		const render::Picture shown = fame_ ? famePicture(look, *fame_)
-								   : credits_ && creditsArt_ ? creditsPicture(*creditsArt_, font_, credits_->shot())
-															 : blackScreen();
-		if (auto kept = keep(renderer, fameTexture_, shown); !kept) {
-			return std::unexpected(kept.error());
+		// The scene changes most frames: drawn each one. The credits change every second frame (a pass), and their
+		// backdrops are drawn whole once (CreditsLayers). After them, black.
+		const std::optional<CreditsShot> shot =
+			!fame_ && credits_ && creditsArt_ ? std::optional(credits_->shot()) : std::nullopt;
+		if (!shot || shot != creditsDrawn_ || !fameTexture_) {
+			FameLook look{fameArt_ ? &*fameArt_ : nullptr, {}, fameTrainer_ ? &*fameTrainer_ : nullptr, &font_};
+			for (const auto &sprite : fameSprites_) {
+				look.pokemon.push_back(sprite ? &sprite->picture : nullptr);
+			}
+			const render::Picture shown = fame_  ? famePicture(look, *fame_)
+										  : shot ? creditsPicture(*creditsArt_, font_, *shot, &creditsLayers_)
+												 : blackScreen();
+			if (auto kept = keep(renderer, fameTexture_, shown); !kept) {
+				return std::unexpected(kept.error());
+			}
+			creditsDrawn_ = shot;
 		}
 		overlays_.push_back({{0, 0}, {kScreenWidth, kScreenHeight}, fameTexture_.get()});
 		return {};

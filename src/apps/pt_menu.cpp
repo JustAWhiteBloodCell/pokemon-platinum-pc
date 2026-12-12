@@ -5,7 +5,8 @@
 //                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
 //                --bag P,S,R (--items COUNT | --item ITEM [--menu CURSOR | --trash N,STAGE]) | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
 //                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME] | --records V,CURSOR[,PAGE] | --tower B | --frontier A,B |
-//                --floor-box ENTRY | --script-menu X,Y,CURSOR,COLUMNS,LIST,RIGHT,BOTTOM[,TOP] --entries A,B,... [--moves 1] |
+//                --floor-box ENTRY |
+//                --script-menu X,Y,CURSOR,COLUMNS,LIST,RIGHT,BOTTOM[,TOP] --entries A,B,... [--moves 1] |
 //                --tutor-costs X,Y,A,B,C,D |
 //                --hatch SPECIES,FRAME | --fame FRAME[,PRESS] | --credits FRAME[,GIRL]) [--font N]
 //   --rom      the player's ROM; PT_ROM by default

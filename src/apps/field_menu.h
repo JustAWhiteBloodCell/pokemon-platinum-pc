@@ -446,6 +446,8 @@ private:
 	std::optional<rom::Error> fameError_;
 	std::optional<CreditsArt> creditsArt_;
 	std::optional<CreditsScreen> credits_;
+	CreditsLayers creditsLayers_;
+	std::optional<CreditsShot> creditsDrawn_;  // the credits' frame last drawn
 	bool creditsEnded_ = false;
 	std::optional<HatchArt> hatchArt_;
 	std::optional<HatchScreen> hatch_;

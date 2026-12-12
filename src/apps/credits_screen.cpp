@@ -148,23 +148,44 @@ void drawPicture(render::Picture &out, const g2d::Screen &screen, const CreditsP
 	}
 }
 
-// A backdrop scrolled by `scroll`, wrapping around its screen.
-void drawBackdrop(render::Picture &out, const CreditsBackdrop &back, std::span<const std::uint16_t> colors,
-				  std::array<std::int32_t, 2> scroll) {
+// A backdrop's whole layer, with scene 4's star palette `stars` as its colour row 1.
+render::Picture backdropLayer(const CreditsArt &art, std::size_t backdrop, std::uint8_t stars) {
+	const CreditsBackdrop &back = art.backdrops[backdrop];
+	std::vector<std::uint16_t> colors = back.colors.colors;
+	const std::size_t from = std::size_t{stars} * kRowLength;
+	if (backdrop == kStarsBackdrop && colors.size() >= (kStarRow + 1) * kRowLength &&
+		art.stars.colors.size() >= from + kRowLength) {
+		std::copy_n(art.stars.colors.begin() + static_cast<std::ptrdiff_t>(from), kRowLength,
+					colors.begin() + static_cast<std::ptrdiff_t>(kStarRow * kRowLength));
+	}
 	render::Picture whole{{back.screen.width, back.screen.height},
 						  std::vector<std::uint8_t>(std::size_t{back.screen.width} * back.screen.height * render::kRgbaBytes)};
 	drawLayer(whole, back.screen, back.tiles, colors);
-	const auto w = static_cast<std::int32_t>(back.screen.width), h = static_cast<std::int32_t>(back.screen.height);
+	// Clear pixels show the black beneath, so the layer is kept opaque and copied in runs.
+	for (std::size_t i = render::kAlpha; i < whole.rgba.size(); i += render::kRgbaBytes) {
+		whole.rgba[i] = render::kOpaque;
+	}
+	return whole;
+}
+
+// A backdrop's whole layer scrolled by `scroll`, wrapping around.
+void drawBackdrop(render::Picture &out, const render::Picture &whole, std::array<std::int32_t, 2> scroll) {
+	const auto w = static_cast<std::int32_t>(whole.extent.width), h = static_cast<std::int32_t>(whole.extent.height);
+	if (w == 0 || h == 0) {
+		return;
+	}
+	// Each row in runs up to the layer's right edge, where it wraps.
 	for (std::int32_t sy = 0; sy < kHeight; ++sy) {
-		for (std::int32_t sx = 0; sx < kWidth; ++sx) {
-			const std::int32_t lx = ((sx + scroll[0]) % w + w) % w, ly = ((sy + scroll[1]) % h + h) % h;
+		const std::int32_t ly = ((sy + scroll[1]) % h + h) % h;
+		for (std::int32_t sx = 0; sx < kWidth;) {
+			const std::int32_t lx = ((sx + scroll[0]) % w + w) % w;
+			const std::int32_t run = std::min(kWidth - sx, w - lx);
 			const std::size_t from = (static_cast<std::size_t>(ly) * whole.extent.width + static_cast<std::size_t>(lx)) *
 									 render::kRgbaBytes;
 			const std::size_t to = (static_cast<std::size_t>(sy) * kWidth + static_cast<std::size_t>(sx)) * render::kRgbaBytes;
-			if (whole.rgba[from + 3] != 0) {
-				std::copy_n(whole.rgba.begin() + static_cast<std::ptrdiff_t>(from), render::kRgbaBytes,
-							out.rgba.begin() + static_cast<std::ptrdiff_t>(to));
-			}
+			std::copy_n(whole.rgba.begin() + static_cast<std::ptrdiff_t>(from), static_cast<std::size_t>(run) * render::kRgbaBytes,
+						out.rgba.begin() + static_cast<std::ptrdiff_t>(to));
+			sx += run;
 		}
 	}
 }
@@ -306,7 +327,18 @@ CreditsShot CreditsScreen::shot() const {
 	return shot;
 }
 
-render::Picture creditsPicture(const CreditsArt &art, const formats::Font &font, const CreditsShot &shot) {
+const render::Picture &CreditsLayers::of(const CreditsArt &art, std::size_t backdrop, std::uint8_t stars) {
+	// Only scene 4's backdrop changes with the stars.
+	const std::uint8_t key = backdrop == kStarsBackdrop ? stars : 0;
+	auto found = drawn_.find({backdrop, key});
+	if (found == drawn_.end()) {
+		found = drawn_.emplace(std::pair{backdrop, key}, backdropLayer(art, backdrop, key)).first;
+	}
+	return found->second;
+}
+
+render::Picture creditsPicture(const CreditsArt &art, const formats::Font &font, const CreditsShot &shot,
+							   CreditsLayers *layers) {
 	render::Picture out = blackScreen();
 	const auto &text = art.text.colors;
 	const auto ink = [&](std::uint8_t color, std::uint8_t which) {
@@ -322,14 +354,11 @@ render::Picture creditsPicture(const CreditsArt &art, const formats::Font &font,
 		return out;
 	}
 	if (shot.backdrop && *shot.backdrop < art.backdrops.size()) {
-		std::vector<std::uint16_t> colors = art.backdrops[*shot.backdrop].colors.colors;
-		const std::size_t from = std::size_t{shot.stars} * kRowLength;
-		if (*shot.backdrop == kStarsBackdrop && colors.size() >= (kStarRow + 1) * kRowLength &&
-			art.stars.colors.size() >= from + kRowLength) {
-			std::copy_n(art.stars.colors.begin() + static_cast<std::ptrdiff_t>(from), kRowLength,
-						colors.begin() + static_cast<std::ptrdiff_t>(kStarRow * kRowLength));
+		if (layers != nullptr) {
+			drawBackdrop(out, layers->of(art, *shot.backdrop, shot.stars), shot.scroll);
+		} else {
+			drawBackdrop(out, backdropLayer(art, *shot.backdrop, shot.stars), shot.scroll);
 		}
-		drawBackdrop(out, art.backdrops[*shot.backdrop], colors, shot.scroll);
 	} else if (shot.picture && *shot.picture < art.pictures.size()) {
 		drawPicture(out, art.pictureScreen, art.pictures[*shot.picture]);
 	} else if (shot.final && *shot.final < art.finals.size()) {
