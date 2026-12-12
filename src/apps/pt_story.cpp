@@ -170,6 +170,7 @@ struct ScriptBattles {
 	std::set<std::uint16_t> multi;     // 672's: the foes and the partner
 	std::set<std::uint16_t> partners;  // 672's first operand
 	std::size_t fromVariables = 0;
+	bool companion = false;  // 353 sets the companion: the place's trainers fight in pairs beside it
 };
 
 ScriptBattles scriptBattlesOf(rom::Bytes file, std::size_t trainerCount) {
@@ -187,6 +188,8 @@ ScriptBattles scriptBattlesOf(rom::Bytes file, std::size_t trainerCount) {
 			operands = 3;
 		} else if (command.id == static_cast<std::uint16_t>(script::Command::FirstTrainerBattle)) {
 			out.trainers.insert(script::kFirstTrainer);
+		} else if (command.id == static_cast<std::uint16_t>(script::Command::SetCompanion)) {
+			out.companion = true;
 		}
 		for (std::size_t i = 0; i < operands; ++i) {
 			const std::size_t o = at + 2 + 2 * i;
@@ -284,6 +287,7 @@ int main(int argc, char **argv) {
 		std::set<std::uint16_t> battled;  // every trainer met here, once
 		std::set<std::uint16_t> multi;     // those met in a multi battle
 		std::set<std::uint16_t> partners;  // and of them, the player's partners
+		bool companion = false;            // whether the companion walks with the player here
 		for (std::size_t z = 0; z < world->zonePlaces.size(); ++z) {
 			if (world->zonePlaces[z] != place.id) {
 				continue;
@@ -316,7 +320,19 @@ int main(int argc, char **argv) {
 				battled.insert(b.trainers.begin(), b.trainers.end());
 				multi.insert(b.multi.begin(), b.multi.end());
 				partners.insert(b.partners.begin(), b.partners.end());
+				companion = companion || b.companion;
 				unknown += b.fromVariables;
+			}
+		}
+		// Beside the companion (battle-doubles.md, Command 229 under the companion), two trainers who see the player
+		// together fight as a multi battle with it: play passes no partner to 229, and 182-185, the sight script's
+		// pairing, have no handler.
+		if (companion) {
+			multi.insert(battled.begin(), battled.end());
+			for (const std::uint16_t t : battled) {
+				const std::string k = "a trainer where the companion walks: paired beside it (O84)";
+				found[k].insert(std::format("trainer {}", t));
+				early.insert(k);
 			}
 		}
 		for (const std::uint16_t t : battled) {
