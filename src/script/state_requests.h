@@ -327,8 +327,10 @@ inline constexpr std::size_t kRecordCount = 0x94, kWideRecords = 0x47;
 inline constexpr std::uint8_t kWeatherEffects = 0x1F;
 // Two saved flags the scripts read and set (script-commands/300-399.md, Commands 352, 353 and 354; Commands 358 and
 // 359), by the explainer's reading (`likely`): kCompanionFlag is set while a partner trainer walks with the player, and
-// kFameFlag once the player has entered the Hall of Fame (sim::field and sim::card name them the same).
-inline constexpr std::uint16_t kCompanionFlag = 0x961, kFameFlag = 0x964;
+// kFameFlag once the player has entered the Hall of Fame (sim::field and sim::card name them the same). 355, 356 and
+// 357 read, set and clear kStepMarkFlag, which by the explainer's reading (`likely`) each completed step clears and
+// nothing reads.
+inline constexpr std::uint16_t kCompanionFlag = 0x961, kFameFlag = 0x964, kStepMarkFlag = 0x965;
 // The Pastoria Gym's water levels, 0 to this less 1, and the level 367 sets (script-commands/300-399.md, Command 367).
 inline constexpr std::uint8_t kWaterLevels = 3, kStartingWaterLevel = 1;
 // The Great Marsh tram's stops (script-commands/500-599.md, Commands 526 and 528): 0 to 2, and the stop 526 sets it at.
@@ -494,8 +496,9 @@ enum class Text : std::uint8_t {
 	ItemPlural = 24,  // 829: an item's name in the plural, message bank 394, entry the buffer's value
 	TrapName = 25,  // 224: an Underground trap's name, message bank 630, entry the buffer's value
 	TreasureName = 26,  // 225: an Underground sphere's or treasure's name, message bank 628, entry the buffer's value
+	ColouredSpeciesName = 27,  // 834: a species' name in a colour, message bank 413, entry the species
 };
-inline constexpr Text kLastText = Text::TreasureName;
+inline constexpr Text kLastText = Text::ColouredSpeciesName;
 // How 757 fills a number's place to its count of digits (script-commands/700-799.md, Command 757): with nothing, with
 // the font's space or with its '0'.
 enum class NumberPad : std::uint8_t { None, Spaces, Zeros };
@@ -508,7 +511,7 @@ struct BufferNumber {
 	bool operator==(const BufferNumber &) const = default;
 };
 inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, pocketNameBank = 396, moveNameBank = 647,
-							   otherNameBank = 553, speciesNameBank = 412,
+							   otherNameBank = 553, speciesNameBank = 412, colouredSpeciesNameBank = 413,
 							   classWithArticleBank = 620, accessoryNameBank = 386, appNameBank = 457,
 							   floorNameBank = 361, accessoryWithArticleBank = 387, backdropNameBank = 388,
 							   trendyWordBank = 444, goodsWithArticleBank = 627,
@@ -521,6 +524,7 @@ inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, po
 	case Text::PocketName: return pocketNameBank;
 	case Text::OtherName: return otherNameBank;
 	case Text::SpeciesName: return speciesNameBank;
+	case Text::ColouredSpeciesName: return colouredSpeciesNameBank;
 	case Text::MachineMove: return moveNameBank;
 	case Text::ClassWithArticle: return classWithArticleBank;
 	case Text::AccessoryName: return accessoryNameBank;

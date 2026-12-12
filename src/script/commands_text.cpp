@@ -226,23 +226,28 @@ Result<Flow> onBufferOtherName(Machine &m) {
 	return Flow::Continue;
 }
 
-// 220 (script-commands/200-299.md, Command 220): the rival's starter is the one after the player's, 387, 390, 393 and
-// round.
-Result<Flow> onBufferRivalStarter(Machine &m) {
-	auto n = m.u8();
-	if (!n) {
-		return std::unexpected(n.error());
-	}
-	if (*n >= bufferCount) {
-		return std::unexpected(Error{std::format("message buffer {} is past the {} kept", *n, bufferCount)});
-	}
-	auto picked = variable(m.state(), kStarterVariable);
-	if (!picked) {
-		return std::unexpected(picked.error());
-	}
-	m.state().buffers[*n] = Text::SpeciesName;
-	m.state().bufferValues[*n] = *picked == kStarters[0] ? kStarters[1] : *picked == kStarters[1] ? kStarters[2] : kStarters[0];
-	return Flow::Continue;
+// The starter `ahead` places on from the player's in the round 387, 390, 393, into the buffer the operand names as
+// `kind`: 220 (script-commands/200-299.md, Command 220) names the rival's, one on, and 834 (script-commands/800-899.md,
+// Command 834) the third, two on, in a colour. A value off the round counts as 393.
+Commands::Meaning bufferStarter(std::size_t ahead, Text kind) {
+	return [ahead, kind](Machine &m) -> Result<Flow> {
+		auto n = m.u8();
+		if (!n) {
+			return std::unexpected(n.error());
+		}
+		if (*n >= bufferCount) {
+			return std::unexpected(Error{std::format("message buffer {} is past the {} kept", *n, bufferCount)});
+		}
+		auto picked = variable(m.state(), kStarterVariable);
+		if (!picked) {
+			return std::unexpected(picked.error());
+		}
+		const auto at = std::ranges::find(kStarters, *picked);
+		const std::size_t from = at != kStarters.end() ? static_cast<std::size_t>(at - kStarters.begin()) : kStarters.size() - 1;
+		m.state().buffers[*n] = kind;
+		m.state().bufferValues[*n] = kStarters[(from + ahead) % kStarters.size()];
+		return Flow::Continue;
+	};
 }
 
 Result<Flow> onCloseMessage(Machine &m) {
@@ -396,7 +401,8 @@ void addTextCommands(Commands &c) {
 	c.set(Command::WaitKey, onWaitKey);
 	c.set(Command::WaitKeyOrWay, onWaitKeyOrWay);
 	c.set(Command::BufferOtherName, onBufferOtherName);
-	c.set(Command::BufferRivalStarter, onBufferRivalStarter);
+	c.set(Command::BufferRivalStarter, bufferStarter(1, Text::SpeciesName));
+	c.set(Command::BufferThirdStarter, bufferStarter(2, Text::ColouredSpeciesName));
 	c.set(Command::BufferPaddedNumber, onBufferPaddedNumber);
 	c.set(Command::CloseMessage, onCloseMessage);
 	c.set(Command::DropWindow, onDropWindow);

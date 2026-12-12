@@ -309,6 +309,35 @@ void bag1() {
 		PT_CHECK(s.buffers[2] == script::Text::SpeciesName && s.bufferValues[2] == rival);
 		PT_CHECK(script::load(script::save(s)) == s);
 	}
+	// 834 puts the third starter's name in a colour in its buffer: 393 for 387, 387 for 390, 390 for anything else
+	// (tools/harness/script_thirdstarter.py).
+	for (const auto &[picked, third] : {std::pair{387, 393}, {390, 387}, {393, 390}, {5, 390}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(bufferThirdStarter).u8(2).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, script::kStarterVariable, static_cast<std::uint16_t>(picked)));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)) && s.contexts.empty());
+		PT_CHECK(s.buffers[2] == script::Text::ColouredSpeciesName && s.bufferValues[2] == third);
+		PT_CHECK(script::textBank(script::Text::ColouredSpeciesName) == 413);
+		PT_CHECK(script::load(script::save(s)) == s);
+	}
+	// 355 reads flag 0x965 into a variable, 356 sets it and 357 clears it, each with no flag beside it changed
+	// (tools/harness/script_flag965.py).
+	for (const bool before : {false, true}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(readStepMark).u16(0x8000).op(setStepMark).op(readStepMark).u16(0x8001).op(clearStepMark).op(readStepMark).u16(0x8002).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setFlag(s, 0x964, before) && script::setFlag(s, 0x966, before));
+		PT_CHECK(script::setFlag(s, script::kStepMarkFlag, before));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)) && s.contexts.empty());
+		PT_CHECK(script::variable(s, 0x8000) == (before ? 1 : 0) && script::variable(s, 0x8001) == 1 &&
+				 script::variable(s, 0x8002) == 0 && script::flag(s, script::kStepMarkFlag) == false);
+		PT_CHECK(script::flag(s, 0x964) == before && script::flag(s, 0x966) == before);
+	}
 	// 207 puts the other character's name in its buffer: bank 553's entry 1 for a boy, 0 for a girl
 	// (tools/harness/script_othername.py); a buffer past those kept fails.
 	for (const std::uint8_t gender : {std::uint8_t{0}, std::uint8_t{1}}) {

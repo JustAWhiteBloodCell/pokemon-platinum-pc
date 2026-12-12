@@ -623,11 +623,13 @@ Result<Flow> onCopy(Machine &m) { return update(m, variable, [](int, int b) { re
 
 Result<Flow> onSetValue(Machine &m) { return update(m, value, [](int, int b) { return b; }); }
 
-Result<Flow> onClearCompanion(Machine &m) {
-	if (auto set = setOff(m, kCompanionFlag); !set) {
-		return std::unexpected(set.error());
-	}
-	return Flow::Continue;
+Commands::Meaning lowerFlag(std::uint16_t number) {
+	return [number](Machine &m) -> Result<Flow> {
+		if (auto set = setOff(m, number); !set) {
+			return std::unexpected(set.error());
+		}
+		return Flow::Continue;
+	};
 }
 
 // 463-465: a mode byte (0 clear, 1 set, 2 read into the variable after it) on one flag each.
@@ -707,7 +709,10 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::StrengthFlag, moveFlag(Command::StrengthFlag, kStrengthFlag));
 	c.set(Command::FlashFlag, moveFlag(Command::FlashFlag, kFlashFlag));
 	c.set(Command::DefogFlag, moveFlag(Command::DefogFlag, kDefogFlag));
-	c.set(Command::ClearCompanion, onClearCompanion);
+	c.set(Command::ClearCompanion, lowerFlag(kCompanionFlag));
+	c.set(Command::ReadStepMark, readFlag(kStepMarkFlag));
+	c.set(Command::SetStepMark, raiseFlag(kStepMarkFlag));
+	c.set(Command::ClearStepMark, lowerFlag(kStepMarkFlag));
 	c.set(Command::CompareNumber, onCompareNumber);
 	c.set(Command::CompareVariables, onCompareVariables);
 	c.set(Command::SetFlag, onSetFlag);
