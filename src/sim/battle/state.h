@@ -247,6 +247,7 @@ struct Action {
 	bool inflicted = false;        // a status move put the target to sleep, kParalysed or confused it
 	std::uint8_t strikes = 0;      // the strikes that landed, for a multi-hit move
 	std::uint16_t recoiled = 0;    // HP the user lost to recoil or its Curse (battle-moves.md, Recoil; Curse)
+	std::uint16_t absorbed = 0;    // HP the target regained by Water Absorb or Volt Absorb (battle.md)
 	bool operator==(const Action &) const = default;
 };
 

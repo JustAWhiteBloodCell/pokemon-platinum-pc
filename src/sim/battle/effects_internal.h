@@ -102,6 +102,9 @@ Result<void> crashed(Context &c, std::uint8_t target, Action &a, std::uint8_t ra
 bool reaches(const BattleState &s, std::uint8_t who, std::uint8_t target, const Move &m);
 bool spreadHit(const BattleState &s, std::uint8_t who, std::uint8_t target, const Move &m);
 void breakScreens(Context &c, std::uint8_t target, const Action &a);
+// Water Absorb and Volt Absorb (battle.md, Water Absorb and Volt Absorb): a hit `a` that the target's ability
+// takes heals it a quarter of its HP, with no draw, and the move does nothing more. True when it did.
+bool absorb(Context &c, std::uint8_t target, Action &a);
 Result<void> hitOne(Context &c, std::uint8_t target);
 Result<std::uint16_t> gyroBallPower(const Context &c, const Move &, std::uint8_t target);
 Result<std::uint16_t> slapPower(const Context &c, const Move &m, std::uint8_t target);

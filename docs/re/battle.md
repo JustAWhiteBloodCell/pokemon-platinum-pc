@@ -402,7 +402,7 @@ turns. `confirmed` by the cases below; the explainer reads the same (status-para
 **The trainer's AI.** Under flag 0 either move scores -10 on a target with a status; flag 5's +2 applies as to other
 status moves (`confirmed`: the trainer cases, flags 0x23). The explainer reads more -10s for Insomnia (15) and Vital
 Spirit (72) against sleep, and for a Ground target, Limber (7), Volt Absorb (10), Motor Drive (78) or Magic Guard (98)
-against Thunder Wave; the engine refuses those.
+against Thunder Wave; the engine refuses those but Volt Absorb, which it plays (Abilities, Water Absorb).
 
 **Cases.** `battle_turns.py`'s sleep and wave cases: the player's Hypnosis or Thunder Wave against the wild Starly with
 Tackle in both slots, the Starly's beside Tackle, and the trainer's beside Tackle. 36 cases, 360 of 360 turns the
@@ -1419,7 +1419,7 @@ in the table refuses the battle as an unplayed move does: at each turn's start, 
 ability that acts with a status. The table is in data.cpp (`abilityPlayed`); what each ability does is public
 knowledge, a `guess` for each until a harness run plays it.
 
-Refused always: Speed Boost, Water Absorb, Compound Eyes, Color Change, Rough Skin, Wonder Guard, Effect
+Refused always: Speed Boost, Compound Eyes, Color Change, Rough Skin, Wonder Guard, Effect
 Spore, Huge Power, Poison Point, Truant, Forecast, Marvel Scale, Tangled Feet, Anger Point, Heatproof, Dry
 Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall, Technician, Forewarn,
 Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, and Bad Dreams. Refused only where they act:
@@ -1433,10 +1433,10 @@ moves, which are refused.
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
 Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634; with Rivalry, 662; with
 Soundproof, 674; with False Swipe and Pressure, 682; with Hustle and Pure Power, 701; with Flame Body and
-Steadfast, 711; with the weather abilities, 719. The abilities left, ranked by the single-battle trainers they
-hold up (`PT_RANK_MOVES`), the number alone after: Water Absorb 6 (3), Technician 6 (1), Speed Boost 5 (1),
-Effect Spore 4 (0). None of the recorded battles (build/*.txt) but the static, fat, charm, rival, sound,
-pressure, attack, flame, steadfast and weather cases holds one.
+Steadfast, 711; with the weather abilities, 719; with Water Absorb and Volt Absorb, 722. The abilities left,
+ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the number alone after: Technician 6 (1),
+Speed Boost 5 (1), Effect Spore 4 (0). None of the recorded battles (build/*.txt) but the static, fat, charm,
+rival, sound, pressure, attack, flame, steadfast, weather and absorb cases holds one.
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep
@@ -1554,6 +1554,18 @@ not run. The engine keeps the endless count as 0xFF in the weather's turn count.
 and hail the reserve lasts 7 turn ends: 13 cases, 82 of 82 turns played the same (one refused: the player
 fainting in hail). With five turns in place of no end, 60 of 68; with no weather, 13 of 26; Drizzle bringing
 sun, 76 of 79. Sand and hail hurt the reserve alike, so the cases do not tell them apart.
+
+**Water Absorb** (11) and **Volt Absorb** (10): a Water move with power, or any Electric move from another
+battler, Thunder Wave included, that hits the holder heals it a quarter of its maximum HP, truncated and at
+least 1, up to the maximum; the move then does nothing more, no damage and no status. The move's own draws come
+first: a damaging move's critical and random factor, then the accuracy draw; Thunder Wave's accuracy draw alone.
+The heal makes no draw, and a miss leaves the ability out. Mold Breaker (104) or Normalize (96) in the user
+leaves the move as it is (`likely`, from the explainer: check 0x02256148, script 178). `confirmed`:
+`battle_turns.py`'s absorb cases, the player's Water Gun, Thunder Shock or Thunder Wave at a wild Starly with
+the ability, at 120 of 200 HP or full, and the player with Mold Breaker: 20 cases, 120 of 120 turns the same.
+With a third in place of a quarter, 72 of 80; with Mold Breaker not read, 96 of 100; Thunder Wave not stopped,
+96 of 100; a damaging hit not stopped, 48 of 60. Not run: Normalize, a type changed by Weather Ball or Hidden
+Power, and Dry Skin (87), which the explainer reads as the Water Absorb rule and which stays refused.
 
 ## The AI's ability guess
 

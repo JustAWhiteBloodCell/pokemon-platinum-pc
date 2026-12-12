@@ -557,11 +557,41 @@ void breakScreens(Context &c, std::uint8_t target, const Action &a) {
 	s.screens[target % kSides] = {};
 }
 
+// The ability that takes a move's type: a Water move with power, or any Electric move from another battler.
+// Mold Breaker and Normalize in the user leave the move as it is.
+struct Absorber {
+	Ability ability;
+	Type type;
+	bool needsPower;
+};
+constexpr std::array kAbsorbers{Absorber{Ability::WaterAbsorb, Type::Water, true},
+                                Absorber{Ability::VoltAbsorb, Type::Electric, false}};
+
+bool absorb(Context &c, std::uint8_t target, Action &a) {
+	BattleState &s = c.state;
+	const Battler &self = s.battlers[c.who];
+	Battler &foe = s.battlers[target];
+	if (!a.hit || target == c.who || self.ability == Ability::MoldBreaker || self.ability == Ability::Normalize) {
+		return false;
+	}
+	const auto *row = std::ranges::find_if(kAbsorbers, [&](const Absorber &r) {
+		return foe.ability == r.ability && c.move.type == raw(r.type) && (!r.needsPower || c.move.power != 0);
+	});
+	if (row == kAbsorbers.end()) {
+		return false;
+	}
+	const auto heal = static_cast<std::uint16_t>(std::max(foe.maxHp / kAbsorbShare, 1));
+	a.absorbed = static_cast<std::uint16_t>(std::min<int>(heal, foe.maxHp - foe.hp));
+	foe.hp = static_cast<std::uint16_t>(foe.hp + a.absorbed);
+	a.hit = false;
+	return true;
+}
+
 Result<void> hitOne(Context &c, std::uint8_t target) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
 	const Move &m = c.move;
-	if (m.type == Type::Electric && (foe.ability == Ability::VoltAbsorb || foe.ability == Ability::MotorDrive)) {
+	if (m.type == Type::Electric && foe.ability == Ability::MotorDrive) {
 		return fail(std::format("battle: an Electric move at ability {} is not measured", foe.ability));
 	}
 	Action a = actionOf(c, target);
@@ -588,6 +618,10 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	}
 	if (!a.hit && m.effect == Effect::CrashOnMiss) {
 		return crashed(c, target, a, random);
+	}
+	if (absorb(c, target, a)) {
+		c.turn.actions.push_back(a);
+		return {};
 	}
 	if (m.effect == Effect::BrickBreak) {
 		if (s.count == kDoubleCount) {

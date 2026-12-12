@@ -315,7 +315,7 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 		return fail(std::format("battle: sleep on a battler with ability {} is not measured", target.ability));
 	}
 	if (move.effect == Effect::Paralyse) {
-		if (target.ability == Ability::Limber || target.ability == Ability::Synchronize || target.ability == Ability::VoltAbsorb ||
+		if (target.ability == Ability::Limber || target.ability == Ability::Synchronize ||
 		    target.ability == Ability::MotorDrive) {
 			return fail(std::format("battle: Thunder Wave on a battler with ability {} is not measured", target.ability));
 		}

@@ -661,6 +661,19 @@ CASES.update({
 		{**NEXT, **player_move(52, 25)}, switch="enemy", reserves=((19, (33,), ability),))
 	   for i, (name, ability) in enumerate((("rain", DRIZZLE), ("sun", DROUGHT))) for k in range(4)},
 })
+# Water Absorb (11) and Volt Absorb (10): the wild Starly holds one, hurt or at full HP; the player uses Water
+# Gun (55), Thunder Shock (84) or Thunder Wave (86) at it, or holds Mold Breaker (104).
+WATER_ABSORB, VOLT_ABSORB, MOLD_BREAKER = 11, 10, 104
+HURT = {(1, HP): u16(120)}
+CASES.update({
+	**{f"absorb-{name}{k}": Case(WILD, (0x8D000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                            {**LONG, **player_move(move, 35), (1, ABILITY): bytes([ability]), **extra})
+	   for i, (name, move, ability, extra) in enumerate((
+	       ("water", 55, WATER_ABSORB, HURT), ("full", 55, WATER_ABSORB, {}),
+	       ("volt", 84, VOLT_ABSORB, HURT), ("wave", 86, VOLT_ABSORB, {}),
+	       ("mold", 55, WATER_ABSORB, {**HURT, (0, ABILITY): bytes([MOLD_BREAKER])})))
+	   for k in range(4)},
+})
 # Rivalry (79): the male player's Turtwig and the wild Starly made male or female (as the charm cases); the
 # Starly with Rivalry Tackles the player, or the player with it Tackles the Starly; and a trainer's Pokémon
 # given it chooses under flag 0x01, its gender left as the game made it.

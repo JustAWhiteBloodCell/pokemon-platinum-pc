@@ -321,6 +321,35 @@ void turns() {
 		PT_CHECK(paid(110, 40) == 1);
 		PT_CHECK(paid(33, 1) == 1);
 	}
+	// Water Absorb (battle.md, Abilities): Water Gun at its holder heals a quarter of its HP, up to the most, and
+	// deals nothing, with the draws of a hit; Mold Breaker in the user lets it hit.
+	{
+		Data water = d;
+		water.moves[55] = d.moves[33];
+		water.moves[55].type = raw(Type::Water);
+		const auto gunned = [&](std::uint32_t seed, Ability user, std::uint16_t hp) {
+			BattleState one = wild(seed);
+			one.battlers[0].ability = raw(user);
+			one.battlers[0].moves = {55, 0, 0, 0};
+			one.battlers[0].pp = {25, 0, 0, 0};
+			one.battlers[1].ability = raw(Ability::WaterAbsorb);
+			one.battlers[1].maxHp = 200;
+			one.battlers[1].hp = hp;
+			one.battlers[1].moves = {45, 0, 0, 0};
+			one.battlers[1].pp = {40, 0, 0, 0};
+			auto played = step(one, {}, water);
+			PT_CHECK(played.has_value());
+			return std::pair{one, *played};
+		};
+		for (std::uint32_t seed = 0; seed < 20; ++seed) {
+			const auto [healed, turn] = gunned(seed, Ability::Overgrow, 120);
+			const Action &gun = turn.actions.front().battler == 0 ? turn.actions.front() : turn.actions.back();
+			PT_CHECK(healed.battlers[1].hp == 120 || healed.battlers[1].hp == 170);
+			PT_CHECK(gun.damage == 0 && (gun.absorbed == 0 || gun.absorbed == 50));
+			PT_CHECK(gunned(seed, Ability::Overgrow, 190).first.battlers[1].hp <= 200);
+			PT_CHECK(gunned(seed, Ability::MoldBreaker, 120).first.battlers[1].hp <= 120);
+		}
+	}
 	// Soundproof (battle.md, Abilities): Growl at its holder misses after the accuracy draw, unless the user
 	// has Mold Breaker.
 	{

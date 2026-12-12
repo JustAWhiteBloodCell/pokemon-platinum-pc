@@ -639,6 +639,8 @@ inline constexpr std::uint64_t kThickFatShare = 2;
 // Hustle and Pure Power (battle.md, Abilities): Hustle's Attack and its physical accuracy, in hundredths;
 // Pure Power's Attack factor.
 inline constexpr std::uint32_t kHustleAttackPercent = 150, kHustleAccuracyPercent = 80, kPurePowerFactor = 2;
+// Water Absorb and Volt Absorb heal a quarter of the holder's HP, at least 1 (battle.md).
+inline constexpr int kAbsorbShare = 4;
 // Rivalry (battle.md, Abilities): the power's hundredths at a defender of the attacker's gender, and of the
 // other.
 inline constexpr std::uint64_t kRivalSame = 125, kRivalOther = 75;

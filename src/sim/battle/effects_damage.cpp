@@ -334,6 +334,7 @@ Result<void> playStatus(Context &c) {
 	a.hit = *hit;
 	if (a.hit && guarded(s, target)) {
 		// Safeguard stops it after the accuracy draw, with no other draw (battle-moves.md, Safeguard).
+	} else if (absorb(c, target, a)) {
 	} else if (a.hit) {
 		if (c.move.effect == Effect::Confuse) {
 			if ((foe.condition & kConfusionTurns) == 0) {
