@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <expected>
@@ -477,6 +478,21 @@ struct Door {
 	bool operator==(const Door &) const = default;
 };
 inline constexpr std::uint8_t kDoorOpens = 0, kDoorCloses = 1, kDoorStill = 0xFF;
+// The sound a door's open (animation 0) or close makes, by the door's model (script-commands/300-399.md, Commands
+// 360-364).
+inline std::optional<std::uint16_t> doorSound(std::uint16_t model, std::uint8_t animation) {
+	constexpr std::array<std::uint16_t, 6> kHeavy{70, 75, 298, 427, 456, 484};
+	constexpr std::uint16_t kSliding = 442;
+	constexpr std::uint16_t kHeavyOpens = 1544, kSlidingOpens = 1492, kOpens = 1541, kCloses = 1543;
+	const bool isHeavy = std::ranges::contains(kHeavy, model);
+	if (animation == kDoorOpens) {
+		return isHeavy ? kHeavyOpens : model == kSliding ? kSlidingOpens : kOpens;
+	}
+	if (isHeavy || model == kSliding) {
+		return std::nullopt;
+	}
+	return kCloses;
+}
 inline constexpr std::size_t kMostDoors = 16;
 // The animation of a zone's prop of model 0x1F2 that 572 started (script-commands/500-599.md, Command 572), for whoever
 // draws it and plays its sounds: the animation (0 or 1), the set the command named (the rounds of its poses), and the

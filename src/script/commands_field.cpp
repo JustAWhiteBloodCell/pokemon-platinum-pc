@@ -49,22 +49,6 @@ Result<Door *> tagged(Machine &m, Command command) {
 	return &*found;
 }
 
-// The sound a door's open (animation 0) or close makes, by the door's model (script-commands/300-399.md, Commands
-// 360-364).
-std::optional<std::uint16_t> doorSound(std::uint16_t model, std::uint8_t animation) {
-	constexpr std::array<std::uint16_t, 6> kHeavy{70, 75, 298, 427, 456, 484};
-	constexpr std::uint16_t kSliding = 442;
-	constexpr std::uint16_t kHeavyOpens = 1544, kSlidingOpens = 1492, kOpens = 1541, kCloses = 1543;
-	const bool isHeavy = std::ranges::contains(kHeavy, model);
-	if (animation == kDoorOpens) {
-		return isHeavy ? kHeavyOpens : model == kSliding ? kSlidingOpens : kOpens;
-	}
-	if (isHeavy || model == kSliding) {
-		return std::nullopt;
-	}
-	return kCloses;
-}
-
 Commands::Meaning animate(Command command, std::uint8_t animation) {
 	return [=](Machine &m) -> Result<Flow> {
 		auto door = tagged(m, command);
