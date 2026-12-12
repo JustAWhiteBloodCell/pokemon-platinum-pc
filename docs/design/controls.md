@@ -89,12 +89,12 @@ the action that had it, and says so.
 ## The controls screen
 
 `controls` (F1; `back` alone on a pad) is to open it from anywhere in `pt_play`: the title, the field, a battle, a menu.
-While it is open it has every press and the game waits; `quit` (back + start, Escape) still quits. The screen is built
-(`apps::ControlsScreen`, `apps::ControlsView`), but `pt_play` does not open it yet (O28). On the Options screen, item
-asks for it too, and a hint at the title bar's right end says so ([options.md](options.md)). It is drawn in the engine's
-own colours with the ROM's font, at twice the DS's density over the whole picture: not the game's, so it is the same in
-every scene. The font is known to have letters, digits and space only, so key names with other characters are written as
-words ("Right bracket") and the D-pad as "D pad".
+While it is open it has every press and the game waits; `quit` (back + start, Escape) still quits.
+`apps::ControlsScreen` steps it and `apps::ControlsView` draws it and saves; `pt_play`'s title, intro and field loops
+each have one. On the Options screen, item asks for it too, and a hint at the title bar's right end says so
+([options.md](options.md)). It is drawn in the engine's own colours with the ROM's font, at twice the DS's density over
+the whole picture: not the game's, so it is the same in every scene. The font is known to have letters, digits and space
+only, so key names with other characters are written as words ("Right bracket") and the D-pad as "D pad".
 
 - **Left:** a pad in the Xbox layout, which a Steam Deck shares (A, B, X, Y; L1, R1, L2, R2; View and Menu; the
   sticks and the D-pad), the chosen action's buttons lit; below it, every control of that action in words ("A",
@@ -114,6 +114,12 @@ file that did not parse (the game then plays with the defaults) is written anew 
 
 `back` alone is pressed as it is let go, if no chord was made while it was held: back + start quits and does not
 open the screen.
+
+Checked with `pt_play --pad` (SDL's offscreen video, a fresh configuration folder): on the title, back opened it,
+D-pad down and south chose Down, west bound it (taken from Run) and `controls.txt` held `pad:west` under down; in the
+field (`--zone 3`) back opened it and east closed it, and on the Options screen north (item) opened it over the menu;
+back + start quit. Not opened in a battle (the field's loop has it, battles included), and not checked on a Steam
+Deck or a real gamepad ([O28](../open-items.md)).
 
 `controls_screen_test` steps it: moving, binding the next control and the line saying where it was taken from, the
 screen's own control and quit's while waiting, the refusals, clearing, reset and closing, the words, and the pad's

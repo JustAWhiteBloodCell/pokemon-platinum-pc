@@ -46,6 +46,9 @@ void stepControls(ControlsScreen &screen, const input::Actions &pressed, const s
 // How the screen names an action ("Confirm") and a control ("A", "D pad up", "View with Menu", "Right bracket").
 [[nodiscard]] std::string actionWords(input::Action action);
 [[nodiscard]] std::string controlWords(const input::Control &control);
+// The Options screen's hint: item's first pad control and first key, then "Controls" ("Y or Q Controls"); empty
+// when item has neither.
+[[nodiscard]] std::string controlsHint(const input::Bindings &bindings);
 
 // The screen's picture, kControlsWidth x kControlsHeight: twice the DS's screen each way, shown over the whole of it.
 inline constexpr std::uint32_t kControlsWidth = 512, kControlsHeight = 384;
@@ -57,6 +60,8 @@ class ControlsView {
 public:
 	// The ROM's font (graphic/pl_font.narc member 0); no file: the bindings are kept until the game ends, not saved.
 	static rom::Result<ControlsView> create(const fs::Tree &tree, std::optional<std::filesystem::path> file);
+	// With the player's controls.txt (input::bindingsPath in user::configDirectory), if there is a folder for it.
+	static rom::Result<ControlsView> forPlayer(const fs::Tree &tree);
 
 	[[nodiscard]] bool open() const { return screen_.has_value(); }
 	// Opens it on the controls action, or steps it if open, with the control pressed last. True while it is open:

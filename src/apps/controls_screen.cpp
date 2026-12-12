@@ -2,6 +2,7 @@
 
 #include "apps/menu_draw.h"
 #include "apps/naming_screen.h"
+#include "user/directories.h"
 
 #include <algorithm>
 #include <array>
@@ -126,6 +127,21 @@ void bindPressed(ControlsScreen &s, const Control &control) {
 }  // namespace
 
 std::string actionWords(Action action) { return std::string(kActionWords[static_cast<std::size_t>(action)]); }
+
+std::string controlsHint(const input::Bindings &bindings) {
+	std::vector<std::string> ways;
+	const auto &controls = bindings.controls(Action::Item);
+	for (const auto device : {Control::Device::Pad, Control::Device::Key}) {
+		const auto found = std::ranges::find(controls, device, &Control::device);
+		if (found != controls.end()) {
+			ways.push_back(device == Control::Device::Pad ? shortPadWords(*found) : controlWords(*found));
+		}
+	}
+	if (ways.empty()) {
+		return {};
+	}
+	return (ways.size() == 1 ? ways[0] : ways[0] + " or " + ways[1]) + " " + actionWords(Action::Controls);
+}
 
 std::string controlWords(const Control &control) {
 	switch (control.device) {
@@ -406,6 +422,11 @@ rom::Result<ControlsView> ControlsView::create(const fs::Tree &tree, std::option
 		return std::unexpected(rom::Error{"the controls screen's font: " + font.error().message});
 	}
 	return ControlsView(std::move(*font), std::move(file));
+}
+
+rom::Result<ControlsView> ControlsView::forPlayer(const fs::Tree &tree) {
+	const auto folder = user::configDirectory(user::processEnvironment());
+	return create(tree, folder ? std::optional(input::bindingsPath(*folder)) : std::nullopt);
 }
 
 bool ControlsView::step(input::Controls &controls, const input::Actions &pressed,

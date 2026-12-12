@@ -5,6 +5,7 @@
 #include <span>
 
 #include "apps/battle_screen.h"
+#include "apps/controls_screen.h"
 #include "apps/cut_in.h"
 #include "apps/field_menu.h"
 #include "apps/naming_screen.h"
@@ -208,6 +209,11 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	std::vector<std::uint8_t> saved = game.save();
 	auto files = seen(game.rules());
 	std::uint64_t lastLook = platform::Window::now(), steps = 0;
+	auto controlsView = apps::ControlsView::forPlayer(tree);
+	if (!controlsView) {
+		return failed(controlsView.error().message);
+	}
+	menus->setControlsHint(apps::controlsHint(controls->bindings()));
 	bool broken = false;  // the rules failed: the field waits until they are fixed
 	bool confirm = false;  // pressed, for the next step: a picture with no step keeps it
 	std::string scriptError;
@@ -252,7 +258,22 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				controls->apply(*change);
 			}
 		}
-		const input::Actions pressed = controls->takePressed();
+		input::Actions pressed = controls->takePressed();
+		// The controls screen has the presses while it is open, and the game waits (controls.md); quit still quits.
+		const bool controlsWere = controlsView->open();
+		if (menus->takeControlsAsked()) {
+			pressed.set(static_cast<std::size_t>(Action::Controls));  // item on the Options screen
+		}
+		if (controlsView->step(*controls, pressed, controls->takeLastPressed())) {
+			pressed &= input::Actions{}.set(static_cast<std::size_t>(Action::Quit));
+		}
+		if (controlsWere && !controlsView->open()) {
+			menus->setControlsHint(apps::controlsHint(controls->bindings()));
+		}
+		if (padding && controlsView->open() != controlsWere) {
+			std::printf("pt_play --pad: the controls screen %s at poll %llu\n", controlsWere ? "closes" : "opens",
+						static_cast<unsigned long long>(window->polls()));
+		}
 		confirm = confirm || input::has(pressed, Action::Confirm);
 		if (input::has(pressed, Action::Quit)) {
 			running = false;
@@ -303,7 +324,10 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			}
 		}
 		// Every step is drawn, however many there are for this picture (R1).
-		const std::uint64_t due = broken ? 0 : pacer.due(platform::Window::now());
+		std::uint64_t due = broken ? 0 : pacer.due(platform::Window::now());
+		if (controlsView->open()) {
+			due = 0;  // the steps due while it is open are dropped: the game waits
+		}
 		const sim::FieldInput input = input::fieldInput(controls->held());
 		input::Actions battlePressed = pressed;  // the menu takes a press once, on the picture's first step
 		for (std::uint64_t i = 0; i < due && running; ++i) {
@@ -455,8 +479,9 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			running = quitAfter == 0 || steps < quitAfter;
 		}
 		if (due == 0) {
-			// Nothing stepped: the picture still shows where the player is, as after a reload.
-			auto scene = battle->active(game) && battle->drawable() ? battle->scene(*renderer, platform::Window::now())
+			// Nothing stepped: the picture still shows where the player is, as after a reload, or the controls screen.
+			auto scene = controlsView->open()                         ? controlsView->scene(*renderer)
+						 : battle->active(game) && battle->drawable() ? battle->scene(*renderer, platform::Window::now())
 																	   : fieldScene();
 			if (!scene) {
 				return failed(scene.error().message);

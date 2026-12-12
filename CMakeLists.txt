@@ -343,7 +343,7 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_actions.cpp src/
 target_link_libraries(pt_play_core PUBLIC pt_sim pt_wild pt_eggs pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
 add_executable(pt_play src/apps/pt_play.cpp src/apps/pt_play_args.cpp src/apps/pt_play_still.cpp src/apps/pt_play_title.cpp
 	src/apps/pt_play_window.cpp src/apps/rom_pick.cpp)
-target_link_libraries(pt_play PRIVATE pt_new_game pt_cut_in pt_intro_screen pt_naming_screen pt_title_screen pt_starter_screen pt_swirl_screen pt_battle_screen pt_field_menu pt_shop_screen pt_records_screen pt_trade_play pt_game_audio pt_play_core pt_input pt_user pt_platform)
+target_link_libraries(pt_play PRIVATE pt_new_game pt_cut_in pt_intro_screen pt_naming_screen pt_title_screen pt_starter_screen pt_swirl_screen pt_battle_screen pt_field_menu pt_shop_screen pt_records_screen pt_trade_play pt_game_audio pt_play_core pt_controls_screen pt_input pt_user pt_platform)
 add_executable(play_test tests/play_test.cpp tests/play_battle_test.cpp tests/play_field_test.cpp tests/play_saves_test.cpp
 	tests/play_screens_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_talk_test.cpp)
 target_link_libraries(play_test PRIVATE pt_play_core pt_field_menu pt_swirl_screen)
@@ -447,7 +447,7 @@ add_test(NAME title_screen COMMAND title_screen_test)
 add_library(pt_naming_screen STATIC src/apps/naming_screen.cpp)
 target_link_libraries(pt_naming_screen PUBLIC pt_menu_draw pt_play_core)
 add_library(pt_controls_screen STATIC src/apps/controls_screen.cpp)
-target_link_libraries(pt_controls_screen PUBLIC pt_naming_screen pt_input)
+target_link_libraries(pt_controls_screen PUBLIC pt_naming_screen pt_input pt_user)
 add_executable(controls_screen_test tests/controls_screen_test.cpp)
 target_link_libraries(controls_screen_test PRIVATE pt_controls_screen)
 add_test(NAME controls_screen COMMAND controls_screen_test)

@@ -84,6 +84,13 @@ void refusals() {
 }
 
 void words() {
+	// The Options screen's hint names item's pad control and key; with item cleared there is none.
+	input::Bindings bindings = input::Bindings::defaults();
+	PT_CHECK(apps::controlsHint(bindings) == "Y or Q Controls");
+	for (const input::Control &control : std::vector(bindings.controls(Action::Item))) {
+		bindings.unbind(control);
+	}
+	PT_CHECK(apps::controlsHint(bindings).empty());
 	PT_CHECK(apps::actionWords(Action::Confirm) == "Confirm" && apps::actionWords(Action::Controls) == "Controls");
 	PT_CHECK(apps::controlWords({Device::Pad, "south", 0}) == "A");
 	PT_CHECK(apps::controlWords({Device::Pad, "back+start", 0}) == "View with Menu");

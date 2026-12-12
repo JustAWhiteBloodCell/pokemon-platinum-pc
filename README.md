@@ -35,6 +35,7 @@ gives them to the party, uses medicine, repels and the Escape Rope, and throws t
 | 🟡 | Pokédex | What it lists and records, and its unlocks, as the game does; list, entry and area pages with pictures drawn as the game's, in play too ([screen](docs/design/pokedex-screen.md)) |
 | 🟡 | Trainer card | Front and back from the player entry, built from the save, turned with A; Down shows the badge case ([card](docs/design/trainer-card.md)) |
 | 🟡 | Options | The options screen as the game's, kept in the save; play uses the frame, the text speed, the sound, the battle style and scene ([options](docs/design/options.md)) |
+| 🟡 | Controls | Keyboard and gamepad; F1 or the pad's View button opens a controls screen that rebinds by pressing ([controls](docs/design/controls.md)) |
 | 🟡 | Release | A Flatpak bundle for Linux and the Steam Deck; it asks for your ROM on the first run ([release](docs/design/release.md)) |
 
 ## Play

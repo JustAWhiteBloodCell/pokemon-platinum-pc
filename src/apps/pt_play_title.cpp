@@ -5,6 +5,7 @@
 #include <deque>
 #include <functional>
 
+#include "apps/controls_screen.h"
 #include "apps/intro_screen.h"
 #include "apps/naming_screen.h"
 #include "apps/pt_play_parts.h"
@@ -58,11 +59,16 @@ namespace {
 // the screen is done; `picture` draws it. With `typed`, typing goes to it and the keys that type (one character, or
 // Space) are not the controls'. Returns false when the player quits.
 template <class Step, class Draw>
-rom::Result<bool> runScreen(platform::Window &window, input::Controls &controls, const render::Settings &settings,
-							Step step, Draw picture, const std::function<void(std::string_view)> &typed = {}) {
+rom::Result<bool> runScreen(platform::Window &window, input::Controls &controls, const fs::Tree &tree,
+							const render::Settings &settings, Step step, Draw picture,
+							const std::function<void(std::string_view)> &typed = {}) {
 	auto renderer = render::Renderer::create(window.device(), settings);
 	if (!renderer) {
 		return std::unexpected(rom::Error{renderer.error().message});
+	}
+	auto view = apps::ControlsView::forPlayer(tree);
+	if (!view) {
+		return std::unexpected(view.error());
 	}
 	const std::array<render::Vertex, 4> vertices{{{{-1, -1, 0.5f}, {255, 255, 255, 255}, {0, 0}},
 												  {{1, -1, 0.5f}, {255, 255, 255, 255}, {1, 0}},
@@ -95,6 +101,28 @@ rom::Result<bool> runScreen(platform::Window &window, input::Controls &controls,
 		}
 		if (input::has(pressed, input::Action::Fullscreen)) {
 			window.toggleFullscreen();
+		}
+		// The controls screen has the presses while it is open, and the screen waits (controls.md).
+		if (view->step(controls, pressed, controls.takeLastPressed())) {
+			(void)pacer.due(platform::Window::now());
+			if (!view->open()) {
+				shown = {};  // the screen's picture is drawn anew
+				continue;
+			}
+			auto scene = view->scene(*renderer);
+			if (!scene) {
+				return std::unexpected(scene.error());
+			}
+			if (auto ok = renderer->draw(*scene); !ok) {
+				return std::unexpected(rom::Error{ok.error().message});
+			}
+			if (auto presented = window.present(*renderer); !presented) {
+				return std::unexpected(rom::Error{presented.error().message});
+			}
+			if (auto ended = renderer->endPicture(); !ended) {
+				return std::unexpected(rom::Error{ended.error().message});
+			}
+			continue;
 		}
 		for (std::uint64_t due = pacer.due(platform::Window::now()); due > 0; --due) {
 			if (step(std::exchange(pressed, {}))) {
@@ -150,7 +178,7 @@ rom::Result<std::optional<TitleChoice>> runTitle(platform::Window &window, input
 	}
 	apps::MainMenuChoice choice{};
 	auto ran = runScreen(
-		window, controls, settings,
+		window, controls, tree, settings,
 		[&](input::Actions pressed) {
 			choice = apps::stepTitleFlow(flow, pressed);
 			return choice == apps::MainMenuChoice::Continue || choice == apps::MainMenuChoice::NewGame;
@@ -173,7 +201,7 @@ rom::Result<std::optional<Names>> runIntro(platform::Window &window, input::Cont
 	std::string pending;  // typed since the last frame
 	window.setTextInput(true);
 	auto ran = runScreen(
-		window, controls, settings,
+		window, controls, tree, settings,
 		[&](input::Actions pressed) {
 			++names.frames;
 			for (const char c : std::exchange(pending, {})) {
