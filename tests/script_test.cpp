@@ -1320,6 +1320,21 @@ void flow() {
 		PT_CHECK(added(0x73, 9'950, 100) == script::kNarrowCap);
 		PT_CHECK(added(0x23, 5, 0xFFFF'FFFFu) == 4u);
 		PT_CHECK(!added(0x94, 0, 1));
+		// 820: the same with an amount that is a value (tools/harness/script_store.py).
+		const auto addedValue = [&](std::uint16_t id, std::uint32_t start, std::uint16_t value) {
+			Builder vb(1);
+			vb.entry(0);
+			vb.op(setNumber).u16(0x8005).u16(value).op(addToRecordValue).u16(id).u16(0x8005).op(cmd::end);
+			const Blob vf = vb.done();
+			script::ScriptState vs;
+			vs.records[id] = start;
+			PT_CHECK(script::start(vs, one(vf), {0, 0, 0}) && script::step(vs, commands, one(vf), in));
+			PT_CHECK(vs.contexts.empty());
+			return vs.records[id];
+		};
+		PT_CHECK(addedValue(0x23, 5, 7) == 12u);
+		PT_CHECK(addedValue(0x23, 999'999'995, 7) == script::kWideLargerCap);
+		PT_CHECK(addedValue(0x73, 9'950, 100) == script::kNarrowCap);
 	}
 	// 696 writes a record of kind 10 of a party slot (a value) into group 2 as 566 writes its own: the date, the
 	// species, gender, language, game and name; a second leaves it (tools/harness/script_member_record.py). A slot past
@@ -1709,6 +1724,33 @@ void flow() {
 		}
 		script::ScriptState bare;
 		PT_CHECK(script::start(bare, one(moneyf), {0, 0, 0}) && !script::step(bare, commands, one(moneyf), {}));
+	}
+	// 419 takes an amount (a value) from the money, down to 0, and 427 answers as 113 with a value; both count what
+	// 419 took, which waits in `moneyTaken` for whoever holds the money (tools/harness/script_store.py).
+	{
+		const auto run = [&](std::uint32_t money, std::uint16_t take, std::uint16_t wanted) {
+			Builder tb(1);
+			tb.entry(0);
+			tb.op(setNumber).u16(0x8005).u16(wanted);
+			tb.op(takeMoney).u16(take).op(hasMoneyValue).u16(0x8000).u16(0x8005).op(hasMoney).u16(0x8001).u16(wanted).u16(0);
+			tb.op(cmd::end);
+			const Blob takef = tb.done();
+			script::Input in;
+			in.money = money;
+			script::ScriptState ss;
+			PT_CHECK(script::start(ss, one(takef), {0, 0, 0}) && script::step(ss, commands, one(takef), in));
+			PT_CHECK(ss.contexts.empty() && script::load(script::save(ss)) == ss);
+			return std::tuple{ss.moneyTaken, *script::variable(ss, 0x8000), *script::variable(ss, 0x8001)};
+		};
+		PT_CHECK((run(1000, 300, 700) == std::tuple{300u, std::uint16_t{1}, std::uint16_t{1}}));
+		PT_CHECK((run(1000, 300, 701) == std::tuple{300u, std::uint16_t{0}, std::uint16_t{0}}));
+		PT_CHECK((run(100, 300, 0) == std::tuple{100u, std::uint16_t{1}, std::uint16_t{1}}));
+		Builder bb(1);
+		bb.entry(0);
+		bb.op(takeMoney).u16(1).op(cmd::end);
+		const Blob baref = bb.done();
+		script::ScriptState bare;
+		PT_CHECK(script::start(bare, one(baref), {0, 0, 0}) && !script::step(bare, commands, one(baref), {}));
 	}
 	// 526 makes the map block the tram's at stop 2, or keeps the tram's own; 528 gives 5 at the stop written, else 6,
 	// and fails with no tram; each in the same frame (tools/harness/script_tram.py).

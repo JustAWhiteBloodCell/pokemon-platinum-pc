@@ -1101,6 +1101,9 @@ struct ScriptState {
 	std::array<std::uint32_t, kRecordCount> records{};
 	// The badges 348 gave, a bit each, for whoever holds the badges to add and clear; 347 counts them as held.
 	std::uint8_t badgesGiven = 0;
+	// The money 419 took (script-commands/400-499.md, Command 419), for whoever holds the money to take, never past what
+	// it holds, and clear; 113 and 427 count it as gone.
+	std::uint32_t moneyTaken = 0;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (script-commands/200-299.md, Command 235).
 	bool whiteOut = false;

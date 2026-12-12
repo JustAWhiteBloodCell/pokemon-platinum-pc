@@ -661,17 +661,59 @@ Result<Flow> onGetGender(Machine &m) {
 
 // 113 (script-commands/100-199.md, Command 113): a variable out, then an amount of four bytes, never a variable. The
 // variable gets 1 if the player has at least that much money, else 0.
+// The money the save gives, less what 419 took this step; `command` names the asker when no save gives it.
+Result<std::uint32_t> moneyLeft(Machine &m, std::uint16_t command) {
+	if (!m.input().money) {
+		return fail(std::format("{} asks for the money, and no save is given", command));
+	}
+	return *m.input().money - std::min(*m.input().money, m.state().moneyTaken);
+}
+
 Result<Flow> onHasMoney(Machine &m) {
 	auto out = m.u16();
 	auto amount = out.and_then([&](std::uint16_t) { return m.s32(); });
 	if (!amount) {
 		return std::unexpected(amount.error());
 	}
-	if (!m.input().money) {
-		return fail("113 asks for the money, and no save is given");
+	auto money = moneyLeft(m, 113);
+	if (!money) {
+		return std::unexpected(money.error());
 	}
-	auto set = setVariable(m.state(), *out, *m.input().money >= static_cast<std::uint32_t>(*amount) ? 1 : 0);
+	auto set = setVariable(m.state(), *out, *money >= static_cast<std::uint32_t>(*amount) ? 1 : 0);
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 427 (script-commands/400-499.md, Command 427): a variable, then an amount (a value); the variable gets 1 if the
+// money left is at least the amount, else 0.
+Result<Flow> onHasMoneyValue(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto amount = values<1>(m);
+	if (!amount) {
+		return std::unexpected(amount.error());
+	}
+	auto money = moneyLeft(m, 427);
+	if (!money) {
+		return std::unexpected(money.error());
+	}
+	auto set = setVariable(m.state(), *out, *money >= (*amount)[0] ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 419 (script-commands/400-499.md, Command 419): an amount (a value) is taken from the money, which stops at 0.
+Result<Flow> onTakeMoney(Machine &m) {
+	auto amount = values<1>(m);
+	if (!amount) {
+		return std::unexpected(amount.error());
+	}
+	auto money = moneyLeft(m, 419);
+	if (!money) {
+		return std::unexpected(money.error());
+	}
+	m.state().moneyTaken += std::min<std::uint32_t>(*money, (*amount)[0]);
+	return Flow::Continue;
 }
 
 // The money box's window in tiles, the coins box's, and the screen's, which a box with its frame (a tile all round)
@@ -732,6 +774,8 @@ Result<Flow> redrawBox(Machine &m, const CountBox &kind) {
 
 void addTextCommands(Commands &c) {
 	c.set(Command::HasMoney, onHasMoney);
+	c.set(Command::HasMoneyValue, onHasMoneyValue);
+	c.set(Command::TakeMoney, onTakeMoney);
 	for (const CountBox *kind : {&kMoneyBox, &kCoinBox}) {
 		c.set(kind->open, [kind](Machine &m) { return openBox(m, *kind); });
 		c.set(kind->close, [kind](Machine &m) { return closeBox(m, *kind); });
