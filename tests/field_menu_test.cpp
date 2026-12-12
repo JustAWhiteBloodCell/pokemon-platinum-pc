@@ -191,6 +191,41 @@ void fieldMenu() {
 	PT_CHECK(p.extent.width == 104 && p.extent.height == 160);
 	PT_CHECK(at(p, 8 + 28, 8 + 4 + 24 * 5) == rgba(2001) && at(p, 8 + 12, 8 + 4 + 24) == rgba(2001) &&
 			 at(p, 8 + 12, 8 + 4) == rgba(30001));
+	// With sprites: no arrow; each row's icon from (6, 4 + 24 row), its block's colour 1 in row 0, the chosen one's in
+	// row 1, a quarter turn about its centre taking its pixel (1, 1) to (31, 1); the highlight's three blocks from
+	// (4, 4 + 24 cursor).
+	apps::FieldMenuSprites sprites;
+	constexpr std::size_t kBlockTiles = 16, kIconBlocks = 7, kTileBytes = 32;
+	sprites.icons.data.assign(kIconBlocks * kBlockTiles * kTileBytes, 0);
+	sprites.highlight.data.assign(3 * kBlockTiles * kTileBytes, 0);
+	for (std::size_t b = 0; b < kIconBlocks; ++b) {
+		sprites.icons.data[b * kBlockTiles * kTileBytes + 4] = 0x10;  // pixel (1, 1) of each icon
+	}
+	sprites.highlight.data[2 * kBlockTiles * kTileBytes] = 0x01;  // the left block's pixel (0, 0)
+	sprites.colors.colors.assign(32, 0);
+	sprites.colors.colors[1] = 1111;
+	sprites.colors.colors[17] = 2222;
+	const std::vector<FieldEntry> entries = apps::fieldEntries(true);
+	const auto drawn = [&](apps::FieldMenuPose pose) {
+		return apps::fieldMenuPicture(art(), font(), std::vector<std::vector<std::uint16_t>>(6, {5}), 1, &sprites, entries,
+									  pose);
+	};
+	const render::Picture still = drawn({});
+	PT_CHECK(at(still, 8 + 12, 8 + 4 + 24) != rgba(2001) && at(still, 7, 5) == rgba(1111));
+	PT_CHECK(at(still, 7, 5 + 24) == rgba(2222) && at(still, 4, 4 + 24) == rgba(2222));
+	constexpr std::uint16_t kQuarter = 0x4000;
+	const render::Picture turned = drawn({kQuarter, 4096});
+	PT_CHECK(at(turned, 7, 5 + 24) != rgba(2222) && at(turned, 6 + 31, 5 + 24) == rgba(2222));
+	// Its pose: grown by the second animation of the entry's three, from 2 frames a tick, then the third, looping.
+	apps::FieldMenuSprites moving;
+	formats::g2d::Sequence grow{0, 1, 1, {{{0, 0, 5000, 5000, 0, 0}, 2}}};
+	formats::g2d::Sequence rock{0, 1, 2, {{{0, 100, 4096, 4096, 0, 0}, 1}, {{0, 200, 4096, 4096, 0, 0}, 1}}};
+	moving.moves.sequences = {{}, {}, {}, {}, grow, rock};
+	PT_CHECK(apps::fieldMenuPose(moving, FieldEntry::Pokemon, true, 3) == (apps::FieldMenuPose{0, 5000}));
+	PT_CHECK(apps::fieldMenuPose(moving, FieldEntry::Pokemon, true, 4) == (apps::FieldMenuPose{100, 4096}));
+	PT_CHECK(apps::fieldMenuPose(moving, FieldEntry::Pokemon, true, 6) == (apps::FieldMenuPose{200, 4096}));
+	PT_CHECK(apps::fieldMenuPose(moving, FieldEntry::Pokemon, false, 4) == (apps::FieldMenuPose{100, 4096}));
+	PT_CHECK(apps::fieldMenuPose(moving, FieldEntry::Bag, false, 4) == apps::FieldMenuPose{});
 }
 
 void playersRom() {

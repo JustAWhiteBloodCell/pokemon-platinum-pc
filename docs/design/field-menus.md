@@ -513,11 +513,26 @@ member 0's, in member 24's colours (BG palette 11), and its window's colours are
 palette 12): both read in palette RAM with the menu open and found in the ROM by their bytes (`apps::MenuStyle::List`).
 
 `confirmed` by `menu_field.py`: from a save state on Route 201 with one Pokémon, X shows POKéMON, BAG, the player,
-SAVE, OPTIONS and EXIT, and every pixel of the engine's picture (`pt_menu --field 0`) equals the game's, but for the
-icons' column and the cursor's row with a pixel above and below (9,488 pixels, 0 differ). The game's icons and the
-highlight of the cursor's row are sprites, not read: the engine draws the font's arrow at the window's (12, 4 + 24 x
-cursor) instead. Fonts 0 and 1 of `pl_font.narc` draw these words the same; the engine uses 0; which one the game uses is
-open (not run).
+SAVE, OPTIONS and EXIT, and every pixel of the engine's picture (`pt_menu --field 0`) equals the game's. Fonts 0 and 1
+of `pl_font.narc` draw these words the same; the engine uses 0; which one the game uses is open (not run).
+
+The icons and the highlight of the cursor's row are sprites (`apps::FieldMenuSprites`), found by reading the game's
+OAM, sprite VRAM and palette RAM with the menu open and finding the bytes in the ROM: `graphic/menu_gra.narc` member 6
+holds ten 32 x 32 blocks of 16 tiles; the game loads blocks 0-6 and shows block n for entry n (Pokémon 1 to Exit 6
+seen; the Pokédex as 0 is a `guess`, as are Chat and Retire), each at the screen's (158, 4 + 24 x row), over the
+window. Member 2's three blocks are the highlight, 2, 1 and 0 from the left at (156, 188, 220; 4 + 24 x cursor), below
+the icons. Member 5's colours: row 1 for the highlight and the chosen icon, row 0 for the others. The chosen icon is an
+affine sprite in its own 32 x 32 box: member 3's animations, three for block n from 3n, at rest, growing and rocking.
+Growing is 1, 1.1, 1.3, 1.1 and 1 times its size for 1, 3, 3, 3 and 1 ticks; rocking turns it 0, 4, 8, 10, 8, 4, 0,
+-4, -8, -10, -8 and -4 degrees, 2 ticks each, round and round; a tick is 2 frames. The menu opens rocking; when the
+cursor comes to an entry it grows, then rocks from the start. The sprite's matrix is the sine and cosine of the turn
+(a table of 4096 steps in 20.12), times 4096 over the size, shifted down 4 bits (OAM read each frame: `confirmed`).
+`fieldMenuPose` gives the pose; play counts the frames in `FieldMenu::chosenFrames`.
+
+`confirmed` by `menu_field.py ROM STATE PPM CURSOR FRAMES` (`pt_menu --field CURSOR,FRAMES`): 0 of 15,588 pixels differ,
+opened on row 0 at frames 2, 47, and after Down to rows 2 and 5 at frames 2, 30 and 50; a sweep of every frame 2-60,
+opened and after two Downs, matched the engine's frame for frame. The game shows the menu, and a moved cursor, 2 frames
+after the animation starts (6 frames after X's first frame, 2 after Down's); the engine shows them at once (O49).
 
 In play, `FieldMenus::step` opens it on X when the field is still (no battle, script, message, motion or scripted
 move); while it is open the field waits, as for a battle. It shows the Pokédex first once it is given (`ScriptState::dexGiven`,

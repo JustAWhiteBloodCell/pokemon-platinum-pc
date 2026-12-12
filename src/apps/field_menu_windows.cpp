@@ -12,10 +12,13 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <tuple>
 #include <utility>
 
 namespace pt::apps {
@@ -148,14 +151,150 @@ render::Picture boardPicture(const BoardArt &art, const formats::g2d::Tiles *pic
 	return out;
 }
 
+Result<FieldMenuSprites> readFieldMenuSprites(const fs::Tree &tree) {
+	const auto read = [&]<class T>(std::size_t n, Result<T> (*parse)(rom::Bytes)) -> Result<T> {
+		auto bytes = tree.member(kMenuSprites, n);
+		auto out = bytes ? parse(*bytes) : std::unexpected(Error{bytes.error().message});
+		if (!out) {
+			return std::unexpected(Error{std::string(kMenuSprites) + " member " + std::to_string(n) + ": " +
+										out.error().message});
+		}
+		return out;
+	};
+	auto icons = read(kMenuIconTiles, formats::g2d::readTiles);
+	auto highlight = read(kMenuHighlightTiles, formats::g2d::readTiles);
+	auto colors = read(kMenuSpriteColors, formats::g2d::readPalettes);
+	auto moves = read(kMenuIconMoves, formats::g2d::readAnimations);
+	if (!icons || !highlight || !colors || !moves) {
+		return std::unexpected(!icons ? icons.error() : !highlight ? highlight.error() : !colors ? colors.error()
+																								: moves.error());
+	}
+	return FieldMenuSprites{std::move(*icons), std::move(*highlight), std::move(*colors), std::move(*moves)};
+}
+
+namespace {
+
+// A block's animations: at rest, grown and rocking (FieldMenuSprites).
+enum class IconMove : std::size_t { Rest = 0, Grow, Rock };
+constexpr std::size_t kIconMoves = 3;
+
+// The element shown `ticks` into a sequence, and whether the sequence was over (it plays once, mode 1) before it.
+std::pair<std::optional<formats::g2d::Element>, std::uint32_t> elementAt(const formats::g2d::Sequence &sequence,
+																		 std::uint32_t ticks) {
+	constexpr std::uint32_t kLoops = 2;
+	std::uint32_t total = 0;
+	for (const formats::g2d::Frame &f : sequence.frames) {
+		total += f.duration;
+	}
+	if (total == 0) {
+		return {std::nullopt, 0};
+	}
+	if (ticks >= total && sequence.mode != kLoops) {
+		return {std::nullopt, ticks - total};
+	}
+	ticks %= total;
+	for (const formats::g2d::Frame &f : sequence.frames) {
+		if (ticks < f.duration) {
+			return {f.element, 0};
+		}
+		ticks -= f.duration;
+	}
+	return {std::nullopt, 0};
+}
+
+}  // namespace
+
+FieldMenuPose fieldMenuPose(const FieldMenuSprites &sprites, FieldEntry chosen, bool moved, std::uint32_t frames) {
+	const auto sequence = [&](IconMove m) -> const formats::g2d::Sequence * {
+		const std::size_t n = kIconMoves * static_cast<std::size_t>(chosen) + static_cast<std::size_t>(m);
+		return n < sprites.moves.sequences.size() ? &sprites.moves.sequences[n] : nullptr;
+	};
+	std::uint32_t ticks = frames / kMenuIconTickFrames;
+	std::optional<formats::g2d::Element> shown;
+	if (moved && sequence(IconMove::Grow) != nullptr) {
+		std::tie(shown, ticks) = elementAt(*sequence(IconMove::Grow), ticks);
+	}
+	if (!shown && sequence(IconMove::Rock) != nullptr) {
+		shown = elementAt(*sequence(IconMove::Rock), ticks).first;
+	}
+	return shown ? FieldMenuPose{shown->rotation, shown->scaleX} : FieldMenuPose{};
+}
+
+namespace {
+
+// The sprites' places in the menu's picture (field-menus.md, Field menu): a row's icon at (6, 4 + 24 x row); the
+// highlight's three blocks from (4, 4 + 24 x cursor), kSpriteSide apart, its last block first.
+constexpr std::int64_t kSpriteSide = 32, kSpriteTiles = 4, kIconX = 6, kHighlightX = 4, kSpriteY = 4, kRow = 24;
+constexpr std::size_t kHighlightBlocks = 3, kChosenColors = 1;
+
+// The console's matrix for a sprite turned by `pose` (8.8 fixed point; field-menus.md, Field menu): its sine and
+// cosine from a table of kSineSteps a turn in 20.12, over the scale, kept to 8 fractional bits by flooring.
+struct Matrix {
+	std::int32_t pa = 256, pb = 0, pc = 0, pd = 256;
+};
+Matrix matrixOf(FieldMenuPose pose) {
+	constexpr int kSineSteps = 4096, kStepShift = 4, kFxOne = 4096, kToEight = 4;
+	if (pose.scale <= 0) {
+		return {};
+	}
+	const double angle = 2 * std::numbers::pi * (pose.rotation >> kStepShift) / kSineSteps;
+	const auto fx = [](double v) { return static_cast<std::int32_t>(std::lround(v * kFxOne)); };
+	const auto over = [&](std::int32_t v) { return (v * kFxOne / pose.scale) >> kToEight; };
+	const std::int32_t sine = fx(std::sin(angle)), cosine = fx(std::cos(angle));
+	return {over(cosine), over(sine), over(-sine), over(cosine)};
+}
+
+// Block `block` of 4 x 4 tiles, stored one after the other, its opaque pixels in row `row` of `colors`, through
+// `matrix` about its centre as the console draws a sprite turned in its own box: a pixel (x, y) of the box shows the
+// block's pixel ((pa dx + pb dy) >> 8, (pc dx + pd dy) >> 8) from the centre, dx and dy its own from the centre.
+void drawBlock(render::Picture &out, const formats::g2d::Tiles &tiles, std::size_t block,
+			   const formats::g2d::Palettes &colors, std::size_t row, std::int64_t x0, std::int64_t y0,
+			   Matrix matrix = {}) {
+	constexpr std::size_t kRowColors = 16;
+	constexpr std::int64_t kHalf = kSpriteSide / 2, kEight = 8;
+	for (std::int64_t y = 0; y < kSpriteSide; ++y) {
+		for (std::int64_t x = 0; x < kSpriteSide; ++x) {
+			const std::int64_t sx = ((matrix.pa * (x - kHalf) + matrix.pb * (y - kHalf)) >> kEight) + kHalf;
+			const std::int64_t sy = ((matrix.pc * (x - kHalf) + matrix.pd * (y - kHalf)) >> kEight) + kHalf;
+			if (sx < 0 || sy < 0 || sx >= kSpriteSide || sy >= kSpriteSide) {
+				continue;
+			}
+			const auto tile = block * kSpriteTiles * kSpriteTiles + static_cast<std::size_t>(sy / 8 * kSpriteTiles + sx / 8);
+			const std::uint8_t v = tiles.pixel(tile, static_cast<unsigned>(sx % 8), static_cast<unsigned>(sy % 8));
+			const std::size_t c = row * kRowColors + v;
+			if (v != 0 && c < colors.colors.size()) {
+				putPixel15(out, x0 + x, y0 + y, colors.colors[c]);
+			}
+		}
+	}
+}
+
+}  // namespace
+
 render::Picture fieldMenuPicture(const MenuArt &art, const formats::Font &font,
-								 std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor) {
+								 std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor,
+								 const FieldMenuSprites *sprites, std::span<const FieldEntry> entries, FieldMenuPose pose) {
 	render::Picture out = menuWindow(art, 11, static_cast<std::uint32_t>(3 * rows.size()));
 	for (std::size_t row = 0; row < rows.size(); ++row) {
 		write(out, font, art, rows[row], 8 + 28, 8 + 4 + 24 * static_cast<std::int64_t>(row));
 	}
+	if (sprites == nullptr) {
+		if (cursor < rows.size()) {
+			write(out, font, art, {kMenuCursor}, 8 + 12, 8 + 4 + 24 * std::int64_t{cursor});
+		}
+		return out;
+	}
+	// The game's sprites are over its layers, the icons over the highlight.
 	if (cursor < rows.size()) {
-		write(out, font, art, {kMenuCursor}, 8 + 12, 8 + 4 + 24 * std::int64_t{cursor});
+		for (std::size_t n = 0; n < kHighlightBlocks; ++n) {
+			drawBlock(out, sprites->highlight, kHighlightBlocks - 1 - n, sprites->colors, kChosenColors,
+					  kHighlightX + kSpriteSide * static_cast<std::int64_t>(n), kSpriteY + kRow * std::int64_t{cursor});
+		}
+	}
+	for (std::size_t row = 0; row < entries.size() && row < rows.size(); ++row) {
+		const bool chosen = row == cursor;
+		drawBlock(out, sprites->icons, static_cast<std::size_t>(entries[row]), sprites->colors, chosen ? kChosenColors : 0,
+				  kIconX, kSpriteY + kRow * static_cast<std::int64_t>(row), chosen ? matrixOf(pose) : Matrix{});
 	}
 	return out;
 }

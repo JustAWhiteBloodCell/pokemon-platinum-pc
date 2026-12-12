@@ -2,7 +2,7 @@
 // magenta where it is clear.
 //
 // usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY] |
-//                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
+//                --field CURSOR[,FRAMES] [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
 //                --contest ABLE[,MEMBER,ITEM] [--cursor N] [--icon-frame F] |
 //                --bag P,S,R (--items COUNT | --item ITEM [--menu CURSOR | --trash N,STAGE]) | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
 //                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME] | --records V,CURSOR[,PAGE] | --tower B | --frontier A,B |
@@ -35,7 +35,8 @@
 //   --board    a signboard of commands 54-57: 256 x 48, drawn at (0, 144); with --message, the first page of that
 //              message of pl_msg.narc on it, else no text
 //   --field    the field menu on X with Pokémon, Bag, the player, Save, Options and Exit, the cursor on that row:
-//              104 x 160, drawn at (152, 0); NAME, in capitals A-Z, is the player's
+//              104 x 160, drawn at (152, 0); NAME, in capitals A-Z, is the player's; the chosen icon FRAMES (default
+//              0) after the menu opened on it, for row 0, else after the cursor came to it
 //   --contest  404's party screen (field-menus.md, The contest's pick) for Turtwig and Chimchar at level 5, member n
 //              able if bit n of ABLE is set, with the menu for MEMBER open on item ITEM: 256 x 192 at (0, 0)
 //   --party    the party screen with COUNT members at full HP, its cursor on member N (COUNT for CANCEL; 0 by
@@ -171,6 +172,7 @@ int main(int argc, char **argv) {
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture;
 	std::optional<std::uint8_t> yesNo, field, party;
+	std::uint32_t fieldFrames = 0;
 	std::optional<std::uint16_t> floorEntry;
 	std::uint8_t partyCursor = 0, iconFrame = 0;
 	std::optional<std::array<std::uint8_t, 3>> contestAt;
@@ -219,6 +221,9 @@ int main(int argc, char **argv) {
 			message = pair(value);
 		} else if (arg == "--field") {
 			field = static_cast<std::uint8_t>(std::atoi(value.c_str()));
+			if (const std::size_t comma = value.find(','); comma != std::string::npos) {
+				fieldFrames = static_cast<std::uint32_t>(std::atoi(value.c_str() + comma + 1));
+			}
 		} else if (arg == "--contest") {
 			std::array<std::uint8_t, 3> v{0, 0xFF, 0};
 			for (std::size_t k = 0, from = 0; k < v.size() && from <= value.size(); ++k) {
@@ -671,7 +676,15 @@ int main(int argc, char **argv) {
 			}
 			rows[2].push_back(static_cast<std::uint16_t>(0x12B + (c - 'A')));  // text.md, Characters
 		}
-		drawn = apps::fieldMenuPicture(*art, *font, rows, *field);
+		auto sprites = apps::readFieldMenuSprites(tree);
+		if (!sprites) {
+			return fail(sprites.error().message);
+		}
+		const std::array kShown{FieldEntry::Pokemon, FieldEntry::Bag, FieldEntry::Player, FieldEntry::Save,
+								FieldEntry::Options, FieldEntry::Exit};
+		const auto pose = *field < kShown.size() ? apps::fieldMenuPose(*sprites, kShown[*field], *field > 0, fieldFrames)
+												  : apps::FieldMenuPose{};
+		drawn = apps::fieldMenuPicture(*art, *font, rows, *field, &*sprites, kShown, pose);
 	} else if (floorEntry) {
 		if (bank->size() <= std::max(*floorEntry, apps::kFloorTitleEntry)) {
 			return fail("bank " + std::to_string(apps::kYesNoBank) + " has no entry " + std::to_string(*floorEntry));

@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -49,11 +50,36 @@ namespace pt::apps {
 inline constexpr std::uint16_t kFieldMenuBank = 367;
 enum class FieldEntry : std::uint8_t { Pokedex = 0, Pokemon, Bag, Player, Save, Options, Exit, Chat, Retire };
 // Its window 11 x 3n tiles at tile (20, 1) for n rows, so its picture 104 x (24n + 16) at (152, 0); a row is 24 pixels,
-// its words at the window's (28, 4 + 24 x row). The game's icons and the highlight of the cursor's row are sprites,
-// not drawn: the cursor is the arrow at the window's (12, 4 + 24 x cursor).
+// its words at the window's (28, 4 + 24 x row).
 inline constexpr std::array<std::int32_t, 2> kFieldMenuAt{152, 0};
+// Its sprites (field-menus.md, Field menu): graphic/menu_gra.narc member 6's icons, a 32 x 32 block of 16 tiles each,
+// block n for entry n; member 2's highlight, three such blocks; member 5's colours, row 1 for the highlight and the
+// chosen entry's icon, row 0 for the others; member 3's animations, three for block n from 3n: at rest, grown (as the
+// cursor comes to it) and rocking (while it stays), one tick every kMenuIconTickFrames.
+inline constexpr std::string_view kMenuSprites = "graphic/menu_gra.narc";
+inline constexpr std::size_t kMenuHighlightTiles = 2, kMenuIconMoves = 3, kMenuSpriteColors = 5, kMenuIconTiles = 6;
+inline constexpr std::uint32_t kMenuIconTickFrames = 2;
+struct FieldMenuSprites {
+	formats::g2d::Tiles icons, highlight;
+	formats::g2d::Palettes colors;
+	formats::g2d::Animations moves;
+};
+[[nodiscard]] rom::Result<FieldMenuSprites> readFieldMenuSprites(const fs::Tree &tree);
+// The chosen icon's turn (65536 a full turn) and size (4096 its own) `frames` after the menu opened on it, or after the
+// cursor came to it (`moved`): a grown icon rocks once its growing ends.
+struct FieldMenuPose {
+	std::uint16_t rotation = 0;
+	std::int32_t scale = 4096;
+	bool operator==(const FieldMenuPose &) const = default;
+};
+[[nodiscard]] FieldMenuPose fieldMenuPose(const FieldMenuSprites &sprites, FieldEntry chosen, bool moved,
+										  std::uint32_t frames);
+// The window and the rows' words, and the icon of each of `entries` (one per row), the chosen one in `pose`, and the
+// cursor row's highlight; with no sprites, our own cursor: the font's arrow at the window's (12, 4 + 24 x cursor).
 [[nodiscard]] render::Picture fieldMenuPicture(const MenuArt &art, const formats::Font &font,
-											   std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor);
+											   std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor,
+											   const FieldMenuSprites *sprites = nullptr,
+											   std::span<const FieldEntry> entries = {}, FieldMenuPose pose = {});
 
 // The field menu while it is open: the entries it shows, the cursor, and whether an entry said it is not there yet.
 struct FieldMenu {
@@ -61,6 +87,9 @@ struct FieldMenu {
 	std::uint8_t cursor = 0;
 	bool notice = false;
 	bool closed = false;
+	// The frames since it opened, or since the cursor last moved (`moved`), for the chosen icon's pose.
+	std::uint32_t chosenFrames = 0;
+	bool moved = false;
 };
 // The entries the field menu shows: the Pokédex once it is given, Pokémon with a party, then Bag, the player, Save,
 // Options and Exit.
@@ -351,6 +380,7 @@ private:
 	std::vector<std::uint16_t> sounds_;
 	FieldEntry last_ = FieldEntry::Pokemon;  // the entry chosen last, where the cursor starts
 	std::optional<FieldMenu> menuDrawn_;
+	FieldMenuPose menuPose_;
 	PartyArt partyArt_;
 	std::vector<formats::Message> species_;  // bank 412, the species' names
 	const sim::battle::Data *data_;
@@ -381,6 +411,7 @@ private:
 	std::optional<std::tuple<PocketMemory, sim::bag::Bag, std::optional<ItemMenu>, bool, std::optional<Trash>>> pocketsDrawn_;
 	std::optional<ItemMenu> itemMenu_;
 	std::optional<ItemMenuArt> itemMenuArt_;  // read when the item menu first opens
+	std::optional<FieldMenuSprites> menuSprites_;  // read when the field menu first opens
 	std::optional<std::uint16_t> itemUse_, register_;
 	std::optional<std::uint16_t> usedItem_;  // the last USE handed out, until answered
 	std::optional<Trash> trash_;

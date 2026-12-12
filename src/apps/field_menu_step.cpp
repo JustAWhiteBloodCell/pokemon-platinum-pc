@@ -374,6 +374,12 @@ bool FieldMenus::stepFieldMenuOpen(const Game &game, const input::Actions &press
 	} else if (open_->cursor != before) {
 		sounds_.push_back(kCursorSound);
 	}
+	if (open_->cursor != before) {
+		open_->chosenFrames = 0;
+		open_->moved = true;
+	} else {
+		++open_->chosenFrames;
+	}
 	if (chosen) {
 		last_ = *chosen;
 		if (*chosen == FieldEntry::Pokemon) {

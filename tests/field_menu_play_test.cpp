@@ -196,8 +196,20 @@ void drawnInPlay(const rom::Image &image) {
 			}
 		}
 	}
-	const render::Picture menu = apps::fieldMenuPicture(*list, *font, rows, 1);
+	// With its icons and the highlight, Bag's icon at the start of its growing (field-menus.md, Field menu).
+	auto sprites = apps::readFieldMenuSprites(tree);
+	PT_CHECK(sprites && withName->menu()->moved && withName->menu()->chosenFrames == 0);
+	if (!sprites) {
+		return;
+	}
+	const auto pose = apps::fieldMenuPose(*sprites, apps::FieldEntry::Bag, true, 0);
+	const render::Picture menu =
+		apps::fieldMenuPicture(*list, *font, rows, 1, &*sprites, withName->menu()->entries, pose);
 	PT_CHECK(drawn && differing(*drawn, menu, {152, 0}) == 0);
+	// Six frames on, grown a tenth, then rocking once grown: drawn anew.
+	constexpr std::int32_t kGrown = 4506;
+	PT_CHECK(apps::fieldMenuPose(*sprites, apps::FieldEntry::Bag, true, 2).scale == kGrown);
+	PT_CHECK(apps::fieldMenuPose(*sprites, apps::FieldEntry::Bag, true, 26) == (apps::FieldMenuPose{728, 4096}));
 	// Bag opens the bag's screen over the whole screen, drawn as pocketPicture draws it; Cancel goes back to the menu,
 	// which keeps the screen's place for the next opening (pocket-screen.md).
 	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->pockets() && !withName->menu()->notice);

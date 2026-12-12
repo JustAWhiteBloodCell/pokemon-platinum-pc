@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Checks the engine's field menu (docs/design/field-menus.md, Field menu) against the game's. From a save state on
-Route 201 with one Pokémon, X is pressed, and the top screen taken 40 frames later, with the cursor on the first row.
-Every pixel the engine's picture covers (pt_menu --field 0, magenta where clear), placed at (152, 0), must equal the
-game's at 5 bits a colour, but for the icons' column (the window's x below 28) and the cursor's row and a pixel above
-and below it, where the game draws its highlight: both are sprites, not drawn by the engine.
+Route 201 with one Pokémon, X is pressed for 2 frames, then Down CURSOR times (default 0), each held 2 frames and 20
+apart. The top screen is taken FRAMES (default 40, at least SHOWN_FROM) frames into the chosen icon's animation: the
+screen of frame FRAMES + OPEN_AT after X's first frame shows its frame FRAMES, or FRAMES + MOVED_AT after the last
+Down's (field-menus.md, Field menu; before SHOWN_FROM the game shows no menu, or the cursor where it was). Every
+pixel the engine's picture covers (pt_menu --field CURSOR,FRAMES, magenta where clear), placed at (152, 0), must
+equal the game's at 5 bits a colour: the window, the words, the icons, the chosen one turned and grown, and the
+highlight of the cursor's row.
 
 Prints the count and exits 1 if any differs. About 15 s, without the JIT.
-usage: run.sh tools/harness/menu_field.py ROM STATE.dst FIELD.ppm
+usage: run.sh tools/harness/menu_field.py ROM STATE.dst FIELD.ppm [CURSOR [FRAMES]]
 """
 import sys
 from pathlib import Path
@@ -16,8 +19,7 @@ from nds import Nds  # noqa: E402
 from menu_yesno import read_ppm  # noqa: E402
 
 AT_X, AT_Y = 152, 0
-WINDOW = 8  # the frame's width: the window starts 8 pixels into the picture
-ICONS, ROW = 28, 24
+PRESS, APART, OPEN_AT, MOVED_AT, SHOWN_FROM = 2, 20, 6, 2, 2
 
 
 def main() -> int:
@@ -25,10 +27,22 @@ def main() -> int:
     nds = Nds(rom, jit=False)
     nds.load(state)
     nds.run(10)
+    cursor = int(sys.argv[4]) if len(sys.argv) > 4 else 0
+    frames = int(sys.argv[5]) if len(sys.argv) > 5 else 40
     nds.hold("x")
-    nds.run(2)
+    nds.run(PRESS)
     nds.hold()
-    nds.run(40, render=4)
+    at = OPEN_AT
+    for _ in range(cursor):
+        nds.run(APART)
+        nds.hold("down")
+        nds.run(PRESS)
+        nds.hold()
+        at = MOVED_AT
+    if frames < SHOWN_FROM:
+        print(f"field menu: FRAMES {frames} is before the game shows it")
+        return 1
+    nds.run(frames + at - PRESS + 1, render=1)
     top = nds.screens()[:256 * 192 * 3]
     w, h, rgb = ppm
     shown = differ = 0
@@ -36,8 +50,7 @@ def main() -> int:
     for y in range(h):
         for x in range(w):
             ours = rgb[3 * (y * w + x):3 * (y * w + x) + 3]
-            wx, wy = x - WINDOW, y - WINDOW
-            if ours == b"\xff\x00\xff" or (0 <= wx < ICONS and 0 <= wy) or -1 <= wy <= ROW:
+            if ours == b"\xff\x00\xff":
                 continue
             o = 3 * ((AT_Y + y) * 256 + AT_X + x)
             shown += 1
