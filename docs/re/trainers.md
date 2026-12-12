@@ -51,8 +51,9 @@ Readers: `formats::trainer::readTrainer`, `readParty` (`src/formats/trainer.h`).
 `confirmed` by `tools/harness/battle_trainer.py`: it starts a battle with command 229 against the first single-battle
 trainer of each of the 95 classes that have one, and the first of each difficulty and party format (102 trainers), and
 reads the enemy's battler; `tests/battle_party_test.cpp` (`PT_BATTLE_TRAINER`) builds each trainer's first Pokémon again from
-the ROM and compares species, level, stats, HP, moves, PP, IVs and personality: **100 of 102 the same**, the other two
-refused (a form, and the one entry whose byte 1 is not 0). For each Pokémon of the party:
+the ROM and compares species, level, stats, HP, moves, PP, IVs and personality, and in newer records the types and
+ability: **101 of 102 the same**, the other refused (the one entry whose byte 1 is not 0). For each Pokémon of the
+party:
 
 - A generator of the game's formula is seeded with difficulty + level + species + the trainer's number, and drawn as
   many times as the trainer's class number; the last draw is bits 8-23 of the personality value.
@@ -65,7 +66,18 @@ refused (a form, and the one entry whose byte 1 is not 0). For each Pokémon of 
 - Moves: the party's own list, or else the last four distinct moves learnt by the level, as a wild Pokémon's.
 
 Only each trainer's first Pokémon is read; that the others are built the same way is `likely`. A held item does not
-change the build. Byte 1, forms and double battles are not tried.
+change the build. Byte 1 and double battles are not tried.
+
+### Forms
+
+A party entry's species word holds the form in bits 10-15 and the species in bits 0-9; ten entries in six parties
+set one (Burmy, Wormadam, Shellos, Gastrodon). The species without the form seeds the personality, and the
+Pokémon is built as form 0: stats, ability and types are form 0's, and the form is kept only for its picture. So
+trainer 491's Wormadam in form 1 battles as Bug/Grass, with Plant Wormadam's stats. `confirmed`:
+`battle_trainer.py record --trainers 203 491 107 771 772`, the five trainers whose first Pokémon has a form,
+reading types and ability as well: 5 of 5 the same in `battle_party_test`. The explainer read the battle's load
+taking types through the form's own record; the run shows form 0's types (Bug/Grass, not Bug/Ground), so that
+reading is wrong for trainers. Wormadam in form 2 (trainer 491's second) is not read, `likely` the same.
 
 ## Harness questions
 

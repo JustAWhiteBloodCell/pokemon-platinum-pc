@@ -374,9 +374,15 @@ void trainerBuild() {
 	held.battlers[1].item = 5;
 	PT_CHECK(!step(held, {}, d));
 	d.parties[7][0].item = 0;
+	// a form builds as form 0, kept only for the picture (trainers.md, Forms); byte 1 is refused
 	d.parties[7][0].form = 1;
-	PT_CHECK(!trainerParty(7, d));
+	auto formed = trainerParty(7, d);
+	PT_CHECK(formed && holding && (*formed)[0].form == 1 && (*formed)[0].attack == (*holding)[0].attack &&
+	         (*formed)[0].types == (*holding)[0].types && (*formed)[0].personality == (*holding)[0].personality);
 	d.parties[7][0].form = 0;
+	d.parties[7][0].byte1 = 1;
+	PT_CHECK(!trainerParty(7, d));
+	d.parties[7][0].byte1 = 0;
 	d.trainers[7].trainerClass = 4;
 	PT_CHECK(!trainerParty(7, d));
 }
@@ -418,6 +424,10 @@ void gamesTrainers() {
 		                                   b.pp[1], b.pp[2], b.pp[3]};
 		bool ok = std::equal(got.begin(), got.end(), v) && b.ivs == std::stoul(ivs, nullptr, 16) &&
 		          b.personality == std::stoul(personality, nullptr, 16);
+		// the types and ability, in records that have them
+		if (unsigned type1 = 0, type2 = 0, ability = 0; words >> type1 >> type2 >> ability) {
+			ok = ok && b.types[0] == type1 && b.types[1] == type2 && b.ability == ability;
+		}
 		same += ok;
 		if (!ok)
 			std::printf("battle_party_test: trainer %u differs: species %u level %u attack %u personality %08x\n", trainer,

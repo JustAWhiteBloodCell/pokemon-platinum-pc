@@ -2,12 +2,13 @@
 """A trainer's Pokémon as the game builds them, recorded for the engine (docs/re/trainers.md, "Building a trainer's
 Pokémon").
 
-	battle_trainer.py record ROM [--out FILE]   one line per trainer
+	battle_trainer.py record ROM [--out FILE] [--trainers N ...]   one line per trainer
 
 The trainers: the first single-battle trainer of each class, and the first of each difficulty and of each party format
 not already among them. Each battle is started by command 229 written into a script (script_commands.py's `patched`,
 from its house state, where the player has no Pokémon), and 900 frames later the enemy battler is read: species,
-level, the five stats, HP, maximum HP, moves, PP, the IVs word (+0x14) and the personality (+0x68). Prints numbers
+level, the five stats, HP, maximum HP, moves, PP, the IVs word (+0x14), the personality (+0x68), then the two types
+(+0x24) and the ability (+0x27). --trainers records those trainers in place of the chosen ones. Prints numbers
 only. Interpreter; run with the host's Python: each batch runs in its own process through run.sh."""
 import argparse
 import os
@@ -57,15 +58,18 @@ def run_batch(rom: str, trainers: list[int], out: Path) -> None:
 		d = lambda o: int.from_bytes(b[o:o + 4], "little")  # noqa: E731
 		fields = [w(0), b[0x34], *(w(2 + 2 * k) for k in range(5)), w(0x4C), w(0x50), *(w(0xC + 2 * k) for k in range(4)),
 		          *b[0x2C:0x30]]
-		lines.append(f"trainer {t} " + " ".join(map(str, fields)) + f" {d(0x14):08x} {d(0x68):08x}")
+		lines.append(f"trainer {t} " + " ".join(map(str, fields)) + f" {d(0x14):08x} {d(0x68):08x}"
+		             f" {b[0x24]} {b[0x25]} {b[0x27]}")
 	out.write_text("\n".join(lines) + "\n")
 	n.close()
 
 
-def record(rom: str, out: Path) -> int:
-	trainers = chosen(rom)
+def record(rom: str, out: Path, only: list[int]) -> int:
+	trainers = only or chosen(rom)
 	workers = max(1, (os.cpu_count() or 2) // 2)
 	parts = [ROOT / ".harness" / "work" / f"battle_trainer-{i}.txt" for i in range(workers)]
+	for stale in (ROOT / ".harness" / "work").glob("battle_trainer-*.txt"):
+		stale.unlink()   # an earlier run's parts, perhaps more of them
 	procs = [subprocess.Popen([str(HERE / "run.sh"), __file__, "batch", rom, str(parts[i]),
 	                           *map(str, trainers[i::workers])], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
 	                          text=True) for i in range(workers) if trainers[i::workers]]
@@ -87,11 +91,12 @@ def main() -> int:
 	ap.add_argument("rom")
 	ap.add_argument("rest", nargs="*")
 	ap.add_argument("--out", type=Path, default=ROOT / "build" / "battle_trainer.txt")
+	ap.add_argument("--trainers", type=int, nargs="*", default=[])
 	a = ap.parse_args()
 	if a.command == "batch":
 		run_batch(a.rom, [int(t) for t in a.rest[1:]], Path(a.rest[0]))
 		return 0
-	return record(a.rom, a.out)
+	return record(a.rom, a.out, a.trainers)
 
 
 if __name__ == "__main__":

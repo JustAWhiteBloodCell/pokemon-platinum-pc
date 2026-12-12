@@ -128,8 +128,8 @@ Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &dat
 	std::vector<Battler> party;
 	for (const formats::trainer::Member &m : data.parties[trainer]) {
 		const std::string which = std::format("battle: trainer {}'s species {}", trainer, m.species);
-		if (m.form != 0 || m.byte1 != 0) {
-			return fail(which + ": a form or byte 1, which are not measured");
+		if (m.byte1 != 0) {
+			return fail(which + ": byte 1, which is not measured");
 		}
 		if (m.species == 0 || m.species >= data.species.size() || m.species >= data.learnsets.size() || m.level == 0 ||
 		    m.level > 100) {
@@ -152,6 +152,7 @@ Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &dat
 			return std::unexpected(b.error());
 		}
 		b->item = m.item;
+		b->form = m.form;  // built as form 0, types too; the form is only drawn (trainers.md, Forms)
 		party.push_back(*b);
 	}
 	if (party.empty()) {
