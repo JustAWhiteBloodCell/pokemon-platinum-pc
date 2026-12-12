@@ -68,6 +68,7 @@ inline Data data() {
 	d.moves[244] = mv(Effect::PsychUp, 2, 0, 0, 0);
 	d.moves[281] = mv(Effect::Yawn, 2, 0, 0, 0);
 	d.moves[362] = mv(Effect::Brine, 1, 65, 11, 100);
+	d.moves[374] = mv(Effect::Fling, 0, 0, 17, 100);
 	d.moves[251] = mv(Effect::BeatUp, 0, 10, 17, 100);
 	d.moves[390] = mv(Effect::ToxicSpikes, 2, 0, 3, 0);
 	d.moves[390].target = raw(Target::FoeSide);

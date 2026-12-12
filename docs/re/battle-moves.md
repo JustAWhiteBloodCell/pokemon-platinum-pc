@@ -24,7 +24,7 @@ only refused move of:
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
 With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance,
-Toxic Spikes, Beat Up, Dig, Brine, Yawn and Psych Up played, 684 of 921 trainers use no refused move.
+Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up and Fling played, 687 of 921 trainers use no refused move.
 
 ## Recoil
 
@@ -629,6 +629,22 @@ and Evasion: -2 with no target stage past +2 (with it not, 142 of 148); else +1 
 at neutral or lower (with it not, 146 of 156); else +2 with its own evasion at neutral or lower, else a draw
 at 50 for -2 (these two `likely`, from the explainer: the cases never reach them). Flag 1 adds nothing; flags
 past 0, 1, 2 and 7 are refused.
+
+## Fling
+
+**Effect 233** (Fling 374) with no held item fails after its accuracy draw, as Feint does, with a pass at the
+end. `confirmed`: `battle_turns.py`'s fling cases, the player's Fling at the wild Starly, the Starly's beside
+Tackle, and the trainer's beside Tackle under flags 0x01, 0x03, 0x04 and 0x07, none holding an item: 26 cases,
+104 of 104 turns the same. With no draw (the explainer's guess), the generator was 1 draw behind at the first
+Fling.
+
+**The trainer's AI** under flag 0 gives -10 with nothing to throw (with it not, 78 of 86); flag 2 gives -2
+(with it not, 91 of 95), or -1 at a target that resists Dark (`likely`, from the explainer; not reached by the
+cases). Flags past 0, 1, 2 and 7 are refused.
+
+**Not measured, refused by the engine:** Fling with a held item (the engine refuses held items it does not
+play); the explainer reads its power from the item's fling power, an added effect by its fling effect, and the
+item used up.
 
 ## Brick Break
 

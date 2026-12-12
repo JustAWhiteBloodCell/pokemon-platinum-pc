@@ -327,6 +327,22 @@ CASES.update({
 	                                flags=flags)
 	   for flags in (0x01, 0x03, 0x04, 0x07) for k in range(5)},
 })
+# Fling (374, effect 233) with no held item: the player's at the wild Starly's Tackle; the Starly's beside
+# Tackle; the trainer's beside Tackle under flags 0x01, 0x03, 0x04 and 0x07.
+FLING = 374
+CASES.update({
+	**{f"fling-{name}{k}": Case(WILD, (0x75000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 4,
+	                            {**LONG, **extra})
+	   for i, (name, extra) in enumerate((
+	       ("player", {**player_move(FLING, 10), (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])}),
+	       ("wild", {(1, 0x0C): u16(FLING) + u16(33), (1, 0x2C): bytes([10, 35])})))
+	   for k in range(5)},
+	**{f"fling-ai{flags}-{k}": Case(TRAINER, (0x75800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                                None, 4,
+	                                {**LONG, (1, 0x0C): u16(33) + u16(FLING), (1, 0x2C): bytes([30, 10])},
+	                                flags=flags)
+	   for flags in (0x01, 0x03, 0x04, 0x07) for k in range(4)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

@@ -2542,6 +2542,15 @@ Result<void> playRefresh(Context &c) {
 	return {};
 }
 
+// Fling with no held item (battle-moves.md, Fling): it fails after the accuracy draw, as Feint does. The
+// engine refuses a battler holding an item it does not play, so Fling never has one to throw.
+Result<void> playFling(Context &c) {
+	if (c.state.battlers[c.who].item != 0) {
+		return fail("battle: Fling with a held item is not measured");
+	}
+	return playFailed(c);
+}
+
 // A move that fails after the accuracy draw, with the pass at the end (battle-moves.md, Feint).
 Result<void> playFailed(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
@@ -3201,6 +3210,7 @@ const Family kForesightFamily{.handler = playForesight, .chosen = true};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kYawnFamily{.handler = playYawn, .chosen = true};
 const Family kPsychUpFamily{.handler = playPsychUp, .chosen = true};
+const Family kFlingFamily{.handler = playFling, .chosen = true};
 const Family kHazeFamily{.handler = playHaze, .field = true};
 const Family kForeseeFamily{.handler = playFutureSight, .chosen = true};
 const Family kImprisonFamily{.handler = playImprison, .user = true};
@@ -3217,7 +3227,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 157> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 158> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3303,6 +3313,7 @@ const std::array<std::pair<Effect, const Family *>, 157> kFamilies{{
 	{Effect::MeanLook, &kMeanLookFamily},
 	{Effect::Yawn, &kYawnFamily},
 	{Effect::PsychUp, &kPsychUpFamily},
+	{Effect::Fling, &kFlingFamily},
 	{Effect::Haze, &kHazeFamily},
 	{Effect::FutureSight, &kForeseeFamily},
 	{Effect::GyroBall, &kDamageFamily},

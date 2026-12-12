@@ -214,6 +214,15 @@ void turns() {
 	PT_CHECK(step(psych, {}, d).has_value());
 	PT_CHECK(psych.battlers[0].stages == psych.battlers[1].stages);
 	PT_CHECK((psych.battlers[0].condition & kFocused) != 0);
+	// Fling with nothing to throw (battle-moves.md, Fling): it fails, the target unhurt.
+	BattleState fling = wild(3);
+	fling.battlers[0].moves = {374, 0, 0, 0};
+	fling.battlers[0].pp = {10, 0, 0, 0};
+	fling.battlers[1].moves = {33, 0, 0, 0};
+	fling.battlers[1].pp = {35, 0, 0, 0};
+	const std::uint16_t flungAt = fling.battlers[1].hp;
+	PT_CHECK(step(fling, {}, d).has_value());
+	PT_CHECK(fling.battlers[1].hp == flungAt && fling.battlers[0].pp[0] == 9);
 	// Yawn (battle-moves.md, Yawn): drowsy at the move, a turn off at its end, asleep at the next end.
 	BattleState yawn = wild(3);
 	yawn.battlers[0].moves = {281, 0, 0, 0};
