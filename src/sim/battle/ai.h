@@ -60,6 +60,8 @@ struct Lasting {
 	std::uint16_t disabled = 0;  // the move Disable bars for self, 0 for none (battle-moves.md, Disable)
 	bool targetEncored = false;  // Encore's count on the target is not 0 (battle-moves.md, Encore)
 	bool targetDisabled = false;  // Disable's count on the target is not 0 (battle-moves.md, Disable)
+	bool targetTaunted = false;   // Taunt's count on the target is not 0 (battle-moves.md, Counter)
+	std::uint16_t targetLast = 0;  // the move the target last used, 0 for none (battle-moves.md, Counter)
 	// no battler has used a move yet, so Copycat has none (battle-moves.md, Copycat)
 	bool nothingUsed = false;
 	std::uint8_t stockpile = 0;  // self's Stockpile count (battle-moves.md, Stockpile, Spit Up and Swallow)

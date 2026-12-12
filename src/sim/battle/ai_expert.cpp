@@ -26,6 +26,14 @@ constexpr std::uint8_t kLowStage = 3, kLowAccuracy = 4;
 // Brick Break's term at a target side with Reflect or Light Screen up (battle-moves.md, Brick Break).
 constexpr int kScreenBreak = 1;
 
+// Flag 2's Counter and Mirror Coat (battle-moves.md, Counter and Mirror Coat): the AI's own HP shares that
+// cost a draw each, the odds, the changes, and the target types that end the test when the target's last move
+// had no power: Normal to Steel for Counter, Fire to Dark for Mirror Coat.
+constexpr std::uint32_t kCounterHurt = 50, kCounterLow = 30;
+constexpr std::uint8_t kCounterLowOdds = 10, kCounterOdds = 100;
+constexpr int kCounterSure = 4, kCounterChange = 1;
+constexpr std::pair<Type, Type> kCounterTypes{Type::Normal, Type::Steel}, kCoatTypes{Type::Fire, Type::Dark};
+
 // Bide's own HP threshold under flag 2 (battle-moves.md, Bide).
 constexpr std::uint32_t kBideHealthy = 90;
 
@@ -180,11 +188,64 @@ Result<void> scoreMemento(Scoring &c, std::size_t s) {
 	return {};
 }
 
+// Flag 2's Counter and Mirror Coat (battle-moves.md, Counter and Mirror Coat), the test ending at its first
+// result: -1 at a target asleep, infatuated or confused; a draw for -1 at 30% of its own HP or less and
+// another at half or less; a draw for +4 knowing the other of the pair; a draw for +1 at a taunted target;
+// then by the target's last move: with no power (or none yet), the target's types, a draw, and a draw for +4;
+// with power, -1 for the other class, else a draw for +1.
+void scoreCounter(Scoring &c, std::size_t s, const Move &m) {
+	const bool counter = m.effect == Effect::Counter;
+	const Battler &target = c.target;
+	if ((target.status & kSleepBits) != 0 || (target.condition & (kInfatuation | kConfusionTurns)) != 0) {
+		c.score[s] -= kCounterChange;
+		return;
+	}
+	const std::uint32_t own = hpPercent(c.self);
+	if (own <= kCounterLow) {
+		c.chance(s, kCounterLowOdds, -kCounterChange);
+	}
+	if (own <= kCounterHurt) {
+		c.chance(s, kCounterOdds, -kCounterChange);
+	}
+	const Effect other = counter ? Effect::MirrorCoat : Effect::Counter;
+	const bool pair =
+		std::ranges::any_of(c.moves, [&](const Move *k) { return k != nullptr && k->effect == other; });
+	if (pair) {
+		c.chance(s, kCounterOdds, kCounterSure);
+		return;
+	}
+	if (c.targetTaunted) {
+		c.chance(s, kCounterOdds, kCounterChange);
+	}
+	const bool known = c.targetLast != 0 && c.targetLast < c.data.moves.size();
+	const Move *last = known ? &c.data.moves[c.targetLast] : nullptr;
+	if (last == nullptr || last->power == 0) {
+		const auto [first, end] = counter ? kCounterTypes : kCoatTypes;
+		const auto among = [&](std::uint8_t t) { return t >= raw(first) && t <= raw(end); };
+		if (among(target.types[0]) || among(target.types[1])) {
+			return;
+		}
+		if (c.chance(s, kFlag2Odds, 0)) {
+			c.chance(s, kCounterOdds, kCounterSure);
+		}
+		return;
+	}
+	const MoveKind answers = counter ? MoveKind::Physical : MoveKind::Special;
+	if (last->kind != raw(answers)) {
+		c.score[s] -= kCounterChange;
+	} else {
+		c.chance(s, kCounterOdds, kCounterChange);
+	}
+}
+
 // Flag 2's stat-drop blocks (battle.md, Flag 2), Bide's (battle-moves.md, Bide) and a resisted drain's
 // (battle.md, Absorb).
 Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	const Battler &self = c.self, &target = c.target;
 	const std::uint32_t own = hpPercent(self), theirs = hpPercent(target);
+	if (m.effect == Effect::Counter || m.effect == Effect::MirrorCoat) {
+		scoreCounter(c, s, m);
+	}
 	if (m.effect == Effect::Bide && own <= kBideHealthy) {
 		c.score[s] += kDisfavour;
 	}

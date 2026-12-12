@@ -40,7 +40,8 @@ bool foresees(const Move &m) {
 // The enemy's choice: multi-hit and level damage).
 bool aiDamaging(const Move &m) {
 	return damaging(m) || (foresees(m) && m.power > 0) || m.effect == Effect::Feint || ((m.effect == Effect::MultiHit || m.effect == Effect::DoubleHit) && m.kind != MoveKind::Status && m.power > 1) || m.effect == Effect::LevelDamage ||
-	       m.effect == Effect::SonicBoom || m.effect == Effect::DragonRage;
+	       m.effect == Effect::SonicBoom || m.effect == Effect::DragonRage || m.effect == Effect::Counter ||
+	       m.effect == Effect::MirrorCoat;
 }
 
 // The fixed amounts the AI estimates (battle.md, Fixed damage).
@@ -65,7 +66,8 @@ bool seedless(const Battler &b) {
 // The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle-moves.md, Sucker
 // Punch; Recharge; Magnitude; Self-Destruct; Stockpile, Spit Up and Swallow; Wring Out).
 constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail, Effect::Magnitude,
-                                  Effect::Selfdestruct, Effect::SpitUp, Effect::WringOut, Effect::SolarBeam};
+                                  Effect::Selfdestruct, Effect::SpitUp, Effect::WringOut, Effect::SolarBeam,
+                                  Effect::Counter, Effect::MirrorCoat};
 bool unestimated(const Move &m) {
 	return std::ranges::find(kUnestimated, static_cast<Effect>(m.effect)) != kUnestimated.end();
 }

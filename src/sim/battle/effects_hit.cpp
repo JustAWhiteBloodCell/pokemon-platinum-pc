@@ -150,11 +150,15 @@ Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data
 	return {};
 }
 
-// Damage dealt to `target`, with the hooks after it: Bide's store (battle-moves.md, Bide).
+// Damage dealt to `target`, with the hooks after it: Bide's store (battle-moves.md, Bide) and the hit Counter
+// and Mirror Coat answer (battle-moves.md, Counter and Mirror Coat).
 void strike(Context &c, std::uint8_t target, std::uint16_t dealt) {
 	BattleState &s = c.state;
 	Battler &foe = s.battlers[target];
 	foe.hp = static_cast<std::uint16_t>(foe.hp - dealt);
+	if (dealt != 0 && c.move.kind != raw(MoveKind::Status)) {
+		c.turn.struck[target][c.move.kind] = {.damage = dealt, .from = c.who};
+	}
 	if ((foe.condition & kBideTurns) != 0) {
 		s.stored[target] = static_cast<std::uint16_t>(s.stored[target] + dealt);
 		s.struckBy[target] = c.who;

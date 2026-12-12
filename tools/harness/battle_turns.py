@@ -1291,6 +1291,37 @@ CASES.update({
 	                          {**SOLID, (1, 0x0C): u16(33) + u16(BIDE), (1, 0x2C): bytes([30, 10])}) for k in range(6)},
 })
 
+# Counter (68, effect 89) and Mirror Coat (243, effect 144): the player's against the wild Starly with Tackle (33,
+# physical), Gust (16, special), Growl (45, status) or Tackle beside Gust; and the Starly's beside Tackle.
+COUNTER, MIRROR_COAT, GUST, GROWL = 68, 243, 16, 45
+CASES.update({
+	f"counter-{name}{k}": Case(WILD, (0x96800000 + 0x2A3B4C1 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                           {**SOLID, **player_move(move), (1, 0x0C): u16(a) + u16(b)})
+	for i, (name, move, a, b) in enumerate((
+		("tackle", COUNTER, 33, 33), ("gust", COUNTER, GUST, GUST), ("growl", COUNTER, GROWL, GROWL),
+		("mixed", COUNTER, 33, GUST), ("coat-gust", MIRROR_COAT, GUST, GUST),
+		("coat-tackle", MIRROR_COAT, 33, 33), ("coat-mixed", MIRROR_COAT, 33, GUST)))
+	for k in range(4)
+})
+CASES.update({
+	f"counter-enemy{k}": Case(WILD, (0x97800000 + 0x3B4C5D3 * k) & 0xFFFFFFFF, None, 6,
+	                          {**SOLID, **player_move(33, 35), (1, 0x0C): u16(33) + u16(COUNTER),
+	                           (1, 0x2C): bytes([30, 20])}) for k in range(6)
+})
+
+# The trainer AI with Counter beside Tackle, and beside Mirror Coat and Tackle, under flags 0-1 and 0-2: the
+# player Tackles (physical), Gusts (special) or Growls (power 0) every turn.
+CASES.update({
+	f"counter-ai-{fname}-{pname}{'-coat' if coat else ''}{k}": Case(
+		TRAINER, (0x98000000 + 0x4D5E6F7 * k + (6 * i + 2 * j + coat) * 0x100000) & 0xFFFFFFFF, None, 6,
+		{**LONG, **player_move(pmove, 35),
+		 (1, 0x0C): u16(33) + u16(COUNTER) + (u16(MIRROR_COAT) if coat else b""),
+		 (1, 0x2C): bytes([30, 20, 20] if coat else [30, 20])}, flags=flags)
+	for i, (fname, flags) in enumerate((("f01", 0x03), ("f012", 0x07)))
+	for j, (pname, pmove) in enumerate((("tackle", 33), ("gust", GUST), ("growl", GROWL)))
+	for coat in (0, 1) for k in range(3)
+})
+
 # The trainer AI's flags 2, 3 and 10 with stat moves (battle.md, Flag 2; Flag 3; Flag 10), the flags written over the
 # trainer's at every choice: the trainer's Pokémon with Tackle beside Growl, Leer, Charm, String Shot or Sand Attack
 # under flags 0 and 2, at full HP and with both sides hurt (the player at 50%, the trainer at 66%), and String Shot

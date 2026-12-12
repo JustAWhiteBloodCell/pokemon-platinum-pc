@@ -189,7 +189,10 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	          .fallenPartner = lasting.fallenPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
 	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .targetTurnsIn = lasting.targetTurnsIn, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .weather = lasting.weather, .targetRocks = lasting.targetRocks,
-	          .targetSpikes = lasting.targetSpikes, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
+	          .targetSpikes = lasting.targetSpikes, .targetEncored = lasting.targetEncored,
+	          .targetDisabled = lasting.targetDisabled,
+	          .targetTaunted = lasting.targetTaunted, .targetLast = lasting.targetLast,
+	          .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
 	          .usedItem = lasting.usedItem, .usedMoves = lasting.usedMoves,
 	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};

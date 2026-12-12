@@ -130,6 +130,7 @@ Result<void> playMultiHit(Context &c);
 std::vector<Striker> beatUpStrikers(const BattleState &s, std::uint8_t who);
 Result<void> playBeatUp(Context &c);
 Result<void> playFixed(Context &c);
+Result<void> playCounter(Context &c);
 Result<void> playStatus(Context &c);
 Result<bool> captivates(const Context &c, const Battler &foe);
 Result<bool> passesGate(const Context &c, const Battler &foe);

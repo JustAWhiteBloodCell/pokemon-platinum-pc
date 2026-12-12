@@ -297,6 +297,14 @@ struct Turn {
 	// By battler: the battlers still to act when its move came, itself counted; 0 where not counted (battle.md,
 	// Protect and Detect).
 	std::array<std::uint8_t, 4> left{};
+	// By battler, then physical and special (MoveKind): the damage of the last such hit it took this turn, and
+	// who dealt it (battle-moves.md, Counter and Mirror Coat).
+	struct Struck {
+		std::uint16_t damage = 0;
+		std::uint8_t from = kNoBattler;
+		bool operator==(const Struck &) const = default;
+	};
+	std::array<std::array<Struck, 2>, 4> struck{};
 	// by battler: HP a held item gave back (battle-moves.md, Held items)
 	std::array<std::uint16_t, 4> berried{};
 	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins a single battle: the fighter's

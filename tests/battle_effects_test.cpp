@@ -364,6 +364,45 @@ void bideTurns3() {
 	PT_CHECK(ended > 0);
 }
 
+// Counter and Mirror Coat (battle-moves.md, Counter and Mirror Coat): twice the last hit of their class taken
+// this turn, at its dealer; with no such hit, a miss.
+void counterTurns() {
+	constexpr std::uint16_t kCounter = 68, kMirrorCoat = 243, kTackle = 33, kGust = 16;
+	constexpr std::int8_t kLast = -5;  // their priority
+	Data d = data();
+	d.moves[kCounter] = mv(Effect::Counter, raw(MoveKind::Physical), 1, 0, 100, kLast);
+	d.moves[kMirrorCoat] = mv(Effect::MirrorCoat, raw(MoveKind::Special), 1, 0, 100, kLast);
+	// not the ROM's: Gust as Normal
+	d.moves[kGust] = mv(Effect::PlainDamage, raw(MoveKind::Special), 40, 0, 100);
+	for (const std::uint16_t answer : {kCounter, kMirrorCoat}) {
+		d.moves[answer].target = raw(Target::Varies);
+	}
+	int answered = 0;
+	const std::array cases{std::tuple{kCounter, kTackle, true}, std::tuple{kCounter, kGust, false},
+	                       std::tuple{kMirrorCoat, kGust, true}, std::tuple{kMirrorCoat, kTackle, false}};
+	for (const auto &[answer, foe, works] : cases) {
+		for (std::uint32_t seed = 0; seed < 20; ++seed) {
+			BattleState s = wild(seed);
+			s.battlers[0].moves = {answer, 0, 0, 0};
+			s.battlers[1].moves = {foe, 0, 0, 0};
+			s.battlers[0].hp = s.battlers[0].maxHp = 200;
+			s.battlers[1].hp = s.battlers[1].maxHp = 200;
+			auto t = step(s, {.enemySlot = 0}, d);
+			PT_CHECK(t && t->actions.size() == 2 && t->actions[1].battler == 0);
+			if (!t || t->actions.size() != 2) {
+				continue;
+			}
+			const Action &hit = t->actions[0], &back = t->actions[1];
+			const bool expect = works && hit.hit && hit.damage != 0;
+			PT_CHECK(back.hit == (expect && back.hit) && (back.hit || back.damage == 0));
+			PT_CHECK(!back.hit || (back.damage == 2 * hit.damage && back.target == 1));
+			answered += back.hit;
+			PT_CHECK(works || !back.hit);
+		}
+	}
+	PT_CHECK(answered > 0);
+}
+
 // Calm Mind (battle.md, Stat stages): special attack and special defence +1 each, one at the limit not stopping the
 // other.
 void calmMind() {
@@ -579,6 +618,7 @@ int main() {
 	freezing();
 	dropsByChance();
 	bideTurns3();
+	counterTurns();
 	calmMind();
 	luckyChantTurns();
 	lockOnTurns();

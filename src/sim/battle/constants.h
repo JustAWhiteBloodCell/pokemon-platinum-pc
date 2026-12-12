@@ -72,6 +72,7 @@ enum class Effect : std::uint16_t {
 	Assist = 180,    // a move of another party member's, picked by a draw
 	MirrorMove = 9,  // the last move that hit the user, played as if chosen
 	LevelDamage = 87,
+	Counter = 89,  // twice the last physical hit taken this turn, at its dealer
 	LockOn = 94,
 	MeanLook = 106,
 	Minimize = 108,  // evasion one stage up, and the user marked
@@ -155,6 +156,7 @@ enum class Effect : std::uint16_t {
 	Brine = 221,      // double power at a target at half its maximum HP or less
 	Yawn = 187,       // the target falls asleep at the end of the next turn
 	PsychUp = 143,    // the user takes the target's stages and Focus Energy
+	MirrorCoat = 144,  // Counter for special hits
 	Fling = 233,      // throws the held item; with none it fails
 	Recycle = 184,    // gives back the held item the user used up
 	BugBite = 224,    // Bug Bite and Pluck: the target's berry eaten; plain damage where no item is held

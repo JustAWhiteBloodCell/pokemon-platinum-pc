@@ -2361,6 +2361,39 @@ Magnemite's beside Tackle (flags 0x81; the record keeps an old target for a foe 
 turns while confused or asleep, and the trainer's AI with Bide under flags past 0, 1, 2 and 7, at a Ghost type or
 Wonder Guard.
 
+## Counter and Mirror Coat
+
+**Effect 89** (Counter, physical, priority -5) and **effect 144** (Mirror Coat, special, priority -5) deal twice
+the damage of the last physical (Counter) or special (Mirror Coat) hit the user took this turn, at the battler that
+dealt it, with no critical, random factor, STAB or type multiplier. The class is the move record's, not its type's.
+Each hit stores its damage over the one before, so the last hit and its dealer count; status moves store nothing,
+and the store is cleared at the turn's end. The move makes its ordinary accuracy draw whether it works or not; it
+fails, as a miss with nothing after it, with no such hit, with the dealer on the user's side, or with the dealer
+down. The engine keeps the store in the turn (`Turn::struck`), as the game clears it each turn (ctx+0x1D8 + 0x40
+per battler, the explainer reads).
+
+The trainer's AI: flags 0 and 1 estimate them at 0 damage, so they are never the strongest move; flag 2 scores
+them (the explainer's reading, matched by the runs below):
+- -1 at a target asleep, infatuated or confused, and nothing more;
+- at 30% of its own HP or less, a draw at 10 for -1, and at half or less, a draw at 100 for -1;
+- knowing the other move of the pair, a draw at 100 for +4, and nothing more;
+- at a taunted target, a draw at 100 for +1;
+- when the target's last move had no power, or it has used none: nothing more when either of its types is Normal
+  to Steel (Fire to Dark for Mirror Coat); else a draw at 50 that ends it when it fails, then a draw at 100 for +4;
+- when the target's last move had power: -1 when it is of the other class, else a draw at 100 for +1.
+
+`confirmed`: `battle_turns.py`'s counter cases, the player's Counter or Mirror Coat against the wild Starly with
+Tackle, Gust, Growl, or Tackle and Gust, and the Starly's Counter beside Tackle: 33 cases, 198 of 198 turns the
+same. Counter at three times the damage changes 22 turns, Counter with no draw on a failure 19, and the classes
+swapped 29. The counter-ai cases, the trainer's Pokémon with Counter beside Tackle, or with Mirror Coat as well,
+under flags 0x03 and 0x07, against the player's Tackle, Gust or Growl: 34 cases, 204 of 204 turns the same. Counter
+estimated as a damaging move changes 26 turns; flag 2's rule without its stops changes 9, without the -1 for the
+other class 3, and with no 50 draw 7. Whether the first or the last of two hits in a turn counts, and the dealer
+down or on the user's side, are `likely` (synthetic tests only).
+
+**Not measured, refused by the engine:** Counter and Mirror Coat in a double battle, at a type they cannot touch
+or at Wonder Guard, and the trainer's AI with them at such a target.
+
 ## Wrap and Bind
 
 **Effect 42** (Wrap, Bind and others) deals damage as plain damage. After a hit on a target not already held, one

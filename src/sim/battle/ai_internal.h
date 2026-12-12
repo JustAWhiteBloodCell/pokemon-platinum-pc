@@ -37,6 +37,8 @@ struct Scoring {
 	std::uint8_t targetSpikes;
 	bool targetEncored;
 	bool targetDisabled;
+	bool targetTaunted;
+	std::uint16_t targetLast;
 	bool nothingUsed;
 	std::uint8_t stockpile;
 	std::uint16_t usedItem;

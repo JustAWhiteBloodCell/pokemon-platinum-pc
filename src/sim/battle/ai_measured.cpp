@@ -245,6 +245,13 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail("battle: the trainer AI with a multi-hit or level-damage move at a target it cannot touch, or at "
 		            "Wonder Guard, is not measured");
 	}
+	// Counter and Mirror Coat: flag 0's immunity and Wonder Guard tests (battle-moves.md, Counter and Mirror
+	// Coat)
+	const bool answers = e == raw(Effect::Counter) || e == raw(Effect::MirrorCoat);
+	if (answers && (untouched(m, target, data.types) || target.ability == Ability::WonderGuard)) {
+		return fail("battle: the trainer AI with Counter or Mirror Coat at a type it cannot touch, or at "
+		            "Wonder Guard, is not measured");
+	}
 	if (e == Effect::Bide && ((flags & ~aiFlag::kBideFlags) != 0 || target.types[0] == Type::Ghost ||
 	                          target.types[1] == Type::Ghost || target.ability == Ability::WonderGuard)) {
 		return fail("battle: the trainer AI with Bide under flags past 0, 1, 2 and 7, or at a Ghost type or Wonder "
