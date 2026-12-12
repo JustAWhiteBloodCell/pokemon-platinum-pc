@@ -183,7 +183,7 @@ void faceTalker(FieldState &state, script::ScriptState &scripts) {
 void changePeople(FieldState &state, script::ScriptState &scripts) {
 	// 101's removals (script-commands/100-199.md, Command 101): the first person present with the id goes.
 	for (const std::uint16_t id : scripts.removed) {
-		const auto gone = std::ranges::find_if(state.people, [id](const Person &p) { return p.id == id && !p.hidden; });
+		const auto gone = std::ranges::find_if(state.people, [id](const Person &p) { return namedBy(p, id); });
 		if (gone != state.people.end()) {
 			state.people.erase(gone);
 		}
@@ -193,7 +193,7 @@ void changePeople(FieldState &state, script::ScriptState &scripts) {
 	// at once.
 	for (const script::MovementSet &set : scripts.movementSets) {
 		const auto who =
-			std::ranges::find_if(state.people, [&](const Person &p) { return p.id == set.id && !p.hidden; });
+			std::ranges::find_if(state.people, [&](const Person &p) { return namedBy(p, set.id); });
 		if (who != state.people.end()) {
 			who->movement = set.code;
 			if (set.code >= kFaceMovement && set.code <= kFaceMovement + value(Facing::Right)) {
@@ -203,14 +203,14 @@ void changePeople(FieldState &state, script::ScriptState &scripts) {
 	}
 	scripts.movementSets.clear();
 	for (const script::PauseSet &set : scripts.pauses) {
-		const auto who = std::ranges::find_if(state.people, [&](const Person &p) { return p.id == set.id && !p.hidden; });
+		const auto who = std::ranges::find_if(state.people, [&](const Person &p) { return namedBy(p, set.id); });
 		if (who != state.people.end()) {
 			who->paused = set.paused;
 		}
 	}
 	scripts.pauses.clear();
 	for (const script::KeepSet &set : scripts.keeps) {
-		const auto who = std::ranges::find_if(state.people, [&](const Person &p) { return p.id == set.id && !p.hidden; });
+		const auto who = std::ranges::find_if(state.people, [&](const Person &p) { return namedBy(p, set.id); });
 		if (who != state.people.end()) {
 			who->kept = set.kept;  // with no one of the id the game's own outcome is not known
 		}
@@ -275,7 +275,7 @@ void raisePeople(FieldState &state, script::ScriptState &scripts) {
 	// 824's lift: person 0xF's height by their tile x, in tiles.
 	if (std::exchange(scripts.lift, false)) {
 		const auto who =
-			std::ranges::find_if(state.people, [](const Person &p) { return p.id == script::kLiftedId && !p.hidden; });
+			std::ranges::find_if(state.people, [](const Person &p) { return namedBy(p, script::kLiftedId); });
 		if (who != state.people.end()) {
 			constexpr std::array<std::pair<std::int32_t, std::int32_t>, 4> kByX{{{0x1C, 6}, {0x26, 5}, {0x28, 3}, {0x30, 2}}};
 			constexpr std::int32_t kOtherTiles = 4;
@@ -311,11 +311,12 @@ void playMovements(FieldState &state, script::ScriptState &scripts) {
 	state.scripted = std::move(going);
 }
 
-// The new movement lists, taken to start on the next frame.
-void takeMovements(FieldState &state, script::ScriptState &scripts) {
+}  // namespace
+
+void field_parts::takeMovements(FieldState &state, script::ScriptState &scripts) {
+	std::vector<script::MoveRequest> waiting;
 	for (script::MoveRequest &r : scripts.moves) {
-		// The first person present with that local id, not hidden, as 685 finds one; the game does nothing for an id
-		// no one has, and here that movement is counted done at once.
+		// The game does nothing for an id no one has; here that movement is counted done at once.
 		std::optional<std::uint16_t> object;
 		if (r.object == kPlayerId) {
 			object = kPlayerId;
@@ -327,21 +328,21 @@ void takeMovements(FieldState &state, script::ScriptState &scripts) {
 			object = kStandInIndex;
 		}
 		for (const Person &p : state.people) {
-			const bool named = r.object == kFollower ? p.movement == kFollowMovement : p.id == r.object;
-			if (!object && named && !p.hidden) {
+			const bool named = r.object == kFollower ? p.movement == kFollowMovement && !p.hidden : namedBy(p, r.object);
+			if (!object && named) {
 				object = p.index;
 			}
 		}
 		if (object) {
 			state.scripted.push_back(Scripted{*object, std::move(r.steps), 0});
+		} else if (std::ranges::any_of(scripts.additions, [&](const script::Addition &a) { return a.id == r.object; })) {
+			waiting.push_back(std::move(r));  // 100 put the person up in the same frame: taken once `place` has
 		} else if (scripts.moving > 0) {
 			--scripts.moving;
 		}
 	}
-	scripts.moves.clear();
+	scripts.moves = std::move(waiting);
 }
-
-}  // namespace
 
 void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 	rideLift(state, scripts);

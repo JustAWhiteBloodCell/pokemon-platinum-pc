@@ -267,6 +267,7 @@ Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size
 	p.index = static_cast<std::uint16_t>(index);
 	p.id = e.id;
 	p.flag = e.flag;
+	p.scriptless = e.script == formats::Person::noScript;
 	p.look = e.look;
 	p.movement = e.movement;
 	if (e.look >= kFirstVariableLook && e.look <= kLastVariableLook) {

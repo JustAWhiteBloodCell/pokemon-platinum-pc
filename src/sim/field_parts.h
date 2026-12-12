@@ -134,4 +134,9 @@ inline FieldState stateOf(FieldState s, std::span<const lua::Field> f) {
 	return s;
 }
 
+// 94's new movement lists, taken to start on the next frame, each by the first person its id names (`namedBy`). A
+// list for an id no one has is counted done at once, unless 100 puts up a person of the id in the same frame: it
+// waits in `scripts.moves` for `FieldWorld::place` to add them and take it, as the game adds a person at once.
+void takeMovements(FieldState &state, script::ScriptState &scripts);
+
 }  // namespace pt::sim::field_parts

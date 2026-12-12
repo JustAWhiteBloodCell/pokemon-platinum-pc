@@ -78,6 +78,10 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			keep(moves[kept]);
 		}
 	}
+	// 94's lists that waited for the people just added.
+	if (!scripts.moves.empty()) {
+		takeMovements(state, scripts);
+	}
 	// 785 and 786 (script-commands/700-799.md, Commands 785 and 786): 785 puts up the first listed record of the id
 	// whose condition holds, nothing for an id already up; 786 takes a listed person away. An id with no such record or
 	// person changes nothing, as the game's error routine does. The game's frame before a new person is not kept
@@ -119,7 +123,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 	// only.
 	for (const script::PersonShown &shown : std::exchange(scripts.peopleShown, {})) {
 		for (Person &p : state.people) {
-			if (p.id == shown.id && !p.hidden) {
+			if (namedBy(p, shown.id)) {
 				p.unseen = !shown.shown;
 			}
 		}
@@ -195,7 +199,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			state.frame = state.length = 0;
 			continue;
 		}
-		const auto who = std::ranges::find_if(state.people, [&](const Person &p) { return p.id == pl.id && !p.hidden; });
+		const auto who = std::ranges::find_if(state.people, [&](const Person &p) { return namedBy(p, pl.id); });
 		if (who == state.people.end()) {
 			return fail(std::format("391 on id {}, whom no one present has", pl.id));
 		}
@@ -214,7 +218,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			state.facing = facing;
 			continue;
 		}
-		const auto who = std::ranges::find_if(state.people, [&](const Person &p) { return p.id == t.id && !p.hidden; });
+		const auto who = std::ranges::find_if(state.people, [&](const Person &p) { return namedBy(p, t.id); });
 		if (who == state.people.end()) {
 			return fail(std::format("396 on id {}, whom no one present has", t.id));
 		}
@@ -374,7 +378,7 @@ std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t i
 		return std::uint16_t{1};
 	}
 	for (const Person &p : state.people) {
-		if (p.id == id && !p.hidden) {
+		if (namedBy(p, id)) {
 			return p.movement;
 		}
 	}

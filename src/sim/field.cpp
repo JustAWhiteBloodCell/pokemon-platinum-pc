@@ -153,7 +153,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &input)
 
 std::optional<std::uint16_t> flagOf(const FieldState &state, std::uint16_t id) {
 	for (const Person &p : state.people) {
-		if (p.id == id && !p.hidden) {
+		if (namedBy(p, id)) {
 			return p.flag;
 		}
 	}

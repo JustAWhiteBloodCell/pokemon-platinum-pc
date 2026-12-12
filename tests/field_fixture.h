@@ -109,7 +109,7 @@ public:
 		a.kind = 3;
 		b.id = 1, b.look = 6, b.movement = 12, b.facing = 4, b.x = 12, b.z = 3, b.height = 3;
 		formats::Person c;
-		c.id = 9, c.look = 101, c.flag = 20, c.x = 2, c.z = 2;
+		c.id = 9, c.look = 101, c.flag = 20, c.x = 2, c.z = 2, c.script = formats::Person::noScript;
 		return std::vector<formats::Person>{a, b, c};
 	}
 	// Zone 0's trigger: script 6 at (3, 5) to (4, 5) while variable 0x4010 is 2; no other zone has one.

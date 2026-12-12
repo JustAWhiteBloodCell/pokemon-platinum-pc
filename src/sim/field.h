@@ -67,8 +67,16 @@ struct Person {
 	// Not drawn, by command 434 until 433 (script-commands/400-499.md, Commands 433 and 434); the person still blocks
 	// and talks.
 	bool unseen = false;
+	// The event's script is 0xFFFF: the game's status bit 0x02000000, and no script's id names the person (`namedBy`).
+	bool scriptless = false;
 	bool operator==(const Person &) const = default;
 };
+
+// Whether a script's person id names `p` (game-scripts.md, People named by id): the game takes the first person
+// present with the id, never one whose event has no script; those are still drawn and still block.
+[[nodiscard]] inline bool namedBy(const Person &p, std::uint16_t id) {
+	return p.id == id && !p.hidden && !p.scriptless;
+}
 
 // A movement list a script gave an object (command 94), being played: the object is the player (255) or a person by
 // event index; `elapsed` counts the frames since the field took it.
@@ -613,7 +621,8 @@ public:
 	// After `follow`, in this order:
 	// - keeps 390's, 392's and 393's template changes for an id the zone has a template for, and 645's warp changes for
 	//   a warp the zone has;
-	// - places the people 100 asked for from the zone's templates, with what 390, 392 and 393 changed;
+	// - places the people 100 asked for from the zone's templates, with what 390, 392 and 393 changed, and takes the
+	//   94 lists that waited for them (field_parts::takeMovements);
 	// - puts the people and the player 391 asked for on their tiles, on the ground nearest the height given, standing
 	//   and facing as asked (failing for a 391 id no one present has);
 	// - makes 191's climb a tile at a time, 192's surf, 193's carry and 195's and 196's clearing of the weather;

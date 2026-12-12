@@ -666,6 +666,19 @@ In the engine: 433 and 434 ask it in `ScriptState::peopleShown`; `FieldWorld::pl
 person with the id, which the state saves and play does not draw (with her shadow and reflection). A zone's people are
 placed again on entering it, unseen cleared.
 
+## People named by id
+
+A script names a person by local id (94 and the other commands that act on a person; game-scripts.md, Movement
+lists). The game takes the first person record in use with the id, in array order, but never one with status bit
+0x02000000. That bit is set when the person is made from an event whose script is 0xFFFF. Such people are still
+drawn and still block. `confirmed` by `tools/harness/field_scriptless.py`: Route 201 (zone 342) has two people with
+id 5, the professor (event 5, script 15) and event 7 (script 0xFFFF, the bit set). A 94 on id 5 moved the
+professor, and with the bit swapped between the two records the other one moved, though the professor's record
+comes first. The explainer named the lookup (0x0206251C) and where the bit is set (`likely`). By its reading of
+every event file, no two people share an id once those without a script are left out, so the order never decides.
+The engine skips them in every lookup by id (`sim::namedBy`). Which other commands use the same lookup is the
+explainer's reading, not run.
+
 ## In the engine
 
 Play walks and runs, rides the Bicycle, jumps ledges, takes warps and doors (with the lifts' exits that lead back),

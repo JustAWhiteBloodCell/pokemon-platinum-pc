@@ -44,6 +44,16 @@ void people() {
 	PT_CHECK(!sim::movementOf(hid, 4));
 	// 101's lookup: a person's event flag by local id, none for an id no one has or a hidden person.
 	PT_CHECK(sim::flagOf(r.state, 4) == a.flag && !sim::flagOf(r.state, 77) && !sim::flagOf(hid, 4));
+	// A person whose event has no script is placed, but no script's id names them (field-movement.md, People named by
+	// id): with one sharing the first person's id ahead of it, the lookups by id still find the first person.
+	const sim::Person &c = r.state.people[2];
+	PT_CHECK(c.scriptless && !a.scriptless && !sim::flagOf(r.state, 9) && !sim::movementOf(r.state, 9));
+	auto shared = r.state;
+	shared.people.insert(shared.people.begin(), c);
+	shared.people.front().id = a.id;
+	PT_CHECK(sim::movementOf(shared, 4) == 9 && sim::flagOf(shared, 4) == a.flag);
+	PT_CHECK(!sim::namedBy(shared.people.front(), 4) && sim::namedBy(shared.people[1], 4));
+	PT_CHECK(sim::load(sim::save(shared)) == shared);
 	// Drawn: a person with ground, or without and shown by 813; not a hidden or unseen one.
 	PT_CHECK(a.grounded && sim::drawn(a));
 	auto lost = r.state;
@@ -315,6 +325,21 @@ void settlesTheTalker() {
 		scripts.additions = {{9, 0}};
 		PT_CHECK(r.world.place(flagged, scripts).has_value() && flagged.people == r.state.people);
 		PT_CHECK(script::setFlag(scripts, 20, false));
+	}
+	// 100 and 94 in one frame: the list for the person put up waits for `place` and goes to them; a list for an id
+	// no one has, with no 100, is counted done at once (field-movement.md, People named by id).
+	{
+		auto bare = r.state;
+		std::erase_if(bare.people, [](const sim::Person &p) { return p.id == 4; });
+		const std::vector<script::MoveStep> walk{{15, 1}};
+		scripts.additions = {{4, 0}};
+		scripts.moves = {{4, walk}, {77, walk}};
+		scripts.moving = 2;
+		r.world.follow(bare, scripts);
+		PT_CHECK(bare.scripted.empty() && scripts.moving == 1 && scripts.moves.size() == 1);
+		PT_CHECK(r.world.place(bare, scripts).has_value() && scripts.moves.empty() && scripts.moving == 1);
+		PT_CHECK(bare.scripted.size() == 1 && bare.scripted[0].object == 0 && bare.scripted[0].steps == walk);
+		scripts.moving = 0;
 	}
 	// 190: the player goes to the zone's tile at once, standing and facing as asked; the new zone's people are placed
 	// and the old zone's template moves and warp changes are dropped.
