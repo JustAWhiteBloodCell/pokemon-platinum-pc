@@ -19,13 +19,14 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 // The HP a hit of `amount` takes from `target`: at most what it has, and one short of that after Endure took this turn
-// (battle-moves.md, Endure).
+// or from False Swipe (battle-moves.md, Endure; False Swipe).
 std::uint16_t taken(const Context &c, std::uint8_t target, std::uint32_t amount) {
 	const std::uint16_t hp = c.state.battlers[target].hp;
 	if (amount < hp) {
 		return static_cast<std::uint16_t>(amount);
 	}
-	return c.turn.endured[target] && hp > 0 ? static_cast<std::uint16_t>(hp - 1) : hp;
+	const bool spared = c.turn.endured[target] || c.move.effect == Effect::FalseSwipe;
+	return spared && hp > 0 ? static_cast<std::uint16_t>(hp - 1) : hp;
 }
 
 // The foes of `b` in battler order.

@@ -288,6 +288,34 @@ void turns() {
 		PT_CHECK(paralysed > kSeeds / 6 && paralysed < kSeeds / 2);
 		PT_CHECK(limberSame == kSeeds);  // the paralysis acts only from the next move
 	}
+	// False Swipe (battle-moves.md, False Swipe): a hit that would knock its target out leaves it 1 HP.
+	// Pressure (battle.md, Abilities): a move at its holder costs 2 PP, Withdraw at the user 1; PP stops at
+	// 0.
+	{
+		Data swipe = d;
+		swipe.moves[33].effect = raw(Effect::FalseSwipe);
+		BattleState one = wild(5);
+		one.battlers[0].moves = {33, 0, 0, 0};
+		one.battlers[0].pp = {35, 0, 0, 0};
+		one.battlers[0].attack = 400;
+		one.battlers[1].hp = 3;
+		one.battlers[1].moves = {45, 0, 0, 0};
+		one.battlers[1].pp = {40, 0, 0, 0};
+		auto played = step(one, {}, swipe);
+		PT_CHECK(played.has_value() && (one.battlers[1].hp == 1 || !played->actions.front().hit));
+		const auto paid = [&](std::uint16_t move, std::uint8_t pp) {
+			BattleState two = wild(6);
+			two.battlers[1].ability = raw(Ability::Pressure);
+			two.battlers[0].moves = {move, 0, 0, 0};
+			two.battlers[0].pp = {pp, 0, 0, 0};
+			two.battlers[1].hp = two.battlers[1].maxHp = 999;
+			PT_CHECK(step(two, {}, d).has_value());
+			return pp - two.battlers[0].pp[0];
+		};
+		PT_CHECK(paid(33, 35) == 2);
+		PT_CHECK(paid(110, 40) == 1);
+		PT_CHECK(paid(33, 1) == 1);
+	}
 	// Soundproof (battle.md, Abilities): Growl at its holder misses after the accuracy draw, unless the user
 	// has Mold Breaker.
 	{

@@ -25,13 +25,14 @@ only refused move of:
 
 With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance,
 Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up, Fling, Steel Wing, Recycle, Petal Dance, Memento,
-Whirlpool, Leaf Storm, Wring Out, SolarBeam, Last Resort and Role Play played, 751 of 921 trainers use no
-refused move. Counting every kind refused up front (moves, held items and abilities the engine does not play,
-and in a party of two or more a reserve's Wonder Guard or Normalize, or Adaptability), 674 single-battle
-trainers have none (battle.md, Abilities: 722 before unplayed abilities were refused, 490 then, 570 with
-Intimidate and Natural Cure played, 598 with Static, 616 with Thick Fat, 634 with Cute Charm, 662 with
-Rivalry, 674 with Soundproof); the same run lists them ranked. A Levitate reserve held up 29 trainers alone
-before the switch-out test read it (battle.md, The trainer's switch-out test).
+Whirlpool, Leaf Storm, Wring Out, SolarBeam, Last Resort, Role Play and False Swipe played, 754 of 921
+trainers use no refused move. Counting every kind refused up front (moves, held items and abilities the engine
+does not play, and in a party of two or more a reserve's Wonder Guard or Normalize, or Adaptability), 682
+single-battle trainers have none (battle.md, Abilities: 722 before unplayed abilities were refused, 490 then,
+570 with Intimidate and Natural Cure played, 598 with Static, 616 with Thick Fat, 634 with Cute Charm, 662
+with Rivalry, 674 with Soundproof, 682 with False Swipe and Pressure); the same run lists them ranked. A
+Levitate reserve held up 29 trainers alone before the switch-out test read it (battle.md, The trainer's
+switch-out test).
 
 ## Recoil
 
@@ -2147,6 +2148,16 @@ lock, 62.
 **Not measured:** sleep during an uproar (the wake at the turn's end and before a move, and sleep moves and
 Rest failing); its early end; Soundproof; Follow Me; flags 2 and 3. A record with both foes locked in an
 uproar has no AI draw to mark where a turn starts, so the cases keep Ralts off Uproar.
+
+## False Swipe
+
+**Effect 101** (False Swipe, move 206) is a plain damaging hit, except that damage that would knock its target
+out leaves it at 1 HP, as after Endure; the draws are a plain hit's. `confirmed`: `battle_turns.py`'s swipe
+cases, the strong player's False Swipe every turn at a wild Starly of 30 HP, and a trainer's Pokémon with
+Tackle and False Swipe choosing under flags 0x01 and 0x03: 18 cases, 72 of 72 turns the same; with the target
+not spared, 24 of 35 (with refused turns left out).
+
+**Not measured, refused by the engine:** the trainer AI with it under flags past 0, 1 and 7.
 
 ## Endure
 

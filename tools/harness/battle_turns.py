@@ -582,6 +582,36 @@ CASES.update({
 	                                              ("edited", 45, {})))
 	   for k in range(6)},
 })
+# False Swipe (206, effect 101): the strong player's every turn at a wild Starly of 30 HP, which it leaves
+# at 1; and a trainer's Pokémon with Tackle and False Swipe choosing under flags 0x01 and 0x03.
+FALSE_SWIPE = 206
+CASES.update({
+	**{f"swipe-wild{k}": Case(WILD, (0x89000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
+	                          {**STRONG, (1, HP): u16(30), (1, MAX_HP): u16(30),
+	                           **player_move(FALSE_SWIPE, 40)})
+	   for k in range(8)},
+	**{f"swipe-ai{flags}-{k}": Case(TRAINER, (0x89400000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                                None, 4, {**LONG, (1, 0x0C): u16(33) + u16(FALSE_SWIPE),
+	                                          (1, 0x2C): bytes([35, 40])}, flags=flags)
+	   for flags in (0x01, 0x03) for k in range(6)},
+})
+# Pressure (46): the wild Starly holds it and the player uses Tackle (33, at one foe), Growl (45, both
+# foes) or Withdraw (110, the user) every turn, or Tackle from 3 PP (2 turns: 3, 1, then 0, not below); and
+# the player holds it and the Starly uses Tackle and Growl.
+PRESSURE = 46
+CASES.update({
+	**{f"pressure-{name}{k}": Case(WILD, (0x8A000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None,
+	                               turns,
+	                               {**LONG, **player_move(move, pp), **extra})
+	   for i, (name, move, pp, turns, extra) in enumerate((
+	       ("tackle", 33, 35, 4, {(1, ABILITY): bytes([PRESSURE])}),
+	       ("growl", 45, 40, 4, {(1, ABILITY): bytes([PRESSURE])}),
+	       ("withdraw", 110, 40, 4, {(1, ABILITY): bytes([PRESSURE])}),
+	       ("floor", 33, 3, 2, {(1, ABILITY): bytes([PRESSURE])}),
+	       ("player", 33, 35, 4, {(0, ABILITY): bytes([PRESSURE]), (1, 0x0C): u16(33) + u16(45),
+	                              (1, 0x2C): bytes([35, 40])})))
+	   for k in range(4)},
+})
 # Rivalry (79): the male player's Turtwig and the wild Starly made male or female (as the charm cases); the
 # Starly with Rivalry Tackles the player, or the player with it Tackles the Starly; and a trainer's Pokémon
 # given it chooses under flag 0x01, its gender left as the game made it.

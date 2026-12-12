@@ -184,6 +184,46 @@ Result<void> playStruggle(Context &c) {
 	return {};
 }
 
+namespace {
+
+// Pressure's extra PP for `who`'s move (battle.md, Abilities): by the move's target field, one for each foe
+// standing with Pressure at a move at both foes or the foes' side, or at Imprison; one for each other battler
+// standing with it at a move at all others or the field; none at the user, its side or partner; else one when
+// the foe it aims at has it. A move that picks its own target beside Pressure, and Pressure in a double
+// battle, are refused.
+Result<unsigned> pressured(const BattleState &state, std::uint8_t who, const Move &m) {
+	const auto holds = [&](std::uint8_t b) {
+		return b != who && standing(state, b) && state.battlers[b].ability == Ability::Pressure;
+	};
+	unsigned foes = 0, others = 0;
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		foes += holds(b) && b % kSides != who % kSides ? 1u : 0u;
+		others += holds(b) ? 1u : 0u;
+	}
+	if (others == 0) {
+		return 0u;
+	}
+	if (state.count == kDoubleCount) {
+		return fail("battle: Pressure in a double battle is not measured");
+	}
+	const auto t = static_cast<Target>(m.target);
+	if (m.effect == Effect::Imprison || t == Target::BothFoes || t == Target::FoeSide) {
+		return foes;
+	}
+	if (t == Target::AllOthers || t == Target::Field) {
+		return others;
+	}
+	if (t == Target::User || t == Target::UserSide || t == Target::Ally || t == Target::UserOrAlly) {
+		return 0u;
+	}
+	if (t == Target::Varies) {
+		return fail("battle: a move that picks its own target beside Pressure is not measured");
+	}
+	return holds(static_cast<std::uint8_t>(who ^ 1)) ? 1u : 0u;
+}
+
+}  // namespace
+
 Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data &data,
                  const std::array<std::uint8_t, 4> &speedOrder, Turn &turn) {
 	Battler &self = state.battlers[who];
@@ -245,7 +285,12 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 			return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not "
 			                        "measured", id, choice.slot, spent));
 		}
-		self.pp[spent] -= 1;
+		auto extra = pressured(state, who, m);
+		if (!extra) {
+			return std::unexpected(extra.error());
+		}
+		const unsigned cost = std::min<unsigned>(self.pp[spent], 1u + *extra);  // PP stops at 0
+		self.pp[spent] = static_cast<std::uint8_t>(self.pp[spent] - cost);
 	}
 	noteUsed(state.usedMoves[who], id, m);
 	const std::uint16_t previous = state.used[who];
