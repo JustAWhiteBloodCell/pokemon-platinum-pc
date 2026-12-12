@@ -107,7 +107,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 	src/script/commands_buffer.cpp src/script/commands_money.cpp src/script/commands_people.cpp
 	src/script/commands_field.cpp src/script/commands_party.cpp src/script/commands_save.cpp
 	src/script/commands_frontier.cpp src/script/commands_records.cpp src/script/commands_ribbons.cpp
-	src/script/commands_gifts.cpp src/script/commands_shops.cpp src/script/commands_keys.cpp
+	src/script/commands_gifts.cpp src/script/commands_shops.cpp src/script/commands_keys.cpp src/script/commands_map.cpp
 	src/script/commands_battle.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp)
 target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata)
 add_executable(script_test tests/script_test.cpp)

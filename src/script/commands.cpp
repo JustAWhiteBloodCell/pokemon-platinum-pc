@@ -660,6 +660,7 @@ Commands Commands::engine() {
 	addMoneyCommands(c);
 	addPeopleCommands(c);
 	addFieldCommands(c);
+	addMapCommands(c);
 	addPartyCommands(c);
 	addRibbonCommands(c);
 	addGiftCommands(c);

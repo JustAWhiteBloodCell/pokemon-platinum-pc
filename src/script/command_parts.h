@@ -72,6 +72,7 @@ void addBufferCommands(Commands &c);
 void addMoneyCommands(Commands &c);
 void addPeopleCommands(Commands &c);
 void addFieldCommands(Commands &c);
+void addMapCommands(Commands &c);
 void addPartyCommands(Commands &c);
 void addRibbonCommands(Commands &c);
 void addGiftCommands(Commands &c);

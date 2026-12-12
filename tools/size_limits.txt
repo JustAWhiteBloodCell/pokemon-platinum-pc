@@ -8,7 +8,6 @@ src/apps/phrase_view.cpp 923
 src/apps/play.h 1046
 src/apps/pt_play.cpp 1503
 src/render/vulkan_renderer.cpp 1038
-src/script/commands_field.cpp 993
 tests/battle_effects_test.cpp 1221
 tests/battle_screen_test.cpp 1318
 tests/field_menu_test.cpp 1522
