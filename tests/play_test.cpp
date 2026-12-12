@@ -1315,6 +1315,47 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		auto fame = bytes ? formats::readSave(*bytes) : std::unexpected(bytes.error());
 		PT_CHECK(fame && fame->fameEntries == 1 && fame->party.size() == 1);
 	}
+	// pt_play's order at the game clear (pt_play_window.cpp): the frame 176 opens its screen is the field's step,
+	// which asks for the save (serveAtOnce) and pt_play writes it then; the Hall of Fame and the credits take every
+	// frame after it, so the field never steps again; after the credits the title reads that save for CONTINUE
+	// (field-menus.md, The credits).
+	{
+		apps::PlayOptions cleared = options;
+		cleared.scripts.screen = script::Screen::GameClear;
+		cleared.scripts.screenFrames = 1;
+		cleared.scripts.firstClear = true;
+		cleared.scripts.saveAsked = true;  // as 176's frame left it
+		const fs::Tree tree(image);
+		auto g = apps::Game::create(image, cleared);
+		auto menus = apps::FieldMenus::create(tree);
+		PT_CHECK(g && menus && (*g)->scripts().saveAsked);
+		auto written = g && menus ? (*g)->saveBytes() : std::unexpected(rom::Error{"no game"});
+		PT_CHECK(written.has_value());
+		if (written) {
+			(*g)->saveFinished(*written);
+			PT_CHECK(!(*g)->scripts().saveAsked);
+			constexpr int kFameFrames = 2000, kFinShown = 16614, kFinFade = 84;
+			std::vector<std::string> errors;
+			for (int frames = 0; frames < kFameFrames + kFinShown + kFinFade && !menus->creditsEnded(); ++frames) {
+				input::Actions pressed;
+				// A every 30 frames ends the Hall of Fame once the party stands; FIN takes A from 16614 frames on.
+				if (frames % 30 == 0) {
+					pressed.set(static_cast<std::size_t>(input::Action::Confirm));
+				}
+				if (!apps::stepMenusInPlay(*menus, **g, pressed, pressed, errors)) {
+					PT_CHECK(false);  // the field would step
+					break;
+				}
+			}
+			PT_CHECK(menus->creditsEnded() && errors.empty());
+			auto read = formats::readSave(*written);
+			apps::PlayOptions again;
+			PT_CHECK(read && read->fameEntries == 1 && apps::startFromSave(*read, again).has_value());
+			again.rules = options.rules;
+			again.saveFile = *written;
+			PT_CHECK(apps::Game::create(image, again).has_value());
+		}
+	}
 	if (back && back->party.size() == 1) {
 		const formats::PartyMember &p = back->party[0];
 		PT_CHECK(p.species() == 387 && p.hp() == 20 && p.maxHp() == 23 && p.move(0) == 33 && p.pp(0) == 35 &&
