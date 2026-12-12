@@ -1390,7 +1390,7 @@ ability that acts with a status. The table is in data.cpp (`abilityPlayed`); wha
 knowledge, a `guess` for each until a harness run plays it.
 
 Refused always: Drizzle, Speed Boost, Water Absorb, Compound Eyes, Color Change, Rough Skin, Wonder
-Guard, Effect Spore, Huge Power, Poison Point, Soundproof, Sand Stream, Pressure, Thick Fat, Flame Body,
+Guard, Effect Spore, Huge Power, Poison Point, Soundproof, Sand Stream, Pressure, Flame Body,
 Truant, Hustle, Cute Charm, Forecast, Marvel Scale, Drought, Pure Power, Tangled Feet, Rivalry, Steadfast,
 Anger Point, Heatproof, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall,
 Technician, Forewarn, Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, Snow Warning and Bad
@@ -1402,10 +1402,10 @@ abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do n
 (`guess`); Sturdy acts only on the one-hit moves, which are refused.
 
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
-Cure played, 570; with Static, 598. The abilities left, ranked by the single-battle trainers they hold up
-(`PT_RANK_MOVES`), the number alone after: Cute Charm 35 (16), Rivalry 33 (28), Thick Fat 28 (18),
-Soundproof 28 (10), Pressure 20 (5), Hustle 17 (10), Pure Power 15 (7), Steadfast 13 (2), Snow Warning 11
-(2), Flame Body 8 (4). None of the recorded battles (build/*.txt) but the static cases holds one.
+Cure played, 570; with Static, 598; with Thick Fat, 616. The abilities left, ranked by the single-battle
+trainers they hold up (`PT_RANK_MOVES`), the number alone after: Cute Charm 35 (16), Rivalry 33 (28),
+Soundproof 28 (10), Pressure 20 (5), Hustle 17 (10), Pure Power 15 (7), Steadfast 13 (2), Snow Warning 11 (2),
+Flame Body 8 (4). None of the recorded battles (build/*.txt) but the static and fat cases holds one.
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep
@@ -1433,6 +1433,13 @@ of 103; with Limber not read, 121 of 128; with Gust touching, 0 of 8. Refused, a
 as the holder faints (in static-faint1 the game paralysed the player and then made 3 draws fewer than the
 engine), Static after a strike of a multi-hit move, fixed damage, Bide, Beat Up or U-turn, a toucher with
 Synchronize, and Static in a double battle.
+
+**Thick Fat** (47): a Fire or Ice move's power is halved, truncated, at its holder, unless the attacker has
+Mold Breaker; it is the power that is cut, not the Attack, and the AI's damage estimate cuts it too (`likely`,
+from the explainer). `confirmed`: `battle_turns.py`'s fat cases, a wild Starly with Thick Fat taking the
+player's Ember or Powder Snow, and a trainer's Pokémon with Tackle and Ember choosing under flags 0x01 and
+0x07 at a player with it: 23 cases, 103 of 103 turns the same. With the power not cut, 8 of 31 turns, and on
+the AI cases alone 8 of 20. Refused, as not measured: a pinch boost or a Normalize move at a holder.
 
 ## The AI's ability guess
 

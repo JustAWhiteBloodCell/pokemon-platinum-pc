@@ -607,6 +607,8 @@ inline constexpr std::array<std::uint16_t, 4> kProtectOdds{0xFFFF, 0x7FFF, 0x3FF
 // Static (battle.md, Abilities): the move flag of a move that touches its target, and the draw % kStaticRoll
 // below kStaticOdds that paralyses the toucher.
 inline constexpr std::uint8_t kContact = 0x01;
+// Thick Fat (battle.md, Abilities): a Fire or Ice move's power over this at its holder.
+inline constexpr std::uint64_t kThickFatShare = 2;
 inline constexpr std::uint32_t kStaticRoll = 10, kStaticOdds = 3;
 // Curse (battle-moves.md, Curse): a Ghost user pays its maximum HP over this, a cursed battler loses its
 // maximum HP over that at each turn's end, each at least 1.

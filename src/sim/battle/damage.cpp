@@ -195,6 +195,24 @@ std::uint64_t pinchPower(const Battler &attacker, const Move &move) {
 	return power;
 }
 
+// The move's power after the defender's Thick Fat, then a pinch ability (battle.md, Abilities): a Fire or Ice
+// move's power is halved, truncated, at a Thick Fat holder, unless the attacker has Mold Breaker. Where a
+// pinch boost meets it, and a Normalize attacker's move, the order is not measured.
+Result<std::uint64_t> thickFatPower(const Battler &attacker, const Battler &defender, const Move &move) {
+	const bool cut = defender.ability == Ability::ThickFat && attacker.ability != Ability::MoldBreaker &&
+	                 (move.type == Type::Fire || move.type == Type::Ice);
+	if (!cut) {
+		return pinchPower(attacker, move);
+	}
+	if (attacker.ability == Ability::Normalize) {
+		return fail("battle: a Normalize move at Thick Fat is not measured");
+	}
+	if (pinchPower(attacker, move) != move.power) {
+		return fail("battle: a pinch boost at Thick Fat is not measured");
+	}
+	return move.power / kThickFatShare;
+}
+
 // The damage after the type chart's factors against each of the defender's types; at least 1 unless immune.
 std::uint64_t typeFactored(std::uint64_t x, std::uint8_t type, const Battler &defender, const TypeTable &types) {
 	bool immune = false;
@@ -245,8 +263,12 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	if (defence == 0) {
 		return fail("battle: a defence of 0");
 	}
-	const std::uint64_t power = pinchPower(attacker, move);
-	std::uint64_t x = (attacker.level * kLevelScale / kLevelShare + kLevelBase) * power * attack / defence / kFormulaDivisor;
+	auto power = thickFatPower(attacker, defender, move);
+	if (!power) {
+		return std::unexpected(power.error());
+	}
+	const std::uint64_t levelTerm = attacker.level * kLevelScale / kLevelShare + kLevelBase;
+	std::uint64_t x = levelTerm * *power * attack / defence / kFormulaDivisor;
 	if (attacker.ability == Ability::Guts && attacker.status != 0) {
 		return fail("battle: Guts with a status is not measured");
 	}

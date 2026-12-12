@@ -530,6 +530,20 @@ CASES.update({
 	                                      ("gust", player_move(GUST, 35))))
 	   for k in range(8)},
 })
+# Thick Fat (47): the wild Starly holds it and the player uses Ember (52) or Powder Snow (181) every turn; and
+# a trainer's Pokémon with Tackle and Ember chooses under flags 0x01 and 0x07 at a player that holds it.
+THICK_FAT, EMBER, POWDER_SNOW = 47, 52, 181
+CASES.update({
+	**{f"fat-{name}{k}": Case(WILD, (0x85000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
+	                          {**LONG, **player_move(move, 25), (1, ABILITY): bytes([THICK_FAT])})
+	   for i, (name, move) in enumerate((("ember", EMBER), ("snow", POWDER_SNOW)))
+	   for k in range(6)},
+	**{f"fat-ai{flags}-{k}": Case(TRAINER, (0x85400000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                              None, 4,
+	                              {**LONG, (0, ABILITY): bytes([THICK_FAT]), (1, 0x0C): u16(33) + u16(EMBER),
+	                               (1, 0x2C): bytes([35, 25])}, flags=flags)
+	   for flags in (0x01, 0x07) for k in range(6)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

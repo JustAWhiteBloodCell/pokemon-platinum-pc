@@ -288,6 +288,29 @@ void turns() {
 		PT_CHECK(paralysed > kSeeds / 6 && paralysed < kSeeds / 2);
 		PT_CHECK(limberSame == kSeeds);  // the paralysis acts only from the next move
 	}
+	// Thick Fat (battle.md, Abilities): a Fire or Ice move's power is halved at its holder, not past Mold
+	// Breaker; with a pinch boost it is refused.
+	{
+		const Battler attacker = measured(), plain = measured();
+		Battler fat = plain;
+		fat.ability = raw(Ability::ThickFat);
+		const Move fire = mv(Effect::PlainDamage, 1, 40, raw(Type::Fire), 100);
+		const Move halved = mv(Effect::PlainDamage, 1, 20, raw(Type::Fire), 100);
+		const Move normal = mv(Effect::PlainDamage, 1, 40, raw(Type::Normal), 100);
+		const auto hit = [&](const Battler &by, const Battler &at, const Move &m) {
+			const auto dealt = damage(by, at, m, d.types, false, kRandomTop);
+			return dealt ? int{*dealt} : -1;
+		};
+		PT_CHECK(hit(attacker, fat, fire) == hit(attacker, plain, halved));
+		PT_CHECK(hit(attacker, fat, normal) == hit(attacker, plain, normal));
+		Battler breaker = attacker;
+		breaker.ability = raw(Ability::MoldBreaker);
+		PT_CHECK(hit(breaker, fat, fire) == hit(breaker, plain, fire));
+		Battler pinched = attacker;
+		pinched.ability = raw(Ability::Blaze);
+		pinched.hp = 1;
+		PT_CHECK(hit(pinched, fat, fire) == -1);
+	}
 	// Abilities (battle.md, Abilities): Drizzle refuses the battle; Shed Skin only with a status.
 	for (const auto &[ability, status, plays] : {std::tuple{Ability::Drizzle, std::uint32_t{0}, false},
 	                                             std::tuple{Ability::ShedSkin, std::uint32_t{0}, true},
