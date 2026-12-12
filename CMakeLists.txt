@@ -191,7 +191,7 @@ foreach(shader color.vert color.frag edge.vert edge.frag)
 	list(APPEND shader_outputs ${shader_dir}/${shader}.inc)
 endforeach()
 add_library(pt_render STATIC src/render/gl.cpp src/render/renderer.cpp src/render/vulkan.cpp
-	src/render/vulkan_renderer.cpp ${shader_outputs})
+	src/render/vulkan_renderer.cpp src/render/vulkan_renderer_pipelines.cpp src/render/vulkan_renderer_copy.cpp ${shader_outputs})
 target_include_directories(pt_render PUBLIC src PRIVATE ${shader_dir})
 target_link_libraries(pt_render PUBLIC pt_options Vulkan::Vulkan PRIVATE OpenGL::EGL)
 
