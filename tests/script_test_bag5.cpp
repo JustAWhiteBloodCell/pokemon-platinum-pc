@@ -316,4 +316,59 @@ void bag5() {
 			PT_CHECK(script::variable(s, 0x8004) == chosen.value_or(0xFFFF) && script::variable(s, 0x800C) == (chosen ? 1 : 0));
 		}
 	}
+	// 793 (tools/harness/script_giratina_battle.py): 701's battle with the foe in the Origin form, kept in a saved
+	// state. 488 (script_small_reads.py): 1 at 210 regional species seen. 631: variable 0x4041.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(originBattle).u16(487).u16(0x12F).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		PT_CHECK(s.battle && s.battle->wildSpecies == 487 && s.battle->wildLevel == 47 &&
+				 s.battle->wildForm == script::kOriginForm);
+		PT_CHECK(script::load(script::save(s)) == s);
+		Builder r(1);
+		r.entry(0);
+		r.op(regionalComplete).u16(0x8004).op(dailyNumber).u16(0x8005).op(cmd::end);
+		const Blob reads = r.done();
+		for (const auto &[seen, complete] : {std::pair{209, 0}, std::pair{210, 1}}) {
+			script::ScriptState t;
+			script::Input in;
+			in.regionalSeen = static_cast<std::uint16_t>(seen);
+			PT_CHECK(script::start(t, one(reads), {0, 0, 0}) && script::setVariable(t, 0x4041, 1234));
+			PT_CHECK(script::step(t, commands, one(reads), in));
+			PT_CHECK(script::variable(t, 0x8004) == complete && script::variable(t, 0x8005) == 1234);
+		}
+	}
+	// 823 and 737 (tools/harness/script_small_reads.py): Manaphy's seen bit, or a 794 this step; the table's entry by
+	// a variable, and past the table a failure.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(speciesSeen).u16(490).u16(0x8004).op(speciesSeen).u16(1).u16(0x8005);
+		f.op(markSeen).u16(1).op(speciesSeen).u16(1).u16(0x8006).op(cmd::end);
+		const Blob file = f.done();
+		std::array<std::uint8_t, script::kDexBytes> bits{};
+		bits[(490 - 1) / 8] = static_cast<std::uint8_t>(1u << ((490 - 1) % 8));
+		script::Input in;
+		in.dexSeen = bits;
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8004) == 1 && script::variable(s, 0x8005) == 0);
+		for (int i = 0; i < 3 && !s.contexts.empty(); ++i) {
+			PT_CHECK(script::step(s, commands, one(file), in));
+		}
+		PT_CHECK(script::variable(s, 0x8006) == 1);
+		const std::array<std::uint16_t, 12> table{176, 175, 177, 178, 179, 180, 181, 182, 183, 11, 7, 10};
+		Builder t(1);
+		t.entry(0);
+		t.op(strollEntry).u16(0x40AB).u16(0x8004).op(strollEntry).u16(12).u16(0x8005).op(cmd::end);
+		const Blob tf = t.done();
+		script::Input ti;
+		ti.strollTable = table;
+		script::ScriptState ts;
+		PT_CHECK(script::start(ts, one(tf), {0, 0, 0}) && script::setVariable(ts, 0x40AB, 3));
+		PT_CHECK(!script::step(ts, commands, one(tf), ti) && script::variable(ts, 0x8004) == 178);
+	}
 }

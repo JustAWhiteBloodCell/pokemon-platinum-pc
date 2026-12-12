@@ -348,6 +348,8 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.recordCaps = recordCaps_;
 	told.prizes = prizes_;
 	told.ribbonFields = ribbonFields_;
+	told.strollTable = strollTable_;
+	told.dexSeen = wild_.dexSeen;
 	told.tutorMoves = tutorMoves_;
 	told.partyRibbons = partyRibbonWords(wild_.party, startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
 																   : std::span<const formats::PartyMember>{},

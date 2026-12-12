@@ -142,6 +142,15 @@ Result<Flow> onWildBattle(Machine &m) {
 	return Flow::Yield;
 }
 
+// 793 (script-commands/700-799.md, Command 793): 701's operands and battle, with the foe in Giratina's Origin form.
+Result<Flow> onOriginBattle(Machine &m) {
+	auto begun = onWildBattle(m);
+	if (begun && m.state().battle) {
+		m.state().battle->wildForm = kOriginForm;
+	}
+	return begun;
+}
+
 // 235 (script-commands/200-299.md, Command 235): after a lost scripted battle, the game's white-out, which replaces the
 // script.
 Result<Flow> onWhiteOut(Machine &m) {
@@ -194,6 +203,7 @@ void addBattleCommands(Commands &c) {
 	c.set(Command::RivalBattle, onRivalBattle);
 	c.set(Command::WildBattle, onWildBattle);
 	c.set(Command::SpecialWildBattle, onWildBattle);
+	c.set(Command::OriginBattle, onOriginBattle);
 	c.set(Command::PartnerBattle, battle(Battle::Partnered));
 	c.set(Command::FirstTrainerBattle, battle(Battle::First));
 	c.set(Command::WhiteOut, onWhiteOut);

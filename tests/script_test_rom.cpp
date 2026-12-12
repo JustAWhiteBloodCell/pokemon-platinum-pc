@@ -61,6 +61,17 @@ void playersRom() {
 			PT_CHECK(prizeTable[0] == 251 && prizeTable[1] == 1000 && prizeTable[36] == 395 && prizeTable[37] == 20000);
 		}
 	}
+	// 737's table (tools/harness/script_small_reads.py): 176, 175, 177-183, 11, 7, 10.
+	std::vector<std::uint16_t> strollTable;
+	{
+		const auto &arm9 = image->header().arm9;
+		auto read = script::strollTable(image->bytes().subspan(arm9.romOffset, arm9.size));
+		PT_CHECK(read && read->size() == script::kStrollEntries);
+		if (read) {
+			strollTable = std::move(*read);
+			PT_CHECK(strollTable[0] == 176 && strollTable[1] == 175 && strollTable[8] == 183 && strollTable[11] == 10);
+		}
+	}
 	// 560's table (tools/harness/script_ribbon_give.py): ribbon 0 is field 98, 24 field 102, 32 field 25, 79 field 52.
 	std::vector<std::uint16_t> ribbonTable;
 	{
@@ -248,6 +259,8 @@ void playersRom() {
 			every.recordCaps = caps;
 			every.prizes = prizeTable;
 			every.ribbonFields = ribbonTable;
+			every.strollTable = strollTable;
+			every.dexSeen = std::array<std::uint8_t, script::kDexBytes>{};
 			every.tutorMoves = tutorTable;
 			every.partyRibbons = std::vector<std::array<std::uint32_t, 3>>{};
 			every.partyEffort = std::vector<std::uint16_t>{};

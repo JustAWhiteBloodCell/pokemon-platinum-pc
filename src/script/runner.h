@@ -187,6 +187,11 @@ struct Input {
 	std::span<const std::uint16_t> prizes = {};
 	// The ribbon table's fields (`ribbonFields`), asked by 560 and 561; empty where no code is given, and they then fail.
 	std::span<const std::uint16_t> ribbonFields = {};
+	// Amity Square's table (`strollTable`), asked by 737; empty where no code is given, and 737 then fails.
+	std::span<const std::uint16_t> strollTable = {};
+	// The Pokédex's seen bits, species n at bit (n - 1) % 8 of byte (n - 1) / 8, asked by 823; none where no Pokédex
+	// is given.
+	std::optional<std::array<std::uint8_t, kDexBytes>> dexSeen = {};
 	// Each party member's form (B + 0x18 bits 3-7), in party order, asked by 771, 772 and 773; none where no party is
 	// given, and they then fail.
 	std::optional<std::vector<std::uint8_t>> partyForms = {};

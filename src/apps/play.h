@@ -307,6 +307,7 @@ private:
 	std::vector<std::uint32_t> recordCaps_;   // 485's cap for each game record, from the ARM9 code
 	std::vector<std::uint16_t> prizes_;       // 678's prize table, from the ARM9 code
 	std::vector<std::uint16_t> ribbonFields_; // 560's and 561's ribbon table, from the ARM9 code
+	std::vector<std::uint16_t> strollTable_;  // 737's table, from the ARM9 code
 	std::vector<std::uint16_t> phraseWordList_;  // 585's list (script::readPhraseWordList)
 	// 541's mode 6 id: the game draws it from its MT, which play does not keep; play draws from one seeded with the
 	// trainer id (O191).

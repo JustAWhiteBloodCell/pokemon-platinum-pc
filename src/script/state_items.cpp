@@ -71,6 +71,7 @@ void saveItems(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, b.enemy2, 2);
 	put(out, b.wildSpecies, 2);
 	put(out, b.wildLevel, 1);
+	put(out, b.wildForm, 1);
 	put(out, s.battleResult, 4);
 	put(out, s.windowOpen ? 1 : 0, 1);
 	put(out, s.board ? 1 : 0, 1);
@@ -255,7 +256,8 @@ Result<void> loadItems(Reader &r, ScriptState &s) {
 	b.enemy2 = static_cast<std::uint16_t>(r.get(2));
 	b.wildSpecies = static_cast<std::uint16_t>(r.get(2));
 	b.wildLevel = static_cast<std::uint8_t>(r.get(1));
-	if (fighting > 1 || (fighting == 0 && b != BattleRequest{})) {
+	b.wildForm = static_cast<std::uint8_t>(r.get(1));
+	if (fighting > 1 || (fighting == 0 && b != BattleRequest{}) || b.wildForm > kOriginForm) {
 		return fail("the script state has a bad battle request");
 	}
 	if (fighting == 1) {

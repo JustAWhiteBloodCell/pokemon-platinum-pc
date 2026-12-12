@@ -67,6 +67,17 @@ Result<std::vector<TutorMove>> tutorMoves(rom::Bytes table) {
 	return out;
 }
 
+Result<std::vector<std::uint16_t>> strollTable(rom::Bytes arm9) {
+	if (!rom::fits(arm9, kStrollTable.offset, sizeof(std::uint16_t) * kStrollEntries)) {
+		return std::unexpected(Error{"737's table lies outside the ARM9 code"});
+	}
+	std::vector<std::uint16_t> out;
+	for (std::size_t i = 0; i < kStrollEntries; ++i) {
+		out.push_back(rom::le16(arm9, kStrollTable.offset + sizeof(std::uint16_t) * i));
+	}
+	return out;
+}
+
 Result<std::vector<std::uint16_t>> ribbonFields(rom::Bytes arm9) {
 	if (!rom::fits(arm9, kRibbonTable.offset, kRibbonCount * kRibbonRowBytes)) {
 		return std::unexpected(Error{"the ribbon table lies outside the ARM9 code"});

@@ -45,6 +45,8 @@ inline constexpr std::uint16_t kPlayerObject = 0xFF;
 // The bike's music, which getting on plays and keeps over the zone's (script-commands/200-299.md, Command 200).
 inline constexpr std::uint16_t kBikeMusic = 0x480;
 inline constexpr std::uint16_t kFacings = 4, kBadges = 8, kLastSpecies = 493;
+// The bytes of the Pokédex's seen bits (save section 7 + 0x44).
+inline constexpr std::size_t kDexBytes = 0x40;
 // The warps 645 changes, the zone's first.
 inline constexpr std::uint8_t kWarpsChanged = 4;
 // The Pokétch's apps the game keeps, and the frames 305 holds its script while the touch screen changes
@@ -423,6 +425,9 @@ inline constexpr std::uint32_t kWon = 1, kLost = 2, kDraw = 3, kCaught = 4, kRan
 // The trainer 239 battles, the first of the archive.
 inline constexpr std::uint16_t kFirstTrainer = 1;
 
+// Giratina's Origin form, which 793 gives its foe.
+inline constexpr std::uint8_t kOriginForm = 1;
+
 struct BattleRequest {
 	std::uint16_t enemy1 = 0;
 	std::uint16_t partner = 0;
@@ -431,6 +436,8 @@ struct BattleRequest {
 	// trainer battle.
 	std::uint16_t wildSpecies = 0;
 	std::uint8_t wildLevel = 0;
+	// The wild foe's form: 0, or kOriginForm for 793's Giratina (script-commands/700-799.md, Command 793).
+	std::uint8_t wildForm = 0;
 	bool operator==(const BattleRequest &) const = default;
 };
 

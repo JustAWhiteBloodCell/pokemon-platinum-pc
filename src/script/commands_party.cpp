@@ -431,6 +431,58 @@ Result<std::uint16_t> regionalSeenCountAnswer(Machine &m) {
 	return *m.input().regionalSeen;
 }
 
+// 488 (script-commands/400-499.md, Command 488): 1 when the regional seen count is kRegionalSpecies, else 0.
+Result<std::uint16_t> regionalCompleteAnswer(Machine &m) {
+	constexpr std::uint16_t kRegionalSpecies = 210;
+	if (!m.input().regionalSeen) {
+		return fail("488 asks for the Pokédex, and none is given here");
+	}
+	return static_cast<std::uint16_t>(*m.input().regionalSeen >= kRegionalSpecies ? 1 : 0);
+}
+
+// 631 (script-commands/600-699.md, Command 631): variable kDailyNumberVariable's value.
+Result<std::uint16_t> dailyNumberAnswer(Machine &m) {
+	constexpr std::uint16_t kDailyNumberVariable = 0x4041;
+	return value(m.state(), kDailyNumberVariable);
+}
+
+// 823 (script-commands/800-899.md, Command 823): a species (a value) and a variable, which gets 1 when the Pokédex
+// has seen it, counting those 794 and 520 marked this step.
+Result<Flow> onSpeciesSeen(Machine &m) {
+	auto species = values<1>(m);
+	auto out = species.and_then([&](auto) { return m.u16(); });
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const std::uint16_t s = (*species)[0];
+	if (!m.input().dexSeen) {
+		return fail("823 asks for the Pokédex, and none is given here");
+	}
+	if (s == 0 || s > kLastSpecies) {
+		return fail(std::format("823: species {} is not one of 1-{}", s, kLastSpecies));
+	}
+	const bool seen = (((*m.input().dexSeen)[(s - 1u) / 8] >> ((s - 1u) % 8)) & 1) != 0 ||
+					  std::ranges::contains(m.state().seenSpecies, s);
+	auto set = setVariable(m.state(), *out, seen ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 737 (script-commands/700-799.md, Command 737): an index (a value) and a variable, which gets that entry of
+// Amity Square's table; the game does not check the index, and the engine fails past the table.
+Result<Flow> onStrollEntry(Machine &m) {
+	auto index = values<1>(m);
+	auto out = index.and_then([&](auto) { return m.u16(); });
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto &table = m.input().strollTable;
+	if ((*index)[0] >= table.size()) {
+		return fail(std::format("737 reads entry {} of a table of {}", (*index)[0], table.size()));
+	}
+	auto set = setVariable(m.state(), *out, table[(*index)[0]]);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 // 288 (script-commands/300-399.md, Command 288): every seen species counts, with or without a regional number.
 Result<std::uint16_t> seenCountAnswer(Machine &m) {
 	if (!m.input().seen) {
@@ -497,6 +549,10 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::HasWatch, given(Command::HasWatch, hasWatchAnswer));
 	c.set(Command::HasWatchApp, given(Command::HasWatchApp, hasWatchAppAnswer));
 	c.set(Command::RegionalSeenCount, given(Command::RegionalSeenCount, regionalSeenCountAnswer));
+	c.set(Command::RegionalComplete, given(Command::RegionalComplete, regionalCompleteAnswer));
+	c.set(Command::DailyNumber, given(Command::DailyNumber, dailyNumberAnswer));
+	c.set(Command::SpeciesSeen, onSpeciesSeen);
+	c.set(Command::StrollEntry, onStrollEntry);
 	c.set(Command::SeenCount, given(Command::SeenCount, seenCountAnswer));
 	c.set(Command::UnownSeenCount, given(Command::UnownSeenCount, unownSeenCountAnswer));
 	c.set(Command::HatchedCount, given(Command::HatchedCount, hatchedCountAnswer));

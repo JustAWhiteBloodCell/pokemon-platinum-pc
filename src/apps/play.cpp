@@ -215,6 +215,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{ribbons.error().message});
 	}
 	game->ribbonFields_ = std::move(*ribbons);
+	auto stroll = script::strollTable(code);
+	if (!stroll) {
+		return std::unexpected(Error{stroll.error().message});
+	}
+	game->strollTable_ = std::move(*stroll);
 	auto listBytes = tree.member(script::kPhraseWordListPath, 0);
 	auto list = listBytes ? script::readPhraseWordList(*listBytes) : std::unexpected(script::Error{listBytes.error().message});
 	if (!list) {
