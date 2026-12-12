@@ -275,6 +275,9 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->startSave_ = options.startSave;
 	if (options.startSave) {
 		game->goodsHeld_.store = options.startSave->store;
+		game->storeSecond_ = options.startSave->storeSecond;
+		game->storeThird_ = options.startSave->storeThird;
+		game->storeThirdPairs_ = options.startSave->storeThirdPairs;
 		game->goodsHeld_.seals = options.startSave->sealCounts;
 		game->goodsHeld_.capsules = options.startSave->capsules;
 		game->goodsHeld_.points = std::min(options.startSave->battlePoints, sim::mart::kMostPoints);

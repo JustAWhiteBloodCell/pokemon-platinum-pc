@@ -273,6 +273,7 @@ void playersRom() {
 			every.caught = 0;
 			every.storeFree = static_cast<std::uint8_t>(script::kStoreSlots);
 			every.friendCount = 0;
+			every.storeListsFree = std::array<std::uint8_t, 2>{script::kStoreListSlots, script::kStoreListSlots};
 			every.ratedCaught = 0;
 			every.partyTrainerIds = std::vector<std::uint16_t>{};
 			every.boxMembers = std::vector<std::optional<script::BoxMember>>(script::kBoxSlots);

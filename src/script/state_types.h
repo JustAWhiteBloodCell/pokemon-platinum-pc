@@ -338,6 +338,18 @@ struct SpeciesPicture {
 inline constexpr std::uint8_t kLastPictureGender = 2;
 // The bytes of save section 12's store (script-commands/100-199.md, Commands 133 and 131).
 inline constexpr std::size_t kStoreSlots = 200;
+// Save section 12's two lists of 40 after the store: 135's at + 0x8D8, and 143's at + 0x950 with the bytes paired
+// with them at + 0x978 (script-commands/100-199.md, Commands 135 and 143).
+inline constexpr std::size_t kStoreListSlots = 40;
+enum class StoreList : std::uint8_t { Second, Third };
+inline constexpr StoreList kLastStoreList = StoreList::Third;
+// An entry 135 or 143 put in one of them: `a` goes in the list's first byte at 0, and for 143 `b` at the same index of
+// the paired list.
+struct ListAdd {
+	StoreList list = StoreList::Second;
+	std::uint8_t a = 0, b = 0;
+	bool operator==(const ListAdd &) const = default;
+};
 // The roaming Pokémon 540 starts (script-commands/500-599.md, Command 540): save section 25 keeps a record for each.
 inline constexpr std::uint8_t kRoamers = 6;
 // The berries 387 plants (script-commands/300-399.md, Command 387): items kFirstBerryItem on, berry 1 the first.

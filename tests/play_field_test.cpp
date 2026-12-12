@@ -381,6 +381,34 @@ void messageAtOnce(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(tried);
 }
 
+// 135's and 143's entries (script-commands/100-199.md, Commands 135 and 143) go in the first 0 of their list at the
+// step's end, 143's paired byte at its index, and stay in the game's state and its save.
+void storeListsFilled(const rom::Image &image, const apps::PlayOptions &base) {
+	formats::Save save;
+	save.zone = 342;
+	save.x = 115;
+	save.y = 854;
+	save.name.fill(0xFFFF);
+	save.storeSecond[0] = 9;
+	save.storeThird[0] = 1;
+	apps::PlayOptions options = base;
+	PT_CHECK(apps::startFromSave(save, options));
+	using script::StoreList;
+	options.scripts.listAdds = {{StoreList::Second, 5, 0}, {StoreList::Third, 4, 8}, {StoreList::Third, 0, 2}};
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game || !(*game)->step({}).has_value()) {
+		PT_CHECK(false);
+		return;
+	}
+	const formats::Save live = (*game)->liveSave();
+	PT_CHECK(live.storeSecond[0] == 9 && live.storeSecond[1] == 5 && live.storeSecond[2] == 0);
+	PT_CHECK(live.storeThird[1] == 4 && live.storeThirdPairs[1] == 8 && live.storeThird[2] == 0 && live.storeThirdPairs[2] == 2);
+	PT_CHECK((*game)->scripts().listAdds.empty());
+	const std::vector<std::uint8_t> state = (*game)->save();
+	PT_CHECK((*game)->load(state).has_value() && (*game)->save() == state && (*game)->liveSave().storeThirdPairs[1] == 8);
+}
+
 void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base) {
 	formats::Save save;
 	save.zone = 342;

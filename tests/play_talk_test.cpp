@@ -166,8 +166,9 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		PT_CHECK(walksAgain(g));
 		PT_CHECK(g.load(mid).has_value() && g.save() == mid && g.box().shown);  // mid-talk, the box with it
 		std::vector<std::uint8_t> wrong = mid;
-		// The phrase after the goods held, then 299's signature's mark and bytes.
-		constexpr std::size_t kPhraseBytes = 16 + 1 + formats::signatureBytes + 1;
+		// The phrase after the goods held, then 299's signature's mark and bytes, the egg steps and section 12's three
+		// lists.
+		constexpr std::size_t kPhraseBytes = 16 + 1 + formats::signatureBytes + 1 + 3 * formats::kStoreListBytes;
 		wrong[wrong.size() - kPhraseBytes - 2] = 0xFF;  // the Battle Points held past 9999
 		wrong[wrong.size() - kPhraseBytes - 1] = 0xFF;
 		PT_CHECK(!g.load(wrong) && g.save() == mid);

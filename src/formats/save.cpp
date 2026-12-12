@@ -28,7 +28,8 @@ constexpr std::size_t unownSeenAt = 0x1434;  // section 7 (block 0 + 0x1328) + 0
 constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C, dexGivenAt = 0x1642, dexNationalAt = 0x1643,
 					  dexGendersAt = 0x1640, dexLanguagesAt = 0x1641;
 constexpr std::size_t optionsAt = 0x64, regionAt = 0x81, startedAt = 0x34, fameEnteredAt = 0x3C, cardCaseAt = 0x5B88, recordsAt = 0x61B0,
-                      starValuesAt = 0x68E0, starWordAt = 0x3CE8, storeAt = 0x4470;
+                      starValuesAt = 0x68E0, starWordAt = 0x3CE8, storeAt = 0x4470,
+                      storeSecondAt = 0x4538, storeThirdAt = 0x45B0, storeThirdPairsAt = 0x45D8;
 // Section 29 (block 0 + 0x9BF8) + 0x40: the friend entries, and the bits of an entry's first u32 that say it is in use.
 constexpr std::size_t friendsAt = 0x9C38, friendEntries = 32, friendEntryBytes = 12;
 constexpr std::uint32_t friendInUse = 0x1800;
@@ -172,6 +173,9 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 		s.frontier[i] = le16(b, starValuesAt + 2 * i);
 	s.starWord = le32(b, starWordAt);
 	std::copy_n(b.begin() + storeAt, kStoreBytes, s.store.begin());
+	std::copy_n(b.begin() + storeSecondAt, kStoreListBytes, s.storeSecond.begin());
+	std::copy_n(b.begin() + storeThirdAt, kStoreListBytes, s.storeThird.begin());
+	std::copy_n(b.begin() + storeThirdPairsAt, kStoreListBytes, s.storeThirdPairs.begin());
 	for (std::size_t i = 0; i < friendEntries; ++i) {
 		s.friends = static_cast<std::uint8_t>(s.friends + ((le32(b, friendsAt + friendEntryBytes * i) & friendInUse) != 0));
 	}
@@ -575,6 +579,9 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	put32(b + moneyAt, s.money);
 	put16(b + coinsAt, s.coins);
 	std::ranges::copy(s.store, b + storeAt);
+	std::ranges::copy(s.storeSecond, b + storeSecondAt);
+	std::ranges::copy(s.storeThird, b + storeThirdAt);
+	std::ranges::copy(s.storeThirdPairs, b + storeThirdPairsAt);
 	std::ranges::copy(s.sealCounts, b + sealCountsAt);
 	put16(b + battlePointsAt, s.battlePoints);
 	for (std::size_t i = 0; i < s.frontier.size(); ++i)

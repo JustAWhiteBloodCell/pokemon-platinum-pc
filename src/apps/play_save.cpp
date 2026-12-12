@@ -293,6 +293,9 @@ formats::Save Game::liveSave() const {
 	s.money = wild_.money;
 	s.badges = wild_.badges;
 	s.store = goodsHeld_.store;
+	s.storeSecond = storeSecond_;
+	s.storeThird = storeThird_;
+	s.storeThirdPairs = storeThirdPairs_;
 	s.sealCounts = goodsHeld_.seals;
 	s.battlePoints = goodsHeld_.points;
 	s.phrase = phrase_.phrase;
@@ -348,6 +351,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.money = wild_.money;
 	s.badges = wild_.badges;
 	s.store = goodsHeld_.store;
+	s.storeSecond = storeSecond_;
+	s.storeThird = storeThird_;
+	s.storeThirdPairs = storeThirdPairs_;
 	s.sealCounts = goodsHeld_.seals;
 	s.battlePoints = goodsHeld_.points;
 	s.phrase = phrase_.phrase;

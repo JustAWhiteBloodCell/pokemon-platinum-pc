@@ -119,6 +119,8 @@ inline constexpr std::size_t savedFlagBytes = 364;      // flags 0-2911; flag 0 
 // polish words, then the signature) and section 20 (the records, stored encrypted).
 inline constexpr std::size_t cardCaseBytes = 0x620, recordsBytes = 0x1BC, recordCount = 0x94;
 inline constexpr std::size_t kStoreBytes = 200;  // section 12's store (script-commands/100-199.md, Command 133)
+// Section 12's lists after the store (script-commands/100-199.md, Commands 135 and 143).
+inline constexpr std::size_t kStoreListBytes = 40;
 inline constexpr std::size_t kFrontierRecords = 100;  // section 23's u16 records below 0x64
 inline constexpr std::size_t kCapsuleBytes = 0x120, kSealKinds = 80;  // section 21's capsules and seal counts
 // The Fashion Case (script-commands/400-499.md, Commands 466 and 469; saves.md): a 4-bit count for each accessory below
@@ -268,6 +270,9 @@ struct Save {
 	std::uint32_t starWord = 0;
 	// Section 12's 200 bytes at + 0x810 (block 0 + 0x4470), of which 133 asks whether any is 0.
 	std::array<std::uint8_t, kStoreBytes> store{};
+	// Section 12's lists of 40 at + 0x8D8 (135's), + 0x950 (143's) and + 0x978 (paired with 143's), block 0 + 0x4538,
+	// + 0x45B0 and + 0x45D8; written back.
+	std::array<std::uint8_t, kStoreListBytes> storeSecond{}, storeThird{}, storeThirdPairs{};
 	// How many of section 29's 32 friend entries of 12 bytes at + 0x40 (block 0 + 0x9C38) are in use: those whose first
 	// u32 has bits 11 and 12 not both 0 (script-commands/600-699.md, Command 676); read only.
 	std::uint8_t friends = 0;

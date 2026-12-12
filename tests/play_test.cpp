@@ -449,6 +449,7 @@ void playersRom() {
 	liftDrawn(*image, tree, options);
 	boxSlotsCounted();
 	goodsShopSold(*image, options);
+	storeListsFilled(*image, options);
 	soundsStopped(*image, options);
 	messageAtOnce(*image, options);
 	warpsBack(*image, options);

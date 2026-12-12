@@ -557,6 +557,33 @@ Result<std::uint16_t> storeAddAnswer(Machine &m) {
 	return std::uint16_t{*room};
 }
 
+// 135 and 143 (script-commands/100-199.md, Commands 135 and 143): two values and a variable. The low byte of the first
+// goes in the list's first byte at 0 (for 143, the second's low byte at the same index of the paired list), and the
+// variable gets 1; with none at 0 it gets 0 and nothing changes. 135's second value changes nothing.
+Commands::Meaning listAdd(Command command, StoreList list) {
+	return [command, list](Machine &m) -> Result<Flow> {
+		constexpr std::uint16_t kByte = 0xFF;
+		auto read = values<2>(m);
+		auto out = read.and_then([&](auto) { return m.u16(); });
+		if (!out) {
+			return std::unexpected(out.error());
+		}
+		if (!m.input().storeListsFree) {
+			return fail(std::format("{} asks for save section 12, and no save is given here", command));
+		}
+		// An entry with a first byte of 0 leaves the list's first 0 where it is.
+		const auto added = std::ranges::count_if(m.state().listAdds, [list](const ListAdd &e) { return e.list == list && e.a != 0; });
+		const bool room = (*m.input().storeListsFree)[static_cast<std::size_t>(list)] > added;
+		const auto a = static_cast<std::uint8_t>((*read)[0] & kByte);
+		const auto b = list == StoreList::Third ? static_cast<std::uint8_t>((*read)[1] & kByte) : std::uint8_t{0};
+		if (room) {
+			m.state().listAdds.push_back({list, a, b});
+		}
+		auto set = setVariable(m.state(), *out, room ? 1 : 0);
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	};
+}
+
 // 676 (script-commands/600-699.md, Command 676): how many friend entries are in use.
 Result<std::uint16_t> friendCountAnswer(Machine &m) {
 	if (!m.input().friendCount) {
@@ -597,6 +624,8 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::StoreRoom, given(Command::StoreRoom, storeRoomAnswer));
 	c.set(Command::StoreAdd, given(Command::StoreAdd, storeAddAnswer));
 	c.set(Command::FriendCount, given(Command::FriendCount, friendCountAnswer));
+	c.set(Command::StoreListAdd, listAdd(Command::StoreListAdd, StoreList::Second));
+	c.set(Command::StorePairAdd, listAdd(Command::StorePairAdd, StoreList::Third));
 	c.set(Command::FreeBoxSlots, given(Command::FreeBoxSlots, freeBoxSlotsAnswer));
 	c.set(Command::ExtraSaveMade, given(Command::ExtraSaveMade, extraSaveMadeAnswer));
 	c.set(Command::HallSpeciesCount, given(Command::HallSpeciesCount, hallSpeciesAnswer));

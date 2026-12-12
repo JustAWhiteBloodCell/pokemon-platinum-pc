@@ -125,6 +125,9 @@ struct ScriptState {
 	// The bytes 131 put in save section 12's store, in order, for play to write each in the first byte at 0 at the
 	// step's end; 131's and 133's later answers see them. At most kStoreSlots.
 	std::vector<std::uint8_t> storeAdds;
+	// The entries 135 and 143 put in section 12's other lists, in order, for play to write at the step's end as it
+	// writes `storeAdds`; their later answers see them. At most kStoreListSlots of each list.
+	std::vector<ListAdd> listAdds;
 	// The picture 520 shows, until 521 closes it.
 	std::optional<SpeciesPicture> picture;
 	// The message the scripts last asked for (command 44), for the message box to show.

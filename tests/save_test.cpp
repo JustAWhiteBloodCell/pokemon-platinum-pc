@@ -256,6 +256,9 @@ void writes() {
 	s->accessories[60] = 2;
 	s->backdrops[17] = 0;
 	s->store[3] = 21;
+	s->storeSecond[0] = 5;
+	s->storeThird[39] = 7;
+	s->storeThirdPairs[39] = 3;
 	s->sealCounts[79] = 99;
 	s->battlePoints = 9999;
 	s->frontier[0x0B] = 4321;
@@ -293,6 +296,7 @@ void writes() {
 	PT_CHECK(r->greetingsUnlocked == 0x3F && rom::le32(rom::Bytes(*out), 0xCEB4) == 0x80000001);
 	PT_CHECK(r->options == 0x4ED2 && r->repel == 150 && rom::Bytes(*out)[0x8073] == 150);
 	PT_CHECK(r->records == s->records && r->accessories == s->accessories && r->backdrops == s->backdrops);
+	PT_CHECK(r->storeSecond[0] == 5 && r->storeThird[39] == 7 && r->storeThirdPairs[39] == 3);
 	PT_CHECK(r->store[3] == 21 && r->sealCounts[79] == 99 && r->battlePoints == 9999 && r->capsules[0] != 44);
 	PT_CHECK(r->frontier[0x0B] == 4321 && r->factoryBits == 0x5A && r->hallBits == 0xA5);
 	PT_CHECK(rom::le16(rom::Bytes(*out), 0x68E0 + 2 * 0x0B) == 4321 && rom::Bytes(*out)[0x7EF8] == 0x5A);

@@ -322,6 +322,9 @@ private:
 	std::vector<std::uint16_t> prices_;  // by item, from wildWorld_
 	sim::mart::GoodsData goods_;         // the shops of goods', from the ARM9 code and overlay 7
 	sim::mart::Holdings goodsHeld_;
+	// Save section 12's lists after the store, which 135 and 143 add to (script-commands/100-199.md, Commands 135 and
+	// 143): 135's, 143's, and the bytes paired with 143's.
+	std::array<std::uint8_t, formats::kStoreListBytes> storeSecond_{}, storeThird_{}, storeThirdPairs_{};
 	SavedPhrase phrase_;
 	std::optional<Signature> signature_;  // 299's, over the save's
 	std::uint8_t eggSteps_ = 0;  // the egg cycle's steps (sim::eggs::step), the save's section 8 + 0x1DC

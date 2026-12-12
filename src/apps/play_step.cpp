@@ -299,6 +299,17 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 			*free = b;
 		}
 	}
+	// 135's and 143's entries go in their list's first byte at 0, 143's paired byte at the same index
+	// (script-commands/100-199.md, Commands 135 and 143).
+	for (const script::ListAdd &a : std::exchange(scripts.listAdds, {})) {
+		auto &list = a.list == script::StoreList::Second ? storeSecond_ : storeThird_;
+		if (auto free = std::ranges::find(list, std::uint8_t{0}); free != list.end()) {
+			if (a.list == script::StoreList::Third) {
+				storeThirdPairs_[static_cast<std::size_t>(free - list.begin())] = a.b;
+			}
+			*free = a.a;
+		}
+	}
 	for (const script::SealChange &c : std::exchange(scripts.seals, {})) {
 		goodsHeld_.seals[c.seal - 1u] = static_cast<std::uint8_t>(goodsHeld_.seals[c.seal - 1u] + c.n);
 	}

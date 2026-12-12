@@ -421,6 +421,30 @@ void bag5() {
 		PT_CHECK(s.buffers[1] == script::Text::GoodsName && s.bufferValues[1] == 9);
 		PT_CHECK(s.buffers[3] == script::Text::ItemPlural && s.bufferValues[3] == 4);
 	}
+	// 135 and 143 (tools/harness/script_store_lists.py): an entry while a list has room, then 0 once it is full; a first
+	// byte of 0 takes no room.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(storeListAdd).u16(0x1205).u16(7).u16(0x8004).op(storeListAdd).u16(6).u16(0).u16(0x8005);
+		f.op(storePairAdd).u16(0).u16(9).u16(0x8006).op(storePairAdd).u16(4).u16(0x0308).u16(0x8007);
+		f.op(storePairAdd).u16(5).u16(1).u16(0x8008).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.storeListsFree = std::array<std::uint8_t, 2>{1, 1};
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8004) == 1 && script::variable(s, 0x8005) == 0);
+		PT_CHECK(script::variable(s, 0x8006) == 1 && script::variable(s, 0x8007) == 1 && script::variable(s, 0x8008) == 0);
+		using script::StoreList;
+		PT_CHECK((s.listAdds == std::vector<script::ListAdd>{{StoreList::Second, 5, 0}, {StoreList::Third, 0, 9},
+															 {StoreList::Third, 4, 8}}));
+		script::Input none;
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), none));
+		auto back = script::load(script::save(s));
+		PT_CHECK(back && back->listAdds == s.listAdds);
+	}
 	// 224 and 225 (tools/harness/script_buffer_goods.py).
 	{
 		Builder f(1);

@@ -29,6 +29,12 @@ void saveItems(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const std::uint8_t b : s.storeAdds) {
 		put(out, b, 1);
 	}
+	put(out, s.listAdds.size(), 4);
+	for (const ListAdd &a : s.listAdds) {
+		put(out, static_cast<std::uint8_t>(a.list), 1);
+		put(out, a.a, 1);
+		put(out, a.b, 1);
+	}
 	put(out, s.picture ? 1 : 0, 1);
 	put(out, s.picture ? s.picture->species : 0, 2);
 	put(out, s.picture ? s.picture->gender : 0, 1);
@@ -163,6 +169,19 @@ Result<void> loadItems(Reader &r, ScriptState &s) {
 			return fail("the script state has an empty byte for the store");
 		}
 		s.storeAdds.push_back(b);
+	}
+	const auto listAdds = r.get(4);
+	if (listAdds > 2 * kStoreListSlots) {
+		return fail(std::format("the script state has {} entries for section 12's lists", listAdds));
+	}
+	for (std::uint64_t i = 0; i < listAdds && !r.past; ++i) {
+		const auto list = r.get(1);
+		const auto a = static_cast<std::uint8_t>(r.get(1));
+		const auto b = static_cast<std::uint8_t>(r.get(1));
+		if (list > static_cast<std::uint8_t>(kLastStoreList)) {
+			return fail(std::format("the script state has list {}'s entry {} for section 12", list, a));
+		}
+		s.listAdds.push_back({static_cast<StoreList>(list), a, b});
 	}
 	const auto hasPicture = r.get(1);
 	const SpeciesPicture picture{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint8_t>(r.get(1))};

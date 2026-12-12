@@ -55,7 +55,8 @@ constexpr std::size_t kBoxBytes = 15;
 
 // SavedPhrase at the state's end: four u16s, then two u32s; then 299's signature's mark (0 for none) and its bytes,
 // zeros for none; then the egg cycle's steps.
-constexpr std::size_t kPhraseOnlyBytes = 16, kPhraseBytes = kPhraseOnlyBytes + 1 + formats::signatureBytes + 1;
+// The tail after the goods held: the phrase, the signature, the egg steps, then section 12's three lists.
+constexpr std::size_t kPhraseOnlyBytes = 16, kPhraseBytes = kPhraseOnlyBytes + 1 + formats::signatureBytes + 1 + 3 * formats::kStoreListBytes;
 
 }  // namespace
 
@@ -93,6 +94,9 @@ std::vector<std::uint8_t> Game::save() const {
 	const Signature &signature = signature_ ? *signature_ : none;
 	out.insert(out.end(), signature.begin(), signature.end());
 	out.push_back(eggSteps_);
+	for (const auto *list : {&storeSecond_, &storeThird_, &storeThirdPairs_}) {
+		out.insert(out.end(), list->begin(), list->end());
+	}
 	return out;
 }
 
@@ -136,6 +140,7 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 		std::ranges::copy(bytes.subspan(signatureAt + 1, formats::signatureBytes), signature->begin());
 	}
 	const std::uint8_t eggSteps = bytes[signatureAt + 1 + formats::signatureBytes];
+	const std::size_t listsAt = signatureAt + 1 + formats::signatureBytes + 1;
 	if (eggSteps >= sim::eggs::kCycleSteps) {
 		return fail("the egg cycle's steps are past its length");
 	}
@@ -201,6 +206,11 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	phrase_ = phrase;
 	signature_ = signature;
 	eggSteps_ = eggSteps;
+	std::size_t at = listsAt;
+	for (auto *list : {&storeSecond_, &storeThird_, &storeThirdPairs_}) {
+		std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(at), list->size(), list->begin());
+		at += list->size();
+	}
 	state_ = std::move(*field);
 	scripts_ = std::move(*scripts);
 	box_ = box;

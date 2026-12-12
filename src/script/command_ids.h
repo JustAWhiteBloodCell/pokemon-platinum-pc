@@ -160,6 +160,8 @@ enum class Command : std::uint16_t {
 	ItemPocket = 128,
 	StoreAdd = 131,
 	StoreRoom = 133,
+	StoreListAdd = 135,
+	StorePairAdd = 143,
 	GivePokemon = 150,
 	GiveEgg = 151,
 	NotPlayersMember = 409,
