@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <map>
 #include <optional>
+#include <span>
 #include <set>
 #include <tuple>
 #include <sstream>
@@ -215,6 +216,19 @@ void turns() {
 	PT_CHECK(step(psych, {}, d).has_value());
 	PT_CHECK(psych.battlers[0].stages == psych.battlers[1].stages);
 	PT_CHECK((psych.battlers[0].condition & kFocused) != 0);
+	// Recycle (battle-moves.md, Recycle): it fails with nothing used up, and gives back the item used up.
+	BattleState recycle = wild(3);
+	recycle.battlers[0].moves = {278, 0, 0, 0};
+	recycle.battlers[0].pp = {10, 0, 0, 0};
+	recycle.battlers[1].moves = {33, 0, 0, 0};
+	recycle.battlers[1].pp = {35, 0, 0, 0};
+	for (Battler &b : std::span(recycle.battlers).first(2))
+		b.hp = b.maxHp = 200;
+	PT_CHECK(step(recycle, {}, d).has_value());
+	PT_CHECK(recycle.battlers[0].item == 0);
+	recycle.usedItem[0] = 155;
+	PT_CHECK(step(recycle, {}, d).has_value());
+	PT_CHECK(recycle.battlers[0].item == 155 && recycle.usedItem[0] == 0);
 	// Fling with nothing to throw (battle-moves.md, Fling): it fails, the target unhurt.
 	BattleState fling = wild(3);
 	fling.battlers[0].moves = {374, 0, 0, 0};

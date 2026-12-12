@@ -154,15 +154,17 @@ Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const
 	return true;
 }
 
-// The user's stages a damaging move's chance raises one stage each (battle.md: AncientPower; Metal Claw).
+// The user's stages a damaging move's chance raises one stage each (battle.md: AncientPower; Metal Claw;
+// battle-moves.md, Steel Wing).
 struct RaiseChance {
 	Effect effect;
 	std::array<Stage, 5> stages;
 	std::size_t count;
 };
-constexpr std::array<RaiseChance, 2> kRaiseChances{{
+constexpr std::array<RaiseChance, 3> kRaiseChances{{
 	{Effect::RaiseAllChance, {Attack, Defence, Speed, SpAttack, SpDefence}, 5},
 	{Effect::RaiseAttackChance, {Attack}, 1},
+	{Effect::RaiseDefenceChance, {Defence}, 1},
 }};
 
 const RaiseChance *raiseChanceOf(const Move &move) {
@@ -2551,6 +2553,23 @@ Result<void> playFling(Context &c) {
 	return playFailed(c);
 }
 
+// Recycle (battle-moves.md, Recycle): no draw; it fails while the user holds an item or has used none up;
+// else the item it used up comes back, with a pass, and the record is cleared. A pass at the end.
+Result<void> playRecycle(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	std::uint16_t &used = c.state.usedItem[c.who];
+	Action a = actionOf(c, c.who);
+	a.hit = self.item == 0 && used != 0;
+	if (a.hit) {
+		self.item = used;
+		used = 0;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // A move that fails after the accuracy draw, with the pass at the end (battle-moves.md, Feint).
 Result<void> playFailed(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
@@ -3211,6 +3230,7 @@ const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kYawnFamily{.handler = playYawn, .chosen = true};
 const Family kPsychUpFamily{.handler = playPsychUp, .chosen = true};
 const Family kFlingFamily{.handler = playFling, .chosen = true};
+const Family kRecycleFamily{.handler = playRecycle, .user = true};
 const Family kHazeFamily{.handler = playHaze, .field = true};
 const Family kForeseeFamily{.handler = playFutureSight, .chosen = true};
 const Family kImprisonFamily{.handler = playImprison, .user = true};
@@ -3227,7 +3247,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 158> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 160> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3314,6 +3334,7 @@ const std::array<std::pair<Effect, const Family *>, 158> kFamilies{{
 	{Effect::Yawn, &kYawnFamily},
 	{Effect::PsychUp, &kPsychUpFamily},
 	{Effect::Fling, &kFlingFamily},
+	{Effect::Recycle, &kRecycleFamily},
 	{Effect::Haze, &kHazeFamily},
 	{Effect::FutureSight, &kForeseeFamily},
 	{Effect::GyroBall, &kDamageFamily},
@@ -3382,6 +3403,7 @@ const std::array<std::pair<Effect, const Family *>, 158> kFamilies{{
 	{Effect::Frustration, &kDamageFamily},
 	{Effect::RaiseAllChance, &kDamageFamily},
 	{Effect::RaiseAttackChance, &kDamageFamily},
+	{Effect::RaiseDefenceChance, &kDamageFamily},
 	{Effect::HighCritical, &kDamageFamily},
 	{Effect::Earthquake, &kDamageFamily},
 	{Effect::Roar, &kRoarFamily},
@@ -3590,7 +3612,8 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	return {};
 }
 
-std::uint16_t heldHeal(Battler &b, const Data &data) {
+std::uint16_t heldHeal(BattleState &state, std::uint8_t who, const Data &data) {
+	Battler &b = state.battlers[who];
 	if (b.hp == 0 || b.item == 0 || b.item >= data.holds.size() || b.hp > b.maxHp / kBerryShare) {
 		return 0;
 	}
@@ -3608,6 +3631,7 @@ std::uint16_t heldHeal(Battler &b, const Data &data) {
 	}
 	const auto gained = static_cast<std::uint16_t>(std::min<std::uint32_t>(heal, b.maxHp - b.hp));
 	b.hp = static_cast<std::uint16_t>(b.hp + gained);
+	state.usedItem[who] = b.item;
 	b.item = 0;
 	return gained;
 }

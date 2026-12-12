@@ -31,7 +31,7 @@ void afterMove(BattleState &state, std::uint8_t who, std::size_t from, const Dat
 	const auto check = [&](std::uint8_t b) {
 		if (b < state.count && !checked[b]) {
 			checked[b] = true;
-			turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + heldHeal(state.battlers[b], data));
+			turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + heldHeal(state, b, data));
 		}
 	};
 	check(who);
@@ -331,7 +331,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			x.hp = static_cast<std::uint16_t>(x.hp + rooted);
 		}
 		// The held items' check comes after Aqua Ring, before the losses (battle-moves.md, Held items).
-		turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + heldHeal(x, data));
+		turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + heldHeal(state, b, data));
 		if (auto r = sapped(state, b, turn); !r) {
 			return r;
 		}

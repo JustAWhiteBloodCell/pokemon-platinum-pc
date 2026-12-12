@@ -65,7 +65,9 @@ inline Data data() {
 	d.moves[156] = mv(Effect::Rest, 2, 0, 14, 0);
 	d.moves[349] = mv(Effect::DragonDance, 2, 0, 16, 0);
 	d.moves[91] = mv(Effect::Dig, 0, 80, 4, 100);
+	d.moves[211] = mv(Effect::RaiseDefenceChance, 0, 70, 8, 90);
 	d.moves[244] = mv(Effect::PsychUp, 2, 0, 0, 0);
+	d.moves[278] = mv(Effect::Recycle, 2, 0, 0, 0);
 	d.moves[281] = mv(Effect::Yawn, 2, 0, 0, 0);
 	d.moves[362] = mv(Effect::Brine, 1, 65, 11, 100);
 	d.moves[374] = mv(Effect::Fling, 0, 0, 17, 100);
@@ -74,6 +76,7 @@ inline Data data() {
 	d.moves[390].target = raw(Target::FoeSide);
 	d.moves[349].target = raw(Target::User);
 	d.moves[156].target = raw(Target::User);
+	d.moves[278].target = raw(Target::User);
 	d.moves[355] = mv(Effect::Roost, 2, 0, 2, 0);
 	d.moves[355].target = raw(Target::User);
 	d.moves[372] = mv(Effect::Assurance, 1, 50, 17, 100);

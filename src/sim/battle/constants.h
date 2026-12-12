@@ -98,6 +98,7 @@ enum class Effect : std::uint16_t {
 	MorningSun = 132,  // Morning Sun, Synthesis, Moonlight: the user heals by the weather
 	RaiseAllChance = 140,  // AncientPower: a chance to raise the user's five stats by one
 	RaiseAttackChance = 139,  // Metal Claw: a chance to raise the user's attack by one
+	RaiseDefenceChance = 138,  // Steel Wing: a chance to raise the user's defence by one
 	Twister = 146,
 	Gust = 149,  // plain damage; double at a target in the air (Bounce)
 	Stomp = 150,
@@ -152,6 +153,7 @@ enum class Effect : std::uint16_t {
 	Yawn = 187,       // the target falls asleep at the end of the next turn
 	PsychUp = 143,    // the user takes the target's stages and Focus Energy
 	Fling = 233,      // throws the held item; with none it fails
+	Recycle = 184,    // gives back the held item the user used up
 	BugBite = 224,    // Bug Bite and Pluck: the target's berry eaten; plain damage where no item is held
 	Uproar = 159,     // locked for 3 to 6 turns at a random foe; nobody sleeps meanwhile
 	Chatter = 267,    // plain damage; a Chatot's confusion chance by its recorded cry

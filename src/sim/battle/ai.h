@@ -63,6 +63,7 @@ struct Lasting {
 	// no battler has used a move yet, so Copycat has none (battle-moves.md, Copycat)
 	bool nothingUsed = false;
 	std::uint8_t stockpile = 0;  // self's Stockpile count (battle-moves.md, Stockpile, Spit Up and Swallow)
+	std::uint16_t usedItem = 0;  // the held item self used up, for Recycle (battle-moves.md, Recycle)
 	// Each side's party members that could come in, self's and the target's (battle-moves.md, Self-Destruct).
 	std::uint8_t selfReserves = 0, targetReserves = 0;
 };

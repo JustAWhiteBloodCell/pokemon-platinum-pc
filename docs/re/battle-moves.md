@@ -24,11 +24,11 @@ only refused move of:
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
 With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance,
-Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up and Fling played, 687 of 921 trainers use no refused move.
-Counting every kind refused up front (moves, held items the engine does not play, and in a party of two or
-more a reserve's Wonder Guard or Normalize, or Adaptability), 658 single-battle trainers have none; the same
-run lists them ranked. A Levitate reserve held up 29 trainers alone before the switch-out test read it
-(battle.md, The trainer's switch-out test).
+Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up, Fling, Steel Wing and Recycle played, 698 of 921 trainers
+use no refused move. Counting every kind refused up front (moves, held items the engine does not play, and in
+a party of two or more a reserve's Wonder Guard or Normalize, or Adaptability), 669 single-battle trainers
+have none; the same run lists them ranked. A Levitate reserve held up 29 trainers alone before the switch-out
+test read it (battle.md, The trainer's switch-out test).
 
 ## Recoil
 
@@ -649,6 +649,29 @@ cases). Flags past 0, 1, 2 and 7 are refused.
 **Not measured, refused by the engine:** Fling with a held item (the engine refuses held items it does not
 play); the explainer reads its power from the item's fling power, an added effect by its fling effect, and the
 item used up.
+
+## Steel Wing
+
+**Effect 138** (Steel Wing 211) is Metal Claw's (battle.md, Metal Claw) with Defence in place of Attack: a
+hit, then a 10% chance's draw to raise the user's Defence one stage, the draw made at the limit too (the
+explainer's reading). `confirmed`: `battle_turns.py`'s steelwing cases, the player's Steel Wing at the wild
+Starly's Tackle, the Starly's beside Tackle, and the trainer's beside Tackle under flags 0x01, 0x03, 0x04 and
+0x07: 28 cases, 152 of 152 turns the same; raising Attack in its place, 126 of 136. The AI scores it as Metal
+Claw, under the same flags.
+
+## Recycle
+
+**Effect 184** (Recycle 278) makes no draw. It fails while the user holds an item or has used none up, with a
+pass at the end; else the item it used up comes back, with a pass, and the record is cleared. The engine keeps
+the record by battler in `BattleState::usedItem`, set when a berry is eaten (Held items). `confirmed` for the
+failure: `battle_turns.py`'s recycle cases, the player's Recycle at the wild Starly, the Starly's beside
+Tackle, and the trainer's beside Tackle under flags 0x01, 0x03, 0x04 and 0x07, none having used an item: 28
+cases, 152 of 152 turns the same. Its success is the explainer's reading (`likely`): no case eats a berry
+before it.
+
+**The trainer's AI** under flag 0 gives -10 when its Pokémon has used nothing up, whatever it holds (with it
+not, 118 of 126); flag 2 gives -2 (with it not, 135 of 139), except after items 150, 157 or 207 were used up,
+where a draw at 50 gives +1 (`likely`). Flags past 0, 1, 2 and 7 are refused.
 
 ## Brick Break
 

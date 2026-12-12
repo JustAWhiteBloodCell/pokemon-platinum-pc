@@ -363,6 +363,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .taunted = state.taunted[self] != 0, .disabled = state.disabled[self],
 	        .targetEncored = state.encoreLeft[target] != 0, .targetDisabled = state.disableLeft[target] != 0,
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
+	        .usedItem = state.usedItem[self],
 	        .selfReserves = self % kSides == 0 ? state.playerReserves : state.reserves,
 	        .targetReserves = target % kSides == 0 ? state.playerReserves : state.reserves};
 }
@@ -586,6 +587,9 @@ constexpr int kPsychOwnLow = 1, kPsychOwnEvasionLow = 2;
 constexpr int kBrineChange = 1;
 // Flag 2's Fling with nothing to throw at a target that resists it (battle-moves.md, Fling).
 constexpr int kFlingResisted = -1;
+// Flag 2's Recycle (battle-moves.md, Recycle): the used-up items it draws for, the rest -2.
+constexpr std::array<std::uint16_t, 3> kRecycleWorth{150, 157, 207};
+constexpr int kRecycleFavour = 1;
 
 // The chance steps' thresholds (battle.md, Flag 2; Flag 3; Flag 5; Flag 7; Flag 10): a step passes when the draw's low
 // byte is at least it.
@@ -638,6 +642,7 @@ struct Scoring {
 	bool targetDisabled;
 	bool nothingUsed;
 	std::uint8_t stockpile;
+	std::uint16_t usedItem;
 	std::uint8_t selfReserves, targetReserves;
 	std::uint32_t selfSpeed, targetSpeed, partnerSpeed;
 	std::array<const Move *, 4> moves{};
@@ -714,11 +719,12 @@ constexpr std::uint32_t kRingFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Set
 // Gravity is measured under flags 0, 1 and 7: flag 2 draws for it (battle-moves.md, Gravity).
 constexpr std::uint32_t kGravityFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
-// Magnitude, Yawn, Psych Up and Fling are measured under flags 0, 1, 2 and 7 (battle-moves.md, Magnitude;
-// Yawn; Psych Up; Fling).
+// Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
+// Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 24> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 26> kMeasuredFlags{{
 	{Effect::Fling, kMagnitudeFlags},    // battle-moves.md, Fling
+	{Effect::Recycle, kMagnitudeFlags},  // battle-moves.md, Recycle
 	{Effect::Yawn, kMagnitudeFlags},     // battle-moves.md, Yawn
 	{Effect::PsychUp, kMagnitudeFlags},  // battle-moves.md, Psych Up
 	{Effect::MudSport, kSportFlags},
@@ -727,6 +733,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 24> kMeasuredFlags{{
 	{Effect::FollowMe, kSportFlags},
 	{Effect::RaiseAllChance, kSportFlags},
 	{Effect::RaiseAttackChance, kSportFlags},
+	{Effect::RaiseDefenceChance, kSportFlags},
 	{Effect::WeightPower, kSportFlags},
 	{Effect::AquaRing, kRingFlags},
 	{Effect::Ingrain, kRingFlags},
@@ -758,7 +765,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
                                      Effect::MudSport, Effect::WaterSport, Effect::AquaRing, Effect::FollowMe,
                                      Effect::Ingrain, Effect::Yawn, Effect::PsychUp, Effect::Fling,
-                                     Effect::Metronome, Effect::Reflect, Effect::LightScreen,
+                                     Effect::Recycle, Effect::Metronome, Effect::Reflect, Effect::LightScreen,
                                      Effect::MorningSun, Effect::Recover, Effect::Roost, Effect::Refresh,
                                      Effect::Rest,
                                      Effect::Acupressure, Effect::Gravity, Effect::Mimic, Effect::Toxic,
@@ -959,7 +966,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 61> kUselessWhen{{
+const std::array<Useless, 62> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -1009,6 +1016,8 @@ const std::array<Useless, 61> kUselessWhen{{
 	{Effect::Haze, [](const Scoring &c, const Move &) { return hazeChangesNothing(c); }},
 	// Fling with nothing to throw (battle-moves.md, Fling).
 	{Effect::Fling, [](const Scoring &c, const Move &) { return c.self.item == 0; }},
+	// Recycle with nothing used up; a held item is not read (battle-moves.md, Recycle).
+	{Effect::Recycle, [](const Scoring &c, const Move &) { return c.usedItem == 0; }},
 	// Psych Up with no stage of its own below neutral and none of the target's above (battle-moves.md, Psych
 	// Up).
 	{Effect::PsychUp, [](const Scoring &c, const Move &) {
@@ -1162,6 +1171,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::FakeOut, Effect::Drain, Effect::MudSport, Effect::WaterSport,
                                 Effect::AquaRing, Effect::Ingrain, Effect::RaiseAllChance, Effect::WakeUpSlap,
                                 Effect::FollowMe, Effect::Metronome, Effect::RaiseAttackChance,
+                                Effect::RaiseDefenceChance,
                                 Effect::Reflect, Effect::LightScreen, Effect::MorningSun, Effect::Recover,
                                 Effect::Roost, Effect::Rest,
                                 Effect::Refresh, Effect::Acupressure, Effect::Feint, Effect::Gravity,
@@ -1365,6 +1375,14 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		}
 	}
 	// Fling with nothing to throw (battle-moves.md, Fling): -1 at a target it does not hurt fully, else -2.
+	// Recycle (battle-moves.md, Recycle): a draw for +1 with one of three items used up, else -2.
+	if (m.effect == Effect::Recycle) {
+		if (std::ranges::contains(kRecycleWorth, c.usedItem)) {
+			c.chance(s, kFlag2Odds, kRecycleFavour);
+		} else {
+			c.score[s] += kDisfavour;
+		}
+	}
 	if (m.effect == Effect::Fling) {
 		c.score[s] += moveScore(m, target, c.data) <= kHalfScore ? kFlingResisted : kDisfavour;
 	}
@@ -1820,6 +1838,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
 	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .targetTurnsIn = lasting.targetTurnsIn, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .weather = lasting.weather, .targetRocks = lasting.targetRocks,
 	          .targetSpikes = lasting.targetSpikes, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
+	          .usedItem = lasting.usedItem,
 	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {

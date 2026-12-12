@@ -344,6 +344,26 @@ CASES.update({
 	                                flags=flags)
 	   for flags in (0x01, 0x03, 0x04, 0x07) for k in range(4)},
 })
+# Steel Wing (211, effect 138) and Recycle (278, effect 184, with nothing to recover): the player's at the
+# wild Starly's Tackle; the Starly's beside Tackle; the trainer's beside Tackle under flags 0x01, 0x03, 0x04
+# and 0x07.
+STEEL_WING, RECYCLE = 211, 278
+CASES.update({
+	**{f"{tag}-{name}{k}": Case(WILD, (base + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                            {**LONG, **extra})
+	   for tag, move, base in (("steelwing", STEEL_WING, 0x76000000), ("recycle", RECYCLE, 0x77000000))
+	   for i, (name, extra) in enumerate((
+	       ("player", {**player_move(move, 25), (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])}),
+	       ("wild", {(1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])})))
+	   for k in range(6)},
+	**{f"{tag}-ai{flags}-{k}": Case(TRAINER,
+	                                (base + 0x800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                                None, 5, {**LONG, (1, 0x0C): u16(33) + u16(move),
+	                                          (1, 0x2C): bytes([30, 10])},
+	                                flags=flags)
+	   for tag, move, base in (("steelwing", STEEL_WING, 0x76000000), ("recycle", RECYCLE, 0x77000000))
+	   for flags in (0x01, 0x03, 0x04, 0x07) for k in range(4)},
+})
 # Levitate in the switch-out test's flags: a reserve with Ember and Levitate (written into its entry), behind
 # a lead with Tackle, against the player's Mud-Slap: a Rattata, which Ground touches but Levitate lifts, so
 # test h draws for it; a Gastly too; and the same Rattata with its own Run Away, where nothing draws.

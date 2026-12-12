@@ -192,6 +192,8 @@ struct BattleState {
 	std::array<bool, 2> rocks{};  // by side: Stealth Rock's rocks lie there (battle-moves.md, Stealth Rock)
 	// by side: Toxic Spikes' layers there (battle-moves.md, Toxic Spikes)
 	std::array<std::uint8_t, 2> toxicSpikes{};
+	// by battler: the held item it used up, which Recycle gives back; 0 for none (battle-moves.md, Recycle)
+	std::array<std::uint16_t, 4> usedItem{};
 	// The Great Marsh's battle (battle.md, The Great Marsh's battle): the balls left; the catch and flee
 	// bytes that bait and mud move, 0-12; and whether the wild Pokémon flees this turn, drawn as the menu
 	// opened.
