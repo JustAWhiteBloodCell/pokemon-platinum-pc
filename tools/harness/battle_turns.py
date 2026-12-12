@@ -643,6 +643,30 @@ CASES.update({
 		flags=flags)
 	   for flags in (0x01, 0x03) for k in range(4)},
 })
+# Unaware (109) and Simple (86), Route 201's Bidoof's abilities, with stages set before the battle (the Attack
+# 0x19, Defence 0x1A, accuracy 0x1E and evasion 0x1F stage bytes): the wild Starly with Unaware Tackled by the
+# player at +6 Attack, or at -6 accuracy, or by the player with Mold Breaker at +6; the Starly with Unaware
+# Tackling the player at +6 Defence or +6 evasion; the player with Unaware at the Starly's +6 Defence; the player
+# with Simple at +2 Attack or -2 accuracy, or at +2 Attack against Unaware; the Starly with Simple at -2 Defence.
+UNAWARE, SIMPLE = 109, 86
+ATK, DEF, ACC, EVA = 0x19, 0x1A, 0x1E, 0x1F
+STAGE_CASES = (
+	("unaware-atk", {(1, ABILITY): bytes([UNAWARE]), (0, ATK): bytes([12])}),
+	("unaware-acc", {(1, ABILITY): bytes([UNAWARE]), (0, ACC): bytes([0])}),
+	("unaware-mold", {(1, ABILITY): bytes([UNAWARE]), (0, ATK): bytes([12]), (0, ABILITY): bytes([MOLD_BREAKER])}),
+	("unaware-def", {(1, ABILITY): bytes([UNAWARE]), (0, DEF): bytes([12])}),
+	("unaware-eva", {(1, ABILITY): bytes([UNAWARE]), (0, EVA): bytes([12])}),
+	("unaware-self", {(0, ABILITY): bytes([UNAWARE]), (1, DEF): bytes([12])}),
+	("simple-atk", {(0, ABILITY): bytes([SIMPLE]), (0, ATK): bytes([8])}),
+	("simple-acc", {(0, ABILITY): bytes([SIMPLE]), (0, ACC): bytes([4])}),
+	("simple-unaware", {(0, ABILITY): bytes([SIMPLE]), (0, ATK): bytes([8]), (1, ABILITY): bytes([UNAWARE])}),
+	("simple-def", {(1, ABILITY): bytes([SIMPLE]), (1, DEF): bytes([4])}),
+)
+CASES.update({
+	f"{name}{k}": Case(WILD, (0x8F000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
+	                   {**HUGE, **player_move(33, 35), **extra})
+	for i, (name, extra) in enumerate(STAGE_CASES) for k in range(4)
+})
 # Flame Body (49): the wild Starly holds it and the player Tackles it every turn: as it is, with Water Veil
 # (41), already paralysed, and with Gust (16, no touch). Steadfast (80): the player holds it, and the wild
 # Starly's Headbutt (29, a flinch chance) comes first.

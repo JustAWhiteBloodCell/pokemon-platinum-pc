@@ -1422,7 +1422,7 @@ knowledge, a `guess` for each until a harness run plays it.
 Refused always: Speed Boost, Compound Eyes, Color Change, Rough Skin, Wonder Guard, Effect
 Spore, Huge Power, Poison Point, Truant, Forecast, Marvel Scale, Tangled Feet, Anger Point, Heatproof, Dry
 Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall, Forewarn,
-Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, and Bad Dreams. Refused only where they act:
+Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, and Bad Dreams. Refused only where they act:
 Lightning Rod, Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held
 item; Shed Skin and Early Bird with a status; Aftermath as its battler faints; Shadow Tag, Arena Trap and
 Magnet Pull at a run or a switch. Played or refused where they act, by the code that reads them: the rest,
@@ -1575,6 +1575,20 @@ Headbutt choosing under flags 0x01 and 0x03: 22 cases, 102 of 102 turns the same
 at 70, 48 of 61; with Technician not read, 29 of 46. Not run: a power the script doubles first (the explainer
 reads Technician after that doubling, so a 40 doubled to 80 is not raised; the engine raises the power it is
 given), the variable-power moves, multi-hit moves' strikes, and Struggle.
+
+**Simple** (86) and **Unaware** (109), Route 201's Bidoof's: in damage and in accuracy, each side's Simple
+doubles its own stage's distance from neutral, held within 0-12 (the attacker's Attack or Sp. Atk and accuracy,
+the defender's Defence or Sp. Def and evasion); then the defender's Unaware sets the attacker's stage neutral and
+the attacker's Unaware the defender's, so Unaware wins over Simple. A critical hit's rule comes after, on the
+stages so read. Mold Breaker (104) in the attacker leaves out the defender's Simple and Unaware in damage; the
+holder's own stages still count; no draw; the AI's damage estimate reads them too (`likely`, from the explainer:
+the damage base 0x0225A95C to 0x0225AA2E, accuracy 0x0224EF20). `confirmed`: `battle_turns.py`'s unaware and
+simple cases, a wild Starly and the player Tackling each other with stages set before the battle: Unaware against
++6 Attack, -6 accuracy, +6 Defence and +6 evasion, in the holder and against it, with Mold Breaker at +6; Simple
+at +2 Attack, -2 accuracy, -2 Defence and against Unaware: 38 cases, 190 of 190 turns the same. With Simple not
+read, 48 of 56; Mold Breaker not read, 95 of 99; the attacker's Unaware not read, 65 of 76; accuracy without
+either, 81 of 89 and 69 of 72. Refused, as not measured: Mold Breaker's accuracy at Simple or Unaware. Not run:
+Simple's stages in turn order, the special stats, and the AI's estimate with either.
 
 ## The AI's ability guess
 

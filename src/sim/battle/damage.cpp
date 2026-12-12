@@ -48,13 +48,51 @@ std::uint32_t orderSpeed(const Battler &b) {
 	return (b.status & kParalysed) != 0 ? s / kParalysedSpeedShare : s;
 }
 
+namespace {
+
+// A stage as Simple reads it: twice as far from neutral, held within the stages (battle.md, Abilities).
+std::uint8_t simpleStage(std::uint8_t stage) {
+	return static_cast<std::uint8_t>(std::clamp(2 * stage - kNeutralStage, int{kMinStage}, int{kMaxStage}));
+}
+
+// The attacker's and the defender's stages, for damage or accuracy, after Simple and Unaware (battle.md,
+// Abilities): each side's Simple doubles its own stage, then the other side's Unaware sets it neutral, Unaware
+// winning. Mold Breaker in the attacker leaves out the defender's two.
+std::pair<std::uint8_t, std::uint8_t> awareStages(const Battler &attacker, const Battler &defender, std::uint8_t a,
+                                                  std::uint8_t d) {
+	const bool defenderCounts = attacker.ability != Ability::MoldBreaker;
+	if (attacker.ability == Ability::Simple) {
+		a = simpleStage(a);
+	}
+	if (defenderCounts && defender.ability == Ability::Simple) {
+		d = simpleStage(d);
+	}
+	if (defenderCounts && defender.ability == Ability::Unaware) {
+		a = kNeutralStage;
+	}
+	if (attacker.ability == Ability::Unaware) {
+		d = kNeutralStage;
+	}
+	return {a, d};
+}
+
+}  // namespace
+
 Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &move, std::uint16_t draw,
                   bool gravity, bool veiled) {
 	if (move.accuracy == 0) {
 		return fail("battle: a move without an accuracy (never misses?) is not measured");
 	}
-	// The combined stage is held within the table's stages (battle.md, Accuracy and evasion).
-	const int combined = attacker.stages[Accuracy] - defender.stages[Evasion] + kNeutralStage;
+	// The combined stage is held within the table's stages (battle.md, Accuracy and evasion), after Simple and
+	// Unaware; Mold Breaker's place there is not measured.
+	const bool aware = defender.ability == Ability::Simple || defender.ability == Ability::Unaware;
+	if (attacker.ability == Ability::MoldBreaker && aware &&
+	    (attacker.stages[Accuracy] != kNeutralStage || defender.stages[Evasion] != kNeutralStage)) {
+		return fail("battle: Mold Breaker's accuracy at Simple or Unaware is not measured");
+	}
+	const auto [accuracy, evasion] =
+		awareStages(attacker, defender, attacker.stages[Accuracy], defender.stages[Evasion]);
+	const int combined = accuracy - evasion + kNeutralStage;
 	const int stage = std::clamp(combined, int{kMinStage}, int{kMaxStage});
 	std::uint32_t chance = move.accuracy * std::uint32_t{kAccuracyRatio[static_cast<std::size_t>(stage)]} / kPercent;
 	if (gravity) {
@@ -299,10 +337,10 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	}
 	const bool physical = move.kind == MoveKind::Physical;
 	const Stage as = physical ? Attack : SpAttack, ds = physical ? Defence : SpDefence;
-	std::uint8_t a = attacker.stages[as], d = defender.stages[ds];
-	if (a > kMaxStage || d > kMaxStage) {
+	if (attacker.stages[as] > kMaxStage || defender.stages[ds] > kMaxStage) {
 		return fail("battle: a stage above 12");
 	}
+	auto [a, d] = awareStages(attacker, defender, attacker.stages[as], defender.stages[ds]);
 	// A critical hit ignores the attacker's lowered stage and the defender's raised one (battle.md, "Stages").
 	if (critical) {
 		a = std::max(a, kNeutralStage);

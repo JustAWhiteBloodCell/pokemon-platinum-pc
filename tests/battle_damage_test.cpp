@@ -83,6 +83,50 @@ void damageAndStages() {
 
 }  // namespace
 
+// Technician, Simple and Unaware (battle.md, Abilities), on synthetic moves.
+void abilityStages() {
+	const Data d = data();
+	// Technician (battle.md, Abilities): a move of power 60 or less deals what one of 3/2 the power deals;
+	// above 60, and Struggle's typeless hit, it does nothing.
+	{
+		Battler tech = measured();
+		tech.ability = raw(Ability::Technician);
+		const Battler plain = measured();
+		const auto dealt = [&](const Battler &by, std::uint8_t power, Type type) {
+			const Move m = mv(Effect::PlainDamage, 1, power, raw(type), 100);
+			const auto hurt = damage(by, plain, m, d.types, false, kRandomTop);
+			return hurt ? int{*hurt} : -1;
+		};
+		PT_CHECK(dealt(tech, 40, Type::Normal) == dealt(plain, 60, Type::Normal));
+		PT_CHECK(dealt(tech, 60, Type::Normal) == dealt(plain, 90, Type::Normal));
+		PT_CHECK(dealt(tech, 61, Type::Normal) == dealt(plain, 61, Type::Normal));
+		PT_CHECK(dealt(tech, 50, Type::Typeless) == dealt(plain, 50, Type::Typeless));
+	}
+	// Simple and Unaware (battle.md, Abilities): Simple's +1 Attack deals what +2 deals; the defender's Unaware
+	// sets the attacker's Attack stage neutral, after Simple, unless the attacker has Mold Breaker; the
+	// attacker's Unaware sets the defender's Defence stage neutral.
+	{
+		const Battler plain = measured();
+		const auto staged = [&](Ability a, std::uint8_t stage, std::uint8_t at) {
+			Battler b = plain;
+			b.ability = raw(a);
+			b.stages[at] = stage;
+			return b;
+		};
+		const Move m = mv(Effect::PlainDamage, 1, 40, raw(Type::Normal), 100);
+		const auto dealt = [&](const Battler &by, const Battler &at) {
+			const auto hurt = damage(by, at, m, d.types, false, kRandomTop);
+			return hurt ? int{*hurt} : -1;
+		};
+		const Battler unaware = staged(Ability::Unaware, kNeutralStage, Attack);
+		PT_CHECK(dealt(staged(Ability::Simple, 7, Attack), plain) == dealt(staged(Ability::Overgrow, 8, Attack), plain));
+		PT_CHECK(dealt(staged(Ability::Simple, 7, Attack), unaware) == dealt(plain, unaware));
+		PT_CHECK(dealt(staged(Ability::MoldBreaker, 8, Attack), unaware) ==
+		         dealt(staged(Ability::Overgrow, 8, Attack), plain));
+		PT_CHECK(dealt(unaware, staged(Ability::Overgrow, 12, Defence)) == dealt(unaware, plain));
+	}
+}
+
 // Low Kick and Grass Knot (battle-moves.md, Low Kick and Grass Knot): the first row whose limit is at least
 // the weight.
 void weights() {
@@ -93,6 +137,7 @@ void weights() {
 
 int main() {
 	damageAndStages();
+	abilityStages();
 	weights();
 	return test::finish("battle_damage_test");
 }
