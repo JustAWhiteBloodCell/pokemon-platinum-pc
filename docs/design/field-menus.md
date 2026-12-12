@@ -298,6 +298,38 @@ its cases, `confirmed` where it shows:
 - On the PC the pad moves a pen 2 pixels a frame and Confirm held touches where it is; `menu` touches DONE
   ([controls.md](controls.md)). Ours, as the engine has no pointer position yet.
 
+## The hatch scene
+
+Command 428 (script-commands/400-499.md, Command 428) plays the scene of the party's first egg whose counter is 0
+(field-movement.md, Egg cycles), then asks whether to nickname it. Play does not draw it yet: 428 hatches the egg at
+once, with no nickname (O108).
+
+Its timeline, frames after 428 runs, `confirmed` by `tools/harness/menu_hatch.py` from script_hatch.py's set-up:
+
+| Frame | What |
+|---|---|
+| +29 to +41 | the main engine, on the upper screen, fades in from black: brightness 16, 13, 10, 8, 5, 2, 0, every 2 frames |
+| +97, +123, +159, +211 | sound 0x714, a shake each |
+| +261 to +336 | the message window's layer (main BG1) off |
+| +273 | sound 0x707, the egg breaks |
+| +424 | the species' cry; the first message ("hatched from the Egg") prints |
+| later | the nickname question, then a YES/NO list on its right; B or NO plays 0x5DC |
+| answer + 8 to + 18 | the fade to black: 2, 5, 7, 10, 13, 16, every 2 frames; then the script goes on |
+
+The harness also writes the game's upper screen at +60, +200, +300, +400, +600 and the frame after the answer, kept
+in build/ for comparing the engine's pictures.
+
+What the scene draws, from the explainer's reading (`likely`, not run; overlay 119): demo/egg/data/egg_data.narc
+(file 312) members 0 and 1 (tiles and screen of main BG3) in colours member 8; the egg sprite at (128, 120) from
+tiles 4, colours 9, cells 3 and animations 2; two streaks (tiles 7, colours 10, cells 6, animations 5) that fly
+apart at 4 pixels a frame during the white flash; shell particles from demo/egg/data/particle/egg_demo_particle.narc
+(file 313, an SPA file the engine cannot draw yet); the Pokémon's front picture at (128, 96 + its height); the
+message window at tile (2, 19), 27 x 4, in the options' frame; bank 357 entries 0 and 1 for the messages and 2 and 3
+for the list. The four shakes move the egg and change its scale for at most 10 frames each; the white flash fades
+the main engine's colours, except the Pokémon's, over 16 steps, and back over 16 after 25 frames. When the first
+message prints is set by the cry's end, so the question's frame depends on the species (`likely`). YES opens the
+naming screen; the name it returns is the nickname and counts game record 0x31.
+
 ## Field menu
 
 X opens it in the field (`apps::fieldMenuPicture`, `apps::FieldMenus::step`). Its words are bank 367's entries: 0
