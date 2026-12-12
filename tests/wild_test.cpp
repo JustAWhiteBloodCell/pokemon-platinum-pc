@@ -464,6 +464,7 @@ int main() {
 	doubles();
 	multis();
 	scripted();
+	giratinaOrigin();
 	gifts();
 	eggs();
 	return test::finish("wild_test");

@@ -24,7 +24,8 @@ void markDex(DexBits &bits, std::uint16_t species);
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes);
 std::uint32_t checksum(std::span<const std::uint8_t> bytes);
 Result<void> startWild(State &next, const World &world, std::size_t fighter, std::uint16_t species,
-                       std::uint8_t level, std::uint16_t zone, std::uint8_t behaviour);
+                       std::uint8_t level, std::uint16_t zone, std::uint8_t behaviour,
+                       std::optional<WildForm> form = std::nullopt);
 Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
                   std::uint8_t hour, Draw how, std::optional<std::uint16_t> marshBalls = std::nullopt);
 Result<void> beginDouble(State &state, const World &world, std::uint16_t number,

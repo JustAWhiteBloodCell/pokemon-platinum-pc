@@ -9,6 +9,7 @@
 #include "formats/encounters.h"
 #include "formats/item.h"
 #include "formats/save.h"
+#include "formats/species.h"
 #include "rom/rom.h"
 #include "sim/bag.h"
 #include "sim/battle.h"
@@ -183,8 +184,16 @@ inline constexpr std::uint16_t repelEndScript = 2032;
 // able to fight, in `zone` on a tile of `behaviour`. The step counter is kept. Refused: a battle already on, nobody
 // able to fight, party slot 0 with Synchronize, Cute Charm or Compound Eyes (they change the draws), a species or
 // level the data does not have. On an error the state is unchanged.
+// With `form`, the wild Pokémon then takes that form (sim::form::setForm, saves.md, Forms), as 793 gives
+// Giratina its Origin form (battle.md, A scripted wild battle): its stats, types and ability from `record`
+// (sim::form::recordOf), its draws, moves and full HP as before. Refused: a form with no record.
+struct WildForm {
+	std::uint8_t form = 0;
+	const formats::SpeciesRecord *record = nullptr;
+};
 [[nodiscard]] Result<void> beginScripted(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
-                                         std::uint16_t species, std::uint8_t level);
+                                         std::uint16_t species, std::uint8_t level,
+                                         std::optional<WildForm> form = std::nullopt);
 
 // A trainer battle a script asks for: trainer numbers, 0 for none (script::BattleRequest).
 struct TrainerStart {

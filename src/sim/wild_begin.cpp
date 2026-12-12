@@ -8,6 +8,7 @@
 
 #include "formats/item.h"
 #include "fs/tree.h"
+#include "sim/form.h"
 
 namespace pt::sim::wild {
 namespace {
@@ -21,12 +22,18 @@ std::unexpected<Error> fail(std::string message) {
 
 // arrive and scent: the tile's checks, then the draw `how` names, then the battle.
 // The wild Pokémon built from the field generator and the battle begun against the party's `fighter`, in `zone` on a
-// tile of `behaviour` (battle.md, A wild battle's start).
+// tile of `behaviour` (battle.md, A wild battle's start), in `form` if one is given.
 Result<void> startWild(State &next, const World &world, std::size_t fighter, std::uint16_t species, std::uint8_t level,
-                       std::uint16_t zone, std::uint8_t behaviour) {
+                       std::uint16_t zone, std::uint8_t behaviour, std::optional<WildForm> form) {
+	if (form && form->record == nullptr) {
+		return fail(std::format("wild: species {} in form {} with no record", species, form->form));
+	}
 	auto enemy = battle::wildPokemon(next.field, species, level, world.battle);
 	if (!enemy) {
 		return std::unexpected(enemy.error());
+	}
+	if (form) {
+		sim::form::setForm(*enemy, form->form, *form->record);
 	}
 	auto player = fighterOf(next.party[fighter], world);
 	if (!player) {
@@ -120,7 +127,7 @@ Result<bool> beginMarsh(State &state, const World &world, std::uint16_t zone, st
 }
 
 Result<void> beginScripted(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
-                           std::uint16_t species, std::uint8_t level) {
+                           std::uint16_t species, std::uint8_t level, std::optional<WildForm> form) {
 	if (state.battle || state.doubles) {
 		return fail("wild: a battle is already on");
 	}
@@ -138,7 +145,7 @@ Result<void> beginScripted(State &state, const World &world, std::uint16_t zone,
 		                        state.party[0].ability));
 	}
 	State next = state;
-	if (auto r = startWild(next, world, *fighter, species, level, zone, behaviour); !r) {
+	if (auto r = startWild(next, world, *fighter, species, level, zone, behaviour, form); !r) {
 		return std::unexpected(r.error());
 	}
 	state = std::move(next);

@@ -1399,6 +1399,17 @@ anything else. A loss neither heals nor whites out; the script runs 235 itself.
 to fight, with the place and terrain of the zone and tile, and the step counter kept. It refuses a slot-0 lead of
 those three abilities. The held item is not kept, as in an encounter.
 
+Command 793 (`793 species level`, the level in the low byte; its one use is the Distortion World's Giratina,
+487 at level 47) starts the same battle with the wild Pokémon in Giratina's Origin form (form 1); 792 gives
+the Altered form. `battle_scripted.py ROM 487 303 12345678 793` and the same with 792: both foes have
+personality 0x768710E8, IVs 0x1211185A (the 16 draws of 701), moves 466, 246, 337 and 467 and HP 210/210,
+Ghost and Dragon; 793's has attack to special defence 129, 90, 90, 118, 103 and ability 26 (Levitate), 792's
+108, 108, 90, 99, 122 and 46 (Pressure). So the form is set after the build, as `sim::form::setForm` does
+(saves.md, Forms): the draws and moves are the species', the stats and ability the form record's. `confirmed`:
+`wild_test` with the ROM begins it with `beginScripted` and a `WildForm` and gets the harness's numbers; with
+the form not applied, 4 checks fail. Where the form comes from (forced on the foe's first member by 793's
+setup) is the explainer's reading (`likely`); play does not pass a form to `beginScripted` yet.
+
 ## Abilities
 
 The engine plays an ability, refuses it where it acts, or refuses a battler that has it. Before this table, an

@@ -16,6 +16,7 @@
 #include "rom/rom.h"
 #include "rom_fixture.h"
 #include "wild_test.h"
+#include "sim/form.h"
 #include "sim/wild.h"
 
 using namespace pt;
@@ -206,6 +207,59 @@ void scripted() {
 	PT_CHECK(s.battle->battlers[1].personality == 0x768710E8u && s.battle->battlers[1].ivs == 0x1211185Au);
 	PT_CHECK(s.battle->kind == battle::Kind::Wild && s.battle->criticals && s.battlePlace == 9 && !s.battleSeed);
 	PT_CHECK(!wild::beginScripted(s, w, 1, 0, 2, 15));  // a battle already on
+	// In a form: the same draws and moves, the form's stats, types and ability, at full HP; none with no
+	// record.
+	wild::State formed = before;
+	formed.party[0].ability = before.party[0].ability;
+	formats::SpeciesRecord record = w.battle.species[2];
+	record.abilities = {26, 0};
+	record.types = {7, 16};
+	record.baseStats[1] = static_cast<std::uint8_t>(record.baseStats[1] + 40);
+	PT_CHECK(!wild::beginScripted(formed, w, 1, 0, 2, 15, wild::WildForm{1, nullptr}) && formed == before);
+	PT_CHECK(wild::beginScripted(formed, w, 1, 0, 2, 15, wild::WildForm{1, &record}) && formed.battle);
+	if (!formed.battle)
+		return;
+	const battle::Battler &foe = formed.battle->battlers[1];
+	PT_CHECK(foe.form == 1 && foe.ability == 26 && foe.types == record.types && foe.hp == foe.maxHp);
+	PT_CHECK(foe.personality == want->personality && foe.moves == want->moves && foe.attack > want->attack);
+	PT_CHECK(formed.field.state == s.field.state);
+}
+
+// With PT_ROM: 793's Giratina (battle.md, A scripted wild battle), from field seed 0x12345678 at level 47,
+// in its Origin form. The harness's (792 the same in the Altered form): personality 0x768710E8, IVs
+// 0x1211185A, HP 210/210, stats 129, 90, 90, 118, 103, Ghost and Dragon, ability 26, moves 466, 246, 337
+// and 467.
+void giratinaOrigin() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		return;
+	}
+	auto image = rom::Image::load(path);
+	auto w = image ? wild::readWorld(*image) : rom::Result<wild::World>(std::unexpected(image.error()));
+	auto forms =
+		image ? form::readRecords(*image) : rom::Result<form::Records>(std::unexpected(image.error()));
+	PT_CHECK(w && forms);
+	if (!w || !forms) {
+		return;
+	}
+	constexpr std::uint16_t kGiratina = 487;
+	wild::State s = walker(1);
+	s.field.state = 0x12345678u;
+	const auto *record = form::recordOf(kGiratina, form::kOrigin, w->battle.species, *forms);
+	const wild::WildForm origin{form::kOrigin, record};
+	PT_CHECK(record != nullptr && wild::beginScripted(s, *w, 1, 0, kGiratina, 47, origin) && s.battle);
+	if (!s.battle) {
+		return;
+	}
+	const Battler &b = s.battle->battlers[1];
+	using Stats = std::array<std::uint16_t, 7>;
+	PT_CHECK((Stats{b.hp, b.maxHp, b.attack, b.defence, b.speed, b.spAttack, b.spDefence}) ==
+	         (Stats{210, 210, 129, 90, 90, 118, 103}));
+	PT_CHECK(b.personality == 0x768710E8u && b.ivs == 0x1211185Au);
+	PT_CHECK(b.ability == 26 && b.form == form::kOrigin);
+	PT_CHECK(b.types == (std::array<std::uint8_t, 2>{7, 16}));
+	PT_CHECK(b.moves == (std::array<std::uint16_t, 4>{466, 246, 337, 467}));
+	std::printf("wild_test: 793's Giratina in its Origin form as the harness saw it\n");
 }
 
 void gifts() {

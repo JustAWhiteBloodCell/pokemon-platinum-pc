@@ -40,5 +40,6 @@ void terrains();
 void doubles();
 void multis();
 void scripted();
+void giratinaOrigin();
 void gifts();
 void eggs();
