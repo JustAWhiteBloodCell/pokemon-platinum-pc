@@ -74,6 +74,8 @@ void addPeopleCommands(Commands &c);
 void addFieldCommands(Commands &c);
 void addPartyCommands(Commands &c);
 void addSaveCommands(Commands &c);
+void addFrontierCommands(Commands &c);
+void addRecordCommands(Commands &c);
 void addBattleCommands(Commands &c);
 
 }  // namespace pt::script

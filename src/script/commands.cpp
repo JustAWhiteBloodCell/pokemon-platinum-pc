@@ -662,6 +662,8 @@ Commands Commands::engine() {
 	addFieldCommands(c);
 	addPartyCommands(c);
 	addSaveCommands(c);
+	addFrontierCommands(c);
+	addRecordCommands(c);
 	addBattleCommands(c);
 	return c;
 }

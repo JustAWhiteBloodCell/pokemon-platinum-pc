@@ -10,7 +10,6 @@ src/apps/pt_play.cpp 1503
 src/render/vulkan_renderer.cpp 1038
 src/script/commands_field.cpp 993
 src/script/commands_party.cpp 1200
-src/script/commands_save.cpp 1201
 tests/battle_effects_test.cpp 1221
 tests/battle_screen_test.cpp 1318
 tests/field_menu_test.cpp 1522
