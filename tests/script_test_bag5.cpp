@@ -371,4 +371,23 @@ void bag5() {
 		PT_CHECK(script::start(ts, one(tf), {0, 0, 0}) && script::setVariable(ts, 0x40AB, 3));
 		PT_CHECK(!script::step(ts, commands, one(tf), ti) && script::variable(ts, 0x8004) == 178);
 	}
+	// 830, 736, 632 and 788 (tools/harness/script_buffer_goods.py, script_small_reads2.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(bufferGoods).u8(2).u16(0x8004).op(nineOrMore).u16(8).u16(0x8005).op(nineOrMore).u16(9).u16(0x8006);
+		f.op(memberLevel).u16(0x8007).u16(1).op(lastBattleEnd).u16(0x8008).op(memberLevel).u16(0x8009).u16(2);
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.partyLevels = std::vector<std::uint8_t>{23, 0};
+		script::ScriptState s;
+		s.battleResult = script::battleEnd::kCaught;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::setVariable(s, 0x8004, 9));
+		PT_CHECK(script::step(s, commands, one(file), in));
+		PT_CHECK(s.buffers[2] == script::Text::GoodsName && s.bufferValues[2] == 9);
+		PT_CHECK(script::variable(s, 0x8005) == 0 && script::variable(s, 0x8006) == 1 && script::variable(s, 0x8007) == 0);
+		PT_CHECK(script::variable(s, 0x8008) == script::battleEnd::kCaught && !s.contexts.empty());
+		PT_CHECK(!script::step(s, commands, one(file), in));  // slot 2 of a party of 2
+	}
 }

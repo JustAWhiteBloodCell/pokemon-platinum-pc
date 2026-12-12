@@ -446,6 +446,35 @@ Result<std::uint16_t> dailyNumberAnswer(Machine &m) {
 	return value(m.state(), kDailyNumberVariable);
 }
 
+// 736 (script-commands/700-799.md, Command 736): 1 when the value is 9 or more, else 0.
+Result<std::uint16_t> nineOrMoreAnswer(Machine &m) {
+	constexpr std::uint16_t kNine = 9;
+	auto v = values<1>(m);
+	if (!v) {
+		return std::unexpected(v.error());
+	}
+	return (*v)[0] >= kNine ? 1 : 0;
+}
+
+// 632 (script-commands/600-699.md, Command 632): a variable, then a party slot (a value); the variable gets the
+// member's level, 0 for an egg. Past the party the game goes to its error routine, and the engine fails.
+Result<Flow> onMemberLevel(Machine &m) {
+	auto out = m.u16();
+	auto slot = out.and_then([&](std::uint16_t) { return values<1>(m); });
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	const auto &levels = m.input().partyLevels;
+	if (!levels) {
+		return fail("632 asks for the party, and no party is given here");
+	}
+	if ((*slot)[0] >= levels->size()) {
+		return fail(std::format("632 asks for party member {} of {}", (*slot)[0], levels->size()));
+	}
+	auto set = setVariable(m.state(), *out, (*levels)[(*slot)[0]]);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 // 823 (script-commands/800-899.md, Command 823): a species (a value) and a variable, which gets 1 when the Pokédex
 // has seen it, counting those 794 and 520 marked this step.
 Result<Flow> onSpeciesSeen(Machine &m) {
@@ -552,6 +581,8 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::RegionalComplete, given(Command::RegionalComplete, regionalCompleteAnswer));
 	c.set(Command::DailyNumber, given(Command::DailyNumber, dailyNumberAnswer));
 	c.set(Command::SpeciesSeen, onSpeciesSeen);
+	c.set(Command::NineOrMore, given(Command::NineOrMore, nineOrMoreAnswer));
+	c.set(Command::MemberLevel, onMemberLevel);
 	c.set(Command::StrollEntry, onStrollEntry);
 	c.set(Command::SeenCount, given(Command::SeenCount, seenCountAnswer));
 	c.set(Command::UnownSeenCount, given(Command::UnownSeenCount, unownSeenCountAnswer));

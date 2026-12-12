@@ -173,6 +173,21 @@ Result<Flow> onNotCaught(Machine &m) {
 	return Flow::Yield;
 }
 
+// 788 (script-commands/700-799.md, Command 788): the last battle's end (`battleResult`) into a variable; the script
+// goes on in the next frame.
+Result<Flow> onLastBattleEnd(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (auto set = setVariable(m.state(), *out, static_cast<std::uint16_t>(m.state().battleResult)); !set) {
+		return std::unexpected(set.error());
+	}
+	m.context().until = Until::Frames;
+	m.context().wait = 0;
+	return Flow::Yield;
+}
+
 Result<Flow> onNotLost(Machine &m) {
 	auto out = m.u16();
 	if (!out) {
@@ -196,6 +211,7 @@ Result<Flow> onNotWonOrCaught(Machine &m) {
 }  // namespace
 
 void addBattleCommands(Commands &c) {
+	c.set(Command::LastBattleEnd, onLastBattleEnd);
 	c.set(Command::GetDoubleTrainer, onGetDoubleTrainer);
 	c.set(Command::TrainerMusic, onTrainerMusic);
 	c.set(Command::CanFightDouble, onCanFightDouble);

@@ -366,6 +366,11 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		friendship.push_back(b.friendship);
 	}
 	told.partyFriendship = std::move(friendship);
+	std::vector<std::uint8_t> levels;
+	for (const sim::battle::Battler &b : wild_.party) {
+		levels.push_back(b.egg ? 0 : b.level);
+	}
+	told.partyLevels = std::move(levels);
 	// Section 12's store as held (goods bought go in it), and its count as saved or a new game's 0.
 	told.storeFree = static_cast<std::uint8_t>(std::ranges::count(goodsHeld_.store, std::uint8_t{0}));
 	told.section12Count = startSave_ ? startSave_->starWord : 0;

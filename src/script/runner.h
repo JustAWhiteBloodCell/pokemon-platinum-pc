@@ -177,6 +177,8 @@ struct Input {
 	// Save section 12's word at + 0x88 (block 0 + 0x3CE8), asked by 586 (script-commands/500-599.md, Command 586); none
 	// where no save is given.
 	std::optional<std::uint32_t> section12Count = {};
+	// Each party member's level, 0 for an egg, in party order, asked by 632; none where no party is given.
+	std::optional<std::vector<std::uint8_t>> partyLevels = {};
 	// The party's slots whose original trainer's id has the player's low half, bit i for slot i, asked by 409; none
 	// where no party is given.
 	std::optional<std::uint8_t> playersSlots = {};

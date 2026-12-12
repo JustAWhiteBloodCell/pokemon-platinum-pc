@@ -479,8 +479,9 @@ enum class Text : std::uint8_t {
 	BoxMemberName = 19,  // 593: a PC box slot's nickname, the buffer's value its index (box × 30 + slot)
 	GroupName = 20,  // 541's mode 2: a group record's group name, the buffer's value the record
 	GroupLeader = 21,  // 541's mode 3: a group record's leader's name, the buffer's value the record
+	GoodsName = 22,  // 830: an Underground goods' name, message bank 627, entry the buffer's value
 };
-inline constexpr Text kLastText = Text::GroupLeader;
+inline constexpr Text kLastText = Text::GoodsName;
 // How 757 fills a number's place to its count of digits (script-commands/700-799.md, Command 757): with nothing, with
 // the font's space or with its '0'.
 enum class NumberPad : std::uint8_t { None, Spaces, Zeros };
@@ -496,7 +497,7 @@ inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, po
 							   otherNameBank = 553, speciesNameBank = 412,
 							   classWithArticleBank = 620, accessoryNameBank = 386, appNameBank = 457,
 							   floorNameBank = 361, accessoryWithArticleBank = 387, backdropNameBank = 388,
-							   trendyWordBank = 444;
+							   trendyWordBank = 444, goodsNameBank = 627;
 // The message bank whose entry, the buffer's value, a buffer of `kind` names; none for the kinds built otherwise.
 [[nodiscard]] constexpr std::optional<std::uint16_t> textBank(Text kind) {
 	switch (kind) {
@@ -513,6 +514,7 @@ inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, po
 	case Text::AccessoryWithArticle: return accessoryWithArticleBank;
 	case Text::BackdropName: return backdropNameBank;
 	case Text::TrendyWord: return trendyWordBank;
+	case Text::GoodsName: return goodsNameBank;
 	default: return std::nullopt;
 	}
 }

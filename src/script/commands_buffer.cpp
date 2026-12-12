@@ -151,6 +151,21 @@ Result<Flow> onBufferFloor(Machine &m) {
 	return Flow::Continue;
 }
 
+// 830 (script-commands/800-899.md, Command 830): a buffer (a byte) and goods (a value), whose name the buffer names.
+Result<Flow> onBufferGoods(Machine &m) {
+	auto n = m.u8();
+	auto goods = n.and_then([&](std::uint8_t) { return values<1>(m); });
+	if (!goods) {
+		return std::unexpected(goods.error());
+	}
+	if (*n >= bufferCount) {
+		return fail(std::format("830: goods {} into buffer {}", (*goods)[0], *n));
+	}
+	m.state().buffers[*n] = Text::GoodsName;
+	m.state().bufferValues[*n] = (*goods)[0];
+	return Flow::Continue;
+}
+
 // 217, 340-342, 668, 836 and 838 (script-commands/200-299.md, Commands 217 and 340-342): the person who changes the
 // player's look. A buffer is a byte, never a variable.
 Result<std::uint8_t> bufferNumber(Machine &m) {
@@ -271,6 +286,7 @@ void addBufferCommands(Commands &c) {
 	c.set(Command::GetGender, onGetGender);
 	c.set(Command::BufferAppName, bufferValue(Text::AppName));
 	c.set(Command::BufferFloor, onBufferFloor);
+	c.set(Command::BufferGoods, onBufferGoods);
 	c.set(Command::BufferAccessoryWithArticle, bufferValue(Text::AccessoryWithArticle));
 }
 
