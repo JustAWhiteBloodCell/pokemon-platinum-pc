@@ -5,8 +5,12 @@
 //                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
 //                --bag P,S,R (--items COUNT | --item ITEM [--menu CURSOR | --trash N,STAGE]) | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
 //                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME] | --records V,CURSOR[,PAGE] | --tower B | --frontier A,B |
-//                --floor-box ENTRY | --script-menu X,Y,CURSOR,COLUMNS,LIST,RIGHT,BOTTOM[,TOP] --entries A,B,...) [--font N]
+//                --floor-box ENTRY | --script-menu X,Y,CURSOR,COLUMNS,LIST,RIGHT,BOTTOM[,TOP] --entries A,B,... |
+//                --hatch SPECIES,FRAME) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
+//   --hatch    428's scene for SPECIES (field-menus.md, The hatch scene) as it is FRAME frames after 428, at the
+//              mid text speed, with B held 2 frames in every 30 from frame 501, as tools/harness/menu_hatch.py's
+//              pictures show its presses: 256 x 192 at (0, 0)
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
 //   --script-menu  a script's menu (field-menus.md, Script menus) at tile (X, Y) with bank 361's entries A, B, ... as
 //              its options, the cursor on option CURSOR, in COLUMNS columns (72), a list (68-71) if LIST is 1, placed
@@ -53,7 +57,10 @@
 #include <string_view>
 #include <vector>
 
+#include "sim/options.h"
+
 #include "apps/field_menu.h"
+#include "apps/hatch_screen.h"
 #include "apps/party_give.h"
 #include "apps/party_medicine.h"
 #include "apps/party_screen.h"
@@ -73,6 +80,9 @@ int fail(const std::string &message) {
 	std::fprintf(stderr, "pt_menu: %s\n", message.c_str());
 	return 1;
 }
+
+// The species' names (text.md).
+constexpr std::uint16_t kSpeciesNames = 412;
 
 std::vector<std::uint16_t> charactersOf(const formats::Message &message) {
 	std::vector<std::uint16_t> out;
@@ -185,6 +195,7 @@ int main(int argc, char **argv) {
 	std::vector<int> recordsAt;
 	std::optional<std::uint16_t> towerRooms;
 	std::optional<std::array<std::uint16_t, 2>> frontierAt;
+	std::optional<std::array<std::uint32_t, 2>> hatchAt;
 	bool frontierValues = false;
 	std::vector<std::uint16_t> stock, scriptMenu, menuEntries;
 	std::uint32_t money = 3000;
@@ -265,6 +276,15 @@ int main(int argc, char **argv) {
 			}
 		} else if (arg == "--goods") {
 			goodsShop = pair(value);
+		} else if (arg == "--hatch") {
+			const std::size_t comma = value.find(',');
+			if (comma == std::string::npos) {
+				return fail("--hatch takes SPECIES,FRAME");
+			}
+			const auto number = [&](std::size_t from, std::size_t length) {
+				return static_cast<std::uint32_t>(std::atoi(value.substr(from, length).c_str()));
+			};
+			hatchAt = std::array<std::uint32_t, 2>{number(0, comma), number(comma + 1, std::string::npos)};
 		} else if (arg == "--save-info") {
 			for (std::size_t from = 0; from < value.size();) {
 				const std::size_t comma = value.find(',', from);
@@ -298,7 +318,8 @@ int main(int argc, char **argv) {
 	}
 	if (romPath.empty() || picture.empty() ||
 		int{yesNo.has_value()} + int{floorEntry.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} +
-			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} + int{towerRooms.has_value()} + int{frontierAt.has_value()} + int{!scriptMenu.empty()} != 1) {
+			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} + int{towerRooms.has_value()} +
+			int{frontierAt.has_value()} + int{!scriptMenu.empty()} + int{hatchAt.has_value()} != 1) {
 		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
 					"--field CURSOR, --party COUNT or --bag P,S,R");
 	}
@@ -451,6 +472,50 @@ int main(int argc, char **argv) {
 	auto bankFile = banks ? banks->member(message ? (*message)[0] : field ? apps::kFieldMenuBank : apps::kYesNoBank) : std::unexpected(banks.error());
 	auto bank = font && bankFile ? formats::readBank(*bankFile, font->glyphs.size())
 								 : std::unexpected(font ? bankFile.error() : font.error());
+	if (hatchAt) {
+		const auto species = static_cast<std::uint16_t>((*hatchAt)[0]);
+		auto art = apps::readHatchArt(*image, tree);
+		auto namesFile = banks ? banks->member(kSpeciesNames) : std::unexpected(banks.error());
+		auto names = namesFile && font ? formats::readBank(*namesFile, font->glyphs.size())
+									   : std::unexpected(rom::Error{"the species names, bank 412"});
+		auto hatchFile = banks ? banks->member(apps::kHatchBank) : std::unexpected(banks.error());
+		auto lines = hatchFile && font ? formats::readBank(*hatchFile, font->glyphs.size())
+									   : std::unexpected(rom::Error{"the hatch scene's bank"});
+		auto sprite = assets::pokemonSprite(tree, {species});
+		auto textArt = apps::readMessageArt(tree);
+		auto menuArt = apps::readMenuArt(tree);
+		if (!art || !names || !lines || !sprite || !textArt || !menuArt) {
+			const rom::Error &error = !art ? art.error() : !names ? names.error() : !lines ? lines.error()
+									 : !sprite ? sprite.error() : !textArt ? textArt.error() : menuArt.error();
+			return fail(error.message);
+		}
+		if (species >= names->size() || lines->size() < apps::kHatchEntries.size()) {
+			return fail("no species " + std::to_string(species) + ", or the hatch bank is short");
+		}
+		std::array<formats::Message, 4> entries;
+		for (std::size_t i = 0; i < entries.size(); ++i) {
+			entries[i] = (*lines)[apps::kHatchEntries[i]];
+		}
+		constexpr std::uint8_t kMidSpeed = 1;
+		apps::HatchScreen screen(entries, charactersOf((*names)[species]), sim::options::letterFrames(kMidSpeed));
+		constexpr std::uint32_t kPressFrom = 500, kPressEvery = 30, kPressFor = 2;
+		input::Actions before{};
+		for (std::uint32_t f = 1; f <= (*hatchAt)[1]; ++f) {
+			input::Actions keys{};
+			// The game's pictures show a press a frame after the harness holds the key.
+			if (f > kPressFrom && (f - 1 - kPressFrom) % kPressEvery < kPressFor) {
+				keys.set(static_cast<std::size_t>(input::Action::Cancel));
+			}
+			input::Actions pressed{};
+			if (input::has(keys, input::Action::Cancel) && !input::has(before, input::Action::Cancel)) {
+				pressed.set(static_cast<std::size_t>(input::Action::Cancel));
+			}
+			screen.step(pressed, keys);
+			before = keys;
+		}
+		const apps::HatchLook look{&*art, &*sprite, &*font, &*textArt, &*menuArt};
+		return writePicture(apps::hatchPicture(look, screen), picture);
+	}
 	if (party) {
 		auto art = apps::readPartyArt(tree);
 		if (!art) {

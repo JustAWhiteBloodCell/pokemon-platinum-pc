@@ -301,8 +301,8 @@ its cases, `confirmed` where it shows:
 ## The hatch scene
 
 Command 428 (script-commands/400-499.md, Command 428) plays the scene of the party's first egg whose counter is 0
-(field-movement.md, Egg cycles), then asks whether to nickname it. Play does not draw it yet: 428 hatches the egg at
-once, with no nickname (O108).
+(field-movement.md, Egg cycles), then asks whether to nickname it. The scene is a screen (below), but play does not
+open it yet: 428 hatches the egg at once, with no nickname (O108).
 
 Its timeline, frames after 428 runs, `confirmed` by `tools/harness/menu_hatch.py` from script_hatch.py's set-up:
 
@@ -319,16 +319,50 @@ Its timeline, frames after 428 runs, `confirmed` by `tools/harness/menu_hatch.py
 The harness also writes the game's upper screen at +60, +200, +300, +400, +600 and the frame after the answer, kept
 in build/ for comparing the engine's pictures.
 
-What the scene draws, from the explainer's reading (`likely`, not run; overlay 119): demo/egg/data/egg_data.narc
-(file 312) members 0 and 1 (tiles and screen of main BG3) in colours member 8; the egg sprite at (128, 120) from
-tiles 4, colours 9, cells 3 and animations 2; two streaks (tiles 7, colours 10, cells 6, animations 5) that fly
-apart at 4 pixels a frame during the white flash; shell particles from demo/egg/data/particle/egg_demo_particle.narc
-(file 313, an SPA file the engine cannot draw yet); the Pokémon's front picture at (128, 96 + its height); the
-message window at tile (2, 19), 27 x 4, in the options' frame; bank 357 entries 0 and 1 for the messages and 2 and 3
-for the list. The four shakes move the egg and change its scale for at most 10 frames each; the white flash fades
-the main engine's colours, except the Pokémon's, over 16 steps, and back over 16 after 25 frames. When the first
-message prints is set by the cry's end, so the question's frame depends on the species (`likely`). YES opens the
-naming screen; the name it returns is the nickname and counts game record 0x31.
+What the scene draws (`apps::HatchScreen`, `apps::hatchPicture`; `pt_menu --hatch SPECIES,FRAME` draws it):
+
+- demo/egg/data/egg_data.narc (file 312): members 0 and 1, the tiles and screen of main BG3, in colours member 8;
+  the egg, cells 3 on tiles 4 in colours 9, centred at (128, 120); the streaks, cell 0 of cells 6 on tiles 7 in
+  colours 10, a black band 256 x 48 at rows -16 and 144, so the scene opens framed top and bottom.
+- The egg's one animation sequence (member 2) holds its six stages as frames; the scene sets the stage, it does not
+  play the sequence. Its sprite is 32 x 32, affine, in a box of 64.
+- The four shakes come from overlay 119's tables: steps in x (s16, offset 0x16F8, 20 bytes a shake, 255 ends), in y
+  (0x1748), and scales as floats in x (0x17EC, 40 bytes a shake, 0.0 ends) and y (0x188C). Each tick the egg moves by
+  the next step and takes the next scale. Shake 0: x -1, 1, 1, -1, -1, 1, 1, -1, scale 1; shake 1: x by 2 and y
+  0, 0, 1, 1, 0, -1, -1, 0, 0 with scales between 0.9 and 1.1; shakes 2 and 3: x -3, 3, 3, -3, -3, 3.
+- The Pokémon's still front picture (as in battle) at (128, 96) lowered by its blank rows; the message window at tile
+  (2, 19), 27 x 4, in the options' frame; bank 357 entries 0 and 1 for the messages, 2 and 3 for the list, which is
+  command 62's YES/NO.
+
+The frames below are those on which the game's pictures change, read with the registers, sprites and palettes each
+frame (scratch probes on menu_hatch.py's run). The registers change 3 frames before the pictures show them; the
+sounds above are at the frames the game starts them.
+
+| Frame | What |
+|---|---|
+| +104, +126, +162, +214, +276 | the egg's next stage |
+| +106, +128, +152, +204, +266 | a shake starts: shakes 0, 0, 1, 2, 3 |
+| +286 | the egg hidden |
+| +306 on | the streaks move apart 4 rows a tick; each is hidden past -48 or 192 (+322, +330) |
+| +304 to +320 | the white flash: every colour but the streaks' toward white, 2 sixteenths a tick |
+| +338 | the window (empty) and the Pokémon shown, all white |
+| +388 to +404 | the flash back, 2 sixteenths a tick |
+| +390 to +422 | the Pokémon back from white, 1 sixteenth a tick |
+| +424 | entry 0 prints at the text speed |
+| +736 | entry 1, once entry 0 has printed; then the list, the cursor on YES |
+| answer + 9 to + 19 | the fade to black |
+
+Entry 1 waits for the cry to end and then for fanfare 1156 (the explainer, `likely`); for Turtwig the fanfare
+starts at +456 and entry 1 prints at +733 in the registers. The engine takes Turtwig's frame for every species and
+plays no fanfare (O108). A or B held makes the next frame print a letter.
+
+Checked against the game's pictures at 5 bits a colour (`confirmed` for these frames, from Turtwig): +60, +326, +334,
++386 equal; +200 differs in 24 pixels (a shell particle); +304 to +322 in the particles; from +390 the Pokémon
+differs in 434 pixels, its head a pixel or two lower and left in the game's (O108); the messages are equal while
+they print, but with the harness's B held 2 frames in 30, entry 1 ends 4 frames later than the game's. The list
+is 62's YES/NO at the same place (tile (25, 13), 6 x 4), but the game draws its letters in other colours (its
+window's palette 14): 224 pixels differ. YES opens
+the naming screen; the name it returns is the nickname and counts game record 0x31 (`likely`, not run).
 
 ## Field menu
 
