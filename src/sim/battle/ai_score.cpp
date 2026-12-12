@@ -1,0 +1,247 @@
+// Trainer AI: flag 7 and the other flags, the estimates the scoring needs, and the scores of a move set
+// (battle.md, The enemy's choice).
+
+#include "sim/battle/ai_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <span>
+#include <vector>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+constexpr std::array<std::pair<Effect, StatusTerm>, 6> kStatusTerms{{{Effect::FollowMe, followTerm},
+                                                                     {Effect::Gravity, gravityTerm},
+                                                                     {Effect::Sandstorm, sandTerm},
+                                                                     {Effect::SunnyDay, weatherTerm},
+                                                                     {Effect::RainDance, weatherTerm},
+                                                                     {Effect::Hail, weatherTerm}}};
+
+// The effects flag 10 favours (battle.md, Flag 10).
+constexpr std::array<Effect, 12> kSetupListed{
+	Effect::PutToSleep,          Effect::LowerAttack,         Effect::LowerDefence,
+	Effect::LowerAccuracy,
+	Effect::LowerEvasion,        Effect::Confuse,             Effect::HarshlyLowerAttack,
+	Effect::HarshlyLowerDefence,
+	Effect::HarshlyLowerSpeed,   Effect::HarshlyLowerSpDefence, Effect::Poison,         Effect::Paralyse};
+
+// Flag 7: the strongest move, then effectiveness as 40 × the chart's factors (battle.md, Flag 7).
+Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
+	const auto partnerHelps = [&] {
+		return c.partner != nullptr &&
+		       std::ranges::find(c.partner->moves, raw(MoveId::HelpingHand)) != c.partner->moves.end();
+	};
+	const auto rod = [](const Battler *b) { return b != nullptr && b->ability == Ability::LightningRod; };
+	if (m.kind == MoveKind::Status && m.type == Type::Electric && (rod(c.partner) || rod(c.targetPartner))) {
+		return fail("battle: trainer AI flag 7 with an Electric status move beside Lightning Rod is not measured");
+	}
+	if (const auto *t = std::ranges::find_if(kStatusTerms, [&](const auto &row) { return m.effect == row.first; });
+	    t != kStatusTerms.end()) {
+		return t->second(c, s);
+	}
+	// A move the AI estimates at 0 goes the status moves' way, to the move list (battle-moves.md, Flail and
+	// Reversal; Magnitude).
+	if (statLowering(m) || !aiDamaging(m) || unestimated(m)) {
+		return partnerTerm(c, s);
+	}
+	if (partnerHelps()) {
+		// Past the move list and the type tests, a move with an estimate gains, the fixed-damage ones aside
+		// (battle-moves.md, Helping Hand).
+		const bool listed = std::ranges::any_of(kPartnerTerms, [&](const auto &row) {
+			return c.self.moves[s] == raw(row.first);
+		});
+		if (listed || m.type == Type::Electric || m.type == Type::Fire || m.type == Type::Water) {
+			return fail("battle: trainer AI flag 7 with a move of its own block beside a partner that knows "
+			            "Helping Hand is not measured");
+		}
+		c.score[s] += c.estimated[s] != 0 && !fixedAmount(m) ? score::kHelpedAttack : 0;
+	}
+	const std::uint32_t factor = moveScore(m, c.target, c.data);
+	const bool chart = !fixedAmount(m);
+	if (factor == kQuarterScore && chart) {
+		return fail(std::format("battle: trainer AI flag 7 with a move of effectiveness {}/40 is not measured", factor));
+	}
+	if (chart && factor == kHalfScore) {
+		if (c.targetPartner == nullptr) {
+			return fail("battle: trainer AI flag 7 with a resisted move outside a double battle is not measured");
+		}
+		// No draw for a knock-out, or with the target's ally at 0% of its HP.
+		const bool allyGone = c.targetPartner->maxHp == 0 || hpPercent(*c.targetPartner) == 0;
+		if (c.estimated[s] < c.target.hp && !allyGone) {
+			c.chance(s, kResistedOdds, -1);
+		}
+	}
+	// The strongest move's bonus; without it, the super-effective one.
+	const bool bonus =
+		c.estimated[s] == c.strongest && c.chance(s, m.effect == Effect::PriorityDamage ? kQuickOdds : kHalfOdds, 1);
+	if (!bonus && chart && (factor == kDoubleScore || factor == kFourTimesScore)) {
+		c.chance(s, factor == kDoubleScore ? kSuperOdds : kFourTimesOdds, 1);
+	}
+	return partnerTerm(c, s);
+}
+
+// Flag 9: every move gains (battle.md, The enemy's choice).
+Result<void> scoreFlag9(Scoring &c, std::size_t s, const Move &) {
+	c.score[s] += score::kFlag9;
+	return {};
+}
+
+// Flag 10: the effects of its list (battle.md, Flag 10).
+Result<void> scoreSetupList(Scoring &c, std::size_t s, const Move &m) {
+	if (std::ranges::any_of(kSetupListed, [&](Effect e) { return m.effect == e; })) {
+		c.chance(s, kHalfOdds, kFavour);
+	}
+	return {};
+}
+
+// Flags 4, 6 and 8 score none of the moves the engine plays.
+Result<void> scoreNothing(Scoring &, std::size_t, const Move &) {
+	return {};
+}
+
+// The flags' units, by bit, lowest scored first; a set flag without one is refused (battle.md, The flags).
+constexpr std::array<FlagUnit, 11> kFlagUnits{scoreBasic,   scoreAttack,  scoreExpert,  scoreSetup,
+                                             scoreNothing, scoreStatus,  scoreNothing, scoreStrongest,
+                                             scoreNothing, scoreFlag9,   scoreSetupList};
+
+// A special move's estimate at a Rock target in sand is refused, as is a Fire or Water move's in sun or rain:
+// whether the AI's estimate reads the weather is not measured (battle-moves.md, Sandstorm; Sunny Day).
+Result<void> weatherEstimated(const Scoring &c, const Move &m) {
+	const bool rock = std::ranges::find(c.target.types, raw(Type::Rock)) != c.target.types.end();
+	if (c.weather == Weather::Sand && m.kind == MoveKind::Special && rock) {
+		return fail("battle: the trainer AI's estimate of a special move at a Rock target in sand is not "
+		            "measured");
+	}
+	const bool sunOrRain = c.weather == Weather::Sun || c.weather == Weather::Rain;
+	if (sunOrRain && (m.type == raw(Type::Fire) || m.type == raw(Type::Water))) {
+		return fail("battle: the trainer AI's estimate of a Fire or Water move in sun or rain is not "
+		            "measured");
+	}
+	return {};
+}
+
+// The damage estimates of the moves, the best of them, and flag 7's strongest, which beats the partner's moves too
+// (battle.md, Flag 7 and Quick Attack).
+Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags) {
+	for (std::size_t s = 0; s < c.moves.size(); ++s) {
+		if (c.moves[s] != nullptr && aiDamaging(*c.moves[s])) {
+			const Move used = sported(charged(*c.moves[s], c.self), c.sports);
+			if (auto r = weatherEstimated(c, used); !r) {
+				return r;
+			}
+			auto d = aiEstimate(c.self, c.target, used, c.data, c.selfSpeed, c.targetSpeed, c.targetScreens,
+			                    c.targetPartner != nullptr);
+			if (!d) {
+				return std::unexpected(d.error());
+			}
+			c.estimated[s] = *d;
+			c.best = std::max(c.best, *d);
+		}
+	}
+	c.strongest = c.best;
+	for (std::size_t s = 0; partner != nullptr && s < partner->moves.size(); ++s) {
+		const std::uint16_t id = partner->moves[s];
+		auto m = id == 0 ? Result<const Move *>(nullptr) : moveOf(c.data, id);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		if (*m == nullptr) {
+			continue;
+		}
+		if ((*m)->effect == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
+			return fail(std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id));
+		}
+		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
+			const Move used = sported(charged(hidden(**m, *partner), *partner), c.sports);
+			if (auto r = weatherEstimated(c, used); !r) {
+				return r;
+			}
+			auto d = aiEstimate(*partner, c.target, used, c.data, c.partnerSpeed, c.targetSpeed, c.targetScreens,
+			                    c.targetPartner != nullptr);
+			if (!d) {
+				return std::unexpected(d.error());
+			}
+			c.strongest = std::max(c.strongest, *d);
+		}
+	}
+	if (aiFlag::has(flags, aiFlag::Bit::Strongest) && c.best == 0) {
+		for (const Move *m : c.moves) {
+			if (m != nullptr && statChange(*m) && !statLowering(*m)) {
+				return fail("battle: trainer AI flag 7 with only status moves is not measured");  // O90
+			}
+		}
+	}
+	return {};
+}
+
+Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target, std::uint32_t flags,
+                                      std::uint32_t turn, const Data &data, const Battler *partner,
+                                      const Battler *targetPartner, Lasting lasting) {
+	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner,
+	          .fallenPartner = lasting.fallenPartner, .turn = turn,
+	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
+	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .targetTurnsIn = lasting.targetTurnsIn, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .weather = lasting.weather, .targetRocks = lasting.targetRocks,
+	          .targetSpikes = lasting.targetSpikes, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
+	          .usedItem = lasting.usedItem, .usedMoves = lasting.usedMoves,
+	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
+	          .partnerSpeed = lasting.partnerSpeed};
+	for (std::size_t s = 0; s < self.moves.size(); ++s) {
+		if (self.moves[s] == 0) {
+			c.score[s] = score::kEmpty;
+			continue;
+		}
+		if (self.pp[s] == 0) {  // barred: its script does not run (battle-moves.md, Struggle)
+			c.score[s] = score::kEmpty;
+			continue;
+		}
+		auto m = moveOf(data, self.moves[s]);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		if (lasting.taunted && (*m)->power == 0) {
+			c.score[s] = score::kBarred;
+			continue;
+		}
+		c.own[s] = hidden(**m, self);
+		if (auto r = measured(self, target, self.moves[s], c.own[s], flags, data, lasting); !r) {
+			return std::unexpected(r.error());
+		}
+		c.moves[s] = &c.own[s];
+		c.score[s] = score::kUsable;
+	}
+	if (auto r = estimateAll(c, partner != nullptr ? partner : lasting.fallenPartner, flags); !r) {
+		return std::unexpected(r.error());
+	}
+	for (unsigned flag = 0; flag < aiFlag::kCount; ++flag) {
+		if ((flags >> flag & 1) == 0) {
+			continue;
+		}
+		if (flag >= kFlagUnits.size()) {
+			return fail(std::format("battle: trainer AI flag {} is not measured", flag));
+		}
+		for (std::size_t s = 0; s < c.moves.size(); ++s) {
+			if (c.moves[s] != nullptr) {
+				if (auto r = kFlagUnits[flag](c, s, *c.moves[s]); !r) {
+					return std::unexpected(r.error());
+				}
+			}
+		}
+	}
+	// A disabled move is scored as any, and left out after (battle-moves.md, Disable).
+	for (std::size_t s = 0; s < c.moves.size(); ++s) {
+		if (lasting.disabled != 0 && self.moves[s] == lasting.disabled) {
+			c.score[s] = score::kBarred;
+		}
+	}
+	return c.score;
+}
+
+}  // namespace pt::sim::battle

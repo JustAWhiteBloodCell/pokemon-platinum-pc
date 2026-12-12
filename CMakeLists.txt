@@ -284,7 +284,9 @@ add_library(pt_battle STATIC src/sim/battle/state.cpp src/sim/battle/data.cpp sr
 	src/sim/battle/effects_field.cpp src/sim/battle/effects_hit.cpp src/sim/battle/effects_power.cpp
 	src/sim/battle/effects_damage.cpp src/sim/battle/effects_conditions.cpp src/sim/battle/effects_copying.cpp
 	src/sim/battle/effects_other.cpp src/sim/battle/effects_switching.cpp src/sim/battle/effects_table.cpp
-	src/sim/battle/ai.cpp src/sim/battle/turn.cpp)
+	src/sim/battle/ai.cpp src/sim/battle/ai_estimate.cpp src/sim/battle/ai_switch.cpp
+	src/sim/battle/ai_measured.cpp src/sim/battle/ai_basic.cpp src/sim/battle/ai_expert.cpp
+	src/sim/battle/ai_doubles.cpp src/sim/battle/ai_score.cpp src/sim/battle/turn.cpp)
 target_link_libraries(pt_battle PUBLIC pt_battledata pt_species pt_dex pt_fs)
 foreach(module state damage party effects ai turn)
 	add_executable(battle_${module}_test tests/battle_${module}_test.cpp)

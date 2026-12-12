@@ -1,0 +1,314 @@
+// Trainer AI: the scoring's state and which moves and stat moves the scoring measures (battle.md, The
+// enemy's choice).
+
+#include "sim/battle/ai_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <span>
+#include <vector>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+// The abilities flag 0 reads against sleep and Thunder Wave, which the engine refuses (battle.md, Sleep).
+constexpr std::array<Ability, 6> kStatusBlocks{Ability::Insomnia,   Ability::VitalSpirit, Ability::Limber,
+                                                   Ability::VoltAbsorb, Ability::MotorDrive,  Ability::MagicGuard};
+
+std::uint32_t hpPercent(const Battler &b) {
+	return b.hp * kPercent / b.maxHp;
+}
+
+// Whether the AI's scoring of move `m` at `target` is measured (battle.md, The enemy's choice); refused by name if
+// not.
+// A battler's speed as the AI's compare reads it: doubled while Tailwind blows on its side (battle-moves.md,
+// Tailwind).
+std::uint32_t aiSpeed(const Battler &b, bool wind) {
+	return wind ? orderSpeed(b) * kTailwindFactor : orderSpeed(b);
+}
+
+// The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Swift; Lucky Chant; Lock-On;
+// Teleport; Brave Bird; Close Combat; Double Hit; Imprison; Magnet Rise; Gyro Ball).
+constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,       Effect::LockOn,    Effect::Teleport,
+                                     Effect::RecoilThird, Effect::LowerOwnDefences, Effect::DoubleHit, Effect::Foresight,
+                                     Effect::MeanLook,    Effect::Haze,             Effect::CrashOnMiss, Effect::Pursuit,
+                                     Effect::FutureSight, Effect::Imprison,         Effect::MagnetRise, Effect::GyroBall,
+                                     Effect::VitalThrow, Effect::Bounce, Effect::Dig, Effect::UTurn,
+                                     Effect::BeatUp};
+// The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
+// flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out; Minimize; Wake-Up Slap; Reflect and Light
+// Screen; Morning Sun; Feint; battle-moves.md, Rest).
+constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut,
+                                     Effect::Minimize, Effect::WakeUpSlap, Effect::Reflect,
+                                     Effect::LightScreen, Effect::MorningSun, Effect::Recover, Effect::Roost,
+                                     Effect::Rest,
+                                     Effect::Refresh, Effect::Acupressure, Effect::Feint, Effect::Revenge,
+                                     Effect::Swagger, Effect::Recharge, Effect::Safeguard, Effect::Flail,
+                                     Effect::Protect, Effect::Taunt, Effect::Curse, Effect::Spite,
+                                     Effect::Splash, Effect::Charge, Effect::Endeavor, Effect::Encore,
+                                     Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::LeechSeed,
+                                     Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
+                                     Effect::Assist, Effect::MirrorMove,
+                                     Effect::Return, Effect::Frustration, Effect::Payback, Effect::Assurance,
+                                     Effect::Tickle,
+                                     Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
+                                     Effect::FuryCutter, Effect::Disable, Effect::WorrySeed,
+                                     Effect::HelpingHand, Effect::Tailwind};
+// Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7
+// (battle-moves.md, Mud Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
+constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
+                                      aiFlag::mask(aiFlag::Bit::Expert) | aiFlag::mask(aiFlag::Bit::Setup) |
+                                      aiFlag::mask(aiFlag::Bit::Strongest);
+constexpr std::uint32_t kBasicFlags =
+	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
+// Aqua Ring is measured under flags 0, 1, 3 and 7: flag 2's draw is not (battle-moves.md, Aqua Ring).
+constexpr std::uint32_t kRingFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Setup);
+// The flags each of these effects is measured under (battle.md: Mud Sport; Follow Me; AncientPower; Metal Claw; Low
+// Kick and Grass Knot; Aqua Ring).
+// Gravity is measured under flags 0, 1 and 7: flag 2 draws for it (battle-moves.md, Gravity).
+constexpr std::uint32_t kGravityFlags =
+	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
+// Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
+// Magnitude; Yawn; Psych Up; Fling; Recycle).
+constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
+constexpr std::array<std::pair<Effect, std::uint32_t>, 28> kMeasuredFlags{{
+	{Effect::Fling, kMagnitudeFlags},    // battle-moves.md, Fling
+	{Effect::Recycle, kMagnitudeFlags},  // battle-moves.md, Recycle
+	{Effect::Yawn, kMagnitudeFlags},     // battle-moves.md, Yawn
+	{Effect::PsychUp, kMagnitudeFlags},  // battle-moves.md, Psych Up
+	{Effect::MudSport, kSportFlags},
+	{Effect::WaterSport, kSportFlags},
+	{Effect::Metronome, kSportFlags},
+	{Effect::FollowMe, kSportFlags},
+	{Effect::RaiseAllChance, kSportFlags},
+	{Effect::RaiseAttackChance, kSportFlags},
+	{Effect::RaiseDefenceChance, kSportFlags},
+	{Effect::Rampage, kSportFlags},  // battle-moves.md, Petal Dance
+	{Effect::RolePlay, kSportFlags},  // battle-moves.md, Role Play
+	{Effect::WeightPower, kSportFlags},
+	{Effect::AquaRing, kRingFlags},
+	{Effect::Ingrain, kRingFlags},
+	{Effect::Gravity, kGravityFlags},
+	{Effect::Magnitude, kMagnitudeFlags},
+	{Effect::Mimic, kSportFlags},
+	{Effect::Sandstorm, kSportFlags},  // battle-moves.md, Sandstorm
+	{Effect::SunnyDay, kSportFlags},  // battle-moves.md, Sunny Day
+	{Effect::RainDance, kSportFlags},  // battle-moves.md, Rain Dance and Hail
+	{Effect::Hail, kSportFlags},
+	{Effect::StealthRock, kSportFlags},  // battle-moves.md, Stealth Rock
+	{Effect::ToxicSpikes, kSportFlags},  // battle-moves.md, Toxic Spikes
+	// battle-moves.md, Roar and Whirlwind: flag 5's is the status moves' own
+	{Effect::Roar, kRingFlags | aiFlag::mask(aiFlag::Bit::Expert) | aiFlag::mask(aiFlag::Bit::Status)},
+	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle-moves.md, Sucker
+	// Punch).
+	// battle-moves.md, Baton Pass: flag 2 draws for it; flag 5 has a test of its own
+	{Effect::BatonPass, kRingFlags},
+	{Effect::SuckerPunch, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Strongest)},
+}};
+// The status moves flag 0 may read Safeguard for, not measured at a side under it (battle-moves.md,
+// Safeguard).
+constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic,
+                                      Effect::Yawn};
+// The status moves the AI is measured with (battle.md, The enemy's choice).
+constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
+                                     Effect::Bide, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
+                                     Effect::Foresight, Effect::MeanLook, Effect::Haze, Effect::Imprison,
+                                     Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
+                                     Effect::MudSport, Effect::WaterSport, Effect::AquaRing, Effect::FollowMe,
+                                     Effect::Ingrain, Effect::Yawn, Effect::PsychUp, Effect::Fling,
+                                     Effect::Recycle, Effect::Memento,
+                                     Effect::Metronome, Effect::Reflect, Effect::LightScreen,
+                                     Effect::MorningSun, Effect::Recover, Effect::Roost, Effect::Refresh,
+                                     Effect::Rest,
+                                     Effect::Acupressure, Effect::Gravity, Effect::Mimic, Effect::Toxic,
+                                     Effect::WillOWisp, Effect::Safeguard, Effect::Protect, Effect::Taunt,
+                                     Effect::Curse, Effect::Spite, Effect::Splash, Effect::Charge,
+                                     Effect::Endeavor, Effect::Encore, Effect::Endure, Effect::LeechSeed,
+                                     Effect::Copycat, Effect::Stockpile, Effect::Swallow, Effect::Disable,
+                                     Effect::Assist, Effect::MirrorMove,
+                                     Effect::WorrySeed, Effect::RolePlay, Effect::HelpingHand,
+                                     Effect::Tailwind,
+                                     Effect::Sandstorm, Effect::StealthRock, Effect::SunnyDay,
+                                     Effect::ToxicSpikes,
+                                     Effect::RainDance, Effect::Hail, Effect::Roar,
+                                     Effect::BatonPass};
+
+Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
+                      const Data &data, const Lasting &lasting) {
+	const bool targetGuarded = lasting.targetGuarded;
+	// Flag 1 at a target four times weak to the move's type (battle.md: Sandstorm; Sunny Day).
+	const bool typedStatus = weatherSetBy(m.effect) != Weather::None || m.effect == Effect::StealthRock;
+	if (typedStatus && aiFlag::has(flags, aiFlag::Bit::Attack) &&
+	    typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore) {
+		return fail("battle: trainer AI flag 1 with a typed status move at a target four times weak to its "
+		            "type is not measured");
+	}
+	// The weather moves' flags have terms for the AI's own abilities that work in the weather; flag 0 skips
+	// its tests for some (battle-moves.md, Sunny Day; Rain Dance and Hail).
+	if (const Weather w = weatherSetBy(m.effect); w != Weather::None && weatherAbility(w, self.ability)) {
+		return fail(std::format("battle: the trainer AI's move of effect {} with ability {} is not measured",
+		                        m.effect, self.ability));
+	}
+	const std::uint16_t e = m.effect;
+	// Flag 0 reads Safeguard for confusion and Will-O-Wisp; for the other status moves it is not measured (battle.md,
+	// Safeguard).
+	if (targetGuarded && std::ranges::find(kGuardUnmeasured, static_cast<Effect>(e)) != kGuardUnmeasured.end()) {
+		return fail(std::format("battle: the trainer AI with effect {} at a side under Safeguard is not measured", e));
+	}
+	if (!aiDamaging(m) && !statChange(m) && std::ranges::find(kStatusMeasured, static_cast<Effect>(e)) == kStatusMeasured.end()) {
+		return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", e));
+	}
+	if (e == Effect::Recoil) {
+		return fail("battle: the trainer AI with a recoil move is not measured");
+	}
+	if (m.type == Type::Electric && aiDamaging(m) &&
+	    (target.ability == Ability::VoltAbsorb || target.ability == Ability::MotorDrive)) {
+		return fail(std::format("battle: the trainer AI with an Electric move at ability {} is not measured",
+		                        target.ability));
+	}
+	// Flag 0's -10 at a Wonder Guard target the move is not super effective at (battle-moves.md, Magnitude;
+	// Endeavor).
+	if ((e == Effect::Magnitude || e == Effect::Endeavor || e == Effect::HiddenPower || e == Effect::Return ||
+	     e == Effect::Frustration) &&
+	    target.ability == Ability::WonderGuard) {
+		return fail(std::format("battle: the trainer AI with effect {} at Wonder Guard is not measured", e));
+	}
+	if (std::ranges::any_of(kChantFlagsOnly, [&](Effect only) { return e == only; }) &&
+	    (flags & ~aiFlag::kChantFlags) != 0) {
+		return fail(std::format("battle: the trainer AI with a move of effect {} under flags past 0, 1, 5 and 7 is not "
+		                        "measured",
+		                        e));
+	}
+	if (std::ranges::find(kBasicFlagsOnly, static_cast<Effect>(e)) != kBasicFlagsOnly.end() &&
+	    (flags & ~kBasicFlags) != 0) {
+		return fail(std::format("battle: the trainer AI with a move of effect {} under flags past 0, 1 and 7 is not "
+		                        "measured",
+		                        e));
+	}
+	if (const auto limit = std::ranges::find(kMeasuredFlags, static_cast<Effect>(e), &std::pair<Effect, std::uint32_t>::first);
+	    limit != kMeasuredFlags.end() && (flags & ~limit->second) != 0) {
+		return fail(std::format("battle: the trainer AI with a move of effect {} under flags {:#x} is not measured", e,
+		                        flags));
+	}
+	if ((e == Effect::Poison || e == Effect::Toxic) &&
+	    (target.ability == Ability::Immunity || target.ability == Ability::MagicGuard ||
+	     target.ability == Ability::PoisonHeal || target.ability == Ability::LeafGuard ||
+	     target.ability == Ability::Hydration)) {
+		return fail(std::format("battle: the trainer AI with a poison move at ability {} is not measured",
+		                        target.ability));
+	}
+	// Will-O-Wisp: flag 0's -10 at Water Veil or Magic Guard, and flag 1's draw at a target 4 times weak to Fire
+	// (battle-moves.md, Will-O-Wisp).
+	if (e == Effect::WillOWisp &&
+	    (target.ability == Ability::WaterVeil || target.ability == Ability::MagicGuard ||
+	     (aiFlag::has(flags, aiFlag::Bit::Attack) &&
+	      typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore))) {
+		return fail(std::format("battle: the trainer AI with Will-O-Wisp at ability {} or a target 4 times weak to "
+		                        "Fire is not measured", target.ability));
+	}
+	// Leech Seed: flag 0's -10 at Magic Guard (battle-moves.md, Leech Seed).
+	if (e == Effect::LeechSeed && target.ability == Ability::MagicGuard) {
+		return fail("battle: the trainer AI with Leech Seed at Magic Guard is not measured");
+	}
+	// Curse: flag 0's tests with Simple, and its -10 at Magic Guard for a Ghost (battle-moves.md, Curse).
+	if (e == Effect::Curse && (self.ability == Ability::Simple || target.ability == Ability::MagicGuard)) {
+		return fail("battle: the trainer AI with Curse beside Simple or Magic Guard is not measured");
+	}
+	// Flag 1's draw for Reversal at a target 4 times weak to it, and for Detect (battle-moves.md, Flail and
+	// Reversal; Protect and Detect).
+	if ((e == Effect::Flail || e == Effect::Protect) && aiFlag::has(flags, aiFlag::Bit::Attack) &&
+	    typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore) {
+		return fail("battle: the trainer AI with Reversal or Detect at a target 4 times weak to it is not measured");
+	}
+	if (e == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
+		return fail(std::format("battle: the trainer AI with move {} of effect 87 is not measured", id));
+	}
+	if (e == Effect::SonicBoom && id != MoveId::SonicBoom) {
+		return fail(std::format("battle: the trainer AI with move {} of effect 130 is not measured", id));
+	}
+	if (((e == Effect::MultiHit || e == Effect::DoubleHit) && untouched(m, target, data.types)) ||
+	    ((e == Effect::MultiHit || e == Effect::DoubleHit || fixedAmount(m)) &&
+	     target.ability == Ability::WonderGuard)) {
+		return fail("battle: the trainer AI with a multi-hit or level-damage move at a target it cannot touch, or at "
+		            "Wonder Guard, is not measured");
+	}
+	if (e == Effect::Bide && ((flags & ~aiFlag::kBideFlags) != 0 || target.types[0] == Type::Ghost ||
+	                          target.types[1] == Type::Ghost || target.ability == Ability::WonderGuard)) {
+		return fail("battle: the trainer AI with Bide under flags past 0, 1, 2 and 7, or at a Ghost type or Wonder "
+		            "Guard, is not measured");
+	}
+	const bool expert = aiFlag::has(flags, aiFlag::Bit::Expert);
+	if (e == Effect::LowerSpeedChance && expert) {
+		return fail("battle: trainer AI flag 2 with a speed-drop chance (effect 70) is not measured");
+	}
+	if ((e == Effect::PutToSleep || e == Effect::Paralyse || e == Effect::Yawn) &&
+	    (std::ranges::any_of(kStatusBlocks, [&](Ability a) { return target.ability == a; }) ||
+	     (e == Effect::Paralyse && (effectFlags(m.type, target.types, data.types) & noneFlag) != 0))) {
+		return fail(std::format("battle: the trainer AI with effect {} on ability {} or an immune type is not measured",
+		                        e, target.ability));
+	}
+	if ((e == Effect::Confuse || e == Effect::Swagger) &&
+	    (expert || aiFlag::has(flags, aiFlag::Bit::Flag8) || aiFlag::has(flags, aiFlag::Bit::SetupList) ||
+	     target.ability == Ability::OwnTempo)) {
+		return fail("battle: the trainer AI with a confusing move under flag 2, 8 or 10, or on Own Tempo, is not "
+		            "measured");
+	}
+	return measuredStatMove(self, target, m, flags, data, lasting.winds);
+}
+
+// The stat-move refusals of measured(): what the AI's scoring of a stat change does not yet cover.
+Result<void> measuredStatMove(const Battler &self, const Battler &target, const Move &m, std::uint32_t flags,
+                              const Data &data, std::array<bool, 2> winds) {
+	const std::uint16_t e = m.effect;
+	const bool expert = aiFlag::has(flags, aiFlag::Bit::Expert);
+	const auto change = statChange(m);
+	if (!change) {
+		return {};
+	}
+	if (change->also != Hp && aiFlag::has(flags, aiFlag::Bit::Setup)) {
+		return fail("battle: trainer AI flag 3 with Calm Mind or Dragon Dance is not measured");
+	}
+	if (change->self && expert) {
+		return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", e));  // O90
+	}
+	if (!change->self && expert) {
+		// Flag 2 reads the class of the target's main move: only a target whose damaging moves are all physical is
+		// measured (battle.md, Flag 2).
+		for (const std::uint16_t known : target.moves) {
+			if (known != 0 && known < data.moves.size() && data.moves[known].kind == MoveKind::Special &&
+			    data.moves[known].power > 0) {
+				return fail("battle: trainer AI flag 2 with a stat drop at a target with a special move is not measured");
+			}
+		}
+		if (change->stage == SpAttack || (change->stage == Speed && aiSpeed(self, winds[0]) == aiSpeed(target, winds[1]))) {
+			return fail("battle: trainer AI flag 2 with a special attack drop, or a speed drop at equal speeds, is not "
+			            "measured");
+		}
+	}
+	const bool aim = change->stage == Accuracy || change->stage == Evasion;
+	if (!statLowering(m) &&
+	    (self.ability == Ability::Simple ||
+	     (aim && (self.ability == Ability::NoGuard || target.ability == Ability::NoGuard)))) {
+		return fail(std::format("battle: the trainer AI with ability {} or {} and a stat move is not measured",
+		                        self.ability, target.ability));
+	}
+	return {};
+}
+
+bool hazeChangesNothing(const Scoring &c) {
+	for (std::size_t stage = Attack; stage <= Evasion; ++stage) {
+		if (c.self.stages[stage] < kNeutralStage || c.target.stages[stage] > kNeutralStage) {
+			return false;
+		}
+	}
+	return true;
+}
+
+}  // namespace pt::sim::battle

@@ -1164,7 +1164,7 @@ void rankRefusedMoves() {
 	std::printf("battle_turn_test: %d trainers, %d with no refused move\n", counted, playable);
 	// Every kind of refusal a party holds up front: its moves, its held items and abilities the engine does
 	// not play (battle.md, Abilities), and in a party of more than one the abilities the switch-out test and
-	// the estimate after a faint refuse (ai.cpp).
+	// the estimate after a faint refuse (ai_switch.cpp).
 	std::map<std::string, Use> kinds;
 	int clear = 0;
 	for (std::uint16_t t = 1; t < d->trainers.size(); ++t) {

@@ -1,0 +1,119 @@
+// Trainer AI: the AI's damage estimates and the moves it counts as damaging (battle.md, flags).
+
+#include "sim/battle/ai_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <span>
+#include <vector>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+// The trainer AI's damage estimate for flags 1 and 7: no critical hit, the highest random factor (battle.md, flags).
+// The target side's screens cut it as in the battle (battle-moves.md, Reflect and Light Screen), and in a
+// double battle a move at more than one battler takes the spread 3/4 (battle-moves.md, Earthquake).
+Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data,
+                               const Screens &screens, bool doubles) {
+	const bool spread = doubles && (m.target == Target::BothFoes || m.target == Target::AllOthers);
+	const Screened screened = m.kind == MoveKind::Physical ? screens[kReflect]
+	                          : m.kind == MoveKind::Special ? screens[kLightScreen]
+	                                                        : Screened::None;
+	return damage(attacker, defender, m, data.types, false, kRandomTop, spread, screened);
+}
+
+// Future Sight, a damaging move the AI estimates as one landing now (battle-moves.md, Future Sight).
+constexpr std::array kForeseeing{Effect::FutureSight};
+bool foresees(const Move &m) {
+	return std::ranges::any_of(kForeseeing, [&](Effect e) { return m.effect == e; });
+}
+
+// The trainer AI's damaging moves: a multi-hit move counts as one strike, and level damage as the level (battle.md,
+// The enemy's choice: multi-hit and level damage).
+bool aiDamaging(const Move &m) {
+	return damaging(m) || (foresees(m) && m.power > 0) || m.effect == Effect::Feint || ((m.effect == Effect::MultiHit || m.effect == Effect::DoubleHit) && m.kind != MoveKind::Status && m.power > 1) || m.effect == Effect::LevelDamage ||
+	       m.effect == Effect::SonicBoom || m.effect == Effect::DragonRage;
+}
+
+// The fixed amounts the AI estimates (battle.md, Fixed damage).
+constexpr std::array<std::pair<Effect, std::uint16_t>, 2> kFixedEstimates{
+	{{Effect::SonicBoom, kSonicBoomDamage}, {Effect::DragonRage, kDragonRageDamage}}};
+bool fixedAmount(const Move &m) {
+	return m.effect == Effect::LevelDamage ||
+	       std::ranges::any_of(kFixedEstimates, [&](const auto &row) { return m.effect == row.first; });
+}
+
+// The AI's effectiveness score of move `m` at `target`: the chart's, or 0 where Magnet Rise lifts it, as the battle's
+// type routine reads it (battle-moves.md, Magnet Rise).
+std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data) {
+	return lifted(m, target) ? 0 : typeScore(m.type, target.types, data.types, kNeutralScore);
+}
+
+// A target Leech Seed cannot take: already seeded, or Grass (battle-moves.md, Leech Seed).
+bool seedless(const Battler &b) {
+	return (b.moveEffects & kSeeded) != 0 || b.types[0] == Type::Grass || b.types[1] == Type::Grass;
+}
+
+// The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle-moves.md, Sucker
+// Punch; Recharge; Magnitude; Self-Destruct; Stockpile, Spit Up and Swallow; Wring Out).
+constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail, Effect::Magnitude,
+                                  Effect::Selfdestruct, Effect::SpitUp, Effect::WringOut, Effect::SolarBeam};
+bool unestimated(const Move &m) {
+	return std::ranges::find(kUnestimated, static_cast<Effect>(m.effect)) != kUnestimated.end();
+}
+
+// The moves whose power the AI works out from the compared speeds, as the battle does (battle-moves.md, Gyro
+// Ball).
+constexpr std::array kSpeedPowered{Effect::GyroBall};
+
+Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data,
+                                 std::uint32_t attackerSpeed, std::uint32_t defenderSpeed, const Screens &screens,
+                                 bool doubles) {
+	if (lifted(m, defender) || unestimated(m)) {
+		return 0;
+	}
+	if (std::ranges::find(kSpeedPowered, static_cast<Effect>(m.effect)) != kSpeedPowered.end()) {
+		auto power = gyroPower(attackerSpeed, defenderSpeed);
+		if (!power) {
+			return std::unexpected(power.error());
+		}
+		Move powered = m;
+		powered.power = static_cast<std::uint8_t>(*power);
+		return estimate(attacker, defender, powered, data, screens, doubles);
+	}
+	if (m.effect == Effect::Return || m.effect == Effect::Frustration) {
+		Move powered = m;
+		powered.power = friendPower(attacker, m);
+		return estimate(attacker, defender, powered, data, screens, doubles);
+	}
+	if (m.effect == Effect::WeightPower) {
+		if (defender.species >= data.weights.size()) {
+			return fail(std::format("battle: no weight for species {}", defender.species));
+		}
+		Move powered = m;
+		powered.power = static_cast<std::uint8_t>(powerByWeight(data.weights[defender.species]));
+		return estimate(attacker, defender, powered, data, screens, doubles);
+	}
+	// A fixed value is 0 at a type the move cannot touch (battle.md, The enemy's choice: multi-hit and level damage).
+	if (fixedAmount(m) && untouched(m, defender, data.types)) {
+		return 0;
+	}
+	if (m.effect == Effect::LevelDamage) {
+		return attacker.level;
+	}
+	for (const auto &[effect, amount] : kFixedEstimates) {
+		if (m.effect == effect) {
+			return amount;
+		}
+	}
+	return estimate(attacker, defender, m, data, screens, doubles);
+}
+
+}  // namespace pt::sim::battle

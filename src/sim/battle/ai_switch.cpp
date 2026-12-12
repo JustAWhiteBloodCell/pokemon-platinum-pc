@@ -1,0 +1,419 @@
+// Trainer AI: the trainer's switch-out tests and its next Pokémon (battle.md, The trainer's switch-out
+// test; The trainer's next Pokémon).
+
+#include "sim/battle/ai_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <span>
+#include <vector>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+// The switch-out test's numbers (battle.md, The trainer's switch-out test): moves that cannot touch, 1 in 3 going on
+// to the absorbing-ability test, 9 in 10 staying in for each super-effective move, the stages raised that keep it
+// in, and test h's 1 in 2 for an immune reserve and 1 in 3 for a resisting one.
+constexpr int kUselessMoves = 2;
+constexpr std::uint32_t kAbsorbOdds = 3, kStayOdds = 10, kImmuneOdds = 2, kResistOdds = 3;
+constexpr int kRaisedStages = 4;
+
+// What the switch-out test does not play: the opponent's and the reserves' abilities and items that change it.
+Result<void> switchMeasured(const Battler &self, const Battler &target, std::span<const Battler> reserves,
+                            const Data &data) {
+	const Ability blocking[] = {Ability::ShadowTag, Ability::ArenaTrap, Ability::WonderGuard, Ability::Levitate,
+	                            Ability::Normalize};
+	const bool steel = self.types[0] == Type::Steel || self.types[1] == Type::Steel;
+	if (std::ranges::any_of(blocking, [&](Ability a) { return target.ability == a; }) ||
+	    (target.ability == Ability::MagnetPull && steel)) {
+		return fail(std::format("battle: the trainer's switch-out test against ability {} is not measured",
+		                        target.ability));
+	}
+	for (const Battler &r : reserves) {
+		if (!holdPlayed(r.item, data) || r.ability == Ability::WonderGuard ||
+		    r.ability == Ability::Normalize) {
+			return fail("battle: the trainer's switch-out test with a reserve holding an item, or with "
+			            "Wonder Guard or Normalize, is not measured");
+		}
+	}
+	return {};
+}
+
+// Test c: every damaging move has no effect, and there are two or more (refused). Returns which moves are super
+// effective against the opponent.
+Result<std::array<bool, 4>> effectiveMoves(const Battler &self, const Battler &target, const Data &data) {
+	std::size_t useless = 0, touching = 0;
+	std::array<bool, 4> effective{};
+	for (std::size_t s = 0; s < self.moves.size(); ++s) {
+		if (self.moves[s] == 0) {
+			continue;
+		}
+		auto m = moveOf(data, self.moves[s]);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		const std::uint8_t flags = effectFlags((*m)->type, target.types, data.types);
+		if ((*m)->power != 0) {
+			((flags & noneFlag) != 0 ? useless : touching) += 1;
+		}
+		effective[s] = (flags & superFlag) != 0;
+	}
+	if (touching == 0 && useless >= kUselessMoves) {
+		return fail("battle: the trainer's test of moves that cannot touch the opponent is not played");
+	}
+	return effective;
+}
+
+std::unexpected<Error> afterPlayerSwitch() {
+	return fail("battle: the trainer's switch-out test after the player's switch is not measured");
+}
+
+// The absorbing-ability test: with a super-effective move, 1 in 3 goes on; then a reserve whose ability absorbs the
+// last move's type comes in on an odd draw.
+Result<Decision> absorbTest(BattleState &state, std::span<const Battler> reserves, const Move *last, bool any) {
+	const bool absorber = std::ranges::any_of(reserves, [](const Battler &r) {
+		return r.ability == Ability::VoltAbsorb || r.ability == Ability::WaterAbsorb || r.ability == Ability::FlashFire;
+	});
+	if ((any && state.rng.next() % kAbsorbOdds != 0) || !absorber) {
+		return Decision{};
+	}
+	if (state.lastMoveUnknown) {
+		return afterPlayerSwitch();
+	}
+	struct Absorb {
+		Type type;
+		Ability ability;
+	};
+	constexpr std::array<Absorb, 3> absorbs{
+		{{Type::Fire, Ability::FlashFire}, {Type::Water, Ability::WaterAbsorb}, {Type::Electric, Ability::VoltAbsorb}}};
+	const auto found = last == nullptr ? absorbs.end()
+	                                   : std::ranges::find_if(absorbs, [&](const Absorb &a) { return last->type == a.type; });
+	if (found == absorbs.end() || state.battlers[1].ability == found->ability) {
+		return Decision{};
+	}
+	for (std::size_t r = 0; r < reserves.size(); ++r) {
+		if (reserves[r].ability == found->ability && (state.rng.next() & 1) == 1) {
+			return Decision{r};
+		}
+	}
+	return Decision{};
+}
+
+// The stay-in tests: each super-effective move keeps the battler in 9 times in 10 (test e needs a sleeping Pokémon,
+// which no battle here has); test g, stages raised by 4 or more in all.
+bool staysIn(BattleState &state, const std::array<bool, 4> &effective) {
+	for (const bool e : effective) {
+		if (e && state.rng.next() % kStayOdds != 0) {
+			return true;
+		}
+	}
+	int raised = 0;
+	for (const std::uint8_t stage : state.battlers[1].stages) {
+		raised += stage > kNeutralStage ? stage - kNeutralStage : 0;
+	}
+	return raised >= kRaisedStages;
+}
+
+// The effectiveness flags of the last move against a reserve: the chart's, with no effect where Levitate
+// meets a Ground move (battle.md, The trainer's switch-out test: effectiveness flags).
+std::uint8_t reserveFlags(const Move &last, const Battler &reserve, const Data &data) {
+	if (last.type == Type::Ground && reserve.ability == Ability::Levitate) {
+		return noneFlag;
+	}
+	return effectFlags(last.type, reserve.types, data.types);
+}
+
+// Test h: a reserve that takes the last move with no effect (1 in 2), then one that resists it (1 in 3), and has a
+// move super effective against the opponent.
+Result<Decision> resistTest(BattleState &state, std::span<const Battler> reserves, const Move *last, const Data &data) {
+	const Battler &target = state.battlers[0];
+	std::vector<std::array<bool, 4>> hits;
+	bool hitter = false;
+	for (const Battler &r : reserves) {
+		std::array<bool, 4> h{};
+		for (std::size_t k = 0; k < r.moves.size(); ++k) {
+			if (r.moves[k] == 0) {
+				continue;
+			}
+			auto m = moveOf(data, r.moves[k]);
+			if (!m) {
+				return std::unexpected(m.error());
+			}
+			h[k] = superEffective(**m, target, data.types);
+			hitter = hitter || h[k];
+		}
+		hits.push_back(h);
+	}
+	if (hitter && state.lastMoveUnknown) {
+		return afterPlayerSwitch();
+	}
+	if (!hitter || last == nullptr) {
+		return Decision{};
+	}
+	struct Step {
+		std::uint8_t flag;
+		std::uint32_t odds;
+	};
+	for (const Step step : {Step{noneFlag, kImmuneOdds}, Step{weakFlag, kResistOdds}}) {
+		for (std::size_t r = 0; r < reserves.size(); ++r) {
+			if ((reserveFlags(*last, reserves[r], data) & step.flag) == 0) {
+				continue;
+			}
+			for (const bool h : hits[r]) {
+				if (h && state.rng.next() % step.odds == 0) {
+					return Decision{r};
+				}
+			}
+		}
+	}
+	return Decision{};
+}
+
+// The trainer AI's test whether to switch out, before its move choice (battle.md, The trainer's switch-out test): its
+// tests in the game's order, with their draws. The reserve it switches to, if it does.
+Result<Decision> switchTest(BattleState &state, const Data &data) {
+	const Battler &self = state.battlers[1], &target = state.battlers[0];
+	if (state.reserves == 0 || (self.condition & kTrapTurns) != 0) {
+		return Decision{};  // held: no switch, and not the test's first step (battle-moves.md, Wrap and Bind)
+	}
+	const std::span<const Battler> reserves(state.reserve.data(), state.reserves);
+	if (auto r = switchMeasured(self, target, reserves, data); !r) {
+		return std::unexpected(r.error());
+	}
+	auto effective = effectiveMoves(self, target, data);
+	if (!effective) {
+		return std::unexpected(effective.error());
+	}
+	// The last move used on the battler, for the absorbing-ability test and test h.
+	const Move *last = nullptr;
+	if (state.lastMove != 0) {
+		auto m = moveOf(data, state.lastMove);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		last = (*m)->power != 0 ? *m : nullptr;
+	}
+	auto absorbed = absorbTest(state, reserves, last, std::ranges::contains(*effective, true));
+	if (!absorbed || *absorbed) {
+		return absorbed;
+	}
+	if (staysIn(state, *effective)) {
+		return Decision{};
+	}
+	return resistTest(state, reserves, last, data);
+}
+
+// The AI's choice with a move Imprison blocks is refused: the game leaves it out of the choice in a way not measured
+// (battle-moves.md, Imprison).
+Result<void> unblocked(const BattleState &state, std::uint8_t battler) {
+	for (std::uint16_t m : state.battlers[battler].moves) {
+		if (state.gravity != 0 && std::ranges::contains(kGrounded, m)) {
+			return fail(std::format("battle: the AI's choice for battler {} with move {} barred by Gravity is not "
+			                        "measured", battler, m));
+		}
+		if (m != 0 && imprisoned(state, battler, m)) {
+			return fail(std::format("battle: the AI's choice for battler {} with move {} blocked by Imprison is not "
+			                        "measured", battler, m));
+		}
+	}
+	return {};
+}
+
+// What flag 0 reads of the lasting effects for `self` scoring against `target`.
+Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t target) {
+	return {.chanting = state.chant[self % 2] != 0, .targetLocked = state.locked[target] != 0,
+	        .foreseeing = state.foreseeing[0] || state.foreseeing[1], .selfSpeed = state.compared[self],
+	        .targetSpeed = state.compared[target], .partnerSpeed = state.compared[self ^ 2u],
+	        .fallenPartner = state.count == 4 && !standing(state, self ^ 2u) ? &state.battlers[self ^ 2u] : nullptr,
+	        .settled = state.arrived[self] != state.turns,
+	        .targetTurnsIn = state.turns - state.arrived[target],
+	        .sports = sportsOn(std::span(state.battlers).first(state.count)),
+	        .screened = {state.screens[self % kSides][kReflect] != 0, state.screens[self % kSides][kLightScreen] != 0},
+	        .targetScreens = screensAt(state, target), .gravity = state.gravity != 0,
+	        .guarded = state.safeguard[self % kSides] != 0, .targetGuarded = state.safeguard[target % kSides] != 0,
+	        .winds = {state.tailwind[self % kSides] != 0, state.tailwind[target % kSides] != 0},
+	        .weather = state.weather, .targetRocks = state.rocks[target % kSides],
+	        .targetSpikes = state.toxicSpikes[target % kSides],
+	        .taunted = state.taunted[self] != 0, .disabled = state.disabled[self],
+	        .targetEncored = state.encoreLeft[target] != 0, .targetDisabled = state.disableLeft[target] != 0,
+	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
+	        .usedItem = state.usedItem[self], .usedMoves = usedCount(state.usedMoves[self]),
+	        .selfReserves = self % kSides == 0 ? state.playerReserves : state.reserves,
+	        .targetReserves = target % kSides == 0 ? state.playerReserves : state.reserves};
+}
+
+// Every flag's rule is what battle_ai.py showed for moves of effects 0, 18 and 19; other effects are refused. When the
+// switch-out test decides a switch, the reserve goes to `switchTo` and no move is chosen; without `switchTo` it is
+// refused.
+Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::optional<std::size_t> *switchTo) {
+	auto tested = switchTest(state, data);
+	if (!tested) {
+		return std::unexpected(tested.error());
+	}
+	if (*tested) {
+		if (switchTo == nullptr) {
+			return fail("battle: the trainer switches its Pokémon out, which step plays");
+		}
+		*switchTo = *tested;
+		return 0;
+	}
+	if (struggles(state.battlers[1])) {
+		return kStruggleSlot;  // no move to score: no draw (battle-moves.md, Struggle)
+	}
+	for (int i = 0; i < 4; ++i) {
+		state.rng.next();  // one per slot; nothing seen depended on them (battle.md, the trainer's draw 1)
+	}
+	auto scored = scoreMoves(state.rng, state.battlers[1], state.battlers[0], state.aiFlags, state.turns, data, nullptr,
+	                         nullptr, lastingFor(state, 1, 0));
+	if (!scored) {
+		return std::unexpected(scored.error());
+	}
+	const std::array<int, 4> &score = *scored;
+	const Battler &self = state.battlers[1];
+	const int top = *std::max_element(score.begin(), score.end());
+	std::array<std::uint8_t, 4> tied{};
+	std::uint8_t count = 0;
+	for (std::uint8_t s = 0; s < 4; ++s) {
+		if (score[s] == top && self.moves[s] != 0) {
+			tied[count++] = s;
+		}
+	}
+	if (count == 0) {
+		return fail("battle: the trainer has no move");
+	}
+	return tied[static_cast<std::size_t>(state.rng.next() % count)];
+}
+
+// The damage the trainer's AI expects a move to deal (battle.md, The trainer's next Pokémon): the fainted battler's
+// level, stats, stages and types, the opponent's, no random factor and no critical hit.
+std::uint32_t matchupEstimate(const Battler &attacker, const Battler &defender, const Move &move, const TypeTable &types) {
+	const bool physical = move.kind == MoveKind::Physical;
+	const std::uint64_t attack =
+		staged(physical ? attacker.attack : attacker.spAttack, attacker.stages[physical ? Attack : SpAttack]);
+	const std::uint64_t defence =
+		staged(physical ? defender.defence : defender.spDefence, defender.stages[physical ? Defence : SpDefence]);
+	std::uint64_t x = attack * move.power * (attacker.level * kLevelScale / kLevelShare + kLevelBase);
+	x = (defence == 0 ? 0 : x / defence) / kFormulaDivisor + kFormulaBase;
+	if (move.type == attacker.types[0] || move.type == attacker.types[1]) {
+		x = x * kBoostTenths / kFactorUnit;
+	}
+	for (const auto &row : types.rows) {
+		if (row.attacker == move.type && (row.defender == defender.types[0] || row.defender == defender.types[1])) {
+			x = x * row.factor / kFactorUnit;
+		}
+	}
+	return static_cast<std::uint32_t>(std::min<std::uint64_t>(x, 0xFFFFFFFF));
+}
+
+// Phase 1 of the trainer's pick: the best type matchup that has a super effective move, if any.
+std::optional<std::size_t> bestMatchup(std::span<const Battler> party, const std::vector<std::size_t> &left,
+                                       const Battler &opponent, const Data &data) {
+	std::vector<std::size_t> standing = left;
+	while (!standing.empty()) {
+		std::size_t best = 0;
+		std::uint32_t bestScore = 0;
+		for (std::size_t k = 0; k < standing.size(); ++k) {
+			const Battler &b = party[standing[k]];
+			const std::uint32_t score =
+				typeScore(b.types[0], opponent.types, data.types, kNeutralScore) +
+				typeScore(b.types[1], opponent.types, data.types, kNeutralScore);
+			if (k == 0 || score > bestScore) {
+				best = k;
+				bestScore = score;
+			}
+		}
+		const Battler &b = party[standing[best]];
+		for (const std::uint16_t m : b.moves) {
+			if (m != 0 && superEffective(data.moves[m], opponent, data.types)) {
+				return standing[best];
+			}
+		}
+		standing.erase(standing.begin() + static_cast<std::ptrdiff_t>(best));
+	}
+	return std::nullopt;
+}
+
+// Phase 2 of the trainer's pick: the most damage from any one move; all 0 gives the first in order.
+std::size_t mostDamage(std::span<const Battler> party, const std::vector<std::size_t> &left, const Battler &fainted,
+                       const Battler &opponent, const Data &data) {
+	std::size_t chosen = left.front();
+	std::uint32_t most = 0;
+	for (const std::size_t i : left) {
+		for (const std::uint16_t m : party[i].moves) {
+			const Move &move = data.moves[m];
+			// Power 1 marks damage the formula does not give; status moves score nothing.
+			if (m == 0 || move.kind > raw(MoveKind::Special) || move.power <= 1) {
+				continue;
+			}
+			const std::uint32_t hit = matchupEstimate(fainted, opponent, move, data.types);
+			if (hit > most) {
+				most = hit;
+				chosen = i;
+			}
+		}
+	}
+	return chosen;
+}
+
+Result<std::size_t> nextMember(std::span<const Battler> party, const Battler &fainted, const Battler &opponent,
+                               const Data &data) {
+	std::vector<std::size_t> left;
+	for (std::size_t i = 0; i < party.size(); ++i) {
+		if (party[i].hp > 0) {
+			left.push_back(i);
+		}
+	}
+	if (left.empty()) {
+		return fail("battle: no member of the trainer's party can fight");
+	}
+	if (!holdPlayed(fainted.item, data) || !holdPlayed(opponent.item, data) || fainted.ability == Ability::Adaptability || fainted.ability == Ability::Normalize ||
+	    opponent.ability == Ability::Levitate || fainted.stages[Attack] > kMaxStage || fainted.stages[SpAttack] > kMaxStage ||
+	    opponent.stages[Defence] > kMaxStage || opponent.stages[SpDefence] > kMaxStage) {
+		return fail("battle: the trainer's estimate with a held item, Adaptability, Normalize, Levitate or a stage above "
+		            "12 is not played");
+	}
+	for (const Battler &b : party) {
+		for (const std::uint16_t m : b.moves) {
+			if (m >= data.moves.size()) {
+				return fail(std::format("battle: move {} is not in the data", m));
+			}
+		}
+	}
+	if (const auto matched = bestMatchup(party, left, opponent, data)) {
+		return *matched;
+	}
+	return mostDamage(party, left, fainted, opponent, data);
+}
+
+Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
+	if (auto r = unblocked(state, 1); !r) {
+		return std::unexpected(r.error());
+	}
+	if (state.kind == Kind::Trainer) {
+		return chooseTrainer(state, data, nullptr);
+	}
+	const Battler &self = state.battlers[1];
+	if (state.taunted[1] != 0 || state.disabled[1] != 0) {
+		return fail("battle: a taunted or disabled wild Pokémon's choice is not measured");
+	}
+	std::array<std::uint8_t, 4> slots{};
+	std::uint8_t count = 0;
+	for (std::uint8_t s = 0; s < 4; ++s) {
+		if (usable(self, s)) {
+			slots[count++] = s;
+		}
+	}
+	if (count == 0) {
+		return kStruggleSlot;  // no draw (battle-moves.md, Struggle)
+	}
+	return slots[static_cast<std::size_t>(state.rng.next() % count)];
+}
+
+}  // namespace pt::sim::battle

@@ -14,7 +14,6 @@ src/script/commands_party.cpp 1200
 src/script/commands_save.cpp 1201
 src/script/commands_text.cpp 1227
 src/script/state.h 1443
-src/sim/battle/ai.cpp 2356
 src/sim/battle/turn.cpp 1412
 src/sim/wild.cpp 1490
 tests/battle_doubles_test.cpp 2377

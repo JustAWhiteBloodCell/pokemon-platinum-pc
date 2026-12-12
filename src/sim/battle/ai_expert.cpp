@@ -1,0 +1,407 @@
+// Trainer AI: flags 1 and 2, the expert scoring (battle.md, The enemy's choice).
+
+#include "sim/battle/ai_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <span>
+#include <vector>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+// The HP shares, in kPercent of the maximum, the flag 2 blocks compare (battle.md, Flag 2).
+constexpr std::uint32_t kHpHealthy = 90, kHpHurt = 70, kHpLow = 40;
+
+// A target stage the flag 2 blocks call low (battle.md, Flag 2).
+constexpr std::uint8_t kLowStage = 3, kLowAccuracy = 4;
+
+// Brick Break's term at a target side with Reflect or Light Screen up (battle-moves.md, Brick Break).
+constexpr int kScreenBreak = 1;
+
+// Bide's own HP threshold under flag 2 (battle-moves.md, Bide).
+constexpr std::uint32_t kBideHealthy = 90;
+
+// Flag 2's Mud Sport: +1 at an Electric target while the AI's HP is at half or more, else -1
+// (battle-moves.md, Mud Sport).
+constexpr std::uint32_t kSportHealthy = 50;
+constexpr int kSportChange = 1;
+
+// Flag 2's weather moves: -1 below this share of HP in percent, else +1 with another weather up (battle.md,
+// Sunny Day; Rain Dance and Hail).
+constexpr std::uint32_t kWeatherHealthy = 40;
+constexpr int kWeatherChange = 1;
+
+// Flag 2's change to a drain move the target resists (battle.md, Absorb).
+constexpr int kResistedDrain = -3;
+
+// Flag 2's Brine (battle-moves.md, Brine): -1 at a target it does not hurt fully; at a target's HP share at most
+// this, +1 and a draw for another +1.
+constexpr std::uint32_t kBrineLowHp = 50;
+
+// Flag 2's Psych Up (battle-moves.md, Psych Up): a target stage past this is worth taking; the changes for
+// its own stages low.
+constexpr std::uint8_t kPsychHighStage = kNeutralStage + 2;
+constexpr int kPsychOwnLow = 1, kPsychOwnEvasionLow = 2;
+constexpr int kBrineChange = 1;
+
+// Flag 2's Fling with nothing to throw at a target that resists it (battle-moves.md, Fling).
+constexpr int kFlingResisted = -1;
+
+// Flag 2's Recycle (battle-moves.md, Recycle): the used-up items it draws for, the rest -2.
+constexpr std::array<std::uint16_t, 3> kRecycleWorth{150, 157, 207};
+constexpr int kRecycleFavour = 1;
+
+// Flag 2's Memento (battle-moves.md, Memento): the target's evasion stages that cost -1, and a draw for
+// another; the AI's own HP percentages it reads; the changes.
+constexpr std::uint8_t kMementoEvasive = kNeutralStage + 1, kMementoVeryEvasive = kNeutralStage + 4;
+constexpr std::uint32_t kMementoHealthy = 80, kMementoHalf = 50, kMementoLow = 30;
+constexpr int kMementoHealthyFall = -3, kMementoChange = 1;
+
+// Flag 2's Leaf Storm (battle-moves.md, Leaf Storm): the AI's own HP percentages above which it keeps its
+// score, as the target moves first or not (`guess`), and the change.
+constexpr std::uint32_t kFallHealthyFirst = 80, kFallHealthy = 60;
+constexpr int kFallChange = -1;
+
+// Flag 2's Wring Out (battle-moves.md, Wring Out): the target's HP percentages it reads, the draw's odds and
+// the changes.
+constexpr std::uint32_t kWringLow = 50, kWringHigh = 85;
+constexpr std::uint8_t kWringOdds = 25;
+constexpr int kWringChange = 1, kWringFullSlower = 2;
+
+// Flag 2's SolarBeam (battle-moves.md, SolarBeam): the Power Herb it reads, the AI's own HP percentage at or
+// below which it costs -1, and the changes.
+constexpr std::uint16_t kPowerHerb = 271;
+constexpr std::uint32_t kBeamLowHp = 38;
+constexpr int kBeamChange = 2, kBeamLow = -1;
+
+// Flag 2's Last Resort (battle-moves.md, Last Resort): -1 resisted, +1 when it would work.
+constexpr int kResortChange = 1;
+
+// Flag 2's Role Play (battle-moves.md, Role Play): the abilities it seeks, the draw's odds and the changes.
+constexpr std::array kRolePlaySought{
+	Ability::SpeedBoost, Ability::BattleArmor, Ability::SandVeil, Ability::Static, Ability::FlashFire,
+	Ability::WonderGuard, Ability::EffectSpore, Ability::SwiftSwim, Ability::HugePower, Ability::RainDish,
+	Ability::CuteCharm, Ability::ShedSkin, Ability::MarvelScale, Ability::PurePower, Ability::Chlorophyll,
+	Ability::ShieldDust, Ability::Adaptability, Ability::MagicGuard, Ability::MoldBreaker, Ability::SuperLuck,
+	Ability::Unaware, Ability::TintedLens, Ability::Filter, Ability::SolidRock, Ability::Reckless};
+constexpr std::uint32_t kRolePlayOdds = 50;
+constexpr int kRolePlayWorth = 2, kRolePlayNone = -1;
+
+// The chance steps' thresholds (battle.md, Flag 2; Flag 3; Flag 5; Flag 7; Flag 10): a step passes when the draw's low
+// byte is at least it.
+// Flag 2's Stealth Rock draws: the first, and the second with Roar or Whirlwind known (battle-moves.md,
+// Stealth Rock).
+constexpr std::uint8_t kRockOdds = 128, kRoarOdds = 64;
+
+// Flag 2's Roar and Whirlwind (battle-moves.md, Roar and Whirlwind): at a target in for more than 3 turns, a
+// draw at 64 and one at 128, each for +2; else at a target's stage above +2 or rocks on its side, one at 128
+// for +2; else -3.
+constexpr std::uint32_t kRoarSettledTurns = 3;
+constexpr int kRoarFavour = 2, kRoarDisfavour = -3;
+constexpr std::uint8_t kRoarRaisedStage = kNeutralStage + 2;
+constexpr std::array kRoarStages{Attack, Defence, SpAttack, SpDefence, Evasion};
+constexpr std::array kPsychExpertStages{Attack, Defence, SpAttack, SpDefence};
+
+// Flag 1: a knock-out gains, a weaker move loses (battle.md, Flag 1).
+Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
+	if (!aiDamaging(m)) {
+		if (moveScore(m, c.target, c.data) == kFourTimesScore) {
+			return fail("battle: trainer AI flag 1 with a status move of a four-times effective type is not measured");
+		}
+		return {};
+	}
+	if (m.effect == Effect::Selfdestruct) {
+		return fail("battle: trainer AI flag 1 with Self-Destruct is not measured");
+	}
+	if (c.estimated[s] >= c.target.hp) {
+		c.score[s] += m.effect == Effect::PriorityDamage ? score::kQuickKnockOut : score::kKnockOut;
+	} else if (c.estimated[s] != 0 && c.estimated[s] < c.best) {
+		// -1 for a weaker move, not for one estimated at 0 (battle-moves.md, Magnitude).
+		c.score[s] += score::kWeaker;
+	} else if (moveScore(m, c.target, c.data) == kFourTimesScore) {
+		return fail("battle: trainer AI flag 1 with a four-times effective move short of a knock-out is not measured");
+	}
+	return {};
+}
+
+// Flag 2's Wring Out (battle-moves.md, Wring Out): -1 at a target it does not hurt fully, or below half HP;
+// at full HP +1 with the target faster, else +2, then a draw for +1; above 85% a draw for +1. Equal speeds
+// at full HP are refused: the game's turn-order test draws on a tie.
+Result<void> scoreWringOut(Scoring &c, std::size_t s, const Move &m) {
+	const std::uint32_t theirs = hpPercent(c.target);
+	if (moveScore(m, c.target, c.data) <= kHalfScore || theirs < kWringLow) {
+		c.score[s] -= kWringChange;
+	} else if (c.target.hp == c.target.maxHp) {
+		const auto targetSpeed = aiSpeed(c.target, c.winds[1]), selfSpeed = aiSpeed(c.self, c.winds[0]);
+		if (targetSpeed == selfSpeed) {
+			return fail("battle: trainer AI flag 2 with Wring Out at equal speeds is not measured");
+		}
+		c.score[s] += targetSpeed > selfSpeed ? kWringChange : kWringFullSlower;
+		c.chance(s, kWringOdds, kWringChange);
+	} else if (theirs > kWringHigh) {
+		c.chance(s, kWringOdds, kWringChange);
+	}
+	return {};
+}
+
+// Flag 2's Memento (battle-moves.md, Memento): -1 at a target's evasion past +0, a draw for another -1 past
+// +3; then by the AI's own HP: at 80% or more, unless the target moves first (`guess`), a draw for -3; above
+// half, a draw for -1; else a draw for +1, and at 30% or less another. Equal speeds are refused.
+Result<void> scoreMemento(Scoring &c, std::size_t s) {
+	const std::uint32_t own = hpPercent(c.self);
+	const auto targetSpeed = aiSpeed(c.target, c.winds[1]), selfSpeed = aiSpeed(c.self, c.winds[0]);
+	if (own >= kMementoHealthy && targetSpeed == selfSpeed) {
+		return fail("battle: trainer AI flag 2 with Memento at equal speeds is not measured");
+	}
+	if (c.target.stages[Evasion] >= kMementoEvasive) {
+		c.score[s] += -kMementoChange;
+		if (c.target.stages[Evasion] >= kMementoVeryEvasive) {
+			c.chance(s, kHalfOdds, -kMementoChange);
+		}
+	}
+	if (own >= kMementoHealthy && targetSpeed < selfSpeed) {
+		c.chance(s, kFlag2Odds, kMementoHealthyFall);
+	} else if (own > kMementoHalf) {
+		c.chance(s, kFlag2Odds, -kMementoChange);
+	} else {
+		c.chance(s, kHalfOdds, kMementoChange);
+		if (own <= kMementoLow) {
+			c.chance(s, kFlag2Odds, kMementoChange);
+		}
+	}
+	return {};
+}
+
+// Flag 2's stat-drop blocks (battle.md, Flag 2), Bide's (battle-moves.md, Bide) and a resisted drain's
+// (battle.md, Absorb).
+Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
+	const Battler &self = c.self, &target = c.target;
+	const std::uint32_t own = hpPercent(self), theirs = hpPercent(target);
+	if (m.effect == Effect::Bide && own <= kBideHealthy) {
+		c.score[s] += kDisfavour;
+	}
+	if (m.effect == Effect::BrickBreak &&
+	    std::ranges::any_of(c.targetScreens, [](Screened up) { return up != Screened::None; })) {
+		c.score[s] += kScreenBreak;
+	}
+	if (m.effect == Effect::Drain && moveScore(m, target, c.data) <= kHalfScore) {
+		c.chance(s, kFlag2Odds, kResistedDrain);
+	}
+	// Psych Up (battle-moves.md, Psych Up): -2 with no target stage past +2; else +1 with one of its own below
+	// +1 and +2 with its evasion below +1; else a draw for -2.
+	if (m.effect == Effect::PsychUp) {
+		const auto high = [&](Stage k) { return target.stages[k] > kPsychHighStage; };
+		const auto low = [&](Stage k) { return self.stages[k] <= kNeutralStage; };
+		if (!std::ranges::any_of(kPsychExpertStages, high) && !high(Evasion)) {
+			c.score[s] += kDisfavour;
+		} else if (std::ranges::any_of(kPsychExpertStages, low)) {
+			c.score[s] += kPsychOwnLow;
+		} else if (low(Evasion)) {
+			c.score[s] += kPsychOwnEvasionLow;
+		} else {
+			c.chance(s, kFlag2Odds, kDisfavour);
+		}
+	}
+	// Fling with nothing to throw (battle-moves.md, Fling): -1 at a target it does not hurt fully, else -2.
+	// Recycle (battle-moves.md, Recycle): a draw for +1 with one of three items used up, else -2.
+	if (m.effect == Effect::Recycle) {
+		if (std::ranges::contains(kRecycleWorth, c.usedItem)) {
+			c.chance(s, kFlag2Odds, kRecycleFavour);
+		} else {
+			c.score[s] += kDisfavour;
+		}
+	}
+	// Leaf Storm (battle-moves.md, Leaf Storm): -1 at a target it does not hurt fully; else -1 unless its own
+	// HP is above 80% with the target moving first, or above 60% with it not. No draw.
+	if (m.effect == Effect::SpAttackFall) {
+		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] += kFallChange;
+		} else if (targetSpeed == selfSpeed) {
+			return fail("battle: trainer AI flag 2 with Leaf Storm at equal speeds is not measured");
+		} else if (own <= (targetSpeed > selfSpeed ? kFallHealthyFirst : kFallHealthy)) {
+			c.score[s] += kFallChange;
+		}
+	}
+	// SolarBeam (battle-moves.md, SolarBeam), first match: -2 at a target it does not hurt fully; +2 in sun;
+	// +2 holding a Power Herb; -2 at a target seen using Protect (refused: the record of seen moves is not
+	// kept); -1 at 38% of its own HP or less. No draw.
+	if (m.effect == Effect::SolarBeam) {
+		const bool guarding = std::ranges::any_of(target.moves, [&](std::uint16_t id) {
+			return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == raw(Effect::Protect);
+		});
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] -= kBeamChange;
+		} else if (c.weather == Weather::Sun || self.item == kPowerHerb) {
+			c.score[s] += kBeamChange;
+		} else if (guarding) {
+			return fail("battle: trainer AI flag 2 with SolarBeam at a target that knows Protect is not "
+			            "measured");
+		} else if (own <= kBeamLowHp) {
+			c.score[s] += kBeamLow;
+		}
+	}
+	// Last Resort (battle-moves.md, Last Resort): -1 at a target it does not hurt fully, else +1 when it
+	// would work. No draw.
+	if (m.effect == Effect::LastResort) {
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] -= kResortChange;
+		} else if (lastResortReady(self, c.usedMoves)) {
+			c.score[s] += kResortChange;
+		}
+	}
+	// Role Play (battle-moves.md, Role Play): -1 when the AI already has a sought ability; else a 50% draw
+	// for +2 at a target with one, -1 at one without. The AI reads the target's species' ability, or the one
+	// it has seen: a species with two, or a battler whose ability is not its species' own, is refused.
+	if (m.effect == Effect::RolePlay) {
+		const auto sought = [](std::uint8_t a) {
+			return std::ranges::contains(kRolePlaySought, static_cast<Ability>(a));
+		};
+		if (sought(self.ability)) {
+			c.score[s] += kRolePlayNone;
+		} else if (target.species >= c.data.species.size()) {
+			return fail(std::format("battle: no species {}", target.species));
+		} else if (const auto &kinds = c.data.species[target.species].abilities;
+		           (kinds[1] != 0 && kinds[1] != kinds[0]) || kinds[0] != target.ability) {
+			return fail("battle: trainer AI flag 2 with Role Play at a species of two abilities, or at one "
+			            "whose ability has changed, is not measured");
+		} else if (sought(target.ability)) {
+			c.chance(s, kRolePlayOdds, kRolePlayWorth);
+		} else {
+			c.score[s] += kRolePlayNone;
+		}
+	}
+	if (m.effect == Effect::WringOut) {
+		if (auto r = scoreWringOut(c, s, m); !r) {
+			return r;
+		}
+	}
+	if (m.effect == Effect::Memento) {
+		if (auto r = scoreMemento(c, s); !r) {
+			return r;
+		}
+	}
+	if (m.effect == Effect::Fling) {
+		c.score[s] += moveScore(m, target, c.data) <= kHalfScore ? kFlingResisted : kDisfavour;
+	}
+	if (m.effect == Effect::Brine) {
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] -= kBrineChange;
+		} else if (theirs <= kBrineLowHp) {
+			c.score[s] += kBrineChange;
+			c.chance(s, kHalfOdds, kBrineChange);
+		}
+	}
+	// The Sports: +1 at a target of the type they weaken, else -1, and -1 under half HP (battle-moves.md, Mud
+	// Sport; Water Sport).
+	constexpr std::array<std::pair<Effect, Type>, 2> kSportTargets{{{Effect::MudSport, Type::Electric},
+	                                                                 {Effect::WaterSport, Type::Fire}}};
+	for (const auto &[sport, weakened] : kSportTargets) {
+		if (m.effect == sport) {
+			const bool hit = std::ranges::contains(target.types, raw(weakened));
+			c.score[s] += own >= kSportHealthy && hit ? kSportChange : -kSportChange;
+		}
+	}
+	if (m.effect == Effect::Roar) {
+		const bool raised =
+			std::ranges::any_of(kRoarStages, [&](Stage k) { return target.stages[k] > kRoarRaisedStage; });
+		if (c.targetTurnsIn > kRoarSettledTurns) {
+			c.chance(s, kRoarOdds, kRoarFavour);
+			c.chance(s, kRockOdds, kRoarFavour);
+		} else if (raised || c.targetRocks) {
+			c.chance(s, kRockOdds, kRoarFavour);
+		} else {
+			c.score[s] += kRoarDisfavour;
+		}
+	}
+	// Stealth Rock and Toxic Spikes: a draw for +1, and on a pass a second for +1 when the AI knows Roar or
+	// Whirlwind (battle-moves.md, Stealth Rock; Toxic Spikes).
+	if ((m.effect == Effect::StealthRock || m.effect == Effect::ToxicSpikes) && c.chance(s, kRockOdds, 1) &&
+	    std::ranges::any_of(self.moves,
+	                        [](std::uint16_t k) { return k == MoveId::Roar || k == MoveId::Whirlwind; })) {
+		c.chance(s, kRoarOdds, 1);
+	}
+	// The weather moves: -1 at low HP, else +1 with another weather up, and Hail's +2 more when the AI knows
+	// Blizzard (battle-moves.md, Sunny Day; Rain Dance and Hail).
+	if (const Weather w = weatherSetBy(m.effect); w != Weather::None && m.effect != Effect::Sandstorm) {
+		const bool other = c.weather != Weather::None && c.weather != w;
+		const bool blizzard = w == Weather::Hail && std::ranges::contains(self.moves, raw(MoveId::Blizzard));
+		c.score[s] += own < kWeatherHealthy ? -kWeatherChange
+		              : other                ? kWeatherChange + (blizzard ? score::kBlizzardKnown : 0)
+		                                     : 0;
+	}
+	const auto change = statChange(m);
+	if (!change || change->self) {
+		return {};
+	}
+	const int hurtTarget = theirs <= kHpHurt ? kDisfavour : 0;
+	switch (change->stage) {
+	case Attack:
+		if (target.stages[Attack] != kNeutralStage) {
+			c.score[s] -= own > kHpHealthy ? 1 : kFavour;
+			if (target.stages[Attack] <= kLowStage) {
+				c.chance(s, kFlag2Odds, kDisfavour);
+			}
+		}
+		c.score[s] += hurtTarget;
+		break;
+	case Defence:
+	case SpDefence:
+	case Evasion:
+		if (own < kHpHurt || target.stages[change->stage] <= kLowStage) {
+			c.chance(s, kFlag2Odds, kDisfavour);
+		}
+		c.score[s] += hurtTarget;
+		break;
+	case Speed:
+		if (aiSpeed(c.target, c.winds[1]) > aiSpeed(c.self, c.winds[0])) {
+			c.chance(s, kSpeedOdds, kFavour);
+		} else {
+			c.score[s] += kSlowerDrop;
+		}
+		break;
+	case Accuracy:
+		if (own < kHpHurt || theirs <= kHpHurt) {
+			c.chance(s, kAccuracyOdds, -1);
+		}
+		if (self.stages[Accuracy] <= kLowAccuracy) {
+			c.chance(s, kOwnAccuracyOdds, kDisfavour);
+		}
+		if (own <= kHpHurt && target.stages[Accuracy] != kNeutralStage) {
+			if (own < kHpLow || theirs < kHpLow) {
+				c.score[s] += kDisfavour;
+			} else {
+				c.chance(s, kAccuracyHurtOdds, kDisfavour);
+			}
+		}
+		break;
+	default: break;
+	}
+	return {};
+}
+
+// Flag 3: on the first turn only, the set-up effects of its list (battle.md, Flag 3).
+Result<void> scoreSetup(Scoring &c, std::size_t s, const Move &m) {
+	if (c.turn == 0 && (statChange(m) || m.effect == Effect::Confuse || m.effect == Effect::Paralyse)) {
+		c.chance(s, kSetupOdds, kFavour);
+	}
+	return {};
+}
+
+// Flag 5: status moves (battle.md, Flag 5).
+Result<void> scoreStatus(Scoring &c, std::size_t s, const Move &m) {
+	if (!aiDamaging(m)) {
+		c.chance(s, kStatusOdds, kFavour);
+	}
+	return {};
+}
+
+}  // namespace pt::sim::battle
