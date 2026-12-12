@@ -377,7 +377,7 @@ target_link_libraries(pt_game_audio PUBLIC pt_play_core pt_audio)
 add_executable(game_audio_test tests/game_audio_test.cpp)
 target_link_libraries(game_audio_test PRIVATE pt_game_audio)
 add_test(NAME game_audio COMMAND game_audio_test)
-add_executable(pt_menu src/apps/pt_menu.cpp)
+add_executable(pt_menu src/apps/pt_menu.cpp src/apps/pt_menu_scenes.cpp)
 target_link_libraries(pt_menu PRIVATE pt_field_menu pt_pocket_screen pt_shop_screen pt_records_screen pt_swirl_screen)
 add_executable(field_menu_test tests/field_menu_test.cpp tests/field_menu_items_test.cpp tests/field_menu_play_test.cpp
 	tests/field_menu_screens_test.cpp)

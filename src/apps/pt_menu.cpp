@@ -86,6 +86,7 @@
 #include "apps/shop_screen.h"
 #include "apps/pocket_screen.h"
 #include "apps/menu_draw.h"
+#include "apps/pt_menu_scenes.h"
 #include "apps/pocket_screen_menu.h"
 #include "script/state_requests.h"
 
@@ -93,24 +94,9 @@ using namespace pt;
 
 namespace {
 
-int fail(const std::string &message) {
-	std::fprintf(stderr, "pt_menu: %s\n", message.c_str());
-	return 1;
-}
-
-// The species' names (text.md).
-constexpr std::uint16_t kSpeciesNames = 412;
-
-// As a PPM, magenta where clear.
-int writePicture(const render::Picture &drawn, const std::string &path) {
-	std::ofstream out(path, std::ios::binary);
-	out << "P6\n" << drawn.extent.width << " " << drawn.extent.height << "\n255\n";
-	for (std::size_t k = 0; k < drawn.rgba.size(); k += 4) {
-		const char magenta[3] = {'\xff', 0, '\xff'};
-		out.write(drawn.rgba[k + 3] == 0 ? magenta : reinterpret_cast<const char *>(&drawn.rgba[k]), 3);
-	}
-	return out ? 0 : fail("cannot write " + path);
-}
+using menu_tool::fail;
+using menu_tool::kSpeciesNames;
+using menu_tool::writePicture;
 
 // GIVE's picture (--give): the stage's message printed whole, its first letter shown, for the first member.
 int givePicture(const fs::Tree &tree, const apps::PartyArt &art, std::vector<std::optional<apps::PartyMemberShown>> members,
@@ -493,131 +479,16 @@ int main(int argc, char **argv) {
 	auto bank = font && bankFile ? formats::readBank(*bankFile, font->glyphs.size())
 								 : std::unexpected(font ? bankFile.error() : font.error());
 	if (hatchAt) {
-		const auto species = static_cast<std::uint16_t>((*hatchAt)[0]);
-		auto art = apps::readHatchArt(*image, tree);
-		auto namesFile = banks ? banks->member(kSpeciesNames) : std::unexpected(banks.error());
-		auto names = namesFile && font ? formats::readBank(*namesFile, font->glyphs.size())
-									   : std::unexpected(rom::Error{"the species names, bank 412"});
-		auto hatchFile = banks ? banks->member(apps::kHatchBank) : std::unexpected(banks.error());
-		auto lines = hatchFile && font ? formats::readBank(*hatchFile, font->glyphs.size())
-									   : std::unexpected(rom::Error{"the hatch scene's bank"});
-		auto sprite = assets::pokemonSprite(tree, {species});
-		auto textArt = apps::readMessageArt(tree);
-		auto menuArt = apps::readMenuArt(tree);
-		if (!art || !names || !lines || !sprite || !textArt || !menuArt) {
-			const rom::Error &error = !art ? art.error() : !names ? names.error() : !lines ? lines.error()
-									 : !sprite ? sprite.error() : !textArt ? textArt.error() : menuArt.error();
-			return fail(error.message);
-		}
-		if (species >= names->size() || lines->size() < apps::kHatchEntries.size()) {
-			return fail("no species " + std::to_string(species) + ", or the hatch bank is short");
-		}
-		std::array<formats::Message, 4> entries;
-		for (std::size_t i = 0; i < entries.size(); ++i) {
-			entries[i] = (*lines)[apps::kHatchEntries[i]];
-		}
-		constexpr std::uint8_t kMidSpeed = 1;
-		apps::HatchScreen screen(entries, apps::characters((*names)[species]), sim::options::letterFrames(kMidSpeed));
-		constexpr std::uint32_t kPressFrom = 500, kPressEvery = 30, kPressFor = 2;
-		input::Actions before{};
-		for (std::uint32_t f = 1; f <= (*hatchAt)[1]; ++f) {
-			input::Actions keys{};
-			// The game's pictures show a press a frame after the harness holds the key.
-			if (f > kPressFrom && (f - 1 - kPressFrom) % kPressEvery < kPressFor) {
-				keys.set(static_cast<std::size_t>(input::Action::Cancel));
-			}
-			input::Actions pressed{};
-			if (input::has(keys, input::Action::Cancel) && !input::has(before, input::Action::Cancel)) {
-				pressed.set(static_cast<std::size_t>(input::Action::Cancel));
-			}
-			screen.step(pressed, keys);
-			before = keys;
-		}
-		const apps::HatchLook look{&*art, &*sprite, &*font, &*textArt, &*menuArt};
-		return writePicture(apps::hatchPicture(look, screen), picture);
+		return font ? menu_tool::hatchScene(*image, tree, *font, *hatchAt, picture) : fail(font.error().message);
 	}
 	if (creditsAt) {
-		auto art = font ? apps::readCreditsArt(tree, (*creditsAt)[1] == 1, font->glyphs.size())
-						: std::unexpected(font.error());
-		if (!art) {
-			return fail(art.error().message);
-		}
-		apps::CreditsScreen screen;
-		for (std::uint32_t f = 1; f <= (*creditsAt)[0]; ++f) {
-			screen.step({});
-		}
-		return writePicture(apps::creditsPicture(*art, *font, screen.shot()), picture);
+		return font ? menu_tool::creditsScene(tree, *font, *creditsAt, picture) : fail(font.error().message);
 	}
 	if (clearSaveAt) {
-		auto file = banks ? banks->member(apps::kClearSaveBank) : std::unexpected(banks.error());
-		auto lines = file && font ? formats::readBank(*file, font->glyphs.size())
-								  : std::unexpected(rom::Error{"the save's bank, 213"});
-		constexpr std::uint16_t kLetterA = 0x12B;
-		constexpr std::uint8_t kMidSpeed = 1;
-		auto art = lines ? apps::readClearSaveArt(tree, *lines, 0, true, std::vector<std::uint16_t>(7, kLetterA))
-						 : std::unexpected(lines.error());
-		if (!art) {
-			return fail(art.error().message);
-		}
-		apps::ClearSaveScreen screen(apps::lineBreaksOf(art->saving, 0, art->buffers),
-									 apps::lineBreaksOf(art->result, 0, art->buffers), sim::options::letterFrames(kMidSpeed));
-		for (std::uint32_t f = 0; f < *clearSaveAt; ++f) {
-			screen.step();
-		}
-		return writePicture(apps::clearSavePicture(*art, *font, screen.shot()), picture);
+		return font ? menu_tool::clearSaveScene(tree, *font, *clearSaveAt, picture) : fail(font.error().message);
 	}
 	if (fameAt) {
-		auto art = apps::readFameArt(tree);
-		auto namesFile = banks ? banks->member(kSpeciesNames) : std::unexpected(banks.error());
-		auto names = namesFile && font ? formats::readBank(*namesFile, font->glyphs.size())
-									   : std::unexpected(rom::Error{"the species names, bank 412"});
-		auto fameFile = banks ? banks->member(apps::kFameBank) : std::unexpected(banks.error());
-		auto lines = fameFile && font ? formats::readBank(*fameFile, font->glyphs.size())
-									  : std::unexpected(rom::Error{"the Hall of Fame's bank"});
-		auto placeFile = banks ? banks->member(apps::kPlaceBank) : std::unexpected(banks.error());
-		auto places = placeFile && font ? formats::readBank(*placeFile, font->glyphs.size())
-										: std::unexpected(rom::Error{"the place names, bank 433"});
-		auto trainer = apps::trainerFront(tree, 0);
-		if (!art || !names || !lines || !places || !trainer) {
-			return fail((!art ? art.error() : !names ? names.error() : !lines ? lines.error()
-						 : !places ? places.error() : trainer.error()).message);
-		}
-		if (lines->size() < apps::kFameEntries) {
-			return fail("the Hall of Fame's bank is short");
-		}
-		std::array<formats::Message, apps::kFameEntries> entries;
-		std::copy_n(lines->begin(), entries.size(), entries.begin());
-		constexpr std::uint16_t kLetterA = 0x12B;
-		constexpr std::uint8_t kMetAt = 5, kTwinleaf = 1;
-		const std::vector<std::uint16_t> playerName(7, kLetterA);
-		std::vector<apps::FameMember> members;
-		std::vector<assets::PokemonSprite> sprites;
-		for (const auto &[species, level] : {std::pair<std::uint16_t, std::uint8_t>{387, 5}, {390, 7}}) {
-			auto sprite = assets::pokemonSprite(tree, {species});
-			if (!sprite) {
-				return fail(sprite.error().message);
-			}
-			sprites.push_back(std::move(*sprite));
-			const auto speciesName = apps::characters((*names)[species]);
-			const auto twinleaf = apps::characters((*places)[kTwinleaf]);
-			members.push_back({species, speciesName, speciesName, level, 0, kMetAt, twinleaf});
-		}
-		constexpr apps::FameTrainer kHarnessTrainer{{}, 29045, 0, 2};
-		apps::FameTrainer player = kHarnessTrainer;
-		player.name = playerName;
-		apps::FameScreen screen(entries, members, playerName, player);
-		for (std::uint32_t f = 1; f <= (*fameAt)[0]; ++f) {
-			input::Actions pressed{};
-			if (f == (*fameAt)[1]) {
-				pressed.set(static_cast<std::size_t>(input::Action::Confirm));
-			}
-			screen.step(pressed);
-		}
-		apps::FameLook look{&*art, {}, &*trainer, &*font};
-		for (const assets::PokemonSprite &s : sprites) {
-			look.pokemon.push_back(&s.picture);
-		}
-		return writePicture(apps::famePicture(look, screen), picture);
+		return font ? menu_tool::fameScene(tree, *font, *fameAt, picture) : fail(font.error().message);
 	}
 	if (party) {
 		auto art = apps::readPartyArt(tree);
