@@ -295,7 +295,8 @@ foreach(module state damage party effects ai turn)
 	add_test(NAME battle_${module} COMMAND battle_${module}_test)
 endforeach()
 # A double battle against a trainer (docs/re/battle-doubles.md, Double battles).
-add_executable(battle_doubles_test tests/battle_doubles_test.cpp)
+add_executable(battle_doubles_test tests/battle_doubles_test.cpp tests/battle_doubles_moves1_test.cpp
+	tests/battle_doubles_moves2_test.cpp tests/battle_doubles_moves3_test.cpp tests/battle_doubles_record_test.cpp)
 target_link_libraries(battle_doubles_test PRIVATE pt_battle)
 add_test(NAME battle_doubles COMMAND battle_doubles_test)
 # The grass encounter rule over the field's generator (docs/re/encounters.md).

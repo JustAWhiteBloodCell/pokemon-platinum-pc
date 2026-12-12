@@ -1,0 +1,440 @@
+// With PT_ROM and PT_BATTLE_DOUBLES set (tools/harness/battle_doubles.py record writes the file), every
+// recorded turn of the game's cases with the moves the engine plays is played from the same state and seed
+// and must end the same; and the survey of the trainers' double battles.
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <format>
+#include <map>
+#include <optional>
+#include <set>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "record_format.h"
+#include "battle_doubles.h"
+#include "rom/rom.h"
+#include "rom_fixture.h"
+#include "sim/battle.h"
+
+using namespace pt;
+using namespace pt::sim::battle;
+using formats::move::Move;
+
+// The record battle_doubles.py writes: per case, the four battlers, then per turn the generator before it, the slots
+// and targets chosen, its draws and the four battlers after.
+struct Recorded {
+	struct After {
+		std::uint32_t rng = 0;
+		std::array<std::uint8_t, 4> slots{}, targets{};
+		std::array<Battler, 4> battlers{};
+	};
+	std::string name;
+	std::vector<std::uint32_t> money;  // the player's at the case's start and end, in records made since multi battles
+	std::array<Battler, 4> start{};
+	std::vector<After> turns;
+};
+
+bool readBattler(std::istringstream &in, Battler &b) {
+	unsigned v[40];
+	for (unsigned &x : v)
+		if (!(in >> x))
+			return false;
+	b.species = std::uint16_t(v[0]);
+	b.types = {std::uint8_t(v[1]), std::uint8_t(v[2])};
+	b.level = std::uint8_t(v[3]);
+	b.attack = std::uint16_t(v[4]);
+	b.defence = std::uint16_t(v[5]);
+	b.speed = std::uint16_t(v[6]);
+	b.spAttack = std::uint16_t(v[7]);
+	b.spDefence = std::uint16_t(v[8]);
+	b.hp = std::uint16_t(v[9]);
+	b.maxHp = std::uint16_t(v[10]);
+	for (std::size_t i = 0; i < 4; ++i) {
+		b.moves[i] = std::uint16_t(v[11 + i]);
+		b.pp[i] = std::uint8_t(v[15 + i]);
+	}
+	for (std::size_t i = 0; i < 8; ++i)
+		b.stages[i] = std::uint8_t(v[19 + i]);
+	b.ability = std::uint8_t(v[27]);
+	b.status = v[28];
+	b.condition = v[29];
+	b.personality = v[30];
+	b.ivs = v[31];
+	b.experience = v[32];
+	for (std::size_t i = 0; i < 6; ++i)
+		b.effort[i] = std::uint8_t(v[33 + i]);
+	b.trainerId = v[39];
+	if (unsigned effects = 0; in >> effects)  // the move-effect word, in records made since Imprison
+		b.moveEffects = effects;
+	// The counter word, in records made since Magnet Rise: its bits 10-12 hold a counter the engine does not play.
+	if (unsigned counters = 0; in >> counters)
+		b.counters = counters & (kRiseTurns | kMimicked);
+	if (unsigned item = 0; in >> item)  // the held item, in records made since the berries
+		b.item = std::uint16_t(item);
+	if (unsigned friendship = 0; in >> friendship)  // in records made since Frustration
+		b.friendship = std::uint8_t(friendship);
+	return true;
+}
+
+// The record's format (tools/harness/battle_doubles.py, FORMAT): a file of another kind or version is refused
+// rather than misread.
+constexpr std::string_view kFormat = "format battle_doubles 1";
+
+std::vector<Recorded> readRecord(const char *path) {
+	std::vector<Recorded> out;
+	std::ifstream file(path);
+	std::string line;
+	if (!pt::test::recordFormat(file, kFormat, path)) {
+		PT_CHECK(false);
+		return out;
+	}
+	while (std::getline(file, line)) {
+		std::istringstream in(line);
+		std::string word;
+		in >> word;
+		if (word == "case") {
+			out.emplace_back();
+			in >> out.back().name;
+		} else if (word == "money" && !out.empty()) {
+			std::uint32_t m = 0;
+			in >> m;
+			out.back().money.push_back(m);
+		} else if (word == "battler" && !out.empty()) {
+			unsigned i = 0;
+			in >> i;
+			PT_CHECK(i < 4 && readBattler(in, out.back().start[i & 3]));
+		} else if (word == "turn" && !out.empty()) {
+			Recorded::After a;
+			std::string label;
+			in >> std::hex >> a.rng >> std::dec >> label;
+			for (auto &x : a.slots) {
+				unsigned v = 0;
+				in >> v;
+				x = std::uint8_t(v);
+			}
+			in >> label;
+			for (auto &x : a.targets) {
+				unsigned v = 0;
+				in >> v;
+				x = std::uint8_t(v);
+			}
+			out.back().turns.push_back(a);
+		} else if (word == "end" && !out.empty() && !out.back().turns.empty()) {
+			unsigned i = 0;
+			in >> i;
+			PT_CHECK(i < 4 && readBattler(in, out.back().turns.back().battlers[i & 3]));
+		}
+	}
+	return out;
+}
+
+constexpr std::uint16_t kMultiPartner = 613;
+constexpr std::array<std::uint16_t, 2> kMultiFoes{414, 415};
+
+void gamesTurns() {
+	const char *rom = std::getenv("PT_ROM"), *path = std::getenv("PT_BATTLE_DOUBLES");
+	if (rom == nullptr || path == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	PT_CHECK(image.has_value());
+	if (!image)
+		return;
+	auto d = readData(*image);
+	PT_CHECK(d.has_value() && d->trainers.size() > kMultiPartner);
+	if (!d || d->trainers.size() <= kMultiPartner)
+		return;
+	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
+	            faints = 0, threes = 0, replacements = 0, unrecordedReplacements = 0,
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0, squeezes = 0, drops = 0, bides = 0, inflicted = 0, strikes = 0, slept = 0, frozen = 0;
+	for (const Recorded &r : readRecord(path)) {
+		if (r.name.starts_with("natural"))
+			continue;  // their moves have effects the engine does not play
+		// battle_doubles.py's multi battle: trainer 613 beside the player against 414 and 415, the player's second
+		// member in reserve unless the case put it down.
+		const bool multi = r.name.starts_with("multi");
+		// The cases recorded from STATE3, with a third member (battle_doubles.py, `three`).
+		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes") ||
+		                   r.name.starts_with("roar-three");
+		std::uint8_t reserves = three || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
+		// A roar-three case's third member, for Roar's pick: as it first comes in, found by its party's
+		// maximum HP where the battlers out have the case's (battle_doubles.py, BIG).
+		std::optional<Battler> third;
+		for (std::size_t k = 0; k < r.turns.size() && r.name.starts_with("roar-three") && !third; ++k) {
+			for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
+				if (!third && r.turns[k].battlers[b].maxHp != r.start[b].maxHp) {
+					third = r.turns[k].battlers[b];
+					third->hp = third->maxHp;
+				}
+			}
+		}
+		// What the record does not hold, from the engine's last turn: the holds, Bide's stores, Lucky Chant,
+		// the screens, the last moves used, Gravity, Safeguard, Protect's counters, Taunt's, Charge's,
+		// Encore's and Disable's turns, Lock-On, Future Sight, the compared speeds, the turn count, when each
+		// battler came in and the moves Mirror Move reads.
+		BattleState carried{.kind = Kind::Trainer, .count = 4};
+		for (std::size_t k = 0; k < r.turns.size(); ++k) {
+			const auto &want = r.turns[k];
+			BattleState s{.kind = Kind::Trainer, .count = 4};
+			s.trapper = carried.trapper;
+			s.stored = carried.stored;
+			s.struckBy = carried.struckBy;
+			s.chant = carried.chant;
+			s.screens = carried.screens;
+			s.used = carried.used;
+			s.gravity = carried.gravity;
+			s.safeguard = carried.safeguard;
+			s.protects = carried.protects;
+			s.taunted = carried.taunted;
+			s.charged = carried.charged;
+			s.encored = carried.encored;
+			s.encoreSlot = carried.encoreSlot;
+			s.encoreLeft = carried.encoreLeft;
+			s.aimedAt = carried.aimedAt;
+			s.rolls = carried.rolls;
+			s.battleLast = carried.battleLast;
+			s.mirrored = carried.mirrored;
+			s.stockpile = carried.stockpile;
+			s.piledDefence = carried.piledDefence;
+			s.piledSpDefence = carried.piledSpDefence;
+			s.disabled = carried.disabled;
+			s.disableLeft = carried.disableLeft;
+			s.furyCuts = carried.furyCuts;
+			s.tailwind = carried.tailwind;
+			s.weather = carried.weather;
+			s.weatherLeft = carried.weatherLeft;
+			s.rocks = carried.rocks;
+			s.locked = carried.locked;
+			s.lockedBy = carried.lockedBy;
+			s.foreseen = carried.foreseen;
+			s.foreseenBy = carried.foreseenBy;
+			s.foreseenMove = carried.foreseenMove;
+			s.foreseenDamage = carried.foreseenDamage;
+			s.foreseeing = carried.foreseeing;
+			s.compared = carried.compared;
+			s.turns = carried.turns;
+			s.arrived = carried.arrived;
+			s.battlers = k == 0 ? r.start : r.turns[k - 1].battlers;
+			if (k == 0)
+				noteSpeeds(s);  // the sorts as the battle opens; the cases do not change a speed
+			s.rng.state = want.rng;
+			s.aiFlags = d->trainers[multi ? kMultiFoes[0] : 368].aiFlags;
+			if (multi) {
+				s.multi = true;
+				s.partnerFlags = d->trainers[kMultiPartner].aiFlags;
+				s.secondFlags = d->trainers[kMultiFoes[1]].aiFlags;
+			}
+			s.playerId = r.start[0].trainerId;
+			s.playerReserves = reserves;
+			if (third && k == 0) {
+				s.playerBench[0] = *third;
+				s.playerBenchMember[0] = 2;
+				s.playerMember = 0;
+				s.partnerMember = 1;
+				s.playerParty = 3;
+			} else if (third) {
+				s.playerReserves = carried.playerReserves;
+				s.playerBench = carried.playerBench;
+				s.playerBenchMember = carried.playerBenchMember;
+				s.playerMember = carried.playerMember;
+				s.partnerMember = carried.partnerMember;
+				s.playerParty = carried.playerParty;
+			}
+			std::uint8_t down = 0;
+			for (std::uint8_t b = 0; b < 4; ++b)
+				down += s.battlers[b].hp == 0;
+			threes += down == 1;
+			const std::array<std::uint16_t, 4> was{s.battlers[0].hp, s.battlers[1].hp, s.battlers[2].hp, s.battlers[3].hp};
+			// A foe's target is not compared in Bide's turns or recharging, where the game's record keeps an
+			// old one (battle-moves.md, Bide; Recharge), nor for Metronome, Copycat or Assist, which pick
+			// their own and write it there (battle-moves.md, Metronome; Copycat; Assist).
+			const auto aimless = [&](std::uint8_t b) {
+				const std::uint16_t chosen = s.battlers[b].moves[want.slots[b] % 4];
+				const bool calls = chosen < d->moves.size() &&
+				                   std::ranges::contains(std::array{raw(Effect::Metronome), raw(Effect::Copycat),
+				                                                    raw(Effect::Assist)},
+				                                         d->moves[chosen].effect);
+				return (s.battlers[b].condition & (kBideTurns | kRecharging)) != 0 || calls;
+			};
+			const std::array<bool, 4> locked{false, aimless(1), false, aimless(3)};
+			auto t = step(s, {.player = {Choice{want.slots[0], want.targets[0]},
+			                             multi ? Choice{} : Choice{want.slots[2], want.targets[2]}}},
+			              *d);
+			carried = s;
+			++played;
+			if (!t) {
+				++refused;
+				std::printf("battle_doubles_test: %s turn %zu refused: %s\n", r.name.c_str(), k + 1,
+				            t.error().message.c_str());
+				continue;
+			}
+			bool ok = true;
+			std::string why;
+			// A player battler down after the turn and standing in the record was replaced; the member is the record's.
+			// The harness records no multi battle turn after a replacement (open item O106): the member is not in the record.
+			const bool unrecorded = s.replacing != 4 && k + 1 == r.turns.size() && want.battlers[s.replacing].hp == 0;
+			unrecordedReplacements += unrecorded;
+			if (s.replacing != 4 && !unrecorded) {
+				++replacements;
+				reserves = 0;
+				// The harness's third member comes in at full HP (battle_doubles.py): before Stealth Rock, it
+				// had all.
+				Battler member = want.battlers[s.replacing];
+				if (s.rocks[s.replacing % kSides]) {
+					member.hp = member.maxHp;
+				}
+				if (auto in = replace(s, s.replacing, member, *d); !in) {
+					ok = false;
+					why += " replacement refused: " + in.error().message + ";";
+				}
+			}
+			for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {
+				if (was[e] > 0) {
+					++choices;
+					if (t->enemy[e / 2].slot != want.slots[e] || (!locked[e] && t->enemy[e / 2].target != want.targets[e])) {
+						ok = false;
+						why += std::format(" enemy {} chose {}>{} for {}>{};", e, t->enemy[e / 2].slot,
+						                   t->enemy[e / 2].target, want.slots[e], want.targets[e]);
+					}
+				}
+			}
+			if (multi && s.over && !(s.battlers[0].hp == 0) && r.money.size() == 2) {
+				// A win pays both foes' prizes (battle-doubles.md, Multi battles).
+				auto one = prize(kMultiFoes[0], *d), two = prize(kMultiFoes[1], *d);
+				if (!one || !two || r.money[1] - r.money[0] != *one + *two) {
+					ok = false;
+					why += std::format(" prize {} for {};", one && two ? *one + *two : 0, r.money[1] - r.money[0]);
+				}
+			}
+			if (multi && was[2] > 0) {
+				++choices;
+				if (!t->partner || t->partner->slot != want.slots[2] || t->partner->target != want.targets[2]) {
+					ok = false;
+					why += std::format(" partner chose {}>{} for {}>{};", t->partner ? t->partner->slot : 9,
+					                   t->partner ? t->partner->target : 9, want.slots[2], want.targets[2]);
+				}
+			}
+			// After the battle the record's battlers are memory the game has freed: only that it ended is compared.
+			if (s.over && k + 1 < r.turns.size()) {
+				ok = false;
+				why += " over before the record's last turn;";
+			}
+			for (std::uint8_t b = 0; b < 4 && !s.over; ++b) {
+				const Battler &got = s.battlers[b], &end = want.battlers[b];
+				if (!(got == end)) {
+					ok = false;
+					why += std::format(" battler {}:{};", b, fields(got, end));
+				}
+			}
+			for (std::uint8_t b = 0; b < 4; ++b)
+				faints += was[b] > 0 && s.battlers[b].hp == 0;
+			for (const auto &g : t->gains)
+				levels += g.gain.levels;
+			if (!s.over && k + 1 < r.turns.size() && s.rng.state != r.turns[k + 1].rng) {
+				ok = false;
+				why += std::format(" generator {:08x} for {:08x};", s.rng.state, r.turns[k + 1].rng);
+			}
+			for (const Action &a : t->actions) {
+				retargets += a.move == 33 && a.target != want.targets[a.battler];
+				spread += a.move != 33;
+				misses += !a.hit;
+				criticals += a.critical;
+				paralyses += a.paralysedTarget;
+				confused += a.confusedTarget;
+				drains += a.drained > 0;
+				statuses += a.statusTarget;
+				drops += a.lowered;
+				bides += a.move == 117 && a.damage > 0;
+				inflicted += a.inflicted;
+				strikes += a.strikes;
+			}
+			for (std::uint16_t lost : t->residual)
+				residuals += lost > 0;
+			for (std::uint16_t lost : t->squeezed)
+				squeezes += lost > 0;
+			for (bool f : t->fullyParalysed)
+				fullyParalysed += f;
+			for (bool h : t->hurtItself)
+				hurt += h;
+			for (bool f : t->flinched)
+				flinches += f;
+			for (bool z : t->slept)
+				slept += z;
+			for (bool z : t->frozen)
+				frozen += z;
+			same += ok;
+			if (!ok)
+				std::printf("battle_doubles_test: %s turn %zu differs:%s\n", r.name.c_str(), k + 1, why.c_str());
+		}
+	}
+	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
+	            "%zu enemy choices, %zu "
+	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
+	            "%zu replacements (%zu not recorded), %zu kParalysed, %zu fully kParalysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu kBurned or kPoisoned, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, kParalysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep, %zu turns frozen\n",
+	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
+	            replacements, unrecordedReplacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides, inflicted, strikes, slept, frozen);
+	PT_CHECK(played > 0 && same == played);
+}
+
+// With PT_ROM: what each trainer of battle kind 2 uses that a double battle does not play (battle-doubles.md,
+// Double battles: the ROM's trainers).
+void trainersSurvey() {
+	const char *rom = std::getenv("PT_ROM");
+	if (rom == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	auto d = image ? readData(*image) : Result<Data>(std::unexpected(Error{"no ROM"}));
+	PT_CHECK(d.has_value());
+	if (!d)
+		return;
+	std::map<std::string, int> blockers;
+	int doubles = 0, playable = 0;
+	for (std::uint16_t t = 1; t < d->trainers.size(); ++t) {
+		if (d->trainers[t].battleKind != 2)
+			continue;
+		++doubles;
+		auto party = trainerParty(t, *d);
+		std::set<std::string> why;
+		if (!party) {
+			why.insert(party.error().message);
+		} else {
+			if (party->size() != 2)
+				why.insert("not two Pokémon");
+			for (const Battler &b : *party) {
+				for (std::uint16_t m : b.moves) {
+					if (m == 0)
+						continue;
+					if (auto ok = played(m, *d); !ok)
+						why.insert(std::format("effect {}", d->moves[m].effect));
+				}
+				if (b.item != 0)
+					why.insert("a held item");
+			}
+			if (why.empty()) {  // the AI's first choices, against two plain stand-ins
+				BattleState st{.kind = Kind::Trainer, .count = 4};
+				st.battlers = {fighter(9), (*party)[0], fighter(9), (*party)[1]};
+				st.aiFlags = d->trainers[t].aiFlags;
+				noteSpeeds(st);  // the sorts as the battle opens
+				for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {
+					if (auto c = chooseEnemy(st, e, *d); !c)
+						why.insert(c.error().message);
+				}
+			}
+		}
+		for (const std::string &w : why)
+			++blockers[w];
+		playable += why.empty();
+		std::string list;
+		for (const std::string &w : why)
+			list += " " + w + ";";
+		std::printf("battle_doubles_test: trainer %u flags %#x:%s\n", t, d->trainers[t].aiFlags,
+		            why.empty() ? " plays" : list.c_str());
+	}
+	std::printf("battle_doubles_test: %d trainers of battle kind 2, %d with only what is played\n", doubles, playable);
+	for (const auto &[w, n] : blockers)
+		std::printf("battle_doubles_test:   %3d %s\n", n, w.c_str());
+}

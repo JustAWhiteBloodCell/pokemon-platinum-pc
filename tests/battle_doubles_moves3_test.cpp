@@ -1,0 +1,462 @@
+// Double battle moves, third part: Endure to Earthquake (docs/re/battle-doubles.md; battle-moves.md).
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <format>
+#include <map>
+#include <optional>
+#include <set>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "record_format.h"
+#include "battle_doubles.h"
+#include "rom/rom.h"
+#include "rom_fixture.h"
+#include "sim/battle.h"
+
+using namespace pt;
+using namespace pt::sim::battle;
+using formats::move::Move;
+
+// Endure (battle-moves.md, Endure): taken first, it leaves the user 1 HP through a hit that would knock it
+// out.
+void endure() {
+	Data d = data();
+	constexpr std::uint16_t kEndureMove = 80;  // not the ROM's number
+	d.moves[kEndureMove] = mv(raw(Effect::Endure), raw(MoveKind::Status), 0, raw(Target::User), 3);
+	BattleState s = four(20, 10, 19, 9, 0xE7D0);
+	s.battlers[0].moves = {kEndureMove, 0, 0, 0};
+	s.battlers[0].pp = {10, 0, 0, 0};
+	s.battlers[0].hp = 1;
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.battlers[1].moves = s.battlers[3].moves = {33, 0, 0, 0};
+	PT_CHECK(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+	PT_CHECK(s.battlers[0].hp == 1);
+}
+
+// Leech Seed (battle-moves.md, Leech Seed): the mark and the seeder's battler on the target, an eighth of its
+// maximum HP to the seeder at the turn's end, and a failure at a Grass target.
+void leechSeed() {
+	Data d = data();
+	constexpr std::uint16_t kSeedMove = 79;  // not the ROM's number
+	d.moves[kSeedMove] = mv(raw(Effect::LeechSeed), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	const auto run = [&](std::uint8_t type) {
+		BattleState s = four(20, 10, 19, 9, 0x5EED);
+		s.battlers[2].moves = {kSeedMove, 0, 0, 0};
+		s.battlers[2].pp = {10, 0, 0, 0};
+		s.battlers[2].hp = 50;
+		s.battlers[0].moves = s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		s.battlers[1].types = {type, type};
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		return t ? s : BattleState{};
+	};
+	const BattleState seeded = run(raw(Type::Normal)), grass = run(raw(Type::Grass));
+	const Battler &foe = seeded.battlers[1];
+	PT_CHECK(seeded.count == 4 && foe.moveEffects == (kSeeded | 2));
+	PT_CHECK(foe.hp == foe.maxHp - foe.maxHp / kSeedShare && seeded.battlers[2].hp == 50 + foe.maxHp / kSeedShare);
+	PT_CHECK(grass.count == 4 && grass.battlers[1].moveEffects == 0);
+}
+
+// Copycat (battle-moves.md, Copycat): it fails before any move is used, and later plays the last one used, by
+// any battler.
+void copycat() {
+	Data d = data();
+	constexpr std::uint16_t kCopycatMove = 78;  // not the ROM's number
+	d.moves[kCopycatMove] = mv(raw(Effect::Copycat), raw(MoveKind::Status), 0, raw(Target::Varies));
+	d.moves[kCopycatMove].accuracy = 0;
+	BattleState s = four(1, 10, 19, 9, 0xC0CA);  // the slowest: the Growls come first
+	s.battlers[0].moves = {kCopycatMove, 0, 0, 0};
+	s.battlers[0].pp = {20, 0, 0, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+	auto first = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(first.has_value());
+	const bool copied = first && std::ranges::any_of(first->actions, [](const Action &a) {
+		return a.battler == 0 && a.move == 45;
+	});
+	PT_CHECK(copied && s.battleLast != 0);
+	BattleState fresh = s;  // the fastest, before any move this battle: it fails
+	fresh.battleLast = 0;
+	fresh.battlers[0].speed = 60;
+	auto failed = step(fresh, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(failed && !failed->actions.empty() && failed->actions.front().battler == 0 &&
+	         !failed->actions.front().hit);
+}
+
+// Assist (battle-moves.md, Assist): one draw picks a move of the partner's, which plays as if chosen; with
+// none to pick it fails with no draw; a side with a member in reserve is refused.
+void assist() {
+	Data d = data();
+	constexpr std::uint16_t kAssistMove = 75;  // not the ROM's number
+	d.moves[kAssistMove] = mv(raw(Effect::Assist), raw(MoveKind::Status), 0, raw(Target::Varies));
+	d.moves[kAssistMove].accuracy = 0;
+	d.uncallable = {kAssistMove};
+	BattleState s = four(60, 10, 19, 9, 0xA551);  // the fastest: Assist comes first
+	s.battlers[0].moves = {kAssistMove, 0, 0, 0};
+	s.battlers[0].pp = {20, 0, 0, 0};
+	s.battlers[2].moves = {45, kAssistMove, 0, 0};
+	s.battlers[2].pp = {40, 20, 0, 0};
+	s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+	BattleState barred = s;
+	auto called = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(called && !called->actions.empty() && called->actions.front().battler == 0 &&
+	         called->actions.front().move == 45);
+	barred.battlers[2].moves = {kAssistMove, 0, 0, 0};
+	barred.battlers[2].pp = {20, 0, 0, 0};
+	BattleState reserve = barred;
+	auto failed = step(barred, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(failed && !failed->actions.empty() && failed->actions.front().battler == 0 &&
+	         !failed->actions.front().hit);
+	reserve.playerReserves = 1;
+	PT_CHECK(!step(reserve, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+}
+
+// Mirror Move (battle-moves.md, Mirror Move): with no move aimed at the user it fails; after a foe's move
+// with the mirror flag, aimed at it, it plays that move; one without the flag leaves it as it was.
+void mirrorMove() {
+	Data d = data();
+	constexpr std::uint16_t kMirrorMove = 74, kPlainMove = 73;  // not the ROM's numbers
+	constexpr std::uint8_t kMirrorFlag = 0x10;
+	d.moves[kMirrorMove] = mv(raw(Effect::MirrorMove), raw(MoveKind::Status), 0, raw(Target::Varies));
+	d.moves[kMirrorMove].accuracy = 0;
+	d.moves[kPlainMove] = d.moves[45];
+	d.moves[45].flags |= kMirrorFlag;
+	d.moves[kPlainMove].flags = 0;
+	BattleState s = four(60, 10, 19, 9, 0x3171);  // the fastest: Mirror Move comes first
+	s.battlers[0].moves = {kMirrorMove, 0, 0, 0};
+	s.battlers[0].pp = {20, 0, 0, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.battlers[1].moves = {45, 0, 0, 0};
+	s.battlers[3].moves = {kPlainMove, 0, 0, 0};
+	auto first = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(first && !first->actions.empty() && first->actions.front().battler == 0 &&
+	         !first->actions.front().hit);
+	PT_CHECK(s.mirrored[0] == 45);
+	auto second = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(second && !second->actions.empty() && second->actions.front().battler == 0 &&
+	         second->actions.front().move == 45);
+	BattleState arrived = s;
+	arrived.arrived[0] = 1;
+	PT_CHECK(!step(arrived, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+}
+
+// Stockpile, Spit Up and Swallow (battle.md): three counts with their stages, a fourth fails; Swallow at a count of
+// 2 heals half the maximum HP and takes the count and its stages away.
+void stockpile() {
+	Data d = data();
+	constexpr std::uint16_t kPileMove = 77, kSwallowMove = 76;  // not the ROM's numbers
+	d.moves[kPileMove] = mv(raw(Effect::Stockpile), raw(MoveKind::Status), 0, raw(Target::User));
+	d.moves[kSwallowMove] = mv(raw(Effect::Swallow), raw(MoveKind::Status), 0, raw(Target::User));
+	BattleState s = four(20, 10, 19, 9, 0x5701);
+	s.battlers[0].moves = {kPileMove, kSwallowMove, 0, 0};
+	s.battlers[0].pp = {20, 10, 0, 0};
+	s.battlers[0].hp = s.battlers[0].maxHp = 200;
+	s.battlers[2].moves = s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+	for (std::uint8_t use = 1; use <= kStockpileMost + 1; ++use) {
+		PT_CHECK(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+		const auto count = std::min<std::uint8_t>(use, kStockpileMost);
+		PT_CHECK(s.stockpile[0] == count && s.battlers[0].stages[Defence] == kNeutralStage + count &&
+		         s.battlers[0].stages[SpDefence] == kNeutralStage + count);
+	}
+	s.stockpile[0] = s.piledDefence[0] = s.piledSpDefence[0] = 2;
+	s.battlers[0].stages[Defence] = s.battlers[0].stages[SpDefence] = kNeutralStage + 2;
+	s.battlers[0].hp = 10;
+	PT_CHECK(step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d).has_value());
+	PT_CHECK(s.battlers[0].hp == 110 && s.stockpile[0] == 0 && s.battlers[0].stages[Defence] == kNeutralStage);
+}
+
+// Payback (battle-moves.md, Payback): double power at a target that has acted this turn, the plain power at
+// one still to act.
+void payback() {
+	Data d = data();
+	constexpr std::uint16_t kPaybackMove = 84, kFifty = 85, kHundred = 86;  // not the ROM's numbers
+	d.moves[kPaybackMove] = mv(raw(Effect::Payback), raw(MoveKind::Physical), 50, raw(Target::Chosen));
+	d.moves[kFifty] = mv(raw(Effect::PlainDamage), raw(MoveKind::Physical), 50, raw(Target::Chosen));
+	d.moves[kHundred] = mv(raw(Effect::PlainDamage), raw(MoveKind::Physical), 100, raw(Target::Chosen));
+	const auto damageAt = [&](std::uint16_t move, std::uint16_t speed) {
+		BattleState s = four(speed, 10, 19, 9, 0xBAC0);
+		s.battlers[0].moves = {move, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[2].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		if (!t) {
+			return std::uint16_t{0};
+		}
+		const auto a = std::ranges::find_if(t->actions, [](const Action &x) { return x.battler == 0; });
+		return a != t->actions.end() ? a->damage : std::uint16_t{0};
+	};
+	PT_CHECK(damageAt(kPaybackMove, 5) == damageAt(kHundred, 5));
+	PT_CHECK(damageAt(kPaybackMove, 30) == damageAt(kFifty, 30));
+}
+
+// Bug Bite and Knock Off with no item held (battle-moves.md, Bug Bite and Pluck; Knock Off): the plain hit of
+// their power.
+void itemless() {
+	Data d = data();
+	// Not the ROM's numbers.
+	constexpr std::uint16_t kBiteMove = 84, kKnockMove = 85, kSixty = 86, kTwenty = 87;
+	d.moves[kBiteMove] = mv(raw(Effect::BugBite), raw(MoveKind::Physical), 60, raw(Target::Chosen));
+	d.moves[kKnockMove] = mv(raw(Effect::KnockOff), raw(MoveKind::Physical), 20, raw(Target::Chosen));
+	d.moves[kSixty] = mv(raw(Effect::PlainDamage), raw(MoveKind::Physical), 60, raw(Target::Chosen));
+	d.moves[kTwenty] = mv(raw(Effect::PlainDamage), raw(MoveKind::Physical), 20, raw(Target::Chosen));
+	const auto played = [&](std::uint16_t move) {
+		BattleState s = four(30, 10, 19, 9, 0xB17E);
+		s.battlers[0].moves = {move, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[2].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		const bool ok = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value();
+		const auto low = static_cast<std::uint16_t>(s.rng.state);
+		return std::pair{ok, std::array{s.battlers[1].hp, s.battlers[3].hp, low}};
+	};
+	const auto [bit, bitten] = played(kBiteMove);
+	const auto [hit, plain] = played(kSixty);
+	PT_CHECK(bit && hit && bitten == plain);
+	const auto [knocked, knock] = played(kKnockMove);
+	const auto [struck, weak] = played(kTwenty);
+	PT_CHECK(knocked && struck && knock == weak);
+}
+
+// Tickle (battle-moves.md, Tickle): the target's Attack and Defense one stage down each; with both at -6 it
+// fails.
+void tickle() {
+	Data d = data();
+	constexpr std::uint16_t kTickleMove = 84;  // not the ROM's number
+	d.moves[kTickleMove] = mv(raw(Effect::Tickle), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	const auto run = [&](std::uint8_t start) {
+		BattleState s = four(20, 10, 19, 9, 0x71C1);
+		s.battlers[0].moves = {kTickleMove, 0, 0, 0};
+		s.battlers[2].moves = {61, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		s.battlers[1].stages[Attack] = s.battlers[1].stages[Defence] = start;
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		PT_CHECK(t.has_value());
+		return s.battlers[1].stages;
+	};
+	const auto lowered = run(kNeutralStage);
+	PT_CHECK(lowered[Attack] == kNeutralStage - 1 && lowered[Defence] == kNeutralStage - 1);
+	const auto limited = run(kMinStage);
+	PT_CHECK(limited[Attack] == kMinStage && limited[Defence] == kMinStage);
+}
+
+// Disable (battle-moves.md, Disable): the target's last move is barred for 3 to 6 turns, less the first
+// turn's end; a target with no last move makes it fail; the player cannot choose a disabled move.
+void disable() {
+	Data d = data();
+	constexpr std::uint16_t kDisableMove = 84;  // not the ROM's number
+	d.moves[kDisableMove] = mv(raw(Effect::Disable), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	const auto run = [&](std::uint16_t last) {
+		BattleState s = four(20, 10, 19, 9, 0xD15A);
+		s.battlers[0].moves = {kDisableMove, 0, 0, 0};
+		s.battlers[1].moves = {33, 45, 0, 0};
+		s.battlers[1].pp = {35, 35, 0, 0};
+		s.used[1] = last;
+		s.battlers[2].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		return t ? s : BattleState{};
+	};
+	const BattleState barred = run(45), fresh = run(0);
+	PT_CHECK(barred.count == 4 && barred.disabled[1] == 45);
+	PT_CHECK(barred.disableLeft[1] >= kDisableLeast - 1 && barred.disableLeft[1] <= kDisableMost - 1);
+	PT_CHECK(fresh.count == 4 && fresh.disabled[1] == 0);
+	BattleState s = four(20, 10, 19, 9, 0xD15B);
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.disabled[2] = 45;
+	s.disableLeft[2] = 2;
+	PT_CHECK(!step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+}
+
+// Worry Seed (battle-moves.md, Worry Seed): the target's ability becomes Insomnia; at Multitype it fails.
+void worrySeed() {
+	Data d = data();
+	constexpr std::uint16_t kSeedMove = 84;  // not the ROM's number
+	d.moves[kSeedMove] = mv(raw(Effect::WorrySeed), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	const auto run = [&](Ability ability) {
+		BattleState s = four(20, 10, 19, 9, 0x5EED);
+		s.battlers[0].moves = {kSeedMove, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[2].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		s.battlers[1].ability = raw(ability);
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		PT_CHECK(t.has_value());
+		return s.battlers[1].ability;
+	};
+	PT_CHECK(run(Ability::Overgrow) == raw(Ability::Insomnia));
+	PT_CHECK(run(Ability::Multitype) == raw(Ability::Multitype));
+}
+
+// Helping Hand (battle-moves.md, Helping Hand): it helps a partner still to act; at a partner that has had
+// its turn it fails.
+void helpingHand() {
+	Data d = data();
+	constexpr std::uint16_t kHelpMove = 84;  // not the ROM's number
+	d.moves[kHelpMove] = mv(raw(Effect::HelpingHand), raw(MoveKind::Status), 0, raw(Target::Ally), 5);
+	d.moves[kHelpMove].accuracy = 0;
+	constexpr std::uint16_t kFirstMove = 85;  // plain damage ahead of Helping Hand's priority
+	d.moves[kFirstMove] = mv(raw(Effect::PlainDamage), raw(MoveKind::Physical), 40, raw(Target::Chosen), 6);
+	const auto helped = [&](std::uint16_t partnerMove) {
+		BattleState s = four(20, 10, 19, 9, 0x4E1B);
+		s.battlers[0].moves = {kHelpMove, 0, 0, 0};
+		s.battlers[2].moves = {partnerMove, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		auto t = step(s, {.player = {Choice{0, 2}, Choice{0, 1}}}, d);
+		if (!t) {
+			return false;
+		}
+		const auto a = std::ranges::find_if(t->actions, [](const Action &x) { return x.battler == 0; });
+		return a != t->actions.end() && a->target == 2 && a->hit;
+	};
+	PT_CHECK(helped(33));
+	PT_CHECK(!helped(kFirstMove));
+}
+
+// Dragon Rage, Recover, Fury Cutter, Refresh and Acupressure (battle.md): 40 damage; half the maximum HP
+// back, failing at full HP; the count rising on hits; the status cleared, failing asleep; one stage +2,
+// failing with all at +6.
+void survey2() {
+	Data d = data();
+	// Not the ROM's numbers.
+	constexpr std::uint16_t kRage = 84, kRecover = 85, kCutter = 86, kRefresh = 87, kPress = 88;
+	d.moves[kRage] = mv(raw(Effect::DragonRage), raw(MoveKind::Special), 1, raw(Target::Chosen));
+	d.moves[kRecover] = mv(raw(Effect::Recover), raw(MoveKind::Status), 0, raw(Target::User));
+	d.moves[kRecover].accuracy = 0;
+	d.moves[kCutter] = mv(raw(Effect::FuryCutter), raw(MoveKind::Physical), 10, raw(Target::Chosen));
+	d.moves[kRefresh] = mv(raw(Effect::Refresh), raw(MoveKind::Status), 0, raw(Target::User));
+	d.moves[kRefresh].accuracy = 0;
+	d.moves[kPress] = mv(raw(Effect::Acupressure), raw(MoveKind::Status), 0, raw(Target::UserOrAlly));
+	d.moves[kPress].accuracy = 0;
+	const auto start = [&](std::uint16_t move) {
+		BattleState s = four(20, 10, 19, 9, 0x5A12);
+		s.battlers[0].moves = {move, 0, 0, 0};
+		s.battlers[2].moves = {61, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[3].moves = {33, 0, 0, 0};
+		for (Battler &b : s.battlers) {
+			b.hp = b.maxHp = 999;
+		}
+		return s;
+	};
+	const auto turn = [&](BattleState &s) { return step(s, {.player = {Choice{0, 1}, Choice{0, 2}}}, d); };
+	BattleState rage = start(kRage);
+	auto t = turn(rage);
+	PT_CHECK(t && (rage.battlers[1].hp == 999 - kDragonRageDamage || !t->actions.front().hit));
+	BattleState recover = start(kRecover);
+	recover.battlers[0].hp = 31;
+	auto healed = turn(recover);
+	int struck = 0;  // the foes' Tackles at battler 0, all after the heal: it moves first
+	for (const Action &a : healed ? healed->actions : std::vector<Action>{}) {
+		struck += a.target == 0 && a.battler != 0 ? a.damage : 0;
+	}
+	PT_CHECK(healed && recover.battlers[0].hp + struck == 31 + 999 / 2);
+	BattleState cutter = start(kCutter);
+	for (int k = 0, want = 0; k < 6; ++k) {
+		auto c = turn(cutter);
+		const bool hit = c && c->actions.front().battler == 0 && c->actions.front().hit;
+		want = hit ? std::min(want + 1, int{kFuryMost}) : 0;
+		PT_CHECK(c && cutter.furyCuts[0] == want);
+	}
+	BattleState burned = start(kRefresh);
+	burned.battlers[0].status = kBurned;
+	PT_CHECK(turn(burned) && burned.battlers[0].status == 0);
+	BattleState asleep = start(kRefresh);
+	asleep.battlers[0].status = 2;
+	auto slept = turn(asleep);
+	PT_CHECK(slept && asleep.battlers[0].status != 0);
+	BattleState press = start(kPress);
+	auto p = turn(press);
+	int raised = 0;
+	for (Stage st : {Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion}) {
+		raised += press.battlers[0].stages[st] - kNeutralStage;
+	}
+	PT_CHECK(p && raised == kAcupressureRise);
+	BattleState full = start(kPress);
+	full.battlers[0].stages.fill(kMaxStage);
+	auto f = turn(full);
+	PT_CHECK(f && !f->actions.front().hit);
+}
+
+// Frustration and Return (battle.md): the power from the friendship, and the record's power where it comes to 0.
+void friendship() {
+	Move frustration = mv(raw(Effect::Frustration), raw(MoveKind::Physical), 1, raw(Target::Chosen));
+	Move back = mv(raw(Effect::Return), raw(MoveKind::Physical), 1, raw(Target::Chosen));
+	Battler b = fighter(10);
+	b.friendship = 0;
+	PT_CHECK(friendPower(b, frustration) == 102 && friendPower(b, back) == 1);
+	b.friendship = 100;
+	PT_CHECK(friendPower(b, frustration) == 62 && friendPower(b, back) == 40);
+	b.friendship = 255;
+	PT_CHECK(friendPower(b, frustration) == 1 && friendPower(b, back) == 102);
+}
+
+// Toxic (battle-moves.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP
+// times it; at Synchronize the user gets plain poison.
+void toxic() {
+	Data d = data();
+	constexpr std::uint16_t kToxicMove = 91;  // not the ROM's number
+	d.moves[kToxicMove] = mv(raw(Effect::Toxic), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	BattleState s = four(20, 10, 19, 9, 0x70C1);
+	s.battlers[1].status = kBadlyPoisoned;
+	s.battlers[0].moves = {45, 0, 0, 0};  // Growl: no damage to the poisoned foe
+	s.battlers[2].moves = {45, 0, 0, 0};
+	const int share = s.battlers[1].maxHp / kToxicShare;
+	for (std::uint16_t turn = 1; turn <= 3; ++turn) {
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		PT_CHECK(t && t->residual[1] == share * turn && (s.battlers[1].status & kToxicCounter) >> kToxicShift == turn);
+	}
+	BattleState y = four(20, 10, 19, 9, 0x70C1);
+	y.battlers[0].moves = {kToxicMove, 0, 0, 0};
+	y.battlers[1].ability = raw(Ability::Synchronize);
+	auto t = step(y, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t && (y.battlers[1].status & kBadlyPoisoned) != 0 && y.battlers[0].status == kPoisoned);
+}
+
+// Held berries (battle-moves.md, Held items): a share of the maximum HP, or a flat heal, once, at half or
+// less: after a move that brings the holder there, and at the turn's end. An item of hold effect 0 does
+// nothing, with Klutz too; another hold effect, or a berry with Klutz, is refused.
+void heldItems() {
+	Data d = data();
+	constexpr std::uint16_t kShare = 1, kFlat = 2, kOther = 3, kInert = 4;  // not the ROM's numbers
+	constexpr std::uint8_t kSitrusShare = 25, kOranHeal = 10, kUnplayed = 0x0A;
+	d.holds = {{0, 0}, {raw(HoldEffect::HealShare), kSitrusShare}, {raw(HoldEffect::HealFlat), kOranHeal},
+	           {kUnplayed, 0}, {raw(HoldEffect::None), 0}};
+	BattleState s = four(20, 10, 19, 9, 0xBE11);
+	s.battlers[1].item = kShare;
+	s.battlers[1].hp = 50;  // half: the turn's end heals 25
+	s.battlers[3].item = kFlat;
+	s.battlers[3].hp = 51;  // above half until a hit
+	auto t = step(s, {.player = {Choice{0, 3}, Choice{0, 3}}}, d);
+	PT_CHECK(t && s.battlers[1].item == 0 && s.battlers[3].item == 0);
+	PT_CHECK(t && t->berried[1] == 25 && t->berried[3] == kOranHeal);
+	BattleState o = four(20, 10, 19, 9, 0xBE11);
+	o.battlers[1].item = kOther;
+	PT_CHECK(!step(o, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	BattleState plain = four(20, 10, 19, 9, 0xBE11), inert = plain;
+	inert.battlers[0].item = inert.battlers[1].item = kInert;
+	inert.battlers[0].ability = kKlutz;
+	inert.battlers[0].hp = inert.battlers[1].hp = plain.battlers[0].hp = plain.battlers[1].hp = 50;
+	const auto held = step(inert, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	const auto none = step(plain, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(held && none && inert.battlers[0].item == kInert && inert.battlers[1].item == kInert &&
+	         inert.rng.state == plain.rng.state && inert.battlers[1].hp == plain.battlers[1].hp);
+	BattleState klutz = four(20, 10, 19, 9, 0xBE11);
+	klutz.battlers[0].item = kShare;
+	klutz.battlers[0].ability = kKlutz;
+	PT_CHECK(!step(klutz, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+}
+
+// Earthquake (battle-moves.md, Earthquake): every other battler, the user's partner too; refused beside
+// Levitate.
+void earthquake() {
+	Data d = data();
+	constexpr std::uint16_t kQuake = 92;  // not the ROM's number
+	d.moves[kQuake] = mv(raw(Effect::Earthquake), raw(MoveKind::Physical), 100, raw(Target::AllOthers));
+	d.moves[kQuake].type = raw(Type::Ground);
+	BattleState s = four(20, 10, 19, 9, 0xEA57);
+	s.battlers[0].moves = {kQuake, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.battlers[2].hp < s.battlers[2].maxHp && s.battlers[3].hp < s.battlers[3].maxHp);
+	BattleState l = four(20, 10, 19, 9, 0xEA57);
+	l.battlers[0].moves = {kQuake, 0, 0, 0};
+	l.battlers[2].ability = raw(Ability::Levitate);
+	PT_CHECK(!step(l, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+}

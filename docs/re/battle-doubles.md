@@ -187,7 +187,7 @@ a faint, the end when a side is down, a player's replacement (`battle::replace`,
 `replacing`), and the experience of each foe as it falls (`battle::gain`). It refuses, by
 name, any other move effect or target field, a held item, an aim at the ally,
 three battlers down, both player battlers down with a member left, and a move with no effect on its target; a
-refused turn changes nothing. `tests/battle_doubles_test.cpp` plays each recorded
+refused turn changes nothing. `tests/battle_doubles_record_test.cpp` plays each recorded
 turn of the 42 cases with set moves from the recorded battlers and generator (`PT_BATTLE_DOUBLES`, the file `record`
 writes) and compares the enemies' choices, every field of the four battlers (level, stats, HP, PP, stages,
 experience and effort values among them), and the generator after the turn; after the last faint, only that the
