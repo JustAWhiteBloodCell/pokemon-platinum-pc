@@ -67,6 +67,7 @@ inline Data data() {
 	d.moves[91] = mv(Effect::Dig, 0, 80, 4, 100);
 	d.moves[211] = mv(Effect::RaiseDefenceChance, 0, 70, 8, 90);
 	d.moves[80] = mv(Effect::Rampage, 1, 90, 12, 100);
+	d.moves[262] = mv(Effect::Memento, 2, 0, 17, 100);
 	d.moves[80].target = raw(Target::RandomFoe);
 	d.moves[244] = mv(Effect::PsychUp, 2, 0, 0, 0);
 	d.moves[278] = mv(Effect::Recycle, 2, 0, 0, 0);

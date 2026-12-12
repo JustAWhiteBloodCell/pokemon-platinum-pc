@@ -216,6 +216,21 @@ void turns() {
 	PT_CHECK(step(psych, {}, d).has_value());
 	PT_CHECK(psych.battlers[0].stages == psych.battlers[1].stages);
 	PT_CHECK((psych.battlers[0].condition & kFocused) != 0);
+	// Memento (battle-moves.md, Memento): the user faints whether or not it lands; the target's Attack and
+	// Special Attack fall by two, nothing with both at the limit.
+	for (const std::uint8_t start : {kNeutralStage, kMinStage}) {
+		BattleState memento = wild(7);
+		memento.battlers[0].moves = {262, 0, 0, 0};
+		memento.battlers[0].pp = {10, 0, 0, 0};
+		memento.battlers[1].moves = {45, 0, 0, 0};
+		memento.battlers[1].pp = {40, 0, 0, 0};
+		memento.battlers[1].stages[Attack] = memento.battlers[1].stages[SpAttack] = start;
+		memento.battlers[0].speed = 50;
+		PT_CHECK(step(memento, {}, d).has_value());
+		const auto fell = static_cast<std::uint8_t>(start == kNeutralStage ? start + kMementoDrop : start);
+		PT_CHECK(memento.battlers[0].hp == 0 && memento.battlers[1].stages[Attack] == fell &&
+		         memento.battlers[1].stages[SpAttack] == fell);
+	}
 	// Petal Dance (battle-moves.md, Petal Dance): its first hit locks the user for 2 or 3 turns, PP spent
 	// once; at the lock's end it is confused, unless it has Own Tempo.
 	for (const bool tempo : {false, true}) {

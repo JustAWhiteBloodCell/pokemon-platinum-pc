@@ -590,6 +590,11 @@ constexpr int kFlingResisted = -1;
 // Flag 2's Recycle (battle-moves.md, Recycle): the used-up items it draws for, the rest -2.
 constexpr std::array<std::uint16_t, 3> kRecycleWorth{150, 157, 207};
 constexpr int kRecycleFavour = 1;
+// Flag 2's Memento (battle-moves.md, Memento): the target's evasion stages that cost -1, and a draw for
+// another; the AI's own HP percentages it reads; the changes.
+constexpr std::uint8_t kMementoEvasive = kNeutralStage + 1, kMementoVeryEvasive = kNeutralStage + 4;
+constexpr std::uint32_t kMementoHealthy = 80, kMementoHalf = 50, kMementoLow = 30;
+constexpr int kMementoHealthyFall = -3, kMementoChange = 1;
 
 // The chance steps' thresholds (battle.md, Flag 2; Flag 3; Flag 5; Flag 7; Flag 10): a step passes when the draw's low
 // byte is at least it.
@@ -766,7 +771,8 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
                                      Effect::MudSport, Effect::WaterSport, Effect::AquaRing, Effect::FollowMe,
                                      Effect::Ingrain, Effect::Yawn, Effect::PsychUp, Effect::Fling,
-                                     Effect::Recycle, Effect::Metronome, Effect::Reflect, Effect::LightScreen,
+                                     Effect::Recycle, Effect::Memento,
+                                     Effect::Metronome, Effect::Reflect, Effect::LightScreen,
                                      Effect::MorningSun, Effect::Recover, Effect::Roost, Effect::Refresh,
                                      Effect::Rest,
                                      Effect::Acupressure, Effect::Gravity, Effect::Mimic, Effect::Toxic,
@@ -967,7 +973,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 62> kUselessWhen{{
+const std::array<Useless, 66> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -1004,6 +1010,17 @@ const std::array<Useless, 62> kUselessWhen{{
 	{Effect::Selfdestruct, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::Selfdestruct, [](const Scoring &c, const Move &) { return c.selfReserves == 0 && c.targetReserves != 0; }},
 	{Effect::Selfdestruct, [](const Scoring &c, const Move &) { return c.selfReserves == 0; }, score::kLastBlast},
+	// Memento (battle-moves.md, Memento): at a Clear Body or White Smoke target unless the AI's has Mold
+	// Breaker; at a target's Attack at the limit; -8 at its Special Attack there; with no member to come in.
+	{Effect::Memento, [](const Scoring &c, const Move &) {
+		 const auto a = static_cast<Ability>(c.target.ability);
+		 return c.self.ability != raw(Ability::MoldBreaker) &&
+		        (a == Ability::ClearBody || a == Ability::WhiteSmoke);
+	 }},
+	{Effect::Memento, [](const Scoring &c, const Move &) { return c.target.stages[Attack] == kMinStage; }},
+	{Effect::Memento, [](const Scoring &c, const Move &) { return c.target.stages[SpAttack] == kMinStage; },
+	 score::kMementoSpAttack},
+	{Effect::Memento, [](const Scoring &c, const Move &) { return c.selfReserves == 0; }},
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	// Baton Pass with no member on the AI's side to come in (battle-moves.md, Baton Pass).
 	{Effect::BatonPass, [](const Scoring &c, const Move &) { return c.selfReserves == 0; }},
@@ -1254,8 +1271,8 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		}
 	} else if (m.effect == Effect::WorrySeed) {
 		loads[count++] = &kWorryLoad;
-	} else if (m.effect == Effect::Tickle) {
-		// Clear Body's load, unless the user has Mold Breaker (battle-moves.md, Tickle).
+	} else if (m.effect == Effect::Tickle || m.effect == Effect::Memento) {
+		// Clear Body's load, unless the user has Mold Breaker (battle-moves.md, Tickle; Memento).
 		if (c.self.ability != raw(Ability::MoldBreaker)) {
 			loads[count++] = &kClearBodyLoad;
 		}
@@ -1346,6 +1363,34 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	return {};
 }
 
+// Flag 2's Memento (battle-moves.md, Memento): -1 at a target's evasion past +0, a draw for another -1 past
+// +3; then by the AI's own HP: at 80% or more, unless the target moves first (`guess`), a draw for -3; above
+// half, a draw for -1; else a draw for +1, and at 30% or less another. Equal speeds are refused.
+Result<void> scoreMemento(Scoring &c, std::size_t s) {
+	const std::uint32_t own = hpPercent(c.self);
+	const auto targetSpeed = aiSpeed(c.target, c.winds[1]), selfSpeed = aiSpeed(c.self, c.winds[0]);
+	if (own >= kMementoHealthy && targetSpeed == selfSpeed) {
+		return fail("battle: trainer AI flag 2 with Memento at equal speeds is not measured");
+	}
+	if (c.target.stages[Evasion] >= kMementoEvasive) {
+		c.score[s] += -kMementoChange;
+		if (c.target.stages[Evasion] >= kMementoVeryEvasive) {
+			c.chance(s, kHalfOdds, -kMementoChange);
+		}
+	}
+	if (own >= kMementoHealthy && targetSpeed < selfSpeed) {
+		c.chance(s, kFlag2Odds, kMementoHealthyFall);
+	} else if (own > kMementoHalf) {
+		c.chance(s, kFlag2Odds, -kMementoChange);
+	} else {
+		c.chance(s, kHalfOdds, kMementoChange);
+		if (own <= kMementoLow) {
+			c.chance(s, kFlag2Odds, kMementoChange);
+		}
+	}
+	return {};
+}
+
 // Flag 2's stat-drop blocks (battle.md, Flag 2), Bide's (battle-moves.md, Bide) and a resisted drain's
 // (battle.md, Absorb).
 Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
@@ -1383,6 +1428,11 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			c.chance(s, kFlag2Odds, kRecycleFavour);
 		} else {
 			c.score[s] += kDisfavour;
+		}
+	}
+	if (m.effect == Effect::Memento) {
+		if (auto r = scoreMemento(c, s); !r) {
+			return r;
 		}
 	}
 	if (m.effect == Effect::Fling) {

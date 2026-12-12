@@ -619,6 +619,11 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 				moveAtNothing(state, other, choice[other], turn);
 			} else if (i == 0) {
 				state.rng.next();  // the fainted side's action, not made
+				// A first mover down by its own move (Memento) leaves the other's PP spent (battle-moves.md,
+				// Memento).
+				if (!standing(state, who)) {
+					moveAtNothing(state, other, choice[other], turn);
+				}
 			}
 			state.rng.next();  // the turn's end
 			state.turns += 1;

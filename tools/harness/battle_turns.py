@@ -395,6 +395,15 @@ CASES.update({
 	                                          (1, 0x2C): bytes([30, 20])}, flags=flags)
 	   for flags in (0x01, 0x03, 0x07) for k in range(5)},
 })
+# Memento (262, effect 168): the trainer's beside Tackle, a copy behind sent in after the faint, under flags
+# 0x01, 0x03 and 0x07.
+MEMENTO = 262
+CASES.update({
+	f"memento-ai{flags}-{k}": Case(TRAINER, (0x7A800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                               None, 6, {(1, 0x0C): u16(33) + u16(MEMENTO), (1, 0x2C): bytes([30, 10])},
+	                               switch="enemy", flags=flags)
+	for flags in (0x01, 0x03, 0x07) for k in range(6)
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

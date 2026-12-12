@@ -157,6 +157,7 @@ enum class Effect : std::uint16_t {
 	BugBite = 224,    // Bug Bite and Pluck: the target's berry eaten; plain damage where no item is held
 	Uproar = 159,     // locked for 3 to 6 turns at a random foe; nobody sleeps meanwhile
 	Rampage = 27,     // Petal Dance: locked for 2 or 3 turns at a random foe, then confused
+	Memento = 168,    // the user faints, then the target's Attack and Special Attack fall by two
 	Chatter = 267,    // plain damage; a Chatot's confusion chance by its recorded cry
 	KnockOff = 188,   // the target's item knocked off; plain damage where no item is held
 	GyroBall = 219,  // power from the target's speed over the user's
@@ -348,6 +349,8 @@ inline constexpr std::uint32_t kUproarSpread = 4, kUproarLeast = 3;
 inline constexpr std::uint32_t kRampageTurns = 0xC00, kRampageTurn = 0x400;
 inline constexpr unsigned kRampageShift = 10;
 inline constexpr std::uint32_t kRampageSpread = 2, kRampageLeast = 2;
+// Memento's fall in the target's Attack and Special Attack stages (battle-moves.md, Memento).
+inline constexpr std::int8_t kMementoDrop = -2;
 // Haze clears Focus Energy's bit; Mean Look's hold; Foresight's identified mark (battle.md: Haze; Mean Look; Foresight).
 inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdentified = 0x20000000;
 // A Ghost's Curse on the battler: it loses a quarter of its maximum HP at each turn's end (battle-moves.md,
@@ -627,6 +630,7 @@ inline constexpr int kEncored = -8;
 // flag 0: Disable at a target already disabled (battle-moves.md, Disable)
 inline constexpr int kDisabled = -8;
 inline constexpr int kLastBlast = -1;     // flag 0: Self-Destruct with both sides on their last (battle.md)
+inline constexpr int kMementoSpAttack = -8;  // flag 0: Memento at a target's Special Attack at the limit
 inline constexpr int kScreenUp = -8;      // flag 0: a screen already on the side
 inline constexpr int kFullHp = -8;        // flag 0: Morning Sun at full HP
 inline constexpr int kCurseDefenceTop = -8;  // flag 0: Curse with only the Defence stage at the limit

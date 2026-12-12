@@ -1657,9 +1657,8 @@ constexpr std::array<StatMark, 2> kStatMarks{{
 	{Effect::Minimize, &Battler::moveEffects, kMinimized},
 }};
 
-Result<void> playStat(Context &c) {
+Result<void> changeStats(Context &c, const StatChange change) {
 	BattleState &s = c.state;
-	const StatChange change = *statChange(c.move);
 	Battler &self = s.battlers[c.who];
 	for (const StatMark &mark : kStatMarks) {
 		if (c.move.effect == mark.effect) {
@@ -1722,6 +1721,21 @@ Result<void> playStat(Context &c) {
 	}
 	pass(s);
 	return {};
+}
+
+Result<void> playStat(Context &c) {
+	return changeStats(c, *statChange(c.move));
+}
+
+// Memento (battle-moves.md, Memento): the user's HP goes to 0 before the accuracy draw, then the target's
+// Attack and Special Attack fall by two as a stat move's, failing with both at the limit; the user faints
+// after, whether or not it lands.
+Result<void> playMemento(Context &c) {
+	c.state.battlers[c.who].hp = 0;
+	if (auto r = changeStats(c, StatChange{Attack, kMementoDrop, false, SpAttack}); !r) {
+		return r;
+	}
+	return knockedOut(c.state, c.who, c.data, c.turn);
 }
 
 // Bide (battle-moves.md, Bide): the lock, a turn of storing, then twice the damage taken at the last battler
@@ -3197,6 +3211,7 @@ const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = tr
 const Family kChatterFamily{.handler = playChatter, .chosen = true, .aimed = true};
 const Family kUproarFamily{.handler = playUproar, .randomFoe = true, .aimed = true};
 const Family kRampageFamily{.handler = playRampage, .randomFoe = true, .aimed = true};
+const Family kMementoFamily{.handler = playMemento, .chosen = true, .aimed = true};
 const Family kMultiHitFamily{.handler = playMultiHit, .chosen = true, .aimed = true};
 const Family kBeatUpFamily{.handler = playBeatUp, .chosen = true, .aimed = true};
 const Family kFixedFamily{.handler = playFixed, .chosen = true, .aimed = true};
@@ -3266,7 +3281,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 161> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 162> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3376,6 +3391,7 @@ const std::array<std::pair<Effect, const Family *>, 161> kFamilies{{
 	{Effect::Chatter, &kChatterFamily},
 	{Effect::Uproar, &kUproarFamily},  // battle-moves.md, Uproar
 	{Effect::Rampage, &kRampageFamily},  // battle-moves.md, Petal Dance
+	{Effect::Memento, &kMementoFamily},  // battle-moves.md, Memento
 	{Effect::FuryCutter, &kDamageFamily},
 	{Effect::Reflect, &kScreenFamily},
 	{Effect::MorningSun, &kMorningSunFamily},

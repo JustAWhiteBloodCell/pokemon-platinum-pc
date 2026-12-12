@@ -24,11 +24,11 @@ only refused move of:
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
 With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance,
-Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up, Fling, Steel Wing, Recycle and Petal Dance played, 711 of
-921 trainers use no refused move. Counting every kind refused up front (moves, held items the engine does not
-play, and in a party of two or more a reserve's Wonder Guard or Normalize, or Adaptability), 682 single-battle
-trainers have none; the same run lists them ranked. A Levitate reserve held up 29 trainers alone before the
-switch-out test read it (battle.md, The trainer's switch-out test).
+Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up, Fling, Steel Wing, Recycle, Petal Dance and Memento played,
+720 of 921 trainers use no refused move. Counting every kind refused up front (moves, held items the engine
+does not play, and in a party of two or more a reserve's Wonder Guard or Normalize, or Adaptability), 691
+single-battle trainers have none; the same run lists them ranked. A Levitate reserve held up 29 trainers alone
+before the switch-out test read it (battle.md, The trainer's switch-out test).
 
 ## Recoil
 
@@ -2035,6 +2035,27 @@ chance of 10, 84 of them are the same; of 30, 62; with no draw, 5.
 
 **Not measured:** Chatter by the player's Chatot, and its chance by cry; a transformed Chatot; Soundproof;
 flags 2 and 3.
+
+## Memento
+
+**Effect 168** (Memento 262) sets its user's HP to 0 before the accuracy draw, then lowers the target's Attack
+and Special Attack two stages each as a stat move's (each on its own at the limit; with both at -6 it fails),
+and the user faints after, whether or not it lands. No draw of its own. In a single battle the user's faint
+ends the turn as a knock-out's would, and the other side's move goes at nothing: its PP is spent, with the
+fainted side's one draw. `confirmed`: `battle_turns.py`'s memento-ai cases, the trainer's beside Tackle with a
+copy behind, sent in after the faint, under flags 0x01, 0x03 and 0x07: 17 cases, 102 of 102 turns the same, 17
+Memento uses. With Attack only lowered, 31 of 48; with the other side's PP kept, 31 of 48.
+
+**The trainer's AI** under flag 0, first match: -10 at a target with Clear Body or White Smoke (unless its own
+has Mold Breaker), -10 at the target's Attack at -6, -8 at its Special Attack at -6, -10 with no member to
+come in (`likely`, the cases have a member). Flag 2: -1 at the target's evasion past +0 and a draw at 128 for
+another past +3; then by its own HP: at 80% or more, unless the target moves first, a draw at 50 for -3 (with
+it not, 84 of 87); above half a draw at 50 for -1; else a draw at 128 for +1, and at 30% or less a draw at 50
+for another. Which way the turn-order test reads is a `guess`: every case has the target slower. Equal speeds
+at 80% are refused.
+
+The wild Starly's Memento ends the battle before the record's line catches the Special Attack fall, and the
+player's Memento stops the recorder before its next member comes in: neither is used as evidence.
 
 ## Petal Dance
 
