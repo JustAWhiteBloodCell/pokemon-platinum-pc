@@ -85,16 +85,16 @@ namespace {
 // battle (beside a partner), with a held item, or with a status, and are refused only then; Aftermath is
 // refused as its battler faints (effects_hit.cpp).
 constexpr std::array kUnplayedAbilities{
-	Ability::Drizzle, Ability::SpeedBoost, Ability::WaterAbsorb, Ability::CompoundEyes,
+	Ability::SpeedBoost, Ability::WaterAbsorb, Ability::CompoundEyes,
 	Ability::ColorChange, Ability::RoughSkin, Ability::WonderGuard, Ability::EffectSpore,
-	Ability::HugePower, Ability::PoisonPoint, Ability::SandStream,
+	Ability::HugePower, Ability::PoisonPoint,
 	Ability::Truant,
-	Ability::Forecast, Ability::MarvelScale, Ability::Drought,
+	Ability::Forecast, Ability::MarvelScale,
 	Ability::TangledFeet, Ability::AngerPoint, Ability::Heatproof,
 	Ability::DrySkin, Ability::Download, Ability::IronFist, Ability::PoisonHeal, Ability::Adaptability,
 	Ability::SkillLink, Ability::NoGuard, Ability::Stall, Ability::Technician, Ability::Forewarn,
 	Ability::Unaware, Ability::TintedLens, Ability::Filter, Ability::SlowStart, Ability::Scrappy,
-	Ability::SolidRock, Ability::SnowWarning, Ability::BadDreams};
+	Ability::SolidRock, Ability::BadDreams};
 constexpr std::array kPartnerAbilities{Ability::LightningRod, Ability::Plus, Ability::Minus,
                                        Ability::StormDrain};
 constexpr std::array kHeldItemAbilities{Ability::StickyHold, Ability::Gluttony, Ability::Unburden};

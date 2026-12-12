@@ -530,7 +530,7 @@ Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &me
 	}
 	state.battlers[battler] = member;
 	let(state, battler);
-	intimidate(state, battler);
+	arrive(state, battler);
 	state.trapper[battler] = kNoBattler;
 	unlock(state, battler);
 	state.playerReserves -= 1;
@@ -550,8 +550,11 @@ Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &me
 
 BattleState begin(Kind kind, const Battler &player, const Battler &enemy, std::uint32_t seed, bool criticals) {
 	BattleState s{.kind = kind, .battlers = {player, enemy}, .rng = {seed}, .criticals = criticals};
-	intimidate(s, 0);  // the leads' Intimidate before the first choice (battle.md, Abilities)
-	intimidate(s, 1);
+	// the leads' abilities before the first choice, in speed order, so a slower lead's weather stays
+	// (battle.md, Abilities)
+	const bool enemyFirst = enemy.speed > player.speed;
+	arrive(s, enemyFirst ? 1 : 0);
+	arrive(s, enemyFirst ? 0 : 1);
 	noteSpeeds(s);  // the sorts as the battle opens
 	const int sorts = player.speed == enemy.speed ? 1 : 0;  // a speed sort before the ability pass and after it
 	for (int i = 0; i < 4 + sorts + 2 + sorts; ++i) {  // four as the battle opens, the pass's two

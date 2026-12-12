@@ -238,6 +238,28 @@ Bench benchOf(BattleState &s, std::uint8_t battler) {
 }
 
 
+// Drizzle, Sand Stream, Drought and Snow Warning as their holder comes in: their weather in place of any
+// other, without end; nothing if that weather is already up without end (battle.md, Abilities).
+void bringWeather(BattleState &state, std::uint8_t battler) {
+	using Bringer = std::pair<Ability, Weather>;
+	constexpr std::array<Bringer, 4> kWeatherBringers{{{Ability::Drizzle, Weather::Rain},
+	                                                   {Ability::SandStream, Weather::Sand},
+	                                                   {Ability::Drought, Weather::Sun},
+	                                                   {Ability::SnowWarning, Weather::Hail}}};
+	const auto held = static_cast<Ability>(state.battlers[battler].ability);
+	const auto *found = std::ranges::find(kWeatherBringers, held, &Bringer::first);
+	if (found == kWeatherBringers.end() || !standing(state, battler)) {
+		return;
+	}
+	state.weather = found->second;
+	state.weatherLeft = kWeatherEndless;
+}
+
+void arrive(BattleState &state, std::uint8_t battler) {
+	bringWeather(state, battler);
+	intimidate(state, battler);
+}
+
 void intimidate(BattleState &state, std::uint8_t battler) {
 	if (state.battlers[battler].ability != raw(Ability::Intimidate) || !standing(state, battler)) {
 		return;
@@ -283,7 +305,7 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index) {
 	in.moveEffects = 0;
 	in.counters = 0;
 	let(state, battler);
-	intimidate(state, battler);
+	arrive(state, battler);
 	// It came in during the turn: it counts from the next, as one sent in after a faint (battle-moves.md,
 	// Roar and Whirlwind).
 	state.arrived[battler] = state.turns + 1;

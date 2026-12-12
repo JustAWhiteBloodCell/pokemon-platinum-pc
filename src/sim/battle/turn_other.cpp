@@ -136,7 +136,7 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	next.battlers[0].moveEffects = 0;
 	next.battlers[0].counters = 0;
 	let(next, 0);
-	intimidate(next, 0);
+	arrive(next, 0);
 	next.trapper[0] = kNoBattler;
 	next.rng.next();  // the newcomer's ability pass
 	next.rng.next();
@@ -187,7 +187,7 @@ void enter(BattleState &state, const Battler &newcomer, std::uint8_t side) {
 	state.battlers[side].moveEffects = 0;
 	state.battlers[side].counters = 0;
 	let(state, side);
-	intimidate(state, side);
+	arrive(state, side);
 	state.trapper[side] = kNoBattler;
 	if (side == 1) {
 		state.lastMove = 0;

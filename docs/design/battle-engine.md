@@ -27,7 +27,8 @@ These live under `src/sim/battle/`. Each module depends only on the ones before 
 
 | Module | Holds |
 |---|---|
-| `constants.h` | Named effect ids (`Effect`), stages, status and condition bits, abilities and types the engine reads, odds and denominators, AI flags and scores, move targets |
+| `constants.h` | Named effect ids (`Effect`), stages, status and condition bits, abilities and types the engine reads, odds and denominators, move targets |
+| `ai_constants.h` | The trainer AI's flags and scores (included by `constants.h`) |
 | `state` | `Battler`, `BattleState`, `Choice`, `TurnInput`, `Turn`, `Action`; save and load |
 | `data` | `Data` and `readData`: move records, the type table, species, trainers, rates |
 | `damage` | Stat stages, type effectiveness, accuracy, the critical-hit draw, the damage formula |
@@ -89,7 +90,7 @@ compares with a named id directly (`m.effect == Effect::Drain`), and `raw(id)` g
 set. Tables the engine reads from the game's code are named by their offset in the overlay or the ARM9 code.
 
 No bare numbers in the engine. Effect ids, stages, bits, odds (the critical hit's 1 in 16, the random factor's
-85-100, a chance's mod 100), AI flags and scores all have names in `constants.h`. A game address belongs in
+85-100, a chance's mod 100), AI flags and scores all have names in `constants.h` and `ai_constants.h`. A game address belongs in
 battle.md, never in code: a comment names the battle.md section instead.
 
 ## Save

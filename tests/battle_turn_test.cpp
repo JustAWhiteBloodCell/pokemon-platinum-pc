@@ -468,8 +468,8 @@ void turns() {
 		pinched.hp = 1;
 		PT_CHECK(hit(pinched, fat, fire) == -1);
 	}
-	// Abilities (battle.md, Abilities): Drizzle refuses the battle; Shed Skin only with a status.
-	for (const auto &[ability, status, plays] : {std::tuple{Ability::Drizzle, std::uint32_t{0}, false},
+	// Abilities (battle.md, Abilities): Truant refuses the battle; Shed Skin only with a status.
+	for (const auto &[ability, status, plays] : {std::tuple{Ability::Truant, std::uint32_t{0}, false},
 	                                             std::tuple{Ability::ShedSkin, std::uint32_t{0}, true},
 	                                             std::tuple{Ability::ShedSkin, kPoisoned, false}}) {
 		BattleState held = wild(29);
@@ -480,6 +480,19 @@ void turns() {
 		held.battlers[1].moves = {45, 0, 0, 0};
 		held.battlers[1].pp = {40, 0, 0, 0};
 		PT_CHECK(step(held, {}, d).has_value() == plays);
+	}
+	// The weather abilities (battle.md, Abilities): a lead's weather without end; with both leads holding
+	// one, the slower one's stays.
+	{
+		Battler mine = wild(0).battlers[0], theirs = wild(0).battlers[1];
+		theirs.ability = raw(Ability::SnowWarning);
+		const BattleState hail = begin(Kind::Wild, mine, theirs, 1, false);
+		PT_CHECK(hail.weather == Weather::Hail && hail.weatherLeft == kWeatherEndless);
+		mine.ability = raw(Ability::Drought);
+		mine.speed = static_cast<std::uint16_t>(theirs.speed + 1);
+		PT_CHECK(begin(Kind::Wild, mine, theirs, 1, false).weather == Weather::Hail);
+		mine.speed = static_cast<std::uint16_t>(theirs.speed - 1);
+		PT_CHECK(begin(Kind::Wild, mine, theirs, 1, false).weather == Weather::Sun);
 	}
 	// SolarBeam (battle-moves.md, SolarBeam): no damage as it charges, damage the turn after; in sun at once.
 	for (const Weather weather : {Weather::None, Weather::Sun}) {

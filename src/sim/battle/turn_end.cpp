@@ -44,7 +44,7 @@ Result<void> weatherStep(BattleState &state, Turn &turn) {
 	if (state.weatherLeft == 0) {
 		return {};
 	}
-	if (--state.weatherLeft == 0) {
+	if (state.weatherLeft != kWeatherEndless && --state.weatherLeft == 0) {
 		state.weather = Weather::None;
 		return {};
 	}

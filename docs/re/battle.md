@@ -1408,23 +1408,24 @@ in the table refuses the battle as an unplayed move does: at each turn's start, 
 ability that acts with a status. The table is in data.cpp (`abilityPlayed`); what each ability does is public
 knowledge, a `guess` for each until a harness run plays it.
 
-Refused always: Drizzle, Speed Boost, Water Absorb, Compound Eyes, Color Change, Rough Skin, Wonder Guard,
-Effect Spore, Huge Power, Poison Point, Sand Stream, Truant, Forecast, Marvel Scale, Drought, Tangled Feet,
-Anger Point, Heatproof, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall,
-Technician, Forewarn, Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, Snow Warning and Bad
-Dreams. Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in a double battle; Sticky
-Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status; Aftermath as its battler
-faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused where they act, by the
-code that reads them: the rest, among them the pinch abilities, Levitate, Synchronize and the weather
-abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do nothing the battle reads
-(`guess`); Sturdy acts only on the one-hit moves, which are refused.
+Refused always: Speed Boost, Water Absorb, Compound Eyes, Color Change, Rough Skin, Wonder Guard, Effect
+Spore, Huge Power, Poison Point, Truant, Forecast, Marvel Scale, Tangled Feet, Anger Point, Heatproof, Dry
+Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall, Technician, Forewarn,
+Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, and Bad Dreams. Refused only where they act:
+Lightning Rod, Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held
+item; Shed Skin and Early Bird with a status; Aftermath as its battler faints; Shadow Tag, Arena Trap and
+Magnet Pull at a run or a switch. Played or refused where they act, by the code that reads them: the rest,
+among them the pinch abilities, Levitate, Synchronize and the weather abilities. Stench, Illuminate, Pickup,
+Honey Gather, Anticipation and Frisk do nothing the battle reads (`guess`); Sturdy acts only on the one-hit
+moves, which are refused.
 
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
 Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634; with Rivalry, 662; with
 Soundproof, 674; with False Swipe and Pressure, 682; with Hustle and Pure Power, 701; with Flame Body and
-Steadfast, 711. The abilities left, ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the
-number alone after: Snow Warning 11 (2). None of the recorded battles (build/*.txt) but the static, fat,
-charm, rival, sound, pressure, attack, flame and steadfast cases holds one.
+Steadfast, 711; with the weather abilities, 719. The abilities left, ranked by the single-battle trainers they
+hold up (`PT_RANK_MOVES`), the number alone after: Water Absorb 6 (3), Technician 6 (1), Speed Boost 5 (1),
+Effect Spore 4 (0). None of the recorded battles (build/*.txt) but the static, fat, charm, rival, sound,
+pressure, attack, flame, steadfast and weather cases holds one.
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep
@@ -1531,6 +1532,17 @@ faints.
 **Steadfast** (80): a battler that flinches gains a Speed stage, with no draw, unless at +6 (`likely`, from
 the explainer). `confirmed`: `battle_turns.py`'s steadfast cases, the player with it and a faster wild Starly
 using Headbutt: 8 cases, 48 of 48 turns the same; with no stage, 12 of 20.
+
+**Drizzle** (2), **Sand Stream** (45), **Drought** (70) and **Snow Warning** (117): as the holder comes in, at
+the battle's start, on a switch or a send-in after a faint, rain, sand, sun or hail replaces any weather, with
+no draw and no count: it lasts until another weather replaces it (a weather move's five turns, or another of
+these). Nothing happens if the same weather is already up without end. With both leads holding one, the faster
+comes first, so the slower one's weather stays; that order and a speed tie are `likely` from the explainer,
+not run. The engine keeps the endless count as 0xFF in the weather's turn count. `confirmed`:
+`battle_turns.py`'s weather cases, a trainer's lead falling and a reserve with each ability sent in; in sand
+and hail the reserve lasts 7 turn ends: 13 cases, 82 of 82 turns played the same (one refused: the player
+fainting in hail). With five turns in place of no end, 60 of 68; with no weather, 13 of 26; Drizzle bringing
+sun, 76 of 79. Sand and hail hurt the reserve alike, so the cases do not tell them apart.
 
 ## The AI's ability guess
 

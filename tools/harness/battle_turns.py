@@ -645,6 +645,22 @@ CASES.update({
 	                          (1, 0x0C): u16(29) + u16(29), (1, 0x2C): bytes([15, 15]), (1, 0x06): u16(300)})
 	   for k in range(8)},
 })
+# The weather abilities: a trainer's lead at 1 HP falls to the player's move and a reserve comes in with
+# Drizzle (2), Sand Stream (45), Drought (70) or Snow Warning (117). In sand and hail the player Tackles with
+# its Attack cut to 1, so the reserve lasts, and the reserve uses Ember: the weather outlasts five turn ends.
+# In rain and sun the player uses Ember and the reserve Tackle (the AI's estimate of Ember there is not
+# measured).
+DRIZZLE, SAND_STREAM, DROUGHT, SNOW_WARNING = 2, 45, 70, 117
+CASES.update({
+	**{f"weather-{name}{k}": Case(
+		TRAINER, (0x8D000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 8,
+		{**NEXT, (0, 0x02): u16(1)}, switch="enemy", reserves=((19, (52,), ability),))
+	   for i, (name, ability) in enumerate((("sand", SAND_STREAM), ("hail", SNOW_WARNING))) for k in range(4)},
+	**{f"weather-{name}{k}": Case(
+		TRAINER, (0x8D800000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 4,
+		{**NEXT, **player_move(52, 25)}, switch="enemy", reserves=((19, (33,), ability),))
+	   for i, (name, ability) in enumerate((("rain", DRIZZLE), ("sun", DROUGHT))) for k in range(4)},
+})
 # Rivalry (79): the male player's Turtwig and the wild Starly made male or female (as the charm cases); the
 # Starly with Rivalry Tackles the player, or the player with it Tackles the Starly; and a trainer's Pokémon
 # given it chooses under flag 0x01, its gender left as the game made it.
