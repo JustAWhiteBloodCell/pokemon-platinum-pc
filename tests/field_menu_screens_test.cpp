@@ -18,8 +18,6 @@ using test::failures;
 
 namespace pt::field_menu_test {
 
-// Fly from the member menu on Route 201 with every badge and Twinleaf open (town-map.md): the map opens on the player's block, B brings
-// the party screen back, and down then A on Twinleaf lands there on frame 346.
 // 428's scene in play (field-menus.md, The hatch scene): the menus open it as 428 waits, its cry starts at +424, and
 // NO closes it with no nickname, the egg hatched; YES opens the naming screen for it.
 void hatchInPlay(const rom::Image &image, bool yes) {
@@ -126,6 +124,8 @@ void fameInPlay(const rom::Image &image) {
 	PT_CHECK(!menus->credits() && menus->creditsEnded() && errors.empty());
 }
 
+// Fly from the member menu on Route 201 with every badge and Twinleaf open (town-map.md): the map opens on the
+// player's block, B brings the party screen back, and down then A on Twinleaf lands there on frame 346.
 void flyByMap(const rom::Image &image) {
 	const fs::Tree tree(image);
 	apps::PlayOptions options;

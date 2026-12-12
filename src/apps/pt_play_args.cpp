@@ -89,6 +89,10 @@ rom::Result<Args> parseArgs(int argc, char **argv) {
 			mute = true;
 			continue;
 		}
+		if (arg == "--continue") {
+			a.continuing = true;
+			continue;
+		}
 		if (arg == "--load-now") {
 			loadNow = true;
 			continue;

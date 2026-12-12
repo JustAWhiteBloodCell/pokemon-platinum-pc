@@ -54,6 +54,7 @@ struct Args {
 	std::optional<std::size_t> messageLetters;
 	apps::MessageBuffers buffers;
 	bool software = false, touring = false, loadNow = false, talk = false, mute = false;
+	bool continuing = false;  // --continue
 	KeysAt keysAt;  // --keys
 	std::vector<platform::Window::PadPress> padPresses;  // --pad
 	int speed = 1;

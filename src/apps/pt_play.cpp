@@ -48,6 +48,7 @@
 //   --load-now  scenery is made when it is needed, not ahead on a worker thread: to measure what loading ahead saves
 //   --hp-drain  a battle's HP bars drain at the game's rate, or fast in a fixed time (pc.md R5); fast by default
 //   --hp-drain-ms  fast's time, 250 by default
+//   --continue  windowed: answers the title and main menu with CONTINUE each time they come, when there is a save
 //   --mute      plays no audio (docs/design/play-audio.md): the talk's, the zone's music, the sounds and cries the
 //               game asks for
 // Controls are the player's bindings (docs/design/controls.md; pt_controls changes them). By default: arrows, WASD, a
@@ -160,6 +161,7 @@ int main(int argc, char **argv) {
 				return fail(played.error().message);
 			}
 			padding = true;
+			std::setvbuf(stdout, nullptr, _IOLBF, 0);  // each line as it comes, for whatever reads the run's output
 		}
 	}
 	Speaker speaker(tree, args.mute);
@@ -180,7 +182,12 @@ int main(int argc, char **argv) {
 		}
 		std::uint32_t titleFrames = 0;
 		bool newGame = args.newGame;
-		if (titled) {
+		if (padding) {
+			std::printf("pt_play --pad: the title at poll %llu\n", static_cast<unsigned long long>(window->polls()));
+		}
+		if (titled && args.continuing && save) {
+			newGame = false;  // --continue: CONTINUE, as the title and main menu would give it
+		} else if (titled) {
 			auto chosen = runTitle(*window, *controls, tree, save, args.settings);
 			if (!chosen) {
 				return fail(chosen.error().message);
@@ -190,6 +197,10 @@ int main(int argc, char **argv) {
 			}
 			newGame = (*chosen)->choice == apps::MainMenuChoice::NewGame;
 			titleFrames = (*chosen)->frames;
+			if (padding) {
+				std::printf("pt_play --pad: %s at poll %llu\n", newGame ? "NEW GAME" : "CONTINUE",
+							static_cast<unsigned long long>(window->polls()));
+			}
 		}
 		std::vector<std::uint16_t> newName = args.newName, newRival = args.newRival;
 		bool girl = args.girl;
@@ -237,6 +248,9 @@ int main(int argc, char **argv) {
 		const Ended ended = runWindow({*window, *controls, speaker, padding}, *image, tree, cache, args, **game);
 		if (ended != Ended::Title) {
 			return ended == Ended::Failed ? 1 : 0;
+		}
+		if (padding) {
+			std::printf("pt_play --pad: the credits end at poll %llu\n", static_cast<unsigned long long>(window->polls()));
 		}
 		titled = true;
 	}

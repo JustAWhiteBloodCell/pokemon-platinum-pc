@@ -295,7 +295,8 @@ void drawnInPlay(const rom::Image &image) {
 }
 
 // The party screen's member menu on Route 201 (field-movement.md, From the party menu): a member's Flash, Fly and
-// Teleport; Teleport picked, the check allows it, the menus close and the warp to home's outside tile comes on frame 405.
+// Teleport; Teleport picked, the check allows it, the menus close and the warp to home's outside tile comes on frame
+// 405.
 void partyUses(const rom::Image &image) {
 	const fs::Tree tree(image);
 	apps::PlayOptions options;
