@@ -9,7 +9,7 @@ only, for the `ui` module when it starts.
 The player does **actions**, not DS buttons. The game's: `up`, `down`, `left`, `right`, `confirm` (the DS's A),
 `cancel` (B), `run` (B held while walking on the DS; a separate action here), `menu` (X), `item` (Y, the registered
 item). The engine's: `faster`, `slower` (speed 1x to 10x, R1), `screens` (one screen or both), `mode` (Accurate or
-Enhanced), `save` and `load` (the engine's state), `quit`. More come with the interface below (for example the
+Enhanced), `drain` (the HP bar's drain), `save` and `load` (the engine's state), `quit`, `fullscreen`. More come with the interface below (for example the
 Pokétch panel); a new action lands with its default controls, its name in the file and a test.
 
 `input::Controls` is fed what the platform saw and read once a step:
@@ -29,6 +29,9 @@ A control is a key, a mouse button, a gamepad button or a gamepad axis in one di
 name for the key's place on a US layout (`SDL_GetScancodeName`), so bindings follow the place, not the letter a
 layout prints on it. Gamepad buttons are named by place (`south` is A on an Xbox pad, cross on a PlayStation one).
 An axis counts as pressed past 0.5; triggers likewise. Every connected gamepad counts as one ([O27](../open-items.md)).
+A gamepad has no F keys, so `back` (select, View on an Xbox pad, the Steam Deck's ⧉ button) is a modifier: a button
+pressed while it is held is its own control, `pad:back+start`, and does not do the button's own action. Back alone
+does nothing by default.
 
 A control does one action at most, so no press means two things; an action may have any number of controls.
 
@@ -41,9 +44,21 @@ A control does one action at most, so no press means two things; an action may h
 | menu | Tab | start |
 | item | Q | north |
 | faster, slower | ], [ | right and left shoulder |
-| screens, mode, drain | F2, F3, F4 | |
-| save, load | F5, F9 | |
-| quit | Escape | |
+| screens | F2, V | back + left on the pad |
+| mode | F3, M | back + right on the pad |
+| drain | F4, H | back + north |
+| save, load | F5, F9 | back + up, back + down on the pad |
+| fullscreen | F11 | back + south |
+| quit | Escape | back + start |
+
+Checked with a gamepad alone: `pt_play --pad` holds a virtual gamepad's buttons (SDL announces it as any other), so its
+input goes the way a real pad's does. With the defaults and a save on Route 201 it took the title and CONTINUE with
+south, opened and closed the field menu with start and east, walked into a wild battle with the pad's left and right,
+and quit with back + start; run with SDL's offscreen video. Not checked on a Steam Deck.
+
+A laptop's F row often needs Fn, so screens, mode and drain also have a letter. On a Steam Deck (Steam sets
+`SteamDeck=1`) the window starts filling the screen; elsewhere it opens at 1024 x 768, made smaller with the same
+shape on a display whose usable part is smaller.
 
 The mouse has no default bindings yet: it is for the interface below, which points at things.
 
@@ -53,8 +68,9 @@ The mouse has no default bindings yet: it is for the interface below, which poin
 `action = control, control`, `#` starts a comment, and controls are written `key:Z`, `key:Left Shift`, `mouse:left`,
 `pad:south`, `axis:leftx-`. Controls are separated by a comma and a space, so `key:,` can be bound.
 
-- No file: the defaults. The file is what the player chose, so an action it does not name has no controls. A file written
-  before an action existed (drain) leaves it unbound: `pt_controls bind drain key:F4`.
+- No file: the defaults. An action the file names has the controls it lists, none if none (`drain =`). An action it
+  does not name, as in a file written before the action existed, has its defaults, less any the file binds to
+  another action.
 - A file that does not parse is refused whole, with its line number. `pt_view` then plays with the defaults and says
   why, so a broken file never locks the player out; `pt_controls` refuses to change it until `pt_controls reset`.
 - It is written beside its place and renamed into it, so a write cut short leaves the old file.

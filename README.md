@@ -45,11 +45,13 @@ flatpak install flathub org.freedesktop.Sdk//26.08
 ```
 
 ```bash
-flatpak run --filesystem=$PWD --filesystem=/path/to/your.nds:ro --device=dri --socket=wayland --socket=fallback-x11 --share=ipc --command=build/bench/pt_play org.freedesktop.Sdk//26.08 --rom /path/to/your.nds
+flatpak run --filesystem=$PWD --filesystem=/path/to/your.nds:ro --device=all --socket=wayland --socket=fallback-x11 --share=ipc --command=build/bench/pt_play org.freedesktop.Sdk//26.08 --rom /path/to/your.nds
 ```
 
 Add `--save FILE` to continue from your battery save. Keys: arrows or WASD move,
-[ and ] change the speed, F3 switches Accurate and Enhanced, F4 the HP drain speed. More options:
+[ and ] change the speed, M (or F3) switches Accurate and Enhanced, H (or F4) the HP drain speed, F11 fullscreen.
+A gamepad plays it all (`--device=all` lets the sandbox see it): select held with a button does the engine's
+actions, select + start quits; on a Steam Deck it starts fullscreen. More options:
 [play](docs/design/play.md), [controls](docs/design/controls.md).
 
 ## Develop

@@ -31,6 +31,9 @@
 //   --keys      with --picture and --talk: presses key K on step S (a b u d l r m: Confirm, Cancel, the pad, Menu),
 //               held to step E with S-E, the field menus stepped as in play, and prints when 782's phrase screen and
 //               299's autograph screen open and close
+//   --pad       windowed: a virtual gamepad holds BUTTON (south, start, back, dpup...) from window poll P to L with
+//               P-L:BUTTON,...; prints when the field is reached, its menu opens and closes and a battle begins and
+//               ends, so a run with a gamepad alone can be checked
 //   --facing    the way the player faces at the start; down by default
 //   --break     with --picture: draws 670's break of kind K as it is F frames after 670, for comparing with the game's
 //               (tools/harness/break_check.py); with L, one picture for each frame F to L, OUT_N.ppm for frame N
@@ -295,6 +298,9 @@ rom::Result<bool> runScreen(platform::Window &window, input::Controls &controls,
 		if (input::has(pressed, input::Action::Quit)) {
 			return false;
 		}
+		if (input::has(pressed, input::Action::Fullscreen)) {
+			window.toggleFullscreen();
+		}
 		for (std::uint64_t due = pacer.due(platform::Window::now()); due > 0; --due) {
 			if (step(std::exchange(pressed, {}))) {
 				return true;
@@ -485,6 +491,7 @@ int main(int argc, char **argv) {
 	apps::MessageBuffers buffers;
 	bool software = false, touring = false, loadNow = false, talk = false, mute = false;
 	KeysAt keysAt;  // --keys
+	std::vector<platform::Window::PadPress> padPresses;  // --pad
 	int speed = 1;
 	std::uint64_t quitAfter = 0, frame = 10;
 	double benchSeconds = 0, pace = 0;
@@ -590,6 +597,25 @@ int main(int argc, char **argv) {
 					return fail("--keys: a key held to a step before its first");
 				}
 				keysAt.push_back({first, last, *action});
+				at = comma + 1;
+			}
+		} else if (arg == "--pad") {
+			for (std::size_t at = 0; at < value.size();) {
+				const std::size_t comma = std::min(value.find(',', at), value.size());
+				const std::string press = value.substr(at, comma - at);
+				const std::size_t colon = press.find(':');
+				if (colon == std::string::npos || colon + 1 == press.size()) {
+					return fail("--pad takes POLL[-LAST]:BUTTON,... with BUTTON a gamepad button's name");
+				}
+				const std::string polls = press.substr(0, colon);
+				const std::size_t dash = polls.find('-');
+				const std::uint64_t first = std::strtoull(polls.c_str(), nullptr, 10);
+				const std::uint64_t last =
+					dash == std::string::npos ? first : std::strtoull(polls.c_str() + dash + 1, nullptr, 10);
+				if (last < first) {
+					return fail("--pad: a button held to a poll before its first");
+				}
+				padPresses.push_back({first, last, press.substr(colon + 1)});
 				at = comma + 1;
 			}
 		} else if (arg == "--break") {
@@ -712,6 +738,7 @@ int main(int argc, char **argv) {
 
 	// The window and the controls come before the game, which the title decides.
 	const bool windowed = picture.empty() && benchSeconds <= 0;
+	bool padding = false;  // --pad: the field, its menu and battles are printed as they start
 	const bool titled = windowed && !placed && !newGame;
 	if (newGame && !windowed && newName.empty()) {
 		return fail("a new game without a window needs --name NAME: the naming screen asks for it in the window");
@@ -733,6 +760,12 @@ int main(int argc, char **argv) {
 			return fail(made.error().message);
 		}
 		window = std::move(*made);
+		if (!padPresses.empty()) {
+			if (auto played = window->playPad(std::move(padPresses)); !played) {
+				return fail(played.error().message);
+			}
+			padding = true;
+		}
 	}
 	std::uint32_t titleFrames = 0;
 	Speaker speaker(tree, mute);
@@ -1092,7 +1125,22 @@ int main(int argc, char **argv) {
 	std::vector<std::string> menuErrors;
 	using input::Action;
 	bool typing = false;  // 187's naming screen is open: typing goes to it, as in the opening's
+	bool menuShown = false, battleShown = false;
+	if (padding) {
+		std::printf("pt_play --pad: the field at poll %llu, zone %u\n", static_cast<unsigned long long>(window->polls()),
+					unsigned{(*game)->state().zone});
+	}
 	for (bool running = true; running;) {
+		if (padding && menus->menu().has_value() != menuShown) {
+			menuShown = !menuShown;
+			std::printf("pt_play --pad: the field menu %s at poll %llu\n", menuShown ? "opens" : "closes",
+						static_cast<unsigned long long>(window->polls()));
+		}
+		if (padding && battle->active(**game) != battleShown) {
+			battleShown = !battleShown;
+			std::printf("pt_play --pad: a battle %s at poll %llu\n", battleShown ? "begins" : "ends",
+						static_cast<unsigned long long>(window->polls()));
+		}
 		if (const bool naming = menus->naming().has_value(); naming != typing) {
 			window->setTextInput(naming);
 			typing = naming;
@@ -1119,6 +1167,9 @@ int main(int argc, char **argv) {
 		confirm = confirm || input::has(pressed, Action::Confirm);
 		if (input::has(pressed, Action::Quit)) {
 			running = false;
+		}
+		if (input::has(pressed, Action::Fullscreen)) {
+			window->toggleFullscreen();
 		}
 		if (input::has(pressed, Action::Faster) || input::has(pressed, Action::Slower)) {
 			pacer.setSpeed(pacer.speed() + (input::has(pressed, Action::Faster) ? 1 : 0) - (input::has(pressed, Action::Slower) ? 1 : 0),
@@ -1283,7 +1334,8 @@ int main(int argc, char **argv) {
 				}
 				speaker.hear(cue);
 			}
-			auto scene = battle->active(**game) ? battle->scene(*renderer, platform::Window::now()) : fieldScene();
+			auto scene = battle->active(**game) && battle->drawable() ? battle->scene(*renderer, platform::Window::now())
+																	   : fieldScene();
 			if (!scene) {
 				return fail(scene.error().message);
 			}
@@ -1299,7 +1351,8 @@ int main(int argc, char **argv) {
 		}
 		if (due == 0) {
 			// Nothing stepped: the picture still shows where the player is, as after a reload.
-			auto scene = battle->active(**game) ? battle->scene(*renderer, platform::Window::now()) : fieldScene();
+			auto scene = battle->active(**game) && battle->drawable() ? battle->scene(*renderer, platform::Window::now())
+																	   : fieldScene();
 			if (!scene) {
 				return fail(scene.error().message);
 			}

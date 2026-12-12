@@ -273,6 +273,9 @@ public:
 	// One frame: opens the screen if a battle began, steps it, and plays a choice. When Game refuses a choice, the menu
 	// stays up and the error is returned.
 	[[nodiscard]] rom::Result<void> step(Game &game, const input::Actions &pressed, std::uint64_t now = 0);
+	// Whether scene() has a picture: the screen is open. A battle that began on this frame's field step has none
+	// until its first step().
+	[[nodiscard]] bool drawable() const { return screen_.has_value() || doubleScreen_.has_value(); }
 	// The frame's scene: the screen's picture over the whole screen. Its texture is the renderer's; forget() lets go of
 	// it before the renderer goes.
 	[[nodiscard]] rom::Result<render::Scene> scene(render::Renderer &renderer, std::uint64_t now = 0);

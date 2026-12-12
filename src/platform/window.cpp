@@ -28,6 +28,20 @@ std::expected<std::unique_ptr<Window>, Error> Window::create(const char *title, 
 		return std::unexpected(presenter.error());
 	}
 	window->presenter_ = std::move(*presenter);
+	// A display smaller than the size asked for (a laptop, the Steam Deck's 1280 x 800) gets a window that fits its
+	// usable part, the same shape.
+	SDL_Window *made = window->presenter_->window();
+	SDL_Rect usable{};
+	if (const SDL_DisplayID display = SDL_GetDisplayForWindow(made); display != 0 &&
+		SDL_GetDisplayUsableBounds(display, &usable) && usable.w > 0 && usable.h > 0 &&
+		(static_cast<std::uint32_t>(usable.w) < size.width || static_cast<std::uint32_t>(usable.h) < size.height)) {
+		const double shrink = std::min(static_cast<double>(usable.w) / size.width, static_cast<double>(usable.h) / size.height);
+		SDL_SetWindowSize(made, static_cast<int>(size.width * shrink), static_cast<int>(size.height * shrink));
+	}
+	// On a Steam Deck (Steam sets SteamDeck=1) the game starts filling the screen.
+	if (const char *deck = SDL_getenv("SteamDeck"); deck != nullptr && std::string_view(deck) == "1") {
+		SDL_SetWindowFullscreen(made, true);
+	}
 	// Without gamepads the keyboard and mouse still work; gamepads plugged in are opened as SDL announces them.
 	window->hasGamepads_ = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
 	return window;
@@ -52,6 +66,11 @@ std::expected<void, Error> Window::present(render::Renderer &renderer) { return 
 
 void Window::setTitle(const std::string &title) { SDL_SetWindowTitle(presenter_->window(), title.c_str()); }
 
+void Window::toggleFullscreen() {
+	SDL_Window *window = presenter_->window();
+	SDL_SetWindowFullscreen(window, (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) == 0);
+}
+
 void Window::setTextInput(bool on) {
 	if (on) {
 		SDL_StartTextInput(presenter_->window());
@@ -75,8 +94,54 @@ template <std::size_t N> const char *named(const std::array<const char *, N> &na
 
 }  // namespace
 
+void Window::CloseJoystick::operator()(SDL_Joystick *joystick) const {
+	const SDL_JoystickID id = SDL_GetJoystickID(joystick);
+	SDL_CloseJoystick(joystick);
+	SDL_DetachVirtualJoystick(id);
+}
+
+std::expected<void, Error> Window::playPad(std::vector<PadPress> presses) {
+	if (!hasGamepads_) {
+		return std::unexpected(Error{"no gamepad subsystem for a virtual gamepad"});
+	}
+	std::vector<std::pair<PadPress, int>> with;
+	for (PadPress &p : presses) {
+		const auto found = std::ranges::find_if(kPadButtons, [&](const char *n) { return p.button == n; });
+		if (found == kPadButtons.end()) {
+			return std::unexpected(Error{"no gamepad button named " + p.button});
+		}
+		with.emplace_back(std::move(p), static_cast<int>(found - kPadButtons.begin()));
+	}
+	SDL_VirtualJoystickDesc desc;
+	SDL_INIT_INTERFACE(&desc);
+	desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+	desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+	desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+	desc.name = "pt_play --pad";
+	const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+	if (id == 0) {
+		return sdlError("SDL_AttachVirtualJoystick");
+	}
+	virtualPad_.reset(SDL_OpenJoystick(id));
+	if (!virtualPad_) {
+		SDL_DetachVirtualJoystick(id);
+		return sdlError("SDL_OpenJoystick");
+	}
+	padPresses_ = std::move(with);
+	return {};
+}
+
 std::vector<Event> Window::events() {
 	std::vector<Event> out;
+	if (virtualPad_) {
+		for (const auto &[press, button] : padPresses_) {
+			if (polls_ == press.first || polls_ == press.last + 1) {
+				SDL_SetJoystickVirtualButton(virtualPad_.get(), button, polls_ == press.first);
+			}
+		}
+		SDL_UpdateJoysticks();
+	}
+	++polls_;
 	SDL_Event event;
 	while (SDL_PollEvent(&event)) {
 		switch (event.type) {

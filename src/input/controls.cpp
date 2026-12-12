@@ -11,7 +11,8 @@ namespace {
 
 constexpr std::array<std::string_view, kActions> kNames{"up",     "down", "left", "right", "confirm", "cancel",
 														"run",    "menu", "item", "faster", "slower", "screens",
-														"mode",   "drain", "save", "load", "quit"};
+														"mode",   "drain", "save", "load", "quit",
+														"fullscreen"};
 
 constexpr std::array<std::pair<Control::Device, std::string_view>, 4> kDevices{
 	{{Control::Device::Key, "key"}, {Control::Device::Mouse, "mouse"}, {Control::Device::Pad, "pad"}, {Control::Device::Axis, "axis"}}};
@@ -83,7 +84,10 @@ Result<Control> parseControl(std::string_view text) {
 		return Control{Control::Device::Mouse, std::string(name), 0};
 	}
 	if (device == "pad") {
-		if (!among(kPad, name)) {
+		const auto plus = name.find('+');
+		const bool chord = plus != std::string_view::npos && name.substr(0, plus) == Controls::kModifier;
+		const std::string_view button = chord ? name.substr(plus + 1) : name;
+		if (!among(kPad, button) || (chord && button == Controls::kModifier)) {
 			return std::unexpected(Error{"no such gamepad button: " + std::string(name)});
 		}
 		return padControl(std::string(name));
@@ -118,12 +122,17 @@ Bindings Bindings::defaults() {
 	set(Action::Item, {keyControl("Q"), padControl("north")});
 	set(Action::Faster, {keyControl("]"), padControl("rightshoulder")});
 	set(Action::Slower, {keyControl("["), padControl("leftshoulder")});
-	set(Action::Screens, {keyControl("F2")});
-	set(Action::Mode, {keyControl("F3")});
-	set(Action::Drain, {keyControl("F4")});
-	set(Action::Save, {keyControl("F5")});
-	set(Action::Load, {keyControl("F9")});
-	set(Action::Quit, {keyControl("Escape")});
+	// The engine's: the F row, a key outside it for keyboards that need Fn there, and back with a pad button.
+	const auto chord = [](std::string_view button) {
+		return padControl(std::string(Controls::kModifier) + "+" + std::string(button));
+	};
+	set(Action::Screens, {keyControl("F2"), keyControl("V"), chord("dpleft")});
+	set(Action::Mode, {keyControl("F3"), keyControl("M"), chord("dpright")});
+	set(Action::Drain, {keyControl("F4"), keyControl("H"), chord("north")});
+	set(Action::Save, {keyControl("F5"), chord("dpup")});
+	set(Action::Load, {keyControl("F9"), chord("dpdown")});
+	set(Action::Quit, {keyControl("Escape"), chord("start")});
+	set(Action::Fullscreen, {keyControl("F11"), chord("south")});
 	return b;
 }
 
@@ -211,6 +220,17 @@ Result<Bindings> Bindings::parse(std::string_view text) {
 			rest = comma == std::string_view::npos ? std::string_view{} : trim(rest.substr(comma + 2));
 		}
 	}
+	const Bindings defaults = Bindings::defaults();
+	for (std::size_t i = 0; i < kActions; ++i) {
+		if (named.test(i)) {
+			continue;
+		}
+		for (const Control &c : defaults.byAction_[i]) {
+			if (!out.actionOf(c)) {
+				out.bind(static_cast<Action>(i), c);
+			}
+		}
+	}
 	return out;
 }
 
@@ -263,6 +283,14 @@ void Controls::apply(const Change &change) {
 	Control key = change.control;
 	if (key.device == Control::Device::Axis) {
 		key.direction = 0;
+	}
+	// A button pressed while the modifier is held is its chord; let go, it is whichever of the two is held.
+	if (key.device == Control::Device::Pad && key.name != kModifier) {
+		const Control chord{Control::Device::Pad, std::string(kModifier) + "+" + key.name, 0};
+		const bool chordHeld = std::ranges::any_of(values_, [&](const auto &v) { return v.first == chord; });
+		if (change.value > 0.5f ? down({Control::Device::Pad, std::string(kModifier), 0}) : chordHeld) {
+			key = chord;
+		}
 	}
 	auto found = std::ranges::find_if(values_, [&](const auto &v) { return v.first == key; });
 	const float before = found == values_.end() ? 0.0f : found->second;

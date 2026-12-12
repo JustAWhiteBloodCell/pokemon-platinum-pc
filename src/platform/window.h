@@ -9,6 +9,7 @@
 #include "render/renderer.h"
 
 struct SDL_Gamepad;
+struct SDL_Joystick;
 
 namespace pt::platform {
 
@@ -54,10 +55,21 @@ public:
 	// that cannot be shown (minimized, resizing) is skipped.
 	[[nodiscard]] std::expected<void, Error> present(render::Renderer &renderer);
 	void setTitle(const std::string &title);
+	// The window fills its display, or goes back to a window.
+	void toggleFullscreen();
 	// Whether typing gives Text events as well as keys, with the system's keyboard layout and input methods.
 	void setTextInput(bool on);
 	// What happened since the last call.
 	[[nodiscard]] std::vector<Event> events();
+	// For checking a gamepad alone (pt_play --pad): a virtual gamepad that SDL announces as any other, whose button
+	// `button` (input::Control's name, "south") is held from the `first`th call of events() to the `last`th. Refused
+	// without the gamepad subsystem or a button of that name.
+	struct PadPress {
+		std::uint64_t first = 0, last = 0;
+		std::string button;
+	};
+	[[nodiscard]] std::expected<void, Error> playPad(std::vector<PadPress> presses);
+	[[nodiscard]] std::uint64_t polls() const { return polls_; }
 	// Nanoseconds since some point, only ever growing: for pacing what is shown, never read by the simulation.
 	[[nodiscard]] static std::uint64_t now();
 
@@ -68,6 +80,12 @@ private:
 	std::unique_ptr<Presenter> presenter_;
 	std::vector<std::unique_ptr<SDL_Gamepad, CloseGamepad>> gamepads_;  // every one plugged in
 	bool hasGamepads_ = false;  // the gamepad subsystem started
+	struct CloseJoystick {
+		void operator()(SDL_Joystick *joystick) const;
+	};
+	std::unique_ptr<SDL_Joystick, CloseJoystick> virtualPad_;  // playPad's
+	std::vector<std::pair<PadPress, int>> padPresses_;  // with each one's SDL button
+	std::uint64_t polls_ = 0;  // calls of events()
 };
 
 // The largest centered rectangle with the picture's shape that fits in outer.

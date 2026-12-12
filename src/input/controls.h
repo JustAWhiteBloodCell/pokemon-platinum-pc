@@ -40,8 +40,9 @@ enum class Action : std::uint8_t {
 	Save,     // save the state
 	Load,     // load it back
 	Quit,
+	Fullscreen,  // the window fills the display, or not
 };
-inline constexpr std::size_t kActions = 17;
+inline constexpr std::size_t kActions = 18;
 
 // The name used in the bindings file: "up", "confirm", "faster".
 std::string_view nameOf(Action action);
@@ -50,7 +51,9 @@ std::optional<Action> actionNamed(std::string_view name);
 // Something the player presses. Keys by SDL's name of the key's place on a US layout ("Z", "Left", "Space"); mouse
 // buttons "left", "middle", "right", "x1", "x2"; gamepad buttons by place ("south", "east", "west", "north", "start",
 // "back", "leftshoulder", "rightshoulder", "leftstick", "rightstick", "dpup", "dpdown", "dpleft", "dpright"); gamepad
-// axes ("leftx", "lefty", "rightx", "righty", "lefttrigger", "righttrigger") with the direction that counts.
+// axes ("leftx", "lefty", "rightx", "righty", "lefttrigger", "righttrigger") with the direction that counts. A gamepad
+// button pressed while "back" is held is its own control, "back+NAME" ("back+start"): back is the pad's modifier, so
+// a pad with no F keys reaches the engine's actions, and the button alone keeps its own action.
 struct Control {
 	enum class Device : std::uint8_t { Key, Mouse, Pad, Axis };
 	Device device = Device::Key;
@@ -78,8 +81,9 @@ public:
 
 	// The bindings file: one line an action, "action = control, control", in the actions' order; '#' starts a comment.
 	std::string save() const;
-	// A file that does not parse is refused whole, with the line that is wrong. Actions it does not name keep no
-	// controls: the file is what the player chose.
+	// A file that does not parse is refused whole, with the line that is wrong. An action it names has the controls
+	// it lists, none if none; an action it does not name (a file older than the action) has its default controls,
+	// less those the file binds to another action.
 	static Result<Bindings> parse(std::string_view text);
 
 	bool operator==(const Bindings &) const = default;
@@ -123,6 +127,8 @@ public:
 
 	// How far an axis must lean to count as pressed.
 	static constexpr float kDeadZone = 0.5f;
+	// The gamepad button that makes the others' chords (Control).
+	static constexpr std::string_view kModifier = "back";
 
 private:
 	bool down(const Control &control) const;

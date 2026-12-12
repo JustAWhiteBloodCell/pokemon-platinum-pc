@@ -191,6 +191,9 @@ int main(int argc, char **argv) {
 		if (input::has(pressed, Action::Quit)) {
 			running = false;
 		}
+		if (input::has(pressed, Action::Fullscreen)) {
+			(*window)->toggleFullscreen();
+		}
 		if (input::has(pressed, Action::Faster) || input::has(pressed, Action::Slower)) {
 			pacer.setSpeed(pacer.speed() + (input::has(pressed, Action::Faster) ? 1 : 0) - (input::has(pressed, Action::Slower) ? 1 : 0),
 							platform::Window::now());

@@ -1,9 +1,13 @@
 // Actions and bindings: the defaults, rebinding, the bindings file and its errors, held and pressed actions from the
 // platform's changes, and the field step's input made from them.
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <ranges>
 #include <string>
+#include <string_view>
+#include <vector>
 #include <unistd.h>
 
 #include "input/controls.h"
@@ -44,16 +48,28 @@ void defaults() {
 		}
 	}
 	check(b.actionOf(key("Z")) == Action::Confirm, "Z confirms");
+	// Every action from a pad alone, and the engine's from a keyboard without its F row.
+	for (std::size_t i = 0; i < input::kActions; ++i) {
+		const auto &cs = b.controls(static_cast<Action>(i));
+		check(std::ranges::any_of(cs, [](const Control &c) { return c.device != Device::Key && c.device != Device::Mouse; }),
+		      "every action has a gamepad control");
+	}
+	for (const Action a : {Action::Screens, Action::Mode, Action::Drain}) {
+		check(std::ranges::any_of(b.controls(a), [](const Control &c) {
+			return c.device == Device::Key && !(c.name.size() > 1 && c.name[0] == 'F');
+		}), "screens, mode and drain have a key outside the F row");
+	}
 	check(b.actionOf({Device::Axis, "lefty", -1}) == Action::Up, "the left stick up is up");
 	check(!input::actionNamed("jump"), "no action named jump");
 }
 
 void controlsText() {
-	for (const char *t : {"key:Z", "key:Left Shift", "key:,", "mouse:left", "pad:south", "axis:leftx-", "axis:lefttrigger+"}) {
+	for (const char *t : {"key:Z", "key:Left Shift", "key:,", "mouse:left", "pad:south", "pad:back+start", "axis:leftx-",
+						  "axis:lefttrigger+"}) {
 		const auto c = input::parseControl(t);
 		check(c && input::text(*c) == t, t);
 	}
-	for (const char *t : {"", "Z", "key:", "mouse:wheel", "pad:select", "axis:leftx", "axis:leftz+", "tv:on"}) {
+	for (const char *t : {"", "Z", "key:", "mouse:wheel", "pad:select", "pad:back+back", "pad:start+south", "pad:back+", "axis:leftx", "axis:leftz+", "tv:on"}) {
 		check(!input::parseControl(t), "a bad control is refused");
 	}
 }
@@ -74,8 +90,30 @@ void file() {
 	check(parsed && *parsed == b, "save and parse round-trip, a key named ',' too");
 
 	const auto partial = input::Bindings::parse("# mine\n\nconfirm = key:J\n");
-	check(partial && partial->controls(Action::Confirm).size() == 1 && partial->controls(Action::Cancel).empty(),
-	      "actions not named have no controls");
+	check(partial && partial->controls(Action::Confirm).size() == 1 &&
+	      partial->controls(Action::Cancel) == input::Bindings::defaults().controls(Action::Cancel),
+	      "an action named has what it lists; one not named its defaults");
+	// A file from before drain and fullscreen: those take their defaults, less a control the file gave another.
+	auto old = input::Bindings::defaults();
+	for (const Action a : {Action::Drain, Action::Fullscreen}) {
+		for (const Control &c : std::vector<Control>(old.controls(a))) {
+			old.unbind(c);
+		}
+	}
+	old.bind(Action::Menu, key("H"));
+	std::string text;
+	for (std::string_view line : std::views::split(old.save(), '\n') | std::views::transform([](auto r) {
+			 return std::string_view(r.begin(), r.end());
+		 })) {
+		if (!line.starts_with("drain") && !line.starts_with("fullscreen")) {
+			text += std::string(line) + "\n";
+		}
+	}
+	const auto older = input::Bindings::parse(text);
+	check(older && older->actionOf(key("F4")) == Action::Drain && older->actionOf(key("H")) == Action::Menu &&
+	      older->actionOf(key("F11")) == Action::Fullscreen, "an older file takes the new actions' defaults");
+	const auto none = input::Bindings::parse("drain =\n");
+	check(none && none->controls(Action::Drain).empty(), "an action named with no controls keeps none");
 	check(errorHas(input::Bindings::parse("jump = key:J"), "line 1: no such action"), "unknown action");
 	check(errorHas(input::Bindings::parse("\nconfirm = key"), "line 2:"), "bad control, with its line");
 	check(errorHas(input::Bindings::parse("confirm = key:J\nconfirm = key:K"), "second line"), "duplicate line");
@@ -129,6 +167,24 @@ void heldAndPressed() {
 
 	c.apply(press({Device::Mouse, "x1", 0}));
 	check(c.held().none(), "an unbound control does nothing");
+
+	// Back is the pad's modifier: start with it held quits, start alone opens the menu.
+	c.releaseAll();
+	(void)c.takePressed();
+	c.apply(press({Device::Pad, "back", 0}));
+	c.apply(press({Device::Pad, "start", 0}));
+	auto chord = c.takePressed();
+	check(input::has(chord, Action::Quit) && !input::has(chord, Action::Menu), "back and start quit");
+	c.apply(press({Device::Pad, "back", 0}, 0));
+	check(input::has(c.held(), Action::Quit), "the chord is held until its button is let go");
+	c.apply(press({Device::Pad, "start", 0}, 0));
+	check(c.held().none(), "and then let go");
+	c.apply(press({Device::Pad, "start", 0}));
+	chord = c.takePressed();
+	check(input::has(chord, Action::Menu) && !input::has(chord, Action::Quit), "start alone is the menu");
+	c.apply(press({Device::Pad, "back", 0}));
+	c.apply(press({Device::Pad, "start", 0}, 0));
+	check(c.held().none(), "start pressed before back is let go as itself");
 }
 
 void field() {
