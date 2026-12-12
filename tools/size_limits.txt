@@ -12,7 +12,6 @@ src/script/commands_field.cpp 993
 src/script/commands_party.cpp 1200
 src/script/commands_save.cpp 1201
 src/script/commands_text.cpp 1227
-src/script/state.h 1443
 tests/battle_effects_test.cpp 1221
 tests/battle_screen_test.cpp 1318
 tests/field_menu_test.cpp 1522
