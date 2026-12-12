@@ -346,13 +346,57 @@ Result<void> infatuatingTouch(Context &c, std::uint8_t target) {
 	return {};
 }
 
+// Effect Spore's touch: a second draw % 3 picks poison, paralysis or sleep; the toucher's ability or types
+// then keep it free with no message, and only a sleep that lands draws its length. Safeguard does not keep it.
+struct Spore {
+	std::uint32_t status;
+	std::array<Ability, 2> keeps;  // the abilities that keep it
+	bool poison;                   // Poison and Steel types are kept free
+};
+constexpr std::array kSpores{Spore{kPoisoned, {Ability::Immunity, Ability::Immunity}, true},
+                             Spore{kParalysed, {Ability::Limber, Ability::Limber}, false},
+                             Spore{0, {Ability::Insomnia, Ability::VitalSpirit}, false}};
+
+Result<void> sporingTouch(Context &c, std::uint8_t target) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	if (self.status != 0) {
+		return {};
+	}
+	if (self.ability == raw(Ability::Synchronize)) {
+		return fail("battle: Effect Spore on a battler with Synchronize is not measured");
+	}
+	if (s.battlers[target].hp == 0) {
+		return fail("battle: Effect Spore as its holder faints is not measured");
+	}
+	if (s.rng.next() % kTouchRoll >= kTouchOdds) {
+		return {};
+	}
+	const Spore &spore = kSpores[s.rng.next() % kSpores.size()];
+	const bool sunGuard = self.ability == raw(Ability::LeafGuard) && weatherAt(s) == Weather::Sun;
+	const bool kept = sunGuard || std::ranges::contains(spore.keeps, static_cast<Ability>(self.ability)) ||
+	                  (spore.poison && std::ranges::any_of(self.types, [](std::uint8_t t) {
+		                   return t == raw(Type::Poison) || t == raw(Type::Steel);
+	                   }));
+	if (kept) {
+		return {};
+	}
+	const auto loud = [&](const Battler &b) { return (b.condition & kUproarTurns) != 0; };
+	if (spore.status == 0 && std::ranges::any_of(std::span(s.battlers).first(s.count), loud)) {
+		return fail("battle: Effect Spore's sleep in an uproar is not measured");
+	}
+	self.status |= spore.status != 0 ? spore.status : s.rng.next() % kLengthSpan + kSleepShortest;
+	return {};
+}
+
 struct Touch {
 	Ability ability;
 	Result<void> (*touch)(Context &, std::uint8_t);
 };
-constexpr std::array<Touch, 3> kTouches{{{Ability::Static, paralysingTouch},
+constexpr std::array<Touch, 4> kTouches{{{Ability::Static, paralysingTouch},
                                          {Ability::FlameBody, burningTouch},
-                                         {Ability::CuteCharm, infatuatingTouch}}};
+                                         {Ability::CuteCharm, infatuatingTouch},
+                                         {Ability::EffectSpore, sporingTouch}}};
 
 const Touch *touchOf(const Battler &holder) {
 	const auto at =
@@ -371,7 +415,7 @@ Result<void> touched(Context &c, std::uint8_t target, const Action &a) {
 		return {};
 	}
 	if (c.state.count == kDoubleCount) {
-		return fail("battle: Static, Flame Body or Cute Charm in a double battle is not measured");
+		return fail("battle: a touch ability in a double battle is not measured");
 	}
 	return t->touch(c, target);
 }
@@ -380,7 +424,7 @@ Result<void> touched(Context &c, std::uint8_t target, const Action &a) {
 // damage, Bide, Beat Up or U-turn (battle.md, Abilities).
 Result<void> touchUnmeasured(const Context &c, std::uint8_t target) {
 	if (touchOf(c.state.battlers[target]) != nullptr && (c.move.flags & kContact) != 0) {
-		return fail("battle: Static, Flame Body or Cute Charm after this kind of hit is not measured");
+		return fail("battle: a touch ability after this kind of hit is not measured");
 	}
 	return {};
 }

@@ -667,6 +667,18 @@ CASES.update({
 	                   {**HUGE, **player_move(33, 35), **extra})
 	for i, (name, extra) in enumerate(STAGE_CASES) for k in range(4)
 })
+# Effect Spore (27): the wild Starly holds it and the player Tackles it every turn: as it is, with Limber (7),
+# with Insomnia (15), with Immunity (17), already poisoned, and with Gust (16, no touch).
+EFFECT_SPORE, LIMBER, INSOMNIA, IMMUNITY = 27, 7, 15, 17
+CASES.update({
+	f"spore-{name}{k}": Case(WILD, (0x90000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                         {**LONG, **player_move(33, 35), (1, ABILITY): bytes([EFFECT_SPORE]), **extra})
+	for i, (name, extra, count) in enumerate((
+		("plain", {}, 10), ("limber", {(0, ABILITY): bytes([LIMBER])}, 5),
+		("insomnia", {(0, ABILITY): bytes([INSOMNIA])}, 5), ("immunity", {(0, ABILITY): bytes([IMMUNITY])}, 5),
+		("poisoned", {(0, 0x6C): bytes([0x08])}, 3), ("gust", player_move(16, 35), 3)))
+	for k in range(count)
+})
 # Flame Body (49): the wild Starly holds it and the player Tackles it every turn: as it is, with Water Veil
 # (41), already paralysed, and with Gust (16, no touch). Steadfast (80): the player holds it, and the wild
 # Starly's Headbutt (29, a flinch chance) comes first.

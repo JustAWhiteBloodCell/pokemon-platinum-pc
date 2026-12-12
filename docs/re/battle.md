@@ -1419,8 +1419,8 @@ in the table refuses the battle as an unplayed move does: at each turn's start, 
 ability that acts with a status. The table is in data.cpp (`abilityPlayed`); what each ability does is public
 knowledge, a `guess` for each until a harness run plays it.
 
-Refused always: Speed Boost, Compound Eyes, Color Change, Rough Skin, Wonder Guard, Effect
-Spore, Huge Power, Poison Point, Truant, Forecast, Marvel Scale, Tangled Feet, Anger Point, Heatproof, Dry
+Refused always: Speed Boost, Compound Eyes, Color Change, Rough Skin, Wonder Guard, Huge
+Power, Poison Point, Truant, Forecast, Marvel Scale, Tangled Feet, Anger Point, Heatproof, Dry
 Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall, Forewarn,
 Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, and Bad Dreams. Refused only where they act:
 Lightning Rod, Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held
@@ -1435,8 +1435,10 @@ Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634; w
 Soundproof, 674; with False Swipe and Pressure, 682; with Hustle and Pure Power, 701; with Flame Body and
 Steadfast, 711; with the weather abilities, 719; with Water Absorb and Volt Absorb, 722; with Technician, 723.
 The abilities left, ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the number alone
-after: Speed Boost 5 (1), Effect Spore 4 (0). None of the recorded battles (build/*.txt) but the static, fat,
-charm, rival, sound, pressure, attack, flame, steadfast, weather, absorb and tech cases holds one.
+after: Speed Boost 5 (1). Simple, Unaware and Effect Spore, played next, held up no trainer alone but wild
+Pokémon, Route 201's Bidoof among them. None of the recorded battles (build/*.txt) but the static, fat, charm,
+rival, sound, pressure, attack, flame, steadfast, weather, absorb, tech, unaware, simple and spore cases holds
+one.
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep
@@ -1589,6 +1591,18 @@ at +2 Attack, -2 accuracy, -2 Defence and against Unaware: 38 cases, 190 of 190 
 read, 48 of 56; Mold Breaker not read, 95 of 99; the attacker's Unaware not read, 65 of 76; accuracy without
 either, 81 of 89 and 69 of 72. Refused, as not measured: Mold Breaker's accuracy at Simple or Unaware. Not run:
 Simple's stages in turn order, the special stats, and the AI's estimate with either.
+
+**Effect Spore** (27): after a hit with a move that touches lands on its holder and deals damage, with the
+toucher standing and free of a status, one draw: `draw % 10 < 3` passes, then a second draw `% 3` picks poison
+(0), paralysis (1) or sleep (2). The toucher's Immunity or a Poison or Steel type keeps the poison, Limber the
+paralysis, Insomnia or Vital Spirit the sleep, and Leaf Guard in sun all three, after both draws and with no
+message; Safeguard does not. A sleep that lands draws its length as a move's does. Mold Breaker does not stop it
+(`likely`, from the explainer: the after-hit switch 0x022572CA). `confirmed`: `battle_turns.py`'s spore cases, a
+wild Starly with it Tackled every turn by the player as it is, with Limber, Insomnia or Immunity, already
+poisoned, and with Gust (no touch): 31 cases, 186 of 186 turns the same. With a draw at a toucher with a status,
+135 of 150; the pick's order changed, 130 of 145; Limber, Insomnia or Immunity not read, 180 of 181, 174 of 177
+and 178 of 180. Refused, as not measured: the touch as the holder faints, a toucher with Synchronize, the sleep
+in an uproar, the paths Static refuses, and a double battle.
 
 ## The AI's ability guess
 
