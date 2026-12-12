@@ -1,0 +1,43 @@
+# Builds the Flatpak bundle (docs/design/release.md) on each push to main, as an artifact, and attaches it to a
+# release on a v* tag. Only what needs no ROM runs here: the build, the tests (each skips its ROM part) and the
+# tools' own tests. Nothing downloads or holds game content.
+name: release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  flatpak:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flatpak and flatpak-builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Sdk//26.08 org.freedesktop.Platform//26.08 \
+            org.freedesktop.Platform.GL.default//26.08
+      - name: Tools' tests
+        run: |
+          python3 -m unittest discover -s tools -p 'test_*.py'
+          python3 tools/packaging/test_package.py
+      - name: Build and test in the SDK
+        run: |
+          sources=$(python3 tools/fetch.py)
+          flatpak run --filesystem=$PWD --filesystem=$sources:ro --env=PT_SOURCES=$sources --env=LIBGL_ALWAYS_SOFTWARE=1 \
+            --command=sh org.freedesktop.Sdk//26.08 -c \
+            'cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build/ci && ctest --test-dir build/ci --output-on-failure -j4'
+      - name: Bundle
+        run: python3 tools/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak
+          path: build/*.flatpak
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/*.flatpak --title "$GITHUB_REF_NAME" --generate-notes || gh release upload "$GITHUB_REF_NAME" build/*.flatpak --clobber

@@ -69,6 +69,7 @@
 #include <vector>
 
 #include "apps/pt_play_parts.h"
+#include "apps/rom_pick.h"
 #include "user/directories.h"
 
 using namespace pt;
@@ -110,6 +111,14 @@ int main(int argc, char **argv) {
 		return fail(parsed.error().message);
 	}
 	Args &args = *parsed;
+	// With a window and no ROM given, the remembered one or the player's pick (docs/design/release.md).
+	if (args.romPath.empty() && args.picture.empty() && args.benchSeconds <= 0) {
+		auto picked = apps::pickRom(user::configDirectory(user::processEnvironment()));
+		if (!picked) {
+			return fail(picked.error());
+		}
+		args.romPath = picked->string();
+	}
 	if (args.romPath.empty()) {
 		return fail("give the ROM: --rom or PT_ROM");
 	}
@@ -151,7 +160,7 @@ int main(int argc, char **argv) {
 			}
 		}
 		controls.emplace(std::move(bindings));
-		auto made = platform::Window::create("pokemon-platinum-pc", {1024, 768}, args.api);
+		auto made = platform::Window::create("PT Engine", {1024, 768}, args.api);
 		if (!made) {
 			return fail(made.error().message);
 		}

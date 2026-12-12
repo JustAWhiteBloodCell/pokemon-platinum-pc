@@ -330,6 +330,11 @@ add_test(NAME medicine COMMAND medicine_test)
 add_executable(form_test tests/form_test.cpp)
 target_link_libraries(form_test PRIVATE pt_wild)
 add_test(NAME form COMMAND form_test)
+# The ROM remembered for a run without --rom (docs/design/release.md, The ROM).
+add_executable(rom_pick_test tests/rom_pick_test.cpp src/apps/rom_pick.cpp)
+target_include_directories(rom_pick_test PRIVATE src)
+target_link_libraries(rom_pick_test PRIVATE SDL3::SDL3)
+add_test(NAME rom_pick COMMAND rom_pick_test)
 # The first playable build: the field, the zone around the player and the player (docs/design/play.md).
 add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_actions.cpp src/apps/play_battle.cpp
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_message.cpp
@@ -337,7 +342,7 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_actions.cpp src/
 	src/apps/play_save.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_sim pt_wild pt_eggs pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
 add_executable(pt_play src/apps/pt_play.cpp src/apps/pt_play_args.cpp src/apps/pt_play_still.cpp src/apps/pt_play_title.cpp
-	src/apps/pt_play_window.cpp)
+	src/apps/pt_play_window.cpp src/apps/rom_pick.cpp)
 target_link_libraries(pt_play PRIVATE pt_new_game pt_cut_in pt_intro_screen pt_naming_screen pt_title_screen pt_starter_screen pt_swirl_screen pt_battle_screen pt_field_menu pt_shop_screen pt_records_screen pt_trade_play pt_game_audio pt_play_core pt_input pt_user pt_platform)
 add_executable(play_test tests/play_test.cpp tests/play_battle_test.cpp tests/play_field_test.cpp tests/play_saves_test.cpp
 	tests/play_screens_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_talk_test.cpp)

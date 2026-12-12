@@ -1,0 +1,82 @@
+# The Flatpak of the engine (docs/design/release.md). It holds no game content: the player picks their own ROM on
+# the first run. tools/package.py builds it into build/package/ and writes the bundle; it checks first that the
+# pinned files below match cmake/sources.cmake. The desktop file, metainfo and icon are inline, as the repository
+# keeps only known text types.
+app-id: io.github.justawhitebloodcell.PtEngine
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+command: pt-engine
+finish-args:
+  - --device=dri          # Vulkan and OpenGL
+  - --device=input        # gamepads
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc           # X11's shared memory
+  - --socket=pulseaudio
+modules:
+  - name: pt-engine
+    buildsystem: simple
+    build-commands:
+      - cmake -S . -B _build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPT_SOURCES=$PWD/pinned -DPT_CCACHE=PT_CCACHE-NOTFOUND
+      - cmake --build _build --target pt_play
+      - install -Dm755 _build/pt_play /app/bin/pt_play
+      - install -Dm755 packaging/pt-engine.sh /app/bin/pt-engine
+      - install -Dm644 -t /app/share/pt-engine/field scripts/field/*.lua
+      - install -Dm644 $FLATPAK_ID.desktop /app/share/applications/$FLATPAK_ID.desktop
+      - install -Dm644 $FLATPAK_ID.metainfo.xml /app/share/metainfo/$FLATPAK_ID.metainfo.xml
+      - install -Dm644 $FLATPAK_ID.svg /app/share/icons/hicolor/scalable/apps/$FLATPAK_ID.svg
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - build
+          - .harness
+          - .git
+          - .claude
+      - type: inline
+        dest-filename: io.github.justawhitebloodcell.PtEngine.desktop
+        contents: |
+          [Desktop Entry]
+          Type=Application
+          Name=PT Engine
+          Comment=Plays your own Nintendo DS game dump on a PC with a native engine
+          Exec=pt-engine
+          Icon=io.github.justawhitebloodcell.PtEngine
+          Categories=Game;
+          Terminal=false
+      - type: inline
+        dest-filename: io.github.justawhitebloodcell.PtEngine.metainfo.xml
+        contents: |
+          <?xml version="1.0" encoding="UTF-8"?>
+          <component type="desktop-application">
+            <id>io.github.justawhitebloodcell.PtEngine</id>
+            <metadata_license>CC0-1.0</metadata_license>
+            <name>PT Engine</name>
+            <summary>A native engine that plays your own ROM</summary>
+            <description>
+              <p>A native C++ engine with Vulkan or OpenGL, one screen and PC controls. It holds no game content: on the
+              first run it asks for your own ROM and remembers it.</p>
+            </description>
+            <launchable type="desktop-id">io.github.justawhitebloodcell.PtEngine.desktop</launchable>
+            <content_rating type="oars-1.1"/>
+          </component>
+      - type: inline
+        dest-filename: io.github.justawhitebloodcell.PtEngine.svg
+        contents: |
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+            <rect x="4" y="4" width="56" height="56" rx="12" fill="#2b3a55"/>
+            <rect x="14" y="14" width="36" height="24" rx="3" fill="#9fc3e7"/>
+            <circle cx="22" cy="48" r="4" fill="#e8eef5"/>
+            <circle cx="42" cy="48" r="4" fill="#e8eef5"/>
+          </svg>
+      - type: file
+        url: https://www.lua.org/ftp/lua-5.4.9.tar.gz
+        sha256: 2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6
+        dest: pinned
+        dest-filename: lua-5.4.9.tar.gz
+      - type: file
+        url: https://github.com/LuaJIT/LuaJIT/archive/b82d612fe6d4d9901e63cb9fb9d7ddd201b03180.tar.gz
+        sha256: f3d3ac2702e8fac5e7db30d8ac8092e5180113f769d6f5ae0ac88d1f79c2ae9e
+        dest: pinned
+        dest-filename: luajit-b82d612fe6d4d9901e63cb9fb9d7ddd201b03180.tar.gz

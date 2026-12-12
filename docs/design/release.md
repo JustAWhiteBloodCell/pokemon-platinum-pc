@@ -1,0 +1,59 @@
+# Release builds
+
+The engine ships as a Flatpak bundle that runs on Linux, the Steam Deck included, from the desktop or from Steam's
+Game Mode as a non-Steam game. The bundle holds the engine and its field rules, nothing of the game: each player
+gives their own ROM. Windows is not built yet (open-items.md O10).
+
+## The bundle
+
+`packaging/io.github.justawhitebloodcell.PtEngine.yml` is the Flatpak manifest: the Freedesktop 26.08 runtime and SDK
+the README builds with, a Release build of `pt_play` (Vulkan and OpenGL, SDL3 from the runtime), the field rules
+`scripts/field/` and the pinned sources of `cmake/sources.cmake`, by the same hashes. The app id and its name, PT
+Engine, leave out the game's name.
+
+    tools/package.py                 build/io.github.justawhitebloodcell.PtEngine.flatpak
+    tools/package.py --install-deps  fetches the runtime and SDK from Flathub first
+
+`package.py` refuses a manifest whose pinned files differ from `cmake/sources.cmake` (`tools/packaging/test_package.py`),
+builds with the host's flatpak-builder or Flathub's `org.flatpak.Builder` into `build/package/`, and writes the
+bundle, which names Flathub for its runtime.
+
+`.github/workflows/release.yml` builds and tests on each push to main (the tests skip their ROM parts), uploads the
+bundle as an artifact, and attaches it to a release on a `v*` tag.
+
+## The sandbox
+
+The app asks for the GPU (`--device=dri`), gamepads (`--device=input`), Wayland with X11 as a fallback, PulseAudio,
+and nothing of the home folder. The ROM comes through the file chooser portal. Its own folders are the Flatpak's
+under `~/.var/app/io.github.justawhitebloodcell.PtEngine/`: `config/pokemon-platinum-pc/` (controls and the ROM's
+path), `data/game.sav` (the save) and `cache/pokemon-platinum-pc/` (converted assets). The window's title is the
+app's name, PT Engine.
+
+## The ROM
+
+`pt_play` with a window and no `--rom` reads the path in `rom-path.txt` in its config folder
+(`user::configDirectory`). With none, or one that
+names no file, it opens the system's open-file dialog (SDL's, which in the Flatpak is the portal's) and keeps the
+path chosen. The portal's path stays readable on later runs. `--rom` and `PT_ROM` still win, and a run without a
+window (`--picture`, `--bench`) still needs one of them. Nothing downloads a ROM. `rom_pick_test` checks the kept
+path: read back, replaced, and not kept when it names no file or is empty.
+
+## On a Steam Deck
+
+1. In Desktop Mode, copy the bundle to the Deck and install it:
+   `flatpak install --user io.github.justawhitebloodcell.PtEngine.flatpak` (the runtime comes from Flathub).
+2. Run PT Engine once from the application menu and pick the ROM in the dialog. It is remembered.
+3. In Steam: Add a Game, Add a Non-Steam Game, tick PT Engine. Steam runs it with `flatpak run`.
+4. In Game Mode it starts at the title. Steam Input's gamepad is read as a gamepad; the controls are the engine's
+   (docs/design/controls.md).
+
+To give the ROM without the dialog, let the app read its folder and pass it:
+`flatpak override --user --filesystem=/path/to/folder:ro io.github.justawhitebloodcell.PtEngine`, then the launch
+options `--rom /path/to/folder/game.nds`. If a gamepad is not seen (a Flatpak older than 1.15.6 does not know
+`--device=input`), `flatpak override --user --device=all io.github.justawhitebloodcell.PtEngine`.
+
+Tested on a Linux desktop (KDE, Wayland): `tools/package.py` built the bundle (2.1 MB: the two programs, the
+field rules, the desktop file, metainfo and icon), `flatpak install --user` installed it, and `flatpak run` with no
+`--rom` opened the portal's file dialog, filtered to `.nds`; with the path kept in `rom-path.txt` and its folder
+readable, it ran to the title from the local ROM. Not tested: a real Steam Deck, Game Mode, the dialog under
+gamescope, a pick through the dialog to the end, and the CI workflow on GitHub.

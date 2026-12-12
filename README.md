@@ -35,10 +35,13 @@ gives them to the party, uses medicine, repels and the Escape Rope, and throws t
 | 🟡 | Pokédex | What it lists and records, and its unlocks, as the game does; list, entry and area pages with pictures drawn as the game's, in play too ([screen](docs/design/pokedex-screen.md)) |
 | 🟡 | Trainer card | Front and back from the player entry, built from the save, turned with A; Down shows the badge case ([card](docs/design/trainer-card.md)) |
 | 🟡 | Options | The options screen as the game's, kept in the save; play uses the frame, the text speed, the sound, the battle style and scene ([options](docs/design/options.md)) |
+| 🟡 | Release | A Flatpak bundle for Linux and the Steam Deck; it asks for your ROM on the first run ([release](docs/design/release.md)) |
 
 ## Play
 
-Linux with [Flatpak](https://flatpak.org):
+The release bundle installs with `flatpak install --user` and asks for your ROM on the first run; on a Steam Deck
+add it to Steam as a non-Steam game ([release](docs/design/release.md)). To run a build of your own, Linux with
+[Flatpak](https://flatpak.org):
 
 ```bash
 flatpak install flathub org.freedesktop.Sdk//26.08

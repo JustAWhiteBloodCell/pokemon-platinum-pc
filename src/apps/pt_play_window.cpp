@@ -487,7 +487,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			return Ended::Title;
 		}
 		const sim::FieldState &s = game.state();
-		window->setTitle("pokemon-platinum-pc  zone " + std::to_string(s.zone) + "  " + std::to_string(s.x) + "," +
+		window->setTitle("PT Engine  zone " + std::to_string(s.zone) + "  " + std::to_string(s.x) + "," +
 							std::to_string(s.z) + "  " + std::to_string(pacer.speed()) + "x  " +
 							std::to_string(drawing->triangles()) + " triangles" + (battle->drain() == apps::HpDrain::Fast ? "" : "  HP drain: game") + (broken ? "  rules failed" : "") +
 							(scriptError.empty() ? "" : "  script stopped: " + scriptError));
