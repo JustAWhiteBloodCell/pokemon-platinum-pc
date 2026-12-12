@@ -117,6 +117,25 @@ Result<Turn> healed(BattleState &state, std::uint16_t hp, std::uint8_t enemySlot
 	return enemyAlone(state, std::move(next), enemySlot, data, std::move(turn));
 }
 
+// The trainer's bag item in place of its move (battle.md, The trainer's items): its use, then the player's move
+// alone.
+Result<Turn> trainerUsed(BattleState &state, std::uint16_t item, std::uint8_t playerSlot, const Data &data,
+                         Turn turn) {
+	BattleState next = state;
+	if (auto r = useItem(next.battlers[1], item, data); !r) {
+		return std::unexpected(r.error());
+	}
+	turn.trainerItem = item;
+	opening(next);
+	next.rng.next();
+	next.rng.next();
+	if (auto r = alone(next, 0, playerSlot, data, turn); !r) {
+		return std::unexpected(r.error());
+	}
+	state = std::move(next);
+	return turn;
+}
+
 // The player's switch, after the enemy's choice (battle.md, Switching): the newcomer in, one pair, the enemy's move.
 Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t enemySlot, const Data &data, Turn turn) {
 	state.lastMoveUnknown = true;

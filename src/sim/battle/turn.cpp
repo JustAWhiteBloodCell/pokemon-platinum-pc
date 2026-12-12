@@ -373,11 +373,12 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 	}
 	Turn turn;
 	std::optional<std::size_t> enemySwitch;
+	std::optional<std::uint16_t> enemyItem;
 	// A battler in Bide's turns or recharging is not asked: its AI makes no draw (battle-moves.md, Bide;
 	// Recharge).
 	const auto enemyLocked = lockedSlot(state.battlers[1], data);
 	auto chosen = enemyLocked ? Result<std::uint8_t>(*enemyLocked)
-	              : state.kind == Kind::Trainer ? chooseTrainer(state, data, &enemySwitch)
+	              : state.kind == Kind::Trainer ? chooseTrainer(state, data, &enemySwitch, &enemyItem)
 	                                            : chooseEnemy(state, data);
 	if (!chosen) {
 		return std::unexpected(chosen.error());
@@ -388,6 +389,15 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 			            "is not measured");
 		}
 		return enemySwitched(state, *enemySwitch, input.player[0].slot, data, std::move(turn));
+	}
+	if (enemyItem) {
+		if (input.enemySlot || input.run || input.switchTo || input.ball || input.heal) {
+			return fail("battle: the trainer's item with a forced move or the player's run, switch, ball or item is "
+			            "not measured");
+		}
+		const std::uint8_t mine = struggles(state.battlers[0]) ? kStruggleSlot : input.player[0].slot;
+		return trainerUsed(state, *enemyItem, lockedSlot(state.battlers[0], data).value_or(mine), data,
+		                   std::move(turn));
 	}
 	turn.enemyChoice = *chosen;
 	std::uint8_t enemySlot = *chosen;

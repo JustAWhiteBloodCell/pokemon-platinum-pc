@@ -1,0 +1,164 @@
+// Trainer AI: the trainer's bag items, chosen before its move and used in its place (battle.md, The trainer's
+// items).
+
+#include "sim/battle/ai_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+// The party-use bytes the decision and the use read (items.md, Party use).
+constexpr std::size_t kCuresByte = 0, kHealsByte = 5, kAmountByte = 13;
+constexpr std::uint8_t kHealsHp = 0x04, kGuardSpec = 0x80;
+constexpr std::uint16_t kFullRestore = 23;
+constexpr std::uint8_t kWholeHp = 255;  // an amount that heals all of it
+constexpr std::uint32_t kLowShare = 4;  // below a quarter of the maximum HP
+
+// The cures of byte 0, each with the status bits it clears; confusion is read from the condition word.
+struct Cure {
+	std::uint8_t bit;
+	std::uint32_t status;
+};
+constexpr std::array<Cure, 5> kCures{{{0x01, kSleepBits},
+                                      {0x02, kPoisoned | kBadlyPoisoned | kToxicCounter},
+                                      {0x04, kBurned},
+                                      {0x08, kFreezeBit},
+                                      {0x10, kParalysed}}};
+constexpr std::uint8_t kConfusionCure = 0x20, kAnyCure = 0x3F;
+
+// The X items' stages, by stat: the nibble of the party-use bytes that holds it (byte 1 high, byte 2 low and
+// high, byte 3 low and high, byte 4 low).
+struct Boost {
+	Stage stat;
+	std::size_t byte;
+	bool high;
+};
+constexpr std::array<Boost, 6> kBoosts{{{Attack, 1, true},
+                                        {Defence, 2, false},
+                                        {SpAttack, 2, true},
+                                        {SpDefence, 3, false},
+                                        {Speed, 3, true},
+                                        {Accuracy, 4, false}}};
+
+std::uint8_t nibble(const std::array<std::uint8_t, 18> &use, const Boost &b) {
+	return b.high ? use[b.byte] >> 4 : use[b.byte] & 0x0F;
+}
+
+const std::array<std::uint8_t, 18> &useOf(std::uint16_t item, const Data &data) {
+	static constexpr std::array<std::uint8_t, 18> kNone{};
+	return item < data.partyUse.size() ? data.partyUse[item] : kNone;
+}
+
+// The cures of `use` that `b` needs.
+std::uint8_t needed(const std::array<std::uint8_t, 18> &use, const Battler &b) {
+	std::uint8_t out = 0;
+	for (const Cure &c : kCures) {
+		if ((use[kCuresByte] & c.bit) != 0 && (b.status & c.status) != 0) {
+			out |= c.bit;
+		}
+	}
+	if ((use[kCuresByte] & kConfusionCure) != 0 && (b.condition & kConfusionTurns) != 0) {
+		out |= kConfusionCure;
+	}
+	return out;
+}
+
+// Whether the trainer uses `item` on `b`, by the first test that fits it: the Full Restore below a quarter
+// of the maximum HP; an HP item below a quarter, or with more missing than it heals; a cure the battler
+// needs; an X item or Guard Spec. on the battler's first turn out.
+Result<bool> wanted(std::uint16_t item, const Battler &b, bool firstTurn, const Data &data) {
+	const std::array<std::uint8_t, 18> &use = useOf(item, data);
+	const bool low = b.hp != 0 && b.hp < b.maxHp / kLowShare;
+	if (item == kFullRestore) {
+		return low;
+	}
+	if ((use[kHealsByte] & kHealsHp) != 0) {
+		return b.hp != 0 && (low || b.maxHp - b.hp > use[kAmountByte]);
+	}
+	if ((use[kCuresByte] & kAnyCure) != 0) {
+		return needed(use, b) != 0;
+	}
+	if (firstTurn && !trainerItemPlayed(item, data)) {
+		return fail(std::format("battle: the trainer's item {} is not measured", item));
+	}
+	return firstTurn && std::ranges::any_of(kBoosts, [&](const Boost &k) { return nibble(use, k) != 0; });
+}
+
+}  // namespace
+
+bool trainerItemPlayed(std::uint16_t item, const Data &data) {
+	const std::array<std::uint8_t, 18> &use = useOf(item, data);
+	if (item == kFullRestore || (use[kHealsByte] & kHealsHp) != 0 || (use[kCuresByte] & kAnyCure) != 0) {
+		return true;
+	}
+	const bool boosts = std::ranges::any_of(kBoosts, [&](const Boost &k) { return nibble(use, k) != 0; });
+	return boosts && (use[kCuresByte] & kGuardSpec) == 0;
+}
+
+Result<std::optional<std::uint16_t>> trainerItem(BattleState &state, const Data &data) {
+	const Battler &self = state.battlers[1];
+	std::size_t living = self.hp != 0 ? 1U : 0U;
+	for (std::uint8_t k = 0; k < state.reserves; ++k) {
+		living += state.reserve[k].hp != 0 ? 1U : 0U;
+	}
+	const bool firstTurn = state.arrived[1] == state.turns;
+	std::optional<std::uint16_t> used;
+	// Each slot that passes is spent, a later one over an earlier: two alike are spent on one use.
+	for (std::size_t k = 0; k < state.trainerItems.size(); ++k) {
+		const std::uint16_t item = state.trainerItems[k];
+		if (item == 0 || (k > 0 && living + k > std::size_t{state.trainerParty} + 1)) {
+			continue;
+		}
+		auto passes = wanted(item, self, firstTurn, data);
+		if (!passes) {
+			return std::unexpected(passes.error());
+		}
+		if (*passes) {
+			used = item;
+			state.trainerItems[k] = 0;
+		}
+	}
+	return used;
+}
+
+Result<void> useItem(Battler &b, std::uint16_t item, const Data &data) {
+	const std::array<std::uint8_t, 18> &use = useOf(item, data);
+	if (item == kFullRestore) {
+		b.hp = b.maxHp;
+		b.status = 0;
+		b.condition &= ~kConfusionTurns;
+		return {};
+	}
+	if ((use[kHealsByte] & kHealsHp) != 0) {
+		const auto missing = static_cast<std::uint16_t>(b.maxHp - b.hp);
+		b.hp = static_cast<std::uint16_t>(b.hp + (use[kAmountByte] == kWholeHp
+		                                              ? missing
+		                                              : std::min<std::uint16_t>(use[kAmountByte], missing)));
+		return {};
+	}
+	const std::uint8_t cures = needed(use, b);
+	if (cures != 0) {
+		for (const Cure &c : kCures) {
+			if ((cures & c.bit) != 0) {
+				b.status &= ~c.status;
+			}
+		}
+		if ((cures & kConfusionCure) != 0) {
+			b.condition &= ~kConfusionTurns;
+		}
+		return {};
+	}
+	for (const Boost &k : kBoosts) {
+		b.stages[k.stat] = static_cast<std::uint8_t>(std::min<int>(b.stages[k.stat] + nibble(use, k), kMaxStage));
+	}
+	return {};
+}
+
+}  // namespace pt::sim::battle

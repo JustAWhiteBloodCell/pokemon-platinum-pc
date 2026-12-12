@@ -38,6 +38,8 @@ Result<Turn> enemyAlone(BattleState &state, BattleState next, std::uint8_t enemy
 Result<std::uint32_t> throwable(const BattleState &state, std::uint16_t ball, const Data &data);
 Result<Turn> thrown(BattleState &state, std::uint16_t ball, std::uint32_t value, std::uint8_t enemySlot,
                     const Data &data, Turn turn);
+Result<Turn> trainerUsed(BattleState &state, std::uint16_t item, std::uint8_t playerSlot, const Data &data,
+                         Turn turn);
 Result<Turn> healed(BattleState &state, std::uint16_t hp, std::uint8_t enemySlot, const Data &data,
                     Turn turn);
 Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t enemySlot, const Data &data,

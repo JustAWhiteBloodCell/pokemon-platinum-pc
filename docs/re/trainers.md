@@ -82,6 +82,7 @@ reading is wrong for trainers. Wormadam in form 2 (trainer 491's second) is not 
 ## Harness questions
 
 1. What byte 1 does (one entry in the ROM sets it).
-2. How the trainer's items are used in battle.
+2. How the trainer's items are used in a double or multi battle (single battles: [battle.md](battle.md), The
+   trainer's items).
 3. The AI flags: which AI scripts run (`battle/tr_ai/tr_ai_seq.narc`, not covered yet).
 4. Battle kind 2 and how a double battle picks its two trainers.

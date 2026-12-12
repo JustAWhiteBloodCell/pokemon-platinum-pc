@@ -105,7 +105,7 @@ bool readBattler(std::istringstream &in, Battler &b, bool growth) {
 // misread. Version 3 adds the personality, IVs, experience, effort values, trainer id and move-effect word.
 constexpr std::string_view kFormat = "format battle_turns 3", kFormatTwo = "format battle_turns 2";
 std::map<std::string, std::size_t> lineWords(std::size_t battlerWords) {
-	return {{"battler", 2 + battlerWords}, {"member", 1 + battlerWords}, {"turn", 3 + 2 * battlerWords}};
+	return {{"battler", 2 + battlerWords}, {"member", 1 + battlerWords}, {"turn", 3 + 2 * battlerWords}, {"items", 6}};
 }
 
 std::vector<Recorded> readTurns(const char *path) {
@@ -167,6 +167,15 @@ std::vector<Recorded> readTurns(const char *path) {
 			                {std::uint16_t(moves[0]), std::uint16_t(moves[1]), std::uint16_t(moves[2]),
 			                 std::uint16_t(moves[3])},
 			                personality, own});
+		} else if (word == "items" && !out.empty()) {
+			// the trainer's four bag items and its party's size at the start (battle.md, The trainer's items)
+			unsigned item = 0, size = 0;
+			for (std::uint16_t &slot : out.back().start.trainerItems) {
+				in >> item;
+				slot = std::uint16_t(item);
+			}
+			in >> size;
+			out.back().start.trainerParty = std::uint8_t(size);
 		} else if (word == "battler" && !out.empty()) {
 			int i = 0;
 			in >> i;

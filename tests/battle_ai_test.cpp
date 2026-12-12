@@ -13,6 +13,7 @@
 #include "battle_fixture.h"
 #include "rom/rom.h"
 #include "rom_fixture.h"
+#include "sim/battle/ai.h"
 #include "sim/battle/turn.h"
 #include "sim/rng.h"
 
@@ -20,6 +21,78 @@ using namespace pt;
 using namespace pt::test::battle;
 
 namespace {
+
+// The trainer's bag items (docs/re/battle.md, The trainer's items), with synthetic party-use bytes: a Potion
+// heals 20, a Full Restore all and every status, a Burn Heal cures a burn, an X Attack raises Attack by one.
+void trainerItems() {
+	constexpr std::uint16_t kPotion = 17, kBurnHeal = 19, kFullRestore = 23, kXAttack = 57, kGuardSpec = 55;
+	Data d = data();
+	d.partyUse.resize(468);
+	d.partyUse[kPotion][5] = 0x04;
+	d.partyUse[kPotion][13] = 20;
+	d.partyUse[kFullRestore][0] = 0x3F;
+	d.partyUse[kFullRestore][5] = 0x04;
+	d.partyUse[kFullRestore][13] = 255;
+	d.partyUse[kBurnHeal][0] = 0x04;
+	d.partyUse[kXAttack][1] = 0x10;
+	d.partyUse[kGuardSpec][0] = 0x80;
+	const auto trainerWith = [](std::array<std::uint16_t, 4> items, std::uint16_t hp) {
+		BattleState s = wild(1);
+		s.kind = Kind::Trainer;
+		s.battlers[1].maxHp = 200;
+		s.battlers[1].hp = hp;
+		s.trainerItems = items;
+		s.trainerParty = 1;
+		s.turns = 3;  // not the battler's first turn out
+		return s;
+	};
+	// No draws, and two Potions alike both spent on one heal.
+	BattleState s = trainerWith({kPotion, kPotion, 0, 0}, 170);
+	const std::uint32_t seed = s.rng.state;
+	auto used = trainerItem(s, d);
+	PT_CHECK(used && *used == kPotion && s.trainerItems == (std::array<std::uint16_t, 4>{}) && s.rng.state == seed);
+	// A Potion waits until more than 20 HP are missing.
+	s = trainerWith({kPotion, 0, 0, 0}, 180);
+	used = trainerItem(s, d);
+	PT_CHECK(used && !*used && s.trainerItems[0] == kPotion);
+	// The Full Restore only below a quarter.
+	s = trainerWith({kFullRestore, 0, 0, 0}, 50);
+	used = trainerItem(s, d);
+	PT_CHECK(used && !*used);
+	s = trainerWith({kFullRestore, 0, 0, 0}, 49);
+	s.battlers[1].status = kBurned;
+	used = trainerItem(s, d);
+	PT_CHECK(used && *used == kFullRestore);
+	PT_CHECK(useItem(s.battlers[1], kFullRestore, d) && s.battlers[1].hp == 200 && s.battlers[1].status == 0);
+	// A cure only for its status.
+	s = trainerWith({kBurnHeal, 0, 0, 0}, 200);
+	used = trainerItem(s, d);
+	PT_CHECK(used && !*used);
+	s.battlers[1].status = kBurned;
+	used = trainerItem(s, d);
+	PT_CHECK(used && *used == kBurnHeal);
+	// Slot 2 waits until the living are at most the party's size at the start - 1: with three, after one faint.
+	s = trainerWith({0, 0, kPotion, 0}, 100);
+	s.trainerParty = 3;
+	s.reserves = 2;
+	s.reserve[0].hp = s.reserve[1].hp = 10;
+	used = trainerItem(s, d);
+	PT_CHECK(used && !*used);
+	s.reserve[1].hp = 0;
+	used = trainerItem(s, d);
+	PT_CHECK(used && *used == kPotion);
+	// An X Attack on the battler's first turn out alone; Guard Spec. is refused.
+	s = trainerWith({kXAttack, 0, 0, 0}, 200);
+	used = trainerItem(s, d);
+	PT_CHECK(used && !*used);
+	s.arrived[1] = s.turns;
+	used = trainerItem(s, d);
+	PT_CHECK(used && *used == kXAttack);
+	PT_CHECK(useItem(s.battlers[1], kXAttack, d) && s.battlers[1].stages[Attack] == kNeutralStage + 1);
+	s = trainerWith({kGuardSpec, 0, 0, 0}, 200);
+	s.arrived[1] = s.turns;
+	PT_CHECK(!trainerItem(s, d) && !trainerItemPlayed(kGuardSpec, d) && trainerItemPlayed(kXAttack, d));
+}
 
 void choices() {
 	const Data d = data();
@@ -455,6 +528,7 @@ void gamesNextMembers() {
 }  // namespace
 
 int main() {
+	trainerItems();
 	nextMembers();
 	switchOut();
 	gamesNextMembers();

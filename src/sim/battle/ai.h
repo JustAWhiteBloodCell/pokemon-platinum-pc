@@ -78,7 +78,19 @@ struct Lasting {
 // The trainer's choice in a single battle (battle.md, The enemy's choice), after its switch-out test. When the test
 // decides a switch, the reserve goes to `switchTo` and no move is chosen; without `switchTo` it is refused.
 [[nodiscard]] Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data,
-                                                 std::optional<std::size_t> *switchTo);
+                                                 std::optional<std::size_t> *switchTo,
+                                                 std::optional<std::uint16_t> *itemUsed = nullptr);
+
+// The trainer's bag item for this turn (battle.md, The trainer's items), with no switch: slot k past the first
+// is looked at only once its party's living count is at most its size at the start - k + 1; each slot whose
+// test passes is spent, the last of them used. No draws.
+[[nodiscard]] Result<std::optional<std::uint16_t>> trainerItem(BattleState &state, const Data &data);
+
+// Whether the trainer's bag item is played: an HP item, a cure, the Full Restore or an X item; not Guard Spec.
+[[nodiscard]] bool trainerItemPlayed(std::uint16_t item, const Data &data);
+
+// The item's use on `b`: the HP it heals, the statuses it cures, or the stages it raises.
+[[nodiscard]] Result<void> useItem(Battler &b, std::uint16_t item, const Data &data);
 
 // A double battle's enemy battler `battler`, drawing as the game does (battle-doubles.md, Double battles: the
 // AI): the foe pick, four values, then for each other standing battler four values and its slots' scores

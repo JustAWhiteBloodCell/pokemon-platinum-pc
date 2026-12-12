@@ -7,6 +7,7 @@
 // Trainers: those a place's people battle, and those its zones' scripts battle by themselves (the rival, gym
 // leaders, Galactic bosses). Not covered: scripted wild battles, double battles' AI, a battle command whose
 // trainer is a variable, and what a battle refuses only as it plays (a move's path, a status).
+#include <algorithm>
 #include <cstdio>
 #include <format>
 #include <fstream>
@@ -24,6 +25,7 @@
 #include "script/command_ids.h"
 #include "script/command_parts.h"
 #include "script/state_requests.h"
+#include "sim/battle/ai.h"
 #include "sim/battle/data.h"
 #include "sim/battle/effects.h"
 #include "sim/battle/party.h"
@@ -165,6 +167,8 @@ std::set<std::uint16_t> trainersOf(const formats::Events &events, std::size_t tr
 // operand that is a variable, which the script sets as it runs (the rival by the starter), is counted apart.
 struct ScriptBattles {
 	std::set<std::uint16_t> trainers;
+	std::set<std::uint16_t> multi;     // 672's: the foes and the partner
+	std::set<std::uint16_t> partners;  // 672's first operand
 	std::size_t fromVariables = 0;
 };
 
@@ -194,8 +198,36 @@ ScriptBattles scriptBattlesOf(rom::Bytes file, std::size_t trainerCount) {
 				++out.fromVariables;
 			} else if (v != 0 && v < trainerCount) {
 				out.trainers.insert(v);
+				if (operands == 3) {
+					out.multi.insert(v);
+					if (i == 0) {
+						out.partners.insert(v);
+					}
+				}
 			}
 		}
+	}
+	return out;
+}
+
+// What play refuses of a trainer itself (battle.md, The trainer's items; battle-doubles.md, Multi battles): bag
+// items in a double or multi battle, or one it does not play, a multi battle's partner's not looked at; a multi
+// battle's foe or partner with more than one Pokémon.
+std::set<std::string> trainerRefusals(const formats::trainer::Trainer &trainer, bool multi, bool partner,
+                                      const sim::battle::Data &data) {
+	constexpr std::uint8_t kDoubleKind = 2;
+	std::set<std::string> out;
+	const bool items = std::ranges::any_of(trainer.items, [](std::uint16_t item) { return item != 0; });
+	if (items && ((multi && !partner) || trainer.battleKind == kDoubleKind)) {
+		out.insert("trainer bag items in a double or multi battle");
+	}
+	for (const std::uint16_t item : partner ? std::array<std::uint16_t, 4>{} : trainer.items) {
+		if (item != 0 && !sim::battle::trainerItemPlayed(item, data)) {
+			out.insert(std::format("trainer bag item {}", item));
+		}
+	}
+	if (multi && trainer.count != 1) {
+		out.insert("a multi battle's trainer with more than one Pokémon");
 	}
 	return out;
 }
@@ -250,6 +282,8 @@ int main(int argc, char **argv) {
 		std::set<std::string> early;                         // the refusals held by a trainer, or in grass
 		std::size_t wild = 0, trainers = 0, unknown = 0;
 		std::set<std::uint16_t> battled;  // every trainer met here, once
+		std::set<std::uint16_t> multi;     // those met in a multi battle
+		std::set<std::uint16_t> partners;  // and of them, the player's partners
 		for (std::size_t z = 0; z < world->zonePlaces.size(); ++z) {
 			if (world->zonePlaces[z] != place.id) {
 				continue;
@@ -280,11 +314,17 @@ int main(int argc, char **argv) {
 			if (auto file = tree.member("fielddata/script/scr_seq.narc", (*zones)[z].script)) {
 				const ScriptBattles b = scriptBattlesOf(*file, data.trainers.size());
 				battled.insert(b.trainers.begin(), b.trainers.end());
+				multi.insert(b.multi.begin(), b.multi.end());
+				partners.insert(b.partners.begin(), b.partners.end());
 				unknown += b.fromVariables;
 			}
 		}
 		for (const std::uint16_t t : battled) {
 			++trainers;
+			for (const std::string &k : trainerRefusals(data.trainers[t], multi.contains(t), partners.contains(t), data)) {
+				found[k].insert(std::format("trainer {}", t));
+				early.insert(k);
+			}
 			auto party = sim::battle::trainerParty(t, data);
 			if (!party) {
 				const std::string k = "no party: " + party.error().message;

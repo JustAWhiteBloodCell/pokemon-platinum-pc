@@ -1199,6 +1199,39 @@ reserve with Peck: a Gastly, which the player's Tackle cannot touch (trainer-imm
 which resists it (trainer-resist0 to 5, % 3). In all twelve the game switched out at some turn, and the turns after
 the switch were recorded too: they match turn by turn.
 
+## The trainer's items
+
+A trainer's record lists up to four bag items ([trainers.md](trainers.md), Trainer record). The explainer read the
+decision (overlay 14, 0x022244B0) as running after the switch-out test and before the move's scores; the rules
+below are `confirmed` by the cases `items-*` of `tools/harness/battle_turns.py`, which write the four items into
+the AI's work area (its pointer + 0x39C, a u16 each) and the party's size at the start (+ 0x3CD), and copy the
+battler's HP into the party entry the heal reads: 295 of 295 turns replay.
+
+**Which slots.** Slot 0 is always looked at. Slot *k* (1-3) is looked at only while the trainer's Pokémon that can
+still fight number at most the size at the start − *k* + 1: with a party of one, slot 1 at once; with three, slot 2
+after one has fainted. Slots are looked at in order, and every slot whose test passes is spent: two Potions both go
+on one heal, which gives 20 HP. When more than one passes, the last of them is the one used.
+
+**The tests**, from the item's party-use bytes ([items.md](items.md), Party use):
+
+- The Full Restore (item 23): when the HP is above 0 and below a quarter of the maximum. It heals all of it and every
+  status.
+- An item that heals HP (byte 5's 0x04): below a quarter, or when the HP missing exceed byte 13's amount (a Potion
+  with 25 missing, not with 20). It heals that amount, or all for 255.
+- A cure (byte 0's bits): when the battler has a status the item cures. A Burn Heal cured a burn.
+- An X item (the nibbles of bytes 1-4): on the battler's first turn out only. Each raises its stat one stage: X
+  Attack (57) Attack, X Defend (58) Defence, X Speed (59) Speed, X Accuracy (60) accuracy, X Special (61) Special
+  Attack, X Sp. Def (62) Special Defence. An X Attack in slot 0 or 1 was spent by the first Pokémon on turn 0;
+  one in slot 2 of a party of three opened after the faint and went to the newcomer on its first turn.
+
+**The turn.** The decision draws nothing. A trainer that uses an item makes no move and no draw for one: the item
+takes effect, the turn's opening draws follow, then the player's move alone, as when the player uses an item.
+
+The engine plays this in single battles (`sim::battle::trainerItem`, `useItem`). It refuses Guard Spec. (55): in the
+game it took the turn and changed no stage, so it acts on the side, not measured. It refuses bag items in double battles
+and a multi battle's foes' (not run); a multi battle's partner's are not looked at, and whether the partner uses
+them is not known. The confusion cure (byte 0's 0x20) is read but not run.
+
 ## Prize money
 
 Beating a trainer pays the class's prize rate × 4 × a level (`confirmed` for the rate, one run each, scratch scripts

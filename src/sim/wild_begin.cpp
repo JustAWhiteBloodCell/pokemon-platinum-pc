@@ -152,6 +152,16 @@ Result<void> beginScripted(State &state, const World &world, std::uint16_t zone,
 	return {};
 }
 
+// Whether a trainer carries bag items (battle.md, The trainer's items): played in a single battle only; a multi
+// battle's partner's are not looked at.
+namespace {
+
+bool hasItems(const formats::trainer::Trainer &trainer) {
+	return std::ranges::any_of(trainer.items, [](std::uint16_t item) { return item != 0; });
+}
+
+}  // namespace
+
 Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
                          const formats::trainer::Trainer &trainer) {
 	std::array<std::uint8_t, 2> members{};
@@ -164,6 +174,9 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 	if (able < 2) {
 		return fail(std::format("wild: trainer {}'s double battle with fewer than two able to fight is not played",
 		                        number));
+	}
+	if (hasItems(trainer)) {
+		return fail(std::format("wild: trainer {}'s bag items in a double battle are not played", number));
 	}
 	auto party = battle::trainerParty(number, world.battle);
 	if (!party) {
@@ -218,6 +231,9 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 	for (std::size_t k = 0; k < numbers.size(); ++k) {
 		if (numbers[k] == 0 || numbers[k] >= world.battle.trainers.size()) {
 			return fail(std::format("wild: no trainer {}", numbers[k]));
+		}
+		if (numbers[k] != start.partner && hasItems(world.battle.trainers[numbers[k]])) {
+			return fail(std::format("wild: trainer {}'s bag items in a multi battle are not played", numbers[k]));
 		}
 		auto party = battle::trainerParty(numbers[k], world.battle);
 		if (!party) {
@@ -301,6 +317,8 @@ Result<void> beginTrainer(State &state, const World &world, const TrainerStart &
 	next.battle = battle::begin(battle::Kind::Trainer, *player, party->front(), seed, false);
 	markDex(next.dexSeen, party->front().species);
 	next.battle->aiFlags = trainer.aiFlags;
+	next.battle->trainerItems = trainer.items;
+	next.battle->trainerParty = static_cast<std::uint8_t>(party->size());
 	setReserves(*next.battle, *party);
 	next.fighting = *fighter;
 	next.participants = static_cast<std::uint8_t>(1u << *fighter);

@@ -253,7 +253,8 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 // Every flag's rule is what battle_ai.py showed for moves of effects 0, 18 and 19; other effects are refused. When the
 // switch-out test decides a switch, the reserve goes to `switchTo` and no move is chosen; without `switchTo` it is
 // refused.
-Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::optional<std::size_t> *switchTo) {
+Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::optional<std::size_t> *switchTo,
+                                   std::optional<std::uint16_t> *itemUsed) {
 	auto tested = switchTest(state, data);
 	if (!tested) {
 		return std::unexpected(tested.error());
@@ -264,6 +265,20 @@ Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::op
 		}
 		*switchTo = *tested;
 		return 0;
+	}
+	const bool bag = std::ranges::any_of(state.trainerItems, [](std::uint16_t item) { return item != 0; });
+	if (bag && itemUsed == nullptr) {
+		return fail("battle: the trainer's bag items, which step plays");
+	}
+	if (bag) {
+		auto item = trainerItem(state, data);
+		if (!item) {
+			return std::unexpected(item.error());
+		}
+		if (*item) {
+			*itemUsed = *item;
+			return 0;  // no move: no draws
+		}
 	}
 	if (struggles(state.battlers[1])) {
 		return kStruggleSlot;  // no move to score: no draw (battle-moves.md, Struggle)

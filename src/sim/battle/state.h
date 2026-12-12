@@ -204,6 +204,10 @@ struct BattleState {
 	std::uint16_t balls = 0;
 	std::uint8_t marshCatch = kMarshStart, marshFlee = kMarshStart;
 	bool fleeing = false;
+	// The trainer's bag items, 0 for an empty slot, and its party's size as the battle began, which opens the
+	// later slots (battle.md, The trainer's items).
+	std::array<std::uint16_t, 4> trainerItems{};
+	std::uint8_t trainerParty = 0;
 	bool operator==(const BattleState &) const = default;
 };
 
@@ -284,6 +288,8 @@ struct Turn {
 	// By battler: the move it chose this turn and has not used yet, 0 for none (battle-moves.md, Sucker
 	// Punch).
 	std::array<std::uint16_t, 4> pending{};
+	// The item the trainer used in place of its move, 0 for none (battle.md, The trainer's items).
+	std::uint16_t trainerItem = 0;
 	// By battler: protected this turn by Protect or Detect, until Feint lifts it (battle-moves.md, Protect
 	// and Detect).
 	std::array<bool, 4> shielded{};

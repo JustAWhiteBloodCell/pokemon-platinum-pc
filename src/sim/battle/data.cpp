@@ -408,6 +408,7 @@ Result<void> readHolds(const rom::Image &image, const fs::Tree &tree, Data &data
 			return fail(std::format("battle: item record {}: {}", record, item.error().message));
 		}
 		data.holds.push_back({item->holdEffect, item->holdParameter});
+		data.partyUse.push_back(item->partyUse ? item->partyParameters : std::array<std::uint8_t, 18>{});
 	}
 	return {};
 }

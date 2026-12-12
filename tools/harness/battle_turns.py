@@ -35,6 +35,8 @@ HERE = Path(__file__).resolve().parent
 CHOICE_LRS = {0x02260E1B, 0x0221FC97, 0x02223CA7, 0x02223BC1, 0x02223DD3, 0x02224023}
 CRIT_LR = 0x0225AF91
 OPENING_LR = 0x0224C6D5               # the turn's four opening draws return here (battle.md, A whole turn)
+TRAINER_ITEMS = 0x39C   # in the AI's work area: the trainer's four bag items (u16), the first trainer's
+TRAINER_SIZE = 0x3CD    # and its party's size as the battle began, which opens the later slots
 FLAGS_STORED = 0x0221FCDA             # the instruction after the trainer choice stores its flags word
 AI_FLAGS_AT = (BATTLE_RNG - 0x2448 + 0x30, 0x360)   # pointer to the AI's work area, and the flags word in it
 TYPES, ABILITY, LEVEL, HP, MAX_HP = 0x24, 0x27, 0x34, 0x4C, 0x50
@@ -75,6 +77,7 @@ class Case(NamedTuple):
 	player_hp: tuple = ()  # the first member's HP and maximum HP in every copy of its entry, before anything else
 	flags: int | None = None  # the trainer AI's flags word, written over the trainer's at every choice
 	mine: tuple = ()  # the player's members after the first, each a copy of it with (species, moves)
+	items: tuple = ()  # the trainer's bag items, up to four, written over its own (the AI's work area + 0x39C)
 
 
 def u16(v: int) -> bytes:
@@ -1334,6 +1337,52 @@ CASES.update({
 	for coat in (0, 1) for k in range(3)
 })
 
+# The trainer's bag items (battle.md, The trainer's items): two Potions (17), a Full Restore (23), an X Attack
+# (57), a Burn Heal (19) and a Super Potion (26), the trainer's Pokémon hurt or burned as each needs.
+POTION, FULL_RESTORE, X_ATTACK, BURN_HEAL, SUPER_POTION = 17, 23, 57, 19, 26
+CASES.update({
+	f"items-{name}{k}": Case(TRAINER, (0x9A000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                         {**LONG, **player_move(33, 35), **extra}, items=items)
+	for i, (name, items, extra) in enumerate((
+		("potions", (POTION, POTION), {(1, HP): u16(170)}),
+		("potion-near", (POTION,), {(1, HP): u16(185)}),
+		("restore", (FULL_RESTORE,), {(1, HP): u16(45)}),
+		("xattack", (X_ATTACK,), {}),
+		("burnheal", (BURN_HEAL,), {(1, 0x6C): bytes([0x10])}),
+		("mixed", (SUPER_POTION, X_ATTACK, POTION), {(1, HP): u16(150)})))
+	for k in range(3)
+})
+
+# Which slots the trainer looks at: an item in slot 1 or 2 alone, and two Potions, with one, two or three
+# Pokémon (copies of the first as reserves).
+CASES.update({
+	f"items-gate-{name}-p{size}-{k}": Case(TRAINER, (0x9B000000 + 0x4D5E6F7 * k + (8 * i + size) * 0x100000)
+	                                       & 0xFFFFFFFF, None, 6, {**LONG, **player_move(33, 35), (1, HP): u16(150)},
+	                                       items=items, switch="enemy" if size > 1 else "",
+	                                       reserves=((390, (10, 43)),) * (size - 1))
+	for i, (name, items) in enumerate((("slot1", (0, POTION)), ("slot2", (0, 0, POTION)),
+	                                    ("potions", (POTION, POTION)), ("xslot1", (0, X_ATTACK))))
+	for size in (1, 2, 3) for k in range(2)
+})
+
+# The slots after a faint: the trainer's first Pokémon, level 2 so the player gains no level, at 5 HP falls to the player's Tackle, and a copy comes in with
+# an X Attack in slot 1 or 2 (two or three Pokémon), or in slot 0 (the copy's first turn out).
+CASES.update({
+	f"items-faint-{name}-p{size}-{k}": Case(TRAINER, (0x9C000000 + 0x4D5E6F7 * k + (8 * i + size) * 0x100000)
+	                                        & 0xFFFFFFFF, None, 6, {**LONG, **player_move(33, 35), (1, HP): u16(5),
+	                                                    (1, LEVEL): bytes([2])}, items=items, switch="enemy", reserves=((390, (10, 43)),) * (size - 1))
+	for i, (name, items, sizes) in enumerate((("x0", (X_ATTACK,), (2,)), ("x1", (0, X_ATTACK), (2, 3)),
+	                                           ("x2", (0, 0, X_ATTACK), (3,))))
+	for size in sizes for k in range(2)
+})
+
+# The other X items: each on the first turn, and the stage it raises.
+CASES.update({
+	f"items-x{item}-{k}": Case(TRAINER, (0x9D000000 + 0x4D5E6F7 * k + item * 0x100000) & 0xFFFFFFFF, None, 2,
+	                           {**LONG, **player_move(33, 35), (1, HP): u16(150)}, items=(item,))
+	for item in (58, 59, 60, 61, 62) for k in range(2)
+})
+
 # The trainer AI's flags 2, 3 and 10 with stat moves (battle.md, Flag 2; Flag 3; Flag 10), the flags written over the
 # trainer's at every choice: the trainer's Pokémon with Tackle beside Growl, Leer, Charm, String Shot or Sand Attack
 # under flags 0 and 2, at full HP and with both sides hurt (the player at 50%, the trainer at 66%), and String Shot
@@ -1558,6 +1607,16 @@ def set_hp(n: Nds, hp: int, max_hp: int) -> None:
 		n.write(at + 0x88, struct.pack("<50H", *crypt(values, pid)))
 
 
+def set_trainer_hp(n: Nds) -> None:
+	"""The trainer's first entry takes its battler's HP and maximum HP: an item's heal reads the entry."""
+	hp, max_hp = n.u16(BATTLERS + BATTLER_SIZE + HP), n.u16(BATTLERS + BATTLER_SIZE + MAX_HP)
+	for at in TRAINER_PARTIES:
+		pid = n.u32(at)
+		values = crypt(list(struct.unpack_from("<50H", n.read(at + 0x88, 100))), pid)
+		values[3], values[4] = hp, max_hp
+		n.write(at + 0x88, struct.pack("<50H", *crypt(values, pid)))
+
+
 def battler_line(n: Nds, i: int) -> str:
 	b = n.read(BATTLERS + BATTLER_SIZE * i, BATTLER_SIZE)
 	w = lambda o: b[o] | b[o + 1] << 8
@@ -1612,8 +1671,17 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	# The player's moves and PP into its party entry too: a level-up rebuilds the battler from the entry.
 	if any(who == 0 and offset in (MOVES, PP) for who, offset in case.edits):
 		party_match(n, 0)
+	if case.items:
+		set_trainer_hp(n)
+		bag = n.u32(AI_FLAGS_AT[0]) + TRAINER_ITEMS
+		for k, item in enumerate((*case.items, 0, 0, 0, 0)[:4]):
+			n.w16(bag + 2 * k, item)
+		size_at = n.u32(AI_FLAGS_AT[0]) + TRAINER_SIZE
+		n.write(size_at, bytes([1 + len(case.reserves)]))
 	n.w32(BATTLE_RNG, case.seed)
 	lines = [f"battler {i} {fighter(n, i)}" for i in (0, 1)]
+	if case.items:
+		lines.append("items " + " ".join(str(n.u16(bag + 2 * k)) for k in range(4)) + f" {n.read(size_at, 1)[0]}")
 	if case.switch:
 		lines.append(f"member {member}")
 	pid = n.u32(TRAINER_PARTIES[0])
