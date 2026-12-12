@@ -240,6 +240,7 @@ void writes() {
 	s->trendyUnlocked = 0x80000001;
 	s->dexNational = 5;
 	s->profileMark = true;
+	s->clearMark = true;
 	s->options = 0x4ED2;
 	s->repel = 150;
 	s->records[0] = 0x5A;
@@ -269,6 +270,7 @@ void writes() {
 	PT_CHECK(r->registeredItem == kBicycle && r->coins == 9876 && rom::le16(rom::Bytes(*out), 0x24) == 9876);
 	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1288) == 4 && rom::le32(rom::Bytes(*out), 0x128C) == 6);
 	PT_CHECK(r->dexGiven == 1 && r->dexNational == 5 && r->profileMark && (rom::Bytes(*out)[0x1643] == 5));
+	PT_CHECK(r->clearMark);
 	PT_CHECK(r->dexGenders == 1 && rom::Bytes(*out)[0x1640] == 1);
 	PT_CHECK(r->dexLanguages == 1 && rom::Bytes(*out)[0x1641] == 1);
 	PT_CHECK(r->specialSlot.back() == 0x5A && rom::Bytes(*out)[0x27C4] == 0x5A && rom::Bytes(*out)[0x27C4 + 0x24] != 0x5A);

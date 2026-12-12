@@ -368,6 +368,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.dexLanguages = scripts_.dexLanguages ? 1 : 0;
 	s.dexNational = scripts_.section7Mark;
 	s.profileMark = scripts_.profileMark;
+	s.clearMark = scripts_.clearMark;
 	std::array<std::uint32_t, formats::recordCount> records = scripts_.records;
 	records[script::kScoreRecord] = scripts_.score;
 	auto sealed = formats::writeRecords(startSave_->records, records);

@@ -912,6 +912,22 @@ Result<Flow> onGameClear(Machine &m) {
 		}
 	}
 	m.state().firstClear = !*before;
+	// The save after the scene keeps the clear (tools/harness/script_fame_write.py's run): the profile's mark, the
+	// return point at the player's bed and the escape point outside the house, and ribbon field 25 on each member that
+	// is not an egg.
+	constexpr ReturnPoint kBedside{415, kNoReturnWarp, 4, 6, 0};
+	constexpr EscapePoint kOutside{411, 116, 886};
+	constexpr std::uint16_t kClearRibbonField = 25;
+	m.state().clearMark = true;
+	m.state().returnPoint = kBedside;
+	m.state().escapePoint = kOutside;
+	if (const auto &party = m.input().partySpecies) {
+		for (std::size_t slot = 0; slot < party->size(); ++slot) {
+			if ((*party)[slot] != 0) {
+				m.state().ribbonsGiven.push_back(RibbonGiven{static_cast<std::uint8_t>(slot), kClearRibbonField});
+			}
+		}
+	}
 	m.state().screenFrames = 0;
 	m.state().screen = Screen::GameClear;
 	m.context().until = Until::Screen;

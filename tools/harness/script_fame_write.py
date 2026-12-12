@@ -15,7 +15,10 @@ at the end of its frame. Checked, each from a fresh load:
 - flag 0x964 set, the copy of count 7 at position 3 and counter 4: entry 3 is the party's, position 4, count 8, and
   the footer's counter 5 (the loaded copy's and 1), its magic, size, id 0 and CRC as script_fame_chunk.py makes them;
 - flag 0x964 set, position 29 and count 40: entry 29 is written and position wraps to 0, count 41;
-- flag 0x964 set, count 9,999: no entry is written, and the position and count stay.
+- flag 0x964 set, count 9,999: no entry is written, and the position and count stay;
+- by the write the main save holds the clear: bit 0 of the profile's byte + 0x1D (block 0 + 0x85), section 6's record
+  3 (block 0 + 0x12BC) (415, 0xFFFFFFFF, 4, 6, 0) and record 4 (+ 0x12D0) (411, 0xFFFFFFFF, 116, 886, 1), and ribbon
+  field 25 (section A + 0x1C bit 0) on the two members that are not eggs, not on the egg.
 The explainer named the routines and the layout. About 4 min. usage: run.sh script_fame_write.py ROM
 """
 import struct
@@ -26,12 +29,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import script_commands as sc  # noqa: E402
 import script_fame_chunk as fc  # noqa: E402
 import script_records as sr  # noqa: E402
+import script_ribbon_give as rg  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
 from script_commands import words  # noqa: E402
 
 GAME_CLEAR, FAME_FLAG, CHAMPION_FLAG, SET_FLAG, CLEARS = 176, 0x964, 0x966, 30, 0x49
 WRITE, ADD = 0x02024458, 0x0202DFA8
 ENTRY, RECORD = 0x16C, 0x3C
+BLOCK0 = 0x0227E1B0  # block 0 in RAM, as script_coins.py finds it
+PROFILE_FLAGS, RETURN_POINT, ESCAPE_POINT, CLEAR_RIBBON = 0x85, 0x12BC, 0x12D0, 25
 PRESS_FROM, PRESS_EVERY, LONGEST, AFTER = 400, 30, 4000, 60
 
 
@@ -69,6 +75,9 @@ def ran(nds: Nds, flag: bool, copy: bytes | None) -> dict:
 		if "write" not in got and "buffer" in got:
 			got["write"] = frame[0]
 			got["block"] = nds.read(got["buffer"], fc.SIZE)
+			got["profile"] = nds.u8(BLOCK0 + PROFILE_FLAGS)
+			got["points"] = [struct.unpack("<5I", nds.read(BLOCK0 + at, 20)) for at in (RETURN_POINT, ESCAPE_POINT)]
+			got["ribbons"] = [CLEAR_RIBBON in rg.ribbons(rg.sections(nds, slot)) for slot in range(3)]
 
 	def marks():
 		return [bool(nds.u8(sc.flag(n)[0]) & sc.flag(n)[1]) for n in (FAME_FLAG, CHAMPION_FLAG)], sr.record(nds, CLEARS)
@@ -125,6 +134,10 @@ def main() -> int:
 	      after[0] == [True, True] and after[1] == before[1] + 1, (before, after))
 	check("first clear: cleared, entry 0 the party without the egg", records(b, 0) == party and ring(b) == (1, 1),
 	      (records(b, 0), ring(b), records(b, 3)[0]))
+	check("the save holds the clear: the mark, the two points and the ribbons",
+	      (g.get("profile", 0) & 1, g.get("points"), g.get("ribbons")) ==
+	      (1, [(415, 0xFFFFFFFF, 4, 6, 0), (411, 0xFFFFFFFF, 116, 886, 1)], [True, False, True]),
+	      (g.get("profile"), g.get("points"), g.get("ribbons")))
 	g = ran(nds, True, chunk(7, 4, 3))
 	b, foot = g.get("block", bytes(fc.SIZE)), g.get("footer", bytes(16))
 	magic, counter, size, block_id, crc = struct.unpack("<IIIHH", foot)

@@ -29,7 +29,7 @@ constexpr std::size_t frontierMarksAt = starValuesAt + 0x95C, frontierByteAt = s
 constexpr std::size_t fashionAt = 0x4E38, backdropsAt = fashionAt + 0x28;
 constexpr std::size_t accessoriesPerWord = 8, accessoryBits = 4;
 constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
-constexpr std::uint8_t profileMarkBit = 0x02;
+constexpr std::uint8_t profileMarkBit = 0x02, clearMarkBit = 0x01;
 constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the player (docs/re/saves.md)
 constexpr std::size_t repelAt = 0x8073;    // a repel's steps left (docs/re/saves.md)
 constexpr std::size_t eggStepsAt = 0x1830;  // the egg cycle's steps, section 8 + 0x1DC (field-movement.md, Egg cycles)
@@ -130,6 +130,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.trendyUnlocked = le32(b, phraseUnlocksAt + 4);
 	s.dexNational = b[dexNationalAt];
 	s.profileMark = (b[profileFlagsAt] & profileMarkBit) != 0;
+	s.clearMark = (b[profileFlagsAt] & clearMarkBit) != 0;
 	s.region = b[regionAt];
 	s.options = le16(b, optionsAt);
 	s.started = std::uint64_t{le32(b, startedAt + 4)} << 32 | le32(b, startedAt);
@@ -584,6 +585,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	}
 	std::ranges::copy(s.backdrops, b + backdropsAt);
 	b[profileFlagsAt] = static_cast<std::uint8_t>((b[profileFlagsAt] & ~profileMarkBit) | (s.profileMark ? profileMarkBit : 0));
+	b[profileFlagsAt] = static_cast<std::uint8_t>((b[profileFlagsAt] & ~clearMarkBit) | (s.clearMark ? clearMarkBit : 0));
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		put16(b + rivalNameAt + 2 * i, s.rivalName[i]);
 	put32(b + partyCountAt, static_cast<std::uint32_t>(s.party.size()));

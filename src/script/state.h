@@ -327,6 +327,8 @@ inline constexpr std::uint16_t kTreePoseFrames = 185;
 // with no warp and facing down. By the explainer's guess it is where Dig and the Escape Rope lead. A return point as
 // 283 writes it to save section 6 + 0x3C (script-commands/200-299.md, Command 283): a zone, a warp, an x and a z tile
 // and a facing, each kept as a u32 there.
+// A return point's warp that is none, which play keeps as the save's 0xFFFFFFFF.
+inline constexpr std::uint16_t kNoReturnWarp = 0xFFFF;
 struct ReturnPoint {
 	std::uint16_t zone = 0, warp = 0, x = 0, z = 0, facing = 0;
 	bool operator==(const ReturnPoint &) const = default;
@@ -1112,6 +1114,8 @@ struct ScriptState {
 	// 557 sets (script-commands/500-599.md, Command 557); play loads and saves them.
 	std::uint8_t section7Mark = 0;
 	bool profileMark = false;
+	// 176's mark, bit 0 of the profile's byte + 0x1D (script-commands/100-199.md, Command 176).
+	bool clearMark = false;
 	// The running shoes (save section 6 + 0x8E), which 346 gives and 345 reads (script-commands/300-399.md, Commands
 	// 345 and 346; O80).
 	bool runningShoes = false;

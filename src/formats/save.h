@@ -235,6 +235,8 @@ struct Save {
 	// ring, where the game stops. Read only.
 	std::optional<std::uint32_t> fameEntries = 0;
 	bool profileMark = false;
+	// Bit 0 of the profile's byte + 0x1D (block 0 + 0x85), which 176 sets (script-commands/100-199.md, Command 176).
+	bool clearMark = false;
 	std::uint8_t region = 0;  // the profile's byte + 0x19 (trainer-card.md)
 	std::uint16_t options = 0;  // section 1's options word, block 0 + 0x64 (options.md)
 	// Section 0's two times, in seconds from 2000-01-01: the adventure's start (+ 0x34) and the first Hall of Fame

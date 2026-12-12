@@ -1340,7 +1340,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	// 283's return point is kept in save section 6's record 3, the field's (script-commands/200-299.md, Command 283).
 	if (const auto &point = scripts.returnPoint) {
-		next->returnPoint = {point->zone, point->warp, point->x, point->z, point->facing};
+		const std::uint32_t warp = point->warp == script::kNoReturnWarp ? formats::kNoWarp : point->warp;
+		next->returnPoint = {point->zone, warp, point->x, point->z, point->facing};
 		scripts.returnPoint.reset();
 	}
 	// Sweet Scent's wait ended: a battle on an encounter tile, otherwise its script (field-movement.md, From the party
@@ -2590,6 +2591,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.dexLanguages = save.dexLanguages != 0;
 	options.scripts.section7Mark = save.dexNational;
 	options.scripts.profileMark = save.profileMark;
+	options.scripts.clearMark = save.clearMark;
 	// A new game has no records section yet: every record is 0 (trainer-card.md, Records).
 	if (std::ranges::any_of(save.records, [](std::uint8_t b) { return b != 0; })) {
 		auto records = formats::readRecords(save.records);

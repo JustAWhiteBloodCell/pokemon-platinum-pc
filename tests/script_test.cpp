@@ -632,7 +632,8 @@ void flow() {
 		PT_CHECK(script::step(ss, commands, one(screenFile), {}) && ss.contexts.empty());
 	}
 	// 176 keeps whether flag 0x964 was clear, sets 0x964 and 0x966, counts record 0x49 and opens the game clear, which
-	// the script never leaves (script-commands/100-199.md, Command 176). With no records' caps it fails.
+	// the script never leaves (script-commands/100-199.md, Command 176). It sets the profile's mark, the return and
+	// escape points, and gives ribbon field 25 to each member that is not an egg. With no records' caps it fails.
 	{
 		Builder gb(1);
 		gb.entry(0);
@@ -641,6 +642,7 @@ void flow() {
 		std::vector<std::uint32_t> caps(script::kRecordCount, script::kWideCap);
 		script::Input in;
 		in.recordCaps = caps;
+		in.partySpecies = std::vector<std::uint16_t>{387, 0, 390};
 		for (const bool before : {false, true}) {
 			script::ScriptState gs;
 			PT_CHECK(script::setFlag(gs, script::kFameFlag, before).has_value());
@@ -648,6 +650,9 @@ void flow() {
 			PT_CHECK(script::start(gs, one(clearf), {0, 0, 0}) && script::step(gs, commands, one(clearf), in));
 			PT_CHECK(gs.screen == script::Screen::GameClear && gs.firstClear == !before && gs.records[0x49] == 3);
 			PT_CHECK(*script::flag(gs, script::kFameFlag) && *script::flag(gs, 0x966));
+			PT_CHECK(gs.clearMark && (gs.returnPoint == script::ReturnPoint{415, script::kNoReturnWarp, 4, 6, 0}));
+			PT_CHECK((gs.escapePoint == script::EscapePoint{411, 116, 886}));
+			PT_CHECK((gs.ribbonsGiven == std::vector<script::RibbonGiven>{{0, 25}, {2, 25}}));
 			PT_CHECK(script::load(script::save(gs)) == gs && !gs.contexts.empty());
 		}
 		script::ScriptState bare;
