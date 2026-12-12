@@ -599,12 +599,13 @@ with the test below 50%, 96 of 111; with no +1, 132 of 140; with no -1, 146 of 1
 
 **Effect 187** (Yawn 281) makes no draw. It fails at a target with a status or already drowsy; else the
 target's move-effect word takes the count 0x1000, with a pass, and a pass at the end. Each turn's end takes
-0x800 off, after the lasting effects' counts (`guess` on the exact place: the explainer reads it late in the
-per-battler order); at 0 a target with no status falls asleep, one draw for 2 to 5 turns as any sleep. So it
-sleeps at the end of the turn after the move. `confirmed`: `battle_turns.py`'s yawn cases, the player's Yawn
-alone and beside Tackle at the wild Starly, the Starly's at the player, and the trainer's beside Tackle under
-flags 0x01, 0x03 and 0x07: 29 cases, 232 of 232 turns the same. Asleep a turn early, 18 of 47; with no draw
-for its length, 47 of 76.
+0x800 off, after the losses (poison, Leech Seed, a hold) and before Future Sight's landing; at 0 a target with
+no status falls asleep, one draw for 2 to 5 turns as any sleep. So it sleeps at the end of the turn after the
+move. `confirmed`: `battle_turns.py`'s yawn cases, the player's Yawn alone and beside Tackle at the wild
+Starly, the Starly's at the player, and the trainer's beside Tackle under flags 0x01, 0x03 and 0x07: 29 cases,
+232 of 232 turns the same. Asleep a turn early, 18 of 47; with no draw for its length, 47 of 76. Its place:
+the yawn-future cases, the player's Yawn at the wild Starly with Future Sight, where a sleep and a landing
+meet at one end: 12 cases, 120 of 120 turns the same; with the sleep after the landing, 5 cases differ.
 
 **The trainer's AI** under flag 0 gives -10 at a target with a status (with it not, 176 of 188), and in the
 explainer's reading at Safeguard or Insomnia and Vital Spirit; flags 1 and 2 add nothing. Switching out clears

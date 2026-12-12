@@ -365,6 +365,10 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			state.trapper[b] = kNoBattler;
 		}
 	}
+	// Yawn's sleep comes after the losses and before Future Sight's landing (battle-moves.md, Yawn).
+	if (auto r = drowsyStep(state, data); !r) {
+		return r;
+	}
 	if (auto r = foreseenLanding(state, data, turn); !r) {
 		return r;
 	}
@@ -455,7 +459,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			x.moveEffects &= ~kMagnetRisen;
 		}
 	}
-	return drowsyStep(state, data);  // `guess`: after Magnet Rise; the explainer reads it late in the order
+	return {};
 }
 
 // The moves of a turn (battle.md, Turn order; battle-doubles.md, Double battles: a whole turn): the order by

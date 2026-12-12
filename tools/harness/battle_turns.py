@@ -307,6 +307,12 @@ CASES.update({
 	                               flags=flags)
 	   for flags in (0x01, 0x03, 0x07) for k in range(5)},
 })
+# Yawn's place at the turn's end: the player's Yawn at the wild Starly with Future Sight and Tackle, so that a
+# landing and a sleep meet at one end.
+CASES.update({f"yawn-future{k}": Case(WILD, (0x73C00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 10,
+                                      {**LONG, **player_move(YAWN, 20), (1, 0x0C): u16(248) + u16(33),
+                                       (1, 0x2C): bytes([20, 35])})
+              for k in range(12)})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.
