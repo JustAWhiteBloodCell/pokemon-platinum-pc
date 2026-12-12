@@ -161,6 +161,9 @@ enum class Effect : std::uint16_t {
 	Whirlpool = 261,  // Wrap's hold, which also reaches a target under water
 	SpAttackFall = 204,  // Leaf Storm: a hit, then the user's Special Attack falls by two
 	WringOut = 237,   // power from the target's share of its HP, 1 to 121
+	SolarBeam = 151,  // charges a turn, then strikes; at once in sun
+	LastResort = 246,  // fails until the user has used each of its other moves
+	RolePlay = 178,   // the user takes the target's ability
 	Chatter = 267,    // plain damage; a Chatot's confusion chance by its recorded cry
 	KnockOff = 188,   // the target's item knocked off; plain damage where no item is held
 	GyroBall = 219,  // power from the target's speed over the user's
@@ -252,6 +255,18 @@ enum class Ability : std::uint8_t {
 	Trace = 36,
 	Forecast = 59,
 	Multitype = 121,
+	SpeedBoost = 3,  // the abilities Role Play's flag 2 seeks (battle-moves.md, Role Play)
+	Static = 9,
+	EffectSpore = 27,
+	HugePower = 37,
+	ShedSkin = 61,
+	MarvelScale = 63,
+	PurePower = 74,
+	Unaware = 109,
+	TintedLens = 110,
+	Filter = 111,
+	SlowStart = 112,
+	SolidRock = 116,
 	Truant = 54,
 };
 
@@ -358,6 +373,8 @@ inline constexpr std::int8_t kMementoDrop = -2;
 inline constexpr int kLeafStormFall = -2;
 // Wring Out's power: 1 plus this much times the target's HP over its maximum (battle-moves.md, Wring Out).
 inline constexpr std::uint32_t kWringSpan = 120;
+// The moves Last Resort needs known, itself among them (battle-moves.md, Last Resort).
+inline constexpr std::size_t kLastResortFewest = 2;
 // Haze clears Focus Energy's bit; Mean Look's hold; Foresight's identified mark (battle.md: Haze; Mean Look; Foresight).
 inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdentified = 0x20000000;
 // A Ghost's Curse on the battler: it loses a quarter of its maximum HP at each turn's end (battle-moves.md,

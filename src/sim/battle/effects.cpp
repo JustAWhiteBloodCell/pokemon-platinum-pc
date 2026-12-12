@@ -505,6 +505,9 @@ namespace {
 
 // Abilities Trace never copies: a foe with one is no pick, so it takes no draw.
 constexpr std::array kUntraceable{Ability::Trace, Ability::Forecast, Ability::Multitype};
+// Abilities Role Play fails at, and those whose taking is not measured (battle-moves.md, Role Play).
+constexpr std::array kUncopied{Ability::WonderGuard, Ability::Multitype};
+constexpr std::array kCopyUnmeasured{Ability::Truant, Ability::SlowStart, Ability::Trace, Ability::Forecast};
 
 bool traceable(const BattleState &state, std::uint8_t battler) {
 	return standing(state, battler) &&
@@ -557,6 +560,7 @@ void let(BattleState &state, std::uint8_t battler) {
 	// `guess`: and Disable's (battle-moves.md, Disable)
 	state.disabled[battler] = state.disableLeft[battler] = 0;
 	state.furyCuts[battler] = 0;  // `guess`: and Fury Cutter's count (battle-moves.md, Fury Cutter)
+	state.usedMoves[battler] = {};  // and the moves it has used (battle-moves.md, Last Resort)
 	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
 		if (state.trapper[held] == battler) {
 			state.battlers[held].condition &= ~kTrapTurns;
@@ -2514,6 +2518,45 @@ Result<void> playBounce(Context &c) {
 	return {};
 }
 
+// SolarBeam (battle-moves.md, SolarBeam): in sun it strikes at once; else on the first turn it charges, with
+// two passes and no draw, and the move is locked; on the second it strikes as a plain hit, with a pass at the
+// end. Rain, sand or hail, where its damage is halved, and a double battle are refused.
+Result<void> playSolarBeam(Context &c) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	if (s.count == kDoubleCount || (s.weather != Weather::None && s.weather != Weather::Sun)) {
+		return fail("battle: SolarBeam in a double battle, or in rain, sand or hail, is not measured");
+	}
+	const bool charged = (self.condition & kChargeLock) != 0;
+	if (!charged && s.weather != Weather::Sun) {
+		self.condition |= kChargeLock;
+		c.turn.actions.push_back(actionOf(c, c.who));
+		pass(s);  // its charge, and the move's end
+		pass(s);
+		return {};
+	}
+	self.condition &= ~kChargeLock;
+	Move strike = c.move;
+	strike.effect = raw(Effect::PlainDamage);
+	Context beam{.state = s, .who = c.who, .choice = c.choice, .move = strike, .data = c.data,
+	             .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	             .previous = c.previous};
+	if (auto r = hitOne(beam, aimAt(s, c.who, c.choice.target)); !r) {
+		return r;
+	}
+	pass(s);
+	return {};
+}
+
+// Last Resort (battle-moves.md, Last Resort): with two moves or more, all but one of them used since the user
+// came in (itself not counted), a plain hit; else it fails after the accuracy draw, as a move that fails.
+Result<void> playLastResort(Context &c) {
+	if (lastResortReady(c.state.battlers[c.who], usedCount(c.state.usedMoves[c.who]))) {
+		return playDamage(c);
+	}
+	return playFailed(c);
+}
+
 // Roost (battle-moves.md, Roost): no draw; the user heals half its maximum HP, at least 1, a pass if it heals
 // and one at the end; it fails at full HP. After a heal its Flying type is gone until the step ends: the other
 // type stands alone, and a battler of Flying alone has no type.
@@ -2982,6 +3025,32 @@ Result<void> playWorrySeed(Context &c) {
 	return {};
 }
 
+// Role Play (battle-moves.md, Role Play): no draw. It fails for a user with Multitype or a Griseous Orb, or
+// at a target with Wonder Guard, Multitype or no ability; else the user takes the target's ability, with a
+// pass. A pass at the end. Taking Truant, Slow Start, Trace or Forecast, or a double battle, is refused.
+Result<void> playRolePlay(Context &c) {
+	BattleState &s = c.state;
+	if (s.count == kDoubleCount) {
+		return fail("battle: Role Play in a double battle is not measured");
+	}
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &self = s.battlers[c.who];
+	const Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	a.hit = self.ability != raw(Ability::Multitype) && self.item != kGriseousOrb &&
+	        !std::ranges::contains(kUncopied, static_cast<Ability>(foe.ability)) && foe.ability != 0;
+	if (a.hit) {
+		if (std::ranges::contains(kCopyUnmeasured, static_cast<Ability>(foe.ability))) {
+			return fail(std::format("battle: Role Play taking ability {} is not measured", foe.ability));
+		}
+		self.ability = foe.ability;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Leech Seed (battle-moves.md, Leech Seed): after the accuracy draw it fails at a Grass target or one already
 // seeded; else the target gets the mark and the user's battler. A pass if it takes, and one at the end.
 Result<void> playLeechSeed(Context &c) {
@@ -3246,6 +3315,8 @@ const Family kProtectFamily{.handler = playProtect, .user = true};
 const Family kRoostFamily{.handler = playRoost, .user = true};
 const Family kRestFamily{.handler = playRest, .user = true};
 const Family kBounceFamily{.handler = playBounce, .chosen = true, .aimed = true};
+const Family kSolarBeamFamily{.handler = playSolarBeam, .chosen = true, .aimed = true};
+const Family kLastResortFamily{.handler = playLastResort, .chosen = true, .aimed = true};
 const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
@@ -3253,6 +3324,7 @@ const Family kSplashFamily{.handler = playSplash, .user = true};
 const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
 const Family kLeechSeedFamily{.handler = playLeechSeed, .chosen = true, .aimed = true};
 const Family kWorrySeedFamily{.handler = playWorrySeed, .chosen = true, .aimed = true};
+const Family kRolePlayFamily{.handler = playRolePlay, .chosen = true, .aimed = true};
 const Family kHelpingHandFamily{.handler = playHelpingHand, .ally = true};
 const Family kEndureFamily{.handler = playProtect, .user = true};
 const Family kRolloutFamily{.handler = playRollout, .chosen = true, .aimed = true};
@@ -3293,7 +3365,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 165> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 168> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3323,6 +3395,8 @@ const std::array<std::pair<Effect, const Family *>, 165> kFamilies{{
 	{Effect::Trap, &kDamageFamily},
 	{Effect::Whirlpool, &kDamageFamily},  // battle-moves.md, Whirlpool
 	{Effect::WringOut, &kDamageFamily},  // battle-moves.md, Wring Out
+	{Effect::SolarBeam, &kSolarBeamFamily},  // battle-moves.md, SolarBeam
+	{Effect::LastResort, &kLastResortFamily},  // battle-moves.md, Last Resort
 	{Effect::SpAttackFall, &kDamageFamily},  // battle-moves.md, Leaf Storm
 	{Effect::LowerAttackChance, &kDamageFamily},
 	{Effect::LowerDefenceChance, &kDamageFamily},
@@ -3431,6 +3505,7 @@ const std::array<std::pair<Effect, const Family *>, 165> kFamilies{{
 	{Effect::Endure, &kEndureFamily},
 	{Effect::LeechSeed, &kLeechSeedFamily},
 	{Effect::WorrySeed, &kWorrySeedFamily},
+	{Effect::RolePlay, &kRolePlayFamily},  // battle-moves.md, Role Play
 	{Effect::HelpingHand, &kHelpingHandFamily},
 	{Effect::HiddenPower, &kDamageFamily},
 	{Effect::Encore, &kEncoreFamily},
@@ -3822,7 +3897,8 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	// No PP on Bide's later turns or in Rollout's chain (battle-moves.md, Bide; Rollout).
 	const bool biding = m.effect == Effect::Bide && (self.condition & kBideTurns) != 0;
 	// No PP as Bounce comes down or Dig comes up (battle-moves.md, Bounce; Dig).
-	const bool landing = (m.effect == Effect::Bounce || m.effect == Effect::Dig) && hiddenAway(self, data);
+	const bool comingBack = (m.effect == Effect::Bounce || m.effect == Effect::Dig) && hiddenAway(self, data);
+	const bool landing = comingBack || (m.effect == Effect::SolarBeam && (self.condition & kChargeLock) != 0);
 	if (!biding && !rolling && !struggling && !landing) {  // Struggle spends no PP (battle-moves.md, Struggle)
 		if (self.pp[spent] == 0) {
 			return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not "
@@ -3830,6 +3906,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 		}
 		self.pp[spent] -= 1;
 	}
+	noteUsed(state.usedMoves[who], id, m);
 	const std::uint16_t previous = state.used[who];
 	state.used[who] = id;
 	const Move used = sported(charged(hidden(m, self), self), sportsOn(std::span(state.battlers).first(state.count)));

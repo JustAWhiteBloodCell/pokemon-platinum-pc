@@ -45,13 +45,14 @@ Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 
 // The condition bits that take a battler's choice from it, and the effect of the move it must use
 // (battle-moves.md, Bide; Recharge).
-constexpr std::array<std::pair<std::uint32_t, Effect>, 7> kLocks{{{kBideTurns, Effect::Bide},
+constexpr std::array<std::pair<std::uint32_t, Effect>, 8> kLocks{{{kBideTurns, Effect::Bide},
                                                                   {kRecharging, Effect::Recharge},
                                                                   {kRollLock, Effect::Rollout},
                                                                   {kUproarTurns, Effect::Uproar},
                                                                   {kRampageTurns, Effect::Rampage},
                                                                   {kChargeLock, Effect::Bounce},
-                                                                  {kChargeLock, Effect::Dig}}};
+                                                                  {kChargeLock, Effect::Dig},
+                                                                  {kChargeLock, Effect::SolarBeam}}};
 
 std::optional<std::uint8_t> lockedSlot(const Battler &b, const Data &data) {
 	for (const auto &[bits, effect] : kLocks) {
@@ -75,6 +76,25 @@ bool airborne(const Battler &b, const Data &data) {
 bool underground(const Battler &b, const Data &data) {
 	const auto slot = lockedSlot(b, data);
 	return slot && (b.condition & kBideTurns) == 0 && data.moves[b.moves[*slot]].effect == Effect::Dig;
+}
+
+bool lastResortReady(const Battler &b, std::size_t used) {
+	const auto known =
+	    static_cast<std::size_t>(std::ranges::find(b.moves, std::uint16_t{0}) - b.moves.begin());
+	return known >= kLastResortFewest && used + 1 >= known;
+}
+
+std::size_t usedCount(const std::array<std::uint16_t, 4> &usedMoves) {
+	return static_cast<std::size_t>(std::ranges::find(usedMoves, std::uint16_t{0}) - usedMoves.begin());
+}
+
+void noteUsed(std::array<std::uint16_t, 4> &usedMoves, std::uint16_t id, const Move &m) {
+	const std::size_t used = usedCount(usedMoves);
+	if (m.effect == Effect::LastResort || used == usedMoves.size() ||
+	    std::ranges::contains(usedMoves.begin(), usedMoves.begin() + static_cast<std::ptrdiff_t>(used), id)) {
+		return;
+	}
+	usedMoves[used] = id;
 }
 
 bool statLowering(const Move &m) {
@@ -129,7 +149,7 @@ constexpr std::array kDamagingEffects{
     Effect::Payback, Effect::Assurance, Effect::BrickBreak, Effect::Bounce, Effect::Dig, Effect::FuryCutter, Effect::BugBite,
     Effect::KnockOff, Effect::UTurn, Effect::BeatUp,
     Effect::Chatter, Effect::Uproar, Effect::Rampage, Effect::Brine, Effect::RaiseDefenceChance,
-    Effect::Whirlpool, Effect::SpAttackFall, Effect::WringOut,
+    Effect::Whirlpool, Effect::SpAttackFall, Effect::WringOut, Effect::SolarBeam, Effect::LastResort,
 };
 
 bool attracted(const Battler &one, const Battler &other, const Data &data) {

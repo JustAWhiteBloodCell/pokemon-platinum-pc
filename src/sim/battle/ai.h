@@ -64,6 +64,7 @@ struct Lasting {
 	bool nothingUsed = false;
 	std::uint8_t stockpile = 0;  // self's Stockpile count (battle-moves.md, Stockpile, Spit Up and Swallow)
 	std::uint16_t usedItem = 0;  // the held item self used up, for Recycle (battle-moves.md, Recycle)
+	std::size_t usedMoves = 0;  // the moves self has used, for Last Resort (battle-moves.md, Last Resort)
 	// Each side's party members that could come in, self's and the target's (battle-moves.md, Self-Destruct).
 	std::uint8_t selfReserves = 0, targetReserves = 0;
 };

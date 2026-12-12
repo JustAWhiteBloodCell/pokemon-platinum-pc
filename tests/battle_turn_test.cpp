@@ -234,6 +234,55 @@ void turns() {
 		}
 		PT_CHECK(dealt[0] > dealt[1]);
 	}
+	// SolarBeam (battle-moves.md, SolarBeam): no damage as it charges, damage the turn after; in sun at once.
+	for (const Weather weather : {Weather::None, Weather::Sun}) {
+		BattleState beam = wild(17);
+		beam.weather = weather;
+		beam.battlers[0].moves = {76, 0, 0, 0};
+		beam.battlers[0].pp = {10, 0, 0, 0};
+		beam.battlers[1].moves = {45, 0, 0, 0};
+		beam.battlers[1].pp = {40, 0, 0, 0};
+		beam.battlers[1].hp = beam.battlers[1].maxHp = 999;
+		PT_CHECK(step(beam, {}, d).has_value());
+		PT_CHECK((beam.battlers[1].hp < 999) == (weather == Weather::Sun));
+		PT_CHECK(((beam.battlers[0].condition & kChargeLock) != 0) == (weather == Weather::None));
+		if (weather == Weather::None) {
+			PT_CHECK(step(beam, {}, d).has_value());
+			PT_CHECK(beam.battlers[1].hp < 999);
+			PT_CHECK(beam.battlers[0].pp[0] == 9);  // no PP as it strikes
+		}
+	}
+	// Last Resort (battle-moves.md, Last Resort): it fails until the user's other move has been used.
+	{
+		BattleState last = wild(19);
+		last.battlers[0].moves = {387, 33, 0, 0};
+		last.battlers[0].pp = {5, 35, 0, 0};
+		last.battlers[1].moves = {45, 0, 0, 0};
+		last.battlers[1].pp = {40, 0, 0, 0};
+		last.battlers[1].hp = last.battlers[1].maxHp = 999;
+		PT_CHECK(step(last, {}, d).has_value());
+		PT_CHECK(last.battlers[1].hp == 999);
+		TurnInput tackle{};
+		tackle.player[0].slot = 1;
+		PT_CHECK(step(last, tackle, d).has_value());
+		PT_CHECK(last.usedMoves[0][0] == 33 && last.usedMoves[0][1] == 0);
+		const std::uint16_t before = last.battlers[1].hp;
+		PT_CHECK(step(last, {}, d).has_value());
+		PT_CHECK(last.battlers[1].hp < before);
+		PT_CHECK(last.usedMoves[0][1] == 0);  // Last Resort itself is not counted
+	}
+	// Role Play (battle-moves.md, Role Play): the user takes the target's ability, unless it is Wonder Guard.
+	for (const Ability theirs : {Ability::KeenEye, Ability::WonderGuard}) {
+		BattleState role = wild(23);
+		role.battlers[0].ability = raw(Ability::Overgrow);
+		role.battlers[1].ability = raw(theirs);
+		role.battlers[0].moves = {272, 0, 0, 0};
+		role.battlers[0].pp = {10, 0, 0, 0};
+		role.battlers[1].moves = {45, 0, 0, 0};
+		role.battlers[1].pp = {40, 0, 0, 0};
+		PT_CHECK(step(role, {}, d).has_value());
+		PT_CHECK(role.battlers[0].ability == raw(theirs == Ability::KeenEye ? theirs : Ability::Overgrow));
+	}
 	// Leaf Storm (battle-moves.md, Leaf Storm): after a hit the user's Special Attack falls by two, not past
 	// the limit.
 	for (const std::uint8_t start : {kNeutralStage, std::uint8_t(kMinStage + 1)}) {
@@ -804,6 +853,8 @@ void gamesTurns() {
 			// A baton case picks the second member on the party screen after the player's Baton Pass.
 			const auto passTo = r.action == "baton" ? std::optional<std::uint8_t>{1} : std::nullopt;
 			const std::array<std::array<std::uint8_t, 4>, 2> ppBefore{s.battlers[0].pp, s.battlers[1].pp};
+			const std::array<bool, 2> dancing{(s.battlers[0].condition & kRampageTurns) != 0,
+			                                  (s.battlers[1].condition & kRampageTurns) != 0};
 			const bool struggling = std::ranges::any_of(ppBefore, [](const auto &pp) {
 				return std::ranges::all_of(pp, [](std::uint8_t v) { return v == 0; });
 			});
@@ -878,14 +929,15 @@ void gamesTurns() {
 				shakes += t->thrown->shakes;
 			// A battle that ends in a faint is compared without the generator (battle.md, Fainting).
 			int first = s.ran ? 2 : s.caught ? 3 : t->actions.empty() ? -1 : t->actions.front().battler;
-			// The recorder takes the first mover as the first side whose PP falls (battle_turns.py): a move
-			// that spends none, as in Petal Dance's later turns, is passed over when the other side's PP
-			// falls.
+			// The recorder takes the first mover as the first side whose PP falls (battle_turns.py): in
+			// Petal Dance's later turns, which spend none, the dancer is passed over when the other side's
+			// PP falls. SolarBeam's strike turn, which spends none either, is recorded by turn order.
 			const auto spent = [&](int b) {
 				const auto i = static_cast<std::size_t>(b);
 				return b >= 0 && b < 2 && s.battlers[i].pp != ppBefore[i];
 			};
-			if (first >= 0 && first < 2 && !struggling && !spent(first) && spent(first ^ 1)) {
+			const bool dancer = first >= 0 && first < 2 && dancing[static_cast<std::size_t>(first)];
+			if (dancer && !struggling && !spent(first) && spent(first ^ 1)) {
 				first ^= 1;
 			}
 			// A format 2 record has no move-effect word (+0x80): Ingrain's roots show in the HP and draws.

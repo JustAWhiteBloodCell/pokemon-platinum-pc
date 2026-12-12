@@ -75,7 +75,7 @@ bool seedless(const Battler &b) {
 // The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle-moves.md, Sucker
 // Punch; Recharge; Magnitude; Self-Destruct; Stockpile, Spit Up and Swallow; Wring Out).
 constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail, Effect::Magnitude,
-                                  Effect::Selfdestruct, Effect::SpitUp, Effect::WringOut};
+                                  Effect::Selfdestruct, Effect::SpitUp, Effect::WringOut, Effect::SolarBeam};
 bool unestimated(const Move &m) {
 	return std::ranges::find(kUnestimated, static_cast<Effect>(m.effect)) != kUnestimated.end();
 }
@@ -363,7 +363,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .taunted = state.taunted[self] != 0, .disabled = state.disabled[self],
 	        .targetEncored = state.encoreLeft[target] != 0, .targetDisabled = state.disableLeft[target] != 0,
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
-	        .usedItem = state.usedItem[self],
+	        .usedItem = state.usedItem[self], .usedMoves = usedCount(state.usedMoves[self]),
 	        .selfReserves = self % kSides == 0 ? state.playerReserves : state.reserves,
 	        .targetReserves = target % kSides == 0 ? state.playerReserves : state.reserves};
 }
@@ -604,6 +604,22 @@ constexpr int kFallChange = -1;
 constexpr std::uint32_t kWringLow = 50, kWringHigh = 85;
 constexpr std::uint8_t kWringOdds = 25;
 constexpr int kWringChange = 1, kWringFullSlower = 2;
+// Flag 2's SolarBeam (battle-moves.md, SolarBeam): the Power Herb it reads, the AI's own HP percentage at or
+// below which it costs -1, and the changes.
+constexpr std::uint16_t kPowerHerb = 271;
+constexpr std::uint32_t kBeamLowHp = 38;
+constexpr int kBeamChange = 2, kBeamLow = -1;
+// Flag 2's Last Resort (battle-moves.md, Last Resort): -1 resisted, +1 when it would work.
+constexpr int kResortChange = 1;
+// Flag 2's Role Play (battle-moves.md, Role Play): the abilities it seeks, the draw's odds and the changes.
+constexpr std::array kRolePlaySought{
+	Ability::SpeedBoost, Ability::BattleArmor, Ability::SandVeil, Ability::Static, Ability::FlashFire,
+	Ability::WonderGuard, Ability::EffectSpore, Ability::SwiftSwim, Ability::HugePower, Ability::RainDish,
+	Ability::CuteCharm, Ability::ShedSkin, Ability::MarvelScale, Ability::PurePower, Ability::Chlorophyll,
+	Ability::ShieldDust, Ability::Adaptability, Ability::MagicGuard, Ability::MoldBreaker, Ability::SuperLuck,
+	Ability::Unaware, Ability::TintedLens, Ability::Filter, Ability::SolidRock, Ability::Reckless};
+constexpr std::uint32_t kRolePlayOdds = 50;
+constexpr int kRolePlayWorth = 2, kRolePlayNone = -1;
 
 // The chance steps' thresholds (battle.md, Flag 2; Flag 3; Flag 5; Flag 7; Flag 10): a step passes when the draw's low
 // byte is at least it.
@@ -657,6 +673,7 @@ struct Scoring {
 	bool nothingUsed;
 	std::uint8_t stockpile;
 	std::uint16_t usedItem;
+	std::size_t usedMoves;
 	std::uint8_t selfReserves, targetReserves;
 	std::uint32_t selfSpeed, targetSpeed, partnerSpeed;
 	std::array<const Move *, 4> moves{};
@@ -736,7 +753,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 27> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 28> kMeasuredFlags{{
 	{Effect::Fling, kMagnitudeFlags},    // battle-moves.md, Fling
 	{Effect::Recycle, kMagnitudeFlags},  // battle-moves.md, Recycle
 	{Effect::Yawn, kMagnitudeFlags},     // battle-moves.md, Yawn
@@ -749,6 +766,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 27> kMeasuredFlags{{
 	{Effect::RaiseAttackChance, kSportFlags},
 	{Effect::RaiseDefenceChance, kSportFlags},
 	{Effect::Rampage, kSportFlags},  // battle-moves.md, Petal Dance
+	{Effect::RolePlay, kSportFlags},  // battle-moves.md, Role Play
 	{Effect::WeightPower, kSportFlags},
 	{Effect::AquaRing, kRingFlags},
 	{Effect::Ingrain, kRingFlags},
@@ -790,7 +808,8 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::Endeavor, Effect::Encore, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::Swallow, Effect::Disable,
                                      Effect::Assist, Effect::MirrorMove,
-                                     Effect::WorrySeed, Effect::HelpingHand, Effect::Tailwind,
+                                     Effect::WorrySeed, Effect::RolePlay, Effect::HelpingHand,
+                                     Effect::Tailwind,
                                      Effect::Sandstorm, Effect::StealthRock, Effect::SunnyDay,
                                      Effect::ToxicSpikes,
                                      Effect::RainDance, Effect::Hail, Effect::Roar,
@@ -982,7 +1001,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 66> kUselessWhen{{
+const std::array<Useless, 67> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -1030,6 +1049,9 @@ const std::array<Useless, 66> kUselessWhen{{
 	{Effect::Memento, [](const Scoring &c, const Move &) { return c.target.stages[SpAttack] == kMinStage; },
 	 score::kMementoSpAttack},
 	{Effect::Memento, [](const Scoring &c, const Move &) { return c.selfReserves == 0; }},
+	// Last Resort that would fail (battle-moves.md, Last Resort).
+	{Effect::LastResort,
+	 [](const Scoring &c, const Move &) { return !lastResortReady(c.self, c.usedMoves); }},
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	// Baton Pass with no member on the AI's side to come in (battle-moves.md, Baton Pass).
 	{Effect::BatonPass, [](const Scoring &c, const Move &) { return c.selfReserves == 0; }},
@@ -1215,7 +1237,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Rampage, Effect::Tailwind,
                                 Effect::Sandstorm, Effect::StealthRock, Effect::Roar,
                                 Effect::ToxicSpikes,
-                                Effect::BatonPass};
+                                Effect::BatonPass, Effect::RolePlay};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -1469,6 +1491,54 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			return fail("battle: trainer AI flag 2 with Leaf Storm at equal speeds is not measured");
 		} else if (own <= (targetSpeed > selfSpeed ? kFallHealthyFirst : kFallHealthy)) {
 			c.score[s] += kFallChange;
+		}
+	}
+	// SolarBeam (battle-moves.md, SolarBeam), first match: -2 at a target it does not hurt fully; +2 in sun;
+	// +2 holding a Power Herb; -2 at a target seen using Protect (refused: the record of seen moves is not
+	// kept); -1 at 38% of its own HP or less. No draw.
+	if (m.effect == Effect::SolarBeam) {
+		const bool guarding = std::ranges::any_of(target.moves, [&](std::uint16_t id) {
+			return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == raw(Effect::Protect);
+		});
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] -= kBeamChange;
+		} else if (c.weather == Weather::Sun || self.item == kPowerHerb) {
+			c.score[s] += kBeamChange;
+		} else if (guarding) {
+			return fail("battle: trainer AI flag 2 with SolarBeam at a target that knows Protect is not "
+			            "measured");
+		} else if (own <= kBeamLowHp) {
+			c.score[s] += kBeamLow;
+		}
+	}
+	// Last Resort (battle-moves.md, Last Resort): -1 at a target it does not hurt fully, else +1 when it
+	// would work. No draw.
+	if (m.effect == Effect::LastResort) {
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] -= kResortChange;
+		} else if (lastResortReady(self, c.usedMoves)) {
+			c.score[s] += kResortChange;
+		}
+	}
+	// Role Play (battle-moves.md, Role Play): -1 when the AI already has a sought ability; else a 50% draw
+	// for +2 at a target with one, -1 at one without. The AI reads the target's species' ability, or the one
+	// it has seen: a species with two, or a battler whose ability is not its species' own, is refused.
+	if (m.effect == Effect::RolePlay) {
+		const auto sought = [](std::uint8_t a) {
+			return std::ranges::contains(kRolePlaySought, static_cast<Ability>(a));
+		};
+		if (sought(self.ability)) {
+			c.score[s] += kRolePlayNone;
+		} else if (target.species >= c.data.species.size()) {
+			return fail(std::format("battle: no species {}", target.species));
+		} else if (const auto &kinds = c.data.species[target.species].abilities;
+		           (kinds[1] != 0 && kinds[1] != kinds[0]) || kinds[0] != target.ability) {
+			return fail("battle: trainer AI flag 2 with Role Play at a species of two abilities, or at one "
+			            "whose ability has changed, is not measured");
+		} else if (sought(target.ability)) {
+			c.chance(s, kRolePlayOdds, kRolePlayWorth);
+		} else {
+			c.score[s] += kRolePlayNone;
 		}
 	}
 	if (m.effect == Effect::WringOut) {
@@ -1936,7 +2006,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
 	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .targetTurnsIn = lasting.targetTurnsIn, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .weather = lasting.weather, .targetRocks = lasting.targetRocks,
 	          .targetSpikes = lasting.targetSpikes, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
-	          .usedItem = lasting.usedItem,
+	          .usedItem = lasting.usedItem, .usedMoves = lasting.usedMoves,
 	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {

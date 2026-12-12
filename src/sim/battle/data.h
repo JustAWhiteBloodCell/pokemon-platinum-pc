@@ -71,6 +71,14 @@ struct StatChange {
 
 [[nodiscard]] std::optional<StatChange> statChange(const formats::move::Move &move);
 
+// Whether Last Resort works for `b`, which has used `used` moves (battle-moves.md, Last Resort): two moves
+// or more known, counted to the first empty slot, and at least all but one as many used.
+[[nodiscard]] bool lastResortReady(const Battler &b, std::size_t used);
+// The moves in a used-move record (battle-moves.md, Last Resort).
+[[nodiscard]] std::size_t usedCount(const std::array<std::uint16_t, 4> &usedMoves);
+// Adds move `id` to a used-move record unless it is Last Resort, already there, or the record is full.
+void noteUsed(std::array<std::uint16_t, 4> &usedMoves, std::uint16_t id, const formats::move::Move &m);
+
 // Whether `one` and `other` are of opposite genders, from their personalities and species (battle-moves.md,
 // Captivate); false when either is genderless or its species is not in the data.
 [[nodiscard]] bool attracted(const Battler &one, const Battler &other, const Data &data);

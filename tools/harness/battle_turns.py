@@ -463,6 +463,47 @@ CASES.update({
 	                                 (1, 0x2C): bytes([30, 5])}, flags=0x07)
 	for i, (name, speed) in enumerate((("fast", 60), ("slow", 1))) for k in range(8)
 })
+# SolarBeam (76, effect 151), Last Resort (387, effect 246) and Role Play (272, effect 178): the player's at
+# the wild Starly's Tackle; the Starly's beside Tackle; the trainer's beside Tackle under flags 0x01, 0x03 and
+# 0x07.
+SOLARBEAM, LAST_RESORT, ROLE_PLAY = 76, 387, 272
+CASES.update({
+	**{f"{tag}-{name}{k}": Case(WILD, (base + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                            {**LONG, **extra})
+	   for tag, move, base in (("solar", SOLARBEAM, 0x7F000000), ("resort", LAST_RESORT, 0x80000000),
+	                           ("roleplay", ROLE_PLAY, 0x81000000))
+	   for i, (name, extra) in enumerate((
+	       ("player", {**player_move(move, 10), (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])}),
+	       ("wild", {(1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])})))
+	   for k in range(6)},
+	**{f"{tag}-ai{flags}-{k}": Case(TRAINER,
+	                                (base + 0x800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                                None, 6, {**LONG, (1, 0x0C): u16(33) + u16(move),
+	                                          (1, 0x2C): bytes([30, 10])},
+	                                flags=flags)
+	   for tag, move, base in (("solar", SOLARBEAM, 0x7F000000), ("resort", LAST_RESORT, 0x80000000),
+	                           ("roleplay", ROLE_PLAY, 0x81000000))
+	   for flags in (0x01, 0x03, 0x07) for k in range(4)},
+})
+# Role Play at a wild Starly given Wonder Guard (it fails) and the trainer's at a player of Wurmple's species
+# and its one ability, Shield Dust, under flag 0x07 (the 50% draw); SolarBeam against a wild Starly that knows
+# Sunny Day (241) alone.
+SUNNY_DAY, WONDER_GUARD, WURMPLE, SHIELD_DUST = 241, 25, 265, 19
+CASES.update({
+	**{f"roleplay2-guard{k}": Case(WILD, (0x82000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
+	                               {**LONG, **player_move(ROLE_PLAY, 10),
+	                                (1, ABILITY): bytes([WONDER_GUARD])})
+	   for k in range(4)},
+	**{f"roleplay2-ai{k}": Case(TRAINER, (0x82400000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
+	                            {**LONG, (0, 0x00): u16(WURMPLE), (0, ABILITY): bytes([SHIELD_DUST]),
+	                             (1, 0x0C): u16(33) + u16(ROLE_PLAY),
+	                             (1, 0x2C): bytes([30, 10])}, flags=0x07)
+	   for k in range(8)},
+	**{f"solar2-sun{k}": Case(WILD, (0x82800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
+	                          {**LONG, **player_move(SOLARBEAM, 10), (1, 0x0C): u16(SUNNY_DAY) + u16(0),
+	                           (1, 0x2C): bytes([5, 0])})
+	   for k in range(4)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

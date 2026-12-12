@@ -71,6 +71,9 @@ inline Data data() {
 	d.moves[437] = mv(Effect::SpAttackFall, 1, 140, 12, 90);
 	d.moves[437].effectChance = 100;
 	d.moves[378] = mv(Effect::WringOut, 1, 1, 0, 100);
+	d.moves[76] = mv(Effect::SolarBeam, 1, 120, 12, 100);
+	d.moves[387] = mv(Effect::LastResort, 0, 130, 0, 100);
+	d.moves[272] = mv(Effect::RolePlay, 2, 0, 14, 0);
 	d.moves[80].target = raw(Target::RandomFoe);
 	d.moves[244] = mv(Effect::PsychUp, 2, 0, 0, 0);
 	d.moves[278] = mv(Effect::Recycle, 2, 0, 0, 0);

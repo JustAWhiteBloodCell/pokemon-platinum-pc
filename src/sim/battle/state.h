@@ -194,6 +194,9 @@ struct BattleState {
 	std::array<std::uint8_t, 2> toxicSpikes{};
 	// by battler: the held item it used up, which Recycle gives back; 0 for none (battle-moves.md, Recycle)
 	std::array<std::uint16_t, 4> usedItem{};
+	// By battler: the moves it has used since it came in, in order, Last Resort not counted; 0 past the last
+	// (battle-moves.md, Last Resort)
+	std::array<std::array<std::uint16_t, 4>, 4> usedMoves{};
 	// The Great Marsh's battle (battle.md, The Great Marsh's battle): the balls left; the catch and flee
 	// bytes that bait and mud move, 0-12; and whether the wild Pokémon flees this turn, drawn as the menu
 	// opened.

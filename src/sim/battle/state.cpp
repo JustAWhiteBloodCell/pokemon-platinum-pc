@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 49;
+constexpr std::uint32_t kVersion = 50;
 
 }  // namespace
 
@@ -64,7 +64,8 @@ namespace {
 constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
-                              1 + 2 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 + 4 * 2;
+                              1 + 2 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
+                              4 * 2 + 4 * 4 * 2;
 
 }  // namespace
 
@@ -292,6 +293,11 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::uint16_t item : s.usedItem) {
 		put(out, item, 2);
 	}
+	for (const auto &moves : s.usedMoves) {
+		for (std::uint16_t move : moves) {
+			put(out, move, 2);
+		}
+	}
 	put(out, s.marsh ? 1 : 0, 1);
 	put(out, s.balls, 2);
 	put(out, s.marshCatch, 1);
@@ -508,6 +514,11 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 	}
 	for (std::uint16_t &item : s.usedItem) {
 		item = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
+	for (auto &moves : s.usedMoves) {
+		for (std::uint16_t &move : moves) {
+			move = static_cast<std::uint16_t>(get(bytes, at, 2));
+		}
 	}
 	const auto marsh = get(bytes, at, 1);
 	s.balls = static_cast<std::uint16_t>(get(bytes, at, 2));

@@ -25,11 +25,11 @@ only refused move of:
 
 With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance,
 Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up, Fling, Steel Wing, Recycle, Petal Dance, Memento,
-Whirlpool, Leaf Storm and Wring Out played, 739 of 921 trainers use no refused move. Counting every kind
-refused up front (moves, held items the engine does not play, and in a party of two or more a reserve's Wonder
-Guard or Normalize, or Adaptability), 710 single-battle trainers have none; the same run lists them ranked. A
-Levitate reserve held up 29 trainers alone before the switch-out test read it (battle.md, The trainer's
-switch-out test).
+Whirlpool, Leaf Storm, Wring Out, SolarBeam, Last Resort and Role Play played, 751 of 921 trainers use no
+refused move. Counting every kind refused up front (moves, held items the engine does not play, and in a party
+of two or more a reserve's Wonder Guard or Normalize, or Adaptability), 722 single-battle trainers have none;
+the same run lists them ranked. A Levitate reserve held up 29 trainers alone before the switch-out test read
+it (battle.md, The trainer's switch-out test).
 
 ## Recoil
 
@@ -2210,6 +2210,62 @@ halved, 43 of them are the same; with the user not fainting, 43; with Self-Destr
 **Not measured:** Damp on the field (refused); a miss (`guess`: the user still faints in the engine; the game may
 not run the effect at all when every target is missed); a target behind a substitute or protected; flag 1's rules
 (refused) and flag 2's block (refused); Explosion.
+
+## SolarBeam
+
+**Effect 151** (SolarBeam 76). Outside sun, on the first turn the user charges: no draw, two passes, the move
+locked (the charge-lock bit, as Bounce and Dig), and its PP spent. On the second it strikes as a plain hit,
+with no PP and a pass at the end. In sun it strikes at once. The trainer's AI estimates it at 0, as Magnitude.
+Flag 2, with no draw: -2 at a target it does not hurt fully; else +2 in sun or holding a Power Herb (271);
+else -1 at 38% of its own HP or less. The engine refuses rain, sand and hail (the damage is halved), a double
+battle, and flag 2 at a target that knows Protect (the game reads the moves it has seen the target use, which
+the engine does not keep). Cloud Nine and the Power Herb's use are not measured (`likely`, from the
+explainer).
+
+`confirmed`: `battle_turns.py`'s solar cases, the player's SolarBeam at the wild Starly, the Starly's beside
+Tackle, and the trainer's beside Tackle under flags 0x01, 0x03 and 0x07: 24 cases, 144 of 144 turns the same;
+and solar2, the player's at a Starly that knows Sunny Day alone: 4 cases, 16 of 16. With one pass on the
+charge, 33 of 53; with PP spent on the strike, 53 of 73; with the power in the estimate, 126 of 130; with no
+flag 2 -2, 123 of 127; charging in sun, 8 of 12.
+
+## Last Resort
+
+**Effect 246** (Last Resort 387). Each battler keeps a list of the moves it has used since it came in, up to
+four, each once, Last Resort not counted; Struggle and moves called by others are counted as the game's list
+counts what goes ahead (`likely`). With K moves known, counted to the first empty slot, it works when K is 2
+or more and the list holds K - 1 or more: then a plain hit of power 130. Else it fails after the accuracy
+draw. Flag 0: -10 when it would fail. Flag 2, no draw: -1 at a target it does not hurt fully, else +1 when it
+would work. The list is cleared as the battler comes in (`guess`, from the explainer), and Mimic copying Last
+Resort clears it in the game; the engine does not clear it then.
+
+`confirmed`: `battle_turns.py`'s resort cases, the player's Last Resort beside nothing used (it fails), the
+wild Starly's beside Tackle, and the trainer's beside Tackle under flags 0x01, 0x03 and 0x07: 24 cases, 144 of
+144 turns the same. Needing all K used, 74 of 89; always working, 24 of 44; never working, 74 of 89; failing
+with no accuracy draw, 84 of 94. Flag 2's +1 does not change a choice in these cases (`likely`).
+
+## Role Play
+
+**Effect 178** (Role Play 272): no draw. It fails for a user with Multitype or holding the Griseous Orb (112),
+or at a target with Wonder Guard, Multitype or no ability; it does not fail when the abilities are already the
+same. Else the user takes the target's ability, with a pass, and a pass at the end. The engine refuses taking
+Truant, Slow Start, Trace or Forecast (each has state the game sets as it is taken), and a double battle.
+
+Flag 2: -1 when the AI's own ability is one it seeks; else at a target with one, a draw at 50 for +2; else -1.
+The abilities it seeks: Speed Boost, Battle Armor, Sand Veil, Static, Flash Fire, Wonder Guard, Effect Spore,
+Swift Swim, Huge Power, Rain Dish, Cute Charm, Shed Skin, Marvel Scale, Pure Power, Chlorophyll, Shield Dust,
+Adaptability, Magic Guard, Mold Breaker, Super Luck, Unaware, Tinted Lens, Filter, Solid Rock and Reckless.
+The target's ability it reads is its species' own, not the battler's (`likely`: in a run not kept, a Turtwig
+given Huge Power drew the trainer's -1 with no draw; the engine does not play Huge Power, so those turns'
+damage differed). After the AI's Role Play shows the target's ability, it reads the shown one (`likely`, from
+the same run). The engine refuses a species with two abilities, and a battler whose ability is not its
+species' own.
+
+`confirmed`: `battle_turns.py`'s roleplay cases, the player's at the wild Starly, the Starly's beside Tackle,
+and the trainer's beside Tackle under flags 0x01, 0x03 and 0x07: 24 cases, 144 of 144 turns the same; and
+roleplay2, the player's at a Starly given Wonder Guard and the trainer's at a player of Wurmple's species and
+ability (Shield Dust) under flag 0x07: 12 cases, 48 of 48. With no copy, 33 of 53; with no pass for it, 33 of
+53; with no flag 2 -1, 123 of 127; with Wonder Guard copied, 32 of 36; with +2 and no draw, 16 of 24; with the
+AI's own ability not read, 25 of 33.
 
 ## Mimic
 
