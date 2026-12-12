@@ -258,7 +258,11 @@ opens the same phrase screen for its answers.
 
 Command 299 ([script-commands/200-299.md](../re/script-commands/200-299.md), Command 299) opens a screen to draw an
 autograph by touch. `apps::stepAutograph` keeps its state (`autograph_screen.h`) and `autographBottom` draws its
-bottom screen (`autograph_view.h`); play still closes 299 at once (O153). `tools/harness/menu_autograph.py` takes the game's screens, sounds and canvas in
+bottom screen (`autograph_view.h`). Play serves it: the field menus open it over the field with the pen's keys, and
+YES hands the canvas to `Game::closeAutograph`, which keeps it as the trainer card's signature (section 19 + 0x20,
+written back on saving and kept in the game's state) and counts game record 0x72 one more, up to its cap
+(`play_test`'s "autograph served"). No person or zone script runs 299 (file 213 entry 11, a number-range file), so
+`pt_play --keys` cannot reach it. `tools/harness/menu_autograph.py` takes the game's screens, sounds and canvas in
 its cases, `confirmed` where it shows:
 
 - The canvas is 192 x 64 pixels at the bottom screen's (32, 72), paper (240, 240, 240) and ink black. YES writes it
@@ -285,7 +289,7 @@ its cases, `confirmed` where it shows:
   tile (2, 1) is the field's in the options' frame style; its YES and NO are `graphic/touch_subwindow.narc`'s
   buttons (members 2 to 9, YES dark from 9 frames after its touch and light from 13). The fades darken by master
   brightness. `autograph_screen_test` draws nine of the harness's cases and each equals the game's bottom screen
-  but DONE's lettering (252 pixels), which is in the sprite's colours and not traced (O153).
+  but DONE's lettering (252 pixels), which is in the sprite's colours and not traced (O162).
 - On the PC the pad moves a pen 2 pixels a frame and Confirm held touches where it is; `menu` touches DONE
   ([controls.md](controls.md)). Ours, as the engine has no pointer position yet.
 

@@ -408,6 +408,11 @@ public:
 	// 782's, its sentence as it was; none leaves both as they were. The script goes on at the next step. Refused
 	// with no phrase screen open.
 	[[nodiscard]] rom::Result<void> closePhrase(std::optional<std::array<std::uint16_t, 2>> words);
+	// 299's autograph screen closes with YES (field-menus.md, The autograph screen): `canvas` becomes the trainer
+	// card's signature (section 19 + 0x20), written back on saving, and game record 0x72 counts one more, up to its
+	// cap. The script goes on at the next step. Refused with no autograph screen open.
+	using Signature = std::array<std::uint8_t, formats::signatureBytes>;
+	[[nodiscard]] rom::Result<void> closeAutograph(const Signature &canvas);
 	// The options screen closed with `word` as the options word (options.md).
 	void setOptions(std::uint16_t word);
 	// The starter screen 180 opened closes with the ball at `cursor` (0-2) picked (script::chooseStarter); its script
@@ -592,6 +597,7 @@ private:
 	sim::mart::GoodsData goods_;         // the shops of goods', from the ARM9 code and overlay 7
 	sim::mart::Holdings goodsHeld_;
 	SavedPhrase phrase_;
+	std::optional<Signature> signature_;  // 299's, over the save's
 	// The marts' lists from the ARM9 code: 328's by list, 327's by the badge count, each as script::shopItems gave it.
 	std::vector<script::Result<std::vector<std::uint16_t>>> martLists_, badgeMarts_;
 	std::uint8_t hour_ = 12;

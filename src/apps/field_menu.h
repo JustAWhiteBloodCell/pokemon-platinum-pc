@@ -15,6 +15,7 @@
 #include "apps/party_medicine.h"
 #include "apps/party_screen.h"
 #include "apps/play.h"
+#include "apps/autograph_view.h"
 #include "apps/card_screen.h"
 #include "apps/dex_screen.h"
 #include "apps/menu_window.h"
@@ -259,6 +260,12 @@ public:
 	[[nodiscard]] std::optional<std::optional<std::array<std::uint16_t, 2>>> takePhrase() {
 		return std::exchange(phraseEnded_, std::nullopt);
 	}
+	// 299's autograph screen while it is open (field-menus.md, The autograph screen), and its canvas once YES closed
+	// it. The caller answers the script (Game::closeAutograph).
+	[[nodiscard]] const std::optional<AutographScreen> &autograph() const { return autograph_; }
+	[[nodiscard]] std::optional<AutographCanvas> takeAutograph() {
+		return std::exchange(autographEnded_, std::nullopt);
+	}
 	// A letter typed on the PC's keyboard, for the naming screen if it is open.
 	void type(std::uint16_t code);
 	void pictureEnded();
@@ -391,6 +398,12 @@ private:
 	std::optional<std::optional<std::array<std::uint16_t, 2>>> phraseEnded_;
 	std::optional<PhraseView> phraseDrawn_;
 	std::shared_ptr<const render::Texture> phraseTexture_;
+	std::optional<AutographArt> autographArt_;  // read as 299 opens, in the options' frame style
+	std::optional<AutographScreen> autograph_;
+	std::optional<AutographCanvas> autographEnded_;
+	std::optional<AutographScreen> autographDrawn_;
+	std::shared_ptr<const render::Texture> autographTexture_;
+	std::optional<rom::Error> autographError_;
 	// The species' party icon, read once; none for eggs and forms (O49).
 	const PartyIcon *iconOf(std::uint16_t species);
 	// 187's screen with the member's icon and gender sign, faded (naming_screen.h).

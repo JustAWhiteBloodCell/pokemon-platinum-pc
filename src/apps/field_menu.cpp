@@ -11,9 +11,12 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 namespace pt::apps {
+
+static_assert(std::is_same_v<AutographCanvas, Game::Signature>, "299's canvas is the trainer card's signature");
 
 namespace {
 
@@ -730,6 +733,22 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		phrase_->view.groups = phraseChoices_.open;
 		phrase_->view.locks = locks;
 	}
+	if (game.scripts().screen != script::Screen::Autograph) {
+		autograph_.reset();  // a state loaded without 299's screen closes it
+	} else if (!autograph_ && !autographEnded_) {
+		// 299 opens the autograph screen over the field, the script waiting for YES (field-menus.md, The autograph
+		// screen); its questions print at the options' text speed.
+		const std::uint8_t style = sim::options::fromWord(game.scripts().options).at(sim::options::Row::Frame);
+		auto art = readAutographArt(*tree_, style);
+		if (art) {
+			autographArt_ = std::move(*art);
+			autograph_ = AutographScreen{};
+			autograph_->letterFrames = letterFrames_;
+			autograph_->letters = autographLetters(*autographArt_);
+		} else {
+			autographError_ = art.error();
+		}
+	}
 	if (game.scripts().partyScreen && !partyCursor_ && !partyPick_) {
 		// 677 opens the party screen over the field, the script waiting for its pick (field-menus.md, Picking a member).
 		partyCursor_ = 0;
@@ -785,6 +804,15 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	}
 	if (namingClosing_) {
 		return true;  // the screen fading out still covers the field
+	}
+	if (autograph_) {
+		stepAutographPen(*autograph_, pressed, held);
+		sounds_.insert(sounds_.end(), autograph_->sounds.begin(), autograph_->sounds.end());
+		if (autograph_->stage == AutographStage::Closed) {
+			autographEnded_ = autograph_->canvas;
+			autograph_.reset();
+		}
+		return true;
 	}
 	if (phrase_) {
 		stepPhrase(*phrase_, pressed, phraseChoices_);
@@ -1276,6 +1304,21 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	if (cardError_) {
 		return std::unexpected(*std::exchange(cardError_, std::nullopt));
 	}
+	if (autographError_) {
+		return std::unexpected(*std::exchange(autographError_, std::nullopt));
+	}
+	if (autograph_ && autographArt_) {
+		if (autographDrawn_ != autograph_ || !autographTexture_) {
+			render::Picture shown = autographBottom(*autographArt_, *autograph_);
+			drawAutographPen(shown, *autographArt_, *autograph_);
+			if (auto kept = keep(renderer, autographTexture_, shown); !kept) {
+				return std::unexpected(kept.error());
+			}
+			autographDrawn_ = autograph_;
+		}
+		overlays_.push_back({{0, 0}, {256, 192}, autographTexture_.get()});
+		return {};
+	}
 	if (phrase_) {
 		if (phraseDrawn_ != phrase_->view || !phraseTexture_) {
 			if (auto kept = keep(renderer, phraseTexture_, phraseTop(phraseArt_, phrase_->view)); !kept) {
@@ -1711,6 +1754,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	}
 	if (const auto phrase = menus.takePhrase()) {
 		failed(game.closePhrase(*phrase));
+	}
+	if (const auto canvas = menus.takeAutograph()) {
+		failed(game.closeAutograph(*canvas));
 	}
 	if (const auto flight = menus.takeFly()) {
 		failed(game.use(sim::PartyUse::Fly, flight->first, flight->second));

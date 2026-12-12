@@ -1503,7 +1503,8 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		PT_CHECK(walksAgain(g));
 		PT_CHECK(g.load(mid).has_value() && g.save() == mid && g.box().shown);  // mid-talk, the box with it
 		std::vector<std::uint8_t> wrong = mid;
-		constexpr std::size_t kPhraseBytes = 16;  // the phrase after the goods held
+		// The phrase after the goods held, then 299's signature's mark and bytes.
+		constexpr std::size_t kPhraseBytes = 16 + 1 + formats::signatureBytes;
 		wrong[wrong.size() - kPhraseBytes - 2] = 0xFF;  // the Battle Points held past 9999
 		wrong[wrong.size() - kPhraseBytes - 1] = 0xFF;
 		PT_CHECK(!g.load(wrong) && g.save() == mid);
@@ -2588,6 +2589,73 @@ void phraseServed(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
+// 299's autograph screen served from a save by the PC's pen: a stroke with Confirm held, DONE by Menu, the pen to YES
+// and Confirm. The save written after holds the canvas as the signature, and record 0x72 counts one; the game's
+// state keeps it.
+void autographServed(const rom::Image &image, const apps::PlayOptions &base) {
+	auto blank = formats::readSave(blankChip());
+	PT_CHECK(blank.has_value());
+	if (!blank)
+		return;
+	formats::Save s = *blank;
+	s.zone = 342;
+	s.x = 115;
+	s.y = 854;
+	s.name.fill(0xFFFF);
+	auto file = formats::writeSave(blankChip(), s);
+	auto save = file ? formats::readSave(*file) : blank;
+	PT_CHECK(file && save);
+	if (!file || !save)
+		return;
+	const fs::Tree tree(image);
+	auto menus = apps::FieldMenus::create(tree);
+	apps::PlayOptions o = base;
+	PT_CHECK(apps::startFromSave(*save, o).has_value());
+	o.saveFile = *file;
+	o.scripts.screen = script::Screen::Autograph;
+	auto game = apps::Game::create(image, o);
+	PT_CHECK(menus && game);
+	if (!menus || !game)
+		return;
+	const auto actions = [](std::initializer_list<input::Action> list) {
+		input::Actions out;
+		for (const input::Action a : list)
+			out.set(static_cast<std::size_t>(a));
+		return out;
+	};
+	using input::Action;
+	std::vector<std::string> errors;
+	const auto frames = [&](int n, const input::Actions &pressed, const input::Actions &held) {
+		for (int f = 0; f < n; ++f)
+			(void)apps::stepMenusInPlay(*menus, **game, f == 0 ? pressed : input::Actions{}, held, errors);
+	};
+	frames(1, {}, {});
+	PT_CHECK(menus->autograph().has_value());
+	frames(static_cast<int>(apps::kAutographOpenFrames), {}, {});
+	frames(10, {}, actions({Action::Right, Action::Confirm}));  // a stroke 20 pixels long
+	frames(1, {}, {});
+	frames(80, actions({Action::Menu}), {});  // DONE, and entry 10 printed
+	PT_CHECK(menus->autograph() && menus->autograph()->stage == apps::AutographStage::Asking);
+	frames(20, {}, actions({Action::Up}));     // the pen from (148, 104) to YES at (224, 64)
+	frames(38, {}, actions({Action::Right}));
+	frames(2, {}, actions({Action::Confirm}));
+	frames(80, {}, {});
+	PT_CHECK(errors.empty() && !menus->autograph() && !(*game)->scripts().screen);
+	PT_CHECK((*game)->scripts().records[0x72] == 1);
+	auto out = (*game)->saveBytes();
+	auto back = out ? formats::readSave(*out) : std::unexpected(out.error());
+	PT_CHECK(back.has_value());
+	if (!back)
+		return;
+	const auto signature = std::span(back->cardCase).subspan(formats::signatureAt, formats::signatureBytes);
+	PT_CHECK(std::ranges::count_if(signature, [](std::uint8_t b) { return b != 0; }) > 0);
+	// The game's state keeps the signature: saved again after a load, the same.
+	auto again = apps::Game::create(image, o);
+	PT_CHECK(again && (*again)->load((*game)->save()).has_value());
+	auto out2 = again ? (*again)->saveBytes() : std::unexpected(rom::Error{"no game"});
+	PT_CHECK(out2 && out && *out2 == *out);
+}
+
 // Oreburgh's trade from a save, then saved: friendship read from the save (A +0x0C), and the traded Pokémon's entry as
 // trade.md, The swap, has it.
 void oreburghTradeSaved(const rom::Image &image, const apps::PlayOptions &base) {
@@ -3183,6 +3251,7 @@ void playersRom() {
 	oreburghTradeSaved(*image, options);
 	namesMember(*image, options);
 	phraseServed(*image, options);
+	autographServed(*image, options);
 	windworksDrifloon(*image, options);
 	levelScripts(*image, options);
 	giratinaFormed(*image, options);

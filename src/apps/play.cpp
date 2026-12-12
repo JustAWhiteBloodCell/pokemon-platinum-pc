@@ -1441,6 +1441,22 @@ rom::Result<void> Game::closePhrase(std::optional<std::array<std::uint16_t, 2>> 
 	return {};
 }
 
+rom::Result<void> Game::closeAutograph(const Signature &canvas) {
+	// The game record YES counts (script-commands/200-299.md, Command 299; `likely` by the explainer's reading).
+	constexpr std::size_t kAutographRecord = 0x72;
+	if (scripts_.screen != script::Screen::Autograph) {
+		return std::unexpected(Error{"no autograph screen is open"});
+	}
+	if (recordCaps_.size() != formats::recordCount) {
+		return std::unexpected(Error{"the autograph's record needs the records' caps from the ARM9 code"});
+	}
+	signature_ = canvas;
+	std::uint32_t &record = scripts_.records[kAutographRecord];
+	record = std::uint64_t{record} + 1 < recordCaps_[kAutographRecord] ? record + 1 : recordCaps_[kAutographRecord];
+	scripts_.screen.reset();
+	return {};
+}
+
 rom::Result<void> Game::nameMember(std::vector<std::uint16_t> name) {
 	const std::optional<script::Naming> &asked = scripts_.naming;
 	if (!asked || asked->closed || asked->slot >= wild_.party.size()) {
@@ -1904,7 +1920,9 @@ std::uint32_t get32(std::span<const std::uint8_t> b, std::size_t at) {
 
 // shown, bank, index, page, pages, letters, wait, first, sped (0xFF none), held; then the wild state's length and bytes
 constexpr std::size_t kBoxBytes = 15;
-constexpr std::size_t kPhraseBytes = 16;  // SavedPhrase at the state's end: four u16s, then two u32s
+// SavedPhrase at the state's end: four u16s, then two u32s; then 299's signature's mark (0 for none) and its bytes,
+// zeros for none.
+constexpr std::size_t kPhraseOnlyBytes = 16, kPhraseBytes = kPhraseOnlyBytes + 1 + formats::signatureBytes;
 
 }  // namespace
 
@@ -1937,6 +1955,10 @@ std::vector<std::uint8_t> Game::save() const {
 	}
 	put32(out, phrase_.greetings);
 	put32(out, phrase_.trendy);
+	out.push_back(signature_ ? 1 : 0);
+	const Signature none{};
+	const Signature &signature = signature_ ? *signature_ : none;
+	out.insert(out.end(), signature.begin(), signature.end());
 	return out;
 }
 
@@ -1970,6 +1992,15 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	}
 	phrase.greetings = get32(bytes, phraseAt + 2 * phrase.phrase.size());
 	phrase.trendy = get32(bytes, phraseAt + 2 * phrase.phrase.size() + 4);
+	const std::size_t signatureAt = phraseAt + kPhraseOnlyBytes;
+	if (bytes[signatureAt] > 1) {
+		return fail("the signature's mark is neither 0 nor 1");
+	}
+	std::optional<Signature> signature;
+	if (bytes[signatureAt] == 1) {
+		signature.emplace();
+		std::ranges::copy(bytes.subspan(signatureAt + 1, formats::signatureBytes), signature->begin());
+	}
 	auto wild = sim::wild::load(bytes.subspan(wildAt, wildLength));
 	if (!wild) {
 		return fail(wild.error().message);
@@ -2030,6 +2061,7 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	}
 	goodsHeld_ = std::move(*held);
 	phrase_ = phrase;
+	signature_ = signature;
 	state_ = std::move(*field);
 	scripts_ = std::move(*scripts);
 	box_ = box;
@@ -2212,8 +2244,10 @@ bool serveAtOnce(script::ScriptState &scripts) {
 	if (scripts.towerRecord && scripts.towerRecord->a != 0) {
 		scripts.towerRecord.reset();
 	}
-	if (scripts.screen != script::Screen::Overlay121 && scripts.screen != script::Screen::Phrase) {
-		scripts.screen.reset();  // 800's swirl is drawn and the runner ends it; 782's is served (closePhrase)
+	if (scripts.screen != script::Screen::Overlay121 && scripts.screen != script::Screen::Phrase &&
+		scripts.screen != script::Screen::Autograph) {
+		// 800's swirl is drawn and the runner ends it; 782's and 299's are served (closePhrase, closeAutograph)
+		scripts.screen.reset();
 	}
 	if (const auto sail = std::exchange(scripts.sail, std::nullopt)) {
 		scripts.warpTo = script::WarpTo{sail->zone, sail->x, sail->z, sail->facing};

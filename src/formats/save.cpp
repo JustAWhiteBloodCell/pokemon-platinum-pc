@@ -444,6 +444,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	put32(b + phraseUnlocksAt + 4, s.trendyUnlocked);
 	b[dexNationalAt] = s.dexNational;
 	std::ranges::copy(s.records, b + recordsAt);
+	std::ranges::copy(s.cardCase, b + cardCaseAt);
 	for (std::size_t id = 0; id < kCountedAccessories; ++id) {
 		const std::size_t at = fashionAt + 4 * (id / accessoriesPerWord);
 		const auto shift = static_cast<unsigned>(accessoryBits * (id % accessoriesPerWord));

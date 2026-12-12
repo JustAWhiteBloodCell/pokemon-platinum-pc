@@ -39,7 +39,7 @@ constexpr std::uint32_t kBrightnessSteps = 16;
 
 // The windows on BG1, by the explainer's reading: the canvas (palette row 1, paper colour 2 and ink 1) and the title
 // (the font's row, 28 x 2 tiles at tile (2, 2), centred). DONE's lettering is in the sprite's colours, not traced yet
-// (O153).
+// (O162).
 constexpr std::size_t kCanvasRow = 1, kPaper = 2, kInk = 1, kBackgroundRows = 3;
 constexpr std::int64_t kTitleX = 16, kTitleY = 16, kTitleWidth = 224;
 constexpr std::uint8_t kLetterInk = 1, kLetterShadow = 2;
@@ -188,6 +188,27 @@ Result<AutographArt> readAutographArt(const fs::Tree &tree, std::uint8_t frameSt
 		}
 	}
 	return art;
+}
+
+void drawAutographPen(render::Picture &out, const AutographArt &art, const AutographScreen &screen) {
+	constexpr std::int64_t kArm = 3;
+	if (screen.stage != AutographStage::Drawing) {
+		return;
+	}
+	const std::uint16_t paper = colorAt(art.colors, kCanvasRow, kPaper), ink = colorAt(art.colors, kCanvasRow, kInk);
+	for (const bool ring : {true, false}) {
+		for (std::int64_t d = -kArm - (ring ? 1 : 0); d <= kArm + (ring ? 1 : 0); ++d) {
+			for (std::int64_t side = ring ? -1 : 0; side <= (ring ? 1 : 0); ++side) {
+				putPixel15(out, screen.pen.x + d, screen.pen.y + side, ring ? paper : ink);
+				putPixel15(out, screen.pen.x + side, screen.pen.y + d, ring ? paper : ink);
+			}
+		}
+	}
+}
+
+std::array<std::uint32_t, 2> autographLetters(const AutographArt &art) {
+	return {static_cast<std::uint32_t>(lettersOf(art.lines[kRightQuestion], 0)),
+			static_cast<std::uint32_t>(lettersOf(art.lines[kRedoQuestion], 0))};
 }
 
 render::Picture autographBottom(const AutographArt &art, const AutographScreen &screen) {

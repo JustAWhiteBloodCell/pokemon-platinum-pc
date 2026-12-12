@@ -271,6 +271,9 @@ formats::Save Game::liveSave() const {
 	s.phrase = phrase_.phrase;
 	s.greetingsUnlocked = phrase_.greetings;
 	s.trendyUnlocked = phrase_.trendy;
+	if (signature_) {
+		std::ranges::copy(*signature_, s.cardCase.begin() + formats::signatureAt);
+	}
 	clearFrontier(s, scripts_.frontierClears);
 	s.dexCaught = wild_.dexCaught;
 	s.dexSeen = wild_.dexSeen;
@@ -317,6 +320,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.phrase = phrase_.phrase;
 	s.greetingsUnlocked = phrase_.greetings;
 	s.trendyUnlocked = phrase_.trendy;
+	if (signature_) {
+		std::ranges::copy(*signature_, s.cardCase.begin() + formats::signatureAt);
+	}
 	clearFrontier(s, scripts_.frontierClears);
 	s.respawn = wild_.respawn;
 	s.repel = wild_.repel;

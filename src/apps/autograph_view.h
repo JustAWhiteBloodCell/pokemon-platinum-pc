@@ -37,7 +37,13 @@ struct AutographArt {
 };
 [[nodiscard]] rom::Result<AutographArt> readAutographArt(const fs::Tree &tree, std::uint8_t frameStyle = 0);
 
+// Entries 10 and 11's letters as their window prints them (AutographScreen::letters).
+[[nodiscard]] std::array<std::uint32_t, 2> autographLetters(const AutographArt &art);
+
 // The bottom screen as the game shows it in `screen`'s state, and the PC's pen over it.
 [[nodiscard]] render::Picture autographBottom(const AutographArt &art, const AutographScreen &screen);
+// The PC's pen over it while drawing: ours, a cross 7 pixels wide in the canvas's ink, ringed in its paper, at the
+// point the pen touches.
+void drawAutographPen(render::Picture &out, const AutographArt &art, const AutographScreen &screen);
 
 }  // namespace pt::apps
