@@ -5,7 +5,8 @@
 //                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
 //                --bag P,S,R (--items COUNT | --item ITEM [--menu CURSOR | --trash N,STAGE]) | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
 //                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME] | --records V,CURSOR[,PAGE] | --tower B | --frontier A,B |
-//                --floor-box ENTRY | --script-menu X,Y,CURSOR,COLUMNS,LIST,RIGHT,BOTTOM[,TOP] --entries A,B,... |
+//                --floor-box ENTRY | --script-menu X,Y,CURSOR,COLUMNS,LIST,RIGHT,BOTTOM[,TOP] --entries A,B,... [--moves 1] |
+//                --tutor-costs X,Y,A,B,C,D |
 //                --hatch SPECIES,FRAME | --fame FRAME[,PRESS] | --credits FRAME[,GIRL]) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --fame     176's Hall of Fame scene (field-menus.md, The Hall of Fame) as it is FRAME frames after 176, for
@@ -20,6 +21,9 @@
 //   --script-menu  a script's menu (field-menus.md, Script menus) at tile (X, Y) with bank 361's entries A, B, ... as
 //              its options, the cursor on option CURSOR, in COLUMNS columns (72), a list (68-71) if LIST is 1, placed
 //              by its right or bottom edge if RIGHT or BOTTOM is 1 (826, 827), a list's rows from TOP: 256 x 192 at
+//              (0, 0); with --moves 1, all options but the last are moves, named from bank 647, in 742's list 11 tiles
+//              wide
+//   --tutor-costs  748's window of a move's costs A to D at tile (X, Y) (field-menus.md, Script menus): 256 x 192 at
 //              (0, 0)
 //   --floor-box  285's floor box with bank 361's entry ENTRY as its floor (field-menus.md, Floor box): 104 x 48, drawn
 //              a tile up and left of the box's tile
@@ -78,6 +82,7 @@
 #include "apps/pocket_screen.h"
 #include "apps/menu_draw.h"
 #include "apps/pocket_screen_menu.h"
+#include "script/state_requests.h"
 
 using namespace pt;
 
@@ -195,7 +200,8 @@ int main(int argc, char **argv) {
 	std::optional<std::array<std::uint32_t, 2>> hatchAt;
 	std::optional<std::array<std::uint32_t, 2>> fameAt, creditsAt;
 	bool frontierValues = false;
-	std::vector<std::uint16_t> stock, scriptMenu, menuEntries;
+	std::vector<std::uint16_t> stock, scriptMenu, menuEntries, tutorCosts;
+	bool moveEntries = false;
 	std::uint32_t money = 3000;
 	std::uint16_t count = 1;
 	const auto pair = [](const std::string &value) {
@@ -294,8 +300,10 @@ int main(int argc, char **argv) {
 				saveInfo.push_back(std::atoi(value.substr(from, comma - from).c_str()));
 				from = comma == std::string::npos ? value.size() : comma + 1;
 			}
-		} else if (arg == "--script-menu" || arg == "--entries") {
-			auto &into = arg == "--entries" ? menuEntries : scriptMenu;
+		} else if (arg == "--moves") {
+			moveEntries = std::atoi(value.c_str()) != 0;
+		} else if (arg == "--script-menu" || arg == "--entries" || arg == "--tutor-costs") {
+			auto &into = arg == "--entries" ? menuEntries : arg == "--tutor-costs" ? tutorCosts : scriptMenu;
 			for (std::size_t from = 0; from < value.size();) {
 				const std::size_t comma = value.find(',', from);
 				into.push_back(static_cast<std::uint16_t>(std::atoi(value.substr(from, comma - from).c_str())));
@@ -322,7 +330,7 @@ int main(int argc, char **argv) {
 	if (romPath.empty() || picture.empty() ||
 		int{yesNo.has_value()} + int{floorEntry.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} +
 			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} + int{towerRooms.has_value()} +
-			int{frontierAt.has_value()} + int{!scriptMenu.empty()} + int{hatchAt.has_value()} +
+			int{frontierAt.has_value()} + int{!scriptMenu.empty()} + int{!tutorCosts.empty()} + int{hatchAt.has_value()} +
 				int{fameAt.has_value()} + int{creditsAt.has_value()} != 1) {
 		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
 					"--field CURSOR, --party COUNT or --bag P,S,R");
@@ -629,21 +637,52 @@ int main(int argc, char **argv) {
 		if (scriptMenu.size() < kMenuNumbers || scriptMenu.size() > kMenuNumbers + 1 || menuEntries.empty()) {
 			return fail("--script-menu takes X,Y,CURSOR,COLUMNS,LIST,RIGHT,BOTTOM[,TOP], and --entries the options");
 		}
-		std::vector<std::vector<std::uint16_t>> texts;
-		for (const std::uint16_t e : menuEntries) {
-			if (e >= bank->size()) {
-				return fail("bank " + std::to_string(apps::kYesNoBank) + " has no entry " + std::to_string(e));
+		std::vector<formats::Message> moves;
+		if (moveEntries) {
+			auto file = banks->member(script::moveNameBank);
+			auto read = file ? formats::readBank(*file, font->glyphs.size()) : std::unexpected(file.error());
+			if (!read) {
+				return fail("the moves' names: " + read.error().message);
 			}
-			texts.push_back(apps::characters((*bank)[e]));
+			moves = std::move(*read);
+		}
+		std::vector<std::vector<std::uint16_t>> texts;
+		for (std::size_t i = 0; i < menuEntries.size(); ++i) {
+			// With --moves all but the last (742's quit) are moves.
+			const bool move = moveEntries && i + 1 < menuEntries.size();
+			const std::vector<formats::Message> &from = move ? moves : *bank;
+			const std::uint16_t e = menuEntries[i];
+			if (e >= from.size()) {
+				return fail("bank " + std::to_string(move ? script::moveNameBank : apps::kYesNoBank) + " has no entry " +
+							std::to_string(e));
+			}
+			texts.push_back(apps::characters(from[e]));
 		}
 		const render::Picture menu = apps::scriptMenuPicture(
 			*art, *font, texts,
 			{static_cast<std::uint8_t>(scriptMenu[3]), scriptMenu[2], scriptMenu[4] != 0,
-			 scriptMenu.size() > kMenuNumbers ? scriptMenu[kMenuNumbers] : std::size_t{0}});
+			 scriptMenu.size() > kMenuNumbers ? scriptMenu[kMenuNumbers] : std::size_t{0},
+			 moveEntries ? apps::kTutorListColumns : 0});
 		const auto at = apps::scriptMenuAt(static_cast<std::uint8_t>(scriptMenu[0]), static_cast<std::uint8_t>(scriptMenu[1]),
 										   scriptMenu[5] != 0, scriptMenu[6] != 0, menu.extent);
 		drawn = render::Picture{{256, 192}, std::vector<std::uint8_t>(std::size_t{256} * 192 * 4, 0)};
 		apps::pasteOpaque(drawn, menu, at[0], at[1]);
+	} else if (!tutorCosts.empty()) {
+		constexpr std::size_t kCostNumbers = 2 + apps::kTutorShards;
+		if (tutorCosts.size() != kCostNumbers) {
+			return fail("--tutor-costs takes X,Y and the four costs");
+		}
+		auto window = apps::tutorCostsPicture(
+			*art, *font, *bank,
+			{static_cast<std::uint8_t>(tutorCosts[2]), static_cast<std::uint8_t>(tutorCosts[3]),
+			 static_cast<std::uint8_t>(tutorCosts[4]), static_cast<std::uint8_t>(tutorCosts[5])});
+		if (!window) {
+			return fail(window.error().message);
+		}
+		const auto at = apps::scriptMenuAt(static_cast<std::uint8_t>(tutorCosts[0]), static_cast<std::uint8_t>(tutorCosts[1]),
+										   false, false, window->extent);
+		drawn = render::Picture{{256, 192}, std::vector<std::uint8_t>(std::size_t{256} * 192 * 4, 0)};
+		apps::pasteOpaque(drawn, *window, at[0], at[1]);
 	} else if (board) {
 		const auto [style, number] = *board;
 		auto boardArt = apps::readBoardArt(tree);

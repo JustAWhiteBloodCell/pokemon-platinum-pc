@@ -111,7 +111,9 @@ render::Picture scriptMenuPicture(const MenuArt &art, const formats::Font &font,
 		widest = std::max(widest, lettersWidth(font, t));
 	}
 	const std::int64_t pitch = widest + kColumnGap;
-	const auto across = static_cast<std::uint32_t>((widest + kColumnRoom + kTile - 1) / kTile) * static_cast<std::uint32_t>(columns);
+	const auto across = look.wide != 0 ? look.wide
+									   : static_cast<std::uint32_t>((widest + kColumnRoom + kTile - 1) / kTile) *
+											 static_cast<std::uint32_t>(columns);
 	const auto rows = static_cast<std::uint32_t>(std::max<std::size_t>(perColumn, 1)) * kMenuRowTiles;
 	render::Picture out = menuWindow(art, across, rows);
 	// The letters are drawn in the window alone: a column's that runs past its right edge is cut there.
@@ -130,11 +132,44 @@ render::Picture scriptMenuPicture(const MenuArt &art, const formats::Font &font,
 	return out;
 }
 
-std::size_t listTop(std::size_t top, std::size_t cursor) {
-	if (cursor < top) {
-		return cursor;
+Result<render::Picture> tutorCostsPicture(const MenuArt &art, const formats::Font &font,
+										  std::span<const formats::Message> bank,
+										  const std::array<std::uint8_t, kTutorShards> &costs) {
+	constexpr std::int64_t kLine = 16;
+	// Leading zeros are left blank, with a space as wide as a digit; the line's buffer command takes the digits.
+	constexpr std::uint16_t kDigitSpace = 0x1E2, kBufferGroup = 0x01;
+	if (bank.size() <= kTutorCostEntry) {
+		return std::unexpected(Error{"bank " + std::to_string(kYesNoBank) + " has no tutor's cost line"});
 	}
-	return cursor >= top + kListRows ? cursor + 1 - kListRows : top;
+	render::Picture out = menuWindow(art, kTutorCostsColumns, kTutorCostsRows);
+	for (std::size_t i = 0; i < kTutorShards; ++i) {
+		std::vector<std::uint16_t> digits = numberCodes(costs[i], kTutorCostDigits);
+		for (std::size_t d = 0; d + 1 < digits.size() && digits[d] == kDigitZero; ++d) {
+			digits[d] = kDigitSpace;
+		}
+		std::vector<std::uint16_t> line;
+		for (const formats::Token &t : bank[kTutorCostEntry].tokens) {
+			if (t.kind == formats::Token::Kind::Character) {
+				line.push_back(t.code);
+			} else if (t.kind == formats::Token::Kind::Command && t.code >> 8 == kBufferGroup) {
+				line.insert(line.end(), digits.begin(), digits.end());
+			}
+		}
+		const auto y = kTile + static_cast<std::int64_t>(2 * i) * kLine;
+		letters(out, font, art, characters(bank[kTutorShardEntry + i]), kTile, y);
+		letters(out, font, art, line, kTile, y + kLine);
+	}
+	return out;
+}
+
+std::size_t listTop(std::size_t top, std::size_t cursor, std::size_t count, std::size_t margin) {
+	const std::size_t last = count > kListRows ? count - kListRows : 0;  // the top row with the list's end shown
+	if (cursor < top + margin) {
+		top = cursor > margin ? cursor - margin : 0;
+	} else if (cursor + margin + 1 > top + kListRows) {
+		top = cursor + margin + 1 - kListRows;
+	}
+	return std::min(top, last);
 }
 
 std::array<std::int32_t, 2> scriptMenuAt(std::uint8_t x, std::uint8_t y, bool fromRight, bool fromBottom,

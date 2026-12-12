@@ -56,6 +56,11 @@ input goes the way a real pad's does. With the defaults and a save on Route 201 
 south, opened and closed the field menu with start and east, walked into a wild battle with the pad's left and right,
 and quit with back + start; run with SDL's offscreen video. Not checked on a Steam Deck.
 
+With `--pad`, `pt_play` writes its lines as they come (the title, CONTINUE or NEW GAME, the field, the credits' end,
+each with its poll), so a script that reads them needs no `stdbuf`. Do not wrap the build of `tools/check.py` in
+`stdbuf`: it preloads a library, and that build (with AddressSanitizer) then stops at once with "ASan runtime does not
+come first in initial library list" on stderr, which looks like a run that hangs.
+
 A laptop's F row often needs Fn, so screens, mode and drain also have a letter. On a Steam Deck (Steam sets
 `SteamDeck=1`) the window starts filling the screen; elsewhere it opens at 1024 x 768, made smaller with the same
 shape on a display whose usable part is smaller.

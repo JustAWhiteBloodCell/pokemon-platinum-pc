@@ -103,6 +103,40 @@ void drawnInPlay(const rom::Image &image) {
 		menus->forget();
 	}
 
+	// 742's list of moves 291 and 189 and its quit, then 748's window of 291's costs (tools/harness/menu_tutor.py).
+	{
+		auto movesFile = banks->member(script::moveNameBank);
+		auto moves = movesFile ? formats::readBank(*movesFile, font->glyphs.size()) : std::unexpected(movesFile.error());
+		PT_CHECK(moves && moves->size() > 291);
+		script::ScriptState tutor;
+		tutor.menu = script::Menu{.x = 20, .y = 1, .bank = apps::kYesNoBank,
+								  .options = {{291, 291}, {189, 189}, {5, script::kMenuCancelled}}, .shown = true,
+								  .list = true, .moveNames = true};
+		tutor.tutorCosts = script::ScriptState::TutorCosts{21, 1, 291, {2, 4, 2, 0}};
+		auto tutorOverlays = menus->overlays(*renderer, tutor, {});
+		PT_CHECK(tutorOverlays && tutorOverlays->size() == 2 && (*tutorOverlays)[0].at == (std::array<float, 2>{152, 0}) &&
+				 (*tutorOverlays)[1].at == (std::array<float, 2>{160, 0}));
+		if (moves && moves->size() > 291 && tutorOverlays && tutorOverlays->size() == 2) {
+			const render::Picture list = apps::scriptMenuPicture(
+				*art, *font, {apps::characters((*moves)[291]), apps::characters((*moves)[189]), words(5)},
+				{.list = true, .wide = apps::kTutorListColumns});
+			auto costs = apps::tutorCostsPicture(*art, *font, *bank, {2, 4, 2, 0});
+			const std::vector<apps::PlayDrawing::Overlay> listAlone{(*tutorOverlays)[0]}, costsAlone{(*tutorOverlays)[1]};
+			// One scene at a time: a scene's overlays are the drawing's until the next.
+			auto listScene = (*drawing)->at((*game)->state(), 4.0f / 3, {}, listAlone);
+			auto listDrawn = listScene ? renderer->render(*listScene) : std::unexpected(render::Error{listScene.error().message});
+			auto costsScene = (*drawing)->at((*game)->state(), 4.0f / 3, {}, costsAlone);
+			auto costsDrawn = costsScene ? renderer->render(*costsScene) : std::unexpected(render::Error{costsScene.error().message});
+			PT_CHECK(list.extent.width == (apps::kTutorListColumns + 2) * 8 && costs);
+			PT_CHECK(listDrawn && differing(*listDrawn, list, {152, 0}) == 0);
+			PT_CHECK(costs && costsDrawn && differing(*costsDrawn, *costs, {160, 0}) == 0);
+			std::printf("field_menu_test: 742's list and 748's window drawn in play, %zu and %zu pixels differ\n",
+						listDrawn ? differing(*listDrawn, list, {152, 0}) : 0,
+						costs && costsDrawn ? differing(*costsDrawn, *costs, {160, 0}) : 0);
+		}
+		menus->forget();
+	}
+
 	// A black fade at its end hides the whole screen, the menus and the box with it.
 	scripts.fade = script::Fade{.steps = 1, .stepFrames = 1, .elapsed = 2};
 	overlays = menus->overlays(*renderer, scripts, box);

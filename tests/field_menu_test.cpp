@@ -66,7 +66,13 @@ void scriptMenu() {
 	// A list of 10 shows 8 rows from its top; the top moves only when the cursor leaves them.
 	const render::Picture scrolled = apps::scriptMenuPicture(a, f, Texts(10, {5}), {.cursor = 9, .list = true, .top = 2});
 	PT_CHECK(scrolled.extent.height == 8 * 18 && at(scrolled, 8 + 2, 9 + 7 * 16) == rgba(2001));
-	PT_CHECK(apps::listTop(0, 7) == 0 && apps::listTop(0, 8) == 1 && apps::listTop(2, 6) == 2 && apps::listTop(2, 1) == 1);
+	PT_CHECK(apps::listTop(0, 7, 10) == 0 && apps::listTop(0, 8, 10) == 1 && apps::listTop(2, 6, 10) == 2 &&
+			 apps::listTop(2, 1, 10) == 1);
+	// 742's list keeps the cursor 3 rows in (tools/harness/menu_tutor.py): down to row 9 of 18 the top is 5, back up
+	// to 6 it is 3, and the ends stop it.
+	PT_CHECK(apps::listTop(0, 4, 18, apps::kTutorListMargin) == 0 && apps::listTop(4, 9, 18, apps::kTutorListMargin) == 5 &&
+			 apps::listTop(5, 6, 18, apps::kTutorListMargin) == 3 && apps::listTop(10, 17, 18, apps::kTutorListMargin) == 10 &&
+			 apps::listTop(3, 2, 18, apps::kTutorListMargin) == 0);
 	// Placed at tile (20, 12), or by its right and bottom edges there.
 	PT_CHECK((apps::scriptMenuAt(20, 12, false, false, {56, 64}) == std::array<std::int32_t, 2>{152, 88}));
 	PT_CHECK((apps::scriptMenuAt(20, 12, true, true, {56, 64}) == std::array<std::int32_t, 2>{152 - 40, 88 - 48}));

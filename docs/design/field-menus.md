@@ -55,6 +55,30 @@ of three widths, and 826 alone and with 827. In play `FieldMenus` draws it while
 (`field_menu_test`, 0 pixels differ over Route 201). Not run: a list whose first cursor is past its 8 rows (the game
 then showed the top rows and no cursor), 70's help texts (no script in the ROM gives one), options with buffers.
 
+### The move tutors' list and costs
+
+742's list of a tutor's moves and 748's window of a move's costs
+([script-commands/700-799.md](../re/script-commands/700-799.md), Commands 742, 748 and 749) are drawn the same way,
+with these differences:
+
+- 742's list is at tile (20, 1) and always 11 tiles wide (`apps::kTutorListColumns`). Its rows but the last are its
+  moves, named from bank 647 (`script::moveNameBank`; the party's member menu names them from bank 648); the last is
+  bank 361's entry 5. It shows no scroll arrows.
+- It scrolls to keep the cursor 3 rows from the top and bottom rows shown, but at the list's ends
+  (`apps::kTutorListMargin`): from the top, 9 Downs show rows 5 to 12, and 3 Ups after them rows 3 to 10.
+- 748's window is 10 x 16 tiles at the tile 748 gives, in the same frame and colours (`apps::tutorCostsPicture`).
+  Its eight lines are 16 pixels apart at the window's left: each shard's name (bank 361's entries 273 to 276) over
+  its "x n" line, entry 277 with the cost in its buffer as three digits, right-aligned, the leading zeros left blank
+  (character 0x1E2, a space as wide as a digit).
+
+`confirmed` by `tools/harness/menu_tutor.py`: with 742, 748 and a wait for a press written into the test-bed script,
+every pixel of the engine's picture (pt_menu --script-menu with --moves, or --tutor-costs) equals the game's in 8
+cases (0 differ): the three groups' lists, group 1's scrolled down by 9, back up by 3 and to its end, and the windows
+of group 0's first move and group 1's third. The window first shows 2 to 8 frames after 748 runs (not drawn later in
+the engine, which shows it from 748's frame; the explainer reads a frame for the screen's update and one for the
+list's closing, `guess`). In play `FieldMenus` draws both while `ScriptState::menu` and `ScriptState::tutorCosts`
+are there (`field_menu_test`, 0 pixels differ). Not run: a cost of 10 or more.
+
 ## The swirl
 
 Command 800 ([script-commands/100-199.md](../re/script-commands/100-199.md), Commands 169, 170, 800 and 738), at Spear

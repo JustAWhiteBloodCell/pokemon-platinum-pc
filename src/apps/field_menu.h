@@ -512,9 +512,15 @@ private:
 	// picture shows.
 	rom::Result<render::Picture> scriptMenuOf(const script::Menu &menu, const MessageBuffers &buffers);
 	std::map<std::uint16_t, std::vector<formats::Message>> menuBanks_;
+	// A message bank for script menus, read once.
+	[[nodiscard]] rom::Result<const std::vector<formats::Message> *> menuBank(std::uint16_t number);
 	std::size_t listTop_ = 0;
 	std::optional<std::tuple<script::Menu, std::size_t, MessageBuffers>> scriptMenuDrawn_;
 	std::shared_ptr<const render::Texture> scriptMenu_;
+	// 748's window of a move's costs, as last drawn.
+	std::optional<script::ScriptState::TutorCosts> tutorCostsDrawn_;
+	std::shared_ptr<const render::Texture> tutorCosts_;
+	[[nodiscard]] rom::Result<render::Picture> tutorCostsOf(const std::array<std::uint8_t, kTutorShards> &costs);
 	std::array<std::int32_t, 2> scriptMenuAt_{};
 	render::Extent scriptMenuExtent_{};
 	std::optional<std::pair<script::Board, MessageBox>> boardDrawn_;

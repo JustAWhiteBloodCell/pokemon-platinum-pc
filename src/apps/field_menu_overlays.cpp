@@ -396,7 +396,8 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	}
 	if (scripts.menu && scripts.menu->shown) {
 		const script::Menu &menu = *scripts.menu;
-		listTop_ = menu.list ? listTop(listTop_, menu.cursor) : 0;
+		listTop_ = menu.list ? listTop(listTop_, menu.cursor, menu.options.size(), menu.moveNames ? kTutorListMargin : 0)
+							 : 0;
 		script::Menu key = menu;
 		key.age = 0;
 		if (!scriptMenuDrawn_ || *scriptMenuDrawn_ != std::tuple(key, listTop_, box.buffers) || !scriptMenu_) {
@@ -416,6 +417,23 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 							 scriptMenu_.get()});
 	} else {
 		listTop_ = 0;
+	}
+	if (scripts.tutorCosts) {
+		if (tutorCostsDrawn_ != scripts.tutorCosts || !tutorCosts_) {
+			auto picture = tutorCostsOf(scripts.tutorCosts->costs);
+			if (!picture) {
+				return std::unexpected(picture.error());
+			}
+			if (auto kept = keep(renderer, tutorCosts_, *picture); !kept) {
+				return std::unexpected(kept.error());
+			}
+			tutorCostsDrawn_ = scripts.tutorCosts;
+		}
+		// The picture is the window in its frame, a tile wider all round.
+		constexpr render::Extent kShown{(kTutorCostsColumns + 2) * 8, (kTutorCostsRows + 2) * 8};
+		const auto at = scriptMenuAt(scripts.tutorCosts->x, scripts.tutorCosts->y, false, false, kShown);
+		overlays_.push_back({{static_cast<float>(at[0]), static_cast<float>(at[1])},
+							 {static_cast<float>(kShown.width), static_cast<float>(kShown.height)}, tutorCosts_.get()});
 	}
 	if (open_) {
 		if (!menuDrawn_ || menuDrawn_->entries != open_->entries || menuDrawn_->cursor != open_->cursor || !menuTexture_) {

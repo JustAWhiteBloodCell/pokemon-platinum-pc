@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "formats/g2d.h"
@@ -53,14 +54,28 @@ struct ScriptMenuLook {
 	std::size_t cursor = 0;
 	bool list = false;
 	std::size_t top = 0;
+	std::uint32_t wide = 0;  // the window's width in tiles; 0 for the widest option's
 };
-// A list's top row once the cursor is at `cursor`, from `top` before: the list scrolls only when the cursor leaves
-// its rows.
-[[nodiscard]] std::size_t listTop(std::size_t top, std::size_t cursor);
+// 742's list (script-commands/700-799.md, Commands 742, 748 and 749): 11 tiles wide, and it scrolls to keep the
+// cursor `kTutorListMargin` rows from its top and bottom rows, but at the list's ends.
+inline constexpr std::uint32_t kTutorListColumns = 11;
+inline constexpr std::size_t kTutorListMargin = 3;
+// A list's top row once the cursor is at `cursor` of `count` rows, from `top` before: the list scrolls only when the
+// cursor comes within `margin` rows of its top or bottom row (68-71's lists: none).
+[[nodiscard]] std::size_t listTop(std::size_t top, std::size_t cursor, std::size_t count, std::size_t margin = 0);
 [[nodiscard]] render::Picture scriptMenuPicture(const MenuArt &art, const formats::Font &font,
 												const std::vector<std::vector<std::uint16_t>> &texts, ScriptMenuLook look);
 // Where the picture of a script's menu goes on the screen: its window at tile (x, y), or with `fromRight` ending at
 // tile x, with `fromBottom` at tile y (Commands 826 and 827); the frame is a tile outside the window.
+// 748's window of a tutor's move's costs (script-commands/700-799.md, Commands 742, 748 and 749): 10 x 16 tiles, its
+// eight lines 16 pixels apart at the window's left, each shard's name (bank 361's entries 273 to 276) over its "x n"
+// line (entry 277 with the cost in its buffer, three digits right-aligned). `bank` is bank 361.
+inline constexpr std::uint16_t kTutorShardEntry = 273, kTutorCostEntry = 277;
+inline constexpr std::size_t kTutorShards = 4, kTutorCostDigits = 3;
+inline constexpr std::uint32_t kTutorCostsColumns = 10, kTutorCostsRows = 16;
+[[nodiscard]] rom::Result<render::Picture> tutorCostsPicture(const MenuArt &art, const formats::Font &font,
+															 std::span<const formats::Message> bank,
+															 const std::array<std::uint8_t, kTutorShards> &costs);
 [[nodiscard]] std::array<std::int32_t, 2> scriptMenuAt(std::uint8_t x, std::uint8_t y, bool fromRight, bool fromBottom,
 													   render::Extent picture);
 

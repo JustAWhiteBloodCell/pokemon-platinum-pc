@@ -151,26 +151,43 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	return out;
 }
 
-rom::Result<render::Picture> FieldMenus::scriptMenuOf(const script::Menu &menu, const MessageBuffers &buffers) {
-	auto bank = menuBanks_.find(menu.bank);
+rom::Result<const std::vector<formats::Message> *> FieldMenus::menuBank(std::uint16_t number) {
+	auto bank = menuBanks_.find(number);
 	if (bank == menuBanks_.end()) {
 		auto banks = tree_->archive("msgdata/pl_msg.narc");
-		auto file = banks ? banks->member(menu.bank) : std::unexpected(banks.error());
+		auto file = banks ? banks->member(number) : std::unexpected(banks.error());
 		auto read = file ? formats::readBank(*file, font_.glyphs.size()) : std::unexpected(file.error());
 		if (!read) {
-			return std::unexpected(rom::Error{"the menu's bank " + std::to_string(menu.bank) + ": " + read.error().message});
+			return std::unexpected(rom::Error{"the menu's bank " + std::to_string(number) + ": " + read.error().message});
 		}
-		bank = menuBanks_.emplace(menu.bank, std::move(*read)).first;
+		bank = menuBanks_.emplace(number, std::move(*read)).first;
 	}
+	return &bank->second;
+}
+
+rom::Result<render::Picture> FieldMenus::tutorCostsOf(const std::array<std::uint8_t, kTutorShards> &costs) {
+	auto bank = menuBank(kYesNoBank);
+	return bank ? tutorCostsPicture(menu_, font_, **bank, costs) : std::unexpected(bank.error());
+}
+
+rom::Result<render::Picture> FieldMenus::scriptMenuOf(const script::Menu &menu, const MessageBuffers &buffers) {
 	std::vector<std::vector<std::uint16_t>> texts;
 	for (const script::MenuOption &option : menu.options) {
-		if (option.entry >= bank->second.size()) {
-			return std::unexpected(rom::Error{"the menu's option " + std::to_string(option.entry) + " is past bank " +
-											  std::to_string(menu.bank)});
+		// 742's rows are its moves, named from the move names' bank; its last row (the quit) is the menu's bank's.
+		const std::uint16_t number =
+			menu.moveNames && option.value != script::kMenuCancelled ? script::moveNameBank : menu.bank;
+		auto bank = menuBank(number);
+		if (!bank) {
+			return std::unexpected(bank.error());
 		}
-		texts.push_back(lettersWithBuffers(bank->second[option.entry], buffers));
+		if (option.entry >= (*bank)->size()) {
+			return std::unexpected(rom::Error{"the menu's option " + std::to_string(option.entry) + " is past bank " +
+											  std::to_string(number)});
+		}
+		texts.push_back(lettersWithBuffers((**bank)[option.entry], buffers));
 	}
-	return scriptMenuPicture(menu_, font_, texts, {menu.columns, menu.cursor, menu.list, listTop_});
+	return scriptMenuPicture(menu_, font_, texts,
+							 {menu.columns, menu.cursor, menu.list, listTop_, menu.moveNames ? kTutorListColumns : 0});
 }
 
 bool FieldMenus::boardShown(const script::ScriptState &scripts, const MessageBox &box) {
