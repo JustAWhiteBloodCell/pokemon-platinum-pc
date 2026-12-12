@@ -184,7 +184,16 @@ bool superEffective(const Move &move, const Battler &defender, const TypeTable &
 
 namespace {
 
-// The move's power after a pinch ability's boost.
+// The move's power after Technician (battle.md, Abilities): at most 60, it rises by half, truncated, before
+// Thick Fat and the pinch abilities. Struggle, the one typeless hit (playStruggle), is left as it is.
+std::uint64_t techniquePower(const Battler &attacker, const Move &move) {
+	if (attacker.ability == Ability::Technician && move.power <= kTechnicianTop && move.type != Type::Typeless) {
+		return move.power * kTechnicianPercent / kPercent;
+	}
+	return move.power;
+}
+
+// The move's power after Technician, then a pinch ability's boost.
 std::uint64_t pinchPower(const Battler &attacker, const Move &move) {
 	// Overgrow, Blaze, Torrent and Swarm raise their type's power by half at a third of the HP or less (battle.md,
 	// Pinch abilities).
@@ -194,7 +203,7 @@ std::uint64_t pinchPower(const Battler &attacker, const Move &move) {
 	};
 	constexpr std::array<Pinch, 4> pinch{
 	    {{Ability::Overgrow, Type::Grass}, {Ability::Blaze, Type::Fire}, {Ability::Torrent, Type::Water}, {Ability::Swarm, Type::Bug}}};
-	std::uint64_t power = move.power;
+	std::uint64_t power = techniquePower(attacker, move);
 	for (const auto &[ability, type] : pinch) {
 		if (attacker.ability == ability && move.type == type && attacker.hp <= attacker.maxHp / kPinchShare) {
 			power = power * kBoostTenths / kFactorUnit;
@@ -218,7 +227,7 @@ Result<std::uint64_t> thickFatPower(const Battler &attacker, const Battler &defe
 	if (pinchPower(attacker, move) != move.power) {
 		return fail("battle: a pinch boost at Thick Fat is not measured");
 	}
-	return move.power / kThickFatShare;
+	return techniquePower(attacker, move) / kThickFatShare;
 }
 
 // The power after Thick Fat and then the attacker's Rivalry (battle.md, Abilities): 125/100 at a defender of

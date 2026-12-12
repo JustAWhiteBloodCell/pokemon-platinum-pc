@@ -629,6 +629,20 @@ CASES.update({
 	   for i, (name, ability) in enumerate((("hustle", HUSTLE), ("pure", PURE_POWER)))
 	   for flags in (0x01, 0x03) for k in range(4)},
 })
+# Technician (101): the player holds it and uses Tackle (33, power 35), Bite (44, 60) or Headbutt (29, 70) at
+# a wild Starly; and a trainer's Pokémon given it, with Bite and Headbutt, chooses under flags 0x01 and 0x03.
+TECHNICIAN = 101
+CASES.update({
+	**{f"tech-{name}{k}": Case(WILD, (0x8E000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
+	                           {**HUGE, **player_move(move, 35), (0, ABILITY): bytes([TECHNICIAN])})
+	   for i, (name, move) in enumerate((("tackle", 33), ("bite", 44), ("headbutt", 29)))
+	   for k in range(5)},
+	**{f"tech-ai{flags}-{k}": Case(
+		TRAINER, (0x8E800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF, None, 4,
+		{**HUGE, (1, ABILITY): bytes([TECHNICIAN]), (1, 0x0C): u16(44) + u16(29), (1, 0x2C): bytes([25, 15])},
+		flags=flags)
+	   for flags in (0x01, 0x03) for k in range(4)},
+})
 # Flame Body (49): the wild Starly holds it and the player Tackles it every turn: as it is, with Water Veil
 # (41), already paralysed, and with Gust (16, no touch). Steadfast (80): the player holds it, and the wild
 # Starly's Headbutt (29, a flinch chance) comes first.

@@ -373,6 +373,22 @@ void turns() {
 		}
 		PT_CHECK(broke > 10);
 	}
+	// Technician (battle.md, Abilities): a move of power 60 or less deals what one of 3/2 the power deals;
+	// above 60, and Struggle's typeless hit, it does nothing.
+	{
+		Battler tech = measured();
+		tech.ability = raw(Ability::Technician);
+		const Battler plain = measured();
+		const auto dealt = [&](const Battler &by, std::uint8_t power, Type type) {
+			const Move m = mv(Effect::PlainDamage, 1, power, raw(type), 100);
+			const auto hurt = damage(by, plain, m, d.types, false, kRandomTop);
+			return hurt ? int{*hurt} : -1;
+		};
+		PT_CHECK(dealt(tech, 40, Type::Normal) == dealt(plain, 60, Type::Normal));
+		PT_CHECK(dealt(tech, 60, Type::Normal) == dealt(plain, 90, Type::Normal));
+		PT_CHECK(dealt(tech, 61, Type::Normal) == dealt(plain, 61, Type::Normal));
+		PT_CHECK(dealt(tech, 50, Type::Typeless) == dealt(plain, 50, Type::Typeless));
+	}
 	// Hustle and Pure Power (battle.md, Abilities): the Attack before its stage times 3/2 or 2; a special
 	// move's damage is the same; Hustle's physical accuracy is 80/100 of the move's.
 	{

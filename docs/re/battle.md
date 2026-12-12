@@ -1421,7 +1421,7 @@ knowledge, a `guess` for each until a harness run plays it.
 
 Refused always: Speed Boost, Compound Eyes, Color Change, Rough Skin, Wonder Guard, Effect
 Spore, Huge Power, Poison Point, Truant, Forecast, Marvel Scale, Tangled Feet, Anger Point, Heatproof, Dry
-Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall, Technician, Forewarn,
+Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall, Forewarn,
 Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, and Bad Dreams. Refused only where they act:
 Lightning Rod, Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held
 item; Shed Skin and Early Bird with a status; Aftermath as its battler faints; Shadow Tag, Arena Trap and
@@ -1433,10 +1433,10 @@ moves, which are refused.
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
 Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634; with Rivalry, 662; with
 Soundproof, 674; with False Swipe and Pressure, 682; with Hustle and Pure Power, 701; with Flame Body and
-Steadfast, 711; with the weather abilities, 719; with Water Absorb and Volt Absorb, 722. The abilities left,
-ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the number alone after: Technician 6 (1),
-Speed Boost 5 (1), Effect Spore 4 (0). None of the recorded battles (build/*.txt) but the static, fat, charm,
-rival, sound, pressure, attack, flame, steadfast, weather and absorb cases holds one.
+Steadfast, 711; with the weather abilities, 719; with Water Absorb and Volt Absorb, 722; with Technician, 723.
+The abilities left, ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the number alone
+after: Speed Boost 5 (1), Effect Spore 4 (0). None of the recorded battles (build/*.txt) but the static, fat,
+charm, rival, sound, pressure, attack, flame, steadfast, weather, absorb and tech cases holds one.
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep
@@ -1566,6 +1566,15 @@ the ability, at 120 of 200 HP or full, and the player with Mold Breaker: 20 case
 With a third in place of a quarter, 72 of 80; with Mold Breaker not read, 96 of 100; Thunder Wave not stopped,
 96 of 100; a damaging hit not stopped, 48 of 60. Not run: Normalize, a type changed by Weather Ball or Hidden
 Power, and Dry Skin (87), which the explainer reads as the Water Absorb rule and which stays refused.
+
+**Technician** (101): a move whose power is 60 or less, Struggle aside, has its power raised by half, truncated,
+before Thick Fat and the pinch abilities; no draw, no message, and the AI's damage estimate uses it too (`likely`,
+from the explainer: the damage base at 0x0225A522). `confirmed`: `battle_turns.py`'s tech cases, the player with
+it using Tackle (35), Bite (60) or Headbutt (70) at a wild Starly, and a trainer's Pokémon given it with Bite and
+Headbutt choosing under flags 0x01 and 0x03: 22 cases, 102 of 102 turns the same. With the top at 59, 49 of 62;
+at 70, 48 of 61; with Technician not read, 29 of 46. Not run: a power the script doubles first (the explainer
+reads Technician after that doubling, so a 40 doubled to 80 is not raised; the engine raises the power it is
+given), the variable-power moves, multi-hit moves' strikes, and Struggle.
 
 ## The AI's ability guess
 
