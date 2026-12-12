@@ -1,4 +1,5 @@
-// The bag, the party and the save on scripts built here, part 4 (script_test.cpp runs them; docs/design/script-runner.md).
+// The bag, the party and the save on scripts built here, part 4 (script_test.cpp runs them;
+// docs/design/script-runner.md).
 
 #include "script_test_parts.h"
 
@@ -52,8 +53,8 @@ void bag4() {
 		PT_CHECK((seen == std::vector<std::uint16_t>{4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3}));
 		PT_CHECK(!period(std::nullopt) && !period(24));
 	}
-	// 645: the cases tools/harness/script_warps.py ran, with seeds found the same way; a second 645 in the step draws on
-	// from the first; it fails without the player's tile or the generator.
+	// 645: the cases tools/harness/script_warps.py ran, with seeds found the same way; a second 645 in the step draws
+	// on from the first; it fails without the player's tile or the generator.
 	{
 		const auto next = [](std::uint32_t x) { return x * 0x41C64E6Du + 0x6073u; };
 		const auto seedFor = [&](bool low) {

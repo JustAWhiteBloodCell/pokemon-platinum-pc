@@ -121,7 +121,8 @@ Result<Flow> onAllTrendyWords(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 627 (script-commands/600-699.md, Command 627): 609's operands, a backdrop's name; the script goes on at the next frame.
+// 627 (script-commands/600-699.md, Command 627): 609's operands, a backdrop's name; the script goes on at the next
+// frame.
 Result<Flow> onBufferBackdrop(Machine &m) {
 	auto filled = bufferValue(Text::BackdropName)(m);
 	if (!filled) {

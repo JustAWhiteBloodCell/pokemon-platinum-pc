@@ -16,8 +16,8 @@ void playersRom() {
 	PT_CHECK(source.has_value());
 	if (!source)
 		return;
-	// The walkways as tools/harness/field_walkways.py walks room 0: from its first prop's tile (3, 8), rotation 0 blocks
-	// right and up, 1 left and up, 2 left and down, 3 right and down; the rooms have 3, 6 and 13 props.
+	// The walkways as tools/harness/field_walkways.py walks room 0: from its first prop's tile (3, 8), rotation 0
+	// blocks right and up, 1 left and up, 2 left and down, 3 right and down; the rooms have 3, 6 and 13 props.
 	auto walkways = (*source)->walkways();
 	PT_CHECK(walkways && (*walkways)[0].props.size() == 3 && (*walkways)[2].props.size() == 13);
 	if (walkways) {

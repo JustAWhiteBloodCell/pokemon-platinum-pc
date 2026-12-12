@@ -219,8 +219,8 @@ void warps() {
 	r.step(down);
 	PT_CHECK(r.state.zone == 0 && r.state.x == 10 && r.state.z == 10);
 
-	// 645: a warp sent elsewhere leads to its new zone's warp of the same arrival; a change for a warp the zone does not
-	// have is dropped; the save holds the changes, and a new zone drops them.
+	// 645: a warp sent elsewhere leads to its new zone's warp of the same arrival; a change for a warp the zone does
+	// not have is dropped; the save holds the changes, and a new zone drops them.
 	Run s;
 	s.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 1};
 	PT_CHECK(s.world.enter(s.state).has_value());

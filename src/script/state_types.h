@@ -352,7 +352,8 @@ struct FloorBox {
 	bool operator==(const FloorBox &) const = default;
 };
 
-// An effect of overlay 6 that 525 started (script-commands/500-599.md, Command 525): effect 0 or 4, and the frames since.
+// An effect of overlay 6 that 525 started (script-commands/500-599.md, Command 525): effect 0 or 4, and the frames
+// since.
 struct ScreenEffect {
 	std::uint8_t kind = 0;
 	std::uint16_t elapsed = 0;

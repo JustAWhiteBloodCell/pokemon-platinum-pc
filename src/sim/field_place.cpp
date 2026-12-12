@@ -78,9 +78,10 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			keep(moves[kept]);
 		}
 	}
-	// 785 and 786 (script-commands/700-799.md, Commands 785 and 786): 785 puts up the first listed record of the id whose
-	// condition holds, nothing for an id already up; 786 takes a listed person away. An id with no such record or
-	// person changes nothing, as the game's error routine does. The game's frame before a new person is not kept (O131).
+	// 785 and 786 (script-commands/700-799.md, Commands 785 and 786): 785 puts up the first listed record of the id
+	// whose condition holds, nothing for an id already up; 786 takes a listed person away. An id with no such record or
+	// person changes nothing, as the game's error routine does. The game's frame before a new person is not kept
+	// (O131).
 	const auto listedChanges = std::exchange(scripts.listedPeople, {});
 	if (!listedChanges.empty()) {
 		auto records = listed(state.zone);

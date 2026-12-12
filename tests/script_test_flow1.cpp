@@ -426,8 +426,8 @@ void flow1() {
 		script::ScriptState orbsNoParty;
 		PT_CHECK(script::start(orbsNoParty, one(orbFile), {0, 0, 0}) && !script::step(orbsNoParty, commands, one(orbFile), {}));
 	}
-	// 574's modes read the waiting Mystery Gift from Input, write their variables and go on at once; 4 asks for the gift
-	// to be given; with none waiting, mode 3 is refused (tools/harness/script_mystery_gift.py).
+	// 574's modes read the waiting Mystery Gift from Input, write their variables and go on at once; 4 asks for the
+	// gift to be given; with none waiting, mode 3 is refused (tools/harness/script_mystery_gift.py).
 	{
 		Builder gb(1);
 		gb.entry(0);

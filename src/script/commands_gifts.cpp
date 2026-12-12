@@ -184,7 +184,8 @@ Result<Flow> onReadStarter(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 411 (script-commands/400-499.md, Command 411): a variable, then the slot left out (a value; 6 or more leaves none out).
+// 411 (script-commands/400-499.md, Command 411): a variable, then the slot left out (a value; 6 or more leaves none
+// out).
 Result<Flow> onCountFitBut(Machine &m) {
 	auto out = m.u16();
 	if (!out) {

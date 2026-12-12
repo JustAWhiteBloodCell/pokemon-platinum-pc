@@ -113,7 +113,8 @@ Result<Flow> onShowMessageBy(Machine &m) {
 	return Flow::Yield;
 }
 
-// 621 (script-commands/600-699.md, Command 621): 44 with the message's number a u16 as written, printed in other glyphs.
+// 621 (script-commands/600-699.md, Command 621): 44 with the message's number a u16 as written, printed in other
+// glyphs.
 Result<Flow> onShowOtherGlyphs(Machine &m) {
 	auto index = m.u16();
 	if (!index) {

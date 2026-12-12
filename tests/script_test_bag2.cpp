@@ -1,4 +1,5 @@
-// The bag, the party and the save on scripts built here, part 2 (script_test.cpp runs them; docs/design/script-runner.md).
+// The bag, the party and the save on scripts built here, part 2 (script_test.cpp runs them;
+// docs/design/script-runner.md).
 
 #include "script_test_parts.h"
 

@@ -82,8 +82,8 @@ Result<UseCheck> FieldWorld::check(const FieldState &state, const script::Script
 	if (!flags) {
 		return std::unexpected(flags.error());
 	}
-	// The retire and park flags block Fly and Teleport, and the park flag Sweet Scent (field-movement.md, From the party
-	// menu).
+	// The retire and park flags block Fly and Teleport, and the park flag Sweet Scent (field-movement.md, From the
+	// party menu).
 	constexpr std::uint16_t kRetireFlag = 0x967, kParkFlag = 0x979;
 	std::array<bool, 3> on{};
 	for (std::size_t i = 0; const std::uint16_t f : {kCompanionFlag, kRetireFlag, kParkFlag}) {

@@ -121,9 +121,9 @@ void flow3() {
 		PT_CHECK(script::start(pastTable, one(pastf), {0, 0, 0}) && !script::step(pastTable, commands, one(pastf), in));
 		PT_CHECK(script::start(noTable, one(scoreFile), {0, 0, 0}) && !script::step(noTable, commands, one(scoreFile), {}));
 	}
-	// 595 0 starts a timed run and sets flag 0x979; 595 1 clears the flag, gives the bonus for the whole seconds the run
-	// took (frames x 560,190 / 33,513,982) and adds event 17 to the score; another value, or no points table, is refused
-	// (tools/harness/script_timed_run.py).
+	// 595 0 starts a timed run and sets flag 0x979; 595 1 clears the flag, gives the bonus for the whole seconds the
+	// run took (frames x 560,190 / 33,513,982) and adds event 17 to the score; another value, or no points table, is
+	// refused (tools/harness/script_timed_run.py).
 	{
 		std::array<std::uint16_t, 18> pointsTable{};
 		pointsTable[script::kTimedRunEvent] = 10;
@@ -183,7 +183,8 @@ void flow3() {
 		PT_CHECK((marked(0x8004, 1)->second == Marks{u, u, 786, u}) && (marked(1, 0)->second == Marks{u, 0, u, u}));
 		PT_CHECK(marked(2, 1)->first && !marked(4, 1)->first);
 	}
-	// 485 counts a game record (a plain number) one more, up to its cap; a record past the 0x94, or no caps, is refused.
+	// 485 counts a game record (a plain number) one more, up to its cap; a record past the 0x94, or no caps, is
+	// refused.
 	{
 		std::vector<std::uint32_t> recordCaps(script::kRecordCount, script::kWideCap);
 		recordCaps[0x73] = script::kNarrowCap;

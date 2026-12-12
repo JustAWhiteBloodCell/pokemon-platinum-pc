@@ -156,9 +156,9 @@ struct PropRounds {
 // Its first round ends this many frames after 606, each later one this many after the last; 607 goes on at the end
 // of the first round at least kPropRoundMargin frames off, or after kPropParkedFrames once the animation is parked.
 inline constexpr std::uint16_t kPropFirstRound = 131, kPropRound = 122, kPropRoundMargin = 8, kPropParkedFrames = 6;
-// A Great Marsh visit (script-commands/500-599.md, Commands 514 and 795): save section 6's balls left (+ 0x98) and steps
-// (+ 0x96), and the 8-byte record at save section 27 + 0xB80, whose byte `kMarshVisiting` 514 sets as a visit starts
-// and whose byte `kMarshCatches` counts the visit's catches.
+// A Great Marsh visit (script-commands/500-599.md, Commands 514 and 795): save section 6's balls left (+ 0x98) and
+// steps (+ 0x96), and the 8-byte record at save section 27 + 0xB80, whose byte `kMarshVisiting` 514 sets as a visit
+// starts and whose byte `kMarshCatches` counts the visit's catches.
 struct Marsh {
 	std::uint16_t balls = 0, steps = 0;
 	std::array<std::uint8_t, 8> record{};
@@ -169,7 +169,8 @@ inline constexpr std::size_t kMarshVisiting = 0, kMarshCatches = 7;
 // Frames a door's animation takes (script-commands/300-399.md, Commands 360-364; O79).
 inline constexpr std::uint16_t kDoorFrames = 13;
 
-// A sound player's volume asked for by 643 (script-commands/600-699.md, Command 643): the player that plays the sequence.
+// A sound player's volume asked for by 643 (script-commands/600-699.md, Command 643): the player that plays the
+// sequence.
 struct SequenceVolume {
 	std::uint16_t sequence = 0;
 	std::uint8_t volume = 0;

@@ -227,8 +227,9 @@ void flow4() {
 		}
 		PT_CHECK(!counter(std::nullopt, 7).first && !counter(4000, 19).first);
 	}
-	// Trendy words (tools/harness/script_trendy_words.py): 637 learns the not-learned word of the draw's rank, its number
-	// in the variable and its name in the buffer; with all learned, 0xFFFF and no draw. 639 tells whether all are.
+	// Trendy words (tools/harness/script_trendy_words.py): 637 learns the not-learned word of the draw's rank, its
+	// number in the variable and its name in the buffer; with all learned, 0xFFFF and no draw. 639 tells whether all
+	// are.
 	{
 		const auto teach = [&](std::optional<std::uint32_t> learned, std::uint32_t seed) {
 			Builder tb(1);
@@ -337,8 +338,8 @@ void flow4() {
 		PT_CHECK(rotom({479}, {0}, 1, 1).first.empty() && rotom({479}, {0}, 0, 6).first.empty() &&
 				 rotom({479}, {}, 0, 1).first.empty());
 	}
-	// Ribbons and effort (tools/harness/script_ribbon_give.py): 560 reads member S's ribbon K, 561 gives it, 563 sums the
-	// effort values. Each fails with no party, a slot past it, or no table; 560 sees what 561 gave.
+	// Ribbons and effort (tools/harness/script_ribbon_give.py): 560 reads member S's ribbon K, 561 gives it, 563 sums
+	// the effort values. Each fails with no party, a slot past it, or no table; 560 sees what 561 gave.
 	{
 		std::vector<std::uint16_t> fields(script::kRibbonCount, 25);
 		fields[24] = 102;  // B + 0x14 bit 24
@@ -435,8 +436,8 @@ void flow4() {
 		PT_CHECK((ride(0, 7, 3) == std::pair{std::uint8_t{2}, TramRide{0, 2, false}}));
 		PT_CHECK(!ride(2, 0, 5) && !ride(std::nullopt, 0, 3));
 	}
-	// 573 asks the field for a trip to a zone, tile and facing and waits until it is made; kind 2 or 3 with its prop not
-	// near the player goes on in the next frame with no trip; a kind or facing past 3, or no word on the props, is
+	// 573 asks the field for a trip to a zone, tile and facing and waits until it is made; kind 2 or 3 with its prop
+	// not near the player goes on in the next frame with no trip; a kind or facing past 3, or no word on the props, is
 	// refused (tools/harness/script_sail.py).
 	{
 		const auto trip = [&](std::uint8_t kind, std::uint8_t facing, std::optional<std::uint8_t> props) {

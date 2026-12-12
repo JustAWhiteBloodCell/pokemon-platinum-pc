@@ -25,8 +25,8 @@ void flow5() {
 		};
 		PT_CHECK(shown(0) == 0 && shown(5) == 5 && shown(0x8004) == 2 && !shown(6));
 	}
-	// 712 opens the Battle Frontier record screen with its three values, the first two cut to a byte, and waits until it
-	// is closed (tools/harness/script_frontier_record.py).
+	// 712 opens the Battle Frontier record screen with its three values, the first two cut to a byte, and waits until
+	// it is closed (tools/harness/script_frontier_record.py).
 	{
 		Builder fb(1);
 		fb.entry(0);
@@ -93,8 +93,8 @@ void flow5() {
 		PT_CHECK(counted(false, std::nullopt) == 0 && counted(false, 30) == 0 && counted(true, 30) == 30);
 		PT_CHECK(counted(true, 0) == 0 && !counted(true, std::nullopt) && !counted(std::nullopt, 30));
 	}
-	// 655 gives 0 before the Hall of Fame is entered (flag 0x964 clear), else the count it is given, and the script goes
-	// on 4 frames later; entered with no count given it is refused (tools/harness/script_fame_count.py).
+	// 655 gives 0 before the Hall of Fame is entered (flag 0x964 clear), else the count it is given, and the script
+	// goes on 4 frames later; entered with no count given it is refused (tools/harness/script_fame_count.py).
 	{
 		Builder fb(1);
 		fb.entry(0);
@@ -116,8 +116,8 @@ void flow5() {
 		PT_CHECK((counted(false, std::nullopt) == std::pair{5, 0} && counted(false, 3) == std::pair{5, 0}));
 		PT_CHECK((counted(true, 3) == std::pair{5, 3} && counted(true, std::nullopt).first == -1));
 	}
-	// 596 gives 1 when all 6 entries of save section 32 hold a Pokémon, else 0, in the same frame; with no save given it
-	// is refused (tools/harness/script_transfer_full.py).
+	// 596 gives 1 when all 6 entries of save section 32 hold a Pokémon, else 0, in the same frame; with no save given
+	// it is refused (tools/harness/script_transfer_full.py).
 	{
 		Builder tb(1);
 		tb.entry(0);
@@ -446,8 +446,8 @@ void flow5() {
 		PT_CHECK(!e.tradeDemo && e.trade);
 		// After 554, 552 has no record to read: the game reads a freed block.
 		PT_CHECK(!script::step(e, commands, one(trf), in));
-		// Left with no member, 403 gives 0xFF, which 553 refuses as a slot; a trade past the records given is refused, as
-		// 553 with none loaded.
+		// Left with no member, 403 gives 0xFF, which 553 refuses as a slot; a trade past the records given is refused,
+		// as 553 with none loaded.
 		script::ScriptState cancel;
 		PT_CHECK(script::start(cancel, one(trf), {0, 0, 0}) && script::step(cancel, commands, one(trf), in));
 		PT_CHECK(script::choosePartyMember(cancel, std::nullopt) && !script::step(cancel, commands, one(trf), in));

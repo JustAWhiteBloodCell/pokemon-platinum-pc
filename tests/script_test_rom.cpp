@@ -224,7 +224,8 @@ void playersRom() {
 			// - each message came out at once, A were pressed, no one were mid-step and no one present (685 gives 0);
 			// - the party had no Pokémon (238 and 410 give 0, 408 finds no member);
 			// - the Pokédex had seen nothing (286 gives 0);
-			// - the player stood on tile (0, 0) of zone 0, faced down, had no badge, no money, no coins and no trendy word;
+			// - the player stood on tile (0, 0) of zone 0, faced down, had no badge, no money, no coins and no trendy
+			//   word;
 			// - no record of save section 14 was in use, in either group;
 			// - the bag was empty with room for anything, every item going in pocket 0;
 			// - the clock showed Monday 1 January 2024, 12 o'clock;

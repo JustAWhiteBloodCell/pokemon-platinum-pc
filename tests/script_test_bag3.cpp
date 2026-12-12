@@ -1,4 +1,5 @@
-// The bag, the party and the save on scripts built here, part 3 (script_test.cpp runs them; docs/design/script-runner.md).
+// The bag, the party and the save on scripts built here, part 3 (script_test.cpp runs them;
+// docs/design/script-runner.md).
 
 #include "script_test_parts.h"
 
@@ -197,8 +198,8 @@ void bag3() {
 		hs.screen.reset();
 		PT_CHECK(script::step(hs, commands, one(hatchFile), given) && hs.contexts.empty());
 	}
-	// 525 starts effect 4 and its poll gives 1 once kEffectFourFrames have passed, the loop polling at each step as file
-	// 237 does; effect 0's poll does not end effect 4; unused modes fail (tools/harness/script_screen_effect.py).
+	// 525 starts effect 4 and its poll gives 1 once kEffectFourFrames have passed, the loop polling at each step as
+	// file 237 does; effect 0's poll does not end effect 4; unused modes fail (tools/harness/script_screen_effect.py).
 	{
 		Builder eb(1);
 		eb.entry(0);

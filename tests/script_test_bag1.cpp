@@ -1,4 +1,5 @@
-// The bag, the party and the save on scripts built here, part 1 (script_test.cpp runs them; docs/design/script-runner.md).
+// The bag, the party and the save on scripts built here, part 1 (script_test.cpp runs them;
+// docs/design/script-runner.md).
 
 #include "script_test_parts.h"
 
@@ -135,7 +136,8 @@ void bag1() {
 		PT_CHECK(!runAll(t, g.done()));
 	}
 	// 150 asks for a Pokémon (species from a variable, level, item) and holds the script giftFrames; then whoever keeps
-	// the party answers, and the variable gets 1 if it was added, 0 if the party was full (tools/harness/script_gift.py).
+	// the party answers, and the variable gets 1 if it was added, 0 if the party was full
+	// (tools/harness/script_gift.py).
 	for (const bool added : {true, false}) {
 		Builder f(1);
 		f.entry(0);
@@ -187,8 +189,8 @@ void bag1() {
 		script::ScriptState unknown;
 		PT_CHECK(script::start(unknown, one(file), {0, 0, 0}) && !script::step(unknown, commands, one(file)));
 	}
-	// 187 opens the naming screen for a party member (a value) and holds until it closes; its variable then gets 0 for a
-	// name written or 1 for one kept, and the next command runs kNameWrittenFrames or kNameKeptFrames after the frame
+	// 187 opens the naming screen for a party member (a value) and holds until it closes; its variable then gets 0 for
+	// a name written or 1 for one kept, and the next command runs kNameWrittenFrames or kNameKeptFrames after the frame
 	// that closed it (tools/harness/script_naming.py). A slot past the party is refused.
 	for (const bool written : {true, false}) {
 		Builder f(1);

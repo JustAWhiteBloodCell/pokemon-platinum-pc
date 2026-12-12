@@ -103,7 +103,8 @@ Result<Flow> onBlankScreens(Machine &m) {
 	return Flow::Continue;
 }
 
-// 645 (script-commands/600-699.md, Command 645): a and b, each a value; draws from the field generator as the game does.
+// 645 (script-commands/600-699.md, Command 645): a and b, each a value; draws from the field generator as the game
+// does.
 Result<Flow> onPickWarps(Machine &m) {
 	constexpr std::array<std::array<std::uint16_t, 6>, 3> kRows{{{271, 272, 273, 518, 519, 520},
 																{521, 522, 523, 524, 525, 526},

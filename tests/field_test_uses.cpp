@@ -50,8 +50,8 @@ void strength() {
 	r.state.arrived = true;
 	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.state.arrived);
 	PT_CHECK(!*script::flag(r.scripts, sim::strengthFlag));
-	// 606's rounds stay in the zone they started in and end on entering another (script-commands/600-699.md, Commands 606
-	// and 607).
+	// 606's rounds stay in the zone they started in and end on entering another (script-commands/600-699.md, Commands
+	// 606 and 607).
 	for (const std::uint16_t started : {r.state.zone, static_cast<std::uint16_t>(r.state.zone + 1)}) {
 		r.scripts.propRounds = script::PropRounds{40, false, started};
 		r.state.arrived = true;

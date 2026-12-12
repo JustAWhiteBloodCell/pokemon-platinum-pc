@@ -22,9 +22,9 @@ Commands::Meaning look(bool on) {
 	};
 }
 
-// 659, 646, 647 and 648 (script-commands/600-699.md, Commands 659, 646, 647, 648 and 638): a variable out, which gets the
-// command's event variable in kUndergroundCounts as it is. By the explainer's reading the Underground adds to each; a
-// Hearthome person gives a reward when one reaches 100. 638: a variable out, which gets 1 when event variable
+// 659, 646, 647 and 648 (script-commands/600-699.md, Commands 659, 646, 647, 648 and 638): a variable out, which gets
+// the command's event variable in kUndergroundCounts as it is. By the explainer's reading the Underground adds to each;
+// a Hearthome person gives a reward when one reaches 100. 638: a variable out, which gets 1 when event variable
 // kStoreVariable is at least kStoreVisitsNeeded, else 0.
 struct UndergroundCount {
 	Command command;
@@ -153,7 +153,8 @@ Result<Flow> onEggWaiting(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 594 (script-commands/500-599.md, Command 594): the PC's empty box slots, 18 boxes of 30 less those that hold a Pokémon.
+// 594 (script-commands/500-599.md, Command 594): the PC's empty box slots, 18 boxes of 30 less those that hold a
+// Pokémon.
 Result<std::uint16_t> freeBoxSlotsAnswer(Machine &m) {
 	constexpr std::uint16_t kBoxSlots = 18 * 30;
 	if (!m.input().filledBoxSlots) {
@@ -165,7 +166,8 @@ Result<std::uint16_t> freeBoxSlotsAnswer(Machine &m) {
 	return static_cast<std::uint16_t>(kBoxSlots - *m.input().filledBoxSlots);
 }
 
-// 514 (script-commands/500-599.md, Command 514): a byte; 0 starts a Great Marsh visit, 1 ends it, any other does nothing.
+// 514 (script-commands/500-599.md, Command 514): a byte; 0 starts a Great Marsh visit, 1 ends it, any other does
+// nothing.
 Result<Flow> onVisitMarsh(Machine &m) {
 	constexpr std::uint8_t kStart = 0, kEnd = 1;
 	auto mode = m.u8();
@@ -492,7 +494,8 @@ Result<Flow> onGiveAccessory(Machine &m) {
 	return Flow::Continue;
 }
 
-// 469 (script-commands/400-499.md, Command 469): a backdrop id, a value; a new one records how many were owned before it.
+// 469 (script-commands/400-499.md, Command 469): a backdrop id, a value; a new one records how many were owned before
+// it.
 Result<Flow> onGiveBackdrop(Machine &m) {
 	auto read = values<1>(m);
 	if (!read) {
@@ -518,7 +521,8 @@ Result<std::uint16_t> saveStatusAnswer(Machine &m) {
 	return std::uint16_t{*m.input().saveStatus};
 }
 
-// 133 (script-commands/100-199.md, Command 133): 1 with a free byte in section 12's store. Its two values change nothing.
+// 133 (script-commands/100-199.md, Command 133): 1 with a free byte in section 12's store. Its two values change
+// nothing.
 Result<std::uint16_t> storeRoomAnswer(Machine &m) {
 	if (auto unused = values<2>(m); !unused) {
 		return std::unexpected(unused.error());

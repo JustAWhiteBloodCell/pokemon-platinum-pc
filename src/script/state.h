@@ -272,8 +272,8 @@ struct ScriptState {
 	std::array<std::uint32_t, kRecordCount> records{};
 	// The badges 348 gave, a bit each, for whoever holds the badges to add and clear; 347 counts them as held.
 	std::uint8_t badgesGiven = 0;
-	// The money 419 took (script-commands/400-499.md, Command 419), for whoever holds the money to take, never past what
-	// it holds, and clear; 113 and 427 count it as gone.
+	// The money 419 took (script-commands/400-499.md, Command 419), for whoever holds the money to take, never past
+	// what it holds, and clear; 113 and 427 count it as gone.
 	std::uint32_t moneyTaken = 0;
 	// Whether 176's game clear is the first (flag 0x964 clear before it), for whoever writes the Hall of Fame entry,
 	// which clears the Hall of Fame first then (script-commands/100-199.md, Command 176).
@@ -300,8 +300,8 @@ struct ScriptState {
 	};
 	std::optional<TutorCosts> tutorCosts;
 	// Save section 34's u32 at + 4, bit n the trendy word n learned, which 637 sets and 639 reads; none where no save
-	// gives it, and those then fail (script-commands/600-699.md, Commands 637 and 639). Whoever keeps the save writes it
-	// back.
+	// gives it, and those then fail (script-commands/600-699.md, Commands 637 and 639). Whoever keeps the save writes
+	// it back.
 	std::optional<std::uint32_t> trendyWords;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (script-commands/200-299.md, Command 235).
