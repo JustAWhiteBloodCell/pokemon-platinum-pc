@@ -779,6 +779,21 @@ Result<Flow> onPropAnimation(Machine &m) {
 	return Flow::Yield;
 }
 
+// 602 (script-commands/600-699.md, Command 602): a value, whose low byte V the game's prop animation takes (the
+// League's level script gives the party's size). The engine draws no animation (O180) and waits as the game does
+// in the room of its one use: kBaseFrames + kBallFrames per V, V 0 counted as 1.
+Result<Flow> onLeagueProp(Machine &m) {
+	constexpr std::uint16_t kLowByte = 0xFF, kBaseFrames = 140, kBallFrames = 34;
+	auto read = values<1>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const auto balls = static_cast<std::uint16_t>(std::max<std::uint16_t>((*read)[0] & kLowByte, 1));
+	m.context().until = Until::Frames;
+	m.context().wait = static_cast<std::uint16_t>(kBaseFrames + kBallFrames * balls - 1);
+	return Flow::Yield;
+}
+
 // 606 (script-commands/600-699.md, Commands 606 and 607): no operands. Starts the zone prop's looping animation, unless
 // one has started already; the script goes on at once.
 Result<Flow> onStartPropRounds(Machine &m) {
@@ -844,6 +859,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::SetRespawn, onSetRespawn);
 	c.set(Command::DrawWeather, onDrawWeather);
 	c.set(Command::PropAnimation, onPropAnimation);
+	c.set(Command::LeagueProp, onLeagueProp);
 	c.set(Command::StartPropRounds, onStartPropRounds);
 	c.set(Command::ParkPropRounds, onParkPropRounds);
 	c.set(Command::Shake, onShake);

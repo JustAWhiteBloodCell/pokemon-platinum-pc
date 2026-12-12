@@ -1532,6 +1532,21 @@ void flow() {
 		other.entry(0);
 		other.op(distortionEffect).u16(1).op(cmd::end);
 		PT_CHECK(frames(other).first == -1);
+		// The League's 602 (tools/harness/script_league_prop.py): the script goes on 140 + 34 V frames later, V the
+		// value's low byte and 0 counted as 1.
+		for (const auto &[v, waited] : {std::pair{0, 174}, std::pair{1, 174}, std::pair{6, 344}, std::pair{0x103, 242}}) {
+			script::ScriptState run;
+			Builder b(1);
+			b.entry(0);
+			b.op(leagueProp).u16(static_cast<std::uint16_t>(v)).op(cmd::end);
+			const Blob built = b.done();
+			int count = 0;
+			PT_CHECK(script::start(run, one(built), {0, 0, 0}).has_value());
+			while (!run.contexts.empty() && count < 400 && script::step(run, commands, one(built), {})) {
+				++count;
+			}
+			PT_CHECK(run.contexts.empty() && count == waited + 1);
+		}
 	}
 	// 522, the Vs. Seeker: under a full charge it gives 1, full with no trainer near 2, the charge kept, each after 7
 	// frames; trainers near, or no count, fail (tools/harness/script_vs_seeker.py).
