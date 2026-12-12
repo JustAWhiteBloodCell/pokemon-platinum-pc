@@ -123,7 +123,7 @@ and 8 (9 national). Member 2 holds a record of 0x24 bytes for each area: x, y, w
 grid, then a piece number for each cell. Two grids are built: the routes (the second list) and the fourth list's areas
 not in it, each area's pieces ORed in at its place. Then every empty cell next to a cell of value 1 takes an edge
 piece by its mask of such neighbours (up 1, down 2, left 4, right 8; a diagonal 0x10, 0x20, 0x40 or 0x80 only where
-neither side next to it counts), through the table in `dex_screen.cpp`. Piece *v* is the 5 x 5 block at x 5*v* of
+neither side next to it counts), through the table in `dex_screen_area.cpp`. Piece *v* is the 5 x 5 block at x 5*v* of
 member 30 (routes) or 31 (the other grid); cell (c, r) is drawn at (89 + 5c, 30 + 5r), the other grid first and the
 routes over it. The bitmap blends once over the map: each 5-bit channel min(31, (a * EVA + b * 16) >> 4), and is drawn
 as it is over the frame or the Pokémon. `DexArea::blend` is the EVA drawn.

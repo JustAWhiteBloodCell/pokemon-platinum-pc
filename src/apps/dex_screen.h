@@ -99,7 +99,8 @@ struct DexEntry {
 	formats::Message entry, category, height, weight;
 	formats::g2d::Tiles footprint;
 };
-// The category, height and weight are species 0's unless it is caught. Refused: a species outside 1-493, type 9 or past 17.
+// The category, height and weight are species 0's unless it is caught. Refused: a species outside 1-493, type 9 or
+// past 17.
 [[nodiscard]] rom::Result<DexEntry> readDexEntry(const fs::Tree &tree, const DexArt &art, std::uint16_t species,
 												 std::uint16_t number, bool caught, bool national,
 												 std::array<std::uint8_t, 2> types, const sim::dex::EntryText &banks);
