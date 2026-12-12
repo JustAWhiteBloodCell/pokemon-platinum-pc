@@ -264,6 +264,19 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		seenAll = static_cast<std::uint16_t>(seenAll + (wild_.dexSeen[(s - 1) / 8] >> (s - 1) % 8 & 1));
 	}
 	told.seen = seenAll;
+	// 289 and 291 count the species with both bits set; 291 leaves kUnratedSpecies out (script-commands/200-299.md,
+	// Commands 289 and 291).
+	constexpr std::array<std::uint16_t, 11> kUnratedSpecies{151, 249, 250, 251, 385, 386, 489, 490, 491, 492, 493};
+	std::uint16_t caught = 0, rated = 0;
+	for (std::uint16_t s = 1; s <= kLastSpecies; ++s) {
+		const std::size_t at = (s - 1u) / 8, bit = (s - 1u) % 8;
+		if ((wild_.dexCaught[at] >> bit & 1) != 0 && (wild_.dexSeen[at] >> bit & 1) != 0) {
+			++caught;
+			rated = static_cast<std::uint16_t>(rated + (std::ranges::find(kUnratedSpecies, s) == kUnratedSpecies.end()));
+		}
+	}
+	told.caught = caught;
+	told.ratedCaught = rated;
 	told.zone = state.zone;
 	giveFrontier(told, startSave_ ? &*startSave_ : nullptr);
 	static_assert(script::kSealKinds == sim::mart::kSealKinds);

@@ -112,4 +112,41 @@ void bag5() {
 		script::ScriptState closed;
 		PT_CHECK(!script::groupNamed(closed, std::nullopt));
 	}
+	// 289 and 291 (tools/harness/script_dex_rating.py): the caught count, and the ratings by the regional seen count
+	// (mode 0) and the rated caught count (any other mode), the gender and flag 0x9BA as the harness's cases.
+	{
+		const auto rated = [&](std::uint8_t mode, std::uint16_t count, std::uint8_t gender, bool flag) -> std::optional<std::uint16_t> {
+			Builder f(1);
+			f.entry(0);
+			f.op(dexRating).u8(mode).u16(0x8004).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			s.gender = gender;
+			PT_CHECK(script::setFlag(s, 0x9BA, flag));
+			script::Input in;
+			in.regionalSeen = count;
+			in.ratedCaught = count;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+			if (!script::step(s, commands, one(file), in) || !s.contexts.empty()) {
+				return std::nullopt;
+			}
+			return *script::variable(s, 0x8004);
+		};
+		PT_CHECK(rated(0, 15, 0, false) == 6 && rated(0, 16, 0, false) == 7 && rated(0, 209, 0, false) == 17);
+		PT_CHECK(rated(0, 210, 0, false) == 5 && rated(0, 210, 1, true) == 4);
+		PT_CHECK(rated(1, 0, 0, false) == 22 && rated(1, 39, 0, false) == 22 && rated(1, 40, 0, false) == 23);
+		PT_CHECK(rated(1, 410, 0, false) == 34 && rated(1, 410, 1, false) == 35);
+		PT_CHECK(rated(7, 482, 0, false) == 41 && rated(1, 482, 1, false) == 42);
+		Builder f(1);
+		f.entry(0);
+		f.op(caughtCount).u16(0x8004).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		script::Input in;
+		in.caught = 493;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(*script::variable(s, 0x8004) == 493);
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file), {}));
+	}
 }

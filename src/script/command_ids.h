@@ -213,6 +213,8 @@ enum class Command : std::uint16_t {
 	FloorFrom = 284,
 	RegionalSeenCount = 286,
 	SeenCount = 288,
+	CaughtCount = 289,
+	DexRating = 291,
 	RivalBattle = 293,
 	SaveStatus = 300,
 	WriteSave = 301,

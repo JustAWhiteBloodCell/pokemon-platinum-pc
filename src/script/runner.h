@@ -221,6 +221,10 @@ struct Input {
 	MemberNoteOf memberNote = {};
 	// How many species 1-493 the Pokédex has seen, asked by 288; none where no Pokédex is given.
 	std::optional<std::uint16_t> seen = {};
+	// The species 1-493 caught (caught and seen bits both set), asked by 289; and the same without the species the
+	// rating leaves out (kUnratedSpecies), asked by 291's national mode. None where no Pokédex is given.
+	std::optional<std::uint16_t> caught = {};
+	std::optional<std::uint16_t> ratedCaught = {};
 	// The field's previous zone and return zone (sim::FieldState), asked by 512 and 284.
 	std::uint16_t previousZone = 0, returnZone = 0;
 	bool onBicycle = false;  // asked by 199

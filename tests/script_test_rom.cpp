@@ -254,6 +254,8 @@ void playersRom() {
 			every.partyForms = std::vector<std::uint8_t>{};
 			every.playerName = script::GroupText{0xFFFF};  // no name
 			every.groupId = 0;
+			every.caught = 0;
+			every.ratedCaught = 0;
 			every.partyTrainerIds = std::vector<std::uint16_t>{};
 			every.boxMembers = std::vector<std::optional<script::BoxMember>>(script::kBoxSlots);
 			every.seen = 0;
