@@ -413,7 +413,7 @@ After the Hall of Fame and the save, 176 runs the credits (overlay 99). In play 
 Fame ends (`apps::CreditsScreen`, `apps::creditsPicture`; `pt_menu --credits FRAME[,GIRL]` draws one frame), with
 music 0x4A2. PC rule R2: of the two screens only the lower one is drawn, where the game's backdrops, pictures and
 text are; the text rises from it into the upper screen, which shows more of the backdrops. After FIN fades out the
-screen stays black: the game resets to the title, the engine does not yet (O183).
+game resets to the title: `pt_play` goes back to it, with the battery save as the file then holds it.
 
 Their clock is a pass of their main, which runs every second frame: the first pass 4 frames after music 0x4A2, the
 second 7 later, then one every 2. In DeSmuME about 1% of the passes take 3 frames or more (10,129 passes in 20,404

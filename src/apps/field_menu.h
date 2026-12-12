@@ -278,12 +278,14 @@ public:
 		return std::exchange(hatchEnded_, std::nullopt);
 	}
 	// 176's Hall of Fame scene while the game clear shows it (field-menus.md, The Hall of Fame), the cry its last step
-	// started, and whether it has ended. The credits follow it (The credits); after them the screen stays black
-	// (the save's screen and the reset, O183).
+	// started, and whether it has ended. The credits follow it (The credits), and after them the game resets to the
+	// title.
 	[[nodiscard]] const std::optional<FameScreen> &fame() const { return fame_; }
 	[[nodiscard]] const std::optional<CreditsScreen> &credits() const { return credits_; }
 	[[nodiscard]] std::optional<std::uint16_t> fameCry() const { return fame_ ? fame_->cry() : std::nullopt; }
 	[[nodiscard]] bool fameEnded() const { return fameEnded_; }
+	// The credits have ended: the game resets to the title (The credits).
+	[[nodiscard]] bool creditsEnded() const { return creditsEnded_; }
 	// A letter typed on the PC's keyboard, for the naming screen if it is open.
 	void type(std::uint16_t code);
 	void pictureEnded();

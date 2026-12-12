@@ -676,7 +676,7 @@ void fameInPlay(const rom::Image &image) {
 		}
 		PT_CHECK(apps::stepMenusInPlay(*menus, **game, pressed, pressed, errors));
 	}
-	PT_CHECK(!menus->credits() && errors.empty());
+	PT_CHECK(!menus->credits() && menus->creditsEnded() && errors.empty());
 }
 
 void flyByMap(const rom::Image &image) {
