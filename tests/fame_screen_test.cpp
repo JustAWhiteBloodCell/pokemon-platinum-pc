@@ -2,9 +2,11 @@
 // the harness's pictures change on (tools/harness/menu_fame.py), its lines and the press that ends it; with PT_ROM,
 // the art read from the player's ROM and drawn.
 #include <cstdio>
+#include <map>
 #include <cstdlib>
 
 #include "apps/fame_screen.h"
+#include "apps/fame_screen_save.h"
 #include "apps/menu_draw.h"
 #include "rom_fixture.h"
 
@@ -137,6 +139,34 @@ void cries() {
 	PT_CHECK((heard == std::vector<std::pair<std::uint32_t, std::uint16_t>>{{127, 387}, {442, 390}}));
 }
 
+// The save's screen (field-menus.md, The game clear's save) with a saving line of 3 letters and a saved line of 2, at
+// 4 frames a letter: the box at 54, the letters at 55, 58 and 62 with the clock from 55, a picture every 16 frames;
+// the saved line's first letter at 62 + 128 + 2 with the clock, which goes the frame after; its last letter at 195,
+// the sound at 200, the fade out from 243 to black at 257, and the credits at 264.
+void clearSave() {
+	apps::ClearSaveScreen s({false, false, false}, {false, false}, 4);
+	std::map<std::uint32_t, apps::ClearSaveShot> shots;
+	std::vector<std::uint32_t> sounds;
+	std::uint32_t ended = 0;
+	for (std::uint32_t f = 1; f <= 300 && !ended; ++f) {
+		s.step();
+		shots[f] = s.shot();
+		if (s.sound()) {
+			PT_CHECK(*s.sound() == apps::kClearSavedSound);
+			sounds.push_back(f);
+		}
+		ended = s.ended() ? f : 0;
+	}
+	PT_CHECK(!shots[53].box && shots[54].box && shots[54].letters == 0 && !shots[54].clock);
+	PT_CHECK(shots[55].letters == 1 && shots[55].clock == 0u && shots[57].letters == 1 && shots[58].letters == 2);
+	PT_CHECK(shots[62].letters == 3 && shots[70].clock == 0u && shots[71].clock == 1u && shots[183].clock == 0u);
+	PT_CHECK(!shots[191].result && shots[191].letters == 3 && shots[192].result && shots[192].letters == 1);
+	PT_CHECK(shots[192].clock.has_value() && !shots[193].clock && shots[195].letters == 2);
+	PT_CHECK(sounds == std::vector<std::uint32_t>{200});
+	PT_CHECK(shots[242].black == 0 && shots[243].black == 2 && shots[244].black == 2 && shots[257].black == 16);
+	PT_CHECK(ended == 264);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -174,6 +204,7 @@ int main() {
 	group();
 	ending();
 	cries();
+	clearSave();
 	playersRom();
 	return pt::test::finish("fame_screen_test");
 }

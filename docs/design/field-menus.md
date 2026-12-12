@@ -395,7 +395,7 @@ Command 176 (script-commands/100-199.md, Command 176) opens the game clear, whos
 entry (overlay 86). In play the menus draw it while the game clear is open (`apps::FameScreen`, `apps::famePicture`;
 `pt_menu --fame FRAME[,PRESS]` draws it): each party member that is not an egg, then the player with the whole party,
 until A or B. The music is 0x493; each member's cry plays as its lines start. The credits follow it (The credits);
-the save's screen between them is not drawn (O183).
+the save's screen comes between them (The game clear's save).
 
 Its timeline, frames after 176 runs, `confirmed` by `tools/harness/menu_fame.py` from script_fame_write.py's set-up
 (Turtwig, an egg and Chimchar; the egg is left out). The pictures show each change a frame after the registers; the
@@ -428,8 +428,33 @@ Checked against the game's pictures at 5 bits a colour: +700 equal; at +260, +40
 are equal, and the window differs in its spotlights (the 3D layer, not drawn) and, at +160, in the Pokémon's second
 frame (its animation, not played). The origin line is drawn for another trainer's Pokémon (entry 7) and a catch's
 place (entry 5) only; the game's rule (origin game, fateful encounters, eggs' places) is the explainer's, not run
-(O183). The confetti, the spotlights, the second frame, the music's fade and the saving screen after it are not
-drawn or played (O183).
+(O183). The confetti, the spotlights, the second frame and the music's fade are not drawn or played (O183).
+
+## The game clear's save
+
+After the Hall of Fame, command 176 shows the save on the upper screen: black, then the field's message box (27 x 4
+tiles at tile (2, 19), in the player's frame style) prints bank 213's entry 15 at the player's text speed, with no key
+to press, while the clock turns at the box's right edge. The engine writes at once and turns the clock once (128
+frames) after the line is out, its own choice. When the write ends, entry 16 (the player's name in buffer 0) prints
+in the same box, or entry 18 if the write failed; sound 0x61B plays, the screen fades to black and the credits start. By the explainer's reading (`likely`) 176's field task draws it, not an overlay; the clock is member
+23 of graphic/pl_winframe.narc, 8 pictures of 2 x 2 tiles in the frame's colours. In play `apps::ClearSaveScreen`
+and `apps::clearSavePicture` draw it (`pt_menu --clear-save FRAME`), with no music, and the result line follows
+`ScriptState::saveWritten`.
+
+Its timeline, frames after A ends the scene (P), `confirmed` by `tools/harness/menu_clear_save.py` from menu_fame.py's
+set-up: the engine's pictures and the game's agree at 5 bits a colour on all 19 frames it checks. The engine counts
+from the scene's end, P + 62.
+
+| Frame | What |
+|---|---|
+| P + 33 to + 115 | black (the game fades in from black over 16 frames from +97, on a black screen) |
+| P + 116 | the box, empty |
+| P + 117 | the first letter, then one every 4 frames at the mid speed; the clock's first picture, the next every 16 |
+| write's end | the game's lasts as long as its flash (the saved line at P + 1655 here); the engine's clock turns once |
+| + 0 | the saved line's first letter replaces the saving line; the clock stays one more frame |
+| last letter + 5 | sound 0x61B |
+| last letter + 48 | the fade out, two 16ths every 2 frames, black at + 62 |
+| last letter + 69 | the credits' music; the credits start |
 
 ## The credits
 

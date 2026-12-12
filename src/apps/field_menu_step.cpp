@@ -89,6 +89,7 @@ void FieldMenus::openScreens(const Game &game) {
 	if (game.scripts().screen != script::Screen::GameClear) {
 		fame_.reset();  // a state loaded without 176's screen closes it
 		fameEnded_ = false;
+		clearSave_.reset();
 		credits_.reset();
 		creditsEnded_ = false;
 	} else if (!fame_ && !fameEnded_) {
@@ -215,7 +216,20 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 		if (fame_->ended()) {
 			fame_.reset();
 			fameEnded_ = true;
-			// The credits follow (field-menus.md, The credits); the save's screen between them is not drawn (O183).
+			// The save's screen follows, then the credits (field-menus.md, The game clear's save).
+			if (auto opened = openClearSave(game); !opened) {
+				fameError_ = opened.error();
+			}
+		}
+		return true;
+	}
+	if (clearSave_) {
+		clearSave_->step();
+		if (const auto sound = clearSave_->sound()) {
+			sounds_.push_back(*sound);
+		}
+		if (clearSave_->ended()) {
+			clearSave_.reset();
 			auto art = creditsArt_ ? Result<void>{} : openCredits(game);
 			if (art) {
 				credits_.emplace();
@@ -437,6 +451,31 @@ rom::Result<void> FieldMenus::openCredits(const Game &game) {
 	}
 	creditsArt_ = std::move(*art);
 	creditsLayers_ = {};
+	return {};
+}
+
+// The save's screen after the Hall of Fame (field-menus.md, The game clear's save): bank 213's lines in the player's
+// frame style, the result line by whether play wrote the save as the game clear opened.
+rom::Result<void> FieldMenus::openClearSave(const Game &game) {
+	const sim::options::Options options = sim::options::fromWord(game.scripts().options);
+	auto bank = menuBank(kClearSaveBank);
+	std::vector<std::uint16_t> name;
+	for (const std::uint16_t code : game.playerName()) {
+		if (code == script::kNameEnd) {
+			break;
+		}
+		name.push_back(code);
+	}
+	auto art = bank ? readClearSaveArt(*tree_, **bank, options.at(sim::options::Row::Frame), game.scripts().saveWritten,
+									   name)
+					: std::unexpected(bank.error());
+	if (!art) {
+		return std::unexpected(art.error());
+	}
+	clearSaveArt_ = std::move(*art);
+	clearSave_.emplace(lineBreaksOf(clearSaveArt_->saving, 0, clearSaveArt_->buffers),
+					   lineBreaksOf(clearSaveArt_->result, 0, clearSaveArt_->buffers),
+					   sim::options::letterFrames(options.at(sim::options::Row::TextSpeed)));
 	return {};
 }
 

@@ -417,6 +417,9 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				if (menus->credits()) {
 					cue.battle = apps::kCreditsMusic;
 				}
+				if (menus->clearSave()) {
+					cue.paused = true;  // no music between the Hall of Fame's and the credits'
+				}
 				if (menus->fame()) {
 					// The Hall of Fame's music holds the field's (field-menus.md, The Hall of Fame).
 					cue.battle = apps::kFameMusic;

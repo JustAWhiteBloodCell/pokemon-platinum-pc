@@ -18,6 +18,7 @@
 #include "apps/autograph_view.h"
 #include "apps/credits_screen.h"
 #include "apps/fame_screen.h"
+#include "apps/fame_screen_save.h"
 #include "apps/hatch_screen.h"
 #include "apps/card_screen.h"
 #include "apps/dex_screen.h"
@@ -282,6 +283,8 @@ public:
 	// title.
 	[[nodiscard]] const std::optional<FameScreen> &fame() const { return fame_; }
 	[[nodiscard]] const std::optional<CreditsScreen> &credits() const { return credits_; }
+	// The save's screen between them (The game clear's save): no music plays while it shows.
+	[[nodiscard]] const std::optional<ClearSaveScreen> &clearSave() const { return clearSave_; }
 	[[nodiscard]] std::optional<std::uint16_t> fameCry() const { return fame_ ? fame_->cry() : std::nullopt; }
 	[[nodiscard]] bool fameEnded() const { return fameEnded_; }
 	// The credits have ended: the game resets to the title (The credits).
@@ -437,6 +440,7 @@ private:
 	rom::Result<void> openHatch(const Game &game);
 	rom::Result<void> openFame(const Game &game);
 	rom::Result<void> openCredits(const Game &game);
+	rom::Result<void> openClearSave(const Game &game);
 	std::optional<FameArt> fameArt_;
 	std::optional<FameScreen> fame_;
 	std::vector<std::optional<assets::PokemonSprite>> fameSprites_;
@@ -444,6 +448,9 @@ private:
 	bool fameEnded_ = false;
 	std::shared_ptr<const render::Texture> fameTexture_;
 	std::optional<rom::Error> fameError_;
+	std::optional<ClearSaveArt> clearSaveArt_;
+	std::optional<ClearSaveScreen> clearSave_;
+	std::optional<ClearSaveShot> clearSaveDrawn_;
 	std::optional<CreditsArt> creditsArt_;
 	std::optional<CreditsScreen> credits_;
 	CreditsLayers creditsLayers_;

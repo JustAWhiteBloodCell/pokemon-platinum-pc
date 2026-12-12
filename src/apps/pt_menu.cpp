@@ -8,11 +8,14 @@
 //                --floor-box ENTRY |
 //                --script-menu X,Y,CURSOR,COLUMNS,LIST,RIGHT,BOTTOM[,TOP] --entries A,B,... [--moves 1] |
 //                --tutor-costs X,Y,A,B,C,D |
-//                --hatch SPECIES,FRAME | --fame FRAME[,PRESS] | --credits FRAME[,GIRL]) [--font N]
+//                --hatch SPECIES,FRAME | --fame FRAME[,PRESS] | --clear-save FRAME | --credits FRAME[,GIRL])
+//                [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --fame     176's Hall of Fame scene (field-menus.md, The Hall of Fame) as it is FRAME frames after 176, for
 //              tools/harness/menu_fame.py's party (Turtwig at level 5 and Chimchar at 7, met in Twinleaf Town, of
 //              AAAAAAA, id 29045, two minutes played), A pressed on frame PRESS: 256 x 192 at (0, 0)
+//   --clear-save  176's save screen (field-menus.md, The game clear's save) FRAME frames after the scene ends, for
+//              AAAAAAA at the mid text speed in frame style 0, the save written: 256 x 192 at (0, 0)
 //   --credits  176's credits (field-menus.md, The credits) FRAME frames after they open, a girl's pictures if GIRL is
 //              1: the lower screen, 256 x 192 at (0, 0)
 //   --hatch    428's scene for SPECIES (field-menus.md, The hatch scene) as it is FRAME frames after 428, at the
@@ -72,6 +75,7 @@
 #include "apps/field_menu.h"
 #include "apps/credits_screen.h"
 #include "apps/fame_screen.h"
+#include "apps/fame_screen_save.h"
 #include "apps/hatch_screen.h"
 #include "apps/party_give.h"
 #include "apps/party_medicine.h"
@@ -200,6 +204,7 @@ int main(int argc, char **argv) {
 	std::optional<std::array<std::uint16_t, 2>> frontierAt;
 	std::optional<std::array<std::uint32_t, 2>> hatchAt;
 	std::optional<std::array<std::uint32_t, 2>> fameAt, creditsAt;
+	std::optional<std::uint32_t> clearSaveAt;
 	bool frontierValues = false;
 	std::vector<std::uint16_t> stock, scriptMenu, menuEntries, tutorCosts;
 	bool moveEntries = false;
@@ -295,6 +300,8 @@ int main(int argc, char **argv) {
 			const auto press = comma == std::string::npos ? 0 : std::atoi(value.c_str() + comma + 1);
 			(arg == "--fame" ? fameAt : creditsAt) = std::array<std::uint32_t, 2>{
 				static_cast<std::uint32_t>(std::atoi(value.c_str())), static_cast<std::uint32_t>(press)};
+		} else if (arg == "--clear-save") {
+			clearSaveAt = static_cast<std::uint32_t>(std::atoi(value.c_str()));
 		} else if (arg == "--save-info") {
 			for (std::size_t from = 0; from < value.size();) {
 				const std::size_t comma = value.find(',', from);
@@ -332,7 +339,7 @@ int main(int argc, char **argv) {
 		int{yesNo.has_value()} + int{floorEntry.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} +
 			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} + int{towerRooms.has_value()} +
 			int{frontierAt.has_value()} + int{!scriptMenu.empty()} + int{!tutorCosts.empty()} + int{hatchAt.has_value()} +
-				int{fameAt.has_value()} + int{creditsAt.has_value()} != 1) {
+				int{fameAt.has_value()} + int{creditsAt.has_value()} + int{clearSaveAt.has_value()} != 1) {
 		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
 					"--field CURSOR, --party COUNT or --bag P,S,R");
 	}
@@ -540,6 +547,24 @@ int main(int argc, char **argv) {
 			screen.step({});
 		}
 		return writePicture(apps::creditsPicture(*art, *font, screen.shot()), picture);
+	}
+	if (clearSaveAt) {
+		auto file = banks ? banks->member(apps::kClearSaveBank) : std::unexpected(banks.error());
+		auto lines = file && font ? formats::readBank(*file, font->glyphs.size())
+								  : std::unexpected(rom::Error{"the save's bank, 213"});
+		constexpr std::uint16_t kLetterA = 0x12B;
+		constexpr std::uint8_t kMidSpeed = 1;
+		auto art = lines ? apps::readClearSaveArt(tree, *lines, 0, true, std::vector<std::uint16_t>(7, kLetterA))
+						 : std::unexpected(lines.error());
+		if (!art) {
+			return fail(art.error().message);
+		}
+		apps::ClearSaveScreen screen(apps::lineBreaksOf(art->saving, 0, art->buffers),
+									 apps::lineBreaksOf(art->result, 0, art->buffers), sim::options::letterFrames(kMidSpeed));
+		for (std::uint32_t f = 0; f < *clearSaveAt; ++f) {
+			screen.step();
+		}
+		return writePicture(apps::clearSavePicture(*art, *font, screen.shot()), picture);
 	}
 	if (fameAt) {
 		auto art = apps::readFameArt(tree);

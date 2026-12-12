@@ -111,6 +111,14 @@ void fameInPlay(const rom::Image &image) {
 	}
 	PT_CHECK(menus->fameEnded() && !menus->fame() && errors.empty());
 	PT_CHECK(cries == std::vector<std::uint16_t>{lead.species});
+	// The save's screen follows, its sound once, then the credits (field-menus.md, The game clear's save).
+	PT_CHECK(menus->clearSave().has_value());
+	std::ptrdiff_t saved = 0;
+	for (int frames = 0; frames < 1000 && menus->clearSave(); ++frames) {
+		PT_CHECK(apps::stepMenusInPlay(*menus, **game, {}, {}, errors));
+		saved += std::ranges::count(menus->sounds(), apps::kClearSavedSound);
+	}
+	PT_CHECK(!menus->clearSave() && saved == 1 && errors.empty());
 	// The credits follow; A on FIN fades it out and ends them (field-menus.md, The credits).
 	PT_CHECK(menus->credits().has_value());
 	constexpr int kFinShown = 16614, kFinFade = 84;

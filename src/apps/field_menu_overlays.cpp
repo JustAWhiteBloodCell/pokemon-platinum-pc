@@ -145,6 +145,19 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		// backdrops are drawn whole once (CreditsLayers). After them, black.
 		const std::optional<CreditsShot> shot =
 			!fame_ && credits_ && creditsArt_ ? std::optional(credits_->shot()) : std::nullopt;
+		if (clearSave_ && clearSaveArt_) {
+			// Its picture changes every few frames: drawn when its shot does.
+			const ClearSaveShot saving = clearSave_->shot();
+			if (saving != clearSaveDrawn_ || !fameTexture_) {
+				if (auto kept = keep(renderer, fameTexture_, clearSavePicture(*clearSaveArt_, font_, saving)); !kept) {
+					return std::unexpected(kept.error());
+				}
+				clearSaveDrawn_ = saving;
+				creditsDrawn_.reset();
+			}
+			overlays_.push_back({{0, 0}, {kScreenWidth, kScreenHeight}, fameTexture_.get()});
+			return {};
+		}
 		if (!shot || shot != creditsDrawn_ || !fameTexture_) {
 			FameLook look{fameArt_ ? &*fameArt_ : nullptr, {}, fameTrainer_ ? &*fameTrainer_ : nullptr, &font_};
 			for (const auto &sprite : fameSprites_) {

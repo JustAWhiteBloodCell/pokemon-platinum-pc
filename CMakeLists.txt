@@ -369,7 +369,7 @@ add_executable(town_map_test tests/town_map_test.cpp)
 target_link_libraries(town_map_test PRIVATE pt_town_map)
 add_test(NAME town_map COMMAND town_map_test)
 add_library(pt_field_menu STATIC src/apps/field_menu.cpp src/apps/field_menu_items.cpp src/apps/field_menu_overlays.cpp src/apps/field_menu_step.cpp
-	src/apps/field_menu_windows.cpp src/apps/hatch_screen.cpp src/apps/fame_screen.cpp src/apps/credits_screen.cpp src/apps/party_screen.cpp src/apps/party_give.cpp
+	src/apps/field_menu_windows.cpp src/apps/hatch_screen.cpp src/apps/fame_screen.cpp src/apps/fame_screen_save.cpp src/apps/credits_screen.cpp src/apps/party_screen.cpp src/apps/party_give.cpp
 						  src/apps/party_medicine.cpp)
 target_link_libraries(pt_field_menu PUBLIC pt_town_map pt_menu_draw pt_naming_screen pt_phrase_screen pt_autograph_screen pt_pocket_screen pt_dex_screen pt_card_screen pt_options_screen pt_play_core pt_battle_screen pt_battle_view_core pt_input)
 add_library(pt_game_audio STATIC src/apps/game_audio.cpp)
