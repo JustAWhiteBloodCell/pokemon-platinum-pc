@@ -185,6 +185,28 @@ void heldAndPressed() {
 	c.apply(press({Device::Pad, "back", 0}));
 	c.apply(press({Device::Pad, "start", 0}, 0));
 	check(c.held().none(), "start pressed before back is let go as itself");
+
+	// Back alone opens the controls screen as it is let go; not when a chord was made while it was held.
+	c.releaseAll();
+	(void)c.takePressed();
+	(void)c.takeLastPressed();
+	c.apply(press({Device::Pad, "back", 0}));
+	check(c.takePressed().none() && c.held().none(), "back alone does nothing while held");
+	c.apply(press({Device::Pad, "back", 0}, 0));
+	check(input::has(c.takePressed(), Action::Controls), "back let go alone is the controls screen");
+	check(c.takeLastPressed() == Control{Device::Pad, "back", 0}, "and is the control last pressed");
+	c.apply(press({Device::Pad, "back", 0}));
+	c.apply(press({Device::Pad, "start", 0}));
+	c.apply(press({Device::Pad, "start", 0}, 0));
+	c.apply(press({Device::Pad, "back", 0}, 0));
+	auto chorded = c.takePressed();
+	check(input::has(chorded, Action::Quit) && !input::has(chorded, Action::Controls), "back + start only quits");
+	check(c.takeLastPressed() == Control{Device::Pad, "back+start", 0}, "the chord was the control last pressed");
+	// The control last pressed, bound or not; taken once.
+	c.apply(press({Device::Mouse, "x1", 0}));
+	check(c.takeLastPressed() == Control{Device::Mouse, "x1", 0} && !c.takeLastPressed(), "an unbound control, once");
+	c.apply(press({Device::Axis, "rightx", 0}, -0.9f));
+	check(c.takeLastPressed() == Control{Device::Axis, "rightx", -1}, "an axis with its direction");
 }
 
 void field() {

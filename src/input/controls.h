@@ -41,8 +41,9 @@ enum class Action : std::uint8_t {
 	Load,     // load it back
 	Quit,
 	Fullscreen,  // the window fills the display, or not
+	Controls,    // the controls screen: every action's controls, and rebinding them
 };
-inline constexpr std::size_t kActions = 18;
+inline constexpr std::size_t kActions = 19;
 
 // The name used in the bindings file: "up", "confirm", "faster".
 std::string_view nameOf(Action action);
@@ -53,7 +54,8 @@ std::optional<Action> actionNamed(std::string_view name);
 // "back", "leftshoulder", "rightshoulder", "leftstick", "rightstick", "dpup", "dpdown", "dpleft", "dpright"); gamepad
 // axes ("leftx", "lefty", "rightx", "righty", "lefttrigger", "righttrigger") with the direction that counts. A gamepad
 // button pressed while "back" is held is its own control, "back+NAME" ("back+start"): back is the pad's modifier, so
-// a pad with no F keys reaches the engine's actions, and the button alone keeps its own action.
+// a pad with no F keys reaches the engine's actions, and the button alone keeps its own action. "back" alone is
+// pressed when it is let go with no chord made while it was held.
 struct Control {
 	enum class Device : std::uint8_t { Key, Mouse, Pad, Axis };
 	Device device = Device::Key;
@@ -121,6 +123,8 @@ public:
 	Actions held() const;
 	// The actions pressed since the last call, held or not now: a press shorter than a step still counts once.
 	Actions takePressed();
+	// The control last pressed since the last call, bound or not (the controls screen's new control).
+	std::optional<Control> takeLastPressed();
 
 	const Bindings &bindings() const { return bindings_; }
 	void setBindings(Bindings bindings);
@@ -136,6 +140,8 @@ private:
 	Bindings bindings_;
 	std::vector<std::pair<Control, float>> values_;  // buttons held, and axes, by control; small, so searched in order
 	Actions pressed_;
+	std::optional<Control> lastPressed_;
+	bool chorded_ = false;  // a chord was made while the modifier is held
 };
 
 }  // namespace pt::input

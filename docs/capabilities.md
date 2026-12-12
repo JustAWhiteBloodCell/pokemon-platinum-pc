@@ -26,7 +26,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | rom | rom header, file table, overlay, archive | docs/re/rom.md docs/re/archives.md docs/re/files.md src/rom/* src/fs/* tests/rom_test.cpp tests/fs_test.cpp tests/rom_fixture.h tools/re/ndsfs.py tools/re/test_ndsfs.py tools/re/check_rom.py tools/re/check_archives.py tools/re/check_compression.py tools/re/survey_files.py |
 | rng | rng, random, encounter rate, seed | docs/re/rng.md docs/re/encounters.md src/sim/rng.* src/sim/encounter.* tools/harness/rng_* tests/rng_test.cpp |
 | renderer | vulkan, opengl, renderer, shader, screen layout, window, pacing, speed | src/render/* src/platform/* src/apps/pattern* src/apps/pt_view* src/apps/pt_bench* src/apps/pt_model* tests/render_test.cpp tests/pacing_test.cpp tools/bench.py |
-| controls | keyboard, gamepad, controls, touch | src/input/* src/apps/pt_controls* tests/controls_test.cpp docs/design/controls.md |
+| controls | keyboard, gamepad, controls, touch | src/input/* src/apps/pt_controls* src/apps/controls_screen* tests/controls_test.cpp tests/controls_screen_test.cpp docs/design/controls.md |
 | scripting | lua, script reload, scenario | src/lua/* scripts/pattern/* scripts/busy/* tests/scenarios/* tests/lua_test.cpp tools/scenario.py |
 | encounters | encounter table, species data, base stats | docs/re/encounter-tables.md docs/re/species.md tools/re/check_encounters.py tools/re/check_species.py src/formats/encounters.* src/formats/species.* tests/encounters_test.cpp tests/species_test.cpp |
 | cache | cache, user directory, settings | src/user/* src/cache/* tests/cache_test.cpp tests/user_test.cpp |

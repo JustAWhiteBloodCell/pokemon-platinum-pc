@@ -4,6 +4,7 @@
 #include <fstream>
 #include <sstream>
 #include <system_error>
+#include <utility>
 
 namespace pt::input {
 
@@ -12,7 +13,7 @@ namespace {
 constexpr std::array<std::string_view, kActions> kNames{"up",     "down", "left", "right", "confirm", "cancel",
 														"run",    "menu", "item", "faster", "slower", "screens",
 														"mode",   "drain", "save", "load", "quit",
-														"fullscreen"};
+														"fullscreen", "controls"};
 
 constexpr std::array<std::pair<Control::Device, std::string_view>, 4> kDevices{
 	{{Control::Device::Key, "key"}, {Control::Device::Mouse, "mouse"}, {Control::Device::Pad, "pad"}, {Control::Device::Axis, "axis"}}};
@@ -133,6 +134,7 @@ Bindings Bindings::defaults() {
 	set(Action::Load, {keyControl("F9"), chord("dpdown")});
 	set(Action::Quit, {keyControl("Escape"), chord("start")});
 	set(Action::Fullscreen, {keyControl("F11"), chord("south")});
+	set(Action::Controls, {keyControl("F1"), padControl(std::string(Controls::kModifier))});
 	return b;
 }
 
@@ -302,12 +304,24 @@ void Controls::apply(const Change &change) {
 	// A press is an edge from not counting to counting: for an axis, in either of its directions.
 	const auto press = [&](const Control &control, bool was, bool is) {
 		if (!was && is) {
+			lastPressed_ = control;
 			if (const auto action = bindings_.actionOf(control)) {
 				pressed_.set(static_cast<std::size_t>(*action));
 			}
 		}
 	};
-	if (key.device == Control::Device::Axis) {
+	// The modifier alone is pressed as it is let go, if no chord was made while it was held.
+	const bool modifier = key.device == Control::Device::Pad && key.name == kModifier;
+	if (key.device == Control::Device::Pad && !modifier && key.name.starts_with(kModifier)) {
+		chorded_ = chorded_ || change.value > 0.5f;
+	}
+	if (modifier) {
+		if (before <= 0.5f && change.value > 0.5f) {
+			chorded_ = false;
+		} else if (before > 0.5f && change.value <= 0.5f && !chorded_) {
+			press(key, false, true);
+		}
+	} else if (key.device == Control::Device::Axis) {
 		for (const std::int8_t d : {std::int8_t{-1}, std::int8_t{1}}) {
 			press({Control::Device::Axis, key.name, d}, before * d > kDeadZone, change.value * d > kDeadZone);
 		}
@@ -335,7 +349,10 @@ Actions Controls::held() const {
 	Actions out;
 	for (std::size_t i = 0; i < kActions; ++i) {
 		const auto &controls = bindings_.controls(static_cast<Action>(i));
-		out.set(i, std::ranges::any_of(controls, [&](const Control &c) { return down(c); }));
+		// The modifier alone acts as it is let go, never held.
+		out.set(i, std::ranges::any_of(controls, [&](const Control &c) {
+			return !(c.device == Control::Device::Pad && c.name == kModifier) && down(c);
+		}));
 	}
 	return out;
 }
@@ -345,6 +362,8 @@ Actions Controls::takePressed() {
 	pressed_.reset();
 	return out;
 }
+
+std::optional<Control> Controls::takeLastPressed() { return std::exchange(lastPressed_, std::nullopt); }
 
 void Controls::setBindings(Bindings bindings) {
 	bindings_ = std::move(bindings);

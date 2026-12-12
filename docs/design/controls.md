@@ -9,7 +9,8 @@ only, for the `ui` module when it starts.
 The player does **actions**, not DS buttons. The game's: `up`, `down`, `left`, `right`, `confirm` (the DS's A),
 `cancel` (B), `run` (B held while walking on the DS; a separate action here), `menu` (X), `item` (Y, the registered
 item). The engine's: `faster`, `slower` (speed 1x to 10x, R1), `screens` (one screen or both), `mode` (Accurate or
-Enhanced), `drain` (the HP bar's drain), `save` and `load` (the engine's state), `quit`, `fullscreen`. More come with the interface below (for example the
+Enhanced), `drain` (the HP bar's drain), `save` and `load` (the engine's state), `quit`, `fullscreen`, `controls`
+(the controls screen, below). More come with the interface below (for example the
 Pokétch panel); a new action lands with its default controls, its name in the file and a test.
 
 `input::Controls` is fed what the platform saw and read once a step:
@@ -30,8 +31,9 @@ name for the key's place on a US layout (`SDL_GetScancodeName`), so bindings fol
 layout prints on it. Gamepad buttons are named by place (`south` is A on an Xbox pad, cross on a PlayStation one).
 An axis counts as pressed past 0.5; triggers likewise. Every connected gamepad counts as one ([O27](../open-items.md)).
 A gamepad has no F keys, so `back` (select, View on an Xbox pad, the Steam Deck's ⧉ button) is a modifier: a button
-pressed while it is held is its own control, `pad:back+start`, and does not do the button's own action. Back alone
-does nothing by default.
+pressed while it is held is its own control, `pad:back+start`, and does not do the button's own action. Back alone,
+`pad:back`, is pressed as it is let go, if no chord was made while it was held, and is never held: by default it
+opens the controls screen, and back + start quits without opening it.
 
 A control does one action at most, so no press means two things; an action may have any number of controls.
 
@@ -50,6 +52,7 @@ A control does one action at most, so no press means two things; an action may h
 | save, load | F5, F9 | back + up, back + down on the pad |
 | fullscreen | F11 | back + south |
 | quit | Escape | back + start |
+| controls | F1 | back alone |
 
 Checked with a gamepad alone: `pt_play --pad` holds a virtual gamepad's buttons (SDL announces it as any other), so its
 input goes the way a real pad's does. With the defaults and a save on Route 201 it took the title and CONTINUE with
@@ -80,8 +83,40 @@ The mouse has no default bindings yet: it is for the interface below, which poin
   why, so a broken file never locks the player out; `pt_controls` refuses to change it until `pt_controls reset`.
 - It is written beside its place and renamed into it, so a write cut short leaves the old file.
 
-`pt_controls list | bind ACTION CONTROL | unbind CONTROL | reset` changes it until the interface has a page for it
-([O28](../open-items.md)). Binding a control takes it from the action that had it, and says so.
+`pt_controls list | bind ACTION CONTROL | unbind CONTROL | reset` changes it too. Binding a control takes it from
+the action that had it, and says so.
+
+## The controls screen
+
+`controls` (F1; `back` alone on a pad) is to open it from anywhere in `pt_play`: the title, the field, a battle, a
+menu. While it is open it has every press and the game waits; `quit` (back + start, Escape) still quits. The screen
+is built (`apps::ControlsScreen`, `apps::ControlsView`), but `pt_play` does not open it yet (O28). It is drawn in
+the engine's own colours with the ROM's font, at twice the DS's density over the whole picture: not the game's, so
+it is the same in every scene. The font is known to have letters, digits and space only, so key names with other
+characters are written as words ("Right bracket") and the D-pad as "D pad".
+
+- **Left:** a pad in the Xbox layout, which a Steam Deck shares (A, B, X, Y; L1, R1, L2, R2; View and Menu; the
+  sticks and the D-pad), the chosen action's buttons lit; below it, every control of that action in words ("A",
+  "D pad up", "View with Menu", "Left stick up", "Right bracket"), what the last press did, and the keys of the page.
+- **Right:** a row an action, with its first key and its first pad control, then Reset to defaults and Done.
+
+Up and down choose a row. `confirm` on an action waits for a control: the next one pressed, on any device, is
+bound to it (`input::Controls::takeLastPressed`), taken from the action that had it, and the line says so ("Down: Q,
+taken from Item"). While waiting, the screen's own control stops waiting with nothing changed, and quit's quits.
+`item` clears the row's action. `confirm` on Reset puts back the defaults; Done, `cancel` and `controls` close it.
+A change that would leave up, down, confirm, cancel or controls with no key, or with no pad control, is refused with
+a line saying which, so the screen can always be worked and left with the keyboard or the pad alone.
+
+Each change goes to the input at once and to `controls.txt` (`input::storeBindings`), so `pt_controls` and the file
+stay the source; with no configuration folder it is kept until the game ends and the line says it was not saved. A
+file that did not parse (the game then plays with the defaults) is written anew by the first change.
+
+`back` alone is pressed as it is let go, if no chord was made while it was held: back + start quits and does not
+open the screen.
+
+`controls_screen_test` steps it: moving, binding the next control and the line saying where it was taken from, the
+screen's own control and quit's while waiting, the refusals, clearing, reset and closing, the words, and the pad's
+buttons lit for the chosen action.
 
 ## The PC interface (design, not built)
 
@@ -100,8 +135,8 @@ from the game's state, never from the lower screen's picture.
   the mouse. The game's rules for what can be done where stay the game's; the window only lays them out.
 - **Text and choices.** Dialogue stays in the game's box on the main picture; yes/no and multiple choice prompts that
   the game puts on the lower screen move beside the box.
-- **Engine.** Speed, render mode, screens and saves in a small overlay; a controls page that rebinds by pressing the
-  new control, replacing `pt_controls`.
+- **Engine.** Speed, render mode, screens and saves in a small overlay; the controls screen (above) rebinds by
+  pressing the new control.
 - **Names.** Built: the naming screen ([intro.md](intro.md)) takes letters, digits and space typed on the keyboard,
   in the system's layout, beside the game's grid, which directions, `confirm`, `cancel`, `menu` (OK) and `item` (next
   page) still work. While it is open, the keys that type are not bound to actions; arrows, Return, Backspace and Tab are.
