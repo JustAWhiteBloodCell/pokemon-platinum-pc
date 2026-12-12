@@ -1774,6 +1774,38 @@ void flow() {
 		script::ScriptState bare;
 		PT_CHECK(script::start(bare, one(baref), {0, 0, 0}) && !script::step(bare, commands, one(baref), {}));
 	}
+	// The coin prize counter (tools/harness/script_coins.py): 678 gives entry I's item and price; 681 whether the coins
+	// hold an amount; 680 takes it only if they do; 640 is 757 with a value. With no coins 681 and 680 fail; with no
+	// table, or past it, 678 fails.
+	{
+		const std::vector<std::uint16_t> table(script::kPrizeEntries * script::kPrizeHalfwords, 0);
+		std::vector<std::uint16_t> prizes = table;
+		prizes[14] = 359;  // entry 7
+		prizes[15] = 4000;
+		const auto counter = [&](std::optional<std::uint16_t> coins, std::uint16_t entry) {
+			Builder cb(1);
+			cb.entry(0);
+			cb.op(setNumber).u16(0x8005).u16(entry).op(prizeEntry).u16(0x8005).u16(0x8000).u16(0x8001);
+			cb.op(hasCoins).u16(0x800C).u16(0x8001).op(takeCoins).u16(0x8001);
+			cb.op(bufferValueNumber).u8(1).u16(0x8001).u8(1).u8(5).op(cmd::end);
+			const Blob counterf = cb.done();
+			script::Input in;
+			in.prizes = prizes;
+			script::ScriptState cs;
+			cs.coins = coins;
+			const bool ran = script::start(cs, one(counterf), {0, 0, 0}) && script::step(cs, commands, one(counterf), in) &&
+							 cs.contexts.empty();
+			return std::pair{ran, cs};
+		};
+		for (const auto &[held, holds, left] : {std::tuple{std::uint16_t{4000}, 1, 0}, std::tuple{std::uint16_t{3999}, 0, 3999}}) {
+			const auto [ran, cs] = counter(held, 7);
+			PT_CHECK(ran && *script::variable(cs, 0x8000) == 359 && *script::variable(cs, 0x8001) == 4000);
+			PT_CHECK(*script::variable(cs, 0x800C) == holds && cs.coins == left);
+			PT_CHECK((cs.bufferNumbers[1] == script::BufferNumber{4000, 5, script::NumberPad::Spaces}));
+			PT_CHECK(script::load(script::save(cs)) == cs);
+		}
+		PT_CHECK(!counter(std::nullopt, 7).first && !counter(4000, 19).first);
+	}
 	// 526 makes the map block the tram's at stop 2, or keeps the tram's own; 528 gives 5 at the stop written, else 6,
 	// and fails with no tram; each in the same frame (tools/harness/script_tram.py).
 	{
@@ -3067,6 +3099,17 @@ void playersRom() {
 			PT_CHECK(caps[0x73] == 9'999 && caps[0x74] == 9'999 && caps[0x75] == 9'999);
 		}
 	}
+	// 678's table (tools/harness/script_coins.py): entry 0 is item 251 for 1,000 coins, entry 18 item 395 for 20,000.
+	std::vector<std::uint16_t> prizeTable;
+	{
+		const auto &arm9 = image->header().arm9;
+		auto read = script::prizes(image->bytes().subspan(arm9.romOffset, arm9.size));
+		PT_CHECK(read && read->size() == script::kPrizeEntries * script::kPrizeHalfwords);
+		if (read) {
+			prizeTable = std::move(*read);
+			PT_CHECK(prizeTable[0] == 251 && prizeTable[1] == 1000 && prizeTable[36] == 395 && prizeTable[37] == 20000);
+		}
+	}
 	script::LookTables romLooks;
 	// The looks (tools/harness/script_looks.py): trainer id 0 offers the boy looks 3, 5, 11 and 31 (classes 60, 6, 24
 	// and 57); id 5 offers the girl looks 37, 13, 63 and 6 (classes 35, 36, 33 and 3).
@@ -3191,6 +3234,7 @@ void playersRom() {
 		for (std::size_t e = 0; e < file->entries.size(); ++e) {
 			++scripts;
 			script::ScriptState s;
+			s.coins = 0;
 			const auto common = numbers.find({static_cast<std::uint16_t>(i), static_cast<std::uint16_t>(e)});
 			s.number = common != numbers.end() ? common->second : static_cast<std::uint16_t>(e + 1);
 			PT_CHECK(script::start(s, files, {static_cast<std::uint16_t>(i), 0, static_cast<std::uint16_t>(e)}));
@@ -3203,7 +3247,7 @@ void playersRom() {
 			// - each message came out at once, A were pressed, no one were mid-step and no one present (685 gives 0);
 			// - the party had no Pokémon (238 and 410 give 0, 408 finds no member);
 			// - the Pokédex had seen nothing (286 gives 0);
-			// - the player stood on tile (0, 0) of zone 0, faced down, had no badge and no money;
+			// - the player stood on tile (0, 0) of zone 0, faced down, had no badge, no money and no coins;
 			// - no record of save section 14 was in use, in either group;
 			// - the bag was empty with room for anything, every item going in pocket 0;
 			// - the clock showed Monday 1 January 2024, 12 o'clock;
@@ -3211,7 +3255,7 @@ void playersRom() {
 			// - none of 702's saved counts held, and the field generator was at 0;
 			// - a save existed, and each save asked for ended at once, not written;
 			// - a door stood wherever 360 looked;
-			// - the trades' records and the records' caps were the ROM's;
+			// - the trades' records, the records' caps and the prize table were the ROM's;
 			// - save section 12 was a new game's (an empty store, a count of 0).
 			script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
@@ -3223,6 +3267,7 @@ void playersRom() {
 									  romLooks.looks[0], script::offeredLooks(romLooks, 0, 0), wanted, std::nullopt,
 									  true, 0};
 			every.recordCaps = caps;
+			every.prizes = prizeTable;
 			every.seen = 0;
 			every.money = 0;
 			every.usedPhotos = 0;

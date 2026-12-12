@@ -200,6 +200,8 @@ struct Save {
 	std::array<std::uint16_t, 8> name{};  // the game's character codes, 0xFFFF after the last
 	std::uint32_t trainerId = 0;
 	std::uint32_t money = 0;
+	// The coins, section 1's u16 at + 0x24 (block 0 + 0x24; script-commands/600-699.md, Commands 680 and 681).
+	std::uint16_t coins = 0;
 	std::uint8_t gender = 0;  // the player's: 0 the boy, 1 the girl (only these two seen)
 	std::uint8_t badges = 0;  // a bit per badge
 	std::uint8_t look = 0;  // the player's look (the profile's +0x1B; new-game.md)

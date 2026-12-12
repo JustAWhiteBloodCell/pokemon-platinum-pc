@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "script/command_parts.h"
+#include "script/score.h"
 #include "script/movement.h"
 
 namespace pt::script {
@@ -225,6 +226,30 @@ Result<Flow> onWaitKeyOrWay(Machine &m) {
 // 757 (script-commands/700-799.md, Command 757): a buffer (a byte), a 4-byte number, a style and a count of digits.
 // Style 0 takes the number's own count and pads nothing, 1 pads with spaces, 2 with zeros, 3 pads nothing. A number
 // with more digits than the count gives a text not known, and so do styles past 3.
+// Buffer `n` gets `number` in `style` with `count` digits, as 757 and 640 give it; `command` names the asker.
+Result<Flow> bufferPadded(Machine &m, std::uint16_t command, std::uint8_t n, std::uint32_t number, std::uint8_t style,
+						  std::uint8_t count) {
+	if (n >= bufferCount) {
+		return fail(std::format("{}: message buffer {} is past the {} kept", command, n, bufferCount));
+	}
+	constexpr std::array<NumberPad, 4> kPads{NumberPad::None, NumberPad::Spaces, NumberPad::Zeros, NumberPad::None};
+	if (style >= kPads.size()) {
+		return fail(std::format("{} with style {}: what the game writes is not known", command, style));
+	}
+	std::uint8_t own = 1;
+	for (std::uint32_t rest = number / 10; rest != 0; rest /= 10) {
+		++own;
+	}
+	const std::uint8_t digits = style == 0 ? own : count;
+	if (own > digits) {
+		return fail(std::format("{}: {} has more than {} digits, and the game's text for it is not known", command,
+								number, digits));
+	}
+	m.state().buffers[n] = Text::PaddedNumber;
+	m.state().bufferNumbers[n] = BufferNumber{number, digits, kPads[style]};
+	return Flow::Continue;
+}
+
 Result<Flow> onBufferPaddedNumber(Machine &m) {
 	auto n = m.u8();
 	auto value = n ? m.s32() : std::unexpected(n.error());
@@ -233,25 +258,25 @@ Result<Flow> onBufferPaddedNumber(Machine &m) {
 	if (!count) {
 		return std::unexpected(count.error());
 	}
-	if (*n >= bufferCount) {
-		return fail(std::format("757: message buffer {} is past the {} kept", *n, bufferCount));
+	return bufferPadded(m, 757, *n, static_cast<std::uint32_t>(*value), *style, *count);
+}
+
+// 640 (script-commands/600-699.md, Command 640): 757 with a value in place of the 4-byte number.
+Result<Flow> onBufferValueNumber(Machine &m) {
+	auto n = m.u8();
+	if (!n) {
+		return std::unexpected(n.error());
 	}
-	constexpr std::array<NumberPad, 4> kPads{NumberPad::None, NumberPad::Spaces, NumberPad::Zeros, NumberPad::None};
-	if (*style >= kPads.size()) {
-		return fail(std::format("757 with style {}: what the game writes is not known", *style));
+	auto value = values<1>(m);
+	if (!value) {
+		return std::unexpected(value.error());
 	}
-	const auto number = static_cast<std::uint32_t>(*value);
-	std::uint8_t own = 1;
-	for (std::uint32_t rest = number / 10; rest != 0; rest /= 10) {
-		++own;
+	auto style = m.u8();
+	auto count = style ? m.u8() : std::unexpected(style.error());
+	if (!count) {
+		return std::unexpected(count.error());
 	}
-	const std::uint8_t digits = *style == 0 ? own : *count;
-	if (own > digits) {
-		return fail(std::format("757: {} has more than {} digits, and the game's text for it is not known", number, digits));
-	}
-	m.state().buffers[*n] = Text::PaddedNumber;
-	m.state().bufferNumbers[*n] = BufferNumber{number, digits, kPads[*style]};
-	return Flow::Continue;
+	return bufferPadded(m, 640, *n, (*value)[0], *style, *count);
 }
 
 // 207 (script-commands/200-299.md, Command 207): a boy's other character is entry 1, a girl's entry 0.
@@ -702,6 +727,78 @@ Result<Flow> onHasMoneyValue(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 678 (script-commands/600-699.md, Command 678): an entry (a value), then two variables, which get the entry's item
+// and price from the prize table. The game checks no bound; the engine fails past the table.
+Result<Flow> onPrizeEntry(Machine &m) {
+	auto entry = values<1>(m);
+	if (!entry) {
+		return std::unexpected(entry.error());
+	}
+	auto item = m.u16();
+	auto price = item ? m.u16() : std::unexpected(item.error());
+	if (!price) {
+		return std::unexpected(price.error());
+	}
+	const std::span<const std::uint16_t> table = m.input().prizes;
+	if (table.size() != kPrizeEntries * kPrizeHalfwords) {
+		return fail("678 needs the prize table from the ARM9 code");
+	}
+	if ((*entry)[0] >= kPrizeEntries) {
+		return fail(std::format("678 asks for prize {}, past the {} in the table", (*entry)[0], kPrizeEntries));
+	}
+	const std::size_t at = std::size_t{(*entry)[0]} * kPrizeHalfwords;
+	for (const auto &[variable, value] : {std::pair{*item, table[at]}, std::pair{*price, table[at + 1]}}) {
+		if (auto set = setVariable(m.state(), variable, value); !set) {
+			return std::unexpected(set.error());
+		}
+	}
+	return Flow::Continue;
+}
+
+// The coins, or a failure naming `command` where no save gives them.
+Result<std::uint16_t> coinsHeld(Machine &m, std::uint16_t command) {
+	if (!m.state().coins) {
+		return fail(std::format("{} asks for the coins, and no save gives them", command));
+	}
+	return *m.state().coins;
+}
+
+// 681 (script-commands/600-699.md, Command 681): a variable, then a variable holding an amount; the first gets 1 if the
+// coins are at least the amount, else 0.
+Result<Flow> onHasCoins(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto amount = values<1>(m);
+	if (!amount) {
+		return std::unexpected(amount.error());
+	}
+	auto coins = coinsHeld(m, 681);
+	if (!coins) {
+		return std::unexpected(coins.error());
+	}
+	auto set = setVariable(m.state(), *out, *coins >= (*amount)[0] ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 680 (script-commands/600-699.md, Command 680): a variable holding an amount, taken from the coins only if they hold
+// that many; else the coins stay.
+Result<Flow> onTakeCoins(Machine &m) {
+	auto amount = values<1>(m);
+	if (!amount) {
+		return std::unexpected(amount.error());
+	}
+	auto coins = coinsHeld(m, 680);
+	if (!coins) {
+		return std::unexpected(coins.error());
+	}
+	if (*coins >= (*amount)[0]) {
+		m.state().coins = static_cast<std::uint16_t>(*coins - (*amount)[0]);
+	}
+	return Flow::Continue;
+}
+
 // 419 (script-commands/400-499.md, Command 419): an amount (a value) is taken from the money, which stops at 0.
 Result<Flow> onTakeMoney(Machine &m) {
 	auto amount = values<1>(m);
@@ -776,6 +873,10 @@ void addTextCommands(Commands &c) {
 	c.set(Command::HasMoney, onHasMoney);
 	c.set(Command::HasMoneyValue, onHasMoneyValue);
 	c.set(Command::TakeMoney, onTakeMoney);
+	c.set(Command::BufferValueNumber, onBufferValueNumber);
+	c.set(Command::PrizeEntry, onPrizeEntry);
+	c.set(Command::HasCoins, onHasCoins);
+	c.set(Command::TakeCoins, onTakeCoins);
 	for (const CountBox *kind : {&kMoneyBox, &kCoinBox}) {
 		c.set(kind->open, [kind](Machine &m) { return openBox(m, *kind); });
 		c.set(kind->close, [kind](Machine &m) { return closeBox(m, *kind); });

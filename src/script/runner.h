@@ -181,6 +181,9 @@ struct Input {
 	std::optional<std::uint8_t> playersSlots = {};
 	// Each game record's cap (`recordCaps`), asked by 485; empty where no code is given, and 485 then fails.
 	std::span<const std::uint32_t> recordCaps = {};
+	// The coin prize counter's table (`prizes`): two halfwords an entry, item and price, asked by 678; empty where no
+	// code is given, and 678 then fails.
+	std::span<const std::uint16_t> prizes = {};
 	// A party slot's species, gender, language, game and name, asked by 696; empty where no party is given, and 696
 	// then fails.
 	MemberNoteOf memberNote = {};

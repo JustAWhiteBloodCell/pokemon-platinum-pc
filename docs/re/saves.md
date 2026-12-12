@@ -52,6 +52,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 |---|---|---|---|
 | 0x0034 | 8 | The adventure's start, in seconds from 2000-01-01 | `confirmed`: the trainer card shows it as a date ([trainer-card.md](trainer-card.md), c1) |
 | 0x003C | 8 | The first Hall of Fame entry, as 0x34 | `confirmed` the same way, with flag 0x964 |
+| 0x0024 | 2 | The coins, which 681 reads and 680 takes from (script-commands/600-699.md, Commands 680 and 681) | `confirmed` (script_coins.py: written there, 681 and 680 read them) |
 | 0x0064 | 2 | The options word: text speed, sound, battle style and scene, button mode and frame ([options.md](options.md#the-word)) | `confirmed`: 1 in a new game; written before the options screen opens, the screen shows its values; YES writes the screen's values back (o1, o2, o9) |
 | 0x0068 | 16 | Player name, the game's character codes, 0xFFFF after the last | `confirmed`: the same codes as the battler's name in RAM; three codes and 0xFFFF in the save, the field menu's trainer-card entry shows three characters after Continue (n1) |
 | 0x0078 | 4 | Trainer id (two u16) | `likely`: equals the trainer id in the party entry and the battler (+0x74) |

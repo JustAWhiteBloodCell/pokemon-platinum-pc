@@ -31,4 +31,17 @@ Result<std::vector<std::uint32_t>> recordCaps(rom::Bytes arm9) {
 	return out;
 }
 
+Result<std::vector<std::uint16_t>> prizes(rom::Bytes arm9) {
+	constexpr std::size_t kHalfwordBytes = 2;
+	const std::size_t halfwords = kPrizeEntries * kPrizeHalfwords;
+	if (!rom::fits(arm9, kPrizeTable.offset, halfwords * kHalfwordBytes)) {
+		return std::unexpected(Error{"678's prize table lies outside the ARM9 code"});
+	}
+	std::vector<std::uint16_t> out;
+	for (std::size_t i = 0; i < halfwords; ++i) {
+		out.push_back(rom::le16(arm9, kPrizeTable.offset + kHalfwordBytes * i));
+	}
+	return out;
+}
+
 }  // namespace pt::script

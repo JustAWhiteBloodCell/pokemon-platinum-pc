@@ -208,6 +208,7 @@ void writes() {
 	PT_CHECK(member && std::ranges::equal(formats::writePartyMember(*member), e));
 
 	s->money = 123456;
+	s->coins = 9876;  // block 0 + 0x24
 	s->badges = 0xFF;
 	s->look = 70;  // block 0 +0x83
 	s->zone = 415;
@@ -265,7 +266,7 @@ void writes() {
 	PT_CHECK(r->half == 0 && r->footers[0].first == 2 && r->footers[1].first == 2);
 	PT_CHECK(r->money == 123456 && r->badges == 0xFF && r->look == 70 && r->zone == 415 && r->x == 4 && r->y == 6 && r->facing == 2);
 	PT_CHECK(r->previousZone == 412 && r->returnPoint == s->returnPoint && rom::le32(rom::Bytes(*out), 0x12C8) == 0xFFFFFFFF && rom::le32(rom::Bytes(*out), 0x12A8) == 412);
-	PT_CHECK(r->registeredItem == kBicycle);
+	PT_CHECK(r->registeredItem == kBicycle && r->coins == 9876 && rom::le16(rom::Bytes(*out), 0x24) == 9876);
 	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1288) == 4 && rom::le32(rom::Bytes(*out), 0x128C) == 6);
 	PT_CHECK(r->dexGiven == 1 && r->dexNational == 5 && r->profileMark && (rom::Bytes(*out)[0x1643] == 5));
 	PT_CHECK(r->dexGenders == 1 && rom::Bytes(*out)[0x1640] == 1);

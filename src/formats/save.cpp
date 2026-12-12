@@ -13,7 +13,7 @@ using rom::le16;
 using rom::le32;
 
 // Block 0 (docs/re/saves.md).
-constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderAt = 0x80, badgesAt = 0x82, lookAt = 0x83;
+constexpr std::size_t coinsAt = 0x24, nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderAt = 0x80, badgesAt = 0x82, lookAt = 0x83;
 constexpr std::size_t playTimeAt = 0x8A;  // hours u16, minutes, seconds (docs/re/saves.md)
 constexpr std::size_t unownSeenAt = 0x1434;  // section 7 (block 0 + 0x1328) + 0x10C
 constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C, dexGivenAt = 0x1642, dexNationalAt = 0x1643,
@@ -96,6 +96,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 		s.name[i] = le16(b, nameAt + 2 * i);
 	s.trainerId = le32(b, trainerIdAt);
 	s.money = le32(b, moneyAt);
+	s.coins = le16(b, coinsAt);
 	s.gender = b[genderAt];
 	s.badges = b[badgesAt];
 	s.look = b[lookAt];
@@ -540,6 +541,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 		put16(b + nameAt + 2 * i, s.name[i]);
 	put32(b + trainerIdAt, s.trainerId);
 	put32(b + moneyAt, s.money);
+	put16(b + coinsAt, s.coins);
 	std::ranges::copy(s.store, b + storeAt);
 	std::ranges::copy(s.sealCounts, b + sealCountsAt);
 	put16(b + battlePointsAt, s.battlePoints);

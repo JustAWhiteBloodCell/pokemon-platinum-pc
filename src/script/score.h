@@ -24,4 +24,12 @@ inline constexpr rom::CodeTable kRecordCapFlags{std::nullopt, 0x100984};
 // Each record's cap, in id order. Refused: a table outside the code, a flag past 1.
 [[nodiscard]] Result<std::vector<std::uint32_t>> recordCaps(rom::Bytes arm9);
 
+// The coin prize counter's table (script-commands/600-699.md, Command 678): an item and a price, two halfwords, for
+// each of its entries.
+inline constexpr rom::CodeTable kPrizeTable{std::nullopt, 0xEC018};
+inline constexpr std::size_t kPrizeEntries = 19, kPrizeHalfwords = 2;
+
+// The table's halfwords, in order. Refused: a table outside the code.
+[[nodiscard]] Result<std::vector<std::uint16_t>> prizes(rom::Bytes arm9);
+
 }  // namespace pt::script
