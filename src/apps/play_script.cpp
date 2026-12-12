@@ -1,0 +1,394 @@
+// What the scripts read from the game each frame, and the zone's level scripts.
+
+#include "apps/play.h"
+
+#include <algorithm>
+#include <bit>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <format>
+#include <map>
+#include <memory>
+#include <numbers>
+#include <numeric>
+#include <set>
+
+#include "apps/pt_zone_draw.h"
+#include "assets/zone_people.h"
+#include "formats/gamescript.h"
+#include "formats/sound.h"
+#include "formats/species.h"
+#include "rom/bytes.h"
+#include "script/looks.h"
+#include "script/score.h"
+#include "script/shop.h"
+#include "sim/eggs.h"
+#include "sim/mart.h"
+#include "sim/medicine.h"
+#include "sim/new_game.h"
+#include "sim/options.h"
+#include "sim/trade.h"
+#include "apps/play_parts.h"
+
+namespace pt::apps {
+
+using rom::Error;
+using rom::Result;
+using namespace parts;
+
+namespace {
+
+// The player's tile as command 105 reads it; none off the 16-bit range.
+std::optional<std::array<std::uint16_t, 2>> tileOf(const sim::FieldState &state) {
+	if (state.x < 0 || state.z < 0 || state.x > 0xFFFF || state.z > 0xFFFF) {
+		return std::nullopt;
+	}
+	return std::array{static_cast<std::uint16_t>(state.x), static_cast<std::uint16_t>(state.z)};
+}
+
+// A warping use's fades (apps::useFade); none for a use that does not warp.
+std::optional<UseFadeFrames> fadeFramesOf(sim::PartyUse use) {
+	switch (use) {
+	case sim::PartyUse::EscapeRope: return kRopeFadeFrames;
+	case sim::PartyUse::Dig: return kDigFadeFrames;
+	case sim::PartyUse::Teleport: return kTeleportFadeFrames;
+	case sim::PartyUse::Fly: return kFlyFadeFrames;
+	case sim::PartyUse::Defog:
+	case sim::PartyUse::Flash:
+	case sim::PartyUse::SweetScent: break;
+	}
+	return std::nullopt;
+}
+
+}  // namespace
+
+UseFade useFade(const sim::FieldState &state, std::optional<std::uint64_t> ropeEndedOn) {
+	// The level after `frames` frames of a fade of `steps` steps from black or white's other side.
+	const auto level = [](std::uint64_t frames, std::uint32_t steps = kUseFadeSteps) {
+		const std::uint64_t done = std::min<std::uint64_t>(frames / kUseFadeStepFrames, steps);
+		return static_cast<std::uint8_t>(kFadeLevels * done / steps);
+	};
+	// Fading in from `from` in `steps` steps and back out from `back` (none: not yet).
+	const auto fade = [&](std::uint16_t e, std::uint16_t from, std::optional<std::uint16_t> back,
+						  std::uint32_t steps = kUseFadeSteps) {
+		if (e < from) {
+			return std::uint8_t{0};
+		}
+		if (!back || e < *back) {
+			return level(e - from, steps);
+		}
+		return static_cast<std::uint8_t>(kFadeLevels - level(e - *back));
+	};
+	if (state.partyUse) {
+		const std::optional<UseFadeFrames> at = fadeFramesOf(state.partyUse->use);
+		if (!at) {
+			return {};
+		}
+		const std::uint16_t e = state.partyUse->elapsed;
+		const std::uint8_t out = fade(e, at->out, at->outBack, at->outSteps);
+		const std::uint8_t warp = fade(e, at->warp, at->warpBack);
+		return at->warpWhite ? UseFade{out, warp} : UseFade{std::max(out, warp), 0};
+	}
+	if (!ropeEndedOn || state.frames < *ropeEndedOn) {
+		return {};
+	}
+	// The rope's white goes back from the frame it ended on.
+	const std::uint64_t since = state.frames - *ropeEndedOn;
+	return {0, static_cast<std::uint8_t>(kFadeLevels - level(std::min<std::uint64_t>(since + 1, kFadeLevels)))};
+}
+
+void giveFrontier(script::Input &input, const formats::Save *save) {
+	const formats::Save none;
+	const formats::Save &s = save ? *save : none;
+	input.towerBest = s.frontier[0];
+	input.frontierMarks = s.frontierMarks;
+	input.frontierByte = s.frontierByte;
+}
+
+void giveUsedRecords(script::Input &input, const formats::Save *save) {
+	input.usedRecords = save ? save->usedRecords : 0;
+	input.usedPhotos = save ? save->usedPhotos : 0;
+}
+
+void giveFameEntries(script::Input &input, const formats::Save *save) {
+	constexpr std::uint32_t kLow16 = 0xFFFF;
+	if (!save)
+		input.fameEntries = 0;
+	else if (save->fameEntries)
+		input.fameEntries = static_cast<std::uint16_t>(*save->fameEntries & kLow16);
+	else
+		input.fameEntries = std::nullopt;
+}
+
+script::Input Game::scriptInput(const sim::FieldState &state, const script::ScriptState &scripts, bool out, bool press,
+							   std::uint16_t pad) const {
+	const auto fighters = static_cast<std::uint8_t>(std::count_if(
+		wild_.party.begin(), wild_.party.end(), [](const sim::battle::Battler &b) { return sim::battle::able(b); }));
+	// The travelling partner is not read from the save yet: 0, none.
+	script::Input told{out, press, state.motion == sim::Motion::Stand,
+					   [&state](std::uint16_t id) { return sim::movementOf(state, id); },
+					   trainerKind_, fighters, 0, trainerText_, pad, tileOf(state)};
+	told.badges = wild_.badges;
+	told.hatched = static_cast<std::uint8_t>(
+		std::ranges::count(wild_.party, false, &sim::battle::Battler::egg));
+	told.partySpecies.emplace();
+	told.partyMoves.emplace();
+	told.partyForms.emplace();
+	for (const sim::battle::Battler &b : wild_.party) {
+		told.partySpecies->push_back(b.egg ? 0 : b.species);
+		told.partyMoves->push_back(b.moves);
+		told.partyForms->push_back(b.form);
+	}
+	std::uint16_t seen = 0;
+	for (std::size_t s = 1; s < regionalDex_.size(); ++s) {
+		seen = static_cast<std::uint16_t>(seen + (regionalDex_[s] != 0 && (wild_.dexSeen[(s - 1) / 8] >> (s - 1) % 8 & 1)));
+	}
+	told.regionalSeen = seen;
+	// 288 counts the seen bits of species 1-493 (script-commands/300-399.md, Command 288).
+	constexpr std::size_t kLastSpecies = 493;
+	std::uint16_t seenAll = 0;
+	for (std::size_t s = 1; s <= kLastSpecies; ++s) {
+		seenAll = static_cast<std::uint16_t>(seenAll + (wild_.dexSeen[(s - 1) / 8] >> (s - 1) % 8 & 1));
+	}
+	told.seen = seenAll;
+	told.zone = state.zone;
+	giveFrontier(told, startSave_ ? &*startSave_ : nullptr);
+	static_assert(script::kSealKinds == sim::mart::kSealKinds);
+	// The seal case for 148: the shops' holdings, as the save gave them and the shops changed them.
+	told.sealCase.emplace();
+	for (std::uint16_t seal = 1; seal <= script::kSealKinds; ++seal) {
+		told.sealCase->stored[seal - 1u] = goodsHeld_.seals[seal - 1u];
+		told.sealCase->held[seal - 1u] = static_cast<std::uint16_t>(sim::mart::sealsHeld(goodsHeld_, seal));
+	}
+	// 791's height: the player's record keeps twice the tiles (+ 0x68; script-commands/800-899.md, Command 824), and a
+	// tile is 1 << 16 of the 20.12 height.
+	constexpr int kHalfTileShift = 15;
+	told.playerGridHeight = state.y >> kHalfTileShift;
+	told.previousZone = state.previousZone;
+	told.onBicycle = state.ride == sim::Ride::Bike;
+	told.money = wild_.money;
+	told.filledBoxSlots = filledBoxSlots(wild_);
+	told.partyConditions = partyConditions(wild_);
+	told.returnZone = static_cast<std::uint16_t>(state.returnPoint.zone);  // 16 bits, as 284 reads it
+	told.facing = static_cast<std::uint8_t>(state.facing);
+	// 524's word: the talked-to person's event word 6 (script-commands/500-599.md, Command 524).
+	if (state.talking) {
+		if (const auto e = world_->talkEvent(state.zone, *state.talking)) {
+			told.talkerKind = e->kind;
+		}
+	}
+	told.ungrounded = sim::anyUngrounded(state);
+	told.fieldSeed = wild_.field.state;
+	told.hour = hour_;
+	// The date with its weekday, 0 Sunday: 1 January 2000 was a Saturday (script-commands/500-599.md, Command 564).
+	constexpr std::uint32_t kWeekdayOfDayZero = 6, kWeekdays = 7;
+	if (const auto days = sim::new_game::dayCount({date_[0], date_[1], date_[2]})) {
+		told.date = std::array<std::uint8_t, 4>{static_cast<std::uint8_t>((kWeekdayOfDayZero + *days) % kWeekdays),
+												date_[2], date_[1], date_[0]};
+		// 803's clock: seconds since 1 January 2000, to the hour play keeps.
+		constexpr std::uint64_t kDaySeconds = 86400, kHourSeconds = 3600;
+		told.clockSeconds = std::uint64_t{*days} * kDaySeconds + std::uint64_t{hour_} * kHourSeconds;
+	}
+	std::uint8_t fit = 0;
+	for (std::size_t i = 0; i < wild_.party.size() && i < 6; ++i) {
+		if (sim::battle::able(wild_.party[i])) {
+			fit = static_cast<std::uint8_t>(fit | 1u << i);
+		}
+	}
+	told.fitSlots = fit;
+	constexpr std::uint32_t kLowHalf = 0xFFFF;
+	std::uint8_t players = 0;
+	for (std::size_t i = 0; i < wild_.party.size() && i < 6; ++i) {
+		if ((wild_.party[i].trainerId & kLowHalf) == (wild_.trainerId & kLowHalf)) {
+			players = static_cast<std::uint8_t>(players | 1u << i);
+		}
+	}
+	told.playersSlots = players;
+	told.infected = infected_;
+	// 300's status (game-scripts.md, The SAVE script): a save exists, or none does.
+	told.saveStatus = static_cast<std::uint8_t>(saveFile_.empty() ? 1 : 3);
+	told.flagOf = [&](std::uint16_t id) { return sim::flagOf(state, id); };
+	told.soundOf = soundOf_;
+	told.doorAt = [&](std::uint16_t x, std::uint16_t z) -> std::optional<std::uint16_t> {
+		auto door = world_->doorAt(state.zone, x, z, doorModels_);
+		return door ? *door : std::nullopt;  // a grid that cannot be read has no door; moving on it fails first
+	};
+	// 368's switch under the player (script-commands/300-399.md, Command 368); a grid that cannot be read has none.
+	auto waterSwitch = world_->propOn(state.zone, state.x, state.z, script::kWaterSwitches);
+	told.waterSwitch = waterSwitch && *waterSwitch ? **waterSwitch : std::uint16_t{0};
+	told.cryOf = cryOf_;
+	told.scorePoints = scorePoints_;
+	told.eggReady = sim::eggs::ready(wild_.party).has_value();
+	told.recordCaps = recordCaps_;
+	told.prizes = prizes_;
+	told.ribbonFields = ribbonFields_;
+	told.tutorMoves = tutorMoves_;
+	told.partyRibbons = partyRibbonWords(wild_.party, startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
+																   : std::span<const formats::PartyMember>{},
+										 scripts.ribbonsKept);
+	std::vector<std::uint16_t> effort;
+	for (const sim::battle::Battler &b : wild_.party) {
+		effort.push_back(static_cast<std::uint16_t>(std::accumulate(b.effort.begin(), b.effort.end(), 0)));
+	}
+	told.partyEffort = std::move(effort);
+	told.memberNote = [this](std::uint16_t slot) { return memberNote(slot); };
+	told.tradeWanted = tradeWanted_;
+	std::vector<std::uint8_t> friendship;
+	for (const sim::battle::Battler &b : wild_.party) {
+		friendship.push_back(b.friendship);
+	}
+	told.partyFriendship = std::move(friendship);
+	// Section 12's store as held (goods bought go in it), and its count as saved or a new game's 0.
+	told.storeRoom = std::ranges::find(goodsHeld_.store, std::uint8_t{0}) != goodsHeld_.store.end();
+	told.section12Count = startSave_ ? startSave_->starWord : 0;
+	// 727's bit as saved, or a new game's 0; 726 played sets it (serveAtOnce), but it is not written (O133).
+	told.extraSaveMade = startSave_ && startSave_->extraSaveMade;
+	giveUsedRecords(told, startSave_ ? &*startSave_ : nullptr);
+	giveFameEntries(told, startSave_ ? &*startSave_ : nullptr);
+	const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
+								  : std::span<const formats::PartyMember>{};
+	told.partyEventSlots = partyEventSlots(wild_.party, saved);
+	told.partyBadSlots = partyBadSlots(wild_.party, saved);
+	told.ribbonCount = partyRibbonCount(wild_.party, saved);
+	// 644's count: the started save's list before its first 0xFF, or a new game's 0; Unown caught in play are not added
+	// (O139).
+	told.unownSeen = startSave_ ? static_cast<std::uint8_t>(std::ranges::find(startSave_->unownSeen,
+																			   formats::noUnownForm) -
+															startSave_->unownSeen.begin())
+								: std::uint8_t{0};
+	// No prop of 573's trips is near: play draws no ship or boat (O137).
+	told.sailProps = std::uint8_t{0};
+	if (scripts.gender < script::kLookGenders) {
+		told.looks = looks_.looks[scripts.gender];
+		told.offeredLooks = script::offeredLooks(looks_, wild_.trainerId, scripts.gender);
+	}
+	giveBag(told, wild_.bag, wildWorld_->itemPockets);
+	return told;
+}
+
+rom::Result<void> Game::giratinaForms(std::vector<sim::battle::Battler> &party, script::GiratinaForms rule) const {
+	if (!sim::form::setGiratinaForms(party, rule, wildWorld_->battle.species, formRecords_)) {
+		return std::unexpected(Error{"Giratina's forms: a form's record is missing"});
+	}
+	return {};
+}
+
+rom::Result<void> Game::runLevel(const sim::FieldState &state, script::ScriptState &scripts,
+								 sim::LevelKind kind) const {
+	auto number = world_->levelScript(state.zone, kind, scripts);
+	if (!number) {
+		return std::unexpected(number.error());
+	}
+	if (!*number) {
+		return {};
+	}
+	std::size_t index = 0;
+	// A script that fails is dropped and its error kept, as step does; the zone is entered all the same.
+	const auto failed = [&](const std::string &why) -> rom::Result<void> {
+		scriptError_ = std::format("zone {}'s level script {} (type {}): {}", state.zone, **number, static_cast<int>(kind),
+								   why);
+		scripts.contexts.erase(scripts.contexts.begin() + static_cast<std::ptrdiff_t>(index));
+		return {};
+	};
+	const std::uint16_t running = scripts.number;
+	if (auto started = world_->startScript(state, scripts, files_, **number); !started) {
+		return std::unexpected(started.error());
+	}
+	scripts.number = running;
+	index = scripts.contexts.size() - 1;
+	auto bytes = files_(scripts.contexts[index].file);
+	if (!bytes) {
+		return std::unexpected(bytes.error());
+	}
+	const script::Input told = scriptInput(state, scripts, true, false, 0);
+	// The game calls the script's step until it ends, so a wait of frames is a call each; a wait on anything else
+	// (a message, movement, a key) would never end there.
+	auto flow = script::run(scripts, commands_, files_, told, index, *bytes);
+	for (std::size_t calls = 0; flow && *flow == script::Flow::Yield && calls < script::kCommandsPerFrame; ++calls) {
+		script::Context &c = scripts.contexts[index];
+		if (c.until != script::Until::Frames) {
+			return failed(std::format("it waits at {:#x} on more than frames", c.position));
+		}
+		c.wait = 0;
+		flow = script::run(scripts, commands_, files_, told, index, *bytes);
+	}
+	if (!flow) {
+		return failed(flow.error().message);
+	}
+	if (*flow != script::Flow::End) {
+		return failed("it never ends");
+	}
+	scripts.contexts.erase(scripts.contexts.begin() + static_cast<std::ptrdiff_t>(index));
+	return {};
+}
+
+rom::Result<void> Game::enterZone(sim::FieldState &state, script::ScriptState &scripts) const {
+	if (auto ran = runLevel(state, scripts, sim::LevelKind::Entry); !ran) {
+		return ran;
+	}
+	std::vector<sim::Person> carried;
+	std::ranges::copy_if(state.people, std::back_inserter(carried), [](const sim::Person &p) { return p.kept; });
+	return world_->enter(state, scripts, carried);
+}
+
+rom::Result<void> Game::startField(const sim::FieldState &state, script::ScriptState &scripts) const {
+	for (const sim::LevelKind kind : {sim::LevelKind::Start, sim::LevelKind::Built}) {
+		if (auto ran = runLevel(state, scripts, kind); !ran) {
+			return ran;
+		}
+	}
+	return {};
+}
+
+rom::Result<void> Game::fieldStarted() {
+	script::ScriptState scripts = scripts_;
+	if (auto ran = startField(state_, scripts); !ran) {
+		return ran;
+	}
+	scripts_ = std::move(scripts);
+	return {};
+}
+
+rom::Result<void> applyItems(sim::bag::Bag &bag, std::span<const std::uint8_t> pockets,
+							 std::span<const script::ItemChange> changes) {
+	for (const script::ItemChange &c : changes) {
+		auto done = c.take ? sim::bag::take(bag, pockets, c.item, c.n) : sim::bag::add(bag, pockets, c.item, c.n);
+		if (!done) {
+			return done;
+		}
+	}
+	return {};
+}
+
+void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std::uint8_t> pockets) {
+	input.itemCount = [&bag, pockets](std::uint16_t item, std::span<const script::ItemChange> pending)
+		-> rom::Result<std::optional<std::uint16_t>> {
+		sim::bag::Bag now = bag;
+		if (auto applied = applyItems(now, pockets, pending); !applied) {
+			return std::unexpected(applied.error());
+		}
+		auto held = sim::bag::count(now, pockets, item);
+		if (!held) {
+			return std::unexpected(held.error());
+		}
+		return *held != 0 ? std::optional<std::uint16_t>{*held} : std::nullopt;
+	};
+	// Items past the table read as item 0, as the game reads them (script-commands/100-199.md, Commands 127 and 128).
+	input.itemPocket = [pockets](std::uint16_t item) -> rom::Result<std::uint8_t> {
+		if (pockets.empty()) {
+			return std::unexpected(Error{"there is no item table"});
+		}
+		return pockets[item < pockets.size() ? item : 0];
+	};
+	input.itemRoom = [&bag, pockets](std::uint16_t item, std::uint16_t n,
+									 std::span<const script::ItemChange> pending) -> rom::Result<bool> {
+		sim::bag::Bag now = bag;
+		if (auto applied = applyItems(now, pockets, pending); !applied) {
+			return std::unexpected(applied.error());
+		}
+		return sim::bag::room(now, pockets, item, n);
+	};
+}
+
+}  // namespace pt::apps

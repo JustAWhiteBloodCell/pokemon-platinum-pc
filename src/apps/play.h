@@ -612,6 +612,28 @@ private:
 	std::vector<std::uint32_t> doorModels_;
 	script::SoundOf soundOf_, cryOf_;  // from the sound archive
 	script::LookTables looks_;  // 217 and 340-342's looks, from the ARM9 code
+	// step's phases, in order (play_step.cpp).
+	[[nodiscard]] rom::Result<bool> stepMessage(MessageBox &box, script::ScriptState &scripts,
+												const sim::FieldInput &input, const sim::FieldInput &before, bool confirm,
+												bool held, std::vector<std::uint16_t> &sounds);
+	[[nodiscard]] rom::Result<void> runScripts(sim::FieldState &state, script::ScriptState &scripts,
+											   const MessageBox &box, bool press, const sim::FieldInput &input,
+											   const sim::FieldInput &before);
+	[[nodiscard]] rom::Result<void> takeScriptChanges(sim::FieldState &state, script::ScriptState &scripts,
+													  sim::wild::State &wild);
+	// Into another zone: its entry, and after a warp (not a walk across the border) the field's start.
+	[[nodiscard]] rom::Result<void> enterFrom(const sim::FieldState &state, sim::FieldState &next,
+											  script::ScriptState &scripts);
+	[[nodiscard]] Heard heardOf(const sim::FieldState &state, const sim::FieldState &next, script::ScriptState &scripts,
+								std::vector<std::uint16_t> sounds);
+	// The floor box closed by its variable, and 283's return point kept in the field's state.
+	void keepBoxes(sim::FieldState &next, script::ScriptState &scripts) const;
+	// Sweet Scent's wait ended: a battle on an encounter tile, otherwise its script.
+	[[nodiscard]] rom::Result<void> endScent(const sim::FieldState &next, script::ScriptState &scripts,
+											 sim::wild::State &wild);
+	[[nodiscard]] rom::Result<void> endStep(const sim::FieldState &state, const sim::FieldState &next,
+											script::ScriptState &scripts, sim::wild::State &wild,
+											std::uint8_t &eggSteps);
 	// Makes the trade 553 asked for in `wild`'s party (sim::trade::swap) and tells the script (script::tradeMade).
 	[[nodiscard]] rom::Result<void> trade(sim::wild::State &wild, script::ScriptState &scripts) const;
 	std::vector<std::uint16_t> scorePoints_;  // 608's points by event, from the ARM9 code

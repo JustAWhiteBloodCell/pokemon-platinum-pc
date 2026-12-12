@@ -1,4 +1,5 @@
-// The field menus' windows and pictures: the board, the field menu, the save, money and floor boxes, the member menu, the fades and the named member.
+// The field menus' windows and pictures: the board, the field menu, the save, money and floor boxes, the member
+// menu, the fades and the named member.
 
 #include "apps/field_menu.h"
 

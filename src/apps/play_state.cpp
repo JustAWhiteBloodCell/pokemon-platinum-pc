@@ -1,0 +1,212 @@
+// The game's own state: saved to bytes and loaded from them.
+
+#include "apps/play.h"
+
+#include <algorithm>
+#include <bit>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <format>
+#include <map>
+#include <memory>
+#include <numbers>
+#include <numeric>
+#include <set>
+
+#include "apps/pt_zone_draw.h"
+#include "assets/zone_people.h"
+#include "formats/gamescript.h"
+#include "formats/sound.h"
+#include "formats/species.h"
+#include "rom/bytes.h"
+#include "script/looks.h"
+#include "script/score.h"
+#include "script/shop.h"
+#include "sim/eggs.h"
+#include "sim/mart.h"
+#include "sim/medicine.h"
+#include "sim/new_game.h"
+#include "sim/options.h"
+#include "sim/trade.h"
+#include "apps/play_parts.h"
+
+namespace pt::apps {
+
+using rom::Error;
+using rom::Result;
+using namespace parts;
+
+namespace {
+
+void put32(std::vector<std::uint8_t> &out, std::uint32_t v) {
+	for (int i = 0; i < 4; ++i) {
+		out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+	}
+}
+
+std::uint32_t get32(std::span<const std::uint8_t> b, std::size_t at) {
+	return static_cast<std::uint32_t>(b[at]) | static_cast<std::uint32_t>(b[at + 1]) << 8 |
+		   static_cast<std::uint32_t>(b[at + 2]) << 16 | static_cast<std::uint32_t>(b[at + 3]) << 24;
+}
+
+// shown, bank, index, page, pages, letters, wait, first, sped (0xFF none), held; then the wild state's length and bytes
+constexpr std::size_t kBoxBytes = 15;
+
+// SavedPhrase at the state's end: four u16s, then two u32s; then 299's signature's mark (0 for none) and its bytes,
+// zeros for none; then the egg cycle's steps.
+constexpr std::size_t kPhraseOnlyBytes = 16, kPhraseBytes = kPhraseOnlyBytes + 1 + formats::signatureBytes + 1;
+
+}  // namespace
+
+std::vector<std::uint8_t> Game::save() const {
+	// The field's bytes after their length, the scripts' after theirs, then the message box.
+	const std::vector<std::uint8_t> field = sim::save(state_), scripts = script::save(scripts_);
+	std::vector<std::uint8_t> out;
+	put32(out, static_cast<std::uint32_t>(field.size()));
+	out.insert(out.end(), field.begin(), field.end());
+	put32(out, static_cast<std::uint32_t>(scripts.size()));
+	out.insert(out.end(), scripts.begin(), scripts.end());
+	const script::Message m = box_.shown.value_or(script::Message{});
+	out.push_back(box_.shown ? 1 : 0);
+	for (const std::uint16_t v : {m.bank, m.index, box_.page, box_.pages, box_.letters}) {
+		out.push_back(static_cast<std::uint8_t>(v));
+		out.push_back(static_cast<std::uint8_t>(v >> 8));
+	}
+	out.push_back(box_.wait);
+	out.push_back(box_.first ? 1 : 0);
+	out.push_back(box_.sped.value_or(0xFF));
+	out.push_back(box_.held ? 1 : 0);
+	const std::vector<std::uint8_t> wild = sim::wild::save(wild_), held = sim::mart::saveHoldings(goodsHeld_);
+	put32(out, static_cast<std::uint32_t>(wild.size()));
+	out.insert(out.end(), wild.begin(), wild.end());
+	put32(out, static_cast<std::uint32_t>(held.size()));
+	out.insert(out.end(), held.begin(), held.end());
+	for (const std::uint16_t w : phrase_.phrase) {
+		out.push_back(static_cast<std::uint8_t>(w));
+		out.push_back(static_cast<std::uint8_t>(w >> 8));
+	}
+	put32(out, phrase_.greetings);
+	put32(out, phrase_.trendy);
+	out.push_back(signature_ ? 1 : 0);
+	const Signature none{};
+	const Signature &signature = signature_ ? *signature_ : none;
+	out.insert(out.end(), signature.begin(), signature.end());
+	out.push_back(eggSteps_);
+	return out;
+}
+
+rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
+	const auto fail = [](const std::string &why) { return std::unexpected(Error{"a game's state: " + why}); };
+	if (bytes.size() < 4) {
+		return fail("cut off before its field's length");
+	}
+	const std::uint32_t fieldLength = get32(bytes, 0);
+	if (fieldLength > bytes.size() - 4 || bytes.size() - 4 - fieldLength < 4) {
+		return fail("its field's length passes the end");
+	}
+	const std::size_t scriptsAt = 8 + std::size_t{fieldLength};
+	const std::uint32_t scriptsLength = get32(bytes, scriptsAt - 4);
+	if (scriptsLength > bytes.size() - scriptsAt || bytes.size() - scriptsAt - scriptsLength < kBoxBytes + 4) {
+		return fail("its scripts' length does not leave the message box");
+	}
+	const std::size_t wildAt = scriptsAt + scriptsLength + kBoxBytes + 4;
+	const std::uint32_t wildLength = get32(bytes, wildAt - 4);
+	if (wildLength > bytes.size() - wildAt || bytes.size() - wildAt - wildLength < 4) {
+		return fail("its wild state's length does not leave the goods held");
+	}
+	const std::size_t heldAt = wildAt + wildLength + 4;
+	if (bytes.size() - heldAt < kPhraseBytes || get32(bytes, heldAt - 4) != bytes.size() - heldAt - kPhraseBytes) {
+		return fail("its goods held's length does not reach the phrase at the end");
+	}
+	const std::size_t phraseAt = bytes.size() - kPhraseBytes;
+	SavedPhrase phrase;
+	for (std::size_t i = 0; i < phrase.phrase.size(); ++i) {
+		phrase.phrase[i] = static_cast<std::uint16_t>(bytes[phraseAt + 2 * i] | bytes[phraseAt + 2 * i + 1] << 8);
+	}
+	phrase.greetings = get32(bytes, phraseAt + 2 * phrase.phrase.size());
+	phrase.trendy = get32(bytes, phraseAt + 2 * phrase.phrase.size() + 4);
+	const std::size_t signatureAt = phraseAt + kPhraseOnlyBytes;
+	if (bytes[signatureAt] > 1) {
+		return fail("the signature's mark is neither 0 nor 1");
+	}
+	std::optional<Signature> signature;
+	if (bytes[signatureAt] == 1) {
+		signature.emplace();
+		std::ranges::copy(bytes.subspan(signatureAt + 1, formats::signatureBytes), signature->begin());
+	}
+	const std::uint8_t eggSteps = bytes[signatureAt + 1 + formats::signatureBytes];
+	if (eggSteps >= sim::eggs::kCycleSteps) {
+		return fail("the egg cycle's steps are past its length");
+	}
+	auto wild = sim::wild::load(bytes.subspan(wildAt, wildLength));
+	if (!wild) {
+		return fail(wild.error().message);
+	}
+	auto held = sim::mart::loadHoldings(bytes.subspan(heldAt, phraseAt - heldAt));
+	if (!held) {
+		return fail(held.error().message);
+	}
+	auto field = sim::load(bytes.subspan(4, fieldLength));
+	if (!field) {
+		return fail(field.error().message);
+	}
+	auto scripts = script::load(bytes.subspan(scriptsAt, scriptsLength));
+	if (!scripts) {
+		return fail(scripts.error().message);
+	}
+	const auto b = bytes.subspan(scriptsAt + scriptsLength);
+	const auto u16 = [&](std::size_t at) { return static_cast<std::uint16_t>(b[at] | b[at + 1] << 8); };
+	MessageBox box;
+	if (b[0] > 1) {
+		return fail("the message box's mark is neither 0 nor 1");
+	}
+	if (b[0] == 1) {
+		box.shown = script::Message{u16(1), u16(3)};
+	}
+	box.page = u16(5);
+	box.pages = u16(7);
+	box.letters = u16(9);
+	box.wait = b[11];
+	box.first = b[12] != 0;
+	if (b[13] != 0xFF) {
+		box.sped = b[13];
+	}
+	box.held = b[14] != 0;
+	if (b[12] > 1 || b[14] > 1 || (box.sped && *box.sped > kSpedAfter)) {
+		return fail("the message box's printing marks are out of range");
+	}
+	if (box.shown) {
+		auto buffers = buffersOf(*scripts);
+		if (!buffers) {
+			return fail(buffers.error().message);
+		}
+		box.buffers = std::move(*buffers);
+	}
+	if (box.pages == 0 || box.page >= box.pages || box.shown != scripts->message) {
+		return fail("the message box's page is outside its message, or another message than the scripts'");
+	}
+	auto breaks = breaksOf(box);
+	if (!breaks) {
+		return fail(breaks.error().message);
+	}
+	box.breaks = std::move(*breaks);
+	if (box.letters > box.breaks.size()) {
+		return fail("the message box has printed more letters than its page holds");
+	}
+	if (wild->party.size() > 6) {
+		return fail("its party has more than six");
+	}
+	goodsHeld_ = std::move(*held);
+	phrase_ = phrase;
+	signature_ = signature;
+	eggSteps_ = eggSteps;
+	state_ = std::move(*field);
+	scripts_ = std::move(*scripts);
+	box_ = box;
+	box_.frame = frameOf(scripts_.options);
+	wild_ = std::move(*wild);
+	return {};
+}
+
+}  // namespace pt::apps

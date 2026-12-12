@@ -1,0 +1,501 @@
+// The message box: its art and picture, printing and turning pages, and the buffers its letters read.
+
+#include "apps/play.h"
+
+#include <algorithm>
+#include <bit>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <format>
+#include <map>
+#include <memory>
+#include <numbers>
+#include <numeric>
+#include <set>
+
+#include "apps/pt_zone_draw.h"
+#include "assets/zone_people.h"
+#include "formats/gamescript.h"
+#include "formats/sound.h"
+#include "formats/species.h"
+#include "rom/bytes.h"
+#include "script/looks.h"
+#include "script/score.h"
+#include "script/shop.h"
+#include "sim/eggs.h"
+#include "sim/mart.h"
+#include "sim/medicine.h"
+#include "sim/new_game.h"
+#include "sim/options.h"
+#include "sim/trade.h"
+#include "apps/play_parts.h"
+
+namespace pt::apps {
+
+using rom::Error;
+using rom::Result;
+using namespace parts;
+
+void printFrame(MessageBox &box, std::uint8_t each, bool held) {
+	bool forced = false;
+	if (box.sped) {
+		if (*box.sped > 0) {
+			forced = --*box.sped == 0;
+		} else if (box.held) {
+			forced = true;
+		} else {
+			box.sped.reset();
+		}
+	}
+	box.wait = static_cast<std::uint8_t>(box.wait > 0 ? box.wait - 1 : 0);
+	if (box.wait == 0 || forced) {
+		do {
+			const bool lineBreak = box.breaks[box.letters];
+			++box.letters;
+			box.wait = static_cast<std::uint8_t>(std::exchange(box.first, false) || lineBreak ? each - 1 : each);
+		} while (box.wait == 0 && !box.printed());
+	}
+	box.held = held;
+}
+
+namespace {
+
+bool pageEnd(const formats::Token &t) {
+	return t.kind == formats::Token::Kind::Layout && (t.code == formats::text::pageWait || t.code == formats::text::scrollWait);
+}
+
+}  // namespace
+
+std::optional<render::Matrix> inverse(const render::Matrix &m) {
+	std::array<std::array<double, 8>, 4> a{};
+	for (std::size_t r = 0; r < 4; ++r) {
+		for (std::size_t c = 0; c < 4; ++c) {
+			a[r][c] = m[c * 4 + r];
+		}
+		a[r][4 + r] = 1;
+	}
+	for (std::size_t c = 0; c < 4; ++c) {
+		std::size_t pivot = c;
+		for (std::size_t r = c + 1; r < 4; ++r) {
+			if (std::fabs(a[r][c]) > std::fabs(a[pivot][c])) {
+				pivot = r;
+			}
+		}
+		if (std::fabs(a[pivot][c]) < 1e-12) {
+			return std::nullopt;
+		}
+		std::swap(a[c], a[pivot]);
+		const double d = a[c][c];
+		for (double &v : a[c]) {
+			v /= d;
+		}
+		for (std::size_t r = 0; r < 4; ++r) {
+			if (r != c) {
+				const double f = a[r][c];
+				for (std::size_t k = 0; k < 8; ++k) {
+					a[r][k] -= f * a[c][k];
+				}
+			}
+		}
+	}
+	render::Matrix out{};
+	for (std::size_t r = 0; r < 4; ++r) {
+		for (std::size_t c = 0; c < 4; ++c) {
+			out[c * 4 + r] = static_cast<float>(a[r][4 + c]);
+		}
+	}
+	return out;
+}
+
+rom::Result<MessageArt> readMessageArt(const fs::Tree &tree, std::uint8_t style) {
+	if (style >= kFrameStyles) {
+		return std::unexpected(Error{"frame style " + std::to_string(style) + " is past the " + std::to_string(kFrameStyles)});
+	}
+	const auto memberOf = [&](const char *archive, std::size_t n) -> Result<rom::Bytes> {
+		auto a = tree.archive(archive);
+		if (!a) {
+			return std::unexpected(Error{std::string(archive) + ": " + a.error().message});
+		}
+		auto m = a->member(n);
+		if (!m) {
+			return std::unexpected(Error{std::string(archive) + " member " + std::to_string(n) + ": " + m.error().message});
+		}
+		return *m;
+	};
+	const auto colorsOf = [&](const char *archive, std::size_t n) -> Result<std::array<std::uint16_t, 16>> {
+		auto bytes = memberOf(archive, n);
+		auto palettes = bytes ? formats::g2d::readPalettes(*bytes) : std::unexpected(bytes.error());
+		if (!palettes) {
+			return std::unexpected(Error{std::string(archive) + " member " + std::to_string(n) + ": " + palettes.error().message});
+		}
+		if (palettes->colors.size() < 16) {
+			return std::unexpected(Error{std::string(archive) + " member " + std::to_string(n) + ": fewer than 16 colours"});
+		}
+		std::array<std::uint16_t, 16> out{};
+		std::copy_n(palettes->colors.begin(), 16, out.begin());
+		return out;
+	};
+	MessageArt art;
+	auto tiles = memberOf("graphic/pl_winframe.narc", style + 2u);
+	auto frame = tiles ? formats::g2d::readTiles(*tiles) : std::unexpected(tiles.error());
+	if (!frame) {
+		return std::unexpected(Error{"the message frame's tiles: " + frame.error().message});
+	}
+	if (frame->count() < 18) {
+		return std::unexpected(Error{"the message frame's tiles: " + std::to_string(frame->count()) + ", not 18"});
+	}
+	art.frame = std::move(*frame);
+	auto frameColors = colorsOf("graphic/pl_winframe.narc", style + 25u);
+	auto windowColors = colorsOf("graphic/pl_font.narc", 7);
+	if (!frameColors || !windowColors) {
+		return std::unexpected(!frameColors ? frameColors.error() : windowColors.error());
+	}
+	art.frameColors = *frameColors;
+	art.windowColors = *windowColors;
+	return art;
+}
+
+namespace {
+
+std::array<std::uint8_t, 4> rgbaOf(std::uint16_t c) {
+	const auto five = [&](int shift) { return static_cast<std::uint8_t>((c >> shift & 31) << 3 | (c >> shift & 31) >> 2); };
+	return {five(0), five(5), five(10), 255};
+}
+
+// Which frame tile a cell of the box shows (from the first, play.md), the window's own cells, or a clear cell.
+enum class Cell : std::uint8_t { Frame, Window, Clear };
+
+std::pair<Cell, std::size_t> frameTile(std::uint32_t column, std::uint32_t row, MessageWindow w) {
+	constexpr std::uint32_t height = 4;
+	const std::uint32_t window = w.column, width = w.width;
+	const std::size_t band = row == 0 ? 0 : row > height ? 12 : 6;  // top, middle or bottom
+	if (column + 2 < window || column >= window + width + 3) {
+		return {Cell::Clear, 0};
+	}
+	if (column < window) {
+		return {Cell::Frame, band + column + 2 - window};
+	}
+	if (column >= window + width) {
+		return {Cell::Frame, band + 3 + (column - window - width)};
+	}
+	if (band != 6) {
+		return {Cell::Frame, band + 2};
+	}
+	return {Cell::Window, 0};
+}
+
+}  // namespace
+
+render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font,
+							   const MessageArt &art, const MessageBuffers &buffers, MessageWindow window, std::size_t letters) {
+	const auto [width, height] = kMessageBox;
+	render::Picture out{kMessageBox, std::vector<std::uint8_t>(std::size_t{width} * height * 4)};
+	const auto put = [&](std::int64_t x, std::int64_t y, const std::array<std::uint8_t, 4> &c) {
+		if (x >= 0 && y >= 0 && x < width && y < height) {
+			std::ranges::copy(c, out.rgba.begin() + static_cast<std::ptrdiff_t>((static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x)) * 4));
+		}
+	};
+	const auto paper = rgbaOf(art.windowColors[15]);
+	auto ink = rgbaOf(art.windowColors[1]), shadow = rgbaOf(art.windowColors[2]);
+	for (std::uint32_t row = 0; row < height / 8; ++row) {
+		for (std::uint32_t column = 0; column < width / 8; ++column) {
+			const auto [cell, tile] = frameTile(column, row, window);
+			if (cell == Cell::Clear) {
+				continue;
+			}
+			for (unsigned y = 0; y < 8; ++y) {
+				for (unsigned x = 0; x < 8; ++x) {
+					const std::uint8_t v = cell == Cell::Frame ? art.frame.pixel(tile, x, y) : 0;
+					put(column * 8 + x, row * 8 + y, cell == Cell::Window ? paper : v == 0 ? std::array<std::uint8_t, 4>{} : rgbaOf(art.frameColors[v]));
+				}
+			}
+		}
+	}
+	std::uint16_t at = 0;
+	const std::int64_t left = std::int64_t{window.column} * 8, top = 8;  // the window's top left in the box
+	std::int64_t x = left, line = 0;
+	std::size_t drawn = 0;
+	const auto draw = [&](std::uint16_t code) {
+		if (drawn++ >= letters || code < 1 || code > font.glyphs.size() || line >= 2) {
+			return;
+		}
+		const std::size_t g = code - 1u;
+		for (int gy = 0; gy < formats::Font::cell; ++gy) {
+			for (int gx = 0; gx < formats::Font::cell; ++gx) {
+				const std::uint8_t v = font.glyphs[g][static_cast<std::size_t>(gy * formats::Font::cell + gx)];
+				if (v == 1 || v == 2) {
+					put(x + gx, top + line * formats::Font::cell + gy, v == 1 ? ink : shadow);
+				}
+			}
+		}
+		x += g < font.widths.size() ? font.widths[g] : formats::Font::cell;
+	};
+	bool waited = false;
+	for (const formats::Token &t : message.tokens) {
+		if (pageEnd(t)) {
+			waited = true;
+			continue;
+		}
+		if (waited) {
+			waited = false;
+			++at;
+			x = left;
+			line = 0;
+		}
+		if (at != page) {
+			continue;
+		}
+		if (t.kind == formats::Token::Kind::Layout && t.code == formats::text::newline) {
+			x = left;
+			++line;
+			++drawn;
+		} else if (t.kind == formats::Token::Kind::Character) {
+			draw(t.code);
+		} else if (t.kind == formats::Token::Kind::Command && t.code == 0xFF00 && !t.params.empty()) {
+			const std::uint16_t p = t.params[0] == 255 ? 0 : t.params[0];
+			ink = rgbaOf(art.windowColors[(2u * p + 1) % 16]);
+			shadow = rgbaOf(art.windowColors[(2u * p + 2) % 16]);
+		} else if (t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 && !t.params.empty() &&
+				   t.params[0] < buffers.size()) {
+			for (const std::uint16_t code : buffers[t.params[0]]) {
+				if (code == 0xFFFF) {
+					break;
+				}
+				draw(code);
+			}
+		}
+	}
+	return out;
+}
+
+void Game::setOptions(std::uint16_t word) {
+	scripts_.options = word;
+	box_.frame = frameOf(word);
+}
+
+rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &scene) {
+	if (!box.shown) {
+		return {};
+	}
+	const auto drawnAs = [](const MessageBox &b) { return std::tuple{b.shown, b.page, b.letters, b.frame, b.buffers}; };
+	if (drawnAs(box) != drawnAs(boxDrawn_) || !boxTexture_) {
+		const script::Message &m = *box.shown;
+		auto bytes = banks_->member(m.bank);
+		auto bank = bytes ? formats::readBank(*bytes, font_.glyphs.size()) : std::unexpected(Error{bytes.error().message});
+		if (!bank || m.index >= bank->size()) {
+			return std::unexpected(Error{"message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank) +
+										 ": " + (bank ? "past the bank" : bank.error().message)});
+		}
+		auto texture = renderer_.makeTexture(messagePicture((*bank)[m.index], box.page, font_,
+															arts_[std::min<std::size_t>(box.frame, kFrameStyles - 1)], box.buffers,
+															{}, box.letters),
+											 {render::Filter::Nearest, true});
+		if (!texture) {
+			return std::unexpected(Error{texture.error().message});
+		}
+		if (boxTexture_) {
+			boxLeaving_.push_back(std::move(boxTexture_));
+		}
+		boxTexture_ = std::make_shared<const render::Texture>(std::move(*texture));
+		boxDrawn_ = box;
+	}
+	return drawQuad(scene, static_cast<float>(kMessageBoxAt[0]), static_cast<float>(kMessageBoxAt[1]),
+					static_cast<float>(kMessageBox.width), static_cast<float>(kMessageBox.height), boxTexture_.get());
+}
+
+rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0, float width, float height,
+										const render::Texture *texture) {
+	const auto undo = inverse(scene.main.transform);
+	if (!undo) {
+		return std::unexpected(Error{"a picture over the field: the field's view has no inverse"});
+	}
+	// From the DS screen's pixels to clip space (y down, nearest depth), then back through the view.
+	const auto place = [&](float px, float py) {
+		const std::array<float, 4> clip{px / 128 - 1, py / 96 - 1, 0.001f, 1};
+		std::array<float, 4> p{};
+		for (std::size_t r = 0; r < 4; ++r) {
+			for (std::size_t c = 0; c < 4; ++c) {
+				p[r] += (*undo)[c * 4 + r] * clip[c];
+			}
+		}
+		return std::array<float, 3>{p[0] / p[3], p[1] / p[3], p[2] / p[3]};
+	};
+	const float x1 = x0 + width, y1 = y0 + height;
+	const auto base = static_cast<std::uint32_t>(vertices_.size());
+	const auto first = static_cast<std::uint32_t>(indices_.size());
+	vertices_.push_back({place(x0, y0), {255, 255, 255, 255}, {0, 0}});
+	vertices_.push_back({place(x1, y0), {255, 255, 255, 255}, {1, 0}});
+	vertices_.push_back({place(x1, y1), {255, 255, 255, 255}, {1, 1}});
+	vertices_.push_back({place(x0, y1), {255, 255, 255, 255}, {0, 1}});
+	for (const std::uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) {
+		indices_.push_back(base + i);
+	}
+	batches_.push_back({first, 6, {texture, render::Blend::Mix}});  // clear pixels show the field
+	scene.vertices = vertices_;
+	scene.indices = indices_;
+	scene.main.batches = batches_;
+	return {};
+}
+
+std::size_t lettersOf(const formats::Message &message, std::uint16_t page, const MessageBuffers &buffers) {
+	return lineBreaksOf(message, page, buffers).size();
+}
+
+std::vector<bool> lineBreaksOf(const formats::Message &message, std::uint16_t page, const MessageBuffers &buffers) {
+	std::vector<bool> letters;
+	std::uint16_t at = 0;
+	bool waited = false;
+	for (const formats::Token &t : message.tokens) {
+		if (pageEnd(t)) {
+			waited = true;
+			continue;
+		}
+		if (std::exchange(waited, false)) {
+			++at;
+		}
+		if (at != page) {
+			continue;
+		}
+		if (t.kind == formats::Token::Kind::Layout && t.code == formats::text::newline) {
+			letters.push_back(true);
+		} else if (t.kind == formats::Token::Kind::Character) {
+			letters.push_back(false);
+		} else if (t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 && !t.params.empty() &&
+				   t.params[0] < buffers.size()) {
+			const auto &buffer = buffers[t.params[0]];
+			letters.insert(letters.end(), static_cast<std::size_t>(std::ranges::find(buffer, 0xFFFF) - buffer.begin()), false);
+		}
+	}
+	return letters;
+}
+
+std::uint16_t pagesOf(const formats::Message &message) {
+	std::uint16_t pages = 1;
+	bool wait = false;
+	for (const formats::Token &t : message.tokens) {
+		if (pageEnd(t)) {
+			wait = true;
+		} else if (wait) {
+			++pages;
+			wait = false;
+		}
+	}
+	return pages;
+}
+
+rom::Result<MessageBox> Game::boxFor(const script::ScriptState &scripts, const MessageBox &box) const {
+	if (scripts.message == box.shown) {
+		return box;
+	}
+	if (!scripts.message) {
+		return MessageBox{};
+	}
+	const script::Message &m = *scripts.message;
+	const std::string which = "message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank);
+	auto bytes = banks_(m.bank);
+	if (!bytes) {
+		return std::unexpected(Error{which + ": " + bytes.error().message});
+	}
+	auto bank = formats::readBank(*bytes, glyphs_);
+	if (!bank) {
+		return std::unexpected(Error{which + ": " + bank.error().message});
+	}
+	if (m.index >= bank->size()) {
+		return std::unexpected(Error{which + ": the bank has " + std::to_string(bank->size())});
+	}
+	auto buffers = buffersOf(scripts);
+	if (!buffers) {
+		return std::unexpected(Error{which + ": " + buffers.error().message});
+	}
+	MessageBox out;
+	out.shown = m;
+	out.pages = pagesOf((*bank)[m.index]);
+	out.buffers = std::move(*buffers);
+	// 43 draws the whole text at once, so the box shows its last page printed (script-commands/000-099.md, Command 43).
+	out.page = m.atOnce ? static_cast<std::uint16_t>(out.pages - 1) : std::uint16_t{0};
+	out.breaks = lineBreaksOf((*bank)[m.index], out.page, out.buffers);
+	if (m.atOnce) {
+		out.letters = static_cast<std::uint16_t>(out.breaks.size());
+	}
+	out.held = box.held;
+	return out;
+}
+
+rom::Result<std::vector<bool>> Game::breaksOf(const MessageBox &box) const {
+	if (!box.shown) {
+		return std::vector<bool>{};
+	}
+	const script::Message &m = *box.shown;
+	auto bytes = banks_(m.bank);
+	auto bank = bytes ? formats::readBank(*bytes, glyphs_) : std::unexpected(Error{bytes.error().message});
+	if (!bank || m.index >= bank->size()) {
+		return std::unexpected(Error{"message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank) + ": " +
+									 (bank ? "past the bank" : bank.error().message)});
+	}
+	return lineBreaksOf((*bank)[m.index], box.page, box.buffers);
+}
+
+rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) const {
+	constexpr std::uint16_t kDigitZero = 0x121;  // the font's '0' (text.md, Characters)
+	MessageBuffers out;
+	for (std::size_t n = 0; n < scripts.buffers.size(); ++n) {
+		const script::Text kind = scripts.buffers[n];
+		if (kind == script::Text::PaddedNumber) {
+			out[n] = paddedDigits(scripts.bufferNumbers[n]);
+			continue;
+		}
+		if (kind == script::Text::Number) {
+			std::uint32_t value = scripts.bufferValues[n];
+			do {
+				out[n].insert(out[n].begin(), static_cast<std::uint16_t>(kDigitZero + value % 10));
+				value /= 10;
+			} while (value != 0);
+			continue;
+		}
+		if (const auto banked = script::textBank(kind)) {
+			// The entry's letters and signs; its colour commands are not drawn (O35).
+			const std::uint16_t number = *banked;
+			auto bytes = banks_(number);
+			auto bank = bytes ? formats::readBank(*bytes, glyphs_) : std::unexpected(Error{bytes.error().message});
+			if (!bank) {
+				return std::unexpected(Error{std::format("message buffer {}: {}", n, bank.error().message)});
+			}
+			std::uint16_t item = scripts.bufferValues[n];
+			if (kind == script::Text::MachineMove) {
+				// Not a TM or HM: move 0 (script-commands/200-299.md, Command 211).
+				const std::size_t k = item - std::size_t{formats::item::firstMachine};
+				item = item >= formats::item::firstMachine && k < wildWorld_->machineMoves.size()
+						   ? wildWorld_->machineMoves[k]
+						   : 0;
+			}
+			if (item >= bank->size()) {
+				return std::unexpected(Error{std::format("message buffer {}: no entry {} in bank {}", n, item, number)});
+			}
+			for (const formats::Token &t : (*bank)[item].tokens) {
+				if (t.kind == formats::Token::Kind::Character) {
+					out[n].push_back(t.code);
+				}
+			}
+			continue;
+		}
+		const std::uint16_t slot = scripts.bufferValues[n];
+		if (kind == script::Text::MemberName && slot >= wild_.party.size()) {
+			return std::unexpected(Error{std::format("message buffer {}: no party member {}", n, slot)});
+		}
+		const std::span<const std::uint16_t> name =
+			kind == script::Text::PlayerName   ? std::span<const std::uint16_t>(playerName_)
+			: kind == script::Text::RivalName  ? std::span<const std::uint16_t>(rivalName_)
+			: kind == script::Text::MemberName ? std::span<const std::uint16_t>(wild_.party[slot].nickname)
+											   : std::span<const std::uint16_t>();
+		for (const std::uint16_t code : name) {
+			if (code == 0xFFFF) {
+				break;
+			}
+			out[n].push_back(code);
+		}
+	}
+	return out;
+}
+
+}  // namespace pt::apps

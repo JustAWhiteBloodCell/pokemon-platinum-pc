@@ -1,0 +1,527 @@
+// PlayDrawing: the zone's scene loaded, prepared and swapped, people's frames, and the camera.
+
+#include "apps/play.h"
+
+#include <algorithm>
+#include <bit>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <format>
+#include <map>
+#include <memory>
+#include <numbers>
+#include <numeric>
+#include <set>
+
+#include "apps/pt_zone_draw.h"
+#include "assets/zone_people.h"
+#include "formats/gamescript.h"
+#include "formats/sound.h"
+#include "formats/species.h"
+#include "rom/bytes.h"
+#include "script/looks.h"
+#include "script/score.h"
+#include "script/shop.h"
+#include "sim/eggs.h"
+#include "sim/mart.h"
+#include "sim/medicine.h"
+#include "sim/new_game.h"
+#include "sim/options.h"
+#include "sim/trade.h"
+#include "apps/play_parts.h"
+
+namespace pt::apps {
+
+using rom::Error;
+using rom::Result;
+using namespace parts;
+
+namespace {
+
+std::array<float, 3> tileMiddle(std::int32_t x, std::int32_t z, float y = 0) {
+	return {static_cast<float>(x) * 16 + 8, y, static_cast<float>(z) * 16 + 8};
+}
+
+// A made texture nothing draws or keeps: only the map of made ones holds it.
+constexpr auto unused = [](const auto &entry) { return entry.second.use_count() == 1; };
+
+}  // namespace
+
+std::array<float, 3> focusOf(const sim::FieldState &state) {
+	return units(sim::position(state));
+}
+
+std::array<float, 3> focusOf(const sim::Person &person) {
+	return units(sim::position(person));
+}
+
+std::size_t characterFrame(const sim::Person &person, std::size_t frames) {
+	sim::FieldState as;
+	as.facing = person.facing;
+	as.motion = person.motion;
+	as.frame = person.frame;
+	as.length = person.length;
+	as.cycle = person.cycle;
+	return characterFrame(as, frames);
+}
+
+namespace {
+
+// FNV-1a over an image's size, wrapping and texels: two images with the same key are the same texture.
+std::uint64_t keyOf(const assets::ZoneImage &image) {
+	std::uint64_t key = 14695981039346656037ull;
+	const auto mix = [&](std::uint64_t v) { key = (key ^ v) * 1099511628211ull; };
+	mix(image.image.width);
+	mix(image.image.height);
+	mix(image.clampS && image.clampT ? 1 : 0);
+	for (const std::uint8_t b : image.image.rgba) {
+		mix(b);
+	}
+	return key;
+}
+
+}  // namespace
+
+rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &renderer, const rom::Image &image,
+															  const fs::Tree &tree, cache::Store *store,
+															  const PlayOptions &options) {
+	auto out = std::make_unique<PlayDrawing>(Made{}, renderer, image, tree, store);
+	auto grids = sim::romFieldSource(image);
+	if (!grids) {
+		return std::unexpected(grids.error());
+	}
+	out->grids_ = std::move(*grids);
+	auto tileSource = sim::romFieldSource(image);
+	if (!tileSource) {
+		return std::unexpected(tileSource.error());
+	}
+	out->tiles_ = std::make_unique<sim::FieldWorld>(std::move(*tileSource));
+	auto looks = assets::readLooks(image, tree);
+	if (!looks) {
+		return std::unexpected(looks.error());
+	}
+	out->looks_ = std::move(*looks);
+	auto boards = assets::readBoards(image, tree);
+	if (!boards) {
+		return std::unexpected(boards.error());
+	}
+	out->boards_ = std::move(*boards);
+	auto models = assets::characterModels(tree);
+	if (!models) {
+		return std::unexpected(models.error());
+	}
+	out->models_ = std::move(*models);
+	out->playerLook_ = options.look;
+	auto doors = doorModels(image);
+	if (!doors) {
+		return std::unexpected(doors.error());
+	}
+	out->doorModels_ = std::move(*doors);
+	auto fonts = tree.archive("graphic/pl_font.narc");
+	auto banks = tree.archive("msgdata/pl_msg.narc");
+	if (!fonts || !banks) {
+		return std::unexpected(Error{"the message box: " + (fonts ? banks.error() : fonts.error()).message});
+	}
+	auto fontFile = fonts->member(0);
+	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
+	if (!font) {
+		return std::unexpected(Error{"the font: " + font.error().message});
+	}
+	out->font_ = std::move(*font);
+	for (std::uint8_t f = 0; f < kFrameStyles; ++f) {
+		auto art = readMessageArt(tree, f);
+		if (!art) {
+			return std::unexpected(art.error());
+		}
+		out->arts_[f] = std::move(*art);
+	}
+	out->banks_ = std::move(*banks);
+	const auto member = out->looks_.find(options.look);
+	if (member == out->looks_.end()) {
+		return std::unexpected(Error{"no look " + std::to_string(options.look) + " in the look table"});
+	}
+	auto player = assets::loadLook(tree, store, member->second, out->models_);
+	if (!player) {
+		return std::unexpected(Error{"the player's character: " + player.error().message});
+	}
+	auto frames = out->framesOf(*player);
+	if (!frames) {
+		return std::unexpected(frames.error());
+	}
+	if (frames->empty()) {
+		return std::unexpected(Error{"the player's character is not one textured quad a frame"});
+	}
+	out->characters_[options.look] = std::move(*frames);
+	constexpr std::uint16_t boy = 0, boySaving = 198;
+	if (options.look == boy) {
+		const auto saving = out->looks_.find(boySaving);
+		auto look = saving != out->looks_.end() ? assets::loadLook(tree, store, saving->second, out->models_)
+												 : std::unexpected(Error{"no look 198 in the look table"});
+		auto savingFrames = look ? out->framesOf(*look) : std::unexpected(look.error());
+		if (!savingFrames || savingFrames->empty()) {
+			return std::unexpected(Error{"the saving look: " + (savingFrames ? std::string("no frames") : savingFrames.error().message)});
+		}
+		out->characters_[boySaving] = std::move(*savingFrames);
+		out->savingLook_ = boySaving;
+	}
+	if (const auto seatedLook = surfLookOf(options.look)) {
+		const auto seated = out->looks_.find(*seatedLook);
+		auto surfing = seated != out->looks_.end() ? assets::loadLook(tree, store, seated->second, out->models_)
+												   : std::unexpected(Error{"no look " + std::to_string(*seatedLook) + " in the look table"});
+		auto surfingFrames = surfing ? out->framesOf(*surfing) : std::unexpected(surfing.error());
+		if (!surfingFrames || surfingFrames->empty()) {
+			return std::unexpected(Error{"the surfing look: " + (surfingFrames ? std::string("no frames") : surfingFrames.error().message)});
+		}
+		out->characters_[*seatedLook] = std::move(*surfingFrames);
+		out->surfLook_ = seatedLook;
+	}
+	if (const auto bikeLook = bikeLookOf(options.look)) {
+		const auto riding = out->looks_.find(*bikeLook);
+		auto bike = riding != out->looks_.end() ? assets::loadLook(tree, store, riding->second, out->models_)
+												: std::unexpected(Error{"no look " + std::to_string(*bikeLook) + " in the look table"});
+		auto bikeFrames = bike ? out->framesOf(*bike) : std::unexpected(bike.error());
+		if (!bikeFrames || bikeFrames->empty()) {
+			return std::unexpected(Error{"the bike's look: " + (bikeFrames ? std::string("no frames") : bikeFrames.error().message)});
+		}
+		out->characters_[*bikeLook] = std::move(*bikeFrames);
+		out->bikeLook_ = bikeLook;
+	}
+	return out;
+}
+
+PlayDrawing::~PlayDrawing() {
+	if (worker_.valid()) {
+		worker_.wait();  // it reads the ROM, tree and store, which may go after this
+	}
+}
+
+rom::Result<std::vector<PlayDrawing::Frame>> PlayDrawing::framesOf(const assets::Character &character) {
+	std::vector<Frame> frames;
+	for (const assets::ZoneScene &scene : character.frames) {
+		auto frame = frameOf(scene);
+		if (!frame) {
+			return std::unexpected(frame.error());
+		}
+		frames.push_back(std::move(*frame));
+	}
+	return frames;
+}
+
+rom::Result<PlayDrawing::Frame> PlayDrawing::frameOf(const assets::ZoneScene &scene, bool board) {
+	Frame frame;
+	// A billboard is one textured quad; anything else is a model in its own right (a board, a rock).
+	frame.billboard = !board && scene.vertices.size() == 4 && scene.indices.size() == 6 && scene.batches.size() == 1 &&
+					  scene.batches[0].image.has_value();
+	for (const assets::ZoneVertex &v : scene.vertices) {
+		frame.vertices.push_back({v.position, v.color, v.uv});
+	}
+	frame.indices = scene.indices;
+	std::vector<std::shared_ptr<const render::Texture>> textures;
+	for (const assets::ZoneImage &picture : scene.images) {
+		auto texture = renderer_.makeTexture({{picture.image.width, picture.image.height}, picture.image.rgba},
+											 {render::Filter::Nearest, frame.billboard || (picture.clampS && picture.clampT)});
+		if (!texture) {
+			return std::unexpected(Error{texture.error().message});
+		}
+		textures.push_back(std::make_shared<const render::Texture>(std::move(*texture)));
+	}
+	for (const assets::ZoneBatch &b : scene.batches) {
+		frame.parts.push_back(
+			{b.first, b.count, b.image ? textures.at(*b.image) : nullptr, frame.billboard || b.blend, b.polygonId});
+	}
+	return frame;
+}
+
+rom::Result<std::vector<PlayDrawing::Frame>> PlayDrawing::framesOfGroups(const assets::ZoneScene &scene) {
+	auto whole = frameOf(scene, true);
+	if (!whole) {
+		return std::unexpected(whole.error());
+	}
+	std::vector<Frame> frames;
+	for (std::size_t i = 0; i < scene.batches.size(); ++i) {
+		const std::size_t group = scene.batches[i].group.value_or(0);
+		if (frames.size() <= group) {
+			frames.resize(group + 1);
+		}
+		Frame &frame = frames[group];
+		if (frame.vertices.empty()) {
+			frame.vertices = whole->vertices;
+			frame.billboard = false;
+		}
+		const Frame::Part &part = whole->parts[i];
+		const auto first = static_cast<std::uint32_t>(frame.indices.size());
+		frame.indices.insert(frame.indices.end(), whole->indices.begin() + part.first,
+							 whole->indices.begin() + part.first + part.count);
+		frame.parts.push_back({first, part.count, part.texture, part.blend, part.polygonId});
+	}
+	return frames;
+}
+
+rom::Result<const formats::Events *> PlayDrawing::eventsOf(std::uint16_t zone) {
+	if (const auto found = events_.find(zone); found != events_.end()) {
+		return &found->second;
+	}
+	auto events = assets::zoneEvents(image_, tree_, zone);
+	if (!events) {
+		return std::unexpected(events.error());
+	}
+	return &events_.emplace(zone, std::move(*events)).first->second;
+}
+
+rom::Result<std::vector<std::uint16_t>> PlayDrawing::newLooks(std::uint16_t zone) {
+	auto events = eventsOf(zone);
+	if (!events) {
+		return std::unexpected(events.error());
+	}
+	std::set<std::uint16_t> looks;
+	for (const formats::Person &p : (*events)->people) {
+		if (!characters_.contains(p.look)) {
+			looks.insert(p.look);
+		}
+	}
+	return std::vector<std::uint16_t>(looks.begin(), looks.end());
+}
+
+rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std::uint16_t grid, std::array<float, 3> around,
+														std::vector<std::uint16_t> looks) const {
+	Prepared out;
+	out.grid = grid;
+	out.around = around;
+	assets::ZoneOptions options;
+	options.around = std::array<float, 2>{around[0], around[2]};
+	options.radius = kRadius;
+	options.doors = doorModels_;
+	options.doors.push_back(kAnimatedPropModel);
+	options.doors.insert(options.doors.end(), kLiftModels.begin(), kLiftModels.end());
+	auto scene = assets::loadZone(image_, tree_, store_, zone, options);
+	if (!scene) {
+		return std::unexpected(Error{"zone " + std::to_string(zone) + ": " + scene.error().message});
+	}
+	out.scene = std::move(*scene);
+	for (const assets::ZoneImage &image : out.scene.images) {
+		out.keys.push_back(keyOf(image));
+	}
+	for (const std::uint16_t look : looks) {
+		const auto member = looks_.find(look);
+		const auto board = boards_.find(look);
+		if (member == looks_.end() && board == boards_.end()) {
+			out.scene.notes.push_back("look " + std::to_string(look) + ": not in the look table; not drawn");
+			out.characters.emplace(look, assets::Character{});
+			continue;
+		}
+		auto character = board != boards_.end()
+							 ? assets::loadCharacter(tree_, store_, assets::kBoardArchive, board->second.member, board->second.member)
+							 : assets::loadLook(tree_, store_, member->second, models_);
+		if (!character) {
+			out.scene.notes.push_back("look " + std::to_string(look) + ": " + character.error().message + "; not drawn");
+			out.characters.emplace(look, assets::Character{});
+			continue;
+		}
+		out.characters.emplace(look, std::move(*character));
+	}
+	return out;
+}
+
+void PlayDrawing::start(std::uint16_t zone, std::uint16_t grid, std::array<float, 3> around) {
+	auto looks = newLooks(zone);
+	std::vector<std::uint16_t> wanted = looks ? std::move(*looks) : std::vector<std::uint16_t>{};
+	working_ = std::pair{grid, around};
+	// The worker only reads the ROM, the tree and the store, which this thread leaves alone until it is collected.
+	worker_ = std::async(std::launch::async, [this, zone, grid, around, wanted = std::move(wanted)]() mutable {
+		return prepare(zone, grid, around, std::move(wanted));
+	});
+}
+
+rom::Result<std::optional<PlayDrawing::Prepared>> PlayDrawing::collect(bool wait) {
+	if (!worker_.valid()) {
+		return std::optional<Prepared>{};
+	}
+	if (!wait && worker_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+		return std::optional<Prepared>{};
+	}
+	auto made = worker_.get();
+	working_.reset();
+	if (!made) {
+		return std::unexpected(made.error());
+	}
+	return std::optional<Prepared>(std::move(*made));
+}
+
+rom::Result<bool> PlayDrawing::upload(Prepared &prepared, std::optional<std::chrono::steady_clock::time_point> until) {
+	const auto spent = [&] { return until && std::chrono::steady_clock::now() >= *until; };
+	while (prepared.textures.size() < prepared.keys.size()) {
+		if (spent()) {
+			return false;
+		}
+		const std::size_t i = prepared.textures.size();
+		const std::uint64_t key = prepared.keys[i];
+		if (const auto found = made_.find(key); found != made_.end()) {
+			prepared.textures.push_back(found->second);
+			continue;
+		}
+		const assets::ZoneImage &image = prepared.scene.images[i];
+		auto texture = renderer_.makeTexture({{image.image.width, image.image.height}, image.image.rgba},
+											 {render::Filter::Nearest, image.clampS && image.clampT});
+		if (!texture) {
+			return std::unexpected(Error{texture.error().message});
+		}
+		auto shared = std::make_shared<const render::Texture>(std::move(*texture));
+		made_.emplace(key, shared);
+		prepared.textures.push_back(std::move(shared));
+	}
+	// A frame at a time: a character may have 32, each a texture.
+	for (const auto &[look, character] : prepared.characters) {
+		std::vector<Frame> &frames = prepared.frames[look];
+		while (frames.size() < character.frames.size()) {
+			if (spent()) {
+				return false;
+			}
+			auto frame = frameOf(character.frames[frames.size()], boards_.contains(look));
+			if (!frame) {
+				return std::unexpected(frame.error());
+			}
+			frames.push_back(std::move(*frame));
+		}
+	}
+	while (prepared.doors.size() < prepared.scene.doors.size()) {
+		if (spent()) {
+			return false;
+		}
+		std::array<std::vector<Frame>, assets::kDoorAnimations> poses;
+		for (std::size_t k = 0; k < poses.size(); ++k) {
+			for (const assets::ZoneScene &pose : prepared.scene.doors[prepared.doors.size()].poses[k]) {
+				auto frame = frameOf(pose, true);
+				if (!frame) {
+					return std::unexpected(frame.error());
+				}
+				poses[k].push_back(std::move(*frame));
+			}
+		}
+		prepared.doors.push_back(std::move(poses));
+	}
+	return true;
+}
+
+rom::Result<void> PlayDrawing::swap(Prepared prepared) {
+	// Kept for a way back through a warp: the scenery and its textures, not the characters, which stay made.
+	std::erase_if(ready_, [&](const Prepared &p) { return p.grid == prepared.grid && p.around == prepared.around; });
+	ready_.push_back({prepared.grid, prepared.around, prepared.scene, prepared.keys, {}, prepared.textures, {}, prepared.doors});
+	if (ready_.size() > kReadyKept) {
+		ready_.erase(ready_.begin());
+	}
+	for (auto &[look, frames] : prepared.frames) {
+		characters_.try_emplace(look, std::move(frames));
+	}
+	assets::ZoneScene &scene = prepared.scene;
+	vertices_.clear();
+	for (const assets::ZoneVertex &v : scene.vertices) {
+		vertices_.push_back({v.position, v.color, v.uv});
+	}
+	indices_ = std::move(scene.indices);
+	batches_.clear();
+	reflections_.clear();
+	batchDoor_.clear();
+	batchCount_.clear();
+	for (const assets::ZoneBatch &b : scene.batches) {
+		const render::Texture *texture = b.image ? prepared.textures[*b.image].get() : nullptr;
+		batches_.push_back({b.first, b.count, {texture, b.blend ? render::Blend::Mix : render::Blend::None, b.polygonId}});
+		batchDoor_.push_back(b.group);
+		batchCount_.push_back(b.count);
+	}
+	sceneDoors_ = std::move(scene.doors);
+	doorFrames_ = std::move(prepared.doors);
+	zoneVertices_ = vertices_.size();
+	zoneIndices_ = indices_.size();
+	zoneBatches_ = batches_.size();
+	drawn_ = std::move(prepared.textures);
+	for (std::string &note : scene.notes) {
+		if (std::ranges::find(notes_, note) == notes_.end()) {
+			notes_.push_back(std::move(note));
+		}
+	}
+	grid_ = prepared.grid;
+	anchor_ = prepared.around;
+	++loads_;
+	// Textures nothing draws or keeps go once the device is done with them: two pictures on (pictureEnded()), or
+	// here, waiting, when too many are held. A wait here costs 10 ms through a virtual GPU (play.md).
+	if (static_cast<std::size_t>(std::ranges::count_if(made_, unused)) > kUnusedKept) {
+		if (auto waited = renderer_.wait(); !waited) {
+			return std::unexpected(Error{waited.error().message});
+		}
+		std::erase_if(made_, unused);
+		retiring_.clear();
+	}
+	return {};
+}
+
+void PlayDrawing::pictureEnded() {
+	boxGone_ = std::exchange(boxLeaving_, {});
+	// Let go before the picture before this one ended, so nothing drawn since uses them.
+	retiring_.clear();
+	for (auto entry = made_.begin(); entry != made_.end();) {
+		if (unused(*entry)) {
+			retiring_.push_back(std::move(entry->second));
+			entry = made_.erase(entry);
+		} else {
+			++entry;
+		}
+	}
+}
+
+rom::Result<std::optional<std::tuple<std::uint16_t, std::uint16_t, std::array<float, 3>>>> PlayDrawing::warpAhead(
+	const sim::FieldState &state) {
+	using Ahead = std::optional<std::tuple<std::uint16_t, std::uint16_t, std::array<float, 3>>>;
+	auto events = eventsOf(state.zone);
+	if (!events) {
+		return std::unexpected(events.error());
+	}
+	Ahead best;
+	std::int32_t nearest = kWarpNear + 1;
+	// The far zones' events are read first: eventsOf may add to the map the warps are read from.
+	const std::vector<formats::Warp> warps = (*events)->warps;
+	for (const formats::Warp &w : warps) {
+		const std::int32_t away = std::max(std::abs(w.x - state.x), std::abs(w.z - state.z));
+		if (w.zone == formats::Warp::elsewhere || away >= nearest) {
+			continue;
+		}
+		auto grid = grids_->gridOf(w.zone);
+		auto far = eventsOf(w.zone);
+		if (!grid || !far || w.arrival >= (*far)->warps.size()) {
+			continue;  // a warp that cannot be followed is the field's to refuse
+		}
+		const formats::Warp &arrival = (*far)->warps[w.arrival];
+		const auto place = tileMiddle(arrival.x, arrival.z);
+		const auto distance = [&](const std::array<float, 3> &p) { return std::max(std::fabs(place[0] - p[0]), std::fabs(place[2] - p[2])); };
+		const bool drawn = *grid == grid_ && distance(anchor_) <= kRadius / 4;
+		const bool made = std::ranges::any_of(ready_, [&](const Prepared &p) { return p.grid == *grid && distance(p.around) <= kRadius / 4; });
+		if (drawn || made) {
+			continue;
+		}
+		best = std::tuple{w.zone, *grid, place};
+		nearest = away;
+	}
+	return best;
+}
+
+rom::Result<render::Scene> PlayDrawing::at(const sim::FieldState &state, float aspect, const MessageBox &box,
+										   std::span<const Overlay> overlays) {
+	const auto began = std::chrono::steady_clock::now();
+	auto made = scene(state, aspect);
+	if (made) {
+		if (auto drawn = drawBox(box, *made); !drawn) {
+			return std::unexpected(drawn.error());
+		}
+		for (const Overlay &o : overlays) {
+			if (auto drawn = drawQuad(*made, o.at[0], o.at[1], o.size[0], o.size[1], o.texture); !drawn) {
+				return std::unexpected(drawn.error());
+			}
+		}
+	}
+	if (calls_++ > 0) {
+		longestCallMs_ = std::max(longestCallMs_, msSince(began));
+	}
+	return made;
+}
+
+}  // namespace pt::apps

@@ -1,0 +1,494 @@
+// The player's actions from the menus: items, the party, shops and the screens' answers.
+
+#include "apps/play.h"
+
+#include <algorithm>
+#include <bit>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <format>
+#include <map>
+#include <memory>
+#include <numbers>
+#include <numeric>
+#include <set>
+
+#include "apps/pt_zone_draw.h"
+#include "assets/zone_people.h"
+#include "formats/gamescript.h"
+#include "formats/sound.h"
+#include "formats/species.h"
+#include "rom/bytes.h"
+#include "script/looks.h"
+#include "script/score.h"
+#include "script/shop.h"
+#include "sim/eggs.h"
+#include "sim/mart.h"
+#include "sim/medicine.h"
+#include "sim/new_game.h"
+#include "sim/options.h"
+#include "sim/trade.h"
+#include "apps/play_parts.h"
+
+namespace pt::apps {
+
+using rom::Error;
+using rom::Result;
+using namespace parts;
+
+namespace {
+
+// Y, the registered item (re/field-movement.md, The bicycle): the Bicycle; flag 0x979 and zone 0x1ED, where Y does
+// nothing; and the messages of bank 7 (nothing registered, getting off refused, someone with the player) and bank 213
+// (the professor's "not now").
+constexpr std::uint16_t kNothing = 0, kBicycle = 450, kItemOffFlag = 0x979, kNoItemZone = 0x1ED;
+
+constexpr std::uint16_t kFieldItemBank = 7, kRegisterEntry = 99, kCantGetOffEntry = 56, kCompanionEntry = 111;
+
+constexpr std::uint16_t kNotNowBank = 213, kNotNowEntry = 36;
+
+}  // namespace
+
+rom::Result<void> Game::trade(sim::wild::State &wild, script::ScriptState &scripts) const {
+	const script::TradeDemo &asked = *scripts.tradeDemo;
+	const std::string which = "trade " + std::to_string(asked.trade);
+	if (asked.trade >= trades_.size() || asked.slot >= wild.party.size()) {
+		return std::unexpected(Error{which + ": no record or no party member " + std::to_string(asked.slot)});
+	}
+	// The nickname is entry n of the trades' bank and the trainer's name entry n + 4 (trade.md, The records).
+	auto bytes = banks_(formats::trade::kNameBank);
+	auto bank = bytes ? formats::readBank(*bytes, glyphs_) : std::unexpected(Error{bytes.error().message});
+	const std::size_t trainerEntry = asked.trade + formats::trade::kTrainerNameOffset;
+	if (!bank || trainerEntry >= bank->size()) {
+		return std::unexpected(Error{which + "'s names: " + (bank ? "past the bank" : bank.error().message)});
+	}
+	const auto letters = [](const formats::Message &m) {
+		std::vector<std::uint16_t> codes;
+		for (const formats::Token &t : m.tokens) {
+			if (t.kind == formats::Token::Kind::Character) {
+				codes.push_back(t.code);
+			}
+		}
+		return codes;
+	};
+	std::vector<std::uint16_t> nickname = letters((*bank)[asked.trade]), trainerName = letters((*bank)[trainerEntry]);
+	const formats::trade::Record &record = trades_[asked.trade];
+	const std::uint16_t given = wild.party[asked.slot].species;
+	auto traded = sim::trade::swap(wild, asked.slot, record, nickname, trainerName, wildWorld_->battle);
+	if (!traded) {
+		return std::unexpected(Error{which + ": " + traded.error().message});
+	}
+	wild.traded.push_back(*traded);
+	if (auto made = script::tradeMade(scripts, given, record.species, std::move(nickname), std::move(trainerName));
+		!made) {
+		return std::unexpected(Error{which + ": " + made.error().message});
+	}
+	return {};
+}
+
+rom::Result<void> Game::choosePartyMember(std::optional<std::uint8_t> slot) {
+	if (slot && *slot >= wild_.party.size()) {
+		return std::unexpected(Error{"the party pick: no member " + std::to_string(*slot)});
+	}
+	if (auto chosen = script::choosePartyMember(scripts_, slot); !chosen) {
+		return std::unexpected(Error{"the party pick: " + chosen.error().message});
+	}
+	return {};
+}
+
+rom::Result<void> Game::closePhrase(std::optional<std::array<std::uint16_t, 2>> words) {
+	if (scripts_.screen != script::Screen::Phrase) {
+		return std::unexpected(Error{"no phrase screen is open"});
+	}
+	if (words) {
+		if (auto set = script::setVariable(scripts_, scripts_.screenVariable, 1); !set) {
+			return std::unexpected(Error{"782's variable: " + set.error().message});
+		}
+		phrase_.phrase[kPhraseKindAt] = kPhraseKind;
+		std::ranges::copy(*words, phrase_.phrase.begin() + kPhraseWordsAt);
+	}
+	scripts_.screen.reset();
+	return {};
+}
+
+rom::Result<void> Game::countRecord(script::ScriptState &scripts, std::size_t record) const {
+	if (recordCaps_.size() != formats::recordCount || record >= recordCaps_.size()) {
+		return std::unexpected(Error{std::format("game record {} needs the records' caps from the ARM9 code", record)});
+	}
+	std::uint32_t &value = scripts.records[record];
+	value = std::uint64_t{value} + 1 < recordCaps_[record] ? value + 1 : recordCaps_[record];
+	return {};
+}
+
+rom::Result<void> Game::addScore(script::ScriptState &scripts, std::size_t event) const {
+	if (event >= scorePoints_.size()) {
+		return std::unexpected(Error{std::format("score event {} needs the score's points from the ARM9 code", event)});
+	}
+	scripts.score = std::min(scripts.score + std::uint32_t{scorePoints_[event]}, script::kScoreMax);
+	return {};
+}
+
+rom::Result<void> Game::hatch(sim::wild::State &wild, script::ScriptState &scripts, std::uint16_t zone) const {
+	// The score event for a species not caught before (the explainer's reading, `likely`).
+	constexpr std::size_t kNewSpeciesScore = 0x16;
+	const auto slot = sim::eggs::ready(wild.party);
+	if (!slot) {
+		return std::unexpected(Error{"428's hatch: no egg in the party is ready"});
+	}
+	if (zone >= wildWorld_->zonePlaces.size()) {
+		return std::unexpected(Error{std::format("428's hatch: zone {} has no place", zone)});
+	}
+	sim::battle::Battler &b = wild.party[*slot];
+	const std::size_t bit = b.species - 1u;
+	if (b.species == 0 || bit / 8 >= wild.dexCaught.size()) {
+		return std::unexpected(Error{std::format("428's hatch: species {} is outside the Pokédex", b.species)});
+	}
+	if ((wild.dexCaught[bit / 8] >> bit % 8 & 1) == 0) {
+		if (auto added = addScore(scripts, kNewSpeciesScore); !added) {
+			return added;
+		}
+	}
+	sim::eggs::hatch(b, wild.dexCaught, wild.dexSeen);
+	const std::uint8_t place = wildWorld_->zonePlaces[zone];
+	auto k = std::ranges::find(wild.caught, b.personality, &sim::wild::Catch::personality);
+	if (k == wild.caught.end()) {
+		constexpr std::uint8_t kEggTerrain = 0;
+		wild.caught.push_back({b.personality, sim::battle::kPokeBall, place, kEggTerrain, 0});
+	} else {
+		k->place = place;
+		k->ball = sim::battle::kPokeBall;
+		k->level = 0;
+	}
+	return {};
+}
+
+rom::Result<void> Game::closeAutograph(const Signature &canvas) {
+	// The game record YES counts (script-commands/200-299.md, Command 299; `likely` by the explainer's reading).
+	constexpr std::size_t kAutographRecord = 0x72;
+	if (scripts_.screen != script::Screen::Autograph) {
+		return std::unexpected(Error{"no autograph screen is open"});
+	}
+	if (auto counted = countRecord(scripts_, kAutographRecord); !counted) {
+		return counted;
+	}
+	signature_ = canvas;
+	scripts_.screen.reset();
+	return {};
+}
+
+rom::Result<void> Game::closeHatch(std::vector<std::uint16_t> nickname) {
+	// The game record a nickname counts (field-menus.md, The hatch scene; `likely` by the explainer's reading).
+	constexpr std::size_t kNicknameRecord = 0x31;
+	if (scripts_.screen != script::Screen::Hatch) {
+		return std::unexpected(Error{"no hatch scene is open"});
+	}
+	const auto slot = sim::eggs::ready(wild_.party);
+	if (!slot) {
+		return std::unexpected(Error{"428's hatch: no egg in the party is ready"});
+	}
+	if (nickname.size() > script::kNicknameLength) {
+		return std::unexpected(Error{std::format("a nickname of {} letters", nickname.size())});
+	}
+	if (auto hatched = hatch(wild_, scripts_, state_.zone); !hatched) {
+		return hatched;
+	}
+	if (std::ranges::any_of(nickname, [](std::uint16_t c) { return c != formats::text::space; })) {
+		std::array<std::uint16_t, script::kPokemonNameSlots> kept{};
+		std::ranges::copy(nickname, kept.begin());
+		kept[nickname.size()] = script::kNameEnd;
+		wild_.party[*slot].nickname = kept;
+		if (auto counted = countRecord(scripts_, kNicknameRecord); !counted) {
+			return counted;
+		}
+	}
+	scripts_.screen.reset();
+	return {};
+}
+
+rom::Result<void> Game::nameMember(std::vector<std::uint16_t> name) {
+	const std::optional<script::Naming> &asked = scripts_.naming;
+	if (!asked || asked->closed || asked->slot >= wild_.party.size()) {
+		return std::unexpected(Error{"no naming screen is open for a party member"});
+	}
+	if (name.size() > script::kNicknameLength) {
+		return std::unexpected(Error{std::format("a nickname of {} letters", name.size())});
+	}
+	const bool written = std::ranges::any_of(name, [](std::uint16_t c) { return c != formats::text::space; });
+	if (written) {
+		// As a species' name is kept: the end mark after the letters, then 0 (the game leaves the screen's buffer there).
+		std::array<std::uint16_t, script::kPokemonNameSlots> nickname{};
+		std::ranges::copy(name, nickname.begin());
+		nickname[name.size()] = script::kNameEnd;
+		wild_.party[asked->slot].nickname = nickname;
+	}
+	if (auto chosen = script::nameChosen(scripts_, written); !chosen) {
+		return std::unexpected(Error{"the naming screen: " + chosen.error().message});
+	}
+	return {};
+}
+
+rom::Result<void> Game::chooseStarter(std::uint8_t cursor) {
+	if (auto chosen = script::chooseStarter(scripts_, cursor); !chosen) {
+		return std::unexpected(Error{"the starter: " + chosen.error().message});
+	}
+	return {};
+}
+
+rom::Result<GoodsStock> Game::goodsStock() const {
+	if (!scripts_.goodsShop) {
+		return std::unexpected(Error{"no shop of goods is open"});
+	}
+	return goodsStockOf(goods_, static_cast<sim::mart::GoodsKind>(scripts_.goodsShop->kind), scripts_.goodsShop->list);
+}
+
+rom::Result<GoodsStock> goodsStockOf(const sim::mart::GoodsData &data, sim::mart::GoodsKind kind, std::size_t which) {
+	auto list = sim::mart::goodsList(data, kind, which);
+	if (!list) {
+		return std::unexpected(list.error());
+	}
+	GoodsStock out{kind, {list->begin(), list->end()}, {}};
+	for (const std::uint16_t number : *list) {
+		auto price = sim::mart::goodsPrice(data, kind, number);
+		GoodsRow row{price.value_or(0), number, number};
+		if (kind == sim::mart::GoodsKind::Goods) {
+			row.description = static_cast<std::uint16_t>(number + sim::mart::kGoodsKinds);
+		} else if (kind == sim::mart::GoodsKind::Seals) {
+			row.name = data.seals[number].name;
+			row.description = data.seals[number].description;
+		}
+		out.rows.push_back(row);
+	}
+	return out;
+}
+
+std::uint32_t Game::goodsFunds() const {
+	const bool points = scripts_.goodsShop && scripts_.goodsShop->kind == script::kBattlePointsKind;
+	return points ? goodsHeld_.points : wild_.money;
+}
+
+rom::Result<sim::mart::GoodsRefusal> Game::buyGoods(std::uint16_t number, std::uint16_t count) {
+	if (!scripts_.goodsShop) {
+		return std::unexpected(Error{"no shop of goods is open"});
+	}
+	return sim::mart::buyGoods(goods_, goodsHeld_, wild_.money, wild_.bag, wildWorld_->itemPockets,
+							   static_cast<sim::mart::GoodsKind>(scripts_.goodsShop->kind), number, count);
+}
+
+rom::Result<std::vector<std::uint16_t>> Game::shopStock() const {
+	if (!scripts_.shop) {
+		return std::unexpected(Error{"no mart is open"});
+	}
+	const script::Shop &shop = *scripts_.shop;
+	const auto &lists = shop.byBadges ? badgeMarts_ : martLists_;
+	const std::size_t at = shop.byBadges ? static_cast<std::size_t>(std::popcount(wild_.badges)) : shop.list;
+	if (at >= lists.size()) {
+		return std::unexpected(Error{"328: list " + std::to_string(shop.list) + " is past the ROM's " +
+									 std::to_string(lists.size())});
+	}
+	if (!lists[at]) {
+		return std::unexpected(Error{lists[at].error().message});
+	}
+	return *lists[at];
+}
+
+std::span<const std::uint8_t> Game::itemPockets() const { return wildWorld_->itemPockets; }
+
+rom::Result<void> Game::startScript(std::uint16_t number, std::optional<std::uint16_t> reply) {
+	if (!scripts_.contexts.empty() || wild_.battle || wild_.doubles) {
+		return std::unexpected(Error{"script " + std::to_string(number) + ": another script or a battle is on"});
+	}
+	if (auto started = world_->startScript(state_, scripts_, files_, number); !started) {
+		return std::unexpected(Error{started.error().message});
+	}
+	scripts_.reply = reply;
+	return {};
+}
+
+rom::Result<sim::BikeCheck> Game::checkBike() const { return world_->bikeCheck(state_, scripts_); }
+
+rom::Result<void> Game::useBike() {
+	sim::FieldState state = state_;
+	script::ScriptState scripts = scripts_;
+	if (auto used = world_->useBike(state, scripts); !used) {
+		return std::unexpected(used.error());
+	}
+	state_ = std::move(state);
+	scripts_ = std::move(scripts);
+	return {};
+}
+
+std::optional<script::Message> Game::bikeRefusal(sim::BikeCheck check) {
+	switch (check) {
+	case sim::BikeCheck::Allowed:
+		return std::nullopt;
+	case sim::BikeCheck::CantGetOff:
+		return script::Message{kFieldItemBank, kCantGetOffEntry};
+	case sim::BikeCheck::Companion:
+		return script::Message{kFieldItemBank, kCompanionEntry};
+	case sim::BikeCheck::NotHere:
+		break;
+	}
+	return script::Message{kNotNowBank, kNotNowEntry};
+}
+
+rom::Result<void> Game::throwAway(std::uint16_t item, std::uint16_t count) {
+	if (auto taken = sim::bag::take(wild_.bag, itemPockets(), item, count); !taken) {
+		return std::unexpected(Error{"the bag's TRASH: " + taken.error().message});
+	}
+	return {};
+}
+
+rom::Result<void> Game::giveItem(std::uint8_t member, std::uint16_t item) {
+	if (member >= wild_.party.size()) {
+		return std::unexpected(Error{"GIVE: no party member " + std::to_string(member)});
+	}
+	sim::bag::Bag bag = wild_.bag;
+	if (auto taken = sim::bag::take(bag, itemPockets(), item, 1); !taken) {
+		return std::unexpected(Error{"GIVE: " + taken.error().message});
+	}
+	const std::uint16_t old = wild_.party[member].item;
+	if (old != 0) {
+		if (auto added = sim::bag::add(bag, itemPockets(), old, 1); !added) {
+			return std::unexpected(Error{"GIVE: " + added.error().message});
+		}
+	}
+	wild_.bag = std::move(bag);
+	wild_.party[member].item = item;
+	return {};
+}
+
+rom::Result<void> Game::useMedicine(std::uint8_t member, std::uint16_t item) {
+	if (member >= wild_.party.size() || item >= wildWorld_->items.size()) {
+		return std::unexpected(Error{"USE: no party member " + std::to_string(member) + " or item " + std::to_string(item)});
+	}
+	const std::optional<sim::medicine::Effect> effect = sim::medicine::effect(wild_.party[member], wildWorld_->items[item]);
+	if (!effect) {
+		return std::unexpected(Error{"USE: item " + std::to_string(item) + " would have no effect"});
+	}
+	sim::bag::Bag bag = wild_.bag;
+	if (auto taken = sim::bag::take(bag, itemPockets(), item, 1); !taken) {
+		return std::unexpected(Error{"USE: " + taken.error().message});
+	}
+	wild_.bag = std::move(bag);
+	wild_.party[member].hp = effect->hp;
+	wild_.party[member].status = effect->status;
+	return {};
+}
+
+rom::Result<void> Game::useRepel(std::uint16_t item) {
+	if (!std::ranges::contains(kRepels, item) || item >= wildWorld_->items.size() || wild_.repel != 0) {
+		return std::unexpected(Error{"USE: item " + std::to_string(item) + " is not a repel, or a repel still works"});
+	}
+	wild_.repel = wildWorld_->items[item].holdParameter;
+	return {};
+}
+
+rom::Result<void> Game::useRope() {
+	sim::bag::Bag bag = wild_.bag;
+	if (auto taken = sim::bag::take(bag, itemPockets(), kEscapeRope, 1); !taken) {
+		return std::unexpected(Error{"USE: " + taken.error().message});
+	}
+	if (auto used = use(sim::PartyUse::EscapeRope, 0); !used) {
+		return used;
+	}
+	wild_.bag = std::move(bag);
+	return {};
+}
+
+std::optional<script::Message> Game::ropeRefusal(sim::UseCheck check) {
+	switch (check) {
+	case sim::UseCheck::Allowed: return std::nullopt;
+	case sim::UseCheck::Companion: return script::Message{kFieldItemBank, kCompanionEntry};
+	case sim::UseCheck::NotHere:
+	case sim::UseCheck::NoBadge: break;
+	}
+	return script::Message{kNotNowBank, kNotNowEntry};
+}
+
+rom::Result<void> Game::pressItem() {
+	const bool still = !wild_.battle && !wild_.doubles && scripts_.contexts.empty() && !scripts_.message &&
+					   state_.motion == sim::Motion::Stand && state_.scripted.empty();
+	auto ignored = script::flag(scripts_, kItemOffFlag);
+	if (!ignored) {
+		return std::unexpected(Error{ignored.error().message});
+	}
+	if (!still || *ignored || state_.zone == kNoItemZone) {
+		return {};
+	}
+	std::optional<script::Message> note;
+	if (state_.registered == kNothing) {
+		note = script::Message{kFieldItemBank, kRegisterEntry};
+	} else if (state_.registered == kBicycle) {
+		auto check = checkBike();
+		if (!check) {
+			return std::unexpected(check.error());
+		}
+		note = bikeRefusal(*check);
+		if (!note) {
+			return useBike();
+		}
+	} else {
+		return {};
+	}
+	scripts_.message = note;
+	scripts_.windowOpen = true;
+	scripts_.fieldNote = true;
+	scripts_.buffers[0] = script::Text::PlayerName;  // the professor's line names the player
+	auto shown = boxFor(scripts_, box_);
+	if (!shown) {
+		scripts_.message.reset();
+		scripts_.windowOpen = scripts_.fieldNote = false;
+		return std::unexpected(shown.error());
+	}
+	box_ = std::move(*shown);
+	return {};
+}
+
+rom::Result<sim::UseCheck> Game::checkUse(sim::PartyUse use) const {
+	return world_->check(state_, scripts_, partyOf(wild_), use);
+}
+
+rom::Result<std::vector<sim::Location>> Game::flyTowns() const { return world_->flyTowns(scripts_); }
+
+rom::Result<void> Game::use(sim::PartyUse use, std::uint8_t slot, std::optional<sim::Location> to) {
+	if (use == sim::PartyUse::Teleport) {
+		auto respawn = sim::wild::respawnOf(wild_, *wildWorld_);
+		if (!respawn) {
+			return std::unexpected(respawn.error());
+		}
+		to = sim::Location{respawn->outsideZone, respawn->outsideX, respawn->outsideZ, sim::Facing::Down};
+	}
+	sim::FieldState state = state_;
+	script::ScriptState scripts = scripts_;
+	if (auto used = world_->use(state, scripts, files_, partyOf(wild_), use, slot, to); !used) {
+		return std::unexpected(used.error());
+	}
+	state_ = std::move(state);
+	scripts_ = std::move(scripts);
+	return {};
+}
+
+void Game::saveFinished(std::optional<std::vector<std::uint8_t>> written) {
+	scripts_.saveAsked = false;
+	scripts_.saveWritten = written.has_value();
+	if (written) {
+		saveFile_ = std::move(*written);
+	}
+}
+
+rom::Result<bool> Game::buy(std::uint16_t item, std::uint16_t count) {
+	if (!scripts_.shop) {
+		return std::unexpected(Error{"no mart is open"});
+	}
+	return sim::mart::buy(wild_.bag, wild_.money, prices_, wildWorld_->itemPockets, item, count);
+}
+
+rom::Result<std::uint32_t> Game::sell(std::uint16_t item, std::uint16_t count) {
+	if (!scripts_.shop) {
+		return std::unexpected(Error{"no mart is open"});
+	}
+	return sim::mart::sell(wild_.bag, wild_.money, prices_, wildWorld_->itemPockets, item, count);
+}
+
+}  // namespace pt::apps

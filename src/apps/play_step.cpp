@@ -1,0 +1,523 @@
+// Game::step: one frame of the field, its message and its scripts.
+
+#include "apps/play.h"
+
+#include <algorithm>
+#include <bit>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <format>
+#include <map>
+#include <memory>
+#include <numbers>
+#include <numeric>
+#include <set>
+
+#include "apps/pt_zone_draw.h"
+#include "assets/zone_people.h"
+#include "formats/gamescript.h"
+#include "formats/sound.h"
+#include "formats/species.h"
+#include "rom/bytes.h"
+#include "script/looks.h"
+#include "script/score.h"
+#include "script/shop.h"
+#include "sim/eggs.h"
+#include "sim/mart.h"
+#include "sim/medicine.h"
+#include "sim/new_game.h"
+#include "sim/options.h"
+#include "sim/trade.h"
+#include "apps/play_parts.h"
+
+namespace pt::apps {
+
+using rom::Error;
+using rom::Result;
+using namespace parts;
+
+// One frame of the field, in phases: the message box, the scripts, what they changed, the field's step, what is heard,
+// and what the step ends on.
+rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool held) {
+	if (!field_) {
+		return std::unexpected(Error{"no rules loaded"});
+	}
+	const sim::FieldInput before = std::exchange(held_, input);
+	if (wild_.battle || wild_.doubles) {
+		heard_ = {};
+		return {};
+	}
+	sim::FieldState state = state_;
+	script::ScriptState scripts = scripts_;
+	MessageBox box = box_;
+	std::vector<std::uint16_t> sounds;
+	const bool noted = scripts.fieldNote;
+	auto press = stepMessage(box, scripts, input, before, confirm, held, sounds);
+	if (!press) {
+		return std::unexpected(press.error());
+	}
+	if (auto ran = runScripts(state, scripts, box, *press, input, before); !ran) {
+		return ran;
+	}
+	sim::wild::State wild = wild_;
+	if (auto taken = takeScriptChanges(state, scripts, wild); !taken) {
+		return taken;
+	}
+	sim::FieldInput pad = noted ? sim::FieldInput{} : input;  // the field's message holds the player
+	pad.shift = !noted && input.run && !before.run;  // a new B press: the bike's gear (field-movement.md, The bicycle)
+	auto next = wild.battle || wild.doubles ? rom::Result<sim::FieldState>(state) : field_->step(state, pad, scripts);
+	if (!next) {
+		return std::unexpected(next.error());
+	}
+	if (auto entered = enterFrom(state, *next, scripts); !entered) {
+		return entered;
+	}
+	Heard heard = heardOf(state, *next, scripts, std::move(sounds));
+	keepBoxes(*next, scripts);
+	if (auto scented = endScent(*next, scripts, wild); !scented) {
+		return scented;
+	}
+	auto shown = boxFor(scripts, box);
+	if (!shown) {
+		return std::unexpected(shown.error());
+	}
+	std::uint8_t eggSteps = eggSteps_;
+	if (auto ended = endStep(state, *next, scripts, wild, eggSteps); !ended) {
+		return ended;
+	}
+	if (next->zone != state.zone) {
+		sim::wild::entered(wild, *wildWorld_, next->zone);
+	}
+	state_ = std::move(*next);
+	wild_ = std::move(wild);
+	eggSteps_ = eggSteps;
+	scripts_ = std::move(scripts);
+	phrase_.trendy = scripts_.trendyWords.value_or(phrase_.trendy);  // 637's (script-commands/600-699.md)
+	box_ = *shown;
+	box_.frame = frameOf(scripts_.options);
+	heard_ = std::move(heard);
+	return {};
+}
+
+// The message box's frame: its letters printed, a page turned with A (the field's own message also with B), and the
+// field's message closed. Whether A is left for the scripts and the field.
+rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &scripts, const sim::FieldInput &input,
+									const sim::FieldInput &before, bool confirm, bool held,
+									std::vector<std::uint16_t> &sounds) {
+	bool press = confirm;
+	const std::uint8_t each = sim::options::letterFrames(sim::options::fromWord(scripts.options).at(sim::options::Row::TextSpeed));
+	const bool keyHeld = held || input.run, fresh = confirm || (input.run && !before.run);
+	// The field's own message (Y's) turns its pages with B too (field-movement.md, The bicycle).
+	const bool noted = scripts.fieldNote;
+	if (noted) {
+		press = fresh;
+	}
+	if (box.shown && !box.printed()) {
+		if (fresh && !box.sped) {
+			box.sped = kSpedAfter + 1;  // counted down from this frame
+		}
+		printFrame(box, each, keyHeld);
+		press = false;
+	} else if (press && box.shown && !box.out()) {
+		++box.page;
+		auto breaks = breaksOf(box);
+		if (!breaks) {
+			return std::unexpected(breaks.error());
+		}
+		box.breaks = std::move(*breaks);
+		box.letters = 0;
+		box.wait = static_cast<std::uint8_t>(each == 1 ? kTurnWait - 1 : kTurnWait);
+		box.sped = kSpedAfter;
+		box.held = keyHeld;
+		press = false;
+		sounds.push_back(kPageSound);
+		// The page sound holds its player like a script's sound, so a 75 after it waits for it.
+		auto length = soundOf_(kPageSound);
+		if (!length) {
+			return std::unexpected(length.error());
+		}
+		if (*length) {
+			if (auto started = script::startSound(scripts, **length); !started) {
+				return std::unexpected(Error{started.error().message});
+			}
+		}
+	} else {
+		box.held = keyHeld;
+	}
+	if (noted) {
+		// Out, the field's message closes with A, B or a new direction.
+		const bool turned = (input.dx != 0 && input.dx != before.dx) || (input.dz != 0 && input.dz != before.dz);
+		if (box.shown && box.out() && (press || turned)) {
+			scripts.message.reset();
+			scripts.windowOpen = false;
+			scripts.fieldNote = false;
+		}
+		press = false;
+	}
+	return press;
+}
+
+// The zone's level scripts, a talk, then the scripts' step, the people they move and a warp they make.
+rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &scripts, const MessageBox &box,
+								   bool press, const sim::FieldInput &input, const sim::FieldInput &before) {
+	// On an idle frame the zone's level script rows come first; a script they start is all the frame checks
+	// (field-movement.md, Level scripts). The walk out of a door is not idle: talking waits too.
+	if (state.doorExit) {
+		press = false;
+	}
+	if (scripts.contexts.empty() && !box.shown && !state.partyUse && !state.doorExit) {
+		auto row = world_->levelScript(state.zone, sim::LevelKind::Rows, scripts);
+		if (!row) {
+			return std::unexpected(row.error());
+		}
+		if (*row) {
+			if (auto started = world_->startScript(state, scripts, files_, **row); !started) {
+				return std::unexpected(started.error());
+			}
+			press = false;
+		}
+	}
+	if (press) {
+		// The facing check needs the party (field-movement.md, Facing a field move's tile).
+		if (auto talked = world_->talk(state, scripts, files_, partyOf(wild_)); !talked) {
+			return std::unexpected(talked.error());
+		}
+	}
+	const script::Input told = scriptInput(
+		state, scripts, box.out(), press,
+		static_cast<std::uint16_t>(padPressed(input, before, false) | (press ? script::pad::a : 0)));
+	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
+		const script::Error &e = ran.error();
+		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;
+		scripts.contexts.clear();
+		scripts.held = false;
+		scripts.turnToPlayer = false;
+		scripts.message.reset();
+	}
+	if (serveAtOnce(scripts) && startSave_) {
+		startSave_->extraSaveMade = true;
+	}
+	world_->follow(state, scripts);
+	const std::uint16_t zoneBefore = state.zone;
+	if (auto placed = world_->place(state, scripts); !placed) {
+		scriptError_ = "commands 100, 390, 391 and 645: " + placed.error().message;
+		scripts.contexts.clear();
+	}
+	// 190's warp, as any warp: the zone's entry, then the field's start (field-movement.md, Level scripts).
+	if (state.zone != zoneBefore) {
+		if (auto entered = enterZone(state, scripts); !entered) {
+			return entered;
+		}
+		if (auto started = startField(state, scripts); !started) {
+			return started;
+		}
+	}
+	return {};
+}
+
+// What the scripts asked of the game this frame: heals, forms, a white-out, badges, money, ribbons, the bag, seals,
+// a battle, a gift and a trade.
+rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::ScriptState &scripts,
+										  sim::wild::State &wild) {
+	if (scripts.fieldSeed) {
+		wild.field.state = *std::exchange(scripts.fieldSeed, std::nullopt);
+	}
+	// Command 334's heal (game-scripts.md): every member, fainted ones too, status cleared.
+	if (std::exchange(scripts.heal, false)) {
+		for (sim::battle::Battler &b : wild.party) {
+			b.hp = b.maxHp;
+			b.status = 0;
+			for (std::size_t m = 0; m < b.moves.size(); ++m) {
+				const std::uint16_t id = b.moves[m];
+				b.pp[m] = id != 0 && id < wildWorld_->battle.moves.size() ? wildWorld_->battle.moves[id].pp : 0;
+			}
+		}
+	}
+	// 772's forms (script-commands/700-799.md, Commands 771, 772 and 773).
+	for (const script::RotomForm &change : std::exchange(scripts.rotomForms, {})) {
+		if (change.slot >= wild.party.size()) {
+			return std::unexpected(Error{std::format("772: party slot {} is past the party", change.slot)});
+		}
+		sim::battle::Battler &b = wild.party[change.slot];
+		const formats::SpeciesRecord *record =
+			sim::form::recordOf(b.species, change.form, wildWorld_->battle.species, formRecords_);
+		if (record == nullptr) {
+			return std::unexpected(Error{std::format("772: Rotom's form {} has no record", change.form)});
+		}
+		const auto &moves = wildWorld_->battle.moves;
+		sim::form::setRotomForm(b, change, *record,
+								[&moves](std::uint16_t id) -> std::uint8_t { return id < moves.size() ? moves[id].pp : 0; });
+	}
+	// 808's forms (script-commands/800-899.md, Command 808; saves.md, Forms).
+	if (const auto rule = std::exchange(scripts.giratinaForms, std::nullopt)) {
+		if (auto set = giratinaForms(wild.party, *rule); !set) {
+			return set;
+		}
+	}
+	// 235's white-out (script-commands/200-299.md, Command 235): as a lost battle's, in place of the script.
+	if (std::exchange(scripts.whiteOut, false)) {
+		if (auto woke = whiteOut(wild, state, scripts); !woke) {
+			return std::unexpected(woke.error());
+		}
+		if (auto set = giratinaForms(wild.party, script::GiratinaForms::ByItem); !set) {
+			return set;
+		}
+		scripts.musicStopped = false;  // the new zone's music starts (script-commands/000-099.md, Commands 80 and 81)
+		scripts.music.reset();
+	}
+	// The badges 348 gave (script-commands/300-399.md, Command 348).
+	wild.badges = static_cast<std::uint8_t>(wild.badges | std::exchange(scripts.badgesGiven, 0));
+	// 419's money leaves the player's, which stops at 0 (script-commands/400-499.md, Commands 419 and 427).
+	wild.money -= std::min(wild.money, std::exchange(scripts.moneyTaken, 0u));
+	// The ribbons 561 gave, kept by member for the save (script-commands/500-599.md, Commands 560, 561 and 563).
+	for (const script::RibbonGiven &given : std::exchange(scripts.ribbonsGiven, {})) {
+		if (given.slot < wild.party.size()) {
+			const script::RibbonKept kept{wild.party[given.slot].personality, given.field};
+			if (std::ranges::find(scripts.ribbonsKept, kept) == scripts.ribbonsKept.end()) {
+				scripts.ribbonsKept.push_back(kept);
+			}
+		}
+	}
+	// The respawn 332 set (script-commands/300-399.md, Command 332).
+	if (const auto respawn = std::exchange(scripts.respawnGiven, 0); respawn != 0) {
+		wild.respawn = respawn;
+	}
+	// The bag changes the scripts made this step (123, 124).
+	if (auto applied = applyItems(wild.bag, wildWorld_->itemPockets, scripts.items); !applied) {
+		return std::unexpected(applied.error());
+	}
+	scripts.items.clear();
+	// The seal case changes the scripts made this step (148), which 148 kept within 0 and the most held.
+	// The species 794 marks seen (script-commands/700-799.md, Command 794) go in the Pokédex's seen bits.
+	for (const std::uint16_t species : std::exchange(scripts.seenSpecies, {})) {
+		formats::setDexBit(wild.dexSeen, species);
+	}
+	for (const script::SealChange &c : std::exchange(scripts.seals, {})) {
+		goodsHeld_.seals[c.seal - 1u] = static_cast<std::uint8_t>(goodsHeld_.seals[c.seal - 1u] + c.n);
+	}
+	// A battle a script asked for (229, 239, 672) begins now, and the field waits for it from this frame.
+	if (scripts.battle && scripts.battle->wildSpecies != 0) {
+		// 701's wild battle (battle.md, A scripted wild battle), on the player's tile.
+		const script::BattleRequest &r = *scripts.battle;
+		auto permission = world_->permission(state.zone, state.x, state.z);
+		if (!permission) {
+			return std::unexpected(permission.error());
+		}
+		const auto behaviour =
+			static_cast<std::uint8_t>(*permission == sim::FieldWorld::none ? 0 : *permission & 0xFF);
+		if (auto begun = sim::wild::beginScripted(wild, *wildWorld_, static_cast<std::uint16_t>(state.zone), behaviour,
+												  r.wildSpecies, r.wildLevel);
+			!begun) {
+			return std::unexpected(Error{"701: " + begun.error().message});
+		}
+	} else if (scripts.battle) {
+		const script::BattleRequest &r = *scripts.battle;
+		if (auto begun = sim::wild::beginTrainer(
+				wild, *wildWorld_,
+				{r.enemy1, r.partner, r.enemy2,
+				 sim::options::fromWord(scripts.options).at(sim::options::Row::Style) == sim::options::kShiftStyle}); !begun) {
+			return std::unexpected(begun.error());
+		}
+	}
+	// A Pokémon or an egg a script gives (150, 151) joins the party now, or is dropped when it is full.
+	if (scripts.gift) {
+		const script::Gift gift = *scripts.gift;
+		auto added = gift.eggPlace
+						 ? sim::wild::receiveEgg(wild, *wildWorld_, gift.species, *gift.eggPlace)
+						 : sim::wild::receive(wild, *wildWorld_, static_cast<std::uint16_t>(state.zone), gift.species,
+											  gift.level, gift.item);
+		if (!added) {
+			return std::unexpected(added.error());
+		}
+		if (auto taken = script::giftTaken(scripts, *added); !taken) {
+			return std::unexpected(Error{taken.error().message});
+		}
+	}
+	// The trade 553 asks for is made now, before any frame of its demo, which then counts its frames (trade.md).
+	if (scripts.tradeDemo && !scripts.tradeDemo->made) {
+		if (auto traded = trade(wild, scripts); !traded) {
+			return std::unexpected(traded.error());
+		}
+	} else {
+		script::tradeFrame(scripts);
+	}
+	return {};
+}
+
+rom::Result<void> Game::enterFrom(const sim::FieldState &state, sim::FieldState &next, script::ScriptState &scripts) {
+	// Into another zone: its entry, and after a warp (not a walk across the border) the field's start
+	// (field-movement.md, Level scripts).
+	if (next.zone != state.zone) {
+		if (auto entered = enterZone(next, scripts); !entered) {
+			return entered;
+		}
+		const bool walked = std::abs(next.x - state.x) + std::abs(next.z - state.z) == 1;
+		if (!walked) {
+			if (auto started = startField(next, scripts); !started) {
+				return started;
+			}
+		}
+	}
+	return {};
+}
+
+// What the frame asked to be heard, which leaves the scripts' state with it.
+Game::Heard Game::heardOf(const sim::FieldState &state, const sim::FieldState &next, script::ScriptState &scripts,
+						  std::vector<std::uint16_t> sounds) {
+	// What the step asked to be heard leaves the state with it, for whoever plays it (nothing yet, O35).
+	sounds.insert(sounds.end(), scripts.sounds.begin(), scripts.sounds.end());
+	// The walk out of a door: its open as the player arrives, and its close (field-movement.md, Out of a door).
+	if (next.doorExit && (next.doorExit->elapsed == 0 || next.doorExit->elapsed == sim::kExitClose)) {
+		const std::uint8_t animation = next.doorExit->elapsed == 0 ? script::kDoorOpens : script::kDoorCloses;
+		if (const auto sound = script::doorSound(next.doorExit->model, animation)) {
+			sounds.push_back(*sound);
+		}
+	}
+	if (next.partyUse && next.partyUse->use == sim::PartyUse::EscapeRope &&
+		next.partyUse->elapsed == sim::kRopeSoundFrame) {
+		sounds.push_back(sim::kRopeSound);
+	}
+	std::vector<std::uint16_t> liftStopped;
+	if (next.lift) {
+		sim::LiftSounds lift = sim::liftSounds(*next.lift);
+		sounds.insert(sounds.end(), lift.started.begin(), lift.started.end());
+		liftStopped = std::move(lift.stopped);
+	}
+	if (state.partyUse && state.partyUse->use == sim::PartyUse::EscapeRope && !next.partyUse) {
+		ropeEnded_ = next.frames;
+	}
+	std::vector<std::uint16_t> cries = std::move(scripts.cries);
+	std::vector<std::uint16_t> stopped = std::move(scripts.soundsStopped);
+	stopped.insert(stopped.end(), liftStopped.begin(), liftStopped.end());
+	scripts.sounds.clear();
+	scripts.cries.clear();
+	scripts.soundsStopped.clear();
+	return {std::move(sounds), std::move(cries), std::move(stopped)};
+}
+
+void Game::keepBoxes(sim::FieldState &next, script::ScriptState &scripts) const {
+	// The floor box's task closes it in the frame its variable reads kFloorBoxClosed (script-commands/200-299.md,
+	// Command 285).
+	if (scripts.floorBox) {
+		if (auto v = script::variable(scripts, scripts.floorBox->variable); v && *v == kFloorBoxClosed) {
+			scripts.floorBox.reset();
+		}
+	}
+	// 283's return point is kept in save section 6's record 3, the field's (script-commands/200-299.md, Command 283).
+	if (const auto &point = scripts.returnPoint) {
+		const std::uint32_t warp = point->warp == script::kNoReturnWarp ? formats::kNoWarp : point->warp;
+		next.returnPoint = {point->zone, warp, point->x, point->z, point->facing};
+		scripts.returnPoint.reset();
+	}
+}
+
+rom::Result<void> Game::endScent(const sim::FieldState &next, script::ScriptState &scripts, sim::wild::State &wild) {
+	// Sweet Scent's wait ended: a battle on an encounter tile, otherwise its script (field-movement.md, From the party
+	// menu).
+	if (next.scented) {
+		auto permission = world_->permission(next.zone, next.x, next.z);
+		if (!permission) {
+			return std::unexpected(permission.error());
+		}
+		const auto behaviour =
+			static_cast<std::uint8_t>(*permission == sim::FieldWorld::none ? 0 : *permission & 0xFF);
+		auto met = sim::wild::scent(wild, *wildWorld_, next.zone, behaviour, hour_);
+		if (!met) {
+			return std::unexpected(met.error());
+		}
+		if (!*met) {
+			if (auto started = script::start(scripts, files_, formats::resolveScript(sim::scentNothingScript, 0, 0));
+				!started) {
+				return std::unexpected(Error{"Sweet Scent's script: " + started.error().message});
+			}
+			scripts.number = sim::scentNothingScript;
+		}
+	}
+	return {};
+}
+
+// What a tile reached ends the step on: a step trigger, the Great Marsh, an egg's cycle, a repel or an encounter.
+rom::Result<void> Game::endStep(const sim::FieldState &state, const sim::FieldState &next, script::ScriptState &scripts,
+								sim::wild::State &wild, std::uint8_t &eggSteps) {
+	// A walk or run that ended one tile on: the step routine's encounter check (encounters.md). Not when a script
+	// moved the player or a warp took them elsewhere.
+	const auto moved = std::abs(next.x - state.x) + std::abs(next.z - state.z);
+	// A ledge's landing runs the step's end as a walk's does (the explainer's reading, field-movement.md, Ledges).
+	const bool landed = moved == 1 || (moved == sim::kLedgeTiles && state.motion == sim::Motion::Jump);
+	// A repel's count loses a step first; the step that ends it meets nothing and starts its script (field-menus.md,
+	// Repel).
+	const bool stepped = landed && next.motion == sim::Motion::Stand && state.scripted.empty() && scripts.contexts.empty();
+	// A Great Marsh visit counts the step, and may end on it; then nothing else follows the step (field-movement.md,
+	// Great Marsh steps).
+	// The step trigger on the tile reached comes first (field-movement.md, Step triggers): its script holds the player
+	// there, and no Great Marsh step, repel or encounter follows.
+	std::optional<std::uint16_t> triggered;
+	if (stepped && next.zone == state.zone) {
+		auto number = world_->trigger(next, scripts);
+		if (!number) {
+			return std::unexpected(Error{number.error().message});
+		}
+		triggered = *number;
+	}
+	std::optional<std::uint16_t> marshEnd;
+	if (stepped && !triggered) {
+		auto ended = marshStep(scripts);
+		if (!ended) {
+			return std::unexpected(ended.error());
+		}
+		marshEnd = *ended;
+	}
+	if (triggered) {
+		if (auto started = world_->startScript(next, scripts, files_, *triggered); !started) {
+			return std::unexpected(Error{started.error().message});
+		}
+		// Its first command runs 2 frames after the tile is reached (tools/harness/field_trigger.py): a frame's wait.
+		scripts.contexts.back().wait = 1;
+	} else if (marshEnd) {
+		if (auto started = script::start(scripts, files_, formats::resolveScript(*marshEnd, 0, 0)); !started) {
+			return std::unexpected(Error{"the Great Marsh's end: " + started.error().message});
+		}
+		scripts.number = *marshEnd;
+	} else if (stepped && sim::eggs::step(wild.party, eggSteps)) {
+		// An egg at 0 on the cycle (field-movement.md, Egg cycles): record 0xB, score event 0xF, then its script.
+		if (auto counted = countRecord(scripts, sim::eggs::kHatchRecord); !counted) {
+			return std::unexpected(counted.error());
+		}
+		if (auto added = addScore(scripts, sim::eggs::kHatchScore); !added) {
+			return std::unexpected(added.error());
+		}
+		if (auto started = script::start(scripts, files_, formats::resolveScript(sim::eggs::kHatchScript, 0, 0));
+			!started) {
+			return std::unexpected(Error{"the egg's hatch: " + started.error().message});
+		}
+		scripts.number = sim::eggs::kHatchScript;
+	} else if (stepped && sim::wild::repelStep(wild)) {
+		if (auto started = script::start(scripts, files_, formats::resolveScript(sim::wild::repelEndScript, 0, 0));
+			!started) {
+			return std::unexpected(Error{"the repel's end: " + started.error().message});
+		}
+		scripts.number = sim::wild::repelEndScript;
+	} else if (stepped) {
+		auto permission = world_->permission(next.zone, next.x, next.z);
+		if (!permission) {
+			return std::unexpected(permission.error());
+		}
+		if (*permission != sim::FieldWorld::none) {
+			const auto behaviour = static_cast<std::uint8_t>(*permission & 0xFF);
+			// In the Great Marsh a battle that begins is the Marsh's, with the visit's balls (O123).
+			auto met = script::flag(scripts, script::kMarshFlag).value_or(false)
+						   ? sim::wild::beginMarsh(wild, *wildWorld_, next.zone, behaviour, hour_, scripts.marsh.balls)
+						   : sim::wild::arrive(wild, *wildWorld_, next.zone, behaviour, hour_);
+			if (!met) {
+				return std::unexpected(met.error());
+			}
+		}
+	}
+	if (next.zone != state.zone) {
+		sim::wild::entered(wild, *wildWorld_, next.zone);
+	}
+	return {};
+}
+
+}  // namespace pt::apps

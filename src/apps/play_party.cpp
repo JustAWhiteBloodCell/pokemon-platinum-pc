@@ -1,0 +1,314 @@
+// Sounds' lengths and the party's, the bag's and the save's values the scripts and the field read.
+
+#include "apps/play.h"
+
+#include <algorithm>
+#include <bit>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <format>
+#include <map>
+#include <memory>
+#include <numbers>
+#include <numeric>
+#include <set>
+
+#include "apps/pt_zone_draw.h"
+#include "assets/zone_people.h"
+#include "formats/gamescript.h"
+#include "formats/sound.h"
+#include "formats/species.h"
+#include "rom/bytes.h"
+#include "script/looks.h"
+#include "script/score.h"
+#include "script/shop.h"
+#include "sim/eggs.h"
+#include "sim/mart.h"
+#include "sim/medicine.h"
+#include "sim/new_game.h"
+#include "sim/options.h"
+#include "sim/trade.h"
+#include "apps/play_parts.h"
+
+namespace pt::apps {
+
+using rom::Error;
+using rom::Result;
+using namespace parts;
+
+rom::Result<SoundLengths> soundLengths(const fs::Tree &tree) {
+	auto data = tree.file("data/sound/pl_sound_data.sdat");
+	if (!data) {
+		return std::unexpected(Error{"the sound archive: " + data.error().message});
+	}
+	auto archive = formats::sound::Archive::read(*data);
+	if (!archive) {
+		return std::unexpected(Error{"the sound archive: " + archive.error().message});
+	}
+	// Each sound and cry is walked once, when first asked for: a sequence that loops takes a while to be found endless.
+	struct Lengths {
+		formats::sound::Archive archive;
+		std::map<std::uint16_t, std::optional<script::SoundLength>> sounds, cries;
+	};
+	auto lengths = std::make_shared<Lengths>(Lengths{std::move(*archive), {}, {}});
+	const auto measure = [lengths](std::size_t n, const formats::sound::NoteCycles &waves)
+		-> rom::Result<std::optional<script::SoundLength>> {
+		const auto &infos = lengths->archive.sequences();
+		if (n >= infos.size() || !infos[n]) {
+			return std::nullopt;
+		}
+		auto file = lengths->archive.file(infos[n]->file);
+		auto sequence = file ? formats::sound::readSequence(*file) : std::unexpected(file.error());
+		auto updates = sequence ? formats::sound::updatesToEnd(*sequence, waves) : std::unexpected(sequence.error());
+		if (!updates) {
+			return std::unexpected(Error{std::format("sound {}: {}", n, updates.error().message)});
+		}
+		return script::SoundLength{infos[n]->player, *updates};
+	};
+	const auto cached = [](auto &known, std::uint16_t key, auto &&make) -> rom::Result<std::optional<script::SoundLength>> {
+		if (auto found = known.find(key); found != known.end()) {
+			return found->second;
+		}
+		auto made = make();
+		if (made) {
+			known.emplace(key, *made);
+		}
+		return made;
+	};
+	SoundLengths out;
+	out.sounds = [lengths, measure, cached](std::uint16_t n) {
+		return cached(lengths->sounds, n, [&] { return measure(n, {}); });
+	};
+	out.cries = [lengths, measure, cached](std::uint16_t species) {
+		return cached(lengths->cries, species, [&] {
+			return measure(formats::sound::crySequence,
+						   formats::sound::waveCycles(lengths->archive, formats::sound::cryBank(species)));
+		});
+	};
+	return out;
+}
+
+namespace {
+
+// Bit X when party member X is in `saved` by personality and `marked` says so of its entry.
+template <class Marked>
+std::uint8_t savedSlots(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved,
+						Marked marked) {
+	std::uint8_t out = 0;
+	for (std::size_t slot = 0; slot < party.size(); ++slot) {
+		const auto found = std::ranges::find(saved, party[slot].personality, &formats::PartyMember::personality);
+		if (found != saved.end() && marked(*found)) {
+			out = static_cast<std::uint8_t>(out | 1u << slot);
+		}
+	}
+	return out;
+}
+
+}  // namespace
+
+std::uint8_t partyEventSlots(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved) {
+	constexpr std::size_t kEventAt = 0x18;  // section B (script-commands/800-899.md, Command 811)
+	constexpr std::uint8_t kEventBit = 0x01;
+	return savedSlots(party, saved,
+					  [](const formats::PartyMember &m) { return (m.section(1)[kEventAt] & kEventBit) != 0; });
+}
+
+std::vector<std::array<std::uint32_t, 3>> partyRibbonWords(std::span<const sim::battle::Battler> party,
+															 std::span<const formats::PartyMember> saved,
+															 std::span<const script::RibbonKept> kept) {
+	std::vector<std::array<std::uint32_t, 3>> out;
+	for (const sim::battle::Battler &member : party) {
+		std::array<std::uint32_t, 3> words{};
+		const auto found = std::ranges::find(saved, member.personality, &formats::PartyMember::personality);
+		for (std::size_t r = 0; r < kRibbonWords.size() && found != saved.end(); ++r) {
+			const auto &bytes = found->section(kRibbonWords[r].first);
+			for (std::size_t b = 0; b < sizeof(std::uint32_t); ++b) {
+				words[r] |= static_cast<std::uint32_t>(bytes[kRibbonWords[r].second + b]) << (8 * b);
+			}
+		}
+		for (const script::RibbonKept &k : kept) {
+			if (const auto bit = script::ribbonBit(k.field); bit && k.personality == member.personality) {
+				words[bit->run] |= 1u << bit->bit;
+			}
+		}
+		out.push_back(words);
+	}
+	return out;
+}
+
+std::uint8_t partyRibbonCount(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved) {
+	// Each run of ribbon bits: the section (A 0, B 1, C 2), the u32's offset in it, and the bits that are ribbons.
+	struct Ribbons {
+		std::size_t section;
+		std::size_t at;
+		std::uint32_t bits;
+	};
+	constexpr std::array<Ribbons, 3> kRibbons{{{0, 0x1C, 0x0FFFFFFFu}, {1, 0x14, 0xFFFFFFFFu}, {2, 0x18, 0x000FFFFFu}}};
+	std::array<std::uint32_t, kRibbons.size()> held{};
+	for (const sim::battle::Battler &member : party) {
+		const auto found = std::ranges::find(saved, member.personality, &formats::PartyMember::personality);
+		if (member.egg || found == saved.end()) {
+			continue;
+		}
+		for (std::size_t r = 0; r < kRibbons.size(); ++r) {
+			const auto &bytes = found->section(kRibbons[r].section);
+			std::uint32_t word = 0;
+			for (std::size_t b = 0; b < sizeof word; ++b) {
+				word |= static_cast<std::uint32_t>(bytes[kRibbons[r].at + b]) << (8 * b);
+			}
+			held[r] |= word & kRibbons[r].bits;
+		}
+	}
+	int count = 0;
+	for (const std::uint32_t h : held) {
+		count += std::popcount(h);
+	}
+	return static_cast<std::uint8_t>(count);
+}
+
+std::uint8_t partyBadSlots(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved) {
+	constexpr std::uint16_t kBadBit = 0x04;  // the entry's word at + 4 (script-commands/600-699.md, Command 695)
+	return savedSlots(party, saved, [](const formats::PartyMember &m) { return (m.flags & kBadBit) != 0; });
+}
+
+std::vector<std::uint16_t> paddedDigits(const script::BufferNumber &number) {
+	constexpr std::uint16_t kDigitZero = 0x121, kSpace = 0x1E2;  // the font's '0' and space (text.md, Characters)
+	constexpr std::uint32_t kBase = 10;
+	std::vector<std::uint16_t> out;
+	std::uint32_t value = number.value;
+	do {
+		out.insert(out.begin(), static_cast<std::uint16_t>(kDigitZero + value % kBase));
+		value /= kBase;
+	} while (value != 0);
+	if (number.pad != script::NumberPad::None && out.size() < number.digits) {
+		const std::uint16_t fill = number.pad == script::NumberPad::Spaces ? kSpace : kDigitZero;
+		out.insert(out.begin(), number.digits - out.size(), fill);
+	}
+	return out;
+}
+
+bool serveAtOnce(script::ScriptState &scripts) {
+	scripts.tramRide.reset();
+	if (scripts.towerRecord && scripts.towerRecord->a != 0) {
+		scripts.towerRecord.reset();
+	}
+	if (scripts.screen != script::Screen::Overlay121 && scripts.screen != script::Screen::Phrase &&
+		scripts.screen != script::Screen::Autograph && scripts.screen != script::Screen::GameClear &&
+		scripts.screen != script::Screen::Hatch) {
+		// 800's swirl is drawn and the runner ends it; 782's, 299's and 428's are served (closePhrase, closeAutograph,
+		// closeHatch); 176's game clear is never left (Game::step)
+		scripts.screen.reset();
+	}
+	// 176's game clear (script-commands/100-199.md, Command 176): as its screen opens, the party is healed and the game
+	// saved; that save adds the Hall of Fame entry (Game::saveBytes).
+	if (scripts.screen == script::Screen::GameClear && scripts.screenFrames == 0) {
+		scripts.heal = true;
+		scripts.saveAsked = true;
+	}
+	if (const auto sail = std::exchange(scripts.sail, std::nullopt)) {
+		scripts.warpTo = script::WarpTo{sail->zone, sail->x, sail->z, sail->facing};
+	}
+	return std::exchange(scripts.extraSaveAsked, false);
+}
+
+std::uint16_t filledBoxSlots(const sim::wild::State &wild) {
+	return static_cast<std::uint16_t>(std::ranges::count(wild.boxFilled, true));
+}
+
+std::vector<std::array<std::uint8_t, script::kConditions>> partyConditions(const sim::wild::State &wild) {
+	std::vector<std::array<std::uint8_t, script::kConditions>> out;
+	for (const sim::battle::Battler &member : wild.party) {
+		const auto traded = std::ranges::find(wild.traded, member.personality, &sim::trade::Traded::personality);
+		out.push_back(traded == wild.traded.end() ? std::array<std::uint8_t, script::kConditions>{} : traded->contest);
+	}
+	return out;
+}
+
+rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image) {
+	auto bytes = rom::codeAt(image, kDoorModelTable, kDoorModelCount * sizeof(std::uint32_t));
+	if (!bytes) {
+		return std::unexpected(Error{"the door models: " + bytes.error().message});
+	}
+	std::vector<std::uint32_t> out;
+	for (std::uint32_t i = 0; i < kDoorModelCount; ++i) {
+		out.push_back(rom::le32(*bytes, i * sizeof(std::uint32_t)));
+	}
+	return out;
+}
+
+std::uint32_t battleResult(sim::wild::Outcome outcome) {
+	switch (outcome) {
+	case sim::wild::Outcome::Won:
+		return script::battleEnd::kWon;
+	case sim::wild::Outcome::Lost:
+		return script::battleEnd::kLost;
+	case sim::wild::Outcome::Ran:
+		return script::battleEnd::kRan;
+	case sim::wild::Outcome::Caught:
+		return script::battleEnd::kCaught;
+	}
+	return script::battleEnd::kWon;
+}
+
+WalkwayPlace walkwayPlace(const sim::WalkwayProp &prop, float rotation) {
+	constexpr float kTile = 16, kHalfTile = kTile / 2;
+	constexpr float kQuarterTurn = std::numbers::pi_v<float> / 2;
+	const bool aboutX = (prop.flags & kWalkwayAboutX) != 0;
+	const float turns = (prop.flags & kWalkwayBack) != 0 ? -rotation : rotation;
+	return {{static_cast<float>(prop.x) * kTile + kHalfTile, static_cast<float>(prop.y) * kTile + (aboutX ? kHalfTile : 0),
+			 static_cast<float>(prop.z) * kTile + kHalfTile},
+			(static_cast<float>(prop.flags & kWalkwayQuarters) + turns) * kQuarterTurn,
+			aboutX};
+}
+
+float walkwayQuarters(const script::Walkways &walkways) {
+	const auto rotation = static_cast<float>(walkways.rotation);
+	if (!walkways.turn || walkways.turn->kind >= script::kWalkwayTurns) {
+		return rotation;
+	}
+	// By 374's kind of turn: a quarter on, a quarter back, a half (script-commands/300-399.md, Command 374).
+	constexpr std::array<int, script::kWalkwayTurns> kQuartersByTurn{1, -1, 2};
+	const int quarters = kQuartersByTurn[walkways.turn->kind];
+	const int steps = std::abs(quarters) * kWalkwayStepsPerQuarter;
+	const int elapsed = walkways.turn->elapsed;
+	const int done =
+		elapsed < kWalkwayFirstStep ? 0 : std::min<int>((elapsed - kWalkwayFirstStep) / kWalkwayStepFrames + 1, steps);
+	const int direction = quarters < 0 ? -1 : 1;
+	return rotation - static_cast<float>(direction * (steps - done)) / static_cast<float>(kWalkwayStepsPerQuarter);
+}
+
+rom::Result<std::optional<std::uint16_t>> marshStep(script::ScriptState &scripts) {
+	auto visiting = script::flag(scripts, script::kMarshFlag);
+	if (!visiting) {
+		return std::unexpected(Error{"the Great Marsh flag: " + visiting.error().message});
+	}
+	if (!*visiting) {
+		return std::optional<std::uint16_t>{};
+	}
+	script::Marsh &marsh = scripts.marsh;
+	if (marsh.balls == 0) {
+		return std::optional{kMarshNoBallsScript};
+	}
+	marsh.steps = static_cast<std::uint16_t>(marsh.steps + 1);
+	if (marsh.steps >= kMarshStepLimit) {
+		return std::optional{kMarshTimeUpScript};
+	}
+	return std::optional<std::uint16_t>{};
+}
+
+rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree) {
+	auto trainers = tree.archive("poketool/trainer/trdata.narc");
+	if (!trainers) {
+		return std::unexpected(Error{"the trainers: " + trainers.error().message});
+	}
+	return [trainers = std::move(*trainers)](std::uint16_t index) -> std::optional<std::uint32_t> {
+		auto m = trainers.member(index);
+		if (!m || !rom::fits(*m, 0x10, 4)) {
+			return std::nullopt;
+		}
+		return rom::le32(*m, 0x10);
+	};
+}
+
+}  // namespace pt::apps
