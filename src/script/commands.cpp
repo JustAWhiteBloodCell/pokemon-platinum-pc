@@ -655,6 +655,9 @@ Commands Commands::engine() {
 	addFlowCommands(c);
 	addSoundCommands(c);
 	addTextCommands(c);
+	addMenuCommands(c);
+	addBufferCommands(c);
+	addMoneyCommands(c);
 	addPeopleCommands(c);
 	addFieldCommands(c);
 	addPartyCommands(c);

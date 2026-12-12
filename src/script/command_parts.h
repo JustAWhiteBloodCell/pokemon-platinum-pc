@@ -67,6 +67,9 @@ template <class Answer> Commands::Meaning given(Command command, Answer answer) 
 void addFlowCommands(Commands &c);
 void addSoundCommands(Commands &c);
 void addTextCommands(Commands &c);
+void addMenuCommands(Commands &c);
+void addBufferCommands(Commands &c);
+void addMoneyCommands(Commands &c);
 void addPeopleCommands(Commands &c);
 void addFieldCommands(Commands &c);
 void addPartyCommands(Commands &c);
