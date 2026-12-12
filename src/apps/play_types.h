@@ -77,6 +77,8 @@ struct PlayOptions {
 	// The game clock's date (year - 2000, month, day), which a catch is met on; the harness's clock by default.
 	std::array<std::uint8_t, 3> date{26, 1, 1};
 	std::optional<formats::Save> startSave;
+	// The load enters its zone first, as a warp does: a save that continues at its return point (startFromSave).
+	bool enterAtStart = false;
 	std::vector<std::uint8_t> saveFile;
 	// The game's clock: the hour picks the wild species, and only 12 is measured (sim::grassStep).
 	std::uint8_t hour = 12;

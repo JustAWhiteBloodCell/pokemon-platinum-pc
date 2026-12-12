@@ -262,7 +262,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	}
 	// The field starts; a game not loaded from a save enters its zone first, as a warp does. A load keeps the saved
 	// people and runs no entry (field-movement.md, Level scripts).
-	if (!game->startSave_) {
+	if (!game->startSave_ || options.enterAtStart) {
 		if (auto entered = game->enterZone(game->state_, game->scripts_); !entered) {
 			return std::unexpected(entered.error());
 		}
@@ -370,6 +370,26 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 			return std::unexpected(Error{"the save's party has a Pokémon with more HP than its maximum"});
 		}
 		options.party.push_back(b);
+	}
+	// With flag 0x966 set (176 sets it after the game clear, as the Battle Tower's 477 does), a load clears it and
+	// starts at the return point, entering the zone as a warp does (script-commands/100-199.md, Command 176).
+	constexpr std::uint16_t kContinueAtReturnFlag = 0x966;
+	auto atReturn = script::flag(options.scripts, kContinueAtReturnFlag);
+	if (!atReturn) {
+		return std::unexpected(Error{atReturn.error().message});
+	}
+	if (*atReturn) {
+		const formats::LocationRecord &back = save.returnPoint;
+		if (back.zone > 0xFFFF || back.facing > 3) {
+			return std::unexpected(Error{"the save's return point has a zone past 16 bits or a facing none of the four"});
+		}
+		if (auto cleared = script::setFlag(options.scripts, kContinueAtReturnFlag, false); !cleared) {
+			return std::unexpected(Error{cleared.error().message});
+		}
+		options.zone = static_cast<std::uint16_t>(back.zone);
+		options.at = std::array<std::int32_t, 2>{static_cast<std::int32_t>(back.x), static_cast<std::int32_t>(back.z)};
+		options.facing = static_cast<sim::Facing>(back.facing);
+		options.enterAtStart = true;
 	}
 	return {};
 }

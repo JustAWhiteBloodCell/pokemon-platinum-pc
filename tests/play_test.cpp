@@ -421,6 +421,7 @@ void playersRom() {
 	useFades();
 	conditionsGiven();
 	fromSave(*image, options);
+	continuesAtReturn(*image, options);
 	savesFromPlay(*image, options);
 	playersSaveCatch(*image, options);
 	talking(*image, options);

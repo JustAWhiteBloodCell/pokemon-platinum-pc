@@ -459,4 +459,31 @@ void playersSaveCatch(const rom::Image &image, const apps::PlayOptions &base) {
 	std::printf("play_test: a catch of species %u saved into %s\n", (*g)->wild().party.back().species, out);
 }
 
+// A save made after the game clear (flag 0x966 set, the return point at the bed) continues at the return point, not
+// in the League, with the flag cleared; without the flag it continues where it was saved (script-commands/100-199.md,
+// Command 176).
+void continuesAtReturn(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::size_t kContinueAtReturnFlag = 0x966;
+	formats::Save save;
+	save.zone = 187;  // the League's room of 176
+	save.x = 8;
+	save.y = 5;
+	save.name.fill(0xFFFF);
+	save.returnPoint = {415, formats::kNoWarp, 4, 6, 0};
+	apps::PlayOptions kept = base;
+	PT_CHECK(apps::startFromSave(save, kept).has_value() && kept.zone == 187 && !kept.enterAtStart);
+	save.flags[kContinueAtReturnFlag / 8] |= static_cast<std::uint8_t>(1 << kContinueAtReturnFlag % 8);
+	apps::PlayOptions options = base;
+	PT_CHECK(apps::startFromSave(save, options).has_value());
+	PT_CHECK(options.zone == 415 && options.at == (std::array<std::int32_t, 2>{4, 6}) &&
+			 options.facing == sim::Facing::Up && options.enterAtStart);
+	PT_CHECK(!(options.scripts.flags[kContinueAtReturnFlag / 8] >> kContinueAtReturnFlag % 8 & 1));
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (game) {
+		const auto &s = (*game)->state();
+		PT_CHECK(s.zone == 415 && s.x == 4 && s.z == 6);
+	}
+}
+
 }  // namespace pt::play_test
