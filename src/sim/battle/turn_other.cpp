@@ -1,0 +1,367 @@
+// Turns: the actions that are not moves: running, balls, items, switching and sending in, and the Great
+// Marsh's turn (battle.md, Running; Catching; Switching; The Great Marsh's battle).
+
+#include "sim/battle/turn_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <utility>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+// The player's run, after the enemy's choice (battle.md, Running).
+Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, Turn turn) {
+	const Battler &self = state.battlers[0], &foe = state.battlers[1];
+	if (self.stages[Speed] != kNeutralStage || foe.stages[Speed] != kNeutralStage) {
+		return fail("battle: running with a speed stage is not measured");
+	}
+	if (self.speed == foe.speed) {
+		return fail("battle: running at equal speeds is not measured");
+	}
+	if ((self.moveEffects & kRooted) != 0) {
+		return fail("battle: running while rooted by Ingrain is not measured");
+	}
+	if ((self.condition & kHeld) != 0 && self.ability != Ability::RunAway) {
+		// it cannot escape and is asked again: no turn, the enemy's choice drawn (battle-moves.md, Mean Look)
+		return turn;
+	}
+	BattleState next = state;
+	opening(next);
+	bool away = self.ability == Ability::RunAway || self.speed > foe.speed;
+	if (!away) {
+		const std::uint32_t odds = (self.speed * 128u / foe.speed + 30u * next.escapes) & 0xFF;
+		away = next.rng.next() % 256 < odds;
+		next.escapes += 1;
+	}
+	if (away) {
+		next.over = next.ran = true;
+		state = std::move(next);
+		return turn;
+	}
+	next.rng.next();  // a pair after the failed run
+	next.rng.next();
+	if (auto r = alone(next, 1, enemySlot, data, turn); !r) {
+		return std::unexpected(r.error());
+	}
+	state = std::move(next);
+	return turn;
+}
+
+// After an action that is not a move (a failed ball, an item): one pair, the enemy's move, the closing pair, as after a
+// failed run.
+Result<Turn> enemyAlone(BattleState &state, BattleState next, std::uint8_t enemySlot, const Data &data, Turn turn) {
+	next.rng.next();
+	next.rng.next();
+	if (auto r = alone(next, 1, enemySlot, data, turn); !r) {
+		return std::unexpected(r.error());
+	}
+	state = std::move(next);
+	return turn;
+}
+
+// A ball's catch value, or why it cannot be thrown; checked before the enemy's choice draws.
+Result<std::uint32_t> throwable(const BattleState &state, std::uint16_t ball, const Data &data) {
+	const Battler &self = state.battlers[0], &foe = state.battlers[1];
+	if (self.speed == foe.speed || self.stages[Speed] != kNeutralStage || foe.stages[Speed] != kNeutralStage) {
+		return fail("battle: a ball at equal speeds or with a speed stage is not measured");
+	}
+	if (foe.species >= data.species.size()) {
+		return fail(std::format("battle: no species {}", foe.species));
+	}
+	return catchValue(foe, ball, data.species[foe.species].catchRate, 0);
+}
+
+// The player's ball, after the enemy's choice (battle.md, Catching): the turn's opening draws, a draw a shake until
+// one fails or four pass, then as a failed run.
+Result<Turn> thrown(BattleState &state, std::uint16_t ball, std::uint32_t value, std::uint8_t enemySlot,
+                    const Data &data, Turn turn) {
+	BattleState next = state;
+	opening(next);
+	Turn::Throw t{.ball = ball};
+	if (ball != kMasterBall && value >= 255) {
+		t.shakes = 4;
+	} else {
+		const std::uint16_t below = ball == kMasterBall ? 0x4103 : shakeThreshold(value);
+		while (t.shakes < 4 && next.rng.next() < below) {
+			++t.shakes;
+		}
+	}
+	t.caught = ball == kMasterBall || t.shakes == 4;
+	turn.thrown = t;
+	if (t.caught) {
+		next.over = next.caught = true;
+		next.turns += 1;
+		state = std::move(next);
+		return turn;
+	}
+	return enemyAlone(state, std::move(next), enemySlot, data, std::move(turn));
+}
+
+// An item on the fighter (battle.md, Healing items): healed as it is chosen, then the turn's opening draws and the
+// enemy's move alone.
+Result<Turn> healed(BattleState &state, std::uint16_t hp, std::uint8_t enemySlot, const Data &data, Turn turn) {
+	BattleState next = state;
+	Battler &self = next.battlers[0];
+	const std::uint16_t given = std::min<std::uint16_t>(hp, static_cast<std::uint16_t>(self.maxHp - self.hp));
+	self.hp = static_cast<std::uint16_t>(self.hp + given);
+	turn.healed = given;
+	opening(next);
+	return enemyAlone(state, std::move(next), enemySlot, data, std::move(turn));
+}
+
+// The player's switch, after the enemy's choice (battle.md, Switching): the newcomer in, one pair, the enemy's move.
+Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t enemySlot, const Data &data, Turn turn) {
+	state.lastMoveUnknown = true;
+	BattleState next = state;
+	opening(next);
+	const bool pursued = next.battlers[1].moves[enemySlot] < data.moves.size() &&
+	                     data.moves[next.battlers[1].moves[enemySlot]].effect == Effect::Pursuit;
+	if (pursued) {
+		if (auto r = pursue(next, 1, enemySlot, 0, data, turn); !r) {
+			return std::unexpected(r.error());
+		}
+	}
+	next.battlers[0] = newcomer;
+	next.battlers[0].stages.fill(kNeutralStage);
+	unlock(next, 0);
+	next.battlers[0].condition = 0;
+	next.battlers[0].moveEffects = 0;
+	next.battlers[0].counters = 0;
+	let(next, 0);
+	intimidate(next, 0);
+	next.trapper[0] = kNoBattler;
+	next.rng.next();  // the newcomer's ability pass
+	next.rng.next();
+	if (pursued) {
+		next.rng.next();  // the turn's end, as after a move
+		next.rng.next();
+		next.turns += 1;
+	} else if (auto r = alone(next, 1, enemySlot, data, turn); !r) {
+		return std::unexpected(r.error());
+	}
+	state = std::move(next);
+	return turn;
+}
+
+// The player's move after the reserve `index` comes in, as the player's own switch the other way round (battle.md,
+// The trainer's switch out): the turn's opening draws, the newcomer's ability pass, the player's move, the closing pair.
+Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t playerSlot, const Data &data, Turn turn) {
+	BattleState next = state;
+	const Battler &newcomer = next.reserve[index];
+	if (hazardous(next, 1)) {
+		return fail("battle: the trainer's switch out onto Stealth Rock or Toxic Spikes is not measured");
+	}
+	if (next.battlers[0].speed == next.battlers[1].speed || next.battlers[0].speed == newcomer.speed) {
+		return fail("battle: the trainer's switch out at equal speeds is not measured");
+	}
+	opening(next);
+	const std::uint8_t member = next.reserveMember[index];
+	swapIn(next, 1, index);
+	next.rng.next();  // the newcomer's ability pass
+	next.rng.next();
+	if (auto r = alone(next, 0, playerSlot, data, turn); !r) {
+		return std::unexpected(r.error());
+	}
+	if (!turn.actions.empty() && turn.actions.back().battler == 0) {
+		next.lastMove = turn.actions.back().move;
+	}
+	turn.enemySwitched = member;
+	state = std::move(next);
+	return turn;
+}
+
+// `newcomer` out on `side`: stages neutral, and nothing of the one before it kept.
+void enter(BattleState &state, const Battler &newcomer, std::uint8_t side) {
+	state.battlers[side] = newcomer;
+	state.battlers[side].stages.fill(kNeutralStage);
+	unlock(state, side);
+	state.battlers[side].condition = 0;
+	state.battlers[side].moveEffects = 0;
+	state.battlers[side].counters = 0;
+	let(state, side);
+	intimidate(state, side);
+	state.trapper[side] = kNoBattler;
+	if (side == 1) {
+		state.lastMove = 0;
+		state.lastMoveUnknown = false;
+	}
+}
+
+Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t side) {
+	if (side > 1 || (side == 1 && state.kind != Kind::Trainer) || !state.over || state.ran ||
+	    state.battlers[side].hp != 0 || state.battlers[1 - side].hp == 0 || newcomer.hp == 0) {
+		return fail("battle: a Pokémon is sent in only after its side's fainted, to one able to fight");
+	}
+	if (state.rocks[side]) {
+		return fail("battle: a Pokémon sent in onto Stealth Rock in a single battle is not measured");
+	}
+	enter(state, newcomer, side);
+	if (auto r = spikesIn(state, side); !r) {
+		return r;
+	}
+	state.over = false;
+	state.rng.next();  // its ability pass
+	state.rng.next();
+	return {};
+}
+
+Result<void> shiftIn(BattleState &state, const Battler &newcomer) {
+	if (state.kind != Kind::Trainer || state.over || newcomer.hp == 0) {
+		return fail("battle: a free switch is made only in a trainer battle that goes on, to one able to fight");
+	}
+	if (hazardous(state, 0)) {
+		return fail("battle: a free switch onto Stealth Rock or Toxic Spikes is not measured");
+	}
+	enter(state, newcomer, 0);
+	return {};
+}
+
+Result<std::uint8_t> sendInNext(BattleState &state, const Data &data) {
+	if (state.reserves == 0) {
+		return fail("battle: the trainer has no Pokémon left to send in");
+	}
+	auto picked = state.reserves == 1 ? Result<std::size_t>{0} :
+	              nextMember(std::span<const Battler>(state.reserve.data(), state.reserves), state.battlers[1],
+	                         state.battlers[0], data);
+	if (!picked) {
+		return std::unexpected(picked.error());
+	}
+	const std::size_t at = *picked;
+	const std::uint8_t member = state.reserveMember[at];
+	BattleState next = state;
+	if (auto r = sendIn(next, state.reserve[at], 1); !r) {
+		return std::unexpected(r.error());
+	}
+	for (std::size_t i = at; i + 1 < next.reserves; ++i) {
+		next.reserve[i] = next.reserve[i + 1];
+		next.reserveMember[i] = next.reserveMember[i + 1];
+	}
+	next.reserves -= 1;
+	next.reserve[next.reserves] = {};
+	next.reserveMember[next.reserves] = 0;
+	next.enemyMember = member;
+	state = std::move(next);
+	return member;
+}
+
+// The Great Marsh's share of a rate by its catch or flee byte: 10/40 at 0, 10/10 at 6, 40/10 at 12
+// (battle.md, The Great Marsh's battle).
+constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, kMarshMost + 1> kMarshShares{{
+	{10, 40}, {10, 35}, {10, 30}, {10, 25}, {10, 20}, {10, 15}, {10, 10},
+	{15, 10}, {20, 10}, {25, 10}, {30, 10}, {35, 10}, {40, 10},
+}};
+std::uint32_t marshShare(std::uint32_t rate, std::uint8_t byte) {
+	return rate * kMarshShares[byte].first / kMarshShares[byte].second;
+}
+
+// Bait and mud: one byte moves by `always`, the other by `chance` unless the draw % 10 is 0.
+struct Thrown {
+	MarshAction action;
+	std::uint8_t BattleState::*always;
+	int alwaysStep;
+	std::uint8_t BattleState::*chance;
+	int chanceStep;
+};
+constexpr std::array<Thrown, 2> kThrown{{
+	{MarshAction::Bait, &BattleState::marshCatch, 1, &BattleState::marshFlee, 1},
+	{MarshAction::Mud, &BattleState::marshFlee, -1, &BattleState::marshCatch, -1},
+}};
+constexpr std::uint32_t kPicks = 10, kFleeRoll = 255;
+
+void moveByte(BattleState &s, std::uint8_t BattleState::*byte, int step) {
+	s.*byte = static_cast<std::uint8_t>(std::clamp(int(s.*byte) + step, 0, int(kMarshMost)));
+}
+
+Result<void> marshFleeTest(BattleState &state, const Data &data) {
+	const Battler &foe = state.battlers[1];
+	if (foe.species >= data.species.size()) {
+		return fail(std::format("battle: no species {}", foe.species));
+	}
+	const std::uint32_t flee = marshShare(data.species[foe.species].safariFlee, state.marshFlee);
+	state.fleeing = state.rng.next() % kFleeRoll <= flee;
+	return {};
+}
+
+// A turn of the Great Marsh's battle (battle.md, The Great Marsh's battle): the turn's opening draws; a run,
+// which always gets away; else the player's ball, bait or mud, the wild Pokémon's flee if it chose one, and
+// the next menu's draws.
+Result<Turn> stepMarsh(BattleState &state, const TurnInput &input, const Data &data) {
+	if (!input.marsh || input.run || input.ball || input.switchTo || input.heal || input.enemySlot) {
+		return fail("battle: the Great Marsh's battle takes only a ball, bait, mud or a run");
+	}
+	const Battler &foe = state.battlers[1];
+	if (foe.species >= data.species.size()) {
+		return fail(std::format("battle: no species {}", foe.species));
+	}
+	Turn turn;
+	Turn::Marsh m;
+	BattleState next = state;
+	next.turns += 1;
+	opening(next);
+	// At equal speeds the game sorts after the opening, after the action and around the closing pair; a sort
+	// draws only then (battle.md, The Great Marsh's battle).
+	(void)sortBySpeed(next);
+	if (*input.marsh == MarshAction::Run) {
+		next.over = next.ran = true;
+		m.balls = next.balls;
+		turn.marsh = m;
+		state = std::move(next);
+		return turn;
+	}
+	if (*input.marsh == MarshAction::Ball) {
+		if (next.balls == 0) {
+			return fail("battle: no ball is left to throw");
+		}
+		--next.balls;
+		const auto value =
+			catchValue(foe, kSafariBall, marshShare(data.species[foe.species].catchRate, next.marshCatch), 0);
+		if (!value) {
+			return std::unexpected(value.error());
+		}
+		Turn::Throw t{.ball = kSafariBall};
+		const std::uint16_t below = shakeThreshold(*value);
+		while (t.shakes < 4 && (*value >= 255 || next.rng.next() < below)) {
+			++t.shakes;
+		}
+		t.caught = t.shakes == 4;
+		turn.thrown = t;
+		next.over = next.caught = t.caught;
+		m.ballsOut = !t.caught && next.balls == 0;
+		next.over = next.over || m.ballsOut;
+	} else {
+		const auto *thrown = std::ranges::find(kThrown, *input.marsh, &Thrown::action);
+		m.pick = static_cast<std::uint8_t>(next.rng.next() % kPicks);
+		moveByte(next, thrown->always, thrown->alwaysStep);
+		if (m.pick != 0) {
+			moveByte(next, thrown->chance, thrown->chanceStep);
+		}
+	}
+	(void)sortBySpeed(next);
+	if (!next.over && next.fleeing) {
+		m.fled = next.over = true;
+	}
+	if (!next.over) {
+		(void)sortBySpeed(next);
+		(void)sortBySpeed(next);
+		next.rng.next();  // the closing pair, as a battle's start makes (battle.md, The Great Marsh's battle)
+		next.rng.next();
+		(void)sortBySpeed(next);
+		if (auto r = marshFleeTest(next, data); !r) {
+			return std::unexpected(r.error());
+		}
+	}
+	m.balls = next.balls;
+	turn.marsh = m;
+	state = std::move(next);
+	return turn;
+}
+
+}  // namespace pt::sim::battle

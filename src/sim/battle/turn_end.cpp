@@ -1,0 +1,373 @@
+// Turns: the turn's end: weather, Uproar, rampages, Yawn, drains and the closing steps (battle.md, A whole
+// turn).
+
+#include "sim/battle/turn_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <utility>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+// The weathers that cost HP at each turn's end, and who is spared: a battler of these types, or with this
+// ability (battle-moves.md, Sandstorm; Rain Dance and Hail).
+struct WeatherLoss {
+	Weather weather;
+	std::array<Type, 3> spared;
+	Ability shelter;
+};
+constexpr std::array<WeatherLoss, 2> kWeatherLosses{{
+	{Weather::Sand, {Type::Rock, Type::Ground, Type::Steel}, Ability::SandVeil},
+	{Weather::Hail, {Type::Ice, Type::Ice, Type::Ice}, Ability::SnowCloak},
+}};
+
+// The weather's step at the turn's end, before every battler's (battle-moves.md, Sandstorm; Sunny Day; Rain
+// Dance and Hail): its count falls, and at 0 it stops; else sand and hail take a sixteenth of the maximum HP,
+// at least 1, from each battler standing that is not of a type spared and has neither the sheltering ability
+// nor Magic Guard. A faint from it is refused. Sun and rain hurt nobody; the abilities that work in a weather
+// are refused while it is up.
+Result<void> weatherStep(BattleState &state, Turn &turn) {
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		if (weatherAbility(state.weather, state.battlers[b].ability)) {
+			return fail(std::format("battle: ability {} in weather {} is not measured",
+			                        state.battlers[b].ability, static_cast<int>(state.weather)));
+		}
+	}
+	if (state.weatherLeft == 0) {
+		return {};
+	}
+	if (--state.weatherLeft == 0) {
+		state.weather = Weather::None;
+		return {};
+	}
+	const Weather w = weatherAt(state);
+	const auto *loss = std::ranges::find(kWeatherLosses, w, &WeatherLoss::weather);
+	if (loss == kWeatherLosses.end()) {
+		return {};
+	}
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		Battler &x = state.battlers[b];
+		const bool spared = std::ranges::any_of(x.types, [&](std::uint8_t t) {
+			return std::ranges::any_of(loss->spared, [t](Type s) { return t == raw(s); });
+		});
+		if (x.hp == 0 || spared || x.ability == loss->shelter || x.ability == Ability::MagicGuard) {
+			continue;
+		}
+		const auto lost = static_cast<std::uint16_t>(std::max(x.maxHp / kSandShare, 1));
+		if (lost >= x.hp) {
+			return fail(std::format("battle: battler {} fainting in weather {} is not measured", b,
+			                        static_cast<int>(w)));
+		}
+		x.hp = static_cast<std::uint16_t>(x.hp - lost);
+		turn.sanded[b] = lost;
+	}
+	return {};
+}
+
+// Uproar's step at the turn's end (battle-moves.md, Uproar): its turns fall by 1, and at 0 it ends. A battler
+// asleep while one runs, and an uproar whose user did not hit this turn, are refused: the waking and the
+// early end are not measured.
+Result<void> uproarStep(BattleState &state, const Turn &turn) {
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		Battler &x = state.battlers[b];
+		if ((x.condition & kUproarTurns) == 0) {
+			continue;
+		}
+		const auto asleep = [](const Battler &y) { return y.hp > 0 && (y.status & kSleepTurns) != 0; };
+		if (std::ranges::any_of(std::span(state.battlers).first(state.count), asleep)) {
+			return fail("battle: a battler asleep during an uproar is not measured");
+		}
+		if (!std::ranges::any_of(turn.actions, [b](const Action &a) { return a.battler == b && a.hit; })) {
+			return fail(
+				std::format("battle: battler {}'s uproar without a hit this turn is not measured", b));
+		}
+		x.condition -= kUproarTurn;
+	}
+	return {};
+}
+
+// Petal Dance's step at the turn's end (battle-moves.md, Petal Dance): its turns fall by 1. Kept from
+// moving this turn, the lock ends there; at 0 a battler not confused, without Own Tempo, is confused for a
+// draw % 4 + 2 turns. One asleep at the turn's end, and two in its turns at once (the game goes in speed
+// order), are refused.
+Result<void> rampageStep(BattleState &state, const Turn &turn) {
+	const auto rampaging = [](const Battler &y) { return (y.condition & kRampageTurns) != 0; };
+	if (std::ranges::count_if(std::span(state.battlers).first(state.count), rampaging) > 1) {
+		return fail("battle: two battlers in Petal Dance's turns at once are not measured");
+	}
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		Battler &x = state.battlers[b];
+		if ((x.condition & kRampageTurns) == 0) {
+			continue;
+		}
+		if ((x.status & kSleepTurns) != 0) {
+			return fail(std::format("battle: battler {} asleep in Petal Dance's turns is not measured", b));
+		}
+		x.condition -= kRampageTurn;
+		if (!std::ranges::any_of(turn.actions, [b](const Action &a) { return a.battler == b; })) {
+			x.condition &= ~kRampageTurns;
+			continue;
+		}
+		if ((x.condition & kRampageTurns) != 0 || (x.condition & kConfusionTurns) != 0 ||
+		    x.ability == Ability::OwnTempo) {
+			continue;
+		}
+		x.condition |= state.rng.next() % kLengthSpan + kConfusionShortest;
+	}
+	return {};
+}
+
+// Yawn's drowsy count at the turn's end (battle-moves.md, Yawn): 1 off; at 0 a battler with no status falls
+// asleep, one draw for its turns, 2 to 5. Two falling asleep at one end, or one in Bounce or Dig, are refused.
+Result<void> drowsyStep(BattleState &state, const Data &data) {
+	int asleep = 0;
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		Battler &x = state.battlers[b];
+		if ((x.moveEffects & kDrowsy) == 0 || x.hp == 0) {
+			continue;
+		}
+		x.moveEffects -= kDrowsyTurn;
+		if ((x.moveEffects & kDrowsy) != 0 || x.status != 0) {
+			continue;
+		}
+		if (++asleep > 1 || airborne(x, data) || underground(x, data) ||
+		    std::ranges::any_of(state.battlers, [](const Battler &y) { return (y.condition & kUproarTurns) != 0; })) {
+			return fail(std::format("battle: battler {} falling asleep from Yawn beside another, in an uproar or in "
+			                        "Bounce or Dig is not measured", b));
+		}
+		x.status = state.rng.next() % kLengthSpan + kSleepShortest;
+	}
+	return {};
+}
+
+// Leech Seed's loss at the turn's end, after the held items and before poison: an eighth of the maximum HP,
+// at least 1, to the battler in the seeder's slot while it stands; none with Magic Guard (battle-moves.md,
+// Leech Seed).
+Result<void> sapped(BattleState &state, std::uint8_t b, Turn &turn) {
+	Battler &x = state.battlers[b];
+	const auto seeder = static_cast<std::uint8_t>(x.moveEffects & kSeeder);
+	if ((x.moveEffects & kSeeded) == 0 || x.hp == 0 || x.ability == Ability::MagicGuard || !standing(state, seeder)) {
+		return {};
+	}
+	Battler &gainer = state.battlers[seeder];
+	if (x.ability == Ability::LiquidOoze) {
+		return fail("battle: Leech Seed at Liquid Ooze is not measured");
+	}
+	const auto loss = static_cast<std::uint16_t>(std::max(x.maxHp / kSeedShare, 1));
+	if (loss >= x.hp) {
+		return fail(std::format("battle: battler {} fainting from Leech Seed is not measured", b));
+	}
+	x.hp = static_cast<std::uint16_t>(x.hp - loss);
+	turn.sapped[b] = loss;
+	gainer.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(gainer.hp + loss, gainer.maxHp));
+	return {};
+}
+
+// Poison and burn, then a hold, at the turn's end, with no draw (battle.md, Burn and poison; battle-moves.md,
+// Wrap and Bind), and the Future Sight's landing (its place in the order is a guess), and the lasting
+// effects' turns (battle-moves.md, Lucky Chant; Lock-On).
+Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
+	// An ability that acts with a status gained this turn, as Shed Skin's draw here (battle.md, Abilities).
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		if (standing(state, b) && !abilityPlayed(state.battlers[b], state.count == kDoubleCount)) {
+			return fail(std::format("battle: ability {} with a status is not played",
+			                        state.battlers[b].ability));
+		}
+	}
+	if (auto r = weatherStep(state, turn); !r) {
+		return r;
+	}
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		Battler &x = state.battlers[b];
+		// Aqua Ring heals before the losses (battle-moves.md, Aqua Ring).
+		if ((x.moveEffects & kAquaRing) != 0 && x.hp > 0) {
+			turn.ringed[b] = std::min<std::uint16_t>(std::max<std::uint16_t>(x.maxHp / kAquaRingShare, 1), x.maxHp - x.hp);
+			x.hp = static_cast<std::uint16_t>(x.hp + turn.ringed[b]);
+		}
+		// Ingrain's roots heal next, with no draw (battle-moves.md, Ingrain).
+		if ((x.moveEffects & kRooted) != 0 && x.hp > 0) {
+			const auto rooted =
+				std::min<std::uint16_t>(std::max<std::uint16_t>(x.maxHp / kIngrainShare, 1), x.maxHp - x.hp);
+			turn.ringed[b] = static_cast<std::uint16_t>(turn.ringed[b] + rooted);
+			x.hp = static_cast<std::uint16_t>(x.hp + rooted);
+		}
+		// The held items' check comes after Aqua Ring, before the losses (battle-moves.md, Held items).
+		turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + heldHeal(state, b, data));
+		if (auto r = sapped(state, b, turn); !r) {
+			return r;
+		}
+		const std::uint16_t lost = residual(x);
+		turn.residual[b] = std::min(lost, x.hp);
+		x.hp = static_cast<std::uint16_t>(x.hp - turn.residual[b]);
+		if (turn.residual[b] > 0) {
+			if (auto r = knockedOut(state, b, data, turn); !r) {
+				return r;
+			}
+		}
+		// A curse's loss comes after poison and a burn (battle-moves.md, Curse).
+		if ((x.condition & kCursed) != 0 && x.hp > 0 && x.ability != Ability::MagicGuard) {
+			const auto loss = static_cast<std::uint16_t>(std::max(x.maxHp / kCurseLossShare, 1));
+			if (loss >= x.hp) {
+				return fail(std::format("battle: battler {} fainting from a curse is not measured", b));
+			}
+			x.hp = static_cast<std::uint16_t>(x.hp - loss);
+			turn.cursed[b] = loss;
+		}
+		auto squeezed = squeeze(x);
+		if (!squeezed) {
+			return std::unexpected(squeezed.error());
+		}
+		if (*squeezed >= x.hp && *squeezed > 0) {
+			return fail(std::format("battle: battler {} fainting from a hold is not measured", b));
+		}
+		x.hp = static_cast<std::uint16_t>(x.hp - *squeezed);
+		turn.squeezed[b] = *squeezed;
+		if ((x.condition & kTrapTurns) == 0) {
+			state.trapper[b] = kNoBattler;
+		}
+	}
+	// Petal Dance's step comes after the losses and before Yawn's (battle-moves.md, Petal Dance).
+	if (auto r = rampageStep(state, turn); !r) {
+		return r;
+	}
+	// Yawn's sleep comes after the losses and before Future Sight's landing (battle-moves.md, Yawn).
+	if (auto r = drowsyStep(state, data); !r) {
+		return r;
+	}
+	if (auto r = foreseenLanding(state, data, turn); !r) {
+		return r;
+	}
+	for (auto &side : state.screens) {  // battle-moves.md, Reflect and Light Screen
+		for (std::uint8_t &left : side) {
+			if (left != 0) {
+				--left;
+			}
+		}
+	}
+	for (std::uint8_t &left : state.safeguard) {  // after the screens (battle-moves.md, Safeguard)
+		if (left != 0) {
+			--left;
+		}
+	}
+	for (std::uint8_t &left : state.tailwind) {  // `guess`: after Safeguard (battle-moves.md, Tailwind)
+		if (left != 0) {
+			--left;
+		}
+	}
+	// Encore's count (battle-moves.md, Encore): 0 when its move left the slot or ran out of PP; at 0 the next
+	// end frees it.
+	for (std::uint8_t b = 0; b < state.encored.size(); ++b) {
+		if (b >= state.count || state.encored[b] == 0 || !standing(state, b)) {
+			continue;
+		}
+		const Battler &x = state.battlers[b];
+		std::uint8_t &left = state.encoreLeft[b];
+		if (x.moves[state.encoreSlot[b]] != state.encored[b] || x.pp[state.encoreSlot[b]] == 0) {
+			left = 0;
+		}
+		if (left != 0) {
+			--left;
+		} else {
+			state.encored[b] = 0;
+		}
+	}
+	// Charge's turns (battle-moves.md, Charge): at 0 its mark goes.
+	for (std::uint8_t b = 0; b < state.charged.size(); ++b) {
+		std::uint8_t &left = state.charged[b];
+		if (b < state.count && left != 0 && standing(state, b) && --left == 0) {
+			state.battlers[b].moveEffects &= ~kCharged;
+		}
+	}
+	// Disable's count (battle-moves.md, Disable): at once 0 when the move is gone; lowered while not 0; at 0
+	// the bar goes.
+	for (std::uint8_t b = 0; b < state.disabled.size(); ++b) {
+		if (b >= state.count || state.disabled[b] == 0 || !standing(state, b)) {
+			continue;
+		}
+		std::uint8_t &left = state.disableLeft[b];
+		if (!std::ranges::contains(state.battlers[b].moves, state.disabled[b])) {
+			left = 0;
+		}
+		if (left != 0) {
+			--left;
+		} else {
+			state.disabled[b] = 0;
+		}
+	}
+	for (std::uint8_t b = 0; b < state.taunted.size(); ++b) {  // battle-moves.md, Taunt
+		std::uint8_t &left = state.taunted[b];
+		if (b < state.count && left != 0 && standing(state, b)) {
+			--left;
+		}
+	}
+	if (state.gravity != 0) {  // battle-moves.md, Gravity
+		--state.gravity;
+	}
+	for (std::uint8_t &left : state.chant) {
+		if (left != 0) {
+			--left;
+		}
+	}
+	if (auto r = uproarStep(state, turn); !r) {
+		return r;
+	}
+	for (std::size_t b = 0; b < std::min<std::size_t>(state.count, std::size(state.locked)); ++b) {
+		if (state.locked[b] != 0 && --state.locked[b] == 0) {
+			state.lockedBy[b] = kNoBattler;
+		}
+	}
+	state.followed.fill(kNoBattler);  // Follow Me lasts the turn (battle-moves.md, Follow Me)
+	// Magnet Rise's turns (battle-moves.md, Magnet Rise): at 0 its bit goes.
+	for (std::size_t b = 0; b < std::min<std::size_t>(state.count, std::size(state.battlers)); ++b) {
+		Battler &x = state.battlers[b];
+		if ((x.counters & kRiseTurns) != 0 && ((x.counters -= kRiseTurn) & kRiseTurns) == 0) {
+			x.moveEffects &= ~kMagnetRisen;
+		}
+	}
+	return {};
+}
+
+// The moves of a turn (battle.md, Turn order; battle-doubles.md, Double battles: a whole turn): the order by
+// priority and speed, the opening draws, each battler's move after a sort by speed, the end of the turn, and
+// its closing draws: two sorts, a pass, a sort. A single battle ends at a faint (battle.md, Fainting); a
+// double one waits for the player's member when one of its battlers is down with one left (battle-doubles.md,
+// Double battles: a replacement).
+// The turn's end after every battler acted: end-of-turn effects, the sorts the game makes, and a replacement wait.
+Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
+	(void)sortBySpeed(state);
+	// The end-of-turn effects come after the first sort: Future Sight's accuracy draw falls between the two
+	// (battle-moves.md, Future Sight).
+	if (auto r = endOfTurn(state, data, turn); !r) {
+		return r;
+	}
+	(void)sortBySpeed(state);
+	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
+		// A multi battle's partner has no member to send (battle-doubles.md, Multi battles).
+		const bool replaceable = b == 0 || !state.multi;
+		if (b < state.count && replaceable && !standing(state, b) && state.playerReserves > 0) {
+			state.replacing = b;
+			// The game sorts twice more and waits for the member (battle-doubles.md, Double battles: a
+			// replacement); in a multi battle it waits at once (battle-doubles.md, Multi battles).
+			if (!state.multi) {
+				(void)sortBySpeed(state);
+				(void)sortBySpeed(state);
+			}
+			state.turns += 1;
+			return {};
+		}
+	}
+	pass(state);
+	(void)sortBySpeed(state);
+	state.turns += 1;
+	return {};
+}
+
+}  // namespace pt::sim::battle

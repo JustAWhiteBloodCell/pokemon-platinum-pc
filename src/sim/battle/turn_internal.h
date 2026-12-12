@@ -1,0 +1,54 @@
+#pragma once
+
+// The turn's own parts, shared by turn*.cpp and by nothing else (turn.h is the interface).
+
+#include <array>
+#include <cstdint>
+
+#include "sim/battle/turn.h"
+
+namespace pt::sim::battle {
+
+using formats::move::Move;
+
+// The parts the files share (each is described where it is defined).
+void opening(BattleState &state);
+void afterMove(BattleState &state, std::uint8_t who, std::size_t from, const Data &data, Turn &turn);
+bool faintEnds(BattleState &state);
+void moveAtNothing(BattleState &state, std::uint8_t who, const Choice &choice, Turn &turn);
+Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn);
+Result<void> playable(const Battler &b, const Data &data, bool doubles);
+std::uint8_t lockedTarget(const BattleState &s, std::uint8_t who);
+Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice &c, const Data &data);
+std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority);
+Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn);
+Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input, const Data &data);
+Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &data);
+Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &data);
+Result<void> weatherStep(BattleState &state, Turn &turn);
+Result<void> uproarStep(BattleState &state, const Turn &turn);
+Result<void> rampageStep(BattleState &state, const Turn &turn);
+Result<void> drowsyStep(BattleState &state, const Data &data);
+Result<void> sapped(BattleState &state, std::uint8_t b, Turn &turn);
+Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn);
+Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn);
+Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, Turn turn);
+Result<Turn> enemyAlone(BattleState &state, BattleState next, std::uint8_t enemySlot, const Data &data,
+                        Turn turn);
+Result<std::uint32_t> throwable(const BattleState &state, std::uint16_t ball, const Data &data);
+Result<Turn> thrown(BattleState &state, std::uint16_t ball, std::uint32_t value, std::uint8_t enemySlot,
+                    const Data &data, Turn turn);
+Result<Turn> healed(BattleState &state, std::uint16_t hp, std::uint8_t enemySlot, const Data &data,
+                    Turn turn);
+Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t enemySlot, const Data &data,
+                      Turn turn);
+Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t playerSlot, const Data &data,
+                           Turn turn);
+void enter(BattleState &state, const Battler &newcomer, std::uint8_t side);
+std::uint32_t marshShare(std::uint32_t rate, std::uint8_t byte);
+void moveByte(BattleState &s, std::uint8_t BattleState::*byte, int step);
+Result<Turn> stepMarsh(BattleState &state, const TurnInput &input, const Data &data);
+
+
+
+}  // namespace pt::sim::battle
