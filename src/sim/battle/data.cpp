@@ -90,7 +90,7 @@ constexpr std::array kUnplayedAbilities{
 	Ability::HugePower, Ability::PoisonPoint, Ability::Soundproof, Ability::SandStream,
 	Ability::Pressure, Ability::FlameBody, Ability::Truant, Ability::Hustle,
 	Ability::Forecast, Ability::MarvelScale, Ability::Drought, Ability::PurePower,
-	Ability::TangledFeet, Ability::Rivalry, Ability::Steadfast, Ability::AngerPoint, Ability::Heatproof,
+	Ability::TangledFeet, Ability::Steadfast, Ability::AngerPoint, Ability::Heatproof,
 	Ability::DrySkin, Ability::Download, Ability::IronFist, Ability::PoisonHeal, Ability::Adaptability,
 	Ability::SkillLink, Ability::NoGuard, Ability::Stall, Ability::Technician, Ability::Forewarn,
 	Ability::Unaware, Ability::TintedLens, Ability::Filter, Ability::SlowStart, Ability::Scrappy,
@@ -188,12 +188,19 @@ constexpr std::array kDamagingEffects{
     Effect::Whirlpool, Effect::SpAttackFall, Effect::WringOut, Effect::SolarBeam, Effect::LastResort,
 };
 
-bool attracted(const Battler &one, const Battler &other, const Data &data) {
-	if (one.species >= data.species.size() || other.species >= data.species.size()) {
-		return false;
+std::uint8_t genderOf(const Battler &b, const Data &data) {
+	if (b.species >= data.species.size()) {
+		return formats::kGenderless;
 	}
-	const std::uint8_t a = formats::genderOf(data.species[one.species].genderRatio, one.personality);
-	const std::uint8_t b = formats::genderOf(data.species[other.species].genderRatio, other.personality);
+	return formats::genderOf(data.species[b.species].genderRatio, b.personality);
+}
+
+Genders gendersOf(const Battler &attacker, const Battler &defender, const Data &data) {
+	return {genderOf(attacker, data), genderOf(defender, data)};
+}
+
+bool attracted(const Battler &one, const Battler &other, const Data &data) {
+	const std::uint8_t a = genderOf(one, data), b = genderOf(other, data);
 	return a != formats::kGenderless && b != formats::kGenderless && a != b;
 }
 

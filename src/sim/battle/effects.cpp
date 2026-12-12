@@ -63,8 +63,9 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 		a.critical = *critical;
 	}
 	const std::uint8_t random = randomFactor(state);
-	auto d = damage(self, braced(state, target), m, data.types, a.critical, random, false,
-	                screenedAt(state, target, m), weatherAt(state));
+	const Battler struck = braced(state, target);
+	auto d = damage(self, struck, m, data.types, a.critical, random, false, screenedAt(state, target, m),
+	                weatherAt(state), gendersOf(self, struck, data));
 	if (!d) {
 		return std::unexpected(d.error());
 	}

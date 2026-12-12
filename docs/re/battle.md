@@ -1405,23 +1405,24 @@ in the table refuses the battle as an unplayed move does: at each turn's start, 
 ability that acts with a status. The table is in data.cpp (`abilityPlayed`); what each ability does is public
 knowledge, a `guess` for each until a harness run plays it.
 
-Refused always: Drizzle, Speed Boost, Water Absorb, Compound Eyes, Color Change, Rough Skin, Wonder
-Guard, Effect Spore, Huge Power, Poison Point, Soundproof, Sand Stream, Pressure, Flame Body,
-Truant, Hustle, Forecast, Marvel Scale, Drought, Pure Power, Tangled Feet, Rivalry, Steadfast,
-Anger Point, Heatproof, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall,
-Technician, Forewarn, Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, Snow Warning and Bad
-Dreams. Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in a double battle; Sticky
-Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status; Aftermath as its battler
-faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused where they act, by the
-code that reads them: the rest, among them the pinch abilities, Levitate, Synchronize and the weather
-abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do nothing the battle reads
-(`guess`); Sturdy acts only on the one-hit moves, which are refused.
+Refused always: Drizzle, Speed Boost, Water Absorb, Compound Eyes, Color Change, Rough Skin, Wonder Guard,
+Effect Spore, Huge Power, Poison Point, Soundproof, Sand Stream, Pressure, Flame Body, Truant, Hustle,
+Forecast, Marvel Scale, Drought, Pure Power, Tangled Feet, Steadfast, Anger Point, Heatproof, Dry Skin,
+Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall, Technician, Forewarn, Unaware,
+Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, Snow Warning and Bad Dreams. Refused only where they
+act: Lightning Rod, Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a
+held item; Shed Skin and Early Bird with a status; Aftermath as its battler faints; Shadow Tag, Arena Trap and
+Magnet Pull at a run or a switch. Played or refused where they act, by the code that reads them: the rest,
+among them the pinch abilities, Levitate, Synchronize and the weather abilities. Stench, Illuminate, Pickup,
+Honey Gather, Anticipation and Frisk do nothing the battle reads (`guess`); Sturdy acts only on the one-hit
+moves, which are refused.
 
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
-Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634. The abilities left, ranked by
-the single-battle trainers they hold up (`PT_RANK_MOVES`), the number alone after: Rivalry 33 (28), Soundproof
-28 (10), Pressure 20 (5), Hustle 17 (10), Pure Power 15 (7), Steadfast 13 (2), Snow Warning 11 (2), Flame Body
-8 (4). None of the recorded battles (build/*.txt) but the static, fat and charm cases holds one.
+Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634; with Rivalry, 662. The
+abilities left, ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the number alone after:
+Soundproof 28 (10), Pressure 20 (5), Hustle 17 (10), Pure Power 15 (7), Steadfast 13 (2), Snow Warning 11 (2),
+Flame Body 8 (4). None of the recorded battles (build/*.txt) but the static, fat, charm and rival cases holds
+one.
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep
@@ -1468,6 +1469,16 @@ from the explainer). `confirmed`: `battle_turns.py`'s fat cases, a wild Starly w
 player's Ember or Powder Snow, and a trainer's Pokémon with Tackle and Ember choosing under flags 0x01 and
 0x07 at a player with it: 23 cases, 103 of 103 turns the same. With the power not cut, 8 of 31 turns, and on
 the AI cases alone 8 of 20. Refused, as not measured: a pinch boost or a Normalize move at a holder.
+
+**Rivalry** (79): the attacker's power is multiplied by 125/100 at a defender of its own gender and by 75/100
+at the other, truncated, after Thick Fat (40, 20, 25); nothing when either is genderless. No draw, no message;
+the AI's damage estimate uses it too (`likely`, from the explainer; the engine reads the genders from the
+species and personality, battle-moves.md, Captivate). `confirmed`: `battle_turns.py`'s rival cases, the male
+player's Turtwig and a wild Starly made male or female, each with Rivalry Tackling the other, and a trainer's
+Pokémon given it choosing under flag 0x01: 30 cases, 144 of 144 turns the same. With Rivalry not read, 71 of
+87; with the genders' factors swapped, 69 of 85. The AI's estimate without it changed no choice in these
+cases. Refused, as not measured: a pinch boost beside it, Future Sight's damage and the confusion self-hit of
+a holder.
 
 ## The AI's ability guess
 

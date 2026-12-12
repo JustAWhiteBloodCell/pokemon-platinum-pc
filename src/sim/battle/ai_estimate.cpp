@@ -26,7 +26,8 @@ Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender,
 	const Screened screened = m.kind == MoveKind::Physical ? screens[kReflect]
 	                          : m.kind == MoveKind::Special ? screens[kLightScreen]
 	                                                        : Screened::None;
-	return damage(attacker, defender, m, data.types, false, kRandomTop, spread, screened);
+	return damage(attacker, defender, m, data.types, false, kRandomTop, spread, screened, Weather::None,
+	              gendersOf(attacker, defender, data));
 }
 
 // Future Sight, a damaging move the AI estimates as one landing now (battle-moves.md, Future Sight).

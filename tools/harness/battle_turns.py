@@ -550,6 +550,23 @@ CASES.update({
 	                                                  (1, 0x2C): bytes([35, 35])})))
 	   for k in range(8)},
 })
+# Rivalry (79): the male player's Turtwig and the wild Starly made male or female (as the charm cases); the
+# Starly with Rivalry Tackles the player, or the player with it Tackles the Starly; and a trainer's Pokémon
+# given it chooses under flag 0x01, its gender left as the game made it.
+RIVALRY = 79
+TACKLER = {(1, 0x0C): u16(33) + u16(33), (1, 0x2C): bytes([35, 35])}
+CASES.update({
+	**{f"rival-{name}{k}": Case(WILD, (0x87000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
+	                            {**LONG, **player_move(33, 35), **MALE, **extra})
+	   for i, (name, extra) in enumerate((("foe-same", {**MALE_FOE, **TACKLER, (1, ABILITY): bytes([RIVALRY])}),
+	                                      ("foe-other", {**FEMALE_FOE, **TACKLER, (1, ABILITY): bytes([RIVALRY])}),
+	                                      ("mine-same", {**MALE_FOE, (0, ABILITY): bytes([RIVALRY])}),
+	                                      ("mine-other", {**FEMALE_FOE, (0, ABILITY): bytes([RIVALRY])})))
+	   for k in range(6)},
+	**{f"rival-ai{k}": Case(TRAINER, (0x87800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
+	                        {**LONG, (1, ABILITY): bytes([RIVALRY])}, flags=0x01)
+	   for k in range(6)},
+})
 # Thick Fat (47): the wild Starly holds it and the player uses Ember (52) or Powder Snow (181) every turn; and
 # a trainer's Pokémon with Tackle and Ember chooses under flags 0x01 and 0x07 at a player that holds it.
 THICK_FAT, EMBER, POWDER_SNOW = 47, 52, 181

@@ -213,6 +213,28 @@ Result<std::uint64_t> thickFatPower(const Battler &attacker, const Battler &defe
 	return move.power / kThickFatShare;
 }
 
+// The power after Thick Fat and then the attacker's Rivalry (battle.md, Abilities): 125/100 at a defender of
+// its own gender, 75/100 at the other, truncated; nothing when either is genderless. Without the genders, or
+// beside a pinch boost, it is refused.
+Result<std::uint64_t> rivalryPower(const Battler &attacker, const Battler &defender, const Move &move,
+                                   const std::optional<Genders> &genders) {
+	auto power = thickFatPower(attacker, defender, move);
+	if (!power || attacker.ability != Ability::Rivalry) {
+		return power;
+	}
+	if (!genders) {
+		return fail("battle: Rivalry's damage without the genders is not measured");
+	}
+	if (pinchPower(attacker, move) != move.power) {
+		return fail("battle: a pinch boost beside Rivalry is not measured");
+	}
+	const auto [mine, theirs] = *genders;
+	if (mine == formats::kGenderless || theirs == formats::kGenderless) {
+		return power;
+	}
+	return *power * (mine == theirs ? kRivalSame : kRivalOther) / kPercent;
+}
+
 // The damage after the type chart's factors against each of the defender's types; at least 1 unless immune.
 std::uint64_t typeFactored(std::uint64_t x, std::uint8_t type, const Battler &defender, const TypeTable &types) {
 	bool immune = false;
@@ -238,7 +260,8 @@ namespace {
 // The formula up to the random factor: stats, power, a burn, a screen, the spread 3/4, the weather, the 2
 // added and a critical hit.
 Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defender, const Move &move, bool critical,
-                                 std::uint8_t random, bool spread, Screened screened, Weather weather) {
+                                 std::uint8_t random, bool spread, Screened screened, Weather weather,
+                                 const std::optional<Genders> &genders) {
 	if (move.kind == MoveKind::Status || move.power == 0) {
 		return fail("battle: damage of a status move");
 	}
@@ -263,7 +286,7 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	if (defence == 0) {
 		return fail("battle: a defence of 0");
 	}
-	auto power = thickFatPower(attacker, defender, move);
+	auto power = rivalryPower(attacker, defender, move, genders);
 	if (!power) {
 		return std::unexpected(power.error());
 	}
@@ -305,8 +328,8 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 
 Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, const Move &move,
                              const TypeTable &types, bool critical, std::uint8_t random, bool spread,
-                             Screened screened, Weather weather) {
-	auto base = baseDamage(attacker, defender, move, critical, random, spread, screened, weather);
+                             Screened screened, Weather weather, std::optional<Genders> genders) {
+	auto base = baseDamage(attacker, defender, move, critical, random, spread, screened, weather, genders);
 	if (!base) {
 		return std::unexpected(base.error());
 	}
@@ -320,7 +343,8 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 
 Result<std::uint16_t> foreseenDamage(const Battler &attacker, const Battler &defender, const Move &move,
                                      std::uint8_t random) {
-	auto base = baseDamage(attacker, defender, move, false, random, false, Screened::None, Weather::None);
+	const auto none = Screened::None;
+	auto base = baseDamage(attacker, defender, move, false, random, false, none, Weather::None, std::nullopt);
 	if (!base) {
 		return std::unexpected(base.error());
 	}

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -88,6 +89,12 @@ void noteUsed(std::array<std::uint16_t, 4> &usedMoves, std::uint16_t id, const f
 // Whether `one` and `other` are of opposite genders, from their personalities and species (battle-moves.md,
 // Captivate); false when either is genderless or its species is not in the data.
 [[nodiscard]] bool attracted(const Battler &one, const Battler &other, const Data &data);
+// A battler's gender (formats::kMale, kFemale or kGenderless) from its personality and species; genderless
+// when its species is not in the data.
+[[nodiscard]] std::uint8_t genderOf(const Battler &b, const Data &data);
+// The attacker's and the defender's genders, as the damage formula reads them for Rivalry.
+using Genders = std::array<std::uint8_t, 2>;
+[[nodiscard]] Genders gendersOf(const Battler &attacker, const Battler &defender, const Data &data);
 
 // The slot a battler that is not asked must use: in Bide's turns the first holding a move of effect 26, and with the
 // recharge mark the first holding a move of effect 80 (battle-moves.md, Bide; Recharge).

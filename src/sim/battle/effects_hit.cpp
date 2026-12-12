@@ -462,7 +462,8 @@ Result<void> crashed(Context &c, std::uint8_t target, Action &a, std::uint8_t ra
 	if (unhurt(c.move, foe, c.data.types)) {
 		a.recoiled = most;
 	} else {
-		auto d = damage(self, foe, c.move, c.data.types, a.critical, random);
+		auto d = damage(self, foe, c.move, c.data.types, a.critical, random, false, Screened::None,
+		                Weather::None, gendersOf(self, foe, c.data));
 		if (!d) {
 			return std::unexpected(d.error());
 		}
@@ -570,8 +571,9 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		if (!struck) {
 			return std::unexpected(struck.error());
 		}
-		auto d = damage(self, braced(s, target), *struck, c.data.types, a.critical, random, spread,
-		                screenedAt(s, target, *struck), weatherAt(s));
+		const Battler hit = braced(s, target);
+		auto d = damage(self, hit, *struck, c.data.types, a.critical, random, spread,
+		                screenedAt(s, target, *struck), weatherAt(s), gendersOf(self, hit, c.data));
 		if (!d) {
 			return std::unexpected(d.error());
 		}

@@ -288,6 +288,30 @@ void turns() {
 		PT_CHECK(paralysed > kSeeds / 6 && paralysed < kSeeds / 2);
 		PT_CHECK(limberSame == kSeeds);  // the paralysis acts only from the next move
 	}
+	// Rivalry (battle.md, Abilities): power 125/100 at the attacker's own gender, 75/100 at the other, after
+	// Thick Fat; nothing with a genderless one; refused without the genders.
+	{
+		Battler rival = measured();
+		rival.ability = raw(Ability::Rivalry);
+		const Battler plain = measured();
+		const auto hit = [&](const Battler &by, const Battler &at, std::uint8_t power, std::uint8_t type,
+		                     std::optional<Genders> genders) {
+			const Move m = mv(Effect::PlainDamage, 1, power, type, 100);
+			const auto dealt = damage(by, at, m, d.types, false, kRandomTop, false, Screened::None,
+			                          Weather::None, genders);
+			return dealt ? int{*dealt} : -1;
+		};
+		const std::uint8_t normal = raw(Type::Normal), fire = raw(Type::Fire);
+		const Genders same{formats::kMale, formats::kMale}, other{formats::kMale, formats::kFemale};
+		const Genders none{formats::kMale, formats::kGenderless};
+		PT_CHECK(hit(rival, plain, 40, normal, same) == hit(plain, plain, 50, normal, same));
+		PT_CHECK(hit(rival, plain, 40, normal, other) == hit(plain, plain, 30, normal, other));
+		PT_CHECK(hit(rival, plain, 40, normal, none) == hit(plain, plain, 40, normal, none));
+		PT_CHECK(hit(rival, plain, 40, normal, std::nullopt) == -1);
+		Battler fat = plain;
+		fat.ability = raw(Ability::ThickFat);
+		PT_CHECK(hit(rival, fat, 40, fire, same) == hit(plain, plain, 25, fire, same));  // 40, 20, 25
+	}
 	// Cute Charm and infatuation (battle.md, Abilities; Infatuation): a contact hit on its holder infatuates
 	// a toucher of the other gender 3 times in 10; the same gender takes the draw and stays free. An
 	// infatuated battler's move is stopped about half the time, with no PP spent; the holder leaving ends it.
