@@ -112,4 +112,5 @@ fields raises the number, and old records are recorded again.
 
 `build/turns_all.txt` (single battles) and `build/dall10.txt` (double battles) are records from `battle_turns.py`
 and `battle_doubles.py`. Every turn replays the same before and after each step of the refactor
-(`PT_BATTLE_TURNS`, `PT_BATTLE_DOUBLES`).
+(`PT_BATTLE_TURNS`, `PT_BATTLE_DOUBLES`). `tools/harness/battle_replay.py` replays every singles record at once and
+fails on zero files.

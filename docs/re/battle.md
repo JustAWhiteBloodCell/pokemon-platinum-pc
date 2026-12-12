@@ -1259,6 +1259,14 @@ Breaker.
 (a move counts when it plays in single battles). Double battles play for all 28 double trainers, and
 Jubilife's multi battle plays to its end ([battle-doubles.md](battle-doubles.md)).
 
+**Replaying every record.** `tools/harness/battle_replay.py build --test build/check-sdk/battle_turn_test
+--at-least N` replays each record in the current line format and fails when one differs, when a replay prints
+no summary, or when fewer than N files replay. Before 2026-12-12 the loop used for this matched no file and
+replayed nothing, so the "every record agrees" checks for Wring Out, SolarBeam, Last Resort, Role Play, the
+ability refusal and Intimidate proved nothing. After the Memento fix (d5cf72cb: the other side's PP is spent
+only when the first mover fainted by Memento, not by a crash or recoil), all 137 records agree on 2026-12-12;
+each of those moves' own records is among them.
+
 **The turn's refusals.** Each refusal the recorded games meet, counted by replaying every singles record in the
 current line format (89 files under `build/`; older files in another format are left out, as the replay misreads
 them). The records are built to avoid refusals, so the counts say little of what play meets. On 2026-12-11:
