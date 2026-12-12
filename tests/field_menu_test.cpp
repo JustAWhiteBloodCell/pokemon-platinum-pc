@@ -628,6 +628,46 @@ void hatchInPlay(const rom::Image &image, bool yes) {
 	PT_CHECK((*game)->wild().party[1].nickname[0] != 0x12B);
 }
 
+// 176's game clear opens the Hall of Fame over the field (field-menus.md, The Hall of Fame): the party's members that
+// are not eggs, each with its cry; A ends it once the party stands, and black stays after it.
+void fameInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	sim::battle::Battler lead{.species = 393, .level = 6, .hp = 23, .maxHp = 23};
+	sim::battle::Battler egg{.species = 387, .level = sim::wild::kEggLevel, .hp = 11, .maxHp = 11};
+	egg.egg = true;
+	options.party = {lead, egg};
+	options.scripts.screen = script::Screen::GameClear;
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	std::vector<std::string> errors;
+	std::vector<std::uint16_t> cries;
+	for (int frames = 0; frames < 2000 && !menus->fameEnded(); ++frames) {
+		input::Actions pressed;
+		if (frames % 30 == 0) {
+			pressed.set(static_cast<std::size_t>(input::Action::Confirm));
+		}
+		PT_CHECK(apps::stepMenusInPlay(*menus, **game, pressed, pressed, errors));
+		PT_CHECK(menus->fame() || menus->fameEnded());
+		if (menus->fame() && menus->fame()->members().size() != 1) {
+			PT_CHECK(false);
+			break;
+		}
+		if (menus->fameCry()) {
+			cries.push_back(*menus->fameCry());
+		}
+	}
+	PT_CHECK(menus->fameEnded() && !menus->fame() && errors.empty());
+	PT_CHECK(cries == std::vector<std::uint16_t>{lead.species});
+}
+
 void flyByMap(const rom::Image &image) {
 	const fs::Tree tree(image);
 	apps::PlayOptions options;
@@ -1353,6 +1393,7 @@ void playersRom() {
 	flyByMap(*image);
 	hatchInPlay(*image, false);
 	hatchInPlay(*image, true);
+	fameInPlay(*image);
 	dexInPlay(*image);
 	cardInPlay(*image);
 	optionsInPlay(*image);

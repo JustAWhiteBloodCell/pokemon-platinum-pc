@@ -16,6 +16,7 @@
 #include "apps/party_screen.h"
 #include "apps/play.h"
 #include "apps/autograph_view.h"
+#include "apps/fame_screen.h"
 #include "apps/hatch_screen.h"
 #include "apps/card_screen.h"
 #include "apps/dex_screen.h"
@@ -275,6 +276,11 @@ public:
 	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeHatch() {
 		return std::exchange(hatchEnded_, std::nullopt);
 	}
+	// 176's Hall of Fame scene while the game clear shows it (field-menus.md, The Hall of Fame), the cry its last step
+	// started, and whether it has ended: the screen then stays black (the save's and the credits' screens, O183).
+	[[nodiscard]] const std::optional<FameScreen> &fame() const { return fame_; }
+	[[nodiscard]] std::optional<std::uint16_t> fameCry() const { return fame_ ? fame_->cry() : std::nullopt; }
+	[[nodiscard]] bool fameEnded() const { return fameEnded_; }
 	// A letter typed on the PC's keyboard, for the naming screen if it is open.
 	void type(std::uint16_t code);
 	void pictureEnded();
@@ -416,6 +422,14 @@ private:
 	// 428's scene: its art, read as it first opens; the Pokémon's sprite and species; whether YES opened the naming
 	// screen for it.
 	rom::Result<void> openHatch(const Game &game);
+	rom::Result<void> openFame(const Game &game);
+	std::optional<FameArt> fameArt_;
+	std::optional<FameScreen> fame_;
+	std::vector<std::optional<assets::PokemonSprite>> fameSprites_;
+	std::optional<formats::Image> fameTrainer_;
+	bool fameEnded_ = false;
+	std::shared_ptr<const render::Texture> fameTexture_;
+	std::optional<rom::Error> fameError_;
 	std::optional<HatchArt> hatchArt_;
 	std::optional<HatchScreen> hatch_;
 	std::optional<assets::PokemonSprite> hatchSprite_;

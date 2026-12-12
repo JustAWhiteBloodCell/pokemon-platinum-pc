@@ -707,6 +707,15 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	if (namingClosing_ && ++closingFrames_ >= kNamingClosing) {
 		namingClosing_.reset();
 	}
+	if (game.scripts().screen != script::Screen::GameClear) {
+		fame_.reset();  // a state loaded without 176's screen closes it
+		fameEnded_ = false;
+	} else if (!fame_ && !fameEnded_) {
+		if (auto opened = openFame(game); !opened) {
+			fameError_ = opened.error();
+			fameEnded_ = true;
+		}
+	}
 	if (game.scripts().screen != script::Screen::Hatch) {
 		hatch_.reset();  // a state loaded without 428's screen closes it
 		hatchNaming_ = false;
@@ -814,6 +823,17 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	}
 	if (namingClosing_) {
 		return true;  // the screen fading out still covers the field
+	}
+	if (fame_) {
+		fame_->step(pressed);
+		if (fame_->ended()) {
+			fame_.reset();
+			fameEnded_ = true;
+		}
+		return true;
+	}
+	if (fameEnded_) {
+		return true;  // the black screen after the scene takes the keys
 	}
 	hatchCry_.reset();
 	if (hatch_) {
@@ -1183,6 +1203,80 @@ rom::Result<void> FieldMenus::openHatch(const Game &game) {
 	return {};
 }
 
+rom::Result<void> FieldMenus::openFame(const Game &game) {
+	if (!fameArt_) {
+		auto art = readFameArt(*tree_);
+		if (!art) {
+			return std::unexpected(rom::Error{"176's Hall of Fame: " + art.error().message});
+		}
+		fameArt_ = std::move(*art);
+	}
+	auto banks = tree_->archive("msgdata/pl_msg.narc");
+	auto file = banks ? banks->member(kFameBank) : std::unexpected(banks.error());
+	auto bank = file ? formats::readBank(*file, font_.glyphs.size()) : std::unexpected(file.error());
+	if (!bank || bank->size() < kFameEntries) {
+		const std::string why = bank ? std::string("too short") : bank.error().message;
+		return std::unexpected(rom::Error{"176's Hall of Fame, bank 351: " + why});
+	}
+	std::array<formats::Message, kFameEntries> entries;
+	std::copy_n(bank->begin(), entries.size(), entries.begin());
+	// The player's picture: trainer class 0, or 1 for a girl (field-menus.md, The Hall of Fame).
+	const std::uint8_t girl = game.scripts().gender;
+	auto trainer = trainerFront(*tree_, girl);
+	fameTrainer_ = trainer ? std::optional(std::move(*trainer)) : std::nullopt;
+	std::vector<std::uint16_t> name;
+	for (const std::uint16_t code : game.playerName()) {
+		if (code == script::kNameEnd) {
+			break;
+		}
+		name.push_back(code);
+	}
+	// The party's members that are not eggs, each with what the engine knows of where it was met (O183): another
+	// trainer's (entry 7), or a catch's place (entry 5); no line for an egg's hatching.
+	constexpr std::uint8_t kMetAt = 5, kTraded = 7, kNeither = 2;
+	const sim::wild::State &wild = game.wild();
+	std::vector<FameMember> members;
+	fameSprites_.clear();
+	for (std::size_t n = 0; n < wild.party.size(); ++n) {
+		const sim::battle::Battler &b = wild.party[n];
+		if (b.egg) {
+			continue;
+		}
+		FameMember m;
+		m.species = b.species;
+		m.level = b.level;
+		m.speciesName = b.species < species_.size() ? charactersOf(species_[b.species]) : std::vector<std::uint16_t>{};
+		m.nickname = m.speciesName;
+		if (b.nickname[0] != 0) {
+			m.nickname.clear();
+			for (const std::uint16_t code : b.nickname) {
+				if (code == script::kNameEnd) {
+					break;
+				}
+				m.nickname.push_back(code);
+			}
+		}
+		const std::optional<bool> female = n < members_.size() && members_[n] ? members_[n]->female : std::nullopt;
+		m.gender = female ? static_cast<std::uint8_t>(*female) : kNeither;
+		const auto caught = std::ranges::find(wild.caught, b.personality, &sim::wild::Catch::personality);
+		if (b.trainerId != wild.trainerId) {
+			m.origin = kTraded;
+		} else if (caught != wild.caught.end() && !caught->eggPlace && caught->place < placeNames_.size()) {
+			m.origin = kMetAt;
+			m.place = charactersOf(placeNames_[caught->place]);
+		}
+		members.push_back(std::move(m));
+		// Species drawn from other archives have no still sprite yet (O41): the scene shows none for them.
+		auto sprite = assets::pokemonSprite(*tree_, {b.species, false, female.value_or(false)});
+		fameSprites_.push_back(sprite ? std::optional(std::move(*sprite)) : std::nullopt);
+	}
+	constexpr std::uint32_t kShownId = 0xFFFF;  // the line shows the id's low half
+	const sim::wild::PlayTime &time = wild.playTime;
+	FameTrainer player{name, static_cast<std::uint16_t>(wild.trainerId & kShownId), time.hours, time.minutes};
+	fame_.emplace(std::move(entries), std::move(members), std::move(name), std::move(player));
+	return {};
+}
+
 rom::Result<render::Picture> FieldMenus::scriptMenuOf(const script::Menu &menu, const MessageBuffers &buffers) {
 	auto bank = menuBanks_.find(menu.bank);
 	if (bank == menuBanks_.end()) {
@@ -1376,6 +1470,21 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	}
 	if (hatchError_) {
 		return std::unexpected(*std::exchange(hatchError_, std::nullopt));
+	}
+	if (fameError_) {
+		return std::unexpected(*std::exchange(fameError_, std::nullopt));
+	}
+	if ((fame_ && fameArt_) || fameEnded_) {
+		// The scene changes most frames: drawn each one. After it, black.
+		FameLook look{fameArt_ ? &*fameArt_ : nullptr, {}, fameTrainer_ ? &*fameTrainer_ : nullptr, &font_};
+		for (const auto &sprite : fameSprites_) {
+			look.pokemon.push_back(sprite ? &sprite->picture : nullptr);
+		}
+		if (auto kept = keep(renderer, fameTexture_, fame_ ? famePicture(look, *fame_) : blackScreen()); !kept) {
+			return std::unexpected(kept.error());
+		}
+		overlays_.push_back({{0, 0}, {kScreenWidth, kScreenHeight}, fameTexture_.get()});
+		return {};
 	}
 	if (hatch_ && hatchArt_) {
 		// Its picture changes most frames: drawn each one.

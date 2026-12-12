@@ -1332,6 +1332,13 @@ int main(int argc, char **argv) {
 				if (menuStepped && menus->hatchCry()) {
 					cue.cries.push_back(*menus->hatchCry());
 				}
+				if (menus->fame()) {
+					// The Hall of Fame's music holds the field's (field-menus.md, The Hall of Fame).
+					cue.battle = apps::kFameMusic;
+					if (menuStepped && menus->fameCry()) {
+						cue.cries.push_back(*menus->fameCry());
+					}
+				}
 				if (tradeShown) {
 					// The demo's music holds the field's, as a battle's does.
 					cue.battle = trade->screen()->music;

@@ -365,6 +365,48 @@ is 62's YES/NO at the same place (tile (25, 13), 6 x 4), but the game draws its 
 window's palette 14): 224 pixels differ. YES opens
 the naming screen; the name it returns is the nickname and counts game record 0x31 (`likely`, not run).
 
+## The Hall of Fame
+
+Command 176 (script-commands/100-199.md, Command 176) opens the game clear, whose first screen is the Hall of Fame
+entry (overlay 86). In play the menus draw it while the game clear is open (`apps::FameScreen`, `apps::famePicture`;
+`pt_menu --fame FRAME[,PRESS]` draws it): each party member that is not an egg, then the player with the whole party,
+until A or B. The music is 0x493; each member's cry plays as its lines start. After the scene the screen stays
+black: the save's screen and the credits (overlay 99) are not drawn (O183).
+
+Its timeline, frames after 176 runs, `confirmed` by `tools/harness/menu_fame.py` from script_fame_write.py's set-up
+(Turtwig, an egg and Chimchar; the egg is left out). The pictures show each change a frame after the registers; the
+engine keeps the pictures' frames.
+
+| Frame (registers) | What |
+|---|---|
+| +15 | music 0x493 |
+| +20 to +52 | the upper screen fades in from black, a 16th every 2 frames |
+| +56 + 315n | member n's turn: over 28 frames its sprite's middle slides from x 192 to 72 (odd members 64 to 184), row 96, and window 0, 96 wide, rows 32-160, slides with it to 24-120 (odd 136-232) |
+| +126 + 315n | its cry |
+| +127, +171, +212 (+315n) | bank 351's entry 0 (two lines); its nickname and entry 1, 2 or 3 by its gender (species, level); entry 4 (the trainer's name) and its origin, entries 5-11. Each line centred in a 136-wide column at x 120 (odd members x 0), rows 16, 32, 48, 64, 96, 112 |
+| +279 + 315n | over 28 frames the window and the text rise: the window's top from 32 to -160, the text 256 rows; the text is then cleared |
+| +310 + 315n | the sprite hidden |
+| last + 257 | the group: over 28 frames the player's picture rises from row 232 to 104 at x 128 while the window (88-168, 144 high) drops from -144 to 24 |
+| + 70 | over 12 frames the window widens to the screen's width |
+| + 82, + 85 | entry 12 at row 4 and entry 13 (name, id in 5 digits, hours, minutes) at row 172, centred |
+| + 128 + 10n | member n slides in over 8 steps of 2 frames from x -40 (odd members 296) to 160, 96, 192, 64, 224, 32 by slot, rows 96, 96, 88, 88, 80, 80 |
+| + 231 | a new A or B is read from here (two members; for other counts a guess) |
+| press + 4 | the window closes, 3 rows a frame for 24 frames, from 24-168 to 96-96 |
+| press + 31, + 33 | black 8, then 16; then the music fades for 30 frames and the save follows |
+
+The art (the explainer's reading, `likely`; the pictures agree): graphic/dendou_demo.narc member 3's tiles for both
+layers, screen 0 the members' backdrop (BG3), screen 1 the group's (its colour row 2), screen 2 the frame (BG2) that
+hides all but the window, colours member 4, the text in row 1's colours 1 and 2. The Pokémon are their still front
+pictures (as in battle) drawn as 80 x 80 sprites; the player's picture is poketool/trgra/trfgra.narc's first cell of
+trainer class 0 (1 for a girl, not run), tiles member 5 x class, colours + 1, cells + 2.
+
+Checked against the game's pictures at 5 bits a colour: +700 equal; at +260, +400 and +880 the text and the black
+are equal, and the window differs in its spotlights (the 3D layer, not drawn) and, at +160, in the Pokémon's second
+frame (its animation, not played). The origin line is drawn for another trainer's Pokémon (entry 7) and a catch's
+place (entry 5) only; the game's rule (origin game, fateful encounters, eggs' places) is the explainer's, not run
+(O183). The confetti, the spotlights, the second frame, the music's fade and the saving screen after it are not
+drawn or played (O183).
+
 ## Field menu
 
 X opens it in the field (`apps::fieldMenuPicture`, `apps::FieldMenus::step`). Its words are bank 367's entries: 0

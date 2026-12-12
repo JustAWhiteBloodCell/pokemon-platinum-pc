@@ -341,7 +341,7 @@ target_link_libraries(pt_town_map PUBLIC pt_menu_draw pt_play_core pt_input)
 add_executable(town_map_test tests/town_map_test.cpp)
 target_link_libraries(town_map_test PRIVATE pt_town_map)
 add_test(NAME town_map COMMAND town_map_test)
-add_library(pt_field_menu STATIC src/apps/field_menu.cpp src/apps/hatch_screen.cpp src/apps/party_screen.cpp src/apps/party_give.cpp
+add_library(pt_field_menu STATIC src/apps/field_menu.cpp src/apps/hatch_screen.cpp src/apps/fame_screen.cpp src/apps/party_screen.cpp src/apps/party_give.cpp
 						  src/apps/party_medicine.cpp)
 target_link_libraries(pt_field_menu PUBLIC pt_town_map pt_menu_draw pt_naming_screen pt_phrase_screen pt_autograph_screen pt_pocket_screen pt_dex_screen pt_card_screen pt_options_screen pt_play_core pt_battle_screen pt_battle_view_core pt_input)
 add_library(pt_game_audio STATIC src/apps/game_audio.cpp)
@@ -443,6 +443,9 @@ add_test(NAME autograph_screen COMMAND autograph_screen_test)
 add_executable(hatch_screen_test tests/hatch_screen_test.cpp)
 target_link_libraries(hatch_screen_test PRIVATE pt_field_menu)
 add_test(NAME hatch_screen COMMAND hatch_screen_test)
+add_executable(fame_screen_test tests/fame_screen_test.cpp)
+target_link_libraries(fame_screen_test PRIVATE pt_field_menu)
+add_test(NAME fame_screen COMMAND fame_screen_test)
 
 add_library(pt_swirl_screen STATIC src/apps/swirl_screen.cpp)
 target_link_libraries(pt_swirl_screen PUBLIC pt_field_menu pt_play_core)
