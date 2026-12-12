@@ -212,6 +212,33 @@ struct Menu {
 	std::optional<std::array<std::uint16_t, 2>> keptIn = std::nullopt;
 	bool operator==(const Menu &) const = default;
 };
+// The party entry's ribbon bits (script-commands/500-599.md, Commands 560, 561 and 563): three runs of fields, each
+// in one u32 from bit 0: A + 0x1C, B + 0x14 and C + 0x18.
+struct RibbonRun {
+	std::uint16_t firstField = 0;
+	std::uint8_t count = 0;
+};
+inline constexpr std::array<RibbonRun, 3> kRibbonRuns{{{25, 28}, {78, 32}, {123, 20}}};
+struct RibbonBit {
+	std::size_t run = 0;  // in kRibbonRuns
+	std::uint8_t bit = 0;
+};
+// A ribbon field's bit, or none for a field that is no ribbon.
+constexpr std::optional<RibbonBit> ribbonBit(std::uint16_t field) {
+	for (std::size_t r = 0; r < kRibbonRuns.size(); ++r) {
+		if (field >= kRibbonRuns[r].firstField && field - kRibbonRuns[r].firstField < kRibbonRuns[r].count) {
+			return RibbonBit{r, static_cast<std::uint8_t>(field - kRibbonRuns[r].firstField)};
+		}
+	}
+	return std::nullopt;
+}
+// A ribbon 561 gave: the party slot and the ribbon's field.
+struct RibbonGiven {
+	std::uint8_t slot = 0;
+	std::uint16_t field = 0;
+	bool operator==(const RibbonGiven &) const = default;
+};
+
 // The rows 774's list shows at most (script-commands/700-799.md, Command 774).
 inline constexpr std::uint8_t kListRows = 8;
 
@@ -1133,6 +1160,9 @@ struct ScriptState {
 	// The coins (block 0 + 0x24), which 681 reads and 680 takes from; none where no save gives them, and those then
 	// fail (script-commands/600-699.md, Commands 680 and 681). Whoever keeps the save writes them back.
 	std::optional<std::uint16_t> coins;
+	// The ribbons 561 gave, in order (script-commands/500-599.md, Commands 560, 561 and 563); whoever keeps the party
+	// sets their bits and clears these.
+	std::vector<RibbonGiven> ribbonsGiven;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (script-commands/200-299.md, Command 235).
 	bool whiteOut = false;

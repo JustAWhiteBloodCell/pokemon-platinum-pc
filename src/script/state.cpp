@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 140;
+constexpr std::uint32_t kVersion = 141;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -531,6 +531,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.firstClear ? 1 : 0, 1);
 	put(out, s.coins ? 1 : 0, 1);
 	put(out, s.coins.value_or(0), 2);
+	put(out, s.ribbonsGiven.size(), 1);
+	for (const RibbonGiven &g : s.ribbonsGiven) {
+		put(out, g.slot, 1);
+		put(out, g.field, 2);
+	}
 	put(out, s.score, 4);
 	put(out, s.timedRun ? 1 : 0, 1);
 	put(out, s.timedRun.value_or(0), 4);
@@ -1389,6 +1394,10 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the script state has bad coins");
 	} else if (has == 1) {
 		s.coins = static_cast<std::uint16_t>(coins);
+	}
+	for (std::uint64_t n = r.get(1), i = 0; i < n && !r.past; ++i) {
+		const auto givenSlot = static_cast<std::uint8_t>(r.get(1));
+		s.ribbonsGiven.push_back(RibbonGiven{givenSlot, static_cast<std::uint16_t>(r.get(2))});
 	}
 	s.score = static_cast<std::uint32_t>(r.get(4));
 	const auto timing = r.get(1), timedFrames = r.get(4), bonus = r.get(2);

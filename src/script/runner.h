@@ -184,6 +184,14 @@ struct Input {
 	// The coin prize counter's table (`prizes`): two halfwords an entry, item and price, asked by 678; empty where no
 	// code is given, and 678 then fails.
 	std::span<const std::uint16_t> prizes = {};
+	// The ribbon table's fields (`ribbonFields`), asked by 560 and 561; empty where no code is given, and they then fail.
+	std::span<const std::uint16_t> ribbonFields = {};
+	// Each party member's ribbon words (kRibbonRuns' u32s: A + 0x1C, B + 0x14, C + 0x18), in party order, asked by 560;
+	// none where no party is given, and 560 and 561 then fail.
+	std::optional<std::vector<std::array<std::uint32_t, 3>>> partyRibbons = {};
+	// Each party member's six effort values summed (A + 0x10 to + 0x15), in party order, asked by 563; none where no
+	// party is given, and 563 then fails.
+	std::optional<std::vector<std::uint16_t>> partyEffort = {};
 	// A party slot's species, gender, language, game and name, asked by 696; empty where no party is given, and 696
 	// then fails.
 	MemberNoteOf memberNote = {};

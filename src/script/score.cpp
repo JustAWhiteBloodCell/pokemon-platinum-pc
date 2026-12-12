@@ -1,6 +1,7 @@
 #include "script/score.h"
 
 #include <format>
+#include <limits>
 
 namespace pt::script {
 
@@ -40,6 +41,21 @@ Result<std::vector<std::uint16_t>> prizes(rom::Bytes arm9) {
 	std::vector<std::uint16_t> out;
 	for (std::size_t i = 0; i < halfwords; ++i) {
 		out.push_back(rom::le16(arm9, kPrizeTable.offset + kHalfwordBytes * i));
+	}
+	return out;
+}
+
+Result<std::vector<std::uint16_t>> ribbonFields(rom::Bytes arm9) {
+	if (!rom::fits(arm9, kRibbonTable.offset, kRibbonCount * kRibbonRowBytes)) {
+		return std::unexpected(Error{"the ribbon table lies outside the ARM9 code"});
+	}
+	std::vector<std::uint16_t> out;
+	for (std::size_t i = 0; i < kRibbonCount; ++i) {
+		const std::uint32_t field = rom::le32(arm9, kRibbonTable.offset + kRibbonRowBytes * i);
+		if (field > std::numeric_limits<std::uint16_t>::max()) {
+			return std::unexpected(Error{std::format("ribbon {}'s field {} is past any field", i, field)});
+		}
+		out.push_back(static_cast<std::uint16_t>(field));
 	}
 	return out;
 }

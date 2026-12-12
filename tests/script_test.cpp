@@ -1808,6 +1808,44 @@ void flow() {
 		}
 		PT_CHECK(!counter(std::nullopt, 7).first && !counter(4000, 19).first);
 	}
+	// Ribbons and effort (tools/harness/script_ribbon_give.py): 560 reads member S's ribbon K, 561 gives it, 563 sums the
+	// effort values. Each fails with no party, a slot past it, or no table; 560 sees what 561 gave.
+	{
+		std::vector<std::uint16_t> fields(script::kRibbonCount, 25);
+		fields[24] = 102;  // B + 0x14 bit 24
+		fields[1] = 7;  // no ribbon bit
+		const auto ribbons = [&](std::optional<std::vector<std::array<std::uint32_t, 3>>> party, std::uint16_t slot,
+								 std::uint16_t k, bool give) {
+			Builder rb(1);
+			rb.entry(0);
+			if (give) {
+				rb.op(giveRibbon).u16(slot).u16(k);
+			}
+			rb.op(hasRibbon).u16(0x800C).u16(slot).u16(k).op(effortTotal).u16(0x800D).u16(slot).op(cmd::end);
+			const Blob ribbonf = rb.done();
+			script::Input in;
+			in.ribbonFields = fields;
+			in.partyRibbons = party;
+			in.partyEffort = party ? std::optional<std::vector<std::uint16_t>>{std::vector<std::uint16_t>(party->size(), 510)}
+								   : std::nullopt;
+			script::ScriptState rs;
+			const bool ran = script::start(rs, one(ribbonf), {0, 0, 0}) && script::step(rs, commands, one(ribbonf), in) &&
+							 rs.contexts.empty();
+			return std::pair{ran, rs};
+		};
+		using Words = std::vector<std::array<std::uint32_t, 3>>;
+		const Words two{{0, 0, 0}, {0, 1u << 24, 0}};
+		PT_CHECK(ribbons(two, 1, 24, false).first && *script::variable(ribbons(two, 1, 24, false).second, 0x800C) == 1);
+		const auto [ranOn0, given] = ribbons(two, 0, 24, true);
+		PT_CHECK(ranOn0 && *script::variable(given, 0x800C) == 1 && *script::variable(given, 0x800D) == 510);
+		PT_CHECK((given.ribbonsGiven == std::vector<script::RibbonGiven>{{0, 102}}));
+		PT_CHECK(script::load(script::save(given)) == given);
+		PT_CHECK(*script::variable(ribbons(two, 0, 24, false).second, 0x800C) == 0);
+		PT_CHECK(!ribbons(std::nullopt, 0, 24, false).first && !ribbons(two, 2, 24, false).first);
+		PT_CHECK(!ribbons(two, 0, 80, false).first && !ribbons(two, 0, 1, false).first);
+		PT_CHECK(script::ribbonBit(25) && script::ribbonBit(52) && script::ribbonBit(142) && !script::ribbonBit(53) &&
+				 !script::ribbonBit(77) && script::ribbonBit(109)->run == 1 && script::ribbonBit(109)->bit == 31);
+	}
 	// 526 makes the map block the tram's at stop 2, or keeps the tram's own; 528 gives 5 at the stop written, else 6,
 	// and fails with no tram; each in the same frame (tools/harness/script_tram.py).
 	{
@@ -3112,6 +3150,18 @@ void playersRom() {
 			PT_CHECK(prizeTable[0] == 251 && prizeTable[1] == 1000 && prizeTable[36] == 395 && prizeTable[37] == 20000);
 		}
 	}
+	// 560's table (tools/harness/script_ribbon_give.py): ribbon 0 is field 98, 24 field 102, 32 field 25, 79 field 52.
+	std::vector<std::uint16_t> ribbonTable;
+	{
+		const auto &arm9 = image->header().arm9;
+		auto read = script::ribbonFields(image->bytes().subspan(arm9.romOffset, arm9.size));
+		PT_CHECK(read && read->size() == script::kRibbonCount);
+		if (read) {
+			ribbonTable = std::move(*read);
+			PT_CHECK(ribbonTable[0] == 98 && ribbonTable[24] == 102 && ribbonTable[32] == 25 && ribbonTable[79] == 52);
+			PT_CHECK(std::ranges::all_of(ribbonTable, [](std::uint16_t f) { return script::ribbonBit(f).has_value(); }));
+		}
+	}
 	script::LookTables romLooks;
 	// The looks (tools/harness/script_looks.py): trainer id 0 offers the boy looks 3, 5, 11 and 31 (classes 60, 6, 24
 	// and 57); id 5 offers the girl looks 37, 13, 63 and 6 (classes 35, 36, 33 and 3).
@@ -3257,7 +3307,7 @@ void playersRom() {
 			// - none of 702's saved counts held, and the field generator was at 0;
 			// - a save existed, and each save asked for ended at once, not written;
 			// - a door stood wherever 360 looked;
-			// - the trades' records, the records' caps and the prize table were the ROM's;
+			// - the trades' records, the records' caps, the prize table and the ribbon table were the ROM's;
 			// - save section 12 was a new game's (an empty store, a count of 0).
 			script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
@@ -3270,6 +3320,9 @@ void playersRom() {
 									  true, 0};
 			every.recordCaps = caps;
 			every.prizes = prizeTable;
+			every.ribbonFields = ribbonTable;
+			every.partyRibbons = std::vector<std::array<std::uint32_t, 3>>{};
+			every.partyEffort = std::vector<std::uint16_t>{};
 			every.seen = 0;
 			every.money = 0;
 			every.usedPhotos = 0;

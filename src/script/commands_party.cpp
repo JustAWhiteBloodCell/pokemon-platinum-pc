@@ -10,6 +10,7 @@
 
 #include "script/command_parts.h"
 #include "script/movement.h"
+#include "script/score.h"
 
 namespace pt::script {
 
@@ -123,6 +124,98 @@ Result<std::uint16_t> ribbonCountAnswer(Machine &m) {
 		return fail("559 asks for the party, and no party is given here");
 	}
 	return std::uint16_t{*m.input().ribbonCount};
+}
+
+// Ribbon `k`'s field and bit (script-commands/500-599.md, Commands 560, 561 and 563), or a failure naming `command`.
+// The game reads past the table's 80 rows; the engine fails there.
+Result<std::pair<std::uint16_t, RibbonBit>> ribbonOf(Machine &m, std::uint16_t command, std::uint16_t k) {
+	const std::span<const std::uint16_t> fields = m.input().ribbonFields;
+	if (fields.size() != kRibbonCount) {
+		return fail(std::format("{} needs the ribbon table from the ARM9 code", command));
+	}
+	if (k >= fields.size()) {
+		return fail(std::format("{} asks for ribbon {}, past the {} in the table", command, k, fields.size()));
+	}
+	const auto bit = ribbonBit(fields[k]);
+	if (!bit) {
+		return fail(std::format("{}: ribbon {}'s field {} is no ribbon bit", command, k, fields[k]));
+	}
+	return std::pair{fields[k], *bit};
+}
+
+// The party's size, or a failure naming `command` where no party is given or `slot` is past it. The game checks no
+// slot; the engine fails past the party.
+Result<std::size_t> partySlot(std::size_t size, bool given, std::uint16_t command, std::uint16_t slot) {
+	if (!given) {
+		return fail(std::format("{} asks for the party, and no party is given here", command));
+	}
+	if (slot >= size) {
+		return fail(std::format("{} asks for party slot {}, past the {} in the party", command, slot, size));
+	}
+	return size;
+}
+
+// 560 (script-commands/500-599.md, Commands 560, 561 and 563): a variable, then a slot and a ribbon (values); the
+// variable gets 1 if that member holds the ribbon, or 561 gave it, else 0.
+Result<Flow> onHasRibbon(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto asked = values<2>(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	const auto [slot, k] = *asked;
+	const auto &party = m.input().partyRibbons;
+	auto size = partySlot(party ? party->size() : 0, party.has_value(), 560, slot);
+	auto ribbon = size ? ribbonOf(m, 560, k) : std::unexpected(size.error());
+	if (!ribbon) {
+		return std::unexpected(ribbon.error());
+	}
+	const auto [field, bit] = *ribbon;
+	const bool given = std::ranges::find(m.state().ribbonsGiven, RibbonGiven{static_cast<std::uint8_t>(slot), field}) !=
+					   m.state().ribbonsGiven.end();
+	const bool held = ((*party)[slot][bit.run] >> bit.bit & 1) != 0;
+	auto set = setVariable(m.state(), *out, held || given ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 561 (script-commands/500-599.md, Commands 560, 561 and 563): a slot and a ribbon (values); that member gets the
+// ribbon. The game's record of a 15th to 35th ribbon (save section 27) is not kept.
+Result<Flow> onGiveRibbon(Machine &m) {
+	auto asked = values<2>(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	const auto [slot, k] = *asked;
+	const auto &party = m.input().partyRibbons;
+	auto size = partySlot(party ? party->size() : 0, party.has_value(), 561, slot);
+	auto ribbon = size ? ribbonOf(m, 561, k) : std::unexpected(size.error());
+	if (!ribbon) {
+		return std::unexpected(ribbon.error());
+	}
+	m.state().ribbonsGiven.push_back(RibbonGiven{static_cast<std::uint8_t>(slot), ribbon->first});
+	return Flow::Continue;
+}
+
+// 563 (script-commands/500-599.md, Commands 560, 561 and 563): a variable, then a slot (a value); the variable gets
+// the member's six effort values summed.
+Result<Flow> onEffortTotal(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto asked = values<1>(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	const auto &effort = m.input().partyEffort;
+	if (auto size = partySlot(effort ? effort->size() : 0, effort.has_value(), 563, (*asked)[0]); !size) {
+		return std::unexpected(size.error());
+	}
+	auto set = setVariable(m.state(), *out, (*effort)[(*asked)[0]]);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
 // 148 (script-commands/100-199.md, Command 148): a seal (1-80) and a signed count N, both values. N below 0 takes N
@@ -932,6 +1025,9 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::FindEventMember, onFindEventMember);
 	c.set(Command::GiveSeals, onGiveSeals);
 	c.set(Command::RibbonCount, given(Command::RibbonCount, ribbonCountAnswer));
+	c.set(Command::HasRibbon, onHasRibbon);
+	c.set(Command::GiveRibbon, onGiveRibbon);
+	c.set(Command::EffortTotal, onEffortTotal);
 	c.set(Command::HasBadge, given(Command::HasBadge, hasBadgeAnswer));
 	c.set(Command::GiveBadge, onGiveBadge);
 	c.set(Command::BadgeCount, given(Command::BadgeCount, badgeCountAnswer));

@@ -32,4 +32,12 @@ inline constexpr std::size_t kPrizeEntries = 19, kPrizeHalfwords = 2;
 // The table's halfwords, in order. Refused: a table outside the code.
 [[nodiscard]] Result<std::vector<std::uint16_t>> prizes(rom::Bytes arm9);
 
+// The ribbon table (script-commands/500-599.md, Commands 560, 561 and 563): each row's u32 at + 0 is a ribbon's party
+// field.
+inline constexpr rom::CodeTable kRibbonTable{std::nullopt, 0xF51AC};
+inline constexpr std::size_t kRibbonCount = 80, kRibbonRowBytes = 12;
+
+// Each ribbon's field, in order. Refused: a table outside the code, a field past 0xFFFF.
+[[nodiscard]] Result<std::vector<std::uint16_t>> ribbonFields(rom::Bytes arm9);
+
 }  // namespace pt::script
