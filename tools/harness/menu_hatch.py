@@ -83,7 +83,9 @@ def ran(nds: Nds, pictures: Path | None) -> dict:
             nds.hold(*(["b"] if (now - PRESS_FROM) % PRESS_EVERY < PRESS_FOR else []))
         no = next((s for s, v in got["sounds"] if v == NO), None)
         shot = pictures and now is not None and (now in SHOTS or (no is not None and now == no + 1))
-        nds.run(1, render=2 if shot else 0)
+        # The frame before a picture is rendered too: the first rendered after unrendered ones can show an old one.
+        warm = pictures and now is not None and now + 1 in SHOTS
+        nds.run(1, render=2 if shot or warm else 0)
         if shot:
             name = f"hatch-{now:04d}.ppm" if now in SHOTS else "hatch-list.ppm"
             (pictures / name).write_bytes(b"P6\n256 192\n255\n" + bytes(nds.screens()[:256 * 192 * 3]))
