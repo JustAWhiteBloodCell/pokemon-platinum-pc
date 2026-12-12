@@ -328,6 +328,32 @@ Result<void> burningTouch(Context &c, std::uint8_t target) {
 	return {};
 }
 
+// Poison Point's touch: the toucher is poisoned, unless Immunity, Leaf Guard in sun, a Poison or Steel type or
+// Safeguard on its side keeps it free (the draw is made all the same).
+Result<void> poisoningTouch(Context &c, std::uint8_t target) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	if (self.status != 0) {
+		return {};
+	}
+	if (self.ability == raw(Ability::Synchronize)) {
+		return fail("battle: Poison Point on a battler with Synchronize is not measured");
+	}
+	if (s.rng.next() % kTouchRoll >= kTouchOdds) {
+		return {};
+	}
+	const bool sunGuard = self.ability == raw(Ability::LeafGuard) && weatherAt(s) == Weather::Sun;
+	const bool immune =
+		std::ranges::contains(self.types, raw(Type::Poison)) || std::ranges::contains(self.types, raw(Type::Steel));
+	if (self.ability != raw(Ability::Immunity) && !sunGuard && !immune && !guarded(s, c.who)) {
+		if (s.battlers[target].hp == 0) {
+			return fail("battle: Poison Point's poison as its holder faints is not measured");
+		}
+		self.status |= kPoisoned;
+	}
+	return {};
+}
+
 // Cute Charm's touch: one draw; the toucher of the other gender is then infatuated with the holder
 // (battle.md, Infatuation). No draw at a toucher already infatuated.
 Result<void> infatuatingTouch(Context &c, std::uint8_t target) {
@@ -397,7 +423,8 @@ struct Touch {
 	Ability ability;
 	Result<void> (*touch)(Context &, std::uint8_t);
 };
-constexpr std::array<Touch, 4> kTouches{{{Ability::Static, paralysingTouch},
+constexpr std::array<Touch, 5> kTouches{{{Ability::Static, paralysingTouch},
+                                         {Ability::PoisonPoint, poisoningTouch},
                                          {Ability::FlameBody, burningTouch},
                                          {Ability::CuteCharm, infatuatingTouch},
                                          {Ability::EffectSpore, sporingTouch}}};

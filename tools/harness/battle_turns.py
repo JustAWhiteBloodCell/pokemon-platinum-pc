@@ -679,6 +679,18 @@ CASES.update({
 		("poisoned", {(0, 0x6C): bytes([0x08])}, 3), ("gust", player_move(16, 35), 3)))
 	for k in range(count)
 })
+# Poison Point (38): the wild Starly holds it and the player Tackles it every turn: as it is, with Immunity (17),
+# as a Steel type, as a Poison type, already paralysed, and with Gust (16, no touch).
+POISON_POINT = 38
+CASES.update({
+	f"poisonpt-{name}{k}": Case(WILD, (0x99000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                            {**LONG, **player_move(33, 35), (1, ABILITY): bytes([POISON_POINT]), **extra})
+	for i, (name, extra, count) in enumerate((
+		("plain", {}, 10), ("immunity", {(0, ABILITY): bytes([IMMUNITY])}, 4),
+		("steel", {(0, TYPES): bytes([8, 8])}, 4), ("poison", {(0, TYPES): bytes([3, 3])}, 4),
+		("paralysed", {(0, 0x6C): bytes([0x40])}, 3), ("gust", player_move(16, 35), 3)))
+	for k in range(count)
+})
 # Flame Body (49): the wild Starly holds it and the player Tackles it every turn: as it is, with Water Veil
 # (41), already paralysed, and with Gust (16, no touch). Steadfast (80): the player holds it, and the wild
 # Starly's Headbutt (29, a flinch chance) comes first.

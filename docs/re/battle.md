@@ -1542,6 +1542,14 @@ With no burn, 123 of 128; Water Veil not read, 110 of 116; a draw at a toucher w
 Refused, as not measured: the paths Static refuses, a toucher with Synchronize, and the burn as the holder
 faints.
 
+**Poison Point** (38): as Flame Body, the toucher poisoned in place of burned. Immunity, Leaf Guard in sun, a
+Poison or Steel type and Safeguard on its side stop the poison after the draw; a toucher with a status takes no
+draw (`likely`, from the explainer). `confirmed`: `battle_turns.py`'s poisonpt cases, a wild Starly with Poison
+Point Tackled every turn by the player as it is, with Immunity, as a Steel type, as a Poison type, already
+paralysed, and with Gust (no touch): 28 cases, 138 of 138 turns the same. With no poison, 103 of 111; Immunity not
+read, 118 of 122; the Steel type not read, 126 of 128; the Poison type not read, 131 of 133. Refused, as not
+measured: the paths Static refuses, a toucher with Synchronize, and the poison as the holder faints.
+
 **Steadfast** (80): a battler that flinches gains a Speed stage, with no draw, unless at +6 (`likely`, from
 the explainer). `confirmed`: `battle_turns.py`'s steadfast cases, the player with it and a faster wild Starly
 using Headbutt: 8 cases, 48 of 48 turns the same; with no stage, 12 of 20.
