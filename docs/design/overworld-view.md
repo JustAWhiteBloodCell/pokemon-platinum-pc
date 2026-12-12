@@ -43,8 +43,17 @@ the harness): each animation plays forward once and holds its last frame, one st
 it the door has no animation and is drawn at rest. Play draws a door `ScriptState::doors` names, from 363 on, at the
 pose of (frames since the animation started + 1) / 2, held at the last, in place of its still copy; that a field tick
 is two frames is a `guess` that fits 361's wait of 13 (O79). An animation that is a texture SRT animation (BTA0) is
-read as one and moves the textures; any other that is not a BCA0 file (model 75's are texture patterns, BTP0, by the
-explainer) leaves the door drawn shut, with a note.
+read as one and moves the textures, and a texture pattern animation (BTP0) as one that changes them; any other that is
+not a BCA0 file leaves the door drawn shut, with a note.
+
+### 602's balls
+
+Command 602 (script-commands/600-699.md, Command 602) places balls on the Hall of Fame machine, model 0x1FB. A scene
+keeps the places of the models in `assets::ZoneOptions::anchors` (`ZoneScene::anchors`). The ball, model 0x205, loads
+alone as a prop of `ZoneOptions::posed`: at rest, then at each of the 68 frames of its bm_anime_list entry's first
+animation, bm_anime member 31, a BTP0 (four rounds of four pictures, four frames each, then the rest picture again).
+`zone_test` finds the machine in zone 187 and the ball's 68 frames, which wear other pictures than the ball at rest.
+Not drawn yet (O180).
 
 ### 572's prop
 

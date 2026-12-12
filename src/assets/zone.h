@@ -78,10 +78,17 @@ struct ZoneDoor {
 	std::array<std::vector<ZoneScene>, kDoorAnimations> poses;
 };
 
-// A building model loaded alone (ZoneOptions::props): `scene` holds one model at the origin.
+// A building model loaded alone (ZoneOptions::props): `scene` holds the model at the origin, at rest, and for one of
+// ZoneOptions::posed, then at each frame of its first animation (as a door's are found).
 struct ZoneProp {
 	std::uint32_t model = 0;
-	std::vector<ZoneScene> scene;  // one
+	std::vector<ZoneScene> scene;
+};
+
+// Where a placed building of ZoneOptions::anchors stands, in the scene's units.
+struct ZoneAnchor {
+	std::uint32_t model = 0;
+	std::array<float, 3> at{};
 };
 
 struct ZoneScene {
@@ -93,6 +100,7 @@ struct ZoneScene {
 	std::size_t blocks = 0, buildings = 0;
 	std::vector<ZoneDoor> doors;
 	std::vector<ZoneProp> props;  // ZoneOptions::props in order; a model refused is left out
+	std::vector<ZoneAnchor> anchors;  // in the order the zone places them
 	std::vector<std::string> notes;  // what was left out, and why: a model refused, a texture not found
 };
 
@@ -161,6 +169,10 @@ struct ZoneOptions {
 	// Building models to load alone, at the origin and at rest, with their own textures and then the zone's area's,
 	// as the scene's props (the walkways the code places, field-movement.md, Walkways).
 	std::vector<std::uint32_t> props;
+	// Props also loaded at each frame of their first animation.
+	std::vector<std::uint32_t> posed;
+	// Building models whose places the scene keeps (ZoneScene::anchors), as for what a script places by them.
+	std::vector<std::uint32_t> anchors;
 };
 
 // Zone `zone` of the zone table (docs/re/encounter-tables.md) of the player's ROM.

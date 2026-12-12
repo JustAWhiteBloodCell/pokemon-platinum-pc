@@ -206,6 +206,24 @@ void playersRom() {
 			PT_CHECK(std::ranges::any_of(town->batches, [&](const assets::ZoneBatch &b) { return b.group == index; }));
 		}
 	}
+	// 602's room (zone 187, script-commands/600-699.md, Command 602): the machine's place, and the ball alone with its
+	// texture pattern animation's frames, each wearing other images than the ball at rest.
+	assets::ZoneOptions league;
+	league.anchors = {0x1FB};
+	league.props = league.posed = {0x205};
+	auto room = assets::loadZone(*image, tree, nullptr, 187, league);
+	PT_CHECK(room && room->anchors.size() == 1 && room->props.size() == 1);
+	if (room && room->anchors.size() == 1 && room->props.size() == 1) {
+		const auto &poses = room->props[0].scene;
+		const auto &at = room->anchors[0].at;
+		std::printf("zone_test: 602's machine at (%.1f, %.1f, %.1f), its ball at rest and %zu frames\n", at[0], at[1],
+					at[2], poses.size() - 1);
+		constexpr std::size_t kGlowFrames = 68;  // four rounds of four pictures, four frames each, and the rest again
+		PT_CHECK(poses.size() == 1 + kGlowFrames && std::ranges::any_of(poses, [&](const assets::ZoneScene &p) {
+			const auto rgba = [](const assets::ZoneImage &i) { return i.image.rgba; };
+			return !std::ranges::equal(p.images, poses[0].images, {}, rgba, rgba);
+		}));
+	}
 	PT_CHECK(refused == 0);
 	std::printf("zone_test: player's ROM (%s): %zu zones drawn, %zu refused, %zu without blocks; %zu blocks, %zu buildings, "
 				"%zu triangles, %zu notes; the largest, zone %u, has %zu triangles\n",
