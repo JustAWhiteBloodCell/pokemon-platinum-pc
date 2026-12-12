@@ -52,7 +52,8 @@ inline constexpr std::int32_t kMarkLeft = 54, kKnobX = 248, kKnobTop = 58, kKnob
 
 inline constexpr std::size_t kPlateCell = 0, kMarkCell = 1, kKnobCell = 2;
 
-inline constexpr std::uint8_t kCentrePalette = 1, kFarPalette = 7, kFarthest = 3;  // a row k from the centre: 7 + min(k, 3)
+// A row k from the centre takes palette 7 + min(k, 3).
+inline constexpr std::uint8_t kCentrePalette = 1, kFarPalette = 7, kFarthest = 3;
 inline constexpr std::int32_t kPictureX = 56, kPictureY = 80;
 
 inline constexpr std::size_t kUnknownCell = 0, kListSpriteRows = 12;

@@ -55,9 +55,9 @@ constexpr std::int32_t kPieceSize = 5, kGridX = 89, kGridY = 30;
 
 constexpr std::uint8_t kPieceRow = 8;
 
-// The edge pieces around lit cells, by the mask of lit neighbours: up 1, down 2, left 4, right 8, and the corners up-left
-// 0x10, up-right 0x20, down-left 0x40, down-right 0x80 where neither side next to them is lit (pokedex-screen.md, The
-// area page).
+// The edge pieces around lit cells, by the mask of lit neighbours: up 1, down 2, left 4, right 8, and the corners
+// up-left 0x10, up-right 0x20, down-left 0x40, down-right 0x80 where neither side next to them is lit
+// (pokedex-screen.md, The area page).
 constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 47> kEdgePieces{{
 	{0x00, 0}, {0x01, 2}, {0x02, 3}, {0x03, 6}, {0x04, 4}, {0x05, 7}, {0x06, 9}, {0x07, 12}, {0x08, 5}, {0x09, 8},
 	{0x0A, 10}, {0x0B, 13}, {0x0C, 11}, {0x0D, 14}, {0x0E, 15}, {0x0F, 16}, {0x10, 17}, {0x12, 42}, {0x18, 46},
