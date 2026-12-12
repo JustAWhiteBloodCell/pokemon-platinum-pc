@@ -67,16 +67,37 @@ class SpeedGateTest(unittest.TestCase):
 	def test_r1_judges_vulkan_only(self):
 		fast = "vulkan  Virtio-GPU Venus (AMD Radeon Graphics (RADV RENOIR)): 900 steps/s, 15.0x the DS\n"
 		slow_gl = "opengl  OpenGL: virgl (AMD Radeon Graphics): 74 steps/s, 1.2x the DS\n"
-		self.assertTrue(check.judge_r1(fast + slow_gl, "opengl: below 10.0x\n"))
-		self.assertFalse(check.judge_r1("vulkan  Virtio-GPU Venus (AMD): 0 steps/s, 0.0x\n" + slow_gl,
-		                                "vulkan: below 10.0x\nopengl: below 10.0x\n"))
-		self.assertFalse(check.judge_r1(slow_gl, "vulkan: pt_play: vkCreateInstance failed: VkResult -1\n"))
-		self.assertFalse(check.judge_r1("", "build failed\n"))
+		self.assertEqual(check.judge_r1(fast + slow_gl, "opengl: below 10.0x\n"),
+		                 (True, ["OpenGL not judged for R1 for now (O36)"]))
+		self.assertEqual(check.judge_r1("vulkan  Virtio-GPU Venus (AMD): 0 steps/s, 0.0x\n" + slow_gl,
+		                                "vulkan: below 10.0x\nopengl: below 10.0x\n"),
+		                 (False, ["OpenGL not judged for R1 for now (O36)", "R1 failed: vulkan: below 10.0x"]))
+		self.assertFalse(check.judge_r1(slow_gl, "vulkan: pt_play: vkCreateInstance failed: VkResult -1\n")[0])
 		self.assertFalse(check.ran_vulkan("", "build failed\n"))
 		self.assertTrue(check.ran_vulkan(slow_gl, "vulkan: pt_play: vkCreateInstance failed: VkResult -1\n"))
 		self.assertTrue(check.ran_vulkan("vulkan  llvmpipe: 500 steps/s\n", ""))
 		self.assertTrue(check.judge_r1("vulkan  llvmpipe (LLVM 22.1.8, 256 bits): 500 steps/s, 8.4x\n" + slow_gl,
-		                               "vulkan: below 10.0x\n"))
+		                               "vulkan: below 10.0x\n")[0])
+
+	def test_an_unmeasured_run_fails_with_its_error(self):
+		ok, notes = check.judge_r1("", "ninja: build stopped: subcommand failed.\n\n")
+		self.assertFalse(ok)
+		self.assertTrue(notes[0].startswith("R1 failed, not measured"), notes)
+		self.assertTrue(notes[0].endswith("its last error: ninja: build stopped: subcommand failed."), notes)
+		silent = notes[0].split("its last error: ")[0] + "its last error: no output"
+		self.assertEqual(check.judge_r1("", ""), (False, [silent]))
+
+	def test_the_gate_retries_once_then_fails_unmeasured(self):
+		from unittest import mock
+		import io, contextlib, subprocess
+		ran = mock.Mock(return_value=subprocess.CompletedProcess([], 1, "", "flatpak: bwrap failed\n"))
+		printed = io.StringIO()
+		with mock.patch.dict(check.os.environ, {"PT_ROM": "rom"}), mock.patch.object(check.subprocess, "run", ran), \
+		     mock.patch.object(check.pathlib.Path, "exists", return_value=True), \
+		     contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
+			self.assertFalse(check.speed_gate())
+		self.assertEqual(ran.call_count, check.BENCH_TRIES)
+		self.assertIn("its last error: flatpak: bwrap failed", printed.getvalue())
 
 
 

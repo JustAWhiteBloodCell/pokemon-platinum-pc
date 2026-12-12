@@ -254,7 +254,10 @@ def speed_gate():
 			break
 		print(f"the bench stopped before Vulkan ran (exit {done.returncode}): its build or start failed, output above"
 		      + ("; running it again" if attempt + 1 < BENCH_TRIES else ""))
-	return judge_r1(done.stdout, done.stderr)
+	ok, notes = judge_r1(done.stdout, done.stderr)
+	for note in notes:
+		print(note)
+	return ok
 
 
 def ran_vulkan(out, err):
@@ -264,21 +267,22 @@ def ran_vulkan(out, err):
 
 
 def judge_r1(out, err):
-	"""R1 on the bench's output. Vulkan is judged; OpenGL is reported only, by the user's call (O36)."""
+	"""R1 on the bench's output: (passed, the lines to print). Vulkan is judged; OpenGL is reported only, by the
+	user's call (O36). The caller prints the lines, so the tests of this judge print nothing into the gate's log."""
 	results = {line.split()[0]: line for line in out.splitlines() if line.split()[:1] in (["vulkan"], ["opengl"])}
 	failures = {line.split(":")[0]: line for line in err.splitlines() if line.startswith(("vulkan:", "opengl:"))}
 	if "vulkan" not in results and "vulkan" not in failures:
-		print("R1 not measured: the bench stopped before Vulkan ran (its build or start failed, not the speed)")
-		return False
-	if "opengl" in failures:
-		print("OpenGL not judged for R1 for now (O36)")
+		last = next((line for line in reversed(err.splitlines()) if line.strip()), "no output")
+		return False, [f"R1 failed, not measured: the bench stopped before Vulkan ran (its build or start, not the "
+		               f"speed); its last error: {last.strip()}"]
+	notes = ["OpenGL not judged for R1 for now (O36)"] if "opengl" in failures else []
 	if "vulkan" not in failures:
-		return True
+		return True, notes
 	if SOFTWARE_DRAWING.search(results.get("vulkan", "")):
 		# A machine whose card cannot draw 3D (a VM's virtio GPU, say) falls back to software; R1 is not about it.
-		print("R1 not judged: drawing is in software here; the reference figures are in docs/design/pc.md")
-		return True
-	return False
+		return True, notes + ["R1 not judged: drawing is in software here; the reference figures are in "
+		                      "docs/design/pc.md"]
+	return False, notes + [f"R1 failed: {failures['vulkan']}"]
 
 
 if __name__ == "__main__":
