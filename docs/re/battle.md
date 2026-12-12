@@ -858,7 +858,7 @@ With six in the party, the catch goes to a PC box ([saves.md](saves.md#boxes)); 
 **Replay** (`confirmed`). `battle_turns.py` throws a ball on every turn in 30 cases from `balls-wild-interp.dst`
 (`battle_turns.py state ROM`: `two-wild-interp.dst` with 30 of each ball in the bag), the player at 200 HP: 16 with
 Poké Balls at full HP, 6 of them with the enemy forced to Tackle, 4 with Great Balls at 8 of 13 HP, one Ultra Ball at
-1 HP and 3 Master Balls. `tests/battle_turn_test.cpp` plays them as in The engine's turn: **64 of 64 turns the same**, 155
+1 HP and 3 Master Balls. `tests/battle_turn_record_test.cpp` plays them as in The engine's turn: **64 of 64 turns the same**, 155
 shakes, 29 caught and 35 failed throws after which the wild Pokémon moved (one critical hit, two misses). The three
 Master Balls each failed their first shake and caught.
 
@@ -959,7 +959,7 @@ in the battle's copy only, and the turn's draws were the same in shape as for th
 start with 30 each of the five items) with the player's Pokémon at 10 of 250 HP (written to the battler and every copy
 of the entry), a Starly forced to Tackle with attack 70 and 200 HP: the player uses the item whenever it is hurt as
 the turn begins and fights with Tackle otherwise. Each item's amount shows on the first turns (Potion: 10, 18, 26, …;
-Super Potion: 35, 73, 110; Hyper Potion 198). `tests/battle_turn_test.cpp` plays them as in The engine's turn: **80 of 80
+Super Potion: 35, 73, 110; Hyper Potion 198). `tests/battle_turn_record_test.cpp` plays them as in The engine's turn: **80 of 80
 turns the same**, 78 items used. Which bytes give the amount is `confirmed` with them (items.md, Party use). The
 explainer reads that the turn's item action makes no draw and that the bag's screen applies the heal (`likely`, it
 fits). Items that cure a status, revive, restore PP, raise stats or change friendship are not measured; nor is the
@@ -1309,7 +1309,7 @@ trainer has a copy of its Pokémon as a second (written into both copies of its 
 three reserves (The trainer's next Pokémon); and 15 with one reserve and a first that tests a switch out (The
 trainer's switch-out test); 30 that throw a ball every turn (Catching); and 10 that use healing items (Healing
 items).
-It records the battlers and the generator at the end of every turn; `tests/battle_turn_test.cpp` then plays each case in
+It records the battlers and the generator at the end of every turn; `tests/battle_turn_record_test.cpp` then plays each case in
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field, the status word too), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
 run, every case of the file at once (these and the stat-stage, Quick Attack, paralysis, confusion, drain, sleep and

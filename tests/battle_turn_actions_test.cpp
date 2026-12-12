@@ -1,0 +1,316 @@
+// The battle's actions that are not moves (docs/re/battle.md, Running; Catching; Healing items) on
+// synthetic battles, and with PT_ROM and PT_BATTLE_MARSH set, the recorded Great Marsh battles.
+
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <algorithm>
+#include <map>
+#include <optional>
+#include <span>
+#include <set>
+#include <tuple>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "battle_fixture.h"
+#include "record_format.h"
+#include "battle_turn.h"
+#include "rom/rom.h"
+#include "rom_fixture.h"
+#include "sim/battle/effects.h"
+#include "sim/battle/party.h"
+#include "sim/battle/turn.h"
+#include "sim/rng.h"
+
+using namespace pt;
+using namespace pt::test::battle;
+
+void running() {
+	const Data d = data();
+	auto slow = [](std::uint32_t seed) {
+		BattleState s = wild(seed);
+		s.battlers[0].speed = 50;
+		s.battlers[1].speed = 100;
+		s.battlers[1].moves = {33, 0, 0, 0};
+		s.battlers[1].pp = {35, 0, 0, 0};
+		return s;
+	};
+	auto drawing = [](std::uint16_t value) { return before(std::uint32_t{value} << 16 | 0x1234, 6); };
+	BattleState s = slow(drawing(0x013F));  // 63: below 64
+	auto t = step(s, {.run = true}, d);
+	PT_CHECK(t && t->actions.empty() && s.over && s.ran && s.escapes == 1 && s.rng.state == (0x013Fu << 16 | 0x1234));
+	PT_CHECK(!step(s, {.run = true}, d));  // over
+
+	BattleState f = slow(drawing(0x0040));  // 64 fails: the enemy moves, then the closing pair
+	t = step(f, {.run = true}, d);
+	PT_CHECK(t && t->actions.size() == 1 && t->actions[0].battler == 1 && !f.ran && f.escapes == 1 && f.turns == 1);
+	PT_CHECK(t && f.rng.state == after(0x0040u << 16 | 0x1234, 2 + 3 + (t->actions[0].hit ? 4 : 2) + 2));
+
+	BattleState wrap = slow(drawing(0x0011));  // 64 + 30 × 7 = 274, 18 as a byte
+	wrap.escapes = 7;
+	PT_CHECK(step(wrap, {.run = true}, d) && wrap.ran);
+	wrap = slow(drawing(0x0012));
+	wrap.escapes = 7;
+	PT_CHECK(step(wrap, {.run = true}, d) && !wrap.ran && wrap.escapes == 8);
+
+	BattleState away = slow(0x5EED);
+	away.battlers[0].ability = raw(Ability::RunAway);
+	PT_CHECK(step(away, {.run = true}, d) && away.ran && away.escapes == 0 && away.rng.state == after(0x5EED, 5));
+	BattleState fast = slow(0x5EED);
+	fast.battlers[0].speed = 101;
+	PT_CHECK(step(fast, {.run = true}, d) && fast.ran && fast.rng.state == after(0x5EED, 5));
+	auto loaded = load(save(fast));
+	PT_CHECK(loaded && *loaded == fast);
+
+	BattleState tie = slow(0x5EED);
+	tie.battlers[0].speed = 100;
+	PT_CHECK(!step(tie, {.run = true}, d));
+	BattleState trainer = slow(0x5EED);
+	trainer.kind = Kind::Trainer;
+	PT_CHECK(!step(trainer, {.run = true}, d));
+}
+
+// Catching (battle.md, Catching): the catch value and the shake threshold as the harness measured them, a draw a
+// shake until one fails, a Master Ball that catches whatever its draws, and no draw at a value of 255 or more.
+void catching() {
+	Data d = data();
+	d.species.resize(400);
+	d.species[396].catchRate = 255;
+	Battler foe;
+	foe.species = 396;
+	foe.maxHp = 16;
+	auto value = [&](std::uint16_t hp, std::uint16_t ball, std::uint32_t status = 0) {
+		foe.hp = hp;
+		auto v = catchValue(foe, ball, 255, status);
+		return v ? *v : 0xFFFFFFFFu;
+	};
+	PT_CHECK(value(16, kPokeBall) == 85 && value(8, kPokeBall) == 170 && value(1, kPokeBall) == 244);
+	PT_CHECK(value(13, kGreatBall) == 175 && value(12, kUltraBall) == 255 && value(16, kUltraBall) == 170);
+	PT_CHECK(value(12, kPokeBall, 1) == 2 * 127 && value(16, kPokeBall, kFreezeBit) == 170 && value(16, kPokeBall, 0x40) == 127);
+	PT_CHECK(value(16, 6) == 0xFFFFFFFFu);  // a Net Ball: not measured
+	foe.hp = 14;
+	auto onix = catchValue(foe, kGreatBall, 45, 0);  // 45 × 15 ÷ 10 = 67 first: 67 × 20 ÷ 48 = 27, not 28
+	PT_CHECK(onix && *onix == 27 && shakeThreshold(27) == 0x9248);
+	foe.maxHp = 0;
+	PT_CHECK(!catchValue(foe, kPokeBall, 255, 0));
+	PT_CHECK(shakeThreshold(85) == 0xC30B && shakeThreshold(170) == 0xF0F0 && shakeThreshold(233) == 0xFFFF);
+	PT_CHECK(shakeThreshold(95) == 0xCCCC && shakeThreshold(116) == 0xD793 && shakeThreshold(138) == 0xE38D);
+	PT_CHECK(shakeThreshold(1) == 0x4103 && shakeThreshold(0) == 0x4103);
+
+	auto ready = [&](std::uint32_t seed) {
+		BattleState s = wild(seed);
+		s.battlers[1].species = 396;
+		return s;
+	};
+	// The shakes after the choice and the four opening draws: the sixth draw on.
+	auto shakesFrom = [](std::uint32_t seed, std::uint16_t below) {
+		Lcg r{after(seed, 5)};
+		int n = 0;
+		while (n < 4 && r.next() < below)
+			++n;
+		return n;
+	};
+	int caught = 0, failed = 0;
+	for (std::uint32_t k = 0; k < 64; ++k) {
+		const std::uint32_t seed = 0x9E3779B9u * (k + 1);
+		BattleState s = ready(seed);
+		auto t = step(s, {.ball = kPokeBall}, d);
+		const int want = shakesFrom(seed, 0xC30B);
+		PT_CHECK(t && t->thrown && t->thrown->shakes == want && t->thrown->caught == (want == 4) && s.caught == (want == 4));
+		if (!t || !t->thrown)
+			continue;
+		if (want == 4) {
+			++caught;
+			PT_CHECK(s.over && t->actions.empty() && s.rng.state == after(seed, 9) && s.turns == 1);
+			PT_CHECK(!step(s, {.ball = kPokeBall}, d));
+		} else {
+			++failed;
+			PT_CHECK(!s.over && t->actions.size() == 1 && t->actions[0].battler == 1 && s.turns == 1);
+		}
+	}
+	PT_CHECK(caught > 0 && failed > 0);
+
+	BattleState master = ready(before(0xFFFF0000, 6));  // its first shake fails
+	auto t = step(master, {.ball = kMasterBall}, d);
+	PT_CHECK(t && t->thrown && t->thrown->shakes == 0 && t->thrown->caught && master.caught && master.over);
+	PT_CHECK(master.rng.state == 0xFFFF0000);
+	auto loaded = load(save(master));
+	PT_CHECK(loaded && *loaded == master);
+
+	BattleState instant = ready(0x5EED);
+	instant.battlers[1].hp = 1;
+	t = step(instant, {.ball = kUltraBall}, d);  // 244 × 2 = 488
+	PT_CHECK(t && t->thrown && t->thrown->shakes == 4 && instant.caught && instant.rng.state == after(0x5EED, 5));
+
+	BattleState trainer = ready(0x5EED);
+	trainer.kind = Kind::Trainer;
+	PT_CHECK(!step(trainer, {.ball = kPokeBall}, d));
+	BattleState both = ready(0x5EED);
+	PT_CHECK(!step(both, {.run = true, .ball = kPokeBall}, d));
+	BattleState tie = ready(0x5EED);
+	tie.battlers[0].speed = tie.battlers[1].speed;
+	PT_CHECK(!step(tie, {.ball = kPokeBall}, d));
+	BattleState net = ready(0x5EED);
+	PT_CHECK(!step(net, {.ball = 6}, d) && net == ready(0x5EED));
+}
+
+// An item on the fighter (battle.md, Healing items): healed at once within its maximum, then the four opening draws,
+// a pair, the enemy's move and the closing pair (their draws: the replay of the game's turns); 0 for an item used on
+// another member.
+void healing() {
+	const Data d = data();
+	BattleState s = wild(0x5EED);
+	s.battlers[0].hp = 10;
+	auto t = step(s, {.heal = 20}, d);
+	PT_CHECK(t && t->healed == 13 && t->actions.size() == 1 && t->actions[0].battler == 1 && s.turns == 1);
+	PT_CHECK(t && s.battlers[0].hp == 23 - t->actions[0].damage);
+	BattleState other = wild(0x5EED);
+	t = step(other, {.heal = 0}, d);  // the fighter at full HP: the item went to another member
+	PT_CHECK(t && t->healed == 0 && other.turns == 1);
+	BattleState full = wild(0x5EED);
+	PT_CHECK(!step(full, {.heal = 20}, d) && full == wild(0x5EED));
+	BattleState both = wild(0x5EED);
+	both.battlers[0].hp = 10;
+	PT_CHECK(!step(both, {.ball = kPokeBall, .heal = 20}, d));
+	BattleState tie = wild(0x5EED);
+	tie.battlers[0].hp = 10;
+	tie.battlers[0].speed = tie.battlers[1].speed;
+	PT_CHECK(!step(tie, {.heal = 20}, d));
+	BattleState trainer = wild(0x5EED);  // items are played in trainer battles too
+	trainer.kind = Kind::Trainer;
+	trainer.battlers[0].hp = 10;
+	PT_CHECK(step(trainer, {.heal = 20}, d).has_value());
+}
+
+// With PT_ROM and PT_BATTLE_MARSH set (tools/harness/battle_marsh.py writes the file), each recorded Great
+// Marsh battle plays from its start: after each action the generator has made the recorded draws, the catch
+// and flee bytes and the balls are as the next action found them, and the battle ends where the record does.
+void gamesMarsh() {
+	const char *rom = std::getenv("PT_ROM"), *path = std::getenv("PT_BATTLE_MARSH");
+	if (rom == nullptr || path == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	PT_CHECK(image.has_value());
+	if (!image)
+		return;
+	auto d = readData(*image);
+	PT_CHECK(d.has_value());
+	if (!d)
+		return;
+	std::ifstream in(path);
+	if (!pt::test::recordFormat(in, "format battle_marsh 1", path)) {
+		PT_CHECK(false);
+		return;
+	}
+	struct Step {
+		char action = 0;
+		std::vector<std::array<unsigned, 4>> draws;  // return address, catch byte, flee byte, balls
+	};
+	struct Case {
+		std::string name;
+		std::uint32_t seed = 0;
+		unsigned species = 0, level = 0, hp = 0, maxHp = 0, balls = 0, catchByte = 0, fleeByte = 0;
+		std::vector<Step> steps;
+		bool over = false;
+	};
+	std::vector<Case> cases;
+	for (std::string line; std::getline(in, line);) {
+		std::istringstream l(line);
+		std::string word;
+		l >> word;
+		if (word == "case") {
+			cases.emplace_back();
+			l >> cases.back().name;
+		} else if (cases.empty()) {
+			continue;
+		} else if (word == "seed") {
+			l >> std::hex >> cases.back().seed;
+		} else if (word == "foe") {
+			l >> cases.back().species >> cases.back().level >> cases.back().hp >> cases.back().maxHp;
+		} else if (word == "start") {
+			l >> cases.back().balls >> cases.back().catchByte >> cases.back().fleeByte;
+		} else if (word == "action") {
+			Step st;
+			l >> st.action;
+			for (std::string draw; l >> draw;) {
+				std::array<unsigned, 4> v{};
+				if (std::sscanf(draw.c_str(), "%x:%u:%u:%u", &v[0], &v[1], &v[2], &v[3]) == 4)
+					st.draws.push_back(v);
+			}
+			cases.back().steps.push_back(st);
+		} else if (word == "over") {
+			int over = 0;
+			l >> over;
+			cases.back().over = over == 1;
+		}
+	}
+	const std::map<char, MarshAction> actions{
+		{'b', MarshAction::Ball}, {'t', MarshAction::Bait}, {'m', MarshAction::Mud}, {'r', MarshAction::Run}};
+	std::size_t played = 0, same = 0, caught = 0, fled = 0, out = 0, ran = 0;
+	for (const Case &c : cases) {
+		BattleState s{.kind = Kind::Wild};
+		s.marsh = true;
+		s.balls = static_cast<std::uint16_t>(c.balls);
+		s.marshCatch = static_cast<std::uint8_t>(c.catchByte);
+		s.marshFlee = static_cast<std::uint8_t>(c.fleeByte);
+		s.battlers[0] = s.battlers[1];
+		// The lead's speed and the wild Pokemon's in battle_marsh.py's state; a tie case makes them equal.
+		constexpr std::uint16_t kLeadSpeed = 9, kWildSpeed = 6;
+		s.battlers[0].speed = kLeadSpeed;
+		s.battlers[0].hp = s.battlers[0].maxHp = 1;  // standing, so the sorts compare it
+		s.battlers[1].speed = c.name.starts_with("marsh-tie") ? kLeadSpeed : kWildSpeed;
+		s.battlers[1].species = static_cast<std::uint16_t>(c.species);
+		s.battlers[1].level = static_cast<std::uint8_t>(c.level);
+		s.battlers[1].hp = static_cast<std::uint16_t>(c.hp);
+		s.battlers[1].maxHp = static_cast<std::uint16_t>(c.maxHp);
+		s.rng.state = c.seed;
+		Lcg want{c.seed};
+		for (std::size_t k = 0; k < c.steps.size(); ++k) {
+			const Step &st = c.steps[k];
+			++played;
+			std::string why;
+			if (!st.draws.empty() && (st.draws[0][1] != s.marshCatch || st.draws[0][2] != s.marshFlee ||
+			                          st.draws[0][3] != s.balls))
+				why += std::format(" bytes {} {} balls {} for {} {} {}", s.marshCatch, s.marshFlee, s.balls,
+				                   st.draws[0][1], st.draws[0][2], st.draws[0][3]);
+			auto t = step(s, {.marsh = actions.at(st.action)}, *d);
+			if (!t) {
+				std::printf("battle_turn_test: %s action %zu refused: %s\n", c.name.c_str(), k + 1,
+				            t.error().message.c_str());
+				break;
+			}
+			for (std::size_t i = 0; i < st.draws.size(); ++i)
+				want.next();
+			if (s.rng.state != want.state)
+				why += std::format(" generator {:08x} for {:08x}", s.rng.state, want.state);
+			// The battle ended in the case's last action when no touch after it drew, or when the action did
+			// not end with the next menu's flee draw.
+			constexpr unsigned kMenuFleeDraw = 0x02260B47;
+			const bool last = k + 1 == c.steps.size();
+			const bool ended = last && (c.over || st.draws.empty() || st.draws.back()[0] != kMenuFleeDraw);
+			if (s.over != ended)
+				why += std::format(" over {} for {}", s.over, ended);
+			caught += s.caught;
+			ran += s.ran;
+			fled += t->marsh && t->marsh->fled;
+			out += t->marsh && t->marsh->ballsOut;
+			same += why.empty();
+			if (!why.empty())
+				std::printf("battle_turn_test: %s action %zu differs:%s\n", c.name.c_str(), k + 1,
+				            why.c_str());
+			if (s.over)
+				break;
+		}
+	}
+	std::printf("battle_turn_test: %zu of %zu Great Marsh actions the same; %zu caught, %zu fled, "
+	            "%zu out of balls, %zu ran\n",
+	            same, played, caught, fled, out, ran);
+	PT_CHECK(played > 0 && same == played);
+}

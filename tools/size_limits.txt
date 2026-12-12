@@ -15,7 +15,6 @@ src/script/commands_text.cpp 1227
 src/script/state.h 1443
 tests/battle_effects_test.cpp 1221
 tests/battle_screen_test.cpp 1318
-tests/battle_turn_test.cpp 1323
 tests/field_menu_test.cpp 1522
 tests/field_test.cpp 2176
 tests/play_test.cpp 3554
