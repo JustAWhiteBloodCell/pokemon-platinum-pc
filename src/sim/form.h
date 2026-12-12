@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <span>
@@ -43,4 +45,14 @@ inline constexpr std::uint8_t kAltered = 0, kOrigin = 1;
 [[nodiscard]] bool setGiratinaForms(std::span<battle::Battler> party, script::GiratinaForms rule,
 									std::span<const formats::SpeciesRecord> speciesRecords, const Records &forms);
 
+// Rotom's form moves by form (script-commands/700-799.md, Commands 771, 772 and 773): none, Overheat, Hydro Pump,
+// Blizzard, Air Slash and Leaf Storm; and the move a Rotom left with none gets, Thunder Shock.
+inline constexpr std::array<std::uint16_t, script::kRotomForms> kRotomMoves{0, 315, 56, 59, 403, 437};
+inline constexpr std::uint16_t kRotomLastMove = 84;
+
+// `b` takes 772's form (setForm): each move slot holding a form move gets the new form's, or with form 0 loses it and
+// the moves after move up; with none, the first empty slot gets it, else `change.moveSlot`; a first slot left empty
+// gets kRotomLastMove. A new move has its full PP from `movePp` (by move id; 0 past its end).
+void setRotomForm(battle::Battler &b, const script::RotomForm &change, const formats::SpeciesRecord &record,
+				  const std::function<std::uint8_t(std::uint16_t)> &movePp);
 }  // namespace pt::sim::form

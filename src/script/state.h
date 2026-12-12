@@ -248,6 +248,15 @@ struct RibbonKept {
 	bool operator==(const RibbonKept &) const = default;
 };
 
+// A Rotom's form 772 set (script-commands/700-799.md, Commands 771, 772 and 773): the party slot, the form and the
+// move slot that takes the form's move when none holds one and none is empty.
+struct RotomForm {
+	std::uint8_t slot = 0, form = 0, moveSlot = 0;
+	bool operator==(const RotomForm &) const = default;
+};
+inline constexpr std::uint16_t kRotom = 479;
+inline constexpr std::uint8_t kRotomForms = 6;
+
 // The rows 774's list shows at most (script-commands/700-799.md, Command 774).
 inline constexpr std::uint8_t kListRows = 8;
 
@@ -1182,6 +1191,9 @@ struct ScriptState {
 	// Play's: the ribbons given so far, by member, which its save writes (script-commands/500-599.md, Commands 560, 561
 	// and 563). The scripts never read them.
 	std::vector<RibbonKept> ribbonsKept;
+	// The forms 772 set, in order; whoever keeps the party changes the members (sim::form::setRotomForm) and clears
+	// these. 771 and 773 read them over the party's.
+	std::vector<RotomForm> rotomForms;
 	// 748's window of a tutor move's costs, at its tile, until 749 closes it (script-commands/700-799.md, Commands
 	// 742, 748 and 749).
 	struct TutorCosts {

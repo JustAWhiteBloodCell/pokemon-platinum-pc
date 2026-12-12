@@ -187,6 +187,9 @@ struct Input {
 	std::span<const std::uint16_t> prizes = {};
 	// The ribbon table's fields (`ribbonFields`), asked by 560 and 561; empty where no code is given, and they then fail.
 	std::span<const std::uint16_t> ribbonFields = {};
+	// Each party member's form (B + 0x18 bits 3-7), in party order, asked by 771, 772 and 773; none where no party is
+	// given, and they then fail.
+	std::optional<std::vector<std::uint8_t>> partyForms = {};
 	// The move tutor's table (`tutorMoves`), asked by 742 and 748; empty where no code is given, and they then fail.
 	std::span<const TutorMove> tutorMoves = {};
 	// Each party member's ribbon words (kRibbonRuns' u32s: A + 0x1C, B + 0x14, C + 0x18), in party order, asked by 560;

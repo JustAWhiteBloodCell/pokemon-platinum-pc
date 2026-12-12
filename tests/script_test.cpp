@@ -1891,6 +1891,38 @@ void flow() {
 		PT_CHECK(!std::get<0>(tutor(0xFF, 0, script::pad::b)));
 		PT_CHECK(!std::get<0>(tutor(0, 0, script::pad::a)) && !std::get<0>(tutor(0xFF, 3, script::pad::a)));
 	}
+	// Rotom's forms (tools/harness/script_rotom.py): 771 counts the Rotom not of form 0 and gives the first's slot, or
+	// 0xFF; 772 sets a Rotom's form and leaves another species; 773 reads a member's form, after 772's.
+	{
+		const auto rotom = [&](std::vector<std::uint16_t> species, std::vector<std::uint8_t> forms, std::uint16_t slot,
+							   std::uint16_t form) {
+			Builder ob(1);
+			ob.entry(0);
+			ob.op(countChangedRotom).u16(0x8003).u16(0x8004).op(setRotomForm).u16(slot).u16(3).u16(0).u16(form);
+			ob.op(formOf).u16(slot).u16(0x8005).op(countChangedRotom).u16(0x8006).u16(0x8007).op(cmd::end);
+			const Blob rotomf = ob.done();
+			script::Input in;
+			in.partySpecies = std::move(species);
+			in.partyForms = std::move(forms);
+			script::ScriptState os;
+			const bool ran = script::start(os, one(rotomf), {0, 0, 0}) && script::step(os, commands, one(rotomf), in) &&
+							 os.contexts.empty();
+			PT_CHECK(script::load(script::save(os)) == os);
+			std::vector<std::uint16_t> got;
+			for (std::uint16_t v = 0x8003; ran && v <= 0x8007; ++v) {
+				got.push_back(script::variable(os, v).value_or(0xEEEE));
+			}
+			return std::pair{got, os.rotomForms};
+		};
+		// An egg (species 0) of form 3 is not counted; slot 1's Rotom goes to form 0.
+		const auto [got, forms] = rotom({387, 479, 0, 479}, {0, 2, 3, 5}, 1, 0);
+		PT_CHECK((got == std::vector<std::uint16_t>{2, 1, 0, 1, 3}));
+		PT_CHECK((forms == std::vector<script::RotomForm>{{1, 0, 3}}));
+		const auto [other, none] = rotom({387, 479}, {0, 0}, 0, 4);
+		PT_CHECK((other == std::vector<std::uint16_t>{0, 0xFF, 0, 0, 0xFF}) && none.empty());
+		PT_CHECK(rotom({479}, {0}, 1, 1).first.empty() && rotom({479}, {0}, 0, 6).first.empty() &&
+				 rotom({479}, {}, 0, 1).first.empty());
+	}
 	// Ribbons and effort (tools/harness/script_ribbon_give.py): 560 reads member S's ribbon K, 561 gives it, 563 sums the
 	// effort values. Each fails with no party, a slot past it, or no table; 560 sees what 561 gave.
 	{
@@ -3421,6 +3453,7 @@ void playersRom() {
 			every.tutorMoves = tutorTable;
 			every.partyRibbons = std::vector<std::array<std::uint32_t, 3>>{};
 			every.partyEffort = std::vector<std::uint16_t>{};
+			every.partyForms = std::vector<std::uint8_t>{};
 			every.seen = 0;
 			every.money = 0;
 			every.usedPhotos = 0;

@@ -33,6 +33,40 @@ formats::SpeciesRecord record(std::uint8_t hpBase, std::uint8_t attackBase, std:
 	return r;
 }
 
+// 772's moves, as tools/harness/script_rotom.py saw them: (form, moves, new form, move slot) -> (moves, PP). The
+// moves had PP 5; a new move has its full PP (here 84 30, 315 5, 403 20).
+void rotomMoves() {
+	const auto pp = [](std::uint16_t id) -> std::uint8_t { return id == 84 ? 30 : id == 403 ? 20 : id == 315 ? 5 : 0; };
+	struct Case {
+		std::uint8_t form;
+		std::array<std::uint16_t, 4> moves;
+		std::uint8_t newForm, moveSlot;
+		std::array<std::uint16_t, 4> wantMoves;
+		std::array<std::uint8_t, 4> wantPp;
+	};
+	const std::array<Case, 7> cases{{
+		{2, {56, 84, 0, 0}, 0, 3, {84, 0, 0, 0}, {5, 0, 0, 0}},
+		{1, {315, 0, 0, 0}, 0, 3, {84, 0, 0, 0}, {30, 0, 0, 0}},
+		{3, {33, 59, 45, 98}, 0, 3, {33, 45, 98, 0}, {5, 5, 5, 0}},
+		{0, {33, 45, 52, 98}, 4, 1, {33, 403, 52, 98}, {5, 20, 5, 5}},
+		{0, {33, 0, 0, 0}, 4, 3, {33, 403, 0, 0}, {5, 20, 0, 0}},
+		{3, {33, 45, 59, 98}, 4, 0, {33, 45, 403, 98}, {5, 5, 20, 5}},
+		{5, {437, 45, 0, 0}, 1, 3, {315, 45, 0, 0}, {5, 5, 0, 0}},
+	}};
+	for (const Case &c : cases) {
+		sim::battle::Battler b;
+		b.species = script::kRotom;
+		b.level = 20;
+		b.form = c.form;
+		b.moves = c.moves;
+		for (std::size_t i = 0; i < b.moves.size(); ++i) {
+			b.pp[i] = b.moves[i] != 0 ? 5 : 0;
+		}
+		form::setRotomForm(b, script::RotomForm{0, c.newForm, c.moveSlot}, record(50, 50, 26), pp);
+		PT_CHECK(b.moves == c.wantMoves && b.pp == c.wantPp && b.form == c.newForm);
+	}
+}
+
 // The HP keeps the damage; fainted stays 0, Shedinja 1; types, ability and stats from the form's record.
 void recalculated() {
 	sim::battle::Battler b;
@@ -107,6 +141,7 @@ void fromRom() {
 int main() {
 	members();
 	recalculated();
+	rotomMoves();
 	fromRom();
 	return pt::test::finish("form_test");
 }

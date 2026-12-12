@@ -854,9 +854,11 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		std::ranges::count(wild_.party, false, &sim::battle::Battler::egg));
 	told.partySpecies.emplace();
 	told.partyMoves.emplace();
+	told.partyForms.emplace();
 	for (const sim::battle::Battler &b : wild_.party) {
 		told.partySpecies->push_back(b.egg ? 0 : b.species);
 		told.partyMoves->push_back(b.moves);
+		told.partyForms->push_back(b.form);
 	}
 	std::uint16_t seen = 0;
 	for (std::size_t s = 1; s < regionalDex_.size(); ++s) {
@@ -1197,6 +1199,21 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 				b.pp[m] = id != 0 && id < wildWorld_->battle.moves.size() ? wildWorld_->battle.moves[id].pp : 0;
 			}
 		}
+	}
+	// 772's forms (script-commands/700-799.md, Commands 771, 772 and 773).
+	for (const script::RotomForm &change : std::exchange(scripts.rotomForms, {})) {
+		if (change.slot >= wild.party.size()) {
+			return std::unexpected(Error{std::format("772: party slot {} is past the party", change.slot)});
+		}
+		sim::battle::Battler &b = wild.party[change.slot];
+		const formats::SpeciesRecord *record =
+			sim::form::recordOf(b.species, change.form, wildWorld_->battle.species, formRecords_);
+		if (record == nullptr) {
+			return std::unexpected(Error{std::format("772: Rotom's form {} has no record", change.form)});
+		}
+		const auto &moves = wildWorld_->battle.moves;
+		sim::form::setRotomForm(b, change, *record,
+								[&moves](std::uint16_t id) -> std::uint8_t { return id < moves.size() ? moves[id].pp : 0; });
 	}
 	// 808's forms (script-commands/800-899.md, Command 808; saves.md, Forms).
 	if (const auto rule = std::exchange(scripts.giratinaForms, std::nullopt)) {

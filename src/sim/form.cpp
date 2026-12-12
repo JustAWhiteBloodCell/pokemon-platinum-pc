@@ -1,5 +1,6 @@
 #include "sim/form.h"
 
+#include <algorithm>
 #include <array>
 #include <format>
 
@@ -85,6 +86,39 @@ void setForm(battle::Battler &b, std::uint8_t form, const formats::SpeciesRecord
 	} else if (const int hp = oldHp + b.maxHp - oldMax; hp != 0) {
 		b.hp = static_cast<std::uint16_t>(hp);
 	}
+}
+
+void setRotomForm(battle::Battler &b, const script::RotomForm &change, const formats::SpeciesRecord &record,
+				  const std::function<std::uint8_t(std::uint16_t)> &movePp) {
+	const std::uint16_t move = kRotomMoves[change.form];
+	const auto give = [&](std::size_t slot, std::uint16_t id) {
+		b.moves[slot] = id;
+		b.pp[slot] = movePp(id);
+	};
+	bool found = false;
+	for (std::size_t slot = 0; slot < b.moves.size();) {
+		const bool formMove = b.moves[slot] != 0 && std::ranges::find(kRotomMoves, b.moves[slot]) != kRotomMoves.end();
+		found = found || formMove;
+		if (formMove && move == 0) {
+			std::shift_left(b.moves.begin() + static_cast<std::ptrdiff_t>(slot), b.moves.end(), 1);
+			std::shift_left(b.pp.begin() + static_cast<std::ptrdiff_t>(slot), b.pp.end(), 1);
+			b.moves.back() = 0;
+			b.pp.back() = 0;
+			continue;
+		}
+		if (formMove) {
+			give(slot, move);
+		}
+		++slot;
+	}
+	if (!found && move != 0) {
+		const auto empty = std::ranges::find(b.moves, std::uint16_t{0});
+		give(empty != b.moves.end() ? static_cast<std::size_t>(empty - b.moves.begin()) : change.moveSlot, move);
+	}
+	if (b.moves[0] == 0) {
+		give(0, kRotomLastMove);
+	}
+	setForm(b, change.form, record);
 }
 
 std::uint8_t giratinaForm(const battle::Battler &b, script::GiratinaForms rule) {

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 145;
+constexpr std::uint32_t kVersion = 146;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -541,6 +541,12 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	for (const RibbonKept &k : s.ribbonsKept) {
 		put(out, k.personality, 4);
 		put(out, k.field, 2);
+	}
+	put(out, s.rotomForms.size(), 1);
+	for (const RotomForm &f : s.rotomForms) {
+		put(out, f.slot, 1);
+		put(out, f.form, 1);
+		put(out, f.moveSlot, 1);
 	}
 	put(out, s.tutorCosts ? 1 : 0, 1);
 	const ScriptState::TutorCosts costs = s.tutorCosts.value_or(ScriptState::TutorCosts{});
@@ -1418,6 +1424,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	for (std::uint64_t n = r.get(1), i = 0; i < n && !r.past; ++i) {
 		const auto personality = static_cast<std::uint32_t>(r.get(4));
 		s.ribbonsKept.push_back(RibbonKept{personality, static_cast<std::uint16_t>(r.get(2))});
+	}
+	for (std::uint64_t n = r.get(1), i = 0; i < n && !r.past; ++i) {
+		RotomForm f;
+		f.slot = static_cast<std::uint8_t>(r.get(1));
+		f.form = static_cast<std::uint8_t>(r.get(1));
+		f.moveSlot = static_cast<std::uint8_t>(r.get(1));
+		s.rotomForms.push_back(f);
 	}
 	{
 		const auto hasCosts = r.get(1);
