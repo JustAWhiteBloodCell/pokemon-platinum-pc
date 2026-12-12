@@ -367,6 +367,53 @@ void warpsBack(const rom::Image &image, const apps::PlayOptions &base) {
 			 ((*set)->state().returnPoint == formats::LocationRecord{kCar, 0, 1, 2, 3}));
 }
 
+// The walk out of a door (field-movement.md, Out of a door): out of the Pokémon Center onto its door in zone 418, the
+// player is hidden on the door, walks one tile down on the field's frames while the pad is not read, and is free at
+// kExitEnd; arriving inside on the mat starts no walk.
+void walksOutOfDoor(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kTown = 418;
+	constexpr std::int32_t kDoorX = 177, kDoorZ = 842;
+	apps::PlayOptions options = base;
+	options.zone = kTown;
+	options.at = std::array<std::int32_t, 2>{kDoorX, kDoorZ + 1};
+	options.facing = sim::Facing::Up;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game)
+		return;
+	apps::Game &g = **game;
+	for (int k = 0; k < 120 && g.state().zone == kTown; ++k) {
+		PT_CHECK(g.step({.dz = -1}).has_value());
+	}
+	PT_CHECK(g.state().zone != kTown && !g.state().doorExit);
+	for (int k = 0; k < 120 && g.state().zone != kTown; ++k) {
+		PT_CHECK(g.step({.dz = 1}).has_value());
+	}
+	const sim::FieldState &s = g.state();
+	PT_CHECK(s.zone == kTown && s.x == kDoorX && s.z == kDoorZ && s.doorExit && s.facing == sim::Facing::Down);
+	PT_CHECK(sim::hiddenInDoor(s));
+	if (!s.doorExit)
+		return;
+	std::uint16_t was = s.doorExit->elapsed;
+	bool walked = false;
+	for (int k = 0; k < sim::kExitEnd && g.state().doorExit; ++k) {
+		PT_CHECK(g.step({.dx = 1}).has_value());  // not read: the player goes only down
+		const sim::FieldState &now = g.state();
+		if (!now.doorExit)
+			break;
+		was = now.doorExit->elapsed;
+		PT_CHECK(sim::hiddenInDoor(now) == (was < sim::kExitShown));
+		PT_CHECK(now.x == kDoorX && now.z == (was < sim::kExitClose ? kDoorZ : kDoorZ + 1));
+		walked = walked || now.motion == sim::Motion::Walk;
+	}
+	PT_CHECK(walked && was + 1 == sim::kExitEnd && !g.state().doorExit);
+	PT_CHECK(g.state().x == kDoorX && g.state().z == kDoorZ + 1 && g.state().motion == sim::Motion::Stand);
+	for (int k = 0; k < 4; ++k) {  // the pad is read again: right turns the player
+		PT_CHECK(g.step({.dx = 1}).has_value());
+	}
+	PT_CHECK(g.state().facing == sim::Facing::Right);
+}
+
 // The lifts whose cars lead back (field-movement.md, Warps that lead back): in the TV station's and the Veilstone
 // store's, the attendant's menu picks another floor, 283 makes that floor's door the return point and the exit leads
 // there; Hearthome's car takes the player to its other floor by itself.
@@ -3286,6 +3333,7 @@ void playersRom() {
 	soundsStopped(*image, options);
 	messageAtOnce(*image, options);
 	warpsBack(*image, options);
+	walksOutOfDoor(*image, options);
 	liftsRide(*image, options);
 	liftRidesInPlay(*image, options);
 	triggerRunAndBike(*image, options);

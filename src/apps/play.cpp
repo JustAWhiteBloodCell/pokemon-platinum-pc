@@ -148,6 +148,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(doors.error());
 	}
 	game->doorModels_ = std::move(*doors);
+	game->world_->useDoors(game->doorModels_);
 	auto offsets = tree.member("poketool/trmsg/trtblofs.narc", 0);
 	auto pairs = tree.member("poketool/trmsg/trtbl.narc", 0);
 	if (!offsets || !pairs) {
@@ -1098,8 +1099,11 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		press = false;
 	}
 	// On an idle frame the zone's level script rows come first; a script they start is all the frame checks
-	// (field-movement.md, Level scripts).
-	if (scripts.contexts.empty() && !box.shown && !state.partyUse) {
+	// (field-movement.md, Level scripts). The walk out of a door is not idle: talking waits too.
+	if (state.doorExit) {
+		press = false;
+	}
+	if (scripts.contexts.empty() && !box.shown && !state.partyUse && !state.doorExit) {
 		auto row = world_->levelScript(state.zone, sim::LevelKind::Rows, scripts);
 		if (!row) {
 			return std::unexpected(row.error());
@@ -3243,8 +3247,8 @@ rom::Result<bool> PlayDrawing::upload(Prepared &prepared, std::optional<std::chr
 		if (spent()) {
 			return false;
 		}
-		std::array<std::vector<Frame>, 2> poses;
-		for (std::size_t k = 0; k < 2; ++k) {
+		std::array<std::vector<Frame>, assets::kDoorAnimations> poses;
+		for (std::size_t k = 0; k < poses.size(); ++k) {
 			for (const assets::ZoneScene &pose : prepared.scene.doors[prepared.doors.size()].poses[k]) {
 				auto frame = frameOf(pose, true);
 				if (!frame) {
@@ -3544,7 +3548,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto drawn = drawSurf(state); !drawn) {
 		return std::unexpected(drawn.error());
 	}
-	if (state.motion == sim::Motion::Hop) {
+	if (sim::hiddenInDoor(state)) {
+		// Not drawn until the door is open.
+	} else if (state.motion == sim::Motion::Hop) {
 		draw(playerLook_, state, hopHeight(state.frame));
 	} else if (state.motion == sim::Motion::Jump) {
 		draw(state.ride == sim::Ride::Bike && bikeLook_ ? *bikeLook_ : playerLook_, state, jumpHeight(state.frame));
@@ -3592,6 +3598,27 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 				continue;
 			}
 			pose(d, poses[std::min<std::size_t>((door.elapsed + 1u) / 2, poses.size() - 1)]);
+			break;
+		}
+	}
+	// The door the player walks out of (sim::DoorExit): its animations 2 and 3 where it has four, else 0 and 1, a pose
+	// every other frame as a script's.
+	if (state.doorExit) {
+		const sim::DoorExit &exit = *state.doorExit;
+		const bool closing = exit.elapsed >= sim::kExitClose;
+		constexpr std::size_t kExitOpen = 2;
+		for (std::size_t d = 0; d < sceneDoors_.size() && d < doorFrames_.size(); ++d) {
+			const assets::ZoneDoor &placed = sceneDoors_[d];
+			if (placed.model != exit.model || placed.x < exit.x - 1 || placed.x > exit.x + 2 || placed.z < exit.z ||
+				placed.z > exit.z + 1) {
+				continue;
+			}
+			const std::size_t first = doorFrames_[d][kExitOpen].empty() ? 0 : kExitOpen;
+			const auto &poses = doorFrames_[d][first + (closing ? 1 : 0)];
+			const std::uint16_t elapsed = closing ? exit.elapsed - sim::kExitClose : exit.elapsed;
+			if (!poses.empty()) {
+				pose(d, poses[std::min<std::size_t>((elapsed + 1u) / 2, poses.size() - 1)]);
+			}
 			break;
 		}
 	}

@@ -28,7 +28,8 @@
 //               a fourth number draws only the page's first L letters, as lettersOf counts them
 //   --buffer    with --message: message buffer N holds these character codes (hexadecimal); repeatable
 //   --talk      with --picture: the player stands and presses Confirm on the first step, instead of the walk
-//   --keys      with --picture and --talk: presses key K on step S (a b u d l r m: Confirm, Cancel, the pad, Menu),
+//   --keys      with --picture and --talk: presses key K on step S (a b u d l r m: Confirm, Cancel, the pad, Menu;
+//               the pad walks when no field menu is open),
 //               held to step E with S-E, the field menus stepped as in play, and prints when 782's phrase screen and
 //               299's autograph screen open and close
 //   --pad       windowed: a virtual gamepad holds BUTTON (south, start, back, dpup...) from window poll P to L with
@@ -141,7 +142,12 @@ rom::Result<void> stepWithKeys(apps::Game &game, const fs::Tree &tree, const Key
 			}
 		}
 		if (!apps::stepMenusInPlay(*menus, game, pressed, held, errors)) {
-			if (auto stepped = game.step({}, input::has(pressed, input::Action::Confirm)); !stepped) {
+			using input::Action;
+			const auto axis = [&](Action less, Action more) {
+				return static_cast<std::int8_t>(input::has(held, more) - input::has(held, less));
+			};
+			const sim::FieldInput way{.dx = axis(Action::Left, Action::Right), .dz = axis(Action::Up, Action::Down)};
+			if (auto stepped = game.step(way, input::has(pressed, Action::Confirm)); !stepped) {
 				return std::unexpected(stepped.error());
 			}
 		}

@@ -77,6 +77,19 @@ struct Scripted {
 	bool operator==(const Scripted &) const = default;
 };
 
+// The walk out of a door after a warp onto a door tile (field-movement.md, Out of a door): the door's tile, the model
+// of the door found near it, and the frames since the arrival. The door opens at once, the player is hidden until
+// `kExitShown`, walks one tile down from `kExitWalk`, and the door closes from `kExitClose`; the pad and the rules
+// wait until `kExitEnd`.
+struct DoorExit {
+	std::int32_t x = 0, z = 0;
+	std::uint16_t model = 0;
+	std::uint16_t elapsed = 0;
+	bool operator==(const DoorExit &) const = default;
+};
+inline constexpr std::uint8_t kDoorBehaviour = 0x69;
+inline constexpr std::uint16_t kExitShown = 28, kExitWalk = 31, kExitWalkFrames = 16, kExitEnd = 76;
+inline constexpr std::uint16_t kExitClose = kExitWalk + kExitWalkFrames;
 // 191's climb (script-commands/100-199.md, Command 191): frames since it started, the frame of the next tile, and
 // whether that tile is the last.
 struct Climb {
@@ -357,6 +370,7 @@ struct FieldState {
 	// (field-movement.md, The bicycle).
 	std::uint16_t registered = 0;
 	std::optional<Climb> climb{};  // while 191 climbs a wall: the pad and the rules leave the player alone
+	std::optional<DoorExit> doorExit{};  // after a warp onto a door: the pad and the rules leave the player alone
 	// The zone's weather: its header's, set on entering it; 195 and 196 clear it (script-commands/100-199.md, Commands
 	// 195 and 196).
 	std::uint16_t weather = 0;
@@ -434,6 +448,8 @@ struct FieldInput {
 [[nodiscard]] std::vector<std::uint8_t> save(const FieldState &state);
 [[nodiscard]] Result<FieldState> load(std::span<const std::uint8_t> bytes);
 
+// Whether the player is hidden in a door they are about to walk out of, until it is open (DoorExit).
+[[nodiscard]] inline bool hiddenInDoor(const FieldState &s) { return s.doorExit && s.doorExit->elapsed < kExitShown; }
 // Where the player is drawn, in 20.12 fixed point from the grid's top-left corner, 16 units a tile: the middle of the
 // tile, moved along the way by the part of a walk, run or hop that is done, or of 191's way to its next tile. For
 // drawing only.
@@ -524,6 +540,12 @@ public:
 	// 1 to x + 2 and z to z + 1. None if there is none.
 	Result<std::optional<std::uint16_t>> doorAt(std::uint16_t zone, std::int32_t x, std::int32_t z,
 												std::span<const std::uint32_t> doors);
+	// The door models doorAt looks for when the player arrives on a door (the ROM's table; play.h kDoorModelTable).
+	// None until set: an arrival then finds no door.
+	void useDoors(std::vector<std::uint32_t> models) { doors_ = std::move(models); }
+	// The zone header's map type and flags (FieldSource::zoneFlags).
+	Result<std::uint16_t> zoneFlags(std::uint16_t zone) { return source_->zoneFlags(zone); }
+	[[nodiscard]] std::span<const std::uint32_t> doors() const { return doors_; }
 	// The model of a prop placed on the tile whose model is in `models`, as 368 looks for a switch
 	// (script-commands/300-399.md, Command 368). None if there is none.
 	Result<std::optional<std::uint16_t>> propOn(std::uint16_t zone, std::int32_t x, std::int32_t z,
@@ -623,6 +645,7 @@ private:
 											   const script::ScriptState &scripts, bool added);
 
 	std::unique_ptr<FieldSource> source_;
+	std::vector<std::uint32_t> doors_;
 	std::map<std::uint16_t, std::uint16_t> gridOf_;
 	std::optional<GymGrid> gym_;
 	std::optional<WalkwayRooms> walkways_;
@@ -650,6 +673,10 @@ private:
 	Field(lua::Rules rules, FieldWorld &world) : rules_(std::move(rules)), world_(&world) {}
 	// A step while a party menu use plays: Sweet Scent's wait, or the warp of Teleport or Dig and the arrival after.
 	Result<FieldState> playUse(const FieldState &state, const script::ScriptState &scripts);
+	// The walk out of a door that a warp from `from` onto `arrived`'s tile starts, if any (DoorExit).
+	Result<std::optional<DoorExit>> doorExit(std::uint16_t from, const FieldState &arrived);
+	// A step of the walk out of a door: the frame count, the walk's tile, and its end.
+	Result<FieldState> walkOut(const FieldState &state);
 	lua::Rules rules_;
 	FieldWorld *world_;  // not owned: outlives the field
 };

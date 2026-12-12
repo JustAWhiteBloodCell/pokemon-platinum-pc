@@ -17,7 +17,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 29;
+constexpr std::uint32_t kVersion = 30;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // Movement code 0x30: the person follows the player (game-scripts.md, Movement 0x30).
@@ -25,7 +25,7 @@ constexpr std::uint16_t kFollowMovement = 0x30;
 // 776's stand-in: an index past any event file's people (51 at most in the ROM), and the look the game gives it.
 constexpr std::uint16_t kStandInIndex = 0xF1, kStandInLook = 0x2000;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
-constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1;
+constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1;
 constexpr std::uint64_t kMostCycle = 31;
 // More people than this in a save is damage: an event file holds at most a few dozen.
@@ -364,6 +364,11 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.focusStandIn ? 1 : 0, 1);
 	put(out, s.talking ? 1 : 0, 1);
 	put(out, s.talking.value_or(0), 2);
+	put(out, s.doorExit ? 1 : 0, 1);
+	put(out, static_cast<std::uint32_t>(s.doorExit ? s.doorExit->x : 0), 4);
+	put(out, static_cast<std::uint32_t>(s.doorExit ? s.doorExit->z : 0), 4);
+	put(out, s.doorExit ? s.doorExit->model : 0, 2);
+	put(out, s.doorExit ? s.doorExit->elapsed : 0, 2);
 	put(out, s.people.size(), 2);
 	for (const Person &p : s.people) {
 		put(out, p.index, 2);
@@ -540,6 +545,16 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (talking == 1) {
 		s.talking = static_cast<std::uint16_t>(talked);
+	}
+	const auto exiting = get(bytes, at, 1), exitX = get(bytes, at, 4), exitZ = get(bytes, at, 4),
+			   exitModel = get(bytes, at, 2), exitElapsed = get(bytes, at, 2);
+	if (exiting > 1 || (exiting == 1 && exitElapsed >= kExitEnd) ||
+		(exiting == 0 && (exitX | exitZ | exitModel | exitElapsed) != 0)) {
+		return fail("the field state has a damaged walk out of a door");
+	}
+	if (exiting == 1) {
+		s.doorExit = DoorExit{static_cast<std::int32_t>(exitX), static_cast<std::int32_t>(exitZ),
+							  static_cast<std::uint16_t>(exitModel), static_cast<std::uint16_t>(exitElapsed)};
 	}
 	const auto count = static_cast<std::size_t>(get(bytes, at, 2));
 	if (count > kMostPeople || bytes.size() < kSize + 2 + kPersonSize * count + 2 + 4) {
@@ -2431,6 +2446,9 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	if (state.partyUse) {
 		return playUse(state, scripts);
 	}
+	if (state.doorExit) {
+		return walkOut(state);
+	}
 	if (state.climb || (state.lift && liftRiding(*state.lift)) ||
 		std::ranges::any_of(state.scripted, [](const Scripted &m) { return m.object == kPlayerId; })) {
 		// A script moves the player (94, 191's climb, or 604's lift): the rules and the pad wait; the frame count goes
@@ -2614,6 +2632,18 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		const bool walked = std::abs(next.x - state.x) + std::abs(next.z - state.z) == 1;
 		if (!walked) {
 			next.previousZone = state.zone;  // a warp is a map change; a walk across the border is not
+			auto exit = doorExit(state.zone, next);
+			if (!exit) {
+				return std::unexpected(exit.error());
+			}
+			next.doorExit = *exit;
+			if (next.doorExit) {
+				constexpr std::uint8_t kRunning = 16, kStride = 8;
+				next.facing = Facing::Down;
+				next.motion = Motion::Stand;
+				next.frame = next.length = 0;
+				next.cycle = static_cast<std::uint8_t>(next.cycle >= kRunning ? 0 : next.cycle / kStride * kStride);
+			}
 		}
 		if (walked) {
 			std::ranges::copy_if(state.people, std::back_inserter(carried), [](const Person &p) { return p.kept; });
@@ -2621,6 +2651,72 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		if (auto entered = world_->enter(next, scripts, carried); !entered) {
 			return std::unexpected(entered.error());
 		}
+	}
+	return next;
+}
+
+Result<std::optional<DoorExit>> Field::doorExit(std::uint16_t from, const FieldState &arrived) {
+	// The arrival tests for a door unless it leads from a cave (map type 3) outdoors (types 1-2): that arrival is
+	// another kind (field-movement.md, Out of a door).
+	constexpr std::uint16_t kTypeMask = 0x7F, kCave = 3, kOutdoorFirst = 1, kOutdoorLast = 2;
+	auto fromFlags = world_->zoneFlags(from);
+	auto toFlags = world_->zoneFlags(arrived.zone);
+	if (!fromFlags || !toFlags) {
+		return std::unexpected(!fromFlags ? fromFlags.error() : toFlags.error());
+	}
+	const std::uint16_t to = *toFlags & kTypeMask;
+	if ((*fromFlags & kTypeMask) == kCave && to >= kOutdoorFirst && to <= kOutdoorLast) {
+		return std::nullopt;
+	}
+	auto permission = world_->permission(arrived.zone, arrived.x, arrived.z);
+	if (!permission) {
+		return std::unexpected(permission.error());
+	}
+	constexpr std::int64_t kBehaviourMask = 0xFF;
+	if (*permission == FieldWorld::none || (*permission & kBehaviourMask) != kDoorBehaviour) {
+		return std::nullopt;
+	}
+	auto model = world_->doorAt(arrived.zone, arrived.x, arrived.z, world_->doors());
+	if (!model) {
+		return std::unexpected(model.error());
+	}
+	if (!*model) {
+		return std::nullopt;  // no door found: the game only waits for the fade, which play does not model
+	}
+	return DoorExit{arrived.x, arrived.z, **model, 0};
+}
+
+Result<FieldState> Field::walkOut(const FieldState &state) {
+	FieldState next = state;
+	++next.frames;
+	DoorExit &exit = *next.doorExit;
+	++exit.elapsed;
+	// The walk is the field's own (scripts/field/step.lua): a stride of the animation counter on its odd frames, and
+	// a whole half of the walk sequence kept once it stands.
+	constexpr std::uint16_t kWalkSequence = 16, kStride = 8;
+	if (exit.elapsed >= kExitWalk && exit.elapsed < kExitClose) {
+		next.motion = Motion::Walk;
+		next.frame = static_cast<std::uint16_t>(exit.elapsed - kExitWalk);
+		next.length = kExitWalkFrames;
+		if (next.frame % 2 == 1) {
+			next.cycle = static_cast<std::uint8_t>((next.cycle + 1) % kWalkSequence);
+		}
+	}
+	if (exit.elapsed == kExitClose) {
+		next.motion = Motion::Stand;
+		next.frame = next.length = 0;
+		next.cycle = static_cast<std::uint8_t>(next.cycle / kStride * kStride);
+		next.z = exit.z + 1;
+		auto ground = world_->height(next.zone, next.x, next.z, next.y);
+		if (!ground) {
+			return std::unexpected(ground.error());
+		}
+		if (*ground != FieldWorld::noHeight) {
+			next.y = static_cast<std::int32_t>(*ground);
+		}
+	}
+	if (exit.elapsed >= kExitEnd) {
+		next.doorExit.reset();
 	}
 	return next;
 }

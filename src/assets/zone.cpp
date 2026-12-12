@@ -283,11 +283,12 @@ struct DoorAnimation {
 	std::optional<formats::TextureSrtAnimation> srt;
 	std::uint32_t frames() const { return joints ? joints->frames() : srt ? srt->frames() : 0; }
 };
-using DoorAnimations = std::array<DoorAnimation, 2>;
+using DoorAnimations = std::array<DoorAnimation, kDoorAnimations>;
 constexpr std::string_view kSrtTag = "BTA0";
 
-// The animations door `model` plays when a script opens (0) and shuts (1) it, or prop 0x1F2 plays for 572's A: its
-// bm_anime_list.narc member holds four s32 members of bm_anime.narc from +4, -1 for none (O79). Each read file is kept
+// The animations door `model` plays when a script opens (0) and shuts (1) it, and where it has four, when the player
+// walks out of it (2 and 3), or prop 0x1F2 plays for 572's A: its bm_anime_list.narc member holds four s32 members of
+// bm_anime.narc from +4, -1 for none (O79); a shorter member has fewer. Each read file is kept
 // in `bytes`, which the animations view. A texture SRT animation (BTA0) is read as one, anything else as a joint
 // animation (BCA0), or refused.
 Result<DoorAnimations> doorAnimationsOf(const fs::Tree &tree, std::uint32_t model,
@@ -302,6 +303,9 @@ Result<DoorAnimations> doorAnimationsOf(const fs::Tree &tree, std::uint32_t mode
 	DoorAnimations out;
 	for (std::size_t k = 0; k < out.size(); ++k) {
 		const std::size_t at = 4 + k * 4;
+		if (!rom::fits(*list, at, 4)) {
+			break;
+		}
 		const auto member = static_cast<std::int32_t>(std::uint32_t{(*list)[at]} | std::uint32_t{(*list)[at + 1]} << 8 |
 													 std::uint32_t{(*list)[at + 2]} << 16 | std::uint32_t{(*list)[at + 3]} << 24);
 		if (member < 0) {

@@ -807,7 +807,7 @@ private:
 		// Uploaded so far.
 		std::vector<std::shared_ptr<const render::Texture>> textures;
 		std::map<std::uint16_t, std::vector<Frame>> frames;
-		std::vector<std::array<std::vector<Frame>, 2>> doors;  // each scene door's poses, open and shut
+		std::vector<std::array<std::vector<Frame>, assets::kDoorAnimations>> doors;  // each scene door's poses
 		bool uploaded() const {
 			return textures.size() == keys.size() && frames.size() == characters.size() && doors.size() == scene.doors.size();
 		}
@@ -916,7 +916,7 @@ private:
 	std::vector<std::pair<std::uint32_t, Frame>> walkwayFrames_;  // by model
 	// The drawn scene's doors with their poses, and each zone batch's door and indices.
 	std::vector<assets::ZoneDoor> sceneDoors_;
-	std::vector<std::array<std::vector<Frame>, 2>> doorFrames_;
+	std::vector<std::array<std::vector<Frame>, assets::kDoorAnimations>> doorFrames_;
 	std::vector<std::optional<std::uint32_t>> batchDoor_;
 	std::vector<std::uint32_t> batchCount_;
 	std::optional<script::Break> shownBreak_;

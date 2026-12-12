@@ -66,14 +66,16 @@ struct ZoneBatch {
 
 struct ZoneScene;
 
+// A door's animations: a script's open and shut, then the walk out's (field-movement.md, Out of a door).
+inline constexpr std::size_t kDoorAnimations = 4;
 // A door of the scene, which a script may open and shut (script-commands/300-399.md, Commands 360-364; O79).
 struct ZoneDoor {
 	std::uint32_t model = 0;    // of build_model.narc
 	std::int32_t x = 0, z = 0;  // its tile on the grid, from its placement
 	float height = 0;           // where it stands, in the scene's units
-	// The open (0) and close (1) animations a scene a frame, the door alone where it stands; empty where the ROM has no
-	// joint animation for it.
-	std::array<std::vector<ZoneScene>, 2> poses;
+	// The open (0) and close (1) animations a scene a frame, the door alone where it stands, and on a door with four
+	// the open and close of the walk out of it (2 and 3); empty where the ROM has no joint animation for it.
+	std::array<std::vector<ZoneScene>, kDoorAnimations> poses;
 };
 
 // A building model loaded alone (ZoneOptions::props): `scene` holds one model at the origin.

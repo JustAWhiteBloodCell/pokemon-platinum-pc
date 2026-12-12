@@ -373,6 +373,30 @@ Of the ROM's 1,213 warps, 389 sit on 0x65, 0x5E or 0x5F tiles. The rest sit on a
 0x69 177, 0x6F 107, 0x6A, 0x6D, 0x6C 70-odd each, 0x67, 0x62, 0x63, 0x6B, 0x2C, 0x60) and 54 on behaviour 0: the
 engine takes those on stepping onto the tile (`guess`, question 8).
 
+### Out of a door
+
+`confirmed` by a harness run from `whiteout-center.dst` (the field_level_scripts.py walk: B through the nurse's talk,
+then down off the mat), the person record of the player (0x022A1A18) and the sound routine (0x02005748) read each
+frame, and the door's pixels compared frame by frame; frames after the zone changes to 418:
+- +2, the player is on the door tile (177, 842), facing down; +117 to +150, the record's flag 0x200 is set (hidden);
+- +123, sound 1544; +130 to +150, the door's picture changes every 2 frames (opening);
+- +154 to +168, the player walks to (177, 843), 2 units every 2 frames;
+- +170 to +198, the door's picture changes again (closing; no sound); from +199, the player is free.
+
+The rest is the explainer's reading (`likely`): the warp's arrival tests the tile's behaviour for 0x69, unless it leads
+from a cave (map type 3) outdoors (types 1-2). On 0x69 the player is hidden and the door is found by model as 360
+finds one (script-commands/300-399.md, Commands 360-364); the fade-in, the door's opening animation and its sound
+start together (the sound by the model, as 363's). When the opening ends, the player is shown and walks one tile down;
+when the walk ends, the door closes (with 364's sound); the arrival ends when the closing and the fade have ended. A
+door with four animations uses its third and fourth here (a script's 363 and 364 use the first two). With no door
+found, the player is shown with no walk. Not on 0x69, an arrival facing down walks one tile down after the fade
+(`likely`, not modelled).
+
+In the engine `sim::DoorExit` holds the walk: it starts on the arrival frame, as play has no fade, with the measured
+frames from the sound (`kExitShown` 28, `kExitWalk` 31, `kExitClose` 47, `kExitEnd` 76); the pad and the rules wait
+until it ends (`play_test`, `walksOutOfDoor`). Play draws the door's poses and hides the player until it is open.
+A door whose animations are longer or shorter than this Pokémon Center's keeps these frames (`guess`).
+
 ### Warps that lead back
 
 `confirmed` by `tools/harness/field_warp_back.py`, from the TV station's floor zone 11 into its lift's car, zone 18;
@@ -395,7 +419,7 @@ on leads back; a record with no warp leads to the zone's tile (0, 0). Play puts 
 floor, its script's 283 makes that floor's door the return point, and the exit leads there; the Veilstone store's
 lift rides the same way, and Hearthome's car takes the player to its other floor by its own script (`play_test`,
 `liftsRide`). A record
-whose zone or warp does not exist is not followed. As for every warp, the step out of the door is not modelled (O25).
+whose zone or warp does not exist is not followed. The step out of the door is the door's walk ([Out of a door](#out-of-a-door)).
 
 ### Lifts
 
@@ -577,12 +601,12 @@ party, the Pokédex, the trainer card, the options); the bag is seen.
 In the engine: `sim::FieldWorld::levelScript` gives the number for a kind (`sim::LevelKind`); `apps::Game` runs Entry on
 every zone change (the field's step, 190's warp, a white-out, a game not loaded from a save) and places the zone's people
 again after it, Start and Built after a warp, a battle's end, a start and `fieldStarted` (the field menu's screens), and
-the rows on a frame with no script, no message and no party use, before talking. A script run at once that waits on more
+the rows on a frame with no script, no message, no party use and no walk out of a door, before talking. A script run at once that waits on more
 than frames, or fails, is dropped with its error kept (`scriptError`), and the zone is entered all the same. Entering each
 zone from a new game, 40 zones' scripts failed so when counted: 34 on a command with no meaning yet, 3 on 811 with no
 party event bits (O132), 2 on 568's kinds 6 and 9, 1 on 447 with no save. Kind 6 now answers; kind 9 waits on section
 14's records, which play now gives from the save. Not made: the frames a border crossing adds to the step (O32), and the wait for the fade
-and the door's walk, which play does not model (O25).
+which play does not model (O25); the door's walk is modelled ([Out of a door](#out-of-a-door)).
 
 ## Listed people
 
@@ -676,7 +700,7 @@ runs step triggers, and keeps the Pastoria Gym's water levels, each with the tim
   bumps; on arriving, the zone becomes the cell's zone, the height that of the plate under the tile's middle nearest
   the old height, and a warp on the tile moves the player to its target zone's arrival warp, except on mats and stairs,
   whose warp is taken by walking off them as [Warps](#warps) says. A warp to 0xFFF ("elsewhere") is not followed. A
-  warp moves the player at once: the fade and the step out of a door are not modelled. Each motion decides on one frame and ends `timing.lua`'s length later; the next is
+  warp moves the player at once: the fade is not modelled; the walk out of a door is (Out of a door). Each motion decides on one frame and ends `timing.lua`'s length later; the next is
   decided on the frame after, so the engine's frames match [Timings](#timings) (`tests/field_test.cpp` replays
   `field_timing.py`'s cases), and the pad is read on even frames of the state's count. Turning, walking, running,
   bumping, input and mats are as the harness shows; blocking, heights, other warps and arrival are guesses.
@@ -721,6 +745,6 @@ For the harness, from `grass-jit.dst` (harness-rng's state, standing in the over
    plane and its unit.
 8. **Warps**: mats, the two stairs and doors are answered in [Warps](#warps). Open: the other behaviours under warps
    (0x6E, 0x6F, 0x6A-0x6D, 0x67, 0x62, 0x63, 0x2C, 0x60, 0); where the player faces on arrival; what 0xFFF leads to;
-   the frames of the fade, and the step out of a door, to model them.
+   the frames of the fade, to model it (the step out of a door: [Out of a door](#out-of-a-door)).
 9. **Zones by cell**: when walking across the outdoor grid, the frame the zone changes.
 10. ~~Input~~: answered in [Timings](#timings).
