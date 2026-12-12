@@ -91,8 +91,9 @@ enum class Screen : std::uint8_t {
 	Hatch = 10,  // 428: the party's first egg whose counter is 0 hatches, and the player may nickname it
 	Autograph = 11,  // 299: an autograph drawn by touch, saved at block 0 + 0x5BA8 when the player confirms it
 	Legend = 12,  // 763: pages of text over a scene, an app of its own (overlay 100), left at its last page with A
+	GameClear = 13,  // 176: the Hall of Fame entry, the save, the credits, then the title; never left to the script
 };
-inline constexpr Screen kLastScreen = Screen::Legend;
+inline constexpr Screen kLastScreen = Screen::GameClear;
 inline constexpr std::uint16_t kTimedScreenFrames = 266;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (script-commands/700-799.md, Commands 713 and 714).
@@ -1104,6 +1105,9 @@ struct ScriptState {
 	// The money 419 took (script-commands/400-499.md, Command 419), for whoever holds the money to take, never past what
 	// it holds, and clear; 113 and 427 count it as gone.
 	std::uint32_t moneyTaken = 0;
+	// Whether 176's game clear is the first (flag 0x964 clear before it), for whoever writes the Hall of Fame entry,
+	// which clears the Hall of Fame first then (script-commands/100-199.md, Command 176).
+	bool firstClear = false;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (script-commands/200-299.md, Command 235).
 	bool whiteOut = false;

@@ -110,6 +110,7 @@ enum class Command : std::uint16_t {
 	SetMovement = 109,
 	HasMoney = 113,
 	TakeMoney = 419,
+	GameClear = 176,
 	HasMoneyValue = 427,
 	AddToRecordValue = 820,
 	EggWaiting = 447,

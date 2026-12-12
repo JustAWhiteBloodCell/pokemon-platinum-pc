@@ -308,6 +308,7 @@ and runs none of the others, clearing each in the frame it opens, none drawn (O1
 | 428 | `Hatch` | The party's first egg whose counter is 0 hatches; the nickname question | `script_hatch.py` |
 | 299 | `Autograph` | An autograph drawn by touch; YES after DONE saves it | `script_autograph.py` |
 | 763 | `Legend` | Pages of text over a scene, an app of its own; A through the pages | `script_legend_scene.py` |
+| 176 | `GameClear` | The Hall of Fame entry (A ends its group scene), the save, the credits, then the title; never left to the script | `script_fame_write.py` |
 
 ## Link-only and out of scope
 

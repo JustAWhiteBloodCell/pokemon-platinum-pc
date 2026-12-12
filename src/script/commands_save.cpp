@@ -894,6 +894,30 @@ Result<Flow> onAddToRecordValue(Machine &m) {
 	return addToRecord(m, 820, *id, (*amount)[0]);
 }
 
+// 176 (script-commands/100-199.md, Command 176): no operands. Keeps whether this is the first clear (flag 0x964
+// clear), sets flags 0x964 and 0x966, counts one more in record 0x49 and opens the game clear, which ends in the
+// title and never goes back to the script.
+Result<Flow> onGameClear(Machine &m) {
+	constexpr std::uint16_t kChampionFlag = 0x966, kClearsRecord = 0x49;
+	auto before = flag(m.state(), kFameFlag);
+	if (!before) {
+		return std::unexpected(before.error());
+	}
+	if (auto counted = addToRecord(m, 176, kClearsRecord, 1); !counted) {
+		return counted;
+	}
+	for (const std::uint16_t raised : {kFameFlag, kChampionFlag}) {
+		if (auto set = setFlag(m.state(), raised, true); !set) {
+			return std::unexpected(set.error());
+		}
+	}
+	m.state().firstClear = !*before;
+	m.state().screenFrames = 0;
+	m.state().screen = Screen::GameClear;
+	m.context().until = Until::Screen;
+	return Flow::Yield;
+}
+
 Result<Flow> onAddScore(Machine &m, Command command) {
 	auto event = m.u16();
 	if (!event) {
@@ -1010,6 +1034,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::CountRecord, onCountRecord);
 	c.set(Command::AddToRecord, onAddToRecord);
 	c.set(Command::AddToRecordValue, onAddToRecordValue);
+	c.set(Command::GameClear, onGameClear);
 	c.set(Command::RecordMember, onRecordMember);
 	c.set(Command::CountStars, onCountStars);
 	c.set(Command::ReadFrontierByte, onReadFrontierByte);

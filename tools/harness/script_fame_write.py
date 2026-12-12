@@ -7,7 +7,9 @@ buffer as the footer check (0x020253E0) starts during the load, and again as the
 starts unless it is a first clear, as the loader reads the chosen copy from the card once more after the checks
 (and on a first clear the block is cleared before the add); the check's buffer (r1) is
 kept, and once the write (0x02024458) starts the copies are no longer written. The buffer is read as the write starts (the entry added), and
-its footer 60 frames later (the copies written). Checked, each from a fresh load:
+its footer 60 frames later (the copies written); flags 0x964 and 0x966 and record 0x49 are read as 176 starts and
+at the end of its frame. Checked, each from a fresh load:
+- in 176's frame flags 0x964 and 0x966 are set and record 0x49 counts one more;
 - first clear (flag 0x964 clear), with a copy of count 7 at ring position 3 given: the block was cleared, so entry 0
   holds 387 (level 5) and then 390 (level 7), the egg left out and the other four records 0; position 1, count 1;
 - flag 0x964 set, the copy of count 7 at position 3 and counter 4: entry 3 is the party's, position 4, count 8, and
@@ -23,10 +25,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import script_commands as sc  # noqa: E402
 import script_fame_chunk as fc  # noqa: E402
+import script_records as sr  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
 from script_commands import words  # noqa: E402
 
-GAME_CLEAR, FAME_FLAG, SET_FLAG = 176, 0x964, 30
+GAME_CLEAR, FAME_FLAG, CHAMPION_FLAG, SET_FLAG, CLEARS = 176, 0x964, 0x966, 30, 0x49
 WRITE, ADD = 0x02024458, 0x0202DFA8
 ENTRY, RECORD = 0x16C, 0x3C
 PRESS_FROM, PRESS_EVERY, LONGEST, AFTER = 400, 30, 4000, 60
@@ -67,7 +70,13 @@ def ran(nds: Nds, flag: bool, copy: bytes | None) -> dict:
 			got["write"] = frame[0]
 			got["block"] = nds.read(got["buffer"], fc.SIZE)
 
-	hooks = {sc.handler(nds, 73): on73, fc.CHECK: check, ADD: add, WRITE: write}
+	def marks():
+		return [bool(nds.u8(sc.flag(n)[0]) & sc.flag(n)[1]) for n in (FAME_FLAG, CHAMPION_FLAG)], sr.record(nds, CLEARS)
+
+	def clear(addr, n):
+		got.setdefault("176", (frame[0], marks()))
+
+	hooks = {sc.handler(nds, 73): on73, sc.handler(nds, GAME_CLEAR): clear, fc.CHECK: check, ADD: add, WRITE: write}
 	for a, f in hooks.items():
 		nds.hook("exec", a, f)
 	nds.hold("a")
@@ -80,6 +89,8 @@ def ran(nds: Nds, flag: bool, copy: bytes | None) -> dict:
 		if f >= PRESS_FROM and f % PRESS_EVERY == 2:
 			nds.hold()
 		nds.run(1)
+		if "176" in got and got["176"][0] == f:
+			got["after176"] = marks()
 		if "write" in got and f == got["write"] + AFTER:
 			got["footer"] = nds.read(got["buffer"] + fc.SIZE, 16)
 			break
@@ -109,6 +120,9 @@ def main() -> int:
 	party = [(387, 5), (390, 7)] + [(0, 0)] * 4
 	g = ran(nds, False, chunk(7, 4, 3))
 	b = g.get("block", bytes(fc.SIZE))
+	before, after = g.get("176", (0, ([None] * 2, None)))[1], g.get("after176", ([None] * 2, None))
+	check("176's frame: flags 0x964 and 0x966 set, record 0x49 one more", before[0] == [False, False] and
+	      after[0] == [True, True] and after[1] == before[1] + 1, (before, after))
 	check("first clear: cleared, entry 0 the party without the egg", records(b, 0) == party and ring(b) == (1, 1),
 	      (records(b, 0), ring(b), records(b, 3)[0]))
 	g = ran(nds, True, chunk(7, 4, 3))

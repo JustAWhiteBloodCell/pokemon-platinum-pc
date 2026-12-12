@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 137;
+constexpr std::uint32_t kVersion = 138;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -524,6 +524,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.whiteOut ? 1 : 0, 1);
 	put(out, s.badgesGiven, 1);
 	put(out, s.moneyTaken, 4);
+	put(out, s.firstClear ? 1 : 0, 1);
 	put(out, s.score, 4);
 	put(out, s.timedRun ? 1 : 0, 1);
 	put(out, s.timedRun.value_or(0), 4);
@@ -1364,6 +1365,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.whiteOut = whiteOut == 1;
 	s.badgesGiven = static_cast<std::uint8_t>(r.get(1));
 	s.moneyTaken = static_cast<std::uint32_t>(r.get(4));
+	if (const auto first = r.get(1); first > 1) {
+		return fail("the script state has a bad first clear");
+	} else {
+		s.firstClear = first == 1;
+	}
 	s.score = static_cast<std::uint32_t>(r.get(4));
 	const auto timing = r.get(1), timedFrames = r.get(4), bonus = r.get(2);
 	if (timing > 1 || bonus > kTimedRunSeconds * kTimeBonusPerSecond) {

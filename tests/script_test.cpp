@@ -631,6 +631,28 @@ void flow() {
 		ss.screen.reset();
 		PT_CHECK(script::step(ss, commands, one(screenFile), {}) && ss.contexts.empty());
 	}
+	// 176 keeps whether flag 0x964 was clear, sets 0x964 and 0x966, counts record 0x49 and opens the game clear, which
+	// the script never leaves (script-commands/100-199.md, Command 176). With no records' caps it fails.
+	{
+		Builder gb(1);
+		gb.entry(0);
+		gb.op(gameClear).op(cmd::end);
+		const Blob clearf = gb.done();
+		std::vector<std::uint32_t> caps(script::kRecordCount, script::kWideCap);
+		script::Input in;
+		in.recordCaps = caps;
+		for (const bool before : {false, true}) {
+			script::ScriptState gs;
+			PT_CHECK(script::setFlag(gs, script::kFameFlag, before).has_value());
+			gs.records[0x49] = 2;
+			PT_CHECK(script::start(gs, one(clearf), {0, 0, 0}) && script::step(gs, commands, one(clearf), in));
+			PT_CHECK(gs.screen == script::Screen::GameClear && gs.firstClear == !before && gs.records[0x49] == 3);
+			PT_CHECK(*script::flag(gs, script::kFameFlag) && *script::flag(gs, 0x966));
+			PT_CHECK(script::load(script::save(gs)) == gs && !gs.contexts.empty());
+		}
+		script::ScriptState bare;
+		PT_CHECK(script::start(bare, one(clearf), {0, 0, 0}) && !script::step(bare, commands, one(clearf), {}));
+	}
 	// 388 0 asks for the pose at a berry tree and holds the script 185 frames; 388 1 asks for the usual form and yields
 	// a frame; 388 2 is refused (tools/harness/script_tree_pose.py).
 	{
