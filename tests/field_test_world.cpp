@@ -256,6 +256,13 @@ void warps() {
 	t.state.facing = Facing::Right;
 	t.hold(right);
 	PT_CHECK(t.state.zone == 1 && t.state.x == 3 && t.state.z == 7 && t.state.movedWarps.empty());
+	// A warp on a plain tile is not taken (field-movement.md, Warps): moved to (12, 9), the walk ends there.
+	t.state = moved;
+	t.state.movedWarps = {{0, 12, 9}};
+	t.state.x = 11;
+	t.state.facing = Facing::Right;
+	t.hold(right);
+	PT_CHECK(t.state.zone == 0 && t.state.x == 12 && t.state.z == 9);
 
 	// 395: the field keeps a sign's latest tile for the zone; the save holds them; a new zone drops them.
 	Run u;

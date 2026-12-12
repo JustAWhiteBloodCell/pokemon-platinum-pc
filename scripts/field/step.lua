@@ -24,6 +24,8 @@ local TILE_Z_SHIFT = 16  -- a moved warp's tile, x | z << 16
 -- Tiles whose warp is taken by walking off them in one direction, not by stepping on: the exit mat (down) and the two
 -- kinds of stairs (field-movement.md, Warps: confirmed for the mat, likely for the stairs).
 local EXITS = { [0x65] = DOWN, [0x5E] = RIGHT, [0x5F] = LEFT }  -- behaviour -> the direction that takes the warp
+-- A warp on a plain tile is never taken by stepping onto it (field-movement.md, Warps).
+local PLAIN = 0
 -- Ledges: the tile is jumped over, two tiles in all, in the one direction it names, walking or on the bike
 -- (field-movement.md, Ledges: confirmed for 0x3B down; the other three are the explainer's reading).
 local LEDGES = { [0x3A] = UP, [0x3B] = DOWN, [0x39] = LEFT, [0x38] = RIGHT }  -- behaviour -> the way it is jumped
@@ -183,14 +185,15 @@ local function triggered(state, input)
 	return false
 end
 
--- On a new tile: the zone of its cell, the ground's height, and its warp unless it is one taken by walking off or a
--- step trigger there runs first.
+-- On a new tile: the zone of its cell, the ground's height, and its warp unless it is one taken by walking off, it
+-- stands on a plain tile, or a step trigger there runs first.
 local function arrive(state, input)
 	state.zone = zone_at(state.zone, state.x, state.z)
 	settle(state, input)
 	if triggered(state, input) then return end
 	local w = warp_here(state, input)
-	if w == NONE or EXITS[behaviour(state.zone, state.x, state.z)] ~= nil then return end
+	local b = behaviour(state.zone, state.x, state.z)
+	if w == NONE or EXITS[b] ~= nil or b == PLAIN then return end
 	follow(state, input, w)
 end
 

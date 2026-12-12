@@ -39,12 +39,14 @@ inline std::shared_ptr<const formats::Block> block(std::vector<std::pair<int, in
 	return b;
 }
 
-// Zone 0 on grid 0, with a wall at (5, 4) and a warp at (10, 10) to zone 1. Zone 1 on grid 1, with a warp back at
+// Zone 0 on grid 0, with a wall at (5, 4) and a warp at (10, 10) to zone 1, on a warp tile (behaviour 0x6E): a warp on a
+// plain tile is not taken. Zone 1 on grid 1, with a warp back at
 // (3, 7) on an exit mat. Zones 2 and 3 share grid 2, two blocks wide, by its zone plane. Zone 0 has three people:
 // one at (7, 7) facing left on the ground, one at (12, 3) facing a value past right, given a height of 3, and one at
 // (2, 2) placed only while flag 20 is clear, whose look (101) names variable 0x4020.
 class TestSource final : public sim::FieldSource {
 public:
+	static constexpr std::uint16_t kWarpTile = 0x006E;  // one of the ROM's warp tiles (field-movement.md, Warps)
 	// Zones 5 and 6, on grid 2 too, hold only listed people.
 	Result<std::uint16_t> gridOf(std::uint16_t zone) override {
 		if (zone > 6)
@@ -62,6 +64,9 @@ public:
 			b->permissions[10 * 32 + 20] = 0x004B;
 			b->permissions[10 * 32 + 22] = 0x004C;
 			b->permissions[10 * 32 + 24] = 0x8013;
+			// Warp tiles: the warp's, and (11, 9), where the tests' 394 moves it.
+			b->permissions[10 * 32 + 10] = kWarpTile;
+			b->permissions[9 * 32 + 11] = kWarpTile;
 			// Grass too deep for the bike (behaviour 3) at (6, 20).
 			b->permissions[20 * 32 + 6] = 0x0003;
 			// A ledge jumped down (behaviour 0x3B, bit 15 set as in the game's) at (14, 16).
@@ -88,6 +93,7 @@ public:
 		// The right block holds a door, model 7, on its tile (4, 5): tile (36, 5) of the grid.
 		auto door = std::make_shared<formats::Block>(*open);
 		door->placements.push_back({7, {(4 * 16 + 8 - 256) << 12, 0, (5 * 16 + 8 - 256) << 12}, 0});
+		door->permissions[1 * 32 + 8] = kWarpTile;  // zone 3's warp, at the grid's (40, 1)
 		return sim::FieldGrid{2, 1, {2, 3}, {open, door}};
 	}
 	Result<std::vector<formats::Warp>> warps(std::uint16_t zone) override {
