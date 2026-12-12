@@ -304,6 +304,7 @@ formats::Save Game::liveSave() const {
 	clearFrontier(s, scripts_.frontierClears);
 	s.dexCaught = wild_.dexCaught;
 	s.dexSeen = wild_.dexSeen;
+	s.coins = scripts_.coins.value_or(s.coins);  // 680's (script-commands/600-699.md, Commands 678, 681, 680 and 640)
 	if (scripts_.specialSlot) {
 		s.specialSlot = *scripts_.specialSlot;  // 754's reset (script-commands/700-799.md, Command 754)
 	}
@@ -358,6 +359,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.currentBox = wild_.currentBox;
 	s.dexCaught = wild_.dexCaught;
 	s.dexSeen = wild_.dexSeen;
+	s.coins = scripts_.coins.value_or(s.coins);  // 680's (script-commands/600-699.md, Commands 678, 681, 680 and 640)
 	if (scripts_.specialSlot) {
 		s.specialSlot = *scripts_.specialSlot;  // 754's reset (script-commands/700-799.md, Command 754)
 	}

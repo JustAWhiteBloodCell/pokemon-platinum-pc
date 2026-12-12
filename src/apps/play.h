@@ -604,6 +604,7 @@ private:
 	[[nodiscard]] rom::Result<void> trade(sim::wild::State &wild, script::ScriptState &scripts) const;
 	std::vector<std::uint16_t> scorePoints_;  // 608's points by event, from the ARM9 code
 	std::vector<std::uint32_t> recordCaps_;   // 485's cap for each game record, from the ARM9 code
+	std::vector<std::uint16_t> prizes_;       // 678's prize table, from the ARM9 code
 	std::vector<formats::trade::Record> trades_;  // fld_trade.narc's records, by trade
 	std::vector<std::uint16_t> tradeWanted_;      // each trade's wanted species, for 550 and 552
 	sim::form::Records formRecords_;  // the forms' own personal records (saves.md, Forms)

@@ -210,6 +210,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{caps.error().message});
 	}
 	game->recordCaps_ = std::move(*caps);
+	auto prizes = script::prizes(code);
+	if (!prizes) {
+		return std::unexpected(Error{prizes.error().message});
+	}
+	game->prizes_ = std::move(*prizes);
 	auto looks = script::readLooks(code);
 	if (!looks) {
 		return std::unexpected(Error{looks.error().message});
@@ -264,6 +269,9 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->infected_ = options.infected;
 	game->state_ = std::move(start);
 	game->scripts_ = options.scripts;
+	if (!game->scripts_.coins) {
+		game->scripts_.coins = 0;  // a new game's (script-commands/600-699.md, Commands 678, 681, 680 and 640)
+	}
 	game->box_.frame = frameOf(options.scripts.options);
 	if (auto loaded = game->reload(); !loaded) {
 		return std::unexpected(loaded.error());
@@ -917,6 +925,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.scorePoints = scorePoints_;
 	told.eggReady = sim::eggs::ready(wild_.party).has_value();
 	told.recordCaps = recordCaps_;
+	told.prizes = prizes_;
 	told.memberNote = [this](std::uint16_t slot) { return memberNote(slot); };
 	told.tradeWanted = tradeWanted_;
 	std::vector<std::uint8_t> friendship;
@@ -2483,6 +2492,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.look = save.look;
 	options.scripts.options = save.options;
 	options.scripts.specialSlot = save.specialSlot;
+	options.scripts.coins = save.coins;
 	options.party.clear();
 	options.trainerId = save.trainerId;
 	options.money = save.money;

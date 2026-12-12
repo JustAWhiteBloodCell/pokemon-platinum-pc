@@ -1079,9 +1079,11 @@ void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
 	save.trainerId = 0xC8CE7175;
 	save.pockets[1] = {{17, 3}};
 	save.specialSlot[0] = 6;  // a slot as 754 leaves it, but tag 6 (script-commands/700-799.md, Command 754)
+	save.coins = 777;  // block 0 + 0x24 (script-commands/600-699.md, Commands 678, 681, 680 and 640)
 	apps::PlayOptions options = base;
 	PT_CHECK(apps::startFromSave(save, options).has_value());
 	PT_CHECK(options.scripts.specialSlot && *options.scripts.specialSlot == save.specialSlot);
+	PT_CHECK(options.scripts.coins == 777);
 	options.scripts.seenSpecies = {25, 493};  // as 794 leaves them (script-commands/700-799.md, Command 794)
 	PT_CHECK(options.zone == 342 && options.at == (std::array<std::int32_t, 2>{115, 854}) &&
 			 options.facing == sim::Facing::Right && options.scripts.saved[0x20] == 97 && options.playerName == save.name &&
@@ -1091,6 +1093,7 @@ void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
 	if (!game) {
 		return;
 	}
+	PT_CHECK((*game)->scripts().coins == 777);
 	PT_CHECK((*game)->wild().trainerId == 0xC8CE7175 && (*game)->wild().bag[1].size() == 1 && (*game)->wild().bag[1][0].count == 3);
 	const auto &s = (*game)->state();
 	PT_CHECK(s.zone == 342 && s.x == 115 && s.z == 854 && s.facing == sim::Facing::Right);
@@ -1217,6 +1220,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		return;
 	apps::PlayOptions options = base;
 	PT_CHECK(!(*apps::Game::create(image, options))->saveBytes());  // a new game: nothing to save into
+	PT_CHECK((*apps::Game::create(image, options))->scripts().coins == 0);  // and no coins
 	PT_CHECK(apps::startFromSave(*save, options).has_value());
 	PT_CHECK(options.scripts.dexGiven && options.scripts.section7Mark == 1 && options.scripts.profileMark);
 	PT_CHECK(options.scripts.dexGenders && options.scripts.dexLanguages);
@@ -1264,6 +1268,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(back && back->frontier[0x4B] == 1);
 	PT_CHECK(back && back->dexGiven == 1 && back->dexNational == 1 && back->profileMark && back->options == 0x0402);
 	PT_CHECK(back && back->dexGenders == 1 && back->dexLanguages == 1);
+	PT_CHECK(back && (*game)->scripts().coins == back->coins);
 	if (back) {
 		auto kept = formats::readRecords(back->records);
 		PT_CHECK(kept && (*kept)[script::kScoreRecord] == 41 && (*kept)[5] == 8 && (*kept)[0x50] == 9);
