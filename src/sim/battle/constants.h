@@ -156,6 +156,7 @@ enum class Effect : std::uint16_t {
 	Recycle = 184,    // gives back the held item the user used up
 	BugBite = 224,    // Bug Bite and Pluck: the target's berry eaten; plain damage where no item is held
 	Uproar = 159,     // locked for 3 to 6 turns at a random foe; nobody sleeps meanwhile
+	Rampage = 27,     // Petal Dance: locked for 2 or 3 turns at a random foe, then confused
 	Chatter = 267,    // plain damage; a Chatot's confusion chance by its recorded cry
 	KnockOff = 188,   // the target's item knocked off; plain damage where no item is held
 	GyroBall = 219,  // power from the target's speed over the user's
@@ -342,6 +343,11 @@ inline constexpr std::uint32_t kRecharging = 0x00400000;
 inline constexpr std::uint32_t kUproarTurns = 0x70, kUproarTurn = 0x10;
 inline constexpr unsigned kUproarShift = 4;
 inline constexpr std::uint32_t kUproarSpread = 4, kUproarLeast = 3;
+// Petal Dance's turns in the condition word, bits 10-11, which also lock its user; set after its first hit to
+// a draw % 2 + 2, and lowered by 1 at each turn's end, the first included (battle-moves.md, Petal Dance).
+inline constexpr std::uint32_t kRampageTurns = 0xC00, kRampageTurn = 0x400;
+inline constexpr unsigned kRampageShift = 10;
+inline constexpr std::uint32_t kRampageSpread = 2, kRampageLeast = 2;
 // Haze clears Focus Energy's bit; Mean Look's hold; Foresight's identified mark (battle.md: Haze; Mean Look; Foresight).
 inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdentified = 0x20000000;
 // A Ghost's Curse on the battler: it loses a quarter of its maximum HP at each turn's end (battle-moves.md,

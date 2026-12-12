@@ -45,10 +45,11 @@ Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 
 // The condition bits that take a battler's choice from it, and the effect of the move it must use
 // (battle-moves.md, Bide; Recharge).
-constexpr std::array<std::pair<std::uint32_t, Effect>, 6> kLocks{{{kBideTurns, Effect::Bide},
+constexpr std::array<std::pair<std::uint32_t, Effect>, 7> kLocks{{{kBideTurns, Effect::Bide},
                                                                   {kRecharging, Effect::Recharge},
                                                                   {kRollLock, Effect::Rollout},
                                                                   {kUproarTurns, Effect::Uproar},
+                                                                  {kRampageTurns, Effect::Rampage},
                                                                   {kChargeLock, Effect::Bounce},
                                                                   {kChargeLock, Effect::Dig}}};
 
@@ -127,7 +128,7 @@ constexpr std::array kDamagingEffects{
     Effect::Gust, Effect::Magnitude, Effect::Rage, Effect::HiddenPower, Effect::Selfdestruct, Effect::Rollout, Effect::SpitUp, Effect::Return, Effect::Frustration,
     Effect::Payback, Effect::Assurance, Effect::BrickBreak, Effect::Bounce, Effect::Dig, Effect::FuryCutter, Effect::BugBite,
     Effect::KnockOff, Effect::UTurn, Effect::BeatUp,
-    Effect::Chatter, Effect::Uproar, Effect::Brine, Effect::RaiseDefenceChance,
+    Effect::Chatter, Effect::Uproar, Effect::Rampage, Effect::Brine, Effect::RaiseDefenceChance,
 };
 
 bool attracted(const Battler &one, const Battler &other, const Data &data) {

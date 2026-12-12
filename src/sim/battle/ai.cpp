@@ -722,7 +722,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 26> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 27> kMeasuredFlags{{
 	{Effect::Fling, kMagnitudeFlags},    // battle-moves.md, Fling
 	{Effect::Recycle, kMagnitudeFlags},  // battle-moves.md, Recycle
 	{Effect::Yawn, kMagnitudeFlags},     // battle-moves.md, Yawn
@@ -734,6 +734,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 26> kMeasuredFlags{{
 	{Effect::RaiseAllChance, kSportFlags},
 	{Effect::RaiseAttackChance, kSportFlags},
 	{Effect::RaiseDefenceChance, kSportFlags},
+	{Effect::Rampage, kSportFlags},  // battle-moves.md, Petal Dance
 	{Effect::WeightPower, kSportFlags},
 	{Effect::AquaRing, kRingFlags},
 	{Effect::Ingrain, kRingFlags},
@@ -1185,7 +1186,8 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Payback, Effect::Assurance, Effect::BrickBreak, Effect::FuryCutter,
                                 Effect::UTurn, Effect::BeatUp, Effect::Disable, Effect::HelpingHand,
                                 Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
-                                Effect::Tailwind, Effect::Sandstorm, Effect::StealthRock, Effect::Roar,
+                                Effect::Rampage, Effect::Tailwind,
+                                Effect::Sandstorm, Effect::StealthRock, Effect::Roar,
                                 Effect::ToxicSpikes,
                                 Effect::BatonPass};
 // The abilities the AI always knows: a load reads them with no draw.

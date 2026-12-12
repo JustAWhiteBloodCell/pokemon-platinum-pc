@@ -174,7 +174,7 @@ void confusion() {
 	PT_CHECK(failed > 10);
 	// Refused: another condition bit, confused and kParalysed, a run while confused.
 	BattleState other = wild(5);
-	other.battlers[1].condition = 0x400;
+	other.battlers[1].condition = 0x80;
 	PT_CHECK(!step(other, {}, d));
 	BattleState both = wild(5);
 	both.battlers[1].condition = 3;

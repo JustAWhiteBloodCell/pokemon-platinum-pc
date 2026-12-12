@@ -941,6 +941,9 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		Move chattered = m;
 		chattered.effectChance = kFoeChatterChance + 1;
 		r = take(chanceToConfuse(s.rng, self, foe, chattered), a.confusedTarget);
+	} else if (e == Effect::Rampage && (self.condition & kRampageTurns) == 0) {
+		// Petal Dance's turns, a draw % 2 + 2, set by its first hit (battle-moves.md, Petal Dance).
+		self.condition |= (s.rng.next() % kRampageSpread + kRampageLeast) << kRampageShift;
 	} else if (e == Effect::Uproar && (self.condition & kUproarTurns) == 0) {
 		// The uproar's turns, a draw % 4 + 3, set by its first hit (battle-moves.md, Uproar).
 		self.condition |= (s.rng.next() % kUproarSpread + kUproarLeast) << kUproarShift;
@@ -1920,6 +1923,21 @@ Result<void> playUproar(Context &c) {
 		return fail("battle: Uproar missing during the uproar is not measured");
 	}
 	return {};
+}
+
+// Petal Dance (battle-moves.md, Petal Dance): plain damage at the one foe of a single battle; its first hit's
+// chance sets the turns (`secondary`). In a double battle it is refused: the foe each turn is not measured.
+Result<void> playRampage(Context &c) {
+	if (c.state.count == kDoubleCount) {
+		return fail("battle: Petal Dance in a double battle is not measured");
+	}
+	Move aimedMove = c.move;
+	aimedMove.target = raw(Target::Chosen);
+	const auto foe = static_cast<std::uint8_t>(c.who ^ 1);
+	Context aimed{.state = c.state, .who = c.who, .choice = {c.choice.slot, foe}, .move = aimedMove,
+	              .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	              .previous = c.previous};
+	return playDamage(aimed);
 }
 
 // Metronome (battle-moves.md, Metronome): one draw a pick, move (value mod 467) + 1, again while the user
@@ -3178,6 +3196,7 @@ struct Family {
 const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = true, .allOthers = true, .aimed = true};
 const Family kChatterFamily{.handler = playChatter, .chosen = true, .aimed = true};
 const Family kUproarFamily{.handler = playUproar, .randomFoe = true, .aimed = true};
+const Family kRampageFamily{.handler = playRampage, .randomFoe = true, .aimed = true};
 const Family kMultiHitFamily{.handler = playMultiHit, .chosen = true, .aimed = true};
 const Family kBeatUpFamily{.handler = playBeatUp, .chosen = true, .aimed = true};
 const Family kFixedFamily{.handler = playFixed, .chosen = true, .aimed = true};
@@ -3247,7 +3266,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 160> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 161> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3356,6 +3375,7 @@ const std::array<std::pair<Effect, const Family *>, 160> kFamilies{{
 	{Effect::KnockOff, &kDamageFamily},  // battle-moves.md, Knock Off
 	{Effect::Chatter, &kChatterFamily},
 	{Effect::Uproar, &kUproarFamily},  // battle-moves.md, Uproar
+	{Effect::Rampage, &kRampageFamily},  // battle-moves.md, Petal Dance
 	{Effect::FuryCutter, &kDamageFamily},
 	{Effect::Reflect, &kScreenFamily},
 	{Effect::MorningSun, &kMorningSunFamily},
@@ -3747,8 +3767,10 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 		return std::unexpected(moves.error());
 	}
 	const bool rolling = (m.effect == Effect::Rollout && (self.condition & kRollLock) != 0) ||
-	                     (m.effect == Effect::Uproar && (self.condition & kUproarTurns) != 0);
-	if (!*moves && rolling) {
+	                     (m.effect == Effect::Uproar && (self.condition & kUproarTurns) != 0) ||
+	                     (m.effect == Effect::Rampage && (self.condition & kRampageTurns) != 0);
+	// Kept from moving, Petal Dance's lock ends at the turn's end (`rampageStep`).
+	if (!*moves && rolling && m.effect != Effect::Rampage) {
 		return fail(std::format("battle: battler {} kept from moving in Rollout's chain is not measured", who));
 	}
 	if (!*moves && hiddenAway(self, data)) {

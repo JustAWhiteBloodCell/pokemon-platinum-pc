@@ -95,7 +95,7 @@ Result<void> playable(const Battler &b, const Data &data) {
 	}
 	constexpr std::uint32_t kPlayedConditions = kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld |
 	                                            kIdentified | kFocused | kRecharging | kCursed | kRaging |
-	                                            kUproarTurns;
+	                                            kUproarTurns | kRampageTurns;
 	if ((b.condition & ~kPlayedConditions) != 0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
@@ -117,6 +117,10 @@ std::uint8_t lockedTarget(const BattleState &s, std::uint8_t who) {
 	const Battler &b = s.battlers[who];
 	if (s.rolls[who] != 0 || (b.condition & kUproarTurns) != 0) {
 		return s.aimedAt[who];
+	}
+	if ((b.condition & kRampageTurns) != 0) {
+		// the one foe of a single battle (battle-moves.md, Petal Dance)
+		return static_cast<std::uint8_t>(who ^ 1);
 	}
 	return (b.condition & kRecharging) != 0 ? static_cast<std::uint8_t>(who ^ 1) : who;
 }
@@ -263,6 +267,37 @@ Result<void> uproarStep(BattleState &state, const Turn &turn) {
 	return {};
 }
 
+// Petal Dance's step at the turn's end (battle-moves.md, Petal Dance): its turns fall by 1. Kept from
+// moving this turn, the lock ends there; at 0 a battler not confused, without Own Tempo, is confused for a
+// draw % 4 + 2 turns. One asleep at the turn's end, and two in its turns at once (the game goes in speed
+// order), are refused.
+Result<void> rampageStep(BattleState &state, const Turn &turn) {
+	const auto rampaging = [](const Battler &y) { return (y.condition & kRampageTurns) != 0; };
+	if (std::ranges::count_if(std::span(state.battlers).first(state.count), rampaging) > 1) {
+		return fail("battle: two battlers in Petal Dance's turns at once are not measured");
+	}
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		Battler &x = state.battlers[b];
+		if ((x.condition & kRampageTurns) == 0) {
+			continue;
+		}
+		if ((x.status & kSleepTurns) != 0) {
+			return fail(std::format("battle: battler {} asleep in Petal Dance's turns is not measured", b));
+		}
+		x.condition -= kRampageTurn;
+		if (!std::ranges::any_of(turn.actions, [b](const Action &a) { return a.battler == b; })) {
+			x.condition &= ~kRampageTurns;
+			continue;
+		}
+		if ((x.condition & kRampageTurns) != 0 || (x.condition & kConfusionTurns) != 0 ||
+		    x.ability == Ability::OwnTempo) {
+			continue;
+		}
+		x.condition |= state.rng.next() % kLengthSpan + kConfusionShortest;
+	}
+	return {};
+}
+
 // Yawn's drowsy count at the turn's end (battle-moves.md, Yawn): 1 off; at 0 a battler with no status falls
 // asleep, one draw for its turns, 2 to 5. Two falling asleep at one end, or one in Bounce or Dig, are refused.
 Result<void> drowsyStep(BattleState &state, const Data &data) {
@@ -364,6 +399,10 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 		if ((x.condition & kTrapTurns) == 0) {
 			state.trapper[b] = kNoBattler;
 		}
+	}
+	// Petal Dance's step comes after the losses and before Yawn's (battle-moves.md, Petal Dance).
+	if (auto r = rampageStep(state, turn); !r) {
+		return r;
 	}
 	// Yawn's sleep comes after the losses and before Future Sight's landing (battle-moves.md, Yawn).
 	if (auto r = drowsyStep(state, data); !r) {

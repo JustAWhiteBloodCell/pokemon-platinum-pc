@@ -216,6 +216,25 @@ void turns() {
 	PT_CHECK(step(psych, {}, d).has_value());
 	PT_CHECK(psych.battlers[0].stages == psych.battlers[1].stages);
 	PT_CHECK((psych.battlers[0].condition & kFocused) != 0);
+	// Petal Dance (battle-moves.md, Petal Dance): its first hit locks the user for 2 or 3 turns, PP spent
+	// once; at the lock's end it is confused, unless it has Own Tempo.
+	for (const bool tempo : {false, true}) {
+		BattleState dance = wild(5);
+		dance.battlers[0].moves = {80, 0, 0, 0};
+		dance.battlers[0].pp = {20, 0, 0, 0};
+		dance.battlers[0].ability = tempo ? raw(Ability::OwnTempo) : 0;
+		dance.battlers[1].moves = {33, 0, 0, 0};
+		dance.battlers[1].pp = {35, 0, 0, 0};
+		for (Battler &b : std::span(dance.battlers).first(2))
+			b.hp = b.maxHp = 500;
+		PT_CHECK(step(dance, {}, d).has_value());
+		const auto left = (dance.battlers[0].condition & kRampageTurns) / kRampageTurn;
+		PT_CHECK(left == 1 || left == 2);
+		for (auto i = left; i > 0; --i)
+			PT_CHECK(step(dance, {}, d).has_value());
+		PT_CHECK((dance.battlers[0].condition & kRampageTurns) == 0 && dance.battlers[0].pp[0] == 19);
+		PT_CHECK(((dance.battlers[0].condition & kConfusionTurns) != 0) == !tempo);
+	}
 	// Recycle (battle-moves.md, Recycle): it fails with nothing used up, and gives back the item used up.
 	BattleState recycle = wild(3);
 	recycle.battlers[0].moves = {278, 0, 0, 0};
@@ -733,6 +752,10 @@ void gamesTurns() {
 			}
 			// A baton case picks the second member on the party screen after the player's Baton Pass.
 			const auto passTo = r.action == "baton" ? std::optional<std::uint8_t>{1} : std::nullopt;
+			const std::array<std::array<std::uint8_t, 4>, 2> ppBefore{s.battlers[0].pp, s.battlers[1].pp};
+			const bool struggling = std::ranges::any_of(ppBefore, [](const auto &pp) {
+				return std::ranges::all_of(pp, [](std::uint8_t v) { return v == 0; });
+			});
 			auto t = step(s,
 			              {.player = {Choice{.slot = 0, .passTo = passTo}}, .enemySlot = r.forced,
 			               .run = r.run, .switchTo = switchTo, .ball = ball, .heal = heal},
@@ -803,7 +826,17 @@ void gamesTurns() {
 			if (t->thrown)
 				shakes += t->thrown->shakes;
 			// A battle that ends in a faint is compared without the generator (battle.md, Fainting).
-			const int first = s.ran ? 2 : s.caught ? 3 : t->actions.empty() ? -1 : t->actions.front().battler;
+			int first = s.ran ? 2 : s.caught ? 3 : t->actions.empty() ? -1 : t->actions.front().battler;
+			// The recorder takes the first mover as the first side whose PP falls (battle_turns.py): a move
+			// that spends none, as in Petal Dance's later turns, is passed over when the other side's PP
+			// falls.
+			const auto spent = [&](int b) {
+				const auto i = static_cast<std::size_t>(b);
+				return b >= 0 && b < 2 && s.battlers[i].pp != ppBefore[i];
+			};
+			if (first >= 0 && first < 2 && !struggling && !spent(first) && spent(first ^ 1)) {
+				first ^= 1;
+			}
 			// A format 2 record has no move-effect word (+0x80): Ingrain's roots show in the HP and draws.
 			for (std::size_t b = 0; b < 2 && !r.growth; ++b) {
 				want.battlers[b].moveEffects = s.battlers[b].moveEffects;

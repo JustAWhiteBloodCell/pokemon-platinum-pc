@@ -24,11 +24,11 @@ only refused move of:
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
 With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance,
-Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up, Fling, Steel Wing and Recycle played, 698 of 921 trainers
-use no refused move. Counting every kind refused up front (moves, held items the engine does not play, and in
-a party of two or more a reserve's Wonder Guard or Normalize, or Adaptability), 669 single-battle trainers
-have none; the same run lists them ranked. A Levitate reserve held up 29 trainers alone before the switch-out
-test read it (battle.md, The trainer's switch-out test).
+Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up, Fling, Steel Wing, Recycle and Petal Dance played, 711 of
+921 trainers use no refused move. Counting every kind refused up front (moves, held items the engine does not
+play, and in a party of two or more a reserve's Wonder Guard or Normalize, or Adaptability), 682 single-battle
+trainers have none; the same run lists them ranked. A Levitate reserve held up 29 trainers alone before the
+switch-out test read it (battle.md, The trainer's switch-out test).
 
 ## Recoil
 
@@ -2035,6 +2035,26 @@ chance of 10, 84 of them are the same; of 30, 62; with no draw, 5.
 
 **Not measured:** Chatter by the player's Chatot, and its chance by cry; a transformed Chatot; Soundproof;
 flags 2 and 3.
+
+## Petal Dance
+
+**Effect 27** (Petal Dance 80) is a hit at the one foe of a single battle. Its first hit draws % 2 + 2 for its
+turns, after the damage roll, into the condition word's bits 10-11 (`kRampageTurns`), and locks its user: it
+is not asked, and its later turns spend no PP. At each turn's end, after the losses and before Yawn's step,
+the count falls by 1, the first turn's included; at 0 a user not confused, without Own Tempo, is confused for
+a draw % 4 + 2 turns. `confirmed`: `battle_turns.py`'s petal cases, the player's Petal Dance at the wild
+Starly's Tackle, the Starly's beside Tackle, the player's with Own Tempo, and the trainer's beside Tackle
+under flags 0x01, 0x03 and 0x07: 33 cases, 264 of 264 turns the same. With turns of 3-4, 20 of 53; with PP
+spent each turn, 53 of 86; with no confusion draw, 107 of 134; with Own Tempo not read, 225 of 231.
+
+A user kept from moving on a turn of the lock (asleep, frozen, fully paralysed, hurting itself, flinching,
+barred) ends the lock at that turn's end with no confusion: the explainer's reading (`likely`), no case
+reaches it. A miss does not end it (`guess`). A user asleep at a turn's end in the lock, two users locked at
+once, and Petal Dance in a double battle are refused. The AI scores it as a plain damaging move under flags 0,
+1, 2, 3 and 7 and is not asked while its Pokémon is locked.
+
+**The first mover in a record.** The recorder takes the first mover as the first side whose PP falls;
+`battle_turn_test` passes over a first action that spent no PP when the other side's PP fell.
 
 ## Uproar
 

@@ -376,6 +376,25 @@ CASES.update({f"levitate-{name}{k}": Case(TRAINER, (0x78000000 + 0x4D5E6F7 * k +
                                                             ("gastly", 92, LEVITATE),
                                                             ("plain", 19, RUN_AWAY)))
               for k in range(6)})
+# Petal Dance (80, effect 27): the player's at the wild Starly's Tackle; the Starly's beside Tackle at the
+# player's Tackle; the trainer's beside Tackle under flags 0x01, 0x03 and 0x07; and the player's with Own
+# Tempo.
+PETAL_DANCE, OWN_TEMPO = 80, 20
+CASES.update({
+	**{f"petal-{name}{k}": Case(WILD, (0x79000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 8,
+	                            {**LONG, **extra})
+	   for i, (name, extra) in enumerate((
+	       ("player", {**player_move(PETAL_DANCE, 20), (1, 0x0C): u16(33) + u16(0),
+	                   (1, 0x2C): bytes([35, 0])}),
+	       ("wild", {(1, 0x0C): u16(PETAL_DANCE) + u16(33), (1, 0x2C): bytes([20, 35])}),
+	       ("tempo", {**player_move(PETAL_DANCE, 20), (0, ABILITY): bytes([OWN_TEMPO]),
+	                  (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])})))
+	   for k in range(6)},
+	**{f"petal-ai{flags}-{k}": Case(TRAINER, (0x79800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                                None, 8, {**LONG, (1, 0x0C): u16(33) + u16(PETAL_DANCE),
+	                                          (1, 0x2C): bytes([30, 20])}, flags=flags)
+	   for flags in (0x01, 0x03, 0x07) for k in range(5)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.
