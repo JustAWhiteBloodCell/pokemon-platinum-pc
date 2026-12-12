@@ -139,6 +139,35 @@ void giratinaFormed(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(!(*g)->scripts().giratinaForms && b.form == 1 && b.ability == 26 && b.attack == 19 && b.spDefence == 15);
 }
 
+// 793's battle in play (script-commands/700-799.md, Command 793): a wild battle asked for with the Origin form
+// begins with Giratina in that form, its ability Levitate (26) and its Origin types.
+void giratinaOriginBattle(const rom::Image &image, apps::PlayOptions options) {
+	constexpr std::uint16_t kGiratina = 487;
+	constexpr std::uint8_t kLevel = 47, kLevitate = 26, kGhost = 7, kDragon = 16;
+	sim::battle::Battler lead;
+	lead.species = 387;
+	lead.level = 50;
+	lead.hp = lead.maxHp = 120;
+	lead.moves = {33, 0, 0, 0};
+	options.party = {lead};
+	options.scripts = {};
+	options.scripts.battle = script::BattleRequest{.wildSpecies = kGiratina, .wildLevel = kLevel,
+	                                               .wildForm = script::kOriginForm};
+	auto g = apps::Game::create(image, options);
+	PT_CHECK(g.has_value());
+	if (!g) {
+		return;
+	}
+	PT_CHECK((*g)->step({}).has_value());
+	PT_CHECK((*g)->battle().has_value());
+	if (!(*g)->battle()) {
+		return;
+	}
+	const sim::battle::Battler &foe = (*g)->battle()->battlers[1];
+	PT_CHECK(foe.species == kGiratina && foe.level == kLevel && foe.form == script::kOriginForm &&
+	         foe.ability == kLevitate && foe.types[0] == kGhost && foe.types[1] == kDragon);
+}
+
 // A zone's level scripts (field-movement.md, Level scripts): the Valley Windworks' entry script places Drifloon on a
 // Friday only, before its people are placed; Sandgem's row (variable 0x4071 at 1) starts script 3 on the first idle
 // frame, and with the variable 0 nothing starts; the Sunyshore Gym's sets its walkways up.

@@ -312,8 +312,17 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 		}
 		const auto behaviour =
 			static_cast<std::uint8_t>(*permission == sim::FieldWorld::none ? 0 : *permission & 0xFF);
+		// 793's Giratina is fought in its Origin form (script-commands/700-799.md, Command 793).
+		std::optional<sim::wild::WildForm> form;
+		if (r.wildForm != 0) {
+			const auto *record = sim::form::recordOf(r.wildSpecies, r.wildForm, wildWorld_->battle.species, formRecords_);
+			if (record == nullptr) {
+				return std::unexpected(Error{std::format("793: species {} has no form {}", r.wildSpecies, r.wildForm)});
+			}
+			form = sim::wild::WildForm{r.wildForm, record};
+		}
 		if (auto begun = sim::wild::beginScripted(wild, *wildWorld_, static_cast<std::uint16_t>(state.zone), behaviour,
-												  r.wildSpecies, r.wildLevel);
+												  r.wildSpecies, r.wildLevel, form);
 			!begun) {
 			return std::unexpected(Error{"701: " + begun.error().message});
 		}
