@@ -1409,23 +1409,22 @@ ability that acts with a status. The table is in data.cpp (`abilityPlayed`); wha
 knowledge, a `guess` for each until a harness run plays it.
 
 Refused always: Drizzle, Speed Boost, Water Absorb, Compound Eyes, Color Change, Rough Skin, Wonder Guard,
-Effect Spore, Huge Power, Poison Point, Sand Stream, Flame Body, Truant, Hustle, Forecast, Marvel Scale,
-Drought, Pure Power, Tangled Feet, Steadfast, Anger Point, Heatproof, Dry Skin, Download, Iron Fist, Poison
-Heal, Adaptability, Skill Link, No Guard, Stall, Technician, Forewarn, Unaware, Tinted Lens, Filter, Slow
-Start, Scrappy, Solid Rock, Snow Warning and Bad Dreams. Refused only where they act: Lightning Rod, Plus,
-Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and
-Early Bird with a status; Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or
-a switch. Played or refused where they act, by the code that reads them: the rest, among them the pinch
-abilities, Levitate, Synchronize and the weather abilities. Stench, Illuminate, Pickup, Honey Gather,
-Anticipation and Frisk do nothing the battle reads (`guess`); Sturdy acts only on the one-hit moves, which are
-refused.
+Effect Spore, Huge Power, Poison Point, Sand Stream, Flame Body, Truant, Forecast, Marvel Scale, Drought,
+Tangled Feet, Steadfast, Anger Point, Heatproof, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability,
+Skill Link, No Guard, Stall, Technician, Forewarn, Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid
+Rock, Snow Warning and Bad Dreams. Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in
+a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status;
+Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or
+refused where they act, by the code that reads them: the rest, among them the pinch abilities, Levitate,
+Synchronize and the weather abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do
+nothing the battle reads (`guess`); Sturdy acts only on the one-hit moves, which are refused.
 
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
 Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634; with Rivalry, 662; with
-Soundproof, 674; with False Swipe and Pressure, 682. The abilities left, ranked by the single-battle trainers
-they hold up (`PT_RANK_MOVES`), the number alone after: Hustle 17 (10), Pure Power 15 (7), Steadfast 13 (2),
+Soundproof, 674; with False Swipe and Pressure, 682; with Hustle and Pure Power, 701. The abilities left,
+ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the number alone after: Steadfast 13 (2),
 Snow Warning 11 (2), Flame Body 8 (4). None of the recorded battles (build/*.txt) but the static, fat, charm,
-rival, sound and pressure cases holds one.
+rival, sound, pressure and attack cases holds one.
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep
@@ -1508,6 +1507,16 @@ the player with it against the Starly's Tackle and Growl: 20 cases, 72 of 72 tur
 read, 16 of 32; with one more at Growl, 47 of 54; with a cost of 1 always, 16 of 32. Refused, as not measured:
 a move that picks its own target (Counter, Mirror Coat, Metronome) beside Pressure, Pressure in a double
 battle, and Pursuit at a switch from a holder; the AI's read of it for Trump Card, which is not played.
+
+**Hustle** (55) and **Pure Power** (74): the attacker's Attack stat, before its stage, is multiplied by
+150/100 with Hustle and by 2 with Pure Power, each kept to 16 bits, after Thick Fat's cut of the power; a
+special move's Special Attack is not touched. A critical hit that drops a lowered stage reads the modified
+Attack. Hustle also cuts a physical move's accuracy to 80/100, after Sand Veil's cut and before the items. The
+AI's damage estimate reads the same formula (`likely`, from the explainer). `confirmed`: `battle_turns.py`'s
+attack cases, the player with either Tackling or Embering a wild Starly, and a trainer's Pokémon given either,
+with Tackle and Ember, under flags 0x01 and 0x03: 38 cases, 174 of 174 turns the same. With Hustle's Attack
+not read, 141 of 149; its accuracy not read, 162 of 166; its accuracy cut on special moves too, 160 of 166;
+Pure Power not read, 132 of 142. Refused, as not measured: Hustle under Gravity.
 
 ## The AI's ability guess
 

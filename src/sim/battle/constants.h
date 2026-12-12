@@ -632,6 +632,9 @@ inline constexpr std::uint8_t kContact = 0x01;
 inline constexpr std::uint32_t kTouchRoll = 10, kTouchOdds = 3;
 // Thick Fat (battle.md, Abilities): a Fire or Ice move's power over this at its holder.
 inline constexpr std::uint64_t kThickFatShare = 2;
+// Hustle and Pure Power (battle.md, Abilities): Hustle's Attack and its physical accuracy, in hundredths;
+// Pure Power's Attack factor.
+inline constexpr std::uint32_t kHustleAttackPercent = 150, kHustleAccuracyPercent = 80, kPurePowerFactor = 2;
 // Rivalry (battle.md, Abilities): the power's hundredths at a defender of the attacker's gender, and of the
 // other.
 inline constexpr std::uint64_t kRivalSame = 125, kRivalOther = 75;

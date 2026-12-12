@@ -63,6 +63,14 @@ Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &
 	if (veiled) {
 		chance = chance * kSandVeilPercent / kPercent;
 	}
+	// Hustle's cut of a physical move's accuracy, after Sand Veil's (battle.md, Abilities); its place against
+	// Gravity's is not measured.
+	if (attacker.ability == Ability::Hustle && move.kind == MoveKind::Physical) {
+		if (gravity) {
+			return fail("battle: Hustle under Gravity is not measured");
+		}
+		chance = chance * kHustleAccuracyPercent / kPercent;
+	}
 	return draw % kPercent < std::min<std::uint32_t>(chance, kPercent);
 }
 
@@ -235,6 +243,18 @@ Result<std::uint64_t> rivalryPower(const Battler &attacker, const Battler &defen
 	return *power * (mine == theirs ? kRivalSame : kRivalOther) / kPercent;
 }
 
+// The Attack stat before its stage, after Pure Power's doubling or Hustle's half again, each kept to 16 bits
+// (battle.md, Abilities).
+std::uint32_t boostedAttack(const Battler &attacker) {
+	if (attacker.ability == Ability::PurePower) {
+		return (attacker.attack * kPurePowerFactor) & UINT16_MAX;
+	}
+	if (attacker.ability == Ability::Hustle) {
+		return (attacker.attack * kHustleAttackPercent / kPercent) & UINT16_MAX;
+	}
+	return attacker.attack;
+}
+
 // The damage after the type chart's factors against each of the defender's types; at least 1 unless immune.
 std::uint64_t typeFactored(std::uint64_t x, std::uint8_t type, const Battler &defender, const TypeTable &types) {
 	bool immune = false;
@@ -279,7 +299,7 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 		a = std::max(a, kNeutralStage);
 		d = std::min(d, kNeutralStage);
 	}
-	const std::uint64_t attack = staged(physical ? attacker.attack : attacker.spAttack, a);
+	const std::uint64_t attack = staged(physical ? boostedAttack(attacker) : attacker.spAttack, a);
 	const std::uint32_t rawDefence = physical ? defender.defence : defender.spDefence;
 	const std::uint64_t defence =
 		staged(move.effect == Effect::Selfdestruct ? rawDefence / kExplosionShare : rawDefence, d);

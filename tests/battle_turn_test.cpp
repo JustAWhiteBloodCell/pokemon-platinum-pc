@@ -339,6 +339,38 @@ void turns() {
 		}
 		PT_CHECK(broke > 10);
 	}
+	// Hustle and Pure Power (battle.md, Abilities): the Attack before its stage times 3/2 or 2; a special
+	// move's damage is the same; Hustle's physical accuracy is 80/100 of the move's.
+	{
+		const Battler plain = measured();
+		const auto with = [&](Ability a, std::uint16_t attack) {
+			Battler b = plain;
+			b.ability = raw(a);
+			b.attack = attack;
+			return b;
+		};
+		const auto hit = [&](const Battler &by, std::uint8_t kind) {
+			Move m = mv(Effect::PlainDamage, 1, 40, raw(Type::Normal), 100);
+			m.kind = kind;
+			const auto dealt = damage(by, plain, m, d.types, false, kRandomTop);
+			return dealt ? int{*dealt} : -1;
+		};
+		const auto physical = raw(MoveKind::Physical), special = raw(MoveKind::Special);
+		const std::uint16_t attack = plain.attack;
+		PT_CHECK(hit(with(Ability::Hustle, attack), physical) ==
+		         hit(with(Ability::Overgrow, static_cast<std::uint16_t>(attack * 3 / 2)), physical));
+		PT_CHECK(hit(with(Ability::PurePower, attack), physical) ==
+		         hit(with(Ability::Overgrow, static_cast<std::uint16_t>(attack * 2)), physical));
+		PT_CHECK(hit(with(Ability::Hustle, attack), special) == hit(plain, special));
+		Move tackle = mv(Effect::PlainDamage, 1, 40, raw(Type::Normal), 100);
+		tackle.kind = physical;
+		int landed = 0;
+		for (std::uint16_t draw = 0; draw < 100; ++draw) {
+			const auto landing = hits(with(Ability::Hustle, attack), plain, tackle, draw, false, false);
+			landed += landing.value_or(false) ? 1 : 0;
+		}
+		PT_CHECK(landed == 80);
+	}
 	// Rivalry (battle.md, Abilities): power 125/100 at the attacker's own gender, 75/100 at the other, after
 	// Thick Fat; nothing with a genderless one; refused without the genders.
 	{

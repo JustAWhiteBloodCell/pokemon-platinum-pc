@@ -612,6 +612,23 @@ CASES.update({
 	                              (1, 0x2C): bytes([35, 40])})))
 	   for k in range(4)},
 })
+# Hustle (55) and Pure Power (74): the player holds one and Tackles a wild Starly every turn, or uses Ember
+# (52, special: neither the Attack nor, for Hustle, the accuracy changes); and a trainer's Pokémon given one,
+# with Tackle and Ember, chooses under flags 0x01 and 0x03.
+HUSTLE, PURE_POWER = 55, 74
+CASES.update({
+	**{f"attack-{name}{k}": Case(WILD, (0x8B000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
+	                             {**HUGE, **player_move(move, 35), (0, ABILITY): bytes([ability])})
+	   for i, (name, ability, move) in enumerate((("hustle", HUSTLE, 33), ("hustle-ember", HUSTLE, 52),
+	                                              ("pure", PURE_POWER, 33), ("pure-ember", PURE_POWER, 52)))
+	   for k in range(6)},
+	**{f"attack-ai{flags}-{name}{k}": Case(
+		TRAINER, (0x8B800000 + 0x4D5E6F7 * k + flags * 0x100000 + i * 0x40000) & 0xFFFFFFFF, None, 4,
+		{**HUGE, (1, ABILITY): bytes([ability]), (1, 0x0C): u16(33) + u16(52), (1, 0x2C): bytes([35, 25])},
+		flags=flags)
+	   for i, (name, ability) in enumerate((("hustle", HUSTLE), ("pure", PURE_POWER)))
+	   for flags in (0x01, 0x03) for k in range(4)},
+})
 # Rivalry (79): the male player's Turtwig and the wild Starly made male or female (as the charm cases); the
 # Starly with Rivalry Tackles the player, or the player with it Tackles the Starly; and a trainer's Pokémon
 # given it chooses under flag 0x01, its gender left as the game made it.
