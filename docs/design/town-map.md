@@ -3,7 +3,7 @@
 Fly in the party screen's member menu opens the town map: the overworld drawn as the game draws it, a cursor over its
 blocks, and the open towns to fly to. What the game does is in [town-map.md](../re/town-map.md); this page says what
 the engine does of it: `src/apps/town_map.*`, tested by `tests/town_map_test.cpp`, and its place in play,
-`apps::FieldMenus` (tested by `tests/field_menu_test.cpp`).
+`apps::FieldMenus` (tested by `tests/field_menu_screens_test.cpp`).
 
 ## The map
 

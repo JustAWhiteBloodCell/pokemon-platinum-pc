@@ -37,8 +37,8 @@ top layer with the figure, the words and the signature. Tested in `tests/card_sc
 - The time follows the play time while the card is open.
 
 The field menu (`FieldMenus`) opens it on the player entry. It plays sound 0x695 as it opens, 0x696 as it turns and
-0x5DC as it closes. Cancel goes back to the menu with the cursor on the player. `tests/field_menu_test.cpp` (`cardInPlay`)
-opens it in play, compares the front and back with the screen's pictures and closes it.
+0x5DC as it closes. Cancel goes back to the menu with the cursor on the player. `tests/field_menu_screens_test.cpp`
+(`cardInPlay`) opens it in play, compares the front and back with the screen's pictures and closes it.
 
 ## The badge case
 
@@ -54,7 +54,7 @@ and the lid squeezed toward the top (re/trainer-card.md, The badge case). The sh
 opens (`kCardShineStart`). Tested in `tests/card_screen_test.cpp` (`lid`).
 
 In play the field menu draws the case when it is shown, and plays 0x699 as the lid starts to move. Tested in
-`tests/field_menu_test.cpp`.
+`tests/field_menu_screens_test.cpp`.
 
 ## Checking
 

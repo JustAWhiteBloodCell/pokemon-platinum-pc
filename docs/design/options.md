@@ -24,8 +24,8 @@ engine's own state saves and loads it.
 - Sounds: 0x5DC for each move, change and answer and for leaving unchanged; YES adds 0x61B.
 
 `FieldMenus` opens it on OPTIONS, over the whole screen. When it closes with YES, `stepMenusInPlay` gives the new word
-to `Game::setOptions`. `tests/field_menu_test.cpp` (`optionsInPlay`) opens it in play, compares the picture, and keeps
-and drops a frame change.
+to `Game::setOptions`. `tests/field_menu_screens_test.cpp` (`optionsInPlay`) opens it in play, compares the picture, and
+keeps and drops a frame change.
 
 ## What play uses
 
