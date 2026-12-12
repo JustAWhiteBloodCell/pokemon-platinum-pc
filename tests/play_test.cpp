@@ -413,6 +413,7 @@ void playersRom() {
 	usedRecordsGiven();
 	fameEntriesGiven();
 	boxMembersGiven();
+	fixedPhraseFound();
 	eventSlots();
 	paddedNumbers();
 	marshStepped();

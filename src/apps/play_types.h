@@ -263,5 +263,11 @@ void giveFameEntries(script::Input &input, const formats::Save *save);
 // What 591 and 593 read of the PC's slots (script::Input::boxMembers, script-commands/500-599.md, Commands 590, 591
 // and 593): `save`'s, or a new game's empty boxes where there is none, with each of `boxed` laid over its slot.
 void giveBoxMembers(script::Input &input, const formats::Save *save, std::span<const sim::wild::Boxed> boxed);
+// 682's phrase (script-commands/600-699.md, Command 682): `slots` (message bank 372's entry 1) is four slot commands,
+// in order, with characters after each; for each slot, the word ids whose text fills it so that the whole reads as
+// `phrase` (entry 0). `wordText` gives word id n's text, null past the last id. None where `phrase` does not split so.
+std::optional<std::array<std::vector<std::uint16_t>, 4>> fixedPhraseWords(
+	const formats::Message &phrase, const formats::Message &slots,
+	const std::function<const formats::Message *(std::uint16_t)> &wordText);
 
 }  // namespace pt::apps

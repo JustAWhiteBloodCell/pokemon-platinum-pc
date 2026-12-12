@@ -58,6 +58,7 @@ void frontierGiven();
 void usedRecordsGiven();
 void fameEntriesGiven();
 void boxMembersGiven();
+void fixedPhraseFound();
 void swirlServed();
 void eventSlots();
 void paddedNumbers();

@@ -36,6 +36,39 @@ using rom::Error;
 using rom::Result;
 using namespace parts;
 
+namespace {
+
+// 682's phrase from message bank 372 and the phrase words' banks (fixedPhraseWords).
+Result<std::array<std::vector<std::uint16_t>, 4>> readFixedPhrase(const fs::Tree &tree, std::size_t glyphs) {
+	constexpr std::uint16_t kFixedPhraseBank = 372;
+	constexpr std::size_t kPhrase = 0, kSlots = 1;
+	std::map<std::uint16_t, std::vector<formats::Message>> banks;
+	const auto bankOf = [&](std::uint16_t n) -> const std::vector<formats::Message> * {
+		if (auto kept = banks.find(n); kept != banks.end()) {
+			return &kept->second;
+		}
+		auto file = tree.member("msgdata/pl_msg.narc", n);
+		auto read = file ? formats::readBank(*file, glyphs) : std::unexpected(Error{file.error().message});
+		return read ? &banks.emplace(n, std::move(*read)).first->second : nullptr;
+	};
+	const auto *fixed = bankOf(kFixedPhraseBank);
+	if (!fixed || fixed->size() <= kSlots) {
+		return std::unexpected(Error{"bank 372 is missing or short"});
+	}
+	const auto wordText = [&](std::uint16_t id) -> const formats::Message * {
+		const auto entry = script::phraseWordEntry(id);
+		const auto *bank = entry ? bankOf(entry->first) : nullptr;
+		return bank && entry->second < bank->size() ? &(*bank)[entry->second] : nullptr;
+	};
+	auto words = fixedPhraseWords((*fixed)[kPhrase], (*fixed)[kSlots], wordText);
+	if (!words) {
+		return std::unexpected(Error{"bank 372's entry 0 does not fill its entry 1"});
+	}
+	return std::move(*words);
+}
+
+}  // namespace
+
 rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const PlayOptions &options) {
 	auto source = sim::romFieldSource(image);
 	if (!source) {
@@ -187,6 +220,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"585's word list: " + list.error().message});
 	}
 	game->phraseWordList_ = std::move(*list);
+	if (auto fixed = readFixedPhrase(tree, game->glyphs_); fixed) {
+		game->fixedPhrase_ = std::move(*fixed);
+	} else {
+		return std::unexpected(Error{"682's phrase: " + fixed.error().message});
+	}
 	auto tutorBytes = rom::codeAt(image, script::kTutorTable, script::kTutorRows * script::kTutorRowBytes);
 	auto tutor = tutorBytes ? script::tutorMoves(*tutorBytes) : std::unexpected(script::Error{tutorBytes.error().message});
 	if (!tutor) {

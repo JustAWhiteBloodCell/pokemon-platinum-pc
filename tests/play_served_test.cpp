@@ -437,4 +437,38 @@ void liftDrawn(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 			 std::ranges::all_of(rises, [](float r) { return r == kRise; }));
 }
 
+// 682's phrase: entry 0 split at entry 1's characters after each slot, each piece's word ids by their text; a phrase
+// that does not split so gives none (apps::fixedPhraseWords; script-commands/600-699.md, Command 682).
+void fixedPhraseFound() {
+	using formats::Token;
+	const auto text = [](std::vector<std::uint16_t> codes) {
+		formats::Message m;
+		for (const std::uint16_t c : codes) {
+			m.tokens.push_back(Token{Token::Kind::Character, c, {}});
+		}
+		return m;
+	};
+	constexpr std::uint16_t kSlot = 0x11C, kSpace = 0x1DE, kBreak = 0xE000;
+	formats::Message slots;
+	for (std::uint16_t s = 0; s < 4; ++s) {
+		slots.tokens.push_back(Token{Token::Kind::Command, kSlot, {s, 0}});
+		if (s < 3) {
+			slots.tokens.push_back(Token{s == 1 ? Token::Kind::Layout : Token::Kind::Character, s == 1 ? kBreak : kSpace, {}});
+		}
+	}
+	// Words 0-4: "A", "BC", "A" again, "D", "EF".
+	const std::vector<formats::Message> words{text({1}), text({2, 3}), text({1}), text({4}), text({5, 6})};
+	const auto wordText = [&](std::uint16_t id) { return id < words.size() ? &words[id] : nullptr; };
+	formats::Message phrase = text({2, 3, kSpace, 1});
+	phrase.tokens.push_back(Token{Token::Kind::Layout, kBreak, {}});
+	for (const std::uint16_t c : {std::uint16_t{4}, kSpace, std::uint16_t{5}, std::uint16_t{6}}) {
+		phrase.tokens.push_back(Token{Token::Kind::Character, c, {}});
+	}
+	const auto found = apps::fixedPhraseWords(phrase, slots, wordText);
+	PT_CHECK(found && (*found)[0] == std::vector<std::uint16_t>{1} && ((*found)[1] == std::vector<std::uint16_t>{0, 2}) &&
+			 (*found)[2] == std::vector<std::uint16_t>{3} && (*found)[3] == std::vector<std::uint16_t>{4});
+	PT_CHECK(!apps::fixedPhraseWords(text({2, 3}), slots, wordText));  // no space or break to split at
+	PT_CHECK(!apps::fixedPhraseWords(phrase, text({1}), wordText));     // no slots
+}
+
 }  // namespace pt::play_test

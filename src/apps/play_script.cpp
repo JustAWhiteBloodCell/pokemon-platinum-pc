@@ -137,6 +137,78 @@ void giveBoxMembers(script::Input &input, const formats::Save *save, std::span<c
 	input.boxMembers = std::move(members);
 }
 
+namespace {
+
+// A message's characters and layout codes, or none where it holds a command.
+std::optional<std::vector<std::uint16_t>> plainCodes(std::span<const formats::Token> tokens) {
+	std::vector<std::uint16_t> out;
+	for (const formats::Token &t : tokens) {
+		if (t.kind == formats::Token::Kind::Command) {
+			return std::nullopt;
+		}
+		out.push_back(t.code);
+	}
+	return out;
+}
+
+}  // namespace
+
+std::optional<std::array<std::vector<std::uint16_t>, 4>> fixedPhraseWords(
+	const formats::Message &phrase, const formats::Message &slots,
+	const std::function<const formats::Message *(std::uint16_t)> &wordText) {
+	constexpr std::uint16_t kSlotCommand = 0x11C;  // a word slot, its first parameter the slot (text.md)
+	constexpr std::size_t kSlots = 4;
+	const auto whole = plainCodes(phrase.tokens);
+	if (!whole) {
+		return std::nullopt;
+	}
+	// The characters after each slot, up to the next.
+	std::array<std::vector<std::uint16_t>, kSlots> after{};
+	std::size_t slot = 0;
+	for (std::size_t i = 0; i < slots.tokens.size(); ++i) {
+		const formats::Token &t = slots.tokens[i];
+		if (t.kind == formats::Token::Kind::Command) {
+			if (t.code != kSlotCommand || t.params.empty() || t.params[0] != slot || slot >= kSlots) {
+				return std::nullopt;
+			}
+			++slot;
+		} else if (slot == 0) {
+			return std::nullopt;  // characters before the first slot: not this phrase's shape
+		} else {
+			after[slot - 1].push_back(t.code);
+		}
+	}
+	if (slot != kSlots) {
+		return std::nullopt;
+	}
+	// Each slot's text: up to where its following characters start (the last: up to the end, which they must be).
+	std::array<std::vector<std::uint16_t>, kSlots> pieces{};
+	auto rest = std::span<const std::uint16_t>(*whole);
+	for (std::size_t s = 0; s < kSlots; ++s) {
+		const bool last = s + 1 == kSlots;
+		const auto found = last ? std::ranges::subrange(rest.last(std::min(rest.size(), after[s].size())))
+								: std::ranges::search(rest, after[s]);
+		if ((last && !std::ranges::equal(found, after[s])) || (!last && found.empty() && !after[s].empty())) {
+			return std::nullopt;
+		}
+		pieces[s].assign(rest.begin(), found.begin());
+		rest = rest.subspan(static_cast<std::size_t>(found.end() - rest.begin()));
+	}
+	std::array<std::vector<std::uint16_t>, kSlots> out{};
+	for (std::uint16_t id = 0; const formats::Message *text = wordText(id); ++id) {
+		const auto codes = plainCodes(text->tokens);
+		for (std::size_t s = 0; codes && s < kSlots; ++s) {
+			if (*codes == pieces[s]) {
+				out[s].push_back(id);
+			}
+		}
+		if (id == std::numeric_limits<std::uint16_t>::max()) {
+			break;
+		}
+	}
+	return out;
+}
+
 script::Input Game::scriptInput(const sim::FieldState &state, const script::ScriptState &scripts, bool out, bool press,
 							   std::uint16_t pad) const {
 	const auto fighters = static_cast<std::uint8_t>(std::count_if(
@@ -160,6 +232,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	}
 	told.trainerId = static_cast<std::uint16_t>(wild_.trainerId);  // 585's (save section 1 + 0x14)
 	told.phraseWordList = phraseWordList_;
+	told.fixedPhrase = fixedPhrase_;
 	std::uint16_t seen = 0;
 	for (std::size_t s = 1; s < regionalDex_.size(); ++s) {
 		seen = static_cast<std::uint16_t>(seen + (regionalDex_[s] != 0 && (wild_.dexSeen[(s - 1) / 8] >> (s - 1) % 8 & 1)));
