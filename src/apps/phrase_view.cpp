@@ -609,6 +609,17 @@ std::array<bool, kPhraseLetters> phraseLetters(const PhraseArt &art, const Phras
 
 const formats::Message *phraseWordText(const PhraseArt &art, std::uint16_t id) { return wordText(art, id); }
 
+std::optional<std::pair<std::uint16_t, std::uint16_t>> phraseWordEntry(std::uint16_t id) {
+	std::uint16_t n = id & kWordIdBits;
+	for (std::size_t b = 0; b < kWordCounts.size(); ++b) {
+		if (n < kWordCounts[b]) {
+			return std::pair{kWordBanks[b], n};
+		}
+		n = static_cast<std::uint16_t>(n - kWordCounts[b]);
+	}
+	return std::nullopt;
+}
+
 std::size_t phraseLetter(std::uint16_t code) {
 	return code >= kLetterA && code < kLetterA + kAlphabet ? std::size_t{code} - kLetterA : kAlphabet;
 }
