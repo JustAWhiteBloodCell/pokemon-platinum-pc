@@ -483,11 +483,21 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 		if (kind == script::Text::MemberName && slot >= wild_.party.size()) {
 			return std::unexpected(Error{std::format("message buffer {}: no party member {}", n, slot)});
 		}
+		std::array<std::uint16_t, 11> boxName{};
+		if (kind == script::Text::BoxMemberName) {
+			script::Input boxes;
+			giveBoxMembers(boxes, startSave_ ? &*startSave_ : nullptr, wild_.boxed);
+			if (slot >= boxes.boxMembers->size() || !(*boxes.boxMembers)[slot]) {
+				return std::unexpected(Error{std::format("message buffer {}: no Pokémon in box slot {}", n, slot)});
+			}
+			boxName = (*boxes.boxMembers)[slot]->nickname;
+		}
 		const std::span<const std::uint16_t> name =
-			kind == script::Text::PlayerName   ? std::span<const std::uint16_t>(playerName_)
-			: kind == script::Text::RivalName  ? std::span<const std::uint16_t>(rivalName_)
-			: kind == script::Text::MemberName ? std::span<const std::uint16_t>(wild_.party[slot].nickname)
-											   : std::span<const std::uint16_t>();
+			kind == script::Text::PlayerName      ? std::span<const std::uint16_t>(playerName_)
+			: kind == script::Text::RivalName     ? std::span<const std::uint16_t>(rivalName_)
+			: kind == script::Text::MemberName    ? std::span<const std::uint16_t>(wild_.party[slot].nickname)
+			: kind == script::Text::BoxMemberName ? std::span<const std::uint16_t>(boxName)
+												  : std::span<const std::uint16_t>();
 		for (const std::uint16_t code : name) {
 			if (code == 0xFFFF) {
 				break;

@@ -251,6 +251,8 @@ void playersRom() {
 			every.partyRibbons = std::vector<std::array<std::uint32_t, 3>>{};
 			every.partyEffort = std::vector<std::uint16_t>{};
 			every.partyForms = std::vector<std::uint8_t>{};
+			every.partyTrainerIds = std::vector<std::uint16_t>{};
+			every.boxMembers = std::vector<std::optional<script::BoxMember>>(script::kBoxSlots);
 			every.seen = 0;
 			every.money = 0;
 			every.usedPhotos = 0;

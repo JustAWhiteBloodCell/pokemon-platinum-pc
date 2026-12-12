@@ -18,6 +18,17 @@ namespace pt::script {
 // 776 makes the hidden stand-in that special object 0xF1 names, on a tile; 777 deletes it (script-commands/700-799.md,
 // Commands 776 and 777). 102 makes it with the camera on it, and 103 deletes it with the camera back on the player
 // (Commands 102 and 103).
+// A PC box slot's Pokémon, as 591 and 593 read it (script-commands/500-599.md, Commands 590, 591 and 593): its
+// original trainer's id's low half (A + 0x04), whether it is an egg, and its nickname (C + 0).
+struct BoxMember {
+	std::uint16_t trainerId = 0;
+	bool egg = false;
+	std::array<std::uint16_t, 11> nickname{};
+	bool operator==(const BoxMember &) const = default;
+};
+// The PC's slots: 18 boxes of 30 (saves.md, Boxes).
+inline constexpr std::size_t kBoxSlots = 18 * 30, kSlotsPerBox = 30;
+
 struct StandInChange {
 	bool made = false;
 	std::uint16_t x = 0, z = 0;
@@ -425,6 +436,7 @@ enum class Text : std::uint8_t {
 	PaddedNumber = 16,  // 757: the buffer's `BufferNumber`, its digits padded to its count
 	BackdropName = 17,  // 627: a dress-up backdrop's name, message bank 388, entry the buffer's value
 	TrendyWord = 18,  // 637: a trendy word, message bank 444, entry the buffer's value
+	BoxMemberName = 19,  // 593: a PC box slot's nickname, the buffer's value its index (box × 30 + slot)
 };
 inline constexpr Text kLastText = Text::TrendyWord;
 // How 757 fills a number's place to its count of digits (script-commands/700-799.md, Command 757): with nothing, with

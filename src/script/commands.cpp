@@ -661,6 +661,7 @@ Commands Commands::engine() {
 	addPeopleCommands(c);
 	addFieldCommands(c);
 	addMapCommands(c);
+	addTvCommands(c);
 	addPartyCommands(c);
 	addRibbonCommands(c);
 	addGiftCommands(c);

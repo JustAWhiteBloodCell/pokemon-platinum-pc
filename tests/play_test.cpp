@@ -811,6 +811,28 @@ void fameEntriesGiven() {
 	PT_CHECK(given(nullptr) == std::optional<std::uint16_t>(0));
 }
 
+// 591 and 593 get the save's box slots, a new game's empty ones without a save, and a Pokémon caught into a box laid
+// over its slot (apps::giveBoxMembers; script-commands/500-599.md, Commands 590, 591 and 593).
+void boxMembersGiven() {
+	constexpr std::uint16_t kSaved = 65, kCaught = 66, kId = 12345;
+	formats::Save save;
+	formats::PartyMember m;
+	m.section(0)[4] = kId & 0xFF;
+	m.section(0)[5] = kId >> 8;
+	save.boxes[kSaved] = m;
+	sim::wild::Boxed caught{kCaught, {}};
+	caught.pokemon.trainerId = 0x10000u + kId;
+	caught.pokemon.egg = true;
+	script::Input input;
+	apps::giveBoxMembers(input, &save, std::span(&caught, 1));
+	const auto &b = *input.boxMembers;
+	PT_CHECK(b.size() == script::kBoxSlots && std::ranges::count_if(b, [](const auto &o) { return !o; }) == script::kBoxSlots - 2);
+	PT_CHECK(b[kSaved] && b[kSaved]->trainerId == kId && !b[kSaved]->egg);
+	PT_CHECK(b[kCaught] && b[kCaught]->trainerId == kId && b[kCaught]->egg);
+	apps::giveBoxMembers(input, nullptr, {});
+	PT_CHECK(std::ranges::none_of(*input.boxMembers, [](const auto &o) { return o.has_value(); }));
+}
+
 // 800's swirl stays open through play's serving and is drawn from its first picture, until the runner ends it and the
 // script goes on, 266 frames after 800 (field-menus.md, The swirl).
 void swirlServed() {
@@ -3445,6 +3467,7 @@ void playersRom() {
 	frontierGiven();
 	usedRecordsGiven();
 	fameEntriesGiven();
+	boxMembersGiven();
 	eventSlots();
 	paddedNumbers();
 	marshStepped();

@@ -121,6 +121,22 @@ void giveFameEntries(script::Input &input, const formats::Save *save) {
 		input.fameEntries = std::nullopt;
 }
 
+void giveBoxMembers(script::Input &input, const formats::Save *save, std::span<const sim::wild::Boxed> boxed) {
+	std::vector<std::optional<script::BoxMember>> members(script::kBoxSlots);
+	for (std::size_t i = 0; save && i < save->boxes.size() && i < members.size(); ++i) {
+		if (const auto &m = save->boxes[i]) {
+			members[i] = script::BoxMember{static_cast<std::uint16_t>(m->trainerId()), m->egg(), m->nickname()};
+		}
+	}
+	for (const sim::wild::Boxed &b : boxed) {
+		if (b.slot < members.size()) {
+			members[b.slot] = script::BoxMember{static_cast<std::uint16_t>(b.pokemon.trainerId), b.pokemon.egg,
+												b.pokemon.nickname};
+		}
+	}
+	input.boxMembers = std::move(members);
+}
+
 script::Input Game::scriptInput(const sim::FieldState &state, const script::ScriptState &scripts, bool out, bool press,
 							   std::uint16_t pad) const {
 	const auto fighters = static_cast<std::uint8_t>(std::count_if(
@@ -135,8 +151,10 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.partySpecies.emplace();
 	told.partyMoves.emplace();
 	told.partyForms.emplace();
+	told.partyTrainerIds.emplace();
 	for (const sim::battle::Battler &b : wild_.party) {
 		told.partySpecies->push_back(b.egg ? 0 : b.species);
+		told.partyTrainerIds->push_back(static_cast<std::uint16_t>(b.trainerId));
 		told.partyMoves->push_back(b.moves);
 		told.partyForms->push_back(b.form);
 	}
@@ -246,6 +264,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.extraSaveMade = startSave_ && startSave_->extraSaveMade;
 	giveUsedRecords(told, startSave_ ? &*startSave_ : nullptr);
 	giveFameEntries(told, startSave_ ? &*startSave_ : nullptr);
+	giveBoxMembers(told, startSave_ ? &*startSave_ : nullptr, wild_.boxed);
 	const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
 								  : std::span<const formats::PartyMember>{};
 	told.partyEventSlots = partyEventSlots(wild_.party, saved);

@@ -260,6 +260,9 @@ void giveUsedRecords(script::Input &input, const formats::Save *save);
 // What 655 asks of the Hall of Fame (script::Input::fameEntries): `save`'s count, none where its ring is broken, or a
 // new game's 0 where there is none (script-commands/600-699.md, Command 655; saves.md, The Hall of Fame).
 void giveFameEntries(script::Input &input, const formats::Save *save);
+// What 591 and 593 read of the PC's slots (script::Input::boxMembers, script-commands/500-599.md, Commands 590, 591
+// and 593): `save`'s, or a new game's empty boxes where there is none, with each of `boxed` laid over its slot.
+void giveBoxMembers(script::Input &input, const formats::Save *save, std::span<const sim::wild::Boxed> boxed);
 
 // The inverse of a column-major 4x4 matrix, by elimination; none if it has none.
 [[nodiscard]] std::optional<render::Matrix> inverse(const render::Matrix &m);

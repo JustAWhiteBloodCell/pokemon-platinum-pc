@@ -326,4 +326,43 @@ void bag4() {
 			 single(isPlate, 314, {}) == 0u);
 	PT_CHECK(single(isMachine, 327, {}) == 0u && single(isMachine, 328, {}) == 1u && single(isMachine, 427, {}) == 1u &&
 			 single(isMachine, 428, {}) == 0u);
+	// Jubilife TV's draw (tools/harness/script_id_lottery.py): 590 reads 0x403C; 591 finds the best match of the last
+	// digits in the party, then the boxes, the party's winning a tie; 593 names a box slot.
+	{
+		using Boxes = std::vector<std::optional<script::BoxMember>>;
+		const auto lottery = [&](std::vector<std::uint16_t> species, std::vector<std::uint16_t> ids, Boxes boxes) {
+			Builder lb(1);
+			lb.entry(0);
+			lb.op(setNumber).u16(0x403C).u16(12345).op(lotteryNumber).u16(0x8000);
+			lb.op(bestIdMatch).u16(0x8001).u16(0x8002).u16(0x8003).u16(0x8000);
+			lb.op(bufferBoxMemberName).u8(0).u16(65).op(cmd::end);
+			const Blob lotteryf = lb.done();
+			script::Input in;
+			in.partySpecies = std::move(species);
+			in.partyTrainerIds = std::move(ids);
+			in.boxMembers = std::move(boxes);
+			script::ScriptState ls;
+			const bool ran = script::start(ls, one(lotteryf), {0, 0, 0}) && script::step(ls, commands, one(lotteryf), in) &&
+							 ls.contexts.empty();
+			std::vector<std::uint16_t> got;
+			for (std::uint16_t v = 0x8000; ran && v <= 0x8003; ++v) {
+				got.push_back(script::variable(ls, v).value_or(0xEEEE));
+			}
+			PT_CHECK(!ran || (ls.buffers[0] == script::Text::BoxMemberName && ls.bufferValues[0] == 65));
+			return got;
+		};
+		Boxes boxes(script::kBoxSlots);
+		boxes[65] = script::BoxMember{1, false, {}};
+		boxes[3] = script::BoxMember{12345, true, {}};  // an egg: not matched
+		PT_CHECK((lottery({387, 390}, {345, 2345}, boxes) == std::vector<std::uint16_t>{12345, 1, 4, 0}));
+		boxes[65]->trainerId = 12345;
+		PT_CHECK((lottery({387, 390}, {11111, 7}, boxes) == std::vector<std::uint16_t>{12345, 65, 5, 1}));
+		boxes[65]->trainerId = 50345;
+		PT_CHECK((lottery({387, 390}, {345, 7}, boxes) == std::vector<std::uint16_t>{12345, 0, 3, 0}));
+		boxes[65]->trainerId = 1;
+		PT_CHECK((lottery({387, 0}, {11111, 12345}, boxes) == std::vector<std::uint16_t>{12345, 0, 0, 0}));
+		// 593 refuses an empty slot; 591 refuses without the boxes.
+		boxes[65].reset();
+		PT_CHECK(lottery({387}, {1}, boxes).empty() && lottery({387}, {1}, Boxes(3)).empty());
+	}
 }

@@ -73,6 +73,7 @@ void addMoneyCommands(Commands &c);
 void addPeopleCommands(Commands &c);
 void addFieldCommands(Commands &c);
 void addMapCommands(Commands &c);
+void addTvCommands(Commands &c);
 void addPartyCommands(Commands &c);
 void addRibbonCommands(Commands &c);
 void addGiftCommands(Commands &c);

@@ -190,6 +190,12 @@ struct Input {
 	// Each party member's form (B + 0x18 bits 3-7), in party order, asked by 771, 772 and 773; none where no party is
 	// given, and they then fail.
 	std::optional<std::vector<std::uint8_t>> partyForms = {};
+	// Each party member's original trainer's id's low half (A + 0x04), in party order, asked by 591; none where no
+	// party is given, and 591 then fails.
+	std::optional<std::vector<std::uint16_t>> partyTrainerIds = {};
+	// The PC's slots, box by box (kBoxSlots), none for an empty one, asked by 591 and 593; none where no boxes are
+	// given, and they then fail.
+	std::optional<std::vector<std::optional<BoxMember>>> boxMembers = {};
 	// The move tutor's table (`tutorMoves`), asked by 742 and 748; empty where no code is given, and they then fail.
 	std::span<const TutorMove> tutorMoves = {};
 	// Each party member's ribbon words (kRibbonRuns' u32s: A + 0x1C, B + 0x14, C + 0x18), in party order, asked by 560;
