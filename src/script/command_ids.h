@@ -308,6 +308,8 @@ enum class Command : std::uint16_t {
 	VsSeeker = 522,
 	AlwaysTwelve = 582,
 	SoundScene93 = 93,
+	DistortionEffect = 801,
+	DistortionEffectEnd = 802,
 	MarkSeen = 794,
 	TurnAtOnce = 396,
 	SetUpTram = 526,

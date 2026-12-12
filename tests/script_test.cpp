@@ -1518,6 +1518,20 @@ void flow() {
 		facing.entry(0);
 		facing.op(turnAtOnce).u16(0xFF).u16(4).op(cmd::end);
 		PT_CHECK(frames(facing).first == -1);
+		// The Distortion World's 801 and 802 (tools/harness/script_distortion.py): 801 0 goes on at the next frame,
+		// 802 in its own; 801 with any other effect fails.
+		Builder distortion(1);
+		distortion.entry(0);
+		distortion.op(distortionEffect).u16(0).op(distortionEffectEnd).op(cmd::end);
+		PT_CHECK(frames(distortion).first == 2);
+		Builder ended(1);
+		ended.entry(0);
+		ended.op(distortionEffectEnd).op(cmd::end);
+		PT_CHECK(frames(ended).first == 1);
+		Builder other(1);
+		other.entry(0);
+		other.op(distortionEffect).u16(1).op(cmd::end);
+		PT_CHECK(frames(other).first == -1);
 	}
 	// 522, the Vs. Seeker: under a full charge it gives 1, full with no trainer near 2, the charge kept, each after 7
 	// frames; trainers near, or no count, fail (tools/harness/script_vs_seeker.py).

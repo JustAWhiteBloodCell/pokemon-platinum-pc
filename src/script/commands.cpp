@@ -287,6 +287,21 @@ Result<Flow> onSoundScene93(Machine &m) {
 	return Flow::Yield;
 }
 
+// 801 (script-commands/800-899.md, Commands 801 and 802): a value, only 0. The game runs the Distortion World's
+// effect of that number in its map code; the engine makes no such effect (O178), and the script goes on at the next
+// frame.
+Result<Flow> onDistortionEffect(Machine &m) {
+	auto effect = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!effect) {
+		return std::unexpected(effect.error());
+	}
+	if (*effect != 0) {
+		return fail(std::format("801: effect {} is not 0, the only one the game has", *effect));
+	}
+	m.context().until = Until::Frames;
+	return Flow::Yield;
+}
+
 // 794 (script-commands/500-599.md, Command 794): a species (a value), marked seen in the Pokédex by play; the script
 // goes on kFrames later.
 Result<Flow> onMarkSeen(Machine &m) {
@@ -598,6 +613,10 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::Nothing505, onNothing505);
 	c.set(Command::AlwaysTwelve, onAlwaysTwelve);
 	c.set(Command::SoundScene93, onSoundScene93);
+	c.set(Command::DistortionEffect, onDistortionEffect);
+	// 802 (script-commands/800-899.md, Commands 801 and 802): no operands; the game ends 801's effect in its map code
+	// (O178), and the script goes on in the same frame.
+	c.set(Command::DistortionEffectEnd, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 	c.set(Command::MarkSeen, onMarkSeen);
 	c.set(Command::Nothing335, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 	c.set(Command::TimeOfDay, onTimeOfDay);
