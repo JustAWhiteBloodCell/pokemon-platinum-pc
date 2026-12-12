@@ -179,6 +179,11 @@ struct Input {
 	std::optional<std::uint32_t> section12Count = {};
 	// Each party member's level, 0 for an egg, in party order, asked by 632; none where no party is given.
 	std::optional<std::vector<std::uint8_t>> partyLevels = {};
+	// Each party member's nature (its personality mod 25), 0 for an egg, in party order, asked by 530; none where no
+	// party is given.
+	std::optional<std::vector<std::uint8_t>> partyNatures = {};
+	// Each party member's species as held, an egg's too, in party order, asked by 619; none where no party is given.
+	std::optional<std::vector<std::uint16_t>> partyHeldSpecies = {};
 	// The party's slots whose original trainer's id has the player's low half, bit i for slot i, asked by 409; none
 	// where no party is given.
 	std::optional<std::uint8_t> playersSlots = {};

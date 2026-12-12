@@ -371,6 +371,15 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		levels.push_back(b.egg ? 0 : b.level);
 	}
 	told.partyLevels = std::move(levels);
+	constexpr std::uint32_t kNatures = 25;
+	std::vector<std::uint8_t> natures;
+	std::vector<std::uint16_t> held;
+	for (const sim::battle::Battler &b : wild_.party) {
+		natures.push_back(b.egg ? 0 : static_cast<std::uint8_t>(b.personality % kNatures));
+		held.push_back(b.species);
+	}
+	told.partyNatures = std::move(natures);
+	told.partyHeldSpecies = std::move(held);
 	// Section 12's store as held (goods bought go in it), and its count as saved or a new game's 0.
 	told.storeFree = static_cast<std::uint8_t>(std::ranges::count(goodsHeld_.store, std::uint8_t{0}));
 	told.section12Count = startSave_ ? startSave_->starWord : 0;

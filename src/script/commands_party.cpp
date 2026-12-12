@@ -475,6 +475,41 @@ Result<Flow> onMemberLevel(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 453 (script-commands/400-499.md, Command 453): variable 0x4035 gets 0x8200.
+Result<Flow> onSetPassValue(Machine &m) {
+	constexpr std::uint16_t kPassVariable = 0x4035, kPassValue = 0x8200;
+	auto set = setVariable(m.state(), kPassVariable, kPassValue);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 530 (script-commands/500-599.md, Command 530): a variable, then a party slot (a value); the variable gets the
+// member's nature, 0 for an egg or a slot past the party.
+Result<Flow> onMemberNature(Machine &m) {
+	auto out = m.u16();
+	auto slot = out.and_then([&](std::uint16_t) { return values<1>(m); });
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	const auto &natures = m.input().partyNatures;
+	if (!natures) {
+		return fail("530 asks for the party, and no party is given here");
+	}
+	const std::uint16_t nature = (*slot)[0] < natures->size() ? (*natures)[(*slot)[0]] : 0;
+	auto set = setVariable(m.state(), *out, nature);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 619 (script-commands/600-699.md, Command 619): 1 when the party holds each of 377, 378 and 379, an egg's species
+// counting, else 0.
+Result<std::uint16_t> hasRegisAnswer(Machine &m) {
+	constexpr std::array<std::uint16_t, 3> kRegis{377, 378, 379};
+	const auto &held = m.input().partyHeldSpecies;
+	if (!held) {
+		return fail("619 asks for the party, and no party is given here");
+	}
+	return std::ranges::all_of(kRegis, [&](std::uint16_t s) { return std::ranges::contains(*held, s); }) ? 1 : 0;
+}
+
 // 823 (script-commands/800-899.md, Command 823): a species (a value) and a variable, which gets 1 when the Pokédex
 // has seen it, counting those 794 and 520 marked this step.
 Result<Flow> onSpeciesSeen(Machine &m) {
@@ -581,6 +616,9 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::RegionalComplete, given(Command::RegionalComplete, regionalCompleteAnswer));
 	c.set(Command::DailyNumber, given(Command::DailyNumber, dailyNumberAnswer));
 	c.set(Command::SpeciesSeen, onSpeciesSeen);
+	c.set(Command::SetPassValue, onSetPassValue);
+	c.set(Command::MemberNature, onMemberNature);
+	c.set(Command::HasRegis, given(Command::HasRegis, hasRegisAnswer));
 	c.set(Command::NineOrMore, given(Command::NineOrMore, nineOrMoreAnswer));
 	c.set(Command::MemberLevel, onMemberLevel);
 	c.set(Command::StrollEntry, onStrollEntry);

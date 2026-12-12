@@ -266,6 +266,8 @@ void playersRom() {
 			every.partyEffort = std::vector<std::uint16_t>{};
 			every.partyForms = std::vector<std::uint8_t>{};
 			every.partyLevels = std::vector<std::uint8_t>{};
+			every.partyNatures = std::vector<std::uint8_t>{};
+			every.partyHeldSpecies = std::vector<std::uint16_t>{};
 			every.playerName = script::GroupText{0xFFFF};  // no name
 			every.groupId = 0;
 			every.caught = 0;

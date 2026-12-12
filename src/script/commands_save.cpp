@@ -140,14 +140,15 @@ Result<Flow> recordInUse(Machine &m, std::uint16_t records, const std::optional<
 	return Flow::Yield;
 }
 
-// 447 (script-commands/400-499.md, Command 447): a variable, which gets 1 if the Day Care has an egg waiting, else 0.
+// 447 and 366 (script-commands/400-499.md, Command 447; 300-399.md, Command 366): a variable, which gets 1 if the Day
+// Care has an egg waiting, else 0.
 Result<Flow> onEggWaiting(Machine &m) {
 	auto out = m.u16();
 	if (!out) {
 		return std::unexpected(out.error());
 	}
 	if (!m.input().eggWaiting) {
-		return fail("447 asks for the Day Care's egg, and no save gives it here");
+		return fail("447 and 366 ask for the Day Care's egg, and no save gives it here");
 	}
 	auto set = setVariable(m.state(), *out, *m.input().eggWaiting ? 1 : 0);
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
@@ -576,6 +577,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::RecordUsed, onRecordUsed);
 	c.set(Command::PhotoUsed, onPhotoUsed);
 	c.set(Command::EggWaiting, onEggWaiting);
+	c.set(Command::DayCareEgg, onEggWaiting);
 	for (const UndergroundCount count : kUndergroundCounts) {
 		c.set(count.command, [count](Machine &m) {
 			return fromVariable(m, count.variable, [](std::uint16_t v) { return v; });

@@ -501,6 +501,8 @@ void playersRom() {
 }  // namespace pt::play_test
 
 int main() {
+	// Line-buffered, so a run that dies with no report still prints the step it reached (open-items.md).
+	std::setvbuf(stdout, nullptr, _IOLBF, 0);
 	using namespace play_test;
 	padKeys();
 	frames();

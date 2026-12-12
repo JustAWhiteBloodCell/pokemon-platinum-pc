@@ -390,4 +390,35 @@ void bag5() {
 		PT_CHECK(script::variable(s, 0x8008) == script::battleEnd::kCaught && !s.contexts.empty());
 		PT_CHECK(!script::step(s, commands, one(file), in));  // slot 2 of a party of 2
 	}
+	// 453, 366, 530 and 619 (tools/harness/script_small_reads3.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(setPassValue).op(dayCareEgg).u16(0x8004).op(memberNature).u16(0x8005).u16(0);
+		f.op(memberNature).u16(0x8006).u16(1).op(memberNature).u16(0x8007).u16(2).op(hasRegis).u16(0x8008);
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.eggWaiting = true;
+		in.partyNatures = std::vector<std::uint8_t>{12, 0};
+		in.partyHeldSpecies = std::vector<std::uint16_t>{377, 379, 378};
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x4035) == 0x8200 && script::variable(s, 0x8004) == 1);
+		PT_CHECK(script::variable(s, 0x8005) == 12 && script::variable(s, 0x8006) == 0 && script::variable(s, 0x8007) == 0);
+		PT_CHECK(script::variable(s, 0x8008) == 1);
+	}
+	// 223 and 829 (tools/harness/script_buffer_goods.py), and a buffer past the eight.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(bufferUndergroundName).u8(1).u16(0x8004).op(bufferItemPlural).u8(3).u16(4).op(bufferItemPlural).u8(8).u16(4);
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::setVariable(s, 0x8004, 9));
+		PT_CHECK(!script::step(s, commands, one(file), {}));
+		PT_CHECK(s.buffers[1] == script::Text::UndergroundName && s.bufferValues[1] == 9);
+		PT_CHECK(s.buffers[3] == script::Text::ItemPlural && s.bufferValues[3] == 4);
+	}
 }

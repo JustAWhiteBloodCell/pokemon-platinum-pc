@@ -151,19 +151,22 @@ Result<Flow> onBufferFloor(Machine &m) {
 	return Flow::Continue;
 }
 
-// 830 (script-commands/800-899.md, Command 830): a buffer (a byte) and goods (a value), whose name the buffer names.
-Result<Flow> onBufferGoods(Machine &m) {
-	auto n = m.u8();
-	auto goods = n.and_then([&](std::uint8_t) { return values<1>(m); });
-	if (!goods) {
-		return std::unexpected(goods.error());
-	}
-	if (*n >= bufferCount) {
-		return fail(std::format("830: goods {} into buffer {}", (*goods)[0], *n));
-	}
-	m.state().buffers[*n] = Text::GoodsName;
-	m.state().bufferValues[*n] = (*goods)[0];
-	return Flow::Continue;
+// 830, 223 and 829 (script-commands/800-899.md, Commands 830 and 829; 200-299.md, Command 223): a buffer (a byte)
+// and an entry (a value) of the bank that `kind` names.
+Commands::Meaning bankBuffer(Command command, Text kind) {
+	return [command, kind](Machine &m) -> Result<Flow> {
+		auto n = m.u8();
+		auto entry = n.and_then([&](std::uint8_t) { return values<1>(m); });
+		if (!entry) {
+			return std::unexpected(entry.error());
+		}
+		if (*n >= bufferCount) {
+			return fail(std::format("{}: entry {} into buffer {}", command, (*entry)[0], *n));
+		}
+		m.state().buffers[*n] = kind;
+		m.state().bufferValues[*n] = (*entry)[0];
+		return Flow::Continue;
+	};
 }
 
 // 217, 340-342, 668, 836 and 838 (script-commands/200-299.md, Commands 217 and 340-342): the person who changes the
@@ -286,7 +289,9 @@ void addBufferCommands(Commands &c) {
 	c.set(Command::GetGender, onGetGender);
 	c.set(Command::BufferAppName, bufferValue(Text::AppName));
 	c.set(Command::BufferFloor, onBufferFloor);
-	c.set(Command::BufferGoods, onBufferGoods);
+	c.set(Command::BufferGoods, bankBuffer(Command::BufferGoods, Text::GoodsName));
+	c.set(Command::BufferUndergroundName, bankBuffer(Command::BufferUndergroundName, Text::UndergroundName));
+	c.set(Command::BufferItemPlural, bankBuffer(Command::BufferItemPlural, Text::ItemPlural));
 	c.set(Command::BufferAccessoryWithArticle, bufferValue(Text::AccessoryWithArticle));
 }
 
