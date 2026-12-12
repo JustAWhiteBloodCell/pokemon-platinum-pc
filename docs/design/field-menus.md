@@ -68,7 +68,7 @@ with these differences:
   (`apps::kTutorListMargin`): from the top, 9 Downs show rows 5 to 12, and 3 Ups after them rows 3 to 10.
 - 748's window is 10 x 16 tiles at the tile 748 gives, in the same frame and colours (`apps::tutorCostsPicture`).
   Its eight lines are 16 pixels apart at the window's left: each shard's name (bank 361's entries 273 to 276) over
-  its "x n" line, entry 277 with the cost in its buffer as three digits, right-aligned, the leading zeros left blank
+  its count line, entry 277 with the cost in its buffer as three digits, right-aligned, the leading zeros left blank
   (character 0x1E2, a space as wide as a digit).
 
 `confirmed` by `tools/harness/menu_tutor.py`: with 742, 748 and a wait for a press written into the test-bed script,
@@ -337,7 +337,7 @@ Its timeline, frames after 428 runs, `confirmed` by `tools/harness/menu_hatch.py
 | +97, +123, +159, +211 | sound 0x714, a shake each |
 | +261 to +336 | the message window's layer (main BG1) off |
 | +273 | sound 0x707, the egg breaks |
-| +424 | the species' cry; the first message ("hatched from the Egg") prints |
+| +424 | the species' cry; the first message (the hatch line) prints |
 | later | the nickname question, then a YES/NO list on its right; B or NO plays 0x5DC |
 | answer + 8 to + 18 | the fade to black: 2, 5, 7, 10, 13, 16, every 2 frames; then the script goes on |
 
@@ -617,13 +617,13 @@ prompt and picture are shown (O104).
 Command 404 (script-commands/400-499.md, Commands 404 and 405) opens the same screen with its terms in
 `ScriptState::contestPick` (`src/apps/party_screen_contest.*`). As it is drawn, each member is checked with
 `script::mayEnter`: whether it can fight, its moves, and its ribbon word of section C + 0x18. In each member's panel,
-bank 453's entry 0xB4, "ABLE!", or 0xB5, "UNABLE!", takes the HP's place at tile (6, 4) from the panel, in the names'
-colours. The HP numbers and bar are not drawn, and the bar's box is not either: columns 6-14 of its tile row in sheet
-22 are tile 0x17, the panel's plain fill (the explainer: the game fills that strip after the panel; `confirmed` below).
-The level and gender stay.
+bank 453's entry 0xB4 (the able label) or 0xB5 (the unable label) takes the HP's place at tile (6, 4) from the panel,
+in the names' colours. The HP numbers and bar are not drawn, and the bar's box is not either: columns 6-14 of its tile
+row in sheet 22 are tile 0x17, the panel's plain fill (the explainer: the game fills that strip after the panel;
+`confirmed` below). The level and gender stay.
 
 A on a member plays 0x5DC and opens its menu: the cursor's frame turns grey as in GIVE, and the box at the bottom is
-replaced by a smaller one, 13 tiles wide, that prints entry 0x25, "Do what with <member>?", whole. At the bottom
+replaced by a smaller one, 13 tiles wide, that prints entry 0x25, the question naming the member, whole. At the bottom
 right, a window of the YES/NO menu's frame, 12 tiles wide and two rows of tiles an item, lists ENTER (0x9A), SUMMARY
 (0x92) and CANCEL (0x98) for a member that may enter, and SUMMARY and CANCEL for one that may not. Its letters are in
 the party screen's font and colours 1 and 2 of its colour row 0; the cursor's arrow is at the window's left and the
@@ -639,19 +639,19 @@ pixel equal. `field_menu_test` opens both menus, cancels each, enters Turtwig an
 ### Giving an item
 
 GIVE in the field bag's item menu opens the party screen in its give mode over the bag (`apps::Give`,
-`src/apps/party_give.*`), with bank 453's entry 31, "Give to which Pokémon?", as the prompt. The cursor moves as
+`src/apps/party_give.*`), with bank 453's entry 31, the give prompt, as the prompt. The cursor moves as
 above. B, or A on CANCEL, plays 0x5DC and goes back to the bag's list. A on an egg plays the buzzer (0x5F2) and the
 prompt stays. A on another member plays 0x5DC, the cursor's frame turns grey (its colours from the sprites' next row,
 row 1's colour 15), and:
 
 - holding nothing: the item leaves the bag and the member holds it on that frame (`takeGive`, `Game::giveItem`); the
-  box prints entry 118, "<member> was given the <item> to hold." (buffer 1 from bank 392);
-- holding an item: entry 78, "<member> is already holding <an item>." (buffer 1 from bank 393, the names with their
-  article). A or B on its printed first page plays 0x5DC and prints its second, "Would you like to switch the two
-  items?", then YES/NO opens at tile (23, 13), 7 x 4, as TRASH's. YES plays 0x5DC, gives the item and puts the old
-  one back in the bag, and prints entry 84, "The <old> was taken and replaced with the <item>."; NO or B plays 0x5DC
+  box prints entry 118, naming the member and the item it now holds (buffer 1 from bank 392);
+- holding an item: entry 78, naming the member and the item it holds (buffer 1 from bank 393, the names with their
+  article). A or B on its printed first page plays 0x5DC and prints its second, which asks whether to switch the
+  items, then YES/NO opens at tile (23, 13), 7 x 4, as TRASH's. YES plays 0x5DC, gives the item and puts the old
+  one back in the bag, and prints entry 84, naming the old item and the new; NO or B plays 0x5DC
   and goes back to the bag;
-- holding Mail: entry 77, "Must remove Mail before the Pokémon is allowed to hold an item.".
+- holding Mail: entry 77, which says the Mail must come off first.
 
 Once a message is done, A or B goes back to the bag's list, without a sound. The message prints in the field's box
 (tile (2, 19), 27 x 4), as TRASH's first page prints; a later page prints evenly, its letter k on frame 2 + k x L
@@ -685,9 +685,9 @@ entry 32 as the prompt. The cursor, B and CANCEL are as in give mode. A on a mem
   prints from the pick, nothing is used and no other sound plays;
 - else the item leaves the bag on frame 3 after the pick (frame 1) (`takeMedicine`, `Game::useMedicine`) and the
   member's HP and status change then. For HP, 0x5EC plays on frame 5 and the panel's HP rises a point then and
-  every 2 frames; the answer, entry 64 ("… HP was restored by N point(s).", buffer 1 the N) or 70 for a revive,
+  every 2 frames; the answer, entry 64 (the HP restored, buffer 1 the N) or 70 for a revive,
   prints from frame 3 + 2N. For a cure without HP, 0x5EC plays on frame 6 and the answer prints from frame 4: 65
-  poison, 66 paralysis, 67 burn, 68 freeze, 91 sleep, 71 ("became healthy") for an item that cures more than one.
+  poison, 66 paralysis, 67 burn, 68 freeze, 91 sleep, 71 (healthy again) for an item that cures more than one.
 
 Once the answer is printed, A or B goes back to the bag's list, without a sound. The box and its letters are as
 GIVE's.
@@ -696,7 +696,7 @@ Evidence, `confirmed` by `tools/harness/menu_medicine.py` from `grass-jit.dst` a
 in the medicine pocket a case: Potion at full HP, at 20 and at 5 HP; Revive at 0 (11 HP after); Antidote on a
 poisoned and a healthy member; Burn Heal, Ice Heal, Awakening and Parlyz Heal on their statuses; Full Heal and Full
 Restore on a poisoned member, and Full Restore at 10 HP. The sounds, the count's frame and the letters' first frame
-are as above, except that Full Heal's and a Full Restore's "became healthy" prints a frame later in the game (from
+are as above, except that Full Heal's and a Full Restore's entry 71 prints a frame later in the game (from
 frame 7: the engine 6 for Full Heal; Full Restore at full HP matches, 7). The entries were found by drawing them
 (`pt_menu --medicine ENTRY,HP,POINTS`) against the game's upper screen at frame 160: the message box 0 of 49,152
 pixels differ in each case but the Potion at 5 HP, still printing there; the icons differ only by their frame. Where
@@ -708,12 +708,12 @@ the bag stays). The panel's status mark (O49) is not drawn, so a cure does not c
 
 USE on a Repel, Super Repel or Max Repel (items 79, 76 and 77) is made in the bag, as the game makes it for these
 items by their number (the explainer's reading). A pick plays 0x5DC. While a repel's steps are left, bank 7's entry
-62 ("Since a Repel's effects still linger…") shows and nothing is used. Otherwise the steps become the item's record
-byte 3 (100, 200, 250: `Game::useRepel`, `sim::wild::State::repel`), 0x600 plays and entry 61 ("<player> used the
-<item>.") shows; the item leaves the bag as the message closes (`takeUsedUp`). The bag stays open, and A or B closes
+62 (a repel is still working) shows and nothing is used. Otherwise the steps become the item's record
+byte 3 (100, 200, 250: `Game::useRepel`, `sim::wild::State::repel`), 0x600 plays and entry 61 (the player used the
+item) shows; the item leaves the bag as the message closes (`takeUsedUp`). The bag stays open, and A or B closes
 either message without a sound. Each step that ends on a tile takes a step off (`sim::wild::repelStep`); the step that
-ends them meets nothing and starts script 2032, which plays 1500 and prints bank 213's entry 79 ("Repel's effect wore
-off..."). While steps are left, a wild Pokémon whose level is below the lead's (the first member with HP that is not
+ends them meets nothing and starts script 2032, which plays 1500 and prints bank 213's entry 79 (the repel has
+worn off). While steps are left, a wild Pokémon whose level is below the lead's (the first member with HP that is not
 an egg) is kept off after the step's draws (`sim::wild::arrive`).
 
 Evidence, `confirmed` by `tools/harness/bag_use.py` from `grass-jit.dst` at MID, a frame counting the A on USE as 1:

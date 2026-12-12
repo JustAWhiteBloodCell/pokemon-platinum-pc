@@ -2,9 +2,9 @@
 the test-bed script's 73 starts, the script after it is rewritten to gifts (150) of Turtwig and Chimchar at level 5
 and `404 0 B C 0` with B = 1 and C = 0, then 405; as 404 starts, Turtwig's ribbon word (section C + 0x18) is set to 1,
 so Turtwig may enter and Chimchar may not. Frames count from 404's start (S). Checked, each from a fresh load, the
-upper screen against pt_menu --contest, every pixel at 5 bits a colour: the screen at S+148 (ABLE! and UNABLE!, the
-icons in frame 1); A at S+150, the menu for Turtwig at S+175; right at S+150 and A at S+190, the menu for Chimchar
-at S+225. Differing pictures are kept in DIR as CASE.game.ppm and CASE.ppm. About 1 min.
+upper screen against pt_menu --contest, every pixel at 5 bits a colour: the screen at S+148 (the able and unable
+labels, the icons in frame 1); A at S+150, the menu for Turtwig at S+175; right at S+150 and A at S+190, the menu
+for Chimchar at S+225. Differing pictures are kept in DIR as CASE.game.ppm and CASE.ppm. About 1 min.
 usage: run.sh menu_contest.py ROM DIR [PT_MENU] (build/check-sdk/pt_menu by default)
 """
 import subprocess

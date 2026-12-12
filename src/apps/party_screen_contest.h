@@ -13,9 +13,9 @@
 #include "render/types.h"
 #include "rom/rom.h"
 
-// Command 404's party screen, the contest's pick (field-menus.md, The contest's pick): each panel says ABLE! or
-// UNABLE! where the HP is, and A on a member asks what to do with it in a smaller box, with ENTER (for an able
-// member), SUMMARY and CANCEL in a menu at the screen's bottom right.
+// Command 404's party screen, the contest's pick (field-menus.md, The contest's pick): each panel shows bank 453's
+// able or unable label where the HP is, and A on a member asks what to do with it in a smaller box, with ENTER (for
+// an able member), SUMMARY and CANCEL in a menu at the screen's bottom right.
 
 namespace pt::apps {
 
@@ -54,8 +54,8 @@ struct ContestMenu {
 // the items 8 pixels on.
 [[nodiscard]] render::Picture contestMenuPicture(const MenuArt &frame, const PartyArt &party,
 												 std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor);
-// ABLE! or UNABLE! in each member's panel where its HP would be (members' `able`), at tile (6, 4) from its place, in
-// the names' colours.
+// The able or unable label in each member's panel where its HP would be (members' `able`), at tile (6, 4) from its
+// place, in the names' colours.
 void drawContestLabels(render::Picture &out, const PartyArt &party, const ContestArt &art,
 					   std::span<const std::optional<PartyMemberShown>> members);
 // The question for `name` in the message box, its window kDoWhatColumns wide.
