@@ -1,0 +1,280 @@
+#pragma once
+
+#include "apps/play_message.h"
+
+// The zone drawn around the player: breaks, surf and bike looks, reflections, and PlayDrawing (play.md).
+namespace pt::apps {
+
+// 670's break (docs/design/field-moves.md, Break): the archive of its models, and which frame of a posed break of
+// `frames` frames shows `elapsed` frames after 670; none before the first or after the last.
+inline constexpr const char *kBreakArchive = "graphic/hiden_effect.narc";
+inline constexpr std::uint16_t kBreakFirstStep = 5;
+[[nodiscard]] std::optional<std::size_t> breakFrame(std::uint16_t elapsed, std::size_t frames);
+
+// The surfing player (docs/design/field-moves.md, Surf): the seated look for each walking look, the model of what the
+// player rides, how high the seated player and the ride stand over the water `frames` steps in, and how high a hop
+// lifts the player on its `frame`th frame.
+// A walking look and the look it rides with.
+struct RideLook {
+	std::uint16_t walking = 0, riding = 0;
+};
+// The boy's 0, and the girl's 97 and 263, which name the same texture set (re/field-moves.md, Surfing).
+inline constexpr std::array<RideLook, 3> kSurfLooks{{{0, 178}, {97, 179}, {263, 179}}};
+[[nodiscard]] std::optional<std::uint16_t> surfLookOf(std::uint16_t walking);
+// On the bike: the boy's 21, the girl's 98 (re/field-movement.md, The bicycle).
+inline constexpr std::array<RideLook, 3> kBikeLooks{{{0, 21}, {97, 98}, {263, 98}}};
+[[nodiscard]] std::optional<std::uint16_t> bikeLookOf(std::uint16_t walking);
+inline constexpr const char *kSurfArchive = "data/mmodel/fldeff.narc";
+inline constexpr std::uint32_t kSurfRide = 81;
+// The seated look is drawn this much lower than the rise, and the ride this far south of the player.
+inline constexpr float kSurfSeat = 8;
+inline constexpr float kSurfRideSouth = 4;
+[[nodiscard]] float surfRise(std::uint64_t frames);
+[[nodiscard]] float hopHeight(std::uint16_t frame);
+// A ledge's jump: the player's height in pixels on frame `frame` of the jump (field-movement.md, Ledges).
+[[nodiscard]] float jumpHeight(std::uint16_t frame);
+
+// A person's reflection (re/field-moves.md, Reflections): the person's own picture hung upside down below a
+// reflective tile, darker, a little north of the feet, by the kind the tile's behaviour gives.
+enum class Reflection : std::uint8_t { Ripple, Water, Still };
+struct ReflectiveTile {
+	std::uint8_t behaviour = 0;
+	Reflection kind = Reflection::Water;
+};
+inline constexpr std::array<ReflectiveTile, 4> kReflectiveTiles{
+	{{0x10, Reflection::Water}, {0x16, Reflection::Ripple}, {0x1D, Reflection::Still}, {0x2C, Reflection::Still}}};
+struct ReflectionLook {
+	float drop = 0;     // below the person's feet, in units
+	bool wobbles = false;  // its width swings, or stays
+};
+inline constexpr std::array<ReflectionLook, 3> kReflectionLooks{{{12, true}, {16, true}, {12, false}}};  // by kind
+inline constexpr float kReflectionBack = 7;  // north of the feet
+// Its colors are this many 31sts of the person's.
+inline constexpr std::uint8_t kReflectionShade = 25, kShadeFull = 31;
+[[nodiscard]] std::optional<Reflection> reflectionOn(std::uint8_t behaviour);
+// The reflection's width, 1 the person's, `frames` steps in: from 1 up to 1.125, down to 0.875 and back, 1/64 every
+// second frame; 1 for a kind that does not wobble.
+[[nodiscard]] float reflectionWidth(Reflection kind, std::uint64_t frames);
+
+// The player's place in model units (a tile is 16), from sim::position.
+std::array<float, 3> focusOf(const sim::FieldState &state);
+std::array<float, 3> focusOf(const sim::Person &person);
+
+// The zone around the player and its characters, made ready for one renderer. The cells near the player, and the
+// characters their people wear, are made on a worker thread ahead of need: when the player nears the edge of what is
+// loaded, and when the player stands near a warp to another grid, for its far side. Drawing never changes the state.
+class PlayDrawing {
+	// A key only the class can make: its factory constructs through make_unique, which needs a public constructor.
+	struct Made {
+		explicit Made() = default;
+	};
+
+public:
+	PlayDrawing(Made, render::Renderer &renderer, const rom::Image &image, const fs::Tree &tree, cache::Store *store)
+		: renderer_(renderer), image_(image), tree_(tree), store_(store) {}
+	// The renderer, ROM, tree and store must outlive this. The store is used by one thread at a time.
+	[[nodiscard]] static rom::Result<std::unique_ptr<PlayDrawing>> create(render::Renderer &renderer, const rom::Image &image,
+																		   const fs::Tree &tree, cache::Store *store,
+																		   const PlayOptions &options);
+	PlayDrawing(const PlayDrawing &) = delete;
+	PlayDrawing &operator=(const PlayDrawing &) = delete;
+	~PlayDrawing();
+
+	// A picture drawn over the field, after the message box: its top left and size in the DS screen's pixels, and its
+	// texture, which the caller keeps until the picture that draws it has ended. Clear pixels show the field.
+	struct Overlay {
+		std::array<float, 2> at{}, size{};
+		const render::Texture *texture = nullptr;
+	};
+	// The state's picture with the player, the state's people, the message box and the overlays in order. It views this
+	// object until the next call.
+	[[nodiscard]] rom::Result<render::Scene> at(const sim::FieldState &state, float aspect, const MessageBox &box = {},
+												std::span<const Overlay> overlays = {});
+
+	std::size_t triangles() const { return zoneIndices_ / 3; }
+	std::size_t loads() const { return loads_; }
+	// How many times at() had to make scenery on the spot, after the first, and the longest of those.
+	std::size_t stalls() const { return stalls_; }
+	double longestStallMs() const { return longestStallMs_; }
+	// The longest a call to at() took after the first, waits and installing new scenery included.
+	double longestCallMs() const { return longestCallMs_; }
+	// Draws the player in the saving look (script-commands/600-699.md, Commands 600 and 601) while `saving`, from
+	// ScriptState::savingLook. The boy's is look 198; the girl's is not known, and she keeps her look (O76).
+	void wearSavingLook(bool saving) { saving_ = saving; }
+	// Draws the doors scripts open and shut (ScriptState::doors; O79) from now on.
+	void showDoors(std::span<const script::Door> doors) { shownDoors_.assign(doors.begin(), doors.end()); }
+	// Draws the animation 572 started on the zone's prop of kAnimatedPropModel (ScriptState::propAnimation), from now on.
+	void showPropAnimation(std::optional<script::PropAnimation> shown) { shownProp_ = shown; }
+	// Draws the Sunyshore Gym's walkway props (ScriptState::walkways) at rest at their rotation, from now on; none draws
+	// none (field-movement.md, Walkways).
+	void showWalkways(std::optional<script::Walkways> shown) { shownWalkways_ = shown; }
+	// Draws the lift of 603 and 604 (sim::FieldState::lift) at its height, from now on; none leaves it where the map
+	// places it (field-movement.md, Lifts).
+	void showLift(std::optional<sim::LiftRide> shown) { shownLift_ = shown; }
+	// Draws 670's break of a tree or rock (ScriptState::breakEffect) on the tile the player faces, from now on; none
+	// draws nothing (docs/design/field-moves.md, Break).
+	void showBreak(std::optional<script::Break> shown) { shownBreak_ = shown; }
+	// Tells the drawing a picture has ended (Renderer::endPicture): textures nothing has drawn since the picture
+	// before it ended can go, for the device is done with them.
+	void pictureEnded();
+	const std::vector<std::string> &notes() const { return notes_; }
+
+	// Cells within this distance of the player are drawn. Making the next ones starts when the player has gone a
+	// quarter of it from where the loaded ones were made around; they are needed at half.
+	static constexpr float kRadius = 768;
+	// How near a warp, in tiles, the player must stand for its far side to be made ahead.
+	static constexpr std::int32_t kWarpNear = 16;
+	// A billboard stands 6 units south of its feet and 16 toward the camera along its line of sight: in the game's
+	// pictures the sprite is 5 pixels lower than on the feet, one row taller, and in front of a doorway's wall
+	// (play.md, O31).
+	static constexpr float kBillboardForward = 6;
+	static constexpr float kBillboardNearer = 16;
+	// When false, every load is made on the spot, as before O30: for measuring the difference.
+	bool ahead = true;
+
+private:
+	// One picture of a character: a billboard's quad, leaning back with the camera, or a model standing upright.
+	struct Frame {
+		struct Part {
+			std::uint32_t first = 0, count = 0;  // indices
+			std::shared_ptr<const render::Texture> texture;  // none: vertex colors only
+			bool blend = false;
+			std::uint8_t polygonId = 0;  // for edge marking (render::Material::polygonId)
+		};
+		std::vector<render::Vertex> vertices;  // at rest, about the character's feet
+		std::vector<std::uint32_t> indices;
+		std::vector<Part> parts;
+		bool billboard = true;
+	};
+	// Scenery and characters made on the worker, their textures uploaded a few at a time on the main thread.
+	struct Prepared {
+		std::uint16_t grid = 0;
+		std::array<float, 3> around{};
+		assets::ZoneScene scene;
+		std::vector<std::uint64_t> keys;  // a hash of each image's texels, made on the worker
+		std::map<std::uint16_t, assets::Character> characters;
+		// Uploaded so far.
+		std::vector<std::shared_ptr<const render::Texture>> textures;
+		std::map<std::uint16_t, std::vector<Frame>> frames;
+		std::vector<std::array<std::vector<Frame>, assets::kDoorAnimations>> doors;  // each scene door's poses
+		bool uploaded() const {
+			return textures.size() == keys.size() && frames.size() == characters.size() && doors.size() == scene.doors.size();
+		}
+	};
+
+
+	// Makes the scene of `zone` around a point, with the characters of the zone's people not made yet. Reads only.
+	rom::Result<Prepared> prepare(std::uint16_t zone, std::uint16_t grid, std::array<float, 3> around,
+								  std::vector<std::uint16_t> looks) const;
+	void start(std::uint16_t zone, std::uint16_t grid, std::array<float, 3> around);
+	rom::Result<render::Scene> scene(const sim::FieldState &state, float aspect);
+	// Adds the box over the scene, in screen space through the inverse of the scene's view.
+	rom::Result<void> drawBox(const MessageBox &box, render::Scene &scene);
+	rom::Result<void> drawQuad(render::Scene &scene, float x0, float y0, float width, float height,
+							   const render::Texture *texture);
+	// The worker's result, if it is done or `wait`; none if no work is under way.
+	rom::Result<std::optional<Prepared>> collect(bool wait);
+	// Uploads textures of `prepared` until the clock passes `until` (or all, with none); true when all are up.
+	rom::Result<bool> upload(Prepared &prepared, std::optional<std::chrono::steady_clock::time_point> until);
+	rom::Result<std::vector<Frame>> framesOf(const assets::Character &character);
+	// One frame for each group of a posed scene (assets::loadPosedModel), its textures made once.
+	rom::Result<std::vector<Frame>> framesOfGroups(const assets::ZoneScene &scene);
+	// Draws the break shown, loading its frames the first time a kind is shown.
+	rom::Result<void> drawBreak(const sim::FieldState &state);
+	rom::Result<void> drawSurf(const sim::FieldState &state);
+	// Draws the walkway props shown, loading their models with the zone's textures the first time.
+	rom::Result<void> drawWalkways(std::uint16_t zone);
+	// Adds a frame's triangles, each vertex placed by `place`, its batches to `batches`.
+	void addFrame(const Frame &frame, const std::function<render::Vertex(render::Vertex)> &place,
+				  std::vector<render::Batch> &batches);
+	// The reflection of a person on the tile at x, z: by the tile's own behaviour, else the tile south of it.
+	rom::Result<std::optional<Reflection>> reflectionAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
+	// Adds the reflection of a billboard `frame` whose feet are at `feet`, with the camera's `up`, to reflections_.
+	void drawReflection(const Frame &frame, std::array<float, 3> feet, Reflection kind, std::uint64_t frames,
+						const std::array<float, 3> &up);
+	// A board is a model even when it is one quad (looks 183 and 209).
+	rom::Result<Frame> frameOf(const assets::ZoneScene &scene, bool board = false);
+	// Draws an uploaded scene from now on, and lets go of textures nothing holds.
+	rom::Result<void> swap(Prepared prepared);
+	rom::Result<const formats::Events *> eventsOf(std::uint16_t zone);
+	// The looks of a zone's people that have no frames yet.
+	rom::Result<std::vector<std::uint16_t>> newLooks(std::uint16_t zone);
+	// Where the nearest warp leads whose far side is neither drawn nor made: the far zone, its grid and the arrival's
+	// place.
+	rom::Result<std::optional<std::tuple<std::uint16_t, std::uint16_t, std::array<float, 3>>>> warpAhead(const sim::FieldState &state);
+
+	render::Renderer &renderer_;
+	const rom::Image &image_;
+	const fs::Tree &tree_;
+	cache::Store *store_;
+	std::unique_ptr<sim::FieldSource> grids_;
+	std::unique_ptr<sim::FieldWorld> tiles_;  // for the behaviours under people, as reflections need
+	std::map<std::uint16_t, std::uint32_t> looks_;
+	std::map<std::string, std::uint32_t> models_;
+	std::map<std::uint16_t, assets::Board> boards_;
+	std::map<std::uint16_t, formats::Events> events_;  // by zone, read as needed
+	assets::FieldCamera camera_;
+	std::uint16_t playerLook_ = 0;
+	std::optional<std::uint16_t> savingLook_;  // the boy's look while the save script runs; none for the girl (O76)
+	std::optional<std::uint16_t> surfLook_;    // the player's seated look while surfing
+	std::optional<std::uint16_t> bikeLook_;    // the player's look on the bike
+	bool saving_ = false;
+	formats::Font font_;
+	std::array<MessageArt, kFrameStyles> arts_;  // by frame
+	std::optional<fs::Archive> banks_;  // pl_msg.narc
+	MessageBox boxDrawn_;  // what boxTexture_ shows
+	std::shared_ptr<const render::Texture> boxTexture_;
+	// Box textures replaced: let go once the picture after the one they were replaced in has ended.
+	std::vector<std::shared_ptr<const render::Texture>> boxLeaving_, boxGone_;
+
+	std::future<rom::Result<Prepared>> worker_;
+	std::optional<std::pair<std::uint16_t, std::array<float, 3>>> working_;  // grid and point being made
+	std::optional<Prepared> next_;  // the cells around the player, made, swapped in when uploaded
+	// Made and not drawn: far sides of warps near the player, and scenery drawn before, for a way back. The newest last.
+	std::vector<Prepared> ready_;
+	static constexpr std::size_t kReadyKept = 8;
+	// Textures nothing draws, kept until a picture has ended after the one they were let go in, or until there are
+	// more than this; then a swap waits for the device.
+	static constexpr std::size_t kUnusedKept = 256;
+	std::vector<std::shared_ptr<const render::Texture>> retiring_;  // let go when the last picture ended
+	// Uploading textures takes no more than this of a call, unless what is uploaded is needed now.
+	static constexpr std::chrono::microseconds kUploadBudget{2000};
+
+	// Every texture uploaded, by a hash of its texels: scenes share them. One held only here is let go at a swap.
+	std::map<std::uint64_t, std::shared_ptr<const render::Texture>> made_;
+	// The zone's part, then four vertices, six indices and a batch for each character.
+	std::vector<std::shared_ptr<const render::Texture>> drawn_;
+	std::vector<render::Vertex> vertices_;
+	std::vector<std::uint32_t> indices_;
+	std::vector<render::Batch> batches_;
+	std::vector<render::Batch> reflections_;  // last drawn first of all: at the start of batches_ till the next scene
+	std::size_t zoneVertices_ = 0, zoneIndices_ = 0, zoneBatches_ = 0;
+	std::optional<std::uint16_t> grid_;
+	std::array<float, 3> anchor_{};
+	std::size_t loads_ = 0, stalls_ = 0, calls_ = 0;
+	double longestStallMs_ = 0, longestCallMs_ = 0;
+	std::vector<std::string> notes_;
+	std::map<std::uint16_t, std::vector<Frame>> characters_;  // by look; empty for a look that cannot be drawn
+	std::vector<std::uint32_t> doorModels_;
+	std::vector<script::Door> shownDoors_;
+	std::optional<script::PropAnimation> shownProp_;
+	std::optional<sim::LiftRide> shownLift_;
+	std::optional<script::Walkways> shownWalkways_;
+	std::optional<sim::WalkwayRooms> walkwayRooms_;  // read when walkways are first shown
+	std::optional<std::uint16_t> walkwayZone_;  // the zone whose textures walkwayFrames_ wear
+	std::vector<std::pair<std::uint32_t, Frame>> walkwayFrames_;  // by model
+	// The drawn scene's doors with their poses, and each zone batch's door and indices.
+	std::vector<assets::ZoneDoor> sceneDoors_;
+	std::vector<std::array<std::vector<Frame>, assets::kDoorAnimations>> doorFrames_;
+	std::vector<std::optional<std::uint32_t>> batchDoor_;
+	std::vector<std::uint32_t> batchCount_;
+	std::optional<script::Break> shownBreak_;
+	std::map<std::uint8_t, std::vector<Frame>> breakFrames_;  // by kind
+	std::array<float, 3> breakCamera_{};  // the camera's offset breakFrames_ face
+	std::optional<std::vector<Frame>> surfRide_;  // loaded when first needed
+	// Where the ride is: on the faced water through the hop onto it, under the player while surfing, left behind
+	// through the hop to the bank.
+	std::optional<std::array<float, 3>> rideAt_;
+};
+
+}  // namespace pt::apps
