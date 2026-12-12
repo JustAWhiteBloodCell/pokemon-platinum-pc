@@ -52,7 +52,7 @@ interpolated with the wall clock at the display's rate, not stepped by DS frames
 
 - The drain is drawing only. The battle simulation sets HP at once; the battle view animates the bar. Game and Fast
   therefore give the same simulation state, as Accurate and Enhanced do. The wall clock is allowed here because it
-  is drawing, never simulation (CLAUDE.md, Determinism).
+  is drawing, never simulation (AGENTS.md, Determinism).
 - The battle view gates input, not the simulation: the next choice is taken once the bar and its message are done.
   The HP digits follow the bar.
 - At speed N (R1), Game's drain takes 1/N of the time, as every DS frame does; Fast stays a fixed time.

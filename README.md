@@ -70,7 +70,7 @@ python3 tools/check.py
 
 | | |
 |---|---|
-| [CLAUDE.md](CLAUDE.md) | Rules for code and reverse engineering |
+| [AGENTS.md](AGENTS.md) | Rules for code and reverse engineering |
 | [docs/architecture.md](docs/architecture.md) | Modules and tools |
 | [docs/design/pc.md](docs/design/pc.md) | What changes for the PC |
 | [docs/harness.md](docs/harness.md) | The emulator harness |

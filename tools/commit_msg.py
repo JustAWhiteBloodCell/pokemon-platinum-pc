@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks a commit message's form (CLAUDE.md, Commits). Run by .githooks/commit-msg.
+"""Checks a commit message's form (AGENTS.md, Commits). Run by .githooks/commit-msg.
 
 usage: commit_msg.py FILE
 """
@@ -33,7 +33,7 @@ def main():
 	with open(sys.argv[1], encoding="utf-8") as f:
 		found = problems(f.read())
 	for p in found:
-		print(f"commit message: {p} (CLAUDE.md, Commits)", file=sys.stderr)
+		print(f"commit message: {p} (AGENTS.md, Commits)", file=sys.stderr)
 	return 1 if found else 0
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The gate for every commit: repository rules, build, tests. See CLAUDE.md.
+"""The gate for every commit: repository rules, build, tests. See AGENTS.md.
 
 usage: check.py [--staged]   --staged (the commit hook): a commit of docs alone skips the build
 """
@@ -63,7 +63,7 @@ def tracked():
 	return [p for p in out.decode().split("\0") if p and (ROOT / p).is_file()]
 
 
-# CLAUDE.md rule 1's one exception: a few small pictures of our own engine's output, for the README.
+# AGENTS.md rule 1's one exception: a few small pictures of our own engine's output, for the README.
 SCREENSHOTS, MAX_SCREENSHOTS, MAX_SCREENSHOT_BYTES = "docs/screenshots/", 8, 64 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -82,7 +82,7 @@ def lint(paths):
 	problems = []
 	pictures = [p for p in paths if p.startswith(SCREENSHOTS)]
 	if len(pictures) > MAX_SCREENSHOTS:
-		problems.append(f"{SCREENSHOTS}: {len(pictures)} files, at most {MAX_SCREENSHOTS} (CLAUDE.md rule 1)")
+		problems.append(f"{SCREENSHOTS}: {len(pictures)} files, at most {MAX_SCREENSHOTS} (AGENTS.md rule 1)")
 	for p in paths:
 		path = ROOT / p
 		data = path.read_bytes()

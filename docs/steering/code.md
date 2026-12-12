@@ -1,7 +1,7 @@
 # Code
 
 For all C++. The language rules (C++23, warnings are errors, RAII, no exceptions across modules) are in
-[CLAUDE.md](../../CLAUDE.md).
+[AGENTS.md](../../AGENTS.md).
 
 `tools/check.py` counts three of these rules in each module of `src/`: `std::tuple` in headers, hex numbers on a line
 that does not name them, and one value compared with more than four ids. `tools/style_baseline.json` holds the counts

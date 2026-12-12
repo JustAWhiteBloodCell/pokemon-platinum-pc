@@ -1,6 +1,6 @@
 # Steering
 
-How we build things here. [CLAUDE.md](../../CLAUDE.md) holds the hard rules; these pages hold the conventions and the
+How we build things here. [AGENTS.md](../../AGENTS.md) holds the hard rules; these pages hold the conventions and the
 shape each kind of code takes. Read the page for the area you work in before you plan, and again before you land.
 
 | Page | Read it when you |
