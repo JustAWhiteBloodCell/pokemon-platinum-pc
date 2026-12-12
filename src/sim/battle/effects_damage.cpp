@@ -1,0 +1,356 @@
+// Move effects: the damaging moves' handlers (battle-moves.md).
+
+#include "sim/battle/effects_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <span>
+#include <utility>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+// A damaging move at its chosen foe, or at each standing battler it reaches in speed order, a battler down by then
+// skipped (battle-doubles.md, Double battles: spread moves; Discharge), then the pass at the move's end.
+Result<void> playDamage(Context &c) {
+	// Fake Out works only on the turn its user came in (battle-moves.md, Fake Out); a failure's draws are not
+	// measured.
+	if (c.move.effect == Effect::FakeOut && c.state.arrived[c.who] != c.state.turns) {
+		return fail("battle: Fake Out after its user's first turn is not measured");
+	}
+	if (c.move.target == Target::Chosen) {
+		if (auto r = hitOne(c, aimAt(c.state, c.who, c.choice.target)); !r) {
+			return r;
+		}
+	} else {
+		const auto e = c.move.effect;
+		const bool chance = e == Effect::ParalysisChance || e == Effect::PoisonChance || e == Effect::BurnChance ||
+		                    e == Effect::BurnAndThaw;
+		for (std::uint8_t target : c.speedOrder) {
+			if (chance && reaches(c.state, c.who, target, c.move) &&
+			    c.state.battlers[target].ability == Ability::Synchronize) {
+				return fail("battle: Synchronize on a target of a move that reaches more than one is not measured");
+			}
+		}
+		for (std::uint8_t target : c.speedOrder) {
+			if (reaches(c.state, c.who, target, c.move)) {
+				if (auto r = hitOne(c, target); !r) {
+					return r;
+				}
+			}
+		}
+	}
+	pass(c.state);
+	return {};
+}
+
+// Magnitude (battle-moves.md, Magnitude): one draw picks the power for every target, then the move plays as
+// Earthquake.
+Result<void> playMagnitude(Context &c) {
+	const std::uint32_t roll = c.state.rng.next() % kMagnitudeSpan;
+	const auto *band = std::ranges::find_if(kMagnitudeBands, [&](const auto &b) { return roll < b.first; });
+	Move rolled = c.move;
+	rolled.power = band->second;
+	Context rolledContext{.state = c.state, .who = c.who, .choice = c.choice, .move = rolled, .data = c.data,
+	                      .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	                      .previous = c.previous};
+	return playDamage(rolledContext);
+}
+
+// Rage (battle-moves.md, Rage): plain damage; a hit leaves the mark on the user, a miss clears it.
+Result<void> playRage(Context &c) {
+	if (auto r = playDamage(c); !r) {
+		return r;
+	}
+	std::uint32_t &condition = c.state.battlers[c.who].condition;
+	condition = c.turn.actions.back().hit ? condition | kRaging : condition & ~kRaging;
+	return {};
+}
+
+// Rollout and Ice Ball (battle-moves.md, Rollout): the first use locks the user for five; each doubles the
+// base power once for every use before it, and once more after Defense Curl. A miss ends the chain, and so
+// does the fifth use.
+Result<void> playRollout(Context &c) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	if ((self.condition & kRollLock) == 0) {
+		self.condition |= kRollLock;
+		s.rolls[c.who] = kRolloutUses;
+	}
+	const std::uint8_t left = --s.rolls[c.who];
+	Move rolled = c.move;
+	rolled.power = static_cast<std::uint16_t>(rolled.power << (kRolloutUses - 1 - left));
+	if ((self.condition & kCurled) != 0) {
+		rolled.power = static_cast<std::uint16_t>(rolled.power * kCurlFactor);
+	}
+	Context rolledContext{.state = s, .who = c.who, .choice = c.choice, .move = rolled, .data = c.data,
+	                      .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	                      .previous = c.previous};
+	if (auto done = playDamage(rolledContext); !done) {
+		return done;
+	}
+	if (left == 0 || !c.turn.actions.back().hit) {
+		self.condition &= ~kRollLock;
+		s.rolls[c.who] = 0;
+	}
+	return {};
+}
+
+// Self-Destruct and Explosion (battle-moves.md, Self-Destruct): the user's HP goes to 0 before the first
+// target, every other battler is struck as by Earthquake at half defence, and the user faints after.
+Result<void> playSelfdestruct(Context &c) {
+	BattleState &s = c.state;
+	for (std::uint8_t b = 0; b < s.count; ++b) {
+		if (standing(s, b) && s.battlers[b].ability == Ability::Damp) {
+			return fail("battle: Self-Destruct beside Damp is not measured");
+		}
+	}
+	s.battlers[c.who].hp = 0;
+	if (auto r = playDamage(c); !r) {
+		return r;
+	}
+	return knockedOut(s, c.who, c.data, c.turn);
+}
+
+// The strikes of a multi-hit move: Double Hit's two with no draw, else 2-5 from one or two draws (battle.md,
+// Multi-hit moves; Double Hit).
+std::uint32_t strikes(Context &c) {
+	if (c.move.effect == Effect::DoubleHit) {
+		return kDoubleHitStrikes;
+	}
+	const std::uint32_t first = c.state.rng.next() % kMultiHitSpan;
+	return first < kMultiHitFewest ? first + kMultiHitFewest : c.state.rng.next() % kMultiHitSpan + kMultiHitFewest;
+}
+
+// A multi-hit move (battle.md, Multi-hit moves): the count from one or two draws, then for each strike a critical
+// and random factor, the accuracy draw at the first, and a pass after each strike while the target stands.
+Result<void> playMultiHit(Context &c) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	const bool untouchedFoe = unhurt(c.move, foe, c.data.types);
+	if (untouchedFoe && s.count == kDoubleCount) {
+		return untouchable(c, target);
+	}
+	const std::uint32_t count = strikes(c);
+	for (std::uint32_t i = 0; i < count && foe.hp > 0; ++i) {
+		auto drawn = s.criticals ? criticalHit(s, c.who, target, c.move) : Result<bool>(false);
+		if (!drawn) {
+			return std::unexpected(drawn.error());
+		}
+		const bool critical = *drawn;
+		const std::uint8_t random = randomFactor(s);
+		if (i == 0) {
+			auto hit = aimHits(c, target, c.move);
+			if (!hit) {
+				return std::unexpected(hit.error());
+			}
+			a.hit = *hit;
+			// At a type it cannot touch the first strike's draws are made, and nothing more (battle.md, A type
+			// it cannot touch).
+			if (!a.hit || untouchedFoe) {
+				break;
+			}
+		}
+		auto d = damage(self, braced(c.state, target), c.move, c.data.types, critical, random, false,
+		                screenedAt(c.state, target, c.move), weatherAt(c.state));
+		if (!d) {
+			return std::unexpected(d.error());
+		}
+		const std::uint16_t dealt = taken(c, target, *d);
+		strike(c, target, dealt);
+		a.damage = static_cast<std::uint16_t>(a.damage + dealt);
+		a.critical = a.critical || critical;
+		a.strikes += 1;
+		if (foe.hp > 0) {
+			pass(s);
+		} else if (auto r = fainted(c, target); !r) {
+			return r;
+		}
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+// Beat Up's strikers in party order (battle-moves.md, Beat Up): the user at its own place, status or not, and
+// each other member standing with no status.
+std::vector<Striker> beatUpStrikers(const BattleState &s, std::uint8_t who) {
+	const Battler &self = s.battlers[who];
+	const bool mine = who % kSides == 0;
+	std::vector<Striker> out{{.place = mine ? s.playerMember : s.enemyMember, .species = self.species,
+	                          .level = self.level}};
+	const std::size_t count = mine ? s.playerReserves : s.kind == Kind::Trainer ? s.reserves : 0;
+	for (std::size_t i = 0; i < count; ++i) {
+		const Battler &b = mine ? s.playerBench[i] : s.reserve[i];
+		if (b.hp > 0 && b.status == 0) {
+			out.push_back({.place = mine ? s.playerBenchMember[i] : s.reserveMember[i], .species = b.species,
+			               .level = b.level});
+		}
+	}
+	std::ranges::sort(out, {}, &Striker::place);
+	return out;
+}
+
+// Beat Up (battle-moves.md, Beat Up): a strike for each striker, each with a critical and a random factor's
+// draw, the accuracy draw at the first. A strike's damage is the striker's base Attack and level against the
+// target's base Defence, doubled on a critical hit, then times the random factor, at least 1: no stages, type
+// chart, STAB, items or abilities. A pass after each strike while the target stands, and one at the end.
+Result<void> playBeatUp(Context &c) {
+	BattleState &s = c.state;
+	if (s.count == kDoubleCount) {
+		return fail("battle: Beat Up in a double battle is not measured");
+	}
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	if (foe.species >= c.data.species.size() || c.data.species[foe.species].baseStats[kBaseDefence] == 0) {
+		return fail("battle: Beat Up at a species with no base Defence");
+	}
+	const std::uint32_t defence = c.data.species[foe.species].baseStats[kBaseDefence];
+	Action a = actionOf(c, target);
+	const auto strikers = beatUpStrikers(s, c.who);
+	for (std::size_t i = 0; i < strikers.size() && foe.hp > 0; ++i) {
+		const Striker &by = strikers[i];
+		if (by.species >= c.data.species.size()) {
+			return fail("battle: a Beat Up striker of an unknown species");
+		}
+		auto drawn = s.criticals ? criticalHit(s, c.who, target, c.move) : Result<bool>(false);
+		if (!drawn) {
+			return std::unexpected(drawn.error());
+		}
+		const std::uint8_t random = randomFactor(s);
+		if (i == 0) {
+			auto hit = aimHits(c, target, c.move);
+			if (!hit) {
+				return std::unexpected(hit.error());
+			}
+			a.hit = *hit;
+			if (!a.hit) {
+				break;
+			}
+		}
+		const std::uint32_t attack = c.data.species[by.species].baseStats[kBaseAttack];
+		const std::uint32_t levelTerm = kLevelScale * by.level / kLevelShare + kLevelBase;
+		std::uint32_t amount = attack * kBeatUpPower * levelTerm / defence / kBeatUpShare + kBeatUpLeast;
+		amount *= *drawn ? static_cast<std::uint32_t>(kCriticalFactor) : 1u;
+		amount = std::max<std::uint32_t>(amount * random / kRandomTop, 1);
+		const std::uint16_t dealt = taken(c, target, amount);
+		strike(c, target, dealt);
+		a.damage = static_cast<std::uint16_t>(a.damage + dealt);
+		a.critical = a.critical || *drawn;
+		a.strikes += 1;
+		if (foe.hp > 0) {
+			pass(s);
+		} else if (auto r = fainted(c, target); !r) {
+			return r;
+		}
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+// Each fixed-damage effect's amount at `target` (battle.md, Fixed damage; battle-moves.md, Endeavor); 0: the
+// move fails.
+using FixedAmount = std::uint16_t (*)(const Context &, std::uint8_t target);
+constexpr std::array<std::pair<Effect, FixedAmount>, 4> kFixedAmounts{{
+	{Effect::SonicBoom, [](const Context &, std::uint8_t) { return kSonicBoomDamage; }},
+	{Effect::DragonRage, [](const Context &, std::uint8_t) { return kDragonRageDamage; }},
+	{Effect::LevelDamage, [](const Context &c, std::uint8_t) { return std::uint16_t{c.state.battlers[c.who].level}; }},
+	{Effect::Endeavor,
+	 [](const Context &c, std::uint8_t target) {
+		 const std::uint16_t own = c.state.battlers[c.who].hp, theirs = c.state.battlers[target].hp;
+		 return static_cast<std::uint16_t>(theirs > own ? theirs - own : 0);
+	 }},
+}};
+
+// A fixed amount as damage: the user's level, or Sonic Boom's or Dragon Rage's (battle.md, Fixed damage): one
+// accuracy draw, a pass after a hit.
+Result<void> playFixed(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	a.hit = *hit;
+	if (unhurt(c.move, foe, c.data.types)) {
+		if (s.count == 4) {
+			return untouchable(c, target);
+		}
+		c.turn.actions.push_back(a);  // no effect, and no pass after it, as a damaging move's (battle.md, Fixed damage)
+		pass(s);
+		return {};
+	}
+	const auto *amount = std::ranges::find_if(kFixedAmounts, [&](const auto &row) { return c.move.effect == row.first; });
+	const std::uint16_t fixed = amount->second(c, target);
+	a.hit = a.hit && fixed != 0;  // Endeavor fails at a target with no more HP than its user
+	if (a.hit) {
+		a.damage = taken(c, target, fixed);
+		if (a.damage == foe.hp && s.count == 4) {
+			return fail(std::format("battle: a faint from fixed damage in a double battle is not measured (battler {})",
+			                        target));
+		}
+		strike(c, target, a.damage);
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+// Sleep, Thunder Wave and confusion (battle.md, Sleep; Paralysis; Confusion): one accuracy draw, the status if it
+// takes, a pass when it took.
+Result<void> playStatus(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	a.hit = *hit;
+	if (a.hit && guarded(s, target)) {
+		// Safeguard stops it after the accuracy draw, with no other draw (battle-moves.md, Safeguard).
+	} else if (a.hit) {
+		if (c.move.effect == Effect::Confuse) {
+			if ((foe.condition & kConfusionTurns) == 0) {
+				if (auto r = confuseTarget(s.rng, foe); !r) {
+					return std::unexpected(r.error());
+				}
+				a.inflicted = a.confusedTarget = true;
+			}
+		} else {
+			auto landed = inflict(s.rng, foe, c.move, c.data.types);
+			if (!landed) {
+				return std::unexpected(landed.error());
+			}
+			a.inflicted = a.statusTarget = *landed;
+			if (*landed) {
+				if (auto r = synchronized(s.battlers[c.who], foe, c.move); !r) {
+					return std::unexpected(r.error());
+				}
+			}
+		}
+		if (a.inflicted) {
+			pass(s);
+		}
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+}  // namespace pt::sim::battle

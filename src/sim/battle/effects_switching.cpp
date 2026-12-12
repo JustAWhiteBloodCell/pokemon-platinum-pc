@@ -1,0 +1,227 @@
+// Move effects: the handlers of moves that switch battlers: Roar, Baton Pass, U-turn and Teleport (battle-
+// moves.md).
+
+#include "sim/battle/effects_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <span>
+#include <utility>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+// Roar's switch in a single battle, at either side (battle-moves.md, Roar and Whirlwind): with the user below
+// the target's level, a draw whose low byte times the two levels' sum, over 256, plus 1, must pass a quarter
+// of the target's level, or the move fails. Then draws pick a place in the target's party, % its size, again
+// until a reserve's; that reserve comes in, with its ability pass. A target that has not yet moved this turn,
+// and Stealth Rock on its side, are refused.
+constexpr std::uint32_t kLevelByte = 0xFF, kLevelShift = 8, kLevelQuarter = 4;
+
+// Roar's level test: a user at the target's level or above passes with no draw.
+bool levelPasses(BattleState &s, const Battler &user, const Battler &foe) {
+	if (user.level >= foe.level) {
+		return true;
+	}
+	const std::uint32_t roll = s.rng.next() & kLevelByte;
+	return (roll * (user.level + foe.level) >> kLevelShift) + 1 > foe.level / kLevelQuarter;
+}
+
+Result<void> roarOut(Context &c, Action &a, std::uint8_t target) {
+	BattleState &s = c.state;
+	const Battler &user = s.battlers[c.who], &foe = s.battlers[target];
+	if (std::ranges::none_of(c.turn.actions, [target](const Action &x) { return x.battler == target; })) {
+		return fail("battle: Roar before its target moved is not measured");
+	}
+	Bench bench = benchOf(s, target);
+	if (hazardous(s, target) || bench.party <= bench.count || bench.party > bench.member.size() + 1) {
+		return fail("battle: Roar's switch onto Stealth Rock or Toxic Spikes, or with no party size, is not "
+		            "measured");
+	}
+	if (!levelPasses(s, user, foe)) {
+		a.hit = false;
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	const auto reserved = std::span(bench.place).first(bench.count);
+	auto found = reserved.end();
+	while (found == reserved.end()) {
+		const auto place = static_cast<std::uint8_t>(s.rng.next() % bench.party);
+		found = std::ranges::find(reserved, place);
+	}
+	a.hit = true;
+	c.turn.actions.push_back(a);
+	swapIn(s, target, static_cast<std::size_t>(found - reserved.begin()));
+	pass(s);  // the newcomer's ability pass: a pass, a draw for each battler
+	(target % kSides == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
+	pass(s);
+	return {};
+}
+
+// Roar and Whirlwind (battle-moves.md, Roar and Whirlwind): after the accuracy draw, it fails at a target
+// with Suction Cups or Ingrain. A single wild battle ends after the level test. In a trainer battle it fails
+// unless the target's side has more members able to fight than battlers out (in a double both of its places
+// count, a fainted partner's too), and forces a switch (`roarOut`). A double battle's switch at the
+// trainer's side or with no party seated, a wild double battle and a multi battle's split parties are
+// refused.
+Result<void> playRoar(Context &c) {
+	BattleState &s = c.state;
+	if (s.multi || (s.kind == Kind::Wild && s.count == kDoubleCount)) {
+		return fail("battle: Roar in a multi battle or a wild double battle is not measured");
+	}
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	const Battler &foe = s.battlers[target];
+	if (foe.ability == Ability::Soundproof) {
+		return fail("battle: Roar at Soundproof is not measured");
+	}
+	Action a = actionOf(c, target);
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	const std::uint8_t partner = target ^ kSides;
+	const int places = s.count == kDoubleCount ? kSides : 1;
+	const int out = int(standing(s, target)) + (s.count == kDoubleCount ? int(standing(s, partner)) : 0);
+	const int reserves = target % kSides == 0 ? s.playerReserves : s.reserves;
+	const bool kept = foe.ability == Ability::SuctionCups || (foe.moveEffects & kRooted) != 0;
+	if (*hit && !kept && s.kind == Kind::Wild) {
+		// A wild battle ends after the level test, whichever side used it: nothing comes in
+		// (battle-moves.md, Roar and Whirlwind).
+		a.hit = levelPasses(s, s.battlers[c.who], foe);
+		c.turn.actions.push_back(a);
+		s.over = s.ran = a.hit;
+		if (!a.hit) {
+			pass(s);  // an end has no pass, as a run's
+		}
+		return {};
+	}
+	if (*hit && !kept && out + reserves > places) {
+		if (s.count == kDoubleCount && (target % kSides == 1 || s.playerParty == 0)) {
+			return fail("battle: Roar's switch in a double battle at the trainer, or with no party, is not "
+			            "measured");
+		}
+		return roarOut(c, a, target);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+// Which of the bench Baton Pass or U-turn brings in: the trainer's pick as after a faint (no draw), or the
+// member of the party place the player chose with the move.
+Result<std::size_t> passedTo(Context &c, const Bench &bench) {
+	BattleState &s = c.state;
+	const std::span<const Battler> members(bench.member.data(), bench.count);
+	if (c.who == 1) {
+		return bench.count == 1 ? Result<std::size_t>{0} :
+		                          nextMember(members, s.battlers[1], s.battlers[0], c.data);
+	}
+	const auto places = std::span(bench.place).first(bench.count);
+	const auto at = c.choice.passTo ? std::ranges::find(places, *c.choice.passTo) : places.end();
+	if (at == places.end() || members[static_cast<std::size_t>(at - places.begin())].hp == 0) {
+		return fail("battle: the player's Baton Pass or U-turn needs a member able to fight chosen");
+	}
+	return static_cast<std::size_t>(at - places.begin());
+}
+
+// Baton Pass (battle-moves.md, Baton Pass): no draw of its own. It fails with no member on the user's side
+// to come in. Otherwise the user goes back, the member its trainer picks (`passedTo`) comes in, and the
+// stages and the kept bits of the condition and move-effect words pass to it; then the newcomer's ability
+// pass. One in a double battle and one onto Stealth Rock are refused.
+Result<void> playBatonPass(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t side = c.who;
+	if (s.count == kDoubleCount || s.multi) {
+		return fail("battle: Baton Pass in a double battle is not measured");
+	}
+	Bench bench = benchOf(s, side);
+	Action a = actionOf(c, side);
+	a.hit = std::ranges::any_of(std::span(bench.member).first(bench.count),
+	                            [](const Battler &b) { return b.hp != 0; });
+	if (!a.hit) {
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	if (hazardous(s, side)) {
+		return fail("battle: Baton Pass onto Stealth Rock or Toxic Spikes is not measured");
+	}
+	auto picked = passedTo(c, bench);
+	if (!picked) {
+		return std::unexpected(picked.error());
+	}
+	const Battler leaving = s.battlers[side];
+	c.turn.actions.push_back(a);
+	swapIn(s, side, *picked);
+	Battler &in = s.battlers[side];
+	in.stages = leaving.stages;
+	in.condition = leaving.condition & kPassedCondition;
+	in.moveEffects = leaving.moveEffects & kPassedMoveEffects;
+	pass(s);  // the newcomer's ability pass
+	(side == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
+	pass(s);
+	return {};
+}
+
+// U-turn (battle-moves.md, U-turn): a hit with no chance draw; then, with the user and its target standing
+// and a member of the user's side able to fight, the user goes back and the member its trainer picks as
+// after a faint comes in, or the member the player chose with the move, with no pass of its own. One that
+// knocks its target out with a member to send, and one in a double battle, are refused.
+Result<void> playUTurn(Context &c) {
+	BattleState &s = c.state;
+	if (s.count == kDoubleCount || s.multi) {
+		return fail("battle: U-turn in a double battle is not measured");
+	}
+	Move strike = c.move;
+	strike.effect = raw(Effect::PlainDamage);
+	Context hit{.state = c.state, .who = c.who, .choice = c.choice, .move = strike, .data = c.data,
+	            .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	            .previous = c.previous};
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	if (auto r = hitOne(hit, target); !r) {
+		return r;
+	}
+	const Bench bench = benchOf(s, c.who);
+	const bool able = std::ranges::any_of(std::span(bench.member).first(bench.count),
+	                                      [](const Battler &b) { return b.hp != 0; });
+	if (!c.turn.actions.back().hit || s.battlers[c.who].hp == 0 || !able) {
+		pass(s);
+		return {};
+	}
+	if (s.battlers[target].hp == 0) {
+		return fail("battle: U-turn knocking its target out with a member to send is not measured");
+	}
+	if (hazardous(s, c.who)) {
+		return fail("battle: U-turn onto Stealth Rock or Toxic Spikes is not measured");
+	}
+	auto picked = passedTo(c, bench);
+	if (!picked) {
+		return std::unexpected(picked.error());
+	}
+	swapIn(s, c.who, *picked);
+	(c.who == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
+	pass(s);
+	return {};
+}
+
+// Teleport fails in a trainer's battle: no draw, the pass at the end (battle.md, Teleport).
+Result<void> playTeleport(Context &c) {
+	if (c.state.kind != Kind::Trainer) {
+		return fail("battle: Teleport outside a trainer battle is not measured");
+	}
+	Action a = actionOf(c, c.who);
+	a.hit = true;
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+}  // namespace pt::sim::battle

@@ -1,0 +1,406 @@
+// Move effects: the effect table: each effect's handler and target fields, and the move's play (battle-
+// moves.md).
+
+#include "sim/battle/effects_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <span>
+#include <utility>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = true, .allOthers = true, .aimed = true};
+const Family kChatterFamily{.handler = playChatter, .chosen = true, .aimed = true};
+const Family kUproarFamily{.handler = playUproar, .randomFoe = true, .aimed = true};
+const Family kRampageFamily{.handler = playRampage, .randomFoe = true, .aimed = true};
+const Family kMementoFamily{.handler = playMemento, .chosen = true, .aimed = true};
+const Family kMultiHitFamily{.handler = playMultiHit, .chosen = true, .aimed = true};
+const Family kBeatUpFamily{.handler = playBeatUp, .chosen = true, .aimed = true};
+const Family kFixedFamily{.handler = playFixed, .chosen = true, .aimed = true};
+const Family kStatusFamily{.handler = playStatus, .chosen = true, .aimed = true};
+const Family kStatFamily{.handler = playStat, .chosen = true, .bothFoes = true, .user = true, .aimed = true};
+const Family kBideFamily{.handler = playBide, .user = true};
+const Family kLockFamily{.handler = playLock, .chosen = true};
+const Family kChantFamily{.handler = playChant, .userSide = true};
+const Family kSafeguardFamily{.handler = playSafeguard, .userSide = true};
+const Family kTailwindFamily{.handler = playTailwind, .userSide = true};
+const Family kWeatherFamily{.handler = playWeather, .field = true};
+const Family kStealthRockFamily{.handler = playStealthRock, .foeSide = true};
+const Family kToxicSpikesFamily{.handler = playToxicSpikes, .foeSide = true};
+const Family kScreenFamily{.handler = playScreen, .userSide = true};
+const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
+const Family kRefreshFamily{.handler = playRefresh, .user = true};
+const Family kAcupressureFamily{.handler = playAcupressure, .userOrAlly = true};
+const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
+const Family kProtectFamily{.handler = playProtect, .user = true};
+const Family kRoostFamily{.handler = playRoost, .user = true};
+const Family kRestFamily{.handler = playRest, .user = true};
+const Family kBounceFamily{.handler = playBounce, .chosen = true, .aimed = true};
+const Family kSolarBeamFamily{.handler = playSolarBeam, .chosen = true, .aimed = true};
+const Family kLastResortFamily{.handler = playLastResort, .chosen = true, .aimed = true};
+const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true};
+const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
+const Family kCurseFamily{.handler = playCurse, .chosen = true};
+const Family kSplashFamily{.handler = playSplash, .user = true};
+const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
+const Family kLeechSeedFamily{.handler = playLeechSeed, .chosen = true, .aimed = true};
+const Family kWorrySeedFamily{.handler = playWorrySeed, .chosen = true, .aimed = true};
+const Family kRolePlayFamily{.handler = playRolePlay, .chosen = true, .aimed = true};
+const Family kHelpingHandFamily{.handler = playHelpingHand, .ally = true};
+const Family kEndureFamily{.handler = playProtect, .user = true};
+const Family kRolloutFamily{.handler = playRollout, .chosen = true, .aimed = true};
+const Family kSelfdestructFamily{.handler = playSelfdestruct, .allOthers = true, .aimed = true};
+const Family kMagnitudeFamily{.handler = playMagnitude, .allOthers = true, .aimed = true};
+const Family kEncoreFamily{.handler = playEncore, .chosen = true, .aimed = true};
+const Family kChargeFamily{.handler = playCharge, .user = true};
+const Family kSpiteFamily{.handler = playSpite, .chosen = true, .aimed = true};
+const Family kDisableFamily{.handler = playDisable, .chosen = true, .aimed = true};
+const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true, .aimed = true};
+const Family kSwaggerFamily{.handler = playSwagger, .chosen = true, .aimed = true};
+const Family kRechargeFamily{.handler = playRecharge, .chosen = true, .aimed = true};
+const Family kGravityFamily{.handler = playGravity, .field = true};
+const Family kMimicFamily{.handler = playMimic, .chosen = true};
+const Family kFocusFamily{.handler = playFocus, .user = true};
+const Family kTeleportFamily{.handler = playTeleport, .user = true};
+const Family kRoarFamily{.handler = playRoar, .chosen = true, .aimed = true};
+const Family kBatonFamily{.handler = playBatonPass, .user = true};
+const Family kForesightFamily{.handler = playForesight, .chosen = true};
+const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
+const Family kYawnFamily{.handler = playYawn, .chosen = true};
+const Family kPsychUpFamily{.handler = playPsychUp, .chosen = true};
+const Family kFlingFamily{.handler = playFling, .chosen = true};
+const Family kRecycleFamily{.handler = playRecycle, .user = true};
+const Family kHazeFamily{.handler = playHaze, .field = true};
+const Family kForeseeFamily{.handler = playFutureSight, .chosen = true};
+const Family kImprisonFamily{.handler = playImprison, .user = true};
+const Family kRiseFamily{.handler = playMagnetRise, .user = true};
+const Family kMudSportFamily{.handler = playMark, .field = true};
+const Family kFollowFamily{.handler = playFollowMe, .user = true};
+const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
+const Family kStockpileFamily{.handler = playStockpile, .user = true};
+const Family kSpitUpFamily{.handler = playSpitUp, .chosen = true, .aimed = true};
+const Family kSwallowFamily{.handler = playSwallow, .user = true};
+const Family kCopycatFamily{.handler = playCopycat, .varies = true};
+const Family kAssistFamily{.handler = playAssist, .varies = true};
+const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
+const Family kAquaRingFamily{.handler = playMark, .user = true};
+
+// The handlers by effect (docs/design/battle-engine.md, Move effects).
+const std::array<std::pair<Effect, const Family *>, 168> kFamilies{{
+	{Effect::PlainDamage, &kDamageFamily},
+	{Effect::PriorityDamage, &kDamageFamily},
+	{Effect::NeverMiss, &kDamageFamily},
+	{Effect::VitalThrow, &kDamageFamily},
+	{Effect::Drain, &kDamageFamily},
+	{Effect::Recoil, &kDamageFamily},
+	{Effect::RecoilThird, &kDamageFamily},
+	{Effect::LowerOwnDefences, &kDamageFamily},
+	{Effect::CrashOnMiss, &kDamageFamily},
+	{Effect::Pursuit, &kDamageFamily},
+	{Effect::ParalysisChance, &kDamageFamily},
+	{Effect::ConfusionChance, &kDamageFamily},
+	{Effect::PoisonChance, &kDamageFamily},
+	{Effect::BurnChance, &kDamageFamily},
+	{Effect::FreezeChance, &kDamageFamily},
+	{Effect::Flail, &kDamageFamily},
+	{Effect::BurnAndThaw, &kDamageFamily},
+	{Effect::FlinchChance, &kDamageFamily},
+	{Effect::FakeOut, &kDamageFamily},
+	{Effect::Stomp, &kDamageFamily},
+	{Effect::Twister, &kDamageFamily},
+	{Effect::Gust, &kDamageFamily},
+	{Effect::IceFang, &kDamageFamily},
+	{Effect::FireFang, &kDamageFamily},
+	{Effect::ThunderFang, &kDamageFamily},
+	{Effect::PoisonFang, &kDamageFamily},
+	{Effect::Trap, &kDamageFamily},
+	{Effect::Whirlpool, &kDamageFamily},  // battle-moves.md, Whirlpool
+	{Effect::WringOut, &kDamageFamily},  // battle-moves.md, Wring Out
+	{Effect::SolarBeam, &kSolarBeamFamily},  // battle-moves.md, SolarBeam
+	{Effect::LastResort, &kLastResortFamily},  // battle-moves.md, Last Resort
+	{Effect::SpAttackFall, &kDamageFamily},  // battle-moves.md, Leaf Storm
+	{Effect::LowerAttackChance, &kDamageFamily},
+	{Effect::LowerDefenceChance, &kDamageFamily},
+	{Effect::LowerSpeedChance, &kDamageFamily},
+	{Effect::LowerSpAttackChance, &kDamageFamily},
+	{Effect::LowerSpDefenceChance, &kDamageFamily},
+	{Effect::LowerAccuracyChance, &kDamageFamily},
+	{Effect::MultiHit, &kMultiHitFamily},
+	{Effect::BeatUp, &kBeatUpFamily},  // battle-moves.md, Beat Up
+	{Effect::DoubleHit, &kMultiHitFamily},
+	{Effect::LevelDamage, &kFixedFamily},
+	{Effect::SonicBoom, &kFixedFamily},
+	{Effect::DragonRage, &kFixedFamily},
+	{Effect::Endeavor, &kFixedFamily},
+	{Effect::PutToSleep, &kStatusFamily},
+	{Effect::Paralyse, &kStatusFamily},
+	{Effect::Confuse, &kStatusFamily},
+	{Effect::RaiseAttack, &kStatFamily},
+	{Effect::RaiseDefence, &kStatFamily},
+	{Effect::RaiseSpAttack, &kStatFamily},
+	{Effect::RaiseEvasion, &kStatFamily},
+	{Effect::LowerAttack, &kStatFamily},
+	{Effect::LowerDefence, &kStatFamily},
+	{Effect::Tickle, &kStatFamily},
+	{Effect::LowerSpeed, &kStatFamily},
+	{Effect::LowerAccuracy, &kStatFamily},
+	{Effect::LowerEvasion, &kStatFamily},
+	{Effect::SharplyRaiseAttack, &kStatFamily},
+	{Effect::SharplyRaiseDefence, &kStatFamily},
+	{Effect::SharplyRaiseSpeed, &kStatFamily},
+	{Effect::SharplyRaiseSpAttack, &kStatFamily},
+	{Effect::SharplyRaiseSpDefence, &kStatFamily},
+	{Effect::HarshlyLowerAttack, &kStatFamily},
+	{Effect::HarshlyLowerDefence, &kStatFamily},
+	{Effect::HarshlyLowerSpeed, &kStatFamily},
+	{Effect::HarshlyLowerSpDefence, &kStatFamily},
+	{Effect::DefenseCurl, &kStatFamily},
+	{Effect::CalmMind, &kStatFamily},
+	{Effect::DragonDance, &kStatFamily},  // battle-moves.md, Dragon Dance
+	{Effect::Captivate, &kStatFamily},
+	{Effect::Bide, &kBideFamily},
+	{Effect::LockOn, &kLockFamily},
+	{Effect::LuckyChant, &kChantFamily},
+	{Effect::Safeguard, &kSafeguardFamily},
+	{Effect::Tailwind, &kTailwindFamily},
+	{Effect::Sandstorm, &kWeatherFamily},
+	{Effect::SunnyDay, &kWeatherFamily},
+	{Effect::RainDance, &kWeatherFamily},
+	{Effect::Hail, &kWeatherFamily},
+	{Effect::StealthRock, &kStealthRockFamily},
+	{Effect::ToxicSpikes, &kToxicSpikesFamily},  // battle-moves.md, Toxic Spikes
+	{Effect::FocusEnergy, &kFocusFamily},
+	{Effect::Poison, &kStatusFamily},
+	{Effect::Toxic, &kStatusFamily},
+	{Effect::WillOWisp, &kStatusFamily},
+	{Effect::Foresight, &kForesightFamily},
+	{Effect::MeanLook, &kMeanLookFamily},
+	{Effect::Yawn, &kYawnFamily},
+	{Effect::PsychUp, &kPsychUpFamily},
+	{Effect::Fling, &kFlingFamily},
+	{Effect::Recycle, &kRecycleFamily},
+	{Effect::Haze, &kHazeFamily},
+	{Effect::FutureSight, &kForeseeFamily},
+	{Effect::GyroBall, &kDamageFamily},
+	{Effect::Imprison, &kImprisonFamily},
+	{Effect::MagnetRise, &kRiseFamily},
+	{Effect::MudSport, &kMudSportFamily},
+	{Effect::WaterSport, &kMudSportFamily},
+	{Effect::AquaRing, &kAquaRingFamily},
+	{Effect::Ingrain, &kAquaRingFamily},
+	{Effect::Minimize, &kStatFamily},
+	{Effect::WakeUpSlap, &kDamageFamily},
+	{Effect::Revenge, &kDamageFamily},
+	{Effect::Payback, &kDamageFamily},
+	{Effect::BrickBreak, &kDamageFamily},
+	{Effect::UTurn, &kUTurnFamily},
+	{Effect::Assurance, &kDamageFamily},
+	{Effect::Brine, &kDamageFamily},  // battle-moves.md, Brine
+	{Effect::BugBite, &kDamageFamily},  // battle-moves.md, Bug Bite and Pluck
+	{Effect::KnockOff, &kDamageFamily},  // battle-moves.md, Knock Off
+	{Effect::Chatter, &kChatterFamily},
+	{Effect::Uproar, &kUproarFamily},  // battle-moves.md, Uproar
+	{Effect::Rampage, &kRampageFamily},  // battle-moves.md, Petal Dance
+	{Effect::Memento, &kMementoFamily},  // battle-moves.md, Memento
+	{Effect::FuryCutter, &kDamageFamily},
+	{Effect::Reflect, &kScreenFamily},
+	{Effect::MorningSun, &kMorningSunFamily},
+	{Effect::Recover, &kMorningSunFamily},
+	{Effect::Roost, &kRoostFamily},
+	{Effect::Rest, &kRestFamily},  // battle-moves.md, Rest
+	{Effect::Bounce, &kBounceFamily},
+	{Effect::Dig, &kBounceFamily},  // battle-moves.md, Dig
+	{Effect::Refresh, &kRefreshFamily},
+	{Effect::Acupressure, &kAcupressureFamily},
+	{Effect::Feint, &kFeintFamily},
+	{Effect::Protect, &kProtectFamily},
+	{Effect::Taunt, &kTauntFamily},
+	{Effect::Curse, &kCurseFamily},
+	{Effect::Spite, &kSpiteFamily},
+	{Effect::Disable, &kDisableFamily},
+	{Effect::Splash, &kSplashFamily},
+	{Effect::Charge, &kChargeFamily},
+	{Effect::Magnitude, &kMagnitudeFamily},
+	{Effect::Rage, &kRageFamily},
+	{Effect::Rollout, &kRolloutFamily},
+	{Effect::Endure, &kEndureFamily},
+	{Effect::LeechSeed, &kLeechSeedFamily},
+	{Effect::WorrySeed, &kWorrySeedFamily},
+	{Effect::RolePlay, &kRolePlayFamily},  // battle-moves.md, Role Play
+	{Effect::HelpingHand, &kHelpingHandFamily},
+	{Effect::HiddenPower, &kDamageFamily},
+	{Effect::Encore, &kEncoreFamily},
+	{Effect::Selfdestruct, &kSelfdestructFamily},
+	{Effect::SuckerPunch, &kSuckerFamily},
+	{Effect::Swagger, &kSwaggerFamily},
+	{Effect::Recharge, &kRechargeFamily},
+	{Effect::Gravity, &kGravityFamily},
+	{Effect::Mimic, &kMimicFamily},
+	{Effect::LightScreen, &kScreenFamily},
+	{Effect::WeightPower, &kDamageFamily},
+	{Effect::FollowMe, &kFollowFamily},
+	{Effect::Metronome, &kMetronomeFamily},
+	{Effect::Assist, &kAssistFamily},
+	{Effect::MirrorMove, &kMirrorMoveFamily},
+	{Effect::Copycat, &kCopycatFamily},
+	{Effect::Stockpile, &kStockpileFamily},
+	{Effect::SpitUp, &kSpitUpFamily},
+	{Effect::Swallow, &kSwallowFamily},
+	{Effect::Return, &kDamageFamily},
+	{Effect::Frustration, &kDamageFamily},
+	{Effect::RaiseAllChance, &kDamageFamily},
+	{Effect::RaiseAttackChance, &kDamageFamily},
+	{Effect::RaiseDefenceChance, &kDamageFamily},
+	{Effect::HighCritical, &kDamageFamily},
+	{Effect::Earthquake, &kDamageFamily},
+	{Effect::Roar, &kRoarFamily},
+	{Effect::BatonPass, &kBatonFamily},
+}};
+
+const Family *familyOf(const Move &m) {
+	if (m.effect == Effect::Teleport) {
+		return &kTeleportFamily;
+	}
+	for (const auto &[e, f] : kFamilies) {
+		if (e == m.effect) {
+			return f;
+		}
+	}
+	return nullptr;
+}
+
+// The move's family plays it. A move a protection stops, of a family whose handler does not test it, is refused
+// while another battler is protected (battle-moves.md, Protect and Detect).
+Result<void> play(Context &c, const Move &m) {
+	const Family *family = familyOf(m);
+	bool guarded = false;
+	for (std::uint8_t b = 0; b < c.state.count; ++b) {
+		guarded = guarded || (b != c.who && c.turn.shielded[b]);
+	}
+	if (!family->aimed && (m.flags & kProtectable) != 0 && guarded) {
+		return fail(std::format("battle: move of effect {} beside a protected battler is not measured", m.effect));
+	}
+	// Only a plain hit's miss at a battler in the air or underground is measured (battle-moves.md, Bounce; Dig).
+	constexpr std::array kAtFoes{Target::Chosen, Target::Varies, Target::RandomFoe, Target::BothFoes,
+	                             Target::AllOthers};
+	bool foeAloft = false;
+	for (std::uint8_t b = 0; b < c.state.count; ++b) {
+		foeAloft = foeAloft || (b != c.who && hiddenAway(c.state.battlers[b], c.data));
+	}
+	if (foeAloft && family != &kDamageFamily && family != &kBounceFamily &&
+	    std::ranges::contains(kAtFoes, static_cast<Target>(m.target))) {
+		return fail(std::format("battle: move of effect {} at a battler in the air or underground is not measured",
+		                        m.effect));
+	}
+	return family->handler(c);
+}
+
+// Whether the family plays the move at its target field: a damaging one needs power and a kind that deals damage,
+// a multi-hit one a kind that deals damage, a stat move on the user aims at the user and one on a foe at foes.
+bool fits(const Family &f, const Move &m) {
+	// The family's flag for each target field.
+	constexpr std::array<std::pair<Target, bool Family::*>, 11> kAims{{{Target::Chosen, &Family::chosen},
+	                                                                  {Target::Varies, &Family::varies},
+	                                                                  {Target::RandomFoe, &Family::randomFoe},
+	                                                                  {Target::BothFoes, &Family::bothFoes},
+	                                                                  {Target::AllOthers, &Family::allOthers},
+	                                                                  {Target::User, &Family::user},
+	                                                                  {Target::UserSide, &Family::userSide},
+	                                                                  {Target::Field, &Family::field},
+	                                                                  {Target::FoeSide, &Family::foeSide},
+	                                                                  {Target::Ally, &Family::ally},
+	                                                                  {Target::UserOrAlly,
+	                                                                   &Family::userOrAlly}}};
+	const auto aim = std::ranges::find_if(kAims, [&](const auto &a) { return m.target == a.first; });
+	if (aim == kAims.end() || !(f.*(aim->second))) {
+		return false;
+	}
+	if (&f == &kDamageFamily) {
+		return damaging(m);
+	}
+	if (&f == &kMultiHitFamily) {
+		return m.kind != MoveKind::Status;
+	}
+	if (&f == &kStatFamily) {
+		return statChange(m)->self == (m.target == Target::User);
+	}
+	return true;
+}
+
+// The before-move hooks, in the game's order (battle.md, Freeze; Flinching; Sleep; Confusion; Paralysis): false when
+// the battler does not move. A battler that does not move uses no PP.
+Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, const Data &data, Turn &turn) {
+	const Move &m = data.moves[id];
+	Battler &self = s.battlers[who];
+	const bool confused = (self.condition & kConfusionTurns) != 0, biding = (self.condition & kBideTurns) != 0;
+	if (confused && self.status != 0) {
+		return fail(std::format("battle: battler {} both confused and with a status is not measured", who));
+	}
+	if (biding && (confused || (self.status & (kSleepTurns | kFreezeBit)) != 0)) {
+		return fail(std::format("battle: Bide's turns of battler {} confused, asleep or frozen are not measured", who));
+	}
+	// The recharge comes after the sleep and freeze checks and before the others, and spends the action with no draw;
+	// asleep or frozen the mark would wait for the turn's end (battle-moves.md, Recharge).
+	if ((self.condition & kRecharging) != 0) {
+		if ((self.status & (kSleepTurns | kFreezeBit)) != 0) {
+			return fail(std::format("battle: battler {} recharging while asleep or frozen is not measured", who));
+		}
+		self.condition &= ~kRecharging;
+		turn.recharged[who] = true;
+		return false;
+	}
+	if (staysFrozen(s.rng, self, m)) {  // before a flinch (battle.md, Freeze)
+		turn.frozen[who] = true;
+		return false;
+	}
+	if (turn.flinched[who]) {
+		// Burn, poison and paralysis play no part before the flinch (battle.md, Flinching).
+		if ((self.status & kSleepTurns) != 0 || confused) {
+			return fail(std::format("battle: a flinch of battler {} asleep or confused is not measured",
+			                        who));
+		}
+		self.condition &= ~(kBideLock | kBideTurns);  // a flinch ends Bide (battle-moves.md, Bide)
+		return false;
+	}
+	if (sleeps(self)) {
+		turn.slept[who] = true;
+		return false;
+	}
+	// Disable's bar, then Taunt's: after a flinch and sleep, before confusion (battle.md: Disable; Taunt).
+	if (s.disabled[who] != 0 && s.disabled[who] == id) {
+		turn.barred[who] = true;
+		return false;
+	}
+	if (s.taunted[who] != 0 && m.power == 0) {
+		turn.barred[who] = true;
+		return false;
+	}
+	auto hurt = hurtsItself(s.rng, self, data.types);
+	if (!hurt) {
+		return std::unexpected(hurt.error());
+	}
+	turn.hurtItself[who] = *hurt;
+	if (*hurt && self.hp == 0) {
+		if (auto r = knockedOut(s, who, data, turn); !r) {
+			return std::unexpected(r.error());
+		}
+		return false;
+	}
+	if (*hurt || cannotMove(s.rng, self)) {
+		turn.fullyParalysed[who] = !*hurt;
+		self.condition &= ~(kBideLock | kBideTurns);  // full paralysis ends Bide (battle-moves.md, Bide)
+		return false;
+	}
+	return true;
+}
+
+}  // namespace pt::sim::battle

@@ -83,7 +83,7 @@ namespace {
 // The abilities the engine does not play (battle.md, Abilities): each has an effect the engine neither plays
 // nor refuses where it acts, so a battler with one refuses the battle. Those after act only in a double
 // battle (beside a partner), with a held item, or with a status, and are refused only then; Aftermath is
-// refused as its battler faints (effects.cpp).
+// refused as its battler faints (effects_hit.cpp).
 constexpr std::array kUnplayedAbilities{
 	Ability::Drizzle, Ability::SpeedBoost, Ability::Static, Ability::WaterAbsorb, Ability::CompoundEyes,
 	Ability::ColorChange, Ability::RoughSkin, Ability::WonderGuard, Ability::EffectSpore,

@@ -1,0 +1,354 @@
+// Move effects: status and chance helpers: paralysis, freeze, sleep, confusion, flinch, stat chances, burn
+// and poison, Synchronize, a status move landing (battle.md).
+
+#include "sim/battle/effects_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <span>
+#include <utility>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+Result<bool> keptByAbility(const Battler &target, Stage stage) {
+	if (target.ability == Ability::ClearBody || target.ability == Ability::WhiteSmoke || (target.ability == Ability::HyperCutter && stage == Attack)) {
+		return fail(std::format("battle: lowering a stage of a battler with ability {} is not measured", target.ability));
+	}
+	return target.ability == Ability::KeenEye && stage == Accuracy;
+}
+
+bool cannotMove(Lcg &rng, const Battler &b) {
+	return (b.status & kParalysed) != 0 && rng.next() % kFullParalysisOdds == 0;
+}
+
+Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const Move &move) {
+	if (user.ability == Ability::SereneGrace) {
+		return fail("battle: a paralysis chance with Serene Grace is not measured");
+	}
+	// Drawn before the target's HP and status are checked (battle.md, Paralysis).
+	if (rng.next() % kPercent >= move.effectChance || target.status != 0 || target.hp == 0) {
+		return false;
+	}
+	if (target.ability == Ability::Limber || target.ability == Ability::ShieldDust) {
+		return fail(std::format("battle: paralysis of a battler with ability {} is not measured", target.ability));
+	}
+	target.status |= kParalysed;
+	if (target.ability == Ability::Synchronize && user.status == 0) {  // passed back to the user (battle.md, Paralysis)
+		if (user.ability == Ability::Limber) {
+			return fail("battle: Synchronize's paralysis on a battler with Limber is not measured");
+		}
+		user.status |= kParalysed;
+	}
+	return true;
+}
+
+bool staysFrozen(Lcg &rng, Battler &b, const Move &m) {
+	if ((b.status & kFreezeBit) == 0) {
+		return false;
+	}
+	if (rng.next() % kThawOdds != 0 && m.effect != Effect::BurnAndThaw && m.effect != Effect::FlareBlitz) {
+		return true;
+	}
+	b.status &= ~kFreezeBit;
+	return false;
+}
+
+Result<bool> chanceToFreeze(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
+	if (user.ability == Ability::SereneGrace) {
+		return fail("battle: a freeze chance with Serene Grace is not measured");
+	}
+	// Drawn before the target's HP is checked (battle.md, Freeze).
+	if (rng.next() % kPercent >= move.effectChance || target.hp == 0) {
+		return false;
+	}
+	if (target.ability == Ability::MagmaArmor || target.ability == Ability::ShieldDust || target.types[0] == Type::Ice ||
+	    target.types[1] == Type::Ice || target.status != 0) {
+		return false;
+	}
+	target.status |= kFreezeBit;
+	return true;
+}
+
+bool sleeps(Battler &b) {
+	if ((b.status & kSleepTurns) == 0) {
+		return false;
+	}
+	b.status -= 1;
+	return (b.status & kSleepTurns) != 0;
+}
+
+std::uint16_t drained(const Battler &user, std::uint16_t dealt) {
+	const std::uint16_t half = std::max<std::uint16_t>(1, dealt / kDrainShare);
+	return std::min<std::uint16_t>(half, user.maxHp - user.hp);
+}
+
+Result<bool> hurtsItself(Lcg &rng, Battler &b, const formats::move::TypeTable &types) {
+	if ((b.condition & kConfusionTurns) == 0) {
+		return false;
+	}
+	b.condition -= 1;
+	if ((b.condition & kConfusionTurns) == 0) {
+		return false;  // snapped out, without a draw
+	}
+	if (rng.next() % kConfusionCoin != 0) {
+		return false;
+	}
+	// A typeless physical hit of power 40 on itself, with a random factor and no critical draw (battle.md, Confusion).
+	const Move self{.kind = raw(MoveKind::Physical), .power = kConfusionPower, .type = raw(Type::Typeless)};
+	const auto random = static_cast<std::uint8_t>(kRandomTop - rng.next() % kRandomSpan);
+	auto d = damage(b, b, self, types, false, random);
+	if (!d) {
+		return std::unexpected(d.error());
+	}
+	b.hp = static_cast<std::uint16_t>(b.hp - std::min<std::uint32_t>(*d, b.hp));  // it may knock itself out
+	return true;
+}
+
+Result<void> confuseTarget(Lcg &rng, Battler &target) {
+	if (target.ability == Ability::OwnTempo) {
+		return fail("battle: confusing a battler with Own Tempo is not measured");
+	}
+	target.condition |= rng.next() % kLengthSpan + kConfusionShortest;
+	return {};
+}
+
+Result<bool> chanceToFlinch(Lcg &rng, const Battler &user, const Battler &target, const Move &move) {
+	if (user.ability == Ability::SereneGrace || target.ability == Ability::ShieldDust || target.ability == Ability::InnerFocus) {
+		return fail(std::format("battle: a flinch chance with ability {} or {} is not measured", user.ability,
+		                        target.ability));
+	}
+	// The draw of a paralysis chance (battle.md, Flinching).
+	return rng.next() % kPercent < move.effectChance && target.hp > 0;
+}
+
+Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
+	if (user.ability == Ability::SereneGrace || target.ability == Ability::ShieldDust) {
+		return fail(std::format("battle: a stat-drop chance with ability {} or {} is not measured", user.ability,
+		                        target.ability));
+	}
+	constexpr std::array<Stage, 6> stages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy};
+	const Stage stage = stages[static_cast<std::size_t>(move.effect - raw(Effect::LowerAttackChance))];
+	// The draw of a paralysis chance, before the target's HP is checked (battle-moves.md, Stat drops by
+	// chance).
+	if (rng.next() % kPercent >= move.effectChance || target.hp == 0) {
+		return false;
+	}
+	auto kept = keptByAbility(target, stage);
+	if (!kept) {
+		return std::unexpected(kept.error());
+	}
+	if (*kept || target.stages[stage] == kMinStage) {
+		return false;
+	}
+	--target.stages[stage];
+	return true;
+}
+
+constexpr std::array<RaiseChance, 4> kRaiseChances{{
+	{Effect::RaiseAllChance, {Attack, Defence, Speed, SpAttack, SpDefence}, 5},
+	{Effect::RaiseAttackChance, {Attack}, 1},
+	{Effect::RaiseDefenceChance, {Defence}, 1},
+	{Effect::SpAttackFall, {SpAttack}, 1, kLeafStormFall},
+}};
+
+const RaiseChance *raiseChanceOf(const Move &move) {
+	const auto *row = std::ranges::find(kRaiseChances, static_cast<Effect>(move.effect), &RaiseChance::effect);
+	return row != kRaiseChances.end() ? row : nullptr;
+}
+
+// A raise chance: the paralysis chance's draw, then each of its stages one up, one at the top left as it is.
+Result<bool> chanceToRaise(Lcg &rng, Battler &user, const Battler &target, const Move &move, const RaiseChance &raise) {
+	if (user.ability == Ability::SereneGrace) {
+		return fail("battle: a chance to raise the user's stages with Serene Grace is not measured");
+	}
+	if (rng.next() % kPercent >= move.effectChance || target.hp == 0) {
+		return false;
+	}
+	for (Stage stage : std::span(raise.stages).first(raise.count)) {
+		const int moved = std::clamp<int>(user.stages[stage] + raise.amount, kMinStage, kMaxStage);
+		user.stages[stage] = static_cast<std::uint8_t>(moved);
+	}
+	return true;
+}
+
+Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target, const Move &move) {
+	if (user.ability == Ability::SereneGrace) {
+		return fail("battle: a burn or poison chance with Serene Grace is not measured");
+	}
+	const bool badly = move.effect == Effect::PoisonFang;
+	const bool burn = move.effect != Effect::PoisonChance && !badly;
+	if (badly && target.ability == Ability::Synchronize) {
+		return fail("battle: Synchronize on a target of Poison Fang is not measured");
+	}
+	// The draw of a paralysis chance, before the target's HP is checked (battle.md, Burn and poison).
+	if (rng.next() % kPercent >= move.effectChance || target.hp == 0) {
+		return false;
+	}
+	const Ability keeps = burn ? Ability::WaterVeil : Ability::Immunity;
+	if (target.ability == keeps || target.ability == Ability::LeafGuard || target.ability == Ability::ShieldDust) {
+		return fail(std::format("battle: a burn or poison chance on a battler with ability {} is not measured",
+		                        target.ability));
+	}
+	const auto kept = [&](const Battler &b) {
+		const auto is = [&](Type type) { return b.types[0] == type || b.types[1] == type; };
+		return burn ? is(Type::Fire) : is(Type::Poison) || is(Type::Steel);
+	};
+	if (target.status != 0 || kept(target)) {
+		return false;
+	}
+	// Poison Fang's is a bad poison (battle-moves.md, Poison Fang).
+	const std::uint32_t bit = burn ? kBurned : badly ? kBadlyPoisoned : kPoisoned;
+	target.status |= bit;
+	if (target.ability == Ability::Synchronize && user.status == 0) {  // passed back to the user, as paralysis (battle.md)
+		if (kept(user) || user.ability == keeps || user.ability == Ability::LeafGuard) {
+			return fail("battle: Synchronize's burn or poison on a battler it cannot reach is not measured");
+		}
+		user.status |= bit;
+	}
+	return true;
+}
+
+Result<std::uint16_t> squeeze(Battler &b) {
+	if ((b.condition & kTrapTurns) == 0 || b.hp == 0) {
+		return std::uint16_t{0};
+	}
+	if (b.ability == Ability::MagicGuard) {
+		return fail("battle: a hold on a battler with Magic Guard is not measured");
+	}
+	b.condition -= kTrapTurn;
+	if ((b.condition & kTrapTurns) == 0) {
+		return std::uint16_t{0};  // let go, with no loss
+	}
+	return static_cast<std::uint16_t>(std::max(1, b.maxHp / kTrapShare));
+}
+
+void hold(Lcg &rng, Battler &target) {
+	if (target.hp == 0 || (target.condition & kTrapTurns) != 0) {
+		return;
+	}
+	const std::uint32_t turns = rng.next() % kLengthSpan + kHoldShortest;  // the confusion and sleep length's draw
+	target.condition |= turns << kTrapShift;
+}
+
+std::uint16_t residual(Battler &b) {
+	if (b.hp == 0 || (b.status & (kPoisoned | kBurned | kBadlyPoisoned)) == 0) {
+		return 0;
+	}
+	if ((b.status & kBadlyPoisoned) == 0) {
+		return static_cast<std::uint16_t>(std::max(1, b.maxHp / kResidualShare));  // battle.md, Burn and poison
+	}
+	const int share = std::max(1, b.maxHp / kToxicShare);
+	// The counter rises before the loss (battle-moves.md, Toxic).
+	const std::uint32_t counter = std::min((b.status & kToxicCounter) >> kToxicShift, kToxicMost - 1) + 1;
+	b.status = (b.status & ~kToxicCounter) | counter << kToxicShift;
+	return static_cast<std::uint16_t>(share * static_cast<int>(counter));
+}
+
+Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
+	if (user.ability == Ability::SereneGrace || target.ability == Ability::ShieldDust) {
+		return fail(std::format("battle: a confusion chance with ability {} or {} is not measured", user.ability,
+		                        target.ability));
+	}
+	// The draw of a paralysis chance (battle.md, Confusion).
+	if (rng.next() % kPercent >= move.effectChance || (target.condition & kConfusionTurns) != 0 || target.hp == 0) {
+		return false;
+	}
+	auto r = confuseTarget(rng, target);
+	if (!r) {
+		return std::unexpected(r.error());
+	}
+	return true;
+}
+
+// Synchronize passes a poison move's status back to its user as plain poison, Toxic's too (battle-moves.md,
+// Toxic).
+
+// What Synchronize passes back for a status move, and the types and abilities that keep it off (battle.md, Burn and
+// poison; Toxic; Will-O-Wisp).
+struct Passed {
+	Effect effect;
+	std::uint32_t status;
+	std::array<Type, 2> types;
+	std::array<Ability, 2> abilities;
+};
+constexpr std::array<Passed, 3> kPassedBack{{
+	{Effect::Poison, kPoisoned, {Type::Poison, Type::Steel}, {Ability::Immunity, Ability::LeafGuard}},
+	{Effect::Toxic, kPoisoned, {Type::Poison, Type::Steel}, {Ability::Immunity, Ability::LeafGuard}},
+	{Effect::WillOWisp, kBurned, {Type::Fire, Type::Fire}, {Ability::WaterVeil, Ability::LeafGuard}},
+}};
+
+
+Result<void> synchronized(Battler &user, const Battler &target, const Move &move) {
+	const auto *p = std::ranges::find_if(kPassedBack, [&](const Passed &x) { return move.effect == x.effect; });
+	if (p == kPassedBack.end() || target.ability != Ability::Synchronize || user.status != 0) {
+		return {};
+	}
+	const bool kept = std::ranges::any_of(user.types, [&](std::uint8_t t) {
+		return std::ranges::find(p->types, static_cast<Type>(t)) != p->types.end();
+	});
+	if (kept || std::ranges::find(p->abilities, static_cast<Ability>(user.ability)) != p->abilities.end()) {
+		return fail("battle: Synchronize's status on a battler it cannot reach is not measured");
+	}
+	user.status |= p->status;
+	return {};
+}
+
+
+// The status each status move but sleep gives (battle.md, Paralysis; Burn and poison; battle-moves.md, Toxic;
+// Will-O-Wisp).
+constexpr std::array<std::pair<Effect, std::uint32_t>, 4> kInflicted{{{Effect::Paralyse, kParalysed},
+                                                                     {Effect::Poison, kPoisoned},
+                                                                     {Effect::Toxic, kBadlyPoisoned},
+                                                                     {Effect::WillOWisp, kBurned}}};
+
+
+Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats::move::TypeTable &types) {
+	if (move.effect == Effect::PutToSleep && (target.ability == Ability::Insomnia || target.ability == Ability::VitalSpirit)) {
+		return fail(std::format("battle: sleep on a battler with ability {} is not measured", target.ability));
+	}
+	if (move.effect == Effect::Paralyse) {
+		if (target.ability == Ability::Limber || target.ability == Ability::Synchronize || target.ability == Ability::VoltAbsorb ||
+		    target.ability == Ability::MotorDrive) {
+			return fail(std::format("battle: Thunder Wave on a battler with ability {} is not measured", target.ability));
+		}
+		if (untouched(move, target, types)) {
+			return fail("battle: Thunder Wave on a battler its type cannot touch is not measured");
+		}
+	}
+	const bool poison = move.effect == Effect::Poison || move.effect == Effect::Toxic;
+	if (poison &&
+	    (target.ability == Ability::Immunity || std::ranges::any_of(target.types, [](std::uint8_t t) {
+		     return t == raw(Type::Poison) || t == raw(Type::Steel);
+	     }))) {
+		return fail("battle: a poison move at a Poison or Steel type or at Immunity is not measured");
+	}
+	if (move.effect == Effect::WillOWisp &&
+	    (target.ability == Ability::WaterVeil || target.ability == Ability::FlashFire ||
+	     std::ranges::any_of(target.types, [](std::uint8_t t) { return t == raw(Type::Fire); }))) {
+		return fail("battle: Will-O-Wisp at a Fire type, Water Veil or Flash Fire is not measured");
+	}
+	if (target.status != 0) {
+		return false;
+	}
+	if (move.effect == Effect::PutToSleep) {
+		target.status = rng.next() % kLengthSpan + kSleepShortest;  // as confusion's length
+	} else {
+		const auto *row =
+			std::ranges::find(kInflicted, static_cast<Effect>(move.effect), &std::pair<Effect, std::uint32_t>::first);
+		if (row == kInflicted.end()) {
+			return fail(std::format("battle: status move of effect {} has no status", move.effect));
+		}
+		target.status = row->second;
+	}
+	return true;
+}
+
+}  // namespace pt::sim::battle

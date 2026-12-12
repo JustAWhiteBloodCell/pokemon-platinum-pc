@@ -1,0 +1,294 @@
+// Move effects: the field: weather, hazards, screens, speeds, Imprison, and a battler coming in or going
+// (battle.md; battle-moves.md).
+
+#include "sim/battle/effects_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <span>
+#include <utility>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+bool standing(const BattleState &state, std::uint8_t battler) {
+	return battler < state.count && state.battlers[battler].hp > 0;
+}
+
+Weather weatherAt(const BattleState &state) {
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		const Battler &x = state.battlers[b];
+		if (standing(state, b) && (x.ability == Ability::CloudNine || x.ability == Ability::AirLock)) {
+			return Weather::None;
+		}
+	}
+	return state.weather;
+}
+
+bool weatherAbility(Weather weather, std::uint8_t ability) {
+	constexpr std::array<std::pair<Weather, Ability>, 11> kWeatherAbilities{{
+		{Weather::Sun, Ability::LeafGuard},
+		{Weather::Sun, Ability::DrySkin},
+		{Weather::Sun, Ability::SolarPower},
+		{Weather::Sun, Ability::FlowerGift},
+		{Weather::Sun, Ability::Chlorophyll},
+		{Weather::Rain, Ability::SwiftSwim},
+		{Weather::Rain, Ability::RainDish},
+		{Weather::Rain, Ability::DrySkin},
+		{Weather::Rain, Ability::Hydration},
+		{Weather::Hail, Ability::IceBody},
+		{Weather::Hail, Ability::SnowCloak},
+	}};
+	return std::ranges::any_of(kWeatherAbilities,
+	                           [&](const auto &p) { return p.first == weather && ability == p.second; });
+}
+
+Weather weatherSetBy(std::uint16_t effect) {
+	constexpr std::array<std::pair<Effect, Weather>, 4> kWeatherMoves{{{Effect::Sandstorm, Weather::Sand},
+	                                                                   {Effect::SunnyDay, Weather::Sun},
+	                                                                   {Effect::RainDance, Weather::Rain},
+	                                                                   {Effect::Hail, Weather::Hail}}};
+	const auto *found = std::ranges::find(kWeatherMoves, static_cast<Effect>(effect),
+	                                      &std::pair<Effect, Weather>::first);
+	return found == kWeatherMoves.end() ? Weather::None : found->second;
+}
+
+Battler braced(const BattleState &state, std::uint8_t target) {
+	Battler b = state.battlers[target];
+	const bool rock = b.types[0] == raw(Type::Rock) || b.types[1] == raw(Type::Rock);
+	if (weatherAt(state) == Weather::Sand && rock) {
+		b.spDefence = static_cast<std::uint16_t>(b.spDefence * kSandDefenceTenths / kTenths);
+	}
+	return b;
+}
+
+bool veiled(const BattleState &state, std::uint8_t user, std::uint8_t target) {
+	return weatherAt(state) == Weather::Sand && state.battlers[target].ability == Ability::SandVeil &&
+	       state.battlers[user].ability != Ability::MoldBreaker;
+}
+
+Result<std::uint16_t> rocksIn(const BattleState &state, std::uint8_t battler, const Data &data) {
+	const Battler &x = state.battlers[battler];
+	if (!state.rocks[battler % kSides] || x.hp == 0 || x.ability == Ability::MagicGuard) {
+		return 0;
+	}
+	const std::uint32_t factor = typeScore(raw(Type::Rock), x.types, data.types, kNeutralScore);
+	if (factor == 0) {
+		return 0;
+	}
+	const auto *share =
+		std::ranges::find_if(kRockShares, [&](const auto &row) { return row.first == factor; });
+	if (share == kRockShares.end()) {
+		return fail(std::format("battle: Stealth Rock at a chart score of {}", factor));
+	}
+	const auto loss = static_cast<std::uint16_t>(std::max(x.maxHp / share->second, 1));
+	if (loss >= x.hp) {
+		return fail(std::format("battle: battler {} fainting to Stealth Rock is not measured", battler));
+	}
+	return loss;
+}
+
+bool hazardous(const BattleState &state, std::uint8_t battler) {
+	return state.rocks[battler % kSides] || state.toxicSpikes[battler % kSides] != 0;
+}
+
+Result<void> spikesIn(BattleState &state, std::uint8_t battler) {
+	Battler &x = state.battlers[battler];
+	std::uint8_t &layers = state.toxicSpikes[battler % kSides];
+	if (layers == 0 || x.hp == 0) {
+		return {};
+	}
+	if (x.ability == Ability::MagicGuard) {
+		return fail("battle: Toxic Spikes at Magic Guard is not measured");
+	}
+	state.rng.next();  // one draw as a battler comes in onto the layers, poisoned or not, measured; its use is not known
+	if (state.gravity != 0) {
+		return fail("battle: Toxic Spikes under Gravity is not measured");
+	}
+	const auto typed = [&](Type t) { return std::ranges::contains(x.types, raw(t)); };
+	if (typed(Type::Flying) || x.ability == Ability::Levitate) {
+		return {};  // off the ground
+	}
+	if (typed(Type::Poison)) {
+		return fail("battle: a Poison type taking up Toxic Spikes is not measured");
+	}
+	if (x.status != 0 || typed(Type::Steel) || state.safeguard[battler % kSides] != 0) {
+		return {};
+	}
+	const bool sunGuard = x.ability == Ability::LeafGuard && weatherAt(state) == Weather::Sun;
+	if (x.ability == Ability::Immunity || sunGuard) {
+		return fail(std::format("battle: Toxic Spikes at ability {} is not measured", x.ability));
+	}
+	x.status = layers == kToxicSpikesMost ? kBadlyPoisoned : kPoisoned;
+	return {};
+}
+
+std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler) {
+	const std::uint32_t speed = orderSpeed(state.battlers[battler]);
+	return state.tailwind[battler % kSides] != 0 ? speed * kTailwindFactor : speed;
+}
+
+void noteSpeeds(BattleState &state) {
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		if (standing(state, b)) {
+			state.compared[b] = turnSpeed(state, b);
+		}
+	}
+}
+
+bool imprisoned(const BattleState &state, std::uint8_t battler, std::uint16_t move) {
+	for (std::size_t b = (battler + 1u) % 2; b < state.count; b += 2) {
+		const Battler &foe = state.battlers[b];
+		if ((foe.moveEffects & kImprisoning) != 0 && std::ranges::find(foe.moves, move) != foe.moves.end()) {
+			return true;
+		}
+	}
+	return false;
+}
+
+
+// Abilities Trace never copies: a foe with one is no pick, so it takes no draw.
+constexpr std::array kUntraceable{Ability::Trace, Ability::Forecast, Ability::Multitype};
+
+bool traceable(const BattleState &state, std::uint8_t battler) {
+	return standing(state, battler) &&
+		std::ranges::find(kUntraceable, static_cast<Ability>(state.battlers[battler].ability)) == kUntraceable.end();
+}
+
+
+Screens screensAt(const BattleState &state, std::uint8_t target) {
+	const bool pair = state.count == kDoubleCount && standing(state, target) &&
+	                  standing(state, static_cast<std::uint8_t>(target ^ 2u));
+	const Screened cut = pair ? Screened::TwoThirds : Screened::Half;
+	const auto &side = state.screens[target % kSides];
+	return {side[kReflect] != 0 ? cut : Screened::None, side[kLightScreen] != 0 ? cut : Screened::None};
+}
+
+std::uint8_t passDraws(const BattleState &state) {
+	if (state.count < kDoubleCount && !(standing(state, 0) && standing(state, 1))) {
+		return 0;  // the single battle records draw nothing once a battler is down
+	}
+	std::uint8_t n = 0;
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		const auto left = static_cast<std::uint8_t>(b ^ 1u);
+		const auto right = static_cast<std::uint8_t>(state.count == kDoubleCount ? b ^ 3u : left);
+		if (traceable(state, left) && traceable(state, right)) {
+			++n;
+		}
+	}
+	return n;
+}
+
+void pass(BattleState &state) {
+	for (std::uint8_t i = passDraws(state); i > 0; --i) {
+		state.rng.next();
+	}
+}
+
+void let(BattleState &state, std::uint8_t battler) {
+	state.arrived[battler] = state.turns;
+	// `guess`: the slot's last move is cleared as a battler comes in (battle-moves.md, Mimic)
+	state.used[battler] = 0;
+	state.mirrored[battler] = 0;  // and the move Mirror Move would play (battle-moves.md, Mirror Move)
+	state.protects[battler] = 0;  // `guess`: so is Protect's counter (battle-moves.md, Protect and Detect)
+	state.taunted[battler] = 0;   // `guess`: and Taunt's turns (battle-moves.md, Taunt)
+	state.charged[battler] = 0;   // and Charge's, as its mark goes on a switch (battle-moves.md, Charge)
+	state.encored[battler] = 0;   // and Encore's (battle-moves.md, Encore)
+	state.encoreLeft[battler] = 0;
+	state.rolls[battler] = 0;     // and Rollout's chain, as its lock goes (battle-moves.md, Rollout)
+	state.stockpile[battler] = state.piledDefence[battler] = state.piledSpDefence[battler] = 0;  // and Stockpile's
+	// `guess`: and Disable's (battle-moves.md, Disable)
+	state.disabled[battler] = state.disableLeft[battler] = 0;
+	state.furyCuts[battler] = 0;  // `guess`: and Fury Cutter's count (battle-moves.md, Fury Cutter)
+	state.usedMoves[battler] = {};  // and the moves it has used (battle-moves.md, Last Resort)
+	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
+		if (state.trapper[held] == battler) {
+			state.battlers[held].condition &= ~kTrapTurns;
+			state.trapper[held] = kNoBattler;
+		}
+	}
+}
+
+void unlock(BattleState &state, std::uint8_t battler) {
+	for (std::size_t b = 0; b < state.locked.size(); ++b) {
+		if (b == battler || state.lockedBy[b] == battler) {
+			state.locked[b] = 0;
+			state.lockedBy[b] = kNoBattler;
+		}
+	}
+}
+
+
+Bench benchOf(BattleState &s, std::uint8_t battler) {
+	if (battler % kSides == 1) {
+		return Bench{s.reserves, s.reserve, s.reserveMember, s.enemyMember, s.enemyParty};
+	}
+	std::uint8_t &out = battler == 0 ? s.playerMember : s.partnerMember;
+	return Bench{s.playerReserves, s.playerBench, s.playerBenchMember, out, s.playerParty};
+}
+
+
+void intimidate(BattleState &state, std::uint8_t battler) {
+	if (state.battlers[battler].ability != raw(Ability::Intimidate) || !standing(state, battler)) {
+		return;
+	}
+	constexpr std::array kAttackKept{Ability::ClearBody, Ability::WhiteSmoke, Ability::HyperCutter};
+	for (std::uint8_t foe = battler % kSides ^ 1u; foe < state.count; foe += kSides) {
+		Battler &f = state.battlers[foe];
+		if (standing(state, foe) && !std::ranges::contains(kAttackKept, static_cast<Ability>(f.ability)) &&
+		    f.stages[Attack] != kMinStage) {
+			--f.stages[Attack];
+		}
+	}
+}
+
+void swapIn(BattleState &state, std::uint8_t battler, std::size_t index) {
+	Bench b = benchOf(state, battler);
+	const Battler newcomer = b.member[index];
+	const std::uint8_t place = b.place[index];
+	Battler &going = b.member[index];
+	going = state.battlers[battler];
+	if (const auto kept = std::exchange(state.roosted[battler], std::nullopt)) {
+		going.types = *kept;  // its Flying type back as it leaves (battle-moves.md, Roost)
+	}
+	going.stages.fill(kNeutralStage);
+	going.condition = 0;
+	going.status = statusKept(going);  // battle-moves.md, Toxic; battle.md, Abilities
+	going.moveEffects = 0;
+	going.counters = 0;
+	b.place[index] = b.out;
+	for (std::size_t i = index; i + 1 < b.count && b.place[i] > b.place[i + 1]; ++i) {
+		std::swap(b.member[i], b.member[i + 1]);
+		std::swap(b.place[i], b.place[i + 1]);
+	}
+	for (std::size_t i = index; i > 0 && b.place[i - 1] > b.place[i]; --i) {
+		std::swap(b.member[i], b.member[i - 1]);
+		std::swap(b.place[i], b.place[i - 1]);
+	}
+	Battler &in = state.battlers[battler];
+	in = newcomer;
+	in.stages.fill(kNeutralStage);
+	unlock(state, battler);
+	in.condition = 0;
+	in.moveEffects = 0;
+	in.counters = 0;
+	let(state, battler);
+	intimidate(state, battler);
+	// It came in during the turn: it counts from the next, as one sent in after a faint (battle-moves.md,
+	// Roar and Whirlwind).
+	state.arrived[battler] = state.turns + 1;
+	state.trapper[battler] = kNoBattler;
+	b.out = place;
+	// The player's last move at the foe: 0 after a new foe, and not known after the player's own switch.
+	state.lastMove = 0;
+	state.lastMoveUnknown = battler % kSides == 0;
+}
+
+}  // namespace pt::sim::battle

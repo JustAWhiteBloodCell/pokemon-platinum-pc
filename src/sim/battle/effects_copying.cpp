@@ -1,0 +1,405 @@
+// Move effects: the handlers of moves that call or copy moves, and of field moves (battle-moves.md).
+
+#include "sim/battle/effects_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <span>
+#include <utility>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+// Copycat (battle-moves.md, Copycat): the last move any battler used, unless none was or it is on Metronome's
+// list, which fails with no draw and a pass at the end; else that move as if chosen, at a foe drawn when it
+// takes one.
+Result<void> playCopycat(Context &c) {
+	BattleState &s = c.state;
+	const std::uint16_t copied = s.battleLast;
+	const bool barred = copied == 0 || std::ranges::contains(c.data.uncallable, copied);
+	if (s.count != kDoubleCount) {
+		return fail("battle: Copycat in a single battle is not measured");
+	}
+	if (barred) {
+		Action a = actionOf(c, c.who);
+		a.hit = false;
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	if (auto p = played(copied, c.data); !p) {
+		return fail(std::format("battle: Copycat called move {}, which is not played: {}", copied, p.error().message));
+	}
+	const Move &m = c.data.moves[copied];
+	const Move used = sported(charged(hidden(m, s.battlers[c.who]), s.battlers[c.who]), sportsOn(std::span(s.battlers).first(s.count)));
+	const std::uint8_t target = m.target == Target::Chosen ? pickFoe(s, c.who) : c.choice.target;
+	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
+	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
+	                      .id = copied};
+	return play(calledContext, m);
+}
+
+// Assist (battle-moves.md, Assist): the moves of the user's party but itself, a fainted member's too, one
+// entry a move slot, without 0 and Metronome's list; with none it fails, else one draw picks one, % the
+// count, and it is played as if chosen, a foe drawn as Metronome's is. The engine keeps a double battle's
+// party only when its members are the two out, so a side with a member in reserve, a single battle and a
+// multi battle are refused.
+Result<void> playAssist(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t reserves = c.who % kSides == 0 ? s.playerReserves : s.reserves;
+	if (s.count != kDoubleCount || s.multi || reserves != 0 || s.gravity != 0) {
+		return fail("battle: Assist with a party member not out, under Gravity, or in a single or multi battle is "
+		            "not measured");
+	}
+	std::vector<std::uint16_t> candidates;
+	for (std::uint16_t move : s.battlers[c.who ^ kSides].moves) {
+		if (move != 0 && !std::ranges::contains(c.data.uncallable, move)) {
+			candidates.push_back(move);
+		}
+	}
+	if (candidates.empty()) {
+		Action a = actionOf(c, c.who);
+		a.hit = false;
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	const std::uint16_t called = candidates[s.rng.next() % candidates.size()];
+	if (auto p = played(called, c.data); !p) {
+		return fail(std::format("battle: Assist called move {}, which is not played: {}", called, p.error().message));
+	}
+	const Move &m = c.data.moves[called];
+	const Move used = sported(charged(hidden(m, s.battlers[c.who]), s.battlers[c.who]),
+	                          sportsOn(std::span(s.battlers).first(s.count)));
+	const std::uint8_t target = m.target == Target::Chosen ? pickFoe(s, c.who) : c.choice.target;
+	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
+	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
+	                      .id = called};
+	return play(calledContext, m);
+}
+
+// Mirror Move (battle-moves.md, Mirror Move): the last move with the mirror flag aimed at the user. With
+// none, or one whose effect is on Encore's list, it fails with a pass; else the move is played as if chosen,
+// a foe drawn as Metronome's is. A battler that came in during the battle, where the game's draws for a move
+// used at it before are not measured, is refused.
+Result<void> playMirrorMove(Context &c) {
+	BattleState &s = c.state;
+	if (s.arrived[c.who] != 0) {
+		return fail("battle: Mirror Move by a battler that came in during the battle is not measured");
+	}
+	const std::uint16_t called = s.mirrored[c.who];
+	const bool barred = called == 0 || called >= c.data.moves.size() ||
+	                    std::ranges::any_of(kEncoreBarred, [&](MoveId id) {
+		                    return raw(id) < c.data.moves.size() &&
+		                           c.data.moves[raw(id)].effect == c.data.moves[called].effect;
+	                    });
+	if (barred) {
+		Action a = actionOf(c, c.who);
+		a.hit = false;
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	if (auto p = played(called, c.data); !p) {
+		return fail(std::format("battle: Mirror Move called move {}, which is not played: {}", called,
+		                        p.error().message));
+	}
+	const Move &m = c.data.moves[called];
+	const Move used = sported(charged(hidden(m, s.battlers[c.who]), s.battlers[c.who]),
+	                          sportsOn(std::span(s.battlers).first(s.count)));
+	const std::uint8_t target = m.target == Target::Chosen ? pickFoe(s, c.who) : c.choice.target;
+	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
+	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
+	                      .id = called};
+	return play(calledContext, m);
+}
+
+// Follow Me (battle-moves.md, Follow Me): no draw and no failure; the user's side takes it as its Follow Me
+// user, the last one this turn, for the rest of the turn.
+Result<void> playFollowMe(Context &c) {
+	c.state.followed[c.who % kSides] = c.who;
+	Action a = actionOf(c, c.who);
+	a.hit = true;
+	pass(c.state);
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// The mark each self-marking move sets in its user's move-effect word (battle.md: Mud Sport; Water Sport;
+// Aqua Ring; battle-moves.md, Ingrain).
+constexpr std::array<std::pair<Effect, std::uint32_t>, 4> kMarks{{
+	{Effect::MudSport, kMudSport},
+	{Effect::WaterSport, kWaterSport},
+	{Effect::AquaRing, kAquaRing},
+	{Effect::Ingrain, kRooted},
+}};
+
+// Mud Sport, Water Sport and Aqua Ring (battle-moves.md, Mud Sport; Water Sport; Aqua Ring): no draw; it
+// fails while its user carries the move's mark, else the mark is set.
+Result<void> playMark(Context &c) {
+	const auto found = std::ranges::find(kMarks, static_cast<Effect>(c.move.effect), &std::pair<Effect, std::uint32_t>::first);
+	if (found == kMarks.end()) {
+		return fail(std::format("battle: effect {} sets no mark", c.move.effect));
+	}
+	Battler &self = c.state.battlers[c.who];
+	Action a = actionOf(c, c.who);
+	a.hit = (self.moveEffects & found->second) == 0;
+	if (a.hit) {
+		self.moveEffects |= found->second;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Magnet Rise (battle-moves.md, Magnet Rise): no draw; it fails while its turns run, or with Levitate; else
+// five turns.
+Result<void> playMagnetRise(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	if ((self.moveEffects & kRooted) != 0) {
+		return fail("battle: Magnet Rise by a battler rooted by Ingrain is not measured");
+	}
+	Action a = actionOf(c, c.who);
+	a.hit = (self.counters & kRiseTurns) == 0 && self.ability != Ability::Levitate;
+	if (a.hit) {
+		self.moveEffects |= kMagnetRisen;
+		self.counters |= kRiseStart;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Haze: no draw and no failure; every battler's stages back to neutral and Focus Energy cleared
+// (battle-moves.md, Haze).
+Result<void> playHaze(Context &c) {
+	for (std::uint8_t b = 0; b < c.state.count; ++b) {
+		c.state.battlers[b].stages.fill(kNeutralStage);
+		c.state.battlers[b].condition &= ~kFocused;
+	}
+	Action a = actionOf(c, c.who);
+	a.hit = true;
+	pass(c.state);
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Psych Up: no draw and no failure; the user takes the target's eight stages, and Focus Energy if the target
+// has it (its own is kept). A pass for its message and one at the end (battle-moves.md, Psych Up).
+Result<void> playPsychUp(Context &c) {
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	Battler &self = c.state.battlers[c.who];
+	const Battler &foe = c.state.battlers[target];
+	self.stages = foe.stages;
+	self.condition |= foe.condition & kFocused;
+	Action a = actionOf(c, target);
+	a.hit = true;
+	pass(c.state);
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Focus Energy: no draw, a pass if it takes and one at the end; it fails while the user has it
+// (battle-moves.md, Focus Energy).
+Result<void> playFocus(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	Action a = actionOf(c, c.who);
+	a.hit = (self.condition & kFocused) == 0;
+	if (a.hit) {
+		self.condition |= kFocused;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Lucky Chant: no draw, a pass if it takes and one at the end; it fails while the side has it
+// (battle-moves.md, Lucky Chant).
+// Safeguard (battle-moves.md, Safeguard): no draw; five turns on the user's side, a pass if it takes and one
+// at the end, as Lucky Chant; it fails while the side has it.
+Result<void> playSafeguard(Context &c) {
+	std::uint8_t &left = c.state.safeguard[c.who % kSides];
+	Action a = actionOf(c, c.who);
+	a.hit = left == 0;
+	if (a.hit) {
+		left = kSafeguardTurns;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Chatter (battle-moves.md, Chatter): plain damage, with no draw but by a foe Chatot (`secondary`). The
+// player's Chatot is refused: its odds come from the cry the player recorded, which the engine does not keep.
+Result<void> playChatter(Context &c) {
+	if (c.state.battlers[c.who].species == kChatot && c.who % kSides == 0) {
+		return fail("battle: Chatter by the player's Chatot is not measured");
+	}
+	return playDamage(c);
+}
+
+// Sandstorm, Sunny Day, Rain Dance and Hail (battle-moves.md, Sandstorm; Sunny Day; Rain Dance and Hail): no
+// draw; five turn ends of the move's weather in place of any other, a pass if it takes and one at the end; it
+// fails while that weather is up, Cloud Nine or not.
+Result<void> playWeather(Context &c) {
+	BattleState &s = c.state;
+	const Weather set = weatherSetBy(c.move.effect);
+	Action a = actionOf(c, c.who);
+	a.hit = s.weather != set;
+	if (a.hit) {
+		s.weather = set;
+		s.weatherLeft = kWeatherTurns;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+// Stealth Rock (battle-moves.md, Stealth Rock): in a double battle, the foe pick's draw first, taken or not;
+// rocks on the foes' side, a pass if it takes and one at the end, as Safeguard; it fails while they lie
+// there.
+Result<void> playStealthRock(Context &c) {
+	bool &rocks = c.state.rocks[(c.who + 1u) % kSides];
+	if (c.state.count == kDoubleCount) {
+		c.state.rng.next();  // the foe it is aimed at, which changes nothing it does
+	}
+	Action a = actionOf(c, c.who);
+	a.hit = !rocks;
+	if (a.hit) {
+		rocks = true;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Toxic Spikes (battle-moves.md, Toxic Spikes): no draw; a layer on the foes' side, a pass if it takes and
+// one at the end, as Stealth Rock; it fails at two layers.
+Result<void> playToxicSpikes(Context &c) {
+	if (c.state.count == kDoubleCount) {
+		return fail("battle: Toxic Spikes in a double battle is not measured");
+	}
+	std::uint8_t &layers = c.state.toxicSpikes[(c.who + 1u) % kSides];
+	Action a = actionOf(c, c.who);
+	a.hit = layers < kToxicSpikesMost;
+	if (a.hit) {
+		++layers;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Tailwind (battle-moves.md, Tailwind): no draw; three turn ends on the user's side, a pass if it takes and
+// one at the end, as Safeguard; it fails while the side has it.
+Result<void> playTailwind(Context &c) {
+	std::uint8_t &left = c.state.tailwind[c.who % kSides];
+	Action a = actionOf(c, c.who);
+	a.hit = left == 0;
+	if (a.hit) {
+		left = kTailwindTurns;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+Result<void> playChant(Context &c) {
+	Action a = actionOf(c, c.who);
+	a.hit = c.state.chant[c.who % 2] == 0;
+	if (a.hit) {
+		c.state.chant[c.who % 2] = kChantTurns;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Reflect and Light Screen: no draw, a pass if it takes and one at the end, as Lucky Chant; it fails while the side has
+// it (battle-moves.md, Reflect and Light Screen). Light Clay's longer screen is refused.
+Result<void> playScreen(Context &c) {
+	if (c.state.battlers[c.who].item == kLightClay) {
+		return fail("battle: a screen with Light Clay is not measured");
+	}
+	const Screen screen = c.move.effect == Effect::Reflect ? kReflect : kLightScreen;
+	std::uint8_t &left = c.state.screens[c.who % kSides][screen];
+	Action a = actionOf(c, c.who);
+	a.hit = left == 0;
+	if (a.hit) {
+		left = kScreenTurns;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Morning Sun, Synthesis and Moonlight, and Recover's moves: no draw; the user heals half its maximum HP, a
+// pass if it heals and one at the end; it fails at full HP (battle-moves.md, Morning Sun). Morning Sun's
+// moves in sand, rain or hail heal a quarter, at least 1 (battle-moves.md, Sandstorm; Rain Dance and Hail),
+// and in sun 20/30, at least 1 (battle-moves.md, Sunny Day).
+Result<void> playMorningSun(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	Action a = actionOf(c, c.who);
+	a.hit = self.hp < self.maxHp;
+	if (a.hit) {
+		const Weather w = c.move.effect == Effect::MorningSun ? weatherAt(c.state) : Weather::None;
+		const std::uint32_t heal =
+			w == Weather::None  ? std::uint32_t{self.maxHp} / kSunlessHealShare
+			: w == Weather::Sun ? std::max<std::uint32_t>(self.maxHp * kSunHealTop / kSunHealShare, 1u)
+			                    : std::max<std::uint32_t>(self.maxHp / kWeatherHealShare, 1u);
+		self.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(self.hp + heal, self.maxHp));
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Rest (battle-moves.md, Rest): no draw. At full HP it fails; otherwise the user's other status is cleared,
+// its sleep counter set to kRestSleep and its HP to the maximum. Insomnia, Vital Spirit, an uproar and a user
+// already asleep are refused.
+Result<void> playRest(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	if (self.ability == Ability::Insomnia || self.ability == Ability::VitalSpirit) {
+		return fail(std::format("battle: Rest with ability {} is not measured", self.ability));
+	}
+	if ((self.status & kSleepTurns) != 0) {
+		return fail("battle: Rest by a battler asleep is not measured");
+	}
+	const auto active = std::span(c.state.battlers).first(c.state.count);
+	if (std::ranges::any_of(active, [](const Battler &b) { return (b.condition & kUproarTurns) != 0; })) {
+		return fail("battle: Rest during an uproar is not measured");
+	}
+	Action a = actionOf(c, c.who);
+	a.hit = self.hp < self.maxHp;
+	if (a.hit) {
+		self.status = kRestSleep;
+		self.hp = self.maxHp;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+}  // namespace pt::sim::battle
