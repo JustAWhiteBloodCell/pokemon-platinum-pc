@@ -12,9 +12,14 @@ moves to reach them first allow. Place 0 (the zones with no name) and 92 (none) 
 
     pt_story ROM [docs/re/story-order.md]
 
-Not covered by the report: battles a script starts by itself (the rival, the gym leaders, the Galactic bosses,
-in-place battles such as the Windworks' Drifloon), double battles' AI, and what a battle refuses only as it
-plays (a move's path, a status, a switch).
+A place's trainers are those its people battle (their scripts from 3000 and 5000) and those its zones' own
+scripts battle by themselves (commands 229, 672 and 239: the rival, the gym leaders, the Galactic bosses). A
+battle command whose trainer is a variable the script sets as it runs is counted, not read: six of them, in
+Jubilife, Veilstone, the Pokemon Mansion, Spear Pillar, the Fight Area and the Battleground. Common scripts'
+battles (2000 on) are not read.
+
+Not covered by the report: scripted wild battles (the Windworks' Drifloon, the legendaries), double battles'
+AI, and what a battle refuses only as it plays (a move's path, a status, a switch).
 
 | Place | Name | Badges |
 |---|---|---|

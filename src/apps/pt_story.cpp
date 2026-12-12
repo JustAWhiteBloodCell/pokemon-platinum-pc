@@ -4,8 +4,9 @@
 // the first place it is met: the order to play them in. Ids and counts only; the names are the order file's.
 //
 // usage: pt_story ROM [ORDER]     ORDER: the order file, docs/re/story-order.md by default
-// Not covered: battles a script starts by itself (the rival, gym leaders, Galactic bosses), double battles'
-// AI, and what a battle refuses only as it plays (a move's path, a status).
+// Trainers: those a place's people battle, and those its zones' scripts battle by themselves (the rival, gym
+// leaders, Galactic bosses). Not covered: scripted wild battles, double battles' AI, a battle command whose
+// trainer is a variable, and what a battle refuses only as it plays (a move's path, a status).
 #include <cstdio>
 #include <format>
 #include <fstream>
@@ -17,9 +18,12 @@
 
 #include "formats/encounters.h"
 #include "formats/event.h"
+#include "formats/gamescript.h"
 #include "fs/tree.h"
 #include "rom/rom.h"
+#include "script/command_ids.h"
 #include "script/command_parts.h"
+#include "script/state_requests.h"
 #include "sim/battle/data.h"
 #include "sim/battle/effects.h"
 #include "sim/battle/party.h"
@@ -156,6 +160,46 @@ std::set<std::uint16_t> trainersOf(const formats::Events &events, std::size_t tr
 	return out;
 }
 
+// The trainers a zone's own script battles by itself (229, 672 and 239; script-commands/200-299.md and
+// 600-699.md): each operand below the variables (0x4000) is a trainer, and 239's is the first trainer. An
+// operand that is a variable, which the script sets as it runs (the rival by the starter), is counted apart.
+struct ScriptBattles {
+	std::set<std::uint16_t> trainers;
+	std::size_t fromVariables = 0;
+};
+
+ScriptBattles scriptBattlesOf(rom::Bytes file, std::size_t trainerCount) {
+	constexpr std::uint16_t kFirstVariable = 0x4000;
+	ScriptBattles out;
+	auto script = formats::readScriptFile(file);
+	if (!script) {
+		return out;
+	}
+	for (const auto &[at, command] : script->commands) {
+		std::size_t operands = 0;
+		if (command.id == static_cast<std::uint16_t>(script::Command::TrainerBattle)) {
+			operands = 2;
+		} else if (command.id == static_cast<std::uint16_t>(script::Command::PartnerBattle)) {
+			operands = 3;
+		} else if (command.id == static_cast<std::uint16_t>(script::Command::FirstTrainerBattle)) {
+			out.trainers.insert(script::kFirstTrainer);
+		}
+		for (std::size_t i = 0; i < operands; ++i) {
+			const std::size_t o = at + 2 + 2 * i;
+			if (o + 2 > file.size()) {
+				break;
+			}
+			const auto v = static_cast<std::uint16_t>(file[o] | file[o + 1] << 8);
+			if (v >= kFirstVariable) {
+				++out.fromVariables;
+			} else if (v != 0 && v < trainerCount) {
+				out.trainers.insert(v);
+			}
+		}
+	}
+	return out;
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -204,7 +248,8 @@ int main(int argc, char **argv) {
 	for (const Place &place : order) {
 		std::map<std::string, std::set<std::string>> found;  // a refusal, and who holds it
 		std::set<std::string> early;                         // the refusals held by a trainer, or in grass
-		std::size_t wild = 0, trainers = 0;
+		std::size_t wild = 0, trainers = 0, unknown = 0;
+		std::set<std::uint16_t> battled;  // every trainer met here, once
 		for (std::size_t z = 0; z < world->zonePlaces.size(); ++z) {
 			if (world->zonePlaces[z] != place.id) {
 				continue;
@@ -229,25 +274,35 @@ int main(int argc, char **argv) {
 			}
 			if (auto events = zoneEvents(z)) {
 				for (const std::uint16_t t : trainersOf(*events, data.trainers.size())) {
-					++trainers;
-					auto party = sim::battle::trainerParty(t, data);
-					if (!party) {
-						const std::string k = "no party: " + party.error().message;
-						found[k].insert(std::format("trainer {}", t));
-						early.insert(k);
-						continue;
-					}
-					for (const auto &b : *party) {
-						for (const std::string &k : refusals(b, data)) {
-							found[k].insert(std::format("trainer {}", t));
-							early.insert(k);
-						}
-					}
+					battled.insert(t);
+				}
+			}
+			if (auto file = tree.member("fielddata/script/scr_seq.narc", (*zones)[z].script)) {
+				const ScriptBattles b = scriptBattlesOf(*file, data.trainers.size());
+				battled.insert(b.trainers.begin(), b.trainers.end());
+				unknown += b.fromVariables;
+			}
+		}
+		for (const std::uint16_t t : battled) {
+			++trainers;
+			auto party = sim::battle::trainerParty(t, data);
+			if (!party) {
+				const std::string k = "no party: " + party.error().message;
+				found[k].insert(std::format("trainer {}", t));
+				early.insert(k);
+				continue;
+			}
+			for (const auto &b : *party) {
+				for (const std::string &k : refusals(b, data)) {
+					found[k].insert(std::format("trainer {}", t));
+					early.insert(k);
 				}
 			}
 		}
-		std::printf("%s (place %u, %d badges): %zu wild, %zu trainers%s\n", place.name.c_str(), place.id,
-		            place.badges, wild, trainers, found.empty() ? ", nothing refused" : "");
+		const std::string unread =
+			unknown == 0 ? "" : std::format(" ({} named by a variable, not read)", unknown);
+		std::printf("%s (place %u, %d badges): %zu wild, %zu trainers%s%s\n", place.name.c_str(), place.id,
+		            place.badges, wild, trainers, unread.c_str(), found.empty() ? ", nothing refused" : "");
 		for (const auto &[k, who] : found) {
 			std::string list;
 			for (const std::string &w : who) {
