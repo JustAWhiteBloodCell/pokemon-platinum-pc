@@ -131,7 +131,8 @@ Result<Flow> onShowListFrom(Machine &m) {
 	const std::size_t rows = std::min<std::size_t>(count, kListRows);
 	const std::size_t top = *topNow, row = *rowNow;
 	if (top > count - rows || row >= rows) {
-		return fail(std::format("774: row {} from {} lies outside a list of {} shown {} at a time", row, top, count, rows));
+		return fail(std::format("774: row {} from {} lies outside a list of {} shown {} at a time", row, top, count,
+								rows));
 	}
 	menu->top = static_cast<std::uint8_t>(top);
 	menu->cursor = static_cast<std::uint8_t>(top + row);

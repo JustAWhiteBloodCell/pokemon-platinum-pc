@@ -1155,7 +1155,10 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		menu.keptIn = std::array<std::uint16_t, 2>{keptTop, keptRow};
 	}
 	const auto options = r.get(1);
-	if (keptOn > 1 || menuOn > 1 || cancel > 1 || menuShown > 1 || !edgesKnown || menu.columns == 0 || options > kMenuMostOptions) {
+	if (keptOn > 1) {
+		return fail("the script state has a bad choice menu");
+	}
+	if (menuOn > 1 || cancel > 1 || menuShown > 1 || !edgesKnown || menu.columns == 0 || options > kMenuMostOptions) {
 		return fail("the script state has a bad choice menu");
 	}
 	menu.cancel = cancel == 1;

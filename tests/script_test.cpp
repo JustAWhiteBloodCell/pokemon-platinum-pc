@@ -1793,11 +1793,13 @@ void flow() {
 			in.prizes = prizes;
 			script::ScriptState cs;
 			cs.coins = coins;
-			const bool ran = script::start(cs, one(counterf), {0, 0, 0}) && script::step(cs, commands, one(counterf), in) &&
+			const bool ran = script::start(cs, one(counterf), {0, 0, 0}) &&
+							 script::step(cs, commands, one(counterf), in) &&
 							 cs.contexts.empty();
 			return std::pair{ran, cs};
 		};
-		for (const auto &[held, holds, left] : {std::tuple{std::uint16_t{4000}, 1, 0}, std::tuple{std::uint16_t{3999}, 0, 3999}}) {
+		constexpr std::uint16_t kEnough = 4000, kShort = 3999;
+		for (const auto &[held, holds, left] : {std::tuple{kEnough, 1, 0}, std::tuple{kShort, 0, int{kShort}}}) {
 			const auto [ran, cs] = counter(held, 7);
 			PT_CHECK(ran && *script::variable(cs, 0x8000) == 359 && *script::variable(cs, 0x8001) == 4000);
 			PT_CHECK(*script::variable(cs, 0x800C) == holds && cs.coins == left);
@@ -4218,8 +4220,8 @@ void bagTests() {
 		PT_CHECK((mark(0, 588, 7, 4) == std::pair{std::uint16_t{0}, Sounds{}}));
 		PT_CHECK(mark(0x7E, 588, 4, 7).first == 0x104 && mark(0x7F, 592, 5, 5).first == 0x104);
 	}
-	// 774, as tools/harness/script_scroll_list.py ran it: 68's list of 20 from (first row, cursor row) in 0x8005 and 0x8006,
-	// keys 6 frames apart from frame 10; both written back after each move, the answer the option at their sum.
+	// 774, as tools/harness/script_scroll_list.py ran it: 68's list of 20 from (first row, cursor row) in 0x8005 and
+	// 0x8006, keys 6 frames apart from frame 10; both written back after each move, the answer the option at their sum.
 	{
 		const auto from = [&](std::uint16_t top, std::uint16_t row, std::vector<std::uint16_t> keys) {
 			Builder f(1);
@@ -4245,8 +4247,11 @@ void bagTests() {
 					PT_CHECK(script::load(script::save(s)) == s);
 				}
 			}
-			return shown && s.contexts.empty() ? std::optional<std::array<std::uint16_t, 3>>{{*script::variable(s, 0x8005),
-				*script::variable(s, 0x8006), *script::variable(s, 0x8004)}} : std::nullopt;
+			using Answer = std::optional<std::array<std::uint16_t, 3>>;
+			if (!shown || !s.contexts.empty()) {
+				return Answer{};
+			}
+			return Answer{{*script::variable(s, 0x8005), *script::variable(s, 0x8006), *script::variable(s, 0x8004)}};
 		};
 		using script::pad::a, script::pad::b, script::pad::down, script::pad::up, script::pad::right;
 		using Place = std::optional<std::array<std::uint16_t, 3>>;

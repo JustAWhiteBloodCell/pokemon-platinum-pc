@@ -323,7 +323,8 @@ Result<Next> afterMenu(ScriptState &state, Context &c, const Input &input) {
 	// 774's list writes its place back after each move (script-commands/700-799.md, Command 774).
 	if (const auto kept = state.menu->keptIn) {
 		const auto row = static_cast<std::uint16_t>(state.menu->cursor - state.menu->top);
-		for (const auto &[variable, value] : {std::pair{(*kept)[0], std::uint16_t{state.menu->top}}, std::pair{(*kept)[1], row}}) {
+		const std::uint16_t top = state.menu->top;
+		for (const auto &[variable, value] : {std::pair{(*kept)[0], top}, std::pair{(*kept)[1], row}}) {
 			if (auto set = setVariable(state, variable, value); !set) {
 				return std::unexpected(std::move(set.error()));
 			}
