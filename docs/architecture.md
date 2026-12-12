@@ -40,6 +40,7 @@ Each runs in the Flatpak SDK like `pt_play` in the README, with `--rom /path/to/
 | `pt_listen` | Sequences, played offline ([sound.md](re/sound.md)) |
 | `pt_save_edit` | Prints a battery save, or writes an edited copy as the game would ([saves.md](re/saves.md)) |
 | `pt_controls` | Rebinds the controls ([controls.md](design/controls.md)) |
+| `pt_story` | What play refuses, place by place in the story's order ([story-order.md](re/story-order.md)) |
 | `tools/bench.py` | Speed with every step drawn; `--play 3 --require 10 --rom ROM` is R1's check ([pc.md](design/pc.md)) |
 | `tools/harness/run.sh` | Runs a harness script, for example `smoke.py ROM` ([harness.md](harness.md)) |
 

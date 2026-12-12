@@ -81,6 +81,7 @@ python3 tools/check.py
 | [docs/design/pc.md](docs/design/pc.md) | What changes for the PC |
 | [docs/harness.md](docs/harness.md) | The emulator harness |
 | [docs/re/](docs/re/README.md) | The game's formats and behaviour, with evidence |
+| [docs/re/story-order.md](docs/re/story-order.md) | What play refuses, place by place in the story (`pt_story`) |
 
 The repository holds no game content, disassembly or decompiler output, and the engine holds no DeSmuME code. Much
 of the code was written with Claude, an AI assistant.

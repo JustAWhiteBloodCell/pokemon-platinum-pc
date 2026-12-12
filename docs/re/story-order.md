@@ -1,0 +1,144 @@
+# The story's order
+
+The places of the game in the order a player first reaches them on the main story, then the places after the
+League, with the badges held on arrival. `pt_story` (src/apps/pt_story.cpp) reads this table and reports, place
+by place, what play would refuse in the wild Pokémon and trainers there; the first refusal it lists is the next
+thing to play. A place is the zone header's place byte (+0x12; saves.md), so each row covers every zone of that
+place: Route 211's west and east halves, all of Mt. Coronet, every floor of a building.
+
+The order is hand-made from public knowledge of the story, a `guess` until play walks it; the badges column
+too. Places a player may visit earlier or later (Old Chateau, Fuego Ironworks, Maniac Tunnel) sit where the
+moves to reach them first allow. Place 0 (the zones with no name) and 92 (none) are left out.
+
+    pt_story ROM [docs/re/story-order.md]
+
+Not covered by the report: battles a script starts by itself (the rival, the gym leaders, the Galactic bosses,
+in-place battles such as the Windworks' Drifloon), double battles' AI, and what a battle refuses only as it
+plays (a move's path, a status, a switch).
+
+| Place | Name | Badges |
+|---|---|---|
+| 1 | Twinleaf Town | 0 |
+| 16 | Route 201 | 0 |
+| 72 | Verity Lakefront | 0 |
+| 76 | Lake Verity | 0 |
+| 2 | Sandgem Town | 0 |
+| 17 | Route 202 | 0 |
+| 6 | Jubilife City | 0 |
+| 93 | Trainers' School | 0 |
+| 91 | Poketch Co. | 0 |
+| 90 | Jubilife TV | 0 |
+| 118 | Global Terminal | 0 |
+| 18 | Route 203 | 0 |
+| 59 | Oreburgh Gate | 0 |
+| 8 | Oreburgh City | 0 |
+| 46 | Oreburgh Mine | 0 |
+| 94 | Mining Museum | 0 |
+| 19 | Route 204 | 1 |
+| 57 | Ravaged Path | 1 |
+| 3 | Floaroma Town | 1 |
+| 95 | Flower Shop | 1 |
+| 58 | Floaroma Meadow | 1 |
+| 47 | Valley Windworks | 1 |
+| 20 | Route 205 | 1 |
+| 48 | Eterna Forest | 1 |
+| 9 | Eterna City | 1 |
+| 96 | Cycle Shop | 1 |
+| 122 | Galactic Eterna Building | 1 |
+| 70 | Old Chateau | 2 |
+| 26 | Route 211 | 2 |
+| 50 | Mt. Coronet | 2 |
+| 21 | Route 206 | 2 |
+| 65 | Wayward Cave | 2 |
+| 22 | Route 207 | 2 |
+| 23 | Route 208 | 2 |
+| 10 | Hearthome City | 2 |
+| 56 | Amity Square | 2 |
+| 97 | Contest Hall | 2 |
+| 98 | Poffin House | 2 |
+| 99 | Foreign Building | 2 |
+| 24 | Route 209 | 2 |
+| 4 | Solaceon Town | 2 |
+| 100 | Day Care | 2 |
+| 53 | Solaceon Ruins | 2 |
+| 25 | Route 210 | 2 |
+| 108 | Cafe | 2 |
+| 30 | Route 215 | 2 |
+| 12 | Veilstone City | 2 |
+| 101 | Veilstone Store | 2 |
+| 102 | Game Corner | 2 |
+| 29 | Route 214 | 3 |
+| 66 | Ruin Maniac Cave | 3 |
+| 73 | Valor Lakefront | 3 |
+| 109 | Grand Lake | 3 |
+| 110 | Restaurant | 3 |
+| 28 | Route 213 | 3 |
+| 107 | Footstep House | 3 |
+| 11 | Pastoria City | 3 |
+| 52 | Great Marsh | 3 |
+| 27 | Route 212 | 4 |
+| 106 | Pokemon Mansion | 4 |
+| 68 | Trophy Garden | 4 |
+| 5 | Celestic Town | 4 |
+| 33 | Route 218 | 5 |
+| 7 | Canalave City | 5 |
+| 103 | Canalave Library | 5 |
+| 49 | Fuego Ironworks | 5 |
+| 69 | Iron Island | 6 |
+| 77 | Lake Valor | 6 |
+| 88 | Valor Cavern | 6 |
+| 87 | Verity Cavern | 6 |
+| 31 | Route 216 | 6 |
+| 32 | Route 217 | 6 |
+| 74 | Acuity Lakefront | 6 |
+| 14 | Snowpoint City | 6 |
+| 78 | Lake Acuity | 7 |
+| 89 | Acuity Cavern | 7 |
+| 71 | Galactic HQ | 7 |
+| 51 | Spear Pillar | 7 |
+| 117 | Distortion World | 7 |
+| 61 | Sendoff Spring | 7 |
+| 62 | Turnback Cave | 7 |
+| 67 | Maniac Tunnel | 7 |
+| 34 | Route 219 | 7 |
+| 35 | Route 220 | 7 |
+| 36 | Route 221 | 7 |
+| 55 | Pal Park | 7 |
+| 60 | Fullmoon Island | 7 |
+| 37 | Route 222 | 7 |
+| 105 | Sunyshore Market | 7 |
+| 104 | Vista Lighthouse | 7 |
+| 13 | Sunyshore City | 7 |
+| 38 | Route 223 | 8 |
+| 54 | Victory Road | 8 |
+| 15 | Pokemon League | 8 |
+| 81 | Fight Area | 8 |
+| 111 | Battle Park | 8 |
+| 112 | Battle Frontier | 8 |
+| 113 | Battle Factory | 8 |
+| 114 | Battle Castle | 8 |
+| 115 | Battle Arcade | 8 |
+| 116 | Battle Hall | 8 |
+| 80 | Battle Tower | 8 |
+| 40 | Route 225 | 8 |
+| 82 | Survival Area | 8 |
+| 120 | Battleground | 8 |
+| 41 | Route 226 | 8 |
+| 42 | Route 227 | 8 |
+| 84 | Stark Mountain | 8 |
+| 43 | Route 228 | 8 |
+| 44 | Route 229 | 8 |
+| 83 | Resort Area | 8 |
+| 119 | Villa | 8 |
+| 45 | Route 230 | 8 |
+| 39 | Route 224 | 8 |
+| 64 | Snowpoint Temple | 8 |
+| 79 | Newmoon Island | 8 |
+| 75 | Spring Path | 8 |
+| 63 | Flower Paradise | 8 |
+| 85 | Seabreak Path | 8 |
+| 86 | Hall of Origin | 8 |
+| 123 | Iron Ruins | 8 |
+| 124 | Iceberg Ruins | 8 |
+| 125 | Rock Peak Ruins | 8 |
+| 121 | Rotom's Room | 8 |
