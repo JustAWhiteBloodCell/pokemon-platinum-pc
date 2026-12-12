@@ -101,7 +101,8 @@ add_executable(gamescript_test tests/gamescript_test.cpp)
 target_link_libraries(gamescript_test PRIVATE pt_events pt_fs)
 add_test(NAME gamescript COMMAND gamescript_test)
 # Running the game's scripts: contexts, variables, flags and command meanings (docs/design/script-runner.md).
-add_library(pt_script STATIC src/script/state.cpp src/script/runner.cpp src/script/command_parts.cpp
+add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp src/script/state_items.cpp
+	src/script/state_screens.cpp src/script/state_ribbons.cpp src/script/state_records.cpp src/script/runner.cpp src/script/command_parts.cpp
 	src/script/commands.cpp src/script/commands_sound.cpp src/script/commands_text.cpp src/script/commands_people.cpp
 	src/script/commands_field.cpp src/script/commands_party.cpp src/script/commands_save.cpp
 	src/script/commands_battle.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp)

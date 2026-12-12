@@ -1,0 +1,344 @@
+#include "script/state_parts.h"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+
+#include "formats/sound.h"
+#include "script/movement.h"
+
+namespace pt::script::state_parts {
+
+void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
+	put(out, s.fade ? 1 : 0, 1);
+	const Fade fade = s.fade.value_or(Fade{});
+	put(out, fade.in ? 1 : 0, 1);
+	put(out, fade.white ? 1 : 0, 1);
+	put(out, fade.steps, 2);
+	put(out, fade.stepFrames, 2);
+	put(out, fade.elapsed, 4);
+	put(out, s.heal ? 1 : 0, 1);
+	put(out, s.playerChanges, 2);
+	put(out, s.playerChange ? 1 : 0, 1);
+	put(out, s.playerChange.value_or(0), 2);
+	put(out, s.healMachine ? 1 : 0, 1);
+	put(out, s.healMachine.value_or(0), 1);
+	for (const std::uint32_t left : s.playing) {
+		put(out, left, 4);
+	}
+	put(out, s.soundCycles, 4);
+	put(out, s.jingleWait, 1);
+	put(out, s.musicPaused ? 1 : 0, 1);
+	put(out, s.musicStopped ? 1 : 0, 1);
+	put(out, s.music ? 1 : 0, 1);
+	put(out, s.music.value_or(0), 2);
+	put(out, s.section12Mark ? 1 : 0, 1);
+	for (const auto *bits : {&s.frontierClears.records, &s.frontierClears.ones}) {
+		for (const std::uint8_t cleared : *bits) {
+			put(out, cleared, 1);
+		}
+	}
+	for (const std::uint8_t bits : {s.frontierClears.factory, s.frontierClears.hall, s.frontierClears.castle,
+									s.frontierClears.arcade}) {
+		put(out, bits, 1);
+	}
+	put(out, s.lift ? 1 : 0, 1);
+	put(out, s.raise ? 1 : 0, 1);
+	for (const std::uint32_t w : s.journal) {
+		put(out, w, 4);
+	}
+	for (const std::uint8_t k : s.kindBytes) {
+		put(out, k, 1);
+	}
+	for (const auto *group : {&s.group1, &s.group2}) {
+		for (const Record &e : *group) {
+			put(out, e.kind, 1);
+			put(out, e.count, 1);
+			for (const std::uint8_t d : e.date) {
+				put(out, d, 1);
+			}
+			put(out, e.value, 2);
+			put(out, e.place, 1);
+			put(out, e.gender, 1);
+			put(out, e.language, 1);
+			put(out, e.version, 1);
+			for (const std::uint16_t c : e.name) {
+				put(out, c, 2);
+			}
+		}
+	}
+	put(out, s.musicVolume.from, 1);
+	put(out, s.musicVolume.to, 1);
+	put(out, s.musicVolume.ticks, 2);
+	put(out, s.musicVolume.left, 2);
+	put(out, s.soundTick ? 1 : 0, 1);
+	put(out, s.musicStarts, 1);
+	put(out, s.specialSlot ? 1 : 0, 1);
+	for (std::size_t i = 0; i < kSpecialSlotSize; ++i) {
+		put(out, s.specialSlot ? (*s.specialSlot)[i] : 0, 1);
+	}
+	put(out, s.warpMoves.size(), 4);
+	for (const WarpMove &w : s.warpMoves) {
+		put(out, w.index, 2);
+		put(out, w.x, 2);
+		put(out, w.z, 2);
+	}
+	put(out, s.doors.size(), 4);
+	for (const Door &d : s.doors) {
+		put(out, d.tag, 1);
+		put(out, d.x, 2);
+		put(out, d.z, 2);
+		put(out, d.model, 2);
+		put(out, d.animation, 1);
+		put(out, d.elapsed, 2);
+	}
+	put(out, s.reply ? 1 : 0, 1);
+	put(out, s.reply.value_or(0), 2);
+	put(out, packed({s.saveInfo, s.saveClock, s.savingLook, s.saveAsked, s.saveWritten, s.profileMark, s.extraSaveAsked,
+					 s.clearMark}),
+		1);
+	put(out, s.section7Mark, 1);
+	put(out, packed({s.runningShoes, s.dexGiven, s.dexGenders, s.dexLanguages}), 1);
+	put(out, s.options, 2);
+	put(out, s.sequenceVolume ? 1 : 0, 1);
+	put(out, s.sequenceVolume.value_or(SequenceVolume{}).sequence, 2);
+	put(out, s.sequenceVolume.value_or(SequenceVolume{}).volume, 1);
+	put(out, packed({s.screensBlank, s.fieldClosed}), 1);
+	put(out, s.gift ? 1 : 0, 1);
+	put(out, s.gift.value_or(Gift{}).species, 2);
+	put(out, s.gift.value_or(Gift{}).level, 1);
+	put(out, s.gift.value_or(Gift{}).item, 2);
+	put(out, s.gift && s.gift->eggPlace ? 1 : 0, 1);
+	put(out, s.gift ? s.gift->eggPlace.value_or(0) : 0, 2);
+	put(out, s.giftAdded ? 1 : 0, 1);
+	put(out, s.starterScreen ? 1 : 0, 1);
+	put(out, s.starterPick ? 1 : 0, 1);
+	put(out, s.starterPick.value_or(0), 2);
+	put(out, s.whiteOut ? 1 : 0, 1);
+	put(out, s.badgesGiven, 1);
+	put(out, s.moneyTaken, 4);
+	put(out, s.firstClear ? 1 : 0, 1);
+	put(out, s.coins ? 1 : 0, 1);
+	put(out, s.coins.value_or(0), 2);
+}
+
+Result<void> loadScreens(Reader &r, ScriptState &s) {
+	const auto fading = r.get(1), in = r.get(1), white = r.get(1);
+	Fade fade{in == 1, white == 1, static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint16_t>(r.get(2)),
+			  static_cast<std::uint32_t>(r.get(4))};
+	if (fading > 1 || in > 1 || white > 1 || fade.steps == 0 || fade.stepFrames == 0 ||
+		fade.elapsed > fadeFrames(fade) || (fading == 0 && fade != Fade{})) {
+		return fail("the script state has a bad screen fade");
+	}
+	if (fading == 1) {
+		s.fade = fade;
+	}
+	const auto heal = r.get(1);
+	s.playerChanges = static_cast<std::uint16_t>(r.get(2));
+	const auto changing = r.get(1), change = r.get(2), machine = r.get(1), balls = r.get(1);
+	if (heal > 1 || changing > 1 || (changing == 0 && change != 0) || machine > 1 || (machine == 0 && balls != 0)) {
+		return fail("the script state has a bad request to the party or the player");
+	}
+	s.heal = heal == 1;
+	if (changing == 1) {
+		s.playerChange = static_cast<std::uint16_t>(change);
+	}
+	if (machine == 1) {
+		s.healMachine = static_cast<std::uint8_t>(balls);
+	}
+	for (std::uint32_t &left : s.playing) {
+		left = static_cast<std::uint32_t>(r.get(4));
+	}
+	s.soundCycles = static_cast<std::uint32_t>(r.get(4));
+	s.jingleWait = static_cast<std::uint8_t>(r.get(1));
+	const auto paused = r.get(1);
+	if (paused > 1) {
+		return fail("the script state has a bad music pause");
+	}
+	s.musicPaused = paused == 1;
+	const auto stopped = r.get(1);
+	if (stopped > 1) {
+		return fail("the script state has a bad music stop");
+	}
+	s.musicStopped = stopped == 1;
+	const auto ownMusic = r.get(1);
+	const auto sequence = static_cast<std::uint16_t>(r.get(2));
+	if (ownMusic > 1 || (ownMusic == 0 && sequence != 0)) {
+		return fail("the script state has a bad music of its own");
+	}
+	if (ownMusic == 1) {
+		s.music = sequence;
+	}
+	const auto mark = r.get(1);
+	if (mark > 1) {
+		return fail("the script state has a bad section 12 mark");
+	}
+	s.section12Mark = mark == 1;
+	for (auto *bits : {&s.frontierClears.records, &s.frontierClears.ones}) {
+		for (std::uint8_t &cleared : *bits) {
+			cleared = static_cast<std::uint8_t>(r.get(1));
+		}
+	}
+	for (std::uint8_t *bits : {&s.frontierClears.factory, &s.frontierClears.hall, &s.frontierClears.castle,
+							   &s.frontierClears.arcade}) {
+		*bits = static_cast<std::uint8_t>(r.get(1));
+	}
+	if (s.frontierClears.records.back() >> (kFrontierRecordIds % 8) != 0 ||
+		s.frontierClears.ones.back() >> (kFrontierRecordIds % 8) != 0) {
+		return fail("the script state clears a Battle Frontier record past the last");
+	}
+	const auto lift = r.get(1), raised = r.get(1);
+	if (lift > 1 || raised > 1) {
+		return fail("the script state has a bad lift");
+	}
+	s.lift = lift == 1;
+	s.raise = raised == 1;
+	for (std::uint32_t &w : s.journal) {
+		w = static_cast<std::uint32_t>(r.get(4));
+	}
+	for (std::uint8_t &k : s.kindBytes) {
+		k = static_cast<std::uint8_t>(r.get(1));
+	}
+	for (auto *group : {&s.group1, &s.group2}) {
+		for (Record &e : *group) {
+			e.kind = static_cast<std::uint8_t>(r.get(1));
+			e.count = static_cast<std::uint8_t>(r.get(1));
+			for (std::uint8_t &d : e.date) {
+				d = static_cast<std::uint8_t>(r.get(1));
+			}
+			e.value = static_cast<std::uint16_t>(r.get(2));
+			e.place = static_cast<std::uint8_t>(r.get(1));
+			e.gender = static_cast<std::uint8_t>(r.get(1));
+			e.language = static_cast<std::uint8_t>(r.get(1));
+			e.version = static_cast<std::uint8_t>(r.get(1));
+			for (std::uint16_t &c : e.name) {
+				c = static_cast<std::uint16_t>(r.get(2));
+			}
+		}
+	}
+	s.musicVolume.from = static_cast<std::uint8_t>(r.get(1));
+	s.musicVolume.to = static_cast<std::uint8_t>(r.get(1));
+	s.musicVolume.ticks = static_cast<std::uint16_t>(r.get(2));
+	s.musicVolume.left = static_cast<std::uint16_t>(r.get(2));
+	const auto tick = r.get(1);
+	if (s.musicVolume.from > fullVolume || s.musicVolume.to > fullVolume || s.musicVolume.left > s.musicVolume.ticks ||
+		tick > 1) {
+		return fail("the script state has a bad volume fade");
+	}
+	s.soundTick = tick == 1;
+	s.musicStarts = static_cast<std::uint8_t>(r.get(1));
+	const auto slotted = r.get(1);
+	std::array<std::uint8_t, kSpecialSlotSize> slot{};
+	for (std::uint8_t &byte : slot) {
+		byte = static_cast<std::uint8_t>(r.get(1));
+	}
+	if (slotted > 1 || (slotted == 0 && slot != std::array<std::uint8_t, kSpecialSlotSize>{})) {
+		return fail("the script state has a bad special slot");
+	}
+	if (slotted == 1) {
+		s.specialSlot = slot;
+	}
+	const auto warpMoves = r.get(4);
+	if (warpMoves > kMostSounds) {
+		return fail(std::format("the script state has {} warp moves", warpMoves));
+	}
+	for (std::uint64_t i = 0; i < warpMoves && !r.past; ++i) {
+		WarpMove w;
+		w.index = static_cast<std::uint16_t>(r.get(2));
+		w.x = static_cast<std::uint16_t>(r.get(2));
+		w.z = static_cast<std::uint16_t>(r.get(2));
+		s.warpMoves.push_back(w);
+	}
+	const auto doors = r.get(4);
+	if (doors > kMostDoors) {
+		return fail(std::format("the script state has {} doors", doors));
+	}
+	for (std::uint64_t i = 0; i < doors && !r.past; ++i) {
+		Door d;
+		d.tag = static_cast<std::uint8_t>(r.get(1));
+		d.x = static_cast<std::uint16_t>(r.get(2));
+		d.z = static_cast<std::uint16_t>(r.get(2));
+		d.model = static_cast<std::uint16_t>(r.get(2));
+		d.animation = static_cast<std::uint8_t>(r.get(1));
+		d.elapsed = static_cast<std::uint16_t>(r.get(2));
+		if (d.tag == 0 || (d.animation > 1 && d.animation != kDoorStill) || d.elapsed > kDoorFrames) {
+			return fail("the script state has a bad door");
+		}
+		s.doors.push_back(d);
+	}
+	const auto replied = r.get(1);
+	const auto reply = static_cast<std::uint16_t>(r.get(2));
+	if (replied > 1 || (replied == 0 && reply != 0)) {
+		return fail("the script state has a bad reply word");
+	}
+	if (replied == 1) {
+		s.reply = reply;
+	}
+	const auto marks = r.get(1);
+	if (!unpack(marks, {&s.saveInfo, &s.saveClock, &s.savingLook, &s.saveAsked, &s.saveWritten, &s.profileMark,
+						&s.extraSaveAsked, &s.clearMark})) {
+		return fail("the script state has bad save marks");
+	}
+	s.section7Mark = static_cast<std::uint8_t>(r.get(1));
+	const auto shoes = r.get(1);
+	s.options = static_cast<std::uint16_t>(r.get(2));
+	const auto asked = r.get(1);
+	const SequenceVolume volume{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint8_t>(r.get(1))};
+	if (!unpack(shoes, {&s.runningShoes, &s.dexGiven, &s.dexGenders, &s.dexLanguages}) || asked > 1 || volume.volume > kMaxSequenceVolume || (asked == 0 && volume != SequenceVolume{})) {
+		return fail("the script state has bad running shoes or a bad volume");
+	}
+	if (asked == 1) {
+		s.sequenceVolume = volume;
+	}
+	if (!unpack(r.get(1), {&s.screensBlank, &s.fieldClosed})) {
+		return fail("the script state has a bad blank screen or closed field mark");
+	}
+	const auto giving = r.get(1);
+	Gift gift;
+	gift.species = static_cast<std::uint16_t>(r.get(2));
+	gift.level = static_cast<std::uint8_t>(r.get(1));
+	gift.item = static_cast<std::uint16_t>(r.get(2));
+	const auto egg = r.get(1);
+	const auto eggPlace = static_cast<std::uint16_t>(r.get(2));
+	if (egg == 1) {
+		gift.eggPlace = eggPlace;
+	}
+	const auto added = r.get(1);
+	if (giving > 1 || added > 1 || egg > 1 || (egg == 0 && eggPlace != 0) || (giving == 0 && gift != Gift{})) {
+		return fail("the script state has a bad gift");
+	}
+	if (giving == 1) {
+		s.gift = gift;
+	}
+	s.giftAdded = added == 1;
+	const auto screen = r.get(1), picked = r.get(1);
+	const auto pick = static_cast<std::uint16_t>(r.get(2));
+	if (screen > 1 || picked > 1 || (picked == 0 && pick != 0) ||
+		(picked == 1 && std::ranges::find(kStarters, pick) == kStarters.end())) {
+		return fail("the script state has a bad starter screen");
+	}
+	s.starterScreen = screen == 1;
+	if (picked == 1) {
+		s.starterPick = pick;
+	}
+	const auto whiteOut = r.get(1);
+	if (whiteOut > 1) {
+		return fail("the script state has a bad white-out");
+	}
+	s.whiteOut = whiteOut == 1;
+	s.badgesGiven = static_cast<std::uint8_t>(r.get(1));
+	s.moneyTaken = static_cast<std::uint32_t>(r.get(4));
+	if (const auto first = r.get(1); first > 1) {
+		return fail("the script state has a bad first clear");
+	} else {
+		s.firstClear = first == 1;
+	}
+	if (const auto has = r.get(1), coins = r.get(2); has > 1) {
+		return fail("the script state has bad coins");
+	} else if (has == 1) {
+		s.coins = static_cast<std::uint16_t>(coins);
+	}
+	return {};
+}
+
+}  // namespace pt::script::state_parts
