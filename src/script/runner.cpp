@@ -15,6 +15,35 @@ std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std
 
 constexpr std::uint16_t kEntryEnd = 0xFD13;
 
+// One step of 774's list (script-commands/700-799.md, Command 774): the cursor's row runs to the middle of the window,
+// row 3 going up and 4 going down with 8 rows, and the list then scrolls under it; at the list's ends the row runs to
+// the window's edge and stops.
+void scrollStep(Menu &menu, bool down) {
+	const auto count = static_cast<std::uint8_t>(menu.options.size());
+	const auto rows = std::min(count, kListRows);
+	const auto upHold = static_cast<std::uint8_t>(rows / 2 == 0 ? 0 : rows / 2 - 1);
+	const auto downHold = static_cast<std::uint8_t>((rows + 1) / 2);
+	auto row = static_cast<std::uint8_t>(menu.cursor - menu.top);
+	if (!down) {
+		if (menu.top == 0) {
+			row = row > 0 ? static_cast<std::uint8_t>(row - 1) : row;
+		} else if (row > upHold) {
+			--row;
+		} else {
+			row = upHold;
+			--menu.top;
+		}
+	} else if (menu.top == count - rows) {
+		row = row + 1 < rows ? static_cast<std::uint8_t>(row + 1) : row;
+	} else if (row < downHold) {
+		++row;
+	} else {
+		row = downHold;
+		++menu.top;
+	}
+	menu.cursor = static_cast<std::uint8_t>(menu.top + row);
+}
+
 // The choice menu's answer this frame, if it ends: keys count from `kMenuDeaf` frames after 67, one a frame, A before B
 // before up before down before left and right; up and down wrap only with 4 or more options, and never in 68's list;
 // left and right move by a column in 72's columns (game-scripts.md, Choice menus, List menus, Command 72).
@@ -29,6 +58,18 @@ std::optional<std::uint16_t> answered(Menu &menu, const Input &input) {
 	}
 	if ((input.pressed & pad::b) != 0) {
 		return menu.cancel ? std::optional<std::uint16_t>{kMenuCancelled} : std::nullopt;
+	}
+	if (menu.keptIn) {
+		// 774's list: up and down a row, left and right a window's rows (script-commands/700-799.md, Command 774).
+		const auto rows = std::min(count, kListRows);
+		if ((input.pressed & (pad::up | pad::down)) != 0) {
+			scrollStep(menu, (input.pressed & pad::up) == 0);
+		} else if ((input.pressed & (pad::left | pad::right)) != 0) {
+			for (std::uint8_t i = 0; i < rows; ++i) {
+				scrollStep(menu, (input.pressed & pad::left) == 0);
+			}
+		}
+		return std::nullopt;
 	}
 	if ((input.pressed & pad::up) != 0) {
 		menu.cursor = menu.cursor > 0 ? static_cast<std::uint8_t>(menu.cursor - 1)
@@ -279,6 +320,15 @@ Result<Next> afterMenu(ScriptState &state, Context &c, const Input &input) {
 	// The script goes on kMenuAfter frames after a press on an even frame after 67 or 71, one more on an odd one, and
 	// one more again for 65's and 69's menus (game-scripts.md, Choice menus).
 	const auto answer = answered(*state.menu, input);
+	// 774's list writes its place back after each move (script-commands/700-799.md, Command 774).
+	if (const auto kept = state.menu->keptIn) {
+		const auto row = static_cast<std::uint16_t>(state.menu->cursor - state.menu->top);
+		for (const auto &[variable, value] : {std::pair{(*kept)[0], std::uint16_t{state.menu->top}}, std::pair{(*kept)[1], row}}) {
+			if (auto set = setVariable(state, variable, value); !set) {
+				return std::unexpected(std::move(set.error()));
+			}
+		}
+	}
 	const auto after = static_cast<std::uint16_t>(kMenuAfter - 1 + (state.menu->age & 1) + (state.menu->own ? 1 : 0));
 	if (answer) {
 		state.menu.reset();

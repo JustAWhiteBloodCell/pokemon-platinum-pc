@@ -109,6 +109,36 @@ Commands::Meaning show(Command command, bool list) {
 	};
 }
 
+// 774 (script-commands/700-799.md, Command 774): two variables, the first row shown and the cursor's row in the window;
+// shows 68's list from there as 71 does, and writes both back after each move. The game takes any values; the engine
+// refuses a place outside the list.
+Result<Flow> onShowListFrom(Machine &m) {
+	auto topIn = m.u16();
+	auto rowIn = topIn ? m.u16() : std::unexpected(topIn.error());
+	if (!rowIn) {
+		return std::unexpected(rowIn.error());
+	}
+	auto topNow = variable(m.state(), *topIn);
+	auto rowNow = topNow ? variable(m.state(), *rowIn) : std::unexpected(topNow.error());
+	if (!rowNow) {
+		return std::unexpected(rowNow.error());
+	}
+	auto &menu = m.state().menu;
+	if (!menu || menu->shown || menu->options.empty() || !menu->list) {
+		return fail("774: there is no list menu with options to show");
+	}
+	const std::size_t count = menu->options.size();
+	const std::size_t rows = std::min<std::size_t>(count, kListRows);
+	const std::size_t top = *topNow, row = *rowNow;
+	if (top > count - rows || row >= rows) {
+		return fail(std::format("774: row {} from {} lies outside a list of {} shown {} at a time", row, top, count, rows));
+	}
+	menu->top = static_cast<std::uint8_t>(top);
+	menu->cursor = static_cast<std::uint8_t>(top + row);
+	menu->keptIn = std::array<std::uint16_t, 2>{*topIn, *rowIn};
+	return show(Command::ShowListFrom, true)(m);
+}
+
 // 524 (script-commands/500-599.md, Command 524): no operands; shows the message of the script's bank that the talked-to
 // person's event word 6 names, as 44 does.
 Result<Flow> onShowTalkerMessage(Machine &m) {
@@ -877,6 +907,7 @@ void addTextCommands(Commands &c) {
 	c.set(Command::PrizeEntry, onPrizeEntry);
 	c.set(Command::HasCoins, onHasCoins);
 	c.set(Command::TakeCoins, onTakeCoins);
+	c.set(Command::ShowListFrom, onShowListFrom);
 	for (const CountBox *kind : {&kMoneyBox, &kCoinBox}) {
 		c.set(kind->open, [kind](Machine &m) { return openBox(m, *kind); });
 		c.set(kind->close, [kind](Machine &m) { return closeBox(m, *kind); });

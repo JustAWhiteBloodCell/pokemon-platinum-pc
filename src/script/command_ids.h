@@ -115,6 +115,7 @@ enum class Command : std::uint16_t {
 	PrizeEntry = 678,
 	TakeCoins = 680,
 	HasCoins = 681,
+	ShowListFrom = 774,
 	HasMoneyValue = 427,
 	AddToRecordValue = 820,
 	EggWaiting = 447,

@@ -4218,6 +4218,51 @@ void bagTests() {
 		PT_CHECK((mark(0, 588, 7, 4) == std::pair{std::uint16_t{0}, Sounds{}}));
 		PT_CHECK(mark(0x7E, 588, 4, 7).first == 0x104 && mark(0x7F, 592, 5, 5).first == 0x104);
 	}
+	// 774, as tools/harness/script_scroll_list.py ran it: 68's list of 20 from (first row, cursor row) in 0x8005 and 0x8006,
+	// keys 6 frames apart from frame 10; both written back after each move, the answer the option at their sum.
+	{
+		const auto from = [&](std::uint16_t top, std::uint16_t row, std::vector<std::uint16_t> keys) {
+			Builder f(1);
+			f.entry(0);
+			f.op(setUpList).u8(20).u8(1).u8(0).u8(1).u16(0x8004);
+			for (std::uint16_t i = 0; i < 20; ++i) {
+				f.op(addListOption).u16(i).u16(0xFF).u16(i);
+			}
+			f.op(showListFrom).u16(0x8005).u16(0x8006).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			PT_CHECK(script::setVariable(s, 0x8005, top) && script::setVariable(s, 0x8006, row));
+			const bool shown = script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {});
+			for (int k = 1; k < 300 && shown && !s.contexts.empty(); ++k) {
+				script::Input in;
+				const auto at = static_cast<std::size_t>((k - 10) / 6);
+				if (k >= 10 && (k - 10) % 6 == 0 && at < keys.size()) {
+					in.pressed = keys[at];
+					in.press = keys[at] == script::pad::a;
+				}
+				PT_CHECK(script::step(s, commands, one(file), in));
+				if (s.menu && k == 12) {
+					PT_CHECK(script::load(script::save(s)) == s);
+				}
+			}
+			return shown && s.contexts.empty() ? std::optional<std::array<std::uint16_t, 3>>{{*script::variable(s, 0x8005),
+				*script::variable(s, 0x8006), *script::variable(s, 0x8004)}} : std::nullopt;
+		};
+		using script::pad::a, script::pad::b, script::pad::down, script::pad::up, script::pad::right;
+		using Place = std::optional<std::array<std::uint16_t, 3>>;
+		PT_CHECK((from(5, 2, {a}) == Place{{5, 2, 7}}));
+		PT_CHECK((from(5, 2, {down, a}) == Place{{5, 3, 8}} && from(5, 2, {down, down, a}) == Place{{5, 4, 9}}));
+		PT_CHECK((from(5, 2, {down, down, down, a}) == Place{{6, 4, 10}}));
+		PT_CHECK((from(5, 2, {up, a}) == Place{{4, 3, 7}}));
+		std::vector<std::uint16_t> downs(25, down), ups(25, up);
+		downs.push_back(a);
+		ups.push_back(a);
+		PT_CHECK((from(0, 0, downs) == Place{{12, 7, 19}} && from(12, 7, ups) == Place{{0, 0, 0}}));
+		PT_CHECK((from(0, 0, {right, a}) == Place{{4, 4, 8}}));
+		PT_CHECK((from(5, 2, {b}).value_or(std::array<std::uint16_t, 3>{})[2] == script::kMenuCancelled));
+		// The game takes any place; the engine refuses one outside the list.
+		PT_CHECK(!from(13, 0, {a}) && !from(0, 8, {a}));
+	}
 	// 64-67, as tools/harness/script_menu.py ran them: keys count from 5 frames after 67, A gives the option's value
 	// and the script goes on 4 frames later; down moves (no wrap with 2 options), B cancels only with cancel 1.
 	{

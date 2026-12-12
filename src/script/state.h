@@ -206,8 +206,14 @@ struct Menu {
 	std::uint8_t columns = 1;
 	// Set up by 65 or 69, whose answer goes on a frame later than 64's (game-scripts.md, Choice menus).
 	bool own = false;
+	// 774's list (script-commands/700-799.md, Command 774): the first row shown, and the variables the first row and
+	// the cursor's row in the window are written back to after each move; none for 71's.
+	std::uint8_t top = 0;
+	std::optional<std::array<std::uint16_t, 2>> keptIn = std::nullopt;
 	bool operator==(const Menu &) const = default;
 };
+// The rows 774's list shows at most (script-commands/700-799.md, Command 774).
+inline constexpr std::uint8_t kListRows = 8;
 
 // Save section 23's Battle Frontier records (u16 record id n at + 2n, saves.md) and bits that 709, 721, 725 and 732
 // write (script-commands/700-799.md, Commands 709 and 721, Commands 725 and 732). A set bit of `records` makes the
