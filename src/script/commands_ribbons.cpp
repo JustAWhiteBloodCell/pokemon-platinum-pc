@@ -1,0 +1,208 @@
+// Ribbons, effort and Rotom's forms: what the engine does for each command (docs/design/script-runner.md).
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <format>
+#include <string_view>
+#include <utility>
+
+#include "script/command_parts.h"
+#include "script/movement.h"
+#include "script/score.h"
+
+namespace pt::script {
+
+namespace {
+
+// 559 (script-commands/500-599.md, Command 559): how many different ribbons the party holds. The game's scan takes 2
+// frames a member; the engine goes on at once.
+Result<std::uint16_t> ribbonCountAnswer(Machine &m) {
+	if (!m.input().ribbonCount) {
+		return fail("559 asks for the party, and no party is given here");
+	}
+	return std::uint16_t{*m.input().ribbonCount};
+}
+
+// Ribbon `k`'s field and bit (script-commands/500-599.md, Commands 560, 561 and 563), or a failure naming `command`.
+// The game reads past the table's 80 rows; the engine fails there.
+Result<std::pair<std::uint16_t, RibbonBit>> ribbonOf(Machine &m, std::uint16_t command, std::uint16_t k) {
+	const std::span<const std::uint16_t> fields = m.input().ribbonFields;
+	if (fields.size() != kRibbonCount) {
+		return fail(std::format("{} needs the ribbon table from the ARM9 code", command));
+	}
+	if (k >= fields.size()) {
+		return fail(std::format("{} asks for ribbon {}, past the {} in the table", command, k, fields.size()));
+	}
+	const auto bit = ribbonBit(fields[k]);
+	if (!bit) {
+		return fail(std::format("{}: ribbon {}'s field {} is no ribbon bit", command, k, fields[k]));
+	}
+	return std::pair{fields[k], *bit};
+}
+
+// The party's size, or a failure naming `command` where no party is given or `slot` is past it. The game checks no
+// slot; the engine fails past the party.
+Result<std::size_t> partySlot(std::size_t size, bool given, std::uint16_t command, std::uint16_t slot) {
+	if (!given) {
+		return fail(std::format("{} asks for the party, and no party is given here", command));
+	}
+	if (slot >= size) {
+		return fail(std::format("{} asks for party slot {}, past the {} in the party", command, slot, size));
+	}
+	return size;
+}
+
+// 560 (script-commands/500-599.md, Commands 560, 561 and 563): a variable, then a slot and a ribbon (values); the
+// variable gets 1 if that member holds the ribbon, or 561 gave it, else 0.
+Result<Flow> onHasRibbon(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto asked = values<2>(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	const auto [slot, k] = *asked;
+	const auto &party = m.input().partyRibbons;
+	auto size = partySlot(party ? party->size() : 0, party.has_value(), 560, slot);
+	auto ribbon = size ? ribbonOf(m, 560, k) : std::unexpected(size.error());
+	if (!ribbon) {
+		return std::unexpected(ribbon.error());
+	}
+	const auto [field, bit] = *ribbon;
+	const bool given = std::ranges::find(m.state().ribbonsGiven, RibbonGiven{static_cast<std::uint8_t>(slot), field}) !=
+					   m.state().ribbonsGiven.end();
+	const bool held = ((*party)[slot][bit.run] >> bit.bit & 1) != 0;
+	auto set = setVariable(m.state(), *out, held || given ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// A party member's form, after the forms 772 set (script-commands/700-799.md, Commands 771, 772 and 773).
+std::uint8_t formOf(Machine &m, std::size_t slot) {
+	std::uint8_t form = (*m.input().partyForms)[slot];
+	for (const RotomForm &f : m.state().rotomForms) {
+		form = f.slot == slot ? f.form : form;
+	}
+	return form;
+}
+
+// 771 (script-commands/700-799.md, Commands 771, 772 and 773): two variables; the first gets how many Rotom that are
+// not eggs are in a form other than 0, the second the first one's slot, or 0xFF.
+Result<Flow> onCountChangedRotom(Machine &m) {
+	constexpr std::uint16_t kNoSlot = 0xFF;
+	auto count = m.u16();
+	auto first = count ? m.u16() : std::unexpected(count.error());
+	if (!first) {
+		return std::unexpected(first.error());
+	}
+	const auto &species = m.input().partySpecies;
+	const auto &forms = m.input().partyForms;
+	if (!species || !forms || forms->size() != species->size()) {
+		return fail("771 needs the party's species and forms");
+	}
+	std::uint16_t n = 0, at = kNoSlot;
+	for (std::size_t s = 0; s < species->size(); ++s) {
+		if ((*species)[s] == kRotom && formOf(m, s) != 0) {
+			at = n++ == 0 ? static_cast<std::uint16_t>(s) : at;
+		}
+	}
+	auto set = setVariable(m.state(), *count, n);
+	set = set ? setVariable(m.state(), *first, at) : set;
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 772 (script-commands/700-799.md, Commands 771, 772 and 773): a party slot, a move slot, an unused value and a form
+// (values); a Rotom takes the form, another species does not change. The engine refuses a form past 5 and a move slot
+// past 3. Whoever keeps the party changes its moves (sim::form::setRotomForm).
+Result<Flow> onSetRotomForm(Machine &m) {
+	constexpr std::uint16_t kMoveSlots = 4;
+	auto asked = values<4>(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	const auto [slot, moveSlot, unused, form] = *asked;
+	const auto &species = m.input().partySpecies;
+	auto size = partySlot(species ? species->size() : 0, species.has_value() && m.input().partyForms.has_value(), 772,
+						  slot);
+	if (!size) {
+		return std::unexpected(size.error());
+	}
+	if (form >= kRotomForms || moveSlot >= kMoveSlots) {
+		return fail(std::format("772: form {} or move slot {} is out of range", form, moveSlot));
+	}
+	if ((*species)[slot] == kRotom) {
+		m.state().rotomForms.push_back(RotomForm{static_cast<std::uint8_t>(slot), static_cast<std::uint8_t>(form),
+												 static_cast<std::uint8_t>(moveSlot)});
+	}
+	return Flow::Continue;
+}
+
+// 773 (script-commands/700-799.md, Commands 771, 772 and 773): a party slot (a value) and a variable, which gets the
+// member's form.
+Result<Flow> onFormOf(Machine &m) {
+	auto asked = values<1>(m);
+	auto out = asked ? m.u16() : std::unexpected(asked.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto &forms = m.input().partyForms;
+	auto size = partySlot(forms ? forms->size() : 0, forms.has_value(), 773, (*asked)[0]);
+	if (!size) {
+		return std::unexpected(size.error());
+	}
+	auto set = setVariable(m.state(), *out, formOf(m, (*asked)[0]));
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 561 (script-commands/500-599.md, Commands 560, 561 and 563): a slot and a ribbon (values); that member gets the
+// ribbon. The game's record of a 15th to 35th ribbon (save section 27) is not kept.
+Result<Flow> onGiveRibbon(Machine &m) {
+	auto asked = values<2>(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	const auto [slot, k] = *asked;
+	const auto &party = m.input().partyRibbons;
+	auto size = partySlot(party ? party->size() : 0, party.has_value(), 561, slot);
+	auto ribbon = size ? ribbonOf(m, 561, k) : std::unexpected(size.error());
+	if (!ribbon) {
+		return std::unexpected(ribbon.error());
+	}
+	m.state().ribbonsGiven.push_back(RibbonGiven{static_cast<std::uint8_t>(slot), ribbon->first});
+	return Flow::Continue;
+}
+
+// 563 (script-commands/500-599.md, Commands 560, 561 and 563): a variable, then a slot (a value); the variable gets
+// the member's six effort values summed.
+Result<Flow> onEffortTotal(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto asked = values<1>(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	const auto &effort = m.input().partyEffort;
+	if (auto size = partySlot(effort ? effort->size() : 0, effort.has_value(), 563, (*asked)[0]); !size) {
+		return std::unexpected(size.error());
+	}
+	auto set = setVariable(m.state(), *out, (*effort)[(*asked)[0]]);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+}  // namespace
+
+void addRibbonCommands(Commands &c) {
+	c.set(Command::RibbonCount, given(Command::RibbonCount, ribbonCountAnswer));
+	c.set(Command::HasRibbon, onHasRibbon);
+	c.set(Command::GiveRibbon, onGiveRibbon);
+	c.set(Command::EffortTotal, onEffortTotal);
+	c.set(Command::CountChangedRotom, onCountChangedRotom);
+	c.set(Command::SetRotomForm, onSetRotomForm);
+	c.set(Command::FormOf, onFormOf);
+}
+
+}  // namespace pt::script

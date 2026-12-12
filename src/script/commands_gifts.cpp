@@ -1,0 +1,233 @@
+// Pokémon given and traded, the starters and the party pick: what the engine does for each command
+// (docs/design/script-runner.md).
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <format>
+#include <string_view>
+#include <utility>
+
+#include "script/command_parts.h"
+#include "script/movement.h"
+#include "script/score.h"
+
+namespace pt::script {
+
+namespace {
+
+Result<Flow> onHealParty(Machine &m) {
+	m.state().heal = true;
+	return Flow::Continue;
+}
+
+// 180 and 181 (script-commands/100-199.md, Commands 180 and 181): the starter screen, then its pick into
+// kStarterVariable.
+Result<Flow> onOpenStarters(Machine &m) {
+	m.state().starterScreen = true;
+	m.state().starterPick.reset();
+	m.context().until = Until::Starter;
+	return Flow::Yield;
+}
+
+Result<Flow> onTakeStarter(Machine &m) {
+	if (!m.state().starterPick) {
+		return fail("181 with no starter picked: the game reads a freed block there");
+	}
+	auto set = setVariable(m.state(), kStarterVariable, *m.state().starterPick);
+	if (!set) {
+		return std::unexpected(set.error());
+	}
+	m.state().starterPick.reset();
+	return Flow::Continue;
+}
+
+// 150 (script-commands/100-199.md, Command 150): species, level and item (values), then the variable for the result.
+Result<Flow> onGivePokemon(Machine &m) {
+	auto read = values<3>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 3> v = *read;
+	auto target = m.u16();
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	if (auto known = variable(m.state(), *target); !known) {
+		return fail(std::format("150: {}", known.error().message));
+	}
+	m.state().gift = Gift{v[0], static_cast<std::uint8_t>(v[1]), v[2]};
+	m.state().giftAdded = false;
+	m.context().answer = *target;
+	m.context().until = Until::Gift;
+	m.context().wait = kGiftFrames - 1;
+	return Flow::Yield;
+}
+
+// 151 (script-commands/100-199.md, Command 151): an egg of a species from a place (values). A full party takes nothing
+// and the script goes on; otherwise the egg is given as 150 gives a Pokémon.
+Result<Flow> onGiveEgg(Machine &m) {
+	auto read = values<2>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 2> v = *read;
+	const auto &party = m.input().partySpecies;
+	if (!party) {
+		return fail("151 with no party given");
+	}
+	if (party->size() >= kPartySize) {
+		return Flow::Continue;
+	}
+	m.state().gift = Gift{v[0], 0, 0, static_cast<std::uint16_t>(kSpecialPlaces + v[1])};
+	m.state().giftAdded = false;
+	m.context().until = Until::Egg;
+	m.context().wait = kGiftFrames - 1;
+	return Flow::Yield;
+}
+
+// 187 (script-commands/100-199.md, Command 187): a party member's nickname from the naming screen. A slot (a value),
+// then the variable that gets kNameWritten or kNameKept once the screen has closed.
+Result<Flow> onNameMember(Machine &m) {
+	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	auto out = slot ? m.u16() : std::unexpected(slot.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto &party = m.input().partySpecies;
+	if (!party) {
+		return fail("187 with no party given");
+	}
+	if (*slot >= party->size()) {
+		return fail(std::format("187 names party slot {} of {}", *slot, party->size()));
+	}
+	m.state().naming = Naming{static_cast<std::uint8_t>(*slot)};
+	m.context().until = Until::Naming;
+	m.context().answer = *out;
+	return Flow::Yield;
+}
+
+// 550-554, 677 and 403 (script-commands/500-599.md, Commands 550-554): an in-game trade. 550 loads a record by its
+// number (a byte), 552 gives the species its trainer wants, 553 trades a party member (a value) for it, 554 lets the
+// record go.
+Result<Flow> onLoadTrade(Machine &m) {
+	auto n = m.u8();
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	if (*n >= m.input().tradeWanted.size()) {
+		return fail(std::format("550 loads trade {}, and {} records are given here", *n, m.input().tradeWanted.size()));
+	}
+	m.state().trade = *n;
+	return Flow::Continue;
+}
+
+Result<std::uint16_t> tradeWantedAnswer(Machine &m) {
+	const std::optional<std::uint8_t> trade = m.state().trade;
+	if (!trade || *trade >= m.input().tradeWanted.size()) {
+		return fail("552 with no trade loaded: the game reads a freed block there");
+	}
+	return m.input().tradeWanted[*trade];
+}
+
+Result<Flow> onMakeTrade(Machine &m) {
+	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	if (!m.state().trade) {
+		return fail("553 with no trade loaded: the game reads a freed block there");
+	}
+	if (*slot >= kPartySize) {
+		return fail(std::format("553 trades party slot {}", *slot));
+	}
+	TradeDemo asked;
+	asked.trade = *m.state().trade;
+	asked.slot = static_cast<std::uint8_t>(*slot);
+	m.state().tradeDemo = std::move(asked);
+	m.context().until = Until::Trade;
+	return Flow::Yield;
+}
+
+Result<Flow> onEndTrade(Machine &m) {
+	m.state().trade.reset();
+	return Flow::Continue;
+}
+
+// 677 opens the party screen to pick a member; 403 gives the pick, or kNoPartyPick. 401 opens the same screen without
+// 677's check on the member picked, which the engine does not make either (script-commands/400-499.md, Command 401).
+Result<Flow> onOpenPartyPick(Machine &m) {
+	m.state().partyScreen = true;
+	m.state().partyPick.reset();
+	m.context().until = Until::PartyPick;
+	return Flow::Yield;
+}
+
+Result<std::uint16_t> partyPickAnswer(Machine &m) {
+	if (!m.state().partyPick) {
+		return fail("403 with no party screen closed before it");
+	}
+	return *m.state().partyPick;
+}
+
+// 222 (script-commands/200-299.md, Command 222): the variable gets kStarterVariable's value.
+Result<Flow> onReadStarter(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto species = variable(m.state(), kStarterVariable);
+	if (!species) {
+		return std::unexpected(species.error());
+	}
+	auto set = setVariable(m.state(), *out, *species);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 411 (script-commands/400-499.md, Command 411): a variable, then the slot left out (a value; 6 or more leaves none out).
+Result<Flow> onCountFitBut(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto left = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!left) {
+		return std::unexpected(left.error());
+	}
+	const auto fit = m.input().fitSlots;
+	if (!fit) {
+		return fail("411 needs the party");
+	}
+	std::uint16_t count = 0;
+	for (std::uint16_t i = 0; i < kPartySlots; ++i) {
+		if (i != *left && (*fit >> i & 1) != 0) {
+			++count;
+		}
+	}
+	if (auto set = setVariable(m.state(), *out, count); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
+}  // namespace
+
+void addGiftCommands(Commands &c) {
+	c.set(Command::HealParty, onHealParty);
+	c.set(Command::OpenStarters, onOpenStarters);
+	c.set(Command::TakeStarter, onTakeStarter);
+	c.set(Command::GivePokemon, onGivePokemon);
+	c.set(Command::GiveEgg, onGiveEgg);
+	c.set(Command::NameMember, onNameMember);
+	c.set(Command::ReadStarter, onReadStarter);
+	c.set(Command::CountFitBut, onCountFitBut);
+	c.set(Command::LoadTrade, onLoadTrade);
+	c.set(Command::TradeWanted, given(Command::TradeWanted, tradeWantedAnswer));
+	c.set(Command::MakeTrade, onMakeTrade);
+	c.set(Command::EndTrade, onEndTrade);
+	c.set(Command::OpenPartyPick, onOpenPartyPick);
+	c.set(Command::OpenPlainPick, onOpenPartyPick);
+	c.set(Command::PartyPick, given(Command::PartyPick, partyPickAnswer));
+}
+
+}  // namespace pt::script

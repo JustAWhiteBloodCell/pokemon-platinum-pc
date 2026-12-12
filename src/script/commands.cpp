@@ -661,6 +661,10 @@ Commands Commands::engine() {
 	addPeopleCommands(c);
 	addFieldCommands(c);
 	addPartyCommands(c);
+	addRibbonCommands(c);
+	addGiftCommands(c);
+	addShopCommands(c);
+	addKeyCommands(c);
 	addSaveCommands(c);
 	addFrontierCommands(c);
 	addRecordCommands(c);
