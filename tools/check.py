@@ -276,6 +276,8 @@ def judge_r1(out, err):
 		return False, [f"R1 failed, not measured: the bench stopped before Vulkan ran (its build or start, not the "
 		               f"speed); its last error: {last.strip()}"]
 	notes = ["OpenGL not judged for R1 for now (O36)"] if "opengl" in failures else []
+	if failures.get("vulkan", "").startswith("vulkan: timed out"):
+		return False, notes + [f"R1 failed, not measured: {failures['vulkan'].removeprefix('vulkan: ')}"]
 	if "vulkan" not in failures:
 		return True, notes
 	if SOFTWARE_DRAWING.search(results.get("vulkan", "")):

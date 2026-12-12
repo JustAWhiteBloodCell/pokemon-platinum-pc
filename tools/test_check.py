@@ -99,6 +99,36 @@ class SpeedGateTest(unittest.TestCase):
 		self.assertEqual(ran.call_count, check.BENCH_TRIES)
 		self.assertIn("its last error: flatpak: bwrap failed", printed.getvalue())
 
+	def test_a_run_past_its_timeout_is_killed_with_its_children(self):
+		import os, time
+		import bench
+		# A run that never ends, as pt_play's deadlock: it starts a child that ignores SIGTERM, and both sleep.
+		never = ("import signal, subprocess, sys, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+		         "child = subprocess.Popen([sys.executable, '-c', 'import signal, time; "
+		         "signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(600)']); "
+		         "print('started', child.pid, file=sys.stderr, flush=True); time.sleep(600)")
+		code, out, err = bench.run_bounded([sys.executable, "-c", never], 2)
+		self.assertIsNone(code)
+		child = int(err.split()[1])
+		for _ in range(50):  # the child, reparented, is reaped by init soon after the kill
+			try:
+				os.kill(child, 0)
+			except ProcessLookupError:
+				break
+			time.sleep(0.1)
+		else:
+			self.fail(f"process {child} still runs")
+		line = bench.timed_out("vulkan", 2, err)
+		self.assertTrue(line.startswith("vulkan: timed out after 2 s; its last lines: started "), line)
+
+	def test_a_timed_out_run_fails_unmeasured(self):
+		import bench
+		err = bench.timed_out("vulkan", 300, "a\n\nb\nc\nd\n") + "\n"
+		self.assertTrue(check.ran_vulkan("", err))
+		self.assertEqual(check.judge_r1("", err), (False, ["R1 failed, not measured: timed out after 300 s; its last "
+		                                                  "lines: b | c | d"]))
+		self.assertEqual(bench.timed_out("opengl", 300, ""), "opengl: timed out after 300 s; its last lines: no output")
+
 
 
 class ScreenshotsTest(unittest.TestCase):

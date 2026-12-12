@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 import pathlib
+import signal
 import subprocess
 import sys
 
@@ -26,6 +27,30 @@ import fetch
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DS_RATE = 33_513_982 / 560_190  # steps a second at 1x (src/platform/pacing.h)
+# The most one interface's run may take: a 3 s bench takes under 30 s, even on a busy machine. A run past it (pt_play
+# once hung in a deadlock and ignored SIGTERM) is killed with its process group.
+RUN_TIMEOUT = 300
+LAST_LINES = 3
+
+
+def run_bounded(cmd, timeout, **kwargs):
+	"""The command's (exit code, stdout, stderr); the exit code is None when it ran past `timeout` seconds and was
+	killed, with every process in its group."""
+	with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
+	                      **kwargs) as run:
+		try:
+			out, err = run.communicate(timeout=timeout)
+			return run.returncode, out, err
+		except subprocess.TimeoutExpired:
+			os.killpg(run.pid, signal.SIGKILL)
+			out, err = run.communicate()
+			return None, out, err
+
+
+def timed_out(api, timeout, err):
+	"""The failure line of a run killed at its timeout, with its last lines of stderr."""
+	last = [line.strip() for line in err.splitlines() if line.strip()][-LAST_LINES:]
+	return f"{api}: timed out after {timeout} s; its last lines: {' | '.join(last) if last else 'no output'}"
 
 
 def sdk(software, rom=None):
@@ -84,12 +109,16 @@ def main():
 				cmd.append("--software")
 		elif rom:
 			cmd += ["--zone", str(args.zone), "--rom", str(rom)]
-		done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
-		if done.returncode:
-			print(f"{api}: {done.stderr.strip()}", file=sys.stderr)
+		code, out, err = run_bounded(cmd, RUN_TIMEOUT, cwd=ROOT)
+		if code is None:
+			print(timed_out(api, RUN_TIMEOUT, err), file=sys.stderr)
 			failed = True
 			continue
-		result = json.loads(done.stdout)
+		if code:
+			print(f"{api}: {err.strip()}", file=sys.stderr)
+			failed = True
+			continue
+		result = json.loads(out)
 		speed = result["steps_per_second"] / DS_RATE
 		scene = f", zone {result['zone']}: {result['triangles']} triangles" if result["zone"] >= 0 else ""
 		if args.play is not None:
