@@ -24,11 +24,12 @@ only refused move of:
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
 With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance,
-Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up, Fling, Steel Wing, Recycle, Petal Dance, Memento, Whirlpool
-and Leaf Storm played, 735 of 921 trainers use no refused move. Counting every kind refused up front (moves,
-held items the engine does not play, and in a party of two or more a reserve's Wonder Guard or Normalize, or
-Adaptability), 706 single-battle trainers have none; the same run lists them ranked. A Levitate reserve held
-up 29 trainers alone before the switch-out test read it (battle.md, The trainer's switch-out test).
+Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up, Fling, Steel Wing, Recycle, Petal Dance, Memento,
+Whirlpool, Leaf Storm and Wring Out played, 739 of 921 trainers use no refused move. Counting every kind
+refused up front (moves, held items the engine does not play, and in a party of two or more a reserve's Wonder
+Guard or Normalize, or Adaptability), 710 single-battle trainers have none; the same run lists them ranked. A
+Levitate reserve held up 29 trainers alone before the switch-out test read it (battle.md, The trainer's
+switch-out test).
 
 ## Recoil
 
@@ -2050,10 +2051,25 @@ with no hold, 60 of 75.
 **Effect 204** (Leaf Storm 437) is a hit, then a chance's draw at 100 after the damage roll that lowers the
 user's Special Attack two stages, not past -6 (a row of the user's stage chances beside AncientPower's). The
 trainer's AI under flag 2 gives -1 at a target the move does not hurt fully, else -1 unless its own HP is
-above 80% with the target moving first or above 60% with it not, with no draw; which way the turn order reads
-is a `guess`. `confirmed`: `battle_turns.py`'s lstorm cases, the player's Leaf Storm at the wild Starly's
-Tackle, the Starly's beside Tackle, and the trainer's beside Tackle under flags 0x01, 0x03 and 0x07: 23 cases,
-132 of 132 turns the same; with a fall of 1, 11 of 34; without flag 2's -1, 115 of 118.
+above 80% with the target moving first or above 60% with it not, with no draw, and refused at equal speeds
+(the game's turn-order test draws on a tie); `confirmed` by the order cases, the trainer's at 140 of 200 HP
+against a Normal player faster and slower: 16 cases, 64 of 64 turns, and with the turn order not read, 37 of
+45. `confirmed`: `battle_turns.py`'s lstorm cases, the player's Leaf Storm at the wild Starly's Tackle, the
+Starly's beside Tackle, and the trainer's beside Tackle under flags 0x01, 0x03 and 0x07: 23 cases, 132 of 132
+turns the same; with a fall of 1, 11 of 34; without flag 2's -1, 115 of 118.
+
+## Wring Out
+
+**Effect 237** (Wring Out 378) has power 1 + 120 x the target's HP / its maximum HP (1 to 121), worked out
+before the accuracy draw; then accuracy, critical and roll as any hit. The trainer's AI estimates it at 0, as
+Magnitude, so it is never its strongest and never weaker. Flag 2: -1 at a target it does not hurt fully or
+below half HP; at the target's full HP +1 when the target is faster, else +2, then a draw at 25 for +1; above
+85% a draw at 25 for +1; equal speeds at full HP are refused (the game's turn-order test draws on a tie).
+`confirmed`: `battle_turns.py`'s wring cases, the player's Wring Out at the wild Starly at full and at 9 HP,
+the Starly's beside Tackle, and the trainer's beside Tackle under flags 0x01, 0x03 and 0x07 at full and half
+HP: 36 cases, 204 of 204 turns the same. With full power always, 127 of 155; with the power in the estimate,
+159 of 170. Whether the faster target's +1 is +1 and the slower's +2 is the explainer's reading (`likely`):
+with +1 for both, the cases match.
 
 ## Memento
 
@@ -2070,8 +2086,9 @@ has Mold Breaker), -10 at the target's Attack at -6, -8 at its Special Attack at
 come in (`likely`, the cases have a member). Flag 2: -1 at the target's evasion past +0 and a draw at 128 for
 another past +3; then by its own HP: at 80% or more, unless the target moves first, a draw at 50 for -3 (with
 it not, 84 of 87); above half a draw at 50 for -1; else a draw at 128 for +1, and at 30% or less a draw at 50
-for another. Which way the turn-order test reads is a `guess`: every case has the target slower. Equal speeds
-at 80% are refused.
+for another. The turn-order test is true when the target is strictly faster (Leaf Storm's order cases confirm
+it); with the player faster, the fast-memento cases match, 8 cases, but do not tell the two ways apart. Equal
+speeds at 80% are refused.
 
 The wild Starly's Memento ends the battle before the record's line catches the Special Attack fall, and the
 player's Memento stops the recorder before its next member comes in: neither is used as evidence.

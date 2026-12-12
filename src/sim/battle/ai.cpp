@@ -73,9 +73,9 @@ bool seedless(const Battler &b) {
 }
 
 // The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle-moves.md, Sucker
-// Punch; Recharge; Magnitude; Self-Destruct; Stockpile, Spit Up and Swallow).
+// Punch; Recharge; Magnitude; Self-Destruct; Stockpile, Spit Up and Swallow; Wring Out).
 constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail, Effect::Magnitude,
-                                  Effect::Selfdestruct, Effect::SpitUp};
+                                  Effect::Selfdestruct, Effect::SpitUp, Effect::WringOut};
 bool unestimated(const Move &m) {
 	return std::ranges::find(kUnestimated, static_cast<Effect>(m.effect)) != kUnestimated.end();
 }
@@ -599,6 +599,11 @@ constexpr int kMementoHealthyFall = -3, kMementoChange = 1;
 // score, as the target moves first or not (`guess`), and the change.
 constexpr std::uint32_t kFallHealthyFirst = 80, kFallHealthy = 60;
 constexpr int kFallChange = -1;
+// Flag 2's Wring Out (battle-moves.md, Wring Out): the target's HP percentages it reads, the draw's odds and
+// the changes.
+constexpr std::uint32_t kWringLow = 50, kWringHigh = 85;
+constexpr std::uint8_t kWringOdds = 25;
+constexpr int kWringChange = 1, kWringFullSlower = 2;
 
 // The chance steps' thresholds (battle.md, Flag 2; Flag 3; Flag 5; Flag 7; Flag 10): a step passes when the draw's low
 // byte is at least it.
@@ -1367,6 +1372,26 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	return {};
 }
 
+// Flag 2's Wring Out (battle-moves.md, Wring Out): -1 at a target it does not hurt fully, or below half HP;
+// at full HP +1 with the target faster, else +2, then a draw for +1; above 85% a draw for +1. Equal speeds
+// at full HP are refused: the game's turn-order test draws on a tie.
+Result<void> scoreWringOut(Scoring &c, std::size_t s, const Move &m) {
+	const std::uint32_t theirs = hpPercent(c.target);
+	if (moveScore(m, c.target, c.data) <= kHalfScore || theirs < kWringLow) {
+		c.score[s] -= kWringChange;
+	} else if (c.target.hp == c.target.maxHp) {
+		const auto targetSpeed = aiSpeed(c.target, c.winds[1]), selfSpeed = aiSpeed(c.self, c.winds[0]);
+		if (targetSpeed == selfSpeed) {
+			return fail("battle: trainer AI flag 2 with Wring Out at equal speeds is not measured");
+		}
+		c.score[s] += targetSpeed > selfSpeed ? kWringChange : kWringFullSlower;
+		c.chance(s, kWringOdds, kWringChange);
+	} else if (theirs > kWringHigh) {
+		c.chance(s, kWringOdds, kWringChange);
+	}
+	return {};
+}
+
 // Flag 2's Memento (battle-moves.md, Memento): -1 at a target's evasion past +0, a draw for another -1 past
 // +3; then by the AI's own HP: at 80% or more, unless the target moves first (`guess`), a draw for -3; above
 // half, a draw for -1; else a draw for +1, and at 30% or less another. Equal speeds are refused.
@@ -1437,10 +1462,18 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	// Leaf Storm (battle-moves.md, Leaf Storm): -1 at a target it does not hurt fully; else -1 unless its own
 	// HP is above 80% with the target moving first, or above 60% with it not. No draw.
 	if (m.effect == Effect::SpAttackFall) {
-		const bool targetFirst = aiSpeed(target, c.winds[1]) > aiSpeed(self, c.winds[0]);
-		const std::uint32_t healthy = targetFirst ? kFallHealthyFirst : kFallHealthy;
-		if (moveScore(m, target, c.data) <= kHalfScore || own <= healthy) {
+		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
+		if (moveScore(m, target, c.data) <= kHalfScore) {
 			c.score[s] += kFallChange;
+		} else if (targetSpeed == selfSpeed) {
+			return fail("battle: trainer AI flag 2 with Leaf Storm at equal speeds is not measured");
+		} else if (own <= (targetSpeed > selfSpeed ? kFallHealthyFirst : kFallHealthy)) {
+			c.score[s] += kFallChange;
+		}
+	}
+	if (m.effect == Effect::WringOut) {
+		if (auto r = scoreWringOut(c, s, m); !r) {
+			return r;
 		}
 	}
 	if (m.effect == Effect::Memento) {

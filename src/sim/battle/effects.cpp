@@ -1095,6 +1095,16 @@ Result<std::uint16_t> paybackPower(const Context &c, const Move &m, std::uint8_t
 	return static_cast<std::uint16_t>(acted ? m.power * kPaybackTenths / kTenths : m.power);
 }
 
+// Wring Out's power: 1 + 120 x HP / maximum HP of the target, before the accuracy draw (battle-moves.md,
+// Wring Out).
+Result<std::uint16_t> wringPower(const Context &c, const Move &, std::uint8_t target) {
+	const Battler &b = c.state.battlers[target];
+	if (b.maxHp == 0) {
+		return fail("battle: Wring Out at a target with no maximum HP");
+	}
+	return static_cast<std::uint16_t>(1 + kWringSpan * b.hp / b.maxHp);
+}
+
 // Brine's power: doubled at a target at half its maximum HP or less (battle-moves.md, Brine).
 Result<std::uint16_t> brinePower(const Context &c, const Move &m, std::uint8_t target) {
 	const Battler &b = c.state.battlers[target];
@@ -1148,7 +1158,7 @@ Result<std::uint16_t> friendshipPower(const Context &c, const Move &m, std::uint
 
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 14> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 15> kPowerHooks{{
 	{Effect::Gust, aloftPower},
 	{Effect::Twister, aloftPower},
 	{Effect::Earthquake, undergroundPower},
@@ -1156,6 +1166,7 @@ constexpr std::array<std::pair<Effect, PowerHook>, 14> kPowerHooks{{
 	{Effect::Payback, paybackPower},
 	{Effect::Assurance, assurancePower},
 	{Effect::Brine, brinePower},
+	{Effect::WringOut, wringPower},
 	{Effect::Return, friendshipPower},
 	{Effect::Frustration, friendshipPower},
 	{Effect::Flail, flailPower},
@@ -3282,7 +3293,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 164> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 165> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3311,6 +3322,7 @@ const std::array<std::pair<Effect, const Family *>, 164> kFamilies{{
 	{Effect::PoisonFang, &kDamageFamily},
 	{Effect::Trap, &kDamageFamily},
 	{Effect::Whirlpool, &kDamageFamily},  // battle-moves.md, Whirlpool
+	{Effect::WringOut, &kDamageFamily},  // battle-moves.md, Wring Out
 	{Effect::SpAttackFall, &kDamageFamily},  // battle-moves.md, Leaf Storm
 	{Effect::LowerAttackChance, &kDamageFamily},
 	{Effect::LowerDefenceChance, &kDamageFamily},

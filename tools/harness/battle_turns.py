@@ -423,6 +423,46 @@ CASES.update({
 	                               switch="enemy", flags=flags)
 	for flags in (0x01, 0x03, 0x07) for k in range(6)
 })
+# The trainer's Memento and Leaf Storm against a faster player (speed 60), under flag 0x07: flag 2's
+# turn-order test. Wring Out (378, effect 237): the player's at the wild Starly at full and lowered HP; the
+# Starly's beside Tackle; the trainer's beside Tackle under flags 0x01, 0x03 and 0x07, at full HP and at half.
+WRING_OUT = 378
+BATTLER_SPEED = 0x06  # the battler's speed, as SPEED for the Quick Attack cases
+CASES.update({
+	**{f"fast-memento{k}": Case(TRAINER, (0x7D000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                            {(0, BATTLER_SPEED): u16(60), (1, 0x0C): u16(33) + u16(MEMENTO),
+	                             (1, 0x2C): bytes([30, 10])},
+	                            switch="enemy", flags=0x07)
+	   for k in range(8)},
+	**{f"fast-lstorm{k}": Case(TRAINER, (0x7D100000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                           {**LONG, (0, BATTLER_SPEED): u16(60), (1, 0x0C): u16(33) + u16(LEAF_STORM),
+	                            (1, 0x2C): bytes([30, 5])}, flags=0x07)
+	   for k in range(8)},
+	**{f"wring-{name}{k}": Case(WILD, (0x7E000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                            {**LONG, **extra})
+	   for i, (name, extra) in enumerate((
+	       ("player", {**player_move(WRING_OUT, 5), (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])}),
+	       ("low", {**player_move(WRING_OUT, 5), (1, HP): u16(9), (1, 0x0C): u16(33) + u16(0),
+	                (1, 0x2C): bytes([35, 0])}),
+	       ("wild", {(1, 0x0C): u16(WRING_OUT) + u16(33), (1, 0x2C): bytes([5, 35])})))
+	   for k in range(6)},
+	**{f"wring-ai{flags}-{h}{k}": Case(TRAINER, (0x7E800000 + 0x4D5E6F7 * k + flags * 0x100000 + h * 0x80000)
+	                                   & 0xFFFFFFFF, None, 6,
+	                                   {**LONG, (1, HP): u16(200 if h == 0 else 100),
+	                                    (1, 0x0C): u16(33) + u16(WRING_OUT), (1, 0x2C): bytes([30, 5])},
+	                                   flags=flags)
+	   for flags in (0x01, 0x03, 0x07) for h in (0, 1) for k in range(3)},
+})
+# Leaf Storm's flag 2 between its HP limits: the trainer's at 140 of 200 HP against a Normal player, faster
+# (speed 60) and slower (speed 1), under flag 0x07.
+CASES.update({
+	f"order-lstorm-{name}{k}": Case(TRAINER, (0x7D200000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF,
+	                                None, 4,
+	                                {**LONG, (1, HP): u16(140), (0, TYPES): bytes([0, 0]),
+	                                 (0, BATTLER_SPEED): u16(speed), (1, 0x0C): u16(33) + u16(LEAF_STORM),
+	                                 (1, 0x2C): bytes([30, 5])}, flags=0x07)
+	for i, (name, speed) in enumerate((("fast", 60), ("slow", 1))) for k in range(8)
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

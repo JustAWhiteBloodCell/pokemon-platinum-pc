@@ -160,6 +160,7 @@ enum class Effect : std::uint16_t {
 	Memento = 168,    // the user faints, then the target's Attack and Special Attack fall by two
 	Whirlpool = 261,  // Wrap's hold, which also reaches a target under water
 	SpAttackFall = 204,  // Leaf Storm: a hit, then the user's Special Attack falls by two
+	WringOut = 237,   // power from the target's share of its HP, 1 to 121
 	Chatter = 267,    // plain damage; a Chatot's confusion chance by its recorded cry
 	KnockOff = 188,   // the target's item knocked off; plain damage where no item is held
 	GyroBall = 219,  // power from the target's speed over the user's
@@ -355,6 +356,8 @@ inline constexpr std::uint32_t kRampageSpread = 2, kRampageLeast = 2;
 inline constexpr std::int8_t kMementoDrop = -2;
 // Leaf Storm's fall in its user's Special Attack stage after the hit (battle-moves.md, Leaf Storm).
 inline constexpr int kLeafStormFall = -2;
+// Wring Out's power: 1 plus this much times the target's HP over its maximum (battle-moves.md, Wring Out).
+inline constexpr std::uint32_t kWringSpan = 120;
 // Haze clears Focus Energy's bit; Mean Look's hold; Foresight's identified mark (battle.md: Haze; Mean Look; Foresight).
 inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdentified = 0x20000000;
 // A Ghost's Curse on the battler: it loses a quarter of its maximum HP at each turn's end (battle-moves.md,

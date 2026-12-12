@@ -70,6 +70,7 @@ inline Data data() {
 	d.moves[262] = mv(Effect::Memento, 2, 0, 17, 100);
 	d.moves[437] = mv(Effect::SpAttackFall, 1, 140, 12, 90);
 	d.moves[437].effectChance = 100;
+	d.moves[378] = mv(Effect::WringOut, 1, 1, 0, 100);
 	d.moves[80].target = raw(Target::RandomFoe);
 	d.moves[244] = mv(Effect::PsychUp, 2, 0, 0, 0);
 	d.moves[278] = mv(Effect::Recycle, 2, 0, 0, 0);

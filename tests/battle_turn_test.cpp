@@ -216,6 +216,24 @@ void turns() {
 	PT_CHECK(step(psych, {}, d).has_value());
 	PT_CHECK(psych.battlers[0].stages == psych.battlers[1].stages);
 	PT_CHECK((psych.battlers[0].condition & kFocused) != 0);
+	// Wring Out (battle-moves.md, Wring Out): more damage at a target with more of its HP.
+	{
+		std::array<std::uint16_t, 2> dealt{};
+		for (std::size_t i = 0; i < dealt.size(); ++i) {
+			BattleState wring = wild(13);
+			wring.battlers[0].moves = {378, 0, 0, 0};
+			wring.battlers[0].pp = {5, 0, 0, 0};
+			wring.battlers[1].moves = {45, 0, 0, 0};
+			wring.battlers[1].pp = {40, 0, 0, 0};
+			wring.battlers[1].maxHp = 999;
+			wring.battlers[1].hp = i == 0 ? 999 : 100;
+			const std::uint16_t before = wring.battlers[1].hp;
+			auto played = step(wring, {}, d);
+			PT_CHECK(played.has_value());
+			dealt[i] = static_cast<std::uint16_t>(before - wring.battlers[1].hp);
+		}
+		PT_CHECK(dealt[0] > dealt[1]);
+	}
 	// Leaf Storm (battle-moves.md, Leaf Storm): after a hit the user's Special Attack falls by two, not past
 	// the limit.
 	for (const std::uint8_t start : {kNeutralStage, std::uint8_t(kMinStage + 1)}) {
