@@ -157,10 +157,21 @@ taken in order, and each effect starts on its player and cuts the one before, so
 short. Pitching was not chosen: music ten times faster is noise, and keeping it in step with the simulation would
 mean rendering ten times as many samples a second. Not a setting yet.
 
+## The device
+
+`play::Speaker` (`src/apps/game_audio_speaker.*`) opens the default playback device through SDL and feeds it. It
+starts SDL's audio subsystem itself and quits it when it goes, which closes the device and joins SDL's audio threads,
+so none runs while the process exits. `pt_play`'s runs without a window (`--bench`, `--picture`) make a muted speaker
+and open no device. Why: a `pt_play --bench` once hung for an hour in the speed gate, its main thread waiting on a
+lock with its PipeWire threads up, and it ignored SIGTERM (`likely`: SDL, once started, turns SIGTERM into a quit
+event, which a bench never reads). 120 short OpenGL benches, 12 at a time under load, did not hang again, so the lock was not found; this removes
+the audio threads from those runs and from every exit.
+
 ## Tests
 
 `tests/game_audio_test.cpp`: the classes' music and victories; with `PT_ROM`, the zones' music read; Route 201's
 music renders sound; asking for it again gives the same samples as never asking again; the page sound plays on its
 own player (4, the music's is 1), ends, and the music goes on; a border's fade keeps the old music for half a second
 and then plays the new; a battle, and a jingle with the cue's pause, hold the field's music, which then goes on as if there had been none; an
-unknown sequence is an error. `field_menu_test` checks the menus' sounds. Not heard by a person.
+unknown sequence is an error; the speaker quits SDL's audio as it goes, and a muted one starts none (SDL's dummy
+driver). `field_menu_test` checks the menus' sounds. Not heard by a person.

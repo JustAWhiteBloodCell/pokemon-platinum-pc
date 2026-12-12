@@ -164,7 +164,8 @@ int main(int argc, char **argv) {
 			std::setvbuf(stdout, nullptr, _IOLBF, 0);  // each line as it comes, for whatever reads the run's output
 		}
 	}
-	Speaker speaker(tree, args.mute);
+	// The runs without a window play nothing, so they open no audio device.
+	Speaker speaker(tree, args.mute || !windowed);
 	const apps::PlayOptions asked = args.options;
 	// Each time round, a game from the title, a new game or the save; the credits' end comes back to the title with the
 	// save as it is then (field-menus.md, The credits).

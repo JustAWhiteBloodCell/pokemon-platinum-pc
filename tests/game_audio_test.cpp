@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "apps/game_audio.h"
+#include "apps/game_audio_speaker.h"
 #include "rom_fixture.h"
 
 using namespace pt;
@@ -214,6 +215,23 @@ void cryModes(const fs::Tree &tree) {
 	PT_CHECK(centred.left > 0 && centred.right > 0.95 * centred.left && centred.right < 1.05 * centred.left);
 }
 
+// pt_play's speaker starts SDL's audio and quits it when it goes, so no audio thread runs at exit; a muted one, as the
+// runs without a window make, starts none (play-audio.md, The device). SDL's dummy driver stands in for a device.
+void speakerQuitsAudio(const fs::Tree &tree) {
+	SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");  // false when SDL_AUDIODRIVER already names one
+	{
+		const play::Speaker muted(tree, true);
+		PT_CHECK(!muted.on() && SDL_WasInit(SDL_INIT_AUDIO) == 0);
+	}
+	{
+		play::Speaker speaker(tree, false);
+		PT_CHECK(speaker.on() && SDL_WasInit(SDL_INIT_AUDIO) != 0);
+		speaker.feed();
+	}
+	PT_CHECK(SDL_WasInit(SDL_INIT_AUDIO) == 0);
+	std::printf("game_audio_test: the speaker quits SDL's audio as it goes; a muted one starts none\n");
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -262,6 +280,7 @@ void playersRom() {
 	PT_CHECK(a->hear(stop) && !player(apps::kPageSound) && player(music));
 	PT_CHECK(!a->hear({std::uint16_t{0xFFF0}, 0, std::nullopt, {}}));  // no such sequence
 	music2(tree, music, (*zones)[412][0]);
+	speakerQuitsAudio(tree);
 	volume643(tree, music);
 	cries(tree);
 	cryModes(tree);

@@ -16,6 +16,7 @@
 
 #include "apps/battle_screen.h"
 #include "apps/game_audio.h"
+#include "apps/game_audio_speaker.h"
 #include "apps/play.h"
 #include "apps/title_screen.h"
 #include "cache/store.h"
@@ -97,27 +98,6 @@ struct Names {
 	std::vector<std::uint16_t> player, rival;
 	bool girl = false;
 	std::uint32_t frames = 0;  // that the talk ran
-};
-
-// The audio device and what plays on it. Audio runs at 1x on the device's clock whatever the speed: it hears the cues
-// the steps leave and never holds a step (play-audio.md, Speed). Without a device it hears nothing.
-class Speaker {
-public:
-	Speaker(const fs::Tree &tree, bool mute);
-	Speaker(const Speaker &) = delete;
-	Speaker &operator=(const Speaker &) = delete;
-	~Speaker();
-	[[nodiscard]] bool on() const { return audio_.has_value(); }
-	void hear(const apps::AudioCue &cue);
-	// Keeps the device about three pictures ahead.
-	void feed();
-
-private:
-	void failed(const rom::Error &e);
-	std::optional<apps::GameAudio> audio_;
-	SDL_AudioStream *out_ = nullptr;
-	std::vector<std::int16_t> chunk_ = std::vector<std::int16_t>(2 * 512);
-	std::string error_;
 };
 
 // Rowan's talk, with the naming screen for each name (docs/design/intro.md); none when the player quits.
