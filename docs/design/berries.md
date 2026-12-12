@@ -1,0 +1,94 @@
+# Berry patches
+
+Save section 10's 128 patches: what is in each, how they grow with the clock, and the script commands that plant,
+mulch, water and pick them ([script-commands/300-399.md](../re/script-commands/300-399.md), Commands 381-389). Capability `berries`.
+
+Evidence: the explainer's `berry-patches.txt` (2026-12-12) says where to look; each claim below becomes `confirmed`
+when its harness record runs (`tools/harness/berry_*.py`). Confirmed so far by `tools/harness/berry_growth.py`:
+section 10 lies at block 0 + 0x20C4; a patch of berry 1 (H 3, D 15, Y 1 in nuts_data.narc, ROM file 401) moves to
+stage 2 with T less the minute past it, dries 15 an hour with the leftover minutes kept, holds stage 5 for 4 T, and
+yields Y times its yield points after the hours dry from moisture 0 cost 2; a clock set back grows nothing and is
+stored.
+
+## State
+
+`sim::berries::Garden` is part of play's saved state:
+
+- `std::array<Patch, 128> patches`: the 14-byte records as fields (berry index 1-64, stage 0-5, minutes left,
+  leftover minutes, regrow count, berries ready, moisture, yield points, mulch 0-4, active);
+- `std::uint64_t lastMinute`: the clock minute the patches were last grown to.
+
+Play reads it from the save (block 0 + 0x20C4) and writes it back. A new game takes the 118 starting patches from the
+ARM9 table the game uses (read from the ROM, not copied).
+
+## Growth
+
+`sim::berries::grow(Garden&, const BerryData&, std::uint64_t nowMinute)` is a pure function: whole minutes
+since `lastMinute` (none if the clock went back), then the game's update per active patch (stage lengths from H and
+the mulch, drying by D, yield from Y and the yield points, ripe hold, regrowth and its limit, death past the
+lifespan). There is no randomness. `BerryData` is H, D and Y for each of the 64 berries, from
+`itemtool/itemdata/nuts_data.narc` (archive 68).
+
+Growth reads the state clock (below), so the same state and inputs give the same patches. Play grows the garden
+each frame the field runs, as the game does in its periodic time check.
+
+## The state clock
+
+One clock for everything the game's RTC drives: day and night, the weekday and date commands (564, 566, 803, ...)
+and the berry patches. As [D7](../architecture.md) decides, the clock is an input to the simulation and never the host
+clock read inside it:
+
+- the simulation state holds the start time (date and time of day, to the second) and the frames counted since;
+- the clock now is the start time plus the counted frames at the DS's frame rate, rounded down to whole seconds;
+- at start-up the platform side may seed the start time from the host clock: that is the input; a test or a harness
+  record gives a fixed one;
+- at run time only the counted frames move it.
+
+The game reads it in two layers (the explainer's `clock.txt`, `likely`; to be confirmed by harness records):
+
+- the live clock (the RTC), as above;
+- the world's time, stored in save section 0 + 0x10 and read by the field and most commands (438, 616, the periods
+  of the day from the table at 0x020E5418). The clock update brings it to the live clock on each map load or warp,
+  and on each field frame with no script running. That update runs the daily events (once, with the days passed),
+  then the minute events with the whole minutes passed (the berry patches among them), and drops the seconds. A
+  clock that went back runs nothing.
+
+### When the player changes the clock
+
+On a DS, the save keeps the console's RTC offset and id (section 0 + 0x00), and Continue with either changed
+(the owner set the DS clock, or another DS) costs a day: a 1,440-minute penalty, and the stored date set to now
+(`clock.txt`, `likely`). The engine has no DS settings to change, so it keeps the save's offset and id as they are
+and never applies the penalty: no host clock, time zone or move to another machine can trip it. What a host clock
+change does instead is what any clock change does to the game:
+
+- a clock later than the world's time (the host moved forward, a time zone to the east, days away): the update runs
+  the days and minutes passed, as the DS does after a long time off;
+- a clock earlier than the world's time (the host moved back, a time zone to the west): the update runs nothing and
+  stores the earlier time, as the game does for a clock set back (`confirmed` for the patches by
+  `tools/harness/berry_growth.py`); the world's time then moves on from there.
+
+The penalty is not built, so its effect is not checked; if it is ever wanted (for a save moved from a real DS), a
+harness record of Continue with a changed offset comes first.
+
+So the engine keeps the world's time in the state too, and one update function (`sim::clock`) moves it to the live
+clock and runs the day and minute events in the game's order. Play's fixed date and hour today become readings of
+the world's time.
+
+## Commands
+
+The patch is the talked-to person's parameter 0 (`Input::patch`, the record and its index). 381-385 read it; 386
+(mulch), 387 (plant) and 389 (pick) are requests in `ScriptState` that play applies at the step's end with the bag
+and the records; 388 turns the watering can on and off, and play waters the patch beside the player on each step.
+
+## Sprites
+
+A patch object (movement type 100) draws nothing at stages 0-1, the sprout (graphics id 0x1000) at 2, and its
+berry's three pictures at 3-5 from the overlay table the game reads (row = berry index - 1).
+
+## Order of work
+
+1. formats: section 10's records read and written; nuts_data's H, D, Y; checkers on every member.
+2. sim/berries: Garden, grow, plant, mulch, water, pick, with unit tests of each rule.
+3. script: 381-389 on `Input::patch` and the requests; the ROM pass gives a patch.
+4. play: the garden in the state and the save, growth by the state's clock, the requests, the watering can.
+5. field: the patch sprites by stage.
