@@ -226,6 +226,10 @@ void fieldMenu() {
 	PT_CHECK(apps::fieldMenuPose(moving, FieldEntry::Pokemon, true, 6) == (apps::FieldMenuPose{200, 4096}));
 	PT_CHECK(apps::fieldMenuPose(moving, FieldEntry::Pokemon, false, 4) == (apps::FieldMenuPose{100, 4096}));
 	PT_CHECK(apps::fieldMenuPose(moving, FieldEntry::Bag, false, 4) == apps::FieldMenuPose{});
+	// The girl's Bag is block 9, its animations from 27; her other entries are the boy's.
+	static_assert(apps::fieldMenuBlock(FieldEntry::Bag, true) == apps::kMenuGirlBagBlock &&
+				  apps::fieldMenuBlock(FieldEntry::Bag, false) == 2 && apps::fieldMenuBlock(FieldEntry::Save, true) == 4);
+	PT_CHECK(apps::fieldMenuPose(moving, FieldEntry::Bag, false, 4, true) == apps::FieldMenuPose{});
 }
 
 void playersRom() {

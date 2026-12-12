@@ -485,6 +485,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		overlays_.push_back({{static_cast<float>(at[0]), static_cast<float>(at[1])},
 							 {static_cast<float>(kShown.width), static_cast<float>(kShown.height)}, tutorCosts_.get()});
 	}
+	std::optional<FieldMenuShown> shown;  // none before the game shows it
 	if (open_) {
 		if (!menuSprites_) {
 			auto read = readFieldMenuSprites(*tree_);
@@ -493,21 +494,23 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			}
 			menuSprites_ = std::move(*read);
 		}
-		const FieldMenuPose pose = open_->cursor < open_->entries.size()
-									   ? fieldMenuPose(*menuSprites_, open_->entries[open_->cursor], open_->moved,
-													   open_->chosenFrames)
-									   : FieldMenuPose{};
-		if (!menuDrawn_ || menuDrawn_->entries != open_->entries || menuDrawn_->cursor != open_->cursor ||
+		shown = fieldMenuShown(*menuSprites_, *open_);
+	}
+	if (shown) {
+		const FieldMenuPose pose = shown->pose;
+		if (!menuDrawn_ || menuDrawn_->entries != open_->entries || menuDrawn_->cursor != shown->cursor ||
 			menuPose_ != pose || !menuTexture_) {
 			std::vector<std::vector<std::uint16_t>> rows;
 			for (const FieldEntry e : open_->entries) {
 				rows.push_back(e == FieldEntry::Player ? playerName_ : characters(entries_[static_cast<std::size_t>(e)]));
 			}
-			auto picture = fieldMenuPicture(list_, font_, rows, open_->cursor, &*menuSprites_, open_->entries, pose);
+			auto picture =
+				fieldMenuPicture(list_, font_, rows, shown->cursor, &*menuSprites_, open_->entries, pose, open_->girl);
 			if (auto kept = keep(renderer, menuTexture_, std::move(picture)); !kept) {
 				return std::unexpected(kept.error());
 			}
 			menuDrawn_ = open_;
+			menuDrawn_->cursor = shown->cursor;
 			menuPose_ = pose;
 		}
 		overlays_.push_back({{static_cast<float>(kFieldMenuAt[0]), static_cast<float>(kFieldMenuAt[1])},

@@ -362,6 +362,7 @@ bool FieldMenus::stepFieldMenuOpen(const Game &game, const input::Actions &press
 		}
 		sounds_.push_back(kOpenSound);
 		FieldMenu opened{fieldEntries(!game.wild().party.empty(), game.scripts().dexGiven)};
+		opened.girl = game.scripts().gender == 1;
 		const auto at = std::ranges::find(opened.entries, last_);
 		opened.cursor = at == opened.entries.end() ? 0 : static_cast<std::uint8_t>(at - opened.entries.begin());
 		open_ = std::move(opened);
@@ -377,6 +378,9 @@ bool FieldMenus::stepFieldMenuOpen(const Game &game, const input::Actions &press
 		sounds_.push_back(kCursorSound);
 	}
 	if (open_->cursor != before) {
+		open_->lastCursor = before;
+		open_->lastMoved = open_->moved;
+		open_->lastFrames = open_->chosenFrames + 1;
 		open_->chosenFrames = 0;
 		open_->moved = true;
 	} else {

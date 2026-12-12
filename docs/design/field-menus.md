@@ -519,7 +519,7 @@ of `pl_font.narc` draw these words the same; the engine uses 0; which one the ga
 The icons and the highlight of the cursor's row are sprites (`apps::FieldMenuSprites`), found by reading the game's
 OAM, sprite VRAM and palette RAM with the menu open and finding the bytes in the ROM: `graphic/menu_gra.narc` member 6
 holds ten 32 x 32 blocks of 16 tiles; the game loads blocks 0-6 and shows block n for entry n (Pokémon 1 to Exit 6
-seen; the Pokédex as 0 is a `guess`, as are Chat and Retire), each at the screen's (158, 4 + 24 x row), over the
+seen; the Pokédex as 0 is a `guess`, as are Chat and Retire; the girl's Bag is block 9, below), each at the screen's (158, 4 + 24 x row), over the
 window. Member 2's three blocks are the highlight, 2, 1 and 0 from the left at (156, 188, 220; 4 + 24 x cursor), below
 the icons. Member 5's colours: row 1 for the highlight and the chosen icon, row 0 for the others. The chosen icon is an
 affine sprite in its own 32 x 32 box: member 3's animations, three for block n from 3n, at rest, growing and rocking.
@@ -532,7 +532,14 @@ cursor comes to an entry it grows, then rocks from the start. The sprite's matri
 `confirmed` by `menu_field.py ROM STATE PPM CURSOR FRAMES` (`pt_menu --field CURSOR,FRAMES`): 0 of 15,588 pixels differ,
 opened on row 0 at frames 2, 47, and after Down to rows 2 and 5 at frames 2, 30 and 50; a sweep of every frame 2-60,
 opened and after two Downs, matched the engine's frame for frame. The game shows the menu, and a moved cursor, 2 frames
-after the animation starts (6 frames after X's first frame, 2 after Down's); the engine shows them at once (O49).
+after the animation starts (6 frames after X's first frame, 2 after Down's), `kFieldMenuShownFrom`: before it no menu,
+or the cursor where it was, its icon still turning (`fieldMenuShown`). `confirmed`: after a third Down, frames 0 and 1
+equal `pt_menu --field 2,22` and `2,23` (row 2, 22 frames on), frame 2 equals `--field 3,2`; 0 pixels differ.
+
+The girl's Bag is block 9 of member 6, with animations 27-29 (`fieldMenuBlock`; the other entries are the boy's).
+`confirmed` by `menu_field.py` with `PT_GIRL=1`, which sets the profile's gender byte (0x0227E230) before X: rows 0
+and 1 at frame 10 equal `pt_menu --field C,10 --field-girl 1`, 0 pixels differ; without the byte set, 458 differ.
+Play takes it from the scripts' gender (`ScriptState::gender`).
 
 In play, `FieldMenus::step` opens it on X when the field is still (no battle, script, message, motion or scripted
 move); while it is open the field waits, as for a battle. It shows the Pokédex first once it is given (`ScriptState::dexGiven`,

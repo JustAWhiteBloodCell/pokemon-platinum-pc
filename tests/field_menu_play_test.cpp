@@ -196,16 +196,29 @@ void drawnInPlay(const rom::Image &image) {
 			}
 		}
 	}
-	// With its icons and the highlight, Bag's icon at the start of its growing (field-menus.md, Field menu).
+	// With its icons and the highlight: as the game does, the cursor shows where it was for kFieldMenuShownFrom
+	// frames, Pokémon's icon still rocking (field-menus.md, Field menu).
 	auto sprites = apps::readFieldMenuSprites(tree);
 	PT_CHECK(sprites && withName->menu()->moved && withName->menu()->chosenFrames == 0);
 	if (!sprites) {
 		return;
 	}
-	const auto pose = apps::fieldMenuPose(*sprites, apps::FieldEntry::Bag, true, 0);
+	const auto wasShown = apps::fieldMenuShown(*sprites, *withName->menu());
+	const auto rocking = apps::fieldMenuPose(*sprites, apps::FieldEntry::Pokemon, false, withName->menu()->lastFrames);
+	PT_CHECK(wasShown && wasShown->cursor == 0 && wasShown->pose == rocking);
 	const render::Picture menu =
-		apps::fieldMenuPicture(*list, *font, rows, 1, &*sprites, withName->menu()->entries, pose);
+		apps::fieldMenuPicture(*list, *font, rows, 0, &*sprites, withName->menu()->entries, rocking);
 	PT_CHECK(drawn && differing(*drawn, menu, {152, 0}) == 0);
+	// Then Bag's icon at its growing's frame kFieldMenuShownFrom.
+	apps::FieldMenu later = *withName->menu();
+	later.chosenFrames = apps::kFieldMenuShownFrom;
+	PT_CHECK((apps::fieldMenuShown(*sprites, later) ==
+			  apps::FieldMenuShown{1, apps::fieldMenuPose(*sprites, apps::FieldEntry::Bag, true, apps::kFieldMenuShownFrom)}));
+	// Just opened, the menu is not shown at all.
+	apps::FieldMenu opened = later;
+	opened.moved = false;
+	opened.chosenFrames = apps::kFieldMenuShownFrom - 1;
+	PT_CHECK(!apps::fieldMenuShown(*sprites, opened));
 	// Six frames on, grown a tenth, then rocking once grown: drawn anew.
 	constexpr std::int32_t kGrown = 4506;
 	PT_CHECK(apps::fieldMenuPose(*sprites, apps::FieldEntry::Bag, true, 2).scale == kGrown);

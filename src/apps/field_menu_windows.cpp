@@ -204,9 +204,25 @@ std::pair<std::optional<formats::g2d::Element>, std::uint32_t> elementAt(const f
 
 }  // namespace
 
-FieldMenuPose fieldMenuPose(const FieldMenuSprites &sprites, FieldEntry chosen, bool moved, std::uint32_t frames) {
+std::optional<FieldMenuShown> fieldMenuShown(const FieldMenuSprites &sprites, const FieldMenu &menu) {
+	const bool now = menu.chosenFrames >= kFieldMenuShownFrom;
+	if (!now && !menu.moved) {
+		return std::nullopt;
+	}
+	const std::uint8_t cursor = now ? menu.cursor : menu.lastCursor;
+	if (cursor >= menu.entries.size()) {
+		return FieldMenuShown{cursor, {}};
+	}
+	return now ? FieldMenuShown{cursor,
+								fieldMenuPose(sprites, menu.entries[cursor], menu.moved, menu.chosenFrames, menu.girl)}
+			   : FieldMenuShown{cursor, fieldMenuPose(sprites, menu.entries[cursor], menu.lastMoved,
+													  menu.lastFrames + menu.chosenFrames, menu.girl)};
+}
+
+FieldMenuPose fieldMenuPose(const FieldMenuSprites &sprites, FieldEntry chosen, bool moved, std::uint32_t frames,
+							bool girl) {
 	const auto sequence = [&](IconMove m) -> const formats::g2d::Sequence * {
-		const std::size_t n = kIconMoves * static_cast<std::size_t>(chosen) + static_cast<std::size_t>(m);
+		const std::size_t n = kIconMoves * fieldMenuBlock(chosen, girl) + static_cast<std::size_t>(m);
 		return n < sprites.moves.sequences.size() ? &sprites.moves.sequences[n] : nullptr;
 	};
 	std::uint32_t ticks = frames / kMenuIconTickFrames;
@@ -273,7 +289,8 @@ void drawBlock(render::Picture &out, const formats::g2d::Tiles &tiles, std::size
 
 render::Picture fieldMenuPicture(const MenuArt &art, const formats::Font &font,
 								 std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor,
-								 const FieldMenuSprites *sprites, std::span<const FieldEntry> entries, FieldMenuPose pose) {
+								 const FieldMenuSprites *sprites, std::span<const FieldEntry> entries, FieldMenuPose pose,
+								 bool girl) {
 	render::Picture out = menuWindow(art, 11, static_cast<std::uint32_t>(3 * rows.size()));
 	for (std::size_t row = 0; row < rows.size(); ++row) {
 		write(out, font, art, rows[row], 8 + 28, 8 + 4 + 24 * static_cast<std::int64_t>(row));
@@ -293,7 +310,7 @@ render::Picture fieldMenuPicture(const MenuArt &art, const formats::Font &font,
 	}
 	for (std::size_t row = 0; row < entries.size() && row < rows.size(); ++row) {
 		const bool chosen = row == cursor;
-		drawBlock(out, sprites->icons, static_cast<std::size_t>(entries[row]), sprites->colors, chosen ? kChosenColors : 0,
+		drawBlock(out, sprites->icons, fieldMenuBlock(entries[row], girl), sprites->colors, chosen ? kChosenColors : 0,
 				  kIconX, kSpriteY + kRow * static_cast<std::int64_t>(row), chosen ? matrixOf(pose) : Matrix{});
 	}
 	return out;

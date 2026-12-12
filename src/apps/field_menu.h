@@ -72,14 +72,20 @@ struct FieldMenuPose {
 	std::int32_t scale = 4096;
 	bool operator==(const FieldMenuPose &) const = default;
 };
+// The block (and animations) of entry `e`'s icon: block n for entry n, but the girl's Bag is block kMenuGirlBagBlock.
+inline constexpr std::size_t kMenuGirlBagBlock = 9;
+[[nodiscard]] constexpr std::size_t fieldMenuBlock(FieldEntry e, bool girl) {
+	return girl && e == FieldEntry::Bag ? kMenuGirlBagBlock : static_cast<std::size_t>(e);
+}
 [[nodiscard]] FieldMenuPose fieldMenuPose(const FieldMenuSprites &sprites, FieldEntry chosen, bool moved,
-										  std::uint32_t frames);
+										  std::uint32_t frames, bool girl = false);
 // The window and the rows' words, and the icon of each of `entries` (one per row), the chosen one in `pose`, and the
 // cursor row's highlight; with no sprites, our own cursor: the font's arrow at the window's (12, 4 + 24 x cursor).
 [[nodiscard]] render::Picture fieldMenuPicture(const MenuArt &art, const formats::Font &font,
 											   std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor,
 											   const FieldMenuSprites *sprites = nullptr,
-											   std::span<const FieldEntry> entries = {}, FieldMenuPose pose = {});
+											   std::span<const FieldEntry> entries = {}, FieldMenuPose pose = {},
+											   bool girl = false);
 
 // The field menu while it is open: the entries it shows, the cursor, and whether an entry said it is not there yet.
 struct FieldMenu {
@@ -90,7 +96,23 @@ struct FieldMenu {
 	// The frames since it opened, or since the cursor last moved (`moved`), for the chosen icon's pose.
 	std::uint32_t chosenFrames = 0;
 	bool moved = false;
+	// Where the cursor was before it last moved, and that entry's pose then, shown until kFieldMenuShownFrom.
+	std::uint8_t lastCursor = 0;
+	bool lastMoved = false;
+	std::uint32_t lastFrames = 0;
+	bool girl = false;  // the player is the girl: her Bag's icon (fieldMenuBlock)
 };
+// The game shows the menu, and a moved cursor, this many frames after the chosen icon's animation starts; before it,
+// no menu, or the cursor where it was with its icon still turning (field-menus.md, Field menu).
+inline constexpr std::uint32_t kFieldMenuShownFrom = 2;
+// What the open menu shows this frame: none before kFieldMenuShownFrom after it opened, else the cursor and the chosen
+// icon's pose then.
+struct FieldMenuShown {
+	std::uint8_t cursor = 0;
+	FieldMenuPose pose;
+	bool operator==(const FieldMenuShown &) const = default;
+};
+[[nodiscard]] std::optional<FieldMenuShown> fieldMenuShown(const FieldMenuSprites &sprites, const FieldMenu &menu);
 // The entries the field menu shows: the Pokédex once it is given, Pokémon with a party, then Bag, the player, Save,
 // Options and Exit.
 [[nodiscard]] std::vector<FieldEntry> fieldEntries(bool party, bool dex = false);

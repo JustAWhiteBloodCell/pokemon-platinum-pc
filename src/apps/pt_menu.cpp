@@ -36,7 +36,8 @@
 //              message of pl_msg.narc on it, else no text
 //   --field    the field menu on X with Pokémon, Bag, the player, Save, Options and Exit, the cursor on that row:
 //              104 x 160, drawn at (152, 0); NAME, in capitals A-Z, is the player's; the chosen icon FRAMES (default
-//              0) after the menu opened on it, for row 0, else after the cursor came to it
+//              0) after the menu opened on it, for row 0, else after the cursor came to it; --field-girl 1: the
+//              girl's Bag icon
 //   --contest  404's party screen (field-menus.md, The contest's pick) for Turtwig and Chimchar at level 5, member n
 //              able if bit n of ABLE is set, with the menu for MEMBER open on item ITEM: 256 x 192 at (0, 0)
 //   --party    the party screen with COUNT members at full HP, its cursor on member N (COUNT for CANCEL; 0 by
@@ -173,6 +174,7 @@ int main(int argc, char **argv) {
 	std::string picture;
 	std::optional<std::uint8_t> yesNo, field, party;
 	std::uint32_t fieldFrames = 0;
+	bool fieldGirl = false;
 	std::optional<std::uint16_t> floorEntry;
 	std::uint8_t partyCursor = 0, iconFrame = 0;
 	std::optional<std::array<std::uint8_t, 3>> contestAt;
@@ -249,6 +251,8 @@ int main(int argc, char **argv) {
 			partyCursor = static_cast<std::uint8_t>(std::min(6, std::max(0, std::atoi(value.c_str()))));
 		} else if (arg == "--icon-frame") {
 			iconFrame = static_cast<std::uint8_t>(std::atoi(value.c_str()) != 0);
+		} else if (arg == "--field-girl") {
+			fieldGirl = value == "1";
 		} else if (arg == "--name") {
 			name = value;
 		} else if (arg == "--font") {
@@ -682,9 +686,10 @@ int main(int argc, char **argv) {
 		}
 		const std::array kShown{FieldEntry::Pokemon, FieldEntry::Bag, FieldEntry::Player, FieldEntry::Save,
 								FieldEntry::Options, FieldEntry::Exit};
-		const auto pose = *field < kShown.size() ? apps::fieldMenuPose(*sprites, kShown[*field], *field > 0, fieldFrames)
-												  : apps::FieldMenuPose{};
-		drawn = apps::fieldMenuPicture(*art, *font, rows, *field, &*sprites, kShown, pose);
+		const auto pose = *field < kShown.size()
+							  ? apps::fieldMenuPose(*sprites, kShown[*field], *field > 0, fieldFrames, fieldGirl)
+							  : apps::FieldMenuPose{};
+		drawn = apps::fieldMenuPicture(*art, *font, rows, *field, &*sprites, kShown, pose, fieldGirl);
 	} else if (floorEntry) {
 		if (bank->size() <= std::max(*floorEntry, apps::kFloorTitleEntry)) {
 			return fail("bank " + std::to_string(apps::kYesNoBank) + " has no entry " + std::to_string(*floorEntry));
