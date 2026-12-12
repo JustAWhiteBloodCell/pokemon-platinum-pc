@@ -1,0 +1,249 @@
+#pragma once
+
+// What battle_screen*.cpp share and nothing else uses: the messages, sounds and cries the battle screens queue, their
+// timing, and the HP drain's frames.
+
+#include <algorithm>
+#include <array>
+#include <deque>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
+
+#include "apps/battle_screen.h"
+#include "apps/menu_draw.h"
+#include "sim/options.h"
+
+namespace pt::apps::battle_parts {
+
+using input::Action;
+
+using rom::Error;
+
+using rom::Result;
+
+using sim::battle::Battler;
+
+using sim::battle::BattleState;
+
+// Entries of the battle's bank (battle-view.md, Playing). A message about a battler has three forms, the player's,
+// a wild one's and a trainer's, one after another.
+constexpr std::uint16_t kWildAppeared = 965, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
+						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
+						kNotVery = 779, kSuper = 780, kGotAway = 781, kNoRunning = 793, kGained = 1,
+						kBoosted = 2, kGrew = 3, kComeBack = 985, kSwitchQuestion = 835, kSwitchWords = 1215, kCancelWord = 928, kThrew = 857, kBrokeFree = 863, kCaught = 867;
+
+// The throw's sounds and its frames from the throw's sound (battle-view.md, Catching).
+constexpr std::uint16_t kThrowSound = 0x70A, kOpenSound = 0x708, kShakeSound = 0x5FE, kBreakSound = 0x706,
+						kClickSound = 0x709;
+
+constexpr std::array<std::pair<std::uint32_t, std::uint16_t>, 5> kDropSounds{
+	{{186, 0x5E6}, {200, 0x5E6}, {212, 0x5E7}, {220, 0x5E8}, {224, 0x5E9}}};
+
+constexpr std::uint32_t kThrowAfterLine = 8, kOpenAt = 39, kInBallAt = 62, kFirstShakeAt = 272, kShakeEvery = 70,
+						kClickAfterShake = 64, kCaughtLineAfter = 54, kBreakAfterLine = 80;
+
+// A move's animation (play-audio.md, Move sounds): frames from its line's letters being out to its script's time 0,
+// as Tackle's and Growl's opening commands wait; and the frames a cry wait (command 66) stands for, Starly's cry in
+// mode 9.
+constexpr std::uint32_t kAnimationLead = 10, kCryWaitFrames = 28;
+
+// Frames between a double battle's two foes' cries as it opens: ours, not measured.
+constexpr std::uint32_t kDoubleCryGap = 30;
+
+// A hit's sound by its effectiveness (play-audio.md, Hits).
+constexpr std::uint16_t kHitSound = 1790, kNotVeryHitSound = 1789, kSuperHitSound = 1788;
+
+// When the ball breaks open after `shakes` shakes, from the throw's sound.
+constexpr std::array<std::uint32_t, 4> kBreakAt{285, 355, 425, 505};
+
+constexpr std::uint16_t kBattleBank = kBattleMessages;
+
+// The Great Marsh's commands in the battle bank (battle.md, The Great Marsh's battle), in the menu's order: BALL, BAIT,
+// MUD and RUN, which the menu's four places choose (`likely`: the words are the bank's, the places not measured).
+constexpr std::array<std::uint16_t, 4> kMarshWords{931, 932, 933, 936};
+
+using MarshKind = sim::wild::Choice::Kind;
+
+constexpr std::array<MarshKind, 4> kMarshChoices{MarshKind::Ball, MarshKind::Bait, MarshKind::Mud, MarshKind::Run};
+
+// Character codes (text.md, Characters).
+constexpr std::uint16_t kCapitalA = 0x12B, kSpace = 0x1DE;
+
+inline std::uint16_t formOf(std::uint8_t side, const BattleState &state) {
+	return side == 0 ? 0 : state.kind == sim::battle::Kind::Trainer ? 2 : 1;
+}
+
+inline std::array<std::uint8_t, 4> rgba(std::uint16_t c) {
+	const auto five = [&](int shift) { return static_cast<std::uint8_t>((c >> shift & 31) << 3 | (c >> shift & 31) >> 2); };
+	return {five(0), five(5), five(10), 255};
+}
+
+inline const formats::Message *messageOf(const BattleText &text, std::uint16_t bank, std::uint16_t entry) {
+	const std::vector<formats::Message> *b = bank == kBattleBank ? &text.battle : bank == kMoveUseMessages ? &text.moveUse : nullptr;
+	return b != nullptr && entry < b->size() ? &(*b)[entry] : nullptr;
+}
+
+// The letters a line shows with buffers of these lengths.
+inline std::uint32_t lettersOf(const BattleText &text, std::uint16_t bank, std::uint16_t entry, std::array<std::size_t, 3> lengths) {
+	const formats::Message *m = messageOf(text, bank, entry);
+	if (m == nullptr) {
+		return 0;
+	}
+	std::uint32_t n = 0;
+	for (const formats::Token &t : m->tokens) {
+		n += t.kind == formats::Token::Kind::Character ? 1u
+			 : t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 && !t.params.empty() && t.params[0] < lengths.size()
+				 ? static_cast<std::uint32_t>(lengths[t.params[0]])
+				 : 0u;
+	}
+	return n;
+}
+
+inline Beat line(const BattleText &text, const Pacing &pacing, std::uint16_t bank, std::uint16_t entry, std::uint8_t side,
+		  std::uint32_t after, std::size_t name, std::size_t second = 0) {
+	const std::uint32_t out = lettersOf(text, bank, entry, {name, second}) * pacing.letter;
+	const formats::Message *m = messageOf(text, bank, entry);
+	const bool waits = m != nullptr && !m->tokens.empty() && m->tokens.back().kind == formats::Token::Kind::Layout &&
+					   m->tokens.back().code == formats::text::pageWait;
+	return {Beat::Kind::Line, bank, entry, side, 0, out + (waits ? pacing.waited : after), out};
+}
+
+inline Beat line(const BattleScreen &screen, const BattleText &text, const Pacing &pacing, std::uint16_t bank,
+		  std::uint16_t entry, std::uint8_t side, std::uint32_t after) {
+	return line(text, pacing, bank, entry, side, after, battlerName(screen.shown.battlers[side], text).size());
+}
+
+inline std::vector<std::uint16_t> itemName(const BattleText &text, std::uint16_t item) {
+	return item < text.items.size() ? characters(text.items[item]) : std::vector<std::uint16_t>{};
+}
+
+inline Beat sound(std::uint16_t id, std::int8_t pan = 0) {
+	return {Beat::Kind::Sound, 0, 0, 0, 0, 0, 0, id, 0, pan};
+}
+
+// The game's pan of battler `side`'s place: the player's side on the left.
+inline std::int8_t panOf(std::uint8_t side) {
+	return (side & 1) == 0 ? kCryPanPlayer : kCryPanFoe;
+}
+
+// Species `species`'s cry, in `mode`, from `side`'s place.
+inline Beat cry(std::uint16_t species, std::uint8_t mode, std::uint8_t side) {
+	return {Beat::Kind::Cry, 0, mode, side, 0, 0, 0, species};
+}
+
+// The sound of a hit on battler `target` whose effectiveness is `factor` percent, from the target's place.
+inline Beat hitSound(std::uint32_t factor, std::uint8_t target) {
+	return sound(factor > 100 ? kSuperHitSound : factor < 100 ? kNotVeryHitSound : kHitSound, panOf(target));
+}
+
+// A Sound beat heard: unpanned with `sounds`, else with `panned`.
+inline void hear(std::vector<std::uint16_t> &sounds, std::vector<PannedSound> &panned, const Beat &beat) {
+	if (beat.pan == 0) {
+		sounds.push_back(static_cast<std::uint16_t>(beat.number));
+	} else {
+		panned.push_back({static_cast<std::uint16_t>(beat.number), beat.pan});
+	}
+}
+
+// A Pokémon appears with a weak cry at half its HP or less (play-audio.md, Cries).
+inline std::uint8_t appearingCry(const Battler &battler) {
+	return 2 * std::uint32_t{battler.hp} <= battler.maxHp ? kCryWeak : kCryPlain;
+}
+
+inline Beat wait(std::uint32_t frames) {
+	return {Beat::Kind::Wait, 0, 0, 0, 0, frames};
+}
+
+// The thrown ball's beats, timed from the throw's sound as the game's (battle-view.md, Catching). A catch shows three
+// shakes whatever the draws.
+inline void playThrow(BattleScreen &screen, const sim::battle::Turn::Throw &thrown, const BattleText &text, const Pacing &pacing) {
+	Beat threw = line(text, pacing, kBattleBank, kThrew, kPlayerSide, kThrowAfterLine, screen.playerName.size(),
+					  itemName(text, thrown.ball).size());
+	threw.item = thrown.ball;
+	threw.out = threw.frames;  // the throw is not cut short
+	screen.beats.push_back(threw);
+	const std::uint8_t shakes = thrown.caught ? 3 : std::min<std::uint8_t>(thrown.shakes, 3);
+	// Each event at its frame from the throw's sound, in order; a Wait between each two.
+	std::vector<std::pair<std::uint32_t, Beat>> events{{0, sound(kThrowSound)}, {kOpenAt, sound(kOpenSound)},
+														{kInBallAt, {Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 0}}};
+	for (const auto &[at, id] : kDropSounds) {
+		events.emplace_back(at, sound(id));
+	}
+	for (std::uint8_t k = 0; k < shakes; ++k) {
+		events.emplace_back(kFirstShakeAt + kShakeEvery * k, sound(kShakeSound));
+	}
+	std::uint32_t end = 0;
+	if (thrown.caught) {
+		end = kFirstShakeAt + kShakeEvery * (shakes - 1) + kClickAfterShake;
+		events.emplace_back(end, sound(kClickSound));
+		end += kCaughtLineAfter;
+	} else {
+		end = kBreakAt[shakes];
+		events.emplace_back(end, sound(kBreakSound));
+		events.emplace_back(end, Beat{Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 1});
+		end += kBreakAfterLine;
+	}
+	std::uint32_t now = 0;
+	for (const auto &[at, beat] : events) {
+		if (at > now) {
+			screen.beats.push_back(wait(at - now));
+			now = at;
+		}
+		screen.beats.push_back(beat);
+	}
+	screen.beats.push_back(wait(end - now));
+	if (thrown.caught) {
+		screen.beats.push_back(line(screen, text, pacing, kBattleBank, kCaught, 1, pacing.hold));
+	} else {
+		screen.beats.push_back(line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(kBrokeFree + shakes), 0,
+									pacing.hold));
+	}
+}
+
+// The move's factor against the battler, in tenths of tenths: 100 for normal (moves.md, Type table).
+inline std::uint32_t effectiveness(std::uint8_t type, const Battler &target, const sim::battle::Data &data) {
+	std::uint32_t factor = 100;
+	const std::size_t rows = std::min(data.types.split, data.types.rows.size());
+	for (std::size_t k = 0; k < (target.types[0] == target.types[1] ? 1u : 2u); ++k) {
+		for (std::size_t r = 0; r < rows; ++r) {
+			const formats::move::TypeRow &row = data.types.rows[r];
+			if (row.attacker == type && row.defender == target.types[k]) {
+				factor = factor * row.factor / 10;
+			}
+		}
+	}
+	return factor;
+}
+
+inline std::uint16_t hpOf(const BattleScreen &screen, std::size_t side) {
+	return static_cast<std::uint16_t>((screen.drainHp[side] + 255) / 256);
+}
+
+// Fast's HP at clock.now, from `hp`, the HP drawn; starts the drain's time on its first call.
+std::uint32_t fastHp(std::optional<std::uint64_t> &start, std::uint32_t &from, std::uint32_t hp, const Beat &beat,
+					 const DrainClock &clock);
+
+// One frame of a Drain beat on `hp` (1/256) toward beat.hp; whether it is there.
+bool drainFrame(std::uint32_t &hp, std::optional<std::uint64_t> &start, std::uint32_t &from, std::uint32_t &frame,
+				const Beat &beat, std::uint32_t max, const Pacing &pacing, const DrainClock &clock);
+
+// The move's line `used`, split where its animation's sounds come: the line until the first, then waits between them;
+// the line stays shown through the waits. The animation starts as the line's letters are out.
+void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::move_animation::Sound> &sounds,
+			  std::uint16_t species, std::uint8_t side);
+
+// The HP battler `b` (drawn as `shown`, at `hp` so far this turn) ends at if it eats its berry now: it holds an item
+// the turn used up (or the battle ended), it got HP back from it, and it stands at half its maximum or less.
+std::optional<std::uint16_t> berryHeal(const Battler &shown, const std::optional<BattleState> &after, std::size_t b,
+									   std::uint16_t hp, std::uint16_t berried);
+
+void playBerry(std::deque<Beat> &beats, const BattleText &text, const Pacing &pacing, std::uint8_t battler,
+			   std::uint16_t form, std::size_t nameLength, std::uint16_t item, std::uint16_t hp);
+
+// The menu for the first standing battler of the player's from `from` on, or the end of asking. In a multi battle
+// the partner's battler 2 chooses for itself (battle-doubles.md, Multi battles): only battler 0 is asked.
+bool ask(DoubleScreen &screen, std::uint8_t from);
+
+}  // namespace pt::apps::battle_parts

@@ -1,0 +1,297 @@
+// A battle in play: the screen beside the game, its steps, its scene and its textures.
+
+#include "apps/battle_screen.h"
+
+#include "apps/menu_draw.h"
+
+#include <algorithm>
+#include <ranges>
+#include <string>
+#include <span>
+#include <string_view>
+#include <utility>
+
+#include "sim/options.h"
+
+#include "apps/battle_screen_parts.h"
+
+namespace pt::apps {
+
+using namespace battle_parts;
+
+Result<BattlePlay> BattlePlay::create(const rom::Image &image, const fs::Tree &tree) {
+	auto data = sim::battle::readData(image);
+	auto text = data ? readBattleText(tree) : std::unexpected(data.error());
+	auto boxes = text ? assets::readHpBoxArt(image, tree) : std::unexpected(text.error());
+	auto tables = boxes ? assets::readPlatformTables(image) : std::unexpected(boxes.error());
+	auto pockets = tables ? readPocketArt(tree) : std::unexpected(tables.error());
+	auto sounds = pockets ? readMoveSounds(tree) : std::unexpected(pockets.error());
+	if (!sounds) {
+		return std::unexpected(Error{"the battle screen: " + sounds.error().message});
+	}
+	return BattlePlay(tree, std::move(*data), std::move(*text), std::move(*boxes), *tables, std::move(*pockets),
+					  std::move(*sounds));
+}
+
+std::optional<sim::wild::Choice> BattlePlay::stepPockets(const Game &game, const input::Actions &pressed) {
+	if (!pockets_) {
+		pockets_ = openPocketScreen(pocketMemory_, game.wild().bag);
+	}
+	const std::optional<std::uint16_t> chosen = stepPocketScreen(*pockets_, game.wild().bag, pressed);
+	sounds_.insert(sounds_.end(), pockets_->sounds.begin(), pockets_->sounds.end());
+	if (chosen || pockets_->closed) {
+		pocketMemory_ = pockets_->at;
+		pockets_.reset();
+		screen_->menu = chosen ? BattleMenu::None : BattleMenu::Commands;
+	}
+	if (chosen) {
+		return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Item, .item = *chosen};
+	}
+	return std::nullopt;
+}
+
+Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed) {
+	if (!doubleScreen_) {
+		const sim::battle::BattleState &state = *game.doubles();
+		DoubleScreen opened = openDouble(state, data_);
+		cryFoes(opened);
+		auto ground = assets::battleBackground(*tree_, kBackground);
+		if (!ground) {
+			return std::unexpected(Error{"the battle's background: " + ground.error().message});
+		}
+		DoubleArt art{std::move(*ground), {}, {}, {}, 0, {}};
+		for (std::uint8_t side = 0; side < 2; ++side) {
+			auto platform = assets::battlePlatform(*tree_, tables_, kPlatformKind, side);
+			if (!platform) {
+				return std::unexpected(Error{"the battle's art: " + platform.error().message});
+			}
+			art.platforms[side] = std::move(*platform);
+		}
+		for (std::uint8_t b = 0; b < 4; ++b) {
+			auto sprite = assets::pokemonSprite(*tree_, {state.battlers[b].species, b % 2 == 0,
+														 opened.female[b].value_or(false), false});
+			if (!sprite) {
+				return std::unexpected(Error{"the battle's art: " + sprite.error().message});
+			}
+			art.sprites[b] = std::move(*sprite);
+		}
+		doubleScreen_ = std::move(opened);
+		doubleArt_ = std::move(art);
+		for (std::size_t b = 0; b < 4; ++b) {
+			doubleSprites_[b] = {state.battlers[b].species, doubleScreen_->female[b]};
+		}
+	}
+	sounds_.clear();
+	cries_.clear();
+	doubleScreen_->party = game.wild().party;
+	doubleScreen_->out = game.wild().doublesMembers;
+	const auto choices = stepDoubleScreen(*doubleScreen_, pressed, data_, pacing_, drain_);
+	sounds_ = doubleScreen_->sounds;
+	cries_ = doubleScreen_->cries;
+	panned_ = doubleScreen_->panned;
+	if (choices) {
+		auto turn = game.chooseDouble(*choices);
+		if (!turn) {
+			(void)ask(*doubleScreen_, 0);
+			return std::unexpected(Error{"the battle refused the choice: " + turn.error().message});
+		}
+		playDoubleTurn(*doubleScreen_, *turn, game.doubles(), data_, text_, pacing_, &moveSounds_);
+	}
+	if (const auto member = doubleScreen_->sending) {
+		if (auto sent = game.replaceDouble(*member); !sent || !game.doubles()) {
+			doubleScreen_->sending.reset();
+			doubleScreen_->menu = BattleMenu::Members;
+			return std::unexpected(Error{"the battle refused the member: " + (sent ? std::string("the battle ended") : sent.error().message)});
+		}
+		playDoubleReplace(*doubleScreen_, *game.doubles(), text_, pacing_);
+	}
+	for (std::uint8_t b = 0; b < 4; ++b) {
+		const Battler &shown = doubleScreen_->shown.battlers[b];
+		const std::pair<std::uint16_t, std::optional<bool>> look{shown.species, doubleScreen_->female[b]};
+		if (look != doubleSprites_[b]) {
+			auto sprite = assets::pokemonSprite(*tree_, {shown.species, b % 2 == 0, look.second.value_or(false), false});
+			if (!sprite) {
+				return std::unexpected(Error{"the sent-in Pokémon's sprite: " + sprite.error().message});
+			}
+			doubleArt_.sprites[b] = std::move(*sprite);
+			doubleSprites_[b] = look;
+		}
+	}
+	if (doubleScreen_->done) {
+		doubleScreen_.reset();
+	}
+	return {};
+}
+
+Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::uint64_t now) {
+	drain_.now = now;
+	if (!screen_ && !doubleScreen_) {
+		// The scene as the battle begins; the options cannot change during it.
+		const bool off = sim::options::fromWord(game.scripts().options).at(sim::options::Row::Scene) == sim::options::kSceneOff;
+		pacing_.move = off ? Pacing{}.moveNoScene : Pacing{}.move;
+	}
+	if (doubleScreen_ || (!screen_ && game.doubles())) {
+		return stepDouble(game, pressed);
+	}
+	if (!screen_) {
+		if (!game.battle()) {
+			return {};
+		}
+		const BattleState &state = *game.battle();
+		BattleScreen opened = openBattle(state, data_, text_, pacing_);
+		auto ground = assets::battleBackground(*tree_, kBackground);
+		if (!ground) {
+			return std::unexpected(Error{"the battle's background: " + ground.error().message});
+		}
+		BattleArt art{std::move(*ground), {}, {}, {}, 0, {}};
+		for (std::uint8_t side = 0; side < 2; ++side) {
+			auto platform = assets::battlePlatform(*tree_, tables_, kPlatformKind, side);
+			auto sprite = platform ? assets::pokemonSprite(*tree_, {state.battlers[side].species, side == 0,
+																	opened.female[side].value_or(false), false})
+								   : std::unexpected(platform.error());
+			if (!sprite) {
+				return std::unexpected(Error{"the battle's art: " + sprite.error().message});
+			}
+			art.platforms[side] = std::move(*platform);
+			art.sprites[side] = std::move(*sprite);
+		}
+		opened.traded = state.battlers[0].trainerId != game.wild().trainerId;
+		screen_ = std::move(opened);
+		art_ = std::move(art);
+		spriteSpecies_ = state.battlers[0].species;
+		spriteFemale_ = screen_->female[0];
+	}
+	screen_->party = game.wild().party;
+	screen_->fighting = game.wild().fighting;
+	screen_->playerName = playerName_;
+	bag_ = game.wild().bag;
+	sounds_.clear();
+	// The pocket screen's frame does not step the battle screen: what it last asked for is not asked again.
+	screen_->sounds.clear();
+	screen_->cries.clear();
+	screen_->panned.clear();
+	std::optional<sim::wild::Choice> choice = screen_->menu == BattleMenu::Pockets
+												  ? stepPockets(game, pressed)
+												  : stepBattleScreen(*screen_, pressed, pacing_, drain_);
+	sounds_.insert(sounds_.end(), screen_->sounds.begin(), screen_->sounds.end());
+	cries_ = screen_->cries;
+	panned_ = screen_->panned;
+	if (choice) {
+		const bool switching = choice->kind == sim::wild::Choice::Kind::Switch;
+		const bool waited = sim::wild::waiting(game.wild());
+		auto turn = game.choose(*choice);
+		if (!turn && choice->kind == sim::wild::Choice::Kind::Item) {
+			// An item the battle does not play: the notice, as for a command not there.
+			screen_->menu = BattleMenu::Commands;
+			screen_->notice = true;
+			return {};
+		}
+		if (!turn) {
+			screen_->menu = waited ? BattleMenu::Members : BattleMenu::Commands;
+			return std::unexpected(Error{"the battle refused the choice: " + turn.error().message});
+		}
+		if (switching) {
+			const Battler &member = screen_->party[choice->member];
+			playSwitch(*screen_, choice->member, fighterLooks(member, data_, member.trainerId != game.wild().trainerId),
+					   text_, pacing_);
+		}
+		playTurn(*screen_, *turn, game.battle(), game.battle() ? std::nullopt : game.wild().last, data_, text_, pacing_,
+				 &moveSounds_);
+		// Baton Pass or Roar brought the player's member in: its moves are the menu's (its coming in is not drawn, O164).
+		if (turn->playerForcedIn && game.battle()) {
+			const Battler &in = game.battle()->battlers[0];
+			screen_->look(fighterLooks(in, data_, in.trainerId != game.wild().trainerId));
+		}
+		screen_->mustSwitch = sim::wild::waiting(game.wild());
+		if (game.wild().switchOffered) {
+			askSwitch(*screen_, game.wild().trainer, data_, text_, pacing_);
+		}
+	}
+	if (const auto answer = std::exchange(screen_->answered, std::nullopt)) {
+		if (auto taken = game.answer(*answer); !taken) {
+			screen_->menu = BattleMenu::Question;
+			return std::unexpected(Error{"the battle refused the answer: " + taken.error().message});
+		}
+		screen_->asking.reset();
+		if (*answer) {
+			const Battler &member = screen_->party[**answer];
+			playSwitch(*screen_, **answer, fighterLooks(member, data_, member.trainerId != game.wild().trainerId),
+					   text_, pacing_);
+		}
+		screen_->beats.push_back({Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 1});
+	}
+	const Battler &fighter = screen_->shown.battlers[0];
+	if (fighter.species != spriteSpecies_ || screen_->female[0] != spriteFemale_) {
+		auto sprite = assets::pokemonSprite(*tree_, {fighter.species, true, screen_->female[0].value_or(false), false});
+		if (!sprite) {
+			return std::unexpected(Error{"the sent-in Pokémon's sprite: " + sprite.error().message});
+		}
+		art_.sprites[0] = std::move(*sprite);
+		spriteSpecies_ = fighter.species;
+		spriteFemale_ = screen_->female[0];
+	}
+	if (screen_->done) {
+		screen_.reset();
+	}
+	return {};
+}
+
+Result<render::Scene> BattlePlay::scene(render::Renderer &renderer, std::uint64_t now) {
+	if (screen_ || doubleScreen_) {
+		drain_.now = now;
+		render::Picture picture;
+		if (doubleScreen_) {
+			showDrain(*doubleScreen_, drain_);
+			picture = doubleScreenPicture(*doubleScreen_, doubleArt_, boxes_, text_);
+		} else if (pockets_) {
+			showDrain(*screen_, drain_);
+			const std::optional<std::uint16_t> item = shownItem(bag_, *pockets_);
+			auto icon = itemIcons_.find(item);
+			if (icon == itemIcons_.end()) {
+				auto read = readItemIcon(*tree_, pocketArt_, item);
+				icon = itemIcons_.emplace(item, read ? std::optional<ItemIcon>(std::move(*read)) : std::nullopt).first;
+			}
+			picture = pocketPicture(pocketArt_, bag_, *pockets_, icon->second ? &*icon->second : nullptr);
+		} else {
+			showDrain(*screen_, drain_);
+			picture = battleScreenPicture(*screen_, art_, boxes_, text_);
+		}
+		if (!texture_ || picture.rgba != drawn_.rgba) {
+			auto texture = renderer.makeTexture(picture, {render::Filter::Nearest, true});
+			if (!texture) {
+				return std::unexpected(Error{"the battle's picture: " + texture.error().message});
+			}
+			if (texture_) {
+				leaving_.push_back(std::move(texture_));
+			}
+			texture_ = std::make_shared<const render::Texture>(std::move(*texture));
+			drawn_ = std::move(picture);
+		}
+	}
+	if (!texture_) {
+		return std::unexpected(Error{"the battle screen has nothing to draw: no battle is on"});
+	}
+	// The DS screen in clip space, y down.
+	vertices_ = {{{{-1, -1, 0.5f}, {255, 255, 255, 255}, {0, 0}},
+				  {{1, -1, 0.5f}, {255, 255, 255, 255}, {1, 0}},
+				  {{1, 1, 0.5f}, {255, 255, 255, 255}, {1, 1}},
+				  {{-1, 1, 0.5f}, {255, 255, 255, 255}, {0, 1}}}};
+	batches_[0] = {0, 6, {texture_.get(), render::Blend::None}};
+	render::Scene scene;
+	scene.vertices = vertices_;
+	scene.indices = indices_;
+	scene.main.batches = batches_;
+	return scene;
+}
+
+void BattlePlay::pictureEnded() {
+	gone_ = std::exchange(leaving_, {});
+}
+
+void BattlePlay::forget() {
+	texture_.reset();
+	leaving_.clear();
+	gone_.clear();
+}
+
+}  // namespace pt::apps

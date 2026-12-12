@@ -1,0 +1,359 @@
+// The double battle's screen: its opening, its menus for two, its turns and its replacements.
+
+#include "apps/battle_screen.h"
+
+#include "apps/menu_draw.h"
+
+#include <algorithm>
+#include <ranges>
+#include <string>
+#include <span>
+#include <string_view>
+#include <utility>
+
+#include "sim/options.h"
+
+#include "apps/battle_screen_parts.h"
+
+namespace pt::apps {
+
+using namespace battle_parts;
+
+namespace {
+
+// A move's target field when it hits both foes (battle-doubles.md, Double battles).
+constexpr std::uint16_t kBothFoes = 0x04;
+
+Beat doubleLine(const DoubleScreen &screen, const BattleText &text, const Pacing &pacing, std::uint16_t bank,
+				std::uint16_t entry, std::uint8_t battler, std::uint32_t after) {
+	return line(text, pacing, bank, entry, battler, after, battlerName(screen.shown.battlers[battler & 3], text).size());
+}
+
+// A double battle against a trainer: the player's form for 0 and 2, the trainer's for 1 and 3.
+std::uint16_t doubleForm(std::uint8_t battler) {
+	return battler % 2 == 0 ? 0 : 2;
+}
+
+void lookAt(DoubleScreen &screen, const sim::battle::Data &data) {
+	for (std::size_t b = 0; b < 4; ++b) {
+		screen.female[b] = isFemale(screen.shown.battlers[b], data);
+	}
+	for (std::size_t k = 0; k < 2; ++k) {
+		screen.looks[k] = fighterLooks(screen.shown.battlers[2 * k], data, false);
+	}
+}
+
+}  // namespace
+
+namespace battle_parts {
+
+bool ask(DoubleScreen &screen, std::uint8_t from) {
+	const std::uint8_t last = screen.shown.multi ? 0 : 2;
+	for (std::uint8_t b = from; b <= last; b = static_cast<std::uint8_t>(b + 2)) {
+		if (screen.shown.battlers[b].hp > 0) {
+			screen.asking = b;
+			screen.menu = BattleMenu::Commands;
+			screen.command = 0;
+			screen.move = 0;
+			return true;
+		}
+	}
+	return false;
+}
+
+}  // namespace battle_parts
+
+DoubleScreen openDouble(const BattleState &state, const sim::battle::Data &data) {
+	DoubleScreen screen;
+	screen.shown = state;
+	for (std::size_t b = 0; b < 4; ++b) {
+		screen.drainHp[b] = std::uint32_t{state.battlers[b].hp} * 256;
+	}
+	lookAt(screen, data);
+	return screen;
+}
+
+void cryFoes(DoubleScreen &screen) {
+	const auto &foes = screen.shown.battlers;
+	screen.beats.push_front(cry(foes[3].species, appearingCry(foes[3]), 3));
+	screen.beats.push_front(wait(kDoubleCryGap));
+	screen.beats.push_front(cry(foes[1].species, appearingCry(foes[1]), 1));
+}
+
+void showDrain(DoubleScreen &screen, const DrainClock &clock) {
+	if (clock.mode == HpDrain::Fast && screen.menu == BattleMenu::None && !screen.beats.empty() &&
+		screen.beats.front().kind == Beat::Kind::Drain && screen.drainStart) {
+		const Beat beat = screen.beats.front();
+		screen.drainHp[beat.side & 3] = fastHp(screen.drainStart, screen.drainFrom, screen.drainHp[beat.side & 3], beat, clock);
+	}
+}
+
+std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen &screen, const input::Actions &pressed,
+																			const sim::battle::Data &data, const Pacing &pacing,
+																			const DrainClock &clock) {
+	screen.sounds.clear();
+	screen.cries.clear();
+	screen.panned.clear();
+	if (screen.done) {
+		return std::nullopt;
+	}
+	if (screen.menu != BattleMenu::None) {
+		if (pressed.any()) {
+			screen.notice = false;
+		}
+		const Battler &self = screen.shown.battlers[screen.asking];
+		const bool confirm = input::has(pressed, Action::Confirm), cancel = input::has(pressed, Action::Cancel);
+		if (screen.menu == BattleMenu::Members) {
+			const std::size_t count = std::min<std::size_t>(screen.party.size(), 6);
+			std::uint8_t &cursor = screen.member;
+			if (input::has(pressed, Action::Up) && cursor >= 2) {
+				cursor = static_cast<std::uint8_t>(cursor - 2);
+			}
+			if (input::has(pressed, Action::Down) && cursor + 2u < count) {
+				cursor = static_cast<std::uint8_t>(cursor + 2);
+			}
+			if ((input::has(pressed, Action::Left) || input::has(pressed, Action::Right)) && (cursor ^ 1u) < count) {
+				cursor ^= 1;
+			}
+			if (confirm && cursor < count && screen.party[cursor].hp > 0 && std::ranges::find(screen.out, cursor) == screen.out.end()) {
+				screen.sending = cursor;
+				screen.menu = BattleMenu::None;
+			}
+			return std::nullopt;
+		}
+		if (screen.menu == BattleMenu::Targets) {
+			if (input::has(pressed, Action::Left) || input::has(pressed, Action::Right)) {
+				screen.target ^= 1;
+			}
+			if (input::has(pressed, Action::Up) || input::has(pressed, Action::Down)) {
+				screen.target ^= 2;
+			}
+			const std::uint8_t at = kDoubleTargets[screen.target & 3];
+			if (confirm && at % 2 == 1 && screen.shown.battlers[at].hp > 0) {
+				screen.chosen[screen.asking / 2] = {screen.move, at};
+				if (screen.asking == 0 && ask(screen, 2)) {
+					return std::nullopt;
+				}
+				screen.menu = BattleMenu::None;
+				return screen.chosen;
+			}
+			if (cancel) {
+				screen.menu = BattleMenu::Moves;
+			}
+			return std::nullopt;
+		}
+		std::uint8_t &cursor = screen.menu == BattleMenu::Commands ? screen.command : screen.move;
+		if (input::has(pressed, Action::Up) || input::has(pressed, Action::Down)) {
+			cursor ^= 2;
+		}
+		if (input::has(pressed, Action::Left) || input::has(pressed, Action::Right)) {
+			cursor ^= 1;
+		}
+		if (screen.menu == BattleMenu::Commands) {
+			// The second battler's fourth command is Cancel in place of Run, as B: back to the first's commands.
+			const bool back = screen.asking == 2 && screen.shown.battlers[0].hp > 0;
+			if (confirm && screen.command == 0) {
+				screen.menu = BattleMenu::Moves;
+			} else if (back && (cancel || (confirm && screen.command == 3))) {
+				screen.asking = 0;
+				screen.command = 0;
+			} else if (confirm) {
+				screen.notice = true;  // Bag, Pokémon and Run are not played in a double battle (O84)
+			}
+			return std::nullopt;
+		}
+		if (confirm) {
+			const std::uint16_t move = self.moves[screen.move & 3];
+			if (move == 0 || self.pp[screen.move & 3] == 0 || !sim::battle::played(move, data)) {
+				return std::nullopt;
+			}
+			if (move < data.moves.size() && data.moves[move].target == kBothFoes) {
+				screen.chosen[screen.asking / 2] = {screen.move, static_cast<std::uint8_t>(screen.asking ^ 1)};
+				if (screen.asking == 0 && ask(screen, 2)) {
+					return std::nullopt;
+				}
+				screen.menu = BattleMenu::None;
+				return screen.chosen;
+			}
+			screen.menu = BattleMenu::Targets;
+			// On the left foe, or the right one when the left has fainted.
+			screen.target = screen.shown.battlers[3].hp > 0 ? 0 : 1;
+		} else if (cancel) {
+			screen.menu = BattleMenu::Commands;
+		}
+		return std::nullopt;
+	}
+	// Sounds and cries take no frame of their own: they happen with the beat after them.
+	while (!screen.beats.empty() &&
+		   (screen.beats.front().kind == Beat::Kind::Sound || screen.beats.front().kind == Beat::Kind::Cry)) {
+		const Beat &instant = screen.beats.front();
+		if (instant.kind == Beat::Kind::Sound) {
+			hear(screen.sounds, screen.panned, instant);
+		} else {
+			screen.cries.push_back({static_cast<std::uint16_t>(instant.number), static_cast<std::uint8_t>(instant.entry),
+									panOf(instant.side)});
+		}
+		screen.beats.pop_front();
+	}
+	if (screen.beats.empty()) {
+		screen.line.reset();
+		if (screen.shown.over || screen.ending) {
+			screen.done = true;
+		} else if (screen.shown.replacing < 4) {
+			if (!screen.sending) {
+				screen.menu = BattleMenu::Members;
+				screen.member = screen.out[screen.shown.replacing / 2u & 1u];
+			}
+		} else if (!ask(screen, 0)) {
+			screen.done = true;
+		}
+		return std::nullopt;
+	}
+	Beat &beat = screen.beats.front();
+	bool finished = false;
+	if (beat.kind == Beat::Kind::SendIn) {
+		if (screen.coming) {
+			screen.shown = *std::exchange(screen.coming, std::nullopt);
+			for (std::size_t b = 0; b < 4; ++b) {
+				screen.drainHp[b] = std::uint32_t{screen.shown.battlers[b].hp} * 256;
+			}
+			lookAt(screen, data);
+		}
+		finished = true;
+	} else if (beat.kind == Beat::Kind::Drain) {
+		const std::uint8_t b = beat.side & 3;
+		finished = drainFrame(screen.drainHp[b], screen.drainStart, screen.drainFrom, screen.beatFrame, beat,
+							  screen.shown.battlers[b].maxHp, pacing, clock);
+		if (finished) {
+			screen.shown.battlers[b].hp = beat.hp;
+		}
+	} else if (beat.kind == Beat::Kind::Level) {
+		++screen.shown.battlers[beat.side & 3].level;
+		finished = true;
+	} else {
+		if (beat.kind == Beat::Kind::Line) {
+			screen.line = beat;
+		}
+		const bool cut = beat.kind == Beat::Kind::Line && screen.beatFrame >= beat.out &&
+						 (input::has(pressed, Action::Confirm) || input::has(pressed, Action::Cancel));
+		finished = ++screen.beatFrame >= beat.frames || cut;
+	}
+	if (finished) {
+		screen.beats.pop_front();
+		screen.beatFrame = 0;
+	}
+	return std::nullopt;
+}
+
+void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const std::optional<BattleState> &after,
+					const sim::battle::Data &data, const BattleText &text, const Pacing &pacing, const MoveSounds *sounds) {
+	std::array<std::uint16_t, 4> hp{};
+	for (std::size_t b = 0; b < 4; ++b) {
+		hp[b] = screen.shown.battlers[b].hp;
+	}
+	std::array<bool, 4> eaten{};
+	const auto eat = [&](std::uint8_t b) {
+		const Battler &x = screen.shown.battlers[b];
+		const auto to = eaten[b] ? std::nullopt : berryHeal(x, after, b, hp[b], turn.berried[b]);
+		if (to) {
+			playBerry(screen.beats, text, pacing, b, doubleForm(b), battlerName(x, text).size(), x.item, *to);
+			hp[b] = *to;
+			eaten[b] = true;
+		}
+	};
+	std::optional<std::uint8_t> lastUser;
+	for (const sim::battle::Action &action : turn.actions) {
+		const std::uint8_t self = action.battler & 3, other = action.target & 3;
+		// A move that hits both foes is one Action a target, under one message.
+		if (lastUser != self) {
+			Beat used = doubleLine(screen, text, pacing, kMoveUseMessages,
+								   static_cast<std::uint16_t>(3 * action.move + doubleForm(self)), self, pacing.move);
+			// The animations' scripts are by the attacker's side, the player's or the foe's.
+			const std::uint8_t side = self & 1;
+			const bool animated = sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < (*sounds)[side].size();
+			playUsed(screen.beats, used, animated ? (*sounds)[side][action.move] : std::vector<formats::move_animation::Sound>{},
+					 screen.shown.battlers[self].species, self);
+			lastUser = self;
+		}
+		if (!action.hit) {
+			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
+											  static_cast<std::uint16_t>(kMissed + doubleForm(self)), self, pacing.hold));
+			eat(self);
+			continue;
+		}
+		const formats::move::Move *move = action.move < data.moves.size() ? &data.moves[action.move] : nullptr;
+		const std::uint32_t factor =
+			move != nullptr && move->power > 0 ? effectiveness(move->type, screen.shown.battlers[other], data) : 100;
+		if (action.damage > 0) {
+			hp[other] = static_cast<std::uint16_t>(hp[other] > action.damage ? hp[other] - action.damage : 0);
+			screen.beats.push_back(hitSound(factor, other));
+			screen.beats.push_back({Beat::Kind::Drain, 0, 0, other, hp[other], 0});
+			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.afterDrain});
+			if (action.critical) {
+				screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank, kCritical, other, pacing.hold));
+			}
+		}
+		if (factor == 0) {
+			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
+											  static_cast<std::uint16_t>(kNoEffect + doubleForm(other)), other, pacing.hold));
+		} else if (factor > 100 && action.damage > 0) {
+			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank, kSuper, other, pacing.hold));
+		} else if (factor < 100 && action.damage > 0) {
+			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank, kNotVery, other, pacing.hold));
+		}
+		eat(self);
+		eat(other);
+		if (action.damage > 0 && hp[other] == 0) {
+			screen.beats.push_back(cry(screen.shown.battlers[other].species, kCryFaint, other));
+			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.faint});
+			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
+											  static_cast<std::uint16_t>(kFainted + doubleForm(other)), other, pacing.hold));
+		}
+	}
+	for (std::uint8_t b = 0; b < 4; ++b) {
+		eat(b);
+	}
+	std::array<std::uint8_t, 4> level{};
+	for (std::size_t b = 0; b < 4; ++b) {
+		level[b] = screen.shown.battlers[b].level;
+	}
+	for (const sim::battle::Turn::MemberGain &g : turn.gains) {
+		const std::uint8_t b = g.battler & 3;
+		if (g.gain.experience == 0) {
+			continue;
+		}
+		Beat gained = doubleLine(screen, text, pacing, kBattleBank, kGained, b, pacing.hold);
+		gained.number = g.gain.experience;
+		screen.beats.push_back(gained);
+		for (std::uint8_t k = 0; k < g.gain.levels; ++k) {
+			screen.beats.push_back({Beat::Kind::Level, 0, 0, b, 0, 0});
+			Beat grew = doubleLine(screen, text, pacing, kBattleBank, kGrew, b, pacing.hold);
+			grew.number = ++level[b];
+			screen.beats.push_back(grew);
+		}
+	}
+	if (after) {
+		// PP, stats and moves as the turn left them; HP and levels are drawn as the beats reach them.
+		const BattleState before = screen.shown;
+		screen.shown = *after;
+		for (std::size_t b = 0; b < 4; ++b) {
+			screen.shown.battlers[b].hp = before.battlers[b].hp;
+			screen.shown.battlers[b].level = before.battlers[b].level;
+		}
+		lookAt(screen, data);
+	} else {
+		screen.ending = true;
+	}
+}
+
+void playDoubleReplace(DoubleScreen &screen, const BattleState &after, const BattleText &text, const Pacing &pacing) {
+	const std::uint8_t b = screen.shown.replacing & 3;
+	screen.sending.reset();
+	screen.coming = after;
+	screen.beats.push_back({Beat::Kind::SendIn, 0, 0, b, 0, 0});
+	screen.beats.push_back(line(text, pacing, kBattleBank, kGo, b, pacing.hold, battlerName(after.battlers[b], text).size()));
+	screen.beats.push_back(cry(after.battlers[b].species, kCryPlain, b));
+	screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.sendOut});
+}
+
+}  // namespace pt::apps

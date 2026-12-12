@@ -346,7 +346,8 @@ set_tests_properties(play PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBR
 # A battle drawn on one screen (docs/design/battle-view.md).
 add_library(pt_battle_view_core STATIC src/apps/battle_view.cpp)
 target_link_libraries(pt_battle_view_core PUBLIC pt_assets pt_render pt_text)
-add_library(pt_battle_screen STATIC src/apps/battle_screen.cpp)
+add_library(pt_battle_screen STATIC src/apps/battle_screen.cpp src/apps/battle_screen_double.cpp
+	src/apps/battle_screen_draw.cpp src/apps/battle_screen_play.cpp src/apps/battle_screen_turn.cpp)
 target_link_libraries(pt_battle_screen PUBLIC pt_battle_view_core pt_play_core pt_pocket_screen pt_input)
 add_executable(battle_screen_test tests/battle_screen_test.cpp)
 target_link_libraries(battle_screen_test PRIVATE pt_battle_screen)
