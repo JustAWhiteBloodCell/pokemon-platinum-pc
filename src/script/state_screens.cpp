@@ -65,6 +65,7 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 			for (const std::uint16_t c : e.name) {
 				put(out, c, 2);
 			}
+			put(out, e.answer, 2);
 		}
 	}
 	put(out, s.musicVolume.from, 1);
@@ -214,6 +215,7 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 			for (std::uint16_t &c : e.name) {
 				c = static_cast<std::uint16_t>(r.get(2));
 			}
+			e.answer = static_cast<std::uint16_t>(r.get(2));
 		}
 	}
 	s.musicVolume.from = static_cast<std::uint8_t>(r.get(1));

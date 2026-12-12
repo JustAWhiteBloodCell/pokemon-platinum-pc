@@ -113,6 +113,19 @@ Result<Flow> onShowMessageBy(Machine &m) {
 	return Flow::Yield;
 }
 
+// 507 (script-commands/500-599.md, Command 507): 44 with the bank and the message's number as values, the number a
+// full u16.
+Result<Flow> onShowBankMessage(Machine &m) {
+	auto shown = values<2>(m);
+	if (!shown) {
+		return std::unexpected(shown.error());
+	}
+	m.state().message = Message{(*shown)[0], (*shown)[1]};
+	m.state().windowOpen = true;
+	m.context().until = Until::MessageOut;
+	return Flow::Yield;
+}
+
 // 621 (script-commands/600-699.md, Command 621): 44 with the message's number a u16 as written, printed in other
 // glyphs.
 Result<Flow> onShowOtherGlyphs(Machine &m) {
@@ -389,6 +402,7 @@ void addTextCommands(Commands &c) {
 	c.set(Command::DropWindow, onDropWindow);
 	c.set(Command::BufferMemberName, onBufferMemberName);
 	c.set(Command::BufferMemberSpecies, onBufferMemberSpecies);
+	c.set(Command::ShowBankMessage, onShowBankMessage);
 	c.set(Command::ShowBoard, onShowBoard);
 	c.set(Command::BuildBoard, onBuildBoard);
 	c.set(Command::BoardRequest, onBoardRequest);

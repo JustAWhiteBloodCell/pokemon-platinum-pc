@@ -182,4 +182,121 @@ void bag5() {
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(shut), {0, 0, 0}) && !script::step(t, commands, one(shut)));
 	}
+	// 131 (tools/harness/script_store_add.py): the low byte of A queued for the store while a byte is free, the answer
+	// 1, else 0; a byte of 0 queues nothing; 133 then sees the queued bytes; a saved state keeps them; no save fails.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(storeAdd).u16(0x1234).u16(0x777).u16(0x8004);
+		f.op(storeAdd).u16(0x100).u16(0).u16(0x8005);
+		f.op(storeRoom).u16(0).u16(0).u16(0x8006);
+		f.op(storeAdd).u16(5).u16(0).u16(0x8007);
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.storeFree = 1;
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(s.storeAdds == std::vector<std::uint8_t>{0x34} && script::variable(s, 0x8004) == 1 &&
+				 script::variable(s, 0x8005) == 0 && script::variable(s, 0x8006) == 0 && script::variable(s, 0x8007) == 0);
+		PT_CHECK(script::load(script::save(s)) == s);
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file), {}));
+	}
+	// 112 (tools/harness/script_take_money.py): four bytes, never a variable, taken from the money down to 0; 113
+	// then sees what it took; no money given fails.
+	{
+		const auto taken = [&](std::uint32_t money, std::uint32_t amount) -> std::optional<std::uint32_t> {
+			Builder f(1);
+			f.entry(0);
+			f.op(takeMoneyRaw).u16(static_cast<std::uint16_t>(amount)).u16(static_cast<std::uint16_t>(amount >> 16));
+			f.op(hasMoney).u16(0x8001).u16(1).u16(0);
+			f.op(cmd::end);
+			const Blob file = f.done();
+			script::Input in;
+			in.money = money;
+			script::ScriptState s;
+			if (!script::start(s, one(file), {0, 0, 0}) || !script::step(s, commands, one(file), in)) {
+				return std::nullopt;
+			}
+			PT_CHECK(script::variable(s, 0x8001) == (money > amount ? 1 : 0));
+			return money - s.moneyTaken;
+		};
+		PT_CHECK(taken(1000, 500) == 500u && taken(499, 500) == 0u && taken(0x5000, 0x4000) == 0x1000u);
+		PT_CHECK(taken(0x20000, 0x12345) == 0xDCBBu);
+		Builder b(1);
+		b.entry(0);
+		b.op(takeMoneyRaw).u16(1).u16(0).op(cmd::end);
+		const Blob bare = b.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(bare), {0, 0, 0}) && !script::step(s, commands, one(bare), {}));
+	}
+	// 567 (tools/harness/script_interview.py): mode 0 gives bank 0x26D and K + 2, topic 4 the lead's species name in
+	// buffer 0; mode 1 writes topic K's record (date, answer, the lead's species for 4) by group 1's rules, uses up a
+	// copied topic's byte and adds event 3's points.
+	{
+		const std::array<std::uint8_t, 4> today{4, 1, 1, 26};
+		std::vector<std::uint16_t> points(4, 0);
+		points[3] = 30;
+		const auto interviewed = [&](const Blob &file, script::ScriptState &s, bool party) {
+			script::Input in;
+			in.date = today;
+			in.scorePoints = points;
+			if (party) {
+				in.partySpecies = std::vector<std::uint16_t>{0, 387};
+			}
+			return script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in);
+		};
+		Builder w(1);
+		w.entry(0);
+		w.op(interview).u16(0).u16(4).u16(0x8004).u16(0x8005).op(cmd::end);
+		const Blob word = w.done();
+		script::ScriptState ws;
+		PT_CHECK(interviewed(word, ws, true) && script::variable(ws, 0x8004) == 0x26D && script::variable(ws, 0x8005) == 6);
+		PT_CHECK(ws.buffers[0] == script::Text::SpeciesName && ws.bufferValues[0] == 387 && ws.score == 0);
+		script::ScriptState noParty;
+		PT_CHECK(!interviewed(word, noParty, false));
+		Builder a(1);
+		a.entry(0);
+		a.op(interview).u16(1).u16(4).u16(9).u16(0);
+		a.op(interview).u16(1).u16(2).u16(7).u16(0);
+		a.op(interview).u16(1).u16(10).u16(5).u16(0);
+		a.op(interview).u16(1).u16(1).u16(5).u16(0).op(cmd::end);
+		const Blob answers = a.done();
+		script::ScriptState as;
+		as.kindBytes[0] = 1;
+		as.group1[3] = script::Record{15, 1};
+		PT_CHECK(interviewed(answers, as, true));
+		PT_CHECK(as.group1[0].kind == 4 && as.group1[0].value == 387 && as.group1[0].answer == 9 && as.group1[0].date == today);
+		PT_CHECK(as.group1[1].kind == 2 && as.group1[1].answer == 7 && as.kindBytes[0] == 0);
+		PT_CHECK(as.group1[2].kind == 10 && as.group1[2].answer == 5 && as.score == 120);
+		PT_CHECK(script::load(script::save(as)) == as);
+		// Full: nothing written, unless an entry is at count 3; the same topic at count 3 is written again.
+		Builder f(1);
+		f.entry(0);
+		f.op(interview).u16(1).u16(10).u16(5).u16(0).op(cmd::end);
+		const Blob one10 = f.done();
+		script::ScriptState packed;
+		packed.group1 = {script::Record{15, 1}, script::Record{16, 1}, script::Record{17, 1}, script::Record{18, 1}};
+		const auto was = packed.group1;
+		PT_CHECK(interviewed(one10, packed, false) && packed.group1 == was && packed.score == 30);
+		script::ScriptState renew;
+		renew.group1 = {script::Record{15, 1}, script::Record{16, 3}, script::Record{17, 1}, script::Record{18, 1}};
+		PT_CHECK(interviewed(one10, renew, false) && renew.group1[1].kind == 10 && renew.group1[1].count == 0);
+		script::ScriptState same;
+		same.group1[2] = script::Record{10, 1};
+		PT_CHECK(interviewed(one10, same, false) && same.group1[2].answer == 0 && same.group1[0].kind == 0);
+	}
+	// 507 (tools/harness/script_bank_message.py): bank and number from values, the number a full u16; the script waits
+	// for the message as 44 does.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(setNumber).u16(0x8004).u16(621);
+		f.op(showBankMessage).u16(0x8004).u16(300).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		PT_CHECK((s.message == script::Message{621, 300}) && s.windowOpen && !s.contexts.empty());
+	}
 }

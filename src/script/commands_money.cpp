@@ -145,6 +145,21 @@ Result<Flow> onTakeMoney(Machine &m) {
 	return Flow::Continue;
 }
 
+// 112 (script-commands/100-199.md, Command 112): an amount of four bytes, never read as a variable, taken from the
+// money, which stops at 0.
+Result<Flow> onTakeMoneyRaw(Machine &m) {
+	auto amount = m.s32();
+	if (!amount) {
+		return std::unexpected(amount.error());
+	}
+	auto money = moneyLeft(m, 112);
+	if (!money) {
+		return std::unexpected(money.error());
+	}
+	m.state().moneyTaken += std::min<std::uint32_t>(*money, static_cast<std::uint32_t>(*amount));
+	return Flow::Continue;
+}
+
 // The money box's window in tiles, the coins box's, and the screen's, which a box with its frame (a tile all round)
 // must fit.
 constexpr std::uint16_t kMoneyBoxColumns = 10, kMoneyBoxRows = 4, kCoinBoxRows = 2, kScreenColumns = 32,
@@ -205,6 +220,7 @@ void addMoneyCommands(Commands &c) {
 	c.set(Command::HasMoney, onHasMoney);
 	c.set(Command::HasMoneyValue, onHasMoneyValue);
 	c.set(Command::TakeMoney, onTakeMoney);
+	c.set(Command::TakeMoneyRaw, onTakeMoneyRaw);
 	c.set(Command::PrizeEntry, onPrizeEntry);
 	c.set(Command::HasCoins, onHasCoins);
 	c.set(Command::TakeCoins, onTakeCoins);

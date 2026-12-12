@@ -25,6 +25,10 @@ void saveItems(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const std::uint16_t species : s.seenSpecies) {
 		put(out, species, 2);
 	}
+	put(out, s.storeAdds.size(), 4);
+	for (const std::uint8_t b : s.storeAdds) {
+		put(out, b, 1);
+	}
 	put(out, s.picture ? 1 : 0, 1);
 	put(out, s.picture ? s.picture->species : 0, 2);
 	put(out, s.picture ? s.picture->gender : 0, 1);
@@ -147,6 +151,17 @@ Result<void> loadItems(Reader &r, ScriptState &s) {
 			return fail("the script state has a bad species to mark seen");
 		}
 		s.seenSpecies.push_back(species);
+	}
+	const auto adds = r.get(4);
+	if (adds > kStoreSlots) {
+		return fail(std::format("the script state has {} bytes for the store", adds));
+	}
+	for (std::uint64_t i = 0; i < adds && !r.past; ++i) {
+		const auto b = static_cast<std::uint8_t>(r.get(1));
+		if (b == 0) {
+			return fail("the script state has an empty byte for the store");
+		}
+		s.storeAdds.push_back(b);
 	}
 	const auto hasPicture = r.get(1);
 	const SpeciesPicture picture{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint8_t>(r.get(1))};

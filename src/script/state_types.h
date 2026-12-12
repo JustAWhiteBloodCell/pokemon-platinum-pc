@@ -335,6 +335,8 @@ struct SpeciesPicture {
 	bool operator==(const SpeciesPicture &) const = default;
 };
 inline constexpr std::uint8_t kLastPictureGender = 2;
+// The bytes of save section 12's store (script-commands/100-199.md, Commands 133 and 131).
+inline constexpr std::size_t kStoreSlots = 200;
 // The roaming Pokémon 540 starts (script-commands/500-599.md, Command 540): save section 25 keeps a record for each.
 inline constexpr std::uint8_t kRoamers = 6;
 // The berries 387 plants (script-commands/300-399.md, Command 387): items kFirstBerryItem on, berry 1 the first.

@@ -206,6 +206,8 @@ struct Record {
 	// A party member's, for kind 10 (696; value is its species): its gender, language and game, and its name.
 	std::uint8_t gender = 0, language = 0, version = 0;
 	std::array<std::uint16_t, kPokemonNameSlots> name{};
+	// The interviewer's answer, for group 1's entries 567 writes (script-commands/500-599.md, Command 567).
+	std::uint16_t answer = 0;
 
 	bool operator==(const Record &) const = default;
 };

@@ -83,14 +83,14 @@ void flow6() {
 		for (const auto &[room, count, low] :
 			 {std::tuple{true, 0u, 0}, {false, 0xFFF00123u, 0x123}, {true, 0x10123u, 0x123}}) {
 			script::Input in;
-			in.storeRoom = room;
+			in.storeFree = room ? 1 : 0;
 			in.section12Count = count;
 			script::ScriptState e;
 			PT_CHECK(script::start(e, one(srf), {0, 0, 0}) && script::step(e, commands, one(srf), in));
 			PT_CHECK(script::variable(e, 0x800C) == room && script::variable(e, 0x800D) == low);
 		}
 		script::Input roomOnly;
-		roomOnly.storeRoom = true;
+		roomOnly.storeFree = 1;
 		script::ScriptState noCount;
 		PT_CHECK(script::start(noCount, one(srf), {0, 0, 0}) && !script::step(noCount, commands, one(srf), roomOnly));
 		script::ScriptState none;

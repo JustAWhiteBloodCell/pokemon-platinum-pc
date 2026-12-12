@@ -171,9 +171,9 @@ struct Input {
 	std::span<const std::uint16_t> tradeWanted = {};
 	// Each party member's friendship (party entry A +0x0C), in party order, asked by 441; none where no party is given.
 	std::optional<std::vector<std::uint8_t>> partyFriendship = {};
-	// Whether any of the 200 bytes at save section 12 + 0x810 is 0, asked by 133 (script-commands/100-199.md, Command
-	// 133); none where no save is given.
-	std::optional<bool> storeRoom = {};
+	// How many of the 200 bytes at save section 12 + 0x810 are 0, asked by 133 and 131 (script-commands/100-199.md,
+	// Commands 133 and 131); none where no save is given.
+	std::optional<std::uint8_t> storeFree = {};
 	// Save section 12's word at + 0x88 (block 0 + 0x3CE8), asked by 586 (script-commands/500-599.md, Command 586); none
 	// where no save is given.
 	std::optional<std::uint32_t> section12Count = {};

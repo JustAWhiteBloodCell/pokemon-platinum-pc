@@ -293,6 +293,12 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 	for (const std::uint16_t species : std::exchange(scripts.seenSpecies, {})) {
 		formats::setDexBit(wild.dexSeen, species);
 	}
+	// The bytes 131 put in section 12's store each go in its first byte at 0 (script-commands/100-199.md, Command 131).
+	for (const std::uint8_t b : std::exchange(scripts.storeAdds, {})) {
+		if (auto free = std::ranges::find(goodsHeld_.store, std::uint8_t{0}); free != goodsHeld_.store.end()) {
+			*free = b;
+		}
+	}
 	for (const script::SealChange &c : std::exchange(scripts.seals, {})) {
 		goodsHeld_.seals[c.seal - 1u] = static_cast<std::uint8_t>(goodsHeld_.seals[c.seal - 1u] + c.n);
 	}

@@ -521,16 +521,39 @@ Result<std::uint16_t> saveStatusAnswer(Machine &m) {
 	return std::uint16_t{*m.input().saveStatus};
 }
 
+// Whether section 12's store has a byte at 0 after the bytes 131 put there this step.
+Result<bool> storeHasRoom(Machine &m, Command command) {
+	if (!m.input().storeFree) {
+		return fail(std::format("{} asks for save section 12, and no save is given here", static_cast<int>(command)));
+	}
+	return *m.input().storeFree > m.state().storeAdds.size();
+}
+
 // 133 (script-commands/100-199.md, Command 133): 1 with a free byte in section 12's store. Its two values change
 // nothing.
 Result<std::uint16_t> storeRoomAnswer(Machine &m) {
-	if (auto unused = values<2>(m); !unused) {
-		return std::unexpected(unused.error());
+	auto room = values<2>(m).and_then([&](auto) { return storeHasRoom(m, Command::StoreRoom); });
+	if (!room) {
+		return std::unexpected(room.error());
 	}
-	if (!m.input().storeRoom) {
-		return fail("133 asks for save section 12, and no save is given here");
+	return std::uint16_t{*room};
+}
+
+// 131 (script-commands/100-199.md, Command 131): the low byte of its first value goes in the store's first byte at 0,
+// and the variable gets 1; with none at 0 it gets 0 and nothing changes. The second value changes nothing. A byte of
+// 0 leaves the store as it was.
+Result<std::uint16_t> storeAddAnswer(Machine &m) {
+	constexpr std::uint16_t kByte = 0xFF;
+	auto read = values<2>(m);
+	auto room = read.and_then([&](auto) { return storeHasRoom(m, Command::StoreAdd); });
+	if (!room) {
+		return std::unexpected(room.error());
 	}
-	return std::uint16_t{*m.input().storeRoom};
+	const auto b = static_cast<std::uint8_t>((*read)[0] & kByte);
+	if (*room && b != 0) {
+		m.state().storeAdds.push_back(b);
+	}
+	return std::uint16_t{*room};
 }
 
 // 586 (script-commands/500-599.md, Command 586): the count's low 20 bits, of which a variable keeps the low 16.
@@ -562,6 +585,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::Section7Mark, onSection7Mark);
 	c.set(Command::SaveStatus, given(Command::SaveStatus, saveStatusAnswer));
 	c.set(Command::StoreRoom, given(Command::StoreRoom, storeRoomAnswer));
+	c.set(Command::StoreAdd, given(Command::StoreAdd, storeAddAnswer));
 	c.set(Command::FreeBoxSlots, given(Command::FreeBoxSlots, freeBoxSlotsAnswer));
 	c.set(Command::ExtraSaveMade, given(Command::ExtraSaveMade, extraSaveMadeAnswer));
 	c.set(Command::HallSpeciesCount, given(Command::HallSpeciesCount, hallSpeciesAnswer));

@@ -122,6 +122,9 @@ struct ScriptState {
 	std::vector<SealChange> seals;
 	// Species 794 and 520 marked seen (1 to kLastSpecies), in order, for play to set their Pokédex bits at the step's end.
 	std::vector<std::uint16_t> seenSpecies;
+	// The bytes 131 put in save section 12's store, in order, for play to write each in the first byte at 0 at the
+	// step's end; 131's and 133's later answers see them. At most kStoreSlots.
+	std::vector<std::uint8_t> storeAdds;
 	// The picture 520 shows, until 521 closes it.
 	std::optional<SpeciesPicture> picture;
 	// The message the scripts last asked for (command 44), for the message box to show.

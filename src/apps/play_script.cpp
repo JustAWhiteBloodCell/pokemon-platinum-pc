@@ -365,7 +365,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	}
 	told.partyFriendship = std::move(friendship);
 	// Section 12's store as held (goods bought go in it), and its count as saved or a new game's 0.
-	told.storeRoom = std::ranges::find(goodsHeld_.store, std::uint8_t{0}) != goodsHeld_.store.end();
+	told.storeFree = static_cast<std::uint8_t>(std::ranges::count(goodsHeld_.store, std::uint8_t{0}));
 	told.section12Count = startSave_ ? startSave_->starWord : 0;
 	// 727's bit as saved, or a new game's 0; 726 played sets it (serveAtOnce), but it is not written (O133).
 	told.extraSaveMade = startSave_ && startSave_->extraSaveMade;

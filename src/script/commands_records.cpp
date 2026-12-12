@@ -88,6 +88,117 @@ Result<void> writeGroup2(ScriptState &s, const Record &r) {
 	return {};
 }
 
+// 567's topics (script-commands/500-599.md, Command 567): K 1 to kTopics. The rows whose builder writes a record,
+// those that copy their record from the bytes 568 gives (kGroup1Kinds), and those whose word mode 0 prepares.
+constexpr std::uint16_t kTopics = 19;
+constexpr std::array<std::uint16_t, 4> kNoRecordTopics{1, 3, 5, 8};
+constexpr std::uint16_t kNoRecordTopic12 = 12, kLeadTopic = 4;
+constexpr std::array<std::uint16_t, 4> kUnknownWordTopics{6, 13, 14, 19};
+constexpr std::uint16_t kInterviewBank = 0x26D, kTopicMessageBase = 2, kInterviewEvent = 3;
+constexpr std::uint16_t kWordMode = 0, kAnswerMode = 1;
+
+// 567's group 1 entry: one of the topic stays while its count is under 3; else it, the first free entry, or the first
+// entry at count 3 or more takes the record; else nothing is written.
+void writeGroup1(ScriptState &s, const Record &r) {
+	constexpr std::uint8_t kRenewAt = 3;
+	auto &list = s.group1;
+	auto at = std::ranges::find(list, r.kind, &Record::kind);
+	if (at != list.end()) {
+		if (at->count >= kRenewAt) {
+			*at = r;
+		}
+		return;
+	}
+	at = std::ranges::find(list, std::uint8_t{0}, &Record::kind);
+	if (at == list.end()) {
+		at = std::ranges::find_if(list, [](const Record &e) { return e.count >= kRenewAt; });
+	}
+	if (at != list.end()) {
+		*at = r;
+	}
+}
+
+// The species of the party's first member that is not an egg, which topic 4 names.
+Result<std::uint16_t> leadSpecies(Machine &m) {
+	if (m.input().partySpecies) {
+		for (const std::uint16_t species : *m.input().partySpecies) {
+			if (species != 0) {
+				return species;
+			}
+		}
+	}
+	return fail("567 topic 4 names the party's lead, and no party is given here");
+}
+
+// 567 (script-commands/500-599.md, Command 567): a mode (a raw u16) and a topic K (a value). Mode 0: two variables,
+// which get the interviewer's bank and K's question (K + 2); topic 4 puts the first party member that is not an egg's
+// species name in buffer 0. Mode 1: two values, the answer P and one not used; the topic's record goes in group 1
+// and the score gets event 3's points.
+Result<Flow> onInterview(Machine &m) {
+	auto mode = m.u16();
+	auto topic = mode.and_then([&](std::uint16_t) { return m.u16(); }).and_then([&](std::uint16_t o) {
+		return value(m.state(), o);
+	});
+	if (!topic) {
+		return std::unexpected(topic.error());
+	}
+	if (*topic == 0 || *topic > kTopics) {
+		return fail(std::format("567: topic {} is not one of 1-{}", *topic, kTopics));
+	}
+	ScriptState &s = m.state();
+	if (*mode == kWordMode) {
+		auto bankOut = m.u16();
+		auto questionOut = bankOut.and_then([&](std::uint16_t) { return m.u16(); });
+		if (!questionOut) {
+			return std::unexpected(questionOut.error());
+		}
+		if (std::ranges::contains(kUnknownWordTopics, *topic)) {
+			return fail(std::format("567: topic {}'s word is not known (O193)", *topic));
+		}
+		if (*topic == kLeadTopic) {
+			auto lead = leadSpecies(m);
+			if (!lead) {
+				return std::unexpected(lead.error());
+			}
+			s.buffers[0] = Text::SpeciesName;
+			s.bufferValues[0] = *lead;
+		}
+		auto set = setVariable(s, *bankOut, kInterviewBank).and_then([&] {
+			return setVariable(s, *questionOut, static_cast<std::uint16_t>(*topic + kTopicMessageBase));
+		});
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	}
+	if (*mode != kAnswerMode) {
+		return fail(std::format("567: mode {} is not 0 or 1", *mode));
+	}
+	auto answer = values<2>(m);
+	if (!answer) {
+		return std::unexpected(answer.error());
+	}
+	const auto &points = m.input().scorePoints;
+	if (points.size() <= kInterviewEvent || !m.input().date) {
+		return fail("567 needs the score's points and the game clock's date");
+	}
+	if (!std::ranges::contains(kNoRecordTopics, *topic) && *topic != kNoRecordTopic12) {
+		Record r{static_cast<std::uint8_t>(*topic), 0, *m.input().date};
+		r.answer = (*answer)[0];
+		if (*topic == kLeadTopic) {
+			auto lead = leadSpecies(m);
+			if (!lead) {
+				return std::unexpected(lead.error());
+			}
+			r.value = *lead;
+		}
+		writeGroup1(s, r);
+		// A topic that copies 568's bytes uses them up, whether or not its record was written.
+		if (const auto at = std::ranges::find(kGroup1Kinds, *topic); at != kGroup1Kinds.end()) {
+			s.kindBytes[static_cast<std::size_t>(at - kGroup1Kinds.begin())] = 0;
+		}
+	}
+	s.score = std::min(s.score + std::uint32_t{points[kInterviewEvent]}, kScoreMax);
+	return Flow::Continue;
+}
+
 Result<Flow> onAddRecord(Machine &m) {
 	auto v = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!v) {
@@ -318,6 +429,7 @@ void addRecordCommands(Commands &c) {
 	c.set(Command::GiveJournal, onGiveJournal);
 	c.set(Command::AddJournal, onAddJournal);
 	c.set(Command::AddScore, addScore(Command::AddScore));
+	c.set(Command::Interview, onInterview);
 	c.set(Command::AddScoreToo, addScore(Command::AddScoreToo));
 	c.set(Command::TimedRun, onTimedRun);
 	c.set(Command::SetEventMark, onSetEventMark);
