@@ -59,8 +59,8 @@ struct CreditsArt {
 [[nodiscard]] rom::Result<CreditsArt> readCreditsArt(const fs::Tree &tree, bool girl, std::size_t glyphCount);
 
 // What the lower screen shows on a frame: one layer (a backdrop scrolled by `scroll`, a picture, or a final picture
-// mixed into the next by `mix` 16ths; scene 4's backdrop with a star palette), the fade to black of all but the text (16ths), the text's scroll, and at the
-// end FIN under the whole screen's fade.
+// mixed into the next by `mix` 16ths; scene 4's backdrop with a star palette), the fade to black of all but the text
+// (16ths), the text's scroll, and at the end FIN under the whole screen's fade.
 struct CreditsShot {
 	std::optional<std::size_t> backdrop, picture, final;
 	std::array<std::int32_t, 2> scroll{};
