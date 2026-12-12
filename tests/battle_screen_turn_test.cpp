@@ -1,0 +1,297 @@
+// The battle screen's turns beyond a move: berries, throws, switches, Baton Pass and the question.
+#include <cstdio>
+#include <algorithm>
+#include <cstdlib>
+#include <string>
+
+#include "battle_screen.h"
+#include "rom_fixture.h"
+
+using namespace pt;
+using test::failures;
+
+namespace pt::battle_screen_test {
+
+using apps::Beat;
+using input::Action;
+
+namespace {
+
+// A thrown ball's beats: each sound at its frame from the throw's sound, the foe hidden in the ball, then the line.
+using Heard = std::pair<std::uint32_t, std::uint16_t>;
+
+struct Thrown {
+	std::vector<std::pair<std::uint32_t, std::uint16_t>> sounds;  // frame from the throw's sound, sequence
+	std::vector<std::uint16_t> lines;
+	std::optional<std::uint32_t> hidden, shown;  // frames from the throw's sound
+};
+
+Thrown playThrown(const sim::battle::Turn::Throw &thrown) {
+	const apps::Pacing pacing;
+	const auto d = data();
+	apps::BattleText t = text();
+	t.items.resize(10);
+	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), d, t, pacing);
+	s.beats.clear();
+	s.playerName = {0x12B, 0x12B};
+	sim::battle::Turn turn;
+	turn.thrown = thrown;
+	if (!thrown.caught) {
+		turn.actions = {{.battler = 1, .slot = 1, .move = 45, .hit = true}};
+	}
+	auto after = battle(sim::battle::Kind::Wild);
+	apps::playTurn(s, turn, thrown.caught ? std::nullopt : std::optional(after),
+				   thrown.caught ? std::optional(sim::wild::Outcome::Caught) : std::nullopt, d, t, pacing);
+	Thrown out;
+	std::optional<std::uint32_t> from;
+	for (std::uint32_t frame = 0; frame < 5000 && s.menu == apps::BattleMenu::None && !s.done; ++frame) {
+		const bool hidden = s.foeHidden;
+		(void)apps::stepBattleScreen(s, {}, pacing);
+		for (const std::uint16_t id : s.sounds) {
+			from = from.value_or(frame);
+			out.sounds.emplace_back(frame - *from, id);
+		}
+		if (from && s.foeHidden != hidden) {
+			(s.foeHidden ? out.hidden : out.shown) = frame - *from;
+		}
+		if (s.line && (out.lines.empty() || out.lines.back() != s.line->entry)) {
+			out.lines.push_back(s.line->entry);
+		}
+	}
+	return out;
+}
+
+}  // namespace
+
+// A held berry (battle-view.md, Held items): after the holder's own move, its animation's sounds, the bar filling,
+// then its line with the item's name; then the target's; with the scene off, no animation; at the turn's end for one
+// no move reached, to its maximum at most.
+void berry() {
+	const auto d = data();
+	auto start = battle(sim::battle::Kind::Wild);
+	start.battlers[0].hp = 11;
+	start.battlers[0].item = 158;
+	start.battlers[1].hp = 7;
+	start.battlers[1].item = 155;
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 0, .move = 33, .hit = true, .damage = 1}};
+	turn.berried = {5, 8, 0, 0};
+	auto after = start;
+	after.battlers[0].item = after.battlers[1].item = 0;
+	for (const bool scene : {true, false}) {
+		apps::Pacing pacing;
+		if (!scene) {
+			pacing.move = pacing.moveNoScene;
+		}
+		apps::BattleScreen s = apps::openBattle(start, d, text(), pacing);
+		s.beats.clear();
+		apps::playTurn(s, turn, after, std::nullopt, d, text(), pacing);
+		std::vector<Beat> beats(s.beats.begin(), s.beats.end());
+		// The move's line, its sound, the drain and its wait: then the user's berry.
+		const std::size_t first = 4;
+		const std::size_t each = scene ? 10 : 3;
+		PT_CHECK(beats.size() == first + 2 * each);
+		if (beats.size() != first + 2 * each) {
+			continue;
+		}
+		if (scene) {
+			PT_CHECK(beats[first].kind == Beat::Kind::Wait && beats[first].frames == 11);
+			PT_CHECK(beats[first + 1].kind == Beat::Kind::Sound && beats[first + 1].number == 2026);
+			PT_CHECK(beats[first + 5].number == 1807 && beats[first + 6].frames == 79);
+		}
+		const Beat &fill = beats[first + each - 3], &said = beats[first + each - 1];
+		PT_CHECK(fill.kind == Beat::Kind::Drain && fill.side == 0 && fill.hp == 16);
+		PT_CHECK(beats[first + each - 2].frames == 6);
+		PT_CHECK(said.entry == 899 && said.side == 0 && said.item == 158 && said.frames == said.out + 30);
+		// Then the target's, the hit having left it at 6: the wild one's line.
+		const Beat &foeFill = beats[first + 2 * each - 3], &foeSaid = beats[first + 2 * each - 1];
+		PT_CHECK(foeFill.side == 1 && foeFill.hp == 14 && foeSaid.entry == 900 && foeSaid.item == 155);
+	}
+	// Not eaten: above half, or the item still held after the turn.
+	apps::Pacing pacing;
+	auto kept = after;
+	kept.battlers[0].item = 158;
+	apps::BattleScreen k = apps::openBattle(start, d, text(), pacing);
+	k.beats.clear();
+	sim::battle::Turn none = turn;
+	none.berried = {5, 0, 0, 0};
+	apps::playTurn(k, none, kept, std::nullopt, d, text(), pacing);
+	PT_CHECK(k.beats.size() == 4);
+	apps::BattleScreen e = apps::openBattle(start, d, text(), pacing);
+	e.beats.clear();
+	sim::battle::Turn idle;
+	idle.berried = {0, 9, 0, 0};
+	apps::playTurn(e, idle, after, std::nullopt, d, text(), pacing);
+	PT_CHECK(e.beats.size() == 10 && e.beats[7].hp == 15 && e.beats[9].entry == 900);
+}
+
+void throwing() {
+	// Two shakes and out: the game's frames from the throw's sound (battle-view.md, Catching).
+	const Thrown two = playThrown({.ball = 4, .shakes = 2, .caught = false});
+	const std::vector<std::pair<std::uint32_t, std::uint16_t>> twoSounds{
+		{0, 0x70A}, {39, 0x708}, {186, 0x5E6}, {200, 0x5E6}, {212, 0x5E7}, {220, 0x5E8}, {224, 0x5E9},
+		{272, 0x5FE}, {342, 0x5FE}, {425, 0x706}};
+	PT_CHECK(two.sounds == twoSounds);
+	PT_CHECK(two.hidden == 62u && two.shown == 425u);
+	PT_CHECK(two.lines.size() >= 3 && two.lines[0] == 857 && two.lines[1] == 865 && two.lines[2] == 3 * 45 + 1);
+	const Thrown none = playThrown({.ball = 4, .shakes = 0, .caught = false});
+	PT_CHECK(none.sounds.size() == 8 && none.sounds.back() == Heard(285, 0x706));
+	PT_CHECK(none.lines.size() >= 2 && none.lines[1] == 863);
+	// A catch: three shakes whatever the draws, the click, the catch's line; the foe stays in the ball.
+	const Thrown caught = playThrown({.ball = 1, .shakes = 0, .caught = true});
+	PT_CHECK(caught.sounds.size() == 11 && caught.sounds[9] == Heard(412, 0x5FE) &&
+			 caught.sounds[10] == Heard(476, 0x709));
+	PT_CHECK(caught.hidden == 62u && !caught.shown);
+	PT_CHECK(caught.lines == (std::vector<std::uint16_t>{857, 867}));
+}
+
+// Baton Pass (battle-moves.md, Baton Pass): with a member able to come in, the move opens the members, and the one
+// picked is the move's passTo; B goes back to the moves. With none able, the move is chosen at once.
+void batonPassPicks() {
+	const apps::Pacing pacing;
+	const auto start = battle(sim::battle::Kind::Trainer);
+	apps::BattleScreen s = apps::openBattle(start, data(), text(), pacing);
+	(void)runBeats(s, pacing);
+	s.party = {start.battlers[0], start.battlers[0], start.battlers[0]};
+	s.party[1].hp = 0;
+	s.sendsBack[1] = true;
+	s.shown.battlers[0].moves[1] = 226;
+	s.shown.battlers[0].pp[1] = 5;
+	const auto pick = [&](std::initializer_list<Action> keys) { return apps::stepBattleScreen(s, press(keys), pacing); };
+	s.menu = apps::BattleMenu::Moves;
+	s.move = 1;
+	PT_CHECK(!pick({Action::Confirm}) && s.menu == apps::BattleMenu::Members && s.passing == 1 && s.member == 0);
+	PT_CHECK(!pick({Action::Cancel}) && s.menu == apps::BattleMenu::Moves && !s.passing);
+	(void)pick({Action::Confirm});
+	(void)pick({Action::Down});
+	const auto passed = pick({Action::Confirm});
+	PT_CHECK(passed && passed->kind == sim::wild::Choice::Kind::Move && passed->slot == 1 && passed->passTo == 2 &&
+			 s.menu == apps::BattleMenu::None && !s.passing);
+	// No one to pass to: the move at once, and it fails in the battle.
+	s.party[2].hp = 0;
+	s.menu = apps::BattleMenu::Moves;
+	const auto alone = pick({Action::Confirm});
+	PT_CHECK(alone && alone->kind == sim::wild::Choice::Kind::Move && alone->slot == 1 && !alone->passTo);
+	// fighterLooks marks the move by its effect.
+	auto d = data();
+	sim::battle::Battler passer = start.battlers[0];
+	passer.moves[3] = 1;
+	if (d.moves.size() > 1) {
+		d.moves[1].effect = static_cast<std::uint16_t>(sim::battle::Effect::BatonPass);
+	}
+	const apps::FighterLooks looks = apps::fighterLooks(passer, d, false);
+	PT_CHECK(looks.sendsBack[3] && !looks.sendsBack[0]);
+	// U-turn too (battle-moves.md, U-turn).
+	if (d.moves.size() > 1) {
+		d.moves[1].effect = static_cast<std::uint16_t>(sim::battle::Effect::UTurn);
+	}
+	PT_CHECK(apps::fighterLooks(passer, d, false).sendsBack[3]);
+}
+
+// The members' menu, a switch's beats and the fighter drawn after it; and the menu that stays after a faint.
+void switching() {
+	const apps::Pacing pacing;
+	const auto d = data();
+	const auto start = battle(sim::battle::Kind::Wild);
+	apps::BattleScreen s = apps::openBattle(start, d, text(), pacing);
+	(void)runBeats(s, pacing);
+	s.party = {start.battlers[0], start.battlers[0], start.battlers[1]};
+	s.party[1].hp = 0;
+	s.party[2].hp = 9;
+	s.command = 2;
+	(void)apps::stepBattleScreen(s, press({Action::Confirm}), pacing);
+	PT_CHECK(s.menu == apps::BattleMenu::Members && s.member == 0);
+	PT_CHECK(!apps::stepBattleScreen(s, press({Action::Confirm}), pacing));  // the member already out
+	(void)apps::stepBattleScreen(s, press({Action::Right}), pacing);
+	PT_CHECK(s.member == 1 && !apps::stepBattleScreen(s, press({Action::Confirm}), pacing));  // fainted
+	(void)apps::stepBattleScreen(s, press({Action::Down}), pacing);
+	PT_CHECK(s.member == 1);  // no member 3
+	(void)apps::stepBattleScreen(s, press({Action::Left}), pacing);
+	(void)apps::stepBattleScreen(s, press({Action::Down}), pacing);
+	auto sw = apps::stepBattleScreen(s, press({Action::Confirm}), pacing);
+	PT_CHECK(sw && sw->kind == sim::wild::Choice::Kind::Switch && sw->member == 2 && s.menu == apps::BattleMenu::None);
+
+	apps::playSwitch(s, 2, apps::fighterLooks(s.party[2], d, true), text(), pacing);
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 1, .slot = 0, .move = 33, .hit = true, .damage = 4}};
+	auto after = start;
+	after.battlers[0] = s.party[2];
+	after.battlers[0].hp = 5;
+	apps::playTurn(s, turn, after, std::nullopt, d, text(), pacing);
+	PT_CHECK(s.beats.size() >= 8 && s.beats[0].entry == 985 && s.beats[1].kind == Beat::Kind::SendIn &&
+			 s.beats[2].entry == 979 && s.beats[3].kind == Beat::Kind::Cry && s.beats[3].number == 396 &&
+			 s.beats[4].frames == pacing.sendOut && s.beats[6].kind == Beat::Kind::Sound &&
+			 s.beats[7].kind == Beat::Kind::Drain && s.beats[7].side == 0 && s.beats[7].hp == 5);
+	PT_CHECK(s.shown.battlers[0].species == 387 && s.coming && s.coming->hp == 9);
+	while (!s.beats.empty() && s.beats.front().kind != Beat::Kind::SendIn) {
+		(void)apps::stepBattleScreen(s, {}, pacing);
+	}
+	(void)apps::stepBattleScreen(s, {}, pacing);
+	PT_CHECK(s.shown.battlers[0].species == 396 && s.shown.battlers[0].hp == 9 && !s.coming && s.traded &&
+			 s.female[0] == true && s.maxPp[1] == 40);
+	(void)runBeats(s, pacing);
+	PT_CHECK(s.menu == apps::BattleMenu::Commands && s.shown.battlers[0].hp == 5);
+
+	// After a faint: the members, with no way back; the member comes out with no call back.
+	s.menu = apps::BattleMenu::None;
+	s.mustSwitch = true;
+	s.fighting = 2;
+	(void)runBeats(s, pacing);
+	PT_CHECK(s.menu == apps::BattleMenu::Members && s.member == 2);
+	(void)apps::stepBattleScreen(s, press({Action::Cancel}), pacing);
+	PT_CHECK(s.menu == apps::BattleMenu::Members);
+	s.party[0].hp = 3;
+	apps::playSwitch(s, 0, apps::fighterLooks(s.party[0], d, false), text(), pacing);
+	PT_CHECK(!s.mustSwitch && s.beats.size() == 4 && s.beats[0].kind == Beat::Kind::SendIn);
+
+	// A trainer's battle: no switch from the menu.
+	apps::BattleScreen t = apps::openBattle(battle(sim::battle::Kind::Trainer), d, text(), pacing);
+	(void)runBeats(t, pacing);
+	t.command = 2;
+	(void)apps::stepBattleScreen(t, press({Action::Confirm}), pacing);
+	PT_CHECK(t.menu == apps::BattleMenu::Commands && t.notice);
+}
+
+// SHIFT's question (battle-view.md, Battle style): after the beats, the foe hidden; Keep battling answers none;
+// Switch Pokémon opens the members, Cancel goes back, and a member standing and not out is the answer.
+void question() {
+	const apps::Pacing pacing;
+	sim::battle::Data d = data();
+	d.trainers.resize(3);
+	d.trainers[2].trainerClass = 1;
+	apps::BattleText words = text();
+	words.battle.resize(1300);
+	words.trainerClasses.resize(2);
+	words.trainerNames.resize(3);
+	for (const bool keep : {true, false}) {
+		apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Trainer), d, words, pacing);
+		(void)runBeats(s, pacing);
+		s.menu = apps::BattleMenu::None;
+		s.party = {s.shown.battlers[0], s.shown.battlers[0], s.shown.battlers[0]};
+		s.party[1].hp = 0;
+		apps::askSwitch(s, 2, d, words, pacing);
+		PT_CHECK(s.asking && s.beats.size() == 2 && s.beats[1].entry == 835);
+		(void)runBeats(s, pacing);
+		PT_CHECK(s.menu == apps::BattleMenu::Question && s.answerCursor == 0 && s.foeHidden && !s.answered);
+		if (keep) {
+			(void)apps::stepBattleScreen(s, press({Action::Down}), pacing);
+			(void)apps::stepBattleScreen(s, press({Action::Confirm}), pacing);
+			PT_CHECK(s.answered && !*s.answered && s.menu == apps::BattleMenu::None);
+			continue;
+		}
+		(void)apps::stepBattleScreen(s, press({Action::Confirm}), pacing);
+		PT_CHECK(s.menu == apps::BattleMenu::Members && s.member == 0);
+		(void)apps::stepBattleScreen(s, press({Action::Cancel}), pacing);
+		PT_CHECK(s.menu == apps::BattleMenu::Question);
+		(void)apps::stepBattleScreen(s, press({Action::Confirm}), pacing);
+		PT_CHECK(!apps::stepBattleScreen(s, press({Action::Confirm}), pacing) && !s.answered);  // out
+		(void)apps::stepBattleScreen(s, press({Action::Right}), pacing);
+		PT_CHECK(!apps::stepBattleScreen(s, press({Action::Confirm}), pacing) && !s.answered);  // fainted
+		(void)apps::stepBattleScreen(s, press({Action::Left}), pacing);
+		(void)apps::stepBattleScreen(s, press({Action::Down}), pacing);
+		PT_CHECK(!apps::stepBattleScreen(s, press({Action::Confirm}), pacing));
+		PT_CHECK(s.answered && *s.answered == 2 && s.menu == apps::BattleMenu::None);
+	}
+}
+
+}  // namespace pt::battle_screen_test
