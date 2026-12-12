@@ -1,0 +1,440 @@
+// What play serves the scripts and shows for them: the requests served at once, the save's values, slots, walkways,
+// the Great Marsh's steps, and props and lifts drawn.
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <numbers>
+#include <optional>
+#include <sstream>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "apps/field_menu.h"
+#include "apps/play.h"
+#include "apps/pocket_screen_menu.h"
+#include "apps/swirl_screen.h"
+#include "assets/zone_people.h"
+#include "rom_fixture.h"
+#include "sim/eggs.h"
+
+using namespace pt;
+#include "play.h"
+
+using namespace pt;
+
+namespace pt::play_test {
+
+// 527's ride, 573's trip, 473's list of leaders, the screens of 169, 170 and 738 and 726's extra save are served
+// in the frame they are asked (O128, O137, O142, O153, O133); 437's, 712's and 782's screens and 800's swirl stay.
+void servedAtOnce() {
+	script::ScriptState scripts;
+	scripts.tramRide = script::TramRide{0, 2, true};
+	scripts.sail = script::Sail{1, 3, 418, 12, 34};
+	scripts.extraSaveAsked = true;
+	scripts.recordsScreen = std::uint8_t{1};
+	scripts.frontierRecord = script::FrontierRecord{};
+	scripts.towerRecord = script::TowerRecord{1, 2};
+	scripts.screen = script::Screen::TownMapView;
+	PT_CHECK(apps::serveAtOnce(scripts));
+	PT_CHECK(!scripts.tramRide && !scripts.sail && !scripts.extraSaveAsked && scripts.recordsScreen == 1);
+	PT_CHECK(scripts.frontierRecord && !scripts.towerRecord && !scripts.screen);
+	scripts.towerRecord = script::TowerRecord{0, 1};  // the streaks' page stays for TowerRecordPlay
+	(void)apps::serveAtOnce(scripts);
+	PT_CHECK(scripts.towerRecord.has_value());
+	scripts.towerRecord.reset();
+	PT_CHECK((scripts.warpTo == script::WarpTo{418, 12, 34, 3}));
+	PT_CHECK(!apps::serveAtOnce(scripts));
+	scripts.screen = script::Screen::Phrase;  // 782's screen is served by the field menus
+	(void)apps::serveAtOnce(scripts);
+	PT_CHECK(scripts.screen == script::Screen::Phrase);
+	// 176's game clear stays; as it opens, play heals the party and asks for the save (script-commands/100-199.md,
+	// Command 176), once.
+	scripts.screen = script::Screen::GameClear;
+	(void)apps::serveAtOnce(scripts);
+	PT_CHECK(scripts.screen == script::Screen::GameClear && scripts.heal && scripts.saveAsked);
+	scripts.heal = scripts.saveAsked = false;
+	scripts.screenFrames = 1;
+	(void)apps::serveAtOnce(scripts);
+	PT_CHECK(scripts.screen == script::Screen::GameClear && !scripts.heal && !scripts.saveAsked);
+	scripts.screenFrames = 0;
+	scripts.screen.reset();
+	// A script that opens 170's screen goes on once play serves it: one entry (its offset 2, past the 0xFD13 that ends
+	// the table), then 170 and 2 (end).
+	constexpr std::uint16_t kTownMapView = 170, kEnd = 2, kTableEnd = 0xFD13;
+	const std::vector<std::uint8_t> file{2, 0, 0, 0, kTableEnd & 0xFF, kTableEnd >> 8, kTownMapView & 0xFF, kTownMapView >> 8,
+										 kEnd, 0};
+	const script::Files files = [&file](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		return n == 0 ? rom::Result<rom::Bytes>(rom::Bytes(file)) : std::unexpected(rom::Error{"no such file"});
+	};
+	const script::Commands commands = script::Commands::engine();
+	script::ScriptState opened;
+	PT_CHECK(script::start(opened, files, {0, 0, 0}).has_value());
+	for (int frame = 0; frame < 3 && !opened.contexts.empty(); ++frame) {
+		PT_CHECK(script::step(opened, commands, files).has_value());
+		(void)apps::serveAtOnce(opened);
+	}
+	PT_CHECK(opened.contexts.empty() && !opened.screen);
+}
+
+// 480 and 484 in play read section 23 of the save play started from, a new game's zeros without one
+// (apps::giveFrontier; script-commands/400-499.md, Commands 480 and 484).
+void frontierGiven() {
+	constexpr std::uint16_t kRank = 480, kByte = 484, kEnd = 2, kTableEnd = 0xFD13, kRanked = 0x8004, kRead = 0x8005;
+	const std::vector<std::uint8_t> file{2, 0, 0, 0, kTableEnd & 0xFF, kTableEnd >> 8, kRank & 0xFF, kRank >> 8,
+										 kRanked & 0xFF, kRanked >> 8, kByte & 0xFF, kByte >> 8,
+										 kRead & 0xFF, kRead >> 8, kEnd, 0};
+	const script::Files files = [&file](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		return n == 0 ? rom::Result<rom::Bytes>(rom::Bytes(file)) : std::unexpected(rom::Error{"no such file"});
+	};
+	const script::Commands commands = script::Commands::engine();
+	const auto answers = [&](const formats::Save *save) -> std::pair<std::uint16_t, std::uint16_t> {
+		script::Input input;
+		apps::giveFrontier(input, save);
+		script::ScriptState s;
+		PT_CHECK(script::start(s, files, {0, 0, 0}).has_value() && script::step(s, commands, files, input).has_value());
+		PT_CHECK(s.contexts.empty());
+		return {script::variable(s, kRanked).value_or(0xFFFF), script::variable(s, kRead).value_or(0xFFFF)};
+	};
+	formats::Save save;
+	save.frontier[0] = 150;  // the Tower's best streak: the third tier
+	save.frontierMarks = 1 << 13 | 1 << 0;  // the first two tiers ended
+	save.frontierByte = 7;
+	PT_CHECK((answers(&save) == std::pair<std::uint16_t, std::uint16_t>{3, 7}));
+	PT_CHECK((answers(nullptr) == std::pair<std::uint16_t, std::uint16_t>{0, 0}));
+}
+
+// 302 and 303 answer from the save's section 14, and nothing is in use without a save (apps::giveUsedRecords;
+// script-commands/300-399.md, Commands 302 and 303).
+void usedRecordsGiven() {
+	constexpr std::uint16_t kRecord = 302, kPhoto = 303, kEnd = 2, kTableEnd = 0xFD13, kRecords = 0x8004,
+							kPhotos = 0x8005, kX = 3;
+	const std::vector<std::uint8_t> file{2, 0, 0, 0, kTableEnd & 0xFF, kTableEnd >> 8, kRecord & 0xFF, kRecord >> 8,
+										 kX, 0, kRecords & 0xFF, kRecords >> 8, kPhoto & 0xFF, kPhoto >> 8,
+										 kX, 0, kPhotos & 0xFF, kPhotos >> 8, kEnd, 0};
+	const script::Files files = [&file](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		return n == 0 ? rom::Result<rom::Bytes>(rom::Bytes(file)) : std::unexpected(rom::Error{"no such file"});
+	};
+	const script::Commands commands = script::Commands::engine();
+	const auto answers = [&](const formats::Save *save) -> std::pair<std::uint16_t, std::uint16_t> {
+		script::Input input;
+		apps::giveUsedRecords(input, save);
+		script::ScriptState s;
+		PT_CHECK(script::start(s, files, {0, 0, 0}).has_value());
+		for (int frame = 0; frame < 4 && !s.contexts.empty(); ++frame) {
+			PT_CHECK(script::step(s, commands, files, input).has_value());
+		}
+		PT_CHECK(s.contexts.empty());
+		return {script::variable(s, kRecords).value_or(0xFFFF), script::variable(s, kPhotos).value_or(0xFFFF)};
+	};
+	formats::Save save;
+	save.usedRecords = 1 << kX;
+	PT_CHECK((answers(&save) == std::pair<std::uint16_t, std::uint16_t>{1, 0}));
+	save.usedPhotos = 1 << kX;
+	PT_CHECK((answers(&save) == std::pair<std::uint16_t, std::uint16_t>{1, 1}));
+	PT_CHECK((answers(nullptr) == std::pair<std::uint16_t, std::uint16_t>{0, 0}));
+}
+
+// 655 gets the save's Hall of Fame count, its low 16 bits; none where its ring is broken; a new game's 0 without a
+// save (apps::giveFameEntries; script-commands/600-699.md, Command 655).
+void fameEntriesGiven() {
+	constexpr std::uint32_t kCount = 0x10007, kLow = 7;
+	const auto given = [](const formats::Save *save) {
+		script::Input input;
+		apps::giveFameEntries(input, save);
+		return input.fameEntries;
+	};
+	formats::Save save;
+	save.fameEntries = kCount;
+	PT_CHECK(given(&save) == std::optional<std::uint16_t>(kLow));
+	save.fameEntries = std::nullopt;
+	PT_CHECK(!given(&save));
+	PT_CHECK(given(nullptr) == std::optional<std::uint16_t>(0));
+}
+
+// 591 and 593 get the save's box slots, a new game's empty ones without a save, and a Pokémon caught into a box laid
+// over its slot (apps::giveBoxMembers; script-commands/500-599.md, Commands 590, 591 and 593).
+void boxMembersGiven() {
+	constexpr std::uint16_t kSaved = 65, kCaught = 66, kId = 12345;
+	formats::Save save;
+	formats::PartyMember m;
+	m.section(0)[4] = kId & 0xFF;
+	m.section(0)[5] = kId >> 8;
+	save.boxes[kSaved] = m;
+	sim::wild::Boxed caught{kCaught, {}};
+	caught.pokemon.trainerId = 0x10000u + kId;
+	caught.pokemon.egg = true;
+	script::Input input;
+	apps::giveBoxMembers(input, &save, std::span(&caught, 1));
+	const auto &b = *input.boxMembers;
+	PT_CHECK(b.size() == script::kBoxSlots && std::ranges::count_if(b, [](const auto &o) { return !o; }) == script::kBoxSlots - 2);
+	PT_CHECK(b[kSaved] && b[kSaved]->trainerId == kId && !b[kSaved]->egg);
+	PT_CHECK(b[kCaught] && b[kCaught]->trainerId == kId && b[kCaught]->egg);
+	apps::giveBoxMembers(input, nullptr, {});
+	PT_CHECK(std::ranges::none_of(*input.boxMembers, [](const auto &o) { return o.has_value(); }));
+}
+
+// 800's swirl stays open through play's serving and is drawn from its first picture, until the runner ends it and the
+// script goes on, 266 frames after 800 (field-menus.md, The swirl).
+void swirlServed() {
+	constexpr std::uint16_t kSwirl = 800, kEnd = 2, kTableEnd = 0xFD13;
+	const std::vector<std::uint8_t> file{2, 0, 0, 0, kTableEnd & 0xFF, kTableEnd >> 8, kSwirl & 0xFF, kSwirl >> 8, kEnd, 0};
+	const script::Files files = [&file](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		return n == 0 ? rom::Result<rom::Bytes>(rom::Bytes(file)) : std::unexpected(rom::Error{"no such file"});
+	};
+	const script::Commands commands = script::Commands::engine();
+	script::ScriptState s;
+	PT_CHECK(script::start(s, files, {0, 0, 0}).has_value());
+	std::uint32_t frames = 0, shown = 0;
+	PT_CHECK(script::step(s, commands, files).has_value());
+	(void)apps::serveAtOnce(s);
+	while (s.screen == script::Screen::Overlay121 && frames < 2 * apps::kSwirlFrames) {
+		++frames;
+		PT_CHECK(script::step(s, commands, files).has_value());
+		(void)apps::serveAtOnce(s);
+		if (s.screen == script::Screen::Overlay121) {
+			shown += apps::swirlAt(s.screenFrames).shown;
+			PT_CHECK(s.screenFrames == frames);
+		}
+	}
+	PT_CHECK(frames == apps::kSwirlFrames && !s.screen);
+	PT_CHECK(shown == apps::kSwirlFrames - 11);  // from the first picture, 11 frames after 800
+	if (!s.contexts.empty()) {
+		PT_CHECK(script::step(s, commands, files).has_value());
+	}
+	PT_CHECK(s.contexts.empty());
+}
+
+// 811's event bits and 695's marks come from the saved entry with the member's personality; a member not in the save
+// has none (O132, O134).
+void eventSlots() {
+	std::vector<sim::battle::Battler> party(3);
+	party[0].personality = 11, party[1].personality = 22, party[2].personality = 33;
+	std::vector<formats::PartyMember> saved(3);
+	saved[0].personality = 22, saved[1].personality = 11, saved[2].personality = 44;
+	saved[0].section(1)[0x18] = 0x09;  // event bit and form 1
+	saved[1].section(1)[0x18] = 0x02;  // a gender bit only
+	saved[2].section(1)[0x18] = 0x01;
+	PT_CHECK(apps::partyEventSlots(party, saved) == 0x02);
+	PT_CHECK(apps::partyEventSlots(party, {}) == 0);
+	// 695's mark: bit 2 of the word at + 4 (O134).
+	saved[1].flags = 0x04;
+	saved[0].flags = 0x03;
+	PT_CHECK(apps::partyBadSlots(party, saved) == 0x01 && apps::partyBadSlots(party, {}) == 0);
+	// 559's count: ribbons any member holds, once each, bits past each run not counted, an egg's not counted
+	// (tools/harness/script_ribbons.py).
+	saved[1].section(0)[0x1C] = 0x07;  // member 0: three ribbons
+	saved[0].section(0)[0x1C] = 0x03;  // member 1: two of the same
+	saved[0].section(1)[0x14] = 0x01;  // and one more
+	saved[0].section(0)[0x1F] = 0xF0;  // past A's 28 ribbon bits
+	saved[0].section(2)[0x1A] = 0xF0;  // past C's 20
+	PT_CHECK(apps::partyRibbonCount(party, saved) == 4 && apps::partyRibbonCount(party, {}) == 0);
+	party[0].egg = true;
+	PT_CHECK(apps::partyRibbonCount(party, saved) == 3);
+}
+
+// 757's numbers as the harness saw them: 1234 in 6 with spaces and with zeros, 120,000 in 6, and 1234 unpadded (O136).
+void paddedNumbers() {
+	using script::NumberPad;
+	constexpr std::uint16_t zero = 0x121, space = 0x1E2;
+	const auto digits = [&](std::initializer_list<int> ds) {
+		std::vector<std::uint16_t> out;
+		for (const int d : ds)
+			out.push_back(d < 0 ? space : static_cast<std::uint16_t>(zero + d));
+		return out;
+	};
+	PT_CHECK(apps::paddedDigits({1234, 6, NumberPad::Spaces}) == digits({-1, -1, 1, 2, 3, 4}));
+	PT_CHECK(apps::paddedDigits({1234, 6, NumberPad::Zeros}) == digits({0, 0, 1, 2, 3, 4}));
+	PT_CHECK(apps::paddedDigits({120000, 6, NumberPad::Spaces}) == digits({1, 2, 0, 0, 0, 0}));
+	PT_CHECK(apps::paddedDigits({1234, 6, NumberPad::None}) == digits({1, 2, 3, 4}));
+	PT_CHECK(apps::paddedDigits({0, 3, NumberPad::None}) == digits({0}));
+}
+
+// The battle's outcomes as the game's words: a catch 4 and a run 5 (tools/harness/view_battle_caught.py).
+void battleWords() {
+	PT_CHECK(apps::battleResult(sim::wild::Outcome::Won) == 1 && apps::battleResult(sim::wild::Outcome::Lost) == 2);
+	PT_CHECK(apps::battleResult(sim::wild::Outcome::Caught) == 4 && apps::battleResult(sim::wild::Outcome::Ran) == 5);
+}
+
+// A walkway prop's place: room 0's middle prop (460 at (8, 0, 8), flags 6: two quarter turns, taken back) and room
+// 1's raised one (463 at (15, 3, 8), flags 0xD: turned about x), at rotation 1 (field-movement.md, Walkways); then the
+// rotation shown during a turn.
+void walkwayPlaced() {
+	constexpr float kQuarter = std::numbers::pi_v<float> / 2;
+	const apps::WalkwayPlace middle = apps::walkwayPlace({460, 8, 0, 8, 6}, 1);
+	PT_CHECK(middle.at == (std::array<float, 3>{136, 0, 136}) && !middle.aboutX);
+	PT_CHECK(std::abs(middle.angle - kQuarter) < 1e-6f);
+	const apps::WalkwayPlace raised = apps::walkwayPlace({463, 15, 3, 8, 0xD}, 1);
+	PT_CHECK(raised.at == (std::array<float, 3>{248, 56, 136}) && raised.aboutX && std::abs(raised.angle) < 1e-6f);
+	// During 374's turn the rotation shown is short of the new one by the 1/64 turns to come, one every 2 frames.
+	const auto near = [](float a, float b) { return std::abs(a - b) < 1e-6f; };
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, {}}), 1));
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 0}}), 0));
+	// The game's steps (field_walkway_turn.py): the first 3 frames after the 374, then every 2, the last at 33 (65).
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 2}}), 0));
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 3}}), 1.0f / 16));
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 17}}), 0.5f));
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 32}}), 15.0f / 16));
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 33}}), 1));
+	PT_CHECK(near(apps::walkwayQuarters({0, 3, script::WalkwayTurn{1, 9}}), 3.75f));
+	PT_CHECK(near(apps::walkwayQuarters({0, 2, script::WalkwayTurn{2, 33}}), 1));
+	PT_CHECK(near(apps::walkwayQuarters({0, 2, script::WalkwayTurn{2, 64}}), 31.0f / 16));
+	PT_CHECK(near(apps::walkwayQuarters({0, 2, script::WalkwayTurn{2, 65}}), 2));
+}
+
+// A Great Marsh step, as tools/harness/field_marsh_steps.py saw it: nothing without flag 0x967; with it a step, the
+// visit's end at 500, and with no balls the end and no step.
+void marshStepped() {
+	script::ScriptState scripts;
+	scripts.marsh.steps = 5;
+	scripts.marsh.balls = script::kMarshBalls;
+	const auto none = apps::marshStep(scripts);
+	PT_CHECK(none && !*none && scripts.marsh.steps == 5);
+	PT_CHECK(script::setFlag(scripts, script::kMarshFlag, true));
+	const auto counted = apps::marshStep(scripts);
+	PT_CHECK(counted && !*counted && scripts.marsh.steps == 6);
+	scripts.marsh.steps = apps::kMarshStepLimit - 1;
+	const auto timeUp = apps::marshStep(scripts);
+	PT_CHECK(timeUp && *timeUp == apps::kMarshTimeUpScript && scripts.marsh.steps == apps::kMarshStepLimit);
+	scripts.marsh.steps = 5;
+	scripts.marsh.balls = 0;
+	const auto noBalls = apps::marshStep(scripts);
+	PT_CHECK(noBalls && *noBalls == apps::kMarshNoBallsScript && scripts.marsh.steps == 5);
+}
+
+// 594's count is the box slots that hold a Pokémon: none, then slots 0, 31 and 539, as the harness checked
+// (script-commands/500-599.md, Command 594).
+void boxSlotsCounted() {
+	sim::wild::State wild;
+	PT_CHECK(apps::filledBoxSlots(wild) == 0);
+	for (const std::size_t slot : {0u, 31u, 539u}) {
+		wild.boxFilled[slot] = true;
+	}
+	PT_CHECK(apps::filledBoxSlots(wild) == 3);
+}
+
+// 641's conditions: a traded member's are its record's (tools/harness/trade_condition.py), any other member's 0.
+void conditionsGiven() {
+	sim::wild::State wild;
+	constexpr std::uint32_t kTradedPersonality = 0x12345678;
+	constexpr std::uint8_t kCondition = 20;
+	wild.party.resize(2);
+	wild.party[1].personality = kTradedPersonality;
+	sim::trade::Traded traded;
+	traded.personality = kTradedPersonality;
+	traded.contest.fill(kCondition);
+	wild.traded.push_back(traded);
+	const auto conditions = apps::partyConditions(wild);
+	PT_CHECK((conditions.size() == 2 && conditions[0] == std::array<std::uint8_t, script::kConditions>{} &&
+			 conditions[1] == traded.contest));
+}
+
+// 572's prop in Hearthome City's zone 105 (script-commands/500-599.md, Command 572): still until kPropFirstFrame, then
+// a new pose every kPropPoseFrames frames, and after as many rounds of its poses as the set (4, and the Battle Tower's
+// 3) back on the first and still.
+void propAnimated(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	PT_CHECK(device.has_value());
+	if (!device) {
+		return;
+	}
+	auto renderer = render::Renderer::create(**device, render::Settings::accurate());
+	PT_CHECK(renderer.has_value());
+	if (!renderer) {
+		return;
+	}
+	options.zone = 105;
+	auto game = apps::Game::create(image, options);
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	PT_CHECK(game && drawing);
+	if (!game || !drawing) {
+		return;
+	}
+	std::uint8_t set = 4;
+	const auto uvs = [&](std::optional<std::uint16_t> elapsed) {
+		(*drawing)->showPropAnimation(elapsed ? std::optional(script::PropAnimation{0, set, *elapsed}) : std::nullopt);
+		auto scene = (*drawing)->at((*game)->state(), 4.0f / 3);
+		std::vector<std::array<float, 2>> out;
+		if (scene) {
+			for (const render::Vertex &v : scene->vertices) {
+				out.push_back(v.uv);
+			}
+		}
+		return out;
+	};
+	constexpr std::uint16_t kFirst = apps::kPropFirstFrame, kStep = apps::kPropPoseFrames;
+	const auto still = uvs(std::nullopt), before = uvs(kFirst - 1), first = uvs(kFirst), second = uvs(kFirst + kStep);
+	PT_CHECK(!still.empty() && before == still && first.size() > still.size() && second.size() == first.size() &&
+			 second != first && uvs(kFirst + 1) == first);
+	// The poses come round again: the last step shows the first pose, and so does every frame after it.
+	std::uint16_t poses = 1;
+	while (poses < 100 && uvs(static_cast<std::uint16_t>(kFirst + poses * kStep)) != first) {
+		++poses;
+	}
+	for (set = 4; set >= 3; --set) {
+		const auto last = static_cast<std::uint16_t>(kFirst + poses * kStep * set);
+		PT_CHECK(poses > 1 && poses < 100 && uvs(last) == first && uvs(last + kStep) == first &&
+				 uvs(last - kStep) != first);
+	}
+}
+
+// 604's lift is drawn at its height (field-movement.md, Lifts): in zone 291, at the top, its model's copy stands 128
+// units above where the map places it, below none; standing still, as the map has it.
+void liftDrawn(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	PT_CHECK(device.has_value());
+	if (!device) {
+		return;
+	}
+	auto renderer = render::Renderer::create(**device, render::Settings::accurate());
+	PT_CHECK(renderer.has_value());
+	if (!renderer) {
+		return;
+	}
+	options.zone = 291;
+	options.at = std::array<std::int32_t, 2>{11, 23};
+	auto game = apps::Game::create(image, options);
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	PT_CHECK(game && drawing);
+	if (!game || !drawing) {
+		return;
+	}
+	const auto heights = [&](std::optional<sim::LiftRide> lift) {
+		(*drawing)->showLift(lift);
+		auto scene = (*drawing)->at((*game)->state(), 4.0f / 3);
+		std::vector<float> out;
+		if (scene) {
+			for (const render::Batch &b : scene->main.batches) {
+				for (std::uint32_t k = b.first; k < b.first + b.count; ++k) {
+					out.push_back(scene->vertices[scene->indices[k]].position[1]);
+				}
+			}
+		}
+		return out;
+	};
+	constexpr float kRise = 128;  // 144.0 from 16.0
+	const auto still = heights(std::nullopt), below = heights(sim::LiftRide{0, 0, sim::kLiftStill}),
+			   above = heights(sim::LiftRide{0, 1, sim::kLiftStill});
+	PT_CHECK(!still.empty() && below == still && above.size() == still.size());
+	// The copy is drawn after the scenery: what is in one scene and not the other, in order, differs by the rise.
+	std::multiset<float> gone(still.begin(), still.end()), added;
+	for (const float y : above) {
+		if (const auto at = gone.find(y); at != gone.end()) {
+			gone.erase(at);
+		} else {
+			added.insert(y);
+		}
+	}
+	std::vector<float> rises;
+	for (auto a = added.begin(), g = gone.begin(); a != added.end() && g != gone.end(); ++a, ++g) {
+		rises.push_back(*a - *g);
+	}
+	std::printf("play_test: lift drawn: %zu of %zu vertices moved\n", rises.size(), still.size());
+	PT_CHECK(!rises.empty() && rises.size() == added.size() && added.size() == gone.size() &&
+			 std::ranges::all_of(rises, [](float r) { return r == kRise; }));
+}
+
+}  // namespace pt::play_test

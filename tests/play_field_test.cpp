@@ -1,0 +1,425 @@
+// Play's field: warps back, doors, lifts, triggers, sounds stopped, messages at once and the goods shop.
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <numbers>
+#include <optional>
+#include <sstream>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "apps/field_menu.h"
+#include "apps/play.h"
+#include "apps/pocket_screen_menu.h"
+#include "apps/swirl_screen.h"
+#include "assets/zone_people.h"
+#include "rom_fixture.h"
+#include "sim/eggs.h"
+
+using namespace pt;
+#include "play.h"
+
+using namespace pt;
+
+namespace pt::play_test {
+
+// The shops of goods from the player's ROM (tools/harness/shop_goods_buy.py): 329's list 0 starts with goods 7 at 500,
+// 330's with seal 1 at 50, and 728's with item 333 at 32 points; buying takes the money or points and keeps the goods,
+// and the game's state keeps what is held.
+// A warp that leads back (field-movement.md, Warps that lead back): the door into a lift's car keeps itself as the
+// return point, and the car's exit leads back to it; 283's return point is the field's. The ride's floor box (285)
+// closes when its variable reads kFloorBoxClosed.
+void warpsBack(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kFloor = 11, kCar = 18, kDoor = 2;  // a TV station floor, its lift's car, the car's door
+	constexpr std::int32_t kDoorX = 18, kDoorZ = 3;
+	apps::PlayOptions options = base;
+	options.zone = kFloor;
+	options.at = std::array<std::int32_t, 2>{kDoorX, kDoorZ + 1};
+	options.facing = sim::Facing::Up;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game)
+		return;
+	apps::Game &g = **game;
+	for (int k = 0; k < 120 && g.state().zone != kCar; ++k) {
+		PT_CHECK(g.step({.dz = -1}).has_value());
+	}
+	const formats::LocationRecord door{kFloor, kDoor, kDoorX, kDoorZ, static_cast<std::uint32_t>(sim::Facing::Up)};
+	PT_CHECK(g.state().zone == kCar && g.state().returnPoint == door);
+	for (int k = 0; k < 300 && g.state().zone == kCar; ++k) {
+		PT_CHECK(g.step({.dz = 1}, k % 2 == 0).has_value());
+	}
+	PT_CHECK(g.state().zone == kFloor && g.state().x == kDoorX && g.state().z == kDoorZ);
+	// Back in and riding: the attendant's menu picks another floor, which 283 makes the return point; the exit leads
+	// there.
+	constexpr std::int32_t kAttendantSide = 2, kExitX = 3;
+	for (int k = 0; k < 30; ++k) {
+		PT_CHECK(g.step({.dz = 1}).has_value());
+	}
+	for (int k = 0; k < 120 && g.state().zone != kCar; ++k) {
+		PT_CHECK(g.step({.dz = -1}).has_value());
+	}
+	for (int k = 0; k < 40 && g.state().x > kAttendantSide; ++k) {
+		PT_CHECK(g.step({.dx = -1}).has_value());
+	}
+	bool moved = false, boxed = false;
+	for (int k = 0; k < 3000 && g.state().zone == kCar; ++k) {
+		const script::ScriptState &sc = g.scripts();
+		boxed = boxed || sc.floorBox.has_value();
+		sim::FieldInput in{};
+		const bool pick = sc.menu && sc.menu->shown && !moved;
+		if (pick) {
+			in.dz = 1;  // the next floor down the list
+			moved = true;
+		} else if (sc.contexts.empty() && k > 0) {
+			in = g.state().x < kExitX ? sim::FieldInput{.dx = 1} : sim::FieldInput{.dz = 1};
+		}
+		PT_CHECK(g.step(in, !pick && k % 10 == 0).has_value());
+	}
+	const formats::LocationRecord rode = g.state().returnPoint;
+	PT_CHECK(moved && g.state().zone == rode.zone && rode.zone != kFloor && rode.warp != formats::kNoWarp);
+	// The floor box opened with the talk and closed as its script set the variable to kFloorBoxClosed.
+	PT_CHECK(boxed && !g.scripts().floorBox);
+	// With no warp in the record the exit leads to the zone's tile (0, 0), as the game passes on only zone and warp.
+	apps::PlayOptions inCar = base;
+	inCar.zone = kCar;
+	inCar.at = std::array<std::int32_t, 2>{3, 6};
+	inCar.facing = sim::Facing::Down;
+	inCar.returnPoint = {kFloor, formats::kNoWarp, 12, 8, 1};
+	if (auto car = apps::Game::create(image, inCar)) {
+		for (int k = 0; k < 120 && (*car)->state().zone == kCar; ++k) {
+			PT_CHECK((*car)->step({.dz = 1}).has_value());
+		}
+		PT_CHECK((*car)->state().zone == kFloor && (*car)->state().x == 0 && (*car)->state().z == 0);
+	} else {
+		PT_CHECK(false);
+	}
+	apps::PlayOptions pointed = base;
+	pointed.scripts.returnPoint = script::ReturnPoint{kCar, 0, 1, 2, 3};
+	auto set = apps::Game::create(image, pointed);
+	PT_CHECK(set && (*set)->step({}).has_value() && !(*set)->scripts().returnPoint &&
+			 ((*set)->state().returnPoint == formats::LocationRecord{kCar, 0, 1, 2, 3}));
+}
+
+// The walk out of a door (field-movement.md, Out of a door): out of the Pokémon Center onto its door in zone 418, the
+// player is hidden on the door, walks one tile down on the field's frames while the pad is not read, and is free at
+// kExitEnd; arriving inside on the mat starts no walk.
+void walksOutOfDoor(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kTown = 418;
+	constexpr std::int32_t kDoorX = 177, kDoorZ = 842;
+	apps::PlayOptions options = base;
+	options.zone = kTown;
+	options.at = std::array<std::int32_t, 2>{kDoorX, kDoorZ + 1};
+	options.facing = sim::Facing::Up;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game)
+		return;
+	apps::Game &g = **game;
+	for (int k = 0; k < 120 && g.state().zone == kTown; ++k) {
+		PT_CHECK(g.step({.dz = -1}).has_value());
+	}
+	PT_CHECK(g.state().zone != kTown && !g.state().doorExit);
+	for (int k = 0; k < 120 && g.state().zone != kTown; ++k) {
+		PT_CHECK(g.step({.dz = 1}).has_value());
+	}
+	const sim::FieldState &s = g.state();
+	PT_CHECK(s.zone == kTown && s.x == kDoorX && s.z == kDoorZ && s.doorExit && s.facing == sim::Facing::Down);
+	PT_CHECK(sim::hiddenInDoor(s));
+	if (!s.doorExit)
+		return;
+	// The Pokémon Center's door is a heavy one: 1544 as it opens, nothing as it closes (the harness heard the same).
+	constexpr std::uint16_t kHeavyOpens = 1544;
+	PT_CHECK(g.heard().sounds == std::vector<std::uint16_t>{kHeavyOpens});
+	PT_CHECK(script::doorSound(s.doorExit->model, script::kDoorCloses) == std::nullopt);
+	std::uint16_t was = s.doorExit->elapsed;
+	bool walked = false;
+	for (int k = 0; k < sim::kExitEnd && g.state().doorExit; ++k) {
+		PT_CHECK(g.step({.dx = 1}).has_value());  // not read: the player goes only down
+		const sim::FieldState &now = g.state();
+		if (!now.doorExit)
+			break;
+		was = now.doorExit->elapsed;
+		PT_CHECK(sim::hiddenInDoor(now) == (was < sim::kExitShown));
+		PT_CHECK(now.x == kDoorX && now.z == (was < sim::kExitClose ? kDoorZ : kDoorZ + 1));
+		walked = walked || now.motion == sim::Motion::Walk;
+	}
+	PT_CHECK(walked && was + 1 == sim::kExitEnd && !g.state().doorExit);
+	PT_CHECK(g.state().x == kDoorX && g.state().z == kDoorZ + 1 && g.state().motion == sim::Motion::Stand);
+	for (int k = 0; k < 4; ++k) {  // the pad is read again: right turns the player
+		PT_CHECK(g.step({.dx = 1}).has_value());
+	}
+	PT_CHECK(g.state().facing == sim::Facing::Right);
+}
+
+// The lifts whose cars lead back (field-movement.md, Warps that lead back): in the TV station's and the Veilstone
+// store's, the attendant's menu picks another floor, 283 makes that floor's door the return point and the exit leads
+// there; Hearthome's car takes the player to its other floor by itself.
+void liftsRide(const rom::Image &image, const apps::PlayOptions &base) {
+	struct Lift {
+		std::uint16_t floor, car;
+		std::int32_t doorX, doorZ;
+		std::int32_t talkX, talkZ;  // where the player stands to talk, facing `talk`
+		std::int8_t talkDx, talkDz;
+		bool asks;  // an attendant asks which floor; else the car's own script rides
+	};
+	constexpr std::int32_t kExitX = 3;
+	for (const Lift l : {Lift{11, 18, 18, 3, 2, 6, -1, 0, true}, Lift{137, 142, 15, 2, 2, 6, -1, 0, true},
+						 Lift{103, 105, 18, 2, 0, 0, 0, 0, false}}) {
+		apps::PlayOptions options = base;
+		options.zone = l.floor;
+		options.at = std::array<std::int32_t, 2>{l.doorX, l.doorZ + 1};
+		options.facing = sim::Facing::Up;
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game)
+			continue;
+		apps::Game &g = **game;
+		for (int k = 0; k < 120 && g.state().zone != l.car; ++k) {
+			PT_CHECK(g.step({.dz = -1}).has_value());
+		}
+		for (int k = 0; l.asks && k < 60 && g.state().x > l.talkX; ++k) {
+			PT_CHECK(g.step({.dx = -1}).has_value());
+		}
+		for (int k = 0; l.asks && k < 10; ++k) {
+			PT_CHECK(g.step({.dx = l.talkDx, .dz = l.talkDz}).has_value());
+		}
+		for (int k = 0; k < 20; ++k) {
+			PT_CHECK(g.step({}).has_value());
+		}
+		bool moved = false;
+		const auto talking = [&] {
+			return g.state().zone == l.car && !((moved || !l.asks) && g.scripts().contexts.empty());
+		};
+		for (int k = 0; k < 3000 && talking(); ++k) {
+			const script::ScriptState &sc = g.scripts();
+			const bool pick = sc.menu && sc.menu->shown && !moved;
+			moved = moved || pick || sc.choice.has_value();  // a lift of two floors asks YES or NO
+			PT_CHECK(g.step({.dz = static_cast<std::int8_t>(pick ? 1 : 0)}, l.asks && !pick && k % 10 == 0).has_value());
+		}
+		for (int k = 0; k < 200 && g.state().zone == l.car; ++k) {
+			PT_CHECK(g.step(g.state().x < kExitX ? sim::FieldInput{.dx = 1} : sim::FieldInput{.dz = 1}).has_value());
+		}
+		const formats::LocationRecord rode = g.state().returnPoint;
+		PT_CHECK((moved || !l.asks) && g.state().zone != l.floor && g.state().zone != l.car && g.scriptError().empty());
+		PT_CHECK(!l.asks || (g.state().zone == rode.zone && !g.scripts().floorBox));
+	}
+}
+
+// A trigger reached running or on the bike (field-movement.md, Step triggers): from (11, 20) down onto Iron Island's
+// lift tile, the 604 comes 2 frames after the tile is reached, as tools/harness/field_trigger.py saw on frames 24 and
+// 26 running, 17 and 19 on the bike. The field reads the pad every other frame (field-movement.md, Timings), and the
+// harness's bike run pressed on the other parity from its walk and run: the engine's bike starts a frame later to match.
+void triggerRunAndBike(const rom::Image &image, const apps::PlayOptions &base) {
+	struct Way {
+		bool bike;
+		int reached;
+	};
+	for (const Way way : {Way{false, 24}, Way{true, 17}}) {
+		apps::PlayOptions options = base;
+		options.zone = 291;
+		options.at = std::array<std::int32_t, 2>{11, 20};
+		options.scripts.runningShoes = true;
+		options.registered = apps::kBicycle;
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game)
+			continue;
+		apps::Game &g = **game;
+		for (int k = 0; k < 20; ++k) {
+			PT_CHECK(g.step({}).has_value());
+		}
+		if (way.bike) {
+			PT_CHECK(g.pressItem().has_value() && g.state().ride == sim::Ride::Bike);
+			PT_CHECK(g.step({}).has_value());  // the other parity
+		}
+		const std::uint8_t floor = g.scripts().rideLift ? g.scripts().rideLift->floor : 0;
+		int reached = -1, rode = -1;
+		for (int k = 0; k < 100 && rode < 0; ++k) {
+			PT_CHECK(g.step({.dz = 1, .run = !way.bike}).has_value());
+			if (reached < 0 && g.state().z == 23)
+				reached = k;
+			if (g.scripts().rideLift && g.scripts().rideLift->floor != floor)
+				rode = k;
+		}
+		std::printf("play_test: trigger %s: reached %d, 604 %d\n", way.bike ? "by bike" : "running", reached, rode);
+		PT_CHECK(reached == way.reached && rode == reached + 2);
+	}
+}
+
+// A warp under a trigger (field-movement.md, Step triggers): onto zone 494's warp at (8, 13) from above, the warp
+// leads to zone 497 while variable 0x410D is 0; while it is 1 the trigger's script starts instead, on the frame the
+// tile is reached, and the player stays on the warp's tile (tools/harness/field_trigger.py). Zones 203 and 284, with
+// the other warps under triggers, set their variable as the player enters. (Zone 494's own level script stops on 606,
+// which has no meaning yet.)
+void warpUnderTrigger(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kZone = 494, kVariable = 0x410D, kOtherZone = 497;
+	constexpr std::int32_t kWarpX = 8, kWarpZ = 13;
+	for (const std::uint16_t value : {std::uint16_t{0}, std::uint16_t{1}}) {
+		apps::PlayOptions options = base;
+		options.zone = kZone;
+		options.at = std::array<std::int32_t, 2>{kWarpX, kWarpZ - 1};
+		options.facing = sim::Facing::Down;
+		PT_CHECK(script::setVariable(options.scripts, kVariable, value).has_value());
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game)
+			continue;
+		apps::Game &g = **game;
+		for (int k = 0; k < 20; ++k) {
+			PT_CHECK(g.step({}).has_value());
+		}
+		int reached = -1, started = -1;
+		for (int k = 0; k < 120; ++k) {
+			const bool idle = g.scripts().contexts.empty();
+			PT_CHECK(g.step({.dz = 1}).has_value());
+			if (reached < 0 && g.state().zone == kZone && g.state().z == kWarpZ)
+				reached = k;
+			if (started < 0 && idle && !g.scripts().contexts.empty())
+				started = k;
+		}
+		if (value == 0) {
+			PT_CHECK(g.state().zone == kOtherZone);
+		} else {
+			PT_CHECK(g.state().zone == kZone && g.state().x == kWarpX && g.state().z == kWarpZ && reached >= 0 &&
+					 started == reached);
+		}
+	}
+}
+
+// Iron Island's lift (field-movement.md, Lifts): walking onto zone 291's lift tile, its step trigger (events.md,
+// Triggers) runs script 2, whose 604 comes 2 frames after the tile is reached, as tools/harness/field_trigger.py saw;
+// the player stays on the tile with the pad still held. The lift rides down from the top, or up from below; the
+// player's height follows the ride, which plays its sounds, and the player is free when it ends, on the other floor.
+void liftRidesInPlay(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kZone = 291;
+	constexpr std::int32_t kLiftX = 11, kLiftZ = 23, kBelowZ = 26;  // 603 sets the lift below for an arrival at z 26
+	constexpr std::int32_t kTop = 144 << 12, kBottom = 16 << 12;
+	constexpr int kTriggerFrames = 2;  // from the frame the tile is reached to the 604's
+	for (const bool fromTop : {true, false}) {
+		apps::PlayOptions options = base;
+		options.zone = kZone;
+		options.at = std::array<std::int32_t, 2>{kLiftX, fromTop ? kLiftZ - 1 : kBelowZ};
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game)
+			continue;
+		apps::Game &g = **game;
+		for (int k = 0; k < 20; ++k) {
+			PT_CHECK(g.step({}).has_value());
+		}
+		const std::int8_t dz = fromTop ? 1 : -1;
+		const std::uint8_t floor = g.scripts().rideLift ? g.scripts().rideLift->floor : 0;
+		int reached = -1, rode = -1;
+		for (int k = 0; k < 100 && rode < 0; ++k) {
+			PT_CHECK(g.step({.dz = dz}).has_value());
+			if (reached < 0 && g.state().z == kLiftZ)
+				reached = k;
+			if (g.scripts().rideLift && g.scripts().rideLift->floor != floor)
+				rode = k;
+		}
+		std::vector<std::uint16_t> started, stopped;
+		int steps = 0;
+		for (int k = 0; k < 600 && !g.scripts().contexts.empty(); ++k) {
+			const std::int32_t y = g.state().y;
+			PT_CHECK(g.step({.dz = dz}).has_value());
+			steps += g.state().y != y ? 1 : 0;
+			const auto &h = g.heard();
+			started.insert(started.end(), h.sounds.begin(), h.sounds.end());
+			stopped.insert(stopped.end(), h.stopped.begin(), h.stopped.end());
+		}
+		std::printf("play_test: lift %s: reached %d, 604 %d, at %d,%d y %d steps %d error [%s]\n",
+					fromTop ? "down" : "up", reached, rode, g.state().x, g.state().z, g.state().y, steps,
+					g.scriptError().c_str());
+		PT_CHECK(reached >= 0 && rode == reached + kTriggerFrames && g.state().z == kLiftZ);
+		PT_CHECK(g.scriptError().empty() && steps == 128 && g.state().y == (fromTop ? kBottom : kTop));
+		PT_CHECK(std::ranges::contains(started, sim::kLiftArrivedSound) && std::ranges::contains(stopped, sim::kLiftSound));
+	}
+}
+
+// 74's stopped sounds leave the state with the step that heard them, for the audio to stop (play-audio.md).
+void soundsStopped(const rom::Image &image, const apps::PlayOptions &base) {
+	apps::PlayOptions options = base;
+	options.scripts.soundsStopped = {0x5DC, 0x602};
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game)
+		return;
+	apps::Game &g = **game;
+	PT_CHECK(g.step({}).has_value());
+	PT_CHECK((g.heard().stopped == std::vector<std::uint16_t>{0x5DC, 0x602}) && g.scripts().soundsStopped.empty());
+	PT_CHECK(g.step({}).has_value() && g.heard().stopped.empty());
+}
+
+// 43's message is drawn whole at once: the box opens on its last page, every letter printed
+// (script-commands/000-099.md, Command 43); 44's starts on its first page with none.
+void messageAtOnce(const rom::Image &image, const apps::PlayOptions &base) {
+	const auto boxOf = [&](script::Message m) -> std::optional<apps::MessageBox> {
+		apps::PlayOptions options = base;
+		options.scripts.message = m;
+		auto game = apps::Game::create(image, options);
+		if (!game || !(*game)->step({}).has_value()) {
+			return std::nullopt;
+		}
+		return (*game)->box();
+	};
+	bool tried = false;
+	for (std::uint16_t i = 0; i < 40 && !tried; ++i) {
+		const auto typed = boxOf({213, i});
+		if (!typed || typed->pages < 2) {
+			continue;
+		}
+		tried = true;
+		const auto whole = boxOf({213, i, false, true});
+		PT_CHECK(typed->page == 0 && !typed->printed());
+		PT_CHECK(whole && whole->page == whole->pages - 1 && whole->printed() && whole->out());
+	}
+	PT_CHECK(tried);
+}
+
+void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base) {
+	formats::Save save;
+	save.zone = 342;
+	save.x = 115;
+	save.y = 854;
+	save.money = 1000;
+	save.battlePoints = 100;
+	save.name.fill(0xFFFF);
+	const auto opened = [&](std::uint8_t kind) -> std::unique_ptr<apps::Game> {
+		apps::PlayOptions options = base;
+		if (!apps::startFromSave(save, options))
+			return nullptr;
+		options.scripts.goodsShop = script::GoodsShop{kind, 0};
+		auto game = apps::Game::create(image, options);
+		return game ? std::move(*game) : nullptr;
+	};
+	struct Case {
+		std::uint8_t kind;
+		std::uint16_t first;
+		std::uint32_t price;
+	};
+	for (const Case c : {Case{1, 7, 500}, Case{2, 1, 50}, Case{3, 333, 32}}) {
+		auto game = opened(c.kind);
+		PT_CHECK(game != nullptr);
+		if (!game)
+			continue;
+		auto stock = game->goodsStock();
+		PT_CHECK(stock && !stock->numbers.empty() && stock->numbers[0] == c.first && stock->rows[0].price == c.price);
+		const std::uint32_t before = game->goodsFunds();
+		PT_CHECK(game->buyGoods(c.first, 1) == sim::mart::GoodsRefusal::None && game->goodsFunds() == before - c.price);
+		const sim::mart::Holdings held = game->goodsHeld();
+		PT_CHECK(c.kind != 1 || held.store[0] == 7);
+		PT_CHECK(c.kind != 2 || held.seals[0] == 1);
+		PT_CHECK(c.kind != 3 || (held.points == 68 && game->wild().money == 1000));
+		const std::vector<std::uint8_t> state = game->save();
+		PT_CHECK(game->load(state).has_value() && game->goodsHeld() == held && game->save() == state);
+		game->closeGoodsShop();
+		PT_CHECK(!game->scripts().goodsShop && !game->goodsStock());
+	}
+}
+
+}  // namespace pt::play_test

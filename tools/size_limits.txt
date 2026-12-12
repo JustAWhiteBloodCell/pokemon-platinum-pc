@@ -5,4 +5,3 @@ src/apps/dex_screen.cpp 912
 src/apps/intro_screen.cpp 934
 src/apps/phrase_view.cpp 923
 src/render/vulkan_renderer.cpp 1038
-tests/play_test.cpp 3554

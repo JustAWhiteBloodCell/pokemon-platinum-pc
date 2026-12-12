@@ -1,0 +1,103 @@
+#pragma once
+
+// The play tests' shared helpers and cases, split over play*_test.cpp (one executable): play_test.cpp's main and
+// playersRom run them.
+
+#include <cstdint>
+#include <vector>
+
+#include "apps/play.h"
+#include "formats/save.h"
+#include "rom/rom.h"
+
+namespace pt::play_test {
+
+inline constexpr int kPrintedFrames = 400;  // a message is out by then at any text speed
+
+inline sim::FieldState at(sim::Facing facing, sim::Motion motion, std::uint8_t cycle) {
+	sim::FieldState s;
+	s.facing = facing;
+	s.motion = motion;
+	s.cycle = cycle;
+	return s;
+}
+
+// A chip whose upper half holds both blocks, zero but for their footers (saves.md, Halves and blocks).
+inline std::vector<std::uint8_t> blankChip() {
+	std::vector<std::uint8_t> chip(formats::saveChipSize, 0xFF);
+	std::fill(chip.begin() + formats::saveHalfSize, chip.end(), 0);
+	for (std::size_t id = 0; id < 2; ++id) {
+		const std::size_t base = formats::saveHalfSize + formats::saveBlockOffset[id];
+		const std::size_t at = base + formats::saveBlockSize[id] - formats::saveFooterSize;
+		const auto put = [&](std::size_t to, std::uint32_t v, std::size_t n) {
+			for (std::size_t i = 0; i < n; ++i)
+				chip[to + i] = static_cast<std::uint8_t>(v >> 8 * i);
+		};
+		put(at, 1, 4);
+		put(at + 4, 1, 4);
+		put(at + 8, static_cast<std::uint32_t>(formats::saveBlockSize[id]), 4);
+		put(at + 12, formats::saveFooterMagic, 4);
+		put(at + 16, static_cast<std::uint32_t>(id), 2);
+		put(at + 18, formats::saveCrc16(std::span(chip).subspan(base, formats::saveBlockSize[id] - formats::saveFooterSize)), 2);
+	}
+	return chip;
+}
+
+// The cases, each described where it is defined.
+void warpsBack(const rom::Image &image, const apps::PlayOptions &base);
+void walksOutOfDoor(const rom::Image &image, const apps::PlayOptions &base);
+void liftsRide(const rom::Image &image, const apps::PlayOptions &base);
+void triggerRunAndBike(const rom::Image &image, const apps::PlayOptions &base);
+void warpUnderTrigger(const rom::Image &image, const apps::PlayOptions &base);
+void liftRidesInPlay(const rom::Image &image, const apps::PlayOptions &base);
+void soundsStopped(const rom::Image &image, const apps::PlayOptions &base);
+void messageAtOnce(const rom::Image &image, const apps::PlayOptions &base);
+void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base);
+void servedAtOnce();
+void frontierGiven();
+void usedRecordsGiven();
+void fameEntriesGiven();
+void boxMembersGiven();
+void swirlServed();
+void eventSlots();
+void paddedNumbers();
+void battleWords();
+void walkwayPlaced();
+void marshStepped();
+void boxSlotsCounted();
+void conditionsGiven();
+void propAnimated(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options);
+void liftDrawn(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options);
+void fromSave(const rom::Image &image, const apps::PlayOptions &base);
+void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base);
+void playersSaveCatch(const rom::Image &image, const apps::PlayOptions &base);
+void messageBox();
+void talking(const rom::Image &image, apps::PlayOptions options);
+void sweetScent(const rom::Image &image);
+void marshBattle(const rom::Image &image, std::uint16_t balls);
+void eggHatched(const rom::Image &image);
+void grassToBattle(const rom::Image &image);
+void doublesThrough(const rom::Image &image);
+void gamesWalks(const rom::Image &image);
+void fieldMoveStart(const rom::Image &image, apps::PlayOptions options);
+void registeredItem(const rom::Image &image, apps::PlayOptions options);
+void strengthPush(const rom::Image &image, apps::PlayOptions options);
+void mart(const rom::Image &image, apps::PlayOptions options);
+void starterPick(const rom::Image &image, apps::PlayOptions options);
+void tradeFromPlay(const rom::Image &image, apps::PlayOptions options);
+void oreburghTrade(const rom::Image &image, apps::PlayOptions options);
+void namesMember(const rom::Image &image, const apps::PlayOptions &base);
+void phraseServed(const rom::Image &image, const apps::PlayOptions &base);
+void autographServed(const rom::Image &image, const apps::PlayOptions &base);
+void oreburghTradeSaved(const rom::Image &image, const apps::PlayOptions &base);
+void friendshipChecker(const rom::Image &image, apps::PlayOptions options);
+void windworksDrifloon(const rom::Image &image, apps::PlayOptions options);
+void giratinaFormed(const rom::Image &image, apps::PlayOptions options);
+void levelScripts(const rom::Image &image, apps::PlayOptions options);
+void opening(const rom::Image &image, apps::PlayOptions options);
+void saveScript(const rom::Image &image, apps::PlayOptions options);
+void saveThrough(const rom::Image &image, const apps::PlayOptions &base);
+void textSpeed(const rom::Image &image, const apps::PlayOptions &options);
+void playersRom();
+
+}  // namespace pt::play_test
