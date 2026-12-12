@@ -1,0 +1,423 @@
+// Movement lists, surfing, the bike, ledges, bridges, slopes, facing tiles, the waterfall, climbing and weather
+// (field_test.cpp runs them).
+
+#include "field_test_parts.h"
+
+// Movement lists (94): the field takes a request on the frame it is made, plays it a frame later, and counts it done
+// 2 frames after its repeats (tools/harness/script_movement.py). A walk moves a tile at the end of each repeat; a
+// request for an id no one has is done at once. While the player's own list runs the pad is not read. A warp drops
+// the lists (O40).
+void scriptedMovement() {
+	Run r;
+	r.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	PT_CHECK(r.world.enter(r.state).has_value());
+	script::ScriptState scripts;
+	const auto frame = [&](FieldInput in) {
+		r.world.follow(r.state, scripts);
+		auto next = r.field->step(r.state, in, scripts);
+		PT_CHECK(next.has_value());
+		if (next)
+			r.state = *next;
+	};
+	scripts.moves = {{4, {{12, 2}, {1, 1}}}, {77, {{12, 1}}}};
+	scripts.moving = 2;
+	frame({});
+	PT_CHECK(scripts.moves.empty() && scripts.moving == 1 && r.state.scripted.size() == 1);
+	int done = 0;
+	for (int k = 1; k < 100 && scripts.moving > 0; ++k) {
+		frame({});
+		const sim::Person &a = r.state.people[0];
+		if (k == 16)
+			PT_CHECK(a.z == 7 && a.facing == Facing::Up && a.motion == Motion::Walk);
+		if (k == 17)
+			PT_CHECK(a.z == 6);
+		if (k == 20) {
+			auto back = sim::load(sim::save(r.state));
+			PT_CHECK(back && *back == r.state);
+		}
+		done = k;
+	}
+	PT_CHECK(done == 2 * 16 + 2 + 2 && r.state.scripted.empty());
+	PT_CHECK(r.state.people[0].x == 7 && r.state.people[0].z == 5 && r.state.people[0].facing == Facing::Down);
+
+	// 0xF2 names the person with movement code 0x30 (tools/harness/script_follower.py).
+	r.state.people[1].movement = 0x30;
+	const auto fx = r.state.people[1].x;
+	const auto parity = r.state.frames & 1;
+	scripts.moves = {{0xF2, {{14, 1}}}};
+	scripts.moving = 1;
+	for (int k = 0; k < 40 && scripts.moving > 0; ++k)
+		frame({});
+	PT_CHECK(scripts.moving == 0 && r.state.people[1].x == fx - 1 && r.state.people[1].facing == Facing::Left);
+	r.state.people[1].x = fx;
+	if ((r.state.frames & 1) != parity)
+		frame({});  // the pad is read every other frame: keep the cases below on the frames they had
+
+	// 776 makes 0xF1's hidden stand-in on its tile, 94 on 0xF1 walks it, and 777 deletes it; no one else moves
+	// (tools/harness/script_standin.py).
+	{
+		const auto before = r.state.people;
+		scripts.standIns = {{true, 4, 9}};
+		scripts.moves = {{0xF1, {{14, 1}}}};
+		scripts.moving = 1;
+		for (int k = 0; k < 40 && scripts.moving > 0; ++k)
+			frame({});
+		const auto in = std::ranges::find_if(r.state.people, [](const sim::Person &p) { return p.index == 0xF1; });
+		PT_CHECK(scripts.moving == 0 && scripts.standIns.empty() && in != r.state.people.end() && in->hidden &&
+				 in->look == 0x2000 && in->x == 3 && in->z == 9);
+		auto back = sim::load(sim::save(r.state));
+		PT_CHECK(back && *back == r.state);
+		PT_CHECK(sim::cameraPosition(r.state) == sim::position(r.state));
+		scripts.standIns = {{}};
+		frame({});
+		PT_CHECK(r.state.people.size() == before.size() && scripts.standIns.empty());
+		// 102 makes it with the camera on it; deleting it puts the camera back on the player
+		// (tools/harness/script_camera.py).
+		scripts.standIns = {{true, 4, 9, true}};
+		frame({});
+		const auto focus = std::ranges::find_if(r.state.people, [](const sim::Person &p) { return p.index == 0xF1; });
+		PT_CHECK(r.state.focusStandIn && focus != r.state.people.end() && sim::cameraPosition(r.state) == sim::position(*focus));
+		auto kept = sim::load(sim::save(r.state));
+		PT_CHECK(kept && *kept == r.state);
+		scripts.standIns = {{}};
+		frame({});
+		PT_CHECK(!r.state.focusStandIn && sim::cameraPosition(r.state) == sim::position(r.state));
+		if ((r.state.frames & 1) != parity)
+			frame({});
+	}
+
+	// The player's list: the pad held left is not read.
+	scripts.moves = {{255, {{13, 1}}}};
+	scripts.moving = 1;
+	for (int k = 0; k < 30 && (scripts.moving > 0 || k == 0); ++k)
+		frame(left);
+	PT_CHECK(scripts.moving == 0 && r.state.x == 10 && r.state.z == 10 && r.state.facing == Facing::Down);
+
+	// 71 locks the facing: a walk up moves the player but keeps them facing left, and a turn keeps it too; after 72
+	// a walk faces its way (tools/harness/script_movement.py, the facing lock).
+	r.state.facing = Facing::Left;
+	scripts.moves = {{255, {{71, 1}, {12, 1}, {35, 1}}}};
+	scripts.moving = 1;
+	for (int k = 0; k < 60 && (scripts.moving > 0 || k == 0); ++k)
+		frame({});
+	PT_CHECK(scripts.moving == 0 && r.state.z == 9 && r.state.facing == Facing::Left && r.state.facingLocked);
+	{
+		auto back = sim::load(sim::save(r.state));
+		PT_CHECK(back && back->facingLocked);
+	}
+	scripts.moves = {{255, {{72, 1}, {13, 1}}}};
+	scripts.moving = 1;
+	for (int k = 0; k < 60 && (scripts.moving > 0 || k == 0); ++k)
+		frame({});
+	PT_CHECK(scripts.moving == 0 && r.state.z == 10 && r.state.facing == Facing::Down && !r.state.facingLocked);
+
+	// A list left running when the player warps is dropped.
+	scripts.moves = {{4, {{66, 5}}}};
+	scripts.moving = 1;
+	r.state.x = 10, r.state.z = 9, r.state.facing = Facing::Down;
+	for (int k = 0; k < 200 && r.state.zone == 0; ++k)
+		frame(down);
+	PT_CHECK(r.state.zone == 1 && r.state.scripted.empty());
+}
+
+// A walker bumps on water. 192's ask makes the player surf at once and hop onto the faced tile, on it 16 frames
+// later; surfing, a step takes 8 frames, run or not, and the hop back to the bank 16; the player walks again the frame
+// after (field-movement.md, Surfing).
+void surfing() {
+	Run r;
+	r.state = {0, 3, 24, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	PT_CHECK(r.hold(down) == 34 && r.state.z == 24 && r.state.ride == sim::Ride::Walk);
+	r.scripts.surfAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.surfAsked);
+	PT_CHECK(r.state.ride == sim::Ride::Surf && r.state.motion == Motion::Hop);
+	// The hop is drawn along its way, as a walk is (tools/harness/surf_draw.py: z grows steadily over the hop).
+	bool along = true;
+	std::int32_t drawnZ = sim::position(r.state)[2];
+	for (int k = 0; k < 16; ++k) {
+		r.step({});
+		const std::int32_t z = sim::position(r.state)[2];
+		along = along && z > drawnZ && z < fx(25 * 16 + 8);
+		drawnZ = z;
+	}
+	PT_CHECK(along && r.state.z == 24 && r.state.motion == Motion::Hop && sim::load(sim::save(r.state)) == r.state);
+	r.step({});
+	PT_CHECK(r.state.z == 25 && r.state.motion == Motion::Stand && r.state.ride == sim::Ride::Surf);
+	PT_CHECK(sim::position(r.state)[2] == fx(25 * 16 + 8));
+	r.step({});  // the pad is read on even frames
+	PT_CHECK(r.hold(down) == 8 && r.state.z == 26);
+	PT_CHECK(r.hold({0, 1, true}) == 8 && r.state.z == 27);
+	PT_CHECK(r.hold(down) == 16 && r.state.z == 28 && r.state.ride == sim::Ride::Surf);
+	r.step({});
+	PT_CHECK(r.state.ride == sim::Ride::Walk);
+}
+
+// The bike (field-movement.md, The bicycle; tools/harness/field_bike.py): 200 gets on and off; the steady gear takes 6
+// frames a tile and stops when let go; a new B press switches gears; the other gear takes 12, 8, 6, then 4 frames a
+// tile and, let go, rolls on a tile in 6 and one in 8 before it stops; a moving bike takes a new direction without a
+// turn, and a bump stops it.
+void bike() {
+	Run r;
+	r.state = {0, 0, 14, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	r.scripts.bikeAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.bikeAsked && r.state.ride == sim::Ride::Bike);
+	PT_CHECK(r.hold(right) == 6 && r.state.x == 1 && r.state.speed == 2);
+	PT_CHECK(r.hold(right) == 6 && r.state.x == 2);
+	PT_CHECK(r.hold({}) == 1 && r.state.speed == 0);
+	r.step({0, 0, true, true});  // B pressed: the gear switches, and B does not run
+	PT_CHECK(r.state.fastGear && r.state.motion == Motion::Stand);
+	std::vector<int> taken;
+	for (int k = 0; k < 5; ++k)
+		taken.push_back(r.hold(right));
+	PT_CHECK((taken == std::vector<int>{12, 8, 6, 4, 4}) && r.state.x == 7 && r.state.speed == sim::kBikeTopSpeed);
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+	PT_CHECK(r.hold(down) == 4 && r.state.x == 7 && r.state.z == 15);  // no turn at speed
+	PT_CHECK(r.hold({}) == 6 && r.hold({}) == 8 && r.state.z == 17 && r.state.speed == 1);
+	PT_CHECK(r.hold({}) == 1 && r.state.speed == 0 && r.state.motion == Motion::Stand);
+	r.step({});  // the pad is read on even frames
+	PT_CHECK(r.hold(left) == 6 && r.state.facing == Facing::Left && r.state.x == 7);  // standing, a turn
+	r.step({0, 0, false, true});
+	PT_CHECK(!r.state.fastGear);
+	r.scripts.bikeAsked = false;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Walk);
+	r.step({});
+	PT_CHECK(r.hold(left) == 16);
+}
+
+// Ledges (field-movement.md, Ledges): down onto a 0x3B tile jumps two tiles in 32 frames, walking or on the bike, and
+// the bike's speeding gear gains a level; up from below, or onto it from the side, is a bump.
+void ledges() {
+	Run r;
+	// The next step reads the pad (the field reads it on even frames).
+	const auto ready = [&] {
+		if (r.state.frames % 2 == 0)
+			r.step({});
+	};
+	r.state = {0, 14, 14, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(down) == 16 && r.state.z == 15);
+	ready();
+	r.step(down);
+	constexpr std::int32_t tile = sim::FieldWorld::kTileUnits;
+	PT_CHECK(r.state.motion == Motion::Jump && sim::position(r.state)[2] == 15 * tile + tile / 2);
+	int taken = 1;
+	for (; taken < 16; ++taken)
+		r.step(down);
+	const auto over = sim::position(r.state)[2];
+	PT_CHECK(over > 16 * tile && over < 17 * tile);  // halfway, over the ledge
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+	while (r.state.motion != Motion::Stand) {
+		r.step(down);
+		++taken;
+	}
+	PT_CHECK(taken == 32 && r.state.z == 17);
+	ready();
+	PT_CHECK(r.hold(up) == 6 && r.state.facing == Facing::Up);
+	ready();
+	PT_CHECK(r.hold(up) == 34 && r.state.z == 17);  // a bump
+	r.state = {0, 13, 16, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(right) == 34 && r.state.x == 13);
+	r.state = {0, 14, 13, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	r.scripts.bikeAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Bike);
+	r.step({0, 0, true, true});  // the speeding gear
+	PT_CHECK(r.state.fastGear);
+	ready();
+	PT_CHECK(r.hold(down) == 12 && r.hold(down) == 8 && r.state.z == 15 && r.state.speed == 2);
+	PT_CHECK(r.hold(down) == 32 && r.state.z == 17 && r.state.speed == sim::kBikeTopSpeed);
+}
+
+// Deep grass (6, 20) on the bike (field-movement.md, The bicycle): a bump of 34 frames that stops it; walking, a step.
+void bikeBlocked() {
+	Run r;
+	const auto ready = [&] {
+		if (r.state.frames % 2 == 0)
+			r.step({});
+	};
+	r.state = {0, 4, 20, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	r.scripts.bikeAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Bike);
+	ready();
+	PT_CHECK(r.hold(right) == 6 && r.state.x == 5);
+	ready();
+	PT_CHECK(r.hold(right) == 34 && r.state.x == 5 && r.state.speed == 0);
+	r.scripts.bikeAsked = false;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Walk);
+	ready();
+	PT_CHECK(r.hold(right) == 16 && r.state.x == 6);
+}
+
+// A narrow bridge (field-movement.md, The bicycle): a walker bumps at its first plank; the bike rides along it, and a
+// direction across it does nothing, not even a turn.
+void narrowBridge() {
+	Run r;
+	const auto ready = [&] {
+		if (r.state.frames % 2 == 0)
+			r.step({});
+	};
+	r.state = {0, 9, 22, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(right) == 16 && r.state.x == 10);
+	ready();
+	PT_CHECK(r.hold(right) == 34 && r.state.x == 10);
+	r.state = {0, 9, 22, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	r.scripts.bikeAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Bike);
+	ready();
+	PT_CHECK(r.hold(right) == 6 && r.hold(right) == 6 && r.state.x == 11);
+	ready();
+	PT_CHECK(r.hold(up) == 1 && r.hold(up) == 1 && r.state.facing == Facing::Right && r.state.z == 22);
+	ready();
+	PT_CHECK(r.hold(right) == 6 && r.state.x == 12);
+	PT_CHECK(r.world.bikeCheck(r.state, r.scripts) == sim::BikeCheck::CantGetOff);  // no getting off on a bridge
+}
+
+// A slope (field-movement.md, Slopes): walking up onto it slides back a tile in 32 frames, facing up; walking down it
+// is carried, 4 frames a tile; the bike's top gear at level 3 climbs it, 4 frames a tile.
+void slopes() {
+	Run r;
+	const auto ready = [&] {
+		if (r.state.frames % 2 == 0)
+			r.step({});
+	};
+	r.state = {0, 16, 7, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(up) == 16 && r.hold(up) == 16 && r.state.z == 5);
+	ready();
+	PT_CHECK(r.hold(up) == 32 && r.state.z == 6 && r.state.facing == Facing::Up);
+	r.state = {0, 16, 2, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(down) == 16 && r.hold(down) == 16 && r.state.z == 4);
+	ready();
+	PT_CHECK(r.hold({}) == 4 && r.state.z == 5);  // carried, the pad let go
+	ready();
+	PT_CHECK(r.hold({}) == 4 && r.state.z == 6 && r.state.motion == Motion::Stand);
+	r.state = {0, 16, 10, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	r.scripts.bikeAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Bike);
+	r.step({0, 0, true, true});  // the speeding gear
+	std::vector<int> taken;
+	ready();
+	for (int k = 0; k < 7; ++k)
+		taken.push_back(r.hold(up));
+	PT_CHECK((taken == std::vector<int>{12, 8, 6, 4, 4, 4, 4}) && r.state.z == 3 && r.state.speed == sim::kBikeTopSpeed);
+}
+
+// The Bicycle's check and use (field-movement.md, The bicycle): someone with the player, then the flag that keeps the
+// player on, then deep grass, a zone without the bike's bit or surfing refuse it; using it gets on with the bike's
+// music, and again gets off.
+void bicycle() {
+	Run r;
+	r.state = {0, 0, 14, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	const auto checked = [&](const FieldState &s) { return r.world.bikeCheck(s, r.scripts).value_or(sim::BikeCheck::Allowed); };
+	PT_CHECK(r.world.bikeCheck(r.state, r.scripts) == sim::BikeCheck::Allowed);
+	PT_CHECK(r.world.useBike(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Bike &&
+			 r.scripts.music == script::kBikeMusic);
+	PT_CHECK(r.world.useBike(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Walk && !r.scripts.music);
+	auto grass = r.state;
+	grass.x = 6, grass.z = 20;
+	PT_CHECK(checked(grass) == sim::BikeCheck::NotHere);
+	auto indoors = r.state;
+	indoors.zone = 1, indoors.x = 2, indoors.z = 2;
+	PT_CHECK(checked(indoors) == sim::BikeCheck::NotHere);
+	auto surfing = r.state;
+	surfing.ride = sim::Ride::Surf;
+	PT_CHECK(checked(surfing) == sim::BikeCheck::NotHere);
+	PT_CHECK(script::setFlag(r.scripts, sim::kKeepBikeFlag, true) && checked(grass) == sim::BikeCheck::CantGetOff);
+	PT_CHECK(script::setFlag(r.scripts, sim::kCompanionFlag, true) && checked(r.state) == sim::BikeCheck::Companion);
+	PT_CHECK(!r.world.useBike(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Walk);
+	PT_CHECK(script::setFlag(r.scripts, sim::kCompanionFlag, false) && script::setFlag(r.scripts, sim::kKeepBikeFlag, false));
+	auto moving = r.state;
+	moving.motion = Motion::Walk;
+	PT_CHECK(!r.world.useBike(moving, r.scripts).has_value());
+}
+
+// The faced tile starts a field move's script with no one on it: a waterfall 10006, a climb wall facing its way 10003,
+// water 10004 only for a walker with badge 3 and a Surf user (field-movement.md, Facing a field move's tile).
+void facingTiles() {
+	Run r;
+	const auto files = fieldMoveFiles();
+	const sim::Party able{0x08, true};
+	const auto started = [&](std::int32_t x, std::int32_t z, Facing facing, sim::Party party) -> std::uint16_t {
+		script::ScriptState scripts;
+		r.state.x = x, r.state.z = z, r.state.facing = facing;
+		auto talked = r.world.talk(r.state, scripts, files, party);
+		PT_CHECK(talked.has_value());
+		const bool ran = talked && *talked;
+		PT_CHECK(ran == (scripts.contexts.size() == 1) && !r.state.talking);
+		return ran ? scripts.number : 0;
+	};
+	r.state = {0, 3, 24, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	PT_CHECK(started(3, 24, Facing::Down, able) == 10004);
+	PT_CHECK(started(3, 24, Facing::Down, {0xF7, true}) == 0);
+	PT_CHECK(started(3, 24, Facing::Down, {0x08, false}) == 0);
+	PT_CHECK(started(3, 24, Facing::Up, able) == 0);  // land
+	r.state.ride = sim::Ride::Surf;
+	PT_CHECK(started(3, 25, Facing::Down, able) == 0);
+	r.state.ride = sim::Ride::Walk;
+	PT_CHECK(started(20, 11, Facing::Up, {}) == 10003);
+	PT_CHECK(started(21, 10, Facing::Left, {}) == 0);  // 0x4B is climbed facing up or down
+	PT_CHECK(started(21, 10, Facing::Right, {}) == 10003);
+	PT_CHECK(started(22, 11, Facing::Up, {}) == 0);
+	PT_CHECK(started(24, 11, Facing::Up, {}) == 10006);
+	r.state.motion = Motion::Walk;
+	PT_CHECK(started(24, 11, Facing::Up, {}) == 0);
+}
+
+// 193's ask puts the player two tiles ahead, past the waterfall, on the ground there (script-commands/100-199.md,
+// Command 193).
+void waterfall() {
+	Run r;
+	r.state = {0, 3, 27, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	r.state.ride = sim::Ride::Surf;
+	r.scripts.waterfallAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.waterfallAsked);
+	PT_CHECK(r.state.x == 3 && r.state.z == 25 && r.state.ride == sim::Ride::Surf && r.state.motion == Motion::Stand);
+}
+
+// 191's climb: tiles at fixed frames, the second whatever it is, then on while a wall is ahead, then the tile past it;
+// the mount ends with the last tile (tools/harness/field_climb.py).
+void climbing() {
+	Run r;
+	const auto climb = [&](std::int32_t x, std::int32_t z) {
+		r.state = {0, x, z, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+		r.scripts.mount = script::Mount{0, 387, 125, script::MountKind::Climb};
+		r.scripts.climbAsked = true;
+		std::vector<std::pair<int, std::int32_t>> tiles;
+		// Drawn, the climb goes up a little each frame, never back and never by more than a quarter tile.
+		std::int32_t drawn = sim::position(r.state)[2];
+		bool steady = true;
+		for (int frame = 0; frame < 100 && r.scripts.mount; ++frame) {
+			const auto before = r.state.z;
+			PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.climbAsked);
+			if (frame == 20)
+				PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+			if (r.state.climb)
+				r.step({0, -1, false});  // held up: the climb leaves the player to it
+			if (r.state.z != before)
+				tiles.emplace_back(frame, r.state.z);
+			const std::int32_t now = sim::position(r.state)[2];
+			steady = steady && now <= drawn && drawn - now <= fx(4);
+			drawn = now;
+		}
+		PT_CHECK(steady && !r.state.climb && r.state.x == x && r.state.motion == Motion::Stand);
+		return tiles;
+	};
+	// One wall tile at (20, 10): the open tile past it is the second, unchecked, and the climb ends one beyond.
+	PT_CHECK((climb(20, 11) == std::vector<std::pair<int, std::int32_t>>{{16, 10}, {26, 9}, {42, 8}}));
+	PT_CHECK((climb(30, 11) == std::vector<std::pair<int, std::int32_t>>{{16, 10}, {26, 9}, {34, 8}, {50, 7}}));
+}
+
+// The zone's weather comes from its header on entering it; 195's and 196's ask clears it.
+void weather() {
+	Run r;
+	r.state = {1, 3, 7, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	PT_CHECK(r.world.enter(r.state).has_value() && r.state.weather == 14);
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+	r.step({});
+	PT_CHECK(r.state.weather == 14);
+	r.scripts.clearWeather = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.clearWeather && r.state.weather == 0);
+	r.state.zone = 0;
+	PT_CHECK(r.world.enter(r.state).has_value() && r.state.weather == 0);
+}

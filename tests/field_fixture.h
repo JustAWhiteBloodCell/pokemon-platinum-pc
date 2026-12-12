@@ -1,0 +1,276 @@
+#pragma once
+
+// The small world field_test builds and its helpers (field_test.cpp and the field_test_*.cpp files).
+
+#include <algorithm>
+#include <array>
+#include <span>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "script/runner.h"
+#include "sim/field.h"
+#include "rom_fixture.h"
+
+using namespace pt;
+using sim::Facing;
+using sim::FieldInput;
+using sim::FieldState;
+using sim::Motion;
+using rom::Result;
+
+namespace {
+
+constexpr std::int32_t fx(std::int32_t units) { return units << 12; }
+
+// One block, open everywhere but the tiles in `walls`; the ground flat at `left` for x < 16 and `right` from 16 on.
+inline std::shared_ptr<const formats::Block> block(std::vector<std::pair<int, int>> walls, std::int32_t left, std::int32_t right) {
+	auto b = std::make_shared<formats::Block>();
+	for (auto [x, z] : walls)
+		b->permissions[static_cast<std::size_t>(z * 32 + x)] = 0x8000;
+	auto &h = b->heights;
+	h.points = {{fx(-256), fx(-256)}, {fx(0), fx(256)}, {fx(0), fx(-256)}, {fx(256), fx(256)}};
+	h.normals = {{0, 4096, 0}};
+	h.constants = {-left, -right};
+	h.plates = {{0, 1, 0, 0}, {2, 3, 0, 1}};
+	h.strips = {{fx(256), 2, 0}};
+	h.access = {0, 1};
+	return b;
+}
+
+// Zone 0 on grid 0, with a wall at (5, 4) and a warp at (10, 10) to zone 1. Zone 1 on grid 1, with a warp back at
+// (3, 7) on an exit mat. Zones 2 and 3 share grid 2, two blocks wide, by its zone plane. Zone 0 has three people:
+// one at (7, 7) facing left on the ground, one at (12, 3) facing a value past right, given a height of 3, and one at
+// (2, 2) placed only while flag 20 is clear, whose look (101) names variable 0x4020.
+class TestSource final : public sim::FieldSource {
+public:
+	// Zones 5 and 6, on grid 2 too, hold only listed people.
+	Result<std::uint16_t> gridOf(std::uint16_t zone) override {
+		if (zone > 6)
+			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		return static_cast<std::uint16_t>(zone < 2 ? zone : 2);
+	}
+	Result<sim::FieldGrid> grid(std::uint16_t number) override {
+		if (number == 0) {
+			// Water (behaviour 0x10) across rows 25-27, with the bank below.
+			auto b = std::make_shared<formats::Block>(*block({{5, 4}}, 0, fx(8)));
+			for (std::size_t t = 25 * 32; t < 28 * 32; ++t)
+				b->permissions[t] = 0x0010;
+			// A climb wall for facing up or down at (20, 10), one for facing sideways at (22, 10), a waterfall at
+			// (24, 10).
+			b->permissions[10 * 32 + 20] = 0x004B;
+			b->permissions[10 * 32 + 22] = 0x004C;
+			b->permissions[10 * 32 + 24] = 0x8013;
+			// Grass too deep for the bike (behaviour 3) at (6, 20).
+			b->permissions[20 * 32 + 6] = 0x0003;
+			// A ledge jumped down (behaviour 0x3B, bit 15 set as in the game's) at (14, 16).
+			b->permissions[16 * 32 + 14] = 0x803B;
+			// A slope, 0xD9 at (16, 4) above 0xDA at (16, 5).
+			b->permissions[4 * 32 + 16] = 0x00D9;
+			b->permissions[5 * 32 + 16] = 0x00DA;
+			// A narrow bridge along x at (11, 22)-(13, 22), its end (0x70) at (10, 22).
+			b->permissions[22 * 32 + 10] = 0x0070;
+			for (std::size_t x = 11; x <= 13; ++x)
+				b->permissions[22 * 32 + x] = 0x007A;
+			// A wall of three for facing up at (30, 8)-(30, 10).
+			for (std::size_t z = 8; z <= 10; ++z)
+				b->permissions[z * 32 + 30] = 0x004B;
+			return sim::FieldGrid{1, 1, {}, {b}};
+		}
+		if (number == 1) {
+			// The warp back stands on an exit mat with a wall below, as in the game's rooms.
+			auto b = std::make_shared<formats::Block>(*block({{3, 8}}, fx(2), fx(2)));
+			b->permissions[7 * 32 + 3] = 0x0065;
+			return sim::FieldGrid{1, 1, {}, {b}};
+		}
+		const auto open = block({}, 0, 0);
+		// The right block holds a door, model 7, on its tile (4, 5): tile (36, 5) of the grid.
+		auto door = std::make_shared<formats::Block>(*open);
+		door->placements.push_back({7, {(4 * 16 + 8 - 256) << 12, 0, (5 * 16 + 8 - 256) << 12}, 0});
+		return sim::FieldGrid{2, 1, {2, 3}, {open, door}};
+	}
+	Result<std::vector<formats::Warp>> warps(std::uint16_t zone) override {
+		if (zone == 0)
+			return std::vector<formats::Warp>{{10, 10, 1, 0}};
+		if (zone == 1)
+			return std::vector<formats::Warp>{{3, 7, 0, 0}};
+		if (zone == 3)
+			return std::vector<formats::Warp>{{40, 1, 0, 0}};
+		return std::vector<formats::Warp>{};
+	}
+	Result<std::vector<formats::Person>> people(std::uint16_t zone) override {
+		if (zone > 6)
+			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		if (zone != 0)
+			return std::vector<formats::Person>{};
+		formats::Person a, b;
+		a.id = 4, a.look = 5, a.movement = 9, a.facing = 2, a.x = 7, a.z = 7, a.height = 9, a.script = 1;
+		a.kind = 3;
+		b.id = 1, b.look = 6, b.movement = 12, b.facing = 4, b.x = 12, b.z = 3, b.height = 3;
+		formats::Person c;
+		c.id = 9, c.look = 101, c.flag = 20, c.x = 2, c.z = 2;
+		return std::vector<formats::Person>{a, b, c};
+	}
+	// Zone 0's trigger: script 6 at (3, 5) to (4, 5) while variable 0x4010 is 2; no other zone has one.
+	Result<std::vector<formats::Trigger>> triggers(std::uint16_t zone) override {
+		if (zone > 6)
+			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		if (zone != 0)
+			return std::vector<formats::Trigger>{};
+		return std::vector<formats::Trigger>{{6, 3, 5, 2, 1, 2, 0x4010}};
+	}
+	Result<formats::ScriptRef> zoneScripts(std::uint16_t zone) override {
+		if (zone > 3)
+			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		return formats::ScriptRef{0, 3, 0};
+	}
+	Result<std::uint8_t> weather(std::uint16_t zone) override {
+		if (zone > 3)
+			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		return static_cast<std::uint8_t>(zone == 1 ? 14 : 0);
+	}
+	// Zone 0 lets Fly and Teleport go, zone 1 is a cave Dig leaves, zone 2 is of map type 1.
+	Result<std::uint16_t> zoneFlags(std::uint16_t zone) override {
+		constexpr std::array<std::uint16_t, 4> flags{0x9000, 0x4003, 0x8001, 0};  // zone 0 allows the bike (bit 12)
+		if (zone > 3)
+			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		return flags[zone];
+	}
+	// Zone 0's town at (4, 4) opens on entry; zone 1's does not.
+	Result<std::vector<sim::Town>> towns() override {
+		return std::vector<sim::Town>{{0, 4, 4, true, 0}, {1, 3, 8, false, 5}};
+	}
+	// Zone 2 is the gym here: with no turn the tile (11, 19) is blocked, with one the tile (12, 19).
+	Result<sim::GymGrid> gymGrid() override {
+		sim::GymGrid g{2, std::vector<std::uint8_t>(sim::kGymGrids * sim::kGymGridCells)};
+		g.cells[12 * 13 + 6] = 1;
+		g.cells[sim::kGymGridCells + 12 * 13 + 7] = 1;
+		return g;
+	}
+	// Room 0's rectangle 1, (12, 18) and (13, 18), blocks at rotation 1 only; rectangle 0 at rotations 0 and 1.
+	Result<sim::WalkwayRooms> walkways() override {
+		sim::WalkwayRooms rooms;
+		rooms[0].rects = {{30, 30, 1, 1}, {12, 18, 2, 1}};
+		rooms[0].blocking = {{{0}, {0, 1}, {}, {}}};
+		return rooms;
+	}
+	// Zone 5's listed people, then zone 6's, the next zone, which zone 5 puts up too; no other zone has a list.
+	Result<std::vector<sim::ListedRecord>> listedPeople(std::uint16_t zone) override {
+		using sim::ListedWhen;
+		const auto record = [](ListedWhen when, std::uint16_t value, std::uint16_t id, std::uint16_t x) {
+			formats::Person e;
+			e.id = id, e.look = 84, e.kind = 7, e.x = x, e.z = 4, e.script = 7;
+			return sim::ListedRecord{when, value, e};
+		};
+		if (zone == 5)
+			return std::vector<sim::ListedRecord>{
+				record(ListedWhen::Always, 0, 128, 4), record(ListedWhen::ProgressIs, 2, 129, 5),
+				record(ListedWhen::ProgressIs, 3, 129, 6), record(ListedWhen::Added, 0, 130, 7),
+				record(ListedWhen::BitSet, 1, 131, 8), record(ListedWhen::BitSet, 3, 132, 9)};
+		if (zone == 6)
+			return std::vector<sim::ListedRecord>{record(ListedWhen::Always, 0, 133, 40)};
+		return std::vector<sim::ListedRecord>{};
+	}
+	// Zone 0: Entry 5 and Start 0x10006 (its low half is the number), then rows; zone 1 none; zone 2 unreadable.
+	Result<formats::LevelScripts> levelScripts(std::uint16_t zone) override {
+		if (zone == 2)
+			return std::unexpected(rom::Error{"no level scripts"});
+		formats::LevelScripts l;
+		if (zone == 0) {
+			l.entries = {{2, 5}, {1, 0}, {4, 0x10006}, {2, 9}};
+			l.rows = {{0x4001, 3, 7}, {0x4002, 0x4003, 8}, {0x4001, 0, 9}};
+		}
+		return l;
+	}
+};
+
+// Script file 0: one entry, as a person's talk runs in the game: hold everyone, turn to the player, a message, wait
+// for A, close the box, let go, end (game-scripts.md).
+const std::vector<std::uint8_t> talkScript = {0x02, 0x00, 0x00, 0x00, 0x13, 0xFD, 96, 0, 104, 0, 44, 0, 0, 49, 0, 52, 0, 97, 0, 2, 0};
+
+inline script::Files talkFiles() {
+	return [](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		if (n != 0)
+			return std::unexpected(rom::Error{"no such file"});
+		return rom::Bytes(talkScript);
+	};
+}
+
+// File 409 of the field moves' scripts: sixteen entries that each only end.
+const std::vector<std::uint8_t> fieldMoveScripts = [] {
+	constexpr std::size_t entries = 16, code = entries * 4 + 2;
+	std::vector<std::uint8_t> file;
+	for (std::size_t i = 0; i < entries; ++i) {
+		const auto offset = static_cast<std::uint32_t>(code - (i * 4 + 4));
+		for (unsigned k = 0; k < 4; ++k)
+			file.push_back(static_cast<std::uint8_t>(offset >> 8 * k));
+	}
+	file.insert(file.end(), {0x13, 0xFD, 2, 0});
+	return file;
+}();
+
+inline script::Files fieldMoveFiles() {
+	return [](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		if (n != 409)
+			return std::unexpected(rom::Error{"no such file"});
+		return rom::Bytes(fieldMoveScripts);
+	};
+}
+
+inline std::string rulesFolder() { return std::string(PT_SOURCE_DIR) + "/scripts/field"; }
+
+struct Run {
+	sim::FieldWorld world{std::make_unique<TestSource>()};
+	std::optional<sim::Field> field;
+	FieldState state;
+	script::ScriptState scripts = shod();
+
+	static script::ScriptState shod() {
+		script::ScriptState s;
+		s.runningShoes = true;
+		return s;
+	}
+	Run() {
+		auto f = sim::Field::load(rulesFolder(), world);
+		if (!f)
+			std::fprintf(stderr, "field_test: %s\n", f.error().message.c_str());
+		PT_CHECK(f.has_value());
+		if (f)
+			field.emplace(std::move(*f));
+	}
+	void step(FieldInput input) {
+		if (!field)
+			return;
+		auto next = field->step(state, input, scripts);
+		if (!next)
+			std::fprintf(stderr, "field_test: %s\n", next.error().message.c_str());
+		PT_CHECK(next.has_value());
+		if (next)
+			state = *next;
+	}
+	// Holds `input` until the motion it starts is over; returns the frames it took.
+	int hold(FieldInput input) {
+		step(input);
+		int frames = 1;
+		while (state.motion != Motion::Stand && frames < 1000) {
+			step(input);
+			++frames;
+		}
+		return frames;
+	}
+};
+
+constexpr FieldInput right{1, 0, false}, left{-1, 0, false}, down{0, 1, false}, up{0, -1, false};
+
+// The keys of the reload and ROM walks: right, down, a run right, up and left, 37 frames each, 400 frames.
+inline std::vector<FieldInput> walkKeys() {
+	std::vector<FieldInput> in;
+	for (int k = 0; k < 400; ++k) {
+		const int phase = (k / 37) % 5;
+		in.push_back(phase == 0 ? right : phase == 1 ? down : phase == 2 ? FieldInput{1, 0, true} : phase == 3 ? up : left);
+	}
+	return in;
+}
+
+}  // namespace

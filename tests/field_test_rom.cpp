@@ -1,0 +1,188 @@
+// With PT_ROM set, the ROM's warps against their grids and a walk on a real zone (field_test.cpp runs them).
+
+#include "field_test_parts.h"
+
+void playersRom() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		std::printf("field_test: PT_ROM not set, the player's ROM is not checked\n");
+		return;
+	}
+	auto image = rom::Image::load(path);
+	PT_CHECK(image.has_value());
+	if (!image)
+		return;
+	auto source = sim::romFieldSource(*image);
+	PT_CHECK(source.has_value());
+	if (!source)
+		return;
+	// The walkways as tools/harness/field_walkways.py walks room 0: from its first prop's tile (3, 8), rotation 0 blocks
+	// right and up, 1 left and up, 2 left and down, 3 right and down; the rooms have 3, 6 and 13 props.
+	auto walkways = (*source)->walkways();
+	PT_CHECK(walkways && (*walkways)[0].props.size() == 3 && (*walkways)[2].props.size() == 13);
+	if (walkways) {
+		PT_CHECK((*walkways)[0].props[1] == (sim::WalkwayProp{460, 8, 0, 8, 6}));
+		sim::FieldWorld world(std::move(*source));
+		constexpr std::array<std::array<bool, 4>, script::kRotations> shut{
+			{{false, true, true, false}, {true, false, true, false}, {true, false, false, true}, {false, true, false, true}}};
+		// Left, right, up and down of (3, 8).
+		constexpr std::array<std::array<std::int32_t, 2>, 4> beside{{{2, 8}, {4, 8}, {3, 7}, {3, 9}}};
+		for (std::size_t r = 0; r < script::kRotations; ++r) {
+			for (std::size_t d = 0; d < beside.size(); ++d) {
+				PT_CHECK(world.walkwayBlocks(beside[d][0], beside[d][1], static_cast<std::int64_t>(r)) == shut[r][d]);
+			}
+		}
+		source = sim::romFieldSource(*image);
+		if (!source)
+			return;
+	}
+	// The towns as tools/harness/field_fly.py flies to them: rows 1 and 6 open on entry, rows 15, 19 and 20 do not.
+	auto towns = (*source)->towns();
+	PT_CHECK(towns && towns->size() == sim::kTownCount);
+	if (towns && towns->size() == sim::kTownCount) {
+		PT_CHECK(((*towns)[0] == sim::Town{411, 116, 886, true, 0}) && ((*towns)[5] == sim::Town{3, 180, 777, true, 7}));
+		PT_CHECK(!(*towns)[14].opensOnEntry && !(*towns)[18].opensOnEntry && !(*towns)[19].opensOnEntry);
+	}
+	sim::FieldWorld world(std::move(*source));
+	std::size_t warps = 0, outside = 0, open = 0;
+	for (std::uint16_t zone = 0; zone < 593; ++zone) {
+		for (std::int64_t w = 0;; ++w) {
+			if (!world.warpAt(zone, 0, 0))
+				break;
+			auto warp = world.warp(zone, w);
+			if (!warp)
+				break;
+			++warps;
+			auto p = world.permission(zone, warp->x, warp->z);
+			PT_CHECK(p.has_value());
+			outside += p && *p == sim::FieldWorld::none;
+			open += p && *p != sim::FieldWorld::none && (*p & 0x8000) == 0;
+		}
+	}
+	std::printf("field_test: player's ROM: %zu warps, %zu off their zone's grid, %zu on an open tile\n", warps, outside,
+				open);
+	PT_CHECK(warps > 1000);
+	// Every zone's people can be placed from a new game's script state: their flags and look variables are in range.
+	std::size_t placed = 0, failedZones = 0, groundless = 0;
+	for (std::uint16_t zone = 0; zone < 593; ++zone) {
+		auto p = world.people(zone, script::ScriptState{});
+		failedZones += !p;
+		placed += p ? p->size() : 0;
+		groundless += p ? static_cast<std::size_t>(std::ranges::count(*p, false, &sim::Person::grounded)) : 0;
+		if (!p)
+			std::fprintf(stderr, "field_test: %s\n", p.error().message.c_str());
+	}
+	std::printf("field_test: player's ROM: %zu people placed in a new game, %zu with no ground\n", placed, groundless);
+	PT_CHECK(failedZones == 0 && placed > 1000);
+	// Zone 579 with 0x4055 at 0 puts up its listed 128-130 at their tiles, facing up, and zone 580's 135-143, but not
+	// 131-133, which only 785 adds (tools/harness/field_listed_people.py).
+	auto distortion = world.people(579, script::ScriptState{});
+	PT_CHECK(distortion.has_value());
+	if (distortion) {
+		std::vector<std::uint16_t> ids;
+		for (const sim::Person &q : *distortion)
+			ids.push_back(q.id);
+		PT_CHECK((ids == std::vector<std::uint16_t>{128, 129, 130, 135, 136, 137, 138, 139, 140, 141, 142, 143}));
+		const sim::Person &first = distortion->front();
+		PT_CHECK(first.x == 75 && first.z == 68 && first.facing == Facing::Up);
+	}
+	// Talking to the rival's mother (zone 412, at (4, 6)) from below starts script file 1053, entry 0, as the
+	// harness shows (game-scripts.md).
+	FieldState house{412, 4, 7, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	PT_CHECK(world.enter(house).has_value());
+	script::ScriptState scripts;
+	auto scriptArchive = sim::scriptFiles(*image);
+	PT_CHECK(scriptArchive.has_value());
+	if (scriptArchive) {
+		auto talked = world.talk(house, scripts, *scriptArchive);
+		PT_CHECK(talked && *talked && house.talking.has_value());
+		PT_CHECK(scripts.contexts.size() == 1 && scripts.contexts[0].file == 1053 && scripts.contexts[0].entry == 0);
+	}
+	// Walk about from the first warp of zone 3's grid; every step must run.
+	auto f = sim::Field::load(rulesFolder(), world);
+	PT_CHECK(f.has_value());
+	auto first = world.warp(3, 0);
+	if (!f || !first)
+		return;
+	FieldState s{3, first->x, first->z, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	std::size_t failed = 0;
+	for (const FieldInput &in : walkKeys()) {
+		auto next = f->step(s, in);
+		failed += !next;
+		if (next)
+			s = *next;
+	}
+	PT_CHECK(failed == 0);
+	// Up the Eterna Gym from (11, 21), as tools/harness/script_gym.py's runs walk it: with no turn the player stops at
+	// z 19, with one at z 12.
+	for (const auto &[turns, stop] : {std::pair{0, 19}, {1, 12}}) {
+		script::ScriptState gym;
+		PT_CHECK(script::setVariable(gym, script::kGymTurnVariable, static_cast<std::uint16_t>(turns)).has_value());
+		FieldState g{sim::kGymZone, 11, 21, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+		PT_CHECK(world.enter(g, gym).has_value());
+		constexpr int kWalkFrames = 400;
+		for (int frame = 0; frame < kWalkFrames; ++frame) {
+			auto next = f->step(g, up, gym);
+			PT_CHECK(next.has_value());
+			if (!next)
+				break;
+			g = *next;
+		}
+		PT_CHECK(g.x == 11 && g.z == stop);
+	}
+	// The Pastoria Gym at level 1, as tools/harness/field_water.py's runs walk it: up from the door the player comes
+	// down to the water's 32.0 at z 37 and keeps it across the 0x57 tiles to z 26; from 32.0 at (13, 36) a 0x57 tile
+	// is entered, from 0 or 64.0 not; from 0 at (13, 22) a 0x56 tile is entered, from 32.0 not.
+	{
+		constexpr std::uint16_t kPastoriaGym = 122;
+		constexpr std::int32_t kLevel = 0x20000;
+		script::ScriptState pastoria;
+		pastoria.waterLevel = 1;
+		const auto walked = [&](std::int32_t x, std::int32_t z, std::optional<std::int32_t> y, int tiles) {
+			FieldState p{kPastoriaGym, x, z, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+			std::vector<FieldState> trail;
+			if (!world.enter(p, pastoria)) {
+				return trail;
+			}
+			if (y) {
+				p.y = *y;
+			}
+			trail.push_back(p);
+			constexpr int kStepFrames = 40;
+			for (int frame = 0; frame < tiles * kStepFrames; ++frame) {
+				auto next = f->step(p, up, pastoria);
+				if (!next) {
+					return std::vector<FieldState>{};
+				}
+				const bool moved = next->z != p.z;
+				p = *next;
+				if (moved) {
+					trail.push_back(p);
+					if (trail.size() > static_cast<std::size_t>(tiles)) {
+						break;
+					}
+				}
+			}
+			if (trail.size() == 1) {
+				trail.push_back(p);
+			}
+			return trail;
+		};
+		const auto door = walked(13, 42, std::nullopt, 16);
+		PT_CHECK(door.size() == 17 && door[1].y == 2 * kLevel && door.back().z == 26);
+		PT_CHECK(std::ranges::all_of(door.begin() + 5, door.end(), [&](const FieldState &t) { return t.y == kLevel; }));
+		const auto ended = [&](std::int32_t x, std::int32_t z, std::optional<std::int32_t> y) {
+			const auto t = walked(x, z, y, 1);
+			return t.empty() ? std::pair{-1, -1} : std::pair{t.back().z, t.back().y};
+		};
+		PT_CHECK((ended(13, 36, kLevel) == std::pair{35, kLevel}) && (ended(13, 36, 0) == std::pair{36, 0}));
+		PT_CHECK((ended(13, 36, 2 * kLevel) == std::pair{36, 2 * kLevel}));
+		PT_CHECK((ended(13, 22, 0) == std::pair{21, 0}) && (ended(13, 22, kLevel) == std::pair{22, kLevel}));
+		// 368's switches, as tools/harness/script_water_switch.py stands on them: 0xF1 on (9, 14), 0xEF on (3, 6).
+		const auto switchOn = [&](std::int32_t x, std::int32_t z) {
+			auto found = world.propOn(kPastoriaGym, x, z, script::kWaterSwitches);
+			return found ? *found : std::optional<std::uint16_t>{0xFFFF};
+		};
+		PT_CHECK(switchOn(9, 14) == 0xF1 && switchOn(3, 6) == 0xEF && !switchOn(9, 15));
+	}
+}

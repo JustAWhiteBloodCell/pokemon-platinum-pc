@@ -1,0 +1,47 @@
+#pragma once
+
+// The tests of field_test, each run by its main (field_test.cpp).
+#include "field_fixture.h"
+
+void blocked();
+void gymGrid();
+void walkways();
+void listedPeople();
+void listedTable();
+void levelScripts();
+void walkwayTables();
+void height();
+void warps();
+void everyOtherFrame();
+void follower();
+void zonesByCell();
+void sameAcrossSaveAndReload();
+void ruleErrors();
+void doors();
+void playersRom();
+void scriptedMovement();
+void surfing();
+void bike();
+void ledges();
+void bikeBlocked();
+void narrowBridge();
+void slopes();
+void bicycle();
+void facingTiles();
+void waterfall();
+void climbing();
+void weather();
+void strength();
+void partyUses();
+void talkEvents();
+void liftRides();
+void triggers();
+void saveAndLoad();
+void people();
+void talking();
+void settlesTheTalker();
+void turnsThenWalks();
+void animation();
+void runsATile();
+void walksWithoutShoes();
+void matchesTheGame();
