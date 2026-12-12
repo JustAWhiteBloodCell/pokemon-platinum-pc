@@ -290,12 +290,25 @@ the time of the mark does not show.
 The Hall of Fame is extra save block 0, kept outside the two halves: two copies of 0x2AB0 bytes, at 0x20000 and
 0x60000 of the chip, each followed by a 16-byte footer. The explainer gave the layout (`likely` where not marked);
 `tools/harness/script_fame_chunk.py` writes made copies over the game's buffer as it loads them and reads command
-655's answer. `src/formats/save.cpp` reads the count (`readFameEntries`); save_test covers it.
+655's answer; `tools/harness/script_fame_write.py` runs command 176 with such copies and reads the block as the game
+writes it. `src/formats/save.cpp` reads the count (`readFameEntries`) and adds an entry (`addFameEntry`); save_test
+covers both.
+
+The game clear (command 176) loads the newer valid copy, or clears the block on a first clear (flag 0x964 clear
+before 176) or where no copy holds. Unless the count is 9,999 or more, it fills the entry at the ring position with
+the party's members that are not eggs, packed from record 0 with the rest zero, and the date, then moves the
+position on, back to 0 after 29, and adds 1 to the count. It then writes both copies with the loaded copy's counter
+and 1. `confirmed` by script_fame_write.py, with 387, an egg and 390 in the party: a first clear over a copy of count
+7 gave entry 0 with 387 and 390, position 1 and count 1; with flag 0x964 set, count 7 at position 3 gave entry 3,
+position 4 and count 8, with the footer's counter 5 over the loaded 4 and a CRC that holds; position 29 wrapped to 0
+with count 41; count 9,999 added nothing. The counter where no copy loads (the engine writes 1) is a `guess`.
 
 | Offset | Size | Field | Confidence |
 |---|---|---|---|
-| 0x0000 + n × 0x16C | 0x16C | Entry n of 30, in a ring | `likely` (explainer) |
-| 0x2AA8 | 4 | The ring's position, below 30; the game stops on a larger one | `likely` (explainer) |
+| 0x0000 + n × 0x16C | 0x16C | Entry n of 30, in a ring: six records of 0x3C, then the date | `confirmed` for the records' species and level (script_fame_write.py) |
+| entry + r × 0x3C | 0x3C | Record r: u16 species, u8 level, u8 form, u32 personality, u32 trainer id, 11 u16 of nickname at +0xC, 8 u16 of the trainer's name at +0x22, 4 u16 moves at +0x32 | `confirmed` species (+0) and level (+2); the others `likely` (explainer); form, which the engine takes from B +0x18 >> 3, `guess` |
+| entry + 0x168 | 4 | The date: u16 year, u8 month, u8 day | `likely` (explainer) |
+| 0x2AA8 | 4 | The ring's position, below 30, where the next entry goes; the game stops on a larger one | `confirmed` where it goes and wraps (script_fame_write.py); the stop `likely` |
 | 0x2AAC | 4 | The count of entries ever made, which 655 gives | `confirmed` (script_fame_chunk.py: 7 and 9 given) |
 | 0x2AB0 | 4 | The magic 0x20060623 | `likely` (copies with it are read; others not run) |
 | 0x2AB4 | 4 | A counter: of two valid copies the higher wins, 0 after 0xFFFFFFFF, and a tie keeps the first | `confirmed` (script_fame_chunk.py: 2 over 1, 0 over 0xFFFFFFFF, tie) |

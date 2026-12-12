@@ -3,6 +3,7 @@
 #include <array>
 #include <optional>
 #include <cstdint>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -40,7 +41,7 @@ struct SaveFooter {
 // The Hall of Fame (extra save block 0, saves.md, The Hall of Fame): two copies of fameBytes and a 16-byte footer;
 // fameEntryCount entries in a ring, the ring's position and the count of entries ever made.
 inline constexpr std::array<std::size_t, 2> fameAt{0x20000, 0x60000};
-inline constexpr std::size_t fameBytes = 0x2AB0, fameFooterSize = 0x10, fameEntryCount = 30;
+inline constexpr std::size_t fameBytes = 0x2AB0, fameFooterSize = 0x10, fameEntryCount = 30, fameEntryBytes = 0x16C;
 
 // The Hall of Fame's count of entries ever made, from the newer copy whose footer and CRC hold, or 0 when neither
 // does, as the game gives (script-commands/600-699.md, Command 655). Refuses a chip too short to hold both copies and
@@ -160,6 +161,28 @@ std::array<std::uint8_t, boxEntrySize> writeBoxMember(const PartyMember &m);
 
 // One 236-byte party entry. Refuses an entry whose decrypted sections do not sum to its checksum.
 Result<PartyMember> readPartyMember(Bytes entry);
+
+// A Hall of Fame record of one party member (saves.md, The Hall of Fame): what the game copies from the party.
+struct FameMember {
+	std::uint16_t species = 0;
+	std::uint8_t level = 0, form = 0;
+	std::uint32_t personality = 0, trainerId = 0;
+	std::array<std::uint16_t, 11> nickname{};
+	std::array<std::uint16_t, 8> trainerName{};
+	std::array<std::uint16_t, 4> moves{};
+};
+struct FameDate {
+	std::uint16_t year = 0;
+	std::uint8_t month = 0, day = 0;
+};
+FameMember fameMember(const PartyMember &m);
+
+// The game clear's entry (script-commands/100-199.md, Command 176): the loaded copy's block, or a cleared one on a
+// first clear or where no copy holds, gains `party`'s members that are not eggs (6 at most) and `date` at its ring
+// position, which moves on, wrapping at 30, while the count grows; a count of 9,999 adds nothing. Both copies are
+// then written with the loaded copy's counter and 1. Refuses a short chip and a ring position past the ring.
+Result<void> addFameEntry(std::span<std::uint8_t> chip, std::span<const PartyMember> party, FameDate date,
+                          bool firstClear);
 // The entry's 236 bytes, encrypted, with the checksum made again from the sections.
 std::array<std::uint8_t, partyEntrySize> writePartyMember(const PartyMember &m);
 

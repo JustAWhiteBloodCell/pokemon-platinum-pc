@@ -567,9 +567,82 @@ void fameEntries() {
 	PT_CHECK(!formats::readFameEntries(chip));
 }
 
+// A party member for the Hall of Fame: personality 0 keeps sections A-D in order (saves.md, Party entry).
+formats::PartyMember fameMon(std::uint16_t species, std::uint8_t level, bool egg = false) {
+	formats::PartyMember m;
+	m.section(0)[0] = static_cast<std::uint8_t>(species);
+	m.section(0)[1] = static_cast<std::uint8_t>(species >> 8);
+	m.section(0)[4] = 0x34;  // trainer id 0x1234
+	m.section(0)[5] = 0x12;
+	m.section(1)[0] = 33;  // move 0
+	m.section(1)[0x13] = egg ? 0x40 : 0;
+	m.section(2)[0] = 0x2B;  // nickname, first code
+	m.section(3)[0] = 0x2C;  // trainer's name, first code
+	m.battle[4] = level;
+	return m;
+}
+
+// The game clear's entry (formats::addFameEntry; tools/harness/script_fame_write.py).
+void fameEntryAdded() {
+	using formats::fameAt, formats::fameBytes, formats::fameEntryBytes;
+	const auto at32 = [](const Blob &c, std::size_t at) { return rom::le32(rom::Bytes(c), at); };
+	const auto at16 = [](const Blob &c, std::size_t at) { return rom::le16(rom::Bytes(c), at); };
+	const std::vector<formats::PartyMember> party{fameMon(387, 5), fameMon(390, 11, true), fameMon(390, 7)};
+	const formats::FameDate date{26, 12, 11};
+	// No copy: a cleared block; entry 0 holds 387 and 390, the egg left out, then the date; both copies hold.
+	Blob chip(formats::saveChipSize, 0);
+	PT_CHECK(formats::addFameEntry(chip, party, date, false).has_value());
+	for (const std::size_t copy : fameAt) {
+		PT_CHECK(at16(chip, copy) == 387 && chip[copy + 2] == 5 && at32(chip, copy + 8) == 0x1234);
+		PT_CHECK(at16(chip, copy + 0xC) == 0x2B && at16(chip, copy + 0x22) == 0x2C && at16(chip, copy + 0x32) == 33);
+		PT_CHECK(at16(chip, copy + 0x3C) == 390 && chip[copy + 0x3E] == 7 && at16(chip, copy + 0x78) == 0);
+		PT_CHECK(at16(chip, copy + 0x168) == 26 && chip[copy + 0x16A] == 12 && chip[copy + 0x16B] == 11);
+		PT_CHECK(at32(chip, copy + 0x2AA8) == 1 && at32(chip, copy + 0x2AAC) == 1);
+		PT_CHECK(at32(chip, copy + fameBytes + 4) == 1);
+	}
+	PT_CHECK(formats::readFameEntries(chip) == 1u);
+	// A second clear goes into entry 1, the counter one more.
+	PT_CHECK(formats::addFameEntry(chip, party, date, false).has_value());
+	PT_CHECK(at16(chip, fameAt[1] + fameEntryBytes) == 387 && at32(chip, fameAt[1] + fameBytes + 4) == 2);
+	PT_CHECK(formats::readFameEntries(chip) == 2u);
+	// A full ring: position 29 is written and wraps to 0, the oldest entry next.
+	Blob full(formats::saveChipSize, 0);
+	putFame(full, fameAt[0], 40, 4, 29);
+	PT_CHECK(formats::addFameEntry(full, party, date, false).has_value());
+	PT_CHECK(at16(full, fameAt[0] + fameEntryBytes * 29) == 387 && at32(full, fameAt[0] + 0x2AA8) == 0);
+	PT_CHECK(at32(full, fameAt[1] + 0x2AAC) == 41 && at32(full, fameAt[1] + fameBytes + 4) == 5);
+	// A corrupt copy B: copy A loads, and both are written from it.
+	Blob torn(formats::saveChipSize, 0);
+	putFame(torn, fameAt[0], 7, 3);
+	putFame(torn, fameAt[1], 9, 8);
+	torn[fameAt[1] + 5] ^= 1;
+	PT_CHECK(formats::addFameEntry(torn, party, date, false).has_value());
+	PT_CHECK(at32(torn, fameAt[1] + 0x2AAC) == 8 && at32(torn, fameAt[1] + fameBytes + 4) == 4);
+	PT_CHECK(formats::readFameEntries(torn) == 8u);
+	// A first clear clears the loaded block, but keeps its counter.
+	Blob first(formats::saveChipSize, 0);
+	putFame(first, fameAt[0], 7, 3);
+	PT_CHECK(formats::addFameEntry(first, party, date, true).has_value());
+	PT_CHECK(at32(first, fameAt[0] + 0x2AA8) == 1 && formats::readFameEntries(first) == 1u);
+	PT_CHECK(at32(first, fameAt[0] + fameBytes + 4) == 4 && at16(first, fameAt[0] + fameEntryBytes * 3) == 0);
+	// At the count's cap nothing is added; the copies are still written.
+	Blob capped(formats::saveChipSize, 0);
+	putFame(capped, fameAt[0], 9999, 3);
+	PT_CHECK(formats::addFameEntry(capped, party, date, false).has_value());
+	PT_CHECK(formats::readFameEntries(capped) == 9999u && at16(capped, fameAt[1] + fameEntryBytes * 3) == 0);
+	PT_CHECK(at32(capped, fameAt[1] + fameBytes + 4) == 4);
+	// A ring past 29 and a short chip are refused.
+	Blob broken(formats::saveChipSize, 0);
+	putFame(broken, fameAt[0], 7, 3, formats::fameEntryCount);
+	PT_CHECK(!formats::addFameEntry(broken, party, date, false));
+	Blob shortChip(fameAt[1], 0);
+	PT_CHECK(!formats::addFameEntry(shortChip, party, date, false));
+}
+
 int main() {
 	crc();
 	fameEntries();
+	fameEntryAdded();
 	sectionOrders();
 	readsBack();
 	picksTheNewerHalf();
