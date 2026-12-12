@@ -534,8 +534,42 @@ void blockZero() {
 	PT_CHECK(!formats::readBlockZero(b));
 }
 
+// A Hall of Fame copy of `count` entries ever made at `at`, its footer's counter `counter` (saves.md, The Hall of Fame).
+void putFame(Blob &chip, std::size_t at, std::uint32_t count, std::uint32_t counter, std::uint32_t ring = 3) {
+	test::put32(chip, at + 0x2AA8, ring);
+	test::put32(chip, at + 0x2AAC, count);
+	const std::size_t footer = at + formats::fameBytes;
+	test::put32(chip, footer, formats::saveFooterMagic);
+	test::put32(chip, footer + 4, counter);
+	test::put32(chip, footer + 8, formats::fameBytes);
+	test::put16(chip, footer + 12, 0);
+	test::put16(chip, footer + 14, formats::saveCrc16(rom::Bytes(chip).subspan(at, formats::fameBytes + 14)));
+}
+
+// The newer valid copy's count, 0 with none valid; a short chip and a ring past 30 are refused.
+void fameEntries() {
+	Blob chip(formats::saveChipSize, 0);
+	PT_CHECK(formats::readFameEntries(chip) == 0u);
+	putFame(chip, formats::fameAt[0], 7, 1);
+	PT_CHECK(formats::readFameEntries(chip) == 7u);
+	putFame(chip, formats::fameAt[1], 9, 2);
+	PT_CHECK(formats::readFameEntries(chip) == 9u);
+	putFame(chip, formats::fameAt[0], 7, 0);  // 0 comes after 0xFFFFFFFF
+	putFame(chip, formats::fameAt[1], 9, 0xFFFFFFFF);
+	PT_CHECK(formats::readFameEntries(chip) == 7u);
+	putFame(chip, formats::fameAt[1], 9, 0);  // a tie keeps copy A
+	PT_CHECK(formats::readFameEntries(chip) == 7u);
+	chip[formats::fameAt[0] + 5] ^= 1;  // A's CRC no longer holds
+	PT_CHECK(formats::readFameEntries(chip) == 9u);
+	putFame(chip, formats::fameAt[1], 9, 0, formats::fameEntryCount);
+	PT_CHECK(!formats::readFameEntries(chip));
+	chip.resize(formats::fameAt[1] + formats::fameBytes + formats::fameFooterSize - 1);
+	PT_CHECK(!formats::readFameEntries(chip));
+}
+
 int main() {
 	crc();
+	fameEntries();
 	sectionOrders();
 	readsBack();
 	picksTheNewerHalf();

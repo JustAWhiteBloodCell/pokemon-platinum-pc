@@ -37,6 +37,16 @@ struct SaveFooter {
 	std::uint16_t crc = 0;
 };
 
+// The Hall of Fame (extra save block 0, saves.md, The Hall of Fame): two copies of fameBytes and a 16-byte footer;
+// fameEntryCount entries in a ring, the ring's position and the count of entries ever made.
+inline constexpr std::array<std::size_t, 2> fameAt{0x20000, 0x60000};
+inline constexpr std::size_t fameBytes = 0x2AB0, fameFooterSize = 0x10, fameEntryCount = 30;
+
+// The Hall of Fame's count of entries ever made, from the newer copy whose footer and CRC hold, or 0 when neither
+// does, as the game gives (script-commands/600-699.md, Command 655). Refuses a chip too short to hold both copies and
+// a ring position past the ring.
+Result<std::uint32_t> readFameEntries(Bytes chip);
+
 // Block `id` (0 or 1) whole, footer included. Refuses a block whose footer does not name it, or whose CRC is wrong.
 Result<SaveFooter> readSaveFooter(Bytes block, std::size_t id);
 
@@ -195,6 +205,9 @@ struct Save {
 	// Section 10's special slot, + 0x700 to + 0x723 (block 0 + 0x27C4): a u32 tag and its data, which 754 resets
 	// (script-commands/700-799.md, Command 754). Written back.
 	std::array<std::uint8_t, specialSlotBytes> specialSlot{};
+	// The Hall of Fame's count of entries ever made (readFameEntries), or none where its ring position is past the
+	// ring, where the game stops. Read only.
+	std::optional<std::uint32_t> fameEntries = 0;
 	bool profileMark = false;
 	std::uint8_t region = 0;  // the profile's byte + 0x19 (trainer-card.md)
 	std::uint16_t options = 0;  // section 1's options word, block 0 + 0x64 (options.md)

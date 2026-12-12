@@ -263,6 +263,31 @@ std::uint16_t saveCrc16(Bytes data) {
 	return static_cast<std::uint16_t>(crc);
 }
 
+Result<std::uint32_t> readFameEntries(Bytes chip) {
+	constexpr std::size_t kRingAt = 0x2AA8, kCountAt = 0x2AAC;
+	constexpr std::size_t kCounterAt = 4, kSizeAt = 8, kIdAt = 12, kCrcAt = 14;
+	if (chip.size() < fameAt[1] + fameBytes + fameFooterSize)
+		return fail(std::format("save: {:#x} bytes hold no second Hall of Fame copy", chip.size()));
+	// A copy's counter, when its footer and CRC hold.
+	const auto valid = [&](std::size_t at) -> std::optional<std::uint32_t> {
+		const Bytes copy = chip.subspan(at, fameBytes + fameFooterSize);
+		const std::size_t footer = fameBytes;
+		if (le32(copy, footer) != saveFooterMagic || le32(copy, footer + kSizeAt) != fameBytes ||
+			le16(copy, footer + kIdAt) != 0 || saveCrc16(copy.first(footer + kCrcAt)) != le16(copy, footer + kCrcAt))
+			return std::nullopt;
+		return le32(copy, footer + kCounterAt);
+	};
+	const auto a = valid(fameAt[0]), b = valid(fameAt[1]);
+	if (!a && !b)
+		return std::uint32_t{0};
+	// The higher counter wins, counted round as the game counts (0 after 0xFFFFFFFF); a tie keeps copy A.
+	const bool takeB = b && (!a || static_cast<std::int32_t>(*b - *a) > 0);
+	const Bytes block = chip.subspan(fameAt[takeB ? 1 : 0], fameBytes);
+	if (const std::uint32_t ring = le32(block, kRingAt); ring >= fameEntryCount)
+		return fail(std::format("save: the Hall of Fame's ring at {}, past its {} entries", ring, fameEntryCount));
+	return le32(block, kCountAt);
+}
+
 Result<SaveFooter> readSaveFooter(Bytes block, std::size_t id) {
 	if (id >= saveBlockSize.size())
 		return fail(std::format("save: there is no block {}", id));
@@ -366,6 +391,10 @@ Result<Save> readSave(Bytes file) {
 		s.half = upper ? 1 : 0;
 	}
 	s.footers = s.half == 1 ? *upper : *lower;
+	if (auto fame = readFameEntries(chip))
+		s.fameEntries = *fame;
+	else
+		s.fameEntries = std::nullopt;
 
 	Bytes b = chip.subspan(s.half * saveHalfSize, saveBlockSize[0] - saveFooterSize);
 	if (auto read = readBlockInto(b, s); !read)

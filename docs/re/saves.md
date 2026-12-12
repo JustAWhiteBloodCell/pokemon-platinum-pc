@@ -284,6 +284,24 @@ save, stayed unseen through the battle, Rattata's sending in included, and were 
 The engine marks the species seen as it comes out (wild or a trainer's) and caught at the catch; it cannot be saved mid-battle, so
 the time of the mark does not show.
 
+## The Hall of Fame
+
+The Hall of Fame is extra save block 0, kept outside the two halves: two copies of 0x2AB0 bytes, at 0x20000 and
+0x60000 of the chip, each followed by a 16-byte footer. The explainer gave the layout (`likely` where not marked);
+`tools/harness/script_fame_chunk.py` writes made copies over the game's buffer as it loads them and reads command
+655's answer. `src/formats/save.cpp` reads the count (`readFameEntries`); save_test covers it.
+
+| Offset | Size | Field | Confidence |
+|---|---|---|---|
+| 0x0000 + n × 0x16C | 0x16C | Entry n of 30, in a ring | `likely` (explainer) |
+| 0x2AA8 | 4 | The ring's position, below 30; the game stops on a larger one | `likely` (explainer) |
+| 0x2AAC | 4 | The count of entries ever made, which 655 gives | `confirmed` (script_fame_chunk.py: 7 and 9 given) |
+| 0x2AB0 | 4 | The magic 0x20060623 | `likely` (copies with it are read; others not run) |
+| 0x2AB4 | 4 | A counter: of two valid copies the higher wins, 0 after 0xFFFFFFFF, and a tie keeps the first | `confirmed` (script_fame_chunk.py: 2 over 1, 0 over 0xFFFFFFFF, tie) |
+| 0x2AB8 | 4 | The size, 0x2AB0 | `likely` (copies with it are read; others not run) |
+| 0x2ABC | 2 | The block id, 0 | `likely` (copies with it are read; others not run) |
+| 0x2ABE | 2 | CRC-16/CCITT of the 0x2ABE bytes before it; a copy with a wrong one is not valid | `confirmed` (script_fame_chunk.py: one off gives 0) |
+
 ## Boxes
 
 Block 1 holds the PC's boxes. In RAM it sits at 0x0228B0DC, right after block 0's copy (0x0227E1B0 + 0xCF2C), as

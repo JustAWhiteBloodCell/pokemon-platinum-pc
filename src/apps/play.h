@@ -248,6 +248,9 @@ void giveFrontier(script::Input &input, const formats::Save *save);
 // What 302 and 303 ask of save section 14 (script::Input::usedRecords and usedPhotos): `save`'s, or none in use where
 // there is none, as a new game marks none (script-commands/300-399.md, Commands 302 and 303; new-game.md).
 void giveUsedRecords(script::Input &input, const formats::Save *save);
+// What 655 asks of the Hall of Fame (script::Input::fameEntries): `save`'s count, none where its ring is broken, or a
+// new game's 0 where there is none (script-commands/600-699.md, Command 655; saves.md, The Hall of Fame).
+void giveFameEntries(script::Input &input, const formats::Save *save);
 
 // The inverse of a column-major 4x4 matrix, by elimination; none if it has none.
 [[nodiscard]] std::optional<render::Matrix> inverse(const render::Matrix &m);

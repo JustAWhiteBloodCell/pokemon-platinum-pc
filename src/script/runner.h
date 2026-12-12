@@ -227,7 +227,7 @@ struct Input {
 	// where no save gives it, and 805 then fails.
 	std::optional<std::uint16_t> hallSpecies = {};
 	// The Hall of Fame's entry count (script-commands/600-699.md, Command 655), asked by 655 once the player has
-	// entered it; none where nothing gives it (play does not read the Hall of Fame data, O179), and 655 then fails.
+	// entered it, its low 16 bits; none where nothing gives it, and 655 then fails.
 	std::optional<std::uint16_t> fameEntries = {};
 	// Whether all 6 entries of save section 32 hold a Pokémon (script-commands/500-599.md, Command 596; the Pal Park
 	// transfer, by the explainer's guess), asked by 596; none where no save gives it, and 596 then fails.

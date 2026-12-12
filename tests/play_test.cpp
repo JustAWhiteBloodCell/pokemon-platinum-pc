@@ -732,6 +732,23 @@ void usedRecordsGiven() {
 	PT_CHECK((answers(nullptr) == std::pair<std::uint16_t, std::uint16_t>{0, 0}));
 }
 
+// 655 gets the save's Hall of Fame count, its low 16 bits; none where its ring is broken; a new game's 0 without a
+// save (apps::giveFameEntries; script-commands/600-699.md, Command 655).
+void fameEntriesGiven() {
+	constexpr std::uint32_t kCount = 0x10007, kLow = 7;
+	const auto given = [](const formats::Save *save) {
+		script::Input input;
+		apps::giveFameEntries(input, save);
+		return input.fameEntries;
+	};
+	formats::Save save;
+	save.fameEntries = kCount;
+	PT_CHECK(given(&save) == std::optional<std::uint16_t>(kLow));
+	save.fameEntries = std::nullopt;
+	PT_CHECK(!given(&save));
+	PT_CHECK(given(nullptr) == std::optional<std::uint16_t>(0));
+}
+
 // 800's swirl stays open through play's serving and is drawn from its first picture, until the runner ends it and the
 // script goes on, 266 frames after 800 (field-menus.md, The swirl).
 void swirlServed() {
@@ -3228,6 +3245,7 @@ void playersRom() {
 	swirlServed();
 	frontierGiven();
 	usedRecordsGiven();
+	fameEntriesGiven();
 	eventSlots();
 	paddedNumbers();
 	marshStepped();

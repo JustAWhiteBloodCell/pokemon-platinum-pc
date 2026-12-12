@@ -806,6 +806,16 @@ void giveUsedRecords(script::Input &input, const formats::Save *save) {
 	input.usedPhotos = save ? save->usedPhotos : 0;
 }
 
+void giveFameEntries(script::Input &input, const formats::Save *save) {
+	constexpr std::uint32_t kLow16 = 0xFFFF;
+	if (!save)
+		input.fameEntries = 0;
+	else if (save->fameEntries)
+		input.fameEntries = static_cast<std::uint16_t>(*save->fameEntries & kLow16);
+	else
+		input.fameEntries = std::nullopt;
+}
+
 script::Input Game::scriptInput(const sim::FieldState &state, const script::ScriptState &scripts, bool out, bool press,
 							   std::uint16_t pad) const {
 	const auto fighters = static_cast<std::uint8_t>(std::count_if(
@@ -916,6 +926,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	// 727's bit as saved, or a new game's 0; 726 played sets it (serveAtOnce), but it is not written (O133).
 	told.extraSaveMade = startSave_ && startSave_->extraSaveMade;
 	giveUsedRecords(told, startSave_ ? &*startSave_ : nullptr);
+	giveFameEntries(told, startSave_ ? &*startSave_ : nullptr);
 	const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
 								  : std::span<const formats::PartyMember>{};
 	told.partyEventSlots = partyEventSlots(wild_.party, saved);
