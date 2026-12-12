@@ -1,0 +1,456 @@
+// The bag, the party and the save on scripts built here, part 1 (script_test.cpp runs them; docs/design/script-runner.md).
+
+#include "script_test_parts.h"
+
+void bag1() {
+	const auto commands = script::Commands::engine();
+	const auto build = [](std::vector<std::array<std::uint16_t, 3>> asks) {
+		Builder f(1);
+		f.entry(0);
+		std::uint16_t into = 0x8000;
+		for (const auto &[command, item, n] : asks) {
+			f.op(command).u16(item).u16(n).u16(into++);
+		}
+		f.op(cmd::end);
+		return f.done();
+	};
+	// 5 of item 17 in the bag, with pending changes on top; room for up to 7 of anything; item 9 has no pocket.
+	const auto held = [](std::uint16_t item, std::span<const script::ItemChange> pending) {
+		std::int32_t n = item == 17 ? 5 : 0;
+		for (const script::ItemChange &c : pending) {
+			n += c.item == item ? (c.take ? -c.n : c.n) : 0;
+		}
+		return n;
+	};
+	script::Input bag;
+	bag.itemCount = [&](std::uint16_t item,
+						std::span<const script::ItemChange> pending) -> rom::Result<std::optional<std::uint16_t>> {
+		if (item == 9) {
+			return std::unexpected(rom::Error{"item 9 has no pocket"});
+		}
+		const auto n = held(item, pending);
+		return n > 0 ? std::optional<std::uint16_t>{static_cast<std::uint16_t>(n)} : std::nullopt;
+	};
+	bag.itemRoom = [&](std::uint16_t item, std::uint16_t n,
+					   std::span<const script::ItemChange> pending) -> rom::Result<bool> {
+		if (item == 9) {
+			return std::unexpected(rom::Error{"item 9 has no pocket"});
+		}
+		return held(item, pending) + n <= 7;
+	};
+	// The variables 0x8000 on get each answer in turn; none if the script does not end in its first step.
+	const auto answers = [&](std::vector<std::array<std::uint16_t, 3>> asks, const script::Input &input,
+							 std::vector<script::ItemChange> *changes = nullptr) -> std::optional<std::vector<std::uint16_t>> {
+		const Blob file = build(asks);
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x4010, 17) && script::setVariable(s, 0x4011, 6));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		if (!script::step(s, commands, one(file), input) || !s.contexts.empty()) {
+			return std::nullopt;
+		}
+		if (changes) {
+			*changes = s.items;
+		}
+		std::vector<std::uint16_t> got;
+		for (std::size_t k = 0; k < asks.size(); ++k) {
+			got.push_back(*script::variable(s, static_cast<std::uint16_t>(0x8000 + k)));
+		}
+		return got;
+	};
+	using Got = std::optional<std::vector<std::uint16_t>>;
+	PT_CHECK((answers({{bagHas, 17, 5}, {bagHas, 17, 6}, {bagHas, 18, 0}, {bagHas, 0x4010, 0x4011}}, bag) ==
+			  Got{{1, 0, 0, 0}}));
+	PT_CHECK((answers({{bagRoom, 17, 2}, {bagRoom, 17, 3}, {bagRoom, 0x4010, 0x4011}}, bag) == Got{{1, 0, 0}}));
+	std::vector<script::ItemChange> changes;
+	PT_CHECK((answers({{giveItem, 17, 2}, {giveItem, 17, 1}, {bagHas, 17, 7}, {takeItem, 17, 8}, {takeItem, 17, 7},
+					   {bagHas, 17, 1}, {takeItem, 18, 0}},
+					  bag, &changes) == Got{{1, 0, 1, 0, 1, 0, 0}}));
+	PT_CHECK((changes == std::vector<script::ItemChange>{{17, 2, false}, {17, 7, true}}));
+	for (const std::uint16_t command : {giveItem, takeItem, bagRoom, bagHas}) {
+		PT_CHECK(!answers({{command, 9, 1}}, bag) && !answers({{command, 17, 1}}, {}));
+	}
+	// 127 and 128 take an item and a variable.
+	const auto single = [&](std::uint16_t command, std::uint16_t item, const script::Input &input) -> std::optional<std::uint32_t> {
+		Builder f(1);
+		f.entry(0);
+		f.op(command).u16(item).u16(0x8000);
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x4010, 17));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		if (!script::step(s, commands, one(file), input) || !s.contexts.empty()) {
+			return std::nullopt;
+		}
+		return *script::variable(s, 0x8000);
+	};
+	script::Input items;
+	items.itemPocket = [](std::uint16_t item) -> rom::Result<std::uint8_t> {
+		if (item == 9) {
+			return std::unexpected(rom::Error{"no item 9"});
+		}
+		return static_cast<std::uint8_t>(item == 17 ? 1 : 3);
+	};
+	PT_CHECK(single(itemPocket, 17, items) == 1u && single(itemPocket, 0x4010, items) == 1u && single(itemPocket, 328, items) == 3u);
+	PT_CHECK(!single(itemPocket, 9, items) && !single(itemPocket, 17, {}));
+	// 101: the person with the id has their flag set and is asked to go; no one with the id, nothing.
+	script::Input people;
+	people.flagOf = [](std::uint16_t id) { return id == 3 ? std::optional<std::uint16_t>{1000} : std::nullopt; };
+	for (const std::uint16_t who : {std::uint16_t{3}, std::uint16_t{0x4010}, std::uint16_t{5}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(removePerson).u16(who);
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x4010, 3) && script::start(s, one(file), {0, 0, 0}));
+		PT_CHECK(script::step(s, commands, one(file), people) && s.contexts.empty());
+		const bool there = who != 5;
+		PT_CHECK(script::flag(s, 1000) == there && s.removed == (there ? std::vector<std::uint16_t>{3} : std::vector<std::uint16_t>{}));
+		script::ScriptState blind;
+		PT_CHECK(script::start(blind, one(file), {0, 0, 0}) && !script::step(blind, commands, one(file), {}));
+	}
+	// 180 waits until the starter screen closes; 181 writes the pick to 0x4030 and goes on
+	// (tools/harness/script_starter.py). 181 with no pick, a pick with no screen and a fourth cursor fail.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(openStarters).op(takeStarter).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(!script::chooseStarter(s, 0));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		PT_CHECK(s.starterScreen && !s.starterPick && s.contexts.size() == 1);
+		PT_CHECK(script::step(s, commands, one(file)) && s.starterScreen && s.contexts.size() == 1);
+		PT_CHECK(script::load(script::save(s)) == s);
+		PT_CHECK(!script::chooseStarter(s, 3) && s.starterScreen);
+		PT_CHECK(script::chooseStarter(s, 1) && !s.starterScreen && s.starterPick == 390);
+		PT_CHECK(script::load(script::save(s)) == s);
+		PT_CHECK(script::step(s, commands, one(file)) && s.contexts.empty());
+		PT_CHECK(script::variable(s, 0x4030) == 390 && script::variable(s, 0x4000) == 1 && !s.starterPick);
+		Builder g(1);
+		g.entry(0);
+		g.op(takeStarter).op(cmd::end);
+		script::ScriptState t;
+		PT_CHECK(!runAll(t, g.done()));
+	}
+	// 150 asks for a Pokémon (species from a variable, level, item) and holds the script giftFrames; then whoever keeps
+	// the party answers, and the variable gets 1 if it was added, 0 if the party was full (tools/harness/script_gift.py).
+	for (const bool added : {true, false}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(givePokemon).u16(0x8000).u16(5).u16(0).u16(0x800C).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x8000, 387) && script::setVariable(s, 0x800C, 7));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		PT_CHECK((s.gift == script::Gift{387, 5, 0}) && s.contexts.size() == 1);
+		PT_CHECK(script::load(script::save(s)) == s);
+		PT_CHECK(script::giftTaken(s, added).has_value() && !s.gift);
+		int steps = 0;
+		while (steps < 10 && !s.contexts.empty()) {
+			PT_CHECK(script::step(s, commands, one(file)));
+			++steps;
+		}
+		PT_CHECK(steps == script::kGiftFrames && script::variable(s, 0x800C) == (added ? 1 : 0));
+		PT_CHECK(!script::giftTaken(s, true));
+	}
+	// 151 asks for an egg (species and place, values) and holds the script giftFrames, then until whoever keeps the
+	// party takes it; with six in the party it asks nothing and goes on (tools/harness/script_egg.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(giveEgg).u16(0x8004).u16(11).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.partySpecies = std::vector<std::uint16_t>{387, 0};
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x8004, 175));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK((s.gift == script::Gift{175, 0, 0, 2011}) && s.contexts.size() == 1);
+		PT_CHECK(script::load(script::save(s)) == s);
+		int steps = 1;
+		while (steps < 10 && !s.contexts.empty()) {
+			PT_CHECK(script::step(s, commands, one(file), in));
+			++steps;
+		}
+		PT_CHECK(steps == 10 && !s.contexts.empty());  // held until the egg is taken
+		PT_CHECK(script::giftTaken(s, true).has_value());
+		PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty());
+
+		script::ScriptState full;
+		in.partySpecies = std::vector<std::uint16_t>(6, 387);
+		PT_CHECK(script::setVariable(full, 0x8004, 175));
+		PT_CHECK(script::start(full, one(file), {0, 0, 0}) && script::step(full, commands, one(file), in));
+		PT_CHECK(!full.gift && full.contexts.empty());
+
+		script::ScriptState unknown;
+		PT_CHECK(script::start(unknown, one(file), {0, 0, 0}) && !script::step(unknown, commands, one(file)));
+	}
+	// 187 opens the naming screen for a party member (a value) and holds until it closes; its variable then gets 0 for a
+	// name written or 1 for one kept, and the next command runs kNameWrittenFrames or kNameKeptFrames after the frame
+	// that closed it (tools/harness/script_naming.py). A slot past the party is refused.
+	for (const bool written : {true, false}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(nameMember).u16(0x8005).u16(0x800C).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.partySpecies = std::vector<std::uint16_t>{387, 175};
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x8005, 1) && script::setVariable(s, 0x800C, 7));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK((s.naming == script::Naming{1, false, false}) && s.contexts.size() == 1);
+		script::ScriptState none;
+		PT_CHECK(!script::nameChosen(none, true));
+		for (int i = 0; i < 20; ++i) {
+			PT_CHECK(script::step(s, commands, one(file), in));
+		}
+		PT_CHECK(s.naming && s.contexts.size() == 1 && script::variable(s, 0x800C) == 7);
+		PT_CHECK(script::nameChosen(s, written).has_value() && !script::nameChosen(s, written));
+		PT_CHECK(script::load(script::save(s)) == s);
+		int frames = 0;
+		while (frames < 400 && !s.contexts.empty()) {
+			PT_CHECK(script::step(s, commands, one(file), in));
+			++frames;
+		}
+		PT_CHECK(frames == (written ? script::kNameWrittenFrames : script::kNameKeptFrames) && !s.naming);
+		PT_CHECK(script::variable(s, 0x800C) == (written ? script::kNameWritten : script::kNameKept));
+
+		script::ScriptState past;
+		PT_CHECK(script::setVariable(past, 0x8005, 2) && script::start(past, one(file), {0, 0, 0}));
+		PT_CHECK(!script::step(past, commands, one(file), in));
+	}
+	// 293 asks for a battle with one trainer (a value) and waits for it; 236 then reads the result
+	// (tools/harness/script_rivalbattle.py).
+	for (const std::uint32_t result : {std::uint32_t{1}, std::uint32_t{2}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(rivalBattle).u16(0x8004).op(notLost).u16(0x800C).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x8004, 851) && script::start(s, one(file), {0, 0, 0}));
+		PT_CHECK(script::step(s, commands, one(file)) && s.contexts.size() == 1);
+		PT_CHECK((s.battle == script::BattleRequest{851, 0, 0}));
+		PT_CHECK(script::step(s, commands, one(file)) && s.contexts.size() == 1);
+		s.battle.reset();
+		s.battleResult = result;
+		PT_CHECK(script::step(s, commands, one(file)) && s.contexts.empty());
+		PT_CHECK(script::variable(s, 0x800C) == (result == 1 ? 1 : 0));
+	}
+	// 222 copies 0x4030 into its variable (tools/harness/script_starterread.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(readStarter).u16(0x8004).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, script::kStarterVariable, 390) && script::start(s, one(file), {0, 0, 0}));
+		PT_CHECK(script::step(s, commands, one(file)) && s.contexts.empty() && script::variable(s, 0x8004) == 390);
+	}
+	// 98 and 99 ask the field to pause and let go a person's own movement, by id as written, and go on
+	// (tools/harness/script_pause.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(pauseMovement).u16(2).op(resumeMovement).u16(0x8004).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)) && s.contexts.empty());
+		PT_CHECK((s.pauses == std::vector<script::PauseSet>{{2, true}, {0x8004, false}}));
+		PT_CHECK(script::load(script::save(s)) == s);
+	}
+	// 776 asks for 0xF1's stand-in on a tile (values), 94 may then move 0xF1, and 777 deletes it; 94 on 0xF1 or 777
+	// with no stand-in stops the script (tools/harness/script_standin.py).
+	{
+		const auto ran = [&](auto &&ops) {
+			Builder f(1);
+			f.entry(0);
+			f.op(setNumber).u16(0x8004).u16(4);
+			ops(f);
+			f.op(cmd::end);
+			f.label("list");
+			f.u16(14).u16(1).u16(0xFE).u16(0);
+			const Blob file = f.done();
+			script::ScriptState s;
+			const bool ok = script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)).has_value();
+			return std::pair{ok, s};
+		};
+		auto [made, s] = ran([](Builder &f) { f.op(makeStandIn).u16(0x8004).u16(9).op(dropStandIn).op(makeStandIn).u16(5).u16(6); });
+		PT_CHECK(made && s.standIn && (s.standIns == std::vector<script::StandInChange>{{true, 4, 9}, {}, {true, 5, 6}}));
+		PT_CHECK(script::load(script::save(s)) == s);
+		PT_CHECK(!ran([](Builder &f) { f.op(dropStandIn); }).first);
+		PT_CHECK(!ran([](Builder &f) { f.op(move).u16(0xF1).to("list"); }).first);
+		PT_CHECK(ran([](Builder &f) { f.op(makeStandIn).u16(1).u16(1).op(move).u16(0xF1).to("list"); }).first);
+		// 102 makes it with the camera on it, and 103 deletes it as 777 does (tools/harness/script_camera.py).
+		auto [focused, c] = ran([](Builder &f) { f.op(makeFocus).u16(0x8004).u16(9).op(dropFocus).op(makeFocus).u16(5).u16(6); });
+		PT_CHECK(focused && c.standIn &&
+				 (c.standIns == std::vector<script::StandInChange>{{true, 4, 9, true}, {}, {true, 5, 6, true}}));
+		PT_CHECK(script::load(script::save(c)) == c);
+		PT_CHECK(!ran([](Builder &f) { f.op(dropFocus); }).first);
+		PT_CHECK(ran([](Builder &f) { f.op(makeStandIn).u16(1).u16(1).op(dropFocus); }).first);
+		// 817 asks the field to raise people 0x20 and 2; 818 changes nothing the engine keeps
+		// (tools/harness/script_raise.py).
+		auto [raised, rs] = ran([](Builder &f) { f.op(raisePeople); });
+		PT_CHECK(raised && rs.raise && script::load(script::save(rs)) == rs);
+	}
+	// 220 puts the rival's starter's name in its buffer: 390 after 387, 393 after 390, 387 after anything else
+	// (tools/harness/script_rivalstarter.py).
+	for (const auto &[picked, rival] : {std::pair{387, 390}, {390, 393}, {393, 387}, {5, 387}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(bufferRivalStarter).u8(2).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, script::kStarterVariable, static_cast<std::uint16_t>(picked)));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)) && s.contexts.empty());
+		PT_CHECK(s.buffers[2] == script::Text::SpeciesName && s.bufferValues[2] == rival);
+		PT_CHECK(script::load(script::save(s)) == s);
+	}
+	// 207 puts the other character's name in its buffer: bank 553's entry 1 for a boy, 0 for a girl
+	// (tools/harness/script_othername.py); a buffer past those kept fails.
+	for (const std::uint8_t gender : {std::uint8_t{0}, std::uint8_t{1}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(bufferOtherName).u8(2).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		s.gender = gender;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)) && s.contexts.empty());
+		PT_CHECK(s.buffers[2] == script::Text::OtherName && s.bufferValues[2] == (gender == 0 ? 1 : 0));
+		PT_CHECK(script::load(script::save(s)) == s);
+		Builder g(1);
+		g.entry(0);
+		g.op(bufferOtherName).u8(script::bufferCount).op(cmd::end);
+		script::ScriptState t;
+		PT_CHECK(!runAll(t, g.done()));
+	}
+	// 161 holds its script fieldRestartFrames (tools/harness/script_maprestart.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(restartField).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		int steps = 0;
+		while (steps < 100 && !s.contexts.empty()) {
+			PT_CHECK(script::step(s, commands, one(file)));
+			++steps;
+			if (steps == 1)
+				PT_CHECK(script::load(script::save(s)) == s);
+		}
+		PT_CHECK(steps == script::kFieldRestartFrames + 1 && script::variable(s, 0x4000) == 1);
+	}
+	// 504 closes the field map and holds its script 7 frames, 2 with the map closed already; 161 starts it again
+	// (tools/harness/script_mapclose.py).
+	{
+		const auto closing = [&](std::vector<std::uint16_t> ops) {
+			Builder f(1);
+			f.entry(0);
+			for (const std::uint16_t op : ops) {
+				f.op(op);
+			}
+			f.op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState cs;
+			PT_CHECK(script::start(cs, one(file), {0, 0, 0}));
+			int steps = 0;
+			while (steps < 100 && !cs.contexts.empty()) {
+				PT_CHECK(script::step(cs, commands, one(file)));
+				PT_CHECK(script::load(script::save(cs)) == cs);
+				++steps;
+			}
+			return std::pair{steps, cs.fieldClosed};
+		};
+		using script::kFieldCloseFrames, script::kFieldClosedFrames, script::kFieldRestartFrames;
+		PT_CHECK((closing({closeField}) == std::pair{kFieldCloseFrames + 1, true}));
+		PT_CHECK((closing({closeField, restartField}) == std::pair{kFieldCloseFrames + kFieldRestartFrames + 1, false}));
+		PT_CHECK((closing({closeField, closeField}) == std::pair{kFieldCloseFrames + kFieldClosedFrames + 1, true}));
+	}
+	// 337 blanks the screens and goes on; a fade (188) shows them again (tools/harness/script_blank.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(blankScreens).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		PT_CHECK(s.screensBlank && s.contexts.empty() && script::variable(s, 0x4000) == 1);
+		PT_CHECK(script::load(script::save(s)) == s);
+		Builder g(1);
+		g.entry(0);
+		g.op(startFade).u16(6).u16(1).u16(1).u16(0).op(cmd::end);
+		const Blob faded = g.done();
+		PT_CHECK(script::start(s, one(faded), {0, 0, 0}) && script::step(s, commands, one(faded)) && !s.screensBlank);
+	}
+	// 109: the person with the id (a value) is given the code as written; no one with the id, or the player, fails.
+	script::Input moving;
+	moving.movementOf = [](std::uint16_t id) { return id == 2 ? std::optional<std::uint16_t>{0} : std::nullopt; };
+	for (const std::uint16_t who : {std::uint16_t{2}, std::uint16_t{0x4010}, std::uint16_t{5}, std::uint16_t{255}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(setMovement).u16(who).u16(0x4011);
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x4010, 2) && script::setVariable(s, 0x4011, 48));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		const bool there = who == 2 || who == 0x4010;
+		PT_CHECK(script::step(s, commands, one(file), moving).has_value() == there);
+		PT_CHECK(s.movementSets == (there ? std::vector<script::MovementSet>{{2, 0x4011}} : std::vector<script::MovementSet>{}));
+		script::ScriptState blind;
+		PT_CHECK(script::start(blind, one(file), {0, 0, 0}) && !script::step(blind, commands, one(file), {}));
+	}
+	// 461: without 460 nothing is written; after it, the list as tools/harness/script_journal.py saw it, one 461 a step
+	// (460 goes on in the same step).
+	{
+		Builder n(1);
+		n.entry(0);
+		n.op(addJournal).u16(16).u16(0).u16(0).u16(0).u16(0).op(cmd::end);
+		script::ScriptState none;
+		PT_CHECK(runAll(none, n.done()) && none.journal == (std::array<std::uint32_t, 4>{}));
+		Builder f(1);
+		f.entry(0);
+		f.op(giveJournal);
+		const std::vector<std::array<std::uint16_t, 5>> chain{{16, 0, 0, 0, 0}, {16, 0, 0, 0, 0}, {19, 5, 0, 0, 0},
+															  {19, 6, 0, 0, 0}, {18, 7, 0, 0, 0}, {36, 0, 0, 0, 0},
+															  {20, 0, 0, 0, 0}, {30, 0, 0, 0, 0}, {17, 0, 1, 2, 3}};
+		for (const auto &c : chain) {
+			f.op(addJournal).u16(c[0]).u16(c[1]).u16(c[2]).u16(c[3]).u16(c[4]);
+		}
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		using List = std::array<std::uint32_t, 4>;
+		const std::uint32_t a = 0x10, b = 0x50013, c = 0x60013, d = 0x70012, e = 0x24;
+		const std::vector<List> want{{a, 0, 0, 0}, {a, 0, 0, 0}, {a, b, 0, 0}, {a, b, c, 0}, {a, b, c, d},
+									 {b, c, d, e}, {b, c, d, e}, {b, c, d, e}, {c, d, e, 0x11}};
+		std::vector<List> got;
+		for (std::size_t k = 0; k < chain.size(); ++k) {
+			PT_CHECK(script::step(s, commands, one(file), {}));
+			got.push_back(s.journal);
+		}
+		PT_CHECK(got == want && !s.contexts.empty() && *script::flag(s, script::kJournalFlag));
+		PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty());
+	}
+	// 48 and 49: A or B ends the wait, in the step it comes; X does not (tools/harness/script_keywait.py).
+	for (const std::uint16_t c : {waitKey, waitPress}) {
+		for (const auto &[keys, ends] : {std::pair{script::pad::a, true}, {script::pad::b, true}, {script::pad::x, false},
+										 {script::pad::up, false}}) {
+			Builder f(1);
+			f.entry(0);
+			f.op(c).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+			PT_CHECK(s.contexts.size() == 1 && s.contexts[0].until == script::Until::Press);
+			script::Input in;
+			in.pressed = keys;
+			in.press = keys == script::pad::a;
+			PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty() == ends);
+			PT_CHECK(script::variable(s, 0x4000) == (ends ? 1 : 0));
+		}
+	}
+}

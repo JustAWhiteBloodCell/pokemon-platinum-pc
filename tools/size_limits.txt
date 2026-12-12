@@ -13,5 +13,4 @@ tests/battle_screen_test.cpp 1318
 tests/field_menu_test.cpp 1522
 tests/field_test.cpp 2176
 tests/play_test.cpp 3554
-tests/script_test.cpp 5522
 tests/wild_test.cpp 1256

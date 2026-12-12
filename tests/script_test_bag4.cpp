@@ -1,0 +1,328 @@
+// The bag, the party and the save on scripts built here, part 4 (script_test.cpp runs them; docs/design/script-runner.md).
+
+#include "script_test_parts.h"
+
+void bag4() {
+	const auto commands = script::Commands::engine();
+	const auto single = [&](std::uint16_t command, std::uint16_t item, const script::Input &input) -> std::optional<std::uint32_t> {
+		Builder f(1);
+		f.entry(0);
+		f.op(command).u16(item).u16(0x8000);
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x4010, 17));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		if (!script::step(s, commands, one(file), input) || !s.contexts.empty()) {
+			return std::nullopt;
+		}
+		return *script::variable(s, 0x8000);
+	};
+	// 81 stops the field music for whoever plays it, its operand unused, in the same frame
+	// (tools/harness/script_quiet.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(stopMusic).u16(0x1234).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		PT_CHECK(s.contexts.empty() && s.musicStopped);
+	}
+	// 438: every hour as tools/harness/script_period.py ran it, in the same frame; it fails with no hour or past 23.
+	{
+		auto period = [&](std::optional<std::uint8_t> hour) -> std::optional<std::uint16_t> {
+			Builder f(1);
+			f.entry(0);
+			f.op(timeOfDay).u16(0x8004).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+			script::Input in;
+			in.hour = hour;
+			if (!script::step(s, commands, one(file), in) || !s.contexts.empty()) {
+				return std::nullopt;
+			}
+			return *script::variable(s, 0x8004);
+		};
+		std::vector<std::uint16_t> seen;
+		for (std::uint8_t h = 0; h < 24; ++h) {
+			seen.push_back(period(h).value_or(99));
+		}
+		PT_CHECK((seen == std::vector<std::uint16_t>{4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3}));
+		PT_CHECK(!period(std::nullopt) && !period(24));
+	}
+	// 645: the cases tools/harness/script_warps.py ran, with seeds found the same way; a second 645 in the step draws on
+	// from the first; it fails without the player's tile or the generator.
+	{
+		const auto next = [](std::uint32_t x) { return x * 0x41C64E6Du + 0x6073u; };
+		const auto seedFor = [&](bool low) {
+			for (std::uint32_t k = 1;; ++k) {
+				const auto first = next(k) >> 16, second = next(next(k)) >> 16;
+				if ((first % 100 < 25) == low && (low || second % 6 == 2)) {
+					return k;
+				}
+			}
+		};
+		const std::uint32_t two = seedFor(false), low = seedFor(true);
+		struct Asked {
+			std::vector<script::WarpChange> changes;
+			std::optional<std::uint32_t> seed;
+		};
+		auto pick = [&](std::uint16_t a, std::uint16_t b, std::array<std::uint16_t, 2> at, std::optional<std::uint32_t> seed,
+						int times = 1) -> std::optional<Asked> {
+			Builder f(1);
+			f.entry(0);
+			for (int k = 0; k < times; ++k) {
+				f.op(pickWarps).u16(a).u16(b);
+			}
+			f.op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+			script::Input in;
+			in.playerAt = at;
+			in.fieldSeed = seed;
+			if (!script::step(s, commands, one(file), in) || !s.contexts.empty()) {
+				return std::nullopt;
+			}
+			return Asked{s.warpChanges, s.fieldSeed};
+		};
+		using W = std::vector<script::WarpChange>;
+		auto got = pick(0, 0, {11, 1}, two);
+		PT_CHECK(got && (got->changes == W{{1, 273}, {2, 273}, {3, 273}}) && got->seed == next(next(two)));
+		got = pick(1, 0, {11, 1}, two);
+		PT_CHECK(got && got->changes.size() == 3 && got->changes[0].zone == 523);
+		got = pick(0, 0, {11, 1}, low);
+		PT_CHECK(got && got->changes[0].zone == 269 && got->seed == next(low));
+		got = pick(3, 0, {11, 1}, two);
+		PT_CHECK(got && got->changes[0].zone == 270 && !got->seed);
+		got = pick(0, 30, {11, 1}, two);
+		PT_CHECK(got && got->changes[0].zone == 268 && !got->seed);
+		got = pick(0, 0, {20, 1}, two);
+		PT_CHECK(got && (got->changes == W{{0, 273}, {2, 273}, {3, 273}}));
+		got = pick(0, 0, {11, 20}, two);
+		PT_CHECK(got && (got->changes == W{{0, 273}, {1, 273}, {3, 273}}));
+		got = pick(0, 0, {11, 5}, two);
+		PT_CHECK(got && got->changes.size() == 4);
+		got = pick(0, 0, {3, 1}, two);
+		PT_CHECK(got && (got->changes == W{{0, 273}, {1, 273}, {2, 273}}));
+		got = pick(0, 0, {11, 1}, two, 2);
+		const std::uint32_t second = next(next(two));
+		const std::uint32_t after = (next(second) >> 16) % 100 < 25 ? next(second) : next(next(second));
+		PT_CHECK(got && got->changes.size() == 6 && got->seed == after);
+		PT_CHECK(!pick(0, 0, {11, 1}, std::nullopt));
+	}
+	// 484 gives the byte it is given, whole, and goes on at once; it fails without one
+	// (tools/harness/script_frontier_byte.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(readFrontierByte).u16(0x8004).op(cmd::end);
+		const Blob file = f.done();
+		for (const std::uint8_t byte : std::array<std::uint8_t, 5>{0, 1, 5, 0x80, 0xFF}) {
+			script::ScriptState s;
+			script::Input in;
+			in.frontierByte = byte;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+			PT_CHECK(s.contexts.empty() && script::variable(s, 0x8004) == byte);
+		}
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && !script::step(s, commands, one(file), {}));
+	}
+	// 480: the cases tools/harness/script_frontier_prize.py ran; it fails without the save's values.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(rankTowerStreak).u16(0x8004).op(cmd::end);
+		const Blob file = f.done();
+		const auto ranked = [&](std::optional<std::uint16_t> best,
+								std::uint16_t marks) -> std::optional<std::uint16_t> {
+			script::ScriptState s;
+			script::Input in;
+			in.towerBest = best;
+			in.frontierMarks = marks;
+			if (!script::start(s, one(file), {0, 0, 0}) || !script::step(s, commands, one(file), in) ||
+				!s.contexts.empty()) {
+				return std::nullopt;
+			}
+			return script::variable(s, 0x8004).value_or(0xFFFF);
+		};
+		constexpr std::uint16_t a = 1 << 13, b = 1 << 0, c = 1 << 1, d = 1 << 14, e = 1 << 2, f6 = 1 << 3;
+		const std::array<std::tuple<std::uint16_t, std::uint16_t, std::uint16_t>, 14> cases{{
+				{19, 0, 0}, {20, 0, 1}, {20, d, 4}, {20, a | b | c, 0}, {49, a, 0}, {50, a, 2}, {50, a | e, 5},
+				{0xFFFF, a | e, 5}, {99, a | b, 0}, {100, a | b, 3}, {100, a | b | f6, 6}, {100, a | b | c | f6, 0},
+				{100, a | b | d | e, 3}, {200, b | c, 1}}};
+		for (const auto &[best, marks, want] : cases) {
+			PT_CHECK(ranked(best, marks) == want);
+		}
+		PT_CHECK(!ranked(std::nullopt, 0));
+	}
+	// 803: 1 once 120 seconds have passed since a stamp of 0, at once (tools/harness/script_clock_passed.py); it fails
+	// without the clock.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(clockPassed).u16(0x8004).op(cmd::end);
+		const Blob file = f.done();
+		const auto passed = [&](std::optional<std::uint64_t> seconds) -> std::optional<std::uint16_t> {
+			script::ScriptState s;
+			script::Input in;
+			in.clockSeconds = seconds;
+			if (!script::start(s, one(file), {0, 0, 0}) || !script::step(s, commands, one(file), in) ||
+				!s.contexts.empty()) {
+				return std::nullopt;
+			}
+			return script::variable(s, 0x8004).value_or(0xFFFF);
+		};
+		PT_CHECK(passed(820584411) == 1 && passed(120) == 1 && passed(119) == 0 && passed(0) == 0);
+		PT_CHECK(!passed(std::nullopt));
+	}
+	// 556 gives the Pokédex's gender page and goes on at once (tools/harness/script_dex_genders.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(giveDexGenders).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		PT_CHECK(s.contexts.empty() && s.dexGenders && script::load(script::save(s)) == s);
+		// 555 the other languages' entries, the same way.
+		Builder g(1);
+		g.entry(0);
+		g.op(giveDexLanguages).op(cmd::end);
+		const Blob file555 = g.done();
+		script::ScriptState l;
+		PT_CHECK(script::start(l, one(file555), {0, 0, 0}) && script::step(l, commands, one(file555), {}));
+		PT_CHECK(l.contexts.empty() && l.dexLanguages && !l.dexGenders && script::load(script::save(l)) == l);
+	}
+	// 709 and 721 (tools/harness/script_frontier_clear.py): the records and bits each clears, going on at once; A 3,
+	// and B past 1, are refused.
+	{
+		const auto cleared = [&](std::vector<std::uint16_t> ops) -> std::optional<script::FrontierClears> {
+			Builder f(1);
+			f.entry(0);
+			f.op(ops[0]);
+			for (std::size_t i = 1; i < ops.size(); ++i) {
+				f.u16(ops[i]);
+			}
+			f.op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			PT_CHECK(script::setVariable(s, 0x8004, 2));
+			if (!script::start(s, one(file), {0, 0, 0}) || !script::step(s, commands, one(file), {})) {
+				return std::nullopt;
+			}
+			PT_CHECK(s.contexts.empty() && script::load(script::save(s)) == s);
+			return s.frontierClears;
+		};
+		const auto records = [](std::vector<int> ids) {
+			script::FrontierClears c;
+			for (const int id : ids) {
+				c.records[static_cast<std::size_t>(id / 8)] |= static_cast<std::uint8_t>(1 << id % 8);
+			}
+			return c;
+		};
+		auto factory = records({0x0B, 0x0D});
+		factory.factory = 1;
+		PT_CHECK(cleared({clearFactoryStreak, 0, 0}) == factory);
+		factory = records({0x1F, 0x21});  // A 2 (in 0x8004), B 1: from 0x0A + 16 + 4
+		factory.factory = 1 << 6;
+		PT_CHECK(cleared({clearFactoryStreak, 0x8004, 1}) == factory);
+		auto hall = records({0x2F});
+		hall.hall = 2;
+		PT_CHECK(cleared({clearHallStreak, 1}) == hall);
+		PT_CHECK(!cleared({clearFactoryStreak, 3, 0}) && !cleared({clearFactoryStreak, 0, 2}));
+		PT_CHECK(!cleared({clearHallStreak, 3}));
+		// 725 and 732: the Castle's last streak and points made 0 and + 5 to + 7 made 1, the Arcade's last streak.
+		auto castle = records({0x4F, 0x50});
+		for (const int id : {0x53, 0x54, 0x55}) {
+			castle.ones[static_cast<std::size_t>(id / 8)] |= static_cast<std::uint8_t>(1 << id % 8);
+		}
+		castle.castle = 2;
+		PT_CHECK(cleared({clearCastleStreak, 1}) == castle);
+		auto arcade = records({0x63});
+		arcade.arcade = 4;
+		PT_CHECK(cleared({clearArcadeStreak, 0x8004}) == arcade);
+		PT_CHECK(!cleared({clearCastleStreak, 3}) && !cleared({clearArcadeStreak, 3}));
+	}
+	// 702: the cases tools/harness/script_stars.py ran, with the saved counts added; it fails without them.
+	{
+		auto stars = [&](std::vector<std::uint16_t> flags, std::optional<std::uint8_t> saved) -> std::optional<std::uint16_t> {
+			Builder f(1);
+			f.entry(0);
+			f.op(countStars).u16(0x8004).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			for (const std::uint16_t n : flags) {
+				PT_CHECK(script::setFlag(s, n, true));
+			}
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+			script::Input in;
+			in.savedStars = saved;
+			if (!script::step(s, commands, one(file), in) || !s.contexts.empty()) {
+				return std::nullopt;
+			}
+			return *script::variable(s, 0x8004);
+		};
+		PT_CHECK(stars({}, 0) == 0 && stars({0x964}, 0) == 1 && stars({0x964, 0x96A}, 0) == 2);
+		for (std::uint16_t n = 0x968; n <= 0x96C; ++n) {
+			PT_CHECK(stars({n}, 0) == 1);
+		}
+		PT_CHECK(stars({0x968, 0x96C}, 0) == 1 && stars({}, 1) == 1 && stars({0x964, 0x969}, 1) == 3);
+		PT_CHECK(stars({0x964, 0x969}, 3) == 5 && !stars({}, std::nullopt) && !stars({}, 4));
+	}
+	// 568: the cases tools/harness/script_room.py ran.
+	{
+		auto room = [&](std::uint16_t kind, std::vector<std::pair<std::uint8_t, std::uint8_t>> entries,
+						std::uint8_t kindByte = 0, std::uint8_t watch = 0,
+						std::optional<std::uint16_t> used = std::nullopt) -> std::optional<std::uint16_t> {
+			Builder f(1);
+			f.entry(0);
+			f.op(recordRoom).u16(kind).u16(0x8004).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			s.kindBytes.fill(kindByte);
+			s.watch = watch;
+			script::Input given;
+			given.usedRecords = used;
+			for (std::size_t i = 0; i < entries.size(); ++i) {
+				s.group1[i].kind = entries[i].first;
+				s.group1[i].count = entries[i].second;
+			}
+			PT_CHECK(script::setVariable(s, 0x8004, 0x77) && script::start(s, one(file), {0, 0, 0}));
+			if (!script::step(s, commands, one(file), given)) {
+				return std::nullopt;
+			}
+			PT_CHECK(s.contexts.empty());
+			return *script::variable(s, 0x8004);
+		};
+		PT_CHECK(room(1, {}) == 1u && room(3, {}) == 1u);
+		PT_CHECK(room(1, {{1, 0}}) == 0u && room(1, {{1, 1}}) == 0u && room(1, {{1, 3}}) == 1u);
+		PT_CHECK(room(1, {{1, 1}, {5, 1}, {5, 1}, {5, 1}}) == 0u && room(1, {{1, 3}, {5, 1}, {5, 1}, {5, 1}}) == 1u);
+		PT_CHECK(room(1, {{5, 1}, {5, 1}, {5, 1}, {5, 1}}) == 0u && room(1, {{5, 1}, {5, 1}, {5, 3}, {5, 1}}) == 1u);
+		for (const std::uint16_t k : script::kGroup1Kinds) {
+			PT_CHECK(room(k, {}, 0) == 0u && room(k, {}, 5) == 5u && room(k, {{static_cast<std::uint8_t>(k), 1}}, 5) == 0u);
+		}
+		// Kind 6 gives the Pokétch's bit; kind 9 record 0 of section 14 in use, and fails with no save to ask.
+		PT_CHECK(room(6, {}, 0, script::kWatchGiven) == 1u && room(6, {}, 0, 0) == 0u);
+		PT_CHECK(room(6, {{6, 0}}, 0, script::kWatchGiven) == 0u);
+		PT_CHECK(room(9, {}, 0, 0, 0b101) == 1u && room(9, {}, 0, 0, 0b110) == 0u && room(9, {{9, 0}}, 0, 0, 1) == 0u);
+		PT_CHECK(!room(9, {}) && room(9, {{9, 0}}) == 0u && !room(0, {}) && !room(20, {}));
+	}
+	// 674: 135 or 136 (a value) sets the section 12 mark; other values leave it.
+	for (const auto &[v, marks] : {std::pair{135, true}, {136, true}, {0x4010, false}, {134, false}, {137, false}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(markSection12).u16(static_cast<std::uint16_t>(v));
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x4010, 3) && script::start(s, one(file), {0, 0, 0}));
+		PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty() && s.section12Mark == marks);
+	}
+	PT_CHECK(single(isPlate, 297, {}) == 0u && single(isPlate, 298, {}) == 1u && single(isPlate, 313, {}) == 1u &&
+			 single(isPlate, 314, {}) == 0u);
+	PT_CHECK(single(isMachine, 327, {}) == 0u && single(isMachine, 328, {}) == 1u && single(isMachine, 427, {}) == 1u &&
+			 single(isMachine, 428, {}) == 0u);
+}
