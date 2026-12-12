@@ -270,11 +270,14 @@ void turns() {
 			PT_CHECK(step(one, {}, with).has_value());
 			return one;
 		};
-		int paralysed = 0, limberSame = 0;
+		int paralysed = 0, limberSame = 0, flamesBurned = 0;
 		constexpr int kSeeds = 60;
 		for (std::uint32_t seed = 0; seed < kSeeds; ++seed) {
 			const BattleState hit = touched(seed, Ability::Static, Ability::Overgrow, 0, touch);
 			paralysed += (hit.battlers[0].status & kParalysed) != 0 ? 1 : 0;
+			const BattleState flamed = touched(seed, Ability::FlameBody, Ability::Overgrow, 0, touch);
+			flamesBurned += (flamed.battlers[0].status & kBurned) != 0 ? 1 : 0;
+			PT_CHECK(touched(seed, Ability::FlameBody, Ability::WaterVeil, 0, touch).battlers[0].status == 0);
 			const BattleState limber = touched(seed, Ability::Static, Ability::Limber, 0, touch);
 			PT_CHECK(limber.battlers[0].status == 0);
 			limberSame += limber.rng.state == hit.rng.state ? 1 : 0;
@@ -286,6 +289,8 @@ void turns() {
 			PT_CHECK(far.rng.state == none.rng.state && far.battlers[0].status == 0);
 		}
 		PT_CHECK(paralysed > kSeeds / 6 && paralysed < kSeeds / 2);
+		// Flame Body: the same draw; Water Veil keeps it
+		PT_CHECK(flamesBurned > kSeeds / 6 && flamesBurned < kSeeds / 2);
 		PT_CHECK(limberSame == kSeeds);  // the paralysis acts only from the next move
 	}
 	// False Swipe (battle-moves.md, False Swipe): a hit that would knock its target out leaves it 1 HP.

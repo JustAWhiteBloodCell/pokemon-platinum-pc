@@ -629,6 +629,22 @@ CASES.update({
 	   for i, (name, ability) in enumerate((("hustle", HUSTLE), ("pure", PURE_POWER)))
 	   for flags in (0x01, 0x03) for k in range(4)},
 })
+# Flame Body (49): the wild Starly holds it and the player Tackles it every turn: as it is, with Water Veil
+# (41), already paralysed, and with Gust (16, no touch). Steadfast (80): the player holds it, and the wild
+# Starly's Headbutt (29, a flinch chance) comes first.
+FLAME_BODY, WATER_VEIL, STEADFAST = 49, 41, 80
+CASES.update({
+	**{f"flame-{name}{k}": Case(WILD, (0x8C000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                            {**LONG, **player_move(33, 35), (1, ABILITY): bytes([FLAME_BODY]), **extra})
+	   for i, (name, extra) in enumerate((("plain", {}), ("veil", {(0, ABILITY): bytes([WATER_VEIL])}),
+	                                      ("paralysed", {(0, 0x6C): bytes([0x40])}),
+	                                      ("gust", player_move(16, 35))))
+	   for k in range(6)},
+	**{f"steadfast{k}": Case(WILD, (0x8C800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                         {**LONG, **player_move(33, 35), (0, ABILITY): bytes([STEADFAST]),
+	                          (1, 0x0C): u16(29) + u16(29), (1, 0x2C): bytes([15, 15]), (1, 0x06): u16(300)})
+	   for k in range(8)},
+})
 # Rivalry (79): the male player's Turtwig and the wild Starly made male or female (as the charm cases); the
 # Starly with Rivalry Tackles the player, or the player with it Tackles the Starly; and a trainer's Pokémon
 # given it chooses under flag 0x01, its gender left as the game made it.

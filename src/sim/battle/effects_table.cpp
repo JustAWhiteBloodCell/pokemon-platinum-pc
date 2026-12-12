@@ -371,6 +371,10 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 			                        who));
 		}
 		self.condition &= ~(kBideLock | kBideTurns);  // a flinch ends Bide (battle-moves.md, Bide)
+		// Steadfast: a Speed stage up after the flinch, with no draw (battle.md, Abilities)
+		if (self.ability == raw(Ability::Steadfast) && self.stages[Speed] < kMaxStage) {
+			++self.stages[Speed];
+		}
 		return false;
 	}
 	if (sleeps(self)) {

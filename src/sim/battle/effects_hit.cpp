@@ -299,6 +299,31 @@ Result<void> paralysingTouch(Context &c, std::uint8_t target) {
 	return {};
 }
 
+// Flame Body's touch: the toucher is burned, unless Water Veil, Leaf Guard in sun, a Fire type or Safeguard
+// on its side keeps it free (the draw is made all the same).
+Result<void> burningTouch(Context &c, std::uint8_t target) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	if (self.status != 0) {
+		return {};
+	}
+	if (self.ability == raw(Ability::Synchronize)) {
+		return fail("battle: Flame Body on a battler with Synchronize is not measured");
+	}
+	if (s.rng.next() % kTouchRoll >= kTouchOdds) {
+		return {};
+	}
+	const bool sunGuard = self.ability == raw(Ability::LeafGuard) && weatherAt(s) == Weather::Sun;
+	const bool fiery = std::ranges::contains(self.types, raw(Type::Fire));
+	if (self.ability != raw(Ability::WaterVeil) && !sunGuard && !fiery && !guarded(s, c.who)) {
+		if (s.battlers[target].hp == 0) {
+			return fail("battle: Flame Body's burn as its holder faints is not measured");
+		}
+		self.status |= kBurned;
+	}
+	return {};
+}
+
 // Cute Charm's touch: one draw; the toucher of the other gender is then infatuated with the holder
 // (battle.md, Infatuation). No draw at a toucher already infatuated.
 Result<void> infatuatingTouch(Context &c, std::uint8_t target) {
@@ -325,7 +350,8 @@ struct Touch {
 	Ability ability;
 	Result<void> (*touch)(Context &, std::uint8_t);
 };
-constexpr std::array<Touch, 2> kTouches{{{Ability::Static, paralysingTouch},
+constexpr std::array<Touch, 3> kTouches{{{Ability::Static, paralysingTouch},
+                                         {Ability::FlameBody, burningTouch},
                                          {Ability::CuteCharm, infatuatingTouch}}};
 
 const Touch *touchOf(const Battler &holder) {
@@ -345,16 +371,16 @@ Result<void> touched(Context &c, std::uint8_t target, const Action &a) {
 		return {};
 	}
 	if (c.state.count == kDoubleCount) {
-		return fail("battle: Static or Cute Charm in a double battle is not measured");
+		return fail("battle: Static, Flame Body or Cute Charm in a double battle is not measured");
 	}
 	return t->touch(c, target);
 }
 
-// A touch of a Static or Cute Charm holder on a path whose order is not measured: a strike of a multi-hit
-// move, fixed damage, Bide, Beat Up or U-turn (battle.md, Abilities).
+// A touch of a holder in kTouches on a path whose order is not measured: a strike of a multi-hit move, fixed
+// damage, Bide, Beat Up or U-turn (battle.md, Abilities).
 Result<void> touchUnmeasured(const Context &c, std::uint8_t target) {
 	if (touchOf(c.state.battlers[target]) != nullptr && (c.move.flags & kContact) != 0) {
-		return fail("battle: Static or Cute Charm after this kind of hit is not measured");
+		return fail("battle: Static, Flame Body or Cute Charm after this kind of hit is not measured");
 	}
 	return {};
 }

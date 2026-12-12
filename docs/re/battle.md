@@ -1409,22 +1409,22 @@ ability that acts with a status. The table is in data.cpp (`abilityPlayed`); wha
 knowledge, a `guess` for each until a harness run plays it.
 
 Refused always: Drizzle, Speed Boost, Water Absorb, Compound Eyes, Color Change, Rough Skin, Wonder Guard,
-Effect Spore, Huge Power, Poison Point, Sand Stream, Flame Body, Truant, Forecast, Marvel Scale, Drought,
-Tangled Feet, Steadfast, Anger Point, Heatproof, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability,
-Skill Link, No Guard, Stall, Technician, Forewarn, Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid
-Rock, Snow Warning and Bad Dreams. Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in
-a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status;
-Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or
-refused where they act, by the code that reads them: the rest, among them the pinch abilities, Levitate,
-Synchronize and the weather abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do
-nothing the battle reads (`guess`); Sturdy acts only on the one-hit moves, which are refused.
+Effect Spore, Huge Power, Poison Point, Sand Stream, Truant, Forecast, Marvel Scale, Drought, Tangled Feet,
+Anger Point, Heatproof, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall,
+Technician, Forewarn, Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, Snow Warning and Bad
+Dreams. Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in a double battle; Sticky
+Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status; Aftermath as its battler
+faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused where they act, by the
+code that reads them: the rest, among them the pinch abilities, Levitate, Synchronize and the weather
+abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do nothing the battle reads
+(`guess`); Sturdy acts only on the one-hit moves, which are refused.
 
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
 Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634; with Rivalry, 662; with
-Soundproof, 674; with False Swipe and Pressure, 682; with Hustle and Pure Power, 701. The abilities left,
-ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the number alone after: Steadfast 13 (2),
-Snow Warning 11 (2), Flame Body 8 (4). None of the recorded battles (build/*.txt) but the static, fat, charm,
-rival, sound, pressure and attack cases holds one.
+Soundproof, 674; with False Swipe and Pressure, 682; with Hustle and Pure Power, 701; with Flame Body and
+Steadfast, 711. The abilities left, ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the
+number alone after: Snow Warning 11 (2). None of the recorded battles (build/*.txt) but the static, fat,
+charm, rival, sound, pressure, attack, flame and steadfast cases holds one.
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep
@@ -1517,6 +1517,20 @@ attack cases, the player with either Tackling or Embering a wild Starly, and a t
 with Tackle and Ember, under flags 0x01 and 0x03: 38 cases, 174 of 174 turns the same. With Hustle's Attack
 not read, 141 of 149; its accuracy not read, 162 of 166; its accuracy cut on special moves too, 160 of 166;
 Pure Power not read, 132 of 142. Refused, as not measured: Hustle under Gravity.
+
+**Flame Body** (49): after a hit with a move that touches lands on its holder and deals damage, with the
+toucher standing and free of a status, one draw: `draw % 10 < 3` burns the toucher. Water Veil, Leaf Guard in
+sun, a Fire type and Safeguard on its side stop the burn after the draw; a toucher with a status takes no
+draw. It is the third row of the touch table, beside Static and Cute Charm (`likely`, from the explainer).
+`confirmed`: `battle_turns.py`'s flame cases, a wild Starly with Flame Body Tackled every turn by the player
+as it is, with Water Veil, already paralysed, and with Gust (no touch): 24 cases, 144 of 144 turns the same.
+With no burn, 123 of 128; Water Veil not read, 110 of 116; a draw at a toucher with a status, 93 of 104.
+Refused, as not measured: the paths Static refuses, a toucher with Synchronize, and the burn as the holder
+faints.
+
+**Steadfast** (80): a battler that flinches gains a Speed stage, with no draw, unless at +6 (`likely`, from
+the explainer). `confirmed`: `battle_turns.py`'s steadfast cases, the player with it and a faster wild Starly
+using Headbutt: 8 cases, 48 of 48 turns the same; with no stage, 12 of 20.
 
 ## The AI's ability guess
 
