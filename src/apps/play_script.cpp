@@ -305,6 +305,10 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	}
 	told.fieldSeed = wild_.field.state;
 	told.hour = hour_;
+	// 566's place: the zone header's +0x12 low byte (script-commands/500-599.md, Command 566).
+	if (state.zone < wildWorld_->zonePlaces.size()) {
+		told.place = wildWorld_->zonePlaces[state.zone];
+	}
 	// The date with its weekday, 0 Sunday: 1 January 2000 was a Saturday (script-commands/500-599.md, Command 564).
 	constexpr std::uint32_t kWeekdayOfDayZero = 6, kWeekdays = 7;
 	if (const auto days = sim::new_game::dayCount({date_[0], date_[1], date_[2]})) {

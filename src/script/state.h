@@ -260,7 +260,7 @@ struct ScriptState {
 	// kind | parameter << 16, oldest first.
 	std::array<std::uint32_t, 4> journal{};
 	// Save section 27's group 1, which 568 reads, and group 2, which 566 writes.
-	std::array<Record, 4> group1{}, group2{};
+	std::array<Record, kGroupEntries> group1{}, group2{};
 	// Section 27's bytes that 568 gives for kinds 2, 7, 11, 13, 14 and 19, in that order (`kGroup1Kinds`); what
 	// writes them is not known (O60).
 	std::array<std::uint8_t, 6> kindBytes{};

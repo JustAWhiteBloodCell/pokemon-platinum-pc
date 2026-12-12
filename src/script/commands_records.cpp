@@ -68,25 +68,6 @@ Result<Flow> onAddJournal(Machine &m) {
 	return Flow::Yield;
 }
 
-// 566 (script-commands/500-599.md, Command 566). 566 and 696 (script-commands/500-599.md, Command 566): an entry of
-// group 2 of the record's kind stays while its count is under 3; otherwise it, or the first free entry, takes the
-// record.
-Result<void> writeGroup2(ScriptState &s, const Record &r) {
-	constexpr std::uint8_t kRenewAt = 3;
-	auto &list = s.group2;
-	auto at = std::ranges::find(list, r.kind, &Record::kind);
-	if (at != list.end() && at->count < kRenewAt) {
-		return {};
-	}
-	if (at == list.end()) {
-		at = std::ranges::find(list, std::uint8_t{0}, &Record::kind);
-	}
-	if (at == list.end()) {
-		return fail("with no free entry: what the game reuses is not known (O59)");
-	}
-	*at = r;
-	return {};
-}
 
 // 567's topics (script-commands/500-599.md, Command 567): K 1 to kTopics. The rows whose builder writes a record,
 // those that copy their record from the bytes 568 gives (kGroup1Kinds), and those whose word mode 0 prepares.
@@ -97,11 +78,11 @@ constexpr std::array<std::uint16_t, 4> kUnknownWordTopics{6, 13, 14, 19};
 constexpr std::uint16_t kInterviewBank = 0x26D, kTopicMessageBase = 2, kInterviewEvent = 3;
 constexpr std::uint16_t kWordMode = 0, kAnswerMode = 1;
 
-// 567's group 1 entry: one of the topic stays while its count is under 3; else it, the first free entry, or the first
-// entry at count 3 or more takes the record; else nothing is written.
-void writeGroup1(ScriptState &s, const Record &r) {
+// A group 1 or group 2 entry (script-commands/500-599.md, Commands 566 and 567): one of the record's kind stays while
+// its count is under 3; else it, the first free entry, or the first entry at count 3 or more takes the record; else
+// nothing is written.
+void writeGroup(std::array<Record, kGroupEntries> &list, const Record &r) {
 	constexpr std::uint8_t kRenewAt = 3;
-	auto &list = s.group1;
 	auto at = std::ranges::find(list, r.kind, &Record::kind);
 	if (at != list.end()) {
 		if (at->count >= kRenewAt) {
@@ -189,7 +170,7 @@ Result<Flow> onInterview(Machine &m) {
 			}
 			r.value = *lead;
 		}
-		writeGroup1(s, r);
+		writeGroup(s.group1, r);
 		// A topic that copies 568's bytes uses them up, whether or not its record was written.
 		if (const auto at = std::ranges::find(kGroup1Kinds, *topic); at != kGroup1Kinds.end()) {
 			s.kindBytes[static_cast<std::size_t>(at - kGroup1Kinds.begin())] = 0;
@@ -208,9 +189,7 @@ Result<Flow> onAddRecord(Machine &m) {
 		return fail("566 needs the game clock's date and the zone's place");
 	}
 	constexpr std::uint8_t kKind = 6;
-	if (auto put = writeGroup2(m.state(), Record{kKind, 0, *m.input().date, *v, *m.input().place}); !put) {
-		return fail(std::format("566 {}", put.error().message));
-	}
+	writeGroup(m.state().group2, Record{kKind, 0, *m.input().date, *v, *m.input().place});
 	return Flow::Continue;
 }
 
@@ -222,9 +201,7 @@ Result<Flow> onAddRecord780(Machine &m) {
 	}
 	constexpr std::uint8_t kKind = 0x19;
 	constexpr std::uint16_t kValue = 1, kPlace = 0;
-	if (auto put = writeGroup2(m.state(), Record{kKind, 0, *m.input().date, kValue, kPlace}); !put) {
-		return fail(std::format("780 {}", put.error().message));
-	}
+	writeGroup(m.state().group2, Record{kKind, 0, *m.input().date, kValue, kPlace});
 	return Flow::Continue;
 }
 
@@ -248,9 +225,7 @@ Result<Flow> onRecordMember(Machine &m) {
 	r.language = note->language;
 	r.version = note->version;
 	r.name = note->name;
-	if (auto put = writeGroup2(m.state(), r); !put) {
-		return fail(std::format("696 {}", put.error().message));
-	}
+	writeGroup(m.state().group2, r);
 	return Flow::Continue;
 }
 

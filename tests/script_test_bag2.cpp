@@ -75,7 +75,11 @@ void bag2() {
 		PT_CHECK((run({old}, 2, true) == Records{five, {}, {}, {}}));
 		const script::Record other{5, 1, {}, 0, 0};
 		PT_CHECK((run({other}, 2, true) == Records{other, five, {}, {}}));
-		PT_CHECK((!run({other, other, other, other}, 2, true)));
+		// All four taken by other kinds: the first counted 3 or more is written, else nothing; an empty entry comes first.
+		PT_CHECK((run({other, other, other, other}, 2, true) == Records{other, other, other, other}));
+		const script::Record spent{5, 3, {}, 0, 0}, spentMore{5, 4, {}, 0, 0};
+		PT_CHECK((run({other, spentMore, spent, other}, 2, true) == Records{other, five, spent, other}));
+		PT_CHECK((run({spent, {}, {}, {}}, 2, true) == Records{spent, five, {}, {}}));
 		PT_CHECK(!run({}, 2, false));
 		// 780 writes kind 0x19 with value 1 and place 0 the same way (script_story.py).
 		Builder f780(1);

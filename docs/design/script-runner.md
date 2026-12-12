@@ -121,8 +121,7 @@ and adds the id to `ScriptState::removed`, which the field's `follow` takes, rem
 that id (script-commands/100-199.md, Command 101). Play answers from the field's people (`sim::flagOf`).
 
 566 writes an entry of `ScriptState::group2` with `Input::date` (the game clock's) and `Input::place` (the zone
-header's), and fails without them; play gives neither yet, and a full list fails too (script-commands/500-599.md, Command 566;
-O59). 445 writes `Input::facing` to its variable and fails without it; play gives the field's facing. 813, 814, 818 and 825 add to
+header's), as 567 writes group 1, and fails without them; play gives both (script-commands/500-599.md, Command 566). 445 writes `Input::facing` to its variable and fails without it; play gives the field's facing. 813, 814, 818 and 825 add to
 `groundShows`, which the field takes, showing or hiding the people with no ground (script-commands/800-899.md,
 Command 813). 824 sets `lift`, which the field takes, lifting person 0xF (script-commands/800-899.md, Command 824). 391 adds to
 `placements`, which `FieldWorld::place` makes after `follow` (script-commands/300-399.md, Command 391). 390 adds to

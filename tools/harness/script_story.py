@@ -8,10 +8,13 @@ holds four entries of 0x30 bytes from +0x0C. Checked, each from a fresh load:
 - an entry of kind 6 with a count under 3 stops a second 566 (v 2 after v 1 changes nothing); with its count set to 3
   it is written again, count 0 and v 2;
 - with kind 5 in entry 0, entry 1 is written;
+- with all four entries of other kinds (1, 2, 3, 5): at counts 0, nothing changes; with counts 1, 2, 3 and 0, entry 2
+  (the first counted 3 or more) is written; with 4 in entry 1, entry 1; with 3 in entries 1 and 2, entry 1; with 255
+  in entry 0, entry 0; and with entry 0 counted 3 and entry 1 empty, entry 1 (an empty entry first);
 - the cry comes in 566's frame;
 - 780 (no operands) writes as 566 does, of kind 0x19 with v 1 and place 0: entry 0 into an empty group, a second 780
   changes nothing, an entry of kind 0x19 counted 3 is written again, and past kind 5 entry 1; in its own frame.
-About 1 min. usage: run.sh script_story.py ROM
+About 2 min. usage: run.sh script_story.py ROM
 """
 import sys
 from pathlib import Path
@@ -23,11 +26,12 @@ from script_commands import words  # noqa: E402
 
 SAVE = 0x0227E1B0 - 0x14
 GROUP = 0x0C
+ENTRY, ENTRIES = 0x30, 4
 
 
-def stored(nds: Nds, values: list[int], before=None, command=566) -> tuple:
-    """After `566 v` for each of `values` and a cry: entries 0 and 1 of group 2 as (kind, count, date, v, place), and
-    the frames from the last 566 to the cry. With `command` 780, one 780 for each of `values`."""
+def stored(nds: Nds, values: list[int], before=None, command=566, entries=2) -> tuple:
+    """After `566 v` for each of `values` and a cry: the first `entries` entries of group 2 as (kind, count, date, v,
+    place), and the frames from the last 566 to the cry. With `command` 780, one 780 for each of `values`."""
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
     section = SAVE + 0x14 + nds.u32(SAVE + 0x2002C + 16 * 27)
@@ -45,7 +49,7 @@ def stored(nds: Nds, values: list[int], before=None, command=566) -> tuple:
     def cried(addr, size):
         log.append(("cry", frame[0]))
         if not got:
-            got.extend([entry(section + GROUP), entry(section + GROUP + 0x30)])
+            got.extend([entry(section + GROUP + ENTRY * i) for i in range(entries)])
 
     hooks = {sc.handler(nds, 73): on73, sc.handler(nds, command): lambda a, n: log.append(("566", frame[0])),
              sc.CRY: cried}
@@ -93,6 +97,24 @@ def main() -> int:
 
     got = stored(nds, [7], other)
     check("past an entry of another kind, entry 1", got[0][0] == 5 and got[1] == (6, 0, date, 7, 1), got)
+
+    def full(kinds, counts):
+        def fill(n, at):
+            for i, (k, c) in enumerate(zip(kinds, counts)):
+                nds.write(at + ENTRY * i, bytes([k, c, 0, 0]) + bytes([1, 2, 3, 4]) + bytes([10 + i, 0, 20 + i, 0]))
+        return fill
+
+    def kept(i, k, c):
+        return (k, c, "01020304", 10 + i, 20 + i)
+
+    others = (1, 2, 3, 5)
+    for counts, written in (((0, 0, 0, 0), None), ((1, 2, 3, 0), 2), ((0, 4, 0, 0), 1), ((0, 3, 3, 0), 1),
+                            ((255, 0, 0, 0), 0)):
+        got = stored(nds, [7], full(others, counts), entries=ENTRIES)
+        want = tuple((6, 0, date, 7, 1) if i == written else kept(i, others[i], counts[i]) for i in range(ENTRIES))
+        check(f"all four taken, counts {counts}: entry {written}", got[:ENTRIES] == want, got)
+    got = stored(nds, [7], full((5, 0, 0, 0), (3, 0, 0, 0)), entries=ENTRIES)
+    check("an empty entry before one counted 3", got[:2] == (kept(0, 5, 3), (6, 0, date, 7, 1)), got)
     kind = 0x19
     got = stored(nds, [0], command=780)
     check("780 writes entry 0", got == ((kind, 0, date, 1, 0), empty, 0), got)

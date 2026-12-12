@@ -237,6 +237,8 @@ inline constexpr std::array<std::uint16_t, 6> kGroup1Kinds{2, 7, 11, 13, 14, 19}
 inline constexpr std::size_t kPokemonNameSlots = 11;
 inline constexpr std::uint16_t kNameEnd = 0xFFFF;
 
+// The entries of each of save section 27's groups 1 and 2.
+inline constexpr std::size_t kGroupEntries = 4;
 // An entry of save section 27's groups 1 and 2 (script-commands/500-599.md, Commands 566 and 568).
 struct Record {
 	std::uint8_t kind = 0;  // 0: empty
