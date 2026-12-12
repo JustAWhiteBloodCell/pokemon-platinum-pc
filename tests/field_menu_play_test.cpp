@@ -238,6 +238,12 @@ void drawnInPlay(const rom::Image &image) {
 			 withName->step(**game, press(Action::Confirm)) && withName->optionsScreen());
 	shown = withName->overlays(*renderer, {}, {});
 	PT_CHECK(shown && shown->size() == 1 && (*shown)[0].size == (std::array<float, 2>{256, 192}));
+	// The engine's hint for the controls screen, and item asking for it once (controls.md).
+	PT_CHECK(withName->optionsScreen()->hint.empty() && !withName->takeControlsAsked());
+	withName->setControlsHint("Y Controls");
+	PT_CHECK(withName->optionsScreen()->hint.size() == 10);
+	PT_CHECK(withName->step(**game, press(Action::Item)) && withName->optionsScreen() && withName->takeControlsAsked() &&
+			 !withName->takeControlsAsked());
 	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->optionsScreen() && withName->menu() &&
 			 !withName->takeOptions());
 	// Pokémon opens the party screen over the whole screen, the first member chosen; CANCEL goes back to the menu.

@@ -5,6 +5,9 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include <algorithm>
+
+#include "apps/naming_screen.h"
 #include "apps/options_screen.h"
 #include "rom_fixture.h"
 
@@ -54,6 +57,20 @@ void leaveUnchanged() {
 	s.row = static_cast<std::uint8_t>(Row::Close);
 	apps::stepOptionsScreen(s, press(Action::Confirm));
 	PT_CHECK(s.kept == false);
+}
+
+// Item asks for the engine's controls screen and changes nothing else; not while the question is out.
+void controlsAsked() {
+	using input::Action;
+	apps::OptionsScreen s = apps::openOptionsScreen(sim::options::kNewGameWord);
+	const auto before = s;
+	apps::stepOptionsScreen(s, press(Action::Item));
+	PT_CHECK(s.controlsAsked && s.now == before.now && s.row == before.row && !s.kept && s.sounds.empty());
+	s.controlsAsked = false;
+	s.now.values[static_cast<std::size_t>(Row::Sound)] = 1;
+	apps::stepOptionsScreen(s, press(Action::Cancel));
+	apps::stepOptionsScreen(s, press(Action::Item));
+	PT_CHECK(s.question && !s.controlsAsked);
 }
 
 // The question prints 32 letters at the chosen speed; YES/NO comes 7 frames after (39, 135 and 263 frames from B;
@@ -135,6 +152,22 @@ void playersRom() {
 	s.question = 0;
 	s.asking = 1;
 	PT_CHECK(apps::optionsPicture(*art, s).rgba != framed.rgba);
+	// The hint is drawn at the title bar's right end, and only there.
+	apps::OptionsScreen plain = apps::openOptionsScreen(1), hinted = plain;
+	hinted.hint = {*apps::typedCode('Y'), *apps::typedCode(' '), *apps::typedCode('C')};
+	const render::Picture a = apps::optionsPicture(*art, plain), b = apps::optionsPicture(*art, hinted);
+	std::size_t differ = 0, outside = 0;
+	for (std::uint32_t y = 0; y < 192; ++y) {
+		for (std::uint32_t x = 0; x < 256; ++x) {
+			const std::size_t at = (y * 256 + x) * 4;
+			if (!std::equal(a.rgba.begin() + static_cast<std::ptrdiff_t>(at), a.rgba.begin() + static_cast<std::ptrdiff_t>(at + 4),
+							b.rgba.begin() + static_cast<std::ptrdiff_t>(at))) {
+				++differ;
+				outside += y >= 16 || x < 192 ? 1 : 0;
+			}
+		}
+	}
+	PT_CHECK(differ > 0 && outside == 0);
 }
 
 }  // namespace
@@ -144,6 +177,7 @@ int main() {
 	leaveUnchanged();
 	questionTiming();
 	answers();
+	controlsAsked();
 	playersRom();
 	return test::finish("options_screen_test");
 }

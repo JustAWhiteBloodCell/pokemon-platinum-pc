@@ -284,6 +284,10 @@ public:
 	[[nodiscard]] const std::optional<CardScreen> &card() const { return card_; }
 	// The options screen while it is open (options.md), and the word it closed with, once.
 	[[nodiscard]] const std::optional<OptionsScreen> &optionsScreen() const { return options_; }
+	// The Options screen's hint for the controls screen, in plain letters (controls.md); empty, the screen is the game's.
+	void setControlsHint(std::string_view hint);
+	// Whether the Options screen asked for the controls screen since the last call.
+	[[nodiscard]] bool takeControlsAsked();
 	[[nodiscard]] std::optional<std::uint16_t> takeOptions() { return std::exchange(optionsChosen_, std::nullopt); }
 	// Whether a screen that closed the field (the bag, the party, the Pokédex, the trainer card, the options) closed
 	// since the last call: the field starts again (Game::fieldStarted).
@@ -455,6 +459,8 @@ private:
 	std::shared_ptr<const render::Texture> dexTexture_;
 	OptionsArt optionsArt_;
 	std::optional<OptionsScreen> options_;
+	std::vector<std::uint16_t> controlsHint_;
+	bool controlsAsked_ = false;
 	NamingArt namingArt_;
 	PhraseArt phraseArt_;
 	std::optional<PhraseScreen> phrase_;

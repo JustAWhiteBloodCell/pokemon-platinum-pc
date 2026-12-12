@@ -40,6 +40,10 @@ struct OptionsScreen {
 	std::optional<std::uint8_t> asking;     // the YES/NO cursor, once the question is out
 	std::optional<bool> kept;            // set as the screen closes: whether the changes are kept
 	std::vector<std::uint16_t> sounds;   // played this frame
+	// The engine's own: item asks for the controls screen (controls.md), and the hint saying so in the title's bar,
+	// in the font's codes; with no hint the screen is the game's.
+	bool controlsAsked = false;
+	std::vector<std::uint16_t> hint;
 	bool operator==(const OptionsScreen &) const = default;
 };
 inline constexpr std::uint16_t kOptionsMoveSound = 0x5DC, kOptionsKeepSound = 0x61B;
@@ -52,14 +56,16 @@ inline constexpr std::uint16_t kOptionsAskAfter = 7;
 // One frame. Up and Down move between the rows, Left and Right change the row's setting. Confirm on Close, or Cancel,
 // closes: at once with nothing changed, else after the question, YES keeping the changes and NO or Cancel dropping
 // them. Keys wait while the question prints; YES/NO's cursor does not wrap. Sound 0x5DC for each move, change and
-// answer and for leaving unchanged; YES adds 0x61B (options.md, Sounds).
+// answer and for leaving unchanged; YES adds 0x61B (options.md, Sounds). Item, outside the question, sets
+// controlsAsked for the caller to take.
 void stepOptionsScreen(OptionsScreen &screen, const input::Actions &pressed);
 
 // The options word after the screen closed: the changes, or `word` as it was.
 [[nodiscard]] std::uint16_t optionsWordAfter(const OptionsScreen &screen, std::uint16_t word);
 
 // The screen, 256 x 192, opaque: the backdrop, the title, the rows with the chosen values in the window's colours 3
-// and 4, the bar on the cursor's row, the help line in the chosen frame, and YES/NO while asking.
+// and 4, the bar on the cursor's row, the help line in the chosen frame, and YES/NO while asking; the hint, if any,
+// at the bar's right end.
 [[nodiscard]] render::Picture optionsPicture(const OptionsArt &art, const OptionsScreen &screen);
 
 }  // namespace pt::apps

@@ -4,6 +4,7 @@
 
 #include "apps/battle_screen.h"
 #include "apps/menu_draw.h"
+#include "apps/naming_screen.h"
 #include "sim/eggs.h"
 #include "assets/battle_art.h"
 #include "formats/encounters.h"
@@ -294,6 +295,7 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 	}
 	if (options_) {
 		stepOptionsScreen(*options_, pressed);
+		controlsAsked_ = controlsAsked_ || std::exchange(options_->controlsAsked, false);
 		sounds_.insert(sounds_.end(), options_->sounds.begin(), options_->sounds.end());
 		if (options_->kept) {
 			if (*options_->kept) {
@@ -404,6 +406,7 @@ bool FieldMenus::stepFieldMenuOpen(const Game &game, const input::Actions &press
 			}
 		} else if (*chosen == FieldEntry::Options) {
 			options_ = openOptionsScreen(game.scripts().options);
+			options_->hint = controlsHint_;
 		} else if (*chosen == FieldEntry::Save) {
 			saveChosen_ = true;
 			open_->closed = true;
@@ -558,5 +561,23 @@ rom::Result<void> FieldMenus::openFame(const Game &game) {
 	fame_.emplace(std::move(entries), std::move(members), std::move(name), std::move(player));
 	return {};
 }
+
+}  // namespace pt::apps
+
+namespace pt::apps {
+
+void FieldMenus::setControlsHint(std::string_view hint) {
+	controlsHint_.clear();
+	for (const char c : hint) {
+		if (const auto code = typedCode(static_cast<unsigned char>(c))) {
+			controlsHint_.push_back(*code);
+		}
+	}
+	if (options_) {
+		options_->hint = controlsHint_;
+	}
+}
+
+bool FieldMenus::takeControlsAsked() { return std::exchange(controlsAsked_, false); }
 
 }  // namespace pt::apps

@@ -171,6 +171,10 @@ void stepOptionsScreen(OptionsScreen &screen, const input::Actions &pressed) {
 		}
 		return;
 	}
+	if (input::has(pressed, Action::Item)) {
+		screen.controlsAsked = true;
+		return;
+	}
 	const bool leave = input::has(pressed, Action::Cancel) || (input::has(pressed, Action::Confirm) && screen.row == kClose);
 	if (leave) {
 		if (screen.now == screen.start) {
@@ -207,6 +211,11 @@ render::Picture optionsPicture(const OptionsArt &art, const OptionsScreen &scree
 	}
 	const auto title = word(art, kTitle);
 	writeLetters(out, art.font, title, kTitleX, kTitleY, art.menu.windowColors[kInk], art.menu.windowColors[kShadow]);
+	if (!screen.hint.empty()) {
+		const std::int64_t hintX = 256 - kTitleX - lettersWidth(art.font, screen.hint);
+		writeLetters(out, art.font, screen.hint, hintX, kTitleY, art.menu.windowColors[kInk],
+					 art.menu.windowColors[kShadow]);
+	}
 	paste(out, menuWindow(art.menu, kRowsColumns, kRowsTiles), kRowsX - 8, kRowsY - 8);
 	for (std::size_t row = 0; row < sim::options::kRows; ++row) {
 		drawRow(out, art, screen, row);

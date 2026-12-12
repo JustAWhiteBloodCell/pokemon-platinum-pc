@@ -418,7 +418,7 @@ target_link_libraries(pt_options_screen PUBLIC pt_player_options pt_menu_draw pt
 add_executable(options_screen_view src/apps/options_screen_view.cpp)
 target_link_libraries(options_screen_view PRIVATE pt_options_screen)
 add_executable(options_screen_test tests/options_screen_test.cpp)
-target_link_libraries(options_screen_test PRIVATE pt_options_screen)
+target_link_libraries(options_screen_test PRIVATE pt_options_screen pt_naming_screen)
 add_test(NAME options_screen COMMAND options_screen_test)
 add_library(pt_dex_screen STATIC src/apps/dex_screen.cpp src/apps/dex_screen_entry.cpp src/apps/dex_screen_area.cpp)
 target_link_libraries(pt_dex_screen PUBLIC pt_menu_draw pt_input pt_dex_list pt_species pt_fs)

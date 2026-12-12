@@ -22,6 +22,9 @@ engine's own state saves and loads it.
   speed. YES keeps the changes; NO or B drops them.
 - The help line is drawn in the frame the frame row shows.
 - Sounds: 0x5DC for each move, change and answer and for leaving unchanged; YES adds 0x61B.
+- Not the game's: item (Y, Q) asks for the engine's controls screen ([controls.md](controls.md)), outside the
+  question, and changes nothing here. `FieldMenus::setControlsHint` puts a hint saying so at the right end of the
+  title's bar; with no hint the picture is the game's.
 
 `FieldMenus` opens it on OPTIONS, over the whole screen. When it closes with YES, `stepMenusInPlay` gives the new word
 to `Game::setOptions`. `tests/field_menu_screens_test.cpp` (`optionsInPlay`) opens it in play, compares the picture, and
