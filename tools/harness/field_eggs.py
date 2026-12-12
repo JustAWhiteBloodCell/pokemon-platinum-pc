@@ -7,6 +7,8 @@ Checked, each from a fresh load:
 - the counter 3: it is 2 after the fifth step (250 + 5 = 255), and the step count is then 0 and counts on;
 - the counter 0: the fifth step starts common script 2031 (0x0203E880 with r1 2031), and the counter stays 0;
 - the counter 3 and the step count left as the state has it: no change in 4 steps (the count is not at 251 or more);
+- a Magmar (species 126, only ability 49) added after the egg by `150 126 30 0 0x800C`, its section A + 0x0D read as
+  49, the counter 3: 1 after the fifth step (a cycle takes 2);
 - the counter 0, then 2031 run with B every 30 frames (no nickname): the member's decrypted sections change only in
   the friendship (120), the IV word's egg bit, the name, the met place (B + 0x1E and D + 0x18, the zone's place) and
   the met date (D + 0x13-0x15); the Pokédex's caught and seen bits for the species are set.
@@ -28,12 +30,14 @@ START_SCRIPT, HATCH_SCRIPT = 0x0203E880, 2031
 STEPS_BEFORE, CYCLE = 250, 255
 GIVE_FRAMES, KEY_EVERY, WALK_FRAMES, TURN_FRAMES = 400, 20, 900, 48
 HATCH_FRAMES, B_EVERY = 1800, 30
+GIVE, MAGMAR, MAGMAR_LEVEL, RESULT, FLAME_BODY, ABILITY = 150, 126, 30, 0x800C, 49, 0x0D
 DEX, CAUGHT_AT, SEEN_AT = 0x0227F4D8, 0x04, 0x44  # the Pokédex's section, its caught and seen bits
 NAME = range(0x00, 0x16)  # section C's name
 
 
-def given(nds: Nds) -> None:
-    """The house state with an egg in slot 0, from the rewritten test-bed script."""
+def given(nds: Nds, warm: bool = False) -> None:
+    """The house state with an egg in slot 0, and with `warm` a Magmar in slot 1, from the rewritten test-bed
+    script."""
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
     done = []
@@ -41,7 +45,8 @@ def given(nds: Nds) -> None:
     def on73(addr, size):
         if not done:
             done.append(1)
-            nds.write(nds.u32(nds.register("r0") + 8) + 2, words(151, sh.SPECIES, 11, 2))
+            magmar = words(GIVE, MAGMAR, MAGMAR_LEVEL, 0, RESULT) if warm else b""
+            nds.write(nds.u32(nds.register("r0") + 8) + 2, words(151, sh.SPECIES, 11) + magmar + words(2))
 
     nds.hook("exec", sc.handler(nds, 73), on73)
     nds.hold("a")
@@ -65,8 +70,8 @@ def set_counter(nds: Nds, value: int) -> None:
     nds.write(at + 8, struct.pack("<64H", *sh.bt.crypt(halves, check)))
 
 
-def walked(nds: Nds, counter: int, steps_before, steps: int) -> dict:
-    given(nds)
+def walked(nds: Nds, counter: int, steps_before, steps: int, warm: bool = False) -> dict:
+    given(nds, warm)
     set_counter(nds, counter)
     if steps_before is not None:
         nds.write(CYCLE_STEPS_AT, bytes([steps_before]))
@@ -150,6 +155,14 @@ def main() -> int:
     got = walked(nds, 3, None, 4)
     check("counter 3, the state's count: no change in 4 steps", got["counters"] == [3] * 4
           and got["counts"][0] + 3 == got["counts"][-1] and got["started"] is None, got)
+    got = walked(nds, 3, STEPS_BEFORE, 7, warm=True)
+    e = nds.read(sh.bt.PARTY + sh.bt.ENTRY, sh.bt.ENTRY)
+    pid, _, seed = struct.unpack_from("<IHH", e)
+    raw = struct.pack("<64H", *sh.bt.crypt(list(struct.unpack_from("<64H", e, 8)), seed))
+    a = 32 * sh.bt.ORDERS[(pid >> 13 & 31) % 24].index("A")
+    got["slot 1"] = (struct.unpack_from("<H", raw, a)[0], raw[a + ABILITY])
+    check("a Magmar with ability 49, counter 3, count 250: 1 after the fifth step",
+          got["slot 1"] == (MAGMAR, FLAME_BODY) and got["counters"] == [3, 3, 3, 3, 3, 1, 1], got)
     got = hatched(nds)
     a, b, d = got["after"]["A"], got["after"]["B"], got["after"]["D"]
     expected = [("A", sh.FRIENDSHIP), ("B", 0x13), ("B", 0x1E), ("D", 0x13), ("D", 0x14), ("D", 0x15), ("D", 0x18)]

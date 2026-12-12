@@ -512,12 +512,16 @@ long walk with the counter at 3 dropped it at steps 210, 465 and 720: 255 apart.
 
 From the explainer's reading, `likely`, not run: the check is in the after-step chain after the Great Marsh count, and
 does not run when an earlier event of the step fires; a cycle also adds 1 to game record 0xB and sends score event
-0xF before 2031 starts. `guess`: the amount is 2 when a party member that is not an egg has ability 40 or 49, and the
-other eggs lose 1 or 2 but never below 0. Also `likely`, not run: the cycle is 230 steps when today is one of 12
-dates (month and day 1/12, 2/14, 3/3, 4/1, 5/1, 6/11, 7/7, 8/21, 9/7, 9/28, 11/21, 12/14) and save block 0 + 0x10's
-word + 0x34 is 0.
+0xF before 2031 starts.
 
-The hatch writes, `confirmed` by the fourth case of `tools/harness/field_eggs.py` (2031 run to its end with B, so no
+The amount is 2 when a party member that is not an egg has ability 49 (Flame Body), `confirmed` by the fourth case of
+`tools/harness/field_eggs.py` (a Magmar given by 150 after the egg: the counter 3 became 1 on the cycle); ability 40
+(Magma Armor) does the same, `likely` from the explainer's reading, not run. An egg whose counter is below the amount
+loses only what it has (`likely`). Also `likely`, not run: the cycle is 230 steps when today is one of 12 dates (month
+and day 1/12, 2/14, 3/3, 4/1, 5/1, 6/11, 7/7, 8/21, 9/7, 9/28, 11/21, 12/14) and save block 0 + 0x10's word + 0x34 is
+0.
+
+The hatch writes, `confirmed` by the fifth case of `tools/harness/field_eggs.py` (2031 run to its end with B, so no
 nickname): of the member's decrypted sections only these change: friendship 120 (A + 0x0C), the IV word's egg bit
 cleared (B + 0x13 bit 6), the name (the species' over the egg's), the met place (B + 0x1E and D + 0x18, the same
 value) and the met date (D + 0x13-0x15). The egg's own place and date stay. The Pokédex's caught and seen bits for

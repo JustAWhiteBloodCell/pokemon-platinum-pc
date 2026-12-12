@@ -14,8 +14,8 @@
 namespace pt::sim::eggs {
 
 // A cycle every kCycleSteps walking steps (tools/harness/field_eggs.py, `confirmed`): each egg's counter (its
-// friendship) loses 1, or kHastened with a member whose ability is one of kHasteners (the explainer's reading,
-// `guess` for the abilities: 40 and 49).
+// friendship) loses 1, or kHastened with a member that is not an egg whose ability is one of kHasteners (49
+// `confirmed` by the same harness; 40 `likely`, the explainer's reading).
 inline constexpr std::uint8_t kCycleSteps = 255;
 inline constexpr std::uint8_t kHastened = 2;
 inline constexpr std::array<std::uint8_t, 2> kHasteners{40, 49};
