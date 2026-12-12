@@ -118,8 +118,9 @@ open the screen.
 Checked with `pt_play --pad` (SDL's offscreen video, a fresh configuration folder): on the title, back opened it,
 D-pad down and south chose Down, west bound it (taken from Run) and `controls.txt` held `pad:west` under down; in the
 field (`--zone 3`) back opened it and east closed it, and on the Options screen north (item) opened it over the menu;
-back + start quit. Not opened in a battle (the field's loop has it, battles included), and not checked on a Steam
-Deck or a real gamepad ([O28](../open-items.md)).
+in a wild battle on Route 201 (a save with a party, walked into the grass) back opened it at poll 2002, a rebind was
+saved, east closed it at 2121, and the battle then took the presses; back + start quit. Not checked on a Steam Deck
+or a real gamepad ([O28](../open-items.md)).
 
 `controls_screen_test` steps it: moving, binding the next control and the line saying where it was taken from, the
 screen's own control and quit's while waiting, the refusals, clearing, reset and closing, the words, and the pad's
