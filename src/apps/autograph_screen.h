@@ -31,10 +31,14 @@ struct TouchPoint {
 inline constexpr std::uint16_t kAutographOpenSound = 0x5DC, kAutographPenSound = 0x69A, kAutographDoneSound = 0x5DD,
 							   kAutographButtonSound = 0x5E4;
 
-// Frames, counted as menu_autograph.py's probe saw them: the fade in ends and touches count; from DONE to the
-// question's buttons; from a button's touch to its answer taking effect; the fade out.
-inline constexpr std::uint32_t kAutographOpenFrames = 45, kAutographAskFrames = 49, kAutographPressFrames = 17,
-							   kAutographCloseFrames = 32;
+// Frames, counted as menu_autograph.py's probe saw them: the fade in ends and touches count; from a button's touch to
+// its answer taking effect; the fade out. A question prints a letter each kAutographLetterFrames at the options' text
+// speed (4 at mid, the harness's), and its buttons take touches kAutographPrintedFrames past its letters' frames:
+// 49 frames from DONE for entry 10's 11 letters, and 155 into the redo question for entry 11's 38 (the probe's 2
+// frames earlier than this; `likely`).
+inline constexpr std::uint32_t kAutographOpenFrames = 45, kAutographPressFrames = 17, kAutographCloseFrames = 32,
+							   kAutographPrintedFrames = 5;
+inline constexpr std::uint8_t kAutographLetterFrames = 4;
 
 // Drawing; whether the autograph is right (bank 425 entry 10); whether to redo it (entry 11); the fade out after YES.
 enum class AutographStage : std::uint8_t { Opening, Drawing, Asking, Redo, Closing, Closed };
@@ -47,11 +51,16 @@ struct AutographScreen {
 	std::optional<std::uint8_t> button;    // the question's button pressed (0 YES, 1 NO), its answer pending
 	std::uint32_t pressedFrames = 0;       // since that press
 	std::optional<TouchPoint> penWay;      // the pen's last counted move's way on each axis, -1 or 1
+	std::array<std::uint32_t, 2> letters{};  // entry 10's and entry 11's, as their window prints them
+	std::uint8_t letterFrames = kAutographLetterFrames;
+	bool painted = false;  // the canvas's window redrawn since the screen opened: paper colour 2, not the backdrop
 	TouchPoint pen{kCanvasX + kCanvasWidth / 2, kCanvasY + kCanvasHeight / 2};  // the PC's pen
 	std::vector<std::uint16_t> sounds;     // started on this frame
 	bool operator==(const AutographScreen &) const = default;
 };
 
+// The frames into the question asked before its buttons take touches.
+[[nodiscard]] std::uint32_t autographAskFrames(const AutographScreen &screen);
 // One DS frame with the screen touched at `touch` or not.
 void stepAutograph(AutographScreen &screen, std::optional<TouchPoint> touch);
 // One frame on the PC: the pad moves the pen, Confirm held touches where it is, Menu touches DONE.

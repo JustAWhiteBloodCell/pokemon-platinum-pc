@@ -96,6 +96,7 @@ void drawing(AutographScreen &screen, std::optional<TouchPoint> touch) {
 		const TouchPoint from{screen.last->x - kCanvasX, screen.last->y - kCanvasY};
 		const TouchPoint to{touch->x - kCanvasX, touch->y - kCanvasY};
 		line(screen.canvas, from, to);
+		screen.painted = true;
 		const std::int32_t dx = to.x - from.x, dy = to.y - from.y;
 		const std::int32_t most = std::max(std::abs(dx), std::abs(dy));
 		if (most >= kPenSoundMove && std::abs(dx) <= kPenSoundMost && std::abs(dy) <= kPenSoundMost) {
@@ -114,7 +115,7 @@ void drawing(AutographScreen &screen, std::optional<TouchPoint> touch) {
 // press has shown.
 void question(AutographScreen &screen, std::optional<TouchPoint> touch, AutographStage yes, AutographStage no,
 			  bool clears) {
-	if (!screen.button && screen.frames >= kAutographAskFrames && began(screen, touch)) {
+	if (!screen.button && screen.frames >= autographAskFrames(screen) && began(screen, touch)) {
 		for (std::uint8_t b = 0; b < kAnswers.size(); ++b) {
 			if (kAnswers[b].holds(*touch)) {
 				screen.button = b;
@@ -128,6 +129,7 @@ void question(AutographScreen &screen, std::optional<TouchPoint> touch, Autograp
 		const bool yesChosen = *screen.button == kYes;
 		if (yesChosen && clears) {
 			screen.canvas.fill(0);
+			screen.painted = true;
 		}
 		enter(screen, yesChosen ? yes : no);
 	}
@@ -157,6 +159,11 @@ constexpr std::array<Handler, 6> kHandlers{opening, drawing, asking, redo, closi
 bool canvasInk(const AutographCanvas &canvas, std::int32_t x, std::int32_t y) {
 	return x >= 0 && x < kCanvasWidth && y >= 0 && y < kCanvasHeight &&
 		   ((unsigned{canvas[byteOf(x, y)]} >> static_cast<unsigned>(x % kTileSide)) & 1U) != 0;
+}
+
+std::uint32_t autographAskFrames(const AutographScreen &screen) {
+	const std::uint32_t letters = screen.letters[screen.stage == AutographStage::Redo ? 1 : 0];
+	return kAutographPrintedFrames + std::uint32_t{screen.letterFrames} * letters;
 }
 
 void stepAutograph(AutographScreen &screen, std::optional<TouchPoint> touch) {

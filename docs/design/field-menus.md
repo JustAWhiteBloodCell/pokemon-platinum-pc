@@ -257,8 +257,8 @@ opens the same phrase screen for its answers.
 ## The autograph screen
 
 Command 299 ([script-commands/200-299.md](../re/script-commands/200-299.md), Command 299) opens a screen to draw an
-autograph by touch. `apps::stepAutograph` keeps its state (`autograph_screen.h`); what it shows is not drawn yet, and
-play still closes 299 at once (O153). `tools/harness/menu_autograph.py` takes the game's screens, sounds and canvas in
+autograph by touch. `apps::stepAutograph` keeps its state (`autograph_screen.h`) and `autographBottom` draws its
+bottom screen (`autograph_view.h`); play still closes 299 at once (O153). `tools/harness/menu_autograph.py` takes the game's screens, sounds and canvas in
 its cases, `confirmed` where it shows:
 
 - The canvas is 192 x 64 pixels at the bottom screen's (32, 72), paper (240, 240, 240) and ink black. YES writes it
@@ -272,10 +272,20 @@ its cases, `confirmed` where it shows:
   (the explainer's reading; once a stroke in the cases).
 - The screen fades in from black over 36 frames, from 8 frames after 299; touches count from 45. DONE (x 192 to 255,
   y 150 to 189, the explainer's reading) plays 0x5DD and asks at once, in the message box, whether the autograph is
-  right (bank 425 entry 10); YES and NO (x 200 to 247, y 48 to 79 and 88 to 119) take a touch 49 frames later, play
-  0x5E4 and take effect 17 frames after it. YES fades the screen out over 32 frames and ends it with the canvas
+  right (bank 425 entry 10); YES and NO (x 200 to 247, y 48 to 79 and 88 to 119) take a touch once it is printed,
+  play 0x5E4 and take effect 17 frames after it. A question's first letter shows on its second frame, one each 4
+  frames at mid text speed, and its buttons take touches 5 frames past its letters' frames: 49 frames for entry 10's
+  11 letters, 155 into the redo question for entry 11's 38 (2 short of the rule; `likely`). YES fades the screen out over 32 frames and ends it with the canvas
   written; NO asks whether to redo it (entry 11), where YES clears the canvas and NO keeps it, both back to drawing.
   The keys do nothing (case "keys").
+- The bottom screen: `graphic/mysign.narc` member 5's backdrop (tiles 3, colours 0); the canvas in member 0's row 1,
+  its paper the backdrop until the first stroke or redo redraws the window in colour 2 (the game's 240 grey, then
+  248); the title (bank 425 entry 9) centred in the font's row; DONE's sprite (members 7 to 9, colours 1) at (224,
+  175), its animation 1 from DONE to NO on the first question and through YES's fade. A question's message box at
+  tile (2, 1) is the field's in the options' frame style; its YES and NO are `graphic/touch_subwindow.narc`'s
+  buttons (members 2 to 9, YES dark from 9 frames after its touch and light from 13). The fades darken by master
+  brightness. `autograph_screen_test` draws nine of the harness's cases and each equals the game's bottom screen
+  but DONE's lettering (252 pixels), which is in the sprite's colours and not traced (O153).
 - On the PC the pad moves a pen 2 pixels a frame and Confirm held touches where it is; `menu` touches DONE
   ([controls.md](controls.md)). Ours, as the engine has no pointer position yet.
 
