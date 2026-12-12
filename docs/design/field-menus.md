@@ -288,8 +288,10 @@ its cases, `confirmed` where it shows:
   175), its animation 1 from DONE to NO on the first question and through YES's fade. A question's message box at
   tile (2, 1) is the field's in the options' frame style; its YES and NO are `graphic/touch_subwindow.narc`'s
   buttons (members 2 to 9, YES dark from 9 frames after its touch and light from 13). The fades darken by master
-  brightness. `autograph_screen_test` draws nine of the harness's cases and each equals the game's bottom screen
-  but DONE's lettering (252 pixels), which is in the sprite's colours and not traced (O162).
+  brightness. DONE's lettering is bank 425 entry 12 in font 2 (letter colour 14, shadow 7, background 2), centred in a
+  64 x 16 bitmap at y 1 and written over the sprite's first 16 tiles, which its first two OAMs show in colour row 1
+  with row 0's colours (the explainer's reading; the pictures). `autograph_screen_test` draws nine of the harness's
+  cases and each equals the game's bottom screen pixel for pixel.
 - On the PC the pad moves a pen 2 pixels a frame and Confirm held touches where it is; `menu` touches DONE
   ([controls.md](controls.md)). Ours, as the engine has no pointer position yet.
 

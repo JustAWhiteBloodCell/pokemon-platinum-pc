@@ -17,7 +17,7 @@ constexpr std::size_t kColors = 0, kSpriteColors = 1, kBackdropTiles = 3, kBackd
 					  kCells = 8, kAnimations = 9;
 constexpr std::uint16_t kLineBank = 425;
 // Bank 425's lines: the title, the two questions and DONE's label.
-constexpr std::size_t kTitle = 9, kRightQuestion = 10, kRedoQuestion = 11, kLastLine = 12;
+constexpr std::size_t kTitle = 9, kRightQuestion = 10, kRedoQuestion = 11, kLastLine = 12;  // 12: DONE's label
 // The YES/NO box (the explainer's reading of the common touch yes/no box): member 0's two rows, member 1's tiles,
 // and each button's frames from member 2 (YES) and 3 (NO), a button's next frame two members on. YES's top left is
 // at tile (25, 6) and NO's at (25, 11).
@@ -38,11 +38,17 @@ constexpr std::uint32_t kFadeInFrom = 8, kFadeInFrames = 36, kFadeOutStep = 2;
 constexpr std::uint32_t kBrightnessSteps = 16;
 
 // The windows on BG1, by the explainer's reading: the canvas (palette row 1, paper colour 2 and ink 1) and the title
-// (the font's row, 28 x 2 tiles at tile (2, 2), centred). DONE's lettering is in the sprite's colours, not traced yet
-// (O162).
+// (the font's row, 28 x 2 tiles at tile (2, 2), centred).
 constexpr std::size_t kCanvasRow = 1, kPaper = 2, kInk = 1, kBackgroundRows = 3;
 constexpr std::int64_t kTitleX = 16, kTitleY = 16, kTitleWidth = 224;
 constexpr std::uint8_t kLetterInk = 1, kLetterShadow = 2;
+// DONE's lettering (the explainer's reading): entry 12 printed in font 2, centred in a 64 x 16 bitmap at y 1, letter
+// colour 14, shadow 7 and background 2 of the sprite's row 0, then copied over the sprite's first 16 tiles: its left
+// and right 32 x 16 halves, each as 4 x 2 tiles in the sprites' order.
+constexpr std::uint16_t kLabelFont = 2;
+constexpr unsigned kLabelWidth = 64, kLabelHeight = 16, kLabelY = 1, kHalfColumns = 4, kLabelRows = 2;
+constexpr std::array<std::uint8_t, 4> kLabelColors{0, 14, 7, 2};  // by the font's pixel value
+constexpr std::size_t kLabelRow = 1;
 // DONE's sprite, animation 0's first cell, centred at (224, 175).
 constexpr std::int32_t kDoneButtonX = 224, kDoneButtonY = 175;
 
@@ -107,6 +113,47 @@ std::uint32_t fade(const AutographScreen &screen) {
 	return screen.stage == AutographStage::Closed ? kBrightnessSteps : 0;
 }
 
+// The label's bitmap written over the sprite's first tiles.
+Result<void> letterDone(formats::g2d::Tiles &tiles, const formats::Font &font, const formats::Message &label) {
+	constexpr std::size_t kTileBytes = 32, kRowBytes = 4;
+	constexpr unsigned kTile = 8;
+	const std::size_t labelTiles = std::size_t{kLabelWidth / kTile} * kLabelRows;
+	if (tiles.bits != 4 || tiles.data.size() < labelTiles * kTileBytes) {
+		return std::unexpected(Error{std::string(kArchive) + ": DONE's tiles are not 4-bit or too few"});
+	}
+	std::array<std::uint8_t, std::size_t{kLabelWidth} * kLabelHeight> bitmap{};
+	const auto codes = characters(label);
+	std::int64_t x = (std::int64_t{kLabelWidth} - lettersWidth(font, codes)) / 2;
+	for (const std::uint16_t code : codes) {
+		if (code < 1 || code > font.glyphs.size()) {
+			continue;
+		}
+		const std::size_t g = code - 1u;
+		for (int gy = 0; gy < formats::Font::cell; ++gy) {
+			for (int gx = 0; gx < formats::Font::cell; ++gx) {
+				const std::int64_t px = x + gx, py = std::int64_t{kLabelY} + gy;
+				const std::uint8_t v = font.glyphs[g][static_cast<std::size_t>(gy * formats::Font::cell + gx)];
+				if (px >= 0 && px < kLabelWidth && py < kLabelHeight && v < kLabelColors.size()) {
+					bitmap[static_cast<std::size_t>(py * kLabelWidth + px)] = kLabelColors[v];
+				}
+			}
+		}
+		x += g < font.widths.size() ? font.widths[g] : formats::Font::cell;
+	}
+	for (std::size_t t = 0; t < labelTiles; ++t) {
+		const std::size_t half = t / (kHalfColumns * kLabelRows), row = t / kHalfColumns % kLabelRows;
+		const std::size_t column = half * kHalfColumns + t % kHalfColumns;
+		for (unsigned y = 0; y < kTile; ++y) {
+			for (unsigned b = 0; b < kRowBytes; ++b) {
+				const std::size_t at = (row * kTile + y) * kLabelWidth + column * kTile + 2 * b;
+				tiles.data[t * kTileBytes + y * kRowBytes + b] =
+					static_cast<std::uint8_t>(bitmap[at] | bitmap[at + 1] << 4);
+			}
+		}
+	}
+	return {};
+}
+
 std::uint16_t colorAt(const std::vector<std::uint16_t> &colors, std::size_t row, std::size_t k) {
 	const std::size_t i = row * kRowColors + k;
 	return i < colors.size() ? colors[i] : 0;
@@ -157,6 +204,18 @@ Result<AutographArt> readAutographArt(const fs::Tree &tree, std::uint8_t frameSt
 		return std::unexpected(Error{"bank 425: " + (lines ? std::string("too few entries") : lines.error().message)});
 	}
 	art.lines = std::move(*lines);
+	auto labelFile = tree.member(kFontArchive, kLabelFont);
+	auto labelFont = labelFile ? formats::readFont(*labelFile) : std::unexpected(Error{labelFile.error().message});
+	auto lettered = labelFont ? letterDone(art.spriteTiles, *labelFont, art.lines[kLastLine])
+							  : std::unexpected(Error{"DONE's font: " + labelFont.error().message});
+	if (!lettered) {
+		return std::unexpected(lettered.error());
+	}
+	// The label's OAMs name colour row 1, where the game shows member 1's row 0 (menu_autograph.py's pictures).
+	if (art.spriteColors.colors.size() < kLabelRow * kRowColors + kRowColors) {
+		return std::unexpected(Error{std::string(kArchive) + ": the sprites' colours have no row for DONE's label"});
+	}
+	std::copy_n(art.spriteColors.colors.begin(), kRowColors, art.spriteColors.colors.begin() + kLabelRow * kRowColors);
 	const auto answerMember = [&]<typename T>(std::size_t n, Result<T> (*read)(std::span<const std::uint8_t>)) {
 		auto bytes = tree.member(kAnswerArchive, n);
 		auto out = bytes ? read(*bytes) : std::unexpected(Error{bytes.error().message});
