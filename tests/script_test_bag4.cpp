@@ -1,6 +1,8 @@
 // The bag, the party and the save on scripts built here, part 4 (script_test.cpp runs them;
 // docs/design/script-runner.md).
 
+#include <numeric>
+
 #include "script_test_parts.h"
 
 void bag4() {
@@ -364,5 +366,111 @@ void bag4() {
 		// 593 refuses an empty slot; 591 refuses without the boxes.
 		boxes[65].reset();
 		PT_CHECK(lottery({387}, {1}, boxes).empty() && lottery({387}, {1}, Boxes(3)).empty());
+	}
+	// Jubilife TV's phrases (tools/harness/script_tv_phrases.py): 585 decodes four words of a list into a wallpaper
+	// for the trainer id and unlocks it; 682 compares with the fixed phrase; 684 marks the gift phrase.
+	{
+		constexpr std::uint16_t kTrainer = 29045;
+		std::vector<std::uint16_t> list(351);
+		std::iota(list.begin(), list.end(), std::uint16_t{964});
+		// The harness's inverse of the decoder, with the key seen in the game.
+		const auto rotateLeft = [](std::vector<std::uint8_t> b, unsigned count) {
+			for (unsigned k = 0; k < count; ++k) {
+				const unsigned carry = b[0] >> 7;
+				for (std::size_t i = 0; i < b.size(); ++i) {
+					const unsigned next = i + 1 < b.size() ? b[i + 1] >> 7 : carry;
+					b[i] = static_cast<std::uint8_t>(unsigned{b[i]} << 1 | next);
+				}
+			}
+			return b;
+		};
+		const auto phrase = [&](std::uint16_t id, std::uint8_t wall) {
+			const auto hi = static_cast<std::uint8_t>(id >> 8), lo = static_cast<std::uint8_t>(id & 0xFF);
+			const auto b0 = static_cast<std::uint8_t>(0x60 | wall);
+			std::vector<std::uint8_t> b{b0, static_cast<std::uint8_t>(hi ^ b0), static_cast<std::uint8_t>(lo ^ b0),
+										static_cast<std::uint8_t>((b0 + hi) * lo)};
+			auto top = rotateLeft({b[0], b[1], b[2]}, b[3] & 0xFu);
+			const auto key = static_cast<std::uint8_t>((b[3] >> 4) * 0x11u);
+			b = rotateLeft({static_cast<std::uint8_t>(top[0] ^ key), static_cast<std::uint8_t>(top[1] ^ key),
+							static_cast<std::uint8_t>(top[2] ^ key), b[3]}, 5);
+			std::array<std::uint16_t, 4> w{};
+			std::size_t at = b[0];
+			for (std::size_t i = 0; i < 4; ++i) {
+				at = i == 0 ? at : (at + b[i]) % list.size();
+				w[i] = list[at];
+			}
+			return w;
+		};
+		const auto ran = [&](const std::vector<std::array<std::uint16_t, 4>> &asked, std::optional<std::uint8_t> walls) {
+			Builder pb(1);
+			pb.entry(0);
+			for (std::size_t i = 0; i < asked.size(); ++i) {
+				pb.op(wallpaperPhrase).u16(static_cast<std::uint16_t>(0x8000 + i));
+				for (const std::uint16_t w : asked[i]) {
+					pb.u16(w);
+				}
+			}
+			pb.op(cmd::end);
+			const Blob pf = pb.done();
+			script::Input in;
+			in.phraseWordList = list;
+			in.trainerId = kTrainer;
+			script::ScriptState ps;
+			ps.phraseWallpapers = walls;
+			std::vector<std::uint16_t> got;
+			if (script::start(ps, one(pf), {0, 0, 0}) && script::step(ps, commands, one(pf), in)) {
+				for (std::size_t i = 0; i < asked.size(); ++i) {
+					got.push_back(script::variable(ps, static_cast<std::uint16_t>(0x8000 + i)).value_or(0xEEEE));
+				}
+				got.push_back(ps.phraseWallpapers.value_or(0xEE));
+				PT_CHECK(script::load(script::save(ps)) == ps);
+			}
+			return got;
+		};
+		for (std::uint8_t wall = 0; wall < 8; ++wall) {
+			const auto w = phrase(kTrainer, wall);
+			PT_CHECK((ran({w, w}, 0) == std::vector<std::uint16_t>{static_cast<std::uint16_t>(wall + 1), 0,
+																		static_cast<std::uint16_t>(1u << unsigned{wall})}));
+		}
+		auto changed = phrase(kTrainer, 2);
+		changed[3] = changed[3] == 964 ? 965 : 964;
+		PT_CHECK((ran({changed, {1, 2, 3, 4}, phrase(kTrainer + 1, 2)}, 0x10) ==
+				  std::vector<std::uint16_t>{0xFF, 0xFF, 0xFF, 0x10}));
+		PT_CHECK(ran({phrase(kTrainer, 0)}, std::nullopt).empty());  // no save's wallpapers: refused
+
+		Builder fb(1);
+		fb.entry(0);
+		fb.op(fixedPhrase).u16(0x8000).u16(10).u16(20).u16(30).u16(40);
+		fb.op(fixedPhrase).u16(0x8001).u16(11).u16(20).u16(30).u16(41);
+		fb.op(fixedPhrase).u16(0x8002).u16(10).u16(20).u16(31).u16(40).op(setGiftPhrase).op(cmd::end);
+		const Blob ff = fb.done();
+		script::Input in;
+		in.fixedPhrase = std::array<std::vector<std::uint16_t>, 4>{{{10}, {20}, {30}, {40, 41}}};
+		script::ScriptState fs;
+		PT_CHECK(script::start(fs, one(ff), {0, 0, 0}) && script::step(fs, commands, one(ff), in) && fs.contexts.empty());
+		PT_CHECK(script::variable(fs, 0x8000) == 1 && script::variable(fs, 0x8001) == 0 && script::variable(fs, 0x8002) == 0);
+		PT_CHECK(fs.giftPhrase && script::load(script::save(fs)) == fs);
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(ff), {0, 0, 0}) && !script::step(none, commands, one(ff), {}));
+		// 580 empties the words, opens its screen and waits; the words chosen go to A and B with 1 in R.
+		Builder wb(1);
+		wb.entry(0);
+		wb.op(phraseWords).u16(0).u16(0x800C).u16(0x8000).u16(0x8001).op(cmd::end);
+		const Blob wf = wb.done();
+		for (const bool chosen : {true, false}) {
+			script::ScriptState ws;
+			PT_CHECK(script::setVariable(ws, 0x800C, 7) && script::start(ws, one(wf), {0, 0, 0}) &&
+					 script::step(ws, commands, one(wf), {}));
+			PT_CHECK(ws.screen == script::Screen::PhraseWords && script::variable(ws, 0x800C) == 0 &&
+					 script::variable(ws, 0x8000) == 0xFFFF && script::variable(ws, 0x8001) == 0xFFFF);
+			PT_CHECK(script::load(script::save(ws)) == ws);
+			PT_CHECK(script::phraseWordsChosen(ws, chosen ? std::optional{std::array<std::uint16_t, 2>{964, 1000}}
+															  : std::nullopt));
+			PT_CHECK(!ws.screen && script::step(ws, commands, one(wf), {}) && ws.contexts.empty());
+			PT_CHECK(script::variable(ws, 0x800C) == (chosen ? 1 : 0) &&
+					 script::variable(ws, 0x8000) == (chosen ? 964 : 0xFFFF) &&
+					 script::variable(ws, 0x8001) == (chosen ? 1000 : 0xFFFF));
+			PT_CHECK(!script::phraseWordsChosen(ws, std::nullopt));  // closed: refused
+		}
 	}
 }

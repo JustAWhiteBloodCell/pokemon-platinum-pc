@@ -70,6 +70,8 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.treePose.value_or(0), 1);
 	put(out, s.screen ? static_cast<std::uint8_t>(*s.screen) : 0, 1);
 	put(out, s.screenVariable, 2);
+	put(out, s.screenWords[0], 2);
+	put(out, s.screenWords[1], 2);
 	put(out, s.screenFrames, 2);
 	put(out, s.propRounds ? 1 : 0, 1);
 	put(out, s.propRounds ? s.propRounds->elapsed : 0, 2);
@@ -232,6 +234,9 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 		s.screen = static_cast<Screen>(opened);
 	}
 	s.screenVariable = static_cast<std::uint16_t>(r.get(2));
+	for (std::uint16_t &v : s.screenWords) {
+		v = static_cast<std::uint16_t>(r.get(2));
+	}
 	s.screenFrames = static_cast<std::uint16_t>(r.get(2));
 	{
 		const auto rounds = r.get(1);

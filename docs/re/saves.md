@@ -53,6 +53,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x0034 | 8 | The adventure's start, in seconds from 2000-01-01 | `confirmed`: the trainer card shows it as a date ([trainer-card.md](trainer-card.md), c1) |
 | 0x003C | 8 | The first Hall of Fame entry, as 0x34 | `confirmed` the same way, with flag 0x964 |
 | 0x0024 | 2 | The coins, which 681 reads and 680 takes from (script-commands/600-699.md, Commands 680 and 681) | `confirmed` (script_coins.py: written there, 681 and 680 read them) |
+| 0x0048 | 1 | Section 0 + 0x48: 1 once command 684 has run; read by the title's app (overlay 97) | `confirmed` set by 684 in RAM (`tools/harness/script_tv_phrases.py`; section 0 at block 0 + 0 by the section table); the reader is the explainer's, `likely`; not changed in a save file and loaded |
 | 0x0064 | 2 | The options word: text speed, sound, battle style and scene, button mode and frame ([options.md](options.md#the-word)) | `confirmed`: 1 in a new game; written before the options screen opens, the screen shows its values; YES writes the screen's values back (o1, o2, o9) |
 | 0x0068 | 16 | Player name, the game's character codes, 0xFFFF after the last | `confirmed`: the same codes as the battler's name in RAM; three codes and 0xFFFF in the save, the field menu's trainer-card entry shows three characters after Continue (n1) |
 | 0x0078 | 4 | Trainer id (two u16) | `likely`: equals the trainer id in the party entry and the battler (+0x74) |
@@ -329,6 +330,7 @@ the two blocks follow each other in a half. Offsets are from the block's start.
 | 0x0004 + box × 0xFF0 + slot × 0x88 | 0x88 | Box `box` (0-17), slot `slot` (0-29): a [party entry](#party-entry)'s first 0x88 bytes, the same personality, checksum and four encrypted sections, without the battle values | `confirmed` (runs b1-b3) |
 | 0x11EE4 | 18 × 0x28 | The boxes' names: character codes, 0xFFFF, zeros; a new game's come from `pl_msg.narc` bank 18 ([new-game.md](new-game.md)) | `confirmed` for a new game |
 | 0x121B4 | 18 | The boxes' wallpapers; a new game gives box i wallpaper i mod 16 | `confirmed` for a new game; what a value draws is not read |
+| 0x121C6 | 1 | The wallpapers command 585's phrases unlocked, a bit each (script-commands/500-599.md, Command 585) | `confirmed` in RAM (block 1 at 0x0228B0DC) by `tools/harness/script_tv_phrases.py`; not changed in a save file and loaded |
 
 The 18 × 0xFF0 bytes leave 0x1C after each box's 30 entries (their meaning is not read); a new game's block 1 is in
 [new-game.md](new-game.md).

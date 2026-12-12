@@ -218,6 +218,8 @@ struct Save {
 	std::uint8_t dexGiven = 0, dexNational = 0;
 	std::uint8_t dexGenders = 0;  // section 7 + 0x318 (block 0 + 0x1640): the gender page, which 556 gives
 	std::uint8_t dexLanguages = 0;  // section 7 + 0x319 (block 0 + 0x1641): other languages' entries, which 555 gives
+	std::uint8_t giftPhrase = 0;  // section 0 + 0x48 (block 0 + 0x48): 1 once 684 has run, read by the title's app
+	std::uint8_t phraseWallpapers = 0;  // block 1 + 0x121C6: the wallpapers 585's phrases unlocked, a bit each
 	// The phrase 782 edits, section 10 + 0x754 (block 0 + 0x2818): its kind, its sentence and its two words (0xFFFF
 	// for none); and section 34 (block 0 + 0xCEB0): the greetings' and the trendy words' unlocked bits
 	// (field-menus.md, The phrase screen). Written back.

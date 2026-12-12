@@ -14,6 +14,10 @@ using rom::le32;
 
 // Block 0 (docs/re/saves.md).
 constexpr std::size_t coinsAt = 0x24;
+// Section 0 + 0x48, the byte 684 sets (script-commands/600-699.md, Command 684).
+constexpr std::size_t giftPhraseAt = 0x48;
+// Block 1's byte of the wallpapers 585's phrases unlocked, a bit each (script-commands/500-599.md, Command 585).
+constexpr std::size_t phraseWallpapersAt = 0x121C6;
 constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderAt = 0x80, badgesAt = 0x82, lookAt = 0x83;
 constexpr std::size_t playTimeAt = 0x8A;  // hours u16, minutes, seconds (docs/re/saves.md)
 constexpr std::size_t unownSeenAt = 0x1434;  // section 7 (block 0 + 0x1328) + 0x10C
@@ -113,6 +117,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	std::copy_n(b.begin() + unownSeenAt, unownForms, s.unownSeen.begin());
 	s.dexGiven = b[dexGivenAt];
 	s.dexGenders = b[dexGendersAt];
+	s.giftPhrase = b[giftPhraseAt];
 	s.dexLanguages = b[dexLanguagesAt];
 	for (std::size_t i = 0; i < s.phrase.size(); ++i) {
 		s.phrase[i] = le16(b, phraseAt + 2 * i);
@@ -502,6 +507,9 @@ Result<Save> readSave(Bytes file) {
 		return std::unexpected(read.error());
 	Bytes storage = chip.subspan(s.half * saveHalfSize + saveBlockOffset[1], saveBlockSize[1] - saveFooterSize);
 	s.currentBox = le32(storage, currentBoxAt);
+	if (!fits(storage, phraseWallpapersAt, 1))
+		return fail("save: block 1 ends before its wallpapers' byte");
+	s.phraseWallpapers = storage[phraseWallpapersAt];
 	if (s.currentBox >= boxCount)
 		return fail(std::format("save: the current box is {}, past the last", s.currentBox));
 	for (std::size_t i = 0; i < s.boxes.size(); ++i) {
@@ -567,6 +575,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	std::ranges::copy(s.dexSeen, b + dexSeenAt);
 	b[dexGivenAt] = s.dexGiven;
 	b[dexGendersAt] = s.dexGenders;
+	b[giftPhraseAt] = s.giftPhrase;
 	b[dexLanguagesAt] = s.dexLanguages;
 	for (std::size_t i = 0; i < s.phrase.size(); ++i) {
 		put16(b + phraseAt + 2 * i, s.phrase[i]);
@@ -623,6 +632,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 
 	std::uint8_t *storage = b + saveBlockOffset[1];
 	put32(storage + currentBoxAt, s.currentBox);
+	storage[phraseWallpapersAt] = s.phraseWallpapers;
 	for (std::size_t i = 0; i < s.boxes.size(); ++i) {
 		std::uint8_t *at = storage + boxesAt + boxStride * (i / boxSlots) + boxEntrySize * (i % boxSlots);
 		const auto e = writeBoxMember(s.boxes[i] ? *s.boxes[i] : PartyMember{});

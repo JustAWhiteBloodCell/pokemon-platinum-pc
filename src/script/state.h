@@ -61,8 +61,11 @@ struct ScriptState {
 	std::optional<Screen> screen;
 	// Frames since `screen` opened, counted while it is open, for whoever draws it.
 	std::uint16_t screenFrames = 0;
-	// The variable 782's phrase screen answers in, 0 for none (script-commands/700-799.md, Command 782).
+	// The variable 782's phrase screen and 580's screen answer in, 0 for none (script-commands/700-799.md, Command 782;
+	// 500-599.md, Command 580).
 	std::uint16_t screenVariable = 0;
+	// The variables 580's screen writes its two words to (phraseWordsChosen).
+	std::array<std::uint16_t, 2> screenWords{};
 	// Set by 574 mode 4: whoever keeps the save gives the first waiting Mystery Gift, marks its slot received and
 	// clears this. Play gives none yet (O154).
 	bool mysteryGiftGiven = false;
@@ -303,6 +306,11 @@ struct ScriptState {
 	// gives it, and those then fail (script-commands/600-699.md, Commands 637 and 639). Whoever keeps the save writes
 	// it back.
 	std::optional<std::uint32_t> trendyWords;
+	// Block 1's byte + 0x121C6, bit n the wallpaper n a phrase of 585 unlocked; none where no save gives it, and 585
+	// then fails (script-commands/500-599.md, Command 585). Whoever keeps the save writes it back.
+	std::optional<std::uint8_t> phraseWallpapers;
+	// Set by 684 (script-commands/600-699.md, Command 684): whoever keeps the save writes 1 to section 0 + 0x48.
+	bool giftPhrase = false;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (script-commands/200-299.md, Command 235).
 	bool whiteOut = false;
@@ -420,6 +428,10 @@ Result<void> chooseStarter(ScriptState &s, std::uint8_t cursor);
 
 // Closes the party screen 677 opened with member `slot` picked, or none (403 then gives kNoPartyPick).
 Result<void> choosePartyMember(ScriptState &s, std::optional<std::uint8_t> slot);
+
+// Closes 580's screen (script-commands/500-599.md, Command 580): with two words chosen, `screenVariable` gets 1 and
+// `screenWords`' variables the words; with none (B, or the words as they were) it is left as 580 set it.
+Result<void> phraseWordsChosen(ScriptState &s, std::optional<std::array<std::uint16_t, 2>> words);
 
 // Closes 187's naming screen: `written` when a new nickname went into the member, else it was kept.
 Result<void> nameChosen(ScriptState &s, bool written);

@@ -190,6 +190,14 @@ struct Input {
 	// Each party member's form (B + 0x18 bits 3-7), in party order, asked by 771, 772 and 773; none where no party is
 	// given, and they then fail.
 	std::optional<std::vector<std::uint8_t>> partyForms = {};
+	// The player's trainer id (save section 1 + 0x14), asked by 585; none where no save is given, and 585 then fails.
+	std::optional<std::uint16_t> trainerId = {};
+	// 585's word list: pms_aikotoba.narc's member 0, each u32's low 16 bits a phrase-word id, in the file's order;
+	// none where it is not given, and 585 then fails (script-commands/500-599.md, Command 585).
+	std::optional<std::vector<std::uint16_t>> phraseWordList = {};
+	// 682's phrase: for each of its four slots, the word ids whose text fills message bank 372's entry 1 to equal its
+	// entry 0; none where no text is given, and 682 then fails (script-commands/600-699.md, Command 682).
+	std::optional<std::array<std::vector<std::uint16_t>, 4>> fixedPhrase = {};
 	// Each party member's original trainer's id's low half (A + 0x04), in party order, asked by 591; none where no
 	// party is given, and 591 then fails.
 	std::optional<std::vector<std::uint16_t>> partyTrainerIds = {};

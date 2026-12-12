@@ -92,8 +92,9 @@ enum class Screen : std::uint8_t {
 	Autograph = 11,  // 299: an autograph drawn by touch, saved at block 0 + 0x5BA8 when the player confirms it
 	Legend = 12,  // 763: pages of text over a scene, an app of its own (overlay 100), left at its last page with A
 	GameClear = 13,  // 176: the Hall of Fame entry, the save, the credits, then the title; never left to the script
+	PhraseWords = 14,  // 580: two words to choose, written to `screenWords` with 1 in `screenVariable` (phraseWordsChosen)
 };
-inline constexpr Screen kLastScreen = Screen::GameClear;
+inline constexpr Screen kLastScreen = Screen::PhraseWords;
 inline constexpr std::uint16_t kTimedScreenFrames = 266;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (script-commands/700-799.md, Commands 713 and 714).

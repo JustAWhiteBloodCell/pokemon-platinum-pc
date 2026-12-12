@@ -36,6 +36,9 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	}
 	put(out, s.trendyWords ? 1 : 0, 1);
 	put(out, s.trendyWords.value_or(0), 4);
+	put(out, s.phraseWallpapers ? 1 : 0, 1);
+	put(out, s.phraseWallpapers.value_or(0), 1);
+	put(out, s.giftPhrase ? 1 : 0, 1);
 	put(out, s.score, 4);
 	put(out, s.timedRun ? 1 : 0, 1);
 	put(out, s.timedRun.value_or(0), 4);
@@ -164,6 +167,14 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 		return fail("the script state has bad trendy words");
 	} else if (hasWords == 1) {
 		s.trendyWords = static_cast<std::uint32_t>(learned);
+	}
+	if (const auto hasWallpapers = r.get(1), wallpapers = r.get(1), gift = r.get(1); hasWallpapers > 1 || gift > 1) {
+		return fail("the script state has bad phrase wallpapers or gift phrase");
+	} else {
+		if (hasWallpapers == 1) {
+			s.phraseWallpapers = static_cast<std::uint8_t>(wallpapers);
+		}
+		s.giftPhrase = gift == 1;
 	}
 	s.score = static_cast<std::uint32_t>(r.get(4));
 	const auto timing = r.get(1), timedFrames = r.get(4), bonus = r.get(2);

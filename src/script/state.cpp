@@ -13,7 +13,7 @@ using namespace state_parts;
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 146;
+constexpr std::uint32_t kVersion = 147;
 
 // FNV-1a: enough to catch damage, not meant against tampering.
 std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
@@ -89,6 +89,24 @@ Result<void> choosePartyMember(ScriptState &s, std::optional<std::uint8_t> slot)
 	}
 	s.partyPick = slot.value_or(kNoPartyPick);
 	s.partyScreen = false;
+	return {};
+}
+
+Result<void> phraseWordsChosen(ScriptState &s, std::optional<std::array<std::uint16_t, 2>> words) {
+	if (s.screen != Screen::PhraseWords) {
+		return fail("580's screen is not open");
+	}
+	if (words) {
+		for (std::size_t i = 0; i < words->size(); ++i) {
+			if (auto set = setVariable(s, s.screenWords[i], (*words)[i]); !set) {
+				return set;
+			}
+		}
+		if (auto set = setVariable(s, s.screenVariable, 1); !set) {
+			return set;
+		}
+	}
+	s.screen.reset();
 	return {};
 }
 

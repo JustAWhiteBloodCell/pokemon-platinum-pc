@@ -234,6 +234,8 @@ void writes() {
 	s->dexGiven = 1;
 	s->dexGenders = 1;
 	s->dexLanguages = 1;
+	s->giftPhrase = 1;
+	s->phraseWallpapers = 0x81;
 	s->specialSlot.fill(0x5A);
 	s->phrase = {4, 0, 1105, 0xFFFF};
 	s->greetingsUnlocked = 0x3F;
@@ -273,6 +275,8 @@ void writes() {
 	PT_CHECK(r->clearMark);
 	PT_CHECK(r->dexGenders == 1 && rom::Bytes(*out)[0x1640] == 1);
 	PT_CHECK(r->dexLanguages == 1 && rom::Bytes(*out)[0x1641] == 1);
+	PT_CHECK(r->giftPhrase == 1 && rom::Bytes(*out)[0x48] == 1);
+	PT_CHECK(r->phraseWallpapers == 0x81 && rom::Bytes(*out)[saveBlockOffset[1] + 0x121C6] == 0x81);
 	PT_CHECK(r->specialSlot.back() == 0x5A && rom::Bytes(*out)[0x27C4] == 0x5A && rom::Bytes(*out)[0x27C4 + 0x24] != 0x5A);
 	PT_CHECK(r->phrase == s->phrase && rom::le16(rom::Bytes(*out), 0x281C) == 1105);
 	PT_CHECK(r->greetingsUnlocked == 0x3F && rom::le32(rom::Bytes(*out), 0xCEB4) == 0x80000001);
