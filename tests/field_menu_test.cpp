@@ -666,6 +666,17 @@ void fameInPlay(const rom::Image &image) {
 	}
 	PT_CHECK(menus->fameEnded() && !menus->fame() && errors.empty());
 	PT_CHECK(cries == std::vector<std::uint16_t>{lead.species});
+	// The credits follow; A on FIN fades it out and ends them (field-menus.md, The credits).
+	PT_CHECK(menus->credits().has_value());
+	constexpr int kFinShown = 16614, kFinFade = 84;
+	for (int frames = 0; frames <= kFinShown + kFinFade && menus->credits(); ++frames) {
+		input::Actions pressed;
+		if (frames == kFinShown) {
+			pressed.set(static_cast<std::size_t>(input::Action::Confirm));
+		}
+		PT_CHECK(apps::stepMenusInPlay(*menus, **game, pressed, pressed, errors));
+	}
+	PT_CHECK(!menus->credits() && errors.empty());
 }
 
 void flyByMap(const rom::Image &image) {

@@ -89,6 +89,8 @@ void FieldMenus::openScreens(const Game &game) {
 	if (game.scripts().screen != script::Screen::GameClear) {
 		fame_.reset();  // a state loaded without 176's screen closes it
 		fameEnded_ = false;
+		credits_.reset();
+		creditsEnded_ = false;
 	} else if (!fame_ && !fameEnded_) {
 		if (auto opened = openFame(game); !opened) {
 			fameError_ = opened.error();
@@ -213,6 +215,21 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 		if (fame_->ended()) {
 			fame_.reset();
 			fameEnded_ = true;
+			// The credits follow (field-menus.md, The credits); the save's screen between them is not drawn (O183).
+			auto art = creditsArt_ ? Result<void>{} : openCredits(game);
+			if (art) {
+				credits_.emplace();
+			} else {
+				fameError_ = art.error();
+			}
+		}
+		return true;
+	}
+	if (credits_) {
+		credits_->step(pressed);
+		if (credits_->ended()) {
+			credits_.reset();
+			creditsEnded_ = true;
 		}
 		return true;
 	}
@@ -410,6 +427,15 @@ rom::Result<void> FieldMenus::openHatch(const Game &game) {
 	std::vector<std::uint16_t> name =
 		hatchSpecies_ < species_.size() ? characters(species_[hatchSpecies_]) : std::vector<std::uint16_t>{};
 	hatch_.emplace(std::move(entries), std::move(name), letterFrames_);
+	return {};
+}
+
+rom::Result<void> FieldMenus::openCredits(const Game &game) {
+	auto art = readCreditsArt(*tree_, game.scripts().gender == 1, font_.glyphs.size());
+	if (!art) {
+		return std::unexpected(rom::Error{"176's credits: " + art.error().message});
+	}
+	creditsArt_ = std::move(*art);
 	return {};
 }
 

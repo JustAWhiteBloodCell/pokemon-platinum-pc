@@ -370,8 +370,8 @@ the naming screen; the name it returns is the nickname and counts game record 0x
 Command 176 (script-commands/100-199.md, Command 176) opens the game clear, whose first screen is the Hall of Fame
 entry (overlay 86). In play the menus draw it while the game clear is open (`apps::FameScreen`, `apps::famePicture`;
 `pt_menu --fame FRAME[,PRESS]` draws it): each party member that is not an egg, then the player with the whole party,
-until A or B. The music is 0x493; each member's cry plays as its lines start. After the scene the screen stays
-black: the save's screen and the credits (overlay 99) are not drawn (O183).
+until A or B. The music is 0x493; each member's cry plays as its lines start. The credits follow it (The credits);
+the save's screen between them is not drawn (O183).
 
 Its timeline, frames after 176 runs, `confirmed` by `tools/harness/menu_fame.py` from script_fame_write.py's set-up
 (Turtwig, an egg and Chimchar; the egg is left out). The pictures show each change a frame after the registers; the
@@ -406,6 +406,49 @@ frame (its animation, not played). The origin line is drawn for another trainer'
 place (entry 5) only; the game's rule (origin game, fateful encounters, eggs' places) is the explainer's, not run
 (O183). The confetti, the spotlights, the second frame, the music's fade and the saving screen after it are not
 drawn or played (O183).
+
+## The credits
+
+After the Hall of Fame and the save, 176 runs the credits (overlay 99). In play the menus draw them when the Hall of
+Fame ends (`apps::CreditsScreen`, `apps::creditsPicture`; `pt_menu --credits FRAME[,GIRL]` draws one frame), with
+music 0x4A2. PC rule R2: of the two screens only the lower one is drawn, where the game's backdrops, pictures and
+text are; the text rises from it into the upper screen, which shows more of the backdrops. After FIN fades out the
+screen stays black: the game resets to the title, the engine does not yet (O183).
+
+Their clock is a pass of their main, which runs every second frame: the first pass 4 frames after music 0x4A2, the
+second 7 later, then one every 2. In DeSmuME about 1% of the passes take 3 frames or more (10,129 passes in 20,404
+frames); the engine keeps 2, so it runs about 1% faster than the emulator and the scenes stay in step with the text.
+`confirmed` by `tools/harness/menu_credits.py`, which counts the passes before each register write:
+
+| Pass | What |
+|---|---|
+| 1 to 26 | scene 0: backdrop 0 fades in from black (a 16th every 1.5 passes) |
+| each pass | the text rises a row: the screen's top is row (pass − 242) along the scroll |
+| 1832 to 1855 | scene 0 fades out |
+| 1857 + | scene 1: pictures 0-6 at passes 1857, 2322, 2723, 3124, 3525, 3926, 4327; each fades in (24 passes the first, 31 the others), holds, and fades out over 30 from 2260, 2661, ... 4666 |
+| 4817 | scene 2: backdrop 1, fading in and out over 24 passes, until 6025 |
+| 6027 | scene 3: pictures 7-9 at 6027, 6392, 6693, leaving at 6329, 6630, 6931 |
+| 6964 | scene 4: backdrop 2 until 8005; from 7620 its colour row 1 steps through member 17's 8 palettes, one each 4 passes |
+| 8006 | scene 5: the text is gone; last pictures 0-3, each mixing into the next over 16 passes from 8036, 8081, 8126; fades out from 8172 |
+| 8204 | scene 6: FIN (bank 548's last entry) on black, centred at row 80, letters 3 apart, fades in over 30 passes |
+| 10085 or A/START | FIN fades out over 42 passes; then the reset (pass 10127) |
+
+The text (the explainer's reading, `likely`; the pictures agree): bank 548, one line per entry, its row along the
+scroll in overlay 99's line table (offset 0x3F64: entry, row, centred; 6 bytes each). Entries 0 and 1 are centred,
+the others start at x 32; the window hides rows 168 and below. Colour command 0xFF00 with n draws in the text's
+colours 2n+1 and 2n+2 (member 85). The fades darken all but the text.
+
+The art: graphic/ending.narc. The lower backdrops are colours, tiles and screens 18/9/3, 19/10/4 and 20/11/5; they
+drift by 0x40/4096 of a pixel each pass to the right (scenes 0 and 4) and 0x60/4096 up (scene 2). The pictures are
+256-colour tiles 38-47 and colours 48-57 (a girl's 58-67 and 68-77) through screen 37, moved by overlay 99's table
+(0x4614: x and y, the layer's reference point); the last ones 87-90 and 91-94 (a girl's 95-98 and 99-102) through
+screen 86. Fades and mixes are computed on 5-bit channels as the console does.
+
+Checked against the game's lower screen at 5 bits a colour, at the same pass: scenes 1, 3 and 5, the mixes and FIN
+are equal (the mixes within a pass); in scenes 0, 2 and 4 the backdrops, the fades and the text are equal and the player's sprite, the 3D
+trees, the lamp and the streaks are missing (the 3D layer and the sprites, not drawn). The text is one row off at a
+few passes. A girl's pictures, the skip with START when the game was cleared before, the colour cycle of scene 2's
+upper screen and entries 29 and 30's pen command (0x0203) are not run or drawn (O183).
 
 ## Field menu
 

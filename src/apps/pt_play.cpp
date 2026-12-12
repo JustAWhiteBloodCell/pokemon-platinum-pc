@@ -1332,6 +1332,9 @@ int main(int argc, char **argv) {
 				if (menuStepped && menus->hatchCry()) {
 					cue.cries.push_back(*menus->hatchCry());
 				}
+				if (menus->credits()) {
+					cue.battle = apps::kCreditsMusic;
+				}
 				if (menus->fame()) {
 					// The Hall of Fame's music holds the field's (field-menus.md, The Hall of Fame).
 					cue.battle = apps::kFameMusic;

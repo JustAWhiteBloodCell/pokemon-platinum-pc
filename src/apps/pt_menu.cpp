@@ -6,11 +6,13 @@
 //                --bag P,S,R (--items COUNT | --item ITEM [--menu CURSOR | --trash N,STAGE]) | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
 //                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME] | --records V,CURSOR[,PAGE] | --tower B | --frontier A,B |
 //                --floor-box ENTRY | --script-menu X,Y,CURSOR,COLUMNS,LIST,RIGHT,BOTTOM[,TOP] --entries A,B,... |
-//                --hatch SPECIES,FRAME | --fame FRAME[,PRESS]) [--font N]
+//                --hatch SPECIES,FRAME | --fame FRAME[,PRESS] | --credits FRAME[,GIRL]) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --fame     176's Hall of Fame scene (field-menus.md, The Hall of Fame) as it is FRAME frames after 176, for
 //              tools/harness/menu_fame.py's party (Turtwig at level 5 and Chimchar at 7, met in Twinleaf Town, of
 //              AAAAAAA, id 29045, two minutes played), A pressed on frame PRESS: 256 x 192 at (0, 0)
+//   --credits  176's credits (field-menus.md, The credits) FRAME frames after they open, a girl's pictures if GIRL is
+//              1: the lower screen, 256 x 192 at (0, 0)
 //   --hatch    428's scene for SPECIES (field-menus.md, The hatch scene) as it is FRAME frames after 428, at the
 //              mid text speed, with B held 2 frames in every 30 from frame 501, as tools/harness/menu_hatch.py's
 //              pictures show its presses: 256 x 192 at (0, 0)
@@ -63,6 +65,7 @@
 #include "sim/options.h"
 
 #include "apps/field_menu.h"
+#include "apps/credits_screen.h"
 #include "apps/fame_screen.h"
 #include "apps/hatch_screen.h"
 #include "apps/party_give.h"
@@ -190,7 +193,7 @@ int main(int argc, char **argv) {
 	std::optional<std::uint16_t> towerRooms;
 	std::optional<std::array<std::uint16_t, 2>> frontierAt;
 	std::optional<std::array<std::uint32_t, 2>> hatchAt;
-	std::optional<std::array<std::uint32_t, 2>> fameAt;
+	std::optional<std::array<std::uint32_t, 2>> fameAt, creditsAt;
 	bool frontierValues = false;
 	std::vector<std::uint16_t> stock, scriptMenu, menuEntries;
 	std::uint32_t money = 3000;
@@ -280,11 +283,11 @@ int main(int argc, char **argv) {
 				return static_cast<std::uint32_t>(std::atoi(value.substr(from, length).c_str()));
 			};
 			hatchAt = std::array<std::uint32_t, 2>{number(0, comma), number(comma + 1, std::string::npos)};
-		} else if (arg == "--fame") {
+		} else if (arg == "--fame" || arg == "--credits") {
 			const std::size_t comma = value.find(',');
 			const auto press = comma == std::string::npos ? 0 : std::atoi(value.c_str() + comma + 1);
-			fameAt = std::array<std::uint32_t, 2>{static_cast<std::uint32_t>(std::atoi(value.c_str())),
-												  static_cast<std::uint32_t>(press)};
+			(arg == "--fame" ? fameAt : creditsAt) = std::array<std::uint32_t, 2>{
+				static_cast<std::uint32_t>(std::atoi(value.c_str())), static_cast<std::uint32_t>(press)};
 		} else if (arg == "--save-info") {
 			for (std::size_t from = 0; from < value.size();) {
 				const std::size_t comma = value.find(',', from);
@@ -320,7 +323,7 @@ int main(int argc, char **argv) {
 		int{yesNo.has_value()} + int{floorEntry.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} +
 			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} + int{towerRooms.has_value()} +
 			int{frontierAt.has_value()} + int{!scriptMenu.empty()} + int{hatchAt.has_value()} +
-				int{fameAt.has_value()} != 1) {
+				int{fameAt.has_value()} + int{creditsAt.has_value()} != 1) {
 		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
 					"--field CURSOR, --party COUNT or --bag P,S,R");
 	}
@@ -516,6 +519,18 @@ int main(int argc, char **argv) {
 		}
 		const apps::HatchLook look{&*art, &*sprite, &*font, &*textArt, &*menuArt};
 		return writePicture(apps::hatchPicture(look, screen), picture);
+	}
+	if (creditsAt) {
+		auto art = font ? apps::readCreditsArt(tree, (*creditsAt)[1] == 1, font->glyphs.size())
+						: std::unexpected(font.error());
+		if (!art) {
+			return fail(art.error().message);
+		}
+		apps::CreditsScreen screen;
+		for (std::uint32_t f = 1; f <= (*creditsAt)[0]; ++f) {
+			screen.step({});
+		}
+		return writePicture(apps::creditsPicture(*art, *font, screen.shot()), picture);
 	}
 	if (fameAt) {
 		auto art = apps::readFameArt(tree);
