@@ -1879,6 +1879,29 @@ void flow() {
 		PT_CHECK(counted(false, std::nullopt) == 0 && counted(false, 30) == 0 && counted(true, 30) == 30);
 		PT_CHECK(counted(true, 0) == 0 && !counted(true, std::nullopt) && !counted(std::nullopt, 30));
 	}
+	// 655 gives 0 before the Hall of Fame is entered (flag 0x964 clear), else the count it is given, and the script goes
+	// on 4 frames later; entered with no count given it is refused (tools/harness/script_fame_count.py).
+	{
+		Builder fb(1);
+		fb.entry(0);
+		fb.op(setNumber).u16(0x8005).u16(7).op(fameEntries).u16(0x8005).op(cmd::end);
+		const Blob ff = fb.done();
+		const auto counted = [&](bool entered, std::optional<std::uint16_t> entries) -> std::pair<int, int> {
+			script::ScriptState fs;
+			script::Input in;
+			in.fameEntries = entries;
+			if (!script::setFlag(fs, script::kFameFlag, entered) || !script::start(fs, one(ff), {0, 0, 0})) {
+				return {-1, -1};
+			}
+			int frames = 0;
+			while (!fs.contexts.empty() && frames < 10 && script::step(fs, commands, one(ff), in)) {
+				++frames;
+			}
+			return {fs.contexts.empty() ? frames : -1, script::variable(fs, 0x8005).value_or(0xFFFF)};
+		};
+		PT_CHECK((counted(false, std::nullopt) == std::pair{5, 0} && counted(false, 3) == std::pair{5, 0}));
+		PT_CHECK((counted(true, 3) == std::pair{5, 3} && counted(true, std::nullopt).first == -1));
+	}
 	// 596 gives 1 when all 6 entries of save section 32 hold a Pokémon, else 0, in the same frame; with no save given it
 	// is refused (tools/harness/script_transfer_full.py).
 	{

@@ -557,6 +557,30 @@ Result<std::uint16_t> hallSpeciesAnswer(Machine &m) {
 	return *m.input().hallSpecies;
 }
 
+// 655 (script-commands/600-699.md, Command 655): a variable, which gets the Hall of Fame's entry count: 0 before the
+// player first enters it (kFameFlag clear), else `Input::fameEntries`. The game loads the extra save data's chunk 0x20
+// for it, and the script goes on kFrames later.
+Result<Flow> onFameEntries(Machine &m) {
+	constexpr std::uint16_t kFrames = 4;
+	auto target = m.u16();
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	auto entered = flag(m.state(), kFameFlag);
+	if (!entered) {
+		return std::unexpected(entered.error());
+	}
+	if (*entered && !m.input().fameEntries) {
+		return fail("655 counts the Hall of Fame's entries, and no save gives them here");
+	}
+	if (auto set = setVariable(m.state(), *target, *entered ? *m.input().fameEntries : std::uint16_t{0}); !set) {
+		return std::unexpected(set.error());
+	}
+	m.context().until = Until::Frames;
+	m.context().wait = kFrames - 1;
+	return Flow::Yield;
+}
+
 // 574 (script-commands/500-599.md, Command 574): a mode, then what the mode takes; every mode goes on at once. 0, 7 and
 // 8 load and drop the gift block, which the engine does not keep. 1 writes whether a gift waits, 2 its type, 3 whether
 // it can be received; 4 asks whoever keeps the save to give it; 5 and 6 write the bank and entry of the line for a gift
@@ -994,6 +1018,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::FreeBoxSlots, given(Command::FreeBoxSlots, freeBoxSlotsAnswer));
 	c.set(Command::ExtraSaveMade, given(Command::ExtraSaveMade, extraSaveMadeAnswer));
 	c.set(Command::HallSpeciesCount, given(Command::HallSpeciesCount, hallSpeciesAnswer));
+	c.set(Command::FameEntries, onFameEntries);
 	c.set(Command::TransferFull, given(Command::TransferFull, transferFullAnswer));
 	c.set(Command::StartRoamer, onStartRoamer);
 	c.set(Command::PlantBerry, onPlantBerry);

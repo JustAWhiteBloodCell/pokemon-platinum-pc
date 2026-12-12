@@ -40,6 +40,7 @@ enum class Command : std::uint16_t {
 	ClockPassed = 803,
 	ShowOtherGlyphs = 621,
 	HallSpeciesCount = 805,
+	FameEntries = 655,
 	TransferFull = 596,
 	SetEscapePoint = 693,
 	BufferBackdrop = 627,
