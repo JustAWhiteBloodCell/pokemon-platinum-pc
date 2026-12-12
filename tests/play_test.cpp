@@ -394,6 +394,10 @@ void walksOutOfDoor(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(sim::hiddenInDoor(s));
 	if (!s.doorExit)
 		return;
+	// The Pokémon Center's door is a heavy one: 1544 as it opens, nothing as it closes (the harness heard the same).
+	constexpr std::uint16_t kHeavyOpens = 1544;
+	PT_CHECK(g.heard().sounds == std::vector<std::uint16_t>{kHeavyOpens});
+	PT_CHECK(script::doorSound(s.doorExit->model, script::kDoorCloses) == std::nullopt);
 	std::uint16_t was = s.doorExit->elapsed;
 	bool walked = false;
 	for (int k = 0; k < sim::kExitEnd && g.state().doorExit; ++k) {

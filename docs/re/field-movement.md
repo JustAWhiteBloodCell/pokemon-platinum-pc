@@ -394,7 +394,8 @@ found, the player is shown with no walk. Not on 0x69, an arrival facing down wal
 
 In the engine `sim::DoorExit` holds the walk: it starts on the arrival frame, as play has no fade, with the measured
 frames from the sound (`kExitShown` 28, `kExitWalk` 31, `kExitClose` 47, `kExitEnd` 76); the pad and the rules wait
-until it ends (`play_test`, `walksOutOfDoor`). Play draws the door's poses and hides the player until it is open.
+until it ends (`play_test`, `walksOutOfDoor`). Play draws the door's poses, hides the player until it is open, and
+asks the door's sounds as the walk starts and as the door closes (`script::doorSound`).
 A door whose animations are longer or shorter than this Pokémon Center's keeps these frames (`guess`).
 
 ### Warps that lead back
