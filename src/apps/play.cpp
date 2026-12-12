@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <numbers>
+#include <numeric>
 #include <set>
 
 #include "apps/pt_zone_draw.h"
@@ -215,6 +216,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{prizes.error().message});
 	}
 	game->prizes_ = std::move(*prizes);
+	auto ribbons = script::ribbonFields(code);
+	if (!ribbons) {
+		return std::unexpected(Error{ribbons.error().message});
+	}
+	game->ribbonFields_ = std::move(*ribbons);
 	auto looks = script::readLooks(code);
 	if (!looks) {
 		return std::unexpected(Error{looks.error().message});
@@ -272,6 +278,8 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	if (!game->scripts_.coins) {
 		game->scripts_.coins = 0;  // a new game's (script-commands/600-699.md, Commands 678, 681, 680 and 640)
 	}
+	// The trendy words the phrase screen offers (script-commands/600-699.md, Commands 637 and 639).
+	game->scripts_.trendyWords = game->phrase_.trendy;
 	game->box_.frame = frameOf(options.scripts.options);
 	if (auto loaded = game->reload(); !loaded) {
 		return std::unexpected(loaded.error());
@@ -926,6 +934,15 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.eggReady = sim::eggs::ready(wild_.party).has_value();
 	told.recordCaps = recordCaps_;
 	told.prizes = prizes_;
+	told.ribbonFields = ribbonFields_;
+	told.partyRibbons = partyRibbonWords(wild_.party, startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
+																   : std::span<const formats::PartyMember>{},
+										 scripts.ribbonsKept);
+	std::vector<std::uint16_t> effort;
+	for (const sim::battle::Battler &b : wild_.party) {
+		effort.push_back(static_cast<std::uint16_t>(std::accumulate(b.effort.begin(), b.effort.end(), 0)));
+	}
+	told.partyEffort = std::move(effort);
 	told.memberNote = [this](std::uint16_t slot) { return memberNote(slot); };
 	told.tradeWanted = tradeWanted_;
 	std::vector<std::uint8_t> friendship;
@@ -1195,6 +1212,15 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	wild.badges = static_cast<std::uint8_t>(wild.badges | std::exchange(scripts.badgesGiven, 0));
 	// 419's money leaves the player's, which stops at 0 (script-commands/400-499.md, Commands 419 and 427).
 	wild.money -= std::min(wild.money, std::exchange(scripts.moneyTaken, 0u));
+	// The ribbons 561 gave, kept by member for the save (script-commands/500-599.md, Commands 560, 561 and 563).
+	for (const script::RibbonGiven &given : std::exchange(scripts.ribbonsGiven, {})) {
+		if (given.slot < wild.party.size()) {
+			const script::RibbonKept kept{wild.party[given.slot].personality, given.field};
+			if (std::ranges::find(scripts.ribbonsKept, kept) == scripts.ribbonsKept.end()) {
+				scripts.ribbonsKept.push_back(kept);
+			}
+		}
+	}
 	// The respawn 332 set (script-commands/300-399.md, Command 332).
 	if (const auto respawn = std::exchange(scripts.respawnGiven, 0); respawn != 0) {
 		wild.respawn = respawn;
@@ -1424,6 +1450,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	wild_ = std::move(wild);
 	eggSteps_ = eggSteps;
 	scripts_ = std::move(scripts);
+	phrase_.trendy = scripts_.trendyWords.value_or(phrase_.trendy);  // 637's (script-commands/600-699.md)
 	box_ = *shown;
 	box_.frame = frameOf(scripts_.options);
 	heard_ = {std::move(sounds), std::move(cries), std::move(stopped)};
@@ -2321,6 +2348,29 @@ std::uint8_t partyEventSlots(std::span<const sim::battle::Battler> party, std::s
 	constexpr std::uint8_t kEventBit = 0x01;
 	return savedSlots(party, saved,
 					  [](const formats::PartyMember &m) { return (m.section(1)[kEventAt] & kEventBit) != 0; });
+}
+
+std::vector<std::array<std::uint32_t, 3>> partyRibbonWords(std::span<const sim::battle::Battler> party,
+															 std::span<const formats::PartyMember> saved,
+															 std::span<const script::RibbonKept> kept) {
+	std::vector<std::array<std::uint32_t, 3>> out;
+	for (const sim::battle::Battler &member : party) {
+		std::array<std::uint32_t, 3> words{};
+		const auto found = std::ranges::find(saved, member.personality, &formats::PartyMember::personality);
+		for (std::size_t r = 0; r < kRibbonWords.size() && found != saved.end(); ++r) {
+			const auto &bytes = found->section(kRibbonWords[r].first);
+			for (std::size_t b = 0; b < sizeof(std::uint32_t); ++b) {
+				words[r] |= static_cast<std::uint32_t>(bytes[kRibbonWords[r].second + b]) << (8 * b);
+			}
+		}
+		for (const script::RibbonKept &k : kept) {
+			if (const auto bit = script::ribbonBit(k.field); bit && k.personality == member.personality) {
+				words[bit->run] |= 1u << bit->bit;
+			}
+		}
+		out.push_back(words);
+	}
+	return out;
 }
 
 std::uint8_t partyRibbonCount(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved) {

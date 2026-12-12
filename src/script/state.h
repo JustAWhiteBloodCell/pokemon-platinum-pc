@@ -239,6 +239,13 @@ struct RibbonGiven {
 	bool operator==(const RibbonGiven &) const = default;
 };
 
+// A ribbon 561 gave that play keeps for the member with this personality until it saves.
+struct RibbonKept {
+	std::uint32_t personality = 0;
+	std::uint16_t field = 0;
+	bool operator==(const RibbonKept &) const = default;
+};
+
 // The rows 774's list shows at most (script-commands/700-799.md, Command 774).
 inline constexpr std::uint8_t kListRows = 8;
 
@@ -1166,6 +1173,9 @@ struct ScriptState {
 	// The ribbons 561 gave, in order (script-commands/500-599.md, Commands 560, 561 and 563); whoever keeps the party
 	// sets their bits and clears these.
 	std::vector<RibbonGiven> ribbonsGiven;
+	// Play's: the ribbons given so far, by member, which its save writes (script-commands/500-599.md, Commands 560, 561
+	// and 563). The scripts never read them.
+	std::vector<RibbonKept> ribbonsKept;
 	// Save section 34's u32 at + 4, bit n the trendy word n learned, which 637 sets and 639 reads; none where no save
 	// gives it, and those then fail (script-commands/600-699.md, Commands 637 and 639). Whoever keeps the save writes it
 	// back.

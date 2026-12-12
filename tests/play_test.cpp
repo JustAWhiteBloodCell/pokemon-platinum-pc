@@ -1285,6 +1285,26 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		PT_CHECK(back->accessories[3] == 3 && back->backdrops[0] == 1 && back->backdrops[4] == 0);
 	}
 	PT_CHECK(back && back->fameEntries == 0);
+	// 561's ribbon (script-commands/500-599.md, Commands 560, 561 and 563): kept by member at the next step, given to
+	// 560 with the saved ones, and written by the save; 563 gets the effort values summed.
+	{
+		apps::PlayOptions given = options;
+		given.scripts.ribbonsGiven = {script::RibbonGiven{0, 102}};
+		auto g = apps::Game::create(image, given);
+		PT_CHECK(g && (*g)->step({}).has_value() && (*g)->scripts().ribbonsGiven.empty());
+		PT_CHECK(g && (*g)->scripts().ribbonsKept.size() == 1 && (*g)->scripts().ribbonsKept[0].field == 102);
+		auto bytes = g ? (*g)->saveBytes() : std::unexpected(g.error());
+		auto ribboned = bytes ? formats::readSave(*bytes) : std::unexpected(bytes.error());
+		PT_CHECK(ribboned && ribboned->party.size() == 1 && (ribboned->party[0].section(1)[0x14 + 3] & 1) != 0);
+		const std::vector<script::RibbonKept> kept{{0xABCD, 25}};
+		std::vector<sim::battle::Battler> two(2);
+		two[1].personality = 0xABCD;
+		PT_CHECK((apps::partyRibbonWords(two, {}, kept) ==
+				  std::vector<std::array<std::uint32_t, 3>>{{0, 0, 0}, {1, 0, 0}}));
+	}
+	// The trendy words come from section 34 for 637 and 639 (script-commands/600-699.md, Commands 637 and 639).
+	PT_CHECK(save && apps::Game::create(image, options) &&
+			 (*apps::Game::create(image, options))->scripts().trendyWords == save->trendyUnlocked);
 	// The game clear's save adds the party to the Hall of Fame (script-commands/100-199.md, Command 176).
 	{
 		apps::PlayOptions cleared = options;

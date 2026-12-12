@@ -148,6 +148,14 @@ struct SavedPhrase {
 // C + 0x18 (script-commands/500-599.md, Command 559). A member not in the save holds none (O132).
 [[nodiscard]] std::uint8_t partyRibbonCount(std::span<const sim::battle::Battler> party,
 											std::span<const formats::PartyMember> saved);
+// The u32s of the party entry that hold the ribbon bits, in script::kRibbonRuns' order: section (A 0, B 1, C 2) and
+// offset (script-commands/500-599.md, Commands 560, 561 and 563).
+inline constexpr std::array<std::pair<std::size_t, std::size_t>, 3> kRibbonWords{{{0, 0x1C}, {1, 0x14}, {2, 0x18}}};
+// 560's words (script::Input::partyRibbons): each member's ribbon u32s, from its entry in `saved` (by personality;
+// none for a member not in the save), with the ribbons in `kept` set.
+[[nodiscard]] std::vector<std::array<std::uint32_t, 3>> partyRibbonWords(std::span<const sim::battle::Battler> party,
+																		  std::span<const formats::PartyMember> saved,
+																		  std::span<const script::RibbonKept> kept);
 // 695's marks (script::Input::partyBadSlots): bit X when party member X is in `saved` (by personality) with bit 2 of
 // its word at + 4 set. An entry whose checksum fails is refused when the save is read, and play makes no bad data, so
 // no other member is marked (O134).
@@ -609,6 +617,7 @@ private:
 	std::vector<std::uint16_t> scorePoints_;  // 608's points by event, from the ARM9 code
 	std::vector<std::uint32_t> recordCaps_;   // 485's cap for each game record, from the ARM9 code
 	std::vector<std::uint16_t> prizes_;       // 678's prize table, from the ARM9 code
+	std::vector<std::uint16_t> ribbonFields_; // 560's and 561's ribbon table, from the ARM9 code
 	std::vector<formats::trade::Record> trades_;  // fld_trade.narc's records, by trade
 	std::vector<std::uint16_t> tradeWanted_;      // each trade's wanted species, for 550 and 552
 	sim::form::Records formRecords_;  // the forms' own personal records (saves.md, Forms)

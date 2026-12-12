@@ -433,6 +433,16 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 		}
 		s.party.push_back(*m);
 	}
+	// The ribbons 561 gave (script-commands/500-599.md, Commands 560, 561 and 563).
+	for (formats::PartyMember &m : s.party) {
+		for (const script::RibbonKept &k : scripts_.ribbonsKept) {
+			if (const auto bit = script::ribbonBit(k.field); bit && k.personality == m.personality) {
+				const auto [section, at] = kRibbonWords[bit->run];
+				m.section(section)[at + bit->bit / 8] = static_cast<std::uint8_t>(m.section(section)[at + bit->bit / 8] |
+																				   1u << bit->bit % 8);
+			}
+		}
+	}
 	for (const sim::wild::Boxed &boxed : wild_.boxed) {
 		const sim::wild::Catch *k = caughtOf(boxed.pokemon.personality);
 		if (!k || boxed.slot >= s.boxes.size()) {
