@@ -291,6 +291,9 @@ struct ScriptState {
 	// Whether 176's game clear is the first (flag 0x964 clear before it), for whoever writes the Hall of Fame entry,
 	// which clears the Hall of Fame first then (script-commands/100-199.md, Command 176).
 	bool firstClear = false;
+	// 60 asked for the field menu to open when the script ends (script-commands/000-099.md, Command 60), for whoever
+	// opens it to clear.
+	bool menuAfter = false;
 	// The coins (block 0 + 0x24), which 681 reads and 680 takes from; none where no save gives them, and those then
 	// fail (script-commands/600-699.md, Commands 680 and 681). Whoever keeps the save writes them back.
 	std::optional<std::uint16_t> coins;

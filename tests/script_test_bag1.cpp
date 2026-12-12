@@ -323,6 +323,22 @@ void bag1() {
 		PT_CHECK(script::textBank(script::Text::ColouredSpeciesName) == 413);
 		PT_CHECK(script::load(script::save(s)) == s);
 	}
+	// 60 asks for the field menu after the script where the zone's place is not 0, and fails with no place
+	// (tools/harness/script_menu_after.py).
+	for (const std::optional<std::uint8_t> place : {std::optional<std::uint8_t>{5}, std::optional<std::uint8_t>{0},
+													std::optional<std::uint8_t>{}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(menuAfter).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		script::Input in;
+		in.place = place;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		const bool ran = script::step(s, commands, one(file), in).has_value();
+		PT_CHECK(ran == place.has_value() && s.menuAfter == (place && *place != 0));
+		PT_CHECK(script::load(script::save(s)) == s);
+	}
 	// 355 reads flag 0x965 into a variable, 356 sets it and 357 clears it, each with no flag beside it changed
 	// (tools/harness/script_flag965.py).
 	for (const bool before : {false, true}) {

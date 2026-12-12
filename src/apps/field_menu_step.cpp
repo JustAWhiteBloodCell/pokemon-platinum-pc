@@ -352,14 +352,17 @@ void FieldMenus::takeBoxes(const Game &game) {
 	}
 }
 
-// X opens the field menu when the field is still; while open, its choice opens what it names.
+// X opens the field menu when the field is still, and so does the end of a script that ran 60 (script-commands/
+// 000-099.md, Command 60); while open, its choice opens what it names.
 bool FieldMenus::stepFieldMenuOpen(const Game &game, const input::Actions &pressed) {
 	if (!open_) {
 		const bool still = !game.battle() && game.scripts().contexts.empty() && !game.box().shown &&
 						   game.state().motion == sim::Motion::Stand && game.state().scripted.empty();
-		if (!still || !input::has(pressed, input::Action::Menu)) {
+		const bool asked = game.scripts().menuAfter;
+		if (!still || !(asked || input::has(pressed, input::Action::Menu))) {
 			return false;
 		}
+		menuAfter_ = asked;
 		sounds_.push_back(kOpenSound);
 		FieldMenu opened{fieldEntries(!game.wild().party.empty(), game.scripts().dexGiven)};
 		opened.girl = game.scripts().gender == 1;

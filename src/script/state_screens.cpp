@@ -123,6 +123,7 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.badgesGiven, 1);
 	put(out, s.moneyTaken, 4);
 	put(out, s.firstClear ? 1 : 0, 1);
+	put(out, s.menuAfter ? 1 : 0, 1);
 	put(out, s.coins ? 1 : 0, 1);
 	put(out, s.coins.value_or(0), 2);
 }
@@ -350,6 +351,11 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 		return fail("the script state has a bad first clear");
 	} else {
 		s.firstClear = first == 1;
+	}
+	if (const auto after = r.get(1); after > 1) {
+		return fail("the script state has a bad menu after");
+	} else {
+		s.menuAfter = after == 1;
 	}
 	if (const auto has = r.get(1), coins = r.get(2); has > 1) {
 		return fail("the script state has bad coins");

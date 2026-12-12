@@ -336,6 +336,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	if (const auto word = menus.takeOptions()) {
 		game.setOptions(*word);
 	}
+	if (menus.takeMenuAfter()) {
+		game.dropMenuAfter();
+	}
 	if (menus.takeFieldBack()) {
 		failed(game.fieldStarted());  // the zone's level scripts of a field start (field-movement.md, Level scripts)
 	}

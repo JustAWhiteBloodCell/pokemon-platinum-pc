@@ -97,6 +97,8 @@ public:
 	[[nodiscard]] rom::Result<void> closeHatch(std::vector<std::uint16_t> nickname);
 	// The options screen closed with `word` as the options word (options.md).
 	void setOptions(std::uint16_t word);
+	// The field menu opened for 60's ask (script-commands/000-099.md, Command 60).
+	void dropMenuAfter() { scripts_.menuAfter = false; }
 	// The starter screen 180 opened closes with the ball at `cursor` (0-2) picked (script::chooseStarter); its script
 	// goes on at the next step. Refused with no screen open or a cursor past 2.
 	[[nodiscard]] rom::Result<void> chooseStarter(std::uint8_t cursor);

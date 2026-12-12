@@ -59,6 +59,29 @@ void fieldMoveStart(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(!starts(0, true));
 }
 
+// 60's ask (script-commands/000-099.md, Command 60): with no script running the field menu opens with no key, its
+// sound plays, and the ask is cleared; without it, nothing opens.
+void menuAfterScript(const rom::Image &image, apps::PlayOptions options) {
+	options.zone = 411;
+	options.at = std::array<std::int32_t, 2>{105, 876};
+	options.scripts = {};
+	const fs::Tree tree(image);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(menus.has_value());
+	for (const bool asked : {false, true}) {
+		options.scripts.menuAfter = asked;
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game || !menus) {
+			return;
+		}
+		std::vector<std::string> errors;
+		PT_CHECK(apps::stepMenusInPlay(*menus, **game, {}, {}, errors) == asked && errors.empty());
+		PT_CHECK(menus->menu().has_value() == asked && !(*game)->scripts().menuAfter);
+		PT_CHECK(asked == std::ranges::contains(menus->sounds(), apps::kOpenSound));
+	}
+}
+
 // Y in play (field-movement.md, The bicycle): with the Bicycle registered it gets on and off in Twinleaf; with nothing
 // registered it shows bank 7 entry 99, which holds the player until it is out and A closes it; in the bedroom the
 // check refuses with bank 213 entry 36 and the player stays on foot.

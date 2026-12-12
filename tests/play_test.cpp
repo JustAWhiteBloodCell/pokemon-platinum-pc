@@ -481,6 +481,7 @@ void playersRom() {
 	fieldMoveStart(*image, options);
 	strengthPush(*image, options);
 	registeredItem(*image, options);
+	menuAfterScript(*image, options);
 	mart(*image, options);
 	saveScript(*image, options);
 	starterPick(*image, options);

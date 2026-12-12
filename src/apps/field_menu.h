@@ -314,6 +314,8 @@ public:
 	// Whether a screen that closed the field (the bag, the party, the Pokédex, the trainer card, the options) closed
 	// since the last call: the field starts again (Game::fieldStarted).
 	[[nodiscard]] bool takeFieldBack() { return std::exchange(fieldBack_, false); }
+	// Whether the field menu opened for 60's ask (Command 60), for stepMenusInPlay to clear it.
+	[[nodiscard]] bool takeMenuAfter() { return std::exchange(menuAfter_, false); }
 	// 187's naming screen while it is open (script-commands/100-199.md, Command 187), and the name it closed with,
 	// once: the caller answers the script (Game::nameMember).
 	[[nodiscard]] const std::optional<NamingScreen> &naming() const { return naming_; }
@@ -551,6 +553,7 @@ private:
 	std::shared_ptr<const render::Texture> namingTexture_;
 	std::optional<std::uint16_t> optionsChosen_;  // the word YES kept, until stepMenusInPlay takes it
 	bool fieldBack_ = false;  // a screen that closed the field closed, until stepMenusInPlay takes it
+	bool menuAfter_ = false;  // the field menu opened for 60's ask, until stepMenusInPlay takes it
 	std::optional<OptionsScreen> optionsDrawn_;
 	std::shared_ptr<const render::Texture> optionsTexture_;
 	CardArt cardArt_;

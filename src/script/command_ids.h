@@ -78,6 +78,7 @@ enum class Command : std::uint16_t {
 	WaitBoard = 57,
 	BoardPage = 58,
 	LeaveSign = 59,
+	MenuAfter = 60,
 	YesNo = 62,
 	SetUpMenu = 64,
 	SetUpOwnMenu = 65,

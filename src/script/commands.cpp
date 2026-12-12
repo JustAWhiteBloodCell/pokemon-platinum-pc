@@ -623,6 +623,18 @@ Result<Flow> onCopy(Machine &m) { return update(m, variable, [](int, int b) { re
 
 Result<Flow> onSetValue(Machine &m) { return update(m, value, [](int, int b) { return b; }); }
 
+// 60 (script-commands/000-099.md, Command 60): no operands. In a zone whose place (the header's +0x12) is not 0, the
+// field menu opens when the script ends; elsewhere nothing changes.
+Result<Flow> onMenuAfter(Machine &m) {
+	if (!m.input().place) {
+		return std::unexpected(Error{"60 needs the zone's place"});
+	}
+	if (*m.input().place != 0) {
+		m.state().menuAfter = true;
+	}
+	return Flow::Continue;
+}
+
 Commands::Meaning lowerFlag(std::uint16_t number) {
 	return [number](Machine &m) -> Result<Flow> {
 		if (auto set = setOff(m, number); !set) {
@@ -710,6 +722,7 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::FlashFlag, moveFlag(Command::FlashFlag, kFlashFlag));
 	c.set(Command::DefogFlag, moveFlag(Command::DefogFlag, kDefogFlag));
 	c.set(Command::ClearCompanion, lowerFlag(kCompanionFlag));
+	c.set(Command::MenuAfter, onMenuAfter);
 	c.set(Command::ReadStepMark, readFlag(kStepMarkFlag));
 	c.set(Command::SetStepMark, raiseFlag(kStepMarkFlag));
 	c.set(Command::ClearStepMark, lowerFlag(kStepMarkFlag));

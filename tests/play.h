@@ -84,6 +84,7 @@ void doublesThrough(const rom::Image &image);
 void gamesWalks(const rom::Image &image);
 void fieldMoveStart(const rom::Image &image, apps::PlayOptions options);
 void registeredItem(const rom::Image &image, apps::PlayOptions options);
+void menuAfterScript(const rom::Image &image, apps::PlayOptions options);
 void strengthPush(const rom::Image &image, apps::PlayOptions options);
 void mart(const rom::Image &image, apps::PlayOptions options);
 void starterPick(const rom::Image &image, apps::PlayOptions options);
