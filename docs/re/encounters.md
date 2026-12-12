@@ -97,7 +97,7 @@ step draws. That bit 0 means water, and what each of the other behaviours is, is
 
 `sim::grassStep` (`src/sim/encounter.cpp`) is the rule above over the field's generator: it makes the same draws, keeps
 the step counter, and gives the slot, species and level, or no battle. Only 12:00 is accepted (other hours' species are
-not measured). `sim::wild::arrive` (`src/sim/wild.cpp`) calls it when the player walks or runs onto a tile whose byte
+not measured). `sim::wild::arrive` (`src/sim/wild_begin.cpp`) calls it when the player walks or runs onto a tile whose byte
 has bit 1 and not bit 0, with a party member able to fight, and the zone names a record; it then builds the wild
 Pokémon ([battle.md](battle.md), The wild Pokémon) and starts the battle. `apps::Game` checks after every field step
 that ended one tile on, unless a script runs or moves the player. The field's generator draws only for this: the game's

@@ -1,0 +1,399 @@
+// Battles from the field: the player's choices in a battle, the Great Marsh's menu and a double battle's
+// turn (battle.md, The engine's turn).
+
+#include "sim/wild_internal.h"
+
+#include <algorithm>
+#include <format>
+
+#include "formats/item.h"
+#include "fs/tree.h"
+
+namespace pt::sim::wild {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+// The Great Marsh's menu (battle.md, The Great Marsh's battle): Ball, Bait, Mud and Run, each the turn's only
+// action; the battle ends with a catch (a Safari Ball's), a run, the wild Pokémon's flight or the last ball's
+// miss.
+using MarshItem = std::pair<Choice::Kind, battle::MarshAction>;
+constexpr std::array<MarshItem, 4> kMarshMenu{{
+	{Choice::Kind::Ball, battle::MarshAction::Ball},
+	{Choice::Kind::Bait, battle::MarshAction::Bait},
+	{Choice::Kind::Mud, battle::MarshAction::Mud},
+	{Choice::Kind::Run, battle::MarshAction::Run},
+}};
+
+Result<battle::Turn> chooseMarsh(State &state, const World &world, const Choice &choice) {
+	const auto *item = std::ranges::find(kMarshMenu, choice.kind, &MarshItem::first);
+	if (item == kMarshMenu.end()) {
+		return fail("wild: the Great Marsh's battle takes only a ball, bait, mud or a run");
+	}
+	State next = state;
+	battle::BattleState b = *next.battle;
+	auto turn = battle::step(b, battle::TurnInput{.marsh = item->second}, world.battle);
+	if (!turn) {
+		return std::unexpected(turn.error());
+	}
+	if (!b.over) {
+		next.battle = std::move(b);
+		state = std::move(next);
+		return turn;
+	}
+	if (b.caught) {
+		if (auto r = catchInto(next, world, b.battlers[1], battle::kSafariBall); !r) {
+			return std::unexpected(r.error());
+		}
+	}
+	// A flight and the last ball's miss end it as a run; Turn::marsh says which.
+	next.last = b.caught ? Outcome::Caught : Outcome::Ran;
+	next.battle.reset();
+	state = std::move(next);
+	return turn;
+}
+
+Result<battle::Turn> choose(State &state, const World &world, const Choice &choice) {
+	if (!state.battle) {
+		return fail("wild: no battle is on");
+	}
+	if (state.battle->marsh) {
+		return chooseMarsh(state, world, choice);
+	}
+	if (state.switchOffered) {
+		return fail("wild: answer the question whether to switch first");
+	}
+	const bool ball = choice.kind == Choice::Kind::Item && choice.item >= battle::kMasterBall &&
+	                  choice.item <= battle::kPokeBall;
+	if (choice.kind == Choice::Kind::Item) {
+		if (auto r = usable(state, world, choice.item, ball ? std::nullopt : std::optional{choice.member}); !r) {
+			return std::unexpected(r.error());
+		}
+	}
+	State next = state;
+	battle::BattleState b = *next.battle;
+	std::optional<battle::Battler> newcomer;
+	std::optional<std::uint16_t> thrown, heal;
+	std::uint16_t healedOther = 0;
+	if (choice.kind == Choice::Kind::Item) {
+		if (auto r = bag::take(next.bag, world.itemPockets, choice.item, 1); !r) {
+			return std::unexpected(r.error());
+		}
+		if (ball) {
+			thrown = choice.item;
+		} else if (choice.member == next.fighting) {
+			heal = healing(world, choice.item, b.battlers[0].maxHp);
+		} else {
+			// Another member heals in the party; the fighter's turn is an item's all the same.
+			battle::Battler &other = next.party[choice.member];
+			healedOther = std::min<std::uint16_t>(*healing(world, choice.item, other.maxHp),
+			                                      static_cast<std::uint16_t>(other.maxHp - other.hp));
+			other.hp = static_cast<std::uint16_t>(other.hp + healedOther);
+			heal = 0;
+		}
+	}
+	if (choice.kind == Choice::Kind::Switch) {
+		if (choice.member >= next.party.size() || choice.member == next.fighting || !battle::able(next.party[choice.member])) {
+			return fail(std::format("wild: party member {} cannot be sent in", choice.member));
+		}
+		auto in = fighterOf(next.party[choice.member], world);
+		if (!in) {
+			return std::unexpected(in.error());
+		}
+		newcomer = std::move(*in);
+	}
+	if (waiting(next)) {
+		if (!newcomer) {
+			return fail("wild: the fighter fainted: send another in first (running instead is not played, O44)");
+		}
+		if (auto r = battle::sendIn(b, *newcomer); !r) {
+			return std::unexpected(r.error());
+		}
+		next.fighting = choice.member;
+		next.participants = static_cast<std::uint8_t>(next.participants | 1u << choice.member);
+		next.battle = std::move(b);
+		state = std::move(next);
+		return battle::Turn{};
+	}
+	if (newcomer) {
+		keep(next.party[next.fighting], b.battlers[0]);
+	}
+	if (auto r = seatBench(next, b, world); !r) {
+		return std::unexpected(r.error());
+	}
+	auto turn = battle::step(
+		b, battle::TurnInput{.player = {battle::Choice{.slot = choice.slot, .passTo = choice.passTo}},
+		                  .enemySlot = choice.enemySlot,
+		                  .run = choice.kind == Choice::Kind::Run,
+		                  .switchTo = newcomer,
+		                  .ball = thrown,
+		                  .heal = heal},
+		world.battle);
+	if (!turn) {
+		return std::unexpected(turn.error());
+	}
+	if (newcomer) {
+		next.fighting = choice.member;
+		next.participants = static_cast<std::uint8_t>(next.participants | 1u << choice.member);
+	}
+	if (turn->playerForcedIn) {
+		// Roar or Baton Pass sent the player's member out: it keeps what it had, back on the bench.
+		for (std::size_t i = 0; i < b.playerReserves; ++i) {
+			if (b.playerBenchMember[i] == next.fighting) {
+				keep(next.party[next.fighting], b.playerBench[i]);
+			}
+		}
+		next.fighting = *turn->playerForcedIn;
+		next.participants = static_cast<std::uint8_t>(next.participants | 1u << next.fighting);
+	}
+	if (heal && *heal == 0) {
+		turn->healed = healedOther;
+	}
+	if (turn->thrown) {
+		// The throw's picture draws from the field's generator, and once more when the Pokémon breaks free (battle.md,
+		// Catching).
+		next.field.next();
+		next.field.next();
+		if (!turn->thrown->caught) {
+			next.field.next();
+		}
+	}
+	// The trainer's own switch, or one Roar forced (battle-moves.md, Roar and Whirlwind): a new foe to see
+	// and to share.
+	if (const auto in = turn->enemySwitched ? turn->enemySwitched : turn->forcedIn; in) {
+		next.enemyMember = *in;
+		markDex(next.dexSeen, b.battlers[1].species);
+		next.participants = static_cast<std::uint8_t>(1u << next.fighting);
+	}
+	if (!b.over) {
+		next.battle = std::move(b);
+		state = std::move(next);
+		return turn;
+	}
+	const battle::Battler &out = b.battlers[0];
+	battle::Battler &entry = next.party[next.fighting];
+	entry.hp = out.hp;
+	entry.pp = out.pp;
+	entry.status = battle::statusKept(out);
+	entry.item = out.item;
+	if (b.ran) {
+		next.last = Outcome::Ran;
+	} else if (b.caught) {
+		if (auto r = catchInto(next, world, b.battlers[1], thrown.value_or(0)); !r) {
+			return std::unexpected(r.error());
+		}
+		next.last = Outcome::Caught;
+	} else if (out.hp == 0) {
+		if (lead(next)) {
+			next.battle = std::move(b);  // waiting for the player to send another in
+			state = std::move(next);
+			return turn;
+		}
+		next.last = Outcome::Lost;
+		turn->moneyLost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
+		next.money -= turn->moneyLost;
+	} else {
+		std::uint8_t share = 0;
+		for (std::size_t m = 0; m < next.party.size(); ++m) {
+			share = static_cast<std::uint8_t>(share + ((unsigned{next.participants} >> m & 1u) != 0 && next.party[m].hp > 0 ? 1 : 0));
+		}
+		for (std::size_t m = 0; m < next.party.size(); ++m) {
+			battle::Battler &p = next.party[m];
+			if ((unsigned{next.participants} >> m & 1u) == 0 || p.hp == 0) {
+				continue;
+			}
+			auto gained = battle::gain(p, b.battlers[1], b.kind, world.battle, p.trainerId != next.trainerId, share);
+			if (!gained) {
+				return std::unexpected(gained.error());
+			}
+			if (m == next.fighting) {
+				turn->gain = *gained;
+			}
+			turn->gains.push_back({.gain = std::move(*gained), .member = static_cast<std::uint8_t>(m)});
+		}
+		if (next.trainer != 0 && b.reserves > 0) {
+			// The fighter as its gains left it, the battle's stages kept (battle.md, Fainting).
+			auto fighter = fighterOf(next.party[next.fighting], world);
+			if (!fighter) {
+				return std::unexpected(fighter.error());
+			}
+			// The trainer's pick reads the fighter as it rose (battle.md, The trainer's next Pokémon).
+			fighter->stages = b.battlers[0].stages;
+			b.battlers[0] = *fighter;
+			auto member = battle::sendInNext(b, world.battle);
+			if (!member) {
+				return std::unexpected(member.error());
+			}
+			next.enemyMember = *member;
+			markDex(next.dexSeen, b.battlers[1].species);
+			next.participants = static_cast<std::uint8_t>(1u << next.fighting);
+			bool another = false;
+			for (std::size_t m = 0; m < next.party.size(); ++m) {
+				another = another || (m != next.fighting && battle::able(next.party[m]));
+			}
+			next.switchOffered = next.shift && another;
+			next.battle = std::move(b);
+			state = std::move(next);
+			return turn;
+		}
+		if (next.trainer != 0) {
+			auto paid = battle::prize(next.trainer, world.battle);
+			if (!paid) {
+				return std::unexpected(paid.error());
+			}
+			constexpr std::uint32_t moneyLimit = 999999;
+			turn->prize = *paid;
+			next.money = std::min(moneyLimit, next.money + *paid);
+		}
+		next.last = Outcome::Won;
+	}
+	next.battle.reset();
+	next.trainer = 0;
+	next.enemyMember = 0;
+	next.participants = 0;
+	next.shift = false;
+	state = std::move(next);
+	return turn;
+}
+
+Result<void> answer(State &state, const World &world, std::optional<std::uint8_t> member) {
+	if (!state.switchOffered || !state.battle) {
+		return fail("wild: no question whether to switch is waiting");
+	}
+	State next = state;
+	next.switchOffered = false;
+	if (member) {
+		if (*member >= next.party.size() || *member == next.fighting || !battle::able(next.party[*member])) {
+			return fail(std::format("wild: party member {} cannot be sent in", *member));
+		}
+		auto in = fighterOf(next.party[*member], world);
+		if (!in) {
+			return std::unexpected(in.error());
+		}
+		battle::Battler &out = next.party[next.fighting];
+		out.hp = next.battle->battlers[0].hp;
+		out.pp = next.battle->battlers[0].pp;
+		out.status = battle::statusKept(next.battle->battlers[0]);
+		out.item = next.battle->battlers[0].item;
+		if (auto r = battle::shiftIn(*next.battle, *in); !r) {
+			return std::unexpected(r.error());
+		}
+		next.fighting = *member;
+		next.participants = static_cast<std::uint8_t>(next.participants | 1u << *member);
+	}
+	state = std::move(next);
+	return {};
+}
+
+// A double battle's battler back into its party entry.
+void giveBack(battle::Battler &entry, const battle::Battler &out) {
+	entry.level = out.level;
+	entry.attack = out.attack;
+	entry.defence = out.defence;
+	entry.speed = out.speed;
+	entry.spAttack = out.spAttack;
+	entry.spDefence = out.spDefence;
+	entry.hp = out.hp;
+	entry.maxHp = out.maxHp;
+	for (std::size_t slot = 0; slot < entry.moves.size(); ++slot) {
+		// a mimicked slot keeps the party's move (battle-moves.md, Mimic)
+		if ((out.counters & battle::kMimickedFirst << slot) == 0) {
+			entry.moves[slot] = out.moves[slot];
+			entry.pp[slot] = out.pp[slot];
+		}
+	}
+	entry.status = battle::statusKept(out);
+	entry.item = out.item;
+	entry.experience = out.experience;
+	entry.effort = out.effort;
+}
+
+Result<void> replaceDouble(State &state, const World &world, std::uint8_t member) {
+	if (!state.doubles || state.doubles->replacing == battle::kNoBattler) {
+		return fail("wild: no battler waits for a member to come in");
+	}
+	if (member >= state.party.size() || !battle::able(state.party[member]) || member == state.doublesMembers[0] ||
+	    member == state.doublesMembers[1]) {
+		return fail(std::format("wild: member {} cannot come in: out, fainted or not in the party", member));
+	}
+	auto fighter = fighterOf(state.party[member], world);
+	if (!fighter) {
+		return std::unexpected(fighter.error());
+	}
+	State next = state;
+	const std::uint8_t b = next.doubles->replacing;
+	giveBack(next.party[next.doublesMembers[b / 2]], next.doubles->battlers[b]);
+	if (auto in = battle::replace(*next.doubles, b, *fighter, world.battle); !in) {
+		return std::unexpected(in.error());
+	}
+	next.doublesMembers[b / 2] = member;
+	next.participants = static_cast<std::uint8_t>(next.participants | 1u << member);
+	state = std::move(next);
+	return {};
+}
+
+Result<battle::Turn> chooseDouble(State &state, const World &world,
+                                           const std::array<battle::Choice, 2> &choices) {
+	if (!state.doubles) {
+		return fail("wild: no double battle is on");
+	}
+	if (state.doubles->replacing != battle::kNoBattler) {
+		return fail("wild: a member must come in before the next turn");
+	}
+	const std::size_t players = state.doubles->multi ? 1 : 2;  // a multi battle's battler 2 is the partner's
+	for (std::size_t k = 0; k < players; ++k) {
+		const auto b = static_cast<std::uint8_t>(2 * k);
+		if (state.doubles->battlers[b].hp != 0) {
+			if (auto ok = battle::aimed(*state.doubles, b, choices[k], world.battle); !ok) {
+				return std::unexpected(ok.error());
+			}
+		}
+	}
+	State next = state;
+	battle::BattleState d = *next.doubles;
+	auto turn = battle::step(d, {.player = choices}, world.battle);
+	if (!turn) {
+		return std::unexpected(turn.error());
+	}
+	if (!d.over) {
+		next.doubles = std::move(d);
+		state = std::move(next);
+		return turn;
+	}
+	for (std::size_t k = 0; k < players; ++k) {
+		giveBack(next.party[next.doublesMembers[k]], d.battlers[2 * k]);
+	}
+	if (d.battlers[0].hp == 0 && (d.multi || d.battlers[2].hp == 0)) {
+		next.last = Outcome::Lost;
+		const std::uint32_t lost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
+		next.money -= lost;
+	} else {
+		constexpr std::uint32_t moneyLimit = 999999;
+		// A multi battle pays both trainers' prizes (battle-doubles.md, Multi battles).
+		for (std::uint16_t paying : {next.trainer, next.secondTrainer}) {
+			if (paying == 0) {
+				continue;
+			}
+			auto paid = battle::prize(paying, world.battle);
+			if (!paid) {
+				return std::unexpected(paid.error());
+			}
+			next.money = std::min(moneyLimit, next.money + *paid);
+		}
+		next.last = Outcome::Won;
+	}
+	next.doubles.reset();
+	next.doublesMembers = {};
+	next.trainer = 0;
+	next.secondTrainer = 0;
+	next.partner = 0;
+	next.participants = 0;
+	state = std::move(next);
+	return turn;
+}
+
+}  // namespace pt::sim::wild

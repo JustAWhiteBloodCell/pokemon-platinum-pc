@@ -1,0 +1,337 @@
+// Battles from the field: the battle part of the save: writing it and reading it back.
+
+#include "sim/wild_internal.h"
+
+#include <algorithm>
+#include <format>
+
+#include "formats/item.h"
+#include "fs/tree.h"
+
+namespace pt::sim::wild {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
+constexpr std::uint32_t kVersion = 31;
+constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
+
+void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
+	for (int i = 0; i < bytes; ++i) {
+		out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+	}
+}
+
+// FNV-1a: catches damage, not tampering.
+std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
+	std::uint32_t h = 2166136261u;
+	for (std::uint8_t b : bytes) {
+		h = (h ^ b) * 16777619u;
+	}
+	return h;
+}
+
+// Reads with bounds: each read past the end sets `cut` and gives 0.
+struct Reader {
+	std::span<const std::uint8_t> in;
+	std::size_t at = 0;
+	bool cut = false;
+	std::uint64_t get(int bytes) {
+		if (in.size() - at < static_cast<std::size_t>(bytes)) {
+			cut = true;
+			return 0;
+		}
+		std::uint64_t v = 0;
+		for (int i = 0; i < bytes; ++i) {
+			v |= std::uint64_t{in[at++]} << (8 * i);
+		}
+		return v;
+	}
+};
+
+std::vector<std::uint8_t> save(const State &s) {
+	std::vector<std::uint8_t> out(kMagic.begin(), kMagic.end());
+	put(out, kVersion, 4);
+	put(out, s.field.state, 4);
+	put(out, s.steps, 1);
+	put(out, s.repel, 1);
+	put(out, s.party.size(), 1);
+	for (const battle::Battler &b : s.party) {
+		battle::saveBattler(out, b);
+	}
+	if (s.battle) {
+		const std::vector<std::uint8_t> b = battle::save(*s.battle);
+		put(out, b.size(), 4);
+		out.insert(out.end(), b.begin(), b.end());
+	} else {
+		put(out, 0, 4);
+	}
+	put(out, s.fighting, 1);
+	put(out, s.battleSeed ? 1 : 0, 1);
+	put(out, s.battleSeed.value_or(0), 4);
+	put(out, s.last ? static_cast<std::uint8_t>(*s.last) : 0, 1);
+	put(out, s.trainer, 2);
+	put(out, s.secondTrainer, 2);
+	put(out, s.partner, 2);
+	put(out, s.trainerId, 4);
+	put(out, s.participants, 1);
+	put(out, s.money, 4);
+	put(out, s.badges, 1);
+	put(out, s.respawn, 2);
+	put(out, s.enemyMember, 1);
+	for (const auto &pocket : s.bag) {
+		put(out, pocket.size(), 2);
+		for (const formats::ItemSlot &slot : pocket) {
+			put(out, slot.item, 2);
+			put(out, slot.count, 2);
+		}
+	}
+	put(out, s.currentBox, 1);
+	for (std::size_t i = 0; i < boxSlotCount; i += 8) {
+		std::uint8_t bits = 0;
+		for (std::size_t k = 0; k < 8 && i + k < boxSlotCount; ++k) {
+			bits = static_cast<std::uint8_t>(bits | (s.boxFilled[i + k] ? 1u << k : 0u));
+		}
+		put(out, bits, 1);
+	}
+	put(out, s.boxed.size(), 2);
+	for (const Boxed &b : s.boxed) {
+		put(out, b.slot, 2);
+		battle::saveBattler(out, b.pokemon);
+	}
+	put(out, s.caught.size(), 2);
+	for (const Catch &k : s.caught) {
+		put(out, k.personality, 4);
+		put(out, k.ball, 2);
+		put(out, k.place, 1);
+		put(out, k.terrain ? 1 : 0, 1);
+		put(out, k.terrain.value_or(0), 1);
+		put(out, k.level, 1);
+		put(out, k.eggPlace ? 1 : 0, 1);
+		put(out, k.eggPlace.value_or(0), 2);
+	}
+	put(out, s.traded.size(), 2);
+	for (const trade::Traded &t : s.traded) {
+		put(out, t.personality, 4);
+		for (std::uint16_t ch : t.trainerName) {
+			put(out, ch, 2);
+		}
+		put(out, t.trainerGender, 1);
+		put(out, t.language, 1);
+		put(out, t.level, 1);
+		out.insert(out.end(), t.contest.begin(), t.contest.end());
+	}
+	for (const DexBits *bits : {&s.dexCaught, &s.dexSeen}) {
+		for (const std::uint8_t b : *bits) {
+			put(out, b, 1);
+		}
+	}
+	put(out, s.playTime.hours, 2);
+	put(out, s.playTime.minutes, 1);
+	put(out, s.playTime.seconds, 1);
+	put(out, s.playTime.cycles, 4);
+	put(out, s.battlePlace, 1);
+	put(out, s.battleTerrain ? 1 : 0, 1);
+	put(out, s.battleTerrain.value_or(0), 1);
+	if (s.doubles) {
+		const std::vector<std::uint8_t> d = battle::save(*s.doubles);
+		put(out, d.size(), 4);
+		out.insert(out.end(), d.begin(), d.end());
+	} else {
+		put(out, 0, 4);
+	}
+	put(out, s.doublesMembers[0], 1);
+	put(out, s.doublesMembers[1], 1);
+	put(out, (s.shift ? kShiftBit : 0u) | (s.switchOffered ? kOfferedBit : 0u), 1);
+	put(out, checksum(out), 4);
+	return out;
+}
+
+Result<State> load(std::span<const std::uint8_t> bytes) {
+	if (bytes.size() < kMagic.size() + 8 || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
+		return fail("not a wild state");
+	}
+	Reader r{bytes.first(bytes.size() - 4), kMagic.size()};
+	Reader sum{bytes, bytes.size() - 4};
+	if (sum.get(4) != checksum(bytes.first(bytes.size() - 4))) {
+		return fail("the wild state is damaged");
+	}
+	if (r.get(4) != kVersion) {
+		return fail("a wild state of another version");
+	}
+	State s;
+	s.field.state = static_cast<std::uint32_t>(r.get(4));
+	s.steps = static_cast<std::uint8_t>(r.get(1));
+	s.repel = static_cast<std::uint8_t>(r.get(1));
+	const auto members = r.get(1);
+	if (members > partyLimit) {
+		return fail("the wild state's party has more than six");
+	}
+	for (std::uint64_t i = 0; i < members && !r.cut; ++i) {
+		auto b = battle::loadBattler(r.in, r.at);
+		if (!b) {
+			return std::unexpected(b.error());
+		}
+		s.party.push_back(*b);
+	}
+	const auto battleSize = r.get(4);
+	if (battleSize > 0 && !r.cut) {
+		if (battleSize > r.in.size() - r.at) {
+			return fail("the wild state's battle is cut off");
+		}
+		auto b = battle::load(r.in.subspan(r.at, battleSize));
+		if (!b) {
+			return std::unexpected(b.error());
+		}
+		s.battle = *b;
+		r.at += battleSize;
+	}
+	s.fighting = static_cast<std::uint8_t>(r.get(1));
+	const auto pinned = r.get(1);
+	const auto seed = static_cast<std::uint32_t>(r.get(4));
+	const auto last = r.get(1);
+	s.trainer = static_cast<std::uint16_t>(r.get(2));
+	s.secondTrainer = static_cast<std::uint16_t>(r.get(2));
+	s.partner = static_cast<std::uint16_t>(r.get(2));
+	s.trainerId = static_cast<std::uint32_t>(r.get(4));
+	s.participants = static_cast<std::uint8_t>(r.get(1));
+	s.money = static_cast<std::uint32_t>(r.get(4));
+	s.badges = static_cast<std::uint8_t>(r.get(1));
+	s.respawn = static_cast<std::uint16_t>(r.get(2));
+	s.enemyMember = static_cast<std::uint8_t>(r.get(1));
+	for (std::size_t p = 0; p < formats::pocketCount && !r.cut; ++p) {
+		const auto slots = r.get(2);
+		if (slots > formats::pocketSlots[p]) {
+			return fail("the wild state's bag has a pocket over its size");
+		}
+		for (std::uint64_t i = 0; i < slots && !r.cut; ++i) {
+			const auto item = static_cast<std::uint16_t>(r.get(2));
+			s.bag[p].push_back({item, static_cast<std::uint16_t>(r.get(2))});
+		}
+	}
+	s.currentBox = static_cast<std::uint8_t>(r.get(1));
+	for (std::size_t i = 0; i < boxSlotCount && !r.cut; i += 8) {
+		const auto bits = r.get(1);
+		for (std::size_t k = 0; k < 8 && i + k < boxSlotCount; ++k) {
+			s.boxFilled[i + k] = (bits >> k & 1u) != 0;
+		}
+	}
+	const auto boxed = r.get(2);
+	if (boxed > boxSlotCount) {
+		return fail("the wild state has more boxed catches than slots");
+	}
+	for (std::uint64_t i = 0; i < boxed && !r.cut; ++i) {
+		const auto slot = static_cast<std::uint16_t>(r.get(2));
+		if (r.cut) {
+			break;
+		}
+		auto b = battle::loadBattler(r.in, r.at);
+		if (!b) {
+			return std::unexpected(b.error());
+		}
+		if (slot >= boxSlotCount || !s.boxFilled[slot] ||
+		    std::ranges::any_of(s.boxed, [slot](const Boxed &o) { return o.slot == slot; })) {
+			return fail("the wild state has a boxed catch in a slot it does not fill, or two in one");
+		}
+		s.boxed.push_back({slot, *b});
+	}
+	const auto catches = r.get(2);
+	if (catches > partyLimit + boxSlotCount) {
+		return fail("the wild state has more catches than room");
+	}
+	bool badCatch = false;
+	for (std::uint64_t i = 0; i < catches && !r.cut; ++i) {
+		Catch k;
+		k.personality = static_cast<std::uint32_t>(r.get(4));
+		k.ball = static_cast<std::uint16_t>(r.get(2));
+		k.place = static_cast<std::uint8_t>(r.get(1));
+		const auto known = r.get(1);
+		const auto terrain = static_cast<std::uint8_t>(r.get(1));
+		k.level = static_cast<std::uint8_t>(r.get(1));
+		const auto egg = r.get(1);
+		const auto eggPlace = static_cast<std::uint16_t>(r.get(2));
+		badCatch = badCatch || known > 1 || egg > 1;
+		if (egg == 1) {
+			k.eggPlace = eggPlace;
+		}
+		if (known == 1) {
+			k.terrain = terrain;
+		}
+		s.caught.push_back(k);
+	}
+	const std::uint64_t trades = r.get(2);
+	for (std::uint64_t i = 0; i < trades && !r.cut; ++i) {
+		trade::Traded t;
+		t.personality = static_cast<std::uint32_t>(r.get(4));
+		for (std::uint16_t &ch : t.trainerName) {
+			ch = static_cast<std::uint16_t>(r.get(2));
+		}
+		t.trainerGender = static_cast<std::uint8_t>(r.get(1));
+		t.language = static_cast<std::uint8_t>(r.get(1));
+		t.level = static_cast<std::uint8_t>(r.get(1));
+		for (std::uint8_t &c : t.contest) {
+			c = static_cast<std::uint8_t>(r.get(1));
+		}
+		s.traded.push_back(t);
+	}
+	for (DexBits *bits : {&s.dexCaught, &s.dexSeen}) {
+		for (std::uint8_t &b : *bits) {
+			b = static_cast<std::uint8_t>(r.get(1));
+		}
+	}
+	s.playTime.hours = static_cast<std::uint16_t>(r.get(2));
+	s.playTime.minutes = static_cast<std::uint8_t>(r.get(1));
+	s.playTime.seconds = static_cast<std::uint8_t>(r.get(1));
+	s.playTime.cycles = static_cast<std::uint32_t>(r.get(4));
+	if (s.playTime.cycles >= cyclesPerSecond) {
+		return fail("the wild state's play time has a second's cycles or more");
+	}
+	s.battlePlace = static_cast<std::uint8_t>(r.get(1));
+	const auto battleKnown = r.get(1);
+	const auto battleTerrain = static_cast<std::uint8_t>(r.get(1));
+	if (badCatch || battleKnown > 1) {
+		return fail("the wild state has a damaged terrain or egg byte");
+	}
+	if (battleKnown == 1) {
+		s.battleTerrain = battleTerrain;
+	}
+	const auto doublesSize = r.get(4);
+	if (doublesSize > 0 && !r.cut) {
+		if (doublesSize > r.in.size() - r.at) {
+			return fail("the wild state's double battle is cut off");
+		}
+		auto d = battle::load(r.in.subspan(r.at, doublesSize));
+		if (!d) {
+			return std::unexpected(d.error());
+		}
+		s.doubles = *d;
+		r.at += doublesSize;
+	}
+	s.doublesMembers = {static_cast<std::uint8_t>(r.get(1)), static_cast<std::uint8_t>(r.get(1))};
+	const auto style = r.get(1);
+	s.shift = (style & kShiftBit) != 0;
+	s.switchOffered = (style & kOfferedBit) != 0;
+	if (r.cut || r.at != r.in.size()) {
+		return fail("the wild state is cut off or too long");
+	}
+	if (pinned > 1 || (last != 0 && last != 1 && last != 2 && last != 4 && last != 8) || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle && !s.doubles) || ((s.secondTrainer != 0 || s.partner != 0) && !s.doubles) ||
+	    (s.battle && s.doubles) ||
+	    (s.doubles && (s.doublesMembers[0] >= s.party.size() || s.doublesMembers[1] >= s.party.size())) ||
+	    s.currentBox >= boxCount || style > (kShiftBit | kOfferedBit) || (s.switchOffered && (!s.shift || !s.battle))) {
+		return fail("the wild state has a damaged field");
+	}
+	if (pinned == 1) {
+		s.battleSeed = seed;
+	}
+	if (last != 0) {
+		s.last = static_cast<Outcome>(last);
+	}
+	return s;
+}
+
+}  // namespace pt::sim::wild

@@ -1,0 +1,309 @@
+// Battles from the field: meeting a wild Pokémon and beginning wild, scripted, trainer, double and multi
+// battles (battle.md, The wild Pokémon; docs/re/battle-doubles.md).
+
+#include "sim/wild_internal.h"
+
+#include <algorithm>
+#include <format>
+
+#include "formats/item.h"
+#include "fs/tree.h"
+
+namespace pt::sim::wild {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+
+// arrive and scent: the tile's checks, then the draw `how` names, then the battle.
+// The wild Pokémon built from the field generator and the battle begun against the party's `fighter`, in `zone` on a
+// tile of `behaviour` (battle.md, A wild battle's start).
+Result<void> startWild(State &next, const World &world, std::size_t fighter, std::uint16_t species, std::uint8_t level,
+                       std::uint16_t zone, std::uint8_t behaviour) {
+	auto enemy = battle::wildPokemon(next.field, species, level, world.battle);
+	if (!enemy) {
+		return std::unexpected(enemy.error());
+	}
+	auto player = fighterOf(next.party[fighter], world);
+	if (!player) {
+		return std::unexpected(player.error());
+	}
+	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
+	next.battleSeed.reset();
+	// Wild battles draw for critical hits (battle.md, A whole turn; O38).
+	next.battle = battle::begin(battle::Kind::Wild, *player, *enemy, seed, true);
+	markDex(next.dexSeen, enemy->species);  // the battle's copy goes back to the save at its end (saves.md, Pokédex)
+	next.battlePlace = zone < world.zonePlaces.size() ? world.zonePlaces[zone] : 0;
+	next.battleTerrain = terrainOf(world, behaviour, zone < world.zoneBackgrounds.size() ? world.zoneBackgrounds[zone] : 0xFF);
+	next.fighting = static_cast<std::uint8_t>(fighter);
+	next.participants = static_cast<std::uint8_t>(1u << fighter);
+	next.last.reset();
+	return {};
+}
+
+Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour,
+                  Draw how, std::optional<std::uint16_t> marshBalls) {
+	if (state.battle || state.doubles) {
+		return fail(how == Draw::Step ? "wild: the field stepped during a battle" : "wild: Sweet Scent during a battle");
+	}
+	const std::uint8_t attributes = world.tiles[behaviour];
+	if ((attributes & encounterBit) == 0) {
+		return false;
+	}
+	if ((attributes & waterBit) != 0) {
+		return fail(std::format("wild: behaviour {:#04x} meets Pokémon on water; surfing is not played", behaviour));
+	}
+	const auto fighter = lead(state);
+	if (!fighter) {
+		return false;  // nobody to fight: no draw (encounters.md, The engine's rule)
+	}
+	if (zone >= world.zoneRecords.size()) {
+		return fail(std::format("wild: zone {} is past the zone table", zone));
+	}
+	const std::uint16_t id = world.zoneRecords[zone];
+	if (id == formats::Zone::noEncounters) {
+		return false;
+	}
+	if (id >= world.records.size() || !world.records[id]) {
+		return fail(std::format("wild: zone {}'s encounter record {} does not read", zone, id));
+	}
+	State next = state;
+	auto met = how == Draw::Step ? grassStep(next.field, next.steps, *world.records[id], hour)
+	                             : scentDraw(next.field, *world.records[id], hour);
+	if (!met) {
+		return std::unexpected(met.error());
+	}
+	// A repel keeps off a wild Pokémon of a lower level than the lead, after its draws (field-menus.md, Repel).
+	if (!*met || (how == Draw::Step && state.repel != 0 && (*met)->level < state.party[*fighter].level)) {
+		state = std::move(next);
+		return false;
+	}
+	if (auto r = startWild(next, world, *fighter, (*met)->species, (*met)->level, zone, behaviour); !r) {
+		return std::unexpected(r.error());
+	}
+	if (marshBalls) {
+		battle::BattleState &b = *next.battle;
+		b.marsh = true;
+		b.balls = *marshBalls;
+		if (auto r = battle::marshFleeTest(b, world.battle); !r) {
+			return std::unexpected(r.error());
+		}
+	}
+	next.steps = 0;  // encounters.md, Encounter tiles
+	state = std::move(next);
+	return true;
+}
+
+bool repelStep(State &state) {
+	if (state.repel == 0) {
+		return false;
+	}
+	--state.repel;
+	return state.repel == 0;
+}
+
+Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour) {
+	return meet(state, world, zone, behaviour, hour, Draw::Step);
+}
+
+Result<bool> scent(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour) {
+	return meet(state, world, zone, behaviour, hour, Draw::Scent);
+}
+
+Result<bool> beginMarsh(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
+                        std::uint8_t hour, std::uint16_t balls) {
+	return meet(state, world, zone, behaviour, hour, Draw::Step, balls);
+}
+
+Result<void> beginScripted(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
+                           std::uint16_t species, std::uint8_t level) {
+	if (state.battle || state.doubles) {
+		return fail("wild: a battle is already on");
+	}
+	const auto fighter = lead(state);
+	if (!fighter) {
+		return fail("wild: a scripted wild battle with nobody able to fight");
+	}
+	// The build reads party slot 0 as the lead, fainted or not; these abilities change its draws (battle.md, A
+	// scripted wild battle), which wildPokemon does not play.
+	constexpr std::array<battle::Ability, 3> kLeadAbilities{battle::Ability::Synchronize, battle::Ability::CuteCharm,
+	                                                        battle::Ability::CompoundEyes};
+	const auto ability = static_cast<battle::Ability>(state.party[0].ability);
+	if (std::ranges::find(kLeadAbilities, ability) != kLeadAbilities.end()) {
+		return fail(std::format("wild: a scripted wild battle with a lead of ability {} is not played",
+		                        state.party[0].ability));
+	}
+	State next = state;
+	if (auto r = startWild(next, world, *fighter, species, level, zone, behaviour); !r) {
+		return std::unexpected(r.error());
+	}
+	state = std::move(next);
+	return {};
+}
+
+Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
+                         const formats::trainer::Trainer &trainer) {
+	std::array<std::uint8_t, 2> members{};
+	std::size_t able = 0;
+	for (std::size_t i = 0; i < state.party.size() && able < 2; ++i) {
+		if (battle::able(state.party[i])) {
+			members[able++] = static_cast<std::uint8_t>(i);
+		}
+	}
+	if (able < 2) {
+		return fail(std::format("wild: trainer {}'s double battle with fewer than two able to fight is not played",
+		                        number));
+	}
+	auto party = battle::trainerParty(number, world.battle);
+	if (!party) {
+		return std::unexpected(party.error());
+	}
+	if (party->size() != 2) {
+		return fail(std::format("wild: trainer {} has {} Pokémon: a double battle's replacements are not played", number,
+		                        party->size()));
+	}
+	battle::BattleState d{.kind = battle::Kind::Trainer, .count = 4};
+	for (std::size_t i = 0; i < state.party.size(); ++i) {
+		d.playerReserves += battle::able(state.party[i]) && i != members[0] && i != members[1];
+	}
+	for (std::size_t k = 0; k < 2; ++k) {
+		auto mine = fighterOf(state.party[members[k]], world);
+		if (!mine) {
+			return std::unexpected(mine.error());
+		}
+		d.battlers[2 * k] = *mine;
+		d.battlers[2 * k + 1] = (*party)[k];
+	}
+	State next = state;
+	d.rng.state = next.battleSeed.value_or(next.field.state);
+	next.battleSeed.reset();
+	d.aiFlags = trainer.aiFlags;
+	// trainer 368's double battle draws for critical hits (battle-doubles.md, Double battles)
+	d.criticals = true;
+	battle::noteSpeeds(d);  // the sorts as the battle opens
+	d.playerId = next.trainerId;
+	for (const battle::Battler &foe : *party) {
+		markDex(next.dexSeen, foe.species);
+	}
+	next.doubles = d;
+	next.doublesMembers = members;
+	next.participants = static_cast<std::uint8_t>(1u << members[0] | 1u << members[1]);
+	next.trainer = number;
+	next.enemyMember = 0;
+	next.last.reset();
+	state = std::move(next);
+	return {};
+}
+
+// Command 672's battle: the player and a partner against two trainers, one Pokémon each side's battler (battle.md,
+// Multi battles).
+Result<void> beginMulti(State &state, const World &world, const TrainerStart &start) {
+	const auto fighter = lead(state);
+	if (!fighter) {
+		return fail("wild: a multi battle with nobody able to fight");
+	}
+	const std::array<std::uint16_t, 3> numbers{start.enemy1, start.partner, start.enemy2};
+	std::array<battle::Battler, 3> first{};
+	for (std::size_t k = 0; k < numbers.size(); ++k) {
+		if (numbers[k] == 0 || numbers[k] >= world.battle.trainers.size()) {
+			return fail(std::format("wild: no trainer {}", numbers[k]));
+		}
+		auto party = battle::trainerParty(numbers[k], world.battle);
+		if (!party) {
+			return std::unexpected(party.error());
+		}
+		if (party->size() != 1) {
+			return fail(std::format("wild: trainer {} has {} Pokémon: a multi battle's replacements are not played",
+			                        numbers[k], party->size()));
+		}
+		first[k] = party->front();
+	}
+	auto mine = fighterOf(state.party[*fighter], world);
+	if (!mine) {
+		return std::unexpected(mine.error());
+	}
+	battle::BattleState d{.kind = battle::Kind::Trainer, .count = 4};
+	d.battlers = {*mine, first[0], first[1], first[2]};
+	for (std::size_t i = 0; i < state.party.size(); ++i) {
+		d.playerReserves += battle::able(state.party[i]) && i != *fighter;
+	}
+	d.multi = true;
+	d.aiFlags = world.battle.trainers[start.enemy1].aiFlags;
+	d.partnerFlags = world.battle.trainers[start.partner].aiFlags;
+	d.secondFlags = world.battle.trainers[start.enemy2].aiFlags;
+	d.criticals = true;  // as in trainer 368's double battle (battle-doubles.md, Double battles)
+	State next = state;
+	d.rng.state = next.battleSeed.value_or(next.field.state);
+	next.battleSeed.reset();
+	battle::noteSpeeds(d);
+	d.playerId = next.trainerId;
+	markDex(next.dexSeen, first[0].species);
+	markDex(next.dexSeen, first[2].species);
+	next.doubles = d;
+	next.doublesMembers = {*fighter, *fighter};
+	next.participants = static_cast<std::uint8_t>(1u << *fighter);
+	next.trainer = start.enemy1;
+	next.secondTrainer = start.enemy2;
+	next.partner = start.partner;
+	next.enemyMember = 0;
+	next.last.reset();
+	state = std::move(next);
+	return {};
+}
+
+Result<void> beginTrainer(State &state, const World &world, const TrainerStart &start) {
+	if (state.battle || state.doubles) {
+		return fail("wild: a battle is already on");
+	}
+	if ((start.partner != 0) != (start.enemy2 != 0)) {
+		return fail(std::format("wild: trainers {}, {} and partner {}: a partner without a second enemy or the other way "
+		                        "round is not played", start.enemy1, start.enemy2, start.partner));
+	}
+	if (start.partner != 0) {
+		return beginMulti(state, world, start);
+	}
+	if (start.enemy1 == 0 || start.enemy1 >= world.battle.trainers.size()) {
+		return fail(std::format("wild: no trainer {}", start.enemy1));
+	}
+	const formats::trainer::Trainer &trainer = world.battle.trainers[start.enemy1];
+	if (trainer.battleKind == 2) {
+		return beginDouble(state, world, start.enemy1, trainer);
+	}
+	if (trainer.battleKind != 0) {
+		return fail(std::format("wild: trainer {} has battle kind {}, not played", start.enemy1, trainer.battleKind));
+	}
+	const auto fighter = lead(state);
+	if (!fighter) {
+		return fail("wild: a trainer battle with nobody able to fight");
+	}
+	auto party = battle::trainerParty(start.enemy1, world.battle);
+	if (!party) {
+		return std::unexpected(party.error());
+	}
+	auto player = fighterOf(state.party[*fighter], world);
+	if (!player) {
+		return std::unexpected(player.error());
+	}
+	State next = state;
+	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
+	next.battleSeed.reset();
+	next.battle = battle::begin(battle::Kind::Trainer, *player, party->front(), seed, false);
+	markDex(next.dexSeen, party->front().species);
+	next.battle->aiFlags = trainer.aiFlags;
+	setReserves(*next.battle, *party);
+	next.fighting = *fighter;
+	next.participants = static_cast<std::uint8_t>(1u << *fighter);
+	next.trainer = start.enemy1;
+	next.enemyMember = 0;
+	next.shift = start.shift;
+	next.switchOffered = false;
+	next.last.reset();
+	state = std::move(next);
+	return {};
+}
+
+}  // namespace pt::sim::wild
