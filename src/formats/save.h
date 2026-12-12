@@ -222,6 +222,9 @@ struct Save {
 	// The Day Care's waiting egg, section 8 + 0x1D8: not 0 while one waits (script-commands/400-499.md, Command 447).
 	// Read only: play makes no eggs, and the save keeps the loaded bytes.
 	std::uint32_t eggWaiting = 0;
+	// The first Mystery Gift slot of save block 0x1F (block 0 + 0xB5C0; script-commands/500-599.md, Command 574): its
+	// type, 0 for none, and its data's first u16, an item gift's item. Read only.
+	std::uint16_t giftType = 0, giftItem = 0;
 	bool extraSaveMade = false;  // bit 0 of section 10's byte + 0x74D, which 727 reads (read only)
 	std::uint16_t playHours = 0;  // the play time (saves.md)
 	std::uint8_t playMinutes = 0, playSeconds = 0;

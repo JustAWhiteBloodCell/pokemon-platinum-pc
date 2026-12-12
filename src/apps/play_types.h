@@ -264,6 +264,11 @@ void giveUsedRecords(script::Input &input, const formats::Save *save);
 // What 655 asks of the Hall of Fame (script::Input::fameEntries): `save`'s count, none where its ring is broken, or a
 // new game's 0 where there is none (script-commands/600-699.md, Command 655; saves.md, The Hall of Fame).
 void giveFameEntries(script::Input &input, const formats::Save *save);
+// What 574 asks of the Mystery Gift (script::Input::mysteryGift, script-commands/500-599.md, Command 574): a new
+// game's none waiting, or `save`'s first slot; an item gift is receivable when `bag` has room for its item. None for
+// the other types, whose lines are not known (O154).
+[[nodiscard]] std::optional<script::MysteryGift> mysteryGiftOf(const formats::Save *save, const sim::bag::Bag &bag,
+															   std::span<const std::uint8_t> pockets);
 // What 591 and 593 read of the PC's slots (script::Input::boxMembers, script-commands/500-599.md, Commands 590, 591
 // and 593): `save`'s, or a new game's empty boxes where there is none, with each of `boxed` laid over its slot.
 // Save section 17's group records (script-commands/500-599.md, Command 541), from and to the save.

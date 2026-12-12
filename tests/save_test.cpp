@@ -182,6 +182,13 @@ void eggWaitingWord() {
 	seal(c, 1, 0, 1);
 	auto s = formats::readSave(c);
 	PT_CHECK(s && s->eggWaiting == 0x80000000u);
+	// 574's first gift slot: block 0x1F (block 0 + 0xB4C0) + 0x100, its type then two bytes on its data's item.
+	PT_CHECK(none && none->giftType == 0 && none->giftItem == 0);
+	c[saveHalfSize + 0xB5C0] = 3;
+	c[saveHalfSize + 0xB5C4] = 17;
+	seal(c, 1, 0, 1);
+	auto g = formats::readSave(c);
+	PT_CHECK(g && g->giftType == 3 && g->giftItem == 17);
 }
 
 // 644's list: the Unown forms seen at block 0 + 0x1434 (section 7 + 0x10C; script-commands/600-699.md, Command 644).

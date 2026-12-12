@@ -195,6 +195,29 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		}
 		PT_CHECK(script::flag((*apps::Game::create(image, options))->scripts(), 497) == false);
 	}
+	// Sandgem's Pokémon Center (zone 419), whose entry runs 574 mode 1 (script 10200): a new game has no gift waiting,
+	// and the zone starts with no script error.
+	{
+		apps::PlayOptions center = base;
+		center.zone = 419;
+		center.at = std::array<std::int32_t, 2>{7, 11};
+		auto game = apps::Game::create(image, center);
+		PT_CHECK(game.has_value() && (*game)->scriptError().empty());
+		if (!game) {
+			std::printf("play_test: zone 419: %s\n", game.error().message.c_str());
+		}
+		sim::bag::Bag bag;
+		const std::array<std::uint8_t, 18> pockets{};
+		formats::Save waiting;
+		waiting.giftType = 3;
+		waiting.giftItem = 17;
+		const auto item = apps::mysteryGiftOf(&waiting, bag, pockets);
+		PT_CHECK(item && item->type == 3 && item->receivable && item->receivedBank == 379 && item->receivedEntry == 9 &&
+				 item->failedEntry == 5);
+		PT_CHECK(apps::mysteryGiftOf(nullptr, bag, pockets) == std::optional<script::MysteryGift>{script::MysteryGift{}});
+		waiting.giftType = 7;
+		PT_CHECK(!apps::mysteryGiftOf(&waiting, bag, pockets));
+	}
 	// With PT_NEWGAME (the directory of tools/harness/script_new_game.py's dumps), every flag and variable 9600 sets in
 	// the game, from the game's field generator, against ours.
 	if (const char *dumps = std::getenv("PT_NEWGAME")) {

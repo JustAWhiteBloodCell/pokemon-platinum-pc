@@ -84,6 +84,7 @@ struct MysteryGift {
 	std::uint16_t type = 0;
 	bool receivable = false;
 	std::uint16_t receivedBank = 0, receivedEntry = 0, failedBank = 0, failedEntry = 0;
+	bool operator==(const MysteryGift &) const = default;
 };
 
 // The seal case (script-commands/100-199.md, Command 148): by seal id - 1, the count in the case and the count held,

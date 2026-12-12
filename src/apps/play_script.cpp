@@ -121,6 +121,25 @@ void giveFameEntries(script::Input &input, const formats::Save *save) {
 		input.fameEntries = std::nullopt;
 }
 
+// 574's waiting gift (script-commands/500-599.md, Command 574): a new game's none, and from a save its first slot. An
+// item gift (type 3) can be received when the bag has room for its item, and its lines are bank 379's entries 9 and 5;
+// the other types' are not known, and 574 then fails as with no gift given (O154), as it does when the bag cannot say.
+std::optional<script::MysteryGift> mysteryGiftOf(const formats::Save *save, const sim::bag::Bag &bag,
+															   std::span<const std::uint8_t> pockets) {
+	constexpr std::uint16_t kItemGift = 3, kLinesBank = 379, kReceivedEntry = 9, kFailedEntry = 5;
+	if (!save || save->giftType == 0) {
+		return script::MysteryGift{};
+	}
+	if (save->giftType != kItemGift) {
+		return std::nullopt;
+	}
+	auto fits = sim::bag::room(bag, pockets, save->giftItem, 1);
+	if (!fits) {
+		return std::nullopt;
+	}
+	return script::MysteryGift{kItemGift, *fits, kLinesBank, kReceivedEntry, kLinesBank, kFailedEntry};
+}
+
 void giveBoxMembers(script::Input &input, const formats::Save *save, std::span<const sim::wild::Boxed> boxed) {
 	std::vector<std::optional<script::BoxMember>> members(script::kBoxSlots);
 	for (std::size_t i = 0; save && i < save->boxes.size() && i < members.size(); ++i) {
@@ -415,6 +434,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		told.offeredLooks = script::offeredLooks(looks_, wild_.trainerId, scripts.gender);
 	}
 	giveBag(told, wild_.bag, wildWorld_->itemPockets);
+	told.mysteryGift = mysteryGiftOf(startSave_ ? &*startSave_ : nullptr, wild_.bag, wildWorld_->itemPockets);
 	return told;
 }
 
