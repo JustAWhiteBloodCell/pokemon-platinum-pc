@@ -35,7 +35,7 @@ inline Move mv(Effect effect, std::uint8_t kind, std::uint8_t power, std::uint8_
 // Moves numbered as the ROM's, with the fields the harness runs used.
 inline Data data() {
 	Data d;
-	d.moves.resize(391);
+	d.moves.resize(438);
 	d.moves[10] = mv(0, 0, 40, 0, 100);
 	d.moves[33] = mv(0, 0, 35, 0, 95);
 	d.moves[43] = mv(19, 2, 0, 0, 100);
@@ -68,6 +68,8 @@ inline Data data() {
 	d.moves[211] = mv(Effect::RaiseDefenceChance, 0, 70, 8, 90);
 	d.moves[80] = mv(Effect::Rampage, 1, 90, 12, 100);
 	d.moves[262] = mv(Effect::Memento, 2, 0, 17, 100);
+	d.moves[437] = mv(Effect::SpAttackFall, 1, 140, 12, 90);
+	d.moves[437].effectChance = 100;
 	d.moves[80].target = raw(Target::RandomFoe);
 	d.moves[244] = mv(Effect::PsychUp, 2, 0, 0, 0);
 	d.moves[278] = mv(Effect::Recycle, 2, 0, 0, 0);

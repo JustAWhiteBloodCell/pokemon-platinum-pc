@@ -395,6 +395,25 @@ CASES.update({
 	                                          (1, 0x2C): bytes([30, 20])}, flags=flags)
 	   for flags in (0x01, 0x03, 0x07) for k in range(5)},
 })
+# Whirlpool (250, effect 261) and Leaf Storm (437, effect 204): the player's at the wild Starly's Tackle; the
+# Starly's beside Tackle; the trainer's beside Tackle under flags 0x01, 0x03 and 0x07.
+WHIRLPOOL, LEAF_STORM = 250, 437
+CASES.update({
+	**{f"{tag}-{name}{k}": Case(WILD, (base + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                            {**LONG, **extra})
+	   for tag, move, base in (("whirl", WHIRLPOOL, 0x7B000000), ("lstorm", LEAF_STORM, 0x7C000000))
+	   for i, (name, extra) in enumerate((
+	       ("player", {**player_move(move, 5), (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])}),
+	       ("wild", {(1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([5, 35])})))
+	   for k in range(6)},
+	**{f"{tag}-ai{flags}-{k}": Case(TRAINER,
+	                                (base + 0x800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                                None, 6, {**LONG, (1, 0x0C): u16(33) + u16(move),
+	                                          (1, 0x2C): bytes([30, 5])},
+	                                flags=flags)
+	   for tag, move, base in (("whirl", WHIRLPOOL, 0x7B000000), ("lstorm", LEAF_STORM, 0x7C000000))
+	   for flags in (0x01, 0x03, 0x07) for k in range(4)},
+})
 # Memento (262, effect 168): the trainer's beside Tackle, a copy behind sent in after the faint, under flags
 # 0x01, 0x03 and 0x07.
 MEMENTO = 262

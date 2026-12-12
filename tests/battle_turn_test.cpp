@@ -216,6 +216,24 @@ void turns() {
 	PT_CHECK(step(psych, {}, d).has_value());
 	PT_CHECK(psych.battlers[0].stages == psych.battlers[1].stages);
 	PT_CHECK((psych.battlers[0].condition & kFocused) != 0);
+	// Leaf Storm (battle-moves.md, Leaf Storm): after a hit the user's Special Attack falls by two, not past
+	// the limit.
+	for (const std::uint8_t start : {kNeutralStage, std::uint8_t(kMinStage + 1)}) {
+		BattleState storm = wild(11);
+		storm.battlers[0].moves = {437, 0, 0, 0};
+		storm.battlers[0].pp = {5, 0, 0, 0};
+		storm.battlers[0].stages[SpAttack] = start;
+		storm.battlers[1].moves = {45, 0, 0, 0};
+		storm.battlers[1].pp = {40, 0, 0, 0};
+		storm.battlers[1].hp = storm.battlers[1].maxHp = 999;
+		auto played = step(storm, {}, d);
+		PT_CHECK(played.has_value());
+		const auto mine = [](const Action &a) { return a.battler == 0 && a.hit; };
+		const bool hit = played && std::ranges::any_of(played->actions, mine);
+		const int fell = std::max<int>(start + kLeafStormFall, kMinStage);
+		const auto want = static_cast<std::uint8_t>(hit ? fell : start);
+		PT_CHECK(storm.battlers[0].stages[SpAttack] == want);
+	}
 	// Memento (battle-moves.md, Memento): the user faints whether or not it lands; the target's Attack and
 	// Special Attack fall by two, nothing with both at the limit.
 	for (const std::uint8_t start : {kNeutralStage, kMinStage}) {

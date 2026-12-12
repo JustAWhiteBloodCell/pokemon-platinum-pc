@@ -595,6 +595,10 @@ constexpr int kRecycleFavour = 1;
 constexpr std::uint8_t kMementoEvasive = kNeutralStage + 1, kMementoVeryEvasive = kNeutralStage + 4;
 constexpr std::uint32_t kMementoHealthy = 80, kMementoHalf = 50, kMementoLow = 30;
 constexpr int kMementoHealthyFall = -3, kMementoChange = 1;
+// Flag 2's Leaf Storm (battle-moves.md, Leaf Storm): the AI's own HP percentages above which it keeps its
+// score, as the target moves first or not (`guess`), and the change.
+constexpr std::uint32_t kFallHealthyFirst = 80, kFallHealthy = 60;
+constexpr int kFallChange = -1;
 
 // The chance steps' thresholds (battle.md, Flag 2; Flag 3; Flag 5; Flag 7; Flag 10): a step passes when the draw's low
 // byte is at least it.
@@ -1428,6 +1432,15 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			c.chance(s, kFlag2Odds, kRecycleFavour);
 		} else {
 			c.score[s] += kDisfavour;
+		}
+	}
+	// Leaf Storm (battle-moves.md, Leaf Storm): -1 at a target it does not hurt fully; else -1 unless its own
+	// HP is above 80% with the target moving first, or above 60% with it not. No draw.
+	if (m.effect == Effect::SpAttackFall) {
+		const bool targetFirst = aiSpeed(target, c.winds[1]) > aiSpeed(self, c.winds[0]);
+		const std::uint32_t healthy = targetFirst ? kFallHealthyFirst : kFallHealthy;
+		if (moveScore(m, target, c.data) <= kHalfScore || own <= healthy) {
+			c.score[s] += kFallChange;
 		}
 	}
 	if (m.effect == Effect::Memento) {

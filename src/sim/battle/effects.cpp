@@ -154,17 +154,19 @@ Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const
 	return true;
 }
 
-// The user's stages a damaging move's chance raises one stage each (battle.md: AncientPower; Metal Claw;
-// battle-moves.md, Steel Wing).
+// The user's stages a damaging move's chance changes, each by `amount` (battle.md: AncientPower; Metal Claw;
+// battle-moves.md, Steel Wing; Leaf Storm).
 struct RaiseChance {
 	Effect effect;
 	std::array<Stage, 5> stages;
 	std::size_t count;
+	int amount = 1;
 };
-constexpr std::array<RaiseChance, 3> kRaiseChances{{
+constexpr std::array<RaiseChance, 4> kRaiseChances{{
 	{Effect::RaiseAllChance, {Attack, Defence, Speed, SpAttack, SpDefence}, 5},
 	{Effect::RaiseAttackChance, {Attack}, 1},
 	{Effect::RaiseDefenceChance, {Defence}, 1},
+	{Effect::SpAttackFall, {SpAttack}, 1, kLeafStormFall},
 }};
 
 const RaiseChance *raiseChanceOf(const Move &move) {
@@ -181,9 +183,8 @@ Result<bool> chanceToRaise(Lcg &rng, Battler &user, const Battler &target, const
 		return false;
 	}
 	for (Stage stage : std::span(raise.stages).first(raise.count)) {
-		if (user.stages[stage] < kMaxStage) {
-			++user.stages[stage];
-		}
+		const int moved = std::clamp<int>(user.stages[stage] + raise.amount, kMinStage, kMaxStage);
+		user.stages[stage] = static_cast<std::uint8_t>(moved);
 	}
 	return true;
 }
@@ -925,7 +926,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		r = take(chanceToBurnOrPoison(s.rng, self, foe, m), a.statusTarget);
 	} else if (lowersByChance(m)) {
 		r = take(chanceToLower(s.rng, self, foe, m), a.lowered);
-	} else if (e == Effect::Trap) {
+	} else if (e == Effect::Trap || e == Effect::Whirlpool) {
 		if ((foe.condition & kTrapTurns) == 0) {
 			hold(s.rng, foe);
 			if ((foe.condition & kTrapTurns) != 0) {
@@ -3281,7 +3282,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 162> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 164> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3309,6 +3310,8 @@ const std::array<std::pair<Effect, const Family *>, 162> kFamilies{{
 	{Effect::ThunderFang, &kDamageFamily},
 	{Effect::PoisonFang, &kDamageFamily},
 	{Effect::Trap, &kDamageFamily},
+	{Effect::Whirlpool, &kDamageFamily},  // battle-moves.md, Whirlpool
+	{Effect::SpAttackFall, &kDamageFamily},  // battle-moves.md, Leaf Storm
 	{Effect::LowerAttackChance, &kDamageFamily},
 	{Effect::LowerDefenceChance, &kDamageFamily},
 	{Effect::LowerSpeedChance, &kDamageFamily},

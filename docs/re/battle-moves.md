@@ -24,11 +24,11 @@ only refused move of:
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
 With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance,
-Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up, Fling, Steel Wing, Recycle, Petal Dance and Memento played,
-720 of 921 trainers use no refused move. Counting every kind refused up front (moves, held items the engine
-does not play, and in a party of two or more a reserve's Wonder Guard or Normalize, or Adaptability), 691
-single-battle trainers have none; the same run lists them ranked. A Levitate reserve held up 29 trainers alone
-before the switch-out test read it (battle.md, The trainer's switch-out test).
+Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up, Fling, Steel Wing, Recycle, Petal Dance, Memento, Whirlpool
+and Leaf Storm played, 735 of 921 trainers use no refused move. Counting every kind refused up front (moves,
+held items the engine does not play, and in a party of two or more a reserve's Wonder Guard or Normalize, or
+Adaptability), 706 single-battle trainers have none; the same run lists them ranked. A Levitate reserve held
+up 29 trainers alone before the switch-out test read it (battle.md, The trainer's switch-out test).
 
 ## Recoil
 
@@ -2035,6 +2035,25 @@ chance of 10, 84 of them are the same; of 30, 62; with no draw, 5.
 
 **Not measured:** Chatter by the player's Chatot, and its chance by cry; a transformed Chatot; Soundproof;
 flags 2 and 3.
+
+## Whirlpool
+
+**Effect 261** (Whirlpool 250) is Wrap's (battle.md, Wrap and Bind) hold after a hit, the same draws:
+accuracy, critical, roll, then the hold's turns. It also reaches a target under water, at double power (the
+explainer's reading; the engine plays no Dive). The AI scores it as a plain damaging move. `confirmed`:
+`battle_turns.py`'s whirl cases, the player's Whirlpool at the wild Starly's Tackle, the Starly's beside
+Tackle, and the trainer's beside Tackle under flags 0x01, 0x03 and 0x07: 22 cases, 126 of 126 turns the same;
+with no hold, 60 of 75.
+
+## Leaf Storm
+
+**Effect 204** (Leaf Storm 437) is a hit, then a chance's draw at 100 after the damage roll that lowers the
+user's Special Attack two stages, not past -6 (a row of the user's stage chances beside AncientPower's). The
+trainer's AI under flag 2 gives -1 at a target the move does not hurt fully, else -1 unless its own HP is
+above 80% with the target moving first or above 60% with it not, with no draw; which way the turn order reads
+is a `guess`. `confirmed`: `battle_turns.py`'s lstorm cases, the player's Leaf Storm at the wild Starly's
+Tackle, the Starly's beside Tackle, and the trainer's beside Tackle under flags 0x01, 0x03 and 0x07: 23 cases,
+132 of 132 turns the same; with a fall of 1, 11 of 34; without flag 2's -1, 115 of 118.
 
 ## Memento
 
