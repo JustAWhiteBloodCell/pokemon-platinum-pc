@@ -1,0 +1,532 @@
+#include "sim/field.h"
+
+#include <algorithm>
+#include <format>
+#include <limits>
+#include <string>
+#include <utility>
+#include "formats/encounters.h"
+#include "fs/tree.h"
+#include "script/movement.h"
+#include "sim/field_parts.h"
+
+namespace pt::sim {
+
+using namespace field_parts;
+
+Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) {
+	const auto moves = std::exchange(scripts.templateMoves, {});
+	const auto additions = std::exchange(scripts.additions, {});
+	if (!moves.empty() || !additions.empty()) {
+		auto events = source_->people(state.zone);
+		if (!events) {
+			return std::unexpected(events.error());
+		}
+		const auto first = [&](std::uint16_t id, bool scripted) {
+			return std::ranges::find_if(*events, [&](const formats::Person &e) {
+				return e.id == id && (!scripted || e.script != formats::Person::noScript);
+			});
+		};
+		const auto keep = [&](const script::TemplateMove &m) {
+			if (first(m.id, false) == events->end()) {
+				return;  // the game changes nothing for an id with no template
+			}
+			const auto kept = std::ranges::find_if(state.templates,
+												   [&](const script::TemplateMove &o) { return o.id == m.id && o.what == m.what; });
+			if (kept == state.templates.end()) {
+				state.templates.push_back(m);
+			} else {
+				*kept = m;
+			}
+		};
+		std::size_t kept = 0;
+		for (const script::Addition &a : additions) {
+			for (; kept < a.after && kept < moves.size(); ++kept) {
+				keep(moves[kept]);
+			}
+			// The first template with the id and a script; a template a script cannot run is never placed.
+			const auto e = first(a.id, true);
+			if (e == events->end()) {
+				continue;
+			}
+			formats::Person from = *e;
+			// 390, 392 and 393 changed the first template with the id, which may be one 100 does not take.
+			if (first(a.id, false) == e) {
+				for (const script::TemplateMove &t : state.templates) {
+					if (t.id != a.id) {
+						continue;
+					}
+					if (t.what == script::TemplateMove::What::Tile) {
+						from.x = t.x;
+						from.z = t.z;
+					} else if (t.what == script::TemplateMove::What::Movement) {
+						from.movement = t.movement;
+					} else {
+						from.facing = t.movement;
+					}
+				}
+			}
+			auto p = personOf(state.zone, static_cast<std::size_t>(e - events->begin()), from, scripts);
+			if (!p) {
+				return std::unexpected(p.error());
+			}
+			if (*p) {
+				state.people.push_back(**p);
+			}
+		}
+		for (; kept < moves.size(); ++kept) {
+			keep(moves[kept]);
+		}
+	}
+	// 785 and 786 (script-commands/700-799.md, Commands 785 and 786): 785 puts up the first listed record of the id whose
+	// condition holds, nothing for an id already up; 786 takes a listed person away. An id with no such record or
+	// person changes nothing, as the game's error routine does. The game's frame before a new person is not kept (O131).
+	const auto listedChanges = std::exchange(scripts.listedPeople, {});
+	if (!listedChanges.empty()) {
+		auto records = listed(state.zone);
+		if (!records) {
+			return std::unexpected(records.error());
+		}
+		for (const script::ListedPerson &c : listedChanges) {
+			if (c.remove) {
+				std::erase_if(state.people, [&](const Person &p) { return p.id == c.id && p.index >= kFirstListedIndex; });
+				continue;
+			}
+			if (std::ranges::any_of(state.people, [&](const Person &p) { return p.id == c.id && !p.hidden; })) {
+				continue;
+			}
+			for (std::size_t i = 0; i < records->size(); ++i) {
+				if ((*records)[i].person.id != c.id) {
+					continue;
+				}
+				auto p = listedPerson(state.zone, i, (*records)[i], scripts, true);
+				if (!p) {
+					return std::unexpected(p.error());
+				}
+				if (*p) {
+					state.people.push_back(**p);
+					break;
+				}
+			}
+		}
+	}
+	// 693 (script-commands/600-699.md, Command 693): the escape location becomes the tile given, facing down.
+	if (const auto point = std::exchange(scripts.escapePoint, std::nullopt)) {
+		state.escape = Location{point->zone, point->x, point->z, Facing::Down};
+	}
+	// 433 and 434 (script-commands/400-499.md, Commands 433 and 434): show or hide the person with the id in drawing
+	// only.
+	for (const script::PersonShown &shown : std::exchange(scripts.peopleShown, {})) {
+		for (Person &p : state.people) {
+			if (p.id == shown.id && !p.hidden) {
+				p.unseen = !shown.shown;
+			}
+		}
+	}
+	const auto changes = std::exchange(scripts.warpChanges, {});
+	if (!changes.empty()) {
+		auto w = warpsOf(state.zone);
+		if (!w) {
+			return std::unexpected(w.error());
+		}
+		for (const script::WarpChange &c : changes) {
+			if (c.index >= (*w)->size()) {
+				continue;  // the game writes past the zone's warps (O68)
+			}
+			const auto kept = std::ranges::find_if(state.warps, [&](const script::WarpChange &o) { return o.index == c.index; });
+			if (kept == state.warps.end()) {
+				state.warps.push_back(c);
+			} else {
+				*kept = c;
+			}
+		}
+	}
+	const auto warpMoves = std::exchange(scripts.warpMoves, {});
+	if (!warpMoves.empty()) {
+		auto w = warpsOf(state.zone);
+		if (!w) {
+			return std::unexpected(w.error());
+		}
+		for (const script::WarpMove &m : warpMoves) {
+			if (m.index >= (*w)->size()) {
+				continue;  // the game writes past the zone's warps (O68)
+			}
+			if (m.index >= kMovableWarps) {
+				return fail(std::format("394 moves warp {} of zone {}; the field rules take warps 0-{}", m.index,
+										state.zone, kMovableWarps - 1));
+			}
+			const auto kept = std::ranges::find_if(state.movedWarps, [&](const script::WarpMove &o) { return o.index == m.index; });
+			if (kept == state.movedWarps.end()) {
+				state.movedWarps.push_back(m);
+			} else {
+				*kept = m;
+			}
+		}
+	}
+	for (const script::WarpMove &m : std::exchange(scripts.signMoves, {})) {
+		const auto kept = std::ranges::find_if(state.movedSigns, [&](const script::WarpMove &o) { return o.index == m.index; });
+		if (kept != state.movedSigns.end()) {
+			*kept = m;
+		} else if (state.movedSigns.size() < kMovableSigns) {
+			state.movedSigns.push_back(m);
+		} else {
+			return fail(std::format("395 moves a sign past the {} the field keeps", kMovableSigns));
+		}
+	}
+	const auto asked = std::exchange(scripts.placements, {});
+	for (const script::Placement &pl : asked) {
+		const std::int32_t x = pl.x, z = pl.z;
+		// y counts half tiles (script-commands/300-399.md, Command 391).
+		const std::int32_t given = static_cast<std::int32_t>(pl.y) << 15;
+		auto ground = height(state.zone, x, z, given);
+		if (!ground) {
+			return std::unexpected(ground.error());
+		}
+		const bool grounded = *ground != noHeight;
+		const std::int32_t y = grounded ? static_cast<std::int32_t>(*ground) : given;
+		const auto facing = static_cast<Facing>(pl.facing);
+		if (pl.id == kPlayerId) {
+			state.x = x;
+			state.z = z;
+			state.y = y;
+			state.facing = facing;
+			state.motion = Motion::Stand;
+			state.frame = state.length = 0;
+			continue;
+		}
+		const auto who = std::ranges::find_if(state.people, [&](const Person &p) { return p.id == pl.id && !p.hidden; });
+		if (who == state.people.end()) {
+			return fail(std::format("391 on id {}, whom no one present has", pl.id));
+		}
+		who->x = x;
+		who->z = z;
+		who->y = y;
+		who->grounded = grounded;
+		who->facing = facing;
+		who->motion = Motion::Stand;
+		who->frame = who->length = 0;
+	}
+	// 396 (script-commands/500-599.md, Command 396): the person, or the player, turns at once, with no step.
+	for (const script::Turn &t : std::exchange(scripts.turns, {})) {
+		const auto facing = static_cast<Facing>(t.facing);
+		if (t.id == kPlayerId) {
+			state.facing = facing;
+			continue;
+		}
+		const auto who = std::ranges::find_if(state.people, [&](const Person &p) { return p.id == t.id && !p.hidden; });
+		if (who == state.people.end()) {
+			return fail(std::format("396 on id {}, whom no one present has", t.id));
+		}
+		who->facing = facing;
+	}
+	// 714 (script-commands/700-799.md, Commands 713 and 714): the Eterna Gym's turn is shown at once. The game walks
+	// the player, turns the clock and opens a door first, and its walkable tiles follow the count (O107).
+	scripts.gymTurn.reset();
+	// 200 (script-commands/200-299.md, Command 200): on or off the bike at once, standing still. Getting off leaves a
+	// surfer surfing.
+	if (const auto bike = std::exchange(scripts.bikeAsked, std::nullopt)) {
+		if (*bike) {
+			state.ride = Ride::Bike;
+		} else if (state.ride == Ride::Bike) {
+			state.ride = Ride::Walk;
+		}
+		state.speed = 0;
+	}
+	// 192 (script-commands/100-199.md, Command 192): the rules give the hop its length (field-movement.md, Surfing).
+	if (std::exchange(scripts.surfAsked, false)) {
+		state.ride = Ride::Surf;
+		state.motion = Motion::Hop;
+		state.frame = state.length = 0;
+	}
+	// 191 (script-commands/100-199.md, Command 191): a tile at a time on fixed frames, the second tile whatever it is,
+	// then on while the tile ahead is a wall for the facing, then the tile past it; the mount ends with the last.
+	if (std::exchange(scripts.climbAsked, false)) {
+		state.climb = Climb{0, kClimbFirst, false};
+	} else if (state.climb && ++state.climb->elapsed == state.climb->next) {
+		Climb &c = *state.climb;
+		const auto [dx, dz] = ahead(state.facing);
+		state.x += dx;
+		state.z += dz;
+		auto ground = height(state.zone, state.x, state.z, state.y);
+		if (!ground) {
+			return std::unexpected(ground.error());
+		}
+		if (*ground != noHeight) {
+			state.y = static_cast<std::int32_t>(*ground);
+		}
+		if (c.last) {
+			state.climb.reset();
+			scripts.mount.reset();
+		} else if (c.elapsed == kClimbFirst) {
+			c.next = kClimbFirst + kClimbSecond;
+		} else {
+			auto beyond = permission(state.zone, state.x + dx, state.z + dz);
+			if (!beyond) {
+				return std::unexpected(beyond.error());
+			}
+			const bool wall = *beyond != none && isClimbWall(static_cast<std::uint8_t>(*beyond), state.facing);
+			c.last = !wall;
+			c.next = static_cast<std::uint16_t>(c.elapsed + (wall ? kClimbStep : kClimbLast));
+		}
+	}
+	// Strength and 606's rounds end on entering another zone (field-movement.md, Strength).
+	if (std::exchange(state.arrived, false)) {
+		if (auto done = entered(state.zone, scripts); !done) {
+			return done;
+		}
+	}
+	// 195 and 196 (script-commands/100-199.md, Commands 195 and 196).
+	if (std::exchange(scripts.clearWeather, false)) {
+		state.weather = 0;
+	}
+	// 193 (script-commands/100-199.md, Command 193): two tiles ahead at once, on the ground there nearest the player's
+	// height.
+	if (std::exchange(scripts.waterfallAsked, false)) {
+		const auto [dx, dz] = ahead(state.facing);
+		const std::int32_t x = state.x + 2 * dx, z = state.z + 2 * dz;
+		auto ground = height(state.zone, x, z, state.y);
+		if (!ground) {
+			return std::unexpected(ground.error());
+		}
+		state.x = x;
+		state.z = z;
+		if (*ground != noHeight) {
+			state.y = static_cast<std::int32_t>(*ground);
+		}
+		state.motion = Motion::Stand;
+		state.frame = state.length = 0;
+	}
+	// 190 (script-commands/100-199.md, Command 190): at once, as a walked warp; the game's fade and load are not made
+	// (O70).
+	if (const auto to = std::exchange(scripts.warpTo, std::nullopt)) {
+		auto ground = height(to->zone, to->x, to->z, 0);
+		if (!ground) {
+			return std::unexpected(ground.error());
+		}
+		state.previousZone = state.zone;
+		state.zone = to->zone;
+		state.x = to->x;
+		state.z = to->z;
+		state.y = *ground != noHeight ? static_cast<std::int32_t>(*ground) : 0;
+		state.facing = static_cast<Facing>(to->facing);
+		state.motion = Motion::Stand;
+		state.frame = state.length = 0;
+		state.talking.reset();
+		state.scripted.clear();
+		state.push.reset();
+		if (auto placed = enter(state, scripts); !placed) {
+			return std::unexpected(placed.error());
+		}
+		if (auto done = entered(state.zone, scripts); !done) {
+			return done;
+		}
+	}
+	return {};
+}
+
+Result<void> FieldWorld::entered(std::uint16_t zone, script::ScriptState &scripts) {
+	// 606's rounds belong to the prop of the zone it ran in (script-commands/600-699.md, Commands 606 and 607).
+	if (scripts.propRounds && scripts.propRounds->zone != zone) {
+		scripts.propRounds.reset();
+	}
+	if (auto cleared = script::setFlag(scripts, strengthFlag, false); !cleared) {
+		return fail(cleared.error().message);
+	}
+	auto towns = source_->towns();
+	if (!towns) {
+		return std::unexpected(towns.error());
+	}
+	const auto town = std::ranges::find_if(*towns, [&](const Town &t) { return t.zone == zone && t.opensOnEntry; });
+	if (town != towns->end()) {
+		if (auto opened = script::setFlag(scripts, static_cast<std::uint16_t>(firstTownFlag + town->number), true);
+			!opened) {
+			return fail(opened.error().message);
+		}
+	}
+	return {};
+}
+
+Result<std::vector<Location>> FieldWorld::flyTowns(const script::ScriptState &scripts) {
+	auto towns = source_->towns();
+	if (!towns) {
+		return std::unexpected(towns.error());
+	}
+	std::vector<Location> out;
+	for (const Town &t : *towns) {
+		auto open = script::flag(scripts, static_cast<std::uint16_t>(firstTownFlag + t.number));
+		if (!open) {
+			return fail(open.error().message);
+		}
+		if (*open) {
+			out.push_back({t.zone, t.x, t.z, Facing::Down});
+		}
+	}
+	return out;
+}
+
+bool anyUngrounded(const FieldState &state) {
+	return std::ranges::any_of(state.people, [](const Person &p) { return !p.hidden && !p.grounded; });
+}
+
+std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t id) {
+	// The game skips records with the hidden status bit, taken here as a person hidden by a script (game-scripts.md,
+	// 685).
+	if (id == kPlayerId) {
+		return std::uint16_t{1};
+	}
+	for (const Person &p : state.people) {
+		if (p.id == id && !p.hidden) {
+			return p.movement;
+		}
+	}
+	return std::nullopt;
+}
+
+bool isWater(std::uint8_t behaviour) {
+	constexpr std::array<std::uint8_t, 16> kWater{0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x19, 0x22,
+												 0x2A, 0x50, 0x51, 0x52, 0x53, 0x73, 0x78, 0x7C};
+	return std::ranges::contains(kWater, behaviour);
+}
+
+namespace {
+
+// The field move's script the faced tile's behaviour starts, if any (field-movement.md, Facing a field move's tile).
+std::optional<std::uint16_t> facingScript(const FieldState &state, std::uint8_t behaviour, const Party &party) {
+	constexpr std::uint8_t kWaterfall = 0x13;
+	constexpr std::uint8_t kSurfBadge = 3;
+	constexpr std::uint16_t kClimbScript = 10003, kSurfScript = 10004, kWaterfallScript = 10006;
+	if (behaviour == kWaterfall) {
+		return kWaterfallScript;
+	}
+	if (isClimbWall(behaviour, state.facing)) {
+		return kClimbScript;
+	}
+	if (state.ride != Ride::Surf && isWater(behaviour) && (party.badges >> kSurfBadge & 1) != 0 && party.surfer) {
+		return kSurfScript;
+	}
+	return std::nullopt;
+}
+
+}  // namespace
+
+Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, const script::Files &files,
+							  const Party &party) {
+	if (state.motion != Motion::Stand || !scripts.contexts.empty()) {
+		return false;
+	}
+	const auto [dx, dz] = ahead(state.facing);
+	const std::int32_t x = state.x + dx, z = state.z + dz;
+	// Starts script `number`; `what` names the starter in an error.
+	const auto run = [&](std::uint16_t number, const std::string &what) -> Result<void> {
+		if (auto started = startScript(state, scripts, files, number); !started) {
+			return fail(std::format("zone {} {}: {}", state.zone, what, started.error().message));
+		}
+		return {};
+	};
+	const auto at =
+		std::ranges::find_if(state.people, [&](const Person &p) { return !p.hidden && p.x == x && p.z == z; });
+	if (at == state.people.end()) {
+		auto permission = this->permission(state.zone, x, z);
+		if (!permission) {
+			return std::unexpected(permission.error());
+		}
+		const auto number =
+			*permission == none ? std::nullopt : facingScript(state, static_cast<std::uint8_t>(*permission), party);
+		if (!number) {
+			return false;
+		}
+		if (auto ran = run(*number, std::format("tile ({}, {})", x, z)); !ran) {
+			return std::unexpected(ran.error());
+		}
+		return true;
+	}
+	auto number = talkScript(state.zone, at->index);
+	if (!number) {
+		return std::unexpected(number.error());
+	}
+	if (*number == 0 || *number == formats::Person::noScript) {
+		return false;
+	}
+	if (auto ran = run(*number, std::format("person {}", at->index)); !ran) {
+		return std::unexpected(ran.error());
+	}
+	state.talking = at->index;
+	return true;
+}
+
+Result<void> FieldWorld::startScript(const FieldState &state, script::ScriptState &scripts, const script::Files &files,
+									 std::uint16_t number) {
+	auto own = source_->zoneScripts(state.zone);
+	if (!own) {
+		return std::unexpected(own.error());
+	}
+	if (auto started = script::start(scripts, files, formats::resolveScript(number, own->file, own->messages));
+		!started) {
+		return fail(std::format("script {}: {}", number, started.error().message));
+	}
+	// The script's number, which command 228 reads; set only once the script has started.
+	scripts.number = number;
+	return {};
+}
+
+Result<bool> FieldWorld::outdoors(std::uint16_t zone) {
+	auto grid = source_->gridOf(zone);
+	if (!grid) {
+		return std::unexpected(grid.error());
+	}
+	return *grid == 0;
+}
+
+Result<std::optional<std::uint16_t>> FieldWorld::levelScript(std::uint16_t zone, LevelKind kind,
+															 const script::ScriptState &scripts) {
+	if (!levels_.contains(zone)) {
+		auto read = source_->levelScripts(zone);
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		levels_[zone] = std::move(*read);
+	}
+	const formats::LevelScripts &levels = levels_.at(zone);
+	if (kind != LevelKind::Rows) {
+		constexpr std::uint32_t kNumberMask = 0xFFFF;  // the game reads the value's low half
+		const auto entry = std::ranges::find(levels.entries, static_cast<std::uint8_t>(kind),
+											 &formats::LevelScripts::Entry::type);
+		if (entry == levels.entries.end()) {
+			return std::nullopt;
+		}
+		return static_cast<std::uint16_t>(entry->value & kNumberMask);
+	}
+	for (const formats::LevelScriptRow &row : levels.rows) {
+		auto held = script::value(scripts, row.variable);
+		auto wanted = held ? script::value(scripts, row.value) : held;
+		if (!wanted) {
+			return fail("zone " + std::to_string(zone) + "'s level script rows: " + wanted.error().message);
+		}
+		if (*held == *wanted) {
+			return row.script;
+		}
+	}
+	return std::nullopt;
+}
+
+Result<std::optional<std::uint16_t>> FieldWorld::trigger(const FieldState &state, const script::ScriptState &scripts) {
+	auto triggers = source_->triggers(state.zone);
+	if (!triggers) {
+		return std::unexpected(triggers.error());
+	}
+	for (const formats::Trigger &t : *triggers) {
+		if (state.x < t.x || state.x >= t.x + t.width || state.z < t.z || state.z >= t.z + t.depth) {
+			continue;
+		}
+		auto held = script::variable(scripts, t.variable);
+		if (!held) {
+			return fail(std::format("zone {}'s trigger: {}", state.zone, held.error().message));
+		}
+		if (*held == t.value) {
+			return t.script;
+		}
+	}
+	return std::nullopt;
+}
+
+}  // namespace pt::sim

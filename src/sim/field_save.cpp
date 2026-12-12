@@ -1,0 +1,427 @@
+#include "sim/field.h"
+
+#include <algorithm>
+#include <format>
+#include <limits>
+#include <string>
+#include <utility>
+#include "formats/encounters.h"
+#include "fs/tree.h"
+#include "script/movement.h"
+#include "sim/field_parts.h"
+
+namespace pt::sim {
+
+using namespace field_parts;
+
+namespace {
+
+constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
+constexpr std::uint32_t kVersion = 30;
+// The player's part, then a count of people, each kPersonSize bytes, then the checksum.
+constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13;
+constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1;
+// More people than this in a save is damage: an event file holds at most a few dozen.
+constexpr std::size_t kMostPeople = 1024;
+// FNV-1a: enough to catch damage, not meant against tampering.
+std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
+	std::uint32_t hash = 2166136261u;
+	for (const std::uint8_t byte : bytes) {
+		hash = (hash ^ byte) * 16777619u;
+	}
+	return hash;
+}
+
+}  // namespace
+
+std::vector<std::uint8_t> save(const FieldState &s) {
+	std::vector<std::uint8_t> out(kMagic.begin(), kMagic.end());
+	out.reserve(kSize + 2 + kPersonSize * s.people.size() + 4);
+	put(out, kVersion, 4);
+	put(out, s.zone, 2);
+	put(out, static_cast<std::uint32_t>(s.x), 4);
+	put(out, static_cast<std::uint32_t>(s.z), 4);
+	put(out, static_cast<std::uint32_t>(s.y), 4);
+	put(out, static_cast<std::uint8_t>(s.facing), 1);
+	put(out, s.facingLocked ? 1 : 0, 1);
+	put(out, static_cast<std::uint8_t>(s.motion), 1);
+	put(out, s.frame, 2);
+	put(out, s.length, 2);
+	put(out, s.cycle, 1);
+	put(out, s.frames, 8);
+	put(out, static_cast<std::uint8_t>(s.ride), 1);
+	put(out, s.fastGear ? 1 : 0, 1);
+	put(out, s.speed, 1);
+	put(out, s.climb ? 1 : 0, 1);
+	put(out, s.climb ? s.climb->elapsed : 0, 2);
+	put(out, s.climb ? s.climb->next : 0, 2);
+	put(out, s.climb && s.climb->last ? 1 : 0, 1);
+	put(out, s.weather, 2);
+	put(out, s.push ? 1 : 0, 1);
+	put(out, s.push ? s.push->person : 0, 2);
+	put(out, s.push ? s.push->elapsed : 0, 2);
+	put(out, s.lift ? 1 : 0, 1);
+	put(out, s.lift ? s.lift->row : 0, 1);
+	put(out, s.lift ? s.lift->floor : 0, 1);
+	put(out, s.lift ? s.lift->elapsed : 0, 2);
+	put(out, s.arrived ? 1 : 0, 1);
+	put(out, s.previousZone, 2);
+	for (const std::uint32_t word : {s.returnPoint.zone, s.returnPoint.warp, s.returnPoint.x, s.returnPoint.z,
+									 s.returnPoint.facing}) {
+		put(out, word, 4);
+	}
+	put(out, s.registered, 2);
+	const auto location = [&](const std::optional<Location> &l) {
+		put(out, l ? 1 : 0, 1);
+		put(out, l ? l->zone : 0, 2);
+		put(out, static_cast<std::uint32_t>(l ? l->x : 0), 4);
+		put(out, static_cast<std::uint32_t>(l ? l->z : 0), 4);
+		put(out, l ? static_cast<std::uint8_t>(l->facing) : 0, 1);
+	};
+	location(s.escape);
+	put(out, s.partyUse ? static_cast<std::uint8_t>(s.partyUse->use) : 0, 1);
+	put(out, s.partyUse ? s.partyUse->elapsed : 0, 2);
+	location(s.partyUse ? std::optional<Location>(s.partyUse->to) : std::nullopt);
+	put(out, s.scented ? 1 : 0, 1);
+	put(out, s.focusStandIn ? 1 : 0, 1);
+	put(out, s.talking ? 1 : 0, 1);
+	put(out, s.talking.value_or(0), 2);
+	put(out, s.doorExit ? 1 : 0, 1);
+	put(out, static_cast<std::uint32_t>(s.doorExit ? s.doorExit->x : 0), 4);
+	put(out, static_cast<std::uint32_t>(s.doorExit ? s.doorExit->z : 0), 4);
+	put(out, s.doorExit ? s.doorExit->model : 0, 2);
+	put(out, s.doorExit ? s.doorExit->elapsed : 0, 2);
+	put(out, s.people.size(), 2);
+	for (const Person &p : s.people) {
+		put(out, p.index, 2);
+		put(out, p.id, 2);
+		put(out, p.look, 2);
+		put(out, p.flag, 2);
+		put(out, p.movement, 2);
+		put(out, static_cast<std::uint32_t>(p.x), 4);
+		put(out, static_cast<std::uint32_t>(p.z), 4);
+		put(out, static_cast<std::uint32_t>(p.y), 4);
+		put(out, static_cast<std::uint8_t>(p.facing), 1);
+		put(out, p.facingLocked ? 1 : 0, 1);
+		put(out, static_cast<std::uint8_t>(p.motion), 1);
+		put(out, p.frame, 2);
+		put(out, p.length, 2);
+		put(out, p.cycle, 1);
+		put(out, p.hidden ? 1 : 0, 1);
+		put(out, p.grounded ? 1 : 0, 1);
+		put(out, p.paused ? 1 : 0, 1);
+		put(out, p.kept ? 1 : 0, 1);
+		put(out, p.unseen ? 1 : 0, 1);
+	}
+	put(out, s.scripted.size(), 2);
+	for (const Scripted &m : s.scripted) {
+		put(out, m.object, 2);
+		put(out, m.elapsed, 4);
+		put(out, m.steps.size(), 2);
+		for (const script::MoveStep &st : m.steps) {
+			put(out, st.action, 2);
+			put(out, st.count, 2);
+		}
+	}
+	put(out, s.templates.size(), 2);
+	for (const script::TemplateMove &t : s.templates) {
+		put(out, t.id, 2);
+		put(out, t.x, 2);
+		put(out, t.z, 2);
+		put(out, static_cast<std::uint8_t>(t.what), 1);
+		put(out, t.movement, 2);
+	}
+	put(out, s.warps.size(), 2);
+	for (const script::WarpChange &w : s.warps) {
+		put(out, w.index, 1);
+		put(out, w.zone, 2);
+	}
+	for (const auto *moves : {&s.movedWarps, &s.movedSigns}) {
+		put(out, moves->size(), 2);
+		for (const script::WarpMove &w : *moves) {
+			put(out, w.index, 2);
+			put(out, w.x, 2);
+			put(out, w.z, 2);
+		}
+	}
+	put(out, checksum(out), 4);
+	return out;
+}
+
+Result<FieldState> load(std::span<const std::uint8_t> bytes) {
+	if (bytes.size() < kSize + 2 + 4 || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
+		return fail("not a field state");
+	}
+	std::size_t at = bytes.size() - 4;
+	if (get(bytes, at, 4) != checksum(bytes.first(bytes.size() - 4))) {
+		return fail("the field state is damaged");
+	}
+	at = 4;
+	if (get(bytes, at, 4) != kVersion) {
+		return fail("a field state of another version");
+	}
+	FieldState s;
+	s.zone = static_cast<std::uint16_t>(get(bytes, at, 2));
+	s.x = static_cast<std::int32_t>(get(bytes, at, 4));
+	s.z = static_cast<std::int32_t>(get(bytes, at, 4));
+	s.y = static_cast<std::int32_t>(get(bytes, at, 4));
+	const auto facing = get(bytes, at, 1), locked = get(bytes, at, 1), motion = get(bytes, at, 1);
+	if (facing > value(Facing::Right) || locked > 1 || motion > value(Motion::Slope)) {
+		return fail("the field state has a facing or motion out of range");
+	}
+	s.facing = static_cast<Facing>(facing);
+	s.facingLocked = locked == 1;
+	s.motion = static_cast<Motion>(motion);
+	s.frame = static_cast<std::uint16_t>(get(bytes, at, 2));
+	s.length = static_cast<std::uint16_t>(get(bytes, at, 2));
+	const auto cycle = get(bytes, at, 1);
+	if (cycle > kMostCycle) {
+		return fail("the field state has an animation counter out of range");
+	}
+	s.cycle = static_cast<std::uint8_t>(cycle);
+	s.frames = get(bytes, at, 8);
+	const auto ride = get(bytes, at, 1);
+	if (ride > value(Ride::Surf)) {
+		return fail("the field state has a ride out of range");
+	}
+	s.ride = static_cast<Ride>(ride);
+	const auto gear = get(bytes, at, 1), speed = get(bytes, at, 1);
+	if (gear > 1 || speed > kBikeTopSpeed) {
+		return fail("the field state has a bike's gear or speed out of range");
+	}
+	s.fastGear = gear == 1;
+	s.speed = static_cast<std::uint8_t>(speed);
+	const auto climbing = get(bytes, at, 1), climbed = get(bytes, at, 2), savedNext = get(bytes, at, 2),
+			   savedLast = get(bytes, at, 1);
+	if (climbing > 1 || savedLast > 1 || (climbing == 1 && climbed >= savedNext) ||
+		(climbing == 0 && (climbed != 0 || savedNext != 0 || savedLast != 0))) {
+		return fail("the field state has a damaged climb");
+	}
+	if (climbing == 1) {
+		s.climb = Climb{static_cast<std::uint16_t>(climbed), static_cast<std::uint16_t>(savedNext), savedLast == 1};
+	}
+	s.weather = static_cast<std::uint16_t>(get(bytes, at, 2));
+	const auto pushing = get(bytes, at, 1), pushed = get(bytes, at, 2), pushElapsed = get(bytes, at, 2);
+	const auto lifted = get(bytes, at, 1), liftRow = get(bytes, at, 1), liftFloor = get(bytes, at, 1),
+			   liftElapsed = get(bytes, at, 2);
+	if (lifted > 1 || liftRow >= script::kLiftRows || liftFloor >= script::kLiftFloors ||
+		(lifted == 0 && (liftRow != 0 || liftFloor != 0 || liftElapsed != 0))) {
+		return fail("the field state has a damaged lift");
+	}
+	if (lifted == 1) {
+		s.lift = LiftRide{static_cast<std::uint8_t>(liftRow), static_cast<std::uint8_t>(liftFloor),
+						  static_cast<std::uint16_t>(liftElapsed)};
+	}
+	const auto arrived = get(bytes, at, 1);
+	if (pushing > 1 || arrived > 1 || (pushing == 1 && pushElapsed >= kBoulderFrames) ||
+		(pushing == 0 && (pushed != 0 || pushElapsed != 0))) {
+		return fail("the field state has a damaged push");
+	}
+	if (pushing == 1) {
+		s.push = Push{static_cast<std::uint16_t>(pushed), static_cast<std::uint16_t>(pushElapsed)};
+	}
+	s.arrived = arrived == 1;
+	s.previousZone = static_cast<std::uint16_t>(get(bytes, at, 2));
+	for (std::uint32_t *word : {&s.returnPoint.zone, &s.returnPoint.warp, &s.returnPoint.x, &s.returnPoint.z,
+								&s.returnPoint.facing}) {
+		*word = static_cast<std::uint32_t>(get(bytes, at, 4));
+	}
+	s.registered = static_cast<std::uint16_t>(get(bytes, at, 2));
+	// A location's flag, zone, x, z and facing; none when the flag is 0 and the rest is 0.
+	const auto location = [&](std::optional<Location> &l) -> bool {
+		const auto there = get(bytes, at, 1), lz = get(bytes, at, 2), lx = get(bytes, at, 4), ly = get(bytes, at, 4),
+				   lf = get(bytes, at, 1);
+		if (there > 1 || lf > 3 || (there == 0 && (lz | lx | ly | lf) != 0)) {
+			return false;
+		}
+		if (there == 1) {
+			l = Location{static_cast<std::uint16_t>(lz), static_cast<std::int32_t>(lx), static_cast<std::int32_t>(ly),
+						 static_cast<Facing>(lf)};
+		}
+		return true;
+	};
+	if (!location(s.escape)) {
+		return fail("the field state has a damaged escape location");
+	}
+	const auto use = get(bytes, at, 1), elapsed = get(bytes, at, 2);
+	std::optional<Location> to;
+	if (!location(to) || use > static_cast<std::uint8_t>(PartyUse::EscapeRope) || (!to && (use | elapsed) != 0)) {
+		return fail("the field state has a damaged party menu use");
+	}
+	if (to) {
+		s.partyUse = Using{static_cast<PartyUse>(use), static_cast<std::uint16_t>(elapsed), *to};
+	}
+	const auto scented = get(bytes, at, 1);
+	if (scented > 1) {
+		return fail("the field state has a damaged Sweet Scent");
+	}
+	s.scented = scented == 1;
+	const auto focus = get(bytes, at, 1);
+	if (focus > 1) {
+		return fail("the field state has a damaged camera mark");
+	}
+	s.focusStandIn = focus == 1;
+	const auto talking = get(bytes, at, 1), talked = get(bytes, at, 2);
+	if (talking > 1 || (talking == 0 && talked != 0)) {
+		return fail("the field state has a damaged talk");
+	}
+	if (talking == 1) {
+		s.talking = static_cast<std::uint16_t>(talked);
+	}
+	const auto exiting = get(bytes, at, 1), exitX = get(bytes, at, 4), exitZ = get(bytes, at, 4),
+			   exitModel = get(bytes, at, 2), exitElapsed = get(bytes, at, 2);
+	if (exiting > 1 || (exiting == 1 && exitElapsed >= kExitEnd) ||
+		(exiting == 0 && (exitX | exitZ | exitModel | exitElapsed) != 0)) {
+		return fail("the field state has a damaged walk out of a door");
+	}
+	if (exiting == 1) {
+		s.doorExit = DoorExit{static_cast<std::int32_t>(exitX), static_cast<std::int32_t>(exitZ),
+							  static_cast<std::uint16_t>(exitModel), static_cast<std::uint16_t>(exitElapsed)};
+	}
+	const auto count = static_cast<std::size_t>(get(bytes, at, 2));
+	if (count > kMostPeople || bytes.size() < kSize + 2 + kPersonSize * count + 2 + 4) {
+		return fail("the field state has the wrong length for its people");
+	}
+	for (std::size_t i = 0; i < count; ++i) {
+		Person p;
+		p.index = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.id = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.look = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.flag = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.movement = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.x = static_cast<std::int32_t>(get(bytes, at, 4));
+		p.z = static_cast<std::int32_t>(get(bytes, at, 4));
+		p.y = static_cast<std::int32_t>(get(bytes, at, 4));
+		const auto pf = get(bytes, at, 1), pl = get(bytes, at, 1), pm = get(bytes, at, 1);
+		p.frame = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.length = static_cast<std::uint16_t>(get(bytes, at, 2));
+		const auto pc = get(bytes, at, 1);
+		const auto hidden = get(bytes, at, 1);
+		const auto grounded = get(bytes, at, 1);
+		const auto paused = get(bytes, at, 1);
+		const auto kept = get(bytes, at, 1);
+		const auto unseen = get(bytes, at, 1);
+		if (pf > value(Facing::Right) || pl > 1 || (pm > value(Motion::Bump) && pm != value(Motion::Push)) || pc > kMostCycle || hidden > 1 || grounded > 1 || paused > 1 || kept > 1 || unseen > 1) {
+			return fail("the field state has a person out of range");
+		}
+		p.facing = static_cast<Facing>(pf);
+		p.facingLocked = pl == 1;
+		p.motion = static_cast<Motion>(pm);
+		p.cycle = static_cast<std::uint8_t>(pc);
+		p.hidden = hidden == 1;
+		p.grounded = grounded == 1;
+		p.paused = paused == 1;
+		p.kept = kept == 1;
+		p.unseen = unseen == 1;
+		s.people.push_back(p);
+	}
+	const std::size_t end = bytes.size() - 4;
+	const auto fits = [&](std::size_t n) { return at + n <= end; };
+	const auto movements = get(bytes, at, 2);
+	for (std::uint64_t i = 0; i < movements; ++i) {
+		if (!fits(8)) {
+			return fail("the field state's movements run past its end");
+		}
+		Scripted m;
+		m.object = static_cast<std::uint16_t>(get(bytes, at, 2));
+		m.elapsed = static_cast<std::uint32_t>(get(bytes, at, 4));
+		const auto steps = get(bytes, at, 2);
+		if (steps > script::kMovementMostSteps || !fits(4 * steps)) {
+			return fail("the field state has a movement list too long");
+		}
+		for (std::uint64_t k = 0; k < steps; ++k) {
+			script::MoveStep st;
+			st.action = static_cast<std::uint16_t>(get(bytes, at, 2));
+			st.count = static_cast<std::uint16_t>(get(bytes, at, 2));
+			if (!script::action(st.action)) {
+				return fail("the field state has a movement action with no meaning");
+			}
+			m.steps.push_back(st);
+		}
+		const bool known = m.object == kPlayerId || std::ranges::any_of(s.people, [&](const Person &p) {
+			return p.index == m.object;
+		});
+		if (!known) {
+			return fail("the field state moves an object it does not have");
+		}
+		s.scripted.push_back(std::move(m));
+	}
+	if (!fits(2)) {
+		return fail("the field state ends before its templates");
+	}
+	const auto templates = get(bytes, at, 2);
+	if (!fits(9 * templates)) {
+		return fail("the field state's templates run past its end");
+	}
+	for (std::uint64_t i = 0; i < templates; ++i) {
+		script::TemplateMove t;
+		t.id = static_cast<std::uint16_t>(get(bytes, at, 2));
+		t.x = static_cast<std::uint16_t>(get(bytes, at, 2));
+		t.z = static_cast<std::uint16_t>(get(bytes, at, 2));
+		const auto what = get(bytes, at, 1);
+		t.movement = static_cast<std::uint16_t>(get(bytes, at, 2));
+		if (what > 2) {
+			return fail("the field state has a bad template change");
+		}
+		t.what = static_cast<script::TemplateMove::What>(what);
+		if (std::ranges::any_of(s.templates, [&](const script::TemplateMove &o) { return o.id == t.id && o.what == t.what; })) {
+			return fail("the field state changes one template twice the same way");
+		}
+		s.templates.push_back(t);
+	}
+	if (!fits(2)) {
+		return fail("the field state ends before its warps");
+	}
+	const auto warps = get(bytes, at, 2);
+	if (warps > 4 || !fits(3 * warps)) {
+		return fail("the field state has too many warp changes");
+	}
+	for (std::uint64_t i = 0; i < warps; ++i) {
+		script::WarpChange w;
+		const auto index = get(bytes, at, 1);
+		w.zone = static_cast<std::uint16_t>(get(bytes, at, 2));
+		if (index > 3 || std::ranges::any_of(s.warps, [&](const script::WarpChange &o) { return o.index == index; })) {
+			return fail("the field state has a bad warp change");
+		}
+		w.index = static_cast<std::uint8_t>(index);
+		s.warps.push_back(w);
+	}
+	if (!fits(2)) {
+		return fail("the field state ends before its moved warps");
+	}
+	const auto moved = get(bytes, at, 2);
+	if (moved > kMovableWarps || !fits(6 * moved)) {
+		return fail("the field state has too many moved warps");
+	}
+	for (std::uint64_t i = 0; i < moved; ++i) {
+		script::WarpMove w;
+		w.index = static_cast<std::uint16_t>(get(bytes, at, 2));
+		w.x = static_cast<std::uint16_t>(get(bytes, at, 2));
+		w.z = static_cast<std::uint16_t>(get(bytes, at, 2));
+		if (w.index >= kMovableWarps ||
+			std::ranges::any_of(s.movedWarps, [&](const script::WarpMove &o) { return o.index == w.index; })) {
+			return fail("the field state has a bad moved warp");
+		}
+		s.movedWarps.push_back(w);
+	}
+	const auto signs = get(bytes, at, 2);
+	if (signs > kMovableSigns || !fits(6 * signs)) {
+		return fail("the field state has too many moved signs");
+	}
+	for (std::uint64_t i = 0; i < signs; ++i) {
+		script::WarpMove w;
+		w.index = static_cast<std::uint16_t>(get(bytes, at, 2));
+		w.x = static_cast<std::uint16_t>(get(bytes, at, 2));
+		w.z = static_cast<std::uint16_t>(get(bytes, at, 2));
+		if (std::ranges::any_of(s.movedSigns, [&](const script::WarpMove &o) { return o.index == w.index; })) {
+			return fail("the field state has a sign moved twice");
+		}
+		s.movedSigns.push_back(w);
+	}
+	if (at != end) {
+		return fail("the field state has bytes after its moved signs");
+	}
+	return s;
+}
+
+}  // namespace pt::sim

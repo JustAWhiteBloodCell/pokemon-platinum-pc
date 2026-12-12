@@ -1,0 +1,405 @@
+#include "sim/field.h"
+
+#include <algorithm>
+#include <format>
+#include <limits>
+#include <string>
+#include <utility>
+#include "formats/encounters.h"
+#include "fs/tree.h"
+#include "script/movement.h"
+#include "sim/field_parts.h"
+
+namespace pt::sim {
+
+using namespace field_parts;
+
+FieldWorld::FieldWorld(std::unique_ptr<FieldSource> source) : source_(std::move(source)) {}
+
+Result<const FieldGrid *> FieldWorld::gridFor(std::uint16_t zone) {
+	if (!gridOf_.contains(zone)) {
+		auto number = source_->gridOf(zone);
+		if (!number) {
+			return std::unexpected(number.error());
+		}
+		gridOf_[zone] = *number;
+	}
+	const std::uint16_t number = gridOf_[zone];
+	if (!grids_.contains(number)) {
+		auto grid = source_->grid(number);
+		if (!grid) {
+			return std::unexpected(grid.error());
+		}
+		if (grid->blocks.size() != std::size_t{grid->width} * grid->height ||
+			(!grid->zones.empty() && grid->zones.size() != grid->blocks.size())) {
+			return fail("grid " + std::to_string(number) + ": planes of the wrong size");
+		}
+		grids_[number] = std::move(*grid);
+	}
+	return &grids_[number];
+}
+
+Result<const std::vector<formats::Warp> *> FieldWorld::warpsOf(std::uint16_t zone) {
+	if (!warps_.contains(zone)) {
+		auto w = source_->warps(zone);
+		if (!w) {
+			return std::unexpected(w.error());
+		}
+		warps_[zone] = std::move(*w);
+	}
+	return &warps_[zone];
+}
+
+namespace {
+
+// The cell and the tile within its block, if the tile is on the grid.
+struct Place {
+	std::size_t cell = 0;
+	std::int32_t lx = 0, lz = 0;
+};
+
+std::optional<Place> placeOf(const FieldGrid &g, std::int32_t x, std::int32_t z) {
+	if (x < 0 || z < 0 || x >= g.width * kBlockTiles || z >= g.height * kBlockTiles) {
+		return std::nullopt;
+	}
+	return Place{static_cast<std::size_t>(z / kBlockTiles) * g.width + static_cast<std::size_t>(x / kBlockTiles),
+				 x % kBlockTiles, z % kBlockTiles};
+}
+
+}  // namespace
+
+Result<std::int64_t> FieldWorld::permission(std::uint16_t zone, std::int32_t x, std::int32_t z) {
+	auto g = gridFor(zone);
+	if (!g) {
+		return std::unexpected(g.error());
+	}
+	const auto at = placeOf(**g, x, z);
+	if (!at || !(*g)->blocks[at->cell]) {
+		return none;
+	}
+	// Rows by z (maps.md).
+	return (*g)->blocks[at->cell]->permissions[static_cast<std::size_t>(at->lz * kBlockTiles + at->lx)];
+}
+
+Result<bool> FieldWorld::gymBlocks(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int64_t count) {
+	if (!gym_) {
+		auto read = source_->gymGrid();
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		if (read->cells.size() != kGymGrids * kGymGridCells) {
+			return fail(std::format("the Eterna Gym's grids hold {} bytes", read->cells.size()));
+		}
+		gym_ = std::move(*read);
+	}
+	const std::int32_t gx = x - kGymGridX, gz = z - kGymGridZ;
+	if (zone != gym_->zone || count < 0 || count >= std::int64_t{kGymGrids} || gx < 0 || gz < 0 || gx >= kGymGridSide ||
+		gz >= kGymGridSide) {
+		return false;
+	}
+	return gym_->cells[static_cast<std::size_t>(count) * kGymGridCells + static_cast<std::size_t>(gz * kGymGridSide + gx)] != 0;
+}
+
+Result<bool> FieldWorld::walkwayBlocks(std::int32_t x, std::int32_t z, std::int64_t input) {
+	if (input < 0 || input >= std::int64_t{script::kWalkwayRooms} * script::kRotations) {
+		return false;
+	}
+	if (!walkways_) {
+		auto read = source_->walkways();
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		walkways_ = std::move(*read);
+	}
+	const WalkwayRoom &room = (*walkways_)[static_cast<std::size_t>(input / script::kRotations)];
+	for (const std::uint8_t i : room.blocking[static_cast<std::size_t>(input % script::kRotations)]) {
+		if (i >= room.rects.size()) {
+			return fail(std::format("the walkways list rectangle {} of {}", i, room.rects.size()));
+		}
+		const WalkwayRect &r = room.rects[i];
+		if (x >= r.x && x < r.x + r.width && z >= r.z && z < r.z + r.depth) {
+			return true;
+		}
+	}
+	return false;
+}
+
+Result<std::optional<std::uint16_t>> FieldWorld::doorAt(std::uint16_t zone, std::int32_t x, std::int32_t z,
+															  std::span<const std::uint32_t> doors) {
+	return propIn(zone, {x - 1, x + 2}, {z, z + 1}, doors);
+}
+
+Result<std::optional<std::uint16_t>> FieldWorld::propOn(std::uint16_t zone, std::int32_t x, std::int32_t z,
+															  std::span<const std::uint32_t> models) {
+	return propIn(zone, {x, x}, {z, z}, models);
+}
+
+Result<std::optional<std::uint16_t>> FieldWorld::propIn(std::uint16_t zone, std::array<std::int32_t, 2> xs,
+															  std::array<std::int32_t, 2> zs,
+															  std::span<const std::uint32_t> models) {
+	auto g = gridFor(zone);
+	if (!g) {
+		return std::unexpected(g.error());
+	}
+	const FieldGrid &grid = **g;
+	// A placement may lie past its block's edge (maps.md), so the blocks beside the range are searched too.
+	const auto blockOf = [](std::int32_t t) { return t < 0 ? -1 : t / kBlockTiles; };
+	for (std::int32_t bz = blockOf(zs[0]) - 1; bz <= blockOf(zs[1]) + 1; ++bz) {
+		for (std::int32_t bx = blockOf(xs[0]) - 1; bx <= blockOf(xs[1]) + 1; ++bx) {
+			if (bx < 0 || bz < 0 || bx >= grid.width || bz >= grid.height) {
+				continue;
+			}
+			const auto &block = grid.blocks[static_cast<std::size_t>(bz) * grid.width + static_cast<std::size_t>(bx)];
+			if (!block) {
+				continue;
+			}
+			for (const formats::Placement &p : block->placements) {
+				if (std::ranges::find(models, p.model) == models.end()) {
+					continue;
+				}
+				// From the block's centre in 20.12 units to the tile, 16 units a tile.
+				constexpr std::int64_t kToCorner = kHalfBlock << kFractionBits;
+				const std::int64_t tx = bx * kBlockTiles + ((std::int64_t{p.position[0]} + kToCorner) >> kTileBits);
+				const std::int64_t tz = bz * kBlockTiles + ((std::int64_t{p.position[2]} + kToCorner) >> kTileBits);
+				if (tx >= xs[0] && tx <= xs[1] && tz >= zs[0] && tz <= zs[1]) {
+					return static_cast<std::uint16_t>(p.model);
+				}
+			}
+		}
+	}
+	return std::nullopt;
+}
+
+Result<std::int64_t> FieldWorld::height(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y) {
+	auto g = gridFor(zone);
+	if (!g) {
+		return std::unexpected(g.error());
+	}
+	const auto at = placeOf(**g, x, z);
+	if (!at || !(*g)->blocks[at->cell]) {
+		return noHeight;
+	}
+	const formats::HeightMap &h = (*g)->blocks[at->cell]->heights;
+	// The tile's middle, from the block's centre (maps.md: plates are in the block's own units, from its centre).
+	const auto middle = [](std::int64_t t) { return (t * kTileSize + kTileSize / 2 - kHalfBlock) << kFractionBits; };
+	const std::int64_t px = middle(at->lx), pz = middle(at->lz);
+	const auto strip = std::ranges::find_if(h.strips, [&](const formats::Strip &s) { return s.value >= pz; });
+	if (strip == h.strips.end()) {
+		return noHeight;
+	}
+	std::int64_t best = noHeight;
+	for (std::size_t k = strip->first; k < std::size_t{strip->first} + strip->count && k < h.access.size(); ++k) {
+		if (h.access[k] >= h.plates.size()) {
+			continue;
+		}
+		const formats::Plate &p = h.plates[h.access[k]];
+		if (p.low >= h.points.size() || p.high >= h.points.size() || p.normal >= h.normals.size() ||
+			p.constant >= h.constants.size()) {
+			continue;
+		}
+		const auto &lo = h.points[p.low], &hi = h.points[p.high];
+		if (px < lo[0] || px > hi[0] || pz < lo[1] || pz > hi[1]) {
+			continue;
+		}
+		const auto &n = h.normals[p.normal];
+		if (n[1] == 0) {
+			continue;
+		}
+		// n . (x, y, z) + d = 0 (maps.md, Height).
+		const std::int64_t sum = (n[0] * px + n[2] * pz) / kOneUnit + h.constants[p.constant];
+		const std::int64_t plateY = -sum * kOneUnit / n[1];
+		if (best == noHeight || std::abs(plateY - y) < std::abs(best - y)) {
+			best = plateY;
+		}
+	}
+	return best;
+}
+
+Result<std::int64_t> FieldWorld::zoneAt(std::uint16_t zone, std::int32_t x, std::int32_t z) {
+	auto g = gridFor(zone);
+	if (!g) {
+		return std::unexpected(g.error());
+	}
+	const auto at = placeOf(**g, x, z);
+	if (!at || (*g)->zones.empty()) {
+		return zone;
+	}
+	return (*g)->zones[at->cell];
+}
+
+Result<std::int64_t> FieldWorld::warpAt(std::uint16_t zone, std::int32_t x, std::int32_t z) {
+	auto w = warpsOf(zone);
+	if (!w) {
+		return std::unexpected(w.error());
+	}
+	for (std::size_t i = 0; i < (*w)->size(); ++i) {
+		if ((**w)[i].x == x && (**w)[i].z == z) {
+			return static_cast<std::int64_t>(i);
+		}
+	}
+	return none;
+}
+
+Result<formats::Warp> FieldWorld::warp(std::uint16_t zone, std::int64_t index) {
+	auto w = warpsOf(zone);
+	if (!w) {
+		return std::unexpected(w.error());
+	}
+	if (index < 0 || static_cast<std::size_t>(index) >= (*w)->size()) {
+		return fail("zone " + std::to_string(zone) + " has no warp " + std::to_string(index));
+	}
+	return (**w)[static_cast<std::size_t>(index)];
+}
+
+// Looks from here on name a saved variable, which holds the look (looks.md).
+constexpr std::uint16_t kFirstVariableLook = 101, kLastVariableLook = 116, kFirstLookVariable = 0x4020;
+
+Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size_t index, const formats::Person &e,
+												   const script::ScriptState &scripts) {
+	auto flagged = script::flag(scripts, e.flag);
+	if (!flagged) {
+		return fail(std::format("zone {} person {}: {}", zone, index, flagged.error().message));
+	}
+	if (*flagged) {
+		return std::nullopt;
+	}
+	Person p;
+	p.index = static_cast<std::uint16_t>(index);
+	p.id = e.id;
+	p.flag = e.flag;
+	p.look = e.look;
+	p.movement = e.movement;
+	if (e.look >= kFirstVariableLook && e.look <= kLastVariableLook) {
+		auto look = script::variable(scripts, static_cast<std::uint16_t>(kFirstLookVariable + e.look - kFirstVariableLook));
+		if (!look) {
+			return fail(std::format("zone {} person {}: {}", zone, index, look.error().message));
+		}
+		p.look = *look;
+	}
+	p.x = e.x;
+	p.z = e.z;
+	p.facing = e.facing <= value(Facing::Right) ? static_cast<Facing>(e.facing) : Facing::Down;
+	// The event's height word as the high half of a 16.16 value (events.md), then the ground nearest it.
+	const std::int32_t given = static_cast<std::int32_t>(static_cast<std::int16_t>(e.height)) * static_cast<std::int32_t>(kOneUnit);
+	auto ground = height(zone, p.x, p.z, given);
+	if (!ground) {
+		return std::unexpected(ground.error());
+	}
+	p.grounded = *ground != noHeight;
+	p.y = p.grounded ? static_cast<std::int32_t>(*ground) : given;
+	return p;
+}
+
+Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script::ScriptState &scripts) {
+	auto events = source_->people(zone);
+	if (!events) {
+		return std::unexpected(events.error());
+	}
+	std::vector<Person> out;
+	for (std::size_t i = 0; i < events->size(); ++i) {
+		auto p = personOf(zone, i, (*events)[i], scripts);
+		if (!p) {
+			return std::unexpected(p.error());
+		}
+		if (*p) {
+			out.push_back(**p);
+		}
+	}
+	// The listed people whose condition holds, the first record of an id that is up (field-movement.md, Listed
+	// people).
+	auto records = listed(zone);
+	if (!records) {
+		return std::unexpected(records.error());
+	}
+	for (std::size_t i = 0; i < records->size(); ++i) {
+		const ListedRecord &r = (*records)[i];
+		auto p = listedPerson(zone, i, r, scripts, false);
+		if (!p) {
+			return std::unexpected(p.error());
+		}
+		if (*p && std::ranges::find(out, r.person.id, &Person::id) == out.end()) {
+			out.push_back(**p);
+		}
+	}
+	return out;
+}
+
+Result<formats::Person> FieldWorld::talkEvent(std::uint16_t zone, std::uint16_t index) {
+	if (index >= kFirstListedIndex) {
+		auto records = listed(zone);
+		if (!records) {
+			return std::unexpected(records.error());
+		}
+		const std::size_t at = std::size_t{index} - kFirstListedIndex;
+		if (at >= records->size()) {
+			return fail(std::format("zone {} has no listed person {}", zone, at));
+		}
+		return (*records)[at].person;
+	}
+	auto events = source_->people(zone);
+	if (!events) {
+		return std::unexpected(events.error());
+	}
+	if (index >= events->size()) {
+		return fail(std::format("zone {} has no person {}", zone, index));
+	}
+	return (*events)[index];
+}
+
+Result<std::uint16_t> FieldWorld::talkScript(std::uint16_t zone, std::uint16_t index) {
+	auto e = talkEvent(zone, index);
+	if (!e) {
+		return std::unexpected(e.error());
+	}
+	return e->script;
+}
+
+Result<std::optional<Person>> FieldWorld::listedPerson(std::uint16_t zone, std::size_t index, const ListedRecord &r,
+														const script::ScriptState &scripts, bool added) {
+	auto up = listedUp(r, scripts, added);
+	if (!up) {
+		return std::unexpected(up.error());
+	}
+	if (!*up) {
+		return std::nullopt;
+	}
+	return personOf(zone, kFirstListedIndex + index, r.person, scripts);
+}
+
+Result<std::vector<ListedRecord>> FieldWorld::listed(std::uint16_t zone) {
+	auto own = source_->listedPeople(zone);
+	if (!own || zone == kMostU16) {
+		return own;
+	}
+	auto next = source_->listedPeople(static_cast<std::uint16_t>(zone + 1));
+	if (!next) {
+		return std::unexpected(next.error());
+	}
+	own->insert(own->end(), next->begin(), next->end());
+	return own;
+}
+
+Result<void> FieldWorld::enter(FieldState &state) {
+	return enter(state, script::ScriptState{});
+}
+
+Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scripts, std::span<const Person> carried) {
+	auto p = people(state.zone, scripts);
+	if (!p) {
+		return std::unexpected(p.error());
+	}
+	state.people = std::move(*p);
+	state.people.insert(state.people.end(), carried.begin(), carried.end());
+	auto weather = source_->weather(state.zone);
+	if (!weather) {
+		return std::unexpected(weather.error());
+	}
+	state.weather = *weather;
+	state.templates.clear();
+	state.warps.clear();
+	state.movedWarps.clear();
+	state.movedSigns.clear();
+	return {};
+}
+
+}  // namespace pt::sim

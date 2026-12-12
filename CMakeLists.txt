@@ -270,7 +270,8 @@ foreach(engine lua54 luajit)
 endforeach()
 
 # The field: the player's state and its step, the rules in Lua 5.4 (docs/re/field-movement.md).
-add_library(pt_sim STATIC src/sim/field.cpp)
+add_library(pt_sim STATIC src/sim/field.cpp src/sim/field_save.cpp src/sim/field_rom.cpp src/sim/field_world.cpp
+	src/sim/field_place.cpp src/sim/field_use.cpp src/sim/field_move.cpp)
 target_link_libraries(pt_sim PUBLIC pt_lua54 pt_map pt_events pt_species pt_fs pt_script)
 add_executable(field_test tests/field_test.cpp)
 target_link_libraries(field_test PRIVATE pt_sim)

@@ -677,6 +677,8 @@ private:
 	Result<std::optional<DoorExit>> doorExit(std::uint16_t from, const FieldState &arrived);
 	// A step of the walk out of a door: the frame count, the walk's tile, and its end.
 	Result<FieldState> walkOut(const FieldState &state);
+	// A step into another zone: Dig's way out, the door's exit, and the people carried or placed anew.
+	Result<void> changeZone(const FieldState &state, FieldState &next, const script::ScriptState &scripts);
 	lua::Rules rules_;
 	FieldWorld *world_;  // not owned: outlives the field
 };
