@@ -497,6 +497,24 @@ each turn's balls left go back to `ScriptState::marsh.balls`, a catch adds one t
 leaves no balls starts 8802 or 8809 as above. Run by
 `tests/play_test.cpp` (`marshBattle`) on Route 201's grass, not against the game.
 
+## Egg cycles
+
+Save block 0's byte + 0x1830 counts walking steps. Each step that ends on a tile adds 1, and the step that brings it
+to 255 sets it to 0 and makes a cycle. On a cycle each egg in the party, in slot order, loses 1 from its counter (its
+friendship, section A + 0x0C). An egg whose counter is already 0 stops the cycle there and starts common script 2031
+(file 211 entry 31), which runs 428 (script-commands/400-499.md, Command 428). A counter that reaches 0 on a cycle
+therefore hatches on the next cycle, 255 steps later.
+
+Evidence, `confirmed` by `tools/harness/field_eggs.py` from the house state with an egg given by 151: with the byte at
+250 and the counter 3, the counter is 2 after the fifth step and the byte 0, then 1; with the counter 0 the fifth step
+starts 2031 (RAM 0x0203E880, r1) and the counter stays 0; with the state's own byte (45) 4 steps change nothing. A
+long walk with the counter at 3 dropped it at steps 210, 465 and 720: 255 apart.
+
+From the explainer's reading, `likely`, not run: the check is in the after-step chain after the Great Marsh count, and
+does not run when an earlier event of the step fires; a cycle also adds 1 to game record 0xB and sends score event
+0xF before 2031 starts. `guess`: the amount is 2 when a party member that is not an egg has ability 40 or 49, and the
+other eggs lose 1 or 2 but never below 0. In the engine, `sim::eggs::step` and `ready` (O108 for play).
+
 ## Level scripts
 
 A zone's level script file (game-scripts.md, Level scripts) holds entries of four types. The game runs them so:
