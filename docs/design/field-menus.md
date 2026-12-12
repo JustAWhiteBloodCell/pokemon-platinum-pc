@@ -261,8 +261,11 @@ autograph by touch. `apps::stepAutograph` keeps its state (`autograph_screen.h`)
 bottom screen (`autograph_view.h`). Play serves it: the field menus open it over the field with the pen's keys, and
 YES hands the canvas to `Game::closeAutograph`, which keeps it as the trainer card's signature (section 19 + 0x20,
 written back on saving and kept in the game's state) and counts game record 0x72 one more, up to its cap
-(`play_test`'s "autograph served"). No person or zone script runs 299 (file 213 entry 11, a number-range file), so
-`pt_play --keys` cannot reach it. `tools/harness/menu_autograph.py` takes the game's screens, sounds and canvas in
+(`play_test`'s "autograph served"). Its script, common script 9011, is person 2's at tile (3, 4) in 18 zones; from
+zone 7's, `pt_play --zone 7 --at 3,5 --facing up --talk --picture OUT --steps 900 --keys` with A every 40 steps to
+400, then `480-489:r,480-489:a,500:m,600-619:u,620-657:r,700:a` (a stroke, DONE, the pen to YES), opens the screen
+at step 421 and closes it at 749 with record 0x72 at 1, the script going on to its next message.
+`tools/harness/menu_autograph.py` takes the game's screens, sounds and canvas in
 its cases, `confirmed` where it shows:
 
 - The canvas is 192 x 64 pixels at the bottom screen's (32, 72), paper (240, 240, 240) and ink black. YES writes it

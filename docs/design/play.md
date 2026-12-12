@@ -208,8 +208,9 @@ ever; `Game::scriptError` keeps the error, `pt_play` prints it and shows it in t
 rival's mother (zone 412) shows her first message, the rival's name in buffer 1, through its four pages to the end
 of her script; the person at (5, 5) of zone 417 talks through four pages to the end (`tests/play_test.cpp`). `pt_play --picture OUT --talk --facing up --zone 417 --at 5,6 --steps 30`
 draws that talk's first page. `--keys STEP:KEY,...` presses keys on those steps (a, b, the pad's u d l r, m for
-Menu), steps the field menus first as play does and prints when 782's phrase screen opens and closes
-([field-menus.md](field-menus.md), The phrase screen).
+Menu), `FIRST-LAST:KEY` holding one from its first step to its last; it steps the field menus first as play does and
+prints when 782's phrase screen and 299's autograph screen open and close ([field-menus.md](field-menus.md), The
+phrase screen and The autograph screen).
 
 `Game::heard()` gives the sounds and cries of the last step: the scripts' and sound 1500 on each page turn, none on the
 press that closes the box (`confirmed`, `message_frame.py`). Nothing plays them yet (O35).
