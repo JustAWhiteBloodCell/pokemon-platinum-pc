@@ -89,7 +89,7 @@ constexpr std::array kUnplayedAbilities{
 	Ability::ColorChange, Ability::RoughSkin, Ability::WonderGuard, Ability::EffectSpore,
 	Ability::HugePower, Ability::PoisonPoint, Ability::Soundproof, Ability::SandStream,
 	Ability::Pressure, Ability::FlameBody, Ability::Truant, Ability::Hustle,
-	Ability::CuteCharm, Ability::Forecast, Ability::MarvelScale, Ability::Drought, Ability::PurePower,
+	Ability::Forecast, Ability::MarvelScale, Ability::Drought, Ability::PurePower,
 	Ability::TangledFeet, Ability::Rivalry, Ability::Steadfast, Ability::AngerPoint, Ability::Heatproof,
 	Ability::DrySkin, Ability::Download, Ability::IronFist, Ability::PoisonHeal, Ability::Adaptability,
 	Ability::SkillLink, Ability::NoGuard, Ability::Stall, Ability::Technician, Ability::Forewarn,

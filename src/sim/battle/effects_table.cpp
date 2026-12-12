@@ -336,7 +336,8 @@ bool fits(const Family &f, const Move &m) {
 	return true;
 }
 
-// The before-move hooks, in the game's order (battle.md, Freeze; Flinching; Sleep; Confusion; Paralysis): false when
+// The before-move hooks, in the game's order (battle.md, Freeze; Flinching; Sleep; Confusion; Paralysis;
+// Infatuation): false when
 // the battler does not move. A battler that does not move uses no PP.
 Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, const Data &data, Turn &turn) {
 	const Move &m = data.moves[id];
@@ -398,6 +399,12 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 	if (*hurt || cannotMove(s.rng, self)) {
 		turn.fullyParalysed[who] = !*hurt;
 		self.condition &= ~(kBideLock | kBideTurns);  // full paralysis ends Bide (battle-moves.md, Bide)
+		return false;
+	}
+	// Infatuation's draw, after paralysis's: half the time the move is stopped (battle.md, Infatuation).
+	if ((self.condition & kInfatuation) != 0 && (s.rng.next() & kInfatuationGoes) == 0) {
+		turn.infatuated[who] = true;
+		self.condition &= ~(kBideLock | kBideTurns);  // as full paralysis, it ends Bide
 		return false;
 	}
 	return true;

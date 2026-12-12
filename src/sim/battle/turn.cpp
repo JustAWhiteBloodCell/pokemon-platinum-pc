@@ -97,7 +97,7 @@ Result<void> playable(const Battler &b, const Data &data, bool doubles) {
 	}
 	constexpr std::uint32_t kPlayedConditions = kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld |
 	                                            kIdentified | kFocused | kRecharging | kCursed | kRaging |
-	                                            kUproarTurns | kRampageTurns;
+	                                            kUproarTurns | kRampageTurns | kInfatuation;
 	if ((b.condition & ~kPlayedConditions) != 0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}

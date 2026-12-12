@@ -288,6 +288,51 @@ void turns() {
 		PT_CHECK(paralysed > kSeeds / 6 && paralysed < kSeeds / 2);
 		PT_CHECK(limberSame == kSeeds);  // the paralysis acts only from the next move
 	}
+	// Cute Charm and infatuation (battle.md, Abilities; Infatuation): a contact hit on its holder infatuates
+	// a toucher of the other gender 3 times in 10; the same gender takes the draw and stays free. An
+	// infatuated battler's move is stopped about half the time, with no PP spent; the holder leaving ends it.
+	{
+		Data touch = d;
+		touch.moves[33].flags = kContact;
+		constexpr std::uint8_t kEven = 127;  // a gender ratio: female below it in the personality's low byte
+		for (formats::SpeciesRecord &r : touch.species) {
+			r.genderRatio = kEven;
+		}
+		constexpr std::uint32_t kMaleLow = 0xFF, kFemaleLow = 0x00;
+		const auto charmed = [&](std::uint32_t seed, std::uint32_t holderLow, std::uint32_t condition) {
+			BattleState one = wild(seed);
+			one.battlers[1].ability = raw(Ability::CuteCharm);
+			one.battlers[1].personality = (one.battlers[1].personality & ~0xFFu) | holderLow;
+			one.battlers[0].personality = (one.battlers[0].personality & ~0xFFu) | kMaleLow;
+			one.battlers[0].condition = condition;
+			one.battlers[0].moves = {33, 0, 0, 0};
+			one.battlers[0].pp = {35, 0, 0, 0};
+			one.battlers[1].moves = {45, 0, 0, 0};
+			one.battlers[1].pp = {40, 0, 0, 0};
+			one.battlers[1].hp = one.battlers[1].maxHp = 999;
+			PT_CHECK(step(one, {}, touch).has_value());
+			return one;
+		};
+		const std::uint32_t byFoe = kInfatuatedBy << 1;
+		int infatuated = 0, stopped = 0;
+		constexpr int kSeeds = 60;
+		for (std::uint32_t seed = 0; seed < kSeeds; ++seed) {
+			const BattleState other = charmed(seed, kFemaleLow, 0);
+			infatuated += other.battlers[0].condition == byFoe ? 1 : 0;
+			const BattleState same = charmed(seed, kMaleLow, 0);
+			PT_CHECK(same.battlers[0].condition == 0 && same.rng.state == other.rng.state);
+			const BattleState charmedBefore = charmed(seed, kFemaleLow, byFoe);
+			const bool spent = charmedBefore.battlers[0].pp[0] == 34;
+			stopped += spent ? 0 : 1;
+			PT_CHECK(spent || charmedBefore.battlers[1].hp == 999);
+		}
+		PT_CHECK(infatuated > kSeeds / 6 && infatuated < kSeeds / 2);
+		PT_CHECK(stopped > kSeeds / 4 && stopped < kSeeds * 3 / 4);
+		BattleState gone = wild(0);
+		gone.battlers[0].condition = byFoe | kConfusionTurns;
+		let(gone, 1);
+		PT_CHECK(gone.battlers[0].condition == kConfusionTurns);
+	}
 	// Thick Fat (battle.md, Abilities): a Fire or Ice move's power is halved at its holder, not past Mold
 	// Breaker; with a pinch boost it is refused.
 	{

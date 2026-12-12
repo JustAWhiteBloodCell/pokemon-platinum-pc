@@ -213,6 +213,11 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail(std::format("battle: the trainer AI with Will-O-Wisp at ability {} or a target 4 times weak to "
 		                        "Fire is not measured", target.ability));
 	}
+	// Flag 2 reads infatuation, of either, for some effects (battle.md, Infatuation): not measured.
+	const bool infatuation = ((self.condition | target.condition) & kInfatuation) != 0;
+	if (aiFlag::has(flags, aiFlag::Bit::Expert) && infatuation) {
+		return fail("battle: the trainer AI under flag 2 beside infatuation is not measured");
+	}
 	// Leech Seed: flag 0's -10 at Magic Guard (battle-moves.md, Leech Seed).
 	if (e == Effect::LeechSeed && target.ability == Ability::MagicGuard) {
 		return fail("battle: the trainer AI with Leech Seed at Magic Guard is not measured");

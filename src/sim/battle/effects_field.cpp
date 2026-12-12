@@ -208,6 +208,9 @@ void let(BattleState &state, std::uint8_t battler) {
 	state.disabled[battler] = state.disableLeft[battler] = 0;
 	state.furyCuts[battler] = 0;  // `guess`: and Fury Cutter's count (battle-moves.md, Fury Cutter)
 	state.usedMoves[battler] = {};  // and the moves it has used (battle-moves.md, Last Resort)
+	for (Battler &b : state.battlers) {
+		b.condition &= ~(kInfatuatedBy << battler);  // and those infatuated with it (battle.md, Infatuation)
+	}
 	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
 		if (state.trapper[held] == battler) {
 			state.battlers[held].condition &= ~kTrapTurns;

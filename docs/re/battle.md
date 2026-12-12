@@ -295,6 +295,22 @@ battler has a status, effect 6 on a target its type cannot touch, Serene Grace (
 on a paralysed battler. The explainer also reads Leaf Guard in sun, a substitute and Safeguard as blocking it; none
 of those is played.
 
+## Infatuation
+
+Condition bits 16-19 (battler +0x70, 0xF0000) are a set of holders: bit 16 + n means infatuated with the
+battler in slot n. Cute Charm sets it (Attract is not played). Before its move, after the paralysis check and
+before Bide's, an infatuated battler makes one draw: with the low bit clear the move is stopped, with no PP
+spent, and Bide ends as at full paralysis; with it set the move goes ahead. A battler stopped before that
+(asleep, frozen, flinched, hurting itself in confusion, fully paralysed) makes no infatuation draw. The bit of
+slot n is cleared from everyone when the battler in slot n faints or anything comes into that slot; an
+infatuated battler's own bits go as it leaves, and Baton Pass does not pass them. No turn counter. (`likely`,
+from the explainer; the cure by Oblivious gained later, a Mental Herb and bag items is not played.)
+`confirmed` for the draw: the charm cases above, where the infatuated battler's moves stop on an even draw.
+With odd draws stopping, 95 of 110; with no stop, 106 of 121. The clearing at a faint or a switch is not run
+in the harness. The trainer AI under flag 2 reads infatuation for Attract, Wrap, Mean Look, Counter, Mirror
+Coat, Metal Burst, Focus Punch, Revenge, Protect and Feint (`likely`, from the explainer); the engine refuses
+the AI under flag 2 when either battler is infatuated.
+
 ## Confusion
 
 **Confusing.** Supersonic (48, effect 49) draws for accuracy as any move; when it lands on a target not confused, one
@@ -1391,7 +1407,7 @@ knowledge, a `guess` for each until a harness run plays it.
 
 Refused always: Drizzle, Speed Boost, Water Absorb, Compound Eyes, Color Change, Rough Skin, Wonder
 Guard, Effect Spore, Huge Power, Poison Point, Soundproof, Sand Stream, Pressure, Flame Body,
-Truant, Hustle, Cute Charm, Forecast, Marvel Scale, Drought, Pure Power, Tangled Feet, Rivalry, Steadfast,
+Truant, Hustle, Forecast, Marvel Scale, Drought, Pure Power, Tangled Feet, Rivalry, Steadfast,
 Anger Point, Heatproof, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall,
 Technician, Forewarn, Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, Snow Warning and Bad
 Dreams. Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in a double battle; Sticky
@@ -1402,10 +1418,10 @@ abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do n
 (`guess`); Sturdy acts only on the one-hit moves, which are refused.
 
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
-Cure played, 570; with Static, 598; with Thick Fat, 616. The abilities left, ranked by the single-battle
-trainers they hold up (`PT_RANK_MOVES`), the number alone after: Cute Charm 35 (16), Rivalry 33 (28),
-Soundproof 28 (10), Pressure 20 (5), Hustle 17 (10), Pure Power 15 (7), Steadfast 13 (2), Snow Warning 11 (2),
-Flame Body 8 (4). None of the recorded battles (build/*.txt) but the static and fat cases holds one.
+Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634. The abilities left, ranked by
+the single-battle trainers they hold up (`PT_RANK_MOVES`), the number alone after: Rivalry 33 (28), Soundproof
+28 (10), Pressure 20 (5), Hustle 17 (10), Pure Power 15 (7), Steadfast 13 (2), Snow Warning 11 (2), Flame Body
+8 (4). None of the recorded battles (build/*.txt) but the static, fat and charm cases holds one.
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep
@@ -1433,6 +1449,18 @@ of 103; with Limber not read, 121 of 128; with Gust touching, 0 of 8. Refused, a
 as the holder faints (in static-faint1 the game paralysed the player and then made 3 draws fewer than the
 engine), Static after a strike of a multi-hit move, fixed damage, Bide, Beat Up or U-turn, a toucher with
 Synchronize, and Static in a double battle.
+
+**Cute Charm** (56): after a hit with a move that touches lands on its holder and deals damage, with the
+toucher standing and not already infatuated, one draw: `draw % 10 < 3` infatuates a toucher of the other
+gender with the holder (Infatuation). A toucher of the same gender, or a genderless one, takes the draw and
+stays free; the gender test comes after the draw (`likely`, from the explainer; the engine reads the genders
+from the species and personality, battle-moves.md, Captivate). `confirmed`: `battle_turns.py`'s charm cases,
+the player's Turtwig made male against a wild Starly made female or male: the Starly with Cute Charm Tackled
+every turn, as a male, and at 5 HP, and the player with it Tackled by the Starly: 30 cases, 184 of 184 turns
+the same, with infatuation in 104 of them and in neither direction for the male Starly. With the gender not
+read, 151 of 157; with a draw at a toucher already infatuated, 117 of 131. Refused, as not measured: the touch
+as the holder faints (the explainer reads no draw then; a wild battle ends there), the paths Static refuses, a
+toucher with Oblivious, and a double battle.
 
 **Thick Fat** (47): a Fire or Ice move's power is halved, truncated, at its holder, unless the attacker has
 Mold Breaker; it is the power that is cut, not the Attack, and the AI's damage estimate cuts it too (`likely`,

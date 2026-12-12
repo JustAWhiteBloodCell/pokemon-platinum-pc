@@ -256,31 +256,26 @@ Result<void> afterHit(Context &c, std::uint8_t target, Action &a) {
 	return {};
 }
 
-// Static after a hit that touched its holder (battle.md, Abilities): with the toucher standing and free of a
-// status, one draw, and 3 in 10 paralyse it. The holder's HP is not read, so a holder knocked out by the hit
-// still takes the draw; the paralysis then is refused. Limber, and Leaf Guard in sun, stop the paralysis
-// after the draw.
-Result<void> staticTouch(Context &c, std::uint8_t target, const Action &a) {
+namespace {
+
+// Static's touch: the toucher is paralysed, unless Limber, or Leaf Guard in sun, keeps it free (the draw is
+// made all the same).
+Result<void> paralysingTouch(Context &c, std::uint8_t target) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
-	const Battler &holder = s.battlers[target];
-	if (holder.ability != raw(Ability::Static) || (c.move.flags & kContact) == 0 || !a.hit || a.damage == 0 ||
-	    self.hp == 0 || self.status != 0) {
+	if (self.status != 0) {
 		return {};
-	}
-	if (s.count == kDoubleCount) {
-		return fail("battle: Static in a double battle is not measured");
 	}
 	if (self.ability == raw(Ability::Synchronize)) {
 		return fail("battle: Static on a battler with Synchronize is not measured");
 	}
-	if (s.rng.next() % kStaticRoll >= kStaticOdds) {
+	if (s.rng.next() % kTouchRoll >= kTouchOdds) {
 		return {};
 	}
 	const bool sunGuard = self.ability == raw(Ability::LeafGuard) && weatherAt(s) == Weather::Sun;
 	if (self.ability != raw(Ability::Limber) && !sunGuard) {
 		// the game draws fewer after (static-faint1): what it leaves out is not measured
-		if (holder.hp == 0) {
+		if (s.battlers[target].hp == 0) {
 			return fail("battle: Static's paralysis as its holder faints is not measured");
 		}
 		self.status |= kParalysed;
@@ -288,11 +283,62 @@ Result<void> staticTouch(Context &c, std::uint8_t target, const Action &a) {
 	return {};
 }
 
-// A touch of a Static holder on a path whose order is not measured: a strike of a multi-hit move, fixed
-// damage, Bide, Beat Up or U-turn (battle.md, Abilities).
-Result<void> staticUnmeasured(const Context &c, std::uint8_t target) {
-	if (c.state.battlers[target].ability == raw(Ability::Static) && (c.move.flags & kContact) != 0) {
-		return fail("battle: Static after this kind of hit is not measured");
+// Cute Charm's touch: one draw; the toucher of the other gender is then infatuated with the holder
+// (battle.md, Infatuation). No draw at a toucher already infatuated.
+Result<void> infatuatingTouch(Context &c, std::uint8_t target) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	const Battler &holder = s.battlers[target];
+	if ((self.condition & kInfatuation) != 0) {
+		return {};
+	}
+	// `likely` (the explainer): no draw as the holder faints; a wild battle ends there, so not measured
+	if (holder.hp == 0) {
+		return fail("battle: Cute Charm as its holder faints is not measured");
+	}
+	if (self.ability == raw(Ability::Oblivious)) {
+		return fail("battle: Cute Charm on a battler with Oblivious is not measured");
+	}
+	if (s.rng.next() % kTouchRoll < kTouchOdds && attracted(self, holder, c.data)) {
+		self.condition |= kInfatuatedBy << target;
+	}
+	return {};
+}
+
+struct Touch {
+	Ability ability;
+	Result<void> (*touch)(Context &, std::uint8_t);
+};
+constexpr std::array<Touch, 2> kTouches{{{Ability::Static, paralysingTouch},
+                                         {Ability::CuteCharm, infatuatingTouch}}};
+
+const Touch *touchOf(const Battler &holder) {
+	const auto at =
+		std::ranges::find_if(kTouches, [&](const Touch &t) { return holder.ability == raw(t.ability); });
+	return at == kTouches.end() ? nullptr : &*at;
+}
+
+}  // namespace
+
+// After a hit that touched its target: the holder's ability by kTouches, one draw % kTouchRoll below
+// kTouchOdds (battle.md, Abilities). Only a toucher still standing after a hit that dealt damage.
+Result<void> touched(Context &c, std::uint8_t target, const Action &a) {
+	const Touch *t = touchOf(c.state.battlers[target]);
+	const bool landed = (c.move.flags & kContact) != 0 && a.hit && a.damage > 0;
+	if (t == nullptr || !landed || c.state.battlers[c.who].hp == 0) {
+		return {};
+	}
+	if (c.state.count == kDoubleCount) {
+		return fail("battle: Static or Cute Charm in a double battle is not measured");
+	}
+	return t->touch(c, target);
+}
+
+// A touch of a Static or Cute Charm holder on a path whose order is not measured: a strike of a multi-hit
+// move, fixed damage, Bide, Beat Up or U-turn (battle.md, Abilities).
+Result<void> touchUnmeasured(const Context &c, std::uint8_t target) {
+	if (touchOf(c.state.battlers[target]) != nullptr && (c.move.flags & kContact) != 0) {
+		return fail("battle: Static or Cute Charm after this kind of hit is not measured");
 	}
 	return {};
 }
@@ -537,7 +583,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		if (auto r = secondary(c, target, a); !r) {
 			return r;
 		}
-		if (auto r = staticTouch(c, target, a); !r) {
+		if (auto r = touched(c, target, a); !r) {
 			return r;
 		}
 		if (auto r = fainted(c, target); !r) {

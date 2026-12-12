@@ -91,7 +91,8 @@ void hold(Lcg &rng, Battler &target);
 [[nodiscard]] Screens screensAt(const BattleState &state, std::uint8_t target);
 void pass(BattleState &state);
 
-// The holds `battler` has on others end, as it faints or leaves (battle-moves.md, Wrap and Bind).
+// The holds `battler` has on others end, as it faints or leaves (battle-moves.md, Wrap and Bind), and so does
+// every infatuation with it (battle.md, Infatuation).
 void let(BattleState &state, std::uint8_t battler);
 // Battler `battler`'s Intimidate as it comes in (battle.md, Abilities): each foe standing loses an Attack
 // stage, unless Clear Body, White Smoke or Hyper Cutter keeps it or it is at the floor. No draw.

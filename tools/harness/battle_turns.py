@@ -530,6 +530,26 @@ CASES.update({
 	                                      ("gust", player_move(GUST, 35))))
 	   for k in range(8)},
 })
+# Cute Charm (56) and infatuation: the player's Turtwig made male and the wild Starly female, each by its
+# gender nibble (battler +0x7E) and its personality's low byte together (battle-moves.md, Captivate). The
+# Starly holds it and the player's Tackle touches it; it holds it as a male (no infatuation); at 5 HP (it
+# faints at the touch); and the player holds it and the Starly's Tackle touches it.
+CUTE_CHARM, GENDER = 56, 0x7E
+MALE = {(0, GENDER): bytes([0]), (0, PERSONALITY): bytes([0xF0])}
+FEMALE_FOE = {(1, GENDER): bytes([1]), (1, PERSONALITY): bytes([0x10])}
+MALE_FOE = {(1, GENDER): bytes([0]), (1, PERSONALITY): bytes([0xF0])}
+CASES.update({
+	**{f"charm-{name}{k}": Case(WILD, (0x86000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 8,
+	                            {**LONG, **player_move(33, 35), **MALE, **extra})
+	   for i, (name, extra) in enumerate((("female", {**FEMALE_FOE, (1, ABILITY): bytes([CUTE_CHARM])}),
+	                                      ("male", {**MALE_FOE, (1, ABILITY): bytes([CUTE_CHARM])}),
+	                                      ("faint", {**FEMALE_FOE, (1, ABILITY): bytes([CUTE_CHARM]),
+	                                                 (1, HP): u16(5)}),
+	                                      ("player", {**FEMALE_FOE, (0, ABILITY): bytes([CUTE_CHARM]),
+	                                                  (1, 0x0C): u16(33) + u16(33),
+	                                                  (1, 0x2C): bytes([35, 35])})))
+	   for k in range(8)},
+})
 # Thick Fat (47): the wild Starly holds it and the player uses Ember (52) or Powder Snow (181) every turn; and
 # a trainer's Pokémon with Tackle and Ember chooses under flags 0x01 and 0x07 at a player that holds it.
 THICK_FAT, EMBER, POWDER_SNOW = 47, 52, 181

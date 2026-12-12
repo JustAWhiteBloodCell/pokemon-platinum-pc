@@ -157,7 +157,7 @@ Result<void> playBide(Context &c) {
 				return fail("battle: Bide's release at a Ghost type or with both foes down is not measured");
 			}
 			a.target = target;
-			if (auto r = staticUnmeasured(c, target); !r) {
+			if (auto r = touchUnmeasured(c, target); !r) {
 				return r;
 			}
 			a.damage = taken(c, target, 2u * s.stored[c.who]);
