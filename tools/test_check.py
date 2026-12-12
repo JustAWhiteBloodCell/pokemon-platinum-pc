@@ -35,6 +35,28 @@ class IncludeRulesTest(unittest.TestCase):
 		self.assertFalse(check.NONDETERMINISM.search("std::map<int, int> m;"))
 
 
+class SizeLimitTest(unittest.TestCase):
+	def problems(self, lengths, limits=""):
+		return check.size_problems(lengths, limits)
+
+	def test_new_file_past_the_limit(self):
+		self.assertEqual(self.problems({"src/a.cpp": 800}), [])
+		self.assertTrue(self.problems({"src/a.cpp": 801}))
+
+	def test_listed_file_within_its_ceiling(self):
+		self.assertEqual(self.problems({"src/a.cpp": 1000}, "src/a.cpp 1100\n"), [])
+		self.assertTrue(self.problems({"src/a.cpp": 1101}, "src/a.cpp 1100\n"))
+
+	def test_ceiling_only_goes_down(self):
+		self.assertTrue(self.problems({"src/a.cpp": 900}, "src/a.cpp 1100\n"))
+		self.assertTrue(self.problems({"src/a.cpp": 700}, "src/a.cpp 1100\n"))
+
+	def test_list_is_kept_clean(self):
+		self.assertTrue(self.problems({}, "src/gone.cpp 900\n"))
+		self.assertTrue(self.problems({}, "src/a.cpp lots\n"))
+		self.assertEqual(self.problems({}, "# a comment\n\n"), [])
+
+
 class SpeedGateTest(unittest.TestCase):
 	def test_software_drawing_names(self):
 		for device in ("llvmpipe (LLVM 19.1.7, 256 bits)", "lavapipe", "SwiftShader Device"):

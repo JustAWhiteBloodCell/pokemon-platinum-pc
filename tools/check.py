@@ -78,6 +78,53 @@ def manual_memory(text):
 	return found
 
 
+# A source file past MAX_LINES is split by job (docs/steering/code.md, Short functions). The files already past it are
+# listed in SIZE_LIMITS with a ceiling each, and a ceiling only goes down: at most HEADROOM above the file's length.
+MAX_LINES, HEADROOM = 800, 100
+SIZE_LIMITS = "tools/size_limits.txt"
+SIZED = ("src/", "tests/")
+
+
+def parse_limits(text):
+	"""SIZE_LIMITS's ceilings by path, and the lines that do not parse."""
+	limits, bad = {}, []
+	for n, line in enumerate(text.splitlines(), 1):
+		line = line.split("#")[0].strip()
+		if not line:
+			continue
+		parts = line.split()
+		if len(parts) != 2 or not parts[1].isdigit():
+			bad.append(f"{SIZE_LIMITS}:{n}: write a path and a number of lines")
+			continue
+		limits[parts[0]] = int(parts[1])
+	return limits, bad
+
+
+def size_problems(lengths, limits_text):
+	"""`lengths`: lines by path, for the sized C++ files. What breaks the limit or its list."""
+	limits, problems = parse_limits(limits_text)
+	for path, lines in sorted(lengths.items()):
+		ceiling = limits.get(path)
+		if ceiling is None:
+			if lines > MAX_LINES:
+				problems.append(f"{path}: {lines} lines, at most {MAX_LINES}; split it by job "
+				                "(docs/steering/code.md, Short functions)")
+		elif lines <= MAX_LINES:
+			problems.append(f"{path}: {lines} lines, within {MAX_LINES}; take it out of {SIZE_LIMITS}")
+		elif lines > ceiling:
+			problems.append(f"{path}: {lines} lines, past its ceiling of {ceiling} in {SIZE_LIMITS}; split it, "
+			                "do not raise the ceiling")
+		elif ceiling - lines > HEADROOM:
+			problems.append(f"{path}: {lines} lines; lower its ceiling in {SIZE_LIMITS} to {lines + HEADROOM} or less")
+	problems += [f"{SIZE_LIMITS}: {path} is not a sized source file; take it out" for path in sorted(limits)
+	             if path not in lengths]
+	return problems
+
+
+def sizes(paths):
+	return {p: (ROOT / p).read_bytes().count(b"\n") for p in paths if p.startswith(SIZED) and p.endswith(CPP)}
+
+
 def lint(paths):
 	problems = []
 	pictures = [p for p in paths if p.startswith(SCREENSHOTS)]
@@ -159,7 +206,9 @@ def main():
 	find_rom()
 	repo = claim.Repo(ROOT)
 	paths = tracked()
-	problems = lint(paths) + claim.unlisted(repo, paths) + claim.guard(repo) + command_refs.check(ROOT, paths)
+	limits = (ROOT / SIZE_LIMITS).read_text() if (ROOT / SIZE_LIMITS).is_file() else ""
+	problems = (lint(paths) + size_problems(sizes(paths), limits) + claim.unlisted(repo, paths) + claim.guard(repo)
+	            + command_refs.check(ROOT, paths))
 	for p in problems:
 		print(p, file=sys.stderr)
 	if problems:

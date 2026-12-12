@@ -1,0 +1,32 @@
+# Source files past check.py's MAX_LINES, each with the most lines it may have. A ceiling only goes down:
+# it may be at most HEADROOM above the file's length, and a file at or under the limit leaves the list.
+# docs/steering/code.md, Short functions.
+src/apps/battle_screen.cpp 1794
+src/apps/dex_screen.cpp 912
+src/apps/field_menu.cpp 2109
+src/apps/intro_screen.cpp 934
+src/apps/phrase_view.cpp 923
+src/apps/play.cpp 3876
+src/apps/play.h 1046
+src/apps/pt_play.cpp 1503
+src/render/vulkan_renderer.cpp 1038
+src/script/commands_field.cpp 993
+src/script/commands_party.cpp 1200
+src/script/commands_save.cpp 1201
+src/script/commands_text.cpp 1227
+src/script/state.cpp 1936
+src/script/state.h 1443
+src/sim/battle/ai.cpp 2356
+src/sim/battle/effects.cpp 4100
+src/sim/battle/turn.cpp 1412
+src/sim/field.cpp 2907
+src/sim/wild.cpp 1490
+tests/battle_doubles_test.cpp 2377
+tests/battle_effects_test.cpp 1221
+tests/battle_screen_test.cpp 1318
+tests/battle_turn_test.cpp 1323
+tests/field_menu_test.cpp 1522
+tests/field_test.cpp 2176
+tests/play_test.cpp 3554
+tests/script_test.cpp 5522
+tests/wild_test.cpp 1256

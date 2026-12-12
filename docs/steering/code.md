@@ -35,8 +35,9 @@ now. A count may fall, never rise. When yours falls, run `tools/style.py --updat
   called at a fixed point, in the game's order. Do not chain handlers.
 - **Structs, not tuples.** More than two values travel in a struct with named fields. No `std::tuple` or `std::pair`
   in a header except for a true pair.
-- **Short functions.** A function does one step. Past about 60 lines, split it. Past about 800 lines, split the file
-  by job.
+- **Short functions.** A function does one step. Past about 60 lines, split it. Past 800 lines, split the file by
+  job: `check.py` refuses a C++ file in `src/` or `tests/` past 800 lines. The files already past it are listed in
+  `tools/size_limits.txt` with a ceiling that only goes down; a change that would pass one splits the file first.
 - **One copy.** Two places with the same logic become one function or one module. A second variant of an engine
   (singles beside doubles) is a parameter of the one engine, not a copy.
 - **Modules** under `src/<module>/`, one job each, depending only on modules listed before them in
