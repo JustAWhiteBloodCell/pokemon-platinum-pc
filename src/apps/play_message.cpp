@@ -484,6 +484,10 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 			return std::unexpected(Error{std::format("message buffer {}: no party member {}", n, slot)});
 		}
 		std::array<std::uint16_t, 11> boxName{};
+		const bool groupText = kind == script::Text::GroupName || kind == script::Text::GroupLeader;
+		if (groupText && (!scripts.groups || slot >= scripts.groups->size())) {
+			return std::unexpected(Error{std::format("message buffer {}: no group record {}", n, slot)});
+		}
 		if (kind == script::Text::BoxMemberName) {
 			script::Input boxes;
 			giveBoxMembers(boxes, startSave_ ? &*startSave_ : nullptr, wild_.boxed);
@@ -497,6 +501,8 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 			: kind == script::Text::RivalName     ? std::span<const std::uint16_t>(rivalName_)
 			: kind == script::Text::MemberName    ? std::span<const std::uint16_t>(wild_.party[slot].nickname)
 			: kind == script::Text::BoxMemberName ? std::span<const std::uint16_t>(boxName)
+			: kind == script::Text::GroupName     ? std::span<const std::uint16_t>((*scripts.groups)[slot].group)
+			: kind == script::Text::GroupLeader   ? std::span<const std::uint16_t>((*scripts.groups)[slot].leader)
 												  : std::span<const std::uint16_t>();
 		for (const std::uint16_t code : name) {
 			if (code == 0xFFFF) {

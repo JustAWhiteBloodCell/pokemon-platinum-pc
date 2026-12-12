@@ -672,6 +672,7 @@ Commands Commands::engine() {
 	addFieldCommands(c);
 	addMapCommands(c);
 	addTvCommands(c);
+	addGroupCommands(c);
 	addPartyCommands(c);
 	addRibbonCommands(c);
 	addGiftCommands(c);

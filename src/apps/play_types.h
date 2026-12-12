@@ -262,6 +262,9 @@ void giveUsedRecords(script::Input &input, const formats::Save *save);
 void giveFameEntries(script::Input &input, const formats::Save *save);
 // What 591 and 593 read of the PC's slots (script::Input::boxMembers, script-commands/500-599.md, Commands 590, 591
 // and 593): `save`'s, or a new game's empty boxes where there is none, with each of `boxed` laid over its slot.
+// Save section 17's group records (script-commands/500-599.md, Command 541), from and to the save.
+script::GroupRecords groupsFrom(const formats::Save &save);
+void putGroups(formats::Save &save, const script::GroupRecords &groups);
 void giveBoxMembers(script::Input &input, const formats::Save *save, std::span<const sim::wild::Boxed> boxed);
 // 682's phrase (script-commands/600-699.md, Command 682): `slots` (message bank 372's entry 1) is four slot commands,
 // in order, with characters after each; for each slot, the word ids whose text fills it so that the whole reads as

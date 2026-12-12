@@ -18,6 +18,10 @@ constexpr std::size_t coinsAt = 0x24;
 constexpr std::size_t giftPhraseAt = 0x48;
 // Block 1's byte of the wallpapers 585's phrases unlocked, a bit each (script-commands/500-599.md, Command 585).
 constexpr std::size_t phraseWallpapersAt = 0x121C6;
+// Section 17's records: the names at + 0 and + 0x10, the gender at + 0x20, the byte at + 0x21, the id at + 0x24 and
+// the word at + 0x28.
+constexpr std::size_t groupsAt = 0x5610, groupRecordBytes = 0x2C, groupLeaderAt = 0x10, groupGenderAt = 0x20,
+					  groupVersionAt = 0x21, groupIdAt = 0x24, groupWordAt = 0x28;
 constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderAt = 0x80, badgesAt = 0x82, lookAt = 0x83;
 constexpr std::size_t playTimeAt = 0x8A;  // hours u16, minutes, seconds (docs/re/saves.md)
 constexpr std::size_t unownSeenAt = 0x1434;  // section 7 (block 0 + 0x1328) + 0x10C
@@ -118,6 +122,18 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.dexGiven = b[dexGivenAt];
 	s.dexGenders = b[dexGendersAt];
 	s.giftPhrase = b[giftPhraseAt];
+	for (std::size_t r = 0; r < groupRecords; ++r) {
+		const std::size_t at = groupsAt + groupRecordBytes * r;
+		GroupRecord &g = s.groups[r];
+		for (std::size_t i = 0; i < groupNameLength; ++i) {
+			g.group[i] = le16(b, at + 2 * i);
+			g.leader[i] = le16(b, at + groupLeaderAt + 2 * i);
+		}
+		g.gender = b[at + groupGenderAt];
+		g.version = b[at + groupVersionAt];
+		g.id = le32(b, at + groupIdAt);
+		g.word = le32(b, at + groupWordAt);
+	}
 	s.dexLanguages = b[dexLanguagesAt];
 	for (std::size_t i = 0; i < s.phrase.size(); ++i) {
 		s.phrase[i] = le16(b, phraseAt + 2 * i);
@@ -576,6 +592,18 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[dexGivenAt] = s.dexGiven;
 	b[dexGendersAt] = s.dexGenders;
 	b[giftPhraseAt] = s.giftPhrase;
+	for (std::size_t r = 0; r < groupRecords; ++r) {
+		const std::size_t at = groupsAt + groupRecordBytes * r;
+		const GroupRecord &g = s.groups[r];
+		for (std::size_t i = 0; i < groupNameLength; ++i) {
+			put16(b + at + 2 * i, g.group[i]);
+			put16(b + at + groupLeaderAt + 2 * i, g.leader[i]);
+		}
+		b[at + groupGenderAt] = g.gender;
+		b[at + groupVersionAt] = g.version;
+		put32(b + at + groupIdAt, g.id);
+		put32(b + at + groupWordAt, g.word);
+	}
 	b[dexLanguagesAt] = s.dexLanguages;
 	for (std::size_t i = 0; i < s.phrase.size(); ++i) {
 		put16(b + phraseAt + 2 * i, s.phrase[i]);

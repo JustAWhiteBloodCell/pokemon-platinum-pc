@@ -236,6 +236,7 @@ void writes() {
 	s->dexLanguages = 1;
 	s->giftPhrase = 1;
 	s->phraseWallpapers = 0x81;
+	s->groups[5] = formats::GroupRecord{{0x12C, 0xFFFF}, {0x130, 0xFFFF}, 1, 2, 0x12345678, 0x9ABCDEF0};
 	s->specialSlot.fill(0x5A);
 	s->phrase = {4, 0, 1105, 0xFFFF};
 	s->greetingsUnlocked = 0x3F;
@@ -276,6 +277,12 @@ void writes() {
 	PT_CHECK(r->dexGenders == 1 && rom::Bytes(*out)[0x1640] == 1);
 	PT_CHECK(r->dexLanguages == 1 && rom::Bytes(*out)[0x1641] == 1);
 	PT_CHECK(r->giftPhrase == 1 && rom::Bytes(*out)[0x48] == 1);
+	// Section 17's last group record at block 0 + 0x5610 + 5 x 0x2C: the names, gender, byte, id and word.
+	constexpr std::size_t kLastGroup = 0x5610 + 5 * 0x2C;
+	PT_CHECK(r->groups[5] == s->groups[5] && rom::le16(rom::Bytes(*out), kLastGroup) == 0x12C &&
+			 rom::le16(rom::Bytes(*out), kLastGroup + 0x10) == 0x130 && rom::Bytes(*out)[kLastGroup + 0x20] == 1 &&
+			 rom::Bytes(*out)[kLastGroup + 0x21] == 2 && rom::le32(rom::Bytes(*out), kLastGroup + 0x24) == 0x12345678 &&
+			 rom::le32(rom::Bytes(*out), kLastGroup + 0x28) == 0x9ABCDEF0);
 	PT_CHECK(r->phraseWallpapers == 0x81 && rom::Bytes(*out)[saveBlockOffset[1] + 0x121C6] == 0x81);
 	PT_CHECK(r->specialSlot.back() == 0x5A && rom::Bytes(*out)[0x27C4] == 0x5A && rom::Bytes(*out)[0x27C4 + 0x24] != 0x5A);
 	PT_CHECK(r->phrase == s->phrase && rom::le16(rom::Bytes(*out), 0x281C) == 1105);

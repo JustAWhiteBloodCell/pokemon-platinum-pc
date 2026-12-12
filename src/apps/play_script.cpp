@@ -209,6 +209,23 @@ std::optional<std::array<std::vector<std::uint16_t>, 4>> fixedPhraseWords(
 	return out;
 }
 
+script::GroupRecords groupsFrom(const formats::Save &save) {
+	static_assert(formats::groupRecords == script::kGroupRecords && formats::groupNameLength == script::kGroupNameLength);
+	script::GroupRecords out{};
+	for (std::size_t r = 0; r < out.size(); ++r) {
+		const formats::GroupRecord &g = save.groups[r];
+		out[r] = script::GroupRecord{g.group, g.leader, g.gender, g.version, g.id, g.word};
+	}
+	return out;
+}
+
+void putGroups(formats::Save &save, const script::GroupRecords &groups) {
+	for (std::size_t r = 0; r < groups.size(); ++r) {
+		const script::GroupRecord &g = groups[r];
+		save.groups[r] = formats::GroupRecord{g.group, g.leader, g.gender, g.version, g.id, g.word};
+	}
+}
+
 script::Input Game::scriptInput(const sim::FieldState &state, const script::ScriptState &scripts, bool out, bool press,
 							   std::uint16_t pad) const {
 	const auto fighters = static_cast<std::uint8_t>(std::count_if(
@@ -233,6 +250,8 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.trainerId = static_cast<std::uint16_t>(wild_.trainerId);  // 585's (save section 1 + 0x14)
 	told.phraseWordList = phraseWordList_;
 	told.fixedPhrase = fixedPhrase_;
+	told.playerName = playerName_;
+	told.groupId = groupId_;
 	std::uint16_t seen = 0;
 	for (std::size_t s = 1; s < regionalDex_.size(); ++s) {
 		seen = static_cast<std::uint16_t>(seen + (regionalDex_[s] != 0 && (wild_.dexSeen[(s - 1) / 8] >> (s - 1) % 8 & 1)));

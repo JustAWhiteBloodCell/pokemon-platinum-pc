@@ -311,6 +311,8 @@ struct ScriptState {
 	std::optional<std::uint8_t> phraseWallpapers;
 	// Set by 684 (script-commands/600-699.md, Command 684): whoever keeps the save writes 1 to section 0 + 0x48.
 	bool giftPhrase = false;
+	// Save section 17's group records (541), play's from the save; none where play gives none, and 541 then fails.
+	std::optional<GroupRecords> groups;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (script-commands/200-299.md, Command 235).
 	bool whiteOut = false;
@@ -436,6 +438,10 @@ Result<void> phraseWordsChosen(ScriptState &s, std::optional<std::array<std::uin
 
 // Closes 187's naming screen: `written` when a new nickname went into the member, else it was kept.
 Result<void> nameChosen(ScriptState &s, bool written);
+
+// Closes 541's name entry (script-commands/500-599.md, Command 541): a name that a record's group name already is gives
+// 2; another becomes record 0's group name and gives 0; none, or an empty one, leaves `screenVariable`'s 1.
+Result<void> groupNamed(ScriptState &s, std::optional<GroupText> name);
 
 // Answers 553: the trade is made, the party member given was `given` and `received` took its place; the names are the
 // received Pokémon's nickname and its trainer's, character codes without their end.

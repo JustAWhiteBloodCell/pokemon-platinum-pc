@@ -212,6 +212,7 @@ void playersRom() {
 			script::ScriptState s;
 			s.coins = 0;
 			s.trendyWords = 0;
+			s.groups = script::newGroupRecords();  // a new game's: none in use
 			const auto common = numbers.find({static_cast<std::uint16_t>(i), static_cast<std::uint16_t>(e)});
 			s.number = common != numbers.end() ? common->second : static_cast<std::uint16_t>(e + 1);
 			PT_CHECK(script::start(s, files, {static_cast<std::uint16_t>(i), 0, static_cast<std::uint16_t>(e)}));
@@ -251,6 +252,8 @@ void playersRom() {
 			every.partyRibbons = std::vector<std::array<std::uint32_t, 3>>{};
 			every.partyEffort = std::vector<std::uint16_t>{};
 			every.partyForms = std::vector<std::uint8_t>{};
+			every.playerName = script::GroupText{0xFFFF};  // no name
+			every.groupId = 0;
 			every.partyTrainerIds = std::vector<std::uint16_t>{};
 			every.boxMembers = std::vector<std::optional<script::BoxMember>>(script::kBoxSlots);
 			every.seen = 0;

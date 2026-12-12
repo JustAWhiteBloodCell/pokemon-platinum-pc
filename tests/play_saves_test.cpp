@@ -140,6 +140,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	s.dexLanguages = 1;  // and the other languages' entries (555)
 	s.phraseWallpapers = 0x05;  // 585's wallpapers, kept for the scripts and written back
 	s.giftPhrase = 1;  // 684's mark
+	s.groups[3].group = {0x12C, 0xFFFF};  // 541's records, kept for the scripts and written back
 	s.dexNational = 1;
 	s.profileMark = true;
 	s.options = 0x0402;  // fast text, frame 1
@@ -217,6 +218,8 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(back && back->dexGenders == 1 && back->dexLanguages == 1);
 	PT_CHECK((*game)->scripts().phraseWallpapers == std::optional<std::uint8_t>(0x05) && (*game)->scripts().giftPhrase);
 	PT_CHECK(back && back->phraseWallpapers == 0x05 && back->giftPhrase == 1);
+	PT_CHECK((*game)->scripts().groups && (*(*game)->scripts().groups)[3].group[0] == 0x12C);
+	PT_CHECK(back && back->groups[3].group[0] == 0x12C && back->groups == s.groups);
 	PT_CHECK(back && (*game)->scripts().coins == back->coins);
 	if (back) {
 		auto kept = formats::readRecords(back->records);

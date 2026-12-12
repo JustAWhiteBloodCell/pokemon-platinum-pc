@@ -437,8 +437,10 @@ enum class Text : std::uint8_t {
 	BackdropName = 17,  // 627: a dress-up backdrop's name, message bank 388, entry the buffer's value
 	TrendyWord = 18,  // 637: a trendy word, message bank 444, entry the buffer's value
 	BoxMemberName = 19,  // 593: a PC box slot's nickname, the buffer's value its index (box × 30 + slot)
+	GroupName = 20,  // 541's mode 2: a group record's group name, the buffer's value the record
+	GroupLeader = 21,  // 541's mode 3: a group record's leader's name, the buffer's value the record
 };
-inline constexpr Text kLastText = Text::TrendyWord;
+inline constexpr Text kLastText = Text::GroupLeader;
 // How 757 fills a number's place to its count of digits (script-commands/700-799.md, Command 757): with nothing, with
 // the font's space or with its '0'.
 enum class NumberPad : std::uint8_t { None, Spaces, Zeros };

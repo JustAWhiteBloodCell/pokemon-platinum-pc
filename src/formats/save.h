@@ -134,6 +134,15 @@ inline constexpr std::size_t pocketCount = 8;
 // zone, an x and a z tile and a facing. With a warp other than kNoWarp the player lands on that warp's tile, and the x
 // and z are not read (field-movement.md, Warps that lead back).
 inline constexpr std::uint32_t kNoWarp = 0xFFFFFFFF;
+// A group record of section 17 (saves.md, Group records): the group's name and its leader's, 8 characters each, the
+// leader's gender, a byte 541 sets to 2, an id and a word drawn from it.
+inline constexpr std::size_t groupRecords = 6, groupNameLength = 8;
+struct GroupRecord {
+	std::array<std::uint16_t, groupNameLength> group{}, leader{};
+	std::uint8_t gender = 0, version = 0;
+	std::uint32_t id = 0, word = 0;
+	bool operator==(const GroupRecord &) const = default;
+};
 struct LocationRecord {
 	std::uint32_t zone = 0, warp = kNoWarp, x = 0, z = 0, facing = 0;
 	bool operator==(const LocationRecord &) const = default;
@@ -220,6 +229,8 @@ struct Save {
 	std::uint8_t dexLanguages = 0;  // section 7 + 0x319 (block 0 + 0x1641): other languages' entries, which 555 gives
 	std::uint8_t giftPhrase = 0;  // section 0 + 0x48 (block 0 + 0x48): 1 once 684 has run, read by the title's app
 	std::uint8_t phraseWallpapers = 0;  // block 1 + 0x121C6: the wallpapers 585's phrases unlocked, a bit each
+	// Section 17 (block 0 + 0x5610): the groups 541 keeps (saves.md, Group records). Written back.
+	std::array<GroupRecord, groupRecords> groups{};
 	// The phrase 782 edits, section 10 + 0x754 (block 0 + 0x2818): its kind, its sentence and its two words (0xFFFF
 	// for none); and section 34 (block 0 + 0xCEB0): the greetings' and the trendy words' unlocked bits
 	// (field-menus.md, The phrase screen). Written back.

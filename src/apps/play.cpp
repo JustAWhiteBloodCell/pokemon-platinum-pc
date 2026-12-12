@@ -22,6 +22,7 @@
 #include "script/phrase_words.h"
 #include "script/score.h"
 #include "script/shop.h"
+#include "sim/rng.h"
 #include "sim/eggs.h"
 #include "sim/mart.h"
 #include "sim/medicine.h"
@@ -294,6 +295,9 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	// or a new game's none.
 	game->scripts_.phraseWallpapers = options.startSave ? options.startSave->phraseWallpapers : 0;
 	game->scripts_.giftPhrase = options.startSave && options.startSave->giftPhrase != 0;
+	// 541's group records (script-commands/500-599.md, Command 541): the save's, or a new game's none in use.
+	game->scripts_.groups = options.startSave ? groupsFrom(*options.startSave) : script::newGroupRecords();
+	game->groupId_ = sim::Twister(options.trainerId).next();
 	game->box_.frame = frameOf(options.scripts.options);
 	if (auto loaded = game->reload(); !loaded) {
 		return std::unexpected(loaded.error());

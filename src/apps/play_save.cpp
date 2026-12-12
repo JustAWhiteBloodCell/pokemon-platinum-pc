@@ -300,6 +300,9 @@ formats::Save Game::liveSave() const {
 	s.trendyUnlocked = phrase_.trendy;
 	s.phraseWallpapers = scripts_.phraseWallpapers.value_or(s.phraseWallpapers);
 	s.giftPhrase = scripts_.giftPhrase ? 1 : s.giftPhrase;
+	if (scripts_.groups) {
+		putGroups(s, *scripts_.groups);
+	}
 	if (signature_) {
 		std::ranges::copy(*signature_, s.cardCase.begin() + formats::signatureAt);
 	}
@@ -352,6 +355,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.trendyUnlocked = phrase_.trendy;
 	s.phraseWallpapers = scripts_.phraseWallpapers.value_or(s.phraseWallpapers);
 	s.giftPhrase = scripts_.giftPhrase ? 1 : s.giftPhrase;
+	if (scripts_.groups) {
+		putGroups(s, *scripts_.groups);
+	}
 	if (signature_) {
 		std::ranges::copy(*signature_, s.cardCase.begin() + formats::signatureAt);
 	}

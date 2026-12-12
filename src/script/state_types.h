@@ -94,8 +94,9 @@ enum class Screen : std::uint8_t {
 	Legend = 12,  // 763: pages of text over a scene, an app of its own (overlay 100), left at its last page with A
 	GameClear = 13,  // 176: the Hall of Fame entry, the save, the credits, then the title; never left to the script
 	PhraseWords = 14,  // 580: two words to choose, written to `screenWords` with 1 in `screenVariable` (phraseWordsChosen)
+	GroupName = 15,  // 541's mode 4: record 0's group name to enter; `screenVariable` gets 0, 2, or keeps 1 (groupNamed)
 };
-inline constexpr Screen kLastScreen = Screen::PhraseWords;
+inline constexpr Screen kLastScreen = Screen::GroupName;
 inline constexpr std::uint16_t kTimedScreenFrames = 266;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (script-commands/700-799.md, Commands 713 and 714).
@@ -418,6 +419,30 @@ struct Naming {
 };
 inline constexpr std::uint16_t kTradeFrames = 30 + 2825 + 74;
 inline constexpr std::size_t kTradeNameLength = 11;  // the longest name the demo is given, nickname or trainer's
+
+// Save section 17's group records (script-commands/500-599.md, Command 541): the group's name and its leader's, the
+// leader's gender, a byte 541 sets to kGroupVersion, an id and a word drawn from it. A record is in use when neither
+// name starts with kGroupNameEnd.
+inline constexpr std::size_t kGroupRecords = 6, kGroupNameLength = 8;
+inline constexpr std::uint16_t kGroupNameEnd = 0xFFFF;
+inline constexpr std::uint8_t kGroupVersion = 2;
+using GroupText = std::array<std::uint16_t, kGroupNameLength>;
+struct GroupRecord {
+	GroupText group{}, leader{};
+	std::uint8_t gender = 0, version = 0;
+	std::uint32_t id = 0, word = 0;
+	bool operator==(const GroupRecord &) const = default;
+};
+using GroupRecords = std::array<GroupRecord, kGroupRecords>;
+constexpr bool groupInUse(const GroupRecord &g) { return g.group[0] != kGroupNameEnd && g.leader[0] != kGroupNameEnd; }
+// A new game's records: none in use.
+constexpr GroupRecords newGroupRecords() {
+	GroupRecords out{};
+	for (GroupRecord &g : out) {
+		g.group[0] = g.leader[0] = kGroupNameEnd;
+	}
+	return out;
+}
 
 // 404's pick (script-commands/400-499.md, Commands 404 and 405): the slot the cursor starts on, the contest category
 // (0-4) and the rank (0-4) a member needs in it, each the byte the game keeps. Members that are eggs, have no HP,

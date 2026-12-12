@@ -482,6 +482,7 @@ void bagTests() {
 	bag2();
 	bag3();
 	bag4();
+	bag5();
 }
 
 int main() {

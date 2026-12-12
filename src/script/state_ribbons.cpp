@@ -39,6 +39,19 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.phraseWallpapers ? 1 : 0, 1);
 	put(out, s.phraseWallpapers.value_or(0), 1);
 	put(out, s.giftPhrase ? 1 : 0, 1);
+	put(out, s.groups ? 1 : 0, 1);
+	for (const GroupRecord &g : s.groups.value_or(GroupRecords{})) {
+		for (const std::uint16_t c : g.group) {
+			put(out, c, 2);
+		}
+		for (const std::uint16_t c : g.leader) {
+			put(out, c, 2);
+		}
+		put(out, g.gender, 1);
+		put(out, g.version, 1);
+		put(out, g.id, 4);
+		put(out, g.word, 4);
+	}
 	put(out, s.score, 4);
 	put(out, s.timedRun ? 1 : 0, 1);
 	put(out, s.timedRun.value_or(0), 4);
@@ -180,6 +193,26 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 			s.phraseWallpapers = static_cast<std::uint8_t>(wallpapers);
 		}
 		s.giftPhrase = gift == 1;
+	}
+	const auto hasGroups = r.get(1);
+	GroupRecords groups{};
+	for (GroupRecord &g : groups) {
+		for (std::uint16_t &c : g.group) {
+			c = static_cast<std::uint16_t>(r.get(2));
+		}
+		for (std::uint16_t &c : g.leader) {
+			c = static_cast<std::uint16_t>(r.get(2));
+		}
+		g.gender = static_cast<std::uint8_t>(r.get(1));
+		g.version = static_cast<std::uint8_t>(r.get(1));
+		g.id = static_cast<std::uint32_t>(r.get(4));
+		g.word = static_cast<std::uint32_t>(r.get(4));
+	}
+	if (hasGroups > 1) {
+		return fail("the script state has bad group records");
+	}
+	if (hasGroups == 1) {
+		s.groups = groups;
 	}
 	s.score = static_cast<std::uint32_t>(r.get(4));
 	const auto timing = r.get(1), timedFrames = r.get(4), bonus = r.get(2);

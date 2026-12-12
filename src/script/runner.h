@@ -201,6 +201,10 @@ struct Input {
 	// Each party member's original trainer's id's low half (A + 0x04), in party order, asked by 591; none where no
 	// party is given, and 591 then fails.
 	std::optional<std::vector<std::uint16_t>> partyTrainerIds = {};
+	// The player's name, asked by 541's mode 6; none where play gives none, and it then fails.
+	std::optional<GroupText> playerName = {};
+	// The game's main MT's next draw (docs/re/rng.md), the id 541's mode 6 gives record 0; none where play gives none.
+	std::optional<std::uint32_t> groupId = {};
 	// The PC's slots, box by box (kBoxSlots), none for an empty one, asked by 591 and 593; none where no boxes are
 	// given, and they then fail.
 	std::optional<std::vector<std::optional<BoxMember>>> boxMembers = {};

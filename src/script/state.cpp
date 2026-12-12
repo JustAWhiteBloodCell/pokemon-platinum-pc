@@ -13,7 +13,7 @@ using namespace state_parts;
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 148;
+constexpr std::uint32_t kVersion = 149;
 
 // FNV-1a: enough to catch damage, not meant against tampering.
 std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
@@ -103,6 +103,24 @@ Result<void> phraseWordsChosen(ScriptState &s, std::optional<std::array<std::uin
 			}
 		}
 		if (auto set = setVariable(s, s.screenVariable, 1); !set) {
+			return set;
+		}
+	}
+	s.screen.reset();
+	return {};
+}
+
+Result<void> groupNamed(ScriptState &s, std::optional<GroupText> name) {
+	if (s.screen != Screen::GroupName || !s.groups) {
+		return fail("541's name entry is not open");
+	}
+	if (name && (*name)[0] != kGroupNameEnd) {
+		const bool used = std::ranges::any_of(*s.groups, [&](const GroupRecord &g) { return g.group == *name; });
+		constexpr std::uint16_t kStored = 0, kUsed = 2;
+		if (!used) {
+			(*s.groups)[0].group = *name;
+		}
+		if (auto set = setVariable(s, s.screenVariable, used ? kUsed : kStored); !set) {
 			return set;
 		}
 	}

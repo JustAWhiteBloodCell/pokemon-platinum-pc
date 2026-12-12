@@ -47,6 +47,7 @@ enum class Command : std::uint16_t {
 	PercentRoll = 658,
 	PlayerPlace = 791,
 	StartRoamer = 540,
+	Groups = 541,
 	PlantBerry = 387,
 	TreePose = 388,
 	MysteryGift = 574,

@@ -13,4 +13,5 @@ void bag1();
 void bag2();
 void bag3();
 void bag4();
+void bag5();
 void playersRom();
