@@ -93,6 +93,8 @@ Result<void> lowerOwnDefences(Context &c, std::uint8_t, Action &);
 Result<void> wakeAfter(Context &c, std::uint8_t target, Action &);
 Result<void> afterHit(Context &c, std::uint8_t target, Action &a);
 Result<void> secondary(Context &c, std::uint8_t target, Action &a);
+Result<void> staticTouch(Context &c, std::uint8_t target, const Action &a);
+Result<void> staticUnmeasured(const Context &c, std::uint8_t target);
 bool unhurt(const Move &m, const Battler &target, const formats::move::TypeTable &types);
 bool aloft(const Context &c, std::uint8_t target, const Move &m);
 Screened screenedAt(const BattleState &s, std::uint8_t target, const Move &m);

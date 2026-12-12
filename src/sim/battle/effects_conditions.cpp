@@ -157,6 +157,9 @@ Result<void> playBide(Context &c) {
 				return fail("battle: Bide's release at a Ghost type or with both foes down is not measured");
 			}
 			a.target = target;
+			if (auto r = staticUnmeasured(c, target); !r) {
+				return r;
+			}
 			a.damage = taken(c, target, 2u * s.stored[c.who]);
 			if (a.damage == foe.hp && s.count == 4) {
 				return fail("battle: a faint from Bide in a double battle is not measured");

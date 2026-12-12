@@ -1,9 +1,7 @@
 // Wild encounters on the field up to the battle's end (src/sim/wild.h) on a synthetic world built here:
 // which tiles draw, the battle a passing step starts and the seed it starts from, the turns, the return of
-// HP and PP to the party, refusals, and the state's save and load. With PT_ROM and PT_WILD_WALK set
-// (tools/harness/battle_walk.py writes the file), each recorded walk in the game's grass is replayed from
-// the ROM's own world: the same step starts the battle, with the same wild Pokémon, and the first turn
-// ends the same. Roar, respawns, save and load, the Great Marsh, catching, healing and the bag are in
+// HP and PP to the party, and refusals. The recorded walks in the game's grass (PT_WILD_WALK) replay in
+// play_test. Roar, respawns, save and load, the Great Marsh, catching, healing and the bag are in
 // wild_items_test.cpp; play time, terrains, double, multi and scripted battles, gifts and eggs in
 // wild_kinds_test.cpp; one executable.
 

@@ -256,6 +256,47 @@ Result<void> afterHit(Context &c, std::uint8_t target, Action &a) {
 	return {};
 }
 
+// Static after a hit that touched its holder (battle.md, Abilities): with the toucher standing and free of a
+// status, one draw, and 3 in 10 paralyse it. The holder's HP is not read, so a holder knocked out by the hit
+// still takes the draw; the paralysis then is refused. Limber, and Leaf Guard in sun, stop the paralysis
+// after the draw.
+Result<void> staticTouch(Context &c, std::uint8_t target, const Action &a) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	const Battler &holder = s.battlers[target];
+	if (holder.ability != raw(Ability::Static) || (c.move.flags & kContact) == 0 || !a.hit || a.damage == 0 ||
+	    self.hp == 0 || self.status != 0) {
+		return {};
+	}
+	if (s.count == kDoubleCount) {
+		return fail("battle: Static in a double battle is not measured");
+	}
+	if (self.ability == raw(Ability::Synchronize)) {
+		return fail("battle: Static on a battler with Synchronize is not measured");
+	}
+	if (s.rng.next() % kStaticRoll >= kStaticOdds) {
+		return {};
+	}
+	const bool sunGuard = self.ability == raw(Ability::LeafGuard) && weatherAt(s) == Weather::Sun;
+	if (self.ability != raw(Ability::Limber) && !sunGuard) {
+		// the game draws fewer after (static-faint1): what it leaves out is not measured
+		if (holder.hp == 0) {
+			return fail("battle: Static's paralysis as its holder faints is not measured");
+		}
+		self.status |= kParalysed;
+	}
+	return {};
+}
+
+// A touch of a Static holder on a path whose order is not measured: a strike of a multi-hit move, fixed
+// damage, Bide, Beat Up or U-turn (battle.md, Abilities).
+Result<void> staticUnmeasured(const Context &c, std::uint8_t target) {
+	if (c.state.battlers[target].ability == raw(Ability::Static) && (c.move.flags & kContact) != 0) {
+		return fail("battle: Static after this kind of hit is not measured");
+	}
+	return {};
+}
+
 // The chance after a damaging hit, by the move's effect (battle.md: Paralysis, Confusion, Burn and poison, Stat drops
 // by chance, Wrap and Bind, Freeze, Flinching), then the after-hit hook of a Fire hit on a frozen target.
 Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
@@ -494,6 +535,9 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 			return r;
 		}
 		if (auto r = secondary(c, target, a); !r) {
+			return r;
+		}
+		if (auto r = staticTouch(c, target, a); !r) {
 			return r;
 		}
 		if (auto r = fainted(c, target); !r) {

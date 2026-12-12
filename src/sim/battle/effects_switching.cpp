@@ -186,6 +186,9 @@ Result<void> playUTurn(Context &c) {
 	            .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
 	            .previous = c.previous};
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	if (auto r = staticUnmeasured(c, target); !r) {
+		return r;
+	}
 	if (auto r = hitOne(hit, target); !r) {
 		return r;
 	}

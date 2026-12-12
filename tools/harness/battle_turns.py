@@ -517,6 +517,19 @@ CASES.update({
 	                                      ("floor", {(0, 0x19): bytes([0])})))
 	   for k in range(4)},
 })
+# Static (9): the wild Starly holds it and the player Tackles it (contact) every turn: as the player is, with
+# Limber (7), already burned, with the Starly at 5 HP so the Tackle knocks it out, and with Gust (16), which
+# does not touch.
+STATIC, LIMBER, BURNED, GUST = 9, 7, 0x10, 16
+CASES.update({
+	**{f"static-{name}{k}": Case(WILD, (0x84000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                             {**LONG, **player_move(33, 35), (1, ABILITY): bytes([STATIC]), **extra})
+	   for i, (name, extra) in enumerate((("plain", {}), ("limber", {(0, ABILITY): bytes([LIMBER])}),
+	                                      ("burned", {(0, 0x6C): bytes([BURNED])}),
+	                                      ("faint", {(1, HP): u16(5)}),
+	                                      ("gust", player_move(GUST, 35))))
+	   for k in range(8)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

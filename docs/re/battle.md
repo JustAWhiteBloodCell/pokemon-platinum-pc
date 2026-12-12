@@ -1389,7 +1389,7 @@ in the table refuses the battle as an unplayed move does: at each turn's start, 
 ability that acts with a status. The table is in data.cpp (`abilityPlayed`); what each ability does is public
 knowledge, a `guess` for each until a harness run plays it.
 
-Refused always: Drizzle, Speed Boost, Static, Water Absorb, Compound Eyes, Color Change, Rough Skin, Wonder
+Refused always: Drizzle, Speed Boost, Water Absorb, Compound Eyes, Color Change, Rough Skin, Wonder
 Guard, Effect Spore, Huge Power, Poison Point, Soundproof, Sand Stream, Pressure, Thick Fat, Flame Body,
 Truant, Hustle, Cute Charm, Forecast, Marvel Scale, Drought, Pure Power, Tangled Feet, Rivalry, Steadfast,
 Anger Point, Heatproof, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall,
@@ -1402,10 +1402,10 @@ abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do n
 (`guess`); Sturdy acts only on the one-hit moves, which are refused.
 
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
-Cure played, 570. The abilities left, ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the
-number alone after: Static 37 (28), Cute Charm 35 (16), Rivalry 33 (28), Thick Fat 28 (18), Soundproof 28
-(10), Pressure 20 (5), Hustle 17 (10), Pure Power 15 (7), Steadfast 13 (2), Snow Warning 11 (2). None of the
-recorded battles (build/*.txt) holds one, so no record lost a turn.
+Cure played, 570; with Static, 598. The abilities left, ranked by the single-battle trainers they hold up
+(`PT_RANK_MOVES`), the number alone after: Cute Charm 35 (16), Rivalry 33 (28), Thick Fat 28 (18),
+Soundproof 28 (10), Pressure 20 (5), Hustle 17 (10), Pure Power 15 (7), Steadfast 13 (2), Snow Warning 11
+(2), Flame Body 8 (4). None of the recorded battles (build/*.txt) but the static cases holds one.
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep
@@ -1420,6 +1420,19 @@ battle-start path is the same rule, from the explainer (`likely`): a case's reco
 ends in a win or an escape; not at a faint (`likely`, from the explainer: the switch's and the end's scripts
 write 0 to the status and the party's). The engine clears it in the trainer's reserve swap and in every
 write-back of the player's members to the party (`statusKept`). Not run in the harness.
+
+**Static** (9): after a hit with a move that touches (the move's flags byte has 0x01) lands on its holder
+and deals damage, with the toucher standing and free of a status, one draw: `draw % 10 < 3` paralyses the
+toucher. Limber, and Leaf Guard in sun, stop the paralysis after the draw; a toucher with a status takes no
+draw; the holder's HP is not read, so a holder the hit knocks out still takes the draw. The draw comes after
+the move's own chance and before the faint (`likely`, from the explainer; there is no Electric-type test in
+this game). `confirmed`: `battle_turns.py`'s static cases, a wild Starly with Static Tackled every turn by the
+player as it is, with Limber, already burned, at 5 HP and with Gust (16, no touch): 40 cases, 200 of 201
+turns the same, the one other refused. With odds of 4 in 10, 141 of 146; with the status test left out, 89
+of 103; with Limber not read, 121 of 128; with Gust touching, 0 of 8. Refused, as not measured: the paralysis
+as the holder faints (in static-faint1 the game paralysed the player and then made 3 draws fewer than the
+engine), Static after a strike of a multi-hit move, fixed damage, Bide, Beat Up or U-turn, a toucher with
+Synchronize, and Static in a double battle.
 
 ## The AI's ability guess
 

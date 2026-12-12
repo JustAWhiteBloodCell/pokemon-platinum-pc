@@ -604,6 +604,10 @@ inline constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 6> kFlailBand
 // and the 16-bit draw's top for each use in a row, the counter's 2 bits; the counter stops at the last.
 inline constexpr std::uint8_t kProtectable = 0x02;
 inline constexpr std::array<std::uint16_t, 4> kProtectOdds{0xFFFF, 0x7FFF, 0x3FFF, 0x1FFF};
+// Static (battle.md, Abilities): the move flag of a move that touches its target, and the draw % kStaticRoll
+// below kStaticOdds that paralyses the toucher.
+inline constexpr std::uint8_t kContact = 0x01;
+inline constexpr std::uint32_t kStaticRoll = 10, kStaticOdds = 3;
 // Curse (battle-moves.md, Curse): a Ghost user pays its maximum HP over this, a cursed battler loses its
 // maximum HP over that at each turn's end, each at least 1.
 inline constexpr std::uint16_t kCurseCostShare = 2, kCurseLossShare = 4;

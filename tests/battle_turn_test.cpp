@@ -251,8 +251,45 @@ void turns() {
 		cured.ability = raw(Ability::NaturalCure);
 		PT_CHECK(statusKept(cured) == 0);
 	}
-	// Abilities (battle.md, Abilities): Static refuses the battle; Shed Skin only with a status.
-	for (const auto &[ability, status, plays] : {std::tuple{Ability::Static, std::uint32_t{0}, false},
+	// Static (battle.md, Abilities): a contact hit on its holder paralyses the toucher 3 times in 10 with one
+	// draw; no draw for a toucher with a status; Limber takes the draw and stays free; no contact, no draw.
+	{
+		Data touch = d;
+		touch.moves[33].flags = kContact;
+		const auto touched = [&](std::uint32_t seed, Ability holder, Ability toucher, std::uint32_t status,
+		                         const Data &with) {
+			BattleState one = wild(seed);
+			one.battlers[1].ability = raw(holder);
+			one.battlers[0].ability = raw(toucher);
+			one.battlers[0].status = status;
+			one.battlers[0].moves = {33, 0, 0, 0};
+			one.battlers[0].pp = {35, 0, 0, 0};
+			one.battlers[1].moves = {45, 0, 0, 0};
+			one.battlers[1].pp = {40, 0, 0, 0};
+			one.battlers[1].hp = one.battlers[1].maxHp = 999;
+			PT_CHECK(step(one, {}, with).has_value());
+			return one;
+		};
+		int paralysed = 0, limberSame = 0;
+		constexpr int kSeeds = 60;
+		for (std::uint32_t seed = 0; seed < kSeeds; ++seed) {
+			const BattleState hit = touched(seed, Ability::Static, Ability::Overgrow, 0, touch);
+			paralysed += (hit.battlers[0].status & kParalysed) != 0 ? 1 : 0;
+			const BattleState limber = touched(seed, Ability::Static, Ability::Limber, 0, touch);
+			PT_CHECK(limber.battlers[0].status == 0);
+			limberSame += limber.rng.state == hit.rng.state ? 1 : 0;
+			const BattleState burned = touched(seed, Ability::Static, Ability::Overgrow, kBurned, touch);
+			const BattleState plain = touched(seed, Ability::Overgrow, Ability::Overgrow, kBurned, touch);
+			PT_CHECK(burned.rng.state == plain.rng.state);
+			const BattleState far = touched(seed, Ability::Static, Ability::Overgrow, 0, d);
+			const BattleState none = touched(seed, Ability::Overgrow, Ability::Overgrow, 0, d);
+			PT_CHECK(far.rng.state == none.rng.state && far.battlers[0].status == 0);
+		}
+		PT_CHECK(paralysed > kSeeds / 6 && paralysed < kSeeds / 2);
+		PT_CHECK(limberSame == kSeeds);  // the paralysis acts only from the next move
+	}
+	// Abilities (battle.md, Abilities): Drizzle refuses the battle; Shed Skin only with a status.
+	for (const auto &[ability, status, plays] : {std::tuple{Ability::Drizzle, std::uint32_t{0}, false},
 	                                             std::tuple{Ability::ShedSkin, std::uint32_t{0}, true},
 	                                             std::tuple{Ability::ShedSkin, kPoisoned, false}}) {
 		BattleState held = wild(29);

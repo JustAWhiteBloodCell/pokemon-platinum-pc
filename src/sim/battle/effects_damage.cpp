@@ -166,6 +166,9 @@ Result<void> playMultiHit(Context &c) {
 		if (!d) {
 			return std::unexpected(d.error());
 		}
+		if (auto r = staticUnmeasured(c, target); !r) {
+			return r;
+		}
 		const std::uint16_t dealt = taken(c, target, *d);
 		strike(c, target, dealt);
 		a.damage = static_cast<std::uint16_t>(a.damage + dealt);
@@ -243,6 +246,9 @@ Result<void> playBeatUp(Context &c) {
 		std::uint32_t amount = attack * kBeatUpPower * levelTerm / defence / kBeatUpShare + kBeatUpLeast;
 		amount *= *drawn ? static_cast<std::uint32_t>(kCriticalFactor) : 1u;
 		amount = std::max<std::uint32_t>(amount * random / kRandomTop, 1);
+		if (auto r = staticUnmeasured(c, target); !r) {
+			return r;
+		}
 		const std::uint16_t dealt = taken(c, target, amount);
 		strike(c, target, dealt);
 		a.damage = static_cast<std::uint16_t>(a.damage + dealt);
@@ -297,6 +303,9 @@ Result<void> playFixed(Context &c) {
 	const std::uint16_t fixed = amount->second(c, target);
 	a.hit = a.hit && fixed != 0;  // Endeavor fails at a target with no more HP than its user
 	if (a.hit) {
+		if (auto r = staticUnmeasured(c, target); !r) {
+			return r;
+		}
 		a.damage = taken(c, target, fixed);
 		if (a.damage == foe.hp && s.count == 4) {
 			return fail(std::format("battle: a faint from fixed damage in a double battle is not measured (battler {})",
