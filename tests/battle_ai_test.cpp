@@ -274,6 +274,32 @@ void switchOut() {
 		plain.reserves = 0;
 		PT_CHECK(chooseEnemy(t, h) && chooseEnemy(plain, h) && t.rng.state == plain.rng.state);
 	}
+	// A Ground last move has no effect on a reserve with Levitate, so test h draws for it; with another
+	// ability the chart's neutral row draws nothing (battle.md, The trainer's switch-out test).
+	h.moves[61] = mv(0, 0, 40, raw(Type::Ground), 100);
+	BattleState ground = base;
+	ground.lastMove = 61;
+	std::size_t lifted = 0;
+	for (std::uint32_t seed = 0; seed < 16; ++seed) {
+		BattleState t = ground;
+		t.rng = Lcg{seed * 0x9E3779B9u};
+		BattleState plain = t;
+		plain.reserves = 0;
+		PT_CHECK(chooseEnemy(t, h) && chooseEnemy(plain, h) && t.rng.state == plain.rng.state);
+		t = ground;
+		t.rng = Lcg{seed * 0x9E3779B9u};
+		t.reserve[0].ability = raw(Ability::Levitate);
+		Lcg r = t.rng;
+		const bool goes = r.next() % 2 == 0;
+		plain = t;
+		plain.reserves = 0;
+		plain.rng = r;
+		auto got = chooseEnemy(t, h);
+		auto want = chooseEnemy(plain, h);
+		PT_CHECK(goes ? !got : (got && want && *got == *want && t.rng.state == plain.rng.state));
+		lifted += goes;
+	}
+	PT_CHECK(lifted > 0);
 	// Refused: the last move unknown after a switch, two moves with no effect (test c), the player's Shadow Tag.
 	BattleState unknown = base;
 	unknown.lastMoveUnknown = true;

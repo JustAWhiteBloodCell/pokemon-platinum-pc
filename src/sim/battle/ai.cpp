@@ -152,10 +152,10 @@ Result<void> switchMeasured(const Battler &self, const Battler &target, std::spa
 		                        target.ability));
 	}
 	for (const Battler &r : reserves) {
-		if (!holdPlayed(r.item, data) || r.ability == Ability::WonderGuard || r.ability == Ability::Levitate ||
+		if (!holdPlayed(r.item, data) || r.ability == Ability::WonderGuard ||
 		    r.ability == Ability::Normalize) {
-			return fail("battle: the trainer's switch-out test with a reserve holding an item, or with Wonder Guard, "
-			            "Levitate or Normalize, is not measured");
+			return fail("battle: the trainer's switch-out test with a reserve holding an item, or with "
+			            "Wonder Guard or Normalize, is not measured");
 		}
 	}
 	return {};
@@ -236,6 +236,15 @@ bool staysIn(BattleState &state, const std::array<bool, 4> &effective) {
 	return raised >= kRaisedStages;
 }
 
+// The effectiveness flags of the last move against a reserve: the chart's, with no effect where Levitate
+// meets a Ground move (battle.md, The trainer's switch-out test: effectiveness flags).
+std::uint8_t reserveFlags(const Move &last, const Battler &reserve, const Data &data) {
+	if (last.type == Type::Ground && reserve.ability == Ability::Levitate) {
+		return noneFlag;
+	}
+	return effectFlags(last.type, reserve.types, data.types);
+}
+
 // Test h: a reserve that takes the last move with no effect (1 in 2), then one that resists it (1 in 3), and has a
 // move super effective against the opponent.
 Result<Decision> resistTest(BattleState &state, std::span<const Battler> reserves, const Move *last, const Data &data) {
@@ -269,7 +278,7 @@ Result<Decision> resistTest(BattleState &state, std::span<const Battler> reserve
 	};
 	for (const Step step : {Step{noneFlag, kImmuneOdds}, Step{weakFlag, kResistOdds}}) {
 		for (std::size_t r = 0; r < reserves.size(); ++r) {
-			if ((effectFlags(last->type, reserves[r].types, data.types) & step.flag) == 0) {
+			if ((reserveFlags(*last, reserves[r], data) & step.flag) == 0) {
 				continue;
 			}
 			for (const bool h : hits[r]) {

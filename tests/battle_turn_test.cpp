@@ -11,6 +11,7 @@
 #include <iterator>
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <set>
 #include <tuple>
 #include <sstream>
@@ -520,6 +521,7 @@ struct Recorded {
 		std::uint16_t species;
 		std::array<std::uint16_t, 4> moves;
 		std::uint32_t personality;
+		std::optional<std::uint8_t> ability;  // the case's own, else the copied entry's
 	};
 	std::vector<Reserve> reserves;
 	std::vector<Reserve> mine;  // the player's members after the first, copies of it (battle_turns.py)
@@ -626,11 +628,16 @@ std::vector<Recorded> readTurns(const char *path) {
 			unsigned species = 0, personality = 0;
 			std::array<unsigned, 4> moves{};
 			in >> species >> moves[0] >> moves[1] >> moves[2] >> moves[3] >> personality;
+			unsigned ability = 0;
+			// a reserve's own ability, when the case gives one
+			std::optional<std::uint8_t> own;
+			if (in >> ability)
+				own = std::uint8_t(ability);
 			(word == "mine" ? out.back().mine : out.back().reserves)
 			    .push_back({std::uint16_t(species),
 			                {std::uint16_t(moves[0]), std::uint16_t(moves[1]), std::uint16_t(moves[2]),
 			                 std::uint16_t(moves[3])},
-			                personality});
+			                personality, own});
 		} else if (word == "battler" && !out.empty()) {
 			int i = 0;
 			in >> i;
@@ -665,13 +672,14 @@ void gamesTurns() {
 		bool enemySent = false;  // the trainer has one more
 		const std::size_t switchesBefore = switches;
 		// Each reserve: the member's copy with its species, types and moves (battle_turns.py). The ability stays the
-		// copied entry's, as the game's battler shows.
+		// copied entry's, as the game's battler shows, unless the case wrote its own.
 		std::vector<Battler> reserves;
 		for (const Recorded::Reserve &v : r.reserves) {
 			Battler b = *r.member;
 			b.species = v.species;
 			b.types = d->species[v.species].types;
 			b.moves = v.moves;
+			b.ability = v.ability.value_or(b.ability);
 			reserves.push_back(b);
 		}
 		if (r.action == "enemy" && r.member && reserves.empty())
@@ -973,6 +981,41 @@ void rankRefusedMoves() {
 		playable += refused.empty();
 	}
 	std::printf("battle_turn_test: %d trainers, %d with no refused move\n", counted, playable);
+	// Every kind of refusal a party holds up front: its moves, its held items the engine does not play,
+	// and in a party of more than one the abilities the switch-out test and the estimate after a faint
+	// refuse (ai.cpp).
+	std::map<std::string, Use> kinds;
+	int clear = 0;
+	for (std::uint16_t t = 1; t < d->trainers.size(); ++t) {
+		auto party = trainerParty(t, *d);
+		if (!party || party->empty() || d->trainers[t].battleKind == 2)
+			continue;
+		std::set<std::string> refused;
+		for (const Battler &b : *party) {
+			for (std::uint16_t m : b.moves) {
+				if (m != 0 && !played(m, *d))
+					refused.insert(std::format("move {} (effect {})", m, d->moves[m].effect));
+			}
+			if (!holdPlayed(b.item, *d) || (!holdInert(b.item, *d) && b.ability == kKlutz))
+				refused.insert(std::format("item {}", b.item));
+			if (party->size() > 1 && (b.ability == Ability::Adaptability || b.ability == Ability::Normalize ||
+			                          b.ability == Ability::WonderGuard))
+				refused.insert(std::format("ability {} (switch or estimate)", b.ability));
+		}
+		for (const std::string &k : refused) {
+			kinds[k].trainers += 1;
+			kinds[k].alone += refused.size() == 1;
+		}
+		clear += refused.empty();
+	}
+	std::printf("battle_turn_test: single battles with nothing refused up front: %d\n", clear);
+	std::vector<std::pair<std::string, Use>> top(kinds.begin(), kinds.end());
+	std::ranges::sort(top, [](const auto &a, const auto &b) {
+		return std::tie(b.second.trainers, b.second.alone) < std::tie(a.second.trainers, a.second.alone);
+	});
+	for (std::size_t i = 0; i < std::min<std::size_t>(top.size(), 15); ++i)
+		std::printf("refused single %s: %d trainers, %d alone\n", top[i].first.c_str(),
+		            top[i].second.trainers, top[i].second.alone);
 	for (const auto &[kind, uses] : {std::pair{"single", &singles}, std::pair{"double", &doubles}}) {
 		std::vector<std::pair<std::uint16_t, Use>> ranked(uses->begin(), uses->end());
 		std::ranges::sort(ranked, [](const auto &a, const auto &b) {

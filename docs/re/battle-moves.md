@@ -25,6 +25,10 @@ only refused move of:
 
 With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance,
 Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up and Fling played, 687 of 921 trainers use no refused move.
+Counting every kind refused up front (moves, held items the engine does not play, and in a party of two or
+more a reserve's Wonder Guard or Normalize, or Adaptability), 658 single-battle trainers have none; the same
+run lists them ranked. A Levitate reserve held up 29 trainers alone before the switch-out test read it
+(battle.md, The trainer's switch-out test).
 
 ## Recoil
 

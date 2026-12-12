@@ -69,6 +69,7 @@ class Case(NamedTuple):
 	                    # faints; "baton": after the player's Baton Pass, member 1 is picked on the party
 	                    # screen
 	reserves: tuple = ()  # with "enemy": the trainer's members after the first, each a copy with (species, moves)
+	                      # and, as a third item, its ability
 	ball: int = 0         # throw this ball's item every turn in place of A
 	heal: int = 0         # use this item on the first member on every turn that begins with it hurt, else A
 	player_hp: tuple = ()  # the first member's HP and maximum HP in every copy of its entry, before anything else
@@ -343,6 +344,18 @@ CASES.update({
 	                                flags=flags)
 	   for flags in (0x01, 0x03, 0x04, 0x07) for k in range(4)},
 })
+# Levitate in the switch-out test's flags: a reserve with Ember and Levitate (written into its entry), behind
+# a lead with Tackle, against the player's Mud-Slap: a Rattata, which Ground touches but Levitate lifts, so
+# test h draws for it; a Gastly too; and the same Rattata with its own Run Away, where nothing draws.
+MUD_SLAP, LEVITATE, RUN_AWAY = 189, 26, 50
+CASES.update({f"levitate-{name}{k}": Case(TRAINER, (0x78000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF,
+                                          None, 6, {**LONG, **player_move(MUD_SLAP, 10), (1, 0x0C): u16(33),
+                                                    (1, LEVEL): bytes([2])},
+                                          switch="enemy", reserves=((species, (52,), ability),))
+              for i, (name, species, ability) in enumerate((("rattata", 19, LEVITATE),
+                                                            ("gastly", 92, LEVITATE),
+                                                            ("plain", 19, RUN_AWAY)))
+              for k in range(6)})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.
@@ -1060,13 +1073,19 @@ def crypt(halves: list[int], seed: int) -> list[int]:
 	return out
 
 
-def edited(entry: bytes, species: int, moves: tuple) -> bytes:
-	"""A party entry with section A's species and section B's moves replaced (unused slots 0), its checksum redone."""
+ABILITY_WORD = 6   # section A's word holding the ability in its high byte
+
+
+def edited(entry: bytes, species: int, moves: tuple, ability: int | None = None) -> bytes:
+	"""A party entry with section A's species (and ability, if given) and section B's moves replaced (unused
+	slots 0), its checksum redone."""
 	pid, flags, check = struct.unpack_from("<IHH", entry)
 	sections = crypt(list(struct.unpack_from("<64H", entry, 8)), check)
 	order = ORDERS[(pid >> 13 & 31) % 24]
 	a, b = 16 * order.index("A"), 16 * order.index("B")
 	sections[a] = species
+	if ability is not None:   # section A's byte 13
+		sections[a + ABILITY_WORD] = sections[a + ABILITY_WORD] & 0xFF | ability << 8
 	for k in range(4):
 		sections[b + k] = moves[k] if k < len(moves) else 0
 	check = sum(sections) & 0xFFFF
@@ -1132,7 +1151,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	member = fighter(n, 1 if case.switch == "enemy" else 0)   # member 1 is a copy of member 0 as the battle began
 	if case.switch == "enemy":
 		first = n.read(TRAINER_PARTIES[0], ENTRY)
-		extra = [edited(first, s, m) for s, m in case.reserves] or [first]
+		extra = [edited(first, *r) for r in case.reserves] or [first]
 		for a in TRAINER_PARTIES:
 			for k, e in enumerate(extra, 1):
 				n.write(a + ENTRY * k, e)
@@ -1156,8 +1175,10 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	if case.switch:
 		lines.append(f"member {member}")
 	pid = n.u32(TRAINER_PARTIES[0])
-	for species, moves in case.reserves:   # species, four moves, the personality value (the copied entry's)
-		lines.append("reserve " + " ".join(str(v) for v in (species, *moves, *[0] * (4 - len(moves)), pid)))
+	for species, moves, *ability in case.reserves:   # species, four moves, the personality value (the copied
+		# entry's), and the ability when the case gives one
+		fields = (species, *moves, *[0] * (4 - len(moves)), pid, *ability)
+		lines.append("reserve " + " ".join(str(v) for v in fields))
 	if case.mine:
 		if not case.switch:
 			lines.append(f"member {member}")   # the first as the battle began: each of the player's is a copy

@@ -1158,15 +1158,21 @@ and the steps (the switch goes before any move, its action state 15 draws nothin
 again before each action with a draw only at equal speeds; `likely`). The newcomer's stages start at neutral; the
 one that went out keeps its HP and PP. The last move used on the trainer's Pokémon goes back to 0 with the newcomer.
 
-**In the engine.** `battle::step` plays the chain for a trainer before its move choice, and a switch out it decides,
-with `BattleState` holding the reserves (battlers with their HP and PP, and their places in the trainer's party) and
-the last move; `battle::chooseEnemy` alone refuses a switch. Tests 2, 3 and 6 cannot apply: Perish Song, sleep and
-Wonder Guard's battles are not played. It refuses what is not measured: test c's draws, a switch at equal speeds or
-with a forced enemy move, the opponent's Shadow Tag, Arena Trap, Wonder Guard, Levitate, Normalize or Magnet Pull
-against Steel, a reserve holding an item or with Wonder Guard, Levitate or Normalize, and the last move after the
-player's own switch, when a test would read it. After a faint, `battle::sendInNext` picks the next one with
-`battle::nextMember` from the reserves, with the player's Pokémon as the experience left it (The trainer's next
-Pokémon).
+**A reserve with Levitate** counts as not affected by a Ground last move, in test h's first pass. `confirmed`:
+`battle_turns.py`'s levitate cases, a lead with Tackle and a reserve with Ember and Levitate written into its
+party entry (a Rattata, Ground's neutral target, and a Gastly), and the same Rattata with Run Away, against
+the player's Mud-Slap: 18 cases, 108 of 108 turns the same; with Levitate not read, 48 of 60. Before these
+cases a reserve copied the lead's entry, ability included, so earlier records' Gastlys did not have Levitate.
+
+**In the engine.** `battle::step` plays the chain for a trainer before its move choice, and a switch out it
+decides, with `BattleState` holding the reserves (battlers with their HP and PP, and their places in the
+trainer's party) and the last move; `battle::chooseEnemy` alone refuses a switch. Tests 2, 3 and 6 cannot
+apply: Perish Song, sleep and Wonder Guard's battles are not played. It refuses what is not measured: test c's
+draws, a switch at equal speeds or with a forced enemy move, the opponent's Shadow Tag, Arena Trap, Wonder
+Guard, Levitate, Normalize or Magnet Pull against Steel, a reserve holding an item or with Wonder Guard or
+Normalize, and the last move after the player's own switch, when a test would read it. After a faint,
+`battle::sendInNext` picks the next one with `battle::nextMember` from the reserves, with the player's Pokémon
+as the experience left it (The trainer's next Pokémon).
 
 **Recorded cases.** `tools/harness/battle_turns.py` counts the chain's draws with the choice they come before. Three
 cases have a lead with Peck and one reserve (trainer-lead-peck0 to 2), and twelve a lead with Scratch and Leer and one
