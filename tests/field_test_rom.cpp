@@ -63,17 +63,23 @@ void playersRom() {
 				open);
 	PT_CHECK(warps > 1000);
 	// Every zone's people can be placed from a new game's script state: their flags and look variables are in range.
-	std::size_t placed = 0, failedZones = 0, groundless = 0;
+	std::size_t placed = 0, failedZones = 0, groundless = 0, listedGroundless = 0;
 	for (std::uint16_t zone = 0; zone < 593; ++zone) {
 		auto p = world.people(zone, script::ScriptState{});
 		failedZones += !p;
 		placed += p ? p->size() : 0;
 		groundless += p ? static_cast<std::size_t>(std::ranges::count(*p, false, &sim::Person::grounded)) : 0;
+		listedGroundless += p ? static_cast<std::size_t>(std::ranges::count_if(*p, [](const sim::Person &q) {
+			return !q.grounded && q.index >= sim::kFirstListedIndex;
+		})) : 0;
 		if (!p)
 			std::fprintf(stderr, "field_test: %s\n", p.error().message.c_str());
 	}
 	std::printf("field_test: player's ROM: %zu people placed in a new game, %zu with no ground\n", placed, groundless);
 	PT_CHECK(failedZones == 0 && placed > 1000);
+	// Two have none: zone 56's person 0 and zone 100's, as in the game (tools/harness/field_no_ground.py); the
+	// Distortion World's listed people count as grounded.
+	PT_CHECK(groundless == 2 && listedGroundless == 0);
 	// Zone 579 with 0x4055 at 0 puts up its listed 128-130 at their tiles, facing up, and zone 580's 135-143, but not
 	// 131-133, which only 785 adds (tools/harness/field_listed_people.py).
 	auto distortion = world.people(579, script::ScriptState{});

@@ -18,16 +18,15 @@ namespace {
 constexpr std::size_t kMoveStepBytes = 4, kMoveCountAt = 2;
 constexpr std::uint8_t kMostMoving = 0xFF;
 
-// 813, 814 and 825 (script-commands/800-899.md, Command 813): their status bit only shows people with no ground, whom
-// the engine does not hide or hold.
-Commands::Meaning showBit(Command command) {
-	return [command](Machine &m) -> Result<Flow> {
-		if (!m.input().ungrounded) {
-			return fail(std::format("{} needs the field's people", command));
+// 813, 814, 818 and 825 (script-commands/800-899.md, Command 813): asks the field to show or hide the people with no
+// ground, and goes on in the same frame.
+Commands::Meaning groundShow(Command command, GroundShow show) {
+	return [command, show](Machine &m) -> Result<Flow> {
+		auto &asked = m.state().groundShows;
+		if (asked.size() >= kGroundShows) {
+			return fail(std::format("{}: at most {} shows of the people with no ground a frame", command, kGroundShows));
 		}
-		if (*m.input().ungrounded) {
-			return fail(std::format("{} with a person who has no ground: the engine does not hide them (O61)", command));
-		}
+		asked.push_back(show);
 		return Flow::Continue;
 	};
 }
@@ -463,12 +462,12 @@ void addPeopleCommands(Commands &c) {
 	c.set(Command::SetEscapePoint, onSetEscapePoint);
 	c.set(Command::SetReturnPoint, onSetReturnPoint);
 	c.set(Command::PlayerPlace, onPlayerPlace);
-	c.set(Command::ShowPeople, showBit(Command::ShowPeople));
-	c.set(Command::UnshowPeople, showBit(Command::UnshowPeople));
-	c.set(Command::UnshowLifted, showBit(Command::UnshowLifted));
+	c.set(Command::ShowPeople, groundShow(Command::ShowPeople, GroundShow::ShowAll));
+	c.set(Command::UnshowPeople, groundShow(Command::UnshowPeople, GroundShow::HideAll));
+	c.set(Command::UnshowLifted, groundShow(Command::UnshowLifted, GroundShow::HideLifted));
 	c.set(Command::LiftPerson, onLiftPerson);
 	c.set(Command::RaisePeople, onRaisePeople);
-	c.set(Command::UnshowRaised, showBit(Command::UnshowRaised));
+	c.set(Command::UnshowRaised, groundShow(Command::UnshowRaised, GroundShow::HideAll));
 	c.set(Command::PlacePerson, onPlacePerson);
 	c.set(Command::TurnAtOnce, onTurnAtOnce);
 	c.set(Command::MoveTemplate, onMoveTemplate);

@@ -250,7 +250,7 @@ void playersRom() {
 			script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
 									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket,
-									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0, 0, 12, 0, false, 0, 3,
+									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, 0, 0, 12, 0, false, 0, 3,
 									  [](std::uint16_t, std::uint16_t) { return std::optional<std::uint16_t>{66}; },
 									  std::vector<std::uint16_t>{}, 0,
 									  std::vector<std::array<std::uint16_t, 4>>{}, points,

@@ -129,8 +129,6 @@ struct Input {
 	std::optional<std::uint8_t> place = {};
 	// The way the player faces (0 up, 1 down, 2 left, 3 right), asked by 445; none where no field is given.
 	std::optional<std::uint8_t> facing = {};
-	// Whether a person present has no ground under them, asked by 813; none where no field is given.
-	std::optional<bool> ungrounded = {};
 	// How many of 702's counts that live outside the scripts' state hold (0-3): 482 or more species in the Pokédex, a
 	// save section 23 record at 100 or more, and the section 12 record at 4 (script-commands/700-799.md, Command 702);
 	// none where no one gives them.

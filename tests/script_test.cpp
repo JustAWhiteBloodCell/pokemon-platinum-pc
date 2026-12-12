@@ -80,6 +80,7 @@ void saveAndLoad() {
 	s.music = 1098;
 	s.section12Mark = true;
 	s.lift = true;
+	s.groundShows = {script::GroundShow::ShowAll, script::GroundShow::HideLifted};
 	s.placements = {{0, 6, 0, 7, 3}, {255, 1, 2, 3, 0}};
 	s.templateMoves = {{0, 6, 7}, {3, 0, 0, script::TemplateMove::What::Movement, 15}};
 	s.warpChanges = {{1, 273}, {3, 270}};

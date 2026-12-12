@@ -470,7 +470,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		}
 	};
 	for (const sim::Person &person : state.people) {
-		if (!person.hidden && !person.unseen && from(focusOf(person)) <= kRadius) {
+		if (sim::drawn(person) && from(focusOf(person)) <= kRadius) {
 			draw(person.look, person);
 		}
 	}

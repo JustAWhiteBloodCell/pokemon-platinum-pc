@@ -285,8 +285,10 @@ Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size
 	if (!ground) {
 		return std::unexpected(ground.error());
 	}
-	p.grounded = *ground != noHeight;
-	p.y = p.grounded ? static_cast<std::int32_t>(*ground) : given;
+	// The Distortion World's listed people have their heights fixed (status 0x00800000) and never count as without
+	// ground (tools/harness/field_no_ground.py); they stand at the event's height where no floor is found.
+	p.grounded = *ground != noHeight || index >= kFirstListedIndex;
+	p.y = *ground != noHeight ? static_cast<std::int32_t>(*ground) : given;
 	return p;
 }
 

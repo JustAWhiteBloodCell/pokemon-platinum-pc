@@ -57,8 +57,10 @@ struct Person {
 	std::uint16_t frame = 0, length = 0;
 	std::uint8_t cycle = 0;  // as FieldState::cycle; people do not move yet, so it stays as placed
 	bool hidden = false;  // hidden by a script; nothing sets it yet (a person whose event flag is set is not placed)
-	// Ground was found under the person when placed; the game hides and holds still those without (O61).
+	// Ground was found under the person when placed. Those without are not drawn and do not move, unless
+	// `shownGroundless` (script-commands/800-899.md, Command 813).
 	bool grounded = true;
+	bool shownGroundless = false;  // the game's status bit 0x2000: set by 813, 817 and 824, cleared by 814, 818 and 825
 	bool facingLocked = false;  // movement actions 71 and 72 (game-scripts.md, Movement lists)
 	bool paused = false;        // the person's own movement, by commands 98 and 99 (game-scripts.md)
 	bool kept = false;          // stays when the player walks into another zone, by command 108 (game-scripts.md)
@@ -422,8 +424,8 @@ struct FieldState {
 std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t id);
 // The event flag of the first person present with local id `id`, not hidden; none if no one is (command 101).
 std::optional<std::uint16_t> flagOf(const FieldState &state, std::uint16_t id);
-// Whether a person present, not hidden, was placed with no ground under them (command 813, O61).
-bool anyUngrounded(const FieldState &state);
+// Whether a person is drawn: not hidden or unseen, and with ground or shown without (command 813).
+bool drawn(const Person &p);
 
 // What the facing check needs to know of the player's team.
 struct Party {

@@ -392,22 +392,17 @@ void bag2() {
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
 		PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty() && s.lift);
 	}
-	// 813, 814 and 825: go on in the same frame while everyone has ground; fail with someone without, or with no field.
-	for (const auto &[command, ungrounded] :
-		 {std::pair{showPeople, std::optional<bool>{false}}, {showPeople, std::optional<bool>{true}},
-		  {showPeople, std::optional<bool>{}}, {unshowPeople, std::optional<bool>{false}},
-		  {unshowPeople, std::optional<bool>{true}}, {unshowLifted, std::optional<bool>{false}},
-		  {unshowLifted, std::optional<bool>{true}}}) {
+	// 813, 814 and 825 ask the field in order and go on in the same frame.
+	{
 		Builder f(1);
 		f.entry(0);
-		f.op(command).op(cmd::end);
+		f.op(showPeople).op(unshowPeople).op(unshowLifted).op(cmd::end);
 		const Blob file = f.done();
 		script::ScriptState s;
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
-		script::Input in;
-		in.ungrounded = ungrounded;
-		const bool ran = script::step(s, commands, one(file), in).has_value();
-		PT_CHECK(ran == (ungrounded == false) && (!ran || s.contexts.empty()));
+		PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty());
+		PT_CHECK((s.groundShows == std::vector{script::GroundShow::ShowAll, script::GroundShow::HideAll,
+											   script::GroundShow::HideLifted}));
 	}
 	// 100 asks the field to place a person, after the template moves asked before it; a variable works for the id.
 	{

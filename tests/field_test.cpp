@@ -44,14 +44,15 @@ void people() {
 	PT_CHECK(!sim::movementOf(hid, 4));
 	// 101's lookup: a person's event flag by local id, none for an id no one has or a hidden person.
 	PT_CHECK(sim::flagOf(r.state, 4) == a.flag && !sim::flagOf(r.state, 77) && !sim::flagOf(hid, 4));
-	// 813's check: every person here has ground; one without counts unless hidden.
-	PT_CHECK(a.grounded && !sim::anyUngrounded(r.state));
+	// Drawn: a person with ground, or without and shown by 813; not a hidden or unseen one.
+	PT_CHECK(a.grounded && sim::drawn(a));
 	auto lost = r.state;
 	lost.people[1].grounded = false;
-	PT_CHECK(sim::anyUngrounded(lost));
-	lost.people[1].hidden = true;
-	PT_CHECK(!sim::anyUngrounded(lost));
-	lost.people[1].hidden = false;
+	PT_CHECK(!sim::drawn(lost.people[1]));
+	lost.people[1].shownGroundless = true;
+	PT_CHECK(sim::drawn(lost.people[1]));
+	lost.people[1].unseen = true;
+	PT_CHECK(!sim::drawn(lost.people[1]));
 	PT_CHECK(sim::load(sim::save(lost)) == lost);
 	const auto drawn = sim::position(a);
 	PT_CHECK(drawn[0] == fx(7 * 16 + 8) && drawn[2] == fx(7 * 16 + 8));
@@ -245,6 +246,30 @@ void settlesTheTalker() {
 		r.world.follow(raised, scripts);
 		PT_CHECK(raised.people[0].y == 9 << 16 && raised.people[1].y == 9 << 16 && !scripts.raise);
 		PT_CHECK(raised.people.size() <= 2 || raised.people[2].y == third);
+	}
+	// 813 shows the people with no ground at the player's height, and leaves the others' heights; 825 hides person
+	// 0xF again and 814 everyone; 817 and 824 show those they raise (tools/harness/field_no_ground.py).
+	{
+		auto shown = r.state;
+		shown.people[0].grounded = false;
+		shown.people[1].id = 0xF;
+		shown.y = 3 << 16;
+		PT_CHECK(!sim::drawn(shown.people[0]) && sim::drawn(shown.people[1]));
+		scripts.groundShows = {script::GroundShow::ShowAll};
+		r.world.follow(shown, scripts);
+		PT_CHECK(scripts.groundShows.empty() && sim::drawn(shown.people[0]) && shown.people[0].y == 3 << 16);
+		PT_CHECK(shown.people[1].shownGroundless && shown.people[1].y == r.state.people[1].y);
+		scripts.groundShows = {script::GroundShow::HideLifted};
+		r.world.follow(shown, scripts);
+		PT_CHECK(shown.people[0].shownGroundless && !shown.people[1].shownGroundless);
+		scripts.groundShows = {script::GroundShow::HideAll};
+		r.world.follow(shown, scripts);
+		PT_CHECK(!sim::drawn(shown.people[0]) && !shown.people[0].shownGroundless);
+		scripts.lift = true;
+		r.world.follow(shown, scripts);
+		PT_CHECK(shown.people[1].shownGroundless);
+		auto load = sim::load(sim::save(shown));
+		PT_CHECK(load && *load == shown);
 	}
 	// 391: a person and the player go to their tiles, on the ground nearest the height asked, standing and facing as
 	// asked (tools/harness/script_place.py); an id no one has fails.

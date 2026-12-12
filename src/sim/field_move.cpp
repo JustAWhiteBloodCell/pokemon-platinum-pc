@@ -237,26 +237,52 @@ void placeStandIns(FieldState &state, script::ScriptState &scripts) {
 	scripts.standIns.clear();
 }
 
-// 817's and 824's heights (script-commands/800-899.md, Commands 817, 818 and 824).
+// 817's and 824's heights, and the people with no ground shown and hidden (script-commands/800-899.md, Commands 813,
+// 817, 818 and 824).
 void raisePeople(FieldState &state, script::ScriptState &scripts) {
-	// 817: people 0x20 and 2 go up.
+	// 813 shows everyone, and those with no ground take the player's height; 814 and 818 hide them again, 825 only
+	// person kLiftedId.
+	for (const script::GroundShow show : std::exchange(scripts.groundShows, {})) {
+		for (Person &p : state.people) {
+			if (p.hidden) {
+				continue;
+			}
+			switch (show) {
+			case script::GroundShow::ShowAll:
+				p.shownGroundless = true;
+				if (!p.grounded) {
+					p.y = state.y;
+				}
+				break;
+			case script::GroundShow::HideAll:
+				p.shownGroundless = false;
+				break;
+			case script::GroundShow::HideLifted:
+				p.shownGroundless = p.shownGroundless && p.id != script::kLiftedId;
+				break;
+			}
+		}
+	}
+	// 817: people 0x20 and 2 go up, shown.
 	if (std::exchange(scripts.raise, false)) {
 		for (Person &p : state.people) {
 			if (!p.hidden && std::ranges::find(script::kRaisedIds, p.id) != script::kRaisedIds.end()) {
 				p.y = script::kRaisedTiles * FieldWorld::kTileUnits;
+				p.shownGroundless = true;
 			}
 		}
 	}
 	// 824's lift: person 0xF's height by their tile x, in tiles.
 	if (std::exchange(scripts.lift, false)) {
-		constexpr std::uint16_t kLifted = 0xF;
-		const auto who = std::ranges::find_if(state.people, [](const Person &p) { return p.id == kLifted && !p.hidden; });
+		const auto who =
+			std::ranges::find_if(state.people, [](const Person &p) { return p.id == script::kLiftedId && !p.hidden; });
 		if (who != state.people.end()) {
 			constexpr std::array<std::pair<std::int32_t, std::int32_t>, 4> kByX{{{0x1C, 6}, {0x26, 5}, {0x28, 3}, {0x30, 2}}};
 			constexpr std::int32_t kOtherTiles = 4;
 			const auto at = std::ranges::find(kByX, who->x, &std::pair<std::int32_t, std::int32_t>::first);
 			const std::int32_t tiles = at == kByX.end() ? kOtherTiles : at->second;
 			who->y = tiles * FieldWorld::kTileUnits;
+			who->shownGroundless = true;
 		}
 	}
 }

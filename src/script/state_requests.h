@@ -39,6 +39,14 @@ inline constexpr std::uint16_t kStandInObject = 0xF1;
 // The people 817 raises, and how high, in tiles (script-commands/800-899.md, Commands 817 and 818).
 inline constexpr std::array<std::uint16_t, 2> kRaisedIds{0x20, 2};
 inline constexpr std::int32_t kRaisedTiles = 9;
+// What 813, 814, 818 and 825 ask of the people with no ground (script-commands/800-899.md, Command 813): 813 shows
+// everyone such a person is and gives them the player's height, 814 and 818 hide them again, and 825 only person
+// `kLiftedId`. The field takes them in order, at most `kGroundShows` a frame.
+enum class GroundShow : std::uint8_t { ShowAll, HideAll, HideLifted };
+inline constexpr GroundShow kLastGroundShow = GroundShow::HideLifted;
+inline constexpr std::size_t kGroundShows = 8;
+// The person 824 lifts and 825 hides again (Commands 824 and 813).
+inline constexpr std::uint16_t kLiftedId = 0xF;
 // The object id that names the player in movement and placement commands.
 inline constexpr std::uint16_t kPlayerObject = 0xFF;
 // The ways an object faces, and the badges a save holds.

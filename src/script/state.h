@@ -32,6 +32,8 @@ struct ScriptState {
 	bool lift = false;
 	// Asked by 817: the people with ids `kRaisedIds` go up to `kRaisedTiles`; the field makes it and clears this.
 	bool raise = false;
+	// Asked by 813, 814, 818 and 825, in order; the field makes them and clears this.
+	std::vector<GroundShow> groundShows;
 	// Asked by 391, in order; the field makes them and clears this.
 	std::vector<Placement> placements;
 	// Asked by 396, in order; the field makes them and clears this.

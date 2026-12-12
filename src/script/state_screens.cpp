@@ -44,6 +44,10 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	}
 	put(out, s.lift ? 1 : 0, 1);
 	put(out, s.raise ? 1 : 0, 1);
+	put(out, s.groundShows.size(), 1);
+	for (const GroundShow g : s.groundShows) {
+		put(out, static_cast<std::uint8_t>(g), 1);
+	}
 	for (const std::uint32_t w : s.journal) {
 		put(out, w, 4);
 	}
@@ -194,6 +198,18 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 	}
 	s.lift = lift == 1;
 	s.raise = raised == 1;
+	const auto shows = r.get(1);
+	if (shows > kGroundShows) {
+		return fail("the script state asks too much of the people with no ground");
+	}
+	s.groundShows.clear();
+	for (std::uint64_t i = 0; i < shows; ++i) {
+		const auto g = r.get(1);
+		if (g > static_cast<std::uint8_t>(kLastGroundShow)) {
+			return fail("the script state has a bad show of the people with no ground");
+		}
+		s.groundShows.push_back(static_cast<GroundShow>(g));
+	}
 	for (std::uint32_t &w : s.journal) {
 		w = static_cast<std::uint32_t>(r.get(4));
 	}

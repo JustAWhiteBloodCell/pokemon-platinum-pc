@@ -303,7 +303,6 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 			told.talkerKind = e->kind;
 		}
 	}
-	told.ungrounded = sim::anyUngrounded(state);
 	told.fieldSeed = wild_.field.state;
 	told.hour = hour_;
 	// The date with its weekday, 0 Sunday: 1 January 2000 was a Saturday (script-commands/500-599.md, Command 564).

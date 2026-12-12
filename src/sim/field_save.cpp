@@ -17,7 +17,7 @@ using namespace field_parts;
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 30;
+constexpr std::uint32_t kVersion = 31;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1;
@@ -112,6 +112,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, p.paused ? 1 : 0, 1);
 		put(out, p.kept ? 1 : 0, 1);
 		put(out, p.unseen ? 1 : 0, 1);
+		put(out, p.shownGroundless ? 1 : 0, 1);
 	}
 	put(out, s.scripted.size(), 2);
 	for (const Scripted &m : s.scripted) {
@@ -301,7 +302,8 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		const auto paused = get(bytes, at, 1);
 		const auto kept = get(bytes, at, 1);
 		const auto unseen = get(bytes, at, 1);
-		if (pf > value(Facing::Right) || pl > 1 || (pm > value(Motion::Bump) && pm != value(Motion::Push)) || pc > kMostCycle || hidden > 1 || grounded > 1 || paused > 1 || kept > 1 || unseen > 1) {
+		const auto shownGroundless = get(bytes, at, 1);
+		if (pf > value(Facing::Right) || pl > 1 || (pm > value(Motion::Bump) && pm != value(Motion::Push)) || pc > kMostCycle || hidden > 1 || grounded > 1 || paused > 1 || kept > 1 || unseen > 1 || shownGroundless > 1) {
 			return fail("the field state has a person out of range");
 		}
 		p.facing = static_cast<Facing>(pf);
@@ -313,6 +315,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		p.paused = paused == 1;
 		p.kept = kept == 1;
 		p.unseen = unseen == 1;
+		p.shownGroundless = shownGroundless == 1;
 		s.people.push_back(p);
 	}
 	const std::size_t end = bytes.size() - 4;

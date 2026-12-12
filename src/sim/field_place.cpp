@@ -365,9 +365,7 @@ Result<std::vector<Location>> FieldWorld::flyTowns(const script::ScriptState &sc
 	return out;
 }
 
-bool anyUngrounded(const FieldState &state) {
-	return std::ranges::any_of(state.people, [](const Person &p) { return !p.hidden && !p.grounded; });
-}
+bool drawn(const Person &p) { return !p.hidden && !p.unseen && (p.grounded || p.shownGroundless); }
 
 std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t id) {
 	// The game skips records with the hidden status bit, taken here as a person hidden by a script (game-scripts.md,
