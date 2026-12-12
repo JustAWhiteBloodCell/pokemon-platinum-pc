@@ -1808,6 +1808,42 @@ void flow() {
 		}
 		PT_CHECK(!counter(std::nullopt, 7).first && !counter(4000, 19).first);
 	}
+	// Trendy words (tools/harness/script_trendy_words.py): 637 learns the not-learned word of the draw's rank, its number
+	// in the variable and its name in the buffer; with all learned, 0xFFFF and no draw. 639 tells whether all are.
+	{
+		const auto teach = [&](std::optional<std::uint32_t> learned, std::uint32_t seed) {
+			Builder tb(1);
+			tb.entry(0);
+			tb.op(teachTrendyWord).u16(0x800C).u16(2).op(allTrendyWords).u16(0x800D).op(cmd::end);
+			const Blob teachf = tb.done();
+			script::Input in;
+			in.fieldSeed = seed;
+			script::ScriptState ts;
+			ts.trendyWords = learned;
+			const bool ran = script::start(ts, one(teachf), {0, 0, 0}) && script::step(ts, commands, one(teachf), in) &&
+							 ts.contexts.empty();
+			return std::pair{ran, ts};
+		};
+		constexpr std::uint32_t kSeed = 0x12345678, kNext = kSeed * 0x41C64E6Du + 0x6073u;
+		for (const std::uint32_t learned : {0u, 0xAAAAAAAAu, 0xFFFF0000u, 0xFFFFFFFEu, 0x7FFFFFFFu}) {
+			const auto [ran, ts] = teach(learned, kSeed);
+			std::vector<std::uint8_t> clear;
+			for (std::uint8_t b = 0; b < 32; ++b) {
+				if ((learned >> b & 1) == 0) {
+					clear.push_back(b);
+				}
+			}
+			const std::uint8_t word = clear[(kNext >> 16) % clear.size()];
+			PT_CHECK(ran && *script::variable(ts, 0x800C) == word && ts.trendyWords == (learned | 1u << word));
+			PT_CHECK(ts.fieldSeed == kNext && ts.buffers[2] == script::Text::TrendyWord && ts.bufferValues[2] == word);
+			PT_CHECK(*script::variable(ts, 0x800D) == (learned == 0xFFFFFFFEu || learned == 0x7FFFFFFFu ? 1 : 0));
+			PT_CHECK(script::load(script::save(ts)) == ts);
+		}
+		const auto [ranAll, all] = teach(0xFFFFFFFFu, kSeed);
+		PT_CHECK(ranAll && *script::variable(all, 0x800C) == 0xFFFF && !all.fieldSeed && all.trendyWords == 0xFFFFFFFFu);
+		PT_CHECK(*script::variable(all, 0x800D) == 1 && all.buffers[2] == script::Text::None);
+		PT_CHECK(!teach(std::nullopt, kSeed).first);
+	}
 	// Ribbons and effort (tools/harness/script_ribbon_give.py): 560 reads member S's ribbon K, 561 gives it, 563 sums the
 	// effort values. Each fails with no party, a slot past it, or no table; 560 sees what 561 gave.
 	{
@@ -3287,6 +3323,7 @@ void playersRom() {
 			++scripts;
 			script::ScriptState s;
 			s.coins = 0;
+			s.trendyWords = 0;
 			const auto common = numbers.find({static_cast<std::uint16_t>(i), static_cast<std::uint16_t>(e)});
 			s.number = common != numbers.end() ? common->second : static_cast<std::uint16_t>(e + 1);
 			PT_CHECK(script::start(s, files, {static_cast<std::uint16_t>(i), 0, static_cast<std::uint16_t>(e)}));
@@ -3299,7 +3336,7 @@ void playersRom() {
 			// - each message came out at once, A were pressed, no one were mid-step and no one present (685 gives 0);
 			// - the party had no Pokémon (238 and 410 give 0, 408 finds no member);
 			// - the Pokédex had seen nothing (286 gives 0);
-			// - the player stood on tile (0, 0) of zone 0, faced down, had no badge, no money and no coins;
+			// - the player stood on tile (0, 0) of zone 0, faced down, had no badge, no money, no coins and no trendy word;
 			// - no record of save section 14 was in use, in either group;
 			// - the bag was empty with room for anything, every item going in pocket 0;
 			// - the clock showed Monday 1 January 2024, 12 o'clock;

@@ -8,7 +8,7 @@ gamepad, up to 10x speed with every frame drawn. Not an emulator, and it comes w
 You can start a new game or continue your save, walk the overworld, talk to people, choose a starter, fight wild and
 trainer battles, catch Pokémon, shop and save. In play, A starts Surf, Rock
 Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), Flash, Defog, Teleport, Dig and Sweet Scent. The Pokédex, the trainer card and the options open from the menu, drawn as the game's; the bag registers items for Y,
-gives them to the party, uses medicine, repels and the Escape Rope, and throws them away. Last updated 2026-12-11.
+gives them to the party, uses medicine, repels and the Escape Rope, and throws them away. Last updated 2026-12-12.
 
 | | |
 |---|---|
@@ -24,7 +24,7 @@ gives them to the party, uses medicine, repels and the Escape Rope, and throws t
 | | Part | Now |
 |---|---|---|
 | ✅ | Overworld | Walking, running, the Bicycle, warps, doors with their walk out, lifts, step triggers and egg cycles with the game's timings; reflections and outlines ([view](docs/design/overworld-view.md), [play](docs/design/play.md), [bike](docs/re/field-movement.md), [reflection](docs/design/field-moves.md)) |
-| 🟡 | People and scripts | 3,434 of 4,079 scripts run to their end; zones' level scripts run when the game runs them ([game-scripts](docs/re/game-scripts.md), [level scripts](docs/re/field-movement.md#level-scripts)) |
+| 🟡 | People and scripts | 3,435 of 4,079 scripts run to their end; zones' level scripts run when the game runs them ([game-scripts](docs/re/game-scripts.md), [level scripts](docs/re/field-movement.md#level-scripts)) |
 | 🟡 | Battles | 751 of 921 trainers use only played moves; singles match the game turn by turn; doubles and multis play ([battle](docs/re/battle.md)) |
 | ✅ | Trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | Field, choice and list menus; party, bag, mart, records, save, starter, nickname, phrase and autograph screens; the egg hatch; the Spear Pillar swirl ([field menus](docs/design/field-menus.md)) |

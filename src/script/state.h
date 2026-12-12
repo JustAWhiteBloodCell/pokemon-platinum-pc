@@ -827,8 +827,9 @@ enum class Text : std::uint8_t {
 	AccessoryWithArticle = 15,  // 835: an accessory's name after "a" or "an", message bank 387, entry the value
 	PaddedNumber = 16,  // 757: the buffer's `BufferNumber`, its digits padded to its count
 	BackdropName = 17,  // 627: a dress-up backdrop's name, message bank 388, entry the buffer's value
+	TrendyWord = 18,  // 637: a trendy word, message bank 444, entry the buffer's value
 };
-inline constexpr Text kLastText = Text::BackdropName;
+inline constexpr Text kLastText = Text::TrendyWord;
 // How 757 fills a number's place to its count of digits (script-commands/700-799.md, Command 757): with nothing, with
 // the font's space or with its '0'.
 enum class NumberPad : std::uint8_t { None, Spaces, Zeros };
@@ -843,7 +844,8 @@ struct BufferNumber {
 inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, pocketNameBank = 396, moveNameBank = 647,
 							   otherNameBank = 553, speciesNameBank = 412,
 							   classWithArticleBank = 620, accessoryNameBank = 386, appNameBank = 457,
-							   floorNameBank = 361, accessoryWithArticleBank = 387, backdropNameBank = 388;
+							   floorNameBank = 361, accessoryWithArticleBank = 387, backdropNameBank = 388,
+							   trendyWordBank = 444;
 // The message bank whose entry, the buffer's value, a buffer of `kind` names; none for the kinds built otherwise.
 [[nodiscard]] constexpr std::optional<std::uint16_t> textBank(Text kind) {
 	switch (kind) {
@@ -859,6 +861,7 @@ inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, po
 	case Text::FloorName: return floorNameBank;
 	case Text::AccessoryWithArticle: return accessoryWithArticleBank;
 	case Text::BackdropName: return backdropNameBank;
+	case Text::TrendyWord: return trendyWordBank;
 	default: return std::nullopt;
 	}
 }
@@ -1163,6 +1166,10 @@ struct ScriptState {
 	// The ribbons 561 gave, in order (script-commands/500-599.md, Commands 560, 561 and 563); whoever keeps the party
 	// sets their bits and clears these.
 	std::vector<RibbonGiven> ribbonsGiven;
+	// Save section 34's u32 at + 4, bit n the trendy word n learned, which 637 sets and 639 reads; none where no save
+	// gives it, and those then fail (script-commands/600-699.md, Commands 637 and 639). Whoever keeps the save writes it
+	// back.
+	std::optional<std::uint32_t> trendyWords;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (script-commands/200-299.md, Command 235).
 	bool whiteOut = false;

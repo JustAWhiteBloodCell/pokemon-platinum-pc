@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 141;
+constexpr std::uint32_t kVersion = 142;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -536,6 +536,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		put(out, g.slot, 1);
 		put(out, g.field, 2);
 	}
+	put(out, s.trendyWords ? 1 : 0, 1);
+	put(out, s.trendyWords.value_or(0), 4);
 	put(out, s.score, 4);
 	put(out, s.timedRun ? 1 : 0, 1);
 	put(out, s.timedRun.value_or(0), 4);
@@ -1398,6 +1400,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	for (std::uint64_t n = r.get(1), i = 0; i < n && !r.past; ++i) {
 		const auto givenSlot = static_cast<std::uint8_t>(r.get(1));
 		s.ribbonsGiven.push_back(RibbonGiven{givenSlot, static_cast<std::uint16_t>(r.get(2))});
+	}
+	if (const auto hasWords = r.get(1), learned = r.get(4); hasWords > 1) {
+		return fail("the script state has bad trendy words");
+	} else if (hasWords == 1) {
+		s.trendyWords = static_cast<std::uint32_t>(learned);
 	}
 	s.score = static_cast<std::uint32_t>(r.get(4));
 	const auto timing = r.get(1), timedFrames = r.get(4), bonus = r.get(2);

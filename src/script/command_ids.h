@@ -114,6 +114,8 @@ enum class Command : std::uint16_t {
 	HasRibbon = 560,
 	GiveRibbon = 561,
 	EffortTotal = 563,
+	TeachTrendyWord = 637,
+	AllTrendyWords = 639,
 	BufferValueNumber = 640,
 	PrizeEntry = 678,
 	TakeCoins = 680,

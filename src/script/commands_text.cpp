@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <format>
 #include <string_view>
 #include <utility>
@@ -590,6 +591,74 @@ Commands::Meaning bufferValue(Text text) {
 	};
 }
 
+// The trendy words learned (save section 34 + 4), or a failure naming `command` where no save gives them.
+Result<std::uint32_t> trendyWordsHeld(Machine &m, std::uint16_t command) {
+	if (!m.state().trendyWords) {
+		return fail(std::format("{} asks for the trendy words learned, and no save gives them", command));
+	}
+	return *m.state().trendyWords;
+}
+
+// 637 (script-commands/600-699.md, Commands 637 and 639): a variable, then a buffer (a value). With every trendy word
+// learned the variable gets kNoTrendyWord; else one draw from the field generator, modulo the words not learned,
+// picks the one of that rank from bit 0 up, which is learned, its number goes in the variable and its name in the
+// buffer.
+Result<Flow> onTeachTrendyWord(Machine &m) {
+	constexpr std::uint16_t kNoTrendyWord = 0xFFFF;
+	constexpr std::uint32_t kAllWords = 0xFFFFFFFF;
+	constexpr std::uint8_t kWords = 32;
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto n = values<1>(m);
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	auto learned = trendyWordsHeld(m, 637);
+	if (!learned) {
+		return std::unexpected(learned.error());
+	}
+	if ((*n)[0] >= bufferCount) {
+		return fail(std::format("637: message buffer {} is past the {} kept", (*n)[0], bufferCount));
+	}
+	if (*learned == kAllWords) {
+		auto set = setVariable(m.state(), *out, kNoTrendyWord);
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	}
+	auto draw = fieldDraw(m, "637");
+	if (!draw) {
+		return std::unexpected(draw.error());
+	}
+	auto rank = static_cast<int>(*draw % static_cast<unsigned>(std::popcount(~*learned)));
+	std::uint8_t word = 0;
+	for (; word < kWords; ++word) {
+		if ((*learned >> word & 1) == 0 && rank-- == 0) {
+			break;
+		}
+	}
+	m.state().trendyWords = *learned | 1u << word;
+	m.state().buffers[(*n)[0]] = Text::TrendyWord;
+	m.state().bufferValues[(*n)[0]] = word;
+	auto set = setVariable(m.state(), *out, word);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 639 (script-commands/600-699.md, Commands 637 and 639): a variable, which gets 1 when every trendy word is learned,
+// else 0.
+Result<Flow> onAllTrendyWords(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto learned = trendyWordsHeld(m, 639);
+	if (!learned) {
+		return std::unexpected(learned.error());
+	}
+	auto set = setVariable(m.state(), *out, ~*learned == 0 ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 // 627 (script-commands/600-699.md, Command 627): 609's operands, a backdrop's name; the script goes on at the next frame.
 Result<Flow> onBufferBackdrop(Machine &m) {
 	auto filled = bufferValue(Text::BackdropName)(m);
@@ -909,6 +978,8 @@ void addTextCommands(Commands &c) {
 	c.set(Command::HasCoins, onHasCoins);
 	c.set(Command::TakeCoins, onTakeCoins);
 	c.set(Command::ShowListFrom, onShowListFrom);
+	c.set(Command::TeachTrendyWord, onTeachTrendyWord);
+	c.set(Command::AllTrendyWords, onAllTrendyWords);
 	for (const CountBox *kind : {&kMoneyBox, &kCoinBox}) {
 		c.set(kind->open, [kind](Machine &m) { return openBox(m, *kind); });
 		c.set(kind->close, [kind](Machine &m) { return closeBox(m, *kind); });
