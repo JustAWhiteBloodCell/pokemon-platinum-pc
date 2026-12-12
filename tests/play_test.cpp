@@ -707,6 +707,16 @@ void servedAtOnce() {
 	scripts.screen = script::Screen::Phrase;  // 782's screen is served by the field menus
 	(void)apps::serveAtOnce(scripts);
 	PT_CHECK(scripts.screen == script::Screen::Phrase);
+	// 176's game clear stays; as it opens, play heals the party and asks for the save (script-commands/100-199.md,
+	// Command 176), once.
+	scripts.screen = script::Screen::GameClear;
+	(void)apps::serveAtOnce(scripts);
+	PT_CHECK(scripts.screen == script::Screen::GameClear && scripts.heal && scripts.saveAsked);
+	scripts.heal = scripts.saveAsked = false;
+	scripts.screenFrames = 1;
+	(void)apps::serveAtOnce(scripts);
+	PT_CHECK(scripts.screen == script::Screen::GameClear && !scripts.heal && !scripts.saveAsked);
+	scripts.screenFrames = 0;
 	scripts.screen.reset();
 	// A script that opens 170's screen goes on once play serves it: one entry (its offset 2, past the 0xFD13 that ends
 	// the table), then 170 and 2 (end).
@@ -1273,6 +1283,17 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		auto kept = formats::readRecords(back->records);
 		PT_CHECK(kept && (*kept)[script::kScoreRecord] == 41 && (*kept)[5] == 8 && (*kept)[0x50] == 9);
 		PT_CHECK(back->accessories[3] == 3 && back->backdrops[0] == 1 && back->backdrops[4] == 0);
+	}
+	PT_CHECK(back && back->fameEntries == 0);
+	// The game clear's save adds the party to the Hall of Fame (script-commands/100-199.md, Command 176).
+	{
+		apps::PlayOptions cleared = options;
+		cleared.scripts.screen = script::Screen::GameClear;
+		cleared.scripts.firstClear = true;
+		auto g = apps::Game::create(image, cleared);
+		auto bytes = g ? (*g)->saveBytes() : std::unexpected(g.error());
+		auto fame = bytes ? formats::readSave(*bytes) : std::unexpected(bytes.error());
+		PT_CHECK(fame && fame->fameEntries == 1 && fame->party.size() == 1);
 	}
 	if (back && back->party.size() == 1) {
 		const formats::PartyMember &p = back->party[0];

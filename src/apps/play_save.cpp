@@ -445,7 +445,17 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 		m->battle = {};
 		s.boxes[boxed.slot] = *m;
 	}
-	return formats::writeSave(saveFile_, s);
+	auto out = formats::writeSave(saveFile_, s);
+	// The game clear's save (script-commands/100-199.md, Command 176) adds the party to the Hall of Fame; the year is
+	// written in full, a guess (saves.md, The Hall of Fame).
+	if (out && scripts_.screen == script::Screen::GameClear) {
+		constexpr std::uint16_t kCentury = 2000;
+		const formats::FameDate today{static_cast<std::uint16_t>(kCentury + date_[0]), date_[1], date_[2]};
+		if (auto added = formats::addFameEntry(*out, s.party, today, scripts_.firstClear); !added) {
+			return std::unexpected(added.error());
+		}
+	}
+	return out;
 }
 
 }  // namespace pt::apps

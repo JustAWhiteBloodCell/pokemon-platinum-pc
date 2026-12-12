@@ -2358,9 +2358,16 @@ bool serveAtOnce(script::ScriptState &scripts) {
 		scripts.towerRecord.reset();
 	}
 	if (scripts.screen != script::Screen::Overlay121 && scripts.screen != script::Screen::Phrase &&
-		scripts.screen != script::Screen::Autograph) {
-		// 800's swirl is drawn and the runner ends it; 782's and 299's are served (closePhrase, closeAutograph)
+		scripts.screen != script::Screen::Autograph && scripts.screen != script::Screen::GameClear) {
+		// 800's swirl is drawn and the runner ends it; 782's and 299's are served (closePhrase, closeAutograph); 176's
+		// game clear is never left (Game::step)
 		scripts.screen.reset();
+	}
+	// 176's game clear (script-commands/100-199.md, Command 176): as its screen opens, the party is healed and the game
+	// saved; that save adds the Hall of Fame entry (Game::saveBytes).
+	if (scripts.screen == script::Screen::GameClear && scripts.screenFrames == 0) {
+		scripts.heal = true;
+		scripts.saveAsked = true;
 	}
 	if (const auto sail = std::exchange(scripts.sail, std::nullopt)) {
 		scripts.warpTo = script::WarpTo{sail->zone, sail->x, sail->z, sail->facing};
