@@ -18,4 +18,15 @@ Result<std::vector<std::uint16_t>> readPhraseWordList(rom::Bytes member) {
 	return ids;
 }
 
+std::optional<std::pair<std::uint16_t, std::uint16_t>> phraseWordEntry(std::uint16_t id) {
+	std::uint16_t n = id & kWordIdBits;
+	for (std::size_t b = 0; b < kWordCounts.size(); ++b) {
+		if (n < kWordCounts[b]) {
+			return std::pair{kWordBanks[b], n};
+		}
+		n = static_cast<std::uint16_t>(n - kWordCounts[b]);
+	}
+	return std::nullopt;
+}
+
 }  // namespace pt::script

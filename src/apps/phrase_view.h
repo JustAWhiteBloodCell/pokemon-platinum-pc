@@ -112,9 +112,6 @@ struct PhraseView {
 [[nodiscard]] std::size_t phraseLetter(std::uint16_t code);
 // A word's text by its id, or none for an id past the banks.
 [[nodiscard]] const formats::Message *phraseWordText(const PhraseArt &art, std::uint16_t id);
-// A word id's message bank and entry in it (the id's low 12 bits, counted through the word banks in order), or none
-// for an id past the banks.
-[[nodiscard]] std::optional<std::pair<std::uint16_t, std::uint16_t>> phraseWordEntry(std::uint16_t id);
 
 // The top and bottom screens in the view's state; the bottom one shows the list's scroll buttons while a list is
 // shown.

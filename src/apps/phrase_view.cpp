@@ -1,5 +1,7 @@
 #include "apps/phrase_view.h"
 
+#include "script/phrase_words.h"
+
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -68,10 +70,9 @@ constexpr std::array<std::int32_t, 2> kGroupsCancelCursorAt{132, 150};  // cell 
 constexpr std::array<std::int32_t, 2> kSlotFrameAt{74, 16}, kGroupCursorAt{48, 54};
 // The message banks: the groups' names, the plates' words and the screen's lines.
 constexpr std::uint16_t kGroupBank = 436, kLineBank = 437, kPlateBank = 438, kSentenceBank = 449;
-// The word banks in the ids' order, and how many ids each takes (field-menus.md, The phrase screen).
-constexpr std::array<std::uint16_t, 11> kWordBanks{412, 648, 624, 611, 439, 440, 441, 442, 443, 444, 445};
-constexpr std::array<std::uint16_t, 11> kWordCounts{496, 468, 18, 124, 38, 38, 107, 104, 47, 32, 23};
-constexpr std::uint16_t kWordIdBits = 0x0FFF;
+using script::kWordBanks;
+using script::kWordCounts;
+using script::kWordIdBits;
 // The sentence's slot command (its parameter the slot) and the sentence's colours: palette row 0 is row 5's while
 // 782's kind is shown.
 constexpr std::uint16_t kSlotCommand = 0x11C;
@@ -609,16 +610,6 @@ std::array<bool, kPhraseLetters> phraseLetters(const PhraseArt &art, const Phras
 
 const formats::Message *phraseWordText(const PhraseArt &art, std::uint16_t id) { return wordText(art, id); }
 
-std::optional<std::pair<std::uint16_t, std::uint16_t>> phraseWordEntry(std::uint16_t id) {
-	std::uint16_t n = id & kWordIdBits;
-	for (std::size_t b = 0; b < kWordCounts.size(); ++b) {
-		if (n < kWordCounts[b]) {
-			return std::pair{kWordBanks[b], n};
-		}
-		n = static_cast<std::uint16_t>(n - kWordCounts[b]);
-	}
-	return std::nullopt;
-}
 
 std::size_t phraseLetter(std::uint16_t code) {
 	return code >= kLetterA && code < kLetterA + kAlphabet ? std::size_t{code} - kLetterA : kAlphabet;

@@ -11,6 +11,7 @@
 #include <tuple>
 
 #include "apps/phrase_screen.h"
+#include "script/phrase_words.h"
 #include "rom_fixture.h"
 
 namespace {
@@ -288,12 +289,12 @@ void playersRom() {
 // A word id's bank and entry: the first of each bank in order, the low 12 bits only, and none past the last.
 void wordEntries() {
 	using Entry = std::optional<std::pair<std::uint16_t, std::uint16_t>>;
-	PT_CHECK(apps::phraseWordEntry(0) == Entry({412, 0}));
-	PT_CHECK(apps::phraseWordEntry(495) == Entry({412, 495}));
-	PT_CHECK(apps::phraseWordEntry(496) == Entry({648, 0}));
-	PT_CHECK(apps::phraseWordEntry(0x1000 | 496) == Entry({648, 0}));
-	PT_CHECK(apps::phraseWordEntry(1494) == Entry({445, 22}));
-	PT_CHECK(!apps::phraseWordEntry(1495));
+	PT_CHECK(script::phraseWordEntry(0) == Entry({412, 0}));
+	PT_CHECK(script::phraseWordEntry(495) == Entry({412, 495}));
+	PT_CHECK(script::phraseWordEntry(496) == Entry({648, 0}));
+	PT_CHECK(script::phraseWordEntry(0x1000 | 496) == Entry({648, 0}));
+	PT_CHECK(script::phraseWordEntry(1494) == Entry({445, 22}));
+	PT_CHECK(!script::phraseWordEntry(1495));
 }
 
 int main() {
