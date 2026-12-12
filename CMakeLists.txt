@@ -316,7 +316,7 @@ add_test(NAME rng COMMAND rng_test)
 add_library(pt_wild STATIC src/sim/wild.cpp src/sim/wild_begin.cpp src/sim/wild_choose.cpp src/sim/wild_save.cpp
 	src/sim/bag.cpp src/sim/medicine.cpp src/sim/form.cpp)
 target_link_libraries(pt_wild PUBLIC pt_battle pt_encounter pt_fs pt_save)
-add_executable(wild_test tests/wild_test.cpp)
+add_executable(wild_test tests/wild_test.cpp tests/wild_items_test.cpp tests/wild_kinds_test.cpp)
 target_link_libraries(wild_test PRIVATE pt_wild)
 add_test(NAME wild COMMAND wild_test)
 add_executable(bag_test tests/bag_test.cpp)

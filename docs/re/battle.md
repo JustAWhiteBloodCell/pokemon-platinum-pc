@@ -1328,7 +1328,7 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229, 44, 45, 128, 219 and 158), the 35 stat-stage moves (Captivate among them), the 3 of effect 49, the 12 of
 effects 1, 67 and 66, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On, Teleport, Focus Energy, Mud Sport, and the 6 of
 effects 113, 106 and 25, the 2 of effect 148 (Future Sight, Doom Desire), Imprison and Magnet Rise (wild_test's moveSurvey prints the
-count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
+count). `tests/wild_items_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
 (Leer, Tail Whip) 245, effect 103 (Quick Attack's priority) 244, effect 18 (Growl) 95, effect 3 (drain: Leech Life,

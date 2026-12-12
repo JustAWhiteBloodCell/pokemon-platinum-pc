@@ -12,4 +12,3 @@ tests/battle_effects_test.cpp 1221
 tests/battle_screen_test.cpp 1318
 tests/field_menu_test.cpp 1522
 tests/play_test.cpp 3554
-tests/wild_test.cpp 1256

@@ -56,7 +56,7 @@ Bits 7-10 of the word at 0x08 are the item's bag pocket, numbered as the bag's t
 (`confirmed`, static). That the game files an item by it is `likely`:
 - the explainer's reading;
 - the items per pocket fit the pockets' sizes: 100 in pocket 3 (100 slots), 64 in pocket 4 (64), 12 in pocket 5 (12);
-- the Potion (17) reads 1 and the Poké Ball (4) reads 2. `tests/wild_test.cpp` checks these two on the ROM.
+- the Potion (17) reads 1 and the Poké Ball (4) reads 2. `tests/wild_items_test.cpp` checks these two on the ROM.
 
 123 with one item of each pocket (68, 17, 1, 328, 149, 137, 55, 428) put it in the pocket this rule names
 (`confirmed` for those eight, by the same check as the sorting below).
@@ -66,7 +66,7 @@ Bits 7-10 of the word at 0x08 are the item's bag pocket, numbered as the bag's t
 The move each TM and HM teaches is a u16 in an ARM9 table at 0x020F0BFC (`formats::item::kMachineMoves`, ARM9 offset 0xF0BFC), one for each of items 328-427 (TM01-TM92,
 then HM01-HM08) in order. The table's 200 bytes end where the item table starts. Its layout is `confirmed` (static,
 `check_battle_data.py`): every entry is a move, and no move appears twice. TM01 teaches move 264, TM02 337, HM01 15
-and HM08 431; `tests/wild_test.cpp` checks these four on the ROM. The game reads the move from here (`confirmed`:
+and HM08 431; `tests/wild_items_test.cpp` checks these four on the ROM. The game reads the move from here (`confirmed`:
 `tools/harness/script_names.py`, check "211 reads bank 647's entry for the TM's move into buffer n", gets those four
 moves, and move 1 when the table's first entry is written to 1). Reader: `formats::item::readMachineMoves`,
 kept in `sim::wild::World::machineMoves`.

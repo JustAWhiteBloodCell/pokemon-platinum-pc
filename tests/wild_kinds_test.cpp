@@ -1,0 +1,287 @@
+// Wild and trainer battles on the synthetic world: the play time, a catch's terrain, double and multi
+// battles, scripted battles, gifts and eggs.
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+#include <map>
+#include <set>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "rom/rom.h"
+#include "rom_fixture.h"
+#include "wild_test.h"
+#include "sim/wild.h"
+
+using namespace pt;
+using namespace pt::sim;
+using battle::Battler;
+
+// A catch's terrain (saves.md, A caught Pokémon's entry): the behaviours with their own, water, then the background's.
+// The play time (saves.md): 5,983 frames are 100 s and 59,826 are 1,000 s, as in the harness; it stops at 999:59:59.
+void playTime() {
+	wild::PlayTime t;
+	wild::advance(t, 5983);
+	PT_CHECK(t.hours == 0 && t.minutes == 1 && t.seconds == 40);
+	wild::advance(t, 59826);
+	PT_CHECK(t.hours == 0 && t.minutes == 18 && t.seconds == 20);
+	wild::PlayTime u;
+	for (int i = 0; i < 5983; ++i)
+		wild::advance(u, 1);
+	PT_CHECK(u.seconds == 40 && u.minutes == 1);
+	wild::PlayTime last{999, 59, 58, 0};
+	wild::advance(last, 300);
+	PT_CHECK(last.hours == 999 && last.minutes == 59 && last.seconds == 59);
+	wild::State s;
+	s.playTime = {12, 34, 56, 1234};
+	auto back = wild::load(wild::save(s));
+	PT_CHECK(back && back->playTime == s.playTime);
+	s.playTime.cycles = wild::cyclesPerSecond;
+	PT_CHECK(!wild::load(wild::save(s)));
+}
+
+void terrains() {
+	wild::World w;
+	w.tiles[0x50] = wild::waterBit;
+	for (std::size_t i = 0; i < w.backgroundTerrains.size(); ++i)
+		w.backgroundTerrains[i] = static_cast<std::uint8_t>(i + 100);
+	PT_CHECK(wild::terrainOf(w, 0x02, 4) == 2 && wild::terrainOf(w, 0x03, 4) == 2 && wild::terrainOf(w, 0x20, 4) == 8);
+	PT_CHECK(wild::terrainOf(w, 0x21, 4) == 1 && wild::terrainOf(w, 0xA8, 4) == 6 && wild::terrainOf(w, 0xA6, 4) == 0x0A);
+	PT_CHECK(wild::terrainOf(w, 0x08, 4) == 5 && wild::terrainOf(w, 0x50, 4) == 7);
+	PT_CHECK(wild::terrainOf(w, 0x00, 4) == 104 && wild::terrainOf(w, 0x05, 22) == 122 && !wild::terrainOf(w, 0x05, 23));
+}
+
+// A trainer of battle kind 2 with two Pokémon: a double battle (battle-doubles.md, Double battles), played to
+// its end.
+void doubles() {
+	wild::World w = world();
+	w.battle.trainers.resize(6);
+	w.battle.parties.resize(6);
+	w.battle.classGenders = {0, 0, 1};
+	w.battle.prizeRates = {0, 0, 25};
+	formats::trainer::Member m;
+	m.level = 3;
+	m.species = 2;
+	w.battle.trainers[4].trainerClass = 2;
+	w.battle.trainers[4].aiFlags = 1;
+	w.battle.trainers[4].battleKind = 2;
+	w.battle.parties[4] = {m, m};
+	w.battle.trainers[5] = w.battle.trainers[4];
+	w.battle.parties[5] = {m, m, m};
+	wild::State s = walker(1);
+	s.party.push_back(member(200, 60));
+	s.party.push_back(member(200, 60));
+	s.party[0].hp = 0;  // the first two able to fight go out: members 1 and 2
+	s.battleSeed = 0x2468ACE0;
+	s.money = 100;
+	const wild::State before = s;
+	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 5}) && s == before);  // three Pokémon: replacements not played
+	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 4}) && s.doubles && !s.battle && s.trainer == 4);
+	if (!s.doubles)
+		return;
+	PT_CHECK((s.doublesMembers == std::array<std::uint8_t, 2>{1, 2}) && s.doubles->rng.state == 0x2468ACE0);
+	PT_CHECK(s.doubles->criticals && s.doubles->aiFlags == 1 && s.doubles->battlers[1].species == 2);
+	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 4}));
+	PT_CHECK(!wild::choose(s, w, {}));  // not the single battle's menu
+	auto saved = wild::load(wild::save(s));
+	PT_CHECK(saved && *saved == s);
+	const std::uint32_t experience = s.party[1].experience;
+	for (int i = 0; i < 20 && s.doubles; ++i) {
+		auto t = wild::chooseDouble(s, w, {battle::Choice{0, 1}, battle::Choice{0, 3}});
+		PT_CHECK(t.has_value());
+		if (!t)
+			return;
+	}
+	PT_CHECK(!s.doubles && s.last == wild::Outcome::Won && s.trainer == 0 && s.money > 100);
+	PT_CHECK(s.party[1].experience > experience && s.party[2].experience > experience && s.party[0].experience == 0);
+	PT_CHECK(!wild::chooseDouble(s, w, {}));
+
+	wild::State three = walker(1);  // member 1 falls and member 2 comes in for it
+	three.party.push_back(member(2, 60));
+	three.party.push_back(member(2, 60));
+	three.party[0].attack = 2;
+	three.party[0].hp = 1;
+	three.battleSeed = 0x13579BDF;
+	PT_CHECK(wild::beginTrainer(three, w, {.enemy1 = 4}) && three.doubles && three.doubles->playerReserves == 1);
+	auto aim = [&] {  // at a standing foe
+		const std::uint8_t foe = three.doubles->battlers[1].hp > 0 ? 1 : 3;
+		return std::array<battle::Choice, 2>{battle::Choice{0, foe}, battle::Choice{0, foe}};
+	};
+	for (int i = 0; i < 20 && three.doubles && three.doubles->replacing == 4; ++i)
+		PT_CHECK(wild::chooseDouble(three, w, aim()));
+	PT_CHECK(three.doubles && three.doubles->replacing == 0);
+	if (!three.doubles || three.doubles->replacing != 0)
+		return;
+	const wild::State waiting = three;
+	PT_CHECK(!wild::chooseDouble(three, w, {}) && three == waiting);
+	PT_CHECK(!wild::replaceDouble(three, w, 0) && !wild::replaceDouble(three, w, 1) && !wild::replaceDouble(three, w, 9));
+	PT_CHECK(wild::replaceDouble(three, w, 2) && three.party[0].hp == 0 && three.doublesMembers[0] == 2);
+	PT_CHECK(three.doubles->battlers[0].hp == three.party[2].hp && three.doubles->playerReserves == 0);
+	PT_CHECK(!wild::replaceDouble(three, w, 2));
+	for (int i = 0; i < 30 && three.doubles; ++i)
+		PT_CHECK(wild::chooseDouble(three, w, aim()));
+	PT_CHECK(!three.doubles && three.last.has_value());
+
+	wild::State one = walker(1);  // one able to fight: refused
+	one.party.push_back(member(200, 60));
+	one.party[1].hp = 0;
+	PT_CHECK(!wild::beginTrainer(one, w, {.enemy1 = 4}) && !one.doubles);
+}
+
+// Command 672's multi battle: the player's one out and a partner against two trainers of one Pokémon each (battle.md,
+// Multi battles), played to its end.
+void multis() {
+	wild::World w = world();
+	w.battle.trainers.resize(7);
+	w.battle.parties.resize(7);
+	w.battle.classGenders = {0, 0, 1};
+	w.battle.prizeRates = {0, 0, 25};
+	formats::trainer::Member m;
+	m.level = 3;
+	m.species = 2;
+	for (std::size_t t = 4; t <= 6; ++t) {
+		w.battle.trainers[t].trainerClass = 2;
+		w.battle.trainers[t].aiFlags = static_cast<std::uint32_t>(t);
+		w.battle.parties[t] = {m};
+	}
+	w.battle.parties[3] = {m, m};
+	wild::State s = walker(1);
+	s.party.push_back(member(200, 60));
+	s.battleSeed = 0x2468ACE0;
+	s.money = 100;
+	const wild::State before = s;
+	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 4, .partner = 3, .enemy2 = 6}) && s == before);  // two Pokémon
+	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 4, .partner = 5, .enemy2 = 6}) && s.doubles && s.trainer == 4 &&
+	         s.secondTrainer == 6 && s.partner == 5);
+	if (!s.doubles)
+		return;
+	PT_CHECK(s.doubles->multi && s.doubles->aiFlags == 4 && s.doubles->partnerFlags == 5 && s.doubles->secondFlags == 6);
+	PT_CHECK(s.doubles->battlers[2].species == 2 && s.doubles->battlers[2].trainerId == 0 && s.doubles->playerReserves == 1);
+	s.traded.push_back({.personality = 0x1234u, .trainerName = {0x12B, 0xFFFF}, .trainerGender = 1, .language = 2,
+	                    .level = 9, .contest = {1, 2, 3, 4, 5}});
+	auto saved = wild::load(wild::save(s));
+	PT_CHECK(saved && *saved == s && saved->traded.size() == 1);
+	const std::uint32_t experience = s.party[0].experience;
+	for (int i = 0; i < 20 && s.doubles; ++i) {
+		const std::uint8_t foe = s.doubles->battlers[1].hp > 0 ? 1 : 3;
+		auto t = wild::chooseDouble(s, w, {battle::Choice{0, foe}, battle::Choice{3, 9}});  // the second is not read
+		PT_CHECK(t.has_value() && t->partner.has_value());
+		if (!t)
+			return;
+	}
+	PT_CHECK(!s.doubles && s.last == wild::Outcome::Won && s.trainer == 0 && s.secondTrainer == 0 && s.partner == 0);
+	PT_CHECK(s.party[0].experience > experience && s.party[1].experience == before.party[1].experience);
+	auto one = battle::prize(4, w.battle);
+	PT_CHECK(one && s.money == 100 + 2 * *one);
+}
+
+// Command 701's wild battle (battle.md, A scripted wild battle): the wild Pokémon's draws from the field generator,
+// the battle against the first member able to fight, and the step counter kept.
+void scripted() {
+	wild::World w = world();
+	w.zonePlaces = {7, 9};
+	wild::State s = walker(1);
+	s.party.push_back(member(200, 60));
+	s.party[0].hp = 0;
+	s.field.state = 0x12345678u;
+	s.steps = 3;
+	s.battleSeed = 0x3A0C5E8Eu;
+	const wild::State before = s;
+	PT_CHECK(!wild::beginScripted(s, w, 1, 0, 0, 15) && s == before);  // no species 0
+	s.party[0].ability = 28;  // Synchronize at slot 0, fainted: its draws are not played
+	PT_CHECK(!wild::beginScripted(s, w, 1, 0, 2, 15));
+	s.party[0].ability = before.party[0].ability;
+	PT_CHECK(wild::beginScripted(s, w, 1, 0, 2, 15) && s.battle && s.fighting == 1 && s.steps == 3);
+	if (!s.battle)
+		return;
+	// The draws as the harness saw for seed 0x12345678: personality 0x768710E8, IVs 0x1211185A, 16 in all.
+	Lcg field{0x12345678u};
+	auto want = battle::wildPokemon(field, 2, 15, w.battle);
+	PT_CHECK(want && s.battle->battlers[1] == *want && s.field.state == field.state);
+	PT_CHECK(s.battle->battlers[1].personality == 0x768710E8u && s.battle->battlers[1].ivs == 0x1211185Au);
+	PT_CHECK(s.battle->kind == battle::Kind::Wild && s.battle->criticals && s.battlePlace == 9 && !s.battleSeed);
+	PT_CHECK(!wild::beginScripted(s, w, 1, 0, 2, 15));  // a battle already on
+}
+
+void gifts() {
+	wild::World w = world();
+	w.zonePlaces = {7, 9};
+	wild::State s;
+	s.field.state = 0x12345678u;
+	s.trainerId = 0xC8CE7175u;
+	s.party = {member(50, 30)};
+	w.battle.species[2].friendship = 70;  // the species' base, which a gift starts with
+	auto got = wild::receive(s, w, 1, 2, 5, 0);
+	PT_CHECK(got && *got && s.party.size() == 2);
+	if (s.party.size() == 2) {
+		const Battler &b = s.party[1];
+		PT_CHECK(b.species == 2 && b.level == 5 && b.personality == 0x84EA0B71u && b.ivs == 0x3A70598Au);
+		PT_CHECK(b.trainerId == 0xC8CE7175u && b.experience == 5000 && b.hp == b.maxHp && b.moves[0] == 33);
+		PT_CHECK(b.friendship == 70);
+	}
+	PT_CHECK(s.caught.size() == 1 && s.caught[0] == (wild::Catch{0x84EA0B71u, 4, 9, 24, 5}));
+	PT_CHECK((s.dexCaught[0] & 2) != 0 && (s.dexSeen[0] & 2) != 0);
+
+	// Six in the party: the four draws, nothing added.
+	wild::State full = s;
+	full.party.resize(6, member(50, 30));
+	full.dexCaught = full.dexSeen = {};
+	Lcg after = full.field;
+	for (int i = 0; i < 4; ++i)
+		after.next();
+	got = wild::receive(full, w, 1, 2, 5, 0);
+	PT_CHECK(got && !*got && full.party.size() == 6 && full.field == after && full.caught.size() == 1);
+	PT_CHECK(full.dexCaught[0] == 0 && full.dexSeen[0] == 0);
+
+	// Refused, with nothing drawn: a zone past the World's, no species.
+	const Lcg before = s.field;
+	PT_CHECK(!wild::receive(s, w, 2, 2, 5, 0) && !wild::receive(s, w, 1, 9, 5, 0));
+	PT_CHECK(s.field == before && s.party.size() == 2);
+	// A held item goes with it (tools/harness/save_gift.py, held).
+	got = wild::receive(s, w, 1, 2, 5, 17);
+	PT_CHECK(got && *got && s.party.size() == 3 && s.party.back().item == 17);
+}
+
+// Command 151's egg (script-commands/100-199.md, Command 151; tools/harness/script_egg.py): the four draws as
+// for 150, at level 1, an egg with its species' cycles as friendship, no Pokédex bit; nothing with six in the
+// party. An egg never fights: the battle sends in the first member that is not one.
+void eggs() {
+	wild::World w = world();
+	wild::State s;
+	s.field.state = 0x12345678u;
+	s.trainerId = 0xC8CE7175u;
+	s.party = {member(50, 30)};
+	w.battle.species[2].eggCycles = 10;
+	auto got = wild::receiveEgg(s, w, 2, 2011);
+	PT_CHECK(got && *got && s.party.size() == 2);
+	if (s.party.size() == 2) {
+		const Battler &b = s.party[1];
+		PT_CHECK(b.egg && b.species == 2 && b.level == 1 && b.personality == 0x84EA0B71u && b.ivs == 0x3A70598Au);
+		PT_CHECK(b.trainerId == 0xC8CE7175u && b.friendship == 10 && b.hp == b.maxHp);
+		PT_CHECK(!battle::able(b) && battle::able(s.party[0]));
+	}
+	PT_CHECK(s.caught.size() == 1 && s.caught[0] == (wild::Catch{0x84EA0B71u, 4, 0, 0, 0, 2011}));
+	PT_CHECK(s.dexCaught == wild::DexBits{} && s.dexSeen == wild::DexBits{});
+	PT_CHECK(wild::load(wild::save(s)) == s);
+
+	wild::State full = s;
+	full.party.resize(6, member(50, 30));
+	const wild::State before = full;
+	got = wild::receiveEgg(full, w, 2, 2011);
+	PT_CHECK(got && !*got && full == before);
+	PT_CHECK(!wild::receiveEgg(s, w, 9, 2011) && s.party.size() == 2);
+
+	// The egg first, a member able to fight second: the battle sends in the second.
+	wild::State lead = walker(1);
+	lead.party = {s.party[1], member(200, 60)};
+	lead.field.state = 0x12345678u;
+	PT_CHECK(wild::beginScripted(lead, w, 1, 0, 2, 15) && lead.fighting == 1);
+	wild::State eggOnly = walker(1);
+	eggOnly.party = {s.party[1]};
+	PT_CHECK(!wild::beginScripted(eggOnly, w, 1, 0, 2, 15));
+}

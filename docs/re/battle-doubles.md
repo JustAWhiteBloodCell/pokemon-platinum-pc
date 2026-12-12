@@ -203,7 +203,7 @@ take back their HP, PP, level, stats, moves, experience and effort values, and a
 money, as in a single battle. After a turn that leaves a player battler `replacing`, `sim::wild::replaceDouble`
 brings in a member able to fight that is not out, and the fainted one takes back its fields; chooseDouble waits for
 it. Refused: a second trainer without a partner or the other way round (multi battles below), a trainer of
-kind 2 with other than two Pokémon, and a party with fewer than two able to fight. `tests/wild_test.cpp` plays one to
+kind 2 with other than two Pokémon, and a party with fewer than two able to fight. `tests/wild_kinds_test.cpp` plays one to
 a win on synthetic data. Before a turn, `chooseDouble` also refuses a standing member's choice aimed at a fainted foe
 or the ally (`battle::aimed`): the game retargets only a foe that falls during the turn, and play offers only
 standing foes. `battle::played` says whether a move is one the engine plays, so a menu can leave out the rest.
