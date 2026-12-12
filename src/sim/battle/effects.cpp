@@ -599,6 +599,20 @@ Bench benchOf(BattleState &s, std::uint8_t battler) {
 
 }  // namespace
 
+void intimidate(BattleState &state, std::uint8_t battler) {
+	if (state.battlers[battler].ability != raw(Ability::Intimidate) || !standing(state, battler)) {
+		return;
+	}
+	constexpr std::array kAttackKept{Ability::ClearBody, Ability::WhiteSmoke, Ability::HyperCutter};
+	for (std::uint8_t foe = battler % kSides ^ 1u; foe < state.count; foe += kSides) {
+		Battler &f = state.battlers[foe];
+		if (standing(state, foe) && !std::ranges::contains(kAttackKept, static_cast<Ability>(f.ability)) &&
+		    f.stages[Attack] != kMinStage) {
+			--f.stages[Attack];
+		}
+	}
+}
+
 void swapIn(BattleState &state, std::uint8_t battler, std::size_t index) {
 	Bench b = benchOf(state, battler);
 	const Battler newcomer = b.member[index];
@@ -610,7 +624,7 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index) {
 	}
 	going.stages.fill(kNeutralStage);
 	going.condition = 0;
-	going.status &= ~kToxicCounter;  // battle-moves.md, Toxic
+	going.status = statusKept(going);  // battle-moves.md, Toxic; battle.md, Abilities
 	going.moveEffects = 0;
 	going.counters = 0;
 	b.place[index] = b.out;
@@ -630,6 +644,7 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index) {
 	in.moveEffects = 0;
 	in.counters = 0;
 	let(state, battler);
+	intimidate(state, battler);
 	// It came in during the turn: it counts from the next, as one sent in after a faint (battle-moves.md,
 	// Roar and Whirlwind).
 	state.arrived[battler] = state.turns + 1;

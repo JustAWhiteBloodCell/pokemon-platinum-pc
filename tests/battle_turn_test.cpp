@@ -234,8 +234,26 @@ void turns() {
 		}
 		PT_CHECK(dealt[0] > dealt[1]);
 	}
-	// Abilities (battle.md, Abilities): Intimidate refuses the battle; Shed Skin only with a status.
-	for (const auto &[ability, status, plays] : {std::tuple{Ability::Intimidate, std::uint32_t{0}, false},
+	// Intimidate (battle.md, Abilities): a lead's lowers the foe's Attack as the battle begins, not past
+	// Hyper Cutter.
+	for (const Ability foes : {Ability::Overgrow, Ability::HyperCutter}) {
+		Battler mine = wild(31).battlers[0], theirs = wild(31).battlers[1];
+		theirs.ability = raw(Ability::Intimidate);
+		mine.ability = raw(foes);
+		const BattleState opened = begin(Kind::Wild, mine, theirs, 1, false);
+		const int expected = foes == Ability::Overgrow ? kNeutralStage - 1 : kNeutralStage;
+		PT_CHECK(opened.battlers[0].stages[Attack] == expected);
+	}
+	// Natural Cure (battle.md, Abilities): no status is kept as its battler leaves.
+	{
+		Battler cured = wild(37).battlers[0];
+		cured.status = kPoisoned;
+		PT_CHECK(statusKept(cured) == kPoisoned);
+		cured.ability = raw(Ability::NaturalCure);
+		PT_CHECK(statusKept(cured) == 0);
+	}
+	// Abilities (battle.md, Abilities): Static refuses the battle; Shed Skin only with a status.
+	for (const auto &[ability, status, plays] : {std::tuple{Ability::Static, std::uint32_t{0}, false},
 	                                             std::tuple{Ability::ShedSkin, std::uint32_t{0}, true},
 	                                             std::tuple{Ability::ShedSkin, kPoisoned, false}}) {
 		BattleState held = wild(29);

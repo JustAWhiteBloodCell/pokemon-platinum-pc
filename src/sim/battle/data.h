@@ -71,6 +71,9 @@ struct StatChange {
 
 [[nodiscard]] std::optional<StatChange> statChange(const formats::move::Move &move);
 
+// The status battler `b` keeps as it leaves the battle or the battle ends (battle.md, Abilities): none with
+// Natural Cure, else its own without Toxic's counter (battle-moves.md, Toxic).
+[[nodiscard]] std::uint32_t statusKept(const Battler &b);
 // Whether the engine plays `b`'s ability as it stands, in a double battle if `doubles` (battle.md,
 // Abilities).
 [[nodiscard]] bool abilityPlayed(const Battler &b, bool doubles);

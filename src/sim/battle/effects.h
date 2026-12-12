@@ -93,6 +93,9 @@ void pass(BattleState &state);
 
 // The holds `battler` has on others end, as it faints or leaves (battle-moves.md, Wrap and Bind).
 void let(BattleState &state, std::uint8_t battler);
+// Battler `battler`'s Intimidate as it comes in (battle.md, Abilities): each foe standing loses an Attack
+// stage, unless Clear Body, White Smoke or Hyper Cutter keeps it or it is at the floor. No draw.
+void intimidate(BattleState &state, std::uint8_t battler);
 // In a double battle a battler at 0 HP is reset at once, its holds end and the experience is given
 // (battle-doubles.md, Double battles: the end); a single battle ends instead, and nothing is done here.
 [[nodiscard]] Result<void> knockedOut(BattleState &state, std::uint8_t battler, const Data &data, Turn &turn);

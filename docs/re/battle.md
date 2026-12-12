@@ -1381,24 +1381,37 @@ in the table refuses the battle as an unplayed move does: at each turn's start, 
 ability that acts with a status. The table is in data.cpp (`abilityPlayed`); what each ability does is public
 knowledge, a `guess` for each until a harness run plays it.
 
-Refused always: Drizzle, Speed Boost, Static, Water Absorb, Compound Eyes, Color Change, Intimidate, Rough
-Skin, Wonder Guard, Effect Spore, Natural Cure, Huge Power, Poison Point, Soundproof, Sand Stream, Pressure,
-Thick Fat, Flame Body, Truant, Hustle, Cute Charm, Forecast, Marvel Scale, Drought, Pure Power, Tangled Feet,
-Rivalry, Steadfast, Anger Point, Heatproof, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill
-Link, No Guard, Stall, Technician, Forewarn, Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock,
-Snow Warning and Bad Dreams. Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in a
-double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status;
-Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or
-refused where they act, by the code that reads them: the rest, among them the pinch abilities, Levitate,
-Synchronize and the weather abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do
-nothing the battle reads (`guess`); Sturdy acts only on the one-hit moves, which are refused.
+Refused always: Drizzle, Speed Boost, Static, Water Absorb, Compound Eyes, Color Change, Rough Skin, Wonder
+Guard, Effect Spore, Huge Power, Poison Point, Soundproof, Sand Stream, Pressure, Thick Fat, Flame Body,
+Truant, Hustle, Cute Charm, Forecast, Marvel Scale, Drought, Pure Power, Tangled Feet, Rivalry, Steadfast,
+Anger Point, Heatproof, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall,
+Technician, Forewarn, Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, Snow Warning and Bad
+Dreams. Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in a double battle; Sticky
+Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status; Aftermath as its battler
+faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused where they act, by the
+code that reads them: the rest, among them the pinch abilities, Levitate, Synchronize and the weather
+abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do nothing the battle reads
+(`guess`); Sturdy acts only on the one-hit moves, which are refused.
 
-With the table, 490 single-battle trainers have nothing refused up front, from 722. The abilities ranked by
-the single-battle trainers they hold up (`PT_RANK_MOVES`), the number alone after: Intimidate 78 (37), Natural
-Cure 66 (28), Static 37 (24), Cute Charm 35 (16), Rivalry 33 (28), Thick Fat 28 (17), Soundproof 28 (10),
-Pressure 20 (4), Hustle 17 (6), Pure Power 15 (7), Steadfast 13 (2), Snow Warning 11 (2), Flame Body 8 (3),
-Sand Stream 7 (3), Water Absorb 6 (2), Technician 6 (1). None of the recorded battles (build/*.txt) holds one,
-so no record lost a turn.
+With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
+Cure played, 570. The abilities left, ranked by the single-battle trainers they hold up (`PT_RANK_MOVES`), the
+number alone after: Static 37 (28), Cute Charm 35 (16), Rivalry 33 (28), Thick Fat 28 (18), Soundproof 28
+(10), Pressure 20 (5), Hustle 17 (10), Pure Power 15 (7), Steadfast 13 (2), Snow Warning 11 (2). None of the
+recorded battles (build/*.txt) holds one, so no record lost a turn.
+
+**Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
+faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep
+it, and a stage at -6 stays. The game acts after a send-in at the next turn's start, before anything reads it
+(`likely`, from the explainer; a substitute and Mist, which would keep it too, are not played). `confirmed`:
+`battle_turns.py`'s intim cases, a trainer's lead at 5 HP falling to the player's Tackle and a reserve with
+Intimidate coming in, against the player as it is, with Hyper Cutter, with Clear Body and at -6: 16 cases, 80
+of 80 turns the same. With no drop, 60 of 64; with nothing keeping it, 40 of 48; past -6, 76 of 80. The
+battle-start path is the same rule, from the explainer (`likely`): a case's record begins after it.
+
+**Natural Cure** (30): its battler's status is cleared as it leaves the battle by a switch, and as the battle
+ends in a win or an escape; not at a faint (`likely`, from the explainer: the switch's and the end's scripts
+write 0 to the status and the party's). The engine clears it in the trainer's reserve swap and in every
+write-back of the player's members to the party (`statusKept`). Not run in the harness.
 
 ## The AI's ability guess
 

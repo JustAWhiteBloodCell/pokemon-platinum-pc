@@ -86,8 +86,8 @@ namespace {
 // refused as its battler faints (effects.cpp).
 constexpr std::array kUnplayedAbilities{
 	Ability::Drizzle, Ability::SpeedBoost, Ability::Static, Ability::WaterAbsorb, Ability::CompoundEyes,
-	Ability::ColorChange, Ability::Intimidate, Ability::RoughSkin, Ability::WonderGuard, Ability::EffectSpore,
-	Ability::NaturalCure, Ability::HugePower, Ability::PoisonPoint, Ability::Soundproof, Ability::SandStream,
+	Ability::ColorChange, Ability::RoughSkin, Ability::WonderGuard, Ability::EffectSpore,
+	Ability::HugePower, Ability::PoisonPoint, Ability::Soundproof, Ability::SandStream,
 	Ability::Pressure, Ability::ThickFat, Ability::FlameBody, Ability::Truant, Ability::Hustle,
 	Ability::CuteCharm, Ability::Forecast, Ability::MarvelScale, Ability::Drought, Ability::PurePower,
 	Ability::TangledFeet, Ability::Rivalry, Ability::Steadfast, Ability::AngerPoint, Ability::Heatproof,
@@ -101,6 +101,10 @@ constexpr std::array kHeldItemAbilities{Ability::StickyHold, Ability::Gluttony, 
 constexpr std::array kStatusAbilities{Ability::ShedSkin, Ability::EarlyBird};
 
 }  // namespace
+
+std::uint32_t statusKept(const Battler &b) {
+	return b.ability == raw(Ability::NaturalCure) ? 0 : b.status & ~kToxicCounter;
+}
 
 bool abilityPlayed(const Battler &b, bool doubles) {
 	const auto a = static_cast<Ability>(b.ability);

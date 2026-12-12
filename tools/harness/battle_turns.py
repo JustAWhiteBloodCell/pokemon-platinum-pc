@@ -504,6 +504,19 @@ CASES.update({
 	                           (1, 0x2C): bytes([5, 0])})
 	   for k in range(4)},
 })
+# Intimidate (22): a trainer's lead at 5 HP falls to the player's Tackle and a reserve with Intimidate comes
+# in: against the player as it is, with Hyper Cutter (52) or Clear Body (29), and with its Attack already at -6.
+INTIMIDATE, HYPER_CUTTER, CLEAR_BODY = 22, 52, 29
+CASES.update({
+	**{f"intim-{name}{k}": Case(TRAINER, (0x83000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
+	                            {**LONG, (1, HP): u16(5), (1, LEVEL): bytes([2]), (1, 0x0C): u16(33) + u16(0),
+	                             **extra},
+	                            switch="enemy", reserves=((19, (33,), INTIMIDATE),))
+	   for i, (name, extra) in enumerate((("plain", {}), ("cutter", {(0, ABILITY): bytes([HYPER_CUTTER])}),
+	                                      ("clear", {(0, ABILITY): bytes([CLEAR_BODY])}),
+	                                      ("floor", {(0, 0x19): bytes([0])})))
+	   for k in range(4)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

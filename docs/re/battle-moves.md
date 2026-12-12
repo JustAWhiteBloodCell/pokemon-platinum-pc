@@ -27,10 +27,10 @@ With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain
 Toxic Spikes, Beat Up, Dig, Brine, Yawn, Psych Up, Fling, Steel Wing, Recycle, Petal Dance, Memento,
 Whirlpool, Leaf Storm, Wring Out, SolarBeam, Last Resort and Role Play played, 751 of 921 trainers use no
 refused move. Counting every kind refused up front (moves, held items and abilities the engine does not play,
-and in a party of two or more a reserve's Wonder Guard or Normalize, or Adaptability), 490 single-battle
-trainers have none; it was 722 before unplayed abilities were refused (battle.md, Abilities), as they were
-ignored before; the same run lists them ranked. A Levitate reserve held up 29 trainers alone before the
-switch-out test read it (battle.md, The trainer's switch-out test).
+and in a party of two or more a reserve's Wonder Guard or Normalize, or Adaptability), 570 single-battle
+trainers have none (battle.md, Abilities: 722 before unplayed abilities were refused, 490 then, 570 with
+Intimidate and Natural Cure played); the same run lists them ranked. A Levitate reserve held up 29 trainers
+alone before the switch-out test read it (battle.md, The trainer's switch-out test).
 
 ## Recoil
 
