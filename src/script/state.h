@@ -206,6 +206,8 @@ struct Menu {
 	std::uint8_t columns = 1;
 	// Set up by 65 or 69, whose answer goes on a frame later than 64's (game-scripts.md, Choice menus).
 	bool own = false;
+	// 742's list: its options but the last name moves (moveNameBank), the last an entry of `bank`.
+	bool moveNames = false;
 	// 774's list (script-commands/700-799.md, Command 774): the first row shown, and the variables the first row and
 	// the cursor's row in the window are written back to after each move; none for 71's.
 	std::uint8_t top = 0;
@@ -1180,6 +1182,15 @@ struct ScriptState {
 	// Play's: the ribbons given so far, by member, which its save writes (script-commands/500-599.md, Commands 560, 561
 	// and 563). The scripts never read them.
 	std::vector<RibbonKept> ribbonsKept;
+	// 748's window of a tutor move's costs, at its tile, until 749 closes it (script-commands/700-799.md, Commands
+	// 742, 748 and 749).
+	struct TutorCosts {
+		std::uint8_t x = 0, y = 0;
+		std::uint16_t move = 0;
+		std::array<std::uint8_t, 4> costs{};
+		bool operator==(const TutorCosts &) const = default;
+	};
+	std::optional<TutorCosts> tutorCosts;
 	// Save section 34's u32 at + 4, bit n the trendy word n learned, which 637 sets and 639 reads; none where no save
 	// gives it, and those then fail (script-commands/600-699.md, Commands 637 and 639). Whoever keeps the save writes it
 	// back.

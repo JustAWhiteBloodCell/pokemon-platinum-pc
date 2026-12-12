@@ -45,6 +45,28 @@ Result<std::vector<std::uint16_t>> prizes(rom::Bytes arm9) {
 	return out;
 }
 
+Result<std::vector<TutorMove>> tutorMoves(rom::Bytes table) {
+	constexpr std::size_t kCostsAt = 2, kGroupAt = 8;
+	if (table.size() < kTutorRows * kTutorRowBytes) {
+		return std::unexpected(Error{"the move tutor's table is cut short"});
+	}
+	std::vector<TutorMove> out;
+	for (std::size_t i = 0; i < kTutorRows; ++i) {
+		const std::size_t at = kTutorRowBytes * i;
+		TutorMove row{rom::le16(table, at), {}, 0};
+		for (std::size_t c = 0; c < row.costs.size(); ++c) {
+			row.costs[c] = table[at + kCostsAt + c];
+		}
+		const std::uint32_t group = rom::le32(table, at + kGroupAt);
+		if (group >= kTutorGroups) {
+			return std::unexpected(Error{std::format("the move tutor's row {} has group {}", i, group)});
+		}
+		row.group = static_cast<std::uint8_t>(group);
+		out.push_back(row);
+	}
+	return out;
+}
+
 Result<std::vector<std::uint16_t>> ribbonFields(rom::Bytes arm9) {
 	if (!rom::fits(arm9, kRibbonTable.offset, kRibbonCount * kRibbonRowBytes)) {
 		return std::unexpected(Error{"the ribbon table lies outside the ARM9 code"});

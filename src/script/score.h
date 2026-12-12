@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -31,6 +32,21 @@ inline constexpr std::size_t kPrizeEntries = 19, kPrizeHalfwords = 2;
 
 // The table's halfwords, in order. Refused: a table outside the code.
 [[nodiscard]] Result<std::vector<std::uint16_t>> prizes(rom::Bytes arm9);
+
+// The move tutor's table (script-commands/700-799.md, Commands 742, 748 and 749): overlay 5's rows of a move, its
+// four costs, two unused bytes and its group.
+struct TutorMove {
+	std::uint16_t move = 0;
+	std::array<std::uint8_t, 4> costs{};
+	std::uint8_t group = 0;
+	bool operator==(const TutorMove &) const = default;
+};
+inline constexpr rom::CodeTable kTutorTable{5, 0x2FF64};  // 0x02200CE4 in RAM
+inline constexpr std::size_t kTutorRows = 38, kTutorRowBytes = 12;
+inline constexpr std::uint8_t kTutorGroups = 3;
+
+// The rows, in order. Refused: a short table, a group past 2.
+[[nodiscard]] Result<std::vector<TutorMove>> tutorMoves(rom::Bytes table);
 
 // The ribbon table (script-commands/500-599.md, Commands 560, 561 and 563): each row's u32 at + 0 is a ribbon's party
 // field.

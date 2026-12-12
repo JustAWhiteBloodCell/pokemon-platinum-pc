@@ -110,6 +110,83 @@ Commands::Meaning show(Command command, bool list) {
 	};
 }
 
+// 742 (script-commands/700-799.md, Commands 742, 748 and 749): a party slot and a group (values), then a variable;
+// shows the tutor's moves of that group as a list at (20, 1), in the table's order, then bank 361's entry 5 (value
+// kMenuCancelled), and waits as 71 does: A gives the move, B kMenuCancelled. With a slot the game keeps only the
+// moves the member can learn and does not know, which the engine does not know, and refuses.
+Result<Flow> onTutorList(Machine &m) {
+	constexpr std::uint16_t kNoSlot = 0xFF, kChoiceTexts = 361, kQuitEntry = 5;
+	constexpr std::uint8_t kX = 20, kY = 1;
+	auto asked = values<2>(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	auto answer = m.u16();
+	if (!answer) {
+		return std::unexpected(answer.error());
+	}
+	const auto [slot, group] = *asked;
+	if (slot != kNoSlot) {
+		return fail(std::format("742 for party slot {}: which moves a member can learn is not known", slot));
+	}
+	const std::span<const TutorMove> table = m.input().tutorMoves;
+	if (table.size() != kTutorRows) {
+		return fail("742 needs the move tutor's table from overlay 5");
+	}
+	if (group >= kTutorGroups) {
+		return fail(std::format("742 with group {}: the table has {}", group, kTutorGroups));
+	}
+	if (auto set = setVariable(m.state(), *answer, kMenuAsking); !set) {
+		return std::unexpected(set.error());
+	}
+	Menu menu{kX, kY, 0, true, *answer, kChoiceTexts, {}, false, 0};
+	for (const TutorMove &row : table) {
+		if (row.group == group) {
+			menu.options.push_back(MenuOption{row.move, row.move});
+		}
+	}
+	menu.options.push_back(MenuOption{kQuitEntry, kMenuCancelled});
+	menu.list = true;
+	menu.moveNames = true;
+	m.state().menu = std::move(menu);
+	return show(Command::TutorList, true)(m);
+}
+
+// 748 (script-commands/700-799.md, Commands 742, 748 and 749): a tile x and y (bytes), a move (a value) and a variable
+// (what the game does with it is not known); opens the window of the move's four costs there and holds the script 7
+// frames. A move not in the table is refused.
+Result<Flow> onOpenTutorCosts(Machine &m) {
+	constexpr std::uint16_t kHeldFrames = 7;
+	auto x = m.u8();
+	auto y = x ? m.u8() : std::unexpected(x.error());
+	if (!y) {
+		return std::unexpected(y.error());
+	}
+	auto move = values<1>(m);
+	auto unused = move ? m.u16() : std::unexpected(move.error());
+	if (!unused) {
+		return std::unexpected(unused.error());
+	}
+	const std::span<const TutorMove> table = m.input().tutorMoves;
+	const auto row = std::ranges::find(table, (*move)[0], &TutorMove::move);
+	if (row == table.end()) {
+		return fail(std::format("748: move {} is not in the move tutor's table", (*move)[0]));
+	}
+	m.state().tutorCosts = ScriptState::TutorCosts{*x, *y, row->move, row->costs};
+	m.context().until = Until::Frames;
+	m.context().wait = kHeldFrames - 1;
+	return Flow::Yield;
+}
+
+// 749 (script-commands/700-799.md, Commands 742, 748 and 749): no operands; closes 748's window.
+Result<Flow> onCloseTutorCosts(Machine &m) {
+	if (!m.state().tutorCosts) {
+		return fail("749: no tutor's window is open");
+	}
+	m.state().tutorCosts.reset();
+	return Flow::Continue;
+}
+
 // 774 (script-commands/700-799.md, Command 774): two variables, the first row shown and the cursor's row in the window;
 // shows 68's list from there as 71 does, and writes both back after each move. The game takes any values; the engine
 // refuses a place outside the list.
@@ -978,6 +1055,9 @@ void addTextCommands(Commands &c) {
 	c.set(Command::HasCoins, onHasCoins);
 	c.set(Command::TakeCoins, onTakeCoins);
 	c.set(Command::ShowListFrom, onShowListFrom);
+	c.set(Command::TutorList, onTutorList);
+	c.set(Command::OpenTutorCosts, onOpenTutorCosts);
+	c.set(Command::CloseTutorCosts, onCloseTutorCosts);
 	c.set(Command::TeachTrendyWord, onTeachTrendyWord);
 	c.set(Command::AllTrendyWords, onAllTrendyWords);
 	for (const CountBox *kind : {&kMoneyBox, &kCoinBox}) {

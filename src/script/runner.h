@@ -12,6 +12,7 @@
 #include "rom/bytes.h"
 #include "rom/rom.h"
 #include "script/command_ids.h"
+#include "script/score.h"
 #include "script/state.h"
 
 // Runs the game's scripts over a ScriptState (docs/design/script-runner.md). Commands come from the script files'
@@ -186,6 +187,8 @@ struct Input {
 	std::span<const std::uint16_t> prizes = {};
 	// The ribbon table's fields (`ribbonFields`), asked by 560 and 561; empty where no code is given, and they then fail.
 	std::span<const std::uint16_t> ribbonFields = {};
+	// The move tutor's table (`tutorMoves`), asked by 742 and 748; empty where no code is given, and they then fail.
+	std::span<const TutorMove> tutorMoves = {};
 	// Each party member's ribbon words (kRibbonRuns' u32s: A + 0x1C, B + 0x14, C + 0x18), in party order, asked by 560;
 	// none where no party is given, and 560 and 561 then fail.
 	std::optional<std::vector<std::array<std::uint32_t, 3>>> partyRibbons = {};

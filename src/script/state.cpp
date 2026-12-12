@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 144;
+constexpr std::uint32_t kVersion = 145;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -410,7 +410,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, menu.bank, 2);
 	put(out, menu.shown ? 1 : 0, 1);
 	put(out, menu.age, 2);
-	put(out, packed({menu.fromRight, menu.fromBottom, menu.list, menu.own}), 1);
+	put(out, packed({menu.fromRight, menu.fromBottom, menu.list, menu.own, menu.moveNames}), 1);
 	put(out, menu.columns, 1);
 	put(out, menu.top, 1);
 	put(out, menu.keptIn ? 1 : 0, 1);
@@ -541,6 +541,14 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	for (const RibbonKept &k : s.ribbonsKept) {
 		put(out, k.personality, 4);
 		put(out, k.field, 2);
+	}
+	put(out, s.tutorCosts ? 1 : 0, 1);
+	const ScriptState::TutorCosts costs = s.tutorCosts.value_or(ScriptState::TutorCosts{});
+	put(out, costs.x, 1);
+	put(out, costs.y, 1);
+	put(out, costs.move, 2);
+	for (const std::uint8_t c : costs.costs) {
+		put(out, c, 1);
 	}
 	put(out, s.trendyWords ? 1 : 0, 1);
 	put(out, s.trendyWords.value_or(0), 4);
@@ -1159,7 +1167,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto menuShown = r.get(1);
 	menu.age = static_cast<std::uint16_t>(r.get(2));
 	const auto edges = r.get(1);
-	const bool edgesKnown = unpack(edges, {&menu.fromRight, &menu.fromBottom, &menu.list, &menu.own});
+	const bool edgesKnown = unpack(edges, {&menu.fromRight, &menu.fromBottom, &menu.list, &menu.own, &menu.moveNames});
 	menu.columns = static_cast<std::uint8_t>(r.get(1));
 	menu.top = static_cast<std::uint8_t>(r.get(1));
 	const auto keptOn = r.get(1);
@@ -1410,6 +1418,22 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	for (std::uint64_t n = r.get(1), i = 0; i < n && !r.past; ++i) {
 		const auto personality = static_cast<std::uint32_t>(r.get(4));
 		s.ribbonsKept.push_back(RibbonKept{personality, static_cast<std::uint16_t>(r.get(2))});
+	}
+	{
+		const auto hasCosts = r.get(1);
+		ScriptState::TutorCosts costs;
+		costs.x = static_cast<std::uint8_t>(r.get(1));
+		costs.y = static_cast<std::uint8_t>(r.get(1));
+		costs.move = static_cast<std::uint16_t>(r.get(2));
+		for (std::uint8_t &c : costs.costs) {
+			c = static_cast<std::uint8_t>(r.get(1));
+		}
+		if (hasCosts > 1) {
+			return fail("the script state has a bad tutor's window");
+		}
+		if (hasCosts == 1) {
+			s.tutorCosts = costs;
+		}
 	}
 	if (const auto hasWords = r.get(1), learned = r.get(4); hasWords > 1) {
 		return fail("the script state has bad trendy words");

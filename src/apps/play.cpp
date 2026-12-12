@@ -221,6 +221,12 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{ribbons.error().message});
 	}
 	game->ribbonFields_ = std::move(*ribbons);
+	auto tutorBytes = rom::codeAt(image, script::kTutorTable, script::kTutorRows * script::kTutorRowBytes);
+	auto tutor = tutorBytes ? script::tutorMoves(*tutorBytes) : std::unexpected(script::Error{tutorBytes.error().message});
+	if (!tutor) {
+		return std::unexpected(Error{tutor.error().message});
+	}
+	game->tutorMoves_ = std::move(*tutor);
 	auto looks = script::readLooks(code);
 	if (!looks) {
 		return std::unexpected(Error{looks.error().message});
@@ -935,6 +941,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.recordCaps = recordCaps_;
 	told.prizes = prizes_;
 	told.ribbonFields = ribbonFields_;
+	told.tutorMoves = tutorMoves_;
 	told.partyRibbons = partyRibbonWords(wild_.party, startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
 																   : std::span<const formats::PartyMember>{},
 										 scripts.ribbonsKept);

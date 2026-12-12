@@ -1849,6 +1849,48 @@ void flow() {
 		PT_CHECK(*script::variable(all, 0x800D) == 1 && all.buffers[2] == script::Text::None);
 		PT_CHECK(!teach(std::nullopt, kSeed).first);
 	}
+	// The move tutor's list and costs (tools/harness/script_tutor_list.py): 742 lists group G's moves and a last row
+	// that cancels, A gives the move; 748 opens its costs' window and holds 7 frames; 749 closes it.
+	{
+		std::vector<script::TutorMove> table(script::kTutorRows, script::TutorMove{1, {}, 2});
+		table[3] = script::TutorMove{291, {2, 4, 2, 0}, 0};
+		table[9] = script::TutorMove{210, {1, 1, 1, 1}, 0};
+		const auto tutor = [&](std::uint16_t slot, std::uint16_t group, std::uint16_t key) {
+			Builder tb(1);
+			tb.entry(0);
+			tb.op(tutorList).u16(slot).u16(group).u16(0x800C);
+			tb.op(openTutorCosts).u8(21).u8(1).u16(0x800C).u16(0x800C).op(closeTutorCosts).op(cmd::end);
+			const Blob tutorf = tb.done();
+			script::Input in;
+			in.tutorMoves = table;
+			script::ScriptState ts;
+			bool ran = script::start(ts, one(tutorf), {0, 0, 0}) && script::step(ts, commands, one(tutorf), in);
+			const bool listed = ts.menu && ts.menu->moveNames && ts.menu->options.size() == 3 &&
+								ts.menu->options[2] == script::MenuOption{5, script::kMenuCancelled};
+			PT_CHECK(!ran || script::load(script::save(ts)) == ts);
+			int costsAt = -1, frames = 0;
+			for (int k = 1; ran && k < 60 && !ts.contexts.empty(); ++k) {
+				script::Input press = in;
+				if (k == 10) {
+					press.pressed = key;
+					press.press = key == script::pad::a;
+				}
+				ran = script::step(ts, commands, one(tutorf), press).has_value();
+				if (ts.tutorCosts && costsAt < 0) {
+					costsAt = k;
+					PT_CHECK((ts.tutorCosts->costs == std::array<std::uint8_t, 4>{2, 4, 2, 0}) && ts.tutorCosts->x == 21);
+					PT_CHECK(script::load(script::save(ts)) == ts);
+				}
+				frames = k;
+			}
+			return std::tuple{ran && listed, ran ? script::variable(ts, 0x800C).value_or(0) : 0, frames - costsAt};
+		};
+		const auto [listed, taught, held] = tutor(0xFF, 0, script::pad::a);
+		PT_CHECK(listed && taught == 291 && held == 7);
+		// B gives kMenuCancelled, which is no move: 748 is refused.
+		PT_CHECK(!std::get<0>(tutor(0xFF, 0, script::pad::b)));
+		PT_CHECK(!std::get<0>(tutor(0, 0, script::pad::a)) && !std::get<0>(tutor(0xFF, 3, script::pad::a)));
+	}
 	// Ribbons and effort (tools/harness/script_ribbon_give.py): 560 reads member S's ribbon K, 561 gives it, 563 sums the
 	// effort values. Each fails with no party, a slot past it, or no table; 560 sees what 561 gave.
 	{
@@ -3203,6 +3245,19 @@ void playersRom() {
 			PT_CHECK(std::ranges::all_of(ribbonTable, [](std::uint16_t f) { return script::ribbonBit(f).has_value(); }));
 		}
 	}
+	// 742's table (tools/harness/script_tutor_list.py): groups of 13, 17 and 8 moves; 291 costs 2, 4, 2 and 0.
+	std::vector<script::TutorMove> tutorTable;
+	{
+		auto bytes = rom::codeAt(*image, script::kTutorTable, script::kTutorRows * script::kTutorRowBytes);
+		auto read = bytes ? script::tutorMoves(*bytes) : std::unexpected(script::Error{bytes.error().message});
+		PT_CHECK(read && read->size() == script::kTutorRows);
+		if (read) {
+			tutorTable = std::move(*read);
+			const auto in = [&](std::uint8_t g) { return std::ranges::count(tutorTable, g, &script::TutorMove::group); };
+			PT_CHECK(in(0) == 13 && in(1) == 17 && in(2) == 8 && tutorTable[0].move == 291);
+			PT_CHECK((tutorTable[0].costs == std::array<std::uint8_t, 4>{2, 4, 2, 0}));
+		}
+	}
 	script::LookTables romLooks;
 	// The looks (tools/harness/script_looks.py): trainer id 0 offers the boy looks 3, 5, 11 and 31 (classes 60, 6, 24
 	// and 57); id 5 offers the girl looks 37, 13, 63 and 6 (classes 35, 36, 33 and 3).
@@ -3349,7 +3404,7 @@ void playersRom() {
 			// - none of 702's saved counts held, and the field generator was at 0;
 			// - a save existed, and each save asked for ended at once, not written;
 			// - a door stood wherever 360 looked;
-			// - the trades' records, the records' caps, the prize table and the ribbon table were the ROM's;
+			// - the trades' records, the records' caps and the prize, ribbon and tutor tables were the ROM's;
 			// - save section 12 was a new game's (an empty store, a count of 0).
 			script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
@@ -3363,6 +3418,7 @@ void playersRom() {
 			every.recordCaps = caps;
 			every.prizes = prizeTable;
 			every.ribbonFields = ribbonTable;
+			every.tutorMoves = tutorTable;
 			every.partyRibbons = std::vector<std::array<std::uint32_t, 3>>{};
 			every.partyEffort = std::vector<std::uint16_t>{};
 			every.seen = 0;
