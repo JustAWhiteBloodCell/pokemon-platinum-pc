@@ -1187,6 +1187,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	// The badges 348 gave (script-commands/300-399.md, Command 348).
 	wild.badges = static_cast<std::uint8_t>(wild.badges | std::exchange(scripts.badgesGiven, 0));
+	// 419's money leaves the player's, which stops at 0 (script-commands/400-499.md, Commands 419 and 427).
+	wild.money -= std::min(wild.money, std::exchange(scripts.moneyTaken, 0u));
 	// The respawn 332 set (script-commands/300-399.md, Command 332).
 	if (const auto respawn = std::exchange(scripts.respawnGiven, 0); respawn != 0) {
 		wild.respawn = respawn;

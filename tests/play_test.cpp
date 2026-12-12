@@ -1947,6 +1947,14 @@ void grassToBattle(const rom::Image &image) {
 	PT_CHECK(badged.has_value() && (*badged)->step({}) && (*badged)->wild().badges == 0x01 &&
 			 (*badged)->scripts().badgesGiven == 0);
 	weak.scripts.badgesGiven = 0;
+	// 419's money leaves the player's, down to 0.
+	for (const auto &[taken, left] : {std::pair{500u, 3000u}, std::pair{9000u, 0u}}) {
+		weak.scripts.moneyTaken = taken;
+		auto charged = apps::Game::create(image, weak);
+		PT_CHECK(charged.has_value() && (*charged)->step({}) && (*charged)->wild().money == left &&
+				 (*charged)->scripts().moneyTaken == 0);
+	}
+	weak.scripts.moneyTaken = 0;
 	// 332's respawn becomes the player's.
 	weak.scripts.respawnGiven = 9;
 	auto respawned = apps::Game::create(image, weak);
