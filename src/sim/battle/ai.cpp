@@ -570,6 +570,10 @@ constexpr int kResistedDrain = -3;
 // Flag 2's Brine (battle-moves.md, Brine): -1 at a target it does not hurt fully; at a target's HP share at most
 // this, +1 and a draw for another +1.
 constexpr std::uint32_t kBrineLowHp = 50;
+// Flag 2's Psych Up (battle-moves.md, Psych Up): a target stage past this is worth taking; the changes for
+// its own stages low.
+constexpr std::uint8_t kPsychHighStage = kNeutralStage + 2;
+constexpr int kPsychOwnLow = 1, kPsychOwnEvasionLow = 2;
 constexpr int kBrineChange = 1;
 
 // The chance steps' thresholds (battle.md, Flag 2; Flag 3; Flag 5; Flag 7; Flag 10): a step passes when the draw's low
@@ -699,10 +703,12 @@ constexpr std::uint32_t kRingFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Set
 // Gravity is measured under flags 0, 1 and 7: flag 2 draws for it (battle-moves.md, Gravity).
 constexpr std::uint32_t kGravityFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
-// Magnitude and Yawn are measured under flags 0, 1, 2 and 7 (battle-moves.md, Magnitude; Yawn).
+// Magnitude, Yawn and Psych Up are measured under flags 0, 1, 2 and 7 (battle-moves.md, Magnitude; Yawn;
+// Psych Up).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 22> kMeasuredFlags{{
-	{Effect::Yawn, kMagnitudeFlags},  // battle-moves.md, Yawn
+constexpr std::array<std::pair<Effect, std::uint32_t>, 23> kMeasuredFlags{{
+	{Effect::Yawn, kMagnitudeFlags},     // battle-moves.md, Yawn
+	{Effect::PsychUp, kMagnitudeFlags},  // battle-moves.md, Psych Up
 	{Effect::MudSport, kSportFlags},
 	{Effect::WaterSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
@@ -739,7 +745,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::Foresight, Effect::MeanLook, Effect::Haze, Effect::Imprison,
                                      Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
                                      Effect::MudSport, Effect::WaterSport, Effect::AquaRing, Effect::FollowMe,
-                                     Effect::Ingrain, Effect::Yawn,
+                                     Effect::Ingrain, Effect::Yawn, Effect::PsychUp,
                                      Effect::Metronome, Effect::Reflect, Effect::LightScreen,
                                      Effect::MorningSun, Effect::Recover, Effect::Roost, Effect::Refresh,
                                      Effect::Rest,
@@ -919,6 +925,10 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 
 // Haze changes nothing when none of the user's stages is below neutral and none of the target's above it (battle.md,
 // Haze).
+// The stages flag 0's Psych Up test reads, and those flag 2's reads (battle-moves.md, Psych Up).
+constexpr std::array kPsychStages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion};
+constexpr std::array kPsychExpertStages{Attack, Defence, SpAttack, SpDefence};
+
 bool hazeChangesNothing(const Scoring &c) {
 	for (std::size_t stage = Attack; stage <= Evasion; ++stage) {
 		if (c.self.stages[stage] < kNeutralStage || c.target.stages[stage] > kNeutralStage) {
@@ -937,7 +947,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 59> kUselessWhen{{
+const std::array<Useless, 60> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -985,6 +995,13 @@ const std::array<Useless, 59> kUselessWhen{{
 	{Effect::Foresight, [](const Scoring &c, const Move &) { return (c.target.condition & kIdentified) != 0; }},
 	{Effect::MeanLook, [](const Scoring &c, const Move &) { return (c.target.condition & kHeld) != 0; }},
 	{Effect::Haze, [](const Scoring &c, const Move &) { return hazeChangesNothing(c); }},
+	// Psych Up with no stage of its own below neutral and none of the target's above (battle-moves.md, Psych
+	// Up).
+	{Effect::PsychUp, [](const Scoring &c, const Move &) {
+		 return std::ranges::none_of(kPsychStages, [&](Stage k) {
+			 return c.self.stages[k] < kNeutralStage || c.target.stages[k] > kNeutralStage;
+		 });
+	 }},
 	{Effect::FutureSight,
 	 [](const Scoring &c, const Move &m) { return c.foreseeing && !untouched(m, c.target, c.data.types); },
 	 score::kForeseen},
@@ -1317,6 +1334,21 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::Drain && moveScore(m, target, c.data) <= kHalfScore) {
 		c.chance(s, kFlag2Odds, kResistedDrain);
+	}
+	// Psych Up (battle-moves.md, Psych Up): -2 with no target stage past +2; else +1 with one of its own below
+	// +1 and +2 with its evasion below +1; else a draw for -2.
+	if (m.effect == Effect::PsychUp) {
+		const auto high = [&](Stage k) { return target.stages[k] > kPsychHighStage; };
+		const auto low = [&](Stage k) { return self.stages[k] <= kNeutralStage; };
+		if (!std::ranges::any_of(kPsychExpertStages, high) && !high(Evasion)) {
+			c.score[s] += kDisfavour;
+		} else if (std::ranges::any_of(kPsychExpertStages, low)) {
+			c.score[s] += kPsychOwnLow;
+		} else if (low(Evasion)) {
+			c.score[s] += kPsychOwnEvasionLow;
+		} else {
+			c.chance(s, kFlag2Odds, kDisfavour);
+		}
 	}
 	if (m.effect == Effect::Brine) {
 		if (moveScore(m, target, c.data) <= kHalfScore) {

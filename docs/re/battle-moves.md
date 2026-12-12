@@ -24,7 +24,7 @@ only refused move of:
 | Fire Fang 424 (played since) | 273 | 18 | 17 | 1 |
 
 With Vital Throw, the four fangs, Roost, Assurance, Brick Break, Bounce, Ingrain, U-turn, Rest, Dragon Dance,
-Toxic Spikes, Beat Up, Dig, Brine and Yawn played, 679 of 921 trainers use no refused move.
+Toxic Spikes, Beat Up, Dig, Brine, Yawn and Psych Up played, 684 of 921 trainers use no refused move.
 
 ## Recoil
 
@@ -614,6 +614,21 @@ the count (the explainer's reading, `likely`).
 **Not measured, refused by the engine:** Yawn at Insomnia, Vital Spirit or Leaf Guard, under Safeguard or in
 an uproar, and the AI's flags past 0, 1, 2 and 7; two battlers falling asleep at one turn's end; a drowsy
 battler in Bounce or Dig.
+
+## Psych Up
+
+**Effect 143** (Psych Up 244) makes no draw and never fails: the user takes all eight of the target's stages,
+and Focus Energy if the target has it (the user's own is kept), with a pass and one at the end. `confirmed`:
+`battle_turns.py`'s psych cases, the player's Psych Up at the wild Starly with Swords Dance or Focus Energy
+beside Tackle, and the trainer's beside Tackle at the player's Swords Dance under flags 0x01, 0x03, 0x04 and
+0x07: 29 cases, 174 of 174 turns the same. With no stages taken, 80 of 103; with no Focus Energy, 152 of 157.
+
+**The trainer's AI** under flag 0 gives -10 when none of its own stages (Attack to Evasion) is below neutral
+and none of the target's is above (with it not, 150 of 154). Flag 2 reads Attack, Defence, Sp. Atk, Sp. Def
+and Evasion: -2 with no target stage past +2 (with it not, 142 of 148); else +1 with one of its own first four
+at neutral or lower (with it not, 146 of 156); else +2 with its own evasion at neutral or lower, else a draw
+at 50 for -2 (these two `likely`, from the explainer: the cases never reach them). Flag 1 adds nothing; flags
+past 0, 1, 2 and 7 are refused.
 
 ## Brick Break
 

@@ -201,6 +201,19 @@ void turns() {
 		return hp - brine.battlers[1].hp;
 	};
 	PT_CHECK(brineLoss(200) > brineLoss(201));
+	// Psych Up (battle-moves.md, Psych Up): the target's stages and Focus Energy, with no failure.
+	BattleState psych = wild(3);
+	psych.battlers[0].moves = {244, 0, 0, 0};
+	psych.battlers[0].pp = {10, 0, 0, 0};
+	psych.battlers[1].moves = {33, 0, 0, 0};
+	psych.battlers[1].pp = {35, 0, 0, 0};
+	psych.battlers[1].hp = psych.battlers[1].maxHp = 200;
+	psych.battlers[1].stages[Attack] = kNeutralStage + 2;
+	psych.battlers[1].stages[Evasion] = kNeutralStage - 1;
+	psych.battlers[1].condition |= kFocused;
+	PT_CHECK(step(psych, {}, d).has_value());
+	PT_CHECK(psych.battlers[0].stages == psych.battlers[1].stages);
+	PT_CHECK((psych.battlers[0].condition & kFocused) != 0);
 	// Yawn (battle-moves.md, Yawn): drowsy at the move, a turn off at its end, asleep at the next end.
 	BattleState yawn = wild(3);
 	yawn.battlers[0].moves = {281, 0, 0, 0};

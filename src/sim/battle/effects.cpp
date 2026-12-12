@@ -2209,6 +2209,22 @@ Result<void> playHaze(Context &c) {
 	return {};
 }
 
+// Psych Up: no draw and no failure; the user takes the target's eight stages, and Focus Energy if the target
+// has it (its own is kept). A pass for its message and one at the end (battle-moves.md, Psych Up).
+Result<void> playPsychUp(Context &c) {
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	Battler &self = c.state.battlers[c.who];
+	const Battler &foe = c.state.battlers[target];
+	self.stages = foe.stages;
+	self.condition |= foe.condition & kFocused;
+	Action a = actionOf(c, target);
+	a.hit = true;
+	pass(c.state);
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Focus Energy: no draw, a pass if it takes and one at the end; it fails while the user has it
 // (battle-moves.md, Focus Energy).
 Result<void> playFocus(Context &c) {
@@ -3184,6 +3200,7 @@ const Family kBatonFamily{.handler = playBatonPass, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kYawnFamily{.handler = playYawn, .chosen = true};
+const Family kPsychUpFamily{.handler = playPsychUp, .chosen = true};
 const Family kHazeFamily{.handler = playHaze, .field = true};
 const Family kForeseeFamily{.handler = playFutureSight, .chosen = true};
 const Family kImprisonFamily{.handler = playImprison, .user = true};
@@ -3200,7 +3217,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 156> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 157> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -3285,6 +3302,7 @@ const std::array<std::pair<Effect, const Family *>, 156> kFamilies{{
 	{Effect::Foresight, &kForesightFamily},
 	{Effect::MeanLook, &kMeanLookFamily},
 	{Effect::Yawn, &kYawnFamily},
+	{Effect::PsychUp, &kPsychUpFamily},
 	{Effect::Haze, &kHazeFamily},
 	{Effect::FutureSight, &kForeseeFamily},
 	{Effect::GyroBall, &kDamageFamily},

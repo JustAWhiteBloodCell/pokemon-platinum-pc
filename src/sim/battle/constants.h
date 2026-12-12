@@ -150,6 +150,7 @@ enum class Effect : std::uint16_t {
 	Assurance = 231,  // double power at a target that has lost HP this turn
 	Brine = 221,      // double power at a target at half its maximum HP or less
 	Yawn = 187,       // the target falls asleep at the end of the next turn
+	PsychUp = 143,    // the user takes the target's stages and Focus Energy
 	BugBite = 224,    // Bug Bite and Pluck: the target's berry eaten; plain damage where no item is held
 	Uproar = 159,     // locked for 3 to 6 turns at a random foe; nobody sleeps meanwhile
 	Chatter = 267,    // plain damage; a Chatot's confusion chance by its recorded cry

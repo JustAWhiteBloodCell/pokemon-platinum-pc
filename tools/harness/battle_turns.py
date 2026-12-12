@@ -313,6 +313,20 @@ CASES.update({f"yawn-future{k}": Case(WILD, (0x73C00000 + 0x4D5E6F7 * k) & 0xFFF
                                       {**LONG, **player_move(YAWN, 20), (1, 0x0C): u16(248) + u16(33),
                                        (1, 0x2C): bytes([20, 35])})
               for k in range(12)})
+# Psych Up (244, effect 143): the player's at the wild Starly with Swords Dance or Focus Energy beside Tackle;
+# the trainer's beside Tackle at the player's Swords Dance under flags 0x01, 0x03, 0x04 and 0x07.
+PSYCH_UP = 244
+CASES.update({
+	**{f"psych-{name}{k}": Case(WILD, (0x74000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                            {**LONG, **player_move(PSYCH_UP, 10), (1, 0x0C): u16(raise_move) + u16(33),
+	                             (1, 0x2C): bytes([20, 35])})
+	   for i, (name, raise_move) in enumerate((("sd", 14), ("focus", 116))) for k in range(5)},
+	**{f"psych-ai{flags}-{k}": Case(TRAINER, (0x74800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                                None, 6, {**LONG, **player_move(14, 20),
+	                                          (1, 0x0C): u16(33) + u16(PSYCH_UP), (1, 0x2C): bytes([30, 10])},
+	                                flags=flags)
+	   for flags in (0x01, 0x03, 0x04, 0x07) for k in range(5)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.
