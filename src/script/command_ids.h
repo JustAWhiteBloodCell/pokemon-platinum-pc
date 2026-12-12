@@ -130,6 +130,7 @@ enum class Command : std::uint16_t {
 	BestIdMatch = 591,
 	BufferBoxMemberName = 593,
 	WallpaperPhrase = 585,
+	PhraseWord = 579,
 	PhraseWords = 580,
 	FixedPhrase = 682,
 	SetGiftPhrase = 684,

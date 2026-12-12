@@ -64,7 +64,7 @@ struct ScriptState {
 	// The variable 782's phrase screen and 580's screen answer in, 0 for none (script-commands/700-799.md, Command 782;
 	// 500-599.md, Command 580).
 	std::uint16_t screenVariable = 0;
-	// The variables 580's screen writes its two words to (phraseWordsChosen).
+	// The variables 580's screen writes its two words to (phraseWordsChosen), or 579's its one (the first).
 	std::array<std::uint16_t, 2> screenWords{};
 	// Set by 574 mode 4: whoever keeps the save gives the first waiting Mystery Gift, marks its slot received and
 	// clears this. Play gives none yet (O154).
@@ -441,6 +441,8 @@ Result<void> choosePartyMember(ScriptState &s, std::optional<std::uint8_t> slot,
 // Closes 580's screen (script-commands/500-599.md, Command 580): with two words chosen, `screenVariable` gets 1 and
 // `screenWords`' variables the words; with none (B, or the words as they were) it is left as 580 set it.
 Result<void> phraseWordsChosen(ScriptState &s, std::optional<std::array<std::uint16_t, 2>> words);
+// Closes 579's screen (script-commands/500-599.md, Command 579) as phraseWordsChosen closes 580's, with one word.
+Result<void> phraseWordChosen(ScriptState &s, std::optional<std::uint16_t> word);
 
 // Closes 187's naming screen: `written` when a new nickname went into the member, else it was kept.
 Result<void> nameChosen(ScriptState &s, bool written);

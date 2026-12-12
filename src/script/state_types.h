@@ -95,8 +95,9 @@ enum class Screen : std::uint8_t {
 	GameClear = 13,  // 176: the Hall of Fame entry, the save, the credits, then the title; never left to the script
 	PhraseWords = 14,  // 580: two words to choose, written to `screenWords` with 1 in `screenVariable` (phraseWordsChosen)
 	GroupName = 15,  // 541's mode 4: record 0's group name to enter; `screenVariable` gets 0, 2, or keeps 1 (groupNamed)
+	PhraseWord = 16,  // 579: one word to choose, written to `screenWords[0]` with 1 in `screenVariable` (phraseWordChosen)
 };
-inline constexpr Screen kLastScreen = Screen::GroupName;
+inline constexpr Screen kLastScreen = Screen::PhraseWord;
 inline constexpr std::uint16_t kTimedScreenFrames = 266;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (script-commands/700-799.md, Commands 713 and 714).

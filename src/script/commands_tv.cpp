@@ -235,6 +235,29 @@ Result<Flow> onPhraseWords(Machine &m) {
 	return Flow::Yield;
 }
 
+// 579 (script-commands/500-599.md, Command 579): 580 with one word: a value, read and dropped, then variables R and A.
+// A gets kNoWord; the game writes R as the screen closes (0 for a cancel), and since the script waits until then the
+// engine writes R's 0 as the screen opens.
+Result<Flow> onPhraseWord(Machine &m) {
+	constexpr std::uint16_t kNoWord = 0xFFFF;
+	auto dropped = values<1>(m);
+	auto out = dropped.and_then([&](auto) { return m.u16(); });
+	auto word = out.and_then([&](std::uint16_t) { return m.u16(); });
+	if (!word) {
+		return std::unexpected(word.error());
+	}
+	if (auto set = setVariable(m.state(), *out, 0).and_then([&] { return setVariable(m.state(), *word, kNoWord); });
+		!set) {
+		return std::unexpected(set.error());
+	}
+	m.state().screenFrames = 0;
+	m.state().screen = Screen::PhraseWord;
+	m.state().screenVariable = *out;
+	m.state().screenWords = {*word, 0};
+	m.context().until = Until::Screen;
+	return Flow::Yield;
+}
+
 // 682 (script-commands/600-699.md, Command 682): a variable, then four words (values). The variable gets 1 when each
 // word is one of Input::fixedPhrase's for its slot, else 0.
 Result<Flow> onFixedPhrase(Machine &m) {
@@ -264,6 +287,7 @@ Result<Flow> onSetGiftPhrase(Machine &m) {
 
 void addTvCommands(Commands &c) {
 	c.set(Command::PhraseWords, onPhraseWords);
+	c.set(Command::PhraseWord, onPhraseWord);
 	c.set(Command::WallpaperPhrase, onWallpaperPhrase);
 	c.set(Command::FixedPhrase, onFixedPhrase);
 	c.set(Command::SetGiftPhrase, onSetGiftPhrase);

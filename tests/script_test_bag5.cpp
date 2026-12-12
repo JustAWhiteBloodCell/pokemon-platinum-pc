@@ -299,4 +299,21 @@ void bag5() {
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
 		PT_CHECK((s.message == script::Message{621, 300}) && s.windowOpen && !s.contexts.empty());
 	}
+	// 579 (tools/harness/script_phrase_word.py): A emptied, R 0, the screen open and the script waiting; a word chosen
+	// gives R 1 and A the word, a cancel leaves them; 580's close refuses 579's screen.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(phraseWord).u16(0).u16(0x800C).u16(0x8004).op(cmd::end);
+		const Blob file = f.done();
+		for (const std::optional<std::uint16_t> chosen : {std::optional<std::uint16_t>{1234}, std::optional<std::uint16_t>{}}) {
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::setVariable(s, 0x800C, 7));
+			PT_CHECK(script::step(s, commands, one(file)) && s.screen == script::Screen::PhraseWord);
+			PT_CHECK(script::variable(s, 0x8004) == 0xFFFF && script::variable(s, 0x800C) == 0);
+			PT_CHECK(script::load(script::save(s)) == s && !script::phraseWordsChosen(s, std::nullopt));
+			PT_CHECK(script::phraseWordChosen(s, chosen) && !s.screen);
+			PT_CHECK(script::variable(s, 0x8004) == chosen.value_or(0xFFFF) && script::variable(s, 0x800C) == (chosen ? 1 : 0));
+		}
+	}
 }
