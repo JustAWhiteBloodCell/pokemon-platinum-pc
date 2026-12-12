@@ -138,6 +138,8 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	s.dexGiven = 1;  // the Pokédex, in the national order, carried through (O78)
 	s.dexGenders = 1;  // and its gender page (556)
 	s.dexLanguages = 1;  // and the other languages' entries (555)
+	s.phraseWallpapers = 0x05;  // 585's wallpapers, kept for the scripts and written back
+	s.giftPhrase = 1;  // 684's mark
 	s.dexNational = 1;
 	s.profileMark = true;
 	s.options = 0x0402;  // fast text, frame 1
@@ -213,6 +215,8 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(back && back->frontier[0x4B] == 1);
 	PT_CHECK(back && back->dexGiven == 1 && back->dexNational == 1 && back->profileMark && back->options == 0x0402);
 	PT_CHECK(back && back->dexGenders == 1 && back->dexLanguages == 1);
+	PT_CHECK((*game)->scripts().phraseWallpapers == std::optional<std::uint8_t>(0x05) && (*game)->scripts().giftPhrase);
+	PT_CHECK(back && back->phraseWallpapers == 0x05 && back->giftPhrase == 1);
 	PT_CHECK(back && (*game)->scripts().coins == back->coins);
 	if (back) {
 		auto kept = formats::readRecords(back->records);

@@ -3,6 +3,7 @@
 
 #include <numeric>
 
+#include "script/phrase_words.h"
 #include "script_test_parts.h"
 
 void bag4() {
@@ -472,5 +473,11 @@ void bag4() {
 					 script::variable(ws, 0x8001) == (chosen ? 1000 : 0xFFFF));
 			PT_CHECK(!script::phraseWordsChosen(ws, std::nullopt));  // closed: refused
 		}
+	}
+	// 585's list: the low halves of the u32s; an empty member or a broken u32 is refused.
+	{
+		const std::vector<std::uint8_t> two{0xC4, 0x03, 0x00, 0x00, 0x9F, 0x05, 0x01, 0x00};
+		PT_CHECK((script::readPhraseWordList(two) == std::vector<std::uint16_t>{964, 1439}));
+		PT_CHECK(!script::readPhraseWordList(std::span(two).first(7)) && !script::readPhraseWordList({}));
 	}
 }

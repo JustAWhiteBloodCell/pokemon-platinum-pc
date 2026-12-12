@@ -158,6 +158,8 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		told.partyMoves->push_back(b.moves);
 		told.partyForms->push_back(b.form);
 	}
+	told.trainerId = static_cast<std::uint16_t>(wild_.trainerId);  // 585's (save section 1 + 0x14)
+	told.phraseWordList = phraseWordList_;
 	std::uint16_t seen = 0;
 	for (std::size_t s = 1; s < regionalDex_.size(); ++s) {
 		seen = static_cast<std::uint16_t>(seen + (regionalDex_[s] != 0 && (wild_.dexSeen[(s - 1) / 8] >> (s - 1) % 8 & 1)));

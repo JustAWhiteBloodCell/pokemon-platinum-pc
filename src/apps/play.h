@@ -306,6 +306,7 @@ private:
 	std::vector<std::uint32_t> recordCaps_;   // 485's cap for each game record, from the ARM9 code
 	std::vector<std::uint16_t> prizes_;       // 678's prize table, from the ARM9 code
 	std::vector<std::uint16_t> ribbonFields_; // 560's and 561's ribbon table, from the ARM9 code
+	std::vector<std::uint16_t> phraseWordList_;  // 585's list (script::readPhraseWordList)
 	std::vector<script::TutorMove> tutorMoves_;  // 742's and 748's table, from overlay 5
 	std::vector<formats::trade::Record> trades_;  // fld_trade.narc's records, by trade
 	std::vector<std::uint16_t> tradeWanted_;      // each trade's wanted species, for 550 and 552

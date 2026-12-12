@@ -19,6 +19,7 @@
 #include "formats/species.h"
 #include "rom/bytes.h"
 #include "script/looks.h"
+#include "script/phrase_words.h"
 #include "script/score.h"
 #include "script/shop.h"
 #include "sim/eggs.h"
@@ -180,6 +181,12 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{ribbons.error().message});
 	}
 	game->ribbonFields_ = std::move(*ribbons);
+	auto listBytes = tree.member(script::kPhraseWordListPath, 0);
+	auto list = listBytes ? script::readPhraseWordList(*listBytes) : std::unexpected(script::Error{listBytes.error().message});
+	if (!list) {
+		return std::unexpected(Error{"585's word list: " + list.error().message});
+	}
+	game->phraseWordList_ = std::move(*list);
 	auto tutorBytes = rom::codeAt(image, script::kTutorTable, script::kTutorRows * script::kTutorRowBytes);
 	auto tutor = tutorBytes ? script::tutorMoves(*tutorBytes) : std::unexpected(script::Error{tutorBytes.error().message});
 	if (!tutor) {
@@ -245,6 +252,10 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	}
 	// The trendy words the phrase screen offers (script-commands/600-699.md, Commands 637 and 639).
 	game->scripts_.trendyWords = game->phrase_.trendy;
+	// 585's wallpapers and 684's mark (script-commands/500-599.md, Command 585; 600-699.md, Command 684): the save's,
+	// or a new game's none.
+	game->scripts_.phraseWallpapers = options.startSave ? options.startSave->phraseWallpapers : 0;
+	game->scripts_.giftPhrase = options.startSave && options.startSave->giftPhrase != 0;
 	game->box_.frame = frameOf(options.scripts.options);
 	if (auto loaded = game->reload(); !loaded) {
 		return std::unexpected(loaded.error());

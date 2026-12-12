@@ -298,6 +298,8 @@ formats::Save Game::liveSave() const {
 	s.phrase = phrase_.phrase;
 	s.greetingsUnlocked = phrase_.greetings;
 	s.trendyUnlocked = phrase_.trendy;
+	s.phraseWallpapers = scripts_.phraseWallpapers.value_or(s.phraseWallpapers);
+	s.giftPhrase = scripts_.giftPhrase ? 1 : s.giftPhrase;
 	if (signature_) {
 		std::ranges::copy(*signature_, s.cardCase.begin() + formats::signatureAt);
 	}
@@ -348,6 +350,8 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.phrase = phrase_.phrase;
 	s.greetingsUnlocked = phrase_.greetings;
 	s.trendyUnlocked = phrase_.trendy;
+	s.phraseWallpapers = scripts_.phraseWallpapers.value_or(s.phraseWallpapers);
+	s.giftPhrase = scripts_.giftPhrase ? 1 : s.giftPhrase;
 	if (signature_) {
 		std::ranges::copy(*signature_, s.cardCase.begin() + formats::signatureAt);
 	}
