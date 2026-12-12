@@ -746,6 +746,9 @@ Result<void> knockedOut(BattleState &s, std::uint8_t target, const Data &data, T
 	if (foe.hp != 0) {
 		return {};
 	}
+	if (foe.ability == raw(Ability::Aftermath)) {
+		return fail("battle: a faint with Aftermath is not played");  // battle.md, Abilities
+	}
 	foe.stages.fill(kNeutralStage);
 	foe.condition = 0;
 	foe.moveEffects = 0;

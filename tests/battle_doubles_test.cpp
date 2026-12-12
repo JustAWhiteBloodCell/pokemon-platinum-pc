@@ -1251,7 +1251,7 @@ void disable() {
 	PT_CHECK(!step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
 }
 
-// Worry Seed (battle-moves.md, Worry Seed): the target's ability becomes Insomnia; at Truant it fails.
+// Worry Seed (battle-moves.md, Worry Seed): the target's ability becomes Insomnia; at Multitype it fails.
 void worrySeed() {
 	Data d = data();
 	constexpr std::uint16_t kSeedMove = 84;  // not the ROM's number
@@ -1266,7 +1266,7 @@ void worrySeed() {
 		return s.battlers[1].ability;
 	};
 	PT_CHECK(run(Ability::Overgrow) == raw(Ability::Insomnia));
-	PT_CHECK(run(Ability::Truant) == raw(Ability::Truant));
+	PT_CHECK(run(Ability::Multitype) == raw(Ability::Multitype));
 }
 
 // Helping Hand (battle-moves.md, Helping Hand): it helps a partner still to act; at a partner that has had

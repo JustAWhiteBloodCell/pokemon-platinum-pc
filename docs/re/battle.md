@@ -1372,6 +1372,34 @@ anything else. A loss neither heals nor whites out; the script runs 235 itself.
 to fight, with the place and terrain of the zone and tile, and the step counter kept. It refuses a slot-0 lead of
 those three abilities. The held item is not kept, as in an encounter.
 
+## Abilities
+
+The engine plays an ability, refuses it where it acts, or refuses a battler that has it. Before this table, an
+ability the engine did not play was ignored, so a battle with one could go out of step with the game with no
+refusal (a Turtwig given Huge Power dealt the game's damage, not the engine's). Now a battler whose ability is
+in the table refuses the battle as an unplayed move does: at each turn's start, and at the turn's end for an
+ability that acts with a status. The table is in data.cpp (`abilityPlayed`); what each ability does is public
+knowledge, a `guess` for each until a harness run plays it.
+
+Refused always: Drizzle, Speed Boost, Static, Water Absorb, Compound Eyes, Color Change, Intimidate, Rough
+Skin, Wonder Guard, Effect Spore, Natural Cure, Huge Power, Poison Point, Soundproof, Sand Stream, Pressure,
+Thick Fat, Flame Body, Truant, Hustle, Cute Charm, Forecast, Marvel Scale, Drought, Pure Power, Tangled Feet,
+Rivalry, Steadfast, Anger Point, Heatproof, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill
+Link, No Guard, Stall, Technician, Forewarn, Unaware, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock,
+Snow Warning and Bad Dreams. Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in a
+double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status;
+Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or
+refused where they act, by the code that reads them: the rest, among them the pinch abilities, Levitate,
+Synchronize and the weather abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do
+nothing the battle reads (`guess`); Sturdy acts only on the one-hit moves, which are refused.
+
+With the table, 490 single-battle trainers have nothing refused up front, from 722. The abilities ranked by
+the single-battle trainers they hold up (`PT_RANK_MOVES`), the number alone after: Intimidate 78 (37), Natural
+Cure 66 (28), Static 37 (24), Cute Charm 35 (16), Rivalry 33 (28), Thick Fat 28 (17), Soundproof 28 (10),
+Pressure 20 (4), Hustle 17 (6), Pure Power 15 (7), Steadfast 13 (2), Snow Warning 11 (2), Flame Body 8 (3),
+Sand Stream 7 (3), Water Absorb 6 (2), Technician 6 (1). None of the recorded battles (build/*.txt) holds one,
+so no record lost a turn.
+
 ## The AI's ability guess
 
 Flag 0's script loads the target's ability with AI command 41 (`~/pt-explainer/out/ability-guess.txt`, `likely`). A

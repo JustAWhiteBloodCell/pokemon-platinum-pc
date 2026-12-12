@@ -234,6 +234,19 @@ void turns() {
 		}
 		PT_CHECK(dealt[0] > dealt[1]);
 	}
+	// Abilities (battle.md, Abilities): Intimidate refuses the battle; Shed Skin only with a status.
+	for (const auto &[ability, status, plays] : {std::tuple{Ability::Intimidate, std::uint32_t{0}, false},
+	                                             std::tuple{Ability::ShedSkin, std::uint32_t{0}, true},
+	                                             std::tuple{Ability::ShedSkin, kPoisoned, false}}) {
+		BattleState held = wild(29);
+		held.battlers[1].ability = raw(ability);
+		held.battlers[1].status = status;
+		held.battlers[0].moves = {45, 0, 0, 0};
+		held.battlers[0].pp = {40, 0, 0, 0};
+		held.battlers[1].moves = {45, 0, 0, 0};
+		held.battlers[1].pp = {40, 0, 0, 0};
+		PT_CHECK(step(held, {}, d).has_value() == plays);
+	}
 	// SolarBeam (battle-moves.md, SolarBeam): no damage as it charges, damage the turn after; in sun at once.
 	for (const Weather weather : {Weather::None, Weather::Sun}) {
 		BattleState beam = wild(17);
@@ -271,8 +284,8 @@ void turns() {
 		PT_CHECK(last.battlers[1].hp < before);
 		PT_CHECK(last.usedMoves[0][1] == 0);  // Last Resort itself is not counted
 	}
-	// Role Play (battle-moves.md, Role Play): the user takes the target's ability, unless it is Wonder Guard.
-	for (const Ability theirs : {Ability::KeenEye, Ability::WonderGuard}) {
+	// Role Play (battle-moves.md, Role Play): the user takes the target's ability, unless it is Multitype.
+	for (const Ability theirs : {Ability::KeenEye, Ability::Multitype}) {
 		BattleState role = wild(23);
 		role.battlers[0].ability = raw(Ability::Overgrow);
 		role.battlers[1].ability = raw(theirs);
@@ -1131,9 +1144,9 @@ void rankRefusedMoves() {
 		playable += refused.empty();
 	}
 	std::printf("battle_turn_test: %d trainers, %d with no refused move\n", counted, playable);
-	// Every kind of refusal a party holds up front: its moves, its held items the engine does not play,
-	// and in a party of more than one the abilities the switch-out test and the estimate after a faint
-	// refuse (ai.cpp).
+	// Every kind of refusal a party holds up front: its moves, its held items and abilities the engine does
+	// not play (battle.md, Abilities), and in a party of more than one the abilities the switch-out test and
+	// the estimate after a faint refuse (ai.cpp).
 	std::map<std::string, Use> kinds;
 	int clear = 0;
 	for (std::uint16_t t = 1; t < d->trainers.size(); ++t) {
@@ -1148,6 +1161,8 @@ void rankRefusedMoves() {
 			}
 			if (!holdPlayed(b.item, *d) || (!holdInert(b.item, *d) && b.ability == kKlutz))
 				refused.insert(std::format("item {}", b.item));
+			if (!abilityPlayed(b, false))
+				refused.insert(std::format("ability {}", b.ability));
 			if (party->size() > 1 && (b.ability == Ability::Adaptability || b.ability == Ability::Normalize ||
 			                          b.ability == Ability::WonderGuard))
 				refused.insert(std::format("ability {} (switch or estimate)", b.ability));
@@ -1163,7 +1178,7 @@ void rankRefusedMoves() {
 	std::ranges::sort(top, [](const auto &a, const auto &b) {
 		return std::tie(b.second.trainers, b.second.alone) < std::tie(a.second.trainers, a.second.alone);
 	});
-	for (std::size_t i = 0; i < std::min<std::size_t>(top.size(), 15); ++i)
+	for (std::size_t i = 0; i < std::min<std::size_t>(top.size(), 30); ++i)
 		std::printf("refused single %s: %d trainers, %d alone\n", top[i].first.c_str(),
 		            top[i].second.trainers, top[i].second.alone);
 	for (const auto &[kind, uses] : {std::pair{"single", &singles}, std::pair{"double", &doubles}}) {

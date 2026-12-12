@@ -78,6 +78,38 @@ bool underground(const Battler &b, const Data &data) {
 	return slot && (b.condition & kBideTurns) == 0 && data.moves[b.moves[*slot]].effect == Effect::Dig;
 }
 
+namespace {
+
+// The abilities the engine does not play (battle.md, Abilities): each has an effect the engine neither plays
+// nor refuses where it acts, so a battler with one refuses the battle. Those after act only in a double
+// battle (beside a partner), with a held item, or with a status, and are refused only then; Aftermath is
+// refused as its battler faints (effects.cpp).
+constexpr std::array kUnplayedAbilities{
+	Ability::Drizzle, Ability::SpeedBoost, Ability::Static, Ability::WaterAbsorb, Ability::CompoundEyes,
+	Ability::ColorChange, Ability::Intimidate, Ability::RoughSkin, Ability::WonderGuard, Ability::EffectSpore,
+	Ability::NaturalCure, Ability::HugePower, Ability::PoisonPoint, Ability::Soundproof, Ability::SandStream,
+	Ability::Pressure, Ability::ThickFat, Ability::FlameBody, Ability::Truant, Ability::Hustle,
+	Ability::CuteCharm, Ability::Forecast, Ability::MarvelScale, Ability::Drought, Ability::PurePower,
+	Ability::TangledFeet, Ability::Rivalry, Ability::Steadfast, Ability::AngerPoint, Ability::Heatproof,
+	Ability::DrySkin, Ability::Download, Ability::IronFist, Ability::PoisonHeal, Ability::Adaptability,
+	Ability::SkillLink, Ability::NoGuard, Ability::Stall, Ability::Technician, Ability::Forewarn,
+	Ability::Unaware, Ability::TintedLens, Ability::Filter, Ability::SlowStart, Ability::Scrappy,
+	Ability::SolidRock, Ability::SnowWarning, Ability::BadDreams};
+constexpr std::array kPartnerAbilities{Ability::LightningRod, Ability::Plus, Ability::Minus,
+                                       Ability::StormDrain};
+constexpr std::array kHeldItemAbilities{Ability::StickyHold, Ability::Gluttony, Ability::Unburden};
+constexpr std::array kStatusAbilities{Ability::ShedSkin, Ability::EarlyBird};
+
+}  // namespace
+
+bool abilityPlayed(const Battler &b, bool doubles) {
+	const auto a = static_cast<Ability>(b.ability);
+	return !std::ranges::contains(kUnplayedAbilities, a) &&
+	       !(doubles && std::ranges::contains(kPartnerAbilities, a)) &&
+	       !(b.item != 0 && std::ranges::contains(kHeldItemAbilities, a)) &&
+	       !(b.status != 0 && std::ranges::contains(kStatusAbilities, a));
+}
+
 bool lastResortReady(const Battler &b, std::size_t used) {
 	const auto known =
 	    static_cast<std::size_t>(std::ranges::find(b.moves, std::uint16_t{0}) - b.moves.begin());

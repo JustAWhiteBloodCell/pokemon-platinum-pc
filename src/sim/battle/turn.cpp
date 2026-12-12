@@ -82,9 +82,15 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 
 namespace {
 
-// Battler `b`'s state the engine plays: a held item it plays, with Klutz only one that does nothing anyway, and only
-// the statuses and conditions measured.
-Result<void> playable(const Battler &b, const Data &data) {
+// The abilities that keep a foe from running or switching (battle.md, Abilities).
+constexpr std::array kTrappers{Ability::ShadowTag, Ability::ArenaTrap, Ability::MagnetPull};
+
+// Battler `b`'s state the engine plays: an ability it plays (battle.md, Abilities), a held item it plays,
+// with Klutz only one that does nothing anyway, and only the statuses and conditions measured.
+Result<void> playable(const Battler &b, const Data &data, bool doubles) {
+	if (!abilityPlayed(b, doubles)) {
+		return fail(std::format("battle: ability {} is not played (species {})", b.ability, b.species));
+	}
 	if (!holdPlayed(b.item, data) || (!holdInert(b.item, data) && b.ability == kKlutz)) {
 		return fail(std::format("battle: held items are not played (species {} holds item {})", b.species, b.item));
 	}
@@ -348,6 +354,13 @@ Result<void> sapped(BattleState &state, std::uint8_t b, Turn &turn) {
 // Wrap and Bind), and the Future Sight's landing (its place in the order is a guess), and the lasting
 // effects' turns (battle-moves.md, Lucky Chant; Lock-On).
 Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
+	// An ability that acts with a status gained this turn, as Shed Skin's draw here (battle.md, Abilities).
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		if (standing(state, b) && !abilityPlayed(state.battlers[b], state.count == kDoubleCount)) {
+			return fail(std::format("battle: ability {} with a status is not played",
+			                        state.battlers[b].ability));
+		}
+	}
 	if (auto r = weatherStep(state, turn); !r) {
 		return r;
 	}
@@ -954,6 +967,11 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 	if (input.switchTo && hazardous(state, 0)) {
 		return fail("battle: a switch onto Stealth Rock or Toxic Spikes is not measured");
 	}
+	// Shadow Tag, Arena Trap and Magnet Pull keep a foe from running or switching (battle.md, Abilities)
+	const auto foeAbility = static_cast<Ability>(state.battlers[1].ability);
+	if ((input.run || input.switchTo) && std::ranges::contains(kTrappers, foeAbility)) {
+		return fail("battle: a run or a switch beside Shadow Tag, Arena Trap or Magnet Pull is not measured");
+	}
 	if (input.switchTo && (input.run || state.kind == Kind::Trainer || input.switchTo->hp == 0)) {
 		return fail("battle: a switch is played only alone, in a wild battle, to a Pokémon able to fight");
 	}
@@ -963,7 +981,7 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 	}
 	for (std::uint8_t i = 0; i < state.count; ++i) {
 		const Battler &b = state.battlers[i];
-		if (auto r = playable(b, data); !r) {
+		if (auto r = playable(b, data, false); !r) {
 			return std::unexpected(r.error());
 		}
 		if ((b.status != 0 || (b.condition & ~kHeld) != 0) && actions > 0) {
@@ -1160,7 +1178,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		if (!standing(state, b)) {
 			++down;
-		} else if (auto r = playable(state.battlers[b], data); !r) {
+		} else if (auto r = playable(state.battlers[b], data, true); !r) {
 			return std::unexpected(r.error());
 		}
 	}
