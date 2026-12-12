@@ -10,6 +10,7 @@
 #include "apps/menu_draw.h"
 #include "assets/battle_art.h"
 #include "sim/bag.h"
+#include "sim/eggs.h"
 #include "rom_fixture.h"
 
 using namespace pt;
@@ -572,6 +573,61 @@ void partyUses(const rom::Image &image) {
 
 // Fly from the member menu on Route 201 with every badge and Twinleaf open (town-map.md): the map opens on the player's block, B brings
 // the party screen back, and down then A on Twinleaf lands there on frame 346.
+// 428's scene in play (field-menus.md, The hatch scene): the menus open it as 428 waits, its cry starts at +424, and
+// NO closes it with no nickname, the egg hatched; YES opens the naming screen for it.
+void hatchInPlay(const rom::Image &image, bool yes) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	sim::battle::Battler lead{.species = 393, .level = 6, .hp = 23, .maxHp = 23};
+	sim::battle::Battler egg{.species = 387, .level = sim::wild::kEggLevel, .hp = 11, .maxHp = 11};
+	egg.personality = 0xE66;
+	egg.egg = true;
+	options.party = {lead, egg};
+	options.eggSteps = sim::eggs::kCycleSteps - 1;
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	std::vector<std::string> errors;
+	const auto press = [&](std::optional<input::Action> a) {
+		input::Actions pressed;
+		if (a) {
+			pressed.set(static_cast<std::size_t>(*a));
+		}
+		return apps::stepMenusInPlay(*menus, **game, pressed, pressed, errors);
+	};
+	for (int frames = 0; frames < 60 && (*game)->scripts().number != sim::eggs::kHatchScript; ++frames) {
+		PT_CHECK((*game)->step({.dx = 1}));
+	}
+	for (int frames = 0; frames < 3000 && !menus->hatch(); ++frames) {
+		if (!press(std::nullopt)) {
+			PT_CHECK((*game)->step({}, frames % 8 == 0, false));
+		}
+	}
+	PT_CHECK(menus->hatch() && (*game)->scripts().screen == script::Screen::Hatch && (*game)->wild().party[1].egg);
+	std::uint32_t cry = 0;
+	for (int frames = 0; frames < 2000 && menus->hatch(); ++frames) {
+		const bool listed = menus->hatch()->list().has_value();
+		PT_CHECK(press(listed ? std::optional(yes ? input::Action::Confirm : input::Action::Cancel) : std::nullopt));
+		if (menus->hatchCry() == egg.species) {
+			cry = menus->hatch() ? menus->hatch()->frame() : 0;
+		}
+	}
+	PT_CHECK(cry == apps::kHatchCryFrame && errors.empty());
+	if (yes) {
+		PT_CHECK(menus->naming().has_value() && (*game)->scripts().screen == script::Screen::Hatch);
+		return;
+	}
+	PT_CHECK(!menus->naming() && !(*game)->scripts().screen && !(*game)->wild().party[1].egg);
+	PT_CHECK((*game)->wild().party[1].nickname[0] != 0x12B);
+}
+
 void flyByMap(const rom::Image &image) {
 	const fs::Tree tree(image);
 	apps::PlayOptions options;
@@ -1295,6 +1351,8 @@ void playersRom() {
 	drawnInPlay(*image);
 	partyUses(*image);
 	flyByMap(*image);
+	hatchInPlay(*image, false);
+	hatchInPlay(*image, true);
 	dexInPlay(*image);
 	cardInPlay(*image);
 	optionsInPlay(*image);

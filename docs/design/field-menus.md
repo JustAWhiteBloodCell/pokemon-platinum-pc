@@ -301,8 +301,9 @@ its cases, `confirmed` where it shows:
 ## The hatch scene
 
 Command 428 (script-commands/400-499.md, Command 428) plays the scene of the party's first egg whose counter is 0
-(field-movement.md, Egg cycles), then asks whether to nickname it. The scene is a screen (below), but play does not
-open it yet: 428 hatches the egg at once, with no nickname (O108).
+(field-movement.md, Egg cycles), then asks whether to nickname it. In play the menus open it as 428 waits; YES then
+opens the naming screen, and the name it returns, or none, closes the scene (`Game::closeHatch`): the egg hatches,
+and a nickname with letters is kept and counts game record 0x31.
 
 Its timeline, frames after 428 runs, `confirmed` by `tools/harness/menu_hatch.py` from script_hatch.py's set-up:
 

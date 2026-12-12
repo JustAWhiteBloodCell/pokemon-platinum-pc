@@ -1141,8 +1141,6 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		scripts.turnToPlayer = false;
 		scripts.message.reset();
 	}
-	// 428's hatch is played at once until its scene is a screen (O108).
-	const bool hatching = scripts.screen == script::Screen::Hatch;
 	if (serveAtOnce(scripts) && startSave_) {
 		startSave_->extraSaveMade = true;
 	}
@@ -1163,11 +1161,6 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	// Command 334's heal (game-scripts.md): every member, fainted ones too, status cleared.
 	sim::wild::State wild = wild_;
-	if (hatching) {
-		if (auto hatched = hatch(wild, scripts, state.zone); !hatched) {
-			return hatched;
-		}
-	}
 	if (scripts.fieldSeed) {
 		wild.field.state = *std::exchange(scripts.fieldSeed, std::nullopt);
 	}
@@ -1560,6 +1553,35 @@ rom::Result<void> Game::closeAutograph(const Signature &canvas) {
 		return counted;
 	}
 	signature_ = canvas;
+	scripts_.screen.reset();
+	return {};
+}
+
+rom::Result<void> Game::closeHatch(std::vector<std::uint16_t> nickname) {
+	// The game record a nickname counts (field-menus.md, The hatch scene; `likely` by the explainer's reading).
+	constexpr std::size_t kNicknameRecord = 0x31;
+	if (scripts_.screen != script::Screen::Hatch) {
+		return std::unexpected(Error{"no hatch scene is open"});
+	}
+	const auto slot = sim::eggs::ready(wild_.party);
+	if (!slot) {
+		return std::unexpected(Error{"428's hatch: no egg in the party is ready"});
+	}
+	if (nickname.size() > script::kNicknameLength) {
+		return std::unexpected(Error{std::format("a nickname of {} letters", nickname.size())});
+	}
+	if (auto hatched = hatch(wild_, scripts_, state_.zone); !hatched) {
+		return hatched;
+	}
+	if (std::ranges::any_of(nickname, [](std::uint16_t c) { return c != formats::text::space; })) {
+		std::array<std::uint16_t, script::kPokemonNameSlots> kept{};
+		std::ranges::copy(nickname, kept.begin());
+		kept[nickname.size()] = script::kNameEnd;
+		wild_.party[*slot].nickname = kept;
+		if (auto counted = countRecord(scripts_, kNicknameRecord); !counted) {
+			return counted;
+		}
+	}
 	scripts_.screen.reset();
 	return {};
 }
@@ -2358,9 +2380,10 @@ bool serveAtOnce(script::ScriptState &scripts) {
 		scripts.towerRecord.reset();
 	}
 	if (scripts.screen != script::Screen::Overlay121 && scripts.screen != script::Screen::Phrase &&
-		scripts.screen != script::Screen::Autograph && scripts.screen != script::Screen::GameClear) {
-		// 800's swirl is drawn and the runner ends it; 782's and 299's are served (closePhrase, closeAutograph); 176's
-		// game clear is never left (Game::step)
+		scripts.screen != script::Screen::Autograph && scripts.screen != script::Screen::GameClear &&
+		scripts.screen != script::Screen::Hatch) {
+		// 800's swirl is drawn and the runner ends it; 782's, 299's and 428's are served (closePhrase, closeAutograph,
+		// closeHatch); 176's game clear is never left (Game::step)
 		scripts.screen.reset();
 	}
 	// 176's game clear (script-commands/100-199.md, Command 176): as its screen opens, the party is healed and the game

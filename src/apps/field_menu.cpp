@@ -2,6 +2,7 @@
 
 #include "apps/battle_screen.h"
 #include "apps/menu_draw.h"
+#include "sim/eggs.h"
 #include "assets/battle_art.h"
 #include "formats/encounters.h"
 #include "formats/species.h"
@@ -706,7 +707,15 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	if (namingClosing_ && ++closingFrames_ >= kNamingClosing) {
 		namingClosing_.reset();
 	}
-	if (!asked || asked->closed) {
+	if (game.scripts().screen != script::Screen::Hatch) {
+		hatch_.reset();  // a state loaded without 428's screen closes it
+		hatchNaming_ = false;
+	} else if (!hatch_ && !hatchNaming_ && !hatchEnded_) {
+		if (auto opened = openHatch(game); !opened) {
+			hatchError_ = opened.error();
+		}
+	}
+	if ((!asked || asked->closed) && !hatchNaming_) {
 		naming_.reset();  // a state loaded without 187's screen closes it
 	} else if (!naming_ && !named_ && asked->slot < party.size()) {
 		// 187 opens the naming screen over the field, the script waiting for its name (script-commands/100-199.md,
@@ -797,13 +806,38 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		if (naming_->done) {
 			namingClosing_ = *naming_;
 			closingFrames_ = 0;
-			named_ = std::move(naming_->name);
+			(hatchNaming_ ? hatchEnded_ : named_) = std::move(naming_->name);
+			hatchNaming_ = false;
 			naming_.reset();
 		}
 		return true;
 	}
 	if (namingClosing_) {
 		return true;  // the screen fading out still covers the field
+	}
+	hatchCry_.reset();
+	if (hatch_) {
+		hatch_->step(pressed, held);
+		sounds_.insert(sounds_.end(), hatch_->sounds().begin(), hatch_->sounds().end());
+		if (hatch_->cried()) {
+			hatchCry_ = hatchSpecies_;
+		}
+		if (hatch_->ended()) {
+			if (hatch_->answer() == true) {
+				// YES: 187's naming screen for the hatched Pokémon (field-menus.md, The hatch scene).
+				naming_ = NamingScreen{.length = script::kNicknameLength, .emptyKeeps = true};
+				namingFrames_ = 0;
+				namingSpecies_ = hatchSpecies_;
+				namingFemale_.reset();
+				namingBuffers_ = {};
+				namingBuffers_[0] = hatch_->buffers()[0];
+				hatchNaming_ = true;
+			} else {
+				hatchEnded_ = std::vector<std::uint16_t>{};
+			}
+			hatch_.reset();
+		}
+		return true;
 	}
 	if (autograph_) {
 		stepAutographPen(*autograph_, pressed, held);
@@ -1116,6 +1150,39 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	return out;
 }
 
+rom::Result<void> FieldMenus::openHatch(const Game &game) {
+	const auto slot = sim::eggs::ready(game.wild().party);
+	if (!slot) {
+		return std::unexpected(rom::Error{"428's scene: no egg in the party is ready"});
+	}
+	if (!hatchArt_) {
+		auto art = readHatchArt(tree_->image(), *tree_);
+		if (!art) {
+			return std::unexpected(rom::Error{"428's scene: " + art.error().message});
+		}
+		hatchArt_ = std::move(*art);
+	}
+	hatchSpecies_ = game.wild().party[*slot].species;
+	auto banks = tree_->archive("msgdata/pl_msg.narc");
+	auto file = banks ? banks->member(kHatchBank) : std::unexpected(banks.error());
+	auto bank = file ? formats::readBank(*file, font_.glyphs.size()) : std::unexpected(file.error());
+	if (!bank || bank->size() < kHatchEntries.size()) {
+		const std::string why = bank ? std::string("too short") : bank.error().message;
+		return std::unexpected(rom::Error{"428's scene, bank 357: " + why});
+	}
+	std::array<formats::Message, kHatchEntries.size()> entries;
+	for (std::size_t i = 0; i < entries.size(); ++i) {
+		entries[i] = (*bank)[kHatchEntries[i]];
+	}
+	// Species drawn from other archives have no still sprite yet (O41): the scene shows no Pokémon for them.
+	auto sprite = assets::pokemonSprite(*tree_, {hatchSpecies_});
+	hatchSprite_ = sprite ? std::optional(std::move(*sprite)) : std::nullopt;
+	std::vector<std::uint16_t> name =
+		hatchSpecies_ < species_.size() ? charactersOf(species_[hatchSpecies_]) : std::vector<std::uint16_t>{};
+	hatch_.emplace(std::move(entries), std::move(name), letterFrames_);
+	return {};
+}
+
 rom::Result<render::Picture> FieldMenus::scriptMenuOf(const script::Menu &menu, const MessageBuffers &buffers) {
 	auto bank = menuBanks_.find(menu.bank);
 	if (bank == menuBanks_.end()) {
@@ -1306,6 +1373,18 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	}
 	if (autographError_) {
 		return std::unexpected(*std::exchange(autographError_, std::nullopt));
+	}
+	if (hatchError_) {
+		return std::unexpected(*std::exchange(hatchError_, std::nullopt));
+	}
+	if (hatch_ && hatchArt_) {
+		// Its picture changes most frames: drawn each one.
+		const HatchLook look{&*hatchArt_, hatchSprite_ ? &*hatchSprite_ : nullptr, &font_, &text_, &menu_};
+		if (auto kept = keep(renderer, hatchTexture_, hatchPicture(look, *hatch_)); !kept) {
+			return std::unexpected(kept.error());
+		}
+		overlays_.push_back({{0, 0}, {kScreenWidth, kScreenHeight}, hatchTexture_.get()});
+		return {};
 	}
 	if (autograph_ && autographArt_) {
 		if (autographDrawn_ != autograph_ || !autographTexture_) {
@@ -1757,6 +1836,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	}
 	if (const auto canvas = menus.takeAutograph()) {
 		failed(game.closeAutograph(*canvas));
+	}
+	if (auto nickname = menus.takeHatch()) {
+		failed(game.closeHatch(std::move(*nickname)));
 	}
 	if (const auto flight = menus.takeFly()) {
 		failed(game.use(sim::PartyUse::Fly, flight->first, flight->second));

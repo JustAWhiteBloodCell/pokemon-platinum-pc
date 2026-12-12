@@ -1862,11 +1862,22 @@ void eggHatched(const rom::Image &image) {
 		PT_CHECK(g.step({.dx = 1}));
 	PT_CHECK(g.scripts().number == sim::eggs::kHatchScript && !g.battle());
 	PT_CHECK(g.scripts().records[sim::eggs::kHatchRecord] == 1);
+	// 428 opens the scene and waits for it (field-menus.md, The hatch scene); closing it with a nickname hatches the
+	// egg and names it.
+	PT_CHECK(!g.closeHatch({}).has_value());
+	for (int frames = 0; frames < 3000 && g.scripts().screen != script::Screen::Hatch; ++frames)
+		PT_CHECK(g.step({}, frames % 8 == 0, false));
+	PT_CHECK(g.scripts().screen == script::Screen::Hatch && g.wild().party[1].egg);
+	constexpr std::size_t kNicknameRecord = 0x31;
+	const std::vector<std::uint16_t> nickname{0x12B, 0x12C};  // AB (text.md, Characters)
+	PT_CHECK(g.closeHatch(nickname).has_value());
+	PT_CHECK(!g.scripts().screen && g.scripts().records[kNicknameRecord] == 1);
 	for (int frames = 0; frames < 3000 && !g.scripts().contexts.empty(); ++frames)
 		PT_CHECK(g.step({}, frames % 8 == 0, false));
 	PT_CHECK(g.scripts().contexts.empty() && g.scriptError().empty());
 	const sim::battle::Battler &hatched = g.wild().party[1];
 	PT_CHECK(!hatched.egg && hatched.friendship == sim::eggs::kHatchedFriendship);
+	PT_CHECK(hatched.nickname[0] == 0x12B && hatched.nickname[1] == 0x12C && hatched.nickname[2] == script::kNameEnd);
 	constexpr std::size_t kTurtwigByte = (387 - 1) / 8, kTurtwigBit = (387 - 1) % 8;
 	PT_CHECK(g.wild().dexCaught[kTurtwigByte] >> kTurtwigBit & 1);
 	const auto k = std::ranges::find(g.wild().caught, egg.personality, &sim::wild::Catch::personality);

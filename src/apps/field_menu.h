@@ -16,6 +16,7 @@
 #include "apps/party_screen.h"
 #include "apps/play.h"
 #include "apps/autograph_view.h"
+#include "apps/hatch_screen.h"
 #include "apps/card_screen.h"
 #include "apps/dex_screen.h"
 #include "apps/menu_window.h"
@@ -266,6 +267,14 @@ public:
 	[[nodiscard]] std::optional<AutographCanvas> takeAutograph() {
 		return std::exchange(autographEnded_, std::nullopt);
 	}
+	// 428's hatch scene while it is open (field-menus.md, The hatch scene), the cry its last step started, and how it
+	// closed, once: the nickname the naming screen gave after YES, empty for NO or no letters. The caller answers the
+	// script (Game::closeHatch).
+	[[nodiscard]] const std::optional<HatchScreen> &hatch() const { return hatch_; }
+	[[nodiscard]] std::optional<std::uint16_t> hatchCry() const { return hatchCry_; }
+	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeHatch() {
+		return std::exchange(hatchEnded_, std::nullopt);
+	}
 	// A letter typed on the PC's keyboard, for the naming screen if it is open.
 	void type(std::uint16_t code);
 	void pictureEnded();
@@ -404,6 +413,18 @@ private:
 	std::optional<AutographScreen> autographDrawn_;
 	std::shared_ptr<const render::Texture> autographTexture_;
 	std::optional<rom::Error> autographError_;
+	// 428's scene: its art, read as it first opens; the Pokémon's sprite and species; whether YES opened the naming
+	// screen for it.
+	rom::Result<void> openHatch(const Game &game);
+	std::optional<HatchArt> hatchArt_;
+	std::optional<HatchScreen> hatch_;
+	std::optional<assets::PokemonSprite> hatchSprite_;
+	std::uint16_t hatchSpecies_ = 0;
+	bool hatchNaming_ = false;
+	std::optional<std::uint16_t> hatchCry_;
+	std::optional<std::vector<std::uint16_t>> hatchEnded_;
+	std::shared_ptr<const render::Texture> hatchTexture_;
+	std::optional<rom::Error> hatchError_;
 	// The species' party icon, read once; none for eggs and forms (O49).
 	const PartyIcon *iconOf(std::uint16_t species);
 	// 187's screen with the member's icon and gender sign, faded (naming_screen.h).

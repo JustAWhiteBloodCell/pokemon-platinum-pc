@@ -1329,6 +1329,9 @@ int main(int argc, char **argv) {
 				if (starter && starter->cry) {
 					cue.cries.push_back(*starter->cry);
 				}
+				if (menuStepped && menus->hatchCry()) {
+					cue.cries.push_back(*menus->hatchCry());
+				}
 				if (tradeShown) {
 					// The demo's music holds the field's, as a battle's does.
 					cue.battle = trade->screen()->music;

@@ -417,6 +417,10 @@ public:
 	// cap. The script goes on at the next step. Refused with no autograph screen open.
 	using Signature = std::array<std::uint8_t, formats::signatureBytes>;
 	[[nodiscard]] rom::Result<void> closeAutograph(const Signature &canvas);
+	// 428's scene closes (field-menus.md, The hatch scene): the party's first ready egg hatches (hatch), and a
+	// nickname with letters other than spaces becomes its nickname and counts game record 0x31. The script goes on at
+	// the next step. Refused with no hatch scene open.
+	[[nodiscard]] rom::Result<void> closeHatch(std::vector<std::uint16_t> nickname);
 	// The options screen closed with `word` as the options word (options.md).
 	void setOptions(std::uint16_t word);
 	// The starter screen 180 opened closes with the ball at `cursor` (0-2) picked (script::chooseStarter); its script
