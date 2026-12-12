@@ -35,20 +35,10 @@ constexpr std::size_t kStreakWins = 0x1D, kStreakBattles = 0xF, kDefeated = 0x29
 constexpr std::size_t kAverage = 5, kDefeatedRow = 6, kCaughtRow = 7, kHatchedRow = 8, kFishedRow = 9, kWinsRow = 10,
 					  kPercentRow = 11, kRibbonsRow = 12;
 constexpr std::uint32_t kPercent = 100;
-constexpr std::uint16_t kDigitZero = 0x121;
 constexpr std::uint16_t kFirstRank = 1;
 
 void paste(render::Picture &out, const render::Picture &in, std::int64_t x0, std::int64_t y0) {
 	pasteOpaque(out, in, x0, y0);
-}
-
-std::vector<std::uint16_t> numberCodes(std::uint32_t n) {
-	std::vector<std::uint16_t> out;
-	do {
-		out.insert(out.begin(), static_cast<std::uint16_t>(kDigitZero + n % 10));
-		n /= 10;
-	} while (n != 0);
-	return out;
 }
 
 // A one-line entry's letters, its buffer commands (group 0x01) filled from `buffers`.

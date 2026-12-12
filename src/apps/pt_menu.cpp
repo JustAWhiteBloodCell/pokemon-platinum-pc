@@ -88,16 +88,6 @@ int fail(const std::string &message) {
 // The species' names (text.md).
 constexpr std::uint16_t kSpeciesNames = 412;
 
-std::vector<std::uint16_t> charactersOf(const formats::Message &message) {
-	std::vector<std::uint16_t> out;
-	for (const formats::Token &t : message.tokens) {
-		if (t.kind == formats::Token::Kind::Character) {
-			out.push_back(t.code);
-		}
-	}
-	return out;
-}
-
 // As a PPM, magenta where clear.
 int writePicture(const render::Picture &drawn, const std::string &path) {
 	std::ofstream out(path, std::ios::binary);
@@ -508,7 +498,7 @@ int main(int argc, char **argv) {
 			entries[i] = (*lines)[apps::kHatchEntries[i]];
 		}
 		constexpr std::uint8_t kMidSpeed = 1;
-		apps::HatchScreen screen(entries, charactersOf((*names)[species]), sim::options::letterFrames(kMidSpeed));
+		apps::HatchScreen screen(entries, apps::characters((*names)[species]), sim::options::letterFrames(kMidSpeed));
 		constexpr std::uint32_t kPressFrom = 500, kPressEvery = 30, kPressFor = 2;
 		input::Actions before{};
 		for (std::uint32_t f = 1; f <= (*hatchAt)[1]; ++f) {
@@ -559,8 +549,8 @@ int main(int argc, char **argv) {
 				return fail(sprite.error().message);
 			}
 			sprites.push_back(std::move(*sprite));
-			const auto speciesName = charactersOf((*names)[species]);
-			const auto twinleaf = charactersOf((*places)[kTwinleaf]);
+			const auto speciesName = apps::characters((*names)[species]);
+			const auto twinleaf = apps::characters((*places)[kTwinleaf]);
 			members.push_back({species, speciesName, speciesName, level, 0, kMetAt, twinleaf});
 		}
 		constexpr apps::FameTrainer kHarnessTrainer{{}, 29045, 0, 2};
@@ -598,7 +588,7 @@ int main(int argc, char **argv) {
 		}
 		std::array<const apps::PartyIcon *, 6> icons{};
 		for (std::size_t n = 0; n < *party; ++n) {
-			members[n] = apps::PartyMemberShown{charactersOf((*species)[387]), false, 6, 23, 23};
+			members[n] = apps::PartyMemberShown{apps::characters((*species)[387]), false, 6, 23, 23};
 			icons[n] = &*icon;
 		}
 		std::array<std::uint8_t, 6> frames{};
@@ -629,7 +619,7 @@ int main(int argc, char **argv) {
 			if (e >= bank->size()) {
 				return fail("bank " + std::to_string(apps::kYesNoBank) + " has no entry " + std::to_string(e));
 			}
-			texts.push_back(charactersOf((*bank)[e]));
+			texts.push_back(apps::characters((*bank)[e]));
 		}
 		const render::Picture menu = apps::scriptMenuPicture(
 			*art, *font, texts,
@@ -679,7 +669,7 @@ int main(int argc, char **argv) {
 			return fail("zone " + std::to_string(zone) + " has no place name");
 		}
 		apps::SaveInfo shown;
-		shown.place = charactersOf((*names)[(*places)[zone]]);
+		shown.place = apps::characters((*names)[(*places)[zone]]);
 		for (const char c : name.empty() ? std::string("AAAAAAA") : name) {
 			if (c < 'A' || c > 'Z') {
 				return fail("--name takes capitals A-Z");
@@ -702,7 +692,7 @@ int main(int argc, char **argv) {
 			if (entry >= bank->size()) {
 				return fail("bank " + std::to_string(apps::kFieldMenuBank) + " has no entry " + std::to_string(entry));
 			}
-			rows.push_back(charactersOf((*bank)[entry]));
+			rows.push_back(apps::characters((*bank)[entry]));
 		}
 		rows[2].clear();
 		for (const char c : name) {
@@ -716,13 +706,13 @@ int main(int argc, char **argv) {
 		if (bank->size() <= std::max(*floorEntry, apps::kFloorTitleEntry)) {
 			return fail("bank " + std::to_string(apps::kYesNoBank) + " has no entry " + std::to_string(*floorEntry));
 		}
-		drawn = apps::floorBoxPicture(*art, *font, charactersOf((*bank)[apps::kFloorTitleEntry]),
-									  charactersOf((*bank)[*floorEntry]));
+		drawn = apps::floorBoxPicture(*art, *font, apps::characters((*bank)[apps::kFloorTitleEntry]),
+									  apps::characters((*bank)[*floorEntry]));
 	} else {
 		if (bank->size() <= apps::kNoEntry) {
 			return fail("bank " + std::to_string(apps::kYesNoBank) + " has no entry " + std::to_string(apps::kNoEntry));
 		}
-		drawn = apps::yesNoPicture(*art, *font, charactersOf((*bank)[apps::kYesEntry]), charactersOf((*bank)[apps::kNoEntry]),
+		drawn = apps::yesNoPicture(*art, *font, apps::characters((*bank)[apps::kYesEntry]), apps::characters((*bank)[apps::kNoEntry]),
 								   *yesNo);
 	}
 	return writePicture(drawn, picture);

@@ -1,9 +1,8 @@
 # Source files past check.py's MAX_LINES, each with the most lines it may have. A ceiling only goes down:
 # it may be at most HEADROOM above the file's length, and a file at or under the limit leaves the list.
 # docs/steering/code.md, Short functions.
-src/apps/battle_screen.cpp 1794
+src/apps/battle_screen.cpp 1777
 src/apps/dex_screen.cpp 912
-src/apps/field_menu.cpp 2109
 src/apps/intro_screen.cpp 934
 src/apps/phrase_view.cpp 923
 src/apps/play.cpp 3876

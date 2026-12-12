@@ -1,0 +1,387 @@
+// The field menus' party and bag: what they show of the game, and using, giving and throwing items.
+
+#include "apps/field_menu.h"
+
+#include "apps/battle_screen.h"
+#include "apps/menu_draw.h"
+#include "sim/eggs.h"
+#include "assets/battle_art.h"
+#include "formats/encounters.h"
+#include "formats/species.h"
+
+#include <algorithm>
+#include <bit>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+
+namespace pt::apps {
+
+namespace {
+
+// The repels' messages in bank 7 (field-menus.md, Repel): used, and refused while one works.
+constexpr std::uint16_t kFieldItemBank = 7, kRepelUsedEntry = 61, kRepelWorksEntry = 62;
+
+using rom::Error;
+using rom::Result;
+
+}  // namespace
+
+void FieldMenus::answerUse(sim::UseCheck check) {
+	if (check != sim::UseCheck::Allowed) {
+		return;
+	}
+	memberMenu_.reset();
+	partyCursor_.reset();
+	open_.reset();
+}
+
+void FieldMenus::openItemMenu(const Game &game, std::uint16_t item) {
+	if (!itemMenuArt_) {
+		// Art the ROM refuses leaves the bag without its menu, as an item with no record does.
+		auto art = readItemMenuArt(*tree_, pocketArt_.colors, pocketArt_.font.glyphs.size());
+		if (!art) {
+			return;
+		}
+		itemMenuArt_ = std::move(*art);
+	}
+	const std::vector<formats::item::Item> &records = itemMenuArt_->records;
+	if (item >= records.size()) {
+		return;
+	}
+	const bool riding = game.state().ride == sim::Ride::Bike;
+	itemMenu_ = ItemMenu{item,
+						 itemChoices(records[item], static_cast<formats::Pocket>(pockets_->at.pocket), item,
+									 game.registered(), riding),
+						 0, {}};
+}
+
+void FieldMenus::stepItemMenuInBag(const input::Actions &pressed) {
+	const std::optional<ItemChoice> chosen = stepItemMenu(*itemMenu_, pressed);
+	sounds_.insert(sounds_.end(), itemMenu_->sounds.begin(), itemMenu_->sounds.end());
+	if (!chosen) {
+		return;
+	}
+	const std::uint16_t item = itemMenu_->item;
+	const ItemMenu chosenMenu = *itemMenu_;
+	itemMenu_.reset();
+	const bool medicine = item < itemMenuArt_->records.size() && sim::medicine::played(itemMenuArt_->records[item]);
+	if (*chosen == ItemChoice::Use && medicine) {
+		openMedicine(item);
+	} else if (*chosen == ItemChoice::Use || *chosen == ItemChoice::Walk) {
+		itemUse_ = item;
+		usedItem_ = item;
+	} else if (*chosen == ItemChoice::Register || *chosen == ItemChoice::Deselect) {
+		register_ = *chosen == ItemChoice::Register ? item : std::uint16_t{0};
+	} else if (*chosen == ItemChoice::Give) {
+		openGive(item);
+	} else if (*chosen == ItemChoice::Trash) {
+		const auto &slots = bag_[pockets_->at.pocket];
+		const auto slot = std::find_if(slots.begin(), slots.end(), [&](const formats::ItemSlot &s) { return s.item == item; });
+		if (slot != slots.end()) {
+			trash_ = openTrash(*itemMenuArt_, item, slot->count, letterFrames_);
+			if (trash_->stage == TrashStage::Opening) {
+				itemMenu_ = chosenMenu;  // shown until the counter
+			}
+		}
+	}
+	// CHECK TAG, CHECK and OPEN go back to the list: not done (pocket-screen.md, The item menu).
+}
+
+void FieldMenus::openGive(std::uint16_t item) {
+	if (!giveArt_) {
+		auto art = readGiveArt(*tree_, pocketArt_.font.glyphs.size());
+		if (!art) {
+			return;  // the bag stays, as for a choice not done
+		}
+		giveArt_ = std::move(*art);
+	}
+	const bool mail = item < itemMenuArt_->records.size() &&
+					  itemMenuArt_->records[item].pocket() == static_cast<std::uint8_t>(formats::Pocket::mail);
+	if (mail) {
+		return;  // giving Mail opens the mail writer: not done
+	}
+	give_ = Give{};
+	give_->item = item;
+	partyCursor_ = 0;
+	partyFrames_ = 0;
+}
+
+void FieldMenus::openMedicine(std::uint16_t item) {
+	if (!medicineArt_) {
+		auto art = readMedicineArt(*tree_, pocketArt_.font.glyphs.size());
+		if (!art) {
+			return;  // the bag stays, as for a choice not done
+		}
+		medicineArt_ = std::move(*art);
+	}
+	medicine_ = Medicine{};
+	medicine_->item = item;
+	partyCursor_ = 0;
+	partyFrames_ = 0;
+}
+
+void FieldMenus::stepMedicineInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed) {
+	++partyFrames_;
+	std::optional<MedicineEnd> end;
+	if (medicine_->stage == MedicineStage::Choosing) {
+		const auto [back, pick] = stepPartyCursor(party.size(), pressed);
+		const std::uint8_t member = *partyCursor_;
+		if (back) {
+			end = MedicineEnd::Back;
+		} else if (pick) {
+			const formats::item::Item &record = itemMenuArt_->records[medicine_->item];
+			const bool shown = member < members_.size() && members_[member];
+			pickForMedicine(*medicine_, *medicineArt_, record, member, party[member],
+							sim::medicine::effect(party[member], record),
+							shown ? members_[member]->name : std::vector<std::uint16_t>{}, letterFrames_);
+		}
+	} else {
+		end = stepMedicine(*medicine_, *medicineArt_, pressed, letterFrames_);
+	}
+	sounds_.insert(sounds_.end(), medicine_->sounds.begin(), medicine_->sounds.end());
+	medicine_->sounds.clear();
+	if (end == MedicineEnd::Used) {
+		medicineUsed_ = {medicine_->member, medicine_->item};
+	} else if (end == MedicineEnd::Back) {
+		medicine_.reset();
+		partyCursor_.reset();
+	}
+}
+
+std::pair<bool, bool> FieldMenus::stepPartyCursor(std::size_t members, const input::Actions &pressed) {
+	using input::Action;
+	const auto stops = static_cast<std::uint8_t>(std::min<std::size_t>(members, 6) + 1);
+	std::uint8_t &cursor = *partyCursor_;
+	const std::uint8_t before = cursor;
+	if (input::has(pressed, Action::Up) || input::has(pressed, Action::Left)) {
+		cursor = static_cast<std::uint8_t>((cursor + stops - 1) % stops);
+	}
+	if (input::has(pressed, Action::Down) || input::has(pressed, Action::Right)) {
+		cursor = static_cast<std::uint8_t>((cursor + 1) % stops);
+	}
+	const bool back = input::has(pressed, Action::Cancel) || (input::has(pressed, Action::Confirm) && cursor + 1 == stops);
+	if (cursor != before || back) {
+		sounds_.push_back(kChoiceSound);
+	}
+	return {back, input::has(pressed, Action::Confirm) && cursor < members};
+}
+
+void FieldMenus::stepGiveInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed) {
+	++partyFrames_;
+	std::optional<GiveEnd> end;
+	if (give_->stage == GiveStage::Choosing) {
+		const auto [back, pick] = stepPartyCursor(party.size(), pressed);
+		const std::uint8_t member = *partyCursor_;
+		const bool shown = member < members_.size() && members_[member];
+		if (back) {
+			end = GiveEnd::Back;
+		} else if (pick && party[member].egg) {
+			sounds_.push_back(kBuzzerSound);
+		} else if (pick) {
+			end = pickForGive(*give_, *giveArt_, *itemMenuArt_, member, party[member].item,
+							  shown && members_[member]->held == HeldMark::Mail,
+							  shown ? members_[member]->name : std::vector<std::uint16_t>{}, letterFrames_);
+		}
+	} else {
+		end = stepGive(*give_, *giveArt_, *itemMenuArt_, pressed, letterFrames_);
+	}
+	sounds_.insert(sounds_.end(), give_->sounds.begin(), give_->sounds.end());
+	give_->sounds.clear();
+	if (end == GiveEnd::Given) {
+		given_ = {give_->member, give_->item};
+	} else if (end == GiveEnd::Back) {
+		give_.reset();
+		partyCursor_.reset();
+	}
+}
+
+void FieldMenus::stepTrashInBag(const input::Actions &pressed) {
+	const std::optional<TrashEnd> end = stepTrash(*trash_, *itemMenuArt_, pressed, letterFrames_);
+	sounds_.insert(sounds_.end(), trash_->sounds.begin(), trash_->sounds.end());
+	if (trash_->stage != TrashStage::Opening) {
+		itemMenu_.reset();
+	}
+	if (end == TrashEnd::Throw) {
+		thrown_ = {trash_->item, trash_->count};
+	} else if (end == TrashEnd::Back) {
+		trash_.reset();
+	}
+}
+
+std::optional<formats::Message> FieldMenus::messageOf(std::pair<std::uint16_t, std::uint16_t> at) const {
+	auto file = tree_->member("msgdata/pl_msg.narc", at.first);
+	auto bank = file ? formats::readBank(*file, font_.glyphs.size()) : std::unexpected(rom::Error{});
+	if (!bank || at.second >= bank->size()) {
+		return std::nullopt;
+	}
+	return (*bank)[at.second];
+}
+
+void FieldMenus::answerItemUse(bool allowed, std::optional<std::pair<std::uint16_t, std::uint16_t>> refusal,
+							   bool quiet) {
+	if (!pockets_ || !usedItem_) {
+		return;
+	}
+	if (!allowed) {
+		if (auto message = refusal ? messageOf(*refusal) : std::nullopt) {
+			bagMessage_ = BagMessage{std::move(*message), {}, quiet, std::nullopt};
+		}
+		usedItem_.reset();
+		return;
+	}
+	usedItem_.reset();
+	pocketMemory_ = pockets_->at;
+	pockets_.reset();
+	open_.reset();
+}
+
+void FieldMenus::answerRepel(bool used) {
+	if (!pockets_ || !usedItem_) {
+		return;
+	}
+	const std::uint16_t item = *std::exchange(usedItem_, std::nullopt);
+	if (auto message = messageOf({kFieldItemBank, used ? kRepelUsedEntry : kRepelWorksEntry})) {
+		std::vector<std::uint16_t> name;
+		if (item < pocketArt_.names.size()) {
+			name = characters(pocketArt_.names[item]);
+		}
+		bagMessage_ = BagMessage{std::move(*message), std::move(name), true, used ? std::optional(item) : std::nullopt};
+	}
+	if (used) {
+		sounds_.push_back(kRepelSound);
+	}
+}
+
+rom::Result<void> FieldMenus::flyFrom(const Game &game, std::uint8_t slot) {
+	auto map = openTownMap(mapData_, game.state(), game.scripts());
+	auto towns = map ? game.flyTowns() : std::unexpected(map.error());
+	if (!towns) {
+		return std::unexpected(towns.error());
+	}
+	memberMenu_.reset();
+	townMap_ = *map;
+	flier_ = slot;
+	flyTowns_ = std::move(*towns);
+	return {};
+}
+
+// What the menus show of the party and the bag, and the options' text speed, as the game has them now.
+void FieldMenus::takeParty(const Game &game) {
+	members_.assign(6, std::nullopt);
+	const auto &party = game.wild().party;
+	for (std::size_t n = 0; n < std::min<std::size_t>(party.size(), 6); ++n) {
+		const sim::battle::Battler &b = party[n];
+		std::vector<std::uint16_t> name;
+		for (const std::uint16_t code : b.nickname) {
+			if (code == 0xFFFF || code == 0) {
+				break;
+			}
+			name.push_back(code);
+		}
+		if (name.empty() && b.species < species_.size()) {
+			name = characters(species_[b.species]);
+		}
+		const std::span<const std::uint8_t> pockets = game.itemPockets();
+		const bool mail = b.item < pockets.size() && pockets[b.item] == static_cast<std::uint8_t>(formats::Pocket::mail);
+		members_[n] = PartyMemberShown{std::move(name), data_ != nullptr ? isFemale(b, *data_) : std::nullopt, b.level, b.hp,
+									   b.maxHp, b.species,
+									   b.item == 0 ? HeldMark::None : mail ? HeldMark::Mail : HeldMark::Item};
+	}
+	bag_ = game.wild().bag;
+	letterFrames_ = sim::options::letterFrames(sim::options::fromWord(game.scripts().options).at(sim::options::Row::TextSpeed));
+	if (picking_ && !game.scripts().partyScreen) {
+		// A state loaded without 677's screen closes it.
+		partyCursor_.reset();
+		picking_ = false;
+	}
+}
+
+// The bag and its messages and windows, then the party's menus, take the frame while open.
+bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed) {
+	const auto &party = game.wild().party;
+	if (pockets_ && bagMessage_) {
+		if (input::has(pressed, input::Action::Confirm) || input::has(pressed, input::Action::Cancel)) {
+			if (!bagMessage_->quiet) {
+				sounds_.push_back(kPocketChoiceSound);
+			}
+			usedUp_ = bagMessage_->used;
+			bagMessage_.reset();
+		}
+		return true;
+	}
+	if (pockets_ && give_) {
+		stepGiveInParty(party, pressed);
+		return true;
+	}
+	if (pockets_ && medicine_) {
+		stepMedicineInParty(party, pressed);
+		return true;
+	}
+	if (pockets_ && trash_) {
+		stepTrashInBag(pressed);
+		return true;
+	}
+	if (pockets_ && itemMenu_) {
+		stepItemMenuInBag(pressed);
+		return true;
+	}
+	if (pockets_) {
+		const std::optional<std::uint16_t> item = stepPocketScreen(*pockets_, bag_, pressed);
+		sounds_.insert(sounds_.end(), pockets_->sounds.begin(), pockets_->sounds.end());
+		if (item) {
+			openItemMenu(game, *item);
+		}
+		if (pockets_->closed) {
+			pocketMemory_ = pockets_->at;
+			pockets_.reset();
+			fieldBack_ = true;
+		}
+		return true;
+	}
+	if (memberMenu_) {
+		using input::Action;
+		MemberMenu &m = *memberMenu_;
+		++partyFrames_;
+		const auto rows = static_cast<std::uint8_t>(m.uses.size() + 1);
+		const std::uint8_t before = m.cursor;
+		if (input::has(pressed, Action::Up)) {
+			m.cursor = static_cast<std::uint8_t>((m.cursor + rows - 1) % rows);
+		}
+		if (input::has(pressed, Action::Down)) {
+			m.cursor = static_cast<std::uint8_t>((m.cursor + 1) % rows);
+		}
+		const bool confirm = input::has(pressed, Action::Confirm);
+		if (m.cursor != before || input::has(pressed, Action::Cancel) || confirm) {
+			sounds_.push_back(kChoiceSound);
+		}
+		if (input::has(pressed, Action::Cancel) || (confirm && m.cursor + 1 == rows)) {
+			memberMenu_.reset();
+		} else if (confirm) {
+			picked_ = {m.uses[m.cursor].first, m.member};
+		}
+		return true;
+	}
+	if (partyCursor_) {
+		++partyFrames_;
+		const auto [back, pick] = stepPartyCursor(party.size(), pressed);
+		const std::uint8_t cursor = *partyCursor_;
+		if (picking_ && (back || pick)) {
+			partyPick_ = pick ? std::optional<std::uint8_t>(cursor) : std::nullopt;
+			partyCursor_.reset();
+			picking_ = false;
+		} else if (back) {
+			partyCursor_.reset();
+			fieldBack_ = true;
+		} else if (pick) {
+			memberMenu_ = memberMenuOf(cursor, party[cursor]);
+			sounds_.push_back(kChoiceSound);
+		}
+		return true;
+	}
+	return false;
+}
+
+}  // namespace pt::apps

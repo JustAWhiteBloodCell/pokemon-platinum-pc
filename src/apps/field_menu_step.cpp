@@ -1,0 +1,490 @@
+// FieldMenus::step and its phases, and the scenes the game opens over the field.
+
+#include "apps/field_menu.h"
+
+#include "apps/battle_screen.h"
+#include "apps/menu_draw.h"
+#include "sim/eggs.h"
+#include "assets/battle_art.h"
+#include "formats/encounters.h"
+#include "formats/species.h"
+
+#include <algorithm>
+#include <bit>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+
+namespace pt::apps {
+
+namespace {
+
+using rom::Error;
+using rom::Result;
+
+// What locks the phrase screen's words in `game`: section 34's bits, event flag 0x964 for the moves and the species
+// seen (field-menus.md, The phrase screen).
+PhraseLocks phraseLocksOf(const Game &game) {
+	constexpr std::uint16_t kMovesFlag = 0x964;
+	constexpr std::size_t kBitsPerByte = 8;
+	PhraseLocks locks{.greetings = game.phrase().greetings, .trendy = game.phrase().trendy};
+	const auto moves = script::flag(game.scripts(), kMovesFlag);
+	locks.moves = moves && *moves;
+	const auto &seen = game.wild().dexSeen;
+	locks.seen.assign(seen.size() * kBitsPerByte + 1, false);
+	for (std::size_t species = 1; species < locks.seen.size(); ++species) {
+		const unsigned byte = seen[(species - 1) / kBitsPerByte];
+		locks.seen[species] = ((byte >> ((species - 1) % kBitsPerByte)) & 1U) != 0;
+	}
+	return locks;
+}
+
+
+}  // namespace
+
+bool FieldMenus::step(const Game &game, const input::Actions &pressed, const input::Actions &held) {
+	sounds_.clear();
+	if (townMap_) {
+		return stepTownMapOpen(pressed, held);
+	}
+	takeParty(game);
+	openScreens(game);
+	if (stepScreens(game, pressed, held) || stepPartyAndBag(game, pressed)) {
+		return true;
+	}
+	takeBoxes(game);
+	return stepFieldMenuOpen(game, pressed);
+}
+
+// The town map open to fly: its choice lands the flight; it covers the field until it closes.
+bool FieldMenus::stepTownMapOpen(const input::Actions &pressed, const input::Actions &held) {
+	if (stepTownMap(*townMap_, mapData_, held, pressed) == TownMapEnd::Chosen) {
+		if (const auto landing = townMapLanding(*townMap_, mapData_, flyTowns_)) {
+			flight_ = {flier_, *landing};
+			open_.reset();
+			partyCursor_.reset();
+		} else {
+			townMap_->ending = TownMapEnd::None;
+			townMap_->closing = 0;
+		}
+		return true;
+	}
+	const bool flying = townMap_->ending == TownMapEnd::Chosen;
+	if (townMapDone(*townMap_)) {
+		townMap_.reset();
+	}
+	return !flying;
+}
+
+// The screens the scripts open over the field, and those a loaded state closes.
+void FieldMenus::openScreens(const Game &game) {
+	const auto &party = game.wild().party;
+	const std::optional<script::Naming> &asked = game.scripts().naming;
+	++namingFrames_;
+	if (namingClosing_ && ++closingFrames_ >= kNamingClosing) {
+		namingClosing_.reset();
+	}
+	if (game.scripts().screen != script::Screen::GameClear) {
+		fame_.reset();  // a state loaded without 176's screen closes it
+		fameEnded_ = false;
+	} else if (!fame_ && !fameEnded_) {
+		if (auto opened = openFame(game); !opened) {
+			fameError_ = opened.error();
+			fameEnded_ = true;
+		}
+	}
+	if (game.scripts().screen != script::Screen::Hatch) {
+		hatch_.reset();  // a state loaded without 428's screen closes it
+		hatchNaming_ = false;
+	} else if (!hatch_ && !hatchNaming_ && !hatchEnded_) {
+		if (auto opened = openHatch(game); !opened) {
+			hatchError_ = opened.error();
+		}
+	}
+	if ((!asked || asked->closed) && !hatchNaming_) {
+		naming_.reset();  // a state loaded without 187's screen closes it
+	} else if (!naming_ && !named_ && asked->slot < party.size()) {
+		// 187 opens the naming screen over the field, the script waiting for its name (script-commands/100-199.md,
+		// Command 187).
+		naming_ = NamingScreen{.length = script::kNicknameLength, .emptyKeeps = true};
+		namingFrames_ = 0;
+		const std::uint16_t species = party[asked->slot].species;
+		namingSpecies_ = species;
+		namingFemale_ = asked->slot < members_.size() && members_[asked->slot] ? members_[asked->slot]->female
+																			  : std::nullopt;
+		namingBuffers_ = {};
+		namingBuffers_[0] = species < species_.size() ? characters(species_[species]) : std::vector<std::uint16_t>{};
+	}
+	if (game.scripts().screen != script::Screen::Phrase) {
+		phrase_.reset();  // a state loaded without 782's screen closes it
+	} else if (!phrase_ && !phraseEnded_) {
+		// 782 opens the phrase screen over the field, the script waiting for it (field-menus.md, The phrase screen).
+		const SavedPhrase &saved = game.phrase();
+		const PhraseLocks locks = phraseLocksOf(game);
+		phraseChoices_ = phraseChoices(phraseArt_, saved.phrase[kPhraseSentenceAt], locks);
+		phrase_ = PhraseScreen{};
+		phrase_->view.sentence = saved.phrase[kPhraseSentenceAt];
+		std::ranges::copy_n(saved.phrase.begin() + kPhraseWordsAt, kPhraseWords, phrase_->view.words.begin());
+		phrase_->view.groups = phraseChoices_.open;
+		phrase_->view.locks = locks;
+	}
+	if (game.scripts().screen != script::Screen::Autograph) {
+		autograph_.reset();  // a state loaded without 299's screen closes it
+	} else if (!autograph_ && !autographEnded_) {
+		// 299 opens the autograph screen over the field, the script waiting for YES (field-menus.md, The autograph
+		// screen); its questions print at the options' text speed.
+		const std::uint8_t style = sim::options::fromWord(game.scripts().options).at(sim::options::Row::Frame);
+		auto art = readAutographArt(*tree_, style);
+		if (art) {
+			autographArt_ = std::move(*art);
+			autograph_ = AutographScreen{};
+			autograph_->letterFrames = letterFrames_;
+			autograph_->letters = autographLetters(*autographArt_);
+		} else {
+			autographError_ = art.error();
+		}
+	}
+	if (game.scripts().partyScreen && !partyCursor_ && !partyPick_) {
+		// 677 opens the party screen over the field, the script waiting for its pick (field-menus.md, Picking a member).
+		partyCursor_ = 0;
+		partyFrames_ = 0;
+		picking_ = true;
+	}
+}
+
+// A full screen that is open takes the frame: the Pokédex, the naming screen, the game clear's and 428's scenes, the
+// autograph, phrase, options and trainer card screens.
+bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, const input::Actions &held) {
+	if (dex_) {
+		stepDexScreen(*dex_, pressed);
+		if (dex_->entry && !dexEntry_) {
+			auto entry = dexEntryOf(*dex_);
+			if (entry) {
+				dexEntry_ = std::move(*entry);
+			} else {
+				dexError_ = entry.error();
+				dex_->entry = false;
+			}
+		} else if (!dex_->entry) {
+			dexEntry_.reset();
+		}
+		if (dex_->area && !dexArea_ && dexEntry_) {
+			auto time = dexAreaTime(game.hour());
+			auto area = time ? apps::dexArea(dexAreaArt_, dexEntry_->species, *time, dex_->national)
+							 : std::unexpected(time.error());
+			if (area) {
+				dexArea_ = std::move(*area);
+			} else {
+				dexError_ = area.error();
+				dex_->area = false;
+			}
+		} else if (!dex_->area) {
+			dexArea_.reset();
+		}
+		if (dexArea_) {
+			blinkDexArea(*dexArea_, dex_->areaFrames);
+		}
+		if (dex_->closed) {
+			dex_.reset();
+			fieldBack_ = true;
+		}
+		return true;
+	}
+	if (naming_) {
+		if (namingFrames_ >= kNamingKeysFrom) {
+			stepNaming(*naming_, pressed, namingArt_.keys);
+		}
+		if (naming_->done) {
+			namingClosing_ = *naming_;
+			closingFrames_ = 0;
+			(hatchNaming_ ? hatchEnded_ : named_) = std::move(naming_->name);
+			hatchNaming_ = false;
+			naming_.reset();
+		}
+		return true;
+	}
+	if (namingClosing_) {
+		return true;  // the screen fading out still covers the field
+	}
+	if (fame_) {
+		fame_->step(pressed);
+		if (fame_->ended()) {
+			fame_.reset();
+			fameEnded_ = true;
+		}
+		return true;
+	}
+	if (fameEnded_) {
+		return true;  // the black screen after the scene takes the keys
+	}
+	hatchCry_.reset();
+	if (hatch_) {
+		hatch_->step(pressed, held);
+		sounds_.insert(sounds_.end(), hatch_->sounds().begin(), hatch_->sounds().end());
+		if (hatch_->cried()) {
+			hatchCry_ = hatchSpecies_;
+		}
+		if (hatch_->ended()) {
+			if (hatch_->answer() == true) {
+				// YES: 187's naming screen for the hatched Pokémon (field-menus.md, The hatch scene).
+				naming_ = NamingScreen{.length = script::kNicknameLength, .emptyKeeps = true};
+				namingFrames_ = 0;
+				namingSpecies_ = hatchSpecies_;
+				namingFemale_.reset();
+				namingBuffers_ = {};
+				namingBuffers_[0] = hatch_->buffers()[0];
+				hatchNaming_ = true;
+			} else {
+				hatchEnded_ = std::vector<std::uint16_t>{};
+			}
+			hatch_.reset();
+		}
+		return true;
+	}
+	if (autograph_) {
+		stepAutographPen(*autograph_, pressed, held);
+		sounds_.insert(sounds_.end(), autograph_->sounds.begin(), autograph_->sounds.end());
+		if (autograph_->stage == AutographStage::Closed) {
+			autographEnded_ = autograph_->canvas;
+			autograph_.reset();
+		}
+		return true;
+	}
+	if (phrase_) {
+		stepPhrase(*phrase_, pressed, phraseChoices_);
+		sounds_.insert(sounds_.end(), phrase_->sounds.begin(), phrase_->sounds.end());
+		if (phrase_->end != PhraseEnd::Open) {
+			phraseEnded_ = phrase_->end == PhraseEnd::Confirmed ? std::optional{phrase_->view.words} : std::nullopt;
+			phrase_.reset();
+		}
+		return true;
+	}
+	if (options_) {
+		stepOptionsScreen(*options_, pressed);
+		sounds_.insert(sounds_.end(), options_->sounds.begin(), options_->sounds.end());
+		if (options_->kept) {
+			if (*options_->kept) {
+				optionsChosen_ = optionsWordAfter(*options_, game.scripts().options);
+			}
+			options_.reset();
+			fieldBack_ = true;
+		}
+		return true;
+	}
+	if (card_) {
+		const bool turning = card_->flip != 0, lidStill = card_->lidMoving == 0;
+		card_->card.hours = game.wild().playTime.hours;
+		card_->card.minutes = game.wild().playTime.minutes;
+		stepCardScreen(*card_, pressed);
+		if (card_->flip != 0 && !turning) {
+			sounds_.push_back(kCardTurnSound);
+		}
+		if (card_->lidMoving != 0 && lidStill) {
+			sounds_.push_back(kCardLidSound);
+		}
+		if (card_->closed) {
+			sounds_.push_back(kCardCloseSound);
+			card_.reset();
+			fieldBack_ = true;
+		}
+		return true;
+	}
+	return false;
+}
+
+// The windows the scripts keep up while the field runs: the money box, the floor box and the save's window.
+void FieldMenus::takeBoxes(const Game &game) {
+	// 114 and 116 read the money; the box shows it until 116 asks again.
+	if (const auto &box = game.scripts().moneyBox; !box) {
+		moneyShown_.reset();
+	} else if (!moneyShown_ || moneyShown_->first != *box) {
+		moneyShown_ = {*box, game.wild().money};
+	}
+	// 285's box shows buffer 0 as it was when the box opened.
+	if (const auto &box = game.scripts().floorBox; !box) {
+		floorShown_.reset();
+	} else if (!floorShown_ || floorShown_->first != *box) {
+		auto buffers = game.buffers();
+		std::vector<std::uint16_t> floor = buffers ? (*buffers)[0] : std::vector<std::uint16_t>{};
+		constexpr std::uint16_t kBufferEnd = 0xFFFF;  // a buffer's text ends at this code
+		floor.erase(std::ranges::find(floor, kBufferEnd), floor.end());
+		floorShown_ = {*box, std::move(floor)};
+	}
+	if (game.scripts().saveInfo) {
+		saveShown_ = saveInfoOf(game);
+	} else {
+		saveShown_.reset();
+	}
+}
+
+// X opens the field menu when the field is still; while open, its choice opens what it names.
+bool FieldMenus::stepFieldMenuOpen(const Game &game, const input::Actions &pressed) {
+	if (!open_) {
+		const bool still = !game.battle() && game.scripts().contexts.empty() && !game.box().shown &&
+						   game.state().motion == sim::Motion::Stand && game.state().scripted.empty();
+		if (!still || !input::has(pressed, input::Action::Menu)) {
+			return false;
+		}
+		sounds_.push_back(kOpenSound);
+		FieldMenu opened{fieldEntries(!game.wild().party.empty(), game.scripts().dexGiven)};
+		const auto at = std::ranges::find(opened.entries, last_);
+		opened.cursor = at == opened.entries.end() ? 0 : static_cast<std::uint8_t>(at - opened.entries.begin());
+		open_ = std::move(opened);
+		return true;
+	}
+	const std::uint8_t before = open_->cursor;
+	const bool exit = input::has(pressed, input::Action::Confirm) && open_->cursor < open_->entries.size() &&
+					  open_->entries[open_->cursor] == FieldEntry::Exit;
+	auto chosen = stepFieldMenu(*open_, pressed);
+	if (chosen || exit) {
+		sounds_.push_back(kChoiceSound);
+	} else if (open_->cursor != before) {
+		sounds_.push_back(kCursorSound);
+	}
+	if (chosen) {
+		last_ = *chosen;
+		if (*chosen == FieldEntry::Pokemon) {
+			partyCursor_ = 0;
+			partyFrames_ = 0;
+		} else if (*chosen == FieldEntry::Bag) {
+			pockets_ = openPocketScreen(pocketMemory_, bag_);
+		} else if (*chosen == FieldEntry::Pokedex) {
+			auto opened = openDexScreen(dexArt_, game.wild().dexSeen, game.wild().dexCaught, game.scripts().section7Mark == 1);
+			if (opened) {
+				dex_ = std::move(*opened);
+			} else {
+				dexError_ = opened.error();
+			}
+		} else if (*chosen == FieldEntry::Player) {
+			auto card = sim::card::build(game.liveSave(), dexArt_.regional);
+			if (card) {
+				card_ = openCardScreen(*card);
+				sounds_.push_back(kCardOpenSound);
+			} else {
+				cardError_ = card.error();
+			}
+		} else if (*chosen == FieldEntry::Options) {
+			options_ = openOptionsScreen(game.scripts().options);
+		} else if (*chosen == FieldEntry::Save) {
+			saveChosen_ = true;
+			open_->closed = true;
+		} else {
+			open_->notice = true;
+		}
+	}
+	if (open_->closed) {
+		open_.reset();
+	}
+	return true;
+}
+
+rom::Result<void> FieldMenus::openHatch(const Game &game) {
+	const auto slot = sim::eggs::ready(game.wild().party);
+	if (!slot) {
+		return std::unexpected(rom::Error{"428's scene: no egg in the party is ready"});
+	}
+	if (!hatchArt_) {
+		auto art = readHatchArt(tree_->image(), *tree_);
+		if (!art) {
+			return std::unexpected(rom::Error{"428's scene: " + art.error().message});
+		}
+		hatchArt_ = std::move(*art);
+	}
+	hatchSpecies_ = game.wild().party[*slot].species;
+	auto banks = tree_->archive("msgdata/pl_msg.narc");
+	auto file = banks ? banks->member(kHatchBank) : std::unexpected(banks.error());
+	auto bank = file ? formats::readBank(*file, font_.glyphs.size()) : std::unexpected(file.error());
+	if (!bank || bank->size() < kHatchEntries.size()) {
+		const std::string why = bank ? std::string("too short") : bank.error().message;
+		return std::unexpected(rom::Error{"428's scene, bank 357: " + why});
+	}
+	std::array<formats::Message, kHatchEntries.size()> entries;
+	for (std::size_t i = 0; i < entries.size(); ++i) {
+		entries[i] = (*bank)[kHatchEntries[i]];
+	}
+	// Species drawn from other archives have no still sprite yet (O41): the scene shows no Pokémon for them.
+	auto sprite = assets::pokemonSprite(*tree_, {hatchSpecies_});
+	hatchSprite_ = sprite ? std::optional(std::move(*sprite)) : std::nullopt;
+	std::vector<std::uint16_t> name =
+		hatchSpecies_ < species_.size() ? characters(species_[hatchSpecies_]) : std::vector<std::uint16_t>{};
+	hatch_.emplace(std::move(entries), std::move(name), letterFrames_);
+	return {};
+}
+
+rom::Result<void> FieldMenus::openFame(const Game &game) {
+	if (!fameArt_) {
+		auto art = readFameArt(*tree_);
+		if (!art) {
+			return std::unexpected(rom::Error{"176's Hall of Fame: " + art.error().message});
+		}
+		fameArt_ = std::move(*art);
+	}
+	auto banks = tree_->archive("msgdata/pl_msg.narc");
+	auto file = banks ? banks->member(kFameBank) : std::unexpected(banks.error());
+	auto bank = file ? formats::readBank(*file, font_.glyphs.size()) : std::unexpected(file.error());
+	if (!bank || bank->size() < kFameEntries) {
+		const std::string why = bank ? std::string("too short") : bank.error().message;
+		return std::unexpected(rom::Error{"176's Hall of Fame, bank 351: " + why});
+	}
+	std::array<formats::Message, kFameEntries> entries;
+	std::copy_n(bank->begin(), entries.size(), entries.begin());
+	// The player's picture: trainer class 0, or 1 for a girl (field-menus.md, The Hall of Fame).
+	const std::uint8_t girl = game.scripts().gender;
+	auto trainer = trainerFront(*tree_, girl);
+	fameTrainer_ = trainer ? std::optional(std::move(*trainer)) : std::nullopt;
+	std::vector<std::uint16_t> name;
+	for (const std::uint16_t code : game.playerName()) {
+		if (code == script::kNameEnd) {
+			break;
+		}
+		name.push_back(code);
+	}
+	// The party's members that are not eggs, each with what the engine knows of where it was met (O183): another
+	// trainer's (entry 7), or a catch's place (entry 5); no line for an egg's hatching.
+	constexpr std::uint8_t kMetAt = 5, kTraded = 7, kNeither = 2;
+	const sim::wild::State &wild = game.wild();
+	std::vector<FameMember> members;
+	fameSprites_.clear();
+	for (std::size_t n = 0; n < wild.party.size(); ++n) {
+		const sim::battle::Battler &b = wild.party[n];
+		if (b.egg) {
+			continue;
+		}
+		FameMember m;
+		m.species = b.species;
+		m.level = b.level;
+		m.speciesName = b.species < species_.size() ? characters(species_[b.species]) : std::vector<std::uint16_t>{};
+		m.nickname = m.speciesName;
+		if (b.nickname[0] != 0) {
+			m.nickname.clear();
+			for (const std::uint16_t code : b.nickname) {
+				if (code == script::kNameEnd) {
+					break;
+				}
+				m.nickname.push_back(code);
+			}
+		}
+		const std::optional<bool> female = n < members_.size() && members_[n] ? members_[n]->female : std::nullopt;
+		m.gender = female ? static_cast<std::uint8_t>(*female) : kNeither;
+		const auto caught = std::ranges::find(wild.caught, b.personality, &sim::wild::Catch::personality);
+		if (b.trainerId != wild.trainerId) {
+			m.origin = kTraded;
+		} else if (caught != wild.caught.end() && !caught->eggPlace && caught->place < placeNames_.size()) {
+			m.origin = kMetAt;
+			m.place = characters(placeNames_[caught->place]);
+		}
+		members.push_back(std::move(m));
+		// Species drawn from other archives have no still sprite yet (O41): the scene shows none for them.
+		auto sprite = assets::pokemonSprite(*tree_, {b.species, false, female.value_or(false)});
+		fameSprites_.push_back(sprite ? std::optional(std::move(*sprite)) : std::nullopt);
+	}
+	constexpr std::uint32_t kShownId = 0xFFFF;  // the line shows the id's low half
+	const sim::wild::PlayTime &time = wild.playTime;
+	FameTrainer player{name, static_cast<std::uint16_t>(wild.trainerId & kShownId), time.hours, time.minutes};
+	fame_.emplace(std::move(entries), std::move(members), std::move(name), std::move(player));
+	return {};
+}
+
+}  // namespace pt::apps

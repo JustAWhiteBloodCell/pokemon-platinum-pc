@@ -1,5 +1,7 @@
 #include "apps/records_screen_tower.h"
 
+#include "apps/menu_draw.h"
+
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -26,16 +28,6 @@ constexpr std::array<std::array<std::uint16_t, kRoomsShown>, kRoomKinds> kRoomNa
 constexpr std::int64_t kTitleCentre = 128, kTitleY = 16, kNameX = 8, kLabelX = 84, kStreakX = 152, kStreakRight = 240;
 constexpr std::array<std::int64_t, kRoomsShown> kRoomY{72, 139};
 constexpr std::int64_t kRecordBelow = 24, kNameLine = 16;
-constexpr std::uint16_t kDigitZero = 0x121;
-
-std::vector<std::uint16_t> numberCodes(std::uint32_t n) {
-	std::vector<std::uint16_t> out;
-	do {
-		out.insert(out.begin(), static_cast<std::uint16_t>(kDigitZero + n % 10));
-		n /= 10;
-	} while (n != 0);
-	return out;
-}
 
 // A message's lines, each cut into runs of one colour command's colours (0 for the letters' own), buffer 0 filled.
 struct Run {

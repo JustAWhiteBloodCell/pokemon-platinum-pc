@@ -40,6 +40,12 @@ inline constexpr std::uint16_t kChannelMask = (1u << kChannelBits) - 1;
 // A message's character codes, without its commands.
 [[nodiscard]] std::vector<std::uint16_t> characters(const formats::Message &message);
 
+// The digit 0's character code; 1 to 9 follow it (text.md, Characters).
+inline constexpr std::uint16_t kDigitZero = 0x121;
+
+// `n`'s decimal digits as character codes, zero-padded on the left to `width`.
+[[nodiscard]] std::vector<std::uint16_t> numberCodes(std::uint32_t n, std::size_t width = 0);
+
 // One pixel in a 15-bit colour; nothing outside the picture.
 void putPixel15(render::Picture &out, std::int64_t x, std::int64_t y, std::uint16_t color);
 

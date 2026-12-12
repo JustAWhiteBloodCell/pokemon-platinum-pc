@@ -30,6 +30,19 @@ std::vector<std::uint16_t> characters(const formats::Message &message) {
 	return out;
 }
 
+std::vector<std::uint16_t> numberCodes(std::uint32_t n, std::size_t width) {
+	constexpr std::uint32_t kBase = 10;
+	std::vector<std::uint16_t> out;
+	do {
+		out.insert(out.begin(), static_cast<std::uint16_t>(kDigitZero + n % kBase));
+		n /= kBase;
+	} while (n != 0);
+	while (out.size() < width) {
+		out.insert(out.begin(), kDigitZero);
+	}
+	return out;
+}
+
 void putPixel15(render::Picture &out, std::int64_t x, std::int64_t y, std::uint16_t color) {
 	if (x >= 0 && y >= 0 && x < out.extent.width && y < out.extent.height) {
 		std::ranges::copy(rgbaOf15(color), out.rgba.begin() + static_cast<std::ptrdiff_t>((static_cast<std::size_t>(y) * out.extent.width +

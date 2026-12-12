@@ -1,5 +1,7 @@
 #include "apps/battle_screen.h"
 
+#include "apps/menu_draw.h"
+
 #include <algorithm>
 #include <ranges>
 #include <string>
@@ -49,7 +51,7 @@ constexpr std::array<std::uint16_t, 4> kMarshWords{931, 932, 933, 936};
 using MarshKind = sim::wild::Choice::Kind;
 constexpr std::array<MarshKind, 4> kMarshChoices{MarshKind::Ball, MarshKind::Bait, MarshKind::Mud, MarshKind::Run};
 // Character codes (text.md, Characters).
-constexpr std::uint16_t kDigit0 = 0x121, kCapitalA = 0x12B, kSpace = 0x1DE;
+constexpr std::uint16_t kCapitalA = 0x12B, kSpace = 0x1DE;
 
 std::uint16_t formOf(std::uint8_t side, const BattleState &state) {
 	return side == 0 ? 0 : state.kind == sim::battle::Kind::Trainer ? 2 : 1;
@@ -58,16 +60,6 @@ std::uint16_t formOf(std::uint8_t side, const BattleState &state) {
 std::array<std::uint8_t, 4> rgba(std::uint16_t c) {
 	const auto five = [&](int shift) { return static_cast<std::uint8_t>((c >> shift & 31) << 3 | (c >> shift & 31) >> 2); };
 	return {five(0), five(5), five(10), 255};
-}
-
-std::vector<std::uint16_t> charactersOf(const formats::Message &message) {
-	std::vector<std::uint16_t> out;
-	for (const formats::Token &t : message.tokens) {
-		if (t.kind == formats::Token::Kind::Character) {
-			out.push_back(t.code);
-		}
-	}
-	return out;
 }
 
 const formats::Message *messageOf(const BattleText &text, std::uint16_t bank, std::uint16_t entry) {
@@ -106,7 +98,7 @@ Beat line(const BattleScreen &screen, const BattleText &text, const Pacing &paci
 }
 
 std::vector<std::uint16_t> itemName(const BattleText &text, std::uint16_t item) {
-	return item < text.items.size() ? charactersOf(text.items[item]) : std::vector<std::uint16_t>{};
+	return item < text.items.size() ? characters(text.items[item]) : std::vector<std::uint16_t>{};
 }
 
 Beat sound(std::uint16_t id, std::int8_t pan = 0) {
@@ -249,7 +241,7 @@ std::vector<std::uint16_t> battlerName(const Battler &battler, const BattleText 
 	if (!nickname.empty()) {
 		return nickname;
 	}
-	return battler.species < text.species.size() ? charactersOf(text.species[battler.species]) : std::vector<std::uint16_t>{};
+	return battler.species < text.species.size() ? characters(text.species[battler.species]) : std::vector<std::uint16_t>{};
 }
 
 std::optional<bool> isFemale(const Battler &battler, const sim::battle::Data &data) {
@@ -543,10 +535,10 @@ void askSwitch(BattleScreen &screen, std::uint16_t trainer, const sim::battle::D
 			   const Pacing &pacing) {
 	std::array<std::vector<std::uint16_t>, 2> names;
 	if (trainer < data.trainers.size() && data.trainers[trainer].trainerClass < text.trainerClasses.size()) {
-		names[0] = charactersOf(text.trainerClasses[data.trainers[trainer].trainerClass]);
+		names[0] = characters(text.trainerClasses[data.trainers[trainer].trainerClass]);
 	}
 	if (trainer < text.trainerNames.size()) {
-		names[1] = charactersOf(text.trainerNames[trainer]);
+		names[1] = characters(text.trainerNames[trainer]);
 	}
 	const std::uint32_t out =
 		lettersOf(text, kBattleBank, kSwitchQuestion,
@@ -844,15 +836,6 @@ void panel(render::Picture &out, const MessageArt &art, std::uint32_t left, std:
 	}
 }
 
-std::vector<std::uint16_t> numberCodes(std::uint32_t n) {
-	std::vector<std::uint16_t> out;
-	do {
-		out.insert(out.begin(), static_cast<std::uint16_t>(kDigit0 + n % 10));
-		n /= 10;
-	} while (n != 0);
-	return out;
-}
-
 std::vector<std::uint16_t> plainCodes(std::string_view text) {
 	std::vector<std::uint16_t> out;
 	for (const char c : text) {
@@ -871,7 +854,7 @@ void drawCommands(render::Picture &out, const Pen &pen, const BattleText &text, 
 								 : k == 3 && cancel ? kCancelWord
 													: std::size_t{kCommandWords} + k;
 		if (word < text.battle.size()) {
-			pen.write(charactersOf(text.battle[word]), x, y);
+			pen.write(characters(text.battle[word]), x, y);
 		}
 		if (k == cursor) {
 			pen.cursor(x - 8, y + 4);
@@ -887,7 +870,7 @@ void drawMoves(render::Picture &out, const Pen &pen, const BattleText &text, con
 	for (std::uint8_t k = 0; k < 4; ++k) {
 		const std::int64_t x = k % 2 == 0 ? 24 : 96, y = k < 2 ? 156 : 172;
 		if (self.moves[k] != 0 && self.moves[k] < text.moves.size()) {
-			pen.write(charactersOf(text.moves[self.moves[k]]), x, y);
+			pen.write(characters(text.moves[self.moves[k]]), x, y);
 		}
 		if (k == cursor) {
 			pen.cursor(x - 8, y + 4);
@@ -895,14 +878,14 @@ void drawMoves(render::Picture &out, const Pen &pen, const BattleText &text, con
 	}
 	const std::uint16_t move = self.moves[cursor & 3];
 	if (move != 0) {
-		std::int64_t x = kPpWord < text.battle.size() ? pen.write(charactersOf(text.battle[kPpWord]), 192, 156) + 6 : 214;
+		std::int64_t x = kPpWord < text.battle.size() ? pen.write(characters(text.battle[kPpWord]), 192, 156) + 6 : 214;
 		x = pen.write(numberCodes(self.pp[cursor & 3]), x, 156);
 		if (kHpNumbers < text.battle.size()) {
-			x = pen.write(charactersOf(text.battle[kHpNumbers]), x, 156);  // the '/' between two numbers
+			x = pen.write(characters(text.battle[kHpNumbers]), x, 156);  // the '/' between two numbers
 		}
 		pen.write(numberCodes(maxPp[cursor & 3]), x, 156);
 		if (types[cursor & 3] < text.types.size()) {
-			pen.write(charactersOf(text.types[types[cursor & 3]]), 192, 172);
+			pen.write(characters(text.types[types[cursor & 3]]), 192, 172);
 		}
 	}
 }
@@ -918,7 +901,7 @@ void drawQuestion(render::Picture &out, const Pen &pen, const BattleText &text, 
 		const std::int64_t x = 144, y = 156 + 16 * k;
 		const std::size_t word = std::size_t{kSwitchWords} + k;
 		if (word < text.battle.size()) {
-			pen.write(charactersOf(text.battle[word]), x, y);
+			pen.write(characters(text.battle[word]), x, y);
 		}
 		if (k == cursor) {
 			pen.cursor(x - 8, y + 4);
@@ -936,7 +919,7 @@ void drawMembers(render::Picture &out, const Pen &pen, const BattleText &text, s
 		pen.write(battlerName(member, text), x, y);
 		std::int64_t right = pen.write(numberCodes(member.hp), x + 8, y + 13);
 		if (kHpNumbers < text.battle.size()) {
-			right = pen.write(charactersOf(text.battle[kHpNumbers]), right, y + 13);
+			right = pen.write(characters(text.battle[kHpNumbers]), right, y + 13);
 		}
 		pen.write(numberCodes(member.maxHp), right, y + 13);
 		if (k == cursor) {

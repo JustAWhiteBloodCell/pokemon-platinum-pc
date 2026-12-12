@@ -1,5 +1,7 @@
 #include "apps/records_screen_frontier.h"
 
+#include "apps/menu_draw.h"
+
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -15,7 +17,7 @@ constexpr const char *kFrontierArchive = "resource/eng/frontier_graphic/frontier
 constexpr std::size_t kFrontierScreen = 0x7B, kFrontierTiles = 0x7C, kFrontierColors = 0xAA;
 // The letters: graphic/pl_font.narc member 6's colours 1 and 2.
 constexpr std::size_t kLetterColorsMember = 6, kInk = 1, kShadow = 2;
-constexpr std::uint16_t kDigitZero = 0x121, kSpeciesBank = 412;
+constexpr std::uint16_t kSpeciesBank = 412;
 
 // Bank 16's entries (records-screen.md, The Battle Frontier's record).
 constexpr std::uint16_t kTitles = 21, kRulesTitles = 26, kLastLabel = 29, kBestLabel = 31, kPartnerTrainer = 32,
@@ -116,15 +118,6 @@ using LinesOf = Lines (*)(const FrontierPage &);
 constexpr std::array<LinesOf, 5> kLinesByFacility{towerLines, factoryLines, castleLines, hallLines, arcadeLines};
 
 Lines linesOf(const FrontierPage &page) { return kLinesByFacility[static_cast<std::size_t>(page.facility)](page); }
-
-std::vector<std::uint16_t> numberCodes(std::uint32_t n) {
-	std::vector<std::uint16_t> out;
-	do {
-		out.insert(out.begin(), static_cast<std::uint16_t>(kDigitZero + n % 10));
-		n /= 10;
-	} while (n != 0);
-	return out;
-}
 
 // An entry's letters, buffer 0 filled.
 std::vector<std::uint16_t> codesOf(const formats::Message &message, const std::vector<std::uint16_t> &buffer0) {

@@ -421,6 +421,14 @@ private:
 	std::optional<rom::Error> autographError_;
 	// 428's scene: its art, read as it first opens; the Pokémon's sprite and species; whether YES opened the naming
 	// screen for it.
+	// step's phases, in order.
+	bool stepTownMapOpen(const input::Actions &pressed, const input::Actions &held);
+	void takeParty(const Game &game);
+	void openScreens(const Game &game);
+	bool stepScreens(const Game &game, const input::Actions &pressed, const input::Actions &held);
+	bool stepPartyAndBag(const Game &game, const input::Actions &pressed);
+	void takeBoxes(const Game &game);
+	bool stepFieldMenuOpen(const Game &game, const input::Actions &pressed);
 	rom::Result<void> openHatch(const Game &game);
 	rom::Result<void> openFame(const Game &game);
 	std::optional<FameArt> fameArt_;
