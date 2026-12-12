@@ -429,8 +429,9 @@ Result<void> giftTaken(ScriptState &s, bool added);
 // Closes the starter screen 180 opened with the starter at `cursor` (0-2) picked.
 Result<void> chooseStarter(ScriptState &s, std::uint8_t cursor);
 
-// Closes the party screen 677 opened with member `slot` picked, or none (403 then gives kNoPartyPick).
-Result<void> choosePartyMember(ScriptState &s, std::optional<std::uint8_t> slot);
+// Closes the party screen 677 opened with member `slot` picked, or none (403 then gives kNoPartyPick). With `summary`,
+// for 404's pick only and with a slot, the member was picked to see its summary (405's second variable 1).
+Result<void> choosePartyMember(ScriptState &s, std::optional<std::uint8_t> slot, bool summary = false);
 
 // Closes 580's screen (script-commands/500-599.md, Command 580): with two words chosen, `screenVariable` gets 1 and
 // `screenWords`' variables the words; with none (B, or the words as they were) it is left as 580 set it.

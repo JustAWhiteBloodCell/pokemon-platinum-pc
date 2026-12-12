@@ -181,8 +181,8 @@ Result<Flow> onOpenContestPick(Machine &m) {
 	return onOpenPartyPick(m);
 }
 
-// 405: two variables, the slot picked (kNoPartyPick for none) and whether the summary was asked for, which play
-// does not offer (always 0).
+// 405: two variables, the slot picked (kNoPartyPick for none) and 1 when the member was picked to see its summary,
+// else 0.
 Result<Flow> onContestPick(Machine &m) {
 	auto slotOut = m.u16();
 	auto summaryOut = slotOut.and_then([&](std::uint16_t) { return m.u16(); });
@@ -192,7 +192,7 @@ Result<Flow> onContestPick(Machine &m) {
 	if (!m.state().contestPick || !m.state().partyPick) {
 		return fail("405 with no screen of 404 closed before it");
 	}
-	for (const auto &[out, answer] : {std::pair{*slotOut, std::uint16_t{*m.state().partyPick}}, std::pair{*summaryOut, std::uint16_t{0}}}) {
+	for (const auto &[out, answer] : {std::pair{*slotOut, std::uint16_t{*m.state().partyPick}}, std::pair{*summaryOut, std::uint16_t{m.state().contestPick->summary}}}) {
 		if (auto set = setVariable(m.state(), out, answer); !set) {
 			return std::unexpected(set.error());
 		}

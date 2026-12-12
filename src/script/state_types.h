@@ -449,6 +449,7 @@ constexpr GroupRecords newGroupRecords() {
 // know fewer than kContestMoves moves or hold fewer than `rank` of the category's ribbons may not enter.
 struct ContestPick {
 	std::uint8_t cursor = 0, category = 0, rank = 0;
+	bool summary = false;  // the member was picked to see its summary (choosePartyMember), which 405 gives
 	bool operator==(const ContestPick &) const = default;
 };
 inline constexpr std::size_t kContestMoves = 2;

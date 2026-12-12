@@ -427,6 +427,30 @@ void flow5() {
 		PT_CHECK(script::variable(cs, 0x4002) == picked.value_or(script::kNoPartyPick) &&
 				 script::variable(cs, 0x800C) == 0 && !cs.contestPick);
 	}
+	// A member picked to see its summary: 405's second variable 1, kept in a saved state; refused with no slot, and
+	// for 677's screen.
+	{
+		Builder cb(1);
+		cb.entry(0);
+		cb.op(openContestPick).u16(0).u16(0).u16(0).u16(1);
+		cb.op(contestPick).u16(0x4002).u16(0x800C);
+		cb.op(cmd::end);
+		const Blob cf = cb.done();
+		script::ScriptState cs;
+		PT_CHECK(script::start(cs, one(cf), {0, 0, 0}) && script::step(cs, commands, one(cf)));
+		PT_CHECK(!script::choosePartyMember(cs, std::nullopt, true) && cs.partyScreen);
+		PT_CHECK(script::choosePartyMember(cs, 1, true) && cs.contestPick->summary);
+		PT_CHECK(script::load(script::save(cs)) == cs);
+		PT_CHECK(script::step(cs, commands, one(cf)) && script::variable(cs, 0x4002) == 1 &&
+				 script::variable(cs, 0x800C) == 1);
+		Builder pb(1);
+		pb.entry(0);
+		pb.op(openPartyPick).op(cmd::end);
+		const Blob pf = pb.done();
+		script::ScriptState ps;
+		PT_CHECK(script::start(ps, one(pf), {0, 0, 0}) && script::step(ps, commands, one(pf)));
+		PT_CHECK(!script::choosePartyMember(ps, 0, true) && script::choosePartyMember(ps, 0));
+	}
 	// Who may enter: the harness's cases.
 	{
 		const script::ContestPick rank1{0, 0, 1}, rank2{0, 2, 2}, any{0, 0, 0};

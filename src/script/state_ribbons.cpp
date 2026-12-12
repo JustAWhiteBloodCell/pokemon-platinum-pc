@@ -87,6 +87,7 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const std::uint8_t b : {contest.cursor, contest.category, contest.rank}) {
 		put(out, b, 1);
 	}
+	put(out, contest.summary ? 1 : 0, 1);
 	put(out, s.tradeDemo ? 1 : 0, 1);
 	const TradeDemo demo = s.tradeDemo.value_or(TradeDemo{});
 	put(out, demo.trade, 1);
@@ -280,6 +281,8 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 	for (std::uint8_t *b : {&contest.cursor, &contest.category, &contest.rank}) {
 		*b = static_cast<std::uint8_t>(r.get(1));
 	}
+	const auto summary = r.get(1);
+	contest.summary = summary == 1;
 	const auto hasDemo = r.get(1);
 	TradeDemo demo;
 	demo.trade = static_cast<std::uint8_t>(r.get(1));
@@ -297,7 +300,7 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 		}
 	}
 	demo.frames = static_cast<std::uint16_t>(r.get(2));
-	if (hasTrade > 1 || trade >= kTradeCount || partyScreen > 1 || hasPick > 1 || hasContest > 1 ||
+	if (hasTrade > 1 || trade >= kTradeCount || partyScreen > 1 || hasPick > 1 || hasContest > 1 || summary > 1 ||
 		(partyPick >= kPartySize && partyPick != kNoPartyPick) || hasDemo > 1 || made > 1 || demo.trade >= kTradeCount ||
 		demo.slot >= kPartySize || demo.frames >= kTradeFrames) {
 		return fail("the script state has a bad trade");
