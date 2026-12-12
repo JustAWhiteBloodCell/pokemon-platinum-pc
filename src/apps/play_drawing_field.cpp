@@ -586,6 +586,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			batches_[i].count = 0;
 		}
 	}
+	if (auto drawn = drawLeagueBalls(state.zone); !drawn) {
+		return std::unexpected(drawn.error());
+	}
 	if (auto drawn = drawWalkways(state.zone); !drawn) {
 		return std::unexpected(drawn.error());
 	}

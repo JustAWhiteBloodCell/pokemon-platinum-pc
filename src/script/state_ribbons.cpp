@@ -140,6 +140,8 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, prop.animation, 1);
 	put(out, prop.set, 1);
 	put(out, prop.elapsed, 2);
+	put(out, s.leagueProp ? s.leagueProp->balls : 0, 1);
+	put(out, s.leagueProp ? s.leagueProp->elapsed : 0, 2);
 	put(out, s.marsh.balls, 2);
 	put(out, s.marsh.steps, 2);
 	for (const std::uint8_t byte : s.marsh.record) {
@@ -387,6 +389,14 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 		return fail("the script state has a bad lift");
 	}
 	const auto animated = r.get(1), propAnimation = r.get(1), propSet = r.get(1), propElapsed = r.get(2);
+	const auto leagueBalls = r.get(1), leagueElapsed = r.get(2);
+	if (leagueBalls > kLeagueBalls ||
+		(leagueBalls > 0 && leagueElapsed >= leaguePropFrames(static_cast<std::uint8_t>(leagueBalls)))) {
+		return fail("the script state has bad balls of 602");
+	}
+	if (leagueBalls > 0) {
+		s.leagueProp = LeagueProp{static_cast<std::uint8_t>(leagueBalls), static_cast<std::uint16_t>(leagueElapsed)};
+	}
 	s.marsh.balls = static_cast<std::uint16_t>(r.get(2));
 	s.marsh.steps = static_cast<std::uint16_t>(r.get(2));
 	for (std::uint8_t &byte : s.marsh.record) {

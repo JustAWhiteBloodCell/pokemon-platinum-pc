@@ -294,6 +294,7 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 	options.doors = doorModels_;
 	options.doors.push_back(kAnimatedPropModel);
 	options.doors.insert(options.doors.end(), kLiftModels.begin(), kLiftModels.end());
+	options.anchors.push_back(kLeagueMachineModel);
 	auto scene = assets::loadZone(image_, tree_, store_, zone, options);
 	if (!scene) {
 		return std::unexpected(Error{"zone " + std::to_string(zone) + ": " + scene.error().message});
@@ -430,6 +431,7 @@ rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 		batchCount_.push_back(b.count);
 	}
 	sceneDoors_ = std::move(scene.doors);
+	sceneAnchors_ = std::move(scene.anchors);
 	doorFrames_ = std::move(prepared.doors);
 	zoneVertices_ = vertices_.size();
 	zoneIndices_ = indices_.size();

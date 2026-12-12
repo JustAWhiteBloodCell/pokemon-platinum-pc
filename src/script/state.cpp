@@ -13,7 +13,7 @@ using namespace state_parts;
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 154;
+constexpr std::uint32_t kVersion = 155;
 
 // FNV-1a: enough to catch damage, not meant against tampering.
 std::uint32_t checksum(std::span<const std::uint8_t> bytes) {

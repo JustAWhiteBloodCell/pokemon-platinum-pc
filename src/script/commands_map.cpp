@@ -376,17 +376,19 @@ Result<Flow> onPropAnimation(Machine &m) {
 }
 
 // 602 (script-commands/600-699.md, Command 602): a value, whose low byte V the game's prop animation takes (the
-// League's level script gives the party's size). The engine draws no animation (O180) and waits as the game does
-// in the room of its one use: kBaseFrames + kBallFrames per V, V 0 counted as 1.
+// League's level script gives the party's size): V balls, V 0 counted as 1 and more than kLeagueBalls as
+// kLeagueBalls (ScriptState::leagueProp). The script waits as the game does in the room of its one use, until a frame
+// before the balls go; elsewhere the game goes on at once, the engine as there (O180).
 Result<Flow> onLeagueProp(Machine &m) {
-	constexpr std::uint16_t kLowByte = 0xFF, kBaseFrames = 140, kBallFrames = 34;
+	constexpr std::uint16_t kLowByte = 0xFF;
 	auto read = values<1>(m);
 	if (!read) {
 		return std::unexpected(read.error());
 	}
-	const auto balls = static_cast<std::uint16_t>(std::max<std::uint16_t>((*read)[0] & kLowByte, 1));
+	const auto balls = static_cast<std::uint8_t>(std::clamp<int>((*read)[0] & kLowByte, 1, kLeagueBalls));
+	m.state().leagueProp = LeagueProp{balls, 0};
 	m.context().until = Until::Frames;
-	m.context().wait = static_cast<std::uint16_t>(kBaseFrames + kBallFrames * balls - 1);
+	m.context().wait = static_cast<std::uint16_t>(leaguePropFrames(balls) - 2);
 	return Flow::Yield;
 }
 

@@ -105,6 +105,8 @@ public:
 	void showDoors(std::span<const script::Door> doors) { shownDoors_.assign(doors.begin(), doors.end()); }
 	// Draws the animation 572 started on the zone's prop of kAnimatedPropModel (ScriptState::propAnimation), from now on.
 	void showPropAnimation(std::optional<script::PropAnimation> shown) { shownProp_ = shown; }
+	// Draws 602's balls on the zone's machine of kLeagueMachineModel (ScriptState::leagueProp), from now on.
+	void showLeagueProp(std::optional<script::LeagueProp> shown) { shownLeague_ = shown; }
 	// Draws the Sunyshore Gym's walkway props (ScriptState::walkways) at rest at their rotation, from now on; none draws
 	// none (field-movement.md, Walkways).
 	void showWalkways(std::optional<script::Walkways> shown) { shownWalkways_ = shown; }
@@ -184,6 +186,8 @@ private:
 	rom::Result<void> drawSurf(const sim::FieldState &state);
 	// Draws the walkway props shown, loading their models with the zone's textures the first time.
 	rom::Result<void> drawWalkways(std::uint16_t zone);
+	// Draws 602's balls shown, loading their poses with the zone's textures the first time.
+	rom::Result<void> drawLeagueBalls(std::uint16_t zone);
 	// Adds a frame's triangles, each vertex placed by `place`, its batches to `batches`.
 	void addFrame(const Frame &frame, const std::function<render::Vertex(render::Vertex)> &place,
 				  std::vector<render::Batch> &batches);
@@ -258,6 +262,10 @@ private:
 	std::vector<std::uint32_t> doorModels_;
 	std::vector<script::Door> shownDoors_;
 	std::optional<script::PropAnimation> shownProp_;
+	std::optional<script::LeagueProp> shownLeague_;
+	std::vector<assets::ZoneAnchor> sceneAnchors_;  // the drawn scene's machines of kLeagueMachineModel
+	std::optional<std::uint16_t> leagueZone_;       // the zone whose textures leagueFrames_ wear
+	std::vector<Frame> leagueFrames_;               // the ball at rest, then each frame of its animation
 	std::optional<sim::LiftRide> shownLift_;
 	std::optional<script::Walkways> shownWalkways_;
 	std::optional<sim::WalkwayRooms> walkwayRooms_;  // read when walkways are first shown

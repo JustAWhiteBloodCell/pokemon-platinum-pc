@@ -154,6 +154,37 @@ constexpr std::uint16_t propEndFrame(std::uint8_t set) {
 constexpr std::uint16_t propAnimationFrames(std::uint8_t set) {
 	return static_cast<std::uint16_t>(propEndFrame(set) + kPropEndSoundFrames);
 }
+// 602's balls on the Hall of Fame machine (script-commands/600-699.md, Command 602), for whoever draws them: the balls
+// (V, 1 to kLeagueBalls) and the frames since 602. Ball n shows from kLeagueBallFrom + kLeagueBallEvery n. The balls'
+// animation starts kLeagueGlowAfter frames after the last one shows and steps a frame every kLeagueGlowStep, for
+// kLeagueGlowFrames; then the balls are gone.
+inline constexpr std::uint8_t kLeagueBalls = 6;
+inline constexpr std::uint16_t kLeagueBallFrom = 7, kLeagueBallEvery = 34, kLeagueGlowAfter = 32, kLeagueGlowStep = 2;
+inline constexpr std::uint16_t kLeagueGlowFrames = 68 * kLeagueGlowStep;  // bm_anime member 31's 68 frames
+struct LeagueProp {
+	std::uint8_t balls = 1;
+	std::uint16_t elapsed = 0;
+	bool operator==(const LeagueProp &) const = default;
+};
+constexpr std::uint16_t leagueGlowFrom(std::uint8_t balls) {
+	return static_cast<std::uint16_t>(kLeagueBallFrom + kLeagueBallEvery * (balls - 1) + kLeagueGlowAfter);
+}
+constexpr std::uint16_t leaguePropFrames(std::uint8_t balls) {
+	return static_cast<std::uint16_t>(leagueGlowFrom(balls) + kLeagueGlowFrames);
+}
+// The balls shown, and the frames since their animation started while it runs.
+constexpr std::uint8_t leagueBallsShown(const LeagueProp &p) {
+	if (p.elapsed < kLeagueBallFrom || p.elapsed >= leaguePropFrames(p.balls)) {
+		return 0;
+	}
+	return static_cast<std::uint8_t>(std::min<int>(p.balls, (p.elapsed - kLeagueBallFrom) / kLeagueBallEvery + 1));
+}
+constexpr std::optional<std::uint16_t> leagueGlowFrame(const LeagueProp &p) {
+	if (p.elapsed < leagueGlowFrom(p.balls) || p.elapsed >= leaguePropFrames(p.balls)) {
+		return std::nullopt;
+	}
+	return static_cast<std::uint16_t>(p.elapsed - leagueGlowFrom(p.balls));
+}
 // The looping animation of a zone's prop that 606 started (script-commands/600-699.md, Commands 606 and 607), for
 // whoever draws it: the frames since 606, and whether 607 has parked it at the end of a round.
 struct PropRounds {

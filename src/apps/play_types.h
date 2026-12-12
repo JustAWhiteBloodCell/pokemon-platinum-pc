@@ -208,6 +208,8 @@ inline constexpr std::uint32_t kDoorModelCount = 20;
 // are. Its pose steps every kPropPoseFrames frames from kPropFirstFrame after the 572 and goes round as many times as
 // 572's set (4, or 3 in the Battle Tower; overworld-view.md, 572's prop).
 inline constexpr std::uint32_t kAnimatedPropModel = 0x1F2;
+// 602's Hall of Fame machine and the balls it places on it (script-commands/600-699.md, Command 602).
+inline constexpr std::uint32_t kLeagueMachineModel = 0x1FB, kLeagueBallModel = 0x205;
 // The models of 604's lifts (field-movement.md, Lifts): Iron Island's and the League's. The ride moves the first
 // placed in the scene.
 inline constexpr std::array<std::uint32_t, 2> kLiftModels{0x102, 0x1F6};

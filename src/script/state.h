@@ -396,6 +396,8 @@ struct ScriptState {
 	// The prop animation 572 started, until it ends.
 	std::optional<PropAnimation> propAnimation;
 	std::optional<PropRounds> propRounds;
+	// 602's balls, until they are gone (drawn only where the zone has the machine).
+	std::optional<LeagueProp> leagueProp;
 	// 200's ask (script-commands/200-299.md, Command 200): true to get on the bike, false to get off, for the field.
 	std::optional<bool> bikeAsked;
 	// The message is the field's, not a script's: the registered item's (field-movement.md, The bicycle). It

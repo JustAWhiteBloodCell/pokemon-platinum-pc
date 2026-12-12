@@ -152,6 +152,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		drawing->wearSavingLook(g.scripts().savingLook);
 		drawing->showDoors(g.scripts().doors);
 		drawing->showPropAnimation(g.scripts().propAnimation);
+		drawing->showLeagueProp(g.scripts().leagueProp);
 		drawing->showWalkways(g.scripts().walkways);
 		drawing->showLift(g.state().lift);
 		drawing->showBreak(g.scripts().breakEffect);

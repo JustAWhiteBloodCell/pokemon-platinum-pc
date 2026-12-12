@@ -53,7 +53,15 @@ keeps the places of the models in `assets::ZoneOptions::anchors` (`ZoneScene::an
 alone as a prop of `ZoneOptions::posed`: at rest, then at each of the 68 frames of its bm_anime_list entry's first
 animation, bm_anime member 31, a BTP0 (four rounds of four pictures, four frames each, then the rest picture again).
 `zone_test` finds the machine in zone 187 and the ball's 68 frames, which wear other pictures than the ball at rest.
-Not drawn yet (O180).
+
+`tools/harness/script_league_balls.py` watches the game's upper screen over the machine's tray each frame after 602
+(`confirmed` for V 1, 3 and 6): ball n (from 0) shows 7 + 34 n frames after 602; the balls' animation starts 32 frames
+after the last shows and steps a frame every 2, and the balls are gone 136 frames later, a frame after the script goes
+on. The run reads the balls' places from overlay 6's table at 0x022498E4 (the explainer named it): two columns
+0x4800 left and right of the machine, rows 0x4800 behind, level and in front, all 0xC000 up (20.12 units), filled
+left then right, back to front. `ScriptState::leagueProp` keeps the balls and the frames since 602; play draws them at
+the machine's place in the zone (`play_drawing_league.cpp`), none where the zone has no machine. Above 6 balls the
+engine draws and waits as for 6 (`guess`: the party's size is at most 6).
 
 ### 572's prop
 

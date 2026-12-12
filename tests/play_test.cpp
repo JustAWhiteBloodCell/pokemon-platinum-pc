@@ -247,6 +247,55 @@ void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 	PT_CHECK(!usual.empty() && usual.size() == saving.size() && usual.back() != saving.back() && textures() == usual);
 }
 
+// 602's balls (script-commands/600-699.md, Command 602) in zone 187, whose room has the machine: none before the first
+// shows, then the same triangles for each ball shown, through their animation, and none once they are gone; a zone
+// without the machine draws none.
+void leagueBalls(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	PT_CHECK(device.has_value());
+	if (!device) {
+		return;
+	}
+	auto renderer = render::Renderer::create(**device, render::Settings::accurate());
+	PT_CHECK(renderer.has_value());
+	if (!renderer) {
+		return;
+	}
+	for (const std::uint16_t zone : {std::uint16_t{187}, std::uint16_t{3}}) {
+		options.zone = zone;
+		auto game = apps::Game::create(image, options);
+		auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+		PT_CHECK(game && drawing);
+		if (!game || !drawing) {
+			return;
+		}
+		const auto triangles = [&](std::optional<script::LeagueProp> shown) {
+			(*drawing)->showLeagueProp(shown);
+			auto scene = (*drawing)->at((*game)->state(), 4.0f / 3);
+			std::size_t count = 0;
+			for (const auto &batch : scene ? scene->main.batches : std::vector<render::Batch>{}) {
+				count += batch.count / 3;
+			}
+			return count;
+		};
+		constexpr std::uint8_t kBalls = 3;
+		const std::size_t none = triangles(std::nullopt);
+		const std::size_t before = triangles(script::LeagueProp{kBalls, 6});
+		const std::size_t one = triangles(script::LeagueProp{kBalls, 7});
+		const std::size_t three = triangles(script::LeagueProp{kBalls, 80});
+		const std::size_t glowing = triangles(script::LeagueProp{kBalls, 150});
+		const std::size_t gone = triangles(script::LeagueProp{kBalls, script::leaguePropFrames(kBalls)});
+		std::printf("play_test: zone %u draws %zu triangles, with one ball %zu, with three %zu\n", zone, none, one,
+					three);
+		PT_CHECK(before == none && gone == none);
+		if (zone == 187) {
+			PT_CHECK(one > none && three - none == 3 * (one - none) && glowing == three);
+		} else {
+			PT_CHECK(one == none && three == none);
+		}
+	}
+}
+
 // The Escape Rope's fades (tools/harness/bag_use_rope.py): black from frame 9 to 19, back 92-102; white from 262 to
 // 272, white through the warp, and back in the same steps after it ends, clear 11 frames on. Dig's
 // (field_move_spin.py): black 7-17, back 89-99; white 379-389, back 547-557 while still in use.
@@ -395,6 +444,7 @@ void playersRom() {
 	auto models = assets::characterModels(tree);
 	PT_CHECK(models && models->contains("billboad") && models->at("billboad") == assets::kBillboardModel);
 	drawnTour(*image, tree, options);
+	leagueBalls(*image, tree, options);
 	propAnimated(*image, tree, options);
 	liftDrawn(*image, tree, options);
 	boxSlotsCounted();

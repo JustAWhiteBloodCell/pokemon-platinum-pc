@@ -500,7 +500,9 @@ void flow3() {
 		other.op(distortionEffect).u16(1).op(cmd::end);
 		PT_CHECK(frames(other).first == -1);
 		// The League's 602 (tools/harness/script_league_prop.py): the script goes on 140 + 34 V frames later, V the
-		// value's low byte and 0 counted as 1.
+		// value's low byte and 0 counted as 1. Its balls (ScriptState::leagueProp, script_league_balls.py): the first
+		// shows 7 frames after 602, the last 34 (V - 1) after that, their animation runs from 32 frames after the last
+		// until a frame after the script goes on, and they survive a save.
 		for (const auto &[v, waited] : {std::pair{0, 174}, std::pair{1, 174}, std::pair{6, 344}, std::pair{0x103, 242}}) {
 			script::ScriptState run;
 			Builder b(1);
@@ -509,10 +511,33 @@ void flow3() {
 			const Blob built = b.done();
 			int count = 0;
 			PT_CHECK(script::start(run, one(built), {0, 0, 0}).has_value());
+			const auto balls = static_cast<std::uint8_t>(std::max(v & 0xFF, 1));
+			std::optional<int> first, last, glow;
 			while (!run.contexts.empty() && count < 400 && script::step(run, commands, one(built), {})) {
 				++count;
+				if (!run.leagueProp) {
+					continue;
+				}
+				const int elapsed = run.leagueProp->elapsed;
+				const std::uint8_t shown = script::leagueBallsShown(*run.leagueProp);
+				if (!first && shown > 0) {
+					first = elapsed;
+				}
+				if (!last && shown == balls) {
+					last = elapsed;
+				}
+				if (!glow && script::leagueGlowFrame(*run.leagueProp)) {
+					glow = elapsed;
+				}
+				if (count == 100) {
+					auto again = script::load(script::save(run));
+					PT_CHECK(again && again->leagueProp == run.leagueProp);
+				}
 			}
 			PT_CHECK(run.contexts.empty() && count == waited + 1);
+			PT_CHECK(first == 7 && last == 7 + 34 * (balls - 1) && glow == *last + 32);
+			PT_CHECK(run.leagueProp && script::leagueBallsShown(*run.leagueProp) == balls);
+			PT_CHECK(script::step(run, commands, one(built), {}).has_value() && !run.leagueProp);
 		}
 	}
 }
