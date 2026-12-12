@@ -1,4 +1,3 @@
 # Source files past check.py's MAX_LINES, each with the most lines it may have. A ceiling only goes down:
 # it may be at most HEADROOM above the file's length, and a file at or under the limit leaves the list.
 # docs/steering/code.md, Short functions.
-src/apps/phrase_view.cpp 923

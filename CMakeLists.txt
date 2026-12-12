@@ -458,7 +458,7 @@ add_executable(field_effect_test tests/field_effect_test.cpp)
 target_link_libraries(field_effect_test PRIVATE pt_play_core)
 add_test(NAME field_effect COMMAND field_effect_test)
 # Command 782's phrase screen (docs/design/field-menus.md, The phrase screen).
-add_library(pt_phrase_screen STATIC src/apps/phrase_screen.cpp src/apps/phrase_view.cpp)
+add_library(pt_phrase_screen STATIC src/apps/phrase_screen.cpp src/apps/phrase_view.cpp src/apps/phrase_view_draw.cpp)
 target_link_libraries(pt_phrase_screen PUBLIC pt_menu_draw pt_play_core pt_input)
 add_executable(phrase_screen_test tests/phrase_screen_test.cpp)
 target_link_libraries(phrase_screen_test PRIVATE pt_phrase_screen)
