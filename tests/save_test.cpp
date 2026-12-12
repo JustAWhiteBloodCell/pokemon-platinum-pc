@@ -173,6 +173,17 @@ void extraSaveBit() {
 	PT_CHECK(s && s->extraSaveMade);
 }
 
+// 447's word: the Day Care's waiting egg at block 0 + 0x182C (section 8 + 0x1D8; script-commands/400-499.md, Command 447).
+void eggWaitingWord() {
+	Blob c = chip();
+	auto none = formats::readSave(c);
+	PT_CHECK(none && none->eggWaiting == 0);
+	c[saveHalfSize + 0x182C + 3] = 0x80;
+	seal(c, 1, 0, 1);
+	auto s = formats::readSave(c);
+	PT_CHECK(s && s->eggWaiting == 0x80000000u);
+}
+
 // 644's list: the Unown forms seen at block 0 + 0x1434 (section 7 + 0x10C; script-commands/600-699.md, Command 644).
 void unownList() {
 	Blob c = chip();
@@ -669,6 +680,7 @@ int main() {
 	readsBack();
 	picksTheNewerHalf();
 	extraSaveBit();
+	eggWaitingWord();
 	unownList();
 	writes();
 	boxes();

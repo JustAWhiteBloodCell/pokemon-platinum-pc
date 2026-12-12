@@ -44,6 +44,7 @@ constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
 constexpr std::uint8_t profileMarkBit = 0x02, clearMarkBit = 0x01;
 constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the player (docs/re/saves.md)
 constexpr std::size_t repelAt = 0x8073;    // a repel's steps left (docs/re/saves.md)
+constexpr std::size_t eggWaitingAt = 0x182C;  // the Day Care's waiting egg, section 8 + 0x1D8 (Command 447)
 constexpr std::size_t eggStepsAt = 0x1830;  // the egg cycle's steps, section 8 + 0x1DC (field-movement.md, Egg cycles)
 constexpr std::size_t extraSaveAt = 0x2811;  // section 10 + 0x74D, its bit 0 read by 727 (docs/re/saves.md)
 constexpr std::uint8_t extraSaveBit = 0x01;
@@ -116,6 +117,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.respawn = le16(b, respawnAt);
 	s.repel = b[repelAt];
 	s.eggSteps = b[eggStepsAt];
+	s.eggWaiting = le32(b, eggWaitingAt);
 	s.extraSaveMade = (b[extraSaveAt] & extraSaveBit) != 0;
 	s.playHours = le16(b, playTimeAt);
 	s.playMinutes = b[playTimeAt + 2];
