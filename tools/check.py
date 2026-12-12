@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 import claim
+import command_refs
 import fetch
 import style
 
@@ -157,7 +158,8 @@ def find_rom():
 def main():
 	find_rom()
 	repo = claim.Repo(ROOT)
-	problems = lint(tracked()) + claim.unlisted(repo, tracked()) + claim.guard(repo)
+	paths = tracked()
+	problems = lint(paths) + claim.unlisted(repo, paths) + claim.guard(repo) + command_refs.check(ROOT, paths)
 	for p in problems:
 		print(p, file=sys.stderr)
 	if problems:

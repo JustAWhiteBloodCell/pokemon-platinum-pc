@@ -13,6 +13,9 @@ For `README.md`, `docs/` and commit messages.
 - **`docs/re/`**: what the game does. Every claim has its evidence and a confidence of `confirmed`, `likely` or
   `guess` (CLAUDE.md, hard rule 4). Addresses and layouts live here, not in code.
 - **`docs/design/`**: how our code is built to do it. One page per system or screen, matching the code.
+- **A script command**: its paragraph is in `docs/re/script-commands/`, one file per hundred ids. Name it by that file
+  ("script-commands/500-599.md, Command 568"). `tools/check.py` fails on "game-scripts.md, Command N" for a command
+  whose paragraph moved there; `python3 tools/command_refs.py --fix` rewrites them.
 - **`docs/open-items.md`**: what is known to be missing or different, with an `O` number. Code and docs point to it.
 - **`docs/steering/`**: how we build things. See its [README](README.md).
 
