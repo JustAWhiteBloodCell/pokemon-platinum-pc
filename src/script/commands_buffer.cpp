@@ -151,7 +151,8 @@ Result<Flow> onBufferFloor(Machine &m) {
 	return Flow::Continue;
 }
 
-// 830, 223 and 829 (script-commands/800-899.md, Commands 830 and 829; 200-299.md, Command 223): a buffer (a byte)
+// 830, 223, 224, 225 and 829 (script-commands/800-899.md, Commands 830 and 829; 200-299.md, Commands 223-225): a
+// buffer (a byte)
 // and an entry (a value) of the bank that `kind` names.
 Commands::Meaning bankBuffer(Command command, Text kind) {
 	return [command, kind](Machine &m) -> Result<Flow> {
@@ -289,8 +290,10 @@ void addBufferCommands(Commands &c) {
 	c.set(Command::GetGender, onGetGender);
 	c.set(Command::BufferAppName, bufferValue(Text::AppName));
 	c.set(Command::BufferFloor, onBufferFloor);
-	c.set(Command::BufferGoods, bankBuffer(Command::BufferGoods, Text::GoodsName));
-	c.set(Command::BufferUndergroundName, bankBuffer(Command::BufferUndergroundName, Text::UndergroundName));
+	c.set(Command::BufferGoodsWithArticle, bankBuffer(Command::BufferGoodsWithArticle, Text::GoodsWithArticle));
+	c.set(Command::BufferGoodsName, bankBuffer(Command::BufferGoodsName, Text::GoodsName));
+	c.set(Command::BufferTrapName, bankBuffer(Command::BufferTrapName, Text::TrapName));
+	c.set(Command::BufferTreasureName, bankBuffer(Command::BufferTreasureName, Text::TreasureName));
 	c.set(Command::BufferItemPlural, bankBuffer(Command::BufferItemPlural, Text::ItemPlural));
 	c.set(Command::BufferAccessoryWithArticle, bufferValue(Text::AccessoryWithArticle));
 }

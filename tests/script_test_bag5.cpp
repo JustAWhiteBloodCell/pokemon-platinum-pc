@@ -375,7 +375,7 @@ void bag5() {
 	{
 		Builder f(1);
 		f.entry(0);
-		f.op(bufferGoods).u8(2).u16(0x8004).op(nineOrMore).u16(8).u16(0x8005).op(nineOrMore).u16(9).u16(0x8006);
+		f.op(bufferGoodsWithArticle).u8(2).u16(0x8004).op(nineOrMore).u16(8).u16(0x8005).op(nineOrMore).u16(9).u16(0x8006);
 		f.op(memberLevel).u16(0x8007).u16(1).op(lastBattleEnd).u16(0x8008).op(memberLevel).u16(0x8009).u16(2);
 		f.op(cmd::end);
 		const Blob file = f.done();
@@ -385,7 +385,7 @@ void bag5() {
 		s.battleResult = script::battleEnd::kCaught;
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::setVariable(s, 0x8004, 9));
 		PT_CHECK(script::step(s, commands, one(file), in));
-		PT_CHECK(s.buffers[2] == script::Text::GoodsName && s.bufferValues[2] == 9);
+		PT_CHECK(s.buffers[2] == script::Text::GoodsWithArticle && s.bufferValues[2] == 9);
 		PT_CHECK(script::variable(s, 0x8005) == 0 && script::variable(s, 0x8006) == 1 && script::variable(s, 0x8007) == 0);
 		PT_CHECK(script::variable(s, 0x8008) == script::battleEnd::kCaught && !s.contexts.empty());
 		PT_CHECK(!script::step(s, commands, one(file), in));  // slot 2 of a party of 2
@@ -412,13 +412,57 @@ void bag5() {
 	{
 		Builder f(1);
 		f.entry(0);
-		f.op(bufferUndergroundName).u8(1).u16(0x8004).op(bufferItemPlural).u8(3).u16(4).op(bufferItemPlural).u8(8).u16(4);
+		f.op(bufferGoodsName).u8(1).u16(0x8004).op(bufferItemPlural).u8(3).u16(4).op(bufferItemPlural).u8(8).u16(4);
 		f.op(cmd::end);
 		const Blob file = f.done();
 		script::ScriptState s;
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::setVariable(s, 0x8004, 9));
 		PT_CHECK(!script::step(s, commands, one(file), {}));
-		PT_CHECK(s.buffers[1] == script::Text::UndergroundName && s.bufferValues[1] == 9);
+		PT_CHECK(s.buffers[1] == script::Text::GoodsName && s.bufferValues[1] == 9);
 		PT_CHECK(s.buffers[3] == script::Text::ItemPlural && s.bufferValues[3] == 4);
+	}
+	// 224 and 225 (tools/harness/script_buffer_goods.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(bufferTrapName).u8(1).u16(0x8004).op(bufferTreasureName).u8(2).u16(7).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::setVariable(s, 0x8004, 9));
+		PT_CHECK(script::step(s, commands, one(file), {}));
+		PT_CHECK(s.buffers[1] == script::Text::TrapName && s.bufferValues[1] == 9);
+		PT_CHECK(s.buffers[2] == script::Text::TreasureName && s.bufferValues[2] == 7);
+	}
+	// 783 (tools/harness/script_villa_order.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(villaOrder).u16(16).u16(0x8004).op(villaOrder).u16(14).u16(0x8005).op(villaOrder).u16(13).u16(0x8006);
+		f.op(villaOrder).u16(20).u16(0x8007).op(villaOrder).u16(21).u16(0x8008).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		s.records[0x39] = 49;
+		s.records[0] = 300000;
+		for (const std::size_t r : {0x1Du, 0x3Cu, 0x3Du, 0x3Eu}) {
+			s.records[r] = 1;
+		}
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::setVariable(s, 0x4052, 2));
+		PT_CHECK(script::step(s, commands, one(file), {}));
+		PT_CHECK(script::variable(s, 0x8004) == 0 && script::variable(s, 0x8005) == 1 && script::variable(s, 0x8006) == 0);
+		PT_CHECK(script::variable(s, 0x8007) == 1 && script::variable(s, 0x8008) == 1);
+	}
+	// 676 (tools/harness/script_friend_count.py): the count given, and a failure with no save.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(friendCount).u16(0x8004).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.friendCount = 3;
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8004) == 3);
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), {}));
 	}
 }

@@ -1,11 +1,13 @@
-"""Commands 830, 223 and 829, a name into a buffer (script-commands/800-899.md, Commands 830 and 829; 200-299.md,
-Command 223), as script_buffer_floor.py runs 839, from the house state of script_commands.py: as the test-bed script's
+"""Commands 830, 223, 224, 225 and 829, a name into a buffer (script-commands/800-899.md, Commands 830 and 829;
+200-299.md, Commands 223, 224 and 225), as script_buffer_floor.py runs 839, from the house state of script_commands.py: as the test-bed script's
 73 starts, the script after 73 is rewritten to the command and a cry, and the routines that fill a buffer and the
 message archive's bank loader (0x0200B144, as script_bank_message.py) are hooked. Checked, each from a fresh load:
 - `830 0 5` and `830 2 0x8004` with 0x8004 at 9 call 0x0200BCB8 with buffer 0 and 2 in r1, goods 5 and 9 in r2 (the
   slot a raw byte, the goods a value), and the loader takes bank 627;
 - `223 1 0x8004` calls 0x0200BC80 with buffer 1 and 9, and the loader takes bank 626;
 - `829 1 0x8004` calls 0x0200B77C with buffer 1 and 9, and the loader takes bank 394;
+- `224 1 0x8004` calls 0x0200BB04 with buffer 1 and 9, and the loader takes bank 630;
+- `225 1 0x8004` calls 0x0200BA94 with buffer 1 and 9, and the loader takes bank 628;
 - each command's cry comes in its own frame.
 About 1 min. usage: run.sh script_buffer_goods.py ROM
 """
@@ -19,7 +21,8 @@ from script_commands import words  # noqa: E402
 
 LOADER = 0x0200B144
 # Each command: the routine that fills its buffer, and the bank it loads.
-CASES = {830: (0x0200BCB8, 627), 223: (0x0200BC80, 626), 829: (0x0200B77C, 394)}
+CASES = {830: (0x0200BCB8, 627), 223: (0x0200BC80, 626), 829: (0x0200B77C, 394),
+         224: (0x0200BB04, 630), 225: (0x0200BA94, 628)}
 
 
 def ran(nds: Nds, command: int, slot: int, value: bytes) -> dict:
@@ -53,7 +56,8 @@ def main() -> int:
     nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
     failed = 0
     for command, slot, value, want in ((830, 0, words(5), 5), (830, 2, words(0x8004), 9), (223, 1, words(0x8004), 9),
-                                       (829, 1, words(0x8004), 9)):
+                                       (829, 1, words(0x8004), 9), (224, 1, words(0x8004), 9),
+                                       (225, 1, words(0x8004), 9)):
         g = ran(nds, command, slot, value)
         ok = (slot, want) in g["calls"] and CASES[command][1] in g["banks"] and g.get("cry") == g.get("start")
         failed += not ok

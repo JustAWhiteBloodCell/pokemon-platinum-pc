@@ -184,6 +184,8 @@ struct Input {
 	std::optional<std::vector<std::uint8_t>> partyNatures = {};
 	// Each party member's species as held, an egg's too, in party order, asked by 619; none where no party is given.
 	std::optional<std::vector<std::uint16_t>> partyHeldSpecies = {};
+	// How many friend entries save section 29 holds in use, asked by 676; none where no save is given.
+	std::optional<std::uint8_t> friendCount = {};
 	// The party's slots whose original trainer's id has the player's low half, bit i for slot i, asked by 409; none
 	// where no party is given.
 	std::optional<std::uint8_t> playersSlots = {};

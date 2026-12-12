@@ -557,6 +557,14 @@ Result<std::uint16_t> storeAddAnswer(Machine &m) {
 	return std::uint16_t{*room};
 }
 
+// 676 (script-commands/600-699.md, Command 676): how many friend entries are in use.
+Result<std::uint16_t> friendCountAnswer(Machine &m) {
+	if (!m.input().friendCount) {
+		return fail("676 asks for save section 29, and no save is given here");
+	}
+	return std::uint16_t{*m.input().friendCount};
+}
+
 // 586 (script-commands/500-599.md, Command 586): the count's low 20 bits, of which a variable keeps the low 16.
 Result<std::uint16_t> section12CountAnswer(Machine &m) {
 	constexpr std::uint32_t kCountBits = 0xFFFFF;
@@ -588,6 +596,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::SaveStatus, given(Command::SaveStatus, saveStatusAnswer));
 	c.set(Command::StoreRoom, given(Command::StoreRoom, storeRoomAnswer));
 	c.set(Command::StoreAdd, given(Command::StoreAdd, storeAddAnswer));
+	c.set(Command::FriendCount, given(Command::FriendCount, friendCountAnswer));
 	c.set(Command::FreeBoxSlots, given(Command::FreeBoxSlots, freeBoxSlotsAnswer));
 	c.set(Command::ExtraSaveMade, given(Command::ExtraSaveMade, extraSaveMadeAnswer));
 	c.set(Command::HallSpeciesCount, given(Command::HallSpeciesCount, hallSpeciesAnswer));

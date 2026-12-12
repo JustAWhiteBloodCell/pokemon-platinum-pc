@@ -105,6 +105,9 @@ void fillHalf(Blob &chip, std::size_t half, std::uint32_t money, std::uint32_t f
 	test::put32(chip, b + 0x630 + 0x51C, 17 | 3u << 16);     // Medicine
 	test::put32(chip, b + 0x630 + 0x294, 428 | 1u << 16);    // Key Items
 	test::put32(chip, b + 0x630 + 0x6F8 + 4 * 29, 55 | 9u << 16);  // Battle Items' last slot
+	test::put32(chip, b + 0x9C38, 0x800);                // friend entry 0 in use
+	test::put32(chip, b + 0x9C38 + 12 * 31, 0xFFFFE7FF);  // entry 31 not: bits 11 and 12 clear
+	test::put32(chip, b + 0x9C38 + 12 * 5, 0x1000);      // entry 5 in use
 	seal(chip, half, 0, first);
 	seal(chip, half, 1, first);
 }
@@ -128,6 +131,7 @@ void readsBack() {
 	if (!s)
 		return;
 	PT_CHECK(s->half == 1 && s->footers[0].first == 1 && s->footers[1].size == saveBlockSize[1]);
+	PT_CHECK(s->friends == 2);
 	PT_CHECK(s->name[0] == 0x120 && s->name[6] == 0x126 && s->name[7] == 0xFFFF && s->gender == 1);
 	PT_CHECK(s->rivalName[0] == 0x12C && s->rivalName[2] == 0x12E && s->rivalName[3] == 0xFFFF);
 	PT_CHECK(s->trainerId == 0x12345678 && s->money == 3500 && s->badges == 0x05 && s->respawn == 2 && s->repel == 77 &&

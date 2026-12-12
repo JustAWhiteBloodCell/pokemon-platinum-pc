@@ -425,7 +425,42 @@ Result<Flow> onSetEventMark(Machine &m) {
 
 }  // namespace
 
+// 783 (script-commands/700-799.md, Command 783): a kind (a value) and a variable, which gets 1 when the villa's item
+// of that kind can be ordered: for kind 14 one of five variables at 2 or more, for the kinds of kRecordOrders each of
+// their records at its least; any other kind, 1.
+Result<std::uint16_t> villaOrderAnswer(Machine &m) {
+	struct RecordOrder {
+		std::uint16_t kind;
+		std::initializer_list<std::uint8_t> records;
+		std::uint32_t least;
+	};
+	static constexpr std::uint16_t kPrintsKind = 14, kGold = 2;
+	static constexpr std::array<std::uint16_t, 5> kPrintVariables{0x404F, 0x4050, 0x4051, 0x4052, 0x4053};
+	static const std::array<RecordOrder, 6> kRecordOrders{{{13, {0x1D, 0x3C, 0x3D, 0x3E, 0x3F}, 1},
+														  {15, {0x49}, 10},
+														  {16, {0x39}, 50},
+														  {17, {4}, 50},
+														  {18, {0x0B}, 30},
+														  {20, {0}, 300000}}};
+	auto kind = values<1>(m);
+	if (!kind) {
+		return std::unexpected(kind.error());
+	}
+	const std::uint16_t k = (*kind)[0];
+	if (k == kPrintsKind) {
+		return std::ranges::any_of(kPrintVariables, [&](std::uint16_t v) { return value(m.state(), v).value_or(0) >= kGold; })
+				   ? 1
+				   : 0;
+	}
+	const auto order = std::ranges::find(kRecordOrders, k, &RecordOrder::kind);
+	if (order == kRecordOrders.end()) {
+		return 1;
+	}
+	return std::ranges::all_of(order->records, [&](std::uint8_t r) { return m.state().records[r] >= order->least; }) ? 1 : 0;
+}
+
 void addRecordCommands(Commands &c) {
+	c.set(Command::VillaOrder, given(Command::VillaOrder, villaOrderAnswer));
 	c.set(Command::GiveJournal, onGiveJournal);
 	c.set(Command::AddJournal, onAddJournal);
 	c.set(Command::AddScore, addScore(Command::AddScore));

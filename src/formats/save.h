@@ -268,6 +268,9 @@ struct Save {
 	std::uint32_t starWord = 0;
 	// Section 12's 200 bytes at + 0x810 (block 0 + 0x4470), of which 133 asks whether any is 0.
 	std::array<std::uint8_t, kStoreBytes> store{};
+	// How many of section 29's 32 friend entries of 12 bytes at + 0x40 (block 0 + 0x9C38) are in use: those whose first
+	// u32 has bits 11 and 12 not both 0 (script-commands/600-699.md, Command 676); read only.
+	std::uint8_t friends = 0;
 	// The shops of goods' holdings (shop-screen.md, Shops of goods): section 21 (block 0 + 0x6374) holds the seal
 	// capsules, then the seal counts by id - 1; section 23's u16 at + 0x954 (block 0 + 0x7234) the Battle Points. The
 	// store, the counts and the points are written back; the capsules are read only.

@@ -29,6 +29,9 @@ constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C, dexGivenAt = 0x1
 					  dexGendersAt = 0x1640, dexLanguagesAt = 0x1641;
 constexpr std::size_t optionsAt = 0x64, regionAt = 0x81, startedAt = 0x34, fameEnteredAt = 0x3C, cardCaseAt = 0x5B88, recordsAt = 0x61B0,
                       starValuesAt = 0x68E0, starWordAt = 0x3CE8, storeAt = 0x4470;
+// Section 29 (block 0 + 0x9BF8) + 0x40: the friend entries, and the bits of an entry's first u32 that say it is in use.
+constexpr std::size_t friendsAt = 0x9C38, friendEntries = 32, friendEntryBytes = 12;
+constexpr std::uint32_t friendInUse = 0x1800;
 constexpr std::size_t capsulesAt = 0x6374, sealCountsAt = capsulesAt + kCapsuleBytes, battlePointsAt = 0x7234;
 // Section 23 starts at starValuesAt (script-commands/400-499.md, Commands 480, 484, 709 and 721).
 constexpr std::size_t frontierMarksAt = starValuesAt + 0x95C, frontierByteAt = starValuesAt + 0xBDB,
@@ -169,6 +172,9 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 		s.frontier[i] = le16(b, starValuesAt + 2 * i);
 	s.starWord = le32(b, starWordAt);
 	std::copy_n(b.begin() + storeAt, kStoreBytes, s.store.begin());
+	for (std::size_t i = 0; i < friendEntries; ++i) {
+		s.friends = static_cast<std::uint8_t>(s.friends + ((le32(b, friendsAt + friendEntryBytes * i) & friendInUse) != 0));
+	}
 	std::copy_n(b.begin() + capsulesAt, kCapsuleBytes, s.capsules.begin());
 	std::copy_n(b.begin() + sealCountsAt, kSealKinds, s.sealCounts.begin());
 	s.battlePoints = le16(b, battlePointsAt);
