@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <numbers>
 #include <optional>
 #include <sstream>
@@ -169,6 +170,74 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	apps::PlayOptions options = base;
 	PT_CHECK(!(*apps::Game::create(image, options))->saveBytes());  // a new game: nothing to save into
 	PT_CHECK((*apps::Game::create(image, options))->scripts().coins == 0);  // and no coins
+	// A new game runs script 9600 first: flag 497 (the first floor's person) and the variables it sets, 0x403C and
+	// 0x4041 from three field draws (new-game.md, Script 9600; tools/harness/script_field_draws.py).
+	{
+		apps::PlayOptions fresh = base;
+		fresh.newGame = true;
+		fresh.fieldSeed = 0x1234;
+		auto game = apps::Game::create(image, fresh);
+		PT_CHECK(game.has_value());
+		if (game) {
+			const script::ScriptState &ss = (*game)->scripts();
+			std::uint32_t seed = 0x1234;
+			std::array<std::uint16_t, 3> d{};
+			for (std::uint16_t &v : d) {
+				seed = seed * 0x41C64E6Du + 0x6073u;
+				v = static_cast<std::uint16_t>(seed >> 16);
+			}
+			PT_CHECK(script::flag(ss, 497) == true && script::flag(ss, 371) == true && script::flag(ss, 370) == false);
+			PT_CHECK(script::variable(ss, 0x4070) == 1 && script::variable(ss, 0x4093) == 1 &&
+					 script::variable(ss, 0x4040) == 9 && script::variable(ss, 0x4035) == 0x8200);
+			PT_CHECK(script::variable(ss, 0x403C) == d[1] && script::variable(ss, 0x403D) == 0 &&
+					 script::variable(ss, 0x4041) == d[2] % 98 + 2);
+			PT_CHECK((*game)->scriptError().empty());
+		}
+		PT_CHECK(script::flag((*apps::Game::create(image, options))->scripts(), 497) == false);
+	}
+	// With PT_NEWGAME (the directory of tools/harness/script_new_game.py's dumps), every flag and variable 9600 sets in
+	// the game, from the game's field generator, against ours.
+	if (const char *dumps = std::getenv("PT_NEWGAME")) {
+		constexpr std::size_t kVarBytes = 0x240, kFlagBytes = 0x16C;
+		constexpr std::uint16_t kFirstVar = 0x4000;
+		const auto read = [&](const char *name) {
+			std::ifstream in(std::string(dumps) + "/newgame9600." + name, std::ios::binary);
+			return std::vector<std::uint8_t>(std::istreambuf_iterator<char>(in), {});
+		};
+		const auto before = read("before"), after = read("after"), seed = read("seed");
+		PT_CHECK(before.size() == kVarBytes + kFlagBytes && after.size() == before.size() && seed.size() == 4);
+		if (before.size() == kVarBytes + kFlagBytes && after.size() == before.size() && seed.size() == 4) {
+			apps::PlayOptions fresh = base;
+			fresh.newGame = true;
+			fresh.fieldSeed = std::uint32_t{seed[0]} | std::uint32_t{seed[1]} << 8 | std::uint32_t{seed[2]} << 16 | std::uint32_t{seed[3]} << 24;
+			auto game = apps::Game::create(image, fresh);
+			fresh.newGame = false;
+			auto plain = apps::Game::create(image, fresh);  // what the test's options set without 9600
+			PT_CHECK(game.has_value() && plain.has_value());
+			std::size_t differ = 0, set = 0;
+			for (std::size_t n = 0; game && n < kFlagBytes * 8; ++n) {
+				const auto bit = [&](const std::vector<std::uint8_t> &b) { return (b[kVarBytes + n / 8] >> n % 8 & 1) != 0; };
+				const bool want = bit(after) && !bit(before);
+				set += want;
+				if (script::flag((*game)->scripts(), static_cast<std::uint16_t>(n)).value_or(!want) != want) {
+					++differ;
+					std::printf("play_test: flag %zu differs from the game's\n", n);
+				}
+			}
+			for (std::size_t i = 0; game && i < kVarBytes; i += 2) {
+				const auto id = static_cast<std::uint16_t>(kFirstVar + i / 2);
+				const auto theirs = static_cast<std::uint16_t>(after[i] | after[i + 1] << 8);
+				const auto want = theirs != 0 || !plain ? theirs : script::variable((*plain)->scripts(), id).value_or(0);
+				if (const auto ours = script::variable((*game)->scripts(), id); ours != want) {
+					++differ;
+					std::printf("play_test: variable %#x is %d, the game's %u\n", id, ours ? int{*ours} : -1, want);
+				}
+			}
+			std::printf("play_test: the game's new-game dumps: %zu flags set by 9600, %zu flags and variables differ\n",
+						set, differ);
+			PT_CHECK(set == 112 && differ == 0);
+		}
+	}
 	PT_CHECK(apps::startFromSave(*save, options).has_value());
 	PT_CHECK(options.scripts.dexGiven && options.scripts.section7Mark == 1 && options.scripts.profileMark);
 	PT_CHECK(options.scripts.dexGenders && options.scripts.dexLanguages);

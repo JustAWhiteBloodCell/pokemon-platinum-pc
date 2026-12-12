@@ -47,6 +47,8 @@ enum class Command : std::uint16_t {
 	DailyNumber = 631,
 	MemberLevel = 632,
 	PercentRoll = 658,
+	DrawWeekSeed = 592,
+	DrawLottery = 635,
 	PlayerPlace = 791,
 	StartRoamer = 540,
 	Groups = 541,

@@ -310,6 +310,14 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	if (auto loaded = game->reload(); !loaded) {
 		return std::unexpected(loaded.error());
 	}
+	// A new game's field runs script 9600 to its end before anything else (new-game.md, Script 9600).
+	if (options.newGame) {
+		constexpr std::uint16_t kNewGameScript = 9600;
+		if (auto ran = game->runAtOnce(game->state_, game->scripts_, kNewGameScript, "the new game's script 9600");
+			!ran) {
+			return std::unexpected(ran.error());
+		}
+	}
 	// The field starts; a game not loaded from a save enters its zone first, as a warp does. A load keeps the saved
 	// people and runs no entry (field-movement.md, Level scripts).
 	if (!game->startSave_ || options.enterAtStart) {

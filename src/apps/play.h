@@ -254,6 +254,9 @@ private:
 	// more than frames is dropped with its error kept (scriptError). The number 228 reads stays.
 	[[nodiscard]] rom::Result<void> runLevel(const sim::FieldState &state, script::ScriptState &scripts,
 											 sim::LevelKind kind) const;
+	// Runs script `number` to its end at once, as runLevel does; `what` names it in a kept error.
+	[[nodiscard]] rom::Result<void> runAtOnce(const sim::FieldState &state, script::ScriptState &scripts,
+											  std::uint16_t number, std::string_view what) const;
 	// The player entered `state.zone`, by warp or walk: its Entry script runs, then its people are placed again by the
 	// flags and variables that set, with those 108 kept.
 	[[nodiscard]] rom::Result<void> enterZone(sim::FieldState &state, script::ScriptState &scripts) const;

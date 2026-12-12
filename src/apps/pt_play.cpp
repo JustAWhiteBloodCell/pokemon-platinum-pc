@@ -245,6 +245,7 @@ int main(int argc, char **argv) {
 			}
 			args.options.saveFile = saveBytes;
 		}
+		args.options.newGame = newGame;
 		auto game = apps::Game::create(*image, args.options);
 		if (!game) {
 			return fail(game.error().message);

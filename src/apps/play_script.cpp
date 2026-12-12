@@ -432,16 +432,21 @@ rom::Result<void> Game::runLevel(const sim::FieldState &state, script::ScriptSta
 	if (!*number) {
 		return {};
 	}
+	return runAtOnce(state, scripts, **number,
+					 std::format("zone {}'s level script {} (type {})", state.zone, **number, static_cast<int>(kind)));
+}
+
+rom::Result<void> Game::runAtOnce(const sim::FieldState &state, script::ScriptState &scripts, std::uint16_t number,
+								  std::string_view what) const {
 	std::size_t index = 0;
-	// A script that fails is dropped and its error kept, as step does; the zone is entered all the same.
+	// A script that fails is dropped and its error kept, as step does; the field goes on all the same.
 	const auto failed = [&](const std::string &why) -> rom::Result<void> {
-		scriptError_ = std::format("zone {}'s level script {} (type {}): {}", state.zone, **number, static_cast<int>(kind),
-								   why);
+		scriptError_ = std::format("{}: {}", what, why);
 		scripts.contexts.erase(scripts.contexts.begin() + static_cast<std::ptrdiff_t>(index));
 		return {};
 	};
 	const std::uint16_t running = scripts.number;
-	if (auto started = world_->startScript(state, scripts, files_, **number); !started) {
+	if (auto started = world_->startScript(state, scripts, files_, number); !started) {
 		return std::unexpected(started.error());
 	}
 	scripts.number = running;

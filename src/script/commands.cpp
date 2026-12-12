@@ -219,6 +219,34 @@ Result<Flow> onPercentRoll(Machine &m) {
 	return Flow::Continue;
 }
 
+// 592 (script-commands/500-599.md, Command 592): no operands; two field draws, the second of which variable 0x403C
+// keeps (the game writes both halves of their word there), and 0x403D is not written. 635 (600-699.md, Command 635):
+// variable 0x4041 = one draw % 98 + 2. Both go on at once.
+Result<Flow> onDrawWeekSeed(Machine &m) {
+	constexpr std::uint16_t kKept = 0x403C;
+	auto first = fieldDraw(m, "592");
+	auto second = first ? fieldDraw(m, "592") : first;
+	if (!second) {
+		return std::unexpected(second.error());
+	}
+	if (auto set = setVariable(m.state(), kKept, *second); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
+Result<Flow> onDrawLottery(Machine &m) {
+	constexpr std::uint16_t kPicked = 0x4041, kSpan = 98, kLeast = 2;
+	auto drawn = fieldDraw(m, "635");
+	if (!drawn) {
+		return std::unexpected(drawn.error());
+	}
+	if (auto set = setVariable(m.state(), kPicked, static_cast<std::uint16_t>(*drawn % kSpan + kLeast)); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
 // 735 (script-commands/700-799.md, Command 735): a variable; one field draw's low four bits, 0-15. The script goes on
 // at once.
 Result<Flow> onFieldNibble(Machine &m) {
@@ -649,6 +677,8 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::RandomBelowToo, randomBelow(Command::RandomBelowToo));
 	c.set(Command::PercentRoll, onPercentRoll);
 	c.set(Command::FieldNibble, onFieldNibble);
+	c.set(Command::DrawWeekSeed, onDrawWeekSeed);
+	c.set(Command::DrawLottery, onDrawLottery);
 	c.set(Command::AtTarget, onAtTarget);
 	c.set(Command::ClearFlag614, onClearFlag614);
 	c.set(Command::Nothing505, onNothing505);

@@ -136,6 +136,23 @@ The tables above that the engine reads from the game's code, as `src/sim/new_gam
 The values a new game writes where they stand (the `likely` rows of Block 0) are the tables `kWords` and `kFills`;
 each row names its section, and its meaning where saves.md or this page gives one.
 
+## Script 9600
+
+When the new game's field starts, before the first map, the game runs script 9600 (file 412, entry 0) to its end in
+one call; Continue does not run it (the explainer's reading, `likely`). `tools/harness/script_new_game.py` reads every
+flag and variable as that call starts, two frames on, and at first control: before it only flag 0x960 is set and no
+variable; after it 112 more flags (371 to 716, 1106 and 1252), variables 0x4035 0x8200, 0x4040 9, 0x4070 1 and 0x4093 1,
+and two from the field generator: 0x403C the second of three draws (Command 592) and 0x4041 the third % 98 + 2
+(Command 635), the generator three draws on (`confirmed`). Flag 497's person stands in the first floor's way out until
+the story clears it, and 0x4070 at 1 is what makes Twinleaf's trigger at (108-115, 867) of zone 411 turn the player
+back from the way north. By first control the flags are the same and variable 0x40F9 is 1 as well: zone 415's
+level-script row runs file 1056's entry 2 while 0x40F9 is 0, which sets it.
+
+Play runs 9600 for a new game (`PlayOptions::newGame`) before its zone's scripts; with `PT_NEWGAME` set to the
+directory of the harness's dumps, `tests/play_saves_test.cpp` compares every flag and variable it sets with the game's
+from the game's generator state: 0 differ. The bits past flag 2911 that a list of the save's flags would show
+(2984, 3000, 4320 and up) are the other bytes of block 0 above, not flags: the flags end at 0x1158.
+
 ## Block 1
 
 The current box 0, 540 empty box slots, the box names from 0x11EE4 (`msgdata/pl_msg.narc` bank 18 entries 6-23, then

@@ -79,6 +79,8 @@ struct PlayOptions {
 	std::optional<formats::Save> startSave;
 	// The load enters its zone first, as a warp does: a save that continues at its return point (startFromSave).
 	bool enterAtStart = false;
+	// A new game's start: script 9600 sets the new game's flags and variables first (new-game.md, Script 9600).
+	bool newGame = false;
 	std::vector<std::uint8_t> saveFile;
 	// The game's clock: the hour picks the wild species, and only 12 is measured (sim::grassStep).
 	std::uint8_t hour = 12;
