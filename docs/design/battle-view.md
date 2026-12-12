@@ -77,8 +77,11 @@ with its top left at (128, 85) and (-6, 8). The game writes into the box's tiles
 `confirmed` as drawn in both battles: with Starly (level 3) or Chimchar (5) against Turtwig (6 at 23/23 HP, or 5 at
 21/21), all male and at full HP, the engine's whole picture equals the game's but for the shadow, and the gender
 tiles, full HP tiles (0x0A) and EXP tiles (five 0x25, one 0x1F, six 0x1D; none filled in the rival's) in VRAM are the
-strip's. The other HP colours, the fill rounding, longer numbers, the female and genderless signs and the name's cut
-are `likely`: read from the game's code by the explainer session, not run. The EXP values given to the engine in the
+strip's. The HP colours and fill are `confirmed` at four levels by `tools/harness/view_battle_hp.py`: in the wild
+battle with the Turtwig's HP (of 23) and the Starly's (of 16) written as each battler appears, before its box is made,
+at 23 and 16 (green), 11 and 8 (yellow, 22 and 24 pixels), 2 and 1 (red, 4 and 3 pixels) and 0 and 0 (empty), both
+boxes of the engine's picture equal the game's but for the shadow. Longer numbers, the female and genderless signs
+and the name's cut are `likely`: read from the game's code by the explainer session, not run. The EXP values given to the engine in the
 check are chosen to fill what the game's bar shows; reading the game's EXP is not done.
 
 **Playing** (`apps::BattleScreen`, `apps::BattlePlay`). While `apps::Game` has a battle, `pt_play` draws the battle
