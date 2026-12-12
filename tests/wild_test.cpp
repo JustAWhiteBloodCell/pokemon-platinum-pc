@@ -344,10 +344,13 @@ void trainers() {
 	s.battleSeed = 0x310CFF19;
 	const wild::State before = s;
 	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 1, .enemy2 = 2}) && s == before);
-	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 1, .partner = 2}) && s == before);
 	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 3}) && !wild::beginTrainer(s, w, {.enemy1 = 0}) && s == before);
 	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 9}) && s == before);
-	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 1}) && s.battle && s.trainer == 1);
+	// A partner without a second enemy: the same single battle (battle-doubles.md, Multi battles).
+	wild::State partnered = s;
+	PT_CHECK(wild::beginTrainer(partnered, w, {.enemy1 = 1, .partner = 2}) && partnered.battle && !partnered.doubles &&
+	         partnered.partner == 0);
+	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 1}) && s.battle && s.trainer == 1 && partnered == s);
 	if (!s.battle)
 		return;
 	const wild::State fighting = s;

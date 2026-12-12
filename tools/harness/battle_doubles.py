@@ -1417,6 +1417,46 @@ def record(rom: str, out: Path) -> None:
 	print(f"wrote {out}: {sum(1 for part, _ in jobs if part.exists())} of {len(jobs)} cases")
 
 
+COMPANION_FLAG, COMPANION_VAR, CHERYL = 0x961, 0x403F, 608   # Eterna Forest's companion (battle-doubles.md)
+FOREST = (204, 205)                                           # two forest trainers of one Pokémon each
+
+
+def companion(rom: str) -> None:
+	"""Command 229 with the companion's flag set or clear and its trainer variable at CHERYL, with one enemy and with
+	two: prints the parameter block as the trainer loader starts and the four battlers at the first enemy choice (or
+	1600 frames on, for a single battle)."""
+	from script_commands import TRAINER_LOADER, flag, patched, variable, words
+	n = Nds(rom, jit=False, battery=ROOT / ".harness/battery/field_timing")
+	n.load(STATES / "two-wild-interp.dst")
+	party = n.read(BLOCK0 + PARTY_SECTION, PARTY_BYTES)
+	for enemy2 in (0, FOREST[1]):
+		for flagged in (True, False):
+			def before(m: Nds, flagged: bool = flagged) -> None:
+				m.write(BLOCK0 + PARTY_SECTION, party)
+				at, bit = flag(COMPANION_FLAG)
+				m.write(at, bytes([m.u8(at) | bit if flagged else m.u8(at) & ~bit & 0xFF]))
+				m.w16(variable(COMPANION_VAR), CHERYL)
+			blocks, first = [], []
+
+			def onload(a: int, size: int) -> None:
+				p = n.register("r0")
+				blocks.append((n.u32(p), n.u32(p + 0x1C), n.u32(p + 0x20), n.u32(p + 0x24)))
+			n.hook("exec", TRAINER_LOADER, onload)
+			patched(n, words(229, FOREST[0], enemy2), before=before)
+			n.hook("exec", TRAINER_LOADER, None)
+			n.hook("write", BATTLE_RNG, lambda a, s: first.append(n.frame) if not first and n.register("r14") ==
+			       FIRST_CHOICE else None, size=4)
+			begun = n.frame
+			while not first and n.frame - begun < 1600:
+				n.run(1)
+			n.hook("write", BATTLE_RNG, None)
+			species = [n.u16(BATTLERS + BATTLER_SIZE * i) for i in range(4)]
+			levels = [n.u8(BATTLERS + BATTLER_SIZE * i + LEVEL) for i in range(4)]
+			print(f"229 {FOREST[0]} {enemy2}, flag {COMPANION_FLAG:#x} {'set' if flagged else 'clear'}: block "
+			      f"type {blocks[0][0]:#x}, trainers {blocks[0][1:]}; battlers {species}, levels {levels}")
+	n.close()
+
+
 def main() -> None:
 	p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 	sub = p.add_subparsers(dest="command", required=True)
@@ -1428,6 +1468,8 @@ def main() -> None:
 	r.add_argument("rom")
 	r.add_argument("--out", type=Path, default=WORK / "doubles.txt")
 	r.add_argument("--cases", default="", help="record only the cases whose names start with this")
+	m = sub.add_parser("companion", help="229 under Eterna Forest's companion, with one enemy and two")
+	m.add_argument("rom")
 	c = sub.add_parser("case")
 	c.add_argument("rom")
 	c.add_argument("name")
@@ -1435,6 +1477,8 @@ def main() -> None:
 	a = p.parse_args()
 	if a.command == "state":
 		make_state(a.rom, a.three, a.multi)
+	elif a.command == "companion":
+		companion(a.rom)
 	elif a.command == "case":
 		run_case(a.rom, a.name, a.out)
 	else:

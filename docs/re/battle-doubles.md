@@ -250,3 +250,12 @@ trainers): the party's first member able to fight as battler 0, the rest its res
 win pays both prizes and a loss comes with battler 0's side out. `battle_doubles_test` replays the 28 records:
 **147 of 147 turns the same**, prizes included; 3 replacements the records do not hold are not compared.
 
+**Command 229 under the companion.** While Eterna Forest's companion walks with the player (flag 0x961 set, its
+trainer in variable 0x403F, Cheryl 608), 229 puts that trainer in the parameter block as the partner. With two
+enemies the battle is then this one, type 0x4B: `229 204 205` gave the player's Turtwig, 204's Pachirisu, Cheryl's
+Chansey (level 20) and 205's Abra as battlers 0-3; with the flag clear the same command is type 0x13, a double
+battle beside nobody. With one enemy the partner is in the block but the battle stays a single one, type 1, two
+battlers. `confirmed` by `battle_doubles.py companion` (the parameter block as the trainer loader 0x02079170 starts,
+and the battlers at the first enemy choice). The engine plays a partner with one enemy as the single battle
+(`sim::wild::beginTrainer`). Play does not yet pass the companion to 229, and which forest trainers come in pairs
+is not run.

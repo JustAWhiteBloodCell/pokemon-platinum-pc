@@ -282,11 +282,13 @@ Result<void> beginTrainer(State &state, const World &world, const TrainerStart &
 	if (state.battle || state.doubles) {
 		return fail("wild: a battle is already on");
 	}
-	if ((start.partner != 0) != (start.enemy2 != 0)) {
-		return fail(std::format("wild: trainers {}, {} and partner {}: a partner without a second enemy or the other way "
-		                        "round is not played", start.enemy1, start.enemy2, start.partner));
+	// A partner with one enemy (229 under the companion) is a single battle; a second enemy without a partner is
+	// refused (battle-doubles.md, Multi battles).
+	if (start.enemy2 != 0 && start.partner == 0) {
+		return fail(std::format("wild: trainers {} and {} without a partner are not played", start.enemy1,
+		                        start.enemy2));
 	}
-	if (start.partner != 0) {
+	if (start.partner != 0 && start.enemy2 != 0) {
 		return beginMulti(state, world, start);
 	}
 	if (start.enemy1 == 0 || start.enemy1 >= world.battle.trainers.size()) {
