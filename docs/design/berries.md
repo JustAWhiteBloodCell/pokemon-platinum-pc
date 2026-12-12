@@ -8,11 +8,13 @@ when its harness record runs (`tools/harness/berry_*.py`). Confirmed so far by `
 section 10 lies at block 0 + 0x20C4; a patch of berry 1 (H 3, D 15, Y 1 in nuts_data.narc, ROM file 401) moves to
 stage 2 with T less the minute past it, dries 15 an hour with the leftover minutes kept, holds stage 5 for 4 T, and
 yields Y times its yield points after the hours dry from moisture 0 cost 2; a clock set back grows nothing and is
-stored.
+stored. `tools/re/check_berries.py` passes on all 64 members of nuts_data.narc (12 bytes; H not 0, D at most 100, Y
+not 0). `src/formats/berries` reads both, and `src/sim/berries` holds the rules; `tests/berries_test.cpp` replays
+the harness run and tests the mulch, regrowth and death rules (those are the explainer's reading, `likely`).
 
 ## State
 
-`sim::berries::Garden` is part of play's saved state:
+`formats::berries::Patches` (with the clock's minute, below) is part of play's saved state:
 
 - `std::array<Patch, 128> patches`: the 14-byte records as fields (berry index 1-64, stage 0-5, minutes left,
   leftover minutes, regrow count, berries ready, moisture, yield points, mulch 0-4, active);

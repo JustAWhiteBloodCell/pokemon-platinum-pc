@@ -136,6 +136,12 @@ add_executable(eggs_test tests/eggs_test.cpp)
 target_link_libraries(eggs_test PRIVATE pt_eggs)
 add_test(NAME eggs COMMAND eggs_test)
 
+# The berry patches (docs/design/berries.md).
+add_library(pt_berries STATIC src/formats/berries.cpp src/sim/berries.cpp)
+target_link_libraries(pt_berries PUBLIC pt_rom pt_fs)
+add_executable(berries_test tests/berries_test.cpp)
+target_link_libraries(berries_test PRIVATE pt_berries)
+add_test(NAME berries COMMAND berries_test)
 add_library(pt_trade STATIC src/formats/trade.cpp src/sim/trade.cpp)
 target_link_libraries(pt_trade PUBLIC pt_rom pt_fs pt_wild)
 add_executable(trade_test tests/trade_test.cpp)
