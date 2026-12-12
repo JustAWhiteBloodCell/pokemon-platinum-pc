@@ -465,6 +465,10 @@ void flow3() {
 		scene.entry(0);
 		scene.op(soundScene93).op(cmd::end);
 		PT_CHECK(frames(scene).first == 2);
+		Builder link(1);  // 336: the next command 3 frames later
+		link.entry(0);
+		link.op(endLink).op(cmd::end);
+		PT_CHECK(frames(link).first == 4);
 		Builder seen(1);
 		seen.entry(0);
 		seen.op(markSeen).u16(483).op(markSeen).u16(484).op(cmd::end);

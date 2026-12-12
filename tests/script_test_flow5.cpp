@@ -407,6 +407,45 @@ void flow5() {
 		PT_CHECK(script::choosePartyMember(ps, picked) && script::step(ps, commands, one(pickf)) && ps.contexts.empty());
 		PT_CHECK(script::variable(ps, 0x800C) == picked.value_or(script::kNoPartyPick));
 	}
+	// 404 and 405: the contest's pick keeps its terms (the rank 0 with the switch set), opens the party screen and gives
+	// the slot picked, or kNoPartyPick, and 0 for the summary; 405 without 404's screen closed fails.
+	for (const auto &[anyRank, picked] : {std::pair{std::uint16_t{0}, std::optional<std::uint8_t>{2}},
+										  std::pair{std::uint16_t{1}, std::optional<std::uint8_t>{}}}) {
+		Builder cb(1);
+		cb.entry(0);
+		cb.op(setNumber).u16(0x8004).u16(3);
+		cb.op(openContestPick).u16(1).u16(0x8004).u16(4).u16(anyRank);
+		cb.op(contestPick).u16(0x4002).u16(0x800C);
+		cb.op(cmd::end);
+		const Blob cf = cb.done();
+		script::ScriptState cs;
+		PT_CHECK(script::start(cs, one(cf), {0, 0, 0}) && script::step(cs, commands, one(cf)) && cs.partyScreen);
+		PT_CHECK(cs.contestPick == (script::ContestPick{1, 4, static_cast<std::uint8_t>(anyRank != 0 ? 0 : 3)}));
+		PT_CHECK(script::load(script::save(cs)) == cs);
+		PT_CHECK(script::step(cs, commands, one(cf)) && !cs.contexts.empty());  // held while the screen is open
+		PT_CHECK(script::choosePartyMember(cs, picked) && script::step(cs, commands, one(cf)) && cs.contexts.empty());
+		PT_CHECK(script::variable(cs, 0x4002) == picked.value_or(script::kNoPartyPick) &&
+				 script::variable(cs, 0x800C) == 0 && !cs.contestPick);
+	}
+	// Who may enter: the harness's cases.
+	{
+		const script::ContestPick rank1{0, 0, 1}, rank2{0, 2, 2}, any{0, 0, 0};
+		const std::array<std::uint16_t, 4> two{33, 110, 0, 0}, gap{33, 0, 110, 0};
+		PT_CHECK(script::mayEnter(rank1, {true, two, 1}) && !script::mayEnter(rank1, {true, two, 0}));
+		PT_CHECK(script::mayEnter(any, {true, two, 0}) && !script::mayEnter(any, {false, two, 0}));
+		PT_CHECK(script::mayEnter(rank2, {true, two, 0x300}) && !script::mayEnter(rank2, {true, two, 0x100}) &&
+				 !script::mayEnter(rank2, {true, two, 3}));
+		PT_CHECK(!script::mayEnter(any, {true, gap, 0}));
+	}
+	{
+		Builder lone(1);
+		lone.entry(0);
+		lone.op(contestPick).u16(0x4002).u16(0x800C);
+		lone.op(cmd::end);
+		const Blob lf = lone.done();
+		script::ScriptState ls;
+		PT_CHECK(script::start(ls, one(lf), {0, 0, 0}) && !script::step(ls, commands, one(lf)));
+	}
 	// 550-554, 677 and 403: a trade loaded by number, the wanted species, a party pick, the trade asked for and held
 	// until it is made and its demo over, and the record let go.
 	{

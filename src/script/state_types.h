@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -417,6 +418,35 @@ struct Naming {
 };
 inline constexpr std::uint16_t kTradeFrames = 30 + 2825 + 74;
 inline constexpr std::size_t kTradeNameLength = 11;  // the longest name the demo is given, nickname or trainer's
+
+// 404's pick (script-commands/400-499.md, Commands 404 and 405): the slot the cursor starts on, the contest category
+// (0-4) and the rank (0-4) a member needs in it, each the byte the game keeps. Members that are eggs, have no HP,
+// know fewer than kContestMoves moves or hold fewer than `rank` of the category's ribbons may not enter.
+struct ContestPick {
+	std::uint8_t cursor = 0, category = 0, rank = 0;
+	bool operator==(const ContestPick &) const = default;
+};
+inline constexpr std::size_t kContestMoves = 2;
+// What 404's screen checks of a member: whether it can fight (not an egg, HP not 0), its moves, and its ribbon word of
+// fields 123-154 (section C + 0x18, kRibbonRuns' third), where category c's four ribbons are bits 4c to 4c + 3.
+struct ContestEntrant {
+	bool fit = false;
+	std::array<std::uint16_t, 4> moves{};
+	std::uint32_t ribbons = 0;
+};
+inline constexpr std::uint8_t kContestCategories = 5, kRibbonsPerCategory = 4;
+// Whether the member may enter: fit, its moves before the first empty slot at least kContestMoves, and its ribbons in
+// the category at least the rank (tools/harness/script_contest_pick.py).
+constexpr bool mayEnter(const ContestPick &pick, const ContestEntrant &member) {
+	std::size_t moves = 0;
+	while (moves < member.moves.size() && member.moves[moves] != 0) {
+		++moves;
+	}
+	const unsigned shift = static_cast<unsigned>(pick.category % kContestCategories) * kRibbonsPerCategory;
+	const unsigned mask = (1U << kRibbonsPerCategory) - 1;
+	const auto rank = std::popcount((member.ribbons >> shift) & mask);
+	return member.fit && moves >= kContestMoves && rank >= pick.rank;
+}
 
 // The trade 553 asked for: the record and the party slot, then, once whoever keeps the party has made it, the two
 // species and the names (character codes) the demo shows, and the frames since 553.

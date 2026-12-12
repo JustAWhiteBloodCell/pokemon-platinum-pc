@@ -163,6 +163,44 @@ Result<Flow> onOpenPartyPick(Machine &m) {
 	return Flow::Yield;
 }
 
+// 404 (script-commands/400-499.md, Commands 404 and 405): the cursor's slot, the rank, the category and a switch, all
+// values; with the switch non-zero no rank is needed. Opens the party screen as 677 does, with the contest's terms.
+Result<Flow> onOpenContestPick(Machine &m) {
+	std::array<std::uint16_t, 4> operands{};
+	for (std::uint16_t &operand : operands) {
+		auto read = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		operand = *read;
+	}
+	const auto [cursor, rank, category, anyRank] = operands;
+	// The game keeps each as a byte of the screen's block.
+	m.state().contestPick = ContestPick{static_cast<std::uint8_t>(cursor), static_cast<std::uint8_t>(category),
+										static_cast<std::uint8_t>(anyRank != 0 ? 0 : rank)};
+	return onOpenPartyPick(m);
+}
+
+// 405: two variables, the slot picked (kNoPartyPick for none) and whether the summary was asked for, which play
+// does not offer (always 0).
+Result<Flow> onContestPick(Machine &m) {
+	auto slotOut = m.u16();
+	auto summaryOut = slotOut.and_then([&](std::uint16_t) { return m.u16(); });
+	if (!summaryOut) {
+		return std::unexpected(summaryOut.error());
+	}
+	if (!m.state().contestPick || !m.state().partyPick) {
+		return fail("405 with no screen of 404 closed before it");
+	}
+	for (const auto &[out, answer] : {std::pair{*slotOut, std::uint16_t{*m.state().partyPick}}, std::pair{*summaryOut, std::uint16_t{0}}}) {
+		if (auto set = setVariable(m.state(), out, answer); !set) {
+			return std::unexpected(set.error());
+		}
+	}
+	m.state().contestPick.reset();
+	return Flow::Continue;
+}
+
 Result<std::uint16_t> partyPickAnswer(Machine &m) {
 	if (!m.state().partyPick) {
 		return fail("403 with no party screen closed before it");
@@ -228,6 +266,8 @@ void addGiftCommands(Commands &c) {
 	c.set(Command::EndTrade, onEndTrade);
 	c.set(Command::OpenPartyPick, onOpenPartyPick);
 	c.set(Command::OpenPlainPick, onOpenPartyPick);
+	c.set(Command::OpenContestPick, onOpenContestPick);
+	c.set(Command::ContestPick, onContestPick);
 	c.set(Command::PartyPick, given(Command::PartyPick, partyPickAnswer));
 }
 

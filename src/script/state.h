@@ -348,6 +348,7 @@ struct ScriptState {
 	// From 677 until whoever runs the party screen calls choosePartyMember, which sets the pick that 403 reads.
 	bool partyScreen = false;
 	std::optional<std::uint8_t> partyPick;
+	std::optional<ContestPick> contestPick;  // from 404 until 405
 	// 187's naming screen, for a party member.
 	std::optional<Naming> naming;
 	// From 553 until kTradeFrames after it (tradeMade, then tradeFrame).

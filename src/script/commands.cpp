@@ -302,6 +302,15 @@ Result<Flow> onDistortionEffect(Machine &m) {
 	return Flow::Yield;
 }
 
+// 336 (script-commands/300-399.md, Command 336): no operands. The game ends the link's work, which play never has, and
+// the script goes on kFrames later (tools/harness/script_link_end.py).
+Result<Flow> onEndLink(Machine &m) {
+	constexpr std::uint16_t kFrames = 3;
+	m.context().until = Until::Frames;
+	m.context().wait = static_cast<std::uint16_t>(kFrames - 1);
+	return Flow::Yield;
+}
+
 // 794 (script-commands/500-599.md, Command 794): a species (a value), marked seen in the Pokédex by play; the script
 // goes on kFrames later.
 Result<Flow> onMarkSeen(Machine &m) {
@@ -618,6 +627,7 @@ void addFlowCommands(Commands &c) {
 	// (O178), and the script goes on in the same frame.
 	c.set(Command::DistortionEffectEnd, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 	c.set(Command::MarkSeen, onMarkSeen);
+	c.set(Command::EndLink, onEndLink);
 	c.set(Command::Nothing335, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 	c.set(Command::TimeOfDay, onTimeOfDay);
 	c.set(Command::Weekday, given(Command::Weekday, weekdayAnswer));
