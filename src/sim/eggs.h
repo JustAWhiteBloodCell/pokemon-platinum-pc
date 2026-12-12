@@ -9,6 +9,7 @@
 #include <span>
 
 #include "sim/battle/state.h"
+#include "sim/wild.h"
 
 namespace pt::sim::eggs {
 
@@ -33,7 +34,8 @@ inline constexpr std::uint8_t kHatchedFriendship = 120;
 // The first egg whose counter is 0, which 428 hatches.
 [[nodiscard]] std::optional<std::size_t> ready(std::span<const battle::Battler> party);
 
-// The egg hatched: no longer an egg, its friendship kHatchedFriendship and its name the species' (no nickname).
-void hatch(battle::Battler &egg);
+// The egg hatched: no longer an egg, its friendship kHatchedFriendship and its name the species' (no nickname); the
+// Pokédex has its species seen and caught (the explainer's reading; tools/harness/field_eggs.py).
+void hatch(battle::Battler &egg, wild::DexBits &caught, wild::DexBits &seen);
 
 }  // namespace pt::sim::eggs

@@ -22,6 +22,7 @@
 #include "apps/swirl_screen.h"
 #include "assets/zone_people.h"
 #include "rom_fixture.h"
+#include "sim/eggs.h"
 
 using namespace pt;
 
@@ -1521,7 +1522,7 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		PT_CHECK(g.load(mid).has_value() && g.save() == mid && g.box().shown);  // mid-talk, the box with it
 		std::vector<std::uint8_t> wrong = mid;
 		// The phrase after the goods held, then 299's signature's mark and bytes.
-		constexpr std::size_t kPhraseBytes = 16 + 1 + formats::signatureBytes;
+		constexpr std::size_t kPhraseBytes = 16 + 1 + formats::signatureBytes + 1;
 		wrong[wrong.size() - kPhraseBytes - 2] = 0xFF;  // the Battle Points held past 9999
 		wrong[wrong.size() - kPhraseBytes - 1] = 0xFF;
 		PT_CHECK(!g.load(wrong) && g.save() == mid);
@@ -1753,6 +1754,46 @@ void marshBattle(const rom::Image &image, std::uint16_t balls) {
 	PT_CHECK(g.wild().last == sim::wild::Outcome::Caught && g.scripts().marsh.record[script::kMarshCatches] == 1);
 	const bool ending = g.scripts().marsh.balls == 0;
 	PT_CHECK(!ending || (g.scripts().number == apps::kMarshNoBallsScript && !g.scripts().contexts.empty()));
+}
+
+// An egg at 0 with the cycle one step away (field-movement.md, Egg cycles): the step on Route 201 starts script 2031
+// and counts record 0xB, with no encounter; the script's 428 hatches it with the player confirming each message.
+void eggHatched(const rom::Image &image) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	sim::battle::Battler lead;
+	lead.species = 393;
+	lead.level = 6;
+	lead.hp = lead.maxHp = 23;
+	sim::battle::Battler egg;
+	egg.species = 387;
+	egg.level = sim::wild::kEggLevel;
+	egg.hp = egg.maxHp = 11;
+	egg.personality = 0xE66;
+	egg.egg = true;
+	options.party = {lead, egg};
+	options.eggSteps = sim::eggs::kCycleSteps - 1;
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made)
+		return;
+	apps::Game &g = **made;
+	for (int frames = 0; frames < 60 && g.scripts().number != sim::eggs::kHatchScript; ++frames)
+		PT_CHECK(g.step({.dx = 1}));
+	PT_CHECK(g.scripts().number == sim::eggs::kHatchScript && !g.battle());
+	PT_CHECK(g.scripts().records[sim::eggs::kHatchRecord] == 1);
+	for (int frames = 0; frames < 3000 && !g.scripts().contexts.empty(); ++frames)
+		PT_CHECK(g.step({}, frames % 8 == 0, false));
+	PT_CHECK(g.scripts().contexts.empty() && g.scriptError().empty());
+	const sim::battle::Battler &hatched = g.wild().party[1];
+	PT_CHECK(!hatched.egg && hatched.friendship == sim::eggs::kHatchedFriendship);
+	constexpr std::size_t kTurtwigByte = (387 - 1) / 8, kTurtwigBit = (387 - 1) % 8;
+	PT_CHECK(g.wild().dexCaught[kTurtwigByte] >> kTurtwigBit & 1);
+	const auto k = std::ranges::find(g.wild().caught, egg.personality, &sim::wild::Catch::personality);
+	PT_CHECK(k != g.wild().caught.end() && k->place != 0 && k->level == 0);
 }
 
 void grassToBattle(const rom::Image &image) {
@@ -3270,6 +3311,7 @@ void playersRom() {
 	namesMember(*image, options);
 	phraseServed(*image, options);
 	autographServed(*image, options);
+	eggHatched(*image);
 	windworksDrifloon(*image, options);
 	levelScripts(*image, options);
 	giratinaFormed(*image, options);

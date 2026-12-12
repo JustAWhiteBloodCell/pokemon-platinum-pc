@@ -6,7 +6,10 @@ left and right. The tile changes as a step begins, so the values read there are 
 Checked, each from a fresh load:
 - the counter 3: it is 2 after the fifth step (250 + 5 = 255), and the step count is then 0 and counts on;
 - the counter 0: the fifth step starts common script 2031 (0x0203E880 with r1 2031), and the counter stays 0;
-- the counter 3 and the step count left as the state has it: no change in 4 steps (the count is not at 251 or more).
+- the counter 3 and the step count left as the state has it: no change in 4 steps (the count is not at 251 or more);
+- the counter 0, then 2031 run with B every 30 frames (no nickname): the member's decrypted sections change only in
+  the friendship (120), the IV word's egg bit, the name, the met place (B + 0x1E and D + 0x18, the zone's place) and
+  the met date (D + 0x13-0x15); the Pokédex's caught and seen bits for the species are set.
 The explainer named the routines. About 2 min. usage: run.sh field_eggs.py ROM
 """
 import struct
@@ -24,6 +27,9 @@ CYCLE_STEPS_AT = BLOCK0 + 0x1830
 START_SCRIPT, HATCH_SCRIPT = 0x0203E880, 2031
 STEPS_BEFORE, CYCLE = 250, 255
 GIVE_FRAMES, KEY_EVERY, WALK_FRAMES, TURN_FRAMES = 400, 20, 900, 48
+HATCH_FRAMES, B_EVERY = 1800, 30
+DEX, CAUGHT_AT, SEEN_AT = 0x0227F4D8, 0x04, 0x44  # the Pokédex's section, its caught and seen bits
+NAME = range(0x00, 0x16)  # section C's name
 
 
 def given(nds: Nds) -> None:
@@ -64,6 +70,11 @@ def walked(nds: Nds, counter: int, steps_before, steps: int) -> dict:
     set_counter(nds, counter)
     if steps_before is not None:
         nds.write(CYCLE_STEPS_AT, bytes([steps_before]))
+    return walked_on(nds, steps)
+
+
+def walked_on(nds: Nds, steps: int = CYCLE) -> dict:
+    """Steps left and right until `steps` are taken or 2031 starts."""
     tile = lambda: struct.unpack("<ii", nds.read(sc.PLAYER_RECORD + 0x58, 4) + nds.read(sc.PLAYER_RECORD + 0x60, 4))
     got = {"counters": [], "counts": [], "started": None}
     taken = [0]
@@ -89,6 +100,38 @@ def walked(nds: Nds, counter: int, steps_before, steps: int) -> dict:
     return got
 
 
+def member(nds: Nds) -> dict:
+    """Slot 0's four sections, decrypted, by name."""
+    e = nds.read(sh.bt.PARTY, sh.bt.ENTRY)
+    pid, _, check = struct.unpack_from("<IHH", e)
+    raw = struct.pack("<64H", *sh.bt.crypt(list(struct.unpack_from("<64H", e, 8)), check))
+    order = sh.bt.ORDERS[(pid >> 13 & 31) % 24]
+    return {n: raw[32 * order.index(n):32 * order.index(n) + 32] for n in "ABCD"}
+
+
+def hatched(nds: Nds) -> dict:
+    """The counter 0 and the count 250: the walk until 2031 starts, then B every B_EVERY frames."""
+    given(nds)
+    set_counter(nds, 0)
+    nds.write(CYCLE_STEPS_AT, bytes([STEPS_BEFORE]))
+    before, dex = member(nds), nds.read(DEX, 0x80)
+    got = walked_on(nds)
+    for f in range(HATCH_FRAMES):
+        if f % B_EVERY == 0:
+            nds.hold("b")
+        else:
+            nds.hold()
+        nds.run(1)
+    after, dex_after = member(nds), nds.read(DEX, 0x80)
+    got["changed"] = sorted((n, i) for n in "ABCD" for i in range(32) if before[n][i] != after[n][i]
+                            and not (n == "C" and i in NAME))
+    got["after"] = after
+    bit = sh.SPECIES - 1
+    got["dex"] = [dex_after[at + bit // 8] >> bit % 8 & 1 for at in (CAUGHT_AT, SEEN_AT)]
+    got["dex before"] = [dex[at + bit // 8] >> bit % 8 & 1 for at in (CAUGHT_AT, SEEN_AT)]
+    return got
+
+
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
     failed = 0
@@ -107,6 +150,13 @@ def main() -> int:
     got = walked(nds, 3, None, 4)
     check("counter 3, the state's count: no change in 4 steps", got["counters"] == [3] * 4
           and got["counts"][0] + 3 == got["counts"][-1] and got["started"] is None, got)
+    got = hatched(nds)
+    a, b, d = got["after"]["A"], got["after"]["B"], got["after"]["D"]
+    expected = [("A", sh.FRIENDSHIP), ("B", 0x13), ("B", 0x1E), ("D", 0x13), ("D", 0x14), ("D", 0x15), ("D", 0x18)]
+    check("counter 0, hatched through 2031: friendship, egg bit, name, met place and date; the Pokédex marked",
+          got["started"] is not None and got["changed"] == expected and a[sh.FRIENDSHIP] == sh.HATCHED_FRIENDSHIP
+          and b[0x13] & 0x40 == 0 and b[0x1E] == d[0x18] != 0 and got["dex before"] == [0, 0] and got["dex"] == [1, 1],
+          {k: v for k, v in got.items() if k != "after"})
     return 1 if failed else 0
 
 

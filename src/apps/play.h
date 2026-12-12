@@ -68,6 +68,7 @@ struct PlayOptions {
 	bool infected = false;
 	std::uint16_t respawn = sim::wild::homeRespawn;         // where a lost battle wakes the player
 	std::uint8_t repel = 0;                                 // a repel's steps left
+	std::uint8_t eggSteps = 0;                              // the egg cycle's steps (sim::eggs::step)
 	std::array<std::vector<formats::ItemSlot>, formats::pocketCount> bag{};
 	std::uint8_t currentBox = 0;                            // the PC's, from the save
 	std::array<bool, sim::wild::boxSlotCount> boxFilled{};  // the PC's slots that hold a Pokémon, from the save
@@ -531,12 +532,24 @@ public:
 	[[nodiscard]] formats::Save liveSave() const;
 
 private:
+	// Game record `record` counts one more, up to its cap. Refused without the caps.
+	[[nodiscard]] rom::Result<void> countRecord(script::ScriptState &scripts, std::size_t record) const;
+	// Score event `event`'s points go to the trainer score, capped. Refused without the points.
+	[[nodiscard]] rom::Result<void> addScore(script::ScriptState &scripts, std::size_t event) const;
+	// 428's hatch (field-movement.md, Egg cycles): the party's first egg whose counter is 0 hatches in `zone`, and
+	// the player gives no nickname. Its catch record gets the zone's place, a Poké Ball and level 0; an egg from
+	// the save gets a record for that place. Score event 0x16 if the species was not caught. Refused with no egg.
+	[[nodiscard]] rom::Result<void> hatch(sim::wild::State &wild, script::ScriptState &scripts, std::uint16_t zone) const;
 	// The entry the game builds for `b`, caught as `k` (saves.md, A caught Pokémon's entry).
 	// The name a new entry gets: its species' name, with an egg's written over it (saves.md, An egg's entry).
 	[[nodiscard]] rom::Result<std::array<std::uint16_t, 11>> speciesName(const sim::battle::Battler &b) const;
 	// Party slot `slot` as 696 records it; none past the party.
 	[[nodiscard]] std::optional<script::MemberNote> memberNote(std::uint16_t slot) const;
 	[[nodiscard]] rom::Result<formats::PartyMember> caughtEntry(const sim::battle::Battler &b, const sim::wild::Catch &k) const;
+	// The save's egg `m`, hatched in play as `b` (tools/harness/field_eggs.py): no egg bit or nickname bit, the species'
+	// name, and `k`'s place, ball and level as met today; the egg's own place and date stay.
+	[[nodiscard]] rom::Result<void> hatchedEntry(formats::PartyMember &m, const sim::battle::Battler &b,
+												 const sim::wild::Catch &k) const;
 	// A traded Pokémon's saved entry (trade.md, The swap): met in place 2001, the trade's trainer, language and contest
 	// values, its held item and nickname.
 	[[nodiscard]] rom::Result<formats::PartyMember> tradedEntry(const sim::battle::Battler &b,
@@ -601,6 +614,7 @@ private:
 	sim::mart::Holdings goodsHeld_;
 	SavedPhrase phrase_;
 	std::optional<Signature> signature_;  // 299's, over the save's
+	std::uint8_t eggSteps_ = 0;  // the egg cycle's steps (sim::eggs::step), the save's section 8 + 0x1DC
 	// The marts' lists from the ARM9 code: 328's by list, 327's by the badge count, each as script::shopItems gave it.
 	std::vector<script::Result<std::vector<std::uint16_t>>> martLists_, badgeMarts_;
 	std::uint8_t hour_ = 12;

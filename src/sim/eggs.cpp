@@ -30,7 +30,13 @@ std::optional<std::size_t> ready(std::span<const battle::Battler> party) {
 	return found == party.end() ? std::nullopt : std::optional{static_cast<std::size_t>(found - party.begin())};
 }
 
-void hatch(battle::Battler &egg) {
+void hatch(battle::Battler &egg, wild::DexBits &caught, wild::DexBits &seen) {
+	if (egg.species != 0 && egg.species <= wild::DexBits{}.size() * 8) {
+		const std::size_t bit = egg.species - 1u;
+		for (wild::DexBits *bits : {&caught, &seen}) {
+			(*bits)[bit / 8] = static_cast<std::uint8_t>((*bits)[bit / 8] | 1u << bit % 8);
+		}
+	}
 	egg.egg = false;
 	egg.friendship = kHatchedFriendship;
 	egg.nickname = {};

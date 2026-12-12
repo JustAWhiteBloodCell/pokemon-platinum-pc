@@ -20,6 +20,7 @@
 #include "script/looks.h"
 #include "script/score.h"
 #include "script/shop.h"
+#include "sim/eggs.h"
 #include "sim/mart.h"
 #include "sim/medicine.h"
 #include "sim/new_game.h"
@@ -239,6 +240,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->wild_.badges = options.badges;
 	game->wild_.respawn = options.respawn;
 	game->wild_.repel = options.repel;
+	game->eggSteps_ = options.eggSteps;
 	game->wild_.bag = options.bag;
 	game->wild_.currentBox = options.currentBox;
 	game->wild_.boxFilled = options.boxFilled;
@@ -912,6 +914,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.waterSwitch = waterSwitch && *waterSwitch ? **waterSwitch : std::uint16_t{0};
 	told.cryOf = cryOf_;
 	told.scorePoints = scorePoints_;
+	told.eggReady = sim::eggs::ready(wild_.party).has_value();
 	told.recordCaps = recordCaps_;
 	told.memberNote = [this](std::uint16_t slot) { return memberNote(slot); };
 	told.tradeWanted = tradeWanted_;
@@ -1125,6 +1128,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		scripts.turnToPlayer = false;
 		scripts.message.reset();
 	}
+	// 428's hatch is played at once until its scene is a screen (O108).
+	const bool hatching = scripts.screen == script::Screen::Hatch;
 	if (serveAtOnce(scripts) && startSave_) {
 		startSave_->extraSaveMade = true;
 	}
@@ -1145,6 +1150,11 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	// Command 334's heal (game-scripts.md): every member, fainted ones too, status cleared.
 	sim::wild::State wild = wild_;
+	if (hatching) {
+		if (auto hatched = hatch(wild, scripts, state.zone); !hatched) {
+			return hatched;
+		}
+	}
 	if (scripts.fieldSeed) {
 		wild.field.state = *std::exchange(scripts.fieldSeed, std::nullopt);
 	}
@@ -1338,6 +1348,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		triggered = *number;
 	}
 	std::optional<std::uint16_t> marshEnd;
+	std::uint8_t eggSteps = eggSteps_;
 	if (stepped && !triggered) {
 		auto ended = marshStep(scripts);
 		if (!ended) {
@@ -1356,6 +1367,19 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 			return std::unexpected(Error{"the Great Marsh's end: " + started.error().message});
 		}
 		scripts.number = *marshEnd;
+	} else if (stepped && sim::eggs::step(wild.party, eggSteps)) {
+		// An egg at 0 on the cycle (field-movement.md, Egg cycles): record 0xB, score event 0xF, then its script.
+		if (auto counted = countRecord(scripts, sim::eggs::kHatchRecord); !counted) {
+			return std::unexpected(counted.error());
+		}
+		if (auto added = addScore(scripts, sim::eggs::kHatchScore); !added) {
+			return std::unexpected(added.error());
+		}
+		if (auto started = script::start(scripts, files_, formats::resolveScript(sim::eggs::kHatchScript, 0, 0));
+			!started) {
+			return std::unexpected(Error{"the egg's hatch: " + started.error().message});
+		}
+		scripts.number = sim::eggs::kHatchScript;
 	} else if (stepped && sim::wild::repelStep(wild)) {
 		if (auto started = script::start(scripts, files_, formats::resolveScript(sim::wild::repelEndScript, 0, 0));
 			!started) {
@@ -1383,6 +1407,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	state_ = std::move(*next);
 	wild_ = std::move(wild);
+	eggSteps_ = eggSteps;
 	scripts_ = std::move(scripts);
 	box_ = *shown;
 	box_.frame = frameOf(scripts_.options);
@@ -1452,18 +1477,67 @@ rom::Result<void> Game::closePhrase(std::optional<std::array<std::uint16_t, 2>> 
 	return {};
 }
 
+rom::Result<void> Game::countRecord(script::ScriptState &scripts, std::size_t record) const {
+	if (recordCaps_.size() != formats::recordCount || record >= recordCaps_.size()) {
+		return std::unexpected(Error{std::format("game record {} needs the records' caps from the ARM9 code", record)});
+	}
+	std::uint32_t &value = scripts.records[record];
+	value = std::uint64_t{value} + 1 < recordCaps_[record] ? value + 1 : recordCaps_[record];
+	return {};
+}
+
+rom::Result<void> Game::addScore(script::ScriptState &scripts, std::size_t event) const {
+	if (event >= scorePoints_.size()) {
+		return std::unexpected(Error{std::format("score event {} needs the score's points from the ARM9 code", event)});
+	}
+	scripts.score = std::min(scripts.score + std::uint32_t{scorePoints_[event]}, script::kScoreMax);
+	return {};
+}
+
+rom::Result<void> Game::hatch(sim::wild::State &wild, script::ScriptState &scripts, std::uint16_t zone) const {
+	// The score event for a species not caught before (the explainer's reading, `likely`).
+	constexpr std::size_t kNewSpeciesScore = 0x16;
+	const auto slot = sim::eggs::ready(wild.party);
+	if (!slot) {
+		return std::unexpected(Error{"428's hatch: no egg in the party is ready"});
+	}
+	if (zone >= wildWorld_->zonePlaces.size()) {
+		return std::unexpected(Error{std::format("428's hatch: zone {} has no place", zone)});
+	}
+	sim::battle::Battler &b = wild.party[*slot];
+	const std::size_t bit = b.species - 1u;
+	if (b.species == 0 || bit / 8 >= wild.dexCaught.size()) {
+		return std::unexpected(Error{std::format("428's hatch: species {} is outside the Pokédex", b.species)});
+	}
+	if ((wild.dexCaught[bit / 8] >> bit % 8 & 1) == 0) {
+		if (auto added = addScore(scripts, kNewSpeciesScore); !added) {
+			return added;
+		}
+	}
+	sim::eggs::hatch(b, wild.dexCaught, wild.dexSeen);
+	const std::uint8_t place = wildWorld_->zonePlaces[zone];
+	auto k = std::ranges::find(wild.caught, b.personality, &sim::wild::Catch::personality);
+	if (k == wild.caught.end()) {
+		constexpr std::uint8_t kEggTerrain = 0;
+		wild.caught.push_back({b.personality, sim::battle::kPokeBall, place, kEggTerrain, 0});
+	} else {
+		k->place = place;
+		k->ball = sim::battle::kPokeBall;
+		k->level = 0;
+	}
+	return {};
+}
+
 rom::Result<void> Game::closeAutograph(const Signature &canvas) {
 	// The game record YES counts (script-commands/200-299.md, Command 299; `likely` by the explainer's reading).
 	constexpr std::size_t kAutographRecord = 0x72;
 	if (scripts_.screen != script::Screen::Autograph) {
 		return std::unexpected(Error{"no autograph screen is open"});
 	}
-	if (recordCaps_.size() != formats::recordCount) {
-		return std::unexpected(Error{"the autograph's record needs the records' caps from the ARM9 code"});
+	if (auto counted = countRecord(scripts_, kAutographRecord); !counted) {
+		return counted;
 	}
 	signature_ = canvas;
-	std::uint32_t &record = scripts_.records[kAutographRecord];
-	record = std::uint64_t{record} + 1 < recordCaps_[kAutographRecord] ? record + 1 : recordCaps_[kAutographRecord];
 	scripts_.screen.reset();
 	return {};
 }
@@ -1932,8 +2006,8 @@ std::uint32_t get32(std::span<const std::uint8_t> b, std::size_t at) {
 // shown, bank, index, page, pages, letters, wait, first, sped (0xFF none), held; then the wild state's length and bytes
 constexpr std::size_t kBoxBytes = 15;
 // SavedPhrase at the state's end: four u16s, then two u32s; then 299's signature's mark (0 for none) and its bytes,
-// zeros for none.
-constexpr std::size_t kPhraseOnlyBytes = 16, kPhraseBytes = kPhraseOnlyBytes + 1 + formats::signatureBytes;
+// zeros for none; then the egg cycle's steps.
+constexpr std::size_t kPhraseOnlyBytes = 16, kPhraseBytes = kPhraseOnlyBytes + 1 + formats::signatureBytes + 1;
 
 }  // namespace
 
@@ -1970,6 +2044,7 @@ std::vector<std::uint8_t> Game::save() const {
 	const Signature none{};
 	const Signature &signature = signature_ ? *signature_ : none;
 	out.insert(out.end(), signature.begin(), signature.end());
+	out.push_back(eggSteps_);
 	return out;
 }
 
@@ -2011,6 +2086,10 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	if (bytes[signatureAt] == 1) {
 		signature.emplace();
 		std::ranges::copy(bytes.subspan(signatureAt + 1, formats::signatureBytes), signature->begin());
+	}
+	const std::uint8_t eggSteps = bytes[signatureAt + 1 + formats::signatureBytes];
+	if (eggSteps >= sim::eggs::kCycleSteps) {
+		return fail("the egg cycle's steps are past its length");
 	}
 	auto wild = sim::wild::load(bytes.subspan(wildAt, wildLength));
 	if (!wild) {
@@ -2073,6 +2152,7 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	goodsHeld_ = std::move(*held);
 	phrase_ = phrase;
 	signature_ = signature;
+	eggSteps_ = eggSteps;
 	state_ = std::move(*field);
 	scripts_ = std::move(*scripts);
 	box_ = box;
@@ -2397,6 +2477,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.infected = std::ranges::any_of(save.party, [](const formats::PartyMember &m) { return m.section(3)[0x1A] != 0; });
 	options.respawn = save.respawn;
 	options.repel = save.repel;
+	options.eggSteps = save.eggSteps;
 	options.bag = save.pockets;
 	options.startSave = save;
 	options.dexCaught = save.dexCaught;

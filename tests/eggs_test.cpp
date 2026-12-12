@@ -71,8 +71,11 @@ void hastens() {
 void hatches() {
 	Battler b = egg(0);
 	b.nickname[0] = 1;
-	eggs::hatch(b);
+	sim::wild::DexBits caught{}, seen{};
+	eggs::hatch(b, caught, seen);
 	PT_CHECK(!b.egg && b.friendship == eggs::kHatchedFriendship && b.nickname == decltype(b.nickname){});
+	// Species 387: bit 2 of byte 48, as the game sets them.
+	PT_CHECK(caught[48] == 4 && seen[48] == 4);
 }
 
 }  // namespace

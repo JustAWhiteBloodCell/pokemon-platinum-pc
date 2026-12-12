@@ -182,6 +182,7 @@ struct Save {
 	std::uint8_t look = 0;  // the player's look (the profile's +0x1B; new-game.md)
 	std::uint16_t respawn = 0;  // where a lost battle wakes the player: 1-20 (docs/re/battle.md, Losing)
 	std::uint8_t repel = 0;     // a repel's steps left (field-menus.md, Repel)
+	std::uint8_t eggSteps = 0;  // the egg cycle's steps (field-movement.md, Egg cycles)
 	bool extraSaveMade = false;  // bit 0 of section 10's byte + 0x74D, which 727 reads (read only)
 	std::uint16_t playHours = 0;  // the play time (saves.md)
 	std::uint8_t playMinutes = 0, playSeconds = 0;

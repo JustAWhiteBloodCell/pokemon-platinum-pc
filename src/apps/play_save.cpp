@@ -144,8 +144,8 @@ rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &
 	if (b.species == 0 || b.species >= species.size()) {
 		return refuse("no species record");
 	}
-	if (b.egg != k.eggPlace.has_value()) {
-		return refuse("an egg without its place, or a place without an egg");
+	if (b.egg && !k.eggPlace) {
+		return refuse("an egg without its place");
 	}
 	const formats::SpeciesRecord &record = species[b.species];
 	auto shown = speciesName(b);
@@ -172,7 +172,7 @@ rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &
 	moves[0x18] = gender == kFemale ? kFemaleBit : gender == kGenderless ? kGenderlessBit : 0;
 	put16(&moves[0x1E], k.place);
 	if (k.eggPlace) {
-		moves[0x13] = static_cast<std::uint8_t>(moves[0x13] | kEggBit);
+		moves[0x13] = static_cast<std::uint8_t>(moves[0x13] | (b.egg ? kEggBit : 0));
 		put16(&moves[0x1C], *k.eggPlace);
 	}
 	auto &c = m.section(2);
@@ -184,11 +184,14 @@ rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &
 	for (std::size_t i = 0; i < startSave_->name.size(); ++i) {
 		put16(&d[2 * i], startSave_->name[i]);
 	}
-	// An egg's date is when it came (D +0x10); a Pokémon's when it was met (D +0x13).
-	const std::size_t dated = k.eggPlace ? 0x10 : 0x13;
-	d[dated] = date_[0];
-	d[dated + 1] = date_[1];
-	d[dated + 2] = date_[2];
+	// An egg's date is when it came (D +0x10); a Pokémon's when it was met (D +0x13), a hatched one's both.
+	constexpr std::size_t kEggDateAt = 0x10, kMetDateAt = 0x13;
+	for (const std::size_t dated : {kEggDateAt, kMetDateAt}) {
+		const bool given = dated == kEggDateAt ? k.eggPlace.has_value() : !b.egg;
+		if (given) {
+			std::ranges::copy(date_, d.begin() + dated);
+		}
+	}
 	if (k.eggPlace) {
 		put16(&d[0x16], *k.eggPlace <= kLastSharedPlace ? *k.eggPlace : kFarAwayPlace);
 	}
@@ -199,6 +202,30 @@ rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &
 	std::ranges::copy(caughtTail, m.battle.begin() + 0x14);
 	update(m, b);
 	return m;
+}
+
+rom::Result<void> Game::hatchedEntry(formats::PartyMember &m, const sim::battle::Battler &b,
+									const sim::wild::Catch &k) const {
+	constexpr std::size_t kIvTopAt = 0x13, kMetPlaceAt = 0x1E;
+	constexpr std::size_t kMetDateAt = 0x13, kMetPlaceDpAt = 0x18, kBallAt = 0x1B, kLevelAt = 0x1C;
+	constexpr std::uint8_t kOtFemale = 0x80;
+	auto shown = speciesName(b);
+	if (!shown) {
+		return std::unexpected(shown.error());
+	}
+	auto &moves = m.section(1);
+	moves[kIvTopAt] = static_cast<std::uint8_t>(moves[kIvTopAt] & ~(kEggBit | kNicknamed));
+	put16(&moves[kMetPlaceAt], k.place);
+	auto &c = m.section(2);
+	for (std::size_t i = 0; i < shown->size(); ++i) {
+		put16(&c[2 * i], (*shown)[i]);
+	}
+	auto &d = m.section(3);
+	std::ranges::copy(date_, d.begin() + kMetDateAt);
+	put16(&d[kMetPlaceDpAt], k.place);
+	d[kBallAt] = static_cast<std::uint8_t>(k.ball);
+	d[kLevelAt] = static_cast<std::uint8_t>((d[kLevelAt] & kOtFemale) | (k.level & ~kOtFemale));
+	return {};
 }
 
 rom::Result<formats::PartyMember> Game::tradedEntry(const sim::battle::Battler &b, const sim::trade::Traded &t) const {
@@ -326,6 +353,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	clearFrontier(s, scripts_.frontierClears);
 	s.respawn = wild_.respawn;
 	s.repel = wild_.repel;
+	s.eggSteps = eggSteps_;
 	s.pockets = wild_.bag;
 	s.currentBox = wild_.currentBox;
 	s.dexCaught = wild_.dexCaught;
@@ -383,6 +411,11 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 				}
 				auto &ivs = m.section(1)[0x13];
 				ivs = static_cast<std::uint8_t>(b.nickname == *shown ? ivs & ~kNicknamed : ivs | kNicknamed);
+			}
+			if (const sim::wild::Catch *k = caughtOf(b.personality); k && !b.egg && (m.section(1)[0x13] & kEggBit) != 0) {
+				if (auto hatched = hatchedEntry(m, b, *k); !hatched) {
+					return std::unexpected(hatched.error());
+				}
 			}
 			s.party.push_back(m);
 			continue;
