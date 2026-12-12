@@ -188,6 +188,8 @@ public:
 	// 677's screen closed since the last call: the member picked, or none for CANCEL or B. The caller answers the
 	// script (Game::choosePartyMember).
 	[[nodiscard]] std::optional<std::optional<std::uint8_t>> takePartyPick() { return std::exchange(partyPick_, std::nullopt); }
+	// Whether that pick was SUMMARY on 404's menu (field-menus.md, The contest's pick); false after the call.
+	[[nodiscard]] bool takePartySummary() { return std::exchange(partySummary_, false); }
 	// The member menu while it is open over the party screen.
 	[[nodiscard]] const std::optional<MemberMenu> &memberMenu() const { return memberMenu_; }
 	// 404's menu for a member while it is open over its party screen (field-menus.md, The contest's pick).
@@ -355,6 +357,7 @@ private:
 	std::optional<std::uint8_t> partyCursor_;
 	bool picking_ = false;                                    // the party screen is 677's
 	std::optional<std::optional<std::uint8_t>> partyPick_;  // 677's answer, until stepMenusInPlay takes it
+	bool partySummary_ = false;                             // with partyPick_: 404's SUMMARY
 	std::optional<MemberMenu> memberMenu_, memberDrawn_;
 	std::optional<ContestArt> contestArt_;  // read as 404's screen is first drawn
 	std::optional<ContestMenu> contestMenu_;

@@ -58,46 +58,50 @@ void partyPickInPlay(const rom::Image &image) {
 
 // 404's party screen in play (field-menus.md, The contest's pick): A on a member opens its menu, ENTER, SUMMARY and
 // CANCEL for one that may enter, SUMMARY and CANCEL for one that may not; CANCEL or B goes back to the members, the
-// cursor kept; ENTER answers the script with the member.
+// cursor kept; ENTER answers the script with the member, and SUMMARY with the member and that it was SUMMARY.
 void contestPickInPlay(const rom::Image &image) {
 	const fs::Tree tree(image);
-	apps::PlayOptions options;
-	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
-	options.zone = 342;
-	options.at = std::array<std::int32_t, 2>{115, 854};
-	constexpr std::uint16_t kTackle = 33, kGrowl = 45, kScratch = 10;
-	options.party = {sim::battle::Battler{.species = 387, .level = 5, .hp = 20, .maxHp = 20, .moves = {kTackle, kGrowl}},
-					 sim::battle::Battler{.species = 390, .level = 5, .hp = 19, .maxHp = 19, .moves = {kScratch}}};
-	options.scripts.partyScreen = true;
-	options.scripts.contestPick = script::ContestPick{};
-	auto game = apps::Game::create(image, options);
-	auto menus = apps::FieldMenus::create(tree);
-	PT_CHECK(game && menus);
-	if (!game || !menus) {
-		return;
-	}
-	std::vector<std::string> errors;
-	const auto press = [&](std::optional<input::Action> a) {
-		input::Actions pressed;
-		if (a) {
-			pressed.set(static_cast<std::size_t>(*a));
+	for (const bool summary : {false, true}) {
+		apps::PlayOptions options;
+		options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+		options.zone = 342;
+		options.at = std::array<std::int32_t, 2>{115, 854};
+		constexpr std::uint16_t kTackle = 33, kGrowl = 45, kScratch = 10;
+		const sim::battle::Battler turtwig{.species = 387, .level = 5, .hp = 20, .maxHp = 20, .moves = {kTackle, kGrowl}};
+		options.party = {turtwig, sim::battle::Battler{.species = 390, .level = 5, .hp = 19, .maxHp = 19, .moves = {kScratch}}};
+		options.scripts.partyScreen = true;
+		options.scripts.contestPick = script::ContestPick{};
+		auto game = apps::Game::create(image, options);
+		auto menus = apps::FieldMenus::create(tree);
+		PT_CHECK(game && menus);
+		if (!game || !menus) {
+			return;
 		}
-		return apps::stepMenusInPlay(*menus, **game, pressed, {}, errors);
-	};
-	using input::Action;
-	const auto menuIs = [&](std::uint8_t member, bool able, std::uint8_t cursor) {
-		return menus->contestMenu() == apps::ContestMenu{member, able, cursor};
-	};
-	PT_CHECK(press(std::nullopt) && menus->picking() && menus->party() == 0u && !menus->contestMenu());
-	PT_CHECK(press(Action::Down) && press(Action::Confirm) && menuIs(1, false, 0));
-	PT_CHECK(press(Action::Down) && menuIs(1, false, 1) && press(Action::Confirm) && !menus->contestMenu());
-	PT_CHECK(menus->picking() && menus->party() == 1u && (*game)->scripts().partyScreen);
-	PT_CHECK(press(Action::Up) && press(Action::Confirm) && menuIs(0, true, 0));
-	PT_CHECK(press(Action::Cancel) && !menus->contestMenu() && menus->party() == 0u);
-	PT_CHECK(press(Action::Confirm) && menuIs(0, true, 0) && press(Action::Confirm));
-	PT_CHECK(!menus->party() && !menus->picking() && !menus->contestMenu() && errors.empty());
-	PT_CHECK(!(*game)->scripts().partyScreen && (*game)->scripts().partyPick == 0);
-	std::printf("field_menu_test: 404's party screen opens a member's menu and enters it\n");
+		std::vector<std::string> errors;
+		const auto press = [&](std::optional<input::Action> a) {
+			input::Actions pressed;
+			if (a) {
+				pressed.set(static_cast<std::size_t>(*a));
+			}
+			return apps::stepMenusInPlay(*menus, **game, pressed, {}, errors);
+		};
+		using input::Action;
+		const auto menuIs = [&](std::uint8_t member, bool able, std::uint8_t cursor) {
+			return menus->contestMenu() == apps::ContestMenu{member, able, cursor};
+		};
+		PT_CHECK(press(std::nullopt) && menus->picking() && menus->party() == 0u && !menus->contestMenu());
+		PT_CHECK(press(Action::Down) && press(Action::Confirm) && menuIs(1, false, 0));
+		PT_CHECK(press(Action::Down) && menuIs(1, false, 1) && press(Action::Confirm) && !menus->contestMenu());
+		PT_CHECK(menus->picking() && menus->party() == 1u && (*game)->scripts().partyScreen);
+		PT_CHECK(press(Action::Up) && press(Action::Confirm) && menuIs(0, true, 0));
+		PT_CHECK(press(Action::Cancel) && !menus->contestMenu() && menus->party() == 0u);
+		PT_CHECK(press(Action::Confirm) && menuIs(0, true, 0));
+		PT_CHECK((!summary || press(Action::Down)) && press(Action::Confirm));
+		PT_CHECK(!menus->party() && !menus->picking() && !menus->contestMenu() && errors.empty());
+		const auto &s = (*game)->scripts();
+		PT_CHECK(!s.partyScreen && s.partyPick == 0 && s.contestPick && s.contestPick->summary == summary);
+	}
+	std::printf("field_menu_test: 404's party screen opens a member's menu, enters it and picks SUMMARY\n");
 }
 
 // 187's screen in play (field-menus.md, Naming a member): keys only from kNamingKeysFrom frames after it opens; after

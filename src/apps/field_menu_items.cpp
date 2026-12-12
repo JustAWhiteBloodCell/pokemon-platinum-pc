@@ -389,8 +389,9 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 		if (item == ContestItem::Cancel) {
 			contestMenu_.reset();  // back to the members, the cursor kept
 		} else if (item) {
-			// ENTER and SUMMARY both close the screen with the member; 405 tells them apart (not yet: O190).
+			// ENTER and SUMMARY both close the screen with the member; 405 tells them apart.
 			partyPick_ = contestMenu_->member;
+			partySummary_ = item == ContestItem::Summary;
 			contestMenu_.reset();
 			partyCursor_.reset();
 			picking_ = false;

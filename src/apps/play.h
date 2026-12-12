@@ -101,8 +101,9 @@ public:
 	// goes on at the next step. Refused with no screen open or a cursor past 2.
 	[[nodiscard]] rom::Result<void> chooseStarter(std::uint8_t cursor);
 	// The party screen 677 opened closes with member `slot` picked, or none (script::choosePartyMember); its script
-	// goes on at the next step. Refused with no screen open or a slot past the party.
-	[[nodiscard]] rom::Result<void> choosePartyMember(std::optional<std::uint8_t> slot);
+	// goes on at the next step. Refused with no screen open or a slot past the party. `summary`: 404's SUMMARY was
+	// chosen, which 405 gives; refused without a slot or outside 404's screen.
+	[[nodiscard]] rom::Result<void> choosePartyMember(std::optional<std::uint8_t> slot, bool summary = false);
 	// 187's naming screen closes with `name` (character codes): none, or only spaces, keeps the member's nickname;
 	// another becomes it (script::nameChosen; script-commands/100-199.md, Command 187).
 	[[nodiscard]] rom::Result<void> nameMember(std::vector<std::uint16_t> name);

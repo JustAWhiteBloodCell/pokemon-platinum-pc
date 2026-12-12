@@ -357,7 +357,7 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 		}
 	}
 	if (const auto pick = menus.takePartyPick()) {
-		failed(game.choosePartyMember(*pick));
+		failed(game.choosePartyMember(*pick, menus.takePartySummary()));
 	}
 	if (auto name = menus.takeName()) {
 		failed(game.nameMember(std::move(*name)));

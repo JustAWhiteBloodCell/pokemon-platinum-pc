@@ -87,11 +87,11 @@ rom::Result<void> Game::trade(sim::wild::State &wild, script::ScriptState &scrip
 	return {};
 }
 
-rom::Result<void> Game::choosePartyMember(std::optional<std::uint8_t> slot) {
+rom::Result<void> Game::choosePartyMember(std::optional<std::uint8_t> slot, bool summary) {
 	if (slot && *slot >= wild_.party.size()) {
 		return std::unexpected(Error{"the party pick: no member " + std::to_string(*slot)});
 	}
-	if (auto chosen = script::choosePartyMember(scripts_, slot); !chosen) {
+	if (auto chosen = script::choosePartyMember(scripts_, slot, summary); !chosen) {
 		return std::unexpected(Error{"the party pick: " + chosen.error().message});
 	}
 	return {};
