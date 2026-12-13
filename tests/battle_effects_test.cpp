@@ -511,6 +511,21 @@ void doubleHit() {
 	}
 }
 
+// Skill Link (battle.md, Abilities): a multi-hit move strikes five times with no count draw.
+void skillLink() {
+	Data d = data();
+	d.moves[119] = mv(Effect::MultiHit, 0, 15, 0, 100);
+	BattleState s = wild(5);
+	s.battlers[0].moves = {119, 0, 0, 0};
+	s.battlers[0].ability = raw(Ability::SkillLink);
+	s.battlers[1].hp = s.battlers[1].maxHp = 300;
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t.has_value());
+	for (const Action &a : t ? t->actions : std::vector<Action>{})
+		if (a.battler == 0)
+			PT_CHECK(a.hit && a.strikes == kSkillLinkStrikes);
+}
+
 // Foresight (battle-moves.md, Foresight): no draw; once identified, a Ghost type takes a Normal move whose
 // row follows the chart's mark.
 void foresight() {
@@ -648,6 +663,7 @@ int main() {
 	braveBird();
 	closeCombat();
 	doubleHit();
+	skillLink();
 	foresight();
 	meanLook();
 	futureSight();

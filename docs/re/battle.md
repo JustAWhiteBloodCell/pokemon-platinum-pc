@@ -594,7 +594,10 @@ player's Teleport in the trainer battle: 9 cases, 66 of 66 turns; and Ralts's Te
 
 **The count.** A move of effect 29 (Fury Attack, Double Slap, Pin Missile and others) first draws from 0x022422D9: mod
 4 below 2 gives that plus 2 strikes; otherwise a second draw from 0x022422EB gives mod 4 plus 2, so 2-5 in all, the
-first draw's 0 and 1 favouring 2 and 3. `confirmed`: every count in the probes and the cases below.
+first draw's 0 and 1 favouring 2 and 3. `confirmed`: every count in the probes and the cases below. A user with Skill
+Link (92) strikes five times with no count draw (the explainer reads the test at 0x022422B6). `confirmed`:
+`battle_turns.py`'s skilllink cases, the player's Fury Attack with Skill Link, 6 cases, 30 of 30 turns the same, five
+strikes at each of 27 hits; with the rule off, 0 of 6. Refused, as not measured: the trainer AI's estimate with it.
 
 **The strikes.** Each strike draws for a critical hit and the random factor, as plain damage (A move's draws); the
 first also draws for accuracy, and a miss there ends the move with the one pair of a miss. Each strike that leaves the
@@ -1464,13 +1467,13 @@ knowledge, a `guess` for each until a harness run plays it.
 
 Refused always: Speed Boost, Compound Eyes, Color Change, Rough Skin, Wonder Guard, Huge Power, Poison Point,
 Truant, Forecast, Marvel Scale, Tangled Feet, Anger Point, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability,
-Skill Link, Stall, Forewarn, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, and Bad Dreams. Refused only
-where they act: Lightning Rod, Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden
-with a held item; Shed Skin and Early Bird with a status; Aftermath as its battler faints; Shadow Tag, Arena Trap
-and Magnet Pull at a run or a switch. Played or refused where they act, by the code that reads them: the rest, among
-them the pinch abilities, Levitate, Synchronize and the weather abilities. Stench, Illuminate, Pickup, Honey Gather,
-Anticipation and Frisk do nothing the battle reads (`guess`); Sturdy acts only on the one-hit moves, which are
-refused.
+Stall, Forewarn, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, and Bad Dreams. Played in their own sections:
+Skill Link (Multi-hit moves). Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in a double
+battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status; Aftermath as
+its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused where they act,
+by the code that reads them: the rest, among them the pinch abilities, Levitate, Synchronize and the weather
+abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do nothing the battle reads (`guess`);
+Sturdy acts only on the one-hit moves, which are refused.
 
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
 Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634; with Rivalry, 662; with

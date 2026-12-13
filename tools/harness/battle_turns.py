@@ -792,6 +792,11 @@ CASES.update({
 	       ("mold", {(0, ABILITY): bytes([MOLD_BREAKER]), (1, ABILITY): bytes([NO_GUARD])}, 3)))
 	   for k in range(count)},
 })
+# Skill Link (92): the player holds it and uses Fury Attack (31, a multi-hit move) every turn.
+SKILL_LINK, FURY_ATTACK = 92, 31
+CASES.update({f"skilllink{k}": Case(WILD, (0x97000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
+                                    {**LONG, **player_move(FURY_ATTACK, 20), (0, ABILITY): bytes([SKILL_LINK])})
+              for k in range(6)})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

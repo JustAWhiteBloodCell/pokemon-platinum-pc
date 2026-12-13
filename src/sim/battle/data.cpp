@@ -92,7 +92,7 @@ constexpr std::array kUnplayedAbilities{
 	Ability::Forecast, Ability::MarvelScale,
 	Ability::TangledFeet, Ability::AngerPoint,
 	Ability::DrySkin, Ability::Download, Ability::IronFist, Ability::PoisonHeal, Ability::Adaptability,
-	Ability::SkillLink, Ability::Stall, Ability::Forewarn,
+	Ability::Stall, Ability::Forewarn,
 	Ability::TintedLens, Ability::Filter, Ability::SlowStart, Ability::Scrappy,
 	Ability::SolidRock, Ability::BadDreams};
 constexpr std::array kPartnerAbilities{Ability::LightningRod, Ability::Plus, Ability::Minus,

@@ -239,6 +239,9 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (e == Effect::SonicBoom && id != MoveId::SonicBoom) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 130 is not measured", id));
 	}
+	if (e == Effect::MultiHit && self.ability == Ability::SkillLink) {
+		return fail("battle: the trainer AI with Skill Link and a multi-hit move is not measured");
+	}
 	if (((e == Effect::MultiHit || e == Effect::DoubleHit) && untouched(m, target, data.types)) ||
 	    ((e == Effect::MultiHit || e == Effect::DoubleHit || fixedAmount(m)) &&
 	     target.ability == Ability::WonderGuard)) {

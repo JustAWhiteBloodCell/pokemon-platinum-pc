@@ -119,11 +119,14 @@ Result<void> playSelfdestruct(Context &c) {
 	return knockedOut(s, c.who, c.data, c.turn);
 }
 
-// The strikes of a multi-hit move: Double Hit's two with no draw, else 2-5 from one or two draws (battle.md,
-// Multi-hit moves; Double Hit).
+// The strikes of a multi-hit move: Double Hit's two with no draw, a Skill Link user's five with no draw, else 2-5
+// from one or two draws (battle.md, Multi-hit moves; Abilities; battle-moves.md, Double Hit).
 std::uint32_t strikes(Context &c) {
 	if (c.move.effect == Effect::DoubleHit) {
 		return kDoubleHitStrikes;
+	}
+	if (c.state.battlers[c.who].ability == raw(Ability::SkillLink)) {
+		return kSkillLinkStrikes;
 	}
 	const std::uint32_t first = c.state.rng.next() % kMultiHitSpan;
 	return first < kMultiHitFewest ? first + kMultiHitFewest : c.state.rng.next() % kMultiHitSpan + kMultiHitFewest;

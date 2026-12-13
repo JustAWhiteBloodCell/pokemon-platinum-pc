@@ -570,6 +570,7 @@ inline constexpr std::uint32_t kSleepShortest = 2, kConfusionShortest = 2, kHold
 inline constexpr std::uint32_t kMultiHitSpan = 4;       // 2-5 strikes (battle.md, Multi-hit moves)
 inline constexpr std::uint32_t kMultiHitFewest = 2;
 inline constexpr std::uint32_t kDoubleHitStrikes = 2;  // battle-moves.md, Double Hit
+inline constexpr std::uint32_t kSkillLinkStrikes = 5;  // battle.md, Abilities
 
 // The damage formula's steps (battle.md, Damage): the level's part, level × 2 / 5 + 2; the divisor and the 2 added;
 // a boost of half again (same type, a pinch ability); a burn's half; a spread move's 3/4; a critical hit's double;
