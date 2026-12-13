@@ -334,7 +334,7 @@ target_link_libraries(wild_test PRIVATE pt_wild)
 add_test(NAME wild COMMAND wild_test)
 # What play refuses, place by place in the story's order (docs/re/story-order.md).
 add_executable(pt_story src/apps/pt_story.cpp)
-target_link_libraries(pt_story PRIVATE pt_wild pt_events pt_script)
+target_link_libraries(pt_story PRIVATE pt_wild pt_events pt_script pt_sim)
 add_executable(bag_test tests/bag_test.cpp)
 target_link_libraries(bag_test PRIVATE pt_wild)
 add_test(NAME bag COMMAND bag_test)

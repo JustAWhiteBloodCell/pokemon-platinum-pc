@@ -35,6 +35,7 @@
 #include "sim/battle/data.h"
 #include "sim/battle/effects.h"
 #include "sim/battle/party.h"
+#include "sim/field.h"
 #include "sim/wild.h"
 
 using namespace pt;
@@ -180,10 +181,29 @@ struct ScriptBattles {
 	std::set<std::uint16_t> companions;  // the trainers 40 puts in the companion's variable, 0x403F
 };
 
+// Whether a person can stand beside the sign at (x, z) to read it: a tile next to it on the zone's grid, not blocked
+// (permission bit 15) and not barred (behaviour 0xFF), as the sight test reads them (trainer-sight.md, The sight test).
+// A sign no such tile touches is never read (events.md, Script numbers: zone 45's sign 45).
+constexpr std::int64_t kBlockedBit = 0x8000, kBehaviour = 0xFF, kNoEntry = 0xFF;
+rom::Result<bool> readable(sim::FieldWorld &field, std::uint16_t zone, std::int32_t x, std::int32_t z) {
+	constexpr std::array<std::pair<std::int32_t, std::int32_t>, 4> kBeside{{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}};
+	for (const auto &[dx, dz] : kBeside) {
+		auto p = field.permission(zone, x + dx, z + dz);
+		if (!p) {
+			return std::unexpected(p.error());
+		}
+		if (*p != sim::FieldWorld::none && (*p & kBlockedBit) == 0 && (*p & kBehaviour) != kNoEntry) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // The commands a zone's scripts reach that play's table has no meaning for (game-scripts.md, the command count):
 // every command walked from the zone file's entries, from the scripts its events and level scripts name, and from
 // each script another file holds that a reached 20 calls by a number below the variables, walked from its entry
-// alone. A file that does not walk refuses as command 0. The commands play's answers leave unreached are not counted.
+// alone. Each is named "script command N"; a script file that does not read, or an entry past its file's, is named as
+// such. The commands play's answers leave unreached are not counted.
 class ScriptScan {
 	// Reached only past a link, which play's answers to 242, 243, 569 and 675 never give (game-scripts.md, The link
 	// desks with no link): 515, the walk to the Colosseum, and 163, a Wi-Fi friend's.
@@ -193,16 +213,16 @@ public:
 	using Member = std::function<std::optional<std::vector<std::uint8_t>>(std::uint16_t file)>;
 	ScriptScan(const script::Commands &commands, Member member) : commands_(commands), member_(std::move(member)) {}
 
-	std::set<std::uint16_t> refusals(std::uint16_t zoneFile, std::uint16_t zoneMessages,
-	                                 const std::set<std::uint16_t> &numbers) {
-		std::set<std::uint16_t> out;
+	std::set<std::string> refusals(std::uint16_t zoneFile, std::uint16_t zoneMessages,
+	                               const std::set<std::uint16_t> &numbers) {
+		std::set<std::string> out;
 		std::vector<formats::ScriptRef> todo;
 		for (const std::uint16_t number : numbers) {
 			todo.push_back(formats::resolveScript(number, zoneFile, zoneMessages));
 		}
 		const Walked *zone = walked(zoneFile);
 		if (zone == nullptr) {
-			out.insert(0);
+			out.insert(std::format("script file {} that does not read", zoneFile));
 			return out;
 		}
 		for (std::uint16_t e = 0; e < zone->script.entries.size(); ++e) {
@@ -216,13 +236,17 @@ public:
 				continue;
 			}
 			const Walked *w = walked(ref.file);
-			if (w == nullptr || ref.entry >= w->script.entries.size()) {
-				out.insert(0);
+			if (w == nullptr) {
+				out.insert(std::format("script file {} that does not read", ref.file));
+				continue;
+			}
+			if (ref.entry >= w->script.entries.size()) {
+				out.insert(std::format("missing script: file {} has no entry {}", ref.file, ref.entry));
 				continue;
 			}
 			for (const formats::Command &c : reached(*w, w->script.entries[ref.entry])) {
 				if (commands_.find(c.id) == nullptr && !std::ranges::contains(kUnreached, c.id)) {
-					out.insert(c.id);
+					out.insert(std::format("script command {}", c.id));
 				}
 				if (c.id == std::to_underlying(script::Command::CallScript) && c.length >= 2) {
 					const std::uint16_t number = rom::le16(w->bytes, c.offset + 2);
@@ -421,6 +445,11 @@ int main(int argc, char **argv) {
 	if (!world) {
 		return fail(world.error().message);
 	}
+	auto fieldSource = sim::romFieldSource(*image);
+	if (!fieldSource) {
+		return fail(fieldSource.error().message);
+	}
+	sim::FieldWorld field(std::move(*fieldSource));
 	const fs::Tree tree(*image);
 	auto size = [&](const char *path) {
 		auto a = tree.archive(path);
@@ -493,7 +522,14 @@ int main(int argc, char **argv) {
 					numbers.insert(p.script);
 				}
 				for (const auto &sign : events->signs) {
-					numbers.insert(sign.script);
+					auto read = readable(field, static_cast<std::uint16_t>(z), static_cast<std::int32_t>(sign.x),
+					                     static_cast<std::int32_t>(sign.z));
+					if (!read) {
+						return fail(read.error().message);
+					}
+					if (*read) {
+						numbers.insert(sign.script);
+					}
 				}
 				for (const auto &t : events->triggers) {
 					numbers.insert(t.script);
@@ -515,8 +551,7 @@ int main(int argc, char **argv) {
 			numbers.erase(0);
 			numbers.erase(formats::Person::noScript);
 			if (auto file = tree.member("fielddata/script/scr_seq.narc", (*zones)[z].script)) {
-				for (const std::uint16_t id : scan.refusals((*zones)[z].script, (*zones)[z].messages, numbers)) {
-					const std::string k = std::format("script command {}", id);
+				for (const std::string &k : scan.refusals((*zones)[z].script, (*zones)[z].messages, numbers)) {
 					found[k].insert(std::format("zone {}", z));
 					early.insert(k);
 				}
