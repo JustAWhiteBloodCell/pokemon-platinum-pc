@@ -768,6 +768,7 @@ Commands Commands::engine() {
 	addMapCommands(c);
 	addTvCommands(c);
 	addGroupCommands(c);
+	addLinkCommands(c);
 	addDexCommands(c);
 	addPartyCommands(c);
 	addRibbonCommands(c);

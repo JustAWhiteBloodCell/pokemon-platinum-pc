@@ -48,6 +48,20 @@ inline constexpr std::uint8_t kTutorGroups = 3;
 // The rows, in order. Refused: a short table, a group past 2.
 [[nodiscard]] Result<std::vector<TutorMove>> tutorMoves(rom::Bytes table);
 
+// The Footstep House's table (script-commands/500-599.md, Command 570): overlay 5's row for each species from 0, a
+// u16 kind of footprint (0 to kFootprintKinds - 1) and a u16 that is 1 when the species leaves a footprint.
+struct Footprint {
+	std::uint16_t kind = 0;
+	bool leaves = false;
+	bool operator==(const Footprint &) const = default;
+};
+inline constexpr rom::CodeTable kFootprintTable{5, 0x2ECD4};  // 0x021FFA54 in RAM
+inline constexpr std::size_t kFootprintRows = 494, kFootprintRowBytes = 4;
+inline constexpr std::uint16_t kFootprintKinds = 6;
+
+// The rows, in species order. Refused: a short table, a kind past kFootprintKinds - 1, a second u16 past 1.
+[[nodiscard]] Result<std::vector<Footprint>> footprints(rom::Bytes table);
+
 // Amity Square's finds (script-commands/500-599.md, Command 535): kAccessoryGroups rows of kAccessoryBuckets
 // accessory ids, u16 each.
 inline constexpr rom::CodeTable kAccessoryFinds{std::nullopt, 0xEBF84};

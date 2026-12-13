@@ -81,6 +81,7 @@ void addFieldCommands(Commands &c);
 void addMapCommands(Commands &c);
 void addTvCommands(Commands &c);
 void addGroupCommands(Commands &c);
+void addLinkCommands(Commands &c);
 void addDexCommands(Commands &c);
 void addPartyCommands(Commands &c);
 void addRibbonCommands(Commands &c);

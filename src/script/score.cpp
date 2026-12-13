@@ -80,6 +80,23 @@ Result<std::vector<TutorMove>> tutorMoves(rom::Bytes table) {
 	return out;
 }
 
+Result<std::vector<Footprint>> footprints(rom::Bytes table) {
+	constexpr std::size_t kLeavesAt = 2;
+	if (!rom::fits(table, 0, kFootprintRows * kFootprintRowBytes)) {
+		return std::unexpected(Error{"570's footprint table is short"});
+	}
+	std::vector<Footprint> out;
+	for (std::size_t i = 0; i < kFootprintRows; ++i) {
+		const std::uint16_t kind = rom::le16(table, kFootprintRowBytes * i);
+		const std::uint16_t leaves = rom::le16(table, kFootprintRowBytes * i + kLeavesAt);
+		if (kind >= kFootprintKinds || leaves > 1) {
+			return std::unexpected(Error{std::format("570's row {} has kind {} and {}", i, kind, leaves)});
+		}
+		out.push_back(Footprint{kind, leaves == 1});
+	}
+	return out;
+}
+
 Result<std::vector<std::uint16_t>> strollTable(rom::Bytes arm9) {
 	if (!rom::fits(arm9, kStrollTable.offset, sizeof(std::uint16_t) * kStrollEntries)) {
 		return std::unexpected(Error{"737's table lies outside the ARM9 code"});

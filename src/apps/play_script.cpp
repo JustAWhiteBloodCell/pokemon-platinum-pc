@@ -406,6 +406,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.strollTable = strollTable_;
 	told.dexSeen = wild_.dexSeen;
 	told.tutorMoves = tutorMoves_;
+	told.footprints = footprints_;
 	told.partyRibbons = partyRibbonWords(wild_.party, startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
 																   : std::span<const formats::PartyMember>{},
 										 scripts.ribbonsKept);

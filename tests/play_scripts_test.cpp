@@ -146,6 +146,17 @@ void rematchTable(const rom::Image &image) {
 	PT_CHECK(rows && rows->size() == script::kRematchRows);
 	PT_CHECK(rows && std::ranges::contains(*rows, script::RematchRow{0x15, 0x273, 0x274, 0xFFFF, 0x275, 0}));
 	PT_CHECK(!script::rematchRows(rom::Bytes{}).has_value());
+	// 570's table: refused short, with a kind past 5, or a second halfword past 1.
+	{
+		std::vector<std::uint8_t> table(script::kFootprintRows * script::kFootprintRowBytes);
+		PT_CHECK(script::footprints(table).has_value());
+		PT_CHECK(!script::footprints(rom::Bytes(table).first(table.size() - 1)).has_value());
+		table[script::kFootprintRowBytes * 7] = 6;
+		PT_CHECK(!script::footprints(table).has_value());
+		table[script::kFootprintRowBytes * 7] = 0;
+		table[script::kFootprintRowBytes * 7 + 2] = 2;
+		PT_CHECK(!script::footprints(table).has_value());
+	}
 }
 
 // 611's form in play (script-commands/600-699.md, Command 611): every Deoxys takes the form and its stats.

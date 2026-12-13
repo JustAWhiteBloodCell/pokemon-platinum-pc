@@ -97,6 +97,16 @@ void playersRom() {
 			PT_CHECK((tutorTable[0].costs == std::array<std::uint8_t, 4>{2, 4, 2, 0}));
 		}
 	}
+	// 570's table (tools/harness/script_footstep.py): Bulbasaur (1, leaves), Magikarp (4, none), Unown (5, none).
+	{
+		auto bytes = rom::codeAt(*image, script::kFootprintTable, script::kFootprintRows * script::kFootprintRowBytes);
+		auto read = bytes ? script::footprints(*bytes) : std::unexpected(script::Error{bytes.error().message});
+		PT_CHECK(read && read->size() == script::kFootprintRows);
+		if (read) {
+			PT_CHECK(((*read)[1] == script::Footprint{1, true}) && ((*read)[129] == script::Footprint{4, false}));
+			PT_CHECK(((*read)[201] == script::Footprint{5, false}));
+		}
+	}
 	script::LookTables romLooks;
 	// The looks (tools/harness/script_looks.py): trainer id 0 offers the boy looks 3, 5, 11 and 31 (classes 60, 6, 24
 	// and 57); id 5 offers the girl looks 37, 13, 63 and 6 (classes 35, 36, 33 and 3).

@@ -1,0 +1,55 @@
+// The link desks' commands with no link: what play answers where the game would search for other players or read
+// a Nintendo Wi-Fi Connection profile, which play never has (game-scripts.md, The link desks with no link).
+// What each command does, with its evidence, is in docs/re/game-scripts.md.
+
+#include <format>
+
+#include "script/command_parts.h"
+
+namespace pt::script {
+
+namespace {
+
+// 569's answer when the player backs out of the Colosseum rules (game-scripts.md, The link desks with no link).
+constexpr std::uint16_t kRulesBackedOut = 2;
+// 242's and 243's answer when the search ends with no other player (the same).
+constexpr std::uint16_t kSearchCancelled = 1;
+// 675's answer with no Wi-Fi profile saved (the same).
+constexpr std::uint16_t kNoProfile = 0;
+
+// Each operand read, as the game reads it, and `answer` put in the last, a variable.
+template <std::size_t kValues> Commands::Meaning answers(Command command, std::uint16_t answer) {
+	return [command, answer](Machine &m) -> Result<Flow> {
+		for (std::size_t operand = 0; operand < kValues; ++operand) {
+			if (auto v = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); }); !v) {
+				return std::unexpected(v.error());
+			}
+		}
+		auto out = m.u16();
+		if (!out) {
+			return std::unexpected(out.error());
+		}
+		if (auto set = setVariable(m.state(), *out, answer); !set) {
+			return fail(std::format("{}: {}", command, set.error().message));
+		}
+		return Flow::Continue;
+	};
+}
+
+// 759 (the same): a value; with no Wi-Fi profile it does nothing.
+Result<Flow> onWifiFeature(Machine &m) {
+	auto v = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	return v ? Result<Flow>(Flow::Continue) : std::unexpected(v.error());
+}
+
+}  // namespace
+
+void addLinkCommands(Commands &c) {
+	c.set(Command::LinkLead, answers<3>(Command::LinkLead, kSearchCancelled));
+	c.set(Command::LinkJoin, answers<3>(Command::LinkJoin, kSearchCancelled));
+	c.set(Command::ColosseumRules, answers<0>(Command::ColosseumRules, kRulesBackedOut));
+	c.set(Command::WifiProfile, answers<0>(Command::WifiProfile, kNoProfile));
+	c.set(Command::WifiFeature, onWifiFeature);
+}
+
+}  // namespace pt::script

@@ -637,4 +637,44 @@ void bag6() {
 		const std::vector<script::PersonShown> want{{5, true}, {5, false}, {5, true}, {5, false}};
 		PT_CHECK(asked == want);
 	}
+	// 570 gives a member's footprint from the table: B its kind, A 1 when it leaves one, none for Giratina's Origin
+	// Forme (tools/harness/script_footstep.py); a slot past the party fails.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(footprint).u16(0x8000).u16(0x8001).u16(1).op(footprint).u16(0x8002).u16(0x8003).u16(2);
+		f.op(footprint).u16(0x8004).u16(0x8005).u16(0).op(cmd::end);
+		const Blob file = f.done();
+		std::vector<script::Footprint> table(494);
+		table[129] = {4, false};
+		table[487] = {2, true};
+		table[1] = {1, true};
+		script::Input in;
+		in.footprints = table;
+		in.partySpecies = std::vector<std::uint16_t>{1, 129, 487};
+		in.partyForms = std::vector<std::uint8_t>{0, 0, 1};
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 0 && script::variable(s, 0x8001) == 4);
+		PT_CHECK(script::variable(s, 0x8002) == 0 && script::variable(s, 0x8003) == 2);
+		PT_CHECK(script::variable(s, 0x8004) == 1 && script::variable(s, 0x8005) == 1);
+		in.partySpecies = std::vector<std::uint16_t>{1};
+		in.partyForms = std::vector<std::uint8_t>{0};
+		script::ScriptState past;
+		PT_CHECK(script::start(past, one(file), {0, 0, 0}) && !script::step(past, commands, one(file), in));
+	}
+	// The link desks with no link: 569 backs out (2), 242 and 243 end the search (1), 675 finds no profile (0) and 759
+	// does nothing (game-scripts.md, The link desks with no link).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(colosseumRules).u16(0x8000).op(linkLead).u16(0x8004).u16(0x8005).u16(0).u16(0x8001);
+		f.op(linkJoin).u16(0x8004).u16(0x8005).u16(0).u16(0x8002).op(wifiProfile).u16(0x8003);
+		f.op(wifiFeature).u16(0x8006).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		PT_CHECK(script::variable(s, 0x8000) == 2 && script::variable(s, 0x8001) == 1 && script::variable(s, 0x8002) == 1);
+		PT_CHECK(script::variable(s, 0x8003) == 0 && s.contexts.empty());
+	}
 }

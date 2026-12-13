@@ -273,8 +273,8 @@ number 3927), a 368 with no water level, a 527 or 528 with no tram, a 374 with n
 12-15, not looked at). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
 
 Of the 720 command ids the ROM's command files use (every entry walked as `tools/re/check_game_scripts.py` walks it,
-following each jump and call), 525 have a meaning in the engine (`src/script/command_ids.h` and the flow commands),
-4 more are in the table Link-only and out of scope, and 191 have none yet (counted 2026-12-13).
+following each jump and call), 531 have a meaning in the engine (`src/script/command_ids.h` and the flow commands),
+3 more are in the table Link-only and out of scope, and 186 have none yet (counted 2026-12-13).
 
 | Command | Entries stopped |
 |---|---|
@@ -324,7 +324,23 @@ explainer's reading of the handler (`likely`); none was run.
 | 163 | Runs the Wi-Fi task in its mode 2: the Wi-Fi menu and what it starts (file 213 entry 10, file 423) |
 | 179 | Runs the same Wi-Fi task in its mode 1, a check of the player's Wi-Fi profile before the menu |
 | 246 | Starts the Colosseum's link battle from a work block the link set-up leaves in script slot 0x13 (file 213 entry 2, started by no script) |
-| 569 | The Colosseum reception's Battle Mode choice before a link battle (file 213 entry 1, message bank 221) |
+
+## The link desks with no link
+
+The Pokémon Center's upstairs desks (scripts 9001 and 9003) and the downstairs Wi-Fi desk (9202, zones 474-491)
+lead to a link only through the commands below. With no other DS and no Wi-Fi profile, play answers each as a player
+with neither would see it, so the desks end their talk and the commands past them are not reached:
+
+| Command | Play's answer | Evidence |
+|---|---|---|
+| 569 | 2 at once: the player backed out of the rules, and 9001 ends | `confirmed`: B at 569's first menu gave 2 in the harness (house test-bed, `20 9001`), and 9001 ended with its goodbye |
+| 242, 243 | 1 at once: the search ended, and 9001's list comes back | `likely`: the explainer's reading of 9001 (1 goes back to the list, 3 and 4 end, others go to the door and 515); not reached in a run, as 569's 2 ends 9001 before them |
+| 675 | 0: no Wi-Fi profile | `confirmed`: 0 on the house save (`desk` run, 675 alone) |
+| 759 | Nothing, and the script goes on | `confirmed`: its variable kept its value and the script went on, on the house save |
+
+With those answers 515 (9001's walk to the Colosseum, only after 242 or 243 gives 2) and 163 (9202, only with Wi-Fi
+friends; 676 gives 0 on any save play makes) are not reached; `pt_story` counts them as unreachable, not refused.
+339 (9003's warp to the link room, zone 466) is still reached after a save with no link test and stays refused.
 
 ## The queue, read statically
 

@@ -114,6 +114,37 @@ Result<Flow> onCountChangedRotom(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 570 (script-commands/500-599.md, Command 570): variables A and B, then a party slot (a value). B gets the member's
+// kind of footprint and A 1 when it leaves one, from `Input::footprints`; Giratina's Origin Forme leaves none. Refused:
+// a slot past the party, a species past the table.
+Result<Flow> onFootprint(Machine &m) {
+	constexpr std::uint16_t kGiratina = 487;
+	auto leaves = m.u16();
+	auto kind = leaves ? m.u16() : std::unexpected(leaves.error());
+	auto slot = kind ? m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); })
+					 : std::unexpected(kind.error());
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	const auto &species = m.input().partySpecies;
+	const auto &forms = m.input().partyForms;
+	auto size = partySlot(species ? species->size() : 0, species && forms && forms->size() == species->size(), 570,
+						  *slot);
+	if (!size) {
+		return std::unexpected(size.error());
+	}
+	const std::uint16_t member = (*species)[*slot];
+	const auto &table = m.input().footprints;
+	if (member >= table.size()) {
+		return fail(std::format("570: species {} is past the footprint table", member));
+	}
+	const Footprint row = table[member];
+	const bool origin = member == kGiratina && formOf(m, *slot) != 0;
+	auto set = setVariable(m.state(), *leaves, row.leaves && !origin ? 1 : 0);
+	set = set ? setVariable(m.state(), *kind, row.kind) : set;
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 // 772 (script-commands/700-799.md, Commands 771, 772 and 773): a party slot, a move slot, an unused value and a form
 // (values); a Rotom takes the form, another species does not change. The engine refuses a form past 5 and a move slot
 // past 3. Whoever keeps the party changes its moves (sim::form::setRotomForm).
@@ -240,6 +271,7 @@ void addRibbonCommands(Commands &c) {
 	c.set(Command::EffortTotal, onEffortTotal);
 	c.set(Command::CountChangedRotom, onCountChangedRotom);
 	c.set(Command::SetRotomForm, onSetRotomForm);
+	c.set(Command::Footprint, onFootprint);
 	c.set(Command::SetDeoxysForm, onSetDeoxysForm);
 	c.set(Command::AddFriendship, onAddFriendship);
 	c.set(Command::FormOf, onFormOf);

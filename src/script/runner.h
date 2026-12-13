@@ -247,6 +247,8 @@ struct Input {
 	// The PC's slots, box by box (kBoxSlots), none for an empty one, asked by 591 and 593; none where no boxes are
 	// given, and they then fail.
 	std::optional<std::vector<std::optional<BoxMember>>> boxMembers = {};
+	// The Footstep House's table (`footprints`), asked by 570; empty where no code is given, and 570 then fails.
+	std::span<const Footprint> footprints = {};
 	// The move tutor's table (`tutorMoves`), asked by 742 and 748; empty where no code is given, and they then fail.
 	std::span<const TutorMove> tutorMoves = {};
 	// Each party member's ribbon words (kRibbonRuns' u32s: A + 0x1C, B + 0x14, C + 0x18), in party order, asked by 560;

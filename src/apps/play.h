@@ -367,6 +367,7 @@ private:
 	// trainer id (O191).
 	std::uint32_t groupId_ = 0;
 	std::optional<std::array<std::vector<std::uint16_t>, 4>> fixedPhrase_;  // 682's (fixedPhraseWords)
+	std::vector<script::Footprint> footprints_;  // 570's table, from overlay 5
 	std::vector<script::TutorMove> tutorMoves_;  // 742's and 748's table, from overlay 5
 	sim::day_care::EggData eggData_;  // what 425's egg is built from
 	std::vector<formats::trade::Record> trades_;  // fld_trade.narc's records, by trade

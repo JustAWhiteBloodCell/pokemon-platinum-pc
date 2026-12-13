@@ -279,6 +279,12 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{tutor.error().message});
 	}
 	game->tutorMoves_ = std::move(*tutor);
+	auto stepBytes = rom::codeAt(image, script::kFootprintTable, script::kFootprintRows * script::kFootprintRowBytes);
+	auto steps = stepBytes ? script::footprints(*stepBytes) : std::unexpected(script::Error{stepBytes.error().message});
+	if (!steps) {
+		return std::unexpected(Error{steps.error().message});
+	}
+	game->footprints_ = std::move(*steps);
 	auto eggData = sim::day_care::readEggData(image, tree, game->wildWorld_->machineMoves,
 											  game->wildWorld_->battle.species.size());
 	if (!eggData) {
