@@ -125,12 +125,47 @@ Result<Flow> onDexAllCaught(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 548 (script-commands/500-599.md, Command 548): a party slot and a move (values). The move-learning screen opens on
+// that member with the move, and the script waits until it closes (Game::closeMoveLearn).
+Result<Flow> onTeachMove(Machine &m) {
+	auto asked = values<2>(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	const auto [slot, move] = *asked;
+	if (move == 0) {
+		return fail(std::format("548: move 0 for party member {}", slot));
+	}
+	m.state().screen = Screen::MoveLearn;
+	m.state().screenWords = {slot, move};
+	m.state().screenFrames = 0;
+	m.context().until = Until::Screen;
+	return Flow::Yield;
+}
+
+// 549: a variable, which gets 0 when 548's move was learnt, else kMoveNotLearnt.
+Result<Flow> onMoveTaught(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const bool learnt = m.state().screenWords[1] == kMoveLearnt;
+	auto set = setVariable(m.state(), *out, learnt ? kMoveLearnt : kMoveNotLearnt);
+	if (!set) {
+		return std::unexpected(set.error());
+	}
+	m.state().screenWords = {};
+	return Flow::Continue;
+}
+
 }  // namespace
 
 void addDexCommands(Commands &c) {
 	c.set(Command::DexAllCaught, onDexAllCaught);
 	c.set(Command::CaughtCount, given(Command::CaughtCount, caughtAnswer));
 	c.set(Command::DexRating, onDexRating);
+	c.set(Command::TeachMove, onTeachMove);
+	c.set(Command::MoveTaught, onMoveTaught);
 }
 
 }  // namespace pt::script

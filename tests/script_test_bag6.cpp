@@ -366,6 +366,22 @@ void bag6() {
 		const Blob badf = bad.done();
 		script::ScriptState refused;
 		PT_CHECK(script::start(refused, one(badf), {0, 0, 0}) && !script::step(refused, commands, one(badf), in));
+		// 548 opens the move-learning screen and waits; 549 gives 0 once a move is learnt, else 0xFF
+		// (tools/harness/script_teach_move.py).
+		Builder tb(1);
+		tb.entry(0);
+		tb.op(teachMove).u16(2).u16(14).op(moveTaught).u16(0x8001).op(cmd::end);
+		const Blob tf = tb.done();
+		for (const bool learnt : {true, false}) {
+			script::ScriptState taught;
+			PT_CHECK(script::start(taught, one(tf), {0, 0, 0}) && script::step(taught, commands, one(tf), in));
+			PT_CHECK(taught.screen == script::Screen::MoveLearn && (taught.screenWords == std::array<std::uint16_t, 2>{2, 14}));
+			taught.screen.reset();
+			if (learnt)
+				taught.screenWords[1] = script::kMoveLearnt;
+			PT_CHECK(script::step(taught, commands, one(tf), in) && taught.contexts.empty());
+			PT_CHECK(script::variable(taught, 0x8001) == (learnt ? script::kMoveLearnt : script::kMoveNotLearnt));
+		}
 		in.fieldSeed = std::nullopt;  // a Poffin of none needs the generator
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), in));

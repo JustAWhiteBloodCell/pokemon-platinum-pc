@@ -598,4 +598,65 @@ void oreburghTradeSaved(const rom::Image &image, const apps::PlayOptions &base) 
 	PT_CHECK(e.section(3)[0x1C] == ((t.level & 0x7F) | (t.trainerGender ? 0x80 : 0)) && t.trainerGender == 1);
 }
 
+// 548's screen closed by play (script-commands/500-599.md, Command 548): a slot takes the move with its PP and loses
+// its PP Ups, and 549 would give 0; none changes nothing; a slot past four is refused.
+void moveLearnClosed(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kTackle = 33, kSwordsDance = 14;
+	constexpr std::uint8_t kSwordsDancePp = 30, kPpUps = 2;
+	constexpr std::size_t kPpUpsAt = 0x0C;
+	auto blank = formats::readSave(blankChip());
+	PT_CHECK(blank.has_value());
+	if (!blank)
+		return;
+	formats::Save s = *blank;
+	s.zone = 342;
+	s.x = 115;
+	s.y = 854;
+	s.trainerId = 0xC8CE7175;
+	formats::PartyMember m;
+	m.personality = 0x8F5A81AF;
+	m.section(0)[0] = 387 & 0xFF;
+	m.section(0)[1] = 387 >> 8;
+	for (std::size_t i = 0; i < 4; ++i)
+		m.section(0)[4 + i] = static_cast<std::uint8_t>(0xC8CE7175u >> 8 * i);
+	m.section(1)[0] = kTackle;
+	m.section(1)[kPpUpsAt + 1] = kPpUps;
+	m.battle[4] = 6;
+	m.battle[6] = m.battle[8] = 20;
+	s.party = {m};
+	auto file = formats::writeSave(blankChip(), s);
+	auto save = file ? formats::readSave(*file) : blank;
+	PT_CHECK(file && save);
+	if (!file || !save)
+		return;
+	const auto closed = [&](std::optional<std::uint8_t> slot) -> std::optional<formats::PartyMember> {
+		apps::PlayOptions o = base;
+		PT_CHECK(apps::startFromSave(*save, o).has_value());
+		o.saveFile = *file;
+		o.scripts.screen = script::Screen::MoveLearn;
+		o.scripts.screenWords = {0, kSwordsDance};
+		auto game = apps::Game::create(image, o);
+		PT_CHECK(game.has_value());
+		if (!game)
+			return std::nullopt;
+		PT_CHECK(!(*game)->closeMoveLearn(4));
+		PT_CHECK((*game)->closeMoveLearn(slot).has_value() && !(*game)->scripts().screen);
+		PT_CHECK(!(*game)->closeMoveLearn(slot));  // closed already
+		PT_CHECK((*game)->scripts().screenWords[1] == (slot ? script::kMoveLearnt : kSwordsDance));
+		auto out = (*game)->saveBytes();
+		auto back = out ? formats::readSave(*out) : std::unexpected(out.error());
+		PT_CHECK(back && back->party.size() == 1);
+		if (!back || back->party.empty())
+			return std::nullopt;
+		return back->party[0];
+	};
+	if (const auto learnt = closed(1)) {
+		PT_CHECK(learnt->move(0) == kTackle && learnt->move(1) == kSwordsDance && learnt->pp(1) == kSwordsDancePp);
+		PT_CHECK(learnt->section(1)[kPpUpsAt + 1] == 0);
+	}
+	if (const auto kept = closed(std::nullopt)) {
+		PT_CHECK(kept->move(1) == 0 && kept->section(1)[kPpUpsAt + 1] == kPpUps);
+	}
+}
+
 }  // namespace pt::play_test

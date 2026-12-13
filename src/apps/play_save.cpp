@@ -41,10 +41,15 @@ void update(formats::PartyMember &m, const sim::battle::Battler &b) {
 	put16(&a[8], static_cast<std::uint16_t>(b.experience));
 	put16(&a[10], static_cast<std::uint16_t>(b.experience >> 16));
 	std::ranges::copy(b.effort, a.begin() + 0x10);
+	// A slot whose move changed loses its PP Ups (B + 0x0C; script-commands/500-599.md, Command 548).
+	constexpr std::size_t kPpAt = 8, kPpUpsAt = 0x0C;
 	auto &moves = m.section(1);
 	for (std::size_t i = 0; i < 4; ++i) {
+		if (m.move(i) != b.moves[i]) {
+			moves[kPpUpsAt + i] = 0;
+		}
 		put16(&moves[2 * i], b.moves[i]);
-		moves[8 + i] = b.pp[i];
+		moves[kPpAt + i] = b.pp[i];
 	}
 }
 

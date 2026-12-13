@@ -510,6 +510,8 @@ enum class Command : std::uint16_t {
 	BufferItemWithArticle = 828,
 	BufferItemPlural = 829,
 	BufferBerryName = 379,
+	TeachMove = 548,
+	MoveTaught = 549,
 	BufferGoodsWithArticle = 830,
 	BufferClass = 836,
 	ClearBuffer = 838,

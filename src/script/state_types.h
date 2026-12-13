@@ -98,8 +98,12 @@ enum class Screen : std::uint8_t {
 	PhraseWord = 16,  // 579: one word to choose, written to `screenWords[0]` with 1 in `screenVariable` (phraseWordChosen)
 	MulchBag = 17,  // 376 with 0: the bag on its Items pocket; the item picked goes to `screenWords[0]`, 0 for none
 	BerryBag = 18,  // 376 with another byte: the bag on its Berries pocket, as MulchBag
+	MoveLearn = 19,  // 548: party member `screenWords[0]` may learn move `screenWords[1]`; learning leaves kMoveLearnt
 };
-inline constexpr Screen kLastScreen = Screen::BerryBag;
+inline constexpr Screen kLastScreen = Screen::MoveLearn;
+// What 548's screen leaves in `screenWords[1]` when the move was learnt, and what 549 gives otherwise
+// (script-commands/500-599.md, Commands 548 and 549).
+inline constexpr std::uint16_t kMoveLearnt = 0, kMoveNotLearnt = 0xFF;
 inline constexpr std::uint16_t kTimedScreenFrames = 266;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (script-commands/700-799.md, Commands 713 and 714).

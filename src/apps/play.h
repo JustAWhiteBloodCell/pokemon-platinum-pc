@@ -95,6 +95,10 @@ public:
 	// nickname with letters other than spaces becomes its nickname and counts game record 0x31. The script goes on at
 	// the next step. Refused with no hatch scene open.
 	[[nodiscard]] rom::Result<void> closeHatch(std::vector<std::uint16_t> nickname);
+	// 548's move-learning screen closes (script-commands/500-599.md, Command 548): with a slot, the member's move
+	// there becomes 548's, with the move's PP, and 549 then gives 0; with none, nothing changes. Refused with no such
+	// screen open, or a member or slot past the party's.
+	[[nodiscard]] rom::Result<void> closeMoveLearn(std::optional<std::uint8_t> slot);
 	// The options screen closed with `word` as the options word (options.md).
 	void setOptions(std::uint16_t word);
 	// The field menu opened for 60's ask (script-commands/000-099.md, Command 60).

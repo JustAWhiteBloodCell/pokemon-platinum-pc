@@ -206,6 +206,25 @@ rom::Result<void> Game::closeHatch(std::vector<std::uint16_t> nickname) {
 	return {};
 }
 
+rom::Result<void> Game::closeMoveLearn(std::optional<std::uint8_t> slot) {
+	if (scripts_.screen != script::Screen::MoveLearn) {
+		return std::unexpected(Error{"no move-learning screen is open"});
+	}
+	if (slot) {
+		const auto [member, move] = scripts_.screenWords;
+		const auto &moves = wildWorld_->battle.moves;
+		if (member >= wild_.party.size() || *slot >= wild_.party[member].moves.size() || move >= moves.size()) {
+			return std::unexpected(Error{std::format("548: move {} into slot {} of member {}", move, *slot, member)});
+		}
+		sim::battle::Battler &b = wild_.party[member];
+		b.moves[*slot] = move;
+		b.pp[*slot] = moves[move].pp;
+		scripts_.screenWords[1] = script::kMoveLearnt;
+	}
+	scripts_.screen.reset();
+	return {};
+}
+
 rom::Result<void> Game::nameMember(std::vector<std::uint16_t> name) {
 	const std::optional<script::Naming> &asked = scripts_.naming;
 	if (!asked || asked->closed || asked->slot >= wild_.party.size()) {
