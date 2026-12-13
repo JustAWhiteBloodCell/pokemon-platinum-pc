@@ -52,6 +52,7 @@ Each runs in the Flatpak SDK like `pt_play` in the README, with `--rom /path/to/
   is the second opinion for disputes.
 - **D4** The ROM is `CPUE` rev 0 (Platinum, US). Others are refused by name until checked.
 - **D5** Build and test in the Flatpak SDK 26.08 (SDL3, Vulkan headers, glslc), through `tools/check.py`.
+  One check builds at a time on the machine (a lock in the common git directory); the others wait.
 - **D6** C++23, for `std::expected`. Errors are returned, not thrown.
 - **D7** The engine's fixed step is one DS frame. The game's clock (RTC) is an input to the simulation, never the host clock read inside it.
 - **D8** One screen by default; screen layout is a render setting ([pc.md](design/pc.md) R2).

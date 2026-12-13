@@ -1,5 +1,7 @@
 """Tests of the gate's rules that need no build."""
+import fcntl
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -196,5 +198,17 @@ class ManualMemoryTest(unittest.TestCase):
 			self.assertEqual(self.found(line), [], line)
 
 
+class BuildLockTest(unittest.TestCase):
+	def test_a_second_check_waits_for_the_first(self):
+		with tempfile.TemporaryDirectory() as common:
+			with check.one_build_at_a_time(Path(common)):
+				with open(Path(common) / check.LOCK_FILE, "w") as other:
+					with self.assertRaises(BlockingIOError):
+						fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+			with open(Path(common) / check.LOCK_FILE, "w") as other:
+				fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
 if __name__ == "__main__":
 	unittest.main()
+

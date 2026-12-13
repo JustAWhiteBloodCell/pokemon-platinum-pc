@@ -3,6 +3,8 @@
 
 usage: check.py [--staged]   --staged (the commit hook): a commit of docs alone skips the build
 """
+import contextlib
+import fcntl
 import os
 import pathlib
 import re
@@ -202,6 +204,27 @@ def find_rom():
 		print("the ROM's tests and R1 are skipped: set PT_ROM, or `git config pt.rom /path/to/your.nds`")
 
 
+# Every worktree shares one lock in the common git directory. A sanitized build of every worktree at once ran the machine
+# out of memory, and a build beside the speed gate fails R1, so builds, tests and the gate run one check at a time.
+LOCK_FILE = "check.lock"
+
+
+def git_common_dir():
+	out = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=ROOT, check=True, capture_output=True, text=True)
+	return (ROOT / out.stdout.strip()).resolve()
+
+
+@contextlib.contextmanager
+def one_build_at_a_time(common):
+	with open(common / LOCK_FILE, "w") as lock:
+		try:
+			fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+		except BlockingIOError:
+			print("another check is building: waiting for it", flush=True)
+			fcntl.flock(lock, fcntl.LOCK_EX)
+		yield
+
+
 def main():
 	find_rom()
 	repo = claim.Repo(ROOT)
@@ -219,14 +242,15 @@ def main():
 	tests = sorted(str(p) for p in (ROOT / "tools").rglob("test_*.py"))
 	if not run(sys.executable, "-m", "unittest", "-q", *tests):
 		return 1
-	# The tests share nothing, so they run side by side.
 	fetch.fetch()
-	jobs = str(max(2, (os.cpu_count() or 4) // 2))
-	env = sdk()
-	ok = (run(*env, "cmake", "-S", ".", "-B", "build/check-sdk", "-G", "Ninja", "-DPT_SANITIZE=ON")
-	      and run(*env, "cmake", "--build", "build/check-sdk")
-	      and run(*env, "ctest", "--test-dir", "build/check-sdk", "--output-on-failure", "-j", jobs))
-	return 0 if ok and speed_gate() else 1
+	with one_build_at_a_time(pathlib.Path(git_common_dir())):
+		# The tests share nothing, so they run side by side.
+		jobs = str(max(2, (os.cpu_count() or 4) // 2))
+		env = sdk()
+		ok = (run(*env, "cmake", "-S", ".", "-B", "build/check-sdk", "-G", "Ninja", "-DPT_SANITIZE=ON")
+		      and run(*env, "cmake", "--build", "build/check-sdk")
+		      and run(*env, "ctest", "--test-dir", "build/check-sdk", "--output-on-failure", "-j", jobs))
+		return 0 if ok and speed_gate() else 1
 
 
 # R1 (docs/design/pc.md): 10x with every step drawn, as pt_play steps and draws the field, on the graphics card. It needs
