@@ -283,5 +283,10 @@ Chansey (level 20) and 205's Abra as battlers 0-3; with the flag clear the same 
 battle beside nobody. With one enemy the partner is in the block but the battle stays a single one, type 1, two
 battlers. `confirmed` by `battle_doubles.py companion` (the parameter block as the trainer loader 0x02079170 starts,
 and the battlers at the first enemy choice). The engine plays a partner with one enemy as the single battle
-(`sim::wild::beginTrainer`). Play does not yet pass the companion to 229, and which forest trainers come in pairs
-is not run.
+(`sim::wild::beginTrainer`). In the field, with the player at (38, 67) between 201 and 204, both see the player and
+229 gives type 0x4B with trainers (201, Cheryl, 204); with 204 beaten, 201 alone is seen and the battle is type 1
+with Cheryl in the block. `confirmed` by `tools/harness/field_sight_companion.py`. Play does the same: both are seen
+and the multi battle beside Cheryl is played to its end, and with 204 beaten 201 fights a single battle
+(`tests/play_companion_test.cpp`). `confirmed`: the `forest-own` cases, the two foes and Cheryl with their own moves
+(Pachirisu's Bide, Quick Attack, Charm and Spark; Chansey's Soft-Boiled, Refresh and Egg Bomb): 8 cases, 48 of 48
+turns and 144 enemy choices the same.

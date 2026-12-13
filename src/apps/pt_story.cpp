@@ -325,15 +325,9 @@ int main(int argc, char **argv) {
 			}
 		}
 		// Beside the companion (battle-doubles.md, Command 229 under the companion), two trainers who see the player
-		// together fight as a multi battle with it. Play passes the partner to 229, but 182-185, the sight script's
-		// pairing, have no handler, so the pair is not brought together.
+		// together fight as a multi battle with it, which play brings together and plays (play_companion_test.cpp).
 		if (companion) {
 			multi.insert(battled.begin(), battled.end());
-			for (const std::uint16_t t : battled) {
-				const std::string k = "a trainer where the companion walks: paired beside it (O84)";
-				found[k].insert(std::format("trainer {}", t));
-				early.insert(k);
-			}
 		}
 		for (const std::uint16_t t : battled) {
 			++trainers;

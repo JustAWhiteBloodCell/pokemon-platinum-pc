@@ -259,7 +259,8 @@ constexpr std::array<std::pair<Effect, std::size_t>, 4> kClearBodyDrops{{{Effect
                                                                          {Effect::HarshlyLowerSpeed, Speed},
                                                                          {Effect::HarshlyLowerSpDefence, SpDefence}}};
 // The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
-constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::PoisonChance, Effect::BurnChance,
+constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::PriorityDamage, Effect::ParalysisChance,
+                                Effect::PoisonChance, Effect::BurnChance,
                                 Effect::FlinchChance, Effect::ConfusionChance, Effect::RaiseDefence, Effect::LowerAttack, Effect::Poison, Effect::FocusEnergy,
                                 Effect::FakeOut, Effect::Drain, Effect::MudSport, Effect::WaterSport,
                                 Effect::AquaRing, Effect::Ingrain, Effect::RaiseAllChance, Effect::WakeUpSlap,
@@ -312,7 +313,9 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	const bool poisonProof = std::ranges::any_of(target.types, [](std::uint8_t t) {
 		return t == raw(Type::Poison) || t == raw(Type::Steel);
 	});
-	if (m.effect == Effect::LowerAttack && target.stages[Attack] != kMinStage) {
+	// Charm's harsh drop loads as Attack down does (the explainer's forest read-ahead, block 0x341).
+	if ((m.effect == Effect::LowerAttack || m.effect == Effect::HarshlyLowerAttack) &&
+	    target.stages[Attack] != kMinStage) {
 		loads[count++] = &kCutterLoad;
 		loads[count++] = &kClearBodyLoad;
 	} else if (m.effect == Effect::LowerSpeed) {
@@ -365,6 +368,12 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		// Only past the seeded and Grass tests (battle-moves.md, Leech Seed).
 		if (!seedless(target)) {
 			loads[count++] = &kCurseLoad;
+		}
+	} else if (m.effect == Effect::Bide) {
+		// Bide's block (Sonic Boom's) loads the target's again for Wonder Guard, past the immune test (battle.md,
+		// The AI's ability guess).
+		if (!untouched(m, target, c.data.types)) {
+			loads[count++] = &kWonderGuardLoad;
 		}
 	} else if (m.effect == Effect::Minimize) {
 		loads[count++] = &kNoGuardLoad;

@@ -1203,6 +1203,10 @@ CASES.update({
 	                          {**FOREST_BASE, (1, ATTACK): u16(60), (3, ATTACK): u16(60), (1, HP): u16(1),
 	                           (1, LEVEL): bytes([2]), (2, HP): u16(1)}, multi=True, forest=True)
 	   for k in range(4)},
+	# The foes and Cheryl with their own moves (Pachirisu's Bide, Quick Attack, Charm and Spark; Chansey's
+	# Soft-Boiled, Refresh and Egg Bomb): the AI's ability guess for each (battle.md, The AI's ability guess).
+	**{f"forest-own{k}": Case((0x76000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                          {**moves(0, 33, 33), **SOLID}, multi=True, forest=True) for k in range(8)},
 })
 MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
 

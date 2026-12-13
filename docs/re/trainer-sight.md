@@ -20,7 +20,9 @@ records and starts script 3928, which drives the walk (script-commands/100-199.m
 - Two at once: with two party members able to fight, or the companion (flag 0x961), a second single trainer who sees
   the player is taken too (kind 2). A double trainer (its data's battle kind not 0) needs that; then its partner,
   the first other person with the same trainer and sight kind 1 or 2, comes with the first's direction and distance
-  (kind 1). Without it nobody is seen. Alone: kind 0.
+  (kind 1). Without it nobody is seen. Alone: kind 0. `confirmed` beside the companion by
+  `tools/harness/field_sight_companion.py`: in Eterna Forest between 201 and 204, both are seen (two sightings) and
+  the battle is a multi one beside Cheryl; with 204 beaten, one (battle-doubles.md, Command 229 under the companion).
 - When: in the field's event pass, after the level script rows and before talking, signs, warps and step triggers.
 
 `confirmed` by `tools/harness/field_sight.py` on Route 202's first trainer (range 5, looking down): seen from 5 tiles

@@ -1703,8 +1703,9 @@ For one move against one target, flag 0 loads:
 |---|---|---|
 | a damaging move with damage, the AI's own ability not Mold Breaker | 1 | Volt Absorb, Motor Drive, Water Absorb, Flash Fire, Wonder Guard, Levitate |
 | every move | 1 | Soundproof |
-| Attack down (effect 18), the target's Attack stage not at its lowest | 2 | Hyper Cutter; Clear Body, White Smoke |
+| Attack down (effect 18) or Charm's (58), the target's Attack stage not at its lowest | 2 | Hyper Cutter; Clear Body, White Smoke |
 | Poison Gas (effect 66), the target neither Poison nor Steel | 2 | Immunity, Magic Guard, Poison Heal, Leaf Guard; Hydration |
+| Bide (26), the target not immune by type | 1 | Wonder Guard |
 | Speed down (20), the Speed stage not at its lowest, neither of the target species's abilities Speed Boost | 1 | Clear Body, White Smoke |
 | Defence down (19) and the harsh drops 59, 60 and 62, the stage not at its lowest | 1 | Clear Body, White Smoke |
 | Accuracy down (23) or Evasion down (24), the stage not at its lowest, the AI's own ability not No Guard | 2 | Keen Eye and No Guard (23) or No Guard (24); Clear Body, White Smoke |
@@ -1719,7 +1720,11 @@ confusion 76 chances, Defence up 11), are the explainer's reading (`~/pt-explain
 Harden, draws as the game does. Trick Room's test before Speed down's load is not played (the engine has no Trick
 Room). Absorb (effect 3), Focus Energy (47) and Fake Out (158) load as plain damage or a status move does: the first
 two rows only (battle-moves.md, Focus Energy, Poison Gas and Fake Out; the explainer's reading, and the multi cases replay with
-it).
+it). Quick Attack (103) and Spark's paralysis chance (6) load as plain damage too; Bide's row and Charm's are the
+explainer's forest read-ahead (`~/pt-explainer/out/forest-multi-ai.txt`). `confirmed` by
+`battle_doubles.py`'s forest-own cases, where 204's Pachirisu uses all four against Chansey: 48 of 48 turns the same;
+without Bide's load, 5 of 48. Hidden Power (135) is read with Bide's block too (three loads); the engine loads it as
+plain damage, and no record has settled it.
 
 All of them come before the chance draws. `confirmed` by count: in the multi battle, the partner (flags 0x7) draws 2
 per target for Tackle and 3 for Growl against Stunky and Glameow, which have two abilities each, and the 30 turns

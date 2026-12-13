@@ -357,7 +357,7 @@ target_link_libraries(pt_play PRIVATE pt_new_game pt_cut_in pt_intro_screen pt_n
 # A new game's save as play writes it, for tools/harness/save_new_game_load.py (docs/re/new-game.md).
 add_executable(pt_new_save src/apps/pt_new_save.cpp)
 target_link_libraries(pt_new_save PRIVATE pt_play_core pt_new_game pt_rom)
-add_executable(play_test tests/play_test.cpp tests/play_battle_test.cpp tests/play_field_test.cpp tests/play_saves_test.cpp
+add_executable(play_test tests/play_test.cpp tests/play_battle_test.cpp tests/play_field_test.cpp tests/play_companion_test.cpp tests/play_saves_test.cpp
 	tests/play_screens_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_talk_test.cpp)
 target_link_libraries(play_test PRIVATE pt_play_core pt_field_menu pt_swirl_screen)
 target_compile_definitions(play_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
