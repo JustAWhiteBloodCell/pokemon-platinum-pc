@@ -12,7 +12,7 @@ gives them to the party, uses medicine, repels and the Escape Rope, and throws t
 
 **Overall: 68 of 124 places in story order (55%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
 the commands of their zones' script files, counted by `pt_story`; [story](docs/re/battle.md#coverage)). A scripted walk from a new game has played
-6 of them through, to Route 202.
+9 of them through, to the Pokétch Co., and on past Route 203's rival to Oreburgh City.
 
 | | |
 |---|---|
