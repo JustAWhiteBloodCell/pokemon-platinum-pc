@@ -48,8 +48,20 @@ percent (slot 11 is 0.90 %). `confirmed`: marker species 1 + *i* written into sl
 forced to pass and the slot draw set to the middle of each of the 100 buckets and to both sides of every edge; the
 battler's species gave the slot every time.
 
-At 12:00, slots 2 and 3 take the record's two day species instead of their own (markers in those slots did not show;
-the day ids did), and keep their own levels. `confirmed` at 12:00 only; night and the other replacements are untried.
+### The hour
+
+Slots 2 and 3 take their species by the clock's hour, and keep their own levels: from 4:00 to 9:59 their own species,
+from 10:00 to 19:59 the record's two day species (+0x6C, +0x70), and from 20:00 to 3:59 its two night species (+0x74,
++0x78). The other slots keep theirs. At 12:00 first, markers in those slots did not show and the day ids did.
+`confirmed` by `tools/harness/rng_hours.py`, which fixes the emulator's clock at one hour, then makes grass-jit.dst's
+encounter step with seeds that start a battle (record 140, Route 201: own 396 and 401, day 396 and 399, night 401 and
+399): at hours 0, 3, 4, 7, 9, 10, 12, 16, 17, 19, 20, 21 and 23, each period's edges, slot 2 and slot 3 gave the pair
+above and the other slots their own species. The explainer read the periods first
+(`~/pt-explainer/out/wild-time-swarm-radar.txt`: 0-3, 4-9, 10-16, 17-19 and 20-23, where 10-16 and 17-19 both take
+the day pair).
+
+**Not measured:** the swarm (slots 0 and 1), the Poké Radar (slots 4, 5, 10 and 11), the two daily features of slots 6
+and 7, and the dual-slot pairs of slots 8 and 9; the engine plays none of them on.
 
 ## The wild Pokémon in battle
 
@@ -96,8 +108,8 @@ step draws. That bit 0 means water, and what each of the other behaviours is, is
 ## The engine's rule
 
 `sim::grassStep` (`src/sim/encounter.cpp`) is the rule above over the field's generator: it makes the same draws, keeps
-the step counter, and gives the slot, species and level, or no battle. Only 12:00 is accepted (other hours' species are
-not measured). `sim::wild::arrive` (`src/sim/wild_begin.cpp`) calls it when the player walks or runs onto a tile whose byte
+the step counter, and gives the slot, species and level, or no battle, at the hour it is given (The hour; past 23 is
+refused). `sim::wild::arrive` (`src/sim/wild_begin.cpp`) calls it when the player walks or runs onto a tile whose byte
 has bit 1 and not bit 0, with a party member able to fight, and the zone names a record; it then builds the wild
 Pokémon ([battle.md](battle.md), The wild Pokémon) and starts the battle. `apps::Game` checks after every field step
 that ended one tile on, unless a script runs or moves the player. The field's generator draws only for this: the game's

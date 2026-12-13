@@ -148,7 +148,7 @@ void tiles() {
 	nobody.party[0].hp = 0;
 	r = wild::arrive(nobody, w, 0, grass, 12);
 	PT_CHECK(r && !*r && nobody.field == before.field);
-	PT_CHECK(!wild::arrive(s, w, 0, grass, 7) && s == before);  // an hour whose species are not measured
+	PT_CHECK(!wild::arrive(s, w, 0, grass, 24) && s == before);  // no such hour
 }
 
 void meeting() {
@@ -208,7 +208,7 @@ void sweetScent() {
 		r = wild::scent(t, w, zone, tile, 12);
 		PT_CHECK(r && !*r && t == before);
 	}
-	PT_CHECK(!wild::scent(t, w, 0, water, 12) && !wild::scent(t, w, 0, grass, 7) && t == before);
+	PT_CHECK(!wild::scent(t, w, 0, water, 12) && !wild::scent(t, w, 0, grass, 24) && t == before);
 	wild::World none = w;
 	none.records[0]->grassRate = 0;
 	r = wild::scent(t, none, 0, grass, 12);

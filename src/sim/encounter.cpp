@@ -17,8 +17,20 @@ constexpr std::array<std::uint8_t, 11> slotStarts{20, 40, 50, 60, 70, 80, 85, 90
 constexpr std::uint32_t firstStepsGate = 5;  // percent, while the step counter is below 5
 constexpr std::uint32_t firstRateCheck = 30;  // percent; not the record's rate (encounters.md: where it comes from is open)
 
-// The slot draw and the Pokémon it picks, at 12:00.
-WildEncounter slotOf(Lcg &field, const formats::EncounterRecord &record) {
+// The hours of the clock's periods for slots 2 and 3 (encounters.md, The hour): from 4 the record's own species,
+// from 10 the day pair, from 20 the night pair, which holds until 4.
+constexpr std::uint8_t kMorningFrom = 4, kDayFrom = 10, kNightFrom = 20, kHours = 24;
+
+// The species slot 2 or 3 gives at `hour`.
+std::uint16_t hourSpecies(const formats::EncounterRecord &record, std::uint8_t slot, std::uint8_t hour) {
+	if (hour >= kMorningFrom && hour < kDayFrom) {
+		return record.grass[slot].species;
+	}
+	return hour >= kDayFrom && hour < kNightFrom ? record.day[slot - 2] : record.night[slot - 2];
+}
+
+// The slot draw and the Pokémon it picks at `hour`.
+WildEncounter slotOf(Lcg &field, const formats::EncounterRecord &record, std::uint8_t hour) {
 	const std::uint32_t b = bucket(field.next());
 	std::uint8_t slot = 0;
 	while (slot < slotStarts.size() && b >= slotStarts[slot]) {
@@ -26,14 +38,14 @@ WildEncounter slotOf(Lcg &field, const formats::EncounterRecord &record) {
 	}
 	WildEncounter e{.slot = slot, .species = record.grass[slot].species, .level = record.grass[slot].level};
 	if (slot == 2 || slot == 3) {
-		e.species = record.day[slot - 2];  // at 12:00 the day species, at the slot's own level
+		e.species = hourSpecies(record, slot, hour);  // at the slot's own level
 	}
 	return e;
 }
 
 rom::Result<void> measured(std::uint8_t hour) {
-	if (hour != 12) {
-		return std::unexpected(rom::Error{std::format("encounter: the species at hour {} are not measured", hour)});
+	if (hour >= kHours) {
+		return std::unexpected(rom::Error{std::format("encounter: no hour {}", hour)});
 	}
 	return {};
 }
@@ -48,7 +60,7 @@ rom::Result<std::optional<WildEncounter>> scentDraw(Lcg &field, const formats::E
 	if (auto ok = measured(hour); !ok) {
 		return std::unexpected(ok.error());
 	}
-	return slotOf(field, record);
+	return slotOf(field, record, hour);
 }
 
 rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &steps,
@@ -69,7 +81,7 @@ rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &st
 	if (bucket(field.next()) >= firstRateCheck || bucket(field.next()) >= record.grassRate) {
 		return std::optional<WildEncounter>{};
 	}
-	return slotOf(field, record);
+	return slotOf(field, record, hour);
 }
 
 }  // namespace pt::sim

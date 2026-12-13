@@ -48,6 +48,7 @@ formats::EncounterRecord record(std::uint32_t rate) {
 	for (std::uint8_t i = 0; i < 12; ++i)
 		r.grass[i] = {.level = static_cast<std::uint8_t>(2 + i), .species = static_cast<std::uint16_t>(1 + i)};
 	r.day = {101, 102};
+	r.night = {201, 202};
 	return r;
 }
 
@@ -117,13 +118,13 @@ void slots() {
 void refuses() {
 	Lcg r{1};
 	std::uint8_t steps = 0;
-	PT_CHECK(!sim::grassStep(r, steps, record(30), 20));
+	PT_CHECK(!sim::grassStep(r, steps, record(30), 24));
 	auto none = sim::grassStep(r, steps, record(0), 12);
 	PT_CHECK(none && !none->has_value() && r.state == 1);
 }
 
 // Sweet Scent (field-movement.md, From the party menu): one draw, the slot's, whatever its value; none at rate 0, with
-// no draw; hours other than 12 refused.
+// no draw; an hour past 23 refused.
 void scent() {
 	const auto rec = record(10);
 	for (std::uint32_t seed : {0u, 0x12345678u, 0xFFFFFFFFu, 0x9ABCDEF0u}) {
@@ -139,7 +140,24 @@ void scent() {
 	Lcg r{7};
 	auto none = sim::scentDraw(r, record(0), 12);
 	PT_CHECK(none && !none->has_value() && r.state == 7);
-	PT_CHECK(!sim::scentDraw(r, rec, 20));
+	PT_CHECK(!sim::scentDraw(r, rec, 24));
+}
+
+// Slots 2 and 3 by the hour (encounters.md, The hour): the record's own species from 4 to 9, the day pair from 10 to
+// 19, the night pair from 20 to 3, at the slot's own level.
+void hours() {
+	const auto rec = record(10);
+	const std::uint32_t edge = 40 * 656u;  // the first value of slot 2's bucket
+	for (std::uint8_t hour = 0; hour < 24; ++hour) {
+		for (std::uint8_t slot = 2; slot <= 3; ++slot) {
+			Lcg r{before(static_cast<std::uint16_t>(edge + (slot - 2u) * 10u * 656u))};
+			auto e = sim::scentDraw(r, rec, hour);
+			const std::uint16_t want = hour >= 4 && hour < 10    ? rec.grass[slot].species
+			                           : hour >= 10 && hour < 20 ? rec.day[slot - 2]
+			                                                     : rec.night[slot - 2];
+			PT_CHECK(e && *e && (*e)->slot == slot && (*e)->species == want && (*e)->level == rec.grass[slot].level);
+		}
+	}
 }
 
 void gamesTrials() {
@@ -191,6 +209,7 @@ int main() {
 	slots();
 	refuses();
 	scent();
+	hours();
 	gamesTrials();
 	return test::finish("rng_test");
 }
