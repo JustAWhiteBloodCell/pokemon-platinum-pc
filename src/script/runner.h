@@ -366,6 +366,9 @@ struct Input {
 	std::optional<std::uint8_t> poffinsHeld = {};
 	// Amity Square's finds (`accessoryFinds`), asked by 535; empty where no code is given, and 535 then fails.
 	std::span<const std::uint16_t> accessoryFinds = {};
+	// Where 516's warp leads: the return point's zone and facing, on its warp's tile or with none its own tile; none
+	// where no field is given or the point leads nowhere, and 516 then fails.
+	std::optional<WarpTo> returnPoint = {};
 };
 
 // What a command leaves its script to do next.

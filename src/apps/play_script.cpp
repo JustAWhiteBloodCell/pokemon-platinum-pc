@@ -321,6 +321,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.filledBoxSlots = filledBoxSlots(wild_);
 	told.partyConditions = partyConditions(wild_);
 	told.returnZone = static_cast<std::uint16_t>(state.returnPoint.zone);  // 16 bits, as 284 reads it
+	told.returnPoint = returnWarp(state.returnPoint);
 	told.facing = static_cast<std::uint8_t>(state.facing);
 	// 524's word: the talked-to person's event word 6 (script-commands/500-599.md, Command 524).
 	if (state.talking) {

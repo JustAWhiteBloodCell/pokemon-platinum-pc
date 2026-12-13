@@ -181,6 +181,9 @@ public:
 	const Garden &garden() const { return garden_; }
 	// The patch of the person talked to: a person of sim::berries::kPatchLook, by its parameter; none for another.
 	[[nodiscard]] std::optional<std::uint16_t> talkedPatch(const sim::FieldState &state) const;
+	// Where 516 warps to from the return point `point` (script::Input::returnPoint): its warp's tile, or its own with no
+	// warp; none for a zone or warp that does not exist or a facing past 3.
+	[[nodiscard]] std::optional<script::WarpTo> returnWarp(const formats::LocationRecord &point) const;
 	// The game clock's hour, 0-23.
 	[[nodiscard]] std::uint8_t hour() const { return hour_; }
 	// One frame of play, whatever has it: the play time counts in every state (saves.md, Play time).

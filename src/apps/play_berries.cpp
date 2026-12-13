@@ -1,5 +1,5 @@
 // The berry patches as play keeps them: from the save and back, what the scripts read of the patch talked to, and
-// the changes they ask of it (docs/design/berries.md, Commands).
+// the changes they ask of it (docs/design/berries.md, Commands). Also where 516's warp leads.
 
 #include "apps/play.h"
 
@@ -67,6 +67,23 @@ rom::Result<void> takeTreeChanges(Garden &g, script::ScriptState &scripts, std::
 		sim::berries::plant(p, berry, growth);
 	}
 	return {};
+}
+
+std::optional<script::WarpTo> Game::returnWarp(const formats::LocationRecord &point) const {
+	constexpr std::uint32_t kFacings = 4, kMostZone = 0xFFFF;
+	if (point.zone > kMostZone || point.facing >= kFacings) {
+		return std::nullopt;
+	}
+	const auto zone = static_cast<std::uint16_t>(point.zone);
+	const auto facing = static_cast<std::uint8_t>(point.facing);
+	if (point.warp == formats::kNoWarp) {
+		return script::WarpTo{zone, static_cast<std::uint16_t>(point.x), static_cast<std::uint16_t>(point.z), facing};
+	}
+	auto warp = world_->warp(zone, point.warp);
+	if (!warp) {
+		return std::nullopt;
+	}
+	return script::WarpTo{zone, warp->x, warp->z, facing};
 }
 
 std::optional<std::uint16_t> Game::talkedPatch(const sim::FieldState &state) const {

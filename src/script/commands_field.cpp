@@ -259,6 +259,18 @@ Result<Flow> onWarpPlayer(Machine &m) {
 	return Flow::Yield;
 }
 
+// 516 (script-commands/500-599.md, Command 516): no operands; a warp to the return point (Input::returnPoint), waiting
+// as 190 does until the field has made it.
+Result<Flow> onWarpBack(Machine &m) {
+	const std::optional<WarpTo> &to = m.input().returnPoint;
+	if (!to) {
+		return fail("516 warps to the return point, and none is given here");
+	}
+	m.state().warpTo = *to;
+	m.context().until = Until::Warp;
+	return Flow::Yield;
+}
+
 // 812 (script-commands/800-899.md, Command 812): a mask variable, then a table, x and y, each a value.
 Result<Flow> onMarkSpot(Machine &m) {
 	auto mask = m.u16();
@@ -548,6 +560,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::BlankScreens, onBlankScreens);
 	c.set(Command::PickWarps, onPickWarps);
 	c.set(Command::WarpPlayer, onWarpPlayer);
+	c.set(Command::WarpBack, onWarpBack);
 	c.set(Command::MarkSpot, onMarkSpot);
 	c.set(Command::CutIn, onCutIn);
 	c.set(Command::RockClimb, mount(Command::RockClimb, MountKind::Climb, 0));

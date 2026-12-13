@@ -192,6 +192,7 @@ enum class Command : std::uint16_t {
 	StartFade = 188,
 	WaitFade = 189,
 	WarpPlayer = 190,
+	WarpBack = 516,
 	RockClimb = 191,
 	Surf = 192,
 	Waterfall = 193,

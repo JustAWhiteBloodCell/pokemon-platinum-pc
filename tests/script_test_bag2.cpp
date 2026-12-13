@@ -130,6 +130,23 @@ void bag2() {
 		script::ScriptState e;
 		PT_CHECK(!runAll(e, b.done()));
 	}
+	// 516 asks the field for a warp to the return point it is given and waits as 190 does
+	// (tools/harness/script_warp_back.py); with none given it stops.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(warpBack).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		script::Input in;
+		in.returnPoint = script::WarpTo{412, 2, 3, 1};
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK((s.warpTo == script::WarpTo{412, 2, 3, 1}) && s.contexts.size() == 1);
+		s.warpTo.reset();
+		PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty());
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file), {}));
+	}
 	// 328 opens shop list L (a value) and waits until whoever runs the shop clears it; L past 19 stops. 327 opens the
 	// badge mart, its operand unused.
 	{
