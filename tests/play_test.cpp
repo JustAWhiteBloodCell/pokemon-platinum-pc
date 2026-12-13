@@ -459,6 +459,7 @@ void playersRom() {
 	triggerRunAndBike(*image, options);
 	warpUnderTrigger(*image, options);
 	trainerSees(*image, options);
+	cutAndSmash(*image, options);
 	companionPair(*image, options);
 	servedAtOnce();
 	swirlServed();

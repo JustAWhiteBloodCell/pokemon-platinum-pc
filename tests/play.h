@@ -55,6 +55,7 @@ void messageAtOnce(const rom::Image &image, const apps::PlayOptions &base);
 void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base);
 void storeListsFilled(const rom::Image &image, const apps::PlayOptions &base);
 void trainerSees(const rom::Image &image, const apps::PlayOptions &base);
+void cutAndSmash(const rom::Image &image, const apps::PlayOptions &base);
 void companionPair(const rom::Image &image, const apps::PlayOptions &base);
 void servedAtOnce();
 void frontierGiven();

@@ -515,4 +515,46 @@ void trainerSees(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
+// Cut and Rock Smash (talking.md, The person talked to): talked to from below with a party member that knows the
+// move, Eterna's tree (zone 65, id 14, flag 32) and a rock of zone 199 (id 1, flag 32) run their script through the
+// cut-in; the person goes and the hide flag is set. A talk puts the person's id in 0x800D, which 101 removes.
+void cutAndSmash(const rom::Image &image, const apps::PlayOptions &base) {
+	struct Obstacle {
+		std::uint16_t zone, move;
+		std::int32_t x, z;
+	};
+	constexpr std::uint16_t kCut = 15, kRockSmash = 249, kHideFlag = 32;
+	constexpr std::uint8_t kAllBadges = 0xFF;
+	for (const Obstacle o : {Obstacle{65, kCut, 304, 521}, Obstacle{199, kRockSmash, 19, 28}}) {
+		sim::battle::Battler lead;
+		lead.species = 387;
+		lead.level = 30;
+		lead.hp = lead.maxHp = 80;
+		lead.moves = {o.move, 33, 0, 0};
+		apps::PlayOptions options = base;
+		options.party = {lead};
+		options.badges = kAllBadges;
+		options.zone = o.zone;
+		options.at = std::array<std::int32_t, 2>{o.x, o.z + 1};
+		options.facing = sim::Facing::Up;
+		auto made = apps::Game::create(image, options);
+		PT_CHECK(made.has_value());
+		if (!made)
+			continue;
+		apps::Game &g = **made;
+		const auto standing = [&] {
+			return std::ranges::any_of(g.state().people, [&](const sim::Person &p) { return p.x == o.x && p.z == o.z; });
+		};
+		PT_CHECK(standing() && g.step({}, true).has_value() && g.state().talking.has_value());
+		bool cutIn = false;
+		for (int k = 0; k < 3000 && !g.scripts().contexts.empty(); ++k) {
+			cutIn = cutIn || g.scripts().cutIn.has_value();
+			PT_CHECK(g.step({}, k % 8 == 0).has_value());
+		}
+		const auto hidden = script::flag(g.scripts(), kHideFlag);
+		std::printf("play_test: move %u in zone %u: cut-in %d, standing %d\n", o.move, o.zone, cutIn, standing());
+		PT_CHECK(g.scriptError().empty() && cutIn && !standing() && hidden && *hidden);
+	}
+}
+
 }  // namespace pt::play_test

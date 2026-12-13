@@ -28,4 +28,5 @@ talking to Eterna's tree (zone 65, id 14) with a party member that knows Cut run
 flag 32 is set, and a rock of zone 199 (id 1) the same with Rock Smash. Those flags are cleared on the next map load
 ([map-load.md](map-load.md)), so the tree and the rock come back.
 
-In the engine: `FieldWorld::talk` sets 0x800D to the person's id once their script has started.
+In the engine: `FieldWorld::talk` sets 0x800D to the person's id once their script has started; `play_test`'s
+`cutAndSmash` cuts the tree and smashes the rock above.
