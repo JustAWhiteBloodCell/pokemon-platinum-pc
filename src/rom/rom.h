@@ -72,8 +72,14 @@ struct Names {
 	std::map<std::uint16_t, std::string> files;  // file id to full path
 };
 
+// The bytes of the header at the start of an image.
+inline constexpr std::size_t headerSize = 0x200;
+
 // Each reader checks what it reads against the image and returns an error naming what is wrong.
 Result<Header> readHeader(Bytes image);
+// The header from its own bytes alone (headerSize of them or more): the CRC is checked, but not whether the code and
+// tables lie inside an image. Enough to tell which game a file is without reading all of it.
+Result<Header> readHeaderFields(Bytes first);
 Result<std::vector<Range>> readFat(Bytes image, const Header &header);
 Result<std::vector<Overlay>> readOverlays(Bytes image, const Header &header);
 Result<Names> readNames(Bytes fnt, std::size_t fileCount);

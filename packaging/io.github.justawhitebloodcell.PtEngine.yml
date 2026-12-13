@@ -1,5 +1,5 @@
-# The Flatpak of the engine (docs/design/release.md). It holds no game content: the player picks their own ROM on
-# the first run. tools/package.py builds it into build/package/ and writes the bundle; it checks first that the
+# The Flatpak of the engine (docs/design/release.md). It holds no game content: the player's own ROM is found in
+# the folders below, read-only, or picked on the first run. tools/package.py builds it into build/package/ and writes the bundle; it checks first that the
 # pinned files below match cmake/sources.cmake. The desktop file, metainfo and icon are inline, as the repository
 # keeps only known text types.
 app-id: io.github.justawhitebloodcell.PtEngine
@@ -14,6 +14,11 @@ finish-args:
   - --socket=fallback-x11
   - --share=ipc           # X11's shared memory
   - --socket=pulseaudio
+  - --filesystem=~/Emulation/roms:ro   # where the ROM is looked for (rom_pick.h): EmuDeck's folder,
+  - --filesystem=/run/media:ro         # the Steam Deck's SD cards,
+  - --filesystem=~/ROMs:ro
+  - --filesystem=~/roms:ro
+  - --filesystem=xdg-download:ro
 modules:
   - name: pt-engine
     buildsystem: simple

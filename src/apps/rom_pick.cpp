@@ -2,9 +2,14 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cctype>
+#include <cstdint>
 #include <fstream>
 #include <system_error>
+
+#include "rom/rom.h"
 
 namespace pt::apps {
 namespace {
@@ -58,6 +63,55 @@ std::expected<void, std::string> rememberRom(const std::filesystem::path &config
 	return {};
 }
 
+std::vector<std::filesystem::path> romFolders(const std::filesystem::path &home, const std::filesystem::path &media) {
+	const std::filesystem::path emuDeck = std::filesystem::path("Emulation") / "roms" / "nds";
+	std::vector<std::filesystem::path> folders{home / emuDeck};
+	std::error_code error;
+	std::vector<std::filesystem::path> cards;
+	for (const auto &entry : std::filesystem::directory_iterator(media, error)) {
+		cards.push_back(entry.path());
+		for (const auto &inner : std::filesystem::directory_iterator(entry.path(), error)) {
+			cards.push_back(inner.path());
+		}
+	}
+	std::ranges::sort(cards);
+	for (const auto &card : cards) {
+		folders.push_back(card / emuDeck);
+	}
+	for (const char *name : {"ROMs", "roms", "Downloads"}) {
+		folders.push_back(home / name);
+		folders.push_back(home / name / "nds");
+	}
+	return folders;
+}
+
+std::optional<std::filesystem::path> findRom(const std::vector<std::filesystem::path> &folders) {
+	for (const auto &folder : folders) {
+		std::error_code error;
+		std::vector<std::filesystem::path> files;
+		for (const auto &entry : std::filesystem::directory_iterator(folder, error)) {
+			std::string extension = entry.path().extension().string();
+			std::ranges::transform(extension, extension.begin(), [](unsigned char c) { return std::tolower(c); });
+			if (extension == ".nds" && entry.is_regular_file(error)) {
+				files.push_back(entry.path());
+			}
+		}
+		std::ranges::sort(files);
+		for (const auto &file : files) {
+			std::vector<std::uint8_t> first(rom::headerSize);
+			std::ifstream in(file, std::ios::binary);
+			if (!in.read(reinterpret_cast<char *>(first.data()), static_cast<std::streamsize>(first.size()))) {
+				continue;
+			}
+			auto header = rom::readHeaderFields(first);
+			if (header && rom::checkSupported(*header)) {
+				return file;
+			}
+		}
+	}
+	return std::nullopt;
+}
+
 std::expected<std::optional<std::filesystem::path>, std::string> askForRom() {
 	if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
 		return std::unexpected(std::string("the file dialog needs video: ") + SDL_GetError());
@@ -76,25 +130,30 @@ std::expected<std::optional<std::filesystem::path>, std::string> askForRom() {
 	return answer.chosen;
 }
 
-std::expected<std::filesystem::path, std::string> pickRom(const std::optional<std::filesystem::path> &config) {
+std::expected<std::filesystem::path, std::string> pickRom(const std::optional<std::filesystem::path> &config,
+                                                         const std::vector<std::filesystem::path> &folders) {
 	if (config) {
 		if (auto remembered = rememberedRom(*config)) {
 			return *remembered;
 		}
 	}
-	auto asked = askForRom();
-	if (!asked) {
-		return std::unexpected(asked.error());
+	std::optional<std::filesystem::path> chosen = findRom(folders);
+	if (!chosen) {
+		auto asked = askForRom();
+		if (!asked) {
+			return std::unexpected(asked.error());
+		}
+		chosen = *asked;
 	}
-	if (!*asked) {
+	if (!chosen) {
 		return std::unexpected(std::string("no ROM chosen: give one with --rom, or pick one when asked"));
 	}
 	if (config) {
-		if (auto kept = rememberRom(*config, **asked); !kept) {
+		if (auto kept = rememberRom(*config, *chosen); !kept) {
 			return std::unexpected(kept.error());
 		}
 	}
-	return **asked;
+	return *chosen;
 }
 
 }  // namespace pt::apps

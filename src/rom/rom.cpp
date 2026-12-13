@@ -9,7 +9,6 @@
 namespace pt::rom {
 namespace {
 
-constexpr std::size_t headerSize = 0x200;
 constexpr std::size_t fatEntrySize = 8;
 constexpr std::size_t overlayEntrySize = 32;
 constexpr std::size_t directoryEntrySize = 8;
@@ -127,10 +126,10 @@ private:
 
 }  // namespace
 
-Result<Header> readHeader(Bytes image) {
-	if (image.size() < headerSize)
-		return fail(std::format("the image has {} bytes, fewer than a header's {}", image.size(), headerSize));
-	Bytes h = image.first(headerSize);
+Result<Header> readHeaderFields(Bytes first) {
+	if (first.size() < headerSize)
+		return fail(std::format("the image has {} bytes, fewer than a header's {}", first.size(), headerSize));
+	Bytes h = first.first(headerSize);
 	if (crc16(h.first(0x15E)) != le16(h, 0x15E))
 		return fail("header CRC does not match: not a DS image, or a damaged one");
 	Header header;
@@ -145,6 +144,14 @@ Result<Header> readHeader(Bytes image) {
 	header.arm7Overlays = rangeAt(h, 0x58);
 	header.banner = le32(h, 0x68);
 	header.used = le32(h, 0x80);
+	return header;
+}
+
+Result<Header> readHeader(Bytes image) {
+	auto fields = readHeaderFields(image);
+	if (!fields)
+		return fields;
+	Header header = *fields;
 	for (auto [code, what] : {std::pair{header.arm9, "ARM9 code"}, std::pair{header.arm7, "ARM7 code"}}) {
 		Range range{code.romOffset, static_cast<std::uint32_t>(std::min<std::uint64_t>(
 		                                std::uint64_t{code.romOffset} + code.size, UINT32_MAX))};

@@ -86,6 +86,9 @@ int fail(const std::string &message) {
 
 namespace {
 
+// Where Linux mounts SD cards and USB drives; the Steam Deck's cards are here (apps::romFolders).
+constexpr const char *kRemovableMedia = "/run/media";
+
 // The battery save in `path`, if there is one: the save and its bytes.
 rom::Result<std::optional<std::pair<formats::Save, std::vector<std::uint8_t>>>> readSaveFile(const std::string &path) {
 	if (path.empty() || !std::filesystem::exists(path)) {
@@ -113,7 +116,10 @@ int main(int argc, char **argv) {
 	Args &args = *parsed;
 	// With a window and no ROM given, the remembered one or the player's pick (docs/design/release.md).
 	if (args.romPath.empty() && args.picture.empty() && args.benchSeconds <= 0) {
-		auto picked = apps::pickRom(user::configDirectory(user::processEnvironment()));
+		const user::Environment environment = user::processEnvironment();
+		const char *home = environment("HOME");
+		auto picked = apps::pickRom(user::configDirectory(environment),
+		                            home ? apps::romFolders(home, kRemovableMedia) : std::vector<std::filesystem::path>{});
 		if (!picked) {
 			return fail(picked.error());
 		}

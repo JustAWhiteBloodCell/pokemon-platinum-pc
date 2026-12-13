@@ -24,7 +24,8 @@ bundle as an artifact, and attaches it to a release on a `v*` tag.
 ## The sandbox
 
 The app asks for the GPU (`--device=dri`), gamepads (`--device=input`), Wayland with X11 as a fallback, PulseAudio,
-and nothing of the home folder. The ROM comes through the file chooser portal. Its own folders are the Flatpak's
+and read-only the folders where the ROM is looked for (The ROM): `~/Emulation/roms`, `/run/media`, `~/ROMs`, `~/roms`
+and Downloads. Nothing else of the home folder. A ROM elsewhere comes through the file chooser portal. Its own folders are the Flatpak's
 under `~/.var/app/io.github.justawhitebloodcell.PtEngine/`: `config/pokemon-platinum-pc/` (controls and the ROM's
 path), `data/game.sav` (the save) and `cache/pokemon-platinum-pc/` (converted assets). The window's title is the
 app's name, PT Engine.
@@ -33,16 +34,21 @@ app's name, PT Engine.
 
 `pt_play` with a window and no `--rom` reads the path in `rom-path.txt` in its config folder
 (`user::configDirectory`). With none, or one that
-names no file, it opens the system's open-file dialog (SDL's, which in the Flatpak is the portal's) and keeps the
-path chosen. The portal's path stays readable on later runs. `--rom` and `PT_ROM` still win, and a run without a
+names no file, it looks for the ROM: the first `.nds` file whose header says Platinum (US), in EmuDeck's
+`~/Emulation/roms/nds`, the same folder on an SD card under `/run/media`, then `~/ROMs`, `~/roms` and `~/Downloads`
+(and an `nds` folder in each). Only the header's 512 bytes are read. With none found, it opens the system's
+open-file dialog (SDL's, which in the Flatpak is the portal's). It keeps the path found or chosen. The portal's path stays readable on later runs. `--rom` and `PT_ROM` still win, and a run without a
 window (`--picture`, `--bench`) still needs one of them. Nothing downloads a ROM. `rom_pick_test` checks the kept
-path: read back, replaced, and not kept when it names no file or is empty.
+path: read back, replaced, and not kept when it names no file or is empty; and the search, on synthetic images: another
+game, a file shorter than a header and a file not named `.nds` are passed over, and EmuDeck's folder comes first.
 
 ## On a Steam Deck
 
 1. In Desktop Mode, copy the bundle to the Deck and install it:
    `flatpak install --user io.github.justawhitebloodcell.PtEngine.flatpak` (the runtime comes from Flathub).
-2. Run PT Engine once from the application menu and pick the ROM in the dialog. It is remembered.
+2. Put the ROM in `~/Emulation/roms/nds` (EmuDeck's folder, on the Deck or its SD card), `~/ROMs` or Downloads, and
+   PT Engine finds it. Elsewhere, run PT Engine once from the application menu and pick it in the dialog. Either is
+   remembered.
 3. In Steam: Add a Game, Add a Non-Steam Game, tick PT Engine. Steam runs it with `flatpak run`.
 4. In Game Mode it starts at the title. Steam Input's gamepad is read as a gamepad; the controls are the engine's
    (docs/design/controls.md).
