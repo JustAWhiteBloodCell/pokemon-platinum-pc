@@ -266,6 +266,9 @@ struct Save {
 	// start, and bit X when photo X of the 5 from + 0x4FC (0x98 bytes each) has it (script-commands/300-399.md,
 	// Commands 302 and 303). Read only.
 	std::uint16_t usedRecords = 0;
+	// 304's word (script-commands/300-399.md, Command 304): written into record 0's block at + 0x40 as 0xFFFF, + 0x42
+	// kept, the word, 0xFFFF; none leaves the block. Not read.
+	std::optional<std::uint16_t> giftWord;
 	std::uint8_t usedPhotos = 0;
 	// Section 10's special slot, + 0x700 to + 0x723 (block 0 + 0x27C4): a u32 tag and its data, which 754 resets
 	// (script-commands/700-799.md, Command 754). Written back.

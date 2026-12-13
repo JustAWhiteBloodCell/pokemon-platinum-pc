@@ -362,7 +362,8 @@ private:
 	SavedPhrase phrase_;
 	std::optional<Signature> signature_;  // 299's, over the save's
 	Garden garden_;  // the berry patches
-	PoffinCase poffinCase_ = emptyPoffinCase();  // section 16's Poffin case: the save's, with 649's Poffins
+	PoffinCase poffinCase_ = emptyPoffinCase();
+	std::optional<std::uint16_t> giftWord_;  // 304's word for save section 14's record 0, once a script gives one  // section 16's Poffin case: the save's, with 649's Poffins
 	sim::clock::Stored clock_;      // the game clock's record: the last reading ticked on and the day count
 	sim::clock::Moment clockStart_;  // the RTC's reading when play began, an input (PlayOptions::date, hour, ...)
 	std::uint64_t clockFrames_ = 0;  // frames counted since, which move the RTC

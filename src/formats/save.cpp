@@ -61,7 +61,7 @@ constexpr std::uint8_t extraSaveBit = 0x01;
 constexpr std::size_t phraseAt = 0x2818, phraseUnlocksAt = 0xCEB0;
 // Section 14's records and photos, and the u32 that marks one in use (script-commands/300-399.md, Commands 302 and
 // 303); section 10's special slot (script-commands/700-799.md, Command 754).
-constexpr std::size_t recordsInUseAt = 0x4644, recordInUseBytes = 0x74, recordsInUse = 11;
+constexpr std::size_t recordsInUseAt = 0x4644, recordInUseBytes = 0x74, recordsInUse = 11, giftBlockAt = 0x4684;
 constexpr std::size_t photosInUseAt = recordsInUseAt + 0x4FC, photoInUseBytes = 0x98, photosInUse = 5;
 constexpr std::uint32_t inUseMark = 0x2345;
 constexpr std::size_t specialSlotAt = 0x27C4;
@@ -617,6 +617,11 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	put32(b + trainerIdAt, s.trainerId);
 	put32(b + moneyAt, s.money);
 	put16(b + coinsAt, s.coins);
+	for (const std::size_t i : {0u, 2u, 3u}) {  // 0xFFFF, + 0x42 kept, the word, 0xFFFF; none leaves the block
+		if (s.giftWord) {
+			put16(b + giftBlockAt + 2 * i, i == 2 ? *s.giftWord : 0xFFFF);
+		}
+	}
 	std::ranges::copy(s.store, b + storeAt);
 	std::ranges::copy(s.storeSecond, b + storeSecondAt);
 	std::ranges::copy(s.storeThird, b + storeThirdAt);

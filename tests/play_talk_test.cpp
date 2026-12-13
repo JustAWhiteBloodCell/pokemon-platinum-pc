@@ -168,10 +168,10 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		std::vector<std::uint8_t> wrong = mid;
 		// The phrase after the goods held, then 299's signature's mark and bytes, the egg steps, section 12's three
 		// lists, the garden's records and unread bits, the Poffin case, and the clock (running, two readings, the day
-		// count, the frames).
+		// count, the frames) and 304's word.
 		constexpr std::size_t kGardenBytes =
 				formats::berries::kPatchRecordBytes + formats::berries::kPatches / 8 + formats::kPoffinCaseBytes;
-		constexpr std::size_t kClockBytes = 1 + 7 + 4 + 7 + 8;
+		constexpr std::size_t kClockBytes = 1 + 7 + 4 + 7 + 8 + 3;
 		constexpr std::size_t kPhraseBytes =
 				16 + 1 + formats::signatureBytes + 1 + 3 * formats::kStoreListBytes + kGardenBytes + kClockBytes;
 		wrong[wrong.size() - kPhraseBytes - 2] = 0xFF;  // the Battle Points held past 9999

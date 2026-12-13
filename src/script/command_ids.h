@@ -248,6 +248,7 @@ enum class Command : std::uint16_t {
 	WriteSave = 301,
 	RecordUsed = 302,
 	PhotoUsed = 303,
+	GiftWord = 304,
 	GiveWatch = 305,
 	HasWatch = 306,
 	AddWatchApp = 307,

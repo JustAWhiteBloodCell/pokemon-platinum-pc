@@ -69,6 +69,9 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	if (auto changed = takeTreeChanges(garden, scripts, talkedPatch(state), growth_); !changed) {
 		return changed;
 	}
+	const std::optional<std::uint16_t> giftWord = std::exchange(scripts.giftWord, std::nullopt).or_else([&] {
+		return giftWord_;
+	});
 	PoffinCase poffinCase = poffinCase_;
 	if (auto taken = takePoffins(poffinCase, scripts); !taken) {
 		return taken;
@@ -119,6 +122,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	wild_ = std::move(wild);
 	garden_ = std::move(garden);
 	poffinCase_ = poffinCase;
+	giftWord_ = giftWord;
 	eggSteps_ = eggSteps;
 	scripts_ = std::move(scripts);
 	phrase_.trendy = scripts_.trendyWords.value_or(phrase_.trendy);  // 637's (script-commands/600-699.md)

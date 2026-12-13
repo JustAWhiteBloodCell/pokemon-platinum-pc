@@ -65,6 +65,8 @@ struct ScriptState {
 	std::optional<std::uint8_t> treePose;
 	// Made by 649, for whoever keeps the save to put in the Poffin case's first free slots, in order, and clear.
 	std::vector<Poffin> poffinsMade;
+	// Given by 304: the word for record 0 of save section 14, for whoever keeps the save to write and clear.
+	std::optional<std::uint16_t> giftWord;
 	// Opened by the screen commands (game-scripts.md, Screens); whoever runs the screen clears this when it is left,
 	// and the script goes on. Play runs none of them yet (O153).
 	std::optional<Screen> screen;

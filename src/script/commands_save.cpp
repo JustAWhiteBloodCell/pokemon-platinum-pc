@@ -402,6 +402,17 @@ Result<Flow> onPhotoUsed(Machine &m) {
 	return recordInUse(m, kPhotos, photos ? std::optional<std::uint16_t>{*photos} : std::nullopt);
 }
 
+// 304 (script-commands/300-399.md, Command 304): a word (a value) for record 0 of save section 14, which whoever keeps
+// the save writes; the game writes it whether the record is in use or not.
+Result<Flow> onGiftWord(Machine &m) {
+	auto word = values<1>(m);
+	if (!word) {
+		return std::unexpected(word.error());
+	}
+	m.state().giftWord = (*word)[0];
+	return Flow::Continue;
+}
+
 // 557 (script-commands/500-599.md, Command 557): mode 1 sets the marks, mode 2 reads section 7's; another mode writes
 // nothing, as the game does past its error routine.
 Result<Flow> onSection7Mark(Machine &m) {
@@ -705,6 +716,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::StartSwarms, onStartSwarms);
 	c.set(Command::RecordUsed, onRecordUsed);
 	c.set(Command::PhotoUsed, onPhotoUsed);
+	c.set(Command::GiftWord, onGiftWord);
 	c.set(Command::EggWaiting, onEggWaiting);
 	c.set(Command::DayCareEgg, onEggWaiting);
 	for (const UndergroundCount count : kUndergroundCounts) {

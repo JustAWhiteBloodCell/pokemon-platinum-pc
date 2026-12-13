@@ -342,6 +342,15 @@ void bag6() {
 		PT_CHECK((s.poffinsMade[1] == script::Poffin{27, 2, 0, 0, 2, 2, 9, 0}) && s.fieldSeed);
 		auto back = script::load(script::save(s));
 		PT_CHECK(back && back->poffinsMade == s.poffinsMade);
+		// 304 leaves its word for record 0 of section 14 (tools/harness/script_gift_word.py).
+		Builder w(1);
+		w.entry(0);
+		w.op(giftWord).u16(0x1A2B).op(cmd::end);
+		const Blob wf = w.done();
+		script::ScriptState u;
+		PT_CHECK(script::start(u, one(wf), {0, 0, 0}) && script::step(u, commands, one(wf), in) && u.giftWord == 0x1A2B);
+		auto worded = script::load(script::save(u));
+		PT_CHECK(worded && worded->giftWord == 0x1A2B);
 		in.fieldSeed = std::nullopt;  // a Poffin of none needs the generator
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), in));

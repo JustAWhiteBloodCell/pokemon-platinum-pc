@@ -73,6 +73,8 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.berriesPicked ? 1 : 0, 1);
 	put(out, s.treePose ? 1 : 0, 1);
 	put(out, s.treePose.value_or(0), 1);
+	put(out, s.giftWord ? 1 : 0, 1);
+	put(out, s.giftWord.value_or(0), 2);
 	put(out, s.poffinsMade.size(), 1);
 	for (const Poffin &p : s.poffinsMade) {
 		for (const std::uint8_t v : p) {
@@ -254,6 +256,13 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 	}
 	if (posed == 1) {
 		s.treePose = static_cast<std::uint8_t>(pose);
+	}
+	const auto worded = r.get(1), word = r.get(2);
+	if (worded > 1 || (worded == 0 && word != 0)) {
+		return fail("the script state has a bad word for section 14");
+	}
+	if (worded == 1) {
+		s.giftWord = static_cast<std::uint16_t>(word);
 	}
 	const auto made = r.get(1);
 	if (made > kPoffinSlots) {

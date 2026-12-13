@@ -57,8 +57,8 @@ constexpr std::size_t kBoxBytes = 15;
 // zeros for none; then the egg cycle's steps.
 // The tail after the goods held: the phrase, the signature, the egg steps, then section 12's three lists.
 // The garden's records and a bit for each unread one, the Poffin case, then the clock: running, the reading's 7 bytes, the day count,
-// the start's 7 bytes and the frames counted.
-constexpr std::size_t kUnreadBytes = formats::berries::kPatches / 8, kClockBytes = 1 + 7 + 4 + 7 + 8;
+// the start's 7 bytes, the frames counted, and 304's word (a mark and the word).
+constexpr std::size_t kUnreadBytes = formats::berries::kPatches / 8, kClockBytes = 1 + 7 + 4 + 7 + 8 + 3;
 constexpr std::size_t kGardenBytes = formats::berries::kPatchRecordBytes + kUnreadBytes + formats::kPoffinCaseBytes;
 constexpr std::size_t kPhraseOnlyBytes = 16, kPhraseBytes = kPhraseOnlyBytes + 1 + formats::signatureBytes + 1 +
 															 3 * formats::kStoreListBytes + kGardenBytes + kClockBytes;
@@ -121,6 +121,9 @@ std::vector<std::uint8_t> Game::save() const {
 	out.insert(out.end(), {a.year, a.month, a.day, a.weekday, a.hour, a.minute, a.second});
 	put32(out, static_cast<std::uint32_t>(clockFrames_));
 	put32(out, static_cast<std::uint32_t>(clockFrames_ >> 32));
+	out.push_back(giftWord_ ? 1 : 0);
+	out.push_back(static_cast<std::uint8_t>(giftWord_.value_or(0)));
+	out.push_back(static_cast<std::uint8_t>(giftWord_.value_or(0) >> 8));
 	return out;
 }
 
@@ -255,6 +258,13 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	clockStart_ = {bytes[at + 12], bytes[at + 13], bytes[at + 14], bytes[at + 15],
 				   bytes[at + 16], bytes[at + 17], bytes[at + 18]};
 	clockFrames_ = std::uint64_t{get32(bytes, at + 23)} << 32 | get32(bytes, at + 19);
+	if (bytes[at + 27] > 1) {
+		return fail("304's word's mark is neither 0 nor 1");
+	}
+	giftWord_ = std::nullopt;
+	if (bytes[at + 27] == 1) {
+		giftWord_ = static_cast<std::uint16_t>(bytes[at + 28] | bytes[at + 29] << 8);
+	}
 	date_ = {last.year, last.month, last.day};
 	state_ = std::move(*field);
 	scripts_ = std::move(*scripts);
