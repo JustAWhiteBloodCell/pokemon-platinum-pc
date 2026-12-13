@@ -331,6 +331,11 @@ inline constexpr std::uint8_t kWeatherEffects = 0x1F;
 // 357 read, set and clear kStepMarkFlag, which by the explainer's reading (`likely`) each completed step clears and
 // nothing reads.
 inline constexpr std::uint16_t kCompanionFlag = 0x961, kFameFlag = 0x964, kStepMarkFlag = 0x965;
+// The trainers who saw the player that ScriptState::sightings holds (script-commands/100-199.md, Commands 182-185).
+inline constexpr std::size_t kSightSlots = 2;
+// How the trainers who saw the player battle: one alone, the two people of one double trainer, or two trainers.
+enum class SightKind : std::uint8_t { One, Double, Two };
+inline constexpr std::uint8_t kLastSightKind = static_cast<std::uint8_t>(SightKind::Two);
 // The Pastoria Gym's water levels, 0 to this less 1, and the level 367 sets (script-commands/300-399.md, Command 367).
 inline constexpr std::uint8_t kWaterLevels = 3, kStartingWaterLevel = 1;
 // The Great Marsh tram's stops (script-commands/500-599.md, Commands 526 and 528): 0 to 2, and the stop 526 sets it at.

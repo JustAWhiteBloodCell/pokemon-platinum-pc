@@ -208,9 +208,84 @@ Result<Flow> onNotWonOrCaught(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// The sighting in slot `slot`, or why there is none (Commands 182-185).
+Result<ScriptState::Sighting *> sighting(Machine &m, std::uint16_t slot, Command command) {
+	if (slot >= kSightSlots || !m.state().sightings[slot]) {
+		return fail(std::format("{}: no trainer saw the player in slot {}", command, slot));
+	}
+	return &*m.state().sightings[slot];
+}
+
+// 182 (script-commands/100-199.md, Commands 182-185): a slot (a value). The field walks that trainer to the player.
+Result<Flow> onStartApproach(Machine &m) {
+	auto slot = values<1>(m);
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	auto seen = sighting(m, (*slot)[0], Command::StartApproach);
+	if (!seen) {
+		return std::unexpected(seen.error());
+	}
+	(*seen)->walking = true;
+	return Flow::Continue;
+}
+
+// 183: a slot (a value) and a variable, which gets 1 once that trainer's walk is over (or none was started), else 0.
+// It always waits a frame, so the script polls it.
+Result<Flow> onApproachDone(Machine &m) {
+	auto slot = values<1>(m);
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	auto target = m.u16();
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	const std::uint16_t n = (*slot)[0];
+	const bool walking = n < kSightSlots && m.state().sightings[n] && m.state().sightings[n]->walking;
+	auto set = setVariable(m.state(), *target, walking ? 0 : 1);
+	return set ? Result<Flow>(Flow::Yield) : std::unexpected(set.error());
+}
+
+// 184: a variable, which gets slot 0's kind (SightKind).
+Result<Flow> onSightKindOf(Machine &m) {
+	auto target = m.u16();
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	auto seen = sighting(m, 0, Command::SightKindOf);
+	if (!seen) {
+		return std::unexpected(seen.error());
+	}
+	auto set = setVariable(m.state(), *target, static_cast<std::uint16_t>((*seen)->kind));
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 185: a slot (a value) and a variable, which gets that slot's trainer.
+Result<Flow> onSightTrainer(Machine &m) {
+	auto slot = values<1>(m);
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	auto target = m.u16();
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	auto seen = sighting(m, (*slot)[0], Command::SightTrainer);
+	if (!seen) {
+		return std::unexpected(seen.error());
+	}
+	auto set = setVariable(m.state(), *target, (*seen)->trainer);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 }  // namespace
 
 void addBattleCommands(Commands &c) {
+	c.set(Command::StartApproach, onStartApproach);
+	c.set(Command::ApproachDone, onApproachDone);
+	c.set(Command::SightKindOf, onSightKindOf);
+	c.set(Command::SightTrainer, onSightTrainer);
 	c.set(Command::LastBattleEnd, onLastBattleEnd);
 	c.set(Command::GetDoubleTrainer, onGetDoubleTrainer);
 	c.set(Command::TrainerMusic, onTrainerMusic);

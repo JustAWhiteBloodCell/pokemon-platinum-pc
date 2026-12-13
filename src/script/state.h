@@ -411,6 +411,19 @@ struct ScriptState {
 		bool operator==(const Lift &) const = default;
 	};
 	std::optional<Lift> rideLift;
+	// A trainer who saw the player: the field fills one or two before it starts the sight script (sim::kSightScript), and
+	// 182-185 read them (script-commands/100-199.md, Commands 182-185). Both are dropped when no script runs.
+	struct Sighting {
+		std::uint8_t distance = 0;  // tiles from the trainer to the player, as the field gives it
+		std::uint8_t direction = 0;  // the trainer's facing toward the player (the field's facing numbers)
+		std::uint16_t script = 0;  // the trainer's own script
+		std::uint16_t trainer = 0;
+		SightKind kind = SightKind::One;  // slot 0's is the one 184 reads
+		std::uint16_t person = 0;  // the trainer's index in the zone's people events, by which the field moves it
+		bool walking = false;  // set by 182; the field clears it when the trainer's walk to the player ends
+		bool operator==(const Sighting &) const = default;
+	};
+	std::array<std::optional<Sighting>, kSightSlots> sightings;
 	// The prop animation 572 started, until it ends.
 	std::optional<PropAnimation> propAnimation;
 	std::optional<PropRounds> propRounds;

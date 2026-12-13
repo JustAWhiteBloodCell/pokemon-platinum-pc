@@ -151,6 +151,17 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.goodsShop ? 1 : 0, 1);
 	put(out, s.goodsShop ? s.goodsShop->kind : 0, 1);
 	put(out, s.goodsShop ? s.goodsShop->list : 0, 1);
+	for (const auto &seen : s.sightings) {
+		const ScriptState::Sighting one = seen.value_or(ScriptState::Sighting{});
+		put(out, seen ? 1 : 0, 1);
+		put(out, one.distance, 1);
+		put(out, one.direction, 1);
+		put(out, one.script, 2);
+		put(out, one.trainer, 2);
+		put(out, static_cast<std::uint8_t>(one.kind), 1);
+		put(out, one.person, 2);
+		put(out, one.walking ? 1 : 0, 1);
+	}
 }
 
 Result<void> loadRibbons(Reader &r, ScriptState &s) {
@@ -407,6 +418,18 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 	if (goodsOpen > 1 || (goodsOpen == 1 && (goodsKind < kGoodsKind || goodsKind > kLastGoodsKind ||
 											  goodsList >= kGoodsLists[goodsKind - kGoodsKind]))) {
 		return fail("the script state has a bad shop of goods");
+	}
+	for (auto &seen : s.sightings) {
+		const auto there = r.get(1), distance = r.get(1), direction = r.get(1), script = r.get(2), trainer = r.get(2);
+		const auto kind = r.get(1), person = r.get(2), walking = r.get(1);
+		if (there > 1 || kind > kLastSightKind || walking > 1) {
+			return fail("the script state has a bad sighting");
+		}
+		if (there == 1) {
+			seen = ScriptState::Sighting{static_cast<std::uint8_t>(distance), static_cast<std::uint8_t>(direction),
+										 static_cast<std::uint16_t>(script), static_cast<std::uint16_t>(trainer),
+										 static_cast<SightKind>(kind), static_cast<std::uint16_t>(person), walking == 1};
+		}
 	}
 	if (goodsOpen == 1) {
 		s.goodsShop = GoodsShop{static_cast<std::uint8_t>(goodsKind), static_cast<std::uint8_t>(goodsList)};

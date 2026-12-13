@@ -366,6 +366,38 @@ void bag1() {
 		in.movementOf = [](std::uint16_t) -> std::optional<std::uint16_t> { return std::nullopt; };
 		PT_CHECK(script::start(away, one(file), {0, 0, 0}) && !script::step(away, commands, one(file), in));
 	}
+	// The sight script's commands (Commands 182-185): 184 reads slot 0's kind, 185 a slot's trainer, 182 asks the field
+	// to walk a trainer up, and 183 gives 0 while it walks and 1 after, waiting a frame each time; both slots are
+	// dropped when the script ends. With no sighting each fails.
+	{
+		Builder f(3);
+		f.entry(0);
+		f.op(sightKindOf).u16(0x800C).op(sightTrainer).u16(0).u16(0x8004).op(sightTrainer).u16(1).u16(0x8005);
+		f.op(startApproach).u16(0).op(approachDone).u16(0).u16(0x8006).op(cmd::end);
+		f.entry(1);
+		f.op(sightTrainer).u16(1).u16(0x8005).op(cmd::end);
+		f.entry(2);
+		f.op(approachDone).u16(0).u16(0x8007).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		s.sightings[0] = script::ScriptState::Sighting{3, 1, 3203, 204, script::SightKind::Two, 5, false};
+		s.sightings[1] = script::ScriptState::Sighting{2, 1, 3206, 207, script::SightKind::Two, 6, false};
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		PT_CHECK(script::variable(s, 0x800C) == 2 && script::variable(s, 0x8004) == 204 &&
+				 script::variable(s, 0x8005) == 207 && script::variable(s, 0x8006) == 0);
+		PT_CHECK(s.sightings[0] && s.sightings[0]->walking && !s.sightings[1]->walking);
+		PT_CHECK(script::load(script::save(s)) == s);
+		s.sightings[0]->walking = false;  // the field's walk is over
+		PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty());
+		PT_CHECK(!s.sightings[0] && !s.sightings[1]);
+		script::ScriptState over;
+		over.sightings[0] = script::ScriptState::Sighting{};
+		PT_CHECK(script::start(over, one(file), {0, 0, 2}) && script::step(over, commands, one(file), {}) &&
+				 script::variable(over, 0x8007) == 1);
+		script::ScriptState none;
+		none.sightings[0] = script::ScriptState::Sighting{};
+		PT_CHECK(script::start(none, one(file), {0, 0, 1}) && !script::step(none, commands, one(file), {}));
+	}
 	// 355 reads flag 0x965 into a variable, 356 sets it and 357 clears it, each with no flag beside it changed
 	// (tools/harness/script_flag965.py).
 	for (const bool before : {false, true}) {

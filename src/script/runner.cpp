@@ -704,6 +704,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		}
 	}
 	state.contexts.resize(keep);
+	if (state.contexts.empty()) {
+		state.sightings = {};  // the sight script is over (Commands 182-185)
+	}
 	return out;
 }
 
