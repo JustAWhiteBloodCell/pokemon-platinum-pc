@@ -31,6 +31,7 @@ struct Scoring {
 	Screens targetScreens;
 	bool gravity;
 	bool guarded, targetGuarded;
+	bool misted;
 	std::array<bool, 2> winds;
 	Weather weather;
 	bool targetRocks;

@@ -268,7 +268,8 @@ void intimidate(BattleState &state, std::uint8_t battler) {
 	constexpr std::array kAttackKept{Ability::ClearBody, Ability::WhiteSmoke, Ability::HyperCutter};
 	for (std::uint8_t foe = battler % kSides ^ 1u; foe < state.count; foe += kSides) {
 		Battler &f = state.battlers[foe];
-		if (standing(state, foe) && !std::ranges::contains(kAttackKept, static_cast<Ability>(f.ability)) &&
+		if (standing(state, foe) && state.mist[foe % kSides] == 0 &&
+		    !std::ranges::contains(kAttackKept, static_cast<Ability>(f.ability)) &&
 		    f.stages[Attack] != kMinStage) {
 			--f.stages[Attack];
 		}

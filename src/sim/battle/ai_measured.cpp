@@ -72,7 +72,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 53> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 54> kMeasuredFlags{{
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -81,12 +81,13 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 53> kMeasuredFlags{{
 	{Effect::Safeguard, kMagnitudeFlags},
 	{Effect::Reflect, kMagnitudeFlags},  // battle-moves.md, Flag 2's raises
 	{Effect::Protect, kMagnitudeFlags},  // battle-moves.md, Protect and Detect
-	{Effect::Revenge, kMagnitudeFlags},  // battle-moves.md, Revenge and Avalanche
+	{Effect::Revenge, kChantExpertFlags},  // battle-moves.md, Revenge and Avalanche
 	{Effect::Payback, kMagnitudeFlags},  // battle-moves.md, Payback
 	{Effect::Disable, kMagnitudeFlags},       // battle-moves.md, Disable
 	{Effect::RecoilThird, kChantExpertFlags},  // battle-moves.md, Brave Bird
 	{Effect::FutureSight, kChantExpertFlags},  // battle-moves.md, Future Sight: flag 2 has no block
 	{Effect::Feint, kMagnitudeFlags},          // battle-moves.md, Feint
+	{Effect::Mist, kChantExpertFlags},         // battle-moves.md, Mist: flags 1 and 2 have no block
 	{Effect::Endeavor, kMagnitudeFlags},      // battle-moves.md, Endeavor
 	{Effect::Dig, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},     // battle-moves.md, Dig
 	{Effect::Bounce, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // the same
@@ -130,7 +131,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 53> kMeasuredFlags{{
 	// Punch).
 	// battle-moves.md, Baton Pass: flag 2 draws for it; flag 5 has a test of its own
 	{Effect::BatonPass, kRingFlags},
-	{Effect::SuckerPunch, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Strongest)},
+	{Effect::SuckerPunch, kChantExpertFlags},
 }};
 // The status moves flag 0 may read Safeguard for, not measured at a side under it (battle-moves.md,
 // Safeguard).
@@ -146,7 +147,7 @@ constexpr std::array kStatusMeasured{Effect::Attract, Effect::DestinyBond, Effec
                                      Effect::Recycle, Effect::Memento,
                                      Effect::Metronome, Effect::Reflect, Effect::LightScreen,
                                      Effect::MorningSun, Effect::Recover, Effect::Roost, Effect::Refresh,
-                                     Effect::Rest,
+                                     Effect::Rest, Effect::Mist,
                                      Effect::Acupressure, Effect::Gravity, Effect::Mimic, Effect::Toxic,
                                      Effect::WillOWisp, Effect::Safeguard, Effect::Protect, Effect::Taunt,
                                      Effect::Curse, Effect::Spite, Effect::Splash, Effect::Charge,

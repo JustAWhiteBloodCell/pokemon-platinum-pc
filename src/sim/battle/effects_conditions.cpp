@@ -91,8 +91,11 @@ Result<void> changeStats(Context &c, const StatChange change) {
 				if (!passed) {
 					return std::unexpected(passed.error());
 				}
+				// A foe's drop on a side under Mist is kept, as by an ability, before the abilities are read: the
+				// move still lands, with the same draws (battle-moves.md, Mist).
 				gated = !*passed;
-				auto blocked = keptByAbility(whose, change.stage);
+				kept = change.amount < 0 && s.mist[targets[i] % kSides] != 0;
+				auto blocked = kept ? Result<bool>(true) : keptByAbility(whose, change.stage);
 				if (!blocked) {
 					return std::unexpected(blocked.error());
 				}

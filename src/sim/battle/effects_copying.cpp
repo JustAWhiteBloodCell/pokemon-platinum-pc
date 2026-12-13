@@ -243,6 +243,20 @@ Result<void> playSafeguard(Context &c) {
 	return {};
 }
 
+// Mist (battle-moves.md, Mist): as Safeguard, five turns on the user's side; it fails while the side has it.
+Result<void> playMist(Context &c) {
+	std::uint8_t &left = c.state.mist[c.who % kSides];
+	Action a = actionOf(c, c.who);
+	a.hit = left == 0;
+	if (a.hit) {
+		left = kMistTurns;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Chatter (battle-moves.md, Chatter): plain damage, with no draw but by a foe Chatot (`secondary`). The
 // player's Chatot is refused: its odds come from the cry the player recorded, which the engine does not keep.
 Result<void> playChatter(Context &c) {

@@ -39,6 +39,7 @@ enum class Effect : std::uint16_t {
 	Trap = 42,  // Wrap, Bind
 	DoubleHit = 44,  // two strikes, no count draw
 	CrashOnMiss = 45,  // Jump Kick: the user crashes on a miss
+	Mist = 46,  // five turns on the user's side: foes cannot lower its stages
 	FocusEnergy = 47,
 	Recoil = 48,
 	Confuse = 49,
@@ -608,6 +609,7 @@ inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
 enum Screen : std::uint8_t { kReflect = 0, kLightScreen = 1 };
 inline constexpr std::uint8_t kScreenTurns = 5;
 inline constexpr std::uint8_t kSafeguardTurns = 5;  // battle-moves.md, Safeguard
+inline constexpr std::uint8_t kMistTurns = 5;       // battle-moves.md, Mist
 // Tailwind's count of turn ends, and what it multiplies its side's speed by in the turn-order compare (battle.md,
 // Tailwind).
 inline constexpr std::uint8_t kTailwindTurns = 3;

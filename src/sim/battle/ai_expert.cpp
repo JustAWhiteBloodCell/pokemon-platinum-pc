@@ -151,6 +151,9 @@ constexpr std::uint8_t kRoarRaisedStage = kNeutralStage + 2;
 constexpr std::array kRoarStages{Attack, Defence, SpAttack, SpDefence, Evasion};
 constexpr std::array kPsychExpertStages{Attack, Defence, SpAttack, SpDefence};
 
+constexpr std::uint8_t kSuckerOdds = 51, kSuckerStrongOdds = 80;
+constexpr int kSuckerChange = -2;
+
 // Flag 1: a knock-out gains, a weaker move loses (battle.md, Flag 1).
 Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	if (!aiDamaging(m)) {
@@ -161,6 +164,15 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::Selfdestruct) {
 		return fail("battle: trainer AI flag 1 with Self-Destruct is not measured");
+	}
+	// Sucker Punch, estimated at 0 so never a knock-out: a draw for -2, then at four times a draw for +2
+	// (battle-moves.md, Sucker Punch).
+	if (m.effect == Effect::SuckerPunch) {
+		c.chance(s, kSuckerOdds, kSuckerChange);
+		if (moveScore(m, c.target, c.data) == kFourTimesScore) {
+			c.chance(s, kSuckerStrongOdds, -kSuckerChange);
+		}
+		return {};
 	}
 	if (c.estimated[s] >= c.target.hp) {
 		c.score[s] += m.effect == Effect::PriorityDamage ? score::kQuickKnockOut : score::kKnockOut;
@@ -617,7 +629,8 @@ Result<void> scoreSetup(Scoring &c, std::size_t s, const Move &m) {
 
 // Flag 5: status moves (battle.md, Flag 5).
 Result<void> scoreStatus(Scoring &c, std::size_t s, const Move &m) {
-	if (!aiDamaging(m)) {
+	// Sucker Punch counts as not estimated here, as a status move (battle-moves.md, Sucker Punch).
+	if (!aiDamaging(m) || m.effect == Effect::SuckerPunch) {
 		c.chance(s, kStatusOdds, kFavour);
 	}
 	return {};

@@ -49,6 +49,7 @@ struct Lasting {
 	bool gravity = false;     // Gravity's turns run (battle-moves.md, Gravity)
 	// Safeguard is on self's side, and on the target's (battle-moves.md, Safeguard).
 	bool guarded = false, targetGuarded = false;
+	bool misted = false;  // Mist is on self's side (battle-moves.md, Mist)
 	// Tailwind blows on self's side, and on the target's (battle-moves.md, Tailwind).
 	std::array<bool, 2> winds{};
 	Weather weather = Weather::None;  // the weather up, Cloud Nine or not (battle-moves.md, Sandstorm)

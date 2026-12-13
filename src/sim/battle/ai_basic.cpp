@@ -26,7 +26,7 @@ constexpr std::uint8_t kSimpleLimit = kNeutralStage + 3;
 // The stages flag 0's Psych Up test reads, and those flag 2's reads (battle-moves.md, Psych Up).
 constexpr std::array kPsychStages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion};
 
-const std::array<Useless, 68> kUselessWhen{{
+const std::array<Useless, 69> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -154,6 +154,7 @@ const std::array<Useless, 68> kUselessWhen{{
 		        });
 	 }},
 	{Effect::Safeguard, [](const Scoring &c, const Move &) { return c.guarded; }, score::kSafeguardUp},
+	{Effect::Mist, [](const Scoring &c, const Move &) { return c.misted; }, score::kMistUp},
 	// battle-moves.md, Tailwind
 	{Effect::Tailwind, [](const Scoring &c, const Move &) { return c.winds[0]; }},
 	{Effect::Sandstorm, [](const Scoring &c, const Move &) { return c.weather == Weather::Sand; },

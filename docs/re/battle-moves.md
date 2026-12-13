@@ -1045,9 +1045,29 @@ infatuated or confused, with no draw; otherwise a draw, +2 at 180 or more, else 
 battlers against Tackle and Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns
 the same. Without the doubling, 46 of them differ. Flag 2: `battle_turns.py`'s revenge cases, Revenge beside Tackle
 under flags 0x07 at a player's Pokémon plain, asleep or confused, three turns: 21 cases, 63 of 63 turns the same;
-without the block, 0 of 21; without its no-draw branch, 21 of 35.
+without the block, 0 of 21; without its no-draw branch, 21 of 35. Flag 5 has no draw for it, as for any estimated
+move: the revenge5 cases, the same under flags 0x21 and 0x27, 15 cases, 45 of 45 turns the same.
 
 **Not measured:** flag 2 at an infatuated target (read, not run).
+
+## Mist
+
+**Effect 46** (Mist 54, status, accuracy 0) puts Mist on the user's side for five turns: the turn of use and the
+next four, counted down at each turn's end after Reflect and Light Screen and before Safeguard. It makes no draw and
+fails while the side has it; switching and fainting keep it. While it is up, a stage drop by a foe on that side is
+kept, before Clear Body and the other abilities are read: a stat move still lands, with its accuracy draw, and leaves
+the stage; a drop by chance makes its draw and does nothing; Intimidate lowers nothing. A battler's own drops
+(Superpower, Close Combat) are not blocked (`~/pt-explainer/out/mist-blocks.txt`).
+
+The AI: flag 0 gives -8 when the AI's own side has Mist; flags 1 and 2 have no block. No flag reads the player's Mist
+when scoring its drops.
+
+`confirmed` by `battle_turns.py`'s mist cases: the trainer's Mist beside Tackle under flags 0x07 and 0x27, eight
+turns, at a player using Tackle, Growl or Bubble, and the player's Mist at the wild Starly's Growl: 22 cases, 136 of
+136 turns the same. With Mist failing the drop as a miss does, 86 of 93; without flag 0's -8, 64 of 77.
+
+**Not measured:** Memento, Captivate and Tickle into Mist (the engine keeps them the same way, not run); a double
+battle's ally; Defog.
 
 ## Toxic
 
@@ -1090,15 +1110,20 @@ each battler's chosen move until the battler acts (`~/pt-explainer/out/effect-24
 
 The AI: its damage estimate of Sucker Punch is 0, so under flag 7 it is never the strongest move, and beside Tackle
 the foe takes Tackle about 3 times in 4. Why the estimate is 0 is not known (`guess`: a list of effects the
-estimate skips, as it skips the recharge moves too: see Recharge). Flag 1 has draws of its own for it and flag 2 a block
-with a draw; both are refused.
+estimate skips, as it skips the recharge moves too: see Recharge). Flag 1, as the estimate is never a knock-out: a draw
+for -2 at 51, then at a four-times target a draw for +2 at 80. Flag 2: -1 at a target it hurts half or less, else a
+draw for +1 at 64. Flag 5 draws for it as for a status move: the move counts as not estimated
+(`~/pt-explainer/out/effect-248-118.txt`).
 
 `confirmed`: `battle_doubles.py`'s sucker cases, Sucker Punch beside Tackle and Tackle beside Sucker Punch for the
 player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of
 72 turns the same. With the AI estimating it as plain damage, the foes take Sucker Punch where the game takes Tackle
 on most turns.
 
-**Not measured:** flags 1 and 2; a target's chosen move with variable power.
+Flags 1, 2 and 5: `battle_turns.py`'s sucker2 cases, Sucker Punch beside Tackle under flags 0x07 and 0x27, at a plain,
+Dark and Ghost player: 18 cases, 54 of 54 turns the same; without flag 5's draw, 45 of 54.
+
+**Not measured:** a target's chosen move with variable power; flag 1 at a four-times target (no case reaches it).
 
 ## Recharge
 

@@ -510,7 +510,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		}
 		r = take(chanceToBurnOrPoison(s.rng, self, foe, m), a.statusTarget);
 	} else if (lowersByChance(m)) {
-		r = take(chanceToLower(s.rng, self, foe, m), a.lowered);
+		r = take(chanceToLower(s.rng, self, foe, m, s.mist[target % kSides] != 0), a.lowered);
 	} else if (e == Effect::Trap || e == Effect::Whirlpool) {
 		if ((foe.condition & kTrapTurns) == 0) {
 			hold(s.rng, foe);

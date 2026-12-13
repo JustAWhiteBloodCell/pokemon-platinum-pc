@@ -129,7 +129,7 @@ Result<bool> chanceToFlinch(Lcg &rng, const Battler &user, const Battler &target
 	return rng.next() % kPercent < move.effectChance && target.hp > 0;
 }
 
-Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
+Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const Move &move, bool misted) {
 	if (user.ability == Ability::SereneGrace || target.ability == Ability::ShieldDust) {
 		return fail(std::format("battle: a stat-drop chance with ability {} or {} is not measured", user.ability,
 		                        target.ability));
@@ -138,8 +138,8 @@ Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const
 	const Stage stage = stages[static_cast<std::size_t>(move.effect - raw(Effect::LowerAttackChance))];
 	// The draw of a paralysis chance, before the target's HP is checked (battle-moves.md, Stat drops by
 	// chance).
-	if (rng.next() % kPercent >= move.effectChance || target.hp == 0) {
-		return false;
+	if (rng.next() % kPercent >= move.effectChance || target.hp == 0 || misted) {
+		return false;  // Mist refuses it silently, after the draw (battle-moves.md, Mist)
 	}
 	auto kept = keptByAbility(target, stage);
 	if (!kept) {

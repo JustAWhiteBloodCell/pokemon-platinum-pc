@@ -343,6 +343,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .screened = {state.screens[self % kSides][kReflect] != 0, state.screens[self % kSides][kLightScreen] != 0},
 	        .targetScreens = screensAt(state, target), .gravity = state.gravity != 0,
 	        .guarded = state.safeguard[self % kSides] != 0, .targetGuarded = state.safeguard[target % kSides] != 0,
+	        .misted = state.mist[self % kSides] != 0,
 	        .winds = {state.tailwind[self % kSides] != 0, state.tailwind[target % kSides] != 0},
 	        .weather = state.weather, .targetRocks = state.rocks[target % kSides],
 	        .targetSpikes = state.toxicSpikes[target % kSides],

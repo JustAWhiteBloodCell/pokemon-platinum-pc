@@ -54,6 +54,7 @@ inline constexpr int kScreenUp = -8;      // flag 0: a screen already on the sid
 inline constexpr int kFullHp = -8;        // flag 0: Morning Sun at full HP
 inline constexpr int kCurseDefenceTop = -8;  // flag 0: Curse with only the Defence stage at the limit
 inline constexpr int kSafeguardUp = -8;   // flag 0: Safeguard already on the side
+inline constexpr int kMistUp = -8;        // flag 0: Mist already on the side (battle-moves.md, Mist)
 inline constexpr int kWeatherUp = -8;     // flag 0: Sandstorm or Sunny Day with its weather already up
 inline constexpr int kKnockOut = 4, kQuickKnockOut = 6, kWeaker = -1;  // flag 1
 inline constexpr int kFlag9 = 5;

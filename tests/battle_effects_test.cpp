@@ -313,7 +313,7 @@ void dropsByChance() {
 		Battler user, target;
 		target.hp = 10;
 		Lcg r{seed};
-		auto lowered = chanceToLower(r, user, target, acid);
+		auto lowered = chanceToLower(r, user, target, acid, false);
 		const bool expect = Lcg{seed}.next() % 100 < 10;
 		PT_CHECK(lowered && *lowered == expect && r.state == after(seed, 1));
 		PT_CHECK(target.stages[SpDefence] == (expect ? 5 : 6));
@@ -326,16 +326,16 @@ void dropsByChance() {
 	target.hp = 10;
 	target.stages[Accuracy] = 0;
 	Lcg r{7};
-	PT_CHECK(chanceToLower(r, user, target, mud) == false && target.stages[Accuracy] == 0 && r.state == after(7, 1));
+	PT_CHECK(chanceToLower(r, user, target, mud, false) == false && target.stages[Accuracy] == 0 && r.state == after(7, 1));
 	target.stages[Accuracy] = 6;
 	target.ability = 51;  // Keen Eye
-	PT_CHECK(chanceToLower(r, user, target, mud) == false && target.stages[Accuracy] == 6);
+	PT_CHECK(chanceToLower(r, user, target, mud, false) == false && target.stages[Accuracy] == 6);
 	target.ability = 0;
 	target.hp = 0;
-	PT_CHECK(chanceToLower(r, user, target, mud) == false && target.stages[Accuracy] == 6);
+	PT_CHECK(chanceToLower(r, user, target, mud, false) == false && target.stages[Accuracy] == 6);
 	target.hp = 10;
 	target.ability = 29;  // Clear Body
-	PT_CHECK(!chanceToLower(r, user, target, mud).has_value());
+	PT_CHECK(!chanceToLower(r, user, target, mud, false).has_value());
 }
 
 // Bide (battle-moves.md, Bide): one PP, the lock and a counter of 2; the next turn stores; the third deals

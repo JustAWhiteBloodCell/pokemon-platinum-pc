@@ -57,6 +57,8 @@ constexpr std::uint32_t kEndeavorTargetHp = 70, kEndeavorSecondHp = 50, kEndeavo
 constexpr std::uint8_t kFeintGoOdds = 64, kFeintWearOdds = 128, kFeintChainOdds = 128, kFeintSecondOdds = 192;
 constexpr std::uint8_t kFeintLongChain = 3;
 constexpr int kFeintLongChange = -2;
+// Sucker Punch (battle-moves.md, Sucker Punch): a draw for +1 at a target it hurts more than half.
+constexpr std::uint8_t kSuckerFavourOdds = 64;
 // Protect and Detect (battle-moves.md, Protect and Detect, The trainer's AI).
 constexpr std::array<std::uint16_t, 2> kProtectBreakers{364, 467};  // Feint, Shadow Force
 // The marks that make a side worth stalling against: bad poison in the status word; Curse and infatuation in the
@@ -303,6 +305,11 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 	if (m.effect == Effect::RecoilThird && moveScore(m, target, c.data) > kHalfScore &&
 	    (self.ability == raw(Ability::RockHead) || self.ability == raw(Ability::MagicGuard))) {
 		c.score[s] += 1;
+	}
+	if (m.effect == Effect::SuckerPunch && moveScore(m, target, c.data) > kHalfScore) {
+		c.chance(s, kSuckerFavourOdds, 1);
+	} else if (m.effect == Effect::SuckerPunch) {
+		c.score[s] -= 1;
 	}
 	if (m.effect == Effect::Feint) {
 		if (auto r = scoreFeint(c, s); !r) {

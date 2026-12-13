@@ -1046,6 +1046,31 @@ CASES.update({f"feint-{name}-{k}": Case(
 	TRAINER, (0xB8000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, 0x0C): u16(364) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
 	for i, (name, extra) in enumerate(FEINT_SETUPS.items()) for k in range(6)})
+# Sucker Punch under flags 1 and 2 (battle-moves.md, Sucker Punch): Sucker Punch (389) beside Tackle under flags
+# 0x07 and 0x27, at a plain player, a Dark one (resists) and a Ghost one (weak).
+CASES.update({f"sucker2-{setup}-{flags:x}-{k}": Case(
+	TRAINER, (0xB9000000 + 0x1D2E3F5 * k + i * 0x100 + flags) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): u16(389) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=flags)
+	for i, (setup, extra) in enumerate({"plain": {}, "dark": {(0, TYPES): bytes([17, 17])},
+	                                    "ghost": {(0, TYPES): bytes([7, 7])}}.items())
+	for flags in (0x07, 0x27) for k in range(3)})
+# Revenge under flag 5 (battle-moves.md, Revenge and Avalanche): as the revenge cases, under flags 0x21 and 0x27.
+CASES.update({f"revenge5-{name}-{flags:x}-{k}": Case(
+	TRAINER, (0xBB000000 + 0x1D2E3F5 * k + i * 0x100 + flags) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): u16(279) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=flags)
+	for i, (name, extra) in enumerate(REVENGE_SETUPS.items()) for flags in (0x21, 0x27) for k in range(3)})
+# Mist (battle-moves.md, Mist): the trainer's Mist (54) beside Tackle under flags 0x07 and 0x27, eight turns, the
+# player using Tackle, Growl (45) or Bubble (145, a speed drop by chance at 10%); and the player's Mist at the
+# Starly's Growl.
+MIST_PLAYER = {"tackle": 33, "growl": 45, "bubble": 145}
+CASES.update({f"mist-{name}-{flags:x}-{k}": Case(
+	TRAINER, (0xBC000000 + 0x1D2E3F5 * k + i * 0x100 + flags) & 0xFFFFFFFF, None, 8,
+	{**LONG, (1, 0x0C): u16(54) + u16(33), (1, 0x2C): bytes([30, 35]), (0, 0x0C): u16(move), (0, 0x2C): bytes([30])},
+	flags=flags)
+	for i, (name, move) in enumerate(MIST_PLAYER.items()) for flags in (0x07, 0x27) for k in range(3)})
+CASES.update({f"mist-mine-{k}": Case(WILD, (0xBC800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+                                     {**LONG, **player_move(54, 30), (1, 0x0C): u16(45), (1, 0x2C): bytes([30])})
+              for k in range(4)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

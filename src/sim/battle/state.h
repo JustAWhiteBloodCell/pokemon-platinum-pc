@@ -219,6 +219,8 @@ struct BattleState {
 	// By battler: the moves the trainer's AI has seen it use since it came in, in order, 0 past the last
 	// (battle.md, The AI's seen moves).
 	std::array<std::array<std::uint16_t, 4>, 4> seen{};
+	// Mist's turns left by side, 0 for none (battle-moves.md, Mist).
+	std::array<std::uint8_t, 2> mist{};
 	bool operator==(const BattleState &) const = default;
 };
 

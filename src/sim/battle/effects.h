@@ -55,7 +55,7 @@ namespace pt::sim::battle {
 // unless the target is down, at stage 0, or kept by Keen Eye. Refused: the abilities that change or block it,
 // until measured.
 [[nodiscard]] Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target,
-                                        const formats::move::Move &move);
+                                        const formats::move::Move &move, bool misted);
 
 // Battler `b`'s held item's heal (battle-moves.md, Held items): at half the maximum HP or less, a berry heals
 // and is used up, with no draw, and BattleState::usedItem keeps it for Recycle. The HP it gave back; 0 for a

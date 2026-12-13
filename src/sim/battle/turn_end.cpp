@@ -254,6 +254,11 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			}
 		}
 	}
+	for (std::uint8_t &left : state.mist) {  // after the screens, before Safeguard (battle-moves.md, Mist)
+		if (left != 0) {
+			--left;
+		}
+	}
 	for (std::uint8_t &left : state.safeguard) {  // after the screens (battle-moves.md, Safeguard)
 		if (left != 0) {
 			--left;
