@@ -396,9 +396,17 @@ struct Approach {
 inline constexpr std::uint32_t kEmoteFrom = 3, kEmoteTo = 77;
 inline constexpr std::uint32_t kApproachWalkFrom = 141, kApproachStepFrames = 16, kApproachTurnFrom = 155;
 inline constexpr std::uint8_t kApproachSlots = 2;
+// A hidden trainer (movement codes kFirstHiddenMovement to kLastHiddenMovement) sits kHiddenDepth under its tile. Its
+// approach has no "!": it rises at kRiseFrom, hops until kRiseTo, and the rest comes kEmoteTo - kRiseTo frames sooner
+// (tools/harness/field_approach.py).
+inline constexpr std::uint16_t kFirstHiddenMovement = 0x33, kLastHiddenMovement = 0x36;
+inline constexpr std::int32_t kHiddenDepth = 0x20000;
+inline constexpr std::uint32_t kRiseFrom = 3, kRiseTo = 19;
 struct FieldState;
 // Whether the "!" shows over the trainer.
-[[nodiscard]] bool emoting(const Approach &a);
+[[nodiscard]] bool emoting(const FieldState &state, const Approach &a);
+// How far above its tile the person is drawn, fx32: below it while hidden, and the hop of a hidden trainer's rise.
+[[nodiscard]] std::int32_t riseOf(const FieldState &state, const Person &p);
 // Starts a trainer's approach (182), for the person of event index `index`, `distance` tiles from the player.
 void startApproach(FieldState &state, const Approach &a, std::uint8_t distance);
 // A frame of every approach; returns the slots whose approach ended on it (183 then reads them as done).

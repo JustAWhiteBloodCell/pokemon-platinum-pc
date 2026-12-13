@@ -44,8 +44,18 @@ Command 182 starts a trainer's walk to the player; 183 is polled until it ends. 
 The trainer's movement code is then 0. `confirmed` for distance 3 and 1 on Route 202 by
 `tools/harness/field_approach.py`, which logs the approach task's state word, the trainer's next tile and the player's
 facing. The explainer's reading (`likely`): the states between, the 8-frame pause before the turn, kind 1's partner
-walking together with its own "!", and movement codes 0x33-0x36 hopping out (action 0x65) in place of the "!". Nothing
-is drawn, saved or drawn at random but the trainer's beaten flag after a win.
+walking together with its own "!". Nothing is drawn, saved or drawn at random but the trainer's beaten flag after a win.
+
+### Hidden trainers
+
+A trainer whose movement code is 0x33-0x36 (11 in the ROM, all looking four ways with range 1) is drawn 32 pixels
+under its tile until it sees the player (its record's draw height, +0x80, is −0x20000). Its approach has no "!": at
+F+1 it faces the player and starts movement action 0x65; at F+3 its draw height is 0, then each two frames 0x4000,
+0x8000, 0xB000, 0xC000, 0xB000, 0x9000, 0x6000 (a hop up to 12 pixels), and 0 again at F+19. The pause then starts at
+F+19, not F+77, and the rest is 58 frames sooner: the player turns at F+97. Its movement code is 0 after, so it stays
+out. `confirmed` on zone 385's event 4 (code 0x33) from below and above by `tools/harness/field_approach.py`. The
+explainer's reading (`likely`): a cover model (one of four, by code) sits on the tile while it is hidden, and another
+effect plays as it rises (`guess`: a puff of smoke).
 
 ## In the engine
 
@@ -53,6 +63,6 @@ is drawn, saved or drawn at random but the trainer's beaten flag after a win.
 talking, with two able party members or the companion for pairs and the trainer's data for doubles; a sighting fills
 the script's approach records (`ScriptState::sightings`) and starts script 3928. `sim::startApproach` and
 `sim::playApproaches` play the walk 182 starts, on `FieldState::approaches` (saved), and mark each record whose walk
-ended. A play test walks Route 202's first trainer up. Not copied (O204): the "!" is not drawn, the hidden trainers'
-hop (codes 0x33-0x36), behaviour 0x59's layer case, and the frame of a sighting during a step is not compared with
-the game's.
+ended; a hidden trainer's rise is `sim::riseOf`. A play test walks Route 202's first trainer up. Not copied (O204):
+the "!", the hidden trainers' depth and hop and their cover are not drawn, behaviour 0x59's layer case, and the frame
+of a sighting during a step is not compared with the game's.

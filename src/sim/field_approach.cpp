@@ -12,19 +12,35 @@ using namespace field_parts;
 namespace {
 
 constexpr std::array kOpposite{Facing::Down, Facing::Up, Facing::Right, Facing::Left};
+// A hidden trainer's hop, fx32 above its tile, for each two frames from kRiseFrom (tools/harness/field_approach.py).
+constexpr std::array<std::int32_t, (kRiseTo - kRiseFrom) / 2> kRise{0, 0x4000, 0x8000, 0xB000, 0xC000, 0xB000, 0x9000,
+																	0x6000};
+// The frames a hidden trainer's approach gains by having no "!".
+constexpr std::uint32_t kHiddenGain = kEmoteTo - kRiseTo;
 
-// The frame the player turns, and the approach ends.
-std::uint32_t endOf(const Approach &a) { return kApproachTurnFrom + kApproachStepFrames * a.steps; }
+bool hidden(const Person &p) { return p.movement >= kFirstHiddenMovement && p.movement <= kLastHiddenMovement; }
+
+const Person *personOf(const FieldState &state, const Approach &a) {
+	const auto p = std::ranges::find_if(state.people, [&](const Person &o) { return o.index == a.index; });
+	return p == state.people.end() ? nullptr : &*p;
+}
+
+// The frames of the approach of a trainer that is hidden or not.
+std::uint32_t walkFrom(bool hidden) { return hidden ? kApproachWalkFrom - kHiddenGain : kApproachWalkFrom; }
+std::uint32_t endOf(const Approach &a, bool hidden) {
+	return (hidden ? kApproachTurnFrom - kHiddenGain : kApproachTurnFrom) + kApproachStepFrames * a.steps;
+}
 
 // Sets the trainer as frame `a.elapsed` of its approach makes it.
 void walk(const Approach &a, Person &p) {
 	if (a.elapsed == 1) {
 		p.facing = a.direction;
 	}
-	if (a.elapsed < kApproachWalkFrom || a.steps == 0) {
+	const std::uint32_t from = walkFrom(hidden(p));
+	if (a.elapsed < from || a.steps == 0) {
 		return;
 	}
-	const std::uint32_t t = a.elapsed - kApproachWalkFrom;
+	const std::uint32_t t = a.elapsed - from;
 	const std::uint32_t step = t / kApproachStepFrames, frame = t % kApproachStepFrames;
 	if (step > a.steps || (step == a.steps && frame > 0)) {
 		return;
@@ -43,7 +59,22 @@ void walk(const Approach &a, Person &p) {
 
 }  // namespace
 
-bool emoting(const Approach &a) { return a.elapsed >= kEmoteFrom && a.elapsed < kEmoteTo; }
+bool emoting(const FieldState &state, const Approach &a) {
+	const Person *p = personOf(state, a);
+	return (p == nullptr || !hidden(*p)) && a.elapsed >= kEmoteFrom && a.elapsed < kEmoteTo;
+}
+
+std::int32_t riseOf(const FieldState &state, const Person &p) {
+	if (!hidden(p)) {
+		return 0;
+	}
+	const auto a = std::ranges::find_if(state.approaches, [&](const Approach &o) { return o.index == p.index; });
+	if (a == state.approaches.end() || a->elapsed < kRiseFrom) {
+		return -kHiddenDepth;
+	}
+	const std::uint32_t at = (a->elapsed - kRiseFrom) / 2;
+	return at < kRise.size() ? kRise[at] : 0;
+}
 
 void startApproach(FieldState &state, const Approach &a, std::uint8_t distance) {
 	Approach started = a;
@@ -59,14 +90,16 @@ std::vector<std::uint8_t> playApproaches(FieldState &state) {
 	for (Approach a : state.approaches) {
 		++a.elapsed;
 		const auto p = std::ranges::find_if(state.people, [&](const Person &o) { return o.index == a.index; });
+		const bool rising = p != state.people.end() && hidden(*p);
 		if (p != state.people.end()) {
 			walk(a, *p);
 		}
-		if (a.elapsed < endOf(a)) {
+		if (a.elapsed < endOf(a, rising)) {
 			going.push_back(a);
 			continue;
 		}
-		// The player faces the trainer, and the trainer's own movement ends (the explainer's reading: code 0).
+		// The player faces the trainer, and the trainer's own movement ends (the explainer's reading: code 0); a hidden
+		// trainer stays out.
 		if (a.turnsPlayer) {
 			state.facing = kOpposite[static_cast<std::size_t>(a.direction)];
 		}

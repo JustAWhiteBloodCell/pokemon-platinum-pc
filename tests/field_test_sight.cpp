@@ -155,13 +155,13 @@ void trainerApproach() {
 	std::vector<std::uint8_t> ended;
 	const auto frame = [&] { ended = sim::playApproaches(s); };
 	frame();
-	PT_CHECK(s.people[0].facing == Facing::Down && !sim::emoting(s.approaches[0]));
+	PT_CHECK(s.people[0].facing == Facing::Down && !sim::emoting(s, s.approaches[0]));
 	while (s.approaches[0].elapsed < sim::kEmoteFrom)
 		frame();
-	PT_CHECK(sim::emoting(s.approaches[0]));
+	PT_CHECK(sim::emoting(s, s.approaches[0]));
 	while (s.approaches[0].elapsed < sim::kEmoteTo)
 		frame();
-	PT_CHECK(!sim::emoting(s.approaches[0]) && s.people[0].motion == Motion::Stand);
+	PT_CHECK(!sim::emoting(s, s.approaches[0]) && s.people[0].motion == Motion::Stand);
 	// Halfway: saved and loaded, it goes on the same.
 	auto loaded = sim::load(sim::save(s));
 	PT_CHECK(loaded.has_value() && *loaded == s);
@@ -189,6 +189,29 @@ void trainerApproach() {
 	PT_CHECK(ended.empty() && s.people[0].z == 12);
 	frame();
 	PT_CHECK((ended == std::vector<std::uint8_t>{1}) && s.facing == Facing::Left);
+
+	// A hidden trainer (movement 0x33): under its tile until its approach; it rises with no "!", hops, and the rest
+	// comes kEmoteTo - kRiseTo frames sooner. Then it stays out.
+	s.people[0].movement = sim::kFirstHiddenMovement;
+	s.facing = Facing::Left;
+	PT_CHECK(sim::riseOf(s, s.people[0]) == -sim::kHiddenDepth);
+	sim::startApproach(s, sim::Approach{0, 0, Facing::Down, 0, true, 0}, 1);
+	std::vector<std::int32_t> rise;
+	for (std::uint32_t k = 1; k <= sim::kRiseTo; ++k) {
+		frame();
+		PT_CHECK(!sim::emoting(s, s.approaches[0]));
+		rise.push_back(sim::riseOf(s, s.people[0]));
+	}
+	const std::vector<std::int32_t> hop{-0x20000, -0x20000, 0, 0, 0x4000, 0x4000, 0x8000, 0x8000, 0xB000, 0xB000,
+										0xC000,   0xC000,   0xB000, 0xB000, 0x9000, 0x9000, 0x6000, 0x6000, 0};
+	PT_CHECK(rise == hop);
+	constexpr std::uint32_t kHiddenTurn = sim::kApproachTurnFrom - (sim::kEmoteTo - sim::kRiseTo);
+	while (s.approaches[0].elapsed + 1 < kHiddenTurn)
+		frame();
+	PT_CHECK(ended.empty());
+	frame();
+	PT_CHECK((ended == std::vector<std::uint8_t>{0}) && s.facing == Facing::Up && s.people[0].movement == 0);
+	PT_CHECK(sim::riseOf(s, s.people[0]) == 0);
 
 	// A load refuses an approach of a person not present, or two in one slot.
 	FieldState bad = s;
