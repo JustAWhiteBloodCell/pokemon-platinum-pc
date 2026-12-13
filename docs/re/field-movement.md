@@ -112,13 +112,24 @@ which moves every other frame.
   (getting off refused, bank 7 entry 56), then the own tile 3 or 0xA4-0xA7, a zone without the bike's bit, or surfing
   (bank 213 entry 36, the professor's line); that Y also does nothing in zone 0x1ED; and that getting on stops the
   player, sets the override 0x480 and its music, the look and the state, the level 0 and plays sound 0x618.
+- The Cycling Road's slope (`confirmed` by `tools/harness/field_slope_pull.py`, Route 206, zone 350; the player warped
+  by command 190, 200 for the bike, 201 for its bit): the road is a bridge, 0x70 at each end and 0x71 between. Ridden
+  on over the end, the player's object gets the status bit 0x10000000; warped straight onto 0x71 it does not. With
+  that status and 201's bit, on the bike with no direction held, the player goes down a tile every 4 frames, facing
+  down, until a trainer's sight stops it; warped onto the road, nothing pulls. Y with the Bicycle, on the bike with
+  201's bit, runs the check and its refusal, and the player stays on the bike. By the explainer's reading (`likely`,
+  not run) the pull takes tiles 0x71-0x7D, and when the tile below is barred the player only faces down; the Explorer
+  Kit is refused with the bit too.
 
 In the engine (`scripts/field/step.lua`, `FieldState::ride`, `fastGear` and `speed`): `Ride::Bike`, the gear and the
 level as above, the lengths in `timing.lua`; a bump stops the bike (level 0), a guess; the bike bumps into 3 and
 0xA4-0xA7 (`NO_BIKE`), rolling or not. A narrow bridge's tile (`BRIDGES`) is a wall to a walker; on the bike a
 direction across the bridge, on it or onto it, counts as none (so a rolling bike rolls on along it), and the check
 gives `CantGetOff` there. `FieldWorld::bikeCheck` gives
-the check's result (`BikeCheck`) from the companion flag, flag 0x996, the own tile, the zone's bike bit and surfing;
+the check's result (`BikeCheck`) from the companion flag, flag 0x996, 201's bit (`ScriptState::slopeRide`), the own
+tile, the zone's bike bit and surfing. With 201's bit, on the bike with no direction held on 0x71-0x7D (`PULLED`), the
+rules pull the player down a tile in `FRAMES.pull`, or only turn them down when the tile below is barred: by the tile
+alone, for the engine keeps no bridge state (a player warped onto the road is pulled, which the game does not do);
 `FieldWorld::useBike` gets on with the bike's music or off without it. Play draws the bike's look
 (`kBikeLooks`), gives the rules a new B press as `FieldInput::shift`, reads and saves the gear with the save, and plays
 200's music. The registered item is `FieldState::registered`, read from and written to the save (block 0 + 0xDA0).
@@ -128,7 +139,7 @@ entry 56, bank 7 entry 111, or bank 213 entry 36 with the player's name). That m
 (`ScriptState::fieldNote`): it holds the player, B turns its pages as A does, and A, B or a new direction closes it
 once it is out (the explainer's mask 0xF3; the harness's four presses of B agree). The bag's USE and REGISTER
 call `Game::checkBike`, `useBike` and `setRegistered`. Not made (O112): other registered items; the walking step's sounds on 3 and 0xA4; the explainer's other bike-blocked
-tiles; the bridge state the game keeps (the engine goes by the tile); the check's test of the player's bit 8; the
+tiles; the bridge state the game keeps (the engine goes by the tile); the Explorer Kit; the
 sounds; the forced moves of 0xD7, 0xD8 and 0x20 and the ramps; getting off on entering a zone where the bike is
 not allowed; a save made on the bike.
 

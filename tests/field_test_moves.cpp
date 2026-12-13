@@ -272,6 +272,31 @@ void narrowBridge() {
 	PT_CHECK(r.world.bikeCheck(r.state, r.scripts) == sim::BikeCheck::CantGetOff);  // no getting off on a bridge
 }
 
+// The Cycling Road (script-commands/200-299.md, Command 201): with 201's bit, the bike with no direction held is
+// pulled down its slope tiles, 4 frames a tile, facing down, and off them stops; the bike cannot be got off. Without
+// the bit, or with a direction held, nothing pulls.
+void cyclingRoad() {
+	Run r;
+	const auto ready = [&] {
+		if (r.state.frames % 2 == 0)
+			r.step({});
+	};
+	r.state = {0, 26, 2, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	r.scripts.bikeAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Bike);
+	PT_CHECK(r.world.bikeCheck(r.state, r.scripts) == sim::BikeCheck::Allowed);
+	ready();
+	PT_CHECK(r.hold({}) == 1 && r.state.z == 2 && r.state.motion == Motion::Stand);  // no bit: no pull
+	r.scripts.slopeRide = true;
+	PT_CHECK(r.world.bikeCheck(r.state, r.scripts) == sim::BikeCheck::CantGetOff);
+	ready();
+	PT_CHECK(r.hold({}) == 4 && r.state.z == 3 && r.state.facing == Facing::Down);
+	ready();
+	PT_CHECK(r.hold({}) == 4 && r.hold({}) == 4 && r.state.z == 5);
+	ready();
+	PT_CHECK(r.hold({}) == 1 && r.state.z == 5 && r.state.motion == Motion::Stand);  // off the slope tiles: stays
+}
+
 // A slope (field-movement.md, Slopes): walking up onto it slides back a tile in 32 frames, facing up; walking down it
 // is carried, 4 frames a tile; the bike's top gear at level 3 climbs it, 4 frames a tile.
 void slopes() {

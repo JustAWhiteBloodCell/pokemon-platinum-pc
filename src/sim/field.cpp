@@ -164,9 +164,9 @@ std::optional<std::uint16_t> flagOf(const FieldState &state, std::uint16_t id) {
 namespace {
 
 // The rules' inputs beside the pad's (field-movement.md): dx, dz, run, shift, the warps 645 sent and 394 moved,
-// Strength, the gym's count, the water's level, the walkways, who stands beside the player and the tiles beside whose
-// step trigger would run.
-constexpr std::size_t kPlainInputs = 8;  // dx, dz, run, shift, strength, the gym's count, the water and the walkways
+// Strength, 201's bit (the Cycling Road's slope), the gym's count, the water's level, the walkways, who stands beside
+// the player and the tiles beside whose step trigger would run.
+constexpr std::size_t kPlainInputs = 9;  // dx, dz, run, shift, strength, 201's bit, the gym's count, the water, walkways
 constexpr std::int64_t kNone = -1;       // the rules' NONE
 using RulesInputs = std::array<lua::Field, kPlainInputs + script::kWarpsChanged + kMovableWarps + 2 * script::kFacings>;
 
@@ -257,6 +257,7 @@ Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input
 		 {"moved6", moved[6], kNone, kTileMost},
 		 {"moved7", moved[7], kNone, kTileMost},
 		 {"strength", *strength ? 1 : 0, 0, 1},
+		 {"slope_ride", scripts.slopeRide ? 1 : 0, 0, 1},
 		 {"gym", *turns, 0, kMostU16},
 		 {"water", scripts.waterLevel ? std::int64_t{*scripts.waterLevel} : kNone, kNone, script::kWaterLevels - 1},
 		 {"walkways", walkwaysInput(scripts), kNoWalkways, std::int64_t{script::kWalkwayRooms} * script::kRotations - 1},

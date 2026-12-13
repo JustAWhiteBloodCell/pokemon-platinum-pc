@@ -38,6 +38,10 @@ local NO_BIKE = { [0x03] = true, [0xA4] = true, [0xA5] = true, [0xA6] = true, [0
 -- Slopes (field-movement.md, Slopes): facing down the player is carried down; facing up only the bike at its top
 -- level with up held climbs, and anyone else slides back down a tile without turning.
 local SLOPES = { [0xD9] = true, [0xDA] = true }
+-- The Cycling Road's slope: with 201's bit (input.slope_ride), the bike with no direction held is pulled down a
+-- tile at a time on these tiles (field-movement.md, The bicycle; script-commands/200-299.md, Command 201).
+local PULLED = {}
+for b = 0x71, 0x7D do PULLED[b] = true end
 local ALONG_Z, ALONG_X = 1, 2
 local BRIDGES = {}
 for b = 0x76, 0x79 do BRIDGES[b] = ALONG_Z end
@@ -291,6 +295,15 @@ local function coast(state, input)
 	state.cycle = walking(state.cycle)
 end
 
+-- The Cycling Road's pull: down a tile, or only facing down when the way is barred.
+local function pull(state, input)
+	state.facing = DOWN
+	state.speed = 0
+	if not barred(state, state.x, state.z + 1, input) and input["beside" .. DOWN] == NOBODY then
+		begin(state, WALK, FRAMES.pull)
+	end
+end
+
 -- On a slope's tile, before the pad: the carry down, the bike's climb, or the slide back. Returns whether it moved.
 local function on_slope(state, input, dir)
 	local f = state.facing
@@ -346,6 +359,10 @@ function step(state, input)
 		return
 	end
 	if dir ~= nil and state.ride == BIKE and across(state, dir) then dir = nil end
+	if dir == nil and state.ride == BIKE and input.slope_ride == 1 and PULLED[behaviour(state.zone, state.x, state.z)] then
+		pull(state, input)
+		return
+	end
 	if dir == nil and state.ride == BIKE then
 		coast(state, input)
 		return

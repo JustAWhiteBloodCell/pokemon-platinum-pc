@@ -80,6 +80,9 @@ public:
 			b->permissions[22 * 32 + 10] = 0x0070;
 			for (std::size_t x = 11; x <= 13; ++x)
 				b->permissions[22 * 32 + x] = 0x007A;
+			// The Cycling Road's slope tiles (0x71) at (26, 2)-(26, 4).
+			for (std::size_t z = 2; z <= 4; ++z)
+				b->permissions[z * 32 + 26] = 0x0071;
 			// A wall of three for facing up at (30, 8)-(30, 10).
 			for (std::size_t z = 8; z <= 10; ++z)
 				b->permissions[z * 32 + 30] = 0x004B;

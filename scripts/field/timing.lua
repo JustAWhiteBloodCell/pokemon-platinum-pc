@@ -25,5 +25,8 @@ FRAMES = {
 	-- Slopes (field-movement.md, Slopes; tools/harness/field_slopes.py): carried down 4 frames a tile, the slide back
 	-- down 32.
 	slope = 3,
+	-- The Cycling Road's pull on the bike, 4 frames a tile (field-movement.md, The bicycle;
+	-- tools/harness/field_slope_pull.py).
+	pull = 3,
 	slide = 31,
 }
