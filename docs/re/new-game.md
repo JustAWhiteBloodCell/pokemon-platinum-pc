@@ -166,6 +166,9 @@ rival's name and firmware of zeros, in `firstSaveChip`'s chip, then saved as [sa
 the player on the start location's tile. The game writes that tile (0x287E, 0x2882) at its first save, not in the
 new game; in the dumps it is 0.
 
+The game loads a new game play saved: [saves.md](saves.md#saving-from-play) (n1), with the player's record that
+`writeSave` adds to section 11.
+
 ## Before the introduction
 
 At the intro's first frame the blocks are the same but for what the introduction and the step after it write: the
@@ -177,5 +180,4 @@ moves with the heap between runs. `likely`.
 
 - The girl, and names shorter than seven letters: what follows the 0xFFFF in a name, the look, and 0x27F8-0x2803.
 - A front end that takes the inputs from its own clock and frame counter.
-- Writing `firstSaveChip`'s chip and loading it in the game. The first save also writes play time and position.
 - Where section 20's key comes from.

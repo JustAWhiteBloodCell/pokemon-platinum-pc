@@ -93,7 +93,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x1830 | 1 | The egg cycle's step count, 0-254 (section 8 + 0x1DC; field-movement.md, Egg cycles) | `confirmed` in RAM by `tools/harness/field_eggs.py` (block 0's copy at 0x0227E1B0: 250 written there made the cycle on the fifth step); the byte has not been changed in a save file and loaded |
 | 0x287E | 2 | Tile x the player stands on at Continue | `confirmed`: set to 118 alone, the player starts at (118, 854) |
 | 0x2882 | 2 | Tile y beside it (854) | `confirmed` with x: set to (4, 6) with the bedroom's location, the player stands at (4, 6) (t5) |
-| 0x2858-0x2890 | | The player's record as saved: facing and tile above; 0x50 at 0x2878, 843 at 0x287C, 2 at 0x2880 | `guess` for the rest |
+| 0x2858-0x3C57 | 0x1400 | Section 11, the map's people: 64 records of 0x50, the people active at the save, then zeros. A record's u32 at + 0 is its status word (bit 0 in use), + 8 its id, + 9 its kind (1 the player); facing at + 0x0D and the tile at + 0x26 and + 0x2A (above). CONTINUE makes the player of the first record of kind 1, and with no record in use it never reaches the field (a white screen). The game's first save in the new game's bedroom holds one record: 0x2000E431, id 0xFF, kind 1, + 0x0A and + 0x0B 0xFF, + 0x10 1, + 0x12 0xC6, the tile (4, 6) at + 0x20 and + 0x24 as at + 0x26 and + 0x2A | `confirmed`: an all-zero section never reaches the field and that record alone does (`tools/harness/save_new_game_load.py`); the explainer read the layout and the player lookup; what + 0x0A to + 0x12 hold is a `guess` |
 | 0x27E8 | 16 | The rival's name, codes as the player's | `confirmed`: written in the save, the same codes are at RAM 0x02280998 after Continue (r2); written there before the first rival battle, the battle opens with a three-character name, seven in the control (r1) |
 | 0x1328 | 4 | 0xBEEFCAFE, the Pokédex's mark | `likely`: in RAM (0x0227F4D8, c1) |
 | 0x132C | 0x40 | The Pokédex's caught bits: species *n* at bit (*n* - 1) mod 8 of byte (*n* - 1) / 8 | `confirmed` in RAM: Starly's (396) bit went from 0 to 1 when it was caught, after the throw and before any save (c1) |
@@ -433,8 +433,8 @@ A Pokémon caught in play, in the party or a box, gets the entry the game builds
 entry](#a-caught-pokémons-entry)): its species' name from message bank 412, the player's name and gender, the
 ball, place, terrain and level kept at the catch (`sim::wild::Catch`), the date of `PlayOptions::date` (the
 harness's clock by default), and the battle values after the stats as c1 found them. The catch sets the species'
-caught and seen bits, which are written. Refused: a new game (no file), a battle on, and a catch in a zone whose background is past
-the table. The field menu's Save entry calls it.
+caught and seen bits, which are written. Refused: a game with no file (pt_play always gives a new game one, below), a battle on, and a catch in a zone whose
+background is past the table. The field menu's Save entry calls it.
 
 `confirmed` by p1: from the p0 save, `play_test` (with `PT_SAVE` and `PT_SAVE_OUT`) gives a Master Ball, steps into
 the grass, catches a Starly and saves; `tools/harness/save_load.py --party` boots the file, continues, and finds two
@@ -471,6 +471,17 @@ battles), from the save's value; `play_test` adds 5,983 frames to 12:59:30 and s
 
 Not verified: play's saved play time loaded in the game; the part of a second the save drops (the game keeps it in
 RAM only); the met date is not the player's clock.
+
+A new game's file (`sim::new_game`, pt_play's NEW GAME and `--new-game`) has no people in section 11: the game saves
+them from the field. `writeSave` writes the player's record there when record 0 is not in use, as the game's first
+save in the bedroom holds it (Block 0, 0x2858), so that CONTINUE has a player.
+
+`confirmed` by n1: `pt_new_save` starts a new game for the girl named AB, runs the field 40 frames and saves;
+`tools/harness/save_new_game_load.py` boots the file in the game and continues: the bedroom at tile (4, 6), the
+file's name, trainer id and money, and every section of both blocks in RAM byte for byte the file's but section 0,
+which the game rewrites from the console's firmware. The boy named AAAAAAA, saved before the field's first frame,
+loads the same, with variable 0x40F9 then set by the game (its own first save holds 1). Without the player's record
+neither reaches the field.
 
 ## Forms
 

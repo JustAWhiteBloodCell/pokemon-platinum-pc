@@ -70,6 +70,18 @@ constexpr std::size_t previousZoneAt = 0x12A8, bikeGearAt = 0x130C, registeredAt
 // Section 6's record 3, five words.
 constexpr std::size_t returnPointAt = 0x12BC, kRecordWord = 4;
 constexpr std::size_t zoneAt = 0x1280, locationXAt = 0x1288, locationYAt = 0x128C, facingAt = 0x2865, startXAt = 0x287E, startYAt = 0x2882;
+// Section 11, the map's people (saves.md, The map's people): 64 records of 0x50 from 0x2858, saved from the field;
+// CONTINUE makes the player of the first record of kind 1 and fails with none. Record 0 is the player's.
+constexpr std::size_t peopleAt = 0x2858;
+constexpr std::uint32_t kPersonInUse = 1;  // bit 0 of a record's status word
+// The player's record as the game's first save in the new game's bedroom holds it: its status word, id 0xFF, kind 1,
+// the bytes at + 0x0A and + 0x0B, and the u16s at + 0x10 and + 0x12; its tile at + 0x20 and + 0x24, as at + 0x26 and
+// + 0x2A (tools/harness/save_new_game_load.py).
+constexpr std::uint32_t kPlayerStatus = 0x2000E431;
+constexpr std::uint8_t kPlayerId = 0xFF, kPlayerKind = 1, kPlayerByteA = 0xFF, kPlayerByteB = 0xFF;
+constexpr std::uint16_t kPlayerWord10 = 1, kPlayerWord12 = 0xC6;
+constexpr std::size_t personIdAt = 0x08, personKindAt = 0x09, personByteAAt = 0x0A, personByteBAt = 0x0B,
+					  personWord10At = 0x10, personWord12At = 0x12, personFirstXAt = 0x20, personFirstZAt = 0x24;
 constexpr std::size_t partyMax = 6;
 constexpr std::size_t sectionsAt = 0x08, sectionsSize = 0x80, battleAt = 0x88;
 
@@ -677,6 +689,20 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	}
 	put16(b + bikeGearAt, s.bikeGear);
 	put32(b + registeredAt, s.registeredItem);
+	// A save with no player's record (a new game's: its people are saved from the field at the first save) gets one,
+	// or CONTINUE has no player.
+	if ((le32(Bytes(b, saveBlockSize[0]), peopleAt) & kPersonInUse) == 0) {
+		std::uint8_t *player = b + peopleAt;
+		put32(player, kPlayerStatus);
+		player[personIdAt] = kPlayerId;
+		player[personKindAt] = kPlayerKind;
+		player[personByteAAt] = kPlayerByteA;
+		player[personByteBAt] = kPlayerByteB;
+		put16(player + personWord10At, kPlayerWord10);
+		put16(player + personWord12At, kPlayerWord12);
+		put16(player + personFirstXAt, s.x);
+		put16(player + personFirstZAt, s.y);
+	}
 	b[facingAt] = static_cast<std::uint8_t>(s.facing);
 	put16(b + startXAt, s.x);
 	put16(b + startYAt, s.y);

@@ -14,7 +14,8 @@
 //   After the credits the window goes back to the title (field-menus.md, The credits).
 //   --save      a battery save (the chip's bytes, or DeSmuME's .dsv): CONTINUE starts where it does, with its flags
 //               and variables, which place the zones' people; --zone and --at then do not apply. SAVE writes here,
-//               and the file need not exist for a new game
+//               and the file need not exist for a new game. With a window and neither --save nor --zone, game.sav
+//               in the data folder (user::dataDirectory); the Flatpak's command names its own
 //   --new-game  starts a new game (docs/re/new-game.md) in the bedroom, without the title
 //   --name      a new game's player's name, capitals A-Z, in place of the naming screens (docs/design/intro.md)
 //   --rival     with --name, the rival's name, capitals A-Z; none by default
@@ -88,6 +89,8 @@ namespace {
 
 // Where Linux mounts SD cards and USB drives; the Steam Deck's cards are here (apps::romFolders).
 constexpr const char *kRemovableMedia = "/run/media";
+// The save's name in the data folder when none is given.
+constexpr const char *kSaveFile = "game.sav";
 
 // The battery save in `path`, if there is one: the save and its bytes.
 rom::Result<std::optional<std::pair<formats::Save, std::vector<std::uint8_t>>>> readSaveFile(const std::string &path) {
@@ -127,6 +130,18 @@ int main(int argc, char **argv) {
 	}
 	if (args.romPath.empty()) {
 		return fail("give the ROM: --rom or PT_ROM");
+	}
+	// With a window, the player's own save file unless one is named, so that SAVE has somewhere to write and the next
+	// run offers CONTINUE (docs/design/release.md, The sandbox).
+	if (args.savePath.empty() && !args.placed && args.picture.empty() && args.benchSeconds <= 0) {
+		if (const auto data = user::dataDirectory(user::processEnvironment())) {
+			std::error_code made;
+			std::filesystem::create_directories(*data, made);
+			if (made) {
+				return fail("cannot make the data folder " + data->string() + ": " + made.message());
+			}
+			args.savePath = (*data / kSaveFile).string();
+		}
 	}
 	auto image = rom::Image::load(args.romPath);
 	if (!image) {

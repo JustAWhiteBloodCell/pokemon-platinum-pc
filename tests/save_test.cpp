@@ -299,6 +299,21 @@ void writes() {
 	PT_CHECK(r->registeredItem == kBicycle && r->coins == 9876 && rom::le16(rom::Bytes(*out), 0x88) == 9876);
 	PT_CHECK(r->swarmsStarted == 1 && (*out)[0x8072] == 1);
 	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1288) == 4 && rom::le32(rom::Bytes(*out), 0x128C) == 6);
+	// A base with no player's record in section 11 (block 0 + 0x2858) gets one, as the game's first save holds it;
+	// a record already in use is kept (saves.md, Saving from play).
+	{
+		const rom::Bytes o(*out);
+		PT_CHECK(rom::le32(o, 0x2858) == 0x2000E431u && o[0x2860] == 0xFF && o[0x2861] == 1 && rom::le16(o, 0x2868) == 1 &&
+				 rom::le16(o, 0x286A) == 0xC6 && rom::le16(o, 0x2878) == 4 && rom::le16(o, 0x287C) == 6);
+		formats::Save moved = *r;
+		moved.x = 9;  // the record is kept: its first tile (+ 0x20) stays, its tile (+ 0x26) follows
+		auto again = formats::writeSave(*out, moved);
+		PT_CHECK(again && r->half == 0);
+		if (again) {
+			const rom::Bytes upper = rom::Bytes(*again).subspan(saveHalfSize);
+			PT_CHECK(rom::le16(upper, 0x2878) == 4 && rom::le16(upper, 0x287E) == 9);
+		}
+	}
 	PT_CHECK(r->dexGiven == 1 && r->dexNational == 5 && r->profileMark && (rom::Bytes(*out)[0x1643] == 5));
 	PT_CHECK(r->clearMark);
 	PT_CHECK(r->dexGenders == 1 && rom::Bytes(*out)[0x1640] == 1);
