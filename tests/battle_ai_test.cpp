@@ -338,6 +338,16 @@ void choices() {
 	}
 	s.battlers[1].moves = {kSwordsDance, 33, 0, 0};
 	PT_CHECK(!chooseEnemy(s, recoil).has_value());
+	// Payback under flag 2 (battle-moves.md, Payback), at equal speeds too.
+	constexpr std::uint16_t kPayback = 371;
+	recoil.moves[kPayback] = mv(Effect::Payback, 0, 50, 0, 100);
+	s.battlers[1].moves = {kPayback, 33, 0, 0};
+	const auto speed = s.battlers[1].speed;
+	s.battlers[1].speed = static_cast<std::uint16_t>(s.battlers[0].speed + 1);
+	PT_CHECK(chooseEnemy(s, recoil).has_value());
+	s.battlers[1].speed = s.battlers[0].speed;
+	PT_CHECK(chooseEnemy(s, recoil).has_value());
+	s.battlers[1].speed = speed;
 	// Revenge under flag 2 (battle-moves.md, Revenge and Avalanche).
 	constexpr std::uint16_t kRevenge = 279;
 	recoil.moves[kRevenge] = mv(Effect::Revenge, 0, 60, 0, 100, -4);

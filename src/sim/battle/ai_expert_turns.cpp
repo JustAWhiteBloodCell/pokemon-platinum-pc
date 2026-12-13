@@ -1,0 +1,265 @@
+// Trainer AI: flag 2's blocks for raises, protection, charging and turn order (battle-moves.md: Flag 2's raises;
+// Protect and Detect; Dig; Payback; Revenge and Avalanche; Flag 2's simple blocks).
+
+#include "sim/battle/ai_internal.h"
+
+#include <algorithm>
+#include <array>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+constexpr std::uint16_t kPowerHerb = 271;
+// Flag 2's raises (battle-moves.md, Flag 2's raises): the stage each raises, and the odds of its middle-HP draw.
+struct Raise {
+	Effect effect;
+	Stage stage;
+	std::uint8_t middleOdds;
+};
+constexpr std::array kRaises{Raise{Effect::RaiseAttack, Attack, 40}, Raise{Effect::RaiseSpAttack, SpAttack, 70}};
+constexpr std::uint8_t kRaiseHighStage = 9, kRaiseHighOdds = 100, kRaiseFullOdds = 128;
+constexpr int kRaiseHigh = -1, kRaiseFull = 2, kRaiseLow = -2;
+constexpr std::uint32_t kRaiseFullHp = 100, kRaiseHealthyHp = 70, kRaiseWeakHp = 40;
+// Defence raises: past the stage step, a draw at its HP from 70% to go on; then by the target's last move.
+constexpr std::uint8_t kGuardHealthyOdds = 200, kGuardLastOdds = 60;
+// Agility: a draw for +3 when the target is the faster, else -3.
+constexpr std::uint8_t kAgilityOdds = 70;
+constexpr int kAgilityChange = 3;
+// Reflect: -2 below half its own HP; a draw for +1 at 90% or more; a draw for +1 when the target's last move was
+// physical.
+constexpr std::uint32_t kReflectLowHp = 50, kReflectHighHp = 90;
+constexpr std::uint8_t kReflectHighOdds = 128, kReflectPhysicalOdds = 64;
+// Revenge and Avalanche (battle-moves.md, Revenge and Avalanche): -2 at a target asleep, infatuated or confused;
+// else a draw, +2 at 180 or more, else -2.
+constexpr std::uint8_t kRevengeOdds = 180;
+constexpr std::uint32_t kRevengeCondition = kInfatuation | kConfusionTurns;
+// Dig and Bounce (battle-moves.md, Dig): -1 at a target seen using Protect; +1 when the move hurts it half or less;
+// else a draw for +1 at 80, reached at once at a target badly poisoned, cursed or seeded, else only with the AI
+// moving first and the target's last move not Lock-On.
+constexpr std::uint8_t kChargeOdds = 80;
+constexpr std::uint16_t kLockOnEffect = 94;
+// Payback (battle-moves.md, Payback): -1 when the move hurts the target half or less; nothing with the AI moving
+// first or below 30% of its HP; else a draw for +1 at 64.
+constexpr std::uint32_t kPaybackLowHp = 30;
+constexpr std::uint8_t kPaybackOdds = 64;
+// Protect and Detect (battle-moves.md, Protect and Detect, The trainer's AI).
+constexpr std::array<std::uint16_t, 2> kProtectBreakers{364, 467};  // Feint, Shadow Force
+// The marks that make a side worth stalling against: bad poison in the status word; Curse and infatuation in the
+// condition word; in the move-effect word, Leech Seed, Yawn's count and 0x20; the AI's own 0x18 in that word.
+constexpr std::uint32_t kStallStatus = kBadlyPoisoned, kStallCondition = kCursed | kInfatuation,
+                        kStallMoveEffects = 0x20 | kSeeded | kDrowsy, kStallOwn = 0x18;
+constexpr std::array<std::uint16_t, 2> kStallKnown{32, 156};  // a target knowing these effects: Recover, Defense Curl
+constexpr std::uint8_t kProtectBreakerOdds = 128, kProtectStallOdds = 85, kProtectPenaltyOdds = 128;
+// Fake Out and Imprison (battle-moves.md, Flag 2's simple blocks): Fake Out's +2; Imprison's draw for +2 on the turn
+// the AI's battler is past its first.
+constexpr int kFakeOutFavour = 2, kImprisonFavour = 2;
+constexpr std::uint8_t kImprisonOdds = 100;
+// Poison Powder (the same): -1 at the AI's own HP below half, or the target's at half or less.
+constexpr std::uint32_t kPoisonHp = 50;
+constexpr int kPoisonChange = -1;
+
+// The order test (command 36) with operand `first`: 1 asks whether the target moves first, 0 whether it does not
+// come second. At equal speeds it draws once, and the draw's bit 0 set reads as the target first for 0, never for
+// 1 (battle-moves.md, Payback).
+bool targetFirst(Scoring &c, std::uint8_t first) {
+	const auto targetSpeed = aiSpeed(c.target, c.winds[1]), selfSpeed = aiSpeed(c.self, c.winds[0]);
+	if (targetSpeed != selfSpeed) {
+		return targetSpeed > selfSpeed;
+	}
+	return (c.rng.next() & 1u) != 0 && first == 0;
+}
+
+// Flag 2's Dig and Bounce (battle-moves.md, Dig).
+Result<void> scoreCharge(Scoring &c, std::size_t s, const Move &m) {
+	if (c.self.item == kPowerHerb) {
+		return fail("battle: trainer AI flag 2 with Dig or Bounce holding a Power Herb is not measured");
+	}
+	if (aiSpeed(c.target, c.winds[1]) == aiSpeed(c.self, c.winds[0])) {
+		return fail("battle: trainer AI flag 2 with Dig or Bounce at equal speeds is not measured");
+	}
+	const auto seen = [&](std::uint16_t effect) {
+		return std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
+			return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == effect;
+		});
+	};
+	if (seen(raw(Effect::Protect))) {
+		c.score[s] -= 1;
+		return {};
+	}
+	if (moveScore(m, c.target, c.data) <= kHalfScore) {
+		c.score[s] += 1;
+		return {};
+	}
+	const Battler &t = c.target;
+	const bool wearing =
+	    (t.status & kBadlyPoisoned) != 0 || (t.condition & kCursed) != 0 || (t.moveEffects & kSeeded) != 0;
+	if (!wearing) {
+		if (c.weather == Weather::Sand || c.weather == Weather::Hail) {
+			return fail("battle: trainer AI flag 2 with Dig or Bounce in sand or hail is not measured");
+		}
+		const bool lockOn =
+		    c.targetLast != 0 && c.targetLast < c.data.moves.size() && c.data.moves[c.targetLast].effect == kLockOnEffect;
+		if (targetFirst(c, 1) || lockOn) {
+			return {};
+		}
+	}
+	c.chance(s, kChargeOdds, 1);
+	return {};
+}
+
+// A battler with one of the stalling marks (kStallStatus).
+bool stalled(const Battler &b) {
+	return (b.status & kStallStatus) != 0 || (b.condition & kStallCondition) != 0 ||
+	       (b.moveEffects & kStallMoveEffects) != 0;
+}
+
+// Flag 2's Protect and Detect (battle-moves.md, Protect and Detect, The trainer's AI).
+Result<void> scoreProtect(Scoring &c, std::size_t s) {
+	if (c.partner != nullptr || c.targetPartner != nullptr) {
+		return fail("battle: trainer AI flag 2 with Protect in a double battle is not measured");
+	}
+	// The target's moves are those the AI has seen it use (battle.md, The AI's seen moves).
+	if (std::ranges::any_of(c.targetSeen, [](std::uint16_t id) { return std::ranges::contains(kProtectBreakers, id); })) {
+		c.chance(s, kProtectBreakerOdds, kDisfavour);
+	}
+	const bool targetStalls = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
+		return id != 0 && id < c.data.moves.size() && std::ranges::contains(kStallKnown, c.data.moves[id].effect);
+	});
+	const bool chained = std::ranges::any_of(kProtectChain, [&](MoveId id) { return raw(id) == c.selfUsed; });
+	const std::uint8_t chain = chained ? c.selfProtects : 0;
+	if (chain > 1) {
+		c.score[s] += kDisfavour;
+		return {};
+	}
+	if (stalled(c.self) || targetStalls) {
+		if ((c.self.moveEffects & kStallOwn) == 0) {
+			c.score[s] += kDisfavour;
+		}
+		return {};
+	}
+	if (stalled(c.target) || (c.self.moveEffects & kStallOwn) != 0 || !c.chance(s, kProtectStallOdds, 0)) {
+		c.score[s] += kFavour;
+	}
+	c.chance(s, kProtectPenaltyOdds, -1);
+	if (chain != 0) {
+		c.score[s] -= 1;
+		c.chance(s, kProtectPenaltyOdds, -1);
+	}
+	return {};
+}
+
+// Flag 2's Defence raises (battle-moves.md, Flag 2's raises).
+void scoreGuard(Scoring &c, std::size_t s, std::uint32_t own) {
+	if (c.self.stages[Defence] >= kRaiseHighStage) {
+		c.chance(s, kRaiseHighOdds, kRaiseHigh);
+	} else if (own == kRaiseFullHp) {
+		c.chance(s, kRaiseFullOdds, kRaiseFull);
+	}
+	if (own >= kRaiseHealthyHp && !c.chance(s, kGuardHealthyOdds, 0)) {
+		return;
+	}
+	if (own < kRaiseWeakHp) {
+		c.score[s] += kRaiseLow;
+		return;
+	}
+	const bool known = c.targetLast != 0 && c.targetLast < c.data.moves.size();
+	if (!known || c.data.moves[c.targetLast].power == 0) {
+		c.chance(s, kGuardLastOdds, kRaiseLow);
+	} else if (lastKind(c) == MoveKind::Special) {
+		c.score[s] += kRaiseLow;
+	} else if (c.chance(s, kGuardLastOdds, 0)) {
+		c.chance(s, kGuardLastOdds, kRaiseLow);
+	}
+}
+
+
+}  // namespace
+
+// The class of the target's last used move; move 0's record, for none, reads as physical (battle.md, The last
+// move's class).
+MoveKind lastKind(const Scoring &c) {
+	return c.targetLast != 0 && c.targetLast < c.data.moves.size()
+	           ? static_cast<MoveKind>(c.data.moves[c.targetLast].kind)
+	           : MoveKind::Physical;
+}
+
+Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
+	const Battler &self = c.self, &target = c.target;
+	const std::uint32_t own = hpPercent(self), theirs = hpPercent(target);
+	const auto *raise = std::ranges::find_if(kRaises, [&](const Raise &r) { return m.effect == r.effect; });
+	if (raise != kRaises.end()) {
+		if (self.stages[raise->stage] >= kRaiseHighStage) {
+			c.chance(s, kRaiseHighOdds, kRaiseHigh);
+		} else if (own == kRaiseFullHp) {
+			c.chance(s, kRaiseFullOdds, kRaiseFull);
+		}
+		if (own < kRaiseWeakHp) {
+			c.score[s] += kRaiseLow;
+		} else if (own <= kRaiseHealthyHp) {
+			c.chance(s, raise->middleOdds, kRaiseLow);
+		}
+	}
+	if (m.effect == Effect::RaiseDefence || m.effect == Effect::SharplyRaiseDefence) {
+		scoreGuard(c, s, own);
+	}
+	if (m.effect == Effect::SharplyRaiseSpeed) {
+		if (targetFirst(c, 1)) {
+			c.chance(s, kAgilityOdds, kAgilityChange);
+		} else {
+			c.score[s] -= kAgilityChange;
+		}
+	}
+	if (m.effect == Effect::Reflect) {
+		if (own < kReflectLowHp) {
+			c.score[s] += kDisfavour;
+		} else {
+			if (own >= kReflectHighHp) {
+				c.chance(s, kReflectHighOdds, 1);
+			}
+			if (lastKind(c) == MoveKind::Physical) {
+				c.chance(s, kReflectPhysicalOdds, 1);
+			}
+		}
+	}
+	if (m.effect == Effect::Protect) {
+		if (auto r = scoreProtect(c, s); !r) {
+			return r;
+		}
+	}
+	if (m.effect == Effect::Revenge) {
+		if ((target.status & kSleepBits) != 0 || (target.condition & kRevengeCondition) != 0) {
+			c.score[s] += kDisfavour;
+		} else if (!c.chance(s, kRevengeOdds, kFavour)) {
+			c.score[s] += kDisfavour;
+		}
+	}
+	if (m.effect == Effect::Dig || m.effect == Effect::Bounce) {
+		if (auto r = scoreCharge(c, s, m); !r) {
+			return r;
+		}
+	}
+	if (m.effect == Effect::Payback) {
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] -= 1;
+		} else if (targetFirst(c, 0) && own >= kPaybackLowHp) {
+			c.chance(s, kPaybackOdds, 1);
+		}
+	}
+	if (m.effect == Effect::FakeOut) {
+		c.score[s] += kFakeOutFavour;
+	}
+	// Imprison: on the AI's battler's first turn in, nothing; past it, a draw for +2.
+	if (m.effect == Effect::Imprison && c.settled) {
+		c.chance(s, kImprisonOdds, kImprisonFavour);
+	}
+	if (m.effect == Effect::Poison && (own < kPoisonHp || theirs <= kPoisonHp)) {
+		c.score[s] += kPoisonChange;
+	}
+	return {};
+}
+
+}  // namespace pt::sim::battle

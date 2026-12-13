@@ -997,6 +997,23 @@ CASES.update({f"revenge-{name}-{k}": Case(
 	TRAINER, (0xB1000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 3,
 	{**LONG, (1, 0x0C): u16(279) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
 	for i, (name, extra) in enumerate(REVENGE_SETUPS.items()) for k in range(8)})
+# Flag 2's Dig and Bounce (battle-moves.md, Dig) and Payback (battle-moves.md, Payback): Dig (91), Bounce (340) or
+# Payback (371) beside Tackle under flags 0x07; the trainer's Pokémon slower, faster or as fast; Dig and Bounce also
+# at a player using Protect, of a type that resists them, or badly poisoned; Payback also at 20% of its HP.
+ORDER = {"slower": {(0, 0x06): u16(100), (1, 0x06): u16(50)}, "faster": {(0, 0x06): u16(50), (1, 0x06): u16(100)},
+         "tie": {(0, 0x06): u16(80), (1, 0x06): u16(80)}}
+CHARGE_SETUPS = {**ORDER, "protect": {(0, 0x0C): u16(182) + u16(33), (0, 0x2C): bytes([10, 35])},
+                 "toxic": {(0, 0x6C): bytes([0x80, 0x01]), **ORDER["slower"]}}
+CASES.update({f"charge-{name}-{setup}-{k}": Case(
+	TRAINER, (0xB2000000 + 0x1D2E3F5 * k + move * 0x100 + i) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
+	for name, move, resist in (("dig", 91, 12), ("bounce", 340, 8))
+	for i, (setup, extra) in enumerate({**CHARGE_SETUPS, "resisted": {(0, TYPES): bytes([resist, resist])}}.items())
+	for k in range(4)})
+CASES.update({f"payback-{order}-{hp}-{k}": Case(
+	TRAINER, (0xB3000000 + 0x1D2E3F5 * k + i * 0x100 + hp) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, HP): u16(hp * 2), (1, 0x0C): u16(371) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
+	for i, (order, extra) in enumerate(ORDER.items()) for hp in (100, 20) for k in range(4)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

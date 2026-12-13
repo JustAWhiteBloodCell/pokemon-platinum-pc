@@ -117,6 +117,10 @@ Result<void> unblocked(const BattleState &state, std::uint8_t battler);
 Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t target);
 // The AI's decision adds `target`'s last move to the moves it has seen it use (battle.md, The AI's seen moves).
 void see(BattleState &state, std::uint8_t target);
+// The class of the target's last used move, physical for none (battle.md, The last move's class).
+MoveKind lastKind(const Scoring &c);
+// Flag 2's blocks of ai_expert_turns.cpp.
+Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m);
 std::uint32_t matchupEstimate(const Battler &attacker, const Battler &defender, const Move &move,
                               const TypeTable &types);
 std::optional<std::size_t> bestMatchup(std::span<const Battler> party, const std::vector<std::size_t> &left,

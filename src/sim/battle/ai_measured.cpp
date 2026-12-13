@@ -39,8 +39,7 @@ std::uint32_t aiSpeed(const Battler &b, bool wind) {
 constexpr std::array kChantFlagsOnly{Effect::GyroBall, Effect::LuckyChant, Effect::LockOn,
                                      Effect::RecoilThird, Effect::DoubleHit, Effect::Foresight,
                                      Effect::MeanLook, Effect::Haze, Effect::CrashOnMiss, Effect::FutureSight,
-                                     Effect::MagnetRise, Effect::VitalThrow, Effect::Bounce, Effect::Dig,
-                                     Effect::UTurn, Effect::BeatUp};
+                                     Effect::MagnetRise, Effect::VitalThrow, Effect::UTurn, Effect::BeatUp};
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Focus Energy; Minimize; Wake-Up Slap; Reflect and Light Screen, for Light
 // Screen; Morning Sun; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
@@ -52,10 +51,9 @@ constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond, Effec
                                      Effect::Encore, Effect::Selfdestruct, Effect::Rollout, Effect::Endure,
                                      Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                      Effect::Assist, Effect::MirrorMove, Effect::Return, Effect::Frustration,
-                                     Effect::FalseSwipe, Effect::Payback, Effect::Assurance, Effect::Tickle,
-                                     Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
-                                     Effect::FuryCutter, Effect::Disable, Effect::WorrySeed,
-                                     Effect::HelpingHand, Effect::Tailwind};
+                                     Effect::FalseSwipe, Effect::Assurance, Effect::Tickle, Effect::BugBite,
+                                     Effect::KnockOff, Effect::Chatter, Effect::Uproar, Effect::FuryCutter,
+                                     Effect::Disable, Effect::WorrySeed, Effect::HelpingHand, Effect::Tailwind};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7
 // (battle-moves.md, Mud Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -73,7 +71,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 45> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 48> kMeasuredFlags{{
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -83,6 +81,9 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 45> kMeasuredFlags{{
 	{Effect::Reflect, kMagnitudeFlags},  // battle-moves.md, Flag 2's raises
 	{Effect::Protect, kMagnitudeFlags},  // battle-moves.md, Protect and Detect
 	{Effect::Revenge, kMagnitudeFlags},  // battle-moves.md, Revenge and Avalanche
+	{Effect::Payback, kMagnitudeFlags},  // battle-moves.md, Payback
+	{Effect::Dig, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},     // battle-moves.md, Dig
+	{Effect::Bounce, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // the same
 	{Effect::Toxic, kMagnitudeFlags},      // battle-moves.md, Toxic
 	{Effect::LeechSeed, kMagnitudeFlags},  // battle-moves.md, Leech Seed
 	{Effect::LowerOwnDefences, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // Close Combat

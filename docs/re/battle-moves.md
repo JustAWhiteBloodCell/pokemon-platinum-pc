@@ -633,8 +633,8 @@ reads as striking on the first turn, is a held item the engine does not play, so
 
 **Not measured, refused by the engine:** Bounce in a double battle; a status move, or a move of another
 handler (multi-hit, Selfdestruct), at a battler up; a battler up kept from coming down (asleep, flinched,
-fully paralysed, confused); Gravity beside a battler up; the AI's flag 2 rules (`likely` from the explainer:
-Power Herb, Protect, and tests not decoded).
+fully paralysed, confused); Gravity beside a battler up; the AI's flag 2 rules holding a Power Herb, in sand or hail,
+and at equal speeds (Dig, The trainer's AI).
 
 ## Dig
 
@@ -650,8 +650,23 @@ reaching underground, 119 of 137; with Earthquake not doubled, 192 of 198; with 
 156 of 168.
 
 **Not measured, refused by the engine:** as for Bounce, and a status move at a battler underground. The
-explainer reads Future Sight, Doom Desire, Memento and Helping Hand reaching it too (`likely`), and the AI's
-flag 2 sharing Bounce's rules.
+explainer reads Future Sight, Doom Desire, Memento and Helping Hand reaching it too (`likely`).
+
+### The trainer's AI
+
+Flag 2 scores Dig and Bounce with one block (`~/pt-explainer/out/dig-256.txt`, 4), in this order:
+
+- Holding a Power Herb, +2 and nothing more (refused: the engine plays no held items in a turn).
+- At a target seen using Protect (battle.md, The AI's seen moves), -1 and nothing more.
+- When the move hurts the target half or less (or not at all), +1 and nothing more.
+- At a target badly poisoned, cursed or seeded: a draw, +1 at 80 or more.
+- Otherwise, in no weather, rain or sun: nothing when the target moves first or its last move was Lock-On; else the
+  same draw. In sand or hail the AI's own type decides first (refused: the list of types is not read).
+
+`confirmed` by `battle_turns.py`'s charge cases, Dig or Bounce beside Tackle under flags 0x07, four turns: the trainer's
+Pokémon slower or faster, the player using Protect, of a type that resists the move, or badly poisoned: 156 of 156
+turns played the same (47 cases); without the block, 49 of 89. At equal speeds the game's turns differ from every
+reading of the order test (Payback), from the first turn, so the engine refuses flag 2's Dig and Bounce there.
 
 ## Brine
 
@@ -1607,8 +1622,18 @@ The AI estimates it at 50 (`likely`); flags 0, 1 and 7 have no rule of their own
 battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns: 72 of 72 turns the
 same. Without the doubling, 40 of them are the same.
 
-**Not measured:** a target that switched or used an item this turn (`guess`: it counts as having acted); flag 2's
-block (refused).
+Flag 2 (`~/pt-explainer/out/effect-230.txt`): -1 when the move hurts the target half or less (or not at all);
+otherwise nothing when the AI's battler moves first, or below 30% of its own HP; else a draw, +1 at 64 or more.
+
+The order test (command 36) at equal speeds draws once (`~/pt-explainer/out/ai-cmd36-tie-2.txt`): asked whether the
+AI moves first (operand 0, as here), an odd draw says no and an even one yes; asked whether the target moves first
+(operand 1: Recharge, Agility, Dig), it says no whatever the draw.
+
+`confirmed` by `battle_turns.py`'s payback cases, Payback beside Tackle under flags 0x07, the trainer's Pokémon slower,
+faster or as fast, at HP 100% or 20%: 23 cases, 69 of 69 turns the same; without the block, 36 of 47; with the tie
+read as the AI first, 57 of 61 (and as the target first, 61 of 65).
+
+**Not measured:** a target that switched or used an item this turn (`guess`: it counts as having acted).
 
 ## Tickle
 
