@@ -337,7 +337,12 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	// Recover, Soft-Boiled and Milk Drink (battle-moves.md, Recover): -3 at full HP; -8 when the target moves
 	// first; else, at 70% or more, a draw that gives -3 and ends at 30 or more; then a draw that ends below 100,
 	// and one that gives +2 at 20 or more. A target seen using an effect-195 move skips the middle draw: refused.
-	if (m.effect == Effect::Recover) {
+	// Morning Sun, Synthesis and Moonlight: the same, after -2 in rain, sand or hail (battle-moves.md, Morning Sun).
+	if (m.effect == Effect::MorningSun &&
+	    (c.weather == Weather::Rain || c.weather == Weather::Sand || c.weather == Weather::Hail)) {
+		c.score[s] += kDisfavour;
+	}
+	if (m.effect == Effect::Recover || m.effect == Effect::MorningSun) {
 		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
 		const bool snatcher = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
 			return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == kHealSeenEffect;

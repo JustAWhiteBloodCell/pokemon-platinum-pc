@@ -849,6 +849,13 @@ CASES.update({f"heal-ai-{name}{k}": Case(TRAINER, (0x9C000000 + 0x4D5E6F7 * k + 
 CASES.update({f"heal-ai2-{hp}-{k}": Case(TRAINER, (0x9C800000 + 0x2F4051F * k + hp * 0x10000) & 0xFFFFFFFF, None, 4,
                                          {**HEALER, (1, HP): u16(hp), (1, 0x06): u16(5)}, flags=0x07)
               for hp in (65, 75, 95) for k in range(6)})
+# Morning Sun (234, effect 132) under flag 2 (0x07): the trainer's Pokémon with it and Tackle at 50%, 75% or 95%,
+# slower than the player, the player using Rain Dance (240), Sandstorm (201), Hail (258), Sunny Day (241) or Tackle.
+SUN_WEATHER = {"rain": 240, "sand": 201, "hail": 258, "sun": 241, "none": 33}
+CASES.update({f"sun-ai-{w}-{hp}-{k}": Case(TRAINER, (0xBF000000 + 0x2F4051F * k + used * 0x10000 + hp) & 0xFFFFFFFF,
+                                           None, 4, {**HEALER, **player_move(used, 20), (1, 0x0C): u16(234) + u16(33),
+                                                     (1, HP): u16(hp), (1, 0x06): u16(5)}, flags=0x07)
+              for w, used in SUN_WEATHER.items() for hp in (50, 75, 95) for k in range(3)})
 # Refresh (287, effect 193) under flag 2 (0x07): the trainer's poisoned Pokémon with it and Tackle, the player at
 # 40% and at 75% of 200.
 REFRESH = 287

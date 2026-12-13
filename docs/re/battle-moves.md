@@ -924,15 +924,17 @@ move at the user's own ally meeting its side's screen.
 user heals half its maximum HP, rounded down, not past the maximum; at full HP it fails. The engine plays a
 pass when it heals and one at the end. In sand it heals a quarter, at least 1 (Sandstorm). The explainer reads
 sun giving 2/3 (`guess`; the engine plays no sun), and Cloud Nine or Air Lock counting as no weather. The AI:
-flag 0 scores -8 at full HP after the sound load; flag 2 reads the weather and the AI's HP with up to two
-draws, which the engine refuses (`~/pt-explainer/out/effect-132.txt`).
+flag 0 scores -8 at full HP after the sound load. Flag 2 gives -2 in rain, sand or hail, then scores as Recover's
+(Recover; `~/pt-explainer/out/effect-132.txt`, `refusals-batch1.txt` 5).
 
 `confirmed`: `battle_doubles.py`'s sun cases, Morning Sun and Synthesis for the player battlers against Tackle
 and Growl or Leer, Moonlight and Morning Sun for Magnemite and Ralts, every battler at 150 of 300 HP, eight
-turns: 12 cases, 96 of 96 turns the same, 43 heals, every foe choice the game's.
+turns: 12 cases, 96 of 96 turns the same, 43 heals, every foe choice the game's. Flag 2 by `battle_turns.py`'s
+sun-ai cases, a trainer's Pokémon with Morning Sun and Tackle under flags 0x07 at 50%, 75% or 95%, slower than the
+player, who uses Rain Dance, Sandstorm, Hail, Sunny Day or Tackle: 45 cases, 180 of 180 turns the same; without
+the weather's -2, 150 of 161.
 
-**Not measured:** sun, rain and hail; Cloud Nine and Air Lock; the AI with these moves under flags 2 and 3,
-which the engine refuses.
+**Not measured:** Cloud Nine and Air Lock; the AI with these moves under flag 3, which the engine refuses.
 
 ## Feint
 

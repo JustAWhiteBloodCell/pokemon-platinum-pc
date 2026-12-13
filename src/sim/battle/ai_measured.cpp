@@ -41,10 +41,9 @@ constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn,
                                      Effect::Haze, Effect::CrashOnMiss,
                                      Effect::MagnetRise, Effect::VitalThrow, Effect::UTurn, Effect::BeatUp};
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
-// flag 3 draws for them (battle.md: Minimize; Wake-Up Slap; Morning Sun; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
+// flag 3 draws for them (battle.md: Minimize; Wake-Up Slap; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
 constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
-                                     Effect::Minimize, Effect::WakeUpSlap,
-                                     Effect::MorningSun, Effect::Roost, Effect::Rest, Effect::Acupressure,
+                                     Effect::Minimize, Effect::WakeUpSlap, Effect::Roost, Effect::Rest, Effect::Acupressure,
                                      Effect::Flail, Effect::Taunt, Effect::Curse,
                                      Effect::Spite, Effect::Splash, Effect::Charge, Effect::Encore,
                                      Effect::Rollout, Effect::Endure, Effect::Copycat, Effect::Stockpile,
@@ -71,7 +70,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 59> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 60> kMeasuredFlags{{
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -104,6 +103,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 59> kMeasuredFlags{{
 	{Effect::NeverMiss, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Swift
 	{Effect::Refresh, kMagnitudeFlags},  // battle-moves.md, Refresh
 	{Effect::Recover, kMagnitudeFlags},  // battle-moves.md, Recover
+	{Effect::MorningSun, kMagnitudeFlags},  // battle-moves.md, Morning Sun
 	{Effect::Fling, kMagnitudeFlags},    // battle-moves.md, Fling
 	{Effect::Recycle, kMagnitudeFlags},  // battle-moves.md, Recycle
 	{Effect::Yawn, kMagnitudeFlags},     // battle-moves.md, Yawn
