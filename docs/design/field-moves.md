@@ -68,5 +68,6 @@ battle (O41); the break's colors are not lit or tinted as the DS does (O21), a f
 DS draws its edges, and which of the player and a falling leaf is nearer is not the game's. O94: the ride's place facing up, left or right is
 not compared with the game. The reflection is drawn wherever its tile is reflective, without the game's step-start and
 step-end checks or its table of looks; its shade is not lit as the DS does, and kinds 0 and 2 and a surfer's
-reflection are not compared with the game. In play no script reaches 197 yet: the field's
-check that starts a field move is O94.
+reflection are not compared with the game. In play, talking to a Cut tree or a Rock Smash rock with a party member
+that knows the move runs its script through 197's cut-in, and the tree or rock goes ([talking.md](../re/talking.md),
+The person talked to). With them the README's Field moves row counts all 12 of the field moves as working in play.

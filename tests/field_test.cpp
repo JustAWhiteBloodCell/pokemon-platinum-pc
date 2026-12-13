@@ -166,6 +166,7 @@ void talking() {
 	r.state.facing = Facing::Up;
 	auto started = r.world.talk(r.state, scripts, files);
 	PT_CHECK(started && *started && r.state.talking == 0 && scripts.contexts.size() == 1 && scripts.number == 1);
+	PT_CHECK(r.state.people[0].id != 0 && *script::variable(scripts, 0x800D) == r.state.people[0].id);  // talking.md
 	PT_CHECK(r.world.talk(r.state, scripts, files) == false);  // one talk at a time
 	// Across the counter at (7, 6) the person beyond is talked to; not when a half tile higher than the player.
 	{

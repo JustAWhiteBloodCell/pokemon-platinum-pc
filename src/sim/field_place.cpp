@@ -414,6 +414,8 @@ std::optional<std::uint16_t> facingScript(const FieldState &state, std::uint8_t 
 constexpr std::uint8_t kCounter = 0x80;
 // Talking needs the person's height in these units, half a tile, to equal the player's.
 constexpr std::int32_t kTalkHeight = 0x8000;
+// The variable a talk puts the person's id in.
+constexpr std::uint16_t kTalkedVariable = 0x800D;
 
 }  // namespace
 
@@ -461,6 +463,10 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 	}
 	if (auto ran = run(*number, std::format("person {}", at->index)); !ran) {
 		return std::unexpected(ran.error());
+	}
+	// The talked-to person's id goes to 0x800D, where Cut's and Rock Smash's 101 find it (talking.md).
+	if (auto told = script::setVariable(scripts, kTalkedVariable, at->id); !told) {
+		return fail(std::format("zone {} person {}: {}", state.zone, at->index, told.error().message));
 	}
 	state.talking = at->index;
 	return true;

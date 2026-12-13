@@ -15,3 +15,17 @@ skip.
 
 In the engine, `FieldWorld::talk` does the same (`kCounter`, `kTalkHeight`); a field move's tile is still the faced
 tile's.
+
+## The person talked to
+
+`confirmed` by `tools/harness/field_talked_id.py` (the test bed of `script_commands.py`: her local id, her record's
++0x08, written before A is pressed, and command 73's operand made 0x800D): with her id 0, 5 and 37, the sound
+routine is asked for 0, 5 and 37. A talk puts the id of the person talked to in variable 0x800D.
+
+Cut's trees (look 86, script 10000) and Rock Smash's rocks (look 85, script 10001) remove the person talked to by
+101 on 0x800D, which also sets their hide flag (32-61), by the explainer's reading (`likely`); in the engine,
+talking to Eterna's tree (zone 65, id 14) with a party member that knows Cut runs to the cut-in, the tree goes and
+flag 32 is set, and a rock of zone 199 (id 1) the same with Rock Smash. Those flags are cleared on the next map load
+([map-load.md](map-load.md)), so the tree and the rock come back.
+
+In the engine: `FieldWorld::talk` sets 0x800D to the person's id once their script has started.

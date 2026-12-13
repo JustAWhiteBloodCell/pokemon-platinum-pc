@@ -15,8 +15,9 @@ fresh load with flags 30, 63 and 64 set and variables 0x4000, 0x401F and 0x4020 
 - standing in Route 202 for as long changes none of the six.
 
 So flags 0-63 and variables 0x4000-0x401F hold only while the player stays in a zone. Which of them the game's
-scripts use that way is the scripts' affair: Cut's trees and Rock Smash's rocks hide by flags 32-61, so they come back
-when the player leaves and returns, by the explainer's reading (`likely`, not run). By its reading the temporary
+scripts use that way is the scripts' affair: Cut's trees and Rock Smash's rocks hide by flags 32-61
+([talking.md](talking.md), The person talked to), so they come back when the player leaves and returns, by the
+explainer's reading (`likely`, not run in the game). By its reading the temporary
 flags 0x4000-0x403F are not cleared here; that is not run.
 
 In the engine: `sim::clearMapLoadFlags`, called first in `Game::enterZone`, before the zone's entry level scripts,
