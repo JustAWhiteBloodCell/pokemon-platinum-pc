@@ -160,6 +160,7 @@ std::optional<StatChange> statChange(const Move &m) {
 	case Effect::HarshlyLowerSpDefence: return StatChange{SpDefence, -2, false};
 	case Effect::Captivate: return StatChange{SpAttack, -2, false};
 	case Effect::DefenseCurl: return StatChange{Defence, 1, true};  // Defense Curl
+	case Effect::CosmicPower: return StatChange{Defence, 1, true, SpDefence};  // Cosmic Power
 	case Effect::CalmMind: return StatChange{SpAttack, 1, true, SpDefence};  // Calm Mind
 	case Effect::DragonDance: return StatChange{Attack, 1, true, Speed};    // Dragon Dance
 	case Effect::Tickle: return StatChange{Attack, -1, false, Defence};

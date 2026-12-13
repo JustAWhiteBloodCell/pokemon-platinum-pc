@@ -1142,6 +1142,16 @@ CASES.update({f"tri-wild-{k}": Case(WILD, (0xB9000000 + 0x1D2E3F5 * k) & 0xFFFFF
 CASES.update({f"tri-ai-{k}": Case(
 	TRAINER, (0xB9800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, 0x0C): u16(161) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=0x07) for k in range(10)})
+# Cosmic Power (322, effect 206; battle-moves.md, Cosmic Power): the player's against the wild Starly using Tackle,
+# with its defences at +0 or +6; and the trainer's beside Tackle under flag 0, its Defence and Sp. Def stages set.
+CASES.update({f"cosmic-wild-{name}-{k}": Case(WILD, (0xBA000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (0, 0x0C): u16(322), (0, 0x2C): bytes([20]), (0, 0x18 + 2): bytes(stages)})
+	for i, (name, stages) in enumerate((("plain", [6, 6, 6, 6]), ("top", [12, 6, 6, 12]))) for k in range(4)})
+CASES.update({f"cosmic-ai-{d}-{sd}-{k}": Case(
+	TRAINER, (0xBA800000 + 0x1D2E3F5 * k + d * 0x100 + sd) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): u16(322) + u16(33), (1, 0x2C): bytes([20, 35]), (1, 0x18 + 2): bytes([d]),
+	 (1, 0x18 + 5): bytes([sd])}, flags=0x01)
+	for d, sd in ((6, 6), (9, 6), (6, 9), (12, 6), (6, 12), (12, 12)) for k in range(3)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

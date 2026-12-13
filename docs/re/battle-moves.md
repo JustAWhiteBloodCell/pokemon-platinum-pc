@@ -1087,6 +1087,20 @@ move: the revenge5 cases, the same under flags 0x21 and 0x27, 15 cases, 45 of 45
 
 **Not measured:** flag 2 at an infatuated target (read, not run).
 
+## Cosmic Power
+
+**Effect 206** (Cosmic Power 322) raises the user's Defence and Sp. Def one stage each, with no draw, as Calm Mind
+raises its two; it fails only when both are at +6 (`~/pt-explainer/out/refusals-psywave-healbell-cosmic-mist.txt`).
+Flag 0 scores it as Calm Mind: -10 with the Defence at +6, else -8 with the Sp. Def at +6 (Simple: past +2). The
+explainer's reading of -10 at either stage past +2 without Simple does not match the game: the cases at +3 play as
+the general rule.
+
+`confirmed`: `battle_turns.py`'s cosmic cases, the player's Cosmic Power against the wild Starly using Tackle with
+its defences at +0 or +6, and the trainer's beside Tackle under flag 0 with its Defence and Sp. Def at +0, +3 or +6:
+25 cases, 83 of 83 turns the same. With the Sp. Def not raised, 29 of 48.
+
+**Not measured, refused by the engine:** flag 2's block (draws by the Sp. Def stage and HP, read by the explainer).
+
 ## Tri Attack
 
 **Effect 36** (Tri Attack 161, Normal, special, power 80, chance 20) makes one draw before the accuracy draw, the

@@ -5,8 +5,8 @@
 Counted 2026-12-13 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists each refused move by the trainers it
 holds up: 764 of the 926 trainers use only played moves, and 733 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
-against a plain target, story-order.md), 647 of the 926 have nothing refused up front; of the 497 the story meets,
-339; and 84 of the story's 124 places. Singles, trainers' bag items among them, double battles and multi battles with the foes'
+against a plain target, story-order.md), 650 of the 926 have nothing refused up front; of the 497 the story meets,
+341; and 85 of the story's 124 places. Singles, trainers' bag items among them, double battles and multi battles with the foes'
 replacements replay the harness's records turn by turn (battle-doubles.md, Multi battles).
 
 ## States
