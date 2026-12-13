@@ -635,6 +635,17 @@ Result<Flow> onMenuAfter(Machine &m) {
 	return Flow::Continue;
 }
 
+// 537 (script-commands/500-599.md, Command 537): a value, which variable 0x403B takes.
+Result<Flow> onSetVariable403B(Machine &m) {
+	constexpr std::uint16_t kTarget = 0x403B;
+	auto v = values<1>(m);
+	if (!v) {
+		return std::unexpected(v.error());
+	}
+	auto set = setVariable(m.state(), kTarget, (*v)[0]);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 Commands::Meaning lowerFlag(std::uint16_t number) {
 	return [number](Machine &m) -> Result<Flow> {
 		if (auto set = setOff(m, number); !set) {
@@ -723,6 +734,7 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::DefogFlag, moveFlag(Command::DefogFlag, kDefogFlag));
 	c.set(Command::ClearCompanion, lowerFlag(kCompanionFlag));
 	c.set(Command::MenuAfter, onMenuAfter);
+	c.set(Command::SetVariable403B, onSetVariable403B);
 	c.set(Command::ReadStepMark, readFlag(kStepMarkFlag));
 	c.set(Command::SetStepMark, raiseFlag(kStepMarkFlag));
 	c.set(Command::ClearStepMark, lowerFlag(kStepMarkFlag));

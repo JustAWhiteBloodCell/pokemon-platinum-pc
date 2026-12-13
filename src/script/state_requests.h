@@ -502,8 +502,12 @@ enum class Text : std::uint8_t {
 	TrapName = 25,  // 224: an Underground trap's name, message bank 630, entry the buffer's value
 	TreasureName = 26,  // 225: an Underground sphere's or treasure's name, message bank 628, entry the buffer's value
 	ColouredSpeciesName = 27,  // 834: a species' name in a colour, message bank 413, entry the species
+	// 380, 691 and 837: an entry of message bank 202, 12 or 13, the buffer's value (what the banks name is not known).
+	Bank202Entry = 28,
+	Bank12Entry = 29,
+	Bank13Entry = 30,
 };
-inline constexpr Text kLastText = Text::ColouredSpeciesName;
+inline constexpr Text kLastText = Text::Bank13Entry;
 // How 757 fills a number's place to its count of digits (script-commands/700-799.md, Command 757): with nothing, with
 // the font's space or with its '0'.
 enum class NumberPad : std::uint8_t { None, Spaces, Zeros };
@@ -520,7 +524,8 @@ inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, po
 							   classWithArticleBank = 620, accessoryNameBank = 386, appNameBank = 457,
 							   floorNameBank = 361, accessoryWithArticleBank = 387, backdropNameBank = 388,
 							   trendyWordBank = 444, goodsWithArticleBank = 627,
-							   goodsNameBank = 626, itemPluralBank = 394, trapNameBank = 630, treasureNameBank = 628;
+							   goodsNameBank = 626, itemPluralBank = 394, trapNameBank = 630, treasureNameBank = 628,
+							   bank202 = 202, bank12 = 12, bank13 = 13;
 // The message bank whose entry, the buffer's value, a buffer of `kind` names; none for the kinds built otherwise.
 [[nodiscard]] constexpr std::optional<std::uint16_t> textBank(Text kind) {
 	switch (kind) {
@@ -541,6 +546,9 @@ inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, po
 	case Text::GoodsWithArticle: return goodsWithArticleBank;
 	case Text::GoodsName: return goodsNameBank;
 	case Text::TrapName: return trapNameBank;
+	case Text::Bank202Entry: return bank202;
+	case Text::Bank12Entry: return bank12;
+	case Text::Bank13Entry: return bank13;
 	case Text::TreasureName: return treasureNameBank;
 	case Text::ItemPlural: return itemPluralBank;
 	default: return std::nullopt;

@@ -453,6 +453,27 @@ void bag1() {
 		script::ScriptState none;
 		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file)));
 	}
+	// 380 buffers bank 202's entry v, 691 and 837 bank 12's and 13's entry v - 1 (and fail for 0), and 537 sets 0x403B
+	// (tools/harness/script_solaceon_buffers.py).
+	{
+		Builder f(2);
+		f.entry(0);
+		f.op(bufferBank202).u8(0).u16(3).op(bufferBank12).u8(1).u16(5).op(bufferBank13).u8(2).u16(0x8001);
+		f.op(setVariable403B).u16(0x8001).op(cmd::end);
+		f.entry(1);
+		f.op(bufferBank12).u8(1).u16(0).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x8001, 7));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)) && s.contexts.empty());
+		PT_CHECK(s.buffers[0] == script::Text::Bank202Entry && s.bufferValues[0] == 3);
+		PT_CHECK(s.buffers[1] == script::Text::Bank12Entry && s.bufferValues[1] == 4);
+		PT_CHECK(s.buffers[2] == script::Text::Bank13Entry && s.bufferValues[2] == 6);
+		PT_CHECK(script::variable(s, 0x403B) == 7 && script::textBank(script::Text::Bank13Entry) == 13);
+		PT_CHECK(script::load(script::save(s)) == s);
+		script::ScriptState zero;
+		PT_CHECK(script::start(zero, one(file), {0, 0, 1}) && !script::step(zero, commands, one(file)));
+	}
 	// 355 reads flag 0x965 into a variable, 356 sets it and 357 clears it, each with no flag beside it changed
 	// (tools/harness/script_flag965.py).
 	for (const bool before : {false, true}) {

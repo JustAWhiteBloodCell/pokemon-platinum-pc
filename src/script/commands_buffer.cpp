@@ -170,6 +170,24 @@ Commands::Meaning bankBuffer(Command command, Text kind) {
 	};
 }
 
+// 691 and 837 (script-commands/600-699.md, Command 691): as bankBuffer, with the entry one below the value; 0 has no
+// entry before it.
+Commands::Meaning bankBufferBelow(Command command, Text kind) {
+	return [command, kind](Machine &m) -> Result<Flow> {
+		auto n = m.u8();
+		auto entry = n.and_then([&](std::uint8_t) { return values<1>(m); });
+		if (!entry) {
+			return std::unexpected(entry.error());
+		}
+		if (*n >= bufferCount || (*entry)[0] == 0) {
+			return fail(std::format("{}: entry {} - 1 into buffer {}", command, (*entry)[0], *n));
+		}
+		m.state().buffers[*n] = kind;
+		m.state().bufferValues[*n] = static_cast<std::uint16_t>((*entry)[0] - 1);
+		return Flow::Continue;
+	};
+}
+
 // 217, 340-342, 668, 836 and 838 (script-commands/200-299.md, Commands 217 and 340-342): the person who changes the
 // player's look. A buffer is a byte, never a variable.
 Result<std::uint8_t> bufferNumber(Machine &m) {
@@ -293,6 +311,9 @@ void addBufferCommands(Commands &c) {
 	c.set(Command::BufferGoodsWithArticle, bankBuffer(Command::BufferGoodsWithArticle, Text::GoodsWithArticle));
 	c.set(Command::BufferGoodsName, bankBuffer(Command::BufferGoodsName, Text::GoodsName));
 	c.set(Command::BufferTrapName, bankBuffer(Command::BufferTrapName, Text::TrapName));
+	c.set(Command::BufferBank202, bankBuffer(Command::BufferBank202, Text::Bank202Entry));
+	c.set(Command::BufferBank12, bankBufferBelow(Command::BufferBank12, Text::Bank12Entry));
+	c.set(Command::BufferBank13, bankBufferBelow(Command::BufferBank13, Text::Bank13Entry));
 	c.set(Command::BufferTreasureName, bankBuffer(Command::BufferTreasureName, Text::TreasureName));
 	c.set(Command::BufferItemPlural, bankBuffer(Command::BufferItemPlural, Text::ItemPlural));
 	c.set(Command::BufferAccessoryWithArticle, bufferValue(Text::AccessoryWithArticle));

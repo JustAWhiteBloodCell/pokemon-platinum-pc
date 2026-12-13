@@ -50,6 +50,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 
 | Offset | Size | Field | Confidence and evidence |
 |---|---|---|---|
+| 0x0014 | 28 | A date and time, a u32 each: year − 2000, month, day, weekday (0 Sunday), hour, minute, second | `likely` from the values: 26, 1, 1, 4, 12, then minutes and seconds in every harness state, the harness's clock (2026-01-01, a Thursday); what the game keeps it for is a `guess` (the last time its daily checks saw) |
 | 0x0034 | 8 | The adventure's start, in seconds from 2000-01-01 | `confirmed`: the trainer card shows it as a date ([trainer-card.md](trainer-card.md), c1) |
 | 0x003C | 8 | The first Hall of Fame entry, as 0x34 | `confirmed` the same way, with flag 0x964 |
 | 0x0048 | 1 | Section 0 + 0x48: 1 once command 684 has run; read by the title's app (overlay 97) | `confirmed` set by 684 in RAM (`tools/harness/script_tv_phrases.py`; section 0 at block 0 + 0 by the section table); the reader is the explainer's, `likely`; not changed in a save file and loaded |
