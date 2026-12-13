@@ -34,22 +34,21 @@ std::uint32_t aiSpeed(const Battler &b, bool wind) {
 	return wind ? orderSpeed(b) * kTailwindFactor : orderSpeed(b);
 }
 
-// The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Lucky Chant; Lock-On; Teleport;
-// Brave Bird; Double Hit; Imprison; Magnet Rise; Gyro Ball).
-constexpr std::array kChantFlagsOnly{Effect::GyroBall,    Effect::LuckyChant,  Effect::LockOn,    Effect::Teleport,
-                                     Effect::RecoilThird, Effect::DoubleHit,   Effect::Foresight, Effect::MeanLook,
-                                     Effect::Haze,        Effect::CrashOnMiss, Effect::FutureSight, Effect::Imprison,
-                                     Effect::MagnetRise,  Effect::VitalThrow,  Effect::Bounce,    Effect::Dig,
-                                     Effect::UTurn,       Effect::BeatUp};
+// The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Lucky Chant; Lock-On; Brave Bird;
+// Double Hit; Magnet Rise; Gyro Ball).
+constexpr std::array kChantFlagsOnly{Effect::GyroBall, Effect::LuckyChant, Effect::LockOn,
+                                     Effect::RecoilThird, Effect::DoubleHit, Effect::Foresight,
+                                     Effect::MeanLook, Effect::Haze, Effect::CrashOnMiss, Effect::FutureSight,
+                                     Effect::MagnetRise, Effect::VitalThrow, Effect::Bounce, Effect::Dig,
+                                     Effect::UTurn, Effect::BeatUp};
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out; Minimize; Wake-Up Slap; Reflect and Light
 // Screen; Morning Sun; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
-constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond, Effect::FocusEnergy, Effect::Poison, Effect::FakeOut,
-                                     Effect::Minimize, Effect::WakeUpSlap, Effect::Reflect,
+constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond, Effect::FocusEnergy, Effect::Minimize, Effect::WakeUpSlap, Effect::Reflect,
                                      Effect::LightScreen, Effect::MorningSun, Effect::Roost,
                                      Effect::Rest,
                                      Effect::Acupressure, Effect::Feint, Effect::Revenge,
-                                     Effect::Safeguard, Effect::Flail,
+                                     Effect::Flail,
                                      Effect::Protect, Effect::Taunt, Effect::Curse, Effect::Spite,
                                      Effect::Splash, Effect::Charge, Effect::Endeavor, Effect::Encore,
                                      Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
@@ -77,7 +76,13 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 37> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 42> kMeasuredFlags{{
+	// These five: battle-moves.md, Flag 2's simple blocks.
+	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
+	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
+	{Effect::Poison, kMagnitudeFlags},
+	{Effect::FakeOut, kMagnitudeFlags},
+	{Effect::Safeguard, kMagnitudeFlags},
 	{Effect::Toxic, kMagnitudeFlags},      // battle-moves.md, Toxic
 	{Effect::LeechSeed, kMagnitudeFlags},  // battle-moves.md, Leech Seed
 	{Effect::LowerOwnDefences, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // Close Combat
@@ -300,7 +305,8 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 	if (change->also != Hp && aiFlag::has(flags, aiFlag::Bit::Setup)) {
 		return fail("battle: trainer AI flag 3 with Calm Mind or Dragon Dance is not measured");
 	}
-	if (change->self && expert) {
+	// Defense Curl has no flag 2 block (battle-moves.md, Flag 2's simple blocks).
+	if (change->self && expert && e != Effect::DefenseCurl) {
 		return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", e));  // O90
 	}
 	if (!change->self && expert) {

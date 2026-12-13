@@ -197,7 +197,7 @@ changes nothing. This is the explainer's reading (`likely`), and the AI's choice
 
 **Not measured, refused by the engine:** a battler choosing while one of its moves is blocked (the game leaves the
 move out of the choice; for the player the move cannot be picked), a move blocked after it was chosen (the game shows
-a message in its place), a Baton Pass, and the trainer's AI with effect 192 under flags past 0, 1, 5 and 7. For all
+a message in its place), a Baton Pass, and the trainer's AI with effect 192 under flags 3, 4, 6 and from 8 (flag 2: Flag 2's simple blocks). For all
 status moves, the engine also refuses flag 1 at a target the move's type hits four times over, a term it has not
 measured.
 
@@ -2522,3 +2522,19 @@ tests only); the explainer reads Grip Claw making the hold last its longest, and
 **Not measured, refused by the engine:** a faint from a hold, Magic Guard (98) on the held battler, Grip Claw, and a
 run, switch, ball or item in a turn with a battler held, as with any condition.
 
+## Flag 2's simple blocks
+
+The trainer's AI under flag 2 (Expert) for six effects whose blocks have no ladder (the explainer's reading,
+`~/pt-explainer/out/ai-flag2-part4.txt`):
+
+- Defense Curl (156), Teleport (153) and Safeguard (124): no block; flag 2 adds nothing and draws nothing.
+- Fake Out (158): +2, no draw.
+- Imprison (192): on the turn the AI's battler came in, nothing; later, a draw, below 100 nothing, else +2.
+- Poison Powder's effect (66, battle.md, Poison): -1 at the AI's own HP below half, else -1 at the target's at half or
+  less. No draw.
+
+`confirmed` by `battle_turns.py`'s flag2 cases, each move beside Tackle (Imprison beside Pound, which the player does
+not know) under flags 0x07, and Poison Powder at either side's HP 100% or 40%: 40 cases, 120 of 120 turns the same;
+without Fake Out's, Imprison's and Poison Powder's terms, 81 of 99.
+
+**Not measured:** these effects under flags 3, 4, 6 and from 8.

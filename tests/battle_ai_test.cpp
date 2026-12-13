@@ -319,6 +319,13 @@ void choices() {
 	recoil.moves[kToxic] = mv(Effect::Toxic, 2, 0, 3, 90);
 	s.battlers[1].moves = {kToxic, 33, 0, 0};
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
+	// Fake Out and Safeguard under flag 2 (battle-moves.md, Flag 2's simple blocks).
+	constexpr std::uint16_t kFakeOut = 252, kSafeguard = 219;
+	recoil.moves[kFakeOut] = mv(Effect::FakeOut, 0, 40, 0, 100, 3);
+	recoil.moves[kSafeguard] = mv(Effect::Safeguard, 2, 0, 0, 0);
+	s.battlers[1].moves = {kFakeOut, kSafeguard, 33, 0};
+	s.battlers[1].pp = {10, 25, 35, 0};
+	PT_CHECK(chooseEnemy(s, recoil).has_value());
 }
 
 // The trainer's switch-out test before its choice (battle.md, The trainer's switch-out test): with a reserve and a

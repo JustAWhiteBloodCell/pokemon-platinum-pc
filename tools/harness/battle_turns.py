@@ -925,6 +925,19 @@ CASES.update({f"drain-{name}-{mine}-{theirs}-{guard}-{k}": Case(
 	          (1, 0x2C): bytes([10, 35, 10 if guard else 0])}, flags=0x07)
 	for name, move in (("toxic", TOXIC_MOVE), ("seed", LEECH_SEED)) for mine in (100, 40) for theirs in (100, 40)
 	for guard in (0, 1) for k in range(3)})
+# Flag 2's simple blocks (battle-moves.md: Defense Curl; Teleport; Safeguard; Fake Out; Imprison; battle.md, Poison):
+# Defense Curl (111), Teleport (100), Safeguard (219), Fake Out (252), Imprison (286) and Poison Powder (77) beside
+# Tackle (Imprison beside Pound, 1, a move the player does not know) under flags 0x07; Poison Powder at the trainer's Pokémon's HP and the player's 100% or 40%.
+SIMPLE_FLAG2 = {"curl": 111, "teleport": 100, "safeguard": 219, "fakeout": 252, "imprison": 286}
+CASES.update({f"flag2-{name}-{k}": Case(TRAINER, (0xA9000000 + 0x1D2E3F5 * k + move * 0x10000) & 0xFFFFFFFF, None, 3,
+                                        {(1, 0x0C): u16(move) + u16(1 if name == "imprison" else 33),
+                                         (1, 0x2C): bytes([10, 35])}, flags=0x07)
+              for name, move in SIMPLE_FLAG2.items() for k in range(5)})
+CASES.update({f"flag2-powder-{mine}-{theirs}-{k}": Case(
+	TRAINER, (0xAA000000 + 0x1D2E3F5 * k + mine * 0x100 + theirs) & 0xFFFFFFFF, None, 3,
+	{(0, HP): u16(theirs * 2), (0, MAX_HP): u16(200), (1, HP): u16(mine * 2), (1, MAX_HP): u16(200),
+	 (1, 0x0C): u16(77) + u16(33), (1, 0x2C): bytes([35, 35])}, flags=0x07)
+	for mine in (100, 40) for theirs in (100, 40) for k in range(4)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

@@ -113,6 +113,13 @@ constexpr int kCombatChange = -1;
 constexpr std::uint8_t kPursuitOdds = 128;
 constexpr int kPursuitFavour = 1;
 constexpr std::uint16_t kUTurnMove = 369;
+// Fake Out and Imprison (battle-moves.md, Flag 2's simple blocks): Fake Out's +2; Imprison's draw for +2 on the turn
+// the AI's battler is past its first.
+constexpr int kFakeOutFavour = 2, kImprisonFavour = 2;
+constexpr std::uint8_t kImprisonOdds = 100;
+// Poison Powder (the same): -1 at the AI's own HP below half, or the target's at half or less.
+constexpr std::uint32_t kPoisonHp = 50;
+constexpr int kPoisonChange = -1;
 // Toxic and Leech Seed (battle-moves.md, Toxic): the HP at which each side's draw for -3 comes, its odds, and the
 // stalling effects (14 and Protect's) whose draw for +2 is not measured.
 constexpr std::uint32_t kDrainHp = 50;
@@ -435,6 +442,16 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		    })) {
 			return fail("battle: trainer AI flag 2 with Toxic or Leech Seed beside a stalling move is not measured");
 		}
+	}
+	if (m.effect == Effect::FakeOut) {
+		c.score[s] += kFakeOutFavour;
+	}
+	// Imprison: on the AI's battler's first turn in, nothing; past it, a draw for +2.
+	if (m.effect == Effect::Imprison && c.settled) {
+		c.chance(s, kImprisonOdds, kImprisonFavour);
+	}
+	if (m.effect == Effect::Poison && (own < kPoisonHp || theirs <= kPoisonHp)) {
+		c.score[s] += kPoisonChange;
 	}
 	// Refresh (battle-moves.md, Refresh): -1 at a target below half its HP. No draw.
 	if (m.effect == Effect::Refresh && theirs < kRefreshTargetHp) {
