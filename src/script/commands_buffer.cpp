@@ -54,6 +54,17 @@ Commands::Meaning bufferValue(Text text) {
 	};
 }
 
+// 218 (script-commands/200-299.md, Command 218): as 220's buffer of a species's name, then a u16 and a byte the game
+// reads and passes over.
+Result<Flow> onBufferSpeciesWith(Machine &m) {
+	auto filled = bufferValue(Text::SpeciesName)(m);
+	auto passed = filled.and_then([&](Flow) { return m.u16(); }).and_then([&](std::uint16_t) { return m.u8(); });
+	if (!passed) {
+		return std::unexpected(passed.error());
+	}
+	return *filled;
+}
+
 // The trendy words learned (save section 34 + 4), or a failure naming `command` where no save gives them.
 Result<std::uint32_t> trendyWordsHeld(Machine &m, std::uint16_t command) {
 	if (!m.state().trendyWords) {
@@ -308,6 +319,8 @@ void addBufferCommands(Commands &c) {
 	c.set(Command::BufferPlayerName, bufferName(Text::PlayerName));
 	c.set(Command::BufferRivalName, bufferName(Text::RivalName));
 	c.set(Command::BufferItem, bufferValue(Text::ItemName));
+	c.set(Command::BufferMoveName, bufferValue(Text::MoveName));
+	c.set(Command::BufferSpeciesWith, onBufferSpeciesWith);
 	c.set(Command::BufferLook, onBufferLook);
 	c.set(Command::BufferLooks, onBufferLooks);
 	c.set(Command::LookClass, lookOfRow(Command::LookClass, true));

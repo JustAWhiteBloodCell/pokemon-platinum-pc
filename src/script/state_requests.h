@@ -60,6 +60,8 @@ inline constexpr std::uint8_t kWarpsChanged = 4;
 // The Pokétch's apps the game keeps, and the frames 305 holds its script while the touch screen changes
 // (script-commands/300-399.md, Commands 305-308).
 inline constexpr std::uint16_t kWatchAppCount = 25, kWatchFrames = 18;
+// 309 with no link goes on this many frames after it runs (script-commands/300-399.md, Commands 309 and 310).
+inline constexpr std::uint16_t kLinkSyncFrames = 3;
 // `ScriptState::watch`'s bits: the Pokétch is given; app `kWatchAppMarked` is added.
 inline constexpr std::uint8_t kWatchGiven = 1, kWatchAppMarkedBit = 2;
 inline constexpr std::uint16_t kWatchAppMarked = 3;
@@ -509,8 +511,9 @@ enum class Text : std::uint8_t {
 	PlaceName = 31,  // 226: the name of a zone's place, message bank 433, entry the place of the zone (the buffer's value)
 	RibbonName = 32,  // 562: a ribbon's name, message bank 535, entry the ribbon table's + 8 for the ribbon (the value)
 	PhraseWord = 33,  // 581: a phrase word's text (script::phraseWordEntry), nothing for kNoPhraseWord
+	MoveName = 34,  // 212: a move's name, message bank 647, entry the move (the buffer's value)
 };
-inline constexpr Text kLastText = Text::PhraseWord;
+inline constexpr Text kLastText = Text::MoveName;
 inline constexpr std::uint16_t kNoPhraseWord = 0xFFFF;  // 581's empty word
 // How 757 fills a number's place to its count of digits (script-commands/700-799.md, Command 757): with nothing, with
 // the font's space or with its '0'.
@@ -540,6 +543,7 @@ inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, po
 	case Text::SpeciesName: return speciesNameBank;
 	case Text::ColouredSpeciesName: return colouredSpeciesNameBank;
 	case Text::MachineMove: return moveNameBank;
+	case Text::MoveName: return moveNameBank;
 	case Text::ClassWithArticle: return classWithArticleBank;
 	case Text::AccessoryName: return accessoryNameBank;
 	case Text::AppName: return appNameBank;

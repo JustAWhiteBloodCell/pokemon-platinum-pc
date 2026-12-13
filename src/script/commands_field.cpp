@@ -90,6 +90,20 @@ Result<Flow> onLibraryFilm(Machine &m) {
 // 790: no operands; the script goes on in the next frame.
 Result<Flow> onWaitFrame(Machine &) { return Flow::Yield; }
 
+// 309 and 310 (script-commands/300-399.md, Commands 309 and 310): a link's sync number (a value) and the link's clear.
+// With no link, as play always has, 309 goes on kLinkSyncFrames later and 310 does nothing.
+Result<Flow> onLinkSync(Machine &m) {
+	auto number = values<1>(m);
+	if (!number) {
+		return std::unexpected(number.error());
+	}
+	m.context().until = Until::Frames;
+	m.context().wait = kLinkSyncFrames - 1;
+	return Flow::Yield;
+}
+
+Result<Flow> onLinkClear(Machine &) { return Flow::Continue; }
+
 // 161 (script-commands/100-199.md, Command 161): the field map starts again after a screen.
 Result<Flow> onRestartField(Machine &m) {
 	m.state().fieldClosed = false;
@@ -455,6 +469,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::CountDown, onCountDown);
 	c.set(Command::LibraryFilm, onLibraryFilm);
 	c.set(Command::WaitFrame, onWaitFrame);
+	c.set(Command::LinkSync, onLinkSync);
+	c.set(Command::LinkClear, onLinkClear);
 	c.set(Command::RestartField, onRestartField);
 	c.set(Command::CloseField, onCloseField);
 	c.set(Command::BlankScreens, onBlankScreens);

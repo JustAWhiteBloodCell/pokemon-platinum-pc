@@ -510,6 +510,26 @@ void bag1() {
 			PT_CHECK(script::start(t, one(badFile), {0, 0, 0}) && !script::step(t, commands, one(badFile), in));
 		}
 	}
+	// 212 and 218 fill buffers, 218 passing over its last two operands; 310 goes on and 309 waits 3 frames
+	// (tools/harness/script_link_buffers.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(bufferMoveName).u8(1).u16(467).op(bufferSpeciesWith).u8(2).u16(387).u16(0x1234).u8(7);
+		f.op(linkClear).op(linkSync).u16(3).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		PT_CHECK(s.buffers[1] == script::Text::MoveName && s.bufferValues[1] == 467 &&
+				 script::textBank(script::Text::MoveName) == 647);
+		PT_CHECK(s.buffers[2] == script::Text::SpeciesName && s.bufferValues[2] == 387);
+		int frames = 1;
+		while (!s.contexts.empty() && frames < 10) {
+			PT_CHECK(script::step(s, commands, one(file)).has_value());
+			++frames;
+		}
+		PT_CHECK(frames == 1 + script::kLinkSyncFrames);
+	}
 	// 226 buffers a zone (play names its place), 227 reads today's swarm into two variables and 539 sets the swarm mark
 	// (tools/harness/script_sandgem_swarm.py); 227 fails with no swarm given.
 	{
