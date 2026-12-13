@@ -44,7 +44,7 @@ constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn,
 // flag 3 draws for them (battle.md: Minimize; Wake-Up Slap; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
 constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
                                      Effect::Minimize, Effect::WakeUpSlap, Effect::Roost, Effect::Rest, Effect::Acupressure,
-                                     Effect::Flail, Effect::Taunt, Effect::Curse,
+                                     Effect::Flail, Effect::Curse,
                                      Effect::Spite, Effect::Splash, Effect::Charge, Effect::Encore,
                                      Effect::Rollout, Effect::Endure, Effect::Copycat, Effect::Stockpile,
                                      Effect::SpitUp, Effect::Swallow, Effect::Assist, Effect::MirrorMove,
@@ -70,7 +70,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 60> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 61> kMeasuredFlags{{
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -79,6 +79,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 60> kMeasuredFlags{{
 	{Effect::Safeguard, kMagnitudeFlags},
 	{Effect::Reflect, kMagnitudeFlags},  // battle-moves.md, Flag 2's raises
 	{Effect::LightScreen, kMagnitudeFlags},
+	{Effect::Taunt, kMagnitudeFlags},  // battle-moves.md, Taunt: no flag 2 block
 	{Effect::Protect, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Protect and Detect
 	{Effect::Revenge, kChantExpertFlags},  // battle-moves.md, Revenge and Avalanche
 	{Effect::Payback, kMagnitudeFlags},  // battle-moves.md, Payback

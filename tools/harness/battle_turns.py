@@ -1060,6 +1060,10 @@ CASES.update({f"feint-{name}-{k}": Case(
 	TRAINER, (0xB8000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, 0x0C): u16(364) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
 	for i, (name, extra) in enumerate(FEINT_SETUPS.items()) for k in range(6)})
+# Taunt (269) beside Tackle under flags 0x07, which has no flag 2 block (battle-moves.md, Taunt).
+CASES.update({f"taunt2-{k}": Case(TRAINER, (0xC2000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(269) + u16(33), (1, 0x2C): bytes([20, 35]), **player_move(33)}, flags=0x07)
+	for k in range(8)})
 # Flag 5 with Mud Sport (300), Feint (364), Protect (182), Sandstorm (201) and Magnitude (222) beside Tackle under
 # flags 0x21 (battle.md, Flag 5): Feint at a player using Tackle or Protect.
 CASES.update({f"chant5-{name}-{k}": Case(

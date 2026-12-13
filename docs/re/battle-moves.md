@@ -1484,16 +1484,17 @@ bars the rest of that turn and the next two turns. A taunted battler:
   same.
 
 A battler that comes in starts with none (`guess`; the code clears it on every switch, Baton Pass too). The AI scores
-Taunt as a status move: the sound load under flag 0, nothing under flags 1 and 7 (`~/pt-explainer/out/effect-175.txt`).
+Taunt as a status move: the sound load under flag 0, nothing under flags 1, 2 and 7 (`~/pt-explainer/out/effect-175.txt`).
 
 `confirmed`: `battle_doubles.py`'s taunt cases, Taunt beside Tackle and Tackle beside Taunt for the player battlers
 against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle beside Growl, eight turns at 300 HP: 12
 cases, 96 of 96 turns the same. With the count always 3, 10 of them differ; with no countdown, 9; with the AI scoring
-barred slots as usable, 8 (and 5 refused); with no bar as the move comes, 1.
+barred slots as usable, 8 (and 5 refused); with no bar as the move comes, 1. Flag 2's lack of a block by
+`battle_turns.py`'s taunt2 cases, a trainer's Pokémon with Taunt and Tackle under flags 0x07 against Tackle: 8 cases,
+32 of 32 turns the same.
 
 **Not measured:** a taunted battler with every move barred (Struggle, not played; refused); a taunted wild Pokémon's
-choice (refused); the count after a switch; the AI under flags past 0, 1 and 7 (refused; flag 2 has no block for it,
-`likely`).
+choice (refused); the count after a switch; the AI under flags past 0, 1, 2 and 7 (refused).
 
 ## Charge
 
