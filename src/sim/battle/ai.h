@@ -64,6 +64,7 @@ struct Lasting {
 	std::uint16_t targetLast = 0;  // the move the target last used, 0 for none (battle-moves.md, Counter)
 	std::uint16_t selfUsed = 0;     // the move self last used, 0 for none (battle-moves.md, Mimic; Spite)
 	std::uint8_t selfProtects = 0;  // self's Protect uses in a row (battle-moves.md, Protect and Detect)
+	std::array<std::uint16_t, 4> targetSeen{};  // the moves the AI has seen the target use (battle.md, The AI's seen moves)
 	// no battler has used a move yet, so Copycat has none (battle-moves.md, Copycat)
 	bool nothingUsed = false;
 	std::uint8_t stockpile = 0;  // self's Stockpile count (battle-moves.md, Stockpile, Spit Up and Swallow)

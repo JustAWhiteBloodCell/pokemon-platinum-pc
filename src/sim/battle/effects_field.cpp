@@ -198,6 +198,7 @@ void let(BattleState &state, std::uint8_t battler) {
 	state.used[battler] = 0;
 	state.mirrored[battler] = 0;  // and the move Mirror Move would play (battle-moves.md, Mirror Move)
 	state.protects[battler] = 0;  // `guess`: so is Protect's counter (battle-moves.md, Protect and Detect)
+	state.seen[battler] = {};     // and the moves the AI has seen it use (battle.md, The AI's seen moves)
 	state.taunted[battler] = 0;   // `guess`: and Taunt's turns (battle-moves.md, Taunt)
 	state.charged[battler] = 0;   // and Charge's, as its mark goes on a switch (battle-moves.md, Charge)
 	state.encored[battler] = 0;   // and Encore's (battle-moves.md, Encore)

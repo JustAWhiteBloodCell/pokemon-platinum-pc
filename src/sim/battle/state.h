@@ -216,6 +216,9 @@ struct BattleState {
 	// By battler: the last damaging move that struck it since it came in, 0 for none; a multi battle foe's
 	// switch-out check reads it (battle-doubles.md, Multi battles: the switch-out check).
 	std::array<std::uint16_t, 4> hitBy{};
+	// By battler: the moves the trainer's AI has seen it use since it came in, in order, 0 past the last
+	// (battle.md, The AI's seen moves).
+	std::array<std::array<std::uint16_t, 4>, 4> seen{};
 	bool operator==(const BattleState &) const = default;
 };
 

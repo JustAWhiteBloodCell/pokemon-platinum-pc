@@ -1699,6 +1699,27 @@ poisoned, and with Gust (no touch): 31 cases, 186 of 186 turns the same. With a 
 and 178 of 180. Refused, as not measured: the touch as the holder faints, a toucher with Synchronize, the sleep
 in an uproar, the paths Static refuses, and a double battle.
 
+## The AI's seen moves
+
+When the trainer's AI asks whether the target "knows" a move, or a move of some effect, it reads the moves it has
+seen the target use, not the target's move list; for its own battler and its partner it reads their real moves
+(the explainer's reading, `~/pt-explainer/out/ai-seen-moves.txt`). The list holds 4 moves for each battler.
+
+- At each AI decision the target's last used move (0 when its last action ran no move) goes into the first empty
+  place, unless it is there already or the list is full. In a single battle that is before the AI scores, so a move
+  used on one turn is seen from the next turn's decision; in a double battle it is after the AI has picked its
+  target, and only for a foe.
+- The list is emptied when a Pokémon comes into the slot, and when one faints.
+
+`sim::BattleState::seen` keeps it; `sim::battle::see` fills it at the decision. The engine fills it before the
+trainer's switch and item tests too (`guess`: the game's order of those and the move decision is not read).
+
+`confirmed` by `battle_turns.py`'s protect cases (battle-moves.md, Protect and Detect, The trainer's AI): with the
+player's Pokémon knowing Feint or Recover beside Tackle and using only Tackle, flag 2's tests for them change nothing;
+with it using Feint, Recover or Defense Curl, they do: 55 cases, 220 of 220 turns the same. With the list never
+filled, 157 of 178; with Feint read from the move list, 164 of 178. The double battle's order, the clearing, a full
+list, and a move that did not run are not run.
+
 ## The AI's ability guess
 
 Flag 0's script loads the target's ability with AI command 41 (`~/pt-explainer/out/ability-guess.txt`, `likely`). A

@@ -195,6 +195,9 @@ Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data 
 		return fail("battle: the trainer's battler has no foe standing");
 	}
 	const std::uint8_t target = tied[static_cast<std::size_t>(state.rng.next() % count)];
+	if (target % 2 != battler % 2) {
+		see(state, target);  // after the pick, and only a foe's (battle.md, The AI's seen moves)
+	}
 	const std::uint16_t chosen = state.battlers[battler].moves[bestSlot[target]];
 	const bool self = chosen < data.moves.size() && selfAimed(state.battlers[battler], data.moves[chosen]);
 	// A move at the user or its partner, picked at a foe, is aimed at the user (battle-moves.md,

@@ -1228,14 +1228,14 @@ Flag 2 (Expert) scores Protect and Detect (effect 111) in this order (the explai
   below 85 (the opposite sense to the other draws).
 - Then a draw for -1 at 128; then with a chain of 1, -1 and a draw for another -1 at 128.
 
-`confirmed` by `battle_turns.py`'s protect cases: Protect beside Tackle under flags 0x07 for four turns, plain or
-with either side badly poisoned: 21 cases, 84 of 84 turns the same; without the block, 6 of 41.
+Before all of these, with the target seen using Feint or Shadow Force (battle.md, The AI's seen moves), a draw for -2
+at 128; and a target seen using a move of effect 32 or 156 (Recover, Defense Curl) counts as the AI's own stalling
+mark.
 
-The block also tests whether the target "knows" Feint, Shadow Force, or a move of effect 32 or 156 (Recover, Defense
-Curl). With the player's Pokémon knowing Feint or Recover beside Tackle and using only Tackle, those tests changed
-nothing (14 cases, 56 of 56 turns the same without them), so they read something other than its move list
-(`guess`: the moves the AI has seen it use). The engine refuses flag 2's Protect at a target that knows one of them,
-and in a double battle (the block reads a battle word, +0x2C, the explainer did not place).
+`confirmed` by `battle_turns.py`'s protect cases: Protect beside Tackle under flags 0x07 for four turns, plain or
+with either side badly poisoned, and with the player using Feint, Recover or Defense Curl: 55 cases, 220 of 220 turns
+the same; without the block, 6 of 41. The engine refuses flag 2's Protect in a double battle (the block reads a battle
+word, +0x2C, the explainer did not place).
 
 ## Curse
 
@@ -1657,7 +1657,8 @@ target that already has Insomnia takes it again. A pass if it takes, and one at 
 (`~/pt-explainer/out/effect-247.txt`). The ability stays until the battler leaves (`guess`).
 
 Flag 0, `likely` from the explainer (no record's choice turns on it): it loads the target's ability, and Truant,
-Insomnia, Vital Spirit or Multitype give -10; so does a sleeping target that knows neither Sleep Talk nor Snore.
+Insomnia, Vital Spirit or Multitype give -10; so does a sleeping target not seen using Sleep Talk or Snore
+(battle.md, The AI's seen moves).
 
 `confirmed`: `battle_doubles.py`'s worryseed cases, the same shape as Payback's: 72 of 72 turns the same. Without the
 ability change, 61 of them are the same.

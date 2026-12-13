@@ -321,6 +321,17 @@ Result<void> unblocked(const BattleState &state, std::uint8_t battler) {
 }
 
 // What flag 0 reads of the lasting effects for `self` scoring against `target`.
+void see(BattleState &state, std::uint8_t target) {
+	const std::uint16_t move = state.used[target];
+	auto &list = state.seen[target];
+	if (move == 0 || std::ranges::contains(list, move)) {
+		return;
+	}
+	if (auto *empty = std::ranges::find(list, std::uint16_t{0}); empty != list.end()) {
+		*empty = move;
+	}
+}
+
 Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t target) {
 	return {.chanting = state.chant[self % 2] != 0, .targetLocked = state.locked[target] != 0,
 	        .foreseeing = state.foreseeing[0] || state.foreseeing[1], .selfSpeed = state.compared[self],
@@ -338,7 +349,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .taunted = state.taunted[self] != 0, .disabled = state.disabled[self],
 	        .targetEncored = state.encoreLeft[target] != 0, .targetDisabled = state.disableLeft[target] != 0,
 	        .targetTaunted = state.taunted[target] != 0, .targetLast = state.used[target],
-	        .selfUsed = state.used[self], .selfProtects = state.protects[self],
+	        .selfUsed = state.used[self], .selfProtects = state.protects[self], .targetSeen = state.seen[target],
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
 	        .usedItem = state.usedItem[self], .usedMoves = usedCount(state.usedMoves[self]),
 	        .selfReserves = self % kSides == 0 ? state.playerReserves : state.reserves,
@@ -350,6 +361,8 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 // refused.
 Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::optional<std::size_t> *switchTo,
                                    std::optional<std::uint16_t> *itemUsed) {
+	// `guess`: before the switch and item tests too (battle.md, The AI's seen moves)
+	see(state, 0);
 	auto tested = switchTest(state, data);
 	if (!tested) {
 		return std::unexpected(tested.error());

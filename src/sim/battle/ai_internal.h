@@ -41,6 +41,7 @@ struct Scoring {
 	std::uint16_t targetLast;
 	std::uint16_t selfUsed;
 	std::uint8_t selfProtects;
+	std::array<std::uint16_t, 4> targetSeen;
 	bool nothingUsed;
 	std::uint8_t stockpile;
 	std::uint16_t usedItem;
@@ -114,6 +115,8 @@ Result<Decision> resistTest(BattleState &state, std::span<const Battler> reserve
 Result<Decision> switchTest(BattleState &state, const Data &data);
 Result<void> unblocked(const BattleState &state, std::uint8_t battler);
 Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t target);
+// The AI's decision adds `target`'s last move to the moves it has seen it use (battle.md, The AI's seen moves).
+void see(BattleState &state, std::uint8_t target);
 std::uint32_t matchupEstimate(const Battler &attacker, const Battler &defender, const Move &move,
                               const TypeTable &types);
 std::optional<std::size_t> bestMatchup(std::span<const Battler> party, const std::vector<std::size_t> &left,

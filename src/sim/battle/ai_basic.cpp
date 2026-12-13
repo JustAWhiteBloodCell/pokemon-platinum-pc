@@ -35,12 +35,12 @@ const std::array<Useless, 68> kUselessWhen{{
 	{Effect::Disable, [](const Scoring &c, const Move &) { return c.targetDisabled; }, score::kDisabled},
 	// Helping Hand with no partner standing (battle-moves.md, Helping Hand; `guess`).
 	{Effect::HelpingHand, [](const Scoring &c, const Move &) { return c.partner == nullptr; }},
-	// Worry Seed at an ability it cannot change or that already keeps sleep off, or at a sleeping target with
-	// no move to use asleep (battle-moves.md, Worry Seed).
+	// Worry Seed at an ability it cannot change or that already keeps sleep off, or at a sleeping target not seen
+	// using a move to use asleep (battle-moves.md, Worry Seed).
 	{Effect::WorrySeed, [](const Scoring &c, const Move &) {
 		 constexpr std::array kKept{Ability::Truant, Ability::Insomnia, Ability::VitalSpirit,
 		                            Ability::Multitype};
-		 const bool sleepMove = std::ranges::any_of(c.target.moves, [](std::uint16_t m) {
+		 const bool sleepMove = std::ranges::any_of(c.targetSeen, [](std::uint16_t m) {
 			 return m == raw(MoveId::SleepTalk) || m == raw(MoveId::Snore);
 		 });
 		 return std::ranges::contains(kKept, static_cast<Ability>(c.target.ability)) ||

@@ -140,7 +140,7 @@ constexpr std::array<std::uint16_t, 2> kProtectBreakers{364, 467};  // Feint, Sh
 constexpr std::uint32_t kStallStatus = kBadlyPoisoned, kStallCondition = kCursed | kInfatuation,
                         kStallMoveEffects = 0x20 | kSeeded | kDrowsy, kStallOwn = 0x18;
 constexpr std::array<std::uint16_t, 2> kStallKnown{32, 156};  // a target knowing these effects: Recover, Defense Curl
-constexpr std::uint8_t kProtectStallOdds = 85, kProtectPenaltyOdds = 128;
+constexpr std::uint8_t kProtectBreakerOdds = 128, kProtectStallOdds = 85, kProtectPenaltyOdds = 128;
 // Fake Out and Imprison (battle-moves.md, Flag 2's simple blocks): Fake Out's +2; Imprison's draw for +2 on the turn
 // the AI's battler is past its first.
 constexpr int kFakeOutFavour = 2, kImprisonFavour = 2;
@@ -326,25 +326,20 @@ Result<void> scoreProtect(Scoring &c, std::size_t s) {
 	if (c.partner != nullptr || c.targetPartner != nullptr) {
 		return fail("battle: trainer AI flag 2 with Protect in a double battle is not measured");
 	}
-	const auto knows = [&](const Battler &b, auto ids) {
-		return std::ranges::any_of(b.moves, [&](std::uint16_t id) { return std::ranges::contains(ids, id); });
-	};
-	// The block's tests for Feint, Shadow Force and the effects of kStallKnown read moves the AI has seen, which
-	// the engine does not keep: a target knowing one is refused (its own move list alone changes nothing).
-	const bool targetStalls = std::ranges::any_of(c.target.moves, [&](std::uint16_t id) {
+	// The target's moves are those the AI has seen it use (battle.md, The AI's seen moves).
+	if (std::ranges::any_of(c.targetSeen, [](std::uint16_t id) { return std::ranges::contains(kProtectBreakers, id); })) {
+		c.chance(s, kProtectBreakerOdds, kDisfavour);
+	}
+	const bool targetStalls = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
 		return id != 0 && id < c.data.moves.size() && std::ranges::contains(kStallKnown, c.data.moves[id].effect);
 	});
-	if (knows(c.target, kProtectBreakers) || targetStalls) {
-		return fail("battle: trainer AI flag 2 with Protect at a target that knows Feint, Shadow Force, or a Recover "
-		            "or Defense Curl move is not measured");
-	}
 	const bool chained = std::ranges::any_of(kProtectChain, [&](MoveId id) { return raw(id) == c.selfUsed; });
 	const std::uint8_t chain = chained ? c.selfProtects : 0;
 	if (chain > 1) {
 		c.score[s] += kDisfavour;
 		return {};
 	}
-	if (stalled(c.self)) {
+	if (stalled(c.self) || targetStalls) {
 		if ((c.self.moveEffects & kStallOwn) == 0) {
 			c.score[s] += kDisfavour;
 		}
@@ -442,13 +437,13 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	// and one that gives +2 at 20 or more. A target seen using an effect-195 move skips the middle draw: refused.
 	if (m.effect == Effect::Recover) {
 		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
-		const bool snatcher = std::ranges::any_of(target.moves, [&](std::uint16_t id) {
+		const bool snatcher = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
 			return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == kHealSeenEffect;
 		});
 		if (own == kFullPercent) {
 			c.score[s] += kHealFull;
 		} else if (targetSpeed == selfSpeed || snatcher) {
-			return fail("battle: trainer AI flag 2 with Recover at equal speeds or at a target that knows an "
+			return fail("battle: trainer AI flag 2 with Recover at equal speeds or at a target seen using an "
 			            "effect-195 move is not measured");
 		} else if (targetSpeed < selfSpeed) {
 			c.score[s] += kHealSlower;
@@ -517,10 +512,10 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		}
 	}
 	// Pursuit: a draw for +1 when the AI's battler came in this turn or at a Ghost or Psychic target; another at
-	// a target that knows U-turn (refused: the record of seen moves is not kept).
+	// a target seen using U-turn (refused).
 	if (m.effect == Effect::Pursuit) {
-		if (std::ranges::find(target.moves, kUTurnMove) != target.moves.end()) {
-			return fail("battle: trainer AI flag 2 with Pursuit at a target that knows U-turn is not measured");
+		if (std::ranges::contains(c.targetSeen, kUTurnMove)) {
+			return fail("battle: trainer AI flag 2 with Pursuit at a target seen using U-turn is not measured");
 		}
 		if (!c.settled || std::ranges::any_of(target.types, [](std::uint8_t t) {
 			    return t == raw(Type::Ghost) || t == raw(Type::Psychic);
@@ -609,10 +604,10 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		c.score[s] += kRefreshChange;
 	}
 	// SolarBeam (battle-moves.md, SolarBeam), first match: -2 at a target it does not hurt fully; +2 in sun;
-	// +2 holding a Power Herb; -2 at a target seen using Protect (refused: the record of seen moves is not
-	// kept); -1 at 38% of its own HP or less. No draw.
+	// +2 holding a Power Herb; -2 at a target seen using Protect (refused); -1 at 38% of its own HP or less. No
+	// draw.
 	if (m.effect == Effect::SolarBeam) {
-		const bool guarding = std::ranges::any_of(target.moves, [&](std::uint16_t id) {
+		const bool guarding = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
 			return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == raw(Effect::Protect);
 		});
 		if (moveScore(m, target, c.data) <= kHalfScore) {
@@ -620,7 +615,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		} else if (c.weather == Weather::Sun || self.item == kPowerHerb) {
 			c.score[s] += kBeamChange;
 		} else if (guarding) {
-			return fail("battle: trainer AI flag 2 with SolarBeam at a target that knows Protect is not "
+			return fail("battle: trainer AI flag 2 with SolarBeam at a target seen using Protect is not "
 			            "measured");
 		} else if (own <= kBeamLowHp) {
 			c.score[s] += kBeamLow;

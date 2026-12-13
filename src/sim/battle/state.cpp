@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 52;
+constexpr std::uint32_t kVersion = 53;
 
 }  // namespace
 
@@ -65,7 +65,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
                               1 + 2 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
-                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2;
+                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2;
 
 }  // namespace
 
@@ -318,6 +318,11 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::uint16_t m : s.hitBy) {
 		put(out, m, 2);
 	}
+	for (const auto &moves : s.seen) {
+		for (std::uint16_t move : moves) {
+			put(out, move, 2);
+		}
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -565,6 +570,11 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 	}
 	for (std::uint16_t &m : s.hitBy) {
 		m = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
+	for (auto &moves : s.seen) {
+		for (std::uint16_t &move : moves) {
+			move = static_cast<std::uint16_t>(get(bytes, at, 2));
+		}
 	}
 	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {
 		return fail(std::format("the battle state has battler {} waiting for a member", s.replacing));
