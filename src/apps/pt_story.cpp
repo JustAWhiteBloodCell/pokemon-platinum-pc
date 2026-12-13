@@ -6,12 +6,15 @@
 // usage: pt_story ROM [ORDER]     ORDER: the order file, docs/re/story-order.md by default
 // Trainers: those a place's people battle, and those its zones' scripts battle by themselves (the rival, gym
 // leaders, Galactic bosses). Scripts: the commands its zones' script files reach, walked from every entry through
-// every jump and call, that play's command table has no meaning for. Not covered: scripted wild battles, double
-// battles' AI, a battle command whose trainer is a variable, the common scripts a zone's script calls in other
-// files, and what a battle or a script refuses only as it plays (a move's path, a status, a command's operands).
+// every jump and call, and through the scripts of other files a 20 calls by number, that play's command table has
+// no meaning for. Not covered: scripted wild battles, double battles' AI, a battle command whose trainer is a
+// variable, a script called by a variable, and what a battle or a script refuses only as it plays (a move's path, a
+// status, a command's operands).
 #include <algorithm>
 #include <cstdio>
 #include <format>
+#include <functional>
+#include <optional>
 #include <fstream>
 #include <map>
 #include <set>
@@ -177,23 +180,109 @@ struct ScriptBattles {
 	std::set<std::uint16_t> companions;  // the trainers 40 puts in the companion's variable, 0x403F
 };
 
-// The commands a zone's script file reaches that play's table has no meaning for (game-scripts.md, the command
-// count): every command walked from the entries, flow commands included in the table. A file that does not walk
-// refuses as command 0.
-std::set<std::uint16_t> scriptRefusals(rom::Bytes file, const script::Commands &commands) {
-	std::set<std::uint16_t> out;
-	auto script = formats::readScriptFile(file);
-	if (!script) {
-		out.insert(0);
+// The commands a zone's scripts reach that play's table has no meaning for (game-scripts.md, the command count):
+// every command walked from the zone file's entries, and from each script another file holds that a reached 20
+// calls by a number below the variables, walked from its entry alone. A file that does not walk refuses as
+// command 0.
+class ScriptScan {
+public:
+	using Member = std::function<std::optional<std::vector<std::uint8_t>>(std::uint16_t file)>;
+	ScriptScan(const script::Commands &commands, Member member) : commands_(commands), member_(std::move(member)) {}
+
+	std::set<std::uint16_t> refusals(std::uint16_t zoneFile, std::uint16_t zoneMessages) {
+		std::set<std::uint16_t> out;
+		std::vector<formats::ScriptRef> todo;
+		const Walked *zone = walked(zoneFile);
+		if (zone == nullptr) {
+			out.insert(0);
+			return out;
+		}
+		for (std::uint16_t e = 0; e < zone->script.entries.size(); ++e) {
+			todo.push_back({zoneFile, zoneMessages, e});
+		}
+		std::set<std::pair<std::uint16_t, std::uint16_t>> seen;
+		while (!todo.empty()) {
+			const formats::ScriptRef ref = todo.back();
+			todo.pop_back();
+			if (!seen.emplace(ref.file, ref.entry).second) {
+				continue;
+			}
+			const Walked *w = walked(ref.file);
+			if (w == nullptr || ref.entry >= w->script.entries.size()) {
+				out.insert(0);
+				continue;
+			}
+			for (const formats::Command &c : reached(*w, w->script.entries[ref.entry])) {
+				if (commands_.find(c.id) == nullptr) {
+					out.insert(c.id);
+				}
+				if (c.id == std::to_underlying(script::Command::CallScript) && c.length >= 2) {
+					const std::uint16_t number = rom::le16(w->bytes, c.offset + 2);
+					if (number < formats::firstVariable) {
+						todo.push_back(formats::resolveScript(number, zoneFile, zoneMessages));
+					}
+				}
+			}
+		}
 		return out;
 	}
-	for (const auto &[at, command] : script->commands) {
-		if (commands.find(command.id) == nullptr) {
-			out.insert(command.id);
+
+private:
+	struct Walked {
+		std::vector<std::uint8_t> bytes;
+		formats::ScriptFile script;
+	};
+
+	const Walked *walked(std::uint16_t file) {
+		auto [it, added] = files_.try_emplace(file);
+		if (added) {
+			if (auto bytes = member_(file)) {
+				if (auto script = formats::readScriptFile(*bytes)) {
+					it->second = Walked{std::move(*bytes), std::move(*script)};
+				}
+			}
 		}
+		return it->second ? &*it->second : nullptr;
 	}
-	return out;
-}
+
+	// The commands reached from offset `from`: each in turn, and each jump's, call's or start's target, until an end,
+	// a return or a jump (as readScriptFile walks).
+	static std::vector<formats::Command> reached(const Walked &w, std::size_t from) {
+		namespace cmd = formats::command;
+		constexpr std::size_t kTargetBytes = 4;
+		std::vector<formats::Command> out;
+		std::set<std::size_t> done;
+		std::vector<std::size_t> todo{from};
+		while (!todo.empty()) {
+			std::size_t o = todo.back();
+			todo.pop_back();
+			while (done.insert(o).second) {
+				const auto it = w.script.commands.find(o);
+				if (it == w.script.commands.end()) {
+					break;
+				}
+				const formats::Command &c = it->second;
+				out.push_back(c);
+				const bool branches = c.id == cmd::jump || c.id == cmd::jumpIf || c.id == cmd::call ||
+				                      c.id == cmd::callIf || c.id == cmd::start;
+				if (branches && c.length >= kTargetBytes) {
+					const std::size_t next = o + 2 + c.length;
+					const auto rel = static_cast<std::int32_t>(rom::le32(w.bytes, next - kTargetBytes));
+					todo.push_back(static_cast<std::size_t>(static_cast<std::int64_t>(next) + rel));
+				}
+				if (c.id == cmd::end || c.id == cmd::back || c.id == cmd::jump) {
+					break;
+				}
+				o += 2 + c.length;
+			}
+		}
+		return out;
+	}
+
+	const script::Commands &commands_;
+	Member member_;
+	std::map<std::uint16_t, std::optional<Walked>> files_;
+};
 
 ScriptBattles scriptBattlesOf(rom::Bytes file, std::size_t trainerCount) {
 	constexpr std::uint16_t kFirstVariable = 0x4000;
@@ -340,6 +429,10 @@ int main(int argc, char **argv) {
 		return fail(zones.error().message);
 	}
 	const script::Commands commands = script::Commands::engine();
+	ScriptScan scan(commands, [&](std::uint16_t f) -> std::optional<std::vector<std::uint8_t>> {
+		auto bytes = tree.member("fielddata/script/scr_seq.narc", f);
+		return bytes ? std::optional(std::vector<std::uint8_t>(bytes->begin(), bytes->end())) : std::nullopt;
+	});
 	auto zoneEvents = [&](std::size_t zone) -> std::optional<formats::Events> {
 		auto bytes = tree.member("fielddata/eventdata/zone_event.narc", (*zones)[zone].events);
 		auto events = bytes ? formats::readEvents(*bytes)
@@ -389,7 +482,7 @@ int main(int argc, char **argv) {
 				}
 			}
 			if (auto file = tree.member("fielddata/script/scr_seq.narc", (*zones)[z].script)) {
-				for (const std::uint16_t id : scriptRefusals(*file, commands)) {
+				for (const std::uint16_t id : scan.refusals((*zones)[z].script, (*zones)[z].messages)) {
 					const std::string k = std::format("script command {}", id);
 					found[k].insert(std::format("zone {}", z));
 					early.insert(k);
