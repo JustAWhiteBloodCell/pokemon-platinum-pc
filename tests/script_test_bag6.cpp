@@ -663,14 +663,14 @@ void bag6() {
 		script::ScriptState past;
 		PT_CHECK(script::start(past, one(file), {0, 0, 0}) && !script::step(past, commands, one(file), in));
 	}
-	// The link desks with no link: 569 backs out (2), 242 and 243 end the search (1), 675 finds no profile (0) and 759
-	// does nothing (game-scripts.md, The link desks with no link).
+	// The link desks with no link: 569 backs out (2), 242 and 243 end the search (1), 675 finds no profile (0), 759 and
+	// 179 do nothing and 339 does not warp (game-scripts.md, The link desks with no link).
 	{
 		Builder f(1);
 		f.entry(0);
 		f.op(colosseumRules).u16(0x8000).op(linkLead).u16(0x8004).u16(0x8005).u16(0).u16(0x8001);
 		f.op(linkJoin).u16(0x8004).u16(0x8005).u16(0).u16(0x8002).op(wifiProfile).u16(0x8003);
-		f.op(wifiFeature).u16(0x8006).op(cmd::end);
+		f.op(wifiFeature).u16(0x8006).op(wifiMenu).u16(0x8007).op(unionRoom).op(cmd::end);
 		const Blob file = f.done();
 		script::ScriptState s;
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));

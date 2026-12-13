@@ -42,6 +42,13 @@ Result<Flow> onWifiFeature(Machine &m) {
 	return v ? Result<Flow>(Flow::Continue) : std::unexpected(v.error());
 }
 
+// 179 (the same): a variable. With no profile the game opens the Wi-Fi menu and, when the player backs out, leaves
+// the variable as it was (tools/harness/script_wifi_menu.py); play opens no menu and goes on at once.
+Result<Flow> onWifiMenu(Machine &m) {
+	auto out = m.u16();
+	return out ? Result<Flow>(Flow::Continue) : std::unexpected(out.error());
+}
+
 }  // namespace
 
 void addLinkCommands(Commands &c) {
@@ -50,6 +57,9 @@ void addLinkCommands(Commands &c) {
 	c.set(Command::ColosseumRules, answers<0>(Command::ColosseumRules, kRulesBackedOut));
 	c.set(Command::WifiProfile, answers<0>(Command::WifiProfile, kNoProfile));
 	c.set(Command::WifiFeature, onWifiFeature);
+	c.set(Command::WifiMenu, onWifiMenu);
+	// 339 (the same): the warp to the Union Room, which play does not enter (O216); the desk's script goes on.
+	c.set(Command::UnionRoom, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 }
 
 }  // namespace pt::script

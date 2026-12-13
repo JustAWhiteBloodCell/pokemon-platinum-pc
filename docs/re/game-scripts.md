@@ -273,8 +273,8 @@ number 3927), a 368 with no water level, a 527 or 528 with no tram, a 374 with n
 12-15, not looked at). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
 
 Of the 720 command ids the ROM's command files use (every entry walked as `tools/re/check_game_scripts.py` walks it,
-following each jump and call), 531 have a meaning in the engine (`src/script/command_ids.h` and the flow commands),
-3 more are in the table Link-only and out of scope, and 186 have none yet (counted 2026-12-13).
+following each jump and call), 533 have a meaning in the engine (`src/script/command_ids.h` and the flow commands),
+2 more are in the table Link-only and out of scope, and 185 have none yet (counted 2026-12-13).
 
 | Command | Entries stopped |
 |---|---|
@@ -322,7 +322,6 @@ explainer's reading of the handler (`likely`); none was run.
 | Command | Why |
 |---|---|
 | 163 | Runs the Wi-Fi task in its mode 2: the Wi-Fi menu and what it starts (file 213 entry 10, file 423) |
-| 179 | Runs the same Wi-Fi task in its mode 1, a check of the player's Wi-Fi profile before the menu |
 | 246 | Starts the Colosseum's link battle from a work block the link set-up leaves in script slot 0x13 (file 213 entry 2, started by no script) |
 
 ## The link desks with no link
@@ -337,10 +336,12 @@ with neither would see it, so the desks end their talk and the commands past the
 | 242, 243 | 1 at once: the search ended, and 9001's list comes back | `likely`: the explainer's reading of 9001 (1 goes back to the list, 3 and 4 end, others go to the door and 515); not reached in a run, as 569's 2 ends 9001 before them |
 | 675 | 0: no Wi-Fi profile | `confirmed`: 0 on the house save (`desk` run, 675 alone) |
 | 759 | Nothing, and the script goes on | `confirmed`: its variable kept its value and the script went on, on the house save |
+| 179 | Nothing: its variable keeps its value, and the script goes on at once | `confirmed` by `tools/harness/script_wifi_menu.py`: on the house save it opens the Wi-Fi menu (overlay 65, the explainer's reading) and waits; B ends it, and the script goes on about 22 frames later with the variable as it was. Play opens no menu |
+| 339 | Nothing: no warp, and the desk's script goes on to its end | A choice of play's, not the game's: the game warps to the Union Room (zone 466), which with nobody else is empty; play does not enter it (O216) |
 
 With those answers 515 (9001's walk to the Colosseum, only after 242 or 243 gives 2) and 163 (9202, only with Wi-Fi
 friends; 676 gives 0 on any save play makes) are not reached; `pt_story` counts them as unreachable, not refused.
-339 (9003's warp to the link room, zone 466) is still reached after a save with no link test and stays refused.
+339 (9003's warp to the Union Room) is reached after a save with no link test; play stays at the desk instead.
 
 ## The queue, read statically
 

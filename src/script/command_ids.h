@@ -35,6 +35,8 @@ enum class Command : std::uint16_t {
 	RibbonCount = 559,
 	DrawPicks = 756,
 	WifiApp = 758,
+	UnionRoom = 339,
+	WifiMenu = 179,
 	Footprint = 570,
 	WifiFeature = 759,
 	LinkLead = 242,
