@@ -6,10 +6,11 @@ Counted 2026-12-13 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists eac
 holds up: 764 of the 926 trainers use only played moves, and 733 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md), 660 of the 926 have nothing refused up front; of the 497 the story meets,
-348. Of the story's 124 places, 61 have nothing refused: no trainer, wild Pokémon or script command its zones' script
-files reach that play does not play (`pt_story` walks each zone's script file from every entry through every jump and
-call, and through each script of another file a reached 20 calls by number, walked from its entry; it counts a command
-with no meaning in play's table, and does not follow a script called by a variable nor test a command's operands).
+348. Of the story's 124 places, 54 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+that play does not play (`pt_story` walks each zone's script file from every entry through every jump and call, the
+scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
+number, from its entry; it counts a command with no meaning in play's table, and does not follow a script called by
+a variable nor test a command's operands).
 Without the script commands, 86. Singles, trainers' bag items among them, double battles and multi battles with the foes'
 replacements replay the harness's records turn by turn (battle-doubles.md, Multi battles).
 

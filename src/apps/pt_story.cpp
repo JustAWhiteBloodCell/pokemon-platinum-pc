@@ -181,17 +181,22 @@ struct ScriptBattles {
 };
 
 // The commands a zone's scripts reach that play's table has no meaning for (game-scripts.md, the command count):
-// every command walked from the zone file's entries, and from each script another file holds that a reached 20
-// calls by a number below the variables, walked from its entry alone. A file that does not walk refuses as
+// every command walked from the zone file's entries, from the scripts its events and level scripts name, and from
+// each script another file holds that a reached 20 calls by a number below the variables, walked from its entry
+// alone. A file that does not walk refuses as
 // command 0.
 class ScriptScan {
 public:
 	using Member = std::function<std::optional<std::vector<std::uint8_t>>(std::uint16_t file)>;
 	ScriptScan(const script::Commands &commands, Member member) : commands_(commands), member_(std::move(member)) {}
 
-	std::set<std::uint16_t> refusals(std::uint16_t zoneFile, std::uint16_t zoneMessages) {
+	std::set<std::uint16_t> refusals(std::uint16_t zoneFile, std::uint16_t zoneMessages,
+	                                 const std::set<std::uint16_t> &numbers) {
 		std::set<std::uint16_t> out;
 		std::vector<formats::ScriptRef> todo;
+		for (const std::uint16_t number : numbers) {
+			todo.push_back(formats::resolveScript(number, zoneFile, zoneMessages));
+		}
 		const Walked *zone = walked(zoneFile);
 		if (zone == nullptr) {
 			out.insert(0);
@@ -476,13 +481,38 @@ int main(int argc, char **argv) {
 					}
 				}
 			}
+			std::set<std::uint16_t> numbers;  // the scripts the zone's events and level scripts name
 			if (auto events = zoneEvents(z)) {
 				for (const std::uint16_t t : trainersOf(*events, data.trainers.size())) {
 					battled.insert(t);
 				}
+				for (const auto &p : events->people) {
+					numbers.insert(p.script);
+				}
+				for (const auto &sign : events->signs) {
+					numbers.insert(sign.script);
+				}
+				for (const auto &t : events->triggers) {
+					numbers.insert(t.script);
+				}
 			}
+			if (auto level = tree.member("fielddata/script/scr_seq.narc", (*zones)[z].levelScript)) {
+				if (auto table = formats::readLevelScripts(*level)) {
+					constexpr std::uint8_t kRowsType = 1;
+					for (const auto &e : table->entries) {
+						if (e.type != kRowsType) {
+							numbers.insert(static_cast<std::uint16_t>(e.value));
+						}
+					}
+					for (const auto &row : table->rows) {
+						numbers.insert(row.script);
+					}
+				}
+			}
+			numbers.erase(0);
+			numbers.erase(formats::Person::noScript);
 			if (auto file = tree.member("fielddata/script/scr_seq.narc", (*zones)[z].script)) {
-				for (const std::uint16_t id : scan.refusals((*zones)[z].script, (*zones)[z].messages)) {
+				for (const std::uint16_t id : scan.refusals((*zones)[z].script, (*zones)[z].messages, numbers)) {
 					const std::string k = std::format("script command {}", id);
 					found[k].insert(std::format("zone {}", z));
 					early.insert(k);
