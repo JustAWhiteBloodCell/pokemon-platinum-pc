@@ -110,9 +110,25 @@ Result<Flow> onDexRating(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 489 (script-commands/400-499.md, Command 489): a variable, which gets 1 when the Pokédex has kAllCaught species
+// caught and seen, the rating's left-out species not counted, else 0.
+Result<Flow> onDexAllCaught(Machine &m) {
+	constexpr std::uint16_t kAllCaught = 482;
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.input().ratedCaught) {
+		return fail("489 asks for the Pokédex, and none is given here");
+	}
+	auto set = setVariable(m.state(), *out, *m.input().ratedCaught >= kAllCaught ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 }  // namespace
 
 void addDexCommands(Commands &c) {
+	c.set(Command::DexAllCaught, onDexAllCaught);
 	c.set(Command::CaughtCount, given(Command::CaughtCount, caughtAnswer));
 	c.set(Command::DexRating, onDexRating);
 }

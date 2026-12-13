@@ -80,6 +80,32 @@ Result<Flow> onMemberOfSpecies(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 715 (script-commands/700-799.md, Command 715): a variable and a species (a value). For a species, the variable gets
+// how many members are that species, eggs not counted; for 0, it gets 1 when two members share a species, else 0.
+Result<Flow> onSpeciesCount(Machine &m) {
+	auto target = m.u16();
+	auto asked = target.and_then([&](std::uint16_t) { return values<1>(m); });
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	const auto &species = m.input().partySpecies;
+	if (!species) {
+		return fail("715 asks for the party's species, and none are given here");
+	}
+	const std::uint16_t wanted = (*asked)[0];
+	std::uint16_t answer = 0;
+	if (wanted != 0) {
+		answer = static_cast<std::uint16_t>(std::ranges::count(*species, wanted));
+	} else {
+		for (std::size_t i = 0; i < species->size() && answer == 0; ++i) {
+			const std::uint16_t s = (*species)[i];
+			answer = s != 0 && std::ranges::count(*species, s) > 1 ? 1 : 0;
+		}
+	}
+	auto set = setVariable(m.state(), *target, answer);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 // 305-308 (script-commands/300-399.md, Commands 305-308).
 Result<Flow> onGiveWatch(Machine &m) {
 	if ((m.state().watch & kWatchGiven) != 0) {
@@ -173,6 +199,7 @@ Result<std::uint16_t> badgeCountAnswer(Machine &m) {
 void addKeyCommands(Commands &c) {
 	c.set(Command::MemberKnowsMove, onMemberKnowsMove);
 	c.set(Command::MemberOfSpecies, onMemberOfSpecies);
+	c.set(Command::SpeciesCount, onSpeciesCount);
 	c.set(Command::HasBadge, given(Command::HasBadge, hasBadgeAnswer));
 	c.set(Command::GiveBadge, onGiveBadge);
 	c.set(Command::BadgeCount, given(Command::BadgeCount, badgeCountAnswer));

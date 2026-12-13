@@ -107,6 +107,26 @@ Result<Flow> onLinkSync(Machine &m) {
 	return linkWait(m);
 }
 
+// 519 (script-commands/500-599.md, Command 519): a variable, which gets 0 with no link, as play always has; the script
+// goes on in the next frame.
+Result<Flow> onLinkPlayers(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto set = setVariable(m.state(), *out, 0);
+	return set ? Result<Flow>(Flow::Yield) : std::unexpected(set.error());
+}
+
+// 613 and 614 (script-commands/600-699.md, Commands 613 and 614): no operands; flag 0x97C is set or cleared.
+Commands::Meaning setsFlag97C(bool on) {
+	return [on](Machine &m) -> Result<Flow> {
+		constexpr std::uint16_t kFlag = 0x97C;
+		auto set = setFlag(m.state(), kFlag, on);
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	};
+}
+
 // 533 (script-commands/500-599.md, Command 533): no operands; variable 0x403A gets 0.
 Result<Flow> onClearVariable403A(Machine &m) {
 	constexpr std::uint16_t kCleared = 0x403A;
@@ -485,6 +505,9 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::LinkClear, onLinkClear);
 	c.set(Command::LinkStep, linkWait);
 	c.set(Command::ClearVariable403A, onClearVariable403A);
+	c.set(Command::LinkPlayers, onLinkPlayers);
+	c.set(Command::SetFlag97C, setsFlag97C(true));
+	c.set(Command::ClearFlag97C, setsFlag97C(false));
 	c.set(Command::RestartField, onRestartField);
 	c.set(Command::CloseField, onCloseField);
 	c.set(Command::BlankScreens, onBlankScreens);
