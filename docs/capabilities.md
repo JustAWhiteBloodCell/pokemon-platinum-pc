@@ -5,10 +5,14 @@ whoever takes it, with `tools/claim.py`, before researching, planning or writing
 
     tools/claim.py board                           who holds what
     tools/claim.py take NAME "what you will do"    refused if another holds it, or the goal is about what another holds
+    tools/claim.py share NAME BRANCH PATH...       the holder lets another branch change these files
+    tools/claim.py unshare NAME BRANCH             and takes that back
     tools/claim.py release NAME                    once the work is on main, or with --abandon
     tools/claim.py guard                           whether your changes are in what you hold
 
 - **Refused?** Do not build it under another name. Ask the holder for what you need, and do something else.
+- **Need a few of another's files?** Ask the holder to `share` them with your branch. They stay theirs; a guest's
+  changes pass `guard` only for the files shared. The holder's `release` ends the sharing too.
 - **Nothing fits?** Add a row first, on main if you can, so that others see it. A file belongs to one capability.
 - A holder is a branch. Claims are in the shared git directory, so every worktree sees them at once; they are not committed.
 - The gate and, in Claude Code, a hook after each command run `guard`. Only with more than one worktree: a lone clone

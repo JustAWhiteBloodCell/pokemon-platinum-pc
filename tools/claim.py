@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Says which session works on what, so that two do not build the same thing. See docs/capabilities.md.
 
-usage: claim.py board | take NAME GOAL | release NAME [--abandon] | break NAME "THE USER'S WORDS" | guard
+usage: claim.py board | take NAME GOAL | share NAME BRANCH PATH... | unshare NAME BRANCH | release NAME [--abandon]
+       | break NAME "THE USER'S WORDS" | guard
 """
 import contextlib
 import fcntl
@@ -92,7 +93,15 @@ def owners_of(file, capabilities):
 
 def describe(name, claim):
     hours = (time.time() - claim["since"]) / 3600
-    return f"{name}: held by {claim['owner']} for {hours:.1f} h{' (stale?)' if hours > STALE_HOURS else ''}: {claim['goal']}"
+    guests = "".join(f"; shared with {branch}: {' '.join(paths)}" for branch, paths in claim.get("guests", {}).items())
+    return f"{name}: held by {claim['owner']} for {hours:.1f} h{' (stale?)' if hours > STALE_HOURS else ''}: {claim['goal']}{guests}"
+
+
+def lets(claim, branch, file):
+    """Whether the claim lets this branch change the file: its holder, or a guest the holder named it for."""
+    if claim.get("owner") == branch:
+        return True
+    return any(fnmatch.fnmatchcase(file, path) for path in claim.get("guests", {}).get(branch, []))
 
 
 def board(repo):
@@ -129,6 +138,39 @@ def take_locked(repo, name, goal, capabilities):
         mine.unlink(missing_ok=True)
 
 
+def share(repo, name, branch, paths):
+    """The holder lets another branch change some of the capability's files, for a short piece of work."""
+    capabilities = repo.capabilities()
+    if not paths:
+        raise Refused("name the files to share")
+    if name in capabilities:
+        outside = [path for path in paths if not any(fnmatch.fnmatchcase(path, own) or own == path for own in capabilities[name][1])]
+        if outside:
+            raise Refused(f"{name} does not own {' '.join(outside)}")
+    with repo.locked():
+        claim = repo.held().get(name)
+        if not claim or claim["owner"] != repo.me:
+            raise Refused(f"{name}: you do not hold it")
+        claim.setdefault("guests", {})[branch] = sorted(set(claim.get("guests", {}).get(branch, [])) | set(paths))
+        rewrite(repo, name, claim)
+
+
+def unshare(repo, name, branch):
+    with repo.locked():
+        claim = repo.held().get(name)
+        if not claim or claim["owner"] != repo.me:
+            raise Refused(f"{name}: you do not hold it")
+        if claim.get("guests", {}).pop(branch, None) is None:
+            raise Refused(f"{name}: not shared with {branch}")
+        rewrite(repo, name, claim)
+
+
+def rewrite(repo, name, claim):
+    mine = repo.claims / f".{name}.{os.getpid()}"
+    mine.write_text(json.dumps(claim))
+    os.replace(mine, repo.claims / f"{name}.json")
+
+
 def release(repo, name, abandon=False):
     claim = repo.held().get(name)
     if not claim or claim["owner"] != repo.me:
@@ -161,7 +203,7 @@ def guard(repo):
         if not owners:
             if file.startswith(("src/", "tests/", "docs/re/", "tools/")):
                 problems.append(f"{file}: in no capability, add it to {CAPABILITIES}")
-        elif "shared" not in owners and not any(held.get(name, {}).get("owner") == repo.me for name in owners):
+        elif "shared" not in owners and not any(lets(held.get(name, {}), repo.me, file) for name in owners):
             others = [describe(name, held[name]) for name in owners if name in held]
             problems.append(f"{file}: {'; '.join(others) if others else 'take ' + ' or '.join(owners) + ' first'}")
     return problems
@@ -219,6 +261,12 @@ def main(args):
             case ["take", name, goal]:
                 take(repo, name, goal)
                 print(f"{name} is yours ({repo.me})")
+            case ["share", name, branch, *paths]:
+                share(repo, name, branch, paths)
+                print(f"{branch} may change {' '.join(paths)} under {name}")
+            case ["unshare", name, branch]:
+                unshare(repo, name, branch)
+                print(f"{name} is no longer shared with {branch}")
             case ["release", name] | ["release", name, "--abandon"]:
                 release(repo, name, len(args) == 3)
                 print(f"{name} is free")
