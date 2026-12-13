@@ -140,9 +140,8 @@ Result<Flow> onVariable4040AtTen(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 534 (script-commands/500-599.md, Command 534): a variable, which gets variable 0x403A.
-Result<Flow> onReadVariable403A(Machine &m) {
-	constexpr std::uint16_t kRead = 0x403A;
+// 532 and 534 (script-commands/500-599.md): a variable, which gets variable kRead (0x403E or 0x403A).
+template <std::uint16_t kRead> Result<Flow> onReadVariable(Machine &m) {
 	auto out = m.u16();
 	auto read = out.and_then([&](std::uint16_t) { return variable(m.state(), kRead); });
 	if (!read) {
@@ -549,7 +548,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::LinkClear, onLinkClear);
 	c.set(Command::LinkStep, linkWait);
 	c.set(Command::ClearVariable403A, onClearVariable403A);
-	c.set(Command::ReadVariable403A, onReadVariable403A);
+	c.set(Command::ReadVariable403A, onReadVariable<0x403A>);
+	c.set(Command::ReadVariable403E, onReadVariable<0x403E>);
 	c.set(Command::ClearVariable403E, onClearVariable403E);
 	c.set(Command::LinkPlayers, onLinkPlayers);
 	c.set(Command::Variable4040AtTen, onVariable4040AtTen);

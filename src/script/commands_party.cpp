@@ -244,6 +244,8 @@ Result<std::uint16_t> takeItemAnswer(Machine &m) {
 // The fossils, in the order of the game's fossil table (ARM9 0x020EBFFC, pairs of item and species), which 497 and
 // 501 walk (script-commands/400-499.md, Command 497).
 constexpr std::array<std::uint16_t, 7> kFossils{103, 101, 102, 99, 100, 104, 105};
+// The species each of kFossils revives into, in its order (500).
+constexpr std::array<std::uint16_t, kFossils.size()> kRevived{142, 138, 140, 345, 347, 410, 408};
 
 // Each fossil's count in the bag, in kFossils' order, or a failure naming `command` where no bag is given.
 Result<std::array<std::uint16_t, kFossils.size()>> fossilCounts(Machine &m, std::uint16_t command) {
@@ -277,6 +279,19 @@ Result<Flow> onFossilCount(Machine &m) {
 	}
 	auto set = setVariable(m.state(), *out, static_cast<std::uint16_t>(sum));
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 500 (script-commands/500-599.md, Command 500): a variable and an item (a value). The variable gets the species the
+// fossil revives into, or 0 for an item that is no fossil.
+Result<Flow> onRevivedSpecies(Machine &m) {
+	auto out = m.u16();
+	auto item = out.and_then([&](std::uint16_t) { return values<1>(m); });
+	if (!item) {
+		return std::unexpected(item.error());
+	}
+	const auto at = std::ranges::find(kFossils, (*item)[0]);
+	const std::uint16_t species = at == kFossils.end() ? 0 : kRevived[static_cast<std::size_t>(at - kFossils.begin())];
+	return setVariable(m.state(), *out, species).transform([] { return Flow::Continue; });
 }
 
 // 501 (script-commands/500-599.md, Command 501): a variable for an item, one for an index, and n (a value). The first
@@ -691,6 +706,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::GiratinaForms, onGiratinaForms);
 	c.set(Command::FossilCount, onFossilCount);
 	c.set(Command::NthFossil, onNthFossil);
+	c.set(Command::RevivedSpecies, onRevivedSpecies);
 	c.set(Command::ItemCount, onItemCount);
 	c.set(Command::OrbsBack, onOrbsBack);
 	c.set(Command::PartyHolds, onPartyHolds);

@@ -386,6 +386,8 @@ enum class Command : std::uint16_t {
 	ItemCount = 766,
 	FossilCount = 497,
 	NthFossil = 501,
+	RevivedSpecies = 500,
+	ReadVariable403E = 532,
 	Variable4040AtTen = 629,
 	BufferBank624 = 765,
 	SpeciesCount = 715,

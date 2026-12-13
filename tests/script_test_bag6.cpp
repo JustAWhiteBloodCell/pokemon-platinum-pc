@@ -201,6 +201,19 @@ void bag6() {
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(badFile), {0, 0, 0}) && !script::step(t, commands, one(badFile), in));
 	}
+	// 500 gives a fossil's species, 0 for another item; 532 reads 0x403E (tools/harness/script_fossils.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(revivedSpecies).u16(0x8004).u16(105).op(revivedSpecies).u16(0x8005).u16(99).op(revivedSpecies).u16(0x8006).u16(1);
+		f.op(readVariable403E).u16(0x8007).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x8006, 25) && script::setVariable(s, 0x403E, 133));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		PT_CHECK(script::variable(s, 0x8004) == 408 && script::variable(s, 0x8005) == 345 && script::variable(s, 0x8006) == 0);
+		PT_CHECK(script::variable(s, 0x8007) == 133);
+	}
 	// 623 clears 0x403E; 219 names the species in 0x4030 as it stands; 755 names a trainer from bank 618
 	// (tools/harness/script_small_a06.py).
 	{
