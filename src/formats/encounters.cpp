@@ -143,4 +143,16 @@ Result<std::array<std::uint16_t, kSwarmZones>> readSwarmZones(const rom::Image &
 	return parseSwarmZones(*table);
 }
 
+Result<std::vector<std::uint8_t>> readZoneBytes(const rom::Image &image) {
+	auto table = rom::codeAt(image, kZoneTable, kZoneHeaderSize * zoneCount);
+	if (!table) {
+		return std::unexpected(table.error());
+	}
+	std::vector<std::uint8_t> bytes(zoneCount);
+	for (std::size_t z = 0; z < zoneCount; ++z) {
+		bytes[z] = (*table)[kZoneHeaderSize * z + kZoneByteAt];
+	}
+	return bytes;
+}
+
 }  // namespace pt::formats

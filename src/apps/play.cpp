@@ -197,6 +197,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"the swarm zones: " + swarms.error().message});
 	}
 	game->swarmZones_ = *swarms;
+	auto zoneBytes = formats::readZoneBytes(image);
+	if (!zoneBytes) {
+		return std::unexpected(Error{"the zones' header bytes: " + zoneBytes.error().message});
+	}
+	game->zoneBytes_ = std::move(*zoneBytes);
 	for (std::uint16_t list = 0; list < formats::item::martListCount; ++list) {
 		game->martLists_.push_back(script::shopItems(code, arm9.ramAddress, script::Shop{false, list}, 0));
 	}

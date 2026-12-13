@@ -236,6 +236,7 @@ void writes() {
 	s->look = 70;  // block 0 +0x83
 	s->zone = 415;
 	s->previousZone = 412;  // block 0 + 0x12A8 and 0x12BC
+	s->zoneByte = 4;  // block 0 + 0x12EA
 	s->returnPoint = {139, 2, 18, 0xFFFFFFFF, 1};
 	s->registeredItem = kBicycle;  // block 0 + 0xDA0
 	s->x = 4;
@@ -298,6 +299,7 @@ void writes() {
 	PT_CHECK(r->previousZone == 412 && r->returnPoint == s->returnPoint && rom::le32(rom::Bytes(*out), 0x12C8) == 0xFFFFFFFF && rom::le32(rom::Bytes(*out), 0x12A8) == 412);
 	PT_CHECK(r->registeredItem == kBicycle && r->coins == 9876 && rom::le16(rom::Bytes(*out), 0x88) == 9876);
 	PT_CHECK(r->swarmsStarted == 1 && (*out)[0x8072] == 1);
+	PT_CHECK(r->zoneByte == 4 && (*out)[0x12EA] == 4);
 	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1288) == 4 && rom::le32(rom::Bytes(*out), 0x128C) == 6);
 	// A base with no player's record in section 11 (block 0 + 0x2858) gets one, as the game's first save holds it;
 	// a record already in use is kept (saves.md, Saving from play).

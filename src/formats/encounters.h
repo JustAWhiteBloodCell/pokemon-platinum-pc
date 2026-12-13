@@ -65,6 +65,10 @@ Result<std::array<std::uint16_t, kSwarmZones>> parseSwarmZones(Bytes table);
 // The same from the player's ROM.
 Result<std::array<std::uint16_t, kSwarmZones>> readSwarmZones(const rom::Image &image);
 
+// Each zone header's + 0x15 byte, which the save keeps for the zone the player is in (saves.md, Block 0, 0x12EA).
+inline constexpr std::size_t kZoneHeaderSize = 24, kZoneByteAt = 0x15;
+Result<std::vector<std::uint8_t>> readZoneBytes(const rom::Image &image);
+
 // The zone headers, 24 bytes each (encounter-tables.md).
 inline constexpr rom::CodeTable kZoneTable{std::nullopt, 0xE601C};
 inline constexpr std::size_t zoneCount = 593;

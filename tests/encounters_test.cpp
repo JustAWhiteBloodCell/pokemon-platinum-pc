@@ -155,6 +155,9 @@ void playersRom() {
 	// Entries 0, 1 and 21 as tools/harness/script_sandgem_swarm.py's 227 gave them.
 	auto swarms = formats::readSwarmZones(*image);
 	PT_CHECK(swarms && (*swarms)[0] == 342 && (*swarms)[1] == 343 && (*swarms)[21] == 203);
+	// Zone 415's byte, as the game's first save in the bedroom holds it (saves.md, Block 0, 0x12EA).
+	auto zoneBytes = formats::readZoneBytes(*image);
+	PT_CHECK(zoneBytes && zoneBytes->size() == formats::zoneCount && (*zoneBytes)[415] == 4);
 	std::printf("encounters_test: player's ROM: %zu records, %zu zones name one\n", read, named);
 }
 

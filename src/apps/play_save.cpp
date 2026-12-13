@@ -337,6 +337,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	formats::Save s = *startSave_;
 	s.zone = state_.zone;
 	s.previousZone = state_.previousZone;
+	if (state_.zone < zoneBytes_.size()) {
+		s.zoneByte = zoneBytes_[state_.zone];  // as the game's map entry writes it (saves.md, Block 0, 0x12EA)
+	}
 	s.returnPoint = state_.returnPoint;
 	s.bikeGear = state_.fastGear ? 1 : 0;
 	s.registeredItem = state_.registered;

@@ -306,6 +306,9 @@ struct Save {
 	// Section 6's record 2's zone, the zone the last map change left (block 0 + 0x12A8; script-commands/500-599.md,
 	// Commands 512 and 284).
 	std::uint32_t previousZone = 0;
+	// Section 6 + 0x6A (block 0 + 0x12EA): the zone header's + 0x15 byte, written at each map entry; CONTINUE compares it
+	// with the zone's (saves.md).
+	std::uint8_t zoneByte = 0;
 	// Section 6's record 3 (block 0 + 0x12BC): where a warp that leads back takes the player (field-movement.md, Warps
 	// that lead back).
 	LocationRecord returnPoint;

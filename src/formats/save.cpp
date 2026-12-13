@@ -66,7 +66,7 @@ constexpr std::size_t specialSlotAt = 0x27C4;
 constexpr std::size_t partyCountAt = 0x9C, partyAt = 0xA0, rivalNameAt = 0x27E8;
 constexpr std::size_t variablesAt = 0xDAC, flagsAt = variablesAt + 2 * savedVariableCount;
 // The zone the game continues in, and the player's record: its facing byte and its tile (docs/re/saves.md).
-constexpr std::size_t previousZoneAt = 0x12A8, bikeGearAt = 0x130C, registeredAt = 0xDA0;
+constexpr std::size_t previousZoneAt = 0x12A8, bikeGearAt = 0x130C, registeredAt = 0xDA0, zoneByteAt = 0x12EA;
 // Section 6's record 3, five words.
 constexpr std::size_t returnPointAt = 0x12BC, kRecordWord = 4;
 constexpr std::size_t zoneAt = 0x1280, locationXAt = 0x1288, locationYAt = 0x128C, facingAt = 0x2865, startXAt = 0x287E, startYAt = 0x2882;
@@ -238,6 +238,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	}
 	s.zone = le32(b, zoneAt);
 	s.previousZone = le32(b, previousZoneAt);
+	s.zoneByte = b[zoneByteAt];
 	for (std::size_t k = 0; std::uint32_t *word : {&s.returnPoint.zone, &s.returnPoint.warp, &s.returnPoint.x,
 												   &s.returnPoint.z, &s.returnPoint.facing}) {
 		*word = le32(b, returnPointAt + kRecordWord * k++);
@@ -683,6 +684,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	}
 	put32(b + zoneAt, s.zone);
 	put32(b + previousZoneAt, s.previousZone);
+	b[zoneByteAt] = s.zoneByte;
 	for (std::size_t k = 0; const std::uint32_t word : {s.returnPoint.zone, s.returnPoint.warp, s.returnPoint.x,
 													   s.returnPoint.z, s.returnPoint.facing}) {
 		put32(b + returnPointAt + kRecordWord * k++, word);
