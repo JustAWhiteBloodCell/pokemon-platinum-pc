@@ -1,5 +1,14 @@
 # Battles
 
+## Coverage
+
+Counted 2026-12-13 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists each refused move by the trainers it
+holds up: 764 of the 926 trainers use only played moves, and 733 single battles have nothing refused up front (moves,
+held items, abilities). Singles, trainers' bag items among them, double battles and multi battles with the foes'
+replacements replay the harness's records turn by turn (battle-doubles.md, Multi battles).
+
+## States
+
 ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock 2026-01-01 12:00:00. Two single battles, both reached
 from boot by scripts:
 

@@ -124,15 +124,18 @@ same RAM; tracing does not change RAM; save, run, load, run gives the same RAM, 
 
 ## Memory
 
-One emulator with a battle case peaks at about 210 MB (measured 2026-12-12, `battle_doubles.py case`). A script
-that starts cases side by side bounds how many run at once: `nds.jobs()`, one per core unless `PT_HARNESS_JOBS`
-says otherwise (cases are bound by the CPU, so more than the cores gains nothing). Before that bound, `record` started every case at once (its wait
+One emulator with a battle case peaks at about 210 MB (measured 2026-12-12, `battle_doubles.py case`). A script that
+starts cases side by side bounds how many run at once: `nds.jobs()`, one per core unless `PT_HARNESS_JOBS` says
+otherwise (cases are bound by the CPU, so more than the cores gains nothing). Measured 2026-12-13 on this machine's
+6 cores of 2 threads each, the first 96 `battle_doubles.py` cases: 806 s at 6 jobs (peak 1.2 GB), 771 s at 12 (peak
+2.5 GB). The second thread of a core adds little. Before that bound, `record` started every case at once (its wait
 was on the first case only), about 150 emulators and 30 GB, and the machine ran out of memory twice. `run.sh` also
 caps each process's data at `PT_HARNESS_MEMORY` MiB (default 4096, `ulimit -d`): a run that grows past it fails
-alone. A systemd scope around `flatpak run` does not cap it, since flatpak moves the sandbox into a scope of its own.
-The backstop for many processes together is a machine setting, not a file here: a systemd drop-in,
+alone. A systemd scope around `flatpak run` does not cap it, since flatpak moves the sandbox into a scope of its
+own. The backstop for many processes together is a machine setting, not a file here: a systemd drop-in,
 `~/.config/systemd/user/app-flatpak-org.freedesktop.Sdk-.scope.d/memory-cap.conf`, caps each SDK instance at 16 GB
-(`MemoryMax`; `MemoryHigh` 14 GB), so a run past it dies alone. Measure a new script's peak on a short run before a long one.
+(`MemoryMax`; `MemoryHigh` 14 GB), so a run past it dies alone. Measure a new script's peak on a short run before a
+long one.
 
 ## Rules and footguns
 
