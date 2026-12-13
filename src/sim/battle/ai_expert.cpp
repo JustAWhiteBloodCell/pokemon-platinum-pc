@@ -124,6 +124,15 @@ constexpr std::array kRaises{Raise{Effect::RaiseAttack, Attack, 40}, Raise{Effec
 constexpr std::uint8_t kRaiseHighStage = 9, kRaiseHighOdds = 100, kRaiseFullOdds = 128;
 constexpr int kRaiseHigh = -1, kRaiseFull = 2, kRaiseLow = -2;
 constexpr std::uint32_t kRaiseFullHp = 100, kRaiseHealthyHp = 70, kRaiseWeakHp = 40;
+// Defence raises: past the stage step, a draw at its HP from 70% to go on; then by the target's last move.
+constexpr std::uint8_t kGuardHealthyOdds = 200, kGuardLastOdds = 60;
+// Agility: a draw for +3 when the target is the faster, else -3.
+constexpr std::uint8_t kAgilityOdds = 70;
+constexpr int kAgilityChange = 3;
+// Reflect: -2 below half its own HP; a draw for +1 at 90% or more; a draw for +1 when the target's last move was
+// physical.
+constexpr std::uint32_t kReflectLowHp = 50, kReflectHighHp = 90;
+constexpr std::uint8_t kReflectHighOdds = 128, kReflectPhysicalOdds = 64;
 // Fake Out and Imprison (battle-moves.md, Flag 2's simple blocks): Fake Out's +2; Imprison's draw for +2 on the turn
 // the AI's battler is past its first.
 constexpr int kFakeOutFavour = 2, kImprisonFavour = 2;
@@ -290,6 +299,38 @@ void scoreCounter(Scoring &c, std::size_t s, const Move &m) {
 
 // Flag 2's stat-drop blocks (battle.md, Flag 2), Bide's (battle-moves.md, Bide) and a resisted drain's
 // (battle.md, Absorb).
+// The class of the target's last used move; move 0's record, for none, reads as physical (battle.md, The last
+// move's class).
+MoveKind lastKind(const Scoring &c) {
+	return c.targetLast != 0 && c.targetLast < c.data.moves.size()
+	           ? static_cast<MoveKind>(c.data.moves[c.targetLast].kind)
+	           : MoveKind::Physical;
+}
+
+// Flag 2's Defence raises (battle-moves.md, Flag 2's raises).
+void scoreGuard(Scoring &c, std::size_t s, std::uint32_t own) {
+	if (c.self.stages[Defence] >= kRaiseHighStage) {
+		c.chance(s, kRaiseHighOdds, kRaiseHigh);
+	} else if (own == kRaiseFullHp) {
+		c.chance(s, kRaiseFullOdds, kRaiseFull);
+	}
+	if (own >= kRaiseHealthyHp && !c.chance(s, kGuardHealthyOdds, 0)) {
+		return;
+	}
+	if (own < kRaiseWeakHp) {
+		c.score[s] += kRaiseLow;
+		return;
+	}
+	const bool known = c.targetLast != 0 && c.targetLast < c.data.moves.size();
+	if (!known || c.data.moves[c.targetLast].power == 0) {
+		c.chance(s, kGuardLastOdds, kRaiseLow);
+	} else if (lastKind(c) == MoveKind::Special) {
+		c.score[s] += kRaiseLow;
+	} else if (c.chance(s, kGuardLastOdds, 0)) {
+		c.chance(s, kGuardLastOdds, kRaiseLow);
+	}
+}
+
 Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	const Battler &self = c.self, &target = c.target;
 	const std::uint32_t own = hpPercent(self), theirs = hpPercent(target);
@@ -467,6 +508,33 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			c.chance(s, raise->middleOdds, kRaiseLow);
 		}
 	}
+	if (m.effect == Effect::RaiseDefence || m.effect == Effect::SharplyRaiseDefence) {
+		scoreGuard(c, s, own);
+	}
+	if (m.effect == Effect::SharplyRaiseSpeed) {
+		// The order test draws once at equal speeds and never reads the target first (battle-moves.md, Recharge).
+		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
+		if (targetSpeed == selfSpeed) {
+			c.rng.next();
+		}
+		if (targetSpeed > selfSpeed) {
+			c.chance(s, kAgilityOdds, kAgilityChange);
+		} else {
+			c.score[s] -= kAgilityChange;
+		}
+	}
+	if (m.effect == Effect::Reflect) {
+		if (own < kReflectLowHp) {
+			c.score[s] += kDisfavour;
+		} else {
+			if (own >= kReflectHighHp) {
+				c.chance(s, kReflectHighOdds, 1);
+			}
+			if (lastKind(c) == MoveKind::Physical) {
+				c.chance(s, kReflectPhysicalOdds, 1);
+			}
+		}
+	}
 	if (m.effect == Effect::FakeOut) {
 		c.score[s] += kFakeOutFavour;
 	}
@@ -593,11 +661,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		return {};
 	}
 	const int hurtTarget = theirs <= kHpHurt ? kDisfavour : 0;
-	// The class of the target's last used move; move 0's record, for none, reads as physical (battle.md, Flags 2,
-	// 3 and 10 with stat moves).
-	const auto lastKind = c.targetLast != 0 && c.targetLast < c.data.moves.size()
-	                          ? static_cast<MoveKind>(c.data.moves[c.targetLast].kind)
-	                          : MoveKind::Physical;
+	const MoveKind last = lastKind(c);
 	switch (change->stage) {
 	case Attack:
 	case SpAttack:
@@ -609,7 +673,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		}
 		c.score[s] += hurtTarget;
 		// An attack drop at a target whose last move was special, a special attack drop at one whose was physical.
-		if (lastKind == (change->stage == Attack ? MoveKind::Special : MoveKind::Physical)) {
+		if (last == (change->stage == Attack ? MoveKind::Special : MoveKind::Physical)) {
 			c.chance(s, kMainMoveOdds, kDisfavour);
 		}
 		break;

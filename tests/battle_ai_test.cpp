@@ -326,13 +326,17 @@ void choices() {
 	s.battlers[1].moves = {kFakeOut, kSafeguard, 33, 0};
 	s.battlers[1].pp = {10, 25, 35, 0};
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
-	// Growth under flag 2 (battle-moves.md, Flag 2's raises); a Defence raise stays refused.
-	constexpr std::uint16_t kGrowth = 74, kHarden = 106;
+	// Growth, Harden and Agility under flag 2 (battle-moves.md, Flag 2's raises); Swords Dance stays refused.
+	constexpr std::uint16_t kGrowth = 74, kHarden = 106, kAgility = 97, kSwordsDance = 14;
 	recoil.moves[kGrowth] = mv(Effect::RaiseSpAttack, 2, 0, 0, 0);
 	recoil.moves[kHarden] = mv(Effect::RaiseDefence, 2, 0, 0, 0);
-	s.battlers[1].moves = {kGrowth, 33, 0, 0};
-	PT_CHECK(chooseEnemy(s, recoil).has_value());
-	s.battlers[1].moves = {kHarden, 33, 0, 0};
+	recoil.moves[kAgility] = mv(Effect::SharplyRaiseSpeed, 2, 0, 0, 0);
+	recoil.moves[kSwordsDance] = mv(Effect::SharplyRaiseAttack, 2, 0, 0, 0);
+	for (const std::uint16_t raise : {kGrowth, kHarden, kAgility}) {
+		s.battlers[1].moves = {raise, 33, 0, 0};
+		PT_CHECK(chooseEnemy(s, recoil).has_value());
+	}
+	s.battlers[1].moves = {kSwordsDance, 33, 0, 0};
 	PT_CHECK(!chooseEnemy(s, recoil).has_value());
 	// Growl under flag 2 at a target that knows a special move (battle.md, The last move's class).
 	constexpr std::uint16_t kGrowl = 45, kEmber = 52;

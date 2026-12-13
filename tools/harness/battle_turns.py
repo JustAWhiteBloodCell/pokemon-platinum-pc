@@ -954,6 +954,25 @@ CASES.update({f"lastclass-{foe}-{name}-{k}": Case(
 	TRAINER, (0xAC000000 + 0x1D2E3F5 * k + drop * 0x10000 + used) & 0xFFFFFFFF, None, 4,
 	{**LONG, **player_move(used), (1, 0x0C): u16(drop) + u16(33), (1, 0x2C): bytes([30, 35])}, flags=0x07)
 	for foe, drop in (("growl", 45), ("tailwhip", 39)) for name, used in LAST_CLASS.items() for k in range(5)})
+# Flag 2's Defence raises, Agility and Reflect (battle-moves.md, Flag 2's raises), beside Tackle under flags 0x07:
+# Harden (106) and Barrier (112) at the trainer's Pokémon's HP 100%, 80%, 50% or 30%, Reflect (115) at 100%, 70%
+# or 40%, the player using Ember, Tackle or Growl; Agility (97) with the trainer's Pokémon slower, faster or as fast.
+GUARD_USED = {"ember": 52, "tackle": 33, "growl": 45}
+def guard_case(move: int, hp: int, used: int, k: int, base: int) -> Case:
+	return Case(TRAINER, (base + 0x1D2E3F5 * k + move * 0x10000 + hp * 0x100 + used) & 0xFFFFFFFF, None, 3,
+	            {**LONG, (1, HP): u16(hp * 2), **player_move(used), (1, 0x0C): u16(move) + u16(33),
+	             (1, 0x2C): bytes([30, 35])}, flags=0x07)
+CASES.update({f"guard-{name}-{hp}-{u}-{k}": guard_case(move, hp, used, k, 0xAD000000)
+              for name, move in (("harden", 106), ("barrier", 112)) for hp in (100, 80, 50, 30)
+              for u, used in GUARD_USED.items() for k in range(2)})
+CASES.update({f"guard-reflect-{hp}-{u}-{k}": guard_case(115, hp, used, k, 0xAE000000)
+              for hp in (100, 70, 40) for u, used in GUARD_USED.items() for k in range(3)})
+AGILITY_ORDER = {"slower": (100, 50), "faster": (50, 100), "tie": (80, 80)}
+CASES.update({f"guard-agility-{order}-{k}": Case(
+	TRAINER, (0xAF000000 + 0x1D2E3F5 * k + i) & 0xFFFFFFFF, None, 3,
+	{**LONG, (0, 0x06): u16(mine), (1, 0x06): u16(theirs), (1, 0x0C): u16(97) + u16(33),
+	 (1, 0x2C): bytes([30, 35])}, flags=0x07)
+	for i, (order, (mine, theirs)) in enumerate(AGILITY_ORDER.items()) for k in range(6)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

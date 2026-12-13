@@ -2553,4 +2553,24 @@ Howl) or its Special Attack one stage (effect 13: Growth); the explainer read th
 `confirmed` by `battle_turns.py`'s raise cases, Meditate (96) and Growth (74) beside Tackle under flags 0x07, at stage 6
 or 9 and HP 100%, 60% or 30%: 43 cases, 129 of 129 turns the same; without the ladder, 0 of 43.
 
-**Not measured:** the other raises under flag 2 (Defence, Speed, two stages and more), which the engine refuses.
+### Defence raises, Agility and Reflect
+
+The explainer's reading (`~/pt-explainer/out/ai-flag2-part4.txt`, D, F and G); "the target's last move" is as in
+battle.md, The last move's class:
+
+- Defence up one or two stages (effects 11 and 51: Harden, Withdraw, Barrier, Acid Armor, Iron Defense): the stage
+  step above, with Defence. Then at its own HP 70% or more, a draw: below 200 nothing more. Then below 40%, -2. Else by
+  the target's last move: none or of power 0, a draw for -2 at 60; special, -2 with no draw; physical, a draw at 60 and,
+  when it passes, another for -2 at 60.
+- Speed up two stages (effect 52: Agility, Rock Polish): with the target the faster, a draw for +3 at 70; else -3. At
+  equal speeds the order test draws once and takes the second branch (Recharge).
+- Reflect (effect 65): below half its own HP, -2 and nothing more; at 90% or more, a draw for +1 at 128; then with the
+  target's last move physical (or none), a draw for +1 at 64.
+
+`confirmed` by `battle_turns.py`'s guard cases beside Tackle under flags 0x07: Harden and Barrier at HP 100%, 80%,
+50% or 30% and Reflect at 100%, 70% or 40%, the player using Ember, Tackle or Growl; Agility with the trainer's
+Pokémon slower, faster and as fast: 84 cases, 252 of 252 turns the same. Each part switched off in turn: 128 of 171,
+203 of 220, 189 of 213; the Defence step's special and physical branches swapped, 232 of 243.
+
+**Not measured:** the other raises under flag 2 (Attack or Special Attack two stages and more, Special Defence,
+accuracy, evasion, and moves that raise more than one stat), which the engine refuses.
