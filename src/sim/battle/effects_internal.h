@@ -181,6 +181,8 @@ Result<void> playLastResort(Context &c);
 Result<void> playRoost(Context &c);
 Result<void> playAcupressure(Context &c);
 Result<void> playRefresh(Context &c);
+Result<void> playHealBell(Context &c);
+Result<void> playEmbargo(Context &c);
 Result<void> playFling(Context &c);
 Result<void> playRecycle(Context &c);
 Result<void> playFailed(Context &c);

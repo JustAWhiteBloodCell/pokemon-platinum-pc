@@ -124,6 +124,8 @@ enum class Effect : std::uint16_t {
 	Protect = 111,    // Protect and Detect: moves that respect it miss the user this turn
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
 	Splash = 85,      // nothing happens
+	Embargo = 232,    // the target's held and bag items do nothing for five turns
+	HealBell = 102,   // Heal Bell and Aromatherapy: the user's side loses its statuses, the bench too
 	Magnitude = 126,  // every other battler, at a power one draw per use picks from 10 to 150
 	Selfdestruct = 7,  // Self-Destruct and Explosion: the user faints, every other battler hit at half defence
 	Encore = 90,      // the target repeats its last move: a count of 3-7, so 4-8 turn ends, the use's included
@@ -472,6 +474,9 @@ inline constexpr std::uint32_t kImprisoning = 0x2000, kImprisonSeen = 0x40000000
 // Magnet Rise's bit in the move-effect word; Ingrain's roots, 0x0400, keep a battler on the ground
 // (battle-moves.md, Magnet Rise; Ingrain).
 inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
+// Embargo's bit in the move-effect word, and its turns in the counter word, bits 19-21 (battle-moves.md,
+// Embargo).
+inline constexpr std::uint32_t kEmbargoed = 0x04000000;
 // The move-effect word's marks between a two-turn move's turns: in the air (Bounce), underground (Dig)
 // (battle-moves.md, Bounce; Dig).
 inline constexpr std::uint32_t kInAir = 0x40, kUnderground = 0x80;
@@ -559,6 +564,8 @@ inline constexpr std::uint32_t kCharged = 0x200;
 inline constexpr std::uint8_t kChargeTurns = 2, kChargeFactor = 2;
 // The counter word, battler +0x8C (battle.md, Battlers): Magnet Rise's turns in bits 13-15, 5 at its use.
 inline constexpr std::uint32_t kRiseTurn = 0x2000, kRiseTurns = 0xE000, kRiseStart = 5 * kRiseTurn;
+inline constexpr std::uint32_t kEmbargoTurn = 0x80000, kEmbargoTurns = 0x380000,
+                               kEmbargoStart = 5 * kEmbargoTurn;
 
 // Stat stages (battle.md, Stages): 0-12, 6 neutral.
 inline constexpr std::uint8_t kMinStage = 0, kNeutralStage = 6, kMaxStage = 12;

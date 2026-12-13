@@ -62,12 +62,19 @@ struct Recorded {
 	};
 	std::vector<After> turns;
 	bool growth = false;  // format 3: the battlers' experience, IVs and move-effect words are recorded
+	bool counted = false;  // format 4: the counter word too
 };
 
-// A battler's words; with `growth` (format 3), the eleven after the condition word too.
-bool readBattler(std::istringstream &in, Battler &b, bool growth) {
-	unsigned v[41];
-	for (std::size_t i = 0; i < (growth ? 41u : 30u); ++i)
+// The words of a battler in each format: 2, 3 and 4.
+constexpr std::size_t kPlainWords = 30, kGrowthWords = 41, kCountedWords = 42;
+
+// A battler's `words`: with kGrowthWords (format 3) the eleven after the condition word too, and with
+// kCountedWords (format 4) the counter word, of which the engine plays only Magnet Rise's, Mimic's and
+// Embargo's bits.
+bool readBattler(std::istringstream &in, Battler &b, std::size_t words) {
+	const bool growth = words >= kGrowthWords;
+	unsigned v[kCountedWords];
+	for (std::size_t i = 0; i < words; ++i)
 		if (!(in >> v[i]))
 			return false;
 	b.species = std::uint16_t(v[0]);
@@ -98,13 +105,18 @@ bool readBattler(std::istringstream &in, Battler &b, bool growth) {
 		b.trainerId = v[39];
 		b.moveEffects = v[40];
 	}
+	if (words == kCountedWords) {
+		b.counters = v[41] & (kRiseTurns | kMimicked | kEmbargoTurns);
+	}
 	return true;
 }
 
 // The record's formats (tools/harness/battle_turns.py, FORMAT), the newest first, and the words of each line
 // that carries battlers: a file of another version, or a line of another length, is refused whole rather than
-// misread. Version 3 adds the personality, IVs, experience, effort values, trainer id and move-effect word.
-constexpr std::string_view kFormat = "format battle_turns 3", kFormatTwo = "format battle_turns 2";
+// misread. Version 3 adds the personality, IVs, experience, effort values, trainer id and move-effect
+// word; version 4 the counter word.
+constexpr std::string_view kFormat = "format battle_turns 4", kFormatThree = "format battle_turns 3",
+                           kFormatTwo = "format battle_turns 2";
 std::map<std::string, std::size_t> lineWords(std::size_t battlerWords) {
 	return {{"battler", 2 + battlerWords}, {"member", 1 + battlerWords}, {"turn", 3 + 2 * battlerWords}, {"items", 6},
 	        {"compared", 3}};
@@ -114,13 +126,14 @@ std::vector<Recorded> readTurns(const char *path) {
 	std::vector<Recorded> out;
 	std::ifstream file(path);
 	std::string line;
-	const int version = pt::test::recordFormatOf(file, {kFormat, kFormatTwo}, path);
+	const int version = pt::test::recordFormatOf(file, {kFormat, kFormatThree, kFormatTwo}, path);
 	if (version < 0) {
 		PT_CHECK(false);
 		return out;
 	}
-	const bool growth = version == 0;
-	const auto kLineWords = lineWords(growth ? 41 : 30);
+	const bool growth = version <= 1, counted = version == 0;
+	const std::size_t battlerWords = counted ? kCountedWords : growth ? kGrowthWords : kPlainWords;
+	const auto kLineWords = lineWords(battlerWords);
 	for (std::size_t number = 2; std::getline(file, line); ++number) {
 		std::istringstream in(line);
 		std::string word;
@@ -148,12 +161,13 @@ std::vector<Recorded> readTurns(const char *path) {
 			r.start.criticals = crits != 0;
 			r.start.rng.state = seed;
 			r.growth = growth;
+			r.counted = counted;
 			if (forced != "-")
 				r.forced = std::uint8_t(std::stoi(forced));
 			out.push_back(r);
 		} else if (word == "member" && !out.empty()) {
 			Battler m;
-			PT_CHECK(readBattler(in, m, growth));
+			PT_CHECK(readBattler(in, m, battlerWords));
 			out.back().member = m;
 		} else if ((word == "reserve" || word == "mine") && !out.empty()) {
 			unsigned species = 0, personality = 0;
@@ -187,11 +201,12 @@ std::vector<Recorded> readTurns(const char *path) {
 		} else if (word == "battler" && !out.empty()) {
 			int i = 0;
 			in >> i;
-			PT_CHECK(readBattler(in, out.back().start.battlers[i & 1], growth));
+			PT_CHECK(readBattler(in, out.back().start.battlers[i & 1], battlerWords));
 		} else if (word == "turn" && !out.empty()) {
 			Recorded::After a{};
 			in >> std::hex >> a.rng >> std::dec >> a.first;
-			PT_CHECK(readBattler(in, a.battlers[0], growth) && readBattler(in, a.battlers[1], growth));
+			PT_CHECK(readBattler(in, a.battlers[0], battlerWords) &&
+			         readBattler(in, a.battlers[1], battlerWords));
 			out.back().turns.push_back(a);
 		}
 	}
@@ -358,6 +373,10 @@ void gamesTurns() {
 			// A format 2 record has no move-effect word (+0x80): Ingrain's roots show in the HP and draws.
 			for (std::size_t b = 0; b < 2 && !r.growth; ++b) {
 				want.battlers[b].moveEffects = s.battlers[b].moveEffects;
+			}
+			// Before format 4 no record has the counter word.
+			for (std::size_t b = 0; b < 2 && !r.counted; ++b) {
+				want.battlers[b].counters = s.battlers[b].counters;
 			}
 			// The game clears a fallen holder's Destiny Bond after the record is taken; the battle is over by then
 			// (battle-moves.md, Destiny Bond).

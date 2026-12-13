@@ -13,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-FORMATS = ("format battle_turns 2", "format battle_turns 3")
+FORMATS = ("format battle_turns 2", "format battle_turns 3", "format battle_turns 4")
 SUMMARY = re.compile(r"(\d+) played, (\d+) the same, (\d+) refused")
 
 

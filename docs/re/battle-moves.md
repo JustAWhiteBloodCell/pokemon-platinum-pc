@@ -1943,6 +1943,41 @@ Without the doubling, 21 of them are the same; with the power at most 40, 39; wi
 **Not measured:** Fury Cutter after another move: the explainer found nothing that clears the count then, and the
 engine keeps it (`likely`); the records fit either way. A switch (`guess`: the count goes).
 
+## Heal Bell
+
+**Effect 102** (Heal Bell 215, Normal, status, accuracy 0, at the user's side; Aromatherapy 312) has no test that it
+fails and makes no draw of its own: the user's status word is cleared (Nightmare's bit with it), then each member of
+its party off the field (`~/pt-explainer/out/moves-149-215-322-373-54.txt`). A Soundproof user, or partner, keeps its
+status with a message. In a single battle it makes two passes, with a status to cure or none, as Refresh when it
+cures. The AI has no flag 0 block for it; flag 2 gives -5 when neither the AI's battler nor its party has a status
+(`likely`, not measured).
+
+`confirmed`: `battle_turns.py`'s healbell cases, the wild Starly with Heal Bell beside Tackle, poisoned, badly
+poisoned, burned, paralysed or well, against the player's Tackle: 14 cases, 56 of 56 turns the same. With one pass,
+11 of 24; with the status kept, 19 of 29.
+
+**Not measured:** the player's Heal Bell (refused: the battle does not hold the player's bench); a trainer's (its AI
+is refused); a double battle; Soundproof; Nightmare (refused); a benched Soundproof member (`guess`: cured).
+
+## Embargo
+
+**Effect 232** (Embargo 373, Dark, status, accuracy 100, PP 15) makes the accuracy draw, then fails at a target
+already under it (its count not 0), with Multitype, or behind a substitute; else sets the move-effect word's bit
+0x04000000 and a count of 5 in the counter word's bits 19-21 (battler +0x8C), with no draw of its own. Each turn's
+end takes 1 off the count; at 0 the bit goes, so it lasts the turn it is used and four more. While it lasts the
+target's held items and the bag's items used on it do nothing (`~/pt-explainer/out/moves-149-215-322-373-54.txt`).
+The engine refuses an item used on a battler under it, by the player or the trainer.
+
+Flag 0: -10 at a target already under it (a known held item in a facility's battle gives -10 too; the engine refuses
+held items). Flag 2: a draw for +1 at 128.
+
+`confirmed`: `battle_turns.py`'s embargo cases in format 4, a trainer's Pokémon with Embargo and Tackle under flags
+0x01 and 0x07, and the player's Embargo at a trainer's Tackle, eight turns so the count runs out and it is used again:
+12 cases, 96 of 96 turns the same. Without flag 0's -10, 52 of 60; without flag 2's draw, 0 of 4.
+
+**Not measured:** a substitute (refused); Multitype; Fling and held berries under it (refused as held items); the
+bag's items on a battler under it (refused); a switch (`guess`: the count goes, as Magnet Rise's).
+
 ## Refresh
 
 **Effect 193** (Refresh 287, status, at the user) fails unless the user is poisoned, badly poisoned, burned or

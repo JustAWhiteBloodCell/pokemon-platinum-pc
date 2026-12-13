@@ -339,6 +339,13 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			x.moveEffects &= ~kMagnetRisen;
 		}
 	}
+	// Embargo's turns (battle-moves.md, Embargo): at 0 its bit goes.
+	for (std::size_t b = 0; b < std::min<std::size_t>(state.count, std::size(state.battlers)); ++b) {
+		Battler &x = state.battlers[b];
+		if ((x.counters & kEmbargoTurns) != 0 && ((x.counters -= kEmbargoTurn) & kEmbargoTurns) == 0) {
+			x.moveEffects &= ~kEmbargoed;
+		}
+	}
 	return {};
 }
 

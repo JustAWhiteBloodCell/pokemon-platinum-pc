@@ -5,8 +5,8 @@
 Counted 2026-12-13 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists each refused move by the trainers it
 holds up: 764 of the 926 trainers use only played moves, and 733 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
-against a plain target, story-order.md), 685 of the 926 have nothing refused up front; of the 497 the story meets,
-369. Of the story's 124 places, 77 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+against a plain target, story-order.md), 687 of the 926 have nothing refused up front; of the 497 the story meets,
+371. Of the story's 124 places, 78 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -1377,7 +1377,9 @@ experience as a foe faints (Experience): in full when a trainer's next comes in,
 values at the battle's last faint, as the record's line is taken before the battler's level rises there. With format 2
 it takes the move-effect word from the engine and gives no experience. A case that edits the player's moves or PP
 writes them to its party entry too, since a level-up rebuilds the battler from the entry. `confirmed` in format 3: the
-confko, pick-level, trainer-next and ingrain cases, 283 of 283 turns the same.
+confko, pick-level, trainer-next and ingrain cases, 283 of 283 turns the same. Format 4 adds the counter word, battler
++0x8C, of which the test compares Magnet Rise's, Mimic's and Embargo's bits; with format 3 and 2 it takes the word from
+the engine. `confirmed` in format 4 by the embargo cases (battle-moves.md, Embargo).
 
 `src/sim/battle/` ([battle-engine.md](../design/battle-engine.md)) plays a single battle a turn at a time from the rules on this page: the enemy's choice (wild, and
 the trainer flags of the table above for moves of effect 0, 18 and 19), `force_enemy` as an input that replaces the

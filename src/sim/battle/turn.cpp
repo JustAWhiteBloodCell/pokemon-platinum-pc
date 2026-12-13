@@ -103,10 +103,10 @@ Result<void> playable(const Battler &b, const Data &data, bool doubles) {
 	}
 	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kWaterSport | kAquaRing |
 	                       kRooted | kMinimized | kCharged | kSeeded | kSeeder | kInAir | kUnderground |
-	                       kDrowsy)) != 0) {
+	                       kDrowsy | kEmbargoed)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
 	}
-	if ((b.counters & ~(kRiseTurns | kMimicked)) != 0) {
+	if ((b.counters & ~(kRiseTurns | kMimicked | kEmbargoTurns)) != 0) {
 		return fail(std::format("battle: counters {:#x} of species {} are not played", b.counters, b.species));
 	}
 	return {};

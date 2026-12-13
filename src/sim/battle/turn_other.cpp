@@ -108,6 +108,9 @@ Result<Turn> thrown(BattleState &state, std::uint16_t ball, std::uint32_t value,
 // An item on the fighter (battle.md, Healing items): healed as it is chosen, then the turn's opening draws and the
 // enemy's move alone.
 Result<Turn> healed(BattleState &state, std::uint16_t hp, std::uint8_t enemySlot, const Data &data, Turn turn) {
+	if ((state.battlers[0].moveEffects & kEmbargoed) != 0) {
+		return fail("battle: a bag item on a battler under Embargo is not measured");
+	}
 	BattleState next = state;
 	Battler &self = next.battlers[0];
 	const std::uint16_t given = std::min<std::uint16_t>(hp, static_cast<std::uint16_t>(self.maxHp - self.hp));
@@ -121,6 +124,9 @@ Result<Turn> healed(BattleState &state, std::uint16_t hp, std::uint8_t enemySlot
 // alone.
 Result<Turn> trainerUsed(BattleState &state, std::uint16_t item, std::uint8_t playerSlot, const Data &data,
                          Turn turn) {
+	if ((state.battlers[1].moveEffects & kEmbargoed) != 0) {
+		return fail("battle: a trainer's item on a battler under Embargo is not measured");
+	}
 	BattleState next = state;
 	if (auto r = useItem(next.battlers[1], item, data); !r) {
 		return std::unexpected(r.error());

@@ -454,6 +454,10 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	if (auto r = scoreExpertTurns(c, s, m); !r) {
 		return r;
 	}
+	// Embargo (battle-moves.md, Embargo): a draw for +1.
+	if (m.effect == Effect::Embargo) {
+		c.chance(s, kHalfOdds, 1);
+	}
 	// Refresh (battle-moves.md, Refresh): -1 at a target below half its HP. No draw.
 	if (m.effect == Effect::Refresh && theirs < kRefreshTargetHp) {
 		c.score[s] += kRefreshChange;

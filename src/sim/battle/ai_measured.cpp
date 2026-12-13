@@ -70,7 +70,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 63> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 64> kMeasuredFlags{{
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -80,6 +80,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 63> kMeasuredFlags{{
 	{Effect::Reflect, kMagnitudeFlags},  // battle-moves.md, Flag 2's raises
 	{Effect::LightScreen, kMagnitudeFlags},
 	{Effect::Taunt, kMagnitudeFlags},
+	{Effect::Embargo, kMagnitudeFlags},  // battle-moves.md, Embargo
 	{Effect::Tickle, kMagnitudeFlags},  // battle-moves.md, Tickle: flag 2 as for a Defense drop
 	{Effect::Uproar, kMagnitudeFlags},  // battle-moves.md, Uproar: no flag 2 block  // battle-moves.md, Taunt: no flag 2 block
 	{Effect::Protect, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Protect and Detect
@@ -147,7 +148,8 @@ constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effe
 // The status moves the AI is measured with (battle.md, The enemy's choice).
 constexpr std::array kStatusMeasured{Effect::Attract, Effect::DestinyBond, Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
                                      Effect::Bide, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
-                                     Effect::Foresight, Effect::MeanLook, Effect::Haze, Effect::Imprison,
+                                     Effect::Embargo, Effect::Foresight, Effect::MeanLook, Effect::Haze,
+                                     Effect::Imprison,
                                      Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
                                      Effect::MudSport, Effect::WaterSport, Effect::AquaRing, Effect::FollowMe,
                                      Effect::Ingrain, Effect::Yawn, Effect::PsychUp, Effect::Fling,

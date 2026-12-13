@@ -27,7 +27,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_force import BATTLE_RNG, BATTLERS, BATTLER_SIZE, ENEMY, STATES, force_enemy  # noqa: E402
 from nds import ROOT, Nds, lcg_draws, jobs  # noqa: E402
-from battle_doubles import IVS, MOVE_EFFECTS, MOVES, PERSONALITY, PP, growth, party_match  # noqa: E402
+from battle_doubles import COUNTERS, IVS, MOVE_EFFECTS, MOVES, PERSONALITY, PP, growth, party_match  # noqa: E402
 
 WORK = ROOT / ".harness" / "work"
 HERE = Path(__file__).resolve().parent
@@ -1075,6 +1075,22 @@ CASES.update({f"tickle2-{own}-{stage}-{theirs}-{k}": Case(
 CASES.update({f"uproar2-{k}": Case(TRAINER, (0xC4000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, 0x0C): u16(253) + u16(33), (1, 0x2C): bytes([10, 35]), **player_move(33)}, flags=0x07)
 	for k in range(6)})
+# Heal Bell (215, effect 102): the wild Starly's beside Tackle, poisoned, badly poisoned, burned, paralysed or well,
+# against the player's Tackle (battle-moves.md, Heal Bell).
+CASES.update({f"healbell-{name}-{k}": Case(WILD, (0xC5000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(215) + u16(33), (1, 0x2C): bytes([5, 35]), (1, 0x6C): struct.pack("<I", status),
+	 **player_move(33)})
+	for i, (name, status) in enumerate((("poisoned", 0x08), ("toxic", 0x80), ("burned", BURNED), ("paralysed", 0x40),
+	                                    ("well", 0))) for k in range(3)})
+# Embargo (373, effect 232; battle-moves.md, Embargo): the trainer's beside Tackle under flags 0x01 and 0x07, and
+# the player's at a trainer's Tackle, eight turns, so its five run out and it is used again.
+CASES.update({f"embargo-{name}-{k}": Case(TRAINER, (0xC6000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 8,
+	{**LONG, **extra}, flags=flags)
+	for i, (name, flags, extra) in enumerate((
+		("ai1", 0x01, {(1, 0x0C): u16(373) + u16(33), (1, 0x2C): bytes([15, 35]), **player_move(33)}),
+		("ai2", 0x07, {(1, 0x0C): u16(373) + u16(33), (1, 0x2C): bytes([15, 35]), **player_move(33)}),
+		("player", 0x01, {**player_move(373, 15)})))
+	for k in range(4)})
 # Flag 5 with Mud Sport (300), Feint (364), Protect (182), Sandstorm (201) and Magnitude (222) beside Tackle under
 # flags 0x21 (battle.md, Flag 5): Feint at a player using Tackle or Protect.
 CASES.update({f"chant5-{name}-{k}": Case(
@@ -2115,17 +2131,17 @@ CASES.update({
 
 def fighter(n: Nds, i: int) -> str:
 	"""battler_line, the status and condition words, the personality and IVs, the party entry's experience,
-	effort values and original trainer's id (zeros for the foe; battle_doubles.growth), and the move-effect
-	word, as the records carry them."""
+	effort values and original trainer's id (zeros for the foe; battle_doubles.growth), the move-effect
+	word and the counter word, as the records carry them."""
 	at = BATTLERS + BATTLER_SIZE * i
 	extra = (n.u32(at + STATUS), n.u32(at + CONDITION), n.u32(at + PERSONALITY), n.u32(at + IVS),
-	         *growth(n, i), n.u32(at + MOVE_EFFECTS))
+	         *growth(n, i), n.u32(at + MOVE_EFFECTS), n.u32(at + COUNTERS))
 	return f"{battler_line(n, i)} " + " ".join(str(v) for v in extra)
 
 
 # The record's first line; battle_turn_test refuses a file without it. Raise the number whenever a line gains or
-# loses a field: version 3 has 41 fields for each battler (2 had 30: none after the condition word).
-FORMAT = "format battle_turns 3"
+# loses a field: version 4 has 42 fields for each battler (3 had 41, without the counter word; 2 had 30).
+FORMAT = "format battle_turns 4"
 
 
 # Flag 2's Baton Pass (battle-moves.md, Baton Pass): the trainer's lead with Baton Pass and Tackle under flags 0x07,

@@ -26,7 +26,7 @@ constexpr std::uint8_t kSimpleLimit = kNeutralStage + 3;
 // The stages flag 0's Psych Up test reads, and those flag 2's reads (battle-moves.md, Psych Up).
 constexpr std::array kPsychStages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion};
 
-const std::array<Useless, 69> kUselessWhen{{
+const std::array<Useless, 70> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -141,6 +141,10 @@ const std::array<Useless, 69> kUselessWhen{{
 		 return (c.self.status & (kPoisoned | kBadlyPoisoned | kBurned | kParalysed)) == 0;
 	 }},
 	{Effect::Gravity, [](const Scoring &c, const Move &) { return c.gravity; }},
+	// Embargo at a target already under it (battle-moves.md, Embargo). The game's other -10, a known held
+	// item in a facility's battle, needs a held item, which the engine refuses.
+	{Effect::Embargo,
+	 [](const Scoring &c, const Move &) { return (c.target.moveEffects & kEmbargoed) != 0; }},
 	{Effect::Poison,
 	 [](const Scoring &c, const Move &) {
 		 return c.target.status != 0 || std::ranges::any_of(c.target.types, [](std::uint8_t t) {
