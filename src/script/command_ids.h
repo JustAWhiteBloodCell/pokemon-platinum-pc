@@ -232,6 +232,7 @@ enum class Command : std::uint16_t {
 	CaughtCount = 289,
 	DexRating = 291,
 	RivalBattle = 293,
+	CatchingDemo = 294,
 	SaveStatus = 300,
 	WriteSave = 301,
 	RecordUsed = 302,

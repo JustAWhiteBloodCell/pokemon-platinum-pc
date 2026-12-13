@@ -217,6 +217,10 @@ Result<ScriptState::Sighting *> sighting(Machine &m, std::uint16_t slot, Command
 	return &*m.state().sightings[slot];
 }
 
+// 294 (script-commands/200-299.md, Command 294): no operands; the game plays the catching demonstration, a battle that
+// changes nothing the script or the save keeps. It is not played: the script goes on at once (O207).
+Result<Flow> onCatchingDemo(Machine &) { return Flow::Continue; }
+
 // 182 (script-commands/100-199.md, Commands 182-185): a slot (a value). The field walks that trainer to the player.
 Result<Flow> onStartApproach(Machine &m) {
 	auto slot = values<1>(m);
@@ -343,6 +347,7 @@ Result<Flow> onRematchTrainer(Machine &m) {
 void addBattleCommands(Commands &c) {
 	c.set(Command::RematchTrainer, onRematchTrainer);
 	c.set(Command::StartApproach, onStartApproach);
+	c.set(Command::CatchingDemo, onCatchingDemo);
 	c.set(Command::ApproachDone, onApproachDone);
 	c.set(Command::SightKindOf, onSightKindOf);
 	c.set(Command::SightTrainer, onSightTrainer);
