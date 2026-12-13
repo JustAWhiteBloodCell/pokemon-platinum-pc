@@ -1152,6 +1152,16 @@ CASES.update({f"cosmic-ai-{d}-{sd}-{k}": Case(
 	{**LONG, (1, 0x0C): u16(322) + u16(33), (1, 0x2C): bytes([20, 35]), (1, 0x18 + 2): bytes([d]),
 	 (1, 0x18 + 5): bytes([sd])}, flags=0x01)
 	for d, sd in ((6, 6), (9, 6), (6, 9), (12, 6), (6, 12), (12, 12)) for k in range(3)})
+# Tangled Feet (77; battle.md, Abilities): the wild Starly with it, confused or not, Tackled by the player, the
+# player with Mold Breaker (104) too; and the player with it, confused, at the Starly's Tackle.
+TANGLED = {
+	"confused": {(1, ABILITY): bytes([77]), (1, 0x70): bytes([4])},
+	"plain": {(1, ABILITY): bytes([77])},
+	"breaker": {(1, ABILITY): bytes([77]), (1, 0x70): bytes([4]), (0, ABILITY): bytes([104])},
+	"player": {(0, ABILITY): bytes([77]), (0, 0x70): bytes([4])},
+}
+CASES.update({f"tangled-{name}-{k}": Case(WILD, (0xBB000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, **extra}) for i, (name, extra) in enumerate(TANGLED.items()) for k in range(8)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

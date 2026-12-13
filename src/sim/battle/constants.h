@@ -657,6 +657,7 @@ inline constexpr std::uint64_t kHalvedPowerShare = 2;  // Thick Fat, Heatproof
 // Hustle and Pure Power (battle.md, Abilities): Hustle's Attack and its physical accuracy, in hundredths;
 // Pure Power's Attack factor.
 inline constexpr std::uint32_t kHustleAttackPercent = 150, kHustleAccuracyPercent = 80, kPurePowerFactor = 2;
+inline constexpr std::uint32_t kTangledFeetPercent = 50;  // battle.md, Abilities: Tangled Feet
 // Technician (battle.md, Abilities): the highest power it raises, and the power's hundredths then.
 inline constexpr std::uint32_t kTechnicianTop = 60, kTechnicianPercent = 150;
 // Water Absorb and Volt Absorb heal a quarter of the holder's HP, at least 1 (battle.md).

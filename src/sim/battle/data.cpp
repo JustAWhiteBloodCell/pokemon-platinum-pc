@@ -89,7 +89,7 @@ constexpr std::array kUnplayedAbilities{
 	Ability::ColorChange, Ability::RoughSkin, Ability::WonderGuard,
 	Ability::HugePower,
 	Ability::Forecast, Ability::MarvelScale,
-	Ability::TangledFeet, Ability::AngerPoint,
+	Ability::AngerPoint,
 	Ability::DrySkin, Ability::Download, Ability::IronFist, Ability::PoisonHeal, Ability::Adaptability,
 	Ability::Stall, Ability::Forewarn,
 	Ability::TintedLens, Ability::Filter, Ability::SlowStart, Ability::Scrappy,

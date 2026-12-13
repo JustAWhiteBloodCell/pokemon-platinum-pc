@@ -116,6 +116,15 @@ Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &
 		}
 		chance = chance * kHustleAccuracyPercent / kPercent;
 	}
+	// Tangled Feet halves the accuracy against its confused holder, after Hustle; Mold Breaker ignores it (battle.md,
+	// Abilities).
+	if (defender.ability == Ability::TangledFeet && (defender.condition & kConfusionTurns) != 0 &&
+	    attacker.ability != Ability::MoldBreaker) {
+		if (gravity) {
+			return fail("battle: Tangled Feet under Gravity is not measured");
+		}
+		chance = chance * kTangledFeetPercent / kPercent;
+	}
 	return draw % kPercent < std::min<std::uint32_t>(chance, kPercent);
 }
 
