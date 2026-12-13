@@ -259,6 +259,22 @@ Commands::Meaning bufferStarter(std::size_t ahead, Text kind) {
 	};
 }
 
+// 219 (script-commands/200-299.md, Command 219): a buffer (a byte), which gets the name of the species in the starter
+// variable, as it stands.
+Result<Flow> onBufferPlayerStarter(Machine &m) {
+	auto n = m.u8();
+	auto picked = n.and_then([&](std::uint8_t) { return variable(m.state(), kStarterVariable); });
+	if (!picked) {
+		return std::unexpected(picked.error());
+	}
+	if (*n >= bufferCount) {
+		return std::unexpected(Error{std::format("message buffer {} is past the {} kept", *n, bufferCount)});
+	}
+	m.state().buffers[*n] = Text::SpeciesName;
+	m.state().bufferValues[*n] = *picked;
+	return Flow::Continue;
+}
+
 Result<Flow> onCloseMessage(Machine &m) {
 	m.state().message.reset();
 	m.state().windowOpen = false;
@@ -412,6 +428,7 @@ void addTextCommands(Commands &c) {
 	c.set(Command::WaitKeyOrWay, onWaitKeyOrWay);
 	c.set(Command::BufferOtherName, onBufferOtherName);
 	c.set(Command::BufferRivalStarter, bufferStarter(1, Text::SpeciesName));
+	c.set(Command::BufferPlayerStarter, onBufferPlayerStarter);
 	c.set(Command::BufferThirdStarter, bufferStarter(2, Text::ColouredSpeciesName));
 	c.set(Command::BufferPaddedNumber, onBufferPaddedNumber);
 	c.set(Command::CloseMessage, onCloseMessage);

@@ -174,15 +174,17 @@ void bag6() {
 		PT_CHECK(script::variable(t, 0x8005) == 0 && script::variable(t, 0x8006) == 0);
 	}
 	// 497 sums the fossils' counts, 501 finds the n-th fossil by the running sum, 629 compares 0x4040 with 10, 765 fills
-	// a buffer from bank 624 (tools/harness/script_small_a04.py).
+	// a buffer from bank 624 (tools/harness/script_small_a04.py); 534 reads 0x403A and 766 an item's count
+	// (script_small_a05.py).
 	{
 		Builder f(1);
 		f.entry(0);
 		f.op(fossilCount).u16(0x8004).op(nthFossil).u16(0x8005).u16(0x8006).u16(4).op(nthFossil).u16(0x8007).u16(0x8008).u16(6);
-		f.op(variable4040AtTen).u16(0x8009).op(bufferBank624).u8(1).u16(17).op(cmd::end);
+		f.op(variable4040AtTen).u16(0x8009).op(bufferBank624).u8(1).u16(17).op(readVariable403A).u16(0x800A);
+		f.op(itemCount).u16(103).u16(0x800B).op(itemCount).u16(99).u16(0x800C).op(cmd::end);
 		const Blob file = f.done();
 		script::ScriptState s;
-		PT_CHECK(script::setVariable(s, 0x4040, 10).has_value());
+		PT_CHECK(script::setVariable(s, 0x4040, 10) && script::setVariable(s, 0x403A, 7));
 		script::Input in;
 		in.itemCount = [](std::uint16_t item, std::span<const script::ItemChange>) -> rom::Result<std::optional<std::uint16_t>> {
 			return item == 103 ? std::optional<std::uint16_t>(3) : item == 105 ? std::optional<std::uint16_t>(2) : std::nullopt;
@@ -190,6 +192,7 @@ void bag6() {
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
 		PT_CHECK(script::variable(s, 0x8004) == 5 && script::variable(s, 0x8005) == 105 && script::variable(s, 0x8006) == 6);
 		PT_CHECK(script::variable(s, 0x8007) == 0 && script::variable(s, 0x8008) == 0 && script::variable(s, 0x8009) == 1);
+		PT_CHECK(script::variable(s, 0x800A) == 7 && script::variable(s, 0x800B) == 3 && script::variable(s, 0x800C) == 0);
 		PT_CHECK(s.buffers[1] == script::Text::Bank624Entry && s.bufferValues[1] == 17 && script::textBank(script::Text::Bank624Entry) == 624);
 		Builder b(1);
 		b.entry(0);
@@ -197,5 +200,24 @@ void bag6() {
 		const Blob badFile = b.done();
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(badFile), {0, 0, 0}) && !script::step(t, commands, one(badFile), in));
+	}
+	// 623 clears 0x403E; 219 names the species in 0x4030 as it stands; 755 names a trainer from bank 618
+	// (tools/harness/script_small_a06.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(clearVariable403E).op(bufferPlayerStarter).u8(1).op(bufferTrainerName).u8(2).u16(927).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x403E, 5) && script::setVariable(s, 0x4030, 0x130));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		PT_CHECK(script::variable(s, 0x403E) == 0 && s.buffers[1] == script::Text::SpeciesName && s.bufferValues[1] == 0x130);
+		PT_CHECK(s.buffers[2] == script::Text::TrainerName && s.bufferValues[2] == 927 && script::textBank(script::Text::TrainerName) == 618);
+		Builder b(1);
+		b.entry(0);
+		b.op(bufferTrainerName).u8(1).u16(928).op(cmd::end);
+		const Blob badFile = b.done();
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(badFile), {0, 0, 0}) && !script::step(t, commands, one(badFile)));
 	}
 }

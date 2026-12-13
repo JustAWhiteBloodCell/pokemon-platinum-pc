@@ -291,6 +291,25 @@ Result<Flow> onNthFossil(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 766 (script-commands/700-799.md, Command 766): an item (a value) and a variable, which gets the item's count in the
+// bag.
+Result<Flow> onItemCount(Machine &m) {
+	auto item = values<1>(m);
+	auto out = item.and_then([&](std::array<std::uint16_t, 1>) { return m.u16(); });
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.input().itemCount) {
+		return fail("766 asks for the bag, and no bag is given here");
+	}
+	auto held = m.input().itemCount((*item)[0], m.state().items);
+	if (!held) {
+		return fail(std::format("766: {}", held.error().message));
+	}
+	auto set = setVariable(m.state(), *out, held->value_or(0));
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 Result<std::uint16_t> bagRoomAnswer(Machine &m) {
 	auto asked = itemAndCount(m);
 	if (!asked) {
@@ -657,6 +676,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::GiratinaForms, onGiratinaForms);
 	c.set(Command::FossilCount, onFossilCount);
 	c.set(Command::NthFossil, onNthFossil);
+	c.set(Command::ItemCount, onItemCount);
 	c.set(Command::OrbsBack, onOrbsBack);
 	c.set(Command::HasSpecies, onHasSpecies);
 	c.set(Command::HasBadEgg, given(Command::HasBadEgg, hasBadEggAnswer));

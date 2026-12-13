@@ -198,6 +198,21 @@ Result<Flow> onBufferBank624(Machine &m) {
 	return Flow::Continue;
 }
 
+// 755 (script-commands/700-799.md, Command 755): a buffer (a byte) and a trainer (a value), whose name the buffer gets.
+Result<Flow> onBufferTrainerName(Machine &m) {
+	auto n = m.u8();
+	auto trainer = n.and_then([&](std::uint8_t) { return values<1>(m); });
+	if (!trainer) {
+		return std::unexpected(trainer.error());
+	}
+	if (*n >= bufferCount || (*trainer)[0] >= kTrainerNames) {
+		return fail(std::format("755: trainer {} into buffer {}", (*trainer)[0], *n));
+	}
+	m.state().buffers[*n] = Text::TrainerName;
+	m.state().bufferValues[*n] = (*trainer)[0];
+	return Flow::Continue;
+}
+
 // 581 (script-commands/500-599.md, Command 581): a buffer and a phrase word (values, the buffer too).
 Result<Flow> onBufferPhraseWord(Machine &m) {
 	auto asked = values<2>(m);
@@ -361,6 +376,7 @@ void addBufferCommands(Commands &c) {
 	c.set(Command::BufferRibbonName, bankBuffer(Command::BufferRibbonName, Text::RibbonName));
 	c.set(Command::BufferPhraseWord, onBufferPhraseWord);
 	c.set(Command::BufferBank624, onBufferBank624);
+	c.set(Command::BufferTrainerName, onBufferTrainerName);
 	c.set(Command::BufferBank12, bankBufferBelow(Command::BufferBank12, Text::Bank12Entry));
 	c.set(Command::BufferBank13, bankBufferBelow(Command::BufferBank13, Text::Bank13Entry));
 	c.set(Command::BufferTreasureName, bankBuffer(Command::BufferTreasureName, Text::TreasureName));
