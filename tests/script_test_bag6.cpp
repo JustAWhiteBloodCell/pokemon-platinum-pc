@@ -578,4 +578,63 @@ void bag6() {
 		script::ScriptState none;
 		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file), {}));
 	}
+	// 775 gives the Poffin case's free slots, those 649 made counted (tools/harness/script_poffin_count.py); no case
+	// given fails.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(poffinRoom).u16(0x8000).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.poffinsHeld = 40;
+		script::ScriptState s;
+		s.poffinsMade.resize(2);
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 58);
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file), {}));
+	}
+	// 636 marks section 27's Amity Square record filled with mode 0, the byte 568 gives for kind 13; modes 1 and 2
+	// leave the mark; mode 3 fails (tools/harness/script_amity_record.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(strollRecord).u16(2).u16(7).op(strollRecord).u16(0).u16(0).op(strollRecord).u16(1).u16(0x1A2).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		PT_CHECK((s.kindBytes == std::array<std::uint8_t, 6>{0, 0, 0, 1, 0, 0}));
+		Builder b(1);
+		b.entry(0);
+		b.op(strollRecord).u16(3).u16(0).op(cmd::end);
+		const Blob bad = b.done();
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(bad), {0, 0, 0}) && !script::step(t, commands, one(bad), {}));
+	}
+	// 618 shows the person, then hides and shows it every 2 (t + 1) frames, n times, and the script goes on
+	// (n + 1) 2 (t + 1) - 1 frames after (tools/harness/script_person_blink.py: n 3, t 4 gave 39).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(blinkPerson).u16(5).u16(3).u16(4).op(setNumber).u16(0x8000).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		std::vector<script::PersonShown> asked = s.peopleShown;
+		s.peopleShown.clear();
+		int frames = 0;
+		while (script::variable(s, 0x8000) != 1 && frames < 100) {
+			PT_CHECK(script::step(s, commands, one(file), {}));
+			++frames;
+			if (frames == 20) {
+				auto back = script::load(script::save(s));
+				PT_CHECK(back && back->blink == s.blink && s.blink && s.blink->phasesLeft == 1);
+			}
+			asked.insert(asked.end(), s.peopleShown.begin(), s.peopleShown.end());
+			s.peopleShown.clear();
+		}
+		PT_CHECK(frames == 39 && !s.blink);
+		const std::vector<script::PersonShown> want{{5, true}, {5, false}, {5, true}, {5, false}};
+		PT_CHECK(asked == want);
+	}
 }

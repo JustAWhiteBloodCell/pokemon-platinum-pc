@@ -49,6 +49,30 @@ Commands::Meaning showPerson(Command command, bool shown) {
 	};
 }
 
+// 618 (script-commands/600-699.md, Command 618): a person's id, n and t, values. The person is shown, then hidden and
+// shown in turn every 2 (t + 1) frames, n times, and stays as the last left it; the script goes on (n + 1) 2 (t + 1)
+// - 1 frames after this one (tools/harness/script_person_blink.py).
+Result<Flow> onBlinkPerson(Machine &m) {
+	constexpr std::uint16_t kFramesPerStep = 2, kLongestStep = 0x7FFE;
+	auto v = values<3>(m);
+	if (!v) {
+		return std::unexpected(v.error());
+	}
+	if ((*v)[2] > kLongestStep) {
+		return fail(std::format("618: phases of {} frames", (*v)[2]));
+	}
+	auto &asked = m.state().peopleShown;
+	if (asked.size() >= kPeopleShown) {
+		return fail(std::format("618: at most {} people are shown or hidden at once", kPeopleShown));
+	}
+	const auto phase = static_cast<std::uint16_t>(kFramesPerStep * ((*v)[2] + 1));
+	asked.push_back(PersonShown{(*v)[0], true});
+	m.state().blink = Blink{(*v)[0], phase, (*v)[1], false};
+	m.context().until = Until::Blink;
+	m.context().wait = static_cast<std::uint16_t>(phase - kFramesPerStep);
+	return Flow::Yield;
+}
+
 // 283 (script-commands/200-299.md, Command 283): a zone, a warp, an x and a z tile and a facing, values; asks whoever
 // keeps the save to write them as its return point, and goes on at once.
 Result<Flow> onSetReturnPoint(Machine &m) {
@@ -461,6 +485,7 @@ void addPeopleCommands(Commands &c) {
 	c.set(Command::SetPersonBit, showPerson(Command::SetPersonBit, false));
 	c.set(Command::SetEscapePoint, onSetEscapePoint);
 	c.set(Command::SetReturnPoint, onSetReturnPoint);
+	c.set(Command::BlinkPerson, onBlinkPerson);
 	c.set(Command::PlayerPlace, onPlayerPlace);
 	c.set(Command::ShowPeople, groundShow(Command::ShowPeople, GroundShow::ShowAll));
 	c.set(Command::UnshowPeople, groundShow(Command::UnshowPeople, GroundShow::HideAll));

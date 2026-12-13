@@ -226,6 +226,26 @@ Result<Next> afterTimer(ScriptState &, Context &c, const Input &) {
 	return Next::Hold;
 }
 
+// 618's phases: at each one's end the person is hidden or shown in turn, until none is left.
+Result<Next> afterBlink(ScriptState &state, Context &c, const Input &) {
+	if (!state.blink) {
+		return fail("618 waits with no person blinking");
+	}
+	Blink &b = *state.blink;
+	if (b.phasesLeft == 0) {
+		state.blink.reset();
+		return Next::Go;
+	}
+	if (state.peopleShown.size() >= kPeopleShown) {
+		return fail(std::format("618: at most {} people are shown or hidden at once", kPeopleShown));
+	}
+	--b.phasesLeft;
+	b.hidden = !b.hidden;
+	state.peopleShown.push_back(PersonShown{b.person, !b.hidden});
+	c.wait = static_cast<std::uint16_t>(b.phaseFrames - 1);
+	return Next::Hold;
+}
+
 Result<Next> afterDoor(ScriptState &state, Context &c, const Input &) {
 	const auto door = std::ranges::find(state.doors, c.answer, &Door::tag);
 	if (door == state.doors.end()) {
@@ -389,6 +409,7 @@ constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = []
 	at(Until::TowerRecord, afterTowerRecord);
 	at(Until::Screen, afterScreen);
 	at(Until::Door, afterDoor);
+	at(Until::Blink, afterBlink);
 	at(Until::Starter, afterStarter);
 	at(Until::Gift, afterGift);
 	at(Until::Mount, afterMount);

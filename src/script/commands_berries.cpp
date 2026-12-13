@@ -147,6 +147,20 @@ Result<Flow> onPoffinHouseCheck(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 775 (script-commands/700-799.md, Command 775): a variable, which gets the Poffin case's free slots.
+Result<Flow> onPoffinRoom(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.input().poffinsHeld) {
+		return fail("775 asks for the Poffin case, and it is not given here");
+	}
+	const std::size_t held = *m.input().poffinsHeld + m.state().poffinsMade.size();
+	const auto room = static_cast<std::uint16_t>(held >= kPoffinSlots ? 0 : kPoffinSlots - held);
+	return setVariable(m.state(), *out, room).transform([] { return Flow::Continue; });
+}
+
 // A Poffin's kind from its flavours (tools/harness/script_poffin_fill.py): any flavour of kStrongFlavour or more makes
 // kind 28; else none 27, one flavour i 6 i, two 5 times the stronger's index plus the other's (the lower index on a
 // tie), three 25, and four or five 26.
@@ -285,6 +299,7 @@ void addBerryCommands(Commands &c) {
 	c.set(Command::PickBerries, onPickBerries);
 	c.set(Command::PoffinHouseCheck, onPoffinHouseCheck);
 	c.set(Command::PoffinFill, onPoffinFill);
+	c.set(Command::PoffinRoom, onPoffinRoom);
 }
 
 }  // namespace pt::script

@@ -46,6 +46,8 @@ struct ScriptState {
 	std::vector<ListedPerson> listedPeople;
 	// Asked by 433 and 434, in order; the field shows or hides each person in drawing and clears this.
 	std::vector<PersonShown> peopleShown;
+	// The person 618 makes blink, while its script waits: each phase's end asks `peopleShown` for the next.
+	std::optional<Blink> blink;
 	// Asked by 693; the field keeps it as its escape point and clears this.
 	std::optional<EscapePoint> escapePoint;
 	// Asked by 540, in order: the roaming Pokémon (0 to kRoamers - 1) to start, for whoever keeps the save to make
@@ -289,7 +291,7 @@ struct ScriptState {
 	// Save section 27's group 1, which 568 reads, and group 2, which 566 writes.
 	std::array<Record, kGroupEntries> group1{}, group2{};
 	// Section 27's bytes that 568 gives for kinds 2, 7, 11, 13, 14 and 19, in that order (`kGroup1Kinds`); what
-	// writes them is not known (O60).
+	// writes them is not known but for kind 13's, which 636 sets (O60).
 	std::array<std::uint8_t, 6> kindBytes{};
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.

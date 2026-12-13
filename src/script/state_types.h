@@ -75,8 +75,9 @@ enum class Until : std::uint8_t {
 	FrontierRecord = 38,  // the Battle Frontier record screen 712 opened to close
 	TowerRecord = 39,  // the Battle Tower record screen 473 opened to close
 	Screen = 40,  // the screen 169, 170, 800 or 738 opened to close
+	Blink = 41,  // the end of each of `ScriptState::blink`'s phases, the last ending the wait (command 618)
 };
-inline constexpr Until kLastUntil = Until::Screen;
+inline constexpr Until kLastUntil = Until::Blink;
 // A screen a command opens and waits on (script-commands/100-199.md, Commands 169, 170, 800 and 738).
 // The screens the screen commands open (game-scripts.md, Screens).
 enum class Screen : std::uint8_t {
@@ -342,6 +343,13 @@ struct PersonShown {
 	bool operator==(const PersonShown &) const = default;
 };
 inline constexpr std::size_t kPeopleShown = 32;
+// A person 618 makes blink (script-commands/600-699.md, Command 618): shown, then hidden and shown in turn every
+// `phaseFrames`, `phasesLeft` more times; the script waits until the last phase is over.
+struct Blink {
+	std::uint16_t person = 0, phaseFrames = 0, phasesLeft = 0;
+	bool hidden = false;
+	bool operator==(const Blink &) const = default;
+};
 // The Pokémon picture 520 shows in a window until 521 closes it (script-commands/500-599.md, Commands 520 and 521):
 // a species and the gender its picture is drawn with (0 male, 1 female, 2 none).
 struct SpeciesPicture {

@@ -442,6 +442,26 @@ Result<std::uint16_t> villaOrderAnswer(Machine &m) {
 	return std::ranges::all_of(order->records, [&](std::uint8_t r) { return m.state().records[r] >= order->least; }) ? 1 : 0;
 }
 
+// 636 (script-commands/600-699.md, Command 636): a mode (raw), then a value. Save section 27's Amity Square record
+// (+0xB56): mode 0, a party slot, fills it from that member and marks it filled, the byte 568 gives for kind 13;
+// modes 1 and 2 put an item or an accessory in it. Only the mark has a reader here (568), so only it is kept.
+Result<Flow> onStrollRecord(Machine &m) {
+	constexpr std::uint16_t kWalked = 0, kLastMode = 2, kStrollKind = 13;
+	auto mode = m.u16();
+	auto v = mode.and_then([&](std::uint16_t) { return values<1>(m); });
+	if (!v) {
+		return std::unexpected(v.error());
+	}
+	if (*mode > kLastMode) {
+		return fail(std::format("636: mode {}", *mode));
+	}
+	if (*mode == kWalked) {
+		const auto at = std::ranges::find(kGroup1Kinds, kStrollKind);
+		m.state().kindBytes[static_cast<std::size_t>(at - kGroup1Kinds.begin())] = 1;
+	}
+	return Flow::Continue;
+}
+
 void addRecordCommands(Commands &c) {
 	c.set(Command::VillaOrder, given(Command::VillaOrder, villaOrderAnswer));
 	c.set(Command::GiveJournal, onGiveJournal);
@@ -458,6 +478,7 @@ void addRecordCommands(Commands &c) {
 	c.set(Command::AddToRecordValue, onAddToRecordValue);
 	c.set(Command::GameClear, onGameClear);
 	c.set(Command::RecordMember, onRecordMember);
+	c.set(Command::StrollRecord, onStrollRecord);
 }
 
 }  // namespace pt::script

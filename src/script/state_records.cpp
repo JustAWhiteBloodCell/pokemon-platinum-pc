@@ -52,6 +52,11 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, p.id, 2);
 		put(out, p.shown ? 1 : 0, 1);
 	}
+	put(out, s.blink ? 1 : 0, 1);
+	put(out, s.blink ? s.blink->person : 0, 2);
+	put(out, s.blink ? s.blink->phaseFrames : 0, 2);
+	put(out, s.blink ? s.blink->phasesLeft : 0, 2);
+	put(out, s.blink && s.blink->hidden ? 1 : 0, 1);
 	put(out, s.escapePoint ? 1 : 0, 1);
 	put(out, s.escapePoint ? s.escapePoint->zone : 0, 2);
 	put(out, s.escapePoint ? s.escapePoint->x : 0, 2);
@@ -210,6 +215,15 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 			return fail("the script state has a bad person to show or hide");
 		}
 		s.peopleShown.push_back(PersonShown{id, isShown == 1});
+	}
+	const auto blinking = r.get(1), blinkPerson = r.get(2), phaseFrames = r.get(2), phasesLeft = r.get(2);
+	const auto blinkHidden = r.get(1);
+	if (blinking > 1 || blinkHidden > 1) {
+		return fail("the script state has a bad blinking person");
+	}
+	if (blinking == 1) {
+		s.blink = Blink{static_cast<std::uint16_t>(blinkPerson), static_cast<std::uint16_t>(phaseFrames),
+						static_cast<std::uint16_t>(phasesLeft), blinkHidden == 1};
 	}
 	const auto escapeAsked = r.get(1);
 	const auto escapeZone = r.get(2), escapeX = r.get(2), escapeZ = r.get(2);

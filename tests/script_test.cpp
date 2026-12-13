@@ -96,6 +96,7 @@ void saveAndLoad() {
 	s.friendshipGains = {{1, 5}, {0, 200}};
 	s.listedPeople = {{131, false}, {130, true}};
 	s.peopleShown = {{3, false}, {3, true}};
+	s.blink = script::Blink{4, 10, 2, true};
 	s.escapePoint = script::EscapePoint{266, 762, 714};
 	s.roamersStarted = {3, 4, 5};
 	s.soundsStopped = {0x5DC};
