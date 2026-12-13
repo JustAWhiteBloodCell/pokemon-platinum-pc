@@ -510,8 +510,8 @@ void turns() {
 		pinched.hp = 1;
 		PT_CHECK(hit(pinched, fat, fire) == -1);
 	}
-	// Abilities (battle.md, Abilities): Truant refuses the battle; Shed Skin only with a status.
-	for (const auto &[ability, status, plays] : {std::tuple{Ability::Truant, std::uint32_t{0}, false},
+	// Abilities (battle.md, Abilities): Color Change refuses the battle; Shed Skin only with a status.
+	for (const auto &[ability, status, plays] : {std::tuple{Ability::ColorChange, std::uint32_t{0}, false},
 	                                             std::tuple{Ability::ShedSkin, std::uint32_t{0}, true},
 	                                             std::tuple{Ability::ShedSkin, kPoisoned, false}}) {
 		BattleState held = wild(29);

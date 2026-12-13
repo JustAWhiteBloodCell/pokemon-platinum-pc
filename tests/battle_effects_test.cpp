@@ -570,6 +570,23 @@ void destinyBond() {
 	PT_CHECK(step(s, {.enemySlot = 0}, d) && (s.battlers[1].condition & kDestinyBond) == 0);
 }
 
+// Truant (battle.md, Abilities): on the field from the start, it acts on even turns and loafs on odd ones, using
+// no PP.
+void truant() {
+	const Data d = data();
+	BattleState s = wild(7);
+	s.battlers[1].ability = raw(Ability::Truant);
+	s.battlers[1].moves = {33, 0, 0, 0};
+	s.battlers[1].pp = {35, 0, 0, 0};
+	s.battlers[0].moves = {45, 0, 0, 0};
+	s.battlers[0].hp = s.battlers[0].maxHp = s.battlers[1].hp = s.battlers[1].maxHp = 300;
+	for (std::uint32_t k = 0; k < 4; ++k) {
+		const std::uint8_t pp = s.battlers[1].pp[0];
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t && t->loafed[1] == (k % 2 == 1) && (s.battlers[1].pp[0] == pp) == (k % 2 == 1));
+	}
+}
+
 // Foresight (battle-moves.md, Foresight): no draw; once identified, a Ghost type takes a Normal move whose
 // row follows the chart's mark.
 void foresight() {
@@ -710,6 +727,7 @@ int main() {
 	skillLink();
 	attract();
 	destinyBond();
+	truant();
 	foresight();
 	meanLook();
 	futureSight();

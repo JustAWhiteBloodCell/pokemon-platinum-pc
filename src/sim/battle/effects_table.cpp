@@ -356,6 +356,13 @@ bool fits(const Family &f, const Move &m) {
 	return true;
 }
 
+// Whether a Truant battler loafs this turn: the turn's parity differs from its entry turn's (battle.md,
+// Abilities). One on the field from the battle's start acts on even turns.
+bool loafs(const BattleState &s, std::uint8_t who) {
+	constexpr std::uint32_t kParity = 1;
+	return s.battlers[who].ability == raw(Ability::Truant) && (s.turns & kParity) != (s.arrived[who] & kParity);
+}
+
 // The before-move hooks, in the game's order (battle.md, Freeze; Flinching; Sleep; Confusion; Paralysis;
 // Infatuation): false when
 // the battler does not move. A battler that does not move uses no PP.
@@ -369,6 +376,23 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 	}
 	if (biding && (confused || (self.status & (kSleepTurns | kFreezeBit)) != 0)) {
 		return fail(std::format("battle: Bide's turns of battler {} confused, asleep or frozen are not measured", who));
+	}
+	// Truant: after the sleep and freeze checks, before the rest; a loaf takes the action with no draw and no PP
+	// (battle.md, Abilities).
+	if (self.ability == raw(Ability::Truant)) {
+		constexpr std::uint32_t kLocks = kBideLock | kBideTurns | kRampageTurns | kUproarTurns | kRecharging;
+		if (s.arrived[who] != 0) {
+			return fail(std::format("battle: Truant on battler {}, sent in during the battle, is not measured", who));
+		}
+		if (loafs(s, who) && ((self.status & (kSleepTurns | kFreezeBit)) != 0 || (self.condition & kLocks) != 0 ||
+		                      s.rolls[who] != 0)) {
+			return fail(std::format("battle: Truant's loaf of battler {} asleep, frozen or in a move's lock is not "
+			                        "measured", who));
+		}
+		if (loafs(s, who)) {
+			turn.loafed[who] = true;
+			return false;
+		}
 	}
 	// The recharge comes after the sleep and freeze checks and before the others, and spends the action with no draw;
 	// asleep or frozen the mark would wait for the turn's end (battle-moves.md, Recharge).

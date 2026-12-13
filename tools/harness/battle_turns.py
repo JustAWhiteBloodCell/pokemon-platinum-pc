@@ -1706,6 +1706,19 @@ CONDITION = 0x70   # the condition word: bits 0-2 the confusion counter (battle.
 DESTINY_BOUND = 0x02000000   # its Destiny Bond bit (battle-moves.md, Destiny Bond)
 HELD = 0x04000000  # in the condition word: held by Mean Look (battle-moves.md, Mean Look)
 
+# Truant (54): the Starly with it, or the player's battler, acting on even turns and loafing on odd ones; the Starly
+# confused too, so a loaf turn skips the confusion draw.
+TRUANT = 54
+CASES.update({
+	**{f"truant-foe{k}": Case(WILD, (0xA1000000 + 0x3C6EF37 * k) & 0xFFFFFFFF, None, 6,
+	                          {**LONG, (1, ABILITY): bytes([TRUANT])}) for k in range(6)},
+	**{f"truant-player{k}": Case(WILD, (0xA2000000 + 0x3C6EF37 * k) & 0xFFFFFFFF, None, 6,
+	                             {**LONG, (0, ABILITY): bytes([TRUANT])}) for k in range(6)},
+	**{f"truant-confused{k}": Case(WILD, (0xA3000000 + 0x3C6EF37 * k) & 0xFFFFFFFF, None, 4,
+	                               {**LONG, (1, ABILITY): bytes([TRUANT]), (1, CONDITION): struct.pack("<I", 4)})
+	   for k in range(6)},
+})
+
 
 def fighter(n: Nds, i: int) -> str:
 	"""battler_line, the status and condition words, the personality and IVs, the party entry's experience,

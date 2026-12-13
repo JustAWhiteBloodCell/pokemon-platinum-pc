@@ -395,6 +395,9 @@ Result<void> playDestinyBond(Context &c) {
 // turn; else it fails after the accuracy draw, as Feint does.
 Result<void> playSuckerPunch(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	if (c.state.battlers[target].ability == raw(Ability::Truant)) {
+		return fail("battle: Sucker Punch at a Truant battler is not measured");
+	}
 	const std::uint16_t coming = c.turn.pending[target];
 	if (coming != 0 && coming < c.data.moves.size() && c.data.moves[coming].power > 0) {
 		return playDamage(c);
