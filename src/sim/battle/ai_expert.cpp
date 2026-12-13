@@ -344,10 +344,14 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			c.score[s] += kRechargeChange;
 		} else if (self.ability == raw(Ability::Truant)) {
 			c.chance(s, kRechargeTruantOdds, kRechargeTruant);
-		} else if (targetSpeed == selfSpeed) {
-			return fail("battle: trainer AI flag 2 with Hyper Beam at equal speeds is not measured");
-		} else if (targetSpeed > selfSpeed ? own >= kRechargeFirstHp : own > kRechargeSecondHp) {
-			c.score[s] += kRechargeChange;
+		} else {
+			// The order test draws once at equal speeds and never reads the target first (battle-moves.md, Recharge).
+			if (targetSpeed == selfSpeed) {
+				c.rng.next();
+			}
+			if (targetSpeed > selfSpeed ? own >= kRechargeFirstHp : own > kRechargeSecondHp) {
+				c.score[s] += kRechargeChange;
+			}
 		}
 	}
 	// Refresh (battle-moves.md, Refresh): -1 at a target below half its HP. No draw.

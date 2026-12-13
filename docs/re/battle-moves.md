@@ -1060,9 +1060,10 @@ or more, and when the AI moves first, -1 above 40%. No other draw. `confirmed` b
 trainer's Hyper Beam beside Tackle under flags 0x07, at 80%, 50% and 30% of its HP and slower and faster than the
 player: 29 cases, 87 of 87 turns the same; with the speed test the other way round, 66 of 75; without flag 2's terms,
 54 of 68. This settles the AI's speed-order test (command 36 with 1): the target moving first. At equal speeds the
-test calls the turn order's tie routine (0x022535C7), which draws once before the tie-break; taking its draw as the
-turn's sort does, even for the player first, 37 of 44 turns of the beam cases at speed 100 are the same, and odd 40
-of 46, so the test reads more than that draw.
+test draws once (0x022535C7, the turn order's tie routine) and never reads the target first, whatever the draw (the
+explainer's reading, `~/pt-explainer/out/ai-cmd36-tie.txt`), so the AI takes its own side's branch. `confirmed` by
+the beam cases at speed 100 against the player's 100: 18 cases, 43 turns the same and none different; the other 5
+are refused, where the trainer uses Hyper Beam at the tie (below).
 
 `confirmed`: `battle_doubles.py`'s recharge cases, Hyper Beam beside Tackle and Tackle beside Hyper Beam for the
 player battlers against Tackle and Growl or Leer, and for Magnemite or Ralts beside the other with Tackle and Growl or
@@ -1070,8 +1071,9 @@ Leer, six turns at 300 HP: 12 cases, 72 of 72 turns the same, 22 of them with th
 the AI estimating it as plain damage, 36 of them differ. Two foes recharging together make no AI draw, which is the
 harness's mark of a turn's start, so each foe case has one Hyper Beam user.
 
-**Not measured:** a recharging battler asleep or frozen (refused); flag 2 at equal speeds and with Truant (refused,
-and Truant's draw is the explainer's reading); flags 3, 4, 6 and from 8; a substitute; a switch or faint between
+**Not measured:** a recharging battler asleep or frozen (refused); a recharge move chosen at a speed tie (refused: the
+generator parts from the game's in the turn it is used or the next, in 4 of the beam cases at speed 100); flag 2 with
+Truant (Truant's draw is the explainer's reading); flags 3, 4, 6 and from 8; a substitute; a switch or faint between
 the hit and the recharge.
 
 ## Swagger

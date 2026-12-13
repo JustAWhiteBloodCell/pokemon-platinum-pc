@@ -293,7 +293,7 @@ void choices() {
 	recoil.moves[kSwift] = mv(Effect::NeverMiss, 0, 60, 0, 0);
 	s.battlers[1].moves[0] = kSwift;
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
-	// Hyper Beam under flag 2 (battle-moves.md, Recharge): measured unless the speeds are equal.
+	// Hyper Beam under flag 2 (battle-moves.md, Recharge): at equal speeds a draw and the AI's own side first.
 	constexpr std::uint16_t kHyperBeam = 63;
 	recoil.moves[kHyperBeam] = mv(Effect::Recharge, 0, 150, 0, 90);
 	s.battlers[1].moves[0] = kHyperBeam;
@@ -301,7 +301,7 @@ void choices() {
 	s.battlers[1].speed = 80;
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
 	s.battlers[1].speed = 50;
-	PT_CHECK(!chooseEnemy(s, recoil));
+	PT_CHECK(chooseEnemy(s, recoil).has_value());
 }
 
 // The trainer's switch-out test before its choice (battle.md, The trainer's switch-out test): with a reserve and a
