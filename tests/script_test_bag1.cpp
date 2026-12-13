@@ -597,6 +597,28 @@ void bag1() {
 		const auto loaded = script::load(script::save(s));
 		PT_CHECK(loaded && loaded->message == s.message);
 	}
+	// 733 finds the first member of a species, not an egg; 533 clears 0x403A; 699 waits as 309
+	// (tools/harness/script_small_a02.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(memberOfSpecies).u16(0x8004).u16(387).op(memberOfSpecies).u16(0x8005).u16(390);
+		f.op(memberOfSpecies).u16(0x8006).u16(1).op(clearVariable403A).op(linkStep).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x403A, 0x1234).has_value());
+		script::Input in;
+		in.partySpecies = std::vector<std::uint16_t>{0, 390, 387};  // slot 0 an egg
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8004) == 2 && script::variable(s, 0x8005) == 1 && script::variable(s, 0x8006) == 0xFF);
+		PT_CHECK(script::variable(s, 0x403A) == 0);
+		int frames = 1;
+		while (!s.contexts.empty() && frames < 10) {
+			PT_CHECK(script::step(s, commands, one(file), in).has_value());
+			++frames;
+		}
+		PT_CHECK(frames == 1 + script::kLinkSyncFrames);
+	}
 	// 226 buffers a zone (play names its place), 227 reads today's swarm into two variables and 539 sets the swarm mark
 	// (tools/harness/script_sandgem_swarm.py); 227 fails with no swarm given.
 	{

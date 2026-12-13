@@ -90,16 +90,28 @@ Result<Flow> onLibraryFilm(Machine &m) {
 // 790: no operands; the script goes on in the next frame.
 Result<Flow> onWaitFrame(Machine &) { return Flow::Yield; }
 
-// 309 and 310 (script-commands/300-399.md, Commands 309 and 310): a link's sync number (a value) and the link's clear.
-// With no link, as play always has, 309 goes on kLinkSyncFrames later and 310 does nothing.
+// 309, 310 and 699 (script-commands/300-399.md, Commands 309 and 310; 600-699.md, Command 699): a link's sync number
+// (a value), the link's clear, and a link step. With no link, as play always has, 309 and 699 go on kLinkSyncFrames
+// later and 310 does nothing.
+Result<Flow> linkWait(Machine &m) {
+	m.context().until = Until::Frames;
+	m.context().wait = kLinkSyncFrames - 1;
+	return Flow::Yield;
+}
+
 Result<Flow> onLinkSync(Machine &m) {
 	auto number = values<1>(m);
 	if (!number) {
 		return std::unexpected(number.error());
 	}
-	m.context().until = Until::Frames;
-	m.context().wait = kLinkSyncFrames - 1;
-	return Flow::Yield;
+	return linkWait(m);
+}
+
+// 533 (script-commands/500-599.md, Command 533): no operands; variable 0x403A gets 0.
+Result<Flow> onClearVariable403A(Machine &m) {
+	constexpr std::uint16_t kCleared = 0x403A;
+	auto set = setVariable(m.state(), kCleared, 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
 Result<Flow> onLinkClear(Machine &) { return Flow::Continue; }
@@ -471,6 +483,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::WaitFrame, onWaitFrame);
 	c.set(Command::LinkSync, onLinkSync);
 	c.set(Command::LinkClear, onLinkClear);
+	c.set(Command::LinkStep, linkWait);
+	c.set(Command::ClearVariable403A, onClearVariable403A);
 	c.set(Command::RestartField, onRestartField);
 	c.set(Command::CloseField, onCloseField);
 	c.set(Command::BlankScreens, onBlankScreens);
