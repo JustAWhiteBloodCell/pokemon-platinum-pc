@@ -541,4 +541,14 @@ void bag6() {
 		PT_CHECK(script::variable(s, 0x8000) == 1 && script::variable(s, 0x8001) == 1 && !s.contestPick);
 		PT_CHECK(s.contexts.empty());
 	}
+	// 406 shows a member's summary, closed at once with no screen; 407 gives the member it closed on.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(openSummary).u16(3).op(summaryShown).u16(0x8000).op(summaryShown).u16(0x8001).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && !script::step(s, commands, one(file), {}));
+		PT_CHECK(script::variable(s, 0x8000) == 3 && !s.summaryShown);
+	}
 }

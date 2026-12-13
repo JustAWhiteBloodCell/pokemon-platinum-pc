@@ -218,6 +218,9 @@ struct ScriptState {
 	std::optional<bool> orbsBack;
 	// Asked by 432, 420 and 424: whoever keeps the party and the Day Care does it, then clears this.
 	std::optional<DayCareAsk> dayCareAsk;
+	// 406's member, which its summary screen shows first and 407 gives back: the member on screen when it closed. No
+	// one draws the screen yet, so it closes at once on the member it opened on (O215).
+	std::optional<std::uint8_t> summaryShown;
 	// Changes to the player's look gathered by 203 (bits of the game's request word), until 204 hands them over.
 	std::uint16_t playerChanges = 0;
 	// Handed over by 204, for the field to make and clear: bit 8 the pose of handing over the Pokémon, bit 0 back to

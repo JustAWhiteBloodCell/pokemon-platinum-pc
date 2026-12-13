@@ -110,6 +110,8 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, static_cast<std::uint8_t>(ask.action), 1);
 	put(out, ask.index, 2);
 	put(out, ask.variable, 2);
+	put(out, s.summaryShown ? 1 : 0, 1);
+	put(out, s.summaryShown.value_or(0), 1);
 }
 
 Result<void> loadRecords(Reader &r, ScriptState &s) {
@@ -347,6 +349,13 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 	if (asked == 1) {
 		s.dayCareAsk = DayCareAsk{static_cast<DayCareAction>(action), static_cast<std::uint16_t>(index),
 								  static_cast<std::uint16_t>(askVariable)};
+	}
+	const auto summaryOpen = r.get(1), summaryMember = r.get(1);
+	if (summaryOpen > 1 || summaryMember >= kPartySize || (summaryOpen == 0 && summaryMember != 0)) {
+		return fail("the script state has a bad summary member");
+	}
+	if (summaryOpen == 1) {
+		s.summaryShown = static_cast<std::uint8_t>(summaryMember);
 	}
 	if (s.soundCycles >= formats::sound::updateCycles) {
 		return fail("the script state's sound clock is past an update");

@@ -108,6 +108,8 @@ void saveAndLoad() {
 	s.returnPoint = script::ReturnPoint{11, 2, 18, 2, 1};
 	s.floorBox = script::FloorBox{20, 1, 0x40CE, 0x40CE};
 	s.orbsBack = true;
+	s.summaryShown = 4;
+	s.contestPick = script::ContestPick{.cursor = 2, .summary = true, .dayCare = true};
 	s.warpTo = script::WarpTo{411, 5, 6, 3};
 	s.sail = script::Sail{3, 3, 288, 100, 502};
 	s.recordsScreen = 5;

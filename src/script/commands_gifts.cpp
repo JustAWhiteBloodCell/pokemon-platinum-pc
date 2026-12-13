@@ -223,6 +223,36 @@ Result<Flow> onDayCarePick(Machine &m) {
 	return onContestPick(m);
 }
 
+// 406 (script-commands/400-499.md, Commands 406 and 407): a value, the party slot whose summary is shown first. The
+// game waits until the summary screen closes; with no screen drawn it closes at once (O215).
+Result<Flow> onOpenSummary(Machine &m) {
+	auto slot = values<1>(m);
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	if ((*slot)[0] >= kPartySize) {
+		return fail(std::format("406: no party slot {}", (*slot)[0]));
+	}
+	m.state().summaryShown = static_cast<std::uint8_t>((*slot)[0]);
+	return Flow::Continue;
+}
+
+// 407: a variable, which gets the member on screen when the summary closed.
+Result<Flow> onSummaryShown(Machine &m) {
+	auto target = m.u16();
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	if (!m.state().summaryShown) {
+		return fail("407 with no summary shown");
+	}
+	const std::uint8_t member = *std::exchange(m.state().summaryShown, std::nullopt);
+	if (auto set = setVariable(m.state(), *target, member); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
 Result<std::uint16_t> partyPickAnswer(Machine &m) {
 	if (!m.state().partyPick) {
 		return fail("403 with no party screen closed before it");
@@ -292,6 +322,8 @@ void addGiftCommands(Commands &c) {
 	c.set(Command::ContestPick, onContestPick);
 	c.set(Command::OpenDayCarePick, onOpenDayCarePick);
 	c.set(Command::DayCarePick, onDayCarePick);
+	c.set(Command::OpenSummary, onOpenSummary);
+	c.set(Command::SummaryShown, onSummaryShown);
 	c.set(Command::PartyPick, given(Command::PartyPick, partyPickAnswer));
 }
 
