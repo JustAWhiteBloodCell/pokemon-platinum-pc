@@ -410,6 +410,11 @@ std::optional<std::uint16_t> facingScript(const FieldState &state, std::uint8_t 
 	return std::nullopt;
 }
 
+// A counter's behaviour: talking reaches across it to the tile beyond (field-movement.md, Talking).
+constexpr std::uint8_t kCounter = 0x80;
+// Talking needs the person's height in these units, half a tile, to equal the player's.
+constexpr std::int32_t kTalkHeight = 0x8000;
+
 }  // namespace
 
 Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, const script::Files &files,
@@ -426,15 +431,19 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 		}
 		return {};
 	};
-	const auto at =
-		std::ranges::find_if(state.people, [&](const Person &p) { return !p.hidden && p.x == x && p.z == z; });
+	auto permission = this->permission(state.zone, x, z);
+	if (!permission) {
+		return std::unexpected(permission.error());
+	}
+	const auto behaviour = *permission == none ? std::nullopt : std::optional{static_cast<std::uint8_t>(*permission)};
+	// Across a counter the person one tile further is talked to, at the player's height (field-movement.md, Talking).
+	const std::int32_t across = behaviour == kCounter ? 1 : 0;
+	const std::int32_t px = x + dx * across, pz = z + dz * across;
+	const auto at = std::ranges::find_if(state.people, [&](const Person &p) {
+		return !p.hidden && p.x == px && p.z == pz && p.y / kTalkHeight == state.y / kTalkHeight;
+	});
 	if (at == state.people.end()) {
-		auto permission = this->permission(state.zone, x, z);
-		if (!permission) {
-			return std::unexpected(permission.error());
-		}
-		const auto number =
-			*permission == none ? std::nullopt : facingScript(state, static_cast<std::uint8_t>(*permission), party);
+		const auto number = behaviour ? facingScript(state, *behaviour, party) : std::nullopt;
 		if (!number) {
 			return false;
 		}

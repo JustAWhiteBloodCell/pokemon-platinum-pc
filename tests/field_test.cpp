@@ -143,7 +143,7 @@ void people() {
 	PT_CHECK(r.state.zone == 0 && r.state.people.size() == 2);
 }
 
-// Talking: A in front of a person with a script starts it; while it runs the pad is not read; 104 turns the person
+// Talking: A in front of a person with a script, or across a counter, starts it; while it runs the pad is not read; 104 turns the person
 // to the player; the talk ends with the script.
 void talking() {
 	Run r;
@@ -167,6 +167,18 @@ void talking() {
 	auto started = r.world.talk(r.state, scripts, files);
 	PT_CHECK(started && *started && r.state.talking == 0 && scripts.contexts.size() == 1 && scripts.number == 1);
 	PT_CHECK(r.world.talk(r.state, scripts, files) == false);  // one talk at a time
+	// Across the counter at (7, 6) the person beyond is talked to; not when a half tile higher than the player.
+	{
+		script::ScriptState across;
+		FieldState over = r.state;
+		over.z = 5;
+		over.facing = Facing::Down;
+		auto reached = r.world.talk(over, across, files);
+		PT_CHECK(reached && *reached && over.talking == 0);
+		script::ScriptState higher;
+		over.people[0].y = over.y + fx(8);
+		PT_CHECK(r.world.talk(over, higher, files) == false);
+	}
 
 	frame(left, {});  // 96 holds and waits
 	PT_CHECK(scripts.held && r.state.x == 7 && r.state.facing == Facing::Up && r.state.motion == Motion::Stand);

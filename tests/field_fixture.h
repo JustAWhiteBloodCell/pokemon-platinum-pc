@@ -67,6 +67,8 @@ public:
 			// Warp tiles: the warp's, and (11, 9), where the tests' 394 moves it.
 			b->permissions[10 * 32 + 10] = kWarpTile;
 			b->permissions[9 * 32 + 11] = kWarpTile;
+			// A counter (behaviour 0x80, blocked) at (7, 6), between person 0 and (7, 5).
+			b->permissions[6 * 32 + 7] = 0x8080;
 			// Grass too deep for the bike (behaviour 3) at (6, 20).
 			b->permissions[20 * 32 + 6] = 0x0003;
 			// A ledge jumped down (behaviour 0x3B, bit 15 set as in the game's) at (14, 16).
