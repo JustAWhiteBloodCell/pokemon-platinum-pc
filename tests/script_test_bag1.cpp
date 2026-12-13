@@ -530,6 +530,73 @@ void bag1() {
 		}
 		PT_CHECK(frames == 1 + script::kLinkSyncFrames);
 	}
+	// 442 asks a gain for a party slot, none for 0; a slot past the party and a gain past 255 are refused.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(addFriendship).u16(3).u16(1).op(addFriendship).u16(0).u16(0).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		script::Input in;
+		in.partySpecies = std::vector<std::uint16_t>{387, 390};
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK((s.friendshipGains == std::vector<script::FriendshipGain>{{1, 3}}));
+		for (const auto &bad : {std::array<std::uint16_t, 2>{3, 2}, {256, 0}}) {
+			Builder b(1);
+			b.entry(0);
+			b.op(addFriendship).u16(bad[0]).u16(bad[1]).op(cmd::end);
+			const Blob badFile = b.done();
+			script::ScriptState t;
+			PT_CHECK(script::start(t, one(badFile), {0, 0, 0}) && !script::step(t, commands, one(badFile), in));
+		}
+	}
+	// 155 (tools/harness/script_rematch.py): row 0x15, 0x273, 0x274, none, 0x275; 0 unless the talker's movement is
+	// 0x31; the first level not beaten, stepped back past an unset gate; 0 for a trainer with no row.
+	{
+		const std::vector<script::RematchRow> rows{{0x15, 0x273, 0x274, 0xFFFF, 0x275, 0}, {0x2D, 0xFFFF, 0x276, 0x277, 0xFFFF, 0x278}};
+		const auto rematch = [&](std::uint16_t trainer, std::uint16_t movement, std::vector<std::uint16_t> flags) {
+			Builder f(1);
+			f.entry(0);
+			f.op(rematchTrainer).u16(trainer).u16(0x800C).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			for (const std::uint16_t id : flags) {
+				PT_CHECK(script::setFlag(s, id, true).has_value());
+			}
+			script::Input in;
+			in.talkerMovement = movement;
+			in.rematchRows = rows;
+			const bool ran = script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in);
+			const auto got = script::variable(s, 0x800C);
+			return ran && got ? std::optional<std::uint16_t>(*got) : std::nullopt;
+		};
+		const std::uint16_t beaten = 0x550, gate1 = 0x97F, gate2 = 0x980, gate3 = 0x981, gate4 = 0x982;
+		PT_CHECK(rematch(0x15, 0, {}) == 0 && rematch(0x15, 0x31, {}) == 0x15 && rematch(0x15, 0x31, {gate1}) == 0x273);
+		PT_CHECK(rematch(0x15, 0x31, {beaten + 0x273, gate1, gate2}) == 0x274);
+		PT_CHECK(rematch(0x15, 0x31, {beaten + 0x273, gate1}) == 0x273);
+		PT_CHECK(rematch(0x15, 0x31, {beaten + 0x273, beaten + 0x274, gate1, gate2, gate3, gate4}) == 0x275);
+		PT_CHECK(rematch(0x15, 0x31, {beaten + 0x273, beaten + 0x274, gate1, gate2, gate3}) == 0x274);
+		PT_CHECK(rematch(0x2D, 0x31, {gate1}) == 0x2D && rematch(5, 0x31, {}) == 0);
+		// With no one talked to, 155 fails.
+		Builder f(1);
+		f.entry(0);
+		f.op(rematchTrainer).u16(0x15).u16(0x800C).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && !script::step(s, commands, one(file)));
+	}
+	// 46 shows a message as 45 does, unhurried (tools/harness/script_message_unhurried.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(showMessageUnhurried).u16(0x103).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		PT_CHECK(s.message && s.message->index == 3 && s.message->unhurried && !s.message->atOnce);
+		const auto loaded = script::load(script::save(s));
+		PT_CHECK(loaded && loaded->message == s.message);
+	}
 	// 226 buffers a zone (play names its place), 227 reads today's swarm into two variables and 539 sets the swarm mark
 	// (tools/harness/script_sandgem_swarm.py); 227 fails with no swarm given.
 	{

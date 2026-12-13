@@ -26,6 +26,11 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, f.form, 1);
 		put(out, f.moveSlot, 1);
 	}
+	put(out, s.friendshipGains.size(), 1);
+	for (const FriendshipGain &g : s.friendshipGains) {
+		put(out, g.slot, 1);
+		put(out, g.amount, 1);
+	}
 	put(out, s.tutorCosts ? 1 : 0, 1);
 	const ScriptState::TutorCosts costs = s.tutorCosts.value_or(ScriptState::TutorCosts{});
 	put(out, costs.x, 1);
@@ -179,6 +184,12 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 		f.form = static_cast<std::uint8_t>(r.get(1));
 		f.moveSlot = static_cast<std::uint8_t>(r.get(1));
 		s.rotomForms.push_back(f);
+	}
+	for (std::uint64_t n = r.get(1), i = 0; i < n && !r.past; ++i) {
+		FriendshipGain g;
+		g.slot = static_cast<std::uint8_t>(r.get(1));
+		g.amount = static_cast<std::uint8_t>(r.get(1));
+		s.friendshipGains.push_back(g);
 	}
 	{
 		const auto hasCosts = r.get(1);

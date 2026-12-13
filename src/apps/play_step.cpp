@@ -114,7 +114,7 @@ rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &script
 		press = fresh;
 	}
 	if (box.shown && !box.printed()) {
-		if (fresh && !box.sped) {
+		if (fresh && !box.sped && !box.shown->unhurried) {
 			box.sped = kSpedAfter + 1;  // counted down from this frame
 		}
 		printFrame(box, each, keyHeld);
@@ -128,7 +128,9 @@ rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &script
 		box.breaks = std::move(*breaks);
 		box.letters = 0;
 		box.wait = static_cast<std::uint8_t>(each == 1 ? kTurnWait - 1 : kTurnWait);
-		box.sped = kSpedAfter;
+		if (!box.shown->unhurried) {
+			box.sped = kSpedAfter;
+		}
 		box.held = keyHeld;
 		press = false;
 		sounds.push_back(kPageSound);
@@ -292,6 +294,18 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 		const auto &moves = wildWorld_->battle.moves;
 		sim::form::setRotomForm(b, change, *record,
 								[&moves](std::uint16_t id) -> std::uint8_t { return id < moves.size() ? moves[id].pp : 0; });
+	}
+	// 442's gains (script-commands/400-499.md, Command 442).
+	const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
+								  : std::span<const formats::PartyMember>{};
+	for (const script::FriendshipGain &gain : std::exchange(scripts.friendshipGains, {})) {
+		if (gain.slot >= wild.party.size()) {
+			return std::unexpected(Error{std::format("442: party slot {} is past the party", gain.slot)});
+		}
+		sim::battle::Battler &b = wild.party[gain.slot];
+		const std::uint8_t place = state.zone < wildWorld_->zonePlaces.size() ? wildWorld_->zonePlaces[state.zone] : 0;
+		b.friendship = friendshipAfter(b, gain.amount, memberOrigin(b, wild.caught, saved), place,
+									   wildWorld_->battle.holds);
 	}
 	// 611's form (script-commands/600-699.md, Command 611): every Deoxys's, eggs too, with the form's stats.
 	if (const auto form = std::exchange(scripts.deoxysForm, std::nullopt)) {

@@ -113,6 +113,15 @@ Result<Flow> onShowMessageBy(Machine &m) {
 	return Flow::Yield;
 }
 
+// 46 (script-commands/000-099.md, Command 46): 45 whose printing a press does not hurry.
+Result<Flow> onShowMessageUnhurried(Machine &m) {
+	auto shown = onShowMessageBy(m);
+	if (shown && m.state().message) {
+		m.state().message->unhurried = true;
+	}
+	return shown;
+}
+
 // 507 (script-commands/500-599.md, Command 507): 44 with the bank and the message's number as values, the number a
 // full u16.
 Result<Flow> onShowBankMessage(Machine &m) {
@@ -396,6 +405,7 @@ void addTextCommands(Commands &c) {
 	c.set(Command::ShowMessageAtOnce, onShowMessageAtOnce);
 	c.set(Command::FloorBox, onFloorBox);
 	c.set(Command::ShowMessageBy, onShowMessageBy);
+	c.set(Command::ShowMessageUnhurried, onShowMessageUnhurried);
 	c.set(Command::ShowOtherGlyphs, onShowOtherGlyphs);
 	c.set(Command::WaitPress, onWaitPress);
 	c.set(Command::WaitKey, onWaitKey);

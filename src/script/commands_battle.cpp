@@ -9,6 +9,7 @@
 
 #include "script/command_parts.h"
 #include "script/movement.h"
+#include "script/score.h"
 
 namespace pt::script {
 
@@ -279,9 +280,68 @@ Result<Flow> onSightTrainer(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 155 (script-commands/100-199.md, Command 155): a trainer (a value) and a variable, which gets the team the
+// talked-to trainer fights: 0 unless their movement code is kRematchMovement, else the row's word for the first level
+// whose trainer is not beaten, stepped back past unset gates.
+Result<Flow> onRematchTrainer(Machine &m) {
+	constexpr std::uint16_t kRematchMovement = 0x31, kBeatenFlags = 0x550, kFirstGate = 0x97F;
+	constexpr std::uint16_t kNoTeam = 0xFFFF, kRowEnd = 0;
+	auto trainer = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	auto target = trainer.and_then([&](std::uint16_t) { return m.u16(); });
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	const auto &movement = m.input().talkerMovement;
+	if (!movement) {
+		return fail("155 asks the talked-to person's movement, and no one was talked to");
+	}
+	std::uint16_t team = 0;
+	const auto &rows = m.input().rematchRows;
+	if (*movement == kRematchMovement && rows.empty()) {
+		return fail("155 asks the rematch table, and none is given here");
+	}
+	const auto row = std::ranges::find(rows, *trainer, [](const RematchRow &r) { return r[0]; });
+	if (*movement == kRematchMovement && row != rows.end()) {
+		std::size_t level = kRematchWords - 1;
+		for (std::size_t w = 1; w < kRematchWords; ++w) {
+			if ((*row)[w] == kRowEnd) {
+				level = w - 1;
+				break;
+			}
+			if ((*row)[w] == kNoTeam) {
+				continue;
+			}
+			auto beaten = flag(m.state(), static_cast<std::uint16_t>(kBeatenFlags + (*row)[w]));
+			if (!beaten) {
+				return std::unexpected(beaten.error());
+			}
+			if (!*beaten) {
+				level = w;
+				break;
+			}
+		}
+		if (level > 0) {
+			auto gate = flag(m.state(), static_cast<std::uint16_t>(kFirstGate + level - 1));
+			if (!gate) {
+				return std::unexpected(gate.error());
+			}
+			if (!*gate) {
+				--level;
+				while (level > 0 && (*row)[level] == kNoTeam) {
+					--level;
+				}
+			}
+		}
+		team = (*row)[level];
+	}
+	auto set = setVariable(m.state(), *target, team);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 }  // namespace
 
 void addBattleCommands(Commands &c) {
+	c.set(Command::RematchTrainer, onRematchTrainer);
 	c.set(Command::StartApproach, onStartApproach);
 	c.set(Command::ApproachDone, onApproachDone);
 	c.set(Command::SightKindOf, onSightKindOf);

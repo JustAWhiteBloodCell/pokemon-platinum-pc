@@ -327,6 +327,11 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		if (const auto e = world_->talkEvent(state.zone, *state.talking)) {
 			told.talkerKind = e->kind;
 		}
+		// 155's movement code: the talked-to person's, as the field keeps it (script-commands/100-199.md, Command 155).
+		const auto talker = std::ranges::find(state.people, *state.talking, &sim::Person::index);
+		if (talker != state.people.end()) {
+			told.talkerMovement = talker->movement;
+		}
 	}
 	told.fieldSeed = wild_.field.state;
 	told.weather = state.weather;  // 789's
@@ -377,6 +382,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.recordCaps = recordCaps_;
 	told.prizes = prizes_;
 	told.ribbonFields = ribbonFields_;
+	told.rematchRows = rematchRows_;
 	told.strollTable = strollTable_;
 	told.dexSeen = wild_.dexSeen;
 	told.tutorMoves = tutorMoves_;

@@ -107,6 +107,43 @@ std::uint8_t savedSlots(std::span<const sim::battle::Battler> party, std::span<c
 
 }  // namespace
 
+MemberOrigin memberOrigin(const sim::battle::Battler &member, std::span<const sim::wild::Catch> caught,
+						  std::span<const formats::PartyMember> saved) {
+	// Section D's egg place and ball, and section B's own egg place where D's is "far away" (saves.md, Party entry).
+	constexpr std::size_t kEggPlaceAt = 0x16, kBallAt = 0x1B, kOwnEggPlaceAt = 0x1C;
+	constexpr std::uint16_t kFarAwayPlace = 3002;
+	if (const auto k = std::ranges::find(caught, member.personality, &sim::wild::Catch::personality);
+		k != caught.end()) {
+		return {k->ball, k->eggPlace.value_or(0)};
+	}
+	const auto found = std::ranges::find(saved, member.personality, &formats::PartyMember::personality);
+	if (found == saved.end()) {
+		return {};
+	}
+	const auto &d = found->section(3);
+	const auto &b = found->section(1);
+	std::uint16_t eggPlace = rom::le16(d, kEggPlaceAt);
+	if (const std::uint16_t own = rom::le16(b, kOwnEggPlaceAt); eggPlace == kFarAwayPlace && own != 0) {
+		eggPlace = own;
+	}
+	return {d[kBallAt], eggPlace};
+}
+
+std::uint8_t friendshipAfter(const sim::battle::Battler &member, std::uint8_t amount, MemberOrigin origin,
+							 std::uint8_t place, std::span<const std::array<std::uint8_t, 2>> holds) {
+	constexpr std::uint8_t kSootheBell = 0x35;  // its hold effect (script-commands/400-499.md, Command 442)
+	constexpr unsigned kSoothePercent = 150, kPercent = 100;
+	constexpr std::uint16_t kLuxuryBall = 11;
+	unsigned gain = amount;
+	if (member.item < holds.size() && holds[member.item][0] == kSootheBell) {
+		gain = gain * kSoothePercent / kPercent;
+	}
+	gain += origin.ball == kLuxuryBall ? 1 : 0;
+	gain += origin.eggPlace != 0 && origin.eggPlace == place ? 1 : 0;
+	return static_cast<std::uint8_t>(
+		std::min<unsigned>(member.friendship + gain, std::numeric_limits<std::uint8_t>::max()));
+}
+
 std::uint8_t partyEventSlots(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved) {
 	constexpr std::size_t kEventAt = 0x18;  // section B (script-commands/800-899.md, Command 811)
 	constexpr std::uint8_t kEventBit = 0x01;

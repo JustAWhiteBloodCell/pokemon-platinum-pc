@@ -104,4 +104,17 @@ Result<std::vector<std::uint16_t>> ribbonNames(rom::Bytes arm9) {
 	return out;
 }
 
+Result<std::vector<RematchRow>> rematchRows(rom::Bytes table) {
+	if (!rom::fits(table, 0, kRematchRows * kRematchWords * sizeof(std::uint16_t))) {
+		return std::unexpected(Error{"the rematch table is short"});
+	}
+	std::vector<RematchRow> out(kRematchRows);
+	for (std::size_t r = 0; r < kRematchRows; ++r) {
+		for (std::size_t w = 0; w < kRematchWords; ++w) {
+			out[r][w] = rom::le16(table, (r * kRematchWords + w) * sizeof(std::uint16_t));
+		}
+	}
+	return out;
+}
+
 }  // namespace pt::script

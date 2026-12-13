@@ -208,6 +208,37 @@ void swirlServed() {
 	PT_CHECK(s.contexts.empty());
 }
 
+// 442's friendship (tools/harness/script_party_misc.py): the amount, × 150 / 100 with a Soothe Bell, + 1 in a Luxury
+// Ball and + 1 hatched at the place, up to 255; the ball and egg place from the catch, else the saved entry, where
+// D's "far away" 3002 gives B's own place.
+void friendshipGains() {
+	sim::battle::Battler b{};
+	b.friendship = 100;
+	b.personality = 7;
+	std::vector<std::array<std::uint8_t, 2>> holds(300);
+	holds[218] = {0x35, 0};
+	PT_CHECK(apps::friendshipAfter(b, 3, {4, 0}, 1, holds) == 103);
+	PT_CHECK(apps::friendshipAfter(b, 3, {4, 1}, 1, holds) == 104 && apps::friendshipAfter(b, 3, {4, 2}, 1, holds) == 103);
+	PT_CHECK(apps::friendshipAfter(b, 5, {11, 1}, 1, holds) == 107);
+	b.item = 218;
+	PT_CHECK(apps::friendshipAfter(b, 3, {4, 0}, 1, holds) == 104 && apps::friendshipAfter(b, 5, {11, 1}, 1, holds) == 109);
+	b.friendship = 250;
+	PT_CHECK(apps::friendshipAfter(b, 200, {}, 1, holds) == 255);
+	std::vector<sim::wild::Catch> caught(1);
+	caught[0].personality = 7, caught[0].ball = 11, caught[0].eggPlace = 5;
+	std::vector<formats::PartyMember> saved(2);
+	saved[0].personality = 7, saved[1].personality = 8;
+	saved[1].section(3)[0x16] = 0xBA, saved[1].section(3)[0x17] = 0x0B, saved[1].section(3)[0x1B] = 4;
+	saved[1].section(1)[0x1C] = 9;
+	const auto fromCatch = apps::memberOrigin(b, caught, saved);
+	PT_CHECK(fromCatch.ball == 11 && fromCatch.eggPlace == 5);
+	b.personality = 8;
+	const auto fromSave = apps::memberOrigin(b, caught, saved);
+	PT_CHECK(fromSave.ball == 4 && fromSave.eggPlace == 9);
+	b.personality = 9;
+	PT_CHECK(apps::memberOrigin(b, caught, saved).ball == 0);
+}
+
 // 811's event bits and 695's marks come from the saved entry with the member's personality; a member not in the save
 // has none (O132, O134).
 void eventSlots() {

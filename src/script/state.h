@@ -319,6 +319,8 @@ struct ScriptState {
 	// The forms 772 set, in order; whoever keeps the party changes the members (sim::form::setRotomForm) and clears
 	// these. 771 and 773 read them over the party's.
 	std::vector<RotomForm> rotomForms;
+	// The gains 442 asked, in order; whoever keeps the party adds each with its bonuses and clears these.
+	std::vector<FriendshipGain> friendshipGains;
 	// 748's window of a tutor move's costs, at its tile, until 749 closes it (script-commands/700-799.md, Commands
 	// 742, 748 and 749).
 	struct TutorCosts {

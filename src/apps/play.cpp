@@ -230,6 +230,16 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{ribbonNames.error().message});
 	}
 	game->ribbonNames_ = std::move(*ribbonNames);
+	auto rematchBytes = rom::codeAt(image, script::kRematchTable,
+									script::kRematchRows * script::kRematchWords * sizeof(std::uint16_t));
+	if (!rematchBytes) {
+		return std::unexpected(rematchBytes.error());
+	}
+	auto rematch = script::rematchRows(*rematchBytes);
+	if (!rematch) {
+		return std::unexpected(Error{rematch.error().message});
+	}
+	game->rematchRows_ = std::move(*rematch);
 	auto stroll = script::strollTable(code);
 	if (!stroll) {
 		return std::unexpected(Error{stroll.error().message});

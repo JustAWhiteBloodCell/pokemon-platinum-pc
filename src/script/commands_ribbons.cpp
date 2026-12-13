@@ -4,6 +4,7 @@
 #include <array>
 #include <bit>
 #include <format>
+#include <limits>
 #include <string_view>
 #include <utility>
 
@@ -139,6 +140,29 @@ Result<Flow> onSetRotomForm(Machine &m) {
 	return Flow::Continue;
 }
 
+// 442 (script-commands/400-499.md, Command 442): an amount and a party slot (values). Whoever keeps the party adds the
+// amount to the member's friendship with its bonuses; an amount of 0 adds nothing.
+Result<Flow> onAddFriendship(Machine &m) {
+	auto asked = values<2>(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	const auto [amount, slot] = *asked;
+	const auto &species = m.input().partySpecies;
+	auto size = partySlot(species ? species->size() : 0, species.has_value(), 442, slot);
+	if (!size) {
+		return std::unexpected(size.error());
+	}
+	if (amount > std::numeric_limits<std::uint8_t>::max()) {
+		return fail(std::format("442 adds {} friendship, past any friendship", amount));
+	}
+	if (amount != 0) {
+		m.state().friendshipGains.push_back(
+			FriendshipGain{static_cast<std::uint8_t>(slot), static_cast<std::uint8_t>(amount)});
+	}
+	return Flow::Continue;
+}
+
 // 611 (script-commands/600-699.md, Command 611): a form (a value) for every Deoxys in the party; whoever holds the
 // party sets it and the stats. The script goes on in the next frame.
 Result<Flow> onSetDeoxysForm(Machine &m) {
@@ -217,6 +241,7 @@ void addRibbonCommands(Commands &c) {
 	c.set(Command::CountChangedRotom, onCountChangedRotom);
 	c.set(Command::SetRotomForm, onSetRotomForm);
 	c.set(Command::SetDeoxysForm, onSetDeoxysForm);
+	c.set(Command::AddFriendship, onAddFriendship);
 	c.set(Command::FormOf, onFormOf);
 }
 

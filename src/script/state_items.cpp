@@ -41,7 +41,11 @@ void saveItems(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.message ? 1 : 0, 1);
 	put(out, s.message ? s.message->bank : 0, 2);
 	put(out, s.message ? s.message->index : 0, 2);
-	put(out, s.message ? (s.message->otherGlyphs ? kOtherGlyphsBit : 0) | (s.message->atOnce ? kAtOnceBit : 0) : 0, 1);
+	put(out,
+		s.message ? (s.message->otherGlyphs ? kOtherGlyphsBit : 0) | (s.message->atOnce ? kAtOnceBit : 0) |
+						(s.message->unhurried ? kUnhurriedBit : 0)
+				  : 0,
+		1);
 	put(out, s.held ? 1 : 0, 1);
 	put(out, s.turnToPlayer ? 1 : 0, 1);
 	for (const Text t : s.buffers) {
@@ -196,8 +200,9 @@ Result<void> loadItems(Reader &r, ScriptState &s) {
 	const auto bank = static_cast<std::uint16_t>(r.get(2));
 	const auto index = static_cast<std::uint16_t>(r.get(2));
 	const auto messageMarks = r.get(1);
-	const Message message{bank, index, (messageMarks & kOtherGlyphsBit) != 0, (messageMarks & kAtOnceBit) != 0};
-	if (shown > 1 || messageMarks > (kOtherGlyphsBit | kAtOnceBit) || (shown == 0 && message != Message{})) {
+	const Message message{bank, index, (messageMarks & kOtherGlyphsBit) != 0, (messageMarks & kAtOnceBit) != 0,
+						  (messageMarks & kUnhurriedBit) != 0};
+	if (shown > 1 || messageMarks > (kOtherGlyphsBit | kAtOnceBit | kUnhurriedBit) || (shown == 0 && message != Message{})) {
 		return fail("the script state has a damaged message");
 	}
 	if (shown == 1) {

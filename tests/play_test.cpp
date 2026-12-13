@@ -467,6 +467,7 @@ void playersRom() {
 	boxMembersGiven();
 	fixedPhraseFound();
 	eventSlots();
+	friendshipGains();
 	paddedNumbers();
 	marshStepped();
 	battleWords();
@@ -497,6 +498,7 @@ void playersRom() {
 	levelScripts(*image, options);
 	giratinaFormed(*image, options);
 	deoxysFormed(*image, options);
+	rematchTable(*image);
 	giratinaOriginBattle(*image, options);
 	friendshipChecker(*image, options);
 	opening(*image, options);

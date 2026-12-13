@@ -139,6 +139,15 @@ void giratinaFormed(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(!(*g)->scripts().giratinaForms && b.form == 1 && b.ability == 26 && b.attack == 19 && b.spDefence == 15);
 }
 
+// 155's table from the ROM's overlay 5 (tools/harness/script_rematch.py read it from RAM).
+void rematchTable(const rom::Image &image) {
+	auto bytes = rom::codeAt(image, script::kRematchTable, script::kRematchRows * script::kRematchWords * 2);
+	auto rows = bytes ? script::rematchRows(*bytes) : script::Result<std::vector<script::RematchRow>>(std::unexpected(script::Error{bytes.error().message}));
+	PT_CHECK(rows && rows->size() == script::kRematchRows);
+	PT_CHECK(rows && std::ranges::contains(*rows, script::RematchRow{0x15, 0x273, 0x274, 0xFFFF, 0x275, 0}));
+	PT_CHECK(!script::rematchRows(rom::Bytes{}).has_value());
+}
+
 // 611's form in play (script-commands/600-699.md, Command 611): every Deoxys takes the form and its stats.
 void deoxysFormed(const rom::Image &image, apps::PlayOptions options) {
 	auto data = sim::battle::readData(image);

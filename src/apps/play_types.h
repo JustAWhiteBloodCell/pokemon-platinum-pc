@@ -141,6 +141,17 @@ struct SavedPhrase {
 // 757's number as the font's codes (script-commands/700-799.md, Command 757): its decimal digits, after spaces or zeros
 // up to its count of digits. The script runner refuses more digits than the count.
 [[nodiscard]] std::vector<std::uint16_t> paddedDigits(const script::BufferNumber &number);
+// A party member's ball and egg place, from its catch in `caught` or else its entry in `saved` (by personality); 0
+// for each where neither has it.
+struct MemberOrigin {
+	std::uint16_t ball = 0, eggPlace = 0;
+};
+[[nodiscard]] MemberOrigin memberOrigin(const sim::battle::Battler &member, std::span<const sim::wild::Catch> caught,
+										std::span<const formats::PartyMember> saved);
+// 442's friendship (script-commands/400-499.md, Command 442): `amount`, × 150 / 100 with a Soothe Bell's hold effect,
+// + 1 in a Luxury Ball, + 1 when the egg place is `place`, added up to 255. `holds` is by item.
+[[nodiscard]] std::uint8_t friendshipAfter(const sim::battle::Battler &member, std::uint8_t amount, MemberOrigin origin,
+										   std::uint8_t place, std::span<const std::array<std::uint8_t, 2>> holds);
 // 811's event bits (script::Input::partyEventSlots): bit X when party member X is in `saved` (by personality) with bit
 // 0 of its section B + 0x18 set. A member play caught or was given is not in the save, so it has none (O132).
 [[nodiscard]] std::uint8_t partyEventSlots(std::span<const sim::battle::Battler> party,

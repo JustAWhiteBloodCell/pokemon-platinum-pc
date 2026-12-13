@@ -257,6 +257,12 @@ struct RotomForm {
 	std::uint8_t slot = 0, form = 0, moveSlot = 0;
 	bool operator==(const RotomForm &) const = default;
 };
+// 442's gain to a member's friendship, before the bonuses whoever keeps the party adds (script-commands/400-499.md,
+// Command 442).
+struct FriendshipGain {
+	std::uint8_t slot = 0, amount = 0;
+	bool operator==(const FriendshipGain &) const = default;
+};
 inline constexpr std::uint16_t kRotom = 479;
 inline constexpr std::uint16_t kDeoxys = 386;
 inline constexpr std::uint8_t kDeoxysForms = 4;  // normal, attack, defence, speed (saves.md, Forms)

@@ -60,6 +60,15 @@ inline constexpr std::size_t kRibbonCount = 80, kRibbonRowBytes = 12;
 inline constexpr std::size_t kRibbonNameAt = 8;
 [[nodiscard]] Result<std::vector<std::uint16_t>> ribbonNames(rom::Bytes arm9);
 
+// The rematch table (script-commands/100-199.md, Command 155): rows of six u16, a trainer and its five rematch teams,
+// 0xFFFF for none at that level and 0 to end the row.
+inline constexpr rom::CodeTable kRematchTable{5, 0x280C8};
+inline constexpr std::size_t kRematchRows = 240, kRematchWords = 6;
+using RematchRow = std::array<std::uint16_t, kRematchWords>;
+
+// The rows, in order. Refused: a short table.
+[[nodiscard]] Result<std::vector<RematchRow>> rematchRows(rom::Bytes table);
+
 // Amity Square's table (script-commands/700-799.md, Command 737): a u16 for each of its entries.
 inline constexpr rom::CodeTable kStrollTable{std::nullopt, 0xEBF64};
 inline constexpr std::size_t kStrollEntries = 12;

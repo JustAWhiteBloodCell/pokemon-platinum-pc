@@ -302,6 +302,12 @@ struct Input {
 	// The talked-to person's event word 6 (formats::Person::kind; the game's object record + 0x18), asked by 524; none
 	// where no one was talked to, and 524 then fails.
 	std::optional<std::uint16_t> talkerKind = {};
+	// The talked-to person's movement code (the game's object record + 0x14), asked by 155; none where no one was
+	// talked to, and 155 then fails.
+	std::optional<std::uint16_t> talkerMovement = {};
+	// The rematch table (script::rematchRows), asked by 155 for a person ready for a rematch; empty where no code is
+	// given, and 155 then fails.
+	std::span<const RematchRow> rematchRows = {};
 	// How many trainers stand near the player for the Vs. Seeker (script-commands/500-599.md, Command 522), asked by
 	// 522 at a full charge; none where no field gives it, and 522 then fails.
 	std::optional<std::uint8_t> seekerTrainers = {};

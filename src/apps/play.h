@@ -315,6 +315,7 @@ private:
 	std::vector<std::uint32_t> recordCaps_;   // 485's cap for each game record, from the ARM9 code
 	std::vector<std::uint16_t> prizes_;       // 678's prize table, from the ARM9 code
 	std::vector<std::uint16_t> ribbonFields_; // 560's and 561's ribbon table, from the ARM9 code
+	std::vector<script::RematchRow> rematchRows_;  // 155's table, from overlay 5
 	std::vector<std::uint16_t> ribbonNames_;  // 562's: each ribbon's entry in bank 535, from the same table
 	std::vector<std::uint16_t> strollTable_;  // 737's table, from the ARM9 code
 	std::vector<std::uint16_t> phraseWordList_;  // 585's list (script::readPhraseWordList)

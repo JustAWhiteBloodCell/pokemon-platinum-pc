@@ -471,6 +471,9 @@ struct Message {
 	bool otherGlyphs = false;
 	// 43 prints it whole at once, and the script goes on without waiting (script-commands/000-099.md, Command 43).
 	bool atOnce = false;
+	// 46's: a press does not hurry its printing, though it still turns its pages (script-commands/000-099.md,
+	// Command 46).
+	bool unhurried = false;
 	bool operator==(const Message &) const = default;
 };
 
