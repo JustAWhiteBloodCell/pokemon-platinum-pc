@@ -179,12 +179,13 @@ rom::Result<bool> Game::trainerSight(const sim::FieldState &state, script::Scrip
 	}
 	for (std::size_t slot = 0; slot < (*sight)->seen.size(); ++slot) {
 		const sim::Seen &seen = (*sight)->seen[slot];
-		auto event = world_->talkEvent(state.zone, seen.index);
-		if (!event) {
-			return std::unexpected(event.error());
+		const auto person =
+			std::ranges::find_if(state.people, [&](const sim::Person &p) { return p.index == seen.index; });
+		if (person == state.people.end()) {
+			return std::unexpected(Error{"the sight test named a person not in the field"});
 		}
 		scripts.sightings[slot] = script::ScriptState::Sighting{
-			seen.distance, static_cast<std::uint8_t>(seen.direction), event->script, seen.trainer,
+			seen.distance, static_cast<std::uint8_t>(seen.direction), person->script, seen.trainer,
 			static_cast<script::SightKind>((*sight)->kind), seen.index, false};
 	}
 	if (auto started = world_->startScript(state, scripts, files_, sim::kSightScript); !started) {
