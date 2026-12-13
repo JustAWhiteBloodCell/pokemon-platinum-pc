@@ -36,7 +36,7 @@ std::uint32_t aiSpeed(const Battler &b, bool wind) {
 
 // The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Lucky Chant; Lock-On; Brave Bird;
 // Double Hit; Magnet Rise; Gyro Ball).
-constexpr std::array kChantFlagsOnly{Effect::GyroBall, Effect::LuckyChant, Effect::LockOn,
+constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn,
                                      Effect::DoubleHit, Effect::Foresight,
                                      Effect::MeanLook, Effect::Haze, Effect::CrashOnMiss,
                                      Effect::MagnetRise, Effect::VitalThrow, Effect::UTurn, Effect::BeatUp};
@@ -72,7 +72,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 54> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 55> kMeasuredFlags{{
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -88,6 +88,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 54> kMeasuredFlags{{
 	{Effect::FutureSight, kChantExpertFlags},  // battle-moves.md, Future Sight: flag 2 has no block
 	{Effect::Feint, kMagnitudeFlags},          // battle-moves.md, Feint
 	{Effect::Mist, kChantExpertFlags},         // battle-moves.md, Mist: flags 1 and 2 have no block
+	{Effect::GyroBall, kChantExpertFlags},     // battle-moves.md, Gyro Ball: flag 2's block is empty
 	{Effect::Endeavor, kMagnitudeFlags},      // battle-moves.md, Endeavor
 	{Effect::Dig, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},     // battle-moves.md, Dig
 	{Effect::Bounce, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // the same

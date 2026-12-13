@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <set>
 #include <tuple>
@@ -105,7 +106,8 @@ bool readBattler(std::istringstream &in, Battler &b, bool growth) {
 // misread. Version 3 adds the personality, IVs, experience, effort values, trainer id and move-effect word.
 constexpr std::string_view kFormat = "format battle_turns 3", kFormatTwo = "format battle_turns 2";
 std::map<std::string, std::size_t> lineWords(std::size_t battlerWords) {
-	return {{"battler", 2 + battlerWords}, {"member", 1 + battlerWords}, {"turn", 3 + 2 * battlerWords}, {"items", 6}};
+	return {{"battler", 2 + battlerWords}, {"member", 1 + battlerWords}, {"turn", 3 + 2 * battlerWords}, {"items", 6},
+	        {"compared", 3}};
 }
 
 std::vector<Recorded> readTurns(const char *path) {
@@ -167,6 +169,12 @@ std::vector<Recorded> readTurns(const char *path) {
 			                {std::uint16_t(moves[0]), std::uint16_t(moves[1]), std::uint16_t(moves[2]),
 			                 std::uint16_t(moves[3])},
 			                personality, own});
+		} else if (word == "compared" && !out.empty()) {
+			// the speeds the game's last compare stored, which the AI's Gyro Ball estimate reads (battle-moves.md,
+			// Gyro Ball)
+			for (std::uint32_t &speed : out.back().start.compared | std::views::take(2)) {
+				in >> speed;
+			}
 		} else if (word == "items" && !out.empty()) {
 			// the trainer's four bag items and its party's size at the start (battle.md, The trainer's items)
 			unsigned item = 0, size = 0;

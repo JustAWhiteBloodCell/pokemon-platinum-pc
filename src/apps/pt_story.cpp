@@ -271,6 +271,7 @@ std::set<std::string> aiRefusals(std::uint16_t trainer, const sim::battle::Data 
 		plain.status = 0;
 		plain.moves = {kTackle, 0, 0, 0};
 		plain.pp = {kTacklePp, 0, 0, 0};
+		sim::battle::noteSpeeds(s);  // the speeds stored as the battle opens, as begin() does (Gyro Ball)
 		if (auto r = sim::battle::chooseEnemy(s, data); !r) {
 			std::string why = r.error().message;
 			constexpr std::string_view kPrefix = "battle: ";

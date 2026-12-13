@@ -35,6 +35,8 @@ HERE = Path(__file__).resolve().parent
 CHOICE_LRS = {0x02260E1B, 0x0221FC97, 0x02223CA7, 0x02223BC1, 0x02223DD3, 0x02224023}
 CRIT_LR = 0x0225AF91
 OPENING_LR = 0x0224C6D5               # the turn's four opening draws return here (battle.md, A whole turn)
+# The speeds the last compare stored, a word per battler (battle-moves.md, Gyro Ball).
+COMPARED = BATTLERS - 0x2D40 + 0x21F0
 TRAINER_ITEMS = 0x39C   # in the AI's work area: the trainer's four bag items (u16), the first trainer's
 TRAINER_SIZE = 0x3CD    # and its party's size as the battle began, which opens the later slots
 FLAGS_STORED = 0x0221FCDA             # the instruction after the trainer choice stores its flags word
@@ -78,6 +80,7 @@ class Case(NamedTuple):
 	flags: int | None = None  # the trainer AI's flags word, written over the trainer's at every choice
 	mine: tuple = ()  # the player's members after the first, each a copy of it with (species, moves)
 	items: tuple = ()  # the trainer's bag items, up to four, written over its own (the AI's work area + 0x39C)
+	compared: bool = False  # record the speeds the last compare stored (Gyro Ball, battle-moves.md)
 	tail: int = 300   # frames run after a battler's HP reaches 0 when the fallen holds a Destiny Bond, until both
 	                  # sides' HP are 0 (a fall with no bond waits 300)
 
@@ -1071,6 +1074,11 @@ CASES.update({f"mist-{name}-{flags:x}-{k}": Case(
 CASES.update({f"mist-mine-{k}": Case(WILD, (0xBC800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
                                      {**LONG, **player_move(54, 30), (1, 0x0C): u16(45), (1, 0x2C): bytes([30])})
               for k in range(4)})
+# Gyro Ball under flag 2 (battle-moves.md, Gyro Ball): Gyro Ball (360) beside Tackle under flags 0x07, by the order.
+CASES.update({f"gyro2-{order}-{k}": Case(
+	TRAINER, (0xBD000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): u16(360) + u16(33), (1, 0x2C): bytes([5, 35]), **extra}, flags=0x07, compared=True)
+	for i, (order, extra) in enumerate(ORDER.items()) for k in range(4)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14
@@ -2008,6 +2016,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		n.write(size_at, bytes([1 + len(case.reserves)]))
 	n.w32(BATTLE_RNG, case.seed)
 	lines = [f"battler {i} {fighter(n, i)}" for i in (0, 1)]
+	if case.compared:
+		lines.append("compared " + " ".join(str(n.u32(COMPARED + 4 * i)) for i in (0, 1)))
 	if case.items:
 		lines.append("items " + " ".join(str(n.u16(bag + 2 * k)) for k in range(4)) + f" {n.read(size_at, 1)[0]}")
 	if case.switch:

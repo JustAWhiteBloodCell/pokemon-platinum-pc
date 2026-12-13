@@ -412,9 +412,13 @@ they use it at speed 20, set after the battle opened, so only the turn's compare
 and Ralts use it beside Tackle. 18 cases, 90 of 90 turns the same. The stored speeds are the explainer's reading
 (`likely`): every case's speeds stayed the same within a turn.
 
+Flag 2's block for it is empty (`~/pt-explainer/out/places-near-batch1.txt`). `confirmed` by `battle_turns.py`'s
+gyro2 cases, Gyro Ball beside Tackle under flags 0x07, the trainer's Pokémon slower, faster or as fast: 12 cases, 36
+of 36 turns the same. Their records carry the speeds the game had stored at the first choice (the `compared` line):
+the cases set the speeds after the battle opened, and the AI's first estimate reads the stored ones.
+
 **Not measured, refused by the engine:** a speed changed since the last compare (the explainer reads a second sort
-after a speed change as a `guess`), a user of speed 0, and the trainer's AI with effect 219 under flags past 0, 1, 5
-and 7.
+after a speed change as a `guess`), a user of speed 0, and the trainer's AI with effect 219 under flags 3, 4 and 6.
 
 ## Captivate
 
