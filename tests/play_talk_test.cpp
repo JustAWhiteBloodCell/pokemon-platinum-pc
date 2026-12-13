@@ -262,6 +262,26 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		}
 		PT_CHECK(withMember && (*withMember)->box().shown &&
 				 (*withMember)->box().buffers[5] == (std::vector<std::uint16_t>{0x12E, 0x12F}));
+		// 226's, 562's and 581's marks: zone 423's place (2) from bank 433, ribbon 24's name from bank 535 (the ribbon
+		// table's + 8 holds 24), phrase word 500 from bank 648's entry 4, and no word.
+		named.scripts.buffers[3] = script::Text::PlaceName;
+		named.scripts.bufferValues[3] = 423;
+		named.scripts.buffers[4] = script::Text::RibbonName;
+		named.scripts.bufferValues[4] = 24;
+		named.scripts.buffers[6] = script::Text::PhraseWord;
+		named.scripts.bufferValues[6] = 500;
+		named.scripts.buffers[7] = script::Text::PhraseWord;
+		named.scripts.bufferValues[7] = script::kNoPhraseWord;
+		auto worded = apps::Game::create(image, named);
+		PT_CHECK(worded && (*worded)->step({}, true).has_value());
+		for (int k = 0; worded && k < 60 && !(*worded)->box().shown; ++k) {
+			PT_CHECK((*worded)->step({}).has_value());
+		}
+		const auto place = letters(433, 2), ribbon = letters(535, 24), word = letters(648, 4);
+		PT_CHECK(!place.empty() && !ribbon.empty() && !word.empty());
+		PT_CHECK(worded && (*worded)->box().shown && (*worded)->box().buffers[3] == place &&
+				 (*worded)->box().buffers[4] == ribbon && (*worded)->box().buffers[6] == word &&
+				 (*worded)->box().buffers[7].empty());
 	}
 	options.rivalName = apps::PlayOptions::filledName();
 	options.rivalName[0] = 0x131;

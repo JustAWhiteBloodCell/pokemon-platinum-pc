@@ -474,6 +474,42 @@ void bag1() {
 		script::ScriptState zero;
 		PT_CHECK(script::start(zero, one(file), {0, 0, 1}) && !script::step(zero, commands, one(file)));
 	}
+	// 153 asks whether a member knows a move, not as an egg; 562 and 581 fill buffers; 611 asks every Deoxys's form and
+	// goes on in the next frame (tools/harness/script_party_misc.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(memberKnowsMove).u16(0x8004).u16(33).u16(0).op(memberKnowsMove).u16(0x8005).u16(1).u16(0);
+		f.op(memberKnowsMove).u16(0x8006).u16(33).u16(1).op(bufferRibbonName).u8(1).u16(24);
+		f.op(bufferPhraseWord).u16(2).u16(500).op(setDeoxysForm).u16(3).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		script::Input in;
+		in.partySpecies = std::vector<std::uint16_t>{387, 0};
+		in.partyMoves = std::vector<std::array<std::uint16_t, 4>>{{33, 110, 0, 0}, {33, 0, 0, 0}};
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8004) == 1 && script::variable(s, 0x8005) == 0 && script::variable(s, 0x8006) == 0);
+		PT_CHECK(s.buffers[1] == script::Text::RibbonName && s.bufferValues[1] == 24 && script::textBank(script::Text::RibbonName) == 535);
+		PT_CHECK(s.buffers[2] == script::Text::PhraseWord && s.bufferValues[2] == 500);
+		PT_CHECK(s.deoxysForm == 3 && !s.contexts.empty());
+		PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty());
+		// A slot past the party, a fifth form and a word past the banks are refused.
+		for (const auto &bad : {std::array<std::uint16_t, 3>{153, 2, 0}, {611, 4, 0}, {581, 0, 2000}}) {
+			Builder b(1);
+			b.entry(0);
+			if (bad[0] == 153) {
+				b.op(memberKnowsMove).u16(0x8004).u16(33).u16(bad[1]);
+			} else if (bad[0] == 611) {
+				b.op(setDeoxysForm).u16(bad[1]);
+			} else {
+				b.op(bufferPhraseWord).u16(bad[1]).u16(bad[2]);
+			}
+			b.op(cmd::end);
+			const Blob badFile = b.done();
+			script::ScriptState t;
+			PT_CHECK(script::start(t, one(badFile), {0, 0, 0}) && !script::step(t, commands, one(badFile), in));
+		}
+	}
 	// 226 buffers a zone (play names its place), 227 reads today's swarm into two variables and 539 sets the swarm mark
 	// (tools/harness/script_sandgem_swarm.py); 227 fails with no swarm given.
 	{

@@ -98,6 +98,7 @@ void oreburghTradeSaved(const rom::Image &image, const apps::PlayOptions &base);
 void friendshipChecker(const rom::Image &image, apps::PlayOptions options);
 void windworksDrifloon(const rom::Image &image, apps::PlayOptions options);
 void giratinaFormed(const rom::Image &image, apps::PlayOptions options);
+void deoxysFormed(const rom::Image &image, apps::PlayOptions options);
 void giratinaOriginBattle(const rom::Image &image, apps::PlayOptions options);
 void levelScripts(const rom::Image &image, apps::PlayOptions options);
 void opening(const rom::Image &image, apps::PlayOptions options);

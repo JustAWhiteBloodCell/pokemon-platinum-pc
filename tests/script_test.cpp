@@ -92,6 +92,7 @@ void saveAndLoad() {
 	s.tramStop = 1;
 	s.walkways = script::Walkways{2, 3, script::WalkwayTurn{2, 65}};
 	s.giratinaForms = script::GiratinaForms::Other;
+	s.deoxysForm = 3;
 	s.listedPeople = {{131, false}, {130, true}};
 	s.peopleShown = {{3, false}, {3, true}};
 	s.escapePoint = script::EscapePoint{266, 762, 714};

@@ -139,6 +139,20 @@ Result<Flow> onSetRotomForm(Machine &m) {
 	return Flow::Continue;
 }
 
+// 611 (script-commands/600-699.md, Command 611): a form (a value) for every Deoxys in the party; whoever holds the
+// party sets it and the stats. The script goes on in the next frame.
+Result<Flow> onSetDeoxysForm(Machine &m) {
+	auto form = values<1>(m);
+	if (!form) {
+		return std::unexpected(form.error());
+	}
+	if ((*form)[0] >= kDeoxysForms) {
+		return fail(std::format("611: Deoxys has no form {}", (*form)[0]));
+	}
+	m.state().deoxysForm = static_cast<std::uint8_t>((*form)[0]);
+	return Flow::Yield;
+}
+
 // 773 (script-commands/700-799.md, Commands 771, 772 and 773): a party slot (a value) and a variable, which gets the
 // member's form.
 Result<Flow> onFormOf(Machine &m) {
@@ -202,6 +216,7 @@ void addRibbonCommands(Commands &c) {
 	c.set(Command::EffortTotal, onEffortTotal);
 	c.set(Command::CountChangedRotom, onCountChangedRotom);
 	c.set(Command::SetRotomForm, onSetRotomForm);
+	c.set(Command::SetDeoxysForm, onSetDeoxysForm);
 	c.set(Command::FormOf, onFormOf);
 }
 

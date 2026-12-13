@@ -496,6 +496,7 @@ void playersRom() {
 	windworksDrifloon(*image, options);
 	levelScripts(*image, options);
 	giratinaFormed(*image, options);
+	deoxysFormed(*image, options);
 	giratinaOriginBattle(*image, options);
 	friendshipChecker(*image, options);
 	opening(*image, options);

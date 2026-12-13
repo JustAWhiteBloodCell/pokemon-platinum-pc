@@ -40,6 +40,8 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, turning ? s.walkways->turn->elapsed : 0, 2);
 	put(out, s.giratinaForms ? 1 : 0, 1);
 	put(out, s.giratinaForms ? static_cast<std::uint8_t>(*s.giratinaForms) : 0, 1);
+	put(out, s.deoxysForm ? 1 : 0, 1);
+	put(out, s.deoxysForm.value_or(0), 1);
 	put(out, s.listedPeople.size(), 1);
 	for (const ListedPerson &p : s.listedPeople) {
 		put(out, p.id, 2);
@@ -159,6 +161,13 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 	}
 	if (formsAsked == 1) {
 		s.giratinaForms = static_cast<GiratinaForms>(forms);
+	}
+	const auto deoxysAsked = r.get(1), deoxysForm = r.get(1);
+	if (deoxysAsked > 1 || deoxysForm >= kDeoxysForms) {
+		return fail("the script state has a bad Deoxys form request");
+	}
+	if (deoxysAsked == 1) {
+		s.deoxysForm = static_cast<std::uint8_t>(deoxysForm);
 	}
 	const auto listed = r.get(1);
 	if (listed > kListedPeople) {

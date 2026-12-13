@@ -225,6 +225,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{ribbons.error().message});
 	}
 	game->ribbonFields_ = std::move(*ribbons);
+	auto ribbonNames = script::ribbonNames(code);
+	if (!ribbonNames) {
+		return std::unexpected(Error{ribbonNames.error().message});
+	}
+	game->ribbonNames_ = std::move(*ribbonNames);
 	auto stroll = script::strollTable(code);
 	if (!stroll) {
 		return std::unexpected(Error{stroll.error().message});

@@ -258,6 +258,8 @@ struct RotomForm {
 	bool operator==(const RotomForm &) const = default;
 };
 inline constexpr std::uint16_t kRotom = 479;
+inline constexpr std::uint16_t kDeoxys = 386;
+inline constexpr std::uint8_t kDeoxysForms = 4;  // normal, attack, defence, speed (saves.md, Forms)
 inline constexpr std::uint8_t kRotomForms = 6;
 
 // The rows 774's list shows at most (script-commands/700-799.md, Command 774).

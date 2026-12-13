@@ -55,6 +55,10 @@ inline constexpr std::size_t kRibbonCount = 80, kRibbonRowBytes = 12;
 
 // Each ribbon's field, in order. Refused: a table outside the code, a field past 0xFFFF.
 [[nodiscard]] Result<std::vector<std::uint16_t>> ribbonFields(rom::Bytes arm9);
+// Each ribbon's name, its entry in message bank 535: the row's u16 at + 8 (script-commands/500-599.md, Commands 562
+// and 581). Refused: a table outside the code.
+inline constexpr std::size_t kRibbonNameAt = 8;
+[[nodiscard]] Result<std::vector<std::uint16_t>> ribbonNames(rom::Bytes arm9);
 
 // Amity Square's table (script-commands/700-799.md, Command 737): a u16 for each of its entries.
 inline constexpr rom::CodeTable kStrollTable{std::nullopt, 0xEBF64};

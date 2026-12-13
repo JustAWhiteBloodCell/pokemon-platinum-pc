@@ -200,6 +200,9 @@ struct ScriptState {
 	bool heal = false;
 	// Asked by 808: whoever holds the party sets each Giratina's form so, and clears this (O130).
 	std::optional<GiratinaForms> giratinaForms;
+	// Asked by 611 (script-commands/600-699.md, Command 611): whoever holds the party sets every Deoxys's form to this
+	// and its stats to the form's, and clears this.
+	std::optional<std::uint8_t> deoxysForm;
 	// Asked by 797 (script-commands/700-799.md, Command 797): whoever keeps the party sets the forms of Rotom, Giratina
 	// and Shaymin to 0, and when this is true first clears each held Griseous Orb (item 112), which 797 put in the bag.
 	// Play does neither yet (O157).

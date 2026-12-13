@@ -21,6 +21,7 @@
 #include "formats/species.h"
 #include "rom/bytes.h"
 #include "script/looks.h"
+#include "script/phrase_words.h"
 #include "script/score.h"
 #include "script/shop.h"
 #include "sim/eggs.h"
@@ -453,6 +454,25 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 			} while (value != 0);
 			continue;
 		}
+		if (kind == script::Text::PhraseWord) {
+			// A phrase word's text, from its own bank (script-commands/500-599.md, Command 581); nothing for none.
+			const std::uint16_t word = scripts.bufferValues[n];
+			if (word == script::kNoPhraseWord) {
+				continue;
+			}
+			const auto entry = script::phraseWordEntry(word);
+			auto bytes = entry ? banks_(entry->first) : std::unexpected(Error{std::format("no phrase word {}", word)});
+			auto bank = bytes ? formats::readBank(*bytes, glyphs_) : std::unexpected(Error{bytes.error().message});
+			if (!bank || entry->second >= bank->size()) {
+				return std::unexpected(Error{std::format("message buffer {}: phrase word {} has no text", n, word)});
+			}
+			for (const formats::Token &t : (*bank)[entry->second].tokens) {
+				if (t.kind == formats::Token::Kind::Character) {
+					out[n].push_back(t.code);
+				}
+			}
+			continue;
+		}
 		if (const auto banked = script::textBank(kind)) {
 			// The entry's letters and signs; its colour commands are not drawn (O35).
 			const std::uint16_t number = *banked;
@@ -468,6 +488,13 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 				item = item >= formats::item::firstMachine && k < wildWorld_->machineMoves.size()
 						   ? wildWorld_->machineMoves[k]
 						   : 0;
+			}
+			if (kind == script::Text::RibbonName) {
+				// The ribbon's name entry (script-commands/500-599.md, Command 562).
+				if (item >= ribbonNames_.size()) {
+					return std::unexpected(Error{std::format("message buffer {}: no ribbon {}", n, item)});
+				}
+				item = ribbonNames_[item];
 			}
 			if (kind == script::Text::PlaceName) {
 				// The zone's place (script-commands/200-299.md, Command 226).

@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "script/command_parts.h"
+#include "script/phrase_words.h"
 #include "script/score.h"
 #include "script/movement.h"
 
@@ -170,6 +171,21 @@ Commands::Meaning bankBuffer(Command command, Text kind) {
 	};
 }
 
+// 581 (script-commands/500-599.md, Command 581): a buffer and a phrase word (values, the buffer too).
+Result<Flow> onBufferPhraseWord(Machine &m) {
+	auto asked = values<2>(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	const auto [n, word] = *asked;
+	if (n >= bufferCount || (word != kNoPhraseWord && !phraseWordEntry(word))) {
+		return fail(std::format("581: phrase word {} into buffer {}", word, n));
+	}
+	m.state().buffers[n] = Text::PhraseWord;
+	m.state().bufferValues[n] = word;
+	return Flow::Continue;
+}
+
 // 691 and 837 (script-commands/600-699.md, Command 691): as bankBuffer, with the entry one below the value; 0 has no
 // entry before it.
 Commands::Meaning bankBufferBelow(Command command, Text kind) {
@@ -313,6 +329,8 @@ void addBufferCommands(Commands &c) {
 	c.set(Command::BufferTrapName, bankBuffer(Command::BufferTrapName, Text::TrapName));
 	c.set(Command::BufferBank202, bankBuffer(Command::BufferBank202, Text::Bank202Entry));
 	c.set(Command::BufferPlaceName, bankBuffer(Command::BufferPlaceName, Text::PlaceName));
+	c.set(Command::BufferRibbonName, bankBuffer(Command::BufferRibbonName, Text::RibbonName));
+	c.set(Command::BufferPhraseWord, onBufferPhraseWord);
 	c.set(Command::BufferBank12, bankBufferBelow(Command::BufferBank12, Text::Bank12Entry));
 	c.set(Command::BufferBank13, bankBufferBelow(Command::BufferBank13, Text::Bank13Entry));
 	c.set(Command::BufferTreasureName, bankBuffer(Command::BufferTreasureName, Text::TreasureName));

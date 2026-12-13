@@ -139,6 +139,29 @@ void giratinaFormed(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(!(*g)->scripts().giratinaForms && b.form == 1 && b.ability == 26 && b.attack == 19 && b.spDefence == 15);
 }
 
+// 611's form in play (script-commands/600-699.md, Command 611): every Deoxys takes the form and its stats.
+void deoxysFormed(const rom::Image &image, apps::PlayOptions options) {
+	auto data = sim::battle::readData(image);
+	auto deoxys = data ? sim::battle::fixedPokemon(script::kDeoxys, 5, 0xD9E2A6AC, 0x0A818BD9, *data)
+					   : std::unexpected(data.error());
+	PT_CHECK(deoxys.has_value());
+	if (!deoxys) {
+		return;
+	}
+	options.party = {*deoxys, *deoxys};
+	options.scripts = {};
+	options.scripts.deoxysForm = 3;
+	auto g = apps::Game::create(image, options);
+	PT_CHECK(g.has_value());
+	if (!g) {
+		return;
+	}
+	PT_CHECK((*g)->step({}).has_value());
+	const auto &party = (*g)->wild().party;
+	PT_CHECK(!(*g)->scripts().deoxysForm && party[0].form == 3 && party[1].form == 3);
+	PT_CHECK(party[0].speed > deoxys->speed && party[0].attack < deoxys->attack);  // the speed form's
+}
+
 // 793's battle in play (script-commands/700-799.md, Command 793): a wild battle asked for with the Origin form
 // begins with Giratina in that form, its ability Levitate (26) and its Origin types.
 void giratinaOriginBattle(const rom::Image &image, apps::PlayOptions options) {

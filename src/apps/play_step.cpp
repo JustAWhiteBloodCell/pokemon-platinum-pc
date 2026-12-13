@@ -293,6 +293,20 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 		sim::form::setRotomForm(b, change, *record,
 								[&moves](std::uint16_t id) -> std::uint8_t { return id < moves.size() ? moves[id].pp : 0; });
 	}
+	// 611's form (script-commands/600-699.md, Command 611): every Deoxys's, eggs too, with the form's stats.
+	if (const auto form = std::exchange(scripts.deoxysForm, std::nullopt)) {
+		for (sim::battle::Battler &b : wild.party) {
+			if (b.species != script::kDeoxys) {
+				continue;
+			}
+			const formats::SpeciesRecord *record =
+				sim::form::recordOf(b.species, *form, wildWorld_->battle.species, formRecords_);
+			if (record == nullptr) {
+				return std::unexpected(Error{std::format("611: Deoxys's form {} has no record", *form)});
+			}
+			sim::form::setForm(b, *form, *record);
+		}
+	}
 	// 808's forms (script-commands/800-899.md, Command 808; saves.md, Forms).
 	if (const auto rule = std::exchange(scripts.giratinaForms, std::nullopt)) {
 		if (auto set = giratinaForms(wild.party, *rule); !set) {
