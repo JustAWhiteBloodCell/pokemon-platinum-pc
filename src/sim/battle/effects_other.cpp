@@ -374,6 +374,23 @@ Result<void> playAttract(Context &c) {
 	return {};
 }
 
+// Destiny Bond (battle-moves.md, Destiny Bond): the user is bonded, with no draw of its own and no failure, and a
+// pass for the bond as for a status that lands; the bond acts in fainted() and ends at the user's next action
+// (beforeMove).
+Result<void> playDestinyBond(Context &c) {
+	BattleState &s = c.state;
+	if (s.count == kDoubleCount) {
+		return fail("battle: Destiny Bond in a double battle is not measured");
+	}
+	s.battlers[c.who].condition |= kDestinyBond;
+	Action a = actionOf(c, c.who);
+	a.hit = true;
+	pass(s);
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Sucker Punch (battle-moves.md, Sucker Punch): damage when its target has yet to use a move with power this
 // turn; else it fails after the accuracy draw, as Feint does.
 Result<void> playSuckerPunch(Context &c) {

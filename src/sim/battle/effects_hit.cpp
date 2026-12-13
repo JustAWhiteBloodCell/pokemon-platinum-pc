@@ -179,8 +179,17 @@ void strike(Context &c, std::uint8_t target, std::uint16_t dealt) {
 	}
 }
 
+// A faint in `c.who`'s action; a bonded foe takes the user down with it, the user's own faint after its
+// (battle-moves.md, Destiny Bond).
 Result<void> fainted(Context &c, std::uint8_t target) {
-	return knockedOut(c.state, target, c.data, c.turn);
+	Battler &foe = c.state.battlers[target], &self = c.state.battlers[c.who];
+	const bool bonded = foe.hp == 0 && (foe.condition & kDestinyBond) != 0 && target % 2 != c.who % 2 && self.hp > 0;
+	if (auto r = knockedOut(c.state, target, c.data, c.turn); !r || !bonded) {
+		return r;
+	}
+	c.turn.bonded[c.who] = true;
+	self.hp = 0;
+	return knockedOut(c.state, c.who, c.data, c.turn);
 }
 
 Action actionOf(const Context &c, std::uint8_t target) {

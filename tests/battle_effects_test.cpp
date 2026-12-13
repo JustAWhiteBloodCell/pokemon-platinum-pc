@@ -548,6 +548,28 @@ void attract() {
 	}
 }
 
+// Destiny Bond (battle-moves.md, Destiny Bond): a bonded foe knocked out by the player's hit takes the player down
+// with it; with the bond ended, the player stands. The bond ends as its holder next acts.
+void destinyBond() {
+	const Data d = data();
+	for (const bool bond : {true, false}) {
+		BattleState s = wild(5);
+		s.battlers[0].moves = {33, 0, 0, 0};
+		s.battlers[1].moves = {45, 0, 0, 0};
+		s.battlers[1].hp = 1;
+		s.battlers[1].speed = 1;  // the player first: the bond is still on the foe as it falls
+		s.battlers[1].condition = bond ? kDestinyBond : 0;
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t && s.battlers[1].hp == 0 && (s.battlers[0].hp == 0) == bond && t->bonded[0] == bond);
+	}
+	BattleState s = wild(5);
+	s.battlers[0].moves = {45, 0, 0, 0};
+	s.battlers[1].moves = {45, 0, 0, 0};
+	s.battlers[1].hp = s.battlers[1].maxHp = 300;
+	s.battlers[1].condition = kDestinyBond;
+	PT_CHECK(step(s, {.enemySlot = 0}, d) && (s.battlers[1].condition & kDestinyBond) == 0);
+}
+
 // Foresight (battle-moves.md, Foresight): no draw; once identified, a Ghost type takes a Normal move whose
 // row follows the chart's mark.
 void foresight() {
@@ -687,6 +709,7 @@ int main() {
 	doubleHit();
 	skillLink();
 	attract();
+	destinyBond();
 	foresight();
 	meanLook();
 	futureSight();

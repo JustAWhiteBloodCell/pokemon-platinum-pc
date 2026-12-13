@@ -52,6 +52,7 @@ const Family kLastResortFamily{.handler = playLastResort, .chosen = true, .aimed
 const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kAttractFamily{.handler = playAttract, .chosen = true, .aimed = true};
+const Family kDestinyBondFamily{.handler = playDestinyBond, .user = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
 const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
@@ -98,7 +99,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 172> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 173> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -231,6 +232,7 @@ const std::array<std::pair<Effect, const Family *>, 172> kFamilies{{
 	{Effect::Protect, &kProtectFamily},
 	{Effect::Taunt, &kTauntFamily},
 	{Effect::Attract, &kAttractFamily},
+	{Effect::DestinyBond, &kDestinyBondFamily},
 	{Effect::Curse, &kCurseFamily},
 	{Effect::Spite, &kSpiteFamily},
 	{Effect::Disable, &kDisableFamily},
@@ -308,7 +310,17 @@ Result<void> play(Context &c, const Move &m) {
 		return fail(std::format("battle: move of effect {} at a battler in the air or underground is not measured",
 		                        m.effect));
 	}
-	return family->handler(c);
+	if (auto r = family->handler(c); !r) {
+		return r;
+	}
+	// A bonded foe knocked out by a path that does not go through fainted() would miss its bond.
+	for (std::uint8_t b = 0; b < c.state.count; ++b) {
+		const Battler &other = c.state.battlers[b];
+		if (b != c.who && other.hp == 0 && (other.condition & kDestinyBond) != 0) {
+			return fail(std::format("battle: Destiny Bond's holder knocked out by effect {} is not measured", m.effect));
+		}
+	}
+	return {};
 }
 
 // Whether the family plays the move at its target field: a damaging one needs power and a kind that deals damage,
@@ -349,6 +361,7 @@ bool fits(const Family &f, const Move &m) {
 Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, const Data &data, Turn &turn) {
 	const Move &m = data.moves[id];
 	Battler &self = s.battlers[who];
+	self.condition &= ~kDestinyBond;  // the bond ends as its holder acts, before any check (battle-moves.md, Destiny Bond)
 	const bool confused = (self.condition & kConfusionTurns) != 0, biding = (self.condition & kBideTurns) != 0;
 	if (confused && self.status != 0) {
 		return fail(std::format("battle: battler {} both confused and with a status is not measured", who));

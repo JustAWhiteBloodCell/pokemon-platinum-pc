@@ -111,6 +111,7 @@ enum class Effect : std::uint16_t {
 	SuckerPunch = 248,  // damage only at a target about to use a move with power
 	Swagger = 118,      // the target's Attack two stages up, then confused
 	Attract = 120,      // the target, of the user's other gender, infatuated with the user
+	DestinyBond = 98,   // a foe that knocks the user out before its next action falls with it
 	Revenge = 185,  // Revenge and Avalanche: double power after damage from the target this turn
 	Toxic = 33,  // badly poisoned: each turn's end loses 1/16 of the maximum HP times a counter that rises
 	WillOWisp = 167,  // a burn
@@ -448,6 +449,8 @@ inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdent
 // A Ghost's Curse on the battler: it loses a quarter of its maximum HP at each turn's end (battle-moves.md,
 // Curse).
 inline constexpr std::uint32_t kCursed = 0x10000000;
+// Destiny Bond's bond on its user, until the user's next action (battle-moves.md, Destiny Bond).
+inline constexpr std::uint32_t kDestinyBond = 0x02000000;
 // Rage's mark on its user: each damaging hit it takes raises its attack by 1 (battle-moves.md, Rage).
 inline constexpr std::uint32_t kRaging = 0x00800000;
 // Bide's two turns of storing (battle-moves.md, Bide)

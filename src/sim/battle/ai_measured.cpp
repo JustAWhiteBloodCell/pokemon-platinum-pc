@@ -44,8 +44,8 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
                                      Effect::BeatUp};
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out; Minimize; Wake-Up Slap; Reflect and Light
-// Screen; Morning Sun; Feint; battle-moves.md, Rest; Attract).
-constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut,
+// Screen; Morning Sun; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
+constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond, Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut,
                                      Effect::Minimize, Effect::WakeUpSlap, Effect::Reflect,
                                      Effect::LightScreen, Effect::MorningSun, Effect::Recover, Effect::Roost,
                                      Effect::Rest,
@@ -118,7 +118,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 28> kMeasuredFlags{{
 constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic,
                                       Effect::Yawn};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
-constexpr std::array kStatusMeasured{Effect::Attract, Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
+constexpr std::array kStatusMeasured{Effect::Attract, Effect::DestinyBond, Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
                                      Effect::Bide, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
                                      Effect::Foresight, Effect::MeanLook, Effect::Haze, Effect::Imprison,
                                      Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
@@ -238,6 +238,10 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	}
 	if (e == Effect::SonicBoom && id != MoveId::SonicBoom) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 130 is not measured", id));
+	}
+	// The game's AI turns from Destiny Bond while its bond holds, by a rule not yet read (battle-moves.md, Destiny Bond).
+	if (e == Effect::DestinyBond && (self.condition & kDestinyBond) != 0) {
+		return fail("battle: the trainer AI with Destiny Bond while bonded is not measured");
 	}
 	if (e == Effect::MultiHit && self.ability == Ability::SkillLink) {
 		return fail("battle: the trainer AI with Skill Link and a multi-hit move is not measured");

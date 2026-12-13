@@ -349,6 +349,13 @@ void gamesTurns() {
 			for (std::size_t b = 0; b < 2 && !r.growth; ++b) {
 				want.battlers[b].moveEffects = s.battlers[b].moveEffects;
 			}
+			// The game clears a fallen holder's Destiny Bond after the record is taken; the battle is over by then
+			// (battle-moves.md, Destiny Bond).
+			for (std::size_t b = 0; b < 2; ++b) {
+				if (s.over && want.battlers[b].hp == 0) {
+					want.battlers[b].condition &= ~kDestinyBond;
+				}
+			}
 			const bool ok = s.battlers[0] == want.battlers[0] && s.battlers[1] == want.battlers[1] && ((s.over && !s.ran && !s.caught) || s.rng.state == want.rng) &&
 			                first == want.first;
 			same += ok;

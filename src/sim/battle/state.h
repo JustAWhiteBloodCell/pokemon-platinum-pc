@@ -283,6 +283,7 @@ struct Turn {
 	std::array<bool, 4> slept{};           // by battler: asleep as its move came (battle.md, Sleep)
 	std::array<bool, 4> frozen{};          // by battler: frozen as its move came (battle.md, Freeze)
 	std::array<bool, 4> infatuated{};      // by battler: its move stopped by infatuation (battle.md)
+	std::array<bool, 4> bonded{};          // by battler: taken down by a foe's Destiny Bond (battle-moves.md)
 	// by battler: its action spent recharging (battle-moves.md, Recharge)
 	std::array<bool, 4> recharged{};
 	std::array<bool, 4> flinched{};        // by battler: a flinch chance passed against it (battle.md, Flinching)

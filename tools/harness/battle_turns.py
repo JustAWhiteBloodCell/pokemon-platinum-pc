@@ -12,7 +12,7 @@ two-wild-interp.dst and balls-wild-interp.dst, 5 frames before the enemy's choic
 fields, pins the battle generator, and presses A every second: the player uses slot 0 every turn, or in a run case
 touches Run every second, or in a ball case throws its ball once the choice is made; a forced case writes the enemy's
 slot on every frame (battle_force.force_enemy). A turn ends when the next turn's choice makes its first draw, or 300
-frames after a battler's HP reaches 0, or 900 frames after the last draw in a run or ball case (the player got away,
+frames (the case's tail) after a battler's HP reaches 0, or 900 frames after the last draw in a run or ball case (the player got away,
 first 2, or held by Mean Look, -1, or caught it, first 3). Recorded per turn: the
 generator before that draw, both battlers, and who used a move first. Interpreter (exec and write hooks); about a
 minute a case, several at once. Prints numbers and ids only."""
@@ -78,6 +78,8 @@ class Case(NamedTuple):
 	flags: int | None = None  # the trainer AI's flags word, written over the trainer's at every choice
 	mine: tuple = ()  # the player's members after the first, each a copy of it with (species, moves)
 	items: tuple = ()  # the trainer's bag items, up to four, written over its own (the AI's work area + 0x39C)
+	tail: int = 300   # frames run after a battler's HP reaches 0 when the fallen holds a Destiny Bond, until both
+	                  # sides' HP are 0 (a fall with no bond waits 300)
 
 
 def u16(v: int) -> bytes:
@@ -814,6 +816,23 @@ CASES.update({
 	                                     (1, 0x2C): bytes([35, 15])}, flags=flags)
 	   for flags in (0x01, 0x03) for k in range(4)},
 })
+# Destiny Bond (194): the wild Starly knows it beside Tackle, against a strong player: at 30 HP and faster (its bond
+# comes before the player's knock-out); at 80 HP and faster (a bond from an earlier turn ends as it acts again); at 80
+# HP and slower (a bond made after the player's hit lasts into the next turn). The player's fall comes after the
+# Starly's message and drain: 900 frames are run after the first faint. Then a trainer's Pokémon with the two moves
+# under flags 0x01 and 0x03.
+DESTINY_BOND = 194
+BONDING = {**STRONG, (0, HP): u16(200), (0, MAX_HP): u16(200), (1, 0x0C): u16(DESTINY_BOND) + u16(33),
+           (1, 0x2C): bytes([5, 35])}
+CASES.update({f"dbond-{name}{k}": Case(WILD, (0x99000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+                                       {**BONDING, (1, 0x06): u16(speed), (1, HP): u16(hp), (1, MAX_HP): u16(hp)},
+                                       tail=900)
+              for i, (name, speed, hp) in enumerate((("fast", 200, 30), ("longfast", 200, 80), ("longslow", 5, 80)))
+              for k in range(8)})
+CASES.update({f"dbond-ai{flags}-{k}": Case(TRAINER, (0x99800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+                                           None, 4, {**BONDING, (1, HP): u16(80), (1, MAX_HP): u16(80)}, flags=flags,
+                                           tail=900)
+              for flags in (0x01, 0x03) for k in range(4)})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.
@@ -1671,6 +1690,7 @@ def battler_line(n: Nds, i: int) -> str:
 
 STATUS = 0x6C   # the battler's status word: 0x40 paralysed (battle.md, Paralysis)
 CONDITION = 0x70   # the condition word: bits 0-2 the confusion counter (battle.md, Confusion)
+DESTINY_BOUND = 0x02000000   # its Destiny Bond bit (battle-moves.md, Destiny Bond)
 HELD = 0x04000000  # in the condition word: held by Mean Look (battle-moves.md, Mean Look)
 
 
@@ -1787,7 +1807,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		if i == 0 or n.u16(BATTLERS + BATTLER_SIZE) == species[0] else None
 	hp = lambda i: n.u16(BATTLERS + BATTLER_SIZE * i + HP)
 	state["hp_open"] = (hp(0), hp(1))   # the first turn opens with the case's HP
-	ended = None
+	ended, bonded = None, False
 	switched = False
 	coming = [False]
 	lead = n.u16(BATTLERS)
@@ -1895,6 +1915,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				continue
 			if ended is None and (hp(0) == 0 or hp(1) == 0):
 				ended = n.frame
+				bonded = any(hp(i) == 0 and n.u32(BATTLERS + BATTLER_SIZE * i + CONDITION) & DESTINY_BOUND
+				             for i in (0, 1))
 			if case.switch == "turn1" and not switched and state["in_choice"]:
 				break
 		if (not case.run and state["first"] is not None and hp(0) > 0 and hp(1) > 0
@@ -1909,7 +1931,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			held = n.u32(BATTLERS + CONDITION) & HELD
 			turns.append(f"turn {state['rng']:08x} {-1 if held else 2} {state['lines']}")
 			break
-		if ended is not None and n.frame - ended >= 300 and not (case.switch == "faint" and not switched and hp(0) == 0):
+		waited = n.frame - ended if ended is not None else 0
+		if ended is not None and (waited >= 300 if not bonded else (hp(0) == 0 and hp(1) == 0 and waited >= 300)
+		                          or waited >= case.tail) and not (case.switch == "faint" and not switched and hp(0) == 0):
 			turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
 			break
 	n.hold()

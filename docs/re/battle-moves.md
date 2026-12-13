@@ -403,6 +403,24 @@ takes Ralts to -6 and never touches Magnemite. In captivate-male, with Ralts lef
 captivate-foes, the female Ralts lowers the male Turtwigs and Magnemite's always fails. 18 cases, 84 of 84 turns the
 same.
 
+## Destiny Bond
+
+**Effect 98** (Destiny Bond, move 194, the user): sets the user's condition bit 0x02000000 (battler +0x70), with no
+draw of its own and no failure, and two passes, as a status that lands. The bit is cleared as its holder next acts,
+before the checks that can stop the move (sleep, paralysis, confusion), and with the rest of the condition word at a
+switch or a faint; not at the turn's end, so a bond made after the foe's hit still holds when the foe hits first next
+turn. When a foe's action knocks the holder out, the foe's HP goes to 0 and it faints after the holder; a faint at
+the turn's end (poison, a burn) does not. No draw. (`likely`, from the explainer: the clear at 0x0224E7F4, the take-down
+in the faint loop after an action, sub_seq 83.) `confirmed`: `battle_turns.py`'s dbond cases, a wild Starly with
+Destiny Bond and Tackle against a strong player, at 30 HP faster than the player, and at 80 HP faster and slower:
+24 cases, 39 of 39 turns the same; with no take-down, 25 of 39; with the bond kept past its holder's action, 37 of
+39. In the game's record a fallen holder keeps its bit: the game clears it later in the faint, after the battle has
+ended, and the replay leaves it out there. The player's fall comes after the holder's message and HP drain, past the
+recorder's usual 300 frames: these cases run 900. Trainer's Pokémon with the two moves under flags 0x01 and 0x03:
+8 cases, 12 of 12 turns played the same. The AI there turned from Destiny Bond while its bond held, by a rule not
+read; the engine refuses that choice (5 turns). Refused, as not measured: a double battle, a holder knocked out by a
+move that does not go through the hit's faint, and the AI under flag 2 (it draws, 0x130A).
+
 ## Attract
 
 **Effect 120** (Attract, move 213): one accuracy draw; a target of the user's other gender (Captivate) that is not
