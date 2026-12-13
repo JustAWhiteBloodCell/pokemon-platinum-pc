@@ -21,7 +21,10 @@ For `README.md`, `docs/` and commit messages.
 
 ## README
 
-- Short. A Status row is at most about 20 words and links its doc. Counts, evidence, options and keys go in the doc.
+- Short. A Status row starts with its progress, `XX of YY`, measured from a list its doc keeps (screens, commands,
+  trainers, places), then at most about 20 words and a link to that doc. Evidence, options and keys go in the doc.
+- Above the table, one overall line: the places in story order that play with nothing refused, as XX of YY and a
+  percentage, from `pt_story`. Each count changes in the commit that moves it, with the date.
 - A change a player or contributor would notice updates the row, the text and the date in the same commit.
 - At most eight pictures of our own engine in `docs/screenshots/`.
 

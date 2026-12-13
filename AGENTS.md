@@ -64,5 +64,6 @@ History is a straight line: rebase, no merge commits. `main` only moves by fast-
 `tools/check.py` passes, the diff follows the steering pages for its area, behaviour changes have a test, docs
 match the code, and the summary says what was not verified. A change a player or contributor would notice (something new that works, a new tool, a part's status) also
 updates the README's Status table and text, and its date, in the same commit; the manager checks it at each push.
-Keep the README short: a Status row is at most about 20 words and links its doc; counts, evidence, options and keys
-go in the doc, not the README. The commit hook runs the same check; do not bypass it.
+Keep the README short: a Status row starts with its measured progress, XX of YY, then at most about 20 words and a
+link to its doc, which says what is counted and how. Update the count when the work moves it, and the overall line
+above the table with it. Evidence, options and keys go in the doc. The commit hook runs the same check; do not bypass it.

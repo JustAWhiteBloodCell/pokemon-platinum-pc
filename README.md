@@ -10,6 +10,10 @@ trainer battles, catch Pokémon, shop and save. In play, A starts Surf, Rock
 Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), Flash, Defog, Teleport, Dig and Sweet Scent. The Pokédex, the trainer card and the options open from the menu, drawn as the game's; the bag registers items for Y,
 gives them to the party, uses medicine, repels and the Escape Rope, and throws them away. Last updated 2026-12-13.
 
+**Overall: 63 of 124 places in story order (51%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
+scripts, counted by `pt_story`; [story](docs/re/battle.md#coverage)). A scripted walk from a new game has played
+5 of them through, to Sandgem Town.
+
 | | |
 |---|---|
 | <img src="docs/screenshots/city-enhanced.png" width="420"> | <img src="docs/screenshots/city-accurate.png" width="420"> |
@@ -21,26 +25,26 @@ gives them to the party, uses medicine, repels and the Escape Rope, and throws t
 | <img src="docs/screenshots/bag.png" width="420"> | <img src="docs/screenshots/battle.png" width="420"> |
 | The bag | A battle |
 
-| | Part | Now |
-|---|---|---|
-| ✅ | Overworld | Walking, running, the Bicycle, warps, doors with their walk out, lifts, step triggers and egg cycles with the game's timings; reflections and outlines ([view](docs/design/overworld-view.md), [play](docs/design/play.md), [bike](docs/re/field-movement.md), [reflection](docs/design/field-moves.md)) |
-| 🟡 | People and scripts | Scripts and level scripts run as the game runs them; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
-| 🟡 | Battles | Trainer battles, singles and multi, match the game turn by turn; what is played is counted in [battle](docs/re/battle.md#coverage) |
-| ✅ | Trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
-| 🟡 | Menus | Field, list and choice menus; the party, bag, mart, save and naming screens; egg hatch, Hall of Fame and credits ([field menus](docs/design/field-menus.md)) |
-| 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |
-| 🟡 | Saves | Read and written as the game does, records, score and Fashion Case included; a new game's save loads in the game ([saves](docs/re/saves.md)) |
-| 🟡 | Sound | Music, sound effects and cries in the field, Rowan's talk, the starter choice and battles, moves' sounds included ([play audio](docs/design/play-audio.md)) |
-| 🟡 | Field moves | Surf, Rock Climb, Waterfall, Strength, every party screen move with its spins and fades, Fly by the town map ([field moves](docs/design/field-moves.md), [town map](docs/design/town-map.md)) |
-| 🟡 | Pokédex | What it lists and records, and its unlocks, as the game does; list, entry and area pages with pictures drawn as the game's, in play too ([screen](docs/design/pokedex-screen.md)) |
-| 🟡 | Trainer card | Front and back from the player entry, built from the save, turned with A; Down shows the badge case ([card](docs/design/trainer-card.md)) |
-| 🟡 | Options | The options screen as the game's, kept in the save; play uses the frame, the text speed, the sound, the battle style and scene ([options](docs/design/options.md)) |
-| 🟡 | Controls | Keyboard and gamepad; F1 or the pad's View button opens a controls screen that rebinds by pressing ([controls](docs/design/controls.md)) |
-| 🟡 | Release | A Flatpak bundle for Linux and the Steam Deck; it asks for your ROM on the first run ([release](docs/design/release.md)) |
+| | Part | Progress | Now |
+|---|---|---|---|
+| 🟡 | Overworld | 19 of 21 movement kinds | Walking, running, the Bicycle, warps, doors with their walk out, lifts, step triggers and egg cycles with the game's timings; reflections and outlines ([view](docs/design/overworld-view.md), [play](docs/design/play.md), [bike](docs/re/field-movement.md), [reflection](docs/design/field-moves.md)) |
+| 🟡 | People and scripts | 491 of 720 commands; 3,474 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
+| 🟡 | Battles | 539 of 926 trainers | Trainer battles, singles and multi, match the game turn by turn; what is played is counted in [battle](docs/re/battle.md#coverage) |
+| ✅ | Trades | 4 of 4 trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
+| 🟡 | Menus | 5 of 13 screens scripts open | Field, list and choice menus; the party, bag, mart, save and naming screens; egg hatch, Hall of Fame and credits ([field menus](docs/design/field-menus.md)) |
+| 🟡 | Title and new game | 6 of 7 screens | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |
+| 🟡 | Saves | 23 of 38 sections | Read and written as the game does, records, score and Fashion Case included; a new game's save loads in the game ([saves](docs/re/saves.md)) |
+| 🟡 | Sound | 17 of 27 kinds of sound | Music, sound effects and cries in the field, Rowan's talk, the starter choice and battles, moves' sounds included ([play audio](docs/design/play-audio.md)) |
+| 🟡 | Field moves | 10 of 12 moves | Surf, Rock Climb, Waterfall, Strength, every party screen move with its spins and fades, Fly by the town map ([field moves](docs/design/field-moves.md), [town map](docs/design/town-map.md)) |
+| 🟡 | Pokédex | 3 of 6 pages | What it lists and records, and its unlocks, as the game does; list, entry and area pages with pictures drawn as the game's, in play too ([screen](docs/design/pokedex-screen.md)) |
+| 🟡 | Trainer card | 3 of 3 views | Front and back from the player entry, built from the save, turned with A; Down shows the badge case ([card](docs/design/trainer-card.md)) |
+| 🟡 | Options | 5 of 6 settings | The options screen as the game's, kept in the save; play uses all but the sound setting ([options](docs/design/options.md)) |
+| 🟡 | Controls | 3 of 7 lower-screen parts | Keyboard and gamepad; F1 or the pad's View button opens a controls screen that rebinds by pressing ([controls](docs/design/controls.md)) |
+| 🟡 | Release | 5 of 11 checks | A Flatpak bundle for Linux and the Steam Deck; it finds your ROM, or asks for it once ([release](docs/design/release.md)) |
 
 ## Play
 
-The release bundle installs with `flatpak install --user` and asks for your ROM on the first run; on a Steam Deck
+The release bundle installs with `flatpak install --user`, finds your ROM in the usual folders or asks for it once; on a Steam Deck
 add it to Steam as a non-Steam game ([release](docs/design/release.md)). To run a build of your own, Linux with
 [Flatpak](https://flatpak.org):
 
