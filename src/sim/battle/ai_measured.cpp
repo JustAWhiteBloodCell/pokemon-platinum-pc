@@ -34,9 +34,9 @@ std::uint32_t aiSpeed(const Battler &b, bool wind) {
 	return wind ? orderSpeed(b) * kTailwindFactor : orderSpeed(b);
 }
 
-// The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Swift; Lucky Chant; Lock-On;
+// The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Lucky Chant; Lock-On;
 // Teleport; Brave Bird; Close Combat; Double Hit; Imprison; Magnet Rise; Gyro Ball).
-constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,       Effect::LockOn,    Effect::Teleport,
+constexpr std::array kChantFlagsOnly{Effect::LuckyChant,       Effect::LockOn,    Effect::Teleport,
                                      Effect::RecoilThird, Effect::LowerOwnDefences, Effect::DoubleHit, Effect::Foresight,
                                      Effect::MeanLook,    Effect::Haze,             Effect::CrashOnMiss, Effect::Pursuit,
                                      Effect::FutureSight, Effect::Imprison,         Effect::MagnetRise, Effect::GyroBall,
@@ -79,7 +79,8 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 30> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 31> kMeasuredFlags{{
+	{Effect::NeverMiss, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Swift
 	{Effect::Refresh, kMagnitudeFlags},  // battle-moves.md, Refresh
 	{Effect::Recover, kMagnitudeFlags},  // battle-moves.md, Recover
 	{Effect::Fling, kMagnitudeFlags},    // battle-moves.md, Fling

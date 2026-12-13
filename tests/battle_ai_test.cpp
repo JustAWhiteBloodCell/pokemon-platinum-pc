@@ -288,6 +288,11 @@ void choices() {
 	s.battlers[1].moves = {kTakeDown, 33, 0, 0};
 	s.battlers[1].pp = {20, 35, 0, 0};
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
+	// Swift under flag 2 (battle-moves.md, Swift).
+	constexpr std::uint16_t kSwift = 129;
+	recoil.moves[kSwift] = mv(Effect::NeverMiss, 0, 60, 0, 0);
+	s.battlers[1].moves[0] = kSwift;
+	PT_CHECK(chooseEnemy(s, recoil).has_value());
 }
 
 // The trainer's switch-out test before its choice (battle.md, The trainer's switch-out test): with a reserve and a

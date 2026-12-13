@@ -866,6 +866,15 @@ CASES.update({f"recoil-low{flags}-{k}": Case(TRAINER, (0x9E900000 + 0x4D5E6F7 * 
                                                       (1, 0x0C): u16(TAKE_DOWN) + u16(33), (1, 0x2C): bytes([20, 35]),
                                                       (1, HP): u16(20), (1, MAX_HP): u16(100)}, flags=flags)
               for flags in (0x01, 0x03, 0x07) for k in range(6)})
+# Swift (129, effect 17) beside Tackle under flag 2, at the player's evasion stage 6, 9 and 11 and with the trainer's
+# Pokémon's accuracy at 1 (the 0x1E and 0x1F stage bytes).
+SWIFT = 129
+SWIFT_STAGES = {"even": {}, "near": {(0, 0x1F): bytes([9])}, "far": {(0, 0x1F): bytes([11])},
+                "blind": {(1, 0x1E): bytes([1])}}
+CASES.update({f"swift-{name}-{k}": Case(TRAINER, (0xA1000000 + 0x3C4D5E7 * k + i * 0x1000000) & 0xFFFFFFFF, None, 3,
+                                        {(1, 0x0C): u16(SWIFT) + u16(33), (1, 0x2C): bytes([20, 35]), **stages},
+                                        flags=0x07)
+              for i, (name, stages) in enumerate(SWIFT_STAGES.items()) for k in range(8)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

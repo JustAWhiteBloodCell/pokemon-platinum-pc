@@ -507,7 +507,13 @@ of 144 turns the same. In a double battle, Faint Attack (one target) for both pl
 Double Team or Sand Attack beside Tackle, and for the foes beside Tackle (flags 0x81): `battle_doubles.py`'s sure
 cases, 12 cases, 72 of 72 turns the same. The trainer's AI scores it as a damaging move under flags 0, 1, 5 and 7.
 
-**Not measured, refused by the engine:** the trainer's AI with effect 17 under other flags; a semi-invulnerable
+Flag 2 adds to it by the stages: at the target's evasion above +4 (stage 10) or the AI's own accuracy below -4, +1 and
+then a draw, below 100 nothing, else +1 more; at evasion above +2 or accuracy below -2, the draw alone; otherwise
+nothing. `confirmed`: `battle_turns.py`'s swift-even, -near, -far and -blind cases, the trainer's Swift beside Tackle
+under flags 0x07, at the player's evasion stage 6, 9 and 11 and at the trainer's Pokémon's accuracy 1: 32 cases with
+the older swift ones, 232 of 232 turns the same; without flag 2's terms, 160 of 184. The explainer read it first.
+
+**Not measured, refused by the engine:** the trainer's AI with effect 17 under flags 3, 4, 6 and from 8; a semi-invulnerable
 target. Swift in a double battle aims at both foes (battle-doubles.md, Double battles: spread moves).
 
 ## Vital Throw

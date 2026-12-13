@@ -96,6 +96,8 @@ constexpr std::uint8_t kHealOnOdds = 30, kHealWorthOdds = 20;
 constexpr std::uint8_t kHealSeenEffect = 195;
 // Flag 2's Refresh (battle-moves.md, Refresh): the change at a target below half its HP.
 constexpr std::uint32_t kRefreshTargetHp = 50;
+constexpr std::uint8_t kSwiftFar = 4, kSwiftNear = 2, kSwiftOdds = 100;
+constexpr int kSwiftChange = 1;
 constexpr int kRefreshChange = -1;  // the effect whose seen use skips the middle draw (not read further)
 constexpr int kBeamChange = 2, kBeamLow = -1;
 
@@ -318,6 +320,17 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			c.score[s] += kHealSlower;
 		} else if (own < kHealLowHp || !c.chance(s, kHealOnOdds, kHealFull)) {
 			c.chance(s, kHealWorthOdds, kHealWorth);
+		}
+	}
+	// Swift (battle-moves.md, Swift): +1 at a target's evasion above +4 or its own accuracy below -4, then a draw for
+	// +1; the draw alone above +2 or below -2.
+	if (m.effect == Effect::NeverMiss) {
+		const std::uint8_t evasion = c.target.stages[Evasion], accuracy = c.self.stages[Accuracy];
+		if (evasion > kNeutralStage + kSwiftFar || accuracy < kNeutralStage - kSwiftFar) {
+			c.score[s] += kSwiftChange;
+			c.chance(s, kSwiftOdds, kSwiftChange);
+		} else if (evasion > kNeutralStage + kSwiftNear || accuracy < kNeutralStage - kSwiftNear) {
+			c.chance(s, kSwiftOdds, kSwiftChange);
 		}
 	}
 	// Refresh (battle-moves.md, Refresh): -1 at a target below half its HP. No draw.
