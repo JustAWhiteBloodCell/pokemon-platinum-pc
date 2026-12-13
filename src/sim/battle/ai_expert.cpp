@@ -106,6 +106,13 @@ constexpr std::array<std::uint32_t, 3> kConfuseSteps{70, 50, 30};
 constexpr std::uint8_t kConfuseOdds = 128;
 constexpr int kConfuseChange = -1, kSwaggerFavour = 1;
 constexpr std::uint16_t kPsychUpMove = 244;
+// Close Combat (battle-moves.md, Close Combat): the HP the AI keeps it at, by the order.
+constexpr std::uint32_t kCombatFirstHp = 80, kCombatSecondHp = 60;
+constexpr int kCombatChange = -1;
+// Pursuit (battle-moves.md, Pursuit): the draw's odds and change, and the move a target may flee with.
+constexpr std::uint8_t kPursuitOdds = 128;
+constexpr int kPursuitFavour = 1;
+constexpr std::uint16_t kUTurnMove = 369;
 constexpr int kRefreshChange = -1;  // the effect whose seen use skips the middle draw (not read further)
 constexpr int kBeamChange = 2, kBeamLow = -1;
 
@@ -373,6 +380,33 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			for (std::size_t step = 1; step < kConfuseSteps.size() && theirs <= kConfuseSteps[step]; ++step) {
 				c.score[s] += kConfuseChange;
 			}
+		}
+	}
+	// Close Combat: -1 at a target that resists it; else -1 at 80% of its own HP or less when the target moves
+	// first, or 60% or less when the AI does. At equal speeds the order test draws once and reads the AI first.
+	if (m.effect == Effect::LowerOwnDefences) {
+		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] += kCombatChange;
+		} else {
+			if (targetSpeed == selfSpeed) {
+				c.rng.next();
+			}
+			if (own <= (targetSpeed > selfSpeed ? kCombatFirstHp : kCombatSecondHp)) {
+				c.score[s] += kCombatChange;
+			}
+		}
+	}
+	// Pursuit: a draw for +1 when the AI's battler came in this turn or at a Ghost or Psychic target; another at
+	// a target that knows U-turn (refused: the record of seen moves is not kept).
+	if (m.effect == Effect::Pursuit) {
+		if (std::ranges::find(target.moves, kUTurnMove) != target.moves.end()) {
+			return fail("battle: trainer AI flag 2 with Pursuit at a target that knows U-turn is not measured");
+		}
+		if (!c.settled || std::ranges::any_of(target.types, [](std::uint8_t t) {
+			    return t == raw(Type::Ghost) || t == raw(Type::Psychic);
+		    })) {
+			c.chance(s, kPursuitOdds, kPursuitFavour);
 		}
 	}
 	// Refresh (battle-moves.md, Refresh): -1 at a target below half its HP. No draw.

@@ -72,8 +72,15 @@ its special defence, fall one stage with no draw, also when the target faints; a
 `battle_turns.py`'s ccombat cases, as for Brave Bird: 18 cases, 78 of 78 turns the same, and the strong double cases.
 That a stage at its floor stays while the other falls is `likely`: no case started at the floor.
 
-**Not measured, refused by the engine:** Simple on the user, and the trainer's AI with effect 229 under flags past 0,
-1, 5 and 7.
+The trainer's AI under flag 2: -1 at a target that resists it (half or less, or immune); else -1 at 80% of its own HP
+or less when the target moves first, or at 60% or less when the AI does. At equal speeds the order test draws once and
+reads the AI first (Recharge). No other draw (the explainer's reading, `~/pt-explainer/out/ai-flag2-part2.txt`).
+`confirmed` by `battle_turns.py`'s combat cases, the trainer's Close Combat beside Tackle under flags 0x07 at its HP
+100%, 70% and 50%, slower, as fast as and faster than the player: 35 cases, 105 of 105 turns the same (with the
+pursuit cases, 279 of 279); without flag 2's terms, 220 of 241 of the two sets.
+
+**Not measured, refused by the engine:** Simple on the user, and the trainer's AI with effect 229 under flags 3, 4, 6
+and from 8.
 
 ## Double Hit
 
@@ -141,8 +148,15 @@ Pokémon's beside Tackle, and the Starly's Pursuit at the player's switch on the
 the same.
 
 **Not measured, refused by the engine:** a pursuer with a status or condition, Pressure on the battler leaving, a
-knock-out by Pursuit at a switch, the player's Pursuit at the trainer's switch, and the trainer's AI with effect 128
-under flags past 0, 1, 5 and 7.
+knock-out by Pursuit at a switch, the player's Pursuit at the trainer's switch, the trainer's AI with effect 128 under
+flags 3, 4, 6 and from 8, and under flag 2 at a target that knows U-turn (the record of seen moves is not kept).
+
+The trainer's AI under flag 2: when its battler came in this turn, or at a Ghost or Psychic target, a draw, below 128
+nothing, else +1; then at a target that knows U-turn (369) another such draw. The explainer read the first test
+(command 67) as unsure; the cases settle it as the battler's arrival on the turn. `confirmed` by `battle_turns.py`'s
+pursuit cases, the trainer's Pursuit beside Tackle under flags 0x07 at the player as a Grass, Ghost and Psychic type:
+36 cases, 174 of 174 turns the same; without the arrival test, 261 of 267 with the combat cases; without flag 2's
+terms, 225 of 243.
 
 ## Future Sight
 

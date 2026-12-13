@@ -34,14 +34,13 @@ std::uint32_t aiSpeed(const Battler &b, bool wind) {
 	return wind ? orderSpeed(b) * kTailwindFactor : orderSpeed(b);
 }
 
-// The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Lucky Chant; Lock-On;
-// Teleport; Brave Bird; Close Combat; Double Hit; Imprison; Magnet Rise; Gyro Ball).
-constexpr std::array kChantFlagsOnly{Effect::LuckyChant,       Effect::LockOn,    Effect::Teleport,
-                                     Effect::RecoilThird, Effect::LowerOwnDefences, Effect::DoubleHit, Effect::Foresight,
-                                     Effect::MeanLook,    Effect::Haze,             Effect::CrashOnMiss, Effect::Pursuit,
-                                     Effect::FutureSight, Effect::Imprison,         Effect::MagnetRise, Effect::GyroBall,
-                                     Effect::VitalThrow, Effect::Bounce, Effect::Dig, Effect::UTurn,
-                                     Effect::BeatUp};
+// The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Lucky Chant; Lock-On; Teleport;
+// Brave Bird; Double Hit; Imprison; Magnet Rise; Gyro Ball).
+constexpr std::array kChantFlagsOnly{Effect::GyroBall,    Effect::LuckyChant,  Effect::LockOn,    Effect::Teleport,
+                                     Effect::RecoilThird, Effect::DoubleHit,   Effect::Foresight, Effect::MeanLook,
+                                     Effect::Haze,        Effect::CrashOnMiss, Effect::FutureSight, Effect::Imprison,
+                                     Effect::MagnetRise,  Effect::VitalThrow,  Effect::Bounce,    Effect::Dig,
+                                     Effect::UTurn,       Effect::BeatUp};
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out; Minimize; Wake-Up Slap; Reflect and Light
 // Screen; Morning Sun; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
@@ -79,7 +78,9 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 33> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 35> kMeasuredFlags{{
+	{Effect::LowerOwnDefences, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // Close Combat
+	{Effect::Pursuit, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Pursuit
 	{Effect::Swagger, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Swagger
 	{Effect::Recharge, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Hyper Beam
 	{Effect::NeverMiss, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Swift

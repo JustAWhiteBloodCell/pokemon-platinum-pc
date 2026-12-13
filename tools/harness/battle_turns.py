@@ -901,6 +901,20 @@ CASES.update({f"tempo-{ability}-{flags}-{k}": Case(TRAINER, (0xA4000000 + 0x1A2B
                                                     (1, 0x0C): u16(CONFUSE_RAY) + u16(33),
                                                     (1, 0x2C): bytes([10, 35])}, flags=flags)
               for ability in (OBLIVIOUS, OWN_TEMPO) for flags in (0x01, 0x07) for k in range(5)})
+# Close Combat (370, effect 229) and Pursuit (228, effect 128) beside Tackle under flags 0x07: Close Combat at the trainer's Pokémon's HP 200, 140 and 100 of 200, slower (5), as fast (100) and faster (300)
+# than the player (100); Pursuit at the player as a Grass, Ghost (7) and Psychic (14) type.
+CLOSE_COMBAT, PURSUIT = 370, 228
+CASES.update({f"combat-{hp}-{speed}-{k}": Case(TRAINER, (0xA6000000 + 0x1B2C3D5 * k + hp * 0x10000 + speed)
+                                               & 0xFFFFFFFF, None, 3,
+                                               {(0, 0x06): u16(100), (1, 0x06): u16(speed),
+                                                (1, 0x0C): u16(CLOSE_COMBAT) + u16(33), (1, 0x2C): bytes([5, 35]),
+                                                (1, HP): u16(hp), (1, MAX_HP): u16(200)}, flags=0x07)
+              for hp in (200, 140, 100) for speed in (5, 100, 300) for k in range(4)})
+CASES.update({f"pursuit-{kind}-{k}": Case(TRAINER, (0xA7000000 + 0x1B2C3D5 * k + kind * 0x100000) & 0xFFFFFFFF,
+                                          None, 3, {(0, TYPES): bytes([kind, kind]),
+                                                    (1, 0x0C): u16(PURSUIT) + u16(33), (1, 0x2C): bytes([20, 35])},
+                                          flags=0x07)
+              for kind in (12, 7, 14) for k in range(6)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

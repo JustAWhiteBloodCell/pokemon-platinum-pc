@@ -307,6 +307,13 @@ void choices() {
 	recoil.moves[kConfuseRay] = mv(Effect::Confuse, 2, 0, 0, 100);
 	s.battlers[1].moves[0] = kConfuseRay;
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
+	// Close Combat and Pursuit under flag 2 (battle-moves.md, Close Combat; Pursuit).
+	constexpr std::uint16_t kCloseCombat = 370, kPursuit = 228;
+	recoil.moves[kCloseCombat] = mv(Effect::LowerOwnDefences, 0, 120, 1, 100);
+	recoil.moves[kPursuit] = mv(Effect::Pursuit, 1, 40, 17, 100);
+	s.battlers[1].moves = {kCloseCombat, kPursuit, 33, 0};
+	s.battlers[1].pp = {5, 20, 35, 0};
+	PT_CHECK(chooseEnemy(s, recoil).has_value());
 }
 
 // The trainer's switch-out test before its choice (battle.md, The trainer's switch-out test): with a reserve and a
