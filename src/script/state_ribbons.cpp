@@ -292,7 +292,11 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 	for (std::uint8_t &backdrop : s.backdrops) {
 		backdrop = static_cast<std::uint8_t>(r.get(1));
 	}
-	if (std::ranges::any_of(s.accessories, [](std::uint8_t c) { return c > kAccessoryMax; }) ||
+	bool overCap = false;
+	for (std::size_t id = 0; id < s.accessories.size(); ++id) {
+		overCap = overCap || s.accessories[id] > accessoryCap(id);
+	}
+	if (overCap ||
 		std::ranges::any_of(s.backdrops, [](std::uint8_t d) { return d > kBackdropNotOwned; })) {
 		return fail("the script state has a bad Fashion Case");
 	}

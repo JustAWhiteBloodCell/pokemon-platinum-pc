@@ -274,6 +274,7 @@ void writes() {
 	s->accessories[0] = 9;
 	s->accessories[7] = 3;
 	s->accessories[60] = 2;
+	s->accessories[99] = 1;
 	s->backdrops[17] = 0;
 	s->store[3] = 21;
 	s->storeSecond[0] = 5;
@@ -335,6 +336,7 @@ void writes() {
 	PT_CHECK(r->greetingsUnlocked == 0x3F && rom::le32(rom::Bytes(*out), 0xCEB4) == 0x80000001);
 	PT_CHECK(r->options == 0x4ED2 && r->repel == 150 && rom::Bytes(*out)[0x8073] == 150);
 	PT_CHECK(r->records == s->records && r->accessories == s->accessories && r->backdrops == s->backdrops);
+	PT_CHECK(rom::Bytes(*out)[0x4E38 + 0x20 + 4] == 0x40);  // accessory 99: bit 38 of the owned bits
 	PT_CHECK(r->storeSecond[0] == 5 && r->storeThird[39] == 7 && r->storeThirdPairs[39] == 3);
 	PT_CHECK(r->store[3] == 21 && r->sealCounts[79] == 99 && r->battlePoints == 9999 && r->capsules[0] != 44);
 	PT_CHECK(r->patchRecords == s->patchRecords && rom::Bytes(*out)[0x20C4 + 14 * 5 + 1] == 4 && r->poffins != 7);
@@ -573,6 +575,7 @@ void blockZero() {
 	test::put32(b, 0x4E38, 0x90000003);  // accessory 0 has 3, accessory 7 has 9
 	b[0x4E38 + 0x28] = 0x12;
 	b[0x4E38 + 0x28 + 17] = 1;
+	b[0x4E38 + 0x20 + 1] = 0x02;  // accessory 70 owned: bit 9
 	test::put32(b, 0x4644, 0x2345);              // section 14's record 0 in use
 	test::put32(b, 0x4644 + 0x74 * 10, 0x2345);  // and its last, 10
 	test::put32(b, 0x4644 + 0x74 * 3, 0x2344);   // not the mark
@@ -593,6 +596,7 @@ void blockZero() {
 	PT_CHECK(s && s->capsules[0] == 5 && s->sealCounts[4] == 7 && s->sealCounts[3] == 0 && s->battlePoints == 1234);
 	PT_CHECK(s && s->frontierMarks == 0x2001 && s->frontierByte == 9 && s->hallBits == 3);
 	PT_CHECK(s && s->accessories[0] == 3 && s->accessories[7] == 9 && s->accessories[1] == 0);
+	PT_CHECK(s && s->accessories[70] == 1 && s->accessories[69] == 0 && s->accessories[99] == 0);
 	PT_CHECK(s && s->backdrops[0] == 0x12 && s->backdrops[17] == 1);
 	PT_CHECK(s && s->usedRecords == (1u | 1u << 10) && s->usedPhotos == 1u << 4);
 	PT_CHECK(s && s->specialSlot[0] == 9 && s->specialSlot[1] == 0 && s->specialSlot.back() == 7);

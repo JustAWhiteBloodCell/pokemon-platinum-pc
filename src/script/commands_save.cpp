@@ -492,19 +492,55 @@ Result<Flow> onHideSaveInfo(Machine &m) {
 	return Flow::Continue;
 }
 
-// 466 (script-commands/400-499.md, Command 466): an accessory id and a count, both values; the count adds up to a cap.
+// 466 (script-commands/400-499.md, Command 466): an accessory id and a count, both values; the count adds up to the
+// id's cap (accessoryCap).
 Result<Flow> onGiveAccessory(Machine &m) {
 	auto read = values<2>(m);
 	if (!read) {
 		return std::unexpected(read.error());
 	}
 	const auto [id, count] = *read;
-	if (id >= kAccessoryLimit) {
+	if (id >= kAccessoryIds) {
 		return fail(std::format("466 with accessory {}: the game stops", id));
 	}
-	if (id < kAccessoryIds) {
-		std::uint8_t &have = m.state().accessories[id];
-		have = static_cast<std::uint8_t>(std::min<unsigned>(have + count, kAccessoryMax));
+	std::uint8_t &have = m.state().accessories[id];
+	have = static_cast<std::uint8_t>(std::min<unsigned>(have + count, accessoryCap(id)));
+	return Flow::Continue;
+}
+
+// 467 (script-commands/400-499.md, Command 467): an accessory id and a count (values), then a variable, which gets 1
+// when the case has room for that many more (accessoryCap), else 0. Goes on at once.
+Result<Flow> onAccessoryRoom(Machine &m) {
+	auto read = values<2>(m);
+	auto out = read ? m.u16() : std::unexpected(read.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto [id, count] = *read;
+	if (id >= kAccessoryIds) {
+		return fail(std::format("467 with accessory {}: not run in the game", id));
+	}
+	const bool room = unsigned{m.state().accessories[id]} + count <= accessoryCap(id);
+	if (auto set = setVariable(m.state(), *out, room ? 1 : 0); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
+// 470 (script-commands/400-499.md, Command 470): a backdrop id (a value), then a variable, which gets 1 when the
+// backdrop is owned, else 0. Goes on at once.
+Result<Flow> onBackdropOwned(Machine &m) {
+	auto read = values<1>(m);
+	auto out = read ? m.u16() : std::unexpected(read.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const std::uint16_t id = (*read)[0];
+	if (id >= kBackdropCount) {
+		return fail(std::format("470 with backdrop {}: the game stops", id));
+	}
+	if (auto set = setVariable(m.state(), *out, m.state().backdrops[id] != kBackdropNotOwned ? 1 : 0); !set) {
+		return std::unexpected(set.error());
 	}
 	return Flow::Continue;
 }
@@ -659,6 +695,8 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::AccessoryFind, onAccessoryFind);
 	c.set(Command::GiveAccessory, onGiveAccessory);
 	c.set(Command::GiveBackdrop, onGiveBackdrop);
+	c.set(Command::AccessoryRoom, onAccessoryRoom);
+	c.set(Command::BackdropOwned, onBackdropOwned);
 	c.set(Command::RecordRoom, onRecordRoom);
 	c.set(Command::MarkSection12, onMarkSection12);
 	c.set(Command::ResetSpecialSlot, onResetSpecialSlot);

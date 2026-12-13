@@ -197,7 +197,7 @@ void flow2() {
 		PT_CHECK(e.whiteOut && e.contexts.size() == 1);
 	}
 
-	// 466 adds to an accessory's count up to 9 and ignores ids 61-99; 469 records each new backdrop's order
+	// 466 adds to an accessory's count up to 9, and owns ids 61-99; 469 records each new backdrop's order
 	// (script-commands/400-499.md, Commands 466 and 469). Operands are values: 0x8004 holds 60.
 	{
 		Builder fc(1);
@@ -216,6 +216,7 @@ void flow2() {
 		std::array<std::uint8_t, script::kAccessoryIds> counts{};
 		counts[4] = 9;
 		counts[60] = 3;
+		counts[70] = 1;
 		PT_CHECK(e.accessories == counts);
 		PT_CHECK(e.backdrops[0] == 0 && e.backdrops[5] == 1 &&
 				 std::ranges::count(e.backdrops, script::kBackdropNotOwned) == script::kBackdropCount - 2);

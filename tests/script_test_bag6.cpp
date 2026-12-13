@@ -356,4 +356,33 @@ void bag6() {
 		PT_CHECK(found(300, seedFor(99), true) == 59 && found(1, seedFor(59), true) == 3);
 		PT_CHECK(!found(25, seedFor(0), false));
 	}
+	// 467 asks for room in the Fashion Case, 470 whether a backdrop is owned (tools/harness/script_fashion_case.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(accessoryRoom).u16(3).u16(7).u16(0x8000).op(accessoryRoom).u16(3).u16(8).u16(0x8001);
+		f.op(accessoryRoom).u16(70).u16(1).u16(0x8002).op(accessoryRoom).u16(70).u16(0).u16(0x8003);
+		f.op(backdropOwned).u16(0).u16(0x8004).op(backdropOwned).u16(3).u16(0x8005).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		s.accessories[3] = 2;
+		s.accessories[70] = 1;
+		s.backdrops[3] = 0;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		PT_CHECK(script::variable(s, 0x8000) == 1 && script::variable(s, 0x8001) == 0);
+		PT_CHECK(script::variable(s, 0x8002) == 0 && script::variable(s, 0x8003) == 1);
+		PT_CHECK(script::variable(s, 0x8004) == 0 && script::variable(s, 0x8005) == 1);
+		for (const auto &[command, id] : {std::pair{accessoryRoom, 100}, {backdropOwned, 18}}) {
+			Builder bad(1);
+			bad.entry(0);
+			bad.op(command).u16(static_cast<std::uint16_t>(id));
+			if (command == accessoryRoom) {
+				bad.u16(0);
+			}
+			bad.u16(0x8000).op(cmd::end);
+			const Blob bf = bad.done();
+			script::ScriptState t;
+			PT_CHECK(script::start(t, one(bf), {0, 0, 0}) && !script::step(t, commands, one(bf), {}));
+		}
+	}
 }

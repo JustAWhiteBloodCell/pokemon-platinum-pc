@@ -124,9 +124,10 @@ inline constexpr std::size_t kStoreBytes = 200;  // section 12's store (script-c
 inline constexpr std::size_t kStoreListBytes = 40;
 inline constexpr std::size_t kFrontierRecords = 100;  // section 23's u16 records below 0x64
 inline constexpr std::size_t kCapsuleBytes = 0x120, kSealKinds = 80;  // section 21's capsules and seal counts
-// The Fashion Case (script-commands/400-499.md, Commands 466 and 469; saves.md): a 4-bit count for each accessory below
-// kCountedAccessories, eight to a word, then from + 0x28 a byte for each backdrop.
-inline constexpr std::size_t kCountedAccessories = 61, kBackdrops = 18;
+// The Fashion Case (script-commands/400-499.md, Commands 466, 467, 469 and 470; saves.md): a 4-bit count for each
+// accessory below kCountedAccessories, eight to a word, then from + 0x20 a bit for each of the rest below kAccessories,
+// then from + 0x28 a byte for each backdrop.
+inline constexpr std::size_t kCountedAccessories = 61, kAccessories = 100, kBackdrops = 18;
 inline constexpr std::size_t signatureAt = 0x20, signatureBytes = 0x600;
 
 // The bag's pockets, in the order of the bag screen's tabs (docs/re/saves.md, "Bag").
@@ -270,7 +271,7 @@ struct Save {
 	std::uint64_t started = 0, fameEntered = 0;
 	std::array<std::uint8_t, cardCaseBytes> cardCase{};
 	std::array<std::uint8_t, recordsBytes> records{};  // as stored
-	std::array<std::uint8_t, kCountedAccessories> accessories{};  // the Fashion Case's counts
+	std::array<std::uint8_t, kAccessories> accessories{};  // the Fashion Case's counts, and 0 or 1 past the counted
 	std::array<std::uint8_t, kBackdrops> backdrops{};  // the order each was got in, or 0x12 for none
 	// What the card's stars test (trainer-card.md, Stars): section 23's first ten u16 (block 0 + 0x68E0) and section
 	// 12's word at block 0 + 0x3CE8.

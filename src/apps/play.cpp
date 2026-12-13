@@ -428,8 +428,9 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 		std::ranges::copy(*records, options.scripts.records.begin());
 		options.scripts.score = std::min((*records)[script::kScoreRecord], script::kScoreMax);
 	}
-	std::ranges::transform(save.accessories, options.scripts.accessories.begin(),
-	                       [](std::uint8_t n) { return std::min(n, script::kAccessoryMax); });
+	for (std::size_t id = 0; id < save.accessories.size(); ++id) {
+		options.scripts.accessories[id] = std::min(save.accessories[id], script::accessoryCap(id));
+	}
 	options.scripts.backdrops = save.backdrops;
 	options.playTime = {.hours = save.playHours, .minutes = save.playMinutes, .seconds = save.playSeconds};
 	options.currentBox = static_cast<std::uint8_t>(save.currentBox);

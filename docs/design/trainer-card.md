@@ -3,6 +3,9 @@
 The field menu's player entry opens the trainer card. What the game builds and draws is
 [re/trainer-card.md](../re/trainer-card.md); this page says what the engine does of it.
 
+**Views: 3 of 3.** The card's front, its back and the badge case, each drawn as below. What each still lacks (the
+badges' polish and rubbing, the fades, other figures) is in Not done.
+
 ## The record
 
 `sim::card::build` builds the card from a `formats::Save` and each species' regional number:

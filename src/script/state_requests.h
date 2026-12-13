@@ -303,11 +303,15 @@ struct VolumeFade {
 };
 inline constexpr std::uint8_t fullVolume = 127;
 inline constexpr std::size_t kSpecialSlotSize = 0x24;
-// The Fashion Case (script-commands/400-499.md, Commands 466 and 469): accessory counts by id, at most `kAccessoryMax`,
-// for ids below `kAccessoryIds` (466 ignores ids up to `kAccessoryLimit` and refuses the rest); and by backdrop id the
-// order it was got in, or `kBackdropNotOwned`.
-inline constexpr std::size_t kAccessoryIds = 61, kAccessoryLimit = 100, kBackdropCount = 18;
-inline constexpr std::uint8_t kAccessoryMax = 9, kBackdropNotOwned = 0x12;
+// The Fashion Case (script-commands/400-499.md, Commands 466, 467, 469 and 470): by accessory id below `kAccessoryIds`,
+// a count up to `kAccessoryMax` for ids below `kCountedAccessoryIds` and 0 or 1 (owned) for the rest; and by backdrop
+// id the order it was got in, or `kBackdropNotOwned`.
+inline constexpr std::size_t kCountedAccessoryIds = 61, kAccessoryIds = 100, kBackdropCount = 18;
+inline constexpr std::uint8_t kAccessoryMax = 9, kOwnedAccessoryMax = 1, kBackdropNotOwned = 0x12;
+// The most of accessory `id` the case holds.
+constexpr std::uint8_t accessoryCap(std::size_t id) {
+	return id < kCountedAccessoryIds ? kAccessoryMax : kOwnedAccessoryMax;
+}
 // The trainer score's cap (script-commands/600-699.md, Command 608).
 inline constexpr std::uint32_t kScoreMax = 99'999'999;
 // A timed run of 595 (script-commands/500-599.md, Command 595): its flag, the score event its end adds, and the seconds

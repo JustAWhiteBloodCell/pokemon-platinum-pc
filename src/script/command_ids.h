@@ -367,6 +367,8 @@ enum class Command : std::uint16_t {
 	MemberKnowsMove = 153,
 	HiddenPowerType = 767,
 	AccessoryFind = 535,
+	AccessoryRoom = 467,
+	BackdropOwned = 470,
 	PoffinHouseCheck = 472,
 	ClearVariable403E = 623,
 	BufferPlayerStarter = 219,

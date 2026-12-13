@@ -41,7 +41,7 @@ constexpr std::size_t frontierMarksAt = starValuesAt + 0x95C, frontierByteAt = s
 					  factoryBitsAt = starValuesAt + 0x1618, hallBitsAt = starValuesAt + 0x161C,
 					  castleBitsAt = starValuesAt + 0x1620, arcadeBitsAt = starValuesAt + 0x1624;
 constexpr std::size_t fashionAt = 0x4E38, backdropsAt = fashionAt + 0x28;
-constexpr std::size_t accessoriesPerWord = 8, accessoryBits = 4;
+constexpr std::size_t accessoriesPerWord = 8, accessoryBits = 4, ownedAccessoriesAt = fashionAt + 0x20;
 constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
 constexpr std::uint8_t profileMarkBit = 0x02, clearMarkBit = 0x01;
 constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the player (docs/re/saves.md)
@@ -191,6 +191,10 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	for (std::size_t id = 0; id < kCountedAccessories; ++id) {
 		const std::uint32_t word = le32(b, fashionAt + 4 * (id / accessoriesPerWord));
 		s.accessories[id] = static_cast<std::uint8_t>(word >> accessoryBits * (id % accessoriesPerWord) & 0xF);
+	}
+	for (std::size_t id = kCountedAccessories; id < kAccessories; ++id) {
+		const std::size_t bit = id - kCountedAccessories;
+		s.accessories[id] = static_cast<std::uint8_t>(b[ownedAccessoriesAt + bit / 8] >> bit % 8 & 1);
 	}
 	std::copy_n(b.begin() + backdropsAt, kBackdrops, s.backdrops.begin());
 	for (std::size_t i = 0; i < s.starValues.size(); ++i)
@@ -665,6 +669,12 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 		const auto shift = static_cast<unsigned>(accessoryBits * (id % accessoriesPerWord));
 		const std::uint32_t word = (le32(Bytes(b, saveBlockSize[0]), at) & ~(0xFu << shift)) | std::uint32_t{s.accessories[id] & 0xFu} << shift;
 		put32(b + at, word);
+	}
+	for (std::size_t id = kCountedAccessories; id < kAccessories; ++id) {
+		const std::size_t bit = id - kCountedAccessories;
+		std::uint8_t &byte = b[ownedAccessoriesAt + bit / 8];
+		const auto mask = static_cast<std::uint8_t>(1u << bit % 8);
+		byte = static_cast<std::uint8_t>(s.accessories[id] != 0 ? byte | mask : byte & ~mask);
 	}
 	std::ranges::copy(s.backdrops, b + backdropsAt);
 	b[profileFlagsAt] = static_cast<std::uint8_t>((b[profileFlagsAt] & ~profileMarkBit) | (s.profileMark ? profileMarkBit : 0));

@@ -6,6 +6,10 @@ order is [pokedex.md](../re/pokedex.md), The list, and the entry page's text ban
 their pictures. The field menu opens it in play ([field-menus.md](field-menus.md)), with the pictures and the area page. The lower
 screen and the area page's markers are not done.
 
+**Pages: 3 of 6.** The game's Pokédex has six pages: the list, and an entry's info, area, cry, size and forms pages.
+That list is public community knowledge, a `guess` until our harness opens each. The engine draws the list, the entry
+(info) page and the area page; the cry, size and forms pages are not built.
+
 ## The list page
 
 Every file is a member of `resource/eng/zukan/zukan.narc` unless the text names another archive.
