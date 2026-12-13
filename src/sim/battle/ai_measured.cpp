@@ -85,7 +85,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 60> kMeasuredFlags{{
 	{Effect::Disable, kMagnitudeFlags},       // battle-moves.md, Disable
 	{Effect::RecoilThird, kChantExpertFlags},  // battle-moves.md, Brave Bird
 	{Effect::FutureSight, kChantExpertFlags},  // battle-moves.md, Future Sight: flag 2 has no block
-	{Effect::Feint, kMagnitudeFlags},          // battle-moves.md, Feint
+	{Effect::Feint, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Feint
 	{Effect::Mist, kChantExpertFlags},         // battle-moves.md, Mist: flags 1 and 2 have no block
 	{Effect::Selfdestruct, kMagnitudeFlags},   // battle-moves.md, Self-Destruct
 	{Effect::MeanLook, kChantExpertFlags},     // battle-moves.md, Mean Look
@@ -108,7 +108,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 60> kMeasuredFlags{{
 	{Effect::Recycle, kMagnitudeFlags},  // battle-moves.md, Recycle
 	{Effect::Yawn, kMagnitudeFlags},     // battle-moves.md, Yawn
 	{Effect::PsychUp, kMagnitudeFlags},  // battle-moves.md, Psych Up
-	{Effect::MudSport, kSportFlags},
+	{Effect::MudSport, kSportFlags | aiFlag::mask(aiFlag::Bit::Status)},  // and flag 5's general draw
 	{Effect::WaterSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
 	{Effect::FollowMe, kSportFlags},

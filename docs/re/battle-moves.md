@@ -250,7 +250,7 @@ same. Without the halving in the AI's estimate, the foes' choices from the secon
 **The AI.** Flag 0 loads the target's ability once (Soundproof's load), and gives -10 when the AI's own battler carries
 the bit. Flag 2 gives -1 when the AI's HP is under half, else +1 at an Electric target and -1 at any other. Flags 1, 3
 and 7 do nothing for it. The explainer's reading; the cases' choices replay with it, but no case puts the AI under
-half its HP, so flag 2's -1 there is `likely`. The engine refuses Mud Sport under flags other than 0, 1, 2, 3 and 7.
+half its HP, so flag 2's -1 there is `likely`. The engine refuses Mud Sport under flags other than 0, 1, 2, 3, 5 and 7 (flag 5: Feint).
 
 ## Water Sport
 
@@ -983,6 +983,11 @@ Feint at a protected target is measured with Protect (see Protect and Detect).
 `confirmed` by `battle_turns.py`'s feint cases, Feint beside Tackle under flags 0x07, at a player using Tackle or
 Protect, and with the trainer's Pokémon badly poisoned: 16 cases, 64 of 64 turns the same; without the block, 0 of
 16. With the stalling draw ending the block, as the explainer first read it, 63 of 69 in five-turn cases.
+
+Flag 5 makes no draw for Feint, which the AI estimates as a damaging move; for Mud Sport it makes its one draw, +2
+at 100 or more (`~/pt-explainer/out/ai-flag5-and-232.txt`). `confirmed` by `battle_turns.py`'s chant5 cases, Mud
+Sport or Feint beside Tackle under flags 0x21, Feint at a player using Tackle or Protect: 18 cases, 72 of 72 turns
+the same; without flag 5's draw, 48 of 54.
 
 **Not measured:** flag 3's draw for it (refused); the recorded item.
 

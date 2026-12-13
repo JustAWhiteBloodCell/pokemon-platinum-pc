@@ -1060,6 +1060,14 @@ CASES.update({f"feint-{name}-{k}": Case(
 	TRAINER, (0xB8000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, 0x0C): u16(364) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
 	for i, (name, extra) in enumerate(FEINT_SETUPS.items()) for k in range(6)})
+# Flag 5 with Mud Sport (300) and Feint (364) beside Tackle under flags 0x21 (battle.md, Flag 5): Feint at a player
+# using Tackle or Protect.
+CASES.update({f"chant5-{name}-{k}": Case(
+	TRAINER, (0xC0000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x21)
+	for i, (name, move, extra) in enumerate((("mudsport", 300, {}), ("feint", 364, {}),
+	                                         ("feint-protect", 364, FEINT_SETUPS["protect"])))
+	for k in range(6)})
 # Sucker Punch under flags 1 and 2 (battle-moves.md, Sucker Punch): Sucker Punch (389) beside Tackle under flags
 # 0x07 and 0x27, at a plain player, a Dark one (resists) and a Ghost one (weak).
 CASES.update({f"sucker2-{setup}-{flags:x}-{k}": Case(
