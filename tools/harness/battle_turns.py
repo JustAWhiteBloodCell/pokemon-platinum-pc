@@ -833,6 +833,14 @@ CASES.update({f"dbond-ai{flags}-{k}": Case(TRAINER, (0x99800000 + 0x4D5E6F7 * k 
                                            None, 4, {**BONDING, (1, HP): u16(80), (1, MAX_HP): u16(80)}, flags=flags,
                                            tail=900)
               for flags in (0x01, 0x03) for k in range(4)})
+# Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
+# evasion two stages up.
+COMPOUND_EYES = 14
+CASES.update({f"eyes-{name}{k}": Case(WILD, (0x9A000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
+                                      {**LONG, **player_move(MEGA_KICK, 5), (0, ABILITY): bytes([COMPOUND_EYES]),
+                                       **edits})
+              for i, (name, edits) in enumerate((("plain", {}), ("evasive", {(1, 0x18 + 7): bytes([8])})))
+              for k in range(6)})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

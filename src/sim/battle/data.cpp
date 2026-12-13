@@ -85,7 +85,7 @@ namespace {
 // battle (beside a partner), with a held item, or with a status, and are refused only then; Aftermath is
 // refused as its battler faints (effects_hit.cpp).
 constexpr std::array kUnplayedAbilities{
-	Ability::SpeedBoost, Ability::CompoundEyes,
+	Ability::SpeedBoost,
 	Ability::ColorChange, Ability::RoughSkin, Ability::WonderGuard,
 	Ability::HugePower,
 	Ability::Truant,

@@ -1465,15 +1465,15 @@ in the table refuses the battle as an unplayed move does: at each turn's start, 
 ability that acts with a status. The table is in data.cpp (`abilityPlayed`); what each ability does is public
 knowledge, a `guess` for each until a harness run plays it.
 
-Refused always: Speed Boost, Compound Eyes, Color Change, Rough Skin, Wonder Guard, Huge Power, Poison Point,
-Truant, Forecast, Marvel Scale, Tangled Feet, Anger Point, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability,
-Stall, Forewarn, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, and Bad Dreams. Played in their own sections:
-Skill Link (Multi-hit moves). Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in a double
-battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status; Aftermath as
-its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused where they act,
-by the code that reads them: the rest, among them the pinch abilities, Levitate, Synchronize and the weather
-abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do nothing the battle reads (`guess`);
-Sturdy acts only on the one-hit moves, which are refused.
+Refused always: Speed Boost, Color Change, Rough Skin, Wonder Guard, Huge Power, Poison Point, Truant, Forecast,
+Marvel Scale, Tangled Feet, Anger Point, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability, Stall, Forewarn,
+Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, and Bad Dreams. Played in their own sections: Skill Link
+(Multi-hit moves), Compound Eyes (above). Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in
+a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status;
+Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused
+where they act, by the code that reads them: the rest, among them the pinch abilities, Levitate, Synchronize and the
+weather abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do nothing the battle reads
+(`guess`); Sturdy acts only on the one-hit moves, which are refused.
 
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
 Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634; with Rivalry, 662; with
@@ -1592,6 +1592,13 @@ attack cases, the player with either Tackling or Embering a wild Starly, and a t
 with Tackle and Ember, under flags 0x01 and 0x03: 38 cases, 174 of 174 turns the same. With Hustle's Attack
 not read, 141 of 149; its accuracy not read, 162 of 166; its accuracy cut on special moves too, 160 of 166;
 Pure Power not read, 132 of 142. Refused, as not measured: Hustle under Gravity.
+
+**Compound Eyes** (14): the attacker's accuracy chance, after the stage's ratio, is multiplied by 130/100,
+truncated (the explainer reads it at 0x0224F084, before the weather's; one-hit moves skip it). No draw; the AI does
+not read it in flags 0-2. Its field effect, a lead's better odds of a wild Pokémon's held item, is not played.
+`confirmed`: `battle_turns.py`'s eyes cases, the player's Mega Kick (accuracy 75) with it, at a neutral stage and at
+the Starly's evasion two stages up: 12 cases, 60 of 60 turns the same; with the boost not read, 51 of 54. Refused,
+as not measured: Compound Eyes under Gravity.
 
 **Flame Body** (49): after a hit with a move that touches lands on its holder and deals damage, with the
 toucher standing and free of a status, one draw: `draw % 10 < 3` burns the toucher. Water Veil, Leaf Guard in

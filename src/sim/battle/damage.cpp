@@ -95,6 +95,13 @@ Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &
 	const int combined = accuracy - evasion + kNeutralStage;
 	const int stage = std::clamp(combined, int{kMinStage}, int{kMaxStage});
 	std::uint32_t chance = move.accuracy * std::uint32_t{kAccuracyRatio[static_cast<std::size_t>(stage)]} / kPercent;
+	// Compound Eyes raises the chance after the stage's ratio (battle.md, Abilities); beside Gravity not measured.
+	if (attacker.ability == Ability::CompoundEyes) {
+		if (gravity) {
+			return fail("battle: Compound Eyes under Gravity is not measured");
+		}
+		chance = chance * kCompoundEyesPercent / kPercent;
+	}
 	if (gravity) {
 		chance = chance * kGravityAccuracyTop / kGravityAccuracyShare;
 	}

@@ -135,8 +135,23 @@ void weights() {
 	PT_CHECK(powerByWeight(2001) == kHeaviestPower && powerByWeight(9999) == kHeaviestPower);
 }
 
+// Compound Eyes (battle.md, Abilities): a 70-accuracy move's chance is 91 in 100.
+void compoundEyes() {
+	Battler eyes = measured();
+	eyes.ability = raw(Ability::CompoundEyes);
+	const Battler plain = measured();
+	const Move m = mv(Effect::PlainDamage, 1, 40, raw(Type::Normal), 70);
+	int landed = 0;
+	for (std::uint16_t draw = 0; draw < 100; ++draw) {
+		landed += hits(eyes, plain, m, draw, false, false).value_or(false) ? 1 : 0;
+	}
+	PT_CHECK(landed == 91);
+	PT_CHECK(!hits(eyes, plain, m, 0, true, false).has_value());  // under Gravity: refused
+}
+
 int main() {
 	damageAndStages();
+	compoundEyes();
 	abilityStages();
 	weights();
 	return test::finish("battle_damage_test");

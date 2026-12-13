@@ -623,6 +623,7 @@ inline constexpr std::uint8_t kWeatherEndless = 0xFF;
 inline constexpr std::uint16_t kSandShare = 16;
 inline constexpr std::uint32_t kSandDefenceTenths = 15;
 inline constexpr std::uint32_t kSandVeilPercent = 80;
+inline constexpr std::uint32_t kCompoundEyesPercent = 130;  // its holder's accuracy (battle.md, Abilities)
 inline constexpr std::uint16_t kWeatherHealShare = 4;
 // Sun's and rain's damage step after the spread 3/4: the move of the type it favours x 15 / 10, the other / 2
 // (battle-moves.md, Sunny Day; Rain Dance and Hail); Morning Sun's heal in sun, the maximum HP x 20 / 30, at
