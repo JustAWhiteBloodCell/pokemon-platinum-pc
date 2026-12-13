@@ -268,6 +268,21 @@ Result<void> lowerOwnDefences(Context &c, std::uint8_t, Action &) {
 	return {};
 }
 
+// Rapid Spin: after the hit, the user's bind and Leech Seed end. Its side's Stealth Rock and Toxic Spikes are
+// refused: whether it clears them is a `guess` (battle-moves.md, Rapid Spin).
+Result<void> spinAfter(Context &c, std::uint8_t, Action &) {
+	BattleState &s = c.state;
+	const std::size_t side = c.who % kSides;
+	if (s.rocks[side] || s.toxicSpikes[side] != 0) {
+		return fail("battle: Rapid Spin with hazards on the user's side is not measured");
+	}
+	Battler &self = s.battlers[c.who];
+	self.condition &= ~kTrapTurns;
+	s.trapper[c.who] = kNoBattler;
+	self.moveEffects &= ~(kSeeded | kSeeder);
+	return {};
+}
+
 // What a damaging hit does to its user, by the move's effect.
 // Wake-Up Slap wakes a target it leaves standing (battle-moves.md, Wake-Up Slap).
 Result<void> wakeAfter(Context &c, std::uint8_t target, Action &) {
@@ -278,7 +293,8 @@ Result<void> wakeAfter(Context &c, std::uint8_t target, Action &) {
 	return {};
 }
 
-const std::array<std::pair<Effect, AfterHit>, 5> kAfterHits{{
+const std::array<std::pair<Effect, AfterHit>, 6> kAfterHits{{
+	{Effect::RapidSpin, spinAfter},
 	{Effect::WakeUpSlap, wakeAfter},
 	{Effect::Drain, drainAfter},
 	{Effect::Recoil, quarterRecoil},

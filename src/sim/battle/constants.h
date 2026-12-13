@@ -109,6 +109,7 @@ enum class Effect : std::uint16_t {
 	Stomp = 150,
 	Teleport = 153,
 	Roar = 28,  // and Whirlwind
+	RapidSpin = 129,  // a hit, then the user's bind, Leech Seed and hazards cleared
 	BatonPass = 127,  // the user goes back, and what it keeps passes to the member that comes in
 	SuckerPunch = 248,  // damage only at a target about to use a move with power
 	Swagger = 118,      // the target's Attack two stages up, then confused

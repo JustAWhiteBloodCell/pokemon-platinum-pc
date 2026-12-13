@@ -1060,6 +1060,17 @@ move: the revenge5 cases, the same under flags 0x21 and 0x27, 15 cases, 45 of 45
 
 **Not measured:** flag 2 at an infatuated target (read, not run).
 
+## Rapid Spin
+
+**Effect 129** (Rapid Spin 229, Normal, physical, power 20) deals damage as plain damage, with the same draws and none
+of its own. After a hit, while the user stands, its bind ends (Wrap and the like, with the binder's hold), and so does
+Leech Seed on it (`~/pt-explainer/out/story-batch6-tail.txt`). `confirmed` by `battle_turns.py`'s spin cases, the
+player's Rapid Spin every turn against the wild Starly using Tackle, Wrap, or Leech Seed at a Normal player, six
+turns: 12 cases, 72 of 72 turns the same; with nothing cleared, 36 of 44.
+
+**Not measured, refused by the engine:** Rapid Spin with Stealth Rock or Toxic Spikes on the user's side (`guess`:
+it clears them too). The trainer's AI scores it as plain damage; no case has a trainer use it.
+
 ## Mist
 
 **Effect 46** (Mist 54, status, accuracy 0) puts Mist on the user's side for five turns: the turn of use and the

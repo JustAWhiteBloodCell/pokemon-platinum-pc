@@ -1085,6 +1085,13 @@ CASES.update({f"slow2-{move}-{order}-{k}": Case(
 	TRAINER, (0xBE000000 + 0x1D2E3F5 * k + i * 0x100 + move) & 0xFFFFFFFF, None, 3,
 	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07, compared=True)
 	for move in (196, 317, 341, 145) for i, (order, extra) in enumerate(ORDER.items()) for k in range(3)})
+# Rapid Spin (battle-moves.md, Rapid Spin): the player's Rapid Spin (229) every turn against the Starly using
+# Tackle, Wrap (35) or Leech Seed (73, at a Normal player), six turns.
+SPIN_FOES = {"tackle": (33, {}), "wrap": (35, {}), "seed": (73, {(0, TYPES): bytes([0, 0])})}
+CASES.update({f"spin-{name}-{k}": Case(WILD, (0xBF000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+                                       {**LONG, **player_move(229, 40), (1, 0x0C): u16(move), (1, 0x2C): bytes([20]),
+                                        **extra})
+              for i, (name, (move, extra)) in enumerate(SPIN_FOES.items()) for k in range(4)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14
