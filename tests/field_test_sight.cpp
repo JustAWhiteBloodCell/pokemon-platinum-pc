@@ -9,10 +9,12 @@ using sim::Seen;
 using sim::Sight;
 using sim::SightKind;
 
-// Zone 4's people as the tests place them: by index, tile and facing; the rest are hidden.
+// Zone 4's people as the tests place them, by index, tile and facing, with their events' script, sight and range.
 sim::Person at(std::uint16_t index, std::int32_t x, std::int32_t z, Facing facing) {
+	const formats::Person e = TestSource::sightPeople().at(index);
 	sim::Person p;
 	p.index = index, p.id = index, p.x = x, p.z = z, p.facing = facing;
+	p.script = e.script, p.sight = e.kind, p.range = e.parameter;
 	return p;
 }
 
@@ -129,6 +131,12 @@ void trainerSight() {
 	t.r.state.people.push_back(at(3, 30, 20, Facing::Up));
 	t.r.state.people.back().hidden = true;
 	PT_CHECK(!t.r.world.sight(t.r.state, t.r.scripts, true, [](std::uint16_t) -> Result<bool> { return true; }));
+
+	// A person 108 kept from another zone sees with what it brought: its index is not one of this zone's events.
+	t.r.state.people = {at(0, 10, 10, Facing::Down)};
+	t.r.state.people[0].index = 40;
+	t.player(10, 12);
+	PT_CHECK(t.look() == one({40, 6, Facing::Down, 2}));
 
 	// A person who sees the player with a script that names no trainer is an error.
 	t.r.state.people = {at(6, 10, 10, Facing::Down)};

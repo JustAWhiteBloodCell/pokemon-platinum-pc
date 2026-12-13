@@ -100,14 +100,6 @@ Result<std::uint16_t> trainerOf(std::uint16_t script) {
 Result<std::optional<Sight>> FieldWorld::sight(const FieldState &state, const script::ScriptState &scripts,
 											   bool twoUsable, const TrainerDoubled &doubled) {
 	const auto tile = playerTile(state);
-	std::vector<formats::Person> events;
-	for (const Person &p : state.people) {
-		auto e = talkEvent(state.zone, p.index);
-		if (!e) {
-			return std::unexpected(e.error());
-		}
-		events.push_back(*e);
-	}
 	// Whether the tile stops a person going `way` onto it at height `y`: the map, or another person when `people`.
 	const auto stops = [&](std::int32_t x, std::int32_t z, Facing way, std::int32_t y, bool people) -> Result<bool> {
 		auto p = permission(state.zone, x, z);
@@ -126,8 +118,8 @@ Result<std::optional<Sight>> FieldWorld::sight(const FieldState &state, const sc
 	// How far person `n` sees the player along its first way that reaches them unblocked, if any.
 	const auto sees = [&](std::size_t n) -> Result<std::optional<Seen>> {
 		const Person &p = state.people[n];
-		for (const Facing way : waysOf(events[n].kind, p.facing)) {
-			const auto distance = distanceTo(p.x, p.z, way, events[n].parameter, tile);
+		for (const Facing way : waysOf(p.sight, p.facing)) {
+			const auto distance = distanceTo(p.x, p.z, way, p.range, tile);
 			if (!distance) {
 				continue;
 			}
@@ -141,7 +133,7 @@ Result<std::optional<Sight>> FieldWorld::sight(const FieldState &state, const sc
 				open = !*stopped;
 			}
 			if (open) {
-				auto trainer = trainerOf(events[n].script);
+				auto trainer = trainerOf(p.script);
 				if (!trainer) {
 					return std::unexpected(trainer.error());
 				}
@@ -196,11 +188,11 @@ Result<std::optional<Sight>> FieldWorld::sight(const FieldState &state, const sc
 		}
 		// The partner: the first other person in order with sight kind 1 or 2 and the same trainer, seeing as the first.
 		for (std::size_t m = 0; m < state.people.size(); ++m) {
-			const std::uint16_t kind = events[m].kind;
+			const std::uint16_t kind = state.people[m].sight;
 			if (m == n || state.people[m].hidden || (kind != 1 && kind != kAllWays)) {
 				continue;
 			}
-			auto trainer = trainerOf(events[m].script);
+			auto trainer = trainerOf(state.people[m].script);
 			if (trainer && *trainer == seen.trainer) {
 				return Sight{SightKind::Double, {seen, Seen{state.people[m].index, seen.trainer, seen.direction,
 															seen.distance}}};

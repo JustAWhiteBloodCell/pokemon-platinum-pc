@@ -28,6 +28,8 @@ void people() {
 	PT_CHECK(r.state.people.size() == 3);
 	if (r.state.people.size() != 3)
 		return;
+	// Each keeps its event's script and sight kind (trainer-sight.md): person 0's are 1 and 3.
+	PT_CHECK(r.state.people[0].script == 1 && r.state.people[0].sight == 3 && r.state.people[0].range == 0);
 	const sim::Person &a = r.state.people[0], &b = r.state.people[1];
 	PT_CHECK(a.index == 0 && a.id == 4 && a.look == 5 && a.x == 7 && a.z == 7 && a.facing == Facing::Left);
 	// Grid 0 is flat at 0 for x < 16: the ground wins over the event's height.

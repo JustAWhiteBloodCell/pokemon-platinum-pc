@@ -70,6 +70,11 @@ struct Person {
 	bool unseen = false;
 	// The event's script is 0xFFFF: the game's status bit 0x02000000, and no script's id names the person (`namedBy`).
 	bool scriptless = false;
+	// The event's script, sight kind (word 6) and range (word 14), kept with the person (trainer-sight.md): a person
+	// 108 keeps can walk into a zone whose event file does not have it.
+	std::uint16_t script = 0;
+	std::uint16_t sight = 0;
+	std::uint16_t range = 0;
 	bool operator==(const Person &) const = default;
 };
 
