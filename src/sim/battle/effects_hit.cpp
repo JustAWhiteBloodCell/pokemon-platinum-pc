@@ -67,12 +67,21 @@ bool soundproofed(const Context &c, std::uint8_t target) {
 	       std::ranges::contains(kSoundMoves, static_cast<MoveId>(c.id));
 }
 
+// Whether No Guard on either battler makes the move hit, the accuracy draw made and not read (battle.md, Abilities).
+bool unguarded(const Context &c, std::uint8_t target) {
+	return c.state.battlers[c.who].ability == raw(Ability::NoGuard) ||
+	       c.state.battlers[target].ability == raw(Ability::NoGuard);
+}
+
 // The accuracy draw; a protection, then Soundproof, makes the move miss after it.
 Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 	BattleState &s = c.state;
 	const std::uint8_t who = c.who;
-	auto hit = hits(s.battlers[who], s.battlers[target], m, static_cast<std::uint16_t>(s.rng.next()),
-	                s.gravity != 0, veiled(s, who, target));
+	const auto draw = static_cast<std::uint16_t>(s.rng.next());
+	Result<bool> hit = true;
+	if (!unguarded(c, target)) {
+		hit = hits(s.battlers[who], s.battlers[target], m, draw, s.gravity != 0, veiled(s, who, target));
+	}
 	if (hit && s.locked[target] != 0 && s.lockedBy[target] == who) {
 		hit = true;
 	}
@@ -681,6 +690,9 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	// Spit Up has no random factor and so no draw for it (battle-moves.md, Stockpile, Spit Up and Swallow).
 	const std::uint8_t random = m.effect == Effect::SpitUp ? kRandomTop : randomFactor(s);
 	if (aloft(c, target, m)) {
+		if (unguarded(c, target)) {
+			return fail("battle: No Guard at a battler in the air or underground is not measured");
+		}
 		s.rng.next();  // in the air: the accuracy draw is made, and the move misses (battle-moves.md, Bounce)
 		a.hit = false;
 	} else if (m.effect == Effect::NeverMiss || m.effect == Effect::VitalThrow) {

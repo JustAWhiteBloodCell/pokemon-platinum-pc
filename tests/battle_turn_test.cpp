@@ -434,6 +434,13 @@ void turns() {
 		Battler fat = plain;
 		fat.ability = raw(Ability::ThickFat);
 		PT_CHECK(hit(rival, fat, 40, fire, same) == hit(plain, plain, 25, fire, same));  // 40, 20, 25
+		// Heatproof halves a Fire move's power, not a Normal one's, and Mold Breaker passes it.
+		Battler heat = plain, breaker = plain;
+		heat.ability = raw(Ability::Heatproof);
+		breaker.ability = raw(Ability::MoldBreaker);
+		PT_CHECK(hit(plain, heat, 40, fire, none) == hit(plain, plain, 20, fire, none));
+		PT_CHECK(hit(plain, heat, 40, normal, none) == hit(plain, plain, 40, normal, none));
+		PT_CHECK(hit(breaker, heat, 40, fire, none) == hit(breaker, plain, 40, fire, none));
 	}
 	// Cute Charm and infatuation (battle.md, Abilities; Infatuation): a contact hit on its holder infatuates
 	// a toucher of the other gender 3 times in 10; the same gender takes the draw and stays free. An

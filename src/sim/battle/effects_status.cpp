@@ -243,7 +243,10 @@ std::uint16_t residual(Battler &b) {
 		return 0;
 	}
 	if ((b.status & kBadlyPoisoned) == 0) {
-		return static_cast<std::uint16_t>(std::max(1, b.maxHp / kResidualShare));  // battle.md, Burn and poison
+		// battle.md, Burn and poison; Heatproof halves a burn's loss again, at least 1 (Abilities).
+		const int loss = std::max(1, b.maxHp / kResidualShare);
+		const bool heatproof = (b.status & kBurned) != 0 && b.ability == raw(Ability::Heatproof);
+		return static_cast<std::uint16_t>(heatproof ? std::max(1, loss / kHeatproofBurnShare) : loss);
 	}
 	const int share = std::max(1, b.maxHp / kToxicShare);
 	// The counter rises before the loss (battle-moves.md, Toxic).

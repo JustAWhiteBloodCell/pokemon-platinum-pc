@@ -770,6 +770,28 @@ CASES.update({
 	                               (1, 0x2C): bytes([35, 25])}, flags=flags)
 	   for flags in (0x01, 0x07) for k in range(6)},
 })
+# Heatproof (85): the wild Starly holds it and takes the player's Ember, also from a Mold Breaker (104) player; and
+# burned, with 200 HP and with 15, under the player's Growl. No Guard (99) on the player or on the Starly, and on the
+# Starly at a Mold Breaker player, with the player's Mega Kick (25, accuracy 75) every turn.
+HEATPROOF, NO_GUARD, MOLD_BREAKER, MEGA_KICK, GROWL = 85, 99, 104, 25, 45
+LOW_BURNED = {(1, HP): u16(15), (1, MAX_HP): u16(15), (1, 0x6C): bytes([BURNED])}
+CASES.update({
+	**{f"heatproof-{name}{k}": Case(WILD, (0x95000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
+	                                {**LONG, (1, ABILITY): bytes([HEATPROOF]), **edits})
+	   for i, (name, edits, count) in enumerate((
+	       ("ember", player_move(EMBER, 25), 6),
+	       ("mold", {**player_move(EMBER, 25), (0, ABILITY): bytes([MOLD_BREAKER])}, 3),
+	       ("burn", {**player_move(GROWL), (1, 0x6C): bytes([BURNED])}, 4),
+	       ("burnlow", {**player_move(GROWL), **LOW_BURNED}, 2)))
+	   for k in range(count)},
+	**{f"noguard-{name}{k}": Case(WILD, (0x96000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
+	                              {**LONG, **player_move(MEGA_KICK, 5), **edits})
+	   for i, (name, edits, count) in enumerate((
+	       ("self", {(0, ABILITY): bytes([NO_GUARD])}, 6),
+	       ("foe", {(1, ABILITY): bytes([NO_GUARD])}, 6),
+	       ("mold", {(0, ABILITY): bytes([MOLD_BREAKER]), (1, ABILITY): bytes([NO_GUARD])}, 3)))
+	   for k in range(count)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

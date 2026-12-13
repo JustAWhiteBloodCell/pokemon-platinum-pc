@@ -250,22 +250,30 @@ std::uint64_t pinchPower(const Battler &attacker, const Move &move) {
 	return power;
 }
 
-// The move's power after the defender's Thick Fat, then a pinch ability (battle.md, Abilities): a Fire or Ice
-// move's power is halved, truncated, at a Thick Fat holder, unless the attacker has Mold Breaker. Where a
-// pinch boost meets it, and a Normalize attacker's move, the order is not measured.
+// Whether the defender's ability halves the move's power (battle.md, Abilities): Thick Fat a Fire or Ice move's,
+// Heatproof a Fire move's, unless the attacker has Mold Breaker.
+bool powerHalved(const Battler &attacker, const Battler &defender, const Move &move) {
+	if (attacker.ability == Ability::MoldBreaker) {
+		return false;
+	}
+	return (defender.ability == Ability::ThickFat && (move.type == Type::Fire || move.type == Type::Ice)) ||
+	       (defender.ability == Ability::Heatproof && move.type == Type::Fire);
+}
+
+// The move's power after the defender's Thick Fat or Heatproof, then a pinch ability (battle.md, Abilities): the
+// power is halved, truncated. Where a pinch boost meets it, and a Normalize attacker's move, the order is not
+// measured.
 Result<std::uint64_t> thickFatPower(const Battler &attacker, const Battler &defender, const Move &move) {
-	const bool cut = defender.ability == Ability::ThickFat && attacker.ability != Ability::MoldBreaker &&
-	                 (move.type == Type::Fire || move.type == Type::Ice);
-	if (!cut) {
+	if (!powerHalved(attacker, defender, move)) {
 		return pinchPower(attacker, move);
 	}
 	if (attacker.ability == Ability::Normalize) {
-		return fail("battle: a Normalize move at Thick Fat is not measured");
+		return fail("battle: a Normalize move at Thick Fat or Heatproof is not measured");
 	}
 	if (pinchPower(attacker, move) != move.power) {
-		return fail("battle: a pinch boost at Thick Fat is not measured");
+		return fail("battle: a pinch boost at Thick Fat or Heatproof is not measured");
 	}
-	return techniquePower(attacker, move) / kThickFatShare;
+	return techniquePower(attacker, move) / kHalvedPowerShare;
 }
 
 // The power after Thick Fat and then the attacker's Rivalry (battle.md, Abilities): 125/100 at a defender of

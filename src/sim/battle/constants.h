@@ -586,6 +586,7 @@ inline constexpr std::uint32_t kParalysedSpeedShare = 4, kPinchShare = 3;
 // Shares of HP, as divisors: a hold's loss and poison's or a burn's of the maximum, a drain's and recoil's of the
 // damage (battle-moves.md, Wrap and Bind; battle.md, Burn and poison; Drain; battle-moves.md, Recoil).
 inline constexpr int kTrapShare = 16, kResidualShare = 8, kToxicShare = 16;
+inline constexpr int kHeatproofBurnShare = 2;  // a Heatproof battler's burn loss, halved again
 // The choice of a battler with no move that has PP: Struggle, from no slot (battle-moves.md, Struggle).
 inline constexpr std::uint8_t kStruggleSlot = 4;
 // Struggle's cost: a quarter of its user's maximum HP, at least 1.
@@ -637,7 +638,7 @@ inline constexpr std::array<std::uint16_t, 4> kProtectOdds{0xFFFF, 0x7FFF, 0x3FF
 inline constexpr std::uint8_t kContact = 0x01;
 inline constexpr std::uint32_t kTouchRoll = 10, kTouchOdds = 3;
 // Thick Fat (battle.md, Abilities): a Fire or Ice move's power over this at its holder.
-inline constexpr std::uint64_t kThickFatShare = 2;
+inline constexpr std::uint64_t kHalvedPowerShare = 2;  // Thick Fat, Heatproof
 // Hustle and Pure Power (battle.md, Abilities): Hustle's Attack and its physical accuracy, in hundredths;
 // Pure Power's Attack factor.
 inline constexpr std::uint32_t kHustleAttackPercent = 150, kHustleAccuracyPercent = 80, kPurePowerFactor = 2;

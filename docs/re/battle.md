@@ -457,8 +457,9 @@ draw: below the chance mod 100, with the target standing, a target with no statu
 cannot reach (Fire for a burn; Poison or Steel for poison) is burned (status bit 0x10) or poisoned (0x08). Synchronize
 (28) on the target passes it back to a user with no status, as it does paralysis.
 
-**The turn's end.** Each battler burned or poisoned loses an eighth of its maximum HP, rounded down, at least 1, with
-no draw, in the turn's order (the explainer reads the speed list, each battler's steps before the next's).
+**The turn's end.** Each battler burned or poisoned loses an eighth of its maximum HP, rounded down, at least 1 (a
+burned Heatproof battler half that, at least 1: Abilities), with no draw, in the turn's order (the explainer reads
+the speed list, each battler's steps before the next's).
 
 **A faint at the turn's end.** A battler the loss brings to 0 HP faints there, as one knocked out by a hit, in a single
 battle as in a double. `confirmed` up to the faint: the pfang cases (battle-moves.md, Poison Fang) bring 7 battlers to 0
@@ -1461,16 +1462,15 @@ in the table refuses the battle as an unplayed move does: at each turn's start, 
 ability that acts with a status. The table is in data.cpp (`abilityPlayed`); what each ability does is public
 knowledge, a `guess` for each until a harness run plays it.
 
-Refused always: Speed Boost, Compound Eyes, Color Change, Rough Skin, Wonder Guard, Huge
-Power, Poison Point, Truant, Forecast, Marvel Scale, Tangled Feet, Anger Point, Heatproof, Dry
-Skin, Download, Iron Fist, Poison Heal, Adaptability, Skill Link, No Guard, Stall, Forewarn,
-Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, and Bad Dreams. Refused only where they act:
-Lightning Rod, Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held
-item; Shed Skin and Early Bird with a status; Aftermath as its battler faints; Shadow Tag, Arena Trap and
-Magnet Pull at a run or a switch. Played or refused where they act, by the code that reads them: the rest,
-among them the pinch abilities, Levitate, Synchronize and the weather abilities. Stench, Illuminate, Pickup,
-Honey Gather, Anticipation and Frisk do nothing the battle reads (`guess`); Sturdy acts only on the one-hit
-moves, which are refused.
+Refused always: Speed Boost, Compound Eyes, Color Change, Rough Skin, Wonder Guard, Huge Power, Poison Point,
+Truant, Forecast, Marvel Scale, Tangled Feet, Anger Point, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability,
+Skill Link, Stall, Forewarn, Tinted Lens, Filter, Slow Start, Scrappy, Solid Rock, and Bad Dreams. Refused only
+where they act: Lightning Rod, Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden
+with a held item; Shed Skin and Early Bird with a status; Aftermath as its battler faints; Shadow Tag, Arena Trap
+and Magnet Pull at a run or a switch. Played or refused where they act, by the code that reads them: the rest, among
+them the pinch abilities, Levitate, Synchronize and the weather abilities. Stench, Illuminate, Pickup, Honey Gather,
+Anticipation and Frisk do nothing the battle reads (`guess`); Sturdy acts only on the one-hit moves, which are
+refused.
 
 With the table, 490 single-battle trainers had nothing refused up front, from 722; with Intimidate and Natural
 Cure played, 570; with Static, 598; with Thick Fat, 616; with Cute Charm, 634; with Rivalry, 662; with
@@ -1527,6 +1527,22 @@ from the explainer). `confirmed`: `battle_turns.py`'s fat cases, a wild Starly w
 player's Ember or Powder Snow, and a trainer's Pokémon with Tackle and Ember choosing under flags 0x01 and
 0x07 at a player with it: 23 cases, 103 of 103 turns the same. With the power not cut, 8 of 31 turns, and on
 the AI cases alone 8 of 20. Refused, as not measured: a pinch boost or a Normalize move at a holder.
+
+**Heatproof** (85): a Fire move's power is halved, truncated, at its holder, unless the attacker has Mold Breaker,
+as Thick Fat's is; and a burned holder's loss at the turn's end, an eighth of its maximum HP at least 1, is halved
+again, at least 1 (Burn and poison). No draw. The explainer reads both at 0x0225A922 and in the burn's battle script,
+with Mold Breaker's path through a per-battler word (`likely`). `confirmed`: `battle_turns.py`'s heatproof cases, a
+wild Starly with Heatproof taking the player's Ember, also from a Mold Breaker player, and burned under the
+player's Growl with 200 HP and with 15 (a loss of 1): 15 cases, 75 of 75 turns the same. Refused as Thick Fat's are.
+
+**No Guard** (99): a move used by or at its holder hits. The accuracy draw is still made, and its result is not read;
+a protection still blocks the move (the explainer reads the override at 0x0224F274, after the accuracy test;
+`likely`). The defender's No Guard counts against a Mold Breaker attacker. `confirmed`: `battle_turns.py`'s
+noguard cases, Mega Kick (accuracy 75) by a player with No Guard, at a Starly with it, and from a Mold Breaker
+player at a Starly with it, five turns each: 15 cases, 75 of 75 turns the same, no miss. With the rule off, 36 of
+47. Refused, as not measured: a holder at a battler in the air or underground (the explainer reads a hit, `guess`).
+The one-hit moves, which No Guard also reaches, are refused on their own. The trainer AI's No Guard rules are in
+The AI's ability guess.
 
 **Rivalry** (79): the attacker's power is multiplied by 125/100 at a defender of its own gender and by 75/100
 at the other, truncated, after Thick Fat (40, 20, 25); nothing when either is genderless. No draw, no message;
