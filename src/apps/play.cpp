@@ -279,6 +279,12 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{tutor.error().message});
 	}
 	game->tutorMoves_ = std::move(*tutor);
+	auto eggData = sim::day_care::readEggData(image, tree, game->wildWorld_->machineMoves,
+											  game->wildWorld_->battle.species.size());
+	if (!eggData) {
+		return std::unexpected(eggData.error());
+	}
+	game->eggData_ = std::move(*eggData);
 	auto looks = script::readLooks(code);
 	if (!looks) {
 		return std::unexpected(Error{looks.error().message});

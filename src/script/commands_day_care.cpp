@@ -219,6 +219,7 @@ void addDayCareCommands(Commands &c) {
 	c.set(Command::DayCareLeave, onLeave);
 	c.set(Command::DayCareTakeBack, onTakeBack);
 	c.set(Command::DayCareRefuse, [](Machine &m) -> Result<Flow> { return ask(m, DayCareAction::Refuse, 0); });
+	c.set(Command::DayCareGiveEgg, [](Machine &m) -> Result<Flow> { return ask(m, DayCareAction::GiveEgg, 0); });
 	c.set(Command::DayCareVariable, onVariableUnused);
 	c.set(Command::DayCareNothing, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 	c.set(Command::DayCareNothingToo, [](Machine &) -> Result<Flow> { return Flow::Continue; });

@@ -350,7 +350,7 @@ target_include_directories(rom_pick_test PRIVATE src)
 target_link_libraries(rom_pick_test PRIVATE SDL3::SDL3 pt_rom)
 add_test(NAME rom_pick COMMAND rom_pick_test)
 # The Day Care's slots, their experience and the egg's roll (script-commands/400-499.md, The Day Care).
-add_library(pt_day_care STATIC src/sim/day_care.cpp)
+add_library(pt_day_care STATIC src/sim/day_care.cpp src/sim/day_care_egg.cpp)
 target_link_libraries(pt_day_care PUBLIC pt_battle)
 add_executable(day_care_test tests/day_care_test.cpp)
 target_link_libraries(day_care_test PRIVATE pt_day_care)

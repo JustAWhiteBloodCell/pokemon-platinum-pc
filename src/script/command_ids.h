@@ -518,7 +518,7 @@ enum class Command : std::uint16_t {
 	DayCareVariable = 421,
 	DayCareNothing = 422,
 	DayCareNothingToo = 423,
-	DayCareRefuse = 424,
+	DayCareRefuse = 424, DayCareGiveEgg = 425,
 	DayCarePrice = 426,
 	DayCareLevels = 430,
 	DayCareMemberSpecies = 431,

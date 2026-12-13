@@ -32,6 +32,7 @@
 #include "sim/clock.h"
 #include "sim/field.h"
 #include "sim/day_care.h"
+#include "sim/day_care_egg.h"
 #include "sim/form.h"
 #include "sim/mart.h"
 #include "sim/traded.h"

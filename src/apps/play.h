@@ -365,6 +365,7 @@ private:
 	std::uint32_t groupId_ = 0;
 	std::optional<std::array<std::vector<std::uint16_t>, 4>> fixedPhrase_;  // 682's (fixedPhraseWords)
 	std::vector<script::TutorMove> tutorMoves_;  // 742's and 748's table, from overlay 5
+	sim::day_care::EggData eggData_;  // what 425's egg is built from
 	std::vector<formats::trade::Record> trades_;  // fld_trade.narc's records, by trade
 	std::vector<std::uint16_t> tradeWanted_;      // each trade's wanted species, for 550 and 552
 	sim::form::Records formRecords_;  // the forms' own personal records (saves.md, Forms)

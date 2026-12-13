@@ -536,9 +536,9 @@ struct TradeDemo {
 
 // What 432, 420 and 424 ask of whoever keeps the party and the Day Care (script-commands/400-499.md, The Day Care):
 // leave party member `index` in the first empty slot, take slot `index` back with its species into `variable`, or
-// clear the waiting egg and the egg cycle's steps.
-enum class DayCareAction : std::uint8_t { Leave, TakeBack, Refuse };
-inline constexpr DayCareAction kLastDayCareAction = DayCareAction::Refuse;
+// clear the waiting egg and the egg cycle's steps, or give the waiting egg (425) and then clear them.
+enum class DayCareAction : std::uint8_t { Leave, TakeBack, Refuse, GiveEgg };
+inline constexpr DayCareAction kLastDayCareAction = DayCareAction::GiveEgg;
 struct DayCareAsk {
 	DayCareAction action = DayCareAction::Leave;
 	std::uint16_t index = 0, variable = 0;

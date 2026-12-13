@@ -5,6 +5,7 @@
 
 #include "rom_fixture.h"
 #include "sim/day_care.h"
+#include "sim/day_care_egg.h"
 
 using namespace pt;
 using test::failures;
@@ -34,6 +35,10 @@ sim::battle::Data data() {
 	}
 	d.growth = {table};
 	d.learnsets.resize(400);
+	d.moves.resize(400);
+	for (auto &m : d.moves) {
+		m.pp = 10;
+	}
 	return d;
 }
 
@@ -142,6 +147,55 @@ void everstone() {
 	PT_CHECK(!"no seed below 64 passes both draws");
 }
 
+// 425's egg: the mother's first stage, the special species, the incense, and the moves in their order.
+void eggs() {
+	auto d = data();
+	constexpr std::uint16_t kTackle = 33, kAbsorb = 71, kEggMove = 200, kSwordsDance = 14, kOther = 99;
+	constexpr std::uint16_t kWynaut = 360, kWobbuffet = 202, kLaxIncense = 255;
+	d.learnsets[kTurtwig] = {{1, kTackle}, {9, kAbsorb}};
+	d.species[kTurtwig].machineMoves[0] = 1;
+	for (const std::uint16_t s : {kWynaut, kWobbuffet, dc::kNidoranFemale, dc::kNidoranMale}) {
+		d.species[s].eggGroups = {kMonsterGroup, kMonsterGroup};
+		d.species[s].genderRatio = kHalfFemale;
+	}
+	dc::EggData egg;
+	egg.preEvolution.assign(400, 0);
+	egg.preEvolution[kGrotle] = kTurtwig;
+	egg.incense[0] = {kWynaut, kLaxIncense, kWobbuffet};
+	egg.eggMoves = {static_cast<std::uint16_t>(kTurtwig + dc::kEggMovesMark), kEggMove, 201, 20001, 5};
+	egg.machineMoves[0] = kSwordsDance;
+	PT_CHECK((dc::eggMovesOf(egg, kTurtwig) == std::vector<std::uint16_t>{kEggMove, 201}));
+	const auto made = [&](Battler a, Battler b, std::uint32_t personality) {
+		dc::DayCare care;
+		care.slots = {dc::Slot{a, 0}, dc::Slot{b, 0}};
+		care.egg = personality;
+		sim::Lcg field{5};
+		return dc::makeEgg(care, field, 77, d, egg);
+	};
+	Battler mother = pokemon(kGrotle, kFemale, 1), father = pokemon(kTurtwig, kMale, 2);
+	mother.moves = {kAbsorb, 0, 0, 0};
+	father.moves = {kEggMove, kSwordsDance, kAbsorb, kOther};
+	auto e = made(father, mother, 0x1234);
+	PT_CHECK(e && e->species == kTurtwig && e->egg && e->personality == 0x1234 && e->trainerId == 77);
+	PT_CHECK(e && (e->moves == std::array<std::uint16_t, 4>{kTackle, kEggMove, kSwordsDance, kAbsorb}));
+	const Battler ditto = pokemon(dc::kDitto, 0, 1);
+	e = made(ditto, pokemon(kWynaut, kMale, 2), 0x1234);
+	PT_CHECK(e && e->species == kWobbuffet);
+	Battler holding = ditto;
+	holding.item = kLaxIncense;
+	e = made(holding, pokemon(kWynaut, kMale, 2), 0x1234);
+	PT_CHECK(e && e->species == kWynaut);
+	e = made(pokemon(dc::kNidoranFemale, kFemale, 2), ditto, 0x8000 | 0x1234);
+	PT_CHECK(e && e->species == dc::kNidoranMale);
+	e = made(pokemon(dc::kNidoranFemale, kFemale, 2), ditto, 0x1234);
+	PT_CHECK(e && e->species == dc::kNidoranFemale);
+	dc::DayCare none;
+	sim::Lcg field{0};
+	PT_CHECK(!dc::makeEgg(none, field, 0, d, egg));
+	PT_CHECK(!dc::readIncense(std::vector<std::uint8_t>(53)) && dc::readIncense(std::vector<std::uint8_t>(54)));
+	PT_CHECK(!dc::readEggMoves(std::vector<std::uint8_t>(2 * dc::kEggMovesWords - 1)));
+}
+
 }  // namespace
 
 int main() {
@@ -149,5 +203,6 @@ int main() {
 	leavesAndTakesBack();
 	steps();
 	everstone();
+	eggs();
 	return test::finish("day_care_test");
 }

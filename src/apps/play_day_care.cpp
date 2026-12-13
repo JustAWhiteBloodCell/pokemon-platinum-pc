@@ -116,6 +116,22 @@ rom::Result<void> Game::serveDayCare(sim::wild::State &wild, script::ScriptState
 		}
 		return {};
 	}
+	case script::DayCareAction::GiveEgg: {
+		// The game does not check for room; its script does (`guess`), so a full party is refused here.
+		if (constexpr std::size_t kPartyLimit = 6; wild.party.size() >= kPartyLimit) {
+			return std::unexpected(Error{"425: the party is full"});
+		}
+		auto egg = sim::day_care::makeEgg(dayCare_, wild.field, wild.trainerId, wildWorld_->battle, eggData_);
+		if (!egg) {
+			return std::unexpected(Error{"425: " + egg.error().message});
+		}
+		constexpr std::uint8_t kEggTerrain = 0;
+		wild.caught.push_back({egg->personality, sim::battle::kPokeBall, 0, kEggTerrain, 0, sim::day_care::kDayCarePlace});
+		wild.party.push_back(*egg);
+		dayCare_.egg = 0;
+		eggSteps_ = 0;
+		return {};
+	}
 	case script::DayCareAction::Refuse:
 		dayCare_.egg = 0;
 		eggSteps_ = 0;

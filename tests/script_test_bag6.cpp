@@ -500,4 +500,14 @@ void bag6() {
 			PT_CHECK(script::start(t, one(bf), {0, 0, 0}) && !script::step(t, commands, one(bf), none));
 		}
 	}
+	// 425 asks for the waiting egg and goes on in the next frame (tools/harness/day_care_egg.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(dayCareGiveEgg).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		PT_CHECK(s.dayCareAsk && s.dayCareAsk->action == script::DayCareAction::GiveEgg && !s.contexts.empty());
+	}
 }
