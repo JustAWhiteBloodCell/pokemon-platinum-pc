@@ -47,6 +47,7 @@ enum class Command : std::uint16_t {
 	PoffinCooking = 471,
 	Birthday = 642,
 	PickGardenSpecies = 492,
+	PlayerHold = 529,
 	GardenSpecies = 493,
 	UnionRoom = 339,
 	WifiMenu = 179,

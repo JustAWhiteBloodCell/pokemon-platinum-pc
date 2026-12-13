@@ -785,4 +785,16 @@ void bag6() {
 		script::ScriptState bare;
 		PT_CHECK(script::start(bare, one(file), {0, 0, 0}) && !script::step(bare, commands, one(file), script::Input{}));
 	}
+	// 529: a byte, and the script goes on a frame later (tools/harness/script_player_hold.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(playerHold).u8(0).op(setNumber).u16(0x8000).u16(7).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		const script::Input in;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 0);
+		PT_CHECK(script::step(s, commands, one(file), in) && script::variable(s, 0x8000) == 7);
+	}
 }

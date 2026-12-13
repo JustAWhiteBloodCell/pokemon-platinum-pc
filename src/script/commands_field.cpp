@@ -551,6 +551,16 @@ Result<Flow> onHoldPerson(Machine &m) {
 	return Flow::Continue;
 }
 
+// 529 (script-commands/500-599.md, Command 529): a byte, which sets (0) or clears (1) a hold on the player's own
+// movement that the end of the script does not outlast in play; the engine keeps nothing and waits a frame, as the game
+// does.
+Result<Flow> onPlayerHold(Machine &m) {
+	if (auto byte = m.u8(); !byte) {
+		return std::unexpected(byte.error());
+	}
+	return Flow::Yield;
+}
+
 // The species of a garden pick (492, 493), 0 for none.
 std::uint16_t gardenSpeciesOf(std::span<const std::uint16_t> species, std::uint16_t pick) {
 	return pick < species.size() ? species[pick] : 0;
@@ -644,6 +654,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::FreeDoor, onFreeDoor);
 	c.set(Command::ReadWeather, onReadWeather);
 	c.set(Command::HoldPerson, onHoldPerson);
+	c.set(Command::PlayerHold, onPlayerHold);
 	c.set(Command::PickGardenSpecies, onPickGardenSpecies);
 	c.set(Command::GardenSpecies, onGardenSpecies);
 }
