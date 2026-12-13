@@ -5,8 +5,8 @@
 Counted 2026-12-13 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists each refused move by the trainers it
 holds up: 764 of the 926 trainers use only played moves, and 733 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
-against a plain target, story-order.md), 620 of the 926 have nothing refused up front; of the 497 the story meets,
-317; and 78 of the story's 124 places. Singles, trainers' bag items among them, double battles and multi battles with the foes'
+against a plain target, story-order.md), 626 of the 926 have nothing refused up front; of the 497 the story meets,
+319; and 79 of the story's 124 places. Singles, trainers' bag items among them, double battles and multi battles with the foes'
 replacements replay the harness's records turn by turn (battle-doubles.md, Multi battles).
 
 ## States
@@ -747,7 +747,7 @@ chance (low byte 100 or more: +2) on every status move, a raise too, at the limi
 `stat-trainer` cases: the trainer's Pokémon, flags 0x23 (0, 1, 5), with Tackle, Swords Dance, Sand Attack and Withdraw,
 60 turns the same as the game's choices and draws; and in play, the rival's Turtwig with Withdraw (tests/play_test.cpp,
 opening). Flags 2, 3 and 10 with a stat move other than Growl and Leer, flag 7 with no damaging move beside one (Double
-battles: stat-stage moves in the AI), and Simple or No Guard, are refused (O90).
+battles: stat-stage moves in the AI), and No Guard, are refused (O90).
 
 **Multi-hit and level damage in the trainer's scoring.** The explainer reads the scripts as naming effect 29 nowhere and
 effect 87 only in flags 0 and 7, and the damage estimate as one strike for a multi-hit move and the user's level for
@@ -1686,6 +1686,12 @@ at +2 Attack, -2 accuracy, -2 Defence and against Unaware: 38 cases, 190 of 190 
 read, 48 of 56; Mold Breaker not read, 95 of 99; the attacker's Unaware not read, 65 of 76; accuracy without
 either, 81 of 89 and 69 of 72. Refused, as not measured: Mold Breaker's accuracy at Simple or Unaware. Not run:
 Simple's stages in turn order, the special stats, and the AI's estimate with either.
+
+The trainer's AI reads Simple only in flag 0, and only for its own raises: with Simple, a stage past +2 counts as at
+the limit, so the raise takes flag 0's -10 (or Calm Mind's half for the second stage). Stages are stored undoubled:
+Defense Curl stores +1 and Growl -1 (`~/pt-explainer/out/simple-86.txt`). `confirmed` by the same file's new simple
+cases, the trainer's Pokémon with Simple and Defense Curl or Growl beside Tackle under flags 0x07, its defence at
++0, +2, +3 or +6: 24 cases, all of the file's 152 turns the same; with Simple not read there, 143 of 146.
 
 **Effect Spore** (27): after a hit with a move that touches lands on its holder and deals damage, with the
 toucher standing and free of a status, one draw: `draw % 10 < 3` passes, then a second draw `% 3` picks poison

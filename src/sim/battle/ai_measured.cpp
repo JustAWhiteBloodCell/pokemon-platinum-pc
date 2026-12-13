@@ -321,9 +321,7 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 		return fail("battle: trainer AI flag 2 with a speed drop at equal speeds is not measured");
 	}
 	const bool aim = change->stage == Accuracy || change->stage == Evasion;
-	if (!statLowering(m) &&
-	    (self.ability == Ability::Simple ||
-	     (aim && (self.ability == Ability::NoGuard || target.ability == Ability::NoGuard)))) {
+	if (!statLowering(m) && aim && (self.ability == Ability::NoGuard || target.ability == Ability::NoGuard)) {
 		return fail(std::format("battle: the trainer AI with ability {} or {} and a stat move is not measured",
 		                        self.ability, target.ability));
 	}

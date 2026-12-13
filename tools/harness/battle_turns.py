@@ -1092,6 +1092,13 @@ CASES.update({f"spin-{name}-{k}": Case(WILD, (0xBF000000 + 0x4D5E6F7 * k + i * 0
                                        {**LONG, **player_move(229, 40), (1, 0x0C): u16(move), (1, 0x2C): bytes([20]),
                                         **extra})
               for i, (name, (move, extra)) in enumerate(SPIN_FOES.items()) for k in range(4)})
+# Simple (battle.md, Abilities): the trainer's Pokémon with Simple and Defense Curl (111) or Growl (45) beside Tackle
+# under flags 0x07, its defence stage at +0, +2, +3 or +6.
+CASES.update({f"simple-{move}-{stage}-{k}": Case(
+	TRAINER, (0xC0000000 + 0x1D2E3F5 * k + move * 0x100 + stage) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, ABILITY): bytes([86]), (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([30, 35]),
+	 (1, 0x18 + 2): bytes([stage])}, flags=0x07)
+	for move in (111, 45) for stage in (6, 8, 9, 12) for k in range(3)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

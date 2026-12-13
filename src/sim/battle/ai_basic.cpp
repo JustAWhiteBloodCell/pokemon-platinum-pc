@@ -476,12 +476,17 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	if (!change) {
 		return {};
 	}
-	// The first stage at its limit, else the second (battle.md: Calm Mind; Tickle).
+	// The first stage at its limit, else the second (battle.md: Calm Mind; Tickle). The AI's own raise with Simple
+	// counts any stage past +2 as at the limit (battle.md, Abilities).
 	const Battler &whose = change->self ? self : target;
-	const std::uint8_t limit = change->amount > 0 ? kMaxStage : kMinStage;
-	if (whose.stages[change->stage] == limit) {
+	const bool simple = change->self && change->amount > 0 && self.ability == Ability::Simple;
+	const auto atLimit = [&](Stage st) {
+		return change->amount > 0 ? whose.stages[st] >= (simple ? kSimpleLimit : kMaxStage)
+		                          : whose.stages[st] == kMinStage;
+	};
+	if (atLimit(change->stage)) {
 		c.score[s] += score::kUseless;
-	} else if (change->also != Hp && whose.stages[change->also] == limit) {
+	} else if (change->also != Hp && atLimit(change->also)) {
 		c.score[s] += score::kCalmMindHalf;
 	} else if (!change->self) {
 		auto blocked = keptByAbility(target, change->stage);
