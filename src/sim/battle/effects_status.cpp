@@ -184,7 +184,7 @@ Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target, cons
 		return fail("battle: a burn or poison chance with Serene Grace is not measured");
 	}
 	const bool badly = move.effect == Effect::PoisonFang;
-	const bool burn = move.effect != Effect::PoisonChance && !badly;
+	const bool burn = move.effect != Effect::PoisonChance && move.effect != Effect::CrossPoison && !badly;
 	if (badly && target.ability == Ability::Synchronize) {
 		return fail("battle: Synchronize on a target of Poison Fang is not measured");
 	}

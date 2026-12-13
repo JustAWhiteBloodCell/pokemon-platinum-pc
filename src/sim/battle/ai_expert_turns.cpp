@@ -95,6 +95,10 @@ constexpr int kEvadeFavour = 3, kEvadeRooted = 2;
 constexpr std::uint32_t kTrapStatus = kBadlyPoisoned, kTrapCondition = kCursed | kInfatuation, kTrapMoveEffects = 0x20;
 constexpr std::uint8_t kTrapOdds = 128;
 
+// Cross Poison (battle-moves.md, Cross Poison): at a target it is super effective on, a draw for +1; at a target it
+// hits evenly, a draw that leads to a second for +1; else nothing.
+constexpr std::uint8_t kCrossOdds = 128;
+
 // The order test (command 36) with operand `first`: 1 asks whether the target moves first, 0 whether it does not
 // come second. At equal speeds it draws once, and the draw's bit 0 set reads as the target first for 0, never for
 // 1 (battle-moves.md, Payback).
@@ -315,6 +319,14 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::RaiseDefence || m.effect == Effect::SharplyRaiseDefence) {
 		scoreGuard(c, s, own);
+	}
+	if (m.effect == Effect::CrossPoison) {
+		const std::uint32_t effect = typeScore(m.type, target.types, c.data.types, kNeutralScore);
+		if (effect >= kDoubleScore) {
+			c.chance(s, kCrossOdds, 1);
+		} else if (effect == kNeutralScore && c.chance(s, kCrossOdds, 0)) {
+			c.chance(s, kCrossOdds, 1);
+		}
 	}
 	if (m.effect == Effect::RaiseEvasion) {
 		scoreEvasion(c, s, own, theirs);

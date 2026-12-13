@@ -109,7 +109,8 @@ Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, 
 	}
 	const bool focused = (s.battlers[who].condition & kFocused) != 0;
 	const std::size_t stage = (focused ? kFocusedCriticalStages : 0u) +
-	                          (move.effect == Effect::HighCritical ? kHighCriticalStages * (reached + 1u) : 0u);
+	                          (move.effect == Effect::HighCritical ? kHighCriticalStages * (reached + 1u) : 0u) +
+	                          (move.effect == Effect::CrossPoison ? kHighCriticalStages : 0u);
 	const std::uint32_t odds = kCriticalOdds[std::min(stage, kCriticalOdds.size() - 1)];
 	return s.rng.next() % odds == 0 && s.chant[target % 2] == 0;
 }
@@ -213,7 +214,7 @@ bool guarded(const BattleState &s, std::uint8_t target) {
 constexpr std::array kStatusChances{Effect::ParalysisChance, Effect::ConfusionChance, Effect::PoisonChance,
                                     Effect::BurnChance,      Effect::BurnAndThaw,     Effect::FreezeChance,
                                     Effect::IceFang,         Effect::FireFang,        Effect::ThunderFang,
-                                    Effect::PoisonFang};
+                                    Effect::PoisonFang,      Effect::CrossPoison};
 
 Result<void> drainAfter(Context &c, std::uint8_t target, Action &a) {
 	Battler &self = c.state.battlers[c.who];
@@ -518,7 +519,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	} else if (e == Effect::ConfusionChance) {
 		r = take(chanceToConfuse(s.rng, self, foe, m), a.confusedTarget);
 	} else if (e == Effect::PoisonChance || e == Effect::BurnChance || e == Effect::BurnAndThaw ||
-	           e == Effect::FireFang || e == Effect::PoisonFang) {
+	           e == Effect::FireFang || e == Effect::PoisonFang || e == Effect::CrossPoison) {
 		Lcg peek = s.rng;
 		if ((foe.status & kFreezeBit) != 0 && peek.next() % kPercent < m.effectChance) {
 			return fail("battle: a burn chance passed on a frozen target is not measured: which comes first, the burn "

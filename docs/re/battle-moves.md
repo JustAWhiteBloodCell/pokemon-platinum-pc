@@ -1087,6 +1087,23 @@ move: the revenge5 cases, the same under flags 0x21 and 0x27, 15 cases, 45 of 45
 
 **Not measured:** flag 2 at an infatuated target (read, not run).
 
+## Cross Poison
+
+**Effect 209** (Cross Poison 440, Poison Tail 342) deals damage as plain damage with a critical hit one stage likelier,
+as Slash, and then a chance to poison, as Poison Sting: the move's 10% draw, after the hit. The explainer reads it
+in `~/pt-explainer/out/story-batch2-d.txt`. The trainer's AI scores it as plain damage under flags 0 and 1. Flag 2
+(`~/pt-explainer/out/places-near-batch1.txt` §5, block 0x10E8) gives nothing at a target it is not very effective
+on; at a target it is super effective on a draw at 128 for +1; at an even target a draw at 128, and only when it
+passes a second draw at 128 for +1.
+
+`confirmed`: `battle_turns.py`'s cross cases, the player's Cross Poison against the wild Starly using Tackle, four
+turns, and the trainer's beside Tackle under flags 0x07 at a Grass, Normal or Rock player: 32 cases, 104 of 104
+turns the same, 12 of them critical hits. With the critical stage not raised, 92 of 97; with a burn in place of the
+poison, 77 of 88; without flag 2's block, 16 cases differ.
+
+**Not measured:** Poison Tail itself (`likely` the same); the AI's term for a user that knows move 244 (`guess` from
+the explainer); Synchronize at a target, refused as for the other chances.
+
 ## Rapid Spin
 
 **Effect 129** (Rapid Spin 229, Normal, physical, power 20) deals damage as plain damage, with the same draws and none

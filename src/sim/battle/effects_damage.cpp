@@ -32,7 +32,7 @@ Result<void> playDamage(Context &c) {
 	} else {
 		const auto e = c.move.effect;
 		const bool chance = e == Effect::ParalysisChance || e == Effect::PoisonChance || e == Effect::BurnChance ||
-		                    e == Effect::BurnAndThaw;
+		                    e == Effect::BurnAndThaw || e == Effect::CrossPoison;
 		for (std::uint8_t target : c.speedOrder) {
 			if (chance && reaches(c.state, c.who, target, c.move) &&
 			    c.state.battlers[target].ability == Ability::Synchronize) {

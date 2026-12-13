@@ -1126,6 +1126,15 @@ CASES.update({f"mark-{move}-{name}-{k}": Case(
 CASES.update({f"focus2-{k}": Case(
 	TRAINER, (0xB7800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 3,
 	{**LONG, (1, 0x0C): u16(116) + u16(33), (1, 0x2C): bytes([30, 35])}, flags=0x07) for k in range(10)})
+# Cross Poison (440, effect 209; battle-moves.md, Cross Poison): the player's against the wild Starly using Tackle,
+# four turns; and the trainer's beside Tackle under flags 0x07 at a player of type Grass, Normal or Rock.
+CASES.update({f"cross-wild-{k}": Case(WILD, (0xB8000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
+	{**LONG, (0, 0x0C): u16(440), (0, 0x2C): bytes([20])}) for k in range(8)})
+CASES.update({f"cross-ai-{name}-{k}": Case(
+	TRAINER, (0xB8800000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): u16(440) + u16(33), (1, 0x2C): bytes([20, 35]), (0, TYPES): bytes(types)}, flags=0x07)
+	for i, (name, types) in enumerate((("grass", [12, 12]), ("normal", [0, 0]), ("rock", [5, 5])))
+	for k in range(8)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14
