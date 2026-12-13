@@ -2,9 +2,9 @@
 
 #include <cstdint>
 
-// The game's clock (docs/design/berries.md, The clock): the RTC reading is an input (architecture.md, D7); the save keeps the last
-// reading the field ticked on and the day count, and each field frame's tick gives the whole days and minutes that
-// passed since. No randomness, no host clock.
+// The game's clock (docs/design/berries.md, The state clock): the RTC reading is an input (architecture.md, D7); the
+// save keeps the last reading the field ticked on and the day count, and each field frame's tick gives the whole days
+// and minutes that passed since. No randomness, no host clock.
 namespace pt::sim::clock {
 
 // A reading of the RTC: year - 2000 (0-99), month 1-12, day 1-31, weekday 0-6 (0 Sunday), hour, minute, second.

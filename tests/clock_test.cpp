@@ -1,5 +1,6 @@
-// The game clock's tick (docs/design/berries.md, The clock) against tools/harness/berry_clock.py's run: whole minutes with the odd
-// seconds lost, nothing under a minute, days across midnight, the clock set back, and a clock not yet running.
+// The game clock's tick (docs/design/berries.md, The state clock) against tools/harness/berry_clock.py's run: whole
+// minutes with the odd seconds lost, nothing under a minute, days across midnight, the clock set back, and a clock not
+// yet running.
 
 #include "rom_fixture.h"
 #include "sim/clock.h"

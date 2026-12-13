@@ -302,9 +302,9 @@ struct Save {
 	std::uint8_t friends = 0;
 	// Section 10's berry patch records as stored (docs/design/berries.md, State), at block 0 + 0x20C4; written back.
 	berries::PatchRecords patchRecords{};
-	// The game clock's record at block 0 + 0x10 (docs/design/berries.md, The clock): whether it runs (a u32 not 0),
-	// the last reading's year - 2000, month, day, weekday, hour, minute and second (a u32 each from + 4), and the day
-	// count at + 0x20. Read and written back.
+	// The game clock's record at block 0 + 0x10 (docs/design/berries.md, The state clock): whether it runs (a u32 not
+	// 0), the last reading's year - 2000, month, day, weekday, hour, minute and second (a u32 each from + 4), and the
+	// day count at + 0x20. Read and written back.
 	struct Clock {
 		bool running = false;
 		std::array<std::uint8_t, 7> reading{};
@@ -336,8 +336,8 @@ struct Save {
 	// Section 6's record 2's zone, the zone the last map change left (block 0 + 0x12A8; script-commands/500-599.md,
 	// Commands 512 and 284).
 	std::uint32_t previousZone = 0;
-	// Section 6 + 0x6A (block 0 + 0x12EA): the zone header's + 0x15 byte, written at each map entry; CONTINUE compares it
-	// with the zone's (saves.md).
+	// Section 6 + 0x6A (block 0 + 0x12EA): the zone header's + 0x15 byte, written at each map entry; CONTINUE compares
+	// it with the zone's (saves.md).
 	std::uint8_t zoneByte = 0;
 	// Section 6's record 3 (block 0 + 0x12BC): where a warp that leads back takes the player (field-movement.md, Warps
 	// that lead back).

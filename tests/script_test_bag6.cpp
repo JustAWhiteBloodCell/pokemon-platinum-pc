@@ -320,15 +320,16 @@ void bag6() {
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(bf), {0, 0, 0}) && !script::step(t, commands, one(bf), in));
 	}
-	// 649 puts a Poffin of five flavours and a smoothness in the case and gives its kind, 0xFFFF with the case full
-	// (tools/harness/script_poffin_fill.py); 472 counts those made as held.
+	// 649 puts a Poffin of five flavours and a smoothness (low bytes) in the case and gives its kind, 0xFFFF with the
+	// case full, and draws a Poffin of none's flavours (tools/harness/script_poffin_fill.py); 472 counts those made.
 	{
 		script::Input in;
 		in.pocketHolds = [](std::uint8_t, std::span<const script::ItemChange>) -> rom::Result<bool> { return true; };
 		in.poffinsHeld = 98;
+		in.fieldSeed = 0;  // its draws set flavours 0, 4 and later 3 (tools/harness/script_poffin_fill.py)
 		Builder f(1);
 		f.entry(0);
-		f.op(poffinFill).u16(0x8000).u16(10).u16(20).u16(0).u16(0).u16(0).u16(7);
+		f.op(poffinFill).u16(0x8000).u16(10).u16(0x114).u16(0).u16(0).u16(0).u16(7);
 		f.op(poffinFill).u16(0x8001).u16(0).u16(0).u16(0).u16(0).u16(0).u16(9);
 		f.op(poffinFill).u16(0x8002).u16(60).u16(0).u16(0).u16(0).u16(0).u16(1);
 		f.op(poffinHouseCheck).u16(0x8003).op(cmd::end);
@@ -338,15 +339,12 @@ void bag6() {
 		PT_CHECK(script::variable(s, 0x8000) == 5 && script::variable(s, 0x8001) == 27 && script::variable(s, 0x8002) == 0xFFFF);
 		PT_CHECK(script::variable(s, 0x8003) == 2 && s.poffinsMade.size() == 2);
 		PT_CHECK((s.poffinsMade[0] == script::Poffin{5, 10, 20, 0, 0, 0, 7, 0}));
-		PT_CHECK((s.poffinsMade[1] == script::Poffin{27, 0, 2, 0, 2, 2, 9, 0}));
+		PT_CHECK((s.poffinsMade[1] == script::Poffin{27, 2, 0, 0, 2, 2, 9, 0}) && s.fieldSeed);
 		auto back = script::load(script::save(s));
 		PT_CHECK(back && back->poffinsMade == s.poffinsMade);
-		Builder b(1);
-		b.entry(0);
-		b.op(poffinFill).u16(0x8000).u16(256).u16(0).u16(0).u16(0).u16(0).u16(0).op(cmd::end);
-		const Blob bf = b.done();
+		in.fieldSeed = std::nullopt;  // a Poffin of none needs the generator
 		script::ScriptState t;
-		PT_CHECK(script::start(t, one(bf), {0, 0, 0}) && !script::step(t, commands, one(bf), in));
+		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), in));
 	}
 	// 535 draws once: the high half % 100 picks a bucket, the species a row (tools/harness/script_accessory_find.py).
 	{

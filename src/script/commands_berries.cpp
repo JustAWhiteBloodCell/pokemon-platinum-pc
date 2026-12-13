@@ -126,7 +126,7 @@ Result<Flow> onPocketHolds(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 472: a variable, which gets 1 when the bag's Berries pocket holds nothing, else 2 when the Poffin case is full, else 0.
+// 472: a variable: 1 when the bag's Berries pocket holds nothing, else 2 when the Poffin case is full, else 0.
 Result<Flow> onPoffinHouseCheck(Machine &m) {
 	constexpr std::uint8_t kBerryPocket = 4;
 	constexpr std::uint16_t kReady = 0, kNoBerries = 1, kCaseFull = 2;
@@ -171,13 +171,12 @@ std::uint8_t poffinKind(const std::array<std::uint8_t, kFlavours> &f) {
 	}
 }
 
-// 649: a variable, five flavours and a smoothness (values). A Poffin of those goes to the case and the variable gets
-// its kind; with the case full, nothing is made and the variable gets kCaseFull. A Poffin of no flavour is kept with
-// flavours 0, 2, 0, 2, 2. The game takes any values and keeps their low bytes; the engine refuses one over 255.
+// 649: a variable, five flavours and a smoothness (values, their low bytes kept). A Poffin of those goes to the case
+// and the variable gets its kind; with the case full, nothing is made and the variable gets kCaseFull. A Poffin of no
+// flavour gets three: each draw from the field generator sets flavour (draw % 5) to kDrawnFlavour, until three are set.
 Result<Flow> onPoffinFill(Machine &m) {
 	constexpr std::uint16_t kCaseFull = 0xFFFF;
-	constexpr std::uint8_t kNoFlavourKind = 27;
-	constexpr std::array<std::uint8_t, kFlavours> kNoFlavour{0, 2, 0, 2, 2};
+	constexpr std::uint8_t kNoFlavourKind = 27, kDrawnFlavour = 2, kDrawnFlavours = 3;
 	auto out = m.u16();
 	if (!out) {
 		return std::unexpected(out.error());
@@ -189,18 +188,21 @@ Result<Flow> onPoffinFill(Machine &m) {
 	if (!m.input().poffinsHeld) {
 		return fail("649 asks for the Poffin case, and it is not given here");
 	}
-	if (std::ranges::any_of(*given, [](std::uint16_t v) { return v > 0xFF; })) {
-		return fail("649 with a flavour or smoothness over 255");
-	}
 	std::array<std::uint8_t, kFlavours> f{};
 	std::ranges::transform(std::span(*given).first(kFlavours), f.begin(),
 						   [](std::uint16_t v) { return static_cast<std::uint8_t>(v); });
 	std::uint16_t answer = kCaseFull;
 	if (*m.input().poffinsHeld + m.state().poffinsMade.size() < kPoffinSlots) {
 		const std::uint8_t kind = poffinKind(f);
-		const auto &kept = kind == kNoFlavourKind ? kNoFlavour : f;
+		while (kind == kNoFlavourKind && std::ranges::count(f, kDrawnFlavour) < kDrawnFlavours) {
+			auto draw = fieldDraw(m, "649");
+			if (!draw) {
+				return std::unexpected(draw.error());
+			}
+			f[*draw % kFlavours] = kDrawnFlavour;
+		}
 		m.state().poffinsMade.push_back(
-				{kind, kept[0], kept[1], kept[2], kept[3], kept[4], static_cast<std::uint8_t>((*given)[kFlavours]), 0});
+				{kind, f[0], f[1], f[2], f[3], f[4], static_cast<std::uint8_t>((*given)[kFlavours]), 0});
 		answer = kind;
 	}
 	auto set = setVariable(m.state(), *out, answer);

@@ -90,8 +90,8 @@ void gardenStarts(const rom::Image &image, const apps::PlayOptions &base) {
 	std::printf("play_test: the berry patches: the new game's first holds berry %u\n", first.berry);
 }
 
-// The clock ticks from the save's record as the counted frames move the RTC (tools/harness/berry_clock.py): whole minutes grow an
-// active patch, a new day clears the daily flags, and the garden and clock are in play's saved state.
+// The clock ticks from the save's record as the counted frames move the RTC (tools/harness/berry_clock.py): whole
+// minutes grow an active patch, a new day clears the daily flags, and the garden and clock are in play's saved state.
 void clockTicks(const rom::Image &image, const apps::PlayOptions &base) {
 	formats::Save save;
 	save.zone = 342;

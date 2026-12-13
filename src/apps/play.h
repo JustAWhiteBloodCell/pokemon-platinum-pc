@@ -182,13 +182,15 @@ public:
 	const PoffinCase &poffinCase() const { return poffinCase_; }
 	const sim::clock::Stored &clock() const { return clock_; }
 	// The RTC now (docs/design/berries.md, The state clock): the reading play began with and the frames counted since.
-	[[nodiscard]] sim::clock::Moment now() const { return sim::clock::after(clockStart_, sim::clock::frameSeconds(clockFrames_)); }
+	[[nodiscard]] sim::clock::Moment now() const {
+		return sim::clock::after(clockStart_, sim::clock::frameSeconds(clockFrames_));
+	}
 	// The patch of the person talked to: a person of sim::berries::kPatchLook, by its parameter; none for another.
 	[[nodiscard]] std::optional<std::uint16_t> talkedPatch(const sim::FieldState &state) const;
 	// Where 516 warps to from the return point `point` (script::Input::returnPoint): its warp's tile, or its own with no
 	// warp; none for a zone or warp that does not exist or a facing past 3.
 	[[nodiscard]] std::optional<script::WarpTo> returnWarp(const formats::LocationRecord &point) const;
-	// The field frame's berry and clock work (docs/design/berries.md, The clock): a step to a new tile marks the
+	// The field frame's berry and clock work (docs/design/berries.md, The state clock): a step to a new tile marks the
 	// zone's patches active; with no script running, the clock ticks: a new day clears the daily flags, whole minutes
 	// grow the garden.
 	[[nodiscard]] rom::Result<void> tickField(const sim::FieldState &state, const sim::FieldState &next,
