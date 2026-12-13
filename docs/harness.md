@@ -130,7 +130,9 @@ that starts cases side by side bounds how many run at once: `battle_doubles.py` 
 was on the first case only), about 150 emulators and 30 GB, and the machine ran out of memory twice. `run.sh` also
 caps each process's data at `PT_HARNESS_MEMORY` MiB (default 4096, `ulimit -d`): a run that grows past it fails
 alone. A systemd scope around `flatpak run` does not cap it, since flatpak moves the sandbox into a scope of its own.
-Measure a new script's peak on a short run before a long one.
+The backstop for many processes together is a machine setting, not a file here: a systemd drop-in,
+`~/.config/systemd/user/app-flatpak-org.freedesktop.Sdk-.scope.d/memory-cap.conf`, caps each SDK instance at 16 GB
+(`MemoryMax`; `MemoryHigh` 14 GB), so a run past it dies alone. Measure a new script's peak on a short run before a long one.
 
 ## Rules and footguns
 
