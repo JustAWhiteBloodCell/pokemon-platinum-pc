@@ -5,8 +5,10 @@
 //
 // usage: pt_story ROM [ORDER]     ORDER: the order file, docs/re/story-order.md by default
 // Trainers: those a place's people battle, and those its zones' scripts battle by themselves (the rival, gym
-// leaders, Galactic bosses). Not covered: scripted wild battles, double battles' AI, a battle command whose
-// trainer is a variable, and what a battle refuses only as it plays (a move's path, a status).
+// leaders, Galactic bosses). Scripts: the commands its zones' script files reach, walked from every entry through
+// every jump and call, that play's command table has no meaning for. Not covered: scripted wild battles, double
+// battles' AI, a battle command whose trainer is a variable, the common scripts a zone's script calls in other
+// files, and what a battle or a script refuses only as it plays (a move's path, a status, a command's operands).
 #include <algorithm>
 #include <cstdio>
 #include <format>
@@ -24,6 +26,7 @@
 #include "rom/rom.h"
 #include "script/command_ids.h"
 #include "script/command_parts.h"
+#include "script/runner.h"
 #include "script/state_requests.h"
 #include "sim/battle/ai.h"
 #include "sim/battle/data.h"
@@ -174,6 +177,24 @@ struct ScriptBattles {
 	std::set<std::uint16_t> companions;  // the trainers 40 puts in the companion's variable, 0x403F
 };
 
+// The commands a zone's script file reaches that play's table has no meaning for (game-scripts.md, the command
+// count): every command walked from the entries, flow commands included in the table. A file that does not walk
+// refuses as command 0.
+std::set<std::uint16_t> scriptRefusals(rom::Bytes file, const script::Commands &commands) {
+	std::set<std::uint16_t> out;
+	auto script = formats::readScriptFile(file);
+	if (!script) {
+		out.insert(0);
+		return out;
+	}
+	for (const auto &[at, command] : script->commands) {
+		if (commands.find(command.id) == nullptr) {
+			out.insert(command.id);
+		}
+	}
+	return out;
+}
+
 ScriptBattles scriptBattlesOf(rom::Bytes file, std::size_t trainerCount) {
 	constexpr std::uint16_t kFirstVariable = 0x4000;
 	ScriptBattles out;
@@ -318,6 +339,7 @@ int main(int argc, char **argv) {
 	if (!zones) {
 		return fail(zones.error().message);
 	}
+	const script::Commands commands = script::Commands::engine();
 	auto zoneEvents = [&](std::size_t zone) -> std::optional<formats::Events> {
 		auto bytes = tree.member("fielddata/eventdata/zone_event.narc", (*zones)[zone].events);
 		auto events = bytes ? formats::readEvents(*bytes)
@@ -367,6 +389,11 @@ int main(int argc, char **argv) {
 				}
 			}
 			if (auto file = tree.member("fielddata/script/scr_seq.narc", (*zones)[z].script)) {
+				for (const std::uint16_t id : scriptRefusals(*file, commands)) {
+					const std::string k = std::format("script command {}", id);
+					found[k].insert(std::format("zone {}", z));
+					early.insert(k);
+				}
 				const ScriptBattles b = scriptBattlesOf(*file, data.trainers.size());
 				battled.insert(b.trainers.begin(), b.trainers.end());
 				multi.insert(b.multi.begin(), b.multi.end());
