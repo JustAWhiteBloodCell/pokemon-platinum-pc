@@ -143,6 +143,8 @@ Result<Flow> onWildBattle(Machine &m) {
 	return Flow::Yield;
 }
 
+// 292 (script-commands/200-299.md, Command 292) is 701 as the engine models battles.
+
 // 793 (script-commands/700-799.md, Command 793): 701's operands and battle, with the foe in Giratina's Origin form.
 Result<Flow> onOriginBattle(Machine &m) {
 	auto begun = onWildBattle(m);
@@ -358,6 +360,7 @@ void addBattleCommands(Commands &c) {
 	c.set(Command::TrainerBattle, battle(Battle::Trainers));
 	c.set(Command::RivalBattle, onRivalBattle);
 	c.set(Command::WildBattle, onWildBattle);
+	c.set(Command::WildBattle292, onWildBattle);
 	c.set(Command::SpecialWildBattle, onWildBattle);
 	c.set(Command::OriginBattle, onOriginBattle);
 	c.set(Command::PartnerBattle, battle(Battle::Partnered));

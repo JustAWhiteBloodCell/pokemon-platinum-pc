@@ -37,6 +37,40 @@ Result<Flow> onMemberWithMove(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 767 (script-commands/700-799.md, Command 767): a party slot (a value) and a variable, which gets the member's Hidden
+// Power type from the low bit of each IV, or kNoHiddenPower for the species that cannot learn it. An egg is not refused.
+Result<Flow> onHiddenPowerType(Machine &m) {
+	constexpr std::array<std::uint16_t, 16> kCannotLearn{10, 11, 13, 14, 129, 132, 202, 235, 265, 266, 268, 360, 374,
+														  401, 412, 415};
+	constexpr std::uint16_t kNoHiddenPower = 0xFFFF;
+	constexpr unsigned kIvBits = 5, kStats = 6, kLowBitsAll = 63, kTypeSpan = 15, kSkippedType = 9;
+	auto slot = values<1>(m);
+	auto out = slot.and_then([&](std::array<std::uint16_t, 1>) { return m.u16(); });
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.input().memberGenes) {
+		return fail("767 asks for the party, and no party is given here");
+	}
+	const auto genes = m.input().memberGenes((*slot)[0]);
+	if (!genes) {
+		return fail(std::format("767 asks for party slot {}, past the party", (*slot)[0]));
+	}
+	std::uint16_t type = kNoHiddenPower;
+	if (std::ranges::find(kCannotLearn, genes->species) == kCannotLearn.end()) {
+		unsigned low = 0;
+		for (unsigned stat = 0; stat < kStats; ++stat) {
+			low |= (genes->ivs >> (kIvBits * stat) & 1) << stat;
+		}
+		type = static_cast<std::uint16_t>(low * kTypeSpan / kLowBitsAll + 1);
+		if (type >= kSkippedType) {
+			++type;
+		}
+	}
+	auto set = setVariable(m.state(), *out, type);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 // 153 (script-commands/100-199.md, Command 153): a variable, a move and a party slot (values); the variable gets 1 when
 // the member knows the move and is not an egg, else 0.
 Result<Flow> onMemberKnowsMove(Machine &m) {
@@ -198,6 +232,7 @@ Result<std::uint16_t> badgeCountAnswer(Machine &m) {
 
 void addKeyCommands(Commands &c) {
 	c.set(Command::MemberKnowsMove, onMemberKnowsMove);
+	c.set(Command::HiddenPowerType, onHiddenPowerType);
 	c.set(Command::MemberOfSpecies, onMemberOfSpecies);
 	c.set(Command::SpeciesCount, onSpeciesCount);
 	c.set(Command::HasBadge, given(Command::HasBadge, hasBadgeAnswer));

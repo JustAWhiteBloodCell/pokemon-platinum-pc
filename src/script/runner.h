@@ -65,6 +65,14 @@ using ItemRoom =
 // Whether a pocket of the bag (0-7) holds any item (378), with the changes not yet applied made first.
 using PocketHolds = std::function<rom::Result<bool>(std::uint8_t pocket, std::span<const ItemChange> pending)>;
 
+// A party member's species, an egg's too, and its IV word (section B + 0x10: HP, Attack, Defense, Speed, Sp. Atk and
+// Sp. Def, 5 bits each from bit 0), asked by 767; none for a slot past the party.
+struct MemberGenes {
+	std::uint16_t species = 0;
+	std::uint32_t ivs = 0;
+};
+using MemberGenesOf = std::function<std::optional<MemberGenes>(std::uint16_t slot)>;
+
 // The berry tree the script runs for, as the save holds it (docs/design/berries.md, State; script-commands/300-399.md,
 // Commands 381-385): the berry (1-64, or 0 for none), the stage (0-5), the mulch (1-4, or 0), the moisture (0-100)
 // and the berries ready.
@@ -353,6 +361,9 @@ struct Input {
 	// The berry tree of the person talked to (their field 0), asked by 381-385 and 389; none where the person is no
 	// tree or no save is given, and they then fail.
 	std::optional<BerryTree> berryTree = {};
+	MemberGenesOf memberGenes = {};  // asked by 767; empty where no party is given, and 767 then fails
+	// The Poffin case's slots in use, 0 to kPoffinSlots (save section 16), asked by 472; none where no save is given.
+	std::optional<std::uint8_t> poffinsHeld = {};
 };
 
 // What a command leaves its script to do next.

@@ -292,4 +292,32 @@ void bag6() {
 		ps.screen.reset();
 		PT_CHECK(script::step(ps, commands, one(pf), in) && script::variable(ps, 0x8000) == 151 && ps.screenWords[0] == 0);
 	}
+	// 767 gives a member's Hidden Power type from its IVs' low bits, 0xFFFF for a species that cannot learn it
+	// (tools/harness/script_hidden_power.py); 472 tells the Poffin house of no berries (1) or a full case (2)
+	// (script_poffin_house.py); 292 asks for 701's wild battle (script_wildbattle_292.py).
+	{
+		script::Input in;
+		in.memberGenes = [](std::uint16_t slot) -> std::optional<script::MemberGenes> {
+			constexpr std::uint32_t kAllOdd = 0x3FFFFFFF, kSpeedSpDefOdd = 0x3FEFFBDE;
+			const std::array<script::MemberGenes, 3> party{{{387, kAllOdd}, {387, kSpeedSpDefOdd}, {129, kAllOdd}}};
+			return slot < party.size() ? std::optional<script::MemberGenes>(party[slot]) : std::nullopt;
+		};
+		in.pocketHolds = [](std::uint8_t pocket, std::span<const script::ItemChange>) -> rom::Result<bool> { return pocket == 4; };
+		in.poffinsHeld = 100;
+		Builder f(1);
+		f.entry(0);
+		f.op(hiddenPowerType).u16(0).u16(0x8000).op(hiddenPowerType).u16(1).u16(0x8001).op(hiddenPowerType).u16(2).u16(0x8002);
+		f.op(poffinHouseCheck).u16(0x8003).op(wildBattle292).u16(425).u16(0x10F).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 17 && script::variable(s, 0x8001) == 11 && script::variable(s, 0x8002) == 0xFFFF);
+		PT_CHECK(script::variable(s, 0x8003) == 2 && s.battle && s.battle->wildSpecies == 425 && s.battle->wildLevel == 15);
+		Builder b(1);
+		b.entry(0);
+		b.op(hiddenPowerType).u16(3).u16(0x8000).op(cmd::end);
+		const Blob bf = b.done();
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(bf), {0, 0, 0}) && !script::step(t, commands, one(bf), in));
+	}
 }

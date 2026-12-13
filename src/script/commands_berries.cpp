@@ -126,6 +126,26 @@ Result<Flow> onPocketHolds(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 472: a variable, which gets 1 when the bag's Berries pocket holds nothing, else 2 when the Poffin case is full, else 0.
+Result<Flow> onPoffinHouseCheck(Machine &m) {
+	constexpr std::uint8_t kBerryPocket = 4;
+	constexpr std::uint16_t kReady = 0, kNoBerries = 1, kCaseFull = 2;
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.input().pocketHolds || !m.input().poffinsHeld) {
+		return fail("472 asks for the bag and the Poffin case, and they are not given here");
+	}
+	auto berries = m.input().pocketHolds(kBerryPocket, m.state().items);
+	if (!berries) {
+		return fail(std::format("472: {}", berries.error().message));
+	}
+	const std::uint16_t answer = !*berries ? kNoBerries : *m.input().poffinsHeld >= kPoffinSlots ? kCaseFull : kReady;
+	auto set = setVariable(m.state(), *out, answer);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 // 386: an item (a value), the mulch to lay in the tree, or 0 for none. The game takes any item; the engine refuses one
 // that is no mulch.
 Result<Flow> onLayMulch(Machine &m) {
@@ -200,6 +220,7 @@ void addBerryCommands(Commands &c) {
 	c.set(Command::LayMulch, onLayMulch);
 	c.set(Command::PlantBerry, onPlantBerry);
 	c.set(Command::PickBerries, onPickBerries);
+	c.set(Command::PoffinHouseCheck, onPoffinHouseCheck);
 }
 
 }  // namespace pt::script

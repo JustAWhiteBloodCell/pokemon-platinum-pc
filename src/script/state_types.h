@@ -368,6 +368,8 @@ inline constexpr std::uint8_t kBerries = 64;
 // The mulches 386 lays (script-commands/300-399.md, Command 386): items kFirstMulchItem on, mulch 1 the first.
 inline constexpr std::uint16_t kFirstMulchItem = 95;
 inline constexpr std::uint8_t kMulches = 4;
+// The Poffin case's slots (script-commands/400-499.md, Command 472).
+inline constexpr std::uint8_t kPoffinSlots = 100;
 // The bag's pockets, 0-7, which 378 asks about (saves.md, The bag).
 inline constexpr std::uint8_t kPockets = 8;
 // 388's modes, and the frames mode 0 holds the script (script-commands/300-399.md, Command 388).
