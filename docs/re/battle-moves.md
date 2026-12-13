@@ -905,9 +905,8 @@ screen (`guess`: no clear but the countdown was found).
 
 **The AI.** The damage estimates of flags 1 and 7 meet the target's side's screens as a hit does (with them, 152 of the
 152 turns below give the game's choices; without, 104). Flag 0 scores -8 while the AI's own side has the screen, after
-the sound load. Flag 2 draws by the AI's HP
-and the class of the target's last move (command 94); flag 3 draws once on the first turn: the engine refuses flags 2
-and 3 with these moves. The explainer's readings are `~/pt-explainer/out/effect-35.txt`, `effect-65.txt` and
+the sound load. Flag 2 draws by the AI's HP and the class of the target's last move (command 94; Flag 2's raises);
+flag 3 draws once on the first turn, which the engine refuses. The explainer's readings are `~/pt-explainer/out/effect-35.txt`, `effect-65.txt` and
 `screens-damage.txt`.
 
 `confirmed`: `battle_doubles.py`'s screen cases, Reflect and Light Screen for the player battlers against Thunder Shock
@@ -2771,11 +2770,14 @@ battle.md, The last move's class:
   equal speeds the order test draws once and takes the second branch (Recharge).
 - Reflect (effect 65): below half its own HP, -2 and nothing more; at 90% or more, a draw for +1 at 128; then with the
   target's last move physical (or none), a draw for +1 at 64.
+- Light Screen (effect 35): as Reflect, with the target's last move special.
 
 `confirmed` by `battle_turns.py`'s guard cases beside Tackle under flags 0x07: Harden and Barrier at HP 100%, 80%,
 50% or 30% and Reflect at 100%, 70% or 40%, the player using Ember, Tackle or Growl; Agility with the trainer's
 Pokémon slower, faster and as fast: 84 cases, 252 of 252 turns the same. Each part switched off in turn: 128 of 171,
-203 of 220, 189 of 213; the Defence step's special and physical branches swapped, 232 of 243.
+203 of 220, 189 of 213; the Defence step's special and physical branches swapped, 232 of 243. Light Screen by the
+screen cases, the same HPs and player moves: 27 cases, 81 of 81 turns the same; without the special-move draw, 69 of
+75; without the high-HP draw, 54 of 63.
 
 **Not measured:** the other raises under flag 2 (Attack or Special Attack two stages and more, Special Defence,
 accuracy, evasion, and moves that raise more than one stat), which the engine refuses.

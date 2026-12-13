@@ -354,14 +354,17 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			c.score[s] -= kAgilityChange;
 		}
 	}
-	if (m.effect == Effect::Reflect) {
+	// Reflect answers a physical last move, Light Screen a special one (battle-moves.md, Flag 2's raises)
+	const bool screen = m.effect == Effect::Reflect || m.effect == Effect::LightScreen;
+	if (screen) {
+		const MoveKind answers = m.effect == Effect::Reflect ? MoveKind::Physical : MoveKind::Special;
 		if (own < kReflectLowHp) {
 			c.score[s] += kDisfavour;
 		} else {
 			if (own >= kReflectHighHp) {
 				c.chance(s, kReflectHighOdds, 1);
 			}
-			if (lastKind(c) == MoveKind::Physical) {
+			if (lastKind(c) == answers) {
 				c.chance(s, kReflectPhysicalOdds, 1);
 			}
 		}

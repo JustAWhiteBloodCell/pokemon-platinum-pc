@@ -970,6 +970,9 @@ CASES.update({f"guard-{name}-{hp}-{u}-{k}": guard_case(move, hp, used, k, 0xAD00
               for u, used in GUARD_USED.items() for k in range(2)})
 CASES.update({f"guard-reflect-{hp}-{u}-{k}": guard_case(115, hp, used, k, 0xAE000000)
               for hp in (100, 70, 40) for u, used in GUARD_USED.items() for k in range(3)})
+# Light Screen (113) the same way (battle-moves.md, Flag 2's raises).
+CASES.update({f"screen-{hp}-{u}-{k}": guard_case(113, hp, used, k, 0xBE000000)
+              for hp in (100, 70, 40) for u, used in GUARD_USED.items() for k in range(3)})
 AGILITY_ORDER = {"slower": (100, 50), "faster": (50, 100), "tie": (80, 80)}
 CASES.update({f"guard-agility-{order}-{k}": Case(
 	TRAINER, (0xAF000000 + 0x1D2E3F5 * k + i) & 0xFFFFFFFF, None, 3,
