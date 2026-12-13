@@ -10,7 +10,6 @@ copies of that member with other species and moves (battle_turns.edited), the co
 put at level 2 and 1 HP, and the player's Turtwig at 200 HP, so the player knocks it out on the first turn. A case may
 write the player's battler's types first. A is pressed 6 frames in every 60; the species of battler 1 is read when it
 changes. Interpreter; about a minute a case. Prints numbers only."""
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -18,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_force import BATTLE_RNG, BATTLERS, BATTLER_SIZE, STATES  # noqa: E402
 from battle_turns import ENTRY, HP, LEVEL, MAX_HP, TRAINER, TRAINER_PARTIES, edited, u16  # noqa: E402
-from nds import Nds  # noqa: E402
+from nds import Nds, jobs  # noqa: E402
 
 TYPES = 0x24
 GRASS, WATER, GROUND = 12, 11, 4
@@ -82,7 +81,7 @@ def main() -> int:
 	queue = list(CASES)
 	here = Path(__file__).resolve()
 	while queue or runs:
-		while queue and len(runs) < max(1, (os.cpu_count() or 2) // 2):
+		while queue and len(runs) < jobs():
 			name = queue.pop(0)
 			runs[name] = subprocess.Popen([str(here.parent / "run.sh"), str(here), rom, name], stdout=subprocess.PIPE,
 			                              stderr=subprocess.DEVNULL, text=True)

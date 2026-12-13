@@ -11,7 +11,6 @@ fixed Python generator, so a run repeats. Cases that set the trainer's flags run
 numbers only. Run through tools/harness/run.sh."""
 import argparse
 import math
-import os
 import random
 import subprocess
 import sys
@@ -21,7 +20,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_force import BATTLE_RNG, BATTLERS, BATTLER_SIZE, ENEMY, MOVE_SLOTS, STATES  # noqa: E402
-from nds import ROOT, Nds, lcg_next  # noqa: E402
+from nds import ROOT, Nds, lcg_next, jobs  # noqa: E402
 
 BATTLE = BATTLE_RNG - 0x2448          # the generator sits at +0x2448 of the battle's own block
 AI_WORK = 0x30                        # pointer in that block to the trainer AI's work area
@@ -230,7 +229,7 @@ def prove(rom: str, seeds: int) -> int:
 		paths[name].unlink(missing_ok=True)
 	queue = list(CASES)
 	while queue or running:
-		while queue and len(running) < max(1, (os.cpu_count() or 2) // 2):
+		while queue and len(running) < jobs():
 			name = queue.pop(0)
 			running[name] = subprocess.Popen(
 				[sys.executable, "-I", __file__, "case", rom, name, "--seeds", str(seeds), "--out", str(paths[name])],

@@ -13,7 +13,6 @@ with no draw. Recorded per turn: the generator before its first draw, the slots 
 address with the attacker and target the battle context holds then (and call:ADDR where a pass is called), and the
 four battlers after. Interpreter; each case runs in its own process. Prints numbers and ids only."""
 import argparse
-import os
 import struct
 import subprocess
 import sys
@@ -22,7 +21,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_force import BATTLE_RNG, BATTLERS, BATTLER_SIZE, STATES  # noqa: E402
-from nds import ROOT, Nds  # noqa: E402
+from nds import ROOT, Nds, jobs  # noqa: E402
 from script_center import ORDERS, crypt  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -1402,7 +1401,7 @@ FORMAT = "format battle_doubles 1"
 
 
 # Cases run side by side, at most this many: each emulator holds about 200 MB (docs/harness.md, Memory).
-JOBS = max(2, min(6, (os.cpu_count() or 4) // 2))
+JOBS = jobs()
 
 
 def wait_for_room(jobs: list) -> None:

@@ -11,7 +11,6 @@ level, the five stats, HP, maximum HP, moves, PP, the IVs word (+0x14), the pers
 (+0x24) and the ability (+0x27). --trainers records those trainers in place of the chosen ones. Prints numbers
 only. Interpreter; run with the host's Python: each batch runs in its own process through run.sh."""
 import argparse
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -19,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "re"))
 from ndsfs import Narc, Rom  # noqa: E402
-from nds import ROOT  # noqa: E402
+from nds import ROOT, jobs  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 ENTRY = {0: 8, 1: 16, 2: 10, 3: 18}   # party entry size by format (trainers.md)
@@ -66,7 +65,7 @@ def run_batch(rom: str, trainers: list[int], out: Path) -> None:
 
 def record(rom: str, out: Path, only: list[int]) -> int:
 	trainers = only or chosen(rom)
-	workers = max(1, (os.cpu_count() or 2) // 2)
+	workers = jobs()
 	parts = [ROOT / ".harness" / "work" / f"battle_trainer-{i}.txt" for i in range(workers)]
 	for stale in (ROOT / ".harness" / "work").glob("battle_trainer-*.txt"):
 		stale.unlink()   # an earlier run's parts, perhaps more of them

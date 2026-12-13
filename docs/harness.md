@@ -125,8 +125,8 @@ same RAM; tracing does not change RAM; save, run, load, run gives the same RAM, 
 ## Memory
 
 One emulator with a battle case peaks at about 210 MB (measured 2026-12-12, `battle_doubles.py case`). A script
-that starts cases side by side bounds how many run at once: `battle_doubles.py` and `battle_marsh.py` run at most
-`JOBS` (six), the batch scripts half the cores. Before that bound, `record` started every case at once (its wait
+that starts cases side by side bounds how many run at once: `nds.jobs()`, one per core unless `PT_HARNESS_JOBS`
+says otherwise (cases are bound by the CPU, so more than the cores gains nothing). Before that bound, `record` started every case at once (its wait
 was on the first case only), about 150 emulators and 30 GB, and the machine ran out of memory twice. `run.sh` also
 caps each process's data at `PT_HARNESS_MEMORY` MiB (default 4096, `ulimit -d`): a run that grows past it fails
 alone. A systemd scope around `flatpak run` does not cap it, since flatpak moves the sandbox into a scope of its own.

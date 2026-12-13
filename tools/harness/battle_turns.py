@@ -26,7 +26,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_force import BATTLE_RNG, BATTLERS, BATTLER_SIZE, ENEMY, STATES, force_enemy  # noqa: E402
-from nds import ROOT, Nds, lcg_draws  # noqa: E402
+from nds import ROOT, Nds, lcg_draws, jobs  # noqa: E402
 from battle_doubles import IVS, MOVE_EFFECTS, MOVES, PERSONALITY, PP, growth, party_match  # noqa: E402
 
 WORK = ROOT / ".harness" / "work"
@@ -1925,7 +1925,7 @@ def record(rom: str, out: Path) -> int:
 	for p in parts.values():
 		p.unlink(missing_ok=True)
 	while queue or running:
-		while queue and len(running) < max(1, (os.cpu_count() or 2) // 2):
+		while queue and len(running) < jobs():
 			name = queue.pop(0)
 			running[name] = subprocess.Popen([str(HERE / "run.sh"), __file__, "case", rom, name, "--out", str(parts[name])],
 			                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)

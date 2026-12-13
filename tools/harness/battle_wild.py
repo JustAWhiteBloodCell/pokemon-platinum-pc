@@ -12,7 +12,6 @@ their return addresses, the battle generator's seed (written from 0x0223C323), a
 Seeds come from random.Random(5) and are kept only when the rule predicts a battle; a trial without one is reported.
 Prints numbers only. Run with the host's Python: each trial batch runs in its own process through run.sh."""
 import argparse
-import os
 import random
 import subprocess
 import sys
@@ -20,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_force import BATTLE_RNG, BATTLERS, BATTLER_SIZE, STATES, step, tile  # noqa: E402
-from nds import ROOT, Nds, lcg_draws, lcg_next  # noqa: E402
+from nds import ROOT, Nds, lcg_draws, lcg_next, jobs  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 FIELD = 0x021BFB14
@@ -88,7 +87,7 @@ def record(rom: str, trials: int, out: Path) -> int:
 		s = rnd.getrandbits(32)
 		if battle_starts(s):
 			seeds.append(s)
-	workers = max(1, (os.cpu_count() or 2) // 2)
+	workers = jobs()
 	batches = [seeds[i::workers] for i in range(workers)]
 	parts = [ROOT / ".harness" / "work" / f"battle_wild-{i}.txt" for i in range(workers)]
 	procs = [subprocess.Popen([str(HERE / "run.sh"), __file__, "batch", rom, str(parts[i]), *(f"{s:08x}" for s in b)],

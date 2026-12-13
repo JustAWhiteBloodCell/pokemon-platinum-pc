@@ -14,7 +14,6 @@ the case ends after its last action, or when a touch brings no draw (the battle 
 every draw as its return address, the catch and flee bytes (context + 0x311C and + 0x311D) and the balls as it
 is made. Interpreter (write hooks); about a minute a case, several at once. Prints numbers only."""
 import argparse
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -22,7 +21,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_force import BATTLE_RNG, BATTLER_SIZE, BATTLERS, STATES, WILD_SEED, step, tile  # noqa: E402
-from nds import ROOT, Nds  # noqa: E402
+from nds import ROOT, Nds, jobs  # noqa: E402
 import script_marsh as sm  # noqa: E402
 
 WORK = ROOT / ".harness" / "work"
@@ -156,7 +155,7 @@ FORMAT = "format battle_marsh 1"
 
 
 # Cases run side by side, at most this many: each emulator holds about 200 MB (docs/harness.md, Memory).
-JOBS = max(2, min(6, (os.cpu_count() or 4) // 2))
+JOBS = jobs()
 
 
 def wait_for_room(jobs: list) -> None:

@@ -13,7 +13,6 @@ and after each step, the tile after each step and whether a battle started; for 
 (FIGHT, then move slot 0) and the enemy choosing for itself, read when the next turn's choice draws or 300 frames
 after a faint. Prints numbers only. Interpreter; run through run.sh."""
 import argparse
-import os
 import random
 import subprocess
 import sys
@@ -23,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_force import BATTLE_RNG, BATTLERS, BATTLER_SIZE, STATES, tile  # noqa: E402
 from battle_turns import battler_line  # noqa: E402
 from battle_wild import FIELD, SEED_LR, STEPS  # noqa: E402
-from nds import ROOT, Nds, lcg_next  # noqa: E402
+from nds import ROOT, Nds, lcg_next, jobs  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 
@@ -143,7 +142,7 @@ def run_batch(rom: str, walks: list[list[int]], out: Path) -> None:
 def record(rom: str, count: int, out: Path) -> int:
 	rnd = random.Random(201)
 	walks = [walk_seeds(rnd, rnd.randint(1, 4)) for _ in range(count)]
-	workers = max(1, min(count, (os.cpu_count() or 2) // 2))
+	workers = max(1, min(count, jobs()))
 	parts = [ROOT / ".harness" / "work" / f"battle_walk-{i}.txt" for i in range(workers)]
 	procs = []
 	for i in range(workers):

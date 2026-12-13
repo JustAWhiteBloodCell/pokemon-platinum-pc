@@ -16,6 +16,11 @@ from pathlib import Path
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def jobs() -> int:
+	"""How many emulators a script runs side by side: PT_HARNESS_JOBS, else one per core (docs/harness.md, Memory)."""
+	return max(1, int(os.environ.get("PT_HARNESS_JOBS") or os.cpu_count() or 2))
 LIB = ROOT / ".harness/desmume/build/libdesmume.so"
 BATTERY = ROOT / ".harness/battery"
 
