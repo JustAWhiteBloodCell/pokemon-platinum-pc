@@ -1107,6 +1107,25 @@ CASES.update({f"blast-{order}-{own}-{ev}-{k}": Case(
 	 (0, 0x18 + 7): bytes([ev]), **extra}, flags=0x07, compared=True)
 	for i, (order, extra) in enumerate(ORDER.items()) for own in (100, 60, 40, 20) for ev in (6, 7, 10)
 	for k in range(2)})
+# Flag 2's Double Team (battle-moves.md, Double Team) and Mean Look (battle-moves.md, Mean Look): Double Team (104)
+# or Mean Look (212) beside Tackle under flags 0x07, the trainer's Pokémon at 100%, 60% or 30% of its HP, its evasion
+# at +3, the player badly poisoned, seeded, cursed or infatuated, the trainer's Pokémon rooted.
+MARK_SETUPS = {
+	"plain": {}, "hurt": {(1, HP): u16(120)}, "low": {(1, HP): u16(60)},
+	"evasive": {(1, HP): u16(120), (1, 0x18 + 7): bytes([9])},
+	"toxic": {(0, 0x6C): bytes([0x80, 0x01])}, "toxic-hurt": {(0, 0x6C): bytes([0x80, 0x01]), (1, HP): u16(80)},
+	"seeded": {(0, 0x80): bytes([0x05])}, "cursed": {(0, 0x73): bytes([0x10])},
+	"infatuated": {(0, 0x72): bytes([0x02])}, "rooted": {(1, 0x81): bytes([0x04]), (1, HP): u16(120)},
+}
+CASES.update({f"mark-{move}-{name}-{k}": Case(
+	TRAINER, (0xB7000000 + 0x1D2E3F5 * k + i * 0x100 + move) & 0xFFFFFFFF, None, 2,
+	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([15, 35]), **extra}, flags=0x07)
+	for move in (104, 212) for i, (name, extra) in enumerate(MARK_SETUPS.items()) for k in range(4)})
+# Focus Energy (116) beside Tackle under flags 0x07 (battle-moves.md, Focus Energy, Poison Gas and Fake Out): flag 2
+# has no block for it; three turns, so it is used and then refused as already set.
+CASES.update({f"focus2-{k}": Case(
+	TRAINER, (0xB7800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): u16(116) + u16(33), (1, 0x2C): bytes([30, 35])}, flags=0x07) for k in range(10)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

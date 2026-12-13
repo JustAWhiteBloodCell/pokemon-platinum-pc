@@ -86,6 +86,15 @@ constexpr std::uint8_t kImprisonOdds = 100;
 constexpr std::uint32_t kPoisonHp = 50;
 constexpr int kPoisonChange = -1;
 
+// Double Team (battle-moves.md, Double Team): the draws for each mark, then the low-HP end.
+constexpr std::uint32_t kEvadeFullHp = 90, kEvadePoisonHp = 50, kEvadeHealthyHp = 70, kEvadeLowHp = 40;
+constexpr std::uint8_t kEvadeFullOdds = 100, kEvadeHighStage = 9, kEvadeHighOdds = 128, kEvadePoisonGate = 80,
+                       kEvadePoisonOdds = 50, kEvadeMarkOdds = 70, kEvadeRootOdds = 128, kEvadeLowOdds = 70;
+constexpr int kEvadeFavour = 3, kEvadeRooted = 2;
+// Mean Look (battle-moves.md, Mean Look): a draw for +1 at a target with a stalling mark.
+constexpr std::uint32_t kTrapStatus = kBadlyPoisoned, kTrapCondition = kCursed | kInfatuation, kTrapMoveEffects = 0x20;
+constexpr std::uint8_t kTrapOdds = 128;
+
 // The order test (command 36) with operand `first`: 1 asks whether the target moves first, 0 whether it does not
 // come second. At equal speeds it draws once, and the draw's bit 0 set reads as the target first for 0, never for
 // 1 (battle-moves.md, Payback).
@@ -139,6 +148,37 @@ Result<void> scoreCharge(Scoring &c, std::size_t s, const Move &m) {
 bool stalled(const Battler &b) {
 	return (b.status & kStallStatus) != 0 || (b.condition & kStallCondition) != 0 ||
 	       (b.moveEffects & kStallMoveEffects) != 0;
+}
+
+// Flag 2's Double Team (battle-moves.md, Double Team).
+void scoreEvasion(Scoring &c, std::size_t s, std::uint32_t own, std::uint32_t theirs) {
+	const Battler &self = c.self, &target = c.target;
+	if (own >= kEvadeFullHp) {
+		c.chance(s, kEvadeFullOdds, kEvadeFavour);
+	}
+	if (self.stages[Evasion] >= kEvadeHighStage) {
+		c.chance(s, kEvadeHighOdds, -1);
+	}
+	if ((target.status & kBadlyPoisoned) != 0 && (own > kEvadePoisonHp || c.chance(s, kEvadePoisonGate, 0))) {
+		c.chance(s, kEvadePoisonOdds, kEvadeFavour);
+	}
+	if ((target.moveEffects & kSeeded) != 0) {
+		c.chance(s, kEvadeMarkOdds, kEvadeFavour);
+	}
+	if ((self.moveEffects & (kRooted | kAquaRing)) != 0) {
+		c.chance(s, kEvadeRootOdds, kEvadeRooted);
+	}
+	if ((target.condition & kCursed) != 0) {
+		c.chance(s, kEvadeMarkOdds, kEvadeFavour);
+	}
+	if (own > kEvadeHealthyHp || self.stages[Evasion] == kNeutralStage) {
+		return;
+	}
+	if (own < kEvadeLowHp || theirs < kEvadeLowHp) {
+		c.score[s] += kDisfavour;
+	} else {
+		c.chance(s, kEvadeLowOdds, kDisfavour);
+	}
 }
 
 // Flag 2's Self-Destruct and Explosion (battle-moves.md, Self-Destruct): at 80% of its HP or more with the AI first,
@@ -275,6 +315,14 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::RaiseDefence || m.effect == Effect::SharplyRaiseDefence) {
 		scoreGuard(c, s, own);
+	}
+	if (m.effect == Effect::RaiseEvasion) {
+		scoreEvasion(c, s, own, theirs);
+	}
+	if (m.effect == Effect::MeanLook && ((target.status & kTrapStatus) != 0 ||
+	                                     (target.condition & kTrapCondition) != 0 ||
+	                                     (target.moveEffects & kTrapMoveEffects) != 0)) {
+		c.chance(s, kTrapOdds, 1);
 	}
 	if (m.effect == Effect::SharplyRaiseSpeed) {
 		if (targetFirst(c, 1)) {

@@ -116,7 +116,32 @@ cases, 96 of 96 turns the same; and meanlook-run, the slower player touching Run
 cases, 10 of 10 turns the same, where a slower player's escape would have drawn. Run Away still escapes (`likely`, from
 the explainer).
 
-**Not measured, refused by the engine:** a held player's switch, and the hold ending when its user leaves.
+Flag 2 (`~/pt-explainer/out/story-gaps-meanlook-flag2-items-doubles.txt`, block 0x10D0): at a target badly
+poisoned, cursed, infatuated or with bit 0x20 of its move-effect word (`guess`: Leech Seed or Perish Song), a draw
+at 128 for +1; else nothing. No flag other than 0, 2 and 5 reads it. `confirmed` by the mark cases (Double Team,
+below): Mean Look beside Tackle under flags 0x07, the player plain, badly poisoned, seeded or cursed, 40 cases, 2
+turns each; with flag 2's block not read, 12 cases differ.
+
+**Not measured, refused by the engine:** a held player's switch, and the hold ending when its user leaves; the AI
+under flag 2 at an infatuated target (the engine refuses flag 2 beside infatuation).
+
+## Double Team
+
+The trainer's AI under flag 2 (`~/pt-explainer/out/places-near-batch1.txt` §4, block 0xDA4), each step in turn:
+- at 90% of its own HP or more, a draw at 100 for +3;
+- its evasion at +3 or more, a draw at 128 for -1;
+- a badly poisoned target: above half its own HP a draw at 50 for +3; at half or less first a draw at 80, and only
+  when it passes the draw at 50;
+- a target under Leech Seed, a draw at 70 for +3;
+- itself rooted (Ingrain) or under Aqua Ring, a draw at 128 for +2;
+- a cursed target, a draw at 70 for +3;
+- then, above 70% of its own HP or at evasion +0, nothing more; else at under 40% of its own HP or the target's,
+  -2; else a draw at 70 for -2.
+
+`confirmed`: `battle_turns.py`'s mark cases, Double Team beside Tackle under flags 0x07, the trainer's Pokémon at
+100%, 60% or 30% of its HP, at evasion +3, rooted, and the player badly poisoned, seeded or cursed: with the Mean
+Look cases, 152 turns played, 144 the same and 8 refused (infatuation); with flag 2's block not read, 31 Double
+Team cases differ.
 
 ## Haze
 
@@ -490,7 +515,9 @@ multi-real cases the same battlers with their HP raised (6 cases, 8 turns). The 
 **Focus Energy (effect 47).** No draw at all, not even for accuracy. It sets the user's focus bit (condition bit
 0x100000) with two passes, and fails when the bit is already set. A focused battler's moves land a critical hit at
 odds of 1 in 4 (the stage-2 row of the odds table, 16, 8, 4, 3, 2) where an unfocused one's are 1 in 16; the
-critical-hit draw is made either way.
+critical-hit draw is made either way. The trainer's AI under flag 2 has no block for it, nor do flags 3, 4, 6, 8 and
+9 (the explainer's scan, `likely`): `battle_turns.py`'s focus2 cases, Focus Energy beside Tackle under flags 0x07,
+10 cases, 30 of 30 turns the same.
 
 **Poison Gas (effect 66).** One accuracy draw at its one target, then, if it lands, status 0x08 (poisoned) with a pass,
 and the end pass. A target with a status already is not changed. The explainer reads it as failing at Immunity, a

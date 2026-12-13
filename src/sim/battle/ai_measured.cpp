@@ -38,12 +38,12 @@ std::uint32_t aiSpeed(const Battler &b, bool wind) {
 // Double Hit; Magnet Rise; Gyro Ball).
 constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn,
                                      Effect::DoubleHit, Effect::Foresight,
-                                     Effect::MeanLook, Effect::Haze, Effect::CrashOnMiss,
+                                     Effect::Haze, Effect::CrashOnMiss,
                                      Effect::MagnetRise, Effect::VitalThrow, Effect::UTurn, Effect::BeatUp};
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
-// flag 3 draws for them (battle.md: Focus Energy; Minimize; Wake-Up Slap; Reflect and Light Screen, for Light
+// flag 3 draws for them (battle.md: Minimize; Wake-Up Slap; Reflect and Light Screen, for Light
 // Screen; Morning Sun; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
-constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond, Effect::FocusEnergy,
+constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
                                      Effect::Minimize, Effect::WakeUpSlap, Effect::LightScreen,
                                      Effect::MorningSun, Effect::Roost, Effect::Rest, Effect::Acupressure,
                                      Effect::Flail, Effect::Taunt, Effect::Curse,
@@ -72,7 +72,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 56> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 58> kMeasuredFlags{{
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -89,6 +89,8 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 56> kMeasuredFlags{{
 	{Effect::Feint, kMagnitudeFlags},          // battle-moves.md, Feint
 	{Effect::Mist, kChantExpertFlags},         // battle-moves.md, Mist: flags 1 and 2 have no block
 	{Effect::Selfdestruct, kMagnitudeFlags},   // battle-moves.md, Self-Destruct
+	{Effect::MeanLook, kChantExpertFlags},     // battle-moves.md, Mean Look
+	{Effect::FocusEnergy, kChantExpertFlags},  // battle-moves.md, Focus Energy, Poison Gas and Fake Out
 	{Effect::GyroBall, kChantExpertFlags},     // battle-moves.md, Gyro Ball: flag 2's block is empty
 	{Effect::Endeavor, kMagnitudeFlags},      // battle-moves.md, Endeavor
 	{Effect::Dig, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},     // battle-moves.md, Dig
@@ -314,7 +316,8 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 	// Defense Curl has no flag 2 block (battle-moves.md, Flag 2's simple blocks); the raises of battle-moves.md, Flag
 	// 2's raises, have theirs.
 	constexpr std::array kExpertRaises{Effect::DefenseCurl, Effect::RaiseAttack, Effect::RaiseSpAttack,
-	                                   Effect::RaiseDefence, Effect::SharplyRaiseDefence, Effect::SharplyRaiseSpeed};
+	                                   Effect::RaiseDefence, Effect::SharplyRaiseDefence, Effect::SharplyRaiseSpeed,
+	                                   Effect::RaiseEvasion};
 	if (change->self && expert && !std::ranges::any_of(kExpertRaises, [&](Effect x) { return e == x; })) {
 		return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", e));  // O90
 	}
