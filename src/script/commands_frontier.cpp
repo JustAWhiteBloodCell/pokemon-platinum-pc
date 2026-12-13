@@ -187,7 +187,7 @@ Result<Flow> onCountStars(Machine &m) {
 	}
 	const auto saved = m.input().savedStars;
 	if (!saved || *saved > kSavedMost) {
-		return fail("702 needs the Pokédex and save sections 12 and 23 (O67)");
+		return fail("702 needs the Pokédex and save sections 12 and 23, and they are not given here");
 	}
 	std::uint16_t count = *saved;
 	auto own = flag(m.state(), kFameFlag);

@@ -140,4 +140,25 @@ void clockTicks(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(other && (*other)->garden() == g.garden() && (*other)->clock() == g.clock());
 }
 
+// 702's counts from the save (script-commands/700-799.md, Command 702): the Pokédex past 482 outside the skipped 11, a
+// section 23 value at an even index, and section 12's word's low 20 bits.
+void starsCounted() {
+	sim::wild::DexBits caught{}, seen{};
+	std::array<std::uint16_t, 10> values{};
+	PT_CHECK(apps::savedStars(caught, seen, values, 0) == 0);
+	for (std::size_t bit = 0; bit < 493; ++bit) {  // species bit + 1
+		if (bit + 1 != 151 && bit + 1 != 493) {
+			caught[bit / 8] = static_cast<std::uint8_t>(caught[bit / 8] | 1u << bit % 8);
+		}
+	}
+	PT_CHECK(apps::savedStars(caught, seen, values, 0) == 0);  // caught but not seen
+	seen = caught;
+	PT_CHECK(apps::savedStars(caught, seen, values, 0) == 1);
+	caught[0] = static_cast<std::uint8_t>(caught[0] & ~1);  // species 1 missing: 481
+	values[1] = 100;
+	PT_CHECK(apps::savedStars(caught, seen, values, 49 | 0xFFF00000u) == 0);
+	values[8] = 100;
+	PT_CHECK(apps::savedStars(caught, seen, values, 50) == 2 && apps::savedStars({}, {}, {}, 0) == 0);
+}
+
 }  // namespace pt::play_test

@@ -68,6 +68,7 @@ void friendshipGains();
 void gardenKept();
 void gardenStarts(const rom::Image &image, const apps::PlayOptions &base);
 void clockTicks(const rom::Image &image, const apps::PlayOptions &base);
+void starsCounted();
 void paddedNumbers();
 void battleWords();
 void walkwayPlaced();

@@ -470,6 +470,7 @@ void playersRom() {
 	eventSlots();
 	friendshipGains();
 	gardenKept();
+	starsCounted();
 	paddedNumbers();
 	marshStepped();
 	battleWords();

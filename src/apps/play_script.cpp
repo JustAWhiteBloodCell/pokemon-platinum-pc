@@ -121,6 +121,26 @@ void giveFameEntries(script::Input &input, const formats::Save *save) {
 		input.fameEntries = std::nullopt;
 }
 
+std::uint8_t savedStars(const sim::wild::DexBits &caught, const sim::wild::DexBits &seen, std::span<const std::uint16_t> starValues,
+						std::uint32_t starWord) {
+	// The species the Pokédex count skips, the count that passes, the even indexes tested and their bar, and the word's
+	// bits and bar (the explainer's card-stars.txt, `likely`; script-commands/700-799.md, Command 702).
+	constexpr std::array<std::uint16_t, 11> kSkipped{151, 249, 250, 251, 385, 386, 489, 490, 491, 492, 493};
+	constexpr std::uint16_t kSpecies = 493, kDexBar = 482, kValueBar = 100, kValuesTested = 10;
+	constexpr std::uint32_t kWordBits = 0xFFFFF, kWordBar = 50;
+	std::uint16_t dex = 0;
+	for (std::uint16_t n = 1; n <= kSpecies; ++n) {
+		const std::size_t bit = n - 1u;
+		const bool both = (caught[bit / 8] & seen[bit / 8]) >> bit % 8 & 1;
+		dex = static_cast<std::uint16_t>(dex + (both && !std::ranges::contains(kSkipped, n)));
+	}
+	bool values = false;
+	for (std::size_t i = 0; i < starValues.size() && i < kValuesTested; i += 2) {
+		values = values || starValues[i] >= kValueBar;
+	}
+	return static_cast<std::uint8_t>((dex >= kDexBar) + values + ((starWord & kWordBits) >= kWordBar));
+}
+
 std::uint16_t travellingPartner(const script::ScriptState &scripts) {
 	constexpr std::uint16_t kPartnerVariable = 0x403F;
 	const bool companion = script::flag(scripts, script::kCompanionFlag).value_or(false);
@@ -422,6 +442,10 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		static_cast<std::uint8_t>(std::ranges::count(storeSecond_, std::uint8_t{0})),
 		static_cast<std::uint8_t>(std::ranges::count(storeThird_, std::uint8_t{0}))};
 	told.section12Count = startSave_ ? startSave_->starWord : 0;
+	told.savedStars = savedStars(wild_.dexCaught, wild_.dexSeen,
+								 startSave_ ? std::span<const std::uint16_t>(startSave_->starValues)
+											: std::span<const std::uint16_t>{},
+								 startSave_ ? startSave_->starWord : 0);
 	// 727's bit as saved, or a new game's 0; 726 played sets it (serveAtOnce), but it is not written (O133).
 	told.extraSaveMade = startSave_ && startSave_->extraSaveMade;
 	// 447's egg as saved, or a new game's none; play makes no eggs (O118).

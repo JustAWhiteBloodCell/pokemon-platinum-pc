@@ -307,6 +307,11 @@ void giveFameEntries(script::Input &input, const formats::Save *save);
 // The trainer travelling with the player, which 229 puts in its battle (script::Input::partner): variable 0x403F while
 // the companion flag 0x961 is set, else 0, none (battle-doubles.md, Command 229 under the companion).
 [[nodiscard]] std::uint16_t travellingPartner(const script::ScriptState &scripts);
+// 702's counts from the save (script-commands/700-799.md, Command 702), 0-3: 482 or more species caught and seen
+// outside the 11 the count skips, a section 23 value at an even index 0-8 of 100 or more, and section 12's word
+// (`starWord`'s low 20 bits) of 50 or more.
+[[nodiscard]] std::uint8_t savedStars(const sim::wild::DexBits &caught, const sim::wild::DexBits &seen,
+									  std::span<const std::uint16_t> starValues, std::uint32_t starWord);
 // What 574 asks of the Mystery Gift (script::Input::mysteryGift, script-commands/500-599.md, Command 574): a new
 // game's none waiting, or `save`'s first slot; an item gift is receivable when `bag` has room for its item. None for
 // the other types, whose lines are not known (O154).

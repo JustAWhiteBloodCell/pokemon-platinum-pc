@@ -7,8 +7,13 @@ byte at block 0 + 0x240 + n / 8; section 23 lies at the save (block 0 - 0x14) + 
 - flag 0x964 set gives 1, and flag 0x96A set as well 2; each of flags 0x968 to 0x96C alone gives 1;
 - the u16 at section 23 + 2 x i set to 100 gives 1 for i 0, 2, 4, 6 and 8, and 0 for i 1 and 9; 99 gives 0;
 - flags 0x964 and 0x969 and 100 at index 4 give 3;
+- the word at section 12 + 0x88 (block 0 + 0x3CE8) gives 1 when its low 20 bits are 50 or more: 49 gives 0, 50 and
+  0x9C3 give 1, 49 with the top 12 bits set gives 0;
+- the Pokédex (block 0 + 0x1328: caught bits from + 0x04, seen bits from + 0x44) gives 1 when 482 or more species
+  are both caught and seen, not counting 151, 249-251, 385, 386 and 489-493: every other species gives 1, one fewer
+  0, caught alone 0, and the 11 alone 0;
 - the cry comes in 702's frame.
-About 3 min. usage: run.sh script_stars.py ROM
+About 4 min. usage: run.sh script_stars.py ROM
 """
 import sys
 from pathlib import Path
@@ -22,7 +27,20 @@ FLAGS = sc.BLOCK + 0x240
 SAVE = 0x0227E1B0 - 0x14
 
 
-def counted(nds: Nds, flags=(), values=()) -> tuple:
+DEX = 0x0227E1B0 + 0x1328
+CAUGHT_AT, SEEN_AT, DEX_BYTES = 0x04, 0x44, 0x40
+STAR_WORD = 0x0227E1B0 + 0x3CE8
+SKIPPED = (151, 249, 250, 251, 385, 386, 489, 490, 491, 492, 493)
+
+
+def dex_bits(species) -> bytes:
+    b = bytearray(DEX_BYTES)
+    for n in species:
+        b[(n - 1) // 8] |= 1 << (n - 1) % 8
+    return bytes(b)
+
+
+def counted(nds: Nds, flags=(), values=(), raw=()) -> tuple:
     """702's answer with `flags` set and section 23's u16 (index, value) pairs written, and the frames from 702 to
     the cry."""
     nds.load(str(sc.HOUSE))
@@ -36,6 +54,8 @@ def counted(nds: Nds, flags=(), values=()) -> tuple:
             nds.write(at, bytes([nds.read(at, 1)[0] | 1 << n % 8]))
         for i, v in values:
             nds.w16(section + 2 * i, v)
+        for at, data in raw:
+            nds.write(at, data)
         patch = words(40, 0x8004, 0x77) + words(702, 0x8004) + words(76, 0x8004, 0, 2)
         nds.write(nds.u32(nds.register("r0") + 8) + 2, patch)
 
@@ -79,6 +99,12 @@ def main() -> int:
     check("index 4 at 99", got[0] == 0, got)
     got = counted(nds, (0x964, 0x969), ((4, 100),))
     check("0x964, 0x969 and index 4", got == (3, 0), got)
+    got = [counted(nds, raw=((STAR_WORD, v.to_bytes(4, "little")),))[0] for v in (49, 50, 0x9C3, 0xFFF00031)]
+    check("section 12's word at 49, 50, 0x9C3 and 49 with the top bits", got == [0, 1, 1, 0], got)
+    others = [n for n in range(1, 494) if n not in SKIPPED]
+    cases = [(others, others), (others[1:], others[1:]), (others, ()), (SKIPPED, SKIPPED)]
+    got = [counted(nds, raw=((DEX + CAUGHT_AT, dex_bits(c)), (DEX + SEEN_AT, dex_bits(z))))[0] for c, z in cases]
+    check("the Pokédex: all 482, one fewer, caught alone, the 11 alone", got == [1, 0, 0, 0], got)
     return 1 if failed else 0
 
 
