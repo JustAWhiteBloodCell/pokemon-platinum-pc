@@ -48,6 +48,14 @@ inline constexpr std::uint8_t kTutorGroups = 3;
 // The rows, in order. Refused: a short table, a group past 2.
 [[nodiscard]] Result<std::vector<TutorMove>> tutorMoves(rom::Bytes table);
 
+// Amity Square's finds (script-commands/500-599.md, Command 535): kAccessoryGroups rows of kAccessoryBuckets
+// accessory ids, u16 each.
+inline constexpr rom::CodeTable kAccessoryFinds{std::nullopt, 0xEBF84};
+inline constexpr std::size_t kAccessoryGroups = 6, kAccessoryBuckets = 10;
+
+// The table's ids, row by row. Refused: a table outside the code.
+[[nodiscard]] Result<std::vector<std::uint16_t>> accessoryFinds(rom::Bytes arm9);
+
 // The ribbon table (script-commands/500-599.md, Commands 560, 561 and 563): each row's u32 at + 0 is a ribbon's party
 // field.
 inline constexpr rom::CodeTable kRibbonTable{std::nullopt, 0xF51AC};

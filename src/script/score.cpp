@@ -45,6 +45,19 @@ Result<std::vector<std::uint16_t>> prizes(rom::Bytes arm9) {
 	return out;
 }
 
+Result<std::vector<std::uint16_t>> accessoryFinds(rom::Bytes arm9) {
+	constexpr std::size_t kHalfwordBytes = 2;
+	const std::size_t ids = kAccessoryGroups * kAccessoryBuckets;
+	if (!rom::fits(arm9, kAccessoryFinds.offset, ids * kHalfwordBytes)) {
+		return std::unexpected(Error{"535's accessory table lies outside the ARM9 code"});
+	}
+	std::vector<std::uint16_t> out;
+	for (std::size_t i = 0; i < ids; ++i) {
+		out.push_back(rom::le16(arm9, kAccessoryFinds.offset + kHalfwordBytes * i));
+	}
+	return out;
+}
+
 Result<std::vector<TutorMove>> tutorMoves(rom::Bytes table) {
 	constexpr std::size_t kCostsAt = 2, kGroupAt = 8;
 	if (table.size() < kTutorRows * kTutorRowBytes) {

@@ -42,6 +42,14 @@ A half holds two blocks, one after the other:
 | 0x10 | 2 | Block number (0 or 1) | `likely` |
 | 0x12 | 2 | CRC-16/CCITT (polynomial 0x1021, start 0xFFFF, no final XOR) of the block without its footer | `confirmed` for block 0: matches all six blocks; an edit with the CRC fixed loads, the same edit without is refused ([proof](#proof-by-the-game)) |
 
+## Sections
+
+The game's table of sections in RAM (block 0's start - 0x14 + 0x2002C, 16 bytes a section, the section's offset in its
+block at + 0) has 38 sections: 0-36 in block 0, section 0 at + 0 to section 36 at + 0xCF08, and 37, the boxes, in block 1 (read in
+the house state of `tools/harness/script_commands.py`, `confirmed` for the offsets the tables below use). Play reads
+fields of 23 of them, most of which it writes back: 0, 1, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 16, 17, 19, 20, 21, 23,
+25, 29, 31, 34 and 37. Most are read only in part; the tables below give each field.
+
 ## Block 0
 
 Block 0 is a copy of RAM from 0x0227E1B0 (`likely`): in `grass-jit.dst`, the 0xCF18 bytes there differ from the save

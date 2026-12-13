@@ -381,6 +381,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.eggReady = sim::eggs::ready(wild_.party).has_value();
 	told.recordCaps = recordCaps_;
 	told.prizes = prizes_;
+	told.accessoryFinds = accessoryFinds_;
 	told.ribbonFields = ribbonFields_;
 	told.rematchRows = rematchRows_;
 	told.strollTable = strollTable_;

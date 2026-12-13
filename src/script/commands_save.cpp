@@ -617,7 +617,46 @@ Result<std::uint16_t> section12CountAnswer(Machine &m) {
 
 }  // namespace
 
+// 535 (script-commands/500-599.md, Command 535): a variable, then a species (a value). One field draw r % 100 picks
+// a bucket by kFindEdges; the species picks a row of the table; the variable gets that row's id. Goes on at once.
+Result<Flow> onAccessoryFind(Machine &m) {
+	constexpr std::uint16_t kFaces = 100;
+	constexpr std::array<std::uint16_t, 9> kFindEdges{15, 30, 45, 60, 70, 80, 88, 93, 98};
+	struct Group {
+		std::uint16_t first, last;
+		std::uint8_t row;
+	};
+	// Each listed species' row; any other's is kOtherRow.
+	constexpr std::array<Group, 14> kGroups{{{387, 389, 2}, {390, 392, 0}, {393, 395, 1}, {25, 25, 4}, {35, 35, 4},
+											 {417, 417, 4}, {440, 440, 4}, {54, 54, 3}, {425, 425, 3}, {427, 427, 3},
+											 {39, 39, 5}, {255, 255, 5}, {285, 285, 5}, {300, 300, 5}}};
+	constexpr std::uint8_t kOtherRow = 0;
+	auto out = m.u16();
+	auto species = out ? m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); })
+					   : std::unexpected(out.error());
+	if (!species) {
+		return std::unexpected(species.error());
+	}
+	const std::span<const std::uint16_t> table = m.input().accessoryFinds;
+	if (table.size() != kAccessoryGroups * kAccessoryBuckets) {
+		return fail("535 without Amity Square's table");
+	}
+	auto drawn = fieldDraw(m, "535");
+	if (!drawn) {
+		return std::unexpected(drawn.error());
+	}
+	const auto edge = std::ranges::upper_bound(kFindEdges, static_cast<std::uint16_t>(*drawn % kFaces));
+	const auto bucket = static_cast<std::size_t>(edge - kFindEdges.begin());
+	const auto group = std::ranges::find_if(kGroups, [&](const Group &g) { return *species >= g.first && *species <= g.last; });
+	const std::size_t row = group == kGroups.end() ? kOtherRow : group->row;
+	if (auto set = setVariable(m.state(), *out, table[kAccessoryBuckets * row + bucket]); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
 void addSaveCommands(Commands &c) {
+	c.set(Command::AccessoryFind, onAccessoryFind);
 	c.set(Command::GiveAccessory, onGiveAccessory);
 	c.set(Command::GiveBackdrop, onGiveBackdrop);
 	c.set(Command::RecordRoom, onRecordRoom);

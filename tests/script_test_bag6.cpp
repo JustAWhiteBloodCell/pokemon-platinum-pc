@@ -320,4 +320,40 @@ void bag6() {
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(bf), {0, 0, 0}) && !script::step(t, commands, one(bf), in));
 	}
+	// 535 draws once: the high half % 100 picks a bucket, the species a row (tools/harness/script_accessory_find.py).
+	{
+		std::vector<std::uint16_t> table(60);
+		for (std::size_t i = 0; i < table.size(); ++i) {
+			table[i] = static_cast<std::uint16_t>(i);
+		}
+		const auto found = [&](std::uint16_t species, std::uint32_t seed, bool given) -> std::optional<std::uint16_t> {
+			Builder f(1);
+			f.entry(0);
+			f.op(accessoryFind).u16(0x4000).u16(species).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			script::Input in;
+			in.fieldSeed = seed;
+			if (given) {
+				in.accessoryFinds = table;
+			}
+			if (!script::start(s, one(file), {0, 0, 0}) || !script::step(s, commands, one(file), in) ||
+				!s.contexts.empty() || s.fieldSeed != seed * 0x41C64E6Du + 0x6073u) {
+				return std::nullopt;
+			}
+			return script::variable(s, 0x4000).value_or(0xFFFF);
+		};
+		const auto seedFor = [](std::uint16_t r) {
+			std::uint32_t seed = 0;
+			while (((seed * 0x41C64E6Du + 0x6073u) >> 16) % 100 != r) {
+				++seed;
+			}
+			return seed;
+		};
+		PT_CHECK(found(387, seedFor(0), true) == 20 && found(389, seedFor(14), true) == 20);
+		PT_CHECK(found(390, seedFor(15), true) == 1 && found(393, seedFor(60), true) == 14);
+		PT_CHECK(found(440, seedFor(97), true) == 48 && found(427, seedFor(98), true) == 39);
+		PT_CHECK(found(300, seedFor(99), true) == 59 && found(1, seedFor(59), true) == 3);
+		PT_CHECK(!found(25, seedFor(0), false));
+	}
 }

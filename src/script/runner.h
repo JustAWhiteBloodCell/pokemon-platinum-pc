@@ -364,6 +364,8 @@ struct Input {
 	MemberGenesOf memberGenes = {};  // asked by 767; empty where no party is given, and 767 then fails
 	// The Poffin case's slots in use, 0 to kPoffinSlots (save section 16), asked by 472; none where no save is given.
 	std::optional<std::uint8_t> poffinsHeld = {};
+	// Amity Square's finds (`accessoryFinds`), asked by 535; empty where no code is given, and 535 then fails.
+	std::span<const std::uint16_t> accessoryFinds = {};
 };
 
 // What a command leaves its script to do next.

@@ -220,6 +220,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{prizes.error().message});
 	}
 	game->prizes_ = std::move(*prizes);
+	auto finds = script::accessoryFinds(code);
+	if (!finds) {
+		return std::unexpected(Error{finds.error().message});
+	}
+	game->accessoryFinds_ = std::move(*finds);
 	auto ribbons = script::ribbonFields(code);
 	if (!ribbons) {
 		return std::unexpected(Error{ribbons.error().message});
