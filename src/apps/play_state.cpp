@@ -56,10 +56,10 @@ constexpr std::size_t kBoxBytes = 15;
 // SavedPhrase at the state's end: four u16s, then two u32s; then 299's signature's mark (0 for none) and its bytes,
 // zeros for none; then the egg cycle's steps.
 // The tail after the goods held: the phrase, the signature, the egg steps, then section 12's three lists.
-// The garden's records and a bit for each unread one, then the clock: running, the reading's 7 bytes, the day count,
+// The garden's records and a bit for each unread one, the Poffin case, then the clock: running, the reading's 7 bytes, the day count,
 // the start's 7 bytes and the frames counted.
 constexpr std::size_t kUnreadBytes = formats::berries::kPatches / 8, kClockBytes = 1 + 7 + 4 + 7 + 8;
-constexpr std::size_t kGardenBytes = formats::berries::kPatchRecordBytes + kUnreadBytes;
+constexpr std::size_t kGardenBytes = formats::berries::kPatchRecordBytes + kUnreadBytes + formats::kPoffinCaseBytes;
 constexpr std::size_t kPhraseOnlyBytes = 16, kPhraseBytes = kPhraseOnlyBytes + 1 + formats::signatureBytes + 1 +
 															 3 * formats::kStoreListBytes + kGardenBytes + kClockBytes;
 
@@ -112,6 +112,7 @@ std::vector<std::uint8_t> Game::save() const {
 		}
 		out.push_back(bits);
 	}
+	out.insert(out.end(), poffinCase_.begin(), poffinCase_.end());
 	const sim::clock::Moment &last = clock_.last;
 	out.push_back(clock_.running ? 1 : 0);
 	out.insert(out.end(), {last.year, last.month, last.day, last.weekday, last.hour, last.minute, last.second});
@@ -243,9 +244,13 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 		}
 	}
 	at += kUnreadBytes;
+	PoffinCase poffinCase{};
+	std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(at), poffinCase.size(), poffinCase.begin());
+	at += poffinCase.size();
 	const sim::clock::Moment last{bytes[at + 1], bytes[at + 2], bytes[at + 3], bytes[at + 4],
 								  bytes[at + 5], bytes[at + 6], bytes[at + 7]};
 	garden_ = garden;
+	poffinCase_ = poffinCase;
 	clock_ = {bytes[at] != 0, last, get32(bytes, at + 8)};
 	clockStart_ = {bytes[at + 12], bytes[at + 13], bytes[at + 14], bytes[at + 15],
 				   bytes[at + 16], bytes[at + 17], bytes[at + 18]};

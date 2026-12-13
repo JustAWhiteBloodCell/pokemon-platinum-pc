@@ -20,6 +20,18 @@ using rom::Result;
 
 inline constexpr std::size_t saveChipSize = 0x80000;
 inline constexpr std::size_t saveHalfSize = 0x40000;
+// Section 16's Poffin case (block 0 + 0x52E8): 100 slots of 8 bytes, a slot free when its first byte is kNoPoffin
+// (script-commands/400-499.md, Command 472).
+inline constexpr std::size_t kPoffinCaseSlots = 100, kPoffinSlotBytes = 8, kPoffinCaseBytes = 800;
+inline constexpr std::uint8_t kNoPoffin = 0x1E;
+// The slots of `poffinCase` in use.
+[[nodiscard]] inline std::uint8_t poffinsIn(std::span<const std::uint8_t> poffinCase) {
+	std::uint8_t n = 0;
+	for (std::size_t at = 0; at + kPoffinSlotBytes <= poffinCase.size(); at += kPoffinSlotBytes) {
+		n = static_cast<std::uint8_t>(n + (poffinCase[at] != kNoPoffin));
+	}
+	return n;
+}
 // DeSmuME appends a footer of its own to the chip's bytes in a .dsv file; it is accepted and ignored.
 inline constexpr std::size_t desmumeFooterSize = 122;
 inline constexpr std::array<std::size_t, 2> saveBlockOffset{0x0, 0xCF2C};
@@ -302,6 +314,8 @@ struct Save {
 	// How many of section 16's 100 Poffin case slots of 8 bytes at + 0 (block 0 + 0x52E8) are in use: those whose first
 	// byte is not kNoPoffin (script-commands/400-499.md, Command 472); read only.
 	std::uint8_t poffins = 0;
+	// The case's slots themselves, read and written (script-commands/600-699.md, Command 649).
+	std::array<std::uint8_t, kPoffinCaseBytes> poffinCase{};
 	// The shops of goods' holdings (shop-screen.md, Shops of goods): section 21 (block 0 + 0x6374) holds the seal
 	// capsules, then the seal counts by id - 1; section 23's u16 at + 0x954 (block 0 + 0x7234) the Battle Points. The
 	// store, the counts and the points are written back; the capsules are read only.

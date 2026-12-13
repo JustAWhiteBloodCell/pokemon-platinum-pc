@@ -34,8 +34,7 @@ constexpr std::size_t optionsAt = 0x64, regionAt = 0x81, startedAt = 0x34, fameE
 constexpr std::size_t friendsAt = 0x9C38, friendEntries = 32, friendEntryBytes = 12;
 constexpr std::uint32_t friendInUse = 0x1800;
 constexpr std::size_t clockAt = 0x10, clockReadingAt = 0x14, clockDaysAt = 0x30;
-constexpr std::size_t poffinCaseAt = 0x52E8, poffinSlots = 100, poffinSlotBytes = 8;
-constexpr std::uint8_t kNoPoffin = 0x1E;
+constexpr std::size_t poffinCaseAt = 0x52E8;
 constexpr std::size_t capsulesAt = 0x6374, sealCountsAt = capsulesAt + kCapsuleBytes, battlePointsAt = 0x7234;
 // Section 23 starts at starValuesAt (script-commands/400-499.md, Commands 480, 484, 709 and 721).
 constexpr std::size_t frontierMarksAt = starValuesAt + 0x95C, frontierByteAt = starValuesAt + 0xBDB,
@@ -216,9 +215,8 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 		s.clock.reading[i] = static_cast<std::uint8_t>(le32(b, clockReadingAt + 4 * i));
 	}
 	s.clock.days = le32(b, clockDaysAt);
-	for (std::size_t i = 0; i < poffinSlots; ++i) {
-		s.poffins = static_cast<std::uint8_t>(s.poffins + (b[poffinCaseAt + poffinSlotBytes * i] != kNoPoffin));
-	}
+	std::copy_n(b.begin() + poffinCaseAt, kPoffinCaseBytes, s.poffinCase.begin());
+	s.poffins = poffinsIn(s.poffinCase);
 	std::copy_n(b.begin() + capsulesAt, kCapsuleBytes, s.capsules.begin());
 	std::copy_n(b.begin() + sealCountsAt, kSealKinds, s.sealCounts.begin());
 	s.battlePoints = le16(b, battlePointsAt);
@@ -625,6 +623,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	std::ranges::copy(s.storeThirdPairs, b + storeThirdPairsAt);
 	std::ranges::copy(s.sealCounts, b + sealCountsAt);
 	std::ranges::copy(s.patchRecords, b + berries::kPatchesAt);
+	std::ranges::copy(s.poffinCase, b + poffinCaseAt);
 	put32(b + clockAt, s.clock.running ? 1 : 0);
 	for (std::size_t i = 0; i < s.clock.reading.size(); ++i) {
 		put32(b + clockReadingAt + 4 * i, s.clock.reading[i]);

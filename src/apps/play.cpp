@@ -324,6 +324,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		game->goodsHeld_.capsules = options.startSave->capsules;
 		game->goodsHeld_.points = std::min(options.startSave->battlePoints, sim::mart::kMostPoints);
 		game->garden_ = gardenOf(options.startSave->patchRecords);
+		game->poffinCase_ = options.startSave->poffinCase;
 		game->phrase_ = SavedPhrase{options.startSave->phrase, options.startSave->greetingsUnlocked,
 									options.startSave->trendyUnlocked};
 	}

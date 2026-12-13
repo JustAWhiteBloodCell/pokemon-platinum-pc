@@ -141,7 +141,68 @@ Result<Flow> onPoffinHouseCheck(Machine &m) {
 	if (!berries) {
 		return fail(std::format("472: {}", berries.error().message));
 	}
-	const std::uint16_t answer = !*berries ? kNoBerries : *m.input().poffinsHeld >= kPoffinSlots ? kCaseFull : kReady;
+	const std::size_t held = *m.input().poffinsHeld + m.state().poffinsMade.size();
+	const std::uint16_t answer = !*berries ? kNoBerries : held >= kPoffinSlots ? kCaseFull : kReady;
+	auto set = setVariable(m.state(), *out, answer);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// A Poffin's kind from its flavours (tools/harness/script_poffin_fill.py): any flavour of kStrongFlavour or more makes
+// kind 28; else none 27, one flavour i 6 i, two 5 times the stronger's index plus the other's (the lower index on a
+// tie), three 25, and four or five 26.
+std::uint8_t poffinKind(const std::array<std::uint8_t, kFlavours> &f) {
+	constexpr std::uint8_t kStrongFlavour = 50, kStrong = 28, kNone = 27, kThree = 25, kMore = 26, kRow = 5;
+	if (std::ranges::any_of(f, [](std::uint8_t v) { return v >= kStrongFlavour; })) {
+		return kStrong;
+	}
+	std::vector<std::uint8_t> given;
+	for (std::uint8_t i = 0; i < kFlavours; ++i) {
+		if (f[i] != 0) {
+			given.push_back(i);
+		}
+	}
+	std::ranges::stable_sort(given, [&](std::uint8_t a, std::uint8_t b) { return f[a] > f[b]; });
+	switch (given.size()) {
+		case 0: return kNone;
+		case 1: return static_cast<std::uint8_t>((kRow + 1) * given[0]);
+		case 2: return static_cast<std::uint8_t>(kRow * given[0] + given[1]);
+		case 3: return kThree;
+		default: return kMore;
+	}
+}
+
+// 649: a variable, five flavours and a smoothness (values). A Poffin of those goes to the case and the variable gets
+// its kind; with the case full, nothing is made and the variable gets kCaseFull. A Poffin of no flavour is kept with
+// flavours 0, 2, 0, 2, 2. The game takes any values and keeps their low bytes; the engine refuses one over 255.
+Result<Flow> onPoffinFill(Machine &m) {
+	constexpr std::uint16_t kCaseFull = 0xFFFF;
+	constexpr std::uint8_t kNoFlavourKind = 27;
+	constexpr std::array<std::uint8_t, kFlavours> kNoFlavour{0, 2, 0, 2, 2};
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto given = values<kFlavours + 1>(m);
+	if (!given) {
+		return std::unexpected(given.error());
+	}
+	if (!m.input().poffinsHeld) {
+		return fail("649 asks for the Poffin case, and it is not given here");
+	}
+	if (std::ranges::any_of(*given, [](std::uint16_t v) { return v > 0xFF; })) {
+		return fail("649 with a flavour or smoothness over 255");
+	}
+	std::array<std::uint8_t, kFlavours> f{};
+	std::ranges::transform(std::span(*given).first(kFlavours), f.begin(),
+						   [](std::uint16_t v) { return static_cast<std::uint8_t>(v); });
+	std::uint16_t answer = kCaseFull;
+	if (*m.input().poffinsHeld + m.state().poffinsMade.size() < kPoffinSlots) {
+		const std::uint8_t kind = poffinKind(f);
+		const auto &kept = kind == kNoFlavourKind ? kNoFlavour : f;
+		m.state().poffinsMade.push_back(
+				{kind, kept[0], kept[1], kept[2], kept[3], kept[4], static_cast<std::uint8_t>((*given)[kFlavours]), 0});
+		answer = kind;
+	}
 	auto set = setVariable(m.state(), *out, answer);
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
@@ -221,6 +282,7 @@ void addBerryCommands(Commands &c) {
 	c.set(Command::PlantBerry, onPlantBerry);
 	c.set(Command::PickBerries, onPickBerries);
 	c.set(Command::PoffinHouseCheck, onPoffinHouseCheck);
+	c.set(Command::PoffinFill, onPoffinFill);
 }
 
 }  // namespace pt::script

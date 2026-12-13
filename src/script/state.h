@@ -63,6 +63,8 @@ struct ScriptState {
 	// `kTreePoseFrames`) or `kTreePoseUsual` (back to the form for walking, the bicycle or surfing). Play shows neither
 	// yet (O152).
 	std::optional<std::uint8_t> treePose;
+	// Made by 649, for whoever keeps the save to put in the Poffin case's first free slots, in order, and clear.
+	std::vector<Poffin> poffinsMade;
 	// Opened by the screen commands (game-scripts.md, Screens); whoever runs the screen clears this when it is left,
 	// and the script goes on. Play runs none of them yet (O153).
 	std::optional<Screen> screen;

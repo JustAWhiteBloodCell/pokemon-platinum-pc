@@ -73,6 +73,12 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.berriesPicked ? 1 : 0, 1);
 	put(out, s.treePose ? 1 : 0, 1);
 	put(out, s.treePose.value_or(0), 1);
+	put(out, s.poffinsMade.size(), 1);
+	for (const Poffin &p : s.poffinsMade) {
+		for (const std::uint8_t v : p) {
+			put(out, v, 1);
+		}
+	}
 	put(out, s.screen ? static_cast<std::uint8_t>(*s.screen) : 0, 1);
 	put(out, s.screenVariable, 2);
 	put(out, s.screenWords[0], 2);
@@ -248,6 +254,16 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 	}
 	if (posed == 1) {
 		s.treePose = static_cast<std::uint8_t>(pose);
+	}
+	const auto made = r.get(1);
+	if (made > kPoffinSlots) {
+		return fail(std::format("the script state has {} Poffins made", made));
+	}
+	for (std::uint64_t i = 0; i < made && !r.past; ++i) {
+		Poffin &p = s.poffinsMade.emplace_back();
+		for (std::uint8_t &v : p) {
+			v = static_cast<std::uint8_t>(r.get(1));
+		}
 	}
 	if (const auto opened = r.get(1); opened > static_cast<std::uint8_t>(kLastScreen)) {
 		return fail("the script state has a bad screen open");

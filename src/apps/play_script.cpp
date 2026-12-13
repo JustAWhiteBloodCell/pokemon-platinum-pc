@@ -457,7 +457,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		}
 		return script::MemberGenes{wild_.party[slot].species, wild_.party[slot].ivs & kIvBits};
 	};
-	told.poffinsHeld = startSave_ ? startSave_->poffins : std::uint8_t{0};
+	told.poffinsHeld = formats::poffinsIn(poffinCase_);
 	// Today's swarm: the save's word picks a zone, and its record's first swarm species (script-commands/200-299.md,
 	// Command 227). None with no save, as the word is the save's.
 	if (startSave_) {

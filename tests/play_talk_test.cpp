@@ -167,8 +167,10 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		PT_CHECK(g.load(mid).has_value() && g.save() == mid && g.box().shown);  // mid-talk, the box with it
 		std::vector<std::uint8_t> wrong = mid;
 		// The phrase after the goods held, then 299's signature's mark and bytes, the egg steps, section 12's three
-		// lists, the garden's records and unread bits, and the clock (running, two readings, the day count, the frames).
-		constexpr std::size_t kGardenBytes = formats::berries::kPatchRecordBytes + formats::berries::kPatches / 8;
+		// lists, the garden's records and unread bits, the Poffin case, and the clock (running, two readings, the day
+		// count, the frames).
+		constexpr std::size_t kGardenBytes =
+				formats::berries::kPatchRecordBytes + formats::berries::kPatches / 8 + formats::kPoffinCaseBytes;
 		constexpr std::size_t kClockBytes = 1 + 7 + 4 + 7 + 8;
 		constexpr std::size_t kPhraseBytes =
 				16 + 1 + formats::signatureBytes + 1 + 3 * formats::kStoreListBytes + kGardenBytes + kClockBytes;

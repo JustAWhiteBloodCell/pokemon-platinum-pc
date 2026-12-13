@@ -371,6 +371,7 @@ enum class Command : std::uint16_t {
 	AccessoryRoom = 467,
 	BackdropOwned = 470,
 	PoffinHouseCheck = 472,
+	PoffinFill = 649,
 	ClearVariable403E = 623,
 	BufferPlayerStarter = 219,
 	BufferTrainerName = 755,

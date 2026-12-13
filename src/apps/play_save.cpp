@@ -300,6 +300,8 @@ formats::Save Game::liveSave() const {
 	s.battlePoints = goodsHeld_.points;
 	s.clock = {clock_.running, {clock_.last.year, clock_.last.month, clock_.last.day, clock_.last.weekday,
 				clock_.last.hour, clock_.last.minute, clock_.last.second}, clock_.days};
+	s.poffinCase = poffinCase_;
+	s.poffins = formats::poffinsIn(poffinCase_);
 	s.patchRecords = gardenRecords(garden_, startSave_ ? std::span<const std::uint8_t>(startSave_->patchRecords)
 												  : std::span<const std::uint8_t>{});
 	s.phrase = phrase_.phrase;
@@ -365,6 +367,8 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.battlePoints = goodsHeld_.points;
 	s.clock = {clock_.running, {clock_.last.year, clock_.last.month, clock_.last.day, clock_.last.weekday,
 				clock_.last.hour, clock_.last.minute, clock_.last.second}, clock_.days};
+	s.poffinCase = poffinCase_;
+	s.poffins = formats::poffinsIn(poffinCase_);
 	s.patchRecords = gardenRecords(garden_, startSave_ ? std::span<const std::uint8_t>(startSave_->patchRecords)
 												  : std::span<const std::uint8_t>{});
 	s.phrase = phrase_.phrase;

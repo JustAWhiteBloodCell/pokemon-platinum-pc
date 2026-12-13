@@ -71,6 +71,28 @@ rom::Result<void> takeTreeChanges(Garden &g, script::ScriptState &scripts, std::
 	return {};
 }
 
+PoffinCase emptyPoffinCase() {
+	PoffinCase c{};
+	for (std::size_t at = 0; at < c.size(); at += formats::kPoffinSlotBytes) {
+		c[at] = formats::kNoPoffin;
+	}
+	return c;
+}
+
+rom::Result<void> takePoffins(PoffinCase &poffinCase, script::ScriptState &scripts) {
+	for (const script::Poffin &p : std::exchange(scripts.poffinsMade, {})) {
+		std::size_t at = 0;
+		while (at < poffinCase.size() && poffinCase[at] != formats::kNoPoffin) {
+			at += formats::kPoffinSlotBytes;
+		}
+		if (at >= poffinCase.size()) {
+			return std::unexpected(rom::Error{"649 made a Poffin, and the case has no free slot"});
+		}
+		std::ranges::copy(p, poffinCase.begin() + static_cast<std::ptrdiff_t>(at));
+	}
+	return {};
+}
+
 sim::clock::Moment startReading(const std::array<std::uint8_t, 3> &date, std::uint8_t hour, std::uint8_t minute,
 								std::uint8_t second) {
 	const sim::clock::Moment m{date[0], date[1], date[2], 0, hour, minute, second};

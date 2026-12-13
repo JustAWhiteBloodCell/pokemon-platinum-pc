@@ -48,6 +48,16 @@ void gardenKept() {
 	PT_CHECK(!apps::takeTreeChanges(g, s, std::nullopt, growth));
 	script::ScriptState none;
 	PT_CHECK(apps::takeTreeChanges(g, none, std::nullopt, growth).has_value());
+	// 649's Poffins go to the case's first free slots; none free is an error.
+	apps::PoffinCase poffins = apps::emptyPoffinCase();
+	poffins[0] = 3;
+	script::ScriptState made;
+	made.poffinsMade = {{5, 10, 20, 0, 0, 0, 7, 0}, {6, 0, 9, 0, 0, 0, 1, 0}};
+	PT_CHECK(apps::takePoffins(poffins, made) && made.poffinsMade.empty() && formats::poffinsIn(poffins) == 3);
+	PT_CHECK(poffins[8] == 5 && poffins[9] == 10 && poffins[16] == 6 && poffins[24] == formats::kNoPoffin);
+	poffins.fill(0);
+	made.poffinsMade = {{5, 10, 20, 0, 0, 0, 7, 0}};
+	PT_CHECK(!apps::takePoffins(poffins, made));
 }
 
 // A new game starts with overlay 57's patches; a save's patches are kept and written back.

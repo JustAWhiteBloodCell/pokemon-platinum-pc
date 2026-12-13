@@ -153,6 +153,12 @@ struct Garden {
 // The RTC's reading when play begins: `date` (year - 2000, month, day) at the time given, with its weekday.
 [[nodiscard]] sim::clock::Moment startReading(const std::array<std::uint8_t, 3> &date, std::uint8_t hour,
 											  std::uint8_t minute, std::uint8_t second);
+// Section 16's Poffin case (formats::Save::poffinCase); with no save, every slot free.
+using PoffinCase = std::array<std::uint8_t, formats::kPoffinCaseBytes>;
+[[nodiscard]] PoffinCase emptyPoffinCase();
+// The Poffins 649 made (ScriptState::poffinsMade) into the case's first free slots, and cleared; an error if no slot is
+// free, which 649 does not allow.
+[[nodiscard]] rom::Result<void> takePoffins(PoffinCase &poffinCase, script::ScriptState &scripts);
 // Each record of `records` (formats::Save::patchRecords) read, or marked unread.
 [[nodiscard]] Garden gardenOf(std::span<const std::uint8_t> records);
 // The records to save: each patch as kept, or for one unread its bytes in `saved` (none with no save: as kept).

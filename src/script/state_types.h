@@ -370,6 +370,10 @@ inline constexpr std::uint16_t kFirstMulchItem = 95;
 inline constexpr std::uint8_t kMulches = 4;
 // The Poffin case's slots (script-commands/400-499.md, Command 472).
 inline constexpr std::uint8_t kPoffinSlots = 100;
+// A Poffin as the case keeps it (script-commands/600-699.md, Command 649): its kind, its five flavours, its smoothness
+// and a 0.
+inline constexpr std::size_t kPoffinBytes = 8, kFlavours = 5;
+using Poffin = std::array<std::uint8_t, kPoffinBytes>;
 // The bag's pockets, 0-7, which 378 asks about (saves.md, The bag).
 inline constexpr std::uint8_t kPockets = 8;
 // 388's modes, and the frames mode 0 holds the script (script-commands/300-399.md, Command 388).

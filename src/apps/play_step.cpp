@@ -69,6 +69,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	if (auto changed = takeTreeChanges(garden, scripts, talkedPatch(state), growth_); !changed) {
 		return changed;
 	}
+	PoffinCase poffinCase = poffinCase_;
+	if (auto taken = takePoffins(poffinCase, scripts); !taken) {
+		return taken;
+	}
 	sim::FieldInput pad = noted ? sim::FieldInput{} : input;  // the field's message holds the player
 	pad.shift = !noted && input.run && !before.run;  // a new B press: the bike's gear (field-movement.md, The bicycle)
 	auto next = wild.battle || wild.doubles ? rom::Result<sim::FieldState>(state) : field_->step(state, pad, scripts);
@@ -114,6 +118,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	date_ = {clock_.last.year, clock_.last.month, clock_.last.day};
 	wild_ = std::move(wild);
 	garden_ = std::move(garden);
+	poffinCase_ = poffinCase;
 	eggSteps_ = eggSteps;
 	scripts_ = std::move(scripts);
 	phrase_.trendy = scripts_.trendyWords.value_or(phrase_.trendy);  // 637's (script-commands/600-699.md)

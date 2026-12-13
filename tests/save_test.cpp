@@ -283,7 +283,9 @@ void writes() {
 	s->sealCounts[79] = 99;
 	s->battlePoints = 9999;
 	s->patchRecords[14 * 5 + 1] = 4;
-	s->poffins = 7;  // read only: not written
+	s->poffins = 7;  // read only: not written, but counted from the case
+	s->poffinCase.fill(formats::kNoPoffin);
+	s->poffinCase[8] = 5;
 	s->clock = {true, {26, 1, 2, 5, 23, 59, 7}, 9498};
 	s->frontier[0x0B] = 4321;
 	s->factoryBits = 0x5A;
@@ -341,7 +343,8 @@ void writes() {
 	PT_CHECK(r->storeSecond[0] == 5 && r->storeThird[39] == 7 && r->storeThirdPairs[39] == 3);
 	PT_CHECK(r->store[3] == 21 && r->sealCounts[79] == 99 && r->battlePoints == 9999 && r->capsules[0] != 44);
 	PT_CHECK(r->clock == s->clock && rom::Bytes(*out)[0x10 + 4 + 4 * 4] == 23 && rom::Bytes(*out)[0x30] == 0x1A);
-	PT_CHECK(r->patchRecords == s->patchRecords && rom::Bytes(*out)[0x20C4 + 14 * 5 + 1] == 4 && r->poffins != 7);
+	PT_CHECK(r->patchRecords == s->patchRecords && rom::Bytes(*out)[0x20C4 + 14 * 5 + 1] == 4 && r->poffins == 1);
+	PT_CHECK(r->poffinCase == s->poffinCase && rom::Bytes(*out)[0x52E8 + 8] == 5);
 	PT_CHECK(r->frontier[0x0B] == 4321 && r->factoryBits == 0x5A && r->hallBits == 0xA5);
 	PT_CHECK(rom::le16(rom::Bytes(*out), 0x68E0 + 2 * 0x0B) == 4321 && rom::Bytes(*out)[0x7EF8] == 0x5A);
 	// Accessory 60's count is nibble 4 of the case's eighth word, the low half of its byte 2; the high half, past the

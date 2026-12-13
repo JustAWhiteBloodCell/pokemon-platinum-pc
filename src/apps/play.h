@@ -179,6 +179,7 @@ public:
 	// The party, the field generator and the battle that is on, if one is: what battle drawing reads.
 	const sim::wild::State &wild() const { return wild_; }
 	const Garden &garden() const { return garden_; }
+	const PoffinCase &poffinCase() const { return poffinCase_; }
 	const sim::clock::Stored &clock() const { return clock_; }
 	// The RTC now (docs/design/berries.md, The state clock): the reading play began with and the frames counted since.
 	[[nodiscard]] sim::clock::Moment now() const { return sim::clock::after(clockStart_, sim::clock::frameSeconds(clockFrames_)); }
@@ -359,6 +360,7 @@ private:
 	SavedPhrase phrase_;
 	std::optional<Signature> signature_;  // 299's, over the save's
 	Garden garden_;  // the berry patches
+	PoffinCase poffinCase_ = emptyPoffinCase();  // section 16's Poffin case: the save's, with 649's Poffins
 	sim::clock::Stored clock_;      // the game clock's record: the last reading ticked on and the day count
 	sim::clock::Moment clockStart_;  // the RTC's reading when play began, an input (PlayOptions::date, hour, ...)
 	std::uint64_t clockFrames_ = 0;  // frames counted since, which move the RTC
