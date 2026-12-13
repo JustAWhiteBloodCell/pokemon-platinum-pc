@@ -26,7 +26,7 @@ constexpr std::uint8_t kSimpleLimit = kNeutralStage + 3;
 // The stages flag 0's Psych Up test reads, and those flag 2's reads (battle-moves.md, Psych Up).
 constexpr std::array kPsychStages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion};
 
-const std::array<Useless, 67> kUselessWhen{{
+const std::array<Useless, 68> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -109,6 +109,13 @@ const std::array<Useless, 67> kUselessWhen{{
 	{Effect::Captivate,
 	 [](const Scoring &c, const Move &) {
 		 return c.target.ability == Ability::Oblivious || !attracted(c.self, c.target, c.data);
+	 }},
+	// Attract at a target already infatuated, with Oblivious, or of the user's gender or none (battle-moves.md,
+	// Attract).
+	{Effect::Attract,
+	 [](const Scoring &c, const Move &) {
+		 return (c.target.condition & kInfatuation) != 0 || c.target.ability == Ability::Oblivious ||
+		        !attracted(c.self, c.target, c.data);
 	 }},
 	{Effect::FocusEnergy, [](const Scoring &c, const Move &) { return (c.self.condition & kFocused) != 0; }},
 	{Effect::FakeOut, [](const Scoring &c, const Move &) { return c.settled; }},

@@ -349,6 +349,31 @@ Result<void> playTaunt(Context &c) {
 	return {};
 }
 
+// Attract (battle-moves.md, Attract): the accuracy draw; a target of the user's other gender, not already
+// infatuated, is infatuated with the user. No draw of its own.
+Result<void> playAttract(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	if (foe.ability == raw(Ability::Oblivious)) {
+		return fail("battle: Attract at Oblivious is not measured");
+	}
+	Action a = actionOf(c, target);
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	a.hit = *hit && (foe.condition & kInfatuation) == 0 && attracted(s.battlers[c.who], foe, c.data);
+	if (a.hit) {
+		foe.condition |= kInfatuatedBy << c.who;
+		a.inflicted = true;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Sucker Punch (battle-moves.md, Sucker Punch): damage when its target has yet to use a move with power this
 // turn; else it fails after the accuracy draw, as Feint does.
 Result<void> playSuckerPunch(Context &c) {

@@ -526,6 +526,28 @@ void skillLink() {
 			PT_CHECK(a.hit && a.strikes == kSkillLinkStrikes);
 }
 
+// Attract (battle-moves.md, Attract): a target of the user's other gender is infatuated with the user; one of its
+// own gender is not.
+void attract() {
+	Data d = data();
+	d.moves[119] = mv(Effect::Attract, 0, 15, 0, 100);
+	constexpr std::uint8_t kEven = 127;  // a gender ratio: female below it in the personality's low byte
+	for (formats::SpeciesRecord &r : d.species) {
+		r.genderRatio = kEven;
+	}
+	constexpr std::uint32_t kMaleLow = 0xFF, kFemaleLow = 0x00;
+	for (const std::uint32_t foeLow : {kFemaleLow, kMaleLow}) {
+		BattleState s = wild(5);
+		s.battlers[0].personality = (s.battlers[0].personality & ~0xFFu) | kMaleLow;
+		s.battlers[1].personality = (s.battlers[1].personality & ~0xFFu) | foeLow;
+		s.battlers[0].moves = {119, 0, 0, 0};
+		s.battlers[1].moves = {45, 0, 0, 0};
+		s.battlers[1].hp = s.battlers[1].maxHp = 300;
+		PT_CHECK(step(s, {.enemySlot = 0}, d).has_value());
+		PT_CHECK(s.battlers[1].condition == (foeLow == kFemaleLow ? kInfatuatedBy << 0 : 0u));
+	}
+}
+
 // Foresight (battle-moves.md, Foresight): no draw; once identified, a Ghost type takes a Normal move whose
 // row follows the chart's mark.
 void foresight() {
@@ -664,6 +686,7 @@ int main() {
 	closeCombat();
 	doubleHit();
 	skillLink();
+	attract();
 	foresight();
 	meanLook();
 	futureSight();

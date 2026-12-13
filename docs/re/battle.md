@@ -307,7 +307,7 @@ of those is played.
 ## Infatuation
 
 Condition bits 16-19 (battler +0x70, 0xF0000) are a set of holders: bit 16 + n means infatuated with the
-battler in slot n. Cute Charm sets it (Attract is not played). Before its move, after the paralysis check and
+battler in slot n. Cute Charm and Attract (battle-moves.md) set it. Before its move, after the paralysis check and
 before Bide's, an infatuated battler makes one draw: with the low bit clear the move is stopped, with no PP
 spent, and Bide ends as at full paralysis; with it set the move goes ahead. A battler stopped before that
 (asleep, frozen, flinched, hurting itself in confusion, fully paralysed) makes no infatuation draw. The bit of

@@ -51,6 +51,7 @@ const Family kSolarBeamFamily{.handler = playSolarBeam, .chosen = true, .aimed =
 const Family kLastResortFamily{.handler = playLastResort, .chosen = true, .aimed = true};
 const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
+const Family kAttractFamily{.handler = playAttract, .chosen = true, .aimed = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
 const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
@@ -97,7 +98,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 171> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 172> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -229,6 +230,7 @@ const std::array<std::pair<Effect, const Family *>, 171> kFamilies{{
 	{Effect::Feint, &kFeintFamily},
 	{Effect::Protect, &kProtectFamily},
 	{Effect::Taunt, &kTauntFamily},
+	{Effect::Attract, &kAttractFamily},
 	{Effect::Curse, &kCurseFamily},
 	{Effect::Spite, &kSpiteFamily},
 	{Effect::Disable, &kDisableFamily},

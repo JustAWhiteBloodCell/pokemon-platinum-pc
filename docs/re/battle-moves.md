@@ -403,6 +403,18 @@ takes Ralts to -6 and never touches Magnemite. In captivate-male, with Ralts lef
 captivate-foes, the female Ralts lowers the male Turtwigs and Magnemite's always fails. 18 cases, 84 of 84 turns the
 same.
 
+## Attract
+
+**Effect 120** (Attract, move 213): one accuracy draw; a target of the user's other gender (Captivate) that is not
+already infatuated is infatuated with the user (battle.md, Infatuation), with a pass, and the move ends with a pass.
+It fails at a target of the user's own gender, when either is genderless, and at an infatuated target. No draw of its
+own. The explainer reads Oblivious failing it first, and a Destiny Knot passing it back (`likely`); both are refused.
+The trainer AI's flag 0 scores it -10 at a target already infatuated, with Oblivious, or of the user's gender or
+none; its flag 2 is not measured and is refused. `confirmed`: `battle_turns.py`'s attract cases, a male Turtwig's
+Attract at a female wild Starly and at a male one, a female Starly's beside Tackle at the Turtwig, and a female
+trainer's Pokémon with Tackle and Attract under flags 0x01 and 0x03: 23 cases, 122 of 122 turns the same. With the
+infatuation never set, 26 of 37 wild turns; with flag 0's -10 always, 6 of 14 trainer turns.
+
 **The AI.** Flag 0 gives -10 at a target with Oblivious, or when the two are not of opposite genders; the stat rules
 of Stat-stage moves (Clear Body, White Smoke, special attack at -6) follow. Only the first -10 counts: each ends flag
 0 for the move. This is the explainer's reading (`likely`), and the AI's choices in the cases agree with it.

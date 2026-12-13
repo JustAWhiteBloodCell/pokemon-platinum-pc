@@ -110,6 +110,7 @@ enum class Effect : std::uint16_t {
 	BatonPass = 127,  // the user goes back, and what it keeps passes to the member that comes in
 	SuckerPunch = 248,  // damage only at a target about to use a move with power
 	Swagger = 118,      // the target's Attack two stages up, then confused
+	Attract = 120,      // the target, of the user's other gender, infatuated with the user
 	Revenge = 185,  // Revenge and Avalanche: double power after damage from the target this turn
 	Toxic = 33,  // badly poisoned: each turn's end loses 1/16 of the maximum HP times a counter that rises
 	WillOWisp = 167,  // a burn

@@ -797,6 +797,23 @@ SKILL_LINK, FURY_ATTACK = 92, 31
 CASES.update({f"skilllink{k}": Case(WILD, (0x97000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
                                     {**LONG, **player_move(FURY_ATTACK, 20), (0, ABILITY): bytes([SKILL_LINK])})
               for k in range(6)})
+# Attract (213), with the player's Turtwig made male: the player's every turn at a female Starly and at a male one,
+# and the female Starly's beside Tackle at the player; a female trainer's Pokémon with Tackle and Attract under
+# flags 0x01 and 0x03.
+ATTRACT = 213
+CASES.update({
+	**{f"attract-{name}{k}": Case(WILD, (0x98000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
+	                              {**LONG, **MALE, **edits})
+	   for i, (name, edits, count) in enumerate((
+	       ("player", {**player_move(ATTRACT, 15), **FEMALE_FOE}, 6),
+	       ("same", {**player_move(ATTRACT, 15), **MALE_FOE}, 3),
+	       ("wild", {**FEMALE_FOE, (1, 0x0C): u16(33) + u16(ATTRACT), (1, 0x2C): bytes([35, 15])}, 6)))
+	   for k in range(count)},
+	**{f"attract-ai{flags}-{k}": Case(TRAINER, (0x98400000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF, None,
+	                                 4, {**LONG, **MALE, **FEMALE_FOE, (1, 0x0C): u16(33) + u16(ATTRACT),
+	                                     (1, 0x2C): bytes([35, 15])}, flags=flags)
+	   for flags in (0x01, 0x03) for k in range(4)},
+})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.
