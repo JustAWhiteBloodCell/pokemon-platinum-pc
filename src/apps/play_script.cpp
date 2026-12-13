@@ -329,6 +329,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		}
 	}
 	told.fieldSeed = wild_.field.state;
+	told.weather = state.weather;  // 789's
 	told.hour = hour_;
 	// 566's place: the zone header's +0x12 low byte (script-commands/500-599.md, Command 566).
 	if (state.zone < wildWorld_->zonePlaces.size()) {
@@ -506,6 +507,10 @@ rom::Result<void> Game::runAtOnce(const sim::FieldState &state, script::ScriptSt
 }
 
 rom::Result<void> Game::enterZone(sim::FieldState &state, script::ScriptState &scripts) const {
+	// A zone entry drops 703's held music, and a warp's rebuilt avatar 201's slope ride (script-commands/700-799.md,
+	// Command 703; 200-299.md, Command 201).
+	scripts.heldMusic = 0;
+	scripts.slopeRide = false;
 	if (auto ran = runLevel(state, scripts, sim::LevelKind::Entry); !ran) {
 		return ran;
 	}

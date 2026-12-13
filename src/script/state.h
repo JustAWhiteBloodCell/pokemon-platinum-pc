@@ -221,6 +221,13 @@ struct ScriptState {
 	bool musicStopped = false;
 	// The sequence 80 plays as the field's music, for whoever plays music, until the player is in another zone.
 	std::optional<std::uint16_t> music;
+	// The music 703 holds in place of the zone's (the game keeps it in the location block's + 0x64; script-commands/
+	// 700-799.md, Command 703), 0 for none, until the next zone entry. Not put in the save: the zone's field start
+	// runs 703 again after a Continue.
+	std::uint16_t heldMusic = 0;
+	// 201's slope bit (bit 0x8 of the player's avatar word; script-commands/200-299.md, Command 201): on the Cycling
+	// Road the bike rolls down the slope and cannot be got off. Not saved; a warp or a load clears it.
+	bool slopeRide = false;
 	// Counted up by 82, wrapping: a change starts the field music again from its beginning, for whoever plays music.
 	std::uint8_t musicStarts = 0;
 	// Set by 84 and 85, for whoever plays the music.
@@ -396,8 +403,11 @@ struct ScriptState {
 	// 10's map block with kind 7, its row of the game's lift table (kLiftRows) and the floor it stands at, 0 below and
 	// 1 above; none while the block holds another kind. The field rides it (sim::FieldState::lift; field-movement.md,
 	// Lifts).
+	// `movable` is the block's u32 at + 8, which 603 writes and 605 reads: the lift can ride from where it was set up
+	// (not the League's one-way lift at floor 1).
 	struct Lift {
 		std::uint8_t row = 0, floor = 0;
+		bool movable = true;
 		bool operator==(const Lift &) const = default;
 	};
 	std::optional<Lift> rideLift;

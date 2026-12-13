@@ -404,6 +404,40 @@ Result<Flow> onClearWeather(Machine &m) {
 	return Flow::Yield;
 }
 
+// 789 (script-commands/700-799.md, Command 789): a variable, which gets the zone's weather as the field holds it.
+Result<Flow> onReadWeather(Machine &m) {
+	auto target = m.u16();
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	if (!m.input().weather) {
+		return fail("789 reads the zone's weather, and no field is given here");
+	}
+	auto set = setVariable(m.state(), *target, *m.input().weather);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 694 (script-commands/600-699.md, Command 694): a person (a value; a variable works in its place) and a byte. The
+// game sets or clears a status bit of the person that nothing reads (`likely`), so the engine keeps nothing; it fails
+// where the person is not in the zone, as the game's lookup does.
+Result<Flow> onHoldPerson(Machine &m) {
+	auto who = values<1>(m);
+	if (!who) {
+		return std::unexpected(who.error());
+	}
+	if (auto byte = m.u8(); !byte) {
+		return std::unexpected(byte.error());
+	}
+	const auto &movementOf = m.input().movementOf;
+	if (!movementOf) {
+		return fail("694 looks for a person, and no field is given here");
+	}
+	if (!movementOf((*who)[0])) {
+		return fail(std::format("694: no person {} is in the zone", (*who)[0]));
+	}
+	return Flow::Continue;
+}
+
 }  // namespace
 
 void addFieldCommands(Commands &c) {
@@ -434,6 +468,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::CloseDoor, animate(Command::CloseDoor, kDoorCloses));
 	c.set(Command::WaitDoor, onWaitDoor);
 	c.set(Command::FreeDoor, onFreeDoor);
+	c.set(Command::ReadWeather, onReadWeather);
+	c.set(Command::HoldPerson, onHoldPerson);
 }
 
 }  // namespace pt::script

@@ -32,6 +32,8 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.musicStopped ? 1 : 0, 1);
 	put(out, s.music ? 1 : 0, 1);
 	put(out, s.music.value_or(0), 2);
+	put(out, s.heldMusic, 2);
+	put(out, s.slopeRide ? 1 : 0, 1);
 	put(out, s.section12Mark ? 1 : 0, 1);
 	for (const auto *bits : {&s.frontierClears.records, &s.frontierClears.ones}) {
 		for (const std::uint8_t cleared : *bits) {
@@ -174,6 +176,12 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 	}
 	if (ownMusic == 1) {
 		s.music = sequence;
+	}
+	s.heldMusic = static_cast<std::uint16_t>(r.get(2));
+	if (const auto slope = r.get(1); slope > 1) {
+		return fail("the script state has a bad slope ride");
+	} else {
+		s.slopeRide = slope == 1;
 	}
 	const auto mark = r.get(1);
 	if (mark > 1) {

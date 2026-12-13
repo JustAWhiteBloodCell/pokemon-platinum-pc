@@ -290,9 +290,25 @@ Result<Flow> onSetUpLift(Machine &m) {
 		return fail(std::format("603: zone {} has no lift", *zone));
 	}
 	emptyMapBlock(m.state());
-	m.state().rideLift = ScriptState::Lift{static_cast<std::uint8_t>(row - kLifts.begin()),
-									   static_cast<std::uint8_t>((*at)[1] == row->belowZ ? 0 : 1)};
+	const auto floor = static_cast<std::uint8_t>((*at)[1] == row->belowZ ? 0 : 1);
+	m.state().rideLift = ScriptState::Lift{static_cast<std::uint8_t>(row - kLifts.begin()), floor,
+										   !(row->league && floor == 1)};
 	return Flow::Continue;
+}
+
+// 605 (script-commands/600-699.md, Command 605): a variable, which gets 1 when the lift 603 set up can ride, else 0.
+// The game calls its error routine and reads 0 when the map block holds no lift; the engine fails there.
+Result<Flow> onLiftMovable(Machine &m) {
+	auto target = m.u16();
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	const auto &lift = m.state().rideLift;
+	if (!lift) {
+		return fail("605 reads a lift, and the map block holds none");
+	}
+	auto set = setVariable(m.state(), *target, lift->movable ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
 // 604: no operands. The lift rides to its other floor, which it takes at once, and the script waits kRideFrames and
@@ -462,6 +478,7 @@ void addMapCommands(Commands &c) {
 	c.set(Command::VsSeeker, onVsSeeker);
 	c.set(Command::SetUpLift, onSetUpLift);
 	c.set(Command::RideLift, onRideLift);
+	c.set(Command::LiftMovable, onLiftMovable);
 	c.set(Command::ClearMapBlock, onZeroMapBlock);
 	c.set(Command::SetMapBlockBits, onSetMapBlockBits);
 	c.set(Command::ScreenEffect, onScreenEffect);

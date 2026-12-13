@@ -339,6 +339,33 @@ void bag1() {
 		PT_CHECK(ran == place.has_value() && s.menuAfter == (place && *place != 0));
 		PT_CHECK(script::load(script::save(s)) == s);
 	}
+	// 703 holds the Cycling Road's music 0x4A5, 201 1 sets the slope ride and 201 0 or 2 clears it
+	// (tools/harness/script_cycling.py); 789 reads the field's weather into a variable, and fails with no field
+	// (tools/harness/script_weather_word.py); 694 changes nothing the engine keeps, and fails for a person not there.
+	{
+		Builder f(2);
+		f.entry(0);
+		f.op(holdMusic).op(slopeRide).u8(1).op(readWeather).u16(0x8000).op(holdPerson).u16(4).u8(1).op(cmd::end);
+		f.entry(1);
+		f.op(slopeRide).u8(1).op(slopeRide).u8(2).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		script::Input in;
+		in.weather = 14;
+		in.movementOf = [](std::uint16_t id) -> std::optional<std::uint16_t> {
+			return id == 4 ? std::optional<std::uint16_t>{1} : std::nullopt;
+		};
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in) && s.contexts.empty());
+		PT_CHECK(s.heldMusic == 0x4A5 && s.slopeRide && script::variable(s, 0x8000) == 14);
+		PT_CHECK(script::load(script::save(s)) == s);
+		script::ScriptState off;
+		PT_CHECK(script::start(off, one(file), {0, 0, 1}) && script::step(off, commands, one(file), in) && !off.slopeRide);
+		script::ScriptState noField;
+		PT_CHECK(script::start(noField, one(file), {0, 0, 0}) && !script::step(noField, commands, one(file), {}));
+		script::ScriptState away;
+		in.movementOf = [](std::uint16_t) -> std::optional<std::uint16_t> { return std::nullopt; };
+		PT_CHECK(script::start(away, one(file), {0, 0, 0}) && !script::step(away, commands, one(file), in));
+	}
 	// 355 reads flag 0x965 into a variable, 356 sets it and 357 clears it, each with no flag beside it changed
 	// (tools/harness/script_flag965.py).
 	for (const bool before : {false, true}) {

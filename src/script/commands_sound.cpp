@@ -280,11 +280,31 @@ Result<Flow> onBike(Machine &m) {
 // 199 (script-commands/300-399.md, Command 199): 1 on the bike, else 0.
 Result<std::uint16_t> onBicycleAnswer(Machine &m) { return std::uint16_t{m.input().onBicycle}; }
 
+// 703 (script-commands/700-799.md, Command 703): no operands. The field's music becomes the Cycling Road's, held in the
+// save until the next zone entry.
+Result<Flow> onHoldMusic(Machine &m) {
+	constexpr std::uint16_t kCyclingRoadMusic = 0x4A5;
+	m.state().heldMusic = kCyclingRoadMusic;
+	return Flow::Continue;
+}
+
+// 201 (script-commands/200-299.md, Command 201): a byte, 1 to set the slope ride, anything else to clear it.
+Result<Flow> onSlopeRide(Machine &m) {
+	auto on = m.u8();
+	if (!on) {
+		return std::unexpected(on.error());
+	}
+	m.state().slopeRide = *on == 1;
+	return Flow::Continue;
+}
+
 }  // namespace
 
 void addSoundCommands(Commands &c) {
 	c.set(Command::Bike, onBike);
 	c.set(Command::OnBicycle, given(Command::OnBicycle, onBicycleAnswer));
+	c.set(Command::HoldMusic, onHoldMusic);
+	c.set(Command::SlopeRide, onSlopeRide);
 	c.set(Command::PlaySound, onPlaySound);
 	c.set(Command::StopSound, onStopSound);
 	c.set(Command::WaitSound, onWaitSound);

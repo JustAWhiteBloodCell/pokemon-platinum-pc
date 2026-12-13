@@ -323,6 +323,8 @@ struct Input {
 	// How many different ribbons the party's members that are not eggs hold, asked by 559; none where no party is
 	// given, and 559 then fails.
 	std::optional<std::uint8_t> ribbonCount = {};
+	// The zone's weather as the field holds it (sim::FieldState::weather), asked by 789; none where no field is.
+	std::optional<std::uint16_t> weather = {};
 };
 
 // What a command leaves its script to do next.

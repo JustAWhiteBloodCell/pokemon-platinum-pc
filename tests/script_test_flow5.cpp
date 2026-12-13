@@ -267,7 +267,8 @@ void flow5() {
 		script::ScriptState league;
 		PT_CHECK(rode(176, 15, league) == 167 && (league.rideLift == Lift{3, 1}));
 		script::ScriptState stays;
-		PT_CHECK(rode(176, 16, stays) == 3 && (stays.rideLift == Lift{3, 1}));
+		PT_CHECK(rode(176, 16, stays) == 3 && (stays.rideLift == Lift{3, 1, false}));
+		PT_CHECK(script::load(script::save(stays)) == stays);
 		script::ScriptState noLift;
 		PT_CHECK(rode(3, 15, noLift) == -1);
 		Builder rb(1);
@@ -276,6 +277,26 @@ void flow5() {
 		const Blob ridef = rb.done();
 		script::ScriptState none;
 		PT_CHECK(script::start(none, one(ridef), {0, 0, 0}) && !script::step(none, commands, one(ridef), {}));
+		// 605 gives 1 for a lift that can ride from where 603 set it up, 0 for the League's at floor 1, and fails with
+		// no lift (tools/harness/script_lift_movable.py).
+		Builder mb(1);
+		mb.entry(0);
+		mb.op(setUpLift).op(liftMovable).u16(0x8000).op(cmd::end);
+		const Blob movef = mb.done();
+		for (const auto &[zone, z, want] : {std::tuple{291, 23, 1}, {291, 26, 1}, {176, 15, 1}, {176, 16, 0}}) {
+			script::ScriptState ms;
+			script::Input at;
+			at.zone = static_cast<std::uint16_t>(zone);
+			at.playerAt = std::array<std::uint16_t, 2>{11, static_cast<std::uint16_t>(z)};
+			PT_CHECK(script::start(ms, one(movef), {0, 0, 0}) && script::step(ms, commands, one(movef), at) &&
+					 ms.contexts.empty() && script::variable(ms, 0x8000) == want);
+		}
+		Builder nb(1);
+		nb.entry(0);
+		nb.op(liftMovable).u16(0x8000).op(cmd::end);
+		const Blob nolift = nb.done();
+		script::ScriptState nl;
+		PT_CHECK(script::start(nl, one(nolift), {0, 0, 0}) && !script::step(nl, commands, one(nolift), {}));
 	}
 	// 447: 1 when the Day Care has an egg waiting, else 0, in the same frame (tools/harness/script_egg_waiting.py).
 	// With no save it stops the script.

@@ -135,6 +135,7 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.rideLift ? 1 : 0, 1);
 	put(out, s.rideLift ? s.rideLift->row : 0, 1);
 	put(out, s.rideLift ? s.rideLift->floor : 0, 1);
+	put(out, s.rideLift && s.rideLift->movable ? 1 : 0, 1);
 	const PropAnimation prop = s.propAnimation.value_or(PropAnimation{});
 	put(out, s.propAnimation ? 1 : 0, 1);
 	put(out, prop.animation, 1);
@@ -384,8 +385,8 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 	if (coinsOpen > 1) {
 		return fail("the script state has a bad coins box");
 	}
-	const auto lifted = r.get(1), liftRow = r.get(1), liftFloor = r.get(1);
-	if (lifted > 1 || liftRow >= kLiftRows || liftFloor >= kLiftFloors) {
+	const auto lifted = r.get(1), liftRow = r.get(1), liftFloor = r.get(1), liftMovable = r.get(1);
+	if (lifted > 1 || liftRow >= kLiftRows || liftFloor >= kLiftFloors || liftMovable > 1) {
 		return fail("the script state has a bad lift");
 	}
 	const auto animated = r.get(1), propAnimation = r.get(1), propSet = r.get(1), propElapsed = r.get(2);
@@ -419,7 +420,8 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 										static_cast<std::uint16_t>(propElapsed)};
 	}
 	if (lifted == 1) {
-		s.rideLift = ScriptState::Lift{static_cast<std::uint8_t>(liftRow), static_cast<std::uint8_t>(liftFloor)};
+		s.rideLift = ScriptState::Lift{static_cast<std::uint8_t>(liftRow), static_cast<std::uint8_t>(liftFloor),
+									   liftMovable == 1};
 	}
 	if (coinsOpen == 1) {
 		s.coinBox = ScriptState::MoneyBox{static_cast<std::uint8_t>(coinsX), static_cast<std::uint8_t>(coinsY),
