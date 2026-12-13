@@ -158,6 +158,41 @@ rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &script
 	return press;
 }
 
+rom::Result<bool> Game::trainerSight(const sim::FieldState &state, script::ScriptState &scripts) {
+	// The trainer's data's battle kind, its byte 0x10 (trainers.md): not 0 for a double trainer.
+	constexpr std::uint32_t kBattleKindMask = 0xFF;
+	constexpr std::ptrdiff_t kTwoAble = 2;
+	const bool twoAble = std::ranges::count_if(wild_.party, sim::battle::able) >= kTwoAble;
+	const sim::TrainerDoubled doubled = [&](std::uint16_t trainer) -> rom::Result<bool> {
+		const auto kind = trainerKind_(trainer);
+		if (!kind) {
+			return std::unexpected(Error{std::format("trainer {} has no data", trainer)});
+		}
+		return (*kind & kBattleKindMask) != 0;
+	};
+	auto sight = world_->sight(state, scripts, twoAble, doubled);
+	if (!sight) {
+		return std::unexpected(sight.error());
+	}
+	if (!*sight) {
+		return false;
+	}
+	for (std::size_t slot = 0; slot < (*sight)->seen.size(); ++slot) {
+		const sim::Seen &seen = (*sight)->seen[slot];
+		auto event = world_->talkEvent(state.zone, seen.index);
+		if (!event) {
+			return std::unexpected(event.error());
+		}
+		scripts.sightings[slot] = script::ScriptState::Sighting{
+			seen.distance, static_cast<std::uint8_t>(seen.direction), event->script, seen.trainer,
+			static_cast<script::SightKind>((*sight)->kind), seen.index, false};
+	}
+	if (auto started = world_->startScript(state, scripts, files_, sim::kSightScript); !started) {
+		return std::unexpected(started.error());
+	}
+	return true;
+}
+
 // The zone's level scripts, a talk, then the scripts' step, the people they move and a warp they make.
 rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &scripts, const MessageBox &box,
 								   bool press, const sim::FieldInput &input, const sim::FieldInput &before) {
@@ -177,6 +212,14 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 			}
 			press = false;
 		}
+	}
+	// Trainer sight comes next, on the same idle frames (trainer-sight.md); a sighting is all the frame checks.
+	if (scripts.contexts.empty() && !box.shown && !state.partyUse && !state.doorExit) {
+		auto seen = trainerSight(state, scripts);
+		if (!seen) {
+			return std::unexpected(seen.error());
+		}
+		press = press && !*seen;
 	}
 	if (press) {
 		// The facing check needs the party (field-movement.md, Facing a field move's tile).

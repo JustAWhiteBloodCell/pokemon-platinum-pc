@@ -458,6 +458,7 @@ void playersRom() {
 	liftRidesInPlay(*image, options);
 	triggerRunAndBike(*image, options);
 	warpUnderTrigger(*image, options);
+	trainerSees(*image, options);
 	servedAtOnce();
 	swirlServed();
 	frontierGiven();

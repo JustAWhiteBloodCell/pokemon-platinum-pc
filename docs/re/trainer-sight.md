@@ -49,6 +49,10 @@ is drawn, saved or drawn at random but the trainer's beaten flag after a win.
 
 ## In the engine
 
-`sim::FieldWorld::sight` is the test; `sim::startApproach` and `sim::playApproaches` play the walk on
-`FieldState::approaches` (saved) and report the slots whose walk ended. Play does not call either yet, so no trainer
-stops the player (O204). Not copied: the hidden trainers' hop (codes 0x33-0x36), and behaviour 0x59's layer case.
+`sim::FieldWorld::sight` is the test. Play runs it on the field's idle frames after the level script rows and before
+talking, with two able party members or the companion for pairs and the trainer's data for doubles; a sighting fills
+the script's approach records (`ScriptState::sightings`) and starts script 3928. `sim::startApproach` and
+`sim::playApproaches` play the walk 182 starts, on `FieldState::approaches` (saved), and mark each record whose walk
+ended. A play test walks Route 202's first trainer up. Not copied (O204): the "!" is not drawn, the hidden trainers'
+hop (codes 0x33-0x36), behaviour 0x59's layer case, and the frame of a sighting during a step is not compared with
+the game's.

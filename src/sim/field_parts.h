@@ -138,5 +138,8 @@ inline FieldState stateOf(FieldState s, std::span<const lua::Field> f) {
 // list for an id no one has is counted done at once, unless 100 puts up a person of the id in the same frame: it
 // waits in `scripts.moves` for `FieldWorld::place` to add them and take it, as the game adds a person at once.
 void takeMovements(FieldState &state, script::ScriptState &scripts);
+// Plays the trainers' approaches, marking each record whose walk ended as no longer walking, then starts one for
+// each record 182 set walking (trainer-sight.md, The approach).
+void approachTrainers(FieldState &state, script::ScriptState &scripts);
 
 }  // namespace pt::sim::field_parts

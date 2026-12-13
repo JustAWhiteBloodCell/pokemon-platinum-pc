@@ -356,6 +356,7 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 	}
 	playMovements(state, scripts);
 	takeMovements(state, scripts);
+	approachTrainers(state, scripts);
 	if (scripts.contexts.empty()) {
 		state.talking.reset();
 	}

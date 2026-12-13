@@ -1,4 +1,4 @@
-// Play's field: warps back, doors, lifts, triggers, sounds stopped, messages at once and the goods shop.
+// Play's field: warps back, doors, lifts, triggers, sounds stopped, messages at once, goods and trainer sight.
 
 #include <algorithm>
 #include <cmath>
@@ -447,6 +447,71 @@ void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base) {
 		PT_CHECK(game->load(state).has_value() && game->goodsHeld() == held && game->save() == state);
 		game->closeGoodsShop();
 		PT_CHECK(!game->scripts().goodsShop && !game->goodsStock());
+	}
+}
+
+}  // namespace pt::play_test
+
+namespace pt::play_test {
+
+// Trainer sight (trainer-sight.md): on Route 202 (zone 343), 5 tiles below the trainer at (166, 813), range 5 and
+// looking down, the sight test fills slot 0 and starts script 3928, whose 182 walks the trainer up to the tile above
+// the player, and the player then faces it; its talk then runs to the battle. Beaten (flag 0x550 + 1), nobody sees
+// the player.
+void trainerSees(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kRoute202 = 343, kTrainer = 1, kTrainerScript = 3000;
+	constexpr std::int32_t kX = 166, kZ = 818;
+	constexpr int kFrames = 600, kTalkFrames = 2000, kPressEvery = 8;
+	sim::battle::Battler lead;  // a level 6 Turtwig, as grassToBattle's
+	lead.species = 387;
+	lead.level = 6;
+	lead.attack = 14;
+	lead.defence = 13;
+	lead.speed = 9;
+	lead.spAttack = 11;
+	lead.spDefence = 13;
+	lead.hp = lead.maxHp = 23;
+	lead.moves = {33, 110, 0, 0};
+	lead.pp = {35, 40, 0, 0};
+	for (const bool beaten : {false, true}) {
+		apps::PlayOptions options = base;
+		options.party = {lead};
+		options.zone = kRoute202;
+		options.at = std::array<std::int32_t, 2>{kX, kZ};
+		PT_CHECK(script::setFlag(options.scripts, sim::kFirstBeatenFlag + kTrainer, beaten).has_value());
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game)
+			continue;
+		apps::Game &g = **game;
+		bool seen = false;
+		int turned = -1;
+		for (int k = 0; k < kFrames && turned < 0; ++k) {
+			PT_CHECK(g.step({}).has_value());
+			if (!seen && g.scripts().sightings[0]) {
+				seen = true;
+				const script::ScriptState::Sighting &s = *g.scripts().sightings[0];
+				PT_CHECK(g.scripts().number == sim::kSightScript && !g.scripts().sightings[1]);
+				PT_CHECK(s.distance == 5 && s.direction == 1 && s.script == kTrainerScript && s.trainer == kTrainer);
+				PT_CHECK(s.kind == script::SightKind::One && s.person == 0);
+			}
+			if (seen && g.state().facing == sim::Facing::Up)
+				turned = k;
+		}
+		std::printf("play_test: trainer sight%s: seen %d, turned at %d\n", beaten ? " (beaten)" : "", seen, turned);
+		PT_CHECK(seen == !beaten && (turned >= 0) == !beaten);
+		if (!beaten) {
+			const auto trainer = std::ranges::find_if(g.state().people, [](const sim::Person &p) { return p.index == 0; });
+			PT_CHECK(trainer != g.state().people.end() && trainer->x == kX && trainer->z == kZ - 1);
+			int battle = -1;
+			for (int k = 0; k < kTalkFrames && battle < 0; ++k) {
+				PT_CHECK(g.step({}, k % kPressEvery == 0).has_value());
+				if (g.battle())
+					battle = k;
+			}
+			std::printf("play_test: trainer sight: battle at %d\n", battle);
+			PT_CHECK(battle >= 0);
+		}
 	}
 }
 

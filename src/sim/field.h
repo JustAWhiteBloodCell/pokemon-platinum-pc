@@ -673,8 +673,8 @@ public:
 
 	// After the scripts' frame: makes what they asked of the field (104: the person talked to turns to face the
 	// player; 523: the person talked to gets movement code 14 + facing; 58, 59: the player turns; 94: movement
-	// lists, played a frame a call, each taking one off `scripts.moving` when done) and forgets the talk once no
-	// script runs.
+	// lists, played a frame a call, each taking one off `scripts.moving` when done; 182: the trainers' approaches) and
+	// forgets the talk once no script runs.
 	void follow(FieldState &state, script::ScriptState &scripts) const;
 	// After `follow`, in this order:
 	// - keeps 390's, 392's and 393's template changes for an id the zone has a template for, and 645's warp changes for

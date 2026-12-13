@@ -54,6 +54,7 @@ void soundsStopped(const rom::Image &image, const apps::PlayOptions &base);
 void messageAtOnce(const rom::Image &image, const apps::PlayOptions &base);
 void goodsShopSold(const rom::Image &image, const apps::PlayOptions &base);
 void storeListsFilled(const rom::Image &image, const apps::PlayOptions &base);
+void trainerSees(const rom::Image &image, const apps::PlayOptions &base);
 void servedAtOnce();
 void frontierGiven();
 void usedRecordsGiven();

@@ -79,4 +79,24 @@ std::vector<std::uint8_t> playApproaches(FieldState &state) {
 	return ended;
 }
 
+void field_parts::approachTrainers(FieldState &state, script::ScriptState &scripts) {
+	for (const std::uint8_t slot : playApproaches(state)) {
+		if (auto &seen = scripts.sightings[slot]) {
+			seen->walking = false;
+		}
+	}
+	// 182 set a record walking: its trainer starts, on this frame. Only slot 0's trainer turns the player, unless the
+	// two are single trainers (trainer-sight.md, The approach).
+	for (std::uint8_t slot = 0; slot < script::kSightSlots; ++slot) {
+		const auto &seen = scripts.sightings[slot];
+		if (!seen || !seen->walking ||
+			std::ranges::any_of(state.approaches, [&](const Approach &a) { return a.slot == slot; })) {
+			continue;
+		}
+		const bool two = scripts.sightings[0] && scripts.sightings[0]->kind == script::SightKind::Two;
+		startApproach(state, Approach{seen->person, slot, static_cast<Facing>(seen->direction), 0, slot == 0 || two, 0},
+					  seen->distance);
+	}
+}
+
 }  // namespace pt::sim

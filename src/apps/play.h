@@ -291,6 +291,9 @@ private:
 	[[nodiscard]] rom::Result<void> runScripts(sim::FieldState &state, script::ScriptState &scripts,
 											   const MessageBox &box, bool press, const sim::FieldInput &input,
 											   const sim::FieldInput &before);
+	// Trainer sight (docs/re/trainer-sight.md): whether a trainer saw the player, its records filled and script 3928
+	// started.
+	[[nodiscard]] rom::Result<bool> trainerSight(const sim::FieldState &state, script::ScriptState &scripts);
 	[[nodiscard]] rom::Result<void> takeScriptChanges(sim::FieldState &state, script::ScriptState &scripts,
 													  sim::wild::State &wild);
 	// Into another zone: its entry, and after a warp (not a walk across the border) the field's start.
