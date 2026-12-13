@@ -104,7 +104,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 				if ((*records)[i].person.id != c.id) {
 					continue;
 				}
-				auto p = listedPerson(state.zone, i, (*records)[i], scripts, true);
+				auto p = listedPerson(state.zone, i, (*records)[i], scripts, true, state.distortion);
 				if (!p) {
 					return std::unexpected(p.error());
 				}

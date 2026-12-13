@@ -18,6 +18,7 @@
 #include "rom/rom.h"
 #include "script/runner.h"
 #include "script/state.h"
+#include "sim/field_holes.h"
 
 // The field: where the player stands and how they move (docs/re/field-movement.md). The state is one value that saves
 // and loads whole; the movement rules are Lua (scripts/field/, docs/design/scripting.md) over that state, asking the
@@ -328,7 +329,7 @@ enum class ListedWhen : std::uint16_t {
 inline constexpr std::uint16_t kListedKinds = 9;
 inline constexpr std::uint16_t kProgressVariable = 0x4055, kStageVariable = 0x405B;
 // The progress word as the harness finds it after a warp from the house state: bits 0-2 set, the others clear
-// (tools/harness/field_listed_people.py). Nothing keeps or changes it yet (O131).
+// (tools/harness/field_listed_people.py). `FieldState::distortion` keeps it; only a boulder's fall changes it (O131).
 inline constexpr std::uint32_t kDistortionBits = 0x7;
 struct ListedRecord {
 	ListedWhen when = ListedWhen::Always;
@@ -339,7 +340,8 @@ using ListedRecords = std::map<std::uint16_t, std::vector<ListedRecord>>;  // by
 // The table from overlay 9's bytes, loaded at `base`; a pointer outside them, or an unknown kind, is an error.
 [[nodiscard]] Result<ListedRecords> parseListed(std::span<const std::uint8_t> code, std::uint32_t base);
 // Whether the record's person is up, `added` when 785 adds it.
-[[nodiscard]] Result<bool> listedUp(const ListedRecord &record, const script::ScriptState &scripts, bool added);
+[[nodiscard]] Result<bool> listedUp(const ListedRecord &record, const script::ScriptState &scripts, bool added,
+								   std::uint32_t progress);
 // People of the listed records have indices from kFirstListedIndex, in the order of the zone's list then the next
 // zone's (FieldWorld::listed).
 inline constexpr std::uint16_t kFirstListedIndex = 0x100;
@@ -454,6 +456,8 @@ struct FieldState {
 	// warp keeps the warp taken there; 283 sets it (field-movement.md, Warps that lead back).
 	formats::LocationRecord returnPoint{};
 	std::optional<Push> push{};
+	std::optional<Fall> fall{};  // a pushed boulder falling into a hole
+	std::uint32_t distortion = kDistortionBits;  // the Distortion World's progress word (O131)
 	// The lift of 603 and 604 under the player, as the script set it up and rode it (field-movement.md, Lifts).
 	std::optional<LiftRide> lift{};
 	// The step entered another zone by walking: `FieldWorld::place` then clears Strength's flag.
@@ -582,6 +586,8 @@ public:
 	virtual Result<formats::LevelScripts> levelScripts(std::uint16_t zone) = 0;
 	// The zone's listed records (`parseListed`), none for a zone outside the table.
 	virtual Result<std::vector<ListedRecord>> listedPeople(std::uint16_t zone) = 0;
+	// The zone's boulder holes (`parseHoles`); none by default.
+	virtual Result<std::vector<Hole>> holes(std::uint16_t /*zone*/) { return std::vector<Hole>{}; }
 };
 
 // The ROM's zone table, grids, blocks and event files.
@@ -631,7 +637,10 @@ public:
 	// The zone's people as placed by its event file: standing, facing as the event says, on the ground nearest the
 	// event's height. A person whose event flag is set in `scripts` is not placed; a look that names a saved
 	// variable (101 on) is that variable's value (looks.md).
-	Result<std::vector<Person>> people(std::uint16_t zone, const script::ScriptState &scripts);
+	Result<std::vector<Person>> people(std::uint16_t zone, const script::ScriptState &scripts,
+									  std::uint32_t progress = kDistortionBits);
+	// The value of the boulder hole on the tile, if one is there.
+	Result<std::optional<std::uint32_t>> holeAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
 	// The listed records a zone puts up: its own, then the next zone's, as the game loads both (field-movement.md,
 	// Listed people). Index i of these is person kFirstListedIndex + i.
 	Result<std::vector<ListedRecord>> listed(std::uint16_t zone);
@@ -681,6 +690,10 @@ public:
 	// the first person in order whose line reaches the player and whose trainer is not beaten; with `twoUsable` (two
 	// party members able to fight) or the companion, a double trainer with its partner, or a second single trainer.
 	// None when no one sees the player, or a double trainer does without two.
+	// Whether tile (x, z) stops a person going `way` onto it at height `y` (trainer-sight.md, The sight test): no
+	// tile, permission bit 15, behaviour 0xFF, a wall on the side entered, ground 0x14000 or more above or below, or
+	// another person when `people`. The sight test's line and a pushed boulder (field-movement.md, Strength) use it.
+	Result<bool> stops(const FieldState &state, std::int32_t x, std::int32_t z, Facing way, std::int32_t y, bool people);
 	Result<std::optional<Sight>> sight(const FieldState &state, const script::ScriptState &scripts, bool twoUsable,
 									   const TrainerDoubled &doubled);
 
@@ -724,7 +737,7 @@ private:
 	Result<std::uint16_t> talkScript(std::uint16_t zone, std::uint16_t index);
 	// The person of listed record `index` (`listed`), none if its condition (with 785 when `added`) or flag says so.
 	Result<std::optional<Person>> listedPerson(std::uint16_t zone, std::size_t index, const ListedRecord &r,
-											   const script::ScriptState &scripts, bool added);
+											   const script::ScriptState &scripts, bool added, std::uint32_t progress);
 
 	std::unique_ptr<FieldSource> source_;
 	std::vector<std::uint32_t> doors_;

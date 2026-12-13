@@ -187,7 +187,7 @@ Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input
 	}
 	constexpr std::int64_t kTileMost = 0xFFFFFFFF;
 	// Who stands on each tile beside the player (field-movement.md, Strength): no one, a person, who blocks, or a
-	// boulder with no one on the tile past it.
+	// boulder that the tile past it does not stop.
 	constexpr std::int64_t kNobody = 0, kPerson = 1, kPushable = 2;
 	const auto standing = [&](std::int32_t x, std::int32_t z) {
 		return std::ranges::find_if(state.people,
@@ -199,7 +199,18 @@ Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input
 		const auto who = standing(state.x + dx, state.z + dz);
 		// A follower does not block: the player steps onto their tile and they take the player's (Movement 0x30).
 		if (who != state.people.end() && who->movement != kFollowMovement) {
-			const bool boulder = who->look == boulderLook && standing(state.x + dx + dx, state.z + dz + dz) == state.people.end();
+			bool boulder = who->look == boulderLook;
+			if (boulder) {
+				// A tile of the Distortion World's hole table never stops it (boulder-holes.md).
+				const auto way = static_cast<Facing>(f);
+				const std::int32_t px = state.x + dx + dx, pz = state.z + dz + dz;
+				auto stopped = world.stops(state, px, pz, way, who->y, true);
+				auto hole = stopped ? world.holeAt(state.zone, px, pz) : std::unexpected(stopped.error());
+				if (!hole) {
+					return std::unexpected(hole.error());
+				}
+				boulder = !*stopped || hole->has_value();
+			}
 			beside[f] = boulder ? kPushable : kPerson;
 		}
 	}
@@ -259,11 +270,45 @@ Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input
 		 {"trigger3", triggered[3], kNone, kTileMost}}};
 }
 
-// The boulder being pushed slides on; one the rules just began pushing starts.
-Result<void> pushBoulder(const FieldState &state, FieldState &next) {
+// A boulder sinking into a pit goes down a step (boulder-holes.md); at the pit's floor it stays, and its
+// progress bits change.
+Result<void> fallBoulder(FieldState &next) {
+	const auto b = std::ranges::find_if(next.people, [&](const Person &p) { return p.index == next.fall->person; });
+	if (b == next.people.end()) {
+		next.fall.reset();
+		return {};
+	}
+	if (next.fall->kind != FallKind::Sink) {
+		return fail("a boulder falls into a hole that is not a pit, which is not copied (O96)");
+	}
+	const std::uint16_t t = ++next.fall->elapsed;
+	if (t < kFallFrom || (t - kFallFrom) % kFallEvery != 0) {
+		return {};
+	}
+	b->y -= kFallStep;
+	if (b->y > kPitFloor) {
+		return {};
+	}
+	b->y = kPitFloor;
+	b->movement = kSunkMovement;
+	if (b->id >= kFirstBoulderId && b->id < kFirstBoulderId + kBoulders) {
+		const unsigned k = b->id - kFirstBoulderId;
+		next.distortion = (next.distortion | 1U << (kSunkBits + k)) & ~(1U << k);
+	}
+	next.fall.reset();
+	return {};
+}
+
+// The boulder being pushed slides on; one the rules just began pushing starts. A boulder that ends on a hole falls.
+Result<void> pushBoulder(const FieldState &state, FieldState &next, FieldWorld &world) {
 	const auto boulder = [&](std::uint16_t index) {
 		return std::ranges::find_if(next.people, [&](const Person &p) { return p.index == index; });
 	};
+	if (next.fall) {
+		if (auto fell = fallBoulder(next); !fell) {
+			return fell;
+		}
+	}
 	if (next.push) {
 		const auto b = boulder(next.push->person);
 		if (b == next.people.end()) {
@@ -277,6 +322,13 @@ Result<void> pushBoulder(const FieldState &state, FieldState &next) {
 			b->motion = Motion::Stand;
 			b->frame = b->length = 0;
 			next.push.reset();
+			auto hole = world.holeAt(next.zone, b->x, b->z);
+			if (!hole) {
+				return std::unexpected(hole.error());
+			}
+			if (*hole) {
+				next.fall = Fall{b->index, fallKind(**hole, next.distortion), 0};
+			}
 		}
 	}
 	if (next.motion == Motion::Push && state.motion != Motion::Push) {
@@ -395,7 +447,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	}
 	FieldState next = stateOf(state, fields);
 	next.scented = false;
-	if (auto pushed = pushBoulder(state, next); !pushed) {
+	if (auto pushed = pushBoulder(state, next, *world_); !pushed) {
 		return std::unexpected(pushed.error());
 	}
 	followPlayer(state, next);

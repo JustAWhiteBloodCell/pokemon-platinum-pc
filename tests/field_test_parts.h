@@ -7,6 +7,7 @@ void blocked();
 void gymGrid();
 void walkways();
 void listedPeople();
+void holeTable();
 void listedTable();
 void levelScripts();
 void walkwayTables();

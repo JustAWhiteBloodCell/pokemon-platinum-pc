@@ -296,7 +296,8 @@ Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size
 	return p;
 }
 
-Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script::ScriptState &scripts) {
+Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script::ScriptState &scripts,
+											   std::uint32_t progress) {
 	auto events = source_->people(zone);
 	if (!events) {
 		return std::unexpected(events.error());
@@ -319,7 +320,7 @@ Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script:
 	}
 	for (std::size_t i = 0; i < records->size(); ++i) {
 		const ListedRecord &r = (*records)[i];
-		auto p = listedPerson(zone, i, r, scripts, false);
+		auto p = listedPerson(zone, i, r, scripts, false, progress);
 		if (!p) {
 			return std::unexpected(p.error());
 		}
@@ -361,8 +362,9 @@ Result<std::uint16_t> FieldWorld::talkScript(std::uint16_t zone, std::uint16_t i
 }
 
 Result<std::optional<Person>> FieldWorld::listedPerson(std::uint16_t zone, std::size_t index, const ListedRecord &r,
-														const script::ScriptState &scripts, bool added) {
-	auto up = listedUp(r, scripts, added);
+														const script::ScriptState &scripts, bool added,
+														std::uint32_t progress) {
+	auto up = listedUp(r, scripts, added, progress);
 	if (!up) {
 		return std::unexpected(up.error());
 	}
@@ -370,6 +372,15 @@ Result<std::optional<Person>> FieldWorld::listedPerson(std::uint16_t zone, std::
 		return std::nullopt;
 	}
 	return personOf(zone, kFirstListedIndex + index, r.person, scripts);
+}
+
+Result<std::optional<std::uint32_t>> FieldWorld::holeAt(std::uint16_t zone, std::int32_t x, std::int32_t z) {
+	auto holes = source_->holes(zone);
+	if (!holes) {
+		return std::unexpected(holes.error());
+	}
+	const auto h = std::ranges::find_if(*holes, [&](const Hole &o) { return o.zone == zone && o.x == x && o.z == z; });
+	return h == holes->end() ? std::nullopt : std::optional{h->value};
 }
 
 Result<std::vector<ListedRecord>> FieldWorld::listed(std::uint16_t zone) {
@@ -390,7 +401,7 @@ Result<void> FieldWorld::enter(FieldState &state) {
 }
 
 Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scripts, std::span<const Person> carried) {
-	auto p = people(state.zone, scripts);
+	auto p = people(state.zone, scripts, state.distortion);
 	if (!p) {
 		return std::unexpected(p.error());
 	}

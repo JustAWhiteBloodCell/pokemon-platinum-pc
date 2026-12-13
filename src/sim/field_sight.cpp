@@ -97,23 +97,27 @@ Result<std::uint16_t> trainerOf(std::uint16_t script) {
 
 }  // namespace
 
+Result<bool> FieldWorld::stops(const FieldState &state, std::int32_t x, std::int32_t z, Facing way, std::int32_t y,
+							   bool people) {
+	auto p = permission(state.zone, x, z);
+	auto h = p ? height(state.zone, x, z, y) : std::unexpected(p.error());
+	if (!h) {
+		return std::unexpected(h.error());
+	}
+	const std::int64_t b = *p & kBehaviour;
+	if (*p == none || (*p & kBlockedBit) != 0 || b == kNoEntry || walled(b, way) || *h == noHeight ||
+		std::abs(*h - y) >= kStepHeight) {
+		return true;
+	}
+	return people &&
+		std::ranges::any_of(state.people, [&](const Person &o) { return !o.hidden && o.x == x && o.z == z; });
+}
+
 Result<std::optional<Sight>> FieldWorld::sight(const FieldState &state, const script::ScriptState &scripts,
 											   bool twoUsable, const TrainerDoubled &doubled) {
 	const auto tile = playerTile(state);
-	// Whether the tile stops a person going `way` onto it at height `y`: the map, or another person when `people`.
-	const auto stops = [&](std::int32_t x, std::int32_t z, Facing way, std::int32_t y, bool people) -> Result<bool> {
-		auto p = permission(state.zone, x, z);
-		auto h = p ? height(state.zone, x, z, y) : std::unexpected(p.error());
-		if (!h) {
-			return std::unexpected(h.error());
-		}
-		const std::int64_t b = *p & kBehaviour;
-		if (*p == none || (*p & kBlockedBit) != 0 || b == kNoEntry || walled(b, way) || *h == noHeight ||
-			std::abs(*h - y) >= kStepHeight) {
-			return true;
-		}
-		return people &&
-			std::ranges::any_of(state.people, [&](const Person &o) { return !o.hidden && o.x == x && o.z == z; });
+	const auto stops = [&](std::int32_t x, std::int32_t z, Facing way, std::int32_t y, bool people) {
+		return this->stops(state, x, z, way, y, people);
 	};
 	// How far person `n` sees the player along its first way that reaches them unblocked, if any.
 	const auto sees = [&](std::size_t n) -> Result<std::optional<Seen>> {

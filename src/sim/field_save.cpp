@@ -17,9 +17,10 @@ using namespace field_parts;
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 34;
+constexpr std::uint32_t kVersion = 35;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
-constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13;
+constexpr std::size_t kSize =
+	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 6 + 4;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 2 + 2;
 // More people than this in a save is damage: an event file holds at most a few dozen.
 constexpr std::size_t kMostPeople = 1024;
@@ -60,6 +61,11 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.push ? 1 : 0, 1);
 	put(out, s.push ? s.push->person : 0, 2);
 	put(out, s.push ? s.push->elapsed : 0, 2);
+	put(out, s.fall ? 1 : 0, 1);
+	put(out, s.fall ? s.fall->person : 0, 2);
+	put(out, s.fall ? static_cast<std::uint8_t>(s.fall->kind) : 0, 1);
+	put(out, s.fall ? s.fall->elapsed : 0, 2);
+	put(out, s.distortion, 4);
 	put(out, s.lift ? 1 : 0, 1);
 	put(out, s.lift ? s.lift->row : 0, 1);
 	put(out, s.lift ? s.lift->floor : 0, 1);
@@ -216,6 +222,18 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	}
 	s.weather = static_cast<std::uint16_t>(get(bytes, at, 2));
 	const auto pushing = get(bytes, at, 1), pushed = get(bytes, at, 2), pushElapsed = get(bytes, at, 2);
+	const auto falling = get(bytes, at, 1), fallen = get(bytes, at, 2), fallKindByte = get(bytes, at, 1),
+			   fallElapsed = get(bytes, at, 2);
+	s.distortion = static_cast<std::uint32_t>(get(bytes, at, 4));
+	constexpr std::uint64_t kMostFallKind = static_cast<std::uint8_t>(FallKind::Through);
+	if (falling > 1 || fallKindByte > kMostFallKind ||
+		(falling == 0 && (fallen != 0 || fallKindByte != 0 || fallElapsed != 0))) {
+		return fail("the field state has a damaged fall");
+	}
+	if (falling == 1) {
+		s.fall = Fall{static_cast<std::uint16_t>(fallen), static_cast<FallKind>(fallKindByte),
+					  static_cast<std::uint16_t>(fallElapsed)};
+	}
 	const auto lifted = get(bytes, at, 1), liftRow = get(bytes, at, 1), liftFloor = get(bytes, at, 1),
 			   liftElapsed = get(bytes, at, 2);
 	if (lifted > 1 || liftRow >= script::kLiftRows || liftFloor >= script::kLiftFloors ||

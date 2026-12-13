@@ -181,6 +181,13 @@ public:
 		return rooms;
 	}
 	// Zone 5's listed people, then zone 6's, the next zone, which zone 5 puts up too; no other zone has a list.
+	// In zone 5 (grid 2), the wall tile (5, 28) is a pit (value 17) and the 0xFF tile (7, 28) a hole a boulder falls
+	// through.
+	Result<std::vector<sim::Hole>> holes(std::uint16_t zone) override {
+		if (zone != 5)
+			return std::vector<sim::Hole>{};
+		return std::vector<sim::Hole>{{5, 5, 28, sim::kPitValue}, {5, 7, 28, 0xFFFFFFFF}};
+	}
 	Result<std::vector<sim::ListedRecord>> listedPeople(std::uint16_t zone) override {
 		using sim::ListedWhen;
 		const auto record = [](ListedWhen when, std::uint16_t value, std::uint16_t id, std::uint16_t x) {

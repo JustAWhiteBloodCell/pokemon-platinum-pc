@@ -92,6 +92,9 @@ void playersRom() {
 		const sim::Person &first = distortion->front();
 		PT_CHECK(first.x == 75 && first.z == 68 && first.facing == Facing::Up);
 	}
+	// Overlay 9's holes: three pits in zone 579 and eleven holes in zone 580, the first a fill hole of bit 6.
+	auto pit = world.holeAt(579, 76, 68), fill = world.holeAt(580, 68, 67), plain = world.holeAt(579, 75, 68);
+	PT_CHECK(pit && *pit == sim::kPitValue && fill && *fill == 6 && plain && !*plain);
 	// Talking to the rival's mother (zone 412, at (4, 6)) from below starts script file 1053, entry 0, as the
 	// harness shows (game-scripts.md).
 	FieldState house{412, 4, 7, 0, Facing::Up, Motion::Stand, 0, 0, 1};

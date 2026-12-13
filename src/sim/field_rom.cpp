@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <string>
 #include <utility>
@@ -19,9 +20,9 @@ namespace {
 class RomSource final : public FieldSource {
 public:
 	RomSource(const rom::Image &image, std::vector<formats::Zone> zones, std::vector<Town> towns, GymGrid gym,
-			  WalkwayRooms walkways, ListedRecords listed)
+			  WalkwayRooms walkways, ListedRecords listed, std::vector<Hole> holes)
 		: tree_(image), zones_(std::move(zones)), towns_(std::move(towns)), gym_(std::move(gym)),
-		  walkways_(std::move(walkways)), listed_(std::move(listed)) {}
+		  walkways_(std::move(walkways)), listed_(std::move(listed)), holes_(std::move(holes)) {}
 
 	Result<std::vector<Town>> towns() override { return towns_; }
 	Result<GymGrid> gymGrid() override { return gym_; }
@@ -29,6 +30,11 @@ public:
 	Result<std::vector<ListedRecord>> listedPeople(std::uint16_t zone) override {
 		const auto found = listed_.find(zone);
 		return found == listed_.end() ? std::vector<ListedRecord>{} : found->second;
+	}
+	Result<std::vector<Hole>> holes(std::uint16_t zone) override {
+		std::vector<Hole> out;
+		std::ranges::copy_if(holes_, std::back_inserter(out), [&](const Hole &h) { return h.zone == zone; });
+		return out;
 	}
 
 	Result<std::uint16_t> gridOf(std::uint16_t zone) override {
@@ -157,6 +163,7 @@ private:
 	GymGrid gym_;
 	WalkwayRooms walkways_;
 	ListedRecords listed_;
+	std::vector<Hole> holes_;
 };
 
 // Overlay 9's listed records (`parseListed`).
@@ -174,6 +181,23 @@ Result<ListedRecords> readListed(const rom::Image &image) {
 		return fail("the listed people: " + listed.error().message);
 	}
 	return listed;
+}
+
+// Overlay 9's boulder holes (`parseHoles`).
+Result<std::vector<Hole>> readHoles(const rom::Image &image) {
+	const auto ov = std::ranges::find(image.overlays(), kListedOverlay, &rom::Overlay::id);
+	if (ov == image.overlays().end()) {
+		return fail("the boulder holes' overlay 9 is missing");
+	}
+	auto code = rom::codeAt(image, {kListedOverlay, 0}, ov->ramSize);
+	if (!code) {
+		return fail("the boulder holes' overlay: " + code.error().message);
+	}
+	auto holes = parseHoles(*code);
+	if (!holes) {
+		return fail("the boulder holes: " + holes.error().message);
+	}
+	return holes;
 }
 
 }  // namespace
@@ -235,8 +259,12 @@ Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
 	if (!listed) {
 		return std::unexpected(listed.error());
 	}
+	auto holes = readHoles(image);
+	if (!holes) {
+		return std::unexpected(holes.error());
+	}
 	return std::make_unique<RomSource>(image, std::move(*zones), std::move(towns), std::move(gym), std::move(*walkways),
-									   std::move(*listed));
+									   std::move(*listed), std::move(*holes));
 }
 
 Result<ListedRecords> parseListed(std::span<const std::uint8_t> code, std::uint32_t base) {
@@ -306,7 +334,8 @@ Result<ListedRecords> parseListed(std::span<const std::uint8_t> code, std::uint3
 	}
 }
 
-Result<bool> listedUp(const ListedRecord &record, const script::ScriptState &scripts, bool added) {
+Result<bool> listedUp(const ListedRecord &record, const script::ScriptState &scripts, bool added,
+					  std::uint32_t progress) {
 	// A variable the condition compares with its value.
 	const auto compared = [&](std::uint16_t id, auto holds) -> Result<bool> {
 		auto v = script::variable(scripts, id);
@@ -316,7 +345,7 @@ Result<bool> listedUp(const ListedRecord &record, const script::ScriptState &scr
 		return holds(*v);
 	};
 	const bool bit =
-		record.value < std::numeric_limits<std::uint32_t>::digits && (kDistortionBits >> record.value & 1) != 0;
+		record.value < std::numeric_limits<std::uint32_t>::digits && (progress >> record.value & 1) != 0;
 	switch (record.when) {
 	case ListedWhen::Always:
 		return true;

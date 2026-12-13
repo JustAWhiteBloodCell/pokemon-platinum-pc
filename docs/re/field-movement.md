@@ -223,11 +223,13 @@ or movement code) and that the tile past it has no collision, no blocking behavi
 pushes add 1 to game record 0x37; nothing is written about the boulder, so it is back on its template tile when the
 zone is entered again, while a save in the zone keeps it where it was pushed; any zone change, by warp or by walking
 over a border, clears flag 0x962, and battles do not. In the Distortion World (zones 579 and 580) boulders fall into
-holes; the engine has none of that (O96).
+holes: [boulder-holes.md](boulder-holes.md).
 
 In the engine: the rules (`scripts/field/step.lua`) get, for each tile beside the player, whether a person stands
-there (`beside0`-`beside3`: 1 a person, 2 a boulder of look 84 with no one past it) and flag 0x962 (`strength`). A
-person blocks as a bump; a boulder with Strength and an open tile past it (bit 15 clear) starts `Motion::Push`
+there (`beside0`-`beside3`: 1 a person, 2 a boulder of look 84 that the tile past it does not stop) and flag 0x962
+(`strength`). The tile past is tested by `FieldWorld::stops`, the step test of trainer sight's line
+([trainer-sight.md](trainer-sight.md), The sight test), at the boulder's height. A
+person blocks as a bump; a boulder with Strength starts `Motion::Push`
 (`FRAMES.push`, 34 frames), and the field slides the boulder (`FieldState::push`) onto the next tile `boulderFrames`
 (31) frames in; while it slides, the boulder's `Motion::Push` makes `sim::position` draw it 1/16 tile further every 2
 frames. In play, talking to the boulder runs its script 10002, which sets the flag (`play_test`, zone 245). A step into another zone sets `FieldState::arrived`, on which `FieldWorld::place` clears flag 0x962;

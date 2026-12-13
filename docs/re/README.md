@@ -42,4 +42,4 @@ Findings: [rom.md](rom.md), [archives.md](archives.md), [files.md](files.md), [e
 [animations-3d.md](animations-3d.md), [text.md](text.md), [maps.md](maps.md), [events.md](events.md),
 [game-scripts.md](game-scripts.md), [graphics-2d.md](graphics-2d.md), [sound.md](sound.md), [moves.md](moves.md), [move-animations.md](move-animations.md),
 [items.md](items.md), [trainers.md](trainers.md), [battle-scripts.md](battle-scripts.md), [looks.md](looks.md),
-[new-game.md](new-game.md), [trainer-sight.md](trainer-sight.md).
+[new-game.md](new-game.md), [trainer-sight.md](trainer-sight.md), [boulder-holes.md](boulder-holes.md).

@@ -125,6 +125,32 @@ void listedTable() {
 	PT_CHECK(!sim::parseListed(std::span(code).first(sim::kListedTable + 4), base));  // the table cut short
 }
 
+// Overlay 9's hole table: two rows and the end row; then an unknown zone, a missing end, and the table cut short.
+void holeTable() {
+	std::vector<std::uint8_t> code(sim::kHoleTable + 4 * sim::kHoleRowSize);
+	const auto put = [&](std::size_t at, std::uint32_t v, std::size_t n) {
+		for (std::size_t i = 0; i < n; ++i)
+			code[at + i] = static_cast<std::uint8_t>(v >> (8 * i));
+	};
+	const auto row = [&](std::size_t k, std::uint32_t zone, std::uint16_t x, std::uint16_t z, std::uint32_t value) {
+		const std::size_t at = sim::kHoleTable + k * sim::kHoleRowSize;
+		put(at, zone, 4), put(at + 4, x, 2), put(at + 6, z, 2), put(at + 8, value, 4);
+	};
+	row(0, 579, 76, 68, sim::kPitValue), row(1, 580, 0xFFFF, 67, 0xFFFFFFFF), row(2, sim::kHolesEnd, 0, 0, 0);
+	auto t = sim::parseHoles(code);
+	PT_CHECK(t && (*t == std::vector<sim::Hole>{{579, 76, 68, sim::kPitValue}, {580, -1, 67, 0xFFFFFFFF}}));
+	auto bad = code;
+	bad[sim::kHoleTable + sim::kHoleRowSize] = 0xFF, bad[sim::kHoleTable + sim::kHoleRowSize + 1] = 0x02;  // zone 767
+	PT_CHECK(!sim::parseHoles(bad));
+	row(2, 579, 0, 0, 0), row(3, 579, 0, 0, 0);  // no end row before the bytes end
+	PT_CHECK(!sim::parseHoles(code));
+	PT_CHECK(!sim::parseHoles(std::span(code).first(sim::kHoleTable + 2)));
+	// The kind of fall a hole's value gives with the progress word.
+	PT_CHECK(sim::fallKind(sim::kPitValue, 0) == sim::FallKind::Sink);
+	PT_CHECK(sim::fallKind(7, 0) == sim::FallKind::Fill && sim::fallKind(7, 1U << 7) == sim::FallKind::Through);
+	PT_CHECK(sim::fallKind(0xFFFFFFFF, 0) == sim::FallKind::Through);
+}
+
 void levelScripts() {
 	Run r;
 	using sim::LevelKind;

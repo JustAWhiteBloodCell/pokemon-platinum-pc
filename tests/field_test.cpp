@@ -537,6 +537,7 @@ int main() {
 	walkwayTables();
 	levelScripts();
 	listedPeople();
+	holeTable();
 	listedTable();
 	height();
 	warps();

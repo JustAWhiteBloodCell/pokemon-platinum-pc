@@ -46,6 +46,74 @@ void strength() {
 	r.state.people.push_back(other);
 	even();
 	PT_CHECK(r.hold(right) == 34 && r.state.motion == Motion::Stand && r.state.people[r.state.people.size() - 2].x == 22);
+	// The tile past the boulder stops it as a person's step (trainer-sight.md, The sight test): in zone 4's grid, a
+	// wall (5, 28), behaviour 0xFF (7, 28) and a south wall (9, 28) each stop a push up; open ground (11, 28) does not.
+	{
+		Run w;
+		PT_CHECK(script::setFlag(w.scripts, sim::strengthFlag, true).has_value());
+		for (const std::int32_t x : {5, 7, 9, 11}) {
+			w.state = {4, x, 30, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+			sim::Person b = boulder;
+			b.x = x, b.z = 29, b.y = 0;
+			w.state.people = {b};
+			if (w.state.frames % 2 == 0)
+				w.step({});
+			w.step(up);
+			PT_CHECK((w.state.motion == Motion::Push) == (x == 11));
+		}
+	}
+	// The Distortion World's holes (boulder-holes.md): in zone 5 a pit on the wall tile (5, 28) takes the push;
+	// boulder 0x80 sinks 0x8000 every 2 frames from 3 frames after it reaches the tile, to the pit's floor, and its
+	// progress bits change. A hole of another value is not copied: the fall is an error.
+	{
+		Run w;
+		PT_CHECK(script::setFlag(w.scripts, sim::strengthFlag, true).has_value());
+		w.state = {5, 5, 30, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+		sim::Person b = boulder;
+		b.id = sim::kFirstBoulderId, b.x = 5, b.z = 29, b.y = 0x810000;
+		w.state.people = {b};
+		if (w.state.frames % 2 == 0)
+			w.step({});
+		w.step(up);
+		PT_CHECK(w.state.motion == Motion::Push);
+		int frame = 1, reached = 0, landed = 0;
+		std::vector<int> drops;
+		std::int32_t y = b.y;
+		while (frame < 120 && landed == 0) {
+			w.step({});
+			++frame;
+			const sim::Person &q = w.state.people.front();
+			reached = reached == 0 && q.z == 28 ? frame - 1 : reached;
+			if (q.y != y)
+				drops.push_back(frame - 1 - reached);
+			y = q.y;
+			landed = q.movement == sim::kSunkMovement ? frame - 1 : 0;
+			if (frame == 60)
+				PT_CHECK(sim::load(sim::save(w.state)) == w.state);
+		}
+		std::vector<int> expected;
+		for (int k = 0; k < 28; ++k)
+			expected.push_back(3 + 2 * k);
+		PT_CHECK(reached == 31 && drops == expected && landed == reached + 57);
+		PT_CHECK(w.state.people.front().y == sim::kPitFloor && !w.state.fall);
+		PT_CHECK(w.state.distortion == ((sim::kDistortionBits | 1U << sim::kSunkBits) & ~1U));
+		// The hole at (7, 28) lets the push in, but its fall is not copied.
+		w.state = {5, 7, 30, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+		b.x = 7;
+		w.state.people = {b};
+		if (w.state.frames % 2 == 0)
+			w.step({});
+		w.step(up);
+		PT_CHECK(w.state.motion == Motion::Push);
+		bool failed = false;
+		for (int k = 0; k < 40 && !failed && w.field; ++k) {
+			auto next = w.field->step(w.state, {}, w.scripts);
+			failed = !next;
+			if (next)
+				w.state = *next;
+		}
+		PT_CHECK(failed);
+	}
 	// Entering another zone ends Strength at the next place().
 	r.state.arrived = true;
 	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.state.arrived);

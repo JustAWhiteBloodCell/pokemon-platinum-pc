@@ -371,10 +371,9 @@ function step(state, input)
 	end
 	local tx, tz = state.x + DX[dir], state.z + DZ[dir]
 	-- Who stands there (field-movement.md, Strength): a person blocks; a boulder moves on with Strength when the tile
-	-- past it is open.
+	-- past it does not stop it (the field tests it: input beside0-beside3).
 	local who = input["beside" .. dir]
-	local open = not blocked(state.zone, tx + DX[dir], tz + DZ[dir], input)
-	if who == BOULDER and input.strength == 1 and state.ride ~= SURFING and open then
+	if who == BOULDER and input.strength == 1 and state.ride ~= SURFING then
 		begin(state, PUSH, FRAMES.push)
 		return
 	end
