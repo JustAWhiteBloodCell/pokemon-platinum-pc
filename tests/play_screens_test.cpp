@@ -411,15 +411,18 @@ void phraseServed(const rom::Image &image, const apps::PlayOptions &base) {
 		out.set(static_cast<std::size_t>(a));
 		return out;
 	};
-	// Opens the screen as 782 V leaves the scripts, then presses `keys` 40 frames apart.
-	// The save written after, and 782's variable.
-	const auto served = [&](const std::vector<input::Action> &keys)
+	// Opens the screen as 782 V (or 580 V W1 W2, 579 V W1) leaves the scripts, then presses `keys` 40 frames apart.
+	// The save written after, and the variable V.
+	constexpr std::uint16_t kWord1 = 0x8005, kWord2 = 0x8006;
+	std::array<std::uint16_t, 2> chosen{};  // the word variables after the last screen
+	const auto served = [&](const std::vector<input::Action> &keys, script::Screen screen = script::Screen::Phrase)
 		-> std::optional<std::pair<formats::Save, std::uint16_t>> {
 		apps::PlayOptions o = base;
 		PT_CHECK(apps::startFromSave(*save, o).has_value());
 		o.saveFile = *file;
-		o.scripts.screen = script::Screen::Phrase;
+		o.scripts.screen = screen;
 		o.scripts.screenVariable = kVariable;
+		o.scripts.screenWords = {kWord1, kWord2};
 		auto game = apps::Game::create(image, o);
 		PT_CHECK(game.has_value());
 		if (!game || !menus)
@@ -429,7 +432,9 @@ void phraseServed(const rom::Image &image, const apps::PlayOptions &base) {
 		if (!menus->phrase())
 			return std::nullopt;
 		const apps::PhraseView &view = menus->phrase()->view;
-		PT_CHECK(view.words[0] == kFirstWord && view.words[1] == apps::kNoPhraseWord && view.locks.greetings == 0x3F);
+		const bool sentence = screen == script::Screen::Phrase;
+		PT_CHECK(view.words[0] == (sentence ? kFirstWord : apps::kNoPhraseWord) &&
+				 view.words[1] == apps::kNoPhraseWord && view.locks.greetings == 0x3F);
 		PT_CHECK(view.groups[7] && view.groups[10] && !view.groups[0]);
 		constexpr int kGap = 40;
 		for (const input::Action k : keys) {
@@ -443,6 +448,9 @@ void phraseServed(const rom::Image &image, const apps::PlayOptions &base) {
 		PT_CHECK(back.has_value());
 		const auto v = script::variable((*game)->scripts(), kVariable);
 		PT_CHECK(v.has_value());
+		for (std::size_t i = 0; i < chosen.size(); ++i) {
+			chosen[i] = script::variable((*game)->scripts(), i == 0 ? kWord1 : kWord2).value_or(0);
+		}
 		if (!back || !v)
 			return std::nullopt;
 		return std::pair{*back, *v};
@@ -456,6 +464,22 @@ void phraseServed(const rom::Image &image, const apps::PlayOptions &base) {
 								  Action::Confirm, Action::Down, Action::Confirm, Action::Confirm})) {
 		PT_CHECK(kept->second == 1 && kept->first.phrase[2] == kThirdStatus);
 		PT_CHECK(kept->first.phrase[3] == apps::kNoPhraseWord && kept->first.trendyUnlocked == 1);
+	}
+	// 580's two words: STATUS's third, then Right and TRAINER's first in the second slot, CONFIRM and YES. The
+	// variables hold them, V 1, and the save's phrase is as it was.
+	const std::vector<Action> third{Action::Confirm, Action::Down, Action::Right, Action::Confirm, Action::Down,
+									Action::Confirm};
+	std::vector<Action> two = third;
+	two.insert(two.end(), {Action::Right, Action::Confirm, Action::Down, Action::Right, Action::Right, Action::Confirm,
+						   Action::Confirm, Action::Down, Action::Confirm, Action::Confirm});
+	if (const auto words = served(two, script::Screen::PhraseWords)) {
+		PT_CHECK(words->second == 1 && words->first.phrase == s.phrase && chosen[0] == kThirdStatus);
+		PT_CHECK(chosen[1] != 0 && chosen[1] != apps::kNoPhraseWord && chosen[1] != kThirdStatus);
+	}
+	// 579's one word: CONFIRM with it empty asks whether to quit, and YES leaves V 0.
+	if (const auto none = served({Action::Down, Action::Confirm, Action::Up, Action::Confirm},
+								 script::Screen::PhraseWord)) {
+		PT_CHECK(none->second == 0);
 	}
 }
 

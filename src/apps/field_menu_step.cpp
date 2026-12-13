@@ -130,16 +130,26 @@ void FieldMenus::openScreens(const Game &game) {
 		namingBuffers_ = {};
 		namingBuffers_[0] = species < species_.size() ? characters(species_[species]) : std::vector<std::uint16_t>{};
 	}
-	if (game.scripts().screen != script::Screen::Phrase) {
-		phrase_.reset();  // a state loaded without 782's screen closes it
+	const std::optional<script::Screen> &open = game.scripts().screen;
+	const std::optional<PhraseKind> kind = open == script::Screen::Phrase		 ? std::optional(PhraseKind::Sentence)
+										   : open == script::Screen::PhraseWords ? std::optional(PhraseKind::TwoWords)
+										   : open == script::Screen::PhraseWord	 ? std::optional(PhraseKind::OneWord)
+																				 : std::nullopt;
+	if (!kind) {
+		phrase_.reset();  // a state loaded without 782's, 579's or 580's screen closes it
 	} else if (!phrase_ && !phraseEnded_) {
-		// 782 opens the phrase screen over the field, the script waiting for it (field-menus.md, The phrase screen).
+		// 782, 579 and 580 open the phrase screen over the field, the script waiting for it (field-menus.md, The phrase
+		// screen); 579's and 580's slots start empty, as the commands empty their variables.
 		const SavedPhrase &saved = game.phrase();
 		const PhraseLocks locks = phraseLocksOf(game);
 		phraseChoices_ = phraseChoices(phraseArt_, saved.phrase[kPhraseSentenceAt], locks);
+		phraseChoices_.slots = kindSlots(*kind, phraseChoices_.slots);
 		phrase_ = PhraseScreen{};
+		phrase_->view.kind = *kind;
 		phrase_->view.sentence = saved.phrase[kPhraseSentenceAt];
-		std::ranges::copy_n(saved.phrase.begin() + kPhraseWordsAt, kPhraseWords, phrase_->view.words.begin());
+		if (*kind == PhraseKind::Sentence) {
+			std::ranges::copy_n(saved.phrase.begin() + kPhraseWordsAt, kPhraseWords, phrase_->view.words.begin());
+		}
 		phrase_->view.groups = phraseChoices_.open;
 		phrase_->view.locks = locks;
 	}

@@ -230,11 +230,12 @@ bool serveAtOnce(script::ScriptState &scripts) {
 	if (scripts.towerRecord && scripts.towerRecord->a != 0) {
 		scripts.towerRecord.reset();
 	}
-	if (scripts.screen != script::Screen::Overlay121 && scripts.screen != script::Screen::Phrase &&
-		scripts.screen != script::Screen::Autograph && scripts.screen != script::Screen::GameClear &&
-		scripts.screen != script::Screen::Hatch && scripts.screen != script::Screen::MoveLearn) {
-		// 800's swirl is drawn and the runner ends it; 782's, 299's, 428's and 548's are served (closePhrase,
-		// closeAutograph, closeHatch, closeMoveLearn); 176's game clear is never left (Game::step).
+	using script::Screen;
+	constexpr std::array kServed{Screen::Overlay121, Screen::Phrase,	Screen::PhraseWord, Screen::PhraseWords,
+								 Screen::Autograph,	 Screen::GameClear, Screen::Hatch,		Screen::MoveLearn};
+	if (scripts.screen && !std::ranges::contains(kServed, *scripts.screen)) {
+		// 800's swirl is drawn and the runner ends it; 782's, 579's, 580's, 299's, 428's and 548's are served
+		// (closePhrase, closeAutograph, closeHatch, closeMoveLearn); 176's game clear is never left (Game::step).
 		scripts.screen.reset();
 	}
 	// 176's game clear (script-commands/100-199.md, Command 176): as its screen opens, the party is healed and the game

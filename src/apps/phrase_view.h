@@ -30,7 +30,9 @@ struct PhraseArt {
 	formats::g2d::Screen frame, list, backdrop, modes;
 	formats::g2d::Tiles frameTiles, listTiles, backdropTiles, modeTiles;
 	std::array<formats::g2d::Screen, 2> buttons;  // a mode button chosen and not
-	std::vector<std::uint16_t> colors, modeColors;
+	// The top screen's colours with row 0 the kind's (kKindRow) for 782's sentence, and with row 0 the file's own for
+	// 579's and 580's words.
+	std::vector<std::uint16_t> colors, wordColors, modeColors;
 	formats::Font font, buttonFont;
 	MessageArt box;  // the message's frame, the field's in style 0
 	formats::g2d::Cells cells;  // the top screen's sprites: members 7 (cells), 9 (tiles) and 10 (colours)
@@ -74,6 +76,9 @@ struct PhraseLocks {
 // How many word slots a sentence of bank 449 has (its slot commands); 0 for a sentence it does not hold.
 [[nodiscard]] std::size_t phraseSlots(const PhraseArt &art, std::uint16_t sentence);
 
+// What the screen asks for (the app's kind byte): one word (579), two words (580) or a sentence's words (782).
+enum class PhraseKind : std::uint8_t { OneWord, TwoWords, Sentence };
+
 // A word's id names one of eleven banks by range (field-menus.md, The phrase screen); kNoWord is an empty slot.
 inline constexpr std::uint16_t kNoWord = 0xFFFF;
 inline constexpr std::size_t kPhraseWords = 2;
@@ -101,6 +106,9 @@ struct PhraseView {
 	std::uint8_t quit = 1;  // the question's cursor: 0 YES, 1 NO
 	PhraseQuestion question = PhraseQuestion::Quit;
 	PhraseCursor asked = PhraseCursor::Slot;  // where the question was asked from, and NO goes back to
+	bool incomplete = false;  // A on CONFIRM with some slots empty: the message asks for the words until a press
+	PhraseKind kind = PhraseKind::Sentence;
+	std::size_t slot = 0;  // the slot the words are chosen for
 	std::uint16_t sentence = 0;
 	std::array<std::uint16_t, kPhraseWords> words{kNoWord, kNoWord};
 	std::array<bool, kPhraseGroups> groups{};

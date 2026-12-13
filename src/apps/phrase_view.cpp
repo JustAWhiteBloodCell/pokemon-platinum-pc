@@ -201,6 +201,7 @@ Result<PhraseArt> readPhraseArt(const fs::Tree &tree) {
 	for (const std::uint8_t k : {kQuitInk, kQuitShadow}) {
 		art.menu.windowColors[k] = colorAt(art.colors, kQuitRow, k);
 	}
+	art.wordColors = art.colors;
 	const auto kindRow = art.colors.begin() + static_cast<std::ptrdiff_t>(kKindRow * kRowColors);
 	std::copy_n(kindRow, kRowColors, art.colors.begin());
 	return art;

@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <initializer_list>
 #include <map>
+#include <optional>
 #include <vector>
 #include <string>
 #include <tuple>
@@ -141,6 +142,72 @@ void inputCases() {
 	}
 }
 
+// menu_phrase.py's cases for 579 (k0) and 580 (k1): empty slots, no sentence, a frame at the slot under the cursor;
+// CONFIRM asks only with every slot filled. A wait (none) presses nothing, for a list's closing.
+void kindCases(const apps::PhraseArt &art, const apps::PhraseView &shown) {
+	using input::Action;
+	using Press = std::optional<Action>;
+	const std::vector<Press> word{Action::Confirm, Action::Down, Action::Right, Action::Confirm,
+								  Action::Down,	   Action::Down, Action::Confirm, std::nullopt, std::nullopt};
+	const auto with = [&](std::vector<Press> a, const std::vector<Press> &b) {
+		a.insert(a.end(), b.begin(), b.end());
+		return a;
+	};
+	const std::vector<std::tuple<const char *, apps::PhraseKind, std::vector<Press>>> cases{
+		{"k0-open", apps::PhraseKind::OneWord, {}},
+		{"k0-right", apps::PhraseKind::OneWord, {Action::Right}},
+		{"k0-down", apps::PhraseKind::OneWord, {Action::Down}},
+		{"k0-groups", apps::PhraseKind::OneWord, {Action::Confirm}},
+		{"k0-empty-a", apps::PhraseKind::OneWord, {Action::Down, Action::Confirm}},
+		{"k0-w-confirm", apps::PhraseKind::OneWord, with(word, {Action::Down, Action::Confirm})},
+		{"k1-open", apps::PhraseKind::TwoWords, {}},
+		{"k1-right", apps::PhraseKind::TwoWords, {Action::Right}},
+		{"k1-left", apps::PhraseKind::TwoWords, {Action::Right, Action::Left}},
+		{"k1-one-confirm", apps::PhraseKind::TwoWords, with(word, {Action::Down, Action::Confirm})},
+		{"k1-w2-confirm", apps::PhraseKind::TwoWords,
+		 with(with(with(word, {Action::Right}), word), {Action::Down, Action::Confirm})},
+		{"k1-one-right", apps::PhraseKind::TwoWords, with(word, {Action::Down, Action::Confirm, Action::Right})},
+		{"k1-one-quit-back", apps::PhraseKind::TwoWords,
+		 with(word, {Action::Down, Action::Confirm, Action::Cancel, Action::Cancel})},
+		{"k1-one-right2", apps::PhraseKind::TwoWords,
+		 with(word, {Action::Down, Action::Confirm, Action::Right, Action::Right})},
+		{"k1-one-l", apps::PhraseKind::TwoWords, with(word, {Action::Down, Action::Confirm, std::nullopt})},
+		{"k1-one-right-left", apps::PhraseKind::TwoWords,
+		 with(word, {Action::Down, Action::Confirm, Action::Right, Action::Left})},
+	};
+	constexpr int firstPress = 60, gap = 30, drawn = 98;
+	for (const auto &[name, kind, keys] : cases) {
+		apps::PhraseChoices choices = apps::phraseChoices(art, 0, {});
+		choices.slots = apps::kindSlots(kind, choices.slots);
+		apps::PhraseScreen screen;
+		screen.view = shown;
+		screen.view.kind = kind;
+		screen.view.words = {apps::kNoWord, apps::kNoWord};
+		screen.view.groups = choices.open;
+		screen.view.clock = screen.view.arrows = -apps::kOpenSprites;
+		const int end = drawn + gap * static_cast<int>(keys.size());
+		for (int t = 1; t <= end; ++t) {
+			input::Actions pressed;
+			const int k = (t - firstPress) / gap;
+			if (t >= firstPress && (t - firstPress) % gap == 0 && k < static_cast<int>(keys.size()) &&
+				keys[static_cast<std::size_t>(k)]) {
+				pressed.set(static_cast<std::size_t>(*keys[static_cast<std::size_t>(k)]));
+			}
+			apps::stepPhrase(screen, pressed, choices);
+		}
+		const std::string n = name;
+		const bool asking = screen.view.cursor == apps::PhraseCursor::Question;
+		PT_CHECK(asking == (n == "k0-w-confirm" || n == "k1-w2-confirm" || n == "k0-empty-a" || n == "k1-one-quit-back"));
+		PT_CHECK(screen.view.incomplete == (n == "k1-one-confirm" || n == "k1-one-l"));
+		PT_CHECK(n != "k1-right" || screen.view.slot == 1);
+		PT_CHECK(n != "k0-right" || screen.view.slot == 0);
+		if (const char *folder = std::getenv("PT_PHRASE_PICTURES")) {
+			write(folder, (n + ".top").c_str(), apps::phraseTop(art, screen.view));
+			write(folder, (n + ".bottom").c_str(), apps::phraseBottom(art, screen.view));
+		}
+	}
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -247,6 +314,8 @@ void playersRom() {
 		{"quit-back", {Action::Cancel, Action::Cancel}},
 		{"abc-mode", {Action::Menu}},
 		{"abc-mode-back", {Action::Menu, Action::Menu}},
+		{"confirm-left", {Action::Down, Action::Left}},
+		{"cancel-right", {Action::Down, Action::Right, Action::Right}},
 	};
 	constexpr int firstPress = 60, gap = 30, shown = 98;
 	// The cases' save opens STATUS to FEELINGS and UNION (the new game's greeting, bank 441 entry 1, only); two set
@@ -282,6 +351,7 @@ void playersRom() {
 			write(folder, (std::string(name) + ".bottom").c_str(), apps::phraseBottom(*art, screen.view));
 		}
 	}
+	kindCases(*art, view);
 }
 
 }  // namespace

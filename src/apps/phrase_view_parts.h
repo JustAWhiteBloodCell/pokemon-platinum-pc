@@ -118,6 +118,8 @@ inline constexpr std::size_t kLocked = 12, kChoose = 0, kConfirm = 0, kCancel = 
 inline constexpr std::size_t kQuitLine = 8, kQuitYes = 9, kQuitNo = 10;
 
 inline constexpr std::size_t kAnswerLine = 6;  // the answer question's line (A on CONFIRM), in the same window
+// The line A on CONFIRM shows in place of kChoose with some slots filled and some not (PhraseView::incomplete).
+inline constexpr std::size_t kIncompleteLine = 7;
 inline constexpr std::uint32_t kQuitColumns = 8;
 
 inline constexpr std::array<std::int64_t, 2> kQuitAt{176, 112};
@@ -197,6 +199,10 @@ inline constexpr Window kPhraseWindow{24, 8, 216, 32, 0, 13, 1, 2};
 
 // A word's slot in the sentence: kSlotGap clear at each side, its width and fill; the sentence's lines are 16 apart.
 inline constexpr std::int64_t kSlotWidth = 96, kSlotGap = 2, kSentenceLine = 16;
+// 579's and 580's slots, with no sentence (tools/harness/menu_phrase.py): from y 16, one at x 80, or two at 24 and 136;
+// -1 for none. Palette row 0 is then the file's own, so the window is green where 782's is the kind row's cyan.
+inline constexpr std::int64_t kWordSlotTop = 16;
+inline constexpr std::array<std::array<std::int64_t, 2>, 2> kWordSlotsLeft{{{80, -1}, {24, 136}}};
 
 inline constexpr std::uint8_t kSlotFill = 14, kSlotShadow = 6;
 

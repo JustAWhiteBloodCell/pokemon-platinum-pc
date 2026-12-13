@@ -13,9 +13,9 @@ render::Picture clear() {
 }
 
 // The window filled, and `text` in it from `x` (centred when x is negative) and `ty` down.
-void writeWindow(render::Picture &out, const PhraseArt &art, const Window &w, const formats::Message &text,
-				 std::int64_t x, std::int64_t ty, std::uint8_t ink, std::uint8_t shadow) {
-	const std::uint16_t fill = colorAt(art.colors, w.row, w.fill);
+void writeWindow(render::Picture &out, const PhraseArt &art, const std::vector<std::uint16_t> &colors, const Window &w,
+				 const formats::Message &text, std::int64_t x, std::int64_t ty, std::uint8_t ink, std::uint8_t shadow) {
+	const std::uint16_t fill = colorAt(colors, w.row, w.fill);
 	for (std::int64_t y = w.y; y < w.y + w.h; ++y) {
 		for (std::int64_t px = w.x; px < w.x + w.w; ++px) {
 			putPixel15(out, px, y, fill);
@@ -23,8 +23,7 @@ void writeWindow(render::Picture &out, const PhraseArt &art, const Window &w, co
 	}
 	const std::vector<std::uint16_t> codes = characters(text);
 	const std::int64_t left = x >= 0 ? x : (w.w - lettersWidth(art.font, codes)) / 2;
-	writeLetters(out, art.font, codes, w.x + left, w.y + ty, colorAt(art.colors, w.row, ink),
-				 colorAt(art.colors, w.row, shadow));
+	writeLetters(out, art.font, codes, w.x + left, w.y + ty, colorAt(colors, w.row, ink), colorAt(colors, w.row, shadow));
 }
 
 // The message box's frame around kMessageWindow, colour 0 left clear.
@@ -85,6 +84,35 @@ void writeSentence(render::Picture &out, const PhraseArt &art, const PhraseView 
 			x += kSlotWidth + kSlotGap;
 		}
 	}
+}
+
+// 579's or 580's slots in kPhraseWindow, with no sentence: each a kSlotWidth x kSentenceLine fill at kWordSlotsLeft's
+// place for the kind, the word in it as a sentence's.
+void writeWordSlots(render::Picture &out, const PhraseArt &art, const PhraseView &view,
+					const std::vector<std::uint16_t> &colors) {
+	const Window &w = kPhraseWindow;
+	const std::uint16_t fill = colorAt(colors, w.row, kSlotFill);
+	const auto &lefts = kWordSlotsLeft[static_cast<std::size_t>(view.kind)];
+	for (std::size_t slot = 0; slot < lefts.size() && lefts[slot] >= 0; ++slot) {
+		const std::int64_t x = lefts[slot];
+		for (std::int64_t py = kWordSlotTop; py < kWordSlotTop + kSentenceLine; ++py) {
+			for (std::int64_t px = x; px < x + kSlotWidth; ++px) {
+				putPixel15(out, px, py, fill);
+			}
+		}
+		if (const formats::Message *word = wordText(art, view.words[slot])) {
+			writeLetters(out, art.font, characters(*word), x, kWordSlotTop, colorAt(colors, w.row, w.ink),
+						 colorAt(colors, w.row, kSlotShadow));
+		}
+	}
+}
+
+// The slot frame's place for 579's or 580's slot under the cursor: the slot's middle, as kSlotFrameAt is for the
+// sentence's.
+std::array<std::int32_t, 2> wordFrameAt(const PhraseView &view) {
+	const auto &lefts = kWordSlotsLeft[static_cast<std::size_t>(view.kind)];
+	const std::int64_t left = lefts[std::min<std::size_t>(view.slot, lefts.size() - 1)];
+	return {static_cast<std::int32_t>(left + kSlotWidth / 2), static_cast<std::int32_t>(kWordSlotTop + kSentenceLine / 2)};
 }
 
 // A message's lines, split at its line breaks, without its commands.
@@ -205,10 +233,12 @@ void darken(render::Picture &p, std::int64_t rows, unsigned evy) {
 }  // namespace
 
 render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
+	const bool sentence = view.kind == PhraseKind::Sentence;
+	const std::vector<std::uint16_t> &colors = sentence ? art.colors : art.wordColors;
 	render::Picture out = clear();
 	for (std::int64_t y = 0; y < kHeight; ++y) {
 		for (std::int64_t x = 0; x < kWidth; ++x) {
-			putPixel15(out, x, y, art.colors[0]);  // the backdrop colour
+			putPixel15(out, x, y, colors[0]);  // the backdrop colour
 		}
 	}
 	render::Picture frame = clear();
@@ -218,23 +248,23 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	render::Picture list{{art.list.width, art.list.height},
 						 std::vector<std::uint8_t>(
 							 std::size_t{art.list.width} * art.list.height * render::kRgbaBytes, 0)};
-	drawLayer(backdrop, art.backdrop, art.backdropTiles, art.colors);
+	drawLayer(backdrop, art.backdrop, art.backdropTiles, colors);
 	for (std::size_t i = 0; i < kPlateWindows.size(); ++i) {
 		const Window &w = kPlateWindows[i];
-		writeWindow(backdrop, art, w, art.plates[i == 0 ? kConfirm : kCancel], -1, kPlateTextY, w.ink, w.shadow);
+		writeWindow(backdrop, art, colors, w, art.plates[i == 0 ? kConfirm : kCancel], -1, kPlateTextY, w.ink, w.shadow);
 	}
-	drawLayer(list, art.list, art.listTiles, art.colors);
+	drawLayer(list, art.list, art.listTiles, colors);
 	for (std::size_t g = 0; g < kPhraseGroups; ++g) {
 		Window w = kGroupWindow;
 		w.x += kGroupColumnStep * static_cast<std::int64_t>(g % kGroupColumns);
 		w.y += kGroupRowStep * static_cast<std::int64_t>(g / kGroupColumns);
 		const bool open = view.groups[g];
-		writeWindow(list, art, w, art.groups[open ? g : kLocked], -1, kGroupTextY, open ? w.ink : kLockedInk,
+		writeWindow(list, art, colors, w, art.groups[open ? g : kLocked], -1, kGroupTextY, open ? w.ink : kLockedInk,
 					open ? w.shadow : kLockedShadow);
 	}
 	const std::int64_t cancelWidth = lettersWidth(art.font, characters(art.plates[kCancel]));
 	const std::int64_t cancelLeft = (kGroupsCancel.w - cancelWidth) / 2 + kGroupsCancelTextRight;
-	writeWindow(list, art, kGroupsCancel, art.plates[kCancel], cancelLeft, kGroupsCancelTextY, kGroupsCancel.ink,
+	writeWindow(list, art, colors, kGroupsCancel, art.plates[kCancel], cancelLeft, kGroupsCancelTextY, kGroupsCancel.ink,
 				kGroupsCancel.shadow);
 	const std::array<bool, kPhraseLetters> letters = phraseLetters(art, view);
 	for (std::size_t l = 0; l < kPhraseLetters; ++l) {
@@ -243,8 +273,8 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 		const std::int64_t y = kLettersY + kLetterStep * static_cast<std::int64_t>(cell / kLetterColumns);
 		const std::uint16_t code = l < kAlphabet ? static_cast<std::uint16_t>(kLetterA + l) : kOthersMark;
 		writeLetters(list, art.font, std::array{code}, x, y,
-					 colorAt(art.colors, kGroupWindow.row, letters[l] ? kGroupWindow.ink : kLockedInk),
-					 colorAt(art.colors, kGroupWindow.row, letters[l] ? kGroupWindow.shadow : kLockedShadow));
+					 colorAt(colors, kGroupWindow.row, letters[l] ? kGroupWindow.ink : kLockedInk),
+					 colorAt(colors, kGroupWindow.row, letters[l] ? kGroupWindow.shadow : kLockedShadow));
 	}
 	const bool choosing = view.cursor == PhraseCursor::Group;
 	const bool listing = view.cursor == PhraseCursor::Word;
@@ -254,19 +284,21 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 		darken(list, kWindowBottom, kDarken);
 	}
 	inside(list, kWindowRight, kWindowBottom);
-	drawLayer(frame, art.frame, art.frameTiles, art.colors);
+	drawLayer(frame, art.frame, art.frameTiles, colors);
 	drawBoxFrame(frame, art.box);
 	const bool asking = view.cursor == PhraseCursor::Question;
 	const PhraseCursor at = asking ? view.asked : view.cursor;  // a question keeps the cursor where it was asked
-	const std::size_t line = !asking ? kChoose : view.question == PhraseQuestion::Answer ? kAnswerLine : kQuitLine;
-	writeWindow(frame, art, kMessageWindow, art.lines[line], 0, kMessageTextY,
+	const std::size_t line = asking								 ? (view.question == PhraseQuestion::Answer ? kAnswerLine : kQuitLine)
+							 : view.incomplete ? kIncompleteLine
+											   : kChoose;
+	writeWindow(frame, art, colors, kMessageWindow, art.lines[line], 0, kMessageTextY,
 				kMessageWindow.ink, kMessageWindow.shadow);
 	if (asking) {
 		place(frame, yesNoPicture(art.menu, art.font, characters(art.lines[kQuitYes]), characters(art.lines[kQuitNo]),
 								  view.quit, kQuitColumns, kQuitWordsX),
 			  kQuitAt[0], kQuitAt[1]);
 		const std::uint16_t paper = art.menu.windowColors[kQuitCursorPaper];
-		const std::uint16_t cell = colorAt(art.colors, kQuitRow, kQuitCursorPaper);
+		const std::uint16_t cell = colorAt(colors, kQuitRow, kQuitCursorPaper);
 		const std::int64_t top = kQuitAt[1] + kQuitCursorY + kQuitRowStep * view.quit;
 		for (std::int64_t y = top; y < top + kQuitCursorH; ++y) {
 			for (std::int64_t x = kQuitAt[0] + kQuitCursorX; x < kQuitAt[0] + kQuitCursorX + kQuitCursorW; ++x) {
@@ -278,18 +310,23 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 		}
 	}
 	const formats::Message none;
-	writeWindow(frame, art, kPhraseWindow, none, 0, 0, kPhraseWindow.ink, kPhraseWindow.shadow);
-	writeSentence(frame, art, view, art.colors);
+	writeWindow(frame, art, colors, kPhraseWindow, none, 0, 0, kPhraseWindow.ink, kPhraseWindow.shadow);
+	if (sentence) {
+		writeSentence(frame, art, view, colors);
+	} else {
+		writeWordSlots(frame, art, view, colors);
+	}
 	place(out, backdrop);
-	if ((at == PhraseCursor::Confirm || at == PhraseCursor::Cancel) && blinkShown(view.clock)) {
+	// A question asked from a plate keeps its cursor shown, not blinking (menu_phrase.py, 8 times in 60 frames).
+	if ((at == PhraseCursor::Confirm || at == PhraseCursor::Cancel) && (asking || blinkShown(view.clock))) {
 		const auto &plate = kPlateCursorAt[at == PhraseCursor::Confirm ? 0 : 1];
 		drawCellAt(out, art.cells, kPlateCursor, art.spriteTiles, art.spriteColors, plate[0], plate[1]);
 	}
 	if (listing) {
 		const std::vector<std::uint16_t> words = phraseWords(art, view.group, view.locks);
 		render::Picture shown = clear();
-		const std::uint16_t ink = colorAt(art.colors, kListRow, kListInk);
-		const std::uint16_t shadow = colorAt(art.colors, kListRow, kListShadow);
+		const std::uint16_t ink = colorAt(colors, kListRow, kListInk);
+		const std::uint16_t shadow = colorAt(colors, kListRow, kListShadow);
 		for (std::size_t r = 0; r < kPhraseListRows; ++r) {
 			for (std::size_t k = 0; k < kPhraseListColumns; ++k) {
 				const std::size_t i = (view.top + r) * kPhraseListColumns + k;
@@ -338,9 +375,10 @@ render::Picture phraseTop(const PhraseArt &art, const PhraseView &view) {
 	place(out, frame);
 	const bool slotShown = at == PhraseCursor::Slot && (asking || blinkShown(view.clock));
 	if (choosing || listing || slotShown) {
-		drawCellAt(out, art.cells, kSlotFrame, art.spriteTiles, art.spriteColors, kSlotFrameAt[0], kSlotFrameAt[1]);
+		const std::array<std::int32_t, 2> place = sentence ? kSlotFrameAt : wordFrameAt(view);
+		drawCellAt(out, art.cells, kSlotFrame, art.spriteTiles, art.spriteColors, place[0], place[1]);
 	}
-	if (at == PhraseCursor::Slot && view.clock >= 0) {
+	if (sentence && at == PhraseCursor::Slot && view.clock >= 0) {
 		const std::int32_t step = arrowStep(view.arrows);
 		drawCellAt(out, art.cells, kLeftArrow, art.spriteTiles, art.spriteColors, kArrowAt[0][0] - step,
 				   kArrowAt[0][1]);

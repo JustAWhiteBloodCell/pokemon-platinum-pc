@@ -66,6 +66,30 @@ CASES = {
     "abc-mode": (ABC_MODE,),
     "abc-mode-back": (ABC_MODE, GROUP_MODE),
 }
+# 579's one word and 580's two (field-menus.md, The phrase screen): a case named k0-... runs `579 0 0x4100 0x4101`, and
+# k1-... `580 0 0x4100 0x4101 0x4102`, in place of 782. "l" presses L, which the screen ignores: a wait.
+WORD = ("a", "down", "right", "a", "down", "down", "a", "l", "l")
+KINDS = {"k0": (579, (0, 0x4100, 0x4101)), "k1": (580, (0, 0x4100, 0x4101, 0x4102))}
+CASES.update({
+    "k0-open": (), "k0-right": ("right",), "k0-down": ("down",), "k0-groups": ("a",), "k0-empty-a": ("down", "a"),
+    "k0-w-confirm": WORD + ("down", "a"),
+    "k1-open": (), "k1-right": ("right",), "k1-left": ("right", "left"), "k1-one-confirm": WORD + ("down", "a"),
+    "k1-w2-confirm": WORD + ("right",) + WORD + ("down", "a"),
+    "k1-one-right": WORD + ("down", "a", "right"), "k1-one-quit-back": WORD + ("down", "a", "b", "b"),
+    "k1-one-right2": WORD + ("down", "a", "right", "right"), "k1-one-l": WORD + ("down", "a", "l"),
+    "k1-one-right-left": WORD + ("down", "a", "right", "left"),
+    "confirm-left": ("down", "left"), "cancel-right": ("down", "right", "right"),
+})
+# Cases that close 579's or 580's screen, with what R, A and B (0x4100-0x4102) hold after: YES writes the words
+# (AIR LOCK, 0x422, STATUS's third) and 1; quitting leaves R 0 and the words as 579 or 580 set them.
+AIR_LOCK, NONE = 0x422, 0xFFFF
+CLOSED = {
+    "k0-yes": (WORD + ("down", "a", "a") + ("l",) * 4, (1, AIR_LOCK)),
+    "k0-quit": (("b", "up", "a") + ("l",) * 4, (0, NONE)),
+    "k1-yes": (WORD + ("right",) + WORD + ("down", "a", "a") + ("l",) * 4, (1, AIR_LOCK, AIR_LOCK)),
+    "k1-quit": (WORD + ("b", "up", "a") + ("l",) * 4, (0, NONE, NONE)),
+}
+CASES.update({name: keys for name, (keys, _) in CLOSED.items()})
 # Section 34's two words where a case sets them before 782 opens: all six greetings, or trendy word 0 with the
 # save's greeting (bank 441 entry 1).
 CASE_UNLOCKS = {"greetings-all": (0x3F, 0), "trendy-one": (0x2, 1)}
@@ -79,7 +103,7 @@ def shown_sprites(nds: Nds, screen: str) -> int:
     return sum(1 for a in attrs if a & 0x0300 != OAM_HIDDEN and not H <= a & 0xFF < H + PARKED)
 
 
-def run_case(nds: Nds, inputs: tuple, unlocks: tuple[int, int] | None = None) -> dict:
+def run_case(nds: Nds, inputs: tuple, unlocks: tuple[int, int] | None = None, kind: str | None = None) -> dict:
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
     patched, frame, sounds, opened = [], [0], [], []
@@ -87,7 +111,8 @@ def run_case(nds: Nds, inputs: tuple, unlocks: tuple[int, int] | None = None) ->
     def on73(addr, size):
         if not patched:
             patched.append(1)
-            nds.write(nds.u32(nds.register("r0") + 8) + 2, words(PHRASE, V) + words(CRY, 1, 0, 2))
+            command = words(KINDS[kind][0], *KINDS[kind][1]) if kind else words(PHRASE, V)
+            nds.write(nds.u32(nds.register("r0") + 8) + 2, command + words(CRY, 1, 0, 2))
             if unlocks is not None:
                 at = SECTIONS + nds.u32(SAVE_TABLE + SECTION_ROW * UNLOCKS)
                 nds.write(at, struct.pack("<II", *unlocks))
@@ -96,7 +121,8 @@ def run_case(nds: Nds, inputs: tuple, unlocks: tuple[int, int] | None = None) ->
         if opened:
             sounds.append((frame[0] - opened[0], nds.register("r0")))
 
-    hooks = {sc.handler(nds, 73): on73, sc.handler(nds, PHRASE): lambda a, s: opened.append(frame[0]),
+    opener = KINDS[kind][0] if kind else PHRASE
+    hooks = {sc.handler(nds, 73): on73, sc.handler(nds, opener): lambda a, s: opened.append(frame[0]),
              PLAY_SOUND: sound}
     for a, f in hooks.items():
         nds.hook("exec", a, f)
@@ -115,7 +141,7 @@ def run_case(nds: Nds, inputs: tuple, unlocks: tuple[int, int] | None = None) ->
             x = schedule[f]
             if isinstance(x, tuple):
                 nds.touch(*x)
-            else:
+            elif x != "l":
                 nds.hold(x)
         if f - 2 in schedule:
             nds.hold()
@@ -128,7 +154,8 @@ def run_case(nds: Nds, inputs: tuple, unlocks: tuple[int, int] | None = None) ->
         nds.hook("exec", a, None)
     rgb = nds.screens()
     half = W * H * 3
-    return {"top": rgb[:half], "bottom": rgb[half:], "sounds": sounds,
+    held = tuple(nds.u16(sc.variable(0x4100 + i)) for i in range(3))
+    return {"top": rgb[:half], "bottom": rgb[half:], "sounds": sounds, "variables": held,
             "sprites": {s: shown_sprites(nds, s) for s in OAM}}
 
 
@@ -155,7 +182,8 @@ def main() -> int:
     folder.mkdir(parents=True, exist_ok=True)
     failed = False
     for name, inputs in CASES.items():
-        got = run_case(nds, inputs, CASE_UNLOCKS.get(name))
+        kind = name[:2] if name[:2] in KINDS else None
+        got = run_case(nds, inputs, CASE_UNLOCKS.get(name), kind)
         line = []
         for screen in ("top", "bottom"):
             (folder / f"{name}.game.{screen}.ppm").write_bytes(b"P6\n256 192\n255\n" + got[screen])
@@ -166,6 +194,12 @@ def main() -> int:
             shown, differ = compare(ours, got[screen])
             failed |= differ != 0 or shown == 0
             line.append(f"{screen}: {differ} of {shown} pixels differ")
+        if name in CLOSED:
+            want = CLOSED[name][1]
+            held = got["variables"][:len(want)]
+            failed |= held != want
+            print(f"{name}: R, A, B {', '.join(map(hex, held))}, expected {', '.join(map(hex, want))}", flush=True)
+            continue
         sounds = ", ".join(f"{f}:{s:#x}" for f, s in got["sounds"]) or "none"
         print(f"{name}: {'; '.join(line)}; sprites top {got['sprites']['top']} bottom {got['sprites']['bottom']}; "
               f"sounds {sounds}", flush=True)

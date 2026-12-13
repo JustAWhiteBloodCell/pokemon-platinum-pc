@@ -98,6 +98,16 @@ rom::Result<void> Game::choosePartyMember(std::optional<std::uint8_t> slot, bool
 }
 
 rom::Result<void> Game::closePhrase(std::optional<std::array<std::uint16_t, 2>> words) {
+	if (scripts_.screen == script::Screen::PhraseWords || scripts_.screen == script::Screen::PhraseWord) {
+		// 580's two words or 579's one (script-commands/500-599.md): the script writes them and 1.
+		auto chosen = scripts_.screen == script::Screen::PhraseWords
+							  ? script::phraseWordsChosen(scripts_, words)
+							  : script::phraseWordChosen(scripts_, words.transform([](const auto &w) { return w[0]; }));
+		if (!chosen) {
+			return std::unexpected(Error{"the phrase words: " + chosen.error().message});
+		}
+		return {};
+	}
 	if (scripts_.screen != script::Screen::Phrase) {
 		return std::unexpected(Error{"no phrase screen is open"});
 	}

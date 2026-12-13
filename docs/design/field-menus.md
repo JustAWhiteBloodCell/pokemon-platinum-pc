@@ -10,7 +10,8 @@ repels and the Escape Rope ([pocket-screen.md](pocket-screen.md)); the mart and 
 ([records-screen.md](records-screen.md)); the save prompt; the starter and nickname screens.
 
 The README counts the screens `script::Screen` names (19) that play draws and serves: 800's swirl, 782's phrases,
-299's autograph, 428's hatch, 176's game clear and 548's move-learning screen, 6. `apps::serveAtOnce` closes the others
+579's word and 580's two words (the same screen), 299's autograph, 428's hatch, 176's game clear and 548's
+move-learning screen, 8. `apps::serveAtOnce` closes the others
 in the frame they open.
 
 Positions are on the DS's upper screen, in 8-pixel tiles of BG layer 3. Where a claim says `likely`, it is the explainer
@@ -201,7 +202,8 @@ More of the "open" case, read the same way:
 Input (`stepPhrase` in `phrase_screen.h`; the drawing is `phrase_view.h`), each point pressed in a menu_phrase.py
 case or in probes of the same start (presses at chosen gaps), `confirmed`:
 
-- On the phrase, Down goes to CONFIRM, then Right to CANCEL and Left back, Up to the phrase. A on the phrase opens the
+- On the phrase, Down goes to CONFIRM, then Right or Left to the other plate, either way round ("cancel",
+  "cancel-right", "confirm-left"), Up to the phrase. A on the phrase opens the
   groups with the cursor on the first, open or not. Each move and each A plays 0x5DC.
 - B on the phrase (0x5DC) asks at once, in the same frame's picture 2 frames on, whether to quit: bank 437 entry 8 in
   the message box and YES and NO (entries 9 and 10) in a window 8 x 4 tiles, its frame's top left at (176, 112),
@@ -211,7 +213,7 @@ case or in probes of the same start (presses at chosen gaps), `confirmed`:
   field follows).
 - On CONFIRM or CANCEL, B and A on CANCEL ask the same question ("confirm-b", "cancel-a"); A on CONFIRM asks in its
   place bank 437 entry 6, the cursor on YES ("confirm-a"). The slot's frame and arrows go and the plate's frame
-  stays. A on NO goes back to the plate, its frame's blink started again ("confirm-no", "confirm-b-no"); A on YES
+  stays, shown and not blinking while the question is asked (8 pictures in 60 frames). A on NO goes back to the plate, its frame's blink started again ("confirm-no", "confirm-b-no"); A on YES
   ends the screen, with the phrase or without it (script_phrase_screen.py's two A's on CONFIRM give 1). B on the
   answer question is not pressed (a `guess`: as NO).
 - On the groups the arrows move over the 3 x 4 grid, and Down from the last row reaches the groups' CANCEL, framed by
@@ -232,7 +234,7 @@ case or in probes of the same start (presses at chosen gaps), `confirmed`:
   lists opened 30 frames apart their steps fell on the same frames, the first 9 short of a multiple of 20 after the
   screen opens. The game's picture after a frame shows the sprites of the frame before.
 - `phrase_screen_test` steps the screen through each case's presses from its opening and draws it at the case's
-  frame; menu_phrase.py finds every pixel of both screens equal in all twenty-nine cases
+  frame; menu_phrase.py finds every pixel of both screens equal in all forty-seven cases, 782's and 579's and 580's
   (two cases set section 34 first, the test giving each its `PhraseLocks`).
 - The mode buttons (touched on the DS) take `menu` on the phrase ([controls.md](controls.md)).
 
@@ -249,6 +251,28 @@ saving (`play_test`'s `phraseServed`). From 782's one script, zone 28's person 1
 --at 12,14 --facing up --talk --keys ... --picture OUT` (keys A every 40 steps) opens the screen at step 417; a
 STATUS word, CONFIRM and YES close it with kind 4 and the word kept, and the script goes on with its message for 1,
 while B, Up and A (YES to the quit question) close it with the phrase unchanged and the script's other message.
+
+579's one word and 580's two (cases k0-... and k1-..., which run `579 0 0x4100 0x4101` and `580 0 0x4100 0x4101
+0x4102` in place of 782; `confirmed` by menu_phrase.py, every pixel of both screens equal in each case):
+
+- The top screen's window is green: palette row 0 as the file has it, where 782 shows the kind row's (`PhraseKind`,
+  `PhraseArt::wordColors`). There is no sentence and there are no arrows at the sides. The slots are 96 x 16 at
+  y 16, colour 14, one at x 80 for 579 and two at x 24 and 136 for 580, and empty as the screen opens. The slot's
+  frame is cell 1 centred on the slot under the cursor, 2 pixels round it.
+- With 580, Right and Left on the phrase move the frame between the two slots (0x5DC); with 579 they do nothing,
+  no sound. A opens the groups for the slot under the frame.
+- A on CONFIRM with every slot filled asks bank 437 entry 6 (YES closes the screen with the words). With no word it
+  asks whether to quit, as B does ("k0-empty-a"). With one of 580's two it plays 0x5DC and puts bank 437 entry 7 in
+  the message box, the plate's blink started again (shown from 6 frames after the A for 16, read 12 times in 160
+  frames). The next press of A, B or an arrow only takes that message away: no sound, no move (the press 30 frames
+  on, for each of them); L does not.
+- After the screen closes, R (0x4100), A and B hold 1 and the words after YES (AIR LOCK, 0x422), and 0 and 0xFFFF
+  after quitting (cases k0-yes, k0-quit, k1-yes, k1-quit).
+
+Play opens the same screen for `Screen::PhraseWord` and `Screen::PhraseWords`, with the save's locks and empty slots,
+and `Game::closePhrase` gives the words to `script::phraseWordChosen` or `phraseWordsChosen` (`play_test`'s
+`phraseServed`: STATUS's third word and TRAINER's first written for 580, and 0 for 579 quit). Not run in play from a
+story script: the TV interviewer (file 1116) and Jubilife TV's phrases (file 13).
 
 `tools/harness/menu_phrase.py ROM DIR` takes the game's two screens in its cases (named above and in the script)
 and compares each with the engine's pictures in DIR where they are there. What
