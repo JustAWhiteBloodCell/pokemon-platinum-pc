@@ -233,6 +233,9 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	    typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore) {
 		return fail("battle: the trainer AI with Reversal or Detect at a target 4 times weak to it is not measured");
 	}
+	if (e == Effect::Psywave) {
+		return fail("battle: the trainer AI with Psywave is not measured");
+	}
 	if (e == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 87 is not measured", id));
 	}

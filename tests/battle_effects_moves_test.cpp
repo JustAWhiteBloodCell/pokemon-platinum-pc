@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -156,6 +157,30 @@ void levelDamageUntouched() {
 	const std::uint16_t hp = s.battlers[1].hp;
 	auto t = step(s, {.enemySlot = 0}, d);
 	PT_CHECK(t && s.battlers[1].hp == hp);
+}
+
+// Psywave (battle-moves.md, Psywave): the user's level times 5 to 15, over 10, at least 1.
+void psywave() {
+	Data d = data();
+	d.moves[149] = mv(Effect::Psywave, 1, 1, raw(Type::Psychic), 100);
+	std::set<std::uint16_t> seen;
+	for (const std::uint8_t level : {std::uint8_t{30}, std::uint8_t{1}}) {
+		for (std::uint32_t seed = 0; seed < 20; ++seed) {
+			BattleState s = wild(seed);
+			s.battlers[0].level = level;
+			s.battlers[0].moves = {149, 0, 0, 0};
+			s.battlers[0].pp = {15, 0, 0, 0};
+			s.battlers[1].hp = s.battlers[1].maxHp = 300;
+			s.battlers[1].moves = {45, 0, 0, 0};
+			PT_CHECK(step(s, {.enemySlot = 0}, d).has_value());
+			const std::uint16_t taken = 300 - s.battlers[1].hp;
+			PT_CHECK(level == 1 ? taken == 1 : taken >= 15 && taken <= 45);
+			if (level == 30) {
+				seen.insert(taken);
+			}
+		}
+	}
+	PT_CHECK(seen.size() > 3);
 }
 
 // Focus Energy (battle-moves.md, Focus Energy): no draw; it sets the user's focus bit and fails when the bit

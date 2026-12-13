@@ -721,6 +721,7 @@ int main() {
 	jumpKick();
 	pursuit();
 	levelDamageUntouched();
+	psywave();
 	focusEnergy();
 	poisonGas();
 	fakeOut();

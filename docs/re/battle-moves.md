@@ -421,6 +421,16 @@ recorder's usual 300 frames: these cases run 900. Trainer's Pokémon with the tw
 read; the engine refuses that choice (5 turns). Refused, as not measured: a double battle, a holder knocked out by a
 move that does not go through the hit's faint, and the AI under flag 2 (it draws, 0x130A).
 
+## Psywave
+
+**Effect 88** (Psywave, move 149, a foe): fixed damage of the user's level times *n* over 10, rounded down and at
+least 1, where *n* is a draw modulo 11 plus 5 (5 to 15). No critical hit, damage roll or type multiplier, but a
+type the move cannot touch takes nothing, as other fixed damage (battle.md, Fixed damage). The Psywave draw comes
+before the accuracy draw, and is made when the move misses. (`likely`, from the explainer: the draw at 0x02242C91.)
+`confirmed`: `battle_turns.py`'s psywave cases, the player's Psywave at level 30 against
+the Starly: 8 cases, 40 of 40 turns the same, 5 of them misses; with the Psywave draw after the accuracy draw, 2 of
+7. Refused, as not measured: the trainer AI with Psywave.
+
 ## Attract
 
 **Effect 120** (Attract, move 213): one accuracy draw; a target of the user's other gender (Captivate) that is not

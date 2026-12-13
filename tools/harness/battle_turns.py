@@ -841,6 +841,11 @@ CASES.update({f"eyes-{name}{k}": Case(WILD, (0x9A000000 + 0x4D5E6F7 * k + i * 0x
                                        **edits})
               for i, (name, edits) in enumerate((("plain", {}), ("evasive", {(1, 0x18 + 7): bytes([8])})))
               for k in range(6)})
+# Psywave (149, accuracy 80): the player's every turn at the Starly, at the player's level 30.
+PSYWAVE = 149
+CASES.update({f"psywave{k}": Case(WILD, (0x9B000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
+                                  {**LONG, **player_move(PSYWAVE, 15), (0, LEVEL): bytes([30])})
+              for k in range(8)})
 # Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
 # trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
 # Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.

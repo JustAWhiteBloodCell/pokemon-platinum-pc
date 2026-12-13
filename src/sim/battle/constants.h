@@ -72,6 +72,7 @@ enum class Effect : std::uint16_t {
 	Assist = 180,    // a move of another party member's, picked by a draw
 	MirrorMove = 9,  // the last move that hit the user, played as if chosen
 	LevelDamage = 87,
+	Psywave = 88,  // the user's level times 5 to 15, over 10, from a draw
 	Counter = 89,  // twice the last physical hit taken this turn, at its dealer
 	LockOn = 94,
 	MeanLook = 106,
@@ -623,7 +624,9 @@ inline constexpr std::uint8_t kWeatherEndless = 0xFF;
 inline constexpr std::uint16_t kSandShare = 16;
 inline constexpr std::uint32_t kSandDefenceTenths = 15;
 inline constexpr std::uint32_t kSandVeilPercent = 80;
-inline constexpr std::uint32_t kCompoundEyesPercent = 130;  // its holder's accuracy (battle.md, Abilities)
+inline constexpr std::uint32_t kCompoundEyesPercent = 130;
+// Psywave's tenths of the user's level: the least, and how many values from it (battle-moves.md, Psywave).
+inline constexpr std::uint32_t kPsywaveLeast = 5, kPsywaveSpan = 11, kPsywaveShare = 10;  // its holder's accuracy (battle.md, Abilities)
 inline constexpr std::uint16_t kWeatherHealShare = 4;
 // Sun's and rain's damage step after the spread 3/4: the move of the type it favours x 15 / 10, the other / 2
 // (battle-moves.md, Sunny Day; Rain Dance and Hail); Morning Sun's heal in sun, the maximum HP x 20 / 30, at

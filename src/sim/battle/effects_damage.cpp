@@ -269,27 +269,33 @@ Result<void> playBeatUp(Context &c) {
 	return {};
 }
 
-// Each fixed-damage effect's amount at `target` (battle.md, Fixed damage; battle-moves.md, Endeavor); 0: the
-// move fails.
-using FixedAmount = std::uint16_t (*)(const Context &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, FixedAmount>, 4> kFixedAmounts{{
-	{Effect::SonicBoom, [](const Context &, std::uint8_t) { return kSonicBoomDamage; }},
-	{Effect::DragonRage, [](const Context &, std::uint8_t) { return kDragonRageDamage; }},
-	{Effect::LevelDamage, [](const Context &c, std::uint8_t) { return std::uint16_t{c.state.battlers[c.who].level}; }},
+// Each fixed-damage effect's amount at `target` (battle.md, Fixed damage; battle-moves.md, Endeavor, Psywave);
+// 0: the move fails. `drawn` is the draw made before the accuracy test, Psywave's only.
+using FixedAmount = std::uint16_t (*)(const Context &, std::uint8_t target, std::uint16_t drawn);
+constexpr std::array<std::pair<Effect, FixedAmount>, 5> kFixedAmounts{{
+	{Effect::Psywave,
+	 [](const Context &c, std::uint8_t, std::uint16_t drawn) {
+		 const std::uint32_t tenths = drawn % kPsywaveSpan + kPsywaveLeast;
+		 return static_cast<std::uint16_t>(std::max<std::uint32_t>(1, c.state.battlers[c.who].level * tenths / kPsywaveShare));
+	 }},
+	{Effect::SonicBoom, [](const Context &, std::uint8_t, std::uint16_t) { return kSonicBoomDamage; }},
+	{Effect::DragonRage, [](const Context &, std::uint8_t, std::uint16_t) { return kDragonRageDamage; }},
+	{Effect::LevelDamage, [](const Context &c, std::uint8_t, std::uint16_t) { return std::uint16_t{c.state.battlers[c.who].level}; }},
 	{Effect::Endeavor,
-	 [](const Context &c, std::uint8_t target) {
+	 [](const Context &c, std::uint8_t target, std::uint16_t) {
 		 const std::uint16_t own = c.state.battlers[c.who].hp, theirs = c.state.battlers[target].hp;
 		 return static_cast<std::uint16_t>(theirs > own ? theirs - own : 0);
 	 }},
 }};
 
-// A fixed amount as damage: the user's level, or Sonic Boom's or Dragon Rage's (battle.md, Fixed damage): one
-// accuracy draw, a pass after a hit.
+// A fixed amount as damage: the user's level, Psywave's draw from it, or Sonic Boom's or Dragon Rage's (battle.md,
+// Fixed damage; battle-moves.md, Psywave): one accuracy draw, a pass after a hit.
 Result<void> playFixed(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
 	Action a = actionOf(c, target);
+	const std::uint16_t drawn = c.move.effect == Effect::Psywave ? s.rng.next() : 0;
 	auto hit = aimHits(c, target, c.move);
 	if (!hit) {
 		return std::unexpected(hit.error());
@@ -304,7 +310,7 @@ Result<void> playFixed(Context &c) {
 		return {};
 	}
 	const auto *amount = std::ranges::find_if(kFixedAmounts, [&](const auto &row) { return c.move.effect == row.first; });
-	const std::uint16_t fixed = amount->second(c, target);
+	const std::uint16_t fixed = amount->second(c, target, drawn);
 	a.hit = a.hit && fixed != 0;  // Endeavor fails at a target with no more HP than its user
 	if (a.hit) {
 		if (auto r = touchUnmeasured(c, target); !r) {

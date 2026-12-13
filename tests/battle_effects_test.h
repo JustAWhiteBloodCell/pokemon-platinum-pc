@@ -27,6 +27,7 @@ void haze();
 void jumpKick();
 void pursuit();
 void levelDamageUntouched();
+void psywave();
 void focusEnergy();
 void poisonGas();
 void fakeOut();
