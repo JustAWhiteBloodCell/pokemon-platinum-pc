@@ -95,6 +95,10 @@ constexpr int kEvadeFavour = 3, kEvadeRooted = 2;
 constexpr std::uint32_t kTrapStatus = kBadlyPoisoned, kTrapCondition = kCursed | kInfatuation, kTrapMoveEffects = 0x20;
 constexpr std::uint8_t kTrapOdds = 128;
 
+// Dragon Dance (battle-moves.md, Dragon Dance): with the target first a draw for +1; else, at half its HP or less, a
+// draw for -1.
+constexpr std::uint8_t kDanceOdds = 128, kDanceLowOdds = 70;
+constexpr std::uint32_t kDanceHp = 50;
 // Cross Poison (battle-moves.md, Cross Poison): at a target it is super effective on, a draw for +1; at a target it
 // hits evenly, a draw that leads to a second for +1; else nothing.
 constexpr std::uint8_t kCrossOdds = 128;
@@ -319,6 +323,13 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::RaiseDefence || m.effect == Effect::SharplyRaiseDefence) {
 		scoreGuard(c, s, own);
+	}
+	if (m.effect == Effect::DragonDance) {
+		if (targetFirst(c, 1)) {
+			c.chance(s, kDanceOdds, 1);
+		} else if (own <= kDanceHp) {
+			c.chance(s, kDanceLowOdds, -1);
+		}
 	}
 	if (m.effect == Effect::CrossPoison) {
 		const std::uint32_t effect = typeScore(m.type, target.types, c.data.types, kNeutralScore);

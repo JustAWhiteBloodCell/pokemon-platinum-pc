@@ -5,8 +5,8 @@
 Counted 2026-12-13 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists each refused move by the trainers it
 holds up: 764 of the 926 trainers use only played moves, and 733 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
-against a plain target, story-order.md), 650 of the 926 have nothing refused up front; of the 497 the story meets,
-341; and 86 of the story's 124 places. Singles, trainers' bag items among them, double battles and multi battles with the foes'
+against a plain target, story-order.md), 660 of the 926 have nothing refused up front; of the 497 the story meets,
+348; and 86 of the story's 124 places. Singles, trainers' bag items among them, double battles and multi battles with the foes'
 replacements replay the harness's records turn by turn (battle-doubles.md, Multi battles).
 
 ## States
@@ -192,12 +192,17 @@ turn 7.
 
 **Dragon Dance** (effect 212) is Calm Mind with Attack and Speed in place of the two special stats, in that order:
 each rises on its own, it fails only with both at 12, and flag 0 takes 10 off with Attack at 12 and 8 with only Speed
-at 12 (the explainer's reading, `likely`, which also has flag 0 take 10 off under Trick Room, not played; Simple, flag
-2 and flag 3 are refused as for Calm Mind). The turn's order is fixed before the raise. `confirmed`:
+at 12 (the explainer's reading, `likely`, which also has flag 0 take 10 off under Trick Room, not played; Simple and
+flag 3 are refused as for Calm Mind). The turn's order is fixed before the raise. `confirmed`:
 `battle_turns.py`'s dance cases, the player's Dragon Dance for eight turns from stage 6, with Attack, Speed or both at
 12, and the trainer's Pokémon (flags 0x03) with Tackle beside Dragon Dance, from stage 6 and with Attack or Speed at
 12, and beside Growl with its Speed at 12 and the player's Attack at stage 0: 34 cases, 240 of 240 turns the same;
 with Speed raised first, 197 of 205.
+
+Flag 2 (`~/pt-explainer/out/refusals-batch1.txt` §1, block 0x19C2): with the target moving first (the order test,
+operand 1), a draw at 128 for +1; else above half its own HP nothing; else a draw at 70 for -1. `confirmed`:
+`battle_turns.py`'s dance2 cases, Dragon Dance beside Tackle under flags 0x07, by the order, at 100% or 40% of its HP:
+30 cases, 90 of 90 turns the same; without flag 2's block, 15 of 40.
 
 ## Accuracy and evasion
 

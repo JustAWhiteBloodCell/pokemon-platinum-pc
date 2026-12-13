@@ -317,7 +317,7 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 	// 2's raises, have theirs.
 	constexpr std::array kExpertRaises{Effect::DefenseCurl, Effect::RaiseAttack, Effect::RaiseSpAttack,
 	                                   Effect::RaiseDefence, Effect::SharplyRaiseDefence, Effect::SharplyRaiseSpeed,
-	                                   Effect::RaiseEvasion};
+	                                   Effect::RaiseEvasion, Effect::DragonDance};
 	if (change->self && expert && !std::ranges::any_of(kExpertRaises, [&](Effect x) { return e == x; })) {
 		return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", e));  // O90
 	}

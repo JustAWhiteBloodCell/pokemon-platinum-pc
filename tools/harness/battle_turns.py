@@ -1162,6 +1162,13 @@ TANGLED = {
 }
 CASES.update({f"tangled-{name}-{k}": Case(WILD, (0xBB000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 3,
 	{**LONG, **extra}) for i, (name, extra) in enumerate(TANGLED.items()) for k in range(8)})
+# Flag 2's Dragon Dance (battle-moves.md, Dragon Dance): Dragon Dance (349) beside Tackle under flags 0x07, by the
+# order, at 100% or 40% of its HP.
+CASES.update({f"dance2-{order}-{own}-{k}": Case(
+	TRAINER, (0xBC000000 + 0x1D2E3F5 * k + i * 0x10000 + own) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, HP): u16(own * 2), (1, 0x0C): u16(349) + u16(33), (1, 0x2C): bytes([20, 35]), **extra},
+	flags=0x07, compared=True)
+	for i, (order, extra) in enumerate(ORDER.items()) for own in (100, 40) for k in range(5)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14
