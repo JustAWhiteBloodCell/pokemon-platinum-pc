@@ -281,6 +281,8 @@ void writes() {
 	s->storeThirdPairs[39] = 3;
 	s->sealCounts[79] = 99;
 	s->battlePoints = 9999;
+	s->patchRecords[14 * 5 + 1] = 4;
+	s->poffins = 7;  // read only: not written
 	s->frontier[0x0B] = 4321;
 	s->factoryBits = 0x5A;
 	s->hallBits = 0xA5;
@@ -335,6 +337,7 @@ void writes() {
 	PT_CHECK(r->records == s->records && r->accessories == s->accessories && r->backdrops == s->backdrops);
 	PT_CHECK(r->storeSecond[0] == 5 && r->storeThird[39] == 7 && r->storeThirdPairs[39] == 3);
 	PT_CHECK(r->store[3] == 21 && r->sealCounts[79] == 99 && r->battlePoints == 9999 && r->capsules[0] != 44);
+	PT_CHECK(r->patchRecords == s->patchRecords && rom::Bytes(*out)[0x20C4 + 14 * 5 + 1] == 4 && r->poffins != 7);
 	PT_CHECK(r->frontier[0x0B] == 4321 && r->factoryBits == 0x5A && r->hallBits == 0xA5);
 	PT_CHECK(rom::le16(rom::Bytes(*out), 0x68E0 + 2 * 0x0B) == 4321 && rom::Bytes(*out)[0x7EF8] == 0x5A);
 	// Accessory 60's count is nibble 4 of the case's eighth word, the low half of its byte 2; the high half, past the
@@ -576,6 +579,10 @@ void blockZero() {
 	test::put32(b, 0x4B40 + 0x98 * 4, 0x2345);   // its last photo, 4
 	test::put32(b, 0x27C4, 9);                   // section 10's special slot: tag 9
 	b[0x27C4 + 0x23] = 7;
+	for (std::size_t i = 0; i < 100; ++i) {
+		b[0x52E8 + 8 * i] = i < 97 ? 0x1E : 0x01;  // the Poffin case: 3 slots in use
+	}
+	b[0x20C4 + 14 * 2] = 9;  // berry patch 2's berry
 	auto s = formats::readBlockZero(b);
 	PT_CHECK(s && s->money == 3500 && s->region == 2 && s->started == 820584273);
 	PT_CHECK(s && s->fameEntered == (std::uint64_t{1} << 32 | 1005167133));
@@ -589,6 +596,7 @@ void blockZero() {
 	PT_CHECK(s && s->backdrops[0] == 0x12 && s->backdrops[17] == 1);
 	PT_CHECK(s && s->usedRecords == (1u | 1u << 10) && s->usedPhotos == 1u << 4);
 	PT_CHECK(s && s->specialSlot[0] == 9 && s->specialSlot[1] == 0 && s->specialSlot.back() == 7);
+	PT_CHECK(s && s->poffins == 3 && s->patchRecords[14 * 2] == 9 && s->patchRecords[0] == 0);
 	b.pop_back();
 	PT_CHECK(!formats::readBlockZero(b));
 }

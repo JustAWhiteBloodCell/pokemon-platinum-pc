@@ -469,6 +469,7 @@ void playersRom() {
 	fixedPhraseFound();
 	eventSlots();
 	friendshipGains();
+	gardenKept();
 	paddedNumbers();
 	marshStepped();
 	battleWords();
@@ -476,6 +477,7 @@ void playersRom() {
 	useFades();
 	conditionsGiven();
 	fromSave(*image, options);
+	gardenStarts(*image, options);
 	continuesAtReturn(*image, options);
 	savesFromPlay(*image, options);
 	playersSaveCatch(*image, options);

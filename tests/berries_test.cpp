@@ -123,6 +123,26 @@ void plantsAndPicks() {
 	PT_CHECK(p.mulch == sb::kGooeyMulch);
 }
 
+// A new game's patches from a table of pairs (item, count): ripe for four stage lengths, full, 3 points, not active.
+void startsGarden() {
+	std::vector<std::uint8_t> pairs(fb::kStartingPatches * fb::kStartingPairBytes);
+	for (std::size_t n = 0; n < fb::kStartingPatches; ++n) {
+		pairs[4 * n] = n == 0 ? 149 : 150;  // berries 1 and 2
+		pairs[4 * n + 2] = 2;
+	}
+	auto g = fb::startingGarden(pairs, table());
+	PT_CHECK(g.has_value());
+	if (g) {
+		const fb::Patch first{1, fb::kLastStage, 3 * 60 * 4, 0, 0, 2, fb::kMostMoisture, 3, 0, false};
+		PT_CHECK((*g)[0] == first && (*g)[1].berry == 2 && (*g)[1].minutesLeft == 24 * 60 * 4);
+		PT_CHECK((*g)[fb::kStartingPatches] == fb::Patch{} && (*g).back() == fb::Patch{});
+	}
+	pairs[4 * 5] = 148;  // no berry
+	PT_CHECK(!fb::startingGarden(pairs, table()));
+	pairs.pop_back();
+	PT_CHECK(!fb::startingGarden(pairs, table()));
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -142,6 +162,9 @@ void playersRom() {
 	}
 	PT_CHECK((*t)[0] == kFirst && ((*t)[63] == fb::Growth{24, 7, 1}));
 	std::printf("berries_test: the player's ROM: 64 berries, the first %u hours a stage\n", (*t)[0].hours);
+	auto start = rom::codeAt(*image, fb::kStartingGarden, fb::kStartingPatches * fb::kStartingPairBytes)
+					 .and_then([&](rom::Bytes b) { return fb::startingGarden(b, *t); });
+	PT_CHECK(start && (*start)[0].berry == 7 && (*start)[117].berry == 25 && (*start)[118] == fb::Patch{});
 }
 
 }  // namespace
@@ -151,6 +174,7 @@ int main() {
 	growsAsTheGame();
 	mulchAndRegrowth();
 	plantsAndPicks();
+	startsGarden();
 	playersRom();
 	return test::finish("berries_test");
 }

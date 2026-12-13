@@ -65,6 +65,8 @@ void fixedPhraseFound();
 void swirlServed();
 void eventSlots();
 void friendshipGains();
+void gardenKept();
+void gardenStarts(const rom::Image &image, const apps::PlayOptions &base);
 void paddedNumbers();
 void battleWords();
 void walkwayPlaced();

@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "formats/berries.h"
 #include "rom/rom.h"
 
 // The game's battery save: halves, blocks, footers and checksums, and the fields of block 0 that the spec places
@@ -286,6 +287,11 @@ struct Save {
 	// How many of section 29's 32 friend entries of 12 bytes at + 0x40 (block 0 + 0x9C38) are in use: those whose first
 	// u32 has bits 11 and 12 not both 0 (script-commands/600-699.md, Command 676); read only.
 	std::uint8_t friends = 0;
+	// Section 10's berry patch records as stored (docs/design/berries.md, State), at block 0 + 0x20C4; written back.
+	berries::PatchRecords patchRecords{};
+	// How many of section 16's 100 Poffin case slots of 8 bytes at + 0 (block 0 + 0x52E8) are in use: those whose first
+	// byte is not kNoPoffin (script-commands/400-499.md, Command 472); read only.
+	std::uint8_t poffins = 0;
 	// The shops of goods' holdings (shop-screen.md, Shops of goods): section 21 (block 0 + 0x6374) holds the seal
 	// capsules, then the seal counts by id - 1; section 23's u16 at + 0x954 (block 0 + 0x7234) the Battle Points. The
 	// store, the counts and the points are written back; the capsules are read only.

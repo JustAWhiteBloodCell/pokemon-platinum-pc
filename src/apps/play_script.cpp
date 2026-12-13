@@ -447,6 +447,17 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		told.offeredLooks = script::offeredLooks(looks_, wild_.trainerId, scripts.gender);
 	}
 	giveBag(told, wild_.bag, wildWorld_->itemPockets);
+	if (const auto patch = talkedPatch(state)) {
+		told.berryTree = treeOf(garden_, *patch);
+	}
+	told.memberGenes = [this](std::uint16_t slot) -> std::optional<script::MemberGenes> {
+		constexpr std::uint32_t kIvBits = 0x3FFFFFFF;  // the IV word's six values; bits 30 and 31 are the egg and name marks
+		if (slot >= wild_.party.size()) {
+			return std::nullopt;
+		}
+		return script::MemberGenes{wild_.party[slot].species, wild_.party[slot].ivs & kIvBits};
+	};
+	told.poffinsHeld = startSave_ ? startSave_->poffins : std::uint8_t{0};
 	// Today's swarm: the save's word picks a zone, and its record's first swarm species (script-commands/200-299.md,
 	// Command 227). None with no save, as the word is the save's.
 	if (startSave_) {
@@ -582,6 +593,17 @@ void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std
 			return std::unexpected(Error{"there is no item table"});
 		}
 		return pockets[item < pockets.size() ? item : 0];
+	};
+	input.pocketHolds = [&bag, pockets](std::uint8_t pocket,
+										std::span<const script::ItemChange> pending) -> rom::Result<bool> {
+		sim::bag::Bag now = bag;
+		if (auto applied = applyItems(now, pockets, pending); !applied) {
+			return std::unexpected(applied.error());
+		}
+		if (pocket >= now.size()) {
+			return std::unexpected(Error{std::format("the bag has no pocket {}", pocket)});
+		}
+		return !now[pocket].empty();
 	};
 	input.itemRoom = [&bag, pockets](std::uint16_t item, std::uint16_t n,
 									 std::span<const script::ItemChange> pending) -> rom::Result<bool> {

@@ -178,6 +178,9 @@ public:
 	const MessageBox &box() const { return box_; }
 	// The party, the field generator and the battle that is on, if one is: what battle drawing reads.
 	const sim::wild::State &wild() const { return wild_; }
+	const Garden &garden() const { return garden_; }
+	// The patch of the person talked to: a person of sim::berries::kPatchLook, by its parameter; none for another.
+	[[nodiscard]] std::optional<std::uint16_t> talkedPatch(const sim::FieldState &state) const;
 	// The game clock's hour, 0-23.
 	[[nodiscard]] std::uint8_t hour() const { return hour_; }
 	// One frame of play, whatever has it: the play time counts in every state (saves.md, Play time).
@@ -339,6 +342,8 @@ private:
 	std::array<std::uint8_t, formats::kStoreListBytes> storeSecond_{}, storeThird_{}, storeThirdPairs_{};
 	SavedPhrase phrase_;
 	std::optional<Signature> signature_;  // 299's, over the save's
+	Garden garden_;  // the berry patches
+	formats::berries::GrowthTable growth_{};  // each berry's growth, from nuts_data.narc
 	std::uint8_t eggSteps_ = 0;  // the egg cycle's steps (sim::eggs::step), the save's section 8 + 0x1DC
 	// The marts' lists from the ARM9 code: 328's by list, 327's by the badge count, each as script::shopItems gave it.
 	std::vector<script::Result<std::vector<std::uint16_t>>> martLists_, badgeMarts_;

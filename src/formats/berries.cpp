@@ -44,6 +44,28 @@ Result<GrowthTable> readGrowthTable(const fs::Tree &tree) {
 	return out;
 }
 
+Result<Patches> startingGarden(Bytes table, const GrowthTable &growth) {
+	if (table.size() != kStartingPatches * kStartingPairBytes) {
+		return std::unexpected(Error{std::format("a starting garden of {} bytes, not {}", table.size(),
+												 kStartingPatches * kStartingPairBytes)});
+	}
+	Patches out{};
+	for (std::size_t n = 0; n < kStartingPatches; ++n) {
+		const std::uint16_t item = rom::le16(table, kStartingPairBytes * n);
+		if (item <= kItemBase || item > kItemBase + kBerries) {
+			return std::unexpected(Error{std::format("starting patch {} holds item {}, no berry", n, item)});
+		}
+		Patch &p = out[n];
+		p.berry = static_cast<std::uint8_t>(item - kItemBase);
+		p.stage = kLastStage;
+		p.minutesLeft = static_cast<std::uint16_t>(growth[p.berry - 1].hours * kHourMinutes * kStartingStages);
+		p.berries = rom::le16(table, kStartingPairBytes * n + 2);
+		p.moisture = kMostMoisture;
+		p.points = kStartingPoints;
+	}
+	return out;
+}
+
 Result<Patch> readPatch(Bytes r) {
 	if (r.size() != kPatchBytes) {
 		return std::unexpected(Error{std::format("a berry patch of {} bytes, not {}", r.size(), kPatchBytes)});

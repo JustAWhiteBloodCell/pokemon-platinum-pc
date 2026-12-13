@@ -5,6 +5,7 @@
 
 #include "fs/tree.h"
 #include "rom/bytes.h"
+#include "rom/rom.h"
 
 // The berries' growth data and the berry patches' records (docs/design/berries.md).
 namespace pt::formats::berries {
@@ -49,6 +50,21 @@ struct Patch {
 	bool operator==(const Patch &) const = default;
 };
 using Patches = std::array<Patch, kPatches>;
+
+inline constexpr std::size_t kPatchRecordBytes = kPatches * kPatchBytes;
+using PatchRecords = std::array<std::uint8_t, kPatchRecordBytes>;
+
+// The patches a new game starts with (tools/harness/berry_garden.py): overlay 57's table of kStartingPatches pairs of
+// u16, a berry's item and a count, patch n from pair n. Each patch is ripe: the stage kLastStage, kStartingStages
+// stage lengths left, the count ready, moisture full, kStartingPoints yield points, not active and no mulch. The game
+// fills the patches past kStartingPatches from memory past the table, which no person names; these stay empty.
+inline constexpr rom::CodeTable kStartingGarden{57, 0x220};
+inline constexpr std::size_t kStartingPatches = 118, kStartingPairBytes = 4;
+inline constexpr std::uint8_t kStartingPoints = 3;
+inline constexpr std::uint16_t kStartingStages = 4;
+
+// Refused: a table of another size, an item that is no berry.
+[[nodiscard]] Result<Patches> startingGarden(Bytes table, const GrowthTable &growth);
 
 // One record as stored. Refuses a record of another size and a field past its range; the byte at +7 is not read.
 [[nodiscard]] Result<Patch> readPatch(Bytes record);

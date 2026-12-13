@@ -298,6 +298,8 @@ formats::Save Game::liveSave() const {
 	s.storeThirdPairs = storeThirdPairs_;
 	s.sealCounts = goodsHeld_.seals;
 	s.battlePoints = goodsHeld_.points;
+	s.patchRecords = gardenRecords(garden_, startSave_ ? std::span<const std::uint8_t>(startSave_->patchRecords)
+												  : std::span<const std::uint8_t>{});
 	s.phrase = phrase_.phrase;
 	s.greetingsUnlocked = phrase_.greetings;
 	s.trendyUnlocked = phrase_.trendy;
@@ -359,6 +361,8 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.storeThirdPairs = storeThirdPairs_;
 	s.sealCounts = goodsHeld_.seals;
 	s.battlePoints = goodsHeld_.points;
+	s.patchRecords = gardenRecords(garden_, startSave_ ? std::span<const std::uint8_t>(startSave_->patchRecords)
+												  : std::span<const std::uint8_t>{});
 	s.phrase = phrase_.phrase;
 	s.greetingsUnlocked = phrase_.greetings;
 	s.trendyUnlocked = phrase_.trendy;

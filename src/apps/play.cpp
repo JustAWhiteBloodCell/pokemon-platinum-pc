@@ -240,6 +240,18 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{rematch.error().message});
 	}
 	game->rematchRows_ = std::move(*rematch);
+	auto growth = formats::berries::readGrowthTable(tree);
+	if (!growth) {
+		return std::unexpected(growth.error());
+	}
+	game->growth_ = *growth;
+	auto garden = rom::codeAt(image, formats::berries::kStartingGarden,
+							  formats::berries::kStartingPatches * formats::berries::kStartingPairBytes)
+					  .and_then([&](rom::Bytes b) { return formats::berries::startingGarden(b, *growth); });
+	if (!garden) {
+		return std::unexpected(garden.error());
+	}
+	game->garden_.patches = *garden;
 	auto stroll = script::strollTable(code);
 	if (!stroll) {
 		return std::unexpected(Error{stroll.error().message});
@@ -306,6 +318,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		game->goodsHeld_.seals = options.startSave->sealCounts;
 		game->goodsHeld_.capsules = options.startSave->capsules;
 		game->goodsHeld_.points = std::min(options.startSave->battlePoints, sim::mart::kMostPoints);
+		game->garden_ = gardenOf(options.startSave->patchRecords);
 		game->phrase_ = SavedPhrase{options.startSave->phrase, options.startSave->greetingsUnlocked,
 									options.startSave->trendyUnlocked};
 	}

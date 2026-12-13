@@ -141,6 +141,24 @@ struct SavedPhrase {
 // 757's number as the font's codes (script-commands/700-799.md, Command 757): its decimal digits, after spaces or zeros
 // up to its count of digits. The script runner refuses more digits than the count.
 [[nodiscard]] std::vector<std::uint16_t> paddedDigits(const script::BufferNumber &number);
+// The berry patches as play keeps them (docs/design/berries.md, State): the records read from the save, and those it
+// could not read, which go back as the save had them.
+struct Garden {
+	formats::berries::Patches patches{};
+	std::array<bool, formats::berries::kPatches> unread{};
+	bool operator==(const Garden &) const = default;
+};
+// Each record of `records` (formats::Save::patchRecords) read, or marked unread.
+[[nodiscard]] Garden gardenOf(std::span<const std::uint8_t> records);
+// The records to save: each patch as kept, or for one unread its bytes in `saved` (none with no save: as kept).
+[[nodiscard]] formats::berries::PatchRecords gardenRecords(const Garden &g, std::span<const std::uint8_t> saved);
+// What the scripts read of patch `patch` (script::Input::berryTree); none past the patches or for one unread.
+[[nodiscard]] std::optional<script::BerryTree> treeOf(const Garden &g, std::uint16_t patch);
+// The changes the scripts asked of the patch talked to, made and cleared: the pick, the mulch, then each berry planted
+// (script::ScriptState::berriesPicked, mulchLaid, berriesPlanted). Refused: a change with no patch talked to.
+[[nodiscard]] rom::Result<void> takeTreeChanges(Garden &g, script::ScriptState &scripts,
+												std::optional<std::uint16_t> patch,
+												const formats::berries::GrowthTable &growth);
 // A party member's ball and egg place, from its catch in `caught` or else its entry in `saved` (by personality); 0
 // for each where neither has it.
 struct MemberOrigin {

@@ -14,6 +14,9 @@ using formats::berries::GrowthTable;
 using formats::berries::Patch;
 using formats::berries::Patches;
 
+// A berry patch is a person of this look in a zone's events, its parameter the patch (tools/re: the 118 people of look
+// 100 run script 2800, parameters 0-117 each once).
+inline constexpr std::uint16_t kPatchLook = 100;
 inline constexpr std::uint8_t kStagePlanted = 1, kStageSprouted = 2, kStageBerries = formats::berries::kLastStage;
 // The mulch items, 95-98, kept as 1-4 (item - kMulchBase): Growth, Damp, Stable and Gooey by their effects below.
 inline constexpr std::uint16_t kMulchBase = 94;

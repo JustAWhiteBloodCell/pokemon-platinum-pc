@@ -14,14 +14,21 @@ the harness run and tests the mulch, regrowth and death rules (those are the exp
 
 ## State
 
-`formats::berries::Patches` (with the clock's minute, below) is part of play's saved state:
+Play keeps an `apps::Garden` (`play_berries.cpp`) as part of its state:
 
-- `std::array<Patch, 128> patches`: the 14-byte records as fields (berry index 1-64, stage 0-5, minutes left,
-  leftover minutes, regrow count, berries ready, moisture, yield points, mulch 0-4, active);
-- `std::uint64_t lastMinute`: the clock minute the patches were last grown to.
+- `formats::berries::Patches patches`: the 128 records of 14 bytes as fields (berry index 1-64, stage 0-5, minutes
+  left, leftover minutes, regrow count, berries ready, moisture, yield points, mulch 0-4, active);
+- which records it could not read (a field past its range). Those go back to the save as the save had them.
 
-Play reads it from the save (block 0 + 0x20C4) and writes it back. A new game takes the 118 starting patches from the
-ARM9 table the game uses (read from the ROM, not copied).
+Still to come with the state clock (below): the clock minute the patches were last grown to.
+
+Play reads the records from the save (`formats::Save::patchRecords`, block 0 + 0x20C4) and writes them back. A new
+game takes its patches from the table the game uses, overlay 57 + 0x220 (`formats::berries::startingGarden`): 118
+pairs of a berry's item and a count, each patch ripe, as `tools/harness/berry_garden.py` checks against a new game.
+The game fills patches 118-127 from memory past that table's end, which no person names; play leaves them empty.
+
+A patch is a person of look 100 (`sim::berries::kPatchLook`) with script 2800. Its event parameter is the patch: in
+the ROM's zone events the 118 such people have parameters 0-117, each once (read with `tools/re`'s event parser).
 
 ## Growth
 
@@ -83,8 +90,9 @@ The patch is the talked-to person's parameter 0. Whoever keeps the save gives it
 (`commands_berries.cpp`). 386 (mulch), 387 (plant) and 389 (pick) are requests in `ScriptState` (`mulchLaid`,
 `berriesPlanted`, `berriesPicked`) for play to apply at the step's end, the pick first, then the mulch, then the
 planting. The script makes the rest itself: 387's game record 4, and 389's berries (a bag change) and score event 0.
-388 turns the watering can on and off, and play waters the patch beside the player on each step. Play gives no
-`Input::berryTree` and applies none of the requests yet (O150).
+388 turns the watering can on and off, and play waters the patch beside the player on each step. Play gives
+`Input::berryTree` for the person talked to and makes the requests at the step's end (`apps::takeTreeChanges`). It
+does not yet grow the patches, water them or draw them (O150).
 
 ## Sprites
 
@@ -96,5 +104,5 @@ berry's three pictures at 3-5 from the overlay table the game reads (row = berry
 1. formats: section 10's records read and written; nuts_data's H, D, Y; checkers on every member.
 2. sim/berries: Garden, grow, plant, mulch, water, pick, with unit tests of each rule.
 3. script: 376-389 on `Input::berryTree` and the requests (done); the ROM pass gives a patch.
-4. play: the garden in the state and the save, growth by the state's clock, the requests, the watering can.
+4. play: the garden in the state and the save, the requests (done); growth by the state's clock, the watering can.
 5. field: the patch sprites by stage.
