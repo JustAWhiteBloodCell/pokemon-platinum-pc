@@ -119,6 +119,18 @@ Result<Flow> onResetSpecialSlot(Machine &m) {
 	return Flow::Continue;
 }
 
+// 799 (script-commands/700-799.md, Command 799): no operands. The special slot's u16s at + 8, + 0xA and + 0xC become 0,
+// whatever its tag; it fails where no slot is given.
+Result<Flow> onClearSlotWords(Machine &m) {
+	constexpr std::size_t kFirst = 8, kEnd = 14;
+	auto &slot = m.state().specialSlot;
+	if (!slot) {
+		return fail("799 clears words of save section 10's special slot, and none is given here");
+	}
+	std::fill(slot->begin() + kFirst, slot->begin() + kEnd, std::uint8_t{0});
+	return Flow::Continue;
+}
+
 // 302 and 303 (script-commands/300-399.md, Commands 302 and 303): the record's number as it is, then a variable, which
 // gets 1 when that record of save section 14 (302) or of its second group (303) is in use; the script goes on next
 // frame.
@@ -609,6 +621,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::RecordRoom, onRecordRoom);
 	c.set(Command::MarkSection12, onMarkSection12);
 	c.set(Command::ResetSpecialSlot, onResetSpecialSlot);
+	c.set(Command::ClearSlotWords, onClearSlotWords);
 	c.set(Command::RecordUsed, onRecordUsed);
 	c.set(Command::PhotoUsed, onPhotoUsed);
 	c.set(Command::EggWaiting, onEggWaiting);

@@ -398,6 +398,44 @@ void bag1() {
 		none.sightings[0] = script::ScriptState::Sighting{};
 		PT_CHECK(script::start(none, one(file), {0, 0, 1}) && !script::step(none, commands, one(file), {}));
 	}
+	// 799 zeroes the special slot's bytes 8-13, whatever its tag, and fails with no slot
+	// (tools/harness/script_distortion_slot.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(clearSlotWords).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		std::array<std::uint8_t, script::kSpecialSlotSize> slot{};
+		for (std::size_t i = 0; i < slot.size(); ++i) {
+			slot[i] = static_cast<std::uint8_t>(i + 0x40);
+		}
+		s.specialSlot = slot;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)) && s.contexts.empty());
+		for (std::size_t i = 8; i < 14; ++i) {
+			slot[i] = 0;
+		}
+		PT_CHECK(s.specialSlot == slot);
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file)));
+	}
+	// 784 holds the script 530 frames and 790 one, changing nothing (tools/harness/script_library_film.py): the script
+	// ends that many steps after the one that ran the command.
+	for (const auto &[command, frames] : {std::pair{libraryFilm, 530}, std::pair{waitFrame, 1}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(command).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		const script::ScriptState before = s;
+		int steps = 0;
+		while (steps < 1000 && !s.contexts.empty()) {
+			PT_CHECK(script::step(s, commands, one(file)));
+			++steps;
+		}
+		PT_CHECK(steps == frames && before.saved == s.saved && before.flags == s.flags);
+	}
 	// 355 reads flag 0x965 into a variable, 356 sets it and 357 clears it, each with no flag beside it changed
 	// (tools/harness/script_flag965.py).
 	for (const bool before : {false, true}) {

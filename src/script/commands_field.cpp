@@ -79,6 +79,17 @@ Result<Flow> onCountDown(Machine &m) {
 	return Flow::Yield;
 }
 
+// 784 (script-commands/700-799.md, Commands 784 and 790): no operands. The Canalave Library's picture of the lake, on a
+// screen of its own, holds the script this many frames and changes nothing.
+Result<Flow> onLibraryFilm(Machine &m) {
+	constexpr std::uint16_t kFilmFrames = 530;
+	m.context().wait = kFilmFrames - 1;
+	return Flow::Yield;
+}
+
+// 790: no operands; the script goes on in the next frame.
+Result<Flow> onWaitFrame(Machine &) { return Flow::Yield; }
+
 // 161 (script-commands/100-199.md, Command 161): the field map starts again after a screen.
 Result<Flow> onRestartField(Machine &m) {
 	m.state().fieldClosed = false;
@@ -442,6 +453,8 @@ Result<Flow> onHoldPerson(Machine &m) {
 
 void addFieldCommands(Commands &c) {
 	c.set(Command::CountDown, onCountDown);
+	c.set(Command::LibraryFilm, onLibraryFilm);
+	c.set(Command::WaitFrame, onWaitFrame);
 	c.set(Command::RestartField, onRestartField);
 	c.set(Command::CloseField, onCloseField);
 	c.set(Command::BlankScreens, onBlankScreens);
