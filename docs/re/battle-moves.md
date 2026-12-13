@@ -1035,7 +1035,15 @@ own partner with Poison Heal, which it never aims at.
 on the user (1/8 a turn). A level-up after a foe fainted from Toxic, in a case whose battle HP was set apart from the
 battler's stats, gave the game's HP + the new maximum - the party's old one: not compared, as play never has it.
 
-**Not measured:** Safeguard, Leaf Guard, Magic Guard and Poison Heal (refused); flag 2.
+The trainer's AI under flag 2, for Toxic and Leech Seed alike (block 0x1045, the explainer's reading,
+`~/pt-explainer/out/ai-flag2-part2.txt`): when it knows a damaging move, at its own HP at half or less a draw, below
+50 nothing, else -3, and at the target's HP at half or less another such draw; then, knowing a move of effect 14 or
+Protect's, a draw, below 60 nothing, else +2. `confirmed` by `battle_turns.py`'s drain cases, the trainer's Toxic or
+Leech Seed beside Tackle under flags 0x07 at its HP and the player's at 100% or 40%: 20 cases, 60 of 60 turns the same;
+without flag 2's terms, 18 of 32.
+
+**Not measured:** Safeguard, Leaf Guard, Magic Guard and Poison Heal (refused); flag 2 beside a move of effect 14 or
+Protect (refused: Protect under flag 2 is refused, so the +2 draw is not seen).
 
 ## Sucker Punch
 
@@ -1556,6 +1564,8 @@ Magic Guard gives -10.
 battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle (the Turtwigs are Grass), six
 turns at 999 HP: 72 of 72 turns the same. Without the loss, 36 of them are the same; without the gain, 54; with no
 failure at a Grass target, 66; with a seeded target seeded again, 50; without flag 0's tests, 68.
+
+The trainer's AI under flag 2 scores it as Toxic's (Toxic).
 
 **Not measured:** a seeded battler that faints from the loss, and Liquid Ooze (both refused); Magic Guard on either
 side (refused for the AI); Big Root and Heal Block; a substitute (`likely`: it fails); the seeder switched out

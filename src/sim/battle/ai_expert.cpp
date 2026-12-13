@@ -113,6 +113,12 @@ constexpr int kCombatChange = -1;
 constexpr std::uint8_t kPursuitOdds = 128;
 constexpr int kPursuitFavour = 1;
 constexpr std::uint16_t kUTurnMove = 369;
+// Toxic and Leech Seed (battle-moves.md, Toxic): the HP at which each side's draw for -3 comes, its odds, and the
+// stalling effects (14 and Protect's) whose draw for +2 is not measured.
+constexpr std::uint32_t kDrainHp = 50;
+constexpr std::uint8_t kDrainOdds = 50;
+constexpr int kDrainLow = -3;
+constexpr std::array<std::uint16_t, 2> kStallEffects{14, raw(Effect::Protect)};
 constexpr int kRefreshChange = -1;  // the effect whose seen use skips the middle draw (not read further)
 constexpr int kBeamChange = 2, kBeamLow = -1;
 
@@ -407,6 +413,27 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			    return t == raw(Type::Ghost) || t == raw(Type::Psychic);
 		    })) {
 			c.chance(s, kPursuitOdds, kPursuitFavour);
+		}
+	}
+	// Toxic and Leech Seed: with a damaging move of its own, a draw for -3 at its own HP at half or less and another
+	// at the target's. Knowing a stalling move, a draw for +2 (refused).
+	if (m.effect == Effect::Toxic || m.effect == Effect::LeechSeed) {
+		const bool damaging = std::ranges::any_of(self.moves, [&](std::uint16_t id) {
+			return id != 0 && id < c.data.moves.size() && aiDamaging(c.data.moves[id]);
+		});
+		if (damaging) {
+			if (own <= kDrainHp) {
+				c.chance(s, kDrainOdds, kDrainLow);
+			}
+			if (theirs <= kDrainHp) {
+				c.chance(s, kDrainOdds, kDrainLow);
+			}
+		}
+		if (std::ranges::any_of(self.moves, [&](std::uint16_t id) {
+			    return id != 0 && id < c.data.moves.size() &&
+			           std::ranges::find(kStallEffects, c.data.moves[id].effect) != kStallEffects.end();
+		    })) {
+			return fail("battle: trainer AI flag 2 with Toxic or Leech Seed beside a stalling move is not measured");
 		}
 	}
 	// Refresh (battle-moves.md, Refresh): -1 at a target below half its HP. No draw.

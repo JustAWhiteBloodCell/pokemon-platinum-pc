@@ -314,6 +314,11 @@ void choices() {
 	s.battlers[1].moves = {kCloseCombat, kPursuit, 33, 0};
 	s.battlers[1].pp = {5, 20, 35, 0};
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
+	// Toxic under flag 2 (battle-moves.md, Toxic).
+	constexpr std::uint16_t kToxic = 92;
+	recoil.moves[kToxic] = mv(Effect::Toxic, 2, 0, 3, 90);
+	s.battlers[1].moves = {kToxic, 33, 0, 0};
+	PT_CHECK(chooseEnemy(s, recoil).has_value());
 }
 
 // The trainer's switch-out test before its choice (battle.md, The trainer's switch-out test): with a reserve and a

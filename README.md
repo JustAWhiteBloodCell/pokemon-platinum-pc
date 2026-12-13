@@ -29,7 +29,7 @@ scripts, counted by `pt_story`; [story](docs/re/battle.md#coverage)). A scripted
 |---|---|---|---|
 | 🟡 | Overworld | 19 of 21 movement kinds | Walking, running, the Bicycle, warps, doors with their walk out, lifts, step triggers and egg cycles with the game's timings; reflections and outlines ([view](docs/design/overworld-view.md), [play](docs/design/play.md), [bike](docs/re/field-movement.md), [reflection](docs/design/field-moves.md)) |
 | 🟡 | People and scripts | 495 of 720 commands; 3,474 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
-| 🟡 | Battles | 557 of 926 trainers | Trainer battles, singles and multi, match the game turn by turn; what is played is counted in [battle](docs/re/battle.md#coverage) |
+| 🟡 | Battles | 558 of 926 trainers | Trainer battles, singles and multi, match the game turn by turn; what is played is counted in [battle](docs/re/battle.md#coverage) |
 | ✅ | Trades | 4 of 4 trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | 5 of 13 screens scripts open | Field, list and choice menus; the party, bag, mart, save and naming screens; egg hatch, Hall of Fame and credits ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | 6 of 7 screens | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |

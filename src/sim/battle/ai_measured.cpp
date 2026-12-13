@@ -44,7 +44,7 @@ constexpr std::array kChantFlagsOnly{Effect::GyroBall,    Effect::LuckyChant,  E
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out; Minimize; Wake-Up Slap; Reflect and Light
 // Screen; Morning Sun; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
-constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond, Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut,
+constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond, Effect::FocusEnergy, Effect::Poison, Effect::FakeOut,
                                      Effect::Minimize, Effect::WakeUpSlap, Effect::Reflect,
                                      Effect::LightScreen, Effect::MorningSun, Effect::Roost,
                                      Effect::Rest,
@@ -52,8 +52,7 @@ constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond, Effec
                                      Effect::Safeguard, Effect::Flail,
                                      Effect::Protect, Effect::Taunt, Effect::Curse, Effect::Spite,
                                      Effect::Splash, Effect::Charge, Effect::Endeavor, Effect::Encore,
-                                     Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::LeechSeed,
-                                     Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
+                                     Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                      Effect::Assist, Effect::MirrorMove,
                                      Effect::Return, Effect::Frustration, Effect::FalseSwipe,
                                      Effect::Payback, Effect::Assurance,
@@ -78,7 +77,9 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 35> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 37> kMeasuredFlags{{
+	{Effect::Toxic, kMagnitudeFlags},      // battle-moves.md, Toxic
+	{Effect::LeechSeed, kMagnitudeFlags},  // battle-moves.md, Leech Seed
 	{Effect::LowerOwnDefences, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // Close Combat
 	{Effect::Pursuit, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Pursuit
 	{Effect::Swagger, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Swagger

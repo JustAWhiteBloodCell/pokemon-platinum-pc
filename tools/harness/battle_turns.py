@@ -915,6 +915,16 @@ CASES.update({f"pursuit-{kind}-{k}": Case(TRAINER, (0xA7000000 + 0x1B2C3D5 * k +
                                                     (1, 0x0C): u16(PURSUIT) + u16(33), (1, 0x2C): bytes([20, 35])},
                                           flags=0x07)
               for kind in (12, 7, 14) for k in range(6)})
+# Toxic (92, effect 33) and Leech Seed (73, effect 84) beside Tackle under flags 0x07, at the trainer's Pokémon's HP
+# and the player's 100% or 40%, and with Protect (182) as a third move.
+TOXIC_MOVE, LEECH_SEED, PROTECT_MOVE = 92, 73, 182
+CASES.update({f"drain-{name}-{mine}-{theirs}-{guard}-{k}": Case(
+	TRAINER, (0xA8000000 + 0x1C2D3E5 * k + move * 0x10000 + mine * 0x100 + theirs + guard * 0x1000000) & 0xFFFFFFFF,
+	None, 3, {(0, HP): u16(theirs * 2), (0, MAX_HP): u16(200), (1, HP): u16(mine * 2), (1, MAX_HP): u16(200),
+	          (1, 0x0C): u16(move) + u16(33) + u16(PROTECT_MOVE if guard else 0),
+	          (1, 0x2C): bytes([10, 35, 10 if guard else 0])}, flags=0x07)
+	for name, move in (("toxic", TOXIC_MOVE), ("seed", LEECH_SEED)) for mine in (100, 40) for theirs in (100, 40)
+	for guard in (0, 1) for k in range(3)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14
