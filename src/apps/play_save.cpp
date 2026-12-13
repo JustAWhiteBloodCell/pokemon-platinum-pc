@@ -55,6 +55,7 @@ void update(formats::PartyMember &m, const sim::battle::Battler &b) {
 
 // The battle values after the stats, as the game leaves them in a caught Pokémon's entry: an empty mail and seal
 // places (saves.md, A caught Pokémon's entry).
+constexpr std::size_t kTailAt = 0x14;
 constexpr std::array<std::uint8_t, 0x50> caughtTail{
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x0c, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 	0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0xff, 0xff, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff,
@@ -138,6 +139,46 @@ std::optional<script::MemberNote> Game::memberNote(std::uint16_t slot) const {
 	return note;
 }
 
+// The Day Care's slots as entries: each Pokémon's saved entry (from the save's Day Care or party) with play's values,
+// or a catch's or a trade's, without battle values; the mail kept from the same Pokémon's saved slot, else none
+// (O213); the experience gained and the waiting egg.
+rom::Result<void> Game::dayCareEntries(formats::Save &s) const {
+	for (std::size_t n = 0; n < sim::day_care::kSlots; ++n) {
+		formats::DayCareSlot out;
+		if (const auto &slot = dayCare_.slots[n]) {
+			const sim::battle::Battler &b = slot->pokemon;
+			formats::PartyMember m;
+			if (const formats::PartyMember *saved = savedEntry(b)) {
+				m = *saved;
+				update(m, b);
+			} else {
+				const auto traded = std::ranges::find(wild_.traded, b.personality, &sim::trade::Traded::personality);
+				const auto caught = std::ranges::find(wild_.caught, b.personality, &sim::wild::Catch::personality);
+				auto made = caught != wild_.caught.end() ? caughtEntry(b, *caught)
+							: traded != wild_.traded.end()
+								? tradedEntry(b, *traded)
+								: std::unexpected(rom::Error{std::format("the Day Care's species {} is in neither the save, "
+																	"the catches nor the trades", b.species)});
+				if (!made) {
+					return std::unexpected(made.error());
+				}
+				m = *made;
+			}
+			m.battle = {};
+			out.pokemon = m;
+			out.gained = slot->gained;
+			for (const formats::DayCareSlot &was : startSave_->dayCare) {
+				if (was.pokemon && was.pokemon->personality == b.personality) {
+					out.mail = was.mail;
+				}
+			}
+		}
+		s.dayCare[n] = out;
+	}
+	s.eggWaiting = dayCare_.egg;
+	return {};
+}
+
 rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &b, const sim::wild::Catch &k) const {
 	const auto refuse = [&](std::string why) {
 		return std::unexpected(rom::Error{std::format("species {} caught in play: {}", b.species, why)});
@@ -204,7 +245,7 @@ rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &
 	d[0x1B] = static_cast<std::uint8_t>(k.ball);
 	d[0x1C] = static_cast<std::uint8_t>((k.level & 0x7F) | (startSave_->gender != 0 ? 0x80 : 0));
 	d[0x1D] = *k.terrain;
-	std::ranges::copy(caughtTail, m.battle.begin() + 0x14);
+	std::ranges::copy(caughtTail, m.battle.begin() + kTailAt);
 	update(m, b);
 	return m;
 }
@@ -462,6 +503,14 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 			s.party.push_back(m);
 			continue;
 		}
+		if (const formats::PartyMember *left = savedEntry(b); left && left->battle == formats::PartyMember{}.battle) {
+			// Taken back from the save's Day Care: its box entry, with the battle values a caught one starts with.
+			formats::PartyMember m = *left;
+			std::ranges::copy(caughtTail, m.battle.begin() + kTailAt);
+			update(m, b);
+			s.party.push_back(m);
+			continue;
+		}
 		const auto traded = std::ranges::find(wild_.traded, b.personality, &sim::trade::Traded::personality);
 		const sim::wild::Catch *k = caughtOf(b.personality);
 		if (!k && traded == wild_.traded.end()) {
@@ -482,6 +531,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 																				   1u << bit->bit % 8);
 			}
 		}
+	}
+	if (auto left = dayCareEntries(s); !left) {
+		return std::unexpected(left.error());
 	}
 	for (const sim::wild::Boxed &boxed : wild_.boxed) {
 		const sim::wild::Catch *k = caughtOf(boxed.pokemon.personality);

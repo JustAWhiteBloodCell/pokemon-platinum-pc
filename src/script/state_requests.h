@@ -522,8 +522,10 @@ enum class Text : std::uint8_t {
 	Bank624Entry = 35,  // 765: an entry of message bank 624, the buffer's value
 	TrainerName = 36,  // 755: a trainer's name, message bank 618, entry the trainer (the buffer's value)
 	BerryName = 37,  // 379: a berry's name, message bank 424, entry the berry (item - 149, the buffer's value)
+	DayCareName = 38,  // 365, 426, 430, 444: the nickname of the Pokémon in Day Care slot `the buffer's value`
+	DayCareTrainer = 39,  // 365: its original trainer's name
 };
-inline constexpr Text kLastText = Text::BerryName;
+inline constexpr Text kLastText = Text::DayCareTrainer;
 inline constexpr std::uint16_t kTrainerNames = 928;  // bank 618's entries
 inline constexpr std::uint16_t kBank624Entries = 18;
 inline constexpr std::uint16_t kNoPhraseWord = 0xFFFF;  // 581's empty word

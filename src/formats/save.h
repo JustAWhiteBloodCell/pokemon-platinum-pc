@@ -184,6 +184,20 @@ Result<PartyMember> readBoxMember(Bytes entry);
 // The entry's 136 bytes, encrypted, as writePartyMember's first 136.
 std::array<std::uint8_t, boxEntrySize> writeBoxMember(const PartyMember &m);
 
+// A Day Care slot (script-commands/400-499.md, The Day Care): section 8 + 0xEC n holds a box entry, then the mail it
+// came with (0x60 bytes, kept as read), then the experience it has gained since it was left (u32 at + 0xE8).
+inline constexpr std::size_t dayCareSlots = 2, dayCareAt = 0x1654, dayCareSlotSize = 0xEC, dayCareMailBytes = 0x60;
+inline constexpr std::size_t dayCareGainedAt = 0xE8, dayCareEggAt = 0x1D8;
+struct DayCareSlot {
+	std::optional<PartyMember> pokemon;  // none for an all-zero entry or species 0
+	std::array<std::uint8_t, dayCareMailBytes> mail{};
+	std::uint32_t gained = 0;
+};
+struct Save;
+// The slots and the waiting egg from block 0's bytes, and into them. Reading refuses a damaged entry.
+Result<void> readDayCare(Bytes block0, Save &s);
+void writeDayCare(std::uint8_t *block0, const Save &s);
+
 // One 236-byte party entry. Refuses an entry whose decrypted sections do not sum to its checksum.
 Result<PartyMember> readPartyMember(Bytes entry);
 
@@ -234,8 +248,9 @@ struct Save {
 	std::uint8_t repel = 0;     // a repel's steps left (field-menus.md, Repel)
 	std::uint8_t eggSteps = 0;  // the egg cycle's steps (field-movement.md, Egg cycles)
 	// The Day Care's waiting egg, section 8 + 0x1D8: not 0 while one waits (script-commands/400-499.md, Command 447).
-	// Read only: play makes no eggs, and the save keeps the loaded bytes.
 	std::uint32_t eggWaiting = 0;
+	// The Day Care's two slots, section 8 (block 0 + 0x1654; script-commands/400-499.md, The Day Care).
+	std::array<DayCareSlot, dayCareSlots> dayCare{};
 	// The word that picks today's swarm (section 0x19 + 4; script-commands/200-299.md, Command 227), and 539's mark
 	// (section 0x19 + 0x14E; 500-599.md, Command 539).
 	std::uint32_t swarmWord = 0;

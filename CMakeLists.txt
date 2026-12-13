@@ -106,6 +106,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 	src/script/commands.cpp src/script/commands_sound.cpp src/script/commands_text.cpp src/script/commands_menu.cpp
 	src/script/commands_buffer.cpp src/script/commands_money.cpp src/script/commands_people.cpp
 	src/script/commands_field.cpp src/script/commands_party.cpp src/script/commands_save.cpp
+	src/script/commands_day_care.cpp
 	src/script/commands_frontier.cpp src/script/commands_records.cpp src/script/commands_berries.cpp src/script/commands_ribbons.cpp
 	src/script/commands_gifts.cpp src/script/commands_shops.cpp src/script/commands_keys.cpp src/script/commands_map.cpp
 	src/script/commands_tv.cpp src/script/commands_groups.cpp src/script/commands_dex.cpp src/script/phrase_words.cpp
@@ -164,7 +165,7 @@ add_test(NAME trade_screen COMMAND trade_screen_test)
 set_tests_properties(trade_screen PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
 # The game's battery save: blocks, footers, checksums, block 0's fields and party entries (docs/re/saves.md).
 # Set PT_SAVE to a .dsv the game wrote to read it as well.
-add_library(pt_save STATIC src/formats/save.cpp)
+add_library(pt_save STATIC src/formats/save.cpp src/formats/save_daycare.cpp)
 target_link_libraries(pt_save PUBLIC pt_rom)
 add_executable(save_test tests/save_test.cpp)
 target_link_libraries(save_test PRIVATE pt_save)
@@ -352,7 +353,8 @@ add_test(NAME rom_pick COMMAND rom_pick_test)
 add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_actions.cpp src/apps/play_battle.cpp
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_party.cpp
-	src/apps/play_save.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp)
+	src/apps/play_save.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp
+	src/apps/play_day_care.cpp src/sim/day_care.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_berries pt_sim pt_wild pt_eggs pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
 add_executable(pt_play src/apps/pt_play.cpp src/apps/pt_play_args.cpp src/apps/pt_play_still.cpp src/apps/pt_play_title.cpp
 	src/apps/pt_play_window.cpp src/apps/rom_pick.cpp)

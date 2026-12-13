@@ -278,6 +278,11 @@ struct Input {
 	// Whether the Day Care has an egg waiting (save section 8 + 0x1D8 not 0), asked by 447; none where no save gives
 	// it, and 447 then fails.
 	std::optional<bool> eggWaiting = {};
+	// The Day Care's two slots (script-commands/400-499.md, The Day Care), none for an empty one, and how well the two
+	// get on (sim::day_care::compatibility), asked by 365, 426, 430, 444 and 446; none where no save gives them, and
+	// those commands then fail.
+	std::optional<std::array<std::optional<DayCareMember>, kDayCareSlots>> dayCare = {};
+	std::optional<std::uint8_t> dayCareCompatibility = {};
 	// How many of the PC's 540 box slots hold a Pokémon, asked by 594; none where no save gives the boxes, and 594
 	// then fails.
 	std::optional<std::uint16_t> filledBoxSlots = {};

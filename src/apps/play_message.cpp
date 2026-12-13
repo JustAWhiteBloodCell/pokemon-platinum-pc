@@ -522,6 +522,12 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 		if (groupText && (!scripts.groups || slot >= scripts.groups->size())) {
 			return std::unexpected(Error{std::format("message buffer {}: no group record {}", n, slot)});
 		}
+		const bool dayCareText = kind == script::Text::DayCareName || kind == script::Text::DayCareTrainer;
+		if (dayCareText && (slot >= dayCare_.slots.size() || !dayCare_.slots[slot])) {
+			return std::unexpected(Error{std::format("message buffer {}: no Pokémon in Day Care slot {}", n, slot)});
+		}
+		const std::vector<std::uint16_t> dayCareTrainerName =
+			kind == script::Text::DayCareTrainer ? dayCareTrainer(slot) : std::vector<std::uint16_t>{};
 		if (kind == script::Text::BoxMemberName) {
 			script::Input boxes;
 			giveBoxMembers(boxes, startSave_ ? &*startSave_ : nullptr, wild_.boxed);
@@ -535,6 +541,8 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 			: kind == script::Text::RivalName     ? std::span<const std::uint16_t>(rivalName_)
 			: kind == script::Text::MemberName    ? std::span<const std::uint16_t>(wild_.party[slot].nickname)
 			: kind == script::Text::BoxMemberName ? std::span<const std::uint16_t>(boxName)
+			: kind == script::Text::DayCareName   ? std::span<const std::uint16_t>(dayCare_.slots[slot]->pokemon.nickname)
+			: kind == script::Text::DayCareTrainer ? std::span<const std::uint16_t>(dayCareTrainerName)
 			: kind == script::Text::GroupName     ? std::span<const std::uint16_t>((*scripts.groups)[slot].group)
 			: kind == script::Text::GroupLeader   ? std::span<const std::uint16_t>((*scripts.groups)[slot].leader)
 												  : std::span<const std::uint16_t>();

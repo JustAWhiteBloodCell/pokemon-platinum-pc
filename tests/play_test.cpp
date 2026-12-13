@@ -499,6 +499,7 @@ void playersRom() {
 	phraseServed(*image, options);
 	autographServed(*image, options);
 	moveLearnClosed(*image, options);
+	dayCareServed(*image, options);
 	eggHatched(*image);
 	windworksDrifloon(*image, options);
 	levelScripts(*image, options);

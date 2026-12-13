@@ -534,6 +534,25 @@ struct TradeDemo {
 	bool operator==(const TradeDemo &) const = default;
 };
 
+// What 432, 420 and 424 ask of whoever keeps the party and the Day Care (script-commands/400-499.md, The Day Care):
+// leave party member `index` in the first empty slot, take slot `index` back with its species into `variable`, or
+// clear the waiting egg and the egg cycle's steps.
+enum class DayCareAction : std::uint8_t { Leave, TakeBack, Refuse };
+inline constexpr DayCareAction kLastDayCareAction = DayCareAction::Refuse;
+struct DayCareAsk {
+	DayCareAction action = DayCareAction::Leave;
+	std::uint16_t index = 0, variable = 0;
+	bool operator==(const DayCareAsk &) const = default;
+};
+// A Day Care slot's Pokémon as the scripts read it: its species, its level with the experience it gained and the
+// levels that adds.
+struct DayCareMember {
+	std::uint16_t species = 0;
+	std::uint8_t level = 0, levelsGained = 0;
+	bool operator==(const DayCareMember &) const = default;
+};
+inline constexpr std::size_t kDayCareSlots = 2;
+
 // A Pokémon command 150 gives (script-commands/100-199.md, Command 150), or an egg 151 gives (Command 151), for whoever
 // keeps the party to build and add.
 struct Gift {

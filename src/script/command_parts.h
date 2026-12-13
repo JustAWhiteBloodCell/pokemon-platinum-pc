@@ -92,5 +92,6 @@ void addFrontierCommands(Commands &c);
 void addRecordCommands(Commands &c);
 void addBattleCommands(Commands &c);
 void addBerryCommands(Commands &c);
+void addDayCareCommands(Commands &c);
 
 }  // namespace pt::script

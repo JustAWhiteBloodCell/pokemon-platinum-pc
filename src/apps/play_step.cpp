@@ -465,6 +465,9 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 			return std::unexpected(Error{taken.error().message});
 		}
 	}
+	if (auto served = serveDayCare(wild, scripts); !served) {
+		return std::unexpected(served.error());
+	}
 	// The trade 553 asks for is made now, before any frame of its demo, which then counts its frames (trade.md).
 	if (scripts.tradeDemo && !scripts.tradeDemo->made) {
 		if (auto traded = trade(wild, scripts); !traded) {

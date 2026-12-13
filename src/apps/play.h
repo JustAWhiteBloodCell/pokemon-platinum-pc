@@ -101,6 +101,10 @@ public:
 	[[nodiscard]] rom::Result<void> closeMoveLearn(std::optional<std::uint8_t> slot);
 	// The moves' battle data (sim::battle::Data), which the move-learning screen shows.
 	[[nodiscard]] const std::vector<formats::move::Move> &moveData() const { return wildWorld_->battle.moves; }
+	// The Day Care's slots and waiting egg (play_day_care.cpp).
+	[[nodiscard]] const sim::day_care::DayCare &dayCare() const { return dayCare_; }
+	// The original trainer's name of Day Care slot `slot`'s Pokémon, in character codes; empty for an empty slot.
+	[[nodiscard]] std::vector<std::uint16_t> dayCareTrainer(std::size_t slot) const;
 	// The options screen closed with `word` as the options word (options.md).
 	void setOptions(std::uint16_t word);
 	// The field menu opened for 60's ask (script-commands/000-099.md, Command 60).
@@ -338,6 +342,14 @@ private:
 											std::uint8_t &eggSteps);
 	// Makes the trade 553 asked for in `wild`'s party (sim::trade::swap) and tells the script (script::tradeMade).
 	[[nodiscard]] rom::Result<void> trade(sim::wild::State &wild, script::ScriptState &scripts) const;
+	// The Day Care from the save's section 8, what the scripts are told of it, and what 432, 420 and 424 ask
+	// (play_day_care.cpp).
+	[[nodiscard]] rom::Result<void> loadDayCare();
+	void giveDayCare(script::Input &told) const;
+	[[nodiscard]] rom::Result<void> serveDayCare(sim::wild::State &wild, script::ScriptState &scripts);
+	// The save's entry of `b` (the same personality, trainer id and species) in its Day Care or party, or none.
+	[[nodiscard]] const formats::PartyMember *savedEntry(const sim::battle::Battler &b) const;
+	[[nodiscard]] rom::Result<void> dayCareEntries(formats::Save &s) const;
 	std::vector<std::uint16_t> scorePoints_;  // 608's points by event, from the ARM9 code
 	std::vector<std::uint32_t> recordCaps_;   // 485's cap for each game record, from the ARM9 code
 	std::vector<std::uint16_t> prizes_;       // 678's prize table, from the ARM9 code
@@ -375,6 +387,7 @@ private:
 	std::uint64_t clockFrames_ = 0;  // frames counted since, which move the RTC
 	formats::berries::GrowthTable growth_{};  // each berry's growth, from nuts_data.narc
 	std::uint8_t eggSteps_ = 0;  // the egg cycle's steps (sim::eggs::step), the save's section 8 + 0x1DC
+	sim::day_care::DayCare dayCare_;  // the Day Care's slots and waiting egg, the save's section 8
 	// The marts' lists from the ARM9 code: 328's by list, 327's by the badge count, each as script::shopItems gave it.
 	std::vector<script::Result<std::vector<std::uint16_t>>> martLists_, badgeMarts_;
 	std::uint8_t hour_ = 12;

@@ -400,6 +400,7 @@ void bag5() {
 		const Blob file = f.done();
 		script::Input in;
 		in.eggWaiting = true;
+		in.dayCare = std::array<std::optional<script::DayCareMember>, script::kDayCareSlots>{};
 		in.partyNatures = std::vector<std::uint8_t>{12, 0};
 		in.partyHeldSpecies = std::vector<std::uint16_t>{377, 379, 378};
 		script::ScriptState s;

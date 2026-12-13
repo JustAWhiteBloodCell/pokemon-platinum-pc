@@ -315,6 +315,9 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->wild_.currentBox = options.currentBox;
 	game->wild_.boxFilled = options.boxFilled;
 	game->startSave_ = options.startSave;
+	if (auto loaded = game->loadDayCare(); !loaded) {
+		return std::unexpected(loaded.error());
+	}
 	if (options.startSave) {
 		game->goodsHeld_.store = options.startSave->store;
 		game->storeSecond_ = options.startSave->storeSecond;
@@ -449,41 +452,11 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 		options.boxFilled[i] = save.boxes[i].has_value();
 	}
 	for (const formats::PartyMember &m : save.party) {
-		sim::battle::Battler b;
-		b.species = m.species();
-		b.level = m.level();
-		b.attack = m.stat(0);
-		b.defence = m.stat(1);
-		b.speed = m.stat(2);
-		b.spAttack = m.stat(3);
-		b.spDefence = m.stat(4);
-		b.hp = m.hp();
-		b.maxHp = m.maxHp();
-		for (std::size_t i = 0; i < 4; ++i) {
-			b.moves[i] = m.move(i);
-			b.pp[i] = m.pp(i);
+		auto b = savedBattler(m);
+		if (!b) {
+			return std::unexpected(b.error());
 		}
-		b.personality = m.personality;
-		b.ivs = m.ivs();
-		b.experience = m.experience();
-		b.trainerId = m.trainerId();
-		b.nickname = m.nickname();
-		constexpr std::size_t kHeldItemAt = 0x02, kFriendshipAt = 0x0C;  // section A (saves.md, Party entry)
-		b.item = static_cast<std::uint16_t>(m.section(0)[kHeldItemAt] | m.section(0)[kHeldItemAt + 1] << 8);
-		b.friendship = m.section(0)[kFriendshipAt];
-		b.egg = m.egg();
-		for (std::size_t i = 0; i < 6; ++i) {
-			b.effort[i] = m.effort(i);
-		}
-		// The ability (A + 0x0D) and the form (B + 0x18 bits 3-7) (saves.md, Party entry).
-		constexpr std::size_t kAbilityAt = 0x0D, kFormAt = 0x18;
-		constexpr unsigned kFormShift = 3;
-		b.ability = m.section(0)[kAbilityAt];
-		b.form = static_cast<std::uint8_t>(m.section(1)[kFormAt] >> kFormShift);
-		if (b.hp > b.maxHp) {
-			return std::unexpected(Error{"the save's party has a Pokémon with more HP than its maximum"});
-		}
-		options.party.push_back(b);
+		options.party.push_back(*b);
 	}
 	// With flag 0x966 set (176 sets it after the game clear, as the Battle Tower's 477 does), a load clears it and
 	// starts at the return point, entering the zone as a warp does (script-commands/100-199.md, Command 176).

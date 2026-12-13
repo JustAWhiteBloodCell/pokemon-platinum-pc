@@ -49,7 +49,6 @@ constexpr std::size_t repelAt = 0x8073;    // a repel's steps left (docs/re/save
 // Today's swarm word, section 0x19 + 4, and 539's mark, section 0x19 + 0x14E (section 0x19 starts at block 0 + 0x7F24;
 // script-commands/200-299.md, Command 227; 500-599.md, Command 539).
 constexpr std::size_t swarmWordAt = 0x7F28, swarmsStartedAt = 0x8072;
-constexpr std::size_t eggWaitingAt = 0x182C;  // the Day Care's waiting egg, section 8 + 0x1D8 (Command 447)
 constexpr std::size_t eggStepsAt = 0x1830;
 // Save block 0x1F starts at block 0 + 0xB4C0 (the game's table of blocks, read in RAM); its first gift slot at + 0x100
 // holds a u16 type and u16 flags, then the data (script-commands/500-599.md, Command 574).
@@ -137,7 +136,8 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.respawn = le16(b, respawnAt);
 	s.repel = b[repelAt];
 	s.eggSteps = b[eggStepsAt];
-	s.eggWaiting = le32(b, eggWaitingAt);
+	if (auto read = readDayCare(b, s); !read)
+		return std::unexpected(read.error());
 	s.swarmWord = le32(b, swarmWordAt);
 	s.swarmsStarted = b[swarmsStartedAt];
 	s.giftType = le16(b, giftTypeAt);
@@ -617,6 +617,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	put32(b + trainerIdAt, s.trainerId);
 	put32(b + moneyAt, s.money);
 	put16(b + coinsAt, s.coins);
+	writeDayCare(b, s);
 	for (const std::size_t i : {0u, 2u, 3u}) {  // 0xFFFF, + 0x42 kept, the word, 0xFFFF; none leaves the block
 		if (s.giftWord) {
 			put16(b + giftBlockAt + 2 * i, i == 2 ? *s.giftWord : 0xFFFF);

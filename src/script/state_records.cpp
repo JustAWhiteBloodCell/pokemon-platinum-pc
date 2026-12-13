@@ -105,6 +105,11 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, floor.variable, 2);
 	put(out, floor.value, 2);
 	put(out, s.orbsBack ? (*s.orbsBack ? 2 : 1) : 0, 1);
+	const DayCareAsk ask = s.dayCareAsk.value_or(DayCareAsk{});
+	put(out, s.dayCareAsk ? 1 : 0, 1);
+	put(out, static_cast<std::uint8_t>(ask.action), 1);
+	put(out, ask.index, 2);
+	put(out, ask.variable, 2);
 }
 
 Result<void> loadRecords(Reader &r, ScriptState &s) {
@@ -334,6 +339,14 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 		return fail("the script state has a bad orbs request");
 	} else if (orbs != 0) {
 		s.orbsBack = orbs == 2;
+	}
+	const auto asked = r.get(1), action = r.get(1), index = r.get(2), askVariable = r.get(2);
+	if (asked > 1 || action > static_cast<std::uint8_t>(kLastDayCareAction)) {
+		return fail("the script state has a bad Day Care request");
+	}
+	if (asked == 1) {
+		s.dayCareAsk = DayCareAsk{static_cast<DayCareAction>(action), static_cast<std::uint16_t>(index),
+								  static_cast<std::uint16_t>(askVariable)};
 	}
 	if (s.soundCycles >= formats::sound::updateCycles) {
 		return fail("the script state's sound clock is past an update");

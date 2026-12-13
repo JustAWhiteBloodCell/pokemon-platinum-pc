@@ -779,6 +779,7 @@ Commands Commands::engine() {
 	addRecordCommands(c);
 	addBattleCommands(c);
 	addBerryCommands(c);
+	addDayCareCommands(c);
 	return c;
 }
 

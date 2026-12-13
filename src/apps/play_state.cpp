@@ -60,8 +60,13 @@ constexpr std::size_t kBoxBytes = 15;
 // the start's 7 bytes, the frames counted, and 304's word (a mark and the word).
 constexpr std::size_t kUnreadBytes = formats::berries::kPatches / 8, kClockBytes = 1 + 7 + 4 + 7 + 8 + 3;
 constexpr std::size_t kGardenBytes = formats::berries::kPatchRecordBytes + kUnreadBytes + formats::kPoffinCaseBytes;
+// Then the Day Care: each slot's mark (0 for empty), its battler (a default one when empty) and the experience gained,
+// then the waiting egg.
+constexpr std::size_t kDayCareSlotBytes = 1 + sim::battle::kBattlerBytes + 4;
+constexpr std::size_t kDayCareBytes = sim::day_care::kSlots * kDayCareSlotBytes + 4;
 constexpr std::size_t kPhraseOnlyBytes = 16, kPhraseBytes = kPhraseOnlyBytes + 1 + formats::signatureBytes + 1 +
-															 3 * formats::kStoreListBytes + kGardenBytes + kClockBytes;
+															 3 * formats::kStoreListBytes + kGardenBytes + kClockBytes +
+															 kDayCareBytes;
 
 }  // namespace
 
@@ -124,6 +129,12 @@ std::vector<std::uint8_t> Game::save() const {
 	out.push_back(giftWord_ ? 1 : 0);
 	out.push_back(static_cast<std::uint8_t>(giftWord_.value_or(0)));
 	out.push_back(static_cast<std::uint8_t>(giftWord_.value_or(0) >> 8));
+	for (const auto &slot : dayCare_.slots) {
+		out.push_back(slot ? 1 : 0);
+		sim::battle::saveBattler(out, slot ? slot->pokemon : sim::battle::Battler{});
+		put32(out, slot ? slot->gained : 0);
+	}
+	put32(out, dayCare_.egg);
 	return out;
 }
 
@@ -265,6 +276,22 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	if (bytes[at + 27] == 1) {
 		giftWord_ = static_cast<std::uint16_t>(bytes[at + 28] | bytes[at + 29] << 8);
 	}
+	sim::day_care::DayCare care;
+	std::size_t careAt = at + kClockBytes;
+	for (auto &slot : care.slots) {
+		const std::uint8_t mark = bytes[careAt];
+		std::size_t battlerAt = careAt + 1;
+		auto battler = sim::battle::loadBattler(bytes, battlerAt);
+		if (mark > 1 || !battler) {
+			return fail("a Day Care slot's mark is neither 0 nor 1, or its Pokémon is damaged");
+		}
+		if (mark == 1) {
+			slot = sim::day_care::Slot{*battler, get32(bytes, careAt + 1 + sim::battle::kBattlerBytes)};
+		}
+		careAt += kDayCareSlotBytes;
+	}
+	care.egg = get32(bytes, careAt);
+	dayCare_ = care;
 	date_ = {last.year, last.month, last.day};
 	hour_ = last.hour;
 	state_ = std::move(*field);

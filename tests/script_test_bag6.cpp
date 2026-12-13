@@ -451,4 +451,53 @@ void bag6() {
 			PT_CHECK(script::start(t, one(bf), {0, 0, 0}) && !script::step(t, commands, one(bf), {}));
 		}
 	}
+	// The Day Care's reads and requests (tools/harness/script_day_care.py): 365's words, 366's count, 412's fighters,
+	// 430's levels, 426's price, 431's species, 444's words and 446's message; 432 counts record 0x28 and asks to leave
+	// a member, 420 to take slot 0 back, 424 to refuse the egg, each going on in the next frame.
+	{
+		std::vector<std::uint32_t> caps(script::kRecordCount, script::kWideCap);
+		script::Input in;
+		in.recordCaps = caps;
+		in.eggWaiting = false;
+		in.fighters = 1;
+		in.filledBoxSlots = 3;
+		in.partyHeldSpecies = std::vector<std::uint16_t>{387, 0};
+		in.dayCare = std::array<std::optional<script::DayCareMember>, script::kDayCareSlots>{
+			script::DayCareMember{387, 10, 5}, std::nullopt};
+		in.dayCareCompatibility = 50;
+		Builder f(1);
+		f.entry(0);
+		f.op(dayCareNames).op(dayCareEgg).u16(0x8000).op(dayCareFighters).u16(0x8001);
+		f.op(dayCareLevels).u16(0x8002).u16(0).op(dayCareLevels).u16(0x8003).u16(1);
+		f.op(dayCarePrice).u16(0x8004).u16(0).op(dayCareCompatibility).u16(0x8005);
+		f.op(dayCareMemberSpecies).u16(0).u16(0).u16(0x8006).op(dayCareWords).u16(3).u16(4).u16(5).u16(0);
+		f.op(dayCareLeave).u16(1).op(dayCareTakeBack).u16(0x8007).u16(0).op(dayCareRefuse).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(s.buffers[2] == script::Text::DayCareTrainer && s.buffers[1] == script::Text::Number);
+		PT_CHECK(script::variable(s, 0x8000) == 2 && script::variable(s, 0x8001) == 4);
+		PT_CHECK(script::variable(s, 0x8002) == 5 && script::variable(s, 0x8003) == 0 && script::variable(s, 0x8004) == 600);
+		PT_CHECK(script::variable(s, 0x8005) == 1 && script::variable(s, 0x8006) == 387);
+		PT_CHECK(s.buffers[0] == script::Text::MemberName && s.buffers[3] == script::Text::DayCareName);
+		PT_CHECK(s.buffers[4] == script::Text::Number && s.bufferValues[4] == 10);
+		PT_CHECK(s.records[0x28] == 1 && (s.dayCareAsk == script::DayCareAsk{script::DayCareAction::Leave, 1, 0}));
+		s.dayCareAsk.reset();
+		PT_CHECK(script::step(s, commands, one(file), in));
+		PT_CHECK((s.dayCareAsk == script::DayCareAsk{script::DayCareAction::TakeBack, 0, 0x8007}));
+		s.dayCareAsk.reset();
+		PT_CHECK(script::step(s, commands, one(file), in) && s.dayCareAsk->action == script::DayCareAction::Refuse);
+		s.dayCareAsk.reset();
+		PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty());
+		// No Day Care given, or a slot past two, is refused.
+		for (const bool given : {false, true}) {
+			Builder b(1);
+			b.entry(0);
+			b.op(dayCareLevels).u16(0x8000).u16(given ? 2 : 0).op(cmd::end);
+			const Blob bf = b.done();
+			script::Input none = given ? in : script::Input{};
+			script::ScriptState t;
+			PT_CHECK(script::start(t, one(bf), {0, 0, 0}) && !script::step(t, commands, one(bf), none));
+		}
+	}
 }

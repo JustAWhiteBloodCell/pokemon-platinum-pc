@@ -31,6 +31,7 @@
 #include "script/state.h"
 #include "sim/clock.h"
 #include "sim/field.h"
+#include "sim/day_care.h"
 #include "sim/form.h"
 #include "sim/mart.h"
 #include "sim/traded.h"
@@ -129,6 +130,9 @@ struct GoodsStock {
 // FrontierRecordPlay), which close them.
 // Returns whether 726 asked for the extra save data, which then counts as made, nothing written (O133).
 [[nodiscard]] bool serveAtOnce(script::ScriptState &scripts);
+// A saved party or box entry as a battler, its battle values as saved (a box entry's are 0). Refused: HP above its
+// maximum.
+[[nodiscard]] rom::Result<sim::battle::Battler> savedBattler(const formats::PartyMember &m);
 
 // The phrase 782 edits and the words it may use (field-menus.md, The phrase screen): save section 10 + 0x754's kind,
 // sentence and two words, and section 34's bits of the greetings and the trendy words unlocked. A new game's has no
