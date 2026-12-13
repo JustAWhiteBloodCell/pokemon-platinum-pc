@@ -29,10 +29,14 @@ The value picks the fall (the explainer's reading, `likely`, except where marked
   explainer's reading, sound 0x623 plays then.
 - **6, 7 or 8, a hole filled once**, while progress bit 6, 7 or 8 is clear. The boulder drops (8 updates of 0x2000,
   4 of 0x4000), sets that bit, clears bit 3 + k, its id becomes 0x90 + k, it moves one tile on and 4 tiles down,
-  shakes for 32 frames, clears progress bit 15, 14 or 13 and starts common script 5, 7 or 6; with bits 6, 7 and 8 all
-  set, a flag is set. Not run.
+  shakes for 7 of 32 updates, clears progress bit 15, 14 or 13 and starts zone 580's own script 5, 7 or 6 (script
+  file 387: a cry, a message, and a figure leaves); with bits 6, 7 and 8 all set, flag 0x9AD is set. Sound 0x623
+  plays as it moves down. Not run.
 - **Any other value, 0xFFFFFFFF included, or 6-8 with the bit set: the boulder falls through.** It drops (8 updates of
-  0x2000, 4 of 0x4000, 40 of 0x8000), sets bit k, clears bit 3 + k and is removed. Not run.
+  0x2000, 4 of 0x4000, 40 of 0x8000), sets bit k, clears bit 3 + k and is removed, with no sound; the hole stays,
+  and the player and the zone do not change. Not run.
+
+A push also counts game record 0x37 and plays sound 0x627 as it starts (the explainer's reading, `likely`).
 
 ## In the engine
 
