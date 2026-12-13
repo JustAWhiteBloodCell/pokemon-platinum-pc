@@ -64,6 +64,19 @@ Result<void> playMagnitude(Context &c) {
 	return playDamage(rolledContext);
 }
 
+// Tri Attack (battle-moves.md, Tri Attack): one draw, before the accuracy draw, picks the chance it carries; then it
+// plays as a hit with that chance.
+constexpr std::array kTriAttackChances{Effect::BurnChance, Effect::FreezeChance, Effect::ParalysisChance};
+
+Result<void> playTriAttack(Context &c) {
+	Move picked = c.move;
+	picked.effect = static_cast<std::uint16_t>(kTriAttackChances[c.state.rng.next() % kTriAttackChances.size()]);
+	Context pickedContext{.state = c.state, .who = c.who, .choice = c.choice, .move = picked, .data = c.data,
+	                      .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	                      .previous = c.previous};
+	return playDamage(pickedContext);
+}
+
 // Rage (battle-moves.md, Rage): plain damage; a hit leaves the mark on the user, a miss clears it.
 Result<void> playRage(Context &c) {
 	if (auto r = playDamage(c); !r) {

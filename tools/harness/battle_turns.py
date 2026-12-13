@@ -1135,6 +1135,13 @@ CASES.update({f"cross-ai-{name}-{k}": Case(
 	{**LONG, (1, 0x0C): u16(440) + u16(33), (1, 0x2C): bytes([20, 35]), (0, TYPES): bytes(types)}, flags=0x07)
 	for i, (name, types) in enumerate((("grass", [12, 12]), ("normal", [0, 0]), ("rock", [5, 5])))
 	for k in range(8)})
+# Tri Attack (161, effect 36; battle-moves.md, Tri Attack): the player's against the wild Starly using Tackle, five
+# turns; and the trainer's beside Tackle under flags 0x07.
+CASES.update({f"tri-wild-{k}": Case(WILD, (0xB9000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 5,
+	{**LONG, (0, 0x0C): u16(161), (0, 0x2C): bytes([20])}) for k in range(16)})
+CASES.update({f"tri-ai-{k}": Case(
+	TRAINER, (0xB9800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(161) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=0x07) for k in range(10)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

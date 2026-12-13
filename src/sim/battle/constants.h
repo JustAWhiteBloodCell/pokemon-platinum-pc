@@ -142,6 +142,7 @@ enum class Effect : std::uint16_t {
 	FakeOut = 158,
 	WeightPower = 196,  // Low Kick and Grass Knot: power from the target's weight
 	PoisonFang = 202,  // a damaging hit with a chance to poison badly
+	TriAttack = 36,     // a damaging hit with a chance to burn, freeze or paralyse, picked by a draw
 	CrossPoison = 209,  // Cross Poison, Poison Tail: a critical hit one stage likelier and a chance to poison
 	Bounce = 263,      // a turn in the air, then a hit with a chance to paralyse
 	Dig = 256,         // a turn underground, then a hit

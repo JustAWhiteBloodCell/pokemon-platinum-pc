@@ -1087,6 +1087,20 @@ move: the revenge5 cases, the same under flags 0x21 and 0x27, 15 cases, 45 of 45
 
 **Not measured:** flag 2 at an infatuated target (read, not run).
 
+## Tri Attack
+
+**Effect 36** (Tri Attack 161, Normal, special, power 80, chance 20) makes one draw before the accuracy draw, the
+draw modulo 3 picking the chance it carries: 0 a burn, 1 a freeze, 2 paralysis. It is drawn even when the move then
+misses. Then it plays as plain damage with that chance, as Ember, Ice Beam or ThunderShock would, at the move's 20%
+(`~/pt-explainer/out/story-batch2-c.txt`, which reads the index as 3 to 5 in the game's table). The trainer's AI has
+no block for it in flags 0 to 2 and scores it as plain damage.
+
+`confirmed`: `battle_turns.py`'s tri cases, the player's Tri Attack against the wild Starly using Tackle, five turns,
+and the trainer's beside Tackle under flags 0x07, four turns: 24 cases, 112 of 112 turns the same. With the chances
+in the order paralysis, burn, freeze, 65 of 79; with no draw for the pick, 0 of 24.
+
+**Not measured:** a frozen target's thaw by the burn chance (refused, as for Ember).
+
 ## Cross Poison
 
 **Effect 209** (Cross Poison 440, Poison Tail 342) deals damage as plain damage with a critical hit one stage likelier,
