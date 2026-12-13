@@ -76,6 +76,13 @@ std::int32_t riseOf(const FieldState &state, const Person &p) {
 	return at < kRise.size() ? kRise[at] : 0;
 }
 
+std::optional<std::uint8_t> coverOf(const FieldState &state, const Person &p) {
+	if (!hidden(p) || riseOf(state, p) != -kHiddenDepth) {
+		return std::nullopt;
+	}
+	return static_cast<std::uint8_t>(p.movement - kFirstHiddenMovement);
+}
+
 void startApproach(FieldState &state, const Approach &a, std::uint8_t distance) {
 	Approach started = a;
 	started.steps = distance > 0 ? static_cast<std::uint8_t>(distance - 1) : 0;

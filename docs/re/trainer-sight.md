@@ -46,6 +46,14 @@ The trainer's movement code is then 0. `confirmed` for distance 3 and 1 on Route
 facing. The explainer's reading (`likely`): the states between, the 8-frame pause before the turn, kind 1's partner
 walking together with its own "!". Nothing is drawn, saved or drawn at random but the trainer's beaten flag after a win.
 
+### The mark
+
+The "!" is model 85 of `data/mmodel/fldeff.narc` wearing that archive's texture set 4, placed 32 pixels over the
+trainer's drawn feet and 1 pixel south, every frame, so it follows the trainer. Its hop lifts it 6, 10, 12, 12, 10, 6
+and 0 pixels, a height each update (two frames), then it holds 30 updates. The explainer's reading (`likely`); the
+times agree with the harness's F+3 to F+77 above. Play draws it so on Route 202's first trainer (looked at in a
+picture, not compared with the game's).
+
 ### Hidden trainers
 
 A trainer whose movement code is 0x33-0x36 (11 in the ROM, all looking four ways with range 1) is drawn 32 pixels
@@ -54,8 +62,10 @@ F+1 it faces the player and starts movement action 0x65; at F+3 its draw height 
 0x8000, 0xB000, 0xC000, 0xB000, 0x9000, 0x6000 (a hop up to 12 pixels), and 0 again at F+19. The pause then starts at
 F+19, not F+77, and the rest is 58 frames sooner: the player turns at F+97. Its movement code is 0 after, so it stays
 out. `confirmed` on zone 385's event 4 (code 0x33) from below and above by `tools/harness/field_approach.py`. The
-explainer's reading (`likely`): a cover model (one of four, by code) sits on the tile while it is hidden, and another
-effect plays as it rises (`guess`: a puff of smoke).
+explainer's reading (`likely`): a cover, model 103 + (code − 0x33) of `fldeff.narc` with its own textures, sits on
+the tile while it is hidden and goes as it rises, and another effect (model 107, texture 12) plays as it rises
+(`guess`: a puff of smoke). Play draws the cover until F+3 and the depth and hop of `sim::riseOf`; zone 385's cover is
+a mound of snow (looked at in a picture).
 
 ## In the engine
 
@@ -63,6 +73,7 @@ effect plays as it rises (`guess`: a puff of smoke).
 talking, with two able party members or the companion for pairs and the trainer's data for doubles; a sighting fills
 the script's approach records (`ScriptState::sightings`) and starts script 3928. `sim::startApproach` and
 `sim::playApproaches` play the walk 182 starts, on `FieldState::approaches` (saved), and mark each record whose walk
-ended; a hidden trainer's rise is `sim::riseOf`. A play test walks Route 202's first trainer up. Not copied (O204):
-the "!", the hidden trainers' depth and hop and their cover are not drawn, behaviour 0x59's layer case, and the frame
-of a sighting during a step is not compared with the game's.
+ended; a hidden trainer's rise is `sim::riseOf` and its cover `sim::coverOf`. A play test walks Route 202's first
+trainer up. Play draws the "!" (`apps::markHop`), the cover, and the depth and hop. Not copied (O204): the effect as a
+hidden trainer rises, behaviour 0x59's layer case, and the frame of a sighting during a step is not compared with the
+game's.

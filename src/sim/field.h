@@ -409,6 +409,8 @@ struct FieldState;
 [[nodiscard]] bool emoting(const FieldState &state, const Approach &a);
 // How far above its tile the person is drawn, fx32: below it while hidden, and the hop of a hidden trainer's rise.
 [[nodiscard]] std::int32_t riseOf(const FieldState &state, const Person &p);
+// The cover over a hidden trainer's tile until it rises: 0 to 3, its movement code less kFirstHiddenMovement.
+[[nodiscard]] std::optional<std::uint8_t> coverOf(const FieldState &state, const Person &p);
 // Starts a trainer's approach (182), for the person of event index `index`, `distance` tiles from the player.
 void startApproach(FieldState &state, const Approach &a, std::uint8_t distance);
 // A frame of every approach; returns the slots whose approach ended on it (183 then reads them as done).

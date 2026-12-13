@@ -1,0 +1,85 @@
+// PlayDrawing's trainer marks: the "!" over a trainer that saw the player, and the cover a hidden trainer waits under.
+#include <algorithm>
+#include <cmath>
+
+#include "apps/play_drawing.h"
+#include "apps/play_parts.h"
+#include "assets/zone.h"
+
+namespace pt::apps {
+
+using rom::Error;
+
+float markHop(std::uint32_t elapsed) {
+	if (elapsed < sim::kEmoteFrom) {
+		return 0;
+	}
+	const std::uint32_t at = (elapsed - sim::kEmoteFrom) / kMarkHopEvery;
+	return at < kMarkHop.size() ? kMarkHop[at] : 0;
+}
+
+rom::Result<void> PlayDrawing::drawMarks(const sim::FieldState &state, const std::array<float, 3> &up) {
+	for (const sim::Approach &a : state.approaches) {
+		if (!sim::emoting(state, a)) {
+			continue;
+		}
+		const auto trainer = std::ranges::find(state.people, a.index, &sim::Person::index);
+		if (trainer == state.people.end() || !sim::drawn(*trainer)) {
+			continue;
+		}
+		if (!mark_) {
+			auto look = assets::loadCharacter(tree_, store_, kSurfArchive, kMarkTextures, kMarkModel);
+			auto frames = look ? framesOf(*look) : std::unexpected(look.error());
+			if (!frames || frames->empty()) {
+				return std::unexpected(
+					Error{"the trainer's mark: " + (frames ? std::string("no frames") : frames.error().message)});
+			}
+			mark_ = std::move(*frames);
+		}
+		const Frame &frame = mark_->front();
+		auto at = focusOf(*trainer);
+		at[1] += kMarkAbove + markHop(a.elapsed);
+		at[2] += kMarkNearer;
+		addFrame(frame, [&](render::Vertex v) {
+			const auto [x, y, z] = v.position;
+			v.position = frame.billboard ? std::array<float, 3>{at[0] + x, at[1] + up[1] * y, at[2] + up[2] * y}
+										 : std::array<float, 3>{at[0] + x, at[1] + y, at[2] + z};
+			return v;
+		}, batches_);
+	}
+	return {};
+}
+
+rom::Result<void> PlayDrawing::drawCovers(const sim::FieldState &state, const std::array<float, 3> &focus,
+										  float radius) {
+	for (const sim::Person &person : state.people) {
+		const std::optional<std::uint8_t> kind = sim::coverOf(state, person);
+		if (!kind || !sim::drawn(person)) {
+			continue;
+		}
+		const auto at = focusOf(person);
+		if (std::max(std::fabs(at[0] - focus[0]), std::fabs(at[2] - focus[2])) > radius) {
+			continue;
+		}
+		auto found = covers_.find(*kind);
+		if (found == covers_.end()) {
+			const std::uint32_t model = kFirstCoverModel + *kind;
+			auto scene = assets::loadPosedModel(tree_, store_, kSurfArchive, model);
+			auto frames = scene ? framesOfGroups(*scene) : std::unexpected(scene.error());
+			if (!frames || frames->empty()) {
+				return std::unexpected(Error{"the hidden trainer's cover " + std::to_string(model) + ": " +
+											 (frames ? std::string("no frames") : frames.error().message)});
+			}
+			found = covers_.emplace(*kind, std::move(frames->front())).first;
+		}
+		addFrame(found->second, [&](render::Vertex v) {
+			for (std::size_t k = 0; k < at.size(); ++k) {
+				v.position[k] += at[k];
+			}
+			return v;
+		}, batches_);
+	}
+	return {};
+}
+
+}  // namespace pt::apps

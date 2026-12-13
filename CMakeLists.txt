@@ -347,7 +347,7 @@ target_link_libraries(rom_pick_test PRIVATE SDL3::SDL3 pt_rom)
 add_test(NAME rom_pick COMMAND rom_pick_test)
 # The first playable build: the field, the zone around the player and the player (docs/design/play.md).
 add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_actions.cpp src/apps/play_battle.cpp
-	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_message.cpp
+	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp src/apps/play_message.cpp
 	src/apps/play_party.cpp
 	src/apps/play_save.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_sim pt_wild pt_eggs pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)

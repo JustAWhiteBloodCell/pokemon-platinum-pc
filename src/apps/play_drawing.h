@@ -30,6 +30,16 @@ inline constexpr std::uint32_t kSurfRide = 81;
 inline constexpr float kSurfSeat = 8;
 inline constexpr float kSurfRideSouth = 4;
 [[nodiscard]] float surfRise(std::uint64_t frames);
+// The "!" over a trainer that saw the player (re/trainer-sight.md, The mark): model kMarkModel of fldeff.narc wearing
+// texture set kMarkTextures, kMarkAbove over the trainer's feet and kMarkNearer south, lifted by markHop.
+inline constexpr std::uint32_t kMarkModel = 85, kMarkTextures = 4;
+inline constexpr float kMarkAbove = 32, kMarkNearer = 1;
+// Its hop, in pixels, a height every kMarkHopEvery frames from sim::kEmoteFrom; 0 after.
+inline constexpr std::array<float, 7> kMarkHop{6, 10, 12, 12, 10, 6, 0};
+inline constexpr std::uint32_t kMarkHopEvery = 2;
+[[nodiscard]] float markHop(std::uint32_t elapsed);
+// A hidden trainer's cover (sim::coverOf): model kFirstCoverModel + its kind of fldeff.narc, on the trainer's tile.
+inline constexpr std::uint32_t kFirstCoverModel = 103;
 [[nodiscard]] float hopHeight(std::uint16_t frame);
 // A ledge's jump: the player's height in pixels on frame `frame` of the jump (field-movement.md, Ledges).
 [[nodiscard]] float jumpHeight(std::uint16_t frame);
@@ -184,6 +194,10 @@ private:
 	// Draws the break shown, loading its frames the first time a kind is shown.
 	rom::Result<void> drawBreak(const sim::FieldState &state);
 	rom::Result<void> drawSurf(const sim::FieldState &state);
+	// Draws the "!" over each trainer whose approach shows it, loading it the first time, a billboard leaning along `up`.
+	rom::Result<void> drawMarks(const sim::FieldState &state, const std::array<float, 3> &up);
+	// Draws the cover over each hidden trainer near `focus`, loading each kind the first time.
+	rom::Result<void> drawCovers(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// Draws the walkway props shown, loading their models with the zone's textures the first time.
 	rom::Result<void> drawWalkways(std::uint16_t zone);
 	// Draws 602's balls shown, loading their poses with the zone's textures the first time.
@@ -280,6 +294,8 @@ private:
 	std::map<std::uint8_t, std::vector<Frame>> breakFrames_;  // by kind
 	std::array<float, 3> breakCamera_{};  // the camera's offset breakFrames_ face
 	std::optional<std::vector<Frame>> surfRide_;  // loaded when first needed
+	std::optional<std::vector<Frame>> mark_;      // loaded when first needed
+	std::map<std::uint8_t, Frame> covers_;        // by kind, loaded when first needed
 	// Where the ride is: on the faced water through the hop onto it, under the player while surfing, left behind
 	// through the hop to the bank.
 	std::optional<std::array<float, 3>> rideAt_;

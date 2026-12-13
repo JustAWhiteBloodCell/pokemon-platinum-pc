@@ -26,6 +26,10 @@ void surfing() {
 	// Two frames at each height from the hop's first, then 0.
 	PT_CHECK(apps::hopHeight(1) == 8 && apps::hopHeight(2) == 8 && apps::hopHeight(3) == 11 && apps::hopHeight(5) == 12);
 	PT_CHECK(apps::hopHeight(11) == 6 && apps::hopHeight(12) == 6 && apps::hopHeight(13) == 0 && apps::hopHeight(16) == 0);
+	// The trainer's "!" (trainer-sight.md, The mark): two frames at each height from sim::kEmoteFrom, then 0.
+	PT_CHECK(apps::markHop(0) == 0 && apps::markHop(sim::kEmoteFrom) == 6 && apps::markHop(sim::kEmoteFrom + 1) == 6);
+	PT_CHECK(apps::markHop(sim::kEmoteFrom + 4) == 12 && apps::markHop(sim::kEmoteFrom + 12) == 0 &&
+			 apps::markHop(sim::kEmoteTo) == 0);
 	// A ledge's jump (field-movement.md, Ledges): 0 on its first two frames, up to 12 pixels, 0 on its last four.
 	PT_CHECK(apps::jumpHeight(0) == 0 && apps::jumpHeight(1) == 0 && apps::jumpHeight(2) == 6 && apps::jumpHeight(10) == 12);
 	PT_CHECK(apps::jumpHeight(27) == 4 && apps::jumpHeight(28) == 0 && apps::jumpHeight(31) == 0);

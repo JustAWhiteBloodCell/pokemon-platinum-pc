@@ -471,11 +471,17 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	};
 	for (const sim::Person &person : state.people) {
 		if (sim::drawn(person) && from(focusOf(person)) <= kRadius) {
-			draw(person.look, person);
+			draw(person.look, person, units({0, sim::riseOf(state, person), 0})[1]);
 		}
 	}
 	if (failed) {
 		return std::unexpected(*failed);
+	}
+	if (auto marked = drawMarks(state, up); !marked) {
+		return std::unexpected(marked.error());
+	}
+	if (auto covered = drawCovers(state, focus, kRadius); !covered) {
+		return std::unexpected(covered.error());
 	}
 	if (auto drawn = drawSurf(state); !drawn) {
 		return std::unexpected(drawn.error());
