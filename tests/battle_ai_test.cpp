@@ -338,6 +338,16 @@ void choices() {
 	}
 	s.battlers[1].moves = {kSwordsDance, 33, 0, 0};
 	PT_CHECK(!chooseEnemy(s, recoil).has_value());
+	// Protect under flag 2 (battle-moves.md, Protect and Detect, The trainer's AI); refused at a target with Feint.
+	constexpr std::uint16_t kProtect = 182, kFeint = 364;
+	recoil.moves[kProtect] = mv(Effect::Protect, 2, 0, 0, 0, 4);
+	recoil.moves[kFeint] = mv(Effect::Feint, 0, 30, 0, 100, 2);
+	s.battlers[1].moves = {kProtect, 33, 0, 0};
+	PT_CHECK(chooseEnemy(s, recoil).has_value());
+	const auto before = s.battlers[0].moves;
+	s.battlers[0].moves = {33, kFeint, 0, 0};
+	PT_CHECK(!chooseEnemy(s, recoil).has_value());
+	s.battlers[0].moves = before;
 	// Growl under flag 2 at a target that knows a special move (battle.md, The last move's class).
 	constexpr std::uint16_t kGrowl = 45, kEmber = 52;
 	recoil.moves[kGrowl] = mv(Effect::LowerAttack, 2, 0, 0, 100);

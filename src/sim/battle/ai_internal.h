@@ -39,6 +39,8 @@ struct Scoring {
 	bool targetDisabled;
 	bool targetTaunted;
 	std::uint16_t targetLast;
+	std::uint16_t selfUsed;
+	std::uint8_t selfProtects;
 	bool nothingUsed;
 	std::uint8_t stockpile;
 	std::uint16_t usedItem;

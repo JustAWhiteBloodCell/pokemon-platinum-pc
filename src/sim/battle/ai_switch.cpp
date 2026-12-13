@@ -338,6 +338,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .taunted = state.taunted[self] != 0, .disabled = state.disabled[self],
 	        .targetEncored = state.encoreLeft[target] != 0, .targetDisabled = state.disableLeft[target] != 0,
 	        .targetTaunted = state.taunted[target] != 0, .targetLast = state.used[target],
+	        .selfUsed = state.used[self], .selfProtects = state.protects[self],
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
 	        .usedItem = state.usedItem[self], .usedMoves = usedCount(state.usedMoves[self]),
 	        .selfReserves = self % kSides == 0 ? state.playerReserves : state.reserves,

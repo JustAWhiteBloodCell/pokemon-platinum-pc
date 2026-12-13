@@ -133,6 +133,14 @@ constexpr int kAgilityChange = 3;
 // physical.
 constexpr std::uint32_t kReflectLowHp = 50, kReflectHighHp = 90;
 constexpr std::uint8_t kReflectHighOdds = 128, kReflectPhysicalOdds = 64;
+// Protect and Detect (battle-moves.md, Protect and Detect, The trainer's AI).
+constexpr std::array<std::uint16_t, 2> kProtectBreakers{364, 467};  // Feint, Shadow Force
+// The marks that make a side worth stalling against: bad poison in the status word; Curse and infatuation in the
+// condition word; in the move-effect word, Leech Seed, Yawn's count and 0x20; the AI's own 0x18 in that word.
+constexpr std::uint32_t kStallStatus = kBadlyPoisoned, kStallCondition = kCursed | kInfatuation,
+                        kStallMoveEffects = 0x20 | kSeeded | kDrowsy, kStallOwn = 0x18;
+constexpr std::array<std::uint16_t, 2> kStallKnown{32, 156};  // a target knowing these effects: Recover, Defense Curl
+constexpr std::uint8_t kProtectStallOdds = 85, kProtectPenaltyOdds = 128;
 // Fake Out and Imprison (battle-moves.md, Flag 2's simple blocks): Fake Out's +2; Imprison's draw for +2 on the turn
 // the AI's battler is past its first.
 constexpr int kFakeOutFavour = 2, kImprisonFavour = 2;
@@ -305,6 +313,52 @@ MoveKind lastKind(const Scoring &c) {
 	return c.targetLast != 0 && c.targetLast < c.data.moves.size()
 	           ? static_cast<MoveKind>(c.data.moves[c.targetLast].kind)
 	           : MoveKind::Physical;
+}
+
+// A battler with one of the stalling marks (kStallStatus).
+bool stalled(const Battler &b) {
+	return (b.status & kStallStatus) != 0 || (b.condition & kStallCondition) != 0 ||
+	       (b.moveEffects & kStallMoveEffects) != 0;
+}
+
+// Flag 2's Protect and Detect (battle-moves.md, Protect and Detect, The trainer's AI).
+Result<void> scoreProtect(Scoring &c, std::size_t s) {
+	if (c.partner != nullptr || c.targetPartner != nullptr) {
+		return fail("battle: trainer AI flag 2 with Protect in a double battle is not measured");
+	}
+	const auto knows = [&](const Battler &b, auto ids) {
+		return std::ranges::any_of(b.moves, [&](std::uint16_t id) { return std::ranges::contains(ids, id); });
+	};
+	// The block's tests for Feint, Shadow Force and the effects of kStallKnown read moves the AI has seen, which
+	// the engine does not keep: a target knowing one is refused (its own move list alone changes nothing).
+	const bool targetStalls = std::ranges::any_of(c.target.moves, [&](std::uint16_t id) {
+		return id != 0 && id < c.data.moves.size() && std::ranges::contains(kStallKnown, c.data.moves[id].effect);
+	});
+	if (knows(c.target, kProtectBreakers) || targetStalls) {
+		return fail("battle: trainer AI flag 2 with Protect at a target that knows Feint, Shadow Force, or a Recover "
+		            "or Defense Curl move is not measured");
+	}
+	const bool chained = std::ranges::any_of(kProtectChain, [&](MoveId id) { return raw(id) == c.selfUsed; });
+	const std::uint8_t chain = chained ? c.selfProtects : 0;
+	if (chain > 1) {
+		c.score[s] += kDisfavour;
+		return {};
+	}
+	if (stalled(c.self)) {
+		if ((c.self.moveEffects & kStallOwn) == 0) {
+			c.score[s] += kDisfavour;
+		}
+		return {};
+	}
+	if (stalled(c.target) || (c.self.moveEffects & kStallOwn) != 0 || !c.chance(s, kProtectStallOdds, 0)) {
+		c.score[s] += kFavour;
+	}
+	c.chance(s, kProtectPenaltyOdds, -1);
+	if (chain != 0) {
+		c.score[s] -= 1;
+		c.chance(s, kProtectPenaltyOdds, -1);
+	}
+	return {};
 }
 
 // Flag 2's Defence raises (battle-moves.md, Flag 2's raises).
@@ -533,6 +587,11 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			if (lastKind(c) == MoveKind::Physical) {
 				c.chance(s, kReflectPhysicalOdds, 1);
 			}
+		}
+	}
+	if (m.effect == Effect::Protect) {
+		if (auto r = scoreProtect(c, s); !r) {
+			return r;
 		}
 	}
 	if (m.effect == Effect::FakeOut) {

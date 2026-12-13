@@ -973,6 +973,20 @@ CASES.update({f"guard-agility-{order}-{k}": Case(
 	{**LONG, (0, 0x06): u16(mine), (1, 0x06): u16(theirs), (1, 0x0C): u16(97) + u16(33),
 	 (1, 0x2C): bytes([30, 35])}, flags=0x07)
 	for i, (order, (mine, theirs)) in enumerate(AGILITY_ORDER.items()) for k in range(6)})
+# Flag 2's Protect (battle-moves.md, Protect and Detect, The trainer's AI): Protect (182) beside Tackle under flags
+# 0x07, four turns, so its chain grows; the player knowing Feint (364) or Recover (105) beside Tackle, or either side
+# badly poisoned.
+PROTECT_SETUPS = {
+	"plain": {},
+	"feint": {(0, 0x0C): u16(33) + u16(364), (0, 0x2C): bytes([35, 10])},
+	"recover": {(0, 0x0C): u16(33) + u16(105), (0, 0x2C): bytes([35, 10])},
+	"toxic-player": {(0, 0x6C): bytes([0x80, 0x01])},
+	"toxic-ai": {(1, 0x6C): bytes([0x80, 0x01])},
+}
+CASES.update({f"protect-{name}-{k}": Case(
+	TRAINER, (0xB0000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(182) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
+	for i, (name, extra) in enumerate(PROTECT_SETUPS.items()) for k in range(7)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

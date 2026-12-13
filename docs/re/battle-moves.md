@@ -1213,8 +1213,29 @@ the last-to-act failure, 13.
 
 **Not measured:** Endure; the counter after a switch, a turn without a move or a move called by Metronome; a move that
 respects protection but does not draw for accuracy through the common test (refused); Future Sight landing on a
-protected battler (refused); the AI's flag 2 block (0-4 draws), and flag 1's draw for Detect at a target 4 times weak
-to it (refused).
+protected battler (refused); flag 1's draw for Detect at a target 4 times weak to it (refused).
+
+### The trainer's AI
+
+Flag 2 (Expert) scores Protect and Detect (effect 111) in this order (the explainer's reading,
+`~/pt-explainer/out/ai-flag2-part3.txt` item 13; flag 6 has a rule of its own, not played):
+
+- The chain: when the AI's battler last used Protect, Detect or Endure, its uses in a row; else 0. Above 1, -2 and
+  nothing more.
+- When the AI's own battler is badly poisoned, cursed, infatuated, seeded or drowsy, or has bit 0x20 of its move-effect
+  word: -2 unless its move-effect word has a bit of 0x18, and nothing more.
+- Then +2 when the target has one of those marks or the AI's word has a bit of 0x18; else a draw, +2 when it is
+  below 85 (the opposite sense to the other draws).
+- Then a draw for -1 at 128; then with a chain of 1, -1 and a draw for another -1 at 128.
+
+`confirmed` by `battle_turns.py`'s protect cases: Protect beside Tackle under flags 0x07 for four turns, plain or
+with either side badly poisoned: 21 cases, 84 of 84 turns the same; without the block, 6 of 41.
+
+The block also tests whether the target "knows" Feint, Shadow Force, or a move of effect 32 or 156 (Recover, Defense
+Curl). With the player's Pokémon knowing Feint or Recover beside Tackle and using only Tackle, those tests changed
+nothing (14 cases, 56 of 56 turns the same without them), so they read something other than its move list
+(`guess`: the moves the AI has seen it use). The engine refuses flag 2's Protect at a target that knows one of them,
+and in a double battle (the block reads a battle word, +0x2C, the explainer did not place).
 
 ## Curse
 

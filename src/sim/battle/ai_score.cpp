@@ -192,6 +192,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	          .targetSpikes = lasting.targetSpikes, .targetEncored = lasting.targetEncored,
 	          .targetDisabled = lasting.targetDisabled,
 	          .targetTaunted = lasting.targetTaunted, .targetLast = lasting.targetLast,
+	          .selfUsed = lasting.selfUsed, .selfProtects = lasting.selfProtects,
 	          .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
 	          .usedItem = lasting.usedItem, .usedMoves = lasting.usedMoves,
 	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
