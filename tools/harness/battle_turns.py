@@ -1064,6 +1064,17 @@ CASES.update({f"feint-{name}-{k}": Case(
 CASES.update({f"taunt2-{k}": Case(TRAINER, (0xC2000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, 0x0C): u16(269) + u16(33), (1, 0x2C): bytes([20, 35]), **player_move(33)}, flags=0x07)
 	for k in range(8)})
+# Tickle (321) beside Tackle under flags 0x07, which flag 2 scores as a Defense drop (battle-moves.md, Tickle): the
+# trainer's Pokemon at 100% or 50% of its HP, the player's Defense at +0 or -3, the player at 100% or 60%; and Uproar
+# (253) beside Tackle, which flag 2 has no block for (battle-moves.md, Uproar).
+CASES.update({f"tickle2-{own}-{stage}-{theirs}-{k}": Case(
+	TRAINER, (0xC3000000 + 0x1D2E3F5 * k + own * 0x10000 + stage * 0x100 + theirs) & 0xFFFFFFFF, None, 2,
+	{**LONG, (1, HP): u16(own * 2), (0, HP): u16(theirs * 2), (0, 0x18 + 2): bytes([stage]),
+	 (1, 0x0C): u16(321) + u16(33), (1, 0x2C): bytes([20, 35]), **player_move(33)}, flags=0x07)
+	for own in (100, 50) for stage in (6, 3) for theirs in (100, 60) for k in range(2)})
+CASES.update({f"uproar2-{k}": Case(TRAINER, (0xC4000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(253) + u16(33), (1, 0x2C): bytes([10, 35]), **player_move(33)}, flags=0x07)
+	for k in range(6)})
 # Flag 5 with Mud Sport (300), Feint (364), Protect (182), Sandstorm (201) and Magnitude (222) beside Tackle under
 # flags 0x21 (battle.md, Flag 5): Feint at a player using Tackle or Protect.
 CASES.update({f"chant5-{name}-{k}": Case(

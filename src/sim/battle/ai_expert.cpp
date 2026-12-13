@@ -565,7 +565,9 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		              : other                ? kWeatherChange + (blizzard ? score::kBlizzardKnown : 0)
 		                                     : 0;
 	}
-	const auto change = statChange(m);
+	// Tickle lowers Attack, then Defense; flag 2 scores it as a Defense drop (battle-moves.md, Tickle).
+	const std::optional<StatChange> change =
+		m.effect == Effect::Tickle ? StatChange{.stage = Defence, .amount = -1} : statChange(m);
 	if (!change || change->self) {
 		return {};
 	}

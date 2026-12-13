@@ -1825,7 +1825,12 @@ with its Defense at -6.
 `confirmed`: `battle_doubles.py`'s tickle cases, the same shape as Payback's: 72 of 72 turns the same. With Attack
 alone lowered, 30 of them are the same.
 
-**Not measured:** Clear Body, White Smoke and Hyper Cutter (refused); Mist; a substitute; flag 2's block (refused).
+Flag 2 scores Tickle as a Defense drop (`~/pt-explainer/out/effect-205.txt`): with the AI's own HP below 70% or the
+target's Defense at -3 or lower, a draw for -2 at 50; then -2 at a target at 70% of its HP or less. `confirmed` by
+`battle_turns.py`'s tickle2 cases, Tickle beside Tackle under flags 0x07, the AI at 100% or 50%, the player's Defense
+at +0 or -3 and its HP at 100% or 60%: 16 cases, 32 of 32 turns the same; scored as an Attack drop, 7 of 18.
+
+**Not measured:** Clear Body, White Smoke and Hyper Cutter (refused); Mist; a substitute; flags 3 and 5 (refused).
 
 ## Disable
 
@@ -2478,8 +2483,9 @@ Refused:
 - Uproar beside Follow Me.
 
 The AI scores Uproar as a plain damaging move, picking a foe as its target as for a chosen move; flag 0's
-Soundproof test for sound moves is the only other term (`likely`). The engine measures it under flags 0, 1 and
-7, as Bug Bite.
+Soundproof test for sound moves is the only other term (`likely`). The engine measures it under flags 0, 1, 2 and
+7: flag 2 has no block for it (`~/pt-explainer/out/effects-137-267-159.txt`), `confirmed` by `battle_turns.py`'s
+uproar2 cases, Uproar beside Tackle under flags 0x07: 6 cases, 24 of 24 turns the same.
 
 `confirmed`: `battle_doubles.py`'s uproar cases, every battler at 999 HP for eight turns, so an uproar ends
 and starts again. Uproar beside Tackle for player battler 0 against Tackle and Growl or Leer; for Magnemite
@@ -2489,7 +2495,7 @@ with the turns drawn again at each hit, 31; with the user's own slot as a locked
 lock, 62.
 
 **Not measured:** sleep during an uproar (the wake at the turn's end and before a move, and sleep moves and
-Rest failing); its early end; Soundproof; Follow Me; flags 2 and 3. A record with both foes locked in an
+Rest failing); its early end; Soundproof; Follow Me; flags 3 and 5. A record with both foes locked in an
 uproar has no AI draw to mark where a turn starts, so the cases keep Ralts off Uproar.
 
 ## False Swipe

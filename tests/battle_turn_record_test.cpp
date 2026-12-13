@@ -266,8 +266,10 @@ void gamesTurns() {
 			// A baton case picks the second member on the party screen after the player's Baton Pass.
 			const auto passTo = r.action == "baton" ? std::optional<std::uint8_t>{1} : std::nullopt;
 			const std::array<std::array<std::uint8_t, 4>, 2> ppBefore{s.battlers[0].pp, s.battlers[1].pp};
-			const std::array<bool, 2> dancing{(s.battlers[0].condition & kRampageTurns) != 0,
-			                                  (s.battlers[1].condition & kRampageTurns) != 0};
+			// Uproar's later turns spend no PP either (battle-moves.md, Uproar).
+			constexpr std::uint32_t kLocked = kRampageTurns | kUproarTurns;
+			const std::array<bool, 2> dancing{(s.battlers[0].condition & kLocked) != 0,
+			                                  (s.battlers[1].condition & kLocked) != 0};
 			const bool struggling = std::ranges::any_of(ppBefore, [](const auto &pp) {
 				return std::ranges::all_of(pp, [](std::uint8_t v) { return v == 0; });
 			});

@@ -49,8 +49,8 @@ constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
                                      Effect::Rollout, Effect::Endure, Effect::Copycat, Effect::Stockpile,
                                      Effect::SpitUp, Effect::Swallow, Effect::Assist, Effect::MirrorMove,
                                      Effect::Return, Effect::Frustration, Effect::FalseSwipe,
-                                     Effect::Assurance, Effect::Tickle, Effect::BugBite, Effect::KnockOff,
-                                     Effect::Chatter, Effect::Uproar, Effect::FuryCutter, Effect::WorrySeed,
+                                     Effect::Assurance, Effect::BugBite, Effect::KnockOff,
+                                     Effect::Chatter, Effect::FuryCutter, Effect::WorrySeed,
                                      Effect::HelpingHand, Effect::Tailwind};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7
 // (battle-moves.md, Mud Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
@@ -70,7 +70,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 61> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 63> kMeasuredFlags{{
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -79,7 +79,9 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 61> kMeasuredFlags{{
 	{Effect::Safeguard, kMagnitudeFlags},
 	{Effect::Reflect, kMagnitudeFlags},  // battle-moves.md, Flag 2's raises
 	{Effect::LightScreen, kMagnitudeFlags},
-	{Effect::Taunt, kMagnitudeFlags},  // battle-moves.md, Taunt: no flag 2 block
+	{Effect::Taunt, kMagnitudeFlags},
+	{Effect::Tickle, kMagnitudeFlags},  // battle-moves.md, Tickle: flag 2 as for a Defense drop
+	{Effect::Uproar, kMagnitudeFlags},  // battle-moves.md, Uproar: no flag 2 block  // battle-moves.md, Taunt: no flag 2 block
 	{Effect::Protect, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Protect and Detect
 	{Effect::Revenge, kChantExpertFlags},  // battle-moves.md, Revenge and Avalanche
 	{Effect::Payback, kMagnitudeFlags},  // battle-moves.md, Payback
