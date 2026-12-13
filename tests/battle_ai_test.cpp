@@ -338,6 +338,11 @@ void choices() {
 	}
 	s.battlers[1].moves = {kSwordsDance, 33, 0, 0};
 	PT_CHECK(!chooseEnemy(s, recoil).has_value());
+	// Revenge under flag 2 (battle-moves.md, Revenge and Avalanche).
+	constexpr std::uint16_t kRevenge = 279;
+	recoil.moves[kRevenge] = mv(Effect::Revenge, 0, 60, 0, 100, -4);
+	s.battlers[1].moves = {kRevenge, 33, 0, 0};
+	PT_CHECK(chooseEnemy(s, recoil).has_value());
 	// Protect under flag 2 (battle-moves.md, Protect and Detect, The trainer's AI), at a target knowing Feint; the
 	// AI's decision adds the target's last move to its seen moves once (battle.md, The AI's seen moves).
 	constexpr std::uint16_t kProtect = 182, kFeint = 364;

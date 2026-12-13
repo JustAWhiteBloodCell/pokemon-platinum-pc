@@ -1004,14 +1004,16 @@ written only for damage above 0 and cleared at the turn's end. A status move, a 
 partner while Revenge aims at a foe do not count. There is no extra draw. The engine reads the turn's actions for a
 hit from the target with damage (`~/pt-explainer/out/effect-185.txt`).
 
-The AI: its estimate does not double; flags 0, 1 and 7 score it as any damaging move; flag 2 has a block with a draw
-and is refused.
+The AI: its estimate does not double; flags 0, 1 and 7 score it as any damaging move. Flag 2: -2 at a target asleep,
+infatuated or confused, with no draw; otherwise a draw, +2 at 180 or more, else -2 (`~/pt-explainer/out/effect-185.txt`).
 
 `confirmed`: `battle_doubles.py`'s revenge cases, Revenge beside Tackle and Tackle beside Avalanche for the player
 battlers against Tackle and Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns
-the same. Without the doubling, 46 of them differ.
+the same. Without the doubling, 46 of them differ. Flag 2: `battle_turns.py`'s revenge cases, Revenge beside Tackle
+under flags 0x07 at a player's Pokémon plain, asleep or confused, three turns: 21 cases, 63 of 63 turns the same;
+without the block, 0 of 21; without its no-draw branch, 21 of 35.
 
-**Not measured:** flag 2.
+**Not measured:** flag 2 at an infatuated target (read, not run).
 
 ## Toxic
 

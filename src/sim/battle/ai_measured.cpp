@@ -47,15 +47,15 @@ constexpr std::array kChantFlagsOnly{Effect::GyroBall, Effect::LuckyChant, Effec
 constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond, Effect::FocusEnergy,
                                      Effect::Minimize, Effect::WakeUpSlap, Effect::LightScreen,
                                      Effect::MorningSun, Effect::Roost, Effect::Rest, Effect::Acupressure,
-                                     Effect::Feint, Effect::Revenge, Effect::Flail, Effect::Taunt,
-                                     Effect::Curse, Effect::Spite, Effect::Splash, Effect::Charge,
-                                     Effect::Endeavor, Effect::Encore, Effect::Selfdestruct, Effect::Rollout,
-                                     Effect::Endure, Effect::Copycat, Effect::Stockpile, Effect::SpitUp,
-                                     Effect::Swallow, Effect::Assist, Effect::MirrorMove, Effect::Return,
-                                     Effect::Frustration, Effect::FalseSwipe, Effect::Payback,
-                                     Effect::Assurance, Effect::Tickle, Effect::BugBite, Effect::KnockOff,
-                                     Effect::Chatter, Effect::Uproar, Effect::FuryCutter, Effect::Disable,
-                                     Effect::WorrySeed, Effect::HelpingHand, Effect::Tailwind};
+                                     Effect::Feint, Effect::Flail, Effect::Taunt, Effect::Curse,
+                                     Effect::Spite, Effect::Splash, Effect::Charge, Effect::Endeavor,
+                                     Effect::Encore, Effect::Selfdestruct, Effect::Rollout, Effect::Endure,
+                                     Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
+                                     Effect::Assist, Effect::MirrorMove, Effect::Return, Effect::Frustration,
+                                     Effect::FalseSwipe, Effect::Payback, Effect::Assurance, Effect::Tickle,
+                                     Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
+                                     Effect::FuryCutter, Effect::Disable, Effect::WorrySeed,
+                                     Effect::HelpingHand, Effect::Tailwind};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7
 // (battle-moves.md, Mud Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -73,7 +73,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 44> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 45> kMeasuredFlags{{
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -82,6 +82,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 44> kMeasuredFlags{{
 	{Effect::Safeguard, kMagnitudeFlags},
 	{Effect::Reflect, kMagnitudeFlags},  // battle-moves.md, Flag 2's raises
 	{Effect::Protect, kMagnitudeFlags},  // battle-moves.md, Protect and Detect
+	{Effect::Revenge, kMagnitudeFlags},  // battle-moves.md, Revenge and Avalanche
 	{Effect::Toxic, kMagnitudeFlags},      // battle-moves.md, Toxic
 	{Effect::LeechSeed, kMagnitudeFlags},  // battle-moves.md, Leech Seed
 	{Effect::LowerOwnDefences, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // Close Combat

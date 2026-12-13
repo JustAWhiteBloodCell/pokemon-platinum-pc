@@ -133,6 +133,10 @@ constexpr int kAgilityChange = 3;
 // physical.
 constexpr std::uint32_t kReflectLowHp = 50, kReflectHighHp = 90;
 constexpr std::uint8_t kReflectHighOdds = 128, kReflectPhysicalOdds = 64;
+// Revenge and Avalanche (battle-moves.md, Revenge and Avalanche): -2 at a target asleep, infatuated or confused;
+// else a draw, +2 at 180 or more, else -2.
+constexpr std::uint8_t kRevengeOdds = 180;
+constexpr std::uint32_t kRevengeCondition = kInfatuation | kConfusionTurns;
 // Protect and Detect (battle-moves.md, Protect and Detect, The trainer's AI).
 constexpr std::array<std::uint16_t, 2> kProtectBreakers{364, 467};  // Feint, Shadow Force
 // The marks that make a side worth stalling against: bad poison in the status word; Curse and infatuation in the
@@ -587,6 +591,13 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	if (m.effect == Effect::Protect) {
 		if (auto r = scoreProtect(c, s); !r) {
 			return r;
+		}
+	}
+	if (m.effect == Effect::Revenge) {
+		if ((target.status & kSleepBits) != 0 || (target.condition & kRevengeCondition) != 0) {
+			c.score[s] += kDisfavour;
+		} else if (!c.chance(s, kRevengeOdds, kFavour)) {
+			c.score[s] += kDisfavour;
 		}
 	}
 	if (m.effect == Effect::FakeOut) {
