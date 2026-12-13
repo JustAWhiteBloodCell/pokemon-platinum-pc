@@ -95,6 +95,13 @@ constexpr int kEvadeFavour = 3, kEvadeRooted = 2;
 constexpr std::uint32_t kTrapStatus = kBadlyPoisoned, kTrapCondition = kCursed | kInfatuation, kTrapMoveEffects = 0x20;
 constexpr std::uint8_t kTrapOdds = 128;
 
+// Baton Pass (battle-moves.md, Baton Pass): by the AI's own highest stage among Attack, Defence, Special Attack,
+// Special Defence and evasion, its HP and the turn order.
+constexpr std::array kPassedStages{Attack, Defence, SpAttack, SpDefence, Evasion};
+constexpr std::uint8_t kPassHighStage = 9, kPassStage = 8, kPassOdds = 80;
+constexpr std::uint32_t kPassFirstHp = 70, kPassSecondHp = 60;
+constexpr int kPassFavour = 2, kPassDisfavour = -2;
+
 // Dragon Dance (battle-moves.md, Dragon Dance): with the target first a draw for +1; else, at half its HP or less, a
 // draw for -1.
 constexpr std::uint8_t kDanceOdds = 128, kDanceLowOdds = 70;
@@ -341,6 +348,24 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::RaiseEvasion) {
 		scoreEvasion(c, s, own, theirs);
+	}
+	if (m.effect == Effect::BatonPass) {
+		std::uint8_t stage = 0;
+		for (const Stage st : kPassedStages) {
+			stage = std::max(stage, self.stages[st]);
+		}
+		const bool first = targetFirst(c, 1);
+		if (stage >= kPassHighStage) {
+			if (own <= (first ? kPassFirstHp : kPassSecondHp)) {
+				c.chance(s, kPassOdds, kPassFavour);
+			}
+		} else if (stage >= kPassStage) {
+			if (first ? own >= kPassFirstHp : own > kPassSecondHp) {
+				c.score[s] += kPassDisfavour;
+			}
+		} else {
+			c.score[s] += kPassDisfavour;
+		}
 	}
 	if (m.effect == Effect::MeanLook && ((target.status & kTrapStatus) != 0 ||
 	                                     (target.condition & kTrapCondition) != 0 ||

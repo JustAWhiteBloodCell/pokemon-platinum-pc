@@ -2229,8 +2229,16 @@ turns the same; the first reserve came in each time. The stages passed: without 
 Energy and the confusion count passed: with only one of them, 43 of 47.
 
 The AI (`likely`): flag 0 gives -10 when no member on its side can come in, with no draw; flags 1, 3 and 7
-have no term. Flag 2 draws for it by the AI's own stages and HP, and flag 5 has a test of its own; both are
-refused.
+have no term; flag 5 has a test of its own, which is refused. Flag 2 reads the highest of the AI's own Attack,
+Defence, Special Attack, Special Defence and evasion stages and the turn order (the target first, as for Recover):
+- at +3 or more, with its HP at most 70% (the target first) or 60% (the AI first), a draw for +2 at 80; else 0;
+- at +2, -2 with its HP at 70% or more (the target first) or above 60% (the AI first); else 0;
+- below +2, -2. No draw in the last two.
+
+`confirmed` by `battle_turns.py`'s pass2 cases, the trainer's lead with Baton Pass and Tackle under flags 0x07, two
+reserves behind it, its Attack at +3, +2 or none and its HP 100%, 65% or 50%, slower or faster than the player: 36
+cases, 108 of 108 turns the same; without the +3 draw, 90 of 96; without the +2 branch, 91 of 97 (the explainer's
+reading: `~/pt-explainer/out/effects-28-127-181-9.txt` 5).
 
 `confirmed` for the player's Baton Pass: the party screen opens after the move and waits, with no draw, for
 the member to come in; the engine takes it with the move, as `Choice::passTo`, the member's party place, and

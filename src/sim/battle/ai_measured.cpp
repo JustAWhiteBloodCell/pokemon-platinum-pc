@@ -134,7 +134,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 60> kMeasuredFlags{{
 	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle-moves.md, Sucker
 	// Punch).
 	// battle-moves.md, Baton Pass: flag 2 draws for it; flag 5 has a test of its own
-	{Effect::BatonPass, kRingFlags},
+	{Effect::BatonPass, kRingFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Baton Pass
 	{Effect::SuckerPunch, kChantExpertFlags},
 }};
 // The status moves flag 0 may read Safeguard for, not measured at a side under it (battle-moves.md,

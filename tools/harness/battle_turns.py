@@ -2104,6 +2104,16 @@ def fighter(n: Nds, i: int) -> str:
 FORMAT = "format battle_turns 3"
 
 
+# Flag 2's Baton Pass (battle-moves.md, Baton Pass): the trainer's lead with Baton Pass and Tackle under flags 0x07,
+# two reserves behind it, its Attack at +3, +2 or none and its HP 100%, 65% or 50%, slower or faster than the player.
+CASES.update({f"pass2-{stage}-{hp}-{speed}-{k}": Case(
+	TRAINER, (0xC1000000 + 0x1D2E3F5 * k + stage * 0x10000 + hp * 0x100 + speed) & 0xFFFFFFFF, None, 3,
+	{(1, 0x0C): u16(BATON_PASS) + u16(33), (1, 0x2C): bytes([20, 35]), (1, 0x19): bytes([stage]),
+	 (1, HP): u16(hp * 2), (1, MAX_HP): u16(200), (1, 0x06): u16(speed), (0, 0x0C): u16(WITHDRAW)},
+	switch="enemy", reserves=PHAZED, player_hp=(200, 200), flags=0x07)
+	for stage in (9, 8, 6) for hp in (100, 65, 50) for speed in (5, 300) for k in range(2)})
+
+
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
 	n = Nds(rom, jit=False)
