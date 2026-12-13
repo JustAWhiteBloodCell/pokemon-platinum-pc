@@ -162,12 +162,9 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 		}
 		return {};
 	}
-	if (m.effect == Effect::Selfdestruct) {
-		return fail("battle: trainer AI flag 1 with Self-Destruct is not measured");
-	}
-	// Sucker Punch, estimated at 0 so never a knock-out: a draw for -2, then at four times a draw for +2
-	// (battle-moves.md, Sucker Punch).
-	if (m.effect == Effect::SuckerPunch) {
+	// Sucker Punch and Self-Destruct, estimated at 0 so never a knock-out: a draw for -2, then at four times a draw
+	// for +2 (battle-moves.md: Sucker Punch; Self-Destruct).
+	if (m.effect == Effect::SuckerPunch || m.effect == Effect::Selfdestruct) {
 		c.chance(s, kSuckerOdds, kSuckerChange);
 		if (moveScore(m, c.target, c.data) == kFourTimesScore) {
 			c.chance(s, kSuckerStrongOdds, -kSuckerChange);

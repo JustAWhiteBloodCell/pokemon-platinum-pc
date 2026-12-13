@@ -2450,9 +2450,18 @@ battlers a level from their real experience, so the made-up maximum HP of 999 go
 halved, 43 of them are the same; with the user not fainting, 43; with Self-Destruct estimated, 18; without flag 0's
 -1, 47.
 
+Flag 1, as the estimate is never a knock-out: a draw for -2 at 51, then at a four-times target a draw for +2 at 80
+(never, for a Normal move). Flag 2 (`~/pt-explainer/out/effect-7.txt`): -1 at a target's evasion above neutral, and
+from +4 a draw for another -1 at 128; then at 80% of the AI's own HP or more with the AI moving first (the order
+test, operand 1), a draw for -3 at 50; else above half a draw for -1 at 50; else a draw for +1 at 128. `confirmed`
+by `battle_turns.py`'s blast cases, Explosion beside Tackle under flags 0x07, by the order, at 100%, 60%, 40% and
+20% of its HP, the player's evasion at +0, +1 or +4: 100 of 100 turns played the same; without flag 2's block, 0
+of 68. At 20% the game's turns differ by four draws in 4 of 22 cases, where the explainer reads a second draw for
++1 at 30% or less; the engine refuses flag 2 there.
+
 **Not measured:** Damp on the field (refused); a miss (`guess`: the user still faints in the engine; the game may
-not run the effect at all when every target is missed); a target behind a substitute or protected; flag 1's rules
-(refused) and flag 2's block (refused); Explosion.
+not run the effect at all when every target is missed); a target behind a substitute or protected; flag 2 at 30%
+of the AI's HP or less (refused).
 
 ## SolarBeam
 

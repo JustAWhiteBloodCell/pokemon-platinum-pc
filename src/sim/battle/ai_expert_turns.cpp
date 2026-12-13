@@ -64,6 +64,12 @@ constexpr std::uint8_t kSuckerFavourOdds = 64;
 constexpr std::array<std::uint16_t, 3> kSlowingMoves{196, 317, 341};
 constexpr std::uint8_t kSlowingOdds = 70;
 constexpr int kSlowingFavour = 2, kSlowingChange = -3;
+// Self-Destruct and Explosion (battle-moves.md, Self-Destruct): -1 at a target's evasion up, a draw for another -1
+// from +4; then by the AI's HP and the order, as scoreBlast.
+constexpr std::uint8_t kBlastEvasiveStage = 10, kBlastEvasiveOdds = 128, kBlastOdds = 50, kBlastLowOdds = 128;
+// kBlastLowHp: at or below it the game makes a second draw whose place is not matched (refused).
+constexpr std::uint32_t kBlastHealthyHp = 80, kBlastHalfHp = 50, kBlastLowHp = 30;
+constexpr int kBlastHealthy = -3;
 // Protect and Detect (battle-moves.md, Protect and Detect, The trainer's AI).
 constexpr std::array<std::uint16_t, 2> kProtectBreakers{364, 467};  // Feint, Shadow Force
 // The marks that make a side worth stalling against: bad poison in the status word; Curse and infatuation in the
@@ -133,6 +139,29 @@ Result<void> scoreCharge(Scoring &c, std::size_t s, const Move &m) {
 bool stalled(const Battler &b) {
 	return (b.status & kStallStatus) != 0 || (b.condition & kStallCondition) != 0 ||
 	       (b.moveEffects & kStallMoveEffects) != 0;
+}
+
+// Flag 2's Self-Destruct and Explosion (battle-moves.md, Self-Destruct): at 80% of its HP or more with the AI first,
+// a draw for -3; else above half a draw for -1; else a draw for +1. At 30% or less it is refused.
+Result<void> scoreBlast(Scoring &c, std::size_t s, std::uint32_t own) {
+	if (own <= kBlastLowHp) {
+		return fail("battle: trainer AI flag 2 with Self-Destruct at 30% of its HP or less is not measured");
+	}
+	const std::uint8_t evasion = c.target.stages[Evasion];
+	if (evasion > kNeutralStage) {
+		c.score[s] -= 1;
+		if (evasion >= kBlastEvasiveStage) {
+			c.chance(s, kBlastEvasiveOdds, -1);
+		}
+	}
+	if (own >= kBlastHealthyHp && !targetFirst(c, 1)) {
+		c.chance(s, kBlastOdds, kBlastHealthy);
+	} else if (own > kBlastHalfHp) {
+		c.chance(s, kBlastOdds, -1);
+	} else {
+		c.chance(s, kBlastLowOdds, 1);  // and at 30% or less a second draw, read but not matched
+	}
+	return {};
 }
 
 // Flag 2's Feint (battle-moves.md, Feint).
@@ -322,6 +351,11 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			c.chance(s, kSlowingOdds, kSlowingFavour);
 		} else {
 			c.score[s] += kSlowingChange;
+		}
+	}
+	if (m.effect == Effect::Selfdestruct) {
+		if (auto r = scoreBlast(c, s, own); !r) {
+			return r;
 		}
 	}
 	if (m.effect == Effect::Feint) {

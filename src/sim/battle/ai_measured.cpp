@@ -44,7 +44,7 @@ constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn,
 // flag 3 draws for them (battle.md: Focus Energy; Minimize; Wake-Up Slap; Reflect and Light Screen, for Light
 // Screen; Morning Sun; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
 constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond, Effect::FocusEnergy,
-                                     Effect::Minimize, Effect::WakeUpSlap, Effect::LightScreen, Effect::Selfdestruct,
+                                     Effect::Minimize, Effect::WakeUpSlap, Effect::LightScreen,
                                      Effect::MorningSun, Effect::Roost, Effect::Rest, Effect::Acupressure,
                                      Effect::Flail, Effect::Taunt, Effect::Curse,
                                      Effect::Spite, Effect::Splash, Effect::Charge, Effect::Encore,
@@ -72,7 +72,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 55> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 56> kMeasuredFlags{{
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -88,6 +88,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 55> kMeasuredFlags{{
 	{Effect::FutureSight, kChantExpertFlags},  // battle-moves.md, Future Sight: flag 2 has no block
 	{Effect::Feint, kMagnitudeFlags},          // battle-moves.md, Feint
 	{Effect::Mist, kChantExpertFlags},         // battle-moves.md, Mist: flags 1 and 2 have no block
+	{Effect::Selfdestruct, kMagnitudeFlags},   // battle-moves.md, Self-Destruct
 	{Effect::GyroBall, kChantExpertFlags},     // battle-moves.md, Gyro Ball: flag 2's block is empty
 	{Effect::Endeavor, kMagnitudeFlags},      // battle-moves.md, Endeavor
 	{Effect::Dig, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},     // battle-moves.md, Dig

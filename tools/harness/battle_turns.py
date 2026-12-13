@@ -1099,6 +1099,14 @@ CASES.update({f"simple-{move}-{stage}-{k}": Case(
 	{**LONG, (1, ABILITY): bytes([86]), (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([30, 35]),
 	 (1, 0x18 + 2): bytes([stage])}, flags=0x07)
 	for move in (111, 45) for stage in (6, 8, 9, 12) for k in range(3)})
+# Self-Destruct under flags 1 and 2 (battle-moves.md, Self-Destruct): Explosion (153) beside Tackle under flags 0x07,
+# by the order, the trainer's Pokémon at 100%, 60%, 40% or 20%, and the player's evasion at +0, +1 or +4.
+CASES.update({f"blast-{order}-{own}-{ev}-{k}": Case(
+	TRAINER, (0xB6000000 + 0x1D2E3F5 * k + i * 0x10000 + own * 0x100 + ev) & 0xFFFFFFFF, None, 2,
+	{**LONG, (1, HP): u16(own * 2), (1, 0x0C): u16(153) + u16(33), (1, 0x2C): bytes([5, 35]),
+	 (0, 0x18 + 7): bytes([ev]), **extra}, flags=0x07, compared=True)
+	for i, (order, extra) in enumerate(ORDER.items()) for own in (100, 60, 40, 20) for ev in (6, 7, 10)
+	for k in range(2)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14
