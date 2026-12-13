@@ -226,6 +226,71 @@ Result<std::uint16_t> takeItemAnswer(Machine &m) {
 	return static_cast<std::uint16_t>(enough);
 }
 
+// The fossils, in the order of the game's fossil table (ARM9 0x020EBFFC, pairs of item and species), which 497 and
+// 501 walk (script-commands/400-499.md, Command 497).
+constexpr std::array<std::uint16_t, 7> kFossils{103, 101, 102, 99, 100, 104, 105};
+
+// Each fossil's count in the bag, in kFossils' order, or a failure naming `command` where no bag is given.
+Result<std::array<std::uint16_t, kFossils.size()>> fossilCounts(Machine &m, std::uint16_t command) {
+	if (!m.input().itemCount) {
+		return fail(std::format("{} asks for the bag, and no bag is given here", command));
+	}
+	std::array<std::uint16_t, kFossils.size()> out{};
+	for (std::size_t i = 0; i < kFossils.size(); ++i) {
+		auto held = m.input().itemCount(kFossils[i], m.state().items);
+		if (!held) {
+			return fail(std::format("{}: {}", command, held.error().message));
+		}
+		out[i] = held->value_or(0);
+	}
+	return out;
+}
+
+// 497: a variable, which gets the sum of the fossils' counts.
+Result<Flow> onFossilCount(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto counts = fossilCounts(m, 497);
+	if (!counts) {
+		return std::unexpected(counts.error());
+	}
+	unsigned sum = 0;
+	for (const std::uint16_t c : *counts) {
+		sum += c;
+	}
+	auto set = setVariable(m.state(), *out, static_cast<std::uint16_t>(sum));
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 501 (script-commands/500-599.md, Command 501): a variable for an item, one for an index, and n (a value). The first
+// fossil at which the running sum of counts reaches n gives its item and index in kFossils; none gives 0 and 0.
+Result<Flow> onNthFossil(Machine &m) {
+	auto item = m.u16();
+	auto index = item.and_then([&](std::uint16_t) { return m.u16(); });
+	auto n = index.and_then([&](std::uint16_t) { return values<1>(m); });
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	auto counts = fossilCounts(m, 501);
+	if (!counts) {
+		return std::unexpected(counts.error());
+	}
+	std::uint16_t gotItem = 0, gotIndex = 0;
+	unsigned sum = 0;
+	for (std::size_t i = 0; i < kFossils.size(); ++i) {
+		sum += (*counts)[i];
+		if (sum >= (*n)[0]) {
+			gotItem = kFossils[i];
+			gotIndex = static_cast<std::uint16_t>(i);
+			break;
+		}
+	}
+	auto set = setVariable(m.state(), *item, gotItem).and_then([&] { return setVariable(m.state(), *index, gotIndex); });
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 Result<std::uint16_t> bagRoomAnswer(Machine &m) {
 	auto asked = itemAndCount(m);
 	if (!asked) {
@@ -590,6 +655,8 @@ Result<std::uint16_t> readShoesAnswer(Machine &m) {
 
 void addPartyCommands(Commands &c) {
 	c.set(Command::GiratinaForms, onGiratinaForms);
+	c.set(Command::FossilCount, onFossilCount);
+	c.set(Command::NthFossil, onNthFossil);
 	c.set(Command::OrbsBack, onOrbsBack);
 	c.set(Command::HasSpecies, onHasSpecies);
 	c.set(Command::HasBadEgg, given(Command::HasBadEgg, hasBadEggAnswer));

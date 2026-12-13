@@ -515,8 +515,10 @@ enum class Text : std::uint8_t {
 	RibbonName = 32,  // 562: a ribbon's name, message bank 535, entry the ribbon table's + 8 for the ribbon (the value)
 	PhraseWord = 33,  // 581: a phrase word's text (script::phraseWordEntry), nothing for kNoPhraseWord
 	MoveName = 34,  // 212: a move's name, message bank 647, entry the move (the buffer's value)
+	Bank624Entry = 35,  // 765: an entry of message bank 624, the buffer's value
 };
-inline constexpr Text kLastText = Text::MoveName;
+inline constexpr Text kLastText = Text::Bank624Entry;
+inline constexpr std::uint16_t kBank624Entries = 18;
 inline constexpr std::uint16_t kNoPhraseWord = 0xFFFF;  // 581's empty word
 // How 757 fills a number's place to its count of digits (script-commands/700-799.md, Command 757): with nothing, with
 // the font's space or with its '0'.
@@ -535,7 +537,8 @@ inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, po
 							   floorNameBank = 361, accessoryWithArticleBank = 387, backdropNameBank = 388,
 							   trendyWordBank = 444, goodsWithArticleBank = 627,
 							   goodsNameBank = 626, itemPluralBank = 394, trapNameBank = 630, treasureNameBank = 628,
-							   bank202 = 202, bank12 = 12, bank13 = 13, placeNameBank = 433, ribbonNameBank = 535;
+							   bank202 = 202, bank12 = 12, bank13 = 13, placeNameBank = 433, ribbonNameBank = 535,
+							   bank624 = 624;
 // The message bank whose entry, the buffer's value, a buffer of `kind` names; none for the kinds built otherwise.
 [[nodiscard]] constexpr std::optional<std::uint16_t> textBank(Text kind) {
 	switch (kind) {
@@ -560,6 +563,7 @@ inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, po
 	case Text::Bank202Entry: return bank202;
 	case Text::Bank12Entry: return bank12;
 	case Text::Bank13Entry: return bank13;
+	case Text::Bank624Entry: return bank624;
 	case Text::PlaceName: return placeNameBank;
 	case Text::RibbonName: return ribbonNameBank;
 	case Text::TreasureName: return treasureNameBank;

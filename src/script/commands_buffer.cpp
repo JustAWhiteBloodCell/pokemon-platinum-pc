@@ -182,6 +182,22 @@ Commands::Meaning bankBuffer(Command command, Text kind) {
 	};
 }
 
+// 765 (script-commands/700-799.md, Command 765): a buffer (a byte) and an entry of bank 624 (a value); the game gives
+// nothing past the bank's kBank624Entries, which the engine refuses.
+Result<Flow> onBufferBank624(Machine &m) {
+	auto n = m.u8();
+	auto entry = n.and_then([&](std::uint8_t) { return values<1>(m); });
+	if (!entry) {
+		return std::unexpected(entry.error());
+	}
+	if (*n >= bufferCount || (*entry)[0] >= kBank624Entries) {
+		return fail(std::format("765: entry {} of bank 624 into buffer {}", (*entry)[0], *n));
+	}
+	m.state().buffers[*n] = Text::Bank624Entry;
+	m.state().bufferValues[*n] = (*entry)[0];
+	return Flow::Continue;
+}
+
 // 581 (script-commands/500-599.md, Command 581): a buffer and a phrase word (values, the buffer too).
 Result<Flow> onBufferPhraseWord(Machine &m) {
 	auto asked = values<2>(m);
@@ -344,6 +360,7 @@ void addBufferCommands(Commands &c) {
 	c.set(Command::BufferPlaceName, bankBuffer(Command::BufferPlaceName, Text::PlaceName));
 	c.set(Command::BufferRibbonName, bankBuffer(Command::BufferRibbonName, Text::RibbonName));
 	c.set(Command::BufferPhraseWord, onBufferPhraseWord);
+	c.set(Command::BufferBank624, onBufferBank624);
 	c.set(Command::BufferBank12, bankBufferBelow(Command::BufferBank12, Text::Bank12Entry));
 	c.set(Command::BufferBank13, bankBufferBelow(Command::BufferBank13, Text::Bank13Entry));
 	c.set(Command::BufferTreasureName, bankBuffer(Command::BufferTreasureName, Text::TreasureName));

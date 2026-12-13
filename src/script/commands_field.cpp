@@ -127,6 +127,19 @@ Commands::Meaning setsFlag97C(bool on) {
 	};
 }
 
+// 629 (script-commands/600-699.md, Command 629): a variable, which gets 1 when variable 0x4040 is kAtLeast or more,
+// else 0.
+Result<Flow> onVariable4040AtTen(Machine &m) {
+	constexpr std::uint16_t kRead = 0x4040, kAtLeast = 10;
+	auto out = m.u16();
+	auto read = out.and_then([&](std::uint16_t) { return variable(m.state(), kRead); });
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	auto set = setVariable(m.state(), *out, *read >= kAtLeast ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 // 533 (script-commands/500-599.md, Command 533): no operands; variable 0x403A gets 0.
 Result<Flow> onClearVariable403A(Machine &m) {
 	constexpr std::uint16_t kCleared = 0x403A;
@@ -506,6 +519,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::LinkStep, linkWait);
 	c.set(Command::ClearVariable403A, onClearVariable403A);
 	c.set(Command::LinkPlayers, onLinkPlayers);
+	c.set(Command::Variable4040AtTen, onVariable4040AtTen);
 	c.set(Command::SetFlag97C, setsFlag97C(true));
 	c.set(Command::ClearFlag97C, setsFlag97C(false));
 	c.set(Command::RestartField, onRestartField);
