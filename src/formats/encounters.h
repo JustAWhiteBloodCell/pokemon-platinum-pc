@@ -56,6 +56,15 @@ struct ZoneLimits {
 	std::size_t areas = 0, matrices = 0, scripts = 0, messageBanks = 0, encounterRecords = 0, eventFiles = 0;
 };
 
+// The 22 zones a daily swarm can be in, u32 each, in overlay 6 (encounter-tables.md, Swarms; script-commands/
+// 200-299.md, Command 227).
+inline constexpr rom::CodeTable kSwarmTable{6, 0xAF50};
+inline constexpr std::size_t kSwarmZones = 22;
+// The table's zones, each below `zoneCount`, from its bytes.
+Result<std::array<std::uint16_t, kSwarmZones>> parseSwarmZones(Bytes table);
+// The same from the player's ROM.
+Result<std::array<std::uint16_t, kSwarmZones>> readSwarmZones(const rom::Image &image);
+
 // The zone headers, 24 bytes each (encounter-tables.md).
 inline constexpr rom::CodeTable kZoneTable{std::nullopt, 0xE601C};
 inline constexpr std::size_t zoneCount = 593;

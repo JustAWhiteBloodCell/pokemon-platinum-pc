@@ -120,6 +120,28 @@ Result<Flow> onResetSpecialSlot(Machine &m) {
 }
 
 // 799 (script-commands/700-799.md, Command 799): no operands. The special slot's u16s at + 8, + 0xA and + 0xC become 0,
+// 227 (script-commands/200-299.md, Command 227): two variables, which get today's swarm's zone and species.
+Result<Flow> onTodaysSwarm(Machine &m) {
+	auto zone = m.u16();
+	auto species = zone.and_then([&](std::uint16_t) { return m.u16(); });
+	if (!species) {
+		return std::unexpected(species.error());
+	}
+	if (!m.input().swarm) {
+		return fail("227 reads today's swarm, and no save or encounter data is given here");
+	}
+	auto set = setVariable(m.state(), *zone, (*m.input().swarm)[0]).and_then([&] {
+		return setVariable(m.state(), *species, (*m.input().swarm)[1]);
+	});
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 539 (script-commands/500-599.md, Command 539): no operands; sets the save's swarm mark.
+Result<Flow> onStartSwarms(Machine &m) {
+	m.state().swarmsStarted = true;
+	return Flow::Continue;
+}
+
 // whatever its tag; it fails where no slot is given.
 Result<Flow> onClearSlotWords(Machine &m) {
 	constexpr std::size_t kFirst = 8, kEnd = 14;
@@ -622,6 +644,8 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::MarkSection12, onMarkSection12);
 	c.set(Command::ResetSpecialSlot, onResetSpecialSlot);
 	c.set(Command::ClearSlotWords, onClearSlotWords);
+	c.set(Command::TodaysSwarm, onTodaysSwarm);
+	c.set(Command::StartSwarms, onStartSwarms);
 	c.set(Command::RecordUsed, onRecordUsed);
 	c.set(Command::PhotoUsed, onPhotoUsed);
 	c.set(Command::EggWaiting, onEggWaiting);

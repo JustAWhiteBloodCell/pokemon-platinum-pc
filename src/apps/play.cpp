@@ -192,6 +192,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"the shops of goods: " + goods.error().message});
 	}
 	game->goods_ = std::move(*goods);
+	auto swarms = formats::readSwarmZones(image);
+	if (!swarms) {
+		return std::unexpected(Error{"the swarm zones: " + swarms.error().message});
+	}
+	game->swarmZones_ = *swarms;
 	for (std::uint16_t list = 0; list < formats::item::martListCount; ++list) {
 		game->martLists_.push_back(script::shopItems(code, arm9.ramAddress, script::Shop{false, list}, 0));
 	}
@@ -357,6 +362,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.options = save.options;
 	options.scripts.specialSlot = save.specialSlot;
 	options.scripts.coins = save.coins;
+	options.scripts.swarmsStarted = save.swarmsStarted != 0;
 	options.party.clear();
 	options.trainerId = save.trainerId;
 	options.money = save.money;

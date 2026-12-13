@@ -78,6 +78,14 @@ and `guess` past that. 154 zones name a record; 439 have 0xFFFF. **No record ser
 Records 60-62 and 80-105 are named by no zone: all have grass (rate 15), no water, and levels in narrow bands; that
 the code picks them for zones whose record changes at run time (a many-floored area) is a `guess`.
 
+### Swarms
+
+Overlay 6 holds the 22 zones a daily swarm can be in, a u32 each, at offset 0xAF50 (RAM 0x02249090;
+`formats::kSwarmTable`). Today's is entry W mod 22, where W is the word at save section 0x19 + 4 (saves.md), and its
+species is the zone record's first swarm species (+ 0x64). `confirmed` for the zones by
+`tools/harness/script_sandgem_swarm.py` (227 gave entries 0, 1 and 21 as the table holds them) and by
+`tests/encounters_test.cpp` on the player's ROM, and for the species by the same run (each was the record's + 0x64).
+
 ## For G4: the first grass route
 
 Zone **342** names encounter record **140** (`confirmed`, static). Record 140 has grass rate 30, no water, and the

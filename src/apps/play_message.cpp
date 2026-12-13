@@ -469,6 +469,13 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 						   ? wildWorld_->machineMoves[k]
 						   : 0;
 			}
+			if (kind == script::Text::PlaceName) {
+				// The zone's place (script-commands/200-299.md, Command 226).
+				if (item >= wildWorld_->zonePlaces.size()) {
+					return std::unexpected(Error{std::format("message buffer {}: no zone {}", n, item)});
+				}
+				item = wildWorld_->zonePlaces[item];
+			}
 			if (item >= bank->size()) {
 				return std::unexpected(Error{std::format("message buffer {}: no entry {} in bank {}", n, item, number)});
 			}

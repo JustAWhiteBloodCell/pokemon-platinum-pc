@@ -506,8 +506,9 @@ enum class Text : std::uint8_t {
 	Bank202Entry = 28,
 	Bank12Entry = 29,
 	Bank13Entry = 30,
+	PlaceName = 31,  // 226: the name of a zone's place, message bank 433, entry the place of the zone (the buffer's value)
 };
-inline constexpr Text kLastText = Text::Bank13Entry;
+inline constexpr Text kLastText = Text::PlaceName;
 // How 757 fills a number's place to its count of digits (script-commands/700-799.md, Command 757): with nothing, with
 // the font's space or with its '0'.
 enum class NumberPad : std::uint8_t { None, Spaces, Zeros };
@@ -525,7 +526,7 @@ inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, po
 							   floorNameBank = 361, accessoryWithArticleBank = 387, backdropNameBank = 388,
 							   trendyWordBank = 444, goodsWithArticleBank = 627,
 							   goodsNameBank = 626, itemPluralBank = 394, trapNameBank = 630, treasureNameBank = 628,
-							   bank202 = 202, bank12 = 12, bank13 = 13;
+							   bank202 = 202, bank12 = 12, bank13 = 13, placeNameBank = 433;
 // The message bank whose entry, the buffer's value, a buffer of `kind` names; none for the kinds built otherwise.
 [[nodiscard]] constexpr std::optional<std::uint16_t> textBank(Text kind) {
 	switch (kind) {
@@ -549,6 +550,7 @@ inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, po
 	case Text::Bank202Entry: return bank202;
 	case Text::Bank12Entry: return bank12;
 	case Text::Bank13Entry: return bank13;
+	case Text::PlaceName: return placeNameBank;
 	case Text::TreasureName: return treasureNameBank;
 	case Text::ItemPlural: return itemPluralBank;
 	default: return std::nullopt;

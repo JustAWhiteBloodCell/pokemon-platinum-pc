@@ -105,6 +105,19 @@ void zones() {
 	}
 }
 
+// The swarm table: 22 zones, u32 each; a zone past the zones or a cut table is refused.
+void swarmZones() {
+	Blob table(formats::kSwarmZones * 4, 0);
+	for (std::size_t i = 0; i < formats::kSwarmZones; ++i) {
+		test::put16(table, 4 * i, static_cast<std::uint16_t>(300 + i));
+	}
+	auto z = formats::parseSwarmZones(table);
+	PT_CHECK(z && (*z)[0] == 300 && (*z)[21] == 321);
+	PT_CHECK(!formats::parseSwarmZones(Blob(table.begin(), table.end() - 1)));
+	table[2] = 1;  // zone 0x10000 + 300
+	PT_CHECK(!formats::parseSwarmZones(table));
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -139,6 +152,9 @@ void playersRom() {
 		for (const auto &z : *zones)
 			named += z.encounters != formats::Zone::noEncounters;
 	PT_CHECK(named == 154);
+	// Entries 0, 1 and 21 as tools/harness/script_sandgem_swarm.py's 227 gave them.
+	auto swarms = formats::readSwarmZones(*image);
+	PT_CHECK(swarms && (*swarms)[0] == 342 && (*swarms)[1] == 343 && (*swarms)[21] == 203);
 	std::printf("encounters_test: player's ROM: %zu records, %zu zones name one\n", read, named);
 }
 
@@ -148,6 +164,7 @@ int main() {
 	readsBack();
 	refuses();
 	zones();
+	swarmZones();
 	playersRom();
 	return test::finish("encounters_test");
 }

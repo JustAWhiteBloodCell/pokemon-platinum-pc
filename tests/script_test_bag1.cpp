@@ -474,6 +474,22 @@ void bag1() {
 		script::ScriptState zero;
 		PT_CHECK(script::start(zero, one(file), {0, 0, 1}) && !script::step(zero, commands, one(file)));
 	}
+	// 226 buffers a zone (play names its place), 227 reads today's swarm into two variables and 539 sets the swarm mark
+	// (tools/harness/script_sandgem_swarm.py); 227 fails with no swarm given.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(bufferPlaceName).u8(1).u16(423).op(todaysSwarm).u16(0x8004).u16(0x8005).op(startSwarms).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		script::Input in;
+		in.swarm = std::array<std::uint16_t, 2>{343, 263};
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in) && s.contexts.empty());
+		PT_CHECK(s.buffers[1] == script::Text::PlaceName && s.bufferValues[1] == 423 && s.swarmsStarted);
+		PT_CHECK(script::textBank(script::Text::PlaceName) == 433);
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file), {}));
+	}
 	// 355 reads flag 0x965 into a variable, 356 sets it and 357 clears it, each with no flag beside it changed
 	// (tools/harness/script_flag965.py).
 	for (const bool before : {false, true}) {

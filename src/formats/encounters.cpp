@@ -119,4 +119,28 @@ Result<std::vector<Zone>> readZones(Bytes arm9, const ZoneLimits &limits) {
 	return zones;
 }
 
+Result<std::array<std::uint16_t, kSwarmZones>> parseSwarmZones(Bytes table) {
+	constexpr std::size_t kEntry = 4;
+	if (table.size() < kSwarmZones * kEntry) {
+		return std::unexpected(Error{"the swarm table is cut short"});
+	}
+	std::array<std::uint16_t, kSwarmZones> zones{};
+	for (std::size_t i = 0; i < kSwarmZones; ++i) {
+		const std::uint32_t zone = rom::le32(table, i * kEntry);
+		if (zone >= zoneCount) {
+			return std::unexpected(Error{std::format("swarm table entry {} names zone {}, past the zones", i, zone)});
+		}
+		zones[i] = static_cast<std::uint16_t>(zone);
+	}
+	return zones;
+}
+
+Result<std::array<std::uint16_t, kSwarmZones>> readSwarmZones(const rom::Image &image) {
+	auto table = rom::codeAt(image, kSwarmTable, kSwarmZones * 4);
+	if (!table) {
+		return std::unexpected(table.error());
+	}
+	return parseSwarmZones(*table);
+}
+
 }  // namespace pt::formats

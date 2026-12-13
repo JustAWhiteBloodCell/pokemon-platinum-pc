@@ -71,6 +71,9 @@ struct ScriptState {
 	// Set by 574 mode 4: whoever keeps the save gives the first waiting Mystery Gift, marks its slot received and
 	// clears this. Play gives none yet (O154).
 	bool mysteryGiftGiven = false;
+	// 539's mark (save section 0x19 + 0x14E; script-commands/500-599.md, Command 539): play gives the save's and
+	// writes it back.
+	bool swarmsStarted = false;
 	// Asked by 283: whoever keeps the save writes it as save section 6's return point and clears this; play keeps it as
 	// the field's return point (sim::FieldState::returnPoint).
 	std::optional<ReturnPoint> returnPoint;

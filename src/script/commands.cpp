@@ -735,6 +735,7 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::ClearCompanion, lowerFlag(kCompanionFlag));
 	c.set(Command::MenuAfter, onMenuAfter);
 	c.set(Command::SetVariable403B, onSetVariable403B);
+
 	c.set(Command::ReadStepMark, readFlag(kStepMarkFlag));
 	c.set(Command::SetStepMark, raiseFlag(kStepMarkFlag));
 	c.set(Command::ClearStepMark, lowerFlag(kStepMarkFlag));

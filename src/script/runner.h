@@ -293,6 +293,9 @@ struct Input {
 	// The first Mystery Gift waiting in save block 0x1F, asked by 574; none where no save gives it, and 574's modes
 	// 1-6 then fail.
 	std::optional<MysteryGift> mysteryGift = {};
+	// Today's swarm, its zone and species, which 227 reads (script-commands/200-299.md, Command 227); none where no
+	// save or encounter data is given, and 227 then fails.
+	std::optional<std::array<std::uint16_t, 2>> swarm = {};
 	// Each party member's held item (section A + 0x02), in party order, asked by 797; none where no party is given, and
 	// 797 then fails.
 	std::optional<std::vector<std::uint16_t>> partyHeldItems = {};

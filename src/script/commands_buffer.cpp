@@ -312,6 +312,7 @@ void addBufferCommands(Commands &c) {
 	c.set(Command::BufferGoodsName, bankBuffer(Command::BufferGoodsName, Text::GoodsName));
 	c.set(Command::BufferTrapName, bankBuffer(Command::BufferTrapName, Text::TrapName));
 	c.set(Command::BufferBank202, bankBuffer(Command::BufferBank202, Text::Bank202Entry));
+	c.set(Command::BufferPlaceName, bankBuffer(Command::BufferPlaceName, Text::PlaceName));
 	c.set(Command::BufferBank12, bankBufferBelow(Command::BufferBank12, Text::Bank12Entry));
 	c.set(Command::BufferBank13, bankBufferBelow(Command::BufferBank13, Text::Bank13Entry));
 	c.set(Command::BufferTreasureName, bankBuffer(Command::BufferTreasureName, Text::TreasureName));

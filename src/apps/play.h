@@ -329,6 +329,7 @@ private:
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::vector<std::uint16_t> prices_;  // by item, from wildWorld_
 	sim::mart::GoodsData goods_;         // the shops of goods', from the ARM9 code and overlay 7
+	std::array<std::uint16_t, formats::kSwarmZones> swarmZones_{};  // the zones a daily swarm can be in (overlay 6)
 	sim::mart::Holdings goodsHeld_;
 	// Save section 12's lists after the store, which 135 and 143 add to (script-commands/100-199.md, Commands 135 and
 	// 143): 135's, 143's, and the bytes paired with 143's.

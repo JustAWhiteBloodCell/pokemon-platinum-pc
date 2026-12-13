@@ -222,6 +222,10 @@ struct Save {
 	// The Day Care's waiting egg, section 8 + 0x1D8: not 0 while one waits (script-commands/400-499.md, Command 447).
 	// Read only: play makes no eggs, and the save keeps the loaded bytes.
 	std::uint32_t eggWaiting = 0;
+	// The word that picks today's swarm (section 0x19 + 4; script-commands/200-299.md, Command 227), and 539's mark
+	// (section 0x19 + 0x14E; 500-599.md, Command 539).
+	std::uint32_t swarmWord = 0;
+	std::uint8_t swarmsStarted = 0;
 	// The first Mystery Gift slot of save block 0x1F (block 0 + 0xB5C0; script-commands/500-599.md, Command 574): its
 	// type, 0 for none, and its data's first u16, an item gift's item. Read only.
 	std::uint16_t giftType = 0, giftItem = 0;
