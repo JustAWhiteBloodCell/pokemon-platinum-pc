@@ -50,7 +50,7 @@ constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond, Effec
                                      Effect::LightScreen, Effect::MorningSun, Effect::Roost,
                                      Effect::Rest,
                                      Effect::Acupressure, Effect::Feint, Effect::Revenge,
-                                     Effect::Swagger, Effect::Safeguard, Effect::Flail,
+                                     Effect::Safeguard, Effect::Flail,
                                      Effect::Protect, Effect::Taunt, Effect::Curse, Effect::Spite,
                                      Effect::Splash, Effect::Charge, Effect::Endeavor, Effect::Encore,
                                      Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::LeechSeed,
@@ -79,7 +79,8 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 32> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 33> kMeasuredFlags{{
+	{Effect::Swagger, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Swagger
 	{Effect::Recharge, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Hyper Beam
 	{Effect::NeverMiss, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Swift
 	{Effect::Refresh, kMagnitudeFlags},  // battle-moves.md, Refresh
@@ -279,10 +280,8 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		                        e, target.ability));
 	}
 	if ((e == Effect::Confuse || e == Effect::Swagger) &&
-	    (expert || aiFlag::has(flags, aiFlag::Bit::Flag8) || aiFlag::has(flags, aiFlag::Bit::SetupList) ||
-	     target.ability == Ability::OwnTempo)) {
-		return fail("battle: the trainer AI with a confusing move under flag 2, 8 or 10, or on Own Tempo, is not "
-		            "measured");
+	    (aiFlag::has(flags, aiFlag::Bit::Flag8) || aiFlag::has(flags, aiFlag::Bit::SetupList))) {
+		return fail("battle: the trainer AI with a confusing move under flag 8 or 10 is not measured");
 	}
 	return measuredStatMove(self, target, m, flags, data, lasting.winds);
 }

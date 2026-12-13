@@ -48,6 +48,7 @@ struct Scoring {
 	std::array<const Move *, 4> moves{};
 	std::array<Move, 4> own{};  // each slot's move as the AI reads it: Hidden Power's type and power (battle.md)
 	std::array<std::uint16_t, 4> estimated{};
+	std::array<bool, 4> guessedOwnTempo{};  // Own Tempo's load drew it (battle.md, The AI's ability guess)
 	std::uint16_t best = 0, strongest = 0;
 	std::array<int, 4> score{};
 

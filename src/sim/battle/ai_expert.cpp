@@ -101,6 +101,11 @@ constexpr int kSwiftChange = 1;
 constexpr std::uint32_t kRechargeFirstHp = 60, kRechargeSecondHp = 40;
 constexpr std::uint8_t kRechargeTruantOdds = 80;
 constexpr int kRechargeChange = -1, kRechargeTruant = 1;
+// The confusing moves' ladder of the target's HP (battle-moves.md, Swagger).
+constexpr std::array<std::uint32_t, 3> kConfuseSteps{70, 50, 30};
+constexpr std::uint8_t kConfuseOdds = 128;
+constexpr int kConfuseChange = -1, kSwaggerFavour = 1;
+constexpr std::uint16_t kPsychUpMove = 244;
 constexpr int kRefreshChange = -1;  // the effect whose seen use skips the middle draw (not read further)
 constexpr int kBeamChange = 2, kBeamLow = -1;
 
@@ -351,6 +356,22 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			}
 			if (targetSpeed > selfSpeed ? own >= kRechargeFirstHp : own > kRechargeSecondHp) {
 				c.score[s] += kRechargeChange;
+			}
+		}
+	}
+	// Confuse Ray and Swagger (battle-moves.md, Swagger): Swagger first a draw for +1; then at the target's
+	// HP at 70% or less a draw for -1, and -1 more at 50% or less and again at 30% or less.
+	if (m.effect == Effect::Confuse || m.effect == Effect::Swagger) {
+		if (m.effect == Effect::Swagger) {
+			if (std::ranges::find(self.moves, kPsychUpMove) != self.moves.end()) {
+				return fail("battle: trainer AI flag 2 with Swagger beside Psych Up is not measured");
+			}
+			c.chance(s, kConfuseOdds, kSwaggerFavour);
+		}
+		if (theirs <= kConfuseSteps[0]) {
+			c.chance(s, kConfuseOdds, kConfuseChange);
+			for (std::size_t step = 1; step < kConfuseSteps.size() && theirs <= kConfuseSteps[step]; ++step) {
+				c.score[s] += kConfuseChange;
 			}
 		}
 	}

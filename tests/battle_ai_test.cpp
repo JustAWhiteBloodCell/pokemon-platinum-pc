@@ -302,6 +302,11 @@ void choices() {
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
 	s.battlers[1].speed = 50;
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
+	// Confuse Ray under flag 2 (battle-moves.md, Swagger).
+	constexpr std::uint16_t kConfuseRay = 109;
+	recoil.moves[kConfuseRay] = mv(Effect::Confuse, 2, 0, 0, 100);
+	s.battlers[1].moves[0] = kConfuseRay;
+	PT_CHECK(chooseEnemy(s, recoil).has_value());
 }
 
 // The trainer's switch-out test before its choice (battle.md, The trainer's switch-out test): with a reserve and a

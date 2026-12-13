@@ -252,6 +252,7 @@ constexpr AbilityLoad kSleepLoad{{Ability::Insomnia, Ability::VitalSpirit}, 2};
 constexpr AbilityLoad kLimberLoad{{Ability::Limber, Ability::MagicGuard}, 2};
 constexpr AbilityLoad kVoltLoad{{Ability::MotorDrive, Ability::VoltAbsorb}, 2};
 constexpr AbilityLoad kKeenEyeLoad{{Ability::KeenEye, Ability::NoGuard}, 2};
+constexpr AbilityLoad kOwnTempoLoad{{Ability::OwnTempo}, 1};  // the confusing moves' (battle-moves.md, Swagger)
 constexpr std::uint16_t kThunderWave = 86;  // the one paralysis move with a second load
 // The stat drops whose guess is Clear Body's load past the stage test, and the stat each lowers.
 constexpr std::array<std::pair<Effect, std::size_t>, 4> kClearBodyDrops{{{Effect::LowerDefence, Defence},
@@ -336,6 +337,11 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 			loads[count++] = m.effect == Effect::LowerAccuracy ? &kKeenEyeLoad : &kNoGuardLoad;
 			loads[count++] = &kClearBodyLoad;
 		}
+	} else if (m.effect == Effect::Confuse || m.effect == Effect::Swagger) {
+		// Past the already-confused test, which reads no draw.
+		if ((target.condition & kConfusionTurns) == 0) {
+			loads[count++] = &kOwnTempoLoad;
+		}
 	} else if (m.effect == Effect::PutToSleep) {
 		if (target.status == 0 && !c.targetGuarded) {
 			loads[count++] = &kSleepLoad;
@@ -398,6 +404,12 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		                        static_cast<int>(m.effect)));
 	}
 	for (std::size_t i = 0; i < count; ++i) {
+		if (loads[i] == &kOwnTempoLoad) {
+			// Its test reads the drawn ability: an odd draw gives the first, an even one the second.
+			const std::uint8_t drawn = (c.rng.next() & 1) != 0 ? pair[0] : pair[1];
+			c.guessedOwnTempo[s] = drawn == raw(Ability::OwnTempo);
+			continue;
+		}
 		c.rng.next();  // the guess: the engine reads the true ability, so the drawn one is not kept
 		const auto tested = std::span(loads[i]->tested).first(loads[i]->count);
 		for (std::uint8_t a : pair) {
@@ -410,6 +422,17 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	return {};
 }
 
+namespace {
+
+// Whether flag 0 reads Own Tempo on the target: the drawn ability when its species has two, else the one it has.
+bool ownTempo(const Scoring &c, std::size_t s) {
+	const auto &pair = c.data.species[c.target.species].abilities;
+	const bool two = pair[0] != 0 && pair[1] != 0;
+	return two ? c.guessedOwnTempo[s] : c.target.ability == raw(Ability::OwnTempo);
+}
+
+}  // namespace
+
 Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	if (auto r = guessAbilities(c, s, m); !r) {
 		return r;
@@ -417,8 +440,9 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	const Battler &self = c.self, &target = c.target;
 	if ((m.effect == Effect::Confuse || m.effect == Effect::Swagger) && (target.condition & kConfusionTurns) != 0) {
 		c.score[s] += score::kConfused;
-	} else if ((m.effect == Effect::Confuse || m.effect == Effect::Swagger) && c.targetGuarded) {
-		c.score[s] += score::kUseless;  // battle-moves.md, Safeguard
+	} else if ((m.effect == Effect::Confuse || m.effect == Effect::Swagger) &&
+	           (ownTempo(c, s) || c.targetGuarded)) {
+		c.score[s] += score::kUseless;  // battle-moves.md, Swagger; Safeguard
 	}
 	if ((m.effect == Effect::PutToSleep || m.effect == Effect::Paralyse || m.effect == Effect::Yawn) &&
 	    target.status != 0) {

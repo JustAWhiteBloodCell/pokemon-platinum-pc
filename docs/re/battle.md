@@ -5,8 +5,8 @@
 Counted 2026-12-13 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists each refused move by the trainers it
 holds up: 764 of the 926 trainers use only played moves, and 733 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
-against a plain target, story-order.md), 553 of the 926 have nothing refused up front; of the 497 the story meets,
-261; and 63 of the story's 124 places. Singles, trainers' bag items among them, double battles and multi battles with the foes'
+against a plain target, story-order.md), 555 of the 926 have nothing refused up front; of the 497 the story meets,
+263; and 64 of the story's 124 places. Singles, trainers' bag items among them, double battles and multi battles with the foes'
 replacements replay the harness's records turn by turn (battle-doubles.md, Multi battles).
 
 ## States
@@ -1708,6 +1708,7 @@ For one move against one target, flag 0 loads:
 | Attack down (effect 18) or Charm's (58), the target's Attack stage not at its lowest | 2 | Hyper Cutter; Clear Body, White Smoke |
 | Poison Gas (effect 66), the target neither Poison nor Steel | 2 | Immunity, Magic Guard, Poison Heal, Leaf Guard; Hydration |
 | Bide (26), the target not immune by type | 1 | Wonder Guard |
+| Confusion (49) or Swagger (118), the target not confused; the drawn ability is the one read | 1 | Own Tempo |
 | Speed down (20), the Speed stage not at its lowest, neither of the target species's abilities Speed Boost | 1 | Clear Body, White Smoke |
 | Defence down (19) and the harsh drops 59, 60 and 62, the stage not at its lowest | 1 | Clear Body, White Smoke |
 | Accuracy down (23) or Evasion down (24), the stage not at its lowest, the AI's own ability not No Guard | 2 | Keen Eye and No Guard (23) or No Guard (24); Clear Body, White Smoke |

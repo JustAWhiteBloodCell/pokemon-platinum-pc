@@ -884,6 +884,23 @@ CASES.update({f"beam-{hp}-{speed}-{k}": Case(TRAINER, (0xA2000000 + 0x2B3C4D5 * 
                                                        (1, 0x2C): bytes([5, 35]),
                                                        (1, HP): u16(hp * 2), (1, MAX_HP): u16(200)}, flags=0x07)
               for hp in (80, 50, 30) for speed in (5, 100, 300) for k in range(6)})
+# Confuse Ray (109, effect 49) and Swagger (207, effect 118) beside Tackle under flags 0x07, at the player's HP 200,
+# 120, 80 and 40 of 200; and Confuse Ray at a Slowpoke (79: Oblivious or Own Tempo) with either ability under flags
+# 0x01 and 0x07, for flag 0's Own Tempo load.
+CONFUSE_RAY, SWAGGER, SLOWPOKE, OBLIVIOUS = 109, 207, 79, 12
+CASES.update({f"{name}-{hp}-{k}": Case(TRAINER, (0xA3000000 + 0x1A2B3C5 * k + hp * 0x10000 + move) & 0xFFFFFFFF,
+                                       None, 3, {(0, HP): u16(hp), (0, MAX_HP): u16(200),
+                                                 (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])},
+                                       flags=0x07)
+              for name, move in (("confuse", CONFUSE_RAY), ("swagger", SWAGGER))
+              for hp in (200, 120, 80, 40) for k in range(5)})
+CASES.update({f"tempo-{ability}-{flags}-{k}": Case(TRAINER, (0xA4000000 + 0x1A2B3C5 * k + ability * 0x100 + flags)
+                                                   & 0xFFFFFFFF, None, 3,
+                                                   {(0, 0x00): u16(SLOWPOKE), (0, TYPES): bytes([11, 14]),
+                                                    (0, ABILITY): bytes([ability]),
+                                                    (1, 0x0C): u16(CONFUSE_RAY) + u16(33),
+                                                    (1, 0x2C): bytes([10, 35])}, flags=flags)
+              for ability in (OBLIVIOUS, OWN_TEMPO) for flags in (0x01, 0x07) for k in range(5)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

@@ -1083,14 +1083,22 @@ for 2-5 turns. At +6 it only confuses; at a confused target it only raises; at +
 draws: accuracy, then the confusion length when it confuses, then one pass for the whole effect and the usual end
 pass (`~/pt-explainer/out/effect-248-118.txt`).
 
-The AI scores it as Confuse Ray: flag 0 gives -5 at a confused target and refuses Own Tempo, as for confusion.
+The AI scores it as Confuse Ray (effect 49). Flag 0: -5 at a confused target; else it loads the target's ability
+(battle.md, The AI's ability guess) and gives -10 when that is Own Tempo, and -10 under Safeguard. For a species with
+two abilities the drawn one decides, not the true one. Flag 2, the explainer's reading (`~/pt-explainer/out/
+ai-flag2-part1.txt`): for Swagger first a draw, below 128 nothing, else +1; then for both, at the target's HP at 70% or
+less a draw, below 128 nothing, else -1, and -1 more at 50% or less and again at 30% or less. `confirmed` by
+`battle_turns.py`'s confuse, swagger and tempo cases, the trainer's Confuse Ray or Swagger beside Tackle under flags
+0x07 at the player's HP 100%, 60%, 40% and 20%, and Confuse Ray at a Slowpoke (Oblivious or Own Tempo) under flags
+0x01 and 0x07: 55 cases, 157 of 161 turns the same and none different (the 4 refused confuse Own Tempo); without
+flag 2's terms, 55 of 93; with the guess's draw the other way round, 22 of 34 of the tempo cases.
 
 `confirmed`: `battle_doubles.py`'s swagger cases, Swagger beside Tackle and Tackle beside Swagger for the player
 battlers against Tackle and Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns
 the same. With a pass for each part, 13 of them differ.
 
 **Not measured:** Own Tempo, Safeguard and a substitute, which block the confusion or the whole move (`likely`, from
-the explainer); flag 2's Psych Up block.
+the explainer); flag 2 when the AI also knows Psych Up (refused); flags 3, 4, 6, 8 and from 9.
 
 ## Will-O-Wisp
 
