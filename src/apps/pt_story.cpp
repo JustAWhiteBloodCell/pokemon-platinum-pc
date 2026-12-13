@@ -183,9 +183,12 @@ struct ScriptBattles {
 // The commands a zone's scripts reach that play's table has no meaning for (game-scripts.md, the command count):
 // every command walked from the zone file's entries, from the scripts its events and level scripts name, and from
 // each script another file holds that a reached 20 calls by a number below the variables, walked from its entry
-// alone. A file that does not walk refuses as
-// command 0.
+// alone. A file that does not walk refuses as command 0. The commands play's answers leave unreached are not counted.
 class ScriptScan {
+	// Reached only past a link, which play's answers to 242, 243, 569 and 675 never give (game-scripts.md, The link
+	// desks with no link): 515, the walk to the Colosseum, and 163, a Wi-Fi friend's.
+	static constexpr std::array<std::uint16_t, 2> kUnreached{515, 163};
+
 public:
 	using Member = std::function<std::optional<std::vector<std::uint8_t>>(std::uint16_t file)>;
 	ScriptScan(const script::Commands &commands, Member member) : commands_(commands), member_(std::move(member)) {}
@@ -218,7 +221,7 @@ public:
 				continue;
 			}
 			for (const formats::Command &c : reached(*w, w->script.entries[ref.entry])) {
-				if (commands_.find(c.id) == nullptr) {
+				if (commands_.find(c.id) == nullptr && !std::ranges::contains(kUnreached, c.id)) {
 					out.insert(c.id);
 				}
 				if (c.id == std::to_underlying(script::Command::CallScript) && c.length >= 2) {
