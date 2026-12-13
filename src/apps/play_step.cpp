@@ -118,6 +118,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	state_ = std::move(*next);
 	clock_ = clock;
+	hour_ = clock_.last.hour;  // the stored hour, as most of the game reads it
 	date_ = {clock_.last.year, clock_.last.month, clock_.last.day};
 	wild_ = std::move(wild);
 	garden_ = std::move(garden);

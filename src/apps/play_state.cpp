@@ -266,6 +266,7 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 		giftWord_ = static_cast<std::uint16_t>(bytes[at + 28] | bytes[at + 29] << 8);
 	}
 	date_ = {last.year, last.month, last.day};
+	hour_ = last.hour;
 	state_ = std::move(*field);
 	scripts_ = std::move(*scripts);
 	box_ = box;

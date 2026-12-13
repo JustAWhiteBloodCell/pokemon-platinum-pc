@@ -7,7 +7,7 @@
 //                [--break K,F[,L]] [--surf N] [--message B,M,P[,L] [--buffer N=C,C...]]]
 //                [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute]
-//                [--keys S[-E]:K,... with --picture --talk]
+//                [--keys S[-E]:K,... with --picture --talk] [--clock YYYY-MM-DDTHH:MM:SS]
 //   --rom       the player's ROM; PT_ROM by default
 //   The window opens on the title, then the main menu: CONTINUE starts from --save's file, NEW GAME plays Rowan's
 //   talk and starts a new game (title-screen.md, Flow; intro.md). --zone, --at, --tour and --new-game skip the title.
@@ -50,6 +50,9 @@
 //   --hp-drain  a battle's HP bars drain at the game's rate, or fast in a fixed time (pc.md R5); fast by default
 //   --hp-drain-ms  fast's time, 250 by default
 //   --continue  windowed: answers the title and main menu with CONTINUE each time they come, when there is a save
+//   --clock     the game clock's start (docs/design/berries.md, The state clock). By default a window's play takes the
+//               host's local time; --picture, --keys, --pad, --steps and --bench runs take 2026-01-01 12:00:00, so
+//               they repeat
 //   --mute      plays no audio (docs/design/play-audio.md): the talk's, the zone's music, the sounds and cries the
 //               game asks for
 // Controls are the player's bindings (docs/design/controls.md; pt_controls changes them). By default: arrows, WASD, a
@@ -60,6 +63,7 @@
 // the walk move the menu's cursor, Confirm chooses and Cancel goes back.
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -86,6 +90,28 @@ int fail(const std::string &message) {
 }  // namespace pt::play
 
 namespace {
+
+// The host's local time as the game clock's start (--clock's default in a window): the input D7 allows, read once.
+// Outside the years the clock keeps (2000-2099), the default start is kept.
+void hostClock(apps::PlayOptions &options) {
+	constexpr int kFirstYear = 2000, kLastYear = 2099, kTmYear = 1900;
+	const std::time_t now = std::time(nullptr);
+	std::tm local{};
+#ifdef _WIN32
+	const bool read = localtime_s(&local, &now) == 0;
+#else
+	const bool read = localtime_r(&now, &local) != nullptr;
+#endif
+	const int year = local.tm_year + kTmYear;
+	if (!read || year < kFirstYear || year > kLastYear) {
+		return;
+	}
+	options.date = {static_cast<std::uint8_t>(year - kFirstYear), static_cast<std::uint8_t>(local.tm_mon + 1),
+					static_cast<std::uint8_t>(local.tm_mday)};
+	options.hour = static_cast<std::uint8_t>(local.tm_hour);
+	options.minute = static_cast<std::uint8_t>(local.tm_min);
+	options.second = static_cast<std::uint8_t>(std::min(local.tm_sec, 59));  // a leap second as 59
+}
 
 // Where Linux mounts SD cards and USB drives; the Steam Deck's cards are here (apps::romFolders).
 constexpr const char *kRemovableMedia = "/run/media";
@@ -267,6 +293,10 @@ int main(int argc, char **argv) {
 			args.options.saveFile = saveBytes;
 		}
 		args.options.newGame = newGame;
+		if (!args.clockGiven && args.picture.empty() && args.keysAt.empty() && args.padPresses.empty() &&
+			args.quitAfter == 0 && args.benchSeconds == 0) {
+			hostClock(args.options);
+		}
 		auto game = apps::Game::create(*image, args.options);
 		if (!game) {
 			return fail(game.error().message);

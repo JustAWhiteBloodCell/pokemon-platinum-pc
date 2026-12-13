@@ -343,6 +343,8 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 									  c.reading[4], c.reading[5], c.reading[6]};
 		game->clock_ = {c.running, last, c.days};
 	}
+	game->hour_ = game->clock_.last.hour;
+	game->date_ = {game->clock_.last.year, game->clock_.last.month, game->clock_.last.day};
 	game->infected_ = options.infected;
 	game->state_ = std::move(start);
 	game->scripts_ = options.scripts;

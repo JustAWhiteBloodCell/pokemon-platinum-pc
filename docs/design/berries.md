@@ -92,7 +92,10 @@ passes nothing. `sim::clock::tick` is that rule; `tests/clock_test.cpp` checks i
 Play keeps the record (save section 0 + 0x10: running, the last reading, the day count) and the RTC as the reading it
 began with plus the frames counted since (a frame is 560,190 cycles of the 33,513,982 Hz clock). Both are in play's
 saved state. Each field frame with no script running ticks it: a new day clears the daily flags, whole minutes grow
-the garden. 803 reads the last reading. A save whose clock does not run starts at play's start reading, as a new game.
+the garden. 803 reads the last reading, and play's hour (`Game::hour`, which 438 and the wild encounters read) is
+the last reading's. A save whose clock does not run starts at play's start reading, as a new game. `pt_play` takes
+the start from the host's local time in a window, or from `--clock`; its scripted runs (`--picture`, `--keys`,
+`--pad`, `--steps`, `--bench`) start at 2026-01-01 12:00:00 so that they repeat.
 `tools/harness/berry_active.py` confirms the patch scan: a patch becomes active on the first field frame on a new
 tile in its zone, never on a warp alone; play marks the zone's patch people (the game's box around the player is a
 `guess` play does not model).
@@ -104,8 +107,7 @@ Not built yet:
   RNG;
 - the per-minute timers (section 25 + 0x10, section 12 + 0x98, the TV record) and Shaymin's form;
 - the tick on map load, and its skip while a script holds the field (`guess`: play skips it while any script runs);
-- the host clock as the start reading in `pt_play`: encounters are measured at 12:00 only, so play's hour for them
-  stays fixed (`Game::hour`), and the start is play's date at that hour.
+- the time zone or clock changing while play runs: the host's time is read once, at start.
 
 ## Commands
 

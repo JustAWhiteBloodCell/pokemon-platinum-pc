@@ -1,6 +1,7 @@
 // pt_play's command line (pt_play.cpp's usage), and --message's picture.
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <limits>
 #include <string_view>
@@ -238,6 +239,20 @@ rom::Result<Args> parseArgs(int argc, char **argv) {
 			pace = std::strtod(value.c_str(), nullptr);
 		} else if (arg == "--frame") {
 			frame = std::max<std::uint64_t>(1, std::strtoull(value.c_str(), nullptr, 10));
+		} else if (arg == "--clock") {
+			unsigned year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
+			constexpr unsigned kFirstYear = 2000, kLastYear = 2099, kMonths = 12, kDays = 31, kHours = 23, kSixty = 59;
+			if (std::sscanf(value.c_str(), "%u-%u-%uT%u:%u:%u", &year, &month, &day, &hour, &minute, &second) != 6 ||
+				year < kFirstYear || year > kLastYear || month < 1 || month > kMonths || day < 1 || day > kDays ||
+				hour > kHours || minute > kSixty || second > kSixty) {
+				return bad("--clock takes YYYY-MM-DDTHH:MM:SS, years 2000-2099");
+			}
+			options.date = {static_cast<std::uint8_t>(year - kFirstYear), static_cast<std::uint8_t>(month),
+							static_cast<std::uint8_t>(day)};
+			options.hour = static_cast<std::uint8_t>(hour);
+			options.minute = static_cast<std::uint8_t>(minute);
+			options.second = static_cast<std::uint8_t>(second);
+			a.clockGiven = true;
 		} else if (arg == "--scale") {
 			settings.scale = static_cast<std::uint32_t>(std::clamp(std::atoi(value.c_str()), 1, 8));
 		} else {
