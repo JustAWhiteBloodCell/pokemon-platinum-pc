@@ -62,8 +62,13 @@ Tackle, and the player's against a Starly of 6 HP, knocked out: 18 cases, 78 of 
 the same: `battle_doubles.py`'s strong cases (Brave Bird, Close Combat and Double Hit on both sides), 6 cases, 24 of 24
 turns the same.
 
+The trainer's AI under flag 2 (`~/pt-explainer/out/ai-198-148-223.txt`): nothing at a target the move hurts half or
+less; otherwise +1 when the AI's own ability is Rock Head or Magic Guard (`likely`: the engine refuses those abilities
+on the user). `confirmed` that the block changes nothing else by `battle_turns.py`'s f2hit cases, Brave Bird beside
+Tackle under flags 0x07 at a plain player and a Rock one: 8 cases, 32 of 32 turns the same.
+
 **Not measured, refused by the engine:** Rock Head, Magic Guard and Reckless (120: the power times 1.2, `likely`) on
-the user, recoil that knocks the user out, and the trainer's AI with effect 198 under flags past 0, 1, 5 and 7.
+the user, recoil that knocks the user out, and the trainer's AI with effect 198 under flags 3, 4 and 6.
 
 ## Close Combat
 
@@ -178,7 +183,9 @@ the AI's choices in the cases above agree with it.
 
 **Not measured, refused by the engine:** a landing on a type immune to the move or weak to it, a landing that knocks
 the target out, a Future Sight due on a slot or from a user that is down, two landing at one turn's end, flag 7 beside
-a partner that knows Future Sight or Doom Desire, and the trainer's AI with effect 148 under flags past 0, 1, 5 and 7.
+a partner that knows Future Sight or Doom Desire, and the trainer's AI with effect 148 under flags 3, 4 and 6. Flag 2
+has no block for it (`~/pt-explainer/out/ai-198-148-223.txt`): `battle_turns.py`'s f2hit cases, Future Sight beside
+Tackle under flags 0x07 at a plain player and a Dark one, 8 cases, 32 of 32 turns the same.
 The explainer reads the slot's countdown as kept by the slot, so a newcomer takes the hit (`likely`, no case).
 
 ## Imprison
@@ -903,8 +910,20 @@ Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns
 
 Feint at a protected target is measured with Protect (see Protect and Detect).
 
-**Not measured:** the AI's flag 2 block for it (up to three
-draws, `guess`: whether the target will protect), which the engine refuses with flag 3.
+**The trainer's AI under flag 2** (`~/pt-explainer/out/ai-198-148-223.txt`), in order:
+- unless the AI has seen the target use a move of Protect's effect, a draw: 64 or more ends the block;
+- when the AI's own battler wears a stalling mark (as for Protect: bad poison, Curse, infatuation, Leech Seed, Yawn),
+  a draw for +1 at 128;
+- then by the target's Protect uses in a row, counted only when its last move was Protect, Detect or Endure: 0 or 2
+  draw for +1 at 128; 1 draws for +1 at 192; 3 gives -2.
+- At a target below full HP the game first reads the item the AI has recorded for it (Leftovers and Black Sludge
+  take the draw at 128); the engine refuses a hurt target holding an item.
+
+`confirmed` by `battle_turns.py`'s feint cases, Feint beside Tackle under flags 0x07, at a player using Tackle or
+Protect, and with the trainer's Pokémon badly poisoned: 16 cases, 64 of 64 turns the same; without the block, 0 of
+16. With the stalling draw ending the block, as the explainer first read it, 63 of 69 in five-turn cases.
+
+**Not measured:** flag 3's draw for it (refused); the recorded item.
 
 ## Slash
 
@@ -1388,7 +1407,13 @@ against Growl, four turns at 300 HP: 12 cases, 47 of 48 turns the same. Without 
 differ. The one turn that differs follows a level-up from the case's made-up maximum HP (300 at level 6): the game
 keeps the HP as it was, even above the new maximum, which the engine does not play.
 
-**Not measured:** a Ghost target (refused in a double battle); flag 2's HP rules (refused); Wonder Guard (refused).
+Flag 2 (`~/pt-explainer/out/effect-189.txt`), no draws past the order test: -1 at a target below 70% of its HP;
+otherwise -1 when the AI's own HP is above a line, else +1. The line is 50% when the target moves first, 40% when
+it does not (the order test as for Payback, operand 1). `confirmed` by `battle_turns.py`'s endeavor cases, Endeavor
+beside Tackle under flags 0x07, by the order, the player at 100% or 60% and the trainer's Pokémon at 100%, 45% or
+30%: 35 cases, 70 of 70 turns the same; without the block, 22 of 50.
+
+**Not measured:** a Ghost target (refused in a double battle); Wonder Guard (refused).
 
 ## Rage
 
@@ -1673,8 +1698,12 @@ Flag 0 gives -8 at a target whose count is above 0 (`likely`: no foe in the reco
 battlers against Tackle and Growl or Leer, six turns: 36 of 36 turns the same. With a count of 3 to 5, 33 of them are
 the same; with the bar lifted as the count reaches 0, 35; with the AI not scoring the barred slot, 22.
 
-**Not measured:** a foe's Disable and flag 0's -8; a wild Pokémon's choice while disabled (refused); flag 2's block
-(refused); a switch.
+Flag 2 (`~/pt-explainer/out/effect-86.txt`): nothing when the target moves first (the order test, operand 1);
+otherwise, at a target whose last move has no power, or none, a draw for -1 at 100; at one whose last move has
+power, +1. `confirmed` by `battle_turns.py`'s disable cases, Disable beside Tackle under flags 0x07, by the order,
+at a player using Tackle or Growl: 23 cases, 45 of 45 turns the same; without the block, 11 of 26.
+
+**Not measured:** a foe's Disable and flag 0's -8; a wild Pokémon's choice while disabled (refused); a switch.
 
 ## Worry Seed
 

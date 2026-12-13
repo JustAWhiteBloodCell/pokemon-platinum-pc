@@ -40,7 +40,7 @@ struct Scoring {
 	bool targetTaunted;
 	std::uint16_t targetLast;
 	std::uint16_t selfUsed;
-	std::uint8_t selfProtects;
+	std::uint8_t selfProtects, targetProtects;
 	std::array<std::uint16_t, 4> targetSeen;
 	bool nothingUsed;
 	std::uint8_t stockpile;

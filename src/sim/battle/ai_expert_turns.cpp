@@ -46,6 +46,17 @@ constexpr std::uint16_t kLockOnEffect = 94;
 // first or below 30% of its HP; else a draw for +1 at 64.
 constexpr std::uint32_t kPaybackLowHp = 30;
 constexpr std::uint8_t kPaybackOdds = 64;
+// Disable (battle-moves.md, Disable): with the AI first, a draw for -1 at a target whose last move has no power,
+// else +1.
+constexpr std::uint8_t kDisableOdds = 100;
+// Endeavor (battle-moves.md, Endeavor): -1 at a target below 70%; else by the AI's own HP against a line that
+// depends on the order, -1 above it and +1 at or below it.
+constexpr std::uint32_t kEndeavorTargetHp = 70, kEndeavorSecondHp = 50, kEndeavorFirstHp = 40;
+// Feint (battle-moves.md, Feint): a draw at 64 to go on unless the target was seen to protect; a draw at 128 for +1
+// when the AI is wearing down; then by the target's Protect uses in a row, a draw for +1 or -2.
+constexpr std::uint8_t kFeintGoOdds = 64, kFeintWearOdds = 128, kFeintChainOdds = 128, kFeintSecondOdds = 192;
+constexpr std::uint8_t kFeintLongChain = 3;
+constexpr int kFeintLongChange = -2;
 // Protect and Detect (battle-moves.md, Protect and Detect, The trainer's AI).
 constexpr std::array<std::uint16_t, 2> kProtectBreakers{364, 467};  // Feint, Shadow Force
 // The marks that make a side worth stalling against: bad poison in the status word; Curse and infatuation in the
@@ -115,6 +126,29 @@ Result<void> scoreCharge(Scoring &c, std::size_t s, const Move &m) {
 bool stalled(const Battler &b) {
 	return (b.status & kStallStatus) != 0 || (b.condition & kStallCondition) != 0 ||
 	       (b.moveEffects & kStallMoveEffects) != 0;
+}
+
+// Flag 2's Feint (battle-moves.md, Feint).
+Result<void> scoreFeint(Scoring &c, std::size_t s) {
+	const bool seenProtect = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
+		return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == raw(Effect::Protect);
+	});
+	if (!seenProtect && c.chance(s, kFeintGoOdds, 0)) {
+		return {};
+	}
+	if (stalled(c.self)) {
+		c.chance(s, kFeintWearOdds, 1);
+	} else if (hpPercent(c.target) != kPercent && c.target.item != 0) {
+		return fail("battle: trainer AI flag 2 with Feint at a hurt target holding an item is not measured");
+	}
+	const bool chained = std::ranges::any_of(kProtectChain, [&](MoveId id) { return raw(id) == c.targetLast; });
+	const std::uint8_t chain = chained ? c.targetProtects : 0;
+	if (chain >= kFeintLongChain) {
+		c.score[s] += kFeintLongChange;
+	} else {
+		c.chance(s, chain == 1 ? kFeintSecondOdds : kFeintChainOdds, 1);
+	}
+	return {};
 }
 
 // Flag 2's Protect and Detect (battle-moves.md, Protect and Detect, The trainer's AI).
@@ -247,6 +281,32 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			c.score[s] -= 1;
 		} else if (targetFirst(c, 0) && own >= kPaybackLowHp) {
 			c.chance(s, kPaybackOdds, 1);
+		}
+	}
+	if (m.effect == Effect::Disable && !targetFirst(c, 1)) {
+		const bool known = c.targetLast != 0 && c.targetLast < c.data.moves.size();
+		if (!known || c.data.moves[c.targetLast].power == 0) {
+			c.chance(s, kDisableOdds, -1);
+		} else {
+			c.score[s] += 1;
+		}
+	}
+	if (m.effect == Effect::Endeavor) {
+		if (theirs < kEndeavorTargetHp) {
+			c.score[s] -= 1;
+		} else {
+			const std::uint32_t line = targetFirst(c, 1) ? kEndeavorSecondHp : kEndeavorFirstHp;
+			c.score[s] += own > line ? -1 : 1;
+		}
+	}
+	// Brave Bird: +1 with an ability that keeps the user from its recoil, unless the move hurts the target half or less.
+	if (m.effect == Effect::RecoilThird && moveScore(m, target, c.data) > kHalfScore &&
+	    (self.ability == raw(Ability::RockHead) || self.ability == raw(Ability::MagicGuard))) {
+		c.score[s] += 1;
+	}
+	if (m.effect == Effect::Feint) {
+		if (auto r = scoreFeint(c, s); !r) {
+			return r;
 		}
 	}
 	if (m.effect == Effect::FakeOut) {

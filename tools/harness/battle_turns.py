@@ -1014,6 +1014,38 @@ CASES.update({f"payback-{order}-{hp}-{k}": Case(
 	TRAINER, (0xB3000000 + 0x1D2E3F5 * k + i * 0x100 + hp) & 0xFFFFFFFF, None, 3,
 	{**LONG, (1, HP): u16(hp * 2), (1, 0x0C): u16(371) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
 	for i, (order, extra) in enumerate(ORDER.items()) for hp in (100, 20) for k in range(4)})
+# Flag 2's Disable (battle-moves.md, Disable): Disable (50) beside Tackle under flags 0x07, by the order, the player
+# using Tackle or Growl (45).
+CASES.update({f"disable-{order}-{last}-{k}": Case(
+	TRAINER, (0xB4000000 + 0x1D2E3F5 * k + i * 0x100 + move) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): u16(50) + u16(33), (1, 0x2C): bytes([10, 35]), (0, 0x0C): u16(move), (0, 0x2C): bytes([35]),
+	 **extra}, flags=0x07)
+	for i, (order, extra) in enumerate(ORDER.items()) for last, move in (("tackle", 33), ("growl", 45))
+	for k in range(4)})
+# Flag 2's Endeavor (battle-moves.md, Endeavor): Endeavor (283) beside Tackle under flags 0x07, by the order, the
+# player at 100% or 60%, the trainer's Pokémon at 100%, 45% or 30%.
+CASES.update({f"endeavor-{order}-{theirs}-{own}-{k}": Case(
+	TRAINER, (0xB5000000 + 0x1D2E3F5 * k + i * 0x10000 + theirs * 0x100 + own) & 0xFFFFFFFF, None, 2,
+	{**LONG, (0, HP): u16(theirs * 2), (1, HP): u16(own * 2), (1, 0x0C): u16(283) + u16(33),
+	 (1, 0x2C): bytes([5, 35]), **extra}, flags=0x07)
+	for i, (order, extra) in enumerate(ORDER.items()) for theirs in (100, 60) for own in (100, 45, 30)
+	for k in range(2)})
+# Flag 2's Brave Bird and Future Sight (battle-moves.md): Brave Bird (413) or Future Sight (248) beside Tackle under
+# flags 0x07, at a plain player or one of a type that resists it (Rock, Dark).
+CASES.update({f"f2hit-{name}-{setup}-{k}": Case(
+	TRAINER, (0xB7000000 + 0x1D2E3F5 * k + move * 0x100 + i) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
+	for name, move, resist in (("bbird", 413, 5), ("future", 248, 17))
+	for i, (setup, extra) in enumerate({"plain": {}, "resisted": {(0, TYPES): bytes([resist, resist])}}.items())
+	for k in range(4)})
+# Flag 2's Feint (battle-moves.md, Feint): Feint (364) beside Tackle under flags 0x07, at a player using Tackle or
+# Protect, or with the trainer's Pokémon badly poisoned.
+FEINT_SETUPS = {"plain": {}, "protect": {(0, 0x0C): u16(182) + u16(33), (0, 0x2C): bytes([10, 35])},
+                "toxic": {(1, 0x6C): bytes([0x80, 0x01])}}
+CASES.update({f"feint-{name}-{k}": Case(
+	TRAINER, (0xB8000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(364) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
+	for i, (name, extra) in enumerate(FEINT_SETUPS.items()) for k in range(6)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14
