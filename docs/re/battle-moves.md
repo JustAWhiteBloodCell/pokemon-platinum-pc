@@ -2538,3 +2538,19 @@ not know) under flags 0x07, and Poison Powder at either side's HP 100% or 40%: 4
 without Fake Out's, Imprison's and Poison Powder's terms, 81 of 99.
 
 **Not measured:** these effects under flags 3, 4, 6 and from 8.
+
+## Flag 2's raises
+
+The trainer's AI under flag 2 (Expert) for a move that raises its user's Attack one stage (effect 10: Meditate, Sharpen,
+Howl) or its Special Attack one stage (effect 13: Growth); the explainer read them first
+(`~/pt-explainer/out/ai-flag2-part4.txt`, A and E):
+
+- With the raised stage at 9 or more (+3), a draw, below 100 nothing, else -1. Otherwise, at its own HP exactly 100%, a
+  draw, below 128 nothing, else +2.
+- Then by its own HP: above 70%, nothing more; below 40%, -2; from 40% to 70%, a draw, below the move's odds nothing,
+  else -2. The odds are 40 for Attack and 70 for Special Attack.
+
+`confirmed` by `battle_turns.py`'s raise cases, Meditate (96) and Growth (74) beside Tackle under flags 0x07, at stage 6
+or 9 and HP 100%, 60% or 30%: 43 cases, 129 of 129 turns the same; without the ladder, 0 of 43.
+
+**Not measured:** the other raises under flag 2 (Defence, Speed, two stages and more), which the engine refuses.

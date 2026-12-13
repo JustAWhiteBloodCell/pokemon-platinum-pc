@@ -305,8 +305,9 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 	if (change->also != Hp && aiFlag::has(flags, aiFlag::Bit::Setup)) {
 		return fail("battle: trainer AI flag 3 with Calm Mind or Dragon Dance is not measured");
 	}
-	// Defense Curl has no flag 2 block (battle-moves.md, Flag 2's simple blocks).
-	if (change->self && expert && e != Effect::DefenseCurl) {
+	// Defense Curl has no flag 2 block (battle-moves.md, Flag 2's simple blocks); one-stage Attack and Special Attack
+	// raises have the ladder of battle-moves.md, Flag 2's raises.
+	if (change->self && expert && e != Effect::DefenseCurl && e != Effect::RaiseAttack && e != Effect::RaiseSpAttack) {
 		return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", e));  // O90
 	}
 	if (!change->self && expert) {

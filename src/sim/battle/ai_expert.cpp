@@ -113,6 +113,16 @@ constexpr int kCombatChange = -1;
 constexpr std::uint8_t kPursuitOdds = 128;
 constexpr int kPursuitFavour = 1;
 constexpr std::uint16_t kUTurnMove = 369;
+// Flag 2's raises (battle-moves.md, Flag 2's raises): the stage each raises, and the odds of its middle-HP draw.
+struct Raise {
+	Effect effect;
+	Stage stage;
+	std::uint8_t middleOdds;
+};
+constexpr std::array kRaises{Raise{Effect::RaiseAttack, Attack, 40}, Raise{Effect::RaiseSpAttack, SpAttack, 70}};
+constexpr std::uint8_t kRaiseHighStage = 9, kRaiseHighOdds = 100, kRaiseFullOdds = 128;
+constexpr int kRaiseHigh = -1, kRaiseFull = 2, kRaiseLow = -2;
+constexpr std::uint32_t kRaiseFullHp = 100, kRaiseHealthyHp = 70, kRaiseWeakHp = 40;
 // Fake Out and Imprison (battle-moves.md, Flag 2's simple blocks): Fake Out's +2; Imprison's draw for +2 on the turn
 // the AI's battler is past its first.
 constexpr int kFakeOutFavour = 2, kImprisonFavour = 2;
@@ -441,6 +451,19 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			           std::ranges::find(kStallEffects, c.data.moves[id].effect) != kStallEffects.end();
 		    })) {
 			return fail("battle: trainer AI flag 2 with Toxic or Leech Seed beside a stalling move is not measured");
+		}
+	}
+	const auto *raise = std::ranges::find_if(kRaises, [&](const Raise &r) { return m.effect == r.effect; });
+	if (raise != kRaises.end()) {
+		if (self.stages[raise->stage] >= kRaiseHighStage) {
+			c.chance(s, kRaiseHighOdds, kRaiseHigh);
+		} else if (own == kRaiseFullHp) {
+			c.chance(s, kRaiseFullOdds, kRaiseFull);
+		}
+		if (own < kRaiseWeakHp) {
+			c.score[s] += kRaiseLow;
+		} else if (own <= kRaiseHealthyHp) {
+			c.chance(s, raise->middleOdds, kRaiseLow);
 		}
 	}
 	if (m.effect == Effect::FakeOut) {

@@ -938,6 +938,14 @@ CASES.update({f"flag2-powder-{mine}-{theirs}-{k}": Case(
 	{(0, HP): u16(theirs * 2), (0, MAX_HP): u16(200), (1, HP): u16(mine * 2), (1, MAX_HP): u16(200),
 	 (1, 0x0C): u16(77) + u16(33), (1, 0x2C): bytes([35, 35])}, flags=0x07)
 	for mine in (100, 40) for theirs in (100, 40) for k in range(4)})
+# Flag 2's raises (battle-moves.md, Flag 2's raises): Meditate (96, Attack) and Growth (74, Special Attack) beside
+# Tackle under flags 0x07, the trainer's Pokémon's stage 6 or 9 and its HP 100%, 60% or 30%.
+RAISES = {"meditate": (96, 0x19), "growth": (74, 0x1C)}
+CASES.update({f"raise-{name}-{stage}-{hp}-{k}": Case(
+	TRAINER, (0xAB000000 + 0x1D2E3F5 * k + move * 0x10000 + stage * 0x100 + hp) & 0xFFFFFFFF, None, 3,
+	{(1, HP): u16(hp * 2), (1, MAX_HP): u16(200), (1, at): bytes([stage]),
+	 (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=0x07)
+	for name, (move, at) in RAISES.items() for stage in (6, 9) for hp in (100, 60, 30) for k in range(4)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14
