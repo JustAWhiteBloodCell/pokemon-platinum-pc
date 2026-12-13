@@ -15,20 +15,21 @@
 
 // Command 404's party screen, the contest's pick (field-menus.md, The contest's pick): each panel shows bank 453's
 // able or unable label where the HP is, and A on a member asks what to do with it in a smaller box, with ENTER (for
-// an able member), SUMMARY and CANCEL in a menu at the screen's bottom right.
+// an able member), SUMMARY and CANCEL in a menu at the screen's bottom right. Command 656's Day Care pick (party
+// screen mode 18) uses the same question and menu with entry 0x97 for ENTER and no labels: the panels show the HP.
 
 namespace pt::apps {
 
 // Bank 453 (kPartyBank): the panels' labels, the question with the member's name in buffer 0, and the menu's items.
 inline constexpr std::uint16_t kAbleEntry = 0xB4, kUnableEntry = 0xB5, kDoWhatEntry = 0x25;
-inline constexpr std::uint16_t kEnterEntry = 0x9A, kSummaryEntry = 0x92, kContestCancelEntry = 0x98;
+inline constexpr std::uint16_t kEnterEntry = 0x9A, kSummaryEntry = 0x92, kContestCancelEntry = 0x98, kStoreEntry = 0x97;
 // The menu's window is 12 tiles wide, two rows of tiles an item, its frame at the screen's bottom right.
 inline constexpr std::uint32_t kContestMenuColumns = 12;
 // The question's window in the message box: 13 tiles from tile column 2.
 inline constexpr std::uint32_t kDoWhatColumns = 13;
 
 struct ContestArt {
-	std::vector<std::uint16_t> able, unable, enter, summary, cancel;
+	std::vector<std::uint16_t> able, unable, enter, summary, cancel, store;
 	formats::Message doWhat;
 };
 [[nodiscard]] rom::Result<ContestArt> readContestArt(const fs::Tree &tree, const formats::Font &font);
@@ -39,6 +40,7 @@ struct ContestMenu {
 	std::uint8_t member = 0;
 	bool able = false;
 	std::uint8_t cursor = 0;
+	bool dayCare = false;  // 656's: the first item is kStoreEntry's
 	bool operator==(const ContestMenu &) const = default;
 };
 // ENTER, SUMMARY and CANCEL for an able member; SUMMARY and CANCEL for another.
@@ -46,8 +48,8 @@ struct ContestMenu {
 // One frame of the menu: Up and Down move the cursor round the items, Confirm takes the item under it and Cancel is
 // CANCEL. Returns the item taken, if any; `moved`, whether the cursor moved.
 [[nodiscard]] std::optional<ContestItem> stepContestMenu(ContestMenu &menu, const input::Actions &pressed, bool &moved);
-// The items' words, in order.
-[[nodiscard]] std::vector<std::vector<std::uint16_t>> contestRows(const ContestArt &art, bool able);
+// The items' words, in order; with `dayCare` the first is kStoreEntry's.
+[[nodiscard]] std::vector<std::vector<std::uint16_t>> contestRows(const ContestArt &art, bool able, bool dayCare = false);
 
 // The menu: `frame`'s window (the YES/NO menu's, MenuStyle::Plain) in the party's font and colours 1 and 2 of its
 // colour row 0, kContestMenuColumns wide and two rows of tiles an item; the cursor's arrow at the window's left,

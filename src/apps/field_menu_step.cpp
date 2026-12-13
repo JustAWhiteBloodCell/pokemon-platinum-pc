@@ -160,8 +160,11 @@ void FieldMenus::openScreens(const Game &game) {
 		}
 	}
 	if (game.scripts().partyScreen && !partyCursor_ && !partyPick_) {
-		// 677 opens the party screen over the field, the script waiting for its pick (field-menus.md, Picking a member).
-		partyCursor_ = 0;
+		// 677 opens the party screen over the field, the script waiting for its pick (field-menus.md, Picking a member);
+		// 656's starts on its slot.
+		const auto &pick = game.scripts().contestPick;
+		const std::size_t members = game.wild().party.size();
+		partyCursor_ = pick && pick->dayCare && pick->cursor < members ? pick->cursor : 0;
 		partyFrames_ = 0;
 		picking_ = true;
 	}

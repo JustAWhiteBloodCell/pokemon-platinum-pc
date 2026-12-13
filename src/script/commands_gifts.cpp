@@ -201,6 +201,28 @@ Result<Flow> onContestPick(Machine &m) {
 	return Flow::Continue;
 }
 
+// 656 (script-commands/600-699.md, Commands 656 and 657): the cursor's slot (a value); opens the party screen to pick
+// a member for the Day Care.
+Result<Flow> onOpenDayCarePick(Machine &m) {
+	auto cursor = values<1>(m);
+	if (!cursor) {
+		return std::unexpected(cursor.error());
+	}
+	ContestPick pick;
+	pick.cursor = static_cast<std::uint8_t>((*cursor)[0]);
+	pick.dayCare = true;
+	m.state().contestPick = pick;
+	return onOpenPartyPick(m);
+}
+
+// 657: two variables, the slot picked (kNoPartyPick for none) and 1 when the member was picked to see its summary.
+Result<Flow> onDayCarePick(Machine &m) {
+	if (m.state().contestPick && !m.state().contestPick->dayCare) {
+		return fail("657 after 404's screen");
+	}
+	return onContestPick(m);
+}
+
 Result<std::uint16_t> partyPickAnswer(Machine &m) {
 	if (!m.state().partyPick) {
 		return fail("403 with no party screen closed before it");
@@ -268,6 +290,8 @@ void addGiftCommands(Commands &c) {
 	c.set(Command::OpenPlainPick, onOpenPartyPick);
 	c.set(Command::OpenContestPick, onOpenContestPick);
 	c.set(Command::ContestPick, onContestPick);
+	c.set(Command::OpenDayCarePick, onOpenDayCarePick);
+	c.set(Command::DayCarePick, onDayCarePick);
 	c.set(Command::PartyPick, given(Command::PartyPick, partyPickAnswer));
 }
 

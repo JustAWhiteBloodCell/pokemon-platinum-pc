@@ -104,6 +104,51 @@ void contestPickInPlay(const rom::Image &image) {
 	std::printf("field_menu_test: 404's party screen opens a member's menu, enters it and picks SUMMARY\n");
 }
 
+// 656's Day Care pick in play (party screen mode 18): the cursor starts on 656's slot; A on a member opens the menu
+// with the pick's word first, an egg's without it; the pick answers 657 with the member, B on the list with none.
+void dayCarePickInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	for (const bool back : {false, true}) {
+		apps::PlayOptions options;
+		options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+		options.zone = 342;
+		options.at = std::array<std::int32_t, 2>{115, 854};
+		options.party = {sim::battle::Battler{.species = 387, .level = 5, .hp = 20, .maxHp = 20},
+						 sim::battle::Battler{.species = 390, .level = 5, .hp = 19, .maxHp = 19}};
+		options.party[0].egg = true;
+		options.scripts.partyScreen = true;
+		options.scripts.contestPick = script::ContestPick{.cursor = 1, .dayCare = true};
+		auto game = apps::Game::create(image, options);
+		auto menus = apps::FieldMenus::create(tree);
+		PT_CHECK(game && menus);
+		if (!game || !menus) {
+			return;
+		}
+		std::vector<std::string> errors;
+		const auto press = [&](std::optional<input::Action> a) {
+			input::Actions pressed;
+			if (a) {
+				pressed.set(static_cast<std::size_t>(*a));
+			}
+			return apps::stepMenusInPlay(*menus, **game, pressed, {}, errors);
+		};
+		using input::Action;
+		PT_CHECK(press(std::nullopt) && menus->picking() && menus->party() == 1u);
+		PT_CHECK(press(Action::Up) && press(Action::Confirm) && (menus->contestMenu() == apps::ContestMenu{0, false, 0, true}));
+		PT_CHECK(press(Action::Cancel) && !menus->contestMenu());
+		if (back) {
+			PT_CHECK(press(Action::Cancel) && !menus->picking());
+		} else {
+			PT_CHECK(press(Action::Down) && press(Action::Confirm) && (menus->contestMenu() == apps::ContestMenu{1, true, 0, true}));
+			PT_CHECK(press(Action::Confirm) && !menus->picking());
+		}
+		const auto &s = (*game)->scripts();
+		PT_CHECK(!s.partyScreen && s.partyPick == (back ? script::kNoPartyPick : 1) && errors.empty());
+		PT_CHECK(s.contestPick && s.contestPick->dayCare && !s.contestPick->summary);
+	}
+	std::printf("field_menu_test: 656's party screen starts on its slot, picks a member or none\n");
+}
+
 // 187's screen in play (field-menus.md, Naming a member): keys only from kNamingKeysFrom frames after it opens; after
 // OK it covers the field while it fades out, kNamingClosing frames. Its picture: black at first, then the member's icon
 // left of the name's window and its gender sign right of it; after OK the prompt goes dark first.

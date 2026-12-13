@@ -528,4 +528,17 @@ void bag6() {
 		PT_CHECK(script::variable(s, 0x8000) == answer && s.dayCareAsk.has_value() == asked);
 		PT_CHECK(s.items.size() == (slot == 0 && room ? 1u : 0u));
 	}
+	// 656 opens the party screen at its slot for the Day Care; 657 gives the pick and the summary (party-mode18).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(openDayCarePick).u16(2).op(dayCarePick).u16(0x8000).u16(0x8001).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		PT_CHECK(s.partyScreen && s.contestPick && s.contestPick->dayCare && s.contestPick->cursor == 2);
+		PT_CHECK(script::choosePartyMember(s, 1, true) && script::step(s, commands, one(file), {}));
+		PT_CHECK(script::variable(s, 0x8000) == 1 && script::variable(s, 0x8001) == 1 && !s.contestPick);
+		PT_CHECK(s.contexts.empty());
+	}
 }

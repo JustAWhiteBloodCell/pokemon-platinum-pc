@@ -322,7 +322,8 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		if (medicine_ && medicine_->member < shown.size() && shown[medicine_->member]) {
 			shown[medicine_->member]->hp = medicineHpShown(*medicine_);
 		}
-		const bool contest = std::ranges::any_of(shown, [](const auto &m) { return m && m->able; });
+		const bool labelled = std::ranges::any_of(shown, [](const auto &m) { return m && m->able; });
+		const bool contest = labelled || (contestMenu_ && contestMenu_->dayCare);
 		if (contest && !contestArt_) {
 			auto art = readContestArt(*tree_, partyArt_.font);
 			if (!art) {
@@ -347,7 +348,9 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 				drawMedicine(picture, *medicineArt_, partyArt_.font, partyArt_.box, *medicine_);
 			}
 			if (contest) {
-				drawContestLabels(picture, partyArt_, *contestArt_, shown);
+				if (labelled) {
+					drawContestLabels(picture, partyArt_, *contestArt_, shown);
+				}
 				if (contestMenu_ && shown[contestMenu_->member]) {
 					drawContestQuestion(picture, partyArt_, *contestArt_, shown[contestMenu_->member]->name);
 				}
@@ -376,7 +379,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			overlays_.push_back({{256 - w, 192 - h}, {w, h}, memberTexture_.get()});
 		}
 		if (contestMenu_ && contestArt_) {
-			const auto rows = contestRows(*contestArt_, contestMenu_->able);
+			const auto rows = contestRows(*contestArt_, contestMenu_->able, contestMenu_->dayCare);
 			if (contestWindowDrawn_ != contestMenu_ || !memberTexture_) {
 				// The member menu's texture: the two menus are never open together.
 				render::Picture menu = contestMenuPicture(menu_, partyArt_, rows, contestMenu_->cursor);

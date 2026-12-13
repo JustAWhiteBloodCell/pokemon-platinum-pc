@@ -290,7 +290,7 @@ void FieldMenus::takeParty(const Game &game) {
 									   b.maxHp, b.species,
 									   b.item == 0 ? HeldMark::None : mail ? HeldMark::Mail : HeldMark::Item};
 	}
-	if (const auto &contest = game.scripts().contestPick; contest && picking_) {
+	if (const auto &contest = game.scripts().contestPick; contest && !contest->dayCare && picking_) {
 		// 404's terms (field-menus.md, The contest's pick): the ribbons are section C's word (kRibbonWords' third).
 		const formats::Save *saved = game.startSave();
 		std::span<const formats::PartyMember> savedParty;
@@ -402,8 +402,12 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 		++partyFrames_;
 		const auto [back, pick] = stepPartyCursor(party.size(), pressed);
 		const std::uint8_t cursor = *partyCursor_;
+		const auto &asked = game.scripts().contestPick;
 		if (picking_ && pick && cursor < members_.size() && members_[cursor] && members_[cursor]->able) {
 			contestMenu_ = ContestMenu{cursor, *members_[cursor]->able, 0};
+			sounds_.push_back(kChoiceSound);
+		} else if (picking_ && pick && asked && asked->dayCare && cursor < party.size()) {
+			contestMenu_ = ContestMenu{cursor, !party[cursor].egg, 0, true};  // no refusal first (O214)
 			sounds_.push_back(kChoiceSound);
 		} else if (picking_ && (back || pick)) {
 			partyPick_ = pick ? std::optional<std::uint8_t>(cursor) : std::nullopt;

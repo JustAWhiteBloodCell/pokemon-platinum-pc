@@ -714,6 +714,15 @@ Evidence: the explainer gave the entries, places and colours (`likely`). `tools/
 `confirmed`: the screen as it opens, Turtwig's menu and Chimchar's (may not enter) against `pt_menu --contest`, every
 pixel equal. `field_menu_test` opens both menus, cancels each, enters Turtwig and picks its SUMMARY.
 
+### The Day Care's pick
+
+Command 656 (script-commands/600-699.md, Commands 656 and 657) opens the same screen in the game's mode 18, with
+`ScriptState::contestPick` marked `dayCare`. The cursor starts on 656's slot. The panels are mode 0's, with the HP
+(the explainer's reading, `likely`; not compared in pictures). A on a member opens the contest's question and menu,
+with bank 453's entry 0x97 in place of ENTER; an egg's menu has only SUMMARY and CANCEL. The pick and SUMMARY close the
+screen with the member, B on the list with none; 657 tells them apart. `tools/harness/day_care_pick.py` confirms the
+answers. The game asks before it picks a member that holds a Ball Capsule; the engine does not (O214).
+
 ### Giving an item
 
 GIVE in the field bag's item menu opens the party screen in its give mode over the bag (`apps::Give`,

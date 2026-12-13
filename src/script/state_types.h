@@ -498,6 +498,9 @@ constexpr GroupRecords newGroupRecords() {
 struct ContestPick {
 	std::uint8_t cursor = 0, category = 0, rank = 0;
 	bool summary = false;  // the member was picked to see its summary (choosePartyMember), which 405 gives
+	// 656's pick for the Day Care (party screen mode 18): no rank or category, the menu's first item the pick's word,
+	// none for an egg; 657 gives the pick and the summary.
+	bool dayCare = false;
 	bool operator==(const ContestPick &) const = default;
 };
 inline constexpr std::size_t kContestMoves = 2;

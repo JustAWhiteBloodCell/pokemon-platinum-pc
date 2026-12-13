@@ -302,6 +302,8 @@ enum class Command : std::uint16_t {
 	PartyPick = 403,
 	OpenContestPick = 404,
 	ContestPick = 405,
+	OpenDayCarePick = 656,
+	DayCarePick = 657,
 	PartyMemberSpecies = 408,
 	HatchedCount = 410,
 	CountFitBut = 411,

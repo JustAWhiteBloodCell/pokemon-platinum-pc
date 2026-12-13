@@ -28,7 +28,8 @@ rom::Result<ContestArt> readContestArt(const fs::Tree &tree, const formats::Font
 	}
 	const auto &b = *bank;
 	return ContestArt{characters(b[kAbleEntry]), characters(b[kUnableEntry]), characters(b[kEnterEntry]),
-					  characters(b[kSummaryEntry]), characters(b[kContestCancelEntry]), b[kDoWhatEntry]};
+					  characters(b[kSummaryEntry]), characters(b[kContestCancelEntry]), characters(b[kStoreEntry]),
+					  b[kDoWhatEntry]};
 }
 
 std::vector<ContestItem> contestItems(bool able) {
@@ -59,10 +60,10 @@ std::optional<ContestItem> stepContestMenu(ContestMenu &menu, const input::Actio
 	return std::nullopt;
 }
 
-std::vector<std::vector<std::uint16_t>> contestRows(const ContestArt &art, bool able) {
+std::vector<std::vector<std::uint16_t>> contestRows(const ContestArt &art, bool able, bool dayCare) {
 	std::vector<std::vector<std::uint16_t>> rows;
 	for (const ContestItem item : contestItems(able)) {
-		rows.push_back(item == ContestItem::Enter	  ? art.enter
+		rows.push_back(item == ContestItem::Enter	  ? (dayCare ? art.store : art.enter)
 					   : item == ContestItem::Summary ? art.summary
 													  : art.cancel);
 	}
