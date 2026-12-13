@@ -26,6 +26,7 @@ const Family kMementoFamily{.handler = playMemento, .chosen = true, .aimed = tru
 const Family kMultiHitFamily{.handler = playMultiHit, .chosen = true, .aimed = true};
 const Family kBeatUpFamily{.handler = playBeatUp, .chosen = true, .aimed = true};
 const Family kFixedFamily{.handler = playFixed, .chosen = true, .aimed = true};
+const Family kOneHitFamily{.handler = playOneHit, .chosen = true, .aimed = true};
 // Counter and Mirror Coat pick their own target (battle-moves.md, Counter and Mirror Coat).
 const Family kCounterFamily{.handler = playCounter, .varies = true, .aimed = true};
 const Family kStatusFamily{.handler = playStatus, .chosen = true, .aimed = true};
@@ -101,7 +102,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 179> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 180> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -146,6 +147,7 @@ const std::array<std::pair<Effect, const Family *>, 179> kFamilies{{
 	{Effect::BeatUp, &kBeatUpFamily},  // battle-moves.md, Beat Up
 	{Effect::DoubleHit, &kMultiHitFamily},
 	{Effect::LevelDamage, &kFixedFamily},
+	{Effect::OneHitKnockOut, &kOneHitFamily},
 	{Effect::Psywave, &kFixedFamily},
 	{Effect::SonicBoom, &kFixedFamily},
 	{Effect::DragonRage, &kFixedFamily},

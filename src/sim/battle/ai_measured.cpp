@@ -187,7 +187,11 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (targetGuarded && std::ranges::find(kGuardUnmeasured, static_cast<Effect>(e)) != kGuardUnmeasured.end()) {
 		return fail(std::format("battle: the trainer AI with effect {} at a side under Safeguard is not measured", e));
 	}
-	if (!aiDamaging(m) && !statChange(m) && std::ranges::find(kStatusMeasured, static_cast<Effect>(e)) == kStatusMeasured.end()) {
+	// The one-hit knock-outs: flag 0 tests the immunity past the power, flag 1 reads Sturdy and the levels, and flag 2
+	// draws (battle-moves.md, Horn Drill): not measured.
+	const bool unmeasuredStatus = !aiDamaging(m) && !statChange(m) &&
+	                              std::ranges::find(kStatusMeasured, static_cast<Effect>(e)) == kStatusMeasured.end();
+	if (unmeasuredStatus || e == raw(Effect::OneHitKnockOut)) {
 		return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", e));
 	}
 	if (m.type == Type::Electric && aiDamaging(m) &&

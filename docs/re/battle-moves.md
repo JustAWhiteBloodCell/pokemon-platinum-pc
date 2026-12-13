@@ -476,6 +476,29 @@ recorder's usual 300 frames: these cases run 900. Trainer's Pokémon with the tw
 read; the engine refuses that choice (5 turns). Refused, as not measured: a double battle, a holder knocked out by a
 move that does not go through the hit's faint, and the AI under flag 2 (it draws, 0x130A).
 
+## Horn Drill
+
+**Effect 38** (Horn Drill 32, Guillotine 12, Fissure 90) makes no critical draw and no damage roll. Its one
+draw is its own accuracy test: a hit when the draw out of 100 is below the move's accuracy plus the user's
+level less the target's, and the user's level is at least the target's; the draw is made at a higher target
+too, and then the move always misses. A hit takes all the target's HP. At a type the move cannot touch (a
+Ghost for Horn Drill) the draw is made and the move has no effect. The explainer's reading
+(`~/pt-explainer/out/effects-177-46-38-101-260-253.txt` 3, `ohko-draws.txt`): Sturdy ends the move with no
+draw, and Lock-On, Mind Reader and No Guard skip the draw, leaving the level test.
+
+The one-hit KO's message comes before the experience: the game gives it about 450 frames after the faint, not
+300 as after other moves, so `battle_turns.py` records these cases later (`settle`). Recorded at 300, the
+experience read before it was given and every KO turn looked 1 or 2 draws off.
+
+`confirmed`: `battle_turns.py`'s ohko cases, a wild Starly's Horn Drill at the player with the Starly's level
+above, equal to and below the player's; the player's at the Starly, at a Ghost-type Starly, and the player's
+Tackle at the Starly at 1 HP: 48 cases, 150 of 150 turns the same. Without the level bonus to the chance, 146
+of 150; without the level test, 132 of 139; without the faint handled as a damaging move's, 147 of 150.
+
+**Not measured:** Sturdy, No Guard, Lock-On and Mind Reader; double battles; the trainer AI with these moves
+(flag 0 tests the immunity past the power, flag 1 reads Sturdy and the levels, flag 2 draws). The engine
+refuses them.
+
 ## Psywave
 
 **Effect 88** (Psywave, move 149, a foe): fixed damage of the user's level times *n* over 10, rounded down and at

@@ -72,6 +72,7 @@ enum class Effect : std::uint16_t {
 	Copycat = 242,   // the last move any battler used, played as if chosen
 	Assist = 180,    // a move of another party member's, picked by a draw
 	MirrorMove = 9,  // the last move that hit the user, played as if chosen
+	OneHitKnockOut = 38,  // Horn Drill, Guillotine, Fissure: the target's HP, by a level-weighted draw
 	LevelDamage = 87,
 	Psywave = 88,  // the user's level times 5 to 15, over 10, from a draw
 	Counter = 89,  // twice the last physical hit taken this turn, at its dealer

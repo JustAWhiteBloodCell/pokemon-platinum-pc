@@ -123,6 +123,7 @@ Result<Move> poweredAt(const Context &c, std::uint8_t target);
 Result<void> playDamage(Context &c);
 Result<void> playMagnitude(Context &c);
 Result<void> playTriAttack(Context &c);
+Result<void> playOneHit(Context &c);
 Result<void> playRage(Context &c);
 Result<void> playRollout(Context &c);
 Result<void> playSelfdestruct(Context &c);

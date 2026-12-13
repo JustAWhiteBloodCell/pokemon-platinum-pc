@@ -82,7 +82,8 @@ class Case(NamedTuple):
 	items: tuple = ()  # the trainer's bag items, up to four, written over its own (the AI's work area + 0x39C)
 	compared: bool = False  # record the speeds the last compare stored (Gyro Ball, battle-moves.md)
 	tail: int = 300   # frames run after a battler's HP reaches 0 when the fallen holds a Destiny Bond, until both
-	                  # sides' HP are 0 (a fall with no bond waits 300)
+	                  # sides' HP are 0 (a fall with no bond waits `settle`)
+	settle: int = 300   # frames run after a faint with no bond before the record, the experience given by then
 
 
 def u16(v: int) -> bytes:
@@ -1179,6 +1180,20 @@ CASES.update({f"dance2-{order}-{own}-{k}": Case(
 	{**LONG, (1, HP): u16(own * 2), (1, 0x0C): u16(349) + u16(33), (1, 0x2C): bytes([20, 35]), **extra},
 	flags=0x07, compared=True)
 	for i, (order, extra) in enumerate(ORDER.items()) for own in (100, 40) for k in range(5)})
+# Horn Drill (32, effect 38; battle-moves.md, Horn Drill): the wild Starly's against the player, the Starly's level
+# above, equal to or below the player's; and the player's against the Starly using Tackle, and at a Ghost-type one;
+# and the player's Tackle at the Starly at 1 HP. The one-hit KO's message comes before the experience, so each case
+# is recorded 450 frames after a faint.
+OHKO = {
+	"wild-above": {(1, 0x0C): u16(32), (1, 0x2C): bytes([5]), (1, LEVEL): bytes([20])},
+	"wild-equal": {(1, 0x0C): u16(32), (1, 0x2C): bytes([5])},
+	"wild-below": {(1, 0x0C): u16(32), (1, 0x2C): bytes([5]), (1, LEVEL): bytes([3])},
+	"player": {(0, 0x0C): u16(32), (0, 0x2C): bytes([5]), (0, LEVEL): bytes([30])},
+	"tackle": {(0, 0x0C): u16(33), (0, 0x2C): bytes([5]), (0, LEVEL): bytes([30]), (1, HP): u16(1)},
+	"ghost": {(0, 0x0C): u16(32), (0, 0x2C): bytes([5]), (0, LEVEL): bytes([30]), (1, TYPES): bytes([7, 7])},
+}
+CASES.update({f"ohko-{name}-{k}": Case(WILD, (0xBD000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, **extra}, settle=450) for i, (name, extra) in enumerate(OHKO.items()) for k in range(8)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14
@@ -2306,7 +2321,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			turns.append(f"turn {state['rng']:08x} {-1 if held else 2} {state['lines']}")
 			break
 		waited = n.frame - ended if ended is not None else 0
-		if ended is not None and (waited >= 300 if not bonded else (hp(0) == 0 and hp(1) == 0 and waited >= 300)
+		if ended is not None and (waited >= case.settle if not bonded else (hp(0) == 0 and hp(1) == 0 and waited >= 300)
 		                          or waited >= case.tail) and not (case.switch == "faint" and not switched and hp(0) == 0):
 			turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
 			break

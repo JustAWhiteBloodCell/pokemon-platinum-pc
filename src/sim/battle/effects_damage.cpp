@@ -342,6 +342,44 @@ Result<void> playFixed(Context &c) {
 	return {};
 }
 
+// Horn Drill and the one-hit knock-outs (battle-moves.md, Horn Drill): one draw, a hit when it is below the move's
+// accuracy plus the user's level less the target's and the user is at least the target's level; a hit takes all
+// the target's HP. No critical hit or random factor. Sturdy, No Guard, Lock-On and a double battle are refused.
+Result<void> playOneHit(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	const Battler &self = s.battlers[c.who];
+	Battler &foe = s.battlers[target];
+	if (s.count == kDoubleCount || foe.ability == Ability::Sturdy || self.ability == Ability::NoGuard ||
+	    foe.ability == Ability::NoGuard || (s.locked[target] != 0 && s.lockedBy[target] == c.who)) {
+		return fail("battle: a one-hit knock-out at Sturdy, with No Guard or Lock-On, or in a double battle is not "
+		            "measured");
+	}
+	Action a = actionOf(c, target);
+	const std::uint32_t draw = s.rng.next() % kPercent;
+	const bool higher = self.level >= foe.level;
+	a.hit = higher && draw < std::uint32_t{c.move.accuracy} + self.level - foe.level && !shielded(c, target, c.move);
+	if (unhurt(c.move, foe, c.data.types)) {
+		a.hit = false;
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	if (a.hit) {
+		if (auto r = touchUnmeasured(c, target); !r) {
+			return r;
+		}
+		a.damage = taken(c, target, foe.hp);
+		strike(c, target, a.damage);
+		if (auto r = fainted(c, target); !r) {
+			return r;
+		}
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Counter and Mirror Coat (battle-moves.md, Counter and Mirror Coat): twice the last physical (special) hit
 // the user took this turn, at the foe that dealt it, with no critical or random factor. One accuracy draw;
 // with no such hit or with its dealer down it fails as a miss; a pass after a hit.
