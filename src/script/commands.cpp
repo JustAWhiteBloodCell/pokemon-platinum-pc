@@ -778,6 +778,7 @@ Commands Commands::engine() {
 	addFrontierCommands(c);
 	addRecordCommands(c);
 	addBattleCommands(c);
+	addBerryCommands(c);
 	return c;
 }
 

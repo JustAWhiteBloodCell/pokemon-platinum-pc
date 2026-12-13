@@ -100,6 +100,8 @@ void saveAndLoad() {
 	s.roamersStarted = {3, 4, 5};
 	s.soundsStopped = {0x5DC};
 	s.berriesPlanted = {1, 64};
+	s.mulchLaid = 0;
+	s.berriesPicked = true;
 	s.treePose = script::kTreePoseUsual;
 	s.screen = script::Screen::CardPick;
 	s.mysteryGiftGiven = true;

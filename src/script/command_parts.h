@@ -63,6 +63,12 @@ template <class Answer> Commands::Meaning given(Command command, Answer answer) 
 	};
 }
 
+// Game record `id` gains `amount`, the sum taken in 32 bits, up to its cap; `command` names the asker
+// (commands_records.cpp).
+Result<Flow> addToRecord(Machine &m, std::uint16_t command, std::uint16_t id, std::uint32_t amount);
+// Score event `event`'s points join the trainer score, up to kScoreMax; `command` names the asker.
+Result<Flow> addScoreEvent(Machine &m, std::uint16_t command, std::uint16_t event);
+
 // Each file's commands, put in `c`.
 void addFlowCommands(Commands &c);
 void addSoundCommands(Commands &c);
@@ -85,5 +91,6 @@ void addSaveCommands(Commands &c);
 void addFrontierCommands(Commands &c);
 void addRecordCommands(Commands &c);
 void addBattleCommands(Commands &c);
+void addBerryCommands(Commands &c);
 
 }  // namespace pt::script

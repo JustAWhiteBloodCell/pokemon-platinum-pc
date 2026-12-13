@@ -133,24 +133,6 @@ void flow2() {
 		as.message->otherGlyphs = true;
 		PT_CHECK(script::load(script::save(as)) == as);
 	}
-	// 387 asks whoever keeps the save to plant a berry (an item, a value) in the script's tree, in the same frame; an
-	// item that is no berry is refused (tools/harness/script_plant_berry.py).
-	{
-		Builder pb(1);
-		pb.entry(0);
-		pb.op(setNumber).u16(0x8000).u16(150).op(plantBerry).u16(0x8000).op(plantBerry).u16(149).op(cmd::end);
-		const Blob pf = pb.done();
-		script::ScriptState ps;
-		PT_CHECK(script::start(ps, one(pf), {0, 0, 0}) && script::step(ps, commands, one(pf), {}) && ps.contexts.empty());
-		PT_CHECK((ps.berriesPlanted == std::vector<std::uint8_t>{2, 1}) && script::load(script::save(ps)) == ps);
-		for (const std::uint16_t item : {std::uint16_t{148}, std::uint16_t{213}}) {
-			Builder bad(1);
-			bad.entry(0);
-			bad.op(plantBerry).u16(item).op(cmd::end);
-			script::ScriptState none;
-			PT_CHECK(!runAll(none, bad.done()));
-		}
-	}
 	// 540 asks whoever keeps the save to start roaming Pokémon, in order, in the same frame; past 5 is refused
 	// (tools/harness/script_roamer.py).
 	{

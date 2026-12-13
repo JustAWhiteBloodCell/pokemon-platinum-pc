@@ -68,6 +68,9 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const std::uint8_t berry : s.berriesPlanted) {
 		put(out, berry, 1);
 	}
+	put(out, s.mulchLaid ? 1 : 0, 1);
+	put(out, s.mulchLaid.value_or(0), 1);
+	put(out, s.berriesPicked ? 1 : 0, 1);
 	put(out, s.treePose ? 1 : 0, 1);
 	put(out, s.treePose.value_or(0), 1);
 	put(out, s.screen ? static_cast<std::uint8_t>(*s.screen) : 0, 1);
@@ -231,6 +234,14 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 		}
 		s.berriesPlanted.push_back(static_cast<std::uint8_t>(berry));
 	}
+	const auto laid = r.get(1), mulch = r.get(1), picked = r.get(1);
+	if (laid > 1 || mulch > kMulches || (laid == 0 && mulch != 0) || picked > 1) {
+		return fail("the script state has a bad berry tree change");
+	}
+	if (laid == 1) {
+		s.mulchLaid = static_cast<std::uint8_t>(mulch);
+	}
+	s.berriesPicked = picked == 1;
 	const auto posed = r.get(1), pose = r.get(1);
 	if (posed > 1 || pose > kTreePoseUsual || (posed == 0 && pose != 0)) {
 		return fail("the script state has a bad pose at a berry tree");

@@ -248,6 +248,8 @@ Result<Flow> onCountRecord(Machine &m) {
 	return Flow::Continue;
 }
 
+}  // namespace
+
 // Game record `id` gains `amount`, the sum taken in 32 bits, up to its cap; `command` names the asker.
 Result<Flow> addToRecord(Machine &m, std::uint16_t command, std::uint16_t id, std::uint32_t amount) {
 	if (id >= kRecordCount) {
@@ -262,6 +264,21 @@ Result<Flow> addToRecord(Machine &m, std::uint16_t command, std::uint16_t id, st
 	record = sum < caps[id] ? sum : caps[id];
 	return Flow::Continue;
 }
+
+Result<Flow> addScoreEvent(Machine &m, std::uint16_t command, std::uint16_t event) {
+	const auto &points = m.input().scorePoints;
+	if (points.empty()) {
+		return fail(std::format("{} asks for the score's points, and no code is given here", command));
+	}
+	if (event >= points.size()) {
+		return fail(std::format("{} with event {}: past the points table", command, event));
+	}
+	std::uint32_t &score = m.state().score;
+	score = std::min(score + std::uint32_t{points[event]}, kScoreMax);
+	return Flow::Continue;
+}
+
+namespace {
 
 // 821 (script-commands/800-899.md, Command 821): game record n (a number) gains a 4-byte amount (a number).
 Result<Flow> onAddToRecord(Machine &m) {
@@ -331,16 +348,7 @@ Result<Flow> onAddScore(Machine &m, Command command) {
 	if (!event) {
 		return std::unexpected(event.error());
 	}
-	const auto &points = m.input().scorePoints;
-	if (points.empty()) {
-		return fail(std::format("{} asks for the score's points, and no code is given here", command));
-	}
-	if (*event >= points.size()) {
-		return fail(std::format("{} with event {}: past the points table", command, *event));
-	}
-	std::uint32_t &score = m.state().score;
-	score = std::min(score + std::uint32_t{points[*event]}, kScoreMax);
-	return Flow::Continue;
+	return addScoreEvent(m, static_cast<std::uint16_t>(command), *event);
 }
 
 // 608 and 778 (script-commands/600-699.md, Commands 608 and 778): an event as written; its points go to the trainer

@@ -78,9 +78,13 @@ the world's time.
 
 ## Commands
 
-The patch is the talked-to person's parameter 0 (`Input::patch`, the record and its index). 381-385 read it; 386
-(mulch), 387 (plant) and 389 (pick) are requests in `ScriptState` that play applies at the step's end with the bag
-and the records; 388 turns the watering can on and off, and play waters the patch beside the player on each step.
+The patch is the talked-to person's parameter 0. Whoever keeps the save gives its record in `Input::berryTree`
+(berry, stage, mulch, moisture, berries ready). 381-385 read it, as the script's own changes not yet made leave it
+(`commands_berries.cpp`). 386 (mulch), 387 (plant) and 389 (pick) are requests in `ScriptState` (`mulchLaid`,
+`berriesPlanted`, `berriesPicked`) for play to apply at the step's end, the pick first, then the mulch, then the
+planting. The script makes the rest itself: 387's game record 4, and 389's berries (a bag change) and score event 0.
+388 turns the watering can on and off, and play waters the patch beside the player on each step. Play gives no
+`Input::berryTree` and applies none of the requests yet (O150).
 
 ## Sprites
 
@@ -91,6 +95,6 @@ berry's three pictures at 3-5 from the overlay table the game reads (row = berry
 
 1. formats: section 10's records read and written; nuts_data's H, D, Y; checkers on every member.
 2. sim/berries: Garden, grow, plant, mulch, water, pick, with unit tests of each rule.
-3. script: 381-389 on `Input::patch` and the requests; the ROM pass gives a patch.
+3. script: 376-389 on `Input::berryTree` and the requests (done); the ROM pass gives a patch.
 4. play: the garden in the state and the save, growth by the state's clock, the requests, the watering can.
 5. field: the patch sprites by stage.

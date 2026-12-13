@@ -62,6 +62,21 @@ using ItemPocket = std::function<rom::Result<std::uint8_t>(std::uint16_t item)>;
 using ItemRoom =
 	std::function<rom::Result<bool>(std::uint16_t item, std::uint16_t n, std::span<const ItemChange> pending)>;
 
+// Whether a pocket of the bag (0-7) holds any item (378), with the changes not yet applied made first.
+using PocketHolds = std::function<rom::Result<bool>(std::uint8_t pocket, std::span<const ItemChange> pending)>;
+
+// The berry tree the script runs for, as the save holds it (docs/design/berries.md, State; script-commands/300-399.md,
+// Commands 381-385): the berry (1-64, or 0 for none), the stage (0-5), the mulch (1-4, or 0), the moisture (0-100)
+// and the berries ready.
+struct BerryTree {
+	std::uint8_t berry = 0;
+	std::uint8_t stage = 0;
+	std::uint8_t mulch = 0;
+	std::uint8_t moisture = 0;
+	std::uint16_t ready = 0;
+	bool operator==(const BerryTree &) const = default;
+};
+
 // A look a player may take (script-commands/200-299.md, Commands 217 and 340-342): its id and the trainer class it is
 // named by.
 struct Look {
@@ -334,6 +349,10 @@ struct Input {
 	std::optional<std::uint8_t> ribbonCount = {};
 	// The zone's weather as the field holds it (sim::FieldState::weather), asked by 789; none where no field is.
 	std::optional<std::uint16_t> weather = {};
+	PocketHolds pocketHolds = {};  // asked by 378; empty where no bag is given, and 378 then fails
+	// The berry tree of the person talked to (their field 0), asked by 381-385 and 389; none where the person is no
+	// tree or no save is given, and they then fail.
+	std::optional<BerryTree> berryTree = {};
 };
 
 // What a command leaves its script to do next.

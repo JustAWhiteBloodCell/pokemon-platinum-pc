@@ -54,6 +54,11 @@ struct ScriptState {
 	// Asked by 387, in order: the berry (1 to kBerries) to plant in the tree the script runs for, for whoever keeps
 	// the save to plant and clear this. Play plants none yet (O150).
 	std::vector<std::uint8_t> berriesPlanted;
+	// Asked by 386: the mulch (1 to kMulches, or 0 for none) to lay in the tree the script runs for; and by 389: that
+	// tree's berries are picked and its record cleared. Whoever keeps the save makes the changes, the pick first, then
+	// the mulch, then `berriesPlanted`, and clears these. Play makes none yet (O150).
+	std::optional<std::uint8_t> mulchLaid;
+	bool berriesPicked = false;
 	// Asked by 388, for whoever draws the player to take and clear: `kTreePoseCrouch` (the pose at a berry tree, held
 	// `kTreePoseFrames`) or `kTreePoseUsual` (back to the form for walking, the bicycle or surfing). Play shows neither
 	// yet (O152).

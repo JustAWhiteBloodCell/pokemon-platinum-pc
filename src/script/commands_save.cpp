@@ -365,26 +365,6 @@ Result<Flow> onTreePose(Machine &m) {
 	return Flow::Yield;
 }
 
-// 387 (script-commands/300-399.md, Command 387): an item (a value), the berry to plant in the tree the script runs for,
-// asked of whoever keeps the save; the script goes on at once. The game takes any item; the engine refuses one that is
-// not a berry, and more than kBerries at once.
-Result<Flow> onPlantBerry(Machine &m) {
-	auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
-	if (!item) {
-		return std::unexpected(item.error());
-	}
-	if (*item < kFirstBerryItem || *item >= kFirstBerryItem + kBerries) {
-		return fail(std::format("387 with item {}: the berries are items {}-{}", *item, kFirstBerryItem,
-								kFirstBerryItem + kBerries - 1));
-	}
-	auto &asked = m.state().berriesPlanted;
-	if (asked.size() >= kBerries) {
-		return fail(std::format("387: more than {} berries asked at once", kBerries));
-	}
-	asked.push_back(static_cast<std::uint8_t>(*item - kFirstBerryItem + 1));
-	return Flow::Continue;
-}
-
 // 540 (script-commands/500-599.md, Command 540): a byte, the roaming Pokémon to start, asked of whoever keeps the save;
 // the script goes on at once. The game asserts past 5; the engine refuses it, and more than kRoamers at once.
 Result<Flow> onStartRoamer(Machine &m) {
@@ -669,7 +649,6 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::FameEntries, onFameEntries);
 	c.set(Command::TransferFull, given(Command::TransferFull, transferFullAnswer));
 	c.set(Command::StartRoamer, onStartRoamer);
-	c.set(Command::PlantBerry, onPlantBerry);
 	c.set(Command::TreePose, onTreePose);
 	c.set(Command::MysteryGift, onMysteryGift);
 	c.set(Command::MakeExtraSave, onMakeExtraSave);

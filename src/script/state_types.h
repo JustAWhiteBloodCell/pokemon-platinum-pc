@@ -96,8 +96,10 @@ enum class Screen : std::uint8_t {
 	PhraseWords = 14,  // 580: two words to choose, written to `screenWords` with 1 in `screenVariable` (phraseWordsChosen)
 	GroupName = 15,  // 541's mode 4: record 0's group name to enter; `screenVariable` gets 0, 2, or keeps 1 (groupNamed)
 	PhraseWord = 16,  // 579: one word to choose, written to `screenWords[0]` with 1 in `screenVariable` (phraseWordChosen)
+	MulchBag = 17,  // 376 with 0: the bag on its Items pocket; the item picked goes to `screenWords[0]`, 0 for none
+	BerryBag = 18,  // 376 with another byte: the bag on its Berries pocket, as MulchBag
 };
-inline constexpr Screen kLastScreen = Screen::PhraseWord;
+inline constexpr Screen kLastScreen = Screen::BerryBag;
 inline constexpr std::uint16_t kTimedScreenFrames = 266;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (script-commands/700-799.md, Commands 713 and 714).
@@ -363,6 +365,11 @@ inline constexpr std::uint8_t kRoamers = 6;
 // The berries 387 plants (script-commands/300-399.md, Command 387): items kFirstBerryItem on, berry 1 the first.
 inline constexpr std::uint16_t kFirstBerryItem = 149;
 inline constexpr std::uint8_t kBerries = 64;
+// The mulches 386 lays (script-commands/300-399.md, Command 386): items kFirstMulchItem on, mulch 1 the first.
+inline constexpr std::uint16_t kFirstMulchItem = 95;
+inline constexpr std::uint8_t kMulches = 4;
+// The bag's pockets, 0-7, which 378 asks about (saves.md, The bag).
+inline constexpr std::uint8_t kPockets = 8;
 // 388's modes, and the frames mode 0 holds the script (script-commands/300-399.md, Command 388).
 inline constexpr std::uint8_t kTreePoseCrouch = 0, kTreePoseUsual = 1;
 inline constexpr std::uint16_t kTreePoseFrames = 185;

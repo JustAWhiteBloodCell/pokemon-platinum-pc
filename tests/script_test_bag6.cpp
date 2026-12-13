@@ -220,4 +220,76 @@ void bag6() {
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(badFile), {0, 0, 0}) && !script::step(t, commands, one(badFile)));
 	}
+	// The berry tree commands (tools/harness/script_berry_patch.py, script_plant_berry.py): 381-385 read the tree as this
+	// script's changes leave it, 386 lays a mulch, 387 plants and counts record 4, 389 picks into the bag, adds score
+	// event 0 and clears the tree; 378 asks the bag about a pocket; 376 opens the bag and 377 gives what it picked.
+	{
+		std::vector<std::uint32_t> caps(script::kRecordCount, script::kWideCap);
+		const std::vector<std::uint16_t> points{1, 5};
+		script::Input in;
+		in.recordCaps = caps;
+		in.scorePoints = points;
+		in.berryTree = script::BerryTree{3, 4, 2, 60, 7};
+		in.pocketHolds = [](std::uint8_t pocket, std::span<const script::ItemChange>) -> rom::Result<bool> { return pocket == 4; };
+		Builder f(1);
+		f.entry(0);
+		f.op(patchStage).u16(0x8000).op(patchBerry).u16(0x8001).op(patchMulch).u16(0x8002).op(patchMoisture).u16(0x8003);
+		f.op(patchReady).u16(0x8004).op(pocketHolds).u16(4).u16(0x8005).op(pocketHolds).u16(0).u16(0x8006);
+		f.op(pickBerries).op(patchStage).u16(0x8007).op(layMulch).u16(97).op(patchMulch).u16(0x8008);
+		f.op(plantBerry).u16(152).op(patchBerry).u16(0x8009).op(patchMoisture).u16(0x800A).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 4 && script::variable(s, 0x8001) == 151 && script::variable(s, 0x8002) == 96);
+		PT_CHECK(script::variable(s, 0x8003) == 2 && script::variable(s, 0x8004) == 7 && script::variable(s, 0x8005) == 1);
+		PT_CHECK(script::variable(s, 0x8006) == 0 && script::variable(s, 0x8007) == 0 && script::variable(s, 0x8008) == 97);
+		PT_CHECK(script::variable(s, 0x8009) == 152 && script::variable(s, 0x800A) == 2);
+		PT_CHECK(s.berriesPicked && s.mulchLaid == 3 && (s.berriesPlanted == std::vector<std::uint8_t>{4}));
+		PT_CHECK(s.items.size() == 1 && s.items[0] == (script::ItemChange{151, 7, false}) && s.score == 1);
+		PT_CHECK(s.records[4] == 1 && script::load(script::save(s)) == s);
+		// Moisture 0 is dry, 50 damp; a tree with no berry cannot be picked; an item that is no mulch is refused, as is
+		// a berry tree asked for with none given.
+		for (const auto &[moisture, level] : {std::pair{0, 0}, std::pair{50, 1}}) {
+			Builder b(1);
+			b.entry(0);
+			b.op(patchMoisture).u16(0x8000).op(cmd::end);
+			script::Input wet = in;
+			wet.berryTree->moisture = static_cast<std::uint8_t>(moisture);
+			const Blob bf = b.done();
+			script::ScriptState t;
+			PT_CHECK(script::start(t, one(bf), {0, 0, 0}) && script::step(t, commands, one(bf), wet));
+			PT_CHECK(script::variable(t, 0x8000) == level);
+		}
+		script::Input bare = in;
+		bare.berryTree = script::BerryTree{};
+		for (const auto &[bad, given] : {std::pair{0, &bare}, std::pair{1, &in}, std::pair{2, &bare}}) {
+			Builder b(1);
+			b.entry(0);
+			if (bad == 0) {
+				b.op(pickBerries).op(cmd::end);
+			} else if (bad == 1) {
+				b.op(layMulch).u16(99).op(cmd::end);
+			} else {
+				b.op(patchStage).u16(0x8000).op(cmd::end);
+			}
+			script::Input asked = *given;
+			if (bad == 2) {
+				asked.berryTree.reset();
+			}
+			const Blob bf = b.done();
+			script::ScriptState t;
+			PT_CHECK(script::start(t, one(bf), {0, 0, 0}) && !script::step(t, commands, one(bf), asked));
+		}
+		// 376 opens the bag on the Berries pocket for 1 and the mulches for 0; 377 gives what was picked.
+		Builder p(1);
+		p.entry(0);
+		p.op(bagPick).u8(1).op(itemPicked).u16(0x8000).op(cmd::end);
+		const Blob pf = p.done();
+		script::ScriptState ps;
+		PT_CHECK(script::start(ps, one(pf), {0, 0, 0}) && script::step(ps, commands, one(pf), in));
+		PT_CHECK(ps.screen == script::Screen::BerryBag && !ps.contexts.empty());
+		ps.screenWords[0] = 151;
+		ps.screen.reset();
+		PT_CHECK(script::step(ps, commands, one(pf), in) && script::variable(ps, 0x8000) == 151 && ps.screenWords[0] == 0);
+	}
 }
