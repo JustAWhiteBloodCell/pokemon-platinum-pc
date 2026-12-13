@@ -171,6 +171,7 @@ struct ScriptBattles {
 	std::set<std::uint16_t> partners;  // 672's first operand
 	std::size_t fromVariables = 0;
 	bool companion = false;  // 353 sets the companion: the place's trainers fight in pairs beside it
+	std::set<std::uint16_t> companions;  // the trainers 40 puts in the companion's variable, 0x403F
 };
 
 ScriptBattles scriptBattlesOf(rom::Bytes file, std::size_t trainerCount) {
@@ -190,6 +191,13 @@ ScriptBattles scriptBattlesOf(rom::Bytes file, std::size_t trainerCount) {
 			out.trainers.insert(script::kFirstTrainer);
 		} else if (command.id == static_cast<std::uint16_t>(script::Command::SetCompanion)) {
 			out.companion = true;
+		} else if (command.id == static_cast<std::uint16_t>(script::Command::SetNumber) && at + 6 <= file.size()) {
+			constexpr std::uint16_t kCompanionVariable = 0x403F;
+			const auto var = static_cast<std::uint16_t>(file[at + 2] | file[at + 3] << 8);
+			const auto value = static_cast<std::uint16_t>(file[at + 4] | file[at + 5] << 8);
+			if (var == kCompanionVariable && value != 0 && value < trainerCount) {
+				out.companions.insert(value);
+			}
 		}
 		for (std::size_t i = 0; i < operands; ++i) {
 			const std::size_t o = at + 2 + 2 * i;
@@ -231,6 +239,44 @@ std::set<std::string> trainerRefusals(const formats::trainer::Trainer &trainer, 
 	}
 	if (partner && trainer.count != 1) {
 		out.insert("a multi battle's partner with more than one Pokémon");
+	}
+	return out;
+}
+
+// What the trainer AI refuses of each party member under the trainer's flags (battle.md, The enemy's choice):
+// its choice against a plain target, a level-matched Turtwig with Tackle, which has one ability, so no guess
+// draws. A refusal that needs a particular target is not seen; one per member, the first the scoring meets.
+std::set<std::string> aiRefusals(std::uint16_t trainer, const sim::battle::Data &data) {
+	constexpr std::uint16_t kTurtwig = 387, kTackle = 33;
+	constexpr std::uint8_t kTacklePp = 35;
+	using sim::battle::raw;
+	std::set<std::string> out;
+	auto party = sim::battle::trainerParty(trainer, data);
+	if (!party) {
+		return out;
+	}
+	for (const sim::battle::Battler &member : *party) {
+		sim::battle::BattleState s;
+		s.kind = sim::battle::Kind::Trainer;
+		s.aiFlags = data.trainers[trainer].aiFlags;
+		s.battlers[1] = member;
+		sim::battle::Battler &plain = s.battlers[0];
+		plain = member;
+		plain.species = kTurtwig;
+		plain.types = {raw(sim::battle::Type::Grass), raw(sim::battle::Type::Grass)};
+		plain.ability = raw(sim::battle::Ability::Overgrow);
+		plain.item = 0;
+		plain.status = 0;
+		plain.moves = {kTackle, 0, 0, 0};
+		plain.pp = {kTacklePp, 0, 0, 0};
+		if (auto r = sim::battle::chooseEnemy(s, data); !r) {
+			std::string why = r.error().message;
+			constexpr std::string_view kPrefix = "battle: ";
+			if (why.starts_with(kPrefix)) {
+				why.erase(0, kPrefix.size());
+			}
+			out.insert(std::format("AI flags {:#x}: {}", s.aiFlags, why));
+		}
 	}
 	return out;
 }
@@ -288,6 +334,7 @@ int main(int argc, char **argv) {
 		std::set<std::uint16_t> multi;     // those met in a multi battle
 		std::set<std::uint16_t> partners;  // and of them, the player's partners
 		bool companion = false;            // whether the companion walks with the player here
+		std::set<std::uint16_t> companions;  // the trainers it may be
 		for (std::size_t z = 0; z < world->zonePlaces.size(); ++z) {
 			if (world->zonePlaces[z] != place.id) {
 				continue;
@@ -321,6 +368,7 @@ int main(int argc, char **argv) {
 				multi.insert(b.multi.begin(), b.multi.end());
 				partners.insert(b.partners.begin(), b.partners.end());
 				companion = companion || b.companion;
+				companions.insert(b.companions.begin(), b.companions.end());
 				unknown += b.fromVariables;
 			}
 		}
@@ -329,9 +377,25 @@ int main(int argc, char **argv) {
 		if (companion) {
 			multi.insert(battled.begin(), battled.end());
 		}
+		// The companion fights beside the player: its party, its being one Pokémon, and its AI.
+		for (const std::uint16_t t : companions) {
+			std::set<std::string> refused = aiRefusals(t, data);
+			refused.merge(trainerRefusals(data.trainers[t], true, true, data));
+			if (auto party = sim::battle::trainerParty(t, data)) {
+				for (const auto &b : *party) {
+					refused.merge(refusals(b, data));
+				}
+			}
+			for (const std::string &k : refused) {
+				found[k].insert(std::format("companion {}", t));
+				early.insert(k);
+			}
+		}
 		for (const std::uint16_t t : battled) {
 			++trainers;
-			for (const std::string &k : trainerRefusals(data.trainers[t], multi.contains(t), partners.contains(t), data)) {
+			std::set<std::string> own = trainerRefusals(data.trainers[t], multi.contains(t), partners.contains(t), data);
+			own.merge(aiRefusals(t, data));
+			for (const std::string &k : own) {
 				found[k].insert(std::format("trainer {}", t));
 				early.insert(k);
 			}

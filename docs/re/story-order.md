@@ -19,14 +19,20 @@ Jubilife, Veilstone, the Pokemon Mansion, Spear Pillar, the Fight Area and the B
 battles (2000 on) are not read.
 
 A trainer is refused for itself as well as for its Pokémon: bag items play does not use, items in a double or multi
-battle, a multi battle's partner with more than one Pokémon, and every trainer of a place whose script sets the
-companion, 353, since two who see the player together fight beside it and play does not yet bring them together
-(battle-doubles.md, Command 229 under the companion). A multi battle's foe with more than one Pokémon is played: its
-members come in as it falls (battle-doubles.md, Multi battles: a foe's replacement). The companion's places are
-counted whole, before it joins as well.
+battle, and a multi battle's partner with more than one Pokémon. A multi battle's foe with more than one Pokémon is
+played: its members come in as it falls (battle-doubles.md, Multi battles: a foe's replacement). Two trainers who see
+the player beside the companion (a place whose script sets it, 353) fight a multi battle beside it, which play brings
+together (battle-doubles.md, Command 229 under the companion); the companion's places are counted whole, before it
+joins as well.
 
-Not covered by the report: scripted wild battles (the Windworks' Drifloon, the legendaries), double battles'
-AI, and what a battle refuses only as it plays (a move's path, a status, a switch).
+The trainer AI's refusals are counted too, as `AI flags F: ...`: for each party member, the trainer's choice under
+its flags against a plain target (a Turtwig of the same level with Tackle, one ability, so no guess draws), the first
+refusal it meets. A refusal only some targets bring (a two-ability species, Wonder Guard, a type four times weak) is
+not seen. The companion, the trainer the script puts in variable 0x403F with command 40 (Cheryl, Mira, and two
+more), is counted as `companion N`: its party, its being one Pokémon, and its AI.
+
+Not covered by the report: scripted wild battles (the Windworks' Drifloon, the legendaries), double battles' own AI
+terms (flag 7's doubles part), and what a battle refuses only as it plays (a move's path, a status, a switch).
 
 | Place | Name | Badges |
 |---|---|---|
