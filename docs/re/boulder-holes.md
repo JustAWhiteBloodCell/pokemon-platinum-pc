@@ -19,29 +19,38 @@ whatever the row's value. The explainer's reading (`likely`).
 
 ## The fall
 
-The value picks the fall (the explainer's reading, `likely`, except where marked):
+The value picks the fall. In each, the boulder moves an update every 2 frames from 3 frames after it reached the hole's
+tile, which is 31 frames into the push, as any push; boulder k is id 0x80 + k. `confirmed` where marked, by
+`tools/harness/field_holes.py` (zone 579, boulder 0x80 pushed right from (75, 68) onto (76, 68)) and
+`tools/harness/field_fill.py` (zone 580 with the progress word written to bits 3-5 as it loads, as after all three
+boulders sank in 579; boulder 0x82 from (86, 56)).
 
-- **17, a pit.** `confirmed` by `tools/harness/field_holes.py` (zone 579, boulder 0x80 pushed right from (75, 68) onto
-  (76, 68)). The boulder reaches the tile 31 frames into the push, as any push. From 3 frames later its height drops
-  0x8000 every 2 frames until it is at most 0x730000, which it then takes (from 0x810000: 28 drops, the last 57 frames
-  after it reached the tile). On that frame boulder k (id 0x80 + k) sets bit 3 + k of the progress word and clears bit
-  k, and its movement code becomes 0x244; it stays on the tile as floor. The player does not move. By the
-  explainer's reading, sound 0x623 plays then.
-- **6, 7 or 8, a hole filled once**, while progress bit 6, 7 or 8 is clear. The boulder drops (8 updates of 0x2000,
-  4 of 0x4000), sets that bit, clears bit 3 + k, its id becomes 0x90 + k, it moves one tile on and 4 tiles down,
-  shakes for 7 of 32 updates, clears progress bit 15, 14 or 13 and starts zone 580's own script 5, 7 or 6 (script
-  file 387: a cry, a message, and a figure leaves); with bits 6, 7 and 8 all set, flag 0x9AD is set. Sound 0x623
-  plays as it moves down. Not run.
-- **Any other value, 0xFFFFFFFF included, or 6-8 with the bit set: the boulder falls through.** It drops (8 updates of
-  0x2000, 4 of 0x4000, 40 of 0x8000), sets bit k, clears bit 3 + k and is removed, with no sound; the hole stays,
-  and the player and the zone do not change. Not run.
+- **17, a pit** (`confirmed`). Its height drops 0x8000 an update until it is at most 0x730000, which it then takes
+  (from 0x810000: 28 drops, the last 57 frames after it reached the tile). On that frame boulder k sets bit 3 + k of
+  the progress word and clears bit k, and its record's zone word (+0x0C, which the explainer first read as a movement
+  code) becomes 0x244, zone 580, whose list then holds it; it stays on the tile as floor. The player does not move.
+  By the explainer's reading, sound 0x623 plays then.
+- **6, 7 or 8, a hole filled once**, while progress bit 6, 7 or 8 is clear (`confirmed` for 8, pushed left onto
+  (85, 60)). It drops 0x2000 an update for 8 updates, as its drawn x moves 0x2000 on the way it was pushed each time
+  (a tile in all), then 0x4000 for 4. On the last of those (25 frames after it reached the tile) it sets that bit and
+  clears bit 3 + k, its id becomes 0x90 + k, its tile moves one on and 4 tile heights (0x20000) down, and sound 0x623
+  plays. 32 updates later (89 frames after it reached the tile) progress bit 15, 14 or 13 is cleared and zone 580's own
+  script 5, 7 or 6 starts (script file 387: a cry, a message, and a figure leaves). By the explainer's reading
+  (`likely`), it shakes for 7 of those 32 updates, and on the update after the script starts, with bits 6, 7 and 8 all
+  set, flag 0x9AD is set.
+- **Any other value, 0xFFFFFFFF included, or 6-8 with the bit set: the boulder falls through** (`confirmed` for
+  0xFFFFFFFF, pushed left onto (85, 56)). It drops 0x2000 an update for 8 updates, 0x4000 for 4 and 0x8000 for 40. On
+  the last (105 frames after it reached the tile) it sets bit k, clears bit 3 + k and is deleted, with no sound; the
+  hole stays, and the player and the zone do not change.
 
-A push also counts game record 0x37 and plays sound 0x627 as it starts (the explainer's reading, `likely`).
+Each push counts game record 0x37 and asks sound 0x627 on the frame it starts, hole or not (`confirmed` by
+`field_fill.py`, for its pushes in zone 580).
 
 ## In the engine
 
 `FieldWorld::holeAt` answers from the table. In the rules' input a boulder beside the player is pushable when the tile
-past it is a hole, whatever stops it. When a push ends on a hole, `FieldState::fall` starts; a pit's sinking, its bits
-and movement code are copied, and `FieldState::distortion`, the progress word, is kept and saved (it starts at bits
-0-2, as after a first warp) and decides which listed people are up. Not copied (O96): the fill and fall-through holes
-(a push into one is an error once the boulder reaches it), sound 0x623, and game record 0x37.
+past it is a hole, whatever stops it. When a push ends on a hole, `FieldState::fall` starts and plays the fall of the
+hole's kind, one handler a kind, as above; a filled hole's script is asked in `FieldState::holeScript`, which play
+starts, setting flag 0x9AD with it when bits 6-8 are all set (`sim::allFilled`). `FieldState::distortion`, the
+progress word, is kept and saved (it starts at bits 0-2, as after a first warp) and decides which listed people are
+up. Not copied (O96): the fill's slide and shake in the drawing, sounds 0x623 and 0x627, and game record 0x37.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A boulder sinking into a Distortion World pit (field-movement.md, Holes), from the house state of
+"""A boulder sinking into a Distortion World pit (boulder-holes.md), from the house state of
 script_commands.py: the test-bed script after 73 is rewritten to warp (190) to zone 579 at (74, 68) facing right, wait,
 set flag 0x962 (Strength; the warp clears it) and end. Boulder 0x80 stands on (75, 68); the hole table's row (76, 68)
 has value 17, a pit. Right is held from frame 400 to 440.
@@ -7,7 +7,7 @@ Checked, with T the frame the boulder's tile (+0x58) becomes 76:
 - T is 31 frames after the push begins (the first frame its record's status changes);
 - its height (+0x74) is 0x810000 until T + 3, then drops 0x8000 every 2 frames to 0x730000 at T + 57;
 - at T + 57 the progress word's set routine (ov9 0x02249DC8) is called with bit 3 and its clear routine
-  (0x02249DE4) with bit 0, and the boulder's movement code (+0xC) is then 0x244;
+  (0x02249DE4) with bit 0, and the boulder's zone word (+0xC) is then 0x244, zone 580, where it is listed after;
 - the player stays on (74, 68).
 About 30 s. usage: run.sh tools/harness/field_holes.py ROM
 """
@@ -23,12 +23,12 @@ from script_commands import words  # noqa: E402
 ZONE, PLAYER_X, Z, BOULDER_ID, PIT_X = 579, 74, 68, 0x80, 76
 WARP, WAIT, SET_FLAG, END, FACING_RIGHT, STRENGTH = 190, 3, 30, 2, 3, 0x962
 RECORDS, RECORD_SIZE, MOST, IN_USE = 0x022A1A18, 0x128, 48, 0x1
-LOCAL_ID, MOVEMENT, TILE_X, HEIGHT = 0x8, 0xC, 0x58, 0x74
+LOCAL_ID, ZONE_WORD, TILE_X, HEIGHT = 0x8, 0xC, 0x58, 0x74
 SET_BIT, CLEAR_BIT = 0x02249DC8, 0x02249DE4
 PUSH_FROM, PUSH_TO, FRAMES = 400, 440, 520
 START_HEIGHT, FLOOR, STEP = 0x810000, 0x730000, 0x8000
 REACHED, FIRST_DROP, EVERY, LANDED = 31, 3, 2, 57
-SUNK_MOVEMENT, SUNK_BIT, START_BIT = 0x244, 3, 0
+SUNK_ZONE, SUNK_BIT, START_BIT = 0x244, 3, 0
 
 
 def boulder(nds: Nds) -> int | None:
@@ -75,7 +75,7 @@ def main() -> int:
             reached = frame[0]
         heights.append((frame[0], struct.unpack("<i", nds.read(r + HEIGHT, 4))[0]))
     r = boulder(nds)
-    movement = nds.u32(r + MOVEMENT) & 0xFFFF if r else None
+    zone = nds.u32(r + ZONE_WORD) & 0xFFFF if r else None
     player = (nds.u32(sc.PLAYER_RECORD + TILE_X), nds.u32(sc.PLAYER_RECORD + TILE_X + 8))
     nds.close()
     drops, last = [], START_HEIGHT
@@ -90,7 +90,7 @@ def main() -> int:
         "reached 31 frames into the push": began is not None and reached == began + REACHED,
         "drops": drops == want,
         "bits": [c for c in calls if c[0] == landed] == [(landed, "set", SUNK_BIT), (landed, "clear", START_BIT)],
-        "movement 0x244": movement == SUNK_MOVEMENT,
+        "zone word 580": zone == SUNK_ZONE,
         "player stays": player == (PLAYER_X, Z),
     }
     failed = 0
@@ -99,7 +99,7 @@ def main() -> int:
         print(f"{'ok  ' if ok else 'FAIL'} {name}", flush=True)
     if failed:
         print(f"began {began}, reached {reached}, drops {drops[:4]}...{drops[-2:]}, calls {calls}, "
-              f"movement {movement}, player {player}")
+              f"zone {zone}, player {player}")
     return 1 if failed else 0
 
 

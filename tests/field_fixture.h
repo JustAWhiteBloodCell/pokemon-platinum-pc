@@ -186,7 +186,7 @@ public:
 	Result<std::vector<sim::Hole>> holes(std::uint16_t zone) override {
 		if (zone != 5)
 			return std::vector<sim::Hole>{};
-		return std::vector<sim::Hole>{{5, 5, 28, sim::kPitValue}, {5, 7, 28, 0xFFFFFFFF}};
+		return std::vector<sim::Hole>{{5, 5, 28, sim::kPitValue}, {5, 7, 28, 0xFFFFFFFF}, {5, 9, 28, 8}};
 	}
 	Result<std::vector<sim::ListedRecord>> listedPeople(std::uint16_t zone) override {
 		using sim::ListedWhen;

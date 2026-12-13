@@ -37,4 +37,31 @@ FallKind fallKind(std::uint32_t value, std::uint32_t progress) {
 	return FallKind::Through;
 }
 
+bool allFilled(std::uint32_t progress) {
+	for (std::uint32_t v = kFirstFillValue; v <= kLastFillValue; ++v) {
+		if ((progress >> v & 1) == 0) {
+			return false;
+		}
+	}
+	return true;
+}
+
+std::uint16_t updatesOf(std::span<const FallStage> stages) {
+	std::uint16_t total = 0;
+	for (const FallStage &s : stages) {
+		total = static_cast<std::uint16_t>(total + s.updates);
+	}
+	return total;
+}
+
+std::int32_t dropOf(std::span<const FallStage> stages, std::uint32_t update) {
+	for (const FallStage &s : stages) {
+		if (update < s.updates) {
+			return s.step;
+		}
+		update -= s.updates;
+	}
+	return 0;
+}
+
 }  // namespace pt::sim

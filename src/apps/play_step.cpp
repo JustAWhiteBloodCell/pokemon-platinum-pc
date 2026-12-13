@@ -13,6 +13,7 @@
 #include <numbers>
 #include <numeric>
 #include <set>
+#include <utility>
 
 #include "apps/pt_zone_draw.h"
 #include "assets/zone_people.h"
@@ -76,6 +77,17 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	if (auto entered = enterFrom(state, *next, scripts); !entered) {
 		return entered;
+	}
+	// A filled hole's zone script (boulder-holes.md), with flag 0x9AD once all three holes are filled.
+	if (const auto hole = std::exchange(next->holeScript, std::nullopt)) {
+		if (sim::allFilled(next->distortion)) {
+			if (auto set = script::setFlag(scripts, sim::kAllFilledFlag, true); !set) {
+				return std::unexpected(Error{set.error().message});
+			}
+		}
+		if (auto started = world_->startScript(*next, scripts, files_, *hole); !started) {
+			return std::unexpected(started.error());
+		}
 	}
 	Heard heard = heardOf(state, *next, scripts, std::move(sounds));
 	keepBoxes(*next, scripts);

@@ -460,6 +460,8 @@ struct FieldState {
 	std::optional<Push> push{};
 	std::optional<Fall> fall{};  // a pushed boulder falling into a hole
 	std::uint32_t distortion = kDistortionBits;  // the Distortion World's progress word (O131)
+	// A filled hole's zone script to start (Fall), set by the step and started by play in the same step.
+	std::optional<std::uint16_t> holeScript{};
 	// The lift of 603 and 604 under the player, as the script set it up and rode it (field-movement.md, Lifts).
 	std::optional<LiftRide> lift{};
 	// The step entered another zone by walking: `FieldWorld::place` then clears Strength's flag.

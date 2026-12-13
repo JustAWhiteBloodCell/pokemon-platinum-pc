@@ -270,32 +270,92 @@ Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input
 		 {"trigger3", triggered[3], kNone, kTileMost}}};
 }
 
-// A boulder sinking into a pit goes down a step (boulder-holes.md); at the pit's floor it stays, and its
-// progress bits change.
+// Which boulder k a person is (id kFirstBoulderId + k); an error for any other, where the game stops
+// (boulder-holes.md).
+Result<std::uint32_t> boulderOf(const Person &b) {
+	if (b.id < kFirstBoulderId || b.id >= kFirstBoulderId + kBoulders) {
+		return fail(std::format("person {} falls into a hole and is no boulder", b.id));
+	}
+	return static_cast<std::uint32_t>(b.id - kFirstBoulderId);
+}
+
+// One update of a fall, by its kind (boulder-holes.md); each returns whether the fall is over.
+using FallUpdate = Result<bool> (*)(FieldState &next, std::vector<Person>::iterator b, std::uint32_t update);
+
+Result<bool> sinkUpdate(FieldState &next, std::vector<Person>::iterator b, std::uint32_t) {
+	b->y -= kFallStep;
+	if (b->y > kPitFloor) {
+		return false;
+	}
+	b->y = kPitFloor;
+	auto k = boulderOf(*b);
+	if (!k) {
+		return std::unexpected(k.error());
+	}
+	next.distortion = (next.distortion | 1U << (kSunkBits + *k)) & ~(1U << *k);
+	return true;
+}
+
+Result<bool> fillUpdate(FieldState &next, std::vector<Person>::iterator b, std::uint32_t update) {
+	const std::uint32_t drops = updatesOf(kFillStages);
+	if (update < drops) {
+		b->y -= dropOf(kFillStages, update);
+	}
+	const std::uint8_t value = next.fall->value;
+	if (update + 1 == drops) {
+		const auto [dx, dz] = ahead(b->facing);
+		b->x += dx;
+		b->z += dz;
+		auto k = boulderOf(*b);
+		if (!k) {
+			return std::unexpected(k.error());
+		}
+		next.distortion = (next.distortion | 1U << value) & ~(1U << (kSunkBits + *k));
+		b->id = static_cast<std::uint16_t>(kFilledId + *k);
+		return false;
+	}
+	if (update + 1 < drops + std::uint32_t{kSettleUpdates}) {
+		return false;
+	}
+	next.distortion &= ~(1U << (kFigureBit - value));
+	next.holeScript = kFillScripts[value - kFirstFillValue];
+	return true;
+}
+
+Result<bool> throughUpdate(FieldState &next, std::vector<Person>::iterator b, std::uint32_t update) {
+	b->y -= dropOf(kThroughStages, update);
+	if (update + 1 < updatesOf(kThroughStages)) {
+		return false;
+	}
+	auto k = boulderOf(*b);
+	if (!k) {
+		return std::unexpected(k.error());
+	}
+	next.distortion = (next.distortion | 1U << *k) & ~(1U << (kSunkBits + *k));
+	next.people.erase(b);
+	return true;
+}
+
+constexpr std::array<FallUpdate, 3> kFallUpdates{sinkUpdate, fillUpdate, throughUpdate};  // by FallKind
+
+// A boulder falling into a hole moves an update every kFallEvery frames from kFallFrom, by the hole's kind.
 Result<void> fallBoulder(FieldState &next) {
 	const auto b = std::ranges::find_if(next.people, [&](const Person &p) { return p.index == next.fall->person; });
 	if (b == next.people.end()) {
 		next.fall.reset();
 		return {};
 	}
-	if (next.fall->kind != FallKind::Sink) {
-		return fail("a boulder falls into a hole that is not a pit, which is not copied (O96)");
-	}
 	const std::uint16_t t = ++next.fall->elapsed;
 	if (t < kFallFrom || (t - kFallFrom) % kFallEvery != 0) {
 		return {};
 	}
-	b->y -= kFallStep;
-	if (b->y > kPitFloor) {
-		return {};
+	auto over = kFallUpdates[static_cast<std::size_t>(next.fall->kind)](next, b, static_cast<std::uint32_t>(t - kFallFrom) / kFallEvery);
+	if (!over) {
+		return std::unexpected(over.error());
 	}
-	b->y = kPitFloor;
-	b->movement = kSunkMovement;
-	if (b->id >= kFirstBoulderId && b->id < kFirstBoulderId + kBoulders) {
-		const unsigned k = b->id - kFirstBoulderId;
-		next.distortion = (next.distortion | 1U << (kSunkBits + k)) & ~(1U << k);
+	if (*over) {
+		next.fall.reset();
 	}
-	next.fall.reset();
 	return {};
 }
 
@@ -327,7 +387,9 @@ Result<void> pushBoulder(const FieldState &state, FieldState &next, FieldWorld &
 				return std::unexpected(hole.error());
 			}
 			if (*hole) {
-				next.fall = Fall{b->index, fallKind(**hole, next.distortion), 0};
+				const FallKind kind = fallKind(**hole, next.distortion);
+				const auto value = static_cast<std::uint8_t>(kind == FallKind::Fill ? **hole : 0);
+				next.fall = Fall{b->index, kind, value, 0};
 			}
 		}
 	}

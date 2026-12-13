@@ -2,6 +2,8 @@
 
 #include "field_test_parts.h"
 
+#include <functional>
+
 // Strength (field-movement.md, Strength): a person blocks; a boulder (look 84) moves on a tile with Strength's flag and
 // an open tile past it, 31 frames into the player's 34-frame push; the flag ends on entering another zone.
 void strength() {
@@ -62,57 +64,82 @@ void strength() {
 			PT_CHECK((w.state.motion == Motion::Push) == (x == 11));
 		}
 	}
-	// The Distortion World's holes (boulder-holes.md): in zone 5 a pit on the wall tile (5, 28) takes the push;
-	// boulder 0x80 sinks 0x8000 every 2 frames from 3 frames after it reaches the tile, to the pit's floor, and its
-	// progress bits change. A hole of another value is not copied: the fall is an error.
+	// The Distortion World's holes (boulder-holes.md, tools/harness/field_holes.py): in zone 5 a pit on the wall tile
+	// (5, 28) takes the push; boulder 0x80 sinks 0x8000 every 2 frames from 3 frames after it reaches the tile, to the
+	// pit's floor, and its progress bits change.
 	{
 		Run w;
 		PT_CHECK(script::setFlag(w.scripts, sim::strengthFlag, true).has_value());
-		w.state = {5, 5, 30, 0, Facing::Up, Motion::Stand, 0, 0, 1};
 		sim::Person b = boulder;
-		b.id = sim::kFirstBoulderId, b.x = 5, b.z = 29, b.y = 0x810000;
-		w.state.people = {b};
-		if (w.state.frames % 2 == 0)
-			w.step({});
-		w.step(up);
-		PT_CHECK(w.state.motion == Motion::Push);
-		int frame = 1, reached = 0, landed = 0;
-		std::vector<int> drops;
-		std::int32_t y = b.y;
-		while (frame < 120 && landed == 0) {
-			w.step({});
-			++frame;
-			const sim::Person &q = w.state.people.front();
-			reached = reached == 0 && q.z == 28 ? frame - 1 : reached;
-			if (q.y != y)
-				drops.push_back(frame - 1 - reached);
-			y = q.y;
-			landed = q.movement == sim::kSunkMovement ? frame - 1 : 0;
-			if (frame == 60)
+		b.id = sim::kFirstBoulderId, b.z = 29, b.y = 0x810000;
+		// Pushes boulder b up from (x, 30) into the hole at (x, 28); frames from its reaching the tile to each change
+		// of its height, and to the frame the fall ends.
+		struct Fell {
+			int reached = 0;
+			std::vector<int> drops;
+			int over = 0;
+		};
+		const auto fall = [&](std::int32_t x, std::uint32_t progress, const std::function<void(int)> &each = {}) {
+			w.state = {5, x, 30, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+			w.state.distortion = progress;
+			b.x = x;
+			w.state.people = {b};
+			if (w.state.frames % 2 == 0)
+				w.step({});
+			w.step(up);
+			PT_CHECK(w.state.motion == Motion::Push);
+			Fell f;
+			std::int32_t y = b.y;
+			for (int frame = 2; frame < 260 && f.over == 0; ++frame) {
+				w.step({});
+				const auto q = std::ranges::find(w.state.people, b.index, &sim::Person::index);
+				if (f.reached == 0 && q != w.state.people.end() && q->z == 28)
+					f.reached = frame - 1;
+				if (q != w.state.people.end() && q->y != y) {
+					f.drops.push_back(frame - 1 - f.reached);
+					y = q->y;
+				}
+				if (f.reached != 0 && !w.state.fall)
+					f.over = frame - 1 - f.reached;
+				else if (f.reached != 0 && each)
+					each(frame - 1 - f.reached);
+			}
+			return f;
+		};
+		const auto every = [](int from, int count) {
+			std::vector<int> v;
+			for (int k = 0; k < count; ++k)
+				v.push_back(from + 2 * k);
+			return v;
+		};
+		const Fell pit = fall(5, sim::kDistortionBits, [&](int at) {
+			if (at == 30)
 				PT_CHECK(sim::load(sim::save(w.state)) == w.state);
-		}
-		std::vector<int> expected;
-		for (int k = 0; k < 28; ++k)
-			expected.push_back(3 + 2 * k);
-		PT_CHECK(reached == 31 && drops == expected && landed == reached + 57);
-		PT_CHECK(w.state.people.front().y == sim::kPitFloor && !w.state.fall);
+		});
+		PT_CHECK(pit.reached == 31 && pit.drops == every(3, 28) && pit.over == 57);
+		PT_CHECK(w.state.people.front().y == sim::kPitFloor);
 		PT_CHECK(w.state.distortion == ((sim::kDistortionBits | 1U << sim::kSunkBits) & ~1U));
-		// The hole at (7, 28) lets the push in, but its fall is not copied.
-		w.state = {5, 7, 30, 0, Facing::Up, Motion::Stand, 0, 0, 1};
-		b.x = 7;
-		w.state.people = {b};
-		if (w.state.frames % 2 == 0)
-			w.step({});
-		w.step(up);
-		PT_CHECK(w.state.motion == Motion::Push);
-		bool failed = false;
-		for (int k = 0; k < 40 && !failed && w.field; ++k) {
-			auto next = w.field->step(w.state, {}, w.scripts);
-			failed = !next;
-			if (next)
-				w.state = *next;
-		}
-		PT_CHECK(failed);
+		// A hole of another value: the boulder drops 8 times 0x2000, 4 times 0x4000 and 40 times 0x8000, and goes on
+		// the last; its bit k is set and kSunkBits + k cleared.
+		b.id = sim::kFirstBoulderId + 2;
+		const std::uint32_t sunk = 0x38;
+		const Fell through = fall(7, sunk);
+		PT_CHECK(through.drops == every(3, 51) && through.over == 105 && w.state.people.empty());
+		PT_CHECK(w.state.distortion == ((sunk | 1U << 2) & ~(1U << 5)) && w.state.x == 7);
+		// A fill hole (value 8): 8 drops of 0x2000 and 4 of 0x4000; on the last the boulder moves on a tile, 4 tile
+		// heights down, as 0x92, setting bit 8 and clearing bit 5. 32 updates later bit 13 is cleared and script 6
+		// is asked for.
+		const std::uint32_t standing = sunk | 1U << 13;
+		const Fell fill = fall(9, standing, [&](int at) {
+			if (at == 60)
+				PT_CHECK(sim::load(sim::save(w.state)) == w.state);
+		});
+		const sim::Person &filled = w.state.people.front();
+		PT_CHECK(fill.drops == every(3, 12) && fill.over == 89);
+		PT_CHECK(filled.id == sim::kFilledId + 2 && filled.z == 27 && filled.y == b.y - sim::kFillDepth);
+		PT_CHECK(w.state.distortion == (((standing | 1U << 8) & ~(1U << 5)) & ~(1U << 13)) && w.state.holeScript == 6);
+		// A filled hole lets a boulder through.
+		PT_CHECK(sim::fallKind(8, w.state.distortion) == sim::FallKind::Through);
 	}
 	// Entering another zone ends Strength at the next place().
 	r.state.arrived = true;
