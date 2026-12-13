@@ -657,6 +657,42 @@ void moveLearnClosed(const rom::Image &image, const apps::PlayOptions &base) {
 	if (const auto kept = closed(std::nullopt)) {
 		PT_CHECK(kept->move(1) == 0 && kept->section(1)[kPpUpsAt + 1] == kPpUps);
 	}
+	// Served by the field menus: A picks the move, A answers YES, A ends "learned"; the screen fades out and play
+	// writes the move into the first empty slot.
+	const fs::Tree tree(image);
+	auto menus = apps::FieldMenus::create(tree);
+	apps::PlayOptions o = base;
+	PT_CHECK(apps::startFromSave(*save, o).has_value());
+	o.saveFile = *file;
+	o.scripts.screen = script::Screen::MoveLearn;
+	o.scripts.screenWords = {0, kSwordsDance};
+	auto game = apps::Game::create(image, o);
+	PT_CHECK(menus && game);
+	if (!menus || !game)
+		return;
+	input::Actions confirm;
+	confirm.set(static_cast<std::size_t>(input::Action::Confirm));
+	std::vector<std::string> errors;
+	const auto frames = [&](int n, const input::Actions &pressed) {
+		for (int f = 0; f < n; ++f)
+			(void)apps::stepMenusInPlay(*menus, **game, f == 0 ? pressed : input::Actions{}, input::Actions{}, errors);
+	};
+	frames(1, {});
+	PT_CHECK(menus->moveLearn().has_value());
+	// Each press once the screen takes it: the list, YES/NO, the page wait.
+	const auto pressWhen = [&](auto ready) {
+		for (int f = 0; f < 1000 && menus->moveLearn() && !ready(*menus->moveLearn()); ++f)
+			frames(1, {});
+		frames(1, confirm);
+	};
+	constexpr std::uint32_t kFadedIn = 60;  // the list takes keys from frame 47
+	pressWhen([](const apps::MoveLearnScreen &l) { return l.frame() > kFadedIn; });
+	pressWhen([](const apps::MoveLearnScreen &l) { return l.answerCursor().has_value(); });
+	pressWhen([](const apps::MoveLearnScreen &l) { return l.waiting(); });
+	frames(60, {});
+	PT_CHECK(errors.empty() && !menus->moveLearn() && !(*game)->scripts().screen);
+	PT_CHECK((*game)->scripts().screenWords[1] == script::kMoveLearnt);
+	PT_CHECK((*game)->wild().party.size() == 1 && (*game)->wild().party[0].moves[1] == kSwordsDance);
 }
 
 }  // namespace pt::play_test

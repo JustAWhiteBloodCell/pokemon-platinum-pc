@@ -137,6 +137,9 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	if (hatchError_) {
 		return std::unexpected(*std::exchange(hatchError_, std::nullopt));
 	}
+	if (learnError_) {
+		return std::unexpected(*std::exchange(learnError_, std::nullopt));
+	}
 	if (fameError_) {
 		return std::unexpected(*std::exchange(fameError_, std::nullopt));
 	}
@@ -172,6 +175,15 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			creditsDrawn_ = shot;
 		}
 		overlays_.push_back({{0, 0}, {kScreenWidth, kScreenHeight}, fameTexture_.get()});
+		return {};
+	}
+	if (learn_ && learnArt_ && !learn_->fieldShown()) {
+		// Its picture changes most frames: drawn each one. Until it goes black the field shows.
+		MoveLearnLook look{&*learnArt_, &font_, &font_, &text_, &menu_, yes_, no_, &learnMoves_};
+		if (auto kept = keep(renderer, learnTexture_, moveLearnPicture(look, *learn_)); !kept) {
+			return std::unexpected(kept.error());
+		}
+		overlays_.push_back({{0, 0}, {kScreenWidth, kScreenHeight}, learnTexture_.get()});
 		return {};
 	}
 	if (hatch_ && hatchArt_) {

@@ -66,8 +66,8 @@ void drawCellAt(render::Picture &out, const formats::g2d::Cells &cells, std::siz
 				const formats::g2d::Palettes &colors, std::int32_t cx, std::int32_t cy);
 
 // A text screen's tiles over the picture, each in its entry's colour row of `colors`, colour 0 clear. Tiles that the
-// set does not hold are clear.
+// set does not hold are clear. `scrollX` pixels of the screen are left of the picture (whole tiles).
 void drawLayer(render::Picture &out, const formats::g2d::Screen &screen, const formats::g2d::Tiles &tiles,
-			   std::span<const std::uint16_t> colors);
+			   std::span<const std::uint16_t> colors, unsigned scrollX = 0);
 
 }  // namespace pt::apps

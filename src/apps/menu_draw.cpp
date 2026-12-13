@@ -112,12 +112,15 @@ void drawCellAt(render::Picture &out, const formats::g2d::Cells &cells, std::siz
 }
 
 void drawLayer(render::Picture &out, const formats::g2d::Screen &screen, const formats::g2d::Tiles &tiles,
-			   std::span<const std::uint16_t> colors) {
-	const unsigned columns = std::min<unsigned>(screen.width / kTileSize, out.extent.width / kTileSize);
+			   std::span<const std::uint16_t> colors, unsigned scrollX) {
+	const unsigned skipped = scrollX / kTileSize;
+	const unsigned columns =
+		std::min<unsigned>(screen.width / kTileSize > skipped ? screen.width / kTileSize - skipped : 0,
+						   out.extent.width / kTileSize);
 	const unsigned rows = std::min<unsigned>(screen.height / kTileSize, out.extent.height / kTileSize);
 	for (unsigned ty = 0; ty < rows; ++ty) {
 		for (unsigned tx = 0; tx < columns; ++tx) {
-			const formats::g2d::ScreenEntry &e = screen.at(tx, ty);
+			const formats::g2d::ScreenEntry &e = screen.at(tx + skipped, ty);
 			if (e.tile >= tiles.count()) {
 				continue;
 			}

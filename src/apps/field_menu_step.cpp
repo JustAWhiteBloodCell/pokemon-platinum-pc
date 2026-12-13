@@ -11,6 +11,7 @@
 #include "formats/species.h"
 
 #include <algorithm>
+#include <format>
 #include <bit>
 #include <optional>
 #include <string>
@@ -105,6 +106,14 @@ void FieldMenus::openScreens(const Game &game) {
 	} else if (!hatch_ && !hatchNaming_ && !hatchEnded_) {
 		if (auto opened = openHatch(game); !opened) {
 			hatchError_ = opened.error();
+		}
+	}
+	if (game.scripts().screen != script::Screen::MoveLearn) {
+		learn_.reset();  // a state loaded without 548's screen closes it
+	} else if (!learn_ && !learnEnded_) {
+		if (auto opened = openMoveLearn(game); !opened) {
+			learnError_ = opened.error();
+			learnEnded_ = std::optional<std::uint8_t>{};  // the move is given up
 		}
 	}
 	if ((!asked || asked->closed) && !hatchNaming_) {
@@ -250,6 +259,19 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 	}
 	if (fameEnded_) {
 		return true;  // the black screen after the scene takes the keys
+	}
+	if (learn_) {
+		learn_->step(pressed, held);
+		sounds_.insert(sounds_.end(), learn_->sounds().begin(), learn_->sounds().end());
+		if (learn_->forgetAsked()) {
+			// The summary screen's pick of a move to forget is not drawn yet (O212): it answers as if closed with B.
+			learn_->forget(std::nullopt);
+		}
+		if (learn_->ended()) {
+			learnEnded_ = learn_->learnt();
+			learn_.reset();
+		}
+		return true;
 	}
 	hatchCry_.reset();
 	if (hatch_) {
@@ -457,6 +479,58 @@ rom::Result<void> FieldMenus::openHatch(const Game &game) {
 	std::vector<std::uint16_t> name =
 		hatchSpecies_ < species_.size() ? characters(species_[hatchSpecies_]) : std::vector<std::uint16_t>{};
 	hatch_.emplace(std::move(entries), std::move(name), letterFrames_);
+	return {};
+}
+
+// 548's screen (field-menus.md, The move-learning screen): the member and the move from the script's screen words,
+// bank 645's messages, the member's moves and the player's name and text speed.
+rom::Result<void> FieldMenus::openMoveLearn(const Game &game) {
+	const auto [slot, move] = game.scripts().screenWords;
+	const sim::wild::State &wild = game.wild();
+	if (slot >= wild.party.size() || move >= game.moveData().size()) {
+		return std::unexpected(rom::Error{std::format("548's screen: move {} for member {}", move, slot)});
+	}
+	if (!learnArt_) {
+		auto art = readMoveLearnArt(tree_->image(), *tree_, font_.glyphs.size());
+		if (!art) {
+			return std::unexpected(rom::Error{"548's screen: " + art.error().message});
+		}
+		learnArt_ = std::move(*art);
+	}
+	const MoveLearnArt &art = *learnArt_;
+	const auto name = [&](std::uint16_t m) {
+		return m < art.names.size() ? characters(art.names[m]) : std::vector<std::uint16_t>{};
+	};
+	const sim::battle::Battler &b = wild.party[slot];
+	MoveLearnSetup setup;
+	setup.moves = {move};
+	for (std::size_t i = 0; i < setup.messages.size() && i < art.labels.size(); ++i) {
+		setup.messages[i] = art.labels[i];
+	}
+	for (std::size_t i = 0; i < setup.known.size() && i < b.moves.size(); ++i) {
+		setup.known[i] = b.moves[i];
+		setup.knownNames[i] = b.moves[i] != 0 ? name(b.moves[i]) : std::vector<std::uint16_t>{};
+	}
+	setup.nickname = b.species < species_.size() ? characters(species_[b.species]) : std::vector<std::uint16_t>{};
+	if (b.nickname[0] != 0) {
+		setup.nickname.clear();
+		for (const std::uint16_t code : b.nickname) {
+			if (code == script::kNameEnd) {
+				break;
+			}
+			setup.nickname.push_back(code);
+		}
+	}
+	for (const std::uint16_t code : game.playerName()) {
+		if (code == script::kNameEnd) {
+			break;
+		}
+		setup.player.push_back(code);
+	}
+	setup.moveNames = {name(move)};
+	setup.letterFrames = letterFrames_;
+	learnMoves_ = game.moveData();
+	learn_.emplace(std::move(setup));
 	return {};
 }
 

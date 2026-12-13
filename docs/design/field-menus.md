@@ -9,6 +9,10 @@ repels and the Escape Rope ([pocket-screen.md](pocket-screen.md)); the mart and 
 ([shop-screen.md](shop-screen.md)); the records corner and the Battle Tower's and Battle Frontier's records
 ([records-screen.md](records-screen.md)); the save prompt; the starter and nickname screens.
 
+The README counts the screens `script::Screen` names (19) that play draws and serves: 800's swirl, 782's phrases,
+299's autograph, 428's hatch, 176's game clear and 548's move-learning screen, 6. `apps::serveAtOnce` closes the others
+in the frame they open.
+
 Positions are on the DS's upper screen, in 8-pixel tiles of BG layer 3. Where a claim says `likely`, it is the explainer
 session's reading of the game's code, not run here.
 
@@ -388,6 +392,58 @@ they print, but with the harness's B held 2 frames in 30, entry 1 ends 4 frames 
 is 62's YES/NO at the same place (tile (25, 13), 6 x 4), but the game draws its letters in other colours (its
 window's palette 14): 224 pixels differ. YES opens
 the naming screen; the name it returns is the nickname and counts game record 0x31 (`likely`, not run).
+
+## The move-learning screen
+
+Command 548 ([script-commands/500-599.md](../re/script-commands/500-599.md), Commands 548 and 549) opens overlay 91's
+screen for one party member and one move. In play the menus open it as 548 waits (`FieldMenus::openMoveLearn`, with
+the member's moves and nickname, the player's name and text speed) and draw it over the field; how it closes goes to
+`Game::closeMoveLearn`: the slot written, with the move's full PP and no PP Ups, or none. `apps::MoveLearnScreen`
+keeps its state and `apps::moveLearnPicture` draws it; `pt_menu --learn FRAME,KEYS` draws it after keys such as
+`60:a,200:a`, held for 2 frames as the harness holds them.
+
+Its timeline, `confirmed` by `tools/harness/menu_move_learn.py` (script_teach_move.py's set-up: Swords Dance for a
+level-5 Turtwig; frames after 548's handler, the registers as each frame ends):
+
+| Frame | What |
+|---|---|
+| to +6 | the field |
+| +7 | both screens black (brightness 16) |
+| +36 to +46 | the fade in: 13, 10, 8, 5, 2, 0, every 2 frames |
+| +60 | A picks the move: sound 0x5DD; its question prints a letter each 4 frames at mid speed, then YES/NO |
+| +140 | A while letters print: no sound, no change |
+| +200 | A on YES: sound 0x5DC; "learned" prints and waits for A |
+| +320 | A at the wait: sound 0x5DC |
+| +328 to +338 | the fade out: 2, 5, 7, 10, 13, 16, every 2 frames |
+| +348 | the script goes on, 549 giving 0 |
+
+The pictures show each change a frame later than the registers. The engine counts in the pictures' frames. Other keys (from
+measuring runs): Up and Down move the list cursor and Left and Right turn the page, each with 0x5DD; B opens the
+stop question. The messages are bank 645's: entries 0-10 for 548 (mode 0), 11-21 for 545's relearnable list (mode
+1, not run). Their 0x0201 and 0x0202 codes (a pause, a sound or jingle) are not modelled.
+
+What the screen draws (the explainer's reading of the art, `likely`; `confirmed` for the pictures listed below):
+
+- graphic/waza_oshie_gra.narc: BG 2 from members 10-12 (tiles, a 512-wide screen, colours), scrolled 256 for the
+  contest page; the cursor (members 0-2), the page arrows (3-5) and the scroll arrows (6-8), in member 9's colours.
+  The arrows move by their animations' steps, 6 frames of 4 ticks, a tick every other frame, all the time; the
+  cursor takes member 9's second row once a move or CANCEL is picked; the scroll arrows show only while browsing.
+- The type and category icons from battle/graphic/pl_batt_obj.narc, chosen by ARM9's tables (0x020F0AF0 and
+  0x020F0B4C by type, 0x020F0AE4 and 0x020F0AE0 by category), in member 74's colours with cells 242.
+- The battle page: category, power, accuracy, PP (bank 645 entries 22-25, 29-31, "---" for none), the description
+  (bank 646). The contest page: APPEAL PTS and six hearts on BG 2 (tile (34 + 2k, 5), 2 x 2 tiles; full from tile
+  14, one for each 10 of appeal, the signed byte at +4 of ARM9's contest effect table 0x020F568C, 26 bytes an
+  effect), the description (bank 210 entry effect + 45). Labels in member 12's row 15, letters 15 and shadow 14,
+  values 1 and 2.
+- The message box as play's, and YES/NO at tile (23, 13), 7 wide, in the message box's colours.
+
+Checked against the game's pictures (both screens, 5 bits a colour): every changed picture of the YES run from +47
+to +340 and of a run that turns the pages and moves to CANCEL equal the game's, but for: the ▼ of a page wait,
+which play does not draw (52 pixels); a few letters printed a frame early (about 30 pixels at +106, +121, +133,
++202, +214, +238); and the page turns, which the game shows 5 frames (to the contest page) or 10 frames (back)
+after the press, and a cursor move 2 frames after, where the engine changes at once. The hearts are equal for
+Swords Dance's 0 full; a move with appeal was not seen. The forget pick (four moves known) goes to the summary
+screen, which play does not draw: it answers as if closed with B, so the move is not learnt (O212).
 
 ## The Hall of Fame
 

@@ -22,6 +22,11 @@ int writePicture(const render::Picture &drawn, const std::string &path);
 
 int hatchScene(const rom::Image &image, const fs::Tree &tree, const formats::Font &font, std::array<std::uint32_t, 2> at,
 			   const std::string &picture);
+// 548's move-learning screen (--learn) for a level-5 Turtwig (Tackle, Withdraw) taught Swords Dance, as it is FRAME
+// frames after 548, the keys pressed on their frames ("80:right,160:a"), as tools/harness/menu_move_learn.py presses
+// them.
+int learnScene(const rom::Image &image, const fs::Tree &tree, const formats::Font &font, std::uint32_t frame,
+			   const std::string &keys, const std::string &picture);
 int creditsScene(const fs::Tree &tree, const formats::Font &font, std::array<std::uint32_t, 2> at,
 				 const std::string &picture);
 int clearSaveScene(const fs::Tree &tree, const formats::Font &font, std::uint32_t at, const std::string &picture);

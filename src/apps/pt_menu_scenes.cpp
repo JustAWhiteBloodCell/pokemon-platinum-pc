@@ -2,18 +2,21 @@
 
 #include <cstdio>
 #include <fstream>
+#include <map>
 #include <vector>
 
 #include "apps/credits_screen.h"
 #include "apps/fame_screen.h"
 #include "apps/fame_screen_save.h"
 #include "apps/hatch_screen.h"
+#include "apps/move_learn_view.h"
 #include "apps/menu_draw.h"
 #include "apps/field_menu.h"
 #include "apps/menu_window.h"
 #include "apps/party_screen_contest.h"
 #include "assets/battle_art.h"
 #include "input/controls.h"
+#include "sim/battle/data.h"
 #include "sim/options.h"
 
 namespace pt::menu_tool {
@@ -79,6 +82,76 @@ int hatchScene(const rom::Image &image, const fs::Tree &tree, const formats::Fon
 	}
 	const apps::HatchLook look{&*art, &*sprite, &font, &*textArt, &*menuArt};
 	return writePicture(apps::hatchPicture(look, screen), picture);
+}
+
+int learnScene(const rom::Image &image, const fs::Tree &tree, const formats::Font &font, std::uint32_t frame,
+			   const std::string &keys, const std::string &picture) {
+	constexpr std::uint16_t kTurtwig = 387, kSwordsDance = 14, kTackle = 33, kWithdraw = 110;
+	auto banks = tree.archive(apps::kBankArchive);
+	auto art = apps::readMoveLearnArt(image, tree, font.glyphs.size());
+	auto namesFile = banks ? banks->member(kSpeciesNames) : std::unexpected(banks.error());
+	auto names = namesFile ? formats::readBank(*namesFile, font.glyphs.size())
+						   : std::unexpected(rom::Error{"the species names, bank 412"});
+	auto data = sim::battle::readData(image);
+	auto textArt = apps::readMessageArt(tree);
+	auto menuArt = apps::readMenuArt(tree);
+	auto yesNoFile = banks ? banks->member(apps::kYesNoBank) : std::unexpected(banks.error());
+	auto yesNo = yesNoFile ? formats::readBank(*yesNoFile, font.glyphs.size()) : std::unexpected(yesNoFile.error());
+	if (!art || !names || !data || !textArt || !menuArt || !yesNo) {
+		const rom::Error &error = !art ? art.error() : !names ? names.error() : !data ? data.error()
+								 : !textArt ? textArt.error() : !menuArt ? menuArt.error() : yesNo.error();
+		return fail(error.message);
+	}
+	apps::MoveLearnSetup setup;
+	setup.moves = {kSwordsDance};
+	setup.known = {kTackle, kWithdraw, 0, 0};
+	for (std::size_t i = 0; i < setup.messages.size(); ++i) {
+		setup.messages[i] = art->labels.at(i);
+	}
+	setup.nickname = apps::characters((*names)[kTurtwig]);
+	setup.moveNames = {apps::characters(art->names.at(kSwordsDance))};
+	setup.knownNames = {apps::characters(art->names.at(kTackle)), apps::characters(art->names.at(kWithdraw)), {}, {}};
+	constexpr std::uint8_t kMidSpeed = 1;
+	setup.letterFrames = sim::options::letterFrames(kMidSpeed);
+	apps::MoveLearnScreen screen(std::move(setup));
+	std::map<std::uint32_t, input::Action> pressedAt;
+	const std::map<std::string, input::Action> named{{"up", input::Action::Up},       {"down", input::Action::Down},
+													 {"left", input::Action::Left},   {"right", input::Action::Right},
+													 {"a", input::Action::Confirm}, {"b", input::Action::Cancel}};
+	for (std::size_t at = 0; at < keys.size();) {
+		const std::size_t comma = std::min(keys.find(',', at), keys.size());
+		const std::string item = keys.substr(at, comma - at);
+		const std::size_t colon = item.find(':');
+		const auto key = colon == std::string::npos ? named.end() : named.find(item.substr(colon + 1));
+		if (key == named.end()) {
+			return fail("--learn keys are FRAME:KEY, KEY up, down, left, right, a or b: " + item);
+		}
+		pressedAt[static_cast<std::uint32_t>(std::stoul(item.substr(0, colon)))] = key->second;
+		at = comma + 1;
+	}
+	// The harness holds each key for 2 frames.
+	constexpr std::uint32_t kHeldFrames = 2;
+	for (std::uint32_t f = 1; f <= frame; ++f) {
+		input::Actions pressed{}, held{};
+		for (std::uint32_t back = 0; back < kHeldFrames && back < f; ++back) {
+			if (const auto k = pressedAt.find(f - back); k != pressedAt.end()) {
+				held.set(static_cast<std::size_t>(k->second));
+				if (back == 0) {
+					pressed.set(static_cast<std::size_t>(k->second));
+				}
+			}
+		}
+		screen.step(pressed, held);
+	}
+	apps::MoveLearnLook look;
+	look.art = &*art;
+	look.font = look.message = &font;
+	look.text = &*textArt;
+	look.menu = &*menuArt;
+	look.yes = apps::characters(yesNo->at(apps::kYesEntry));
+	look.no = apps::characters(yesNo->at(apps::kNoEntry));
+	look.moves = &data->moves;
+	return writePicture(apps::moveLearnPicture(look, screen), picture);
 }
 
 int creditsScene(const fs::Tree &tree, const formats::Font &font, std::array<std::uint32_t, 2> at,

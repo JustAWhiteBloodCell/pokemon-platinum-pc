@@ -232,10 +232,9 @@ bool serveAtOnce(script::ScriptState &scripts) {
 	}
 	if (scripts.screen != script::Screen::Overlay121 && scripts.screen != script::Screen::Phrase &&
 		scripts.screen != script::Screen::Autograph && scripts.screen != script::Screen::GameClear &&
-		scripts.screen != script::Screen::Hatch) {
-		// 800's swirl is drawn and the runner ends it; 782's, 299's and 428's are served (closePhrase, closeAutograph,
-		// closeHatch); 176's game clear is never left (Game::step). 548's move-learning screen is not drawn yet, so
-		// its move is not learnt (O212).
+		scripts.screen != script::Screen::Hatch && scripts.screen != script::Screen::MoveLearn) {
+		// 800's swirl is drawn and the runner ends it; 782's, 299's, 428's and 548's are served (closePhrase,
+		// closeAutograph, closeHatch, closeMoveLearn); 176's game clear is never left (Game::step).
 		scripts.screen.reset();
 	}
 	// 176's game clear (script-commands/100-199.md, Command 176): as its screen opens, the party is healed and the game

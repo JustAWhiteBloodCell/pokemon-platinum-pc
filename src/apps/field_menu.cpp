@@ -374,6 +374,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	if (auto nickname = menus.takeHatch()) {
 		failed(game.closeHatch(std::move(*nickname)));
 	}
+	if (const auto learnt = menus.takeMoveLearn()) {
+		failed(game.closeMoveLearn(*learnt));
+	}
 	if (const auto flight = menus.takeFly()) {
 		failed(game.use(sim::PartyUse::Fly, flight->first, flight->second));
 	}

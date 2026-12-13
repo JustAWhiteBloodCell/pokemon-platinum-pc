@@ -22,6 +22,7 @@
 #include "apps/fame_screen_save.h"
 #include "apps/party_screen_contest.h"
 #include "apps/hatch_screen.h"
+#include "apps/move_learn_view.h"
 #include "apps/card_screen.h"
 #include "apps/dex_screen.h"
 #include "apps/menu_window.h"
@@ -340,6 +341,12 @@ public:
 	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeHatch() {
 		return std::exchange(hatchEnded_, std::nullopt);
 	}
+	// 548's move-learning screen while it is open (field-menus.md, The move-learning screen), and how it closed, once:
+	// the slot the move was written to, or none. The caller answers the script (Game::closeMoveLearn).
+	[[nodiscard]] const std::optional<MoveLearnScreen> &moveLearn() const { return learn_; }
+	[[nodiscard]] std::optional<std::optional<std::uint8_t>> takeMoveLearn() {
+		return std::exchange(learnEnded_, std::nullopt);
+	}
 	// 176's Hall of Fame scene while the game clear shows it (field-menus.md, The Hall of Fame), the cry its last step
 	// started, and whether it has ended. The credits follow it (The credits), and after them the game resets to the
 	// title.
@@ -509,6 +516,7 @@ private:
 	void takeBoxes(const Game &game);
 	bool stepFieldMenuOpen(const Game &game, const input::Actions &pressed);
 	rom::Result<void> openHatch(const Game &game);
+	rom::Result<void> openMoveLearn(const Game &game);
 	rom::Result<void> openFame(const Game &game);
 	rom::Result<void> openCredits(const Game &game);
 	rom::Result<void> openClearSave(const Game &game);
@@ -536,6 +544,12 @@ private:
 	std::optional<std::vector<std::uint16_t>> hatchEnded_;
 	std::shared_ptr<const render::Texture> hatchTexture_;
 	std::optional<rom::Error> hatchError_;
+	std::optional<MoveLearnArt> learnArt_;
+	std::optional<MoveLearnScreen> learn_;
+	std::vector<formats::move::Move> learnMoves_;  // the moves' battle data, copied as the screen opens
+	std::optional<std::optional<std::uint8_t>> learnEnded_;
+	std::shared_ptr<const render::Texture> learnTexture_;
+	std::optional<rom::Error> learnError_;
 	// The species' party icon, read once; none for eggs and forms (O49).
 	const PartyIcon *iconOf(std::uint16_t species);
 	// 187's screen with the member's icon and gender sign, faded (naming_screen.h).
