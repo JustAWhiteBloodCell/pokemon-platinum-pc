@@ -244,8 +244,8 @@ std::set<std::string> trainerRefusals(const formats::trainer::Trainer &trainer, 
 }
 
 // What the trainer AI refuses of each party member under the trainer's flags (battle.md, The enemy's choice):
-// its choice against a plain target, a level-matched Turtwig with Tackle, which has one ability, so no guess
-// draws. A refusal that needs a particular target is not seen; one per member, the first the scoring meets.
+// its choice against a plain target, a Turtwig with the member's level and stats but half its speed, so their speeds
+// never tie, and Tackle; it has one ability, so no guess draws. A refusal that needs a particular target is not seen; one per member, the first the scoring meets.
 std::set<std::string> aiRefusals(std::uint16_t trainer, const sim::battle::Data &data) {
 	constexpr std::uint16_t kTurtwig = 387, kTackle = 33;
 	constexpr std::uint8_t kTacklePp = 35;
@@ -265,6 +265,7 @@ std::set<std::string> aiRefusals(std::uint16_t trainer, const sim::battle::Data 
 		plain.species = kTurtwig;
 		plain.types = {raw(sim::battle::Type::Grass), raw(sim::battle::Type::Grass)};
 		plain.ability = raw(sim::battle::Ability::Overgrow);
+		plain.speed = member.speed / 2;
 		plain.item = 0;
 		plain.status = 0;
 		plain.moves = {kTackle, 0, 0, 0};

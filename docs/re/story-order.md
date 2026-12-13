@@ -26,8 +26,8 @@ together (battle-doubles.md, Command 229 under the companion); the companion's p
 joins as well.
 
 The trainer AI's refusals are counted too, as `AI flags F: ...`: for each party member, the trainer's choice under
-its flags against a plain target (a Turtwig of the same level with Tackle, one ability, so no guess draws), the first
-refusal it meets. A refusal only some targets bring (a two-ability species, Wonder Guard, a type four times weak) is
+its flags against a plain target (a Turtwig with the member's level and stats but half its speed, so they never tie,
+and Tackle; one ability, so no guess draws), the first refusal it meets. A refusal only some targets bring (a two-ability species, Wonder Guard, a type four times weak) is
 not seen. The companion, the trainer the script puts in variable 0x403F with command 40 (Cheryl, Mira, and two
 more), is counted as `companion N`: its party, its being one Pokémon, and its AI. The report ends with the trainers with nothing refused up
 front, of all with a party and of those the story meets (battle.md, Coverage).

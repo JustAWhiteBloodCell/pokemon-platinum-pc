@@ -875,6 +875,15 @@ CASES.update({f"swift-{name}-{k}": Case(TRAINER, (0xA1000000 + 0x3C4D5E7 * k + i
                                         {(1, 0x0C): u16(SWIFT) + u16(33), (1, 0x2C): bytes([20, 35]), **stages},
                                         flags=0x07)
               for i, (name, stages) in enumerate(SWIFT_STAGES.items()) for k in range(8)})
+# Hyper Beam (63, effect 80) beside Tackle under flag 2: the trainer's Pokémon at 80%, 50% and 30% of its HP, slower
+# (speed 5) and faster (300) than the player (100).
+HYPER_BEAM = 63
+CASES.update({f"beam-{hp}-{speed}-{k}": Case(TRAINER, (0xA2000000 + 0x2B3C4D5 * k + hp * 0x10000 + speed) & 0xFFFFFFFF,
+                                             None, 3, {(0, 0x06): u16(100), (1, 0x06): u16(speed),
+                                                       (1, 0x0C): u16(HYPER_BEAM) + u16(33),
+                                                       (1, 0x2C): bytes([5, 35]),
+                                                       (1, HP): u16(hp * 2), (1, MAX_HP): u16(200)}, flags=0x07)
+              for hp in (80, 50, 30) for speed in (5, 100, 300) for k in range(6)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

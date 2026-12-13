@@ -1054,7 +1054,15 @@ The game's record keeps the recharging battler's old target; the replay does not
 
 The AI: its damage estimate of a recharge move is 0, as for Sucker Punch, so under flag 7 it is never the strongest,
 and beside Tackle the foe takes Tackle about 3 times in 4. Flag 0 scores it as any damaging move; flag 1 as plain
-damage (`likely`, from the explainer); flag 2 has a block with HP thresholds and a draw for Truant, and is refused.
+damage (`likely`, from the explainer). Flag 2: -1 at a target that resists it (half or less, or immune); else, with
+the AI's own Truant, a draw, below 80 nothing, else +1; else, when the target moves first, -1 at 60% of the AI's HP
+or more, and when the AI moves first, -1 above 40%. No other draw. `confirmed` by `battle_turns.py`'s beam cases, the
+trainer's Hyper Beam beside Tackle under flags 0x07, at 80%, 50% and 30% of its HP and slower and faster than the
+player: 29 cases, 87 of 87 turns the same; with the speed test the other way round, 66 of 75; without flag 2's terms,
+54 of 68. This settles the AI's speed-order test (command 36 with 1): the target moving first. At equal speeds the
+test calls the turn order's tie routine (0x022535C7), which draws once before the tie-break; taking its draw as the
+turn's sort does, even for the player first, 37 of 44 turns of the beam cases at speed 100 are the same, and odd 40
+of 46, so the test reads more than that draw.
 
 `confirmed`: `battle_doubles.py`'s recharge cases, Hyper Beam beside Tackle and Tackle beside Hyper Beam for the
 player battlers against Tackle and Growl or Leer, and for Magnemite or Ralts beside the other with Tackle and Growl or
@@ -1062,7 +1070,8 @@ Leer, six turns at 300 HP: 12 cases, 72 of 72 turns the same, 22 of them with th
 the AI estimating it as plain damage, 36 of them differ. Two foes recharging together make no AI draw, which is the
 harness's mark of a turn's start, so each foe case has one Hyper Beam user.
 
-**Not measured:** a recharging battler asleep or frozen (refused); flag 2; a substitute; a switch or faint between
+**Not measured:** a recharging battler asleep or frozen (refused); flag 2 at equal speeds and with Truant (refused,
+and Truant's draw is the explainer's reading); flags 3, 4, 6 and from 8; a substitute; a switch or faint between
 the hit and the recharge.
 
 ## Swagger

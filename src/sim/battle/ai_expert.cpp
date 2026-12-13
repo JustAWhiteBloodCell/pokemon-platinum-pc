@@ -98,6 +98,9 @@ constexpr std::uint8_t kHealSeenEffect = 195;
 constexpr std::uint32_t kRefreshTargetHp = 50;
 constexpr std::uint8_t kSwiftFar = 4, kSwiftNear = 2, kSwiftOdds = 100;
 constexpr int kSwiftChange = 1;
+constexpr std::uint32_t kRechargeFirstHp = 60, kRechargeSecondHp = 40;
+constexpr std::uint8_t kRechargeTruantOdds = 80;
+constexpr int kRechargeChange = -1, kRechargeTruant = 1;
 constexpr int kRefreshChange = -1;  // the effect whose seen use skips the middle draw (not read further)
 constexpr int kBeamChange = 2, kBeamLow = -1;
 
@@ -331,6 +334,20 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			c.chance(s, kSwiftOdds, kSwiftChange);
 		} else if (evasion > kNeutralStage + kSwiftNear || accuracy < kNeutralStage - kSwiftNear) {
 			c.chance(s, kSwiftOdds, kSwiftChange);
+		}
+	}
+	// Hyper Beam (battle-moves.md, Hyper Beam): -1 at a target that resists it; with Truant a draw for +1; else -1
+	// at 60% of its own HP or more when the target moves first, or above 40% when the AI does.
+	if (m.effect == Effect::Recharge) {
+		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] += kRechargeChange;
+		} else if (self.ability == raw(Ability::Truant)) {
+			c.chance(s, kRechargeTruantOdds, kRechargeTruant);
+		} else if (targetSpeed == selfSpeed) {
+			return fail("battle: trainer AI flag 2 with Hyper Beam at equal speeds is not measured");
+		} else if (targetSpeed > selfSpeed ? own >= kRechargeFirstHp : own > kRechargeSecondHp) {
+			c.score[s] += kRechargeChange;
 		}
 	}
 	// Refresh (battle-moves.md, Refresh): -1 at a target below half its HP. No draw.

@@ -50,7 +50,7 @@ constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond, Effec
                                      Effect::LightScreen, Effect::MorningSun, Effect::Roost,
                                      Effect::Rest,
                                      Effect::Acupressure, Effect::Feint, Effect::Revenge,
-                                     Effect::Swagger, Effect::Recharge, Effect::Safeguard, Effect::Flail,
+                                     Effect::Swagger, Effect::Safeguard, Effect::Flail,
                                      Effect::Protect, Effect::Taunt, Effect::Curse, Effect::Spite,
                                      Effect::Splash, Effect::Charge, Effect::Endeavor, Effect::Encore,
                                      Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::LeechSeed,
@@ -79,7 +79,8 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 31> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 32> kMeasuredFlags{{
+	{Effect::Recharge, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Hyper Beam
 	{Effect::NeverMiss, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Swift
 	{Effect::Refresh, kMagnitudeFlags},  // battle-moves.md, Refresh
 	{Effect::Recover, kMagnitudeFlags},  // battle-moves.md, Recover
