@@ -506,6 +506,7 @@ enum class Command : std::uint16_t {
 	SpecialWildBattle = 792,
 	OriginBattle = 793,
 	UnshowPeople = 814,
+	PartyHolds = 815,
 	RaisePeople = 817,
 	UnshowRaised = 818,
 	LiftPerson = 824,

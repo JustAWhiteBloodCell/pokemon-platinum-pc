@@ -324,8 +324,8 @@ struct Input {
 	// Today's swarm, its zone and species, which 227 reads (script-commands/200-299.md, Command 227); none where no
 	// save or encounter data is given, and 227 then fails.
 	std::optional<std::array<std::uint16_t, 2>> swarm = {};
-	// Each party member's held item (section A + 0x02), in party order, asked by 797; none where no party is given, and
-	// 797 then fails.
+	// Each party member's held item (section A + 0x02), in party order, asked by 797 and 815; none where no party is
+	// given, and they then fail.
 	std::optional<std::vector<std::uint16_t>> partyHeldItems = {};
 	// The talked-to person's event word 6 (formats::Person::kind; the game's object record + 0x18), asked by 524; none
 	// where no one was talked to, and 524 then fails.

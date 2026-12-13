@@ -551,4 +551,18 @@ void bag6() {
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && !script::step(s, commands, one(file), {}));
 		PT_CHECK(script::variable(s, 0x8000) == 3 && !s.summaryShown);
 	}
+	// 815: 1 when a member holds the item, else 0; no party given fails.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(partyHolds).u16(135).u16(0x8000).op(partyHolds).u16(136).u16(0x8001).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.partyHeldItems = std::vector<std::uint16_t>{0, 135};
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 1 && script::variable(s, 0x8001) == 0);
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file), {}));
+	}
 }

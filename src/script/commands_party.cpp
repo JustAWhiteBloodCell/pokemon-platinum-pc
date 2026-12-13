@@ -42,6 +42,21 @@ Result<Flow> onGiratinaForms(Machine &m) {
 	return Flow::Yield;
 }
 
+// 815 (script-commands/800-899.md, Command 815): an item and a variable, which gets 1 when a party member, eggs
+// included, holds the item, else 0.
+Result<Flow> onPartyHolds(Machine &m) {
+	auto item = values<1>(m);
+	auto out = item ? m.u16() : std::unexpected(item.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.input().partyHeldItems) {
+		return fail("815 asks for the party's held items, and no party is given here");
+	}
+	const bool held = std::ranges::contains(*m.input().partyHeldItems, (*item)[0]);
+	return setVariable(m.state(), *out, held ? 1 : 0).transform([] { return Flow::Continue; });
+}
+
 // 797 (script-commands/700-799.md, Command 797): a variable. Each Griseous Orb the party holds goes to the bag; when
 // the bag has no room for them all, the variable gets kOrbsRefused and nothing changes. Otherwise it gets 0 and the
 // party's forms go back to 0; the script goes on a frame later when orbs moved, else at once.
@@ -678,6 +693,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::NthFossil, onNthFossil);
 	c.set(Command::ItemCount, onItemCount);
 	c.set(Command::OrbsBack, onOrbsBack);
+	c.set(Command::PartyHolds, onPartyHolds);
 	c.set(Command::HasSpecies, onHasSpecies);
 	c.set(Command::HasBadEgg, given(Command::HasBadEgg, hasBadEggAnswer));
 	c.set(Command::HasEventMember, given(Command::HasEventMember, hasEventMemberAnswer));
