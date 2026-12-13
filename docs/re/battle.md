@@ -682,7 +682,7 @@ the table's):
 
 - Attack down (18, 58: Growl, Charm): with the target's attack stage not 6, -1, -2 when the AI's HP is at 90% or
   less, then draw 50, -2 when that stage is 3 or less; then -2 when the target's HP is at 70% or less; then draw
-  128, -2 when the target's main move is special (the explainer's guess at what it reads).
+  128, -2 when the target's last used move is special (The last move's class, below).
 - Defence, special defence and evasion down (19, 59; 22, 62; 24, 64): draw 50, -2 when the AI's HP is under 70% or
   the target's stage is 3 or less; then -2 when the target's HP is at 70% or less.
 - Speed down (20, 60): draw 70, +2 when the target is the faster, else -3 with no draw.
@@ -700,9 +700,17 @@ its list: 1, 18, 19, 23, 24, 49, 58, 59, 60, 62, 66 and 67, not String Shot's 20
 at full HP and with both sides hurt, String Shot with the trainer's Pokémon the faster; Growl and Withdraw under
 flags 0 and 3; String Shot, Scary Face and Growl under flags 0 and 10: 60 cases, 360 of 360 turns the same. With
 the rules before these (flag 3 on every turn, flag 2 scoring nothing, flag 10 for 18 and 19 only), 13 of the 15
-kinds of case differ. The main move's class is not measured: the engine refuses flag 2's stat drops at a target
-with a special damaging move, a special attack drop, and a speed drop at equal speeds. Flag 2's raises are not
-measured (O90).
+kinds of case differ.
+
+*The last move's class.* The class flag 2 reads for an attack drop is that of the move the target last used, as the
+battle keeps it (battle-moves.md, Mimic; Spite): 0 for none, whose record reads as physical. A special attack drop
+takes the same steps with stage 4 and the draw when that class is physical (the explainer's reading,
+`~/pt-explainer/out/ai-cmd94-move.txt`; no move in the ROM has those effects, so it is not run). `confirmed` by
+`battle_turns.py`'s lastclass cases: Growl or Tail Whip beside Tackle under flags 0x07, the player using Ember,
+Bubble, Tackle or Growl every turn: 39 cases, 156 of 156 turns the same, the first turn of each (no move used yet)
+among them; without the class step, Growl at Ember and Bubble differs from turn 2. Defence, special defence and
+evasion drops read no class. The engine refuses a speed drop at equal speeds. For flag 2's raises, see
+battle-moves.md, Flag 2's raises.
 
 **Test.** `battle_ai.py prove ROM` runs each case above over 300 seeds, from a fixed Python generator, and passes
 when the model predicts every seed's slot and number of draws, and the slot counts pass a chi-square goodness-of-fit
@@ -1362,7 +1370,7 @@ confko, pick-level, trainer-next and ingrain cases, 283 of 283 turns the same.
 the trainer flags of the table above for moves of effect 0, 18 and 19), `force_enemy` as an input that replaces the
 choice after the AI has drawn, turn order, damage with stages and critical hits, accuracy, PP and the draws of a turn.
 Anything not measured is refused with an error that names it: other move effects, a speed tie, the trainer AI's
-flag 2 with a stat raise, or a stat drop at a target with a special move (Flags 2, 3 and 10 with stat moves), flag 7
+flag 2 with most stat raises (Flags 2, 3 and 10 with stat moves), flag 7
 with only status moves, a trainer flag not in the table, a fleeing trainer.
 
 **Test.** `tools/harness/battle_turns.py compare ROM` plays 134 cases in the game (interpreter, the battle generator

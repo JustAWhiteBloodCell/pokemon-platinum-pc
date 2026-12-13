@@ -946,6 +946,14 @@ CASES.update({f"raise-{name}-{stage}-{hp}-{k}": Case(
 	{(1, HP): u16(hp * 2), (1, MAX_HP): u16(200), (1, at): bytes([stage]),
 	 (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=0x07)
 	for name, (move, at) in RAISES.items() for stage in (6, 9) for hp in (100, 60, 30) for k in range(4)})
+# Flag 2's drops at the class of the target's last move (battle.md, Flags 2, 3 and 10 with stat moves): Growl (45) or
+# Tail Whip (39) beside Tackle under flags 0x07, the player using Ember (52), Bubble (145), Tackle (33) or Growl
+# every turn, so its last move is special, physical or status from turn 2 on.
+LAST_CLASS = {"ember": 52, "bubble": 145, "tackle": 33, "growl": 45}
+CASES.update({f"lastclass-{foe}-{name}-{k}": Case(
+	TRAINER, (0xAC000000 + 0x1D2E3F5 * k + drop * 0x10000 + used) & 0xFFFFFFFF, None, 4,
+	{**LONG, **player_move(used), (1, 0x0C): u16(drop) + u16(33), (1, 0x2C): bytes([30, 35])}, flags=0x07)
+	for foe, drop in (("growl", 45), ("tailwhip", 39)) for name, used in LAST_CLASS.items() for k in range(5)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

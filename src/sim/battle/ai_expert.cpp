@@ -112,6 +112,7 @@ constexpr int kCombatChange = -1;
 // Pursuit (battle-moves.md, Pursuit): the draw's odds and change, and the move a target may flee with.
 constexpr std::uint8_t kPursuitOdds = 128;
 constexpr int kPursuitFavour = 1;
+constexpr std::uint8_t kMainMoveOdds = 128;  // flag 2's attack drops at the target's last move's class
 constexpr std::uint16_t kUTurnMove = 369;
 // Flag 2's raises (battle-moves.md, Flag 2's raises): the stage each raises, and the odds of its middle-HP draw.
 struct Raise {
@@ -592,15 +593,25 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		return {};
 	}
 	const int hurtTarget = theirs <= kHpHurt ? kDisfavour : 0;
+	// The class of the target's last used move; move 0's record, for none, reads as physical (battle.md, Flags 2,
+	// 3 and 10 with stat moves).
+	const auto lastKind = c.targetLast != 0 && c.targetLast < c.data.moves.size()
+	                          ? static_cast<MoveKind>(c.data.moves[c.targetLast].kind)
+	                          : MoveKind::Physical;
 	switch (change->stage) {
 	case Attack:
-		if (target.stages[Attack] != kNeutralStage) {
+	case SpAttack:
+		if (target.stages[change->stage] != kNeutralStage) {
 			c.score[s] -= own > kHpHealthy ? 1 : kFavour;
-			if (target.stages[Attack] <= kLowStage) {
+			if (target.stages[change->stage] <= kLowStage) {
 				c.chance(s, kFlag2Odds, kDisfavour);
 			}
 		}
 		c.score[s] += hurtTarget;
+		// An attack drop at a target whose last move was special, a special attack drop at one whose was physical.
+		if (lastKind == (change->stage == Attack ? MoveKind::Special : MoveKind::Physical)) {
+			c.chance(s, kMainMoveOdds, kDisfavour);
+		}
 		break;
 	case Defence:
 	case SpDefence:

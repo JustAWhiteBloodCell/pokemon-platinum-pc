@@ -123,7 +123,7 @@ std::uint32_t aiSpeed(const Battler &b, bool wind);
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m,
                       std::uint32_t flags, const Data &data, const Lasting &lasting);
 Result<void> measuredStatMove(const Battler &self, const Battler &target, const Move &m, std::uint32_t flags,
-                              const Data &data, std::array<bool, 2> winds);
+                              std::array<bool, 2> winds);
 bool hazeChangesNothing(const Scoring &c);
 Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m);
 Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m);

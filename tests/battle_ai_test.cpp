@@ -334,6 +334,15 @@ void choices() {
 	PT_CHECK(chooseEnemy(s, recoil).has_value());
 	s.battlers[1].moves = {kHarden, 33, 0, 0};
 	PT_CHECK(!chooseEnemy(s, recoil).has_value());
+	// Growl under flag 2 at a target that knows a special move (battle.md, The last move's class).
+	constexpr std::uint16_t kGrowl = 45, kEmber = 52;
+	recoil.moves[kGrowl] = mv(Effect::LowerAttack, 2, 0, 0, 100);
+	recoil.moves[kEmber] = mv(Effect::PlainDamage, 1, 40, 0, 100);
+	const auto targetMoves = s.battlers[0].moves;
+	s.battlers[0].moves = {kEmber, 33, 0, 0};
+	s.battlers[1].moves = {kGrowl, 33, 0, 0};
+	PT_CHECK(chooseEnemy(s, recoil).has_value());
+	s.battlers[0].moves = targetMoves;
 }
 
 // The trainer's switch-out test before its choice (battle.md, The trainer's switch-out test): with a reserve and a

@@ -290,12 +290,12 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	    (aiFlag::has(flags, aiFlag::Bit::Flag8) || aiFlag::has(flags, aiFlag::Bit::SetupList))) {
 		return fail("battle: the trainer AI with a confusing move under flag 8 or 10 is not measured");
 	}
-	return measuredStatMove(self, target, m, flags, data, lasting.winds);
+	return measuredStatMove(self, target, m, flags, lasting.winds);
 }
 
 // The stat-move refusals of measured(): what the AI's scoring of a stat change does not yet cover.
 Result<void> measuredStatMove(const Battler &self, const Battler &target, const Move &m, std::uint32_t flags,
-                              const Data &data, std::array<bool, 2> winds) {
+                              std::array<bool, 2> winds) {
 	const std::uint16_t e = m.effect;
 	const bool expert = aiFlag::has(flags, aiFlag::Bit::Expert);
 	const auto change = statChange(m);
@@ -310,19 +310,8 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 	if (change->self && expert && e != Effect::DefenseCurl && e != Effect::RaiseAttack && e != Effect::RaiseSpAttack) {
 		return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", e));  // O90
 	}
-	if (!change->self && expert) {
-		// Flag 2 reads the class of the target's main move: only a target whose damaging moves are all physical is
-		// measured (battle.md, Flag 2).
-		for (const std::uint16_t known : target.moves) {
-			if (known != 0 && known < data.moves.size() && data.moves[known].kind == MoveKind::Special &&
-			    data.moves[known].power > 0) {
-				return fail("battle: trainer AI flag 2 with a stat drop at a target with a special move is not measured");
-			}
-		}
-		if (change->stage == SpAttack || (change->stage == Speed && aiSpeed(self, winds[0]) == aiSpeed(target, winds[1]))) {
-			return fail("battle: trainer AI flag 2 with a special attack drop, or a speed drop at equal speeds, is not "
-			            "measured");
-		}
+	if (!change->self && expert && change->stage == Speed && aiSpeed(self, winds[0]) == aiSpeed(target, winds[1])) {
+		return fail("battle: trainer AI flag 2 with a speed drop at equal speeds is not measured");
 	}
 	const bool aim = change->stage == Accuracy || change->stage == Evasion;
 	if (!statLowering(m) &&
