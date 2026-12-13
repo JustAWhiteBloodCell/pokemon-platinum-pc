@@ -350,7 +350,7 @@ enum class BikeCheck : std::uint8_t { Allowed = 0, CantGetOff = 1, Companion = 2
 // The flag that keeps the player on the bike (the explainer's reading: Cycling Road's).
 inline constexpr std::uint16_t kKeepBikeFlag = 0x996;
 
-// Trainer sight (field-movement.md, Trainer sight): a trainer who sees the player, by event index, its trainer id, the
+// Trainer sight (trainer-sight.md): a trainer who sees the player, by event index, its trainer id, the
 // way it looks and the tiles from it to the player (1 to its range).
 struct Seen {
 	std::uint16_t index = 0;
@@ -373,6 +373,31 @@ inline constexpr std::uint16_t kFirstBeatenFlag = 0x550;  // + the trainer id: b
 // kSecondTrainerScripts - 1, is the trainer id.
 inline constexpr std::uint16_t kFirstTrainerScript = 3000, kSecondTrainerScripts = 5000;
 using TrainerDoubled = std::function<Result<bool>(std::uint16_t trainer)>;  // the trainer's data asks for two
+
+// A trainer walking up to the player after a sighting (trainer-sight.md, The approach), from the frame 182 starts it:
+// it faces the player, the "!" shows, a pause, distance - 1 steps, then the player turns to face it.
+struct Approach {
+	std::uint16_t index = 0;  // the trainer, by event index
+	std::uint8_t slot = 0;    // its approach record, 0 or 1
+	Facing direction = Facing::Down;  // the trainer's way to the player
+	std::uint8_t steps = 0;           // distance - 1
+	bool turnsPlayer = true;          // slot 0, or either of two single trainers
+	std::uint32_t elapsed = 0;        // frames since 182
+	bool operator==(const Approach &) const = default;
+};
+// Frames from 182 (tools/harness/field_approach.py): the "!" shows from kEmoteFrom until kEmoteTo, steps of
+// kApproachStepFrames start at kApproachWalkFrom, and the player turns at kApproachTurnFrom, a step's frames later a
+// step.
+inline constexpr std::uint32_t kEmoteFrom = 3, kEmoteTo = 77;
+inline constexpr std::uint32_t kApproachWalkFrom = 141, kApproachStepFrames = 16, kApproachTurnFrom = 155;
+inline constexpr std::uint8_t kApproachSlots = 2;
+struct FieldState;
+// Whether the "!" shows over the trainer.
+[[nodiscard]] bool emoting(const Approach &a);
+// Starts a trainer's approach (182), for the person of event index `index`, `distance` tiles from the player.
+void startApproach(FieldState &state, const Approach &a, std::uint8_t distance);
+// A frame of every approach; returns the slots whose approach ended on it (183 then reads them as done).
+std::vector<std::uint8_t> playApproaches(FieldState &state);
 
 // A party menu use being played: frames since the A, and where a warp goes.
 struct Using {
@@ -449,6 +474,8 @@ struct FieldState {
 	// Signs of this zone that command 395 moved, by index, one each at most: the tile each now stands on. Dropped when
 	// the zone's events are read again. Nothing reads signs yet (script-commands/300-399.md, Command 395).
 	std::vector<script::WarpMove> movedSigns{};
+	// Trainers walking up to the player after a sighting, at most one a slot.
+	std::vector<Approach> approaches{};
 	bool operator==(const FieldState &) const = default;
 };
 
@@ -637,7 +664,7 @@ public:
 	// The script of the zone's first step trigger whose area holds the player's tile and whose variable holds its value
 	// (events.md, Triggers), if any. Asked when a walk ends on a new tile.
 	Result<std::optional<std::uint16_t>> trigger(const FieldState &state, const script::ScriptState &scripts);
-	// The trainer sight test (field-movement.md, Trainer sight), on the player's tile, or the one a step began onto:
+	// The trainer sight test (trainer-sight.md), on the player's tile, or the one a step began onto:
 	// the first person in order whose line reaches the player and whose trainer is not beaten; with `twoUsable` (two
 	// party members able to fight) or the companion, a double trainer with its partner, or a second single trainer.
 	// None when no one sees the player, or a double trainer does without two.

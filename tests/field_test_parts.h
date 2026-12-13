@@ -46,3 +46,4 @@ void runsATile();
 void walksWithoutShoes();
 void matchesTheGame();
 void trainerSight();
+void trainerApproach();

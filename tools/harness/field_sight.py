@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Trainer sight (field-movement.md, Trainer sight). Route 202 (zone 343) has a trainer at (166, 813), event 0: sight
+"""Trainer sight (trainer-sight.md). Route 202 (zone 343) has a trainer at (166, 813), event 0: sight
 kind 1, range 5 (event word 14), facing down, script 3000, so trainer 1. From the house state of script_commands.py,
 the test-bed script after 73 is rewritten to warp to zone 343 (190) onto a tile, facing down, and end. Then the field
 runs 300 frames with nothing held, or with left held from frame 200 for 10 frames.

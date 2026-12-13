@@ -17,7 +17,7 @@ using namespace field_parts;
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 32;
+constexpr std::uint32_t kVersion = 33;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
@@ -145,6 +145,15 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 			put(out, w.x, 2);
 			put(out, w.z, 2);
 		}
+	}
+	put(out, s.approaches.size(), 1);
+	for (const Approach &a : s.approaches) {
+		put(out, a.index, 2);
+		put(out, a.slot, 1);
+		put(out, static_cast<std::uint8_t>(a.direction), 1);
+		put(out, a.steps, 1);
+		put(out, a.turnsPlayer ? 1 : 0, 1);
+		put(out, a.elapsed, 4);
 	}
 	put(out, checksum(out), 4);
 	return out;
@@ -424,8 +433,33 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		}
 		s.movedSigns.push_back(w);
 	}
+	if (!fits(1)) {
+		return fail("the field state ends before its approaches");
+	}
+	const auto approaches = get(bytes, at, 1);
+	constexpr std::size_t kApproachSize = 2 + 1 + 1 + 1 + 1 + 4;
+	if (approaches > kApproachSlots || !fits(kApproachSize * approaches)) {
+		return fail("the field state has too many approaches");
+	}
+	for (std::uint64_t i = 0; i < approaches; ++i) {
+		Approach a;
+		a.index = static_cast<std::uint16_t>(get(bytes, at, 2));
+		const auto slot = get(bytes, at, 1), direction = get(bytes, at, 1);
+		a.steps = static_cast<std::uint8_t>(get(bytes, at, 1));
+		const auto turns = get(bytes, at, 1);
+		a.elapsed = static_cast<std::uint32_t>(get(bytes, at, 4));
+		const bool known = std::ranges::any_of(s.people, [&](const Person &p) { return p.index == a.index; });
+		if (slot >= kApproachSlots || direction > value(Facing::Right) || turns > 1 || !known ||
+			std::ranges::any_of(s.approaches, [&](const Approach &o) { return o.slot == slot; })) {
+			return fail("the field state has a bad approach");
+		}
+		a.slot = static_cast<std::uint8_t>(slot);
+		a.direction = static_cast<Facing>(direction);
+		a.turnsPlayer = turns == 1;
+		s.approaches.push_back(a);
+	}
 	if (at != end) {
-		return fail("the field state has bytes after its moved signs");
+		return fail("the field state has bytes after its approaches");
 	}
 	return s;
 }

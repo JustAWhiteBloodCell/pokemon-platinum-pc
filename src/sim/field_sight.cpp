@@ -14,7 +14,7 @@ using namespace field_parts;
 
 namespace {
 
-// What stops a person stepping onto a tile (field-movement.md, Trainer sight): the permission word's bit 15, behaviour
+// What stops a person stepping onto a tile (trainer-sight.md): the permission word's bit 15, behaviour
 // kNoEntry, a wall on the side it enters by, or ground kStepHeight or more above or below it (1.25 tiles, 20.12).
 constexpr std::int64_t kBlockedBit = 0x8000, kBehaviour = 0xFF;
 constexpr std::int64_t kNoEntry = 0xFF;

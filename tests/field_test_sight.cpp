@@ -1,4 +1,4 @@
-// Trainer sight (field-movement.md, Trainer sight): range, what blocks the line, beaten trainers, a step's tile, and
+// Trainer sight (trainer-sight.md): range, what blocks the line, beaten trainers, a step's tile, and
 // how two trainers pair (field_test.cpp runs it).
 
 #include "field_test_parts.h"
@@ -134,4 +134,58 @@ void trainerSight() {
 	t.r.state.people = {at(6, 10, 10, Facing::Down)};
 	t.player(10, 11);
 	PT_CHECK(!t.r.world.sight(t.r.state, t.r.scripts, false, [](std::uint16_t) -> Result<bool> { return false; }));
+}
+
+// The approach (trainer-sight.md, The approach): the trainer faces the player, the "!" shows, it walks distance - 1
+// tiles, then the player turns to face it and its movement code is 0. Saved and loaded whole.
+void trainerApproach() {
+	FieldState s{4, 10, 13, 0, Facing::Left, Motion::Stand, 0, 0, 1};
+	s.people = {at(0, 10, 10, Facing::Left)};
+	s.people[0].movement = 15;
+	sim::startApproach(s, sim::Approach{0, 0, Facing::Down, 0, true, 0}, 3);
+	PT_CHECK(s.approaches.size() == 1 && s.approaches[0].steps == 2);
+	std::vector<std::uint8_t> ended;
+	const auto frame = [&] { ended = sim::playApproaches(s); };
+	frame();
+	PT_CHECK(s.people[0].facing == Facing::Down && !sim::emoting(s.approaches[0]));
+	while (s.approaches[0].elapsed < sim::kEmoteFrom)
+		frame();
+	PT_CHECK(sim::emoting(s.approaches[0]));
+	while (s.approaches[0].elapsed < sim::kEmoteTo)
+		frame();
+	PT_CHECK(!sim::emoting(s.approaches[0]) && s.people[0].motion == Motion::Stand);
+	// Halfway: saved and loaded, it goes on the same.
+	auto loaded = sim::load(sim::save(s));
+	PT_CHECK(loaded.has_value() && *loaded == s);
+	while (s.approaches[0].elapsed < sim::kApproachWalkFrom)
+		frame();
+	PT_CHECK(s.people[0].motion == Motion::Walk && s.people[0].z == 10);
+	while (s.approaches[0].elapsed < sim::kApproachWalkFrom + sim::kApproachStepFrames)
+		frame();
+	PT_CHECK(s.people[0].z == 11 && s.people[0].motion == Motion::Walk && s.people[0].frame == 0);
+	while (s.approaches[0].elapsed < sim::kApproachWalkFrom + 2 * sim::kApproachStepFrames)
+		frame();
+	PT_CHECK(s.people[0].z == 12 && s.people[0].motion == Motion::Stand);
+	while (s.approaches[0].elapsed + 1 < sim::kApproachTurnFrom + 2 * sim::kApproachStepFrames)
+		frame();
+	PT_CHECK(ended.empty() && s.facing == Facing::Left);
+	frame();
+	PT_CHECK((ended == std::vector<std::uint8_t>{0}) && s.approaches.empty());
+	PT_CHECK(s.facing == Facing::Up && s.people[0].movement == 0 && s.people[0].z == 12);
+
+	// Distance 1: no step; a second slot that does not turn the player.
+	s.facing = Facing::Left;
+	sim::startApproach(s, sim::Approach{0, 1, Facing::Down, 0, false, 0}, 1);
+	for (std::uint32_t k = 1; k < sim::kApproachTurnFrom; ++k)
+		frame();
+	PT_CHECK(ended.empty() && s.people[0].z == 12);
+	frame();
+	PT_CHECK((ended == std::vector<std::uint8_t>{1}) && s.facing == Facing::Left);
+
+	// A load refuses an approach of a person not present, or two in one slot.
+	FieldState bad = s;
+	bad.approaches = {sim::Approach{7, 0, Facing::Down, 0, true, 0}};
+	PT_CHECK(!sim::load(sim::save(bad)).has_value());
+	bad.approaches = {sim::Approach{0, 0, Facing::Down, 0, true, 0}, sim::Approach{0, 0, Facing::Up, 0, true, 0}};
+	PT_CHECK(!sim::load(sim::save(bad)).has_value());
 }

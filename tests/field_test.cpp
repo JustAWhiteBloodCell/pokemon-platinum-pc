@@ -549,5 +549,6 @@ int main() {
 	ruleErrors();
 	playersRom();
 	trainerSight();
+	trainerApproach();
 	return test::finish("field_test");
 }

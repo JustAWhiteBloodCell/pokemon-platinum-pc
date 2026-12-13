@@ -682,29 +682,7 @@ explainer's reading, not run.
 
 ## Trainer sight
 
-A person whose event word 6 (its sight kind) is 1 or 4-8 looks along its current facing; 2 looks all four ways, up,
-down, left, right, and the first that reaches the player counts; 0 and 3 do not look. Event word 14 is the range in
-tiles. The script number gives the trainer id: less 2999 below 5000, less 4999 from 5000. The player is seen 1 to the
-range tiles ahead in the person's row or column, on the tile the game keeps for the player, which a step moves as it
-begins. Every tile between must let the person step on, and the player's tile too, but for the player: not bit 15
-of the permission word, not behaviour 0xFF, no wall on the side it enters by (going up: a south wall, 0x33, 0x36,
-0x37 or 0x49; down: north, 0x32, 0x34, 0x35, 0x49; left: east, 0x30, 0x34, 0x36, 0x4A; right: west, 0x31, 0x35,
-0x37, 0x4A), ground within 0x14000 (1.25 tiles) of the trainer's height, and no other person. Warps and ledges do
-not count. The player's height is not compared. People are tried in order; the first
-who sees the player and whose flag 0x550 + trainer id (beaten) is clear is taken. It fills the script's two approach
-records and starts script 3928, which drives the walk (script-commands/100-199.md, Commands 182-185).
-
-- Two at once: with two party members able to fight, or the companion (flag 0x961), a second single trainer who sees
-  the player is taken too (kind 2). A double trainer (its data's battle kind not 0) needs that; then its partner,
-  the first other person with the same trainer and sight kind 1 or 2, comes with the first's direction and distance
-  (kind 1). Without it nobody is seen. Alone: kind 0.
-- When: in the field's event pass, after the level script rows and before talking, signs, warps and step triggers.
-
-`confirmed` by `tools/harness/field_sight.py` on Route 202's first trainer (range 5, looking down): seen from 5 tiles
-below, not from 6 or from beside its column, nor with its beaten flag set; and a walk onto its column is seen 2
-frames after the player's next tile changes, before the walk ends. The rest is the explainer's reading (`likely`):
-the kinds, the pairing, the blocking, and the order in the event pass. Not copied: behaviour 0x59 blocks too where
-the height lookup gives a second layer. The engine has the test (`FieldWorld::sight`); nothing calls it yet (O204).
+Who sees the player, and the walk up after: [trainer-sight.md](trainer-sight.md).
 
 ## In the engine
 
