@@ -64,9 +64,11 @@ constexpr std::size_t kGardenBytes = formats::berries::kPatchRecordBytes + kUnre
 // then the waiting egg.
 constexpr std::size_t kDayCareSlotBytes = 1 + sim::battle::kBattlerBytes + 4;
 constexpr std::size_t kDayCareBytes = sim::day_care::kSlots * kDayCareSlotBytes + 4;
+// Then the twister: its words and the next word's place.
+constexpr std::size_t kTwisterBytes = 4 * sim::Twister::kWords + 4;
 constexpr std::size_t kPhraseOnlyBytes = 16, kPhraseBytes = kPhraseOnlyBytes + 1 + formats::signatureBytes + 1 +
 															 3 * formats::kStoreListBytes + kGardenBytes + kClockBytes +
-															 kDayCareBytes;
+															 kDayCareBytes + kTwisterBytes;
 
 }  // namespace
 
@@ -135,6 +137,10 @@ std::vector<std::uint8_t> Game::save() const {
 		put32(out, slot ? slot->gained : 0);
 	}
 	put32(out, dayCare_.egg);
+	for (const std::uint32_t w : twister_.words()) {
+		put32(out, w);
+	}
+	put32(out, static_cast<std::uint32_t>(twister_.at()));
 	return out;
 }
 
@@ -291,7 +297,16 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 		careAt += kDayCareSlotBytes;
 	}
 	care.egg = get32(bytes, careAt);
+	std::array<std::uint32_t, sim::Twister::kWords> words{};
+	for (std::size_t i = 0; i < words.size(); ++i) {
+		words[i] = get32(bytes, careAt + 4 + 4 * i);
+	}
+	const std::uint32_t wordAt = get32(bytes, careAt + 4 + 4 * words.size());
+	if (wordAt > sim::Twister::kWords) {
+		return fail("the twister's place is past its words");
+	}
 	dayCare_ = care;
+	twister_ = sim::Twister(words, wordAt);
 	date_ = {last.year, last.month, last.day};
 	hour_ = last.hour;
 	state_ = std::move(*field);

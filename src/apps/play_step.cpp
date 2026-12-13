@@ -106,7 +106,9 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		return std::unexpected(shown.error());
 	}
 	std::uint8_t eggSteps = eggSteps_;
-	if (auto ended = endStep(state, *next, scripts, wild, eggSteps); !ended) {
+	sim::day_care::DayCare dayCare = dayCare_;
+	sim::Twister twister = twister_;
+	if (auto ended = endStep(state, *next, scripts, wild, eggSteps, dayCare, twister); !ended) {
 		return ended;
 	}
 	sim::clock::Stored clock = clock_;
@@ -125,6 +127,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	poffinCase_ = poffinCase;
 	giftWord_ = giftWord;
 	eggSteps_ = eggSteps;
+	dayCare_ = dayCare;
+	twister_ = twister;
 	scripts_ = std::move(scripts);
 	phrase_.trendy = scripts_.trendyWords.value_or(phrase_.trendy);  // 637's (script-commands/600-699.md)
 	box_ = *shown;
@@ -573,7 +577,8 @@ rom::Result<void> Game::endScent(const sim::FieldState &next, script::ScriptStat
 
 // What a tile reached ends the step on: a step trigger, the Great Marsh, an egg's cycle, a repel or an encounter.
 rom::Result<void> Game::endStep(const sim::FieldState &state, const sim::FieldState &next, script::ScriptState &scripts,
-								sim::wild::State &wild, std::uint8_t &eggSteps) {
+								sim::wild::State &wild, std::uint8_t &eggSteps, sim::day_care::DayCare &dayCare,
+								sim::Twister &twister) {
 	// A walk or run that ended one tile on: the step routine's encounter check (encounters.md). Not when a script
 	// moved the player or a warp took them elsewhere.
 	const auto moved = std::abs(next.x - state.x) + std::abs(next.z - state.z);
@@ -601,6 +606,11 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, const sim::FieldSt
 			return std::unexpected(ended.error());
 		}
 		marshEnd = *ended;
+	}
+	// The Day Care's step comes before the egg cycle's (script-commands/400-499.md, A walking step): its Pokémon
+	// gain, and the egg's roll may draw.
+	if (stepped && !triggered && !marshEnd) {
+		sim::day_care::step(dayCare, wild.field, twister, wildWorld_->battle);
 	}
 	if (triggered) {
 		if (auto started = world_->startScript(next, scripts, files_, *triggered); !started) {

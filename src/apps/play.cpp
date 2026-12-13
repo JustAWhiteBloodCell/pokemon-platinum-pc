@@ -337,6 +337,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->wild_.playTime = options.playTime;
 	game->saveFile_ = options.saveFile;
 	game->wild_.field.state = options.fieldSeed;
+	game->twister_ = sim::Twister(options.fieldSeed);
 	game->hour_ = options.hour;
 	game->clockStart_ = startReading(options.date, options.hour, options.minute, options.second);
 	game->clock_ = {true, game->clockStart_, sim::clock::dayCount(game->clockStart_)};

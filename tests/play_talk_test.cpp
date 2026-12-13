@@ -169,8 +169,8 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		// The phrase after the goods held, then 299's signature's mark and bytes, the egg steps, section 12's three
 		// lists, the garden's records and unread bits, the Poffin case, and the clock (running, two readings, the day
 		// count, the frames), 304's word and the Day Care (two slots, a mark, a battler and the experience gained each,
-		// then the egg).
-		constexpr std::size_t kDayCareBytes = 2 * (1 + sim::battle::kBattlerBytes + 4) + 4;
+		// then the egg) and the twister (its words and place).
+		constexpr std::size_t kDayCareBytes = 2 * (1 + sim::battle::kBattlerBytes + 4) + 4 + 4 * 624 + 4;
 		constexpr std::size_t kGardenBytes =
 				formats::berries::kPatchRecordBytes + formats::berries::kPatches / 8 + formats::kPoffinCaseBytes;
 		constexpr std::size_t kClockBytes = 1 + 7 + 4 + 7 + 8 + 3;

@@ -33,6 +33,9 @@ ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock fixed at 2026-01-01
 
 ### G2: the Mersenne twister
 
+In the engine, `sim::Twister`. Play keeps one in its state, seeded as the field's generator, for the Day Care's egg
+(script-commands/400-499.md, The Day Care); a trade demo's reseed (G6) and a new game's draws do not reach it (O118).
+
 - **Found**: a scan of main RAM for consecutive words that satisfy the twister's seeding recurrence
   (`w[i] = 1812433253 * (w[i-1] ^ (w[i-1] >> 30)) + i`) finds exactly one run, 623 links long, starting at
   0x021BFB18, at frames 95, 200, 1,000 and 2,000 of a boot; its first word is the boot seed (below).

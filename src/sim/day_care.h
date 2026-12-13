@@ -10,6 +10,7 @@
 
 #include "sim/battle/data.h"
 #include "sim/battle/state.h"
+#include "sim/rng.h"
 
 namespace pt::sim::day_care {
 
@@ -65,5 +66,17 @@ inline constexpr std::uint16_t kPricePerLevel = 100;
 // empty slot, a full party, a species or growth rate the data does not have.
 [[nodiscard]] Result<std::uint16_t> takeBack(DayCare &d, std::vector<battle::Battler> &party, std::size_t slot,
 											 const battle::Data &data);
+
+// One walking step (tools/harness/day_care_step.py, `confirmed`; the Everstone `likely`): each filled slot gains 1
+// experience. With no egg waiting, both slots filled and slot 1's gain's low byte kRollByte after it, one field draw r
+// gives an egg when compatibility > r × 100 / 0xFFFF; the egg's personality is one twister draw, or with the parent
+// whose nature it keeps (the Ditto when one is, else the female) holding kEverstone and a field draw below
+// kEverstoneDraw, twister draws until its nature (personality % 25) is that parent's and it is not 0, at most
+// kEverstoneTries. A personality of 0 leaves no egg (`guess`).
+inline constexpr std::uint32_t kRollByte = 0xFF;
+inline constexpr std::uint16_t kEverstone = 229, kEverstoneDraw = 0x7FFF;
+inline constexpr std::size_t kEverstoneTries = 2401;
+inline constexpr std::uint32_t kNatures = 25;
+void step(DayCare &d, Lcg &field, Twister &twister, const battle::Data &data);
 
 }  // namespace pt::sim::day_care

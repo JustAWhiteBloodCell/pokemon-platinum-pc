@@ -20,9 +20,16 @@ struct Lcg {
 };
 
 // The game's Mersenne twister (docs/re/rng.md, G2): MT19937, seeded with one word. New Game draws from it.
-// Its 624 words are too large for every state that does not draw from it, so it is not part of the simulation state.
+// Its 624 words are too large for every state that does not draw from it, so it is not part of the field's state;
+// play keeps one for the Day Care's egg (words() and at() to save it, the second constructor to restore it).
 class Twister {
 public:
+	static constexpr std::size_t kWords = 624;
+	Twister(const std::array<std::uint32_t, kWords> &words, std::size_t at)
+		: words_(words), at_(at < kWords ? at : kWords) {}
+	[[nodiscard]] const std::array<std::uint32_t, kWords> &words() const { return words_; }
+	[[nodiscard]] std::size_t at() const { return at_; }
+	bool operator==(const Twister &) const = default;
 	explicit Twister(std::uint32_t seed) {
 		words_[0] = seed;
 		for (std::size_t i = 1; i < words_.size(); ++i) {
@@ -49,8 +56,8 @@ private:
 		}
 		at_ = 0;
 	}
-	std::array<std::uint32_t, 624> words_{};
-	std::size_t at_ = 624;
+	std::array<std::uint32_t, kWords> words_{};
+	std::size_t at_ = kWords;
 };
 
 }  // namespace pt::sim

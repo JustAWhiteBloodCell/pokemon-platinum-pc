@@ -94,6 +94,38 @@ std::optional<std::uint8_t> levelsGained(const Slot &s, const battle::Data &data
 	return static_cast<std::uint8_t>(*level > s.pokemon.level ? *level - s.pokemon.level : 0);
 }
 
+void step(DayCare &d, Lcg &field, Twister &twister, const battle::Data &data) {
+	for (auto &slot : d.slots) {
+		if (slot) {
+			++slot->gained;
+		}
+	}
+	if (d.egg != 0 || !d.slots[0] || !d.slots[1] || (d.slots[1]->gained & 0xFF) != kRollByte) {
+		return;
+	}
+	constexpr std::uint32_t kPercent = 100, kDrawMax = 0xFFFF;
+	const std::uint8_t chance = compatibility(d, data);
+	if (chance <= field.next() * kPercent / kDrawMax) {
+		return;
+	}
+	const battle::Battler &a = d.slots[0]->pokemon, &b = d.slots[1]->pokemon;
+	const bool eitherDitto = a.species == kDitto || b.species == kDitto;
+	const bool bMother = eitherDitto ? b.species == kDitto : battle::genderOf(b, data) == formats::kFemale;
+	const battle::Battler &mother = bMother ? b : a;
+	if (mother.item == kEverstone && field.next() < kEverstoneDraw) {
+		std::uint32_t personality = 0;
+		for (std::size_t i = 0; i < kEverstoneTries; ++i) {
+			personality = twister.next();
+			if (personality % kNatures == mother.personality % kNatures && personality != 0) {
+				break;
+			}
+		}
+		d.egg = personality;
+		return;
+	}
+	d.egg = twister.next();
+}
+
 Result<void> leave(DayCare &d, std::vector<battle::Battler> &party, std::size_t member) {
 	if (member >= party.size()) {
 		return std::unexpected(fail(std::format("no party member {} to leave", member)));

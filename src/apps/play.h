@@ -339,7 +339,8 @@ private:
 											 sim::wild::State &wild);
 	[[nodiscard]] rom::Result<void> endStep(const sim::FieldState &state, const sim::FieldState &next,
 											script::ScriptState &scripts, sim::wild::State &wild,
-											std::uint8_t &eggSteps);
+											std::uint8_t &eggSteps, sim::day_care::DayCare &dayCare,
+											sim::Twister &twister);
 	// Makes the trade 553 asked for in `wild`'s party (sim::trade::swap) and tells the script (script::tradeMade).
 	[[nodiscard]] rom::Result<void> trade(sim::wild::State &wild, script::ScriptState &scripts) const;
 	// The Day Care from the save's section 8, what the scripts are told of it, and what 432, 420 and 424 ask
@@ -388,6 +389,7 @@ private:
 	formats::berries::GrowthTable growth_{};  // each berry's growth, from nuts_data.narc
 	std::uint8_t eggSteps_ = 0;  // the egg cycle's steps (sim::eggs::step), the save's section 8 + 0x1DC
 	sim::day_care::DayCare dayCare_;  // the Day Care's slots and waiting egg, the save's section 8
+	sim::Twister twister_{0};  // the game's twister, seeded as the field's generator (rng.md, G3), for the Day Care's egg
 	// The marts' lists from the ARM9 code: 328's by list, 327's by the badge count, each as script::shopItems gave it.
 	std::vector<script::Result<std::vector<std::uint16_t>>> martLists_, badgeMarts_;
 	std::uint8_t hour_ = 12;
