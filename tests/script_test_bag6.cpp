@@ -345,12 +345,27 @@ void bag6() {
 		// 304 leaves its word for record 0 of section 14 (tools/harness/script_gift_word.py).
 		Builder w(1);
 		w.entry(0);
-		w.op(giftWord).u16(0x1A2B).op(cmd::end);
+		w.op(giftWord).u16(0x1A2B).op(savePeople).op(cmd::end);  // 690 goes on (script_save_people.py)
 		const Blob wf = w.done();
 		script::ScriptState u;
 		PT_CHECK(script::start(u, one(wf), {0, 0, 0}) && script::step(u, commands, one(wf), in) && u.giftWord == 0x1A2B);
 		auto worded = script::load(script::save(u));
 		PT_CHECK(worded && worded->giftWord == 0x1A2B);
+		// 379 puts berry item - 149 of bank 424 in a buffer, for any count (tools/harness/script_berry_name.py).
+		Builder n(1);
+		n.entry(0);
+		n.op(bufferBerryName).u8(2).u16(212).u16(5).op(cmd::end);
+		const Blob nf = n.done();
+		script::ScriptState named;
+		PT_CHECK(script::start(named, one(nf), {0, 0, 0}) && script::step(named, commands, one(nf), in));
+		PT_CHECK(named.buffers[2] == script::Text::BerryName && named.bufferValues[2] == 63);
+		PT_CHECK(script::textBank(script::Text::BerryName) == 424);
+		Builder bad(1);
+		bad.entry(0);
+		bad.op(bufferBerryName).u8(0).u16(213).u16(1).op(cmd::end);
+		const Blob badf = bad.done();
+		script::ScriptState refused;
+		PT_CHECK(script::start(refused, one(badf), {0, 0, 0}) && !script::step(refused, commands, one(badf), in));
 		in.fieldSeed = std::nullopt;  // a Poffin of none needs the generator
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), in));

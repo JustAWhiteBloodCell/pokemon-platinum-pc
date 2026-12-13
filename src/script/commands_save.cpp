@@ -413,6 +413,10 @@ Result<Flow> onGiftWord(Machine &m) {
 	return Flow::Continue;
 }
 
+// 690 (script-commands/600-699.md, Command 690): the field's people into save section 11, as a save writes them. The
+// engine's saves write no people there but the player's record (O211), so the script only goes on.
+Result<Flow> onSavePeople(Machine &) { return Flow::Continue; }
+
 // 557 (script-commands/500-599.md, Command 557): mode 1 sets the marks, mode 2 reads section 7's; another mode writes
 // nothing, as the game does past its error routine.
 Result<Flow> onSection7Mark(Machine &m) {
@@ -717,6 +721,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::RecordUsed, onRecordUsed);
 	c.set(Command::PhotoUsed, onPhotoUsed);
 	c.set(Command::GiftWord, onGiftWord);
+	c.set(Command::SavePeople, onSavePeople);
 	c.set(Command::EggWaiting, onEggWaiting);
 	c.set(Command::DayCareEgg, onEggWaiting);
 	for (const UndergroundCount count : kUndergroundCounts) {

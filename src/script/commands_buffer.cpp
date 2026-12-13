@@ -213,6 +213,25 @@ Result<Flow> onBufferTrainerName(Machine &m) {
 	return Flow::Continue;
 }
 
+// 379 (script-commands/300-399.md, Command 379): a buffer (a byte), a berry's item and a count (values). The buffer gets
+// the berry's name, the same for any count; the engine refuses an item that is no berry, where the game reads past the
+// bank.
+Result<Flow> onBufferBerryName(Machine &m) {
+	constexpr std::uint16_t kFirstBerryItem = 149, kBerryNames = 64;
+	auto n = m.u8();
+	auto asked = n.and_then([&](std::uint8_t) { return values<2>(m); });
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	const std::uint16_t item = (*asked)[0];
+	if (*n >= bufferCount || item < kFirstBerryItem || item >= kFirstBerryItem + kBerryNames) {
+		return fail(std::format("379: item {} into buffer {}", item, *n));
+	}
+	m.state().buffers[*n] = Text::BerryName;
+	m.state().bufferValues[*n] = static_cast<std::uint16_t>(item - kFirstBerryItem);
+	return Flow::Continue;
+}
+
 // 581 (script-commands/500-599.md, Command 581): a buffer and a phrase word (values, the buffer too).
 Result<Flow> onBufferPhraseWord(Machine &m) {
 	auto asked = values<2>(m);
@@ -381,6 +400,7 @@ void addBufferCommands(Commands &c) {
 	c.set(Command::BufferBank13, bankBufferBelow(Command::BufferBank13, Text::Bank13Entry));
 	c.set(Command::BufferTreasureName, bankBuffer(Command::BufferTreasureName, Text::TreasureName));
 	c.set(Command::BufferItemPlural, bankBuffer(Command::BufferItemPlural, Text::ItemPlural));
+	c.set(Command::BufferBerryName, onBufferBerryName);
 	c.set(Command::BufferAccessoryWithArticle, bufferValue(Text::AccessoryWithArticle));
 }
 
