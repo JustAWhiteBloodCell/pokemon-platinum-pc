@@ -38,7 +38,7 @@ the commands of their zones' script files, counted by `pt_story`; [story](docs/r
 | 🟡 | Field moves | 12 of 12 moves | Surf, Rock Climb, Waterfall, Strength, Cut and Rock Smash, every party screen move with its spins and fades, Fly by the town map ([field moves](docs/design/field-moves.md), [town map](docs/design/town-map.md)) |
 | 🟡 | Pokédex | 3 of 6 pages | What it lists and records, and its unlocks, as the game does; list, entry and area pages with pictures drawn as the game's, in play too ([screen](docs/design/pokedex-screen.md)) |
 | 🟡 | Trainer card | 3 of 3 views | Front and back from the player entry, built from the save, turned with A; Down shows the badge case ([card](docs/design/trainer-card.md)) |
-| 🟡 | Options | 5 of 6 settings | The options screen as the game's, kept in the save; play uses all but the sound setting ([options](docs/design/options.md)) |
+| 🟡 | Options | 6 of 6 settings | The options screen as the game's, kept in the save; play uses every setting ([options](docs/design/options.md)) |
 | 🟡 | Controls | 3 of 7 lower-screen parts | Keyboard and gamepad; F1 or the pad's View button opens a controls screen that rebinds by pressing ([controls](docs/design/controls.md)) |
 | 🟡 | Release | 5 of 11 checks | A Flatpak bundle for Linux and the Steam Deck; it finds your ROM, or asks for it once ([release](docs/design/release.md)) |
 
