@@ -79,7 +79,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 60> kMeasuredFlags{{
 	{Effect::Safeguard, kMagnitudeFlags},
 	{Effect::Reflect, kMagnitudeFlags},  // battle-moves.md, Flag 2's raises
 	{Effect::LightScreen, kMagnitudeFlags},
-	{Effect::Protect, kMagnitudeFlags},  // battle-moves.md, Protect and Detect
+	{Effect::Protect, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Protect and Detect
 	{Effect::Revenge, kChantExpertFlags},  // battle-moves.md, Revenge and Avalanche
 	{Effect::Payback, kMagnitudeFlags},  // battle-moves.md, Payback
 	{Effect::Disable, kMagnitudeFlags},       // battle-moves.md, Disable
@@ -121,9 +121,9 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 60> kMeasuredFlags{{
 	{Effect::AquaRing, kRingFlags},
 	{Effect::Ingrain, kRingFlags},
 	{Effect::Gravity, kGravityFlags},
-	{Effect::Magnitude, kMagnitudeFlags},
+	{Effect::Magnitude, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	{Effect::Mimic, kSportFlags},
-	{Effect::Sandstorm, kSportFlags},  // battle-moves.md, Sandstorm
+	{Effect::Sandstorm, kSportFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Sandstorm
 	{Effect::SunnyDay, kSportFlags},  // battle-moves.md, Sunny Day
 	{Effect::RainDance, kSportFlags},  // battle-moves.md, Rain Dance and Hail
 	{Effect::Hail, kSportFlags},

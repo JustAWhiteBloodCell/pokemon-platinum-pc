@@ -984,10 +984,13 @@ Feint at a protected target is measured with Protect (see Protect and Detect).
 Protect, and with the trainer's Pokémon badly poisoned: 16 cases, 64 of 64 turns the same; without the block, 0 of
 16. With the stalling draw ending the block, as the explainer first read it, 63 of 69 in five-turn cases.
 
-Flag 5 makes no draw for Feint, which the AI estimates as a damaging move; for Mud Sport it makes its one draw, +2
-at 100 or more (`~/pt-explainer/out/ai-flag5-and-232.txt`). `confirmed` by `battle_turns.py`'s chant5 cases, Mud
-Sport or Feint beside Tackle under flags 0x21, Feint at a player using Tackle or Protect: 18 cases, 72 of 72 turns
-the same; without flag 5's draw, 48 of 54.
+Flag 5 makes no draw for Feint, which the AI estimates as a damaging move; for a status move, and for a damaging
+move the AI estimates at 0 (Magnitude, Sucker Punch), it makes its one draw, +2 at 100 or more
+(`~/pt-explainer/out/ai-flag5-and-232.txt`). `confirmed` by `battle_turns.py`'s chant5 cases, Mud Sport, Feint,
+Protect, Sandstorm or Magnitude beside Tackle under flags 0x21, Feint at a player using Tackle or Protect: 36 cases,
+144 of 144 turns the same; without flag 5's draw, 48 of 54 for Mud Sport and Feint; with Magnitude taken as
+estimated (no draw), 0 of its 6 cases. Self-Destruct under flag 5 is refused: in 6 such cases the AI's choice
+matched but the game's Self-Destruct left the player's HP whole, which the engine does not play.
 
 **Not measured:** flag 3's draw for it (refused); the recorded item.
 

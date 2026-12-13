@@ -631,8 +631,9 @@ Result<void> scoreSetup(Scoring &c, std::size_t s, const Move &m) {
 
 // Flag 5: status moves (battle.md, Flag 5).
 Result<void> scoreStatus(Scoring &c, std::size_t s, const Move &m) {
-	// Sucker Punch counts as not estimated here, as a status move (battle-moves.md, Sucker Punch).
-	if (!aiDamaging(m) || m.effect == Effect::SuckerPunch) {
+	// A damaging move the AI estimates at 0 counts here as a status move: Sucker Punch, Magnitude and the others
+	// (battle-moves.md, Sucker Punch; Magnitude).
+	if (!aiDamaging(m) || unestimated(m)) {
 		c.chance(s, kStatusOdds, kFavour);
 	}
 	return {};
