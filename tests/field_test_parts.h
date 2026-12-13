@@ -45,3 +45,4 @@ void animation();
 void runsATile();
 void walksWithoutShoes();
 void matchesTheGame();
+void trainerSight();

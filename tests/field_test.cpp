@@ -548,5 +548,6 @@ int main() {
 	sameAcrossSaveAndReload();
 	ruleErrors();
 	playersRom();
+	trainerSight();
 	return test::finish("field_test");
 }

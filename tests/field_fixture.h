@@ -89,7 +89,10 @@ public:
 			b->permissions[7 * 32 + 3] = 0x0065;
 			return sim::FieldGrid{1, 1, {}, {b}};
 		}
-		const auto open = block({}, 0, 0);
+		// For trainer sight: a wall at (5, 28), behaviour 0xFF at (7, 28) and a south wall (0x33) at (9, 28).
+		auto open = std::make_shared<formats::Block>(*block({{5, 28}}, 0, 0));
+		open->permissions[28 * 32 + 7] = 0x00FF;
+		open->permissions[28 * 32 + 9] = 0x0033;
 		// The right block holds a door, model 7, on its tile (4, 5): tile (36, 5) of the grid.
 		auto door = std::make_shared<formats::Block>(*open);
 		door->placements.push_back({7, {(4 * 16 + 8 - 256) << 12, 0, (5 * 16 + 8 - 256) << 12}, 0});
@@ -105,9 +108,25 @@ public:
 			return std::vector<formats::Warp>{{40, 1, 0, 0}};
 		return std::vector<formats::Warp>{};
 	}
+	// Zone 4's people, for trainer sight (field_test_sight.cpp), by index: a trainer looking down, range 4 (trainer 6);
+	// one looking all ways, range 3 (11); a double trainer looking right, range 3, and its partner (21); someone who
+	// is no trainer; a trainer of the second range of scripts looking left, range 2 (4); and a person who sees with a
+	// script that names no trainer. The tests place them.
+	static std::vector<formats::Person> sightPeople() {
+		std::vector<formats::Person> v(7);
+		const std::array<std::array<std::uint16_t, 4>, 7> rows{{{1, 3005, 4, 1}, {2, 3010, 3, 1}, {1, 3020, 3, 3},
+			{1, 3020, 3, 0}, {0, 1, 0, 1}, {1, 5003, 2, 2}, {1, 7, 1, 1}}};  // kind, script, range, facing
+		for (std::size_t n = 0; n < v.size(); ++n) {
+			v[n].id = static_cast<std::uint16_t>(n), v[n].look = 1, v[n].kind = rows[n][0], v[n].script = rows[n][1];
+			v[n].parameter = rows[n][2], v[n].facing = rows[n][3];
+		}
+		return v;
+	}
 	Result<std::vector<formats::Person>> people(std::uint16_t zone) override {
 		if (zone > 6)
 			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		if (zone == 4)
+			return sightPeople();
 		if (zone != 0)
 			return std::vector<formats::Person>{};
 		formats::Person a, b;

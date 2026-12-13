@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -349,6 +350,30 @@ enum class BikeCheck : std::uint8_t { Allowed = 0, CantGetOff = 1, Companion = 2
 // The flag that keeps the player on the bike (the explainer's reading: Cycling Road's).
 inline constexpr std::uint16_t kKeepBikeFlag = 0x996;
 
+// Trainer sight (field-movement.md, Trainer sight): a trainer who sees the player, by event index, its trainer id, the
+// way it looks and the tiles from it to the player (1 to its range).
+struct Seen {
+	std::uint16_t index = 0;
+	std::uint16_t trainer = 0;
+	Facing direction = Facing::Down;
+	std::uint8_t distance = 0;
+	bool operator==(const Seen &) const = default;
+};
+// How the trainers who saw the player fight, as the sight script reads it (184): one, a double trainer with its
+// partner, or two single trainers.
+enum class SightKind : std::uint8_t { One = 0, Double = 1, Two = 2 };
+struct Sight {
+	SightKind kind = SightKind::One;
+	std::vector<Seen> seen;  // 1 or 2: slots 0 and 1
+	bool operator==(const Sight &) const = default;
+};
+inline constexpr std::uint16_t kSightScript = 3928;  // the common script a sighting starts
+inline constexpr std::uint16_t kFirstBeatenFlag = 0x550;  // + the trainer id: beaten
+// Trainer scripts: their number less kFirstTrainerScript - 1 below kSecondTrainerScripts, else less
+// kSecondTrainerScripts - 1, is the trainer id.
+inline constexpr std::uint16_t kFirstTrainerScript = 3000, kSecondTrainerScripts = 5000;
+using TrainerDoubled = std::function<Result<bool>(std::uint16_t trainer)>;  // the trainer's data asks for two
+
 // A party menu use being played: frames since the A, and where a warp goes.
 struct Using {
 	PartyUse use = PartyUse::Teleport;
@@ -612,6 +637,12 @@ public:
 	// The script of the zone's first step trigger whose area holds the player's tile and whose variable holds its value
 	// (events.md, Triggers), if any. Asked when a walk ends on a new tile.
 	Result<std::optional<std::uint16_t>> trigger(const FieldState &state, const script::ScriptState &scripts);
+	// The trainer sight test (field-movement.md, Trainer sight), on the player's tile, or the one a step began onto:
+	// the first person in order whose line reaches the player and whose trainer is not beaten; with `twoUsable` (two
+	// party members able to fight) or the companion, a double trainer with its partner, or a second single trainer.
+	// None when no one sees the player, or a double trainer does without two.
+	Result<std::optional<Sight>> sight(const FieldState &state, const script::ScriptState &scripts, bool twoUsable,
+									   const TrainerDoubled &doubled);
 
 	// After the scripts' frame: makes what they asked of the field (104: the person talked to turns to face the
 	// player; 523: the person talked to gets movement code 14 + facing; 58, 59: the player turns; 94: movement
