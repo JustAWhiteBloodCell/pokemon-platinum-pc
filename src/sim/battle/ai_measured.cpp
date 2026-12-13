@@ -88,7 +88,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 61> kMeasuredFlags{{
 	{Effect::FutureSight, kChantExpertFlags},  // battle-moves.md, Future Sight: flag 2 has no block
 	{Effect::Feint, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Feint
 	{Effect::Mist, kChantExpertFlags},         // battle-moves.md, Mist: flags 1 and 2 have no block
-	{Effect::Selfdestruct, kMagnitudeFlags},   // battle-moves.md, Self-Destruct
+	{Effect::Selfdestruct, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},   // battle-moves.md, Self-Destruct
 	{Effect::MeanLook, kChantExpertFlags},     // battle-moves.md, Mean Look
 	{Effect::FocusEnergy, kChantExpertFlags},  // battle-moves.md, Focus Energy, Poison Gas and Fake Out
 	{Effect::GyroBall, kChantExpertFlags},     // battle-moves.md, Gyro Ball: flag 2's block is empty
@@ -118,7 +118,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 61> kMeasuredFlags{{
 	{Effect::RaiseDefenceChance, kSportFlags},
 	{Effect::Rampage, kSportFlags},  // battle-moves.md, Petal Dance
 	{Effect::RolePlay, kSportFlags},  // battle-moves.md, Role Play
-	{Effect::WeightPower, kSportFlags},
+	{Effect::WeightPower, kSportFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	{Effect::AquaRing, kRingFlags},
 	{Effect::Ingrain, kRingFlags},
 	{Effect::Gravity, kGravityFlags},

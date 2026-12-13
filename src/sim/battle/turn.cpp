@@ -283,10 +283,11 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 				moveAtNothing(state, other, choice[other], turn);
 			} else if (i == 0) {
 				state.rng.next();  // the fainted side's action, not made
-				// A first mover down by its own Memento leaves the other's PP spent (battle-moves.md, Memento);
-				// one down by its crash or recoil does not.
+				// A first mover down by its own Memento or Self-Destruct leaves the other's PP spent (battle-moves.md,
+				// Memento and Self-Destruct); one down by its crash or recoil does not.
 				if (!standing(state, who) && chosen < data.moves.size() &&
-				    data.moves[chosen].effect == raw(Effect::Memento)) {
+				    (data.moves[chosen].effect == raw(Effect::Memento) ||
+				     data.moves[chosen].effect == raw(Effect::Selfdestruct))) {
 					moveAtNothing(state, other, choice[other], turn);
 				}
 			}

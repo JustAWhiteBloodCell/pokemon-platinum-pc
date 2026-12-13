@@ -296,7 +296,7 @@ table is the explainer's reading (`likely`).
 
 **Not measured:** a battler whose weight the game changed in the battle (the game keeps it in the battler record at
 +0x20, read at the start; the engine reads the species' list); the AI with these moves under flags other than 0, 1, 2,
-3 and 7, which the engine refuses.
+3, 5 and 7, which the engine refuses.
 
 ## Metal Claw
 
@@ -985,12 +985,12 @@ Protect, and with the trainer's Pokémon badly poisoned: 16 cases, 64 of 64 turn
 16. With the stalling draw ending the block, as the explainer first read it, 63 of 69 in five-turn cases.
 
 Flag 5 makes no draw for Feint, which the AI estimates as a damaging move; for a status move, and for a damaging
-move the AI estimates at 0 (Magnitude, Sucker Punch), it makes its one draw, +2 at 100 or more
-(`~/pt-explainer/out/ai-flag5-and-232.txt`). `confirmed` by `battle_turns.py`'s chant5 cases, Mud Sport, Feint,
+move the AI estimates at 0 (Magnitude, Sucker Punch, Self-Destruct, Low Kick, Grass Knot), it makes its one draw,
++2 at 100 or more (`~/pt-explainer/out/ai-flag5-and-232.txt`). `confirmed` by `battle_turns.py`'s chant5 cases, Mud Sport, Feint,
 Protect, Sandstorm or Magnitude beside Tackle under flags 0x21, Feint at a player using Tackle or Protect: 36 cases,
 144 of 144 turns the same; without flag 5's draw, 48 of 54 for Mud Sport and Feint; with Magnitude taken as
-estimated (no draw), 0 of its 6 cases. Self-Destruct under flag 5 is refused: in 6 such cases the AI's choice
-matched but the game's Self-Destruct left the player's HP whole, which the engine does not play.
+estimated (no draw), 0 of its 6 cases. The same for Self-Destruct (its user at level 2, its copy sent in after),
+Low Kick and Grass Knot: 18 cases, 72 of 72 turns the same.
 
 **Not measured:** flag 3's draw for it (refused); the recorded item.
 
@@ -2549,7 +2549,10 @@ switch; Ice Ball; both foes in a chain at once (the record has no pick to open t
 **Effect 7** (Self-Destruct 120, Normal, physical, power 200; Explosion 153, power 250) hits every other battler on
 the field, the ally included. On the first target the user's HP is set to 0, before the damage; then each target
 takes its hit, with its raw Defense halved (rounding down) before the stage multiplier and the other modifiers. The
-user faints at the end of the use (`~/pt-explainer/out/effect-7.txt`).
+user faints at the end of the use (`~/pt-explainer/out/effect-7.txt`). In a single battle where the user moves
+first and the trainer has a Pokémon to send in, the other battler's move goes at no target: its PP spent, with no
+draw, as after Memento (`~/pt-explainer/out/selfdestruct-faint-draws.txt`). `confirmed` by `battle_turns.py`'s
+chant5-blast cases: 6 of 6 first turns the same; with the PP not spent, 0 of 6.
 
 The trainer AI estimates it at 0, as for Sucker Punch, so it is never the strongest move and flag 7 gives it only the
 partner terms. Flag 0: -10 at a Ghost target; the target's ability is loaded (unless the AI's own ability is Mold

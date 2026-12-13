@@ -1073,6 +1073,14 @@ CASES.update({f"chant5-{name}-{k}": Case(
 	                                         ("feint-protect", 364, FEINT_SETUPS["protect"]),
 	                                         ("protect", 182, {}), ("sandstorm", 201, {}), ("magnitude", 222, {})))
 	for k in range(6)})
+# And Self-Destruct (120), its user at level 2, too little experience for the player's level, with its copy sent in
+# after it faints; and Low Kick (67) and Grass Knot (447), whose power the AI's estimate leaves at 0.
+CASES.update({f"chant5-blast-{k}": Case(TRAINER, (0xC0000000 + 0x1D2E3F5 * k + 6 * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(120) + u16(33), (1, 0x2C): bytes([10, 35]), (1, LEVEL): bytes([2])}, flags=0x21,
+	switch="enemy") for k in range(6)})
+CASES.update({f"chant5-{name}-{k}": Case(TRAINER, (0xC0000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x21)
+	for i, (name, move) in ((7, ("lowkick", 67)), (8, ("grassknot", 447))) for k in range(6)})
 # Sucker Punch under flags 1 and 2 (battle-moves.md, Sucker Punch): Sucker Punch (389) beside Tackle under flags
 # 0x07 and 0x27, at a plain player, a Dark one (resists) and a Ghost one (weak).
 CASES.update({f"sucker2-{setup}-{flags:x}-{k}": Case(
