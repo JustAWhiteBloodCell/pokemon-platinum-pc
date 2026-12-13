@@ -419,4 +419,15 @@ Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scr
 	return {};
 }
 
+
+namespace {
+constexpr std::size_t kMapLoadFlagBytes = 64 / 8;  // flags 0-63
+constexpr std::size_t kMapLoadVariables = 32;  // variables 0x4000-0x401F
+}  // namespace
+
+void clearMapLoadFlags(script::ScriptState &scripts) {
+	std::fill_n(scripts.flags.begin(), kMapLoadFlagBytes, std::uint8_t{0});
+	std::fill_n(scripts.saved.begin(), kMapLoadVariables, std::uint16_t{0});
+}
+
 }  // namespace pt::sim

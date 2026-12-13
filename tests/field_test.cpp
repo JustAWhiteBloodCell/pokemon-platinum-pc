@@ -553,6 +553,7 @@ int main() {
 	listedPeople();
 	holeTable();
 	listedTable();
+	mapLoadFlags();
 	height();
 	warps();
 	people();

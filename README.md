@@ -12,7 +12,7 @@ gives them to the party, uses medicine, repels and the Escape Rope, and throws t
 
 **Overall: 71 of 124 places in story order (57%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
 scripts, counted by `pt_story`; [story](docs/re/battle.md#coverage)). A scripted walk from a new game has played
-5 of them through, to Sandgem Town.
+6 of them through, to Route 202.
 
 | | |
 |---|---|

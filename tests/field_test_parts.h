@@ -9,6 +9,7 @@ void walkways();
 void listedPeople();
 void holeTable();
 void listedTable();
+void mapLoadFlags();
 void levelScripts();
 void walkwayTables();
 void height();

@@ -311,6 +311,8 @@ using WalkwayRooms = std::array<WalkwayRoom, script::kWalkwayRooms>;
 // The walkways' input to the field rules: room * kRotations + rotation, or `kNoWalkways`.
 inline constexpr std::int64_t kNoWalkways = -1;
 [[nodiscard]] std::int64_t walkwaysInput(const script::ScriptState &scripts);
+// Every map load clears flags 0-63 and variables 0x4000-0x401F, by a warp or across a zone's edge (map-load.md).
+void clearMapLoadFlags(script::ScriptState &scripts);
 
 // The Distortion World's listed people (field-movement.md, Listed people): overlay 9's table at kListedTable holds
 // pairs of a u32 zone and a pointer to a null-ended list of pointers to kListedRecordSize-byte records: a u16 condition

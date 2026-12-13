@@ -429,3 +429,17 @@ void doors() {
 	PT_CHECK(!at(36, 5, std::array<std::uint32_t, 1>{8}));
 	PT_CHECK(!world.doorAt(9, 36, 5, table));  // no such zone
 }
+
+// A map load clears flags 0-63 and variables 0x4000-0x401F and nothing else (map-load.md).
+void mapLoadFlags() {
+	script::ScriptState s;
+	constexpr std::uint16_t kMark = 0x1234;
+	for (const std::uint16_t id : std::array<std::uint16_t, 4>{1, 63, 64, 0x4000})
+		PT_CHECK(script::setFlag(s, id, true).has_value());
+	for (const std::uint16_t id : std::array<std::uint16_t, 4>{0x4000, 0x401F, 0x4020, 0x8000})
+		PT_CHECK(script::setVariable(s, id, kMark).has_value());
+	sim::clearMapLoadFlags(s);
+	PT_CHECK(!*script::flag(s, 1) && !*script::flag(s, 63) && *script::flag(s, 64) && *script::flag(s, 0x4000));
+	PT_CHECK(*script::variable(s, 0x4000) == 0 && *script::variable(s, 0x401F) == 0);
+	PT_CHECK(*script::variable(s, 0x4020) == kMark && *script::variable(s, 0x8000) == kMark);
+}
