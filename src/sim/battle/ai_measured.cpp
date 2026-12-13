@@ -285,10 +285,6 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail("battle: the trainer AI with Bide under flags past 0, 1, 2 and 7, or at a Ghost type or Wonder "
 		            "Guard, is not measured");
 	}
-	const bool expert = aiFlag::has(flags, aiFlag::Bit::Expert);
-	if (e == Effect::LowerSpeedChance && expert) {
-		return fail("battle: trainer AI flag 2 with a speed-drop chance (effect 70) is not measured");
-	}
 	if ((e == Effect::PutToSleep || e == Effect::Paralyse || e == Effect::Yawn) &&
 	    (std::ranges::any_of(kStatusBlocks, [&](Ability a) { return target.ability == a; }) ||
 	     (e == Effect::Paralyse && (effectFlags(m.type, target.types, data.types) & noneFlag) != 0))) {

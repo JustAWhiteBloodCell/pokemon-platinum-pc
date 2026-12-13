@@ -1079,6 +1079,12 @@ CASES.update({f"gyro2-{order}-{k}": Case(
 	TRAINER, (0xBD000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 3,
 	{**LONG, (1, 0x0C): u16(360) + u16(33), (1, 0x2C): bytes([5, 35]), **extra}, flags=0x07, compared=True)
 	for i, (order, extra) in enumerate(ORDER.items()) for k in range(4)})
+# Flag 2's speed-drop chances (battle-moves.md, Stat drops by chance): Icy Wind (196), Rock Tomb (317), Mud Shot
+# (341) or Bubble (145, not read by flag 2) beside Tackle under flags 0x07, by the order.
+CASES.update({f"slow2-{move}-{order}-{k}": Case(
+	TRAINER, (0xBE000000 + 0x1D2E3F5 * k + i * 0x100 + move) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07, compared=True)
+	for move in (196, 317, 341, 145) for i, (order, extra) in enumerate(ORDER.items()) for k in range(3)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

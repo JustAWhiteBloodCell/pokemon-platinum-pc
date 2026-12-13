@@ -59,6 +59,11 @@ constexpr std::uint8_t kFeintLongChain = 3;
 constexpr int kFeintLongChange = -2;
 // Sucker Punch (battle-moves.md, Sucker Punch): a draw for +1 at a target it hurts more than half.
 constexpr std::uint8_t kSuckerFavourOdds = 64;
+// The speed-drop chances (battle-moves.md, Stat drops by chance): the moves flag 2 scores, Icy Wind, Rock Tomb and
+// Mud Shot; with the target first a draw for +2 at 70, else -3.
+constexpr std::array<std::uint16_t, 3> kSlowingMoves{196, 317, 341};
+constexpr std::uint8_t kSlowingOdds = 70;
+constexpr int kSlowingFavour = 2, kSlowingChange = -3;
 // Protect and Detect (battle-moves.md, Protect and Detect, The trainer's AI).
 constexpr std::array<std::uint16_t, 2> kProtectBreakers{364, 467};  // Feint, Shadow Force
 // The marks that make a side worth stalling against: bad poison in the status word; Curse and infatuation in the
@@ -310,6 +315,14 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 		c.chance(s, kSuckerFavourOdds, 1);
 	} else if (m.effect == Effect::SuckerPunch) {
 		c.score[s] -= 1;
+	}
+	if (m.effect == Effect::LowerSpeedChance && moveScore(m, target, c.data) > kHalfScore &&
+	    std::ranges::contains(kSlowingMoves, self.moves[s])) {
+		if (targetFirst(c, 1)) {
+			c.chance(s, kSlowingOdds, kSlowingFavour);
+		} else {
+			c.score[s] += kSlowingChange;
+		}
 	}
 	if (m.effect == Effect::Feint) {
 		if (auto r = scoreFeint(c, s); !r) {

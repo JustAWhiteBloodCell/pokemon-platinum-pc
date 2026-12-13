@@ -851,8 +851,14 @@ Tomb for the player battlers against the foes with Tackle and Growl or Leer, and
 for the foes beside Tackle (flag 7): 12 cases, 60 of 60 turns the same, 38 drops, among them speed stages in a
 double battle's turn order. The synthetic tests cover Keen Eye and a fallen target.
 
+Flag 2's block for effect 70 (`~/pt-explainer/out/ai-flag2-part3.txt`): nothing at a target the move hurts half or
+less, and nothing for a move other than Icy Wind, Rock Tomb and Mud Shot; for those three, with the target moving
+first (the order test, operand 1, as Agility's) a draw for +2 at 70, else -3. `confirmed` by `battle_turns.py`'s slow2
+cases, each of the three and Bubble beside Tackle under flags 0x07, by the order: 34 cases, 102 of 102 turns the
+same; without the block, 48 of 66.
+
 **Not measured, refused by the engine:** Serene Grace on the user, Shield Dust, Clear Body, White Smoke and Hyper
-Cutter (attack) on the target, and AI flag 2 with effect 70.
+Cutter (attack) on the target.
 
 ## Reflect and Light Screen
 
