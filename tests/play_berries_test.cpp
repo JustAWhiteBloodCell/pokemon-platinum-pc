@@ -80,4 +80,54 @@ void gardenStarts(const rom::Image &image, const apps::PlayOptions &base) {
 	std::printf("play_test: the berry patches: the new game's first holds berry %u\n", first.berry);
 }
 
+// The clock ticks from the save's record as the counted frames move the RTC (tools/harness/berry_clock.py): whole minutes grow an
+// active patch, a new day clears the daily flags, and the garden and clock are in play's saved state.
+void clockTicks(const rom::Image &image, const apps::PlayOptions &base) {
+	formats::Save save;
+	save.zone = 342;
+	save.x = 115;
+	save.y = 854;
+	save.name.fill(0xFFFF);
+	save.clock = {true, {26, 1, 1, 4, 12, 0, 0}, 9497};
+	const std::size_t at = fb::kPatchBytes * 4;  // patch 4: berry 9 at stage 2, 10 minutes left, active
+	save.patchRecords[at] = 9;
+	save.patchRecords[at + 1] = 2;
+	save.patchRecords[at + 2] = 10;
+	save.patchRecords[at + 0xA] = 100;
+	save.patchRecords[at + 0xB] = 5;
+	save.patchRecords[at + 0xD] = 1;
+	save.flags[sim::clock::kFirstDailyFlag / 8] |= 1;
+	apps::PlayOptions options = base;
+	PT_CHECK(apps::startFromSave(save, options).has_value());
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	apps::Game &g = **game;
+	const auto steps = [&](int n) {
+		for (int i = 0; i < n; ++i) {
+			PT_CHECK(g.step(sim::FieldInput{}).has_value());
+		}
+	};
+	const auto frames = [&](std::uint64_t n) {
+		for (std::uint64_t i = 0; i < n; ++i) {
+			g.countFrame();
+		}
+	};
+	steps(8);
+	PT_CHECK(g.garden().patches[4].minutesLeft == 10 && g.clock().last.minute == 0);
+	frames(19745);  // 330 s of DS frames: 12:05:30
+	steps(8);
+	PT_CHECK(g.garden().patches[4].minutesLeft == 5 && (g.clock().last == sim::clock::Moment{26, 1, 1, 4, 12, 5, 30}));
+	PT_CHECK(script::flag(g.scripts(), sim::clock::kFirstDailyFlag) == true);
+	frames(std::uint64_t{86400} * 33513982 / 560190 + 2);  // a day on
+	steps(2);
+	PT_CHECK(g.clock().days == 9498 && script::flag(g.scripts(), sim::clock::kFirstDailyFlag) == false);
+	PT_CHECK(g.liveSave().clock.days == 9498 && g.liveSave().clock.reading[2] == 2);
+	auto other = apps::Game::create(image, options);
+	PT_CHECK(other && (*other)->load(g.save()).has_value());
+	PT_CHECK(other && (*other)->garden() == g.garden() && (*other)->clock() == g.clock());
+}
+
 }  // namespace pt::play_test

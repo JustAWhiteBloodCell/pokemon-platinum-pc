@@ -80,8 +80,32 @@ The penalty is not built, so its effect is not checked; if it is ever wanted (fo
 harness record of Continue with a changed offset comes first.
 
 So the engine keeps the world's time in the state too, and one update function (`sim::clock`) moves it to the live
-clock and runs the day and minute events in the game's order. Play's fixed date and hour today become readings of
-the world's time.
+clock and runs the day and minute events in the game's order.
+
+### What is built
+
+`tools/harness/berry_clock.py` confirms the tick (7 cases): it counts whole minutes from the last reading and stores
+the new reading whole, so the odd seconds are lost; under a minute passes nothing; across midnight the real minutes
+pass; a day forward clears flags 0xAA0-0xB5F (not 0xB60); a clock set back stores the earlier reading and day and
+passes nothing. `sim::clock::tick` is that rule; `tests/clock_test.cpp` checks it and the date arithmetic.
+
+Play keeps the record (save section 0 + 0x10: running, the last reading, the day count) and the RTC as the reading it
+began with plus the frames counted since (a frame is 560,190 cycles of the 33,513,982 Hz clock). Both are in play's
+saved state. Each field frame with no script running ticks it: a new day clears the daily flags, whole minutes grow
+the garden. 803 reads the last reading. A save whose clock does not run starts at play's start reading, as a new game.
+`tools/harness/berry_active.py` confirms the patch scan: a patch becomes active on the first field frame on a new
+tile in its zone, never on a warp alone; play marks the zone's patch people (the game's box around the player is a
+`guess` play does not model).
+
+Not built yet:
+- the rest of the daily routine (the explainer's `game-clock.txt`, `likely`): the Underground's spheres, the 8
+  counters, the group records' draws, Pokérus days, vars 0x403B, 0x403C-0x403D, 0x4041 and 0x404E, the flags that
+  come back, the swarm, section 30 and the TV counters. Of these, vars 0x4041 and 0x404E and the flags draw the main
+  RNG;
+- the per-minute timers (section 25 + 0x10, section 12 + 0x98, the TV record) and Shaymin's form;
+- the tick on map load, and its skip while a script holds the field (`guess`: play skips it while any script runs);
+- the host clock as the start reading in `pt_play`: encounters are measured at 12:00 only, so play's hour for them
+  stays fixed (`Game::hour`), and the start is play's date at that hour.
 
 ## Commands
 

@@ -5,6 +5,8 @@
 
 #include <format>
 
+#include <cstdlib>
+
 #include "sim/berries.h"
 
 namespace pt::apps {
@@ -65,6 +67,49 @@ rom::Result<void> takeTreeChanges(Garden &g, script::ScriptState &scripts, std::
 	}
 	for (const std::uint8_t berry : std::exchange(scripts.berriesPlanted, {})) {
 		sim::berries::plant(p, berry, growth);
+	}
+	return {};
+}
+
+sim::clock::Moment startReading(const std::array<std::uint8_t, 3> &date, std::uint8_t hour, std::uint8_t minute,
+								std::uint8_t second) {
+	const sim::clock::Moment m{date[0], date[1], date[2], 0, hour, minute, second};
+	return sim::clock::after(m, 0);  // its weekday
+}
+
+rom::Result<void> Game::tickField(const sim::FieldState &state, const sim::FieldState &next,
+								  script::ScriptState &scripts, Garden &garden, sim::clock::Stored &clock) const {
+	// The patch scan (tools/harness/berry_active.py): the first field frame on a new tile, not a warp's, marks every
+	// patch person in view active. Play takes the zone's people for the view (`guess` on the game's box).
+	const std::int32_t dx = next.x - state.x, dz = next.z - state.z;
+	if (next.zone == state.zone && std::abs(dx) + std::abs(dz) == 1) {
+		for (const sim::Person &p : next.people) {
+			if (p.look != sim::berries::kPatchLook) {
+				continue;
+			}
+			auto e = world_->talkEvent(next.zone, p.index);
+			if (!e) {
+				return std::unexpected(e.error());
+			}
+			if (e->parameter < fb::kPatches && !garden.unread[e->parameter]) {
+				garden.patches[e->parameter].active = true;
+			}
+		}
+	}
+	// The tick: every field frame no script holds (`guess`: the game skips it while the field is held).
+	if (!scripts.contexts.empty()) {
+		return {};
+	}
+	const sim::clock::Passed passed = sim::clock::tick(clock, now());
+	if (passed.days > 0) {
+		for (std::uint16_t f = sim::clock::kFirstDailyFlag; f <= sim::clock::kLastDailyFlag; ++f) {
+			if (auto cleared = script::setFlag(scripts, f, false); !cleared) {
+				return std::unexpected(rom::Error{cleared.error().message});
+			}
+		}
+	}
+	if (passed.minutes > 0) {
+		sim::berries::grow(garden.patches, growth_, passed.minutes);
 	}
 	return {};
 }

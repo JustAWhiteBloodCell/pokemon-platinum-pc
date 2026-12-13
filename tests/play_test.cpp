@@ -478,6 +478,7 @@ void playersRom() {
 	conditionsGiven();
 	fromSave(*image, options);
 	gardenStarts(*image, options);
+	clockTicks(*image, options);
 	continuesAtReturn(*image, options);
 	savesFromPlay(*image, options);
 	playersSaveCatch(*image, options);

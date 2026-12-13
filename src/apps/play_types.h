@@ -29,6 +29,7 @@
 #include "script/looks.h"
 #include "script/runner.h"
 #include "script/state.h"
+#include "sim/clock.h"
 #include "sim/field.h"
 #include "sim/form.h"
 #include "sim/mart.h"
@@ -84,6 +85,7 @@ struct PlayOptions {
 	std::vector<std::uint8_t> saveFile;
 	// The game's clock: the hour picks the wild species, and only 12 is measured (sim::grassStep).
 	std::uint8_t hour = 12;
+	std::uint8_t minute = 0, second = 0;  // with `date` and `hour`, the RTC when play begins (Game::now)
 	// The field generator's state at the start. The game's is not known (O39).
 	std::uint32_t fieldSeed = 0;
 
@@ -148,6 +150,9 @@ struct Garden {
 	std::array<bool, formats::berries::kPatches> unread{};
 	bool operator==(const Garden &) const = default;
 };
+// The RTC's reading when play begins: `date` (year - 2000, month, day) at the time given, with its weekday.
+[[nodiscard]] sim::clock::Moment startReading(const std::array<std::uint8_t, 3> &date, std::uint8_t hour,
+											  std::uint8_t minute, std::uint8_t second);
 // Each record of `records` (formats::Save::patchRecords) read, or marked unread.
 [[nodiscard]] Garden gardenOf(std::span<const std::uint8_t> records);
 // The records to save: each patch as kept, or for one unread its bytes in `saved` (none with no save: as kept).

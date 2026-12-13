@@ -290,6 +290,15 @@ struct Save {
 	std::uint8_t friends = 0;
 	// Section 10's berry patch records as stored (docs/design/berries.md, State), at block 0 + 0x20C4; written back.
 	berries::PatchRecords patchRecords{};
+	// The game clock's record at block 0 + 0x10 (docs/design/berries.md, The clock): whether it runs (a u32 not 0),
+	// the last reading's year - 2000, month, day, weekday, hour, minute and second (a u32 each from + 4), and the day
+	// count at + 0x20. Read and written back.
+	struct Clock {
+		bool running = false;
+		std::array<std::uint8_t, 7> reading{};
+		std::uint32_t days = 0;
+		bool operator==(const Clock &) const = default;
+	} clock{};
 	// How many of section 16's 100 Poffin case slots of 8 bytes at + 0 (block 0 + 0x52E8) are in use: those whose first
 	// byte is not kNoPoffin (script-commands/400-499.md, Command 472); read only.
 	std::uint8_t poffins = 0;

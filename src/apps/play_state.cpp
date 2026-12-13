@@ -56,7 +56,12 @@ constexpr std::size_t kBoxBytes = 15;
 // SavedPhrase at the state's end: four u16s, then two u32s; then 299's signature's mark (0 for none) and its bytes,
 // zeros for none; then the egg cycle's steps.
 // The tail after the goods held: the phrase, the signature, the egg steps, then section 12's three lists.
-constexpr std::size_t kPhraseOnlyBytes = 16, kPhraseBytes = kPhraseOnlyBytes + 1 + formats::signatureBytes + 1 + 3 * formats::kStoreListBytes;
+// The garden's records and a bit for each unread one, then the clock: running, the reading's 7 bytes, the day count,
+// the start's 7 bytes and the frames counted.
+constexpr std::size_t kUnreadBytes = formats::berries::kPatches / 8, kClockBytes = 1 + 7 + 4 + 7 + 8;
+constexpr std::size_t kGardenBytes = formats::berries::kPatchRecordBytes + kUnreadBytes;
+constexpr std::size_t kPhraseOnlyBytes = 16, kPhraseBytes = kPhraseOnlyBytes + 1 + formats::signatureBytes + 1 +
+															 3 * formats::kStoreListBytes + kGardenBytes + kClockBytes;
 
 }  // namespace
 
@@ -97,6 +102,24 @@ std::vector<std::uint8_t> Game::save() const {
 	for (const auto *list : {&storeSecond_, &storeThird_, &storeThirdPairs_}) {
 		out.insert(out.end(), list->begin(), list->end());
 	}
+	const auto records = gardenRecords(garden_, startSave_ ? std::span<const std::uint8_t>(startSave_->patchRecords)
+														   : std::span<const std::uint8_t>{});
+	out.insert(out.end(), records.begin(), records.end());
+	for (std::size_t i = 0; i < kUnreadBytes; ++i) {
+		std::uint8_t bits = 0;
+		for (std::size_t k = 0; k < 8; ++k) {
+			bits = static_cast<std::uint8_t>(bits | (garden_.unread[8 * i + k] ? 1u << k : 0u));
+		}
+		out.push_back(bits);
+	}
+	const sim::clock::Moment &last = clock_.last;
+	out.push_back(clock_.running ? 1 : 0);
+	out.insert(out.end(), {last.year, last.month, last.day, last.weekday, last.hour, last.minute, last.second});
+	put32(out, clock_.days);
+	const sim::clock::Moment &a = clockStart_;
+	out.insert(out.end(), {a.year, a.month, a.day, a.weekday, a.hour, a.minute, a.second});
+	put32(out, static_cast<std::uint32_t>(clockFrames_));
+	put32(out, static_cast<std::uint32_t>(clockFrames_ >> 32));
 	return out;
 }
 
@@ -211,6 +234,23 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 		std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(at), list->size(), list->begin());
 		at += list->size();
 	}
+	Garden garden = gardenOf(bytes.subspan(at, formats::berries::kPatchRecordBytes));
+	at += formats::berries::kPatchRecordBytes;
+	for (std::size_t n = 0; n < formats::berries::kPatches; ++n) {
+		if (bytes[at + n / 8] >> n % 8 & 1) {
+			garden.unread[n] = true;
+			garden.patches[n] = {};
+		}
+	}
+	at += kUnreadBytes;
+	const sim::clock::Moment last{bytes[at + 1], bytes[at + 2], bytes[at + 3], bytes[at + 4],
+								  bytes[at + 5], bytes[at + 6], bytes[at + 7]};
+	garden_ = garden;
+	clock_ = {bytes[at] != 0, last, get32(bytes, at + 8)};
+	clockStart_ = {bytes[at + 12], bytes[at + 13], bytes[at + 14], bytes[at + 15],
+				   bytes[at + 16], bytes[at + 17], bytes[at + 18]};
+	clockFrames_ = std::uint64_t{get32(bytes, at + 23)} << 32 | get32(bytes, at + 19);
+	date_ = {last.year, last.month, last.day};
 	state_ = std::move(*field);
 	scripts_ = std::move(*scripts);
 	box_ = box;

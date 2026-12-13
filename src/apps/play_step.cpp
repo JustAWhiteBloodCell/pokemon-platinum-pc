@@ -102,10 +102,16 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	if (auto ended = endStep(state, *next, scripts, wild, eggSteps); !ended) {
 		return ended;
 	}
+	sim::clock::Stored clock = clock_;
+	if (auto ticked = tickField(state, *next, scripts, garden, clock); !ticked) {
+		return ticked;
+	}
 	if (next->zone != state.zone) {
 		sim::wild::entered(wild, *wildWorld_, next->zone);
 	}
 	state_ = std::move(*next);
+	clock_ = clock;
+	date_ = {clock_.last.year, clock_.last.month, clock_.last.day};
 	wild_ = std::move(wild);
 	garden_ = std::move(garden);
 	eggSteps_ = eggSteps;

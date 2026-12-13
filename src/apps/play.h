@@ -179,15 +179,27 @@ public:
 	// The party, the field generator and the battle that is on, if one is: what battle drawing reads.
 	const sim::wild::State &wild() const { return wild_; }
 	const Garden &garden() const { return garden_; }
+	const sim::clock::Stored &clock() const { return clock_; }
+	// The RTC now (docs/design/berries.md, The state clock): the reading play began with and the frames counted since.
+	[[nodiscard]] sim::clock::Moment now() const { return sim::clock::after(clockStart_, sim::clock::frameSeconds(clockFrames_)); }
 	// The patch of the person talked to: a person of sim::berries::kPatchLook, by its parameter; none for another.
 	[[nodiscard]] std::optional<std::uint16_t> talkedPatch(const sim::FieldState &state) const;
 	// Where 516 warps to from the return point `point` (script::Input::returnPoint): its warp's tile, or its own with no
 	// warp; none for a zone or warp that does not exist or a facing past 3.
 	[[nodiscard]] std::optional<script::WarpTo> returnWarp(const formats::LocationRecord &point) const;
+	// The field frame's berry and clock work (docs/design/berries.md, The clock): a step to a new tile marks the
+	// zone's patches active; with no script running, the clock ticks: a new day clears the daily flags, whole minutes
+	// grow the garden.
+	[[nodiscard]] rom::Result<void> tickField(const sim::FieldState &state, const sim::FieldState &next,
+											  script::ScriptState &scripts, Garden &garden,
+											  sim::clock::Stored &clock) const;
 	// The game clock's hour, 0-23.
 	[[nodiscard]] std::uint8_t hour() const { return hour_; }
 	// One frame of play, whatever has it: the play time counts in every state (saves.md, Play time).
-	void countFrame() { sim::wild::advance(wild_.playTime, 1); }
+	void countFrame() {
+		sim::wild::advance(wild_.playTime, 1);
+		++clockFrames_;
+	}
 	const std::optional<sim::battle::BattleState> &battle() const { return wild_.battle; }
 	const std::optional<sim::battle::BattleState> &doubles() const { return wild_.doubles; }
 	// What the last step asked to be heard, in order: sound effects (the scripts' command 73, and the page turn's),
@@ -347,6 +359,9 @@ private:
 	SavedPhrase phrase_;
 	std::optional<Signature> signature_;  // 299's, over the save's
 	Garden garden_;  // the berry patches
+	sim::clock::Stored clock_;      // the game clock's record: the last reading ticked on and the day count
+	sim::clock::Moment clockStart_;  // the RTC's reading when play began, an input (PlayOptions::date, hour, ...)
+	std::uint64_t clockFrames_ = 0;  // frames counted since, which move the RTC
 	formats::berries::GrowthTable growth_{};  // each berry's growth, from nuts_data.narc
 	std::uint8_t eggSteps_ = 0;  // the egg cycle's steps (sim::eggs::step), the save's section 8 + 0x1DC
 	// The marts' lists from the ARM9 code: 328's by list, 327's by the badge count, each as script::shopItems gave it.

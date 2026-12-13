@@ -334,6 +334,14 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->saveFile_ = options.saveFile;
 	game->wild_.field.state = options.fieldSeed;
 	game->hour_ = options.hour;
+	game->clockStart_ = startReading(options.date, options.hour, options.minute, options.second);
+	game->clock_ = {true, game->clockStart_, sim::clock::dayCount(game->clockStart_)};
+	if (options.startSave && options.startSave->clock.running) {  // a stopped clock starts as a new game's does
+		const auto &c = options.startSave->clock;
+		const sim::clock::Moment last{c.reading[0], c.reading[1], c.reading[2], c.reading[3],
+									  c.reading[4], c.reading[5], c.reading[6]};
+		game->clock_ = {c.running, last, c.days};
+	}
 	game->infected_ = options.infected;
 	game->state_ = std::move(start);
 	game->scripts_ = options.scripts;
