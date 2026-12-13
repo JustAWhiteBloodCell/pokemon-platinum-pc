@@ -13,7 +13,7 @@ using rom::le16;
 using rom::le32;
 
 // Block 0 (docs/re/saves.md).
-constexpr std::size_t coinsAt = 0x24;
+constexpr std::size_t coinsAt = 0x88;  // section 1 + 0x24 (section 1 starts at block 0 + 0x64)
 // Section 0 + 0x48, the byte 684 sets (script-commands/600-699.md, Command 684).
 constexpr std::size_t giftPhraseAt = 0x48;
 // Block 1's byte of the wallpapers 585's phrases unlocked, a bit each (script-commands/500-599.md, Command 585).

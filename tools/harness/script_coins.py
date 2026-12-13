@@ -9,7 +9,7 @@ comes. Checked, each from a fresh load:
 - `680 0x8001` with 0x8001 300: coins 1,000 become 700; coins 100 stay 100;
 - `640 1 0x8001 1 5` with 0x8001 1234 puts 1234 after a space in buffer 1, as 757 with style 1 and 5 digits would;
 - each in the command's frame, the cry in the same frame;
-- the coins are at block 0 + 0x24 (section 1 starts the block).
+- the coins are at block 0 + 0x88 (section 1 starts at block 0 + 0x64).
 The explainer named the routines and the table. About 1 min. usage: run.sh script_coins.py ROM
 """
 import struct
@@ -77,8 +77,9 @@ def main() -> int:
 		failed += not ok
 		print(f"{'ok  ' if ok else 'FAIL'} {name}: {got}", flush=True)
 
+	nds.load(str(sc.HOUSE))  # the section table is read from the loaded state
 	at = coins_address(nds)
-	check("the coins at block 0 + 0x24", at == SAVE + 0x14 + 0x24, hex(at))
+	check("the coins at block 0 + 0x88", at == SAVE + 0x14 + 0x88, hex(at))
 
 	def same(g):
 		return "cry" in g and g["cry"] == g.get("cmd")

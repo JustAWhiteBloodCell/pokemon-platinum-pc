@@ -131,6 +131,45 @@ Result<Flow> onTakeCoins(Machine &m) {
 	return Flow::Continue;
 }
 
+// The most coins the player can hold (script-commands/100-199.md, Command 121).
+constexpr std::uint32_t kCoinCap = 50000;
+
+// 121 (script-commands/100-199.md, Command 121): an amount (a value) is added to the coins, which stop at kCoinCap;
+// coins already at the cap or past it stay as they are.
+Result<Flow> onAddCoins(Machine &m) {
+	auto amount = values<1>(m);
+	if (!amount) {
+		return std::unexpected(amount.error());
+	}
+	auto coins = coinsHeld(m, 121);
+	if (!coins) {
+		return std::unexpected(coins.error());
+	}
+	if (*coins < kCoinCap) {
+		m.state().coins = static_cast<std::uint16_t>(std::min<std::uint32_t>(std::uint32_t{*coins} + (*amount)[0], kCoinCap));
+	}
+	return Flow::Continue;
+}
+
+// 630 (script-commands/600-699.md, Command 630): a variable, then an amount (a value); the variable gets 1 if the coins
+// and the amount together are no more than kCoinCap, else 0.
+Result<Flow> onCanAddCoins(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto amount = values<1>(m);
+	if (!amount) {
+		return std::unexpected(amount.error());
+	}
+	auto coins = coinsHeld(m, 630);
+	if (!coins) {
+		return std::unexpected(coins.error());
+	}
+	auto set = setVariable(m.state(), *out, std::uint32_t{*coins} + (*amount)[0] <= kCoinCap ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 // 419 (script-commands/400-499.md, Command 419): an amount (a value) is taken from the money, which stops at 0.
 Result<Flow> onTakeMoney(Machine &m) {
 	auto amount = values<1>(m);
@@ -224,6 +263,8 @@ void addMoneyCommands(Commands &c) {
 	c.set(Command::PrizeEntry, onPrizeEntry);
 	c.set(Command::HasCoins, onHasCoins);
 	c.set(Command::TakeCoins, onTakeCoins);
+	c.set(Command::AddCoins, onAddCoins);
+	c.set(Command::CanAddCoins, onCanAddCoins);
 	for (const CountBox *kind : {&kMoneyBox, &kCoinBox}) {
 		c.set(kind->open, [kind](Machine &m) { return openBox(m, *kind); });
 		c.set(kind->close, [kind](Machine &m) { return closeBox(m, *kind); });

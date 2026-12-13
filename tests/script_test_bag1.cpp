@@ -436,6 +436,23 @@ void bag1() {
 		}
 		PT_CHECK(steps == frames && before.saved == s.saved && before.flags == s.flags);
 	}
+	// 121 adds to the coins up to 50000 and leaves coins at or past it; 630 answers whether the amount fits
+	// (tools/harness/script_coins_add.py). Both fail with no coins given.
+	for (const auto &[start, amount, added, fits] : {std::tuple{100, 50, 150, 1}, std::tuple{49990, 50, 50000, 0},
+													   std::tuple{50000, 50, 50000, 0}, std::tuple{50001, 50, 50001, 0},
+													   std::tuple{49950, 50, 50000, 1}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(canAddCoins).u16(0x8000).u16(0x8001).op(addCoins).u16(0x8001).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		s.coins = static_cast<std::uint16_t>(start);
+		PT_CHECK(script::setVariable(s, 0x8001, static_cast<std::uint16_t>(amount)));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)) && s.contexts.empty());
+		PT_CHECK(s.coins == added && script::variable(s, 0x8000) == fits);
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file)));
+	}
 	// 355 reads flag 0x965 into a variable, 356 sets it and 357 clears it, each with no flag beside it changed
 	// (tools/harness/script_flag965.py).
 	for (const bool before : {false, true}) {

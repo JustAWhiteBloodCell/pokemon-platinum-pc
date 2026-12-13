@@ -352,6 +352,8 @@ enum class Command : std::uint16_t {
 	GetMovement = 685,
 	WildBattle = 701,
 	CountStars = 702,
+	AddCoins = 121,
+	CanAddCoins = 630,
 	LibraryFilm = 784,
 	ClearSlotWords = 799,
 	WaitFrame = 790,
