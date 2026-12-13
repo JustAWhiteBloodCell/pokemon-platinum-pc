@@ -198,6 +198,11 @@ struct Save;
 Result<void> readDayCare(Bytes block0, Save &s);
 void writeDayCare(std::uint8_t *block0, const Save &s);
 
+// Save section 0x19, at block 0 + 0x7F24 (saves.md, Block 0): the swarm word, the Mansion garden's picks, 539's mark
+// and the repel's steps.
+Result<void> readDaily(Bytes block0, Save &s);
+void writeDaily(std::uint8_t *block0, const Save &s);
+
 // One 236-byte party entry. Refuses an entry whose decrypted sections do not sum to its checksum.
 Result<PartyMember> readPartyMember(Bytes entry);
 
@@ -255,6 +260,9 @@ struct Save {
 	// (section 0x19 + 0x14E; 500-599.md, Command 539).
 	std::uint32_t swarmWord = 0;
 	std::uint8_t swarmsStarted = 0;
+	// The Pokémon Mansion garden's picks of its 16 species, today's then the previous (section 0x19 + 0xC;
+	// script-commands/400-499.md, Commands 492 and 493); 0xFFFF for none.
+	std::array<std::uint16_t, 2> gardenPicks{0xFFFF, 0xFFFF};
 	// The first Mystery Gift slot of save block 0x1F (block 0 + 0xB5C0; script-commands/500-599.md, Command 574): its
 	// type, 0 for none, and its data's first u16, an item gift's item. Read only.
 	std::uint16_t giftType = 0, giftItem = 0;

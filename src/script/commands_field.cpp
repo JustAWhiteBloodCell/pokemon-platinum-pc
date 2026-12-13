@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdlib>
 #include <format>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -550,6 +551,52 @@ Result<Flow> onHoldPerson(Machine &m) {
 	return Flow::Continue;
 }
 
+// The species of a garden pick (492, 493), 0 for none.
+std::uint16_t gardenSpeciesOf(std::span<const std::uint16_t> species, std::uint16_t pick) {
+	return pick < species.size() ? species[pick] : 0;
+}
+
+// 492 (script-commands/400-499.md, Commands 492 and 493): no operands. Today's pick becomes the previous, and today's
+// is a field draw's top 4 bits, drawn again while its species is the old today's or the previous's. Goes on at once.
+Result<Flow> onPickGardenSpecies(Machine &m) {
+	constexpr std::size_t kSpecies = 16;
+	constexpr unsigned kPickShift = 12;  // a draw's top 4 bits pick one of the 16
+	const std::span<const std::uint16_t> species = m.input().gardenSpecies;
+	auto &picks = m.state().gardenPicks;
+	if (species.size() != kSpecies) {
+		return fail("492 needs the garden's species");
+	}
+	const std::uint16_t today = gardenSpeciesOf(species, picks[0]), previous = gardenSpeciesOf(species, picks[1]);
+	if (std::ranges::all_of(species, [&](std::uint16_t s) { return s == today || s == previous; })) {
+		return fail("492: every garden species is today's or the previous; the game draws for ever");
+	}
+	std::uint16_t pick = 0;
+	do {
+		auto draw = fieldDraw(m, "492");
+		if (!draw) {
+			return std::unexpected(draw.error());
+		}
+		pick = static_cast<std::uint16_t>(*draw >> kPickShift);
+	} while (species[pick] == today || species[pick] == previous);
+	picks = {pick, picks[0]};
+	return Flow::Continue;
+}
+
+// 493 (script-commands/400-499.md, Commands 492 and 493): a variable, which gets the species of today's pick. Goes on
+// at once; with no pick the game stops.
+Result<Flow> onGardenSpecies(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const std::uint16_t species = gardenSpeciesOf(m.input().gardenSpecies, m.state().gardenPicks[0]);
+	if (species == 0) {
+		return fail(std::format("493 with garden pick {:#x}: the game stops", m.state().gardenPicks[0]));
+	}
+	auto set = setVariable(m.state(), *out, species);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 }  // namespace
 
 void addFieldCommands(Commands &c) {
@@ -597,6 +644,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::FreeDoor, onFreeDoor);
 	c.set(Command::ReadWeather, onReadWeather);
 	c.set(Command::HoldPerson, onHoldPerson);
+	c.set(Command::PickGardenSpecies, onPickGardenSpecies);
+	c.set(Command::GardenSpecies, onGardenSpecies);
 }
 
 }  // namespace pt::script

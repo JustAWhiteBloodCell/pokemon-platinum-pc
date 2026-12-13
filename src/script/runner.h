@@ -378,6 +378,9 @@ struct Input {
 	std::optional<WarpTo> returnPoint = {};
 	// The player's birth month and day (save section 0 + 0xE), asked by 642; none where no save is given.
 	std::optional<std::array<std::uint8_t, 2>> birthday = {};
+	// The Pokémon Mansion garden's 16 species (formats::parseGardenSpecies), asked by 492 and 493; empty where no ROM
+	// is given, and they then fail.
+	std::span<const std::uint16_t> gardenSpecies = {};
 };
 
 // What a command leaves its script to do next.

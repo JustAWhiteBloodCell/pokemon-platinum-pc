@@ -118,6 +118,20 @@ void swarmZones() {
 	PT_CHECK(!formats::parseSwarmZones(table));
 }
 
+void gardenSpecies() {
+	Blob table(formats::kGardenSpecies * 4, 0);
+	for (std::size_t i = 0; i < formats::kGardenSpecies; ++i) {
+		test::put16(table, 4 * i, static_cast<std::uint16_t>(100 + i));
+	}
+	auto g = formats::parseGardenSpecies(table, species);
+	PT_CHECK(g && (*g)[0] == 100 && (*g)[15] == 115);
+	PT_CHECK(!formats::parseGardenSpecies(Blob(table.begin(), table.end() - 1), species));
+	test::put16(table, 4 * 3, 0);  // no species
+	PT_CHECK(!formats::parseGardenSpecies(table, species));
+	test::put16(table, 4 * 3, species + 1);
+	PT_CHECK(!formats::parseGardenSpecies(table, species));
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -158,6 +172,10 @@ void playersRom() {
 	// Zone 415's byte, as the game's first save in the bedroom holds it (saves.md, Block 0, 0x12EA).
 	auto zoneBytes = formats::readZoneBytes(*image);
 	PT_CHECK(zoneBytes && zoneBytes->size() == formats::zoneCount && (*zoneBytes)[415] == 4);
+	// The 16 species of the explainer's reading, as tools/harness/script_garden.py's 493 gave entries 0, 5 and 14.
+	auto garden = tree.member(formats::kGardenArchive, formats::kGardenMember);
+	auto visitors = garden ? formats::parseGardenSpecies(*garden, species) : std::unexpected(garden.error());
+	PT_CHECK(visitors && (*visitors)[0] == 133 && (*visitors)[5] == 35 && (*visitors)[14] == 113);
 	std::printf("encounters_test: player's ROM: %zu records, %zu zones name one\n", read, named);
 }
 
@@ -168,6 +186,7 @@ int main() {
 	refuses();
 	zones();
 	swarmZones();
+	gardenSpecies();
 	playersRom();
 	return test::finish("encounters_test");
 }

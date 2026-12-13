@@ -51,6 +51,13 @@ step are in the code (G4 in [rng.md](rng.md)). Public descriptions give the gras
 5, 4, 4, 1, 1 percent for slots 0-11 and say the swarm pair replaces slots 0-1, day and night slots 2-3, radar slots 4,
 5, 10, 11 and the dual-slot pairs slots 8-9 (`guess`, all of it).
 
+## The garden's species
+
+`arc/encdata_ex.narc` member 8: 16 u32 species, the Pokémon Mansion garden's, that commands 492 and 493 pick from
+(script-commands/400-499.md, Commands 492 and 493). `confirmed`: `encounters_test` reads them from the player's ROM,
+each a species, and three match what the game's 493 gave. That its wild slots 6 and 7 use the day's picks is the
+explainer's reading, a `guess` until a harness run shows it (O222).
+
 ## Zones to records
 
 The zone header table is in the ARM9 code, at RAM address **0x020E601C** (ARM9 file offset 0xE601C, `formats::kZoneTable`; the code loads at

@@ -44,10 +44,6 @@ constexpr std::size_t accessoriesPerWord = 8, accessoryBits = 4, ownedAccessorie
 constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
 constexpr std::uint8_t profileMarkBit = 0x02, clearMarkBit = 0x01;
 constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the player (docs/re/saves.md)
-constexpr std::size_t repelAt = 0x8073;    // a repel's steps left (docs/re/saves.md)
-// Today's swarm word, section 0x19 + 4, and 539's mark, section 0x19 + 0x14E (section 0x19 starts at block 0 + 0x7F24;
-// script-commands/200-299.md, Command 227; 500-599.md, Command 539).
-constexpr std::size_t swarmWordAt = 0x7F28, swarmsStartedAt = 0x8072;
 constexpr std::size_t eggStepsAt = 0x1830;
 // Save block 0x1F starts at block 0 + 0xB4C0 (the game's table of blocks, read in RAM); its first gift slot at + 0x100
 // holds a u16 type and u16 flags, then the data (script-commands/500-599.md, Command 574).
@@ -133,12 +129,11 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.badges = b[badgesAt];
 	s.look = b[lookAt];
 	s.respawn = le16(b, respawnAt);
-	s.repel = b[repelAt];
 	s.eggSteps = b[eggStepsAt];
 	if (auto read = readDayCare(b, s); !read)
 		return std::unexpected(read.error());
-	s.swarmWord = le32(b, swarmWordAt);
-	s.swarmsStarted = b[swarmsStartedAt];
+	if (auto read = readDaily(b, s); !read)
+		return std::unexpected(read.error());
 	s.giftType = le16(b, giftTypeAt);
 	s.giftItem = le16(b, giftDataAt);
 	s.extraSaveMade = (b[extraSaveAt] & extraSaveBit) != 0;
@@ -646,9 +641,8 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[badgesAt] = s.badges;
 	b[lookAt] = s.look;
 	put16(b + respawnAt, s.respawn);
-	b[repelAt] = s.repel;
 	b[eggStepsAt] = s.eggSteps;
-	b[swarmsStartedAt] = s.swarmsStarted;
+	writeDaily(b, s);
 	put16(b + playTimeAt, s.playHours);
 	put16(b + optionsAt, s.options);
 	b[playTimeAt + 2] = s.playMinutes;

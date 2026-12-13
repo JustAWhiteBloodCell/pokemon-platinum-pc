@@ -238,6 +238,7 @@ void writes() {
 	s->money = 123456;
 	s->coins = 9876;  // block 0 + 0x88
 	s->swarmsStarted = 1;  // block 0 + 0x8072, 539's mark
+	s->gardenPicks = {14, 0};  // block 0 + 0x7F30, the garden's picks
 	s->badges = 0xFF;
 	s->look = 70;  // block 0 +0x83
 	s->zone = 415;
@@ -312,6 +313,7 @@ void writes() {
 	PT_CHECK(r->previousZone == 412 && r->returnPoint == s->returnPoint && rom::le32(rom::Bytes(*out), 0x12C8) == 0xFFFFFFFF && rom::le32(rom::Bytes(*out), 0x12A8) == 412);
 	PT_CHECK(r->registeredItem == kBicycle && r->coins == 9876 && rom::le16(rom::Bytes(*out), 0x88) == 9876);
 	PT_CHECK(r->swarmsStarted == 1 && (*out)[0x8072] == 1);
+	PT_CHECK(r->gardenPicks == s->gardenPicks && rom::le16(rom::Bytes(*out), 0x7F30) == 14 && rom::le16(rom::Bytes(*out), 0x7F32) == 0);
 	PT_CHECK(r->zoneByte == 4 && (*out)[0x12EA] == 4);
 	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1288) == 4 && rom::le32(rom::Bytes(*out), 0x128C) == 6);
 	// A base with no player's record in section 11 (block 0 + 0x2858) gets one, as the game's first save holds it;

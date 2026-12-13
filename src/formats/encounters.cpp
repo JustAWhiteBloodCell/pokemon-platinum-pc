@@ -135,6 +135,22 @@ Result<std::array<std::uint16_t, kSwarmZones>> parseSwarmZones(Bytes table) {
 	return zones;
 }
 
+Result<std::array<std::uint16_t, kGardenSpecies>> parseGardenSpecies(Bytes table, std::size_t speciesCount) {
+	constexpr std::size_t kEntry = 4;
+	if (table.size() < kGardenSpecies * kEntry) {
+		return std::unexpected(Error{"the garden's species are cut short"});
+	}
+	std::array<std::uint16_t, kGardenSpecies> species{};
+	for (std::size_t i = 0; i < kGardenSpecies; ++i) {
+		const std::uint32_t s = rom::le32(table, i * kEntry);
+		if (s == 0 || s > speciesCount) {
+			return std::unexpected(Error{std::format("the garden's species {} is {}, not a species", i, s)});
+		}
+		species[i] = static_cast<std::uint16_t>(s);
+	}
+	return species;
+}
+
 Result<std::array<std::uint16_t, kSwarmZones>> readSwarmZones(const rom::Image &image) {
 	auto table = rom::codeAt(image, kSwarmTable, kSwarmZones * 4);
 	if (!table) {

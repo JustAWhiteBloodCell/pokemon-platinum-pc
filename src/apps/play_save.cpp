@@ -435,6 +435,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.repel = wild_.repel;
 	s.eggSteps = eggSteps_;
 	s.swarmsStarted = scripts_.swarmsStarted ? 1 : 0;
+	s.gardenPicks = scripts_.gardenPicks;
 	s.pockets = wild_.bag;
 	s.currentBox = wild_.currentBox;
 	s.dexCaught = wild_.dexCaught;

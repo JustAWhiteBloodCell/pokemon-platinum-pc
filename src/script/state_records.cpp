@@ -98,6 +98,9 @@ void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.propRounds ? s.propRounds->zone.value_or(0) : 0, 2);
 	put(out, s.mysteryGiftGiven ? 1 : 0, 1);
 	put(out, s.swarmsStarted ? 1 : 0, 1);
+	for (const std::uint16_t pick : s.gardenPicks) {
+		put(out, pick, 2);
+	}
 	put(out, s.returnPoint ? 1 : 0, 1);
 	const ReturnPoint point = s.returnPoint.value_or(ReturnPoint{});
 	for (const std::uint16_t v : {point.zone, point.warp, point.x, point.z, point.facing}) {
@@ -329,6 +332,9 @@ Result<void> loadRecords(Reader &r, ScriptState &s) {
 		return fail("the script state has a bad swarm mark");
 	} else {
 		s.swarmsStarted = started == 1;
+	}
+	for (std::uint16_t &pick : s.gardenPicks) {
+		pick = static_cast<std::uint16_t>(r.get(2));
 	}
 	const auto returning = r.get(1);
 	std::array<std::uint16_t, 5> point{};

@@ -197,6 +197,13 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"the swarm zones: " + swarms.error().message});
 	}
 	game->swarmZones_ = *swarms;
+	constexpr std::size_t kSpeciesIds = 493;  // species.md, Ids
+	auto gardenFile = fs::Tree(image).member(formats::kGardenArchive, formats::kGardenMember);
+	auto mansion = gardenFile ? formats::parseGardenSpecies(*gardenFile, kSpeciesIds) : std::unexpected(gardenFile.error());
+	if (!mansion) {
+		return std::unexpected(Error{"the Pokémon Mansion's garden: " + mansion.error().message});
+	}
+	game->gardenSpecies_ = *mansion;
 	auto zoneBytes = formats::readZoneBytes(image);
 	if (!zoneBytes) {
 		return std::unexpected(Error{"the zones' header bytes: " + zoneBytes.error().message});
@@ -428,6 +435,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.specialSlot = save.specialSlot;
 	options.scripts.coins = save.coins;
 	options.scripts.swarmsStarted = save.swarmsStarted != 0;
+	options.scripts.gardenPicks = save.gardenPicks;
 	options.party.clear();
 	options.trainerId = save.trainerId;
 	options.money = save.money;

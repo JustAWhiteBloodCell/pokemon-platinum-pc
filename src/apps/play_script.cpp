@@ -405,6 +405,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.recordCaps = recordCaps_;
 	told.prizes = prizes_;
 	told.accessoryFinds = accessoryFinds_;
+	told.gardenSpecies = gardenSpecies_;
 	told.ribbonFields = ribbonFields_;
 	told.rematchRows = rematchRows_;
 	told.strollTable = strollTable_;

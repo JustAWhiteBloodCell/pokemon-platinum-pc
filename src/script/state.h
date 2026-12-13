@@ -15,6 +15,8 @@
 // variables and the flags. Sizes are the bounds the game's own lookups check (docs/re/game-scripts.md).
 namespace pt::script {
 
+inline constexpr std::uint16_t kNoGardenPick = 0xFFFF;
+
 struct ScriptState {
 	std::array<std::uint16_t, savedCount> saved{};
 	std::array<std::uint16_t, kTemporaryCount> temporary{};
@@ -85,6 +87,10 @@ struct ScriptState {
 	// 539's mark (save section 0x19 + 0x14E; script-commands/500-599.md, Command 539): play gives the save's and
 	// writes it back.
 	bool swarmsStarted = false;
+	// The Pokémon Mansion garden's picks of its species, today's then the previous (save section 0x19 + 0xC;
+	// script-commands/400-499.md, Commands 492 and 493): 492 moves them on and 493 reads today's; 0xFFFF for none, as a
+	// new game has.
+	std::array<std::uint16_t, 2> gardenPicks{kNoGardenPick, kNoGardenPick};
 	// Asked by 283: whoever keeps the save writes it as save section 6's return point and clears this; play keeps it as
 	// the field's return point (sim::FieldState::returnPoint).
 	std::optional<ReturnPoint> returnPoint;

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 #include "rom/rom.h"
@@ -64,6 +65,12 @@ inline constexpr std::size_t kSwarmZones = 22;
 Result<std::array<std::uint16_t, kSwarmZones>> parseSwarmZones(Bytes table);
 // The same from the player's ROM.
 Result<std::array<std::uint16_t, kSwarmZones>> readSwarmZones(const rom::Image &image);
+
+// The Pokémon Mansion garden's 16 species, u32 each, in arc/encdata_ex.narc member 8 (script-commands/400-499.md,
+// Commands 492 and 493), each 1 to `speciesCount`.
+inline constexpr std::string_view kGardenArchive = "arc/encdata_ex.narc";
+inline constexpr std::size_t kGardenMember = 8, kGardenSpecies = 16;
+Result<std::array<std::uint16_t, kGardenSpecies>> parseGardenSpecies(Bytes table, std::size_t speciesCount);
 
 // Each zone header's + 0x15 byte, which the save keeps for the zone the player is in (saves.md, Block 0, 0x12EA).
 inline constexpr std::size_t kZoneHeaderSize = 24, kZoneByteAt = 0x15;
