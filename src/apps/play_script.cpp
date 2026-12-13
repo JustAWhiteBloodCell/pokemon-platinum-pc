@@ -368,6 +368,10 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 												date_[2], date_[1], date_[0]};
 		told.clockSeconds = sim::clock::seconds(clock_.last);  // 803's: the last reading the field ticked on
 	}
+	// 642's: the save's birth date, or a new game's (sim::new_game::Firmware).
+	told.birthday = startSave_ ? startSave_->birthday
+							   : std::array<std::uint8_t, 2>{sim::new_game::Firmware{}.birthMonth,
+															 sim::new_game::Firmware{}.birthDay};
 	std::uint8_t fit = 0;
 	for (std::size_t i = 0; i < wild_.party.size() && i < 6; ++i) {
 		if (sim::battle::able(wild_.party[i])) {

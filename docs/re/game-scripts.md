@@ -67,6 +67,7 @@ as a signed offset from the end of the command, always lands on a command or a m
 
 | Id | Operands | Seen to |
 |---|---|---|
+| 0 | none | Nothing: the script goes on in the same frame (`confirmed` by `tools/harness/script_nop.py`: five 0s before a cry in the test-bed script left the cry's frame and value as with none). The Game Corner's file 141 has some after a 630 |
 | 2 | none | End the script: nothing after it is reached |
 | 22 | 4: offset | Jump: the walk continues only at the target |
 | 26 | 4: offset | Call: the target runs, and command 27 there comes back |
@@ -273,8 +274,8 @@ number 3927), a 368 with no water level, a 527 or 528 with no tram, a 374 with n
 12-15, not looked at). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
 
 Of the 720 command ids the ROM's command files use (every entry walked as `tools/re/check_game_scripts.py` walks it,
-following each jump and call), 533 have a meaning in the engine (`src/script/command_ids.h` and the flow commands),
-2 more are in the table Link-only and out of scope, and 185 have none yet (counted 2026-12-13).
+following each jump and call), 544 have a meaning in the engine (`src/script/command_ids.h` and the flow commands),
+2 more are in the table Link-only and out of scope, and 174 have none yet (counted 2026-12-13).
 
 | Command | Entries stopped |
 |---|---|
@@ -336,6 +337,7 @@ with neither would see it, so the desks end their talk and the commands past the
 | 242, 243 | 1 at once: the search ended, and 9001's list comes back | `likely`: the explainer's reading of 9001 (1 goes back to the list, 3 and 4 end, others go to the door and 515); not reached in a run, as 569's 2 ends 9001 before them |
 | 675 | 0: no Wi-Fi profile | `confirmed`: 0 on the house save (`desk` run, 675 alone) |
 | 759 | Nothing, and the script goes on | `confirmed`: its variable kept its value and the script went on, on the house save |
+| 178 | 0: no Wi-Fi profile, and the script goes on a frame later | `confirmed` by `tools/harness/script_story_screens.py` on the house save; with a profile the game gives 1 and opens the Global Terminal's Wi-Fi feature (the explainer's reading) |
 | 179 | Nothing: its variable keeps its value, and the script goes on at once | `confirmed` by `tools/harness/script_wifi_menu.py`: on the house save it opens the Wi-Fi menu (overlay 65, the explainer's reading) and waits; B ends it, and the script goes on about 22 frames later with the variable as it was. Play opens no menu |
 | 339 | Nothing: no warp, and the desk's script goes on to its end | A choice of play's, not the game's: the game warps to the Union Room (zone 466), which with nobody else is empty; play does not enter it (O216) |
 

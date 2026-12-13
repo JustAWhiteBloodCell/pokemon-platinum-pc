@@ -9,8 +9,7 @@ namespace pt::formats {
 namespace {
 
 using rom::fits;
-using rom::le16;
-using rom::le32;
+using rom::le16, rom::le32;
 
 // Block 0 (docs/re/saves.md).
 constexpr std::size_t coinsAt = 0x88;  // section 1 + 0x24 (section 1 starts at block 0 + 0x64)
@@ -33,7 +32,7 @@ constexpr std::size_t optionsAt = 0x64, regionAt = 0x81, startedAt = 0x34, fameE
 // Section 29 (block 0 + 0x9BF8) + 0x40: the friend entries, and the bits of an entry's first u32 that say it is in use.
 constexpr std::size_t friendsAt = 0x9C38, friendEntries = 32, friendEntryBytes = 12;
 constexpr std::uint32_t friendInUse = 0x1800;
-constexpr std::size_t clockAt = 0x10, clockReadingAt = 0x14, clockDaysAt = 0x30;
+constexpr std::size_t birthdayAt = 0xE, clockAt = 0x10, clockReadingAt = 0x14, clockDaysAt = 0x30;
 constexpr std::size_t poffinCaseAt = 0x52E8;
 constexpr std::size_t capsulesAt = 0x6374, sealCountsAt = capsulesAt + kCapsuleBytes, battlePointsAt = 0x7234;
 // Section 23 starts at starValuesAt (script-commands/400-499.md, Commands 480, 484, 709 and 721).
@@ -152,6 +151,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.dexGiven = b[dexGivenAt];
 	s.dexGenders = b[dexGendersAt];
 	s.giftPhrase = b[giftPhraseAt];
+	s.birthday = {b[birthdayAt], b[birthdayAt + 1]};
 	for (std::size_t r = 0; r < groupRecords; ++r) {
 		const std::size_t at = groupsAt + groupRecordBytes * r;
 		GroupRecord &g = s.groups[r];

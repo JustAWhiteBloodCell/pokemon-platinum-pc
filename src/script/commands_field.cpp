@@ -474,6 +474,18 @@ Result<std::uint16_t> floorFromAnswer(Machine &m) {
 	return std::uint16_t{found != kFloors.end() ? found->floor : kOtherFloor};
 }
 
+// 642 (script-commands/600-699.md, Command 642): 1 when the clock's month and day are the player's birthday.
+Result<std::uint16_t> birthdayAnswer(Machine &m) {
+	constexpr std::size_t kDay = 1, kMonth = 2;
+	const auto &date = m.input().date;
+	const auto &born = m.input().birthday;
+	if (!date || !born) {
+		return fail("642 asks for the clock and the save's birthday, and they are not given here");
+	}
+	const bool today = (*date)[kMonth] == (*born)[0] && (*date)[kDay] == (*born)[1];
+	return static_cast<std::uint16_t>(today ? 1 : 0);
+}
+
 Result<std::uint16_t> zoneNumberAnswer(Machine &m) {
 	if (!m.input().zone) {
 		return fail("513 asks for the zone, and no field is given here");
@@ -572,6 +584,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::MoveWarp, onMoveWarp);
 	c.set(Command::MoveSign, onMoveSign);
 	c.set(Command::ZoneNumber, given(Command::ZoneNumber, zoneNumberAnswer));
+	c.set(Command::Birthday, given(Command::Birthday, birthdayAnswer));
 	c.set(Command::PreviousZone, given(Command::PreviousZone, previousZoneAnswer));
 	c.set(Command::FloorFrom, given(Command::FloorFrom, floorFromAnswer));
 	c.set(Command::HealMachine, onHealMachine);

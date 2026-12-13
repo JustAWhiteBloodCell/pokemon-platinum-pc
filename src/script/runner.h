@@ -376,6 +376,8 @@ struct Input {
 	// Where 516's warp leads: the return point's zone and facing, on its warp's tile or with none its own tile; none
 	// where no field is given or the point leads nowhere, and 516 then fails.
 	std::optional<WarpTo> returnPoint = {};
+	// The player's birth month and day (save section 0 + 0xE), asked by 642; none where no save is given.
+	std::optional<std::array<std::uint8_t, 2>> birthday = {};
 };
 
 // What a command leaves its script to do next.

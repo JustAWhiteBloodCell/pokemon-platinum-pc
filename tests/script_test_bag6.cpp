@@ -677,4 +677,80 @@ void bag6() {
 		PT_CHECK(script::variable(s, 0x8000) == 2 && script::variable(s, 0x8001) == 1 && script::variable(s, 0x8002) == 1);
 		PT_CHECK(script::variable(s, 0x8003) == 0 && s.contexts.empty());
 	}
+	// 642: 1 when the clock's month and day are the birthday (tools/harness/script_birthday.py); no save given fails.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(birthday).u16(0x8000).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.date = std::array<std::uint8_t, 4>{0, 12, 4, 26};
+		for (const auto &[born, want] : {std::pair{std::array<std::uint8_t, 2>{4, 12}, 1}, {{4, 13}, 0}, {{5, 12}, 0}}) {
+			in.birthday = born;
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+			PT_CHECK(script::variable(s, 0x8000) == want);
+		}
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file), {}));
+	}
+	// 615 scores event 5 and 471 changes nothing; neither opens a screen in play, and the script goes on at once
+	// (tools/harness/script_slot_machine.py; O217, O218). No points table given, 615 fails.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(slotMachine).u16(3).op(poffinCooking).u8(0).op(setNumber).u16(0x8000).u16(5).op(cmd::end);
+		const Blob file = f.done();
+		const std::vector<std::uint16_t> points{0, 0, 0, 0, 0, 1};
+		script::Input in;
+		in.scorePoints = points;
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 5 && s.contexts.empty() && !s.screen && s.score == 1);
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file), {}));
+	}
+	// 0 does nothing and the script goes on in the same step (tools/harness/script_nop.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(nothing).op(nothing).op(setNumber).u16(0x8000).u16(5).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		PT_CHECK(script::variable(s, 0x8000) == 5 && s.contexts.empty());
+	}
+	// 178 gives 0 and 167 gives 1, each a frame later; 166 gives 0 and 490, 491 and 768 go on at once
+	// (tools/harness/script_story_screens.py; O219-O221).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(wifiTerminal).u16(0).u16(0x8000).op(tvRecord).u16(2).u16(0x8001);
+		f.op(dressUp).u16(0).u16(0x8002).u16(0x8007).op(dexDiploma).op(dexDiplomaToo).op(recordLead).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		PT_CHECK(script::variable(s, 0x8000) == 0 && !s.contexts.empty());
+		PT_CHECK(script::step(s, commands, one(file), {}) && script::variable(s, 0x8001) == 1 && !s.contexts.empty());
+		PT_CHECK(script::step(s, commands, one(file), {}) && script::variable(s, 0x8002) == 0 && s.contexts.empty());
+	}
+	// 620: 0x22 plus one field draw mod the accessories with room; 0xFFFF and no draw with none
+	// (tools/harness/script_random_accessory.py: seed 1 gave 0x28).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(randomAccessory).u16(0x8000).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.fieldSeed = 1;
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 0x28 && s.fieldSeed == 0x41C6AEE0u);
+		script::ScriptState full;
+		for (std::size_t id = 0x22; id < 0x32; ++id) {
+			full.accessories[id] = 9;
+		}
+		PT_CHECK(script::start(full, one(file), {0, 0, 0}) && script::step(full, commands, one(file), in));
+		PT_CHECK(script::variable(full, 0x8000) == 0xFFFF && !full.fieldSeed);
+	}
 }

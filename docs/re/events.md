@@ -91,8 +91,10 @@ A walk that ends on a tile of the area runs the script while the variable equals
 A script number picks a file and an entry as [game-scripts.md](game-scripts.md#script-numbers) describes: 1-1999 the
 zone's own file (header word 4), 2000 and up the shared files. The checker resolves every number in signs, people,
 triggers and the zone's level scripts (4,699 in all). Each names an existing entry, **except one**: a sign of zone
-45 names number 45, past the 22 entries of its file (`confirmed`). Guess: an unused sign. The engine must refuse it,
-not crash.
+45 names number 45, past the 22 entries of its file (`confirmed`). The game resolves signs as people, with no bound
+check, so it would read past the file (the explainer's reading). The sign is `likely` never read: no tile beside it
+at (256, 808) is walkable (collision bit 15 clear, behaviour not 0xFF), as `pt_story` checks it
+([battle](battle.md#coverage)). The engine must refuse it, not crash.
 
 ## In the engine
 

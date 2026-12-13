@@ -523,6 +523,32 @@ Result<Flow> onGiveAccessory(Machine &m) {
 	return Flow::Continue;
 }
 
+// 620 (script-commands/600-699.md, Command 620): a variable, which gets one of accessories 0x22-0x31 with room for
+// one more (accessoryCap), picked by one field draw mod how many have room; 0xFFFF and no draw when none has.
+Result<Flow> onRandomAccessory(Machine &m) {
+	constexpr std::uint16_t kFirst = 0x22, kKinds = 16, kNone = 0xFFFF;
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	std::vector<std::uint16_t> room;
+	for (std::uint16_t id = kFirst; id < kFirst + kKinds; ++id) {
+		if (unsigned{m.state().accessories[id]} + 1 <= accessoryCap(id)) {
+			room.push_back(id);
+		}
+	}
+	std::uint16_t picked = kNone;
+	if (!room.empty()) {
+		auto draw = fieldDraw(m, "620");
+		if (!draw) {
+			return std::unexpected(draw.error());
+		}
+		picked = room[*draw % room.size()];
+	}
+	auto set = setVariable(m.state(), *out, picked);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 // 467 (script-commands/400-499.md, Command 467): an accessory id and a count (values), then a variable, which gets 1
 // when the case has room for that many more (accessoryCap), else 0. Goes on at once.
 Result<Flow> onAccessoryRoom(Machine &m) {
@@ -711,6 +737,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::GiveAccessory, onGiveAccessory);
 	c.set(Command::GiveBackdrop, onGiveBackdrop);
 	c.set(Command::AccessoryRoom, onAccessoryRoom);
+	c.set(Command::RandomAccessory, onRandomAccessory);
 	c.set(Command::BackdropOwned, onBackdropOwned);
 	c.set(Command::RecordRoom, onRecordRoom);
 	c.set(Command::MarkSection12, onMarkSection12);

@@ -270,6 +270,7 @@ void playersRom() {
 			every.prizes = prizeTable;
 			every.ribbonFields = ribbonTable;
 			every.strollTable = strollTable;
+			every.birthday = std::array<std::uint8_t, 2>{1, 1};  // a new game's (sim::new_game::Firmware)
 			every.dexSeen = std::array<std::uint8_t, script::kDexBytes>{};
 			every.tutorMoves = tutorTable;
 			every.partyRibbons = std::vector<std::array<std::uint32_t, 3>>{};

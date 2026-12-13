@@ -154,6 +154,56 @@ Result<Flow> onOpenBadgeShop(Machine &m) {
 	return Flow::Yield;
 }
 
+// 615 (script-commands/600-699.md, Command 615): a machine (a value). Score event 5's points join the trainer score;
+// the game then opens the slot machine and waits, and play, with no slot screen yet (O217), leaves it at once, as
+// backing out does: the coins stay.
+Result<Flow> onSlotMachine(Machine &m) {
+	constexpr std::uint16_t kPlayedEvent = 5;
+	auto machine = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	return machine ? addScoreEvent(m, 615, kPlayedEvent) : std::unexpected(machine.error());
+}
+
+// 471 (script-commands/400-499.md, Command 471): a byte, 0 to cook alone. The game opens the Poffin cooking screen on
+// the berry pocket; play has none yet (O218), so the player closes the pocket at once and nothing changes.
+Result<Flow> onPoffinCooking(Machine &m) {
+	auto table = m.u8();
+	return table ? Result<Flow>(Flow::Continue) : std::unexpected(table.error());
+}
+
+// 166 (script-commands/100-199.md, Command 166): a party slot (a value), a variable and a value. The game opens the
+// dress-up photo screen and waits; play has none yet (O219), so the variable gets 0, as backing out leaves it.
+Result<Flow> onDressUp(Machine &m) {
+	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	auto out = slot ? m.u16() : std::unexpected(slot.error());
+	auto extra = out ? m.u16() : std::unexpected(out.error());
+	if (!extra) {
+		return std::unexpected(extra.error());
+	}
+	auto set = setVariable(m.state(), *out, 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 167 (script-commands/100-199.md, Command 167): a choice (a number), then a variable, which gets 1 when the save has
+// nothing to show for it, as every save play makes (O219); the script goes on in the next frame.
+Result<Flow> onTvRecord(Machine &m) {
+	constexpr std::uint16_t kNothingToShow = 1;
+	auto choice = m.u16();
+	auto out = choice ? m.u16() : std::unexpected(choice.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto set = setVariable(m.state(), *out, kNothingToShow);
+	return set ? Result<Flow>(Flow::Yield) : std::unexpected(set.error());
+}
+
+// 490 and 491 (script-commands/400-499.md, Commands 490 and 491): the Pokédex diplomas. The game opens the screen and
+// waits; play has none yet (O220), and leaves it at once, as B does: nothing is written.
+Result<Flow> onDexDiploma(Machine &) { return Flow::Continue; }
+
+// 768 (script-commands/700-799.md, Command 768): the game records the lead's species, form and egg flag in a save
+// record that nothing in play reads; play keeps none (O221).
+Result<Flow> onRecordLead(Machine &) { return Flow::Continue; }
+
 }  // namespace
 
 void addShopCommands(Commands &c) {
@@ -177,6 +227,13 @@ void addShopCommands(Commands &c) {
 	c.set(Command::Legend, openScreen(Screen::Legend));
 	c.set(Command::ShowFrontierRecord, onShowFrontierRecord);
 	c.set(Command::ShowTowerRecord, onShowTowerRecord);
+	c.set(Command::SlotMachine, onSlotMachine);
+	c.set(Command::PoffinCooking, onPoffinCooking);
+	c.set(Command::DressUp, onDressUp);
+	c.set(Command::TvRecord, onTvRecord);
+	c.set(Command::DexDiploma, onDexDiploma);
+	c.set(Command::DexDiplomaToo, onDexDiploma);
+	c.set(Command::RecordLead, onRecordLead);
 }
 
 }  // namespace pt::script

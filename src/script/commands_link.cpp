@@ -49,6 +49,18 @@ Result<Flow> onWifiMenu(Machine &m) {
 	return out ? Result<Flow>(Flow::Continue) : std::unexpected(out.error());
 }
 
+// 178 (the same): a value, then a variable, which gets 0 with no Wi-Fi profile; the script goes on in the next frame
+// (tools/harness/script_story_screens.py).
+Result<Flow> onWifiTerminal(Machine &m) {
+	auto n = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	auto out = n ? m.u16() : std::unexpected(n.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto set = setVariable(m.state(), *out, kNoProfile);
+	return set ? Result<Flow>(Flow::Yield) : std::unexpected(set.error());
+}
+
 }  // namespace
 
 void addLinkCommands(Commands &c) {
@@ -58,6 +70,7 @@ void addLinkCommands(Commands &c) {
 	c.set(Command::WifiProfile, answers<0>(Command::WifiProfile, kNoProfile));
 	c.set(Command::WifiFeature, onWifiFeature);
 	c.set(Command::WifiMenu, onWifiMenu);
+	c.set(Command::WifiTerminal, onWifiTerminal);
 	// 339 (the same): the warp to the Union Room, which play does not enter (O216); the desk's script goes on.
 	c.set(Command::UnionRoom, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 }

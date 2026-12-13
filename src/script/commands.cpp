@@ -689,6 +689,8 @@ void addFlowCommands(Commands &c) {
 	using formats::command::end;
 	using formats::command::jump;
 	using formats::command::jumpIf;
+	// 0 (game-scripts.md, Flow): does nothing, and the script goes on in the same frame (tools/harness/script_nop.py).
+	c.set(Command::Nothing, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 	c.set(end, onEnd);
 	c.set(jump, onJump);
 	c.set(call, onCall);

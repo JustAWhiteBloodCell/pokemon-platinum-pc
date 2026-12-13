@@ -189,6 +189,12 @@ void eggWaitingWord() {
 	seal(c, 1, 0, 1);
 	auto g = formats::readSave(c);
 	PT_CHECK(g && g->giftType == 3 && g->giftItem == 17);
+	// 642's birth month and day: section 0 + 0xE and + 0xF (script-commands/600-699.md, Command 642).
+	c[saveHalfSize + 0xE] = 4;
+	c[saveHalfSize + 0xF] = 12;
+	seal(c, 1, 0, 1);
+	auto b = formats::readSave(c);
+	PT_CHECK(b && (b->birthday == std::array<std::uint8_t, 2>{4, 12}));
 }
 
 // 644's list: the Unown forms seen at block 0 + 0x1434 (section 7 + 0x10C; script-commands/600-699.md, Command 644).
