@@ -47,9 +47,9 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
 // Screen; Morning Sun; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
 constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond, Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut,
                                      Effect::Minimize, Effect::WakeUpSlap, Effect::Reflect,
-                                     Effect::LightScreen, Effect::MorningSun, Effect::Recover, Effect::Roost,
+                                     Effect::LightScreen, Effect::MorningSun, Effect::Roost,
                                      Effect::Rest,
-                                     Effect::Refresh, Effect::Acupressure, Effect::Feint, Effect::Revenge,
+                                     Effect::Acupressure, Effect::Feint, Effect::Revenge,
                                      Effect::Swagger, Effect::Recharge, Effect::Safeguard, Effect::Flail,
                                      Effect::Protect, Effect::Taunt, Effect::Curse, Effect::Spite,
                                      Effect::Splash, Effect::Charge, Effect::Endeavor, Effect::Encore,
@@ -79,7 +79,9 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 28> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 30> kMeasuredFlags{{
+	{Effect::Refresh, kMagnitudeFlags},  // battle-moves.md, Refresh
+	{Effect::Recover, kMagnitudeFlags},  // battle-moves.md, Recover
 	{Effect::Fling, kMagnitudeFlags},    // battle-moves.md, Fling
 	{Effect::Recycle, kMagnitudeFlags},  // battle-moves.md, Recycle
 	{Effect::Yawn, kMagnitudeFlags},     // battle-moves.md, Yawn

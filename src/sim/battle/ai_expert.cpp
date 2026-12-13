@@ -88,6 +88,15 @@ constexpr int kWringChange = 1, kWringFullSlower = 2;
 // below which it costs -1, and the changes.
 constexpr std::uint16_t kPowerHerb = 271;
 constexpr std::uint32_t kBeamLowHp = 38;
+// Flag 2's Recover block (battle-moves.md, Recover): its changes, the HP below which it goes on with no draw, and
+// the odds of each draw.
+constexpr int kHealFull = -3, kHealSlower = -8, kHealWorth = 2;
+constexpr std::uint32_t kHealLowHp = 70, kFullPercent = 100;
+constexpr std::uint8_t kHealOnOdds = 30, kHealWorthOdds = 20;
+constexpr std::uint8_t kHealSeenEffect = 195;
+// Flag 2's Refresh (battle-moves.md, Refresh): the change at a target below half its HP.
+constexpr std::uint32_t kRefreshTargetHp = 50;
+constexpr int kRefreshChange = -1;  // the effect whose seen use skips the middle draw (not read further)
 constexpr int kBeamChange = 2, kBeamLow = -1;
 
 // Flag 2's Last Resort (battle-moves.md, Last Resort): -1 resisted, +1 when it would work.
@@ -291,6 +300,29 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		} else if (own <= (targetSpeed > selfSpeed ? kFallHealthyFirst : kFallHealthy)) {
 			c.score[s] += kFallChange;
 		}
+	}
+	// Recover, Soft-Boiled and Milk Drink (battle-moves.md, Recover): -3 at full HP; -8 when the target moves
+	// first; else, at 70% or more, a draw that gives -3 and ends at 30 or more; then a draw that ends below 100,
+	// and one that gives +2 at 20 or more. A target seen using an effect-195 move skips the middle draw: refused.
+	if (m.effect == Effect::Recover) {
+		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
+		const bool snatcher = std::ranges::any_of(target.moves, [&](std::uint16_t id) {
+			return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == kHealSeenEffect;
+		});
+		if (own == kFullPercent) {
+			c.score[s] += kHealFull;
+		} else if (targetSpeed == selfSpeed || snatcher) {
+			return fail("battle: trainer AI flag 2 with Recover at equal speeds or at a target that knows an "
+			            "effect-195 move is not measured");
+		} else if (targetSpeed < selfSpeed) {
+			c.score[s] += kHealSlower;
+		} else if (own < kHealLowHp || !c.chance(s, kHealOnOdds, kHealFull)) {
+			c.chance(s, kHealWorthOdds, kHealWorth);
+		}
+	}
+	// Refresh (battle-moves.md, Refresh): -1 at a target below half its HP. No draw.
+	if (m.effect == Effect::Refresh && theirs < kRefreshTargetHp) {
+		c.score[s] += kRefreshChange;
 	}
 	// SolarBeam (battle-moves.md, SolarBeam), first match: -2 at a target it does not hurt fully; +2 in sun;
 	// +2 holding a Power Herb; -2 at a target seen using Protect (refused: the record of seen moves is not

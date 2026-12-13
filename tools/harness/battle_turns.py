@@ -833,6 +833,27 @@ CASES.update({f"dbond-ai{flags}-{k}": Case(TRAINER, (0x99800000 + 0x4D5E6F7 * k 
                                            None, 4, {**BONDING, (1, HP): u16(80), (1, MAX_HP): u16(80)}, flags=flags,
                                            tail=900)
               for flags in (0x01, 0x03) for k in range(4)})
+# Soft-Boiled (135, effect 32) under flag 2 (0x07): the trainer's Pokémon with it and Tackle, at full HP, at 85% and
+# at 50% of 100, faster than the player (speed 200) or slower (5).
+SOFT_BOILED = 135
+HEALER = {(0, HP): u16(200), (0, MAX_HP): u16(200), (1, 0x0C): u16(SOFT_BOILED) + u16(33), (1, 0x2C): bytes([10, 35]),
+          (1, MAX_HP): u16(100)}
+CASES.update({f"heal-ai-{name}{k}": Case(TRAINER, (0x9C000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 4,
+                                         {**HEALER, (1, HP): u16(hp), (1, 0x06): u16(speed)}, flags=0x07)
+              for i, (name, hp, speed) in enumerate((("full", 100, 200), ("high", 85, 200), ("low", 50, 200),
+                                                     ("slow", 50, 5)))
+              for k in range(5)})
+CASES.update({f"heal-ai2-{hp}-{k}": Case(TRAINER, (0x9C800000 + 0x2F4051F * k + hp * 0x10000) & 0xFFFFFFFF, None, 4,
+                                         {**HEALER, (1, HP): u16(hp), (1, 0x06): u16(5)}, flags=0x07)
+              for hp in (65, 75, 95) for k in range(6)})
+# Refresh (287, effect 193) under flag 2 (0x07): the trainer's poisoned Pokémon with it and Tackle, the player at
+# 40% and at 75% of 200.
+REFRESH = 287
+CASES.update({f"refresh-ai-{hp}-{k}": Case(TRAINER, (0x9D000000 + 0x4D5E6F7 * k + hp * 0x10000) & 0xFFFFFFFF, None, 4,
+                                           {(0, HP): u16(hp), (0, MAX_HP): u16(200), (1, 0x0C): u16(REFRESH) + u16(33),
+                                            (1, 0x2C): bytes([20, 35]), (1, 0x6C): struct.pack("<I", 0x08)},  # poisoned
+                                           flags=0x07)
+              for hp in (80, 150) for k in range(5)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

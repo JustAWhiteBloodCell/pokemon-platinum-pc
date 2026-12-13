@@ -1629,7 +1629,17 @@ at the AI's own full HP (`likely`: no record's choice turns on it)
 player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns from 500 of
 999 HP: 72 of 72 turns the same. With a third healed, 60 of them are the same.
 
-**Not measured:** Heal Block; flag 2's block (refused).
+Flag 2, by the harness's draws, not as the explainer read it: -3 at full HP; -8 when the AI's battler is faster
+than the target; when it is slower, at 70% of its HP or more, a draw that gives -3 and ends at 30 or more; then
+(below 70% at once) a draw that gives +2 at 20 or more. The explainer read a draw out of 100 before the last; the
+records show none (guess: its skip, a target seen using an effect-195 move, held). `confirmed`: `battle_turns.py`'s
+heal-ai cases, a trainer's Pokémon with Soft-Boiled and Tackle under flags 0x07, at full HP, at 85% and 50% faster
+than the player, and at 50%, 65%, 75% and 95% slower: 38 cases, 152 of 152 turns the same. As the explainer read it
+(-8 when slower, the HP test the other way, the draw out of 100), 6 of 44. The trace that settled it: the draws at
+0x022201A9 per choice, one or two by the HP and the first draw. Refused, as not measured: equal speeds, and a target
+that knows an effect-195 move.
+
+**Not measured:** Heal Block.
 
 ## Fury Cutter
 
@@ -1655,7 +1665,9 @@ record's choice turns on it) (`~/pt-explainer/out/effects-41-32-119-193-225.txt`
 `confirmed`: `battle_doubles.py`'s refresh cases, the same shape as Dragon Rage's with the player battlers burned and
 the foes poisoned: 72 of 72 turns the same. With a burn left, 66 of them are the same.
 
-**Not measured:** flag 2's block (refused).
+Flag 2 gives -1 at a target below half its HP, with no draw. `confirmed`: `battle_turns.py`'s refresh-ai cases, a
+trainer's poisoned Pokémon with Refresh and Tackle under flags 0x07, the player at 40% and 75%: 10 cases, 35 of 35
+turns the same; without the -1, 22 of 27.
 
 ## Acupressure
 
