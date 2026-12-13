@@ -297,6 +297,39 @@ void cyclingRoad() {
 	PT_CHECK(r.hold({}) == 1 && r.state.z == 5 && r.state.motion == Motion::Stand);  // off the slope tiles: stays
 }
 
+// Deep snow and ice (ice-and-snow.md): a step begun on 0xA3 takes 64 frames, on 0xA2 32, on 0xA1 16, running or
+// not; a step onto ice goes on a tile every 8 frames, a direction held not taken, until the wall.
+void snowAndIce() {
+	Run r;
+	const auto ready = [&] {
+		if (r.state.frames % 2 == 0)
+			r.step({});
+	};
+	constexpr FieldInput runRight{1, 0, true};
+	r.scripts.runningShoes = true;
+	r.state = {0, 2, 30, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(runRight) == 64 && r.state.x == 3);
+	ready();
+	PT_CHECK(r.hold(runRight) == 32 && r.state.x == 4);
+	ready();
+	PT_CHECK(r.hold(runRight) == 16 && r.state.x == 5);
+	ready();
+	PT_CHECK(r.hold(runRight) == 8 && r.state.x == 6);  // off the snow, running again
+	r.state = {0, 19, 30, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(right) == 16 && r.state.x == 20 && r.state.sliding);
+	std::vector<int> slid;
+	for (int k = 0; k < 4; ++k) {
+		ready();
+		slid.push_back(r.hold(up));
+	}
+	PT_CHECK((slid == std::vector<int>{8, 8, 8, 8}) && r.state.x == 24 && r.state.z == 30);
+	ready();
+	PT_CHECK(r.hold(up) > 1 && r.state.z == 30 && r.state.facing == Facing::Up);  // the slide over: up turns
+	PT_CHECK(!r.state.sliding);
+}
+
 // A slope (field-movement.md, Slopes): walking up onto it slides back a tile in 32 frames, facing up; walking down it
 // is carried, 4 frames a tile; the bike's top gear at level 3 climbs it, 4 frames a tile.
 void slopes() {

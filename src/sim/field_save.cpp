@@ -17,10 +17,10 @@ using namespace field_parts;
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 36;
+constexpr std::uint32_t kVersion = 37;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize =
-	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3;
+	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3 + 1;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 2 + 2;
 // More people than this in a save is damage: an event file holds at most a few dozen.
 constexpr std::size_t kMostPeople = 1024;
@@ -53,6 +53,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, static_cast<std::uint8_t>(s.ride), 1);
 	put(out, s.fastGear ? 1 : 0, 1);
 	put(out, s.speed, 1);
+	put(out, s.sliding ? 1 : 0, 1);
 	put(out, s.climb ? 1 : 0, 1);
 	put(out, s.climb ? s.climb->elapsed : 0, 2);
 	put(out, s.climb ? s.climb->next : 0, 2);
@@ -189,7 +190,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.z = static_cast<std::int32_t>(get(bytes, at, 4));
 	s.y = static_cast<std::int32_t>(get(bytes, at, 4));
 	const auto facing = get(bytes, at, 1), locked = get(bytes, at, 1), motion = get(bytes, at, 1);
-	if (facing > value(Facing::Right) || locked > 1 || motion > value(Motion::Slope)) {
+	if (facing > value(Facing::Right) || locked > 1 || motion > value(Motion::Ice)) {
 		return fail("the field state has a facing or motion out of range");
 	}
 	s.facing = static_cast<Facing>(facing);
@@ -208,12 +209,13 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the field state has a ride out of range");
 	}
 	s.ride = static_cast<Ride>(ride);
-	const auto gear = get(bytes, at, 1), speed = get(bytes, at, 1);
-	if (gear > 1 || speed > kBikeTopSpeed) {
-		return fail("the field state has a bike's gear or speed out of range");
+	const auto gear = get(bytes, at, 1), speed = get(bytes, at, 1), sliding = get(bytes, at, 1);
+	if (gear > 1 || speed > kBikeTopSpeed || sliding > 1) {
+		return fail("the field state has a bike's gear or speed, or the ice's slide, out of range");
 	}
 	s.fastGear = gear == 1;
 	s.speed = static_cast<std::uint8_t>(speed);
+	s.sliding = sliding == 1;
 	const auto climbing = get(bytes, at, 1), climbed = get(bytes, at, 2), savedNext = get(bytes, at, 2),
 			   savedLast = get(bytes, at, 1);
 	if (climbing > 1 || savedLast > 1 || (climbing == 1 && climbed >= savedNext) ||

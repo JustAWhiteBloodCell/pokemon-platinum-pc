@@ -34,7 +34,7 @@ enum class Facing : std::uint8_t { Up = 0, Down = 1, Left = 2, Right = 3 };  // 
 // Jump: over a ledge, two tiles (field-movement.md, Ledges). Slide: back down a slope a tile, facing up; Slope: a step
 // on a slope's tile, carried down or climbed (field-movement.md, Slopes).
 enum class Motion : std::uint8_t {
-	Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4, Hop = 5, Push = 6, Jump = 7, Slide = 8, Slope = 9
+	Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4, Hop = 5, Push = 6, Jump = 7, Slide = 8, Slope = 9, Ice = 10
 };
 // How the player goes: the game's player state word, 1 on the bike (field-movement.md, The bicycle) and 2 while
 // surfing (field-movement.md, Surfing).
@@ -443,6 +443,9 @@ struct FieldState {
 	// (field-movement.md, The bicycle).
 	bool fastGear = false;
 	std::uint8_t speed = 0;
+	// The last step ended on ice (behaviour 0x20): the next goes on the way the player faces, whatever is held
+	// (ice-and-snow.md).
+	bool sliding = false;
 	// The item on Y, save section 3's word at + 0x770 (block 0 + 0xDA0), 0 for none: the bag's REGISTER sets it
 	// (field-movement.md, The bicycle).
 	std::uint16_t registered = 0;

@@ -536,6 +536,7 @@ int main() {
 	bikeBlocked();
 	narrowBridge();
 	cyclingRoad();
+	snowAndIce();
 	slopes();
 	doors();
 	saveAndLoad();

@@ -410,7 +410,7 @@ std::optional<std::uint16_t> facingScript(const FieldState &state, std::uint8_t 
 	return std::nullopt;
 }
 
-// A counter's behaviour: talking reaches across it to the tile beyond (field-movement.md, Talking).
+// A counter's behaviour: talking reaches across it to the tile beyond (talking.md).
 constexpr std::uint8_t kCounter = 0x80;
 // Talking needs the person's height in these units, half a tile, to equal the player's.
 constexpr std::int32_t kTalkHeight = 0x8000;
@@ -436,7 +436,7 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 		return std::unexpected(permission.error());
 	}
 	const auto behaviour = *permission == none ? std::nullopt : std::optional{static_cast<std::uint8_t>(*permission)};
-	// Across a counter the person one tile further is talked to, at the player's height (field-movement.md, Talking).
+	// Across a counter the person one tile further is talked to, at the player's height (talking.md).
 	const std::int32_t across = behaviour == kCounter ? 1 : 0;
 	const std::int32_t px = x + dx * across, pz = z + dz * across;
 	const auto at = std::ranges::find_if(state.people, [&](const Person &p) {

@@ -6,7 +6,7 @@
 -- zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp), is_water(behaviour),
 -- gym_blocks(zone, x, z, count), walkway_blocks(x, z, walkways).
 
-local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
+local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE, ICE = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 local ON_FOOT, BIKE, SURFING = 0, 1, 2
 local STEADY, SPEEDING = 0, 1  -- the bike's gears
 local MOVING = 2  -- the steady gear's speed level while it moves, as the game keeps it
@@ -42,6 +42,11 @@ local SLOPES = { [0xD9] = true, [0xDA] = true }
 -- tile at a time on these tiles (field-movement.md, The bicycle; script-commands/200-299.md, Command 201).
 local PULLED = {}
 for b = 0x71, 0x7D do PULLED[b] = true end
+-- Ice (ice-and-snow.md): a step that ends on it goes on the way the player faces, a tile at a time, the pad
+-- not read, until the way ahead is barred or the tile is no longer ice.
+local ICY = 0x20
+-- Deep snow (ice-and-snow.md): a step begun on these tiles walks at their pace, running or not.
+local SNOW = { [0xA1] = "walk", [0xA2] = "snow", [0xA3] = "deep_snow" }  -- behaviour -> its FRAMES entry
 local ALONG_Z, ALONG_X = 1, 2
 local BRIDGES = {}
 for b = 0x76, 0x79 do BRIDGES[b] = ALONG_Z end
@@ -295,6 +300,14 @@ local function coast(state, input)
 	state.cycle = walking(state.cycle)
 end
 
+-- The ice's slide: on a tile the way the player faces. Returns whether it moved.
+local function slide(state, input)
+	local tx, tz = state.x + DX[state.facing], state.z + DZ[state.facing]
+	if barred(state, tx, tz, input) or input["beside" .. state.facing] ~= NOBODY then return false end
+	begin(state, ICE, FRAMES.ice)
+	return true
+end
+
 -- The Cycling Road's pull: down a tile, or only facing down when the way is barred.
 local function pull(state, input)
 	state.facing = DOWN
@@ -337,13 +350,16 @@ function step(state, input)
 		state.frame = state.frame + 1
 		advance(state)
 		if state.frame < state.length then return end
-		local tiles = (state.motion == WALK or state.motion == RUN or state.motion == HOP or state.motion == SLOPE) and 1
+		local tiles = (state.motion == WALK or state.motion == RUN or state.motion == HOP or state.motion == SLOPE
+			or state.motion == ICE) and 1
 			or state.motion == JUMP and LEDGE_TILES or state.motion == SLIDE and -1 or 0
 		begin(state, STAND, 0)
 		if tiles ~= 0 then
 			state.x = state.x + DX[state.facing] * tiles
 			state.z = state.z + DZ[state.facing] * tiles
 			arrive(state, input)
+			state.sliding = (state.motion == STAND and state.ride ~= SURFING
+				and behaviour(state.zone, state.x, state.z) == ICY) and 1 or 0
 		end
 		return
 	end
@@ -354,6 +370,10 @@ function step(state, input)
 	-- The field reads the pad every other frame (field-movement.md, Timings): a press held only on an odd frame is not
 	-- seen. Motions last an even number of frames from decision to decision, so decisions stay on even frames.
 	if state.frames % 2 == 1 then return end
+	if state.sliding == 1 then
+		state.sliding = 0
+		if slide(state, input) then return end
+	end
 	local dir = direction(input)
 	if state.ride ~= SURFING and SLOPES[behaviour(state.zone, state.x, state.z)] and on_slope(state, input, dir) then
 		return
@@ -419,6 +439,8 @@ function step(state, input)
 		begin(state, BUMP, FRAMES.bump)
 	elseif state.ride == BIKE then
 		pedal(state)
+	elseif SNOW[behaviour(state.zone, state.x, state.z)] then
+		begin(state, WALK, FRAMES[SNOW[behaviour(state.zone, state.x, state.z)]])
 	elseif input.run == 1 then
 		begin(state, RUN, FRAMES.run)
 	else

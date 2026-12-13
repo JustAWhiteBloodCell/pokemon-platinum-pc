@@ -194,6 +194,10 @@ In the engine (`scripts/field/step.lua`, `on_slope`): `Motion::Slope` for the ca
 the top level's), `Motion::Slide` back a tile (`FRAMES.slide`); play plays 0x654 as either begins (`kSlopeSound`).
 The walk's stride animates both, a guess.
 
+## Ice and deep snow
+
+The ice's slide and the snow's slow steps: [ice-and-snow.md](ice-and-snow.md).
+
 ## Facing a field move's tile
 
 `confirmed` by `tools/harness/field_facing.py` (from the test-bed script, the player warped by command 190, with a party
@@ -218,19 +222,7 @@ knows Surf given as `sim::Party`; `sim::isWater` holds the water behaviours, for
 
 ## Talking
 
-`confirmed` by `tools/harness/field_counter.py` (Sandgem's Pokémon Center, zone 419: the player warped by command 190
-to (3, 7) facing up, the nurse at (3, 5) behind the counter tile (3, 6); a talk is told by the field's start of a script,
-0x0203E880; the explainer named the routines): A looks for a person on the faced tile, but when that tile's behaviour is
-0x80, a counter, on the tile one further instead. The nurse's script starts across the counter; given another
-behaviour in place of 0x80, nothing starts; with the nurse's height raised by 0x8000 (half a tile), nothing starts.
-
-By the explainer's reading (`likely`, not run): only 0x80 counts and only one tile is skipped, so a person behind two
-counter tiles is not reached; the person and the player must be in the same half-tile height unit (height / 0x8000);
-the person's own facing is not checked; signs and other background events use the faced tile only, with no counter
-skip.
-
-In the engine, `FieldWorld::talk` does the same (`kCounter`, `kTalkHeight`); a field move's tile is still the faced
-tile's.
+A press that talks to a person, across a counter too: [talking.md](talking.md).
 
 ## Strength
 

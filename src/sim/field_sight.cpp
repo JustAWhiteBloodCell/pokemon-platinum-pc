@@ -58,6 +58,7 @@ std::array<std::int32_t, 2> playerTile(const FieldState &s) {
 		case Motion::Run:
 		case Motion::Hop:
 		case Motion::Slope:
+		case Motion::Ice:
 			tiles = 1;
 			break;
 		case Motion::Jump:

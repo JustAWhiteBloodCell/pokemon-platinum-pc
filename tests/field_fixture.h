@@ -80,6 +80,13 @@ public:
 			b->permissions[22 * 32 + 10] = 0x0070;
 			for (std::size_t x = 11; x <= 13; ++x)
 				b->permissions[22 * 32 + x] = 0x007A;
+			// Ice (0x20) at (20, 30)-(24, 30), a wall at (25, 30); deep snow 0xA3, 0xA2 and 0xA1 at (2, 30)-(4, 30).
+			for (std::size_t x = 20; x <= 24; ++x)
+				b->permissions[30 * 32 + x] = 0x0020;
+			b->permissions[30 * 32 + 25] = 0x8000;
+			b->permissions[30 * 32 + 2] = 0x00A3;
+			b->permissions[30 * 32 + 3] = 0x00A2;
+			b->permissions[30 * 32 + 4] = 0x00A1;
 			// The Cycling Road's slope tiles (0x71) at (26, 2)-(26, 4).
 			for (std::size_t z = 2; z <= 4; ++z)
 				b->permissions[z * 32 + 26] = 0x0071;

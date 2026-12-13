@@ -81,6 +81,7 @@ enum FieldAt : std::uint8_t {
 	AtRide,
 	AtGear,
 	AtSpeed,
+	AtSliding,
 	AtBackZone,
 	AtBackWarp,
 	AtBackX,
@@ -99,7 +100,7 @@ inline std::array<lua::Field, FieldCount> fieldsOf(const FieldState &s) {
 			 {"z", s.z, INT32_MIN, INT32_MAX},
 			 {"y", s.y, INT32_MIN, INT32_MAX},
 			 {"facing", value(s.facing), 0, value(Facing::Right)},
-			 {"motion", value(s.motion), 0, value(Motion::Slope)},
+			 {"motion", value(s.motion), 0, value(Motion::Ice)},
 			 {"frame", s.frame, 0, kMostU16},
 			 {"length", s.length, 0, kMostU16},
 			 {"frames", static_cast<std::int64_t>(s.frames), 0, INT64_MAX},
@@ -107,6 +108,7 @@ inline std::array<lua::Field, FieldCount> fieldsOf(const FieldState &s) {
 			 {"ride", value(s.ride), 0, value(Ride::Surf)},
 			 {"gear", s.fastGear ? 1 : 0, 0, 1},
 			 {"speed", s.speed, 0, kBikeTopSpeed},
+			 {"sliding", s.sliding ? 1 : 0, 0, 1},
 			 {"back_zone", s.returnPoint.zone, 0, UINT32_MAX},
 			 {"back_warp", s.returnPoint.warp, 0, UINT32_MAX},
 			 {"back_x", s.returnPoint.x, 0, UINT32_MAX},
@@ -129,6 +131,7 @@ inline FieldState stateOf(FieldState s, std::span<const lua::Field> f) {
 	s.ride = static_cast<Ride>(f[AtRide].value);  // in range: the rules' fields are checked against theirs
 	s.fastGear = f[AtGear].value == 1;
 	s.speed = static_cast<std::uint8_t>(f[AtSpeed].value);
+	s.sliding = f[AtSliding].value == 1;
 	const auto word = [&](FieldAt at) { return static_cast<std::uint32_t>(f[at].value); };
 	s.returnPoint = {word(AtBackZone), word(AtBackWarp), word(AtBackX), word(AtBackZ), word(AtBackFacing)};
 	return s;

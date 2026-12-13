@@ -21,7 +21,8 @@ std::array<std::int32_t, 3> drawnAt(std::int32_t x, std::int32_t z, std::int32_t
 	constexpr std::int32_t kTile = FieldWorld::kTileUnits;
 	std::int32_t px = x * kTile + kTile / 2, pz = z * kTile + kTile / 2;
 	const bool moves = motion == Motion::Walk || motion == Motion::Run || motion == Motion::Hop ||
-					   motion == Motion::Jump || motion == Motion::Slide || motion == Motion::Slope;
+					   motion == Motion::Jump || motion == Motion::Slide || motion == Motion::Slope ||
+					   motion == Motion::Ice;
 	if (moves && length > 0) {
 		const auto [dx, dz] = ahead(facing);
 		const std::int64_t tiles = motion == Motion::Jump ? kLedgeTiles : motion == Motion::Slide ? -1 : 1;
