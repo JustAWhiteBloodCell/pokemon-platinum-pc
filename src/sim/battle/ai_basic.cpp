@@ -240,8 +240,20 @@ constexpr AbilityLoad kWorryLoad{
 	{Ability::Truant, Ability::Insomnia, Ability::VitalSpirit, Ability::Multitype}, 4};
 // Magnitude's: a Mold Breaker test on the load before, then Levitate's load (battle-moves.md, Magnitude).
 constexpr AbilityLoad kMagnitudeLoad{{Ability::MoldBreaker, Ability::Levitate}, 2};
+// Sleep's, paralysis's, Thunder Wave's second and Accuracy down's first (battle.md, The AI's ability guess).
+constexpr AbilityLoad kSleepLoad{{Ability::Insomnia, Ability::VitalSpirit}, 2};
+constexpr AbilityLoad kLimberLoad{{Ability::Limber, Ability::MagicGuard}, 2};
+constexpr AbilityLoad kVoltLoad{{Ability::MotorDrive, Ability::VoltAbsorb}, 2};
+constexpr AbilityLoad kKeenEyeLoad{{Ability::KeenEye, Ability::NoGuard}, 2};
+constexpr std::uint16_t kThunderWave = 86;  // the one paralysis move with a second load
+// The stat drops whose guess is Clear Body's load past the stage test, and the stat each lowers.
+constexpr std::array<std::pair<Effect, std::size_t>, 4> kClearBodyDrops{{{Effect::LowerDefence, Defence},
+                                                                         {Effect::HarshlyLowerDefence, Defence},
+                                                                         {Effect::HarshlyLowerSpeed, Speed},
+                                                                         {Effect::HarshlyLowerSpDefence, SpDefence}}};
 // The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
-constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect::Poison, Effect::FocusEnergy,
+constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::PoisonChance, Effect::BurnChance,
+                                Effect::FlinchChance, Effect::ConfusionChance, Effect::RaiseDefence, Effect::LowerAttack, Effect::Poison, Effect::FocusEnergy,
                                 Effect::FakeOut, Effect::Drain, Effect::MudSport, Effect::WaterSport,
                                 Effect::AquaRing, Effect::Ingrain, Effect::RaiseAllChance, Effect::WakeUpSlap,
                                 Effect::FollowMe, Effect::Metronome, Effect::RaiseAttackChance,
@@ -296,6 +308,35 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	if (m.effect == Effect::LowerAttack && target.stages[Attack] != kMinStage) {
 		loads[count++] = &kCutterLoad;
 		loads[count++] = &kClearBodyLoad;
+	} else if (m.effect == Effect::LowerSpeed) {
+		// Past the lowest-stage and Speed Boost tests, which read no draw (battle.md, The AI's ability guess).
+		if (target.stages[Speed] != kMinStage && pair[0] != raw(Ability::SpeedBoost) &&
+		    pair[1] != raw(Ability::SpeedBoost)) {
+			loads[count++] = &kClearBodyLoad;
+		}
+	} else if (const auto drop = std::ranges::find(kClearBodyDrops, static_cast<Effect>(m.effect),
+	                                               &std::pair<Effect, std::size_t>::first);
+	           drop != kClearBodyDrops.end()) {
+		if (target.stages[drop->second] != kMinStage) {
+			loads[count++] = &kClearBodyLoad;
+		}
+	} else if (m.effect == Effect::LowerAccuracy || m.effect == Effect::LowerEvasion) {
+		const std::size_t stat = m.effect == Effect::LowerAccuracy ? Accuracy : Evasion;
+		if (target.stages[stat] != kMinStage && c.self.ability != raw(Ability::NoGuard)) {
+			loads[count++] = m.effect == Effect::LowerAccuracy ? &kKeenEyeLoad : &kNoGuardLoad;
+			loads[count++] = &kClearBodyLoad;
+		}
+	} else if (m.effect == Effect::PutToSleep) {
+		if (target.status == 0 && !c.targetGuarded) {
+			loads[count++] = &kSleepLoad;
+		}
+	} else if (m.effect == Effect::Paralyse) {
+		if (!untouched(m, target, c.data.types)) {
+			loads[count++] = &kLimberLoad;
+			if (c.self.moves[s] == kThunderWave && c.self.ability != raw(Ability::MoldBreaker)) {
+				loads[count++] = &kVoltLoad;
+			}
+		}
 	} else if ((m.effect == Effect::Poison || m.effect == Effect::Toxic) && !poisonProof) {
 		loads[count++] = &kPoisonLoad;
 		loads[count++] = &kRainLoad;

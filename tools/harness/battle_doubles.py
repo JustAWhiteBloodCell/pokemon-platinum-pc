@@ -29,7 +29,11 @@ WORK = ROOT / ".harness" / "work"
 STATE = "doubles-trainer-interp.dst"
 STATE3 = "doubles-three-interp.dst"   # the same with a third Turtwig, a copy of the second, in the party
 STATEM = "multi-trainer-interp.dst"   # a multi battle: the player and partner PARTNER against FOES (command 672)
+STATEF = "multi-forest-interp.dst"    # Eterna Forest's pair 201 and 204 beside the companion (229, flag 0x961)
 PARTNER, FOES = 613, (414, 415)        # Jubilife's script 4 picks its partner from 613-618
+COMPANION_FLAG, COMPANION_VAR, CHERYL = 0x961, 0x403F, 608   # Eterna Forest's companion (battle-doubles.md)
+FOREST = (204, 205)                    # two forest trainers of one Pokémon each
+FOREST_PAIR = (201, 204)               # a forest pair, 201 with three Pokémon
 BLOCK0 = 0x0227E1B0
 PARTY_SECTION, PARTY_BYTES = 0x98, 0x598
 TRAINER = 368
@@ -39,7 +43,9 @@ CHOSEN_TARGET = 0x21AC            # + 16 × battler: the target chosen for the t
 MOVE_SLOTS = 0x022C5AD0           # u16 by battler: the slot chosen
 FIRST_CHOICE = 0x0225705B         # the foe pick: each enemy's choice opens with it
 SETUP = 0x0221FC97                # the AI's four values per target
-AI_DRAWS = {FIRST_CHOICE, SETUP, 0x022201A9, 0x0221FF5D, 0x0221FFE9, 0x02220F49}  # 0x02220F49: the ability guess
+# The switch-out check's draws (battle-doubles.md, Multi battles: the switch-out check), before an AI battler's choice.
+SWITCH_DRAWS = {0x02223CA7, 0x02223BC1, 0x02223C63}
+AI_DRAWS = {FIRST_CHOICE, SETUP, 0x022201A9, 0x0221FF5D, 0x0221FFE9, 0x02220F49} | SWITCH_DRAWS  # 0x02220F49: guess
 PASS_CALLS = (0x0224FFA2, 0x02250618, 0x0224BAAE)   # where the 0x0225B88F passes are called (battle.md, A whole turn)
 MAGNEMITE_BOX = (190, 45)         # the top-right box of the target menu, battler 1
 THIRD_PANEL, SHIFT = (60, 75), (128, 100)   # the party screen's third member, then its Shift button
@@ -70,6 +76,7 @@ class Case(NamedTuple):
 	multi: bool = False   # from STATEM: battler 2 is the partner's, chosen by its AI
 	reserve_down: bool = False   # the player's second member at 0 HP, so battler 0's faint has no replacement
 	whole_hp: bool = False   # the player's party entries take the battlers' maximum HP too, not only their HP
+	forest: bool = False   # from STATEF: a multi battle whose foe 1 (trainer 201) has members to send in
 
 
 def u16(v: int) -> bytes:
@@ -1183,6 +1190,20 @@ CASES.update({
 	**{f"multi-real{k}": Case((0x72000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8, dict(SOLID), multi=True) for k in range(6)},
 	**{f"multi-jubilife{k}": Case((0x73000000 + 0x2F4051F * k) & 0xFFFFFFFF, 12, {}, multi=True) for k in range(4)},
 })
+# Foe replacements (battle-doubles.md, Multi battles): Eterna Forest's pair beside the companion, foe 1 (trainer
+# 201, three Pokémon) at 1 HP so it falls on turn 1 and the next comes in; with the partner at 1 HP too, against
+# foes that hit hard, so two fall in one turn; foe 1 at level 2, so the player gains no level. Tackle alone each
+# side: the AI's ability guess plays plain damage.
+FOREST_BASE = {**moves(0, 33, 33), **moves(2, 33), **moves(1, 33), **moves(3, 33), **SOLID}
+CASES.update({
+	**{f"forest-faint{k}": Case((0x74000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                            {**FOREST_BASE, (1, HP): u16(1), (1, LEVEL): bytes([2])}, multi=True,
+	                            forest=True) for k in range(6)},
+	**{f"forest-two{k}": Case((0x75000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                          {**FOREST_BASE, (1, ATTACK): u16(60), (3, ATTACK): u16(60), (1, HP): u16(1),
+	                           (1, LEVEL): bytes([2]), (2, HP): u16(1)}, multi=True, forest=True)
+	   for k in range(4)},
+})
 MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
 
 MULTI = False   # the case being run is a multi battle's
@@ -1259,7 +1280,7 @@ def battler_line(n: Nds, i: int) -> str:
 	return " ".join(str(v) for v in fields)
 
 
-def start(n: Nds, three: bool, multi: bool = False) -> None:
+def start(n: Nds, three: bool, multi: bool = False, forest: bool = False) -> None:
 	"""From the house state, starts trainer 368's double battle with two-wild's party, and with `three` a copy of its
 	second member as a third (saves.md, Party count), or with `multi` a multi battle beside PARTNER against FOES; returns
 	at the battle's start."""
@@ -1269,13 +1290,21 @@ def start(n: Nds, three: bool, multi: bool = False) -> None:
 	if three:
 		party[4:8] = struct.pack("<I", 3)
 		party[8 + 2 * 0xEC:8 + 3 * 0xEC] = party[8 + 0xEC:8 + 2 * 0xEC]
-	command = words(672, PARTNER, *FOES) if multi else words(229, TRAINER, 0, 2)
-	patched(n, command, before=lambda m: m.write(BLOCK0 + PARTY_SECTION, bytes(party)))
+	command = words(229, *FOREST_PAIR) if forest else words(672, PARTNER, *FOES) if multi else words(229, TRAINER, 0, 2)
+
+	def before(m: Nds) -> None:
+		from script_commands import flag, variable
+		m.write(BLOCK0 + PARTY_SECTION, bytes(party))
+		if forest:
+			at, bit = flag(COMPANION_FLAG)
+			m.write(at, bytes([m.u8(at) | bit]))
+			m.w16(variable(COMPANION_VAR), CHERYL)
+	patched(n, command, before=before)
 
 
-def make_state(rom: str, three: bool, multi: bool = False) -> None:
+def make_state(rom: str, three: bool, multi: bool = False, forest: bool = False) -> None:
 	n = Nds(rom, jit=False, battery=ROOT / ".harness/battery/field_timing")
-	start(n, three, multi)
+	start(n, three, multi, forest)
 	begin = WORK / "doubles-begin.dst"
 	WORK.mkdir(parents=True, exist_ok=True)
 	n.save(begin)
@@ -1293,7 +1322,7 @@ def make_state(rom: str, three: bool, multi: bool = False) -> None:
 	species = [n.u16(BATTLERS + BATTLER_SIZE * i) for i in range(4)]
 	if 0 in species:
 		sys.exit(f"battle_doubles: battlers not set {LEAD} frames before the first choice: {species}")
-	name = STATEM if multi else STATE3 if three else STATE
+	name = STATEF if forest else STATEM if multi else STATE3 if three else STATE
 	n.save(STATES / name)
 	print(f"saved {name}: {first[0] - begun - LEAD} frames after the battle's script started; species {species}")
 	n.close()
@@ -1304,7 +1333,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
 	MULTI = case.multi
 	n = Nds(rom, jit=False)
-	n.load(STATES / (STATEM if case.multi else STATE3 if case.three else STATE))
+	n.load(STATES / (STATEF if case.forest else STATEM if case.multi else STATE3 if case.three else STATE))
 	for (who, offset), data in case.edits.items():
 		if who == 2 and case.three and offset in (MOVES, PP):
 			n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
@@ -1324,16 +1353,25 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	pids = {i: n.u32(PLAYER_PARTY + 0xEC * SLOTS[i]) for i in (0, 2) if i in SLOTS}
 	lines = [f"case {name}", f"money {n.u32(MONEY)}"] + [f"battler {i} {battler_line(n, i)}" for i in range(4)]
 	turns: list[str] = []
-	st = {"rng": case.seed, "draws": [], "drawn": n.frame, "acted": False}
+	st = {"rng": case.seed, "draws": [], "drawn": n.frame, "acted": False, "switches": 0}
 
 	def on_draw(a, s):
 		lr = n.register("r14")
 		# The foe pick also retargets a move whose target fainted: only a pick the AI's setup follows opens a turn.
+		# The switch-out check's draws just before the pick belong to the turn it opens.
 		if lr == SETUP and st["acted"] and st["draws"] and st["draws"][-1].startswith(f"{FIRST_CHOICE:08x}:"):
 			pick = st["draws"].pop()
+			switch = st["draws"][len(st["draws"]) - st["switches"]:] if st["switches"] else []
+			del st["draws"][len(st["draws"]) - len(switch):]
 			close()
-			st["draws"].append(pick)
-			st["rng0"] = st["before_pick"]
+			st["draws"] += switch + [pick]
+			st["rng0"] = st["before_switch"] if switch else st["before_pick"]
+		if lr in SWITCH_DRAWS:
+			if st["switches"] == 0:
+				st["before_switch"] = st["rng"]
+			st["switches"] += 1
+		elif lr != FIRST_CHOICE:
+			st["switches"] = 0
 		if lr == FIRST_CHOICE:
 			st["before_pick"] = st["rng"]
 		if not st["acted"] and lr not in AI_DRAWS:
@@ -1428,8 +1466,6 @@ def record(rom: str, out: Path) -> None:
 	print(f"wrote {out}: {sum(1 for part, _ in jobs if part.exists())} of {len(jobs)} cases")
 
 
-COMPANION_FLAG, COMPANION_VAR, CHERYL = 0x961, 0x403F, 608   # Eterna Forest's companion (battle-doubles.md)
-FOREST = (204, 205)                                           # two forest trainers of one Pokémon each
 
 
 def companion(rom: str) -> None:
@@ -1475,6 +1511,7 @@ def main() -> None:
 	s.add_argument("rom")
 	s.add_argument("--three", action="store_true", help=f"save {STATE3}, with a third member")
 	s.add_argument("--multi", action="store_true", help=f"save {STATEM}, a multi battle")
+	s.add_argument("--forest", action="store_true", help=f"save {STATEF}, a multi battle beside the companion")
 	r = sub.add_parser("record")
 	r.add_argument("rom")
 	r.add_argument("--out", type=Path, default=WORK / "doubles.txt")
@@ -1487,7 +1524,7 @@ def main() -> None:
 	c.add_argument("out", type=Path)
 	a = p.parse_args()
 	if a.command == "state":
-		make_state(a.rom, a.three, a.multi)
+		make_state(a.rom, a.three, a.multi or a.forest, a.forest)
 	elif a.command == "companion":
 		companion(a.rom)
 	elif a.command == "case":

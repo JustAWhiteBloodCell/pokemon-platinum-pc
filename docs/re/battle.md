@@ -1661,9 +1661,20 @@ For one move against one target, flag 0 loads:
 | every move | 1 | Soundproof |
 | Attack down (effect 18), the target's Attack stage not at its lowest | 2 | Hyper Cutter; Clear Body, White Smoke |
 | Poison Gas (effect 66), the target neither Poison nor Steel | 2 | Immunity, Magic Guard, Poison Heal, Leaf Guard; Hydration |
+| Speed down (20), the Speed stage not at its lowest, neither of the target species's abilities Speed Boost | 1 | Clear Body, White Smoke |
+| Defence down (19) and the harsh drops 59, 60 and 62, the stage not at its lowest | 1 | Clear Body, White Smoke |
+| Accuracy down (23) or Evasion down (24), the stage not at its lowest, the AI's own ability not No Guard | 2 | Keen Eye and No Guard (23) or No Guard (24); Clear Body, White Smoke |
+| sleep (1), the target with no status and no Safeguard | 1 | Insomnia, Vital Spirit |
+| paralysis (67), the target not immune by type | 1 | Limber, Magic Guard |
+| Thunder Wave (move 86), past the row above, the AI's own ability not Mold Breaker | 1 | Motor Drive, Volt Absorb |
 
-Absorb (effect 3), Focus Energy (47) and Fake Out (158) load as plain damage or a status move does: the first two rows
-only (battle-moves.md, Focus Energy, Poison Gas and Fake Out; the explainer's reading, and the multi cases replay with
+The rows from Speed down on, and the effects that load as plain damage does (poison 2, burn 4, flinch 31 and
+confusion 76 chances, Defence up 11), are the explainer's reading (`~/pt-explainer/out/ability-guess-effects.txt`,
+`likely`). Speed down, poison chance and Defence up are `confirmed` by count: in the forest multi records
+(battle-doubles.md, Multi battles: a foe's replacement) every choice of Silcoon's, with String Shot, Poison Sting and
+Harden, draws as the game does. Trick Room's test before Speed down's load is not played (the engine has no Trick
+Room). Absorb (effect 3), Focus Energy (47) and Fake Out (158) load as plain damage or a status move does: the first
+two rows only (battle-moves.md, Focus Energy, Poison Gas and Fake Out; the explainer's reading, and the multi cases replay with
 it).
 
 All of them come before the chance draws. `confirmed` by count: in the multi battle, the partner (flags 0x7) draws 2
@@ -1677,8 +1688,7 @@ whose tests either of the two abilities meets, since it reads the true ability a
   to the turn.
 - The field that says the enemy will switch.
 - How the battle generator is seeded at the start of a battle.
-- The AI's ability guess for effects other than plain damage, Absorb, Attack down, Focus Energy, Poison Gas and Fake
-  Out, and what fills the AI's memory of a shown ability.
+- The AI's ability guess for effects not in its table, and what fills the AI's memory of a shown ability.
 - Doubles: the AI's choice when Ralts was at level 1 (a scratch case): it took Leer over Tackle where the table's
   scores tie and the tie-break drew for Tackle; what scored it is not known.
 - The switch-out test's steps 2, 3, 4 and 6 (not run), and a trainer's switch out at equal speeds.

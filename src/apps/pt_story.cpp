@@ -215,7 +215,7 @@ ScriptBattles scriptBattlesOf(rom::Bytes file, std::size_t trainerCount) {
 
 // What play refuses of a trainer itself (battle.md, The trainer's items; battle-doubles.md, Multi battles): bag
 // items in a double or multi battle, or one it does not play, a multi battle's partner's not looked at; a multi
-// battle's foe or partner with more than one Pokémon.
+// battle's partner with more than one Pokémon (a foe's members come in as it falls).
 std::set<std::string> trainerRefusals(const formats::trainer::Trainer &trainer, bool multi, bool partner,
                                       const sim::battle::Data &data) {
 	constexpr std::uint8_t kDoubleKind = 2;
@@ -229,8 +229,8 @@ std::set<std::string> trainerRefusals(const formats::trainer::Trainer &trainer, 
 			out.insert(std::format("trainer bag item {}", item));
 		}
 	}
-	if (multi && trainer.count != 1) {
-		out.insert("a multi battle's trainer with more than one Pokémon");
+	if (partner && trainer.count != 1) {
+		out.insert("a multi battle's partner with more than one Pokémon");
 	}
 	return out;
 }
@@ -325,8 +325,8 @@ int main(int argc, char **argv) {
 			}
 		}
 		// Beside the companion (battle-doubles.md, Command 229 under the companion), two trainers who see the player
-		// together fight as a multi battle with it: play passes no partner to 229, and 182-185, the sight script's
-		// pairing, have no handler.
+		// together fight as a multi battle with it. Play passes the partner to 229, but 182-185, the sight script's
+		// pairing, have no handler, so the pair is not brought together.
 		if (companion) {
 			multi.insert(battled.begin(), battled.end());
 			for (const std::uint16_t t : battled) {

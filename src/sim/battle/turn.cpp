@@ -290,7 +290,10 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 		// not (battle-doubles.md, Multi battles).
 		const bool playerDown = state.multi ? !standing(state, 0) && state.playerReserves == 0
 		                                    : !standing(state, 0) && !standing(state, 2);
-		const bool enemyDown = !standing(state, 1) && !standing(state, 3);
+		// The foes are out when both are down with no member left (battle-doubles.md, Multi battles: a foe's
+		// replacement).
+		const bool enemyDown = !standing(state, 1) && !standing(state, 3) &&
+		                       (!state.multi || (state.reserves == 0 && state.secondReserves == 0));
 		if (!state.multi && playerDown && state.playerReserves > 0 && !enemyDown) {
 			return fail("battle: both player battlers down with a member left is not measured");
 		}
@@ -473,6 +476,11 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 			// Not asked under Encore either (battle-moves.md, Encore).
 			choice[e] = {.slot = state.encoreSlot[e], .target = state.aimedAt[e]};
 		} else {
+			if (state.multi && e % kSides == 1) {
+				if (auto checked = multiSwitchCheck(state, e, data); !checked) {
+					return std::unexpected(checked.error());
+				}
+			}
 			auto c = chooseEnemy(state, e, data);
 			if (!c) {
 				return std::unexpected(c.error());

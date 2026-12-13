@@ -459,6 +459,51 @@ void multis() {
 	probe.next();
 	probe.next();
 	PT_CHECK(probe.state == after[1]);
+
+	// A foe's replacement (battle-doubles.md, Multi battles: a foe's replacement): the last foe falls with a member
+	// left, which comes in at the turn's end; the battle goes on until both foes' parties are spent.
+	bool replaced = false;
+	for (std::uint32_t seed = 0; seed < 64 && !replaced; ++seed) {
+		BattleState t = multi(seed);
+		t.battlers[3].hp = 0;
+		t.battlers[1].hp = 1;
+		Battler next = t.battlers[1];
+		next.species = 7;
+		next.hp = next.maxHp;
+		t.reserve[0] = next;
+		t.reserveMember[0] = 1;
+		t.reserves = 1;
+		auto turn = step(t, {.player = {Choice{0, 1}, {}}}, d);
+		PT_CHECK(turn.has_value());
+		if (turn && t.battlers[1].species == 7) {
+			replaced = true;
+			PT_CHECK(!t.over && t.reserves == 0 && t.battlers[1].hp == next.maxHp && t.replacing == 4);
+		}
+	}
+	PT_CHECK(replaced);
+
+	// The switch-out check (battle-doubles.md, Multi battles: the switch-out check): no draw without a member
+	// left; with one, and a move super effective against the opponent, a draw for the absorbing test and one per
+	// such move, which keeps the foe in 9 times in 10.
+	constexpr std::uint8_t kWeakType = 12;
+	constexpr std::uint8_t kDouble = 20;  // the chart's factor in tenths
+	Data charted = d;
+	charted.types.rows = {{0, kWeakType, kDouble}};
+	std::size_t stayed = 0;
+	for (std::uint32_t seed = 0; seed < 32; ++seed) {
+		BattleState t = multi(seed);
+		t.battlers[0].types = {kWeakType, kWeakType};
+		t.battlers[1].moves = {33, 0, 0, 0};
+		PT_CHECK(multiSwitchCheck(t, 1, charted).has_value() && t.rng.state == seed);
+		t.reserve[0] = t.battlers[3];
+		t.reserves = 1;
+		PT_CHECK(multiSwitchCheck(t, 1, charted).has_value());
+		sim::Lcg two{seed};
+		two.next();
+		two.next();
+		stayed += t.rng.state == two.state ? 1 : 0;
+	}
+	PT_CHECK(stayed >= 16);
 }
 
 int main() {

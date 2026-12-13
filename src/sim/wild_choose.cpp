@@ -359,6 +359,12 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	if (!turn) {
 		return std::unexpected(turn.error());
 	}
+	// A foe sent in at the turn's end is seen (battle-doubles.md, Multi battles: a foe's replacement).
+	for (const std::uint8_t foe : {std::uint8_t{1}, std::uint8_t{3}}) {
+		if (d.battlers[foe].species != next.doubles->battlers[foe].species) {
+			markDex(next.dexSeen, d.battlers[foe].species);
+		}
+	}
 	if (!d.over) {
 		next.doubles = std::move(d);
 		state = std::move(next);

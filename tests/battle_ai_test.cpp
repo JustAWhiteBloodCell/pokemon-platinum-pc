@@ -225,13 +225,16 @@ void choices() {
 		auto got = chooseEnemy(m, more);
 		PT_CHECK(got && *got == 1);
 	}
-	BattleState leer = wild(1);  // a guess for Leer is not walked
+	BattleState leer = wild(1);  // Leer's guess is Clear Body's load; Calm Mind's is not walked
 	leer.kind = Kind::Trainer;
 	leer.aiFlags = 1;
 	leer.battlers[0].species = 3;
 	leer.battlers[1].moves = {43, 0, 0, 0};
 	leer.battlers[1].pp = {30, 0, 0, 0};
-	PT_CHECK(!chooseEnemy(leer, d));
+	BattleState calm = leer;
+	PT_CHECK(chooseEnemy(leer, d).has_value());
+	calm.battlers[1].moves = {112, 0, 0, 0};
+	PT_CHECK(!chooseEnemy(calm, d));
 	// Flag 0 at the lowest stage, flag 9, and flags not measured.
 	BattleState s = wild(7);
 	s.kind = Kind::Trainer;

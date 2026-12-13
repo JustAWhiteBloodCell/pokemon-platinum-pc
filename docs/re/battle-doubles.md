@@ -250,6 +250,32 @@ trainers): the party's first member able to fight as battler 0, the rest its res
 win pays both prizes and a loss comes with battler 0's side out. `battle_doubles_test` replays the 28 records:
 **147 of 147 turns the same**, prizes included; 3 replacements the records do not hold are not compared.
 
+**A foe's replacement.** A foe whose trainer has members left is replaced at the turn's end, after the end-of-turn
+effects and the second sort: one draw (from 0x0225705B) whose low bit picks the opponent the AI scores against,
+battler 0 for an odd draw and 2 for an even one, then the single battle's pick of the next Pokémon (battle.md, The
+trainer's next Pokémon) from that trainer's own party, then the closing pass as on any turn. No "will you switch?"
+question comes. Foe 1 comes in before foe 2. The foes are out only when both are down with no member left. The
+explainer read the order and the pick (`~/pt-explainer/out/doubles-replacement-O84.txt`,
+`multi-replacement-end-O84.txt`, `likely`); the draws and the bit's sense are `confirmed` by the `forest-` cases
+(`battle_doubles.py state --forest` saves `multi-forest-interp.dst`, Eterna Forest's 201 and 204 beside Cheryl): all
+60 of their turns replay the same, among them each turn in which 201's Wurmple fell and its Silcoon came in. The
+sense of the bit is seen only through the draws: Silcoon was the pick either way. The partner's replacement (a
+partner with more than one Pokémon) is refused.
+
+**The switch-out check.** Before a foe's choice, the AI asks whether it switches out (0x022241A4; the explainer's
+reading, `~/pt-explainer/out/ai-switch-draws.txt`, `likely`). It draws nothing while the foe's trainer has no member
+left to send or the foe is held. Otherwise, when the foe has a damaging move super effective against the opponent
+across (battler 0 for foe 1, 2 for foe 3) or that opponent's partner, standing ones only, it draws once
+(0x02223CA7): 1 in 3 goes on to the absorbing-ability test, which switches only to a reserve whose ability absorbs
+the type of the last damaging move that struck the foe. Then each such move draws once (0x02223BC1) and keeps the
+foe in 9 times in 10. Stages raised by 4 or more keep it in, then test h of the single battle (battle.md, The
+trainer's switch-out test) against the last move that struck it. `confirmed` by count in the `forest-` cases:
+Silcoon, with Poison Sting against Turtwig and 201's third member left, draws twice before each of its choices, and
+Wurmple, whose only such move is String Shot, draws none (`guess`: the type calculation, 0x02254FA8, gives a move of
+power 0 no effectiveness; `~/pt-explainer/out/ai-switch-draws-2.txt`). The record files these draws under the turn
+they open. The engine refuses a switch to an absorbing reserve and a test h that would draw; which opponent is
+"across" is a `guess`.
+
 **Command 229 under the companion.** While Eterna Forest's companion walks with the player (flag 0x961 set, its
 trainer in variable 0x403F, Cheryl 608), 229 puts that trainer in the parameter block as the partner. With two
 enemies the battle is then this one, type 0x4B: `229 204 205` gave the player's Turtwig, 204's Pachirisu, Cheryl's

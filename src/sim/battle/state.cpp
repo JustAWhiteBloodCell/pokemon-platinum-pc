@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 51;
+constexpr std::uint32_t kVersion = 52;
 
 }  // namespace
 
@@ -65,7 +65,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
                               1 + 2 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
-                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1;
+                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2;
 
 }  // namespace
 
@@ -310,6 +310,14 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 		put(out, item, 2);
 	}
 	put(out, s.trainerParty, 1);
+	put(out, s.secondReserves, 1);
+	for (std::size_t i = 0; i < s.secondReserve.size(); ++i) {
+		saveBattler(out, s.secondReserve[i]);
+		put(out, s.secondReserveMember[i], 1);
+	}
+	for (std::uint16_t m : s.hitBy) {
+		put(out, m, 2);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -543,6 +551,21 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		item = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
 	s.trainerParty = static_cast<std::uint8_t>(get(bytes, at, 1));
+	s.secondReserves = static_cast<std::uint8_t>(get(bytes, at, 1));
+	for (std::size_t i = 0; i < s.secondReserve.size(); ++i) {
+		auto read = loadBattler(bytes, at);
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		s.secondReserve[i] = *read;
+		s.secondReserveMember[i] = static_cast<std::uint8_t>(get(bytes, at, 1));
+	}
+	if (s.secondReserves > s.secondReserve.size()) {
+		return fail("the battle state has more second-foe reserves than a party holds");
+	}
+	for (std::uint16_t &m : s.hitBy) {
+		m = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
 	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {
 		return fail(std::format("the battle state has battler {} waiting for a member", s.replacing));
 	}
@@ -604,6 +627,9 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	}
 	s.criticals = criticals == 1;
 	s.multi = multi == 1;
+	if (s.secondReserves != 0 && !s.multi) {
+		return fail("the battle state has a second foe's reserves outside a multi battle");
+	}
 	s.over = over == 1;
 	s.ran = ran == 1;
 	s.caught = caught == 1;

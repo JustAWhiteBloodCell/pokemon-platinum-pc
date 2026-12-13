@@ -2,10 +2,12 @@
 // turn).
 
 #include "sim/battle/turn_internal.h"
+#include "sim/battle/ai.h"
 
 #include <algorithm>
 #include <array>
 #include <format>
+#include <span>
 #include <utility>
 
 namespace pt::sim::battle {
@@ -335,6 +337,54 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 	return {};
 }
 
+// A multi battle's fallen foe with members left, replaced at the turn's end from its own trainer's party, battler
+// 1 before 3 (battle-doubles.md, Multi battles: a foe's replacement): one draw picks the opponent the AI scores
+// against, battler 0 for an odd draw and 2 for an even one, the other when that one is down; then the single
+// battle's pick of the next Pokémon; then the member comes in. Refused: hazards on the foes' side.
+Result<void> replaceFoes(BattleState &state, const Data &data) {
+	struct Party {
+		std::uint8_t battler;
+		std::uint8_t BattleState::*count;
+		std::array<Battler, 5> BattleState::*members;
+		std::array<std::uint8_t, 5> BattleState::*places;
+	};
+	constexpr std::array<Party, 2> kFoes{{
+		{1, &BattleState::reserves, &BattleState::reserve, &BattleState::reserveMember},
+		{3, &BattleState::secondReserves, &BattleState::secondReserve, &BattleState::secondReserveMember},
+	}};
+	for (const Party &p : kFoes) {
+		std::uint8_t &count = state.*p.count;
+		std::array<Battler, 5> &members = state.*p.members;
+		std::array<std::uint8_t, 5> &places = state.*p.places;
+		if (standing(state, p.battler) || count == 0) {
+			continue;
+		}
+		if (state.rocks[1] || state.toxicSpikes[1] != 0) {
+			return fail("battle: a multi battle's foe sent in onto hazards is not measured");
+		}
+		std::uint8_t opponent = (state.rng.next() & 1) != 0 ? 0 : 2;
+		if (!standing(state, opponent)) {
+			opponent = static_cast<std::uint8_t>(2 - opponent);
+		}
+		auto picked = count == 1 ? Result<std::size_t>{0}
+		                         : nextMember(std::span<const Battler>(members.data(), count), state.battlers[p.battler],
+		                                      state.battlers[opponent], data);
+		if (!picked) {
+			return std::unexpected(picked.error());
+		}
+		const std::size_t at = *picked;
+		enter(state, members[at], p.battler);
+		for (std::size_t i = at; i + 1 < count; ++i) {
+			members[i] = members[i + 1];
+			places[i] = places[i + 1];
+		}
+		count -= 1;
+		members[count] = {};
+		places[count] = 0;
+	}
+	return {};
+}
+
 // The moves of a turn (battle.md, Turn order; battle-doubles.md, Double battles: a whole turn): the order by
 // priority and speed, the opening draws, each battler's move after a sort by speed, the end of the turn, and
 // its closing draws: two sorts, a pass, a sort. A single battle ends at a faint (battle.md, Fainting); a
@@ -349,6 +399,11 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 		return r;
 	}
 	(void)sortBySpeed(state);
+	if (state.multi) {
+		if (auto r = replaceFoes(state, data); !r) {
+			return r;
+		}
+	}
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
 		// A multi battle's partner has no member to send (battle-doubles.md, Multi battles).
 		const bool replaceable = b == 0 || !state.multi;

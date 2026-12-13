@@ -19,9 +19,11 @@ Jubilife, Veilstone, the Pokemon Mansion, Spear Pillar, the Fight Area and the B
 battles (2000 on) are not read.
 
 A trainer is refused for itself as well as for its Pokémon: bag items play does not use, items in a double or multi
-battle, and a multi battle's trainer with more than one Pokémon (672's three, and every trainer of a place whose
-script sets the companion, 353, since two who see the player together fight beside it: battle-doubles.md, Command
-229 under the companion). The companion's places are counted whole, before it joins as well.
+battle, a multi battle's partner with more than one Pokémon, and every trainer of a place whose script sets the
+companion, 353, since two who see the player together fight beside it and play does not yet bring them together
+(battle-doubles.md, Command 229 under the companion). A multi battle's foe with more than one Pokémon is played: its
+members come in as it falls (battle-doubles.md, Multi battles: a foe's replacement). The companion's places are
+counted whole, before it joins as well.
 
 Not covered by the report: scripted wild battles (the Windworks' Drifloon, the legendaries), double battles'
 AI, and what a battle refuses only as it plays (a move's path, a status, a switch).

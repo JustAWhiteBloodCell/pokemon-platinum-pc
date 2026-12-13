@@ -135,6 +135,10 @@ std::vector<Recorded> readRecord(const char *path) {
 
 constexpr std::uint16_t kMultiPartner = 613;
 constexpr std::array<std::uint16_t, 2> kMultiFoes{414, 415};
+// battle_doubles.py's forest cases: Eterna Forest's pair 201 and 204 beside the companion, 608 (battle-doubles.md,
+// Multi battles: a foe's replacement).
+constexpr std::uint16_t kForestPartner = 608;
+constexpr std::array<std::uint16_t, 2> kForestFoes{201, 204};
 
 void gamesTurns() {
 	const char *rom = std::getenv("PT_ROM"), *path = std::getenv("PT_BATTLE_DOUBLES");
@@ -156,7 +160,16 @@ void gamesTurns() {
 			continue;  // their moves have effects the engine does not play
 		// battle_doubles.py's multi battle: trainer 613 beside the player against 414 and 415, the player's second
 		// member in reserve unless the case put it down.
-		const bool multi = r.name.starts_with("multi");
+		const bool forest = r.name.starts_with("forest");
+		const bool multi = r.name.starts_with("multi") || forest;
+		const auto foes = forest ? kForestFoes : kMultiFoes;
+		// The foes' members after the first, from the ROM's parties: a foe's replacement comes from them.
+		std::array<std::vector<Battler>, 2> foeParties;
+		for (std::size_t f = 0; f < 2 && multi; ++f) {
+			if (auto p = trainerParty(foes[f], *d)) {
+				foeParties[f].assign(p->begin() + 1, p->end());
+			}
+		}
 		// The cases recorded from STATE3, with a third member (battle_doubles.py, `three`).
 		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes") ||
 		                   r.name.starts_with("roar-three");
@@ -183,6 +196,7 @@ void gamesTurns() {
 			s.trapper = carried.trapper;
 			s.stored = carried.stored;
 			s.struckBy = carried.struckBy;
+			s.hitBy = carried.hitBy;
 			s.chant = carried.chant;
 			s.screens = carried.screens;
 			s.used = carried.used;
@@ -222,11 +236,28 @@ void gamesTurns() {
 			if (k == 0)
 				noteSpeeds(s);  // the sorts as the battle opens; the cases do not change a speed
 			s.rng.state = want.rng;
-			s.aiFlags = d->trainers[multi ? kMultiFoes[0] : 368].aiFlags;
+			s.aiFlags = d->trainers[multi ? foes[0] : 368].aiFlags;
 			if (multi) {
 				s.multi = true;
-				s.partnerFlags = d->trainers[kMultiPartner].aiFlags;
-				s.secondFlags = d->trainers[kMultiFoes[1]].aiFlags;
+				s.partnerFlags = d->trainers[forest ? kForestPartner : kMultiPartner].aiFlags;
+				s.secondFlags = d->trainers[foes[1]].aiFlags;
+				if (k == 0) {
+					for (std::size_t i = 0; i < foeParties[0].size() && i < s.reserve.size(); ++i) {
+						s.reserve[s.reserves] = foeParties[0][i];
+						s.reserveMember[s.reserves++] = std::uint8_t(i + 1);
+					}
+					for (std::size_t i = 0; i < foeParties[1].size() && i < s.secondReserve.size(); ++i) {
+						s.secondReserve[s.secondReserves] = foeParties[1][i];
+						s.secondReserveMember[s.secondReserves++] = std::uint8_t(i + 1);
+					}
+				} else {
+					s.reserves = carried.reserves;
+					s.reserve = carried.reserve;
+					s.reserveMember = carried.reserveMember;
+					s.secondReserves = carried.secondReserves;
+					s.secondReserve = carried.secondReserve;
+					s.secondReserveMember = carried.secondReserveMember;
+				}
 			}
 			s.playerId = r.start[0].trainerId;
 			s.playerReserves = reserves;

@@ -4,6 +4,7 @@
 #include "sim/wild_internal.h"
 
 #include <algorithm>
+#include <vector>
 #include <format>
 
 #include "formats/item.h"
@@ -227,7 +228,7 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 		return fail("wild: a multi battle with nobody able to fight");
 	}
 	const std::array<std::uint16_t, 3> numbers{start.enemy1, start.partner, start.enemy2};
-	std::array<battle::Battler, 3> first{};
+	std::array<std::vector<battle::Battler>, 3> parties{};
 	for (std::size_t k = 0; k < numbers.size(); ++k) {
 		if (numbers[k] == 0 || numbers[k] >= world.battle.trainers.size()) {
 			return fail(std::format("wild: no trainer {}", numbers[k]));
@@ -239,12 +240,15 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 		if (!party) {
 			return std::unexpected(party.error());
 		}
-		if (party->size() != 1) {
-			return fail(std::format("wild: trainer {} has {} Pokémon: a multi battle's replacements are not played",
-			                        numbers[k], party->size()));
+		// A foe's members after the first come in as it falls (battle-doubles.md, Multi battles: a foe's
+		// replacement); the partner's are not measured.
+		if (party->empty() || (numbers[k] == start.partner && party->size() != 1) || party->size() > 6) {
+			return fail(std::format("wild: trainer {} has {} Pokémon: a multi battle's partner with more than one is "
+			                        "not played", numbers[k], party->size()));
 		}
-		first[k] = party->front();
+		parties[k] = std::move(*party);
 	}
+	const std::array<battle::Battler, 3> first{parties[0].front(), parties[1].front(), parties[2].front()};
 	auto mine = fighterOf(state.party[*fighter], world);
 	if (!mine) {
 		return std::unexpected(mine.error());
@@ -255,6 +259,14 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 		d.playerReserves += battle::able(state.party[i]) && i != *fighter;
 	}
 	d.multi = true;
+	for (std::size_t i = 1; i < parties[0].size(); ++i) {
+		d.reserve[d.reserves] = parties[0][i];
+		d.reserveMember[d.reserves++] = static_cast<std::uint8_t>(i);
+	}
+	for (std::size_t i = 1; i < parties[2].size(); ++i) {
+		d.secondReserve[d.secondReserves] = parties[2][i];
+		d.secondReserveMember[d.secondReserves++] = static_cast<std::uint8_t>(i);
+	}
 	d.aiFlags = world.battle.trainers[start.enemy1].aiFlags;
 	d.partnerFlags = world.battle.trainers[start.partner].aiFlags;
 	d.secondFlags = world.battle.trainers[start.enemy2].aiFlags;

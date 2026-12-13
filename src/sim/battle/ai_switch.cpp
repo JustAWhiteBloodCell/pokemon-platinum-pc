@@ -210,6 +210,100 @@ Result<Decision> switchTest(BattleState &state, const Data &data) {
 	return resistTest(state, reserves, last, data);
 }
 
+Result<void> multiSwitchCheck(BattleState &state, std::uint8_t battler, const Data &data) {
+	const Battler &self = state.battlers[battler];
+	const bool first = battler == 1;
+	const std::span<const Battler> reserves(first ? state.reserve.data() : state.secondReserve.data(),
+	                                        first ? state.reserves : state.secondReserves);
+	if (reserves.empty() || (self.condition & kTrapTurns) != 0) {
+		return {};  // no member to switch to, or held: no draw
+	}
+	// The opponent across, then its partner, each only while standing (guess: across is battler - 1).
+	std::array<std::uint8_t, 2> opponents{static_cast<std::uint8_t>(battler - 1),
+	                                      static_cast<std::uint8_t>(battler == 1 ? 2 : 0)};
+	std::vector<std::array<bool, 4>> effective;
+	bool any = false;
+	for (const std::uint8_t o : opponents) {
+		const Battler &opponent = state.battlers[o];
+		if (opponent.hp == 0) {
+			continue;
+		}
+		if (auto r = switchMeasured(self, opponent, reserves, data); !r) {
+			return std::unexpected(r.error());
+		}
+		auto e = effectiveMoves(self, opponent, data);
+		if (!e) {
+			return std::unexpected(e.error());
+		}
+		// Only moves with power count (guess: the type calculation gives a power-0 move no effectiveness bits;
+		// Wurmple's String Shot drew nothing against Turtwig).
+		for (std::size_t m = 0; m < e->size(); ++m) {
+			(*e)[m] = (*e)[m] && self.moves[m] < data.moves.size() && data.moves[self.moves[m]].power != 0;
+		}
+		any = any || std::ranges::contains(*e, true);
+		effective.push_back(*e);
+	}
+	// The absorbing-ability test goes on 1 in 3: it switches only to a reserve whose ability absorbs the type of the
+	// move that last struck the battler.
+	if (any && state.rng.next() % kAbsorbOdds == 0 && state.hitBy[battler] != 0) {
+		auto last = moveOf(data, state.hitBy[battler]);
+		if (!last) {
+			return std::unexpected(last.error());
+		}
+		const bool absorbable = (*last)->type == Type::Fire || (*last)->type == Type::Water ||
+		                        (*last)->type == Type::Electric;
+		const bool absorber = std::ranges::any_of(reserves, [](const Battler &r) {
+			return r.ability == Ability::VoltAbsorb || r.ability == Ability::WaterAbsorb ||
+			       r.ability == Ability::FlashFire;
+		});
+		if (absorbable && absorber) {
+			return fail("battle: a multi battle's switch to an absorbing reserve is not measured");
+		}
+	}
+	for (const auto &e : effective) {
+		for (const bool hit : e) {
+			if (hit && state.rng.next() % kStayOdds != 0) {
+				return {};
+			}
+		}
+	}
+	int raised = 0;
+	for (const std::uint8_t stage : self.stages) {
+		raised += stage > kNeutralStage ? stage - kNeutralStage : 0;
+	}
+	if (raised >= kRaisedStages) {
+		return {};
+	}
+	// Test h draws only after a move struck the battler, for a reserve that takes it with no effect or resists it
+	// and has a super-effective move against an opponent.
+	if (state.hitBy[battler] == 0) {
+		return {};
+	}
+	auto last = moveOf(data, state.hitBy[battler]);
+	if (!last) {
+		return std::unexpected(last.error());
+	}
+	for (const Battler &r : reserves) {
+		if ((reserveFlags(**last, r, data) & (noneFlag | weakFlag)) == 0) {
+			continue;
+		}
+		for (const std::uint8_t o : opponents) {
+			if (state.battlers[o].hp == 0) {
+				continue;
+			}
+			auto e = effectiveMoves(r, state.battlers[o], data);
+			if (!e) {
+				return std::unexpected(e.error());
+			}
+			if (std::ranges::contains(*e, true)) {
+				return fail("battle: a multi battle's switch test with a reserve's super-effective move is not "
+				            "measured");
+			}
+		}
+	}
+	return {};
+}
+
 // The AI's choice with a move Imprison blocks is refused: the game leaves it out of the choice in a way not measured
 // (battle-moves.md, Imprison).
 Result<void> unblocked(const BattleState &state, std::uint8_t battler) {

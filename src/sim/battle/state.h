@@ -208,6 +208,14 @@ struct BattleState {
 	// later slots (battle.md, The trainer's items).
 	std::array<std::uint16_t, 4> trainerItems{};
 	std::uint8_t trainerParty = 0;
+	// A multi battle's second foe (battler 3): the members its trainer has left to send in and their places in its
+	// party, as reserve and reserveMember are battler 1's (battle-doubles.md, Multi battles: a foe's replacement).
+	std::uint8_t secondReserves = 0;
+	std::array<Battler, 5> secondReserve{};
+	std::array<std::uint8_t, 5> secondReserveMember{};
+	// By battler: the last damaging move that struck it since it came in, 0 for none; a multi battle foe's
+	// switch-out check reads it (battle-doubles.md, Multi battles: the switch-out check).
+	std::array<std::uint16_t, 4> hitBy{};
 	bool operator==(const BattleState &) const = default;
 };
 
