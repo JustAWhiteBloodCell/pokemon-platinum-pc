@@ -358,6 +358,14 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 			sim::form::setForm(b, *form, *record);
 		}
 	}
+	// 797's Orbs, which it put in the bag, and forms (script-commands/700-799.md, Command 797).
+	if (const auto orbs = std::exchange(scripts.orbsBack, std::nullopt)) {
+		for (sim::battle::Battler &b : wild.party) {
+			if (auto back = orbReturned(b); !back) {
+				return std::unexpected(Error{"797: " + back.error().message});
+			}
+		}
+	}
 	// 808's forms (script-commands/800-899.md, Command 808; saves.md, Forms).
 	if (const auto rule = std::exchange(scripts.giratinaForms, std::nullopt)) {
 		if (auto set = giratinaForms(wild.party, *rule); !set) {

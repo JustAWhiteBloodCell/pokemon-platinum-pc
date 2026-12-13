@@ -193,6 +193,43 @@ Result<Flow> onTakeBack(Machine &m) {
 	return ask(m, DayCareAction::TakeBack, static_cast<std::uint16_t>(*slot), *target);
 }
 
+// 798: a party slot (a value) and a variable, which gets 0 first; slot 0xFF does nothing more. A member holding the
+// Griseous Orb gives it to the bag, or with no room the variable gets 0xFF and nothing changes; then the member is
+// asked back to form 0 (play, a frame later than the game).
+Result<Flow> onReturnOrb(Machine &m) {
+	constexpr std::uint16_t kNoSlot = 0xFF, kGriseousOrb = 112, kNoRoom = 0xFF;
+	auto v = values<1>(m);
+	auto target = v ? m.u16() : std::unexpected(v.error());
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	if (auto set = setVariable(m.state(), *target, 0); !set) {
+		return std::unexpected(set.error());
+	}
+	const std::uint16_t slot = (*v)[0];
+	if (slot == kNoSlot) {
+		return Flow::Continue;
+	}
+	const auto &held = m.input().partyHeldItems;
+	if (!held || slot >= held->size()) {
+		return fail(std::format("798: no party member {} given here", slot));
+	}
+	if ((*held)[slot] == kGriseousOrb) {
+		if (!m.input().itemRoom) {
+			return fail("798 asks for the bag, and no bag is given here");
+		}
+		auto fits = m.input().itemRoom(kGriseousOrb, 1, m.state().items);
+		if (!fits) {
+			return fail(std::format("798: {}", fits.error().message));
+		}
+		if (!*fits) {
+			return setVariable(m.state(), *target, kNoRoom).transform([] { return Flow::Continue; });
+		}
+		m.state().items.push_back({kGriseousOrb, 1, false});
+	}
+	return ask(m, DayCareAction::ReturnOrb, slot);
+}
+
 // 421: a variable, which is read and not written; 422 and 423: no operands, nothing done.
 Result<Flow> onVariableUnused(Machine &m) {
 	auto target = m.u16();
@@ -221,6 +258,7 @@ void addDayCareCommands(Commands &c) {
 	c.set(Command::DayCareRefuse, [](Machine &m) -> Result<Flow> { return ask(m, DayCareAction::Refuse, 0); });
 	c.set(Command::DayCareGiveEgg, [](Machine &m) -> Result<Flow> { return ask(m, DayCareAction::GiveEgg, 0); });
 	c.set(Command::DayCareVariable, onVariableUnused);
+	c.set(Command::ReturnOrb, onReturnOrb);
 	c.set(Command::DayCareNothing, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 	c.set(Command::DayCareNothingToo, [](Machine &) -> Result<Flow> { return Flow::Continue; });
 }

@@ -92,6 +92,29 @@ void Game::giveDayCare(script::Input &told) const {
 	told.eggWaiting = dayCare_.egg != 0;
 }
 
+rom::Result<void> Game::orbReturned(sim::battle::Battler &b) const {
+	constexpr std::uint16_t kShaymin = 492;
+	if (b.item == sim::battle::kGriseousOrb) {
+		b.item = 0;
+	}
+	const bool formed = b.species == script::kRotom || b.species == script::kGiratina || b.species == kShaymin;
+	if (!formed || b.form == 0) {
+		return {};
+	}
+	const formats::SpeciesRecord *record = sim::form::recordOf(b.species, 0, wildWorld_->battle.species, formRecords_);
+	if (record == nullptr) {
+		return std::unexpected(Error{std::format("species {} has no form 0 record", b.species)});
+	}
+	if (b.species == script::kRotom) {
+		const auto &moves = wildWorld_->battle.moves;
+		sim::form::setRotomForm(b, script::RotomForm{0, 0, 0}, *record,
+								[&moves](std::uint16_t id) -> std::uint8_t { return id < moves.size() ? moves[id].pp : 0; });
+	} else {
+		sim::form::setForm(b, 0, *record);
+	}
+	return {};
+}
+
 rom::Result<void> Game::serveDayCare(sim::wild::State &wild, script::ScriptState &scripts) {
 	const auto asked = std::exchange(scripts.dayCareAsk, std::nullopt);
 	if (!asked) {
@@ -132,6 +155,11 @@ rom::Result<void> Game::serveDayCare(sim::wild::State &wild, script::ScriptState
 		eggSteps_ = 0;
 		return {};
 	}
+	case script::DayCareAction::ReturnOrb:
+		if (asked->index >= wild.party.size()) {
+			return std::unexpected(Error{std::format("798: party slot {} is past the party", asked->index)});
+		}
+		return orbReturned(wild.party[asked->index]);
 	case script::DayCareAction::Refuse:
 		dayCare_.egg = 0;
 		eggSteps_ = 0;

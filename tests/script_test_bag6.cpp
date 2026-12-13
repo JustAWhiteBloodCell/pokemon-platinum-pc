@@ -510,4 +510,22 @@ void bag6() {
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
 		PT_CHECK(s.dayCareAsk && s.dayCareAsk->action == script::DayCareAction::GiveEgg && !s.contexts.empty());
 	}
+	// 798: slot 0xFF does nothing; a held Griseous Orb goes to the bag, or with no room the variable gets 0xFF and
+	// nothing is asked; a member without one is still asked back to form 0.
+	for (const auto &[slot, room, asked, answer] :
+		 {std::tuple{std::uint16_t{0xFF}, true, false, 0}, {0, true, true, 0}, {0, false, false, 0xFF}, {1, false, true, 0}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(returnOrb).u16(slot).u16(0x8000).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.partyHeldItems = std::vector<std::uint16_t>{112, 0};
+		in.itemRoom = [room](std::uint16_t, std::uint16_t, std::span<const script::ItemChange>) -> rom::Result<bool> {
+			return room;
+		};
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == answer && s.dayCareAsk.has_value() == asked);
+		PT_CHECK(s.items.size() == (slot == 0 && room ? 1u : 0u));
+	}
 }

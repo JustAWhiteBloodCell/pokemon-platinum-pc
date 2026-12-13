@@ -68,6 +68,7 @@ enum class Command : std::uint16_t {
 	SetReturnPoint = 283,
 	FloorBox = 285,
 	OrbsBack = 797,
+	ReturnOrb = 798,
 	ShowMenuInColumns = 72,
 	ShowTalkerMessage = 524,
 	SetMapBlockBits = 371,

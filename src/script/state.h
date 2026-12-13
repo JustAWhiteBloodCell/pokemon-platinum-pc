@@ -214,7 +214,7 @@ struct ScriptState {
 	std::optional<std::uint8_t> deoxysForm;
 	// Asked by 797 (script-commands/700-799.md, Command 797): whoever keeps the party sets the forms of Rotom, Giratina
 	// and Shaymin to 0, and when this is true first clears each held Griseous Orb (item 112), which 797 put in the bag.
-	// Play does neither yet (O157).
+	// Play does both in the next frame (Game::orbReturned).
 	std::optional<bool> orbsBack;
 	// Asked by 432, 420 and 424: whoever keeps the party and the Day Care does it, then clears this.
 	std::optional<DayCareAsk> dayCareAsk;

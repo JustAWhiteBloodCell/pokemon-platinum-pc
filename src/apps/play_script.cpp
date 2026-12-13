@@ -435,6 +435,11 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	}
 	told.partyNatures = std::move(natures);
 	told.partyHeldSpecies = std::move(held);
+	std::vector<std::uint16_t> items;
+	for (const sim::battle::Battler &b : wild_.party) {
+		items.push_back(b.item);
+	}
+	told.partyHeldItems = std::move(items);  // 797's and 798's
 	// Section 12's store as held (goods bought go in it), and its count as saved or a new game's 0.
 	told.storeFree = static_cast<std::uint8_t>(std::ranges::count(goodsHeld_.store, std::uint8_t{0}));
 	told.friendCount = startSave_ ? startSave_->friends : 0;  // read only: a new game has none
