@@ -280,6 +280,14 @@ void choices() {
 	s.aiFlags = 0;
 	s.battlers[1].moves[2] = 52;  // an effect the AI is not measured with
 	PT_CHECK(!chooseEnemy(s, d));
+	// Take Down (recoil) scores as plain damage under flags 0, 1 and 2 (battle-moves.md, Recoil).
+	constexpr std::uint16_t kTakeDown = 36;
+	Data recoil = d;
+	recoil.moves[kTakeDown] = mv(48, 0, 90, 0, 85);
+	s.aiFlags = 0x7;
+	s.battlers[1].moves = {kTakeDown, 33, 0, 0};
+	s.battlers[1].pp = {20, 35, 0, 0};
+	PT_CHECK(chooseEnemy(s, recoil).has_value());
 }
 
 // The trainer's switch-out test before its choice (battle.md, The trainer's switch-out test): with a reserve and a

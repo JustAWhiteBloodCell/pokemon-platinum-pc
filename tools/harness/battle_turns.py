@@ -854,6 +854,18 @@ CASES.update({f"refresh-ai-{hp}-{k}": Case(TRAINER, (0x9D000000 + 0x4D5E6F7 * k 
                                             (1, 0x2C): bytes([20, 35]), (1, 0x6C): struct.pack("<I", 0x08)},  # poisoned
                                            flags=0x07)
               for hp in (80, 150) for k in range(5)})
+# Take Down (36, effect 48, recoil): the trainer's Pokémon with it and Tackle under flags 0x01, 0x03 and 0x07.
+TAKE_DOWN = 36
+CASES.update({f"recoil-ai{flags}-{k}": Case(TRAINER, (0x9E800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+                                           None, 4, {(0, HP): u16(200), (0, MAX_HP): u16(200),
+                                                     (1, 0x0C): u16(TAKE_DOWN) + u16(33), (1, 0x2C): bytes([20, 35]),
+                                                     (1, HP): u16(100), (1, MAX_HP): u16(100)}, flags=flags)
+              for flags in (0x01, 0x03, 0x07, 0x87) for k in range(6)})
+CASES.update({f"recoil-low{flags}-{k}": Case(TRAINER, (0x9E900000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+                                            None, 3, {(0, HP): u16(200), (0, MAX_HP): u16(200),
+                                                      (1, 0x0C): u16(TAKE_DOWN) + u16(33), (1, 0x2C): bytes([20, 35]),
+                                                      (1, HP): u16(20), (1, MAX_HP): u16(100)}, flags=flags)
+              for flags in (0x01, 0x03, 0x07) for k in range(6)})
 # Compound Eyes (14): the player holds it and uses Mega Kick (accuracy 75), at a neutral stage and with the Starly's
 # evasion two stages up.
 COMPOUND_EYES = 14

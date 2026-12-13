@@ -168,9 +168,6 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (!aiDamaging(m) && !statChange(m) && std::ranges::find(kStatusMeasured, static_cast<Effect>(e)) == kStatusMeasured.end()) {
 		return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", e));
 	}
-	if (e == Effect::Recoil) {
-		return fail("battle: the trainer AI with a recoil move is not measured");
-	}
 	if (m.type == Type::Electric && aiDamaging(m) &&
 	    (target.ability == Ability::VoltAbsorb || target.ability == Ability::MotorDrive)) {
 		return fail(std::format("battle: the trainer AI with an Electric move at ability {} is not measured",

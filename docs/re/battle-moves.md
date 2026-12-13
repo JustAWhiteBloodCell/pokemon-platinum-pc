@@ -43,7 +43,12 @@ Starly of 6 HP, knocked out, where the player lost 1, a quarter of the HP lost a
 103 turns the same, 63 recoils. The minimum of 1 is `likely`: no case dealt less than 4.
 
 **Not measured, refused by the engine:** Rock Head (69) and Magic Guard (98) on the user, recoil that knocks the user
-out, and the trainer's AI with effect 48.
+out.
+
+The trainer's AI has no block for effect 48 under flags 0, 1, 2 and 7: Take Down scores as plain damage. `confirmed`
+by `battle_turns.py`'s recoil-ai and recoil-low cases, the trainer's Pokémon with Take Down and Tackle at full HP and
+at a fifth, under flags 0x01, 0x03, 0x07 and 0x87: 38 cases, 131 of 131 turns the same; with a made-up -5 for
+Take Down, 73 of 84.
 
 In a double battle the same: `confirmed` by `battle_doubles.py`'s takedown cases, both player battlers with Take Down
 against the trainer's two: 6 cases, 36 of 36 turns the same.

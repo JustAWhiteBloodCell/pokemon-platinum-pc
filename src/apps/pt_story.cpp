@@ -326,6 +326,7 @@ int main(int argc, char **argv) {
 	// from those by surf, a rod, a swarm or the radar, which the story gives later.
 	std::vector<std::pair<std::string, std::string>> firsts, laterFirsts;
 	std::set<std::string> seen, laterSeen;
+	std::set<std::uint16_t> storyTrainers, storyRefused;  // every trainer met in the story, and those refused
 	for (const Place &place : order) {
 		std::map<std::string, std::set<std::string>> found;  // a refusal, and who holds it
 		std::set<std::string> early;                         // the refusals held by a trainer, or in grass
@@ -393,14 +394,17 @@ int main(int argc, char **argv) {
 		}
 		for (const std::uint16_t t : battled) {
 			++trainers;
+			storyTrainers.insert(t);
 			std::set<std::string> own = trainerRefusals(data.trainers[t], multi.contains(t), partners.contains(t), data);
 			own.merge(aiRefusals(t, data));
 			for (const std::string &k : own) {
 				found[k].insert(std::format("trainer {}", t));
 				early.insert(k);
+				storyRefused.insert(t);
 			}
 			auto party = sim::battle::trainerParty(t, data);
 			if (!party) {
+				storyRefused.insert(t);
 				const std::string k = "no party: " + party.error().message;
 				found[k].insert(std::format("trainer {}", t));
 				early.insert(k);
@@ -410,6 +414,7 @@ int main(int argc, char **argv) {
 				for (const std::string &k : refusals(b, data)) {
 					found[k].insert(std::format("trainer {}", t));
 					early.insert(k);
+					storyRefused.insert(t);
 				}
 			}
 		}
@@ -430,6 +435,24 @@ int main(int argc, char **argv) {
 			}
 		}
 	}
+	// Every trainer of the ROM on its own (no multi battle), and the story's, with nothing refused up front.
+	// A trainer with no party is not counted (battle.md, Coverage).
+	std::size_t clean = 0, counted = 0;
+	for (std::uint16_t t = 1; t < data.trainers.size(); ++t) {
+		auto party = sim::battle::trainerParty(t, data);
+		if (!party || party->empty()) {
+			continue;
+		}
+		++counted;
+		std::set<std::string> own = trainerRefusals(data.trainers[t], false, false, data);
+		own.merge(aiRefusals(t, data));
+		for (const auto &b : *party) {
+			own.merge(refusals(b, data));
+		}
+		clean += own.empty();
+	}
+	std::printf("trainers with nothing refused up front, AI flags included: %zu of %zu; in the story: %zu of %zu\n",
+	            clean, counted, storyTrainers.size() - storyRefused.size(), storyTrainers.size());
 	std::printf("first met by a trainer or in grass, in the story's order:\n");
 	for (const auto &[k, where] : firsts) {
 		std::printf("  %s at %s\n", k.c_str(), where.c_str());
