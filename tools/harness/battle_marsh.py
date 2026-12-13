@@ -155,6 +155,19 @@ def run_case(rom: str, name: str, out: Path) -> None:
 FORMAT = "format battle_marsh 1"
 
 
+# Cases run side by side, at most this many: each emulator holds about 200 MB (docs/harness.md, Memory).
+JOBS = max(2, min(6, (os.cpu_count() or 4) // 2))
+
+
+def wait_for_room(jobs: list) -> None:
+	"""Block until fewer than JOBS of the started cases still run."""
+	while True:
+		running = [p for _, p in jobs if p.poll() is None]
+		if len(running) < JOBS:
+			return
+		running[0].wait()
+
+
 def record(rom: str, out: Path) -> None:
 	WORK.mkdir(parents=True, exist_ok=True)
 	jobs = []
@@ -163,8 +176,7 @@ def record(rom: str, out: Path) -> None:
 		part.unlink(missing_ok=True)  # a case that fails must not leave an earlier run's record
 		command = [sys.executable, "-I", str(HERE / "battle_marsh.py"), "case", rom, name, str(part)]
 		jobs.append((part, subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)))
-		if len([j for j in jobs if j[1].poll() is None]) >= max(2, (os.cpu_count() or 4) // 2):
-			jobs[0][1].wait()
+		wait_for_room(jobs)
 	for part, p in jobs:
 		p.wait()
 	out.write_text(FORMAT + "\n" + "".join(part.read_text() for part, _ in jobs if part.exists()))
