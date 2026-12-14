@@ -17,6 +17,8 @@
 namespace pt::sim::contest {
 
 inline constexpr std::uint16_t kDesignMember = 2;  // contest_data.narc's
+// The special judge's place (work +0x11E): always the middle judge, where 250 puts the judge it draws (C11).
+inline constexpr std::uint8_t kSpecialJudgePlace = 1;
 inline constexpr std::size_t kDesignBytes = 0x54;
 
 // The theme (the stage set, 0-11) from 250's first draw r: at Master r % 12, below it a list that grows with the rank.
@@ -53,7 +55,7 @@ struct StageEntrant {
 // The contest and the ROM's tables the rounds read.
 struct StageRules {
 	std::uint8_t rank = 0, category = 0, mode = 0;
-	std::uint8_t specialJudge = 0;
+	std::uint8_t specialJudge = kSpecialJudgePlace;
 	std::uint8_t theme = 0;
 	dance::Tables dance;
 	std::vector<acting::Rule> rules;

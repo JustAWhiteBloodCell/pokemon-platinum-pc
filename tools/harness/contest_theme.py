@@ -3,6 +3,9 @@
    helper, 0x02094828, gets the contest's work in r0), 251 and a cry, for several ranks and generator words. 250's
    first field draw r (the generator's high half) is logged. Checked at 272:
    - the theme (work +0x122) is themeOf(R, r): at Master r % 12, else {2, 3, 4, 0, 1, 5, 6, 7, 8}[r % 3(R + 1)];
+   - the special judge's place (work +0x11E) is 1, and the judges (work +0xD0, 8 bytes each) are A[0], B[r' % |B|]
+     and A[1], r' the second draw: of contest_data member 1's records whose tag (u16 +4, bits 10-11) is one value,
+     A those whose 2-bit field for the category (bits 2c) is 1, B those where it is 2 or 3;
    - each entrant row k (work +0x10 + 0x30k) is contest_data member 0's record whole, so its 12 design bytes are the
      record's +0x22;
    - each computer's dress-up record (the pointer at work +0xF8 + 4k) holds design d = row +0x22 + theme of member 2
@@ -30,6 +33,7 @@ from script_commands import words  # noqa: E402
 LCRNG, DRAW, HELPER = 0x021BFB14, 0x0201D2E8, 0x02094828
 ROW_AT, ROW, DESIGNS_AT, THEMES = 0x10, 0x30, 0x22, 12
 THEME, DRESS_RECORDS, ORDER = 0x122, 0xF8, 0x172
+JUDGES, JUDGE, SPECIAL, SPECIAL_PLACE = 0xD0, 8, 0x11E, 1
 MASK, ENTRIES, BACKDROP = 0x40, 0x44, 0x94
 DESIGN, COUNT, DESIGN_BACKDROP = 0x54, 0x50, 0x52
 SETS = (2, 3, 4, 0, 1, 5, 6, 7, 8)
@@ -68,6 +72,8 @@ def set_up(nds: Nds, rank: int, poke) -> dict:
             return
         w = log["work"] = nds.register("r0")
         log["theme"] = nds.u8(w + THEME)
+        log["special"] = nds.u8(w + SPECIAL)
+        log["judges"] = [nds.read(w + JUDGES + JUDGE * j, JUDGE) for j in range(3)]
         log["rows"] = [nds.read(w + ROW_AT + ROW * k, ROW) for k in range(4)]
         log["records"] = [nds.read(nds.u32(w + DRESS_RECORDS + 4 * k), 0x98) for k in range(4)]
 
@@ -90,6 +96,19 @@ def set_up(nds: Nds, rank: int, poke) -> dict:
 
 def first_draw(word: int) -> int:
     return ((word * 0x41C64E6D + 0x6073) & 0xFFFFFFFF) >> 16
+
+
+def judge_lists(data: list[bytes], category: int, tag: int) -> tuple[list[bytes], list[bytes]]:
+    """Member 1's judges with the tag: those whose 2-bit field for the category is 1, and those where it is 2 or 3."""
+    a, b = [], []
+    for i in range(0, len(data[1]) - JUDGE + 1, JUDGE):
+        rec = data[1][i:i + JUDGE]
+        bits = struct.unpack_from("<H", rec, 4)[0]
+        if bits >> 10 & 3 != tag:
+            continue
+        field = bits >> 2 * category & 3
+        (a if field == 1 else b if field else []).append(rec)
+    return a, b
 
 
 def design_of(data: list[bytes], row: bytes, theme: int) -> bytes:
@@ -127,6 +146,11 @@ def main() -> int:
             check(False, f"rank {rank}: 272 or 250's draws not seen")
             continue
         r, theme = first_draw(log["draws"][0]), log["theme"]
+        r2 = first_draw(log["draws"][1])
+        hits = [(a, b) for tag in range(4) for a, b in [judge_lists(data, 0, tag)] if len(a) >= 2 and b
+                and log["judges"] == [a[0], b[r2 % len(b)], a[1]]]
+        check(log["special"] == SPECIAL_PLACE and len(hits) == 1,
+              f"rank {rank}: special judge's place {log['special']}, judges A[0], B[r' % |B|], A[1] for one tag")
         check(theme == theme_of(rank, r), f"rank {rank}: r {r:#06x}, theme {theme}, predicted {theme_of(rank, r)}")
         for k in range(1, 4):
             row, rec = log["rows"][k], log["records"][k]
