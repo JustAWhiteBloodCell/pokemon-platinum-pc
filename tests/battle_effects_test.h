@@ -38,6 +38,7 @@ void minimize();
 void perishFaint();
 void torment();
 void touchAtFaint();
+void chlorophyll();
 void roar();
 void batonPass();
 void wakeUpSlap();

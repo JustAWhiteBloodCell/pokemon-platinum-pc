@@ -2442,8 +2442,18 @@ Heat Rock adds turns; the engine refuses every held item.
 
 At each turn's end, in sand's place among the field's steps, the count falls by 1; at 0 the sun stops. Sun
 hurts no battler but those with Dry Skin or Solar Power, which lose an eighth of the maximum HP (`likely`).
-The engine refuses Leaf Guard, Dry Skin, Solar Power, Flower Gift and Chlorophyll (speed x 2) on any battler
-while sun is up: what each does in it is not measured.
+The engine refuses Leaf Guard, Dry Skin, Solar Power and Flower Gift on any battler while sun is up: what each
+does in it is not measured.
+
+Chlorophyll (34) doubles its holder's speed in the turn order while sun is up; the trainer AI under flags 0 and
+1 has no term for it with Sunny Day (`likely`, from the explainer: flag 0 skips to its sun test for Flower Gift,
+Leaf Guard and Solar Power only). `confirmed`: `battle_turns.py`'s chloro cases, the player at speed 100 using
+Sunny Day at a wild Starly with Chlorophyll at speed 60 or 40 or without it at 60, and a trainer's Pokémon
+with Chlorophyll, Sunny Day and Tackle at speed 60 under flags 0 and 1: 30 cases, 150 of 150 turns the same,
+the AI's choices included. With the speed not doubled, 54 of 58 wild turns and 24 of 40 trainer turns. Taken as
+stopped by Cloud Nine and Air Lock, like the sun's other effects (`guess`). Refused, as not measured: flag 2's
+speed compares beside Chlorophyll in sun, and Gyro Ball's recorded speeds are taken to include the doubling
+(`guess`).
 
 While sun is up and no standing battler has Cloud Nine or Air Lock:
 - a Fire move's damage is x 15 / 10, rounded down, and a Water move's / 2, after the screens and the spread

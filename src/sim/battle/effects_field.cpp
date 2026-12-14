@@ -33,12 +33,11 @@ Weather weatherAt(const BattleState &state) {
 }
 
 bool weatherAbility(Weather weather, std::uint8_t ability) {
-	constexpr std::array<std::pair<Weather, Ability>, 11> kWeatherAbilities{{
+	constexpr std::array<std::pair<Weather, Ability>, 10> kWeatherAbilities{{
 		{Weather::Sun, Ability::LeafGuard},
 		{Weather::Sun, Ability::DrySkin},
 		{Weather::Sun, Ability::SolarPower},
 		{Weather::Sun, Ability::FlowerGift},
-		{Weather::Sun, Ability::Chlorophyll},
 		{Weather::Rain, Ability::SwiftSwim},
 		{Weather::Rain, Ability::RainDish},
 		{Weather::Rain, Ability::DrySkin},
@@ -130,8 +129,13 @@ Result<void> spikesIn(BattleState &state, std::uint8_t battler) {
 	return {};
 }
 
+// Chlorophyll doubles its holder's speed while sun is up (battle-moves.md, Sunny Day).
+constexpr std::uint32_t kChlorophyllFactor = 2;
+
 std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler) {
-	const std::uint32_t speed = orderSpeed(state.battlers[battler]);
+	const Battler &b = state.battlers[battler];
+	const bool sunned = b.ability == Ability::Chlorophyll && weatherAt(state) == Weather::Sun;
+	const std::uint32_t speed = sunned ? orderSpeed(b) * kChlorophyllFactor : orderSpeed(b);
 	return state.tailwind[battler % kSides] != 0 ? speed * kTailwindFactor : speed;
 }
 

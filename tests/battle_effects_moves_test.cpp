@@ -416,6 +416,28 @@ void touchAtFaint() {
 	PT_CHECK(given > kSeeds * 3 / 6 && given < kSeeds * 3 / 2);
 }
 
+// Chlorophyll (battle-moves.md, Sunny Day): its holder's speed is doubled while sun is up, and not under Cloud Nine.
+void chlorophyll() {
+	const Data d = data();
+	const auto firstMover = [&](Weather weather, Ability other) {
+		BattleState s = wild(21);
+		s.battlers[0].moves = {45, 0, 0, 0};
+		s.battlers[1].moves = {45, 0, 0, 0};
+		s.battlers[0].speed = 100;
+		s.battlers[0].ability = raw(other);
+		s.battlers[1].speed = 60;
+		s.battlers[1].ability = raw(Ability::Chlorophyll);
+		s.weather = weather;
+		s.weatherLeft = 5;
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t && !t->actions.empty());
+		return t && !t->actions.empty() ? t->actions.front().battler : std::uint8_t{0xFF};
+	};
+	PT_CHECK(firstMover(Weather::Sun, Ability::Overgrow) == 1);
+	PT_CHECK(firstMover(Weather::None, Ability::Overgrow) == 0);
+	PT_CHECK(firstMover(Weather::Sun, Ability::CloudNine) == 0);
+}
+
 // Minimize (battle-moves.md, Minimize): evasion one stage up, with no draw, and the user marked even when the
 // stage is at the top already.
 void minimize() {

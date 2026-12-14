@@ -751,6 +751,7 @@ int main() {
 	perishFaint();
 	torment();
 	touchAtFaint();
+	chlorophyll();
 	wakeUpSlap();
 	metronome();
 	return test::finish("battle_effects_test");

@@ -922,6 +922,24 @@ CASES.update({f"heal-ai-{name}{k}": Case(TRAINER, (0x9C000000 + 0x4D5E6F7 * k + 
 CASES.update({f"heal-ai2-{hp}-{k}": Case(TRAINER, (0x9C800000 + 0x2F4051F * k + hp * 0x10000) & 0xFFFFFFFF, None, 4,
                                          {**HEALER, (1, HP): u16(hp), (1, 0x06): u16(5)}, flags=0x07)
               for hp in (65, 75, 95) for k in range(6)})
+# Chlorophyll (34) in sun: the player at speed 100 uses Sunny Day (241) every turn at a wild Starly with it and
+# Tackle at speed 60 (first in sun) or 40 (second all the same), and without it at 60; and a trainer's Pokémon
+# with it, Sunny Day and Tackle at speed 60 under flags 0 and 1, the player using Tackle.
+CHLOROPHYLL = 34
+CASES.update({
+	**{f"chloro-wild-{name}-{k}": Case(WILD, (0xC7000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
+	                                   {**LONG, **player_move(241, 20), (0, 0x06): u16(100),
+	                                    (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0]),
+	                                    (1, 0x06): u16(speed), (1, ABILITY): bytes([ability])})
+	   for i, (name, speed, ability) in enumerate((("fast", 60, CHLOROPHYLL), ("slow", 40, CHLOROPHYLL),
+	                                              ("none", 60, 0)))
+	   for k in range(5)},
+	**{f"chloro-ai{flags}-{k}": Case(TRAINER, (0xC7800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF, None, 5,
+	                                  {**LONG, **player_move(33, 35), (0, 0x06): u16(100),
+	                                   (1, 0x0C): u16(241) + u16(33), (1, 0x2C): bytes([5, 35]),
+	                                   (1, 0x06): u16(60), (1, ABILITY): bytes([CHLOROPHYLL])}, flags=flags)
+	   for flags in (0, 1) for k in range(8)},
+})
 # Morning Sun (234, effect 132) under flag 2 (0x07): the trainer's Pokémon with it and Tackle at 50%, 75% or 95%,
 # slower than the player, the player using Rain Dance (240), Sandstorm (201), Hail (258), Sunny Day (241) or Tackle.
 SUN_WEATHER = {"rain": 240, "sand": 201, "hail": 258, "sun": 241, "none": 33}
