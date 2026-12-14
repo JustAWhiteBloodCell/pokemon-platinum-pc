@@ -196,6 +196,7 @@ enum class Command : std::uint16_t {
 	OpenTutorCosts = 748,
 	CloseTutorCosts = 749,
 	CountChangedRotom = 771,
+	OwnedRotomForms = 770,
 	LotteryNumber = 590,
 	BestIdMatch = 591,
 	BufferBoxMemberName = 593,

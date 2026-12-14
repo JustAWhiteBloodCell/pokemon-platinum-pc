@@ -24,6 +24,8 @@ struct BoxMember {
 	std::uint16_t trainerId = 0;
 	bool egg = false;
 	std::array<std::uint16_t, 11> nickname{};
+	std::uint16_t species = 0;  // as held, an egg's too
+	std::uint8_t form = 0;      // B + 0x18 bits 3-7 (saves.md, Forms)
 	bool operator==(const BoxMember &) const = default;
 };
 // The PC's slots: 18 boxes of 30 (saves.md, Boxes).

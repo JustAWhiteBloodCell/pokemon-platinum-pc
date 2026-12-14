@@ -171,13 +171,14 @@ void giveBoxMembers(script::Input &input, const formats::Save *save, std::span<c
 	std::vector<std::optional<script::BoxMember>> members(script::kBoxSlots);
 	for (std::size_t i = 0; save && i < save->boxes.size() && i < members.size(); ++i) {
 		if (const auto &m = save->boxes[i]) {
-			members[i] = script::BoxMember{static_cast<std::uint16_t>(m->trainerId()), m->egg(), m->nickname()};
+			members[i] = script::BoxMember{static_cast<std::uint16_t>(m->trainerId()), m->egg(), m->nickname(), m->species(),
+											m->form()};
 		}
 	}
 	for (const sim::wild::Boxed &b : boxed) {
 		if (b.slot < members.size()) {
 			members[b.slot] = script::BoxMember{static_cast<std::uint16_t>(b.pokemon.trainerId), b.pokemon.egg,
-												b.pokemon.nickname};
+												b.pokemon.nickname, b.pokemon.species, b.pokemon.form};
 		}
 	}
 	input.boxMembers = std::move(members);

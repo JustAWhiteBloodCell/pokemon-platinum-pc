@@ -90,6 +90,48 @@ std::uint8_t formOf(Machine &m, std::size_t slot) {
 	return form;
 }
 
+// 770 (script-commands/700-799.md, Command 770): five variables, set to 0, then the k-th to 1 where a Rotom of form
+// k (1-5) that is not an egg is in the party (with 772's forms), the Day Care or a PC box. Refused without all three.
+Result<Flow> onOwnedRotomForms(Machine &m) {
+	std::array<std::uint16_t, kOwnedRotomForms> outs{};
+	for (std::uint16_t &out : outs) {
+		auto got = m.u16();
+		if (!got) {
+			return std::unexpected(got.error());
+		}
+		out = *got;
+	}
+	const Input &in = m.input();
+	if (!in.partySpecies || !in.partyForms || !in.dayCare || !in.boxMembers) {
+		return fail("770 with no party, Day Care or boxes given");
+	}
+	std::array<bool, kRotomForms> owned{};
+	const auto own = [&](std::uint16_t species, bool egg, std::uint8_t form) {
+		if (species == kRotom && !egg && form < owned.size()) {
+			owned[form] = true;
+		}
+	};
+	for (std::size_t slot = 0; slot < in.partySpecies->size() && slot < in.partyForms->size(); ++slot) {
+		own((*in.partySpecies)[slot], false, formOf(m, slot));  // an egg's species is 0 here
+	}
+	for (const auto &d : *in.dayCare) {
+		if (d) {
+			own(d->species, false, d->form);
+		}
+	}
+	for (const auto &b : *in.boxMembers) {
+		if (b) {
+			own(b->species, b->egg, b->form);
+		}
+	}
+	for (std::size_t k = 0; k < kOwnedRotomForms; ++k) {
+		if (auto set = setVariable(m.state(), outs[k], owned[k + 1] ? 1 : 0); !set) {
+			return std::unexpected(set.error());
+		}
+	}
+	return Flow::Continue;
+}
+
 // 149 (script-commands/100-199.md, Command 149): a party slot (a value) and a variable, which gets that member's form
 // (formOf). Goes on at once.
 Result<Flow> onMemberForm(Machine &m) {
@@ -361,6 +403,7 @@ Result<Flow> onEffortTotal(Machine &m) {
 void addRibbonCommands(Commands &c) {
 	c.set(Command::RibbonCount, given(Command::RibbonCount, ribbonCountAnswer));
 	c.set(Command::HasRibbon, onHasRibbon);
+	c.set(Command::OwnedRotomForms, onOwnedRotomForms);
 	c.set(Command::GiveRibbon, onGiveRibbon);
 	c.set(Command::EffortTotal, onEffortTotal);
 	c.set(Command::CountChangedRotom, onCountChangedRotom);

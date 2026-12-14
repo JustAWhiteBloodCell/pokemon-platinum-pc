@@ -210,6 +210,13 @@ void unownList() {
 			 s->unownSeen[formats::unownForms - 1] == 27);
 }
 
+// A member's form: section B + 0x18 bits 3-7 (saves.md, Forms), which 770 reads for boxed Rotom.
+void memberForm() {
+	formats::PartyMember m;
+	m.section(1)[0x18] = 5 << 3 | 0x04;
+	PT_CHECK(m.form() == 5);
+}
+
 void picksTheNewerHalf() {
 	Blob c = chip();
 	fillHalf(c, 0, 9999, 2);
@@ -739,6 +746,7 @@ int main() {
 	extraSaveBit();
 	eggWaitingWord();
 	unownList();
+	memberForm();
 	writes();
 	boxes();
 	refuses();

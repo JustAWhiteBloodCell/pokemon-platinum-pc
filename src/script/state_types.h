@@ -290,6 +290,7 @@ inline constexpr std::uint16_t kRotom = 479;
 inline constexpr std::uint16_t kDeoxys = 386;
 inline constexpr std::uint8_t kDeoxysForms = 4;  // normal, attack, defence, speed (saves.md, Forms)
 inline constexpr std::uint8_t kRotomForms = 6;
+inline constexpr std::size_t kOwnedRotomForms = kRotomForms - 1;  // 770's variables, forms 1-5
 
 // The rows 774's list shows at most (script-commands/700-799.md, Command 774).
 inline constexpr std::uint8_t kListRows = 8;
@@ -584,6 +585,7 @@ struct DayCareAsk {
 struct DayCareMember {
 	std::uint16_t species = 0;
 	std::uint8_t level = 0, levelsGained = 0;
+	std::uint8_t form = 0;
 	bool operator==(const DayCareMember &) const = default;
 };
 inline constexpr std::size_t kDayCareSlots = 2;

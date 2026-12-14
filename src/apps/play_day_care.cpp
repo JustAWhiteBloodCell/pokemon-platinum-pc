@@ -92,7 +92,7 @@ void Game::giveDayCare(script::Input &told) const {
 	for (std::size_t n = 0; n < slots.size(); ++n) {
 		if (const auto &s = dayCare_.slots[n]) {
 			slots[n] = script::DayCareMember{s->pokemon.species, sim::day_care::levelWithGain(*s, data).value_or(0),
-											 sim::day_care::levelsGained(*s, data).value_or(0)};
+											 sim::day_care::levelsGained(*s, data).value_or(0), s->pokemon.form};
 		}
 	}
 	told.dayCare = slots;

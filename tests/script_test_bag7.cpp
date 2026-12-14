@@ -642,4 +642,34 @@ void bag7() {
 			PT_CHECK(script::start(t, one(bad), {0, 0, 0}) && !script::step(t, commands, one(bad)));
 		}
 	}
+	// 770: forms 1-5 of Rotom that are not eggs, from the party (with 772's forms), the Day Care and the boxes
+	// (tools/harness/script_rotom_owned.py); refused without any of the three.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(ownedRotomForms).u16(0x4080).u16(0x4081).u16(0x4082).u16(0x4083).u16(0x4084).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.partySpecies = std::vector<std::uint16_t>{387, 479, 0};
+		in.partyForms = std::vector<std::uint8_t>{1, 2, 5};  // a Turtwig's form and an egg's do not count
+		std::array<std::optional<script::DayCareMember>, script::kDayCareSlots> care{};
+		care[1] = script::DayCareMember{.species = 479, .form = 4};
+		in.dayCare = care;
+		std::vector<std::optional<script::BoxMember>> boxes(script::kBoxSlots);
+		boxes.back() = script::BoxMember{.species = 479, .form = 3};
+		boxes.front() = script::BoxMember{.egg = true, .species = 479, .form = 1};
+		in.boxMembers = boxes;
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x4080, 7));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		std::vector<std::uint16_t> got;
+		for (std::uint16_t v = 0x4080; v <= 0x4084; ++v) {
+			got.push_back(script::variable(s, v).value_or(0xEEEE));
+		}
+		PT_CHECK((got == std::vector<std::uint16_t>{0, 1, 1, 1, 0}));
+		script::Input none = in;
+		none.boxMembers.reset();
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), none));
+	}
 }
