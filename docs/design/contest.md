@@ -8,6 +8,13 @@ each rule below is `likely` until its harness record (`tools/harness/contest_*.p
 `docs/re/contest.md` then. The set-up before the stage (250, the computer entrants, the reseeded generator) is
 `confirmed` already.
 
+## What is built
+
+`src/sim/contest` holds the Visual round's values and score (`conditionValue`, `dressUpValue`, `visualScore`), the
+results (`totals`, `places`), the rounds by mode (`hasRound`) and the draws' sequence (`Draws`, the ties so far);
+`tests/contest_test.cpp` checks each against numbers worked from the rules. Still to come: the stage's state, Dance,
+Acting, 257 and the screens.
+
 ## What the script gives and takes
 
 250 sets up `script::ScriptState::Contest`: rank, category, mode, the party slot, the three computer entrants' rows
@@ -40,7 +47,7 @@ other screens.
 - the entrants: the player's Pokémon and the three computers' (level 10, the record's moves and contest stats);
 - each entrant's results record: Visual condition, Visual dress-up, Dance score, Acting score, place;
 - the round in play and its own state (below);
-- the field generator's word, advanced as the game advances it (below), and the contest's own generator for Acting.
+- the field generator's word and the Dance's computer dancers' own generators (below).
 
 Everything the stage reads is in this state and the round's inputs, so the same state and inputs give the same
 results.
@@ -71,8 +78,9 @@ seeded by one field draw each at the start of each Dance round.
 ### Dressing
 
 The player puts accessories from the save's accessory store on the Pokémon, on a theme (the stage set 250 drew,
-0-11). Up to 20 accessories. The computers' dress-up comes from contest_data member 2 by stage set. No draw changes
-the outcome (the dressing's four Twister calls: animation only, to be checked).
+0-11). Up to 20 accessories; only which are worn counts, not where. The computers' dress-up comes from contest_data
+member 2 by stage set. The dressing scores nothing and draws nothing that decides (its four Twister calls only place
+an accessory that has no position), so the time spent dressing changes no result.
 
 ### Visual
 
@@ -91,17 +99,30 @@ For each entrant:
 
 Four rounds, each entrant leading once. The song comes from the rank and category (no draw), and its tempo gives the
 step slot. A computer lead draws its steps' slots, timing and directions from its own generator; a computer backup
-draws, for each of the lead's steps, a time and a mistake roll. Every step is judged by its distance from the nearest
-half-slot against three thresholds, the same for the player and the computers; a backup's wrong direction is a miss.
-To come: the points per grade and the score.
+draws, for each of the lead's steps, a time and a mistake roll. Every step is judged by its distance in frames from the nearest
+half-slot against the dancer's four thresholds, the same for the player and the computers, giving a grade 0-4; a miss
+or a backup's wrong direction is grade 4. Grades 0-4 give 2, 2, 1, 1 and 0 points, summed over every judged step,
+lead's and backups', into the entrant's Dance score.
 
 ### Acting
 
-The entrants choose a move and a judge each turn. A move's appeal is its contest effect's base points (the table at
-ARM9 0x020F568C, by move data byte 0x0C) and the effect's routines. Each judge has a voltage. A computer chooses by a
-table of 165 rules (ARM9 0x02253C30) matched by turn and by conditions on its moves, points and the judges' voltage;
-each rule adds points to moves and judges, with four field draws per move and three per judge to break ties, and
-one more in some cases. To come: the turn order, the voltage, combos and repeats, the judges.
+The entrants choose a move and a judge each turn; last turn's move may not be chosen again (one effect keeps a move
+open). For each performer in turn order:
+
+1. the appeal starts at its contest effect's base points (0, 10, 20 or 30; the table at ARM9 0x020F568C, by move
+   data byte 0x0C), plus what the effect's own rule adds;
+2. a "next turn" effect from the turn before doubles it;
+3. the judge's voltage moves by +10 when the move's kind is the contest's category, -10 for the two opposite kinds,
+   else 0, kept within 0-50 (two effects stop rises or falls); reaching 50 adds 50, or 80 at the special judge.
+
+After the four: the effects that act at the turn's end, then +30, 20, 10 or 0 for 0, 1, 2 or 3 others on the same
+judge; a voltage at 50 goes back to 0. The next turn's order is by this turn's appeal, lowest first, unless an effect
+sets it (first, last, or effect 14's shuffle, four field draws); on a tie the later goes first.
+
+A computer chooses by a table of 165 rules (ARM9 0x02253C30) matched by turn and by conditions on its moves, points
+and the judges' voltage; each rule adds points to moves and judges, then four field draws per move and three per
+judge break ties, and one more in some cases. The judges' pool (contest_data member 1) is only where 250 draws the
+third judge from; in the rules only the special judge's place matters.
 
 ## Results
 
