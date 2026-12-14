@@ -1201,6 +1201,15 @@ CASES.update({f"blk450-{name}-{hp}-{k}": Case(
 	TRAINER, (0xB7800000 + 0x1D2E3F5 * k + move * 0x100 + hp) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, HP): u16(hp), (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=flags)
 	for name, move, flags in BLOCK_450 for hp in (200, 50) for k in range(6)})
+# Flag 2's U-turn (battle-moves.md, U-turn): U-turn (369) beside Tackle under flags 0x07, alone, with a reserve
+# weaker than the lead (Tackle only), and with a stronger one (Flamethrower, a Chimchar like the lead), the player at full HP
+# and at a quarter.
+UTURN_BENCH = {"alone": (), "weak": ((390, (33,)),), "strong": ((390, (53,)),)}
+CASES.update({f"uturn2-{bench}-{hp}-{k}": Case(
+	TRAINER, (0xB7C00000 + 0x1D2E3F5 * k + i * 0x1000 + hp) & 0xFFFFFFFF, None, 3,
+	{**LONG, (0, HP): u16(hp), (1, 0x0C): u16(369) + u16(33), (1, 0x2C): bytes([20, 35])},
+	switch="enemy", reserves=r, flags=0x07)
+	for i, (bench, r) in enumerate(UTURN_BENCH.items()) for hp in (200, 50) for k in range(6)})
 # Flag 2's Feint (battle-moves.md, Feint): Feint (364) beside Tackle under flags 0x07, at a player using Tackle or
 # Protect, or with the trainer's Pokémon badly poisoned.
 FEINT_SETUPS = {"plain": {}, "protect": {(0, 0x0C): u16(182) + u16(33), (0, 0x2C): bytes([10, 35])},

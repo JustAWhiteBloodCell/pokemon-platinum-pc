@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 
 namespace pt::sim::battle {
 namespace {
@@ -370,6 +371,114 @@ MoveKind lastKind(const Scoring &c) {
 	           : MoveKind::Physical;
 }
 
+// Flag 2's U-turn (battle-moves.md, U-turn): the draws' thresholds and the target's HP bands.
+constexpr std::uint8_t kUTurnThreatOdds = 64, kUTurnStayOdds = 64, kUTurnHighOdds = 64, kUTurnOdds = 128;
+constexpr std::uint32_t kUTurnHighHp = 70, kUTurnLowHp = 30;
+constexpr int kUTurnFall = -2;
+// The moves whose estimate draws (battle.md, The enemy's choice): not measured in U-turn's compare.
+constexpr std::array<std::uint16_t, 2> kDrawnEstimates{149, 222};
+
+// The AI's best estimate of `b`'s moves at the target, as U-turn's compare reads it (battle-moves.md, U-turn).
+Result<std::uint16_t> bestEstimate(const Scoring &c, const Battler &b, std::uint32_t speed) {
+	std::uint16_t best = 0;
+	for (const std::uint16_t id : b.moves) {
+		if (id == 0) {
+			continue;
+		}
+		if (std::ranges::contains(kDrawnEstimates, id)) {
+			return fail(std::format("battle: trainer AI flag 2's U-turn beside move {} is not measured", id));
+		}
+		auto m = moveOf(c.data, id);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		if ((*m)->effect == Effect::GyroBall && &b != &c.self) {
+			return fail("battle: trainer AI flag 2's U-turn with a reserve's Gyro Ball is not measured");
+		}
+		if (!aiDamaging(**m) || unestimated(**m)) {
+			continue;
+		}
+		const Move used = sported(charged(hidden(**m, b), b), c.sports);
+		auto d = aiEstimate(b, c.target, used, c.data, speed, c.targetSpeed, c.targetScreens, false);
+		if (!d) {
+			return std::unexpected(d.error());
+		}
+		best = std::max(best, *d);
+	}
+	return best;
+}
+
+// Whether the target has a move super effective on self (battle-moves.md, U-turn).
+Result<bool> threatened(const Scoring &c) {
+	for (const std::uint16_t id : c.target.moves) {
+		if (id == 0) {
+			continue;
+		}
+		auto m = moveOf(c.data, id);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		if (typeScore((*m)->type, c.self.types, c.data.types, kNeutralScore) >= kDoubleScore) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Flag 2's U-turn (battle-moves.md, U-turn): -1 at a target it hurts half or less; with a member to come in, -2 by
+// chance under a super-effective threat, and -2 by chance when no member is stronger; else +1s by the target's HP and
+// the order.
+Result<void> scoreUTurn(Scoring &c, std::size_t s, const Move &m) {
+	if (c.targetPartner != nullptr) {
+		return fail("battle: trainer AI flag 2's U-turn in a double battle is not measured");
+	}
+	if (moveScore(m, c.target, c.data) <= kHalfScore) {
+		c.score[s] -= 1;
+		return {};
+	}
+	if (c.selfReserves == 0) {
+		return {};
+	}
+	auto threat = threatened(c);
+	if (!threat) {
+		return std::unexpected(threat.error());
+	}
+	if (*threat) {
+		c.chance(s, kUTurnThreatOdds, kUTurnFall);
+	}
+	auto own = bestEstimate(c, c.self, c.selfSpeed);
+	if (!own) {
+		return std::unexpected(own.error());
+	}
+	bool stronger = false;
+	for (const Battler &r : c.selfBench) {
+		auto theirs = bestEstimate(c, r, 0);
+		if (!theirs) {
+			return std::unexpected(theirs.error());
+		}
+		if (*theirs > *own) {
+			stronger = true;
+			break;
+		}
+	}
+	if (!stronger && c.chance(s, kUTurnStayOdds, kUTurnFall)) {
+		return {};
+	}
+	const std::uint32_t hp = hpPercent(c.target);
+	if (hp > kUTurnHighHp) {
+		c.chance(s, kUTurnHighOdds, 1);
+		c.chance(s, kUTurnOdds, 1);
+	} else if (hp > kUTurnLowHp || c.chance(s, kUTurnOdds, 0)) {
+		c.chance(s, kUTurnOdds, 1);
+	}
+	if (!targetFirst(c, 0)) {
+		c.score[s] += 1;
+	} else {
+		c.chance(s, kUTurnOdds, 1);
+	}
+	return {};
+}
+
 Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 	const Battler &self = c.self, &target = c.target;
 	const std::uint32_t own = hpPercent(self), theirs = hpPercent(target);
@@ -475,6 +584,11 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::Dig || m.effect == Effect::Bounce) {
 		if (auto r = scoreCharge(c, s, m); !r) {
+			return r;
+		}
+	}
+	if (m.effect == Effect::UTurn) {
+		if (auto r = scoreUTurn(c, s, m); !r) {
 			return r;
 		}
 	}

@@ -74,6 +74,9 @@ struct Lasting {
 	std::size_t usedMoves = 0;  // the moves self has used, for Last Resort (battle-moves.md, Last Resort)
 	// Each side's party members that could come in, self's and the target's (battle-moves.md, Self-Destruct).
 	std::uint8_t selfReserves = 0, targetReserves = 0;
+	// Self's members able to come in, in a single battle: flag 2's U-turn compares their estimates (battle-moves.md,
+	// U-turn).
+	std::span<const Battler> selfBench;
 };
 // Whether flag 0's guess of a two-ability target's ability is walked for a move of `effect` (battle.md, The AI's
 // ability guess); the AI refuses the guess for any other.

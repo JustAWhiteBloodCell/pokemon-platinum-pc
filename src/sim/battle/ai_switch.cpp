@@ -356,7 +356,9 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
 	        .usedItem = state.usedItem[self], .usedMoves = usedCount(state.usedMoves[self]),
 	        .selfReserves = self % kSides == 0 ? state.playerReserves : state.reserves,
-	        .targetReserves = target % kSides == 0 ? state.playerReserves : state.reserves};
+	        .targetReserves = target % kSides == 0 ? state.playerReserves : state.reserves,
+	        .selfBench = self == 1 && state.count == 2 ? std::span<const Battler>(state.reserve.data(), state.reserves)
+	                                                   : std::span<const Battler>{}};
 }
 
 // Every flag's rule is what battle_ai.py showed for moves of effects 0, 18 and 19; other effects are refused. When the

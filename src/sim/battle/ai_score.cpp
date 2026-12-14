@@ -197,7 +197,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	          .targetProtects = lasting.targetProtects, .targetSeen = lasting.targetSeen,
 	          .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
 	          .usedItem = lasting.usedItem, .usedMoves = lasting.usedMoves,
-	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
+	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfBench = lasting.selfBench, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
 		if (self.moves[s] == 0) {

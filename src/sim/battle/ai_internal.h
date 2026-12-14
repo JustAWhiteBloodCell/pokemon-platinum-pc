@@ -48,6 +48,7 @@ struct Scoring {
 	std::uint16_t usedItem;
 	std::size_t usedMoves;
 	std::uint8_t selfReserves, targetReserves;
+	std::span<const Battler> selfBench;
 	std::uint32_t selfSpeed, targetSpeed, partnerSpeed;
 	std::array<const Move *, 4> moves{};
 	std::array<Move, 4> own{};  // each slot's move as the AI reads it: Hidden Power's type and power (battle.md)

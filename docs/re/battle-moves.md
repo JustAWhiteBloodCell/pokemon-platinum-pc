@@ -699,9 +699,27 @@ the first member always sent, 117 of 124; with a pass for the newcomer, 78 of 92
 
 **Not measured, refused by the engine:** a U-turn that knocks its target out with a member to send (the
 explainer reads both the replacement and the switch as coming, in an order not traced); U-turn onto Stealth
-Rock, in a double battle, and under the AI's flag 2 (which draws for it, in the explainer's reading). In the
-cases, a trainer's Pokémon that comes back keeps the HP of its party entry: a case's edit to the battler's HP
-is not kept when it goes back.
+Rock, in a double battle, flag 2's block in a double battle, and flag 2 beside Psywave or Magnitude, or with a
+reserve's Gyro Ball (their estimates draw or read speeds not compared). In the cases, a trainer's Pokémon that comes
+back keeps the HP of its party entry: a case's edit to the battler's HP is not kept when it goes back.
+
+**Flag 2** (`~/pt-explainer/out/ai-uturn-1b37.txt`, block 0x1B37), in order:
+1. At a target the move hurts half or less: -1, and nothing more.
+2. With no member of the AI's side able to come in: nothing more.
+3. When a move of the target's (any of its four, a status move too) is super effective on the AI's battler by type:
+   one draw, -2 at a low byte of 64 or more.
+4. Unless a member able to come in has a best estimate at the target above the battler's own (each its strongest
+   damaging move, estimated as in the AI's damage estimate): one draw, and at 64 or more -2 and nothing more.
+5. The target's HP above 70%: a draw for +1 at 64 or more, then one for +1 at 128 or more. Above 30%: one draw for +1
+   at 128 or more. At 30% or less: a draw at 128 or more leads to a second, +1 at 128 or more.
+6. The order test of [Payback](#payback): the AI first, or the tie's draw even, +1; else one draw for +1 at 128 or
+   more.
+
+`confirmed` by `battle_turns.py`'s uturn2 cases, the trainer's Chimchar with U-turn beside Tackle under flags 0x07
+against the Turtwig (whose Withdraw is Water, super effective on the Chimchar), at 200 HP and at 50, with a Chimchar
+behind it: the lead's partner from the case alone, one with Tackle, and one with Flamethrower, stronger than the lead's
+U-turn: 35 cases, 102 of 102 turns the same. Without the block, 0 of 32 turns the same; with no member ever stronger,
+1 of 13 of the Flamethrower cases.
 
 ## Ingrain
 
