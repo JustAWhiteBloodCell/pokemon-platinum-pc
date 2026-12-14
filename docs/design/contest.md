@@ -17,8 +17,8 @@ contest ([re/contest.md](../re/contest.md), C1-C3). `src/sim/contest_acting` pla
 bonus, the next order), with `tests/contest_acting_test.cpp`. `src/sim/contest_choice` picks a computer's move and
 judge from the ROM's rules (overlay 17), with `tests/contest_choice_test.cpp`. `src/sim/contest_dance` reads the
 songs and gives a round's tempo, judges a step (`judge`, `points`) and plans a computer lead's steps (`planLead`),
-with `tests/contest_dance_test.cpp`. Still to come: the computer backups' answers, the stage's state, 257 and the
-screens.
+and a computer backup's answers (`planBackup`), with `tests/contest_dance_test.cpp`. Still to come: the stage's state
+(rounds, passes and the player's input together), 257 and the screens.
 
 ## What the script gives and takes
 

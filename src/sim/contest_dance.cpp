@@ -18,6 +18,32 @@ constexpr std::uint8_t kUltra = 2, kDirections = 4, kHundred = 100;
 constexpr std::array<std::uint32_t, kKinds> kLatenessDivisor{4, 6};
 // The odd-slot draw at Ultra and Master: its low byte under this starts the slot over.
 constexpr std::uint8_t kOddSlotKeep = 0x80;
+// The mistake chance's terms (re/contest.md, C9): a skill's awkward direction, a change of direction, a change of beat
+// parity, and a long gap.
+constexpr std::array<std::uint8_t, 4> kAwkwardDirection{1, 2, 4, 3};  // by skill; 4 never comes up for skill 2's
+constexpr int kAwkward = 3, kTurn = 8, kOffBeat = 2, kLongGap = 5, kLongGapBeats = 8;
+// Frames a backup waits after a step: a slot less this.
+constexpr std::uint32_t kCooldownLess = 2;
+
+// A backup's reach by rank: ×2 at Normal and Great, ×1.5 at Ultra, ×1 at Master (truncated).
+int backupScale(int x, std::uint8_t rank) {
+	if (rank < kUltra) {
+		return 2 * x;
+	}
+	return rank == kUltra ? x + x / 2 : x;
+}
+
+int mistakeChance(std::uint8_t skill, std::span<const Step> leads, std::size_t i, std::uint8_t rank) {
+	const Step &lead = leads[i];
+	int m = lead.direction == kAwkwardDirection[skill % kAwkwardDirection.size()] ? kAwkward : 0;
+	if (i > 0) {
+		const Step &before = leads[i - 1];
+		m += before.direction != 0 && before.direction != lead.direction ? kTurn : 0;
+		m += before.beat % 2 != lead.beat % 2 ? kOffBeat : 0;
+		m += lead.beat - before.beat >= kLongGapBeats ? kLongGap : 0;
+	}
+	return backupScale(m, rank);
+}
 
 rom::Error tooShort(const char *what, std::size_t size, std::size_t need) {
 	return rom::Error{std::format("the Dance's {} table: {} bytes, not {}", what, size, need)};
@@ -182,6 +208,32 @@ rom::Result<LeadPlan> planLead(const Tables &tables, const Tempo &tempo, std::ui
 		}
 	}
 	return plan;
+}
+
+std::vector<Answer> planBackup(const Tables &tables, const Tempo &tempo, std::uint8_t rank, std::uint8_t skill,
+							   std::span<const Step> leadSteps, DancerLcg &lcg) {
+	const int reach = backupScale(tables.reach[skill % tables.reach.size()], rank);
+	const int half = tempo.roundFrames / 2;
+	const int cooldown = static_cast<int>(tempo.slot / kTimeUnit - kCooldownLess);
+	std::vector<Answer> out;
+	for (std::size_t i = 0; i < leadSteps.size(); ++i) {
+		const Step &lead = leadSteps[i];
+		const int base = static_cast<int>((lead.beat * (tempo.slot / 2) + kTimeUnit / 2) / kTimeUnit);
+		const int planned = std::max(0, base + lcg.next() % (reach + 2) - (reach / 2 + 1));
+		Answer a{.direction = lead.direction};
+		if (lcg.next() % kHundred < reach + mistakeChance(skill, leadSteps, i, rank)) {
+			do {
+				a.direction = static_cast<std::uint8_t>(lcg.next() % kDirections + 1);
+			} while (a.direction == lead.direction);
+		}
+		int frame = planned + half;
+		if (!out.empty()) {
+			frame = std::max(frame, out.back().frame + cooldown + 1);
+		}
+		a.frame = static_cast<std::uint16_t>(frame);
+		out.push_back(a);
+	}
+	return out;
 }
 
 int points(std::uint8_t value) { return value <= kMissed ? kPoints[value] : 0; }

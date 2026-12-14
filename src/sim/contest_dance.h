@@ -111,6 +111,18 @@ struct LeadPlan {
 [[nodiscard]] rom::Result<LeadPlan> planLead(const Tables &tables, const Tempo &tempo, std::uint8_t rank,
 											 std::uint8_t skill, DancerLcg &lcg);
 
+// A computer backup's answers to a lead's steps: for each, the frame it steps at (a half-round after its plan, and
+// never sooner than a slot less two frames after its last) and the direction (1-4). Draws from its own generator
+// (re/contest.md, C9): the plan's lateness, then a mistake roll, then on a mistake directions until one differs from
+// the lead's. Off-line only: a link contest's Cute and Smart scaling is not built.
+struct Answer {
+	std::uint16_t frame = 0;
+	std::uint8_t direction = 0;
+	bool operator==(const Answer &) const = default;
+};
+[[nodiscard]] std::vector<Answer> planBackup(const Tables &tables, const Tempo &tempo, std::uint8_t rank,
+											 std::uint8_t skill, std::span<const Step> leadSteps, DancerLcg &lcg);
+
 // The points a step's value gives its entrant's Dance score.
 [[nodiscard]] int points(std::uint8_t value);
 

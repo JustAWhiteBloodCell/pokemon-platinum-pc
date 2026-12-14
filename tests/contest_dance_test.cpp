@@ -62,6 +62,22 @@ void leads(const sd::Tables &t) {
 			PT_CHECK(i == 0 || plan->frames[i] - plan->frames[i - 1] > 8);
 		}
 	}
+	// Backups at Master answer a slot (15 frames) apart at the least, half a round later; a wrong answer's direction
+	// is never the lead's.
+	const std::vector<sd::Step> lead{{.frame = 15, .direction = 1, .beat = 2}, {.frame = 30, .direction = 4, .beat = 3},
+									 {.frame = 75, .direction = 2, .beat = 13}};
+	int wrong = 0;
+	for (std::uint32_t seed = 0; seed < 64; ++seed) {
+		sd::DancerLcg lcg{seed};
+		const std::vector<sd::Answer> a = sd::planBackup(t, master, kMaster, 0, lead, lcg);
+		PT_CHECK(a.size() == lead.size());
+		for (std::size_t i = 0; i < a.size(); ++i) {
+			PT_CHECK(a[i].direction >= 1 && a[i].direction <= 4 && a[i].frame >= master.roundFrames / 2);
+			PT_CHECK(i == 0 || a[i].frame - a[i - 1].frame >= 14);
+			wrong += a[i].direction != lead[i].direction;
+		}
+	}
+	PT_CHECK(wrong > 0);
 	sd::Tempo crowded = master;
 	crowded.leadSteps = 6;
 	sd::DancerLcg lcg{1};
@@ -168,6 +184,36 @@ void replaysTheGame(const sd::Tempo &t) {
 	}
 }
 
+// The computer backups' generator words before each pass's first answer (entrants 1 and 2), from the harness.
+constexpr std::array<std::array<std::uint32_t, 2>, 2> kBackupSeeds{{{0x348E, 0xFCAE}, {0x6AD8F660, 0x0D11C780}}};
+constexpr std::uint8_t kComputerSkill = 3;
+
+void replaysTheBackups(const sd::Tables &t, const sd::Tempo &normal) {
+	for (std::size_t r = 0; r < kSeen.size(); ++r) {
+		std::vector<sd::Step> leads;
+		for (const Seen &s : kSeen[r]) {
+			if (s.lead) {
+				leads.push_back(sd::judge(normal, s.frame, s.entrant, s.direction, std::nullopt));
+			}
+		}
+		for (std::uint8_t k = 1; k <= 2; ++k) {
+			sd::DancerLcg lcg{kBackupSeeds[r][k - 1u]};
+			const std::vector<sd::Answer> got = sd::planBackup(t, normal, kNormal, kComputerSkill, leads, lcg);
+			std::vector<sd::Answer> want;
+			for (const Seen &s : kSeen[r]) {
+				if (!s.lead && s.entrant == k) {
+					want.push_back({s.frame, s.direction});
+				}
+			}
+			if (got != want) {
+				std::printf("pass %zu entrant %u: first answer at %u, the game's %u\n", r + 1, k,
+							got.empty() ? 0 : got[0].frame, want.empty() ? 0 : want[0].frame);
+			}
+			PT_CHECK(got == want);
+		}
+	}
+}
+
 // The leads the harness saw at Normal (song 0): the dancer's generator before, its skill, the frames and directions
 // it planned, and the generator after.
 struct SeenLead {
@@ -233,6 +279,7 @@ void playersRom() {
 	std::printf("contest_dance_test: the player's ROM: Normal round %u frames\n", normal.roundFrames);
 	replaysTheGame(normal);
 	replaysTheLeads(*t, normal);
+	replaysTheBackups(*t, normal);
 }
 
 }  // namespace

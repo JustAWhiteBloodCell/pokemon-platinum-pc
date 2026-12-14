@@ -1,10 +1,10 @@
-"""The Dance (design/contest.md, Dance; re/contest.md, C7 and C8): a Normal cool contest in mode 1 (dressing, Visual, Dance,
+"""The Dance (design/contest.md, Dance; re/contest.md, C7-C9): a Normal cool contest in mode 1 (dressing, Visual, Dance,
 results), Turtwig given to the empty party; A is pressed for 8 frames in every 64. The state is saved as the Dance's
 main (0x0223DDD4, r0 the process, the app at +0x1C) first runs. As each round's seeds are drawn (0x0223EBB0) the
 app's slot (+0xB04), round length (+0xB08) and lead step count (+0xB1A) are read; the grader (0x0224DD90) is passed
 the thresholds (r1, at the dancer's +0x44); each judged step is read as it is queued (0x0224D6B0, r1 its 10-byte record: time,
 entrant, direction, grade, value, beat, lead or backup); each round's lead plan is read (EXPECTED_LEADS). Checked
-against what tests/contest_dance_test.cpp replays: the first two rounds' 24 steps and the four lead plans.
+against what tests/contest_dance_test.cpp replays: the first two passes' 24 steps, the four lead plans and the backups' generator words.
 About 5 min. usage: run.sh contest_dance.py ROM
 """
 import sys
@@ -45,6 +45,10 @@ EXPECTED_LEADS = [
     (0xB61E, 3, (18, 78, 108), (1, 1, 3), 0x27D387EF),
     (0x0, 0, (33, 78, 105), (1, 1, 1), 0xDDDD8657),
 ]
+# Each pass's computer backups (0x0224EE90, its dancer in r5: +0x36 the lead step it answers next, +0x37 the entrant):
+# the generator word (r0 of the draw that returns to 0x0224EF87) before the first answer's plan, in order.
+BACKUP_DRAW, NEXT_STEP, ENTRANT = 0x02094EA0, 0x36, 0x37
+EXPECTED_BACKUP_SEEDS = [(1, 0x348E), (2, 0xFCAE), (1, 0x6AD8F660), (2, 0x0D11C780)]
 FRAMES_RUN = 4400
 
 
@@ -71,7 +75,7 @@ def saved(nds: Nds) -> None:
 
 def dance(nds: Nds, frames: int = FRAMES_RUN) -> tuple[list, list, list, list]:
     nds.load(str(SAVED))
-    process, rounds, grader, steps, leads, back = [None], [], [], [], [], [None]
+    process, rounds, grader, steps, leads, back, seeds = [None], [], [], [], [], [None], []
 
     def app() -> int:
         return nds.u32(process[0] + APP_AT)
@@ -100,7 +104,12 @@ def dance(nds: Nds, frames: int = FRAMES_RUN) -> tuple[list, list, list, list]:
         r = nds.register("r1")
         leads.append((nds.u32(r + GENERATOR), nds.u8(r + SKILL), r))
 
-    hooks = {DANCE_MAIN: lambda a, n: process.__setitem__(0, nds.register("r0")), ROUND_SEEDS: on_seeds,
+    def on_draw(a, n):
+        dancer = nds.register("r5")
+        if (nds.register("r14") & ~1) == 0x0224EF86 and nds.u8(dancer + NEXT_STEP) == 0:
+            seeds.append((nds.u8(dancer + ENTRANT), nds.register("r0")))
+
+    hooks = {BACKUP_DRAW: on_draw, DANCE_MAIN: lambda a, n: process.__setitem__(0, nds.register("r0")), ROUND_SEEDS: on_seeds,
              GRADER: on_grade, QUEUE: on_queue, LEAD: on_lead}
     for a, f in hooks.items():
         nds.hook("exec", a, f)
@@ -110,7 +119,7 @@ def dance(nds: Nds, frames: int = FRAMES_RUN) -> tuple[list, list, list, list]:
     for a in list(hooks) + [back[0]]:
         if a is not None:
             nds.hook("exec", a, None)
-    return rounds, grader, steps, leads
+    return rounds, grader, steps, leads, seeds
 
 
 def main() -> int:
@@ -123,7 +132,9 @@ def main() -> int:
         print("ok  " if ok else "FAIL", what)
 
     saved(nds)
-    rounds, grader, steps, leads = dance(nds)
+    rounds, grader, steps, leads, seeds = dance(nds)
+    got = seeds[:len(EXPECTED_BACKUP_SEEDS)]
+    check(got == EXPECTED_BACKUP_SEEDS, "backups' first words " + ", ".join(f"{k}: {w:#x}" for k, w in got))
     planned = [x for x in leads if len(x) == 5]
     check(len(planned) == len(EXPECTED_LEADS), f"{len(planned)} lead plans")
     for got, want in zip(planned, EXPECTED_LEADS):
