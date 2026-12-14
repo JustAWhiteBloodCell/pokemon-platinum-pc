@@ -81,6 +81,9 @@ public:
 	// An Acting computer's one more draw when its move pleases no judge: its low byte against the rank's odds of
 	// avoiding the player's judge.
 	[[nodiscard]] std::uint8_t avoidance();
+	// A Dance turn's start: one draw for each computer dancer (entrants `humans` to 3), the high half seeding its own
+	// generator; the humans' are 0.
+	[[nodiscard]] std::array<std::uint16_t, kEntrants> danceSeeds(std::uint8_t humans);
 	// The results' tie draws, one for each entrant in order.
 	[[nodiscard]] std::array<std::uint16_t, kEntrants> ties();
 	[[nodiscard]] std::uint32_t field() const { return field_.state; }

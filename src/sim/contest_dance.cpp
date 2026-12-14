@@ -144,7 +144,7 @@ Step judge(const Tempo &tempo, std::uint16_t frame, std::uint8_t entrant, std::u
 				answered = &lead;
 			}
 		}
-		if (answered == nullptr || (s.grade == 0 && answered->direction != direction)) {
+		if (answered == nullptr || answered->direction != direction) {
 			s.grade = kMissedGrade;
 			s.value = kMissed;
 		}
@@ -226,12 +226,55 @@ std::vector<Answer> planBackup(const Tables &tables, const Tempo &tempo, std::ui
 				a.direction = static_cast<std::uint8_t>(lcg.next() % kDirections + 1);
 			} while (a.direction == lead.direction);
 		}
-		int frame = planned + half;
-		if (!out.empty()) {
-			frame = std::max(frame, out.back().frame + cooldown + 1);
-		}
-		a.frame = static_cast<std::uint16_t>(frame);
+		a.frame = static_cast<std::uint16_t>(
+			out.empty() ? planned + half : std::max(planned + half, out.back().frame + cooldown + 1));
 		out.push_back(a);
+	}
+	return out;
+}
+
+rom::Result<std::vector<Step>> playPass(const Tables &tables, const Tempo &tempo, std::uint8_t rank, std::uint8_t lead,
+										 const std::array<Dancer, kEntrants> &dancers,
+										 std::array<DancerLcg, kEntrants> &lcgs, std::span<const Press> presses) {
+	if (lead >= kEntrants) {
+		return std::unexpected(rom::Error{std::format("a Dance pass led by entrant {}", lead)});
+	}
+	std::vector<Step> leads;
+	if (dancers[lead].computer) {
+		auto plan = planLead(tables, tempo, rank, dancers[lead].skill, lcgs[lead]);
+		if (!plan) {
+			return std::unexpected(plan.error());
+		}
+		const int wait = static_cast<int>(tempo.slot / kTimeUnit - kCooldownLess) + 1;
+		int last = -wait;
+		for (std::size_t i = 0; i < plan->frames.size(); ++i) {
+			last = std::max<int>(plan->frames[i], last + wait);
+			leads.push_back(judge(tempo, static_cast<std::uint16_t>(last), lead,
+								  static_cast<std::uint8_t>(plan->directions[i] + 1), std::nullopt));
+		}
+	} else {
+		for (const Press &p : presses) {
+			if (p.entrant == lead) {
+				leads.push_back(judge(tempo, p.frame, lead, p.direction, std::nullopt));
+			}
+		}
+	}
+	std::vector<Step> out = leads;
+	for (std::uint8_t k = 0; k < kEntrants; ++k) {
+		if (k == lead) {
+			continue;
+		}
+		if (dancers[k].computer) {
+			for (const Answer &a : planBackup(tables, tempo, rank, dancers[k].skill, leads, lcgs[k])) {
+				out.push_back(judge(tempo, a.frame, k, a.direction, leads));
+			}
+			continue;
+		}
+		for (const Press &p : presses) {
+			if (p.entrant == k) {
+				out.push_back(judge(tempo, p.frame, k, p.direction, leads));
+			}
+		}
 	}
 	return out;
 }

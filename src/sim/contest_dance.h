@@ -84,8 +84,8 @@ struct Nearest {
 };
 [[nodiscard]] Nearest nearestBeat(const Tempo &tempo, std::uint16_t frame);
 
-// Judges a lead's step, or a backup's against the lead's steps of the round (those at the backup's beat less
-// beats / 2 with the same direction count; another direction or no step there is kMissed).
+// Judges a lead's step, or a backup's against the lead's steps of the pass (the one at the backup's beat less
+// beats / 2, in the same direction, counts; another direction or no step there is kMissed).
 [[nodiscard]] Step judge(const Tempo &tempo, std::uint16_t frame, std::uint8_t entrant, std::uint8_t direction,
 						 std::optional<std::span<const Step>> leadSteps);
 
@@ -122,6 +122,26 @@ struct Answer {
 };
 [[nodiscard]] std::vector<Answer> planBackup(const Tables &tables, const Tempo &tempo, std::uint8_t rank,
 											 std::uint8_t skill, std::span<const Step> leadSteps, DancerLcg &lcg);
+
+// A dancer of the round: a computer, with its skill, or a human whose presses are given.
+struct Dancer {
+	bool computer = true;
+	std::uint8_t skill = 0;
+};
+// A human's press in a pass: its frame and direction (1-4).
+struct Press {
+	std::uint8_t entrant = 0;
+	std::uint16_t frame = 0;
+	std::uint8_t direction = 0;
+};
+// One pass of a lead's turn (re/contest.md, C10): the lead's steps (planned by a computer, or a human lead's presses),
+// each stepped no sooner than a slot less 2 frames after the last, then the backups' answers and the human backups'
+// presses, all judged. A turn is two passes; each computer's generator runs on from one to the next, seeded at the
+// turn's start by Draws::danceSeeds.
+[[nodiscard]] rom::Result<std::vector<Step>> playPass(const Tables &tables, const Tempo &tempo, std::uint8_t rank,
+													  std::uint8_t lead, const std::array<Dancer, kEntrants> &dancers,
+													  std::array<DancerLcg, kEntrants> &lcgs,
+													  std::span<const Press> presses);
 
 // The points a step's value gives its entrant's Dance score.
 [[nodiscard]] int points(std::uint8_t value);

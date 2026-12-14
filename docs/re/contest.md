@@ -14,9 +14,10 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
 | C4 | An Acting turn: each appeal is the effect's base points and what the effect adds, doubled after effect 11; the judge's voltage moves 10 up for the category's kind and down for the two after the next, and a judge at 50 stays full to the turn's end (+50 to the one who fills it), then 0; the share bonus is 30, 20, 10, 0 for 0-3 others on the judge; the next order is the lowest appeal first, effect 1's users first, and among equal keys the later performer earlier. | `confirmed` for effects 1, 5, 11, 13 and 17 in C4's run; `likely` for the other effects and the special judge's 80 |
 | C5 | A computer's Acting choice: the rules (overlay 17 + 0x18AF0) for its position score its moves by condition and target, skill 3 adding the fourth points; a move shown last turn is skipped; four move draws and three judge draws break ties, and when the chosen move pleases no judge one more draw's low byte under 230 (Normal) takes 100 from the player's judge. Conditions 1 and 13 never hold in four turns. | `confirmed` for 12 choices at Normal rank, skill 3; `likely` for the other ranks, skills and conditions not met |
 | C6 | A computer entrant's Visual condition comes from its record in contest_data member 0: the stats at +0x1A (cool, beauty, cute, smart, tough) and sheen at +0x1F, with no held item. | `confirmed` for two records in C3's run |
-| C7 | A Dance round: the song (overlay 17 + 0x17F44, chosen by rank and category at + 0x17FEC) gives a slot of 18,000,000 / BPM in 1/10000 frame, the lead's step count (byte +5) and the four thresholds (bytes +8..+B); the kind (+ 0x17E84) gives 16 or 12 slots, so a round is (slot × slots + 5000) / 10000 frames and has twice as many beats. A step goes to the nearest beat (beat k at (k × slot / 2 + 5000) / 10000, the earlier on a tie); its distance against the thresholds gives grade and value (0,0), (0,1), (1,2), (1,3), else (2,4); a backup's step with no lead step a half-round earlier, or with grade 0 and another direction, is (2,4). Values give 2, 2, 1, 1, 0 points. | `confirmed` for 24 steps of a Normal cool contest; `likely` for kind 1 and the other songs |
+| C7 | A Dance round: the song (overlay 17 + 0x17F44, chosen by rank and category at + 0x17FEC) gives a slot of 18,000,000 / BPM in 1/10000 frame, the lead's step count (byte +5) and the four thresholds (bytes +8..+B); the kind (+ 0x17E84) gives 16 or 12 slots, so a round is (slot × slots + 5000) / 10000 frames and has twice as many beats. A step goes to the nearest beat (beat k at (k × slot / 2 + 5000) / 10000, the earlier on a tie); its distance against the thresholds gives grade and value (0,0), (0,1), (1,2), (1,3), else (2,4); a backup's step with no lead step a half-round earlier, or in another direction, is (2,4). Values give 2, 2, 1, 1, 0 points. | `confirmed` for 24 steps of a Normal cool contest; `likely` for kind 1 and the other songs |
 | C8 | A computer lead's steps, from its own generator: slots drawn % (beats / 4), redrawn on 0 or a used one (at Ultra and Master % (beats / 2) of half slots, none next to another, and an odd slot keeps only when one more draw's low byte is ≥ 0x80); in ascending slot order each step's frame is (slot × slot length + 5000) / 10000 plus one draw % (j + 2) − (j / 2 + 1), with j the skill's reach (overlay 17 + 0x19940: 1-4) ×2 Normal, ×1 Great, ÷2 Ultra, ÷3 Master; a step early or W frames late lands W − 1 frames late (W a quarter slot, a sixth for kind 1); the first direction is a draw % 4, each middle one copies the last when a draw % 100 is under the rank's chance (+ 0x19944: 90, 40, 0, 0) else draws % 4, and the last always draws. | `confirmed` at Normal for four plans; `likely` above Normal |
 | C9 | A computer backup answers each lead step from its own generator: planned = (beat × slot / 2 + 5000) / 10000 + draw % (j + 2) − (j / 2 + 1), at least 0, with j the skill's reach ×2 Normal and Great, ×1.5 Ultra, ×1 Master; then a draw % 100 under j + m is a mistake, and draws % 4 + 1 until the direction differs from the lead's; else the lead's direction. m: +3 when the lead's direction (1-4) is the skill's awkward one (1, 2, 4, 3 for skills 0-3), +8 for a change of direction, +2 for a change of beat parity, +5 for 8 beats or more since the last, scaled as j. It steps half a round after the plan, but never within a slot less 2 frames (13 at 120 BPM) of its last step. | `confirmed` for the first two passes of a Normal contest; the rest `likely` |
+| C10 | A whole Dance: four turns, each lead once in the stage's order, each turn two passes; at a turn's start one field draw per computer (entrants 1-3) seeds its generator, which runs on through both passes; a lead, like a backup, steps no sooner than a slot less 2 frames after its last step. Every step judged, lead's and backups', adds its points to the dancer's score. | `confirmed` for a Normal cool contest: 96 steps and the four scores |
 
 ### C1-C3: a real contest
 
@@ -67,8 +68,7 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
   steps each) as the game did, and the round-1 scores 0, 5, 4, 5 follow from the points. The step at frame 214 goes
   to beat 28 (210) rather than 29 (218): the tie goes to the earlier beat. The backups' directions here equal the
   lead's, so the explainer's direction map (0x0224DD5C) is the identity for kind 0.
-- **Not seen**: kind 1 (Ultra and Master cool and beauty), a backup's grade-1 step in the wrong direction, and the
-  computers' own step draws (the explainer is asked to re-read them).
+- **Not seen**: kind 1 (Ultra and Master cool and beauty). C10's run shows a wrong direction misses at grade 1 too.
 
 ### C8: a computer lead's steps
 
@@ -92,3 +92,14 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
 - **Structure**: each lead's turn has two passes of 240 frames (lead, then backups), and the field reseeds the
   computers only at the turn's start; the second pass's lead plan continues the lead's generator.
 - **Not seen**: ranks above Normal and the link contest's Cute and Smart scaling (not built).
+
+### C10: a whole Dance
+
+- **Run**: `tools/harness/contest_dance.py` reads the field generator's word as each turn starts, every judged step
+  (96, in 8 passes), and the scores (app +0xAF6) as the Dance's main last runs: 8, 32, 28, 20.
+- **Seen**: `tests/contest_dance_test.cpp` plays the Dance from those four words and the player's presses (entrant 0,
+  A held 8 frames in every 64): every step, frame, direction, grade, value and beat, and the four scores, are the
+  game's. Two rules came from it: a lead's third step planned at 90 stepped at 92, 14 frames after its second (the
+  wait after a step holds for leads too); and backups in the wrong direction at grade 1 are misses.
+- **Not seen**: the copy of the scores into the work's records (+0x12C, by the explainer's reading), a human lead
+  pressing more than the song's step count, ranks above Normal.

@@ -1,11 +1,13 @@
 // The Dance's tables, tempo and judging (docs/design/contest.md, Dance): synthetic tables, and the steps a real
-// contest's first two rounds judged and the computer leads' plans (tools/harness/contest_dance.py).
+// contest's Dance judged, the computer leads' plans and the scores (tools/harness/contest_dance.py).
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <tuple>
 #include <vector>
 
+#include "contest_dance_seen.h"
 #include "rom_fixture.h"
 #include "sim/contest_dance.h"
 
@@ -124,94 +126,67 @@ void beats() {
 	PT_CHECK(sd::points(0) == 2 && sd::points(3) == 1 && sd::points(sd::kMissed) == 0);
 }
 
-// The steps a Normal cool contest judged in its first two rounds, entrant 3 leading: frame, entrant, direction,
-// grade, value, beat, and whether a lead step.
-struct Seen {
-	std::uint16_t frame;
-	std::uint8_t entrant, direction, grade, value, beat;
-	bool lead;
-};
-constexpr std::array<std::array<Seen, 12>, 2> kSeen{{
-	{{{17, 3, 2, 0, 0, 2, true},
-	  {31, 3, 2, 0, 0, 4, true},
-	  {63, 3, 3, 1, 2, 8, true},
-	  {130, 2, 2, 2, 4, 17, false},
-	  {133, 0, 4, 2, 4, 18, false},
-	  {138, 1, 2, 1, 2, 18, false},
-	  {149, 2, 2, 0, 0, 20, false},
-	  {152, 1, 2, 0, 0, 20, false},
-	  {165, 0, 4, 2, 4, 22, false},
-	  {179, 1, 3, 0, 0, 24, false},
-	  {180, 2, 3, 0, 0, 24, false},
-	  {197, 0, 4, 2, 4, 26, false}}},
-	{{{33, 3, 2, 1, 2, 4, true},
-	  {48, 3, 2, 1, 2, 6, true},
-	  {91, 3, 1, 0, 0, 12, true},
-	  {148, 2, 2, 0, 0, 20, false},
-	  {150, 0, 4, 2, 4, 20, false},
-	  {151, 1, 2, 0, 0, 20, false},
-	  {166, 2, 2, 0, 0, 22, false},
-	  {168, 1, 2, 1, 2, 22, false},
-	  {182, 0, 4, 2, 4, 24, false},
-	  {207, 2, 1, 1, 2, 28, false},
-	  {214, 0, 4, 2, 4, 28, false},
-	  {214, 1, 1, 2, 4, 28, false}}},
-}};
-// Each entrant's score after round 1, as the game kept it.
-constexpr std::array<int, sc::kEntrants> kAfterRound1{0, 5, 4, 5};
+// The whole Dance of a Normal cool contest, from the field's word at each turn and the player's presses: every step
+// the game judged, and the scores.
+constexpr std::array<std::uint8_t, 4> kLeads{3, 2, 1, 0};
+constexpr std::uint8_t kComputerSkill = 3, kHumans = 1, kPasses = 2;
 
-void replaysTheGame(const sd::Tempo &t) {
-	std::array<int, sc::kEntrants> score{};
-	for (std::size_t r = 0; r < kSeen.size(); ++r) {
-		std::vector<sd::Step> leads;
-		for (const Seen &s : kSeen[r]) {
-			const sd::Step got = s.lead ? sd::judge(t, s.frame, s.entrant, s.direction, std::nullopt)
-										: sd::judge(t, s.frame, s.entrant, s.direction, leads);
-			const sd::Step want{s.frame, s.entrant, s.direction, s.grade, s.value, s.beat};
-			if (got != want) {
-				std::printf("round %zu frame %u entrant %u: grade %u value %u beat %u, the game %u %u %u\n", r + 1,
-							s.frame, s.entrant, got.grade, got.value, got.beat, s.grade, s.value, s.beat);
-			}
-			PT_CHECK(got == want);
-			if (s.lead) {
-				leads.push_back(got);
-			}
-			score[s.entrant] += sd::points(got.value);
-		}
-		if (r == 0) {
-			PT_CHECK(score == kAfterRound1);
-		}
-	}
+bool earlier(const sd::Step &a, const sd::Step &b) {
+	return std::tie(a.frame, a.entrant) < std::tie(b.frame, b.entrant);
 }
 
-// The computer backups' generator words before each pass's first answer (entrants 1 and 2), from the harness.
-constexpr std::array<std::array<std::uint32_t, 2>, 2> kBackupSeeds{{{0x348E, 0xFCAE}, {0x6AD8F660, 0x0D11C780}}};
-constexpr std::uint8_t kComputerSkill = 3;
-
-void replaysTheBackups(const sd::Tables &t, const sd::Tempo &normal) {
-	for (std::size_t r = 0; r < kSeen.size(); ++r) {
-		std::vector<sd::Step> leads;
-		for (const Seen &s : kSeen[r]) {
-			if (s.lead) {
-				leads.push_back(sd::judge(normal, s.frame, s.entrant, s.direction, std::nullopt));
-			}
+void replaysTheDance(const sd::Tables &t, const sd::Tempo &normal) {
+	std::array<sd::Dancer, sc::kEntrants> dancers{};
+	dancers[0] = {.computer = false};
+	for (std::size_t k = kHumans; k < dancers.size(); ++k) {
+		dancers[k] = {.computer = true, .skill = kComputerSkill};
+	}
+	std::array<int, sc::kEntrants> score{};
+	for (std::size_t turn = 0; turn < kLeads.size(); ++turn) {
+		sc::Draws draws{test::kDanceTurnWords[turn]};
+		const auto seeds = draws.danceSeeds(kHumans);
+		std::array<sd::DancerLcg, sc::kEntrants> lcgs{};
+		for (std::size_t k = 0; k < lcgs.size(); ++k) {
+			lcgs[k].state = seeds[k];
 		}
-		for (std::uint8_t k = 1; k <= 2; ++k) {
-			sd::DancerLcg lcg{kBackupSeeds[r][k - 1u]};
-			const std::vector<sd::Answer> got = sd::planBackup(t, normal, kNormal, kComputerSkill, leads, lcg);
-			std::vector<sd::Answer> want;
-			for (const Seen &s : kSeen[r]) {
-				if (!s.lead && s.entrant == k) {
-					want.push_back({s.frame, s.direction});
+		for (std::uint8_t pass = 0; pass < kPasses; ++pass) {
+			const auto at = static_cast<std::uint8_t>(turn * kPasses + pass);
+			std::vector<sd::Press> presses;
+			std::vector<sd::Step> want;
+			for (const test::SeenStep &s : test::kDanceSteps) {
+				if (s.pass != at) {
+					continue;
+				}
+				want.push_back({s.frame, s.entrant, s.direction, s.grade, s.value, s.beat});
+				if (s.entrant < kHumans) {
+					presses.push_back({s.entrant, s.frame, s.direction});
 				}
 			}
-			if (got != want) {
-				std::printf("pass %zu entrant %u: first answer at %u, the game's %u\n", r + 1, k,
-							got.empty() ? 0 : got[0].frame, want.empty() ? 0 : want[0].frame);
+			auto got = sd::playPass(t, normal, kNormal, kLeads[turn], dancers, lcgs, presses);
+			PT_CHECK(got.has_value());
+			if (!got) {
+				continue;
 			}
-			PT_CHECK(got == want);
+			std::ranges::sort(want, earlier);
+			std::ranges::sort(*got, earlier);
+			if (*got != want) {
+				std::printf("Dance pass %u: %zu steps, the game's %zu\n", at + 1u, got->size(), want.size());
+				for (std::size_t i = 0; i < std::min(got->size(), want.size()); ++i) {
+					if ((*got)[i] != want[i]) {
+						std::printf("  frame %u entrant %u: value %u, the game's frame %u entrant %u value %u\n",
+									(*got)[i].frame, (*got)[i].entrant, (*got)[i].value, want[i].frame,
+									want[i].entrant, want[i].value);
+						break;
+					}
+				}
+			}
+			PT_CHECK(*got == want);
+			for (const sd::Step &s : *got) {
+				score[s.entrant] += sd::points(s.value);
+			}
 		}
 	}
+	PT_CHECK(score == test::kDanceScores);
 }
 
 // The leads the harness saw at Normal (song 0): the dancer's generator before, its skill, the frames and directions
@@ -277,9 +252,8 @@ void playersRom() {
 	PT_CHECK(normal.slot == 150000 && normal.roundFrames == 240 && normal.leadSteps == 3 && normal.beats == 32);
 	PT_CHECK((normal.thresholds == std::array<std::uint8_t, 4>{2, 2, 3, 3}));
 	std::printf("contest_dance_test: the player's ROM: Normal round %u frames\n", normal.roundFrames);
-	replaysTheGame(normal);
 	replaysTheLeads(*t, normal);
-	replaysTheBackups(*t, normal);
+	replaysTheDance(*t, normal);
 }
 
 }  // namespace

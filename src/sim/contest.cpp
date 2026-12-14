@@ -169,6 +169,14 @@ Draws::ChoiceDraws Draws::choice() {
 
 std::uint8_t Draws::avoidance() { return static_cast<std::uint8_t>(field_.next() & 0xFF); }
 
+std::array<std::uint16_t, kEntrants> Draws::danceSeeds(std::uint8_t humans) {
+	std::array<std::uint16_t, kEntrants> out{};
+	for (std::size_t k = humans; k < out.size(); ++k) {
+		out[k] = field_.next();
+	}
+	return out;
+}
+
 std::array<std::uint16_t, kEntrants> Draws::ties() {
 	std::array<std::uint16_t, kEntrants> out{};
 	for (auto &t : out) {
