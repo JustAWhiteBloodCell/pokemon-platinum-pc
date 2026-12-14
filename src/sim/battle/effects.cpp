@@ -31,6 +31,11 @@ Result<void> played(std::uint16_t id, const Data &data) {
 	return {};
 }
 
+bool playedIn(std::uint16_t id, const Data &data, bool doubles) {
+	auto found = moveOf(data, id);
+	return found && playedIn(**found, doubles);
+}
+
 Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std::uint8_t target, const Data &data,
                     Turn &turn) {
 	Battler &self = state.battlers[who], &foe = state.battlers[target];

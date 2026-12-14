@@ -79,20 +79,28 @@ std::vector<Place> readOrder(std::istream &in) {
 }
 
 // What the engine refuses in `b` up front, as keys: its moves, held item and ability (the ranking's, in
-// tests/battle_turn_record_test.cpp).
-std::set<std::string> refusals(const sim::battle::Battler &b, const sim::battle::Data &data) {
+// tests/battle_turn_record_test.cpp), and those it measures only in the other kind of battle than `doubles`.
+// A trainer's battle kind for a double battle (formats/trainer.h).
+constexpr std::uint8_t kDoubleKind = 2;
+
+std::set<std::string> refusals(const sim::battle::Battler &b, const sim::battle::Data &data, bool doubles) {
 	using namespace sim::battle;
 	std::set<std::string> out;
+	const char *battle = doubles ? "a double" : "a single";
 	for (const std::uint16_t m : b.moves) {
 		if (m != 0 && !played(m, data)) {
 			out.insert(std::format("move {} (effect {})", m, data.moves[m].effect));
+		} else if (m != 0 && !playedIn(m, data, doubles)) {
+			out.insert(std::format("move {} (effect {}) in {} battle", m, data.moves[m].effect, battle));
 		}
 	}
 	if (!holdPlayed(b.item, data) || (!holdInert(b.item, data) && b.ability == kKlutz)) {
 		out.insert(std::format("item {}", b.item));
 	}
-	if (!abilityPlayed(b, false)) {
+	if (!abilityPlayed(b, doubles)) {
 		out.insert(std::format("ability {}", b.ability));
+	} else if (doubles && !abilityActsInDoubles(b.ability)) {
+		out.insert(std::format("ability {} in a double battle", b.ability));
 	}
 	return out;
 }
@@ -417,7 +425,6 @@ ScriptBattles scriptBattlesOf(rom::Bytes file, std::uint16_t fileNumber, std::si
 // items in a double or multi battle, or one it does not play, a multi battle's partner's not looked at.
 std::set<std::string> trainerRefusals(const formats::trainer::Trainer &trainer, bool multi, bool partner,
                                       const sim::battle::Data &data) {
-	constexpr std::uint8_t kDoubleKind = 2;
 	std::set<std::string> out;
 	const bool items = std::ranges::any_of(trainer.items, [](std::uint16_t item) { return item != 0; });
 	if (items && ((multi && !partner) || trainer.battleKind == kDoubleKind)) {
@@ -554,6 +561,7 @@ int main(int argc, char **argv) {
 		std::set<std::uint16_t> partners;  // and of them, the player's partners
 		bool companion = false;            // whether the companion walks with the player here
 		std::set<std::uint16_t> companions;  // the trainers it may be
+		std::vector<std::pair<std::uint16_t, Met>> wildMet;
 		for (std::size_t z = 0; z < world->zonePlaces.size(); ++z) {
 			if (world->zonePlaces[z] != place.id) {
 				continue;
@@ -562,18 +570,7 @@ int main(int argc, char **argv) {
 			if (r < world->records.size() && world->records[r]) {
 				for (const auto &[species, met] : wildOf(*world->records[r])) {
 					++wild;
-					for (const std::uint32_t personality : {0u, 1u}) {  // the first ability, then the second
-						auto b = sim::battle::fixedPokemon(species, met.level, personality, 0, data);
-						const std::set<std::string> keys =
-							b ? refusals(*b, data) : std::set<std::string>{"no Pokémon"};
-						const char *way = kWayNames[static_cast<std::size_t>(met.way)];
-						for (const std::string &k : keys) {
-							found[k].insert(std::format("wild {} ({})", species, way));
-							if (met.way <= Way::Time) {
-								early.insert(k);
-							}
-						}
-					}
+					wildMet.emplace_back(species, met);
 				}
 			}
 			std::set<std::uint16_t> numbers;  // the scripts the zone's events and level scripts name
@@ -632,13 +629,28 @@ int main(int argc, char **argv) {
 		if (companion) {
 			multi.insert(battled.begin(), battled.end());
 		}
+		// The wild Pokémon, two at a time beside the companion (battle-doubles.md), else one.
+		for (const auto &[species, met] : wildMet) {
+			for (const std::uint32_t personality : {0u, 1u}) {  // the first ability, then the second
+				auto b = sim::battle::fixedPokemon(species, met.level, personality, 0, data);
+				const std::set<std::string> keys =
+					b ? refusals(*b, data, companion) : std::set<std::string>{"no Pokémon"};
+				const char *way = kWayNames[static_cast<std::size_t>(met.way)];
+				for (const std::string &k : keys) {
+					found[k].insert(std::format("wild {} ({})", species, way));
+					if (met.way <= Way::Time) {
+						early.insert(k);
+					}
+				}
+			}
+		}
 		// The companion fights beside the player: its party, its being one Pokémon, and its AI.
 		for (const std::uint16_t t : companions) {
 			std::set<std::string> refused = aiRefusals(t, true, data);
 			refused.merge(trainerRefusals(data.trainers[t], true, true, data));
 			if (auto party = sim::battle::trainerParty(t, data)) {
 				for (const auto &b : *party) {
-					refused.merge(refusals(b, data));
+					refused.merge(refusals(b, data, true));
 				}
 			}
 			for (const std::string &k : refused) {
@@ -664,8 +676,9 @@ int main(int argc, char **argv) {
 				early.insert(k);
 				continue;
 			}
+			const bool doubles = multi.contains(t) || data.trainers[t].battleKind == kDoubleKind;
 			for (const auto &b : *party) {
-				for (const std::string &k : refusals(b, data)) {
+				for (const std::string &k : refusals(b, data, doubles)) {
 					found[k].insert(std::format("trainer {}", t));
 					early.insert(k);
 					storyRefused.insert(t);
@@ -706,7 +719,7 @@ int main(int argc, char **argv) {
 		std::set<std::string> own = trainerRefusals(data.trainers[t], false, false, data);
 		own.merge(aiRefusals(t, false, data));
 		for (const auto &b : *party) {
-			own.merge(refusals(b, data));
+			own.merge(refusals(b, data, data.trainers[t].battleKind == kDoubleKind));
 		}
 		clean += own.empty();
 	}

@@ -24,9 +24,6 @@ Result<void> playCopycat(Context &c) {
 	BattleState &s = c.state;
 	const std::uint16_t copied = s.battleLast;
 	const bool barred = copied == 0 || std::ranges::contains(c.data.uncallable, copied);
-	if (s.count != kDoubleCount) {
-		return fail("battle: Copycat in a single battle is not measured");
-	}
 	if (barred) {
 		Action a = actionOf(c, c.who);
 		a.hit = false;
@@ -342,9 +339,6 @@ Result<void> playStealthRock(Context &c) {
 // Toxic Spikes (battle-moves.md, Toxic Spikes): no draw; a layer on the foes' side, a pass if it takes and
 // one at the end, as Stealth Rock; it fails at two layers.
 Result<void> playToxicSpikes(Context &c) {
-	if (c.state.count == kDoubleCount) {
-		return fail("battle: Toxic Spikes in a double battle is not measured");
-	}
 	std::uint8_t &layers = c.state.toxicSpikes[(c.who + 1u) % kSides];
 	Action a = actionOf(c, c.who);
 	a.hit = layers < kToxicSpikesMost;

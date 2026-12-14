@@ -80,10 +80,7 @@ Result<std::uint16_t> brinePower(const Context &c, const Move &m, std::uint8_t t
 
 // Surf's power: its own in a single battle, where nothing dives (battle-moves.md, Surf); in a double battle it hits
 // every other battler, not measured.
-Result<std::uint16_t> surfPower(const Context &c, const Move &m, std::uint8_t) {
-	if (c.state.count == kDoubleCount) {
-		return fail("battle: Surf in a double battle is not measured");
-	}
+Result<std::uint16_t> surfPower(const Context &, const Move &m, std::uint8_t) {
 	return m.power;
 }
 
@@ -91,9 +88,6 @@ Result<std::uint16_t> surfPower(const Context &c, const Move &m, std::uint8_t) {
 // only fall before it, by its own action, so HP below the turn's opening is that loss (battle-moves.md,
 // Assurance).
 Result<std::uint16_t> assurancePower(const Context &c, const Move &m, std::uint8_t target) {
-	if (c.state.count == kDoubleCount) {
-		return fail("battle: Assurance in a double battle is not measured");
-	}
 	const bool hurt = c.state.battlers[target].hp < c.turn.opened[target];
 	return static_cast<std::uint16_t>(hurt ? m.power * kAssuranceTenths / kTenths : m.power);
 }

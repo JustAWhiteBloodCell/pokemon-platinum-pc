@@ -245,9 +245,6 @@ std::vector<Striker> beatUpStrikers(const BattleState &s, std::uint8_t who) {
 // chart, STAB, items or abilities. A pass after each strike while the target stands, and one at the end.
 Result<void> playBeatUp(Context &c) {
 	BattleState &s = c.state;
-	if (s.count == kDoubleCount) {
-		return fail("battle: Beat Up in a double battle is not measured");
-	}
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
 	if (foe.species >= c.data.species.size() || c.data.species[foe.species].baseStats[kBaseDefence] == 0) {
@@ -372,10 +369,9 @@ Result<void> playOneHit(Context &c) {
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	const Battler &self = s.battlers[c.who];
 	Battler &foe = s.battlers[target];
-	if (s.count == kDoubleCount || foe.ability == Ability::Sturdy || self.ability == Ability::NoGuard ||
-	    foe.ability == Ability::NoGuard || (s.locked[target] != 0 && s.lockedBy[target] == c.who)) {
-		return fail("battle: a one-hit knock-out at Sturdy, with No Guard or Lock-On, or in a double battle is not "
-		            "measured");
+	if (foe.ability == Ability::Sturdy || self.ability == Ability::NoGuard || foe.ability == Ability::NoGuard ||
+	    (s.locked[target] != 0 && s.lockedBy[target] == c.who)) {
+		return fail("battle: a one-hit knock-out at Sturdy, or with No Guard or Lock-On, is not measured");
 	}
 	Action a = actionOf(c, target);
 	const std::uint32_t draw = s.rng.next() % kPercent;
@@ -407,9 +403,6 @@ Result<void> playOneHit(Context &c) {
 // with no such hit or with its dealer down it fails as a miss; a pass after a hit.
 Result<void> playCounter(Context &c) {
 	BattleState &s = c.state;
-	if (s.count == 4) {
-		return fail("battle: Counter and Mirror Coat in a double battle are not measured");
-	}
 	const MoveKind answers = c.move.effect == Effect::Counter ? MoveKind::Physical : MoveKind::Special;
 	const Turn::Struck hit = c.turn.struck[c.who][raw(answers)];
 	const bool dealt = hit.damage != 0 && hit.from != kNoBattler && hit.from % 2 != c.who % 2 &&

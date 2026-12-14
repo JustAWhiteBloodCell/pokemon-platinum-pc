@@ -85,6 +85,9 @@ struct StatChange {
 // Whether the engine plays `b`'s ability as it stands, in a double battle if `doubles` (battle.md,
 // Abilities).
 [[nodiscard]] bool abilityPlayed(const Battler &b, bool doubles);
+// Whether `ability`, when it acts in a double battle, is measured: Pressure, Soundproof and the touch abilities are
+// not, and refuse the turn they act in (battle.md, Abilities).
+[[nodiscard]] bool abilityActsInDoubles(std::uint8_t ability);
 // Whether Last Resort works for `b`, which has used `used` moves (battle-moves.md, Last Resort): two moves
 // or more known, counted to the first empty slot, and at least all but one as many used.
 [[nodiscard]] bool lastResortReady(const Battler &b, std::size_t used);

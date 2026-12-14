@@ -343,9 +343,6 @@ Result<void> playUproar(Context &c) {
 // Petal Dance (battle-moves.md, Petal Dance): plain damage at the one foe of a single battle; its first hit's
 // chance sets the turns (`secondary`). In a double battle it is refused: the foe each turn is not measured.
 Result<void> playRampage(Context &c) {
-	if (c.state.count == kDoubleCount) {
-		return fail("battle: Petal Dance in a double battle is not measured");
-	}
 	Move aimedMove = c.move;
 	aimedMove.target = raw(Target::Chosen);
 	const auto foe = static_cast<std::uint8_t>(c.who ^ 1);
@@ -373,9 +370,6 @@ Result<void> playMetronome(Context &c) {
 		const bool known = std::ranges::find(self.moves, pick) != self.moves.end();
 		const bool barred = std::ranges::find(c.data.uncallable, pick) != c.data.uncallable.end();
 		called = known || barred ? 0 : pick;
-	}
-	if (s.count != kDoubleCount) {
-		return fail(std::format("battle: Metronome in a single battle (it called move {}) is not measured", called));
 	}
 	if (auto p = played(called, c.data); !p) {
 		return fail(std::format("battle: Metronome called move {}, which is not played: {}", called, p.error().message));

@@ -159,6 +159,9 @@ void noteSpeeds(BattleState &state);
 // Whether the engine plays move `move`: a handler for its effect that plays its target field. Refused with the effect
 // or target field named.
 [[nodiscard]] Result<void> played(std::uint16_t move, const Data &data);
+// Whether move `move` is played in a double battle if `doubles`, else in a single one: some families are measured
+// in one only (effects_internal.h, Battles). An unknown move is not.
+[[nodiscard]] bool playedIn(std::uint16_t move, const Data &data, bool doubles);
 
 // One battler's move (docs/design/battle-engine.md, Hooks): the before-move hooks, a pass when it does not move, its
 // PP, then its effect's handler with the passes after it. `speedOrder` is the battlers by speed, for a move that

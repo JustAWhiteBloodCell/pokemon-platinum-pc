@@ -39,9 +39,6 @@ bool hiddenAway(const Battler &b, const Data &data) {
 // paralyse, Dig as a plain hit. A battler held between the turns is refused.
 Result<void> playBounce(Context &c) {
 	Battler &self = c.state.battlers[c.who];
-	if (c.state.count == kDoubleCount) {
-		return fail(std::format("battle: move of effect {} in a double battle is not measured", c.move.effect));
-	}
 	const auto *row = std::ranges::find(kTwoTurnStrikes, static_cast<Effect>(c.move.effect), &TwoTurn::effect);
 	if (row == kTwoTurnStrikes.end()) {
 		return fail(std::format("battle: no two-turn strike for effect {}", c.move.effect));
@@ -79,8 +76,8 @@ Result<void> playBounce(Context &c) {
 Result<void> playSolarBeam(Context &c) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
-	if (s.count == kDoubleCount || (s.weather != Weather::None && s.weather != Weather::Sun)) {
-		return fail("battle: SolarBeam in a double battle, or in rain, sand or hail, is not measured");
+	if (s.weather != Weather::None && s.weather != Weather::Sun) {
+		return fail("battle: SolarBeam in rain, sand or hail is not measured");
 	}
 	const bool charged = (self.condition & kChargeLock) != 0;
 	if (!charged && s.weather != Weather::Sun) {
@@ -116,9 +113,6 @@ Result<void> playLastResort(Context &c) {
 // and one at the end; it fails at full HP. After a heal its Flying type is gone until the step ends: the other
 // type stands alone, and a battler of Flying alone has no type.
 Result<void> playRoost(Context &c) {
-	if (c.state.count == kDoubleCount) {
-		return fail("battle: Roost in a double battle is not measured");
-	}
 	Battler &self = c.state.battlers[c.who];
 	Action a = actionOf(c, c.who);
 	a.hit = self.hp < self.maxHp;
@@ -191,8 +185,8 @@ Result<void> playRefresh(Context &c) {
 // not the player's, whose bench the battle does not hold.
 Result<void> playHealBell(Context &c) {
 	BattleState &s = c.state;
-	if (s.count == kDoubleCount || c.who % kSides == 0) {
-		return fail("battle: Heal Bell in a double battle or by the player's side is not measured");
+	if (c.who % kSides == 0) {
+		return fail("battle: Heal Bell by the player's side is not measured");
 	}
 	if (c.state.battlers[c.who].ability == Ability::Soundproof) {
 		return fail("battle: Heal Bell with Soundproof is not measured");
@@ -236,9 +230,6 @@ Result<void> playEmbargo(Context &c) {
 // each get the average of their HP, rounded down, with a pass; then a pass, hit or not.
 Result<void> playPainSplit(Context &c) {
 	BattleState &s = c.state;
-	if (s.count == kDoubleCount) {
-		return fail("battle: Pain Split in a double battle is not measured");
-	}
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
 	Action a = actionOf(c, target);
@@ -474,9 +465,6 @@ Result<void> playAttract(Context &c) {
 // (beforeMove).
 Result<void> playDestinyBond(Context &c) {
 	BattleState &s = c.state;
-	if (s.count == kDoubleCount) {
-		return fail("battle: Destiny Bond in a double battle is not measured");
-	}
 	s.battlers[c.who].condition |= kDestinyBond;
 	Action a = actionOf(c, c.who);
 	a.hit = true;
@@ -571,9 +559,6 @@ Result<void> playGravity(Context &c) {
 // are refused.
 Result<void> playMimic(Context &c) {
 	BattleState &s = c.state;
-	if (s.count != kDoubleCount) {
-		return fail("battle: Mimic in a single battle is not measured");
-	}
 	Battler &self = s.battlers[c.who];
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	const std::uint16_t copied = s.used[target];
@@ -649,9 +634,6 @@ Result<void> playCharge(Context &c) {
 // with a pass.
 Result<void> playEncore(Context &c) {
 	BattleState &s = c.state;
-	if (s.count != kDoubleCount) {
-		return fail("battle: Encore in a single battle is not measured");
-	}
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	const Battler &foe = s.battlers[target];
 	Action a = actionOf(c, target);
@@ -750,9 +732,6 @@ Result<void> playWorrySeed(Context &c) {
 // pass. A pass at the end. Taking Truant, Slow Start, Trace or Forecast, or a double battle, is refused.
 Result<void> playRolePlay(Context &c) {
 	BattleState &s = c.state;
-	if (s.count == kDoubleCount) {
-		return fail("battle: Role Play in a double battle is not measured");
-	}
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &self = s.battlers[c.who];
 	const Battler &foe = s.battlers[target];

@@ -89,7 +89,7 @@ Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 		return false;
 	}
 	if (soundproofed(c, target)) {
-		if (c.state.count == kDoubleCount) {
+		if (c.state.count == kDoubleCount && !abilityActsInDoubles(c.state.battlers[target].ability)) {
 			return fail("battle: Soundproof in a double battle is not measured");
 		}
 		return false;  // a miss already made blocks too: one outcome

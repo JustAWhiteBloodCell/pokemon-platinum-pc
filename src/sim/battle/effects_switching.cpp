@@ -139,9 +139,6 @@ Result<std::size_t> passedTo(Context &c, const Bench &bench) {
 Result<void> playBatonPass(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t side = c.who;
-	if (s.count == kDoubleCount || s.multi) {
-		return fail("battle: Baton Pass in a double battle is not measured");
-	}
 	Bench bench = benchOf(s, side);
 	Action a = actionOf(c, side);
 	a.hit = std::ranges::any_of(std::span(bench.member).first(bench.count),
@@ -177,9 +174,6 @@ Result<void> playBatonPass(Context &c) {
 // knocks its target out with a member to send, and one in a double battle, are refused.
 Result<void> playUTurn(Context &c) {
 	BattleState &s = c.state;
-	if (s.count == kDoubleCount || s.multi) {
-		return fail("battle: U-turn in a double battle is not measured");
-	}
 	Move strike = c.move;
 	strike.effect = raw(Effect::PlainDamage);
 	Context hit{.state = c.state, .who = c.who, .choice = c.choice, .move = strike, .data = c.data,

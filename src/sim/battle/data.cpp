@@ -101,6 +101,13 @@ std::uint32_t statusKept(const Battler &b) {
 	return b.ability == raw(Ability::NaturalCure) ? 0 : b.status & ~kToxicCounter;
 }
 
+bool abilityActsInDoubles(std::uint8_t ability) {
+	constexpr std::array kSinglesOnly{Ability::Pressure,    Ability::Soundproof, Ability::Static,
+	                                  Ability::PoisonPoint, Ability::FlameBody,  Ability::CuteCharm,
+	                                  Ability::EffectSpore, Ability::RoughSkin};
+	return !std::ranges::contains(kSinglesOnly, static_cast<Ability>(ability));
+}
+
 bool abilityPlayed(const Battler &b, bool doubles) {
 	const auto a = static_cast<Ability>(b.ability);
 	return !std::ranges::contains(kUnplayedAbilities, a) &&

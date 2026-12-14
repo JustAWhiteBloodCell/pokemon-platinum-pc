@@ -21,14 +21,14 @@ std::unexpected<Error> fail(std::string message) {
 const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = true, .allOthers = true, .aimed = true};
 const Family kChatterFamily{.handler = playChatter, .chosen = true, .aimed = true};
 const Family kUproarFamily{.handler = playUproar, .randomFoe = true, .aimed = true};
-const Family kRampageFamily{.handler = playRampage, .randomFoe = true, .aimed = true};
+const Family kRampageFamily{.handler = playRampage, .randomFoe = true, .aimed = true, .battles = Battles::Singles};
 const Family kMementoFamily{.handler = playMemento, .chosen = true, .aimed = true};
 const Family kMultiHitFamily{.handler = playMultiHit, .chosen = true, .aimed = true};
-const Family kBeatUpFamily{.handler = playBeatUp, .chosen = true, .aimed = true};
+const Family kBeatUpFamily{.handler = playBeatUp, .chosen = true, .aimed = true, .battles = Battles::Singles};
 const Family kFixedFamily{.handler = playFixed, .chosen = true, .aimed = true};
-const Family kOneHitFamily{.handler = playOneHit, .chosen = true, .aimed = true};
+const Family kOneHitFamily{.handler = playOneHit, .chosen = true, .aimed = true, .battles = Battles::Singles};
 // Counter and Mirror Coat pick their own target (battle-moves.md, Counter and Mirror Coat).
-const Family kCounterFamily{.handler = playCounter, .varies = true, .aimed = true};
+const Family kCounterFamily{.handler = playCounter, .varies = true, .aimed = true, .battles = Battles::Singles};
 const Family kStatusFamily{.handler = playStatus, .chosen = true, .aimed = true};
 const Family kStatFamily{.handler = playStat, .chosen = true, .bothFoes = true, .user = true, .aimed = true};
 const Family kBideFamily{.handler = playBide, .user = true};
@@ -41,41 +41,41 @@ const Family kMistFamily{.handler = playMist, .userSide = true};
 const Family kTailwindFamily{.handler = playTailwind, .userSide = true};
 const Family kWeatherFamily{.handler = playWeather, .field = true};
 const Family kStealthRockFamily{.handler = playStealthRock, .foeSide = true};
-const Family kToxicSpikesFamily{.handler = playToxicSpikes, .foeSide = true};
+const Family kToxicSpikesFamily{.handler = playToxicSpikes, .foeSide = true, .battles = Battles::Singles};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kRefreshFamily{.handler = playRefresh, .user = true};
-const Family kHealBellFamily{.handler = playHealBell, .userSide = true};
+const Family kHealBellFamily{.handler = playHealBell, .userSide = true, .battles = Battles::Singles};
 const Family kEmbargoFamily{.handler = playEmbargo, .chosen = true, .aimed = true};
 const Family kSubstituteFamily{.handler = playSubstitute, .user = true};
 const Family kSketchFamily{.handler = playSketch, .chosen = true, .aimed = true};
 const Family kSnoreFamily{.handler = playSnore, .chosen = true, .aimed = true};
-const Family kPainSplitFamily{.handler = playPainSplit, .chosen = true, .aimed = true};
+const Family kPainSplitFamily{.handler = playPainSplit, .chosen = true, .aimed = true, .battles = Battles::Singles};
 const Family kAcupressureFamily{.handler = playAcupressure, .userOrAlly = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
-const Family kRoostFamily{.handler = playRoost, .user = true};
+const Family kRoostFamily{.handler = playRoost, .user = true, .battles = Battles::Singles};
 const Family kRestFamily{.handler = playRest, .user = true};
-const Family kBounceFamily{.handler = playBounce, .chosen = true, .aimed = true};
-const Family kSolarBeamFamily{.handler = playSolarBeam, .chosen = true, .aimed = true};
+const Family kBounceFamily{.handler = playBounce, .chosen = true, .aimed = true, .battles = Battles::Singles};
+const Family kSolarBeamFamily{.handler = playSolarBeam, .chosen = true, .aimed = true, .battles = Battles::Singles};
 const Family kLastResortFamily{.handler = playLastResort, .chosen = true, .aimed = true};
-const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true};
+const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true, .battles = Battles::Singles};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kAttractFamily{.handler = playAttract, .chosen = true, .aimed = true};
-const Family kDestinyBondFamily{.handler = playDestinyBond, .user = true};
+const Family kDestinyBondFamily{.handler = playDestinyBond, .user = true, .battles = Battles::Singles};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
 const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
 const Family kLeechSeedFamily{.handler = playLeechSeed, .chosen = true, .aimed = true};
 const Family kWorrySeedFamily{.handler = playWorrySeed, .chosen = true, .aimed = true};
-const Family kRolePlayFamily{.handler = playRolePlay, .chosen = true, .aimed = true};
+const Family kRolePlayFamily{.handler = playRolePlay, .chosen = true, .aimed = true, .battles = Battles::Singles};
 const Family kHelpingHandFamily{.handler = playHelpingHand, .ally = true};
 const Family kEndureFamily{.handler = playProtect, .user = true};
 const Family kRolloutFamily{.handler = playRollout, .chosen = true, .aimed = true};
 const Family kSelfdestructFamily{.handler = playSelfdestruct, .allOthers = true, .aimed = true};
 const Family kMagnitudeFamily{.handler = playMagnitude, .allOthers = true, .aimed = true};
 const Family kTriAttackFamily{.handler = playTriAttack, .chosen = true, .aimed = true};
-const Family kEncoreFamily{.handler = playEncore, .chosen = true, .aimed = true};
+const Family kEncoreFamily{.handler = playEncore, .chosen = true, .aimed = true, .battles = Battles::Doubles};
 const Family kChargeFamily{.handler = playCharge, .user = true};
 const Family kSpiteFamily{.handler = playSpite, .chosen = true, .aimed = true};
 const Family kDisableFamily{.handler = playDisable, .chosen = true, .aimed = true};
@@ -83,11 +83,11 @@ const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true, .aimed = 
 const Family kSwaggerFamily{.handler = playSwagger, .chosen = true, .aimed = true};
 const Family kRechargeFamily{.handler = playRecharge, .chosen = true, .aimed = true};
 const Family kGravityFamily{.handler = playGravity, .field = true};
-const Family kMimicFamily{.handler = playMimic, .chosen = true};
+const Family kMimicFamily{.handler = playMimic, .chosen = true, .battles = Battles::Doubles};
 const Family kFocusFamily{.handler = playFocus, .user = true};
 const Family kTeleportFamily{.handler = playTeleport, .user = true};
 const Family kRoarFamily{.handler = playRoar, .chosen = true, .aimed = true};
-const Family kBatonFamily{.handler = playBatonPass, .user = true};
+const Family kBatonFamily{.handler = playBatonPass, .user = true, .battles = Battles::Singles};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kYawnFamily{.handler = playYawn, .chosen = true};
@@ -100,11 +100,11 @@ const Family kImprisonFamily{.handler = playImprison, .user = true};
 const Family kRiseFamily{.handler = playMagnetRise, .user = true};
 const Family kMudSportFamily{.handler = playMark, .field = true};
 const Family kFollowFamily{.handler = playFollowMe, .user = true};
-const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
+const Family kMetronomeFamily{.handler = playMetronome, .varies = true, .battles = Battles::Doubles};
 const Family kStockpileFamily{.handler = playStockpile, .user = true};
 const Family kSpitUpFamily{.handler = playSpitUp, .chosen = true, .aimed = true};
 const Family kSwallowFamily{.handler = playSwallow, .user = true};
-const Family kCopycatFamily{.handler = playCopycat, .varies = true};
+const Family kCopycatFamily{.handler = playCopycat, .varies = true, .battles = Battles::Doubles};
 const Family kAssistFamily{.handler = playAssist, .varies = true};
 const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
@@ -308,6 +308,22 @@ const std::array<std::pair<Effect, const Family *>, 195> kFamilies{{
 	{Effect::BatonPass, &kBatonFamily},
 }};
 
+// Damage-family effects played in a single battle only (battle-moves.md: Surf; Assurance).
+constexpr std::array kSinglesDamage{Effect::Surf, Effect::Assurance};
+
+Battles battlesOf(const Move &m) {
+	const Family *f = familyOf(m);
+	if (f == &kDamageFamily && std::ranges::contains(kSinglesDamage, static_cast<Effect>(m.effect))) {
+		return Battles::Singles;
+	}
+	return f == nullptr ? Battles::Any : f->battles;
+}
+
+bool playedIn(const Move &m, bool doubles) {
+	const Battles b = battlesOf(m);
+	return b == Battles::Any || (b == Battles::Doubles) == doubles;
+}
+
 const Family *familyOf(const Move &m) {
 	if (m.effect == Effect::Teleport) {
 		return &kTeleportFamily;
@@ -324,6 +340,10 @@ const Family *familyOf(const Move &m) {
 // while another battler is protected (battle-moves.md, Protect and Detect).
 Result<void> play(Context &c, const Move &m) {
 	const Family *family = familyOf(m);
+	if (!playedIn(m, c.state.count == kDoubleCount)) {
+		return fail(std::format("battle: move of effect {} in a {} battle is not measured", m.effect,
+		                        c.state.count == kDoubleCount ? "double" : "single"));
+	}
 	bool guarded = false;
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {
 		guarded = guarded || (b != c.who && c.turn.shielded[b]);

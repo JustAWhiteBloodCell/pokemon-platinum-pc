@@ -205,7 +205,7 @@ Result<void> touched(Context &c, std::uint8_t target, const Action &a) {
 	if (t == nullptr || !landed || c.state.battlers[c.who].hp == 0) {
 		return {};
 	}
-	if (c.state.count == kDoubleCount) {
+	if (c.state.count == kDoubleCount && !abilityActsInDoubles(c.state.battlers[target].ability)) {
 		return fail("battle: a touch ability in a double battle is not measured");
 	}
 	return t->touch(c, target);

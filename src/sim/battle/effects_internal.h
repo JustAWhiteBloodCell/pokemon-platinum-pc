@@ -31,13 +31,18 @@ struct Context {
 
 using Handler = Result<void> (*)(Context &);
 
-// An effect family: its handler, and the target fields it plays.
+// The battles a family is played in; a move in the others is refused before its handler (battle-moves.md, each
+// move's section).
+enum class Battles : std::uint8_t { Any, Singles, Doubles };
+
+// An effect family: its handler, the target fields it plays, and the battles it is played in.
 struct Family {
 	Handler handler;
 	bool chosen = false, bothFoes = false, allOthers = false, user = false, userSide = false, field = false,
 	     varies = false, ally = false, userOrAlly = false, foeSide = false, randomFoe = false;
 	// its handler's accuracy draw meets a protection (battle-moves.md, Protect and Detect)
 	bool aimed = false;
+	Battles battles = Battles::Any;
 };
 
 // A party member that strikes with Beat Up: its place in the party, species and level.
@@ -231,5 +236,7 @@ Result<void> playStruggle(Context &c);
 
 const RaiseChance *raiseChanceOf(const Move &move);
 const Family *familyOf(const Move &m);
+// Whether `m`'s family, or its effect, is played in a double battle if `doubles`, else in a single one.
+[[nodiscard]] bool playedIn(const Move &m, bool doubles);
 
 }  // namespace pt::sim::battle
