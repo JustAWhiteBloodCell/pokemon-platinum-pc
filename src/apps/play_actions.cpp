@@ -22,6 +22,7 @@
 #include "rom/bytes.h"
 #include "script/looks.h"
 #include "script/score.h"
+#include "sim/machine.h"
 #include "script/shop.h"
 #include "sim/eggs.h"
 #include "sim/mart.h"
@@ -446,6 +447,51 @@ rom::Result<void> Game::useMedicine(std::uint8_t member, std::uint16_t item) {
 	wild_.bag = std::move(bag);
 	wild_.party[member].hp = effect->hp;
 	wild_.party[member].status = effect->status;
+	return {};
+}
+
+std::optional<sim::machine::Fit> Game::machineFit(std::uint8_t member, std::uint16_t item) const {
+	const std::optional<std::size_t> at = sim::machine::index(item);
+	const auto &species = wildWorld_->battle.species;
+	if (!at || member >= wild_.party.size() || wild_.party[member].species >= species.size()) {
+		return std::nullopt;
+	}
+	const sim::battle::Battler &b = wild_.party[member];
+	return sim::machine::fit(b, species[b.species], *at, wildWorld_->machineMoves[*at]);
+}
+
+rom::Result<void> Game::teachMachine(std::uint8_t member, std::uint16_t item) {
+	namespace machine = sim::machine;
+	const std::optional<std::size_t> at = machine::index(item);
+	if (member >= wild_.party.size() || !at) {
+		return std::unexpected(Error{std::format("USE: no party member {} or machine {}", member, item)});
+	}
+	sim::battle::Battler &b = wild_.party[member];
+	const std::uint16_t move = wildWorld_->machineMoves[*at];
+	const auto &moves = wildWorld_->battle.moves;
+	if (machineFit(member, item) != machine::Fit::Able || move >= moves.size()) {
+		return std::unexpected(Error{std::format("USE: member {} cannot learn move {}", member, move)});
+	}
+	const std::optional<std::uint8_t> slot = machine::freeSlot(b);
+	if (!slot) {
+		return std::unexpected(Error{"USE: a member with four moves forgets one first: not done (O212)"});
+	}
+	if (!machine::hidden(wildWorld_->machineMoves, move)) {
+		sim::bag::Bag bag = wild_.bag;
+		if (auto taken = sim::bag::take(bag, itemPockets(), item, 1); !taken) {
+			return std::unexpected(Error{"USE: " + taken.error().message});
+		}
+		wild_.bag = std::move(bag);
+	}
+	machine::teach(b, *slot, move, moves[move].pp);
+	const int step = sim::battle::befriended(b.friendship, machine::kTaughtFriendship) - b.friendship;
+	if (step > 0) {
+		const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
+									  : std::span<const formats::PartyMember>{};
+		const std::uint8_t place = state_.zone < wildWorld_->zonePlaces.size() ? wildWorld_->zonePlaces[state_.zone] : 0;
+		b.friendship = friendshipAfter(b, static_cast<std::uint8_t>(step), memberOrigin(b, wild_.caught, saved), place,
+									   wildWorld_->battle.holds);
+	}
 	return {};
 }
 

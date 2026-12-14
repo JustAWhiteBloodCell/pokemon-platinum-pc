@@ -280,7 +280,8 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		overlays_.push_back({{0, 0}, {256, 192}, dexTexture_.get()});
 		return {};
 	}
-	if (pockets_ && !give_ && !medicine_) {
+	const bool teachInBag = teach_ && teach_->stage < TeachStage::Choosing;
+	if (pockets_ && !give_ && !medicine_ && (!teach_ || teachInBag)) {
 		const std::optional<std::uint16_t> item = shownItem(bag_, *pockets_);
 		auto icon = itemIcons_.find(item);
 		if (icon == itemIcons_.end()) {
@@ -289,8 +290,8 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		}
 		if (!pocketsDrawn_ || std::get<0>(*pocketsDrawn_) != pockets_->at || std::get<1>(*pocketsDrawn_) != bag_ ||
 			std::get<2>(*pocketsDrawn_) != itemMenu_ || std::get<3>(*pocketsDrawn_) != bagMessage_.has_value() ||
-			std::get<4>(*pocketsDrawn_) != trash_ || !pocketTexture_) {
-			const bool menu = (itemMenu_ || trash_) && itemMenuArt_, message = bagMessage_ && itemMenuArt_;
+			std::get<4>(*pocketsDrawn_) != trash_ || std::get<5>(*pocketsDrawn_) != teach_ || !pocketTexture_) {
+			const bool menu = (itemMenu_ || trash_ || teach_) && itemMenuArt_, message = bagMessage_ && itemMenuArt_;
 			render::Picture picture = pocketPicture(pocketArt_, bag_, *pockets_, icon->second ? &*icon->second : nullptr,
 													false, menu || message);
 			const auto pocket = static_cast<formats::Pocket>(pockets_->at.pocket);
@@ -305,11 +306,14 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 				if (trash_) {  // over the item menu while it opens
 					drawTrash(picture, *itemMenuArt_, pocketArt_.font, *trash_, pocket);
 				}
+				if (teach_ && machineArt_) {
+					drawTeachInBag(picture, *machineArt_, *itemMenuArt_, pocketArt_.font, *teach_);
+				}
 			}
 			if (auto kept = keep(renderer, pocketTexture_, picture); !kept) {
 				return std::unexpected(kept.error());
 			}
-			pocketsDrawn_ = {pockets_->at, bag_, itemMenu_, bagMessage_.has_value(), trash_};
+			pocketsDrawn_ = {pockets_->at, bag_, itemMenu_, bagMessage_.has_value(), trash_, teach_};
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, pocketTexture_.get()});
 		return {};
@@ -339,12 +343,15 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		}
 		if (!partyDrawn_ || std::get<0>(*partyDrawn_) != *partyCursor_ || std::get<1>(*partyDrawn_) != shown ||
 			std::get<2>(*partyDrawn_) != frames || std::get<3>(*partyDrawn_) != give_ ||
-			std::get<4>(*partyDrawn_) != medicine_ || contestDrawn_ != contestMenu_ || !partyTexture_) {
+			std::get<4>(*partyDrawn_) != medicine_ || std::get<5>(*partyDrawn_) != teach_ || contestDrawn_ != contestMenu_ ||
+			!partyTexture_) {
 			const std::vector<std::uint16_t> *prompt = give_ && giveArt_			   ? &giveArt_->prompt
 													   : medicine_ && medicineArt_ ? &medicineArt_->prompt
+													   : teach_ && machineArt_	   ? &machineArt_->prompt
 																				   : nullptr;
 			const bool picked = (give_ && give_->stage != GiveStage::Choosing) ||
-								(medicine_ && medicine_->stage != MedicineStage::Choosing) || contestMenu_;
+								(medicine_ && medicine_->stage != MedicineStage::Choosing) ||
+								(teach_ && teach_->stage == TeachStage::Answer) || contestMenu_;
 			render::Picture picture = partyPicture(partyArt_, shown, *partyCursor_, icons, frames, prompt, picked,
 												   contestMenu_.has_value());
 			if (give_ && giveArt_ && itemMenuArt_) {
@@ -352,6 +359,9 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			}
 			if (medicine_ && medicineArt_) {
 				drawMedicine(picture, *medicineArt_, partyArt_.font, partyArt_.box, *medicine_);
+			}
+			if (teach_ && machineArt_) {
+				drawTeachInParty(picture, *machineArt_, partyArt_, *teach_, teachFits_);
 			}
 			if (contest) {
 				if (labelled) {
@@ -365,7 +375,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			if (auto kept = keep(renderer, partyTexture_, picture); !kept) {
 				return std::unexpected(kept.error());
 			}
-			partyDrawn_ = {*partyCursor_, shown, frames, give_, medicine_};
+			partyDrawn_ = {*partyCursor_, shown, frames, give_, medicine_, teach_};
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, partyTexture_.get()});
 		if (memberMenu_) {

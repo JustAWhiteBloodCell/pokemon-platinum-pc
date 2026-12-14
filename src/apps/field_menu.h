@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "apps/party_give.h"
+#include "apps/party_machine.h"
 #include "apps/party_medicine.h"
 #include "apps/party_screen.h"
 #include "apps/play.h"
@@ -301,6 +302,12 @@ public:
 	[[nodiscard]] std::optional<std::pair<std::uint8_t, std::uint16_t>> takeMedicine() {
 		return std::exchange(medicineUsed_, std::nullopt);
 	}
+	// USE on a TM or HM: the bag's questions, then the party screen (field-menus.md, TMs and HMs).
+	[[nodiscard]] const std::optional<Teach> &teach() const { return teach_; }
+	// The member and the machine taught since the last call: the caller writes the move (Game::teachMachine).
+	[[nodiscard]] std::optional<std::pair<std::uint8_t, std::uint16_t>> takeTaught() {
+		return std::exchange(taught_, std::nullopt);
+	}
 	// REGISTER or DESELECT chosen since the last call: the item the Y button is to use, 0 for none.
 	[[nodiscard]] std::optional<std::uint16_t> takeRegister() { return std::exchange(register_, std::nullopt); }
 	// The Pokédex's screen while it is open (pokedex-screen.md), and the entry page shown on it.
@@ -392,6 +399,8 @@ private:
 	void stepGiveInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
 	void openMedicine(std::uint16_t item);
 	void stepMedicineInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
+	void startTeach(std::uint16_t item);
+	void stepTeachInMenus(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
 	rom::Result<render::Picture> boardOf(const script::Board &board, const MessageBox &box);
 	rom::Result<void> keep(render::Renderer &renderer, std::shared_ptr<const render::Texture> &texture,
 						   const render::Picture &picture);
@@ -443,7 +452,7 @@ private:
 	std::uint32_t partyFrames_ = 0;  // since the party screen opened
 	std::map<std::uint16_t, std::optional<PartyIcon>> icons_;  // by species; none where none is read
 	std::optional<std::tuple<std::uint8_t, std::vector<std::optional<PartyMemberShown>>, std::array<std::uint8_t, 6>,
-							 std::optional<Give>, std::optional<Medicine>>>
+							 std::optional<Give>, std::optional<Medicine>, std::optional<Teach>>>
 		partyDrawn_;
 	std::shared_ptr<const render::Texture> partyTexture_;
 	PocketArt pocketArt_;
@@ -451,7 +460,9 @@ private:
 	PocketMemory pocketMemory_;  // kept between openings while play runs, as the game keeps it
 	sim::bag::Bag bag_;          // the bag as the last step saw it
 	std::map<std::optional<std::uint16_t>, std::optional<ItemIcon>> itemIcons_;  // by item; none where none is read
-	std::optional<std::tuple<PocketMemory, sim::bag::Bag, std::optional<ItemMenu>, bool, std::optional<Trash>>> pocketsDrawn_;
+	std::optional<std::tuple<PocketMemory, sim::bag::Bag, std::optional<ItemMenu>, bool, std::optional<Trash>,
+						   std::optional<Teach>>>
+		pocketsDrawn_;
 	std::optional<ItemMenu> itemMenu_;
 	std::optional<ItemMenuArt> itemMenuArt_;  // read when the item menu first opens
 	std::optional<FieldMenuSprites> menuSprites_;  // read when the field menu first opens
@@ -465,6 +476,11 @@ private:
 	std::optional<Medicine> medicine_;
 	std::optional<MedicineArt> medicineArt_;  // read when USE on medicine first opens
 	std::optional<std::pair<std::uint8_t, std::uint16_t>> medicineUsed_;
+	std::optional<Teach> teach_;
+	std::optional<MachineArt> machineArt_;  // read when USE on a TM or HM first opens
+	std::optional<std::pair<std::uint8_t, std::uint16_t>> taught_;
+	sim::machine::Table machines_{};                          // the machines' moves
+	std::vector<std::optional<sim::machine::Fit>> teachFits_;  // each member's label, as the last step saw it
 	std::uint8_t letterFrames_ = 1;  // the player's text speed, as the last step saw it
 	// A message shown in the bag until Confirm or Cancel: its buffer 0 the player's name, buffer 1 the item's.
 	struct BagMessage {

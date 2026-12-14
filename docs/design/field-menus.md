@@ -817,6 +817,33 @@ to look came from the explainer (field use 1, the record's bytes). Not run: Max 
 a fainted member past Revive, an egg, confusion's cure (not a field status), PP and friendship items (not played:
 the bag stays). The panel's status mark (O49) is not drawn, so a cure does not change the panel.
 
+### TMs and HMs
+
+USE on a TM or HM (items 328-427, the machines pocket) is made by the bag and the party screen together
+(`apps::Teach`, `src/apps/party_machine.*`; `sim::machine`). The machine's move is the ARM9 table's
+(`formats::item::kMachineMoves`). In the bag, bank 7's entry 58 (a TM) or 59 (an HM, a move among the table's last
+8) prints in the message box, the move in buffer 0; A or B then prints entry 60, two pages, and YES/NO opens after it
+as GIVE's. NO or B goes back to the list. YES opens the party screen in its teaching mode, bank 453's entry 33 the
+prompt, each panel labelled where its HP would be by `sim::machine::fit` (`Game::machineFit`), in this order: an egg
+UNABLE (entry 176); a member that knows the move LEARNED (177); else ABLE (175) if its species' bit for the machine
+is set (personal +0x1C, [species.md](../re/species.md)), UNABLE if not. A on a member:
+
+- ABLE with a free move slot: entry 61 (learned; buffer 0 the member, 1 the move) prints, and the move goes into the
+  first empty slot with its base PP (`takeTaught`, `Game::teachMachine`). A TM is used up; an HM stays (the game
+  tests the move, not the item). Friendship rises by 1 below 200 and 0 above (`kTaughtFriendship`), with the Luxury
+  Ball's, the egg place's and the Soothe Bell's bonuses as 442's.
+- LEARNED: entry 63; UNABLE: entry 62 (two pages). Nothing changes.
+- An egg, and an ABLE member that knows four moves: nothing happens. The game asks whether to forget a move (entry 52)
+  and opens the summary screen's move page: not done (O212).
+
+Once the answer is printed, A or B goes back to the bag. Sounds: the pick and YES/NO play 0x5DC, a page 1500.
+
+Evidence: `likely`, from the explainer's reading of the bag and the party screen (`bag-tm-teach.txt`), not yet run
+in the harness: the entries, the labels' order, the use-up test on the move, the friendship event and that no RNG is
+drawn. Our harness has not checked the frames (the letters' timing is GIVE's), the sounds, or whether the game goes
+back to the bag or to the field after the answer. The species record is the base form's: a form with its own record
+(Wormadam, Deoxys, Rotom, Giratina, Shaymin) is not told apart.
+
 ### Repel
 
 USE on a Repel, Super Repel or Max Repel (items 79, 76 and 77) is made in the bag, as the game makes it for these

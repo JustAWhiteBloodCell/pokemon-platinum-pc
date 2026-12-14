@@ -70,6 +70,8 @@ void FieldMenus::stepItemMenuInBag(const input::Actions &pressed) {
 	const bool medicine = item < itemMenuArt_->records.size() && sim::medicine::played(itemMenuArt_->records[item]);
 	if (*chosen == ItemChoice::Use && medicine) {
 		openMedicine(item);
+	} else if (*chosen == ItemChoice::Use && sim::machine::index(item)) {
+		startTeach(item);
 	} else if (*chosen == ItemChoice::Use || *chosen == ItemChoice::Walk) {
 		itemUse_ = item;
 		usedItem_ = item;
@@ -121,6 +123,55 @@ void FieldMenus::openMedicine(std::uint16_t item) {
 	medicine_->item = item;
 	partyCursor_ = 0;
 	partyFrames_ = 0;
+}
+
+void FieldMenus::startTeach(std::uint16_t item) {
+	if (!machineArt_) {
+		auto art = readMachineArt(*tree_, pocketArt_.font.glyphs.size());
+		if (!art) {
+			return;  // the bag stays, as for a choice not done
+		}
+		machineArt_ = std::move(*art);
+	}
+	const std::uint16_t move = machines_[*sim::machine::index(item)];
+	const auto name = move < moveNames_.size() ? characters(moveNames_[move]) : std::vector<std::uint16_t>{};
+	teach_ = openTeach(*machineArt_, item, move, sim::machine::hidden(machines_, move), name, letterFrames_);
+}
+
+// The bag's questions, then the party screen's pick and the answer (field-menus.md, TMs and HMs).
+void FieldMenus::stepTeachInMenus(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed) {
+	std::optional<TeachEnd> end;
+	if (teach_->stage == TeachStage::Choosing) {
+		++partyFrames_;
+		const auto [back, pick] = stepPartyCursor(party.size(), pressed);
+		const std::uint8_t member = *partyCursor_;
+		if (back) {
+			end = TeachEnd::Back;
+		} else if (pick && member < party.size()) {
+			const bool shown = member < members_.size() && members_[member];
+			const auto fit = member < teachFits_.size() && teachFits_[member] ? *teachFits_[member]
+																			  : sim::machine::Fit::NotAble;
+			end = pickForTeach(*teach_, *machineArt_, member, fit, sim::machine::freeSlot(party[member]).has_value(),
+							   shown ? members_[member]->name : std::vector<std::uint16_t>{}, party[member].egg,
+							   letterFrames_);
+		}
+	} else {
+		if (teach_->stage == TeachStage::Answer) {
+			++partyFrames_;
+		}
+		end = stepTeach(*teach_, *machineArt_, pressed, letterFrames_);
+	}
+	sounds_.insert(sounds_.end(), teach_->sounds.begin(), teach_->sounds.end());
+	teach_->sounds.clear();
+	if (end == TeachEnd::Choose) {
+		partyCursor_ = 0;
+		partyFrames_ = 0;
+	} else if (end == TeachEnd::Taught) {
+		taught_ = {teach_->member, teach_->item};
+	} else if (end == TeachEnd::Back) {
+		teach_.reset();
+		partyCursor_.reset();
+	}
 }
 
 void FieldMenus::stepMedicineInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed) {
@@ -305,6 +356,11 @@ void FieldMenus::takeParty(const Game &game) {
 		}
 	}
 	bag_ = game.wild().bag;
+	machines_ = game.machineMoves();
+	teachFits_.assign(members_.size(), std::nullopt);
+	for (std::size_t n = 0; teach_ && n < std::min(party.size(), teachFits_.size()); ++n) {
+		teachFits_[n] = game.machineFit(static_cast<std::uint8_t>(n), teach_->item);
+	}
 	letterFrames_ = sim::options::letterFrames(sim::options::fromWord(game.scripts().options).at(sim::options::Row::TextSpeed));
 	if (picking_ && !game.scripts().partyScreen) {
 		// A state loaded without 677's screen closes it.
@@ -325,6 +381,10 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 			usedUp_ = bagMessage_->used;
 			bagMessage_.reset();
 		}
+		return true;
+	}
+	if (pockets_ && teach_) {
+		stepTeachInMenus(party, pressed);
 		return true;
 	}
 	if (pockets_ && give_) {

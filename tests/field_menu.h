@@ -89,5 +89,6 @@ void namingInPlay(const rom::Image &image);
 void giveTiming(const fs::Tree &tree);
 void medicineTiming(const fs::Tree &tree);
 void giveInPlay(const rom::Image &image);
+void teachInPlay(const rom::Image &image);
 
 }  // namespace pt::field_menu_test

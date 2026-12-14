@@ -4,6 +4,7 @@
 #include "apps/play_message.h"
 #include "apps/play_types.h"
 #include "sim/contest_stage.h"
+#include "sim/machine.h"
 
 // The first playable build (docs/design/play.md): the field's step, the zone drawn around the player through the
 // field camera, the player's character, and the zone's people standing as placed. Shared by pt_play's window, its
@@ -118,6 +119,7 @@ public:
 	[[nodiscard]] std::vector<std::uint16_t> relearnable(const sim::battle::Battler &b) const;
 	// The moves' battle data (sim::battle::Data), which the move-learning screen shows.
 	[[nodiscard]] const std::vector<formats::move::Move> &moveData() const { return wildWorld_->battle.moves; }
+	[[nodiscard]] const sim::machine::Table &machineMoves() const { return wildWorld_->machineMoves; }
 	// The Day Care's slots and waiting egg (play_day_care.cpp).
 	[[nodiscard]] const sim::day_care::DayCare &dayCare() const { return dayCare_; }
 	// The original trainer's name of Day Care slot `slot`'s Pokémon, in character codes; empty for an empty slot.
@@ -160,6 +162,12 @@ public:
 	// USE on medicine for party member `member` (field-menus.md, Medicine): one item leaves the bag and its effect is
 	// made (sim::medicine::effect). An error where it would have no effect.
 	[[nodiscard]] rom::Result<void> useMedicine(std::uint8_t member, std::uint16_t item);
+	// USE on a TM or HM (field-menus.md, TMs and HMs): its move into `member`'s first free slot with its base PP, a TM
+	// used up (not an HM), the friendship raised (sim::machine::kTaughtFriendship). Refused: a member that cannot learn
+	// it or knows four moves (forgetting one is not done, O212).
+	[[nodiscard]] rom::Result<void> teachMachine(std::uint8_t member, std::uint16_t item);
+	// The party screen's label for `member` and the machine `item`; none past the party or the data.
+	[[nodiscard]] std::optional<sim::machine::Fit> machineFit(std::uint8_t member, std::uint16_t item) const;
 	// The repels (Repel, Super Repel, Max Repel), which the bag uses itself, by their item numbers, and the Escape
 	// Rope (field-menus.md, Repel and Escape Rope).
 	static constexpr std::array<std::uint16_t, 3> kRepels{79, 76, 77};

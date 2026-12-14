@@ -410,4 +410,72 @@ void partyUses(const rom::Image &image) {
 				(*game)->state().x, (*game)->state().z);
 }
 
+// USE on a TM or HM in play (field-menus.md, TMs and HMs): the bag's two messages and YES, then the party screen. A
+// member that cannot learn the move gets the refusal and nothing changes; one that can learns it into its first free
+// slot with its base PP, its friendship up by 1; the HM stays in the bag and the TM is used up.
+void teachInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	constexpr std::uint16_t kHm06 = 425, kTm10 = 337, kRockSmash = 249, kHiddenPower = 237, kTackle = 33;
+	constexpr std::uint16_t kBidoof = 399, kStarly = 396;
+	constexpr std::uint8_t kRockSmashPp = 15, kHiddenPowerPp = 15, kFriendship = 70;
+	options.bag[static_cast<std::size_t>(formats::Pocket::machines)] = {{kTm10, 1}, {kHm06, 1}};
+	const sim::battle::Battler bidoof{.species = kBidoof, .level = 5, .hp = 20, .maxHp = 20, .moves = {kTackle},
+									  .pp = {35}, .friendship = kFriendship};
+	sim::battle::Battler starly = bidoof;
+	starly.species = kStarly;
+	options.party = {bidoof, starly};
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	using input::Action;
+	std::vector<std::string> errors;
+	const auto step = [&](Action a) { return apps::stepMenusInPlay(*menus, **game, press(a), {}, errors); };
+	const auto wait = [&] { return apps::stepMenusInPlay(*menus, **game, {}, {}, errors); };
+	const auto count = [&](std::uint16_t item) {
+		return sim::bag::count((*game)->wild().bag, (*game)->itemPockets(), item).value_or(0);
+	};
+	const auto toParty = [&] {  // A on the machine and on USE, then through the messages to YES
+		if (!step(Action::Confirm) || !step(Action::Confirm) || !menus->teach()) {
+			return false;
+		}
+		for (int i = 0; i < 1000 && menus->teach() && menus->teach()->stage != apps::TeachStage::Choosing; ++i) {
+			(void)wait();
+			(void)step(Action::Confirm);
+		}
+		return menus->teach() && menus->teach()->stage == apps::TeachStage::Choosing && menus->party() == 0;
+	};
+	const auto back = [&] {  // A until the answer closes
+		for (int i = 0; i < 1000 && menus->teach(); ++i) {
+			(void)wait();
+			(void)step(Action::Confirm);
+		}
+		return !menus->teach() && menus->pockets();
+	};
+	PT_CHECK(step(Action::Menu) && step(Action::Down) && step(Action::Confirm) && menus->pockets());
+	for (int i = 0; i < 8 && menus->pockets()->at.pocket != static_cast<std::uint8_t>(formats::Pocket::machines); ++i) {
+		(void)step(Action::Right);
+	}
+	PT_CHECK(menus->pockets()->at.pocket == static_cast<std::uint8_t>(formats::Pocket::machines));
+	PT_CHECK(step(Action::Down) && toParty() && menus->teach()->move == kRockSmash && menus->teach()->hidden);
+	PT_CHECK(step(Action::Down) && step(Action::Confirm) && menus->teach()->answer == apps::kNotCompatibleEntry);
+	PT_CHECK(back() && (*game)->wild().party[1].moves[1] == 0 && count(kHm06) == 1 && errors.empty());
+	PT_CHECK(toParty() && step(Action::Confirm) && menus->teach()->answer == apps::kLearnedEntry);
+	const sim::battle::Battler &taught = (*game)->wild().party[0];
+	PT_CHECK(taught.moves[1] == kRockSmash && taught.pp[1] == kRockSmashPp && taught.friendship == kFriendship + 1);
+	PT_CHECK(back() && count(kHm06) == 1 && errors.empty());
+	PT_CHECK(step(Action::Up) && toParty() && !menus->teach()->hidden && step(Action::Down) && step(Action::Confirm));
+	PT_CHECK((*game)->wild().party[1].moves[1] == kHiddenPower && (*game)->wild().party[1].pp[1] == kHiddenPowerPp);
+	PT_CHECK(back() && count(kTm10) == 0 && errors.empty());
+	for (const std::string &e : errors) {
+		std::fprintf(stderr, "teachInPlay: %s\n", e.c_str());
+	}
+}
+
 }  // namespace pt::field_menu_test
