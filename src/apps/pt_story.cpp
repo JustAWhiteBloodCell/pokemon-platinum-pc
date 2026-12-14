@@ -7,7 +7,8 @@
 // Trainers: those a place's people battle, and those its zones' scripts battle by themselves (the rival, gym
 // leaders, Galactic bosses). Scripts: the commands its zones' script files reach, walked from every entry through
 // every jump and call, and through the scripts of other files a 20 calls by number, that play's command table has
-// no meaning for; and for a 708, the Battle Frontier commands of its scene's file that the Frontier engine has none
+// no meaning for, that need an input play leaves empty, or that give the map block a kind the field does not make;
+// and for a 708, the Battle Frontier commands of its scene's file that the Frontier engine has none
 // for (frontier-scripts.md). Not covered: scripted wild battles, double battles' AI, a battle command whose trainer is a
 // variable, a script called by a variable, and what a battle or a script refuses only as it plays (a move's path, a
 // status, a command's operands).
@@ -227,6 +228,21 @@ class ScriptScan {
 	// desks with no link): 515, the walk to the Colosseum, and 163, a Wi-Fi friend's. Reached only after Pal Park's
 	// catching game, which needs six Pokémon moved from another game (story-order.md, Pal Park): 597 and 598.
 	static constexpr std::array<std::uint16_t, 4> kUnreached{515, 163, 597, 598};
+	// Commands whose handler fails for want of an input play's scriptInput leaves empty (script/runner.h, Input):
+	// each is named "script command N needs Input::X".
+	struct Needs {
+		std::uint16_t command;
+		const char *input;
+	};
+	static constexpr std::array kEmptyInputs{Needs{371, "mapBlockBits"}, Needs{522, "seekerTrainers"},
+	                                         Needs{596, "transferFull"}, Needs{805, "hallSpecies"}};
+	// Commands that give the map block a kind the field does not make (script-commands/300-399.md, Commands 369,
+	// 371 and 372; 700-799.md, Command 754): each is named "map-block kind K, not made".
+	struct Kind {
+		std::uint16_t command;
+		std::uint8_t kind;
+	};
+	static constexpr std::array kUnmadeKinds{Kind{369, 2}, Kind{371, 3}, Kind{372, 4}, Kind{754, 9}};
 
 public:
 	using Member = std::function<std::optional<std::vector<std::uint8_t>>(std::uint16_t file)>;
@@ -269,6 +285,12 @@ public:
 			for (const formats::Command &c : reached(*w, w->script.entries[ref.entry])) {
 				if (commands_.find(c.id) == nullptr && !std::ranges::contains(kUnreached, c.id)) {
 					out.insert(std::format("script command {}", c.id));
+				}
+				if (auto n = std::ranges::find(kEmptyInputs, c.id, &Needs::command); n != kEmptyInputs.end()) {
+					out.insert(std::format("script command {} needs Input::{}", c.id, n->input));
+				}
+				if (auto k = std::ranges::find(kUnmadeKinds, c.id, &Kind::command); k != kUnmadeKinds.end()) {
+					out.insert(std::format("map-block kind {}, not made", k->kind));
 				}
 				if (c.id == std::to_underlying(script::Command::StartFrontier) && c.length >= 1) {
 					out.merge(scene_(w->bytes[c.offset + 2]));

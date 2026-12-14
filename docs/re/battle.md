@@ -7,14 +7,16 @@ holds up: 834 of the 927 trainers use only played moves, and 805 single battles 
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
 abilities, for each of its moves), 785 of the 927 have nothing refused up front; of the 530 the story meets,
-440. Of the story's 124 places, 98 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+440. Of the story's 124 places, 95 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
 barred, behaviour 0xFF, is skipped as never read: five, zone 45's sign naming the missing script 45 among them
 (events.md, Script numbers), `likely`; it counts a command with no meaning in play's table, except 515 and 163, which
-play's answers leave unreached (game-scripts.md, The link desks with no link), and does not follow a script called by
-a variable nor test a command's operands).
+play's answers leave unreached (game-scripts.md, The link desks with no link), a command whose handler needs an input
+play leaves empty (371, 522, 596 and 805), and a command giving the map block a kind the field does not make (369,
+371, 372 and 754: kinds 2, 3, 4 and 9); it does not follow a script called by a variable nor test a command's
+operands).
 A move or an ability is refused in the battles play measures it in only (`Battles` in `effects_internal.h`; Surf and
 Assurance in singles; Pressure in singles): `pt_story` takes a trainer of battle kind 2, or in a
 multi battle, as a double battle, and a place's wild Pokémon as a double battle where the companion walks. Without
