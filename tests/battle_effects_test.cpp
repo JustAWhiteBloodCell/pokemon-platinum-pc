@@ -749,6 +749,7 @@ int main() {
 	aquaRing();
 	minimize();
 	perishFaint();
+	torment();
 	wakeUpSlap();
 	metronome();
 	return test::finish("battle_effects_test");

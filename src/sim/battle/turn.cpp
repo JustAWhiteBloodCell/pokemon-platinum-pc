@@ -98,7 +98,7 @@ Result<void> playable(const Battler &b, const Data &data, bool doubles) {
 	constexpr std::uint32_t kPlayedConditions = kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld |
 	                                            kIdentified | kFocused | kRecharging | kCursed | kRaging |
 	                                            kUproarTurns | kRampageTurns | kInfatuation | kDestinyBond |
-	                                            kSubstitute;
+	                                            kSubstitute | kTormented;
 	if ((b.condition & ~kPlayedConditions) != 0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
@@ -151,6 +151,9 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 	}
 	if (s.taunted[b] != 0 && move.power == 0) {
 		return fail(std::format("battle: battler {}'s move in slot {} is barred by Taunt", b, c.slot));
+	}
+	if ((self.condition & kTormented) != 0 && s.used[b] != 0 && self.moves[c.slot] == s.used[b]) {
+		return fail(std::format("battle: battler {}'s move in slot {} is barred by Torment", b, c.slot));
 	}
 	if (s.encored[b] != 0 && c.slot != s.encoreSlot[b]) {
 		return fail(std::format("battle: battler {} is held by Encore to slot {}, not {}", b, s.encoreSlot[b], c.slot));

@@ -1388,6 +1388,19 @@ CASES.update({
 		switch="enemy", reserves=((396, (33,)),))
 	   for k in range(5)},
 })
+# Torment (259, effect 165; battle-moves.md, Torment): the player's at the trainer's Tackle and Growl under flags
+# 0x01 and 0x07, and at the wild Starly's Tackle and Growl. Each turn after the first a second Torment fails.
+TORMENT = 259
+CASES.update({
+	**{f"torment-trainer-{flags:x}-{k}": Case(
+		TRAINER, (0xC6000000 + 0x1D2E3F5 * k + flags * 0x100) & 0xFFFFFFFF, None, 5,
+		{**LONG, **player_move(TORMENT, 15), (1, 0x0C): u16(33) + u16(45), (1, 0x2C): bytes([35, 40])}, flags=flags)
+	   for flags in (0x01, 0x07) for k in range(6)},
+	**{f"torment-wild-{k}": Case(
+		WILD, (0xC6800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 1,
+		{**LONG, **player_move(TORMENT, 15), (1, 0x0C): u16(33), (1, 0x2C): bytes([35])})
+	   for k in range(4)},
+})
 # Confusion beside a status (battle.md, Confusion): the player confused for 4 turns (the condition word +0x70) and
 # poisoned, badly poisoned, burned, paralysed or asleep for 3 turns, using Tackle at the wild Starly's Tackle.
 CONFUSED_STATUSES = {"poison": u16(0x08), "toxic": u16(0x0180), "burn": u16(0x10), "paralysis": u16(0x40),

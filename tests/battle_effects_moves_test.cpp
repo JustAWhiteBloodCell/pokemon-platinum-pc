@@ -374,6 +374,24 @@ void perishFaint() {
 	PT_CHECK(!step(foe, {.enemySlot = 0}, d));
 }
 
+// Torment (battle-moves.md, Torment): the mark after the accuracy draw, a second fails, and the move used last is
+// barred to the tormented player.
+void torment() {
+	Data d = data();
+	d.moves[259] = mv(Effect::Torment, 2, 0, raw(Type::Dark), 100);
+	BattleState s = wild(19);
+	s.battlers[0].moves = {259, 45, 0, 0};
+	s.battlers[0].pp = {15, 40, 0, 0};
+	s.battlers[1].moves = {45, 0, 0, 0};
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && (s.battlers[1].condition & kTormented) != 0);
+	s.battlers[1].condition &= ~kTormented;  // a tormented wild Pokémon's choice is refused
+	s.battlers[0].condition |= kTormented;
+	s.used[0] = 259;
+	PT_CHECK(!step(s, {.enemySlot = 0}, d));
+	PT_CHECK(step(s, {.player = {Choice{.slot = 1}}, .enemySlot = 0}, d).has_value());
+}
+
 // Minimize (battle-moves.md, Minimize): evasion one stage up, with no draw, and the user marked even when the
 // stage is at the top already.
 void minimize() {

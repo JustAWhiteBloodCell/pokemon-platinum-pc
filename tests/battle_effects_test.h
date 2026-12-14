@@ -36,6 +36,7 @@ void ancientPower();
 void aquaRing();
 void minimize();
 void perishFaint();
+void torment();
 void roar();
 void batonPass();
 void wakeUpSlap();

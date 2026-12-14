@@ -216,6 +216,10 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			c.score[s] = score::kBarred;
 			continue;
 		}
+		if ((self.condition & kTormented) != 0 && lasting.selfUsed != 0 && self.moves[s] == lasting.selfUsed) {
+			c.score[s] = score::kBarred;  // battle-moves.md, Torment
+			continue;
+		}
 		c.own[s] = hidden(**m, self);
 		if (auto r = measured(self, target, self.moves[s], c.own[s], flags, data, lasting); !r) {
 			return std::unexpected(r.error());

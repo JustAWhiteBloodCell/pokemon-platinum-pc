@@ -536,8 +536,8 @@ Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
 		return chooseTrainer(state, data, nullptr);
 	}
 	const Battler &self = state.battlers[1];
-	if (state.taunted[1] != 0 || state.disabled[1] != 0) {
-		return fail("battle: a taunted or disabled wild Pokémon's choice is not measured");
+	if (state.taunted[1] != 0 || state.disabled[1] != 0 || (self.condition & kTormented) != 0) {
+		return fail("battle: a taunted, disabled or tormented wild Pokémon's choice is not measured");
 	}
 	std::array<std::uint8_t, 4> slots{};
 	std::uint8_t count = 0;

@@ -435,6 +435,27 @@ Result<void> playTaunt(Context &c) {
 	return {};
 }
 
+// Torment (battle-moves.md, Torment): after the accuracy draw it fails at a target already tormented; else the
+// target is marked, with no draw of its own. A pass at the end.
+Result<void> playTorment(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Action a = actionOf(c, target);
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	a.hit = *hit && (s.battlers[target].condition & kTormented) == 0;
+	if (a.hit) {
+		s.battlers[target].condition |= kTormented;
+		a.inflicted = true;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Attract (battle-moves.md, Attract): the accuracy draw; a target of the user's other gender, not already
 // infatuated, is infatuated with the user. No draw of its own.
 Result<void> playAttract(Context &c) {

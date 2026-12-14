@@ -205,6 +205,7 @@ Result<void> playProtect(Context &c);
 Result<void> playCurse(Context &c);
 Result<void> playSpite(Context &c);
 Result<void> playTaunt(Context &c);
+Result<void> playTorment(Context &c);
 Result<void> playAttract(Context &c);
 Result<void> playDestinyBond(Context &c);
 Result<void> playSuckerPunch(Context &c);

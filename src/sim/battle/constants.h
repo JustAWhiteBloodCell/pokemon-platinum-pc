@@ -132,6 +132,7 @@ enum class Effect : std::uint16_t {
 	Punishment = 245,  // power from the target's raised stages
 	Wish = 179,       // the battler in the user's place heals half its maximum HP at the next turn's end but one
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
+	Torment = 165,    // the target cannot use the move it used last twice in a row
 	Splash = 85,      // nothing happens
 	Embargo = 232,    // the target's held and bag items do nothing for five turns
 	HealBell = 102,   // Heal Bell and Aromatherapy: the user's side loses its statuses, the bench too
@@ -478,6 +479,7 @@ inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdent
 // A Ghost's Curse on the battler: it loses a quarter of its maximum HP at each turn's end (battle-moves.md,
 // Curse).
 inline constexpr std::uint32_t kCursed = 0x10000000;
+inline constexpr std::uint32_t kTormented = 0x80000000;  // no move it used last (battle-moves.md, Torment)
 // Destiny Bond's bond on its user, until the user's next action (battle-moves.md, Destiny Bond).
 inline constexpr std::uint32_t kDestinyBond = 0x02000000;
 // The condition word's substitute bit; its HP is kept apart (battle-moves.md, Substitute).
