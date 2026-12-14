@@ -1067,6 +1067,21 @@ win. Shared experience is in Switching. Not played (O44): a move learnt with fou
 known (the game asks which to forget; the engine keeps the four), evolution after the battle, items that change the
 experience, and the other-language bonus.
 
+## Friendship
+
+At each level a battle gives, the party entry's friendship (saves.md, Party entry: block A +0x0C) rises by a step set by
+its value before the rise: **+5 below 100, +3 from 100 to 199, +2 from 200**, and never past 255. There is no draw
+(`confirmed`: the `friend-` cases of `tools/harness/battle_doubles.py`, the win cases with both player battlers' entries
+set to 0, 99, 100, 199, 200, 254 and 255 before a level-up, read after it: 5, 104, 103, 202, 202, 255 and 255; the older
+records rose 76 → 81 → 86 over two levels). `battle::gain` plays it. `battle_doubles_test` on the 14 cases: **28 of 28
+turns the same**; with the rise taken out, 17 of 28, and Barry's at Spear Pillar 38 of 48 against 48.
+
+`likely` (the explainer's reading, not run here): the step gains +1 for a Pokémon in a Luxury Ball and +1 when the
+battle is at its met location, then × 3 / 2, rounded down, with a Soothe Bell held. The engine keeps no ball or met
+location, so neither +1 is played (O44); a held Soothe Bell is refused as a hold effect not played. Also `likely` and
+not played: −1 when a player's Pokémon faints (−5, or −10 from 200, against a foe 30 or more levels above), and a rise
+for every member of both parties at the end of a battle against some trainers (perhaps gym leaders and the League).
+
 ## Switching
 
 The player touches POKéMON (215, 175) in the bottom screen's menu, the second member (190, 40), then SHIFT (128, 90);

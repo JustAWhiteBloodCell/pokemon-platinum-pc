@@ -14,7 +14,20 @@ std::unexpected<Error> fail(std::string message) {
 using formats::move::Move;
 using formats::move::TypeTable;
 
+// Friendship's bands (battle.md, Friendship): below 100, below 200, and the rest.
+constexpr std::array<std::uint8_t, 2> kFriendshipBands{100, 200};
+
+// The band of a friendship value: 0, 1 or 2.
+std::size_t friendshipBand(std::uint8_t friendship) {
+	return static_cast<std::size_t>(std::ranges::count_if(kFriendshipBands, [&](std::uint8_t at) { return friendship >= at; }));
+}
+
 }  // namespace
+
+std::uint8_t befriended(std::uint8_t friendship, const std::array<int, 3> &steps) {
+	const int changed = friendship + steps[friendshipBand(friendship)];
+	return static_cast<std::uint8_t>(std::clamp(changed, 0, int{kFriendshipTop}));
+}
 
 void setStats(Battler &b, const formats::SpeciesRecord &record) {
 	auto part = [&](std::size_t i) { return 2u * record.baseStats[i] + (b.ivs >> (5 * i) & 31u) + b.effort[i] / 4u; };
@@ -236,6 +249,7 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 	while (next.level < 100 && next.experience >= table[next.level + 1u]) {
 		next.level += 1;
 		g.levels += 1;
+		next.friendship = befriended(next.friendship, kLevelUpFriendship);
 		const std::uint16_t oldMax = next.maxHp;
 		setStats(next, record);
 		if (next.hp > 0) {

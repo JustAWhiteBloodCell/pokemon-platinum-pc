@@ -98,6 +98,11 @@ void experience() {
 	PT_CHECK(g && g->experience == 185 && g->levels == 2 && up.level == 6 && up.experience == 249);
 	PT_CHECK(up.maxHp == (100 + 0) * 6 / 100 + 6 + 10 && up.attack == 100 * 6 / 100 + 5 && up.hp == 7 + up.maxHp - 20);
 	PT_CHECK(g && g->learnt == std::vector<std::uint16_t>{10} && up.moves[1] == 10 && up.pp[1] == d.moves[10].pp);
+	PT_CHECK(up.friendship == me.friendship + 10);  // +5 at each of the two levels, below 100
+	// Friendship's bands (battle.md, Friendship): the step is by the value before it, and stops at 255.
+	PT_CHECK(befriended(99, kLevelUpFriendship) == 104 && befriended(100, kLevelUpFriendship) == 103);
+	PT_CHECK(befriended(199, kLevelUpFriendship) == 202 && befriended(200, kLevelUpFriendship) == 202);
+	PT_CHECK(befriended(254, kLevelUpFriendship) == 255 && befriended(255, kLevelUpFriendship) == 255);
 	// A full move set keeps its four; the total of 510 effort values holds.
 	Battler full = me;
 	full.level = 6;

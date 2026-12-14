@@ -45,7 +45,7 @@ struct Battler {
 	// the species' name stands.
 	std::array<std::uint16_t, 11> nickname{};
 	// The party entry's friendship (saves.md, Party entry: block A +0x0C); the species' base value for one built here.
-	// No battle changes it yet.
+	// A level-up in battle raises it (battle.md, Friendship).
 	std::uint8_t friendship = 0;
 	// An egg (saves.md, Party entry: bit 30 of the IV word), as 151 gives one (script-commands/100-199.md,
 	// Command 151); its friendship counts the egg's cycles. An egg never fights.

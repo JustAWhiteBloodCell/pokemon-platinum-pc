@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -65,10 +66,15 @@ inline constexpr std::uint16_t kSafariBall = 5;  // the Great Marsh's (battle.md
 // catch value. A Master Ball's is 0x4103 whatever the value.
 [[nodiscard]] std::uint16_t shakeThreshold(std::uint32_t value);
 
+// Friendship's steps for a level-up in battle by band: below 100, 100 to 199, 200 and up (battle.md, Friendship).
+inline constexpr std::array<int, 3> kLevelUpFriendship{5, 3, 2};
+// Friendship after a change of `steps` by its band, within 0 and 255.
+[[nodiscard]] std::uint8_t befriended(std::uint8_t friendship, const std::array<int, 3> &steps);
+
 // Experience, effort values and level-ups for the side that beat `foe` (battle.md, Experience): the foe's yield ×
 // its level / 7, then × 3 / 2 in a trainer battle and × 3 / 2 again when `traded`; the foe's effort yield while the total stays within 510; for each
-// level reached, stats again from base stats, IVs, effort values and nature, HP up by as much as its maximum, and the
-// moves learnt at that level into empty slots. Refused: a species or growth rate the data does not have.
+// level reached, stats again from base stats, IVs, effort values and nature, HP up by as much as its maximum, the
+// friendship up by its band (kLevelUpFriendship), and the moves learnt at that level into empty slots. Refused: a species or growth rate the data does not have.
 // `share`: how many of the party took part and stand; each gets the experience / share, rounded down, before the
 // trainer and traded factors (battle.md, Switching).
 [[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded = false,

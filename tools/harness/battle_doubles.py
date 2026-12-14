@@ -113,6 +113,11 @@ STRONG_FOES = {(1, ATTACK): u16(60), (3, ATTACK): u16(60), (0, HP): u16(12), (2,
 ONE_EACH = {(0, HP): u16(1), (3, HP): u16(1), (1, HP): u16(200), (1, MAX_HP): u16(200)}
 CASES.update({
 	**{f"win{k}": Case((0x4E000000 + 0x2C5A7E3 * k) & 0xFFFFFFFF, 6, {**PLAIN, **WEAK_FOES}) for k in range(4)},
+	# The friendship a level-up adds (battle.md, Friendship): the win cases with both player battlers at each edge of
+	# the bands.
+	**{f"friend-{v}-{k}": Case((0x4F000000 + 0x2C5A7E3 * k + v * 0x10001) & 0xFFFFFFFF, 6,
+	                           {**PLAIN, **WEAK_FOES, (0, FRIENDSHIP): bytes([v]), (2, FRIENDSHIP): bytes([v])})
+	   for v in (0, 99, 100, 199, 200, 254, 255) for k in range(2)},
 	**{f"loss{k}": Case((0x4F000000 + 0x3D6B8F1 * k) & 0xFFFFFFFF, 6, {**PLAIN, **STRONG_FOES}) for k in range(4)},
 	**{f"one-each{k}": Case((0x50000000 + 0x1E2D3C4 * k) & 0xFFFFFFFF, 8, {**PLAIN, **ONE_EACH}) for k in range(6)},
 })
@@ -1260,7 +1265,9 @@ def party_match(n: Nds, i: int, slot: int | None = None, whole: bool = False) ->
 	at = 16 * ORDERS[(pid >> 13 & 31) % 24].index("B")
 	halves[at:at + 4] = struct.unpack("<4H", b[MOVES:MOVES + 8])
 	halves[at + 4:at + 6] = struct.unpack("<2H", b[PP:PP + 4])
-	halves[16 * ORDERS[(pid >> 13 & 31) % 24].index("A") + 1] = b[ITEM] | b[ITEM + 1] << 8   # the held item
+	a = 16 * ORDERS[(pid >> 13 & 31) % 24].index("A")
+	halves[a + 1] = b[ITEM] | b[ITEM + 1] << 8   # the held item
+	halves[a + 6] = halves[a + 6] & 0xFF00 | b[FRIENDSHIP]   # the friendship, below the ability
 	check = sum(halves) & 0xFFFF
 	n.write(e, struct.pack("<IHH", pid, flags, check) + struct.pack("<64H", *crypt(halves, check)))
 	stats = crypt(list(struct.unpack("<50H", n.read(e + 0x88, 100))), pid)
