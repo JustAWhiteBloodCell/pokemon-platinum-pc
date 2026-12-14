@@ -100,7 +100,9 @@ Result<Flow> onSetUpContest(Machine &m) {
 											 .mode = rules.mode,
 											 .slot = static_cast<std::uint8_t>(slot),
 											 .entrants = *picked,
-											 .seedBefore = *from};
+											 .seedBefore = *from,
+											 .flashFrames = 0,
+											 .places = std::nullopt};
 	return Flow::Continue;
 }
 
@@ -290,6 +292,126 @@ Result<Flow> onContestText(Machine &m) {
 	return contest ? Result<Flow>(Flow::Continue) : std::unexpected(contest.error());
 }
 
+// The stage's places by record, or a failure naming `command` before the stage (257) has run.
+Result<std::array<std::uint8_t, 4>> placesOf(Machine &m, std::uint16_t command) {
+	auto contest = contestOf(m, command);
+	if (!contest) {
+		return std::unexpected(contest.error());
+	}
+	if (!(*contest)->places) {
+		return fail(std::format("{} reads the contest's places, and its stage (257) has not run", command));
+	}
+	return *(*contest)->places;
+}
+
+// The winner's record: the first with place 0, or none.
+std::optional<std::uint16_t> winnerOf(const std::array<std::uint8_t, 4> &places) {
+	for (std::uint16_t k = 0; k < places.size(); ++k) {
+		if (places[k] == 0) {
+			return k;
+		}
+	}
+	return std::nullopt;
+}
+
+// 260 and 262: a word slot (a value), which gets the winner's trainer name or its Pokémon's, as 253 and 254 give.
+Result<Flow> winnerWord(Machine &m, std::uint16_t command, bool pokemon) {
+	auto at = values<1>(m);
+	auto places = at ? placesOf(m, command) : std::unexpected(at.error());
+	if (!places) {
+		return std::unexpected(places.error());
+	}
+	const auto k = winnerOf(*places);
+	if (!k) {
+		return fail(std::format("{}: no entrant placed first", command));
+	}
+	if (*k == 0) {
+		return pokemon ? putWord(m, command, (*at)[0], Text::MemberName, m.state().contest->slot)
+					   : putWord(m, command, (*at)[0], Text::PlayerName, 0);
+	}
+	auto entrant = entrantOf(m, command, static_cast<std::uint16_t>(kPlayerEntrant - *k));
+	if (!entrant) {
+		return std::unexpected(entrant.error());
+	}
+	return putWord(m, command, (*at)[0], Text::ContestName, pokemon ? (*entrant)->nickname : (*entrant)->trainer);
+}
+
+Result<Flow> onWinnerName(Machine &m) { return winnerWord(m, 260, false); }
+Result<Flow> onWinnerPokemonName(Machine &m) { return winnerWord(m, 262, true); }
+
+// 263, 264 and 277: a variable, which gets the player's place (record 0's), the winner's entrant number (3 - its
+// record, 0 with none), or 0 when the player won and 1 otherwise.
+Result<Flow> placeRead(Machine &m, std::uint16_t command) {
+	auto out = m.u16();
+	auto places = out ? placesOf(m, command) : std::unexpected(out.error());
+	if (!places) {
+		return std::unexpected(places.error());
+	}
+	const auto winner = winnerOf(*places);
+	const std::uint16_t value = command == 263   ? (*places)[0]
+								: command == 264 ? static_cast<std::uint16_t>(winner ? kPlayerEntrant - *winner : 0)
+												 : static_cast<std::uint16_t>(winner == 0 ? 0 : 1);
+	return setRead(m, command, *out, value);
+}
+
+Result<Flow> onPlayerPlace(Machine &m) { return placeRead(m, 263); }
+Result<Flow> onWinnerEntrant(Machine &m) { return placeRead(m, 264); }
+Result<Flow> onPlayerLost(Machine &m) { return placeRead(m, 277); }
+
+// The contest's ribbon, as a row of the ribbon table (Input::ribbonFields): 0x21 + 4 x category + rank.
+std::uint16_t contestRibbon(const ScriptState::Contest &c) {
+	constexpr std::uint16_t kFirstContestRibbon = 0x21, kRibbonsPerCategory = 4;
+	return static_cast<std::uint16_t>(kFirstContestRibbon + kRibbonsPerCategory * c.category + c.rank);
+}
+
+// 269: a variable, which gets 1 when the entered Pokémon holds the contest's ribbon, else 0.
+Result<Flow> onHasContestRibbon(Machine &m) {
+	auto out = m.u16();
+	auto contest = out ? contestOf(m, 269) : std::unexpected(out.error());
+	if (!contest) {
+		return std::unexpected(contest.error());
+	}
+	const auto &party = m.input().partyRibbons;
+	const std::span<const std::uint16_t> fields = m.input().ribbonFields;
+	const std::uint16_t k = contestRibbon(**contest);
+	if (!party || (*contest)->slot >= party->size() || k >= fields.size()) {
+		return fail("269 needs the party's ribbons and the ribbon table, and they are not given here");
+	}
+	const auto bit = ribbonBit(fields[k]);
+	if (!bit) {
+		return fail(std::format("269: ribbon {}'s field {} is no ribbon bit", k, fields[k]));
+	}
+	const bool held = ((*party)[(*contest)->slot][bit->run] >> bit->bit & 1) != 0;
+	return setRead(m, 269, *out, held ? 1 : 0);
+}
+
+// 270: a word slot (a value), which gets the contest's ribbon's name.
+Result<Flow> onContestRibbonWord(Machine &m) {
+	auto at = values<1>(m);
+	auto contest = at ? contestOf(m, 270) : std::unexpected(at.error());
+	if (!contest) {
+		return std::unexpected(contest.error());
+	}
+	return putWord(m, 270, (*at)[0], Text::RibbonName, contestRibbon(**contest));
+}
+
+// 271: a variable, which gets the prize for a win, 0x48 + 5 x rank + the category's place in (1, 2, 0, 4, 3), or
+// 0xFFFF when the player did not place first.
+Result<Flow> onContestPrize(Machine &m) {
+	constexpr std::uint16_t kFirstPrize = 0x48, kNoPrize = 0xFFFF;
+	constexpr std::array<std::uint8_t, kContestCategories> kCategoryOrder{1, 2, 0, 4, 3};
+	auto out = m.u16();
+	auto places = out ? placesOf(m, 271) : std::unexpected(out.error());
+	if (!places) {
+		return std::unexpected(places.error());
+	}
+	const ScriptState::Contest &c = *m.state().contest;
+	const std::uint16_t prize = (*places)[0] != 0 ? kNoPrize
+												  : static_cast<std::uint16_t>(kFirstPrize + kContestCategories * c.rank +
+																			   kCategoryOrder.at(c.category));
+	return setRead(m, 271, *out, prize);
+}
+
 }  // namespace
 
 void addContestCommands(Commands &c) {
@@ -311,6 +433,14 @@ void addContestCommands(Commands &c) {
 	c.set(Command::WaitFlashes, onWaitFlashes);
 	c.set(Command::ContestTextOn, onContestText);
 	c.set(Command::ContestTextOff, onContestText);
+	c.set(Command::WinnerName, onWinnerName);
+	c.set(Command::WinnerPokemonName, onWinnerPokemonName);
+	c.set(Command::ContestPlace, onPlayerPlace);
+	c.set(Command::WinnerEntrant, onWinnerEntrant);
+	c.set(Command::PlayerLost, onPlayerLost);
+	c.set(Command::HasContestRibbon, onHasContestRibbon);
+	c.set(Command::ContestRibbonWord, onContestRibbonWord);
+	c.set(Command::ContestPrize, onContestPrize);
 }
 
 }  // namespace pt::script

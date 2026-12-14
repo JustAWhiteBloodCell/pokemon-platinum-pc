@@ -450,4 +450,44 @@ void bag7() {
 		PT_CHECK(frames == 106);
 		PT_CHECK(script::flashFrames(3, false) == 2 * 62 + 5 * 12 + 3);
 	}
+	// The reads after the stage (tools/harness/script_contest_results.py), with the places poked as the stage leaves
+	// them: record 2 first, the player third.
+	{
+		std::vector<script::ComputerEntrant> table(3, script::ComputerEntrant{.nickname = 7, .trainer = 9, .flags = 0x8});
+		Builder f(1);
+		f.entry(0);
+		f.op(contestPlace).u16(0x8000).op(winnerEntrant).u16(0x8001).op(contestPrize).u16(0x8002);
+		f.op(playerLost).u16(0x8003).op(winnerName).u16(0).op(winnerPokemonName).u16(1).op(contestRibbonWord).u16(2);
+		f.op(hasContestRibbon).u16(0x8004).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.contestEntrants = table;
+		std::vector<std::uint16_t> fields(0x40, 0);
+		const std::uint16_t ribbon = 0x21 + 4 * 1 + 2;  // category 1, rank 2
+		fields[ribbon] = 0x7B + 4 * 1 + 2;
+		in.ribbonFields = fields;
+		const auto bit = script::ribbonBit(fields[ribbon]);
+		PT_CHECK(bit.has_value());
+		std::vector<std::array<std::uint32_t, 3>> ribbons(1);
+		ribbons[0][bit->run] = 1u << bit->bit;
+		in.partyRibbons = ribbons;
+		const auto played = [&](std::array<std::uint8_t, 4> places) {
+			script::ScriptState s;
+			s.contest = script::ScriptState::Contest{.rank = 2, .category = 1, .entrants = {0, 1, 2}, .places = places};
+			const bool ran = script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in);
+			return std::pair{ran, s};
+		};
+		auto [ran, s] = played({2, 1, 0, 3});
+		PT_CHECK(ran && script::variable(s, 0x8000) == 2 && script::variable(s, 0x8001) == 1);
+		PT_CHECK(script::variable(s, 0x8002) == 0xFFFF && script::variable(s, 0x8003) == 1);
+		PT_CHECK(s.buffers[0] == script::Text::ContestName && s.bufferValues[0] == 9 && s.bufferValues[1] == 7);
+		PT_CHECK(s.buffers[2] == script::Text::RibbonName && s.bufferValues[2] == ribbon && script::variable(s, 0x8004) == 1);
+		auto [won, w] = played({0, 1, 2, 3});
+		PT_CHECK(won && script::variable(w, 0x8001) == 3 && script::variable(w, 0x8002) == 0x48 + 5 * 2 + 2);
+		PT_CHECK(script::variable(w, 0x8003) == 0 && w.buffers[0] == script::Text::PlayerName);
+		// Before the stage there are no places, and the reads stop.
+		script::ScriptState before;
+		before.contest = script::ScriptState::Contest{};
+		PT_CHECK(script::start(before, one(file), {0, 0, 0}) && !script::step(before, commands, one(file), in));
+	}
 }
