@@ -1069,6 +1069,13 @@ CASES.update({f"guess-{move}-{k}": Case(
 	{**LONG, (0, 0x00): u16(GEODUDE), (0, TYPES): bytes([ROCK, GROUND_TYPE]), (0, ABILITY): bytes([ROCK_HEAD]),
 	 (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x01)
 	for move in (198, 62, 231, 145, 296, 94, 189) for k in range(3)})
+# The same for Flame Wheel (172, effect 125), Pursuit (228, 128), Stomp (23, 150), Swift (129, 17), Close Combat (370,
+# 229) and Take Down (36, 48): no block of their own.
+CASES.update({f"guess2-{move}-{k}": Case(
+	TRAINER, (0xA5000000 + 0x1D2E3F5 * k + move * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (0, 0x00): u16(GEODUDE), (0, TYPES): bytes([ROCK, GROUND_TYPE]), (0, ABILITY): bytes([ROCK_HEAD]),
+	 (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x01)
+	for move in (172, 228, 23, 129, 370, 36) for k in range(3)})
 # Flag 3's list (battle.md, Flag 3): under flags 0x0F, beside Tackle, Reflect (115), Light Screen (113), Smokescreen
 # (108) and Confuse Ray (109), in its list, and Mean Look (212) and Swift (129), not in it.
 CASES.update({f"setup-{move}-{k}": Case(

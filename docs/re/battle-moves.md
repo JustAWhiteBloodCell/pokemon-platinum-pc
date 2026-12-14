@@ -859,7 +859,10 @@ Ghost keeping them, 2 draws behind. The explainer's reading had a miss break the
 **The AI's flag 2** adds 1 to Brick Break at a target side with Reflect or Light Screen up, with no draw.
 `confirmed`: the brick-strength cases, the trainer's Brick Break beside Strength under flags 0x07 against the
 player's Reflect: 6 cases, 36 of 36 turns the same; without the term, 10 of 16. Flags 0x01 and 0x07 have no
-other term for it. Not measured, refused: Brick Break in a double battle.
+other term for it. In a double battle with no screen up at the target's side it is plain damage: `confirmed` by
+Barry's Heracross and Floatzel in the barry cases (battle-doubles.md, Multi battles): the turns with it replay
+the same but for battler 0's friendship, which the engine does not raise at a level-up.
+Not measured, refused: Brick Break at a screen in a double battle.
 
 ## Roost
 
@@ -1041,6 +1044,13 @@ target, and Sniper on the user, are refused. The explainer's reading is `~/pt-ex
 Leer, Karate Chop and Slash for Magnemite and Ralts, eight turns at 300 HP: 12 cases, 96 of 96 turns the same, 36
 critical hits. Three of the 96 turns differ with a stage of 1 at Razor Leaf's second target, and match with 2: its
 draws there were 12 mod 16.
+
+**The AI's flag 2** scores effect 43 by its effectiveness on the target: nothing when the target resists it or is
+immune; when it is super effective, a chance draw for +1 (low byte 128 or more); when neutral, a first draw that must
+pass at 128 before that one, so 1 or 2 draws. The explainer's reading (`~/pt-explainer/out/partner-pick-607.txt`).
+`confirmed` by count and choice in the barry cases (battle-doubles.md, Multi battles: the partner's replacement):
+Barry's Heracross, flags 0x07, with Night Slash against Glameow takes its two draws before flag 7's, and the turns
+replay with them; without the term, the partner's choice and the foes' targets differ.
 
 **Not measured:** a third target (the explainer reads stage 3); Super Luck, Sniper, Battle Armor, Shell Armor and the
 items, refused.

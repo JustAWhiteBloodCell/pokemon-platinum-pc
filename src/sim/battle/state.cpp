@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 57;
+constexpr std::uint32_t kVersion = 58;
 
 }  // namespace
 
@@ -65,7 +65,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
                               1 + 2 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
-                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1;
+                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1);
 
 }  // namespace
 
@@ -314,6 +314,11 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::size_t i = 0; i < s.secondReserve.size(); ++i) {
 		saveBattler(out, s.secondReserve[i]);
 		put(out, s.secondReserveMember[i], 1);
+	}
+	put(out, s.partnerReserves, 1);
+	for (std::size_t i = 0; i < s.partnerReserve.size(); ++i) {
+		saveBattler(out, s.partnerReserve[i]);
+		put(out, s.partnerReserveMember[i], 1);
 	}
 	for (std::uint16_t m : s.hitBy) {
 		put(out, m, 2);
@@ -578,6 +583,18 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 	if (s.secondReserves > s.secondReserve.size()) {
 		return fail("the battle state has more second-foe reserves than a party holds");
 	}
+	s.partnerReserves = static_cast<std::uint8_t>(get(bytes, at, 1));
+	for (std::size_t i = 0; i < s.partnerReserve.size(); ++i) {
+		auto read = loadBattler(bytes, at);
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		s.partnerReserve[i] = *read;
+		s.partnerReserveMember[i] = static_cast<std::uint8_t>(get(bytes, at, 1));
+	}
+	if (s.partnerReserves > s.partnerReserve.size()) {
+		return fail("the battle state has more partner reserves than a party holds");
+	}
 	for (std::uint16_t &m : s.hitBy) {
 		m = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
@@ -663,8 +680,8 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	}
 	s.criticals = criticals == 1;
 	s.multi = multi == 1;
-	if (s.secondReserves != 0 && !s.multi) {
-		return fail("the battle state has a second foe's reserves outside a multi battle");
+	if ((s.secondReserves != 0 || s.partnerReserves != 0) && !s.multi) {
+		return fail("the battle state has a second foe's or a partner's reserves outside a multi battle");
 	}
 	s.over = over == 1;
 	s.ran = ran == 1;

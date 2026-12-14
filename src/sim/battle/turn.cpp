@@ -472,6 +472,15 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 			choice[b].slot = state.encoreSlot[b];  // Encore holds the slot (battle-moves.md, Encore)
 		}
 	}
+	// In a multi battle every AI battler's switch-out check comes before the first choice (battle-doubles.md, Multi
+	// battles: the switch-out check).
+	for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{3}}) {
+		if (state.multi && standing(state, e) && !lockedSlot(state.battlers[e], data) && state.encored[e] == 0) {
+			if (auto checked = multiSwitchCheck(state, e, data); !checked) {
+				return std::unexpected(checked.error());
+			}
+		}
+	}
 	// The AI chooses for battlers 1, 2 and 3 in that order; battler 2 is the AI's only in a multi battle (battle.md,
 	// Multi battles).
 	for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{3}}) {
@@ -486,11 +495,6 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 			// Not asked under Encore either (battle-moves.md, Encore).
 			choice[e] = {.slot = state.encoreSlot[e], .target = state.aimedAt[e]};
 		} else {
-			if (state.multi && e % kSides == 1) {
-				if (auto checked = multiSwitchCheck(state, e, data); !checked) {
-					return std::unexpected(checked.error());
-				}
-			}
 			auto c = chooseEnemy(state, e, data);
 			if (!c) {
 				return std::unexpected(c.error());

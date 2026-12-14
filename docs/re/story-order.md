@@ -30,8 +30,8 @@ walked:
 | Battleground | 1101 | 0x4005 | 853-865 | variable 0x4001 |
 
 A trainer is refused for itself as well as for its Pokémon: bag items play does not use, items in a double or multi
-battle, and a multi battle's partner with more than one Pokémon. A multi battle's foe with more than one Pokémon is
-played: its members come in as it falls (battle-doubles.md, Multi battles: a foe's replacement). Two trainers who see
+battle. A multi battle's foe or partner with more than one Pokémon is played: its members come in as it falls
+(battle-doubles.md, Multi battles: a foe's replacement; the partner's replacement). Two trainers who see
 the player beside the companion (a place whose script sets it, 353) fight a multi battle beside it, which play brings
 together (battle-doubles.md, Command 229 under the companion); the companion's places are counted whole, before it
 joins as well.

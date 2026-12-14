@@ -222,6 +222,11 @@ struct BattleState {
 	std::uint8_t secondReserves = 0;
 	std::array<Battler, 5> secondReserve{};
 	std::array<std::uint8_t, 5> secondReserveMember{};
+	// A multi battle's partner (battler 2): the same, from the partner's party (battle-doubles.md, Multi battles: the
+	// partner's replacement).
+	std::uint8_t partnerReserves = 0;
+	std::array<Battler, 5> partnerReserve{};
+	std::array<std::uint8_t, 5> partnerReserveMember{};
 	// By battler: the last damaging move that struck it since it came in, 0 for none; a multi battle foe's
 	// switch-out check reads it (battle-doubles.md, Multi battles: the switch-out check).
 	std::array<std::uint16_t, 4> hitBy{};

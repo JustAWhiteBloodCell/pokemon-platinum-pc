@@ -372,10 +372,10 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 	return {};
 }
 
-// A multi battle's fallen foe with members left, replaced at the turn's end from its own trainer's party, battler
-// 1 before 3 (battle-doubles.md, Multi battles: a foe's replacement): one draw picks the opponent the AI scores
-// against, battler 0 for an odd draw and 2 for an even one, the other when that one is down; then the single
-// battle's pick of the next Pokémon; then the member comes in. Refused: hazards on the foes' side.
+// A multi battle's fallen foe or partner with members left, replaced at the turn's end from its own trainer's party,
+// in battler order 1, 2, 3 (battle-doubles.md, Multi battles: a foe's replacement; the partner's replacement): one
+// draw picks the opponent the AI scores against, the other when that one is down; then the single battle's pick of
+// the next Pokémon; then the member comes in. Refused: hazards on its side.
 Result<void> replaceFoes(BattleState &state, const Data &data) {
 	struct Party {
 		std::uint8_t battler;
@@ -383,8 +383,9 @@ Result<void> replaceFoes(BattleState &state, const Data &data) {
 		std::array<Battler, 5> BattleState::*members;
 		std::array<std::uint8_t, 5> BattleState::*places;
 	};
-	constexpr std::array<Party, 2> kFoes{{
+	constexpr std::array<Party, 3> kFoes{{
 		{1, &BattleState::reserves, &BattleState::reserve, &BattleState::reserveMember},
+		{2, &BattleState::partnerReserves, &BattleState::partnerReserve, &BattleState::partnerReserveMember},
 		{3, &BattleState::secondReserves, &BattleState::secondReserve, &BattleState::secondReserveMember},
 	}};
 	for (const Party &p : kFoes) {
@@ -394,12 +395,17 @@ Result<void> replaceFoes(BattleState &state, const Data &data) {
 		if (standing(state, p.battler) || count == 0) {
 			continue;
 		}
-		if (state.rocks[1] || state.toxicSpikes[1] != 0) {
-			return fail("battle: a multi battle's foe sent in onto hazards is not measured");
+		const std::uint8_t side = p.battler % kSides;
+		if (state.rocks[side] || state.toxicSpikes[side] != 0) {
+			return fail("battle: a multi battle's battler sent in onto hazards is not measured");
 		}
-		std::uint8_t opponent = (state.rng.next() & 1) != 0 ? 0 : 2;
+		// The opponents are the other side's two battlers: an odd draw takes the lower-numbered (0 for a foe, 1 for
+		// the partner), an even one the other.
+		const auto first = static_cast<std::uint8_t>(1 - side);
+		const auto second = static_cast<std::uint8_t>(first + 2);
+		std::uint8_t opponent = (state.rng.next() & 1) != 0 ? first : second;
 		if (!standing(state, opponent)) {
-			opponent = static_cast<std::uint8_t>(2 - opponent);
+			opponent = opponent == first ? second : first;
 		}
 		auto picked = count == 1 ? Result<std::size_t>{0}
 		                         : nextMember(std::span<const Battler>(members.data(), count), state.battlers[p.battler],
@@ -409,6 +415,9 @@ Result<void> replaceFoes(BattleState &state, const Data &data) {
 		}
 		const std::size_t at = *picked;
 		enter(state, members[at], p.battler, data);
+		// It counts as coming in on the next turn, as a player's member sent in after a faint (battle-doubles.md,
+		// Multi battles: the partner's replacement).
+		state.arrived[p.battler] = state.turns + 1;
 		for (std::size_t i = at; i + 1 < count; ++i) {
 			members[i] = members[i + 1];
 			places[i] = places[i + 1];
@@ -433,12 +442,14 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 	if (auto r = endOfTurn(state, data, turn); !r) {
 		return r;
 	}
-	(void)sortBySpeed(state);
+	// A multi battle's replacements come before the second sort (battle-doubles.md, Multi battles: the partner's
+	// replacement).
 	if (state.multi) {
 		if (auto r = replaceFoes(state, data); !r) {
 			return r;
 		}
 	}
+	(void)sortBySpeed(state);
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
 		// A multi battle's partner has no member to send (battle-doubles.md, Multi battles).
 		const bool replaceable = b == 0 || !state.multi;

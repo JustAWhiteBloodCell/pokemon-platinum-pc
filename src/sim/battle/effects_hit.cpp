@@ -564,8 +564,10 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		return {};
 	}
 	if (m.effect == Effect::BrickBreak) {
-		if (s.count == kDoubleCount) {
-			return fail("battle: Brick Break in a double battle is not measured");
+		// With no screen up at the target's side it is plain damage (battle-moves.md, Brick Break).
+		const auto &screens = s.screens[target % kSides];
+		if (s.count == kDoubleCount && std::ranges::any_of(screens, [](auto left) { return left != 0; })) {
+			return fail("battle: Brick Break at a screen in a double battle is not measured");
 		}
 		breakScreens(c, target, a);
 	}

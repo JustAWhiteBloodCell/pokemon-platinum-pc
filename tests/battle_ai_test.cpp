@@ -547,6 +547,11 @@ void nextMembers() {
 	// ×2 then ×0.5 is not super effective; damage then picks Scratch, with the fainted one's same-type bonus, over
 	// Ember's 40 × 1.
 	PT_CHECK(nextMember(V{member(0, 10), member(10, 52)}, out, mixed, d) == 0u);
+	// The estimate is kept in a byte: with Attack 200, Scratch's 178 × 1.5 = 267 wraps to 11, below Tackle's 234.
+	Battler strong = out;
+	strong.attack = 200;
+	PT_CHECK(nextMember(V{member(0, 10), member(0, 33)}, strong, grass, d) == 1u);
+	PT_CHECK(nextMember(V{member(0, 10), member(0, 33)}, out, grass, d) == 0u);
 	// Fainted members are passed over; with no damaging move, the first that can fight.
 	PT_CHECK(nextMember(V{member(10, 52, 0), member(0, 43), member(0, 45)}, out, grass, d) == 1u);
 	PT_CHECK(!nextMember(V{member(0, 10, 0)}, out, grass, d));

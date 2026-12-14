@@ -8,9 +8,9 @@ gamepad, up to 10x speed with every frame drawn. Not an emulator, and it comes w
 You can start a new game or continue your save, walk the overworld, talk to people, choose a starter, fight wild and
 trainer battles, catch Pokémon, shop and save. In play, A starts Surf, Rock
 Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), Flash, Defog, Teleport, Dig and Sweet Scent. The Pokédex, the trainer card and the options open from the menu, drawn as the game's; the bag registers items for Y,
-gives them to the party, uses medicine, repels and the Escape Rope, and throws them away. Move tutors teach on the game's screen. Last updated 2026-12-13.
+gives them to the party, uses medicine, repels and the Escape Rope, and throws them away. Move tutors teach on the game's screen. Last updated 2026-12-14.
 
-**Overall: 90 of 124 places in story order (73%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
+**Overall: 92 of 124 places in story order (74%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
 the commands of their zones' script files, counted by `pt_story`; [story](docs/re/battle.md#coverage)). A scripted walk from a new game has played
 9 of them through, to the Pokétch Co., and on past Route 203's rival to Roark's badge in Oreburgh.
 

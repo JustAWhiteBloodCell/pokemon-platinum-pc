@@ -7,7 +7,7 @@ holds up: 764 of the 926 trainers use only played moves, and 733 single battles 
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
 abilities, for each of its moves), 742 of the 926 have nothing refused up front; of the 530 the story meets,
-417. Of the story's 124 places, 90 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+420. Of the story's 124 places, 92 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -1118,7 +1118,11 @@ generator is made between the faint and the send-in.
   stat × power × (level × 2 / 5 + 2), then ÷ the defence, ÷ 50, + 2, then × 15 / 10 for the same type, then each
   chart factor ÷ 10. There is no random factor and no critical hit. A status move scores 0, and a move of power 1 is
   skipped. Weather, screens, Flash Fire, Adaptability, Normalize, Levitate and held items change it in the
-  explainer's reading (`likely`); the engine refuses those.
+  explainer's reading (`likely`); the engine refuses those. The game keeps the estimate in a byte: the damage is cut
+  to its low 8 bits before the same-type bonus and the chart, and the result again after them, so a hit past 255
+  wraps (`~/pt-explainer/out/partner-pick-607.txt`). `confirmed` by Barry's picks at Spear Pillar (battle-doubles.md,
+  Multi battles: the partner's replacement): against Stunky, Take Down's 294 wraps to 38 and Close Combat's 260 to 4,
+  so Floatzel's Iron Tail (218) wins, as the game picked in 3 cases of 3.
 
 Evidence (`confirmed`): `tools/harness/battle_next.py` runs 16 cases from `ai-trainer-interp.dst`, all as the rule
 says. The trainer's party is edited to copies of its first member with other species and moves. The first member is
@@ -1823,6 +1827,10 @@ load as plain damage does: the first two rows only, with no stage or Clear Body 
 `confirmed` by the guess cases: a trainer's Bone Rush, Aurora Beam, Iron Tail, Bubble, Mist Ball, Psychic or
 Mud-Slap beside Tackle under flags 0x01, at the player made a Geodude (Rock Head or Sturdy), 60 of 60 turns the
 same; without the second row's load, 1 of 21. That a partner or companion loads by the same flag 0 code is `likely`.
+Flame Wheel's burn chance (effect 125), Pursuit (128), Stomp (150), Swift (17), Close Combat (229) and recoil (48)
+have no block of their own either and load the first two rows only (`~/pt-explainer/out/ability-guess-effects-2.txt`).
+`confirmed` by `battle_turns.py`'s guess2 cases, each beside Tackle at the same Geodude: 48 of 48 turns the same;
+with one load, 0 of 16.
 
 The rows from Speed down on, and the effects that load as plain damage does (poison 2, burn 4, flinch 31 and
 confusion 76 chances, Defence up 11), are the explainer's reading (`~/pt-explainer/out/ability-guess-effects.txt`,

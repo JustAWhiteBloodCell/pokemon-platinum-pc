@@ -251,7 +251,7 @@ win pays both prizes and a loss comes with battler 0's side out. `battle_doubles
 **147 of 147 turns the same**, prizes included; 3 replacements the records do not hold are not compared.
 
 **A foe's replacement.** A foe whose trainer has members left is replaced at the turn's end, after the end-of-turn
-effects and the second sort: one draw (from 0x0225705B) whose low bit picks the opponent the AI scores against,
+effects and before the second sort: one draw (from 0x0225705B) whose low bit picks the opponent the AI scores against,
 battler 0 for an odd draw and 2 for an even one, then the single battle's pick of the next Pokémon (battle.md, The
 trainer's next Pokémon) from that trainer's own party, then the closing pass as on any turn. No "will you switch?"
 question comes. Foe 1 comes in before foe 2. The foes are out only when both are down with no member left. The
@@ -259,10 +259,23 @@ explainer read the order and the pick (`~/pt-explainer/out/doubles-replacement-O
 `multi-replacement-end-O84.txt`, `likely`); the draws and the bit's sense are `confirmed` by the `forest-` cases
 (`battle_doubles.py state --forest` saves `multi-forest-interp.dst`, Eterna Forest's 201 and 204 beside Cheryl): all
 60 of their turns replay the same, among them each turn in which 201's Wurmple fell and its Silcoon came in. The
-sense of the bit is seen only through the draws: Silcoon was the pick either way. The partner's replacement (a
-partner with more than one Pokémon) is refused.
+sense of the bit is seen only through the draws: Silcoon was the pick either way.
 
-**The switch-out check.** Before a foe's choice, the AI asks whether it switches out (0x022241A4; the explainer's
+**The partner's replacement.** A partner with members left is replaced the same way, after foe 1 and before foe 2,
+from its own party: one draw whose low bit picks the foe the pick scores against, foe 1 (battler 1) for an odd draw and
+foe 2 (battler 3) for an even one, the other when that one is down. So for every AI battler an odd draw picks the
+lower-numbered opponent. The newcomer counts as coming in on the next turn, as a player's member sent in after a faint
+(Pursuit's flag 2 draw, "came in this turn", is taken on that turn). `battle_doubles.py state --barry` saves
+`multi-barry-interp.dst`: command 672 with Spear Pillar's Barry 607 and his six Pokémon beside the player, against
+the Jubilife pair 414 and 415 (Stunky and Glameow). Its barry cases put Barry's Munchlax at 1 HP (faint, two) or let it fall to the foes' own moves (own), 14
+cases. `confirmed`: Barry's pick is Heracross after each even draw (11 cases) and Floatzel after each odd one (3),
+as the byte-wide estimate gives (battle.md, The trainer's next Pokémon); 38 of 48 turns replay the same, and the other
+10 differ only in battler 0's friendship, which the game raises at a level-up and the engine does not. Controls, each
+on the same records: the sense of the bit reversed, 25 of 48; the replacements after the second sort, 30; the
+estimate not cut to a byte, 35; the newcomer counted from its own turn, 37.
+
+**The switch-out check.** Before the first AI battler's choice, each of battlers 1, 2 and 3 in that order asks whether
+it switches out (0x022241A4; the explainer's
 reading, `~/pt-explainer/out/ai-switch-draws.txt`, `likely`). It draws nothing while the foe's trainer has no member
 left to send or the foe is held. Otherwise, when the foe has a damaging move super effective against the opponent
 across (battler 0 for foe 1, 2 for foe 3) or that opponent's partner, standing ones only, it draws once
@@ -274,7 +287,9 @@ Silcoon, with Poison Sting against Turtwig and 201's third member left, draws tw
 Wurmple, whose only such move is String Shot, draws none (`guess`: the type calculation, 0x02254FA8, gives a move of
 power 0 no effectiveness; `~/pt-explainer/out/ai-switch-draws-2.txt`). The record files these draws under the turn
 they open. The engine refuses a switch to an absorbing reserve and a test h that would draw; which opponent is
-"across" is a `guess`.
+"across" is a `guess`. That every check comes before the first choice is `confirmed` by the barry cases: Barry's
+Heracross, with Close Combat super effective against Glameow, draws its two before foe 1's choice; with each check
+just before its own battler's choice, 33 of the 48 turns replay the same instead of 38.
 
 **Command 229 under the companion.** While Eterna Forest's companion walks with the player (flag 0x961 set, its
 trainer in variable 0x403F, Cheryl 608), 229 puts that trainer in the parameter block as the partner. With two

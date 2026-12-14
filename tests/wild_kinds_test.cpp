@@ -156,7 +156,11 @@ void multis() {
 	s.battleSeed = 0x2468ACE0;
 	s.money = 100;
 	const wild::State before = s;
-	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 4, .partner = 3, .enemy2 = 6}) && s == before);  // two Pokémon
+	// A partner with two Pokémon keeps the second for its replacement (battle-doubles.md, Multi battles: the
+	// partner's replacement).
+	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 4, .partner = 3, .enemy2 = 6}) && s.doubles &&
+	         s.doubles->partnerReserves == 1 && s.doubles->partnerReserveMember[0] == 1);
+	s = before;
 	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 4, .partner = 5, .enemy2 = 6}) && s.doubles && s.trainer == 4 &&
 	         s.secondTrainer == 6 && s.partner == 5);
 	if (!s.doubles)

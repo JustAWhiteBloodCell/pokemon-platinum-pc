@@ -413,8 +413,7 @@ ScriptBattles scriptBattlesOf(rom::Bytes file, std::uint16_t fileNumber, std::si
 }
 
 // What play refuses of a trainer itself (battle.md, The trainer's items; battle-doubles.md, Multi battles): bag
-// items in a double or multi battle, or one it does not play, a multi battle's partner's not looked at; a multi
-// battle's partner with more than one Pokémon (a foe's members come in as it falls).
+// items in a double or multi battle, or one it does not play, a multi battle's partner's not looked at.
 std::set<std::string> trainerRefusals(const formats::trainer::Trainer &trainer, bool multi, bool partner,
                                       const sim::battle::Data &data) {
 	constexpr std::uint8_t kDoubleKind = 2;
@@ -427,9 +426,6 @@ std::set<std::string> trainerRefusals(const formats::trainer::Trainer &trainer, 
 		if (item != 0 && !sim::battle::trainerItemPlayed(item, data)) {
 			out.insert(std::format("trainer bag item {}", item));
 		}
-	}
-	if (partner && trainer.count != 1) {
-		out.insert("a multi battle's partner with more than one Pokémon");
 	}
 	return out;
 }

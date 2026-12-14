@@ -212,15 +212,16 @@ Result<Decision> switchTest(BattleState &state, const Data &data) {
 
 Result<void> multiSwitchCheck(BattleState &state, std::uint8_t battler, const Data &data) {
 	const Battler &self = state.battlers[battler];
-	const bool first = battler == 1;
-	const std::span<const Battler> reserves(first ? state.reserve.data() : state.secondReserve.data(),
-	                                        first ? state.reserves : state.secondReserves);
+	const std::span<const Battler> reserves =
+		battler == 1   ? std::span<const Battler>(state.reserve.data(), state.reserves)
+		: battler == 2 ? std::span<const Battler>(state.partnerReserve.data(), state.partnerReserves)
+		               : std::span<const Battler>(state.secondReserve.data(), state.secondReserves);
 	if (reserves.empty() || (self.condition & kTrapTurns) != 0) {
 		return {};  // no member to switch to, or held: no draw
 	}
 	// The opponent across, then its partner, each only while standing (guess: across is battler - 1).
-	std::array<std::uint8_t, 2> opponents{static_cast<std::uint8_t>(battler - 1),
-	                                      static_cast<std::uint8_t>(battler == 1 ? 2 : 0)};
+	const auto across = static_cast<std::uint8_t>(battler - 1);
+	std::array<std::uint8_t, 2> opponents{across, static_cast<std::uint8_t>((across + 2) % state.battlers.size())};
 	std::vector<std::array<bool, 4>> effective;
 	bool any = false;
 	for (const std::uint8_t o : opponents) {
@@ -417,8 +418,11 @@ Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::op
 	return tied[static_cast<std::size_t>(state.rng.next() % count)];
 }
 
+// The game keeps the pick's damage estimate in a byte, before the type steps and after them.
+constexpr std::uint64_t kEstimateByte = 0xFF;
+
 // The damage the trainer's AI expects a move to deal (battle.md, The trainer's next Pokémon): the fainted battler's
-// level, stats, stages and types, the opponent's, no random factor and no critical hit.
+// level, stats, stages and types, the opponent's, no random factor and no critical hit, kept in a byte.
 std::uint32_t matchupEstimate(const Battler &attacker, const Battler &defender, const Move &move, const TypeTable &types) {
 	const bool physical = move.kind == MoveKind::Physical;
 	const std::uint64_t attack =
@@ -426,7 +430,7 @@ std::uint32_t matchupEstimate(const Battler &attacker, const Battler &defender, 
 	const std::uint64_t defence =
 		staged(physical ? defender.defence : defender.spDefence, defender.stages[physical ? Defence : SpDefence]);
 	std::uint64_t x = attack * move.power * (attacker.level * kLevelScale / kLevelShare + kLevelBase);
-	x = (defence == 0 ? 0 : x / defence) / kFormulaDivisor + kFormulaBase;
+	x = ((defence == 0 ? 0 : x / defence) / kFormulaDivisor + kFormulaBase) & kEstimateByte;
 	if (move.type == attacker.types[0] || move.type == attacker.types[1]) {
 		x = x * kBoostTenths / kFactorUnit;
 	}
@@ -435,7 +439,7 @@ std::uint32_t matchupEstimate(const Battler &attacker, const Battler &defender, 
 			x = x * row.factor / kFactorUnit;
 		}
 	}
-	return static_cast<std::uint32_t>(std::min<std::uint64_t>(x, 0xFFFFFFFF));
+	return static_cast<std::uint32_t>(x & kEstimateByte);
 }
 
 // Phase 1 of the trainer's pick: the best type matchup that has a super effective move, if any.

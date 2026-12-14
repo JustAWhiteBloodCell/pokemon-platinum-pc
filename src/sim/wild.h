@@ -212,8 +212,8 @@ struct TrainerStart {
 // its own trainer's AI flags; the others able to fight in the party are battler 0's reserves, and the doubles
 // members are both the player's one out. A partner without a second enemy (229 under the companion)
 // gives a single battle, as the game's. Refused: a second enemy without a partner, a
-// multi battle's partner with more than one Pokémon, or a foe with more than six (a foe's members come in as it
-// falls: battle-doubles.md, Multi battles: a foe's replacement), a double battle's
+// multi battle's trainer with more than six (each one's members come in as its battler falls: battle-doubles.md,
+// Multi battles: a foe's replacement; the partner's replacement), a double battle's
 // trainer with other than two Pokémon (its replacements are not played) or a party with fewer than two able
 // to fight, nobody able to fight, a battle already on, and what trainerParty refuses. On an error the state
 // is unchanged.

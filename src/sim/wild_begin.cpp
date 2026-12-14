@@ -241,11 +241,10 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 		if (!party) {
 			return std::unexpected(party.error());
 		}
-		// A foe's members after the first come in as it falls (battle-doubles.md, Multi battles: a foe's
-		// replacement); the partner's are not measured.
-		if (party->empty() || (numbers[k] == start.partner && party->size() != 1) || party->size() > 6) {
-			return fail(std::format("wild: trainer {} has {} Pokémon: a multi battle's partner with more than one is "
-			                        "not played", numbers[k], party->size()));
+		// Each side's members after the first come in as its battler falls (battle-doubles.md, Multi battles: a
+		// foe's replacement; the partner's replacement).
+		if (party->empty() || party->size() > 6) {
+			return fail(std::format("wild: trainer {} has {} Pokémon", numbers[k], party->size()));
 		}
 		parties[k] = std::move(*party);
 	}
@@ -267,6 +266,10 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 	for (std::size_t i = 1; i < parties[2].size(); ++i) {
 		d.secondReserve[d.secondReserves] = parties[2][i];
 		d.secondReserveMember[d.secondReserves++] = static_cast<std::uint8_t>(i);
+	}
+	for (std::size_t i = 1; i < parties[1].size(); ++i) {
+		d.partnerReserve[d.partnerReserves] = parties[1][i];
+		d.partnerReserveMember[d.partnerReserves++] = static_cast<std::uint8_t>(i);
 	}
 	d.aiFlags = world.battle.trainers[start.enemy1].aiFlags;
 	d.partnerFlags = world.battle.trainers[start.partner].aiFlags;

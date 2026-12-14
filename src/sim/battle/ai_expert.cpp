@@ -295,6 +295,14 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	    std::ranges::any_of(c.targetScreens, [](Screened up) { return up != Screened::None; })) {
 		c.score[s] += kScreenBreak;
 	}
+	// A high critical-hit ratio (battle-moves.md, Slash): nothing at a target that resists it or is immune; a draw for
+	// +1 when it is super effective; when neutral, a first draw that must pass before that one.
+	if (m.effect == Effect::HighCritical) {
+		const std::uint32_t factor = moveScore(m, target, c.data);
+		if (factor >= kDoubleScore || (factor == kNeutralScore && c.chance(s, kHalfOdds, 0))) {
+			c.chance(s, kHalfOdds, 1);
+		}
+	}
 	if (m.effect == Effect::Drain && moveScore(m, target, c.data) <= kHalfScore) {
 		c.chance(s, kFlag2Odds, kResistedDrain);
 	}

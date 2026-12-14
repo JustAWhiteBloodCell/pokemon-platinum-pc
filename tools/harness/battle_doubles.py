@@ -30,6 +30,8 @@ STATE = "doubles-trainer-interp.dst"
 STATE3 = "doubles-three-interp.dst"   # the same with a third Turtwig, a copy of the second, in the party
 STATEM = "multi-trainer-interp.dst"   # a multi battle: the player and partner PARTNER against FOES (command 672)
 STATEF = "multi-forest-interp.dst"    # Eterna Forest's pair 201 and 204 beside the companion (229, flag 0x961)
+STATEB = "multi-barry-interp.dst"     # the multi battle beside BARRY, a partner with more than one Pokémon
+BARRY = 607                           # Spear Pillar's partner (the Turtwig variant), six Pokémon
 PARTNER, FOES = 613, (414, 415)        # Jubilife's script 4 picks its partner from 613-618
 COMPANION_FLAG, COMPANION_VAR, CHERYL = 0x961, 0x403F, 608   # Eterna Forest's companion (battle-doubles.md)
 FOREST = (204, 205)                    # two forest trainers of one Pokémon each
@@ -77,6 +79,7 @@ class Case(NamedTuple):
 	reserve_down: bool = False   # the player's second member at 0 HP, so battler 0's faint has no replacement
 	whole_hp: bool = False   # the player's party entries take the battlers' maximum HP too, not only their HP
 	forest: bool = False   # from STATEF: a multi battle whose foe 1 (trainer 201) has members to send in
+	barry: bool = False    # from STATEB: a multi battle whose partner has members to send in
 
 
 def u16(v: int) -> bytes:
@@ -1208,6 +1211,22 @@ CASES.update({
 	**{f"forest-own{k}": Case((0x76000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
 	                          {**moves(0, 33, 33), **SOLID}, multi=True, forest=True) for k in range(8)},
 })
+# The partner's replacement (battle-doubles.md, Multi battles: the partner's replacement): beside Barry (607), the
+# partner at 1 HP so it falls on turn 1 and his next comes in, Tackle alone each side; and with the foes hitting hard,
+# so the partner and a foe may fall together; and every battler's own moves.
+# Battler 0 keeps its own HP: a level-up rebuilds it from the party entry.
+BARRY_BASE = {**moves(0, 33, 33), **moves(2, 33), **moves(1, 33), **moves(3, 33),
+              **{k: v for k, v in SOLID.items() if k[0] != 0}}
+CASES.update({
+	**{f"barry-faint{k}": Case((0x77000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                           {**BARRY_BASE, (2, HP): u16(1)}, multi=True, barry=True) for k in range(6)},
+	**{f"barry-two{k}": Case((0x78000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                         {**BARRY_BASE, (1, ATTACK): u16(60), (3, ATTACK): u16(60), (1, HP): u16(1),
+	                          (2, HP): u16(1)}, multi=True, barry=True) for k in range(4)},
+	**{f"barry-own{k}": Case((0x79000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                         {**moves(0, 33, 33), **{k: v for k, v in SOLID.items() if k[0] != 0}, (2, HP): u16(1)},
+	                         multi=True, barry=True) for k in range(4)},
+})
 MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
 
 MULTI = False   # the case being run is a multi battle's
@@ -1284,7 +1303,7 @@ def battler_line(n: Nds, i: int) -> str:
 	return " ".join(str(v) for v in fields)
 
 
-def start(n: Nds, three: bool, multi: bool = False, forest: bool = False) -> None:
+def start(n: Nds, three: bool, multi: bool = False, forest: bool = False, barry: bool = False) -> None:
 	"""From the house state, starts trainer 368's double battle with two-wild's party, and with `three` a copy of its
 	second member as a third (saves.md, Party count), or with `multi` a multi battle beside PARTNER against FOES; returns
 	at the battle's start."""
@@ -1294,7 +1313,8 @@ def start(n: Nds, three: bool, multi: bool = False, forest: bool = False) -> Non
 	if three:
 		party[4:8] = struct.pack("<I", 3)
 		party[8 + 2 * 0xEC:8 + 3 * 0xEC] = party[8 + 0xEC:8 + 2 * 0xEC]
-	command = words(229, *FOREST_PAIR) if forest else words(672, PARTNER, *FOES) if multi else words(229, TRAINER, 0, 2)
+	command = (words(229, *FOREST_PAIR) if forest else words(672, BARRY, *FOES) if barry
+	           else words(672, PARTNER, *FOES) if multi else words(229, TRAINER, 0, 2))
 
 	def before(m: Nds) -> None:
 		from script_commands import flag, variable
@@ -1306,9 +1326,9 @@ def start(n: Nds, three: bool, multi: bool = False, forest: bool = False) -> Non
 	patched(n, command, before=before)
 
 
-def make_state(rom: str, three: bool, multi: bool = False, forest: bool = False) -> None:
+def make_state(rom: str, three: bool, multi: bool = False, forest: bool = False, barry: bool = False) -> None:
 	n = Nds(rom, jit=False, battery=ROOT / ".harness/battery/field_timing")
-	start(n, three, multi, forest)
+	start(n, three, multi, forest, barry)
 	begin = WORK / "doubles-begin.dst"
 	WORK.mkdir(parents=True, exist_ok=True)
 	n.save(begin)
@@ -1326,7 +1346,7 @@ def make_state(rom: str, three: bool, multi: bool = False, forest: bool = False)
 	species = [n.u16(BATTLERS + BATTLER_SIZE * i) for i in range(4)]
 	if 0 in species:
 		sys.exit(f"battle_doubles: battlers not set {LEAD} frames before the first choice: {species}")
-	name = STATEF if forest else STATEM if multi else STATE3 if three else STATE
+	name = STATEF if forest else STATEB if barry else STATEM if multi else STATE3 if three else STATE
 	n.save(STATES / name)
 	print(f"saved {name}: {first[0] - begun - LEAD} frames after the battle's script started; species {species}")
 	n.close()
@@ -1337,7 +1357,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
 	MULTI = case.multi
 	n = Nds(rom, jit=False)
-	n.load(STATES / (STATEF if case.forest else STATEM if case.multi else STATE3 if case.three else STATE))
+	n.load(STATES / (STATEF if case.forest else STATEB if case.barry else STATEM if case.multi else STATE3 if case.three
+	                 else STATE))
 	for (who, offset), data in case.edits.items():
 		if who == 2 and case.three and offset in (MOVES, PP):
 			n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
@@ -1516,6 +1537,7 @@ def main() -> None:
 	s.add_argument("--three", action="store_true", help=f"save {STATE3}, with a third member")
 	s.add_argument("--multi", action="store_true", help=f"save {STATEM}, a multi battle")
 	s.add_argument("--forest", action="store_true", help=f"save {STATEF}, a multi battle beside the companion")
+	s.add_argument("--barry", action="store_true", help=f"save {STATEB}, a multi battle beside {BARRY}")
 	r = sub.add_parser("record")
 	r.add_argument("rom")
 	r.add_argument("--out", type=Path, default=WORK / "doubles.txt")
@@ -1528,7 +1550,7 @@ def main() -> None:
 	c.add_argument("out", type=Path)
 	a = p.parse_args()
 	if a.command == "state":
-		make_state(a.rom, a.three, a.multi or a.forest, a.forest)
+		make_state(a.rom, a.three, a.multi or a.forest or a.barry, a.forest, a.barry)
 	elif a.command == "companion":
 		companion(a.rom)
 	elif a.command == "case":

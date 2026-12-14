@@ -49,6 +49,12 @@ std::string fields(const Battler &got, const Battler &want) {
 	}
 	for (std::size_t i = 0; i < 8; ++i)
 		put(std::format("stage{}", i).c_str(), got.stages[i], want.stages[i]);
+	put("status", got.status, want.status);
+	put("condition", got.condition, want.condition);
+	put("move effects", got.moveEffects, want.moveEffects);
+	put("friendship", got.friendship, want.friendship);
+	for (std::size_t i = 0; i < 6; ++i)
+		put(std::format("effort{}", i).c_str(), got.effort[i], want.effort[i]);
 	if (out.empty())
 		out = " other fields";
 	return out;
