@@ -42,6 +42,14 @@ rom::Result<sim::battle::Battler> savedBattler(const formats::PartyMember &m) {
 	constexpr unsigned kFormShift = 3;
 	b.ability = m.section(0)[kAbilityAt];
 	b.form = static_cast<std::uint8_t>(m.section(1)[kFormAt] >> kFormShift);
+	// The ball (D + 0x1B) and the egg's place (D + 0x16, or B + 0x1C where that is "far away") (saves.md, Party entry).
+	constexpr std::size_t kBallAt = 0x1B, kEggPlaceAt = 0x16, kOwnEggPlaceAt = 0x1C;
+	constexpr std::uint16_t kFarAwayPlace = 3002;
+	b.ball = m.section(3)[kBallAt];
+	b.eggPlace = rom::le16(m.section(3), kEggPlaceAt);
+	if (const std::uint16_t own = rom::le16(m.section(1), kOwnEggPlaceAt); b.eggPlace == kFarAwayPlace && own != 0) {
+		b.eggPlace = own;
+	}
 	if (b.hp > b.maxHp) {
 		return std::unexpected(Error{"the save's party has a Pokémon with more HP than its maximum"});
 	}
@@ -149,6 +157,8 @@ rom::Result<void> Game::serveDayCare(sim::wild::State &wild, script::ScriptState
 			return std::unexpected(Error{"425: " + egg.error().message});
 		}
 		constexpr std::uint8_t kEggTerrain = 0;
+		egg->ball = sim::battle::kPokeBall;
+		egg->eggPlace = sim::day_care::kDayCarePlace;
 		wild.caught.push_back({egg->personality, sim::battle::kPokeBall, 0, kEggTerrain, 0, sim::day_care::kDayCarePlace});
 		wild.party.push_back(*egg);
 		dayCare_.egg = 0;

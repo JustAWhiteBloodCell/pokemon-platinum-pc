@@ -1100,9 +1100,9 @@ the battle's place is its egg's place (D + 0x16, or B + 0x1C where that is "far 
 from 200 where member 1 rose to 102 and 201; with egg place 2, to 102). `likely` (the explainer's reading): a held
 Soothe Bell then multiplies the step by 3 / 2, rounded down, and losses take none of these; a Soothe Bell is refused
 as a hold effect not played. `battle::raised` plays the +1s from `Battler::ball` and `Battler::eggPlace`, at the
-battle's place (`BattleState::place`, from `TrainerStart::zone` or the wild battle's zone). The play's members do
-not carry them yet: a member read from the save, hatched or had from the Day Care has ball 0 and no egg place, and a
-trainer battle a script starts has no zone, so neither +1 is played there (O44).
+battle's place (`BattleState::place`, from `TrainerStart::zone` or the wild battle's zone). The play fills them: a
+member read from the save takes its entry's (`apps::savedBattler`), a catch, a gift and an egg theirs, and a trainer
+battle a script starts the zone the player is in.
 
 ## Switching
 

@@ -160,6 +160,7 @@ rom::Result<void> Game::hatch(sim::wild::State &wild, script::ScriptState &scrip
 		}
 	}
 	sim::eggs::hatch(b, wild.dexCaught, wild.dexSeen);
+	b.ball = sim::battle::kPokeBall;
 	const std::uint8_t place = wildWorld_->zonePlaces[zone];
 	auto k = std::ranges::find(wild.caught, b.personality, &sim::wild::Catch::personality);
 	if (k == wild.caught.end()) {

@@ -15,6 +15,7 @@
 
 #include "apps/field_menu.h"
 #include "apps/play.h"
+#include "apps/play_types.h"
 #include "apps/pocket_screen_menu.h"
 #include "apps/swirl_screen.h"
 #include "assets/zone_people.h"
@@ -237,6 +238,9 @@ void friendshipGains() {
 	PT_CHECK(fromSave.ball == 4 && fromSave.eggPlace == 9);
 	b.personality = 9;
 	PT_CHECK(apps::memberOrigin(b, caught, saved).ball == 0);
+	// A member read from the save keeps its ball and egg place for the battle's friendship (battle.md, Friendship).
+	const auto read = apps::savedBattler(saved[1]);
+	PT_CHECK(read && read->ball == 4 && read->eggPlace == 9);
 }
 
 // 811's event bits and 695's marks come from the saved entry with the member's personality; a member not in the save

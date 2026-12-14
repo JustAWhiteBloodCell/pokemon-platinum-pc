@@ -480,7 +480,8 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 		if (auto begun = sim::wild::beginTrainer(
 				wild, *wildWorld_,
 				{r.enemy1, r.partner, r.enemy2,
-				 sim::options::fromWord(scripts.options).at(sim::options::Row::Style) == sim::options::kShiftStyle}); !begun) {
+				 sim::options::fromWord(scripts.options).at(sim::options::Row::Style) == sim::options::kShiftStyle,
+				 static_cast<std::uint16_t>(state.zone)}); !begun) {
 			return std::unexpected(begun.error());
 		}
 	}
