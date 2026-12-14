@@ -12,7 +12,7 @@ gives them to the party, uses medicine, repels and the Escape Rope, and throws t
 
 **Overall: 94 of 124 places in story order (76%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
 the commands of their zones' script files, counted by `pt_story`; [story](docs/re/battle.md#coverage)). A scripted walk from a new game has played
-9 of them through, to the Pokétch Co., and on past Route 203's rival to Roark's badge in Oreburgh.
+16 of them through, to Roark's badge and the Mining Museum, then the double battle beside Dawn in Jubilife.
 
 | | |
 |---|---|
