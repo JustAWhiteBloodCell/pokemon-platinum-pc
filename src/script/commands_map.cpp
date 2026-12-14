@@ -463,6 +463,20 @@ Result<Flow> onTurnGym(Machine &m) {
 	return Flow::Yield;
 }
 
+// 370 (script-commands/300-399.md, Command 369): no operands. The Hearthome lift rides up when the player stands at
+// height 0, else down, and the lift's byte (`liftUp`) is written as it starts. The game moves the player and the lift
+// 1.0 a step to 160.0 or 0 and goes on when they arrive; the engine reads the grid height for the player's (0 below
+// one half tile), makes no ride (O110) and goes on at the next frame.
+Result<Flow> onRideLift370(Machine &m) {
+	const std::optional<std::int32_t> height = m.input().playerGridHeight;
+	if (!height) {
+		return fail("370 asks for the player's height, and no field is given here");
+	}
+	m.state().liftUp = *height == 0;
+	m.context().until = Until::Frames;
+	return Flow::Yield;
+}
+
 }  // namespace
 
 void addMapCommands(Commands &c) {
@@ -490,6 +504,7 @@ void addMapCommands(Commands &c) {
 	c.set(Command::TurnWalkways, onTurnWalkways);
 	c.set(Command::ResetGym, onResetGym);
 	c.set(Command::ResetLift, onZeroMapBlock);
+	c.set(Command::RideHearthomeLift, onRideLift370);
 	c.set(Command::SetMapKindTen, onZeroMapBlock);  // kind 10 holds no state the engine keeps
 	c.set(Command::TurnGym, onTurnGym);
 }

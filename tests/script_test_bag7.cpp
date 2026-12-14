@@ -295,4 +295,23 @@ void bag7() {
 		PT_CHECK(script::tutorRowOf(1, 0) == 0 && script::tutorRowOf(386, 1) == 493 && script::tutorRowOf(479, 5) == 504);
 		PT_CHECK(script::tutorRowOf(386, 4) == 385 && !script::tutorRowOf(0, 0));
 	}
+	// 370 (tools/harness/script_lift_370.py): the lift goes up from height 0, down from any other; the script goes on
+	// at the next frame.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(rideHearthomeLift).op(cmd::end);
+		const Blob file = f.done();
+		for (const std::int32_t height : {0, 32}) {
+			script::Input in;
+			in.playerGridHeight = height;
+			script::ScriptState s;
+			s.liftUp = height != 0;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+			PT_CHECK(s.liftUp == (height == 0) && !s.contexts.empty());
+			PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty());
+		}
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), script::Input{}));
+	}
 }

@@ -487,6 +487,7 @@ enum class Command : std::uint16_t {
 	ClearCastleStreak = 725,
 	ClearArcadeStreak = 732,
 	ResetLift = 369,
+	RideHearthomeLift = 370,
 	ResetGym = 713,
 	TurnGym = 714,
 	DrawWeather = 717,

@@ -412,8 +412,8 @@ struct ScriptState {
 	// (script-commands/700-799.md, Commands 713 and 714).
 	std::optional<std::uint8_t> gymTurn;
 	// The lift of a Hearthome zone is up: save section 10's map block, with kind 2, data byte 0
-	// (script-commands/300-399.md, Command 369). 369 puts it down; the ride that raises it (370) is not made yet
-	// (O110).
+	// (script-commands/300-399.md, Command 369). 369 puts it down; 370 sets it by the player's height, and its ride is
+	// not made yet (O110).
 	bool liftUp = false;
 	// Data word 0 of save section 10's map block when 371 gave it kind 3: 24 bits from a table of the ROM
 	// (script-commands/300-399.md, Command 371). What reads them is not known (O160).
