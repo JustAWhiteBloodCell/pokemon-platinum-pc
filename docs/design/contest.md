@@ -14,7 +14,7 @@ each rule below is `likely` until its harness record (`tools/harness/contest_*.p
 results (`totals`, `places`), the rounds by mode (`hasRound`) and the draws' sequence (`Draws`, the ties so far);
 `tests/contest_test.cpp` checks each against numbers worked from the rules and against `tools/harness/contest_stage.py`'s
 contest ([re/contest.md](../re/contest.md), C1-C3). `src/sim/contest_acting` plays an Acting turn (appeals, the effects as one handler each, voltage, the share
-bonus, the next order), with `tests/contest_acting_test.cpp`; effects 6, 9 and 23 are refused (O230). Still to come:
+bonus, the next order), with `tests/contest_acting_test.cpp`; effects 6 and 9 are refused (O230). Still to come:
 the computers' choices, Dance, the stage's state, 257 and the screens.
 
 ## What the script gives and takes

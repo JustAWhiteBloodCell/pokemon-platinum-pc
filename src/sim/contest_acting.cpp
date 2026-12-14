@@ -41,6 +41,7 @@ struct Context {
 	int &firsts;
 	int &lasts;
 	Draws &draws;
+	const std::array<int, kEntrants> &shown;  // each appeal as its performer's own step left it
 
 	[[nodiscard]] const Choice &own() const { return choices[entrant]; }
 	[[nodiscard]] bool first() const { return position == 0; }
@@ -129,6 +130,15 @@ int bothRise(Context &c) {
 }
 int byPosition(Context &c) { return 10 * (c.position + 1); }
 int afterFull(Context &c) { return !c.first() && c.bonus[c.previous()] > 0 ? 30 : 0; }
+int lowest(Context &c) {
+	const int own = c.shown[c.entrant];
+	for (std::uint8_t k = 0; k < kEntrants; ++k) {
+		if (k != c.entrant && c.shown[k] < own) {
+			return 0;
+		}
+	}
+	return 30;
+}
 
 // The 24 contest effects, by id (re/contest.md is to confirm them; design/contest.md, Acting).
 constexpr std::array<Effect, kEffects> kHandlers{{
@@ -137,7 +147,7 @@ constexpr std::array<Effect, kEffects> kHandlers{{
 	{Phase::Own, judgesVoltage},  {Phase::NotRead, allOnOne},  {Phase::Own, lowersAll},     {Phase::Own, doublesNext},
 	{Phase::Own, previousBonus},  {Phase::Own, blocksRises},   {Phase::Own, shuffles},      {Phase::Own, doublesIfLast},
 	{Phase::Own, lowVoltage},     {Phase::Own, ifFirst},       {Phase::Own, ifLast},        {Phase::Own, blocksFalls},
-	{Phase::Own, bothRise},       {Phase::Own, byPosition},    {Phase::Own, afterFull},     {Phase::NotRead, none},
+	{Phase::Own, bothRise},       {Phase::Own, byPosition},    {Phase::Own, afterFull},     {Phase::AfterAll, lowest},
 }};
 
 }  // namespace
@@ -180,9 +190,10 @@ rom::Result<Turn> playTurn(Round &round, const std::array<Choice, kEntrants> &ch
 	std::array<int, kEntrants> keys{};
 	std::array<bool, kEntrants> noRise{}, noFall{}, doubleNext{};
 	int firsts = 0, lasts = 0;
+	std::array<int, kEntrants> shown{};
 	const auto context = [&](std::uint8_t position) {
 		return Context{next, choices, position, next.order[position], out.appeal, out.voltageBonus, order, keys,
-					   noRise, noFall, doubleNext, firsts, lasts, draws};
+					   noRise, noFall, doubleNext, firsts, lasts, draws, shown};
 	};
 	for (std::uint8_t p = 0; p < kEntrants; ++p) {
 		Context c = context(p);
@@ -208,6 +219,7 @@ rom::Result<Turn> playTurn(Round &round, const std::array<Choice, kEntrants> &ch
 			}
 		}
 	}
+	shown = out.appeal;
 	for (std::uint8_t p = 0; p < kEntrants; ++p) {
 		Context c = context(p);
 		const Choice &own = choices[c.entrant];

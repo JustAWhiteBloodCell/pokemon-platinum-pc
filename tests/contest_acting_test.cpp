@@ -15,7 +15,7 @@ namespace sa = sim::contest::acting;
 namespace sc = sim::contest;
 
 constexpr std::uint8_t kCoolKind = 0, kBeautyKind = 1, kCuteKind = 2;
-constexpr std::uint8_t kPlain = 0, kFirst = 1, kKeeps = 7, kDoubles = 11, kShuffles = 14, kAllOnOne = 9;
+constexpr std::uint8_t kPlain = 0, kFirst = 1, kKeeps = 7, kDoubles = 11, kShuffles = 14, kAllOnOne = 9, kIfLowest = 23;
 
 sa::BasePoints base() {
 	sa::BasePoints b{};
@@ -106,6 +106,13 @@ void effects() {
 						 show(4, kBeautyKind, 2)},
 					 base(), drawn);
 	PT_CHECK(t && r.order == expected && drawn.field() == field.state);
+
+	// Effect 23: +30 when no one else's appeal is lower; entrant 0 alone on its judge has 50, the others 40 or more.
+	r = sa::Round{.category = 0};
+	t = sa::playTurn(r, {show(1, kBeautyKind, 0, kIfLowest), show(2, kBeautyKind, 1, kIfLowest), show(3, kBeautyKind, 1),
+						 show(4, kBeautyKind, 2)},
+					 base(), d);
+	PT_CHECK(t && t->appeal[0] == 20 + 30 + 30 && t->appeal[1] == 20 + 20 + 30);
 
 	// An effect not read yet is refused.
 	r = sa::Round{};

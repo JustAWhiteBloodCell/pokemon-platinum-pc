@@ -58,7 +58,7 @@ struct Turn {
 
 // Plays a turn with each entrant's choice, in the round's order, and sets the next turn's order; effect 14 draws from
 // `draws`. Fails on a move shown again, a judge past kJudges, an effect past kEffects, and the effects not yet read
-// (6, 9 and 23); the round is then unchanged.
+// (6 and 9); the round is then unchanged.
 [[nodiscard]] rom::Result<Turn> playTurn(Round &round, const std::array<Choice, kEntrants> &choices,
 										 const BasePoints &base, Draws &draws);
 
