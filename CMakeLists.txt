@@ -100,6 +100,12 @@ add_test(NAME event COMMAND event_test)
 add_executable(gamescript_test tests/gamescript_test.cpp)
 target_link_libraries(gamescript_test PRIVATE pt_events pt_fs)
 add_test(NAME gamescript COMMAND gamescript_test)
+# The Battle Frontier's scripts and scenes (docs/re/frontier-scripts.md).
+add_library(pt_frontier_formats STATIC src/formats/frontier_script.cpp)
+target_link_libraries(pt_frontier_formats PUBLIC pt_rom)
+add_executable(frontier_script_test tests/frontier_script_test.cpp)
+target_link_libraries(frontier_script_test PRIVATE pt_frontier_formats pt_fs)
+add_test(NAME frontier_script COMMAND frontier_script_test)
 # Running the game's scripts: contexts, variables, flags and command meanings (docs/design/script-runner.md).
 add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp src/script/state_items.cpp
 	src/script/state_screens.cpp src/script/state_ribbons.cpp src/script/state_records.cpp src/script/runner.cpp src/script/command_parts.cpp
