@@ -126,6 +126,8 @@ public:
 	// Draws 670's break of a tree or rock (ScriptState::breakEffect) on the tile the player faces, from now on; none
 	// draws nothing (docs/design/field-moves.md, Break).
 	void showBreak(std::optional<script::Break> shown) { shownBreak_ = shown; }
+	// Draws 617's shake (ScriptState::personShake) on the person its id names, from now on; none draws none.
+	void showShake(std::optional<script::PersonShake> shown) { shownShake_ = shown; }
 	// Tells the drawing a picture has ended (Renderer::endPicture): textures nothing has drawn since the picture
 	// before it ended can go, for the device is done with them.
 	void pictureEnded();
@@ -291,6 +293,7 @@ private:
 	std::vector<std::optional<std::uint32_t>> batchDoor_;
 	std::vector<std::uint32_t> batchCount_;
 	std::optional<script::Break> shownBreak_;
+	std::optional<script::PersonShake> shownShake_;
 	std::map<std::uint8_t, std::vector<Frame>> breakFrames_;  // by kind
 	std::array<float, 3> breakCamera_{};  // the camera's offset breakFrames_ face
 	std::optional<std::vector<Frame>> surfRide_;  // loaded when first needed

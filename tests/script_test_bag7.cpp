@@ -602,4 +602,44 @@ void bag7() {
 		loud.fieldVolume = 128;
 		PT_CHECK(!script::load(script::save(loud)));
 	}
+	// 617 shakes a person's sprite: a step every other frame from the next, sin(angle) times the sizes, and the script
+	// goes on in the last step's frame, 63 frames after Snowpoint Temple's 617 0 8 90 3 0
+	// (tools/harness/script_person_shake.py). Endless or unmeasured speeds are refused.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(shakePerson).u16(0).u16(8).u16(90).u16(3).u16(0).op(setMusicVolume).u16(5).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		PT_CHECK((s.personShake == script::PersonShake{0, 8, 90, 3, 0}) && s.fieldVolume == script::fullVolume);
+		std::vector<std::int32_t> xs;
+		int frames = 0;
+		while (frames < 200 && s.fieldVolume != 5) {
+			PT_CHECK(script::step(s, commands, one(file)));
+			++frames;
+			if (s.personShake && s.personShake->elapsed % 2 == 1) {
+				xs.push_back(script::shakeOffset(*s.personShake)[0] / 4096);
+			}
+			if (frames == 20) {
+				PT_CHECK(script::load(script::save(s)) == s);
+			}
+		}
+		std::vector<std::int32_t> want;
+		for (int i = 0; i < 31; ++i) {
+			want.push_back(std::array{0, 3, 0, -3}[static_cast<std::size_t>(i % 4)]);
+		}
+		PT_CHECK(frames == 63 && !s.personShake && xs == want);
+		const script::PersonShake slow{0, 2, 45, 4, 2, 3};
+		PT_CHECK((script::shakeOffset(slow) == std::array<std::int32_t, 2>{2896 * 4, 2896 * 2}));
+		PT_CHECK(script::shakeFrames(slow) == 31);
+		for (const std::uint16_t speed : {std::uint16_t{0}, std::uint16_t{30}}) {
+			Builder g(1);
+			g.entry(0);
+			g.op(shakePerson).u16(0).u16(1).u16(speed).u16(3).u16(0).op(cmd::end);
+			const Blob bad = g.done();
+			script::ScriptState t;
+			PT_CHECK(script::start(t, one(bad), {0, 0, 0}) && !script::step(t, commands, one(bad)));
+		}
+	}
 }

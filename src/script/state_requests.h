@@ -130,6 +130,41 @@ struct Break {
 	bool operator==(const Break &) const = default;
 };
 inline constexpr std::uint16_t kBreakFrames = 92;
+
+// 617's shake of a person's sprite (script-commands/600-699.md, Command 617): the person's id, the cycles, the degrees
+// a step and the two sizes, in world units, as given; `elapsed` counts the frames since 617's. A step comes every
+// kShakeStepFrames frames from the frame after 617's: it shows sin(angle) times the sizes on x and z, then adds `speed`
+// to the angle, which goes back to 0 at kShakeTurn, one cycle less. The step that ends the last cycle shows no offset,
+// and the script goes on in its frame. Only speeds of a multiple of kShakeSpeedUnit are measured.
+struct PersonShake {
+	std::uint16_t person = 0, cycles = 0, speed = 0, x = 0, z = 0;
+	std::uint16_t elapsed = 0;
+	bool operator==(const PersonShake &) const = default;
+};
+inline constexpr std::uint16_t kShakeTurn = 360, kShakeSpeedUnit = 45, kShakeStepFrames = 2;
+// The sine of each multiple of kShakeSpeedUnit below kShakeTurn, in 4096ths, as the game's table gives it.
+inline constexpr std::array<std::int32_t, kShakeTurn / kShakeSpeedUnit> kShakeSines{0,	   2896, 4096,	2896,
+																				   0,	   -2896, -4096, -2896};
+// The steps of one cycle and of the whole shake, and the frames from 617's to the last.
+[[nodiscard]] constexpr std::uint32_t shakeCycleSteps(const PersonShake &s) {
+	return s.speed == 0 ? 0 : (std::uint32_t{kShakeTurn} + s.speed - 1u) / s.speed;
+}
+[[nodiscard]] constexpr std::uint32_t shakeSteps(const PersonShake &s) {
+	return std::uint32_t{s.cycles} * shakeCycleSteps(s);
+}
+[[nodiscard]] constexpr std::uint32_t shakeFrames(const PersonShake &s) {
+	return shakeSteps(s) == 0 ? 0 : kShakeStepFrames * (shakeSteps(s) - 1) + 1;
+}
+// The offset shown at `s.elapsed`, x then z, in world units of 4096ths.
+[[nodiscard]] constexpr std::array<std::int32_t, 2> shakeOffset(const PersonShake &s) {
+	if (s.elapsed == 0 || s.elapsed >= shakeFrames(s)) {
+		return {0, 0};
+	}
+	const std::uint32_t step = (s.elapsed - 1u) / kShakeStepFrames;
+	const std::uint32_t angle = step % shakeCycleSteps(s) * s.speed;
+	const std::int32_t sine = kShakeSines[angle / kShakeSpeedUnit % kShakeSines.size()];
+	return {sine * s.x, sine * s.z};
+}
 inline constexpr std::uint8_t breakKinds = 3;
 
 // A person's own movement paused (98) or let go on (99) (script-commands/000-099.md, Commands 98 and 99).

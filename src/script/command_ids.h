@@ -612,6 +612,7 @@ enum class Command : std::uint16_t {
 	RaisePeople = 817,
 	UnshowRaised = 818,
 	LiftPerson = 824,
+	ShakePerson = 617,
 	UnshowLifted = 825,
 	MenuFromRight = 826,
 	MenuFromBottom = 827,

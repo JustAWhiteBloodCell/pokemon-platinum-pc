@@ -264,6 +264,29 @@ Result<Flow> onLiftPerson(Machine &m) {
 	return Flow::Continue;
 }
 
+// 617 (script-commands/600-699.md, Command 617): a person's id, the cycles, the degrees a step and the sizes on x and
+// z, each a value. The shake starts for whoever draws the person, and the script goes on in its last step's frame.
+// The game's endless shakes (no cycles or no speed) and speeds whose angles are not all multiples of kShakeSpeedUnit
+// are refused.
+Result<Flow> onShakePerson(Machine &m) {
+	auto read = values<5>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const auto [person, cycles, speed, x, z] = *read;
+	if (cycles == 0 || speed == 0 || speed % kShakeSpeedUnit != 0) {
+		return fail(std::format("617 shakes {} cycles of {} degrees: not measured", cycles, speed));
+	}
+	const PersonShake shake{person, cycles, speed, x, z};
+	if (shakeFrames(shake) > std::numeric_limits<std::uint16_t>::max()) {
+		return fail(std::format("617 shakes for {} frames", shakeFrames(shake)));
+	}
+	m.state().personShake = shake;
+	m.context().wait = static_cast<std::uint16_t>(shakeFrames(shake) - 1);
+	m.context().until = Until::Frames;
+	return Flow::Yield;
+}
+
 // 817 (script-commands/800-899.md, Commands 817 and 818).
 Result<Flow> onRaisePeople(Machine &m) {
 	m.state().raise = true;
@@ -491,6 +514,7 @@ void addPeopleCommands(Commands &c) {
 	c.set(Command::UnshowPeople, groundShow(Command::UnshowPeople, GroundShow::HideAll));
 	c.set(Command::UnshowLifted, groundShow(Command::UnshowLifted, GroundShow::HideLifted));
 	c.set(Command::LiftPerson, onLiftPerson);
+	c.set(Command::ShakePerson, onShakePerson);
 	c.set(Command::RaisePeople, onRaisePeople);
 	c.set(Command::UnshowRaised, groundShow(Command::UnshowRaised, GroundShow::HideAll));
 	c.set(Command::PlacePerson, onPlacePerson);

@@ -239,6 +239,7 @@ int runPicture(const rom::Image &image, const fs::Tree &tree, cache::Store *cach
 			breakShown->elapsed = shown;
 		}
 		(*drawing)->showBreak(breakShown);
+		(*drawing)->showShake(game.scripts().personShake);
 		(*drawing)->showLift(game.state().lift);
 		sim::FieldState shownState = game.state();
 		if (surfShown) {

@@ -75,6 +75,11 @@ void saveContexts(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.breakEffect ? s.breakEffect->kind : 0, 1);
 	put(out, s.breakEffect ? s.breakEffect->variable : 0, 2);
 	put(out, s.breakEffect ? s.breakEffect->elapsed : 0, 2);
+	const PersonShake shake = s.personShake.value_or(PersonShake{});
+	put(out, s.personShake ? 1 : 0, 1);
+	for (const std::uint16_t v : {shake.person, shake.cycles, shake.speed, shake.x, shake.z, shake.elapsed}) {
+		put(out, v, 2);
+	}
 	put(out, s.pauses.size(), 4);
 	for (const PauseSet &p : s.pauses) {
 		put(out, p.id, 2);
@@ -258,6 +263,20 @@ Result<void> loadContexts(Reader &r, ScriptState &s) {
 	const auto breakElapsed = r.get(2);
 	if (hasBreak > 1 || breakKind >= breakKinds || breakElapsed >= kBreakFrames) {
 		return fail("the script state has a bad break");
+	}
+	const auto hasShake = r.get(1);
+	std::array<std::uint16_t, 6> shakeWords{};
+	for (std::uint16_t &v : shakeWords) {
+		v = static_cast<std::uint16_t>(r.get(2));
+	}
+	const PersonShake shake{shakeWords[0], shakeWords[1], shakeWords[2], shakeWords[3], shakeWords[4], shakeWords[5]};
+	if (hasShake > 1 || (hasShake == 0 && shake != PersonShake{}) ||
+		(hasShake == 1 && (shake.cycles == 0 || shake.speed % kShakeSpeedUnit != 0 || shake.speed == 0 ||
+						   shake.elapsed >= shakeFrames(shake)))) {
+		return fail("the script state has a bad shake");
+	}
+	if (hasShake == 1) {
+		s.personShake = shake;
 	}
 	if (hasBreak == 1) {
 		s.breakEffect = Break{static_cast<std::uint8_t>(breakKind), static_cast<std::uint16_t>(breakVariable),

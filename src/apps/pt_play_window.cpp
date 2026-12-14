@@ -157,6 +157,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		drawing->showWalkways(g.scripts().walkways);
 		drawing->showLift(g.state().lift);
 		drawing->showBreak(g.scripts().breakEffect);
+		drawing->showShake(g.scripts().personShake);
 		if (records->open() || tower->open() || frontierRecord->open()) {
 			// The records screens draw their own pictures over the field.
 			auto overlays = records->open() ? records->overlays(*renderer, g)

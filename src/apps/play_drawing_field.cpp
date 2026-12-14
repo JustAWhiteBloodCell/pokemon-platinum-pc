@@ -434,7 +434,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	const std::array<float, 3> toward{o[0] / distance, o[1] / distance, o[2] / distance};
 	std::optional<rom::Error> failed;
 	reflections_.clear();
-	const auto draw = [&](std::uint16_t look, const auto &s, float lift = 0) {
+	const auto draw = [&](std::uint16_t look, const auto &s, std::array<float, 3> shift = {}) {
 		const auto found = characters_.find(look);
 		if (found == characters_.end() || found->second.empty()) {
 			return;
@@ -442,7 +442,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		const std::vector<Frame> &frames = found->second;
 		const Frame &frame = frames[std::min(characterFrame(s, frames.size()), frames.size() - 1)];
 		auto feet = focusOf(s);
-		feet[1] += lift;
+		for (std::size_t i = 0; i < 3; ++i) {
+			feet[i] += shift[i];
+		}
 		if (frame.billboard) {
 			feet[2] += kBillboardForward;
 			for (std::size_t i = 0; i < 3; ++i) {
@@ -471,7 +473,10 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	};
 	for (const sim::Person &person : state.people) {
 		if (sim::drawn(person) && from(focusOf(person)) <= kRadius) {
-			draw(person.look, person, units({0, sim::riseOf(state, person), 0})[1]);
+			// 617's shake moves only the sprite (script-commands/600-699.md, Command 617).
+			const bool shaken = shownShake_ && sim::namedBy(person, shownShake_->person);
+			const auto [x, z] = shaken ? script::shakeOffset(*shownShake_) : std::array<std::int32_t, 2>{};
+			draw(person.look, person, units({x, sim::riseOf(state, person), z}));
 		}
 	}
 	if (failed) {
@@ -489,11 +494,11 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (sim::hiddenInDoor(state)) {
 		// Not drawn until the door is open.
 	} else if (state.motion == sim::Motion::Hop) {
-		draw(playerLook_, state, hopHeight(state.frame));
+		draw(playerLook_, state, {0, hopHeight(state.frame), 0});
 	} else if (state.motion == sim::Motion::Jump) {
-		draw(state.ride == sim::Ride::Bike && bikeLook_ ? *bikeLook_ : playerLook_, state, jumpHeight(state.frame));
+		draw(state.ride == sim::Ride::Bike && bikeLook_ ? *bikeLook_ : playerLook_, state, {0, jumpHeight(state.frame), 0});
 	} else if (state.ride == sim::Ride::Surf && surfLook_) {
-		draw(*surfLook_, state, surfRise(state.frames) - kSurfSeat);
+		draw(*surfLook_, state, {0, surfRise(state.frames) - kSurfSeat, 0});
 	} else if (state.ride == sim::Ride::Bike && bikeLook_) {
 		draw(*bikeLook_, state);
 	} else {

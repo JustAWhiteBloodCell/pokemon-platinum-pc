@@ -686,6 +686,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	if (state.contest && state.contest->flashFrames > 0) {
 		--state.contest->flashFrames;
 	}
+	if (state.personShake && ++state.personShake->elapsed >= shakeFrames(*state.personShake)) {
+		state.personShake.reset();
+	}
 	if (state.breakEffect && ++state.breakEffect->elapsed >= kBreakFrames) {
 		const std::uint16_t done = state.breakEffect->variable;
 		state.breakEffect.reset();

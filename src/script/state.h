@@ -141,6 +141,8 @@ struct ScriptState {
 	bool clearWeather = false;
 	// The break 670 started, for whoever draws it, until it is over.
 	std::optional<Break> breakEffect;
+	// The shake 617 started, for whoever draws the person, until it is over.
+	std::optional<PersonShake> personShake;
 	// 109's changes, in order, for the field to apply.
 	std::vector<MovementSet> movementSets;
 	// Changes to the bag (123, 124), in order, until whoever keeps the bag applies them; the bag's answers see them.
