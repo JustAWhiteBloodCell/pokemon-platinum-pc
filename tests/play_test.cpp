@@ -458,6 +458,7 @@ void playersRom() {
 	liftRidesInPlay(*image, options);
 	triggerRunAndBike(*image, options);
 	warpUnderTrigger(*image, options);
+	distortionTrigger(*image, options);
 	trainerSees(*image, options);
 	cutAndSmash(*image, options);
 	companionPair(*image, options);

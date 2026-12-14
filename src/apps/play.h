@@ -4,6 +4,7 @@
 #include "apps/play_message.h"
 #include "apps/play_types.h"
 #include "sim/contest_stage.h"
+#include "sim/distortion.h"
 #include "sim/machine.h"
 
 // The first playable build (docs/design/play.md): the field's step, the zone drawn around the player through the
@@ -330,6 +331,7 @@ private:
 	[[nodiscard]] rom::Result<std::vector<bool>> breaksOf(const MessageBox &box) const;
 
 	std::unique_ptr<sim::FieldWorld> world_;  // before the field, which asks it
+	std::optional<sim::distortion::Tables> distortion_;  // the Distortion World's, from the ROM
 	std::optional<sim::Field> field_;
 	std::filesystem::path rules_;
 	std::array<std::uint16_t, 8> playerName_;
@@ -364,6 +366,16 @@ private:
 	// Sweet Scent's wait ended: a battle on an encounter tile, otherwise its script.
 	[[nodiscard]] rom::Result<void> endScent(const sim::FieldState &next, script::ScriptState &scripts,
 											 sim::wild::State &wild);
+	// The Distortion World (docs/design/distortion-world.md, Hooks in play's step; play_distortion.cpp): the zone's
+	// data, none outside it; the frame it plays in place of the field's step, none when the field's step runs; and
+	// what follows a step there: its step triggers and fixed spots.
+	[[nodiscard]] const sim::distortion::Zone *distortionZone(std::uint16_t zone) const;
+	[[nodiscard]] rom::Result<std::optional<sim::FieldState>> distortionStep(const sim::FieldState &state,
+																			  script::ScriptState &scripts,
+																			  const sim::FieldInput &pad,
+																			  std::vector<std::uint16_t> &sounds);
+	[[nodiscard]] rom::Result<void> distortionAfter(const sim::FieldState &state, sim::FieldState &next,
+													script::ScriptState &scripts);
 	[[nodiscard]] rom::Result<void> endStep(const sim::FieldState &state, const sim::FieldState &next,
 											script::ScriptState &scripts, sim::wild::State &wild,
 											std::uint8_t &eggSteps, sim::day_care::DayCare &dayCare,

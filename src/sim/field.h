@@ -18,6 +18,7 @@
 #include "rom/rom.h"
 #include "script/runner.h"
 #include "script/state.h"
+#include "sim/distortion_state.h"
 #include "sim/field_holes.h"
 
 // The field: where the player stands and how they move (docs/re/field-movement.md). The state is one value that saves
@@ -32,9 +33,11 @@ using rom::Result;
 enum class Facing : std::uint8_t { Up = 0, Down = 1, Left = 2, Right = 3 };  // up is -z, left is -x
 // Hop: the jump between the bank and the water, which moves a tile as a walk does (field-movement.md, Surfing).
 // Jump: over a ledge, two tiles (field-movement.md, Ledges). Slide: back down a slope a tile, facing up; Slope: a step
-// on a slope's tile, carried down or climbed (field-movement.md, Slopes).
+// on a slope's tile, carried down or climbed (field-movement.md, Slopes). Leap: the Distortion World's hop over 0x5A-0x5D,
+// three tiles (distortion-world.md, The hop on 0x5A-0x5D).
 enum class Motion : std::uint8_t {
-	Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4, Hop = 5, Push = 6, Jump = 7, Slide = 8, Slope = 9, Ice = 10
+	Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4, Hop = 5, Push = 6, Jump = 7, Slide = 8, Slope = 9, Ice = 10,
+	Leap = 11
 };
 // How the player goes: the game's player state word, 1 on the bike (field-movement.md, The bicycle) and 2 while
 // surfing (field-movement.md, Surfing).
@@ -43,6 +46,8 @@ enum class Ride : std::uint8_t { Walk = 0, Bike = 1, Surf = 2 };
 inline constexpr std::uint8_t kBikeTopSpeed = 3;
 // The tiles a ledge's jump moves the player (field-movement.md, Ledges).
 inline constexpr std::int32_t kLedgeTiles = 2;
+// The tiles the Distortion World's hop moves the player (distortion-world.md, The hop on 0x5A-0x5D).
+inline constexpr std::int32_t kLeapTiles = 3;
 
 // One of the zone's people as the field keeps them (the drawing only reads them). Placed from the
 // zone's event file on entering the zone.
@@ -465,6 +470,8 @@ struct FieldState {
 	std::optional<Push> push{};
 	std::optional<Fall> fall{};  // a pushed boulder falling into a hole
 	std::uint32_t distortion = kDistortionBits;  // the Distortion World's progress word (O131)
+	// The Distortion World's plane, region, flags and what it plays (docs/design/distortion-world.md, State).
+	distortion::State distortionField{};
 	// A filled hole's zone script to start (Fall), set by the step and started by play in the same step.
 	std::optional<std::uint16_t> holeScript{};
 	// The lift of 603 and 604 under the player, as the script set it up and rode it (field-movement.md, Lifts).

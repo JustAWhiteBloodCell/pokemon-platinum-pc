@@ -1,0 +1,98 @@
+// The Distortion World's hooks in play's step (docs/design/distortion-world.md, Hooks in play's step).
+
+#include "apps/play.h"
+
+namespace pt::apps {
+
+namespace distortion = sim::distortion;
+
+const distortion::Zone *Game::distortionZone(std::uint16_t zone) const {
+	if (!distortion_) {
+		return nullptr;
+	}
+	const auto z = distortion_->zones.find(zone);
+	return z == distortion_->zones.end() ? nullptr : &z->second;
+}
+
+rom::Result<std::optional<sim::FieldState>> Game::distortionStep(const sim::FieldState &state,
+																  script::ScriptState &scripts,
+																  const sim::FieldInput &pad,
+																  std::vector<std::uint16_t> &sounds) {
+	const distortion::Zone *zone = distortionZone(state.zone);
+	if (zone == nullptr) {
+		return std::nullopt;
+	}
+	sim::FieldState next = state;
+	distortion::State &d = next.distortionField;
+	if (distortion::busy(d)) {
+		const distortion::StartScript start = [&](std::uint16_t number) -> rom::Result<void> {
+			if (auto started = world_->startScript(next, scripts, files_, number); !started) {
+				return std::unexpected(rom::Error{started.error().message});
+			}
+			return {};
+		};
+		auto asked = distortion::frame(*distortion_, *zone, next, d, scripts, start);
+		if (!asked) {
+			return std::unexpected(asked.error());
+		}
+		if (asked->sound) {
+			sounds.push_back(*asked->sound);
+		}
+		return next;
+	}
+	const bool free = scripts.contexts.empty() && state.scripted.empty();
+	const sim::FieldInput held = free ? pad : sim::FieldInput{};
+	// The field decides on even frames (field-movement.md, Timings): a press on a transition's tile is seen then.
+	const auto way = distortion::wayOf(held);
+	if (way && state.motion == sim::Motion::Stand && (state.frames + 1) % 2 == 0 &&
+		distortion::press(*zone, next, d, *way)) {
+		++next.frames;
+		return next;
+	}
+	if (d.plane != distortion::Plane::Normal) {
+		distortion::walk(*zone, next, d, held, scripts.runningShoes);
+		return next;
+	}
+	return std::nullopt;
+}
+
+rom::Result<void> Game::distortionAfter(const sim::FieldState &state, sim::FieldState &next,
+										script::ScriptState &scripts) {
+	if (next.zone != state.zone) {
+		// Another zone: what the last one played ends, and the player is on its normal map (distortion-world.md,
+		// State). The overlay's flags stay.
+		const std::uint32_t flags = next.distortionField.flags;
+		next.distortionField = {};
+		next.distortionField.flags = flags;
+		return {};
+	}
+	const distortion::Zone *zone = distortionZone(next.zone);
+	if (zone == nullptr) {
+		return {};
+	}
+	const bool moving = state.motion == sim::Motion::Walk || state.motion == sim::Motion::Run ||
+						state.motion == sim::Motion::Leap;
+	const bool stepped = moving && next.motion == sim::Motion::Stand &&
+						 distortion::tileOf(*zone, state) != distortion::tileOf(*zone, next) && scripts.contexts.empty();
+	if (!stepped) {
+		return {};
+	}
+	if (auto after = distortion::afterStep(*zone, next, next.distortionField, scripts); !after) {
+		return after;
+	}
+	if (distortion::busy(next.distortionField)) {
+		return {};
+	}
+	auto spot = distortion::spotScript(next.zone, *zone, next, scripts);
+	if (!spot) {
+		return std::unexpected(spot.error());
+	}
+	if (*spot) {
+		if (auto started = world_->startScript(next, scripts, files_, **spot); !started) {
+			return std::unexpected(rom::Error{started.error().message});
+		}
+	}
+	return {};
+}
+
+}  // namespace pt::apps

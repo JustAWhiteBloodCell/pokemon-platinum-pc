@@ -223,6 +223,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"wild encounters: " + wild.error().message});
 	}
 	game->wildWorld_ = std::make_unique<const sim::wild::World>(std::move(*wild));
+	auto distortion = sim::distortion::readTables(image);
+	if (!distortion) {
+		return std::unexpected(Error{"the Distortion World: " + distortion.error().message});
+	}
+	game->distortion_ = std::move(*distortion);
 	for (const formats::item::Item &item : game->wildWorld_->items) {
 		game->prices_.push_back(item.price);
 	}

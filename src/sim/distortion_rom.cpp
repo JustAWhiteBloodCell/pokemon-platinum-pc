@@ -1,0 +1,160 @@
+#include <algorithm>
+#include <format>
+#include <string>
+#include <utility>
+
+#include "fs/tree.h"
+#include "rom/bytes.h"
+#include "sim/distortion.h"
+
+// The Distortion World's tables from the ROM (docs/re/distortion-world.md): tw_arc, tw_arc_attr, and overlay 9's
+// step triggers and sequences.
+namespace pt::sim::distortion {
+namespace {
+
+using rom::le16;
+using rom::le32;
+
+std::unexpected<rom::Error> fail(std::string message) {
+	return std::unexpected(rom::Error{std::move(message)});
+}
+
+constexpr std::size_t kMostTriggerZones = 16, kMostRows = 64, kMostOps = 32;
+constexpr std::size_t kZoneRow = 8, kTriggerRow = 16, kOpBytes = 8;
+// The ops whose argument points to a word: the word is the op's value (distortion-world.md, the ops' table).
+constexpr std::array<std::uint8_t, 6> kWordOps{3, 5, 6, 8, 9, 17};
+
+}  // namespace
+
+Result<Triggers> parseTriggers(std::span<const std::uint8_t> code, std::uint32_t base) {
+	// The offset in `code` of a pointer that must hold `size` bytes.
+	auto at = [&](std::uint32_t pointer, std::size_t size) -> Result<std::size_t> {
+		if (pointer < base || !rom::fits(code, pointer - base, size)) {
+			return fail(std::format("distortion triggers: pointer {:#x} outside the overlay", pointer));
+		}
+		return pointer - base;
+	};
+	Triggers out;
+	std::map<std::uint32_t, std::uint16_t> known;  // sequences by pointer
+	auto sequence = [&](std::uint32_t pointer) -> Result<std::uint16_t> {
+		if (auto k = known.find(pointer); k != known.end()) {
+			return k->second;
+		}
+		std::vector<Op> ops;
+		for (std::size_t n = 0; n < kMostOps; ++n) {
+			auto o = at(pointer + static_cast<std::uint32_t>(n * kOpBytes), kOpBytes);
+			if (!o) {
+				return std::unexpected(o.error());
+			}
+			const std::uint32_t number = le32(code, *o), argument = le32(code, *o + 4);
+			if (number > kOpEnd) {
+				return fail(std::format("distortion triggers: op {}", number));
+			}
+			Op op{static_cast<std::uint8_t>(number), argument};
+			if (std::ranges::contains(kWordOps, op.number)) {
+				auto w = at(argument, 4);
+				if (!w) {
+					return std::unexpected(w.error());
+				}
+				op.value = le32(code, *w);
+			}
+			ops.push_back(op);
+			if (op.number == kOpEnd) {
+				const auto index = static_cast<std::uint16_t>(out.sequences.size());
+				out.sequences.push_back(std::move(ops));
+				known.emplace(pointer, index);
+				return index;
+			}
+		}
+		return fail("distortion triggers: a sequence without its end");
+	};
+	for (std::size_t k = 0;; ++k) {
+		if (k > kMostTriggerZones) {
+			return fail("distortion triggers: the table has no end");
+		}
+		auto row = at(base + static_cast<std::uint32_t>(kTriggerTable + k * kZoneRow), kZoneRow);
+		if (!row) {
+			return std::unexpected(row.error());
+		}
+		const std::uint32_t zone = le32(code, *row), list = le32(code, *row + 4);
+		if (list == 0) {
+			return out;
+		}
+		std::vector<Trigger> &triggers = out.zones[static_cast<std::uint16_t>(zone)];
+		for (std::size_t n = 0;; ++n) {
+			if (n > kMostRows) {
+				return fail("distortion triggers: a list without its end");
+			}
+			auto r = at(list + static_cast<std::uint32_t>(n * kTriggerRow), kTriggerRow);
+			if (!r) {
+				return std::unexpected(r.error());
+			}
+			const std::uint32_t pointer = le32(code, *r + 12);
+			if (pointer == 0) {
+				break;
+			}
+			const std::uint16_t kind = le16(code, *r + 8);
+			if (kind >= kListedKinds) {
+				return fail(std::format("distortion triggers: condition kind {}", kind));
+			}
+			auto s = sequence(pointer);
+			if (!s) {
+				return std::unexpected(s.error());
+			}
+			const auto s16 = [&](std::size_t o) { return static_cast<std::int16_t>(le16(code, o)); };
+			triggers.push_back({{s16(*r), s16(*r + 2), static_cast<std::int16_t>(le32(code, *r + 4))},
+								static_cast<ListedWhen>(kind), le16(code, *r + 10), *s});
+		}
+	}
+}
+
+Result<Tables> readTables(const rom::Image &image) {
+	const auto ov = std::ranges::find(image.overlays(), kListedOverlay, &rom::Overlay::id);
+	if (ov == image.overlays().end()) {
+		return fail("the Distortion World's overlay 9 is missing");
+	}
+	auto code = rom::codeAt(image, {kListedOverlay, 0}, ov->ramSize);
+	if (!code) {
+		return fail("the Distortion World's overlay: " + code.error().message);
+	}
+	auto triggers = parseTriggers(*code, ov->ramAddress);
+	if (!triggers) {
+		return std::unexpected(triggers.error());
+	}
+	const fs::Tree tree(image);
+	auto arc = tree.archive("fielddata/tornworld/tw_arc.narc");
+	auto attr = tree.archive("fielddata/tornworld/tw_arc_attr.narc");
+	if (!arc || !attr) {
+		return fail("the Distortion World's tw_arc or tw_arc_attr is missing");
+	}
+	auto index = arc->member(0);
+	auto rows = index ? formats::tornworld::readIndex(*index) : std::unexpected(index.error());
+	if (!rows) {
+		return std::unexpected(rows.error());
+	}
+	Tables tables;
+	tables.sequences = std::move(triggers->sequences);
+	for (const formats::tornworld::ZoneRow &row : *rows) {
+		auto bytes = arc->member(row.member);
+		auto data = bytes ? formats::tornworld::readZone(*bytes) : std::unexpected(bytes.error());
+		if (!data) {
+			return std::unexpected(data.error());
+		}
+		Zone zone{row.origin, std::move(*data), {}, {}};
+		for (const formats::tornworld::Region &g : zone.data.regions) {
+			auto member = attr->member(g.grid);
+			auto grid = member ? formats::tornworld::readGrid(*member) : std::unexpected(member.error());
+			if (!grid) {
+				return std::unexpected(grid.error());
+			}
+			zone.grids.push_back(*grid);
+		}
+		tables.zones.emplace(static_cast<std::uint16_t>(row.zone), std::move(zone));
+	}
+	for (auto &[zone, list] : triggers->zones) {
+		tables.zones[zone].triggers = std::move(list);
+	}
+	return tables;
+}
+
+}  // namespace pt::sim::distortion

@@ -2,7 +2,7 @@
 
 The README's Overworld row counts the ways the player moves over the field, or is moved by it, that play does as the
 game does. A kind counts as done when play has it with the game's timings and the section named shows how it was checked.
-Twenty of the 21 are done.
+Twenty of the 22 are done.
 
 | # | Kind | Play | Where |
 |---|---|---|---|
@@ -27,6 +27,7 @@ Twenty of the 21 are done.
 | 19 | Fly | done | field-movement.md, Fly |
 | 20 | Step counts: egg cycles and the Great Marsh's steps | done | field-movement.md, Egg cycles; Great Marsh steps |
 | 21 | The Great Marsh's deep mud | missing | below |
+| 22 | The Distortion World: walls and ceilings, plane transitions, the hop on 0x5A-0x5D, lifts | missing | below |
 
 ## Deep mud
 
@@ -37,3 +38,9 @@ Not run in the harness. The explainer's reading (`likely`, from the game's code)
 - On 0xA7 a press may start a warp. The explainer did not trace that part.
 
 Play lets the player walk over these tiles as over any other. The bike cannot enter them (field_use.cpp).
+
+## The Distortion World
+
+The explainer's reading (`likely`) is in [distortion-world.md](distortion-world.md). The engine has the walk on the
+regions' planes, the plane transitions and the hop there (`sim::distortion`), but none is checked in the harness yet.
+The hop on the normal map (plane 1) and the lifts between its zones are not made.

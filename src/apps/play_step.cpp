@@ -78,7 +78,16 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	sim::FieldInput pad = noted ? sim::FieldInput{} : input;  // the field's message holds the player
 	pad.shift = !noted && input.run && !before.run;  // a new B press: the bike's gear (field-movement.md, The bicycle)
-	auto next = wild.battle || wild.doubles ? rom::Result<sim::FieldState>(state) : field_->step(state, pad, scripts);
+	const bool battling = wild.battle || wild.doubles;
+	// The Distortion World plays its own frames and walk where it has them (play_distortion.cpp).
+	auto torn = battling ? rom::Result<std::optional<sim::FieldState>>(std::nullopt)
+						 : distortionStep(state, scripts, pad, sounds);
+	if (!torn) {
+		return std::unexpected(torn.error());
+	}
+	auto next = *torn ? rom::Result<sim::FieldState>(std::move(**torn))
+			  : battling ? rom::Result<sim::FieldState>(state)
+						 : field_->step(state, pad, scripts);
 	if (!next) {
 		return std::unexpected(next.error());
 	}
@@ -110,6 +119,9 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	sim::Twister twister = twister_;
 	if (auto ended = endStep(state, *next, scripts, wild, eggSteps, dayCare, twister); !ended) {
 		return ended;
+	}
+	if (auto after = distortionAfter(state, *next, scripts); !after) {
+		return after;
 	}
 	sim::clock::Stored clock = clock_;
 	if (auto ticked = tickField(state, *next, scripts, garden, clock); !ticked) {
@@ -621,7 +633,8 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, const sim::FieldSt
 	// moved the player or a warp took them elsewhere.
 	const auto moved = std::abs(next.x - state.x) + std::abs(next.z - state.z);
 	// A ledge's landing runs the step's end as a walk's does (the explainer's reading, field-movement.md, Ledges).
-	const bool landed = moved == 1 || (moved == sim::kLedgeTiles && state.motion == sim::Motion::Jump);
+	const bool landed = moved == 1 || (moved == sim::kLedgeTiles && state.motion == sim::Motion::Jump) ||
+						(moved == sim::kLeapTiles && state.motion == sim::Motion::Leap);
 	// A repel's count loses a step first; the step that ends it meets nothing and starts its script (field-menus.md,
 	// Repel).
 	const bool stepped = landed && next.motion == sim::Motion::Stand && state.scripted.empty() && scripts.contexts.empty();

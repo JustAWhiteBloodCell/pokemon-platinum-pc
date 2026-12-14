@@ -17,10 +17,13 @@ using namespace field_parts;
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 37;
+// The Distortion World's part (distortion::State): plane, region, flags, transition, sequence.
+constexpr std::size_t kDistortionSize = 1 + 2 + 4 + 3 + 7;
+constexpr std::uint64_t kMostRegion = 15;  // the game saves the region in 4 bits
+constexpr std::uint32_t kVersion = 38;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize =
-	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3 + 1;
+	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3 + 1 + kDistortionSize;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 2 + 2;
 // More people than this in a save is damage: an event file holds at most a few dozen.
 constexpr std::size_t kMostPeople = 1024;
@@ -74,6 +77,19 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.lift ? s.lift->row : 0, 1);
 	put(out, s.lift ? s.lift->floor : 0, 1);
 	put(out, s.lift ? s.lift->elapsed : 0, 2);
+	const distortion::State &d = s.distortionField;
+	put(out, static_cast<std::uint8_t>(d.plane), 1);
+	put(out, d.region ? 1 : 0, 1);
+	put(out, d.region.value_or(0), 1);
+	put(out, d.flags, 4);
+	put(out, d.turn ? 1 : 0, 1);
+	put(out, d.turn ? d.turn->transition : 0, 1);
+	put(out, d.turn ? d.turn->frame : 0, 1);
+	put(out, d.sequence ? 1 : 0, 1);
+	put(out, d.sequence ? d.sequence->sequence : 0, 2);
+	put(out, d.sequence ? d.sequence->op : 0, 1);
+	put(out, d.sequence ? d.sequence->routine : 0, 1);
+	put(out, d.sequence ? d.sequence->counter : 0, 2);
 	put(out, s.arrived ? 1 : 0, 1);
 	put(out, s.previousZone, 2);
 	for (const std::uint32_t word : {s.returnPoint.zone, s.returnPoint.warp, s.returnPoint.x, s.returnPoint.z,
@@ -190,7 +206,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.z = static_cast<std::int32_t>(get(bytes, at, 4));
 	s.y = static_cast<std::int32_t>(get(bytes, at, 4));
 	const auto facing = get(bytes, at, 1), locked = get(bytes, at, 1), motion = get(bytes, at, 1);
-	if (facing > value(Facing::Right) || locked > 1 || motion > value(Motion::Ice)) {
+	if (facing > value(Facing::Right) || locked > 1 || motion > value(Motion::Leap)) {
 		return fail("the field state has a facing or motion out of range");
 	}
 	s.facing = static_cast<Facing>(facing);
@@ -257,6 +273,32 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	if (lifted == 1) {
 		s.lift = LiftRide{static_cast<std::uint8_t>(liftRow), static_cast<std::uint8_t>(liftFloor),
 						  static_cast<std::uint16_t>(liftElapsed)};
+	}
+	const auto plane = get(bytes, at, 1), regioned = get(bytes, at, 1), region = get(bytes, at, 1);
+	const auto flags = get(bytes, at, 4);
+	const auto turning = get(bytes, at, 1), transition = get(bytes, at, 1), turnFrame = get(bytes, at, 1);
+	const auto running = get(bytes, at, 1), sequence = get(bytes, at, 2), op = get(bytes, at, 1),
+			   routine = get(bytes, at, 1), counter = get(bytes, at, 2);
+	using distortion::Plane;
+	if (plane < static_cast<std::uint8_t>(Plane::Normal) || plane > static_cast<std::uint8_t>(Plane::Ceiling) ||
+		regioned > 1 || region > kMostRegion || (regioned == 0 && region != 0) ||
+		(plane == static_cast<std::uint8_t>(Plane::Normal)) != (regioned == 0) || turning > 1 ||
+		(turning == 0 && (transition != 0 || turnFrame != 0)) || running > 1 ||
+		(running == 0 && (sequence != 0 || op != 0 || routine != 0 || counter != 0))) {
+		return fail("the field state has a damaged Distortion World part");
+	}
+	distortion::State &d = s.distortionField;
+	d.plane = static_cast<Plane>(plane);
+	if (regioned == 1) {
+		d.region = static_cast<std::uint8_t>(region);
+	}
+	d.flags = static_cast<std::uint32_t>(flags);
+	if (turning == 1) {
+		d.turn = distortion::Turn{static_cast<std::uint8_t>(transition), static_cast<std::uint8_t>(turnFrame)};
+	}
+	if (running == 1) {
+		d.sequence = distortion::Running{static_cast<std::uint16_t>(sequence), static_cast<std::uint8_t>(op),
+										 static_cast<std::uint8_t>(routine), static_cast<std::uint16_t>(counter)};
 	}
 	const auto arrived = get(bytes, at, 1);
 	if (pushing > 1 || arrived > 1 || (pushing == 1 && pushElapsed >= kBoulderFrames) ||

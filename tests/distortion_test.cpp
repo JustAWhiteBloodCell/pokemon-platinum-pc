@@ -1,0 +1,359 @@
+// The Distortion World's field (docs/design/distortion-world.md) on synthetic zones and tables built here; and, when
+// PT_ROM names the player's ROM, its tables read whole.
+
+#include <array>
+#include <cstdlib>
+
+#include "rom/rom.h"
+#include "rom_fixture.h"
+#include "script/state.h"
+#include "sim/distortion.h"
+
+using namespace pt;
+using namespace pt::sim;
+using namespace pt::sim::distortion;
+using formats::tornworld::Face;
+using formats::tornworld::Grid;
+using test::Blob;
+
+namespace {
+
+constexpr std::uint16_t kBlock = 0x8000;
+constexpr std::int16_t kHeight = 10;
+
+formats::tornworld::Region region(Face face, Tile from, Tile size) {
+	return {face, 0, from, size, 32, 32};
+}
+
+// Two floor regions side by side at height 10, x 0-15 and 16-31, and a wall (face 1) at x 32 rising from it. The
+// first floor blocks (3, 5); the second leaves its x 16 open. A transition at (15, 10, 4) pressed right climbs the wall.
+Zone zone() {
+	Zone z;
+	z.data.regions = {region(Face::Floor, {0, kHeight, 0}, {15, 0, 31}), region(Face::Floor, {16, kHeight, 0}, {15, 0, 31}),
+					  region(Face::WallA, {32, kHeight, 0}, {0, 31, 31})};
+	Grid first{}, second{}, wall{};
+	first.fill(0);
+	first[3 + 32 * 5] = kBlock;
+	second.fill(0);
+	wall.fill(0);
+	z.grids = {first, second, wall};
+	formats::tornworld::Transition up{};
+	up.key = static_cast<std::int16_t>(Facing::Right);
+	up.at = {31, kHeight, 4};
+	up.move = {1, 1, 0};
+	up.turn = -90;
+	up.frames = 16;
+	up.facing = static_cast<std::int16_t>(Facing::Up);
+	up.face = 1;
+	up.region = 2;
+	z.data.transitions = {up};
+	return z;
+}
+
+FieldState at(Tile t) {
+	FieldState f;
+	f.x = t.x;
+	f.y = t.y * FieldWorld::kTileUnits;
+	f.z = t.z;
+	return f;
+}
+
+void planes() {
+	PT_CHECK(next(Plane::Floor, {5, 1, 5}, Facing::Up) == (Tile{5, 1, 4}));
+	PT_CHECK(next(Plane::Normal, {5, 1, 5}, Facing::Right) == (Tile{6, 1, 5}));
+	PT_CHECK(next(Plane::WallA, {5, 1, 5}, Facing::Up) == (Tile{5, 2, 5}));
+	PT_CHECK(next(Plane::WallA, {5, 1, 5}, Facing::Left) == (Tile{5, 1, 6}));
+	PT_CHECK(next(Plane::WallB, {5, 1, 5}, Facing::Left) == (Tile{5, 1, 4}));
+	PT_CHECK(next(Plane::Ceiling, {5, 1, 5}, Facing::Up) == (Tile{5, 1, 6}));
+	PT_CHECK(planeOf(Face::Floor) == Plane::Floor && planeOf(Face::Ceiling) == Plane::Ceiling);
+}
+
+void cells() {
+	const Zone z = zone();
+	PT_CHECK(cell(z, 0, {3, kHeight, 5}) == kBlock);
+	PT_CHECK(cell(z, 0, {4, kHeight, 5}) == 0);
+	PT_CHECK(!cell(z, 0, {16, kHeight, 5}));      // past the box
+	PT_CHECK(!cell(z, 0, {4, kHeight + 1, 5}));   // above it
+	PT_CHECK(!cell(z, 3, {4, kHeight, 5}));       // no such region
+	// On a wall of face 1, u counts down from the top: the cell of height 10 + 31 is column 0.
+	Zone w = z;
+	w.grids[2][0 + 32 * 7] = kBlock;
+	PT_CHECK(cell(w, 2, {32, kHeight + 31, 7}) == kBlock && cell(w, 2, {32, kHeight, 7}) == 0);
+	State s;
+	s.plane = Plane::Floor;
+	s.region = 0;
+	PT_CHECK(regionFor(z, s, {4, kHeight, 5}) == 0);
+	PT_CHECK(!regionFor(z, s, {3, kHeight, 5}));
+	PT_CHECK(regionFor(z, s, {16, kHeight, 5}) == 1);  // across into the next floor
+	PT_CHECK(!regionFor(z, s, {32, kHeight, 5}));      // a wall is another face
+	s.region.reset();
+	PT_CHECK(!regionFor(z, s, {4, kHeight, 5}));
+}
+
+// Frames of the walk with `input` held until the player stands again after a motion; returns the frames taken.
+int walkUntilStill(const Zone &z, FieldState &f, State &s, const FieldInput &input) {
+	int frames = 0;
+	do {
+		walk(z, f, s, input, false);
+		++frames;
+	} while ((f.motion == Motion::Stand || frames < 2) && frames < 100);
+	while (f.motion != Motion::Stand && frames < 200) {
+		walk(z, f, s, input, false);
+		++frames;
+	}
+	return frames;
+}
+
+void walking() {
+	Zone z = zone();
+	z.grids[0][6 + 32 * 4] = kHopRight;
+	FieldState f = at({4, kHeight, 4});
+	f.facing = Facing::Down;
+	State s;
+	s.plane = Plane::Floor;
+	s.region = 0;
+	const FieldInput right{1, 0, false, false};
+	walkUntilStill(z, f, s, right);  // a turn
+	PT_CHECK(f.facing == Facing::Right && tileOf(z, f) == (Tile{4, kHeight, 4}));
+	walkUntilStill(z, f, s, right);
+	PT_CHECK(tileOf(z, f) == (Tile{5, kHeight, 4}));
+	walkUntilStill(z, f, s, right);  // the hop tile ahead: 3 tiles on
+	PT_CHECK(tileOf(z, f) == (Tile{8, kHeight, 4}));
+	// Into the next floor region at x 16.
+	f = at({15, kHeight, 4});
+	f.facing = Facing::Right;
+	walkUntilStill(z, f, s, right);
+	PT_CHECK(tileOf(z, f) == (Tile{16, kHeight, 4}) && s.region == 1);
+	// The blocked cell (3, 5): a bump, and no move.
+	f = at({4, kHeight, 5});
+	f.facing = Facing::Left;
+	s.region = 0;
+	const int frames = walkUntilStill(z, f, s, FieldInput{-1, 0, false, false});
+	PT_CHECK(tileOf(z, f) == (Tile{4, kHeight, 5}) && frames >= kBumpFrames);
+	// Up a wall: y grows.
+	f = at({32, kHeight, 4});
+	f.facing = Facing::Up;
+	s.plane = Plane::WallA;
+	s.region = 2;
+	walkUntilStill(z, f, s, FieldInput{0, -1, false, false});
+	PT_CHECK(tileOf(z, f) == (Tile{32, kHeight + 1, 4}) && f.z == 4);
+	// The field state keeps the zone grid's tile: the shared space's is moved by the zone's origin.
+	Zone moved = zone();
+	moved.origin = {100, 200, 300};
+	f = at({4, 1, 4});
+	PT_CHECK(tileOf(moved, f) == (Tile{104, 201, 304}));
+}
+
+void transitions() {
+	const Zone z = zone();
+	const Tables tables;
+	FieldState f = at({31, kHeight, 4});
+	State s;
+	s.plane = Plane::Floor;
+	s.region = 1;
+	PT_CHECK(!press(z, f, s, Facing::Up) && !s.turn);
+	PT_CHECK(press(z, f, s, Facing::Right) && s.turn && busy(s));
+	script::ScriptState scripts;
+	const StartScript none = [](std::uint16_t) -> Result<void> { return {}; };
+	for (int k = 0; k < 15; ++k) {
+		auto a = frame(tables, z, f, s, scripts, none);
+		PT_CHECK(a && !a->sound && s.turn);
+	}
+	auto last = frame(tables, z, f, s, scripts, none);
+	PT_CHECK(last && last->sound == kTurnSound && !s.turn);
+	PT_CHECK(f.x == 32 && f.z == 4 && tileOf(z, f).y == kHeight + 1 && f.facing == Facing::Up);
+	PT_CHECK(s.plane == Plane::WallA && s.region == 2);
+}
+
+// A trigger on (4, 10, 4) while 0x4055 = 1, whose sequence starts zone script 4, waits for it, then sets 0x4055 to
+// 2; and one on (5, 10, 4) whose sequence has op 0, not built.
+void sequences() {
+	Zone z = zone();
+	Tables tables;
+	tables.sequences = {{{5, 4}, {6, 2}, {kOpEnd, 0}}, {{0, 0}, {kOpEnd, 0}}};
+	z.triggers = {{{4, kHeight, 4}, ListedWhen::ProgressIs, 1, 0}, {{5, kHeight, 4}, ListedWhen::Always, 0, 1}};
+	script::ScriptState scripts;
+	FieldState f = at({4, kHeight, 4});
+	State s;
+	PT_CHECK(afterStep(z, f, s, scripts) && !s.sequence);  // 0x4055 is 0
+	PT_CHECK(script::setVariable(scripts, kProgressVariable, 1));
+	PT_CHECK(afterStep(z, f, s, scripts) && s.sequence);
+	std::vector<std::uint16_t> started;
+	const StartScript start = [&](std::uint16_t n) -> Result<void> {
+		started.push_back(n);
+		scripts.contexts.emplace_back();
+		return {};
+	};
+	PT_CHECK(frame(tables, z, f, s, scripts, start) && started == std::vector<std::uint16_t>{4} && s.sequence);
+	PT_CHECK(frame(tables, z, f, s, scripts, start) && started.size() == 1 && s.sequence);  // the script runs
+	scripts.contexts.clear();
+	PT_CHECK(frame(tables, z, f, s, scripts, start) && !s.sequence);
+	PT_CHECK(script::variable(scripts, kProgressVariable) == 2);
+	State t;
+	PT_CHECK(afterStep(z, at({5, kHeight, 4}), t, scripts) && t.sequence);
+	PT_CHECK(!frame(tables, z, f, t, scripts, start));
+}
+
+// Condition kinds 6 (never) and 7 (the overlay's flag clear), and ops 8, 9 and 17.
+void conditions() {
+	Zone z = zone();
+	Tables tables;
+	tables.sequences = {{{8, 1}, {9, 16}, {kOpEnd, 0}}, {{17, 16}, {kOpEnd, 0}}};
+	z.triggers = {{{4, kHeight, 4}, ListedWhen::Added, 0, 0}, {{4, kHeight, 4}, ListedWhen::FlagClear, 1, 0},
+				  {{4, kHeight, 4}, ListedWhen::BitSet, 16, 1}};
+	script::ScriptState scripts;
+	FieldState f = at({4, kHeight, 4});
+	State s;
+	const StartScript none = [](std::uint16_t) -> Result<void> { return {}; };
+	PT_CHECK(afterStep(z, f, s, scripts) && s.sequence && s.sequence->sequence == 0);
+	PT_CHECK(frame(tables, z, f, s, scripts, none) && !s.sequence && s.flags == 2 && (f.distortion >> 16 & 1));
+	PT_CHECK(afterStep(z, f, s, scripts) && s.sequence && s.sequence->sequence == 1);
+	PT_CHECK(frame(tables, z, f, s, scripts, none) && !s.sequence && !(f.distortion >> 16 & 1));
+}
+
+// Zone 581's spot to Giratina's room takes 0x4055 of 10 or more and the player facing up.
+void spots() {
+	Zone z;
+	z.origin = {74, 64, 32};
+	FieldState f = at({0x59 - 74, 1, 0x38 - 32});
+	f.facing = Facing::Up;
+	script::ScriptState scripts;
+	auto none = spotScript(581, z, f, scripts);
+	PT_CHECK(none && !*none);
+	PT_CHECK(script::setVariable(scripts, kProgressVariable, 10));
+	auto two = spotScript(581, z, f, scripts);
+	PT_CHECK(two && *two == 2);
+	f.facing = Facing::Down;
+	auto facing = spotScript(581, z, f, scripts);
+	PT_CHECK(facing && !*facing);
+	auto other = spotScript(580, z, f, scripts);
+	PT_CHECK(other && !*other);
+}
+
+// An overlay loaded at kBase: the trigger table at kTriggerTable names zone 573's list, whose one row runs a sequence
+// of op 5 (script 4) and op 6 (0x4055 = 2).
+constexpr std::uint32_t kBase = 0x02249960;
+Blob overlay() {
+	Blob b(kTriggerTable + 0x100, 0);
+	auto put = [&](std::size_t at, std::uint32_t w) {
+		for (std::size_t k = 0; k < 4; ++k) {
+			b[at + k] = static_cast<std::uint8_t>(w >> (8 * k));
+		}
+	};
+	const std::size_t list = 0x10, sequence = 0x40, words = 0x60;
+	put(kTriggerTable, 573);
+	put(kTriggerTable + 4, kBase + list);
+	put(list, 40 | (289u << 16));
+	put(list + 4, 52);
+	put(list + 8, 3 | (1u << 16));
+	put(list + 12, kBase + sequence);
+	put(sequence, 5);
+	put(sequence + 4, kBase + words);
+	put(sequence + 8, 6);
+	put(sequence + 12, kBase + words + 4);
+	put(sequence + 16, kOpEnd);
+	put(words, 4);
+	put(words + 4, 2);
+	return b;
+}
+
+void parses() {
+	const Blob b = overlay();
+	auto t = parseTriggers(b, kBase);
+	PT_CHECK(t && t->zones.size() == 1 && t->zones.at(573).size() == 1 && t->sequences.size() == 1);
+	if (t) {
+		const Trigger &r = t->zones.at(573)[0];
+		PT_CHECK(r.at == (Tile{40, 289, 52}) && r.when == ListedWhen::ProgressIs && r.value == 1 && r.sequence == 0);
+		const auto &ops = t->sequences[0];
+		PT_CHECK(ops.size() == 3 && ops[0].number == 5 && ops[0].value == 4 && ops[1].value == 2);
+	}
+	Blob outside = b;
+	outside[0x10 + 12 + 3] = 0x03;  // the sequence pointer past the code
+	PT_CHECK(!parseTriggers(outside, kBase));
+	Blob endless = b;
+	endless[0x40 + 16] = 0;  // op 0 in place of the end: the ops after never end
+	PT_CHECK(!parseTriggers(endless, kBase));
+	Blob kind = b;
+	kind[0x10 + 8] = 9;
+	PT_CHECK(!parseTriggers(kind, kBase));
+	Blob op = b;
+	op[0x40] = 19;
+	PT_CHECK(!parseTriggers(op, kBase));
+	PT_CHECK(!parseTriggers(Blob(16, 0), kBase));
+}
+
+// The Distortion World's part is saved with the field state: a region, a flag, a transition and a sequence midway.
+void saved() {
+	FieldState f = at({31, kHeight, 4});
+	f.distortionField.plane = Plane::Floor;
+	f.distortionField.region = 1;
+	f.distortionField.flags = 2;
+	f.distortionField.turn = Turn{0, 7};
+	f.distortionField.sequence = Running{3, 1, 1, 9};
+	auto back = load(save(f));
+	PT_CHECK(back && back->distortionField == f.distortionField);
+	f.distortionField = {};
+	back = load(save(f));
+	PT_CHECK(back && back->distortionField == State{});
+}
+
+void playersRom() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		std::printf("distortion_test: PT_ROM not set, the player's ROM is not checked\n");
+		return;
+	}
+	auto image = rom::Image::load(path);
+	PT_CHECK(image.has_value());
+	if (!image) {
+		return;
+	}
+	auto tables = readTables(*image);
+	PT_CHECK(tables.has_value());
+	if (!tables) {
+		std::fprintf(stderr, "%s\n", tables.error().message.c_str());
+		return;
+	}
+	PT_CHECK(tables->zones.size() == 10);
+	const Zone &first = tables->zones.at(573);
+	PT_CHECK(first.triggers.size() == 1 && first.triggers[0].at == (Tile{40, 289, 52}));
+	const auto &ops = tables->sequences.at(first.triggers[0].sequence);
+	PT_CHECK(ops.size() == 3 && ops[0].number == 5 && ops[0].value == 4 && ops[1].number == 6 && ops[1].value == 2);
+	PT_CHECK(tables->zones.at(575).triggers.size() == 24 && tables->zones.at(575).grids.size() == 5);
+	// A trigger's tile is the zone grid's tile and ground height moved by the zone's origin: zone 574's.
+	auto source = romFieldSource(*image);
+	PT_CHECK(source.has_value());
+	if (source) {
+		FieldWorld world(std::move(*source));
+		for (int q = 36; q <= 46; ++q) {
+			std::printf("probe z%2d:", q);
+			for (int x = 14; x <= 24; ++x) {
+				auto pp = world.permission(573, x, q);
+				std::printf(" %5llx", pp ? static_cast<long long>(*pp) : -9LL);
+			}
+			std::printf("\n");
+		}
+		const Zone &last = tables->zones.at(574);
+		const Tile t = last.triggers.at(0).at;
+		auto y = world.height(574, t.x - last.origin.x, t.z - last.origin.z, 0);
+		PT_CHECK(y && *y == (t.y - last.origin.y) * FieldWorld::kTileUnits);
+	}
+	std::printf("distortion_test: player's ROM: %zu zones, %zu sequences\n", tables->zones.size(),
+				tables->sequences.size());
+}
+
+}  // namespace
+
+int main() {
+	planes();
+	cells();
+	walking();
+	transitions();
+	sequences();
+	conditions();
+	spots();
+	parses();
+	saved();
+	playersRom();
+	return test::finish("distortion_test");
+}

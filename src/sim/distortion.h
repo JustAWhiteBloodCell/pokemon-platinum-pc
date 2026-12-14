@@ -1,0 +1,129 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "formats/tornworld.h"
+#include "rom/rom.h"
+#include "script/state.h"
+#include "sim/distortion_state.h"
+#include "sim/field.h"
+
+// The Distortion World's field (docs/design/distortion-world.md): planes, regions and their grids, plane transitions,
+// and the step triggers whose sequences move the story on. The spec is docs/re/distortion-world.md.
+namespace pt::sim::distortion {
+
+using formats::tornworld::Tile;
+using rom::Result;
+
+// An op of a sequence: its number, and the word its argument points to (or the argument itself for an op whose
+// argument is not a pointer).
+struct Op {
+	std::uint8_t number = 0;
+	std::uint32_t value = 0;
+};
+
+// A step trigger row (distortion-world.md, Step triggers and sequences).
+struct Trigger {
+	Tile at;
+	ListedWhen when = ListedWhen::Always;
+	std::uint16_t value = 0;
+	std::uint16_t sequence = 0;  // into Tables::sequences
+};
+
+// A zone's data: its origin in the shared space, its regions, transitions and their grids, and its step triggers.
+struct Zone {
+	Tile origin;  // the shared space's tile of the zone grid's (0, 0) at height 0
+	formats::tornworld::Zone data;
+	std::vector<formats::tornworld::Grid> grids;  // by region
+	std::vector<Trigger> triggers;
+};
+
+// Overlay 9's tables and tw_arc's zones, by zone.
+struct Tables {
+	std::map<std::uint16_t, Zone> zones;
+	std::vector<std::vector<Op>> sequences;
+};
+
+// Overlay 9's step triggers (distortion-world.md, Step triggers and sequences): the table at kTriggerTable, read from
+// the overlay's bytes loaded at `base`, with each sequence once. A pointer outside the code, a sequence without its
+// end, or an unknown condition is an error.
+inline constexpr std::size_t kTriggerTable = 0x93D8;  // RAM 0x02252D38
+struct Triggers {
+	std::map<std::uint16_t, std::vector<Trigger>> zones;
+	std::vector<std::vector<Op>> sequences;
+};
+[[nodiscard]] Result<Triggers> parseTriggers(std::span<const std::uint8_t> code, std::uint32_t base);
+
+// Reads tw_arc, tw_arc_attr and overlay 9's tables from the ROM.
+[[nodiscard]] Result<Tables> readTables(const rom::Image &image);
+
+// The tile a step in `way` goes to on `plane` (distortion-world.md, Planes).
+[[nodiscard]] Tile next(Plane plane, Tile at, Facing way);
+
+// The plane a region's face gives.
+[[nodiscard]] Plane planeOf(formats::tornworld::Face face);
+
+// The permission word of `at` in region `index` of the zone, none outside its box.
+[[nodiscard]] std::optional<std::uint16_t> cell(const Zone &zone, std::size_t index, Tile at);
+
+// The region a step onto `at` uses on `plane`: the current region if `at` is in it and not blocked there, else
+// another region of the same face whose cell for `at` does not block. None when every way blocks.
+[[nodiscard]] std::optional<std::uint8_t> regionFor(const Zone &zone, const State &state, Tile at);
+
+// The walk's frames in planes 2-5, as the normal walk's (field-movement.md, Timings; scripts/field/timing.lua):
+// from the frame that decides a motion to the frame it ends on.
+inline constexpr std::uint16_t kTurnFrames = 5, kWalkFrames = 15, kRunFrames = 7, kBumpFrames = 33;
+// The hop on 0x5A-0x5D (distortion-world.md, The hop on 0x5A-0x5D): 24 frames, 3 tiles.
+inline constexpr std::uint16_t kHopFrames = 23;
+inline constexpr std::int16_t kHopTiles = 3;
+inline constexpr std::uint8_t kHopUp = 0x5A, kHopDown = 0x5B, kHopLeft = 0x5C, kHopRight = 0x5D;
+
+// A frame of the walk in planes 2-5, in place of the field's step: the pad is read on even frames, as the normal
+// walk's; a step goes to `next`'s tile on the plane, blocked as `regionFor` says, and a hop tile the way it names
+// carries the player 3 tiles (Motion::Leap). B runs with `runningShoes`.
+void walk(const Zone &zone, FieldState &field, State &state, const FieldInput &input, bool runningShoes);
+
+// The player's tile in the shared space: the zone grid's tile and the height in tiles, moved by the zone's origin.
+[[nodiscard]] Tile tileOf(const Zone &zone, const FieldState &field);
+
+// What a frame of the Distortion World asks of its caller.
+struct Asked {
+	std::optional<std::uint16_t> sound;  // a sound to play
+};
+
+// Starts the zone's script `number` in the scripts' state; the caller holds the script files.
+using StartScript = std::function<Result<void>(std::uint16_t number)>;
+
+// The sound at a transition's end (distortion-world.md, Plane transitions).
+inline constexpr std::uint16_t kTurnSound = 0x647;
+
+// On a direction press, before the walk: a transition on the player's tile whose key is the press starts `turn`.
+// Returns whether the press is used up.
+[[nodiscard]] bool press(const Zone &zone, const FieldState &field, State &state, Facing way);
+
+// After a walk ends on a tile: the zone's first step trigger on the tile whose condition holds starts its sequence.
+[[nodiscard]] Result<void> afterStep(const Zone &zone, const FieldState &field, State &state,
+									 const script::ScriptState &scripts);
+
+// The overlay's fixed spots (distortion-world.md, Fixed spots): the zone script that a step onto a spot, facing its way
+// with variable 0x4055 at least its value, starts in zone `number`. None elsewhere.
+[[nodiscard]] Result<std::optional<std::uint16_t>> spotScript(std::uint16_t number, const Zone &zone,
+															  const FieldState &field,
+															  const script::ScriptState &scripts);
+
+// The direction the pad holds, z first (FieldInput), none for none.
+[[nodiscard]] std::optional<Facing> wayOf(const FieldInput &input);
+
+// Whether a transition or a sequence is being played: then the pad is not read.
+[[nodiscard]] inline bool busy(const State &state) { return state.turn || state.sequence; }
+
+// A frame of what is being played: the transition's move, or the sequence's routines.
+[[nodiscard]] Result<Asked> frame(const Tables &tables, const Zone &zone, FieldState &field, State &state,
+								  script::ScriptState &scripts, const StartScript &start);
+
+}  // namespace pt::sim::distortion
