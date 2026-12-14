@@ -561,12 +561,10 @@ Result<Save> readSave(Bytes file) {
 		s.half = upper ? 1 : 0;
 	}
 	s.footers = s.half == 1 ? *upper : *lower;
-	if (auto fame = readFameEntries(chip))
-		s.fameEntries = *fame;
-	else
-		s.fameEntries = std::nullopt;
-
+	const auto fame = readFameEntries(chip);
+	s.fameEntries = fame ? std::optional(*fame) : std::nullopt;
 	Bytes b = chip.subspan(s.half * saveHalfSize, saveBlockSize[0] - saveFooterSize);
+	s.hallSpecies = readHallSpecies(chip, b).value_or(0);
 	if (auto read = readBlockInto(b, s); !read)
 		return std::unexpected(read.error());
 	Bytes storage = chip.subspan(s.half * saveHalfSize + saveBlockOffset[1], saveBlockSize[1] - saveFooterSize);

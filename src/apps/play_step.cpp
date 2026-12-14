@@ -296,8 +296,9 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 		scripts.turnToPlayer = false;
 		scripts.message.reset();
 	}
-	if (serveAtOnce(scripts) && startSave_) {
+	if (serveAtOnce(scripts) && startSave_ && !startSave_->extraSaveMade) {
 		startSave_->extraSaveMade = true;
+		startSave_->hallSpecies = 0;  // 726's new extra block 1 is all 0 (saves.md, Extra block 1)
 	}
 	// 257's stage: without its screen, played at once with the player's default play (O231).
 	if (scripts.screen == script::Screen::ContestStage && !contestScreen_) {

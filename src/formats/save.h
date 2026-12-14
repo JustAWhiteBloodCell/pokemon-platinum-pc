@@ -61,6 +61,17 @@ inline constexpr std::size_t fameBytes = 0x2AB0, fameFooterSize = 0x10, fameEntr
 // a ring position past the ring.
 Result<std::uint32_t> readFameEntries(Bytes chip);
 
+// The extra save block 1 (saves.md, Extra block 1): two copies of hallBytes and a 16-byte footer, the data a u32 key
+// and three columns of 495 u16 cells, cell n being species n + 1's.
+inline constexpr std::array<std::size_t, 2> hallAt{0x23000, 0x63000};
+inline constexpr std::size_t hallBytes = 0xBA0, hallFooterSize = 0x10, hallSpeciesCount = 493;
+inline constexpr std::array<std::size_t, 3> hallColumnsAt{0x004, 0x3E2, 0x7C0};
+
+// What 805 counts (script-commands/800-899.md, Command 805): the species with a cell not 0 in the copy of extra block 1
+// whose footer, CRC and key (section 10's for that copy, in `block0`) hold, the newer when both do; 0 when neither
+// does. Refuses a chip too short to hold both copies.
+Result<std::uint16_t> readHallSpecies(Bytes chip, Bytes block0);
+
 // Block `id` (0 or 1) whole, footer included. Refuses a block whose footer does not name it, or whose CRC is wrong.
 Result<SaveFooter> readSaveFooter(Bytes block, std::size_t id);
 
@@ -301,6 +312,8 @@ struct Save {
 	// The Hall of Fame's count of entries ever made (readFameEntries), or none where its ring position is past the
 	// ring, where the game stops. Read only.
 	std::optional<std::uint32_t> fameEntries = 0;
+	// What 805 counts in the extra save block 1 (readHallSpecies). Read only.
+	std::uint16_t hallSpecies = 0;
 	bool profileMark = false;
 	// Bit 0 of the profile's byte + 0x1D (block 0 + 0x85), which 176 sets (script-commands/100-199.md, Command 176).
 	bool clearMark = false;

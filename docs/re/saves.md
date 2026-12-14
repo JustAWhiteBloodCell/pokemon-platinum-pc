@@ -343,6 +343,28 @@ with count 41; count 9,999 added nothing. The counter where no copy loads (the e
 | 0x2ABC | 2 | The block id, 0 | `likely` (copies with it are read; others not run) |
 | 0x2ABE | 2 | CRC-16/CCITT of the 0x2ABE bytes before it; a copy with a wrong one is not valid | `confirmed` (script_fame_chunk.py: one off gives 0) |
 
+## Extra block 1
+
+Extra save block 1, which command 805 counts, is kept like the Hall of Fame: two copies of 0xBA0 bytes at 0x23000 and
+0x63000 of the chip, each followed by a 16-byte footer of the same form (magic, counter, size 0xBA0, id 1, CRC).
+`tools/harness/save_hall_block.py` runs 726 and reads the battery the game wrote, then writes cells into the copy 805
+reads as it reads it. `src/formats/save_extra.cpp` gives the count (`readHallSpecies`); save_test covers it. The
+explainer gave the layout and the routines (`hall-species-block.txt`).
+
+| Offset | Size | Field | Confidence |
+|---|---|---|---|
+| 0x000 | 4 | A key: the copy counts only when it equals the word section 10 keeps for it, + 0x75C for the copy at 0x23000, + 0x770 for the one at 0x63000 | `likely` (explainer); both 0xFFFFFFFF in the new block 726 made, equal to section 10's (save_hall_block.py) |
+| 0x004 + 2n | 2 | Column 0, cell n: species n + 1's | `confirmed` (save_hall_block.py: cell 492 counted, cell 493 not) |
+| 0x3E2 + 2n | 2 | Column 1, cell n | `confirmed` (cell 24 counted) |
+| 0x7C0 + 2n | 2 | Column 2, cell n | `confirmed` (cell 0 counted) |
+| 0xBA0 | 16 | The footer | `confirmed` (save_hall_block.py: magic, counter 1, size, id 1 and a CRC that holds, in both copies) |
+
+726 writes both copies at once: the key 0xFFFFFFFF and every cell 0. 805 counts the species 1 to 493 with a cell not
+0 in any column: three cells set, one in each column, gave 3 (`confirmed`). Which copy loads when both hold (the
+explainer reads a byte of section 10 at + 0x784; the engine takes the higher counter, as for the Hall of Fame) is a
+`guess`; that no valid copy counts as 0 is `likely`. What the cells hold (the explainer's guess: the Battle Hall's
+records, up to 9,999) is a `guess`.
+
 ## Boxes
 
 Block 1 holds the PC's boxes. In RAM it sits at 0x0228B0DC, right after block 0's copy (0x0227E1B0 + 0xCF2C), as

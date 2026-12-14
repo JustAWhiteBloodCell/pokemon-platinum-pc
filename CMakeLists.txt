@@ -204,7 +204,7 @@ add_test(NAME trade_screen COMMAND trade_screen_test)
 set_tests_properties(trade_screen PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
 # The game's battery save: blocks, footers, checksums, block 0's fields and party entries (docs/re/saves.md).
 # Set PT_SAVE to a .dsv the game wrote to read it as well.
-add_library(pt_save STATIC src/formats/save.cpp src/formats/save_daycare.cpp src/formats/save_daily.cpp)
+add_library(pt_save STATIC src/formats/save.cpp src/formats/save_daycare.cpp src/formats/save_daily.cpp src/formats/save_extra.cpp)
 target_link_libraries(pt_save PUBLIC pt_rom)
 add_executable(save_test tests/save_test.cpp)
 target_link_libraries(save_test PRIVATE pt_save)

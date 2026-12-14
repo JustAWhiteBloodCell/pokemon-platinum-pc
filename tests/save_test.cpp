@@ -643,6 +643,39 @@ void putFame(Blob &chip, std::size_t at, std::uint32_t count, std::uint32_t coun
 	test::put16(chip, footer + 14, formats::saveCrc16(rom::Bytes(chip).subspan(at, formats::fameBytes + 14)));
 }
 
+// Extra block 1's copy `i` with key `key`, footer counter `counter` and `cells` (column, cell) set (saves.md).
+void putHall(Blob &chip, std::size_t i, std::uint32_t key, std::uint32_t counter,
+			 std::initializer_list<std::pair<std::size_t, std::size_t>> cells) {
+	const std::size_t at = formats::hallAt[i], footer = at + formats::hallBytes;
+	std::fill_n(chip.begin() + static_cast<std::ptrdiff_t>(at), formats::hallBytes, 0);
+	test::put32(chip, at, key);
+	for (const auto &[column, cell] : cells)
+		test::put16(chip, at + formats::hallColumnsAt[column] + 2 * cell, 1);
+	test::put32(chip, footer, formats::saveFooterMagic);
+	test::put32(chip, footer + 4, counter);
+	test::put32(chip, footer + 8, formats::hallBytes);
+	test::put16(chip, footer + 12, 1);
+	test::put16(chip, footer + 14, formats::saveCrc16(rom::Bytes(chip).subspan(at, formats::hallBytes + 14)));
+}
+
+// The species with a cell not 0 in the newer copy whose key is section 10's; 0 with none; a short chip refused.
+void hallSpecies() {
+	Blob chip(formats::saveChipSize, 0), block0(0x3000, 0);
+	test::put32(block0, 0x2820, 0x11);
+	test::put32(block0, 0x2834, 0x22);
+	PT_CHECK(formats::readHallSpecies(chip, block0) == 0);
+	putHall(chip, 0, 0x11, 1, {{0, 0}, {1, 0}, {2, 492}, {0, 493}});  // species 1 and 493; cell 493 is no species'
+	PT_CHECK(formats::readHallSpecies(chip, block0) == 2);
+	putHall(chip, 1, 0x22, 2, {{1, 24}});
+	PT_CHECK(formats::readHallSpecies(chip, block0) == 1);
+	putHall(chip, 1, 0x23, 2, {{1, 24}});  // B's key is not section 10's
+	PT_CHECK(formats::readHallSpecies(chip, block0) == 2);
+	chip[formats::hallAt[0] + 8] ^= 1;  // A's CRC no longer holds
+	PT_CHECK(formats::readHallSpecies(chip, block0) == 0);
+	PT_CHECK(!formats::readHallSpecies(Blob(formats::hallAt[1], 0), block0));
+	PT_CHECK(!formats::readHallSpecies(chip, Blob(0x2830, 0)));
+}
+
 // The newer valid copy's count, 0 with none valid; a short chip and a ring past 30 are refused.
 void fameEntries() {
 	Blob chip(formats::saveChipSize, 0);
@@ -739,6 +772,7 @@ void fameEntryAdded() {
 int main() {
 	crc();
 	fameEntries();
+	hallSpecies();
 	fameEntryAdded();
 	sectionOrders();
 	readsBack();

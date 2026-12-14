@@ -253,7 +253,7 @@ Result<std::uint16_t> extraSaveMadeAnswer(Machine &m) {
 }
 
 // 805 (script-commands/800-899.md, Command 805): 0 with the extra save data not made, else the count of species with a
-// record in its chunk 0x20.
+// record in its extra block 1 (saves.md, Extra block 1).
 Result<std::uint16_t> hallSpeciesAnswer(Machine &m) {
 	if (!m.input().extraSaveMade) {
 		return fail("805 asks for save section 10, and no save gives it here");

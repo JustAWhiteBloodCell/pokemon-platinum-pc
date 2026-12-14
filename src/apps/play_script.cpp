@@ -486,6 +486,8 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 								 startSave_ ? startSave_->starWord : 0);
 	// 727's bit as saved, or a new game's 0; 726 played sets it (serveAtOnce), but it is not written (O133).
 	told.extraSaveMade = startSave_ && startSave_->extraSaveMade;
+	// 805's count of extra block 1 as saved; a new game's, and 726's new block, have none.
+	told.hallSpecies = startSave_ ? startSave_->hallSpecies : std::uint16_t{0};
 	giveDayCare(told);  // 447's egg and the Day Care's slots
 	giveUsedRecords(told, startSave_ ? &*startSave_ : nullptr);
 	giveFameEntries(told, startSave_ ? &*startSave_ : nullptr);
