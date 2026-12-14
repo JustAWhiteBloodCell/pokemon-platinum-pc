@@ -1,6 +1,7 @@
 // The story places' commands on scripts built here, part 7 (script_test.cpp runs them;
 // docs/design/script-runner.md).
 
+#include "formats/species.h"
 #include "script_test_parts.h"
 
 void bag7() {
@@ -115,5 +116,36 @@ void bag7() {
 		script::ScriptState u;
 		PT_CHECK(script::setVariable(u, 0x403B, 77));
 		PT_CHECK(script::start(u, one(file), {0, 0, 0}) && !script::step(u, commands, one(file), in));
+	}
+	// 612: 2 for a male and a female Combee, 1 for one gender, 0 for none (tools/harness/script_combee.py); 518 goes on
+	// at once (play has no binoculars' view, O224).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(binoculars).op(combeePair).u16(0x8000).op(cmd::end);
+		const Blob file = f.done();
+		const auto ran = [&](std::vector<std::uint16_t> species, std::vector<std::uint8_t> genders) {
+			script::Input in;
+			in.partySpecies = std::move(species);
+			in.partyGenders = std::move(genders);
+			script::ScriptState s;
+			const bool ok = script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in);
+			return ok ? script::variable(s, 0x8000) : 0xFFFF;
+		};
+		PT_CHECK(ran({415, 415}, {formats::kMale, formats::kFemale}) == 2);
+		PT_CHECK(ran({415, 415, 0}, {formats::kMale, formats::kMale, formats::kFemale}) == 1);
+		PT_CHECK(ran({387, 415}, {formats::kFemale, formats::kGenderless}) == 0);
+	}
+	// 622: 0, no cartridge, and the script goes on a frame later (tools/harness/script_story_screens.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(setNumber).u16(0x8000).u16(9).op(cartridgeKind).u16(0x8000).op(setNumber).u16(0x8001).u16(7).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		const script::Input in;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 0 && script::variable(s, 0x8001) == 0);
+		PT_CHECK(script::step(s, commands, one(file), in) && script::variable(s, 0x8001) == 7);
 	}
 }

@@ -177,3 +177,4 @@
 | O221 | 768 (script-commands/700-799.md): the lead's species, form and egg flag that the game records in a save record are not kept; nothing in play reads them | A save written by play has an empty record where the game's has the lead |
 | O222 | The Trophy Garden's grass slots 6 and 7 (encounter-tables.md, The garden's species): the game puts the Pokémon Mansion's picks of the day there, by the explainer's reading; the engine uses the record's own slots | The garden's daily visitors are not met in play |
 | O223 | 599 (script-commands/500-599.md): play has no Flower Shop exchange, of berries for accessories; the player backs out at once | At the Floaroma Flower Shop the player cannot get its accessories |
+| O224 | 518 (script-commands/500-599.md): play has no view through Pastoria's binoculars, and its script goes on at once where the game's waits 620 to 1168 frames | At Pastoria the player sees nothing through the binoculars |

@@ -229,6 +229,9 @@ struct Input {
 	// Each party member's form (B + 0x18 bits 3-7), in party order, asked by 771, 772 and 773; none where no party is
 	// given, and they then fail.
 	std::optional<std::vector<std::uint8_t>> partyForms = {};
+	// Each party member's gender (formats::kMale, kFemale or kGenderless), in party order, asked by 612; none where no party is
+	// given.
+	std::optional<std::vector<std::uint8_t>> partyGenders = {};
 	// The player's trainer id (save section 1 + 0x14), asked by 585; none where no save is given, and 585 then fails.
 	std::optional<std::uint16_t> trainerId = {};
 	// 585's word list: pms_aikotoba.narc's member 0, each u32's low 16 bits a phrase-word id, in the file's order;

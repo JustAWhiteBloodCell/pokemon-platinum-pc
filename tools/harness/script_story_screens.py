@@ -1,11 +1,12 @@
-"""Commands 178, 167, 490, 491 and 768 on a save with no Wi-Fi profile and no TV records (script-commands/100-199.md,
-400-499.md and 700-799.md), from the house state of script_commands.py: the test-bed script after 73 rewritten to
-the command, with 0x8000 set to 0x55 first and a cry of 0x8000 after; B is pressed every 20 frames from frame 120
-where the command opens a screen. Checked:
+"""Commands 178, 167, 490, 491, 768 and 622 on a save with no Wi-Fi profile, no TV records and no cartridge
+(script-commands/100-199.md, 400-499.md, 600-699.md and 700-799.md), from the house state of script_commands.py: the
+test-bed script after 73 rewritten to the command, with 0x8000 set to 0x55 first and a cry of 0x8000 after; B is
+pressed every 20 frames from frame 120 where the command opens a screen. Checked:
 - `178 0 0x8000` gives 0 and the script goes on a frame after 73;
 - `167 c 0x8000` gives 1 for c of 0, 1 and 2, a frame after 73;
 - 490 and 491 open a screen and wait; after the B presses the script goes on with 0x8000 as it was;
-- 768 goes on in 73's frame, 0x8000 as it was.
+- 768 goes on in 73's frame, 0x8000 as it was;
+- `622 0x8000` gives 0 (no cartridge) and the script goes on a frame after 73.
 About 1 min. usage: run.sh script_story_screens.py ROM
 """
 import sys
@@ -58,6 +59,7 @@ def main() -> int:
     cases += [(f"167 {c}", words(167, c, 0x8000), False, lambda v, d: v == 1 and d == 1) for c in (0, 1, 2)]
     cases += [(str(c), words(c), True, lambda v, d: v == KEPT and d is not None and d > FIRST_B) for c in (490, 491)]
     cases += [("768", words(768), False, lambda v, d: v == KEPT and d == 0)]
+    cases += [("622", words(622, 0x8000), False, lambda v, d: v == 0 and d == 1)]
     failed = False
     for name, cmd, presses, want in cases:
         value, frames = ran(nds, cmd, presses)

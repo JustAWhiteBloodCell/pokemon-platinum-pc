@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "formats/species.h"
 #include "script/command_parts.h"
 #include "script/movement.h"
 #include "script/score.h"
@@ -158,6 +159,28 @@ Result<Flow> onSeenRegional(Machine &m) {
 		return std::unexpected(draw.error());
 	}
 	auto set = setVariable(m.state(), *out, picks[*draw % picks.size()].second);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 612 (script-commands/600-699.md, Command 612): a variable, which gets how many of the two genders the party's
+// Combee (not eggs) have: 2 for a male and a female, 1 for one of them, 0 for none. Goes on at once.
+Result<Flow> onCombeePair(Machine &m) {
+	constexpr std::uint16_t kCombee = 415;
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto &species = m.input().partySpecies;
+	const auto &genders = m.input().partyGenders;
+	if (!species || !genders || genders->size() != species->size()) {
+		return fail("612 asks for the party, and no party is given here");
+	}
+	bool male = false, female = false;
+	for (std::size_t i = 0; i < species->size(); ++i) {
+		male |= (*species)[i] == kCombee && (*genders)[i] == formats::kMale;
+		female |= (*species)[i] == kCombee && (*genders)[i] == formats::kFemale;
+	}
+	auto set = setVariable(m.state(), *out, static_cast<std::uint16_t>(int{male} + int{female}));
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
@@ -350,6 +373,7 @@ void addRibbonCommands(Commands &c) {
 	c.set(Command::MemberForm, onMemberForm);
 	c.set(Command::SealsHeld, onSealsHeld);
 	c.set(Command::SeenRegional, onSeenRegional);
+	c.set(Command::CombeePair, onCombeePair);
 }
 
 }  // namespace pt::script

@@ -176,6 +176,21 @@ Result<Flow> onFlowerShop(Machine &) {
 	return Flow::Continue;
 }
 
+// 518 (script-commands/500-599.md, Command 518): no operands. The game shows the view through Pastoria's binoculars
+// over the Great Marsh and waits; play has none yet (O224) and goes on at once.
+Result<Flow> onBinoculars(Machine &) {
+	return Flow::Continue;
+}
+
+// 622 (script-commands/600-699.md, Command 622): a variable, which gets the kind of cartridge in the DS's second slot;
+// play has none, so 0, and the script goes on a frame later, as the game's does with none.
+Result<Flow> onCartridgeKind(Machine &m) {
+	constexpr std::uint16_t kNoCartridge = 0;
+	auto out = m.u16();
+	auto set = out ? setVariable(m.state(), *out, kNoCartridge) : std::unexpected(out.error());
+	return set ? Result<Flow>(Flow::Yield) : std::unexpected(set.error());
+}
+
 // 166 (script-commands/100-199.md, Command 166): a party slot (a value), a variable and a value. The game opens the
 // dress-up photo screen and waits; play has none yet (O219), so the variable gets 0, as backing out leaves it.
 Result<Flow> onDressUp(Machine &m) {
@@ -236,6 +251,8 @@ void addShopCommands(Commands &c) {
 	c.set(Command::SlotMachine, onSlotMachine);
 	c.set(Command::PoffinCooking, onPoffinCooking);
 	c.set(Command::FlowerShop, onFlowerShop);
+	c.set(Command::Binoculars, onBinoculars);
+	c.set(Command::CartridgeKind, onCartridgeKind);
 	c.set(Command::DressUp, onDressUp);
 	c.set(Command::TvRecord, onTvRecord);
 	c.set(Command::DexDiploma, onDexDiploma);
