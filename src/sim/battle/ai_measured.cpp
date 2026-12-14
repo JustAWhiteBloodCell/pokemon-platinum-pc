@@ -135,7 +135,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 75> kMeasuredFlags{{
 	{Effect::DoubleHit, kChantExpertFlags},
 	{Effect::Assurance, kMagnitudeFlags},  // battle-moves.md, Assurance
 	{Effect::BugBite, kMagnitudeFlags},    // battle-moves.md, Bug Bite and Pluck
-	{Effect::Rollout, kMagnitudeFlags},    // battle-moves.md, Rollout: no flag 2 block; flag 5 not measured
+	{Effect::Rollout, kChantExpertFlags},  // battle-moves.md, Rollout: no block under flags 2 and 5
 	{Effect::Gravity, kGravityFlags},
 	{Effect::Magnitude, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	{Effect::Mimic, kSportFlags},

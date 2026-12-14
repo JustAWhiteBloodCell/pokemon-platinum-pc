@@ -2668,8 +2668,10 @@ the lock, as a miss does); the battler kept from moving in the chain, asleep, pa
 switch; Ice Ball; both foes in a chain at once (the record has no pick to open the turn).
 
 Flag 2 has no block for it (`~/pt-explainer/out/effect-117.txt`). `confirmed`: `battle_turns.py`'s r208 cases,
-Rollout beside Tackle under flags 0x07, with the Bug Bite cases above. Under flags 0x21 the same cases differ in
-who moves first from the second turn, in 3 of 6, with the same draws: flag 5 with Rollout is refused.
+Rollout beside Tackle under flags 0x07 and 0x21 (flag 5 has no block either), with the Bug Bite cases above: 96
+of 96 turns the same. The chain's later turns spend no PP, so the recorder's first mover, the first side whose PP
+falls, names the other battler there; the replay reads them as Petal Dance's (`~/pt-explainer/out/rollout-lock-order.txt`
+read a sort by index for a locked battler, which puts the HP 1 off on both sides).
 
 ## Snore
 

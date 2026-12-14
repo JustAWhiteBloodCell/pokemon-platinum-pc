@@ -283,8 +283,9 @@ void gamesTurns() {
 			const std::array<std::array<std::uint8_t, 4>, 2> ppBefore{s.battlers[0].pp, s.battlers[1].pp};
 			// Uproar's later turns spend no PP either (battle-moves.md, Uproar).
 			constexpr std::uint32_t kLocked = kRampageTurns | kUproarTurns;
-			const std::array<bool, 2> dancing{(s.battlers[0].condition & kLocked) != 0,
-			                                  (s.battlers[1].condition & kLocked) != 0};
+			// Rollout's chain past its first use spends no PP either (battle-moves.md, Rollout).
+			const std::array<bool, 2> dancing{(s.battlers[0].condition & kLocked) != 0 || s.rolls[0] != 0,
+			                                  (s.battlers[1].condition & kLocked) != 0 || s.rolls[1] != 0};
 			const bool struggling = std::ranges::any_of(ppBefore, [](const auto &pp) {
 				return std::ranges::all_of(pp, [](std::uint8_t v) { return v == 0; });
 			});
@@ -360,8 +361,8 @@ void gamesTurns() {
 			// A battle that ends in a faint is compared without the generator (battle.md, Fainting).
 			int first = s.ran ? 2 : s.caught ? 3 : t->actions.empty() ? -1 : t->actions.front().battler;
 			// The recorder takes the first mover as the first side whose PP falls (battle_turns.py): in
-			// Petal Dance's later turns, which spend none, the dancer is passed over when the other side's
-			// PP falls. SolarBeam's strike turn, which spends none either, is recorded by turn order.
+			// Petal Dance's and Rollout's later turns, which spend none, the locked battler is passed over when
+			// the other side's PP falls. SolarBeam's strike turn, which spends none either, is recorded by turn order.
 			const auto spent = [&](int b) {
 				const auto i = static_cast<std::size_t>(b);
 				return b >= 0 && b < 2 && s.battlers[i].pp != ppBefore[i];
