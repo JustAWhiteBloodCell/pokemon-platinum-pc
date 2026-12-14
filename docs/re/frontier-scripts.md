@@ -88,3 +88,45 @@ row 3 names file 1. What each scene is comes from the explainer's reading of eac
 | 11-13 | 0 | 200 | Battle Castle |
 | 14 | 10 | 15 | `guess`: the multi or Wi-Fi lobby |
 | 15, 16 | 2 | 537 | Battle Arcade |
+
+## The engine
+
+`likely`, from the explainer's reading (`~/pt-explainer/out/frontier-a1-a2.txt`, A1), except where marked. The
+engine is `src/frontier/`. Its state is `frontier::State`. Command 708 does not start it in play yet.
+- **Scripts.** Up to 8 scripts run at once. Entry 0 of the scene's file starts the first. Each frame, each script
+  in order runs commands until one yields or ends. A yield with nothing to wait for runs again the next frame. A
+  script may call 20 deep.
+- **Variables.** 0x8000-0x8007 belong to each script, 0x8008-0x800F are shared by all of the scene's scripts, and
+  0x8010-0x8013 belong to each script again. An x operand below 0x8000 is a number. The ids 0xFD13, 0xEEEE and
+  0xEEEF read as themselves, and 0x8000-0x8013 read as the variable's content. Other ids are errors.
+- **Comparisons.** 32 (x h) compares a value with a number, 33 (x x) two values: less, equal or greater, the first
+  against the second. 11 and 14 test condition b: 0 less, 1 equal, 2 greater, 3 at most, 4 at least, 5 not equal.
+
+## Commands
+
+The engine plays these. Any other command stops the scene with an error that names it.
+
+| Command | Operands | What | Confidence |
+|---|---|---|---|
+| 0 | - | nothing | `likely` |
+| 1 | - | the script ends | `likely` |
+| 2 | - | the script ends and the Frontier screen closes | `likely` |
+| 6 | v h | v := h | `likely` |
+| 7 | v v | the first := the second | `likely` |
+| 8, 9 | v x | v := v + x, v - x, wrapping at 16 bits | `likely` |
+| 10, 12, 13 | W, W, - | jump, call, return | `confirmed` by the walk (Flow) |
+| 11, 14 | b W | jump, call, if condition b passes | 11 with b = 1: `confirmed` |
+| 32, 33 | x h, x x | compare | 32: `confirmed` |
+| 61 | h x | the field's variable h := x | `likely` |
+| 62 | h v | v := the field's variable h | `confirmed` |
+| 64 | v | v := 0x61 for a female player, 0 for a male one (the player's object) | `confirmed` |
+
+`confirmed` by `tools/harness/frontier_flow.py`. From the test-bed script of `script_commands.py`, it runs 504 and
+708 3, with the field's variable 0x40B8 set to 2, 3, 0 or 5 and the player male or female. The commands the game
+runs in file 1, up to its first list command, are the engine's in all 4 cases:
+- 62 reads 0x40B8, 0x40B9 and 0x4003;
+- 32 against 2 and 11 1 jump on 2 only, the same against 3 on 3 only;
+- 0x8007 after 64 is 0 for a male player and 0x61 for a female one.
+
+`frontier_engine_test` runs the engine on the same file with the same variables and gets the same commands, up to
+the first command it does not play yet (74 or 34).

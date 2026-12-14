@@ -1,0 +1,229 @@
+#include "frontier/engine.h"
+
+#include <format>
+#include <string>
+#include <utility>
+
+#include "frontier/commands.h"
+#include "rom/bytes.h"
+
+namespace pt::frontier {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+// Ids that name no variable and read as themselves (frontier-scripts.md, Variables).
+constexpr std::uint16_t kListEnd = 0xFD13, kPlayerMark = 0xEEEE, kPartnerMark = 0xEEEF;
+constexpr std::size_t kCommandBytes = 2;
+
+}  // namespace
+
+std::uint16_t *variableAt(State &state, Context &c, std::uint16_t id) {
+	if (id >= kFirstLocal && id < kFirstShared) {
+		return &c.locals[id - kFirstLocal];
+	}
+	if (id >= kFirstShared && id < kFirstExtra) {
+		return &state.shared[id - kFirstShared];
+	}
+	if (id >= kFirstExtra && id <= kLastVariable) {
+		return &c.extras[id - kFirstExtra];
+	}
+	return nullptr;
+}
+
+Result<std::uint8_t> Machine::u8() {
+	Context &c = context();
+	if (!rom::fits(file_, c.pc, 1)) {
+		return fail("operand past the end of the file");
+	}
+	return file_[c.pc++];
+}
+
+Result<std::uint16_t> Machine::u16() {
+	Context &c = context();
+	if (!rom::fits(file_, c.pc, 2)) {
+		return fail("operand past the end of the file");
+	}
+	const std::uint16_t v = rom::le16(file_, c.pc);
+	c.pc += 2;
+	return v;
+}
+
+Result<std::int32_t> Machine::s32() {
+	Context &c = context();
+	if (!rom::fits(file_, c.pc, 4)) {
+		return fail("operand past the end of the file");
+	}
+	const auto v = static_cast<std::int32_t>(rom::le32(file_, c.pc));
+	c.pc += 4;
+	return v;
+}
+
+Result<std::uint16_t> Machine::value() {
+	auto id = u16();
+	if (!id) {
+		return id;
+	}
+	if (*id < kFirstLocal || *id == kListEnd || *id == kPlayerMark || *id == kPartnerMark) {
+		return *id;
+	}
+	const std::uint16_t *v = variableAt(state_, context(), *id);
+	if (v == nullptr) {
+		return fail(std::format("value {:#x} names no variable", *id));
+	}
+	return *v;
+}
+
+Result<std::uint16_t *> Machine::variable() {
+	auto id = u16();
+	if (!id) {
+		return std::unexpected(id.error());
+	}
+	std::uint16_t *v = variableAt(state_, context(), *id);
+	if (v == nullptr) {
+		return fail(std::format("{:#x} names no variable", *id));
+	}
+	return v;
+}
+
+Result<void> Machine::jump(std::int32_t relative) {
+	Context &c = context();
+	const std::int64_t target = std::int64_t{c.pc} + relative;
+	if (target < 0 || target + static_cast<std::int64_t>(kCommandBytes) > static_cast<std::int64_t>(file_.size())) {
+		return fail(std::format("jump to {} outside the file", target));
+	}
+	c.pc = static_cast<std::uint32_t>(target);
+	return {};
+}
+
+Result<void> Machine::call(std::int32_t relative) {
+	Context &c = context();
+	if (c.calls.size() >= kCallDepth) {
+		return fail("call stack full");
+	}
+	const std::uint32_t from = c.pc;
+	if (auto j = jump(relative); !j) {
+		return j;
+	}
+	c.calls.push_back(from);
+	return {};
+}
+
+Result<void> Machine::back() {
+	Context &c = context();
+	if (c.calls.empty()) {
+		return fail("return with no call to return to");
+	}
+	c.pc = c.calls.back();
+	c.calls.pop_back();
+	return {};
+}
+
+Commands Commands::engine() {
+	Commands c;
+	addFlow(c);
+	return c;
+}
+
+void Commands::set(std::uint16_t id, Meaning meaning) {
+	if (id < table_.size()) {
+		table_[id] = std::move(meaning);
+	}
+}
+
+const Commands::Meaning *Commands::find(std::uint16_t id) const {
+	return id < table_.size() && table_[id] ? &table_[id] : nullptr;
+}
+
+Result<void> start(State &state, rom::Bytes file, std::size_t entry) {
+	if (state.contexts.size() >= kContextCount) {
+		return fail(std::format("frontier: more than {} scripts at once", kContextCount));
+	}
+	auto read = formats::frontier::readScriptFile(file);
+	if (!read) {
+		return fail(read.error().message);
+	}
+	if (entry >= read->entries.size()) {
+		return fail(std::format("frontier script file {} has no entry {}", state.file, entry));
+	}
+	Context c;
+	c.pc = static_cast<std::uint32_t>(read->entries[entry]);
+	state.contexts.push_back(std::move(c));
+	return {};
+}
+
+Result<State> begin(std::uint8_t scene, const formats::frontier::Scene &row, rom::Bytes file) {
+	State state;
+	state.scene = scene;
+	state.file = row.file;
+	state.messages = row.messages;
+	if (auto started = start(state, file, 0); !started) {
+		return std::unexpected(started.error());
+	}
+	return state;
+}
+
+namespace {
+
+// Runs script `index` until it yields, ends or fails.
+Result<Flow> run(State &state, script::ScriptState &field, const Commands &commands, rom::Bytes file,
+				 std::size_t index, std::size_t limit) {
+	for (std::size_t n = 0; n < limit; ++n) {
+		const std::uint32_t at = state.contexts[index].pc;
+		const auto where = [&] { return std::format("frontier script file {} at {:#x}", state.file, at); };
+		if (!rom::fits(file, at, kCommandBytes)) {
+			return fail(std::format("{}: past the end of the file", where()));
+		}
+		const std::uint16_t id = rom::le16(file, at);
+		const Commands::Meaning *meaning = commands.find(id);
+		if (meaning == nullptr) {
+			return std::unexpected(
+				Error{std::format("{}: frontier command {} has no known meaning", where(), id), id, true});
+		}
+		state.contexts[index].pc = at + kCommandBytes;
+		Machine m(state, field, file, index, id);
+		auto flow = (*meaning)(m);
+		if (!flow) {
+			state.contexts[index].pc = at;
+			Error e = std::move(flow.error());
+			e.message = std::format("{}: frontier command {}: {}", where(), id, e.message);
+			e.command = id;
+			return std::unexpected(std::move(e));
+		}
+		if (*flow != Flow::Continue) {
+			return *flow;
+		}
+	}
+	return fail(std::format("frontier script file {}: more than {} commands without yielding", state.file, limit));
+}
+
+}  // namespace
+
+Result<void> step(State &state, script::ScriptState &field, const Commands &commands, rom::Bytes file,
+				  std::size_t limit) {
+	for (std::size_t i = 0; i < state.contexts.size() && !state.closed; ++i) {
+		Context &c = state.contexts[i];
+		if (c.ended) {
+			continue;
+		}
+		if (c.until != Until::Nothing) {
+			return fail(std::format("frontier script file {}: a wait of kind {} is not played", state.file,
+			                        static_cast<int>(c.until)));
+		}
+		auto flow = run(state, field, commands, file, i, limit);
+		if (!flow) {
+			return std::unexpected(flow.error());
+		}
+		state.contexts[i].ended = *flow == Flow::End;
+	}
+	std::erase_if(state.contexts, [](const Context &c) { return c.ended; });
+	return {};
+}
+
+bool over(const State &state) {
+	return state.closed || state.contexts.empty();
+}
+
+}  // namespace pt::frontier
