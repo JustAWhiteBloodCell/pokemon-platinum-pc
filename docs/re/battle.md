@@ -604,7 +604,14 @@ draws in a single battle, or only the pass at the end in a double battle. Flag 0
 takes its chance as on any status move (the explainer's reading). `confirmed`: `battle_turns.py`'s tele cases, the
 trainer's Pokémon with Tackle beside Teleport under flags 0x23 (never chosen, as the 10 off predicts) and the
 player's Teleport in the trainer battle: 9 cases, 66 of 66 turns; and Ralts's Teleport in the doubles sonic cases
-(chosen 20 times in 42, under flag 7 alone). In a wild battle it flees, which is refused.
+(chosen 20 times in 42, under flag 7 alone).
+
+In a wild single battle the wild Pokémon's Teleport ends the battle as a run: no draw, and its PP shows unspent in the
+record taken at the end. It fails only for a user held by Mean Look or a hold, or kept by Shadow Tag, Arena Trap or
+Magnet Pull (`~/pt-explainer/out/sonicboom-teleport.txt`, 3). `confirmed` by `battle_turns.py`'s tele-wild cases, the
+wild Starly with Teleport alone or beside Tackle, slower or faster than the player: 16 cases, 19 of 19 turns the same;
+with the PP spent, 4 of 19. The player's Teleport in a wild battle, a held or kept user, and a double battle are
+refused, not measured.
 
 ## Multi-hit moves
 

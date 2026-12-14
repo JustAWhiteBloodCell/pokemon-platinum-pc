@@ -215,10 +215,23 @@ Result<void> playUTurn(Context &c) {
 	return {};
 }
 
-// Teleport fails in a trainer's battle: no draw, the pass at the end (battle.md, Teleport).
+// Teleport fails in a trainer's battle: no draw, the pass at the end. In a wild single battle it ends the battle
+// as a run, with no draw (battle.md, Teleport).
 Result<void> playTeleport(Context &c) {
 	if (c.state.kind != Kind::Trainer) {
-		return fail("battle: Teleport outside a trainer battle is not measured");
+		const Battler &self = c.state.battlers[c.who], &foe = c.state.battlers[c.who ^ 1];
+		constexpr std::array kTrapping{Ability::ShadowTag, Ability::ArenaTrap, Ability::MagnetPull};
+		const bool held = (self.condition & kHeld) != 0 || (self.moveEffects & kRooted) != 0;
+		if (c.who == 0 || c.state.count == kDoubleCount || held ||
+		    std::ranges::contains(kTrapping, static_cast<Ability>(foe.ability))) {
+			return fail("battle: the player's Teleport outside a trainer battle, or a wild one in a double battle, held "
+			            "or rooted, or beside a trapping ability, is not measured");
+		}
+		Action a = actionOf(c, c.who);
+		a.hit = true;
+		c.turn.actions.push_back(a);
+		c.state.over = c.state.ran = true;
+		return {};
 	}
 	Action a = actionOf(c, c.who);
 	a.hit = true;

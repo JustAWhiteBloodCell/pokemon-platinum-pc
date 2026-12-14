@@ -280,7 +280,9 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	// No PP as Bounce comes down or Dig comes up (battle-moves.md, Bounce; Dig).
 	const bool comingBack = (m.effect == Effect::Bounce || m.effect == Effect::Dig) && hiddenAway(self, data);
 	const bool landing = comingBack || (m.effect == Effect::SolarBeam && (self.condition & kChargeLock) != 0);
-	if (!biding && !rolling && !struggling && !landing) {  // Struggle spends no PP (battle-moves.md, Struggle)
+	// A wild foe's Teleport ends the battle with its PP shown unspent (battle.md, Teleport).
+	const bool fleeing = m.effect == Effect::Teleport && state.kind == Kind::Wild && who == 1;
+	if (!biding && !rolling && !struggling && !landing && !fleeing) {  // Struggle spends no PP (battle-moves.md, Struggle)
 		if (self.pp[spent] == 0) {
 			return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not "
 			                        "measured", id, choice.slot, spent));

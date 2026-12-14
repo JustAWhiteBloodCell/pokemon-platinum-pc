@@ -1301,6 +1301,14 @@ CASES.update({
 	                                  flags=0x07)
 	   for i, (name, extra) in enumerate((("fire", {}), ("normal", {(1, TYPES): bytes([0, 0])}))) for k in range(5)},
 })
+# Teleport (100, effect 153; battle.md, Teleport) in a wild battle: the wild Starly with Teleport alone or beside
+# Tackle, the player faster or slower; it ends the battle as a run.
+CASES.update({f"tele-wild-{name}-{pace}-{k}": Case(
+	WILD, (0xB9E00000 + 0x1D2E3F5 * k + i * 0x100 + j) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): moves_, (1, 0x2C): pps, (1, BATTLER_SPEED): u16(speed)})
+	for i, (name, moves_, pps) in enumerate((("alone", u16(100) + u16(0), bytes([20, 0])),
+	                                         ("tackle", u16(100) + u16(33), bytes([20, 35]))))
+	for j, (pace, speed) in enumerate((("fast", 5), ("slow", 60))) for k in range(4)})
 # Flag 2's Cosmic Power (battle-moves.md, Cosmic Power): Cosmic Power (322) beside Tackle under flags 0x07, at full HP,
 # at 60% and at 30%, with its Sp. Def at +0 or +2.
 CASES.update({f"cosmic2-{hp}-{sd}-{k}": Case(
