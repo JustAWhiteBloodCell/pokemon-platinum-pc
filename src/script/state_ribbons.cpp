@@ -45,6 +45,15 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const std::uint8_t c : costs.costs) {
 		put(out, c, 1);
 	}
+	put(out, s.contest ? 1 : 0, 1);
+	const ScriptState::Contest held = s.contest.value_or(ScriptState::Contest{});
+	for (const std::uint8_t b : {held.rank, held.category, held.mode, held.slot}) {
+		put(out, b, 1);
+	}
+	for (const std::uint16_t row : held.entrants) {
+		put(out, row, 2);
+	}
+	put(out, held.seedBefore, 4);
 	put(out, s.trendyWords ? 1 : 0, 1);
 	put(out, s.trendyWords.value_or(0), 4);
 	put(out, s.phraseWallpapers ? 1 : 0, 1);
@@ -218,6 +227,23 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 		}
 		if (hasCosts == 1) {
 			s.tutorCosts = costs;
+		}
+	}
+	{
+		const auto hasContest = r.get(1);
+		ScriptState::Contest held;
+		for (std::uint8_t *b : {&held.rank, &held.category, &held.mode, &held.slot}) {
+			*b = static_cast<std::uint8_t>(r.get(1));
+		}
+		for (std::uint16_t &row : held.entrants) {
+			row = static_cast<std::uint16_t>(r.get(2));
+		}
+		held.seedBefore = static_cast<std::uint32_t>(r.get(4));
+		if (hasContest > 1) {
+			return fail("the script state has a bad contest");
+		}
+		if (hasContest == 1) {
+			s.contest = held;
 		}
 	}
 	if (const auto hasWords = r.get(1), learned = r.get(4); hasWords > 1) {

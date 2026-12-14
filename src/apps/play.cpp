@@ -200,6 +200,13 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(tunes.error());
 	}
 	game->zoneMusic_ = std::move(*tunes);
+	auto entrantsFile = tree.member("contest/data/contest_data.narc", script::kContestEntrantsMember);
+	auto entrants = entrantsFile ? script::readContestEntrants(*entrantsFile)
+								 : std::unexpected(Error{"the contest entrants: " + entrantsFile.error().message});
+	if (!entrants) {
+		return std::unexpected(entrants.error());
+	}
+	game->contestEntrants_ = std::move(*entrants);
 	auto heights = readHeights(tree);
 	if (!heights) {
 		return std::unexpected(heights.error());

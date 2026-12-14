@@ -417,6 +417,7 @@ Result<Flow> onTrainerLine(Machine &m) {
 void addTextCommands(Commands &c) {
 	c.set(Command::BufferValueNumber, onBufferValueNumber);
 	c.set(Command::ShowMessage, onShowMessage);
+	c.set(Command::ContestMessage, onShowMessage);  // 47: 44 off-link
 	c.set(Command::ShowTalkerMessage, onShowTalkerMessage);
 	c.set(Command::ShowMessageAtOnce, onShowMessageAtOnce);
 	c.set(Command::FloorBox, onFloorBox);

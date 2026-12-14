@@ -362,4 +362,68 @@ void bag7() {
 			PT_CHECK(!s.contexts.empty() && script::step(s, commands, one(file), in) && s.contexts.empty());
 		}
 	}
+	// The contest's set-up (tools/harness/script_contest_entrants.py): 250 reseeds the field generator from the clock
+	// and picks rows 3, 0 and 2 of three that enter for records 1-3; the reads give record 3 - E; 251 puts the
+	// generator back.
+	{
+		std::vector<script::ComputerEntrant> table;
+		for (std::uint16_t i = 0; i < 4; ++i) {
+			constexpr std::uint16_t kCoolRank0 = 0x8, kCuteRank0 = 0x10;
+			table.push_back({.look = static_cast<std::uint16_t>(100 + i), .nickname = static_cast<std::uint16_t>(20 + i),
+							 .trainer = static_cast<std::uint16_t>(40 + i), .flags = i == 1 ? kCuteRank0 : kCoolRank0});
+		}
+		Builder f(1);
+		f.entry(0);
+		f.op(setUpContest).u16(0).u16(0).u16(0).u16(2);
+		for (std::uint16_t e = 0; e < 4; ++e) {
+			f.op(entrantLook).u16(e).u16(static_cast<std::uint16_t>(0x8000 + e));
+		}
+		f.op(playerEntrant).u16(0x8004).op(contestKind).u16(0x8005);
+		f.op(contestSettings).u16(0x8006).u16(0x8007).u16(0x8008).u16(0x8009);
+		f.op(entrantName).u16(1).u16(0).op(entrantPokemonName).u16(3).u16(1).op(contestNumber).u16(2).u16(42);
+		f.op(contestRankWord).u16(3).op(contestCategoryWord).u16(4).op(contestSyncWait).u16(3).op(joinContest);
+		f.op(closeContest).u16(0).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.fieldSeed = 1;
+		in.clockSeconds = 3 * 86400 + 1;  // one second into a day
+		in.contestEntrants = table;
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(s.contest && s.contest->entrants == (std::array<std::uint16_t, 3>{3, 0, 2}) && s.fieldSeed != 1u);
+		PT_CHECK(script::variable(s, 0x8000) == 102 && script::variable(s, 0x8001) == 100);
+		PT_CHECK(script::variable(s, 0x8002) == 103 && script::variable(s, 0x8003) == 0xBA);
+		PT_CHECK(script::variable(s, 0x8004) == 3 && script::variable(s, 0x8005) == 0 && script::variable(s, 0x8009) == 2);
+		PT_CHECK(s.buffers[0] == script::Text::ContestName && s.bufferValues[0] == 40);
+		PT_CHECK(s.buffers[1] == script::Text::MemberName && s.bufferValues[1] == 2);
+		PT_CHECK(s.buffers[2] == script::Text::Number && s.bufferValues[2] == 42);
+		PT_CHECK(s.buffers[3] == script::Text::ContestWord && s.bufferValues[3] == 0x2E);
+		PT_CHECK(s.buffers[4] == script::Text::ContestWord && s.bufferValues[4] == 0x29);
+		int frames = 1;
+		while (!s.contexts.empty() && frames < 20 && script::step(s, commands, one(file), in)) {
+			++frames;
+		}
+		PT_CHECK(frames == 7 && !s.contest && s.fieldSeed == 1u);  // 249 2 frames, 256 4
+		// Fewer than three entering stops 250; the reads need a contest.
+		script::Input few = in;
+		few.contestEntrants = std::span(table).first(2);
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), few));
+		Builder g(1);
+		g.entry(0);
+		g.op(playerEntrant).u16(0x8000).op(cmd::end);
+		const Blob lone = g.done();
+		script::ScriptState u;
+		PT_CHECK(script::start(u, one(lone), {0, 0, 0}) && !script::step(u, commands, one(lone), in));
+	}
+	// The kind-3 entrant: kept aside by the first draw, never taken by the picker's, put in record 1 + the last.
+	{
+		std::vector<script::ComputerEntrant> table(5, script::ComputerEntrant{.flags = 0x8});
+		table[4].flags = 0x8 | 0xC00;
+		const std::array<std::uint16_t, 6> draws{0, 1, 3, 0, 0, 2};
+		std::size_t next = 0;
+		auto picked = script::pickEntrants(table, {.late = true}, [&] { return draws.at(next++); });
+		PT_CHECK(picked && *picked == (std::array<std::uint16_t, 3>{1, 0, 4}) && next == draws.size());
+		PT_CHECK(!script::entersContest(table[4], {}) && script::entersContest(table[0], {.late = true}));
+	}
 }

@@ -12,6 +12,7 @@
 #include "rom/bytes.h"
 #include "rom/rom.h"
 #include "script/command_ids.h"
+#include "script/contest.h"
 #include "script/score.h"
 #include "script/state.h"
 
@@ -407,6 +408,9 @@ struct Input {
 	// The field's music as the game set it on entering the zone (script-commands/700-799.md, The Villa), or 80's
 	// since; none where no field is, and 762 then fails.
 	std::optional<std::uint16_t> fieldMusic = {};
+	// The contest's computer entrants (contest_data.narc member 0), from which 250 picks; empty where none is given,
+	// and 250 then fails.
+	std::span<const ComputerEntrant> contestEntrants = {};
 };
 
 // What a command leaves its script to do next.

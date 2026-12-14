@@ -355,6 +355,16 @@ struct ScriptState {
 		bool operator==(const TutorCosts &) const = default;
 	};
 	std::optional<TutorCosts> tutorCosts;
+	// The contest 250 set up, until 251 closes it (script-commands/200-299.md, The Contest Hall): its rank, category,
+	// mode and the party slot entered, the computer entrants' rows of the entrants' table (Input::contestEntrants) for
+	// records 1-3, and the field generator as 250 found it, which 251 puts back.
+	struct Contest {
+		std::uint8_t rank = 0, category = 0, mode = 0, slot = 0;
+		std::array<std::uint16_t, 3> entrants{};
+		std::uint32_t seedBefore = 0;
+		bool operator==(const Contest &) const = default;
+	};
+	std::optional<Contest> contest;
 	// Save section 34's u32 at + 4, bit n the trendy word n learned, which 637 sets and 639 reads; none where no save
 	// gives it, and those then fail (script-commands/600-699.md, Commands 637 and 639). Whoever keeps the save writes
 	// it back.

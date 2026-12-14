@@ -430,6 +430,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.gardenSpecies = gardenSpecies_;
 	told.regionalNumbers = regionalDex_;
 	told.speciesHeights = heights_;
+	told.contestEntrants = contestEntrants_;
 	told.ribbonFields = ribbonFields_;
 	told.rematchRows = rematchRows_;
 	told.strollTable = strollTable_;

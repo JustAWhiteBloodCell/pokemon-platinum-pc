@@ -773,6 +773,7 @@ Commands Commands::engine() {
 	addLinkCommands(c);
 	addDexCommands(c);
 	addTutorCommands(c);
+	addContestCommands(c);
 	addPartyCommands(c);
 	addRibbonCommands(c);
 	addGiftCommands(c);
