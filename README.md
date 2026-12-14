@@ -8,7 +8,7 @@ gamepad, up to 10x speed with every frame drawn. Not an emulator, and it comes w
 You can start a new game or continue your save, walk the overworld, talk to people, choose a starter, fight wild and
 trainer battles, catch Pokémon, shop and save. In play, A starts Surf, Rock
 Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), Flash, Defog, Teleport, Dig and Sweet Scent. The Pokédex, the trainer card and the options open from the menu, drawn as the game's; the bag registers items for Y,
-gives them to the party, uses medicine, repels and the Escape Rope, and throws them away. Move tutors teach on the game's screen. Last updated 2026-12-14.
+gives them to the party, uses medicine, repels and the Escape Rope, and throws them away. Move tutors teach on the game's screen, and a contest plays with the keys. Last updated 2026-12-14.
 
 **Overall: 96 of 124 places in story order (77%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
 the commands of their zones' script files, counted by `pt_story`; [story](docs/re/battle.md#coverage)). A scripted walk from a new game has played
@@ -37,6 +37,7 @@ the commands of their zones' script files, counted by `pt_story`; [story](docs/r
 | 🟡 | Sound | 17 of 27 kinds of sound | Music, sound effects and cries in the field, Rowan's talk, the starter choice and battles, moves' sounds included ([play audio](docs/design/play-audio.md)) |
 | 🟡 | Field moves | 12 of 12 moves | Surf, Rock Climb, Waterfall, Strength, Cut and Rock Smash, every party screen move with its spins and fades, Fly by the town map ([field moves](docs/design/field-moves.md), [town map](docs/design/town-map.md)) |
 | 🟡 | Pokédex | 3 of 6 pages | What it lists and records, and its unlocks, as the game does; list, entry and area pages with pictures drawn as the game's, in play too ([screen](docs/design/pokedex-screen.md)) |
+| 🟡 | Contests | 4 of 5 parts played with the keys | Visual, Dance, Acting and the results score as the game's, on a first screen of our own; no dressing yet ([contest](docs/design/contest.md)) |
 | 🟡 | Trainer card | 3 of 3 views | Front and back from the player entry, built from the save, turned with A; Down shows the badge case ([card](docs/design/trainer-card.md)) |
 | 🟡 | Options | 6 of 6 settings | The options screen as the game's, kept in the save; play uses every setting; left: text speed's timing on a short press and scene OFF for status moves (O101) ([options](docs/design/options.md)) |
 | 🟡 | Controls | 3 of 7 lower-screen parts | Keyboard and gamepad; F1 or the pad's View button opens a controls screen that rebinds by pressing ([controls](docs/design/controls.md)) |

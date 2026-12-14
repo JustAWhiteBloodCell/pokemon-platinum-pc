@@ -11,36 +11,6 @@ constexpr std::uint8_t kPlayer = 0, kHumans = 1, kPasses = 2, kMasterRank = 3;
 
 std::size_t index(Round r) { return static_cast<std::size_t>(r); }
 
-rom::Result<std::array<std::int16_t, kEntrants>> danceScores(const StageRules &rules,
-															 const std::array<StageEntrant, kEntrants> &entrants,
-															 const PlayerPlay &player, const StageOrders &orders,
-															 Draws &draws) {
-	const dance::Tempo tempo = dance::tempo(rules.dance, rules.rank, rules.category);
-	std::array<dance::Dancer, kEntrants> dancers{};
-	for (std::size_t k = 0; k < kEntrants; ++k) {
-		dancers[k] = {.computer = entrants[k].computer, .skill = entrants[k].skill};
-	}
-	std::array<std::int16_t, kEntrants> out{};
-	for (std::size_t turn = 0; turn < kEntrants; ++turn) {
-		const auto seeds = draws.danceSeeds(kHumans);
-		std::array<dance::DancerLcg, kEntrants> lcgs{};
-		for (std::size_t k = 0; k < kEntrants; ++k) {
-			lcgs[k].state = seeds[k];
-		}
-		for (std::size_t pass = 0; pass < kPasses; ++pass) {
-			auto steps = dance::playPass(rules.dance, tempo, rules.rank, orders.danceLeads[turn], dancers, lcgs,
-										 player.dance[turn * kPasses + pass]);
-			if (!steps) {
-				return std::unexpected(steps.error());
-			}
-			for (const dance::Step &s : *steps) {
-				out[s.entrant % kEntrants] = static_cast<std::int16_t>(out[s.entrant % kEntrants] + dance::points(s.value));
-			}
-		}
-	}
-	return out;
-}
-
 // The player's choice for the turn: the one asked for, or the next of its moves it may show.
 acting::Choice playerChoice(const acting::Round &round, const StageEntrant &e, acting::Choice asked) {
 	if (round.turn == 0 || acting::mayShow(round, kPlayer, asked.move)) {
@@ -52,34 +22,6 @@ acting::Choice playerChoice(const acting::Round &round, const StageEntrant &e, a
 		}
 	}
 	return asked;
-}
-
-rom::Result<std::array<std::int16_t, kEntrants>> actingScores(const StageRules &rules,
-															  const std::array<StageEntrant, kEntrants> &entrants,
-															  const PlayerPlay &player,
-															  const std::array<std::uint8_t, kEntrants> &first, Draws &draws) {
-	acting::Round round{.category = rules.category, .specialJudge = rules.specialJudge, .order = first};
-	for (std::size_t turn = 0; turn < acting::kTurns; ++turn) {
-		std::array<acting::Choice, kEntrants> choices{};
-		choices[kPlayer] = playerChoice(round, entrants[kPlayer], player.acting[turn]);
-		for (std::uint8_t k = kHumans; k < kEntrants; ++k) {
-			const acting::Chooser who{.entrant = k, .skill = entrants[k].skill, .rank = rules.rank,
-									  .playerJudge = choices[kPlayer].judge};
-			auto c = acting::computerChoice(round, who, entrants[k].moves, rules.rules, rules.base, draws);
-			if (!c) {
-				return std::unexpected(c.error());
-			}
-			choices[k] = *c;
-		}
-		if (auto played = acting::playTurn(round, choices, rules.base, draws); !played) {
-			return std::unexpected(played.error());
-		}
-	}
-	std::array<std::int16_t, kEntrants> out{};
-	for (std::size_t k = 0; k < kEntrants; ++k) {
-		out[k] = static_cast<std::int16_t>(round.total[k]);
-	}
-	return out;
 }
 
 }  // namespace
@@ -136,38 +78,121 @@ std::array<std::uint8_t, kEntrants> afterDance(const std::array<std::int16_t, kE
 	return order;
 }
 
-rom::Result<StageResult> playStage(const StageRules &rules, const std::array<StageEntrant, kEntrants> &entrants,
-								   const PlayerPlay &player, const StageOrders &orders, Draws &draws) {
+Stage::Stage(StageRules rules, const std::array<StageEntrant, kEntrants> &entrants, const StageOrders &orders,
+			 std::uint32_t fieldWord)
+	: rules_(std::move(rules)), entrants_(entrants), orders_(orders), draws_(fieldWord) {}
+
+rom::Result<Stage> Stage::start(StageRules rules, const std::array<StageEntrant, kEntrants> &entrants,
+								const StageOrders &orders, std::uint32_t fieldWord) {
 	if (rules.mode > 2 || rules.rank > kLinkRank || rules.category >= kCategories) {
 		return std::unexpected(rom::Error{std::format("a contest stage of mode {}, rank {}, category {}", rules.mode,
 													  rules.rank, rules.category)});
 	}
-	StageResult out;
+	Stage s(std::move(rules), entrants, orders, fieldWord);
 	for (std::size_t k = 0; k < kEntrants; ++k) {
-		const int condition = conditionValue(entrants[k].condition, rules.category);
-		out.scores[index(Round::Visual)][k] =
-			static_cast<std::int16_t>(visualScore(rules.rank, condition, entrants[k].dressUp));
+		const int condition = conditionValue(s.entrants_[k].condition, s.rules_.category);
+		s.result_.scores[index(Round::Visual)][k] =
+			static_cast<std::int16_t>(visualScore(s.rules_.rank, condition, s.entrants_[k].dressUp));
+		s.dancers_[k] = {.computer = s.entrants_[k].computer, .skill = s.entrants_[k].skill};
 	}
-	if (hasRound(rules.mode, Round::Dance)) {
-		auto d = danceScores(rules, entrants, player, orders, draws);
-		if (!d) {
-			return std::unexpected(d.error());
+	s.tempo_ = dance::tempo(s.rules_.dance, s.rules_.rank, s.rules_.category);
+	s.phase_ = StagePhase::Dance;
+	if (!hasRound(s.rules_.mode, Round::Dance)) {
+		s.next();
+	}
+	return s;
+}
+
+std::uint8_t Stage::lead() const { return orders_.danceLeads[pass_ / kPasses % kEntrants]; }
+
+// Moves on from the phase that has ended.
+void Stage::next() {
+	if (phase_ == StagePhase::Dance && hasRound(rules_.mode, Round::Acting)) {
+		const auto first = hasRound(rules_.mode, Round::Dance)
+							   ? afterDance(result_.scores[index(Round::Visual)], result_.scores[index(Round::Dance)])
+							   : orders_.actingFirst;
+		round_ = acting::Round{.category = rules_.category, .specialJudge = rules_.specialJudge, .order = first};
+		phase_ = StagePhase::Acting;
+		return;
+	}
+	result_.totals = totals(rules_.mode, result_.scores);
+	result_.places = places(result_.totals, draws_.ties());
+	phase_ = StagePhase::Done;
+}
+
+rom::Result<std::vector<dance::Step>> Stage::playDancePass(std::span<const dance::Press> presses) {
+	if (phase_ != StagePhase::Dance) {
+		return std::unexpected(rom::Error{"no Dance pass to play"});
+	}
+	if (pass_ % kPasses == 0) {
+		const auto seeds = draws_.danceSeeds(kHumans);
+		for (std::size_t k = 0; k < kEntrants; ++k) {
+			lcgs_[k].state = seeds[k];
 		}
-		out.scores[index(Round::Dance)] = *d;
 	}
-	if (hasRound(rules.mode, Round::Acting)) {
-		const auto first = hasRound(rules.mode, Round::Dance)
-							   ? afterDance(out.scores[index(Round::Visual)], out.scores[index(Round::Dance)])
-							   : orders.actingFirst;
-		auto a = actingScores(rules, entrants, player, first, draws);
-		if (!a) {
-			return std::unexpected(a.error());
+	auto steps = dance::playPass(rules_.dance, tempo_, rules_.rank, lead(), dancers_, lcgs_, presses);
+	if (!steps) {
+		return std::unexpected(steps.error());
+	}
+	auto &dance = result_.scores[index(Round::Dance)];
+	for (const dance::Step &s : *steps) {
+		dance[s.entrant % kEntrants] = static_cast<std::int16_t>(dance[s.entrant % kEntrants] + dance::points(s.value));
+	}
+	if (++pass_ == kPasses * kEntrants) {
+		next();
+	}
+	return steps;
+}
+
+bool Stage::mayShow(std::uint16_t move) const { return round_.turn == 0 || acting::mayShow(round_, kPlayer, move); }
+
+rom::Result<Stage::ActingTurn> Stage::playActingTurn(acting::Choice player) {
+	if (phase_ != StagePhase::Acting) {
+		return std::unexpected(rom::Error{"no Acting turn to play"});
+	}
+	ActingTurn out;
+	out.choices[kPlayer] = playerChoice(round_, entrants_[kPlayer], player);
+	for (std::uint8_t k = kHumans; k < kEntrants; ++k) {
+		const acting::Chooser who{.entrant = k, .skill = entrants_[k].skill, .rank = rules_.rank,
+								  .playerJudge = out.choices[kPlayer].judge};
+		auto c = acting::computerChoice(round_, who, entrants_[k].moves, rules_.rules, rules_.base, draws_);
+		if (!c) {
+			return std::unexpected(c.error());
 		}
-		out.scores[index(Round::Acting)] = *a;
+		out.choices[k] = *c;
 	}
-	out.totals = totals(rules.mode, out.scores);
-	out.places = places(out.totals, draws.ties());
+	auto played = acting::playTurn(round_, out.choices, rules_.base, draws_);
+	if (!played) {
+		return std::unexpected(played.error());
+	}
+	out.turn = *played;
+	for (std::size_t k = 0; k < kEntrants; ++k) {
+		result_.scores[index(Round::Acting)][k] = static_cast<std::int16_t>(round_.total[k]);
+	}
+	if (round_.turn == acting::kTurns) {
+		next();
+	}
 	return out;
+}
+
+rom::Result<StageResult> playStage(const StageRules &rules, const std::array<StageEntrant, kEntrants> &entrants,
+								   const PlayerPlay &player, const StageOrders &orders, Draws &draws) {
+	auto stage = Stage::start(rules, entrants, orders, draws.field());
+	if (!stage) {
+		return std::unexpected(stage.error());
+	}
+	while (stage->phase() == StagePhase::Dance) {
+		if (auto pass = stage->playDancePass(player.dance[stage->dancePass()]); !pass) {
+			return std::unexpected(pass.error());
+		}
+	}
+	while (stage->phase() == StagePhase::Acting) {
+		if (auto turn = stage->playActingTurn(player.acting[stage->acting().turn]); !turn) {
+			return std::unexpected(turn.error());
+		}
+	}
+	draws = Draws{stage->field()};
+	return stage->result();
 }
 
 }  // namespace pt::sim::contest

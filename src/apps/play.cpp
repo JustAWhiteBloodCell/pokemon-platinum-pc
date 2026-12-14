@@ -438,6 +438,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	if (auto loaded = game->reload(); !loaded) {
 		return std::unexpected(loaded.error());
 	}
+	game->contestScreen_ = options.contestScreen;
 	// A new game's field runs script 9600 to its end before anything else (new-game.md, Script 9600).
 	if (options.newGame) {
 		constexpr std::uint16_t kNewGameScript = 9600;

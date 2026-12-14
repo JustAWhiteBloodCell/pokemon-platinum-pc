@@ -92,11 +92,11 @@ sc::PlayerPlay defaultContestPlay(const sim::wild::State &wild, const script::Sc
 	return play;
 }
 
-rom::Result<void> Game::playContestStage(script::ScriptState &scripts, const sc::PlayerPlay &play) const {
+rom::Result<Game::ContestInputs> Game::contestInputs(const script::ScriptState &scripts) const {
 	if (scripts.screen != script::Screen::ContestStage || !scripts.contest) {
 		return std::unexpected(Error{"no contest stage is open"});
 	}
-	script::ScriptState::Contest &contest = *scripts.contest;
+	const script::ScriptState::Contest &contest = *scripts.contest;
 	if (contest.slot >= wild_.party.size()) {
 		return std::unexpected(Error{std::format("the contest's party slot {} is past the party", contest.slot)});
 	}
@@ -124,12 +124,28 @@ rom::Result<void> Game::playContestStage(script::ScriptState &scripts, const sc:
 		}
 		entrants[r] = *e;
 	}
+	return ContestInputs{.rules = std::move(rules), .entrants = entrants};
+}
+
+rom::Result<sc::Stage> Game::contestStage() const {
+	auto in = contestInputs(scripts_);
+	if (!in) {
+		return std::unexpected(in.error());
+	}
+	return sc::Stage::start(std::move(in->rules), in->entrants, {}, scripts_.fieldSeed.value_or(0));
+}
+
+rom::Result<void> Game::playContestStage(script::ScriptState &scripts, const sc::PlayerPlay &play) const {
+	auto in = contestInputs(scripts);
+	if (!in) {
+		return std::unexpected(in.error());
+	}
 	sc::Draws draws{scripts.fieldSeed.value_or(0)};
-	auto played = sc::playStage(rules, entrants, play, {}, draws);
+	auto played = sc::playStage(in->rules, in->entrants, play, {}, draws);
 	if (!played) {
 		return std::unexpected(Error{"the contest's stage: " + played.error().message});
 	}
-	contest.places = played->places;
+	scripts.contest->places = played->places;
 	scripts.fieldSeed = draws.field();
 	scripts.screen.reset();
 	return {};

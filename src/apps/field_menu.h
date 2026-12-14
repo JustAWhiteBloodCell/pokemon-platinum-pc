@@ -21,6 +21,7 @@
 #include "apps/fame_screen.h"
 #include "apps/fame_screen_save.h"
 #include "apps/party_screen_contest.h"
+#include "apps/contest_view.h"
 #include "apps/hatch_screen.h"
 #include "apps/move_learn_view.h"
 #include "apps/card_screen.h"
@@ -344,6 +345,10 @@ public:
 	// 548's move-learning screen while it is open (field-menus.md, The move-learning screen), and how it closed, once:
 	// the move and the slot it was written to, or none. The caller answers the script (Game::closeMoveLearn).
 	[[nodiscard]] const std::optional<MoveLearnScreen> &moveLearn() const { return learn_; }
+	// 257's contest screen while it is open (docs/design/contest.md, The screens), and how the player played the stage
+	// once it closed. The caller answers the script (Game::closeContestStage).
+	[[nodiscard]] const std::optional<ContestScreen> &contest() const { return contest_; }
+	[[nodiscard]] std::optional<ContestPlayed> takeContest() { return std::exchange(contestEnded_, std::nullopt); }
 	[[nodiscard]] std::optional<std::optional<MoveLearnt>> takeMoveLearn() {
 		return std::exchange(learnEnded_, std::nullopt);
 	}
@@ -517,6 +522,9 @@ private:
 	bool stepFieldMenuOpen(const Game &game, const input::Actions &pressed);
 	rom::Result<void> openHatch(const Game &game);
 	rom::Result<void> openMoveLearn(const Game &game);
+	void openContest(const Game &game);
+	bool stepContest(const input::Actions &pressed);
+	rom::Result<bool> contestOverlay(render::Renderer &renderer);
 	rom::Result<void> openFame(const Game &game);
 	rom::Result<void> openCredits(const Game &game);
 	rom::Result<void> openClearSave(const Game &game);
@@ -545,6 +553,11 @@ private:
 	std::shared_ptr<const render::Texture> hatchTexture_;
 	std::optional<rom::Error> hatchError_;
 	std::optional<MoveLearnArt> learnArt_;
+	std::optional<ContestScreen> contest_;
+	std::optional<ContestPlayed> contestEnded_;
+	std::optional<rom::Error> contestError_;
+	ContestLook contestLook_;
+	std::shared_ptr<const render::Texture> contestTexture_;
 	std::optional<MoveLearnScreen> learn_;
 	std::vector<formats::move::Move> learnMoves_;  // the moves' battle data, copied as the screen opens
 	std::optional<std::optional<MoveLearnt>> learnEnded_;

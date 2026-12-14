@@ -108,6 +108,7 @@ void FieldMenus::openScreens(const Game &game) {
 			hatchError_ = opened.error();
 		}
 	}
+	openContest(game);
 	if (game.scripts().screen != script::Screen::MoveLearn) {
 		learn_.reset();  // a state loaded without 548's screen closes it
 	} else if (!learn_ && !learnEnded_) {
@@ -272,6 +273,9 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 	}
 	if (fameEnded_) {
 		return true;  // the black screen after the scene takes the keys
+	}
+	if (stepContest(pressed)) {
+		return true;
 	}
 	if (learn_) {
 		learn_->step(pressed, held);

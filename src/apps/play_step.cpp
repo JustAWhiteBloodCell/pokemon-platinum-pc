@@ -282,8 +282,8 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 	if (serveAtOnce(scripts) && startSave_) {
 		startSave_->extraSaveMade = true;
 	}
-	// 257's stage: until its screens are made, played at once with the player's default play (O231).
-	if (scripts.screen == script::Screen::ContestStage) {
+	// 257's stage: without its screen, played at once with the player's default play (O231).
+	if (scripts.screen == script::Screen::ContestStage && !contestScreen_) {
 		if (auto played = playContestStage(scripts, defaultContestPlay(wild_, scripts)); !played) {
 			scriptError_ = "command 257: " + played.error().message;
 			scripts.contexts.clear();

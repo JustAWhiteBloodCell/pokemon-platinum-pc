@@ -73,6 +73,7 @@ inline std::size_t differing(const render::Picture &drawn, const render::Picture
 void drawnInPlay(const rom::Image &image);
 void partyUses(const rom::Image &image);
 void hatchInPlay(const rom::Image &image, bool yes);
+void contestInPlay(const rom::Image &image);
 void fameInPlay(const rom::Image &image);
 void flyByMap(const rom::Image &image);
 void dexInPlay(const rom::Image &image);

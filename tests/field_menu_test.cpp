@@ -253,6 +253,7 @@ void playersRom() {
 	flyByMap(*image);
 	hatchInPlay(*image, false);
 	hatchInPlay(*image, true);
+	contestInPlay(*image);
 	fameInPlay(*image);
 	dexInPlay(*image);
 	cardInPlay(*image);

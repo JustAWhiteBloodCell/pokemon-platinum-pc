@@ -140,6 +140,9 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	if (learnError_) {
 		return std::unexpected(*std::exchange(learnError_, std::nullopt));
 	}
+	if (contestError_) {
+		return std::unexpected(*std::exchange(contestError_, std::nullopt));
+	}
 	if (fameError_) {
 		return std::unexpected(*std::exchange(fameError_, std::nullopt));
 	}
@@ -176,6 +179,9 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		}
 		overlays_.push_back({{0, 0}, {kScreenWidth, kScreenHeight}, fameTexture_.get()});
 		return {};
+	}
+	if (auto drawn = contestOverlay(renderer); !drawn || *drawn) {
+		return drawn ? Result<void>{} : std::unexpected(drawn.error());
 	}
 	if (learn_ && learnArt_ && !learn_->fieldShown()) {
 		// Its picture changes most frames: drawn each one. Until it goes black the field shows.

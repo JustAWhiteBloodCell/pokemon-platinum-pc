@@ -84,6 +84,8 @@ struct PlayOptions {
 	bool enterAtStart = false;
 	// A new game's start: script 9600 sets the new game's flags and variables first (new-game.md, Script 9600).
 	bool newGame = false;
+	// 257's stage waits for its screen (FieldMenus) to close it; otherwise play plays it at once (O231).
+	bool contestScreen = false;
 	std::vector<std::uint8_t> saveFile;
 	// The game's clock: the hour picks the wild species, and only 12 is measured (sim::grassStep).
 	std::uint8_t hour = 12;

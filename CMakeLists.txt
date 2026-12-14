@@ -422,7 +422,7 @@ add_executable(town_map_test tests/town_map_test.cpp)
 target_link_libraries(town_map_test PRIVATE pt_town_map)
 add_test(NAME town_map COMMAND town_map_test)
 add_library(pt_field_menu STATIC src/apps/field_menu.cpp src/apps/field_menu_items.cpp src/apps/field_menu_overlays.cpp src/apps/field_menu_step.cpp
-	src/apps/field_menu_windows.cpp src/apps/hatch_screen.cpp src/apps/move_learn_screen.cpp src/apps/move_learn_view.cpp src/apps/fame_screen.cpp src/apps/fame_screen_save.cpp src/apps/credits_screen.cpp src/apps/party_screen.cpp src/apps/party_screen_contest.cpp src/apps/party_give.cpp
+	src/apps/field_menu_windows.cpp src/apps/hatch_screen.cpp src/apps/move_learn_screen.cpp src/apps/move_learn_view.cpp src/apps/contest_screen.cpp src/apps/contest_view.cpp src/apps/field_menu_contest.cpp src/apps/fame_screen.cpp src/apps/fame_screen_save.cpp src/apps/credits_screen.cpp src/apps/party_screen.cpp src/apps/party_screen_contest.cpp src/apps/party_give.cpp
 						  src/apps/party_medicine.cpp)
 target_link_libraries(pt_field_menu PUBLIC pt_town_map pt_menu_draw pt_naming_screen pt_phrase_screen pt_autograph_screen pt_pocket_screen pt_dex_screen pt_card_screen pt_options_screen pt_play_core pt_battle_screen pt_battle_view_core pt_input)
 add_library(pt_game_audio STATIC src/apps/game_audio.cpp src/apps/game_audio_speaker.cpp)
@@ -430,10 +430,10 @@ target_link_libraries(pt_game_audio PUBLIC pt_play_core pt_audio SDL3::SDL3)
 add_executable(game_audio_test tests/game_audio_test.cpp)
 target_link_libraries(game_audio_test PRIVATE pt_game_audio)
 add_test(NAME game_audio COMMAND game_audio_test)
-add_executable(pt_menu src/apps/pt_menu.cpp src/apps/pt_menu_scenes.cpp)
+add_executable(pt_menu src/apps/pt_menu.cpp src/apps/pt_menu_scenes.cpp src/apps/pt_menu_stage.cpp)
 target_link_libraries(pt_menu PRIVATE pt_field_menu pt_pocket_screen pt_shop_screen pt_records_screen pt_swirl_screen)
 add_executable(field_menu_test tests/field_menu_test.cpp tests/field_menu_items_test.cpp tests/field_menu_play_test.cpp
-	tests/field_menu_screens_test.cpp)
+	tests/field_menu_screens_test.cpp tests/field_menu_contest_test.cpp)
 target_link_libraries(field_menu_test PRIVATE pt_field_menu)
 target_compile_definitions(field_menu_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME field_menu COMMAND field_menu_test)

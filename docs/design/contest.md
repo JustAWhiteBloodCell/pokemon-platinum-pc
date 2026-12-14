@@ -23,9 +23,26 @@ stage (`playStage`): the mode's rounds from each entrant's condition, dress-up, 
 then the totals and places, with `tests/contest_stage_test.cpp`. The Dance's lead order and Acting's first order are
 given to it (`StageOrders`); after a Dance, Acting starts from the Visual + Dance order (`afterDance`, C13). The theme
 comes from 250's first draw (`themeOf`, C11), and a computer's dress-up value from its design for the theme
-(`readDesigns`, `dressUpValue`, C12). 257 opens `Screen::ContestStage`; until the
-screens exist, play (`src/apps/play_contest.cpp`) plays it at once with a default play (O231), so the Contest Hall's
-script runs through. Still to come: the screens.
+(`readDesigns`, `dressUpValue`, C12). The stage can be played a step at a time (`Stage`), as a screen shows it;
+`playStage` is those steps. 257 opens `Screen::ContestStage`; in `pt_play` the contest screen opens on it (The
+screens), and without a screen play (`src/apps/play_contest.cpp`) plays it at once with a default play (O231), so the
+Contest Hall's script runs through. Still to come: the dressing, and the game's own picture for the screen (O234).
+
+## The screens
+
+`src/apps/contest_screen` is the stage as the player plays it: Visual's scores, then for each Dance pass a ready
+part, the pass (its frames counted from the tempo; Up, Down, Left and Right are steps 1-4 on their frame) and its
+judged steps, then for each Acting turn the move (Up, Down, Confirm; a move it may not show again is refused) and the
+judge (Left, Right, Confirm; Cancel back to the move) and the turn's scores, then the totals; Confirm goes on between
+parts. In a pass a computer leads, the computers' steps are worked out as it starts, from a copy of the stage, and
+shown as their frames come, as they answer the lead and not the player. When it closes, the presses and choices go
+back to play as a `PlayerPlay`, and play plays the same stage from them (`Game::closeContestStage`), so its places
+are the screen's. `FieldMenus` opens, steps and draws it (`src/apps/field_menu_contest.cpp`);
+`tests/field_menu_contest_test.cpp` plays a contest through with the keys.
+
+`src/apps/contest_view` draws a first picture of our own, not the game's (O234): the menu window, each entrant's row
+with a bar or the pass's steps as arrows (green for the best values, yellow, red for a miss), the moves by their
+names (bank 648) with the cursor, and the judges' voltages. `pt_menu --stage FRAME,KEYS` draws it at a frame.
 
 ## What the script gives and takes
 

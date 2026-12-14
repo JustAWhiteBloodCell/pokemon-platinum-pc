@@ -106,6 +106,8 @@ public:
 	// 257's stage closes (docs/design/contest.md): the stage is played with the player's play and each record's place
 	// written; the field generator goes on from the stage's draws. Refused with no stage open.
 	[[nodiscard]] rom::Result<void> closeContestStage(const sim::contest::PlayerPlay &play);
+	// 257's stage as it starts, for its screen to play a step at a time. Refused with no stage open.
+	[[nodiscard]] rom::Result<sim::contest::Stage> contestStage() const;
 	// 548's move-learning screen closes (script-commands/500-599.md, Command 548): with a slot, the member's move
 	// there becomes 548's, with the move's PP, and 549 then gives 0; with none, nothing changes. Refused with no such
 	// screen open, or a member or slot past the party's.
@@ -394,7 +396,13 @@ private:
 	std::vector<script::TutorBits> tutorSpecies_;  // 741's and 742's species table, from overlay 5
 	std::vector<std::array<std::uint16_t, 2>> zoneMusic_;  // 762's: each zone's music by day and by night
 	std::vector<script::ComputerEntrant> contestEntrants_;  // 250's computer entrants
+	bool contestScreen_ = false;  // PlayOptions::contestScreen
 	sim::contest::StageRules contestRules_;  // the stage's tables; the contest's own values are 250's
+	struct ContestInputs {
+		sim::contest::StageRules rules;
+		std::array<sim::contest::StageEntrant, sim::contest::kEntrants> entrants{};
+	};
+	[[nodiscard]] rom::Result<ContestInputs> contestInputs(const script::ScriptState &scripts) const;
 	[[nodiscard]] rom::Result<void> playContestStage(script::ScriptState &scripts,
 													 const sim::contest::PlayerPlay &play) const;
 	std::unique_ptr<const sim::wild::World> wildWorld_;

@@ -27,6 +27,10 @@ int hatchScene(const rom::Image &image, const fs::Tree &tree, const formats::Fon
 // them.
 int learnScene(const rom::Image &image, const fs::Tree &tree, const formats::Font &font, std::uint32_t frame,
 			   const std::string &keys, const std::string &picture);
+// 257's contest screen (--stage) for a level-10 Turtwig (Tackle, Growl), Normal cool, mode 2, as it is FRAME frames
+// after it opens, the keys pressed on their frames ("2:a,30:up").
+int stageScene(const rom::Image &image, const fs::Tree &tree, const formats::Font &font, std::uint32_t frame,
+			   const std::string &keys, const std::string &picture);
 int creditsScene(const fs::Tree &tree, const formats::Font &font, std::array<std::uint32_t, 2> at,
 				 const std::string &picture);
 int clearSaveScene(const fs::Tree &tree, const formats::Font &font, std::uint32_t at, const std::string &picture);

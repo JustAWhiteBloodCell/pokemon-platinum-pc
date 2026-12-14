@@ -87,6 +87,62 @@ struct StageResult {
 	bool operator==(const StageResult &) const = default;
 };
 
+enum class StagePhase : std::uint8_t { Dance, Acting, Done };
+
+// The stage played a step at a time, as its screens show it: Visual as it starts, then each Dance pass and each Acting
+// turn with the player's play, then the results. playStage gives the same as these steps.
+class Stage {
+public:
+	// Fails on a mode play refuses (practice and link modes).
+	[[nodiscard]] static rom::Result<Stage> start(StageRules rules, const std::array<StageEntrant, kEntrants> &entrants,
+												  const StageOrders &orders, std::uint32_t fieldWord);
+
+	[[nodiscard]] StagePhase phase() const { return phase_; }
+	[[nodiscard]] const StageRules &rules() const { return rules_; }
+	[[nodiscard]] const std::array<StageEntrant, kEntrants> &entrants() const { return entrants_; }
+	[[nodiscard]] const Scores &scores() const { return result_.scores; }
+
+	// The Dance: its tempo, the pass to play (0-7, two for each lead's turn) and its lead.
+	[[nodiscard]] const dance::Tempo &tempo() const { return tempo_; }
+	[[nodiscard]] std::uint8_t dancePass() const { return pass_; }
+	[[nodiscard]] std::uint8_t lead() const;
+	// Plays the pass with the player's presses; its judged steps. Fails outside the Dance.
+	[[nodiscard]] rom::Result<std::vector<dance::Step>> playDancePass(std::span<const dance::Press> presses);
+
+	// Acting: the round so far, and whether the player may show a move this turn.
+	[[nodiscard]] const acting::Round &acting() const { return round_; }
+	[[nodiscard]] bool mayShow(std::uint16_t move) const;
+	// Plays a turn with the player's choice (a move it may not show is taken as the next of its moves it may); each
+	// entrant's choice and what the turn gave. Fails outside Acting.
+	struct ActingTurn {
+		std::array<acting::Choice, kEntrants> choices{};
+		acting::Turn turn;
+	};
+	[[nodiscard]] rom::Result<ActingTurn> playActingTurn(acting::Choice player);
+
+	// The results, once the phase is Done.
+	[[nodiscard]] const StageResult &result() const { return result_; }
+	// The field generator's word: 250's as the stage started, moved by the stage's draws.
+	[[nodiscard]] std::uint32_t field() const { return draws_.field(); }
+
+private:
+	Stage(StageRules rules, const std::array<StageEntrant, kEntrants> &entrants, const StageOrders &orders,
+		  std::uint32_t fieldWord);
+	void next();
+
+	StageRules rules_;
+	std::array<StageEntrant, kEntrants> entrants_{};
+	StageOrders orders_;
+	Draws draws_;
+	dance::Tempo tempo_{};
+	std::array<dance::Dancer, kEntrants> dancers_{};
+	std::array<dance::DancerLcg, kEntrants> lcgs_{};
+	std::uint8_t pass_ = 0;
+	acting::Round round_;
+	StagePhase phase_ = StagePhase::Done;
+	StageResult result_;
+};
+
 // Plays the mode's rounds (Visual, Dance, Acting) and the results, drawing from `draws` in the game's order of the
 // draws that decide something (O229). Fails on a mode play refuses and on what a round refuses.
 [[nodiscard]] rom::Result<StageResult> playStage(const StageRules &rules, const std::array<StageEntrant, kEntrants> &entrants,

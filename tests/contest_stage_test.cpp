@@ -66,6 +66,23 @@ void stage(const sc::StageRules &base) {
 		PT_CHECK(!dance || std::ranges::any_of(a->scores[1], [](std::int16_t s) { return s > 0; }));
 		PT_CHECK(!acting || std::ranges::any_of(a->scores[2], [](std::int16_t s) { return s > 0; }));
 	}
+	// Played a step at a time: out of turn refused, and the same results as playStage.
+	{
+		sc::StageRules rules = base;
+		rules.mode = 2;
+		sc::Draws d{kWord};
+		auto whole = sc::playStage(rules, entrants(), play, {}, d);
+		auto stage = sc::Stage::start(rules, entrants(), {}, kWord);
+		PT_CHECK(whole && stage && stage->phase() == sc::StagePhase::Dance && !stage->playActingTurn({}));
+		while (stage && stage->phase() == sc::StagePhase::Dance) {
+			PT_CHECK(stage->playDancePass(play.dance[stage->dancePass()]).has_value());
+		}
+		PT_CHECK(stage && stage->phase() == sc::StagePhase::Acting && !stage->playDancePass({}));
+		while (stage && stage->phase() == sc::StagePhase::Acting) {
+			PT_CHECK(stage->playActingTurn(play.acting[stage->acting().turn]).has_value());
+		}
+		PT_CHECK(stage && whole && stage->result() == *whole && stage->field() == d.field());
+	}
 	sc::StageRules practice = base;
 	practice.mode = 3;
 	sc::Draws d{kWord};

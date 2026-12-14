@@ -25,6 +25,8 @@
 //   --learn    548's move-learning screen (field-menus.md, The move-learning screen) FRAME frames after 548, for a
 //              level-5 Turtwig taught Swords Dance, with KEYS pressed on their frames (F:KEY,...; up, down, left,
 //              right, a, b), as tools/harness/menu_move_learn.py presses them: 256 x 192 at (0, 0)
+//   --stage    257's contest screen (docs/design/contest.md, The screens) FRAME frames after it opens, for a level-10
+//              Turtwig in a Normal cool contest of mode 2, with KEYS pressed on their frames (F:KEY,...): 256 x 192
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
 //   --script-menu  a script's menu (field-menus.md, Script menus) at tile (X, Y) with bank 361's entries A, B, ... as
 //              its options, the cursor on option CURSOR, in COLUMNS columns (72), a list (68-71) if LIST is 1, placed
@@ -200,8 +202,8 @@ int main(int argc, char **argv) {
 	std::optional<std::uint16_t> towerRooms;
 	std::optional<std::array<std::uint16_t, 2>> frontierAt;
 	std::optional<std::array<std::uint32_t, 2>> hatchAt;
-	std::optional<std::uint32_t> learnAt;
-	std::string learnKeys;
+	std::optional<std::uint32_t> learnAt, stageAt;
+	std::string learnKeys, stageKeys;
 	std::optional<std::array<std::uint32_t, 2>> fameAt, creditsAt;
 	std::optional<std::uint32_t> clearSaveAt;
 	bool frontierValues = false;
@@ -307,10 +309,10 @@ int main(int argc, char **argv) {
 				return static_cast<std::uint32_t>(std::atoi(value.substr(from, length).c_str()));
 			};
 			hatchAt = std::array<std::uint32_t, 2>{number(0, comma), number(comma + 1, std::string::npos)};
-		} else if (arg == "--learn") {
+		} else if (arg == "--learn" || arg == "--stage") {
 			const std::size_t comma = value.find(',');
-			learnAt = static_cast<std::uint32_t>(std::atoi(value.c_str()));
-			learnKeys = comma == std::string::npos ? std::string{} : value.substr(comma + 1);
+			(arg == "--learn" ? learnAt : stageAt) = static_cast<std::uint32_t>(std::atoi(value.c_str()));
+			(arg == "--learn" ? learnKeys : stageKeys) = comma == std::string::npos ? std::string{} : value.substr(comma + 1);
 		} else if (arg == "--fame" || arg == "--credits") {
 			const std::size_t comma = value.find(',');
 			const auto press = comma == std::string::npos ? 0 : std::atoi(value.c_str() + comma + 1);
@@ -355,7 +357,7 @@ int main(int argc, char **argv) {
 		int{yesNo.has_value()} + int{floorEntry.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} +
 			int{shopAt.has_value()} + int{!saveInfo.empty()} + int{!recordsAt.empty()} + int{towerRooms.has_value()} +
 			int{frontierAt.has_value()} + int{!scriptMenu.empty()} + int{!tutorCosts.empty()} + int{hatchAt.has_value()} +
-				int{learnAt.has_value()} + int{fameAt.has_value()} + int{creditsAt.has_value()} + int{clearSaveAt.has_value()} +
+				int{learnAt.has_value()} + int{stageAt.has_value()} + int{fameAt.has_value()} + int{creditsAt.has_value()} + int{clearSaveAt.has_value()} +
 				int{contestAt.has_value()} != 1) {
 		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
 					"--field CURSOR, --party COUNT or --bag P,S,R");
@@ -517,6 +519,9 @@ int main(int argc, char **argv) {
 	}
 	if (hatchAt) {
 		return font ? menu_tool::hatchScene(*image, tree, *font, *hatchAt, picture) : fail(font.error().message);
+	}
+	if (stageAt) {
+		return font ? menu_tool::stageScene(*image, tree, *font, *stageAt, stageKeys, picture) : fail(font.error().message);
 	}
 	if (learnAt) {
 		return font ? menu_tool::learnScene(*image, tree, *font, *learnAt, learnKeys, picture) : fail(font.error().message);

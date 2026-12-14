@@ -374,6 +374,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	if (auto nickname = menus.takeHatch()) {
 		failed(game.closeHatch(std::move(*nickname)));
 	}
+	if (const auto played = menus.takeContest()) {
+		failed(game.closeContestStage(played->play));
+	}
 	if (const auto learnt = menus.takeMoveLearn()) {
 		failed(game.closeMoveLearn(*learnt));  // the move and slot written, or none
 	}
