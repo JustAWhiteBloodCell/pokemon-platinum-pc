@@ -43,11 +43,11 @@ constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn,
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Minimize; Wake-Up Slap; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
 constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
-                                     Effect::Minimize, Effect::WakeUpSlap, Effect::Roost, Effect::Rest, Effect::Acupressure,
-                                     Effect::Flail, Effect::Curse,
+                                     Effect::WakeUpSlap, Effect::Roost, Effect::Rest, Effect::Acupressure,
+                                     Effect::Flail,
                                      Effect::Spite, Effect::Splash, Effect::Charge, Effect::Encore,
-                                     Effect::Rollout, Effect::Endure, Effect::Copycat, Effect::Stockpile,
-                                     Effect::SpitUp, Effect::Swallow, Effect::Assist, Effect::MirrorMove,
+                                     Effect::Rollout, Effect::Endure, Effect::Copycat,
+                                     Effect::Swallow, Effect::Assist, Effect::MirrorMove,
                                      Effect::Return, Effect::Frustration, Effect::FalseSwipe,
                                      Effect::Assurance, Effect::BugBite, Effect::KnockOff,
                                      Effect::Chatter, Effect::FuryCutter, Effect::WorrySeed,
@@ -70,7 +70,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 64> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 69> kMeasuredFlags{{
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -96,6 +96,11 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 64> kMeasuredFlags{{
 	{Effect::FocusEnergy, kChantExpertFlags},  // battle-moves.md, Focus Energy, Poison Gas and Fake Out
 	{Effect::GyroBall, kChantExpertFlags},     // battle-moves.md, Gyro Ball: flag 2's block is empty
 	{Effect::Endeavor, kMagnitudeFlags},      // battle-moves.md, Endeavor
+	{Effect::PainSplit, kMagnitudeFlags},     // battle-moves.md, Pain Split
+	{Effect::Minimize, kMagnitudeFlags},      // battle-moves.md, Double Team: flag 2 as Double Team
+	{Effect::Curse, kMagnitudeFlags},         // battle-moves.md, Curse
+	{Effect::SpitUp, kMagnitudeFlags},        // battle-moves.md, Stockpile, Spit Up and Swallow
+	{Effect::Stockpile, kMagnitudeFlags},     // the same: no flag 2 block
 	{Effect::Dig, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},     // battle-moves.md, Dig
 	{Effect::Bounce, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // the same
 	{Effect::Toxic, kMagnitudeFlags},      // battle-moves.md, Toxic
@@ -160,7 +165,8 @@ constexpr std::array kStatusMeasured{Effect::Attract, Effect::DestinyBond, Effec
                                      Effect::Acupressure, Effect::Gravity, Effect::Mimic, Effect::Toxic,
                                      Effect::WillOWisp, Effect::Safeguard, Effect::Protect, Effect::Taunt,
                                      Effect::Curse, Effect::Spite, Effect::Splash, Effect::Charge,
-                                     Effect::Endeavor, Effect::Encore, Effect::Endure, Effect::LeechSeed,
+                                     Effect::Endeavor, Effect::PainSplit,
+                                     Effect::Encore, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::Swallow, Effect::Disable,
                                      Effect::Assist, Effect::MirrorMove,
                                      Effect::WorrySeed, Effect::RolePlay, Effect::HelpingHand,
@@ -334,7 +340,7 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 	// 2's raises, have theirs.
 	constexpr std::array kExpertRaises{Effect::DefenseCurl, Effect::RaiseAttack, Effect::RaiseSpAttack,
 	                                   Effect::RaiseDefence, Effect::SharplyRaiseDefence, Effect::SharplyRaiseSpeed,
-	                                   Effect::RaiseEvasion, Effect::DragonDance};
+	                                   Effect::RaiseEvasion, Effect::Minimize, Effect::DragonDance};
 	if (change->self && expert && !std::ranges::any_of(kExpertRaises, [&](Effect x) { return e == x; })) {
 		return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", e));  // O90
 	}

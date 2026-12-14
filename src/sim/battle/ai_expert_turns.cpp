@@ -52,6 +52,17 @@ constexpr std::uint8_t kDisableOdds = 100;
 // Endeavor (battle-moves.md, Endeavor): -1 at a target below 70%; else by the AI's own HP against a line that
 // depends on the order, -1 above it and +1 at or below it.
 constexpr std::uint32_t kEndeavorTargetHp = 70, kEndeavorSecondHp = 50, kEndeavorFirstHp = 40;
+// Curse (battle-moves.md, Curse): a Ghost's -1 at its own HP of 80% or less; another's with Defense below
+// +4 a draw at 32 for +1 when it knows Gyro Ball or Trick Room, then draws at 128 for +1 while Defense is
+// low.
+constexpr std::uint32_t kCurseGhostHp = 80;
+constexpr std::uint8_t kCurseSlowOdds = 32, kCurseOdds = 128;
+constexpr std::uint8_t kCurseTopStage = 9, kCurseHighStage = 7;
+// Spit Up (battle-moves.md, Stockpile, Spit Up and Swallow): with a count of 2 or more, a draw at 80 for +2.
+constexpr std::uint8_t kSpitCount = 2, kSpitOdds = 80;
+constexpr int kSpitFavour = 2;
+// Pain Split (battle-moves.md, Pain Split): the same shape as Endeavor's, with its own HP lines.
+constexpr std::uint32_t kPainTargetHp = 80, kPainSecondHp = 60, kPainFirstHp = 40;
 // Feint (battle-moves.md, Feint): a draw at 64 to go on unless the target was seen to protect; a draw at 128 for +1
 // when the AI is wearing down; then by the target's Protect uses in a row, a draw for +1 or -2.
 constexpr std::uint8_t kFeintGoOdds = 64, kFeintWearOdds = 128, kFeintChainOdds = 128, kFeintSecondOdds = 192;
@@ -165,7 +176,33 @@ bool stalled(const Battler &b) {
 	       (b.moveEffects & kStallMoveEffects) != 0;
 }
 
-// Flag 2's Double Team (battle-moves.md, Double Team).
+// Flag 2's Curse (battle-moves.md, Curse).
+void scoreCurse(Scoring &c, std::size_t s, std::uint32_t own) {
+	const Battler &self = c.self;
+	if (ghostly(self)) {
+		c.score[s] += own > kCurseGhostHp ? 0 : -1;
+		return;
+	}
+	const std::uint8_t defence = self.stages[Defence];
+	if (defence > kCurseTopStage) {
+		return;
+	}
+	const auto knows = [&](MoveId id) { return std::ranges::contains(self.moves, raw(id)); };
+	if (knows(MoveId::GyroBall) || knows(MoveId::TrickRoom)) {
+		c.chance(s, kCurseSlowOdds, 1);
+	}
+	c.chance(s, kCurseOdds, 1);
+	if (defence > kCurseHighStage) {
+		return;
+	}
+	c.chance(s, kCurseOdds, 1);
+	if (defence > kNeutralStage) {
+		return;
+	}
+	c.chance(s, kCurseOdds, 1);
+}
+
+// Flag 2's Double Team and Minimize (battle-moves.md, Double Team).
 void scoreEvasion(Scoring &c, std::size_t s, std::uint32_t own, std::uint32_t theirs) {
 	const Battler &self = c.self, &target = c.target;
 	if (own >= kEvadeFullHp) {
@@ -346,8 +383,14 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			c.chance(s, kCrossOdds, 1);
 		}
 	}
-	if (m.effect == Effect::RaiseEvasion) {
+	if (m.effect == Effect::RaiseEvasion || m.effect == Effect::Minimize) {
 		scoreEvasion(c, s, own, theirs);
+	}
+	if (m.effect == Effect::Curse) {
+		scoreCurse(c, s, own);
+	}
+	if (m.effect == Effect::SpitUp && c.stockpile >= kSpitCount) {
+		c.chance(s, kSpitOdds, kSpitFavour);
 	}
 	if (m.effect == Effect::BatonPass) {
 		std::uint8_t stage = 0;
@@ -424,6 +467,14 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			c.chance(s, kDisableOdds, -1);
 		} else {
 			c.score[s] += 1;
+		}
+	}
+	if (m.effect == Effect::PainSplit) {
+		if (theirs < kPainTargetHp) {
+			c.score[s] -= 1;
+		} else {
+			const std::uint32_t line = targetFirst(c, 1) ? kPainSecondHp : kPainFirstHp;
+			c.score[s] += own > line ? -1 : 1;
 		}
 	}
 	if (m.effect == Effect::Endeavor) {

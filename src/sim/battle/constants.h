@@ -126,8 +126,9 @@ enum class Effect : std::uint16_t {
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
 	Splash = 85,      // nothing happens
 	Embargo = 232,    // the target's held and bag items do nothing for five turns
-	HealBell = 102,
-	Substitute = 79,  // a quarter of the user's maximum HP makes a substitute that takes the hits   // Heal Bell and Aromatherapy: the user's side loses its statuses, the bench too
+	HealBell = 102,   // Heal Bell and Aromatherapy: the user's side loses its statuses, the bench too
+	Substitute = 79,  // a quarter of the user's maximum HP makes a substitute that takes the hits
+	PainSplit = 91,   // the user and the target each get the average of their HP
 	Magnitude = 126,  // every other battler, at a power one draw per use picks from 10 to 150
 	Selfdestruct = 7,  // Self-Destruct and Explosion: the user faints, every other battler hit at half defence
 	Encore = 90,      // the target repeats its last move: a count of 3-7, so 4-8 turn ends, the use's included
@@ -354,6 +355,8 @@ enum class Type : std::uint8_t {
 // Moves the engine names (moves.md: move ids).
 enum class MoveId : std::uint16_t {
 	SonicBoom = 49,
+	GyroBall = 360,
+	TrickRoom = 433,
 	Earthquake = 89,
 	Magnitude = 222,
 	Blizzard = 59,

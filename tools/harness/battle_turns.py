@@ -1044,6 +1044,17 @@ CASES.update({f"endeavor-{order}-{theirs}-{own}-{k}": Case(
 	 (1, 0x2C): bytes([5, 35]), **extra}, flags=0x07)
 	for i, (order, extra) in enumerate(ORDER.items()) for theirs in (100, 60) for own in (100, 45, 30)
 	for k in range(2)})
+# Pain Split (220; battle-moves.md, Pain Split): beside Tackle under flags 0x07, by the order, the player at 100% or
+# 70%, the trainer's Pokémon at 100%, 50% or 35%; and the wild Starly's at 30% against the player's Tackle.
+CASES.update({f"painsplit-{order}-{theirs}-{own}-{k}": Case(
+	TRAINER, (0xCB000000 + 0x1D2E3F5 * k + i * 0x10000 + theirs * 0x100 + own) & 0xFFFFFFFF, None, 3,
+	{**LONG, (0, HP): u16(theirs * 2), (1, HP): u16(own * 2), (1, 0x0C): u16(220) + u16(33),
+	 (1, 0x2C): bytes([20, 35]), **extra}, flags=0x07)
+	for i, (order, extra) in enumerate(ORDER.items()) for theirs in (100, 70) for own in (100, 50, 35)
+	for k in range(2)})
+CASES.update({f"painsplit-wild-{k}": Case(WILD, (0xCB800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 5,
+	{**LONG, (1, HP): u16(60), (1, 0x0C): u16(220) + u16(33), (1, 0x2C): bytes([20, 35]), **player_move(33)})
+	for k in range(6)})
 # Flag 2's Brave Bird and Future Sight (battle-moves.md): Brave Bird (413) or Future Sight (248) beside Tackle under
 # flags 0x07, at a plain player or one of a type that resists it (Rock, Dark).
 CASES.update({f"f2hit-{name}-{setup}-{k}": Case(
@@ -1210,7 +1221,22 @@ MARK_SETUPS = {
 CASES.update({f"mark-{move}-{name}-{k}": Case(
 	TRAINER, (0xB7000000 + 0x1D2E3F5 * k + i * 0x100 + move) & 0xFFFFFFFF, None, 2,
 	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([15, 35]), **extra}, flags=0x07)
-	for move in (104, 212) for i, (name, extra) in enumerate(MARK_SETUPS.items()) for k in range(4)})
+	for move in (104, 212, 107) for i, (name, extra) in enumerate(MARK_SETUPS.items()) for k in range(4)})
+# Flag 2's Curse (174; battle-moves.md, Curse) beside Tackle under flags 0x07: a Normal user at Defense 0, +2 or +4,
+# or a Ghost (type 7) at 100% or 60% of its HP.
+CURSE_SETUPS = {
+	"even": {}, "up2": {(1, 0x18 + 2): bytes([8])}, "up4": {(1, 0x18 + 2): bytes([10])},
+	"ghost": {(1, TYPES): bytes([7, 7])}, "ghost-hurt": {(1, TYPES): bytes([7, 7]), (1, HP): u16(120)},
+}
+CASES.update({f"curse2-{name}-{k}": Case(
+	TRAINER, (0xCC000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): u16(174) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
+	for i, (name, extra) in enumerate(CURSE_SETUPS.items()) for k in range(4)})
+# Flag 2's Stockpile (254) and Spit Up (255) beside Tackle under flags 0x07 and 0x05, six turns.
+CASES.update({f"spit2-{flags:x}-{k}": Case(
+	TRAINER, (0xCD000000 + 0x1D2E3F5 * k + flags * 0x100) & 0xFFFFFFFF, None, 6,
+	{**LONG, (1, 0x0C): u16(254) + u16(255) + u16(33), (1, 0x2C): bytes([20, 10, 35])}, flags=flags)
+	for flags in (0x07, 0x05) for k in range(6)})
 # Focus Energy (116) beside Tackle under flags 0x07 (battle-moves.md, Focus Energy, Poison Gas and Fake Out): flag 2
 # has no block for it; three turns, so it is used and then refused as already set.
 CASES.update({f"focus2-{k}": Case(

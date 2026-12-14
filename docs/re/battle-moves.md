@@ -346,8 +346,12 @@ Team's: flag 0 loads the target's ability twice, the second for No Guard (99), a
 Growl or Leer, and for Magnemite and Ralts beside Tackle, eight turns at 300 HP: 12 cases, 96 of 96 turns the same,
 the bit read in every record and evasion at 12 in 34 turn ends.
 
-**Not measured, refused by the engine:** Stomp at a marked battler; the AI with Minimize under flags past 0, 1 and 7
-(flag 2 draws up to five times, flag 3 once on the first turn).
+Flag 2 scores it with Double Team's block (`~/pt-explainer/out/flag2-stat.txt`, the evasion block for effects 16, 56
+and 108). `confirmed`: `battle_turns.py`'s mark cases with Minimize (107) in Double Team's place, ten setups: 76
+turns played, 72 the same and 4 refused (infatuation); with flag 2's block not read for it, 13 of 48.
+
+**Not measured, refused by the engine:** Stomp at a marked battler; the AI with Minimize under flag 3 (one draw on
+the first turn) and past flags 0, 1, 2 and 7.
 
 ## Wake-Up Slap
 
@@ -1450,9 +1454,19 @@ user -10 with its Attack stage at +6, else -8 with its Defence at +6. Flags 1 an
 Growl; three turns: 16 cases, 48 of 48 turns the same. With no turn-end loss, 31 of them differ; with no stage
 change, 29; without the pass when a Ghost's Curse takes, 11.
 
+Flag 2 (`~/pt-explainer/out/effect-109.txt`, no draws for a Ghost):
+- a Ghost: -1 at its own HP of 80% or less, else nothing;
+- another, at Defense +4 or more: nothing; else, when it knows Gyro Ball (360) or Trick Room (433), a draw at 32
+  for +1 (`likely`: no case holds either, as the AI refuses Gyro Ball at a speed of 0); then a draw at 128 for +1;
+  at Defense +2 or more, stop; else a draw at 128 for +1; above +0, stop; else a draw at 128 for +1.
+
+`confirmed` for flag 2: `battle_turns.py`'s curse2 cases, Curse beside Tackle under flags 0x07, a Normal user at
+Defense +0, +2 or +4, or a Ghost at 100% or 60% of its HP, three turns: 20 cases, 60 of 60 turns the same; with the
+block not read, 33 of 46.
+
 **Not measured:** a stage at its limit; Curse knocking out its user or a cursed battler (refused); a cursed battler
 switching out or Baton Pass; the AI's -10 at a target already cursed (`likely`: no record's choice turned on it),
-Simple and Magic Guard (refused), and flag 2.
+Simple and Magic Guard (refused), and flag 3.
 
 ## Spite
 
@@ -1544,6 +1558,22 @@ partner term, 4; with the AI estimating it as plain damage, 30.
 
 **Not measured:** Dig; flag 0's Levitate and Wonder Guard loads (`likely`: no record's target has two abilities with
 one of them; Wonder Guard is refused); the AI under flag 3 (refused).
+
+## Pain Split
+
+**Effect 91** (Pain Split 220, status, accuracy 0, at one chosen battler) makes no draw. Unless a protection stops
+it, the user and the target each get the average of their HP, rounded down, with a pass; then a pass either way
+(`~/pt-explainer/out/refusals-embargo-painsplit-snore.txt`; the explainer's reading has an accuracy draw, which the
+records rule out). The AI's flag 2 has Endeavor's shape with its own lines: -1 at a target below 80%; else by its
+own HP, -1 above 60% when the target moves first, above 40% when not, +1 at or below. Flags 0, 1 and 7 have nothing
+for it.
+
+`confirmed`: `battle_turns.py`'s painsplit cases, Pain Split beside Tackle under flags 0x07 by the order, the player
+at 100% or 70%, the trainer's Pokémon at 100%, 50% or 35%, and the wild Starly's at 30% against Tackle: 39 cases,
+129 of 129 turns the same. With an accuracy draw, 2 draws apart; with one pass, 2 draws short; with flag 2's block
+not read, 56 of 87; with the order lines swapped, 111 of 117; with the target's HP kept, 78 of 92.
+
+**Not measured, refused by the engine:** Pain Split in a double battle or at a substitute; flag 3.
 
 ## Endeavor
 
@@ -1669,8 +1699,12 @@ turns (8 cases): 172 of 172 turns the same. With the stages' passes, the player'
 random factor drawn, 1 of the 108; with Spit Up at 100 power whatever the count, 5 of the 64; with Spit Up
 estimated, all 64; without flag 0's -10 at a count of 0, 8 of the 108, and at 3, 7 of the 64.
 
+Flag 2 (`~/pt-explainer/out/effect-160-161-162.txt`): Spit Up at a count of 2 or more, a draw at 80 for +2, else
+nothing; Stockpile has no block. `confirmed`: `battle_turns.py`'s spit2 cases, Stockpile, Spit Up and Tackle under
+flags 0x07 and 0x05, six turns: 12 cases, 72 of 72 turns the same; with Spit Up's draw not made, 55 of 60.
+
 **Not measured:** Swallow's heal at a count above 1 (`likely`: no record heals past it); Spit Up or Swallow at a Ghost;
-Stockpile at +6; Baton Pass; flag 2's blocks (refused).
+Stockpile at +6; Baton Pass; Swallow under flag 2 (refused).
 
 ## Frustration and Return
 

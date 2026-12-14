@@ -232,6 +232,28 @@ Result<void> playEmbargo(Context &c) {
 	return {};
 }
 
+// Pain Split (battle-moves.md, Pain Split): no draw; unless a protection stops it, the user and the target
+// each get the average of their HP, rounded down, with a pass; then a pass, hit or not.
+Result<void> playPainSplit(Context &c) {
+	BattleState &s = c.state;
+	if (s.count == kDoubleCount) {
+		return fail("battle: Pain Split in a double battle is not measured");
+	}
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	a.hit = !shielded(c, target, c.move);  // accuracy 0: no accuracy draw
+	if (a.hit) {
+		const auto average = static_cast<std::uint16_t>((self.hp + foe.hp) / 2);
+		self.hp = std::min(average, self.maxHp);
+		foe.hp = std::min(average, foe.maxHp);
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Substitute (battle-moves.md, Substitute): no draw; it fails with one up, or with HP no more than the cost, a
 // quarter of the maximum (at least 1); else the user pays it and the substitute has it as its HP.
 Result<void> playSubstitute(Context &c) {
