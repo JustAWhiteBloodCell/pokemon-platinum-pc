@@ -433,7 +433,8 @@ void bag7() {
 		Builder f(1);
 		f.entry(0);
 		f.op(setUpContest).u16(0).u16(0).u16(0).u16(0).op(entrantPlace).u16(0).u16(0x8000);
-		f.op(entrantPlace).u16(3).u16(0x8001).op(startFlashes).u16(3).op(waitFlashes).op(cmd::end);
+		f.op(entrantPlace).u16(3).u16(0x8001).op(contestTextOn).op(contestTextOff).op(startFlashes).u16(3);
+		f.op(waitFlashes).op(cmd::end);
 		const Blob file = f.done();
 		script::Input in;
 		in.fieldSeed = 1;

@@ -506,6 +506,8 @@ enum class Command : std::uint16_t {
 	EntrantPlace = 267,
 	StartFlashes = 273,
 	WaitFlashes = 274,
+	ContestTextOn = 279,
+	ContestTextOff = 280,
 	PoffinCaseRoom = 650,
 	ContestSync = 248,
 	RasterOff = 275,

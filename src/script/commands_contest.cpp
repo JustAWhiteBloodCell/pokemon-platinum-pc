@@ -283,6 +283,13 @@ Result<Flow> onWaitFlashes(Machine &m) {
 	return Flow::Yield;
 }
 
+// 279 and 280: no operands. They set and clear the text printer's contest bits; off-link every message clears them
+// again as it starts, so messages are as they were and the script goes on.
+Result<Flow> onContestText(Machine &m) {
+	auto contest = contestOf(m, 279);
+	return contest ? Result<Flow>(Flow::Continue) : std::unexpected(contest.error());
+}
+
 }  // namespace
 
 void addContestCommands(Commands &c) {
@@ -302,6 +309,8 @@ void addContestCommands(Commands &c) {
 	c.set(Command::EntrantPlace, onEntrantPlace);
 	c.set(Command::StartFlashes, onStartFlashes);
 	c.set(Command::WaitFlashes, onWaitFlashes);
+	c.set(Command::ContestTextOn, onContestText);
+	c.set(Command::ContestTextOff, onContestText);
 }
 
 }  // namespace pt::script

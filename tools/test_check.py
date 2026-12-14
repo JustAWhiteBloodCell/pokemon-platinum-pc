@@ -198,6 +198,17 @@ class ManualMemoryTest(unittest.TestCase):
 			self.assertEqual(self.found(line), [], line)
 
 
+class TwoCommentsTest(unittest.TestCase):
+	def test_a_comment_pushed_behind_another_is_refused(self):
+		self.assertEqual(check.two_comments("int a;  // a's  // b's: pushed here"), [1])
+		self.assertEqual(check.two_comments("x\n\tstd::vector<int> v_;  // 250's  // 762's"), [2])
+
+	def test_what_is_one_comment(self):
+		for text in ("int a;  // a's, see https://example.org", "// a comment // with slashes", 'f("a // b");  // c',
+		             "int a;  // one", "\t// int a;  // b"):
+			self.assertEqual(check.two_comments(text), [], text)
+
+
 class BuildLockTest(unittest.TestCase):
 	def test_a_second_check_waits_for_the_first(self):
 		with tempfile.TemporaryDirectory() as common:

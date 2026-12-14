@@ -80,6 +80,16 @@ def manual_memory(text):
 	return found
 
 
+# A code line ending in two comments: a rebase or a scripted insert that put a member after another's line and left
+# that member's comment behind it (docs/steering/code.md, Comments).
+TWO_COMMENTS = re.compile(r"^\s*[^\s/].*\s//\s.*\s//(\s|$)")
+
+
+def two_comments(text):
+	"""The numbers of the lines with code and then two trailing comments, outside string literals."""
+	return [n for n, line in enumerate(text.splitlines(), 1) if TWO_COMMENTS.search(style.without_strings(line))]
+
+
 # A source file past MAX_LINES is split by job (docs/steering/code.md, Short functions). The files already past it are
 # listed in SIZE_LIMITS with a ceiling each, and a ceiling only goes down: at most HEADROOM above the file's length.
 MAX_LINES, HEADROOM = 800, 100
@@ -154,6 +164,8 @@ def lint(paths):
 		if p.startswith(("src/", "tests/")) and p.endswith(CPP):
 			problems += [f"{p}:{n}: manual memory ({found}); use a value or std::make_unique (docs/steering/code.md, Memory)"
 			             for n, found in manual_memory(data.decode("utf-8", errors="replace"))]
+			problems += [f"{p}:{n}: two comments on one line; each member's comment goes on its own line"
+			             for n in two_comments(data.decode("utf-8", errors="replace"))]
 		if not p.startswith("src/"):
 			continue
 		text = data.decode("utf-8", errors="replace")

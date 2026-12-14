@@ -79,6 +79,8 @@ now. A count may fall, never rise. When yours falls, run `tools/style.py --updat
 - No comment that restates the code, tells the history of a change ("now", "no longer", "was", "fixed"), carries a
   confidence word, cites the explainer, or copies evidence. Name the doc section instead.
 - No commented-out code. A TODO needs its entry in [open-items.md](../open-items.md).
+- One trailing comment to a line. When you insert a member after another's line, keep that line's comment on it:
+  `tools/check.py` fails a code line with two.
 
 ## Format
 

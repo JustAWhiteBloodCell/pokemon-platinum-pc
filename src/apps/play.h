@@ -381,8 +381,8 @@ private:
 	std::vector<std::uint16_t> regionalDex_;  // each species' regional Pokédex number, from pl_pokezukan.narc
 	std::vector<std::uint32_t> heights_;      // each species' height in decimetres, from zukan_data.narc
 	std::vector<script::TutorBits> tutorSpecies_;  // 741's and 742's species table, from overlay 5
-	std::vector<std::array<std::uint16_t, 2>> zoneMusic_;
-	std::vector<script::ComputerEntrant> contestEntrants_;  // 250's computer entrants  // 762's: each zone's music by day and by night
+	std::vector<std::array<std::uint16_t, 2>> zoneMusic_;  // 762's: each zone's music by day and by night
+	std::vector<script::ComputerEntrant> contestEntrants_;  // 250's computer entrants
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::vector<std::uint16_t> prices_;  // by item, from wildWorld_
 	sim::mart::GoodsData goods_;         // the shops of goods', from the ARM9 code and overlay 7
@@ -395,8 +395,8 @@ private:
 	SavedPhrase phrase_;
 	std::optional<Signature> signature_;  // 299's, over the save's
 	Garden garden_;  // the berry patches
-	PoffinCase poffinCase_ = emptyPoffinCase();
-	std::optional<std::uint16_t> giftWord_;  // 304's word for save section 14's record 0, once a script gives one  // section 16's Poffin case: the save's, with 649's Poffins
+	PoffinCase poffinCase_ = emptyPoffinCase();  // section 16's Poffin case: the save's, with 649's Poffins
+	std::optional<std::uint16_t> giftWord_;  // 304's word for save section 14's record 0, once a script gives one
 	sim::clock::Stored clock_;      // the game clock's record: the last reading ticked on and the day count
 	sim::clock::Moment clockStart_;  // the RTC's reading when play began, an input (PlayOptions::date, hour, ...)
 	std::uint64_t clockFrames_ = 0;  // frames counted since, which move the RTC
