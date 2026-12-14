@@ -415,6 +415,13 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.saveStatus = static_cast<std::uint8_t>(saveFile_.empty() ? 1 : 3);
 	told.flagOf = [&](std::uint16_t id) { return sim::flagOf(state, id); };
 	told.soundOf = soundOf_;
+	told.originOf = [this](std::uint16_t zone) -> std::optional<script::Origin> {
+		const sim::distortion::Zone *z = distortionZone(zone);
+		if (z == nullptr) {
+			return std::nullopt;
+		}
+		return script::Origin{static_cast<std::uint16_t>(z->origin.x), static_cast<std::uint16_t>(z->origin.z)};
+	};
 	told.doorAt = [&](std::uint16_t x, std::uint16_t z) -> std::optional<std::uint16_t> {
 		auto door = world_->doorAt(state.zone, x, z, doorModels_);
 		return door ? *door : std::nullopt;  // a grid that cannot be read has no door; moving on it fails first

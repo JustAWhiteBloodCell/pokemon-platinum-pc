@@ -40,6 +40,11 @@ struct PropAt {
 // The first PC prop in the blocks around the player, as 587 looks for it (script-commands/500-599.md, Commands
 // 587-589).
 using PcProp = std::function<std::optional<PropAt>()>;
+// A zone of the Distortion World's shared space: its grid's (0, 0) there, x and z (distortion-world.md, Coordinates).
+struct Origin {
+	std::uint16_t x = 0, z = 0;
+};
+using OriginOf = std::function<std::optional<Origin>(std::uint16_t zone)>;
 // The entry of the trainers' message bank holding trainer `trainer`'s line of kind `kind`, none if they have no such
 // line (command 230; trtblofs.narc and trtbl.narc).
 using TrainerText = std::function<std::optional<std::uint16_t>(std::uint16_t trainer, std::uint16_t kind)>;
@@ -426,6 +431,9 @@ struct Input {
 	// and 250 then fails.
 	std::span<const ComputerEntrant> contestEntrants = {};
 	PcProp pcProp = {};  // asked by 587; empty where no field is, and 587 then fails
+	// Asked by 190: where a zone's grid lies in the shared space, for a zone of the Distortion World; empty, or none
+	// for a zone, where 190's tile is the zone's own.
+	OriginOf originOf = {};
 };
 
 // What a command leaves its script to do next.

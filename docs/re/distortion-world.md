@@ -18,7 +18,10 @@ Member 0 is the zone index: a u32 count (10), then 12-byte rows of a u32 zone, a
 the zone's origin in the shared space, in tiles (`confirmed` for the layout; zones 573-583 without 578, row k naming
 member k + 1). The zones stack downward in y: 573 at y 288, 582 at 0. A tile of the shared space is the zone grid's
 tile and its ground height in tiles, plus the origin (`likely`: zone 574's trigger tile, (15, 257, 58), is its grid's
-(15, 23), whose ground is 1 tile high with origin (0, 256, 35); `distortion_test` reads it).
+(15, 23), whose ground is 1 tile high with origin (0, 256, 35); `distortion_test` reads it). The player's record, the
+objects' records and 190's x and z hold the shared space's tiles (`confirmed` by `tools/harness/distortion_lift.py`:
+190 to 573 at (40, 53) puts the player's record on (40, 53), the lift object holds (40, 289, 54), and a step down onto
+it rides).
 
 Members 1-10, one a zone, are a zero word, four u32 section sizes, then sections A, B, C and D, which fill the member
 (`confirmed`). A, B and C each start with a u32 count, then records:
@@ -132,8 +135,21 @@ have condition 0 and run ops 1, 0, 1 (`guess`: the moves between its floating fl
 
 The lift table at 0x022530A4 has 12-byte rows of a zone, the zone above and the zone below, 593 for none
 (`confirmed`, 10 rows, above and below agreeing): 573 → 574 → 575 → 576 → 577 → 579 → 580 → 581, and 582 and 583
-alone. Stepping onto a lift object of kind 1 rides to the zone below, kind 0 to the zone above (`likely`). The ride
-is not read yet.
+alone.
+
+Each zone's lifts are listed at 0x02252C38: 8 rows of a u32 zone and a u32 pointer to a list of record pointers
+ending with 0 (`likely`, the explainer). A record is 0x18 bytes: u16 id, s16 x, y and z in the shared space, u16 the
+ride's row, u16 kind (0 up, 1 down, 2 a platform that does not ride), u32 an argument, u32 a link (the same at both
+ends) and u32 a condition kind (0xB always). The rows at 0x02253830 are 0x20 bytes: u16 key, u16 a word, s16 move x,
+y and z in tiles, then at + 0x10, + 0x14 and + 0x18 an s32 speed per step for each axis in 1/16 tiles as 20.12. Row
+0's move is (0, -32, 0) and its speed (0, -0x4000, 0).
+
+A ride (`confirmed` by `tools/harness/distortion_lift.py`, from 221's own way into 573, then a step down onto lift 0 at
+(40, 289, 54)): the step ends on the lift's tile; 69 frames after the press (the walk takes 16) the height starts to
+drop by 0.25 tile on every other frame, 128 times, to 257. The current zone is 574 from the frame after the 65th drop,
+when the height is below 273; the 66th and 71st drops come a frame late as 574 loads. The record's y word stays 289
+until the last drop. That the riders, the sound 0x5C9 and the conditions other than 0xB are as the explainer reads
+them is `likely`.
 
 ## Fixed spots
 
@@ -149,7 +165,8 @@ In the Distortion World the walk turns the bike's ramp flag (the tile ahead is 0
 
 ## Harness checks
 
-Not run yet. Each starts from the story's way in (zone 221's script, which warps into 573), never command 190.
+Not run yet, but for the lift (Lifts). Each starts from the story's way in: zone 221's own tail (800, 161, 808 1 and
+190 into 573), as `tools/harness/distortion_lift.py` runs it from the test-bed script.
 a. In zone 575, the plane bits and region bits on the floors: plane 2, a region 0-3.
 b. On a transition tile, the key pressed: the position for 16 frames, sound 0x647, and the plane after.
 c. A walk onto 0x5A in 575's region: action 0x75 and the player 3 tiles on after 24 frames.

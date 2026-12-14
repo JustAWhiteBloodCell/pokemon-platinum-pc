@@ -129,6 +129,20 @@ void bag2() {
 		b.op(warpPlayer).u16(411).u16(0).u16(5).u16(6).u16(4).op(cmd::end);
 		script::ScriptState e;
 		PT_CHECK(!runAll(e, b.done()));
+		// Into a zone of the Distortion World, the shared space's tile less the zone's origin; one off its grid stops.
+		script::Input in;
+		in.originOf = [](std::uint16_t zone) {
+			return zone == 573 ? std::optional(script::Origin{21, 10}) : std::nullopt;
+		};
+		Builder d(1);
+		d.entry(0);
+		d.op(warpPlayer).u16(573).u16(0).u16(55).u16(40).u16(1).op(warpPlayer).u16(573).u16(0).u16(20).u16(40).u16(1);
+		const Blob torn = d.done();
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(torn), {0, 0, 0}) && script::step(t, commands, one(torn), in));
+		PT_CHECK((t.warpTo == script::WarpTo{573, 34, 30, 1}));
+		t.warpTo.reset();
+		PT_CHECK(!script::step(t, commands, one(torn), in));
 	}
 	// 516 asks the field for a warp to the return point it is given and waits as 190 does
 	// (tools/harness/script_warp_back.py); with none given it stops.

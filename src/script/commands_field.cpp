@@ -254,7 +254,17 @@ Result<Flow> onWarpPlayer(Machine &m) {
 	if (v[4] >= kFacings) {
 		return fail(std::format("190: facing {} is not one of the four", v[4]));
 	}
-	m.state().warpTo = WarpTo{v[0], v[2], v[3], static_cast<std::uint8_t>(v[4])};
+	WarpTo to{v[0], v[2], v[3], static_cast<std::uint8_t>(v[4])};
+	// Into the Distortion World the tile is the shared space's, the field's the zone grid's (distortion-world.md,
+	// Coordinates).
+	if (const auto origin = m.input().originOf ? m.input().originOf(to.zone) : std::nullopt) {
+		if (to.x < origin->x || to.z < origin->z) {
+			return fail(std::format("190: ({}, {}) is not in zone {}'s grid", to.x, to.z, to.zone));
+		}
+		to.x = static_cast<std::uint16_t>(to.x - origin->x);
+		to.z = static_cast<std::uint16_t>(to.z - origin->z);
+	}
+	m.state().warpTo = to;
 	m.context().until = Until::Warp;
 	return Flow::Yield;
 }

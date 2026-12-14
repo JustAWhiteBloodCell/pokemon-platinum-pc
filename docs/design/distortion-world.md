@@ -5,8 +5,10 @@ What the game does, with evidence, is in [docs/re/distortion-world.md](../re/dis
 our code does it. Status: the data is read (`src/formats/tornworld.*`); the walk on the planes, the transitions, the
 step triggers with every op but 4 and 10, and the fixed spots are built and tested on synthetic zones, and play calls
 them. Not built: the lifts, the press sequences of zones 577 and 579 (ops 4 and 10), and the view. Op 2 names a zone,
-but the field puts up listed people of the current zone only, so 574's op 2 (a person of 575) is not right yet. Nothing is checked
-in the harness yet.
+but the field puts up listed people of the current zone only, so 574's op 2 (a person of 575) is not right yet. The
+harness checks the way in and the first lift (`tools/harness/distortion_lift.py`). 190's tile into these zones is the
+shared space's: the script runner takes off the zone's origin (`script::Input::originOf`, which play fills from the
+zones' data), as the field keeps the zone grid's tile.
 
 ## What play lacks today
 
