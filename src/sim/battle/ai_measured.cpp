@@ -45,7 +45,7 @@ constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn, Effect:
 constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
                                      Effect::WakeUpSlap, Effect::Roost, Effect::Acupressure,
                                      Effect::Splash, Effect::Charge, Effect::Encore,
-                                     Effect::Endure, Effect::Copycat,
+                                     Effect::Copycat,
                                      Effect::Assist, Effect::MirrorMove,
                                      Effect::Return, Effect::Frustration, Effect::FalseSwipe,
                                      Effect::KnockOff,
@@ -69,9 +69,10 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 79> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 80> kMeasuredFlags{{
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
+	{Effect::Endure, kChantExpertFlags},  // battle-moves.md, Endure
 	// Wish: no block under flags 0, 1 and 2 (battle-moves.md, Wish).
 	{Effect::Wish, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
 	                   aiFlag::mask(aiFlag::Bit::Expert)},
@@ -199,6 +200,10 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	}
 	if (((self.condition | target.condition) & kSubstitute) != 0) {
 		return fail("battle: the trainer AI beside a substitute is not measured");
+	}
+	// Flag 1 with Adaptability draws once more than the engine (battle.md, Abilities; O236).
+	if (self.ability == Ability::Adaptability && aiFlag::has(flags, aiFlag::Bit::Attack)) {
+		return fail("battle: trainer AI flag 1 with Adaptability is not measured");
 	}
 	// Flag 1 at a target four times weak to the move's type (battle.md: Sandstorm; Sunny Day).
 	const bool typedStatus = weatherSetBy(m.effect) != Weather::None || m.effect == Effect::StealthRock ||
@@ -378,10 +383,11 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 	}
 	// Defense Curl has no flag 2 block (battle-moves.md, Flag 2's simple blocks); the raises of battle-moves.md, Flag
 	// 2's raises, have theirs.
-	constexpr std::array kExpertRaises{Effect::DefenseCurl, Effect::RaiseAttack, Effect::RaiseSpAttack,
-	                                   Effect::RaiseDefence, Effect::SharplyRaiseDefence, Effect::SharplyRaiseSpeed,
-	                                   Effect::RaiseEvasion, Effect::Minimize, Effect::DragonDance,
-	                                   Effect::CalmMind, Effect::SharplyRaiseSpDefence, Effect::CosmicPower};
+	constexpr std::array kExpertRaises{Effect::DefenseCurl, Effect::RaiseAttack, Effect::SharplyRaiseAttack,
+	                                   Effect::RaiseSpAttack, Effect::RaiseDefence, Effect::SharplyRaiseDefence,
+	                                   Effect::SharplyRaiseSpeed, Effect::RaiseEvasion, Effect::Minimize,
+	                                   Effect::DragonDance, Effect::CalmMind, Effect::SharplyRaiseSpDefence,
+	                                   Effect::CosmicPower};
 	if (change->self && expert && !std::ranges::any_of(kExpertRaises, [&](Effect x) { return e == x; })) {
 		return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", e));  // O90
 	}

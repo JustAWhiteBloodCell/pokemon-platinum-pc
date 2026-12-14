@@ -24,7 +24,8 @@ struct Raise {
 	Stage stage;
 	std::uint8_t middleOdds;
 };
-constexpr std::array kRaises{Raise{Effect::RaiseAttack, Attack, 40}, Raise{Effect::RaiseSpAttack, SpAttack, 70}};
+constexpr std::array kRaises{Raise{Effect::RaiseAttack, Attack, 40}, Raise{Effect::SharplyRaiseAttack, Attack, 40},
+                             Raise{Effect::RaiseSpAttack, SpAttack, 70}};
 constexpr std::uint8_t kRaiseHighStage = 9, kRaiseHighOdds = 100, kRaiseFullOdds = 128;
 constexpr int kRaiseHigh = -1, kRaiseFull = 2, kRaiseLow = -2;
 constexpr std::uint32_t kRaiseFullHp = 100, kRaiseHealthyHp = 70, kRaiseWeakHp = 40;
@@ -486,6 +487,10 @@ constexpr std::uint32_t kRestFullHp = 100, kRestFirstHealthy = 50, kRestFirstLow
                         kRestSecondLow = 60;
 constexpr std::uint8_t kRestFirstOdds = 70, kRestSecondOdds = 50, kRestTailOdds = 50, kRestWorthOdds = 10;
 constexpr std::uint16_t kRestSeenEffect = 195;
+// Flag 2's Endure: the AI's own HP band where it draws, the draw's odds, and the changes.
+constexpr std::uint32_t kEndureLowHp = 4, kEndureHighHp = 35;
+constexpr std::uint8_t kEndureOdds = 70;
+constexpr int kEndureWorth = 1, kEndureWasted = -1;
 
 // Flag 2's Rest (battle-moves.md, Rest): by its own HP, -8 or -3 to rest later, then a chance of +3.
 Result<void> scoreRest(Scoring &c, std::size_t s) {
@@ -627,6 +632,13 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 	if (m.effect == Effect::Dig || m.effect == Effect::Bounce) {
 		if (auto r = scoreCharge(c, s, m); !r) {
 			return r;
+		}
+	}
+	if (m.effect == Effect::Endure) {  // battle-moves.md, Endure: a draw for +1 only between 4% and 35%
+		if (own >= kEndureLowHp && own < kEndureHighHp) {
+			c.chance(s, kEndureOdds, kEndureWorth);
+		} else {
+			c.score[s] += kEndureWasted;
 		}
 	}
 	if (m.effect == Effect::Rest) {

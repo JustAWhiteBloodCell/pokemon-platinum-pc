@@ -2805,7 +2805,12 @@ faint, which gives the player battlers a level from their real experience, and t
 made-up maximum. Without the 1 HP kept, 93 are the same; with Endure out of the chain, 80.
 
 **Not measured:** Focus Band and Focus Sash (refused, as held items the engine does not play); Endure against Self-Destruct, a
-multi-hit move, Bide or a fixed amount (`likely`: every hit takes the same step); flag 2's block (refused).
+multi-hit move, Bide or a fixed amount (`likely`: every hit takes the same step).
+
+Flag 2 (`~/pt-explainer/out/effect-116.txt`, block 0x146C) reads only the AI's own HP: below 4%, -1; from 4% to below
+35%, a draw, +1 at 70 or more; from 35%, -1. `confirmed` by `battle_turns.py`'s endure2 cases, Endure beside Tackle
+under flags 0x07 at 100%, 50%, 30%, 10% and 2% of its HP: 24 cases, 62 of 62 turns the same, Endure used on 29; with
+no band for the draw, 32 of 42.
 
 ## Rollout
 
@@ -3119,6 +3124,11 @@ Howl) or its Special Attack one stage (effect 13: Growth); the explainer read th
 
 `confirmed` by `battle_turns.py`'s raise cases, Meditate (96) and Growth (74) beside Tackle under flags 0x07, at stage 6
 or 9 and HP 100%, 60% or 30%: 43 cases, 129 of 129 turns the same; without the ladder, 0 of 43.
+
+Attack up two stages (effect 50: Swords Dance) takes the same block as effect 10, with odds 40
+(`~/pt-explainer/out/flag2-stat.txt`, 0xCC6). `confirmed` by the swords2 cases, Swords Dance beside Tackle under flags
+0x07 at HP 100%, 70%, 60%, 55%, 45% and 30%, its Attack at +0 or +3: 40 cases, 120 of 120 turns the same; with the odds
+70, 108 of 113.
 
 ### Defence raises, Agility and Reflect
 

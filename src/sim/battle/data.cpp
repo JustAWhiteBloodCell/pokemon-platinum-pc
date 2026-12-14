@@ -87,7 +87,7 @@ namespace {
 constexpr std::array kUnplayedAbilities{
 	Ability::ColorChange, Ability::WonderGuard,
 	Ability::Forecast,
-	Ability::DrySkin, Ability::Download, Ability::IronFist, Ability::PoisonHeal, Ability::Adaptability,
+	Ability::DrySkin, Ability::Download, Ability::IronFist, Ability::PoisonHeal,
 	Ability::Stall,
 	Ability::TintedLens, Ability::SlowStart, Ability::BadDreams};
 constexpr std::array kPartnerAbilities{Ability::LightningRod, Ability::Plus, Ability::Minus,

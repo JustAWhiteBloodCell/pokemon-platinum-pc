@@ -447,8 +447,9 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 		return std::unexpected(base.error());
 	}
 	std::uint64_t x = *base * random / kPercent;
+	// The same-type boost: half again, or double with Adaptability (battle.md, Abilities).
 	if (move.type == attacker.types[0] || move.type == attacker.types[1]) {
-		x = x * kBoostTenths / kFactorUnit;
+		x = attacker.ability == Ability::Adaptability ? x * kAdaptabilityFactor : x * kBoostTenths / kFactorUnit;
 	}
 	x = typeFactored(x, move.type, defender, types);
 	x = filtered(x, attacker, defender, move, types);

@@ -619,7 +619,7 @@ inline constexpr std::uint32_t kLevelScale = 2, kLevelShare = 5, kLevelBase = 2,
 // target's base Defence, over kBeatUpShare, plus kBeatUpLeast.
 inline constexpr std::uint32_t kBeatUpPower = 10, kBeatUpShare = kFormulaDivisor, kBeatUpLeast = kFormulaBase;
 inline constexpr std::size_t kBaseAttack = 1, kBaseDefence = 2;  // species.md, Personal records: base stats
-inline constexpr std::uint64_t kBoostTenths = 15;
+inline constexpr std::uint64_t kBoostTenths = 15, kAdaptabilityFactor = 2;  // battle.md, Abilities
 inline constexpr std::uint64_t kBurnShare = 2, kSpreadTop = 3, kSpreadShare = 4, kCriticalFactor = 2;
 inline constexpr std::uint32_t kParalysedSpeedShare = 4, kPinchShare = 3;
 

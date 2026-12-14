@@ -1251,6 +1251,39 @@ CASES.update({f"marvel-ai-{name}-{k}": Case(
 	 (1, 0x2C): bytes([15, 20]), **extra}, flags=0x03)
 	for i, (name, extra) in enumerate((("plain", {}), ("poisoned", {(0, 0x6C): bytes([0x08])})))
 	for k in range(6)})
+# Flag 2's Swords Dance (14, effect 50; battle-moves.md, Flag 2's raises): beside Tackle under flags 0x07 at full HP,
+# 60% and 30%, its Attack at +0 or +3.
+CASES.update({f"swords2-{hp}-{st}-{k}": Case(
+	TRAINER, (0xB9600000 + 0x1D2E3F5 * k + hp * 0x100 + st) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, HP): u16(hp), (1, 0x19): bytes([6 + st]), (1, 0x0C): u16(14) + u16(33),
+	 (1, 0x2C): bytes([20, 35])}, flags=0x07)
+	for hp in (200, 120, 60) for st in (0, 3) for k in range(4)})
+CASES.update({f"swords2-mid-{hp}-{k}": Case(
+	TRAINER, (0xB9700000 + 0x1D2E3F5 * k + hp * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, HP): u16(hp), (1, 0x0C): u16(14) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=0x07)
+	for hp in (140, 110, 90) for k in range(6)})
+# Flag 2's Endure (203, effect 116; battle-moves.md, Endure): beside Tackle under flags 0x07 at 100%, 50%, 30%, 10%
+# and 2% of its HP.
+CASES.update({f"endure2-{hp}-{k}": Case(
+	TRAINER, (0xB9800000 + 0x1D2E3F5 * k + hp * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, HP): u16(hp), (1, 0x0C): u16(203) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x07)
+	for hp in (200, 100, 60, 20, 4) for k in range(5)})
+# Adaptability (91; battle.md, Abilities): the player's Pokémon given it, using Tackle (not its type) or Razor Leaf
+# (75, Grass, its type) at the trainer's; and the trainer's given it, with Ember beside Tackle under flags 0x03.
+CASES.update({
+	**{f"adapt-{name}-{k}": Case(TRAINER, (0xB9900000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 3,
+	                             {**LONG, (0, ABILITY): bytes([91]), **extra}, flags=0x01)
+	   for i, (name, extra) in enumerate((("tackle", {}), ("leaf", player_move(75, 25)))) for k in range(4)},
+	**{f"adapt-ai-{k}": Case(TRAINER, (0xB9A00000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 3,
+	                         {**LONG, (1, ABILITY): bytes([91]), (1, 0x0C): u16(52) + u16(33),
+	                          (1, 0x2C): bytes([25, 35])}, flags=0x03) for k in range(6)},
+	**{f"adapt-f{fl}-{k}": Case(TRAINER, (0xB9A00000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 3,
+	                            {**LONG, (1, ABILITY): bytes([91]), (1, 0x0C): u16(52) + u16(33),
+	                             (1, 0x2C): bytes([25, 35])}, flags=fl) for fl in (0, 1, 2) for k in range(3)},
+	**{f"adapt-none-{k}": Case(TRAINER, (0xB9A00000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 3,
+	                           {**LONG, (1, 0x0C): u16(52) + u16(33), (1, 0x2C): bytes([25, 35])}, flags=0x03)
+	   for k in range(6)},
+})
 # Flag 2's Cosmic Power (battle-moves.md, Cosmic Power): Cosmic Power (322) beside Tackle under flags 0x07, at full HP,
 # at 60% and at 30%, with its Sp. Def at +0 or +2.
 CASES.update({f"cosmic2-{hp}-{sd}-{k}": Case(
