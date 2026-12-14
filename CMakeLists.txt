@@ -114,7 +114,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata)
 add_executable(script_test tests/script_test.cpp tests/script_test_flow1.cpp tests/script_test_flow2.cpp
 	tests/script_test_flow3.cpp tests/script_test_flow4.cpp tests/script_test_flow5.cpp tests/script_test_flow6.cpp
-	tests/script_test_bag1.cpp tests/script_test_bag2.cpp tests/script_test_bag3.cpp tests/script_test_bag4.cpp tests/script_test_bag5.cpp tests/script_test_bag6.cpp
+	tests/script_test_bag1.cpp tests/script_test_bag2.cpp tests/script_test_bag3.cpp tests/script_test_bag4.cpp tests/script_test_bag5.cpp tests/script_test_bag6.cpp tests/script_test_bag7.cpp
 	tests/script_test_rom.cpp)
 target_link_libraries(script_test PRIVATE pt_script pt_fs pt_trade)
 add_test(NAME script COMMAND script_test)

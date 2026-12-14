@@ -170,6 +170,12 @@ Result<Flow> onPoffinCooking(Machine &m) {
 	return table ? Result<Flow>(Flow::Continue) : std::unexpected(table.error());
 }
 
+// 599 (script-commands/500-599.md, Command 599): no operands. The game opens the Flower Shop's exchange of berries for
+// accessories over the field; play has none yet (O223), so the player backs out at once and nothing changes.
+Result<Flow> onFlowerShop(Machine &) {
+	return Flow::Continue;
+}
+
 // 166 (script-commands/100-199.md, Command 166): a party slot (a value), a variable and a value. The game opens the
 // dress-up photo screen and waits; play has none yet (O219), so the variable gets 0, as backing out leaves it.
 Result<Flow> onDressUp(Machine &m) {
@@ -229,6 +235,7 @@ void addShopCommands(Commands &c) {
 	c.set(Command::ShowTowerRecord, onShowTowerRecord);
 	c.set(Command::SlotMachine, onSlotMachine);
 	c.set(Command::PoffinCooking, onPoffinCooking);
+	c.set(Command::FlowerShop, onFlowerShop);
 	c.set(Command::DressUp, onDressUp);
 	c.set(Command::TvRecord, onTvRecord);
 	c.set(Command::DexDiploma, onDexDiploma);
