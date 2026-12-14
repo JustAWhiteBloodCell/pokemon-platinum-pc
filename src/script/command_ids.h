@@ -492,6 +492,7 @@ enum class Command : std::uint16_t {
 	ContestPhotos = 168,
 	ContestMessage = 47,
 	SetUpContest = 250,
+	RunContest = 257,
 	CloseContest = 251,
 	ContestSyncWait = 249,
 	JoinContest = 256,

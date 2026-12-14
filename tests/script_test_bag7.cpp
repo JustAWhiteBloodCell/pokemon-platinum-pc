@@ -501,6 +501,26 @@ void bag7() {
 		PT_CHECK(script::outfitSpinFacing(script::OutfitSpin{script::kOutfitSpinFrames}) == std::uint8_t{1});
 		PT_CHECK(script::outfitSpinFacing(script::OutfitSpin{2}) == std::uint8_t{1});
 	}
+	// 257 opens the stage and waits until it is closed; with no contest it stops the script.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(runContest).op(cmd::end);
+		const Blob file = f.done();
+		const script::Input in;
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && !script::step(s, commands, one(file), in));
+		script::ScriptState t;
+		t.contest = script::ScriptState::Contest{};
+		t.contest->places = std::array<std::uint8_t, 4>{1, 0, 2, 3};
+		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && script::step(t, commands, one(file), in));
+		PT_CHECK(t.screen == script::Screen::ContestStage && !t.contest->places && !t.contexts.empty());
+		PT_CHECK(script::load(script::save(t)) == t);
+		PT_CHECK(script::step(t, commands, one(file), in) && !t.contexts.empty());
+		t.contest->places = std::array<std::uint8_t, 4>{1, 0, 2, 3};
+		t.screen.reset();
+		PT_CHECK(script::step(t, commands, one(file), in) && t.contexts.empty());
+	}
 	// The reads after the stage (tools/harness/script_contest_results.py), with the places poked as the stage leaves
 	// them: record 2 first, the player third.
 	{

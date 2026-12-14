@@ -3,11 +3,18 @@
 #include "apps/play_drawing.h"
 #include "apps/play_message.h"
 #include "apps/play_types.h"
+#include "sim/contest_stage.h"
 
 // The first playable build (docs/design/play.md): the field's step, the zone drawn around the player through the
 // field camera, the player's character, and the zone's people standing as placed. Shared by pt_play's window, its
 // pictures and its benchmark, so that R1 measures what is played.
 namespace pt::apps {
+
+// The contest stage's tables (Dance, Acting's rules and the effects' base points), from overlay 17 and ARM9.
+[[nodiscard]] rom::Result<sim::contest::StageRules> readContestRules(const rom::Image &image);
+// The player's play until the stage's screens exist (O231): no Dance presses, and in each Acting turn the first of the
+// contest Pokémon's moves to judge 0 (the stage shows the next one it may when that one was last turn's).
+[[nodiscard]] sim::contest::PlayerPlay defaultContestPlay(const sim::wild::State &wild, const script::ScriptState &scripts);
 
 // The simulation: the field's state and its step. Knows nothing of drawing.
 class Game {
@@ -95,6 +102,9 @@ public:
 	// nickname with letters other than spaces becomes its nickname and counts game record 0x31. The script goes on at
 	// the next step. Refused with no hatch scene open.
 	[[nodiscard]] rom::Result<void> closeHatch(std::vector<std::uint16_t> nickname);
+	// 257's stage closes (docs/design/contest.md): the stage is played with the player's play and each record's place
+	// written; the field generator goes on from the stage's draws. Refused with no stage open.
+	[[nodiscard]] rom::Result<void> closeContestStage(const sim::contest::PlayerPlay &play);
 	// 548's move-learning screen closes (script-commands/500-599.md, Command 548): with a slot, the member's move
 	// there becomes 548's, with the move's PP, and 549 then gives 0; with none, nothing changes. Refused with no such
 	// screen open, or a member or slot past the party's.
@@ -383,6 +393,9 @@ private:
 	std::vector<script::TutorBits> tutorSpecies_;  // 741's and 742's species table, from overlay 5
 	std::vector<std::array<std::uint16_t, 2>> zoneMusic_;  // 762's: each zone's music by day and by night
 	std::vector<script::ComputerEntrant> contestEntrants_;  // 250's computer entrants
+	sim::contest::StageRules contestRules_;  // the stage's tables; the contest's own values are 250's
+	[[nodiscard]] rom::Result<void> playContestStage(script::ScriptState &scripts,
+													 const sim::contest::PlayerPlay &play) const;
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::vector<std::uint16_t> prices_;  // by item, from wildWorld_
 	sim::mart::GoodsData goods_;         // the shops of goods', from the ARM9 code and overlay 7

@@ -282,6 +282,14 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 	if (serveAtOnce(scripts) && startSave_) {
 		startSave_->extraSaveMade = true;
 	}
+	// 257's stage: until its screens are made, played at once with the player's default play (O231).
+	if (scripts.screen == script::Screen::ContestStage) {
+		if (auto played = playContestStage(scripts, defaultContestPlay(wild_, scripts)); !played) {
+			scriptError_ = "command 257: " + played.error().message;
+			scripts.contexts.clear();
+			scripts.screen.reset();
+		}
+	}
 	world_->follow(state, scripts);
 	const std::uint16_t zoneBefore = state.zone;
 	if (auto placed = world_->place(state, scripts); !placed) {

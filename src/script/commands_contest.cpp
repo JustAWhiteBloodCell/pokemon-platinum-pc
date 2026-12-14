@@ -82,8 +82,8 @@ Result<Flow> onSetUpContest(Machine &m) {
 	const auto daySeconds = static_cast<std::uint32_t>(*m.input().clockSeconds % kDaySeconds);
 	m.state().fieldSeed = static_cast<std::uint16_t>(daySeconds * (*from + kReseedAdd));
 	const auto draw = [&] { return fieldDraw(m, "250").value_or(0); };
-	draw();  // the stage set
-	draw();  // the third judge
+	const std::uint16_t stageDraw = draw();
+	const std::uint16_t judgeDraw = draw();
 	const ContestRules rules{.rank = static_cast<std::uint8_t>(rank),
 							 .category = static_cast<std::uint8_t>(category),
 							 .mode = static_cast<std::uint8_t>(mode),
@@ -102,6 +102,8 @@ Result<Flow> onSetUpContest(Machine &m) {
 											 .entrants = *picked,
 											 .seedBefore = *from,
 											 .flashFrames = 0,
+											 .stageDraw = stageDraw,
+											 .judgeDraw = judgeDraw,
 											 .places = std::nullopt};
 	return Flow::Continue;
 }
@@ -128,6 +130,20 @@ Result<Flow> holdContest(Machine &m, std::uint16_t command, std::uint16_t frames
 	}
 	m.context().until = Until::Frames;
 	m.context().wait = static_cast<std::uint16_t>(frames - 1);
+	return Flow::Yield;
+}
+
+// 257 (docs/design/contest.md, What the script gives and takes): opens the contest's stage and waits until whoever
+// plays it closes it, writing each record's place.
+Result<Flow> onRunContest(Machine &m) {
+	auto contest = contestOf(m, 257);
+	if (!contest) {
+		return std::unexpected(contest.error());
+	}
+	(*contest)->places.reset();
+	m.state().screenFrames = 0;
+	m.state().screen = Screen::ContestStage;
+	m.context().until = Until::Screen;
 	return Flow::Yield;
 }
 
@@ -426,6 +442,7 @@ Result<Flow> onContestPrize(Machine &m) {
 void addContestCommands(Commands &c) {
 	c.set(Command::SetUpContest, onSetUpContest);
 	c.set(Command::OutfitSpin, onOutfitSpin);
+	c.set(Command::RunContest, onRunContest);
 	c.set(Command::CloseContest, onCloseContest);
 	c.set(Command::ContestSyncWait, onContestSyncWait);
 	c.set(Command::JoinContest, onJoinContest);

@@ -510,6 +510,7 @@ void playersRom() {
 	rematchTable(*image);
 	giratinaOriginBattle(*image, options);
 	friendshipChecker(*image, options);
+	contestStage(*image, options);
 	opening(*image, options);
 	saveThrough(*image, options);
 }

@@ -482,4 +482,46 @@ void textSpeed(const rom::Image &image, const apps::PlayOptions &options) {
 	std::printf("play_test: text speed: letters at slow, mid and fast, a press's speed-up and a page turn\n");
 }
 
+
+// 257's stage in play (docs/design/contest.md): closing it plays the stage on the contest's party member and the
+// table's computer entrants and writes each record's place; with none open it is refused. Stepping serves it at once.
+void contestStage(const rom::Image &image, apps::PlayOptions options) {
+	sim::battle::Battler lead;
+	lead.species = 387;
+	lead.level = 10;
+	lead.hp = lead.maxHp = 30;
+	lead.moves = {33, 45, 0, 0};
+	options.party = {lead};
+	options.zone = 117;
+	options.scripts = {};
+	options.scripts.fieldSeed = 0x1234;
+	options.scripts.screen = script::Screen::ContestStage;
+	script::ScriptState::Contest contest;
+	contest.mode = 2;
+	contest.entrants = {0, 2, 5};
+	options.scripts.contest = contest;
+	const auto placed = [](const apps::Game &g) {
+		auto p = g.scripts().contest ? g.scripts().contest->places : std::nullopt;
+		if (!p)
+			return false;
+		std::ranges::sort(*p);
+		return *p == std::array<std::uint8_t, 4>{0, 1, 2, 3};
+	};
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (made) {
+		apps::Game &g = **made;
+		PT_CHECK(g.closeContestStage(apps::defaultContestPlay(g.wild(), g.scripts())).has_value());
+		PT_CHECK(placed(g) && !g.scripts().screen && g.scripts().fieldSeed != 0x1234u);
+		PT_CHECK(!g.closeContestStage({}).has_value());
+	}
+	auto stepped = apps::Game::create(image, options);
+	PT_CHECK(stepped.has_value());
+	if (stepped) {
+		apps::Game &g = **stepped;
+		PT_CHECK(g.step({}, false).has_value());
+		PT_CHECK(placed(g) && !g.scripts().screen && g.scriptError().empty());
+	}
+}
+
 }  // namespace pt::play_test

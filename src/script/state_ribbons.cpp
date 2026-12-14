@@ -55,6 +55,8 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	}
 	put(out, held.seedBefore, 4);
 	put(out, held.flashFrames, 2);
+	put(out, held.stageDraw, 2);
+	put(out, held.judgeDraw, 2);
 	put(out, held.places ? 1 : 0, 1);
 	for (const std::uint8_t place : held.places.value_or(std::array<std::uint8_t, 4>{})) {
 		put(out, place, 1);
@@ -245,6 +247,8 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 		}
 		held.seedBefore = static_cast<std::uint32_t>(r.get(4));
 		held.flashFrames = static_cast<std::uint16_t>(r.get(2));
+		held.stageDraw = static_cast<std::uint16_t>(r.get(2));
+		held.judgeDraw = static_cast<std::uint16_t>(r.get(2));
 		const auto hasPlaces = r.get(1);
 		std::array<std::uint8_t, 4> places{};
 		for (std::uint8_t &place : places) {

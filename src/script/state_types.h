@@ -101,8 +101,9 @@ enum class Screen : std::uint8_t {
 	MulchBag = 17,  // 376 with 0: the bag on its Items pocket; the item picked goes to `screenWords[0]`, 0 for none
 	BerryBag = 18,  // 376 with another byte: the bag on its Berries pocket, as MulchBag
 	MoveLearn = 19,  // 548: party member `screenWords[0]` may learn move `screenWords[1]`; learning leaves kMoveLearnt
+	ContestStage = 20,  // 257: the contest's stage (docs/design/contest.md); closing it writes `Contest::places`
 };
-inline constexpr Screen kLastScreen = Screen::MoveLearn;
+inline constexpr Screen kLastScreen = Screen::ContestStage;
 // What 548's screen leaves in `screenWords[1]` when the move was learnt, and what 549 gives otherwise
 // (script-commands/500-599.md, Commands 548 and 549).
 inline constexpr std::uint16_t kMoveLearnt = 0, kMoveNotLearnt = 0xFF;

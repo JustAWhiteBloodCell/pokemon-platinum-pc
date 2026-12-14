@@ -106,6 +106,7 @@ void dayCareServed(const rom::Image &image, const apps::PlayOptions &base);
 void orbReturned(const rom::Image &image, const apps::PlayOptions &base);
 void oreburghTradeSaved(const rom::Image &image, const apps::PlayOptions &base);
 void friendshipChecker(const rom::Image &image, apps::PlayOptions options);
+void contestStage(const rom::Image &image, apps::PlayOptions options);
 void windworksDrifloon(const rom::Image &image, apps::PlayOptions options);
 void giratinaFormed(const rom::Image &image, apps::PlayOptions options);
 void deoxysFormed(const rom::Image &image, apps::PlayOptions options);

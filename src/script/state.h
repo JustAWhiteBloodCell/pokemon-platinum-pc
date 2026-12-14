@@ -368,6 +368,9 @@ struct ScriptState {
 		std::array<std::uint16_t, 3> entrants{};
 		std::uint32_t seedBefore = 0;
 		std::uint16_t flashFrames = 0;  // 273's flashes' frames left, counted down each frame; 274 waits for 0
+		// 250's first two draws (the field generator's high halves), from which the game takes the stage set and the
+		// third judge (how is being read).
+		std::uint16_t stageDraw = 0, judgeDraw = 0;
 		// Each record's place, 0 for first, once the stage (257) has run.
 		std::optional<std::array<std::uint8_t, 4>> places;
 		bool operator==(const Contest &) const = default;
