@@ -18,8 +18,10 @@ bonus, the next order), with `tests/contest_acting_test.cpp`. `src/sim/contest_c
 judge from the ROM's rules (overlay 17), with `tests/contest_choice_test.cpp`. `src/sim/contest_dance` reads the
 songs and gives a round's tempo, judges a step (`judge`, `points`) and plans a computer lead's steps (`planLead`),
 a computer backup's answers (`planBackup`), and plays a whole pass (`playPass`, seeded by `Draws::danceSeeds`), with
-`tests/contest_dance_test.cpp`, which replays a real contest's whole Dance. Still to come: the stage's state, 257 and
-the screens.
+`tests/contest_dance_test.cpp`, which replays a real contest's whole Dance. `src/sim/contest_stage` plays a whole
+stage (`playStage`): the mode's rounds from each entrant's condition, dress-up, moves and skill and the player's play,
+then the totals and places, with `tests/contest_stage_test.cpp`. The Dance's lead order and Acting's first order are
+given to it (`StageOrders`; how the game sets them is being read). Still to come: 257 and the screens.
 
 ## What the script gives and takes
 
