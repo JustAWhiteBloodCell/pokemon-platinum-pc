@@ -68,6 +68,9 @@ using Scores = std::array<std::array<std::int16_t, kEntrants>, kRounds>;
 class Draws {
 public:
 	explicit Draws(std::uint32_t field) : field_{field} {}
+	// Acting's effect 14: the next turn's positions, as draws r % 4, r % 3, r % 2 and r % 1 each take one of the
+	// positions left, for entrants 0-3 in turn.
+	[[nodiscard]] std::array<std::uint8_t, kEntrants> positions();
 	// The results' tie draws, one for each entrant in order.
 	[[nodiscard]] std::array<std::uint16_t, kEntrants> ties();
 	[[nodiscard]] std::uint32_t field() const { return field_.state; }

@@ -1,0 +1,123 @@
+// The contest's Acting round (docs/design/contest.md, Acting): appeals, voltage, the share bonus, the next turn's
+// order and the effects that change them, worked by hand from the explainer's reading. Synthetic base points.
+#include <cstdint>
+#include <vector>
+
+#include "rom_fixture.h"
+#include "sim/contest_acting.h"
+
+using namespace pt;
+using test::failures;
+
+namespace {
+
+namespace sa = sim::contest::acting;
+namespace sc = sim::contest;
+
+constexpr std::uint8_t kCoolKind = 0, kBeautyKind = 1, kCuteKind = 2;
+constexpr std::uint8_t kPlain = 0, kFirst = 1, kKeeps = 7, kDoubles = 11, kShuffles = 14, kAllOnOne = 9;
+
+sa::BasePoints base() {
+	sa::BasePoints b{};
+	b.fill(20);
+	b[kShuffles] = 10;
+	return b;
+}
+
+sa::Choice show(std::uint16_t move, std::uint8_t kind, std::uint8_t judge, std::uint8_t effect = kPlain) {
+	return {.move = move, .effect = effect, .kind = kind, .judge = judge};
+}
+
+void reads() {
+	std::vector<std::uint8_t> table(sa::kEffects * sa::kEffectRecord);
+	table[4] = 30;
+	table[sa::kEffectRecord + 4] = 10;
+	auto b = sa::readBasePoints(table);
+	PT_CHECK(b && (*b)[0] == 30 && (*b)[1] == 10 && (*b)[2] == 0);
+	table.pop_back();
+	PT_CHECK(!sa::readBasePoints(table));
+}
+
+void plainTurn() {
+	sa::Round r{.category = 0, .specialJudge = 2};
+	sc::Draws d{0};
+	// Two cool moves to judge 0 (voltage 10, then 20), a beauty move (no change) and a cute one (down, held at 0) to
+	// judge 1; each shares its judge with one other, +20.
+	auto t = sa::playTurn(r, {show(1, kCoolKind, 0), show(2, kCoolKind, 0), show(3, kBeautyKind, 1),
+							  show(4, kCuteKind, 1)},
+						  base(), d);
+	PT_CHECK(t && (t->appeal == std::array<int, sc::kEntrants>{40, 40, 40, 40}));
+	PT_CHECK((r.voltage == std::array<std::int8_t, sa::kJudges>{20, 0, 0}));
+	PT_CHECK((r.total == std::array<int, sc::kEntrants>{40, 40, 40, 40}));
+	// Equal appeals: the later performer goes earlier.
+	PT_CHECK((r.order == std::array<std::uint8_t, sc::kEntrants>{3, 2, 1, 0}) && r.turn == 1);
+	// Last turn's move may not be shown again.
+	PT_CHECK(!sa::mayShow(r, 0, 1) && sa::mayShow(r, 0, 5));
+	PT_CHECK(!sa::playTurn(r, {show(1, kCoolKind, 0), show(6, kCoolKind, 0), show(7, 0, 1), show(8, 0, 1)}, base(), d));
+	PT_CHECK(r.turn == 1);
+}
+
+void fullVoltage() {
+	sa::Round r{.category = 0, .specialJudge = 2, .voltage = {0, 0, 40}};
+	sc::Draws d{0};
+	// Judge 2 fills at the special judge: +80, alone on it +30; the judge's voltage starts again at 0.
+	auto t = sa::playTurn(r, {show(1, kCoolKind, 2), show(2, kBeautyKind, 0), show(3, kBeautyKind, 1),
+							  show(4, kBeautyKind, 1)},
+						  base(), d);
+	PT_CHECK(t && t->appeal[0] == 20 + 80 + 30 && t->voltageBonus[0] == 80);
+	PT_CHECK(r.voltage[2] == 0);
+	// Lowest appeal first: 2 and 3 share judge 1 (40, the later first), 1 is alone on judge 0 (50), then 0 (130).
+	PT_CHECK((r.order == std::array<std::uint8_t, sc::kEntrants>{3, 2, 1, 0}));
+	r = sa::Round{.category = 0, .specialJudge = 2, .voltage = {40, 0, 0}};
+	t = sa::playTurn(r, {show(1, kCoolKind, 0), show(2, kBeautyKind, 1), show(3, kBeautyKind, 1),
+						 show(4, kBeautyKind, 2)},
+					 base(), d);
+	PT_CHECK(t && t->voltageBonus[0] == 50);
+}
+
+void effects() {
+	sc::Draws d{0};
+	sa::Round r{.category = 0};
+	// Effect 1: first next turn though its appeal is the highest; effect 11: next turn's appeal doubles; effect 7
+	// keeps its move open.
+	auto t = sa::playTurn(r, {show(1, kBeautyKind, 0, kFirst), show(2, kBeautyKind, 1, kDoubles),
+							  show(3, kBeautyKind, 2, kKeeps), show(4, kBeautyKind, 2)},
+						  base(), d);
+	PT_CHECK(t && r.order[0] == 0);
+	PT_CHECK(r.doubled[1] && sa::mayShow(r, 2, 3) && !sa::mayShow(r, 3, 4));
+	t = sa::playTurn(r, {show(5, kBeautyKind, 0), show(6, kBeautyKind, 1), show(3, kBeautyKind, 2),
+						 show(7, kBeautyKind, 2)},
+					 base(), d);
+	PT_CHECK(t && t->appeal[1] == 20 * 2 + 30 && t->appeal[0] == 20 + 30);
+
+	// Effect 14: the next turn's positions are drawn, r % 4, r % 3, r % 2, r % 1 for entrants 0-3.
+	constexpr std::uint32_t kSeed = 0xBEEF;
+	sim::Lcg field{kSeed};
+	std::vector<std::uint8_t> left{0, 1, 2, 3};
+	std::array<std::uint8_t, sc::kEntrants> expected{};
+	for (std::uint8_t k = 0; k < sc::kEntrants; ++k) {
+		const auto at = field.next() % left.size();
+		expected[left[at]] = k;
+		left.erase(left.begin() + static_cast<std::ptrdiff_t>(at));
+	}
+	sc::Draws drawn{kSeed};
+	r = sa::Round{.category = 0};
+	t = sa::playTurn(r, {show(1, kBeautyKind, 0, kShuffles), show(2, kBeautyKind, 1), show(3, kBeautyKind, 2),
+						 show(4, kBeautyKind, 2)},
+					 base(), drawn);
+	PT_CHECK(t && r.order == expected && drawn.field() == field.state);
+
+	// An effect not read yet is refused.
+	r = sa::Round{};
+	PT_CHECK(!sa::playTurn(r, {show(1, 0, 0, kAllOnOne), show(2, 0, 0), show(3, 0, 0), show(4, 0, 0)}, base(), d));
+}
+
+}  // namespace
+
+int main() {
+	reads();
+	plainTurn();
+	fullVoltage();
+	effects();
+	return test::finish("contest_acting_test");
+}

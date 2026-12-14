@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <vector>
 
 namespace pt::sim::contest {
 
@@ -140,6 +141,17 @@ std::array<std::uint8_t, kEntrants> places(const std::array<int, kEntrants> &tot
 	std::array<std::uint8_t, kEntrants> out{};
 	for (std::uint8_t p = 0; p < kEntrants; ++p) {
 		out[order[p]] = p;
+	}
+	return out;
+}
+
+std::array<std::uint8_t, kEntrants> Draws::positions() {
+	std::vector<std::uint8_t> left{0, 1, 2, 3};
+	std::array<std::uint8_t, kEntrants> out{};
+	for (auto &p : out) {
+		const auto at = field_.next() % left.size();
+		p = left[at];
+		left.erase(left.begin() + static_cast<std::ptrdiff_t>(at));
 	}
 	return out;
 }
