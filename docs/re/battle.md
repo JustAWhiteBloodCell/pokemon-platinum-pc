@@ -382,8 +382,13 @@ same in format 2 (the trainer's at level 2, so the player did not rise), and in 
 Turtwig rising a level as the trainer's faints, 55 of 55 again. With a draw in place of the other's move, 23
 of 29.
 
-**Not measured, refused by the engine:** a battler both confused and paralysed (the explainer reads the coin
-as first, and the paralysis draw only after it moves), Own Tempo (20) on the target, Shield Dust (19) and
+**Confusion beside a status.** Asleep, the battler neither draws for its confusion nor counts it down; poisoned,
+badly poisoned or burned, nothing changes before its move; paralysed, the confusion draw comes first and the
+paralysis draw only when it does not hit itself (the explainer's reading). `confirmed` by `battle_turns.py`'s
+confstat cases, the player confused for 4 turns and poisoned, badly poisoned, burned, paralysed or asleep, using
+Tackle at the wild Starly's Tackle: 27 cases, 135 of 135 turns the same. With the paralysis draw first, 105 of 111.
+
+**Not measured, refused by the engine:** Own Tempo (20) on the target, Shield Dust (19) and
 Serene Grace (32) with Confusion, Supersonic under flags 2, 8 or 10 or on Own Tempo, Supersonic in a double
 battle, other condition bits, and a run, switch, ball or item while a battler is confused. The explainer also
 reads a substitute and Safeguard as blocking both moves; neither is played.

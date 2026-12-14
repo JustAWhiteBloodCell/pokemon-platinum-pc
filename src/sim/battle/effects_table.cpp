@@ -451,9 +451,6 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, cons
 	Battler &self = s.battlers[who];
 	self.condition &= ~kDestinyBond;  // the bond ends as its holder acts, before any check (battle-moves.md, Destiny Bond)
 	const bool confused = (self.condition & kConfusionTurns) != 0, biding = (self.condition & kBideTurns) != 0;
-	if (confused && self.status != 0) {
-		return fail(std::format("battle: battler {} both confused and with a status is not measured", who));
-	}
 	if (biding && (confused || (self.status & (kSleepTurns | kFreezeBit)) != 0)) {
 		return fail(std::format("battle: Bide's turns of battler {} confused, asleep or frozen are not measured", who));
 	}

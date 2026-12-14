@@ -1378,6 +1378,14 @@ CASES.update({
 		{**LONG, (1, 0x0C): u16(PERISH_SONG) + u16(33), (1, 0x2C): bytes([5, 35])}, flags=flags)
 	   for flags in (0x01, 0x05) for k in range(5)},
 })
+# Confusion beside a status (battle.md, Confusion): the player confused for 4 turns (the condition word +0x70) and
+# poisoned, badly poisoned, burned, paralysed or asleep for 3 turns, using Tackle at the wild Starly's Tackle.
+CONFUSED_STATUSES = {"poison": u16(0x08), "toxic": u16(0x0180), "burn": u16(0x10), "paralysis": u16(0x40),
+                     "sleep": u16(0x03)}
+CASES.update({f"confstat-{name}-{k}": Case(
+	WILD, (0xC4000000 + 0x1D2E3F5 * k + i * 0x10000) & 0xFFFFFFFF, None, 5,
+	{**LONG, (0, 0x6C): status, (0, 0x70): bytes([4])})
+	for i, (name, status) in enumerate(CONFUSED_STATUSES.items()) for k in range(6)})
 # Thief (168) and Covet (343), effect 105 (battle-moves.md, Thief and Covet): the wild Starly's Covet beside Tackle and
 # the trainer's Thief beside Tackle under flag 0x01, the player holding Soothe Bell (218, at +0x78) or nothing; and the
 # player's Thief while holding Soothe Bell, which takes nothing.

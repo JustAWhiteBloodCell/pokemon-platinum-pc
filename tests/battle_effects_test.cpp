@@ -172,14 +172,15 @@ void confusion() {
 		failed += t->actions[0].hit;
 	}
 	PT_CHECK(failed > 10);
-	// Refused: another condition bit, confused and kParalysed, a run while confused.
+	// Refused: another condition bit, a run while confused. Confused and paralysed is played: the paralysis draw
+	// comes only after the confusion draw (battle.md, Confusion beside a status).
 	BattleState other = wild(5);
 	other.battlers[1].condition = 0x80;
 	PT_CHECK(!step(other, {}, d));
 	BattleState both = wild(5);
 	both.battlers[1].condition = 3;
 	both.battlers[1].status = kParalysed;
-	PT_CHECK(!step(both, {}, d));
+	PT_CHECK(step(both, {}, d).has_value());
 	BattleState running = wild(5);
 	running.battlers[0].condition = 3;
 	PT_CHECK(!step(running, {.run = true}, d));
