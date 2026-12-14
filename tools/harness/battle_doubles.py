@@ -1241,6 +1241,11 @@ CASES.update({
 	**{f"forest-own{k}": Case((0x76000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
 	                          {**moves(0, 33, 33), **SOLID}, multi=True, forest=True) for k in range(8)},
 })
+# Baton Pass (226) in a double battle (battle-moves.md, Baton Pass): Eterna Forest's foe 1 (trainer 201, three
+# Pokemon) with Baton Pass alone, plain and with its Attack at +2 (stage byte 0x19), against the player's Tackle.
+CASES.update({f"forest-baton{k}": Case((0xB3000000 + 0x2F4051F * k) & 0xFFFFFFFF, 4,
+                                       {**FOREST_BASE, **moves(1, 226), **({(1, 0x19): bytes([8])} if k % 2 else {})},
+                                       multi=True, forest=True) for k in range(6)})
 # The partner's replacement (battle-doubles.md, Multi battles: the partner's replacement): beside Barry (607), the
 # partner at 1 HP so it falls on turn 1 and his next comes in, Tackle alone each side; and with the foes hitting hard,
 # so the partner and a foe may fall together; and every battler's own moves.

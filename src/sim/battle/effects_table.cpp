@@ -88,7 +88,7 @@ const Family kFocusFamily{.handler = playFocus, .user = true};
 const Family kTeleportFamily{.handler = playTeleport, .user = true};
 const Family kRoarFamily{.handler = playRoar, .chosen = true, .aimed = true};
 const Family kThiefFamily{.handler = playThief, .chosen = true, .aimed = true};
-const Family kBatonFamily{.handler = playBatonPass, .user = true, .battles = Battles::Singles};
+const Family kBatonFamily{.handler = playBatonPass, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kYawnFamily{.handler = playYawn, .chosen = true};

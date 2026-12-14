@@ -120,9 +120,15 @@ Result<void> playRoar(Context &c) {
 Result<std::size_t> passedTo(Context &c, const Bench &bench) {
 	BattleState &s = c.state;
 	const std::span<const Battler> members(bench.member.data(), bench.count);
-	if (c.who == 1) {
+	if (c.who % kSides == 1) {
+		// `likely`: in a double battle the picker draws once, its low bit the foe it weighs the members against
+		// (battle-moves.md, Baton Pass)
+		std::uint8_t opponent = 0;
+		if (s.count == kDoubleCount) {
+			opponent = (s.rng.next() & 1) != 0 ? kSides : 0;  // battler 2, else 0
+		}
 		return bench.count == 1 ? Result<std::size_t>{0} :
-		                          nextMember(members, s.battlers[1], s.battlers[0], c.data);
+		                          nextMember(members, s.battlers[c.who], s.battlers[opponent], c.data);
 	}
 	const auto places = std::span(bench.place).first(bench.count);
 	const auto at = c.choice.passTo ? std::ranges::find(places, *c.choice.passTo) : places.end();
@@ -135,7 +141,9 @@ Result<std::size_t> passedTo(Context &c, const Bench &bench) {
 // Baton Pass (battle-moves.md, Baton Pass): no draw of its own. It fails with no member on the user's side
 // to come in. Otherwise the user goes back, the member its trainer picks (`passedTo`) comes in, and the
 // stages and the kept bits of the condition and move-effect words pass to it; then the newcomer's ability
-// pass. One in a double battle and one onto Stealth Rock are refused.
+// pass. One onto Stealth Rock, and one by the second foe of a double battle, are refused.
+constexpr std::uint8_t kSecondFoe = 3;  // a double battle's battler 3
+
 Result<void> playBatonPass(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t side = c.who;
@@ -150,6 +158,9 @@ Result<void> playBatonPass(Context &c) {
 	}
 	if (hazardous(s, side)) {
 		return fail("battle: Baton Pass onto Stealth Rock or Toxic Spikes is not measured");
+	}
+	if (side == kSecondFoe) {
+		return fail("battle: Baton Pass by the second foe is not measured");
 	}
 	auto picked = passedTo(c, bench);
 	if (!picked) {

@@ -2568,10 +2568,17 @@ first trainer's lead at 200 HP, plain, with Attack +2 and Defence -2, and confus
 Energy: 12 cases, 60 of 60 turns the same. Without the stages passed, 17 of 26; with only Focus Energy or only
 the confusion count, 42 of 46.
 
+In a double battle the foes' picker draws once before the newcomer comes in (the replacement picker 0x0225BA88,
+its draw's low bit the opponent it weighs the members against, `likely`: `~/pt-explainer/out/baton-pass-double-draw.txt`
+2); then the same passes, each of a double battle's size. `confirmed` for the draw: `battle_doubles.py`'s
+forest-baton cases, Eterna Forest's multi battle with foe 1 (trainer 201) using Baton Pass alone, plain and at
+Attack +2, against the player's Tackle: 6 cases, 24 of 24 turns the same; without the draw, 18 of 24; without the
+stages passed, 21 of 24. Which opponent the low bit picks is a `guess`: either way, 24 of 24.
+
 **Not measured:** the bits passed other than the stages, Focus Energy and the confusion count (`likely`:
 Substitute, Leech Seed, Ingrain, Curse and others not named); which member the trainer's pick brings in when
-it differs from the party order (the cases' two reserves score alike); one in a double battle (refused); one
-onto Stealth Rock (refused).
+it differs from the party order (the cases' two reserves score alike); the player's side in a double battle
+(refused without its pick); one onto Stealth Rock (refused).
 
 ## Stealth Rock
 
