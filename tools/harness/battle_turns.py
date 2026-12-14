@@ -1326,6 +1326,24 @@ CASES.update({f"sg-{name}-enemy{flags:02x}-{k}": Case(
 	TRAINER, (0xBA800000 + 0x1D2E3F5 * k + move * 0x100 + flags) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=flags)
 	for name, move in SINGLES_CALLERS for flags in (0x01, 0x07) for k in range(6)})
+# Thief (168) and Covet (343), effect 105 (battle-moves.md, Thief and Covet): the wild Starly's Covet beside Tackle and
+# the trainer's Thief beside Tackle under flag 0x01, the player holding Soothe Bell (218, at +0x78) or nothing; and the
+# player's Thief while holding Soothe Bell, which takes nothing.
+HELD_ITEM, SOOTHE_BELL = 0x78, 218
+CASES.update({
+	**{f"thief-wild-{held}-{k}": Case(
+		WILD, (0xBB000000 + 0x1D2E3F5 * k + held * 0x100) & 0xFFFFFFFF, None, 4,
+		{**LONG, (1, 0x0C): u16(343) + u16(33), (1, 0x2C): bytes([25, 35]), (0, HELD_ITEM): u16(held)})
+	   for held in (0, SOOTHE_BELL) for k in range(5)},
+	**{f"thief-trainer-{held}-{k}": Case(
+		TRAINER, (0xBB800000 + 0x1D2E3F5 * k + held * 0x100) & 0xFFFFFFFF, None, 4,
+		{**LONG, (1, 0x0C): u16(168) + u16(33), (1, 0x2C): bytes([25, 35]), (0, HELD_ITEM): u16(held)}, flags=0x01)
+	   for held in (0, SOOTHE_BELL) for k in range(5)},
+	**{f"thief-player-{k}": Case(
+		WILD, (0xBC000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
+		{**LONG, (0, 0x0C): u16(168) + u16(33), (0, 0x2C): bytes([25, 35]), (0, HELD_ITEM): u16(SOOTHE_BELL)})
+	   for k in range(5)},
+})
 # Flag 2's Cosmic Power (battle-moves.md, Cosmic Power): Cosmic Power (322) beside Tackle under flags 0x07, at full HP,
 # at 60% and at 30%, with its Sp. Def at +0 or +2.
 CASES.update({f"cosmic2-{hp}-{sd}-{k}": Case(

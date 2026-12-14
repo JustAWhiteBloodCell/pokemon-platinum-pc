@@ -173,6 +173,7 @@ enum class Effect : std::uint16_t {
 	Tickle = 205,     // the target's Attack and Defense one stage down each
 	BrickBreak = 186,  // a hit that ignores Reflect and Light Screen and breaks both at the target's side
 	FalseSwipe = 101,  // a hit that leaves its target at least 1 HP
+	Thief = 105,       // Thief and Covet: a hit; the user takes the target's item, never on the foes' side
 	Payback = 230,    // double power at a target that has acted this turn
 	Assurance = 231,  // double power at a target that has lost HP this turn
 	Brine = 221,      // double power at a target at half its maximum HP or less

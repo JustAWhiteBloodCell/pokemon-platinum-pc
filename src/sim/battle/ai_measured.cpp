@@ -45,7 +45,7 @@ constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn, Effect:
 constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
                                      Effect::WakeUpSlap, Effect::Roost, Effect::Acupressure,
                                      Effect::Splash, Effect::Charge, Effect::Encore,
-                                     Effect::Copycat,
+                                     Effect::Copycat, Effect::Thief,
                                      Effect::Assist, Effect::MirrorMove,
                                      Effect::Return, Effect::FalseSwipe,
                                      Effect::KnockOff,

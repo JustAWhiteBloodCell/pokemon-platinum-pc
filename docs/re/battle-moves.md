@@ -1921,6 +1921,23 @@ friendship, which the records do not carry.
 **Not measured:** a Wonder Guard target (refused); whether the battler's byte follows the party's mid-battle; Return
 under flag 2 (refused).
 
+## Thief and Covet
+
+**Effect 105** (Thief 168, Covet 343) is a hit with no draw of its own: accuracy, critical hit and roll as for any
+hit. Then the user takes its target's held item, but never on the foes' side in a story battle: the steal command
+refuses a side-1 attacker unless the battle type has 0x04 or 0x80 (`likely`, from the explainer:
+`~/pt-explainer/out/thief-covet-105.txt`). On the player's side it takes nothing when the user holds an item or the
+target holds none, Mail, or the Griseous Orb, or has Sticky Hold or Multitype (the explainer's reading). The AI scores
+it as a hit under flags 0, 1 and 7; flag 2 has a block of its own (a draw at 50 for +1, or -2), refused.
+
+`confirmed` for the foes' side and the player's taking nothing: `battle_turns.py`'s thief cases, the wild Starly's
+Covet beside Tackle and the trainer's Thief beside Tackle under flag 0x01, the player holding Soothe Bell (at battler
++0x78) or nothing, and the player's Thief at the Starly, holding Soothe Bell: 20 cases, 80 of 80 turns the same. The
+singles record does not carry held items, so that nothing moved is the explainer's reading, not compared.
+
+**Not measured:** the player's side at a target with an item, where it would take it (refused); flag 2 (refused);
+the Frontier and link battles, where the foes' side steals.
+
 ## Copycat
 
 **Effect 242** (Copycat 383, Normal, status, target 0x01) plays the last move any battler used in the battle (ctx

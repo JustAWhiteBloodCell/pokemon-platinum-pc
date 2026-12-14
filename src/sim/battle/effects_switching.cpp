@@ -168,6 +168,21 @@ Result<void> playBatonPass(Context &c) {
 	return {};
 }
 
+// Thief and Covet (battle-moves.md, Thief and Covet): a plain hit, no draw of its own. The foes' side never takes an
+// item in a story battle; the player's side, holding none, would take its target's, which is refused.
+Result<void> playThief(Context &c) {
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	if (c.who % kSides == 0 && c.state.battlers[c.who].item == 0 && c.state.battlers[target].item != 0) {
+		return fail("battle: Thief or Covet by the player's side at a target with an item is not measured");
+	}
+	Move strike = c.move;
+	strike.effect = raw(Effect::PlainDamage);
+	Context hit{.state = c.state, .who = c.who, .choice = c.choice, .move = strike, .data = c.data,
+	            .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	            .previous = c.previous};
+	return playDamage(hit);
+}
+
 // U-turn (battle-moves.md, U-turn): a hit with no chance draw; then, with the user and its target standing
 // and a member of the user's side able to fight, the user goes back and the member its trainer picks as
 // after a faint comes in, or the member the player chose with the move, with no pass of its own. One that

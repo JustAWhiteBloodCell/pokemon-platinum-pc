@@ -225,6 +225,7 @@ Result<void> playRoar(Context &c);
 Result<std::size_t> passedTo(Context &c, const Bench &bench);
 Result<void> playBatonPass(Context &c);
 Result<void> playUTurn(Context &c);
+Result<void> playThief(Context &c);
 Result<void> playTeleport(Context &c);
 Result<void> play(Context &c, const Move &m);
 // A move another move called (Metronome, Copycat, Assist, Mirror Move), played as `play` does; one that starts a lock
