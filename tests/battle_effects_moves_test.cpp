@@ -341,37 +341,38 @@ void aquaRing() {
 }
 
 // Perish Song's count at the turn's end (battle-moves.md, Perish Song): 1 off above 0; at 0 the battler faints and
-// a single battle ends, the other's mark gone with it, or waits for the player's member. A trainer's Pokémon
-// fainting from it is refused (O238).
+// a single battle ends, or waits for the player's member. Both at 0 together, and a trainer's Pokémon with a member
+// left, are refused.
 void perishFaint() {
 	Data d = data();
-	BattleState s = wild(19);
-	s.battlers[0].moves = {45, 0, 0, 0};
-	s.battlers[1].moves = {45, 0, 0, 0};
-	s.battlers[0].moveEffects |= kPerishing;
-	s.battlers[1].moveEffects |= kPerishing;
-	s.perish = {1, 2, 0, 0};
+	const auto marked = [](std::array<std::uint8_t, 4> counts, bool player, bool foe) {
+		BattleState s = wild(19);
+		s.battlers[0].moves = {45, 0, 0, 0};
+		s.battlers[1].moves = {45, 0, 0, 0};
+		s.battlers[0].moveEffects |= player ? kPerishing : 0;
+		s.battlers[1].moveEffects |= foe ? kPerishing : 0;
+		s.perish = counts;
+		return s;
+	};
+	BattleState s = marked({1, 2, 0, 0}, true, true);
 	auto t = step(s, {.enemySlot = 0}, d);
 	PT_CHECK(t && !s.over && s.perish[0] == 0 && s.perish[1] == 1);
 	t = step(s, {.enemySlot = 0}, d);
-	PT_CHECK(t && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0);
-	PT_CHECK((s.battlers[1].moveEffects & kPerishing) == 0 && s.perish[1] == 0);
-	// With a member left the player's replacement is waited for.
-	BattleState kept = wild(19);
-	kept.battlers[0].moves = {45, 0, 0, 0};
-	kept.battlers[1].moves = {45, 0, 0, 0};
-	kept.battlers[0].moveEffects |= kPerishing;
-	kept.battlers[1].moveEffects |= kPerishing;
+	PT_CHECK(t && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0 && s.perish[1] == 0);
+	BattleState both = marked({0, 0, 0, 0}, true, true);
+	PT_CHECK(!step(both, {.enemySlot = 0}, d));
+	BattleState kept = marked({0, 0, 0, 0}, true, false);
 	kept.playerReserves = 1;
 	t = step(kept, {.enemySlot = 0}, d);
-	PT_CHECK(t && !kept.over && kept.replacing == 0 && kept.battlers[0].hp == 0 && kept.battlers[1].hp > 0);
-	BattleState foe = wild(19);
+	PT_CHECK(t && !kept.over && kept.replacing == 0 && kept.battlers[0].hp == 0);
+	BattleState foe = marked({0, 0, 0, 0}, false, true);
 	foe.kind = Kind::Trainer;
-	foe.reserves = 0;
-	foe.battlers[0].moves = {45, 0, 0, 0};
-	foe.battlers[1].moves = {45, 0, 0, 0};
-	foe.battlers[1].moveEffects |= kPerishing;
-	PT_CHECK(!step(foe, {.enemySlot = 0}, d));
+	t = step(foe, {.enemySlot = 0}, d);
+	PT_CHECK(t && foe.over && foe.battlers[1].hp == 0);
+	BattleState reserved = marked({0, 0, 0, 0}, false, true);
+	reserved.kind = Kind::Trainer;
+	reserved.reserves = 1;
+	PT_CHECK(!step(reserved, {.enemySlot = 0}, d));
 }
 
 // Torment (battle-moves.md, Torment): the mark after the accuracy draw, a second fails, and the move used last is

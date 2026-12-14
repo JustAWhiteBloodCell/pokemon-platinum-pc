@@ -88,7 +88,7 @@ std::vector<Place> readOrder(std::istream &in) {
 constexpr std::uint8_t kDoubleKind = 2;
 
 // Effects play refuses as they act in nearly every battle with them, counted as refused up front: Perish Song's
-// faint of a trainer's Pokémon, or of one with a member left (open-items.md O238).
+// faint of both battlers at once (open-items.md O238).
 constexpr std::array kRefusedAsTheyAct{sim::battle::raw(sim::battle::Effect::PerishSong)};
 
 std::set<std::string> refusals(const sim::battle::Battler &b, const sim::battle::Data &data, bool doubles) {

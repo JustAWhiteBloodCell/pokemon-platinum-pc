@@ -826,29 +826,31 @@ with the test below 50%, 96 of 111; with no +1, 132 of 140; with no -1, 146 of 1
 mark 0x20 in its move-effect word and a count of 3 (battler +0x88 bits 13-14), unless it has a count already or
 Soundproof; when none gets one, the move fails. Then the pass when it takes and one at the end, as Yawn. At each
 turn's end, in the turn's order, a battler with a count above 0 loses 1, with no draw; one at 0 loses the mark and
-faints, at the fourth turn's end from the use. In a single battle only the first to faint does: the other, at 0
-too, does not faint, and its mark is gone in the game's record, with a member left to send in or not. With none the
-battle ends; with one the player's member comes in after the turn's record, as after a poison faint (battle.md, A
-faint at the turn's end; the wait for it `likely`). A switch ends the count; Baton Pass hands on
-the mark and the count (`likely`; the explainer: `~/pt-explainer/out/perish-song-114.txt`,
-`open-guesses-ranked.txt` A2). The AI: flag 0 gives -10 at a target with a count, with no draw; no other flag reads
-it, so flag 5's status rule applies.
+faints, at the fourth turn's end from the use, its experience given as after a hit. Two at 0 together both faint,
+one after the other: both marks go first, and the second faint comes some 700 to 800 frames after the first. With
+the player's Pokémon down the experience step finds no living participant, so none is given. A switch ends the
+count; Baton Pass hands on the mark and the count (`likely`; the explainer:
+`~/pt-explainer/out/perish-song-114.txt`, `open-guesses-ranked.txt` A2). The AI: flag 0 gives -10 at a target with a
+count, with no draw; no other flag reads it, so flag 5's status rule applies.
 
-`confirmed` by `battle_turns.py`'s perish cases: the wild Starly's beside Tackle at the player's Tackle, and with the
-player's Soundproof; the player's own at the Starly's Tackle; the trainer's beside Tackle under flags 0x01 and 0x05:
-25 cases, 96 of 100 turns the same, and 4 refused. The 13 fourth turns show the faint of the player's Pokémon, the
-Starly's beside the player's Soundproof, or the trainer's: HP and draws the same in all 13, and the battle ends
-there. The perish-two cases, the wild Starly's Perish Song at the player with a second member, sent in after the
-faint: 5 cases, 39 of 39 turns the same, 5 faints. Without the pass when it takes, 17 of 42; without flag 0's -10,
-77 of 83.
+`confirmed` by `battle_turns.py`'s perish cases: the wild Starly's beside Tackle at the player's Tackle, and with
+the player's Soundproof; the player's own at the Starly's Tackle; the trainer's beside Tackle under flags 0x01 and
+0x05: 25 cases, 89 of 100 turns the same, and 11 refused: the fourth turns where both faint. The 2 lone faints, the
+Starly's beside the player's Soundproof, end the battle with the experience given. Without the pass when it takes,
+17 of 42; without flag 0's -10, 77 of 83. Both faints, and no experience after them: the perish-trainer, perish-wild
+and perish-two cases run with exec watches on the game's faint and experience steps (the explainer's
+`~/pt-explainer/out/perish-faint-experience-O238.txt`): the faint step runs twice, for the faster battler and then
+the other; the experience step runs once each, and for the first finds no living member to pay. The records are
+taken between the two faints, so they show the second battler standing.
 
-**Not measured:** a trainer's Pokémon fainting from its count (O238): the game's records show the faint and the
-draws, but no experience given, with the record taken 300, 500 or 700 frames after it; refused. A faint from the
-count with a member left on the trainer's side: the perish-reserve cases show the trainer switching out first,
-which play refuses. The trainer AI's switch from Perish Song about to end (battle.md, The enemy's switch;
-refused). As these come up in nearly every trainer battle with the move, pt_story counts Perish Song as refused up
-front until they play. Perish Song in a double battle (refused); the user's Mold Breaker beside Soundproof
-(refused); where among the turn's end steps the count falls (nothing draws or faints there).
+**Not measured:** both battlers at 0 together in a single battle (O238): which side wins, and what follows; refused.
+The player's lone faint with a member left waits for it, as after a poison faint (battle.md, A faint at the turn's
+end; `likely`, no case). A faint from the count with a member left on the trainer's side: the perish-reserve cases
+show the trainer switching out first, which play refuses. The trainer AI's switch from Perish Song about to end
+(battle.md, The enemy's switch; refused). As these come up in nearly every trainer battle with the move, pt_story
+counts Perish Song as refused up front until they play. Perish Song in a double battle (refused); the user's Mold
+Breaker beside Soundproof (refused); where among the turn's end steps the count falls (nothing draws or faints
+there).
 
 ## Yawn
 

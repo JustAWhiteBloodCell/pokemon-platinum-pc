@@ -176,45 +176,46 @@ Result<void> drowsyStep(BattleState &state, const Data &data) {
 }
 
 // Perish Song's count at the turn's end, in the turn's order, with no draw (battle-moves.md, Perish Song): 1 off
-// while above 0; at 0 the mark goes and the battler faints. In a single battle only the first faints: the other's
-// mark goes too, with no faint. The battle ends there unless the player has a member left, which is then waited
-// for. A trainer's Pokémon (its experience, O238) is refused.
+// while above 0; at 0 the mark goes and the battler faints, the experience as after a hit. In a single battle a
+// faint ends the battle, unless the player has a member left, which is then waited for. Both battlers at 0 together
+// (both faint, one after the other), and a trainer's Pokémon with a member left, are refused.
 Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order) {
-	for (std::size_t i = 0; i < std::min<std::size_t>(state.count, order.size()); ++i) {
+	const auto due = [&](std::uint8_t b) {
+		return b < state.perish.size() && (state.battlers[b].moveEffects & kPerishing) != 0 &&
+		       state.battlers[b].hp != 0 && state.perish[b] == 0;
+	};
+	const std::size_t last = std::min<std::size_t>(state.count, order.size());
+	const auto fainting = std::count_if(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(last), due);
+	if (state.count == kSides && fainting > 1) {
+		return fail("battle: both battlers fainting from Perish Song is not measured");
+	}
+	for (std::size_t i = 0; i < last; ++i) {
 		const std::uint8_t b = order[i];
-		if (b >= state.perish.size()) {
-			continue;
-		}
-		Battler &x = state.battlers[b];
-		if ((x.moveEffects & kPerishing) == 0 || x.hp == 0) {
+		if (b >= state.perish.size() || (state.battlers[b].moveEffects & kPerishing) == 0 ||
+		    state.battlers[b].hp == 0) {
 			continue;
 		}
 		if (state.perish[b] != 0) {
 			--state.perish[b];
 			continue;
 		}
+		Battler &x = state.battlers[b];
 		x.moveEffects &= ~kPerishing;
 		x.hp = 0;
-		turn.perished[b] = true;
+		if (state.count == kSides && b == 1 && state.reserves > 0) {
+			return fail("battle: a trainer's Pokémon fainting from Perish Song with a member left is not measured");
+		}
 		if (auto r = knockedOut(state, b, data, turn); !r) {
 			return r;
 		}
 		if (state.count == kSides) {
-			if (b == 1 && (state.reserves > 0 || state.kind == Kind::Trainer)) {
-				return fail(std::format("battle: battler {} fainting from Perish Song with a member left is not "
-				                        "measured", b));
-			}
-			for (std::size_t o = 0; o < kSides; ++o) {
-				state.battlers[o].moveEffects &= ~kPerishing;
-				state.perish[o] = 0;
-			}
 			// With a member left the player's replacement follows, as after any faint at the turn's end.
 			state.over = b == 1 || state.playerReserves == 0;
-			break;
 		}
 	}
 	return {};
 }
+
 
 // Leech Seed's loss at the turn's end, after the held items and before poison: an eighth of the maximum HP,
 // at least 1, to the battler in the seeder's slot while it stands; none with Magic Guard (battle-moves.md,
