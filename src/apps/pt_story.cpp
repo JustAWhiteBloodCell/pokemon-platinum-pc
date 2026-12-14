@@ -86,12 +86,16 @@ std::vector<Place> readOrder(std::istream &in) {
 // A trainer's battle kind for a double battle (formats/trainer.h).
 constexpr std::uint8_t kDoubleKind = 2;
 
+// Effects play refuses as they act in nearly every battle with them, counted as refused up front: Perish Song's
+// faint of a trainer's Pokémon, or of one with a member left (open-items.md O238).
+constexpr std::array kRefusedAsTheyAct{sim::battle::raw(sim::battle::Effect::PerishSong)};
+
 std::set<std::string> refusals(const sim::battle::Battler &b, const sim::battle::Data &data, bool doubles) {
 	using namespace sim::battle;
 	std::set<std::string> out;
 	const char *battle = doubles ? "a double" : "a single";
 	for (const std::uint16_t m : b.moves) {
-		if (m != 0 && !played(m, data)) {
+		if (m != 0 && (!played(m, data) || std::ranges::contains(kRefusedAsTheyAct, data.moves[m].effect))) {
 			out.insert(std::format("move {} (effect {})", m, data.moves[m].effect));
 		} else if (m != 0 && !playedIn(m, data, doubles)) {
 			out.insert(std::format("move {} (effect {}) in {} battle", m, data.moves[m].effect, battle));

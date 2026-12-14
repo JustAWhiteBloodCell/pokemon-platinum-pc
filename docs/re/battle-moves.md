@@ -840,7 +840,8 @@ there. Without the pass when it takes, 17 of 42; without flag 0's -10, 77 of 83.
 
 **Not measured:** a trainer's Pokémon fainting from its count (O238): the game's records show the faint and the
 draws, but no experience given, with the record taken 300, 500 or 700 frames after it; refused. A faint from the
-count with a member left to send (refused). The trainer AI's switch from Perish Song about to end (battle.md, The
+count with a member left to send (refused). As these come up in nearly every battle with the move, pt_story
+counts Perish Song as refused up front until they play. The trainer AI's switch from Perish Song about to end (battle.md, The
 enemy's switch; refused); Perish Song in a double battle (refused); the user's Mold Breaker beside Soundproof
 (refused); where among the turn's end steps the count falls (nothing draws or faints there).
 
