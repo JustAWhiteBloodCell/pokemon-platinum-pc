@@ -46,10 +46,10 @@ constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
                                      Effect::WakeUpSlap, Effect::Roost, Effect::Rest, Effect::Acupressure,
                                      Effect::Flail,
                                      Effect::Splash, Effect::Charge, Effect::Encore,
-                                     Effect::Rollout, Effect::Endure, Effect::Copycat,
+                                     Effect::Endure, Effect::Copycat,
                                      Effect::Assist, Effect::MirrorMove,
                                      Effect::Return, Effect::Frustration, Effect::FalseSwipe,
-                                     Effect::BugBite, Effect::KnockOff,
+                                     Effect::KnockOff,
                                      Effect::Chatter, Effect::FuryCutter, Effect::WorrySeed,
                                      Effect::HelpingHand, Effect::Tailwind};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7
@@ -70,7 +70,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 73> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 75> kMeasuredFlags{{
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -134,6 +134,8 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 73> kMeasuredFlags{{
 	{Effect::Ingrain, kRingFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::DoubleHit, kChantExpertFlags},
 	{Effect::Assurance, kMagnitudeFlags},  // battle-moves.md, Assurance
+	{Effect::BugBite, kMagnitudeFlags},    // battle-moves.md, Bug Bite and Pluck
+	{Effect::Rollout, kMagnitudeFlags},    // battle-moves.md, Rollout: no flag 2 block; flag 5 not measured
 	{Effect::Gravity, kGravityFlags},
 	{Effect::Magnitude, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	{Effect::Mimic, kSportFlags},

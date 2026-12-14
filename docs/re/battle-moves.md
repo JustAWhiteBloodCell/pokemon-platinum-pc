@@ -2460,7 +2460,12 @@ one or two draws) and flag 3 are refused.
 
 `confirmed`: `battle_doubles.py`'s bite cases (below, with Knock Off).
 
-**Not measured:** a berry eaten and its effects (Starf's draws among them); Sticky Hold; flag 2.
+Flag 2 (`~/pt-explainer/out/effects-266-224-188.txt`): -1 at a target the move hits at half or less; else, on the
+AI's battler's turn of arrival (command 67, as Pursuit's), a draw at 64 for +1; then a draw at 128 for +1.
+`confirmed`: `battle_turns.py`'s r208 cases, Bug Bite beside Tackle under flags 0x07 at a plain player or a Fire
+one, four turns: with the Rollout cases, 72 of 72 turns the same; without the block, 48 of 54.
+
+**Not measured:** a berry eaten and its effects (Starf's draws among them); Sticky Hold; flag 3.
 
 ## Knock Off
 
@@ -2661,6 +2666,36 @@ the foes' 72 differ; with PP spent at each use, 23 and 37; with a miss not endin
 **Not measured:** Defense Curl's doubling (`likely`, from the code); a protected target (`guess`: its own path ends
 the lock, as a miss does); the battler kept from moving in the chain, asleep, paralysed or flinching (refused); a
 switch; Ice Ball; both foes in a chain at once (the record has no pick to open the turn).
+
+Flag 2 has no block for it (`~/pt-explainer/out/effect-117.txt`). `confirmed`: `battle_turns.py`'s r208 cases,
+Rollout beside Tackle under flags 0x07, with the Bug Bite cases above. Under flags 0x21 the same cases differ in
+who moves first from the second turn, in 3 of 6, with the same draws: flag 5 with Rollout is refused.
+
+## Snore
+
+**Effect 92** (Snore 173, Normal, special, power 40, accuracy 100, chance 30) is used through sleep: the turn's
+sleep check passes it, and it hits with a draw for the flinch, as Bite (Flinching). Awake, it makes the accuracy draw
+and fails, with a pass (`~/pt-explainer/out/refusals-embargo-painsplit-snore.txt`; that the accuracy draw comes
+first, from the records). The AI: flag 0 gives -8 when its battler is awake, flag 2 gives +2, with no draws.
+
+`confirmed`: `battle_turns.py`'s snore cases, the wild Starly's asleep for 3 or 5 turns against Tackle, and a
+trainer's beside Tackle under flags 0x01 and 0x07, asleep or awake: 24 cases, 105 of 105 turns the same. Awake with
+no accuracy draw, one draw short; without flag 2's +2, 89 of 93; without flag 0's -8, 78 of 85.
+
+**Not measured:** Sleep Talk calling it; Soundproof on the target (`guess`: no draws); a double battle.
+
+## Sketch
+
+**Effect 95** (Sketch 166, status, accuracy 0, PP 1) makes no draw. The target's last used move takes the first
+slot holding Sketch for good, with the move's full PP, and a pass; then a pass either way. It fails with no last
+move, one the user knows, or Struggle, Sketch or Chatter (`~/pt-explainer/out/effect-95-sketch.txt`). No AI script
+has a term for it. A caught Pokémon keeps the battler's moves, so the copy stays.
+
+`confirmed`: `battle_turns.py`'s sketch cases, the wild Starly with Sketch alone or beside Tackle against the
+player's Tackle or Growl, four turns: 14 cases, 56 of 56 turns the same; with one pass, 2 draws short.
+
+**Not measured, refused by the engine:** Sketch by the player's side, whose party keeps the move after the battle;
+a transformed user (Transform is refused).
 
 ## Self-Destruct
 

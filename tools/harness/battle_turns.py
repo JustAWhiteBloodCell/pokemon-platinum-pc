@@ -1258,6 +1258,32 @@ CASES.update({f"assure2-{order}-{name}-{k}": Case(
 	for i, (order, extra) in enumerate(ORDER.items())
 	for j, (name, setup) in enumerate({"plain": {}, "resisted": {(0, TYPES): bytes([1, 1])},
 	                                   "rough": {(1, ABILITY): bytes([24])}}.items()) for k in range(4)})
+# Snore (173, effect 92; battle-moves.md, Snore): the wild Starly's, asleep for 3 or 5 turns, against the player's
+# Tackle; and a trainer's beside Tackle under flags 0x01 and 0x07, asleep or awake.
+CASES.update({f"snore-wild-{sleep}-{k}": Case(WILD, (0xD1000000 + 0x1D2E3F5 * k + sleep) & 0xFFFFFFFF, None, 5,
+	{**LONG, (1, 0x6C): bytes([sleep]), (1, 0x0C): u16(173), (1, 0x2C): bytes([15]), **player_move(33)})
+	for sleep in (3, 5) for k in range(5)})
+CASES.update({f"snore-ai{flags:x}-{sleep}-{k}": Case(
+	TRAINER, (0xD1800000 + 0x1D2E3F5 * k + flags * 0x100 + sleep) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x6C): bytes([sleep]), (1, 0x0C): u16(173) + u16(33), (1, 0x2C): bytes([15, 35])}, flags=flags)
+	for flags in (0x01, 0x07) for sleep in (0, 4) for k in range(4)})
+# Sketch (166, effect 95; battle-moves.md, Sketch): the wild Starly's, beside Tackle or alone, against the player's
+# Tackle or Growl; four turns.
+CASES.update({f"sketch-{name}-{k}": Case(WILD, (0xD2000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): moves, (1, 0x2C): pp, **player_move(player)})
+	for i, (name, moves, pp, player) in enumerate((("alone", u16(166), bytes([1]), 33),
+	                                                ("tackle", u16(166) + u16(33), bytes([1, 35]), 33),
+	                                                ("growl", u16(166) + u16(33), bytes([1, 35]), 45)))
+	for k in range(5)})
+# Flag 2's Bug Bite (450) at a plain player or a Fire one (it resists Bug), and Rollout (205) under flags 0x21 and
+# 0x07, beside Tackle; and Bug Bite with the trainer's Pokémon sent in after a faint.
+CASES.update({f"r208-{name}-{k}": Case(
+	TRAINER, (0xD3000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35]), **extra}, flags=flags)
+	for i, (name, move, flags, extra) in enumerate((
+		("bite", 450, 0x07, {}), ("bite-fire", 450, 0x07, {(0, TYPES): bytes([10, 10])}),
+		("rollout21", 205, 0x21, {}), ("rollout7", 205, 0x07, {})))
+	for k in range(6)})
 # Ingrain (275) and Double Hit (458) beside Tackle under flags 0x07, which have no flag 2 block.
 CASES.update({f"r210-{name}-{k}": Case(
 	TRAINER, (0xCF000000 + 0x1D2E3F5 * k + move) & 0xFFFFFFFF, None, 4,

@@ -64,6 +64,11 @@ constexpr std::uint8_t kCurseTopStage = 9, kCurseHighStage = 7;
 // Spit Up (battle-moves.md, Stockpile, Spit Up and Swallow): with a count of 2 or more, a draw at 80 for +2.
 constexpr std::uint8_t kSpitCount = 2, kSpitOdds = 80;
 constexpr int kSpitFavour = 2;
+// Bug Bite and Pluck (battle-moves.md, Bug Bite and Pluck): -1 at a target they hit at half or less; else on
+// the AI's battler's turn of arrival a draw at 64 for +1, then a draw at 128 for +1.
+constexpr std::uint8_t kBiteArrivalOdds = 64, kBiteOdds = 128;
+// Snore (battle-moves.md, Snore): +2, with no draw.
+constexpr int kSnoreFavour = 2;
 // Pain Split (battle-moves.md, Pain Split): the same shape as Endeavor's, with its own HP lines.
 constexpr std::uint32_t kPainTargetHp = 80, kPainSecondHp = 60, kPainFirstHp = 40;
 // Feint (battle-moves.md, Feint): a draw at 64 to go on unless the target was seen to protect; a draw at 128 for +1
@@ -483,6 +488,19 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 		} else {
 			c.score[s] += 1;
 		}
+	}
+	if (m.effect == Effect::BugBite) {
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] -= 1;
+		} else {
+			if (!c.settled) {
+				c.chance(s, kBiteArrivalOdds, 1);
+			}
+			c.chance(s, kBiteOdds, 1);
+		}
+	}
+	if (m.effect == Effect::Snore) {
+		c.score[s] += kSnoreFavour;
 	}
 	if (m.effect == Effect::PainSplit) {
 		if (theirs < kPainTargetHp) {

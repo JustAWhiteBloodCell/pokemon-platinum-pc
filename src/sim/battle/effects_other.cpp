@@ -591,6 +591,31 @@ Result<void> playMimic(Context &c) {
 	return {};
 }
 
+// Sketch (battle-moves.md, Sketch): no draw; the target's last used move takes Sketch's slot for good, with
+// the move's full PP and a pass, and the pass at the end. It fails with no last move, one the user knows,
+// or Struggle, Sketch or Chatter. The player's, whose party keeps it after the battle, is not measured.
+Result<void> playSketch(Context &c) {
+	BattleState &s = c.state;
+	if (c.who % 2 == 0) {
+		return fail("battle: Sketch by the player's side is not measured");
+	}
+	Battler &self = s.battlers[c.who];
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	const std::uint16_t copied = s.used[target];
+	Action a = actionOf(c, target);
+	const auto slot = static_cast<std::size_t>(std::ranges::find(self.moves, c.id) - self.moves.begin());
+	a.hit = copied != 0 && copied < c.data.moves.size() && slot < self.moves.size() &&
+	        !std::ranges::contains(kUnsketchable, copied) && !std::ranges::contains(self.moves, copied);
+	if (a.hit) {
+		self.moves[slot] = copied;
+		self.pp[slot] = c.data.moves[copied].pp;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Splash (battle.md, Splash): nothing happens; no draw, a pass as for a move that takes, and the pass at the end.
 Result<void> playSplash(Context &c) {
 	Action a = actionOf(c, c.who);

@@ -19,6 +19,24 @@ std::unexpected<Error> fail(std::string message) {
 
 // A damaging move at its chosen foe, or at each standing battler it reaches in speed order, a battler down by then
 // skipped (battle-doubles.md, Double battles: spread moves; Discharge), then the pass at the move's end.
+// Snore (battle-moves.md, Snore): a hit with the move's chance to flinch, while its user sleeps; one awake
+// fails after the accuracy draw, with a pass.
+Result<void> playSnore(Context &c) {
+	BattleState &s = c.state;
+	if ((s.battlers[c.who].status & kSleepTurns) == 0) {
+		const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+		Action a = actionOf(c, target);
+		if (auto hit = aimHits(c, target, c.move); !hit) {
+			return std::unexpected(hit.error());
+		}
+		a.hit = false;
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	return playDamage(c);
+}
+
 Result<void> playDamage(Context &c) {
 	// Fake Out works only on the turn its user came in (battle-moves.md, Fake Out); a failure's draws are not
 	// measured.

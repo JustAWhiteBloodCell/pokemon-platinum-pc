@@ -52,6 +52,7 @@ inline constexpr int kLastBlast = -1;     // flag 0: Self-Destruct with both sid
 inline constexpr int kMementoSpAttack = -8;  // flag 0: Memento at a target's Special Attack at the limit
 inline constexpr int kScreenUp = -8;      // flag 0: a screen already on the side
 inline constexpr int kFullHp = -8;        // flag 0: Morning Sun at full HP
+inline constexpr int kSnoreAwake = -8;      // flag 0: Snore by a battler awake (battle-moves.md, Snore)
 inline constexpr int kCurseDefenceTop = -8;  // flag 0: Curse with only the Defence stage at the limit
 inline constexpr int kSafeguardUp = -8;   // flag 0: Safeguard already on the side
 inline constexpr int kMistUp = -8;        // flag 0: Mist already on the side (battle-moves.md, Mist)

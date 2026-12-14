@@ -129,6 +129,8 @@ enum class Effect : std::uint16_t {
 	HealBell = 102,   // Heal Bell and Aromatherapy: the user's side loses its statuses, the bench too
 	Substitute = 79,  // a quarter of the user's maximum HP makes a substitute that takes the hits
 	PainSplit = 91,   // the user and the target each get the average of their HP
+	Snore = 92,       // a hit with a chance to flinch, only while its user sleeps
+	Sketch = 95,      // the target's last move takes Sketch's slot for good, with its full PP
 	Magnitude = 126,  // every other battler, at a power one draw per use picks from 10 to 150
 	Selfdestruct = 7,  // Self-Destruct and Explosion: the user faints, every other battler hit at half defence
 	Encore = 90,      // the target repeats its last move: a count of 3-7, so 4-8 turn ends, the use's included
@@ -704,6 +706,8 @@ inline constexpr std::uint32_t kGravityAccuracyTop = 10, kGravityAccuracyShare =
 inline constexpr std::array<std::uint16_t, 6> kGrounded{19, 340, 26, 136, 150, 393};
 // The moves Mimic cannot copy: Metronome, Struggle, Sketch, Mimic, Chatter (battle-moves.md, Mimic).
 inline constexpr std::array<std::uint16_t, 5> kUnmimicable{118, 165, 166, 102, 448};
+// The last moves Sketch cannot copy: Struggle, Sketch and Chatter (battle-moves.md, Sketch).
+inline constexpr std::array<std::uint16_t, 3> kUnsketchable{165, 166, 448};
 // Mimic's copy: at most this PP; the copied slot's bit, kMimickedFirst << slot, in the counter word
 // (battle-moves.md, Mimic).
 inline constexpr std::uint8_t kMimicPp = 5;

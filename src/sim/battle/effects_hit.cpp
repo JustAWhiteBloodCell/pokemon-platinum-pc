@@ -373,7 +373,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		return r;
 	}
 	if (e == Effect::FlinchChance || e == Effect::Stomp || e == Effect::Twister || e == Effect::IceFang ||
-	    e == Effect::FireFang || e == Effect::ThunderFang || e == Effect::FakeOut) {
+	    e == Effect::FireFang || e == Effect::ThunderFang || e == Effect::FakeOut || e == Effect::Snore) {
 		bool flinched = false;
 		if (auto f = take(chanceToFlinch(s.rng, self, foe, m), flinched); !f) {
 			return f;
