@@ -1921,6 +1921,31 @@ friendship, which the records do not carry.
 **Not measured:** a Wonder Guard target (refused); whether the battler's byte follows the party's mid-battle; Return
 under flag 2 (refused).
 
+## Thunder and Blizzard
+
+**Effect 152** (Thunder 87, Electric, special, 120, accuracy 70, chance 30) is the paralysis chance's hit, and
+**effect 260** (Blizzard 59, Ice, special, 120, accuracy 70, chance 10, at both foes) the freeze chance's: the same
+draws in the same order (accuracy, critical hit, roll, then the chance). The accuracy draw is always made. Then
+Thunder in rain and Blizzard in hail hit whatever it gave, unless Cloud Nine or Air Lock is out. In sun Thunder's
+accuracy is 50 in place of 70, before the stages. Thunder reaches a target in the air from Fly or Bounce
+(`likely`; the explainer: `~/pt-explainer/out/blizzard-thunder-weather.txt`).
+
+`confirmed` by `battle_turns.py`'s blizz and thunder cases:
+- Blizzard: the wild Starly's and the trainer's (flags 0x07) beside Tackle, the player using Hail or Tackle; and the
+  player's at the Starly using Hail or Tackle. 35 cases, 175 of 175 turns the same.
+- Thunder: the wild Starly's beside Tackle with the player using Rain Dance, Sunny Day or Tackle, and the
+  trainer's under flags 0x07 in rain or none. 23 cases, 115 of 115 turns the same.
+- Without the sure hit in weather, 149 of 157 and 96 of 103; without Thunder's 50 in sun, 109 of 111.
+
+A knock-out by Blizzard is recorded 500 frames after it: at the usual 300, the experience was not yet given.
+
+The AI (`likely`): Thunder has no term of its own; flags 0, 1 and 7 score both as hits. Flag 2 has a Blizzard
+block: at a target that resists it or is immune, a draw at 50 for -3; else +1 in hail. The cases' choices were the
+same without the +1, so it is not shown.
+
+**Not measured:** Blizzard in a double battle (refused); Thunder at a target in the air (refused); either move
+beside Cloud Nine or Air Lock; the resisted Blizzard's draw under flag 2.
+
 ## Thief and Covet
 
 **Effect 105** (Thief 168, Covet 343) is a hit with no draw of its own: accuracy, critical hit and roll as for any

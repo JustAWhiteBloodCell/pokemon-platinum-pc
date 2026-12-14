@@ -111,7 +111,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 196> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 198> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::Thief, &kThiefFamily},  // battle-moves.md, Thief and Covet
 	{Effect::PriorityDamage, &kDamageFamily},
@@ -132,6 +132,8 @@ const std::array<std::pair<Effect, const Family *>, 196> kFamilies{{
 	{Effect::PoisonChance, &kDamageFamily},
 	{Effect::BurnChance, &kDamageFamily},
 	{Effect::FreezeChance, &kDamageFamily},
+	{Effect::Thunder, &kDamageFamily},   // battle-moves.md, Thunder and Blizzard
+	{Effect::Blizzard, &kDamageFamily},
 	{Effect::Flail, &kDamageFamily},
 	{Effect::BurnAndThaw, &kDamageFamily},
 	{Effect::FlinchChance, &kDamageFamily},
@@ -310,8 +312,8 @@ const std::array<std::pair<Effect, const Family *>, 196> kFamilies{{
 	{Effect::BatonPass, &kBatonFamily},
 }};
 
-// Damage-family effects played in a single battle only (battle-moves.md: Surf; Assurance).
-constexpr std::array kSinglesDamage{Effect::Surf, Effect::Assurance};
+// Damage-family effects played in a single battle only (battle-moves.md: Surf; Assurance; Thunder and Blizzard).
+constexpr std::array kSinglesDamage{Effect::Surf, Effect::Assurance, Effect::Blizzard};
 
 Battles battlesOf(const Move &m) {
 	const Family *f = familyOf(m);

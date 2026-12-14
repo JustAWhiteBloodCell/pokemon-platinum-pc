@@ -183,7 +183,7 @@ constexpr std::array kDamagingEffects{
     Effect::FakeOut,      Effect::RaiseAllChance, Effect::WakeUpSlap,   Effect::WeightPower, Effect::RaiseAttackChance, Effect::HighCritical,
     Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge, Effect::FreezeChance, Effect::Flail,
     Effect::Gust, Effect::Magnitude, Effect::Rage, Effect::HiddenPower, Effect::Selfdestruct, Effect::Rollout, Effect::SpitUp, Effect::Return, Effect::Frustration,
-    Effect::FalseSwipe, Effect::RapidSpin, Effect::Snore, Effect::Thief,
+    Effect::FalseSwipe, Effect::RapidSpin, Effect::Snore, Effect::Thief, Effect::Thunder, Effect::Blizzard,
     Effect::Payback, Effect::Assurance, Effect::BrickBreak, Effect::Bounce, Effect::Dig, Effect::FuryCutter, Effect::BugBite,
     Effect::KnockOff, Effect::UTurn, Effect::BeatUp,
     Effect::Chatter, Effect::Uproar, Effect::Rampage, Effect::Brine, Effect::Spout, Effect::Punishment, Effect::RaiseDefenceChance,

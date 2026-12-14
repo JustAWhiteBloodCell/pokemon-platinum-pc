@@ -1326,6 +1326,39 @@ CASES.update({f"sg-{name}-enemy{flags:02x}-{k}": Case(
 	TRAINER, (0xBA800000 + 0x1D2E3F5 * k + move * 0x100 + flags) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=flags)
 	for name, move in SINGLES_CALLERS for flags in (0x01, 0x07) for k in range(6)})
+# Blizzard (59, effect 260; battle-moves.md, Thunder and Blizzard): the wild Starly's beside Tackle, the player
+# using Hail (258) or Tackle; the trainer's under flags 0x07 the same; and the player's at the Starly, which uses
+# Hail beside Tackle or Tackle alone. A knock-out by Blizzard is recorded 500 frames after it: its animation is long.
+BLIZZARD, HAIL = 59, 258
+CASES.update({
+	**{f"blizz-wild-{w}-{k}": Case(
+		WILD, (0xBD000000 + 0x1D2E3F5 * k + used * 0x100) & 0xFFFFFFFF, None, 5,
+		{**LONG, **player_move(used, 10), (1, 0x0C): u16(BLIZZARD) + u16(33), (1, 0x2C): bytes([5, 35])}, settle=500)
+	   for w, used in (("hail", HAIL), ("none", 33)) for k in range(6)},
+	**{f"blizz-trainer-{w}-{k}": Case(
+		TRAINER, (0xBD800000 + 0x1D2E3F5 * k + used * 0x100) & 0xFFFFFFFF, None, 5,
+		{**LONG, **player_move(used, 10), (1, 0x0C): u16(BLIZZARD) + u16(33), (1, 0x2C): bytes([5, 35])},
+		flags=0x07)
+	   for w, used in (("hail", HAIL), ("none", 33)) for k in range(6)},
+	**{f"blizz-player-{w}-{k}": Case(
+		WILD, (0xBE000000 + 0x1D2E3F5 * k + foe * 0x100) & 0xFFFFFFFF, None, 5,
+		{**LONG, **player_move(BLIZZARD, 5), (1, 0x0C): u16(foe) + u16(33), (1, 0x2C): bytes([10, 35])}, settle=500)
+	   for w, foe in (("hail", HAIL), ("none", 33)) for k in range(6)},
+})
+# Thunder (87, effect 152): the wild Starly's beside Tackle, the player using Rain Dance (240), Sunny Day (241) or
+# Tackle; the trainer's under flags 0x07 in rain or none.
+THUNDER, RAIN_DANCE, SUNNY_DAY = 87, 240, 241
+CASES.update({
+	**{f"thunder-wild-{w}-{k}": Case(
+		WILD, (0xBE800000 + 0x1D2E3F5 * k + used * 0x100) & 0xFFFFFFFF, None, 5,
+		{**LONG, **player_move(used, 10), (1, 0x0C): u16(THUNDER) + u16(33), (1, 0x2C): bytes([10, 35])})
+	   for w, used in (("rain", RAIN_DANCE), ("sun", SUNNY_DAY), ("none", 33)) for k in range(6)},
+	**{f"thunder-trainer-{w}-{k}": Case(
+		TRAINER, (0xBF800000 + 0x1D2E3F5 * k + used * 0x100) & 0xFFFFFFFF, None, 5,
+		{**LONG, **player_move(used, 10), (1, 0x0C): u16(THUNDER) + u16(33), (1, 0x2C): bytes([10, 35])},
+		flags=0x07)
+	   for w, used in (("rain", RAIN_DANCE), ("none", 33)) for k in range(4)},
+})
 # Thief (168) and Covet (343), effect 105 (battle-moves.md, Thief and Covet): the wild Starly's Covet beside Tackle and
 # the trainer's Thief beside Tackle under flag 0x01, the player holding Soothe Bell (218, at +0x78) or nothing; and the
 # player's Thief while holding Soothe Bell, which takes nothing.

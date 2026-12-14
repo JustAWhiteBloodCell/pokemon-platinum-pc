@@ -73,14 +73,30 @@ bool unguarded(const Context &c, std::uint8_t target) {
 	       c.state.battlers[target].ability == raw(Ability::NoGuard);
 }
 
+// Thunder's accuracy in sun, in place of the move's before the stages (battle-moves.md, Thunder and Blizzard).
+constexpr std::uint8_t kThunderSunAccuracy = 50;
+
+// Thunder in rain and Blizzard in hail hit whatever the accuracy draw gave, but not beside Cloud Nine or Air Lock.
+bool sureInWeather(const BattleState &s, const Move &m) {
+	const Weather w = weatherAt(s);
+	return (m.effect == Effect::Thunder && w == Weather::Rain) || (m.effect == Effect::Blizzard && w == Weather::Hail);
+}
+
 // The accuracy draw; a protection, then Soundproof, makes the move miss after it.
 Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 	BattleState &s = c.state;
 	const std::uint8_t who = c.who;
 	const auto draw = static_cast<std::uint16_t>(s.rng.next());
+	Move aimed = m;
+	if (m.effect == Effect::Thunder && weatherAt(s) == Weather::Sun) {
+		aimed.accuracy = kThunderSunAccuracy;
+	}
 	Result<bool> hit = true;
 	if (!unguarded(c, target)) {
-		hit = hits(s.battlers[who], s.battlers[target], m, draw, s.gravity != 0, veiled(s, who, target));
+		hit = hits(s.battlers[who], s.battlers[target], aimed, draw, s.gravity != 0, veiled(s, who, target));
+	}
+	if (hit && sureInWeather(s, m)) {
+		hit = true;
 	}
 	if (hit && s.locked[target] != 0 && s.lockedBy[target] == who) {
 		hit = true;
@@ -320,13 +336,21 @@ Result<void> afterHit(Context &c, std::uint8_t target, Action &a) {
 	return {};
 }
 
+// Thunder's and Blizzard's chances are the paralysis and the freeze chance's (battle-moves.md, Thunder and Blizzard).
+Effect chanceOf(Effect e) {
+	if (e == Effect::Thunder) {
+		return Effect::ParalysisChance;
+	}
+	return e == Effect::Blizzard ? Effect::FreezeChance : e;
+}
+
 // The chance after a damaging hit, by the move's effect (battle.md: Paralysis, Confusion, Burn and poison, Stat drops
 // by chance, Wrap and Bind, Freeze, Flinching), then the after-hit hook of a Fire hit on a frozen target.
 Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
 	const Move &m = c.move;
-	const auto e = static_cast<Effect>(m.effect);
+	const auto e = chanceOf(static_cast<Effect>(m.effect));
 	const auto take = [](Result<bool> r, bool &into) -> Result<void> {
 		if (!r) {
 			return std::unexpected(r.error());
@@ -404,7 +428,7 @@ bool unhurt(const Move &m, const Battler &target, const formats::move::TypeTable
 }
 
 // The moves that reach a battler in the air, and underground (battle-moves.md, Bounce; Dig).
-constexpr std::array kReachAloft{Effect::Gust, Effect::Twister};
+constexpr std::array kReachAloft{Effect::Gust, Effect::Twister, Effect::Thunder};
 constexpr std::array kReachUnderground{Effect::Earthquake, Effect::Magnitude};
 
 // Whether `target` is in the air from Bounce or underground from Dig, out of the move's reach.

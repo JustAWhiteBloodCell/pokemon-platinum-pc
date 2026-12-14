@@ -20,6 +20,8 @@ enum class Effect : std::uint16_t {
 	Drain = 3,
 	BurnChance = 4,
 	FreezeChance = 5,  // damage, then a chance to freeze
+	Thunder = 152,     // the paralysis chance's; sure to hit in rain, accuracy 50 in sun, and reaches a flier
+	Blizzard = 260,    // the freeze chance's; sure to hit in hail
 	ParalysisChance = 6,
 	RaiseAttack = 10,
 	RaiseDefence = 11,

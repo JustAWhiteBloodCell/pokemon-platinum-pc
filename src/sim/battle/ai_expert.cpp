@@ -49,6 +49,9 @@ constexpr int kWeatherChange = 1;
 
 // Flag 2's change to a drain move the target resists (battle.md, Absorb).
 constexpr int kResistedDrain = -3;
+// Flag 2's Blizzard (battle-moves.md, Thunder and Blizzard): at a target that resists it or is immune a draw for -3,
+// else +1 in hail.
+constexpr int kResistedBlizzard = -3, kBlizzardInHail = 1;
 
 // Flag 2's Brine (battle-moves.md, Brine): -1 at a target it does not hurt fully; at a target's HP share at most
 // this, +1 and a draw for another +1.
@@ -309,6 +312,13 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::Drain && moveScore(m, target, c.data) <= kHalfScore) {
 		c.chance(s, kFlag2Odds, kResistedDrain);
+	}
+	if (m.effect == Effect::Blizzard) {
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.chance(s, kFlag2Odds, kResistedBlizzard);
+		} else if (c.weather == Weather::Hail) {
+			c.score[s] += kBlizzardInHail;
+		}
 	}
 	// Psych Up (battle-moves.md, Psych Up): -2 with no target stage past +2; else +1 with one of its own below
 	// +1 and +2 with its evasion below +1; else a draw for -2.
