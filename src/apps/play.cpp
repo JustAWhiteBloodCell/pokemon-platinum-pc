@@ -228,6 +228,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"the Distortion World: " + distortion.error().message});
 	}
 	game->distortion_ = std::move(*distortion);
+	auto canalave = sim::map_block::readCanalave(image);
+	if (!canalave) {
+		return std::unexpected(Error{canalave.error().message});
+	}
+	game->canalave_ = std::move(*canalave);
 	for (const formats::item::Item &item : game->wildWorld_->items) {
 		game->prices_.push_back(item.price);
 	}

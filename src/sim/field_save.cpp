@@ -19,11 +19,13 @@ namespace {
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
 // The Distortion World's part (distortion::State): plane, region, transition, sequence.
 constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7;
+// The Canalave Gym's lift ride (map_block::Ride): a flag, the lift and the frame.
+constexpr std::size_t kLiftRideSize = 1 + 1 + 2;
 constexpr std::uint64_t kMostRegion = 15;  // the game saves the region in 4 bits
-constexpr std::uint32_t kVersion = 39;
+constexpr std::uint32_t kVersion = 40;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize =
-	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3 + 1 + kDistortionSize;
+	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3 + 1 + kDistortionSize + kLiftRideSize;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 2 + 2;
 // More people than this in a save is damage: an event file holds at most a few dozen.
 constexpr std::size_t kMostPeople = 1024;
@@ -89,6 +91,9 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, d.sequence ? d.sequence->op : 0, 1);
 	put(out, d.sequence ? d.sequence->routine : 0, 1);
 	put(out, d.sequence ? d.sequence->counter : 0, 2);
+	put(out, s.liftRide ? 1 : 0, 1);
+	put(out, s.liftRide ? s.liftRide->lift : 0, 1);
+	put(out, s.liftRide ? s.liftRide->frame : 0, 2);
 	put(out, s.arrived ? 1 : 0, 1);
 	put(out, s.previousZone, 2);
 	for (const std::uint32_t word : {s.returnPoint.zone, s.returnPoint.warp, s.returnPoint.x, s.returnPoint.z,
@@ -296,6 +301,13 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	if (running == 1) {
 		d.sequence = distortion::Running{static_cast<std::uint16_t>(sequence), static_cast<std::uint8_t>(op),
 										 static_cast<std::uint8_t>(routine), static_cast<std::uint16_t>(counter)};
+	}
+	const auto riding = get(bytes, at, 1), lift = get(bytes, at, 1), rideFrame = get(bytes, at, 2);
+	if (riding > 1 || (riding == 1 && lift >= map_block::kLifts) || (riding == 0 && (lift != 0 || rideFrame != 0))) {
+		return fail("the field state has a damaged lift ride");
+	}
+	if (riding == 1) {
+		s.liftRide = map_block::Ride{static_cast<std::uint8_t>(lift), static_cast<std::uint16_t>(rideFrame)};
 	}
 	const auto arrived = get(bytes, at, 1);
 	if (pushing > 1 || arrived > 1 || (pushing == 1 && pushElapsed >= kBoulderFrames) ||

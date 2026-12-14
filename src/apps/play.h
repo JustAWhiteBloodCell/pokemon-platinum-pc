@@ -5,6 +5,7 @@
 #include "apps/play_types.h"
 #include "sim/contest_stage.h"
 #include "sim/distortion.h"
+#include "sim/map_block.h"
 #include "sim/machine.h"
 
 // The first playable build (docs/design/play.md): the field's step, the zone drawn around the player through the
@@ -332,6 +333,7 @@ private:
 
 	std::unique_ptr<sim::FieldWorld> world_;  // before the field, which asks it
 	std::optional<sim::distortion::Tables> distortion_;  // the Distortion World's, from the ROM
+	std::optional<sim::map_block::Canalave> canalave_;    // the Canalave Gym's lifts and walls, from the ROM
 	std::optional<sim::Field> field_;
 	std::filesystem::path rules_;
 	std::array<std::uint16_t, 8> playerName_;
@@ -376,6 +378,12 @@ private:
 																			  std::vector<std::uint16_t> &sounds);
 	[[nodiscard]] rom::Result<void> distortionAfter(const sim::FieldState &state, sim::FieldState &next,
 													script::ScriptState &scripts);
+	// The Canalave Gym's lifts (docs/design/map-blocks.md, Hooks in play's step; play_map_block.cpp): a frame of the
+	// ride in place of the field's step, none when no ride runs; and the ride a step onto a lift starts.
+	[[nodiscard]] std::optional<sim::FieldState> liftStep(const sim::FieldState &state, script::ScriptState &scripts,
+														   std::vector<std::uint16_t> &sounds) const;
+	void liftAfter(const sim::FieldState &state, sim::FieldState &next, script::ScriptState &scripts,
+				   std::vector<std::uint16_t> &sounds) const;
 	[[nodiscard]] rom::Result<void> endStep(const sim::FieldState &state, const sim::FieldState &next,
 											script::ScriptState &scripts, sim::wild::State &wild,
 											std::uint8_t &eggSteps, sim::day_care::DayCare &dayCare,

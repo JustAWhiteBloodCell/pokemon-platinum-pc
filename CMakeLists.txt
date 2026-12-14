@@ -329,11 +329,15 @@ endforeach()
 # The field: the player's state and its step, the rules in Lua 5.4 (docs/re/field-movement.md).
 add_library(pt_sim STATIC src/sim/field.cpp src/sim/field_save.cpp src/sim/field_rom.cpp src/sim/field_world.cpp
 	src/sim/field_place.cpp src/sim/field_use.cpp src/sim/field_move.cpp src/sim/field_sight.cpp src/sim/field_holes.cpp
-	src/sim/field_approach.cpp src/sim/distortion.cpp src/sim/distortion_sequence.cpp src/sim/distortion_rom.cpp)
+	src/sim/field_approach.cpp src/sim/distortion.cpp src/sim/distortion_sequence.cpp src/sim/distortion_rom.cpp
+	src/sim/map_block.cpp)
 target_link_libraries(pt_sim PUBLIC pt_lua54 pt_map pt_events pt_species pt_fs pt_script pt_tornworld)
 add_executable(distortion_test tests/distortion_test.cpp)
 target_link_libraries(distortion_test PRIVATE pt_sim)
 add_test(NAME distortion COMMAND distortion_test)
+add_executable(map_block_test tests/map_block_test.cpp)
+target_link_libraries(map_block_test PRIVATE pt_sim)
+add_test(NAME map_block COMMAND map_block_test)
 add_executable(field_test tests/field_test.cpp tests/field_test_world.cpp tests/field_test_rom.cpp
 	tests/field_test_moves.cpp tests/field_test_uses.cpp tests/field_test_sight.cpp)
 target_link_libraries(field_test PRIVATE pt_sim)
@@ -406,7 +410,7 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
 	src/apps/play_save.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp
-	src/apps/play_day_care.cpp src/apps/play_distortion.cpp)
+	src/apps/play_day_care.cpp src/apps/play_distortion.cpp src/apps/play_map_block.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_contest pt_berries pt_sim pt_wild pt_eggs pt_day_care pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
 add_executable(pt_play src/apps/pt_play.cpp src/apps/pt_play_args.cpp src/apps/pt_play_still.cpp src/apps/pt_play_title.cpp
 	src/apps/pt_play_window.cpp src/apps/rom_pick.cpp)

@@ -85,6 +85,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	if (!torn) {
 		return std::unexpected(torn.error());
 	}
+	// A ride of the Canalave Gym's lifts plays in place of the step (play_map_block.cpp).
+	if (!*torn && !battling) {
+		*torn = liftStep(state, scripts, sounds);
+	}
 	auto next = *torn ? rom::Result<sim::FieldState>(std::move(**torn))
 			  : battling ? rom::Result<sim::FieldState>(state)
 						 : field_->step(state, pad, scripts);
@@ -105,6 +109,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 			return std::unexpected(started.error());
 		}
 	}
+	liftAfter(state, *next, scripts, sounds);
 	Heard heard = heardOf(state, *next, scripts, std::move(sounds));
 	keepBoxes(*next, scripts);
 	if (auto scented = endScent(*next, scripts, wild); !scented) {

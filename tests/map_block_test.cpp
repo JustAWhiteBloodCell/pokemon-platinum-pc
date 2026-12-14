@@ -1,0 +1,167 @@
+// The map block's kinds (docs/design/map-blocks.md): the Canalave Gym's lifts and walls, on synthetic tables, and the
+// player's ROM's when PT_ROM is set.
+#include <cstdio>
+#include <cstdlib>
+
+#include "rom/rom.h"
+#include "rom_fixture.h"
+#include "sim/map_block.h"
+
+using namespace pt;
+using namespace pt::sim;
+using namespace pt::sim::map_block;
+using test::Blob;
+
+namespace {
+
+constexpr std::int32_t kTile = FieldWorld::kTileUnits;
+
+// Lift 0 rises from (2, 0, 3) to (2, 10, 3); lift 1 slides along x from (5, 10, 6) to (8, 10, 6); lift 2 along z from
+// (9, 20, 1) to (9, 20, 4). The rest are rises at (31, 0, 31). Floor 1's grid blocks (4, 6).
+Blob lifts() {
+	Blob b(kLifts * kLiftBytes, 0);
+	const auto lift = [&](std::size_t i, std::uint32_t model, Spot a, Spot c, std::uint8_t fa, std::uint8_t fc) {
+		const std::size_t at = i * kLiftBytes;
+		test::put32(b, at, model);
+		b[at + 4] = a.x, b[at + 5] = a.height, b[at + 6] = a.z;
+		b[at + 7] = c.x, b[at + 8] = c.height, b[at + 9] = c.z;
+		b[at + 10] = fa, b[at + 11] = fc;
+	};
+	for (std::size_t i = 0; i < kLifts; ++i) {
+		lift(i, 0x128, {31, 0, 31}, {31, 10, 31}, 0, 1);
+	}
+	lift(0, 0x128, {2, 0, 3}, {2, 10, 3}, 0, 1);
+	lift(1, 0x127, {5, 10, 6}, {8, 10, 6}, 1, 1);
+	lift(2, 0x126, {9, 20, 1}, {9, 20, 4}, 2, 2);
+	return b;
+}
+
+Blob grids() {
+	Blob b(kFloors * kGridSide * kGridSide, 0);
+	b[kGridSide * kGridSide + 6 * kGridSide + 4] = 1;
+	return b;
+}
+
+FieldState at(std::int32_t x, std::int32_t height, std::int32_t z) {
+	FieldState f;
+	f.x = x;
+	f.z = z;
+	f.y = height * kTile;
+	return f;
+}
+
+// Frames until the ride ends, at most `most`.
+int ride(const Canalave &gym, std::uint32_t bits, FieldState &f, int most) {
+	for (int n = 1; n <= most; ++n) {
+		if (!rideFrame(gym, bits, f)) {
+			return n;
+		}
+	}
+	return most + 1;
+}
+
+void parses() {
+	auto gym = parseCanalave(lifts(), grids());
+	PT_CHECK(gym.has_value());
+	if (!gym) {
+		return;
+	}
+	PT_CHECK(gym->lifts[0].way == Way::Rise && gym->lifts[1].way == Way::AlongX && gym->lifts[2].way == Way::AlongZ);
+	PT_CHECK((gym->lifts[1].ends[1] == Spot{8, 10, 6}) && gym->lifts[2].floors[0] == 2);
+	Blob model = lifts();
+	model[0] = 0x25;
+	PT_CHECK(!parseCanalave(model, grids()));
+	Blob off = lifts();
+	off[4] = 32;
+	PT_CHECK(!parseCanalave(off, grids()));
+	Blob floor = lifts();
+	floor[10] = 4;
+	PT_CHECK(!parseCanalave(floor, grids()));
+	PT_CHECK(!parseCanalave(Blob(kLiftBytes, 0), grids()));
+	PT_CHECK(!parseCanalave(lifts(), Blob(16, 0)));
+}
+
+void walls() {
+	auto gym = parseCanalave(lifts(), grids());
+	PT_CHECK(gym.has_value());
+	if (!gym) {
+		return;
+	}
+	PT_CHECK(blocks(*gym, 10 * kTile, 4, 6) && !blocks(*gym, 0, 4, 6) && !blocks(*gym, 19 * kTile, 3, 6));
+	PT_CHECK(blocks(*gym, 40 * kTile, 3, 6) && blocks(*gym, -1, 3, 6) && blocks(*gym, 0, 32, 0));
+	PT_CHECK(floorOf(9 * kTile) == 0 && floorOf(10 * kTile) == 1 && floorOf(39 * kTile) == 3 && !floorOf(40 * kTile));
+}
+
+// Lift 0 rises 0.5 tile every other frame, 40 frames to 10 tiles; ridden again from the top it comes down. Lift 1,
+// its bit set, is at x 8 and slides to 5, a tile every 4 frames.
+void rides() {
+	auto gym = parseCanalave(lifts(), grids());
+	PT_CHECK(gym.has_value());
+	if (!gym) {
+		return;
+	}
+	std::uint32_t bits = 1u << 1;
+	FieldState f = at(2, 0, 3);
+	PT_CHECK(liftAt(*gym, bits, f) == 0 && !liftAt(*gym, bits, at(2, 10, 3)) && !liftAt(*gym, bits, at(5, 10, 6)));
+	startRide(f, bits, 0);
+	PT_CHECK(bits == 3 && f.liftRide == (map_block::Ride{0, 0}));
+	PT_CHECK(rideFrame(*gym, bits, f) && f.y == 0);
+	PT_CHECK(rideFrame(*gym, bits, f) && f.y == kTile / 2);
+	PT_CHECK(ride(*gym, bits, f, 100) == 38 && f.y == 10 * kTile && !f.liftRide && f.x == 2 && f.z == 3);
+	PT_CHECK(liftAt(*gym, bits, f) == 0);
+	startRide(f, bits, 0);
+	PT_CHECK(ride(*gym, bits, f, 100) == 40 && f.y == 0 && bits == 2);
+	FieldState s = at(8, 10, 6);
+	PT_CHECK(liftAt(*gym, bits, s) == 1);
+	startRide(s, bits, 1);
+	PT_CHECK(ride(*gym, bits, s, 100) == 12 && s.x == 5 && s.z == 6 && bits == 0);
+	FieldState t = at(9, 20, 1);
+	startRide(t, bits, 2);
+	PT_CHECK(ride(*gym, bits, t, 100) == 12 && t.z == 4);
+}
+
+void saved() {
+	FieldState f = at(2, 10, 3);
+	f.liftRide = map_block::Ride{5, 17};
+	auto back = load(save(f));
+	PT_CHECK(back && back->liftRide == f.liftRide);
+}
+
+void playersRom() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		std::printf("map_block_test: PT_ROM not set, the player's ROM is not checked\n");
+		return;
+	}
+	auto image = rom::Image::load(path);
+	PT_CHECK(image.has_value());
+	if (!image) {
+		return;
+	}
+	auto gym = readCanalave(*image);
+	PT_CHECK(gym.has_value());
+	if (!gym) {
+		std::fprintf(stderr, "%s\n", gym.error().message.c_str());
+		return;
+	}
+	// tools/harness/map_block_canalave.py: lift 1 rises from (11, 0, 13); lift 10 slides along x from 11 to 18 at
+	// height 10; floor 1's grid frees (10, 13) and blocks (9, 13). The grids block 638, 678, 773 and 925 tiles.
+	PT_CHECK((gym->lifts[1].ends[0] == Spot{11, 0, 13}) && (gym->lifts[1].ends[1] == Spot{11, 10, 13}));
+	PT_CHECK(gym->lifts[10].way == Way::AlongX && gym->lifts[10].ends[0].x == 11 && gym->lifts[10].ends[1].x == 18);
+	PT_CHECK(!blocks(*gym, 10 * kTile, 10, 13) && blocks(*gym, 10 * kTile, 9, 13));
+	const std::array<int, kFloors> counts{638, 678, 773, 925};
+	for (std::size_t f = 0; f < kFloors; ++f) {
+		PT_CHECK(std::ranges::count_if(gym->grids[f], [](std::uint8_t b) { return b != 0; }) == counts[f]);
+	}
+}
+
+}  // namespace
+
+int main() {
+	parses();
+	walls();
+	rides();
+	saved();
+	playersRom();
+	return test::finish("map_block_test");
+}
