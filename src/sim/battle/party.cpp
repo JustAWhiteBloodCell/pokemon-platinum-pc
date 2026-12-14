@@ -117,6 +117,10 @@ Result<Battler> fixedPokemon(std::uint16_t species, std::uint8_t level, std::uin
 	return built(species, level, personality, ivs, std::nullopt, data);
 }
 
+// A personality and OT id whose halves XOR below this are shiny; an IV of this or more is drawn (trainers.md).
+constexpr std::uint32_t kShinyBelow = 8;
+constexpr std::uint8_t kIvLimit = 32;
+
 Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &data) {
 	if (trainer >= data.trainers.size() || trainer >= data.parties.size()) {
 		return fail(std::format("battle: no trainer {}", trainer));
@@ -128,9 +132,6 @@ Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &dat
 	std::vector<Battler> party;
 	for (const formats::trainer::Member &m : data.parties[trainer]) {
 		const std::string which = std::format("battle: trainer {}'s species {}", trainer, m.species);
-		if (m.byte1 != 0) {
-			return fail(which + ": byte 1, which is not measured");
-		}
 		if (m.species == 0 || m.species >= data.species.size() || m.species >= data.learnsets.size() || m.level == 0 ||
 		    m.level > 100) {
 			return fail(which + std::format(" at level {} is not one of the ROM's", m.level));
@@ -142,10 +143,26 @@ Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &dat
 		}
 		const std::uint32_t personality =
 			std::uint32_t{drawn} << 8 | (data.classGenders[t.trainerClass] == 1 ? 0x78u : 0x88u);
-		const std::uint32_t iv = m.difficulty * 31u / 255u;
+		// The OT id: pairs drawn until it is not shiny with the personality (trainers.md, Building a trainer's
+		// Pokémon). Only the draws matter here.
+		for (int tries = 0;; ++tries) {
+			if (tries == 1 << 20) {
+				return fail(which + ": no OT id that is not shiny");
+			}
+			const std::uint32_t ot = seeded.next() | std::uint32_t{seeded.next()} << 16;
+			if (((ot >> 16) ^ (ot & 0xFFFF) ^ (personality >> 16) ^ (personality & 0xFFFF)) >= kShinyBelow) {
+				break;
+			}
+		}
+		// The IV, kept to a byte: below 32 all six take it; else they are drawn after the OT id, 15 bits a draw.
+		const auto iv = static_cast<std::uint8_t>(m.difficulty * 31u / 255u);
 		std::uint32_t ivs = 0;
-		for (int i = 0; i < 6; ++i) {
-			ivs |= iv << (5 * i);
+		if (iv < kIvLimit) {
+			for (int i = 0; i < 6; ++i) {
+				ivs |= std::uint32_t{iv} << (5 * i);
+			}
+		} else {
+			ivs = (seeded.next() & 0x7FFFu) | (seeded.next() & 0x7FFFu) << 15;
 		}
 		auto b = built(m.species, static_cast<std::uint8_t>(m.level), personality, ivs, m.moves, data);
 		if (!b) {

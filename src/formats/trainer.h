@@ -27,8 +27,7 @@ struct Trainer {
 };
 
 struct Member {
-	std::uint8_t difficulty = 0;  // byte 0
-	std::uint8_t byte1 = 0;
+	std::uint16_t difficulty = 0;  // the entry's first word: 0-255 but for one entry (trainers.md, Difficulty)
 	std::uint16_t level = 0;
 	std::uint16_t species = 0;  // 1-493
 	std::uint8_t form = 0;

@@ -52,8 +52,7 @@ Readers: `formats::trainer::readTrainer`, `readParty` (`src/formats/trainer.h`).
 trainer of each of the 95 classes that have one, and the first of each difficulty and party format (102 trainers), and
 reads the enemy's battler; `tests/battle_party_test.cpp` (`PT_BATTLE_TRAINER`) builds each trainer's first Pokémon again from
 the ROM and compares species, level, stats, HP, moves, PP, IVs and personality, and in newer records the types and
-ability: **101 of 102 the same**, the other refused (the one entry whose byte 1 is not 0). For each Pokémon of the
-party:
+ability: **102 of 102 the same**. For each Pokémon of the party:
 
 - A generator of the game's formula is seeded with difficulty + level + species + the trainer's number, and drawn as
   many times as the trainer's class number; the last draw is bits 8-23 of the personality value.
@@ -61,12 +60,22 @@ party:
   table matches all 95 classes seen (0 for 0x88, 1 for 0x78); setting the byte to 1 for class 4 turned trainer 5's
   0x88 into 0x78, setting it to 0 for class 3 turned trainer 3's 0x78 into 0x88, and 2 (the value of some classes seen
   only in double battles) gave 0x88 (`confirmed`, one run each). Where to look came from community knowledge.
-- Every IV is difficulty × 31 / 255.
+- The OT id: two more draws, the first its low half, repeated while its halves XOR the personality's halves is
+  below 8 (not shiny). Only the draws matter to play.
+- The IV is difficulty × 31 / 255, kept to a byte. Below 32, all six IVs take it. Else they are drawn after the OT
+  id, 15 bits a draw, as a wild Pokémon's.
 - Stats as a wild Pokémon's ([battle.md](battle.md), The wild Pokémon), the nature being the personality mod 25; full HP.
 - Moves: the party's own list, or else the last four distinct moves learnt by the level, as a wild Pokémon's.
 
-Only each trainer's first Pokémon is read; that the others are built the same way is `likely`. A held item does not
-change the build. Byte 1 and double battles are not tried.
+A held item does not change the build. Double battles are not tried.
+
+### Difficulty
+
+The entry's first word is one u16, the difficulty; it seeds the generator in full. Only one entry in the ROM is past
+255: Volkner's (trainer 320) Electivire at level 50, 2500, whose IV is 47 and so drawn
+(`~/pt-explainer/out/trainer-byte1-volkner.txt`). `confirmed` by `battle_trainer.py record --party`, which reads
+every member's party entry from RAM: trainers 320 and 5, 5 of 5 members the same in species, level, IVs and
+personality, Electivire's IVs among them; without the OT draws, 4 of 5.
 
 ### Forms
 
@@ -81,8 +90,7 @@ reading is wrong for trainers. Wormadam in form 2 (trainer 491's second) is not 
 
 ## Harness questions
 
-1. What byte 1 does (one entry in the ROM sets it).
-2. How the trainer's items are used in a double or multi battle (single battles: [battle.md](battle.md), The
+1. How the trainer's items are used in a double or multi battle (single battles: [battle.md](battle.md), The
    trainer's items).
-3. The AI flags: which AI scripts run (`battle/tr_ai/tr_ai_seq.narc`, not covered yet).
-4. Battle kind 2 and how a double battle picks its two trainers.
+2. The AI flags: which AI scripts run (`battle/tr_ai/tr_ai_seq.narc`, not covered yet).
+3. Battle kind 2 and how a double battle picks its two trainers.

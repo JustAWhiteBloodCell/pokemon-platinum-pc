@@ -380,9 +380,11 @@ void trainerBuild() {
 	PT_CHECK(formed && holding && (*formed)[0].form == 1 && (*formed)[0].attack == (*holding)[0].attack &&
 	         (*formed)[0].types == (*holding)[0].types && (*formed)[0].personality == (*holding)[0].personality);
 	d.parties[7][0].form = 0;
-	d.parties[7][0].byte1 = 1;
-	PT_CHECK(!trainerParty(7, d));
-	d.parties[7][0].byte1 = 0;
+	// a difficulty past 255 (Volkner's Electivire): an IV past 31 kept to a byte, and past 31, drawn after the OT id
+	d.parties[7][0].difficulty = 2500;
+	auto randomIvs = trainerParty(7, d);
+	PT_CHECK(randomIvs && (*randomIvs)[0].ivs != (*holding)[0].ivs && ((*randomIvs)[0].ivs >> 30) == 0);
+	d.parties[7][0].difficulty = 100;
 	d.trainers[7].trainerClass = 4;
 	PT_CHECK(!trainerParty(7, d));
 }
@@ -404,7 +406,22 @@ void gamesTrainers() {
 		std::string kind;
 		unsigned trainer = 0, v[17];
 		std::string ivs, personality;
-		if (!(words >> kind >> trainer) || kind != "trainer")
+		if (!(words >> kind >> trainer))
+			continue;
+		// battle_trainer.py --party: one member's species, level, IVs and personality (trainers.md, Difficulty)
+		if (unsigned k = 0, species = 0, level = 0; kind == "member" && (words >> k >> species >> level >> ivs >>
+		                                                                  personality)) {
+			++built;
+			auto party = trainerParty(static_cast<std::uint16_t>(trainer), *d);
+			const bool ok = party && k < party->size() && (*party)[k].species == species && (*party)[k].level == level &&
+			                (*party)[k].ivs == std::stoul(ivs, nullptr, 16) &&
+			                (*party)[k].personality == std::stoul(personality, nullptr, 16);
+			same += ok;
+			if (!ok)
+				std::printf("battle_party_test: trainer %u member %u differs\n", trainer, k);
+			continue;
+		}
+		if (kind != "trainer")
 			continue;
 		bool read = true;
 		for (unsigned &x : v)

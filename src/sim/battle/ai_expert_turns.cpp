@@ -52,6 +52,10 @@ constexpr std::uint8_t kPaybackOdds = 64;
 // Disable (battle-moves.md, Disable): with the AI first, a draw for -1 at a target whose last move has no power,
 // else +1.
 constexpr std::uint8_t kDisableOdds = 100;
+// Super Fang (battle-moves.md, Super Fang): -1 at a target at half its HP or less; else a draw for +1 at a target
+// badly poisoned, cursed, infatuated or with the unnamed move-effect bit 0x20, which is not measured.
+constexpr std::uint32_t kFangHp = 50;
+constexpr std::uint32_t kFangUnnamedEffect = 0x20;
 // Aqua Ring (battle-moves.md, Aqua Ring): at its own HP 30% or more, a draw for +1.
 constexpr std::uint32_t kRingHp = 30;
 constexpr std::uint8_t kRingOdds = 128;
@@ -515,6 +519,15 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 		} else {
 			const std::uint32_t line = targetFirst(c, 1) ? kPainSecondHp : kPainFirstHp;
 			c.score[s] += own > line ? -1 : 1;
+		}
+	}
+	if (m.effect == Effect::SuperFang) {
+		if (theirs <= kFangHp) {
+			c.score[s] -= 1;
+		} else if ((target.status & kBadlyPoisoned) != 0 || (target.condition & (kCursed | kInfatuation)) != 0 ||
+		           (target.moveEffects & kFangUnnamedEffect) != 0) {
+			return fail("battle: trainer AI flag 2 with Super Fang at a target badly poisoned, cursed or infatuated "
+			            "is not measured");
 		}
 	}
 	if (m.effect == Effect::AquaRing && own >= kRingHp) {

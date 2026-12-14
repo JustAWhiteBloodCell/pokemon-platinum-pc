@@ -1620,10 +1620,16 @@ not read, 56 of 87; with the order lines swapped, 111 of 117; with the target's 
 one accuracy draw, no critical-hit or damage draws, and a pass after a hit
 (`~/pt-explainer/out/draws-208-215-sunyshore-tower.txt`). Flag 0 scores it with Bide's block, 0x450: the immune test,
 then the target's ability loaded for Wonder Guard (`~/pt-explainer/out/ai-flag2-part1.txt`, point 3). The engine
-refuses it at a type it cannot touch or at Wonder Guard, and under any flag past 0. `confirmed`:
+refuses it at a type it cannot touch or at Wonder Guard, and under any flag past 0 and 2. `confirmed`:
 `battle_turns.py`'s fang cases, the player's Super Fang at a wild Pokemon at 200, 51 and 1 HP, and a trainer's
 Pokemon with Super Fang and Tackle under flags 0x01 against the player at 200 or 3 HP: 150 of 150 turns the same
 (with the cases the prefix also picks); a third of the HP instead, 119 of 127.
+
+Flag 2 (block 0x10C9, which Horn Drill's tail shares): −1 at a target at half its HP or less, and nothing else. Above
+half, a target badly poisoned (status 0x80), cursed (+0x70 0x10000000), infatuated (+0x70 0xF0000) or with +0x80
+0x20 gets a draw: 128 or more gives +1 (`~/pt-explainer/out/story-batch2-d.txt`, `likely`); the engine refuses that
+branch. `confirmed`: the fang2 cases, Super Fang and Tackle under flags 0x05 against the player at 200 and at 100 of
+200 HP: 28 of 28 turns the same; without the −1, 14 of 18.
 
 ## Eruption and Water Spout
 

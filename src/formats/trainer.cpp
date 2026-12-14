@@ -42,8 +42,7 @@ Result<std::vector<Member>> readParty(Bytes p, const Trainer &t) {
 	for (std::size_t k = 0; k < t.count; ++k) {
 		const std::size_t at = k * entry;
 		Member m;
-		m.difficulty = p[at];
-		m.byte1 = p[at + 1];
+		m.difficulty = rom::le16(p, at);
 		m.level = rom::le16(p, at + 2);
 		const std::uint16_t species = rom::le16(p, at + 4);
 		m.species = species & 0x3FF;

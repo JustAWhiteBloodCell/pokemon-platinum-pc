@@ -662,6 +662,11 @@ CASES.update({
 	                             {**LONG, (0, HP): u16(hp), (1, 0x0C): u16(SUPER_FANG) + u16(33),
 	                              (1, 0x2C): bytes([10, 35]), **player_move(33)}, flags=0x01)
 	   for hp in (200, 3) for k in range(4)},
+	# under flags 0x05, flag 2's block: the player above and at half its HP
+	**{f"fang2-{hp}-{k}": Case(TRAINER, (0x8F680000 + 0x4D5E6F7 * k + hp * 0x100) & 0xFFFFFFFF, None, 4,
+	                           {**LONG, (0, HP): u16(hp), (1, 0x0C): u16(SUPER_FANG) + u16(33),
+	                            (1, 0x2C): bytes([10, 35]), **player_move(33)}, flags=0x05)
+	   for hp in (200, 100) for k in range(4)},
 })
 # Water Spout (323, effect 190): the player's every turn at a wild Pokemon, at 200, 120 or 3 of 200 HP.
 WATER_SPOUT = 323

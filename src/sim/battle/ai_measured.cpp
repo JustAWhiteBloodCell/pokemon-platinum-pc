@@ -328,10 +328,12 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail("battle: the trainer AI with Counter or Mirror Coat at a type it cannot touch, or at "
 		            "Wonder Guard, is not measured");
 	}
-	// Super Fang has Bide's flag 0 block; its other flags are not read (battle-moves.md, Super Fang).
-	if (e == Effect::SuperFang && ((flags & ~aiFlag::mask(aiFlag::Bit::Basic)) != 0 ||
+	// Super Fang has Bide's flag 0 block and a flag 2 block; its other flags are not read (battle-moves.md, Super
+	// Fang).
+	constexpr std::uint32_t kFangFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Expert);
+	if (e == Effect::SuperFang && ((flags & ~kFangFlags) != 0 ||
 	                               untouched(m, target, data.types) || target.ability == Ability::WonderGuard)) {
-		return fail("battle: the trainer AI with Super Fang under flags past 0, or at a type it cannot touch or "
+		return fail("battle: the trainer AI with Super Fang under flags past 0 and 2, or at a type it cannot touch or "
 		            "Wonder Guard, is not measured");
 	}
 	if (e == Effect::Bide && ((flags & ~aiFlag::kBideFlags) != 0 || target.types[0] == Type::Ghost ||
