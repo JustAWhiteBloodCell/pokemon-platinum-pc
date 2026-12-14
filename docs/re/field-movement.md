@@ -234,8 +234,9 @@ furniture. The explainer named the table and its order (`likely`); each row belo
 | 0xDB | any | 2030 | the bike tile: runs 126 for the Bicycle, and ends without it (run) |
 | 0x86 | up only | 10100 | the TV: runs 96, then 565 (run in zone 11; facing right, nothing) |
 
-Zone 5's 0x86 tiles start nothing from below in the harness; why was not looked into. In play, the PC's script stops
-at 587 and the TV's at 565, which the runner does not have yet.
+Zone 5's 0x86 tiles start nothing from below in the harness; why was not looked into. In play, the PC's script runs
+its screen (script-commands/500-599.md, Commands 587-589) and its menu, and stops at 171 (box storage); the TV's stops
+at 565, which the runner does not have yet.
 
 In the engine, `facingScript` in `src/sim/field_place.cpp` holds the table, checked before the field moves.
 

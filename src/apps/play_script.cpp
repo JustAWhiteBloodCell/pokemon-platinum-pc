@@ -419,6 +419,10 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		auto door = world_->doorAt(state.zone, x, z, doorModels_);
 		return door ? *door : std::nullopt;  // a grid that cannot be read has no door; moving on it fails first
 	};
+	told.pcProp = [&]() -> std::optional<script::PropAt> {
+		auto pc = world_->propNear(state.zone, state.x, state.z, script::kPcModels);
+		return pc ? *pc : std::nullopt;  // a grid that cannot be read has no PC
+	};
 	// 368's switch under the player (script-commands/300-399.md, Command 368); a grid that cannot be read has none.
 	auto waterSwitch = world_->propOn(state.zone, state.x, state.z, script::kWaterSwitches);
 	told.waterSwitch = waterSwitch && *waterSwitch ? **waterSwitch : std::uint16_t{0};

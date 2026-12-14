@@ -255,7 +255,7 @@ Result<Next> afterDoor(ScriptState &state, Context &c, const Input &) {
 	if (door == state.doors.end()) {
 		return fail(std::format("361 waits for door {}, which 362 freed", c.answer));
 	}
-	return holdIf(door->animation != kDoorStill && door->elapsed < kDoorFrames);
+	return holdIf(door->animation != kDoorStill && door->elapsed < doorFrames(door->model));
 }
 
 // Once `waiting` is over, the variable in `answer` gets `result`.
@@ -624,7 +624,7 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		++state.screenEffect->elapsed;
 	}
 	for (Door &d : state.doors) {
-		if (d.animation != kDoorStill && d.elapsed < kDoorFrames) {
+		if (d.animation != kDoorStill && d.elapsed < doorFrames(d.model)) {
 			++d.elapsed;
 		}
 	}

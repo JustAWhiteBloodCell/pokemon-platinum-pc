@@ -32,6 +32,14 @@ using FlagOf = std::function<std::optional<std::uint16_t>(std::uint16_t id)>;
 // The model of a door prop near tile (x, z), as 360 searches (script-commands/300-399.md, Commands 360-364), none if
 // there is none.
 using DoorAt = std::function<std::optional<std::uint16_t>(std::uint16_t x, std::uint16_t z)>;
+// A prop the field found for a command: its model and its tile.
+struct PropAt {
+	std::uint16_t model = 0;
+	std::uint16_t x = 0, z = 0;
+};
+// The first PC prop in the blocks around the player, as 587 looks for it (script-commands/500-599.md, Commands
+// 587-589).
+using PcProp = std::function<std::optional<PropAt>()>;
 // The entry of the trainers' message bank holding trainer `trainer`'s line of kind `kind`, none if they have no such
 // line (command 230; trtblofs.narc and trtbl.narc).
 using TrainerText = std::function<std::optional<std::uint16_t>(std::uint16_t trainer, std::uint16_t kind)>;
@@ -417,6 +425,7 @@ struct Input {
 	// The contest's computer entrants (contest_data.narc member 0), from which 250 picks; empty where none is given,
 	// and 250 then fails.
 	std::span<const ComputerEntrant> contestEntrants = {};
+	PcProp pcProp = {};  // asked by 587; empty where no field is, and 587 then fails
 };
 
 // What a command leaves its script to do next.

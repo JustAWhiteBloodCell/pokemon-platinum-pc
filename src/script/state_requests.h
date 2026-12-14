@@ -190,7 +190,7 @@ struct Door {
 	std::uint16_t x = 0, z = 0;  // the tile 360 named
 	std::uint16_t model = 0;  // of the prop found
 	std::uint8_t animation = 0;  // `kDoorOpens`, `kDoorCloses`, or `kDoorStill` before either
-	std::uint16_t elapsed = 0;  // frames since the animation started, up to `kDoorFrames`
+	std::uint16_t elapsed = 0;  // frames since the animation started, up to `doorFrames(model)`
 	bool operator==(const Door &) const = default;
 };
 inline constexpr std::uint8_t kDoorOpens = 0, kDoorCloses = 1, kDoorStill = 0xFF;
@@ -286,6 +286,14 @@ inline constexpr std::uint16_t kMarshBalls = 30, kMarshFlag = 0x967;  // a visit
 inline constexpr std::size_t kMarshVisiting = 0, kMarshCatches = 7;
 // Frames a door's animation takes (script-commands/300-399.md, Commands 360-364; O79).
 inline constexpr std::uint16_t kDoorFrames = 13;
+// The PC's models, which 587 looks for, and the frames the PC's screen takes to switch on or off
+// (script-commands/500-599.md, Commands 587-589).
+inline constexpr std::array<std::uint32_t, 4> kPcModels{119, 112, 115, 248};
+inline constexpr std::uint16_t kPcFrames = 37;
+// Frames the animation of a prop under a tag takes, by its model.
+inline std::uint16_t doorFrames(std::uint16_t model) {
+	return std::ranges::contains(kPcModels, model) ? kPcFrames : kDoorFrames;
+}
 
 // A sound player's volume asked for by 643 (script-commands/600-699.md, Command 643): the player that plays the
 // sequence.

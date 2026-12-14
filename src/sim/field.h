@@ -72,8 +72,7 @@ struct Person {
 	bool facingLocked = false;  // movement actions 71 and 72 (game-scripts.md, Movement lists)
 	bool paused = false;        // the person's own movement, by commands 98 and 99 (game-scripts.md)
 	bool kept = false;          // stays when the player walks into another zone, by command 108 (game-scripts.md)
-	// Not drawn, by command 434 until 433 (script-commands/400-499.md, Commands 433 and 434); the person still blocks
-	// and talks.
+	// Not drawn, by 434 until 433 (script-commands/400-499.md, Commands 433 and 434); it still blocks and talks.
 	bool unseen = false;
 	// The event's script is 0xFFFF: the game's status bit 0x02000000, and no script's id names the person (`namedBy`).
 	bool scriptless = false;
@@ -100,10 +99,9 @@ struct Scripted {
 	bool operator==(const Scripted &) const = default;
 };
 
-// The walk out of a door after a warp onto a door tile (field-movement.md, Out of a door): the door's tile, the model
-// of the door found near it, and the frames since the arrival. The door opens at once, the player is hidden until
-// `kExitShown`, walks one tile down from `kExitWalk`, and the door closes from `kExitClose`; the pad and the rules
-// wait until `kExitEnd`.
+// The walk out of a door after a warp onto a door tile (field-movement.md, Out of a door): the door's tile, the model of
+// the door near it, and the frames since the arrival. The door opens at once, the player is hidden until `kExitShown`,
+// walks a tile down from `kExitWalk`, the door closes from `kExitClose`, and the pad and rules wait until `kExitEnd`.
 struct DoorExit {
 	std::int32_t x = 0, z = 0;
 	std::uint16_t model = 0;
@@ -113,8 +111,7 @@ struct DoorExit {
 inline constexpr std::uint8_t kDoorBehaviour = 0x69;
 inline constexpr std::uint16_t kExitShown = 28, kExitWalk = 31, kExitWalkFrames = 16, kExitEnd = 76;
 inline constexpr std::uint16_t kExitClose = kExitWalk + kExitWalkFrames;
-// 191's climb (script-commands/100-199.md, Command 191): frames since it started, the frame of the next tile, and
-// whether that tile is the last.
+// 191's climb (script-commands/100-199.md, Command 191): frames since it started, the next tile's frame, whether last.
 struct Climb {
 	std::uint16_t elapsed = 0, next = 0;
 	bool last = false;
@@ -640,8 +637,7 @@ public:
 	// 1 to x + 2 and z to z + 1. None if there is none.
 	Result<std::optional<std::uint16_t>> doorAt(std::uint16_t zone, std::int32_t x, std::int32_t z,
 												std::span<const std::uint32_t> doors);
-	// The door models doorAt looks for when the player arrives on a door (the ROM's table; play.h kDoorModelTable).
-	// None until set: an arrival then finds no door.
+	// The door models doorAt looks for on arriving on a door (the ROM's table; play.h kDoorModelTable); none until set.
 	void useDoors(std::vector<std::uint32_t> models) { doors_ = std::move(models); }
 	// The zone header's map type and flags (FieldSource::zoneFlags).
 	Result<std::uint16_t> zoneFlags(std::uint16_t zone) { return source_->zoneFlags(zone); }
@@ -650,6 +646,9 @@ public:
 	// (script-commands/300-399.md, Command 368). None if there is none.
 	Result<std::optional<std::uint16_t>> propOn(std::uint16_t zone, std::int32_t x, std::int32_t z,
 												std::span<const std::uint32_t> models);
+	// The first prop of `models` in the blocks around the tile, on any tile, as 587 finds the PC (Commands 587-589).
+	Result<std::optional<script::PropAt>> propNear(std::uint16_t zone, std::int32_t x, std::int32_t z,
+												   std::span<const std::uint32_t> models);
 	// The zone's warp on the tile, or `none`.
 	Result<std::int64_t> warpAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
 	Result<formats::Warp> warp(std::uint16_t zone, std::int64_t index);
@@ -741,9 +740,10 @@ public:
 	Result<formats::Person> talkEvent(std::uint16_t zone, std::uint16_t index);
 
 private:
-	// The model of the first prop of `models` placed on a tile in the ranges, block by block in grid order.
-	Result<std::optional<std::uint16_t>> propIn(std::uint16_t zone, std::array<std::int32_t, 2> xs,
-												std::array<std::int32_t, 2> zs, std::span<const std::uint32_t> models);
+	// The first prop of `models` in the blocks around the ranges, in grid order, on a tile in them unless `anyTile`.
+	Result<std::optional<script::PropAt>> propIn(std::uint16_t zone, std::array<std::int32_t, 2> xs,
+												 std::array<std::int32_t, 2> zs, std::span<const std::uint32_t> models,
+												 bool anyTile = false);
 	Result<const FieldGrid *> gridFor(std::uint16_t zone);
 	Result<const std::vector<formats::Warp> *> warpsOf(std::uint16_t zone);
 	// What entering a zone does to the flags: Strength's ends, and the first town whose outside zone it is, if entering

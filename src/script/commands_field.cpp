@@ -456,6 +456,39 @@ Result<Flow> onFreeDoor(Machine &m) {
 	return Flow::Continue;
 }
 
+// 587-589 (script-commands/500-599.md, Commands 587-589): the PC's prop under a tag, as a door's for 361 and 362.
+Result<Flow> onSetUpPc(Machine &m) {
+	auto tag = m.u8();
+	if (!tag) {
+		return std::unexpected(tag.error());
+	}
+	if (*tag == 0 || m.state().doors.size() >= kMostDoors) {
+		return fail(std::format("587: tag {} with {} doors set up", *tag, m.state().doors.size()));
+	}
+	if (!m.input().pcProp) {
+		return fail("587 looks for a PC, and no field is given here");
+	}
+	const auto pc = m.input().pcProp();
+	if (!pc) {
+		return fail("587: no PC model in the blocks around the player");
+	}
+	m.state().doors.push_back(Door{*tag, pc->x, pc->z, pc->model, kDoorStill, 0});
+	return Flow::Continue;
+}
+
+// 588 and 589: the PC's screen switches on (animation 0) or off (1), with no sound.
+Commands::Meaning switchPc(Command command, std::uint8_t animation) {
+	return [=](Machine &m) -> Result<Flow> {
+		auto pc = tagged(m, command);
+		if (!pc) {
+			return std::unexpected(pc.error());
+		}
+		(*pc)->animation = animation;
+		(*pc)->elapsed = 0;
+		return Flow::Continue;
+	};
+}
+
 // 512 (script-commands/500-599.md, Commands 512 and 284): the zone the last map change left.
 Result<std::uint16_t> previousZoneAnswer(Machine &m) { return m.input().previousZone; }
 
@@ -653,6 +686,9 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::CloseDoor, animate(Command::CloseDoor, kDoorCloses));
 	c.set(Command::WaitDoor, onWaitDoor);
 	c.set(Command::FreeDoor, onFreeDoor);
+	c.set(Command::SetUpPc, onSetUpPc);
+	c.set(Command::PcScreenOn, switchPc(Command::PcScreenOn, kDoorOpens));
+	c.set(Command::PcScreenOff, switchPc(Command::PcScreenOff, kDoorCloses));
 	c.set(Command::ReadWeather, onReadWeather);
 	c.set(Command::HoldPerson, onHoldPerson);
 	c.set(Command::PlayerHold, onPlayerHold);

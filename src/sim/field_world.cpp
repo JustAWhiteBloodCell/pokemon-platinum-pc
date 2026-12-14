@@ -126,17 +126,30 @@ Result<bool> FieldWorld::walkwayBlocks(std::int32_t x, std::int32_t z, std::int6
 
 Result<std::optional<std::uint16_t>> FieldWorld::doorAt(std::uint16_t zone, std::int32_t x, std::int32_t z,
 															  std::span<const std::uint32_t> doors) {
-	return propIn(zone, {x - 1, x + 2}, {z, z + 1}, doors);
+	auto prop = propIn(zone, {x - 1, x + 2}, {z, z + 1}, doors);
+	if (!prop) {
+		return std::unexpected(prop.error());
+	}
+	return *prop ? std::optional{(*prop)->model} : std::nullopt;
 }
 
 Result<std::optional<std::uint16_t>> FieldWorld::propOn(std::uint16_t zone, std::int32_t x, std::int32_t z,
 															  std::span<const std::uint32_t> models) {
-	return propIn(zone, {x, x}, {z, z}, models);
+	auto prop = propIn(zone, {x, x}, {z, z}, models);
+	if (!prop) {
+		return std::unexpected(prop.error());
+	}
+	return *prop ? std::optional{(*prop)->model} : std::nullopt;
 }
 
-Result<std::optional<std::uint16_t>> FieldWorld::propIn(std::uint16_t zone, std::array<std::int32_t, 2> xs,
-															  std::array<std::int32_t, 2> zs,
-															  std::span<const std::uint32_t> models) {
+Result<std::optional<script::PropAt>> FieldWorld::propNear(std::uint16_t zone, std::int32_t x, std::int32_t z,
+															 std::span<const std::uint32_t> models) {
+	return propIn(zone, {x, x}, {z, z}, models, true);
+}
+
+Result<std::optional<script::PropAt>> FieldWorld::propIn(std::uint16_t zone, std::array<std::int32_t, 2> xs,
+														 std::array<std::int32_t, 2> zs,
+														 std::span<const std::uint32_t> models, bool anyTile) {
 	auto g = gridFor(zone);
 	if (!g) {
 		return std::unexpected(g.error());
@@ -161,8 +174,11 @@ Result<std::optional<std::uint16_t>> FieldWorld::propIn(std::uint16_t zone, std:
 				constexpr std::int64_t kToCorner = kHalfBlock << kFractionBits;
 				const std::int64_t tx = bx * kBlockTiles + ((std::int64_t{p.position[0]} + kToCorner) >> kTileBits);
 				const std::int64_t tz = bz * kBlockTiles + ((std::int64_t{p.position[2]} + kToCorner) >> kTileBits);
-				if (tx >= xs[0] && tx <= xs[1] && tz >= zs[0] && tz <= zs[1]) {
-					return static_cast<std::uint16_t>(p.model);
+				constexpr std::int64_t kMostTile = 0xFFFF;
+				const bool inRange = tx >= xs[0] && tx <= xs[1] && tz >= zs[0] && tz <= zs[1];
+				if ((anyTile || inRange) && tx >= 0 && tz >= 0 && tx <= kMostTile && tz <= kMostTile) {
+					return script::PropAt{static_cast<std::uint16_t>(p.model), static_cast<std::uint16_t>(tx),
+										  static_cast<std::uint16_t>(tz)};
 				}
 			}
 		}

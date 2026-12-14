@@ -495,6 +495,48 @@ void bagTests() {
 	bag7();
 }
 
+// 587 sets the PC's prop up under a tag where the field finds one, 588 and 589 switch its screen on and off with no
+// sound, 361 waits the PC's frames and 362 frees it; with no PC near, 587 fails (tools/harness/field_pc.py).
+void pcScreen() {
+	const auto commands = script::Commands::engine();
+	constexpr std::uint16_t setUpPc = 587, screenOn = 588, screenOff = 589, waitDoor = 361, freeDoor = 362,
+							setNumber = 40;
+	constexpr std::uint8_t kTag = 0x5A;
+	script::Input in;
+	in.pcProp = []() -> std::optional<script::PropAt> { return script::PropAt{119, 12, 3}; };
+	const auto tag = [](Builder &f, std::uint16_t command) { f.op(command).u8(kTag); };
+	Builder f(1);
+	f.entry(0);
+	tag(f, setUpPc);
+	tag(f, screenOn);
+	tag(f, waitDoor);
+	f.op(setNumber).u16(0x4000).u16(1);
+	tag(f, screenOff);
+	tag(f, waitDoor);
+	tag(f, freeDoor);
+	f.op(setNumber).u16(0x4000).u16(2).op(cmd::end);
+	const Blob file = f.done();
+	script::ScriptState s;
+	PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+	PT_CHECK((s.doors == std::vector{script::Door{kTag, 12, 3, 119, 0, 0}}) && s.sounds.empty());
+	PT_CHECK(script::load(script::save(s)) == s);
+	for (const int phase : {1, 2}) {
+		int steps = 0;
+		while (script::variable(s, 0x4000) != phase && steps < 60) {
+			PT_CHECK(script::step(s, commands, one(file), in));
+			++steps;
+		}
+		PT_CHECK(steps == script::kPcFrames && s.sounds.empty());
+		PT_CHECK(phase == 2 ? s.doors.empty() && s.contexts.empty() : s.doors.at(0).animation == 1);
+	}
+	script::Input none;
+	none.pcProp = []() -> std::optional<script::PropAt> { return std::nullopt; };
+	script::ScriptState t;
+	PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), none) && t.doors.empty());
+	script::ScriptState u;
+	PT_CHECK(script::start(u, one(file), {0, 0, 0}) && !script::step(u, commands, one(file), {}));
+}
+
 int main() {
 	variablesAndFlags();
 	saveAndLoad();
@@ -506,6 +548,7 @@ int main() {
 	waitInCall();
 	deterministic();
 	bagTests();
+	pcScreen();
 	playersRom();
 	return test::finish("script_test");
 }
