@@ -1045,11 +1045,30 @@ CASES.update({f"guard-{name}-{hp}-{u}-{k}": guard_case(move, hp, used, k, 0xAD00
 # Calm Mind (347) the same way, under flag 2's Sp. Def raise (battle-moves.md, Flag 2's raises).
 CASES.update({f"guard-calm-{hp}-{u}-{k}": guard_case(347, hp, used, k, 0xAC000000)
               for hp in (100, 80, 50, 30) for u, used in GUARD_USED.items() for k in range(2)})
+# Amnesia (133) the same way, under flag 2's Sp. Def raise (battle-moves.md, Flag 2's raises).
+CASES.update({f"guard-amnesia-{hp}-{u}-{k}": guard_case(133, hp, used, k, 0xAB000000)
+              for hp in (100, 80, 50, 30) for u, used in GUARD_USED.items() for k in range(2)})
 CASES.update({f"guard-reflect-{hp}-{u}-{k}": guard_case(115, hp, used, k, 0xAE000000)
               for hp in (100, 70, 40) for u, used in GUARD_USED.items() for k in range(3)})
 # Light Screen (113) the same way (battle-moves.md, Flag 2's raises).
 CASES.update({f"screen-{hp}-{u}-{k}": guard_case(113, hp, used, k, 0xBE000000)
               for hp in (100, 70, 40) for u, used in GUARD_USED.items() for k in range(3)})
+# Psych Up (244) beside Tackle under flags 0x21 (flag 5's draw, battle-moves.md, Psych Up): all stages neutral, and
+# the player at Attack +2.
+CASES.update({f"psych5-{name}-{k}": Case(
+	TRAINER, (0xAA000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): u16(244) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x21)
+	for i, (name, extra) in enumerate((("plain", {}), ("raised", {(0, 0x19): bytes([8])}))) for k in range(4)})
+# The ability guess for a move that loads only flag 0's common part (battle.md, The AI's ability guess): Bone Rush
+# (198, effect 29) and the stat drops by chance, effects 68-73 (Aurora Beam 62, Iron Tail 231, Bubble 145, Mist
+# Ball 296, Psychic 94, Mud-Slap 189), beside Tackle under flags 0x01, at the player as Geodude (74: Rock Head or
+# Sturdy).
+GEODUDE, ROCK, GROUND_TYPE, ROCK_HEAD = 74, 5, 4, 69
+CASES.update({f"guess-{move}-{k}": Case(
+	TRAINER, (0xA9000000 + 0x1D2E3F5 * k + move * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (0, 0x00): u16(GEODUDE), (0, TYPES): bytes([ROCK, GROUND_TYPE]), (0, ABILITY): bytes([ROCK_HEAD]),
+	 (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x01)
+	for move in (198, 62, 231, 145, 296, 94, 189) for k in range(3)})
 AGILITY_ORDER = {"slower": (100, 50), "faster": (50, 100), "tie": (80, 80)}
 CASES.update({f"guard-agility-{order}-{k}": Case(
 	TRAINER, (0xAF000000 + 0x1D2E3F5 * k + i) & 0xFFFFFFFF, None, 3,

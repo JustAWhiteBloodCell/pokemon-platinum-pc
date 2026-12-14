@@ -800,8 +800,10 @@ beside Tackle, and the trainer's beside Tackle at the player's Swords Dance unde
 and none of the target's is above (with it not, 150 of 154). Flag 2 reads Attack, Defence, Sp. Atk, Sp. Def
 and Evasion: -2 with no target stage past +2 (with it not, 142 of 148); else +1 with one of its own first four
 at neutral or lower (with it not, 146 of 156); else +2 with its own evasion at neutral or lower, else a draw
-at 50 for -2 (these two `likely`, from the explainer: the cases never reach them). Flag 1 adds nothing; flags
-past 0, 1, 2 and 7 are refused.
+at 50 for -2 (these two `likely`, from the explainer: the cases never reach them). Flag 1 adds nothing. Flag 5
+draws once at 100 for +2, as for any status move ([battle.md](battle.md), Flag 5): the psych5 cases, Psych Up beside
+Tackle under flags 0x21 with all stages neutral and with the player at Attack +2, 21 of 21 turns the same; without
+the draw, 0 of 7. Flags past 0, 1, 2, 5 and 7 are refused.
 
 ## Fling
 
@@ -3029,8 +3031,9 @@ battle.md, The last move's class:
   step above, with Defence. Then at its own HP 70% or more, a draw: below 200 nothing more. Then below 40%, -2. Else by
   the target's last move: none or of power 0, a draw for -2 at 60; special, -2 with no draw; physical, a draw at 60 and,
   when it passes, another for -2 at 60.
-- Calm Mind (effect 211): as Defence up, with Sp. Def, and the last move's branches swapped: physical, -2 with no
-  draw; special, the two draws (`~/pt-explainer/out/flag2-stat.txt`, the block for Sp. Def up).
+- Calm Mind (effect 211) and Amnesia (effect 54, Sp. Def up two stages): as Defence up, with Sp. Def, and the last
+  move's branches swapped: physical, -2 with no draw; special, the two draws (`~/pt-explainer/out/flag2-stat.txt`,
+  the block for Sp. Def up).
 - Speed up two stages (effect 52: Agility, Rock Polish): with the target the faster, a draw for +3 at 70; else -3. At
   equal speeds the order test draws once and takes the second branch (Recharge).
 - Reflect (effect 65): below half its own HP, -2 and nothing more; at 90% or more, a draw for +1 at 128; then with the
@@ -3043,7 +3046,8 @@ Pokémon slower, faster and as fast: 84 cases, 252 of 252 turns the same. Each p
 203 of 220, 189 of 213; the Defence step's special and physical branches swapped, 232 of 243. Light Screen by the
 screen cases, the same HPs and player moves: 27 cases, 81 of 81 turns the same; without the special-move draw, 69 of
 75; without the high-HP draw, 54 of 63. Calm Mind by the guard-calm cases, the same HPs and player moves as Harden's: 22
-cases, 66 of 66 turns the same; with Defence up's branches instead, 55 of 61.
+cases, 66 of 66 turns the same; with Defence up's branches instead, 55 of 61. Amnesia (133) by the guard-amnesia
+cases, the same way: 20 cases, 60 of 60 turns the same; with Defence up's branches instead, 50 of 56.
 
-**Not measured:** the other raises under flag 2 (Attack or Special Attack two stages and more, Special Defence,
+**Not measured:** the other raises under flag 2 (Attack or Special Attack two stages and more, Special Defence one stage,
 accuracy, evasion, and moves that raise more than one stat), which the engine refuses.

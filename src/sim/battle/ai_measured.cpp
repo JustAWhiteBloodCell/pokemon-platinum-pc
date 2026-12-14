@@ -121,7 +121,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 77> kMeasuredFlags{{
 	{Effect::Fling, kMagnitudeFlags},    // battle-moves.md, Fling
 	{Effect::Recycle, kMagnitudeFlags},  // battle-moves.md, Recycle
 	{Effect::Yawn, kMagnitudeFlags},     // battle-moves.md, Yawn
-	{Effect::PsychUp, kMagnitudeFlags},  // battle-moves.md, Psych Up
+	{Effect::PsychUp, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Psych Up
 	{Effect::MudSport, kSportFlags | aiFlag::mask(aiFlag::Bit::Status)},  // and flag 5's general draw
 	{Effect::WaterSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
@@ -371,7 +371,7 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 	constexpr std::array kExpertRaises{Effect::DefenseCurl, Effect::RaiseAttack, Effect::RaiseSpAttack,
 	                                   Effect::RaiseDefence, Effect::SharplyRaiseDefence, Effect::SharplyRaiseSpeed,
 	                                   Effect::RaiseEvasion, Effect::Minimize, Effect::DragonDance,
-	                                   Effect::CalmMind};
+	                                   Effect::CalmMind, Effect::SharplyRaiseSpDefence};
 	if (change->self && expert && !std::ranges::any_of(kExpertRaises, [&](Effect x) { return e == x; })) {
 		return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", e));  // O90
 	}

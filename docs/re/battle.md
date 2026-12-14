@@ -6,8 +6,8 @@ Counted 2026-12-13 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists eac
 holds up: 764 of the 926 trainers use only played moves, and 733 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
-abilities, for each of its moves), 732 of the 926 have nothing refused up front; of the 530 the story meets,
-408. Of the story's 124 places, 89 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+abilities, for each of its moves), 737 of the 926 have nothing refused up front; of the 530 the story meets,
+413. Of the story's 124 places, 90 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -1813,9 +1813,12 @@ For one move against one target, flag 0 loads:
 | paralysis (67), the target not immune by type | 1 | Limber, Magic Guard |
 | Thunder Wave (move 86), past the row above, the AI's own ability not Mold Breaker | 1 | Motor Drive, Volt Absorb |
 
-The stat drops by chance (effects 68 to 73, Bubble's 70 among them) load as plain damage does: the first two rows
-only, with no stage or Clear Body test (`~/pt-explainer/out/stat-drop-chance.txt`, `likely`; no record has a
-partner or companion use one against a two-ability foe yet).
+The stat drops by chance (effects 68 to 73, Bubble's 70 among them) and the multi-hit moves (effect 29, Bone Rush)
+load as plain damage does: the first two rows only, with no stage or Clear Body test
+(`~/pt-explainer/out/stat-drop-chance.txt`; `~/pt-explainer/out/readahead-221-spear-sunyshore-iron.txt`).
+`confirmed` by the guess cases: a trainer's Bone Rush, Aurora Beam, Iron Tail, Bubble, Mist Ball, Psychic or
+Mud-Slap beside Tackle under flags 0x01, at the player made a Geodude (Rock Head or Sturdy), 60 of 60 turns the
+same; without the second row's load, 1 of 21. That a partner or companion loads by the same flag 0 code is `likely`.
 
 The rows from Speed down on, and the effects that load as plain damage does (poison 2, burn 4, flinch 31 and
 confusion 76 chances, Defence up 11), are the explainer's reading (`~/pt-explainer/out/ability-guess-effects.txt`,

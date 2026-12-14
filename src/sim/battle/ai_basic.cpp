@@ -294,7 +294,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::PriorityDamage, Eff
                                 Effect::Rampage, Effect::Tailwind,
                                 Effect::Sandstorm, Effect::StealthRock, Effect::Roar,
                                 Effect::ToxicSpikes,
-                                Effect::BatonPass, Effect::RolePlay};
+                                Effect::BatonPass, Effect::RolePlay, Effect::MultiHit};
 // The effects with a branch of their own in guessAbilities.
 constexpr std::array kGuessBranches{Effect::LowerAttack, Effect::HarshlyLowerAttack, Effect::LowerSpeed,
                                     Effect::LowerAccuracy, Effect::LowerEvasion, Effect::Confuse, Effect::Swagger,
