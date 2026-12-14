@@ -156,6 +156,19 @@ std::array<std::uint8_t, kEntrants> Draws::positions() {
 	return out;
 }
 
+Draws::ChoiceDraws Draws::choice() {
+	ChoiceDraws out;
+	for (auto &d : out.moves) {
+		d = field_.next();
+	}
+	for (auto &d : out.judges) {
+		d = field_.next();
+	}
+	return out;
+}
+
+std::uint8_t Draws::avoidance() { return static_cast<std::uint8_t>(field_.next() & 0xFF); }
+
 std::array<std::uint16_t, kEntrants> Draws::ties() {
 	std::array<std::uint16_t, kEntrants> out{};
 	for (auto &t : out) {

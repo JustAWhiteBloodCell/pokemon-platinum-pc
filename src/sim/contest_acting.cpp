@@ -41,7 +41,7 @@ struct Context {
 	int &firsts;
 	int &lasts;
 	Draws &draws;
-	const std::array<int, kEntrants> &shown;  // each appeal as its performer's own step left it
+	const std::array<int, kEntrants> &shown;  // each appeal before the last effects
 
 	[[nodiscard]] const Choice &own() const { return choices[entrant]; }
 	[[nodiscard]] bool first() const { return position == 0; }
@@ -56,8 +56,9 @@ struct Context {
 	}
 };
 
-// When an effect runs: before the judge's reaction (most), or after every performer.
-enum class Phase : std::uint8_t { Own, AfterAll, NotRead };
+// When an effect runs: in the performer's own step (most), after every performer (with the share bonus), or last,
+// against everyone's appeal as it then is. The effects' routine pairs only pick messages and are not run.
+enum class Phase : std::uint8_t { Own, AfterAll, Last };
 struct Effect {
 	Phase phase;
 	int (*extra)(Context &);  // the appeal it adds
@@ -143,11 +144,11 @@ int lowest(Context &c) {
 // The 24 contest effects, by id (re/contest.md is to confirm them; design/contest.md, Acting).
 constexpr std::array<Effect, kEffects> kHandlers{{
 	{Phase::Own, none},           {Phase::Own, goesFirst},     {Phase::Own, goesLast},      {Phase::AfterAll, perSharer},
-	{Phase::Own, ownKind},        {Phase::Own, none},          {Phase::NotRead, alone},     {Phase::Own, keepsMove},
-	{Phase::Own, judgesVoltage},  {Phase::NotRead, allOnOne},  {Phase::Own, lowersAll},     {Phase::Own, doublesNext},
+	{Phase::Own, ownKind},        {Phase::Own, none},          {Phase::AfterAll, alone},     {Phase::Own, keepsMove},
+	{Phase::Own, judgesVoltage},  {Phase::AfterAll, allOnOne},  {Phase::Own, lowersAll},     {Phase::Own, doublesNext},
 	{Phase::Own, previousBonus},  {Phase::Own, blocksRises},   {Phase::Own, shuffles},      {Phase::Own, doublesIfLast},
 	{Phase::Own, lowVoltage},     {Phase::Own, ifFirst},       {Phase::Own, ifLast},        {Phase::Own, blocksFalls},
-	{Phase::Own, bothRise},       {Phase::Own, byPosition},    {Phase::Own, afterFull},     {Phase::AfterAll, lowest},
+	{Phase::Own, bothRise},       {Phase::Own, byPosition},    {Phase::Own, afterFull},     {Phase::Last, lowest},
 }};
 
 }  // namespace
@@ -175,9 +176,6 @@ rom::Result<Turn> playTurn(Round &round, const std::array<Choice, kEntrants> &ch
 		if (c.judge >= kJudges || c.effect >= kEffects) {
 			return std::unexpected(rom::Error{std::format("entrant {}: judge {} or effect {} past the table", k,
 														  c.judge, c.effect)});
-		}
-		if (kHandlers[c.effect].phase == Phase::NotRead) {
-			return std::unexpected(rom::Error{std::format("contest effect {} is not read yet (O230)", c.effect)});
 		}
 		if (round.turn > 0 && !mayShow(round, k, c.move)) {
 			return std::unexpected(rom::Error{std::format("entrant {} shows move {} again", k, c.move)});
@@ -219,7 +217,6 @@ rom::Result<Turn> playTurn(Round &round, const std::array<Choice, kEntrants> &ch
 			}
 		}
 	}
-	shown = out.appeal;
 	for (std::uint8_t p = 0; p < kEntrants; ++p) {
 		Context c = context(p);
 		const Choice &own = choices[c.entrant];
@@ -227,6 +224,13 @@ rom::Result<Turn> playTurn(Round &round, const std::array<Choice, kEntrants> &ch
 			out.appeal[c.entrant] += kHandlers[own.effect].extra(c);
 		}
 		out.appeal[c.entrant] += kShareBonus[static_cast<std::size_t>(c.others())];
+	}
+	shown = out.appeal;
+	for (std::uint8_t p = 0; p < kEntrants; ++p) {
+		Context c = context(p);
+		if (kHandlers[choices[c.entrant].effect].phase == Phase::Last) {
+			out.appeal[c.entrant] += kHandlers[choices[c.entrant].effect].extra(c);
+		}
 	}
 	for (std::uint8_t k = 0; k < kEntrants; ++k) {
 		next.total[k] += out.appeal[k];

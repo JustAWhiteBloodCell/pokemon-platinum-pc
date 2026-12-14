@@ -139,7 +139,7 @@ target_link_libraries(eggs_test PRIVATE pt_eggs)
 add_test(NAME eggs COMMAND eggs_test)
 
 # The contest's stage (docs/design/contest.md).
-add_library(pt_contest STATIC src/sim/contest.cpp src/sim/contest_acting.cpp)
+add_library(pt_contest STATIC src/sim/contest.cpp src/sim/contest_acting.cpp src/sim/contest_choice.cpp)
 target_link_libraries(pt_contest PUBLIC pt_rom)
 add_executable(contest_test tests/contest_test.cpp)
 target_link_libraries(contest_test PRIVATE pt_contest)
@@ -147,6 +147,9 @@ add_test(NAME contest COMMAND contest_test)
 add_executable(contest_acting_test tests/contest_acting_test.cpp)
 target_link_libraries(contest_acting_test PRIVATE pt_contest)
 add_test(NAME contest_acting COMMAND contest_acting_test)
+add_executable(contest_choice_test tests/contest_choice_test.cpp)
+target_link_libraries(contest_choice_test PRIVATE pt_contest)
+add_test(NAME contest_choice COMMAND contest_choice_test)
 
 # The berry patches (docs/design/berries.md).
 add_library(pt_berries STATIC src/formats/berries.cpp src/sim/berries.cpp src/sim/clock.cpp)

@@ -107,16 +107,22 @@ void effects() {
 					 base(), drawn);
 	PT_CHECK(t && r.order == expected && drawn.field() == field.state);
 
-	// Effect 23: +30 when no one else's appeal is lower; entrant 0 alone on its judge has 50, the others 40 or more.
+	// Effect 23: +30 when no one else's appeal is lower once the share bonus is in: entrant 0, alone on judge 0, has
+	// 50 against 1's and 2's 40 and gets nothing; 1 ties 2 for the lowest.
 	r = sa::Round{.category = 0};
 	t = sa::playTurn(r, {show(1, kBeautyKind, 0, kIfLowest), show(2, kBeautyKind, 1, kIfLowest), show(3, kBeautyKind, 1),
 						 show(4, kBeautyKind, 2)},
 					 base(), d);
-	PT_CHECK(t && t->appeal[0] == 20 + 30 + 30 && t->appeal[1] == 20 + 20 + 30);
+	PT_CHECK(t && t->appeal[0] == 20 + 30 && t->appeal[1] == 20 + 20 + 30);
 
-	// An effect not read yet is refused.
+	// Effect 9: +150 with all four on one judge, where the share bonus is 0.
 	r = sa::Round{};
-	PT_CHECK(!sa::playTurn(r, {show(1, 0, 0, kAllOnOne), show(2, 0, 0), show(3, 0, 0), show(4, 0, 0)}, base(), d));
+	t = sa::playTurn(r, {show(1, kBeautyKind, 0, kAllOnOne), show(2, kBeautyKind, 0), show(3, kBeautyKind, 0),
+						 show(4, kBeautyKind, 0)},
+					 base(), d);
+	PT_CHECK(t && t->appeal[0] == 20 + 150 && t->appeal[1] == 20);
+	// A judge or effect past the tables is refused.
+	PT_CHECK(!sa::playTurn(r, {show(5, 0, 3), show(6, 0, 0), show(7, 0, 0), show(8, 0, 0)}, base(), d));
 }
 
 }  // namespace

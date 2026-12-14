@@ -71,6 +71,16 @@ public:
 	// Acting's effect 14: the next turn's positions, as draws r % 4, r % 3, r % 2 and r % 1 each take one of the
 	// positions left, for entrants 0-3 in turn.
 	[[nodiscard]] std::array<std::uint8_t, kEntrants> positions();
+	// An Acting computer's choice: a draw for each of its four moves, then one for each of the three judges, which
+	// break ties between equal totals.
+	struct ChoiceDraws {
+		std::array<std::uint16_t, 4> moves{};
+		std::array<std::uint16_t, 3> judges{};
+	};
+	[[nodiscard]] ChoiceDraws choice();
+	// An Acting computer's one more draw when its move pleases no judge: its low byte against the rank's odds of
+	// avoiding the player's judge.
+	[[nodiscard]] std::uint8_t avoidance();
 	// The results' tie draws, one for each entrant in order.
 	[[nodiscard]] std::array<std::uint16_t, kEntrants> ties();
 	[[nodiscard]] std::uint32_t field() const { return field_.state; }
