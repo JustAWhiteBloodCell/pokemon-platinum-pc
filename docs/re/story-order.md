@@ -40,7 +40,8 @@ joins as well.
 lobby's script 3 alone (zone 393, file 479), which its level script runs when variable 0x40F3 is 1. Only the catching
 game's zone (251, file 273) sets 0x40F3 to 1 or 2, and the desk sends the player there only when 596 answers 1: six
 Pokémon waiting in save section 32, which only a move from another game fills (script-commands/500-599.md, Command
-596). So with nothing moved they are never reached, and `pt_story` does not count them. `confirmed` by
+596), and a PC has no second cartridge to move them from (design/pc.md, R6). So they are never reached, and
+`pt_story` does not count them. `confirmed` by
 `tools/harness/story_palpark.py`: the house state warped into the lobby with 0x40F3 = 1 runs 598 six times and 597
 once and leaves 0x40F3 at 0; with 0 or 2, neither runs; and the scan of every script file finds `40 0x40F3 1` in file
 273 alone, zone 251's script file as the zone table reads in RAM. A save that holds six moved Pokémon is not played.

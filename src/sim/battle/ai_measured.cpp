@@ -43,7 +43,7 @@ constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn, Effect:
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Minimize; Wake-Up Slap; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
 constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
-                                     Effect::WakeUpSlap, Effect::Roost, Effect::Rest, Effect::Acupressure,
+                                     Effect::WakeUpSlap, Effect::Roost, Effect::Acupressure,
                                      Effect::Splash, Effect::Charge, Effect::Encore,
                                      Effect::Endure, Effect::Copycat,
                                      Effect::Assist, Effect::MirrorMove,
@@ -69,8 +69,9 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 78> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 79> kMeasuredFlags{{
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
+	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
 	// Wish: no block under flags 0, 1 and 2 (battle-moves.md, Wish).
 	{Effect::Wish, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
 	                   aiFlag::mask(aiFlag::Bit::Expert)},

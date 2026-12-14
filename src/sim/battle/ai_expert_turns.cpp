@@ -479,6 +479,48 @@ Result<void> scoreUTurn(Scoring &c, std::size_t s, const Move &m) {
 	return {};
 }
 
+// Flag 2's Rest (battle-moves.md, Rest): the changes, the HP bands by who moves first, the draws' thresholds, and the
+// effect that adds the tail's first draw when the target was seen using it.
+constexpr int kRestFull = -8, kRestHealthy = -3, kRestWorth = 3;
+constexpr std::uint32_t kRestFullHp = 100, kRestFirstHealthy = 50, kRestFirstLow = 40, kRestSecondHealthy = 70,
+                        kRestSecondLow = 60;
+constexpr std::uint8_t kRestFirstOdds = 70, kRestSecondOdds = 50, kRestTailOdds = 50, kRestWorthOdds = 10;
+constexpr std::uint16_t kRestSeenEffect = 195;
+
+// Flag 2's Rest (battle-moves.md, Rest): by its own HP, -8 or -3 to rest later, then a chance of +3.
+Result<void> scoreRest(Scoring &c, std::size_t s) {
+	const std::uint32_t own = hpPercent(c.self);
+	if (!targetFirst(c, 1)) {
+		if (own == kRestFullHp) {
+			c.score[s] += kRestFull;
+			return {};
+		}
+		if (own > kRestFirstHealthy) {
+			c.score[s] += kRestHealthy;
+			return {};
+		}
+		if (own >= kRestFirstLow && c.chance(s, kRestFirstOdds, kRestHealthy)) {
+			return {};
+		}
+	} else {
+		if (own > kRestSecondHealthy) {
+			c.score[s] += kRestHealthy;
+			return {};
+		}
+		if (own >= kRestSecondLow && c.chance(s, kRestSecondOdds, kRestHealthy)) {
+			return {};
+		}
+	}
+	const bool seen = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
+		return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == kRestSeenEffect;
+	});
+	if (seen && !c.chance(s, kRestTailOdds, 0)) {
+		return {};
+	}
+	c.chance(s, kRestWorthOdds, kRestWorth);
+	return {};
+}
+
 Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 	const Battler &self = c.self, &target = c.target;
 	const std::uint32_t own = hpPercent(self), theirs = hpPercent(target);
@@ -584,6 +626,11 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::Dig || m.effect == Effect::Bounce) {
 		if (auto r = scoreCharge(c, s, m); !r) {
+			return r;
+		}
+	}
+	if (m.effect == Effect::Rest) {
+		if (auto r = scoreRest(c, s); !r) {
 			return r;
 		}
 	}

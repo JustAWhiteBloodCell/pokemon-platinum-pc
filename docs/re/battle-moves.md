@@ -554,7 +554,7 @@ type the move cannot touch takes nothing, as other fixed damage (battle.md, Fixe
 before the accuracy draw, and is made when the move misses. (`likely`, from the explainer: the draw at 0x02242C91.)
 `confirmed`: `battle_turns.py`'s psywave cases, the player's Psywave at level 30 against
 the Starly: 8 cases, 40 of 40 turns the same, 5 of them misses; with the Psywave draw after the accuracy draw, 2 of
-7. Refused, as not measured: the trainer AI with Psywave.
+7. Refused, as not measured: the trainer AI with Psywave, whose estimate draws at each compare (O233).
 
 ## Attract
 
@@ -936,10 +936,21 @@ against the wild Starly's Tackle and Growl; the same poisoned; at full HP; the w
 beside Tackle; the trainer's beside Tackle under flags 0x01 and 0x03: 36 cases, 288 of 288 turns the same, in format
 3. With no pass for the heal, 16 of 52; with a counter of 2, 16 of 52; with the poison kept, 240 of 246.
 
-The AI under flags 0 and 1 has no test of its own for Rest (the explainer reads none, `likely`); flag 2 has its own
-Rest block, with draws, and is refused as for Recover. The explainer reads its failures, in order, as Insomnia or
-Vital Spirit, already asleep, an uproar unless the user has Soundproof, and full HP (`likely`); the engine refuses the
-first three, not measured.
+The AI under flags 0 and 1 has no test of its own for Rest (the explainer reads none, `likely`). The explainer reads
+its failures, in order, as Insomnia or Vital Spirit, already asleep, an uproar unless the user has Soundproof, and full
+HP (`likely`); the engine refuses the first three, not measured.
+
+Flag 2 (`~/pt-explainer/out/rest-37.txt`, block 0x108D) reads the order test of [Payback](#payback) with operand 1
+(the target first; at equal speeds a draw, read as the AI first), then the AI's own HP:
+- the AI first: at full HP -8; above 50% -3; from 40% to 50% one draw, -3 and nothing more at 70 or more; below 40%
+  the tail;
+- the target first: above 70% -3; from 60% to 70% one draw, -3 and nothing more at 50 or more; below 60% the tail;
+- the tail: when the target was seen using a move of effect 195 (Snatch), one draw that ends it below 50; then one
+  draw, +3 at 10 or more.
+
+`confirmed` by `battle_turns.py`'s rest2 cases, the trainer's Chimchar with Rest beside Tackle under flags 0x07, at
+100%, 75%, 65%, 45%, 35% and 30% of its HP, faster and slower than the player: 36 cases, 108 of 108 turns the same,
+Rest used on 19; with the two orders' bands swapped, 67 of 84. The Snatch draw is `likely`: no case saw one.
 
 ## Assurance
 
@@ -1877,7 +1888,9 @@ player battlers, and Magnemite with Frustration and Ralts with Return, each agai
 255, five turns at 999 HP: 60 of 60 turns the same. With the two rules swapped, 15 of them are the same; with the AI
 estimating power 1, 30; with a power of 0 kept, 20 (and 40 refused).
 
-**Not measured:** a Wonder Guard target (refused); whether the battler's byte follows the party's mid-battle; flag 2.
+**Not measured:** a Wonder Guard target (refused); whether the battler's byte follows the party's mid-battle; flag 2
+(O232: in `battle_turns.py`'s blk450-frust cases, under flags 0x05, the game chose Tackle where the engine chose
+Frustration, with the same draws; refused).
 
 ## Copycat
 

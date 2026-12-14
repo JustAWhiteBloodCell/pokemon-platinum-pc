@@ -1210,6 +1210,13 @@ CASES.update({f"uturn2-{bench}-{hp}-{k}": Case(
 	{**LONG, (0, HP): u16(hp), (1, 0x0C): u16(369) + u16(33), (1, 0x2C): bytes([20, 35])},
 	switch="enemy", reserves=r, flags=0x07)
 	for i, (bench, r) in enumerate(UTURN_BENCH.items()) for hp in (200, 50) for k in range(6)})
+# Flag 2's Rest (battle-moves.md, Rest): Rest (156) beside Tackle under flags 0x07, the trainer's Pokémon at 100%, 75%,
+# 65%, 45%, 35% and 30% of 200 HP, faster (speed 40) or slower (5) than the player (20).
+CASES.update({f"rest2-{pace}-{hp}-{k}": Case(
+	TRAINER, (0xB8400000 + 0x1D2E3F5 * k + speed * 0x10000 + hp) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, HP): u16(hp), (0, BATTLER_SPEED): u16(20), (1, BATTLER_SPEED): u16(speed),
+	 (1, 0x0C): u16(156) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x07)
+	for pace, speed in (("fast", 40), ("slow", 5)) for hp in (200, 150, 130, 90, 70, 60) for k in range(3)})
 # Flag 2's Feint (battle-moves.md, Feint): Feint (364) beside Tackle under flags 0x07, at a player using Tackle or
 # Protect, or with the trainer's Pokémon badly poisoned.
 FEINT_SETUPS = {"plain": {}, "protect": {(0, 0x0C): u16(182) + u16(33), (0, 0x2C): bytes([10, 35])},

@@ -57,3 +57,10 @@ interpolated with the wall clock at the display's rate, not stepped by DS frames
   The HP digits follow the bar.
 - At speed N (R1), Game's drain takes 1/N of the time, as every DS frame does; Fast stays a fixed time.
 - Other waits in a battle (messages, the experience bar) may get the same choice later; HP comes first.
+
+## R6: no second cartridge
+
+The game moves Pokémon from a DS game in the second slot into save section 32, and Pal Park's desk opens the catching
+game only when six wait there (script-commands/500-599.md, Command 596). A PC has no second slot, so section 32 stays
+empty, the desk ends there, and the park's own commands (597, 598) are never reached ([story order: Pal
+Park](../re/story-order.md)).
