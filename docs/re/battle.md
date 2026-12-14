@@ -1686,12 +1686,14 @@ move, fixed damage, Bide, Beat Up or U-turn, a toucher with Synchronize. In a do
 abilities in a double battle.
 
 **The touch as the holder faints**: Static, Flame Body and Poison Point give their status when the hit knocks
-the holder out, as at any other hit; the experience and the turn's closing draws then come as after any faint,
-only later, after the status's message. `confirmed`: `battle_turns.py`'s touchfaint cases, a wild Starly at 5
-HP with each of the three, Tackled by the player, recorded as the battle's memory is freed (`closing`): 48
-cases, 51 of 51 turns the same, 15 of them with the status given. With no status as the holder faints, 36 of
-51. An earlier record taken 300 frames after the faint came before the experience and the closing draws, so it
-seemed the game made 2 or 3 draws fewer.
+the holder out, as at any other hit, with no draw more or less than after any faint; the experience comes
+later, after the status's message. `confirmed`: `battle_turns.py`'s touchfaint cases, a wild Starly at 5 HP
+with each of the three, Tackled by the player, recorded as the battle's memory is freed (`closing`): 48 cases,
+51 of 51 turns the same, 15 of them with the status given. With no status as the holder faints, 36 of 51. An
+earlier record taken 300 frames after the faint came before the experience. The replay does not compare the
+generator once a battle is over: read apart, the game's generator in every won `closing` record is 2 draws
+behind the engine's (the engine's two closing draws are not yet made as the memory is freed), the same with
+the status given or not.
 
 **Cute Charm** (56): after a hit with a move that touches lands on its holder and deals damage, with the
 toucher standing and not already infatuated, one draw: `draw % 10 < 3` infatuates a toucher of the other
@@ -1701,9 +1703,11 @@ from the species and personality, battle-moves.md, Captivate). `confirmed`: `bat
 the player's Turtwig made male against a wild Starly made female or male: the Starly with Cute Charm Tackled
 every turn, as a male, and at 5 HP, and the player with it Tackled by the Starly: 30 cases, 184 of 184 turns
 the same, with infatuation in 104 of them and in neither direction for the male Starly. With the gender not
-read, 151 of 157; with a draw at a toucher already infatuated, 117 of 131. Refused, as not measured: the touch
-as the holder faints (the explainer reads no draw then; a wild battle ends there), the paths Static refuses, a
-toucher with Oblivious.
+read, 151 of 157; with a draw at a toucher already infatuated, 117 of 131. As the hit knocks the holder out:
+no draw and no infatuation (the explainer: the holder's HP is read before the draw). `confirmed` from the
+generator, read apart as for the touch as the holder faints: in the 8 charm-faint cases, recorded as the
+battle's memory is freed, the game is 2 draws behind the engine as in every won record; with a draw there, 3.
+Refused, as not measured: the paths Static refuses, a toucher with Oblivious.
 
 **Thick Fat** (47): a Fire or Ice move's power is halved, truncated, at its holder, unless the attacker has
 Mold Breaker; it is the power that is cut, not the Attack, and the AI's damage estimate cuts it too (`likely`,

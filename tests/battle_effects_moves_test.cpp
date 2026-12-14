@@ -394,14 +394,16 @@ void torment() {
 }
 
 // The touch as its holder faints (battle.md, Abilities): Static, Flame Body and Poison Point give their status
-// all the same, and the battle ends.
+// all the same, and the battle ends; Cute Charm makes no draw then.
 void touchAtFaint() {
 	Data d = data();
 	d.moves[33].flags = kContact;
 	int given = 0;
 	constexpr int kSeeds = 60;
 	for (std::uint32_t seed = 0; seed < kSeeds; ++seed) {
-		for (const Ability holder : {Ability::Static, Ability::FlameBody, Ability::PoisonPoint}) {
+		std::array<std::uint32_t, 2> after{};  // the generator after Cute Charm's faint and a plain one
+		for (const Ability holder : {Ability::Static, Ability::FlameBody, Ability::PoisonPoint, Ability::CuteCharm,
+		                             Ability::Overgrow}) {
 			BattleState s = wild(seed);
 			s.battlers[0].moves = {33, 0, 0, 0};
 			s.battlers[0].pp = {35, 0, 0, 0};
@@ -411,7 +413,12 @@ void touchAtFaint() {
 			PT_CHECK(step(s, {.enemySlot = 0}, d).has_value());
 			PT_CHECK(s.over == (s.battlers[1].hp == 0));  // a miss leaves it standing
 			given += s.battlers[0].status != 0 ? 1 : 0;
+			if (holder == Ability::CuteCharm || holder == Ability::Overgrow) {
+				after[holder == Ability::Overgrow ? 1 : 0] = s.rng.state;
+				PT_CHECK((s.battlers[0].condition & kInfatuation) == 0);
+			}
 		}
+		PT_CHECK(after[0] == after[1]);
 	}
 	PT_CHECK(given > kSeeds * 3 / 6 && given < kSeeds * 3 / 2);
 }

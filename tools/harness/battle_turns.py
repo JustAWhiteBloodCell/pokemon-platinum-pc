@@ -551,7 +551,7 @@ FEMALE_FOE = {(1, GENDER): bytes([1]), (1, PERSONALITY): bytes([0x10])}
 MALE_FOE = {(1, GENDER): bytes([0]), (1, PERSONALITY): bytes([0xF0])}
 CASES.update({
 	**{f"charm-{name}{k}": Case(WILD, (0x86000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 8,
-	                            {**LONG, **player_move(33, 35), **MALE, **extra})
+	                            {**LONG, **player_move(33, 35), **MALE, **extra}, closing=True)
 	   for i, (name, extra) in enumerate((("female", {**FEMALE_FOE, (1, ABILITY): bytes([CUTE_CHARM])}),
 	                                      ("male", {**MALE_FOE, (1, ABILITY): bytes([CUTE_CHARM])}),
 	                                      ("faint", {**FEMALE_FOE, (1, ABILITY): bytes([CUTE_CHARM]),

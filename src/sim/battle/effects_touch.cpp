@@ -95,9 +95,8 @@ Result<void> infatuatingTouch(Context &c, std::uint8_t target) {
 	if ((self.condition & kInfatuation) != 0) {
 		return {};
 	}
-	// `likely` (the explainer): no draw as the holder faints; a wild battle ends there, so not measured
-	if (holder.hp == 0) {
-		return fail("battle: Cute Charm as its holder faints is not measured");
+	if (holder.hp == 0) {  // no draw as the holder faints (battle.md, Abilities: Cute Charm)
+		return {};
 	}
 	if (self.ability == raw(Ability::Oblivious)) {
 		return fail("battle: Cute Charm on a battler with Oblivious is not measured");
