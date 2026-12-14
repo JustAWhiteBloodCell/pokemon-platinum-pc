@@ -83,6 +83,7 @@ class Case(NamedTuple):
 	compared: bool = False  # record the speeds the last compare stored (Gyro Ball, battle-moves.md)
 	tail: int = 300   # frames run after a battler's HP reaches 0 when the fallen holds a Destiny Bond, until both
 	                  # sides' HP are 0 (a fall with no bond waits `settle`)
+	terrain: int | None = None  # the battle's terrain word (battle +0x2400), written over the battle's
 	settle: int = 300   # frames run after a faint with no bond before the record, the experience given by then
 
 
@@ -677,7 +678,17 @@ CASES.update({f"spout-{hp}-{k}": Case(WILD, (0x8F700000 + 0x4D5E6F7 * k + hp * 0
 # Wish (273, effect 179): the player's every turn at a wild Pokemon, from 60 or 200 of 200 HP; and a trainer's
 # Pokemon with Wish and Tackle at 60 of 200 HP under flags 0x01 and 0x07.
 WISH = 273
+CAMOUFLAGE = 293
+TERRAIN = BATTLE_RNG - 0x2448 + 0x2400   # the battle's terrain word (battle-moves.md, Camouflage)
+GROUND = 4
 CASES.update({
+	# The player's Camouflage at each terrain 0-12 and past it, and at terrain 0 with the player already Ground.
+	**{f"camo-{t}-{k}": Case(WILD, (0x8FB00000 + 0x4D5E6F7 * k + t * 0x100) & 0xFFFFFFFF, None, 3,
+	                          {**LONG, **player_move(CAMOUFLAGE, 20)}, terrain=t)
+	   for t in (*range(13), 13, 24) for k in range(2)},
+	**{f"camo-ground-{k}": Case(WILD, (0x8FB80000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 3,
+	                            {**LONG, **player_move(CAMOUFLAGE, 20), (0, TYPES): bytes([GROUND, GROUND])}, terrain=0)
+	   for k in range(2)},
 	**{f"wish-wild-{hp}-{k}": Case(WILD, (0x8F900000 + 0x4D5E6F7 * k + hp * 0x100) & 0xFFFFFFFF, None, 6,
 	                               {**LONG, (0, HP): u16(hp), **player_move(WISH, 10)})
 	   for hp in (60, 200) for k in range(3)},
@@ -2361,8 +2372,11 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			n.w16(bag + 2 * k, item)
 		size_at = n.u32(AI_FLAGS_AT[0]) + TRAINER_SIZE
 		n.write(size_at, bytes([1 + len(case.reserves)]))
+	if case.terrain is not None:
+		n.w32(TERRAIN, case.terrain)
 	n.w32(BATTLE_RNG, case.seed)
 	lines = [f"battler {i} {fighter(n, i)}" for i in (0, 1)]
+	lines.append(f"terrain {n.u32(TERRAIN)}")
 	if case.compared:
 		lines.append("compared " + " ".join(str(n.u32(COMPARED + 4 * i)) for i in (0, 1)))
 	if case.items:

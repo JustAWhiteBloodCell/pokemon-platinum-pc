@@ -273,6 +273,10 @@ Result<rom::Bytes> readOverlay(const rom::Image &image, Data &data) {
 		return std::unexpected(uncallable.error());
 	}
 	data.uncallable = std::move(*uncallable);
+	if (!rom::fits(*code, kCamouflageOffset, data.camouflage.size())) {
+		return fail("battle: Camouflage's types lie outside the type table's overlay");
+	}
+	std::copy_n(code->begin() + kCamouflageOffset, data.camouflage.size(), data.camouflage.begin());
 	return *code;
 }
 

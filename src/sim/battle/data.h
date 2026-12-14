@@ -30,6 +30,8 @@ struct Data {
 	std::vector<std::uint32_t> weights;
 	// the moves Metronome never calls (battle-moves.md, Metronome)
 	std::vector<std::uint16_t> uncallable;
+	// by battle terrain up to kCamouflageTerrains - 1: the type Camouflage gives (battle-moves.md, Camouflage)
+	std::array<std::uint8_t, kCamouflageTerrains> camouflage{};
 	// By item: its hold effect and parameter, bytes 2 and 3 of its record (items.md; battle-moves.md, Held
 	// items).
 	std::vector<std::array<std::uint8_t, 2>> holds;
@@ -48,6 +50,8 @@ inline constexpr std::uint32_t kClassGendersOffset = 0xF0714;
 // parts (battle-moves.md, Metronome).
 inline constexpr std::uint32_t kUncallableOffset = 0x33B1C;
 inline constexpr std::uint16_t kListEnd = 0xFFFF, kListGap = 0xFFFE;
+// Camouflage's type by battle terrain, one byte each, in the type table's overlay (battle-moves.md, Camouflage).
+inline constexpr std::uint32_t kCamouflageOffset = 0x33980;
 inline constexpr std::size_t kUncallableMost = 64;  // more entries than this before the end mark is a damaged list
 
 // Metronome's list from the overlay's bytes at `at`; refused: no end mark within kUncallableMost entries or the code.

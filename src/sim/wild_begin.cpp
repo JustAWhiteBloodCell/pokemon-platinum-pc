@@ -47,6 +47,7 @@ Result<void> startWild(State &next, const World &world, std::size_t fighter, std
 	markDex(next.dexSeen, enemy->species);  // the battle's copy goes back to the save at its end (saves.md, Pokédex)
 	next.battlePlace = zone < world.zonePlaces.size() ? world.zonePlaces[zone] : 0;
 	next.battleTerrain = terrainOf(world, behaviour, zone < world.zoneBackgrounds.size() ? world.zoneBackgrounds[zone] : 0xFF);
+	next.battle->terrain = next.battleTerrain.value_or(battle::kNoTerrain);  // the same number (battle-moves.md, Camouflage)
 	next.fighting = static_cast<std::uint8_t>(fighter);
 	next.participants = static_cast<std::uint8_t>(1u << fighter);
 	next.last.reset();

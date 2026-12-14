@@ -165,6 +165,7 @@ Result<void> playPsychUp(Context &c);
 Result<void> playFocus(Context &c);
 Result<void> playSafeguard(Context &c);
 Result<void> playWish(Context &c);
+Result<void> playCamouflage(Context &c);
 Result<void> playMist(Context &c);
 Result<void> playChatter(Context &c);
 Result<void> playWeather(Context &c);

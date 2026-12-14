@@ -1358,6 +1358,20 @@ battlers against Tackle and Growl or Leer (Ralts has Synchronize), and for Magne
 
 **Not measured:** Flash Fire, Water Veil, Magic Guard and Leaf Guard; flag 1 at a 4 times weakness; flag 7 at an ally.
 
+## Camouflage
+
+**Camouflage** (293, effect 213) sets both the user's types to the type the battle's terrain gives, from a table of
+13 bytes in the type table's overlay at +0x33980 (`kCamouflageOffset`): terrains 0-12 give Ground, Ground, Grass,
+Grass, Rock, Rock, Ice, Water, Ice, Normal, Ground, Flying, Normal, and a terrain past 12 takes 12's. It fails for
+Multitype, or when the user has that type already. On success the user's move-effect word gains 0x10000000
+(`kTypeChanged`), which nothing the engine plays reads; what reads it is not known. No draws but one more pass on
+success. The terrain is the word at battle +0x2400 (`~/pt-explainer/out/story-batch6-tail.txt`,
+`~/pt-explainer/out/met-terrain-seen.txt`). That it is the number a caught Pokémon's entry keeps
+([saves.md](saves.md)), which a wild battle carries in, is `likely` from the reading. A trainer battle's terrain is not
+kept, and Camouflage there is refused. `confirmed`: `battle_turns.py`'s camo cases, the player's Camouflage with the
+battle's terrain word written 0-13 and 24, and at terrain 0 when the player is Ground already: 90 of 90 turns the same,
+the types and the bit among them; with terrain 0's type at every terrain, 21 of 44.
+
 ## Wish
 
 **Wish** (273, effect 179) sets a count of 2 in the user's place, with no draw; it fails while the place has one.

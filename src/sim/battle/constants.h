@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <type_traits>
 #include <utility>
@@ -125,6 +126,7 @@ enum class Effect : std::uint16_t {
 	Safeguard = 124,  // five turns on the user's side: no status or confusion from moves
 	Flail = 99,       // Flail and Reversal: power from the user's HP left
 	Protect = 111,    // Protect and Detect: moves that respect it miss the user this turn
+	Camouflage = 213,  // the user takes the type the battle's terrain gives
 	Wish = 179,       // the battler in the user's place heals half its maximum HP at the next turn's end but one
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
 	Splash = 85,      // nothing happens
@@ -490,6 +492,9 @@ inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
 // Embargo's bit in the move-effect word, and its turns in the counter word, bits 19-21 (battle-moves.md,
 // Embargo).
 inline constexpr std::uint32_t kEmbargoed = 0x04000000;
+// Camouflage's bit in the move-effect word, set as it changes the user's types; what reads it is not known
+// (battle-moves.md, Camouflage).
+inline constexpr std::uint32_t kTypeChanged = 0x10000000;
 // The move-effect word's marks between a two-turn move's turns: in the air (Bounce), underground (Dig)
 // (battle-moves.md, Bounce; Dig).
 inline constexpr std::uint32_t kInAir = 0x40, kUnderground = 0x80;
@@ -636,6 +641,10 @@ inline constexpr std::uint8_t kScreenTurns = 5;
 inline constexpr std::uint8_t kSafeguardTurns = 5;  // battle-moves.md, Safeguard
 // Wish: its turn ends to the heal, and the heal's share of the maximum HP (battle-moves.md, Wish).
 inline constexpr std::uint8_t kWishTurns = 2;
+// The battle's terrain where it is not known; Camouflage's table covers terrains 0-12, and past 12 takes 12's type
+// (battle-moves.md, Camouflage).
+inline constexpr std::uint8_t kNoTerrain = 0xFF;
+inline constexpr std::size_t kCamouflageTerrains = 13;
 inline constexpr std::uint16_t kWishShare = 2;
 inline constexpr std::uint8_t kMistTurns = 5;       // battle-moves.md, Mist
 // Tailwind's count of turn ends, and what it multiplies its side's speed by in the turn-order compare (battle.md,

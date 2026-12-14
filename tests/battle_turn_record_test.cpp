@@ -183,6 +183,11 @@ std::vector<Recorded> readTurns(const char *path) {
 			                {std::uint16_t(moves[0]), std::uint16_t(moves[1]), std::uint16_t(moves[2]),
 			                 std::uint16_t(moves[3])},
 			                personality, own});
+		} else if (word == "terrain" && !out.empty()) {
+			// the battle's terrain word, which Camouflage reads (battle-moves.md, Camouflage)
+			unsigned terrain = 0;
+			in >> terrain;
+			out.back().start.terrain = std::uint8_t(terrain);
 		} else if (word == "compared" && !out.empty()) {
 			// the speeds the game's last compare stored, which the AI's Gyro Ball estimate reads (battle-moves.md,
 			// Gyro Ball)

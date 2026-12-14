@@ -36,6 +36,7 @@ const Family kLockFamily{.handler = playLock, .chosen = true};
 const Family kChantFamily{.handler = playChant, .userSide = true};
 const Family kSafeguardFamily{.handler = playSafeguard, .userSide = true};
 const Family kWishFamily{.handler = playWish, .user = true};
+const Family kCamouflageFamily{.handler = playCamouflage, .user = true};
 const Family kMistFamily{.handler = playMist, .userSide = true};
 const Family kTailwindFamily{.handler = playTailwind, .userSide = true};
 const Family kWeatherFamily{.handler = playWeather, .field = true};
@@ -109,7 +110,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 190> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 191> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -194,6 +195,7 @@ const std::array<std::pair<Effect, const Family *>, 190> kFamilies{{
 	{Effect::LuckyChant, &kChantFamily},
 	{Effect::Safeguard, &kSafeguardFamily},
 	{Effect::Wish, &kWishFamily},  // battle-moves.md, Wish
+	{Effect::Camouflage, &kCamouflageFamily},  // battle-moves.md, Camouflage
 	{Effect::Mist, &kMistFamily},
 	{Effect::Tailwind, &kTailwindFamily},
 	{Effect::Sandstorm, &kWeatherFamily},

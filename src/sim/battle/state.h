@@ -225,6 +225,9 @@ struct BattleState {
 	std::array<std::uint16_t, 4> substitute{};
 	// By battler place: Wish's turn ends left, 0 for none; at 0 the battler there heals (battle-moves.md, Wish).
 	std::array<std::uint8_t, 4> wish{};
+	// The battle's terrain, as a caught Pokémon's (saves.md), kNoTerrain where it is not known; Camouflage reads it
+	// (battle-moves.md, Camouflage).
+	std::uint8_t terrain = kNoTerrain;
 	bool operator==(const BattleState &) const = default;
 };
 

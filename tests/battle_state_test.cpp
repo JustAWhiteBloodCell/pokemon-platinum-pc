@@ -37,6 +37,7 @@ void saveAndLoad() {
 	s.used = {33, 0, 45, 102};
 	s.gravity = 3;
 	s.toxicSpikes = {0, 2};
+	s.terrain = 7;
 	auto bytes = save(s);
 	auto back = load(bytes);
 	PT_CHECK(back && *back == s);

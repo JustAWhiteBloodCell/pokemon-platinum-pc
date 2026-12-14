@@ -258,6 +258,27 @@ Result<void> playWish(Context &c) {
 	return {};
 }
 
+// Camouflage (battle-moves.md, Camouflage): both the user's types become the one the battle's terrain gives; it fails
+// for Multitype or when the user has that type already. No draws. A battle whose terrain is not known is refused.
+Result<void> playCamouflage(Context &c) {
+	if (c.state.terrain == kNoTerrain) {
+		return fail("battle: Camouflage where the battle's terrain is not known");
+	}
+	Battler &user = c.state.battlers[c.who];
+	const std::uint8_t type =
+		c.data.camouflage[std::min<std::size_t>(c.state.terrain, kCamouflageTerrains - 1)];
+	Action a = actionOf(c, c.who);
+	a.hit = user.ability != Ability::Multitype && user.types[0] != type && user.types[1] != type;
+	if (a.hit) {
+		user.types = {type, type};
+		user.moveEffects |= kTypeChanged;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Mist (battle-moves.md, Mist): as Safeguard, five turns on the user's side; it fails while the side has it.
 Result<void> playMist(Context &c) {
 	std::uint8_t &left = c.state.mist[c.who % kSides];
