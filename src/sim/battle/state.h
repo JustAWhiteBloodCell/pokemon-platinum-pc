@@ -324,6 +324,8 @@ struct Turn {
 	// By player battler: the friendship its party entry takes for fainting this turn; the battler's own copy keeps
 	// its value (battle.md, Friendship).
 	std::array<std::optional<std::uint8_t>, 4> faintFriendship{};
+	// fainted from Perish Song's count at the turn's end (battle-moves.md, Perish Song)
+	std::array<bool, 4> perished{};
 	std::array<bool, 4> loafed{};          // by battler: its action lost to Truant (battle.md, Abilities)
 	// by battler: its action spent recharging (battle-moves.md, Recharge)
 	std::array<bool, 4> recharged{};

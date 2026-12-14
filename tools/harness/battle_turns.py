@@ -1377,6 +1377,16 @@ CASES.update({
 		TRAINER, (0xC3000000 + 0x1D2E3F5 * k + flags * 0x100) & 0xFFFFFFFF, None, 4,
 		{**LONG, (1, 0x0C): u16(PERISH_SONG) + u16(33), (1, 0x2C): bytes([5, 35])}, flags=flags)
 	   for flags in (0x01, 0x05) for k in range(5)},
+	# A faint from the count with a member left: the player's second member sent in, or the trainer's copy.
+	**{f"perish-two-{k}": Case(
+		TWO, (0xC5000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 6,
+		{**LONG, (1, 0x0C): u16(PERISH_SONG) + u16(33), (1, 0x2C): bytes([5, 35])}, switch="faint")
+	   for k in range(5)},
+	**{f"perish-reserve-{k}": Case(
+		TRAINER, (0xC5800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 6,
+		{**LONG, (1, 0x0C): u16(PERISH_SONG) + u16(33), (1, 0x2C): bytes([5, 35])}, flags=0x01,
+		switch="enemy", reserves=((396, (33,)),))
+	   for k in range(5)},
 })
 # Confusion beside a status (battle.md, Confusion): the player confused for 4 turns (the condition word +0x70) and
 # poisoned, badly poisoned, burned, paralysed or asleep for 3 turns, using Tackle at the wild Starly's Tackle.

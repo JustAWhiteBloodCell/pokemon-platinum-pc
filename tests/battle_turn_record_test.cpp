@@ -278,9 +278,15 @@ void gamesTurns() {
 			s.reserve[i] = reserves[i];
 			s.reserveMember[i] = static_cast<std::uint8_t>(i + 1);
 		}
+		bool pendingSend = false;
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			auto want = r.turns[k];
 			ownFriendship(want.battlers[1]);
+			if (pendingSend) {
+				PT_CHECK(sendIn(s, *r.member, *d).has_value());
+				++sentIn;
+				pendingSend = false;
+			}
 			std::optional<Battler> switchTo;
 			if (r.action == "turn1" && k == 0)
 				switchTo = r.member;
@@ -335,10 +341,15 @@ void gamesTurns() {
 				++sentIn;
 			}
 			switchedOut += t && t->enemySwitched.has_value();
-			if (t && r.action == "faint" && r.member && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0) {
+			// After a faint at the turn's end from Perish Song the record's line is taken before the member comes
+			// in; it comes in before the next turn (battle-moves.md, Perish Song).
+			const bool afterLine = t && t->perished[0];
+			if (t && r.action == "faint" && r.member && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0 &&
+			    !afterLine) {
 				PT_CHECK(sendIn(s, *r.member, *d).has_value());
 				++sentIn;
 			}
+			pendingSend = afterLine && r.action == "faint" && r.member && s.over && s.battlers[1].hp > 0;
 			++played;
 			if (!t) {
 				++refused;

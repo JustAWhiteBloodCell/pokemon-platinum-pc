@@ -341,7 +341,8 @@ void aquaRing() {
 }
 
 // Perish Song's count at the turn's end (battle-moves.md, Perish Song): 1 off above 0; at 0 the battler faints and
-// a single battle ends, the other's mark gone with it. A trainer's Pokémon fainting from it is refused (O238).
+// a single battle ends, the other's mark gone with it, or waits for the player's member. A trainer's Pokémon
+// fainting from it is refused (O238).
 void perishFaint() {
 	Data d = data();
 	BattleState s = wild(19);
@@ -355,6 +356,15 @@ void perishFaint() {
 	t = step(s, {.enemySlot = 0}, d);
 	PT_CHECK(t && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0);
 	PT_CHECK((s.battlers[1].moveEffects & kPerishing) == 0 && s.perish[1] == 0);
+	// With a member left the player's replacement is waited for.
+	BattleState kept = wild(19);
+	kept.battlers[0].moves = {45, 0, 0, 0};
+	kept.battlers[1].moves = {45, 0, 0, 0};
+	kept.battlers[0].moveEffects |= kPerishing;
+	kept.battlers[1].moveEffects |= kPerishing;
+	kept.playerReserves = 1;
+	t = step(kept, {.enemySlot = 0}, d);
+	PT_CHECK(t && !kept.over && kept.replacing == 0 && kept.battlers[0].hp == 0 && kept.battlers[1].hp > 0);
 	BattleState foe = wild(19);
 	foe.kind = Kind::Trainer;
 	foe.reserves = 0;

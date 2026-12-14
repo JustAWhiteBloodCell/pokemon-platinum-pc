@@ -176,8 +176,9 @@ Result<void> drowsyStep(BattleState &state, const Data &data) {
 }
 
 // Perish Song's count at the turn's end, in the turn's order, with no draw (battle-moves.md, Perish Song): 1 off
-// while above 0; at 0 the mark goes and the battler faints. A single battle ends at the first: the other's mark
-// goes too, with no faint. A side with a member left, and a trainer's Pokémon (its experience, O238), are refused.
+// while above 0; at 0 the mark goes and the battler faints. In a single battle only the first faints: the other's
+// mark goes too, with no faint. The battle ends there unless the player has a member left, which is then waited
+// for. A trainer's Pokémon (its experience, O238) is refused.
 Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order) {
 	for (std::size_t i = 0; i < std::min<std::size_t>(state.count, order.size()); ++i) {
 		const std::uint8_t b = order[i];
@@ -194,12 +195,12 @@ Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const 
 		}
 		x.moveEffects &= ~kPerishing;
 		x.hp = 0;
+		turn.perished[b] = true;
 		if (auto r = knockedOut(state, b, data, turn); !r) {
 			return r;
 		}
 		if (state.count == kSides) {
-			const bool reserve = b == 0 ? state.playerReserves > 0 : state.reserves > 0;
-			if (reserve || (b == 1 && state.kind == Kind::Trainer)) {
+			if (b == 1 && (state.reserves > 0 || state.kind == Kind::Trainer)) {
 				return fail(std::format("battle: battler {} fainting from Perish Song with a member left is not "
 				                        "measured", b));
 			}
@@ -207,7 +208,8 @@ Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const 
 				state.battlers[o].moveEffects &= ~kPerishing;
 				state.perish[o] = 0;
 			}
-			state.over = true;
+			// With a member left the player's replacement follows, as after any faint at the turn's end.
+			state.over = b == 1 || state.playerReserves == 0;
 			break;
 		}
 	}
