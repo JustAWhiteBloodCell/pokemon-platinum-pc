@@ -624,20 +624,33 @@ CASES.update({
 # Hustle (55) and Pure Power (74): the player holds one and Tackles a wild Starly every turn, or uses Ember
 # (52, special: neither the Attack nor, for Hustle, the accuracy changes); and a trainer's Pokémon given one,
 # with Tackle and Ember, chooses under flags 0x01 and 0x03.
-HUSTLE, PURE_POWER = 55, 74
+HUSTLE, PURE_POWER, HUGE_POWER = 55, 74, 37
 CASES.update({
 	**{f"attack-{name}{k}": Case(WILD, (0x8B000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
 	                             {**HUGE, **player_move(move, 35), (0, ABILITY): bytes([ability])})
 	   for i, (name, ability, move) in enumerate((("hustle", HUSTLE, 33), ("hustle-ember", HUSTLE, 52),
-	                                              ("pure", PURE_POWER, 33), ("pure-ember", PURE_POWER, 52)))
+	                                              ("pure", PURE_POWER, 33), ("pure-ember", PURE_POWER, 52),
+	                                              ("huge", HUGE_POWER, 33)))
 	   for k in range(6)},
 	**{f"attack-ai{flags}-{name}{k}": Case(
 		TRAINER, (0x8B800000 + 0x4D5E6F7 * k + flags * 0x100000 + i * 0x40000) & 0xFFFFFFFF, None, 4,
 		{**HUGE, (1, ABILITY): bytes([ability]), (1, 0x0C): u16(33) + u16(52), (1, 0x2C): bytes([35, 25])},
 		flags=flags)
-	   for i, (name, ability) in enumerate((("hustle", HUSTLE), ("pure", PURE_POWER)))
+	   for i, (name, ability) in enumerate((("hustle", HUSTLE), ("pure", PURE_POWER), ("huge", HUGE_POWER)))
 	   for flags in (0x01, 0x03) for k in range(4)},
 })
+# Forewarn (108): as Intimidate's cases, a reserve with it comes in after the lead falls to the player's first
+# move, against the player's moves: Tackle alone; a tie at power 40 (Pound and Scratch); Tackle before that tie;
+# Counter and Mirror Coat after Tackle (a tie at 120); Horn Drill after Tackle (150, no tie).
+FOREWARN = 108
+FOREWARN_MOVES = {"one": (33,), "tie": (1, 10), "tackle-tie": (33, 1, 10), "counters": (33, 68, 243),
+                  "ohko": (33, 32)}
+CASES.update({f"forewarn-{name}-{k}": Case(
+	TRAINER, (0x8F000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, HP): u16(5), (1, LEVEL): bytes([2]), (1, 0x0C): u16(33) + u16(0),
+	 (0, 0x0C): b"".join(u16(m) for m in moves), (0, 0x2C): bytes([20] * len(moves))},
+	switch="enemy", reserves=((19, (33,), FOREWARN),))
+	for i, (name, moves) in enumerate(FOREWARN_MOVES.items()) for k in range(4)})
 # Technician (101): the player holds it and uses Tackle (33, power 35), Bite (44, 60) or Headbutt (29, 70) at
 # a wild Starly; and a trainer's Pokémon given it, with Bite and Headbutt, chooses under flags 0x01 and 0x03.
 TECHNICIAN = 101
@@ -976,6 +989,9 @@ def guard_case(move: int, hp: int, used: int, k: int, base: int) -> Case:
 CASES.update({f"guard-{name}-{hp}-{u}-{k}": guard_case(move, hp, used, k, 0xAD000000)
               for name, move in (("harden", 106), ("barrier", 112)) for hp in (100, 80, 50, 30)
               for u, used in GUARD_USED.items() for k in range(2)})
+# Calm Mind (347) the same way, under flag 2's Sp. Def raise (battle-moves.md, Flag 2's raises).
+CASES.update({f"guard-calm-{hp}-{u}-{k}": guard_case(347, hp, used, k, 0xAC000000)
+              for hp in (100, 80, 50, 30) for u, used in GUARD_USED.items() for k in range(2)})
 CASES.update({f"guard-reflect-{hp}-{u}-{k}": guard_case(115, hp, used, k, 0xAE000000)
               for hp in (100, 70, 40) for u, used in GUARD_USED.items() for k in range(3)})
 # Light Screen (113) the same way (battle-moves.md, Flag 2's raises).
@@ -1074,6 +1090,10 @@ CASES.update({f"feint-{name}-{k}": Case(
 # Taunt (269) beside Tackle under flags 0x07, which has no flag 2 block (battle-moves.md, Taunt).
 CASES.update({f"taunt2-{k}": Case(TRAINER, (0xC2000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, 0x0C): u16(269) + u16(33), (1, 0x2C): bytes([20, 35]), **player_move(33)}, flags=0x07)
+	for k in range(8)})
+# The same under flags 0x21, which flag 5 has no block for either.
+CASES.update({f"taunt5-{k}": Case(TRAINER, (0xC2800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(269) + u16(33), (1, 0x2C): bytes([20, 35]), **player_move(33)}, flags=0x21)
 	for k in range(8)})
 # Tickle (321) beside Tackle under flags 0x07, which flag 2 scores as a Defense drop (battle-moves.md, Tickle): the
 # trainer's Pokemon at 100% or 50% of its HP, the player's Defense at +0 or -3, the player at 100% or 60%; and Uproar

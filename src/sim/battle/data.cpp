@@ -86,10 +86,9 @@ namespace {
 // refused as its battler faints (effects_hit.cpp).
 constexpr std::array kUnplayedAbilities{
 	Ability::ColorChange, Ability::WonderGuard,
-	Ability::HugePower,
 	Ability::Forecast, Ability::MarvelScale,
 	Ability::DrySkin, Ability::Download, Ability::IronFist, Ability::PoisonHeal, Ability::Adaptability,
-	Ability::Stall, Ability::Forewarn,
+	Ability::Stall,
 	Ability::TintedLens, Ability::SlowStart, Ability::BadDreams};
 constexpr std::array kPartnerAbilities{Ability::LightningRod, Ability::Plus, Ability::Minus,
                                        Ability::StormDrain};

@@ -161,7 +161,7 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	next.battlers[0].moveEffects = 0;
 	next.battlers[0].counters = 0;
 	let(next, 0);
-	arrive(next, 0);
+	arrive(next, 0, data);
 	next.trapper[0] = kNoBattler;
 	next.rng.next();  // the newcomer's ability pass
 	next.rng.next();
@@ -189,7 +189,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	}
 	opening(next);
 	const std::uint8_t member = next.reserveMember[index];
-	swapIn(next, 1, index);
+	swapIn(next, 1, index, data);
 	next.rng.next();  // the newcomer's ability pass
 	next.rng.next();
 	if (auto r = alone(next, 0, playerSlot, data, turn); !r) {
@@ -204,7 +204,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 }
 
 // `newcomer` out on `side`: stages neutral, and nothing of the one before it kept.
-void enter(BattleState &state, const Battler &newcomer, std::uint8_t side) {
+void enter(BattleState &state, const Battler &newcomer, std::uint8_t side, const Data &data) {
 	state.battlers[side] = newcomer;
 	state.battlers[side].stages.fill(kNeutralStage);
 	unlock(state, side);
@@ -212,7 +212,7 @@ void enter(BattleState &state, const Battler &newcomer, std::uint8_t side) {
 	state.battlers[side].moveEffects = 0;
 	state.battlers[side].counters = 0;
 	let(state, side);
-	arrive(state, side);
+	arrive(state, side, data);
 	state.trapper[side] = kNoBattler;
 	state.hitBy[side] = 0;
 	if (side == 1) {
@@ -221,7 +221,7 @@ void enter(BattleState &state, const Battler &newcomer, std::uint8_t side) {
 	}
 }
 
-Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t side) {
+Result<void> sendIn(BattleState &state, const Battler &newcomer, const Data &data, std::uint8_t side) {
 	if (side > 1 || (side == 1 && state.kind != Kind::Trainer) || !state.over || state.ran ||
 	    state.battlers[side].hp != 0 || state.battlers[1 - side].hp == 0 || newcomer.hp == 0) {
 		return fail("battle: a Pokémon is sent in only after its side's fainted, to one able to fight");
@@ -229,7 +229,7 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t si
 	if (state.rocks[side]) {
 		return fail("battle: a Pokémon sent in onto Stealth Rock in a single battle is not measured");
 	}
-	enter(state, newcomer, side);
+	enter(state, newcomer, side, data);
 	if (auto r = spikesIn(state, side); !r) {
 		return r;
 	}
@@ -239,14 +239,14 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t si
 	return {};
 }
 
-Result<void> shiftIn(BattleState &state, const Battler &newcomer) {
+Result<void> shiftIn(BattleState &state, const Battler &newcomer, const Data &data) {
 	if (state.kind != Kind::Trainer || state.over || newcomer.hp == 0) {
 		return fail("battle: a free switch is made only in a trainer battle that goes on, to one able to fight");
 	}
 	if (hazardous(state, 0)) {
 		return fail("battle: a free switch onto Stealth Rock or Toxic Spikes is not measured");
 	}
-	enter(state, newcomer, 0);
+	enter(state, newcomer, 0, data);
 	return {};
 }
 
@@ -263,7 +263,7 @@ Result<std::uint8_t> sendInNext(BattleState &state, const Data &data) {
 	const std::size_t at = *picked;
 	const std::uint8_t member = state.reserveMember[at];
 	BattleState next = state;
-	if (auto r = sendIn(next, state.reserve[at], 1); !r) {
+	if (auto r = sendIn(next, state.reserve[at], data, 1); !r) {
 		return std::unexpected(r.error());
 	}
 	for (std::size_t i = at; i + 1 < next.reserves; ++i) {

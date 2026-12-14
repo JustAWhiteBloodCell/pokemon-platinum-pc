@@ -1526,7 +1526,8 @@ against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle bes
 cases, 96 of 96 turns the same. With the count always 3, 10 of them differ; with no countdown, 9; with the AI scoring
 barred slots as usable, 8 (and 5 refused); with no bar as the move comes, 1. Flag 2's lack of a block by
 `battle_turns.py`'s taunt2 cases, a trainer's Pokémon with Taunt and Tackle under flags 0x07 against Tackle: 8 cases,
-32 of 32 turns the same.
+32 of 32 turns the same. Flag 5 has none either (`~/pt-explainer/out/effect-175.txt`): the taunt5 cases, the same
+under flags 0x21, 8 cases, 32 of 32 turns the same.
 
 **Not measured:** a taunted battler with every move barred (Struggle, not played; refused); a taunted wild Pokémon's
 choice (refused); the count after a switch; the AI under flags past 0, 1, 2 and 7 (refused).
@@ -2966,6 +2967,8 @@ battle.md, The last move's class:
   step above, with Defence. Then at its own HP 70% or more, a draw: below 200 nothing more. Then below 40%, -2. Else by
   the target's last move: none or of power 0, a draw for -2 at 60; special, -2 with no draw; physical, a draw at 60 and,
   when it passes, another for -2 at 60.
+- Calm Mind (effect 211): as Defence up, with Sp. Def, and the last move's branches swapped: physical, -2 with no
+  draw; special, the two draws (`~/pt-explainer/out/flag2-stat.txt`, the block for Sp. Def up).
 - Speed up two stages (effect 52: Agility, Rock Polish): with the target the faster, a draw for +3 at 70; else -3. At
   equal speeds the order test draws once and takes the second branch (Recharge).
 - Reflect (effect 65): below half its own HP, -2 and nothing more; at 90% or more, a draw for +1 at 128; then with the
@@ -2977,7 +2980,8 @@ battle.md, The last move's class:
 Pokémon slower, faster and as fast: 84 cases, 252 of 252 turns the same. Each part switched off in turn: 128 of 171,
 203 of 220, 189 of 213; the Defence step's special and physical branches swapped, 232 of 243. Light Screen by the
 screen cases, the same HPs and player moves: 27 cases, 81 of 81 turns the same; without the special-move draw, 69 of
-75; without the high-HP draw, 54 of 63.
+75; without the high-HP draw, 54 of 63. Calm Mind by the guard-calm cases, the same HPs and player moves as Harden's: 22
+cases, 66 of 66 turns the same; with Defence up's branches instead, 55 of 61.
 
 **Not measured:** the other raises under flag 2 (Attack or Special Attack two stages and more, Special Defence,
 accuracy, evasion, and moves that raise more than one stat), which the engine refuses.

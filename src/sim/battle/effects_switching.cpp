@@ -59,7 +59,7 @@ Result<void> roarOut(Context &c, Action &a, std::uint8_t target) {
 	}
 	a.hit = true;
 	c.turn.actions.push_back(a);
-	swapIn(s, target, static_cast<std::size_t>(found - reserved.begin()));
+	swapIn(s, target, static_cast<std::size_t>(found - reserved.begin()), c.data);
 	pass(s);  // the newcomer's ability pass: a pass, a draw for each battler
 	(target % kSides == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
 	pass(s);
@@ -160,7 +160,7 @@ Result<void> playBatonPass(Context &c) {
 	}
 	const Battler leaving = s.battlers[side];
 	c.turn.actions.push_back(a);
-	swapIn(s, side, *picked);
+	swapIn(s, side, *picked, c.data);
 	Battler &in = s.battlers[side];
 	in.stages = leaving.stages;
 	in.condition = leaving.condition & kPassedCondition;
@@ -209,7 +209,7 @@ Result<void> playUTurn(Context &c) {
 	if (!picked) {
 		return std::unexpected(picked.error());
 	}
-	swapIn(s, c.who, *picked);
+	swapIn(s, c.who, *picked, c.data);
 	(c.who == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
 	pass(s);
 	return {};

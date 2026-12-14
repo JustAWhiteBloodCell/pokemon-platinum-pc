@@ -396,7 +396,7 @@ Result<void> replaceFoes(BattleState &state, const Data &data) {
 			return std::unexpected(picked.error());
 		}
 		const std::size_t at = *picked;
-		enter(state, members[at], p.battler);
+		enter(state, members[at], p.battler, data);
 		for (std::size_t i = at; i + 1 < count; ++i) {
 			members[i] = members[i + 1];
 			places[i] = places[i + 1];

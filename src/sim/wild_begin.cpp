@@ -43,7 +43,7 @@ Result<void> startWild(State &next, const World &world, std::size_t fighter, std
 	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
 	next.battleSeed.reset();
 	// Wild battles draw for critical hits (battle.md, A whole turn; O38).
-	next.battle = battle::begin(battle::Kind::Wild, *player, *enemy, seed, true);
+	next.battle = battle::begin(battle::Kind::Wild, *player, *enemy, seed, true, world.battle);
 	markDex(next.dexSeen, enemy->species);  // the battle's copy goes back to the save at its end (saves.md, Pokédex)
 	next.battlePlace = zone < world.zonePlaces.size() ? world.zonePlaces[zone] : 0;
 	next.battleTerrain = terrainOf(world, behaviour, zone < world.zoneBackgrounds.size() ? world.zoneBackgrounds[zone] : 0xFF);
@@ -328,7 +328,7 @@ Result<void> beginTrainer(State &state, const World &world, const TrainerStart &
 	State next = state;
 	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
 	next.battleSeed.reset();
-	next.battle = battle::begin(battle::Kind::Trainer, *player, party->front(), seed, false);
+	next.battle = battle::begin(battle::Kind::Trainer, *player, party->front(), seed, false, world.battle);
 	markDex(next.dexSeen, party->front().species);
 	next.battle->aiFlags = trainer.aiFlags;
 	next.battle->trainerItems = trainer.items;

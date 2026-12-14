@@ -119,9 +119,9 @@ void turns() {
 	}
 	PT_CHECK(even > 50 && odd > 50);
 	// A battle's start with equal speeds draws once more before the ability pass and once after.
-	BattleState started = begin(Kind::Wild, wild(0).battlers[0], wild(0).battlers[0], 0x310CFF19, true);
+	BattleState started = begin(Kind::Wild, wild(0).battlers[0], wild(0).battlers[0], 0x310CFF19, true, d);
 	PT_CHECK(started.rng.state == after(0x310CFF19, 8));
-	PT_CHECK(begin(Kind::Wild, wild(0).battlers[0], wild(0).battlers[1], 0x310CFF19, true).rng.state ==
+	PT_CHECK(begin(Kind::Wild, wild(0).battlers[0], wild(0).battlers[1], 0x310CFF19, true, d).rng.state ==
 	         after(0x310CFF19, 6));
 	// Equal speeds with moves of different priority: the priority goes first, with no tie draw after the choice.
 	BattleState tieQuick = wild(3);
@@ -239,7 +239,7 @@ void turns() {
 		Battler mine = wild(31).battlers[0], theirs = wild(31).battlers[1];
 		theirs.ability = raw(Ability::Intimidate);
 		mine.ability = raw(foes);
-		const BattleState opened = begin(Kind::Wild, mine, theirs, 1, false);
+		const BattleState opened = begin(Kind::Wild, mine, theirs, 1, false, d);
 		const int expected = foes == Ability::Overgrow ? kNeutralStage - 1 : kNeutralStage;
 		PT_CHECK(opened.battlers[0].stages[Attack] == expected);
 	}
@@ -528,13 +528,13 @@ void turns() {
 	{
 		Battler mine = wild(0).battlers[0], theirs = wild(0).battlers[1];
 		theirs.ability = raw(Ability::SnowWarning);
-		const BattleState hail = begin(Kind::Wild, mine, theirs, 1, false);
+		const BattleState hail = begin(Kind::Wild, mine, theirs, 1, false, d);
 		PT_CHECK(hail.weather == Weather::Hail && hail.weatherLeft == kWeatherEndless);
 		mine.ability = raw(Ability::Drought);
 		mine.speed = static_cast<std::uint16_t>(theirs.speed + 1);
-		PT_CHECK(begin(Kind::Wild, mine, theirs, 1, false).weather == Weather::Hail);
+		PT_CHECK(begin(Kind::Wild, mine, theirs, 1, false, d).weather == Weather::Hail);
 		mine.speed = static_cast<std::uint16_t>(theirs.speed - 1);
-		PT_CHECK(begin(Kind::Wild, mine, theirs, 1, false).weather == Weather::Sun);
+		PT_CHECK(begin(Kind::Wild, mine, theirs, 1, false, d).weather == Weather::Sun);
 	}
 	// SolarBeam (battle-moves.md, SolarBeam): no damage as it charges, damage the turn after; in sun at once.
 	for (const Weather weather : {Weather::None, Weather::Sun}) {

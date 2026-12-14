@@ -46,7 +46,7 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
                       Turn turn);
 Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t playerSlot, const Data &data,
                            Turn turn);
-void enter(BattleState &state, const Battler &newcomer, std::uint8_t side);
+void enter(BattleState &state, const Battler &newcomer, std::uint8_t side, const Data &data);
 std::uint32_t marshShare(std::uint32_t rate, std::uint8_t byte);
 void moveByte(BattleState &s, std::uint8_t BattleState::*byte, int step);
 Result<Turn> stepMarsh(BattleState &state, const TurnInput &input, const Data &data);

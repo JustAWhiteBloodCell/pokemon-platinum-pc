@@ -322,9 +322,10 @@ Result<void> scoreProtect(Scoring &c, std::size_t s) {
 	return {};
 }
 
-// Flag 2's Defence raises (battle-moves.md, Flag 2's raises).
-void scoreGuard(Scoring &c, std::size_t s, std::uint32_t own) {
-	if (c.self.stages[Defence] >= kRaiseHighStage) {
+// Flag 2's Defence raises, and its Sp. Def raises with `stage` Sp. Def, where a special last move draws and a
+// physical one takes the -2 at once (battle-moves.md, Flag 2's raises).
+void scoreGuard(Scoring &c, std::size_t s, std::uint32_t own, Stage stage) {
+	if (c.self.stages[stage] >= kRaiseHighStage) {
 		c.chance(s, kRaiseHighOdds, kRaiseHigh);
 	} else if (own == kRaiseFullHp) {
 		c.chance(s, kRaiseFullOdds, kRaiseFull);
@@ -339,7 +340,7 @@ void scoreGuard(Scoring &c, std::size_t s, std::uint32_t own) {
 	const bool known = c.targetLast != 0 && c.targetLast < c.data.moves.size();
 	if (!known || c.data.moves[c.targetLast].power == 0) {
 		c.chance(s, kGuardLastOdds, kRaiseLow);
-	} else if (lastKind(c) == MoveKind::Special) {
+	} else if (lastKind(c) == (stage == Defence ? MoveKind::Special : MoveKind::Physical)) {
 		c.score[s] += kRaiseLow;
 	} else if (c.chance(s, kGuardLastOdds, 0)) {
 		c.chance(s, kGuardLastOdds, kRaiseLow);
@@ -374,7 +375,10 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 		}
 	}
 	if (m.effect == Effect::RaiseDefence || m.effect == Effect::SharplyRaiseDefence) {
-		scoreGuard(c, s, own);
+		scoreGuard(c, s, own, Defence);
+	}
+	if (m.effect == Effect::CalmMind) {
+		scoreGuard(c, s, own, SpDefence);
 	}
 	if (m.effect == Effect::DragonDance) {
 		if (targetFirst(c, 1)) {

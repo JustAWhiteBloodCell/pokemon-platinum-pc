@@ -322,7 +322,7 @@ void gamesTurns() {
 			}
 			switchedOut += t && t->enemySwitched.has_value();
 			if (t && r.action == "faint" && r.member && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0) {
-				PT_CHECK(sendIn(s, *r.member).has_value());
+				PT_CHECK(sendIn(s, *r.member, *d).has_value());
 				++sentIn;
 			}
 			++played;

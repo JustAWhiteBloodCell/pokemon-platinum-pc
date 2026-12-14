@@ -326,8 +326,8 @@ int main(int argc, char **argv) {
 			return fail(theirs.error().message);
 		}
 		const apps::Pacing pacing;
-		apps::BattleScreen screen = apps::openBattle(sim::battle::begin(sim::battle::Kind::Wild, *mine, *theirs, 1, true),
-													 *data, *text, pacing);
+		const auto opened = sim::battle::begin(sim::battle::Kind::Wild, *mine, *theirs, 1, true, *data);
+		apps::BattleScreen screen = apps::openBattle(opened, *data, *text, pacing);
 		screen.beats.clear();
 		screen.menu = screenMenu == "moves" ? apps::BattleMenu::Moves : apps::BattleMenu::Commands;
 		const render::Picture shown = apps::battleScreenPicture(screen, art, *boxArt, *text);

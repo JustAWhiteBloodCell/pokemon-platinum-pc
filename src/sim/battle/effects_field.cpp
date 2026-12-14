@@ -256,9 +256,53 @@ void bringWeather(BattleState &state, std::uint8_t battler) {
 	state.weatherLeft = kWeatherEndless;
 }
 
-void arrive(BattleState &state, std::uint8_t battler) {
+// Forewarn's score of a move (battle.md, Abilities): its power, or for a move of power 1, by its effect.
+std::uint32_t forewarnScore(const Move &m) {
+	constexpr std::uint32_t kOhkoScore = 150, kCounterScore = 120, kVariedScore = 80;
+	if (m.power != 1) {
+		return m.power;
+	}
+	if (m.effect == raw(Effect::OneHitKnockOut)) {
+		return kOhkoScore;
+	}
+	constexpr std::array kCounters{Effect::Counter, Effect::MirrorCoat, Effect::MetalBurst};
+	return std::ranges::contains(kCounters, static_cast<Effect>(m.effect)) ? kCounterScore : kVariedScore;
+}
+
+// Forewarn as its holder comes in (battle.md, Abilities): the foes' best-scored move is shown. Each move that
+// ties the best so far draws once; with no move scored, a foe and one of its moves are drawn. The draws pick
+// only the move shown, so the engine makes them and reads nothing.
+void forewarn(BattleState &state, std::uint8_t battler, const Data &data) {
+	if (state.battlers[battler].ability != raw(Ability::Forewarn) || !standing(state, battler)) {
+		return;
+	}
+	std::uint32_t best = 0;
+	for (std::uint8_t foe = battler % kSides ^ 1u; foe < state.count; foe += kSides) {
+		if (!standing(state, foe)) {
+			continue;
+		}
+		for (const std::uint16_t id : state.battlers[foe].moves) {
+			if (id == 0 || id >= data.moves.size()) {
+				continue;
+			}
+			const std::uint32_t score = forewarnScore(data.moves[id]);
+			if (score > best) {
+				best = score;
+			} else if (score != 0 && score == best) {
+				state.rng.next();
+			}
+		}
+	}
+	if (best == 0) {
+		state.rng.next();  // the foe
+		state.rng.next();  // its move
+	}
+}
+
+void arrive(BattleState &state, std::uint8_t battler, const Data &data) {
 	bringWeather(state, battler);
 	intimidate(state, battler);
+	forewarn(state, battler, data);
 }
 
 void intimidate(BattleState &state, std::uint8_t battler) {
@@ -276,7 +320,7 @@ void intimidate(BattleState &state, std::uint8_t battler) {
 	}
 }
 
-void swapIn(BattleState &state, std::uint8_t battler, std::size_t index) {
+void swapIn(BattleState &state, std::uint8_t battler, std::size_t index, const Data &data) {
 	Bench b = benchOf(state, battler);
 	const Battler newcomer = b.member[index];
 	const std::uint8_t place = b.place[index];
@@ -307,7 +351,7 @@ void swapIn(BattleState &state, std::uint8_t battler, std::size_t index) {
 	in.moveEffects = 0;
 	in.counters = 0;
 	let(state, battler);
-	arrive(state, battler);
+	arrive(state, battler, data);
 	// It came in during the turn: it counts from the next, as one sent in after a faint (battle-moves.md,
 	// Roar and Whirlwind).
 	state.arrived[battler] = state.turns + 1;

@@ -110,7 +110,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		if (!newcomer) {
 			return fail("wild: the fighter fainted: send another in first (running instead is not played, O44)");
 		}
-		if (auto r = battle::sendIn(b, *newcomer); !r) {
+		if (auto r = battle::sendIn(b, *newcomer, world.battle); !r) {
 			return std::unexpected(r.error());
 		}
 		next.fighting = choice.member;
@@ -279,7 +279,7 @@ Result<void> answer(State &state, const World &world, std::optional<std::uint8_t
 		out.pp = next.battle->battlers[0].pp;
 		out.status = battle::statusKept(next.battle->battlers[0]);
 		out.item = next.battle->battlers[0].item;
-		if (auto r = battle::shiftIn(*next.battle, *in); !r) {
+		if (auto r = battle::shiftIn(*next.battle, *in, world.battle); !r) {
 			return std::unexpected(r.error());
 		}
 		next.fighting = *member;

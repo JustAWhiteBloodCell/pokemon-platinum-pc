@@ -6,8 +6,8 @@ Counted 2026-12-13 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists eac
 holds up: 764 of the 926 trainers use only played moves, and 733 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
-abilities, for each of its moves), 718 of the 926 have nothing refused up front; of the 497 the story meets,
-390. Of the story's 124 places, 83 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+abilities, for each of its moves), 723 of the 926 have nothing refused up front; of the 497 the story meets,
+393. Of the story's 124 places, 84 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and no battle whose trainer a variable names, as Dawn's beside the player is, since it is not
 read (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
@@ -1492,9 +1492,9 @@ in the table refuses the battle as an unplayed move does: at each turn's start, 
 ability that acts with a status. The table is in data.cpp (`abilityPlayed`); what each ability does is public
 knowledge, a `guess` for each until a harness run plays it.
 
-Refused always: Color Change, Wonder Guard, Huge Power, Poison Point, Forecast, Marvel Scale, Tangled Feet, Dry
-Skin, Download, Iron Fist, Poison Heal, Adaptability, Stall, Forewarn, Tinted Lens, Slow Start and Bad Dreams. Played
-below: Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy. Played in their own sections: Skill Link (Multi-hit
+Refused always: Color Change, Wonder Guard, Poison Point, Forecast, Marvel Scale, Tangled Feet, Dry
+Skin, Download, Iron Fist, Poison Heal, Adaptability, Stall, Tinted Lens, Slow Start and Bad Dreams. Played
+below: Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power. Played in their own sections: Skill Link (Multi-hit
 moves), Compound Eyes and Truant (above). Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in
 a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status;
 Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused
@@ -1538,6 +1538,16 @@ r210ab cases, the wild Starly with either against the player's Slash with Focus 
 
 **Not measured:** Scrappy at a Ghost (refused); Anger Point in a double battle, or on a hit that knocks its holder
 out (nothing happens there in the engine).
+
+**Forewarn** (108): as its battler comes in, the foes' standing Pokémon's moves are scored: a move of power 1 by
+its effect (one-hit knock-outs 150; Counter, Mirror Coat and Metal Burst 120; any other 80), any other move by its
+power. Each move that ties the best score so far draws once; the draw picks only the move shown. With no move
+scored (status moves only), a foe and one of its moves are drawn: two draws (`~/pt-explainer/out/story-batch5-stark-224-230.txt`,
+`likely`; the case for it, a lead fainting to poison, does not run in battle_turn_test, which brings a reserve in
+only after a faint to a move). `confirmed` for the ties: `battle_turns.py`'s forewarn cases, a reserve with
+Forewarn coming in as Intimidate's do, against Tackle alone, Pound and Scratch, Tackle with both, Counter and
+Mirror Coat after Tackle, and Horn Drill after Tackle: 19 cases, 76 of 76 turns the same; without the draws, the
+11 with a tie differ on their first turn.
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep
@@ -1637,15 +1647,17 @@ read, 16 of 32; with one more at Growl, 47 of 54; with a cost of 1 always, 16 of
 a move that picks its own target (Counter, Mirror Coat, Metronome) beside Pressure, Pressure in a double
 battle, and Pursuit at a switch from a holder; the AI's read of it for Trump Card, which is not played.
 
-**Hustle** (55) and **Pure Power** (74): the attacker's Attack stat, before its stage, is multiplied by
-150/100 with Hustle and by 2 with Pure Power, each kept to 16 bits, after Thick Fat's cut of the power; a
+**Hustle** (55), **Pure Power** (74) and **Huge Power** (37): the attacker's Attack stat, before its stage, is
+multiplied by 150/100 with Hustle and by 2 with Pure Power or Huge Power, one branch for both
+(`~/pt-explainer/out/abilities-46-55-74-80-117-49.txt`), each kept to 16 bits, after Thick Fat's cut of the power; a
 special move's Special Attack is not touched. A critical hit that drops a lowered stage reads the modified
 Attack. Hustle also cuts a physical move's accuracy to 80/100, after Sand Veil's cut and before the items. The
 AI's damage estimate reads the same formula (`likely`, from the explainer). `confirmed`: `battle_turns.py`'s
 attack cases, the player with either Tackling or Embering a wild Starly, and a trainer's Pokémon given either,
 with Tackle and Ember, under flags 0x01 and 0x03: 38 cases, 174 of 174 turns the same. With Hustle's Attack
 not read, 141 of 149; its accuracy not read, 162 of 166; its accuracy cut on special moves too, 160 of 166;
-Pure Power not read, 132 of 142. Refused, as not measured: Hustle under Gravity.
+Pure Power not read, 132 of 142. Refused, as not measured: Hustle under Gravity. Huge Power: `confirmed` by the attack-huge cases (Tackle, 6 cases, 30 of 30 turns; without its
+doubling, 0 of 6 turns) and attack-ai1-huge and attack-ai3-huge (8 cases, 32 of 32 turns).
 
 **Compound Eyes** (14): the attacker's accuracy chance, after the stage's ratio, is multiplied by 130/100,
 truncated (the explainer reads it at 0x0224F084, before the weather's; one-hit moves skip it). No draw; the AI does

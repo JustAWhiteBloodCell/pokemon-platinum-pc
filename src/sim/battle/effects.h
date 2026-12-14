@@ -98,8 +98,8 @@ void let(BattleState &state, std::uint8_t battler);
 // stage, unless Clear Body, White Smoke or Hyper Cutter keeps it or it is at the floor. No draw.
 void intimidate(BattleState &state, std::uint8_t battler);
 // A battler's abilities as it comes in: its weather (Drizzle, Sand Stream, Drought, Snow Warning), then
-// Intimidate (battle.md, Abilities).
-void arrive(BattleState &state, std::uint8_t battler);
+// Intimidate, then Forewarn's draws (battle.md, Abilities).
+void arrive(BattleState &state, std::uint8_t battler, const Data &data);
 // In a double battle a battler at 0 HP is reset at once, its holds end and the experience is given
 // (battle-doubles.md, Double battles: the end); a single battle ends instead, and nothing is done here.
 [[nodiscard]] Result<void> knockedOut(BattleState &state, std::uint8_t battler, const Data &data, Turn &turn);
@@ -111,7 +111,7 @@ void unlock(BattleState &state, std::uint8_t battler);
 // keeps its HP and PP and takes its place among the reserves again, in party order, and the newcomer comes in
 // with nothing of the one before it kept (battle.md, The trainer's switch-out test; battle-moves.md, Roar and
 // Whirlwind). No draws.
-void swapIn(BattleState &state, std::uint8_t battler, std::size_t index);
+void swapIn(BattleState &state, std::uint8_t battler, std::size_t index, const Data &data);
 
 // The weather whose effects hold: none while a standing battler has Cloud Nine or Air Lock (battle.md,
 // Sandstorm).

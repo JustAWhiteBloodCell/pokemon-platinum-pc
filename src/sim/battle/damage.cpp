@@ -314,10 +314,10 @@ Result<std::uint64_t> rivalryPower(const Battler &attacker, const Battler &defen
 	return *power * (mine == theirs ? kRivalSame : kRivalOther) / kPercent;
 }
 
-// The Attack stat before its stage, after Pure Power's doubling or Hustle's half again, each kept to 16 bits
-// (battle.md, Abilities).
+// The Attack stat before its stage, after Huge Power's or Pure Power's doubling or Hustle's half again, each kept
+// to 16 bits (battle.md, Abilities).
 std::uint32_t boostedAttack(const Battler &attacker) {
-	if (attacker.ability == Ability::PurePower) {
+	if (attacker.ability == Ability::PurePower || attacker.ability == Ability::HugePower) {
 		return (attacker.attack * kPurePowerFactor) & UINT16_MAX;
 	}
 	if (attacker.ability == Ability::Hustle) {
