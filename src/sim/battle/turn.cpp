@@ -387,9 +387,10 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 	Turn turn;
 	std::optional<std::size_t> enemySwitch;
 	std::optional<std::uint16_t> enemyItem;
-	// A battler in Bide's turns or recharging is not asked: its AI makes no draw (battle-moves.md, Bide;
-	// Recharge).
-	const auto enemyLocked = lockedSlot(state.battlers[1], data);
+	// A battler in Bide's turns, recharging or under Encore is not asked: its AI makes no draw (battle-moves.md, Bide;
+	// Recharge; Encore).
+	const auto enemyLocked = state.encored[1] != 0 ? std::optional<std::uint8_t>{state.encoreSlot[1]}
+	                                               : lockedSlot(state.battlers[1], data);
 	auto chosen = enemyLocked ? Result<std::uint8_t>(*enemyLocked)
 	              : state.kind == Kind::Trainer ? chooseTrainer(state, data, &enemySwitch, &enemyItem)
 	                                            : chooseEnemy(state, data);

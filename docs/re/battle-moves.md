@@ -446,9 +446,16 @@ over 12 cases: 96 turns, of which 52 the same, and 44 refused because the called
 it) is not played yet; none differs. The foe's recorded target is not compared on a Metronome turn, since the AI
 records the user's chosen target, not the called move's.
 
-**Not measured:** Metronome in a single battle, which the engine refuses; the extra refusals the explainer reads under
-Gravity and Heal Block (moves 19, 340, 26, 136, 150 and 393; 105 and thirteen others), which the engine does not play;
-the 0xFFFE gap mark's place in the list, read but not seen to matter.
+In a single battle, `battle_turns.py`'s sg-metronome cases, Metronome beside Tackle for the player against Tackle and
+Growl and for the trainer under flags 0x01 and 0x07, 18 cases: every turn played the same, 5 refused for a called
+move not played. A called move that locks the user's later turns (Petal Dance, Rollout, Uproar, Bide, a recharge, a
+charge) is refused, for Metronome, Copycat, Assist and Mirror Move alike: the game goes on with the called move, which
+is not in the user's slots (in sg-metronome-player-1, Thrash went on without PP, where the engine chose Metronome
+again).
+
+**Not measured:** a called move that locks the user's later turns (refused); the extra refusals the explainer reads
+under Gravity and Heal Block (moves 19, 340, 26, 136, 150 and 393; 105 and thirteen others), which the engine does
+not play; the 0xFFFE gap mark's place in the list, read but not seen to matter.
 
 ## Magnet Rise
 
@@ -1849,8 +1856,11 @@ battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against T
 72 of 72 turns the same. With a count of 2 to 6, 12 of them differ; with 4 to 8, 7; without the drawn foe, 32; with
 the AI asked under Encore, 26 (and 9 refused); without flag 0's -8, 3.
 
-**Not measured:** an Encore on a move with no PP left or a barred effect; a switch; flag 2's block (refused); Encore
-in a single battle (refused).
+In a single battle the encored trainer's Pokémon is not asked either. `confirmed` by `battle_turns.py`'s sg-encore
+cases, Encore beside Tackle for the player against Tackle and Growl, and the trainer's under flag 0x01: 12 cases, every
+turn the same; with the trainer's AI asked under Encore, 3 differ and 3 are refused.
+
+**Not measured:** an Encore on a move with no PP left or a barred effect; a switch; flag 2's block (refused).
 
 ## Stockpile, Spit Up and Swallow
 
@@ -1929,7 +1939,10 @@ turns the same. With the last move taken before Copycat's own use, 29 of them ar
 35.
 
 **Not measured:** a copied move on Metronome's list other than Copycat itself (`likely`); a copied move the engine
-does not play (refused); Copycat in a single battle (refused); flag 2's block (refused).
+does not play (refused); flag 2's block (refused).
+
+In a single battle it plays the same. `confirmed` by `battle_turns.py`'s sg-copycat cases, Copycat beside Tackle for
+the player against Tackle and Growl and for the trainer under flag 0x01: 12 cases, every turn the same.
 
 ## Assist
 
@@ -2970,13 +2983,15 @@ AI's own ability not read, 25 of 33.
 slot that holds Mimic, with the move's PP but at most 5, and marks the slot in the counter word (bits 2-5, one a
 slot); the party keeps its own move and PP there, so Mimic comes back after the battle. It fails with no last move,
 a move the user knows, or Metronome, Struggle, Sketch, Mimic and Chatter (0x0226EC5C); then only the pass at the end
-follows, success or not. The engine clears a battler's last move as it comes in (`guess`), and refuses Mimic in a
-single battle, whose party write-back is not the double battle's. The AI: one load under flag 0, nothing else
-(`~/pt-explainer/out/mimic-gravity.txt`).
+follows, success or not. The engine clears a battler's last move as it comes in (`guess`). The AI: one load under
+flag 0, nothing else (`~/pt-explainer/out/mimic-gravity.txt`).
 
 `confirmed`: `battle_doubles.py`'s mimic cases, Mimic beside Tackle for the player battlers and for Magnemite and
 Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns the same, 6 copies. The replay carries each battler's last move
-from the engine's last turn.
+from the engine's last turn. In a single battle: the sg-mimic cases, Mimic beside Tackle for the player against
+Tackle and Growl and for the trainer under flag 0x01, 12 cases, every turn the same. After a single battle the party
+keeps the PP of each slot but the mimicked one, as after a double battle (`wild_test.cpp`, `keptAfterMimic`; `guess`
+for the PP, which no record compares).
 
 **Not measured:** a transformed user and a target behind a substitute (neither played); the slot after a switch-out
 within the battle.

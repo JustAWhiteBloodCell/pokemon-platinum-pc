@@ -70,10 +70,15 @@ Result<void> seatBench(const State &state, battle::BattleState &b, const World &
 	return {};
 }
 
-// What a member that left the battle keeps in the party: its HP, PP, status and held item.
+// What a member that left the battle keeps in the party: its HP, PP, status and held item. A slot Mimic filled keeps
+// the party's move and PP (battle-moves.md, Mimic).
 void keep(battle::Battler &entry, const battle::Battler &out) {
 	entry.hp = out.hp;
-	entry.pp = out.pp;
+	for (std::size_t slot = 0; slot < entry.pp.size(); ++slot) {
+		if ((out.counters & battle::kMimickedFirst << slot) == 0) {
+			entry.pp[slot] = out.pp[slot];
+		}
+	}
 	entry.status = battle::statusKept(out);  // battle-moves.md, Toxic; battle.md, Abilities
 	// a berry used up stays gone after the battle (battle-moves.md, Held items)
 	entry.item = out.item;

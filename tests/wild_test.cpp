@@ -21,6 +21,7 @@
 #include "rom_fixture.h"
 #include "wild_test.h"
 #include "sim/wild.h"
+#include "sim/wild_internal.h"
 
 using namespace pt;
 using namespace pt::sim;
@@ -449,7 +450,23 @@ void trainers() {
 	         rising.battle->battlers[0].level == 21);
 }
 
+// After a single battle the party keeps each slot's PP, but a slot Mimic filled keeps the party's own move and PP
+// (battle-moves.md, Mimic).
+void keptAfterMimic() {
+	constexpr std::uint16_t kMimic = 102, kTackle = 33, kGrowl = 45;
+	Battler entry;
+	entry.moves = {kMimic, kTackle, 0, 0};
+	entry.pp = {10, 35, 0, 0};
+	Battler out = entry;
+	out.moves[0] = kGrowl;
+	out.pp = {4, 30, 0, 0};
+	out.counters = battle::kMimickedFirst;
+	wild::keep(entry, out);
+	PT_CHECK(entry.moves[0] == kMimic && entry.pp[0] == 10 && entry.pp[1] == 30);
+}
+
 int main() {
+	keptAfterMimic();
 	terrains();
 	playTime();
 	tiles();

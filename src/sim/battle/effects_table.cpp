@@ -75,7 +75,7 @@ const Family kRolloutFamily{.handler = playRollout, .chosen = true, .aimed = tru
 const Family kSelfdestructFamily{.handler = playSelfdestruct, .allOthers = true, .aimed = true};
 const Family kMagnitudeFamily{.handler = playMagnitude, .allOthers = true, .aimed = true};
 const Family kTriAttackFamily{.handler = playTriAttack, .chosen = true, .aimed = true};
-const Family kEncoreFamily{.handler = playEncore, .chosen = true, .aimed = true, .battles = Battles::Doubles};
+const Family kEncoreFamily{.handler = playEncore, .chosen = true, .aimed = true};
 const Family kChargeFamily{.handler = playCharge, .user = true};
 const Family kSpiteFamily{.handler = playSpite, .chosen = true, .aimed = true};
 const Family kDisableFamily{.handler = playDisable, .chosen = true, .aimed = true};
@@ -83,7 +83,7 @@ const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true, .aimed = 
 const Family kSwaggerFamily{.handler = playSwagger, .chosen = true, .aimed = true};
 const Family kRechargeFamily{.handler = playRecharge, .chosen = true, .aimed = true};
 const Family kGravityFamily{.handler = playGravity, .field = true};
-const Family kMimicFamily{.handler = playMimic, .chosen = true, .battles = Battles::Doubles};
+const Family kMimicFamily{.handler = playMimic, .chosen = true};
 const Family kFocusFamily{.handler = playFocus, .user = true};
 const Family kTeleportFamily{.handler = playTeleport, .user = true};
 const Family kRoarFamily{.handler = playRoar, .chosen = true, .aimed = true};
@@ -100,11 +100,11 @@ const Family kImprisonFamily{.handler = playImprison, .user = true};
 const Family kRiseFamily{.handler = playMagnetRise, .user = true};
 const Family kMudSportFamily{.handler = playMark, .field = true};
 const Family kFollowFamily{.handler = playFollowMe, .user = true};
-const Family kMetronomeFamily{.handler = playMetronome, .varies = true, .battles = Battles::Doubles};
+const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kStockpileFamily{.handler = playStockpile, .user = true};
 const Family kSpitUpFamily{.handler = playSpitUp, .chosen = true, .aimed = true};
 const Family kSwallowFamily{.handler = playSwallow, .user = true};
-const Family kCopycatFamily{.handler = playCopycat, .varies = true, .battles = Battles::Doubles};
+const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAssistFamily{.handler = playAssist, .varies = true};
 const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
@@ -321,7 +321,7 @@ Battles battlesOf(const Move &m) {
 
 bool playedIn(const Move &m, bool doubles) {
 	const Battles b = battlesOf(m);
-	return b == Battles::Any || (b == Battles::Doubles) == doubles;
+	return b == Battles::Any || !doubles;
 }
 
 const Family *familyOf(const Move &m) {

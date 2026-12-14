@@ -33,7 +33,7 @@ using Handler = Result<void> (*)(Context &);
 
 // The battles a family is played in; a move in the others is refused before its handler (battle-moves.md, each
 // move's section).
-enum class Battles : std::uint8_t { Any, Singles, Doubles };
+enum class Battles : std::uint8_t { Any, Singles };
 
 // An effect family: its handler, the target fields it plays, and the battles it is played in.
 struct Family {
@@ -227,6 +227,10 @@ Result<void> playBatonPass(Context &c);
 Result<void> playUTurn(Context &c);
 Result<void> playTeleport(Context &c);
 Result<void> play(Context &c, const Move &m);
+// A move another move called (Metronome, Copycat, Assist, Mirror Move), played as `play` does; one that starts a lock
+// on the user's later turns (Bide, a recharge, Rollout, Uproar, Petal Dance, a charge) is refused, as the game keeps
+// the called move there and the engine's lock reads the user's slot (battle-moves.md, Metronome).
+Result<void> playCalled(Context &called, const Move &m);
 bool fits(const Family &f, const Move &m);
 Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, const Data &data, Turn &turn);
 Result<void> levitating(const BattleState &state, std::uint8_t who, const Move &m);

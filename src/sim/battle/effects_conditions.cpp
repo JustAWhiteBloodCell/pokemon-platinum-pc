@@ -383,7 +383,7 @@ Result<void> playMetronome(Context &c) {
 	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
 	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
 	                      .id = called};
-	return play(calledContext, m);
+	return playCalled(calledContext, m);
 }
 
 

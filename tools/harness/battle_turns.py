@@ -1314,6 +1314,18 @@ CASES.update({f"tele-wild-{name}-{pace}-{k}": Case(
 	for i, (name, moves_, pps) in enumerate((("alone", u16(100) + u16(0), bytes([20, 0])),
 	                                         ("tackle", u16(100) + u16(33), bytes([20, 35]))))
 	for j, (pace, speed) in enumerate((("fast", 5), ("slow", 60))) for k in range(4)})
+# The calling and copying moves in a single battle (battle-moves.md: Mimic; Metronome; Encore; Copycat): each
+# beside Tackle for the player against Tackle and Growl, and for the trainer under flags 0x01 and 0x07.
+SINGLES_CALLERS = (("mimic", 102), ("metronome", 118), ("encore", 227), ("copycat", 383))
+CASES.update({f"sg-{name}-player-{k}": Case(
+	TRAINER, (0xBA000000 + 0x1D2E3F5 * k + move * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (0, 0x0C): u16(move) + u16(33), (0, 0x2C): bytes([20, 35]), (1, 0x0C): u16(33) + u16(45),
+	 (1, 0x2C): bytes([35, 40])}, flags=0x01)
+	for name, move in SINGLES_CALLERS for k in range(6)})
+CASES.update({f"sg-{name}-enemy{flags:02x}-{k}": Case(
+	TRAINER, (0xBA800000 + 0x1D2E3F5 * k + move * 0x100 + flags) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=flags)
+	for name, move in SINGLES_CALLERS for flags in (0x01, 0x07) for k in range(6)})
 # Flag 2's Cosmic Power (battle-moves.md, Cosmic Power): Cosmic Power (322) beside Tackle under flags 0x07, at full HP,
 # at 60% and at 30%, with its Sp. Def at +0 or +2.
 CASES.update({f"cosmic2-{hp}-{sd}-{k}": Case(

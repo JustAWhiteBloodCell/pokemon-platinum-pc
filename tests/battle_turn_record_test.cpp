@@ -67,6 +67,7 @@ struct Recorded {
 
 // The words of a battler in each format: 2, 3 and 4.
 constexpr std::size_t kPlainWords = 30, kGrowthWords = 41, kCountedWords = 42;
+constexpr unsigned kLockMarkShift = 3;  // the target's move-effect word, bits 3-4
 
 // A battler's `words`: with kGrowthWords (format 3) the eleven after the condition word too, and with
 // kCountedWords (format 4) the counter word, of which the engine plays only Magnet Rise's, Mimic's and
@@ -399,7 +400,14 @@ void gamesTurns() {
 					want.battlers[b].condition &= ~kDestinyBond;
 				}
 			}
-			const bool ok = s.battlers[0] == want.battlers[0] && s.battlers[1] == want.battlers[1] && ((s.over && !s.ran && !s.caught) || s.rng.state == want.rng) &&
+			// The game keeps a Lock-On's turns in the target's move-effect word, bits 3-4; the engine keeps them in
+			// `locked` (battle-moves.md, Lock-On). Records before format 3 carry no such word.
+			std::array<Battler, 2> got{s.battlers[0], s.battlers[1]};
+			for (std::size_t b = 0; b < got.size() && r.growth; ++b) {
+				got[b].moveEffects |= std::uint32_t{s.locked[b]} << kLockMarkShift;
+			}
+			const bool ok = got[0] == want.battlers[0] && got[1] == want.battlers[1] &&
+			                ((s.over && !s.ran && !s.caught) || s.rng.state == want.rng) &&
 			                first == want.first;
 			same += ok;
 			if (!ok) {

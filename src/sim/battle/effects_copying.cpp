@@ -17,6 +17,22 @@ std::unexpected<Error> fail(std::string message) {
 
 }  // namespace
 
+Result<void> playCalled(Context &called, const Move &m) {
+	constexpr std::uint32_t kLocks = kBideTurns | kBideLock | kRecharging | kUproarTurns | kRampageTurns;
+	const auto locked = [&] {
+		return (called.state.battlers[called.who].condition & kLocks) != 0 || called.state.rolls[called.who] != 0;
+	};
+	const bool before = locked();
+	if (auto p = play(called, m); !p) {
+		return p;
+	}
+	if (!before && locked()) {
+		return fail(std::format("battle: move {}, called by another move, locks the user's next turns: not measured",
+		                        called.id));
+	}
+	return {};
+}
+
 // Copycat (battle-moves.md, Copycat): the last move any battler used, unless none was or it is on Metronome's
 // list, which fails with no draw and a pass at the end; else that move as if chosen, at a foe drawn when it
 // takes one.
@@ -40,7 +56,7 @@ Result<void> playCopycat(Context &c) {
 	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
 	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
 	                      .id = copied};
-	return play(calledContext, m);
+	return playCalled(calledContext, m);
 }
 
 // Assist (battle-moves.md, Assist): the moves of the user's party but itself, a fainted member's too, one
@@ -79,7 +95,7 @@ Result<void> playAssist(Context &c) {
 	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
 	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
 	                      .id = called};
-	return play(calledContext, m);
+	return playCalled(calledContext, m);
 }
 
 // Mirror Move (battle-moves.md, Mirror Move): the last move with the mirror flag aimed at the user. With
@@ -115,7 +131,7 @@ Result<void> playMirrorMove(Context &c) {
 	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target, c.choice.passTo},
 	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
 	                      .id = called};
-	return play(calledContext, m);
+	return playCalled(calledContext, m);
 }
 
 // Follow Me (battle-moves.md, Follow Me): no draw and no failure; the user's side takes it as its Follow Me

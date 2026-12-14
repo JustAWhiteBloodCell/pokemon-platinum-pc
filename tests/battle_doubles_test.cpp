@@ -244,14 +244,14 @@ void turns() {
 	         end->gains[0].gain.experience == 40 && last.battlers[2].experience == 256);
 }
 
-// A move played in one kind of battle only (effects_internal.h, Battles): Copycat in doubles, Surf in singles, a
-// plain hit in both, an unknown move in neither, and Surf refused in a double battle with nothing changed.
+// A move played in single battles only (effects_internal.h, Battles): Surf in singles, Copycat and a plain hit in
+// both, an unknown move in neither, and Surf refused in a double battle with nothing changed.
 void battleKinds() {
 	Data d = data();
 	constexpr std::uint16_t kCopycat = 90, kSurf = 91;
 	d.moves[kCopycat] = mv(raw(Effect::Copycat), raw(MoveKind::Status), 0, raw(Target::Varies));
 	d.moves[kSurf] = mv(raw(Effect::Surf), raw(MoveKind::Special), 95, raw(Target::BothFoes));
-	PT_CHECK(playedIn(kCopycat, d, true) && !playedIn(kCopycat, d, false));
+	PT_CHECK(playedIn(kCopycat, d, true) && playedIn(kCopycat, d, false));
 	PT_CHECK(playedIn(kSurf, d, false) && !playedIn(kSurf, d, true));
 	PT_CHECK(playedIn(33, d, true) && playedIn(33, d, false) && !playedIn(100, d, false));
 	BattleState s = four(30, 20, 10, 5, 0x1234);
