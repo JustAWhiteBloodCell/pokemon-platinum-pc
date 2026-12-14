@@ -54,6 +54,7 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, row, 2);
 	}
 	put(out, held.seedBefore, 4);
+	put(out, held.flashFrames, 2);
 	put(out, s.trendyWords ? 1 : 0, 1);
 	put(out, s.trendyWords.value_or(0), 4);
 	put(out, s.phraseWallpapers ? 1 : 0, 1);
@@ -239,6 +240,7 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 			row = static_cast<std::uint16_t>(r.get(2));
 		}
 		held.seedBefore = static_cast<std::uint32_t>(r.get(4));
+		held.flashFrames = static_cast<std::uint16_t>(r.get(2));
 		if (hasContest > 1) {
 			return fail("the script state has a bad contest");
 		}

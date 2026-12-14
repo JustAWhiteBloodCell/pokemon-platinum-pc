@@ -426,4 +426,27 @@ void bag7() {
 		PT_CHECK(picked && *picked == (std::array<std::uint16_t, 3>{1, 0, 4}) && next == draws.size());
 		PT_CHECK(!script::entersContest(table[4], {}) && script::entersContest(table[0], {.late = true}));
 	}
+	// 267 and the flashes (tools/harness/script_contest_shows.py): 267 gives a record's +0x2E, 1 for the player; 274
+	// lets the script go on 2 x 40 + 2 x 12 + 2 frames after 273 at rank 0 with flash bit 0.
+	{
+		std::vector<script::ComputerEntrant> table(3, script::ComputerEntrant{.flags = 0x8, .place = 4});
+		Builder f(1);
+		f.entry(0);
+		f.op(setUpContest).u16(0).u16(0).u16(0).u16(0).op(entrantPlace).u16(0).u16(0x8000);
+		f.op(entrantPlace).u16(3).u16(0x8001).op(startFlashes).u16(3).op(waitFlashes).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.fieldSeed = 1;
+		in.clockSeconds = 1;
+		in.contestEntrants = table;
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 4 && script::variable(s, 0x8001) == 1);
+		int frames = 0;
+		while (!s.contexts.empty() && frames < 200 && script::step(s, commands, one(file), in)) {
+			++frames;
+		}
+		PT_CHECK(frames == 106);
+		PT_CHECK(script::flashFrames(3, false) == 2 * 62 + 5 * 12 + 3);
+	}
 }

@@ -243,6 +243,46 @@ Result<Flow> onContestSettings(Machine &m) {
 	return Flow::Continue;
 }
 
+// 267: an entrant (a value) and a variable, which gets the entrant's place byte: before the stage, a computer
+// entrant's record's +0x2E, and 1 for the player.
+Result<Flow> onEntrantPlace(Machine &m) {
+	constexpr std::uint16_t kPlayerPlace = 1;
+	auto e = values<1>(m);
+	auto out = e ? m.u16() : std::unexpected(e.error());
+	auto entrant = out ? entrantOf(m, 267, (*e)[0]) : std::unexpected(out.error());
+	if (!entrant) {
+		return std::unexpected(entrant.error());
+	}
+	return setRead(m, 267, *out, *entrant ? (*entrant)->place : kPlayerPlace);
+}
+
+// 273: an entrant (a value), whose camera flashes start: a list of delays by rank and the entrant's flash bit (none
+// for the player), each followed by a flash and sound 0x5F8, which the engine does not show or play (O176). The
+// script goes on; a second 273 before they end stops the game.
+Result<Flow> onStartFlashes(Machine &m) {
+	auto e = values<1>(m);
+	auto entrant = e ? entrantOf(m, 273, (*e)[0]) : std::unexpected(e.error());
+	if (!entrant) {
+		return std::unexpected(entrant.error());
+	}
+	ScriptState::Contest &c = *m.state().contest;
+	if (c.flashFrames > 0) {
+		return fail("273 starts flashes while others run");
+	}
+	c.flashFrames = flashFrames(c.rank, *entrant && flashBit(**entrant));
+	return Flow::Continue;
+}
+
+// 274: no operands; the script waits for 273's flashes to end.
+Result<Flow> onWaitFlashes(Machine &m) {
+	auto contest = contestOf(m, 274);
+	if (!contest) {
+		return std::unexpected(contest.error());
+	}
+	m.context().until = Until::Flashes;
+	return Flow::Yield;
+}
+
 }  // namespace
 
 void addContestCommands(Commands &c) {
@@ -259,6 +299,9 @@ void addContestCommands(Commands &c) {
 	c.set(Command::EntrantLook, onEntrantLook);
 	c.set(Command::ContestKind, onContestKind);
 	c.set(Command::ContestSettings, onContestSettings);
+	c.set(Command::EntrantPlace, onEntrantPlace);
+	c.set(Command::StartFlashes, onStartFlashes);
+	c.set(Command::WaitFlashes, onWaitFlashes);
 }
 
 }  // namespace pt::script

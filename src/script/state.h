@@ -362,6 +362,7 @@ struct ScriptState {
 		std::uint8_t rank = 0, category = 0, mode = 0, slot = 0;
 		std::array<std::uint16_t, 3> entrants{};
 		std::uint32_t seedBefore = 0;
+		std::uint16_t flashFrames = 0;  // 273's flashes' frames left, counted down each frame; 274 waits for 0
 		bool operator==(const Contest &) const = default;
 	};
 	std::optional<Contest> contest;

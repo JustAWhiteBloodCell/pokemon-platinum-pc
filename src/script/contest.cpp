@@ -1,6 +1,7 @@
 #include "script/contest.h"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <iterator>
 #include <optional>
@@ -10,7 +11,7 @@ namespace pt::script {
 namespace {
 
 // An entrant record's fields (script-commands/200-299.md, The Contest Hall).
-constexpr std::size_t kLookAt = 0x08, kNicknameAt = 0x16, kTrainerAt = 0x18, kFlagsAt = 0x20;
+constexpr std::size_t kLookAt = 0x08, kNicknameAt = 0x16, kTrainerAt = 0x18, kFlagsAt = 0x20, kPlaceAt = 0x2E;
 constexpr std::uint16_t kRankBits = 0x7, kLinkModeBit = 1u << 8, kPracticeBit = 1u << 9;
 constexpr int kCategoryShift = 3, kKindShift = 10;
 constexpr std::uint16_t kKindBits = 0x3;
@@ -33,9 +34,29 @@ rom::Result<std::vector<ComputerEntrant>> readContestEntrants(rom::Bytes member)
 		out.push_back({.look = rom::le16(member, at + kLookAt),
 					   .nickname = rom::le16(member, at + kNicknameAt),
 					   .trainer = rom::le16(member, at + kTrainerAt),
-					   .flags = rom::le16(member, at + kFlagsAt)});
+					   .flags = rom::le16(member, at + kFlagsAt),
+					   .place = member[at + kPlaceAt]});
 	}
 	return out;
+}
+
+std::uint16_t flashFrames(std::uint8_t rank, bool bit) {
+	// The delays of each rank's two lists (by the flash bit), from the ARM9's tables at 0x020F55B4.
+	constexpr std::array<std::array<std::array<std::uint8_t, 5>, 2>, kContestRanks> kDelays{{
+		{{{20, 20}, {15, 25}}},
+		{{{10, 10, 30}, {15, 15, 15}}},
+		{{{10, 8, 20, 28}, {15, 15, 8, 8}}},
+		{{{8, 8, 8, 8, 30}, {15, 15, 8, 8, 20}}},
+	}};
+	constexpr int kFramesPerDelay = 2, kFramesPerFlash = 12, kEndFrames = 2, kTopRankExtra = 1;
+	constexpr std::uint8_t kTopRank = 3;
+	int frames = kEndFrames + (rank == kTopRank ? kTopRankExtra : 0);
+	for (const std::uint8_t d : kDelays.at(rank).at(bit ? 1 : 0)) {
+		if (d != 0) {
+			frames += kFramesPerDelay * d + kFramesPerFlash;
+		}
+	}
+	return static_cast<std::uint16_t>(frames);
 }
 
 bool entersContest(const ComputerEntrant &e, const ContestRules &rules) {

@@ -76,8 +76,9 @@ enum class Until : std::uint8_t {
 	TowerRecord = 39,  // the Battle Tower record screen 473 opened to close
 	Screen = 40,  // the screen 169, 170, 800 or 738 opened to close
 	Blink = 41,  // the end of each of `ScriptState::blink`'s phases, the last ending the wait (command 618)
+	Flashes = 42,  // the contest's camera flashes 273 started to end (command 274)
 };
-inline constexpr Until kLastUntil = Until::Blink;
+inline constexpr Until kLastUntil = Until::Flashes;
 // A screen a command opens and waits on (script-commands/100-199.md, Commands 169, 170, 800 and 738).
 // The screens the screen commands open (game-scripts.md, Screens).
 enum class Screen : std::uint8_t {

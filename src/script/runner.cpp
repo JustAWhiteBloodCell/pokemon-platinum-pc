@@ -227,6 +227,10 @@ Result<Next> afterTimer(ScriptState &, Context &c, const Input &) {
 }
 
 // 618's phases: at each one's end the person is hidden or shown in turn, until none is left.
+Result<Next> afterFlashes(ScriptState &state, Context &, const Input &) {
+	return holdIf(state.contest && state.contest->flashFrames > 0);
+}
+
 Result<Next> afterBlink(ScriptState &state, Context &c, const Input &) {
 	if (!state.blink) {
 		return fail("618 waits with no person blinking");
@@ -410,6 +414,7 @@ constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = []
 	at(Until::Screen, afterScreen);
 	at(Until::Door, afterDoor);
 	at(Until::Blink, afterBlink);
+	at(Until::Flashes, afterFlashes);
 	at(Until::Starter, afterStarter);
 	at(Until::Gift, afterGift);
 	at(Until::Mount, afterMount);
@@ -670,6 +675,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		if (const auto end = kMountEnds[kind]; end && m.elapsed >= *end) {
 			state.mount.reset();
 		}
+	}
+	if (state.contest && state.contest->flashFrames > 0) {
+		--state.contest->flashFrames;
 	}
 	if (state.breakEffect && ++state.breakEffect->elapsed >= kBreakFrames) {
 		const std::uint16_t done = state.breakEffect->variable;

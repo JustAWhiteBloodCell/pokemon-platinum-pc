@@ -18,7 +18,8 @@ namespace pt::script {
 struct ComputerEntrant {
 	std::uint16_t look = 0;  // a people look, which 266 gives
 	std::uint16_t nickname = 0, trainer = 0;  // entries of message bank 205 (`contestNameBank`)
-	std::uint16_t flags = 0;  // the rank, category, mode and kind bits that decide where it enters
+	std::uint16_t flags = 0;  // the rank, category, mode and kind bits that decide where it enters, and its flash bit
+	std::uint8_t place = 0;  // +0x2E, which 267 gives before the stage
 	bool operator==(const ComputerEntrant &) const = default;
 };
 inline constexpr std::size_t kComputerEntrantBytes = 0x30;
@@ -30,6 +31,11 @@ inline constexpr std::uint8_t kContestRanks = 4;
 // Practice contests (modes 3, 5 and 7); 4, 6 and 8 are link modes, 0-2 the others.
 [[nodiscard]] constexpr bool practiceMode(std::uint8_t mode) { return mode == 3 || mode == 5 || mode == 7; }
 [[nodiscard]] constexpr bool linkMode(std::uint8_t mode) { return mode == 4 || mode == 6 || mode == 8; }
+// Bit 14 of an entrant's flags, which picks its camera flashes' list (273).
+[[nodiscard]] constexpr bool flashBit(const ComputerEntrant &e) { return (e.flags >> 14 & 1) != 0; }
+// The frames from 273's flashes starting to 274 letting the script go on, for a rank and flash bit: 2 frames for
+// each of the list's delays, 12 for each flash, and 2; at rank 3 one more, measured and not explained.
+[[nodiscard]] std::uint16_t flashFrames(std::uint8_t rank, bool bit);
 
 // What a contest asks of its entrants. `late` is the Hall of Fame flag and the National Pokédex together, which let
 // entrants of kinds 2 and 3 in and keep kind 1 out.
