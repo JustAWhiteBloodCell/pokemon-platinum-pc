@@ -67,6 +67,9 @@ struct Scoring {
 	}
 };
 
+// The abilities the AI always knows: a load reads them with no draw (battle.md, The AI's ability guess).
+inline constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
+
 using FlagUnit = Result<void> (*)(Scoring &, std::size_t slot, const Move &m);
 
 // One foe's best move for a double battle's enemy battler: the top score, with ties broken by a draw.

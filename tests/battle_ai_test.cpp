@@ -658,6 +658,38 @@ void gamesNextMembers() {
 	            std::size(risen));
 }
 
+// Flag 2's Gravity (battle-moves.md, Gravity): one draw at a target that floats; none at a grounded one with the AI's
+// own HP below 60%; one or two at a grounded one otherwise.
+void gravityExpert() {
+	Data d = data();
+	constexpr std::uint16_t kGravityMove = 356;
+	d.moves[kGravityMove] = mv(Effect::Gravity, 2, 0, 0, 0);
+	const auto draws = [&](std::uint8_t type, std::uint16_t ownHp, std::uint32_t seed) {
+		BattleState s = wild(seed);
+		s.kind = Kind::Trainer;
+		s.aiFlags = aiFlag::mask(aiFlag::Bit::Expert);
+		s.battlers[1].moves = {kGravityMove, 0, 0, 0};
+		s.battlers[1].pp = {5, 0, 0, 0};
+		s.battlers[1].hp = ownHp;
+		s.battlers[0].types = {type, type};
+		const std::uint32_t from = s.rng.state;
+		PT_CHECK(chooseEnemy(s, d).has_value());
+		Lcg r{from};
+		int n = 0;
+		while (r.state != s.rng.state && n < 32) {
+			r.next();
+			++n;
+		}
+		return n;
+	};
+	for (std::uint32_t seed = 0; seed < 16; ++seed) {
+		const int low = draws(raw(Type::Normal), 1, seed);
+		PT_CHECK(draws(raw(Type::Flying), 1, seed) == low + 1);
+		const int full = draws(raw(Type::Normal), 999, seed);
+		PT_CHECK(full == low + 1 || full == low + 2);
+	}
+}
+
 }  // namespace
 
 int main() {
@@ -666,5 +698,6 @@ int main() {
 	switchOut();
 	gamesNextMembers();
 	choices();
+	gravityExpert();
 	return test::finish("battle_ai_test");
 }

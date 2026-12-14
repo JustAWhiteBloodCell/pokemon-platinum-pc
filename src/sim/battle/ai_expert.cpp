@@ -66,6 +66,43 @@ constexpr int kBrineChange = 1;
 // Flag 2's Fling with nothing to throw at a target that resists it (battle-moves.md, Fling).
 constexpr int kFlingResisted = -1;
 
+// Flag 2's Gravity (battle-moves.md, Gravity): the AI's own HP percentage below which a grounded target is left
+// alone, the odds of the draw for +1, and the change.
+constexpr std::uint32_t kGravityHealthy = 60;
+constexpr std::uint8_t kGravityOdds = 64;
+constexpr int kGravityFavour = 1;
+
+// Flag 2's Gravity: a load of the target's ability (a draw for a species with two), then at a target that floats
+// (Levitate, the Flying type or Magnet Rise) a draw for +1; at a grounded one, with its own HP at 60% or more, a
+// first draw below 128 leads to that draw. A species with Levitate as one of two is refused, as the AI's memory of a
+// shown ability is not played.
+Result<void> scoreGravity(Scoring &c, std::size_t s) {
+	const Battler &target = c.target;
+	if (target.species >= c.data.species.size()) {
+		return fail(std::format("battle: no species {}", target.species));
+	}
+	const auto &pair = c.data.species[target.species].abilities;
+	const bool two = pair[0] != 0 && pair[1] != 0;
+	const bool either = pair[0] == raw(Ability::Levitate) || pair[1] == raw(Ability::Levitate);
+	if (two && !std::ranges::contains(kAlwaysKnown, static_cast<Ability>(target.ability))) {
+		if (either) {
+			return fail("battle: trainer AI flag 2 with Gravity at a foe that may have Levitate is not measured");
+		}
+		c.rng.next();  // the load
+	}
+	const bool floating = (!two && either) || std::ranges::contains(target.types, raw(Type::Flying)) ||
+	                      (target.moveEffects & kMagnetRisen) != 0;
+	if (floating) {
+		c.chance(s, kGravityOdds, kGravityFavour);
+	} else if (hpPercent(c.self) >= kGravityHealthy && !c.chance(s, kHalfOdds, 0)) {
+		c.chance(s, kGravityOdds, kGravityFavour);
+	}
+	return {};
+}
+
+// Flag 2's Wake-Up Slap (battle-moves.md, Wake-Up Slap): at a target it does not hurt fully, and at a sleeping one.
+constexpr int kSlapResisted = -1, kSlapAsleep = 1;
+
 // Flag 2's Recycle (battle-moves.md, Recycle): the used-up items it draws for, the rest -2.
 constexpr std::array<std::uint16_t, 3> kRecycleWorth{150, 157, 207};
 constexpr int kRecycleFavour = 1;
@@ -337,6 +374,19 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	}
 	// Fling with nothing to throw (battle-moves.md, Fling): -1 at a target it does not hurt fully, else -2.
 	// Recycle (battle-moves.md, Recycle): a draw for +1 with one of three items used up, else -2.
+	// Wake-Up Slap: -1 at a target it does not hurt fully, else +1 at a sleeping one; no draw.
+	if (m.effect == Effect::WakeUpSlap) {
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] += kSlapResisted;
+		} else if ((target.status & kSleepTurns) != 0) {
+			c.score[s] += kSlapAsleep;
+		}
+	}
+	if (m.effect == Effect::Gravity) {
+		if (auto r = scoreGravity(c, s); !r) {
+			return r;
+		}
+	}
 	if (m.effect == Effect::Recycle) {
 		if (std::ranges::contains(kRecycleWorth, c.usedItem)) {
 			c.chance(s, kFlag2Odds, kRecycleFavour);

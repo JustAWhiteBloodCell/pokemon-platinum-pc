@@ -43,7 +43,7 @@ constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn, Effect:
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Minimize; Wake-Up Slap; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
 constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
-                                     Effect::WakeUpSlap, Effect::Roost, Effect::Acupressure,
+                                     Effect::Roost, Effect::Acupressure,
                                      Effect::Splash, Effect::Charge, Effect::Encore,
                                      Effect::Copycat, Effect::Thief,
                                      Effect::Assist, Effect::MirrorMove,
@@ -62,14 +62,14 @@ constexpr std::uint32_t kBasicFlags =
 constexpr std::uint32_t kRingFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Setup);
 // The flags each of these effects is measured under (battle.md: Mud Sport; Follow Me; AncientPower; Metal Claw; Low
 // Kick and Grass Knot; Aqua Ring).
-// Gravity is measured under flags 0, 1 and 7: flag 2 draws for it (battle-moves.md, Gravity).
-constexpr std::uint32_t kGravityFlags =
-	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
+// Gravity is measured under flags 0, 1, 2 and 7 (battle-moves.md, Gravity).
+constexpr std::uint32_t kGravityFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
+                                        aiFlag::mask(aiFlag::Bit::Expert) | aiFlag::mask(aiFlag::Bit::Strongest);
 // Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 81> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 82> kMeasuredFlags{{
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
 	{Effect::Endure, kChantExpertFlags},  // battle-moves.md, Endure
@@ -147,6 +147,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 81> kMeasuredFlags{{
 	{Effect::BugBite, kMagnitudeFlags},    // battle-moves.md, Bug Bite and Pluck
 	{Effect::Rollout, kChantExpertFlags},  // battle-moves.md, Rollout: no block under flags 2 and 5
 	{Effect::Gravity, kGravityFlags},
+	{Effect::WakeUpSlap, kMagnitudeFlags},  // battle-moves.md, Wake-Up Slap
 	{Effect::Magnitude, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	{Effect::Mimic, kSportFlags},
 	{Effect::Sandstorm, kSportFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Sandstorm

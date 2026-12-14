@@ -311,8 +311,6 @@ constexpr std::array kGuessBranches{Effect::LowerAttack, Effect::HarshlyLowerAtt
                                     Effect::Minimize,
                                     Effect::WeightPower, Effect::Return, Effect::Frustration, Effect::Selfdestruct,
                                     Effect::WorrySeed, Effect::Tickle, Effect::Memento, Effect::Magnitude};
-// The abilities the AI always knows: a load reads them with no draw.
-constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
 // Flag 0's loads of the target's ability for one move, before its scores: a target whose species has two abilities
 // draws once per load, an odd draw the first. The engine reads the true ability after, so a load whose tests one of

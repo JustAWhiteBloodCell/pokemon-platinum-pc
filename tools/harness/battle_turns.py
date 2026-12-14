@@ -940,6 +940,27 @@ CASES.update({
 	                                   (1, 0x06): u16(60), (1, ABILITY): bytes([CHLOROPHYLL])}, flags=flags)
 	   for flags in (0, 1) for k in range(8)},
 })
+# Gravity (356, effect 215) under flags 0x7 (Veilstone's trainers 621-626): the trainer's Pokémon with Gravity and
+# Tackle against the player's Tackle, the player grounded or made Flying (2), as Bidoof (399, two abilities, so the
+# load draws), and the trainer's Pokémon at 100% or 50% of 200.
+GRAVITY, BIDOOF = 356, 399
+CASES.update({f"grav7-{name}-{hp}-{k}": Case(
+	TRAINER, (0xC8000000 + 0x4D5E6F7 * k + i * 0x100000 + hp) & 0xFFFFFFFF, None, 6,
+	{**LONG, **player_move(33, 35), (1, 0x0C): u16(GRAVITY) + u16(33), (1, 0x2C): bytes([5, 35]),
+	 (1, HP): u16(hp * 2), **extra}, flags=0x07)
+	for i, (name, extra) in enumerate((("ground", {}), ("air", {(0, TYPES): bytes([2, 2])}),
+	                                   ("two", {(0, 0x00): u16(BIDOOF)})))
+	for hp in (100, 50) for k in range(6)})
+# Wake-Up Slap (358, effect 217) under flags 0x7: the trainer's Pokémon with it and Tackle against the player's Tackle,
+# the player awake, asleep for 3 turns (status 0x03), a Ghost type (8, immune) or a Psychic type (14, resisting).
+WAKE_UP_SLAP = 358
+CASES.update({f"slap7-{name}-{k}": Case(
+	TRAINER, (0xC8800000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
+	{**LONG, **player_move(33, 35), (1, 0x0C): u16(WAKE_UP_SLAP) + u16(33), (1, 0x2C): bytes([10, 35]), **extra},
+	flags=0x07)
+	for i, (name, extra) in enumerate((("awake", {}), ("asleep", {(0, 0x6C): bytes([0x03])}),
+	                                   ("ghost", {(0, TYPES): bytes([8, 8])}), ("psychic", {(0, TYPES): bytes([14, 14])})))
+	for k in range(6)})
 # Morning Sun (234, effect 132) under flag 2 (0x07): the trainer's Pokémon with it and Tackle at 50%, 75% or 95%,
 # slower than the player, the player using Rain Dance (240), Sandstorm (201), Hail (258), Sunny Day (241) or Tackle.
 SUN_WEATHER = {"rain": 240, "sand": 201, "hail": 258, "sun": 241, "none": 33}

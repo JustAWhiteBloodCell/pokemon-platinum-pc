@@ -397,14 +397,18 @@ the first turn) and past flags 0, 1, 2 and 7.
 **Effect 217** (Wake-Up Slap, move 358) deals damage as plain damage, at double power (power x 20 / 10) when the
 target's status has a sleep count (0x07). After the hit, a target left standing wakes: its sleep count is cleared. No
 draw and no pass beyond a plain hit's. The trainer's scoring takes it as plain damage at the move's own power, under
-flags 0, 1 and 7 (`~/pt-explainer/out/effect-217.txt`).
+flags 0, 1 and 7 (`~/pt-explainer/out/effect-217.txt`). Flag 2, with no draw: -1 at a target it does not hurt fully
+(immune, a quarter or a half), else +1 at a sleeping target (`likely`).
 
 `confirmed`: `battle_doubles.py`'s slap cases, Wake-Up Slap beside Tackle for both player battlers with both foes
 asleep for 3 turns at the start, and for Magnemite and Ralts beside Tackle with both player battlers asleep, six turns
 at 300 HP: 12 cases, 72 of 72 turns the same, foes' choices included.
 
-**Not measured, refused by the engine:** the AI with Wake-Up Slap under flags past 0, 1 and 7 (flag 2 scores it by the
-type chart and the target's sleep).
+`battle_turns.py`'s slap7 cases, flags 0x7, the trainer's Pokémon with Wake-Up Slap and Tackle against the player
+awake, asleep, a Ghost type and a Psychic type: 22 cases, 110 of 110 turns the same, the AI's choices included; no
+choice turns on flag 2's term (with it left out, 110 of 110 too).
+
+**Not measured, refused by the engine:** the AI with Wake-Up Slap under flags past 0, 1, 2 and 7.
 
 ## Follow Me
 
@@ -1163,7 +1167,14 @@ ctx+0x180 bits 12-14); the explainer reads it clearing the battlers' airborne st
 The count falls at the turn's end after the screens and with no draw. The engine refuses a barred move, a Ground move
 at a Flying or Levitate foe, an AI battler holding a barred move, Metronome under Gravity, and Gravity beside Magnet
 Rise. The AI: flag 0 scores -10 while Gravity runs, after its sound load, and its script for the move ends there.
-Flag 2 draws for Gravity and is refused. Flag 7 has a block of its own, reached for status moves by the move's number:
+Flag 1 has no term. Flag 2 loads the target's ability again (a draw for a species with two; one with Levitate as one
+of two is refused), then, with no test for Gravity already up:
+- at a target that floats (Levitate, the Flying type or Magnet Rise's bit): one draw, +1 on 64 or more;
+- at a grounded one, with the AI's own HP below 60% (floored percent): nothing, no draw;
+- else a first draw; below 128 it leads to the same draw for +1, so +1 with 3/8 in one or two draws
+(`~/pt-explainer/out/gravity-0x7-chlorophyll-cloudnine.txt`).
+
+Flag 7 has a block of its own, reached for status moves by the move's number:
 - with Gravity up: -30, and nothing else;
 - else, for the AI's battler and then its partner: -5 if it floats (Levitate, the Flying type or Magnet Rise's bit),
   with no draw;
@@ -1181,8 +1192,13 @@ fainted battler's values as the game does (`~/pt-explainer/out/effect-215.txt`, 
 - `gravity-air`, Magnemite's Gravity with a player battler made Flying (one draw a walk), both of them (two), or
   Ralts made Flying (-5): 6 cases of six turns, 36 of 36 the same.
 
-**Not measured:** the grounding and the barred moves (refused); the AI under flag 2; flag 7 beside a fainted slot or at
-a foe that may have Levitate.
+`confirmed` for flag 2: `battle_turns.py`'s grav7 cases, Veilstone's flags 0x7, the trainer's Pokémon with Gravity and
+Tackle against a grounded player, one made Flying, and one as Bidoof (two abilities, so the load draws), at 100% and
+50% of its HP: 36 cases, 216 of 216 turns the same, the AI's choices included. With no flag 2 term, 36 of 66; with no
+load, 144 of 156; a grounded target taken as floating, 78 of 102; with no HP test, 144 of 156.
+
+**Not measured:** the grounding and the barred moves (refused); flags 0 and 2 at a foe that may have Levitate; flag 7
+beside a fainted slot or at a foe that may have Levitate.
 
 ## Surf
 
