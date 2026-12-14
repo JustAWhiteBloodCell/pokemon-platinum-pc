@@ -104,6 +104,7 @@ enum class Effect : std::uint16_t {
 	MorningSun = 132,  // Morning Sun, Synthesis, Moonlight: the user heals by the weather
 	RaiseAllChance = 140,  // AncientPower: a chance to raise the user's five stats by one
 	RaiseAttackChance = 139,  // Metal Claw: a chance to raise the user's attack by one
+	RaiseSpAttackChance = 276,  // Charge Beam: a chance to raise the user's special attack by one
 	RaiseDefenceChance = 138,  // Steel Wing: a chance to raise the user's defence by one
 	Twister = 146,
 	Gust = 149,  // plain damage; double at a target in the air (Bounce)

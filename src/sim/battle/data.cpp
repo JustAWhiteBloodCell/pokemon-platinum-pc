@@ -85,15 +85,13 @@ namespace {
 // battle (beside a partner), with a held item, or with a status, and are refused only then; Aftermath is
 // refused as its battler faints (effects_hit.cpp).
 constexpr std::array kUnplayedAbilities{
-	Ability::SpeedBoost,
-	Ability::ColorChange, Ability::RoughSkin, Ability::WonderGuard,
+	Ability::ColorChange, Ability::WonderGuard,
 	Ability::HugePower,
 	Ability::Forecast, Ability::MarvelScale,
 	Ability::AngerPoint,
 	Ability::DrySkin, Ability::Download, Ability::IronFist, Ability::PoisonHeal, Ability::Adaptability,
 	Ability::Stall, Ability::Forewarn,
-	Ability::TintedLens, Ability::Filter, Ability::SlowStart, Ability::Scrappy,
-	Ability::SolidRock, Ability::BadDreams};
+	Ability::TintedLens, Ability::SlowStart, Ability::Scrappy, Ability::BadDreams};
 constexpr std::array kPartnerAbilities{Ability::LightningRod, Ability::Plus, Ability::Minus,
                                        Ability::StormDrain};
 constexpr std::array kHeldItemAbilities{Ability::StickyHold, Ability::Gluttony, Ability::Unburden};
@@ -187,6 +185,7 @@ constexpr std::array kDamagingEffects{
     Effect::KnockOff, Effect::UTurn, Effect::BeatUp,
     Effect::Chatter, Effect::Uproar, Effect::Rampage, Effect::Brine, Effect::RaiseDefenceChance,
     Effect::Whirlpool, Effect::SpAttackFall, Effect::WringOut, Effect::SolarBeam, Effect::LastResort,
+    Effect::RaiseSpAttackChance,
 };
 
 std::uint8_t genderOf(const Battler &b, const Data &data) {

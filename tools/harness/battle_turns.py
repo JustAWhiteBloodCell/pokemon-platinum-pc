@@ -1091,6 +1091,25 @@ CASES.update({f"embargo-{name}-{k}": Case(TRAINER, (0xC6000000 + 0x1D2E3F5 * k +
 		("ai2", 0x07, {(1, 0x0C): u16(373) + u16(33), (1, 0x2C): bytes([15, 35]), **player_move(33)}),
 		("player", 0x01, {**player_move(373, 15)})))
 	for k in range(4)})
+# Filter (111; battle.md, Abilities): the wild Starly with it against the player's ThunderShock (84), super
+# effective, and Tackle; and Charge Beam (451, effect 276; battle-moves.md, Stat raises by chance): the wild Starly's
+# beside Tackle.
+CASES.update({f"filter-{name}-{k}": Case(WILD, (0xC7000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, ABILITY): bytes([111]), **player_move(move)})
+	for i, (name, move) in enumerate((("shock", 84), ("tackle", 33))) for k in range(4)})
+CASES.update({f"chargebeam-{k}": Case(WILD, (0xC8000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(451) + u16(33), (1, 0x2C): bytes([10, 35]), **player_move(33)}) for k in range(8)})
+# Speed Boost (3) and Rough Skin (24; battle.md, Abilities): the wild Starly's or the player's, against Tackle, and
+# Rough Skin's holder against the player's ThunderShock (84), which does not touch.
+CASES.update({f"marsh-{name}-{k}": Case(WILD, (0xC9000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 5,
+	{**LONG, **extra})
+	for i, (name, extra) in enumerate((
+		("boost-foe", {(1, ABILITY): bytes([3]), **player_move(33)}),
+		("boost-player", {(0, ABILITY): bytes([3]), **player_move(33)}),
+		("rough-foe", {(1, ABILITY): bytes([24]), **player_move(33)}),
+		("rough-player", {(0, ABILITY): bytes([24]), **player_move(33)}),
+		("rough-shock", {(1, ABILITY): bytes([24]), **player_move(84)})))
+	for k in range(3)})
 # Flag 5 with Mud Sport (300), Feint (364), Protect (182), Sandstorm (201) and Magnitude (222) beside Tackle under
 # flags 0x21 (battle.md, Flag 5): Feint at a player using Tackle or Protect.
 CASES.update({f"chant5-{name}-{k}": Case(

@@ -326,6 +326,19 @@ std::uint32_t boostedAttack(const Battler &attacker) {
 	return attacker.attack;
 }
 
+// Filter and Solid Rock: a super-effective hit's damage, when not 0, × 3 / 4 and at least 1; Mold Breaker
+// ignores them (battle.md, Abilities).
+constexpr std::uint64_t kFilterNumerator = 3, kFilterDenominator = 4;
+std::uint64_t filtered(std::uint64_t x, const Battler &attacker, const Battler &defender, const Move &move,
+                       const TypeTable &types) {
+	const bool filters = defender.ability == Ability::Filter || defender.ability == Ability::SolidRock;
+	if (x == 0 || !filters || attacker.ability == Ability::MoldBreaker ||
+	    (effectFlags(move.type, defender.types, types, isIdentified(defender)) & superFlag) == 0) {
+		return x;
+	}
+	return std::max<std::uint64_t>(1, x * kFilterNumerator / kFilterDenominator);
+}
+
 // The damage after the type chart's factors against each of the defender's types; at least 1 unless immune.
 std::uint64_t typeFactored(std::uint64_t x, std::uint8_t type, const Battler &defender, const TypeTable &types) {
 	bool immune = false;
@@ -429,6 +442,7 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 		x = x * kBoostTenths / kFactorUnit;
 	}
 	x = typeFactored(x, move.type, defender, types);
+	x = filtered(x, attacker, defender, move, types);
 	return static_cast<std::uint16_t>(std::min<std::uint64_t>(x, std::numeric_limits<std::uint16_t>::max()));
 }
 

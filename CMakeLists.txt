@@ -300,7 +300,7 @@ add_test(NAME field COMMAND field_test)
 # The battle engine, by module (docs/design/battle-engine.md; docs/re/battle.md).
 add_library(pt_battle STATIC src/sim/battle/state.cpp src/sim/battle/data.cpp src/sim/battle/damage.cpp
 	src/sim/battle/party.cpp src/sim/battle/effects.cpp src/sim/battle/effects_status.cpp
-	src/sim/battle/effects_field.cpp src/sim/battle/effects_hit.cpp src/sim/battle/effects_power.cpp
+	src/sim/battle/effects_field.cpp src/sim/battle/effects_hit.cpp src/sim/battle/effects_touch.cpp src/sim/battle/effects_power.cpp
 	src/sim/battle/effects_damage.cpp src/sim/battle/effects_conditions.cpp src/sim/battle/ai_items.cpp src/sim/battle/effects_copying.cpp
 	src/sim/battle/effects_other.cpp src/sim/battle/effects_switching.cpp src/sim/battle/effects_table.cpp
 	src/sim/battle/ai.cpp src/sim/battle/ai_estimate.cpp src/sim/battle/ai_switch.cpp

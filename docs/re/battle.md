@@ -5,8 +5,8 @@
 Counted 2026-12-13 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists each refused move by the trainers it
 holds up: 764 of the 926 trainers use only played moves, and 733 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
-against a plain target, story-order.md), 687 of the 926 have nothing refused up front; of the 497 the story meets,
-371. Of the story's 124 places, 78 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+against a plain target, story-order.md), 688 of the 926 have nothing refused up front; of the 497 the story meets,
+372. Of the story's 124 places, 79 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -1490,9 +1490,9 @@ in the table refuses the battle as an unplayed move does: at each turn's start, 
 ability that acts with a status. The table is in data.cpp (`abilityPlayed`); what each ability does is public
 knowledge, a `guess` for each until a harness run plays it.
 
-Refused always: Speed Boost, Color Change, Rough Skin, Wonder Guard, Huge Power, Poison Point, Forecast, Marvel
-Scale, Tangled Feet, Anger Point, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability, Stall, Forewarn, Tinted
-Lens, Filter, Slow Start, Scrappy, Solid Rock, and Bad Dreams. Played in their own sections: Skill Link (Multi-hit
+Refused always: Color Change, Wonder Guard, Huge Power, Poison Point, Forecast, Marvel Scale, Tangled Feet, Anger
+Point, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability, Stall, Forewarn, Tinted Lens, Slow Start, Scrappy and
+Bad Dreams. Played below: Filter and Solid Rock, Rough Skin, Speed Boost. Played in their own sections: Skill Link (Multi-hit
 moves), Compound Eyes and Truant (above). Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in
 a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status;
 Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused
@@ -1509,6 +1509,23 @@ after: Speed Boost 5 (1). Simple, Unaware and Effect Spore, played next, held up
 Pokémon, Route 201's Bidoof among them. None of the recorded battles (build/*.txt) but the static, fat, charm,
 rival, sound, pressure, attack, flame, steadfast, weather, absorb, tech, unaware, simple and spore cases holds
 one.
+
+**Filter** (111) and **Solid Rock** (116): a super-effective hit's damage, when not 0, × 3 / 4 at the end, at least 1;
+Mold Breaker ignores them. No draw (`~/pt-explainer/out/story-batch2-c.txt`). The trainer AI's damaging moves at a
+target with either are refused: whether its estimate counts them is not measured. `confirmed` for Filter by
+`battle_turns.py`'s filter cases, the wild Starly with it against the player's ThunderShock and Tackle: 8 cases, 32 of
+32 turns the same; without the factor, 16 of 20.
+
+**Rough Skin** (24): after a hit with a move that touches lands on its holder and deals damage, the toucher, standing
+and without Magic Guard, loses an eighth of its maximum HP (at least 1), with no draw
+(`~/pt-explainer/out/story-batch4-league-225-227.txt`). A toucher it would knock out is refused. **Speed Boost** (3):
+at each turn's end, after Ingrain's heal, its standing holder's speed rises by 1, not past +6, with no draw; not for
+one sent in during the turn (`~/pt-explainer/out/story-batch2-a.txt`); one switched in at the turn's start is refused.
+`confirmed` by `battle_turns.py`'s marsh cases, the wild Starly or the player's battler with either against Tackle,
+and Rough Skin against ThunderShock, which does not touch: 15 cases, 75 of 75 turns the same; without both, 24 of 35.
+
+**Not measured:** Solid Rock (played as Filter); a holder sent in after a faint with Speed Boost; a toucher fainting
+from Rough Skin; Rough Skin in a double battle (refused, as the touch abilities).
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep

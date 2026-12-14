@@ -152,9 +152,10 @@ Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const
 	return true;
 }
 
-constexpr std::array<RaiseChance, 4> kRaiseChances{{
+constexpr std::array<RaiseChance, 5> kRaiseChances{{
 	{Effect::RaiseAllChance, {Attack, Defence, Speed, SpAttack, SpDefence}, 5},
 	{Effect::RaiseAttackChance, {Attack}, 1},
+	{Effect::RaiseSpAttackChance, {SpAttack}, 1},
 	{Effect::RaiseDefenceChance, {Defence}, 1},
 	{Effect::SpAttackFall, {SpAttack}, 1, kLeafStormFall},
 }};

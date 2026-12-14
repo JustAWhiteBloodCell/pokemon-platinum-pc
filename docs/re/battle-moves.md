@@ -311,6 +311,10 @@ least 14 raises.
 **Not measured, refused by the engine:** Serene Grace on the user; the AI with these moves under flags other than 0,
 1, 2, 3 and 7.
 
+**Effect 276** (Charge Beam 451, Electric, special, power 50, accuracy 90, chance 70) is the same with the user's
+special attack (`~/pt-explainer/out/story-batch3-victory-road.txt`). `confirmed` by `battle_turns.py`'s chargebeam
+cases, the wild Starly's beside Tackle: 7 cases, 28 of 28 turns the same. Not measured: the trainer AI with it.
+
 ## Aqua Ring
 
 **Effect 251** (Aqua Ring, move 392, on the user) makes no draw. It fails while its user carries bit 0x1000000 of its

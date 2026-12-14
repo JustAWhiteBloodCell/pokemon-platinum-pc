@@ -79,10 +79,10 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 64> kMeasuredFlags{{
 	{Effect::Safeguard, kMagnitudeFlags},
 	{Effect::Reflect, kMagnitudeFlags},  // battle-moves.md, Flag 2's raises
 	{Effect::LightScreen, kMagnitudeFlags},
-	{Effect::Taunt, kMagnitudeFlags},
+	{Effect::Taunt, kMagnitudeFlags},  // battle-moves.md, Taunt: no flag 2 block
 	{Effect::Embargo, kMagnitudeFlags},  // battle-moves.md, Embargo
 	{Effect::Tickle, kMagnitudeFlags},  // battle-moves.md, Tickle: flag 2 as for a Defense drop
-	{Effect::Uproar, kMagnitudeFlags},  // battle-moves.md, Uproar: no flag 2 block  // battle-moves.md, Taunt: no flag 2 block
+	{Effect::Uproar, kMagnitudeFlags},  // battle-moves.md, Uproar: no flag 2 block
 	{Effect::Protect, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Protect and Detect
 	{Effect::Revenge, kChantExpertFlags},  // battle-moves.md, Revenge and Avalanche
 	{Effect::Payback, kMagnitudeFlags},  // battle-moves.md, Payback
@@ -210,6 +210,11 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	     e == Effect::Frustration) &&
 	    target.ability == Ability::WonderGuard) {
 		return fail(std::format("battle: the trainer AI with effect {} at Wonder Guard is not measured", e));
+	}
+	// Filter and Solid Rock lower a super-effective hit's damage; whether the AI's estimate counts them is
+	// not measured (battle.md, Abilities).
+	if (aiDamaging(m) && (target.ability == Ability::Filter || target.ability == Ability::SolidRock)) {
+		return fail("battle: the trainer AI's damaging move at Filter or Solid Rock is not measured");
 	}
 	if (std::ranges::any_of(kChantFlagsOnly, [&](Effect only) { return e == only; }) &&
 	    (flags & ~aiFlag::kChantFlags) != 0) {

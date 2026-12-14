@@ -201,6 +201,17 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			turn.ringed[b] = static_cast<std::uint16_t>(turn.ringed[b] + rooted);
 			x.hp = static_cast<std::uint16_t>(x.hp + rooted);
 		}
+		// Speed Boost raises the holder's speed next, with no draw, below +6; not for one sent in during the
+		// turn, whose turn of arrival is the next (battle.md, Abilities). One switched in at the turn's start
+		// is not measured.
+		if (x.ability == Ability::SpeedBoost && x.hp > 0) {
+			if (state.turns != 0 && state.arrived[b] == state.turns) {
+				return fail("battle: Speed Boost on the turn its holder switched in is not measured");
+			}
+			if (x.stages[Speed] < kMaxStage && state.arrived[b] != state.turns + 1) {
+				++x.stages[Speed];
+			}
+		}
 		// The held items' check comes after Aqua Ring, before the losses (battle-moves.md, Held items).
 		turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + heldHeal(state, b, data));
 		if (auto r = sapped(state, b, turn); !r) {
