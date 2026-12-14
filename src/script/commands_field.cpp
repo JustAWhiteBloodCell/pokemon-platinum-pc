@@ -619,6 +619,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::ClearVariable403A, onClearVariable403A);
 	c.set(Command::ReadVariable403A, onReadVariable<0x403A>);
 	c.set(Command::ReadVariable403E, onReadVariable<0x403E>);
+	c.set(Command::ReadVariable403B, onReadVariable<0x403B>);
 	c.set(Command::ClearVariable403E, onClearVariable403E);
 	c.set(Command::LinkPlayers, onLinkPlayers);
 	c.set(Command::Variable4040AtTen, onVariable4040AtTen);

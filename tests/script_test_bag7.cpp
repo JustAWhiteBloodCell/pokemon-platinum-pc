@@ -78,4 +78,42 @@ void bag7() {
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), script::Input{}));
 		PT_CHECK(script::variable(s, 0x8000) == 7);
 	}
+	// Solaceon's 538, 147, 149 and 536, as tools/harness/script_solaceon.py measured them: 0x403B; seal 5's held count;
+	// member 0's form; with species 1 (no regional number), 3 and 2 seen, the field draw of seed 0x12345678 (high half
+	// odd) picks the second in regional order.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(readVariable403B).u16(0x8000).op(sealsHeld).u16(5).u16(0x8001).op(memberForm).u16(0).u16(0x8002);
+		f.op(seenRegional).u16(0x8003).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x403B, 77));
+		script::Input in;
+		script::SealCase seals;
+		seals.held[4] = 7;
+		in.sealCase = seals;
+		in.partySpecies = std::vector<std::uint16_t>{487};
+		in.partyForms = std::vector<std::uint8_t>{1};
+		std::array<std::uint8_t, script::kDexBytes> seen{};
+		seen[0] = 0b111;  // species 1, 2 and 3
+		in.dexSeen = seen;
+		const std::array<std::uint16_t, 4> numbers{0, 0, 9, 4};  // species 3 is regional 4, species 2 regional 9
+		in.regionalNumbers = numbers;
+		in.fieldSeed = 0x12345678;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 77 && script::variable(s, 0x8001) == 7 && script::variable(s, 0x8002) == 1);
+		PT_CHECK(script::variable(s, 0x8003) == 2 && s.fieldSeed == 0x0B71C18Bu);
+		// Seal 0 and no seen regional species stop, where the game reads outside the case and divides by 0.
+		Builder g(1);
+		g.entry(0);
+		g.op(sealsHeld).u16(0).u16(0x8001).op(cmd::end);
+		const Blob bad = g.done();
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(bad), {0, 0, 0}) && !script::step(t, commands, one(bad), in));
+		in.dexSeen = std::array<std::uint8_t, script::kDexBytes>{};
+		script::ScriptState u;
+		PT_CHECK(script::setVariable(u, 0x403B, 77));
+		PT_CHECK(script::start(u, one(file), {0, 0, 0}) && !script::step(u, commands, one(file), in));
+	}
 }

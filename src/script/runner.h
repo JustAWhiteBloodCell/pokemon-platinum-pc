@@ -381,6 +381,9 @@ struct Input {
 	// The Pokémon Mansion garden's 16 species (formats::parseGardenSpecies), asked by 492 and 493; empty where no ROM
 	// is given, and they then fail.
 	std::span<const std::uint16_t> gardenSpecies = {};
+	// Each species' regional Pokédex number, 0 for none (formats::readRegionalDex), asked by 536; empty where no ROM is
+	// given, and 536 then fails.
+	std::span<const std::uint16_t> regionalNumbers = {};
 };
 
 // What a command leaves its script to do next.

@@ -89,6 +89,78 @@ std::uint8_t formOf(Machine &m, std::size_t slot) {
 	return form;
 }
 
+// 149 (script-commands/100-199.md, Command 149): a party slot (a value) and a variable, which gets that member's form
+// (formOf). Goes on at once.
+Result<Flow> onMemberForm(Machine &m) {
+	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	auto out = slot ? m.u16() : std::unexpected(slot.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto &forms = m.input().partyForms;
+	auto size = partySlot(forms ? forms->size() : 0, forms.has_value(), 149, *slot);
+	if (!size) {
+		return std::unexpected(size.error());
+	}
+	auto set = setVariable(m.state(), *out, formOf(m, *slot));
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 147 (script-commands/100-199.md, Command 147): a seal (1-80, a value) and a variable, which gets how many of it are
+// held, in the case and on the capsules, after 148's changes. Goes on at once.
+Result<Flow> onSealsHeld(Machine &m) {
+	auto seal = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	auto out = seal ? m.u16() : std::unexpected(seal.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto &sealCase = m.input().sealCase;
+	if (!sealCase) {
+		return fail("147 asks for the seal case, and no save is given here");
+	}
+	if (*seal == 0 || *seal > kSealKinds) {
+		return fail(std::format("147: seal {}, which the game reads outside the case", *seal));
+	}
+	int held = sealCase->held[*seal - 1u];
+	for (const SealChange &c : m.state().seals) {
+		held += c.seal == *seal ? c.n : 0;
+	}
+	auto set = setVariable(m.state(), *out, static_cast<std::uint16_t>(held));
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 536 (script-commands/500-599.md, Command 536): a variable, which gets a seen species with a regional Pokédex number,
+// the one a field draw mod how many there are picks in regional order. The engine fails with none, where the game
+// divides by 0.
+Result<Flow> onSeenRegional(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto &seen = m.input().dexSeen;
+	const std::span<const std::uint16_t> numbers = m.input().regionalNumbers;
+	if (!seen || numbers.empty()) {
+		return fail("536 asks for the Pokédex, and none is given here");
+	}
+	std::vector<std::pair<std::uint16_t, std::uint16_t>> picks;  // regional number, species
+	for (std::uint16_t s = 1; s < numbers.size() && s <= kLastSpecies; ++s) {
+		const bool bit = (((*seen)[(s - 1u) / 8] >> ((s - 1u) % 8)) & 1) != 0;
+		if (numbers[s] != 0 && (bit || std::ranges::contains(m.state().seenSpecies, s))) {
+			picks.emplace_back(numbers[s], s);
+		}
+	}
+	if (picks.empty()) {
+		return fail("536 with no seen species in the regional Pokédex: the game divides by 0");
+	}
+	std::ranges::sort(picks);
+	auto draw = fieldDraw(m, "536");
+	if (!draw) {
+		return std::unexpected(draw.error());
+	}
+	auto set = setVariable(m.state(), *out, picks[*draw % picks.size()].second);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 // 771 (script-commands/700-799.md, Commands 771, 772 and 773): two variables; the first gets how many Rotom that are
 // not eggs are in a form other than 0, the second the first one's slot, or 0xFF.
 Result<Flow> onCountChangedRotom(Machine &m) {
@@ -275,6 +347,9 @@ void addRibbonCommands(Commands &c) {
 	c.set(Command::SetDeoxysForm, onSetDeoxysForm);
 	c.set(Command::AddFriendship, onAddFriendship);
 	c.set(Command::FormOf, onFormOf);
+	c.set(Command::MemberForm, onMemberForm);
+	c.set(Command::SealsHeld, onSealsHeld);
+	c.set(Command::SeenRegional, onSeenRegional);
 }
 
 }  // namespace pt::script
