@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "frontier/commands.h"
+#include "script/runner.h"
 #include "fs/tree.h"
 #include "rom/rom.h"
 #include "rom_fixture.h"
@@ -145,6 +146,65 @@ void variables() {
 	PT_CHECK(variableAt(s, s.contexts[0], 0x8014) == nullptr && variableAt(s, s.contexts[0], 0x7FFF) == nullptr);
 }
 
+// 708 from a field script (script-commands/700-799.md, Command 708): it asks for the scene and waits; the engine
+// starts the scene's entry 0 on its first frame, plays it, and clears the scene when it is over, and the field script
+// goes on. The script state saves and loads the scene mid-way.
+void fromTheField() {
+	Asm scene;  // a variable set, then a command the engine does not play yet (3), for the second part below
+	scene.op(command::kSet).h(kLocal0).h(1).op(3).h(0).op(command::kEnd);
+	const Blob unplayed = scene.done();
+	Asm closes;  // the field's variable 0x4060 := 1, and the screen closes
+	closes.op(command::kSetEventVariable).h(0x4060).h(1).op(command::kClose);
+	const Blob sceneFile = closes.done();
+	// The field script: 708 5, then 0x4061 := 2 and the end.
+	Blob field;
+	test::append32(field, 2);
+	test::append16(field, 0xFD13);
+	test::append16(field, 708);
+	field.push_back(5);
+	test::append16(field, static_cast<std::uint16_t>(script::Command::SetNumber));
+	test::append16(field, 0x4061);
+	test::append16(field, 2);
+	test::append16(field, 2);  // end
+	const script::Files files = [&field](std::uint16_t) -> rom::Result<rom::Bytes> { return rom::Bytes(field); };
+	const script::Commands fieldCommands = script::Commands::engine();
+	const Commands commands = Commands::engine();
+	script::Input input;
+	input.frontierScene = [](std::uint8_t k) -> std::optional<formats::frontier::Scene> {
+		return k == 5 ? std::optional<formats::frontier::Scene>{formats::frontier::Scene{6, 304}} : std::nullopt;
+	};
+	script::ScriptState s;
+	PT_CHECK(script::start(s, files, {0, 0, 0}).has_value());
+	PT_CHECK(script::step(s, fieldCommands, files, input).has_value());
+	PT_CHECK(s.frontier && s.frontier->scene == 5 && s.frontier->file == 6 && s.frontier->messages == 304 &&
+	         !s.frontier->started && s.contexts.size() == 1);
+	auto reloaded = script::load(script::save(s));
+	PT_CHECK(reloaded && *reloaded == s);
+	PT_CHECK(stepScene(s, commands, sceneFile).has_value() && !s.frontier);
+	PT_CHECK(script::variable(s, 0x4060).value_or(0) == 1 && script::variable(s, 0x4061).value_or(0) == 0);
+	for (int frame = 0; frame < 4 && !s.contexts.empty(); ++frame) {
+		PT_CHECK(script::step(s, fieldCommands, files, input).has_value());
+	}
+	PT_CHECK(s.contexts.empty() && script::variable(s, 0x4061).value_or(0) == 2);
+	// A scene mid-way, its script at a command not played: saved and loaded whole; the error names the command.
+	script::ScriptState t;
+	t.frontier = State{};
+	t.frontier->file = 6;
+	auto stopped = stepScene(t, commands, unplayed);
+	PT_CHECK(!stopped && stopped.error().command == 3 && t.frontier && t.frontier->started &&
+	         t.frontier->contexts.size() == 1 && t.frontier->contexts[0].locals[0] == 1);
+	auto again = script::load(script::save(t));
+	PT_CHECK(again && *again == t);
+	// 708 without the scene table, or past it, fails.
+	script::ScriptState u;
+	PT_CHECK(script::start(u, files, {0, 0, 0}).has_value());
+	PT_CHECK(!script::step(u, fieldCommands, files, {}));
+	script::ScriptState v;
+	field[8] = 17;
+	PT_CHECK(script::start(v, files, {0, 0, 0}).has_value());
+	PT_CHECK(!script::step(v, fieldCommands, files, input));
+}
+
 // The scene table: overlay 104 at 0x116B4 (frontier-scripts.md, Scenes).
 constexpr rom::CodeTable kScenes{104, 0x116B4};
 
@@ -212,5 +272,6 @@ int main() {
 	refusals();
 	variables();
 	factoryOpening();
+	fromTheField();
 	return test::finish("frontier_engine_test");
 }

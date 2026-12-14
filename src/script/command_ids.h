@@ -487,6 +487,7 @@ enum class Command : std::uint16_t {
 	SlopeRide = 201,
 	ReadWeather = 789,
 	HoldPerson = 694,
+	StartFrontier = 708,
 	ClearFactoryStreak = 709,
 	ClearHallStreak = 721,
 	ClearCastleStreak = 725,

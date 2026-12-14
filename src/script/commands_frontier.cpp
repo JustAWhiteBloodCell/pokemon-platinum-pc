@@ -215,7 +215,31 @@ Result<Flow> onCountStars(Machine &m) {
 
 }  // namespace
 
+// 708 K (script-commands/700-799.md, Command 708): the Battle Frontier engine runs scene K, and the script waits until
+// it is over (frontier-scripts.md, The engine). Whoever runs the engine starts the scene's first script.
+Result<Flow> onStartFrontier(Machine &m) {
+	auto scene = m.u8();
+	if (!scene) {
+		return std::unexpected(scene.error());
+	}
+	if (!m.input().frontierScene) {
+		return fail("708 needs the Battle Frontier's scene table");
+	}
+	const auto row = m.input().frontierScene(*scene);
+	if (!row) {
+		return fail(std::format("708: no Battle Frontier scene {}", *scene));
+	}
+	frontier::State f;
+	f.scene = *scene;
+	f.file = row->file;
+	f.messages = row->messages;
+	m.state().frontier = std::move(f);
+	m.context().until = Until::Frontier;
+	return Flow::Yield;
+}
+
 void addFrontierCommands(Commands &c) {
+	c.set(Command::StartFrontier, onStartFrontier);
 	c.set(Command::CountStars, onCountStars);
 	c.set(Command::ReadFrontierByte, onReadFrontierByte);
 	c.set(Command::RankTowerStreak, onRankTowerStreak);

@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "frontier/state.h"
 #include "script/state_requests.h"
 
 // What the game's running scripts read and change (docs/design/script-runner.md): one context per running script, the
@@ -209,6 +210,8 @@ struct ScriptState {
 	std::optional<std::uint8_t> recordsScreen;
 	// The Battle Frontier record screen 712 opened, until whoever runs it closes it and clears this (O140).
 	std::optional<FrontierRecord> frontierRecord;
+	// The Battle Frontier scene 708 started, until it is over (frontier-scripts.md, The engine).
+	std::optional<frontier::State> frontier;
 	// The Battle Tower record screen 473 opened, until whoever runs it closes it and clears this (O142).
 	std::optional<TowerRecord> towerRecord;
 	// The warp 190 asked for, until the field makes it and clears this.

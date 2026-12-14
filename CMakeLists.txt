@@ -107,7 +107,7 @@ add_executable(frontier_script_test tests/frontier_script_test.cpp)
 target_link_libraries(frontier_script_test PRIVATE pt_frontier_formats pt_fs)
 add_test(NAME frontier_script COMMAND frontier_script_test)
 # Running the game's scripts: contexts, variables, flags and command meanings (docs/design/script-runner.md).
-add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp src/script/state_items.cpp
+add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp src/script/state_frontier.cpp src/script/state_items.cpp
 	src/script/state_screens.cpp src/script/state_ribbons.cpp src/script/state_records.cpp src/script/runner.cpp src/script/command_parts.cpp
 	src/script/commands.cpp src/script/commands_sound.cpp src/script/commands_text.cpp src/script/commands_menu.cpp
 	src/script/commands_buffer.cpp src/script/commands_money.cpp src/script/commands_people.cpp
@@ -118,7 +118,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 	src/script/commands_tv.cpp src/script/commands_groups.cpp src/script/commands_link.cpp src/script/commands_dex.cpp src/script/phrase_words.cpp
 	src/script/commands_battle.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp
 	src/script/contest.cpp src/script/commands_contest.cpp)
-target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata)
+target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata pt_frontier_formats)
 # The Battle Frontier's script engine (docs/re/frontier-scripts.md).
 add_library(pt_frontier STATIC src/frontier/engine.cpp src/frontier/commands_flow.cpp)
 target_link_libraries(pt_frontier PUBLIC pt_script pt_frontier_formats)
@@ -367,7 +367,7 @@ target_link_libraries(wild_test PRIVATE pt_wild)
 add_test(NAME wild COMMAND wild_test)
 # What play refuses, place by place in the story's order (docs/re/story-order.md).
 add_executable(pt_story src/apps/pt_story.cpp)
-target_link_libraries(pt_story PRIVATE pt_wild pt_events pt_script pt_sim)
+target_link_libraries(pt_story PRIVATE pt_wild pt_events pt_script pt_sim pt_frontier)
 add_executable(bag_test tests/bag_test.cpp)
 target_link_libraries(bag_test PRIVATE pt_wild)
 add_test(NAME bag COMMAND bag_test)

@@ -7,7 +7,8 @@
 // Trainers: those a place's people battle, and those its zones' scripts battle by themselves (the rival, gym
 // leaders, Galactic bosses). Scripts: the commands its zones' script files reach, walked from every entry through
 // every jump and call, and through the scripts of other files a 20 calls by number, that play's command table has
-// no meaning for. Not covered: scripted wild battles, double battles' AI, a battle command whose trainer is a
+// no meaning for; and for a 708, the Battle Frontier commands of its scene's file that the Frontier engine has none
+// for (frontier-scripts.md). Not covered: scripted wild battles, double battles' AI, a battle command whose trainer is a
 // variable, a script called by a variable, and what a battle or a script refuses only as it plays (a move's path, a
 // status, a command's operands).
 #include <algorithm>
@@ -24,7 +25,9 @@
 
 #include "formats/encounters.h"
 #include "formats/event.h"
+#include "formats/frontier_script.h"
 #include "formats/gamescript.h"
+#include "frontier/engine.h"
 #include "fs/tree.h"
 #include "rom/rom.h"
 #include "script/command_ids.h"
@@ -212,6 +215,9 @@ rom::Result<bool> readable(sim::FieldWorld &field, std::uint16_t zone, std::int3
 // each script another file holds that a reached 20 calls by a number below the variables, walked from its entry
 // alone. Each is named "script command N"; a script file that does not read, or an entry past its file's, is named as
 // such. The commands play's answers leave unreached are not counted.
+// The Battle Frontier's scene table: overlay 104 at 0x116B4 (frontier-scripts.md, Scenes).
+constexpr rom::CodeTable kFrontierScenes{104, 0x116B4};
+
 class ScriptScan {
 	// Reached only past a link, which play's answers to 242, 243, 569 and 675 never give (game-scripts.md, The link
 	// desks with no link): 515, the walk to the Colosseum, and 163, a Wi-Fi friend's. Reached only after Pal Park's
@@ -220,7 +226,10 @@ class ScriptScan {
 
 public:
 	using Member = std::function<std::optional<std::vector<std::uint8_t>>(std::uint16_t file)>;
-	ScriptScan(const script::Commands &commands, Member member) : commands_(commands), member_(std::move(member)) {}
+	// The refusals of Battle Frontier scene K (frontier-scripts.md, Scenes).
+	using Scene = std::function<std::set<std::string>(std::uint8_t scene)>;
+	ScriptScan(const script::Commands &commands, Member member, Scene scene)
+		: commands_(commands), member_(std::move(member)), scene_(std::move(scene)) {}
 
 	std::set<std::string> refusals(std::uint16_t zoneFile, std::uint16_t zoneMessages,
 	                               const std::set<std::uint16_t> &numbers) {
@@ -256,6 +265,9 @@ public:
 			for (const formats::Command &c : reached(*w, w->script.entries[ref.entry])) {
 				if (commands_.find(c.id) == nullptr && !std::ranges::contains(kUnreached, c.id)) {
 					out.insert(std::format("script command {}", c.id));
+				}
+				if (c.id == std::to_underlying(script::Command::StartFrontier) && c.length >= 1) {
+					out.merge(scene_(w->bytes[c.offset + 2]));
 				}
 				if (c.id == std::to_underlying(script::Command::CallScript) && c.length >= 2) {
 					const std::uint16_t number = rom::le16(w->bytes, c.offset + 2);
@@ -322,6 +334,7 @@ private:
 
 	const script::Commands &commands_;
 	Member member_;
+	Scene scene_;
 	std::map<std::uint16_t, std::optional<Walked>> files_;
 };
 
@@ -536,10 +549,31 @@ int main(int argc, char **argv) {
 		return fail(zones.error().message);
 	}
 	const script::Commands commands = script::Commands::engine();
-	ScriptScan scan(commands, [&](std::uint16_t f) -> std::optional<std::vector<std::uint8_t>> {
-		auto bytes = tree.member("fielddata/script/scr_seq.narc", f);
-		return bytes ? std::optional(std::vector<std::uint8_t>(bytes->begin(), bytes->end())) : std::nullopt;
-	});
+	const frontier::Commands frontierCommands = frontier::Commands::engine();
+	const auto scenes = rom::codeAt(*image, kFrontierScenes, formats::frontier::kSceneCount * formats::frontier::kSceneStride);
+	// Every command of scene K's file, walked from each entry, that the Frontier engine has no meaning for.
+	auto frontierScene = [&](std::uint8_t k) -> std::set<std::string> {
+		auto row = scenes ? formats::frontier::sceneAt(*scenes, k) : std::unexpected(scenes.error());
+		auto bytes = row ? tree.member("frontier/script/fr_script.narc", row->file) : std::unexpected(row.error());
+		auto file = bytes ? formats::frontier::readScriptFile(*bytes) : std::unexpected(bytes.error());
+		if (!file) {
+			return {std::format("Battle Frontier scene {} that does not read", k)};
+		}
+		std::set<std::string> out;
+		for (const auto &[at, c] : file->commands) {
+			if (frontierCommands.find(c.id) == nullptr) {
+				out.insert(std::format("frontier command {}", c.id));
+			}
+		}
+		return out;
+	};
+	ScriptScan scan(
+		commands,
+		[&](std::uint16_t f) -> std::optional<std::vector<std::uint8_t>> {
+			auto bytes = tree.member("fielddata/script/scr_seq.narc", f);
+			return bytes ? std::optional(std::vector<std::uint8_t>(bytes->begin(), bytes->end())) : std::nullopt;
+		},
+		frontierScene);
 	auto zoneEvents = [&](std::size_t zone) -> std::optional<formats::Events> {
 		auto bytes = tree.member("fielddata/eventdata/zone_event.narc", (*zones)[zone].events);
 		auto events = bytes ? formats::readEvents(*bytes)

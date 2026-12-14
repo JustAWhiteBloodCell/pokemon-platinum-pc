@@ -226,4 +226,24 @@ bool over(const State &state) {
 	return state.closed || state.contexts.empty();
 }
 
+Result<void> stepScene(script::ScriptState &field, const Commands &commands, rom::Bytes file, std::size_t limit) {
+	if (!field.frontier) {
+		return {};
+	}
+	State &scene = *field.frontier;
+	if (!scene.started) {
+		if (auto started = start(scene, file, 0); !started) {
+			return started;
+		}
+		scene.started = true;
+	}
+	if (auto stepped = step(scene, field, commands, file, limit); !stepped) {
+		return stepped;
+	}
+	if (over(scene)) {
+		field.frontier.reset();
+	}
+	return {};
+}
+
 }  // namespace pt::frontier

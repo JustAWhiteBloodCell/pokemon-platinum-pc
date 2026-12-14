@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "formats/frontier_script.h"
 #include "formats/gamescript.h"
 #include "rom/bytes.h"
 #include "rom/rom.h"
@@ -36,6 +37,8 @@ using DoorAt = std::function<std::optional<std::uint16_t>(std::uint16_t x, std::
 using TrainerText = std::function<std::optional<std::uint16_t>(std::uint16_t trainer, std::uint16_t kind)>;
 // The battle kind word (+0x10) of trainer `index` of the trainer archive, none past its end (command 233).
 using TrainerKind = std::function<std::optional<std::uint32_t>(std::uint16_t index)>;
+// Row K of the Battle Frontier's scene table, or none past it.
+using FrontierSceneOf = std::function<std::optional<formats::frontier::Scene>(std::uint8_t scene)>;
 
 // What sound `number` of the sound archive plays on: its player, and the sequencer updates it lasts (none: it never
 // ends; formats::sound::updatesToEnd).
@@ -360,6 +363,9 @@ struct Input {
 	// The byte at save section 23 + 0xBDB, which 484 gives (script-commands/400-499.md, Command 484); none where no
 	// save is given, and 484 then fails.
 	std::optional<std::uint8_t> frontierByte = {};
+	// Row K of the Battle Frontier's scene table (frontier-scripts.md, Scenes), asked by 708; empty where no ROM gives
+	// it, and 708 then fails.
+	FrontierSceneOf frontierScene = {};
 	// Save section 23's u16 at + 0 (record 0, the Battle Tower's best streak by rule 0) and its u16 at + 0x95C, which
 	// 480 reads (script-commands/400-499.md, Command 480); none where no save is given, and 480 then fails.
 	std::optional<std::uint16_t> towerBest = {};

@@ -92,4 +92,10 @@ Result<void> step(State &state, script::ScriptState &field, const Commands &comm
 // Whether the scene is over: closed by command 2, or no script left.
 [[nodiscard]] bool over(const State &state);
 
+// One frame of the scene 708 asked for in `field.frontier`, whose file is `file`: its first script, entry 0, starts on
+// the first frame; when the scene is over, `field.frontier` is cleared and 708's script goes on. Nothing without a
+// scene.
+Result<void> stepScene(script::ScriptState &field, const Commands &commands, rom::Bytes file,
+					   std::size_t limit = kCommandsPerFrame);
+
 }  // namespace pt::frontier

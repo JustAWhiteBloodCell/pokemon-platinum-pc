@@ -67,8 +67,9 @@ struct Reader {
 	}
 };
 
-// The state's five parts, saved and loaded in this order by state.cpp's save and load, each named for the field it
-// starts at: the variables and contexts, the bag's changes, the fade, the ribbons given, and the records screen.
+// The state's six parts, saved and loaded in this order by state.cpp's save and load, each named for the field it
+// starts at: the variables and contexts, the bag's changes, the fade, the ribbons given, the records screen, and the
+// Battle Frontier's scene.
 void saveContexts(std::vector<std::uint8_t> &out, const ScriptState &s);
 Result<void> loadContexts(Reader &r, ScriptState &s);
 void saveItems(std::vector<std::uint8_t> &out, const ScriptState &s);
@@ -79,5 +80,7 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s);
 Result<void> loadRibbons(Reader &r, ScriptState &s);
 void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s);
 Result<void> loadRecords(Reader &r, ScriptState &s);
+void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s);
+Result<void> loadFrontier(Reader &r, ScriptState &s);
 
 }  // namespace pt::script::state_parts

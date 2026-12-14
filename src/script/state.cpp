@@ -13,7 +13,7 @@ using namespace state_parts;
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 173;
+constexpr std::uint32_t kVersion = 174;
 
 // FNV-1a: enough to catch damage, not meant against tampering.
 std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
@@ -231,6 +231,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	saveScreens(out, s);
 	saveRibbons(out, s);
 	saveRecords(out, s);
+	saveFrontier(out, s);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -264,6 +265,9 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		return std::unexpected(read.error());
 	}
 	if (auto read = loadRecords(r, s); !read) {
+		return std::unexpected(read.error());
+	}
+	if (auto read = loadFrontier(r, s); !read) {
 		return std::unexpected(read.error());
 	}
 	if (r.past || r.at != body.size()) {

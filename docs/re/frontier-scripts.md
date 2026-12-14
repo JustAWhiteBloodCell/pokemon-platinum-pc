@@ -92,7 +92,9 @@ row 3 names file 1. What each scene is comes from the explainer's reading of eac
 ## The engine
 
 `likely`, from the explainer's reading (`~/pt-explainer/out/frontier-a1-a2.txt`, A1), except where marked. The
-engine is `src/frontier/`. Its state is `frontier::State`. Command 708 does not start it in play yet.
+engine is `src/frontier/`. Its state is `frontier::State`, saved as `ScriptState::frontier`. Command 708 asks for a
+scene, and `frontier::stepScene` starts its entry 0, runs it each frame, and clears it when it is over. Play does not
+step it yet.
 - **Scripts.** Up to 8 scripts run at once. Entry 0 of the scene's file starts the first. Each frame, each script
   in order runs commands until one yields or ends. A yield with nothing to wait for runs again the next frame. A
   script may call 20 deep.
