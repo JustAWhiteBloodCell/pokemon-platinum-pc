@@ -276,8 +276,9 @@ void warps() {
 	twice.movedWarps = {{8, 11, 9}};
 	PT_CHECK(!sim::load(sim::save(twice)).has_value());
 	const auto moved = t.state;
+	// The warp's old tile is blocked (bit 15): with the warp moved away it no longer opens (field-movement.md, Warps).
 	t.hold(down);
-	PT_CHECK(t.state.zone == 0 && t.state.x == 10 && t.state.z == 10);
+	PT_CHECK(t.state.zone == 0 && t.state.x == 10 && t.state.z == 9);
 	t.state = moved;
 	t.state.facing = Facing::Right;
 	t.hold(right);

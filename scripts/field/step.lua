@@ -65,15 +65,29 @@ local function direction(input)
 	return nil
 end
 
+-- The warp on a tile of the player's zone: one a script moved (command 394) stands on its new tile only. Moved ones are
+-- looked at first; the game's order where two warps share a tile is not known.
+local MOVED = 8
+local function warp_on(zone, x, z, input)
+	local tile = x | z << TILE_Z_SHIFT
+	for w = 0, MOVED - 1 do
+		if input["moved" .. w] == tile then return w end
+	end
+	local w = warp_at(zone, x, z)
+	if w ~= NONE and w < MOVED and input["moved" .. w] ~= NONE then return NONE end
+	return w
+end
+
 -- A warp's tile can be entered even when its bit 15 is set (a guess: 198 of the ROM's 1,213 warps sit on such
--- tiles, doors among them).
+-- tiles, doors among them); a warp a script moved away no longer opens its old tile (`confirmed` for Valley
+-- Windworks' door, zone 200, before it opens: field-movement.md, Warps).
 -- In the Eterna Gym, its grid for the input's count of turns blocks tiles as well (script-commands/700-799.md, Commands 713 and
 -- 714), and in the Sunyshore Gym the walkways' rectangles for their rotation (field-movement.md, Walkways).
 local function blocked(zone, x, z, input)
 	local p = permission(zone, x, z)
 	if p == NONE or gym_blocks(zone, x, z, input.gym) == 1 then return true end
 	if walkway_blocks(x, z, input.walkways) == 1 then return true end
-	return (p & BLOCKED) ~= 0 and warp_at(zone, x, z) == NONE
+	return (p & BLOCKED) ~= 0 and warp_on(zone, x, z, input) == NONE
 end
 
 -- Water: tiles a walker cannot enter and a surfer can (field-movement.md, Surfing).
@@ -137,17 +151,9 @@ local function across(state, dir)
 	return here ~= nil and here ~= along or there ~= nil and there ~= along
 end
 
--- The warp on the player's tile: one a script moved (command 394) stands on its new tile only. Moved ones are looked
--- at first; the game's order where two warps share a tile is not known.
-local MOVED = 8
+-- The warp on the player's tile.
 local function warp_here(state, input)
-	local tile = state.x | state.z << TILE_Z_SHIFT
-	for w = 0, MOVED - 1 do
-		if input["moved" .. w] == tile then return w end
-	end
-	local w = warp_at(state.zone, state.x, state.z)
-	if w ~= NONE and w < MOVED and input["moved" .. w] ~= NONE then return NONE end
-	return w
+	return warp_on(state.zone, state.x, state.z, input)
 end
 
 -- A warp that leads back (zone ELSEWHERE) has this arrival: it goes to the return point, save section 6's record 3,

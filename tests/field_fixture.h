@@ -64,8 +64,8 @@ public:
 			b->permissions[10 * 32 + 20] = 0x004B;
 			b->permissions[10 * 32 + 22] = 0x004C;
 			b->permissions[10 * 32 + 24] = 0x8013;
-			// Warp tiles: the warp's, and (11, 9), where the tests' 394 moves it.
-			b->permissions[10 * 32 + 10] = kWarpTile;
+			// Warp tiles: the warp's, a blocked door (0x69) as Valley Windworks', and (11, 9), where the tests' 394 moves it.
+			b->permissions[10 * 32 + 10] = 0x8069;
 			b->permissions[9 * 32 + 11] = kWarpTile;
 			// A counter (behaviour 0x80, blocked) at (7, 6), between person 0 and (7, 5).
 			b->permissions[6 * 32 + 7] = 0x8080;

@@ -55,4 +55,6 @@ kind 1 has two. The kind is not read: the engine treats every kind alike. Which 
 the faced tile is not run; the engine takes the person first, then the sign, then the faced tile's behaviour
 (field-movement.md, Facing furniture) (`guess`).
 
-In the engine, `FieldWorld::talk` does this through `FieldSource::signs` (`readsFacing`).
+A sign that command 395 moved reads on its new tile only ([script-commands/300-399.md](script-commands/300-399.md),
+Command 395; `likely`: the game reads the loaded copy it writes). In the engine, `FieldWorld::talk` does this through
+`FieldSource::signs` (`readsFacing`) and the field state's moved signs.

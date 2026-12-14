@@ -484,6 +484,13 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 		if (!signs) {
 			return std::unexpected(signs.error());
 		}
+		// A sign 395 moved stands on its new tile only (script-commands/300-399.md, Command 395).
+		for (const script::WarpMove &m : state.movedSigns) {
+			if (m.index < signs->size()) {
+				(*signs)[m.index].x = m.x;
+				(*signs)[m.index].z = m.z;
+			}
+		}
 		const auto sign = std::ranges::find_if(*signs, [&](const formats::Sign &s) {
 			return std::cmp_equal(s.x, x) && std::cmp_equal(s.z, z) && readsFacing(s, state.facing);
 		});

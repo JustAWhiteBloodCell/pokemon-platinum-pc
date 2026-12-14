@@ -13,11 +13,12 @@ from nds import ROOT, Nds  # noqa: E402
 from script_commands import words  # noqa: E402
 
 START = 0x0203E880  # the field's start of a script (talking.md)
+TILE_X, TILE_Z = 0x58, 0x60  # the player's record: its tile
 UP, DOWN, LEFT, RIGHT = 0, 1, 2, 3
 
 
-def started(nds: Nds, warp: tuple) -> list:
-    """The scripts A starts."""
+def started(nds: Nds, warp: tuple, key: str = "a") -> list:
+    """The scripts `key` starts; for a walk key, the player's tile after it is held."""
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
     rewritten, starts, pressed = [], [], []
@@ -39,12 +40,14 @@ def started(nds: Nds, warp: tuple) -> list:
     nds.hold()
     nds.run(296)
     pressed.append(1)
-    nds.hold("a")
-    nds.run(4)
+    nds.hold(key)
+    nds.run(4 if key == "a" else 60)
     nds.hold()
     nds.run(116)
     for a in hooks:
         nds.hook("exec", a, None)
+    if key != "a":
+        return [nds.u32(sc.PLAYER_RECORD + TILE_X), nds.u32(sc.PLAYER_RECORD + TILE_Z)]
     return starts
 
 
@@ -53,6 +56,9 @@ CASES = [
     ("door sign from below", (200, 0, 243, 655, UP), [4]),
     ("door sign from the left", (200, 0, 242, 654, RIGHT), []),
     ("door sign facing away", (200, 0, 243, 655, DOWN), []),
+    # The door's tile (blocked, behaviour 0x69) holds a warp the zone's level script moves away (394) until flag 271:
+    # walking up does not enter it (field-movement.md, Warps).
+    ("locked door: up does not enter", (200, 0, 243, 655, UP), [243, 655], "up"),
     # Its kind-2 event, script 8000, facing word 4, on (236, 651).
     ("kind 2 from below", (200, 0, 236, 652, UP), [8000]),
     ("kind 2 from the left", (200, 0, 235, 651, RIGHT), [8000]),
@@ -75,8 +81,8 @@ CASES = [
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
     results = []
-    for name, warp, want in CASES:
-        got = started(nds, warp)
+    for name, warp, want, *key in CASES:
+        got = started(nds, warp, *key)
         results.append(got == want)
         print(f"{'ok  ' if got == want else 'FAIL'} {name}: {got}", flush=True)
     return 0 if all(results) else 1

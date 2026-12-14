@@ -449,6 +449,11 @@ void facingFurniture() {
 	PT_CHECK(started(28, 14, Facing::Up) == 8000);
 	PT_CHECK(started(27, 13, Facing::Right) == 8000);
 	PT_CHECK(started(28, 12, Facing::Down) == 8000);
+	// A sign 395 moved reads on its new tile only (script-commands/300-399.md, Command 395).
+	r.state.movedSigns = {{0, 26, 10}};
+	PT_CHECK(started(26, 11, Facing::Up) == 5);
+	PT_CHECK(started(26, 14, Facing::Up) == 0);
+	r.state.movedSigns.clear();
 }
 
 // 193's ask puts the player two tiles ahead, past the waterfall, on the ground there (script-commands/100-199.md,

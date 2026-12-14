@@ -416,7 +416,10 @@ player ends up:
 Of the ROM's 1,213 warps, 389 sit on 0x65, 0x5E or 0x5F tiles. The rest sit on a dozen other behaviours (0x6E 189,
 0x69 177, 0x6F 107, 0x6A, 0x6D, 0x6C 70-odd each, 0x67, 0x62, 0x63, 0x6B, 0x2C, 0x60) and 54 on behaviour 0: the
 engine takes those on the dozen others on stepping onto the tile (`guess`, question 8), and never those on behaviour
-0. A warp a script moved (394) follows the same rule at its new tile (`guess`).
+0. A warp a script moved (394) follows the same rule at its new tile (`guess`). A blocked tile (bit 15) is entered
+only while a warp stands on it, so a warp moved away closes its old tile: `confirmed` by
+`tools/harness/field_signs.py` at Valley Windworks' door (zone 200, (243, 654), 0x8069), whose level script moves the
+warp away until the door opens (flag 271): with up held from (243, 655), the player stays there.
 
 ### Out of a door
 
