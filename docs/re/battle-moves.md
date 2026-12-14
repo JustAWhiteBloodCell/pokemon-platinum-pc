@@ -3009,6 +3009,15 @@ their accuracy stage at 0: 14 cases, 140 of 140 turns the same; with a miss not 
 differ. `battle_doubles.py`'s lock cases, both foes with Lock-On beside Tackle, accuracy stage 0: 6 cases, 60 of 60
 turns; without the lock's hit, 6 differ. A lock ended by a switch is not measured.
 
+In a double battle the game keeps the lock's turns in bits 3-4 of the target's word +0x80: 0x10 when set, 0x08 after
+one end of turn, then 0. Only the user's moves at that target are sure; its partner's, a foe's and its own at the other
+foe roll as usual, and a spread move is sure only at the locked one. The count goes down on the target's own step of
+the turn's end, in turn order, and a fainted target's does not (`~/pt-explainer/out/lockon-doubles-mark.txt`). The
+records show the 0x08 after the turn the lock was set; the doubles replay compares it with the engine's count and
+carries it from turn to turn. `confirmed` by the lock cases recorded in the dpart set (both foes with Lock-On beside
+Tackle at accuracy stage 0, 6 cases): every turn the same, the mark included. A fainted target's mark is not
+measured.
+
 ## Bide
 
 **Effect 26** (Bide, priority +1, accuracy 0) takes three turns with no draw of its own. The first uses 1 PP and sets

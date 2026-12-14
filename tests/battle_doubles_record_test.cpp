@@ -23,6 +23,8 @@
 
 using namespace pt;
 using namespace pt::sim::battle;
+
+constexpr unsigned kLockMarkShift = 3, kLockMarks = 0x18;  // the target's move-effect word, bits 3-4
 using formats::move::Move;
 
 // The record battle_doubles.py writes: per case, the four battlers, then per turn the generator before it, the slots
@@ -244,6 +246,9 @@ void gamesTurns() {
 			s.turns = carried.turns;
 			s.arrived = carried.arrived;
 			s.battlers = k == 0 ? r.start : r.turns[k - 1].battlers;
+			// The record's Lock-On marks are carried in `locked` (battle-moves.md, Lock-On).
+			for (Battler &b : s.battlers)
+				b.moveEffects &= ~kLockMarks;
 			if (k == 0)
 				noteSpeeds(s);  // the sorts as the battle opens; the cases do not change a speed
 			s.rng.state = want.rng;
@@ -373,7 +378,11 @@ void gamesTurns() {
 				why += " over before the record's last turn;";
 			}
 			for (std::uint8_t b = 0; b < 4 && !s.over; ++b) {
-				const Battler &got = s.battlers[b], &end = want.battlers[b];
+				// The game keeps a Lock-On's turns in bits 3-4 of the target's move-effect word; the engine keeps
+				// them in `locked` (battle-moves.md, Lock-On).
+				Battler got = s.battlers[b];
+				got.moveEffects |= std::uint32_t{s.locked[b]} << kLockMarkShift;
+				const Battler &end = want.battlers[b];
 				if (!(got == end)) {
 					ok = false;
 					why += std::format(" battler {}:{};", b, fields(got, end));
