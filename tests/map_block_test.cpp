@@ -127,6 +127,51 @@ void saved() {
 	PT_CHECK(back && back->liftRide == f.liftRide);
 }
 
+// A synthetic gym: a row z 5 with a wall at x 9, a Stop at x 2 and a fixed bag at (5, 8); (6, 5) lets a bag go only
+// up or down, (7, 5) not left.
+Veilstone veilstone() {
+	Blob pushable(kPushable * kBagBytes, 0), fixed(kFixed * kBagBytes, 0), rails(kGridSide * kGridSide, 1);
+	for (std::size_t i = 0; i < kPushable; ++i) {
+		test::put32(pushable, i * kBagBytes, 1);
+		test::put32(pushable, i * kBagBytes + 4, kBagTableZ + 1);
+	}
+	for (std::size_t i = 0; i < kFixed; ++i) {
+		test::put32(fixed, i * kBagBytes, 5);
+		test::put32(fixed, i * kBagBytes + 4, kBagTableZ + 8);
+	}
+	for (std::size_t x = 1; x < 9; ++x) {
+		rails[5 * kGridSide + x] = 0;
+	}
+	for (std::size_t z = 3; z < 12; ++z) {
+		rails[z * kGridSide + 5] = 0;
+	}
+	rails[5 * kGridSide + 2] = 4;
+	rails[5 * kGridSide + 6] = 3;
+	rails[5 * kGridSide + 7] = 5;
+	auto gym = parseVeilstone(pushable, fixed, rails);
+	PT_CHECK(gym.has_value());
+	return gym ? *gym : Veilstone{};
+}
+
+void bags() {
+	const Veilstone gym = veilstone();
+	PT_CHECK((gym.pushable[0] == BagTile{1, 1}) && (gym.fixed[10] == BagTile{5, 8}));
+	PT_CHECK(gym.rails[5 * kGridSide + 7] == Rail::NotLeft);
+	PT_CHECK(slideLength(gym, {4, 5}, Facing::Right) == 4);  // to the wall at 9
+	PT_CHECK(slideLength(gym, {4, 5}, Facing::Left) == 2);   // onto the Stop at 2
+	PT_CHECK(slideLength(gym, {2, 5}, Facing::Left) == 1);   // off the Stop, to the wall at 0
+	PT_CHECK(slideLength(gym, {5, 5}, Facing::Down) == 2);   // to the fixed bag at (5, 8)
+	PT_CHECK(slideLength(gym, {5, 5}, Facing::Up) == 2);
+	PT_CHECK(slideLength(gym, {6, 5}, Facing::Right) == 0 && slideLength(gym, {7, 5}, Facing::Left) == 0);
+	PT_CHECK(slideLength(gym, {7, 5}, Facing::Right) == 1 && slideLength(gym, {8, 5}, Facing::Right) == 0);
+	PT_CHECK(slideEnds(2) == 93 && slideEnds(0) == kSlideBase);
+	Blob rails(kGridSide * kGridSide, 6), table(kPushable * kBagBytes, 0);
+	PT_CHECK(!parseVeilstone(table, Blob(kFixed * kBagBytes, 0), rails));
+	PT_CHECK(!parseVeilstone(Blob(4, 0), Blob(kFixed * kBagBytes, 0), Blob(kGridSide * kGridSide, 0)));
+	test::put32(table, 4, 40);
+	PT_CHECK(!parseVeilstone(table, Blob(kFixed * kBagBytes, 0), Blob(kGridSide * kGridSide, 0)));
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -153,6 +198,17 @@ void playersRom() {
 	for (std::size_t f = 0; f < kFloors; ++f) {
 		PT_CHECK(std::ranges::count_if(gym->grids[f], [](std::uint8_t b) { return b != 0; }) == counts[f]);
 	}
+	// tools/harness/map_block_bags.py: each push's slide on the ROM's tables.
+	auto bags = readVeilstone(*image);
+	PT_CHECK(bags.has_value());
+	if (!bags) {
+		return;
+	}
+	PT_CHECK((bags->pushable[5] == BagTile{16, 10}) && (bags->fixed[5] == BagTile{12, 10}));
+	PT_CHECK(slideLength(*bags, {16, 10}, Facing::Right) == 2 && slideLength(*bags, {8, 7}, Facing::Right) == 3);
+	PT_CHECK(slideLength(*bags, {16, 10}, Facing::Left) == 3 && slideLength(*bags, {21, 24}, Facing::Up) == 4);
+	PT_CHECK(slideLength(*bags, {20, 17}, Facing::Up) == 5 && slideLength(*bags, {23, 11}, Facing::Down) == 16);
+	PT_CHECK(slideLength(*bags, {4, 22}, Facing::Down) == 0);
 }
 
 }  // namespace
@@ -162,6 +218,7 @@ int main() {
 	walls();
 	rides();
 	saved();
+	bags();
 	playersRom();
 	return test::finish("map_block_test");
 }

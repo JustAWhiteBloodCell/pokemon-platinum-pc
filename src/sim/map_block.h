@@ -66,4 +66,49 @@ void startRide(FieldState &field, std::uint32_t &bits, std::uint8_t lift);
 // the end the bit now names. Returns whether the ride goes on; at its end `field.liftRide` is cleared.
 bool rideFrame(const Canalave &gym, std::uint32_t bits, FieldState &field);
 
+// Kind 4: the Veilstone Gym's bags (docs/re/map-blocks.md, Kind 4).
+
+// A bag's tile, as its object's record holds it.
+struct BagTile {
+	std::uint8_t x = 0, z = 0;
+	bool operator==(const BagTile &) const = default;
+};
+
+inline constexpr std::size_t kPushable = 9, kFixed = 11;
+
+// What a tile of the bags' rail grid lets a bag on it do.
+enum class Rail : std::uint8_t { Free, Wall, AcrossOnly, AlongOnly, Stop, NotLeft };
+inline constexpr std::uint8_t kRails = 6;
+
+struct Veilstone {
+	std::array<BagTile, kPushable> pushable{};
+	std::array<BagTile, kFixed> fixed{};
+	std::array<Rail, kGridSide * kGridSide> rails{};
+};
+
+// Overlay 8's tables (map-blocks.md, Kind 4): the bags' (x, z + 2) u32 pairs, and the rail grid.
+inline constexpr rom::CodeTable kPushableTable{8, 0x0224C90C - 0x02249960};
+inline constexpr rom::CodeTable kFixedTable{8, 0x0224C99C - 0x02249960};
+inline constexpr rom::CodeTable kRailGrid{8, 0x0224E33C - 0x02249960};
+inline constexpr std::size_t kBagBytes = 8;
+inline constexpr std::uint32_t kBagTableZ = 2;  // the tables' z is the record's z + 2
+
+// Refused: short tables, a bag off the grid, a rail value past 5.
+[[nodiscard]] Result<Veilstone> parseVeilstone(std::span<const std::uint8_t> pushable,
+												std::span<const std::uint8_t> fixed,
+												std::span<const std::uint8_t> rails);
+[[nodiscard]] Result<Veilstone> readVeilstone(const rom::Image &image);
+
+// The tiles a bag on `from` slides when pushed `way`: none when its rail tile keeps it from leaving that way; it goes
+// on until the next tile is a wall, off the grid or a fixed bag, and stops on a Stop tile.
+[[nodiscard]] std::uint8_t slideLength(const Veilstone &gym, BagTile from, Facing way);
+
+// A slide's frames, counted from the push's first frame with the player already facing the bag
+// (tools/harness/map_block_bags.py): the bag's tile changes after kSlideBase + kSlideTile × tiles, and the player is
+// free kSlideAfter later.
+inline constexpr std::uint16_t kSlideBase = 61, kSlideTile = 16, kSlideAfter = 104;
+[[nodiscard]] constexpr std::uint16_t slideEnds(std::uint8_t tiles) {
+	return static_cast<std::uint16_t>(kSlideBase + kSlideTile * tiles);
+}
+
 }  // namespace pt::sim::map_block

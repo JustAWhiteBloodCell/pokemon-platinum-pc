@@ -11,7 +11,7 @@ reading (`map-block-kinds.txt`, `canalave-kind3.txt`) says where to look; each c
 | 1 | the Pastoria Gym's water | 367 | [field-movement](field-movement.md) |
 | 2 | the Hearthome Gym | 369 | not made |
 | 3 | the Canalave Gym's lifts | 371 | below |
-| 4 | the Veilstone Gym's bags | 372 | not made |
+| 4 | the Veilstone Gym's bags | 372 | below |
 | 5 | the Sunyshore Gym's walkways | 373 | [field-movement](field-movement.md) |
 | 7 | the lifts of 603 and 604 | 603 | [field-movement](field-movement.md) |
 | 9 | the Distortion World | 754 | [distortion-world](distortion-world.md) |
@@ -58,3 +58,38 @@ collision refuses it).
 an extra floor layer, not the map's plates, the height change is under 1.25 tiles and the tile's collision bit is
 clear; in the common step test only where the kind has no wall test, so never in this gym's walk (`likely`; not
 checked).
+
+## Kind 4: the Veilstone Gym
+
+`confirmed` by `tools/harness/map_block_bags.py`, from the test-bed script with a warp (190) into zone 133 beside a
+bag, the pad held toward it; the explainer named the tables and the rule (`veilstone-kind4-bags.txt`).
+
+**The bags.** Overlay 8 lists the 9 bags that move at 0x0224C90C and the 11 that do not at 0x0224C99C, each a pair
+of u32: x, then z + 2. In the harness the 20 bags are objects of id 0xFD whose records hold (x, z), 2 tiles above the
+tables' z. Pushing a bag moves its record; the map's own collision is not what stops it.
+
+**The rails.** Overlay 8's 0x0224E33C is a 32 × 32 grid of bytes, z × 32 + x, in the records' tiles:
+
+| Value | A bag on the tile |
+|---|---|
+| 0 | moves any way |
+| 1 | a wall: no bag enters |
+| 2 | moves only left or right |
+| 3 | moves only up or down |
+| 4 | moves any way; a bag that slides onto it stops there |
+| 5 | moves any way but left |
+
+**A push.** With the player on the tile beside a bag that moves, facing it with the pad held toward it, the bag
+slides: it leaves its tile if the tile's value lets it go that way, then goes tile by tile until the next is a wall
+(1) or holds a fixed bag, or it reaches a 4. The player does not move. Seen: (16, 10) right 2 tiles to the wall at
+19; (8, 7) right 3 to the 4 at 11; (16, 10) left 3 to the 4 at 13; (21, 24) up 4 to the 4 at 20; (20, 17) up 5;
+(23, 11) down 16; (4, 22) pushed down stays, (4, 23) being a wall. That the bags that move do not stop each other,
+and that only the first tile's value is tested, are the explainer's reading (`likely`).
+
+**Its frames.** Counted from the first frame the pad is held, with the player already facing the bag (pushes up,
+the warp leaving the player facing up): the bag's tile changes 61 + 16 × tiles frames later (125 for 4 tiles, 141 for
+5). A push needing a turn first takes 6 frames more (99 for 2 tiles, 115 for 3, 323 for 16). A walk held back from
+frame 10 first changed the player's tile 115 frames after the 2-tile slide's end and 117 after the 3-tile one's; a walk
+from standing changes the tile 12 frames after its press, so the player is held about 104 frames past the slide's end
+(`likely`). The sounds (0x557, 0x54C looping, 0x54D) and the shake of a bag that cannot move (the player's action
+0x28 + way, sound 0x557) are the explainer's reading (`likely`), not measured.

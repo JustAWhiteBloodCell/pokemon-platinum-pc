@@ -2,7 +2,7 @@
 
 What the game does is in [map-blocks](../re/map-blocks.md); this page is how our code does it. Kinds 1, 5 and 7 are
 made in the field's rules ([field-movement](../re/field-movement.md)) and 9 is the Distortion World's
-([distortion-world](distortion-world.md)). This page covers the gyms' kinds as they are made: so far kind 3.
+([distortion-world](distortion-world.md)). This page covers the gyms' kinds as they are made: so far kinds 3 and 4.
 
 ## State
 
@@ -27,6 +27,15 @@ lifts (their way, both ends and floors) and the four floors' wall grids.
 - `blocks(gym, y, x, z)`: the wall grid of the floor `y` is on (tiles / 10), in place of the map's collision; off the
   grid or past floor 3 blocks.
 
+## Kind 4: the Veilstone Gym
+
+`readVeilstone` reads the 9 bags that move, the 11 that do not (their z less 2, as the objects hold it) and the rail
+grid from overlay 8 (`src/sim/map_block_bags.cpp`).
+
+- `slideLength(gym, from, way)`: the tiles a bag slides: none when its rail tile keeps it; then on until a wall, the
+  grid's edge or a fixed bag is next, or it reaches a Stop tile.
+- `slideEnds(tiles)`: the frames from the push to the bag's new tile; the player is held `kSlideAfter` more.
+
 ## Hooks in play's step
 
 `Game::liftStep` runs in place of the field's step while `liftRide` runs (the pad is not read), and asks for sound
@@ -41,4 +50,6 @@ of a lift there and asks for sound 0x611. Both act only while the scripts' state
 - The height: the field's step puts the player back on the map's ground after a step; in the gym the floors are not
   the map's, and the player keeps the height a lift gives.
 - The floors' and lifts' drawing (the floors above the player hidden).
+- Kind 4 in play: the push (a step toward a bag that moves), the bag's object moved, and the player held. They need
+  the field's rules, as the boulders' push has them.
 - The 0x59 refusal, which the gym's walk never reaches (re, Kind 3).

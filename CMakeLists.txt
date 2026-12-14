@@ -330,7 +330,7 @@ endforeach()
 add_library(pt_sim STATIC src/sim/field.cpp src/sim/field_save.cpp src/sim/field_rom.cpp src/sim/field_world.cpp
 	src/sim/field_place.cpp src/sim/field_use.cpp src/sim/field_move.cpp src/sim/field_sight.cpp src/sim/field_holes.cpp
 	src/sim/field_approach.cpp src/sim/distortion.cpp src/sim/distortion_sequence.cpp src/sim/distortion_rom.cpp
-	src/sim/map_block.cpp)
+	src/sim/map_block.cpp src/sim/map_block_bags.cpp)
 target_link_libraries(pt_sim PUBLIC pt_lua54 pt_map pt_events pt_species pt_fs pt_script pt_tornworld)
 add_executable(distortion_test tests/distortion_test.cpp)
 target_link_libraries(distortion_test PRIVATE pt_sim)
