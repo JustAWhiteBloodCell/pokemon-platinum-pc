@@ -270,6 +270,9 @@ constexpr std::array<std::pair<Effect, std::size_t>, 4> kClearBodyDrops{{{Effect
 constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::PriorityDamage, Effect::ParalysisChance,
                                 Effect::PoisonChance, Effect::BurnChance,
                                 Effect::FlinchChance, Effect::ConfusionChance, Effect::RaiseDefence, Effect::LowerAttack, Effect::Poison, Effect::FocusEnergy,
+                                // the stat drops by chance load as plain damage (battle.md, The AI's ability guess)
+                                Effect::LowerAttackChance, Effect::LowerDefenceChance, Effect::LowerSpeedChance,
+                                Effect::LowerSpAttackChance, Effect::LowerSpDefenceChance, Effect::LowerAccuracyChance,
                                 Effect::FakeOut, Effect::Drain, Effect::MudSport, Effect::WaterSport,
                                 Effect::AquaRing, Effect::Ingrain, Effect::RaiseAllChance, Effect::WakeUpSlap,
                                 Effect::FollowMe, Effect::Metronome, Effect::RaiseAttackChance,
@@ -292,6 +295,14 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::PriorityDamage, Eff
                                 Effect::Sandstorm, Effect::StealthRock, Effect::Roar,
                                 Effect::ToxicSpikes,
                                 Effect::BatonPass, Effect::RolePlay};
+// The effects with a branch of their own in guessAbilities.
+constexpr std::array kGuessBranches{Effect::LowerAttack, Effect::HarshlyLowerAttack, Effect::LowerSpeed,
+                                    Effect::LowerAccuracy, Effect::LowerEvasion, Effect::Confuse, Effect::Swagger,
+                                    Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic,
+                                    Effect::WillOWisp, Effect::SunnyDay, Effect::RainDance, Effect::Hail,
+                                    Effect::Curse, Effect::LeechSeed, Effect::Bide, Effect::Minimize,
+                                    Effect::WeightPower, Effect::Return, Effect::Frustration, Effect::Selfdestruct,
+                                    Effect::WorrySeed, Effect::Tickle, Effect::Memento, Effect::Magnitude};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -299,6 +310,12 @@ constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::Magne
 // draws once per load, an odd draw the first. The engine reads the true ability after, so a load whose tests one of
 // the two abilities meets is refused, as are the loads of effects not walked. The AI's memory of a shown ability is
 // not played: a load always draws (battle.md, The AI's ability guess).
+bool abilityGuessWalked(std::uint16_t effect) {
+	const auto e = static_cast<Effect>(effect);
+	return std::ranges::contains(kSoundOnly, e) || std::ranges::contains(kGuessBranches, e) ||
+	       std::ranges::contains(kClearBodyDrops, e, &std::pair<Effect, std::size_t>::first);
+}
+
 Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	const Battler &target = c.target;
 	if (target.species >= c.data.species.size()) {

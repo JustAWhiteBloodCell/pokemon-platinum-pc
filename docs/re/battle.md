@@ -5,9 +5,11 @@
 Counted 2026-12-13 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists each refused move by the trainers it
 holds up: 764 of the 926 trainers use only played moves, and 733 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
-against a plain target, story-order.md), 718 of the 926 have nothing refused up front; of the 497 the story meets,
-390. Of the story's 124 places, 88 have nothing refused: no trainer, wild Pokémon or script command its zones reach
-that play does not play (`pt_story` walks each zone's script file from every entry through every jump and call, the
+against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
+abilities, for each of its moves), 718 of the 926 have nothing refused up front; of the 497 the story meets,
+390. Of the story's 124 places, 83 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+that play does not play, and no battle whose trainer a variable names, as Dawn's beside the player is, since it is not
+read (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
 barred, behaviour 0xFF, is skipped as never read: five, zone 45's sign naming the missing script 45 among them
@@ -1799,6 +1801,10 @@ For one move against one target, flag 0 loads:
 | sleep (1), the target with no status and no Safeguard | 1 | Insomnia, Vital Spirit |
 | paralysis (67), the target not immune by type | 1 | Limber, Magic Guard |
 | Thunder Wave (move 86), past the row above, the AI's own ability not Mold Breaker | 1 | Motor Drive, Volt Absorb |
+
+The stat drops by chance (effects 68 to 73, Bubble's 70 among them) load as plain damage does: the first two rows
+only, with no stage or Clear Body test (`~/pt-explainer/out/stat-drop-chance.txt`, `likely`; no record has a
+partner or companion use one against a two-ability foe yet).
 
 The rows from Speed down on, and the effects that load as plain damage does (poison 2, burn 4, flinch 31 and
 confusion 76 chances, Defence up 11), are the explainer's reading (`~/pt-explainer/out/ability-guess-effects.txt`,

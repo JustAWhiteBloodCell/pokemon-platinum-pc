@@ -75,6 +75,9 @@ struct Lasting {
 	// Each side's party members that could come in, self's and the target's (battle-moves.md, Self-Destruct).
 	std::uint8_t selfReserves = 0, targetReserves = 0;
 };
+// Whether flag 0's guess of a two-ability target's ability is walked for a move of `effect` (battle.md, The AI's
+// ability guess); the AI refuses the guess for any other.
+[[nodiscard]] bool abilityGuessWalked(std::uint16_t effect);
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
                                                     std::uint32_t flags, std::uint32_t turn, const Data &data,
                                                     const Battler *partner = nullptr,

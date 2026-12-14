@@ -389,7 +389,7 @@ std::set<std::string> trainerRefusals(const formats::trainer::Trainer &trainer, 
 // its choice against a plain target, a Turtwig with the member's level and stats but half its speed, so their
 // speeds never tie, and Tackle; it has one ability, so no guess draws. A refusal that needs a particular target
 // is not seen; one per member, the first the scoring meets.
-std::set<std::string> aiRefusals(std::uint16_t trainer, const sim::battle::Data &data) {
+std::set<std::string> aiRefusals(std::uint16_t trainer, bool partner, const sim::battle::Data &data) {
 	constexpr std::uint16_t kTurtwig = 387, kTackle = 33;
 	constexpr std::uint8_t kTacklePp = 35;
 	using sim::battle::raw;
@@ -397,6 +397,23 @@ std::set<std::string> aiRefusals(std::uint16_t trainer, const sim::battle::Data 
 	auto party = sim::battle::trainerParty(trainer, data);
 	if (!party) {
 		return out;
+	}
+	// Flag 0 guesses a two-ability target's ability, which the plain target below lacks. A multi battle's partner
+	// aims at the foes, which the story's grunts' Pokémon mostly are: an effect the guess does not walk is refused.
+	if (partner && (data.trainers[trainer].aiFlags & 1u) != 0) {
+		for (const sim::battle::Battler &member : *party) {
+			for (const std::uint16_t move : member.moves) {
+				if (move == 0 || move >= data.moves.size()) {
+					continue;
+				}
+				const std::uint16_t effect = data.moves[move].effect;
+				if (!sim::battle::abilityGuessWalked(effect)) {
+					out.insert(std::format("AI flags {:#x}: the partner AI's ability guess with a move of effect {} "
+					                       "is not measured",
+					                       data.trainers[trainer].aiFlags, effect));
+				}
+			}
+		}
 	}
 	for (const sim::battle::Battler &member : *party) {
 		sim::battle::BattleState s;
@@ -571,7 +588,7 @@ int main(int argc, char **argv) {
 		}
 		// The companion fights beside the player: its party, its being one Pokémon, and its AI.
 		for (const std::uint16_t t : companions) {
-			std::set<std::string> refused = aiRefusals(t, data);
+			std::set<std::string> refused = aiRefusals(t, true, data);
 			refused.merge(trainerRefusals(data.trainers[t], true, true, data));
 			if (auto party = sim::battle::trainerParty(t, data)) {
 				for (const auto &b : *party) {
@@ -587,7 +604,7 @@ int main(int argc, char **argv) {
 			++trainers;
 			storyTrainers.insert(t);
 			std::set<std::string> own = trainerRefusals(data.trainers[t], multi.contains(t), partners.contains(t), data);
-			own.merge(aiRefusals(t, data));
+			own.merge(aiRefusals(t, partners.contains(t), data));
 			for (const std::string &k : own) {
 				found[k].insert(std::format("trainer {}", t));
 				early.insert(k);
@@ -611,6 +628,11 @@ int main(int argc, char **argv) {
 		}
 		const std::string unread =
 			unknown == 0 ? "" : std::format(" ({} named by a variable, not read)", unknown);
+		// A trainer not read may need anything (Dawn's beside the player, chosen by the starter): the place is not
+		// counted as clear.
+		if (unknown != 0) {
+			found["a battle's trainer named by a variable, not read"].insert("the zone's script");
+		}
 		std::printf("%s (place %u, %d badges): %zu wild, %zu trainers%s%s\n", place.name.c_str(), place.id,
 		            place.badges, wild, trainers, unread.c_str(), found.empty() ? ", nothing refused" : "");
 		for (const auto &[k, who] : found) {
@@ -636,7 +658,7 @@ int main(int argc, char **argv) {
 		}
 		++counted;
 		std::set<std::string> own = trainerRefusals(data.trainers[t], false, false, data);
-		own.merge(aiRefusals(t, data));
+		own.merge(aiRefusals(t, false, data));
 		for (const auto &b : *party) {
 			own.merge(refusals(b, data));
 		}
