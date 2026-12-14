@@ -1193,6 +1193,14 @@ CASES.update({f"recoil2-{name}-{setup}-{k}": Case(
 	for i, (setup, extra) in enumerate({"plain": {}, "resisted": {(0, TYPES): bytes([resist, resist])},
 	                                     "rockhead": {(1, ABILITY): bytes([ROCK_HEAD])}}.items())
 	for k in range(12 if name == "smash" else 4)})
+# Flag 0's block 0x450 and the flags past it (battle-moves.md: Frustration; Psywave; Flail and Reversal): Frustration
+# (218) under flags 0x05, Psywave (149) under 0x01 and 0x05, and Flail (175) under 0x21, at the trainer's full HP and
+# a quarter, each beside Tackle.
+BLOCK_450 = (("frust", 218, 0x05), ("psy1", 149, 0x01), ("psy5", 149, 0x05), ("flail", 175, 0x21))
+CASES.update({f"blk450-{name}-{hp}-{k}": Case(
+	TRAINER, (0xB7800000 + 0x1D2E3F5 * k + move * 0x100 + hp) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, HP): u16(hp), (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=flags)
+	for name, move, flags in BLOCK_450 for hp in (200, 50) for k in range(6)})
 # Flag 2's Feint (battle-moves.md, Feint): Feint (364) beside Tackle under flags 0x07, at a player using Tackle or
 # Protect, or with the trainer's Pokémon badly poisoned.
 FEINT_SETUPS = {"plain": {}, "protect": {(0, 0x0C): u16(182) + u16(33), (0, 0x2C): bytes([10, 35])},

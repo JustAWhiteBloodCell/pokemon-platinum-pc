@@ -1478,6 +1478,10 @@ battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against G
 300 down to 12 across the cases, four turns: 12 cases, 48 of 48 turns the same. With the record's power of 1, 26 of
 them differ; with the AI estimating it as plain damage, 18.
 
+Flag 5 takes it as a status move too, with its one draw (+2 at a low byte of 100 or more; battle.md, Flag 5).
+`confirmed` by `battle_turns.py`'s blk450-flail cases, the trainer's Chimchar with Flail beside Tackle under flags
+0x21, at full HP and at a quarter: 12 cases, 48 of 48 turns the same, Flail used on 41.
+
 **Not measured:** flag 2; flag 1 at a 4 times weakness.
 
 ## Protect and Detect

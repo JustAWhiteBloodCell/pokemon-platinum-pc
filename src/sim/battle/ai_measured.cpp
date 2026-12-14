@@ -35,8 +35,8 @@ std::uint32_t aiSpeed(const Battler &b, bool wind) {
 }
 
 // The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Lucky Chant; Lock-On; Brave Bird;
-// Double Hit; Magnet Rise; Gyro Ball).
-constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn,
+// Double Hit; Magnet Rise; Gyro Ball; battle-moves.md, Flail and Reversal).
+constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn, Effect::Flail,
                                      Effect::Foresight,
                                      Effect::Haze,
                                      Effect::MagnetRise, Effect::VitalThrow, Effect::UTurn, Effect::BeatUp};
@@ -44,7 +44,6 @@ constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn,
 // flag 3 draws for them (battle.md: Minimize; Wake-Up Slap; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
 constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
                                      Effect::WakeUpSlap, Effect::Roost, Effect::Rest, Effect::Acupressure,
-                                     Effect::Flail,
                                      Effect::Splash, Effect::Charge, Effect::Encore,
                                      Effect::Endure, Effect::Copycat,
                                      Effect::Assist, Effect::MirrorMove,
