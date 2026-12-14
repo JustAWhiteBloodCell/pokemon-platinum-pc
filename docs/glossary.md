@@ -62,3 +62,12 @@ with addresses and a confidence of at most `likely`. [re/README.md](re/README.md
 
 **Capability.** A named area of work that one session takes before it works there, with `tools/claim.py`.
 [capabilities.md](capabilities.md).
+
+**Plane.** In the Distortion World, the surface the player walks on: 1 the normal map, 2 a region's floor, 3 and 4
+its walls, 5 its ceiling. A step's direction means another axis on each plane ([distortion-world.md](re/distortion-world.md), Planes).
+
+**Region.** In the Distortion World, a box of the shared space with its own 32 x 32 grid of permission words, which
+the walk reads in place of the map ([distortion-world.md](re/distortion-world.md), The data files).
+
+**Sequence.** In the Distortion World, a list of ops that a step trigger starts, each a list of step routines run a
+frame at a time ([distortion-world.md](re/distortion-world.md), Step triggers and sequences).

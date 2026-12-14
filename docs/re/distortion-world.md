@@ -1,0 +1,147 @@
+# The Distortion World
+
+The Distortion World (zones 573-583) runs in its own map code, overlay 9, loaded at 0x02249960. The player walks on
+floors, walls and a ceiling in one shared space, and step triggers start sequences that move the story on. How our
+engine does it: [docs/design/distortion-world.md](../design/distortion-world.md). Related: the listed people and
+the progress word ([field-movement.md](field-movement.md), Listed people), the boulder holes
+([boulder-holes.md](boulder-holes.md)), and commands 785, 786, 801 and 802 (script-commands/700-799.md,
+800-899.md).
+
+Evidence: `confirmed` claims are checked by `tools/re/check_tornworld.py` on every record of the ROM. The rest is the
+explainer's reading of overlay 9 (2026-12-14), `likely` unless marked `guess`, and is not yet run in the harness.
+
+## The data files
+
+**tw_arc.narc** (fielddata/tornworld/, archive 181) has 11 members (`confirmed`).
+
+Member 0 is the zone index: a u32 count (10), then 12-byte rows of a u32 zone, a u16 member - 1, and an s16 x, y and z,
+the zone's origin in the shared space, in tiles (`confirmed` for the layout; zones 573-583 without 578, row k naming
+member k + 1). The zones stack downward in y: 573 at y 288, 582 at 0.
+
+Members 1-10, one a zone, are a zero word, four u32 section sizes, then sections A, B, C and D, which fill the member
+(`confirmed`). A, B and C each start with a u32 count, then records:
+
+| Section | Record | Fields |
+|---|---|---|
+| A, regions | 20 bytes | s16 face (0 floor, 1 and 2 walls, 3 ceiling); u16 grid (a member of tw_arc_attr); s16 x0, y0, z0; s16 dx, dy, dz (the box is x0 to x0 + dx, both ends included, and so on); u16 grid width and height (32) |
+| B, plane transitions | 40 bytes | u16 kind (0); s16 key, the direction pressed (0 up, 1 down, 2 left, 3 right); +8 s16 x, y, z, the tile; +0x14 s16 dx, dy, dz, the move in tiles; +0x1A s16 turn in degrees (±90); +0x1C s16 frames (16); +0x22 s16 the direction faced at the end; +0x24 s16 the new face; +0x26 s16 the new region's index in A, or -1 |
+| C, camera areas | 24 bytes | s16 x, y, z, dx, dy, dz; three s16 at +0x0C (`guess`: camera angles); s16 key at +0x12; s16 frames at +0x14. Drawing only |
+
+`confirmed`: every region has a face 0-3, a grid of tw_arc_attr, a box of positive size and a 32 x 32 grid; every
+transition has kind 0, a key 0-3, 16 frames, a face 0-4 and a region of its zone or -1. The ROM has 10 regions and
+20 transitions, in zones 574-577 and 583. A transition's face 4, always with region -1, leaves the regions for the
+normal map (`guess`, from the values; the reading names faces 0-3 only). Moves reach ±2 on an axis (zone 576).
+
+Section D (`guess`: the floating scenery) holds records the engine does not read; its size is checked only.
+
+**tw_arc_attr.narc** has 12 members of 32 x 32 u16 permission words, index u + 32 v (`confirmed`). As in a map's
+permission words, bit 15 blocks and the low byte is the behaviour. Only three grids have behaviours (`confirmed`):
+grid 7 six 0x5A and six 0x5B (zone 575's region at (47, 233, 0)), grid 8 two 0x08, grid 10 fifty 0x15 (zone 577's
+ceiling).
+
+## Planes
+
+The player's plane is bits 8-12 of a word of the player's record: 0 and 1 the normal map, 2 a region's floor, 3 and 4
+the walls, 5 the ceiling. A region's face f gives plane f + 2; no region gives plane 1. The current region's index is
+saved in the kind-9 save data, bits 25-28 of its first word (`likely`).
+
+The next tile of a step, by plane (`likely`; directions 0 up, 1 down, 2 left, 3 right):
+
+| Plane | Up | Down | Left | Right |
+|---|---|---|---|---|
+| 0-2 | z - 1 | z + 1 | x - 1 | x + 1 |
+| 3 | y + 1 | y - 1 | z + 1 | z - 1 |
+| 4 | y + 1 | y - 1 | z - 1 | z + 1 |
+| 5 | z + 1 | z - 1 | x - 1 | x + 1 |
+
+The grid cell of a tile in the current region (`likely`), u across and v down:
+
+| Face | u | v |
+|---|---|---|
+| 0 | x - x0 | z - z0 |
+| 1 | dy - (y - y0) | z - z0 |
+| 2 | y - y0 | z - z0 |
+| 3 | dx - (x - x0) | z - z0 |
+
+In planes 2-5 a tile outside the box, or a cell with bit 15, blocks. A blocked step looks once into another region of
+the same face that holds the tile, and uses it if it does not block: floors that cross region boxes are walkable.
+Faces never change by walking alone (`likely`).
+
+## Plane transitions
+
+On each direction press in the Distortion World, before the walk, the overlay checks the camera areas, then the
+transitions, then two fixed press spots (`likely`). Standing on a transition's tile and pressing its key: the player
+turns, the camera turns, and each frame the position moves by the move / frames, for the record's 16 frames. At the
+end the region, the plane (new face + 2), the drawn rotation and the facing are set, and sound 0x647 plays. The press
+is used up: no step follows (`likely`).
+
+## Step triggers and sequences
+
+After each step in the Distortion World: a lift on the tile, then the zone's step triggers, then two fixed spots
+(`likely`).
+
+**The trigger table** is at 0x02252D38: 8 rows of a u32 zone and a pointer, then a null pointer (`confirmed`). Its
+zones are 573, 574, 575, 576, 577, 579, 581 and 582. Each pointer leads to 16-byte rows ended by a row whose
+sequence pointer is 0 (`confirmed`, 45 rows):
+
+| Offset | Size | Meaning |
+|---|---|---|
+| +0 | 2, 2, 4 | the tile: s16 x, s16 y, u32 z |
+| +8 | 2 | the condition kind (below) |
+| +0xA | 2 | the condition's value |
+| +0xC | 4 | the sequence |
+
+A row fires when the player's tile is its tile and its condition holds (`likely`). Condition kinds (`likely`): 0
+always; 1 progress bit v clear, 2 set; 3 variable 0x4055 = v, 4 ≤ v, 5 ≥ v; 6 never; 7 overlay flag v clear; 8
+variable 0x405B = v.
+
+**A sequence** is a list of 8-byte (u32 op, u32 argument) entries ended by op 18 (`confirmed`: ops 0-17, each list
+ends). Table 0x02253BE4 gives each op a list of step routines, each returning stay, next (in the same frame) or done
+(`likely`). The ops the triggers use, with what is read of them:
+
+| Op | Argument | Does |
+|---|---|---|
+| 5 | a pointer to a u32 n | starts the zone's script n (`likely`, from the argument values: the scripts the story names) |
+| 6 | a pointer to a u32 n | sets variable 0x4055 to n (`likely`, as above) |
+| 9, 3 | a pointer to a u32 n | sets progress bit n; 17 clears it (`likely`) |
+| 8 | a pointer to a u32 n | sets overlay flag n (`guess`, from 577's rows: their condition is kind 7 on flags 0 and 1, and their op 8 has 0 and 1) |
+| 7 | a pointer to an effect record | an 801-style effect (`likely`) |
+| 12-14 | 0 | progress work in zone 579; each sets two progress bits at its end: 10 and 13, 11 and 14, 12 and 15 (`likely`) |
+| 0, 1, 2, 4, 10, 11, 15, 16 | | moves of the player, objects and the camera; not read |
+
+`confirmed`: ops 5, 6, 8, 9 and 17 each point to a word in the overlay. Their step counts, and ops 0-2, 4, 7, 10, 11
+and 15-16 in full, are not read yet.
+
+**The story's chain.** The triggers that set 0x4055, by condition kind 3, are (`confirmed` for the table's rows): 573
+(40, 289, 52) at 1 sets 2; 574 (15, 257, 58) at 3 sets 4; 576 (65, 193, 41) at 4 or 5 sets 6; 581 (84-86, 65, 76) at 8
+sets 9; 582 (15, 1, 24) at 10 sets 11, (15, 1, 17) at 11 sets 12, and (15, 1, 14) at 12 sets 13. Zone 575's 24 rows
+have condition 0 and run ops 1, 0, 1 (`guess`: the moves between its floating floors). Zone 579's six rows run ops 12,
+13 and 14 while bits 10, 11 and 12 are clear.
+
+## Lifts
+
+The lift table at 0x022530A4 has 12-byte rows of a zone, the zone above and the zone below, 593 for none
+(`confirmed`, 10 rows, above and below agreeing): 573 → 574 → 575 → 576 → 577 → 579 → 580 → 581, and 582 and 583
+alone. Stepping onto a lift object of kind 1 rides to the zone below, kind 0 to the zone above (`likely`). The ride
+is not read yet.
+
+## Fixed spots
+
+Not in a table; the overlay's code tests them (`likely`):
+- after a step: zone 581, facing up, 0x4055 ≥ 10, on (0x59, 0x41, 0x38 or 0x39) → the zone's script 2, which warps to
+  582; zone 582, facing down, on (0xF, 1, 0x19 or 0x1A) → script 4, which warps back to 581;
+- on a press facing down at (0xF, 1, 0x19) in zone 582 → script 4.
+
+## The hop on 0x5A-0x5D
+
+In the Distortion World the walk turns the bike's ramp flag (the tile ahead is 0x5A going up, 0x5B down, 0x5C left,
+0x5D right) into action 0x75: a hop of 0x2000 a frame for 24 frames, 3 tiles, with no sound (`likely`).
+
+## Harness checks
+
+Not run yet. Each starts from the story's way in (zone 221's script, which warps into 573), never command 190.
+a. In zone 575, the plane bits and region bits on the floors: plane 2, a region 0-3.
+b. On a transition tile, the key pressed: the position for 16 frames, sound 0x647, and the plane after.
+c. A walk onto 0x5A in 575's region: action 0x75 and the player 3 tiles on after 24 frames.
+d. In 579, a step on (0x56, 0x81, 0x35): bits 10 and 13 set after op 12 ends.
+e. The chain: 0x4055 at each zone change and script start from 573 to 582.

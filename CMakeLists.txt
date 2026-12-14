@@ -100,6 +100,12 @@ add_test(NAME event COMMAND event_test)
 add_executable(gamescript_test tests/gamescript_test.cpp)
 target_link_libraries(gamescript_test PRIVATE pt_events pt_fs)
 add_test(NAME gamescript COMMAND gamescript_test)
+# The Distortion World's field data (docs/re/distortion-world.md).
+add_library(pt_tornworld STATIC src/formats/tornworld.cpp)
+target_link_libraries(pt_tornworld PUBLIC pt_rom)
+add_executable(tornworld_test tests/tornworld_test.cpp)
+target_link_libraries(tornworld_test PRIVATE pt_tornworld pt_fs)
+add_test(NAME tornworld COMMAND tornworld_test)
 # The Battle Frontier's scripts and scenes (docs/re/frontier-scripts.md).
 add_library(pt_frontier_formats STATIC src/formats/frontier_script.cpp)
 target_link_libraries(pt_frontier_formats PUBLIC pt_rom)

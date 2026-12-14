@@ -66,4 +66,5 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | town-map | town map, fly destination | docs/re/town-map.md docs/design/town-map.md src/apps/town_map* src/formats/town_map* tests/town_map_test.cpp tools/harness/town_map_* tools/re/check_town_map.py |
 | packaging | release build, flatpak, bundle, steam deck | packaging/* tools/package.py tools/packaging/* .github/workflows/* docs/design/release.md src/apps/rom_pick* tests/rom_pick_test.cpp |
 | frontier | battle frontier, frontier script, frontier facility | docs/re/frontier* docs/design/frontier* src/formats/frontier* src/frontier/* tests/frontier* tools/re/check_frontier* tools/harness/frontier_* |
+| distortion-world | distortion world, torn world, plane change | docs/re/distortion-world* docs/design/distortion-world* src/formats/tornworld* src/sim/distortion* tests/distortion* tests/tornworld* tools/re/check_tornworld* tools/harness/distortion_* |
 | story-report | story order, refusal report by place | src/apps/pt_story* docs/re/story-order.md tools/harness/story_* |
