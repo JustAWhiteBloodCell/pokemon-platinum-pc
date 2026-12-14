@@ -221,6 +221,8 @@ struct BattleState {
 	std::array<std::array<std::uint16_t, 4>, 4> seen{};
 	// Mist's turns left by side, 0 for none (battle-moves.md, Mist).
 	std::array<std::uint8_t, 2> mist{};
+	// By battler: its substitute's HP while the condition word has kSubstitute (battle-moves.md, Substitute).
+	std::array<std::uint16_t, 4> substitute{};
 	bool operator==(const BattleState &) const = default;
 };
 

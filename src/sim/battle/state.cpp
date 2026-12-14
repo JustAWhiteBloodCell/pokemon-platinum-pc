@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 54;
+constexpr std::uint32_t kVersion = 55;
 
 }  // namespace
 
@@ -65,7 +65,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
                               1 + 2 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
-                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2;
+                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2;
 
 }  // namespace
 
@@ -326,6 +326,9 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::uint8_t left : s.mist) {
 		put(out, left, 1);
 	}
+	for (std::uint16_t hp : s.substitute) {
+		put(out, hp, 2);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -584,6 +587,9 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		if (left > kMistTurns) {
 			return fail("the battle state has Mist past 5 turns");
 		}
+	}
+	for (std::uint16_t &hp : s.substitute) {
+		hp = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
 	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {
 		return fail(std::format("the battle state has battler {} waiting for a member", s.replacing));

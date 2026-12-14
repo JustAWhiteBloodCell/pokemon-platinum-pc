@@ -183,6 +183,9 @@ Result<void> playAcupressure(Context &c);
 Result<void> playRefresh(Context &c);
 Result<void> playHealBell(Context &c);
 Result<void> playEmbargo(Context &c);
+Result<void> playSubstitute(Context &c);
+// Whether `target` is behind a substitute another battler's move meets (battle-moves.md, Substitute).
+[[nodiscard]] bool behindSubstitute(const BattleState &s, std::uint8_t who, std::uint8_t target);
 Result<void> playFling(Context &c);
 Result<void> playRecycle(Context &c);
 Result<void> playFailed(Context &c);

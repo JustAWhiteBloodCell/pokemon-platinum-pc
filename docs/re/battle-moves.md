@@ -1982,6 +1982,25 @@ held items). Flag 2: a draw for +1 at 128.
 **Not measured:** a substitute (refused); Multitype; Fling and held berries under it (refused as held items); the
 bag's items on a battler under it (refused); a switch (`guess`: the count goes, as Magnet Rise's).
 
+## Substitute
+
+**Effect 79** (Substitute 164, Normal, status, accuracy 0) makes no draw and no accuracy draw. It fails with a
+substitute already up (the condition word's bit 0x01000000), or with HP no more than the cost, a quarter of the maximum
+(at least 1); else the user loses the cost, the bit is set, and the substitute has the cost as its HP (battler +0xA0)
+(`~/pt-explainer/out/story-batch2-c.txt`). Two passes when it is made, one when it fails. A hit at a battler behind it
+goes to the substitute: its HP falls by the damage, at most what it has, and at 0 the bit goes; the battler keeps its
+HP, and no touch ability or after-hit effect follows. The engine keeps the substitute's HP in the battle state.
+
+`confirmed`: `battle_turns.py`'s substitute cases, the wild Starly with Substitute beside Tackle at full HP, at 40 of
+200 (no more than the cost) and at 24 of 24 so its substitute of 6 breaks, against the player's Tackle, and the
+player's Substitute at a Starly with Tackle alone, six turns: 15 cases, 82 of 82 turns the same. With the hit on the
+battler behind it, 33 of 44; with one pass when it is made, 25 of 36.
+
+**Not measured, refused by the engine:** any move at a battler behind a substitute but a plain hit (status moves,
+secondary chances, drains, recoil, multi-hit moves); Baton Pass passing it; Substitute in a hold; the trainer AI beside a
+substitute (flag 0 gives -10 with one up or below 26% of HP, flag 2 draws by HP: `likely`); a sound move through it;
+the hit that breaks it with a touch.
+
 ## Refresh
 
 **Effect 193** (Refresh 287, status, at the user) fails unless the user is poisoned, badly poisoned, burned or

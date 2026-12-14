@@ -1110,6 +1110,18 @@ CASES.update({f"marsh-{name}-{k}": Case(WILD, (0xC9000000 + 0x1D2E3F5 * k + i * 
 		("rough-player", {(0, ABILITY): bytes([24]), **player_move(33)}),
 		("rough-shock", {(1, ABILITY): bytes([24]), **player_move(84)})))
 	for k in range(3)})
+# Substitute (164, effect 79; battle-moves.md, Substitute): the wild Starly's beside Tackle, at full HP or at 40 of
+# 200 (no more than the cost), or at 24 of 24 so its substitute of 6 breaks, against the player's Tackle; and the
+# player's at the Starly's Tackle.
+CASES.update({f"substitute-{name}-{k}": Case(WILD, (0xCA000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 6,
+	{**LONG, **extra})
+	for i, (name, extra) in enumerate((
+		("foe", {(1, 0x0C): u16(164) + u16(33), (1, 0x2C): bytes([10, 35]), **player_move(33)}),
+		("low", {(1, 0x0C): u16(164) + u16(33), (1, 0x2C): bytes([10, 35]), (1, HP): u16(40), **player_move(33)}),
+		("player", {**player_move(164, 10), (1, 0x0C): u16(33) + u16(33)}),
+		("break", {(1, 0x0C): u16(164) + u16(33), (1, 0x2C): bytes([10, 35]), (1, HP): u16(24), (1, MAX_HP): u16(24),
+		           **player_move(33)})))
+	for k in range(4)})
 # Flag 5 with Mud Sport (300), Feint (364), Protect (182), Sandstorm (201) and Magnitude (222) beside Tackle under
 # flags 0x21 (battle.md, Flag 5): Feint at a player using Tackle or Protect.
 CASES.update({f"chant5-{name}-{k}": Case(

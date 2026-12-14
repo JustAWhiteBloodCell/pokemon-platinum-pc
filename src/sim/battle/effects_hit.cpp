@@ -514,6 +514,16 @@ bool absorb(Context &c, std::uint8_t target, Action &a) {
 	return true;
 }
 
+// A hit at a substitute: it takes the damage, up to its HP, and fades at 0; the battler behind it is
+// untouched, and no after-hit effect or touch follows (battle-moves.md, Substitute).
+void hitSubstitute(BattleState &s, std::uint8_t target, std::uint16_t damage) {
+	std::uint16_t &left = s.substitute[target];
+	left = static_cast<std::uint16_t>(left - std::min(left, damage));
+	if (left == 0) {
+		s.battlers[target].condition &= ~kSubstitute;
+	}
+}
+
 Result<void> hitOne(Context &c, std::uint8_t target) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
@@ -582,6 +592,12 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		                screenedAt(s, target, *struck), weatherAt(s), gendersOf(self, hit, c.data));
 		if (!d) {
 			return std::unexpected(d.error());
+		}
+		if (behindSubstitute(s, c.who, target)) {
+			hitSubstitute(s, target, *d);
+			pass(s);
+			c.turn.actions.push_back(a);
+			return {};
 		}
 		a.damage = taken(c, target, *d);
 		strike(c, target, a.damage);

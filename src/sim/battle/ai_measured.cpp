@@ -173,6 +173,9 @@ constexpr std::array kStatusMeasured{Effect::Attract, Effect::DestinyBond, Effec
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, const Lasting &lasting) {
 	const bool targetGuarded = lasting.targetGuarded;
+	if (((self.condition | target.condition) & kSubstitute) != 0) {
+		return fail("battle: the trainer AI beside a substitute is not measured");
+	}
 	// Flag 1 at a target four times weak to the move's type (battle.md: Sandstorm; Sunny Day).
 	const bool typedStatus = weatherSetBy(m.effect) != Weather::None || m.effect == Effect::StealthRock;
 	if (typedStatus && aiFlag::has(flags, aiFlag::Bit::Attack) &&

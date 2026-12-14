@@ -45,6 +45,7 @@ const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kRefreshFamily{.handler = playRefresh, .user = true};
 const Family kHealBellFamily{.handler = playHealBell, .userSide = true};
 const Family kEmbargoFamily{.handler = playEmbargo, .chosen = true, .aimed = true};
+const Family kSubstituteFamily{.handler = playSubstitute, .user = true};
 const Family kAcupressureFamily{.handler = playAcupressure, .userOrAlly = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
@@ -104,7 +105,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 183> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 184> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -240,6 +241,7 @@ const std::array<std::pair<Effect, const Family *>, 183> kFamilies{{
 	{Effect::Refresh, &kRefreshFamily},
 	{Effect::HealBell, &kHealBellFamily},
 	{Effect::Embargo, &kEmbargoFamily},
+	{Effect::Substitute, &kSubstituteFamily},
 	{Effect::Acupressure, &kAcupressureFamily},
 	{Effect::Feint, &kFeintFamily},
 	{Effect::Protect, &kProtectFamily},
@@ -324,6 +326,17 @@ Result<void> play(Context &c, const Move &m) {
 	    std::ranges::contains(kAtFoes, static_cast<Target>(m.target))) {
 		return fail(std::format("battle: move of effect {} at a battler in the air or underground is not measured",
 		                        m.effect));
+	}
+	// Behind a substitute only a plain hit is measured, and Baton Pass would pass it (battle-moves.md,
+	// Substitute).
+	bool walled = false;
+	for (std::uint8_t b = 0; b < c.state.count; ++b) {
+		walled = walled || behindSubstitute(c.state, c.who, b);
+	}
+	const bool foeMove = std::ranges::contains(kAtFoes, static_cast<Target>(m.target));
+	if ((walled && foeMove && m.effect != raw(Effect::PlainDamage)) ||
+	    (m.effect == raw(Effect::BatonPass) && (c.state.battlers[c.who].condition & kSubstitute) != 0)) {
+		return fail(std::format("battle: move of effect {} beside a substitute is not measured", m.effect));
 	}
 	if (auto r = family->handler(c); !r) {
 		return r;

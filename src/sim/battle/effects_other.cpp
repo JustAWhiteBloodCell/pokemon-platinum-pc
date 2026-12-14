@@ -232,6 +232,33 @@ Result<void> playEmbargo(Context &c) {
 	return {};
 }
 
+// Substitute (battle-moves.md, Substitute): no draw; it fails with one up, or with HP no more than the cost, a
+// quarter of the maximum (at least 1); else the user pays it and the substitute has it as its HP.
+Result<void> playSubstitute(Context &c) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	if ((self.condition & kTrapTurns) != 0) {
+		return fail("battle: Substitute by a battler in a hold is not measured");
+	}
+	constexpr std::uint16_t kSubstituteShare = 4;
+	const auto cost = static_cast<std::uint16_t>(std::max(self.maxHp / kSubstituteShare, 1));
+	Action a = actionOf(c, c.who);
+	a.hit = (self.condition & kSubstitute) == 0 && self.hp > cost;
+	if (a.hit) {
+		self.hp = static_cast<std::uint16_t>(self.hp - cost);
+		self.condition |= kSubstitute;
+		s.substitute[c.who] = cost;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+bool behindSubstitute(const BattleState &s, std::uint8_t who, std::uint8_t target) {
+	return target != who && target < s.count && (s.battlers[target].condition & kSubstitute) != 0;
+}
+
 // Fling with no held item (battle-moves.md, Fling): it fails after the accuracy draw, as Feint does. The
 // engine refuses a battler holding an item it does not play, so Fling never has one to throw.
 Result<void> playFling(Context &c) {

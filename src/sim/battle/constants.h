@@ -126,7 +126,8 @@ enum class Effect : std::uint16_t {
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
 	Splash = 85,      // nothing happens
 	Embargo = 232,    // the target's held and bag items do nothing for five turns
-	HealBell = 102,   // Heal Bell and Aromatherapy: the user's side loses its statuses, the bench too
+	HealBell = 102,
+	Substitute = 79,  // a quarter of the user's maximum HP makes a substitute that takes the hits   // Heal Bell and Aromatherapy: the user's side loses its statuses, the bench too
 	Magnitude = 126,  // every other battler, at a power one draw per use picks from 10 to 150
 	Selfdestruct = 7,  // Self-Destruct and Explosion: the user faints, every other battler hit at half defence
 	Encore = 90,      // the target repeats its last move: a count of 3-7, so 4-8 turn ends, the use's included
@@ -461,6 +462,8 @@ inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdent
 inline constexpr std::uint32_t kCursed = 0x10000000;
 // Destiny Bond's bond on its user, until the user's next action (battle-moves.md, Destiny Bond).
 inline constexpr std::uint32_t kDestinyBond = 0x02000000;
+// The condition word's substitute bit; its HP is kept apart (battle-moves.md, Substitute).
+inline constexpr std::uint32_t kSubstitute = 0x01000000;
 // Rage's mark on its user: each damaging hit it takes raises its attack by 1 (battle-moves.md, Rage).
 inline constexpr std::uint32_t kRaging = 0x00800000;
 // Bide's two turns of storing (battle-moves.md, Bide)
