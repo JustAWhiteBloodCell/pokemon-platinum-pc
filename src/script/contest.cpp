@@ -11,7 +11,8 @@ namespace pt::script {
 namespace {
 
 // An entrant record's fields (script-commands/200-299.md, The Contest Hall).
-constexpr std::size_t kLookAt = 0x08, kNicknameAt = 0x16, kTrainerAt = 0x18, kFlagsAt = 0x20, kPlaceAt = 0x2E;
+constexpr std::size_t kLookAt = 0x08, kMovesAt = 0x0C, kNicknameAt = 0x16, kTrainerAt = 0x18, kStatsAt = 0x1A,
+						 kSheenAt = 0x1F, kFlagsAt = 0x20, kPlaceAt = 0x2E;
 constexpr std::uint16_t kRankBits = 0x7, kLinkModeBit = 1u << 8, kPracticeBit = 1u << 9;
 constexpr int kCategoryShift = 3, kKindShift = 10;
 constexpr std::uint16_t kKindBits = 0x3;
@@ -31,11 +32,17 @@ rom::Result<std::vector<ComputerEntrant>> readContestEntrants(rom::Bytes member)
 	}
 	std::vector<ComputerEntrant> out;
 	for (std::size_t at = 0; at < member.size(); at += kComputerEntrantBytes) {
-		out.push_back({.look = rom::le16(member, at + kLookAt),
-					   .nickname = rom::le16(member, at + kNicknameAt),
-					   .trainer = rom::le16(member, at + kTrainerAt),
-					   .flags = rom::le16(member, at + kFlagsAt),
-					   .place = member[at + kPlaceAt]});
+		ComputerEntrant e{.look = rom::le16(member, at + kLookAt),
+						  .nickname = rom::le16(member, at + kNicknameAt),
+						  .trainer = rom::le16(member, at + kTrainerAt),
+						  .flags = rom::le16(member, at + kFlagsAt),
+						  .place = member[at + kPlaceAt],
+						  .sheen = member[at + kSheenAt]};
+		for (std::size_t m = 0; m < e.moves.size(); ++m) {
+			e.moves[m] = rom::le16(member, at + kMovesAt + 2 * m);
+		}
+		std::copy_n(member.begin() + static_cast<std::ptrdiff_t>(at + kStatsAt), e.stats.size(), e.stats.begin());
+		out.push_back(e);
 	}
 	return out;
 }

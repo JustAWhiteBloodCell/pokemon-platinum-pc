@@ -13,6 +13,7 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
 | C3 | The results turn each round's scores s, with the round's weight w by mode (mode 0: Visual 6000, Acting 4000), into points (s × (w / best) + 50) / 100, then 100 × points / best points, then × (w × 192 + 5000) / 10000 / 100; the total is the sum. Places go by total, highest first. | `confirmed` for mode 0; `likely` for the other modes' weights |
 | C4 | An Acting turn: each appeal is the effect's base points and what the effect adds, doubled after effect 11; the judge's voltage moves 10 up for the category's kind and down for the two after the next, and a judge at 50 stays full to the turn's end (+50 to the one who fills it), then 0; the share bonus is 30, 20, 10, 0 for 0-3 others on the judge; the next order is the lowest appeal first, effect 1's users first, and among equal keys the later performer earlier. | `confirmed` for effects 1, 5, 11, 13 and 17 in C4's run; `likely` for the other effects and the special judge's 80 |
 | C5 | A computer's Acting choice: the rules (overlay 17 + 0x18AF0) for its position score its moves by condition and target, skill 3 adding the fourth points; a move shown last turn is skipped; four move draws and three judge draws break ties, and when the chosen move pleases no judge one more draw's low byte under 230 (Normal) takes 100 from the player's judge. Conditions 1 and 13 never hold in four turns. | `confirmed` for 12 choices at Normal rank, skill 3; `likely` for the other ranks, skills and conditions not met |
+| C6 | A computer entrant's Visual condition comes from its record in contest_data member 0: the stats at +0x1A (cool, beauty, cute, smart, tough) and sheen at +0x1F, with no held item. | `confirmed` for two records in C3's run |
 
 ### C1-C3: a real contest
 
@@ -44,5 +45,12 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
 - **Seen**: `tests/contest_choice_test.cpp` replays each with the ROM's rules: every open move's total, the move,
   the judge and the word after (7 or 8 draws) are the game's. The last turn's totals hold no condition-1 penalty
   (-1000 on effects 1, 2, 11 and 14), and one -1000 for the entrant that effect 11 doubled (condition 2); so
-  conditions 1 and 13 compare the turns played (0-3) with 4, a `likely` reading until the explainer confirms it.
+  conditions 1 and 13 compare the turns played (0-3) with 4. The explainer's reading of both conditions
+  (contest-open-points: 0x022472F8 and 0x02247424) says the same.
 - **Not seen**: ranks above Normal, skills other than 3, and the conditions on judges' voltage at 40.
+
+### C6: the computers' Visual condition
+
+- **Seen**: C3's run took record 0 as entrant 1 (moves 84, 98, 21, 85 as C5 shows them; skill 3) and record 2 as
+  entrant 2. Record 0's stats 3, 1, 3, 1, 2 and sheen 30 give 3 + (2 + 1 + 30) / 2 = 19 at cool, record 2's
+  3, 2, 3, 1, 2 and 20 give 15: the condition values the game wrote.

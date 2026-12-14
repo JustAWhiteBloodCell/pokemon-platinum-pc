@@ -416,6 +416,27 @@ void bag7() {
 		script::ScriptState u;
 		PT_CHECK(script::start(u, one(lone), {0, 0, 0}) && !script::step(u, commands, one(lone), in));
 	}
+	// An entrant record's fields: look, moves, names, contest stats and sheen, flags (skill in bits 14-15), place.
+	{
+		Blob rec(script::kComputerEntrantBytes);
+		rec[0x08] = 0x21;
+		for (std::size_t m = 0; m < 4; ++m) {
+			rec[0x0C + 2 * m] = static_cast<std::uint8_t>(84 + m);
+		}
+		for (std::size_t c = 0; c < 6; ++c) {
+			rec[0x1A + c] = static_cast<std::uint8_t>(c + 1);
+		}
+		rec[0x21] = 0xC0;
+		rec[0x2E] = 2;
+		auto e = script::readContestEntrants(rec);
+		PT_CHECK(e && e->size() == 1);
+		const script::ComputerEntrant &r = e->front();
+		PT_CHECK(r.look == 0x21 && (r.moves == std::array<std::uint16_t, 4>{84, 85, 86, 87}));
+		PT_CHECK((r.stats == std::array<std::uint8_t, 5>{1, 2, 3, 4, 5}) && r.sheen == 6 && r.place == 2);
+		PT_CHECK(script::skillOf(r) == 3);
+		rec.pop_back();
+		PT_CHECK(!script::readContestEntrants(rec));
+	}
 	// The kind-3 entrant: kept aside by the first draw, never taken by the picker's, put in record 1 + the last.
 	{
 		std::vector<script::ComputerEntrant> table(5, script::ComputerEntrant{.flags = 0x8});

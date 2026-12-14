@@ -20,6 +20,9 @@ struct ComputerEntrant {
 	std::uint16_t nickname = 0, trainer = 0;  // entries of message bank 205 (`contestNameBank`)
 	std::uint16_t flags = 0;  // the rank, category, mode and kind bits that decide where it enters, and its flash bit
 	std::uint8_t place = 0;  // +0x2E, which 267 gives before the stage
+	std::array<std::uint16_t, 4> moves{};  // its Pokémon's, for Acting
+	std::array<std::uint8_t, 5> stats{};  // cool, beauty, cute, smart, tough, for Visual
+	std::uint8_t sheen = 0;
 	bool operator==(const ComputerEntrant &) const = default;
 };
 inline constexpr std::size_t kComputerEntrantBytes = 0x30;
@@ -31,6 +34,8 @@ inline constexpr std::uint8_t kContestRanks = 4;
 // Practice contests (modes 3, 5 and 7); 4, 6 and 8 are link modes, 0-2 the others.
 [[nodiscard]] constexpr bool practiceMode(std::uint8_t mode) { return mode == 3 || mode == 5 || mode == 7; }
 [[nodiscard]] constexpr bool linkMode(std::uint8_t mode) { return mode == 4 || mode == 6 || mode == 8; }
+// Bits 14-15 of an entrant's flags: its skill 0-3 in Acting's rules.
+[[nodiscard]] constexpr std::uint8_t skillOf(const ComputerEntrant &e) { return static_cast<std::uint8_t>(e.flags >> 14 & 3); }
 // Bit 14 of an entrant's flags, which picks its camera flashes' list (273).
 [[nodiscard]] constexpr bool flashBit(const ComputerEntrant &e) { return (e.flags >> 14 & 1) != 0; }
 // The frames from 273's flashes starting to 274 letting the script go on, for a rank and flash bit: 2 frames for
