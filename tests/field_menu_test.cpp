@@ -267,6 +267,7 @@ void playersRom() {
 	medicineTiming(fs::Tree(*image));
 	giveInPlay(*image);
 	teachInPlay(*image);
+	forgetInPlay(*image);
 	trashInPlay(*image);
 	repelInPlay(*image);
 }

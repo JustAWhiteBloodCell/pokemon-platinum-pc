@@ -478,4 +478,75 @@ void teachInPlay(const rom::Image &image) {
 	}
 }
 
+// The forget step (field-menus.md, TMs and HMs): Turtwig knows four moves, Rock Smash among them. NO and NO again ask
+// once more; in the list an HM's move is refused, the new move asks to stop, and YES there leaves all as it was. A
+// known move picked is replaced by the TM's, which is used up.
+void forgetInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	constexpr std::uint16_t kTm10 = 337, kHiddenPower = 237, kTackle = 33, kWithdraw = 110, kAbsorb = 71;
+	constexpr std::uint16_t kRockSmash = 249, kTurtwig = 387, kTms = 2;
+	constexpr std::uint8_t kHiddenPowerPp = 15, kWithdrawRow = 1, kRockSmashRow = 3;
+	options.bag[static_cast<std::size_t>(formats::Pocket::machines)] = {{kTm10, kTms}};
+	options.party = {sim::battle::Battler{.species = kTurtwig, .level = 15, .hp = 40, .maxHp = 40,
+										  .moves = {kTackle, kWithdraw, kAbsorb, kRockSmash}, .pp = {35, 40, 25, 15}}};
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	using input::Action;
+	using apps::TeachStage;
+	std::vector<std::string> errors;
+	const auto step = [&](Action a) { return apps::stepMenusInPlay(*menus, **game, press(a), {}, errors); };
+	const auto wait = [&] { return apps::stepMenusInPlay(*menus, **game, {}, {}, errors); };
+	const auto teach = [&] { return menus->teach(); };
+	const auto count = [&] { return sim::bag::count((*game)->wild().bag, (*game)->itemPockets(), kTm10).value_or(0); };
+	const auto press = [&](TeachStage until) {  // waits and A until the stage, or until YES/NO opens
+		for (int i = 0; i < 1000 && teach() && teach()->stage != until && !teach()->asking; ++i) {
+			(void)wait();
+			if (teach() && teach()->stage != until && !teach()->asking) {
+				(void)step(Action::Confirm);
+			}
+		}
+		return teach() && (teach()->stage == until || teach()->asking);
+	};
+	const auto no = [&] { return step(Action::Down) && step(Action::Confirm); };
+	PT_CHECK(step(Action::Menu) && step(Action::Down) && step(Action::Confirm) && menus->pockets());
+	for (int i = 0; i < 8 && menus->pockets()->at.pocket != static_cast<std::uint8_t>(formats::Pocket::machines); ++i) {
+		(void)step(Action::Right);
+	}
+	PT_CHECK(step(Action::Confirm) && step(Action::Confirm) && press(TeachStage::Choosing) && step(Action::Confirm));
+	PT_CHECK(teach() && teach()->stage == TeachStage::Forget && press(TeachStage::Picking) && no());
+	PT_CHECK(teach()->stage == TeachStage::Stop && press(TeachStage::Picking) && no());
+	PT_CHECK(teach()->stage == TeachStage::Forget && press(TeachStage::Picking) && step(Action::Confirm));
+	PT_CHECK(teach()->stage == TeachStage::Picking);
+	for (int i = 0; i < kRockSmashRow; ++i) {
+		(void)step(Action::Down);
+	}
+	PT_CHECK(step(Action::Confirm) && teach()->hmKept && teach()->stage == TeachStage::Picking);
+	PT_CHECK(step(Action::Confirm) && !teach()->hmKept && step(Action::Down) && step(Action::Confirm));
+	PT_CHECK(teach()->stage == TeachStage::Stop && press(TeachStage::Answer) && step(Action::Confirm));
+	PT_CHECK(teach() && teach()->answer == apps::kNotLearnedEntry && (*game)->wild().party[0].moves[1] == kWithdraw);
+	for (int i = 0; i < 1000 && teach(); ++i) {
+		(void)wait();
+		(void)step(Action::Confirm);
+	}
+	PT_CHECK(!teach() && count() == kTms && errors.empty());
+	PT_CHECK(step(Action::Confirm) && step(Action::Confirm) && press(TeachStage::Choosing) && step(Action::Confirm));
+	PT_CHECK(press(TeachStage::Picking) && step(Action::Confirm) && teach()->stage == TeachStage::Picking);
+	PT_CHECK(step(Action::Down) && teach()->row == kWithdrawRow && step(Action::Confirm));
+	PT_CHECK(teach()->stage == TeachStage::Forgot && press(TeachStage::Answer));
+	const sim::battle::Battler &b = (*game)->wild().party[0];
+	PT_CHECK(b.moves[kWithdrawRow] == kHiddenPower && b.pp[kWithdrawRow] == kHiddenPowerPp && count() == kTms - 1);
+	PT_CHECK(b.moves[kRockSmashRow] == kRockSmash && errors.empty());
+	for (const std::string &e : errors) {
+		std::fprintf(stderr, "forgetInPlay: %s\n", e.c_str());
+	}
+}
+
 }  // namespace pt::field_menu_test

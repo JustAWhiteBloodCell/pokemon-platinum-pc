@@ -148,15 +148,26 @@ void FieldMenus::stepTeachInMenus(const std::vector<sim::battle::Battler> &party
 		if (back) {
 			end = TeachEnd::Back;
 		} else if (pick && member < party.size()) {
-			const bool shown = member < members_.size() && members_[member];
-			const auto fit = member < teachFits_.size() && teachFits_[member] ? *teachFits_[member]
-																			  : sim::machine::Fit::NotAble;
-			end = pickForTeach(*teach_, *machineArt_, member, fit, sim::machine::freeSlot(party[member]).has_value(),
-							   shown ? members_[member]->name : std::vector<std::uint16_t>{}, party[member].egg,
-							   letterFrames_);
+			const sim::battle::Battler &b = party[member];
+			TeachPick picked;
+			picked.member = member;
+			picked.free = sim::machine::freeSlot(b);
+			picked.egg = b.egg;
+			if (member < teachFits_.size() && teachFits_[member]) {
+				picked.fit = *teachFits_[member];
+			}
+			if (member < members_.size() && members_[member]) {
+				picked.name = members_[member]->name;
+			}
+			for (std::size_t n = 0; n < picked.knownNames.size(); ++n) {
+				const std::uint16_t move = b.moves[n];
+				picked.knownNames[n] = move < moveNames_.size() ? characters(moveNames_[move]) : std::vector<std::uint16_t>{};
+				picked.knownHidden[n] = sim::machine::hidden(machines_, move);
+			}
+			end = pickForTeach(*teach_, *machineArt_, std::move(picked), letterFrames_);
 		}
 	} else {
-		if (teach_->stage == TeachStage::Answer) {
+		if (teach_->stage > TeachStage::Choosing) {
 			++partyFrames_;
 		}
 		end = stepTeach(*teach_, *machineArt_, pressed, letterFrames_);
@@ -167,7 +178,7 @@ void FieldMenus::stepTeachInMenus(const std::vector<sim::battle::Battler> &party
 		partyCursor_ = 0;
 		partyFrames_ = 0;
 	} else if (end == TeachEnd::Taught) {
-		taught_ = {teach_->member, teach_->item};
+		taught_ = Taught{teach_->member, teach_->slot, teach_->item};
 	} else if (end == TeachEnd::Back) {
 		teach_.reset();
 		partyCursor_.reset();

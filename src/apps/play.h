@@ -162,10 +162,10 @@ public:
 	// USE on medicine for party member `member` (field-menus.md, Medicine): one item leaves the bag and its effect is
 	// made (sim::medicine::effect). An error where it would have no effect.
 	[[nodiscard]] rom::Result<void> useMedicine(std::uint8_t member, std::uint16_t item);
-	// USE on a TM or HM (field-menus.md, TMs and HMs): its move into `member`'s first free slot with its base PP, a TM
-	// used up (not an HM), the friendship raised (sim::machine::kTaughtFriendship). Refused: a member that cannot learn
-	// it or knows four moves (forgetting one is not done, O212).
-	[[nodiscard]] rom::Result<void> teachMachine(std::uint8_t member, std::uint16_t item);
+	// USE on a TM or HM (field-menus.md, TMs and HMs): its move into `member`'s `slot` with its base PP, a TM used up
+	// (not an HM), the friendship raised (sim::machine::kTaughtFriendship). The slot is the first free one, or with four
+	// moves known one whose move is not an HM's. Refused: a member that cannot learn it, or another slot.
+	[[nodiscard]] rom::Result<void> teachMachine(std::uint8_t member, std::uint16_t item, std::uint8_t slot);
 	// The party screen's label for `member` and the machine `item`; none past the party or the data.
 	[[nodiscard]] std::optional<sim::machine::Fit> machineFit(std::uint8_t member, std::uint16_t item) const;
 	// The repels (Repel, Super Repel, Max Repel), which the bag uses itself, by their item numbers, and the Escape

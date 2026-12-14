@@ -12,6 +12,7 @@
 // learn its move, and the move written into a free slot.
 namespace pt::sim::machine {
 
+inline constexpr std::size_t kMoveSlots = 4;
 // The machine table's last kHiddenMachines are the HMs' moves (items 420-427).
 inline constexpr std::size_t kHiddenMachines = 8;
 // A move taught raises the member's friendship by its band (field-menus.md, TMs and HMs).

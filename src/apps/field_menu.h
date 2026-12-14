@@ -304,8 +304,8 @@ public:
 	}
 	// USE on a TM or HM: the bag's questions, then the party screen (field-menus.md, TMs and HMs).
 	[[nodiscard]] const std::optional<Teach> &teach() const { return teach_; }
-	// The member and the machine taught since the last call: the caller writes the move (Game::teachMachine).
-	[[nodiscard]] std::optional<std::pair<std::uint8_t, std::uint16_t>> takeTaught() {
+	// The move taught since the last call: the caller writes it (Game::teachMachine).
+	[[nodiscard]] std::optional<Taught> takeTaught() {
 		return std::exchange(taught_, std::nullopt);
 	}
 	// REGISTER or DESELECT chosen since the last call: the item the Y button is to use, 0 for none.
@@ -478,7 +478,7 @@ private:
 	std::optional<std::pair<std::uint8_t, std::uint16_t>> medicineUsed_;
 	std::optional<Teach> teach_;
 	std::optional<MachineArt> machineArt_;  // read when USE on a TM or HM first opens
-	std::optional<std::pair<std::uint8_t, std::uint16_t>> taught_;
+	std::optional<Taught> taught_;
 	sim::machine::Table machines_{};                          // the machines' moves
 	std::vector<std::optional<sim::machine::Fit>> teachFits_;  // each member's label, as the last step saw it
 	std::uint8_t letterFrames_ = 1;  // the player's text speed, as the last step saw it

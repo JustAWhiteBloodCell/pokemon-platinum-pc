@@ -460,7 +460,7 @@ std::optional<sim::machine::Fit> Game::machineFit(std::uint8_t member, std::uint
 	return sim::machine::fit(b, species[b.species], *at, wildWorld_->machineMoves[*at]);
 }
 
-rom::Result<void> Game::teachMachine(std::uint8_t member, std::uint16_t item) {
+rom::Result<void> Game::teachMachine(std::uint8_t member, std::uint16_t item, std::uint8_t slot) {
 	namespace machine = sim::machine;
 	const std::optional<std::size_t> at = machine::index(item);
 	if (member >= wild_.party.size() || !at) {
@@ -472,9 +472,10 @@ rom::Result<void> Game::teachMachine(std::uint8_t member, std::uint16_t item) {
 	if (machineFit(member, item) != machine::Fit::Able || move >= moves.size()) {
 		return std::unexpected(Error{std::format("USE: member {} cannot learn move {}", member, move)});
 	}
-	const std::optional<std::uint8_t> slot = machine::freeSlot(b);
-	if (!slot) {
-		return std::unexpected(Error{"USE: a member with four moves forgets one first: not done (O212)"});
+	const std::optional<std::uint8_t> free = machine::freeSlot(b);
+	const bool replaces = !free && slot < b.moves.size() && !machine::hidden(wildWorld_->machineMoves, b.moves[slot]);
+	if (free != slot && !replaces) {
+		return std::unexpected(Error{std::format("USE: member {} cannot learn move {} into slot {}", member, move, slot)});
 	}
 	if (!machine::hidden(wildWorld_->machineMoves, move)) {
 		sim::bag::Bag bag = wild_.bag;
@@ -483,7 +484,7 @@ rom::Result<void> Game::teachMachine(std::uint8_t member, std::uint16_t item) {
 		}
 		wild_.bag = std::move(bag);
 	}
-	machine::teach(b, *slot, move, moves[move].pp);
+	machine::teach(b, slot, move, moves[move].pp);
 	const int step = sim::battle::befriended(b.friendship, machine::kTaughtFriendship) - b.friendship;
 	if (step > 0) {
 		const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)

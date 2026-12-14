@@ -833,12 +833,23 @@ is set (personal +0x1C, [species.md](../re/species.md)), UNABLE if not. A on a m
   tests the move, not the item). Friendship rises by 1 below 200 and 0 above (`kTaughtFriendship`), with the Luxury
   Ball's, the egg place's and the Soothe Bell's bonuses as 442's.
 - LEARNED: entry 63; UNABLE: entry 62 (two pages). Nothing changes.
-- An egg, and an ABLE member that knows four moves: nothing happens. The game asks whether to forget a move (entry 52)
-  and opens the summary screen's move page: not done (O212).
+- An egg: nothing happens.
+- ABLE with four moves: entry 52 asks whether to forget a move (two pages), then YES/NO. NO asks entry 55 (stop
+  trying?) with YES/NO: YES prints entry 58 (did not learn), NO asks 52 again. YES on 52 prints entry 59 over a list of
+  the member's four moves and the new one last (`apps::TeachStage::Picking`). Up and Down move its cursor, not round
+  (0x5DC); A (0x5DD) on the new move, or B, asks 55; A on an HM's move prints bank 455's entry 156 (HM moves can't be
+  forgotten) until A or B; A on another prints entry 60 (three pages, buffer 1 the move forgotten), and A or B after
+  its last writes the new move into that slot as above (used up, friendship) and prints entry 61. Nothing is taken
+  unless a move is replaced.
+
+The game's list is the summary screen's move page (its template 0x020F410C, the fifth row the new move); play draws
+the rows in the menu frame's window at the screen's top right instead, as the contest's menu, and Left and Right
+(the page turn) do nothing.
 
 Once the answer is printed, A or B goes back to the bag. Sounds: the pick and YES/NO play 0x5DC, a page 1500.
 
-Evidence: `likely`, from the explainer's reading of the bag and the party screen (`bag-tm-teach.txt`), not yet run
+Evidence: `likely`, from the explainer's reading of the bag and the party screen (`bag-tm-teach.txt`,
+`bag-tm-forget.txt`), not yet run
 in the harness: the entries, the labels' order, the use-up test on the move, the friendship event and that no RNG is
 drawn. Our harness has not checked the frames (the letters' timing is GIVE's), the sounds, or whether the game goes
 back to the bag or to the field after the answer. The species record is the base form's: a form with its own record

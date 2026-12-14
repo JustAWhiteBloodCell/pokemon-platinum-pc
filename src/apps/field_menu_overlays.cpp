@@ -351,7 +351,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 																				   : nullptr;
 			const bool picked = (give_ && give_->stage != GiveStage::Choosing) ||
 								(medicine_ && medicine_->stage != MedicineStage::Choosing) ||
-								(teach_ && teach_->stage == TeachStage::Answer) || contestMenu_;
+								(teach_ && teach_->stage > TeachStage::Choosing) || contestMenu_;
 			render::Picture picture = partyPicture(partyArt_, shown, *partyCursor_, icons, frames, prompt, picked,
 												   contestMenu_.has_value());
 			if (give_ && giveArt_ && itemMenuArt_) {
@@ -360,8 +360,8 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			if (medicine_ && medicineArt_) {
 				drawMedicine(picture, *medicineArt_, partyArt_.font, partyArt_.box, *medicine_);
 			}
-			if (teach_ && machineArt_) {
-				drawTeachInParty(picture, *machineArt_, partyArt_, *teach_, teachFits_);
+			if (teach_ && machineArt_ && itemMenuArt_) {
+				drawTeachInParty(picture, *machineArt_, partyArt_, *itemMenuArt_, menu_, *teach_, teachFits_);
 			}
 			if (contest) {
 				if (labelled) {
