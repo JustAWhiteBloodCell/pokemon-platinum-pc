@@ -171,4 +171,26 @@ void bag7() {
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(bad), {0, 0, 0}) && !script::step(t, commands, one(bad), in));
 	}
+	// 531 gives the first slot with the nature, eggs passed over, else 0xFF; 584 gives a member's two types
+	// (tools/harness/script_nature_types.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(findNature).u16(0x8000).u16(7).op(findNature).u16(0x8001).u16(3).op(memberTypes).u16(0x8002).u16(0x8003).u16(
+			2);
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.partyNatures = std::vector<std::uint8_t>{0, 7, 7};
+		in.partySpecies = std::vector<std::uint16_t>{0, 101, 102};  // slot 0 an egg
+		in.partyTypes = std::vector<std::array<std::uint8_t, 2>>{{1, 1}, {2, 2}, {6, 2}};
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 1 && script::variable(s, 0x8001) == 0xFF);
+		PT_CHECK(script::variable(s, 0x8002) == 6 && script::variable(s, 0x8003) == 2);
+		// Types play does not read stop 584.
+		in.partyTypes = std::vector<std::array<std::uint8_t, 2>>{{1, 1}, {2, 2}, {script::kTypesNotRead, script::kTypesNotRead}};
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), in));
+	}
 }

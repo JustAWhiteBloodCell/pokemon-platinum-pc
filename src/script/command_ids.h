@@ -54,6 +54,8 @@ enum class Command : std::uint16_t {
 	Binoculars = 518,
 	CartridgeKind = 622,
 	CanRelearn = 543,
+	FindNature = 531,
+	MemberTypes = 584,
 	RelearnMove = 545,
 	RelearnTaught = 547,
 	Birthday = 642,

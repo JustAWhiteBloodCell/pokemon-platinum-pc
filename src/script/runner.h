@@ -235,6 +235,9 @@ struct Input {
 	// Each party member's 1 when it has a move to relearn (apps::Game::relearnable), else 0, in party order, asked by
 	// 543; none where no party is given.
 	std::optional<std::vector<std::uint8_t>> partyRelearns = {};
+	// Each party member's two types, in party order, asked by 584; kTypesNotRead in the first for an Arceus with
+	// Multitype that holds an item, whose plate's type the engine does not read (O225). None where no party is given.
+	std::optional<std::vector<std::array<std::uint8_t, 2>>> partyTypes = {};
 	// The player's trainer id (save section 1 + 0x14), asked by 585; none where no save is given, and 585 then fails.
 	std::optional<std::uint16_t> trainerId = {};
 	// 585's word list: pms_aikotoba.narc's member 0, each u32's low 16 bits a phrase-word id, in the file's order;

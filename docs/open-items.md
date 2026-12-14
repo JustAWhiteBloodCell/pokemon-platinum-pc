@@ -178,3 +178,4 @@
 | O222 | The Trophy Garden's grass slots 6 and 7 (encounter-tables.md, The garden's species): the game puts the Pokémon Mansion's picks of the day there, by the explainer's reading; the engine uses the record's own slots | The garden's daily visitors are not met in play |
 | O223 | 599 (script-commands/500-599.md): play has no Flower Shop exchange, of berries for accessories; the player backs out at once | At the Floaroma Flower Shop the player cannot get its accessories |
 | O224 | 518 (script-commands/500-599.md): play has no view through Pastoria's binoculars, and its script goes on at once where the game's waits 620 to 1168 frames | At Pastoria the player sees nothing through the binoculars |
+| O225 | 584 (script-commands/500-599.md, Commands 531 and 584): play does not read an Arceus's plate type, so 584 refuses an Arceus with Multitype that holds an item | A player with such an Arceus at Route 210's tutor |

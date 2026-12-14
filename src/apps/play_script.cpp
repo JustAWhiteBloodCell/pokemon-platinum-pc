@@ -287,6 +287,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.partyForms.emplace();
 	told.partyGenders.emplace();
 	told.partyRelearns.emplace();
+	told.partyTypes.emplace();
 	told.partyTrainerIds.emplace();
 	for (const sim::battle::Battler &b : wild_.party) {
 		told.partySpecies->push_back(b.egg ? 0 : b.species);
@@ -295,6 +296,9 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		told.partyForms->push_back(b.form);
 		told.partyGenders->push_back(sim::battle::genderOf(b, wildWorld_->battle));
 		told.partyRelearns->push_back(relearnable(b).empty() ? 0 : 1);
+		constexpr std::uint16_t kArceus = 493;  // Multitype takes its plate's type (script-commands/500-599.md, Command 584)
+		const bool plated = b.species == kArceus && b.ability == sim::battle::raw(sim::battle::Ability::Multitype) && b.item != 0;
+		told.partyTypes->push_back(plated ? std::array{script::kTypesNotRead, script::kTypesNotRead} : b.types);
 	}
 	told.trainerId = static_cast<std::uint16_t>(wild_.trainerId);  // 585's (save section 1 + 0x14)
 	told.phraseWordList = phraseWordList_;
