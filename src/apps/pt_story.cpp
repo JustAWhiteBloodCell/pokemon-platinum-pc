@@ -316,7 +316,46 @@ private:
 	std::map<std::uint16_t, std::optional<Walked>> files_;
 };
 
-ScriptBattles scriptBattlesOf(rom::Bytes file, std::size_t trainerCount) {
+// The trainers a battle names by a variable, by zone script file and variable, each set by command 40 in a branch
+// by the player's gender and starter or by a choice (story-order.md, Trainers named by a variable). Every one is a
+// trainer the battle may have, so each is required.
+struct NamedBy {
+	std::uint16_t file, variable;
+	std::uint16_t first, last;  // the trainers first to last
+	std::array<std::uint16_t, 1> also;  // and one more, or 0
+};
+constexpr std::array<NamedBy, 6> kNamedBy{{{2, 0x8004, 613, 618, {0}},
+                                           {136, 0x8004, 621, 626, {0}},
+                                           {236, 0x8004, 619, 620, {607}},
+                                           {454, 0x8007, 892, 893, {0}},
+                                           {201, 0x8004, 923, 925, {0}},
+                                           {1101, 0x4005, 853, 865, {0}}}};
+
+// The trainers kNamedBy gives a battle in `fileNumber` naming `variable`, each only where a command 40 of the file
+// puts it there; none for a variable not listed.
+std::set<std::uint16_t> namedBy(const formats::ScriptFile &script, rom::Bytes file, std::uint16_t fileNumber,
+                                std::uint16_t variable) {
+	std::set<std::uint16_t> out;
+	const auto entry = std::ranges::find_if(kNamedBy, [&](const NamedBy &n) {
+		return n.file == fileNumber && n.variable == variable;
+	});
+	if (entry == kNamedBy.end()) {
+		return out;
+	}
+	for (const auto &[at, command] : script.commands) {
+		if (command.id != static_cast<std::uint16_t>(script::Command::SetNumber) || at + 6 > file.size() ||
+		    (file[at + 2] | file[at + 3] << 8) != variable) {
+			continue;
+		}
+		const auto t = static_cast<std::uint16_t>(file[at + 4] | file[at + 5] << 8);
+		if ((t >= entry->first && t <= entry->last) || std::ranges::contains(entry->also, t)) {
+			out.insert(t);
+		}
+	}
+	return out;
+}
+
+ScriptBattles scriptBattlesOf(rom::Bytes file, std::uint16_t fileNumber, std::size_t trainerCount) {
 	constexpr std::uint16_t kFirstVariable = 0x4000;
 	ScriptBattles out;
 	auto script = formats::readScriptFile(file);
@@ -347,14 +386,24 @@ ScriptBattles scriptBattlesOf(rom::Bytes file, std::size_t trainerCount) {
 				break;
 			}
 			const auto v = static_cast<std::uint16_t>(file[o] | file[o + 1] << 8);
-			if (v >= kFirstVariable) {
-				++out.fromVariables;
-			} else if (v != 0 && v < trainerCount) {
-				out.trainers.insert(v);
+			std::set<std::uint16_t> named;
+			if (v < kFirstVariable) {
+				named.insert(v);
+			} else {
+				named = namedBy(*script, file, fileNumber, v);
+				if (named.empty()) {
+					++out.fromVariables;
+				}
+			}
+			for (const std::uint16_t t : named) {
+				if (t == 0 || t >= trainerCount) {
+					continue;
+				}
+				out.trainers.insert(t);
 				if (operands == 3) {
-					out.multi.insert(v);
+					out.multi.insert(t);
 					if (i == 0) {
-						out.partners.insert(v);
+						out.partners.insert(t);
 					}
 				}
 			}
@@ -572,7 +621,7 @@ int main(int argc, char **argv) {
 					found[k].insert(std::format("zone {}", z));
 					early.insert(k);
 				}
-				const ScriptBattles b = scriptBattlesOf(*file, data.trainers.size());
+				const ScriptBattles b = scriptBattlesOf(*file, (*zones)[z].script, data.trainers.size());
 				battled.insert(b.trainers.begin(), b.trainers.end());
 				multi.insert(b.multi.begin(), b.multi.end());
 				partners.insert(b.partners.begin(), b.partners.end());
@@ -628,8 +677,8 @@ int main(int argc, char **argv) {
 		}
 		const std::string unread =
 			unknown == 0 ? "" : std::format(" ({} named by a variable, not read)", unknown);
-		// A trainer not read may need anything (Dawn's beside the player, chosen by the starter): the place is not
-		// counted as clear.
+		// A trainer not read (a variable kNamedBy does not list) may need anything: the place is not counted as
+		// clear.
 		if (unknown != 0) {
 			found["a battle's trainer named by a variable, not read"].insert("the zone's script");
 		}

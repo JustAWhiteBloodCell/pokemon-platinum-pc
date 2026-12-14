@@ -14,9 +14,20 @@ moves to reach them first allow. Place 0 (the zones with no name) and 92 (none) 
 
 A place's trainers are those its people battle (their scripts from 3000 and 5000) and those its zones' own
 scripts battle by themselves (commands 229, 672 and 239: the rival, the gym leaders, the Galactic bosses). A
-battle command whose trainer is a variable the script sets as it runs is counted, not read: six of them, in
-Jubilife, Veilstone, the Pokemon Mansion, Spear Pillar, the Fight Area and the Battleground. Common scripts'
-battles (2000 on) are not read.
+battle command whose trainer is a variable the script sets as it runs reads the trainers below, each of them
+required, since the player's gender and starter or a choice picks one; a trainer is taken only where a command 40 of
+the file puts it in the variable. Any other such battle is counted, not read, and its place is not clear. Common
+scripts' battles (2000 on) are not read. `likely`, from `~/pt-explainer/out/variable-trainers.txt`, with every path
+walked:
+
+| Place | Zone script file | Variable | Trainers | Picked by |
+|---|---|---|---|---|
+| Jubilife City | 2 | 0x8004 | 613-618 (the partner) | gender and starter |
+| Veilstone City | 136 | 0x8004 | 621-626 (the partner) | gender and starter |
+| Spear Pillar | 236 | 0x8004 | 607, 619, 620 (the partner) | starter |
+| Pokemon Mansion | 454 | 0x8007 | 892, 893 | a choice |
+| Fight Area | 201 | 0x8004 | 923-925 (the partner) | a choice |
+| Battleground | 1101 | 0x4005 | 853-865 | variable 0x4001 |
 
 A trainer is refused for itself as well as for its Pokémon: bag items play does not use, items in a double or multi
 battle, and a multi battle's partner with more than one Pokémon. A multi battle's foe with more than one Pokémon is
