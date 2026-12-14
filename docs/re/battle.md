@@ -1562,7 +1562,10 @@ one.
 Defence × 150 / 100, rounded down, before the stage; Mold Breaker ignores it. Special hits and the AI are untouched
 (`~/pt-explainer/out/story-batch4-league-225-227.txt`). `confirmed` by `battle_turns.py`'s marvel cases, the player's
 Tackle at the trainer's Pokémon given it with no status, poisoned and paralysed, and from a player with Mold Breaker:
-15 cases, 45 of 45 turns the same; without the × 1.5, 25 of 32. Selfdestruct at a holder with a status is refused,
+15 cases, 45 of 45 turns the same; without the × 1.5, 25 of 32. The AI's estimate takes the same Defence: the
+marvel-ai cases, the trainer's Strength beside Swift under flags 0x03 at a Normal player given it, chose Strength on
+every turn with no status and Swift on every turn poisoned, as the engine did: 12 cases, 36 of 36 turns the same;
+without the × 1.5, 18 of 24. Selfdestruct at a holder with a status is refused,
 not measured.
 
 **Filter** (111) and **Solid Rock** (116): a super-effective hit's damage, when not 0, × 3 / 4 at the end, at least 1;

@@ -1243,6 +1243,14 @@ CASES.update({f"marvel-{name}-{k}": Case(
 		("plain", {}), ("poisoned", {(1, 0x6C): bytes([0x08])}), ("paralysed", {(1, 0x6C): bytes([0x40])}),
 		("breaker", {(1, 0x6C): bytes([0x08]), (0, ABILITY): bytes([104])})))
 	for k in range(4)})
+# The AI's estimate with Marvel Scale: the trainer's Strength (70, physical 70) beside Swift (129, special 60) under
+# flags 0x03 at a Normal player given Marvel Scale, with no status or poisoned.
+CASES.update({f"marvel-ai-{name}-{k}": Case(
+	TRAINER, (0xB9500000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (0, TYPES): bytes([0, 0]), (0, ABILITY): bytes([63]), (1, 0x0C): u16(70) + u16(129),
+	 (1, 0x2C): bytes([15, 20]), **extra}, flags=0x03)
+	for i, (name, extra) in enumerate((("plain", {}), ("poisoned", {(0, 0x6C): bytes([0x08])})))
+	for k in range(6)})
 # Flag 2's Cosmic Power (battle-moves.md, Cosmic Power): Cosmic Power (322) beside Tackle under flags 0x07, at full HP,
 # at 60% and at 30%, with its Sp. Def at +0 or +2.
 CASES.update({f"cosmic2-{hp}-{sd}-{k}": Case(
