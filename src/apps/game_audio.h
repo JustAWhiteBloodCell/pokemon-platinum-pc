@@ -96,8 +96,6 @@ inline constexpr std::uint8_t kSoundMono = 1;
 // Frames the field's music fades out over before the next zone's: crossing a border, or through a warp.
 inline constexpr std::uint16_t kBorderFade = 60, kWarpFade = 40;
 
-// Each zone's music by day and by night (the zone table's +0x0A and +0x0C), by zone number.
-[[nodiscard]] rom::Result<std::vector<std::array<std::uint16_t, 2>>> zoneMusic(const fs::Tree &tree);
 
 // Makes each step's cue from the game, remembering what the step before showed.
 class AudioCues {

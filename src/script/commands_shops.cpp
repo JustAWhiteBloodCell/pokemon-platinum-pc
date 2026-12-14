@@ -225,6 +225,56 @@ Result<Flow> onDexDiploma(Machine &) { return Flow::Continue; }
 // record that nothing in play reads; play keeps none (O221).
 Result<Flow> onRecordLead(Machine &) { return Flow::Continue; }
 
+// 760 (script-commands/700-799.md, The Villa): no operands. The game stops the music and plays the Villa's
+// performance, sound scene 0x16 with sequence 0x4C2; the engine keeps no sound scenes (O176) and goes on at the next
+// frame.
+Result<Flow> onVillaPerformance(Machine &m) {
+	m.context().until = Until::Frames;
+	return Flow::Yield;
+}
+
+// 761 (script-commands/700-799.md, The Villa): a sequence (a value), which the game fades back in after 760's
+// performance; the engine plays none (O176) and goes on at the next frame.
+Result<Flow> onVillaMusicBack(Machine &m) {
+	auto sequence = values<1>(m);
+	if (!sequence) {
+		return std::unexpected(sequence.error());
+	}
+	m.context().until = Until::Frames;
+	return Flow::Yield;
+}
+
+// 762 (script-commands/700-799.md, The Villa): a variable, which gets the field's music (Input::fieldMusic).
+Result<Flow> onMusicNow(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.input().fieldMusic) {
+		return fail("762 asks for the field's music, and no field is given here");
+	}
+	auto set = setVariable(m.state(), *out, *m.input().fieldMusic);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 764 (script-commands/700-799.md, The Villa): a variable, which gets 1 when A or B is held, else 0.
+Result<Flow> onAOrBHeld(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const bool held = (m.input().held & (pad::a | pad::b)) != 0;
+	auto set = setVariable(m.state(), *out, held ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 781 (script-commands/700-799.md, The Villa): a value, whose low byte the game keeps in a TV record of save section
+// 27; play keeps none (O227) and goes on.
+Result<Flow> onVillaRecord(Machine &m) {
+	auto picked = values<1>(m);
+	return picked ? Result<Flow>(Flow::Continue) : std::unexpected(picked.error());
+}
+
 }  // namespace
 
 void addShopCommands(Commands &c) {
@@ -251,6 +301,11 @@ void addShopCommands(Commands &c) {
 	c.set(Command::SlotMachine, onSlotMachine);
 	c.set(Command::PoffinCooking, onPoffinCooking);
 	c.set(Command::FlowerShop, onFlowerShop);
+	c.set(Command::VillaPerformance, onVillaPerformance);
+	c.set(Command::VillaMusicBack, onVillaMusicBack);
+	c.set(Command::MusicNow, onMusicNow);
+	c.set(Command::AOrBHeld, onAOrBHeld);
+	c.set(Command::VillaRecord, onVillaRecord);
 	c.set(Command::Binoculars, onBinoculars);
 	c.set(Command::CartridgeKind, onCartridgeKind);
 	c.set(Command::DressUp, onDressUp);

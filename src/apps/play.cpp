@@ -195,6 +195,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"the regional Pokédex: " + regional.error().message});
 	}
 	game->regionalDex_ = std::move(*regional);
+	auto tunes = zoneMusic(tree);
+	if (!tunes) {
+		return std::unexpected(tunes.error());
+	}
+	game->zoneMusic_ = std::move(*tunes);
 	auto heights = readHeights(tree);
 	if (!heights) {
 		return std::unexpected(heights.error());

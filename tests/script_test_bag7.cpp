@@ -314,4 +314,35 @@ void bag7() {
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), script::Input{}));
 	}
+	// The Villa (tools/harness/script_villa.py): 762 gives the field's music, 764 1 with A or B held; 760 and 761 go
+	// on a frame later, 781 at once; 807 shows 69 and 70's list as 71 does.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(musicNow).u16(0x8000).op(aOrBHeld).u16(0x8001).op(villaRecord).u16(3).op(villaPerformance);
+		f.op(villaMusicBack).u16(0x8000).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.fieldMusic = 1004;
+		in.held = script::pad::b;
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 1004 && script::variable(s, 0x8001) == 1 && !s.contexts.empty());
+		PT_CHECK(script::step(s, commands, one(file), in) && !s.contexts.empty());  // 761
+		PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty());
+		Builder g(1);
+		g.entry(0);
+		g.op(setUpOwnMenuToo).u8(1).u8(1).u8(0).u8(1).u16(0x8002);
+		for (std::uint16_t k = 0; k < 10; ++k) {
+			g.op(addListOption).u16(0).u16(0xFF).u16(k);
+		}
+		g.op(showWideList).u16(18).op(cmd::end);
+		const Blob listed = g.done();
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(listed), {0, 0, 0}) && script::step(t, commands, one(listed), in));
+		PT_CHECK(t.menu && t.menu->shown && t.menu->list && t.menu->options.size() == 10 && t.menu->cancel);
+		// No field: 762 stops.
+		script::ScriptState u;
+		PT_CHECK(script::start(u, one(file), {0, 0, 0}) && !script::step(u, commands, one(file), script::Input{}));
+	}
 }

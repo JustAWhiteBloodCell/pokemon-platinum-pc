@@ -16,11 +16,6 @@ namespace {
 using rom::Error;
 using rom::Result;
 
-std::size_t members(const fs::Tree &tree, std::string_view path) {
-	auto archive = tree.archive(path);
-	return archive ? archive->size() : 0;
-}
-
 bool in(std::uint8_t c, std::uint8_t first, std::uint8_t last) { return c >= first && c <= last; }
 
 // The DS's pictures a second (O9), for frames counted in samples.
@@ -76,29 +71,6 @@ std::uint16_t trainerVictory(std::uint8_t c) {
 		return 0x4B3;
 	}
 	return 0x468;
-}
-
-Result<std::vector<std::array<std::uint16_t, 2>>> zoneMusic(const fs::Tree &tree) {
-	const rom::Image &image = tree.image();
-	const auto &arm9 = image.header().arm9;
-	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size()) {
-		return std::unexpected(Error{"the zones' music: the ARM9 code lies outside the ROM"});
-	}
-	const formats::ZoneLimits limits{members(tree, "fielddata/areadata/area_data.narc"),
-									 members(tree, "fielddata/mapmatrix/map_matrix.narc"),
-									 members(tree, "fielddata/script/scr_seq.narc"), members(tree, "msgdata/pl_msg.narc"),
-									 members(tree, "fielddata/encountdata/pl_enc_data.narc"),
-									 members(tree, "fielddata/eventdata/zone_event.narc")};
-	auto zones = formats::readZones(image.bytes().subspan(arm9.romOffset, arm9.size), limits);
-	if (!zones) {
-		return std::unexpected(Error{"the zones' music: " + zones.error().message});
-	}
-	std::vector<std::array<std::uint16_t, 2>> out;
-	out.reserve(zones->size());
-	for (const formats::Zone &z : *zones) {
-		out.push_back(z.music);
-	}
-	return out;
 }
 
 AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::uint16_t> more) {

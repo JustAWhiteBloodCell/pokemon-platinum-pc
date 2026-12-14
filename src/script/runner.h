@@ -401,6 +401,12 @@ struct Input {
 	// Each party member's row of the tutor's species table (tutorSpecies, tutorRowOf), all 0 for an egg, in party
 	// order, asked by 741 and 742; none where no party is given.
 	std::optional<std::vector<TutorBits>> partyTutorBits = {};
+	// The keys held this frame, as `pad` bits, read by 764: the direction pad, B as play's run, and A only on a frame
+	// it is pressed (play keeps no held A).
+	std::uint16_t held = 0;
+	// The field's music as the game set it on entering the zone (script-commands/700-799.md, The Villa), or 80's
+	// since; none where no field is, and 762 then fails.
+	std::optional<std::uint16_t> fieldMusic = {};
 };
 
 // What a command leaves its script to do next.

@@ -357,7 +357,7 @@ target_link_libraries(day_care_test PRIVATE pt_day_care)
 add_test(NAME day_care COMMAND day_care_test)
 
 # The first playable build: the field, the zone around the player and the player (docs/design/play.md).
-add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_actions.cpp src/apps/play_battle.cpp
+add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp src/apps/play_actions.cpp src/apps/play_battle.cpp
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_party.cpp
 	src/apps/play_save.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp

@@ -381,6 +381,7 @@ private:
 	std::vector<std::uint16_t> regionalDex_;  // each species' regional Pokédex number, from pl_pokezukan.narc
 	std::vector<std::uint32_t> heights_;      // each species' height in decimetres, from zukan_data.narc
 	std::vector<script::TutorBits> tutorSpecies_;  // 741's and 742's species table, from overlay 5
+	std::vector<std::array<std::uint16_t, 2>> zoneMusic_;  // 762's: each zone's music by day and by night
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::vector<std::uint16_t> prices_;  // by item, from wildWorld_
 	sim::mart::GoodsData goods_;         // the shops of goods', from the ARM9 code and overlay 7
@@ -423,6 +424,8 @@ private:
 // Which of a character's `frames` shows the state, from 0. Sets of 16 frames or more: four a facing, in the order up,
 // down, left, right, the running ones from 16 (play.md). Sets of 4 to 15: one a facing.
 // Fewer: the first.
+// Each zone's music by day and by night (the zone table's +0x0A and +0x0C), by zone number.
+[[nodiscard]] rom::Result<std::vector<std::array<std::uint16_t, 2>>> zoneMusic(const fs::Tree &tree);
 // The keys a field input holds, as script::pad bits: the direction pad (+z is down) and run as B.
 [[nodiscard]] std::uint16_t padHeld(const sim::FieldInput &input);
 // The keys newly pressed this frame: those held now and not on the frame before, and A when confirm is pressed.

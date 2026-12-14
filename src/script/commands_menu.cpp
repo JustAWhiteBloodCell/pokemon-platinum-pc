@@ -80,6 +80,16 @@ Commands::Meaning show(Command command, bool list) {
 	};
 }
 
+// 807 (script-commands/700-799.md, The Villa): a width in tiles (a value), then the list 69 and 70 set up is shown and
+// waited on as 71's is: 8 rows at most, the rest scrolled. The engine draws 71's width, not this one.
+Result<Flow> onShowWideList(Machine &m) {
+	auto width = values<1>(m);
+	if (!width) {
+		return std::unexpected(width.error());
+	}
+	return show(Command::ShowWideList, true)(m);
+}
+
 // 742 (script-commands/700-799.md, Commands 742, 748 and 749): a party slot and a group (values), then a variable;
 // shows the tutor's moves of that group as a list at (20, 1), in the table's order, then bank 361's entry 5 (value
 // kMenuCancelled), and waits as 71 does: A gives the move, B kMenuCancelled. With a slot it keeps only the moves the
@@ -307,6 +317,7 @@ void addMenuCommands(Commands &c) {
 	c.set(Command::AddListOption, onAddListOption);
 	c.set(Command::ShowMenu, show(Command::ShowMenu, false));
 	c.set(Command::ShowList, show(Command::ShowList, true));
+	c.set(Command::ShowWideList, onShowWideList);
 	c.set(Command::ShowMenuInColumns, onShowMenuInColumns);
 	c.set(Command::YesNo, onYesNo);
 }

@@ -267,9 +267,10 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 			return std::unexpected(talked.error());
 		}
 	}
-	const script::Input told = scriptInput(
+	script::Input told = scriptInput(
 		state, scripts, box.out(), press,
 		static_cast<std::uint16_t>(padPressed(input, before, false) | (press ? script::pad::a : 0)));
+	told.held = static_cast<std::uint16_t>(padHeld(input) | (press ? script::pad::a : 0));
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
 		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;

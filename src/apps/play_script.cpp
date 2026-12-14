@@ -371,6 +371,14 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.fieldSeed = wild_.field.state;
 	told.weather = state.weather;  // 789's
 	told.hour = hour_;
+	// The zone's music by the hour, night from 20:00 to 3:59 (script-commands/700-799.md, The Villa), or 80's.
+	constexpr std::uint8_t kNightFrom = 20, kNightUntil = 4;
+	const bool night = hour_ >= kNightFrom || hour_ < kNightUntil;
+	if (scripts.music) {
+		told.fieldMusic = *scripts.music;
+	} else if (state.zone < zoneMusic_.size()) {
+		told.fieldMusic = zoneMusic_[state.zone][night ? 1 : 0];
+	}
 	// 566's place: the zone header's +0x12 low byte (script-commands/500-599.md, Command 566).
 	if (state.zone < wildWorld_->zonePlaces.size()) {
 		told.place = wildWorld_->zonePlaces[state.zone];
