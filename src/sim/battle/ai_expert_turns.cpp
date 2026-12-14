@@ -55,6 +55,8 @@ constexpr std::uint8_t kDisableOdds = 100;
 // Super Fang (battle-moves.md, Super Fang): -1 at a target at half its HP or less; else a draw for +1 at a target
 // badly poisoned, cursed, infatuated or with the unnamed move-effect bit 0x20, which is not measured.
 constexpr std::uint32_t kFangHp = 50;
+// Punishment's flag 2 bands: from this raise sum, draws for +N, ... +1 (battle-moves.md, Punishment).
+constexpr std::array<std::pair<std::uint32_t, int>, 4> kPunishBands{{{7, 4}, {6, 3}, {5, 2}, {3, 1}}};
 constexpr std::uint32_t kFangUnnamedEffect = 0x20;
 // Aqua Ring (battle-moves.md, Aqua Ring): at its own HP 30% or more, a draw for +1.
 constexpr std::uint32_t kRingHp = 30;
@@ -519,6 +521,14 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 		} else {
 			const std::uint32_t line = targetFirst(c, 1) ? kPainSecondHp : kPainFirstHp;
 			c.score[s] += own > line ? -1 : 1;
+		}
+	}
+	// Punishment (battle-moves.md, Punishment): nothing at a target it is half effective at or less; else by the
+	// target's raised stages, a draw at 128 for each step from the most the sum reaches down to +1.
+	if (m.effect == Effect::Punishment && moveScore(m, target, c.data) > kHalfScore) {
+		const auto *band = std::ranges::find_if(kPunishBands, [&](const auto &b) { return raisedStages(target) >= b.first; });
+		for (int step = band == kPunishBands.end() ? 0 : band->second; step > 0; --step) {
+			c.chance(s, kHalfOdds, step);
 		}
 	}
 	if (m.effect == Effect::SuperFang) {

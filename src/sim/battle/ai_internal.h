@@ -142,6 +142,7 @@ Result<void> scoreWringOut(Scoring &c, std::size_t s, const Move &m);
 Result<void> scoreMemento(Scoring &c, std::size_t s);
 Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m);
 Result<void> scoreSetup(Scoring &c, std::size_t s, const Move &m);
+bool setupListed(std::uint16_t effect);  // in flag 3's list (battle.md, Flag 3)
 Result<void> scoreStatus(Scoring &c, std::size_t s, const Move &m);
 Result<int> dischargePartner(const Battler *partner);
 Result<int> futureSightPartner(const Battler *partner);

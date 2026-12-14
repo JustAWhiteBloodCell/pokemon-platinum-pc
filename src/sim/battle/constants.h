@@ -127,6 +127,7 @@ enum class Effect : std::uint16_t {
 	Flail = 99,       // Flail and Reversal: power from the user's HP left
 	Protect = 111,    // Protect and Detect: moves that respect it miss the user this turn
 	Camouflage = 213,  // the user takes the type the battle's terrain gives
+	Punishment = 245,  // power from the target's raised stages
 	Wish = 179,       // the battler in the user's place heals half its maximum HP at the next turn's end but one
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
 	Splash = 85,      // nothing happens

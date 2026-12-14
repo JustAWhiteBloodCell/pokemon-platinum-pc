@@ -80,8 +80,9 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 77> kMeasuredFlags{{
 	{Effect::Poison, kMagnitudeFlags},
 	{Effect::FakeOut, kMagnitudeFlags},
 	{Effect::Safeguard, kMagnitudeFlags},
-	{Effect::Reflect, kMagnitudeFlags},  // battle-moves.md, Flag 2's raises
-	{Effect::LightScreen, kMagnitudeFlags},
+	// battle-moves.md, Flag 2's raises; battle.md, Flag 3
+	{Effect::Reflect, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Setup)},
+	{Effect::LightScreen, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Setup)},
 	{Effect::Taunt, kChantExpertFlags},  // battle-moves.md, Taunt: no flag 2 or 5 block
 	{Effect::Embargo, kMagnitudeFlags},  // battle-moves.md, Embargo
 	{Effect::Tickle, kMagnitudeFlags},  // battle-moves.md, Tickle: flag 2 as for a Defense drop
@@ -242,6 +243,10 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (aiDamaging(m) && (target.ability == Ability::Filter || target.ability == Ability::SolidRock)) {
 		return fail("battle: the trainer AI's damaging move at Filter or Solid Rock is not measured");
 	}
+	// Flag 3 neither scores nor draws for an effect outside its list (battle.md, Flag 3).
+	if (!setupListed(e)) {
+		flags &= ~aiFlag::mask(aiFlag::Bit::Setup);
+	}
 	if (std::ranges::any_of(kChantFlagsOnly, [&](Effect only) { return e == only; }) &&
 	    (flags & ~aiFlag::kChantFlags) != 0) {
 		return fail(std::format("battle: the trainer AI with a move of effect {} under flags past 0, 1, 5 and 7 is not "
@@ -335,6 +340,13 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	                               untouched(m, target, data.types) || target.ability == Ability::WonderGuard)) {
 		return fail("battle: the trainer AI with Super Fang under flags past 0 and 2, or at a type it cannot touch or "
 		            "Wonder Guard, is not measured");
+	}
+	// Punishment: Super Fang's flag 0 block, no estimate under flag 1, and a flag 2 block of its own (battle-moves.md,
+	// Punishment).
+	if (e == Effect::Punishment && ((flags & ~aiFlag::kBideFlags) != 0 || untouched(m, target, data.types) ||
+	                                target.ability == Ability::WonderGuard)) {
+		return fail("battle: the trainer AI with Punishment under flags past 0, 1, 2 and 7, or at a type it cannot "
+		            "touch or Wonder Guard, is not measured");
 	}
 	if (e == Effect::Bide && ((flags & ~aiFlag::kBideFlags) != 0 || target.types[0] == Type::Ghost ||
 	                          target.types[1] == Type::Ghost || target.ability == Ability::WonderGuard)) {

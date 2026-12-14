@@ -64,10 +64,10 @@ bool seedless(const Battler &b) {
 }
 
 // The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle-moves.md, Sucker
-// Punch; Recharge; Magnitude; Self-Destruct; Stockpile, Spit Up and Swallow; Wring Out).
+// Punch; Recharge; Magnitude; Self-Destruct; Stockpile, Spit Up and Swallow; Wring Out; Punishment).
 constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail, Effect::Magnitude,
                                   Effect::Selfdestruct, Effect::SpitUp, Effect::WringOut, Effect::SolarBeam,
-                                  Effect::Counter, Effect::MirrorCoat};
+                                  Effect::Counter, Effect::MirrorCoat, Effect::Punishment};
 bool unestimated(const Move &m) {
 	return std::ranges::find(kUnestimated, static_cast<Effect>(m.effect)) != kUnestimated.end();
 }

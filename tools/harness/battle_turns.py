@@ -1069,6 +1069,31 @@ CASES.update({f"guess-{move}-{k}": Case(
 	{**LONG, (0, 0x00): u16(GEODUDE), (0, TYPES): bytes([ROCK, GROUND_TYPE]), (0, ABILITY): bytes([ROCK_HEAD]),
 	 (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x01)
 	for move in (198, 62, 231, 145, 296, 94, 189) for k in range(3)})
+# Flag 3's list (battle.md, Flag 3): under flags 0x0F, beside Tackle, Reflect (115), Light Screen (113), Smokescreen
+# (108) and Confuse Ray (109), in its list, and Mean Look (212) and Swift (129), not in it.
+CASES.update({f"setup-{move}-{k}": Case(
+	TRAINER, (0xA8000000 + 0x1D2E3F5 * k + move * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x06): u16(20), (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x0F)
+	for move in (115, 113, 108, 109, 212, 129) for k in range(4)})
+# Punishment (386, effect 245; battle-moves.md, Punishment): the player's at a wild Pokémon whose stages are raised
+# by 0, 3 and 8 in all, and the trainer's beside Tackle under flags 0x07 at the player raised by 0, 2, 3, 5, 6 and 8.
+PUNISHMENT = 386
+def raised(who: int, total: int) -> dict:
+	"""Stages 1-7 of battler `who` raised by `total` in all, at most +6 each."""
+	out, left = {}, total
+	for stat in range(1, 8):
+		step = min(left, 6)
+		out[(who, 0x18 + stat)] = bytes([6 + step])
+		left -= step
+	return out
+CASES.update({f"punish-wild-{total}-{k}": Case(
+	WILD, (0xA7000000 + 0x1D2E3F5 * k + total * 0x100) & 0xFFFFFFFF, 0, 3,
+	{**LONG, **player_move(PUNISHMENT, 5), **raised(1, total)})
+	for total in (0, 3, 8) for k in range(3)})
+CASES.update({f"punish-ai-{total}-{k}": Case(
+	TRAINER, (0xA6000000 + 0x1D2E3F5 * k + total * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): u16(PUNISHMENT) + u16(33), (1, 0x2C): bytes([5, 35]), **raised(0, total)}, flags=0x07)
+	for total in (0, 2, 3, 5, 6, 8) for k in range(3)})
 AGILITY_ORDER = {"slower": (100, 50), "faster": (50, 100), "tie": (80, 80)}
 CASES.update({f"guard-agility-{order}-{k}": Case(
 	TRAINER, (0xAF000000 + 0x1D2E3F5 * k + i) & 0xFFFFFFFF, None, 3,

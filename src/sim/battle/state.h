@@ -56,6 +56,15 @@ struct Battler {
 
 // Whether a party member can be sent in: not fainted and not an egg.
 [[nodiscard]] inline bool able(const Battler &b) { return b.hp > 0 && !b.egg; }
+// The stages the battler's eight are raised above neutral in all; lowered ones count 0 (battle-moves.md,
+// Punishment).
+[[nodiscard]] inline std::uint32_t raisedStages(const Battler &b) {
+	std::uint32_t raised = 0;
+	for (std::uint8_t stage : b.stages) {
+		raised += stage > kNeutralStage ? stage - kNeutralStage : 0;
+	}
+	return raised;
+}
 
 enum class Kind : std::uint8_t { Wild = 0, Trainer = 1 };
 

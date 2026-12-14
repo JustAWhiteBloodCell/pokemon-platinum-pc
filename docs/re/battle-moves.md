@@ -1360,6 +1360,19 @@ battlers against Tackle and Growl or Leer (Ralts has Synchronize), and for Magne
 
 **Not measured:** Flash Fire, Water Veil, Magic Guard and Leaf Guard; flag 1 at a 4 times weakness; flag 7 at an ally.
 
+## Punishment
+
+**Punishment** (386, effect 245) is a plain hit whose power is 60 and 20 more for each stage the target's stages are
+raised above neutral in all (lowered ones count 0), at most 200 (`~/pt-explainer/out/story-batch3-victory-road.txt`).
+The trainer's AI does not estimate it: its table power is 1, so the estimate is 0 and flag 1 never counts it as the
+strongest. Flag 0 scores it with Super Fang's block (the immune test, then the target's ability loaded for Wonder
+Guard). Flag 2: nothing at a target it is half effective at or less; else, by the target's raise sum, 7 or more gives
+four draws at 128 for +4, +3, +2 and +1, 6 three (+3 to +1), 5 two, 3 or 4 one (+1), and 2 or less none
+(`~/pt-explainer/out/punishment-ai-245.txt`). The engine refuses it at a type it cannot touch or Wonder Guard, and
+under flags past 0, 1, 2 and 7. `confirmed`: the punish cases, the player's Punishment at a wild Pokémon raised by
+0, 3 and 8 in all, and the trainer's beside Tackle under flags 0x07 at the player raised by 0, 2, 3, 5, 6 and 8: 75
+of 75 turns the same; with 10 a stage and no flag 2 draws, 22 of 40.
+
 ## Camouflage
 
 **Camouflage** (293, effect 213) sets both the user's types to the type the battle's terrain gives, from a table of

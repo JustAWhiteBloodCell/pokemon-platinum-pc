@@ -628,9 +628,19 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	return {};
 }
 
+// Flag 3's list of set-up effects, as runs of effect numbers (battle.md, Flag 3).
+constexpr std::array<std::pair<std::uint16_t, std::uint16_t>, 26> kSetupRuns{{
+	{10, 16}, {18, 24}, {30, 30}, {35, 35}, {47, 47}, {49, 56}, {58, 67}, {79, 79}, {84, 84}, {108, 109},
+	{118, 118}, {156, 156}, {165, 167}, {181, 181}, {187, 187}, {192, 192}, {199, 199}, {205, 206}, {208, 208},
+	{211, 211}, {213, 213}, {225, 226}, {240, 240}, {252, 252}, {258, 258}, {261, 261}}};
+
+bool setupListed(std::uint16_t effect) {
+	return std::ranges::any_of(kSetupRuns, [&](const auto &run) { return effect >= run.first && effect <= run.second; });
+}
+
 // Flag 3: on the first turn only, the set-up effects of its list (battle.md, Flag 3).
 Result<void> scoreSetup(Scoring &c, std::size_t s, const Move &m) {
-	if (c.turn == 0 && (statChange(m) || m.effect == Effect::Confuse || m.effect == Effect::Paralyse)) {
+	if (c.turn == 0 && setupListed(m.effect)) {
 		c.chance(s, kSetupOdds, kFavour);
 	}
 	return {};

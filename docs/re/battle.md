@@ -6,8 +6,8 @@ Counted 2026-12-13 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists eac
 holds up: 764 of the 926 trainers use only played moves, and 733 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
-abilities, for each of its moves), 737 of the 926 have nothing refused up front; of the 530 the story meets,
-413. Of the story's 124 places, 90 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+abilities, for each of its moves), 742 of the 926 have nothing refused up front; of the 530 the story meets,
+417. Of the story's 124 places, 90 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -705,8 +705,12 @@ the table's):
   stage not 6, -2 when either HP is under 40%, else draw 70, -2. Other steps read conditions the engine refuses (bad
   poison, Leech Seed, Ingrain, Curse).
 
-Flag 3 adds draw 80, +2 on the battle's first turn only, for the set-up effects of its list (every stat-stage effect
-the engine plays, Defense Curl, confusion and Thunder Wave among them). Flag 10 adds draw 128, +2 for the effects of
+Flag 3 adds draw 80, +2 on the battle's first turn only, for the set-up effects of its list at 0x20F2: 10-16, 18-24,
+30, 35, 47, 49-56, 58-67, 79, 84, 108, 109, 118, 156, 165-167, 181, 187, 192, 199, 205, 206, 208, 211, 213, 225, 226,
+240, 252, 258 and 261 (`~/pt-explainer/out/ai-flag3-mean-look-trainers.txt`). For any other effect it neither scores
+nor draws, so the engine counts flag 3 as measured for those. `confirmed` by the setup cases: under flags 0x0F beside
+Tackle, Reflect, Light Screen, Smokescreen and Confuse Ray (in the list) and Mean Look and Swift (not): 72 of 72
+turns the same; with the draw given to the unlisted moves in place of these four, 15 of 38. Flag 10 adds draw 128, +2 for the effects of
 its list: 1, 18, 19, 23, 24, 49, 58, 59, 60, 62, 66 and 67, not String Shot's 20.
 
 `confirmed`: `battle_turns.py`'s f2, f3 and f10 cases, the flags written over the trainer's at every choice (`Case`'s

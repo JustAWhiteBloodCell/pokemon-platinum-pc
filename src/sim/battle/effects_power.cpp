@@ -132,10 +132,19 @@ Result<std::uint16_t> spoutPower(const Context &c, const Move &m, std::uint8_t) 
 	return static_cast<std::uint16_t>(std::max<std::uint32_t>(1, std::uint32_t{m.power} * self.hp / self.maxHp));
 }
 
+// Punishment's power: 60 and 20 more for each stage the target's eight stages are raised in all, at most 200
+// (battle-moves.md, Punishment).
+constexpr std::uint16_t kPunishBase = 60, kPunishStep = 20, kPunishMost = 200;
+Result<std::uint16_t> punishmentPower(const Context &c, const Move &, std::uint8_t target) {
+	const std::uint32_t raised = raisedStages(c.state.battlers[target]);
+	return static_cast<std::uint16_t>(std::min<std::uint32_t>(kPunishBase + kPunishStep * raised, kPunishMost));
+}
+
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 16> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 17> kPowerHooks{{
 	{Effect::Spout, spoutPower},
+	{Effect::Punishment, punishmentPower},
 	{Effect::Gust, aloftPower},
 	{Effect::Twister, aloftPower},
 	{Effect::Earthquake, undergroundPower},

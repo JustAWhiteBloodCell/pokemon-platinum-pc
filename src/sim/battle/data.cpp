@@ -181,7 +181,7 @@ constexpr std::array kDamagingEffects{
     Effect::FalseSwipe, Effect::RapidSpin, Effect::Snore,
     Effect::Payback, Effect::Assurance, Effect::BrickBreak, Effect::Bounce, Effect::Dig, Effect::FuryCutter, Effect::BugBite,
     Effect::KnockOff, Effect::UTurn, Effect::BeatUp,
-    Effect::Chatter, Effect::Uproar, Effect::Rampage, Effect::Brine, Effect::Spout, Effect::RaiseDefenceChance,
+    Effect::Chatter, Effect::Uproar, Effect::Rampage, Effect::Brine, Effect::Spout, Effect::Punishment, Effect::RaiseDefenceChance,
     Effect::Whirlpool, Effect::SpAttackFall, Effect::WringOut, Effect::SolarBeam, Effect::LastResort,
     Effect::RaiseSpAttackChance,
 };
