@@ -16,8 +16,9 @@ results (`totals`, `places`), the rounds by mode (`hasRound`) and the draws' seq
 contest ([re/contest.md](../re/contest.md), C1-C3). `src/sim/contest_acting` plays an Acting turn (appeals, the effects as one handler each, voltage, the share
 bonus, the next order), with `tests/contest_acting_test.cpp`. `src/sim/contest_choice` picks a computer's move and
 judge from the ROM's rules (overlay 17), with `tests/contest_choice_test.cpp`. `src/sim/contest_dance` reads the
-songs and gives a round's tempo, and judges a step (`judge`, `points`), with `tests/contest_dance_test.cpp`. Still to
-come: the Dance's computer dancers (their steps and answers), the stage's state, 257 and the screens.
+songs and gives a round's tempo, judges a step (`judge`, `points`) and plans a computer lead's steps (`planLead`),
+with `tests/contest_dance_test.cpp`. Still to come: the computer backups' answers, the stage's state, 257 and the
+screens.
 
 ## What the script gives and takes
 

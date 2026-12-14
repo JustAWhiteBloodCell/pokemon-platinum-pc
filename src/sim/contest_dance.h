@@ -26,6 +26,9 @@ inline constexpr std::size_t kSongChoiceRecord = 8;
 // Each kind's slots per round (overlay 17, 4 bytes per kind, the slots at +2).
 inline constexpr rom::CodeTable kKindTable{17, 0x17E84};
 inline constexpr std::size_t kKindRecord = 4;
+// The computer dancers' reach by skill (1-4), then the chance in 100 a lead repeats its last direction, by rank.
+inline constexpr rom::CodeTable kDancerTable{17, 0x19940};
+inline constexpr std::size_t kDancerTableBytes = 8;
 
 struct Song {
 	std::uint16_t bpm = 0;
@@ -39,10 +42,12 @@ struct Tables {
 	std::array<std::array<std::uint8_t, kCategories>, kRanks> song{};  // the song of each rank and category
 	std::array<std::array<std::uint8_t, kCategories>, kRanks> kind{};
 	std::array<std::uint8_t, kKinds> slots{};  // step slots per round, two beats each
+	std::array<std::uint8_t, 4> reach{};  // by skill: how far a computer's timing strays, before the rank scales it
+	std::array<std::uint8_t, kRanks> copyChance{};  // in 100, by rank
 	bool operator==(const Tables &) const = default;
 };
-// Reads the three tables. Fails on short tables, a song or kind past its table, a zero tempo and no slots.
-[[nodiscard]] rom::Result<Tables> readTables(rom::Bytes songs, rom::Bytes choice, rom::Bytes kinds);
+// Reads the four tables. Fails on short tables, a song or kind past its table, a zero tempo and no slots.
+[[nodiscard]] rom::Result<Tables> readTables(rom::Bytes songs, rom::Bytes choice, rom::Bytes kinds, rom::Bytes dancers);
 
 // The fixed point the game times a round in: 1/10000 frame.
 inline constexpr std::uint32_t kTimeUnit = 10000;
@@ -55,6 +60,7 @@ struct Tempo {
 	std::uint8_t beats = 0;  // two per slot; the backups answer beats / 2 later
 	std::uint8_t leadSteps = 0;
 	std::array<std::uint8_t, kGrades> thresholds{};
+	std::uint8_t kind = 0;
 	bool operator==(const Tempo &) const = default;
 };
 [[nodiscard]] Tempo tempo(const Tables &tables, std::uint8_t rank, std::uint8_t category);
@@ -82,6 +88,28 @@ struct Nearest {
 // beats / 2 with the same direction count; another direction or no step there is kMissed).
 [[nodiscard]] Step judge(const Tempo &tempo, std::uint16_t frame, std::uint8_t entrant, std::uint8_t direction,
 						 std::optional<std::span<const Step>> leadSteps);
+
+// A computer dancer's own generator: state × 0x6C078965 + 1, the high 16 bits. The stage seeds each computer's with a
+// field draw at each round's start (Draws::field).
+struct DancerLcg {
+	std::uint32_t state = 0;
+	std::uint16_t next() {
+		state = state * 0x6C078965u + 1u;
+		return static_cast<std::uint16_t>(state >> 16);
+	}
+	bool operator==(const DancerLcg &) const = default;
+};
+
+// A computer lead's steps for its round: the frame of each and its direction (0-3; the judged step's is one more).
+struct LeadPlan {
+	std::vector<std::uint16_t> frames;
+	std::vector<std::uint8_t> directions;
+	bool operator==(const LeadPlan &) const = default;
+};
+// Draws a computer lead's steps (re/contest.md, C8): the slots, then each step's lateness in slot order, then the
+// directions. Fails when the round has too few slots for the steps.
+[[nodiscard]] rom::Result<LeadPlan> planLead(const Tables &tables, const Tempo &tempo, std::uint8_t rank,
+											 std::uint8_t skill, DancerLcg &lcg);
 
 // The points a step's value gives its entrant's Dance score.
 [[nodiscard]] int points(std::uint8_t value);

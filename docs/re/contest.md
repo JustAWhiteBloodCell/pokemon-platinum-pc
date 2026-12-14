@@ -15,6 +15,7 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
 | C5 | A computer's Acting choice: the rules (overlay 17 + 0x18AF0) for its position score its moves by condition and target, skill 3 adding the fourth points; a move shown last turn is skipped; four move draws and three judge draws break ties, and when the chosen move pleases no judge one more draw's low byte under 230 (Normal) takes 100 from the player's judge. Conditions 1 and 13 never hold in four turns. | `confirmed` for 12 choices at Normal rank, skill 3; `likely` for the other ranks, skills and conditions not met |
 | C6 | A computer entrant's Visual condition comes from its record in contest_data member 0: the stats at +0x1A (cool, beauty, cute, smart, tough) and sheen at +0x1F, with no held item. | `confirmed` for two records in C3's run |
 | C7 | A Dance round: the song (overlay 17 + 0x17F44, chosen by rank and category at + 0x17FEC) gives a slot of 18,000,000 / BPM in 1/10000 frame, the lead's step count (byte +5) and the four thresholds (bytes +8..+B); the kind (+ 0x17E84) gives 16 or 12 slots, so a round is (slot × slots + 5000) / 10000 frames and has twice as many beats. A step goes to the nearest beat (beat k at (k × slot / 2 + 5000) / 10000, the earlier on a tie); its distance against the thresholds gives grade and value (0,0), (0,1), (1,2), (1,3), else (2,4); a backup's step with no lead step a half-round earlier, or with grade 0 and another direction, is (2,4). Values give 2, 2, 1, 1, 0 points. | `confirmed` for 24 steps of a Normal cool contest; `likely` for kind 1 and the other songs |
+| C8 | A computer lead's steps, from its own generator: slots drawn % (beats / 4), redrawn on 0 or a used one (at Ultra and Master % (beats / 2) of half slots, none next to another, and an odd slot keeps only when one more draw's low byte is ≥ 0x80); in ascending slot order each step's frame is (slot × slot length + 5000) / 10000 plus one draw % (j + 2) − (j / 2 + 1), with j the skill's reach (overlay 17 + 0x19940: 1-4) ×2 Normal, ×1 Great, ÷2 Ultra, ÷3 Master; a step early or W frames late lands W − 1 frames late (W a quarter slot, a sixth for kind 1); the first direction is a draw % 4, each middle one copies the last when a draw % 100 is under the rank's chance (+ 0x19944: 90, 40, 0, 0) else draws % 4, and the last always draws. | `confirmed` at Normal for four plans; `likely` above Normal |
 
 ### C1-C3: a real contest
 
@@ -67,3 +68,14 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
   lead's, so the explainer's direction map (0x0224DD5C) is the identity for kind 0.
 - **Not seen**: kind 1 (Ultra and Master cool and beauty), a backup's grade-1 step in the wrong direction, and the
   computers' own step draws (the explainer is asked to re-read them).
+
+### C8: a computer lead's steps
+
+- **Run**: `tools/harness/contest_dance.py` reads each round's lead plan (0x0224E990: the dancer's generator before
+  and after, its skill, the planned frames and directions).
+- **Seen**: the four plans of a Normal cool contest, three of skill 3 and one of skill 0, are those
+  `tests/contest_dance_test.cpp` plans from the same generator words, draw for draw (the word after matches). Two
+  steps drawn early landed 3 frames after their slot, as the clamp predicts. The fourth round's lead is the player,
+  and the planner ran on the player's record too (generator 0).
+- **Reading**: the explainer's (contest-dance-lead-steps), which these runs fit.
+- **Not seen**: Great, Ultra and Master, kind 1.

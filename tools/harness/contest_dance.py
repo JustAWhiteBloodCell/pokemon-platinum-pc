@@ -1,11 +1,11 @@
-"""The Dance (design/contest.md, Dance; re/contest.md, C7): a Normal cool contest in mode 1 (dressing, Visual, Dance,
+"""The Dance (design/contest.md, Dance; re/contest.md, C7 and C8): a Normal cool contest in mode 1 (dressing, Visual, Dance,
 results), Turtwig given to the empty party; A is pressed for 8 frames in every 64. The state is saved as the Dance's
 main (0x0223DDD4, r0 the process, the app at +0x1C) first runs. As each round's seeds are drawn (0x0223EBB0) the
 app's slot (+0xB04), round length (+0xB08) and lead step count (+0xB1A) are read; the grader (0x0224DD90) is passed
 the thresholds (r1, at the dancer's +0x44); each judged step is read as it is queued (0x0224D6B0, r1 its 10-byte record: time,
-entrant, direction, grade, value, beat, lead or backup). Checked against what tests/contest_dance_test.cpp replays:
-the first two rounds' 24 steps.
-About 4 min. usage: run.sh contest_dance.py ROM
+entrant, direction, grade, value, beat, lead or backup); each round's lead plan is read (EXPECTED_LEADS). Checked
+against what tests/contest_dance_test.cpp replays: the first two rounds' 24 steps and the four lead plans.
+About 5 min. usage: run.sh contest_dance.py ROM
 """
 import sys
 from pathlib import Path
@@ -16,7 +16,8 @@ import script_commands as sc  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
 from script_commands import words  # noqa: E402
 
-DANCE_MAIN, ROUND_SEEDS, GRADER, QUEUE = 0x0223DDD4, 0x0223EBB0, 0x0224DD90, 0x0224D6B0
+DANCE_MAIN, ROUND_SEEDS, GRADER, QUEUE, LEAD = 0x0223DDD4, 0x0223EBB0, 0x0224DD90, 0x0224D6B0, 0x0224E990
+GENERATOR, SKILL, FRAMES, DIRECTIONS = 0x30, 0x39, 0x00, 0x20
 APP_AT, SLOT, ROUND_FRAMES, LEAD_STEPS = 0x1C, 0xB04, 0xB08, 0xB1A
 # song 0's bytes +8..+B (its +4..+7 are 2, 3, 4, 4)
 THRESHOLDS = (2, 2, 3, 3)
@@ -34,6 +35,17 @@ EXPECTED = [
     (166, 2, 2, 0, 0, 22, False), (168, 1, 2, 1, 2, 22, False), (182, 0, 4, 2, 4, 24, False),
     (207, 2, 1, 1, 2, 28, False), (214, 0, 4, 2, 4, 28, False), (214, 1, 1, 2, 4, 28, False),
 ]
+
+# Each round's lead plan (0x0224E990, r1 the dancer: generator +0x30, skill +0x39; read again as the first call
+# returns: frames +0, +4, +8, directions +0x20): the generator before, skill, frames, directions, generator after.
+# The fourth round's lead is the player, whose record the planner runs on too.
+EXPECTED_LEADS = [
+    (0x14F, 3, (17, 31, 63), (1, 1, 2), 0x446E79A4),
+    (0x1CC3, 3, (45, 61, 93), (3, 3, 1), 0xCC653489),
+    (0xB61E, 3, (18, 78, 108), (1, 1, 3), 0x27D387EF),
+    (0x0, 0, (33, 78, 105), (1, 1, 1), 0xDDDD8657),
+]
+FRAMES_RUN = 4400
 
 
 def saved(nds: Nds) -> None:
@@ -57,9 +69,9 @@ def saved(nds: Nds) -> None:
         nds.hook("exec", a, None)
 
 
-def dance(nds: Nds) -> tuple[list, list, list]:
+def dance(nds: Nds, frames: int = FRAMES_RUN) -> tuple[list, list, list, list]:
     nds.load(str(SAVED))
-    process, rounds, grader, steps = [None], [], [], []
+    process, rounds, grader, steps, leads, back = [None], [], [], [], [], [None]
 
     def app() -> int:
         return nds.u32(process[0] + APP_AT)
@@ -75,18 +87,30 @@ def dance(nds: Nds) -> tuple[list, list, list]:
         r = nds.read(nds.register("r1"), 8)
         steps.append((r[0] | r[1] << 8, r[2], r[3], r[4], r[5], r[6], r[7] == 0))
 
+    def on_lead_done(a, n):
+        if leads and len(leads[-1]) == 3:
+            r = leads[-1][2]
+            leads[-1] = (leads[-1][0], leads[-1][1], tuple(nds.u32(r + FRAMES + 4 * i) for i in range(3)),
+                         tuple(nds.read(r + DIRECTIONS, 3)), nds.u32(r + GENERATOR))
+
+    def on_lead(a, n):
+        if back[0] is None:
+            back[0] = nds.register("r14") & ~1
+            nds.hook("exec", back[0], on_lead_done)
+        r = nds.register("r1")
+        leads.append((nds.u32(r + GENERATOR), nds.u8(r + SKILL), r))
+
     hooks = {DANCE_MAIN: lambda a, n: process.__setitem__(0, nds.register("r0")), ROUND_SEEDS: on_seeds,
-             GRADER: on_grade, QUEUE: on_queue}
+             GRADER: on_grade, QUEUE: on_queue, LEAD: on_lead}
     for a, f in hooks.items():
         nds.hook("exec", a, f)
-    for f in range(4000):
+    for f in range(frames):
         nds.hold("a") if f % 64 < 8 else nds.hold()
         nds.run(1)
-        if len(steps) >= len(EXPECTED):
-            break
-    for a in hooks:
-        nds.hook("exec", a, None)
-    return rounds, grader, steps
+    for a in list(hooks) + [back[0]]:
+        if a is not None:
+            nds.hook("exec", a, None)
+    return rounds, grader, steps, leads
 
 
 def main() -> int:
@@ -99,11 +123,15 @@ def main() -> int:
         print("ok  " if ok else "FAIL", what)
 
     saved(nds)
-    rounds, grader, steps = dance(nds)
+    rounds, grader, steps, leads = dance(nds)
+    planned = [x for x in leads if len(x) == 5]
+    check(len(planned) == len(EXPECTED_LEADS), f"{len(planned)} lead plans")
+    for got, want in zip(planned, EXPECTED_LEADS):
+        check(got == want, f"lead from {got[0]:#x}: frames {got[2]}, directions {got[3]}, after {got[4]:#010x}")
     check(len(rounds) >= ROUNDS and all(r == (150000, 240, 3) for r in rounds), f"slot, round, lead steps {rounds}")
     check(bool(grader) and all(g == THRESHOLDS for g in grader), f"thresholds {THRESHOLDS}, the song's bytes +8..+B")
-    check(len(steps) == len(EXPECTED), f"{len(steps)} steps")
-    for got, want in zip(steps, EXPECTED):
+    check(len(steps) >= len(EXPECTED), f"{len(steps)} steps")
+    for got, want in zip(steps[:len(EXPECTED)], EXPECTED):
         check(got == want, f"step {got}")
     return 1 if failed else 0
 

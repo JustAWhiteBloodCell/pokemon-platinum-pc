@@ -1,5 +1,6 @@
 #include "sim/contest_dance.h"
 
+#include <algorithm>
 #include <format>
 
 namespace pt::sim::contest::dance {
@@ -11,6 +12,12 @@ constexpr std::size_t kBpmAt = 2, kLeadStepsAt = 5, kThresholdsAt = 8, kSlotsAt 
 constexpr std::array<std::uint8_t, kGrades + 1> kGradeOf{0, 0, 1, 1, 2};
 constexpr std::uint8_t kMissedGrade = 2;
 constexpr std::array<int, kMissed + 1> kPoints{2, 2, 1, 1, 0};
+constexpr std::size_t kCopyChanceAt = 4;
+constexpr std::uint8_t kUltra = 2, kDirections = 4, kHundred = 100;
+// How late a step may land: a quarter slot for kind 0, a sixth for kind 1.
+constexpr std::array<std::uint32_t, kKinds> kLatenessDivisor{4, 6};
+// The odd-slot draw at Ultra and Master: its low byte under this starts the slot over.
+constexpr std::uint8_t kOddSlotKeep = 0x80;
 
 rom::Error tooShort(const char *what, std::size_t size, std::size_t need) {
 	return rom::Error{std::format("the Dance's {} table: {} bytes, not {}", what, size, need)};
@@ -22,7 +29,10 @@ std::uint16_t beatFrame(const Tempo &tempo, std::uint32_t beat) {
 
 }  // namespace
 
-rom::Result<Tables> readTables(rom::Bytes songs, rom::Bytes choice, rom::Bytes kinds) {
+rom::Result<Tables> readTables(rom::Bytes songs, rom::Bytes choice, rom::Bytes kinds, rom::Bytes dancers) {
+	if (dancers.size() < kDancerTableBytes) {
+		return std::unexpected(tooShort("dancers", dancers.size(), kDancerTableBytes));
+	}
 	if (songs.size() < kSongs * kSongRecord) {
 		return std::unexpected(tooShort("songs", songs.size(), kSongs * kSongRecord));
 	}
@@ -62,6 +72,8 @@ rom::Result<Tables> readTables(rom::Bytes songs, rom::Bytes choice, rom::Bytes k
 			return std::unexpected(rom::Error{std::format("Dance kind {}: no slots", k)});
 		}
 	}
+	std::copy_n(dancers.begin(), out.reach.size(), out.reach.begin());
+	std::copy_n(dancers.begin() + kCopyChanceAt, out.copyChance.size(), out.copyChance.begin());
 	return out;
 }
 
@@ -71,7 +83,8 @@ Tempo tempo(const Tables &tables, std::uint8_t rank, std::uint8_t category) {
 	Tempo t{.slot = kSlotTimeAtOneBpm / song.bpm,
 			.beats = static_cast<std::uint8_t>(2 * slots),
 			.leadSteps = song.leadSteps,
-			.thresholds = song.thresholds};
+			.thresholds = song.thresholds,
+			.kind = tables.kind[rank % kRanks][category % kCategories]};
 	t.roundFrames = static_cast<std::uint16_t>((t.slot * slots + kTimeUnit / 2) / kTimeUnit);
 	return t;
 }
@@ -111,6 +124,64 @@ Step judge(const Tempo &tempo, std::uint16_t frame, std::uint8_t entrant, std::u
 		}
 	}
 	return s;
+}
+
+rom::Result<LeadPlan> planLead(const Tables &tables, const Tempo &tempo, std::uint8_t rank, std::uint8_t skill,
+							   DancerLcg &lcg) {
+	const bool fine = rank >= kUltra;  // half slots, none next to another
+	const std::uint32_t usable = fine ? tempo.beats / 2u : tempo.beats / 4u;
+	const std::uint32_t slot = fine ? tempo.slot / 2 : tempo.slot;
+	const std::uint32_t room = fine ? (usable - 1) / 2 : usable - 1;  // slot 0 is never used
+	if (tempo.leadSteps > room) {
+		return std::unexpected(rom::Error{std::format("a Dance lead of {} steps in {} slots", tempo.leadSteps, usable)});
+	}
+	std::vector<bool> used(usable);
+	for (std::uint8_t i = 0; i < tempo.leadSteps;) {
+		const std::uint32_t s = lcg.next() % usable;
+		if (s == 0 || used[s]) {
+			continue;
+		}
+		if (fine) {
+			if (used[s - 1] || (s + 1 < usable && used[s + 1])) {
+				continue;
+			}
+			if (s % 2 == 1 && (lcg.next() & 0xFF) < kOddSlotKeep) {
+				continue;
+			}
+		}
+		used[s] = true;
+		++i;
+	}
+	const std::uint32_t late = (tempo.slot / kLatenessDivisor[tempo.kind % kKinds] + kTimeUnit / 2) / kTimeUnit;
+	const int multiplied = tables.reach[skill % tables.reach.size()];
+	const std::array<int, kRanks> scaled{multiplied * 2, multiplied, multiplied / 2, multiplied / 3};
+	const int reach = scaled[rank % kRanks];
+	LeadPlan plan;
+	for (std::uint32_t s = 1; s < usable; ++s) {
+		if (!used[s]) {
+			continue;
+		}
+		const int base = static_cast<int>((s * slot + kTimeUnit / 2) / kTimeUnit);
+		int t = std::max(0, base + lcg.next() % (reach + 2) - (reach / 2 + 1));
+		// Early or too late lands at the slot's last frame.
+		if (t < base || static_cast<std::uint32_t>(t - base) >= late) {
+			t = base + static_cast<int>(late) - 1;
+		}
+		plan.frames.push_back(static_cast<std::uint16_t>(t));
+	}
+	if (tempo.leadSteps == 0) {
+		return plan;
+	}
+	plan.directions.push_back(static_cast<std::uint8_t>(lcg.next() % kDirections));
+	for (std::uint8_t i = 1; i < tempo.leadSteps; ++i) {
+		const bool last = i + 1 == tempo.leadSteps;
+		if (!last && lcg.next() % kHundred < tables.copyChance[rank % kRanks]) {
+			plan.directions.push_back(plan.directions.back());
+		} else {
+			plan.directions.push_back(static_cast<std::uint8_t>(lcg.next() % kDirections));
+		}
+	}
+	return plan;
 }
 
 int points(std::uint8_t value) { return value <= kMissed ? kPoints[value] : 0; }

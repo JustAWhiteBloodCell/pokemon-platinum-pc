@@ -1,5 +1,5 @@
 // The Dance's tables, tempo and judging (docs/design/contest.md, Dance): synthetic tables, and the steps a real
-// contest's first two rounds judged (tools/harness/contest_dance.py).
+// contest's first two rounds judged and the computer leads' plans (tools/harness/contest_dance.py).
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -24,6 +24,7 @@ struct Blobs {
 	std::vector<std::uint8_t> songs = std::vector<std::uint8_t>(sd::kSongs * sd::kSongRecord);
 	std::vector<std::uint8_t> choice = std::vector<std::uint8_t>(std::size_t{sd::kRanks} * sc::kCategories * sd::kSongChoiceRecord);
 	std::vector<std::uint8_t> kinds = std::vector<std::uint8_t>(sd::kKinds * sd::kKindRecord);
+	std::vector<std::uint8_t> dancers{1, 2, 3, 4, 90, 40, 0, 0};
 };
 
 Blobs blobs() {
@@ -44,9 +45,32 @@ Blobs blobs() {
 	return b;
 }
 
+// A lead at Master: slots of 7.5 frames, none next to another, each step 0-3 frames after its slot; and a lead of
+// more steps than the slots hold is refused.
+void leads(const sd::Tables &t) {
+	const sd::Tempo master = sd::tempo(t, kMaster, kCool);
+	for (std::uint32_t seed = 0; seed < 64; ++seed) {
+		sd::DancerLcg lcg{seed};
+		auto plan = sd::planLead(t, master, kMaster, 3, lcg);
+		PT_CHECK(plan && plan->frames.size() == master.leadSteps && plan->directions.size() == master.leadSteps);
+		if (!plan) {
+			continue;
+		}
+		for (std::size_t i = 0; i < plan->frames.size(); ++i) {
+			const int slot = plan->frames[i] * 2 / 15;
+			PT_CHECK(slot > 0 && plan->directions[i] < 4);
+			PT_CHECK(i == 0 || plan->frames[i] - plan->frames[i - 1] > 8);
+		}
+	}
+	sd::Tempo crowded = master;
+	crowded.leadSteps = 6;
+	sd::DancerLcg lcg{1};
+	PT_CHECK(!sd::planLead(t, crowded, kMaster, 3, lcg));
+}
+
 void tables() {
 	Blobs b = blobs();
-	auto t = sd::readTables(b.songs, b.choice, b.kinds);
+	auto t = sd::readTables(b.songs, b.choice, b.kinds, b.dancers);
 	PT_CHECK(t.has_value());
 	if (!t) {
 		return;
@@ -57,18 +81,21 @@ void tables() {
 	const sd::Tempo master = sd::tempo(*t, kMaster, kCute);
 	PT_CHECK(master.roundFrames == 180 && master.beats == 24 && master.leadSteps == 3);
 	// Short tables, a song past the table, no tempo, no slots.
-	PT_CHECK(!sd::readTables(rom::Bytes(b.songs).first(b.songs.size() - 1), b.choice, b.kinds));
-	PT_CHECK(!sd::readTables(b.songs, rom::Bytes(b.choice).first(8), b.kinds));
-	PT_CHECK(!sd::readTables(b.songs, b.choice, rom::Bytes(b.kinds).first(4)));
+	PT_CHECK(!sd::readTables(rom::Bytes(b.songs).first(b.songs.size() - 1), b.choice, b.kinds, b.dancers));
+	PT_CHECK(!sd::readTables(b.songs, rom::Bytes(b.choice).first(8), b.kinds, b.dancers));
+	PT_CHECK(!sd::readTables(b.songs, b.choice, rom::Bytes(b.kinds).first(4), b.dancers));
 	Blobs bad = blobs();
 	bad.choice[0] = sd::kSongs;
-	PT_CHECK(!sd::readTables(bad.songs, bad.choice, bad.kinds));
+	PT_CHECK(!sd::readTables(bad.songs, bad.choice, bad.kinds, bad.dancers));
 	bad = blobs();
 	bad.songs[2] = 0;
-	PT_CHECK(!sd::readTables(bad.songs, bad.choice, bad.kinds));
+	PT_CHECK(!sd::readTables(bad.songs, bad.choice, bad.kinds, bad.dancers));
 	bad = blobs();
 	bad.kinds[2] = 0;
-	PT_CHECK(!sd::readTables(bad.songs, bad.choice, bad.kinds));
+	PT_CHECK(!sd::readTables(bad.songs, bad.choice, bad.kinds, bad.dancers));
+	PT_CHECK(!sd::readTables(b.songs, b.choice, b.kinds, rom::Bytes(b.dancers).first(7)));
+	PT_CHECK(t->reach[3] == 4 && t->copyChance[1] == 40);
+	leads(*t);
 }
 
 // Beats every 7.5 frames at 120 BPM: beat k at (75000k + 5000) / 10000, the earlier beat on a tie.
@@ -141,6 +168,40 @@ void replaysTheGame(const sd::Tempo &t) {
 	}
 }
 
+// The leads the harness saw at Normal (song 0): the dancer's generator before, its skill, the frames and directions
+// it planned, and the generator after.
+struct SeenLead {
+	std::uint32_t seed;
+	std::uint8_t skill;
+	std::array<std::uint16_t, 3> frames;
+	std::array<std::uint8_t, 3> directions;
+	std::uint32_t after;
+};
+constexpr std::array<SeenLead, 4> kSeenLeads{{
+	{0x14f, 3, {17, 31, 63}, {1, 1, 2}, 0x446e79a4},
+	{0x1cc3, 3, {45, 61, 93}, {3, 3, 1}, 0xcc653489},
+	{0xb61e, 3, {18, 78, 108}, {1, 1, 3}, 0x27d387ef},
+	{0x0, 0, {33, 78, 105}, {1, 1, 1}, 0xdddd8657},
+}};
+
+void replaysTheLeads(const sd::Tables &t, const sd::Tempo &normal) {
+	for (const SeenLead &seen : kSeenLeads) {
+		sd::DancerLcg lcg{seen.seed};
+		auto plan = sd::planLead(t, normal, kNormal, seen.skill, lcg);
+		PT_CHECK(plan.has_value());
+		if (!plan) {
+			continue;
+		}
+		const bool same = std::ranges::equal(plan->frames, seen.frames) &&
+						  std::ranges::equal(plan->directions, seen.directions) && lcg.state == seen.after;
+		if (!same) {
+			std::printf("lead from %#x: frames %u %u %u, the game's %u %u %u\n", seen.seed, plan->frames[0],
+						plan->frames[1], plan->frames[2], seen.frames[0], seen.frames[1], seen.frames[2]);
+		}
+		PT_CHECK(same);
+	}
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -155,11 +216,12 @@ void playersRom() {
 	auto songs = rom::codeAt(*image, sd::kSongTable, sd::kSongs * sd::kSongRecord);
 	auto choice = rom::codeAt(*image, sd::kSongChoiceTable, std::size_t{sd::kRanks} * sc::kCategories * sd::kSongChoiceRecord);
 	auto kinds = rom::codeAt(*image, sd::kKindTable, sd::kKinds * sd::kKindRecord);
-	PT_CHECK(songs && choice && kinds);
-	if (!songs || !choice || !kinds) {
+	auto dancers = rom::codeAt(*image, sd::kDancerTable, sd::kDancerTableBytes);
+	PT_CHECK(songs && choice && kinds && dancers);
+	if (!songs || !choice || !kinds || !dancers) {
 		return;
 	}
-	auto t = sd::readTables(*songs, *choice, *kinds);
+	auto t = sd::readTables(*songs, *choice, *kinds, *dancers);
 	PT_CHECK(t.has_value());
 	if (!t) {
 		return;
@@ -170,6 +232,7 @@ void playersRom() {
 	PT_CHECK((normal.thresholds == std::array<std::uint8_t, 4>{2, 2, 3, 3}));
 	std::printf("contest_dance_test: the player's ROM: Normal round %u frames\n", normal.roundFrames);
 	replaysTheGame(normal);
+	replaysTheLeads(*t, normal);
 }
 
 }  // namespace
