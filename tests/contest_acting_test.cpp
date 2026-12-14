@@ -125,9 +125,49 @@ void effects() {
 	PT_CHECK(!sa::playTurn(r, {show(5, 0, 3), show(6, 0, 0), show(7, 0, 0), show(8, 0, 0)}, base(), d));
 }
 
+// tools/harness/contest_acting.py's contest (Normal, cool): the four turns' choices as the game took them, and what
+// it gave. Base points as the effect table has them: effect 1 20, 5 30, 11 0, 13 20, 17 20. The special judge is
+// not judge 0 (its bonus there was 50).
+void replaysTheGame() {
+	sa::BasePoints b{};
+	b[1] = 20;
+	b[5] = 30;
+	b[13] = 20;
+	b[17] = 20;
+	constexpr std::uint8_t kTough = 4, kCute = 2, kSmart = 3;
+	struct Seen {
+		std::array<sa::Choice, sc::kEntrants> choices;
+		std::array<int, sc::kEntrants> appeal;
+		std::array<std::int8_t, sa::kJudges> voltage;
+		std::array<std::uint8_t, sc::kEntrants> next;
+	};
+	const std::array<Seen, sa::kTurns> seen{{
+		{{show(33, kTough, 2, 5), show(98, kCoolKind, 0, 1), show(97, kCoolKind, 1, 1), show(209, kCoolKind, 0, 5)},
+		 {60, 40, 50, 50}, {20, 10, 0}, {2, 1, 3, 0}},
+		{{show(110, kCute, 0, 13), show(84, kCoolKind, 1, 5), show(98, kCoolKind, 0, 1), show(268, kSmart, 2, 11)},
+		 {40, 60, 40, 30}, {20, 20, 0}, {2, 3, 0, 1}},
+		{{show(33, kTough, 2, 5), show(98, kCoolKind, 0, 1), show(97, kCoolKind, 0, 1), show(209, kCoolKind, 1, 5)},
+		 {60, 40, 40, 90}, {40, 30, 0}, {1, 2, 0, 3}},
+		{{show(110, kCute, 0, 13), show(85, kCoolKind, 0, 17), show(98, kCoolKind, 0, 1), show(422, kSmart, 1, 5)},
+		 {30, 100, 30, 60}, {0, 20, 0}, {1, 2, 0, 3}},
+	}};
+	sa::Round r{.category = 0, .specialJudge = 2};
+	sc::Draws d{0};
+	for (std::size_t turn = 0; turn < seen.size(); ++turn) {
+		auto t = sa::playTurn(r, seen[turn].choices, b, d);
+		PT_CHECK(t && t->appeal == seen[turn].appeal);
+		PT_CHECK(r.voltage == seen[turn].voltage);
+		if (turn + 1 < seen.size()) {
+			PT_CHECK(r.order == seen[turn].next);
+		}
+	}
+	PT_CHECK((r.total == std::array<int, sc::kEntrants>{190, 240, 160, 230}));
+}
+
 }  // namespace
 
 int main() {
+	replaysTheGame();
 	reads();
 	plainTurn();
 	fullVoltage();

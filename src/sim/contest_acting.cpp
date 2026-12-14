@@ -38,8 +38,6 @@ struct Context {
 	std::array<bool, kEntrants> &noRise;  // effect 13 for the performers after it
 	std::array<bool, kEntrants> &noFall;  // effect 19
 	std::array<bool, kEntrants> &doubleNext;
-	int &firsts;
-	int &lasts;
 	Draws &draws;
 	const std::array<int, kEntrants> &shown;  // each appeal before the last effects
 
@@ -65,14 +63,16 @@ struct Effect {
 };
 
 int none(Context &) { return 0; }
+// Every performer to go first shares one key, so among them the later goes earlier (tools/harness/contest_acting.py,
+// turns 1 and 3); the same for last.
 int goesFirst(Context &c) {
 	c.next[c.entrant] = NextOrder::First;
-	c.keys[c.entrant] = kFirstKey + c.firsts++;
+	c.keys[c.entrant] = kFirstKey;
 	return 0;
 }
 int goesLast(Context &c) {
 	c.next[c.entrant] = NextOrder::Last;
-	c.keys[c.entrant] = kLastKey + c.lasts++;
+	c.keys[c.entrant] = kLastKey;
 	return 0;
 }
 int perSharer(Context &c) { return 20 * c.others(); }
@@ -187,11 +187,10 @@ rom::Result<Turn> playTurn(Round &round, const std::array<Choice, kEntrants> &ch
 	std::array<NextOrder, kEntrants> order{};
 	std::array<int, kEntrants> keys{};
 	std::array<bool, kEntrants> noRise{}, noFall{}, doubleNext{};
-	int firsts = 0, lasts = 0;
 	std::array<int, kEntrants> shown{};
 	const auto context = [&](std::uint8_t position) {
 		return Context{next, choices, position, next.order[position], out.appeal, out.voltageBonus, order, keys,
-					   noRise, noFall, doubleNext, firsts, lasts, draws, shown};
+					   noRise, noFall, doubleNext, draws, shown};
 	};
 	for (std::uint8_t p = 0; p < kEntrants; ++p) {
 		Context c = context(p);
@@ -205,13 +204,13 @@ rom::Result<Turn> playTurn(Round &round, const std::array<Choice, kEntrants> &ch
 		if (round.doubled[k]) {
 			appeal *= 2;
 		}
-		// The judge's reaction: the voltage moves by the kind, unless an earlier effect stops it.
+		// The judge's reaction: the voltage moves by the kind, unless an earlier effect stops it; a full judge stays
+		// full until the turn ends (tools/harness/contest_acting.py, turn 3).
 		std::int8_t &volts = next.voltage[own.judge];
 		const std::int8_t delta = c.delta(own.kind);
-		if ((delta > 0 && !noRise[k]) || (delta < 0 && !noFall[k])) {
-			const bool wasFull = volts >= kVoltageFull;
+		if (volts < kVoltageFull && ((delta > 0 && !noRise[k]) || (delta < 0 && !noFall[k]))) {
 			volts = static_cast<std::int8_t>(std::clamp(volts + delta, 0, static_cast<int>(kVoltageFull)));
-			if (!wasFull && volts == kVoltageFull) {
+			if (volts == kVoltageFull) {
 				out.voltageBonus[k] = own.judge == round.specialJudge ? kSpecialFullBonus : kFullBonus;
 				appeal += out.voltageBonus[k];
 			}

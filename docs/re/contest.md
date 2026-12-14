@@ -11,6 +11,7 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
 | C1 | The contest's work keeps a 12-byte record per entrant k at +0x124 + 12k: the Visual condition value (s16, +0x128), the Visual dress-up value (s16, +0x12A), the Dance score (+0x12C), the Acting score (+0x12E) and the place, 0 for first (byte, +0x130). | `confirmed` (C3's run, all but Dance) |
 | C2 | A Visual score is the condition thresholds reached at the rank (Normal: 10, 20, … 80), plus 0 for no dress-up, else 1 and the dress-up thresholds passed (Normal: 3, 5, 8). | `confirmed` for Normal rank, values 0/0, 15/6 and 19/6; `likely` for the other ranks |
 | C3 | The results turn each round's scores s, with the round's weight w by mode (mode 0: Visual 6000, Acting 4000), into points (s × (w / best) + 50) / 100, then 100 × points / best points, then × (w × 192 + 5000) / 10000 / 100; the total is the sum. Places go by total, highest first. | `confirmed` for mode 0; `likely` for the other modes' weights |
+| C4 | An Acting turn: each appeal is the effect's base points and what the effect adds, doubled after effect 11; the judge's voltage moves 10 up for the category's kind and down for the two after the next, and a judge at 50 stays full to the turn's end (+50 to the one who fills it), then 0; the share bonus is 30, 20, 10, 0 for 0-3 others on the judge; the next order is the lowest appeal first, effect 1's users first, and among equal keys the later performer earlier. | `confirmed` for effects 1, 5, 11, 13 and 17 in C4's run; `likely` for the other effects and the special judge's 80 |
 
 ### C1-C3: a real contest
 
@@ -23,3 +24,14 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
   95, 100, 67, 85; totals 73, 192, 166, 180; places 3, 0, 2, 1. A plain 100 × s / best would give 68 and 86. The
   pokes (k0 219; k1 230, F = 17) gave the points, percentages, totals and places the model predicts.
 - **Not seen**: equal totals, so the tie draws are not checked; Dance; a round whose best score is 0.
+
+### C4: Acting's turns
+
+- **Run**: `tools/harness/contest_acting.py` saves a state as Acting starts in contest_stage.py's contest, then plays
+  the four turns with A and touches, reading each turn's records, voltages, order and totals as the next order is
+  sorted (0x02243B0C).
+- **Seen**: the choices, appeals, voltages and orders that `tests/contest_acting_test.cpp` replays; the sim gives
+  the same four turns and the totals 190, 240, 160, 230. Two rules came from it: effect 1's two users in turn 1 went
+  in the reverse order (one key for all), and in turn 4 a cute move after judge 0 filled left it full.
+- **Not seen**: the special judge's 80, effects other than 1, 5, 11, 13 and 17, and the computers' choices against
+  the rules (their moves and draws are not yet logged).
