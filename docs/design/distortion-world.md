@@ -3,11 +3,11 @@
 How the engine plays the Distortion World's field (zones 573-583), which the game runs in its own map code, overlay 9.
 What the game does, with evidence, is in [docs/re/distortion-world.md](../re/distortion-world.md); this page is how
 our code does it. Status: the data is read (`src/formats/tornworld.*`); the walk on the planes, the transitions, the
-step triggers with every op but 4 and 10, and the fixed spots are built and tested on synthetic zones, and play calls
-them. Not built: the lifts, the press sequences of zones 577 and 579 (ops 4 and 10), and the view. Op 2 names a zone,
-but the field puts up listed people of the current zone only, so 574's op 2 (a person of 575) is not right yet. The
-harness checks the way in and the first lift (`tools/harness/distortion_lift.py`). 190's tile into these zones is the
-shared space's: the script runner takes off the zone's origin (`script::Input::originOf`, which play fills from the
+step triggers with every op but 4 and 10, the fixed spots and the lifts between zones are built and tested on synthetic
+zones, and play calls them. Not built: the press sequences of zones 577 and 579 (ops 4 and 10), and the view. Op 2 names
+a zone, but the field puts up listed people of the current zone only, so 574's op 2 (a person of 575) is not right yet.
+The harness checks the way in and the first lift (`tools/harness/distortion_lift.py`). 190's tile into these zones is
+the shared space's: the script runner takes off the zone's origin (`script::Input::originOf`, which play fills from the
 zones' data), as the field keeps the zone grid's tile.
 
 ## What play lacks today
@@ -48,10 +48,11 @@ it:
 | `region` | the current region's index in the zone's list, or none |
 | `turn` | a plane transition being played: its record and the frame |
 | `sequence` | a sequence being played: where it came from (zone and row), the op, the step routine within the op and that routine's counter |
+| `ride` | a lift's ride: the zone it started in, the lift's index in that zone's list, and the frames since the step onto it ended |
 
-`plane` and `region` are what the game saves in its kind-9 data (region in bits 25-28). A zone change clears them all.
-Op 8 and condition kind 7 use event flags 0x9AE and up, which the scripts' state keeps. A lift's ride will add its own
-field.
+`plane` and `region` are what the game saves in its kind-9 data (region in bits 25-28). A zone change clears them all,
+but for a ride, which goes on into the zone its lift leads to. Op 8 and condition kind 7 use event flags 0x9AE and up,
+which the scripts' state keeps.
 
 ## Rules
 
@@ -96,16 +97,28 @@ next routine in this frame), later (the next routine next frame) or done (the ne
 An op not built fails with its number, so play stops plainly rather than going on wrong. Every frame count is the
 explainer's reading, not measured; ops 13's and 14's are taken as op 12's (a guess), and the hop's as the walk's 23.
 
+## Lifts
+
+`parseLifts` reads overlay 9's lift lists and ride rows (`src/sim/distortion_rom.cpp`); `src/sim/distortion_lift.cpp`
+plays them. After a step, `rideLift` starts the ride of a lift on the player's x and z that rides (kind 0 or 1) and
+whose condition holds (kind 0xB always, 0-8 as a trigger's; 9 and 10, whose tests are not read, never), and puts the
+player at the lift's height, as the map has no ground under it. `rideFrame` then moves the height a step of the row's
+speed every 2 frames from frame 53, for the move over the speed (128 steps for 32 tiles); on the frame after the step
+past half the move the zone becomes the one the other end (the lift with the same link) is in, the field's tile taken
+to its grid; after the last step the ride ends. The game's two late steps as the zone loads are not kept. The riders
+(Giratina's shadow in 573) and the ride's sound are not made.
+
 ## Hooks in play's step
 
 In a zone of tw_arc's index, `Game::distortionStep` runs in place of the field's step when:
 
-1. a transition or a sequence runs: `frame`, and the pad is not read;
+1. a transition, a sequence or a ride runs: `frame`, and the pad is not read;
 2. no script runs, the player stands on a decision frame and a direction is held: `press`, which may use the frame;
 3. the plane is 2-5: `walk`.
 
 Otherwise the field's step runs as anywhere else. After `endStep`, `Game::distortionAfter` clears the Distortion
-World's state on a zone change, and after a step to a new tile runs `afterStep` and the fixed spots.
+World's state on a zone change but for a ride, and after a step to a new tile starts a lift's ride, or else runs
+`afterStep` and the fixed spots. `enterFrom` takes a ride's zone change as a walk across the border, not a warp.
 
 The hop on 0x5A-0x5D in plane 1 belongs in the walk's rules (`scripts/field/step.lua`): in zones 573-583 a walker
 facing such a tile the way it names leaps 3 tiles over it, blocked or not. It is not made yet (the rules' state does
@@ -114,10 +127,12 @@ hop over (19, 40) and (19, 41). Zone 573's map has ground heights on only 111 of
 there, which the triggers compare, is also open (asked of the explainer).
 
 `play_test` checks zone 581's trigger in play: with 0x4055 at 8, a step onto grid (10, 44) starts script 4 and, when
-it ends, sets 0x4055 to 9.
+it ends, sets 0x4055 to 9. It checks 573's lift too: a step down from grid (19, 43) rides into 574, the zone changing
+182 frames after the step ends and the ride ending 307 frames after, on (40, 257, 54) of the shared space, as the
+harness measured.
 
 ## Checks
 
 Tests build synthetic zones (a region, a transition, a trigger list) and run the rules on them; with PT_ROM, the
-ROM's tables are read whole. Harness checks (re, Harness checks) are run from the story's path into zone 573, never by
-command 190.
+ROM's tables are read whole. Harness checks (re, Harness checks) are run from the story's path into zone 573: 221's own
+tail, as `tools/harness/distortion_lift.py` runs it.

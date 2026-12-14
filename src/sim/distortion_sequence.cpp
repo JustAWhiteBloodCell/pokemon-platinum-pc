@@ -249,24 +249,6 @@ const std::array<std::vector<Routine>, kOpCount> &routines() {
 	return table;
 }
 
-// Whether a trigger row's condition holds (distortion-world.md, Step triggers and sequences): as a listed person's,
-// with kind 6 never and kind 7 an event flag from kFirstSequenceFlag clear.
-Result<bool> holds(const Trigger &t, const FieldState &field, const script::ScriptState &scripts) {
-	switch (t.when) {
-	case ListedWhen::Added:
-		return false;
-	case ListedWhen::FlagClear: {
-		auto on = script::flag(scripts, static_cast<std::uint16_t>(kFirstSequenceFlag + t.value));
-		if (!on) {
-			return fail(on.error().message);
-		}
-		return !*on;
-	}
-	default:
-		return listedUp(ListedRecord{t.when, t.value, {}}, scripts, false, field.distortion);
-	}
-}
-
 // A frame of the transition being played: the move is made at its last frame.
 Asked turnFrame(const Zone &zone, FieldState &field, State &state) {
 	Asked asked;
@@ -308,6 +290,24 @@ constexpr std::array<Spot, 2> kSpots{{
 
 }  // namespace
 
+// Whether a trigger row's or a lift's condition holds (distortion-world.md, Step triggers and sequences): as a listed
+// person's, with kind 6 never and kind 7 an event flag from kFirstSequenceFlag clear.
+Result<bool> holds(ListedWhen when, std::uint16_t value, const FieldState &field, const script::ScriptState &scripts) {
+	switch (when) {
+	case ListedWhen::Added:
+		return false;
+	case ListedWhen::FlagClear: {
+		auto on = script::flag(scripts, static_cast<std::uint16_t>(kFirstSequenceFlag + value));
+		if (!on) {
+			return fail(on.error().message);
+		}
+		return !*on;
+	}
+	default:
+		return listedUp(ListedRecord{when, value, {}}, scripts, false, field.distortion);
+	}
+}
+
 std::optional<Facing> wayOf(const FieldInput &input) {
 	if (input.dz != 0) {
 		return input.dz < 0 ? Facing::Up : Facing::Down;
@@ -345,7 +345,7 @@ Result<void> afterStep(const Zone &zone, const FieldState &field, State &state, 
 		if (t.at != at) {
 			continue;
 		}
-		auto up = holds(t, field, scripts);
+		auto up = holds(t.when, t.value, field, scripts);
 		if (!up) {
 			return std::unexpected(up.error());
 		}
@@ -363,6 +363,12 @@ Result<Asked> frame(const Tables &tables, const Zone &zone, FieldState &field, S
 		return turnFrame(zone, field, state);
 	}
 	Asked asked;
+	if (state.ride) {
+		if (auto rode = rideFrame(tables, field, state); !rode) {
+			return std::unexpected(rode.error());
+		}
+		return asked;
+	}
 	if (!state.sequence) {
 		return asked;
 	}

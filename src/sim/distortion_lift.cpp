@@ -1,0 +1,111 @@
+#include <algorithm>
+#include <cstdlib>
+#include <format>
+#include <string>
+#include <utility>
+
+#include "sim/distortion.h"
+
+// The Distortion World's lifts between zones (docs/design/distortion-world.md, Lifts).
+namespace pt::sim::distortion {
+namespace {
+
+std::unexpected<rom::Error> fail(std::string message) {
+	return std::unexpected(rom::Error{std::move(message)});
+}
+
+
+// The other end of a lift: the lift with its link in another zone.
+std::optional<std::pair<std::uint16_t, const Lift *>> otherEnd(const Tables &tables, std::uint16_t zone,
+															   const Lift &lift) {
+	for (const auto &[number, list] : tables.lifts) {
+		if (number == zone) {
+			continue;
+		}
+		const auto end = std::ranges::find(list, lift.link, &Lift::link);
+		if (end != list.end()) {
+			return std::pair{number, &*end};
+		}
+	}
+	return std::nullopt;
+}
+
+// The steps of a ride's move: the move over the speed (rides move in y only; parseLifts refuses others).
+std::uint16_t stepsOf(const RideRow &row) {
+	if (row.speed[1] == 0) {
+		return 0;
+	}
+	return static_cast<std::uint16_t>(std::abs(row.move.y) * FieldWorld::kTileUnits / std::abs(row.speed[1]));
+}
+
+}  // namespace
+
+Result<bool> rideLift(const Tables &tables, std::uint16_t number, const Zone &zone, FieldState &field, State &state,
+					  const script::ScriptState &scripts) {
+	const auto list = tables.lifts.find(number);
+	if (list == tables.lifts.end()) {
+		return false;
+	}
+	const Tile at = tileOf(zone, field);
+	for (std::size_t i = 0; i < list->second.size(); ++i) {
+		const Lift &l = list->second[i];
+		if (l.kind == LiftKind::Platform || l.at.x != at.x || l.at.z != at.z) {
+			continue;
+		}
+		// Kinds 9 and 10 the overlay tests too; what they test is not read (distortion-world.md, Lifts).
+		bool up = l.when == kLiftAlways;
+		if (l.when < kListedKinds) {
+			auto held = holds(static_cast<ListedWhen>(l.when), static_cast<std::uint16_t>(l.value), field, scripts);
+			if (!held) {
+				return std::unexpected(held.error());
+			}
+			up = *held;
+		}
+		if (up) {
+			state.ride = Ride{number, static_cast<std::uint8_t>(i), 0};
+			field.y = (l.at.y - zone.origin.y) * FieldWorld::kTileUnits;
+			return true;
+		}
+	}
+	return false;
+}
+
+Result<void> rideFrame(const Tables &tables, FieldState &field, State &state) {
+	Ride &r = *state.ride;
+	const auto list = tables.lifts.find(r.zone);
+	if (list == tables.lifts.end() || r.lift >= list->second.size()) {
+		return fail(std::format("distortion: no lift {} in zone {}", r.lift, r.zone));
+	}
+	const Lift &lift = list->second[r.lift];
+	if (lift.row >= tables.rides.size()) {
+		return fail(std::format("distortion: no ride row {}", lift.row));
+	}
+	const RideRow &row = tables.rides[lift.row];
+	const std::uint16_t steps = stepsOf(row);
+	++r.frame;
+	if (r.frame < kRideStart || (r.frame - kRideStart) % kRideEvery != 0) {
+		// The zone changes on the frame after the step past half the move.
+		const auto done = r.frame < kRideStart ? 0 : (r.frame - kRideStart) / kRideEvery + 1;
+		if (r.frame > kRideStart && done == steps / 2 + 1 && field.zone == r.zone) {
+			const auto end = otherEnd(tables, r.zone, lift);
+			const auto from = tables.zones.find(r.zone);
+			const auto to = end ? tables.zones.find(end->first) : tables.zones.end();
+			if (from == tables.zones.end() || to == tables.zones.end()) {
+				return fail(std::format("distortion: lift {} of zone {} leads nowhere", r.lift, r.zone));
+			}
+			field.zone = end->first;
+			field.x += from->second.origin.x - to->second.origin.x;
+			field.z += from->second.origin.z - to->second.origin.z;
+			field.y += (from->second.origin.y - to->second.origin.y) * FieldWorld::kTileUnits;
+		}
+		return {};
+	}
+	const std::uint16_t step = static_cast<std::uint16_t>((r.frame - kRideStart) / kRideEvery + 1);
+	field.y += row.speed[1];  // 1/16 tiles as 20.12, the field's own units
+	if (step >= steps) {
+		state.ride.reset();
+	}
+	return {};
+}
+
+}  // namespace pt::sim::distortion

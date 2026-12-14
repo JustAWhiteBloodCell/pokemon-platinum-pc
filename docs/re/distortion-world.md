@@ -138,7 +138,8 @@ The lift table at 0x022530A4 has 12-byte rows of a zone, the zone above and the 
 alone.
 
 Each zone's lifts are listed at 0x02252C38: 8 rows of a u32 zone and a u32 pointer to a list of record pointers
-ending with 0 (`likely`, the explainer). A record is 0x18 bytes: u16 id, s16 x, y and z in the shared space, u16 the
+ending with 0 (`likely`, the explainer; `distortion_test` reads every list and row of the ROM, and 573's lift 0
+matches the harness's object). A record is 0x18 bytes: u16 id, s16 x, y and z in the shared space, u16 the
 ride's row, u16 kind (0 up, 1 down, 2 a platform that does not ride), u32 an argument, u32 a link (the same at both
 ends) and u32 a condition kind (0xB always). The rows at 0x02253830 are 0x20 bytes: u16 key, u16 a word, s16 move x,
 y and z in tiles, then at + 0x10, + 0x14 and + 0x18 an s32 speed per step for each axis in 1/16 tiles as 20.12. Row

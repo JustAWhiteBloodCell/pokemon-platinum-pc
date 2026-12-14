@@ -54,11 +54,42 @@ struct Zone {
 	std::vector<Trigger> triggers;
 };
 
+// A lift of a zone's list (distortion-world.md, Lifts): its id, its tile in the shared space, its ride's row, its
+// kind, the link both its ends share, and the condition that puts it up (kind kLiftAlways, or a listed person's).
+enum class LiftKind : std::uint16_t { Up = 0, Down = 1, Platform = 2 };
+inline constexpr std::uint32_t kLiftAlways = 0xB;
+struct Lift {
+	std::uint16_t id = 0;
+	Tile at{};
+	std::uint16_t row = 0;
+	LiftKind kind = LiftKind::Up;
+	std::uint32_t value = 0;
+	std::uint32_t link = 0;
+	std::uint32_t when = kLiftAlways;
+};
+// A ride's row: the move in tiles and the speed per step in 1/16 tiles as 20.12, for x, y and z.
+struct RideRow {
+	Tile move{};
+	std::array<std::int32_t, 3> speed{};
+};
+
 // Overlay 9's tables and tw_arc's zones, by zone.
 struct Tables {
 	std::map<std::uint16_t, Zone> zones;
 	std::vector<std::vector<Op>> sequences;
+	std::map<std::uint16_t, std::vector<Lift>> lifts;
+	std::vector<RideRow> rides;  // by row
 };
+
+// Overlay 9's lift lists and ride rows (distortion-world.md, Lifts), read from the overlay's bytes loaded at `base`.
+// A pointer outside the code, a list without its end, a kind past 2, a row past the table or a row that moves in x or z
+// is an error.
+inline constexpr std::size_t kLiftTable = 0x02252C38 - 0x02249960, kRideTable = 0x02253830 - 0x02249960;
+struct Lifts {
+	std::map<std::uint16_t, std::vector<Lift>> zones;
+	std::vector<RideRow> rides;
+};
+[[nodiscard]] Result<Lifts> parseLifts(std::span<const std::uint8_t> code, std::uint32_t base);
 
 // Overlay 9's step triggers (distortion-world.md, Step triggers and sequences): the table at kTriggerTable, read from
 // the overlay's bytes loaded at `base`, with each sequence once. A pointer outside the code, a sequence without its
@@ -124,6 +155,10 @@ inline constexpr std::uint16_t kTurnSound = 0x647;
 // Returns whether the press is used up.
 [[nodiscard]] bool press(const Zone &zone, const FieldState &field, State &state, Facing way);
 
+// Whether a step trigger's or a lift's condition holds.
+[[nodiscard]] Result<bool> holds(ListedWhen when, std::uint16_t value, const FieldState &field,
+								 const script::ScriptState &scripts);
+
 // After a walk ends on a tile: the zone's first step trigger on the tile whose condition holds starts its sequence.
 [[nodiscard]] Result<void> afterStep(const Zone &zone, const FieldState &field, State &state,
 									 const script::ScriptState &scripts);
@@ -137,8 +172,23 @@ inline constexpr std::uint16_t kTurnSound = 0x647;
 // The direction the pad holds, z first (FieldInput), none for none.
 [[nodiscard]] std::optional<Facing> wayOf(const FieldInput &input);
 
-// Whether a transition or a sequence is being played: then the pad is not read.
-[[nodiscard]] inline bool busy(const State &state) { return state.turn || state.sequence; }
+// Whether a transition, a sequence or a lift's ride is being played: then the pad is not read.
+[[nodiscard]] inline bool busy(const State &state) { return state.turn || state.sequence || state.ride; }
+
+// A ride's frames (tools/harness/distortion_lift.py): from the frame the step onto the lift ends, the first step of
+// the move comes kRideStart frames later and one every kRideEvery frames after; the zone changes the frame after the
+// step that takes the player past half the move.
+inline constexpr std::uint16_t kRideStart = 53, kRideEvery = 2;
+
+// After a walk ends on a tile: a lift of the zone that rides (up or down) on the player's x and z, whose condition
+// holds, starts its ride, the player at the lift's height (the map has no ground under a lift). Returns whether one
+// did.
+[[nodiscard]] Result<bool> rideLift(const Tables &tables, std::uint16_t number, const Zone &zone, FieldState &field,
+									State &state, const script::ScriptState &scripts);
+
+// A frame of a lift's ride: a step of the move in y on its frames, the zone the lift leads to from the frame after the
+// move passes its half (the field's tile taken to that zone's grid), and the ride's end at the move's last step.
+[[nodiscard]] Result<void> rideFrame(const Tables &tables, FieldState &field, State &state);
 
 // A frame of what is being played: the transition's move, or the sequence's routines.
 [[nodiscard]] Result<Asked> frame(const Tables &tables, const Zone &zone, FieldState &field, State &state,

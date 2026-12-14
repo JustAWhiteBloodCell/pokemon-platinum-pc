@@ -50,6 +50,7 @@ void liftsRide(const rom::Image &image, const apps::PlayOptions &base);
 void triggerRunAndBike(const rom::Image &image, const apps::PlayOptions &base);
 void warpUnderTrigger(const rom::Image &image, const apps::PlayOptions &base);
 void distortionTrigger(const rom::Image &image, const apps::PlayOptions &base);
+void distortionLift(const rom::Image &image, const apps::PlayOptions &base);
 void liftRidesInPlay(const rom::Image &image, const apps::PlayOptions &base);
 void soundsStopped(const rom::Image &image, const apps::PlayOptions &base);
 void messageAtOnce(const rom::Image &image, const apps::PlayOptions &base);

@@ -382,6 +382,58 @@ void saved() {
 	PT_CHECK(back && back->distortionField == State{});
 }
 
+// Two zones, a lift between them: zone 1 (origin (10, 100, 20)) has a down lift at (15, 100, 25), linked to zone 2's
+// up lift at (15, 68, 25) (origin (0, 60, 5)); row 0 moves 32 tiles down, 0.25 a step.
+Tables lifted() {
+	Tables t;
+	t.zones[1].origin = {10, 100, 20};
+	t.zones[2].origin = {0, 60, 5};
+	t.lifts[1] = {Lift{0, {15, 100, 25}, 0, LiftKind::Down, 0, 2, kLiftAlways},
+				  Lift{1, {16, 100, 25}, 0, LiftKind::Platform, 0, 3, kLiftAlways},
+				  Lift{2, {17, 100, 25}, 0, LiftKind::Down, 1, 4, static_cast<std::uint32_t>(ListedWhen::BitSet)}};
+	t.lifts[2] = {Lift{0, {15, 68, 25}, 0, LiftKind::Up, 0, 2, kLiftAlways}};
+	t.rides = {RideRow{{0, -32, 0}, {0, -0x4000, 0}}};
+	return t;
+}
+
+// The step onto a lift starts its ride at the lift's height (not a platform's, nor one whose condition fails); the
+// move starts kRideStart frames on, a quarter tile every other frame; the zone is the other end's from the frame after
+// the 65th step, the shared tile kept; the ride ends on the other end's tile after the 128th.
+void lifts() {
+	const Tables t = lifted();
+	script::ScriptState scripts;
+	FieldState f;
+	f.zone = 1;
+	f.x = 5, f.z = 5, f.y = 3 * FieldWorld::kTileUnits;  // the map's ground; the lift puts the player at its height
+	State s;
+	PT_CHECK(rideLift(t, 1, t.zones.at(1), f, s, scripts) == true && (s.ride == distortion::Ride{1, 0, 0}) && f.y == 0);
+	State none;
+	FieldState platform = f, closed = f;
+	platform.x = 6;
+	closed.x = 7;
+	closed.distortion = 0;
+	PT_CHECK(rideLift(t, 1, t.zones.at(1), platform, none, scripts) == false && !none.ride);
+	PT_CHECK(rideLift(t, 1, t.zones.at(1), closed, none, scripts) == false && !none.ride);
+	PT_CHECK(rideLift(t, 3, t.zones.at(1), f, none, scripts) == false);
+	int first = -1, switched = -1, ended = -1;
+	for (int frame = 1; frame <= 400 && ended < 0; ++frame) {
+		const std::int32_t y = f.y;
+		const std::uint16_t zone = f.zone;
+		PT_CHECK(rideFrame(t, f, s).has_value());
+		if (first < 0 && f.y != y) {
+			first = frame;
+		}
+		if (switched < 0 && f.zone != zone) {
+			switched = frame;
+		}
+		if (!s.ride) {
+			ended = frame;
+		}
+	}
+	PT_CHECK(first == kRideStart && switched == kRideStart + 2 * 64 + 1 && ended == kRideStart + 2 * 127);
+	PT_CHECK(f.zone == 2 && tileOf(t.zones.at(2), f) == (Tile{15, 68, 25}));
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -423,6 +475,13 @@ void playersRom() {
 		auto y = world.height(574, t.x - last.origin.x, t.z - last.origin.z, 0);
 		PT_CHECK(y && *y == (t.y - last.origin.y) * FieldWorld::kTileUnits);
 	}
+	// The lifts (distortion-world.md, Lifts): 573's down lift 0 at (40, 289, 54), linked to 574's up lift 0; row 0's
+	// move (tools/harness/distortion_lift.py).
+	PT_CHECK(tables->lifts.size() == 8 && tables->lifts.at(573).size() == 1 && tables->lifts.at(575).size() == 18);
+	const Lift &down = tables->lifts.at(573)[0];
+	PT_CHECK(down.at == (Tile{40, 289, 54}) && down.kind == LiftKind::Down && down.when == kLiftAlways && down.row == 0);
+	PT_CHECK(tables->lifts.at(574)[0].link == down.link && tables->lifts.at(574)[0].kind == LiftKind::Up);
+	PT_CHECK(tables->rides.at(0).move == (Tile{0, -32, 0}) && tables->rides.at(0).speed[1] == -0x4000);
 	std::printf("distortion_test: player's ROM: %zu zones, %zu sequences\n", tables->zones.size(),
 				tables->sequences.size());
 }
@@ -441,6 +500,7 @@ int main() {
 	people();
 	parses();
 	saved();
+	lifts();
 	playersRom();
 	return test::finish("distortion_test");
 }

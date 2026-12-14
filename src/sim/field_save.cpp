@@ -18,11 +18,11 @@ namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
 // The Distortion World's part (distortion::State): plane, region, transition, sequence.
-constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7;
+constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7 + 6;  // plane, region, turn, sequence, ride
 // The Canalave Gym's lift ride (map_block::Ride): a flag, the lift and the frame.
 constexpr std::size_t kLiftRideSize = 1 + 1 + 2;
 constexpr std::uint64_t kMostRegion = 15;  // the game saves the region in 4 bits
-constexpr std::uint32_t kVersion = 40;
+constexpr std::uint32_t kVersion = 41;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize =
 	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3 + 1 + kDistortionSize + kLiftRideSize;
@@ -91,6 +91,10 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, d.sequence ? d.sequence->op : 0, 1);
 	put(out, d.sequence ? d.sequence->routine : 0, 1);
 	put(out, d.sequence ? d.sequence->counter : 0, 2);
+	put(out, d.ride ? 1 : 0, 1);
+	put(out, d.ride ? d.ride->zone : 0, 2);
+	put(out, d.ride ? d.ride->lift : 0, 1);
+	put(out, d.ride ? d.ride->frame : 0, 2);
 	put(out, s.liftRide ? 1 : 0, 1);
 	put(out, s.liftRide ? s.liftRide->lift : 0, 1);
 	put(out, s.liftRide ? s.liftRide->frame : 0, 2);
@@ -301,6 +305,15 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	if (running == 1) {
 		d.sequence = distortion::Running{static_cast<std::uint16_t>(sequence), static_cast<std::uint8_t>(op),
 										 static_cast<std::uint8_t>(routine), static_cast<std::uint16_t>(counter)};
+	}
+	const auto tornRiding = get(bytes, at, 1), rideZone = get(bytes, at, 2), rideLift = get(bytes, at, 1),
+			   tornFrame = get(bytes, at, 2);
+	if (tornRiding > 1 || (tornRiding == 0 && (rideZone | rideLift | tornFrame) != 0)) {
+		return fail("the field state has a damaged Distortion World ride");
+	}
+	if (tornRiding == 1) {
+		d.ride = distortion::Ride{static_cast<std::uint16_t>(rideZone), static_cast<std::uint8_t>(rideLift),
+								  static_cast<std::uint16_t>(tornFrame)};
 	}
 	const auto riding = get(bytes, at, 1), lift = get(bytes, at, 1), rideFrame = get(bytes, at, 2);
 	if (riding > 1 || (riding == 1 && lift >= map_block::kLifts) || (riding == 0 && (lift != 0 || rideFrame != 0))) {

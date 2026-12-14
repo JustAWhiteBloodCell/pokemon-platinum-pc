@@ -31,12 +31,22 @@ struct Running {
 	bool operator==(const Running &) const = default;
 };
 
+// A lift's ride (distortion-world.md, Lifts): the zone it started in, the lift's index in that zone's list, and the
+// frames since the step onto it ended.
+struct Ride {
+	std::uint16_t zone = 0;
+	std::uint8_t lift = 0;
+	std::uint16_t frame = 0;
+	bool operator==(const Ride &) const = default;
+};
+
 // The Distortion World's part of the field state: saved with it.
 struct State {
 	Plane plane = Plane::Normal;
 	std::optional<std::uint8_t> region;  // the current region's index in the zone's list
 	std::optional<Turn> turn;
 	std::optional<Running> sequence;
+	std::optional<Ride> ride;
 	bool operator==(const State &) const = default;
 };
 

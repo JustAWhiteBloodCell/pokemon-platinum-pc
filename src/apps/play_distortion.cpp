@@ -60,8 +60,10 @@ rom::Result<void> Game::distortionAfter(const sim::FieldState &state, sim::Field
 										script::ScriptState &scripts) {
 	if (next.zone != state.zone) {
 		// Another zone: what the last one played ends, and the player is on its normal map (distortion-world.md,
-		// State).
-		next.distortionField = {};
+		// State); but a lift's ride goes on into the zone it leads to (Lifts).
+		if (!next.distortionField.ride) {
+			next.distortionField = {};
+		}
 		return {};
 	}
 	const distortion::Zone *zone = distortionZone(next.zone);
@@ -73,6 +75,14 @@ rom::Result<void> Game::distortionAfter(const sim::FieldState &state, sim::Field
 	const bool stepped = moving && next.motion == sim::Motion::Stand &&
 						 distortion::tileOf(*zone, state) != distortion::tileOf(*zone, next) && scripts.contexts.empty();
 	if (!stepped) {
+		return {};
+	}
+	// A lift on the tile rides first (distortion-world.md, Lifts).
+	auto rode = distortion::rideLift(*distortion_, next.zone, *zone, next, next.distortionField, scripts);
+	if (!rode) {
+		return std::unexpected(rode.error());
+	}
+	if (*rode) {
 		return {};
 	}
 	if (auto after = distortion::afterStep(*zone, next, next.distortionField, scripts); !after) {

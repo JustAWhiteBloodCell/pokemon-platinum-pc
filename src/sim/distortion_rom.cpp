@@ -146,6 +146,66 @@ Result<Triggers> parseTriggers(std::span<const std::uint8_t> code, std::uint32_t
 	}
 }
 
+Result<Lifts> parseLifts(std::span<const std::uint8_t> code, std::uint32_t base) {
+	// The lift lists' rows, a record's and a ride row's sizes, and the most lifts a zone lists.
+	constexpr std::size_t kListRows = 8, kListRow = 8, kLiftBytes = 0x18, kRideBytes = 0x20, kMostLifts = 32;
+	constexpr std::uint16_t kKinds = 3;
+	auto at = [&](std::uint32_t pointer, std::size_t size) -> Result<std::size_t> {
+		if (pointer < base || !rom::fits(code, pointer - base, size)) {
+			return fail(std::format("distortion lifts: pointer {:#x} outside the overlay", pointer));
+		}
+		return pointer - base;
+	};
+	const auto s16 = [&](std::size_t o) { return static_cast<std::int16_t>(le16(code, o)); };
+	if (!rom::fits(code, kLiftTable, kListRows * kListRow)) {
+		return fail("distortion lifts: the lists' table is outside the overlay");
+	}
+	Lifts out;
+	std::size_t rows = 0;
+	for (std::size_t i = 0; i < kListRows; ++i) {
+		const std::size_t row = kLiftTable + i * kListRow;
+		std::vector<Lift> &lifts = out.zones[static_cast<std::uint16_t>(le32(code, row))];
+		const std::uint32_t list = le32(code, row + 4);
+		for (std::size_t n = 0;; ++n) {
+			if (n > kMostLifts) {
+				return fail("distortion lifts: a list without its end");
+			}
+			auto p = at(list + static_cast<std::uint32_t>(4 * n), 4);
+			if (!p) {
+				return std::unexpected(p.error());
+			}
+			if (le32(code, *p) == 0) {
+				break;
+			}
+			auto r = at(le32(code, *p), kLiftBytes);
+			if (!r) {
+				return std::unexpected(r.error());
+			}
+			const std::uint16_t kind = le16(code, *r + 0xA);
+			if (kind >= kKinds) {
+				return fail(std::format("distortion lifts: kind {}", kind));
+			}
+			lifts.push_back({le16(code, *r), {s16(*r + 2), s16(*r + 4), s16(*r + 6)}, le16(code, *r + 8),
+							 static_cast<LiftKind>(kind), le32(code, *r + 0xC), le32(code, *r + 0x10),
+							 le32(code, *r + 0x14)});
+			rows = std::max<std::size_t>(rows, lifts.back().row + 1u);
+		}
+	}
+	if (!rom::fits(code, kRideTable, rows * kRideBytes)) {
+		return fail("distortion lifts: the ride rows are outside the overlay");
+	}
+	for (std::size_t k = 0; k < rows; ++k) {
+		const std::size_t r = kRideTable + k * kRideBytes;
+		if (le32(code, r + 0x10) != 0 || le32(code, r + 0x18) != 0) {
+			return fail(std::format("distortion lifts: ride row {} moves other than up or down", k));
+		}
+		out.rides.push_back({{s16(r + 4), s16(r + 6), s16(r + 8)},
+							 {static_cast<std::int32_t>(le32(code, r + 0x10)), static_cast<std::int32_t>(le32(code, r + 0x14)),
+							  static_cast<std::int32_t>(le32(code, r + 0x18))}});
+	}
+	return out;
+}
+
 Result<Tables> readTables(const rom::Image &image) {
 	const auto ov = std::ranges::find(image.overlays(), kListedOverlay, &rom::Overlay::id);
 	if (ov == image.overlays().end()) {
@@ -170,8 +230,14 @@ Result<Tables> readTables(const rom::Image &image) {
 	if (!rows) {
 		return std::unexpected(rows.error());
 	}
+	auto lifts = parseLifts(*code, ov->ramAddress);
+	if (!lifts) {
+		return std::unexpected(lifts.error());
+	}
 	Tables tables;
 	tables.sequences = std::move(triggers->sequences);
+	tables.lifts = std::move(lifts->zones);
+	tables.rides = std::move(lifts->rides);
 	for (const formats::tornworld::ZoneRow &row : *rows) {
 		auto bytes = arc->member(row.member);
 		auto data = bytes ? formats::tornworld::readZone(*bytes) : std::unexpected(bytes.error());
