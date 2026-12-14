@@ -4,7 +4,7 @@ battle_turn_test to replay. Each case starts from ai-wild-interp.dst with the wi
 - fire: the player's Ember (52) at it, also from a Mold Breaker (104) player;
 - water: the player's Water Gun (55) at it, at 100 of 200 HP and at full;
 - rain / sun: the wild one's only move Rain Dance (240) or Sunny Day (241), at 100 of 200 HP, the player using Growl
-  (45); and in rain at full HP.
+  (45), the sun for 3 turns (the fourth would faint it); and in rain at full HP.
 
 	battle_dryskin.py record ROM [--out FILE] [--cases PREFIX]
 	battle_dryskin.py compare ROM     record, then run build/check-sdk/battle_turn_test on the record
@@ -40,7 +40,7 @@ CASES = {
 	**cases(0x9A300000, "waterfull", player_move(WATER_GUN, 25), 2),
 	**cases(0x9A400000, "rain", {**player_move(GROWL), **wild_only(RAIN_DANCE), **HURT}, 3),
 	**cases(0x9A500000, "rainfull", {**player_move(GROWL), **wild_only(RAIN_DANCE)}, 1),
-	**cases(0x9A600000, "sun", {**player_move(GROWL), **wild_only(SUNNY_DAY), **HURT}, 3),
+	**cases(0x9A600000, "sun", {**player_move(GROWL), **wild_only(SUNNY_DAY), **HURT}, 3, turns=3),
 }
 
 

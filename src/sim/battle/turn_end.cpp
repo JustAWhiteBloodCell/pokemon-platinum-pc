@@ -34,11 +34,36 @@ constexpr std::array<WeatherLoss, 2> kWeatherLosses{{
 // The weather's step at the turn's end, before every battler's (battle-moves.md, Sandstorm; Sunny Day; Rain
 // Dance and Hail): its count falls, and at 0 it stops; else sand and hail take a sixteenth of the maximum HP,
 // at least 1, from each battler standing that is not of a type spared and has neither the sheltering ability
-// nor Magic Guard. A faint from it is refused. Sun and rain hurt nobody; the abilities that work in a weather
-// are refused while it is up.
+// nor Magic Guard. A faint from it is refused. Sun and rain hurt nobody but Dry Skin's holders (drySkinStep); the
+// other abilities that work in a weather are refused while it is up.
+// Dry Skin at the turn's end (battle.md, Abilities): in sun a standing holder not underground or under water loses an
+// eighth of its maximum HP, at least 1; in rain a holder below its maximum heals an eighth, at least 1. A faint from
+// it is refused. The game's dive mark in the move-effect word is beside Dig's (kUnderground).
+constexpr std::uint32_t kUnderwater = 0x40000;
+constexpr int kDrySkinShare = 8;
+Result<void> drySkinStep(BattleState &state, Weather w, Turn &turn) {
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		Battler &x = state.battlers[b];
+		if (x.ability != Ability::DrySkin || x.hp == 0) {
+			continue;
+		}
+		const auto share = static_cast<std::uint16_t>(std::max(x.maxHp / kDrySkinShare, 1));
+		if (w == Weather::Sun && (x.moveEffects & (kUnderground | kUnderwater)) == 0) {
+			if (share >= x.hp) {
+				return fail(std::format("battle: battler {} fainting to Dry Skin in sun is not measured", b));
+			}
+			x.hp = static_cast<std::uint16_t>(x.hp - share);
+			turn.sanded[b] = share;
+		} else if (w == Weather::Rain && x.hp < x.maxHp) {
+			x.hp = static_cast<std::uint16_t>(std::min<int>(x.hp + share, x.maxHp));
+		}
+	}
+	return {};
+}
+
 Result<void> weatherStep(BattleState &state, Turn &turn) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
-		if (weatherAbility(state.weather, state.battlers[b].ability)) {
+		if (state.battlers[b].ability != Ability::DrySkin && weatherAbility(state.weather, state.battlers[b].ability)) {
 			return fail(std::format("battle: ability {} in weather {} is not measured",
 			                        state.battlers[b].ability, static_cast<int>(state.weather)));
 		}
@@ -53,7 +78,7 @@ Result<void> weatherStep(BattleState &state, Turn &turn) {
 	const Weather w = weatherAt(state);
 	const auto *loss = std::ranges::find(kWeatherLosses, w, &WeatherLoss::weather);
 	if (loss == kWeatherLosses.end()) {
-		return {};
+		return drySkinStep(state, w, turn);
 	}
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];

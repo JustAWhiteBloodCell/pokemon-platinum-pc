@@ -495,7 +495,8 @@ void breakScreens(Context &c, std::uint8_t target, const Action &a) {
 	s.screens[target % kSides] = {};
 }
 
-// The ability that takes a move's type: a Water move with power, or any Electric move from another battler.
+// The ability that takes a move's type: a Water move with power (Water Absorb, Dry Skin), or any Electric move from
+// another battler.
 // Mold Breaker and Normalize in the user leave the move as it is.
 struct Absorber {
 	Ability ability;
@@ -503,6 +504,7 @@ struct Absorber {
 	bool needsPower;
 };
 constexpr std::array kAbsorbers{Absorber{Ability::WaterAbsorb, Type::Water, true},
+                                Absorber{Ability::DrySkin, Type::Water, true},
                                 Absorber{Ability::VoltAbsorb, Type::Electric, false}};
 
 bool absorb(Context &c, std::uint8_t target, Action &a) {

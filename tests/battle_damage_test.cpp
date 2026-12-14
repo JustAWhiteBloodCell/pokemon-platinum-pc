@@ -111,6 +111,35 @@ void drySkin() {
 	PT_CHECK(!damage(technician, dry, fire, d.types, false, 100));
 }
 
+// Dry Skin in whole turns (battle.md, Abilities; tools/harness/battle_dryskin.py): in rain its holder heals an eighth
+// of its maximum HP at the turn's end, in sun it loses one; a Water move with power at it heals a quarter and deals
+// nothing.
+void drySkinTurns() {
+	Data d = data();
+	const auto played = [&](Weather w, bool dry, std::uint16_t move) {
+		BattleState s = wild(0x2468ACE1);
+		s.weather = w;
+		s.weatherLeft = 5;
+		s.battlers[0].moves = {move, 0, 0, 0};
+		s.battlers[0].pp = {35, 0, 0, 0};
+		s.battlers[1].moves = {45, 0, 0, 0};
+		s.battlers[1].pp = {35, 0, 0, 0};
+		s.battlers[1].hp = 8;
+		s.battlers[1].ability = dry ? raw(Ability::DrySkin) : 0;
+		auto t = step(s, {}, d);
+		return t ? int(s.battlers[1].hp) : -1;
+	};
+	const std::uint16_t growl = 45, tackle = 33;
+	PT_CHECK(played(Weather::Rain, true, growl) == 8 + 16 / 8 && played(Weather::Rain, false, growl) == 8);
+	PT_CHECK(played(Weather::Sun, true, growl) == 8 - 16 / 8 && played(Weather::Sun, false, growl) == 8);
+	constexpr std::uint16_t kWaterMove = 99;  // not the ROM's number
+	d.moves[kWaterMove] = d.moves[tackle];
+	d.moves[kWaterMove].type = raw(Type::Water);
+	d.moves[kWaterMove].accuracy = 100;
+	const int absorbed = played(Weather::None, true, kWaterMove), hurt = played(Weather::None, false, kWaterMove);
+	PT_CHECK(absorbed == 8 + 16 / 4 && hurt < 8);
+}
+
 }  // namespace
 
 // Technician, Simple and Unaware (battle.md, Abilities), on synthetic moves.
@@ -183,6 +212,7 @@ int main() {
 	damageAndStages();
 	compoundEyes();
 	drySkin();
+	drySkinTurns();
 	abilityStages();
 	weights();
 	return test::finish("battle_damage_test");

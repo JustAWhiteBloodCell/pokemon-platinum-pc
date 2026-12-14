@@ -1560,7 +1560,7 @@ ability that acts with a status. The table is in data.cpp (`abilityPlayed`); wha
 knowledge, a `guess` for each until a harness run plays it.
 
 Refused always: Color Change, Wonder Guard, Poison Point, Forecast, Tangled Feet, Download, Iron Fist, Poison Heal,
-Stall, Tinted Lens, Slow Start and Bad Dreams. Played below: Adaptability, Marvel Scale, Dry Skin (in part), Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power. Played in their own sections: Skill Link (Multi-hit
+Stall, Tinted Lens, Slow Start and Bad Dreams. Played below: Adaptability, Marvel Scale, Dry Skin, Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power. Played in their own sections: Skill Link (Multi-hit
 moves), Compound Eyes and Truant (above). Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in
 a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status;
 Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused
@@ -1585,13 +1585,17 @@ turns the same; with half again in place of double, 12 of 20. The AI reads it in
 reading).
 
 **Dry Skin** (87): a Fire move's power at its holder × 125 / 100, truncated to 16 bits, after the Sports' halving
-and before the attacker's next ability; Mold Breaker ignores it (the explainer reads it at 0x0225A93A in the damage
-base, `likely`; `~/pt-explainer/out/places-a-d-at-671eede7.txt`). `confirmed` by `tools/harness/battle_dryskin.py`'s
-fire cases, the player's Ember at a wild battler given Dry Skin, also from a Mold Breaker player: 6 cases, 24 of 24
-turns the same; with × 1 in place of × 1.25, 9 of 13. Refused, though recorded there: a Water move at it, which the
-explainer reads as the Water Absorb rule (a quarter of the maximum HP healed, no damage), and its turn's end in rain
-(an eighth healed below full) and sun (an eighth lost), as the other weather abilities are. Technician, a pinch
-boost and Normalize beside it are refused, their order not measured. The AI's terms for it are not played.
+and before the attacker's next ability; a Water move with power is taken as Water Absorb takes it, a quarter of the
+maximum HP healed (at least 1, within the maximum) and no damage; Mold Breaker ignores both. At the turn's end, in
+sun a standing holder not underground or under water loses an eighth of its maximum HP, at least 1; in rain one below
+its maximum heals an eighth, at least 1. No draw. The explainer reads the three at 0x0225A93A, in the absorb test and
+in command 109 (`likely`; `~/pt-explainer/out/places-a-d-at-671eede7.txt`). `confirmed` by
+`tools/harness/battle_dryskin.py`, a wild battler given Dry Skin: the player's Ember, also from a Mold Breaker player;
+the player's Water Gun at 100 of 200 HP and at full; the wild one's Rain Dance or Sunny Day at 100 of 200 HP and in
+rain at full: 18 cases, 69 of 69 turns the same. With × 1 in place of × 1.25, 9 of 13 fire turns; with neither the
+absorb nor the rain heal, 37 of 45. Refused: a faint to sun's loss (as sand's), Technician, a pinch boost and
+Normalize beside the Fire step (their order not measured), and a Water move's damage at it, which only an estimate
+asks for. The AI's terms for it are not played.
 
 **Marvel Scale** (63): a holder with a status (sleep, poison, burn, freeze or paralysis) takes physical hits on its
 Defence × 150 / 100, rounded down, before the stage; Mold Breaker ignores it. Special hits and the AI are untouched
@@ -1817,7 +1821,7 @@ leaves the move as it is (`likely`, from the explainer: check 0x02256148, script
 the ability, at 120 of 200 HP or full, and the player with Mold Breaker: 20 cases, 120 of 120 turns the same.
 With a third in place of a quarter, 72 of 80; with Mold Breaker not read, 96 of 100; Thunder Wave not stopped,
 96 of 100; a damaging hit not stopped, 48 of 60. Not run: Normalize, a type changed by Weather Ball or Hidden
-Power, and Dry Skin (87), which the explainer reads as the Water Absorb rule and which stays refused (Dry Skin).
+Power. Dry Skin (87) takes Water moves by the same rule (Dry Skin).
 
 **Technician** (101): a move whose power is 60 or less, Struggle aside, has its power raised by half, truncated,
 before Thick Fat and the pinch abilities; no draw, no message, and the AI's damage estimate uses it too (`likely`,

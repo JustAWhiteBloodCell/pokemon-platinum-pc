@@ -294,8 +294,8 @@ Result<std::uint64_t> thickFatPower(const Battler &attacker, const Battler &defe
 
 // Dry Skin: a Fire move's power × 125 / 100 at its holder, truncated to 16 bits, after the Sports' halving and
 // before the attacker's next ability; Mold Breaker ignores it (battle.md, Abilities). Beside a pinch boost or
-// Technician, whose order with it is not measured, it is refused, and so is a Water move, which Dry Skin takes as
-// Water Absorb does (not played yet).
+// Technician, whose order with it is not measured, it is refused, and so is a Water move's damage: Dry Skin takes the
+// hit as Water Absorb does (effects_hit.cpp), so only an estimate asks for it, which is not measured.
 constexpr std::uint64_t kDrySkinFirePercent = 125;
 Result<std::uint64_t> drySkinPower(const Battler &attacker, const Battler &defender, const Move &move) {
 	auto power = thickFatPower(attacker, defender, move);
@@ -306,7 +306,7 @@ Result<std::uint64_t> drySkinPower(const Battler &attacker, const Battler &defen
 		return fail("battle: a Normalize move at Dry Skin is not measured");
 	}
 	if (move.type == Type::Water) {
-		return fail("battle: a Water move at Dry Skin is not played");
+		return fail("battle: a Water move's damage at Dry Skin is not measured (the hit is absorbed)");
 	}
 	if (move.type != Type::Fire) {
 		return power;
