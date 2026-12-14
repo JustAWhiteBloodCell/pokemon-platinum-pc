@@ -1201,6 +1201,11 @@ CASES.update({f"blk450-{name}-{hp}-{k}": Case(
 	TRAINER, (0xB7800000 + 0x1D2E3F5 * k + move * 0x100 + hp) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, HP): u16(hp), (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=flags)
 	for name, move, flags in BLOCK_450 for hp in (200, 50) for k in range(6)})
+# The frust seeds under flag 0 alone (O232): whether the gap under 0x05 is flag 2's.
+CASES.update({f"blk450-frust0-{hp}-{k}": Case(
+	TRAINER, (0xB7800000 + 0x1D2E3F5 * k + 218 * 0x100 + hp) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, HP): u16(hp), (1, 0x0C): u16(218) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=0x01)
+	for hp in (200, 50) for k in range(6)})
 # Flag 2's U-turn (battle-moves.md, U-turn): U-turn (369) beside Tackle under flags 0x07, alone, with a reserve
 # weaker than the lead (Tackle only), and with a stronger one (Flamethrower, a Chimchar like the lead), the player at full HP
 # and at a quarter.

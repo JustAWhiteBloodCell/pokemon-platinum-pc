@@ -235,6 +235,10 @@ void gamesTurns() {
 	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, inflicted = 0, slept = 0, frozen = 0, flinches = 0, strikes = 0, recoils = 0, residuals = 0, squeezes = 0, drops = 0, bides = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
+		// The records carry no friendship: the foe's is its species' own, as the game builds a trainer's or a wild
+		// Pokémon (battle-moves.md, Frustration and Return).
+		const auto ownFriendship = [&](Battler &b) { b.friendship = d->species[b.species].friendship; };
+		ownFriendship(s.battlers[1]);
 		bool enemySent = false;  // the trainer has one more
 		const std::size_t switchesBefore = switches;
 		// Each reserve: the member's copy with its species, types and moves (battle_turns.py). The ability stays the
@@ -246,10 +250,13 @@ void gamesTurns() {
 			b.types = d->species[v.species].types;
 			b.moves = v.moves;
 			b.ability = v.ability.value_or(b.ability);
+			ownFriendship(b);
 			reserves.push_back(b);
 		}
-		if (r.action == "enemy" && r.member && reserves.empty())
+		if (r.action == "enemy" && r.member && reserves.empty()) {
 			reserves.push_back(*r.member);
+			ownFriendship(reserves.back());
+		}
 		s.reserves = static_cast<std::uint8_t>(reserves.size());
 		s.enemyParty = static_cast<std::uint8_t>(1 + reserves.size());
 		// The player's members after the first, on the bench as the battle begins, built as the trainer's
@@ -272,6 +279,7 @@ void gamesTurns() {
 		}
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			auto want = r.turns[k];
+			ownFriendship(want.battlers[1]);
 			std::optional<Battler> switchTo;
 			if (r.action == "turn1" && k == 0)
 				switchTo = r.member;

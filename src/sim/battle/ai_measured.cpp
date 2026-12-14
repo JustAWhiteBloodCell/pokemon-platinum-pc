@@ -47,7 +47,7 @@ constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
                                      Effect::Splash, Effect::Charge, Effect::Encore,
                                      Effect::Copycat,
                                      Effect::Assist, Effect::MirrorMove,
-                                     Effect::Return, Effect::Frustration, Effect::FalseSwipe,
+                                     Effect::Return, Effect::FalseSwipe,
                                      Effect::KnockOff,
                                      Effect::Chatter, Effect::FuryCutter, Effect::WorrySeed,
                                      Effect::HelpingHand, Effect::Tailwind};
@@ -69,10 +69,11 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 80> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 81> kMeasuredFlags{{
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
 	{Effect::Endure, kChantExpertFlags},  // battle-moves.md, Endure
+	{Effect::Frustration, kChantExpertFlags},  // battle-moves.md, Frustration and Return: no flag 2 block
 	// Wish: no block under flags 0, 1 and 2 (battle-moves.md, Wish).
 	{Effect::Wish, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
 	                   aiFlag::mask(aiFlag::Bit::Expert)},

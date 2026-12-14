@@ -1901,9 +1901,15 @@ player battlers, and Magnemite with Frustration and Ralts with Return, each agai
 255, five turns at 999 HP: 60 of 60 turns the same. With the two rules swapped, 15 of them are the same; with the AI
 estimating power 1, 30; with a power of 0 kept, 20 (and 40 refused).
 
-**Not measured:** a Wonder Guard target (refused); whether the battler's byte follows the party's mid-battle; flag 2
-(O232: in `battle_turns.py`'s blk450-frust cases, under flags 0x05, the game chose Tackle where the engine chose
-Frustration, with the same draws; refused).
+A trainer's Pokémon has its species' friendship: the game sets none of its own (`likely`,
+`~/pt-explainer/out/o232-o233-frustration-psywave.txt`), and the engine builds it so. Flag 2 has no block for effects 121
+and 123, so it scores them as flag 0 does. `confirmed` by `battle_turns.py`'s blk450-frust cases, the trainer's Chimchar
+with Frustration beside Tackle under flags 0x05 and 0x01, at full HP and at a quarter: 22 cases, every turn the same;
+replayed with a friendship of 0 in place of the species' own, 14 of 23. The singles replay gives the foe its species'
+friendship, which the records do not carry.
+
+**Not measured:** a Wonder Guard target (refused); whether the battler's byte follows the party's mid-battle; Return
+under flag 2 (refused).
 
 ## Copycat
 
