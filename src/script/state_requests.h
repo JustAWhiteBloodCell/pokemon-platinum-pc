@@ -76,6 +76,33 @@ struct CutIn {
 };
 // 197 holds its script `kCutInFrames` frames, and the cut-in asks for the Pokémon's cry `kCutInCryFrame` frames in.
 inline constexpr std::uint16_t kCutInFrames = 122, kCutInCryFrame = 73;
+// 198's spin into the contest outfit (script-commands/100-199.md, Command 198): frames since it started. The field
+// turns the player to `outfitSpinFacing` and, from `kOutfitLookFrame`, draws the outfit look (`ScriptState::
+// contestOutfit`); the spin is over at the last turn, `kOutfitSpinFrames`.
+struct OutfitSpin {
+	std::uint16_t elapsed = 0;
+	bool operator==(const OutfitSpin &) const = default;
+};
+// The frames of the spin's 33 turns: slowing, then quick, then slowing again.
+inline constexpr std::array<std::uint16_t, 33> kOutfitSpinTurns{2,  12, 22, 32, 42, 48, 54, 60, 66, 68,  70,
+																72, 74, 76, 78, 80, 84, 86, 88, 90, 92,  94,
+																96, 98, 100, 106, 112, 118, 124, 134, 148, 166, 188};
+inline constexpr std::uint16_t kOutfitLookFrame = 84, kOutfitSpinFrames = 188;
+// 198 lets its script go on this many frames after it.
+inline constexpr std::uint16_t kOutfitSpinHold = 191;
+// The facings it turns through (the field's numbers: down, left, up, right), from the first turn.
+inline constexpr std::array<std::uint8_t, 4> kOutfitSpinFacings{1, 2, 0, 3};
+// The facing the spin shows at its frame, none before its first turn.
+[[nodiscard]] constexpr std::optional<std::uint8_t> outfitSpinFacing(const OutfitSpin &spin) {
+	std::size_t turns = 0;
+	while (turns < kOutfitSpinTurns.size() && kOutfitSpinTurns[turns] <= spin.elapsed) {
+		++turns;
+	}
+	if (turns == 0) {
+		return std::nullopt;
+	}
+	return kOutfitSpinFacings[(turns - 1) % kOutfitSpinFacings.size()];
+}
 // Which field move a Mount plays.
 enum class MountKind : std::uint8_t { Surf = 0, Climb = 1, Waterfall = 2 };
 // 192's Surf, 191's Rock Climb or 193's Waterfall (script-commands/100-199.md, Commands 191, 192 and 193): the party

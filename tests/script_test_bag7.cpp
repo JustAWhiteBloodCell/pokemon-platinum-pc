@@ -471,6 +471,36 @@ void bag7() {
 		PT_CHECK(frames == 106);
 		PT_CHECK(script::flashFrames(3, false) == 2 * 62 + 5 * 12 + 3);
 	}
+	// 198 (tools/harness/script_outfit_spin.py) holds its script 191 frames; the spin turns the player 33 times, down
+	// first and down last, and puts on the outfit 84 frames in; it is over at 188.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(outfitSpin).op(cmd::end);
+		const Blob file = f.done();
+		const script::Input in;
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK((s.outfitSpin == script::OutfitSpin{0}) && !s.contestOutfit && !script::outfitSpinFacing(*s.outfitSpin));
+		int frames = 1, turns = 0;
+		std::optional<std::uint8_t> facing;
+		while (!s.contexts.empty() && frames < 300 && script::step(s, commands, one(file), in)) {
+			++frames;
+			if (s.outfitSpin) {
+				const auto now = script::outfitSpinFacing(*s.outfitSpin);
+				turns += now != facing;
+				facing = now;
+				PT_CHECK(s.contestOutfit == (s.outfitSpin->elapsed >= script::kOutfitLookFrame));
+				if (frames == 100) {
+					PT_CHECK(script::load(script::save(s)) == s);
+				}
+			}
+		}
+		PT_CHECK(frames == 1 + script::kOutfitSpinHold && !s.outfitSpin && s.contestOutfit);
+		PT_CHECK(turns == 32 && facing == std::uint8_t{3});  // the last turn, back to down, ends the spin
+		PT_CHECK(script::outfitSpinFacing(script::OutfitSpin{script::kOutfitSpinFrames}) == std::uint8_t{1});
+		PT_CHECK(script::outfitSpinFacing(script::OutfitSpin{2}) == std::uint8_t{1});
+	}
 	// The reads after the stage (tools/harness/script_contest_results.py), with the places poked as the stage leaves
 	// them: record 2 first, the player third.
 	{

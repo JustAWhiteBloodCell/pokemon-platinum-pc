@@ -660,6 +660,13 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	if (state.cutIn && state.cutIn->elapsed >= kCutInFrames) {
 		state.cutIn.reset();
 	}
+	if (state.outfitSpin) {
+		const std::uint16_t elapsed = ++state.outfitSpin->elapsed;
+		state.contestOutfit = state.contestOutfit || elapsed >= kOutfitLookFrame;
+		if (elapsed >= kOutfitSpinFrames) {
+			state.outfitSpin.reset();
+		}
+	}
 	if (state.mount) {
 		Mount &m = *state.mount;
 		if (++m.elapsed == kMountCutInFrame) {

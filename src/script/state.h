@@ -124,6 +124,11 @@ struct ScriptState {
 	std::uint32_t watchApps = 1;
 	// The cut-in 197 started, for whoever draws it, until it is over.
 	std::optional<CutIn> cutIn;
+	// 198's spin, for the field, until its last turn.
+	std::optional<OutfitSpin> outfitSpin;
+	// The player wears the contest outfit (look 0xBA, the girl's 0xBB), from `kOutfitLookFrame` of 198's spin, for the
+	// field. What takes it off is not read (O231).
+	bool contestOutfit = false;
 	// 192's Surf, 191's Rock Climb or 193's Waterfall, until its script goes on.
 	std::optional<Mount> mount;
 	// Asked at `kMountRideFrame`: the field makes the player surf and hop onto the faced tile, and clears this.

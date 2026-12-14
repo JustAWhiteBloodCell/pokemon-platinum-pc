@@ -131,6 +131,15 @@ Result<Flow> holdContest(Machine &m, std::uint16_t command, std::uint16_t frames
 	return Flow::Yield;
 }
 
+// 198 (script-commands/100-199.md, Command 198): starts the player's spin into the contest outfit, for the field, and
+// holds the script `kOutfitSpinHold` frames.
+Result<Flow> onOutfitSpin(Machine &m) {
+	m.state().outfitSpin = OutfitSpin{};
+	m.context().until = Until::Frames;
+	m.context().wait = kOutfitSpinHold - 1;
+	return Flow::Yield;
+}
+
 Result<Flow> onContestSyncWait(Machine &m) {
 	auto number = values<1>(m);
 	return number ? holdContest(m, 249, 2) : std::unexpected(number.error());
@@ -416,6 +425,7 @@ Result<Flow> onContestPrize(Machine &m) {
 
 void addContestCommands(Commands &c) {
 	c.set(Command::SetUpContest, onSetUpContest);
+	c.set(Command::OutfitSpin, onOutfitSpin);
 	c.set(Command::CloseContest, onCloseContest);
 	c.set(Command::ContestSyncWait, onContestSyncWait);
 	c.set(Command::JoinContest, onJoinContest);

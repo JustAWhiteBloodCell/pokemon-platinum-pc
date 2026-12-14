@@ -59,6 +59,9 @@ void saveContexts(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.cutIn ? s.cutIn->slot : 0, 1);
 	put(out, s.cutIn ? s.cutIn->species : 0, 2);
 	put(out, s.cutIn ? s.cutIn->elapsed : 0, 2);
+	put(out, s.outfitSpin ? 1 : 0, 1);
+	put(out, s.outfitSpin ? s.outfitSpin->elapsed : 0, 2);
+	put(out, s.contestOutfit ? 1 : 0, 1);
 	put(out, s.mount ? 1 : 0, 1);
 	put(out, s.mount ? s.mount->slot : 0, 1);
 	put(out, s.mount ? s.mount->species : 0, 2);
@@ -213,6 +216,16 @@ Result<void> loadContexts(Reader &r, ScriptState &s) {
 	if (hasCutIn > 1 || cutInSlot >= kNoMember || cutInElapsed > kCutInFrames) {
 		return fail("the script state has a bad cut-in");
 	}
+	const auto hasSpin = r.get(1);
+	const auto spinElapsed = r.get(2);
+	const auto outfit = r.get(1);
+	if (hasSpin > 1 || spinElapsed > kOutfitSpinFrames || outfit > 1) {
+		return fail("the script state has a bad outfit spin");
+	}
+	if (hasSpin == 1) {
+		s.outfitSpin = OutfitSpin{static_cast<std::uint16_t>(spinElapsed)};
+	}
+	s.contestOutfit = outfit == 1;
 	const auto hasMount = r.get(1);
 	const auto mountSlot = r.get(1);
 	const auto mountSpecies = r.get(2);

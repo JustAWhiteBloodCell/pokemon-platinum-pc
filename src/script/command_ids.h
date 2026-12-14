@@ -251,6 +251,7 @@ enum class Command : std::uint16_t {
 	Flash = 195,
 	Defog = 196,
 	CutIn = 197,
+	OutfitSpin = 198,
 	OnBicycle = 199,
 	Bike = 200,
 	ChangePlayer = 203,
