@@ -6,8 +6,8 @@ Counted 2026-12-14 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists eac
 holds up: 828 of the 926 trainers use only played moves, and 799 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
-abilities, for each of its moves), 770 of the 926 have nothing refused up front; of the 530 the story meets,
-440. Of the story's 124 places, 95 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+abilities, for each of its moves), 772 of the 926 have nothing refused up front; of the 530 the story meets,
+442. Of the story's 124 places, 96 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -1538,9 +1538,9 @@ in the table refuses the battle as an unplayed move does: at each turn's start, 
 ability that acts with a status. The table is in data.cpp (`abilityPlayed`); what each ability does is public
 knowledge, a `guess` for each until a harness run plays it.
 
-Refused always: Color Change, Wonder Guard, Poison Point, Forecast, Marvel Scale, Tangled Feet, Dry
+Refused always: Color Change, Wonder Guard, Poison Point, Forecast, Tangled Feet, Dry
 Skin, Download, Iron Fist, Poison Heal, Adaptability, Stall, Tinted Lens, Slow Start and Bad Dreams. Played
-below: Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power. Played in their own sections: Skill Link (Multi-hit
+below: Marvel Scale, Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power. Played in their own sections: Skill Link (Multi-hit
 moves), Compound Eyes and Truant (above). Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in
 a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status;
 Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused
@@ -1557,6 +1557,13 @@ after: Speed Boost 5 (1). Simple, Unaware and Effect Spore, played next, held up
 Pokémon, Route 201's Bidoof among them. None of the recorded battles (build/*.txt) but the static, fat, charm,
 rival, sound, pressure, attack, flame, steadfast, weather, absorb, tech, unaware, simple and spore cases holds
 one.
+
+**Marvel Scale** (63): a holder with a status (sleep, poison, burn, freeze or paralysis) takes physical hits on its
+Defence × 150 / 100, rounded down, before the stage; Mold Breaker ignores it. Special hits and the AI are untouched
+(`~/pt-explainer/out/story-batch4-league-225-227.txt`). `confirmed` by `battle_turns.py`'s marvel cases, the player's
+Tackle at the trainer's Pokémon given it with no status, poisoned and paralysed, and from a player with Mold Breaker:
+15 cases, 45 of 45 turns the same; without the × 1.5, 25 of 32. Selfdestruct at a holder with a status is refused,
+not measured.
 
 **Filter** (111) and **Solid Rock** (116): a super-effective hit's damage, when not 0, × 3 / 4 at the end, at least 1;
 Mold Breaker ignores them. No draw (`~/pt-explainer/out/story-batch2-c.txt`). The trainer AI's damaging moves at a

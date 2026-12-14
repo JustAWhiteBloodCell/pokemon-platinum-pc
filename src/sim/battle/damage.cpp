@@ -384,7 +384,16 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 		d = std::min(d, kNeutralStage);
 	}
 	const std::uint64_t attack = staged(physical ? boostedAttack(attacker) : attacker.spAttack, a);
-	const std::uint32_t rawDefence = physical ? defender.defence : defender.spDefence;
+	// Marvel Scale: a holder with a status takes physical hits on its Defence x 1.5, before the stage; Mold Breaker
+	// ignores it (battle.md, Abilities).
+	const bool marvel = physical && defender.ability == Ability::MarvelScale && defender.status != 0 &&
+	                    attacker.ability != Ability::MoldBreaker;
+	if (marvel && move.effect == Effect::Selfdestruct) {
+		return fail("battle: Selfdestruct at Marvel Scale with a status is not measured");
+	}
+	const std::uint32_t rawDefence = !physical ? defender.spDefence
+	                                 : marvel  ? (defender.defence * kMarvelScalePercent / kPercent) & UINT16_MAX
+	                                           : defender.defence;
 	const std::uint64_t defence =
 		staged(move.effect == Effect::Selfdestruct ? rawDefence / kExplosionShare : rawDefence, d);
 	if (defence == 0) {

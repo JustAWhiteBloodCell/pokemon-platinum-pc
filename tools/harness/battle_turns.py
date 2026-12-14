@@ -1234,6 +1234,15 @@ CASES.update({
 	   for i, (name, extra) in enumerate((("grass", {}), ("fire", {(0, TYPES): bytes([10, 10])})))
 	   for k in range(6)},
 })
+# Marvel Scale (63; battle.md, Abilities): the player's Tackle at the trainer's Pokémon given it, with no status,
+# poisoned or paralysed, and from a player with Mold Breaker (104).
+CASES.update({f"marvel-{name}-{k}": Case(
+	TRAINER, (0xB9400000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, ABILITY): bytes([63]), **extra}, flags=0x01)
+	for i, (name, extra) in enumerate((
+		("plain", {}), ("poisoned", {(1, 0x6C): bytes([0x08])}), ("paralysed", {(1, 0x6C): bytes([0x40])}),
+		("breaker", {(1, 0x6C): bytes([0x08]), (0, ABILITY): bytes([104])})))
+	for k in range(4)})
 # Flag 2's Cosmic Power (battle-moves.md, Cosmic Power): Cosmic Power (322) beside Tackle under flags 0x07, at full HP,
 # at 60% and at 30%, with its Sp. Def at +0 or +2.
 CASES.update({f"cosmic2-{hp}-{sd}-{k}": Case(
