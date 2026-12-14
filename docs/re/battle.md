@@ -5,8 +5,8 @@
 Counted 2026-12-13 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists each refused move by the trainers it
 holds up: 764 of the 926 trainers use only played moves, and 733 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
-against a plain target, story-order.md), 701 of the 926 have nothing refused up front; of the 497 the story meets,
-379. Of the story's 124 places, 84 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+against a plain target, story-order.md), 714 of the 926 have nothing refused up front; of the 497 the story meets,
+386. Of the story's 124 places, 85 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -1490,9 +1490,9 @@ in the table refuses the battle as an unplayed move does: at each turn's start, 
 ability that acts with a status. The table is in data.cpp (`abilityPlayed`); what each ability does is public
 knowledge, a `guess` for each until a harness run plays it.
 
-Refused always: Color Change, Wonder Guard, Huge Power, Poison Point, Forecast, Marvel Scale, Tangled Feet, Anger
-Point, Dry Skin, Download, Iron Fist, Poison Heal, Adaptability, Stall, Forewarn, Tinted Lens, Slow Start, Scrappy and
-Bad Dreams. Played below: Filter and Solid Rock, Rough Skin, Speed Boost. Played in their own sections: Skill Link (Multi-hit
+Refused always: Color Change, Wonder Guard, Huge Power, Poison Point, Forecast, Marvel Scale, Tangled Feet, Dry
+Skin, Download, Iron Fist, Poison Heal, Adaptability, Stall, Forewarn, Tinted Lens, Slow Start and Bad Dreams. Played
+below: Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy. Played in their own sections: Skill Link (Multi-hit
 moves), Compound Eyes and Truant (above). Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in
 a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status;
 Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused
@@ -1526,6 +1526,16 @@ and Rough Skin against ThunderShock, which does not touch: 15 cases, 75 of 75 tu
 
 **Not measured:** Solid Rock (played as Filter); a holder sent in after a faint with Speed Boost; a toucher fainting
 from Rough Skin; Rough Skin in a double battle (refused, as the touch abilities).
+
+**Anger Point** (83): a critical hit its holder survives sets its attack stage to +6, with no draw (`guess` in
+`~/pt-explainer/out/story-batch6-tail.txt`). **Scrappy** (113): its holder's Normal and Fighting moves reach a
+Ghost, as through Foresight's mark; no draw, no AI test. The engine plays Scrappy where it does nothing and refuses
+its Normal or Fighting move beside a Ghost, and the trainer AI with it at a Ghost. `confirmed` by `battle_turns.py`'s
+r210ab cases, the wild Starly with either against the player's Slash with Focus Energy's mark, five turns: 16 cases,
+80 of 80 turns the same, 33 critical hits; without Anger Point's raise, 54 of 62.
+
+**Not measured:** Scrappy at a Ghost (refused); Anger Point in a double battle, or on a hit that knocks its holder
+out (nothing happens there in the engine).
 
 **Intimidate** (22): as its battler comes in, at the battle's start, on a switch or on a send-in after a
 faint, each foe standing loses an Attack stage, with no draw; Clear Body, White Smoke and Hyper Cutter keep

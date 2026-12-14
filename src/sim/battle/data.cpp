@@ -88,10 +88,9 @@ constexpr std::array kUnplayedAbilities{
 	Ability::ColorChange, Ability::WonderGuard,
 	Ability::HugePower,
 	Ability::Forecast, Ability::MarvelScale,
-	Ability::AngerPoint,
 	Ability::DrySkin, Ability::Download, Ability::IronFist, Ability::PoisonHeal, Ability::Adaptability,
 	Ability::Stall, Ability::Forewarn,
-	Ability::TintedLens, Ability::SlowStart, Ability::Scrappy, Ability::BadDreams};
+	Ability::TintedLens, Ability::SlowStart, Ability::BadDreams};
 constexpr std::array kPartnerAbilities{Ability::LightningRod, Ability::Plus, Ability::Minus,
                                        Ability::StormDrain};
 constexpr std::array kHeldItemAbilities{Ability::StickyHold, Ability::Gluttony, Ability::Unburden};

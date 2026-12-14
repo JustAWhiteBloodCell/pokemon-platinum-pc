@@ -94,8 +94,11 @@ factor; only the first draws accuracy, as for effect 29. A knock-out at the firs
 `battle_turns.py`'s dhit cases, as for Brave Bird, where a Starly of 6 HP falls at the first strike: 18 cases, 80 of
 80 turns the same, and the strong double cases. The trainer's AI estimates it as one strike, as effect 29.
 
+Flag 2 names no block for effect 44 (`~/pt-explainer/out/effects-198-229-44-113-128-45-106-25.txt`). `confirmed`:
+`battle_turns.py`'s r210 cases with Double Hit beside Tackle under flags 0x07, with the Ingrain cases above.
+
 **Not measured, refused by the engine:** a target the move's type cannot touch, a faint in a double battle, and the
-trainer's AI with effect 44 under flags past 0, 1, 5 and 7.
+trainer's AI with effect 44 under flags past 0, 1, 2, 5 and 7.
 
 ## Foresight
 
@@ -678,8 +681,12 @@ turns the same with bit 0x0400 set from the first use (battle.md, The engine's t
 
 **Not measured, refused by the engine:** running or switching while rooted (the explainer reads both as
 refused by the menu); Magnet Rise while rooted; Heal Block; the order beside Aqua Ring, Leech Seed and the
-held items when more than one acts in a turn; the AI's other flags. Roar and Whirlwind at a rooted target fail
-with no draw, as at Suction Cups (Roar and Whirlwind).
+held items when more than one acts in a turn; the AI's flags past 0, 1, 2, 3 and 7. Roar and Whirlwind at a rooted
+target fail with no draw, as at Suction Cups (Roar and Whirlwind).
+
+Flag 2 has no term for it (`~/pt-explainer/out/effects-186-263-273-181-228.txt`). `confirmed`: `battle_turns.py`'s
+r210 cases with Ingrain beside Tackle under flags 0x07, four turns: with the Double Hit cases, 13 cases, 52 of 52
+turns the same.
 
 ## Bounce
 
@@ -885,9 +892,16 @@ regain HP in one action, so the engine compares the target's HP with its HP as t
 Take Down and Tackle, and the trainer's beside Tackle under flags 0x01 and 0x03: 24 cases, 144 of 144 turns
 the same. Never doubled, 111 of 117; always doubled, 10 of 34.
 
+Flag 2 (`~/pt-explainer/out/effects-214-231.txt`): -1 at a target the move hits at half or less; else, when the
+order test with 0 jumps (as Payback's), a draw at 128 that, below it, leads to a second at 128 for +1. With Rough
+Skin on the AI's battler (or, `likely`, a held item of effect 211 or 212) only the second draw. `confirmed`:
+`battle_turns.py`'s assure2 cases, Assurance beside Tackle under flags 0x07, slower, faster or at equal speeds, at
+a plain player or a Fighting one, and with Rough Skin, three turns: 36 cases, 108 of 108 turns the same. With the
+order test read the other way, 36 of 60; with no block, 60 of 76.
+
 **Not measured, refused:** Assurance in a double battle, where a partner's hit and a heal after it make the HP
-compare wrong; and the AI's flag 0x04 rules (`likely` from the explainer: lower at a resisting target, then a
-draw).
+compare wrong; flag 2 with a held item; and the AI's flag 0x04 rules (`likely` from the explainer: lower at a
+resisting target, then a draw).
 
 ## Stat drops by chance
 

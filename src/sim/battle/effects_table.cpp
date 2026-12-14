@@ -329,6 +329,17 @@ Result<void> play(Context &c, const Move &m) {
 		return fail(std::format("battle: move of effect {} at a battler in the air or underground is not measured",
 		                        m.effect));
 	}
+	// Scrappy lets Normal and Fighting moves reach a Ghost, as Foresight's mark does; only its absence is
+	// measured (battle.md, Abilities).
+	const Battler &user = c.state.battlers[c.who];
+	bool ghostFoe = false;
+	for (std::uint8_t b = 0; b < c.state.count; ++b) {
+		ghostFoe = ghostFoe || (b != c.who && ghostly(c.state.battlers[b]));
+	}
+	const bool scrappyType = m.type == Type::Normal || m.type == Type::Fighting;
+	if (user.ability == Ability::Scrappy && ghostFoe && scrappyType) {
+		return fail("battle: Scrappy's Normal or Fighting move beside a Ghost is not measured");
+	}
 	// Behind a substitute only a plain hit is measured, and Baton Pass would pass it (battle-moves.md,
 	// Substitute).
 	bool walled = false;

@@ -45,6 +45,9 @@ constexpr std::uint16_t kLockOnEffect = 94;
 // Payback (battle-moves.md, Payback): -1 when the move hurts the target half or less; nothing with the AI moving
 // first or below 30% of its HP; else a draw for +1 at 64.
 constexpr std::uint32_t kPaybackLowHp = 30;
+// Assurance (battle-moves.md, Assurance): -1 at a target it does not hit fully; else, past the order test, a
+// draw at 128 that leads to a second for +1 (one draw alone with Rough Skin).
+constexpr std::uint8_t kAssuranceOdds = 128;
 constexpr std::uint8_t kPaybackOdds = 64;
 // Disable (battle-moves.md, Disable): with the AI first, a draw for -1 at a target whose last move has no power,
 // else +1.
@@ -459,6 +462,18 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			c.score[s] -= 1;
 		} else if (targetFirst(c, 0) && own >= kPaybackLowHp) {
 			c.chance(s, kPaybackOdds, 1);
+		}
+	}
+	if (m.effect == Effect::Assurance) {
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] -= 1;
+		} else if (targetFirst(c, 0)) {
+			if (self.item != 0) {
+				return fail("battle: trainer AI flag 2 with Assurance holding an item is not measured");
+			}
+			if (self.ability == raw(Ability::RoughSkin) || !c.chance(s, kAssuranceOdds, 0)) {
+				c.chance(s, kAssuranceOdds, 1);
+			}
 		}
 	}
 	if (m.effect == Effect::Disable && !targetFirst(c, 1)) {

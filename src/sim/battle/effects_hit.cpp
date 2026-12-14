@@ -601,6 +601,11 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		}
 		a.damage = taken(c, target, *d);
 		strike(c, target, a.damage);
+		// Anger Point: a critical hit its holder survives sets its attack to +6, with no draw (battle.md,
+		// Abilities).
+		if (a.critical && foe.ability == Ability::AngerPoint && foe.hp > 0) {
+			foe.stages[Attack] = kMaxStage;
+		}
 		if (auto r = afterHit(c, target, a); !r) {
 			return r;
 		}

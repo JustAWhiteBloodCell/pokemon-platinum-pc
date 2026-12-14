@@ -1244,6 +1244,25 @@ CASES.update({f"swallow2-{order}-{hp}-{k}": Case(
 	{**LONG, (1, HP): u16(hp * 2), (1, 0x0C): u16(254) + u16(256) + u16(33), (1, 0x2C): bytes([20, 10, 35]),
 	 **extra}, flags=0x07)
 	for i, (order, extra) in enumerate(list(ORDER.items())[:2]) for hp in (100, 50) for k in range(3)})
+# Scrappy (113) and Anger Point (83; battle.md, Abilities): the wild Starly holds one and uses Tackle against the
+# player's Slash (163) with Focus Energy's mark (0x70 bit 0x00100000), so critical hits come often.
+CASES.update({f"r210ab-{name}-{k}": Case(WILD, (0xCF800000 + 0x1D2E3F5 * k + ability) & 0xFFFFFFFF, None, 5,
+	{**LONG, (1, ABILITY): bytes([ability]), (1, 0x0C): u16(33), (1, 0x2C): bytes([35]), **player_move(163),
+	 (0, 0x70): struct.pack("<I", 0x00100000)})
+	for name, ability in (("scrappy", 113), ("anger", 83)) for k in range(8)})
+# Flag 2's Assurance (372) beside Tackle under flags 0x07, by the order, at a plain player or a Fighting one (it
+# resists Dark), and with the trainer's Pokémon holding Rough Skin.
+CASES.update({f"assure2-{order}-{name}-{k}": Case(
+	TRAINER, (0xD0000000 + 0x1D2E3F5 * k + i * 0x10000 + j * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): u16(372) + u16(33), (1, 0x2C): bytes([10, 35]), **extra, **setup}, flags=0x07)
+	for i, (order, extra) in enumerate(ORDER.items())
+	for j, (name, setup) in enumerate({"plain": {}, "resisted": {(0, TYPES): bytes([1, 1])},
+	                                   "rough": {(1, ABILITY): bytes([24])}}.items()) for k in range(4)})
+# Ingrain (275) and Double Hit (458) beside Tackle under flags 0x07, which have no flag 2 block.
+CASES.update({f"r210-{name}-{k}": Case(
+	TRAINER, (0xCF000000 + 0x1D2E3F5 * k + move) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=0x07)
+	for name, move in (("ingrain", 275), ("doublehit", 458)) for k in range(8)})
 CASES.update({f"spite2-{k}": Case(
 	TRAINER, (0xCE800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
 	{**LONG, (1, 0x0C): u16(180) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x07) for k in range(8)})
