@@ -340,6 +340,30 @@ void aquaRing() {
 	PT_CHECK(t && failed && t->ringed[0] == 5 && s.battlers[0].hp == 160);
 }
 
+// Perish Song's count at the turn's end (battle-moves.md, Perish Song): 1 off above 0; at 0 the battler faints and
+// a single battle ends, the other's mark gone with it. A trainer's Pokémon fainting from it is refused (O238).
+void perishFaint() {
+	Data d = data();
+	BattleState s = wild(19);
+	s.battlers[0].moves = {45, 0, 0, 0};
+	s.battlers[1].moves = {45, 0, 0, 0};
+	s.battlers[0].moveEffects |= kPerishing;
+	s.battlers[1].moveEffects |= kPerishing;
+	s.perish = {1, 2, 0, 0};
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && !s.over && s.perish[0] == 0 && s.perish[1] == 1);
+	t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0);
+	PT_CHECK((s.battlers[1].moveEffects & kPerishing) == 0 && s.perish[1] == 0);
+	BattleState foe = wild(19);
+	foe.kind = Kind::Trainer;
+	foe.reserves = 0;
+	foe.battlers[0].moves = {45, 0, 0, 0};
+	foe.battlers[1].moves = {45, 0, 0, 0};
+	foe.battlers[1].moveEffects |= kPerishing;
+	PT_CHECK(!step(foe, {.enemySlot = 0}, d));
+}
+
 // Minimize (battle-moves.md, Minimize): evasion one stage up, with no draw, and the user marked even when the
 // stage is at the top already.
 void minimize() {

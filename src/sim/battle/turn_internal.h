@@ -30,7 +30,7 @@ Result<void> uproarStep(BattleState &state, const Turn &turn);
 Result<void> rampageStep(BattleState &state, const Turn &turn);
 Result<void> drowsyStep(BattleState &state, const Data &data);
 Result<void> sapped(BattleState &state, std::uint8_t b, Turn &turn);
-Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn);
+Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order);
 Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn);
 Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, Turn turn);
 Result<Turn> enemyAlone(BattleState &state, BattleState next, std::uint8_t enemySlot, const Data &data,

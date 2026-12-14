@@ -825,18 +825,22 @@ with the test below 50%, 96 of 111; with no +1, 132 of 140; with no -1, 146 of 1
 **Effect 114** (Perish Song 195, accuracy 0) has no draw of its own. Every standing battler, the user too, gets the
 mark 0x20 in its move-effect word and a count of 3 (battler +0x88 bits 13-14), unless it has a count already or
 Soundproof; when none gets one, the move fails. Then the pass when it takes and one at the end, as Yawn. At each
-turn's end a battler with a count above 0 loses 1, with no draw; one at 0 faints, at the fourth turn's end from the
-use. A switch ends the count; Baton Pass hands on the mark and the count (`likely`; the explainer:
-`~/pt-explainer/out/perish-song-114.txt`, `open-guesses-ranked.txt` A2). The AI: flag 0 gives -10 at a target with
-a count, with no draw; no other flag reads it, so flag 5's status rule applies.
+turn's end, in the turn's order, a battler with a count above 0 loses 1, with no draw; one at 0 loses the mark and
+faints, at the fourth turn's end from the use. In a single battle the first to faint ends the battle: the other,
+at 0 too, does not faint, and its mark is gone in the game's record. A switch ends the count; Baton Pass hands on
+the mark and the count (`likely`; the explainer: `~/pt-explainer/out/perish-song-114.txt`,
+`open-guesses-ranked.txt` A2). The AI: flag 0 gives -10 at a target with a count, with no draw; no other flag reads
+it, so flag 5's status rule applies.
 
 `confirmed` by `battle_turns.py`'s perish cases: the wild Starly's beside Tackle at the player's Tackle, and with the
 player's Soundproof; the player's own at the Starly's Tackle; the trainer's beside Tackle under flags 0x01 and 0x05:
-25 cases, 87 of 87 turns played the same, and the 13 fourth turns refused, where the game's records show the faint:
-the player's Pokémon, or the Starly beside the player's Soundproof. Without the pass when it takes, 17 of 42;
-without flag 0's -10, 77 of 83.
+25 cases, 96 of 100 turns the same, and 4 refused. The 13 fourth turns show the faint of the player's Pokémon, the
+Starly's beside the player's Soundproof, or the trainer's: HP and draws the same in all 13, and the battle ends
+there. Without the pass when it takes, 17 of 42; without flag 0's -10, 77 of 83.
 
-**Not measured:** the faint at 0 (refused); the trainer AI's switch from Perish Song about to end (battle.md, The
+**Not measured:** a trainer's Pokémon fainting from its count (O238): the game's records show the faint and the
+draws, but no experience given, with the record taken 300, 500 or 700 frames after it; refused. A faint from the
+count with a member left to send (refused). The trainer AI's switch from Perish Song about to end (battle.md, The
 enemy's switch; refused); Perish Song in a double battle (refused); the user's Mold Breaker beside Soundproof
 (refused); where among the turn's end steps the count falls (nothing draws or faints there).
 

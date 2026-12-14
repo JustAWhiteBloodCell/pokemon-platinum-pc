@@ -35,6 +35,7 @@ void mudSport();
 void ancientPower();
 void aquaRing();
 void minimize();
+void perishFaint();
 void roar();
 void batonPass();
 void wakeUpSlap();

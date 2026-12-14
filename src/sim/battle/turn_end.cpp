@@ -175,18 +175,41 @@ Result<void> drowsyStep(BattleState &state, const Data &data) {
 	return {};
 }
 
-// Perish Song's count at the turn's end, with no draw (battle-moves.md, Perish Song): 1 off while above 0; at 0
-// the battler faints, which is refused.
-Result<void> perishStep(BattleState &state) {
-	for (std::size_t b = 0; b < std::min<std::size_t>(state.count, state.perish.size()); ++b) {
+// Perish Song's count at the turn's end, in the turn's order, with no draw (battle-moves.md, Perish Song): 1 off
+// while above 0; at 0 the mark goes and the battler faints. A single battle ends at the first: the other's mark
+// goes too, with no faint. A side with a member left, and a trainer's Pokémon (its experience, O238), are refused.
+Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order) {
+	for (std::size_t i = 0; i < std::min<std::size_t>(state.count, order.size()); ++i) {
+		const std::uint8_t b = order[i];
+		if (b >= state.perish.size()) {
+			continue;
+		}
 		Battler &x = state.battlers[b];
 		if ((x.moveEffects & kPerishing) == 0 || x.hp == 0) {
 			continue;
 		}
-		if (state.perish[b] == 0) {
-			return fail(std::format("battle: battler {} fainting from Perish Song is not measured", b));
+		if (state.perish[b] != 0) {
+			--state.perish[b];
+			continue;
 		}
-		--state.perish[b];
+		x.moveEffects &= ~kPerishing;
+		x.hp = 0;
+		if (auto r = knockedOut(state, b, data, turn); !r) {
+			return r;
+		}
+		if (state.count == kSides) {
+			const bool reserve = b == 0 ? state.playerReserves > 0 : state.reserves > 0;
+			if (reserve || (b == 1 && state.kind == Kind::Trainer)) {
+				return fail(std::format("battle: battler {} fainting from Perish Song with a member left is not "
+				                        "measured", b));
+			}
+			for (std::size_t o = 0; o < kSides; ++o) {
+				state.battlers[o].moveEffects &= ~kPerishing;
+				state.perish[o] = 0;
+			}
+			state.over = true;
+			break;
+		}
 	}
 	return {};
 }
@@ -217,7 +240,7 @@ Result<void> sapped(BattleState &state, std::uint8_t b, Turn &turn) {
 // Poison and burn, then a hold, at the turn's end, with no draw (battle.md, Burn and poison; battle-moves.md,
 // Wrap and Bind), and the Future Sight's landing (its place in the order is a guess), and the lasting
 // effects' turns (battle-moves.md, Lucky Chant; Lock-On).
-Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
+Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order) {
 	// An ability that acts with a status gained this turn, as Shed Skin's draw here (battle.md, Abilities).
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		if (standing(state, b) && !abilityPlayed(state.battlers[b], state.count == kDoubleCount)) {
@@ -309,7 +332,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 		return r;
 	}
 	// Perish Song's count: its place among the steps is not measured, as nothing draws or faints there.
-	if (auto r = perishStep(state); !r) {
+	if (auto r = perishStep(state, data, turn, order); !r) {
 		return r;
 	}
 	if (auto r = foreseenLanding(state, data, turn); !r) {
@@ -481,10 +504,10 @@ Result<void> replaceFoes(BattleState &state, const Data &data) {
 // Double battles: a replacement).
 // The turn's end after every battler acted: end-of-turn effects, the sorts the game makes, and a replacement wait.
 Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
-	(void)sortBySpeed(state);
+	const auto order = sortBySpeed(state);
 	// The end-of-turn effects come after the first sort: Future Sight's accuracy draw falls between the two
 	// (battle-moves.md, Future Sight).
-	if (auto r = endOfTurn(state, data, turn); !r) {
+	if (auto r = endOfTurn(state, data, turn, order); !r) {
 		return r;
 	}
 	// A multi battle's replacements come before the second sort (battle-doubles.md, Multi battles: the partner's
