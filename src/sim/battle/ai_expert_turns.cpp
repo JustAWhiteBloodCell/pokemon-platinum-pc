@@ -540,7 +540,7 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 	if (m.effect == Effect::RaiseDefence || m.effect == Effect::SharplyRaiseDefence) {
 		scoreGuard(c, s, own, Defence);
 	}
-	if (m.effect == Effect::CalmMind || m.effect == Effect::SharplyRaiseSpDefence) {
+	if (m.effect == Effect::CalmMind || m.effect == Effect::SharplyRaiseSpDefence || m.effect == Effect::CosmicPower) {
 		scoreGuard(c, s, own, SpDefence);
 	}
 	if (m.effect == Effect::DragonDance) {

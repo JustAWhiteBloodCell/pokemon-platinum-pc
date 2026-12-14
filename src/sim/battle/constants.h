@@ -204,6 +204,7 @@ enum class Effect : std::uint16_t {
 	Captivate = 265,   // the special attack of a foe of the other gender, two stages down
 	FlareBlitz = 253,  // a third of the HP lost back, then a chance to burn
 	HeadSmash = 269,   // half of the HP lost back
+	Surf = 257,        // every other battler, the partner too; double power at a diver (Dive is not played)
 	RecoilThird = 198,       // Brave Bird: a third of the HP lost back
 	MetalBurst = 227,  // not played; named for Forewarn's scores
 	LowerOwnDefences = 229,  // Close Combat: the user's defence, then special defence, one stage down

@@ -376,15 +376,12 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 	if (!change) {
 		return {};
 	}
-	if (change->also != Hp && aiFlag::has(flags, aiFlag::Bit::Setup)) {
-		return fail("battle: trainer AI flag 3 with Calm Mind or Dragon Dance is not measured");
-	}
 	// Defense Curl has no flag 2 block (battle-moves.md, Flag 2's simple blocks); the raises of battle-moves.md, Flag
 	// 2's raises, have theirs.
 	constexpr std::array kExpertRaises{Effect::DefenseCurl, Effect::RaiseAttack, Effect::RaiseSpAttack,
 	                                   Effect::RaiseDefence, Effect::SharplyRaiseDefence, Effect::SharplyRaiseSpeed,
 	                                   Effect::RaiseEvasion, Effect::Minimize, Effect::DragonDance,
-	                                   Effect::CalmMind, Effect::SharplyRaiseSpDefence};
+	                                   Effect::CalmMind, Effect::SharplyRaiseSpDefence, Effect::CosmicPower};
 	if (change->self && expert && !std::ranges::any_of(kExpertRaises, [&](Effect x) { return e == x; })) {
 		return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", e));  // O90
 	}

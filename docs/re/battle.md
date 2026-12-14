@@ -6,8 +6,8 @@ Counted 2026-12-14 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists eac
 holds up: 828 of the 926 trainers use only played moves, and 799 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
-abilities, for each of its moves), 762 of the 926 have nothing refused up front; of the 530 the story meets,
-433. Of the story's 124 places, 95 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+abilities, for each of its moves), 770 of the 926 have nothing refused up front; of the 530 the story meets,
+440. Of the story's 124 places, 95 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -710,7 +710,9 @@ Flag 3 adds draw 80, +2 on the battle's first turn only, for the set-up effects 
 240, 252, 258 and 261 (`~/pt-explainer/out/ai-flag3-mean-look-trainers.txt`). For any other effect it neither scores
 nor draws, so the engine counts flag 3 as measured for those. `confirmed` by the setup cases: under flags 0x0F beside
 Tackle, Reflect, Light Screen, Smokescreen and Confuse Ray (in the list) and Mean Look and Swift (not): 72 of 72
-turns the same; with the draw given to the unlisted moves in place of these four, 15 of 38. Flag 10 adds draw 128, +2 for the effects of
+turns the same; with the draw given to the unlisted moves in place of these four, 15 of 38. The two-stat raises the
+same: the setup3 cases, Calm Mind (211, listed) and Dragon Dance (212, not) beside Tackle under flags 0x0F at full and
+half HP, 24 cases, 72 of 72 turns the same; with 212 listed in place of 211, 0 of 24. Flag 10 adds draw 128, +2 for the effects of
 its list: 1, 18, 19, 23, 24, 49, 58, 59, 60, 62, 66 and 67, not String Shot's 20.
 
 `confirmed`: `battle_turns.py`'s f2, f3 and f10 cases, the flags written over the trainer's at every choice (`Case`'s

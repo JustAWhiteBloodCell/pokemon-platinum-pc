@@ -78,6 +78,15 @@ Result<std::uint16_t> brinePower(const Context &c, const Move &m, std::uint8_t t
 	return static_cast<std::uint16_t>(low ? m.power * kBrineTenths / kTenths : m.power);
 }
 
+// Surf's power: its own in a single battle, where nothing dives (battle-moves.md, Surf); in a double battle it hits
+// every other battler, not measured.
+Result<std::uint16_t> surfPower(const Context &c, const Move &m, std::uint8_t) {
+	if (c.state.count == kDoubleCount) {
+		return fail("battle: Surf in a double battle is not measured");
+	}
+	return m.power;
+}
+
 // Assurance's power: doubled at a target that has lost HP this turn. In a single battle the target's HP can
 // only fall before it, by its own action, so HP below the turn's opening is that loss (battle-moves.md,
 // Assurance).
@@ -142,7 +151,8 @@ Result<std::uint16_t> punishmentPower(const Context &c, const Move &, std::uint8
 
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 17> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 18> kPowerHooks{{
+	{Effect::Surf, surfPower},
 	{Effect::Spout, spoutPower},
 	{Effect::Punishment, punishmentPower},
 	{Effect::Gust, aloftPower},

@@ -1217,6 +1217,30 @@ CASES.update({f"rest2-{pace}-{hp}-{k}": Case(
 	{**LONG, (1, HP): u16(hp), (0, BATTLER_SPEED): u16(20), (1, BATTLER_SPEED): u16(speed),
 	 (1, 0x0C): u16(156) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x07)
 	for pace, speed in (("fast", 40), ("slow", 5)) for hp in (200, 150, 130, 90, 70, 60) for k in range(3)})
+# Flag 3 with two-stat raises (battle.md, Flag 3): Calm Mind (347, listed) or Dragon Dance (349, not) beside Tackle
+# under flags 0x0F, at full HP and at half.
+CASES.update({f"setup3-{name}-{hp}-{k}": Case(
+	TRAINER, (0xB8800000 + 0x1D2E3F5 * k + move * 0x100 + hp) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, HP): u16(hp), (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=0x0F)
+	for name, move in (("calm", 347), ("dance", 349)) for hp in (200, 100) for k in range(6)})
+# Surf (57, effect 257; battle-moves.md, Surf): the player's against the wild Starly's Tackle, and the trainer's beside
+# Tackle under flags 0x07 at the Turtwig (which resists it) and at a Chimchar made Fire (weak to it).
+CASES.update({
+	**{f"surf-player-{k}": Case(WILD, (0xB9000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
+	                            {**LONG, **player_move(57, 15)}) for k in range(4)},
+	**{f"surf-ai-{name}-{k}": Case(TRAINER, (0xB9100000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 3,
+	                               {**LONG, (1, 0x0C): u16(57) + u16(33), (1, 0x2C): bytes([15, 35]), **extra},
+	                               flags=0x07)
+	   for i, (name, extra) in enumerate((("grass", {}), ("fire", {(0, TYPES): bytes([10, 10])})))
+	   for k in range(6)},
+})
+# Flag 2's Cosmic Power (battle-moves.md, Cosmic Power): Cosmic Power (322) beside Tackle under flags 0x07, at full HP,
+# at 60% and at 30%, with its Sp. Def at +0 or +2.
+CASES.update({f"cosmic2-{hp}-{sd}-{k}": Case(
+	TRAINER, (0xB8C00000 + 0x1D2E3F5 * k + hp * 0x100 + sd) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, HP): u16(hp), (1, 0x1D): bytes([6 + sd]), (1, 0x0C): u16(322) + u16(33),
+	 (1, 0x2C): bytes([20, 35])}, flags=0x07)
+	for hp in (200, 120, 60) for sd in (0, 2) for k in range(4)})
 # Flag 2's Feint (battle-moves.md, Feint): Feint (364) beside Tackle under flags 0x07, at a player using Tackle or
 # Protect, or with the trainer's Pokémon badly poisoned.
 FEINT_SETUPS = {"plain": {}, "protect": {(0, 0x0C): u16(182) + u16(33), (0, 0x2C): bytes([10, 35])},

@@ -1145,6 +1145,17 @@ fainted battler's values as the game does (`~/pt-explainer/out/effect-215.txt`, 
 **Not measured:** the grounding and the barred moves (refused); the AI under flag 2; flag 7 beside a fainted slot or at
 a foe that may have Levitate.
 
+## Surf
+
+**Effect 257** (Surf 57, Water, special, power 95) hits every other battler, the user's partner too, and doubles its
+power at a battler under water from Dive (`~/pt-explainer/out/story-batch4-league-225-227.txt`). Dive is not played,
+so in a single battle it is plain damage, with its accuracy, critical hit and damage roll and no draw of its own. The
+AI has no block for it under flags 0, 1 and 2. `confirmed` by `battle_turns.py`'s surf cases, the player's against the
+wild Starly, and the trainer's beside Tackle under flags 0x07 at the Turtwig and at a Fire one: 15 cases, 49 of 49 turns
+the same, the trainer's Surf used on 25 of 33.
+
+**Not measured, refused by the engine:** Surf in a double battle (its hits on three battlers, and flag 7's terms).
+
 ## Earthquake
 
 **Effect 147** (Earthquake 89, target field 0x08) hits every other battler in the speed order, the user's partner
@@ -1230,7 +1241,9 @@ the general rule.
 its defences at +0 or +6, and the trainer's beside Tackle under flag 0 with its Defence and Sp. Def at +0, +3 or +6:
 25 cases, 83 of 83 turns the same. With the Sp. Def not raised, 29 of 48.
 
-**Not measured, refused by the engine:** flag 2's block (draws by the Sp. Def stage and HP, read by the explainer).
+Flag 2 scores it with the Sp. Def raise's block, as Calm Mind (`~/pt-explainer/out/flag2-stat.txt`, 0xD56).
+`confirmed` by `battle_turns.py`'s cosmic2 cases, the trainer's beside Tackle under flags 0x07 at full HP, 60% and 30%,
+its Sp. Def at +0 or +2: 21 cases, 63 of 63 turns the same; scored with the Defence raise's block, 42 of 53.
 
 ## Tri Attack
 

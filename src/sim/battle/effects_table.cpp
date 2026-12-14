@@ -110,7 +110,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 194> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 195> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -121,6 +121,7 @@ const std::array<std::pair<Effect, const Family *>, 194> kFamilies{{
 	{Effect::RecoilThird, &kDamageFamily},
 	{Effect::FlareBlitz, &kDamageFamily},
 	{Effect::HeadSmash, &kDamageFamily},
+	{Effect::Surf, &kDamageFamily},  // battle-moves.md, Surf
 	{Effect::LowerOwnDefences, &kDamageFamily},
 	{Effect::CrashOnMiss, &kDamageFamily},
 	{Effect::Pursuit, &kDamageFamily},
