@@ -24,6 +24,7 @@ inline constexpr std::uint16_t kMoveLearnSound = 0x5DD, kMoveLearnAnswerSound = 
 
 enum class MoveLearnPage : std::uint8_t { Battle, Contest };
 
+
 // The messages by their number in bank 645 (the screen's own numbering).
 enum class LearnMessage : std::uint8_t {
 	Prompt = 0,

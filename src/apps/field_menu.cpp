@@ -375,7 +375,7 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 		failed(game.closeHatch(std::move(*nickname)));
 	}
 	if (const auto learnt = menus.takeMoveLearn()) {
-		failed(game.closeMoveLearn(*learnt));
+		failed(game.closeMoveLearn(*learnt));  // the move and slot written, or none
 	}
 	if (const auto flight = menus.takeFly()) {
 		failed(game.use(sim::PartyUse::Fly, flight->first, flight->second));

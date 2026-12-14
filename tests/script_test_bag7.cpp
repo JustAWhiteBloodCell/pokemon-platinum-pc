@@ -148,4 +148,27 @@ void bag7() {
 		PT_CHECK(script::variable(s, 0x8000) == 0 && script::variable(s, 0x8001) == 0);
 		PT_CHECK(script::step(s, commands, one(file), in) && script::variable(s, 0x8001) == 7);
 	}
+	// 543 gives the member's mark; 545 opens the move-learning screen on the member's list (kRelearnMoves) and waits;
+	// 547 then gives 0xFF when nothing was written (tools/harness/script_relearn.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(canRelearn).u16(0x8000).u16(1).op(relearnMove).u16(1).op(relearnTaught).u16(0x8001).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.partyRelearns = std::vector<std::uint8_t>{0, 1};
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 1 && s.screen == script::Screen::MoveLearn);
+		PT_CHECK((s.screenWords == std::array<std::uint16_t, 2>{1, script::kRelearnMoves}));
+		s.screen.reset();  // closed with nothing written
+		PT_CHECK(script::step(s, commands, one(file), in) && script::variable(s, 0x8001) == script::kMoveNotLearnt);
+		// A slot past the party stops.
+		Builder g(1);
+		g.entry(0);
+		g.op(canRelearn).u16(0x8000).u16(2).op(cmd::end);
+		const Blob bad = g.done();
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(bad), {0, 0, 0}) && !script::step(t, commands, one(bad), in));
+	}
 }

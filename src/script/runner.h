@@ -232,6 +232,9 @@ struct Input {
 	// Each party member's gender (formats::kMale, kFemale or kGenderless), in party order, asked by 612; none where no party is
 	// given.
 	std::optional<std::vector<std::uint8_t>> partyGenders = {};
+	// Each party member's 1 when it has a move to relearn (apps::Game::relearnable), else 0, in party order, asked by
+	// 543; none where no party is given.
+	std::optional<std::vector<std::uint8_t>> partyRelearns = {};
 	// The player's trainer id (save section 1 + 0x14), asked by 585; none where no save is given, and 585 then fails.
 	std::optional<std::uint16_t> trainerId = {};
 	// 585's word list: pms_aikotoba.narc's member 0, each u32's low 16 bits a phrase-word id, in the file's order;

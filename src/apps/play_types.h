@@ -335,4 +335,11 @@ std::optional<std::array<std::vector<std::uint16_t>, 4>> fixedPhraseWords(
 	const formats::Message &phrase, const formats::Message &slots,
 	const std::function<const formats::Message *(std::uint16_t)> &wordText);
 
+// What 548's or 545's move-learning screen wrote (field-menus.md, The move-learning screen): the move, picked from its
+// list, and the member's slot it went to.
+struct MoveLearnt {
+	std::uint8_t slot = 0;
+	std::uint16_t move = 0;
+};
+
 }  // namespace pt::apps

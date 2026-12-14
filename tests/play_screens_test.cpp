@@ -663,9 +663,11 @@ void moveLearnClosed(const rom::Image &image, const apps::PlayOptions &base) {
 		PT_CHECK(game.has_value());
 		if (!game)
 			return std::nullopt;
-		PT_CHECK(!(*game)->closeMoveLearn(4));
-		PT_CHECK((*game)->closeMoveLearn(slot).has_value() && !(*game)->scripts().screen);
-		PT_CHECK(!(*game)->closeMoveLearn(slot));  // closed already
+		const auto learnt = slot ? std::optional(apps::MoveLearnt{*slot, kSwordsDance}) : std::nullopt;
+		PT_CHECK(!(*game)->closeMoveLearn(apps::MoveLearnt{4, kSwordsDance}));
+		PT_CHECK(!(*game)->closeMoveLearn(apps::MoveLearnt{0, kSwordsDance + 1}));  // not the move offered
+		PT_CHECK((*game)->closeMoveLearn(learnt).has_value() && !(*game)->scripts().screen);
+		PT_CHECK(!(*game)->closeMoveLearn(learnt));  // closed already
 		PT_CHECK((*game)->scripts().screenWords[1] == (slot ? script::kMoveLearnt : kSwordsDance));
 		auto out = (*game)->saveBytes();
 		auto back = out ? formats::readSave(*out) : std::unexpected(out.error());

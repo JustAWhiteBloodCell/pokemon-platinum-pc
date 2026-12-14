@@ -216,19 +216,42 @@ rom::Result<void> Game::closeHatch(std::vector<std::uint16_t> nickname) {
 	return {};
 }
 
-rom::Result<void> Game::closeMoveLearn(std::optional<std::uint8_t> slot) {
+std::vector<std::uint16_t> Game::relearnable(const sim::battle::Battler &b) const {
+	const sim::battle::Data &data = wildWorld_->battle;
+	std::vector<std::uint16_t> moves;
+	if (b.species >= data.learnsets.size()) {
+		return moves;
+	}
+	for (const formats::LearnedMove &m : data.learnsets[b.species]) {
+		if (m.level <= b.level && std::ranges::find(b.moves, m.move) == b.moves.end() &&
+			std::ranges::find(moves, m.move) == moves.end()) {
+			moves.push_back(m.move);
+		}
+	}
+	return moves;
+}
+
+rom::Result<void> Game::closeMoveLearn(std::optional<MoveLearnt> learnt) {
 	if (scripts_.screen != script::Screen::MoveLearn) {
 		return std::unexpected(Error{"no move-learning screen is open"});
 	}
-	if (slot) {
-		const auto [member, move] = scripts_.screenWords;
+	if (learnt) {
+		const auto [member, asked] = scripts_.screenWords;
+		const auto [slot, move] = *learnt;
 		const auto &moves = wildWorld_->battle.moves;
-		if (member >= wild_.party.size() || *slot >= wild_.party[member].moves.size() || move >= moves.size()) {
-			return std::unexpected(Error{std::format("548: move {} into slot {} of member {}", move, *slot, member)});
+		if (member >= wild_.party.size() || slot >= wild_.party[member].moves.size() || move >= moves.size()) {
+			return std::unexpected(Error{std::format("548: move {} into slot {} of member {}", move, slot, member)});
 		}
 		sim::battle::Battler &b = wild_.party[member];
-		b.moves[*slot] = move;
-		b.pp[*slot] = moves[move].pp;
+		// 548 names its one move; 545's comes from the member's list (script-commands/500-599.md, Command 545).
+		const bool listed = asked == script::kRelearnMoves
+								? std::ranges::contains(relearnable(b), move)
+								: move == asked;
+		if (!listed) {
+			return std::unexpected(Error{std::format("548: move {} was not offered to member {}", move, member)});
+		}
+		b.moves[slot] = move;
+		b.pp[slot] = moves[move].pp;
 		scripts_.screenWords[1] = script::kMoveLearnt;
 	}
 	scripts_.screen.reset();

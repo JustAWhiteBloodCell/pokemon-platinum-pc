@@ -342,9 +342,9 @@ public:
 		return std::exchange(hatchEnded_, std::nullopt);
 	}
 	// 548's move-learning screen while it is open (field-menus.md, The move-learning screen), and how it closed, once:
-	// the slot the move was written to, or none. The caller answers the script (Game::closeMoveLearn).
+	// the move and the slot it was written to, or none. The caller answers the script (Game::closeMoveLearn).
 	[[nodiscard]] const std::optional<MoveLearnScreen> &moveLearn() const { return learn_; }
-	[[nodiscard]] std::optional<std::optional<std::uint8_t>> takeMoveLearn() {
+	[[nodiscard]] std::optional<std::optional<MoveLearnt>> takeMoveLearn() {
 		return std::exchange(learnEnded_, std::nullopt);
 	}
 	// 176's Hall of Fame scene while the game clear shows it (field-menus.md, The Hall of Fame), the cry its last step
@@ -547,7 +547,7 @@ private:
 	std::optional<MoveLearnArt> learnArt_;
 	std::optional<MoveLearnScreen> learn_;
 	std::vector<formats::move::Move> learnMoves_;  // the moves' battle data, copied as the screen opens
-	std::optional<std::optional<std::uint8_t>> learnEnded_;
+	std::optional<std::optional<MoveLearnt>> learnEnded_;
 	std::shared_ptr<const render::Texture> learnTexture_;
 	std::optional<rom::Error> learnError_;
 	// The species' party icon, read once; none for eggs and forms (O49).

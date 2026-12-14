@@ -133,11 +133,46 @@ Result<Flow> onTeachMove(Machine &m) {
 		return std::unexpected(asked.error());
 	}
 	const auto [slot, move] = *asked;
-	if (move == 0) {
-		return fail(std::format("548: move 0 for party member {}", slot));
+	if (move == 0 || move == kRelearnMoves) {
+		return fail(std::format("548: move {:#x} for party member {}", move, slot));
 	}
 	m.state().screen = Screen::MoveLearn;
 	m.state().screenWords = {slot, move};
+	m.state().screenFrames = 0;
+	m.context().until = Until::Screen;
+	return Flow::Yield;
+}
+
+// 543 (script-commands/500-599.md, Commands 543, 545 and 547): a variable, then a party slot (a value); the variable
+// gets 1 when that member has a move to relearn, else 0. Goes on at once.
+Result<Flow> onCanRelearn(Machine &m) {
+	auto out = m.u16();
+	auto slot = out ? m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); })
+				   : std::unexpected(out.error());
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	const auto &relearns = m.input().partyRelearns;
+	if (!relearns) {
+		return fail("543 asks for the party, and no party is given here");
+	}
+	if (*slot >= relearns->size()) {
+		return fail(std::format("543 asks for party slot {}, past the {} in the party", *slot, relearns->size()));
+	}
+	auto set = setVariable(m.state(), *out, (*relearns)[*slot] != 0 ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 545 (script-commands/500-599.md, Commands 543, 545 and 547): a party slot (a value). The move-learning screen opens on
+// that member with the moves it can relearn, and the script waits until it closes (Game::closeMoveLearn); 547 then
+// reads it as 549 does.
+Result<Flow> onRelearnMove(Machine &m) {
+	auto slot = values<1>(m);
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	m.state().screen = Screen::MoveLearn;
+	m.state().screenWords = {(*slot)[0], kRelearnMoves};
 	m.state().screenFrames = 0;
 	m.context().until = Until::Screen;
 	return Flow::Yield;
@@ -166,6 +201,9 @@ void addDexCommands(Commands &c) {
 	c.set(Command::DexRating, onDexRating);
 	c.set(Command::TeachMove, onTeachMove);
 	c.set(Command::MoveTaught, onMoveTaught);
+	c.set(Command::CanRelearn, onCanRelearn);
+	c.set(Command::RelearnMove, onRelearnMove);
+	c.set(Command::RelearnTaught, onMoveTaught);
 }
 
 }  // namespace pt::script

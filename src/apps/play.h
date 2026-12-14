@@ -98,7 +98,11 @@ public:
 	// 548's move-learning screen closes (script-commands/500-599.md, Command 548): with a slot, the member's move
 	// there becomes 548's, with the move's PP, and 549 then gives 0; with none, nothing changes. Refused with no such
 	// screen open, or a member or slot past the party's.
-	[[nodiscard]] rom::Result<void> closeMoveLearn(std::optional<std::uint8_t> slot);
+	[[nodiscard]] rom::Result<void> closeMoveLearn(std::optional<MoveLearnt> learnt);
+	// The moves `b` can relearn (script-commands/500-599.md, Commands 543, 545 and 547): its species' learnset entries
+	// at or below its level that it does not know, each once, in learnset order; empty for a species the data does not
+	// have. The game reads a form's own learnset; the engine reads the species', as it does for level-ups.
+	[[nodiscard]] std::vector<std::uint16_t> relearnable(const sim::battle::Battler &b) const;
 	// The moves' battle data (sim::battle::Data), which the move-learning screen shows.
 	[[nodiscard]] const std::vector<formats::move::Move> &moveData() const { return wildWorld_->battle.moves; }
 	// The Day Care's slots and waiting egg (play_day_care.cpp).

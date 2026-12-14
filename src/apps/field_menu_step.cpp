@@ -113,7 +113,7 @@ void FieldMenus::openScreens(const Game &game) {
 	} else if (!learn_ && !learnEnded_) {
 		if (auto opened = openMoveLearn(game); !opened) {
 			learnError_ = opened.error();
-			learnEnded_ = std::optional<std::uint8_t>{};  // the move is given up
+			learnEnded_ = std::optional<MoveLearnt>{};  // the move is given up
 		}
 	}
 	if ((!asked || asked->closed) && !hatchNaming_) {
@@ -281,7 +281,8 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 			learn_->forget(std::nullopt);
 		}
 		if (learn_->ended()) {
-			learnEnded_ = learn_->learnt();
+			learnEnded_ = learn_->learnt() ? std::optional(MoveLearnt{*learn_->learnt(), *learn_->moveShown()})
+										   : std::nullopt;
 			learn_.reset();
 		}
 		return true;
@@ -500,8 +501,13 @@ rom::Result<void> FieldMenus::openHatch(const Game &game) {
 rom::Result<void> FieldMenus::openMoveLearn(const Game &game) {
 	const auto [slot, move] = game.scripts().screenWords;
 	const sim::wild::State &wild = game.wild();
-	if (slot >= wild.party.size() || move >= game.moveData().size()) {
-		return std::unexpected(rom::Error{std::format("548's screen: move {} for member {}", move, slot)});
+	const bool relearn = move == script::kRelearnMoves;
+	const std::vector<std::uint16_t> moves =
+		relearn && slot < wild.party.size() ? game.relearnable(wild.party[slot])
+											: std::vector<std::uint16_t>{move};
+	if (slot >= wild.party.size() || moves.empty() ||
+		std::ranges::any_of(moves, [&](std::uint16_t m) { return m >= game.moveData().size(); })) {
+		return std::unexpected(rom::Error{std::format("548's screen: move {:#x} for member {}", move, slot)});
 	}
 	if (!learnArt_) {
 		auto art = readMoveLearnArt(tree_->image(), *tree_, font_.glyphs.size());
@@ -516,9 +522,11 @@ rom::Result<void> FieldMenus::openMoveLearn(const Game &game) {
 	};
 	const sim::battle::Battler &b = wild.party[slot];
 	MoveLearnSetup setup;
-	setup.moves = {move};
-	for (std::size_t i = 0; i < setup.messages.size() && i < art.labels.size(); ++i) {
-		setup.messages[i] = art.labels[i];
+	setup.moves = moves;
+	// 545's screen prints the second set of the bank's messages (script-commands/500-599.md, Command 548).
+	const std::size_t first = relearn ? kMoveLearnMessages : 0;
+	for (std::size_t i = 0; i < setup.messages.size() && first + i < art.labels.size(); ++i) {
+		setup.messages[i] = art.labels[first + i];
 	}
 	for (std::size_t i = 0; i < setup.known.size() && i < b.moves.size(); ++i) {
 		setup.known[i] = b.moves[i];
@@ -540,7 +548,9 @@ rom::Result<void> FieldMenus::openMoveLearn(const Game &game) {
 		}
 		setup.player.push_back(code);
 	}
-	setup.moveNames = {name(move)};
+	for (const std::uint16_t m : moves) {
+		setup.moveNames.push_back(name(m));
+	}
 	setup.letterFrames = letterFrames_;
 	learnMoves_ = game.moveData();
 	learn_.emplace(std::move(setup));

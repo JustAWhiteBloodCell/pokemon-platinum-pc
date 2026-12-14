@@ -105,6 +105,8 @@ inline constexpr Screen kLastScreen = Screen::MoveLearn;
 // What 548's screen leaves in `screenWords[1]` when the move was learnt, and what 549 gives otherwise
 // (script-commands/500-599.md, Commands 548 and 549).
 inline constexpr std::uint16_t kMoveLearnt = 0, kMoveNotLearnt = 0xFF;
+// 545's move in the screen's words: the screen lists the member's moves to relearn (apps::Game::relearnable).
+inline constexpr std::uint16_t kRelearnMoves = 0xFFFF;
 inline constexpr std::uint16_t kTimedScreenFrames = 266;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (script-commands/700-799.md, Commands 713 and 714).

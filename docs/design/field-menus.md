@@ -422,7 +422,9 @@ the naming screen; the name it returns is the nickname and counts game record 0x
 Command 548 ([script-commands/500-599.md](../re/script-commands/500-599.md), Commands 548 and 549) opens overlay 91's
 screen for one party member and one move. In play the menus open it as 548 waits (`FieldMenus::openMoveLearn`, with
 the member's moves and nickname, the player's name and text speed) and draw it over the field; how it closes goes to
-`Game::closeMoveLearn`: the slot written, with the move's full PP and no PP Ups, or none. `apps::MoveLearnScreen`
+`Game::closeMoveLearn`: the move and the slot written, with the move's full PP and no PP Ups, or none. Command 545,
+Pastoria's move relearner, opens the same screen on the member's moves to relearn (`Game::relearnable`) with the bank's
+second set of messages; its timeline has not been measured against the game's. `apps::MoveLearnScreen`
 keeps its state and `apps::moveLearnPicture` draws it; `pt_menu --learn FRAME,KEYS` draws it after keys such as
 `60:a,200:a`, held for 2 frames as the harness holds them.
 
