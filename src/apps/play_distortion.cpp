@@ -60,10 +60,8 @@ rom::Result<void> Game::distortionAfter(const sim::FieldState &state, sim::Field
 										script::ScriptState &scripts) {
 	if (next.zone != state.zone) {
 		// Another zone: what the last one played ends, and the player is on its normal map (distortion-world.md,
-		// State). The overlay's flags stay.
-		const std::uint32_t flags = next.distortionField.flags;
+		// State).
 		next.distortionField = {};
-		next.distortionField.flags = flags;
 		return {};
 	}
 	const distortion::Zone *zone = distortionZone(next.zone);

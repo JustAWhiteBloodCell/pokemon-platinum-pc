@@ -470,7 +470,7 @@ struct FieldState {
 	std::optional<Push> push{};
 	std::optional<Fall> fall{};  // a pushed boulder falling into a hole
 	std::uint32_t distortion = kDistortionBits;  // the Distortion World's progress word (O131)
-	// The Distortion World's plane, region, flags and what it plays (docs/design/distortion-world.md, State).
+	// The Distortion World's plane, region and what it plays (docs/design/distortion-world.md, State).
 	distortion::State distortionField{};
 	// A filled hole's zone script to start (Fall), set by the step and started by play in the same step.
 	std::optional<std::uint16_t> holeScript{};

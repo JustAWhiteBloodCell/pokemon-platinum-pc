@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -20,12 +21,22 @@ namespace pt::sim::distortion {
 using formats::tornworld::Tile;
 using rom::Result;
 
-// An op of a sequence: its number, and the word its argument points to (or the argument itself for an op whose
-// argument is not a pointer).
+// An op of a sequence: its number, and what its argument points to (distortion-world.md, Step triggers and
+// sequences, the ops' table). Each op reads only its own fields.
 struct Op {
 	std::uint8_t number = 0;
+	// 3, 5, 6, 8, 9, 17: the word; 0: the person (kPlayerPerson for the player); 2: the listed person.
 	std::uint32_t value = 0;
+	std::uint32_t action = 0;  // 0: the movement action
+	std::uint16_t zone = 0;    // 2: the listed person's zone
+	std::uint32_t frames = 0;  // 7: the effect's life
+	// 1: the platform's object, whether it carries the player, its move in tiles and its speed per frame (fx32 units).
+	std::uint16_t object = 0;
+	bool carry = false;
+	Tile move{};
+	std::array<std::int32_t, 3> speed{};
 };
+inline constexpr std::uint32_t kPlayerPerson = 0xFF;
 
 // A step trigger row (distortion-world.md, Step triggers and sequences).
 struct Trigger {
@@ -83,10 +94,17 @@ inline constexpr std::uint16_t kHopFrames = 23;
 inline constexpr std::int16_t kHopTiles = 3;
 inline constexpr std::uint8_t kHopUp = 0x5A, kHopDown = 0x5B, kHopLeft = 0x5C, kHopRight = 0x5D;
 
+// A frame of a motion under way in planes 2-5: at its end the player is on the tile it leads to. Nothing for Stand.
+void move(const Zone &zone, FieldState &field, State &state);
+
 // A frame of the walk in planes 2-5, in place of the field's step: the pad is read on even frames, as the normal
 // walk's; a step goes to `next`'s tile on the plane, blocked as `regionFor` says, and a hop tile the way it names
 // carries the player 3 tiles (Motion::Leap). B runs with `runningShoes`.
 void walk(const Zone &zone, FieldState &field, State &state, const FieldInput &input, bool runningShoes);
+
+// The region that holds `at` with an open cell, as the overlay picks one after a platform's ride; none if no region
+// does.
+[[nodiscard]] std::optional<std::uint8_t> regionAt(const Zone &zone, Tile at);
 
 // The player's tile in the shared space: the zone grid's tile and the height in tiles, moved by the zone's origin.
 [[nodiscard]] Tile tileOf(const Zone &zone, const FieldState &field);

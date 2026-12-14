@@ -23,6 +23,10 @@ constexpr std::size_t kMostTriggerZones = 16, kMostRows = 64, kMostOps = 32;
 constexpr std::size_t kZoneRow = 8, kTriggerRow = 16, kOpBytes = 8;
 // The ops whose argument points to a word: the word is the op's value (distortion-world.md, the ops' table).
 constexpr std::array<std::uint8_t, 6> kWordOps{3, 5, 6, 8, 9, 17};
+constexpr std::uint8_t kActionOp = 0, kPlatformOp = 1, kPersonOp = 2, kEffectOp = 7;
+// The records ops point to.
+constexpr std::size_t kActionBytes = 8, kPersonBytes = 4, kEffectBytes = 0x24, kEffectLife = 0x20;
+constexpr std::size_t kPlatformBytes = 0x18, kPlatformMove = 6, kPlatformSpeed = 0xC;
 
 }  // namespace
 
@@ -33,6 +37,43 @@ Result<Triggers> parseTriggers(std::span<const std::uint8_t> code, std::uint32_t
 			return fail(std::format("distortion triggers: pointer {:#x} outside the overlay", pointer));
 		}
 		return pointer - base;
+	};
+	// The fields of `op` that its argument's record gives.
+	auto record = [&](Op &op, std::uint32_t pointer) -> Result<void> {
+		const auto s16 = [&](std::size_t o) { return static_cast<std::int16_t>(le16(code, o)); };
+		const bool word = std::ranges::contains(kWordOps, op.number);
+		const std::size_t size = word					  ? 4
+								 : op.number == kActionOp	  ? kActionBytes
+								 : op.number == kPersonOp	  ? kPersonBytes
+								 : op.number == kEffectOp	  ? kEffectBytes
+								 : op.number == kPlatformOp ? kPlatformBytes
+															  : 0;
+		if (size == 0) {
+			return {};
+		}
+		auto o = at(pointer, size);
+		if (!o) {
+			return std::unexpected(o.error());
+		}
+		if (word) {
+			op.value = le32(code, *o);
+		} else if (op.number == kActionOp) {
+			op.value = le32(code, *o);
+			op.action = le32(code, *o + 4);
+		} else if (op.number == kPersonOp) {
+			op.zone = le16(code, *o);
+			op.value = le16(code, *o + 2);
+		} else if (op.number == kEffectOp) {
+			op.frames = le32(code, *o + kEffectLife);
+		} else {
+			op.object = le16(code, *o);
+			op.carry = le16(code, *o + 2) == 1;
+			op.move = {s16(*o + kPlatformMove), s16(*o + kPlatformMove + 2), s16(*o + kPlatformMove + 4)};
+			for (std::size_t k = 0; k < op.speed.size(); ++k) {
+				op.speed[k] = static_cast<std::int32_t>(le32(code, *o + kPlatformSpeed + 4 * k));
+			}
+		}
+		return {};
 	};
 	Triggers out;
 	std::map<std::uint32_t, std::uint16_t> known;  // sequences by pointer
@@ -50,13 +91,10 @@ Result<Triggers> parseTriggers(std::span<const std::uint8_t> code, std::uint32_t
 			if (number > kOpEnd) {
 				return fail(std::format("distortion triggers: op {}", number));
 			}
-			Op op{static_cast<std::uint8_t>(number), argument};
-			if (std::ranges::contains(kWordOps, op.number)) {
-				auto w = at(argument, 4);
-				if (!w) {
-					return std::unexpected(w.error());
-				}
-				op.value = le32(code, *w);
+			Op op{.number = static_cast<std::uint8_t>(number), .value = argument};
+			auto read = record(op, argument);
+			if (!read) {
+				return std::unexpected(read.error());
 			}
 			ops.push_back(op);
 			if (op.number == kOpEnd) {

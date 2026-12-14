@@ -165,12 +165,21 @@ void transitions() {
 	PT_CHECK(s.plane == Plane::WallA && s.region == 2);
 }
 
+Op op(std::uint8_t number, std::uint32_t value = 0) {
+	Op o;
+	o.number = number;
+	o.value = value;
+	return o;
+}
+
+const Op kEnd = op(kOpEnd);
+
 // A trigger on (4, 10, 4) while 0x4055 = 1, whose sequence starts zone script 4, waits for it, then sets 0x4055 to
-// 2; and one on (5, 10, 4) whose sequence has op 0, not built.
+// 2; and one on (5, 10, 4) whose sequence has op 4, not built.
 void sequences() {
 	Zone z = zone();
 	Tables tables;
-	tables.sequences = {{{5, 4}, {6, 2}, {kOpEnd, 0}}, {{0, 0}, {kOpEnd, 0}}};
+	tables.sequences = {{op(5, 4), op(6, 2), kEnd}, {op(4), kEnd}};
 	z.triggers = {{{4, kHeight, 4}, ListedWhen::ProgressIs, 1, 0}, {{5, kHeight, 4}, ListedWhen::Always, 0, 1}};
 	script::ScriptState scripts;
 	FieldState f = at({4, kHeight, 4});
@@ -194,11 +203,11 @@ void sequences() {
 	PT_CHECK(!frame(tables, z, f, t, scripts, start));
 }
 
-// Condition kinds 6 (never) and 7 (the overlay's flag clear), and ops 8, 9 and 17.
+// Condition kinds 6 (never) and 7 (event flag 0x9AE + v clear), and ops 8, 9 and 17.
 void conditions() {
 	Zone z = zone();
 	Tables tables;
-	tables.sequences = {{{8, 1}, {9, 16}, {kOpEnd, 0}}, {{17, 16}, {kOpEnd, 0}}};
+	tables.sequences = {{op(8, 1), op(9, 16), kEnd}, {op(17, 16), kEnd}};
 	z.triggers = {{{4, kHeight, 4}, ListedWhen::Added, 0, 0}, {{4, kHeight, 4}, ListedWhen::FlagClear, 1, 0},
 				  {{4, kHeight, 4}, ListedWhen::BitSet, 16, 1}};
 	script::ScriptState scripts;
@@ -206,9 +215,86 @@ void conditions() {
 	State s;
 	const StartScript none = [](std::uint16_t) -> Result<void> { return {}; };
 	PT_CHECK(afterStep(z, f, s, scripts) && s.sequence && s.sequence->sequence == 0);
-	PT_CHECK(frame(tables, z, f, s, scripts, none) && !s.sequence && s.flags == 2 && (f.distortion >> 16 & 1));
+	PT_CHECK(frame(tables, z, f, s, scripts, none) && !s.sequence && (f.distortion >> 16 & 1));
+	PT_CHECK(script::flag(scripts, 0x9AF) == true);
 	PT_CHECK(afterStep(z, f, s, scripts) && s.sequence && s.sequence->sequence == 1);
 	PT_CHECK(frame(tables, z, f, s, scripts, none) && !s.sequence && !(f.distortion >> 16 & 1));
+}
+
+// Frames until the sequence ends, at most `most`.
+int framesOf(const Tables &tables, const Zone &z, FieldState &f, State &s, script::ScriptState &scripts, int most) {
+	const StartScript none = [](std::uint16_t) -> Result<void> { return {}; };
+	for (int n = 1; n <= most; ++n) {
+		if (!frame(tables, z, f, s, scripts, none)) {
+			return -1;
+		}
+		if (!s.sequence) {
+			return n;
+		}
+	}
+	return most + 1;
+}
+
+// Zone 575's platform pair (distortion-ops.txt): op 1 carries the player 8 tiles on z at 4 units a frame (1 + 12 + 32
+// frames), op 0 hops the player 3 tiles up, and op 1 goes back empty.
+void platforms() {
+	Zone z = zone();
+	Tables tables;
+	Op ride = op(1);
+	ride.object = 1;
+	ride.carry = true;
+	ride.move = {0, 0, -8};
+	ride.speed = {0, 0, 4 << 12};
+	Op back = ride;
+	back.carry = false;
+	back.move = {0, 0, 8};
+	Op hop = op(0, kPlayerPerson);
+	hop.action = 0x75;
+	tables.sequences = {{ride, kEnd}, {hop, kEnd}, {back, kEnd}, {op(0, 3), kEnd}};
+	script::ScriptState scripts;
+	FieldState f = at({4, kHeight, 20});
+	State s;
+	s.plane = Plane::Floor;
+	s.region = 0;
+	s.sequence = Running{0};
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == 1 + 12 + 32);
+	PT_CHECK(f.x == 4 && f.z == 12 && s.region == 0);
+	s.sequence = Running{1};
+	const int hopped = framesOf(tables, z, f, s, scripts, 100);
+	PT_CHECK(hopped > kHopFrames && hopped < kHopFrames + 4 && f.z == 9 && f.facing == Facing::Up);
+	s.sequence = Running{2};
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == 1 + 12 + 32 && f.z == 9);
+	s.sequence = Running{3};
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == -1);  // a person's action is not built
+}
+
+// Ops 2 and 3 ask for listed people; 7 waits out its effect; 12 plays a boulder and sets its bits; 11 is Giratina.
+void people() {
+	Zone z = zone();
+	Tables tables;
+	Op shown = op(2, 0x80);
+	shown.zone = 575;
+	Op effect = op(7);
+	effect.frames = 48;
+	tables.sequences = {{shown, op(3, 0x81), kEnd}, {effect, kEnd}, {op(12), kEnd}, {op(11), kEnd}};
+	script::ScriptState scripts;
+	FieldState f = at({4, kHeight, 4});
+	State s;
+	s.sequence = Running{0};
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 10) == 1);
+	PT_CHECK((scripts.listedPeople == std::vector<script::ListedPerson>{{0x80, false}, {0x81, true}}));
+	scripts.listedPeople.clear();
+	s.sequence = Running{1};
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == 1 + 48);
+	s.sequence = Running{2};
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 200) == 1 + 118);
+	PT_CHECK((f.distortion >> 10 & 1) && (f.distortion >> 13 & 1));
+	PT_CHECK((scripts.listedPeople ==
+			  std::vector<script::ListedPerson>{{0x83, false}, {0x83, true}, {0x84, false}}));
+	scripts.listedPeople.clear();
+	s.sequence = Running{3};
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 400) == 1 + 297);
+	PT_CHECK((scripts.listedPeople == std::vector<script::ListedPerson>{{0x80, false}}));
 }
 
 // Zone 581's spot to Giratina's room takes 0x4055 of 10 or more and the player facing up.
@@ -276,18 +362,17 @@ void parses() {
 	Blob kind = b;
 	kind[0x10 + 8] = 9;
 	PT_CHECK(!parseTriggers(kind, kBase));
-	Blob op = b;
-	op[0x40] = 19;
-	PT_CHECK(!parseTriggers(op, kBase));
+	Blob number = b;
+	number[0x40] = 19;
+	PT_CHECK(!parseTriggers(number, kBase));
 	PT_CHECK(!parseTriggers(Blob(16, 0), kBase));
 }
 
-// The Distortion World's part is saved with the field state: a region, a flag, a transition and a sequence midway.
+// The Distortion World's part is saved with the field state: a region, a transition and a sequence midway.
 void saved() {
 	FieldState f = at({31, kHeight, 4});
 	f.distortionField.plane = Plane::Floor;
 	f.distortionField.region = 1;
-	f.distortionField.flags = 2;
 	f.distortionField.turn = Turn{0, 7};
 	f.distortionField.sequence = Running{3, 1, 1, 9};
 	auto back = load(save(f));
@@ -320,19 +405,19 @@ void playersRom() {
 	const auto &ops = tables->sequences.at(first.triggers[0].sequence);
 	PT_CHECK(ops.size() == 3 && ops[0].number == 5 && ops[0].value == 4 && ops[1].number == 6 && ops[1].value == 2);
 	PT_CHECK(tables->zones.at(575).triggers.size() == 24 && tables->zones.at(575).grids.size() == 5);
+	// Zone 575's platform rows: op 1 (a move on one axis), op 0 (the player's hop), op 1 (distortion-ops.txt, part 2).
+	for (const Trigger &t : tables->zones.at(575).triggers) {
+		const auto &platform = tables->sequences.at(t.sequence);
+		PT_CHECK(platform.size() == 4 && platform[0].number == 1 && platform[1].number == 0 && platform[2].number == 1);
+		PT_CHECK(platform[1].value == kPlayerPerson && platform[1].action >= 0x75 && platform[1].action <= 0x78);
+		const int axes = (platform[0].move.x != 0) + (platform[0].move.y != 0) + (platform[0].move.z != 0);
+		PT_CHECK(axes == 1);
+	}
 	// A trigger's tile is the zone grid's tile and ground height moved by the zone's origin: zone 574's.
 	auto source = romFieldSource(*image);
 	PT_CHECK(source.has_value());
 	if (source) {
 		FieldWorld world(std::move(*source));
-		for (int q = 36; q <= 46; ++q) {
-			std::printf("probe z%2d:", q);
-			for (int x = 14; x <= 24; ++x) {
-				auto pp = world.permission(573, x, q);
-				std::printf(" %5llx", pp ? static_cast<long long>(*pp) : -9LL);
-			}
-			std::printf("\n");
-		}
 		const Zone &last = tables->zones.at(574);
 		const Tile t = last.triggers.at(0).at;
 		auto y = world.height(574, t.x - last.origin.x, t.z - last.origin.z, 0);
@@ -352,6 +437,8 @@ int main() {
 	sequences();
 	conditions();
 	spots();
+	platforms();
+	people();
 	parses();
 	saved();
 	playersRom();

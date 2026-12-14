@@ -100,6 +100,15 @@ std::optional<std::uint8_t> regionFor(const Zone &zone, const State &state, Tile
 	return std::nullopt;
 }
 
+std::optional<std::uint8_t> regionAt(const Zone &zone, Tile at) {
+	for (std::size_t k = 0; k < zone.data.regions.size(); ++k) {
+		if (open(cell(zone, k, at))) {
+			return static_cast<std::uint8_t>(k);
+		}
+	}
+	return std::nullopt;
+}
+
 Tile tileOf(const Zone &zone, const FieldState &field) {
 	return {static_cast<std::int16_t>(field.x + zone.origin.x),
 			static_cast<std::int16_t>(field.y / FieldWorld::kTileUnits + zone.origin.y),
@@ -140,8 +149,7 @@ void place(const Zone &zone, FieldState &field, Tile at) {
 
 }  // namespace
 
-void walk(const Zone &zone, FieldState &field, State &state, const FieldInput &input, bool runningShoes) {
-	++field.frames;
+void move(const Zone &zone, FieldState &field, State &state) {
 	if (field.motion != Motion::Stand) {
 		if (++field.frame < field.length) {
 			return;
@@ -158,6 +166,13 @@ void walk(const Zone &zone, FieldState &field, State &state, const FieldInput &i
 			state.region = regionFor(zone, state, at).value_or(state.region.value_or(0));
 			place(zone, field, at);
 		}
+	}
+}
+
+void walk(const Zone &zone, FieldState &field, State &state, const FieldInput &input, bool runningShoes) {
+	++field.frames;
+	if (field.motion != Motion::Stand) {
+		move(zone, field, state);
 		return;
 	}
 	if (field.frames % 2 == 1) {

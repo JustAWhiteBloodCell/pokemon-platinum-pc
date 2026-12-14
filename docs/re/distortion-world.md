@@ -94,25 +94,33 @@ sequence pointer is 0 (`confirmed`, 45 rows):
 | +0xC | 4 | the sequence |
 
 A row fires when the player's tile is its tile and its condition holds (`likely`). Condition kinds (`likely`): 0
-always; 1 progress bit v clear, 2 set; 3 variable 0x4055 = v, 4 ≤ v, 5 ≥ v; 6 never; 7 overlay flag v clear; 8
+always; 1 progress bit v clear, 2 set; 3 variable 0x4055 = v, 4 ≤ v, 5 ≥ v; 6 never; 7 event flag 0x9AE + v clear; 8
 variable 0x405B = v.
 
 **A sequence** is a list of 8-byte (u32 op, u32 argument) entries ended by op 18 (`confirmed`: ops 0-17, each list
-ends). Table 0x02253BE4 gives each op a list of step routines, each returning stay, next (in the same frame) or done
-(`likely`). The ops the triggers use, with what is read of them:
+ends). Table 0x02253BE4 has one pointer per op, to its list of step routines (`likely`). Each frame the runner calls
+the current routine, which moves the routine index on itself and returns 0 (stop for this frame), 1 (run the new
+routine in this frame) or 2 (the op is done; the next op starts in this frame). So ops that only change data take no
+frame. The ops, as the explainer read them (all `likely`, nothing run):
 
-| Op | Argument | Does |
-|---|---|---|
-| 5 | a pointer to a u32 n | starts the zone's script n (`likely`, from the argument values: the scripts the story names) |
-| 6 | a pointer to a u32 n | sets variable 0x4055 to n (`likely`, as above) |
-| 9, 3 | a pointer to a u32 n | sets progress bit n; 17 clears it (`likely`) |
-| 8 | a pointer to a u32 n | sets overlay flag n (`guess`, from 577's rows: their condition is kind 7 on flags 0 and 1, and their op 8 has 0 and 1) |
-| 7 | a pointer to an effect record | an 801-style effect (`likely`) |
-| 12-14 | 0 | progress work in zone 579; each sets two progress bits at its end: 10 and 13, 11 and 14, 12 and 15 (`likely`) |
-| 0, 1, 2, 4, 10, 11, 15, 16 | | moves of the player, objects and the camera; not read |
+| Op | Argument points to | Does | Frames |
+|---|---|---|---|
+| 0 | person (0xFF the player), action | gives the action and waits for it; in 575, actions 0x75-0x78 are the player's 3-tile hop up, down, left, right | the action's |
+| 1 | a 0x18-byte record: object, carry (1), unused, s16 move in tiles, fx32 speed per frame | a platform judders, then moves; carrying, the player's tile moves with it and the region is picked again | 1 + 12 + tiles × 16 ÷ speed |
+| 2 | u16 zone, u16 person | puts up the zone's listed person | none |
+| 3 | u32 person | takes the person away | none |
+| 4, 10 | a camera record | the wall walks of 577 and 579, started by a press, not a trigger | about 100 (`guess`) |
+| 5 | u32 n | starts the zone's script n and waits for it to end | 1, then the script |
+| 6 | u32 n | sets variable 0x4055 to n | none |
+| 7 | a 0x24-byte effect record, life at +0x20 | drawing and sound only | 1 + life |
+| 8 | u32 n | sets event flag 0x9AE + n (a map-load flag) | none |
+| 9, 17 | u32 n | sets, clears progress bit n | none |
+| 11 | 0 | Giratina (582's 0x80) put up, its descent, a fade and a wait | about 300 |
+| 12-14 | 0 | 579's boulders: each puts up a person of 579, plays, takes it away, sets two progress bits (10 and 13, 11 and 14, 12 and 15) and puts up a person of 580 (0x84, 0x85, 0x83); 14 leaves the player facing left | about 118 (op 12) |
+| 15, 16 | 0 | 582's light in steps | 181, about 170 |
 
-`confirmed`: ops 5, 6, 8, 9 and 17 each point to a word in the overlay. Their step counts, and ops 0-2, 4, 7, 10, 11
-and 15-16 in full, are not read yet.
+`confirmed`: ops 5, 6, 8, 9 and 17 each point to a word in the overlay; zone 575's 24 sequences are op 1 on one axis,
+op 0 for the player with an action 0x75-0x78, and op 1 (`distortion_test` on the ROM).
 
 **The story's chain.** The triggers that set 0x4055, by condition kind 3, are (`confirmed` for the table's rows): 573
 (40, 289, 52) at 1 sets 2; 574 (15, 257, 58) at 3 sets 4; 576 (65, 193, 41) at 4 or 5 sets 6; 581 (84-86, 65, 76) at 8

@@ -3,8 +3,9 @@
 How the engine plays the Distortion World's field (zones 573-583), which the game runs in its own map code, overlay 9.
 What the game does, with evidence, is in [docs/re/distortion-world.md](../re/distortion-world.md); this page is how
 our code does it. Status: the data is read (`src/formats/tornworld.*`); the walk on the planes, the transitions, the
-step triggers with ops 5, 6, 8, 9 and 17, and the fixed spots are built and tested on synthetic zones, and play calls
-them. Not built: the lifts, the press sequences of zones 577 and 579, the other ops, and the view. Nothing is checked
+step triggers with every op but 4 and 10, and the fixed spots are built and tested on synthetic zones, and play calls
+them. Not built: the lifts, the press sequences of zones 577 and 579 (ops 4 and 10), and the view. Op 2 names a zone,
+but the field puts up listed people of the current zone only, so 574's op 2 (a person of 575) is not right yet. Nothing is checked
 in the harness yet.
 
 ## What play lacks today
@@ -43,12 +44,12 @@ it:
 |---|---|
 | `plane` | 1 the normal map; 2 floor, 3 and 4 the walls, 5 the ceiling of a region |
 | `region` | the current region's index in the zone's list, or none |
-| `flags` | the overlay's own flags, which condition kind 7 tests and op 8 sets |
 | `turn` | a plane transition being played: its record and the frame |
 | `sequence` | a sequence being played: where it came from (zone and row), the op, the step routine within the op and that routine's counter |
 
-`plane` and `region` are what the game saves in its kind-9 data (region in bits 25-28). A zone change clears all but
-`flags`. A lift's ride will add its own field.
+`plane` and `region` are what the game saves in its kind-9 data (region in bits 25-28). A zone change clears them all.
+Op 8 and condition kind 7 use event flags 0x9AE and up, which the scripts' state keeps. A lift's ride will add its own
+field.
 
 ## Rules
 
@@ -71,24 +72,27 @@ Each is a function of the state, the input and the ROM's tables, in `distortion:
 
 ### Sequences
 
-A sequence is a list of ops, each a list of step routines that return stay, next or done (re, Sequences). One handler
-per op, in a table by op number, each with its own small state in `sequence`. The ops the story needs first:
+A sequence is a list of ops, each a list of step routines (re, Sequences). One handler per op, in a table by op
+number; `sequence` keeps the op, the routine and a frame counter. A routine returns stay (again next frame), next (the
+next routine in this frame), later (the next routine next frame) or done (the next op in this frame).
 
-| Op | Does | Built |
+| Op | Made as | Built |
 |---|---|---|
+| 0 | the player's 3-tile hop (`Motion::Leap`, walked by `move`); other people's actions fail | the player's hop |
+| 1 | a frame, the 12-frame judder, the travel; carrying, the tile moves and `regionAt` picks the region and plane | yes |
+| 2, 3 | asks `ScriptState::listedPeople` to put up or take away the person, as 785 and 786 do | yes |
 | 5 | starts zone script n (in the frame), then waits until no script runs | yes |
 | 6 | sets variable 0x4055 to n | yes |
-| 9 | sets progress bit n; 17 clears it (its second routine is not read) | yes |
-| 8 | sets overlay flag n | yes |
-| 3 | sets progress bit n at its end | when read |
-| 7 | an 801-style effect: drawing, and a wait of its length | when read |
-| 2 | (arg: zone 575 and a value) | when read |
-| 0, 1 | 575's moves between floors | when read |
-| 4, 10, 11, 12-16 | moves of objects and the camera; 12-14 also set progress bits | when read |
+| 7 | a wait of 1 + the record's life; the effect is not drawn | as a wait |
+| 8 | sets event flag 0x9AE + n | yes |
+| 9, 17 | sets, clears progress bit n | yes |
+| 11 | puts up 582's 0x80, then waits 297 frames | as a wait |
+| 12-14 | puts up the person, waits 118 frames, takes it away, sets the two bits, puts up 580's person; 14 faces left | as a wait |
+| 15, 16 | waits 181 or 168 frames | as a wait |
+| 4, 10 | the press sequences | no |
 
-Each op's step routines return stay (again next frame), next (the next routine, this frame) or done. An op not built
-fails with its number, so play stops plainly rather than going on wrong. Each routine's frame count is the explainer's
-reading, not measured.
+An op not built fails with its number, so play stops plainly rather than going on wrong. Every frame count is the
+explainer's reading, not measured; ops 13's and 14's are taken as op 12's (a guess), and the hop's as the walk's 23.
 
 ## Hooks in play's step
 

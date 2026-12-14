@@ -17,10 +17,10 @@ using namespace field_parts;
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-// The Distortion World's part (distortion::State): plane, region, flags, transition, sequence.
-constexpr std::size_t kDistortionSize = 1 + 2 + 4 + 3 + 7;
+// The Distortion World's part (distortion::State): plane, region, transition, sequence.
+constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7;
 constexpr std::uint64_t kMostRegion = 15;  // the game saves the region in 4 bits
-constexpr std::uint32_t kVersion = 38;
+constexpr std::uint32_t kVersion = 39;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize =
 	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3 + 1 + kDistortionSize;
@@ -81,7 +81,6 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, static_cast<std::uint8_t>(d.plane), 1);
 	put(out, d.region ? 1 : 0, 1);
 	put(out, d.region.value_or(0), 1);
-	put(out, d.flags, 4);
 	put(out, d.turn ? 1 : 0, 1);
 	put(out, d.turn ? d.turn->transition : 0, 1);
 	put(out, d.turn ? d.turn->frame : 0, 1);
@@ -275,7 +274,6 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 						  static_cast<std::uint16_t>(liftElapsed)};
 	}
 	const auto plane = get(bytes, at, 1), regioned = get(bytes, at, 1), region = get(bytes, at, 1);
-	const auto flags = get(bytes, at, 4);
 	const auto turning = get(bytes, at, 1), transition = get(bytes, at, 1), turnFrame = get(bytes, at, 1);
 	const auto running = get(bytes, at, 1), sequence = get(bytes, at, 2), op = get(bytes, at, 1),
 			   routine = get(bytes, at, 1), counter = get(bytes, at, 2);
@@ -292,7 +290,6 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	if (regioned == 1) {
 		d.region = static_cast<std::uint8_t>(region);
 	}
-	d.flags = static_cast<std::uint32_t>(flags);
 	if (turning == 1) {
 		d.turn = distortion::Turn{static_cast<std::uint8_t>(transition), static_cast<std::uint8_t>(turnFrame)};
 	}

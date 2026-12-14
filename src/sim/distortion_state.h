@@ -21,8 +21,8 @@ struct Turn {
 	bool operator==(const Turn &) const = default;
 };
 
-// A sequence being played: which (an index into Tables::sequences), its op, the op's step routine, and a counter the
-// routine keeps.
+// A sequence being played: which (an index into Tables::sequences), its op, the op's step routine, and the frames the
+// routine has counted.
 struct Running {
 	std::uint16_t sequence = 0;
 	std::uint8_t op = 0;
@@ -35,7 +35,6 @@ struct Running {
 struct State {
 	Plane plane = Plane::Normal;
 	std::optional<std::uint8_t> region;  // the current region's index in the zone's list
-	std::uint32_t flags = 0;             // the overlay's own flags: condition kind 7 tests them, op 8 sets them
 	std::optional<Turn> turn;
 	std::optional<Running> sequence;
 	bool operator==(const State &) const = default;
