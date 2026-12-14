@@ -42,10 +42,16 @@ recoil cases, the player's Take Down against the wild Starly, the Starly's besid
 Starly of 6 HP, knocked out, where the player lost 1, a quarter of the HP lost and not of the damage: 18 cases, 103 of
 103 turns the same, 63 recoils. The minimum of 1 is `likely`: no case dealt less than 4.
 
-**Not measured, refused by the engine:** Rock Head (69) and Magic Guard (98) on the user, recoil that knocks the user
-out.
+With Rock Head (69) on the user there is no recoil. `confirmed` by `battle_turns.py`'s recoil2 rockhead cases, the
+trainer's Chimchar made Rock Head with Take Down or Flare Blitz beside Tackle under flags 0x07: it used the move every
+turn and lost only the player's Tackle, 8 cases, all turns the same. Magic Guard (98) the same, `likely`
+(`~/pt-explainer/out/story-batch3-victory-road.txt`, sub_seq 246).
 
-The trainer's AI has no block for effect 48 under flags 0, 1, 2 and 7: Take Down scores as plain damage. `confirmed`
+**Not measured, refused by the engine:** Reckless (120) on the user, recoil that knocks the user out.
+
+The trainer's AI has no block for effect 48 under flags 0, 1 and 7: Take Down scores as plain damage. Flag 2 has the
+recoil block of [Flare Blitz and Head Smash](#flare-blitz-and-head-smash), which changes nothing without Rock Head or
+Magic Guard. `confirmed`
 by `battle_turns.py`'s recoil-ai and recoil-low cases, the trainer's Pokémon with Take Down and Tackle at full HP and
 at a fifth, under flags 0x01, 0x03, 0x07 and 0x87: 38 cases, 131 of 131 turns the same; with a made-up -5 for
 Take Down, 73 of 84.
@@ -62,13 +68,32 @@ Tackle, and the player's against a Starly of 6 HP, knocked out: 18 cases, 78 of 
 the same: `battle_doubles.py`'s strong cases (Brave Bird, Close Combat and Double Hit on both sides), 6 cases, 24 of 24
 turns the same.
 
-The trainer's AI under flag 2 (`~/pt-explainer/out/ai-198-148-223.txt`): nothing at a target the move hurts half or
-less; otherwise +1 when the AI's own ability is Rock Head or Magic Guard (`likely`: the engine refuses those abilities
-on the user). `confirmed` that the block changes nothing else by `battle_turns.py`'s f2hit cases, Brave Bird beside
+The trainer's AI under flag 2 (`~/pt-explainer/out/ai-198-148-223.txt`): the recoil block of [Flare Blitz and Head
+Smash](#flare-blitz-and-head-smash). `confirmed` that the block changes nothing else by `battle_turns.py`'s f2hit cases, Brave Bird beside
 Tackle under flags 0x07 at a plain player and a Rock one: 8 cases, 32 of 32 turns the same.
 
-**Not measured, refused by the engine:** Rock Head, Magic Guard and Reckless (120: the power times 1.2, `likely`) on
-the user, recoil that knocks the user out, and the trainer's AI with effect 198 under flags 3, 4 and 6.
+**Not measured, refused by the engine:** Reckless (120: the power times 1.2, `likely`) on the user, recoil that knocks
+the user out, and the trainer's AI with effect 198 under flags 3, 4 and 6.
+
+## Flare Blitz and Head Smash
+
+**Effect 253** (Flare Blitz) deals damage as plain damage. After a hit the user loses a third of the HP the target
+lost, as Brave Bird, then the burn chance of [Burn and poison](battle.md#burn-and-poison) (10%) with its one draw; a
+frozen user thaws to use it (battle.md, Freeze). **Effect 269** (Head Smash) loses half instead, with no chance. Neither
+recoils with Rock Head or Magic Guard (`~/pt-explainer/out/story-batch4-league-225-227.txt`,
+`story-batch3-victory-road.txt`).
+
+Flag 2 has one block for effects 48, 198, 253, 262 and 269 (`~/pt-explainer/out/ai-flag2-part1.txt`, block 0x2056): at
+a target the move hurts half or less, nothing; otherwise +1 when the AI's own ability is Rock Head or Magic Guard, with
+no draw. The +1 is `likely`: no case has had it decide a choice. Flags 0, 1 and 7 have no block for them.
+
+`confirmed` by `battle_turns.py`'s recoil2 cases, the trainer's Chimchar with Flare Blitz, Head Smash or Take Down
+beside Tackle under flags 0x07, at a plain Turtwig, one of a type that resists the move, and with the Chimchar made
+Rock Head: Flare Blitz 12 cases and Take Down 12, 103 turns played, all the same, with the burns and the recoils.
+Head Smash's damage and recoil are played, but the game's AI chose Tackle beside it at full HP where the engine's
+scores favour Head Smash, so the trainer's AI with effect 269 is refused.
+
+**Not measured, refused by the engine:** Reckless on the user, and the trainer's AI with Head Smash.
 
 ## Close Combat
 

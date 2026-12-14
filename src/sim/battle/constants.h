@@ -202,7 +202,8 @@ enum class Effect : std::uint16_t {
 	Gravity = 215,  // five turns: accuracy up, Flying and Levitate grounded, some moves barred
 	Feint = 223,       // damage only at a target that protected itself this turn
 	Captivate = 265,   // the special attack of a foe of the other gender, two stages down
-	FlareBlitz = 253,
+	FlareBlitz = 253,  // a third of the HP lost back, then a chance to burn
+	HeadSmash = 269,   // half of the HP lost back
 	RecoilThird = 198,       // Brave Bird: a third of the HP lost back
 	MetalBurst = 227,  // not played; named for Forewarn's scores
 	LowerOwnDefences = 229,  // Close Combat: the user's defence, then special defence, one stage down
@@ -629,7 +630,8 @@ inline constexpr int kHeatproofBurnShare = 2;  // a Heatproof battler's burn los
 inline constexpr std::uint8_t kStruggleSlot = 4;
 // Struggle's cost: a quarter of its user's maximum HP, at least 1.
 inline constexpr std::uint16_t kStruggleShare = 4;
-inline constexpr std::uint16_t kDrainShare = 2, kRecoilShare = 4, kRecoilThirdShare = 3, kCrashShare = 2;
+inline constexpr std::uint16_t kDrainShare = 2, kRecoilShare = 4, kRecoilThirdShare = 3, kRecoilHalfShare = 2,
+                                 kCrashShare = 2;
 inline constexpr unsigned kPursuitFactor = 2;  // Pursuit's power at a battler switching out
 
 // Lasting effects' turns (battle-moves.md, Lucky Chant; Lock-On).

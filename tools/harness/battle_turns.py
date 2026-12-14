@@ -1183,6 +1183,16 @@ CASES.update({f"f2hit-{name}-{setup}-{k}": Case(
 	for name, move, resist in (("bbird", 413, 5), ("future", 248, 17))
 	for i, (setup, extra) in enumerate({"plain": {}, "resisted": {(0, TYPES): bytes([resist, resist])}}.items())
 	for k in range(4)})
+# Flag 2's recoil block (battle-moves.md, Flare Blitz and Head Smash): Flare Blitz (394), Head Smash (457) or Take Down
+# (36) beside Tackle under flags 0x07, at a plain player or one of a type that resists it (Water, Fighting, Rock), or
+# with the trainer's Pokémon's ability Rock Head, which flag 2 favours and which keeps the recoil off.
+CASES.update({f"recoil2-{name}-{setup}-{k}": Case(
+	TRAINER, (0xB7400000 + 0x1D2E3F5 * k + move * 0x100 + i) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35]), **extra}, flags=0x07)
+	for name, move, resist in (("flare", 394, 11), ("smash", 457, 1), ("takedown", 36, 5))
+	for i, (setup, extra) in enumerate({"plain": {}, "resisted": {(0, TYPES): bytes([resist, resist])},
+	                                     "rockhead": {(1, ABILITY): bytes([ROCK_HEAD])}}.items())
+	for k in range(4)})
 # Flag 2's Feint (battle-moves.md, Feint): Feint (364) beside Tackle under flags 0x07, at a player using Tackle or
 # Protect, or with the trainer's Pokémon badly poisoned.
 FEINT_SETUPS = {"plain": {}, "protect": {(0, 0x0C): u16(182) + u16(33), (0, 0x2C): bytes([10, 35])},

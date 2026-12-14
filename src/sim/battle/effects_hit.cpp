@@ -221,7 +221,7 @@ bool guarded(const BattleState &s, std::uint8_t target) {
 constexpr std::array kStatusChances{Effect::ParalysisChance, Effect::ConfusionChance, Effect::PoisonChance,
                                     Effect::BurnChance,      Effect::BurnAndThaw,     Effect::FreezeChance,
                                     Effect::IceFang,         Effect::FireFang,        Effect::ThunderFang,
-                                    Effect::PoisonFang,      Effect::CrossPoison};
+                                    Effect::PoisonFang,      Effect::CrossPoison,     Effect::FlareBlitz};
 
 Result<void> drainAfter(Context &c, std::uint8_t target, Action &a) {
 	Battler &self = c.state.battlers[c.who];
@@ -236,18 +236,16 @@ Result<void> drainAfter(Context &c, std::uint8_t target, Action &a) {
 	return {};
 }
 
-// Recoil: the user loses a share of the HP the target lost, at least 1, also when the target faints (battle.md,
-// Recoil).
+// Recoil: the user loses a share of the HP the target lost, at least 1, also when the target faints; none with Rock
+// Head or Magic Guard (battle.md, Recoil).
 Result<void> recoil(Context &c, Action &a, std::uint16_t share) {
 	Battler &self = c.state.battlers[c.who];
-	if (a.damage == 0) {
+	if (a.damage == 0 || self.ability == Ability::RockHead || self.ability == Ability::MagicGuard) {
 		return {};
 	}
 	a.recoiled = std::max<std::uint16_t>(1, a.damage / share);
-	if (self.ability == Ability::RockHead || self.ability == Ability::MagicGuard || self.ability == Ability::Reckless ||
-	    a.recoiled >= self.hp) {
-		return fail("battle: recoil with Rock Head, Magic Guard or Reckless, or that knocks the user out, is not "
-		            "measured");
+	if (self.ability == Ability::Reckless || a.recoiled >= self.hp) {
+		return fail("battle: recoil with Reckless, or that knocks the user out, is not measured");
 	}
 	self.hp = static_cast<std::uint16_t>(self.hp - a.recoiled);
 	return {};
@@ -259,6 +257,10 @@ Result<void> quarterRecoil(Context &c, std::uint8_t, Action &a) {
 
 Result<void> thirdRecoil(Context &c, std::uint8_t, Action &a) {
 	return recoil(c, a, kRecoilThirdShare);
+}
+
+Result<void> halfRecoil(Context &c, std::uint8_t, Action &a) {
+	return recoil(c, a, kRecoilHalfShare);
 }
 
 // Close Combat: the user's defence, then its special defence, one stage down with no draw, also when the target
@@ -301,12 +303,14 @@ Result<void> wakeAfter(Context &c, std::uint8_t target, Action &) {
 	return {};
 }
 
-const std::array<std::pair<Effect, AfterHit>, 6> kAfterHits{{
+const std::array<std::pair<Effect, AfterHit>, 8> kAfterHits{{
 	{Effect::RapidSpin, spinAfter},
 	{Effect::WakeUpSlap, wakeAfter},
 	{Effect::Drain, drainAfter},
 	{Effect::Recoil, quarterRecoil},
 	{Effect::RecoilThird, thirdRecoil},
+	{Effect::FlareBlitz, thirdRecoil},  // battle-moves.md, Flare Blitz and Head Smash
+	{Effect::HeadSmash, halfRecoil},
 	{Effect::LowerOwnDefences, lowerOwnDefences},
 }};
 
@@ -342,7 +346,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	} else if (e == Effect::ConfusionChance) {
 		r = take(chanceToConfuse(s.rng, self, foe, m), a.confusedTarget);
 	} else if (e == Effect::PoisonChance || e == Effect::BurnChance || e == Effect::BurnAndThaw ||
-	           e == Effect::FireFang || e == Effect::PoisonFang || e == Effect::CrossPoison) {
+	           e == Effect::FireFang || e == Effect::PoisonFang || e == Effect::CrossPoison || e == Effect::FlareBlitz) {
 		Lcg peek = s.rng;
 		if ((foe.status & kFreezeBit) != 0 && peek.next() % kPercent < m.effectChance) {
 			return fail("battle: a burn chance passed on a frozen target is not measured: which comes first, the burn "

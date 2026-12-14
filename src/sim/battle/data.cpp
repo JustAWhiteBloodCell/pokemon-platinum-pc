@@ -171,7 +171,7 @@ bool lowersByChance(const Move &m) {
 // The effects of moves that deal the formula's damage once, with what follows the hit (battle.md, Damage).
 constexpr std::array kDamagingEffects{
     Effect::PlainDamage, Effect::PriorityDamage, Effect::ParalysisChance, Effect::ConfusionChance, Effect::Drain,
-    Effect::FlinchChance, Effect::Recoil,       Effect::RecoilThird,     Effect::LowerOwnDefences, Effect::NeverMiss,
+    Effect::FlinchChance, Effect::Recoil,       Effect::RecoilThird, Effect::FlareBlitz, Effect::HeadSmash,     Effect::LowerOwnDefences, Effect::NeverMiss,
     Effect::VitalThrow, Effect::FireFang, Effect::ThunderFang, Effect::PoisonFang, Effect::CrossPoison, Effect::TriAttack, Effect::OneHitKnockOut,
     Effect::PoisonChance, Effect::BurnChance,   Effect::BurnAndThaw,     Effect::Stomp,           Effect::Trap,
     Effect::Twister,      Effect::IceFang,        Effect::CrashOnMiss,     Effect::Pursuit,         Effect::GyroBall,

@@ -14,6 +14,9 @@ std::unexpected<Error> fail(std::string message) {
 }
 
 constexpr std::uint16_t kPowerHerb = 271;
+// The recoil moves flag 2 shares one block for (battle-moves.md, Flare Blitz and Head Smash); Volt Tackle's is not
+// played.
+constexpr std::array kRecoilEffects{Effect::Recoil, Effect::RecoilThird, Effect::FlareBlitz, Effect::HeadSmash};
 // Flag 2's raises (battle-moves.md, Flag 2's raises): the stage each raises, and the odds of its middle-HP draw.
 struct Raise {
 	Effect effect;
@@ -551,8 +554,9 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			c.score[s] += own > line ? -1 : 1;
 		}
 	}
-	// Brave Bird: +1 with an ability that keeps the user from its recoil, unless the move hurts the target half or less.
-	if (m.effect == Effect::RecoilThird && moveScore(m, target, c.data) > kHalfScore &&
+	// The recoil moves: +1 with an ability that keeps the user from the recoil, unless the move hurts the target half
+	// or less (battle-moves.md, Flare Blitz and Head Smash).
+	if (std::ranges::contains(kRecoilEffects, static_cast<Effect>(m.effect)) && moveScore(m, target, c.data) > kHalfScore &&
 	    (self.ability == raw(Ability::RockHead) || self.ability == raw(Ability::MagicGuard))) {
 		c.score[s] += 1;
 	}
