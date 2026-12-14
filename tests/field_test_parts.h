@@ -32,6 +32,7 @@ void snowAndIce();
 void slopes();
 void bicycle();
 void facingTiles();
+void facingFurniture();
 void waterfall();
 void climbing();
 void weather();

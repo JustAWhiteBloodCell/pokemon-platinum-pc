@@ -90,6 +90,12 @@ public:
 			// The Cycling Road's slope tiles (0x71) at (26, 2)-(26, 4).
 			for (std::size_t z = 2; z <= 4; ++z)
 				b->permissions[z * 32 + 26] = 0x0071;
+			// Furniture: the PC (0x83) at (18, 13), a bookshelf-like 0xE0 at (20, 13), the TV (0x86) at (22, 13), the bike
+			// tile (0xDB) at (24, 13).
+			b->permissions[13 * 32 + 18] = 0x8083;
+			b->permissions[13 * 32 + 20] = 0x80E0;
+			b->permissions[13 * 32 + 22] = 0x8086;
+			b->permissions[13 * 32 + 24] = 0x00DB;
 			// A wall of three for facing up at (30, 8)-(30, 10).
 			for (std::size_t z = 8; z <= 10; ++z)
 				b->permissions[z * 32 + 30] = 0x004B;
@@ -241,9 +247,9 @@ inline script::Files talkFiles() {
 	};
 }
 
-// File 409 of the field moves' scripts: sixteen entries that each only end.
-const std::vector<std::uint8_t> fieldMoveScripts = [] {
-	constexpr std::size_t entries = 16, code = entries * 4 + 2;
+// A script file of `entries` entries that each only end.
+inline std::vector<std::uint8_t> endingScripts(std::size_t entries) {
+	const std::size_t code = entries * 4 + 2;
 	std::vector<std::uint8_t> file;
 	for (std::size_t i = 0; i < entries; ++i) {
 		const auto offset = static_cast<std::uint32_t>(code - (i * 4 + 4));
@@ -252,7 +258,16 @@ const std::vector<std::uint8_t> fieldMoveScripts = [] {
 	}
 	file.insert(file.end(), {0x13, 0xFD, 2, 0});
 	return file;
-}();
+}
+
+// File 409 of the field moves' scripts: sixteen entries that each only end.
+const std::vector<std::uint8_t> fieldMoveScripts = endingScripts(16);
+
+// Any file number: 32 entries that each only end, enough for the furniture's scripts (2030 is entry 30 of its file).
+const std::vector<std::uint8_t> furnitureScripts = endingScripts(32);
+inline script::Files endingFiles() {
+	return [](std::uint16_t) -> rom::Result<rom::Bytes> { return rom::Bytes(furnitureScripts); };
+}
 
 inline script::Files fieldMoveFiles() {
 	return [](std::uint16_t n) -> rom::Result<rom::Bytes> {

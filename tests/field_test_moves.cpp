@@ -422,6 +422,27 @@ void facingTiles() {
 	PT_CHECK(started(24, 11, Facing::Up, {}) == 0);
 }
 
+// Furniture starts its script when faced: the PC and the TV only from below (field-movement.md, Facing furniture).
+void facingFurniture() {
+	Run r;
+	const auto files = endingFiles();
+	const auto started = [&](std::int32_t x, std::int32_t z, Facing facing) -> std::uint16_t {
+		script::ScriptState scripts;
+		r.state.x = x, r.state.z = z, r.state.facing = facing;
+		auto talked = r.world.talk(r.state, scripts, files, {});
+		PT_CHECK(talked.has_value());
+		return talked && *talked ? scripts.number : 0;
+	};
+	r.state = {0, 18, 14, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	PT_CHECK(started(18, 14, Facing::Up) == 2018);
+	PT_CHECK(started(17, 13, Facing::Right) == 0);
+	PT_CHECK(started(20, 14, Facing::Up) == 2500);
+	PT_CHECK(started(19, 13, Facing::Right) == 2500);
+	PT_CHECK(started(22, 14, Facing::Up) == 10100);
+	PT_CHECK(started(21, 13, Facing::Right) == 0);
+	PT_CHECK(started(24, 14, Facing::Up) == 2030);
+}
+
 // 193's ask puts the player two tiles ahead, past the waterfall, on the ground there (script-commands/100-199.md,
 // Command 193).
 void waterfall() {

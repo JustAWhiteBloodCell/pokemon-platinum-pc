@@ -530,6 +530,7 @@ int main() {
 	climbing();
 	waterfall();
 	facingTiles();
+	facingFurniture();
 	surfing();
 	bike();
 	bicycle();

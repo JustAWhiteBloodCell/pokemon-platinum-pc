@@ -220,6 +220,25 @@ not offered from a bridge over water; the engine has no bridges (O94).
 In the engine, `FieldWorld::talk` makes this check after looking for a person, with the badges and whether a member
 knows Surf given as `sim::Party`; `sim::isWater` holds the water behaviours, for the rules too.
 
+## Facing furniture
+
+`confirmed` by `tools/harness/field_faced.py` (A pressed with no one on the faced tile, after a warp by command 190; the
+script told by the commands it runs): before the field moves' tiles, the faced tile's behaviour starts a script for
+furniture. The explainer named the table and its order (`likely`); each row below that the harness ran is marked.
+
+| Behaviour | Facing | Script | What it is |
+|---|---|---|---|
+| 0x83 | up only | 2018 | the PC: runs 96, 587, then 44 0x20 (run; facing right, nothing) |
+| 0xE0, 0xEA, 0xE1, 0xE2, 0xE4, 0xE5, 0xEB, 0xEC | any | 2500-2507 | a message of bank 17, entries 0-7 (0xE0 and 0xE1 run: 44 with 0 and 2) |
+| 0x85 | any | 2508 | the town map on the wall: runs 170 (run) |
+| 0xDB | any | 2030 | the bike tile: runs 126 for the Bicycle, and ends without it (run) |
+| 0x86 | up only | 10100 | the TV: runs 96, then 565 (run in zone 11; facing right, nothing) |
+
+Zone 5's 0x86 tiles start nothing from below in the harness; why was not looked into. In play, the PC's script stops
+at 587 and the TV's at 565, which the runner does not have yet.
+
+In the engine, `facingScript` in `src/sim/field_place.cpp` holds the table, checked before the field moves.
+
 ## Talking
 
 A press that talks to a person, across a counter too: [talking.md](talking.md).

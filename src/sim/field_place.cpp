@@ -393,8 +393,32 @@ bool isWater(std::uint8_t behaviour) {
 
 namespace {
 
-// The field move's script the faced tile's behaviour starts, if any (field-movement.md, Facing a field move's tile).
+// A tile whose behaviour starts a script when faced (field-movement.md, Facing furniture).
+struct Furniture {
+	std::uint8_t behaviour;
+	bool fromBelow;  // only while facing up
+	std::uint16_t script;
+};
+constexpr std::array kFurniture{
+	Furniture{0x83, true, 2018},  // the PC
+	Furniture{0xE0, false, 2500}, Furniture{0xEA, false, 2501}, Furniture{0xE1, false, 2502},
+	Furniture{0xE2, false, 2503}, Furniture{0xE4, false, 2504}, Furniture{0xE5, false, 2505},
+	Furniture{0xEB, false, 2506}, Furniture{0xEC, false, 2507},
+	Furniture{0x85, false, 2508},  // the town map on the wall
+	Furniture{0xDB, false, 2030},  // the bike tile
+	Furniture{0x86, true, 10100},  // the TV
+};
+
+// The script the faced tile's behaviour starts, if any: furniture's, then a field move's (field-movement.md, Facing a
+// field move's tile).
 std::optional<std::uint16_t> facingScript(const FieldState &state, std::uint8_t behaviour, const Party &party) {
+	const auto furniture = std::ranges::find(kFurniture, behaviour, &Furniture::behaviour);
+	if (furniture != kFurniture.end()) {
+		if (furniture->fromBelow && state.facing != Facing::Up) {
+			return std::nullopt;
+		}
+		return furniture->script;
+	}
 	constexpr std::uint8_t kWaterfall = 0x13;
 	constexpr std::uint8_t kSurfBadge = 3;
 	constexpr std::uint16_t kClimbScript = 10003, kSurfScript = 10004, kWaterfallScript = 10006;
