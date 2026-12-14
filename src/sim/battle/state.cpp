@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 58;
+constexpr std::uint32_t kVersion = 59;
 
 }  // namespace
 
@@ -65,7 +65,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
                               1 + 2 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
-                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1);
+                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1) + 1;
 
 }  // namespace
 
@@ -101,6 +101,8 @@ void saveBattler(std::vector<std::uint8_t> &out, const Battler &b) {
 	put(out, b.friendship, 1);
 	put(out, b.egg ? 1 : 0, 1);
 	put(out, b.form, 1);
+	put(out, b.ball, 1);
+	put(out, b.eggPlace, 2);
 }
 
 Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at) {
@@ -155,6 +157,8 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 	if (b.form > kFormMost) {
 		return fail("a battler's form is past 31");
 	}
+	b.ball = static_cast<std::uint8_t>(get(bytes, at, 1));
+	b.eggPlace = static_cast<std::uint16_t>(get(bytes, at, 2));
 	if (b.hp > b.maxHp) {
 		return fail("a battler has more HP than its maximum");
 	}
@@ -338,6 +342,7 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 		put(out, left, 1);
 	}
 	put(out, s.terrain, 1);
+	put(out, s.place, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -619,6 +624,7 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		}
 	}
 	s.terrain = static_cast<std::uint8_t>(get(bytes, at, 1));
+	s.place = static_cast<std::uint8_t>(get(bytes, at, 1));
 	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {
 		return fail(std::format("the battle state has battler {} waiting for a member", s.replacing));
 	}

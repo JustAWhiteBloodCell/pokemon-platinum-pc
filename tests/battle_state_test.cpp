@@ -69,20 +69,24 @@ void saveAndLoad() {
 	BattleState over = s;
 	over.battlers[0].hp = over.battlers[0].maxHp + 1;
 	PT_CHECK(!load(save(over)));
-	// A battler's egg byte and its form, the last of its bytes: kept; the egg refused past 1, the form past 31.
+	// A battler's egg byte and its form, before its ball and egg place, the last of its bytes: kept; the egg refused
+	// past 1, the form past 31.
 	Battler egg = s.battlers[0];
 	egg.egg = true;
 	egg.form = kFormMost;
+	egg.ball = kLuxuryBall;
+	egg.eggPlace = 2000;
 	std::vector<std::uint8_t> one;
 	saveBattler(one, egg);
 	std::size_t at = 0;
 	auto read = loadBattler(one, at);
 	PT_CHECK(one.size() == kBattlerBytes && read && *read == egg && at == kBattlerBytes);
-	one.back() = kFormMost + 1;
+	constexpr std::size_t kFormFromEnd = 4, kEggFromEnd = 5;  // the ball, 1 byte, and the egg place, 2, after
+	one[one.size() - kFormFromEnd] = kFormMost + 1;
 	at = 0;
 	PT_CHECK(!loadBattler(one, at));
-	one.back() = kFormMost;
-	one[one.size() - 2] = 2;
+	one[one.size() - kFormFromEnd] = kFormMost;
+	one[one.size() - kEggFromEnd] = 2;
 	at = 0;
 	PT_CHECK(!loadBattler(one, at));
 }

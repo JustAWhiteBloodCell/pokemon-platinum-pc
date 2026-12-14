@@ -1094,10 +1094,15 @@ in the battle's copy of the party, with one call of the game's friendship change
 explainer's reading.) `sim::wild::beginTrainer` raises the party before it builds the battlers;
 `tests/wild_kinds_test.cpp` checks it.
 
-`likely` (the explainer's reading, not run here): the step of a rise gains +1 for a Pokémon in a Luxury Ball and +1
-when the battle's place is the one it hatched at, then × 3 / 2, rounded down, with a Soothe Bell held; losses take
-none of these. The engine keeps no ball or hatch place in a battler, so neither +1 is played (O44); a held Soothe Bell
-is refused as a hold effect not played.
+**The +1s.** The step of a rise gains 1 for a Pokémon in a Luxury Ball (its entry's ball, D + 0x1B, 11) and 1 when
+the battle's place is its egg's place (D + 0x16, or B + 0x1C where that is "far away"; saves.md) (`confirmed`:
+`leader-246-V-lux` and `-egg1` against trainer 246, whose battle's place is 1: member 0 rose to 103 from 99 and to 202
+from 200 where member 1 rose to 102 and 201; with egg place 2, to 102). `likely` (the explainer's reading): a held
+Soothe Bell then multiplies the step by 3 / 2, rounded down, and losses take none of these; a Soothe Bell is refused
+as a hold effect not played. `battle::raised` plays the +1s from `Battler::ball` and `Battler::eggPlace`, at the
+battle's place (`BattleState::place`, from `TrainerStart::zone` or the wild battle's zone). The play's members do
+not carry them yet: a member read from the save, hatched or had from the Day Care has ball 0 and no egg place, and a
+trainer battle a script starts has no zone, so neither +1 is played there (O44).
 
 ## Switching
 

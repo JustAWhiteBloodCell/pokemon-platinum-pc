@@ -46,6 +46,7 @@ Result<void> startWild(State &next, const World &world, std::size_t fighter, std
 	next.battle = battle::begin(battle::Kind::Wild, *player, *enemy, seed, true, world.battle);
 	markDex(next.dexSeen, enemy->species);  // the battle's copy goes back to the save at its end (saves.md, Pokédex)
 	next.battlePlace = zone < world.zonePlaces.size() ? world.zonePlaces[zone] : 0;
+	next.battle->place = next.battlePlace;
 	next.battleTerrain = terrainOf(world, behaviour, zone < world.zoneBackgrounds.size() ? world.zoneBackgrounds[zone] : 0xFF);
 	next.battle->terrain = next.battleTerrain.value_or(battle::kNoTerrain);  // the same number (battle-moves.md, Camouflage)
 	next.fighting = static_cast<std::uint8_t>(fighter);
@@ -296,14 +297,15 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 
 // The battle's start against a leader's class raises the friendship of each member but an egg (battle.md,
 // Friendship).
-void raiseForLeaders(std::vector<battle::Battler> &party, const World &world, const TrainerStart &start) {
+void raiseForLeaders(std::vector<battle::Battler> &party, const World &world, const TrainerStart &start,
+                     std::uint8_t place) {
 	const bool leader = std::ranges::any_of(std::array{start.enemy1, start.enemy2}, [&](std::uint16_t t) {
 		return t != 0 && t < world.battle.trainers.size() &&
 		       std::ranges::contains(battle::kLeaderClasses, world.battle.trainers[t].trainerClass);
 	});
 	for (battle::Battler &member : party) {
 		if (leader && !member.egg) {
-			member.friendship = battle::befriended(member.friendship, battle::kLeaderFriendship);
+			member.friendship = battle::raised(member, battle::kLeaderFriendship, place);
 		}
 	}
 }
@@ -365,9 +367,17 @@ Result<void> beginTrainerBattle(State &state, const World &world, const TrainerS
 
 Result<void> beginTrainer(State &state, const World &world, const TrainerStart &start) {
 	State next = state;
-	raiseForLeaders(next.party, world, start);  // before the battlers are built from the party
+	const std::uint8_t place = start.zone && *start.zone < world.zonePlaces.size() ? world.zonePlaces[*start.zone] : 0;
+	raiseForLeaders(next.party, world, start, place);  // before the battlers are built from the party
 	if (auto begun = beginTrainerBattle(next, world, start); !begun) {
 		return begun;
+	}
+	next.battlePlace = place;
+	if (next.battle) {
+		next.battle->place = place;
+	}
+	if (next.doubles) {
+		next.doubles->place = place;
 	}
 	state = std::move(next);
 	return {};

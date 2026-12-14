@@ -158,7 +158,7 @@ Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data
 		if (!standing(s, b) || (b == 2 && !partnerGains)) {
 			continue;
 		}
-		auto gained = gain(winner, foe, Kind::Trainer, data, winner.trainerId != s.playerId, share);
+		auto gained = gain(winner, foe, Kind::Trainer, data, winner.trainerId != s.playerId, share, s.place);
 		if (!gained) {
 			return std::unexpected(gained.error());
 		}

@@ -29,6 +29,15 @@ std::uint8_t befriended(std::uint8_t friendship, const std::array<int, 3> &steps
 	return static_cast<std::uint8_t>(std::clamp(changed, 0, int{kFriendshipTop}));
 }
 
+std::uint8_t raised(const Battler &member, const std::array<int, 3> &steps, std::uint8_t place) {
+	int step = steps[friendshipBand(member.friendship)];
+	if (step > 0) {
+		step += member.ball == kLuxuryBall ? 1 : 0;
+		step += member.eggPlace != 0 && member.eggPlace == place ? 1 : 0;
+	}
+	return static_cast<std::uint8_t>(std::clamp(member.friendship + step, 0, int{kFriendshipTop}));
+}
+
 void setStats(Battler &b, const formats::SpeciesRecord &record) {
 	auto part = [&](std::size_t i) { return 2u * record.baseStats[i] + (b.ivs >> (5 * i) & 31u) + b.effort[i] / 4u; };
 	b.maxHp = static_cast<std::uint16_t>(part(0) * b.level / 100 + b.level + 10);
@@ -217,7 +226,8 @@ std::uint32_t moneyLost(std::span<const Battler> party, std::uint8_t badges, std
 	return std::min(loss, money);
 }
 
-Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded, std::uint8_t share) {
+Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded, std::uint8_t share,
+                  std::uint8_t place) {
 	if (winner.species == 0 || winner.species >= data.species.size() || foe.species == 0 ||
 	    foe.species >= data.species.size() || winner.species >= data.learnsets.size()) {
 		return fail(std::format("battle: no species record for {} or {}", winner.species, foe.species));
@@ -249,7 +259,7 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 	while (next.level < 100 && next.experience >= table[next.level + 1u]) {
 		next.level += 1;
 		g.levels += 1;
-		next.friendship = befriended(next.friendship, kLevelUpFriendship);
+		next.friendship = raised(next, kLevelUpFriendship, place);
 		const std::uint16_t oldMax = next.maxHp;
 		setStats(next, record);
 		if (next.hp > 0) {

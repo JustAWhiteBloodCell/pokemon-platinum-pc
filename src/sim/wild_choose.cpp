@@ -209,7 +209,8 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			if ((unsigned{next.participants} >> m & 1u) == 0 || p.hp == 0) {
 				continue;
 			}
-			auto gained = battle::gain(p, b.battlers[1], b.kind, world.battle, p.trainerId != next.trainerId, share);
+			const bool traded = p.trainerId != next.trainerId;
+			auto gained = battle::gain(p, b.battlers[1], b.kind, world.battle, traded, share, b.place);
 			if (!gained) {
 				return std::unexpected(gained.error());
 			}

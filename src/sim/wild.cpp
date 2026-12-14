@@ -301,6 +301,7 @@ Result<void> catchInto(State &state, const World &world, const battle::Battler &
 	member.experience = world.battle.growth[rate][foe.level];
 	member.effort = {};
 	member.nickname = {};
+	member.ball = static_cast<std::uint8_t>(ball);
 	state.caught.push_back({foe.personality, ball, state.battlePlace, state.battleTerrain, foe.level});
 	markDex(state.dexCaught, foe.species);
 	markDex(state.dexSeen, foe.species);
@@ -333,6 +334,7 @@ Result<bool> receive(State &state, const World &world, std::uint16_t zone, std::
 	b->trainerId = state.trainerId;
 	b->item = item;
 	b->experience = world.battle.growth[world.battle.species[species].growthRate][level];
+	b->ball = battle::kPokeBall;
 	state.caught.push_back({b->personality, battle::kPokeBall, world.zonePlaces[zone], givenTerrain, level});
 	markDex(state.dexCaught, species);
 	markDex(state.dexSeen, species);
@@ -356,6 +358,8 @@ Result<bool> receiveEgg(State &state, const World &world, std::uint16_t species,
 	b->experience = world.battle.growth[world.battle.species[species].growthRate][kEggLevel];
 	b->egg = true;
 	b->friendship = world.battle.species[species].eggCycles;
+	b->ball = battle::kPokeBall;
+	b->eggPlace = place;
 	state.caught.push_back({b->personality, battle::kPokeBall, 0, kEggTerrain, 0, place});
 	state.party.push_back(*b);
 	return true;

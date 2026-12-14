@@ -103,6 +103,16 @@ void experience() {
 	PT_CHECK(befriended(99, kLevelUpFriendship) == 104 && befriended(100, kLevelUpFriendship) == 103);
 	PT_CHECK(befriended(199, kLevelUpFriendship) == 202 && befriended(200, kLevelUpFriendship) == 202);
 	PT_CHECK(befriended(254, kLevelUpFriendship) == 255 && befriended(255, kLevelUpFriendship) == 255);
+	// A rise gains 1 in a Luxury Ball and 1 at its egg's place; a fall gains nothing.
+	Battler luxury = me;
+	luxury.friendship = 50;
+	luxury.ball = kLuxuryBall;
+	luxury.eggPlace = 7;
+	PT_CHECK(raised(luxury, kLevelUpFriendship, 3) == 56 && raised(luxury, kLevelUpFriendship, 7) == 57);
+	PT_CHECK(raised(luxury, kFaintFriendship, 7) == 49);
+	luxury.ball = kPokeBall;
+	luxury.eggPlace = 0;
+	PT_CHECK(raised(luxury, kLevelUpFriendship, 0) == 55);  // no egg place matches the place 0
 	// A full move set keeps its four; the total of 510 effort values holds.
 	Battler full = me;
 	full.level = 6;

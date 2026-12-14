@@ -140,7 +140,7 @@ struct State {
 	// found by personality (trade.md, The swap).
 	std::vector<trade::Traded> traded;
 	DexBits dexCaught{}, dexSeen{};
-	// The battle's place and terrain (Catch), set when a wild battle starts.
+	// The battle's place and terrain (Catch), set when a wild battle starts; the place also as a trainer battle starts.
 	PlayTime playTime{};  // the play's caller advances it each frame (advance)
 	std::uint8_t battlePlace = 0;
 	std::optional<std::uint8_t> battleTerrain;
@@ -199,6 +199,8 @@ struct WildForm {
 struct TrainerStart {
 	std::uint16_t enemy1 = 0, partner = 0, enemy2 = 0;
 	bool shift = false;  // the player's battle style is SHIFT (State::shift)
+	// The zone the battle is in, for its place (World::zonePlaces); none for no place.
+	std::optional<std::uint16_t> zone{};
 };
 
 // Begins a single battle against `enemy1`'s first Pokémon (battle::trainerParty), with the party's first

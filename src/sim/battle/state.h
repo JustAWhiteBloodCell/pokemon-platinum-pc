@@ -51,6 +51,11 @@ struct Battler {
 	// Command 151); its friendship counts the egg's cycles. An egg never fights.
 	bool egg = false;
 	std::uint8_t form = 0;  // its form (saves.md, Party entry: B + 0x18 bits 3-7); 0 for most species
+	// The ball it came in (saves.md, Party entry: D + 0x1B), an item id; 0 for a trainer's.
+	std::uint8_t ball = 0;
+	// Where its egg was had (saves.md, Party entry: D + 0x16, or B + 0x1C where that is "far away"); 0 for none.
+	// A friendship rise at this place gains 1 (battle.md, Friendship).
+	std::uint16_t eggPlace = 0;
 	bool operator==(const Battler &) const = default;
 };
 
@@ -242,6 +247,9 @@ struct BattleState {
 	// The battle's terrain, as a caught Pokémon's (saves.md), kNoTerrain where it is not known; Camouflage reads it
 	// (battle-moves.md, Camouflage).
 	std::uint8_t terrain = kNoTerrain;
+	// The battle's place, the zone's (saves.md, as a caught Pokémon's met place); a rise in friendship of a member
+	// whose egg was had here gains 1 (battle.md, Friendship).
+	std::uint8_t place = 0;
 	bool operator==(const BattleState &) const = default;
 };
 
@@ -392,7 +400,7 @@ struct Turn {
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
 inline constexpr std::size_t kBattlerBytes =
-	2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22 + 1 + 1 + 1;
+	2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22 + 1 + 1 + 1 + 1 + 2;
 
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 
