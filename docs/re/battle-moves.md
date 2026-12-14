@@ -85,15 +85,17 @@ recoils with Rock Head or Magic Guard (`~/pt-explainer/out/story-batch4-league-2
 
 Flag 2 has one block for effects 48, 198, 253, 262 and 269 (`~/pt-explainer/out/ai-flag2-part1.txt`, block 0x2056): at
 a target the move hurts half or less, nothing; otherwise +1 when the AI's own ability is Rock Head or Magic Guard, with
-no draw. The +1 is `likely`: no case has had it decide a choice. Flags 0, 1 and 7 have no block for them.
+no draw. The +1 is `likely`: no case has had it decide a choice. Flags 0, 1 and 7 have no block for them. The AI
+never estimates Head Smash's damage (`~/pt-explainer/out/ai-head-smash-269.txt`: overlay 14's list at 0x0222EE90), so
+it is never the strongest move and a weaker move beside it takes no -1.
 
 `confirmed` by `battle_turns.py`'s recoil2 cases, the trainer's Chimchar with Flare Blitz, Head Smash or Take Down
 beside Tackle under flags 0x07, at a plain Turtwig, one of a type that resists the move, and with the Chimchar made
-Rock Head: Flare Blitz 12 cases and Take Down 12, 103 turns played, all the same, with the burns and the recoils.
-Head Smash's damage and recoil are played, but the game's AI chose Tackle beside it at full HP where the engine's
-scores favour Head Smash, so the trainer's AI with effect 269 is refused.
+Rock Head: Flare Blitz 12 cases and Take Down 12, 103 turns played, all the same, with the burns and the recoils; Head
+Smash 34 cases, 136 of 136 turns the same, Head Smash used on 90 and Tackle on the rest by the pick draw of the tie.
+Head Smash estimated as Flare Blitz (Tackle at -1), 4 of 4 first turns differed.
 
-**Not measured, refused by the engine:** Reckless on the user, and the trainer's AI with Head Smash.
+**Not measured, refused by the engine:** Reckless on the user.
 
 ## Close Combat
 

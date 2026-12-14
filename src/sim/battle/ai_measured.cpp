@@ -223,9 +223,7 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	// draws (battle-moves.md, Horn Drill): not measured.
 	const bool unmeasuredStatus = !aiDamaging(m) && !statChange(m) &&
 	                              std::ranges::find(kStatusMeasured, static_cast<Effect>(e)) == kStatusMeasured.end();
-	// Head Smash: the game chose Tackle beside it where the engine's scores favour it (battle-moves.md, Flare Blitz
-	// and Head Smash).
-	if (unmeasuredStatus || e == raw(Effect::OneHitKnockOut) || e == raw(Effect::HeadSmash)) {
+	if (unmeasuredStatus || e == raw(Effect::OneHitKnockOut)) {
 		return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", e));
 	}
 	if (m.type == Type::Electric && aiDamaging(m) &&

@@ -1192,7 +1192,7 @@ CASES.update({f"recoil2-{name}-{setup}-{k}": Case(
 	for name, move, resist in (("flare", 394, 11), ("smash", 457, 1), ("takedown", 36, 5))
 	for i, (setup, extra) in enumerate({"plain": {}, "resisted": {(0, TYPES): bytes([resist, resist])},
 	                                     "rockhead": {(1, ABILITY): bytes([ROCK_HEAD])}}.items())
-	for k in range(4)})
+	for k in range(12 if name == "smash" else 4)})
 # Flag 2's Feint (battle-moves.md, Feint): Feint (364) beside Tackle under flags 0x07, at a player using Tackle or
 # Protect, or with the trainer's Pokémon badly poisoned.
 FEINT_SETUPS = {"plain": {}, "protect": {(0, 0x0C): u16(182) + u16(33), (0, 0x2C): bytes([10, 35])},
