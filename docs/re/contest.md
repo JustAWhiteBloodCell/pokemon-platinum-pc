@@ -14,6 +14,7 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
 | C4 | An Acting turn: each appeal is the effect's base points and what the effect adds, doubled after effect 11; the judge's voltage moves 10 up for the category's kind and down for the two after the next, and a judge at 50 stays full to the turn's end (+50 to the one who fills it), then 0; the share bonus is 30, 20, 10, 0 for 0-3 others on the judge; the next order is the lowest appeal first, effect 1's users first, and among equal keys the later performer earlier. | `confirmed` for effects 1, 5, 11, 13 and 17 in C4's run; `likely` for the other effects and the special judge's 80 |
 | C5 | A computer's Acting choice: the rules (overlay 17 + 0x18AF0) for its position score its moves by condition and target, skill 3 adding the fourth points; a move shown last turn is skipped; four move draws and three judge draws break ties, and when the chosen move pleases no judge one more draw's low byte under 230 (Normal) takes 100 from the player's judge. Conditions 1 and 13 never hold in four turns. | `confirmed` for 12 choices at Normal rank, skill 3; `likely` for the other ranks, skills and conditions not met |
 | C6 | A computer entrant's Visual condition comes from its record in contest_data member 0: the stats at +0x1A (cool, beauty, cute, smart, tough) and sheen at +0x1F, with no held item. | `confirmed` for two records in C3's run |
+| C7 | A Dance round: the song (overlay 17 + 0x17F44, chosen by rank and category at + 0x17FEC) gives a slot of 18,000,000 / BPM in 1/10000 frame, the lead's step count (byte +5) and the four thresholds (bytes +8..+B); the kind (+ 0x17E84) gives 16 or 12 slots, so a round is (slot × slots + 5000) / 10000 frames and has twice as many beats. A step goes to the nearest beat (beat k at (k × slot / 2 + 5000) / 10000, the earlier on a tie); its distance against the thresholds gives grade and value (0,0), (0,1), (1,2), (1,3), else (2,4); a backup's step with no lead step a half-round earlier, or with grade 0 and another direction, is (2,4). Values give 2, 2, 1, 1, 0 points. | `confirmed` for 24 steps of a Normal cool contest; `likely` for kind 1 and the other songs |
 
 ### C1-C3: a real contest
 
@@ -54,3 +55,15 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
 - **Seen**: C3's run took record 0 as entrant 1 (moves 84, 98, 21, 85 as C5 shows them; skill 3) and record 2 as
   entrant 2. Record 0's stats 3, 1, 3, 1, 2 and sheen 30 give 3 + (2 + 1 + 30) / 2 = 19 at cool, record 2's
   3, 2, 3, 1, 2 and 20 give 15: the condition values the game wrote.
+
+### C7: the Dance's tempo and judging
+
+- **Run**: `tools/harness/contest_dance.py`, a Normal cool contest in mode 1, reads each round's slot, round length
+  and lead step count, the thresholds the grader is passed, and every judged step as it is queued.
+- **Seen**: slot 150000, 240 frames, 3 lead steps; thresholds 2, 2, 3, 3, which are song 0's bytes +8..+B (its
+  +4..+7 are 2, 3, 4, 4). `tests/contest_dance_test.cpp` judges the first two rounds' 24 steps (3 lead and 9 backup
+  steps each) as the game did, and the round-1 scores 0, 5, 4, 5 follow from the points. The step at frame 214 goes
+  to beat 28 (210) rather than 29 (218): the tie goes to the earlier beat. The backups' directions here equal the
+  lead's, so the explainer's direction map (0x0224DD5C) is the identity for kind 0.
+- **Not seen**: kind 1 (Ultra and Master cool and beauty), a backup's grade-1 step in the wrong direction, and the
+  computers' own step draws (the explainer is asked to re-read them).
