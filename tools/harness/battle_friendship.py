@@ -2,9 +2,11 @@
 `battle_turns.py state ROM`): party entry 0's friendship (section A +0x0C) is set in every copy of the entry, the
 player's battler at 1 HP, and A is held until either side falls; 600 frames later every copy's friendship is printed.
 Cases: `lose-V` faints the player's Pokémon at friendship V against the wild one at its own level, `above-V` with the
-wild one 30 levels higher, `near-V` 29 higher, `win-V` gives the player's battler full HP and the wild one 1, so the wild one falls; `class-C-V`, from
-ai-trainer-interp.dst, the same against a trainer of class C, A tapped until the battle has ended.
-Each case runs in its own process, about 10 s.
+wild one 30 levels higher, `near-V` 29 higher, `win-V` gives the player's battler full HP and the wild one 1, so
+the wild one falls. `leader-T-V` starts trainer T's battle with command 229 from the same state's field (as
+battle_doubles.py does), both members at friendship V, and prints, 600 frames in, the friendship of every valid copy of
+entry 0 (found by its personality: a changed copy has other bytes) and the routine's calls. Each case runs in its own
+process, about 10 s.
 usage: run.sh battle_friendship.py ROM [CASE ...]
 """
 import struct
@@ -19,14 +21,15 @@ from nds import Nds  # noqa: E402
 FRIENDSHIP_AT = 0x0C   # section A (saves.md, Party entry)
 ABOVE = 30             # the level gap of the larger loss (the explainer's reading: event 8)
 VALUES = (0, 99, 100, 199, 200, 255)
+# Trainers of classes 62 (246), 63 (247), 64 (250), 65 (261), 70 (290), 74 (315) and 79 (320)
 CASES = [f"{kind}-{v}" for kind in ("lose", "above", "near", "win") for v in VALUES] + [
-	f"class-{c}-{v}" for c in (62, 63, 65, 70, 79) for v in (99, 100, 200, 255)]
+	f"leader-{t}-{v}" for t in (246, 247, 250, 261, 290, 315, 320) for v in (99, 100, 200, 255)]
 FRAMES = 1800          # the most frames A is held before giving up
 AFTER = 600
-ENDING = 6000         # frames run after a win over a trainer, A tapped, until the battle has ended
 # The battle's record: the battle's generator is at +0x2448; trainer 1's class at +0xE1, byte 1 of its record at +0xAC
-# + 0x34 (the explainer's reading; the trainer state's reads 63)
+# + 0x34 (the explainer's reading; trainer 246's battle reads 62)
 BATTLE, TRAINER_CLASS = bt.BATTLE_RNG - 0x2448, 0xE1
+BLOCK0, PARTY_SECTION, ENTRY = 0x0227E1B0, 0x98, 0xEC   # the save's party (battle_doubles.py)
 CHANGE = 0x02075C74   # the friendship change: r1 the event, r2 the place (the explainer's reading)
 LASTING = 200          # the wild one's HP in the loss cases: it outlasts the player's first hits
 
@@ -50,19 +53,53 @@ def set_friendship(n: Nds, at: int, value: int) -> None:
 	n.write(at, struct.pack("<IHH", pid, flags, check) + struct.pack("<64H", *bt.crypt(halves, check)))
 
 
+def copies_of(n: Nds, pid: int) -> list[int]:
+	"""Every copy of the entry with personality `pid` whose checksum holds."""
+	ram, out = n.read(bt.RAM_START, bt.RAM_SIZE), []
+	k = ram.find(struct.pack("<I", pid))
+	while k >= 0:
+		if k % 4 == 0 and k + bt.ENTRY <= len(ram):
+			check = struct.unpack_from("<H", ram, k + 6)[0]
+			if sum(bt.crypt(list(struct.unpack_from("<64H", ram, k + 8)), check)) & 0xFFFF == check:
+				out.append(bt.RAM_START + k)
+		k = ram.find(struct.pack("<I", pid), k + 1)
+	return out
+
+
+def leader(rom: str, name: str, trainer: int, value: int) -> str:
+	from script_commands import patched, words
+	n = Nds(rom, jit=False, battery=bt.ROOT / ".harness/battery/field_timing")
+	n.load(bt.STATES / bt.TWO)
+	party = n.read(BLOCK0 + PARTY_SECTION, 8 + 2 * ENTRY)
+	events: list[str] = []
+	n.hook("exec", CHANGE, lambda a, _: events.append(f"{n.register('r1')}@{n.register('r2'):x}"))
+
+	def before(m: Nds) -> None:
+		m.write(BLOCK0 + PARTY_SECTION, party)
+		for k in range(2):
+			set_friendship(m, BLOCK0 + PARTY_SECTION + 8 + ENTRY * k, value)
+	patched(n, words(229, trainer, 0, 0), before=before)
+	n.run(AFTER)
+	pid = n.u32(BLOCK0 + PARTY_SECTION + 8)
+	found = " ".join(f"{at:x}:{friendship(n, at)}" for at in copies_of(n, pid))
+	trainer_class = n.read(BATTLE + TRAINER_CLASS, 1)[0]
+	n.close()
+	return f"{name} class {trainer_class} friendship {value} -> {found} events {' '.join(events) or '-'}"
+
+
 def run(rom: str, name: str) -> str:
-	kind, *trainer_class, value = name.split("-")
+	kind, *trainer, value = name.split("-")
+	if kind == "leader":
+		return leader(rom, name, int(trainer[0]), int(value))
 	n = Nds(rom, jit=False)
-	n.load(bt.STATES / (bt.TRAINER if kind == "class" else bt.TWO))
+	n.load(bt.STATES / bt.TWO)
 	copies = bt.party_copies(n)
 	for at in copies:
 		set_friendship(n, at, int(value))
 	foe = bt.BATTLERS + bt.BATTLER_SIZE
-	if trainer_class:
-		n.write(BATTLE + TRAINER_CLASS, bytes([int(trainer_class[0])]))
 	events: list[str] = []
 	n.hook("exec", CHANGE, lambda a, _: events.append(f"{n.register('r1')}@{n.register('r2'):x}"))
-	if kind in ("win", "class"):
+	if kind == "win":
 		n.write(foe + bt.HP, bt.u16(1))
 	else:
 		bt.set_hp(n, 1, n.u16(bt.BATTLERS + bt.MAX_HP))
@@ -77,15 +114,13 @@ def run(rom: str, name: str) -> str:
 		n.run(1)
 		if n.u16(bt.BATTLERS + bt.HP) == 0 or n.u16(foe + bt.HP) == 0:
 			break
-	for k in range(AFTER if kind != "class" else ENDING):   # A through the trainer's words at the end
-		n.hold(*(("a",) if kind == "class" and k % 20 < 6 else ()))
-		n.run(1)
 	n.hold()
+	n.run(AFTER)
 	fell = "player" if n.u16(bt.BATTLERS + bt.HP) == 0 else "foe" if n.u16(foe + bt.HP) == 0 else "none"
 	after = " ".join(str(friendship(n, at)) for at in copies)
 	n.close()
 	return (f"{name} levels {levels[0]} {levels[1]} fell {fell} friendship {value} -> {after} "
-	        f"events {' '.join(events) or '-'} class {n.read(BATTLE + TRAINER_CLASS, 1)[0]}")
+	        f"events {' '.join(events) or '-'}")
 
 
 def main() -> int:

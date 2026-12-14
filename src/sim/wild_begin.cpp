@@ -294,7 +294,21 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 	return {};
 }
 
-Result<void> beginTrainer(State &state, const World &world, const TrainerStart &start) {
+// The battle's start against a leader's class raises the friendship of each member but an egg (battle.md,
+// Friendship).
+void raiseForLeaders(std::vector<battle::Battler> &party, const World &world, const TrainerStart &start) {
+	const bool leader = std::ranges::any_of(std::array{start.enemy1, start.enemy2}, [&](std::uint16_t t) {
+		return t != 0 && t < world.battle.trainers.size() &&
+		       std::ranges::contains(battle::kLeaderClasses, world.battle.trainers[t].trainerClass);
+	});
+	for (battle::Battler &member : party) {
+		if (leader && !member.egg) {
+			member.friendship = battle::befriended(member.friendship, battle::kLeaderFriendship);
+		}
+	}
+}
+
+Result<void> beginTrainerBattle(State &state, const World &world, const TrainerStart &start) {
 	if (state.battle || state.doubles) {
 		return fail("wild: a battle is already on");
 	}
@@ -345,6 +359,16 @@ Result<void> beginTrainer(State &state, const World &world, const TrainerStart &
 	next.shift = start.shift;
 	next.switchOffered = false;
 	next.last.reset();
+	state = std::move(next);
+	return {};
+}
+
+Result<void> beginTrainer(State &state, const World &world, const TrainerStart &start) {
+	State next = state;
+	raiseForLeaders(next.party, world, start);  // before the battlers are built from the party
+	if (auto begun = beginTrainerBattle(next, world, start); !begun) {
+		return begun;
+	}
 	state = std::move(next);
 	return {};
 }

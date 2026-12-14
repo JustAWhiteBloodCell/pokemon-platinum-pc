@@ -87,6 +87,22 @@ void doubles() {
 		return;
 	PT_CHECK((s.doublesMembers == std::array<std::uint8_t, 2>{1, 2}) && s.doubles->rng.state == 0x2468ACE0);
 	PT_CHECK(s.doubles->criticals && s.doubles->aiFlags == 1 && s.doubles->battlers[1].species == 2);
+	PT_CHECK(s.party[1].friendship == before.party[1].friendship);  // class 2: no rise
+	// A leader's class raises every member's friendship as the battle starts, the battler's copy too (battle.md,
+	// Friendship); an egg keeps its count.
+	wild::State leader = before;
+	leader.party[1].friendship = 99;
+	leader.party[2].friendship = 200;
+	leader.party[0].egg = true;
+	leader.party[0].friendship = 10;
+	wild::World leaders = w;
+	leaders.battle.trainers[4].trainerClass = battle::kLeaderClasses.front();
+	leaders.battle.classGenders.resize(battle::kLeaderClasses.front() + 1u);
+	leaders.battle.prizeRates.resize(battle::kLeaderClasses.front() + 1u);
+	auto begun = wild::beginTrainer(leader, leaders, {.enemy1 = 4});
+	PT_CHECK(begun && leader.doubles);
+	PT_CHECK(leader.party[1].friendship == 102 && leader.party[2].friendship == 201 && leader.party[0].friendship == 10);
+	PT_CHECK(leader.doubles && leader.doubles->battlers[0].friendship == 102);
 	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 4}));
 	PT_CHECK(!wild::choose(s, w, {}));  // not the single battle's menu
 	auto saved = wild::load(wild::save(s));

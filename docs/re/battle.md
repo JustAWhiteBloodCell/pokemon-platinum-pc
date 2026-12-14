@@ -1085,13 +1085,19 @@ friendship 0, 99, 100, 199, 200 and 255 against a wild one at level 2, 35 and 36
 battle's choice of foe is `likely`, the explainer's reading). `battle::Turn::faintFriendship` gives the value and
 `sim::wild` writes it into the entry; `tests/wild_test.cpp` checks a lost wild battle.
 
+**A leader's battle.** As a battle against a trainer of class 62, 64 to 69 or 74 to 79 starts, before the first menu,
+every member of the player's party gains 3, 2 or 1 by band, an egg excepted; either of the two foes' trainers
+counts (`confirmed`: `battle_friendship.py`'s `leader-` cases, the battle started by command 229 with both members at
+99, 100, 200 and 255: trainers 246, 250, 261, 315 and 320, of classes 62, 64, 65, 74 and 79, gave 102, 102, 201 and 255
+in the battle's copy of the party, with one call of the game's friendship change, event 3, per member; trainers 247 and
+290, of classes 63 and 70, nothing and no call. The class list past those seven, and the egg, are `likely`, the
+explainer's reading.) `sim::wild::beginTrainer` raises the party before it builds the battlers;
+`tests/wild_kinds_test.cpp` checks it.
+
 `likely` (the explainer's reading, not run here): the step of a rise gains +1 for a Pokémon in a Luxury Ball and +1
 when the battle's place is the one it hatched at, then × 3 / 2, rounded down, with a Soothe Bell held; losses take
 none of these. The engine keeps no ball or hatch place in a battler, so neither +1 is played (O44); a held Soothe Bell
-is refused as a hold effect not played. Also not played: the rise the explainer reads at the end of a battle against
-trainers of classes 62, 64 to 69 and 74 to 79 (perhaps the gym leaders and the League), +3, +2 or +1 by band for
-every member of the party. Beating a trainer of class 62 or 65 (written over the battle's class byte) gave nothing of
-it in the harness, and the game's routine never ran, so where it applies is not known (O44).
+is refused as a hold effect not played.
 
 ## Switching
 

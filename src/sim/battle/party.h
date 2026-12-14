@@ -71,13 +71,18 @@ inline constexpr std::uint16_t kSafariBall = 5;  // the Great Marsh's (battle.md
 inline constexpr std::array<int, 3> kLevelUpFriendship{5, 3, 2}, kFaintFriendship{-1, -1, -1},
 	kFaintAboveFriendship{-5, -5, -10};
 inline constexpr unsigned kFaintGap = 30;
+// The start of a battle against a trainer of one of these classes raises every party member's friendship by
+// kLeaderFriendship (battle.md, Friendship).
+inline constexpr std::array<std::uint8_t, 13> kLeaderClasses{62, 64, 65, 66, 67, 68, 69, 74, 75, 76, 77, 78, 79};
+inline constexpr std::array<int, 3> kLeaderFriendship{3, 2, 1};
 // Friendship after a change of `steps` by its band, within 0 and 255.
 [[nodiscard]] std::uint8_t befriended(std::uint8_t friendship, const std::array<int, 3> &steps);
 
 // Experience, effort values and level-ups for the side that beat `foe` (battle.md, Experience): the foe's yield ×
-// its level / 7, then × 3 / 2 in a trainer battle and × 3 / 2 again when `traded`; the foe's effort yield while the total stays within 510; for each
-// level reached, stats again from base stats, IVs, effort values and nature, HP up by as much as its maximum, the
-// friendship up by its band (kLevelUpFriendship), and the moves learnt at that level into empty slots. Refused: a species or growth rate the data does not have.
+// its level / 7, then × 3 / 2 in a trainer battle and × 3 / 2 again when `traded`; the foe's effort yield while
+// the total stays within 510; for each level reached, stats again from base stats, IVs, effort values and nature,
+// HP up by as much as its maximum, the friendship up by its band (kLevelUpFriendship), and the moves learnt at that
+// level into empty slots. Refused: a species or growth rate the data does not have.
 // `share`: how many of the party took part and stand; each gets the experience / share, rounded down, before the
 // trainer and traded factors (battle.md, Switching).
 [[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded = false,
