@@ -273,6 +273,9 @@ void gamesTurns() {
 		if (!r.mine.empty()) {
 			s.playerReserves = static_cast<std::uint8_t>(r.mine.size());
 			s.playerParty = static_cast<std::uint8_t>(1 + r.mine.size());
+		} else if (r.action == "faint" && r.member) {
+			s.playerReserves = 1;  // the member sent in after the player's faint
+			s.playerParty = 2;
 		}
 		for (std::size_t i = 0; i < reserves.size(); ++i) {
 			s.reserve[i] = reserves[i];
@@ -406,8 +409,11 @@ void gamesTurns() {
 			for (std::size_t b = 0; b < got.size() && r.growth; ++b) {
 				got[b].moveEffects |= std::uint32_t{s.locked[b]} << kLockMarkShift;
 			}
+			// A faint that leaves its side a member to send in: the record may come before the game's closing draws.
+			const bool goesOn = (s.battlers[0].hp == 0 && s.playerReserves > 0) ||
+			                    (s.battlers[1].hp == 0 && s.reserves > 0);
 			const bool ok = got[0] == want.battlers[0] && got[1] == want.battlers[1] &&
-			                ((s.over && !s.ran && !s.caught) || s.rng.state == want.rng) &&
+			                (s.rng.state == want.rng || (s.over && goesOn)) &&
 			                first == want.first;
 			same += ok;
 			if (!ok) {

@@ -47,6 +47,17 @@ first 160 frames of a turn advanced it by 7 LCG steps; the field's LCG did not m
 at the start of the battle, the enemy's move changed from seed to seed (10 seeds: 7 chose slot 0, 3 slot 1), and with
 the field's LCG written instead it never did. Its seeding is not known. To pin a battle, write both generators.
 
+**The field's generator across a battle.** The battle's setup keeps the field generator's state (battle context
++0x2434) after the encounter, before the intro; the battle's teardown, its only exit, writes it back. So after any
+battle the field generator is where it was as the battle began, and the draws made on it in between are lost: two in
+the intro (animation timers, `guess`) and, at the end, Pokérus's two rolls, infection (LR 0x020776BF) and spread (LR
+0x0207783D). `likely` for the routines (`~/pt-explainer/out/battle-field-rng-save.txt`). `confirmed` by
+`battle_field_rng.py`, a watch on the field generator's word (0x021BFB14) from 5 frames before the first choice: no
+writes in the turns (0 in 4260 and 5040 frames); at the end the two rolls, then one frame later the seed routine (pc
+0x0201D2DE) writes the state of 2 steps before the first roll, the same value in three won wild battles of different
+lengths and seeds, a run and a loss. The engine draws nothing on the field generator in a battle, so it matches;
+Pokérus is not played (O239).
+
 ## Battlers
 
 Battler *i* at **0x022C5754 + 0xC0 × *i***: 0 is the player's, 1 the enemy's (single battles). `confirmed` for
@@ -1157,8 +1168,15 @@ next Pokémon?" (touch (128, 60); Flee below it is not played); the chosen membe
 pass), and the next turn's choice follows. `confirmed` by the turn replay below, where the generator is compared after
 each send-in: faint0 to faint5 (the player at 1 HP, the foe at 60, so the player faints on the first turn and its
 second member fights on) and faint-slow0 to faint-slow3 (the same with the foe's speed at 200, so the foe moves first
-and the player's action is lost). When a faint ends the battle, the draws after it are not known: the replay compares
-those turns without the generator.
+and the player's action is lost).
+
+When a faint ends the battle (a single battle, the fallen side with no member to send in, won or lost), the game makes
+only the faint's own draw: none for a lost action and none in place of the closing pair. The explainer reads the turn's
+end checks starting the battle's end before the closing pair is reached (`~/pt-explainer/out/battle-end-draws.txt`).
+`confirmed`: the replay now compares the generator at a battle's end too; turns_all 6011 of 6011, the touch cases 912
+of 912 and the charm cases 200 of 200 the same. With the old draws (two after a first mover's faint, one after a second
+mover's), 5925, 850 and 192. A faint that leaves a member to send in keeps its draws; a record that ends there may come
+before the game's closing draw, so the replay leaves the generator out of that one turn.
 
 A trainer's Pokémon that faints with one more in the party is followed by it with no prompt in `battle-jit.dst`, and
 the same draws: one pair as it comes in, then the next choice (`confirmed`, 6 cases, trainer-next0 to trainer-next5,

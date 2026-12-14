@@ -51,6 +51,15 @@ bool faintEnds(BattleState &state) {
 	return true;
 }
 
+// Whether a single battle's faint ends it: the fallen side has no member to send in. The game then starts its end with
+// no draw past the faint's own (battle.md, The battle's end).
+bool battleEnds(const BattleState &state) {
+	if (state.battlers[0].hp == 0 && state.playerReserves > 0) {
+		return false;
+	}
+	return state.battlers[1].hp != 0 || state.kind != Kind::Trainer || state.reserves == 0;
+}
+
 // After the first mover knocks itself out in its confusion, the other's move goes at no target: its PP spent,
 // with no draw (battle.md, Confusion).
 void moveAtNothing(BattleState &state, std::uint8_t who, const Choice &choice, Turn &turn) {
@@ -69,10 +78,11 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 		return r;
 	}
 	afterMove(state, who, from, data, turn);
-	faintEnds(state);
-	state.rng.next();
-	if (!state.over) {
+	if (!faintEnds(state) || !battleEnds(state)) {
 		state.rng.next();
+		if (!state.over) {
+			state.rng.next();
+		}
 	}
 	state.turns += 1;
 	return {};
@@ -270,6 +280,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			return {};
 		}
 		if (faintEnds(state)) {
+			const bool ends = battleEnds(state);
 			const std::uint8_t other = order[1];
 			const Battler &mover = state.battlers[other];
 			const bool layer = choice[other].slot < mover.moves.size() &&
@@ -286,7 +297,9 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			} else if (i == 0 && turn.hurtItself[who]) {
 				moveAtNothing(state, other, choice[other], turn);
 			} else if (i == 0) {
-				state.rng.next();  // the fainted side's action, not made
+				if (!ends) {
+					state.rng.next();  // the fainted side's action, not made
+				}
 				// A first mover down by its own Memento or Self-Destruct leaves the other's PP spent (battle-moves.md,
 				// Memento and Self-Destruct); one down by its crash or recoil does not.
 				if (!standing(state, who) && chosen < data.moves.size() &&
@@ -295,7 +308,9 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 					moveAtNothing(state, other, choice[other], turn);
 				}
 			}
-			state.rng.next();  // the turn's end
+			if (!ends) {
+				state.rng.next();  // the turn's end
+			}
 			state.turns += 1;
 			return {};
 		}
