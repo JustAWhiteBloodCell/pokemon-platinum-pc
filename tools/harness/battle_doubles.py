@@ -738,6 +738,19 @@ CASES.update({
 # Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle. At 999 HP, so Magnitude knocks no one out.
 GUST, SPLASH, MAGNITUDE, CHARGE = 16, 150, 222, 268
 BIG = {(i, f): u16(999) for i in range(4) for f in (HP, MAX_HP)}
+# The touch abilities in a double battle (battle.md, Abilities): Static, Rough Skin, Effect Spore, Poison Point, Flame
+# Body and Cute Charm on both foes against the player battlers' Tackle, and on both player battlers against the foes'
+# Tackle and Growl or Leer, at 999 HP.
+TOUCHES = (("static", 9), ("roughskin", 24), ("effectspore", 27), ("poisonpoint", 38), ("flamebody", 49),
+           ("cutecharm", 56))
+CASES.update({
+	**{f"touch-{name}-foes{k}": Case((0xB1000000 + 0x2F4051F * k + ability * 0x10000) & 0xFFFFFFFF, 6,
+	                                 {**PLAIN, **BIG, (1, ABILITY): bytes([ability]), (3, ABILITY): bytes([ability])})
+	   for name, ability in TOUCHES for k in range(4)},
+	**{f"touch-{name}-mine{k}": Case((0xB1800000 + 0x30516A1 * k + ability * 0x10000) & 0xFFFFFFFF, 6,
+	                                 {**PLAIN, **BIG, (0, ABILITY): bytes([ability]), (2, ABILITY): bytes([ability])})
+	   for name, ability in TOUCHES for k in range(4)},
+})
 CASES.update({
 	**{f"{name}-player{k}": Case((base + 0x2F4051F * k) & 0xFFFFFFFF, 5,
 	                             {**moves(0, move, other), **moves(2, other, move), **PLAIN_FOES, **BIG})

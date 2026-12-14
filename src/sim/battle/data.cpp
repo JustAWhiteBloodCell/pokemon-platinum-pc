@@ -102,9 +102,7 @@ std::uint32_t statusKept(const Battler &b) {
 }
 
 bool abilityActsInDoubles(std::uint8_t ability) {
-	constexpr std::array kSinglesOnly{Ability::Pressure,    Ability::Soundproof, Ability::Static,
-	                                  Ability::PoisonPoint, Ability::FlameBody,  Ability::CuteCharm,
-	                                  Ability::EffectSpore, Ability::RoughSkin};
+	constexpr std::array kSinglesOnly{Ability::Pressure, Ability::Soundproof};
 	return !std::ranges::contains(kSinglesOnly, static_cast<Ability>(ability));
 }
 

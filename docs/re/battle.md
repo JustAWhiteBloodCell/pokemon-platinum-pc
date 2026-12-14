@@ -6,8 +6,8 @@ Counted 2026-12-14 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists eac
 holds up: 828 of the 926 trainers use only played moves, and 799 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
-abilities, for each of its moves), 772 of the 926 have nothing refused up front; of the 530 the story meets,
-427. Of the story's 124 places, 91 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+abilities, for each of its moves), 776 of the 926 have nothing refused up front; of the 530 the story meets,
+431. Of the story's 124 places, 94 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -16,9 +16,10 @@ barred, behaviour 0xFF, is skipped as never read: five, zone 45's sign naming th
 play's answers leave unreached (game-scripts.md, The link desks with no link), and does not follow a script called by
 a variable nor test a command's operands).
 A move or an ability is refused in the battles play measures it in only (`Battles` in `effects_internal.h`; Surf and
-Assurance in singles; Pressure, Soundproof and the touch abilities in
-singles): `pt_story` takes a trainer of battle kind 2, or in a multi battle, as a double battle, and a place's wild
-Pokémon as a double battle where the companion walks. Without the refusals met only in the zones' scripts, 97. Singles, trainers' bag items among them, double battles and multi battles with the foes'
+Assurance in singles; Pressure and Soundproof in singles): `pt_story` takes a trainer of battle kind 2, or in a
+multi battle, as a double battle, and a place's wild Pokémon as a double battle where the companion walks. Without
+the refusals met only in the zones' scripts, 100.
+Singles, trainers' bag items among them, double battles and multi battles with the foes'
 replacements replay the harness's records turn by turn (battle-doubles.md, Multi battles).
 
 ## States
@@ -1617,7 +1618,15 @@ one sent in during the turn (`~/pt-explainer/out/story-batch2-a.txt`); one switc
 and Rough Skin against ThunderShock, which does not touch: 15 cases, 75 of 75 turns the same; without both, 24 of 35.
 
 **Not measured:** Solid Rock (played as Filter); a holder sent in after a faint with Speed Boost; a toucher fainting
-from Rough Skin; Rough Skin in a double battle (refused, as the touch abilities).
+from Rough Skin.
+
+**The touch abilities in a double battle** (Static, Rough Skin, Effect Spore, Poison Point, Flame Body, Cute Charm)
+act as in a single battle, on the attacker and the defender of each hit: the after-hit routine has no test of the
+battle's kind, and Cute Charm compares only the holder's gender and the attacker's (`likely`,
+`~/pt-explainer/out/battlekind-refusals-b2483408.txt`). `confirmed` by `battle_doubles.py`'s touch cases, each ability
+on both foes against the player battlers' Tackle and on both player battlers against the foes' Tackle, at 999 HP: 48
+cases, 249 of 288 turns the same and 39 refused, where the foe Ralts's Synchronize answers a status (not measured);
+with the touch abilities not acting in doubles, 60 of 288.
 
 **Anger Point** (83): a critical hit its holder survives sets its attack stage to +6, with no draw
 (`~/pt-explainer/out/draws-208-215-sunyshore-tower.txt`: the critical-hit message's script, below stage 12 only). **Scrappy** (113): its holder's Normal and Fighting moves reach a
@@ -1664,7 +1673,7 @@ turns the same, the one other refused. With odds of 4 in 10, 141 of 146; with th
 of 103; with Limber not read, 121 of 128; with Gust touching, 0 of 8. Refused, as not measured: the paralysis
 as the holder faints (in static-faint1 the game paralysed the player and then made 3 draws fewer than the
 engine), Static after a strike of a multi-hit move, fixed damage, Bide, Beat Up or U-turn, a toucher with
-Synchronize, and Static in a double battle.
+Synchronize. In a double battle: below, the touch abilities in a double battle.
 
 **Cute Charm** (56): after a hit with a move that touches lands on its holder and deals damage, with the
 toucher standing and not already infatuated, one draw: `draw % 10 < 3` infatuates a toucher of the other
@@ -1676,7 +1685,7 @@ every turn, as a male, and at 5 HP, and the player with it Tackled by the Starly
 the same, with infatuation in 104 of them and in neither direction for the male Starly. With the gender not
 read, 151 of 157; with a draw at a toucher already infatuated, 117 of 131. Refused, as not measured: the touch
 as the holder faints (the explainer reads no draw then; a wild battle ends there), the paths Static refuses, a
-toucher with Oblivious, and a double battle.
+toucher with Oblivious.
 
 **Thick Fat** (47): a Fire or Ice move's power is halved, truncated, at its holder, unless the attacker has
 Mold Breaker; it is the power that is cut, not the Attack, and the AI's damage estimate cuts it too (`likely`,
