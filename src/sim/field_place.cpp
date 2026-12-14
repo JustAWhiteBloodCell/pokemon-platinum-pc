@@ -434,6 +434,17 @@ std::optional<std::uint16_t> facingScript(const FieldState &state, std::uint8_t 
 	return std::nullopt;
 }
 
+// Whether a sign reads with the player facing that way (talking.md, Signs): its facing word names the one facing that
+// reads it, in its own order, or any; word 5, on one sign of the ROM, was not run and reads from no side (a guess).
+bool readsFacing(const formats::Sign &sign, Facing facing) {
+	constexpr std::array kWordFacings{Facing::Up, Facing::Right, Facing::Left, Facing::Down};
+	constexpr std::uint16_t kAnySide = 4;
+	if (sign.facing == kAnySide) {
+		return true;
+	}
+	return sign.facing < kWordFacings.size() && kWordFacings[sign.facing] == facing;
+}
+
 // A counter's behaviour: talking reaches across it to the tile beyond (talking.md).
 constexpr std::uint8_t kCounter = 0x80;
 // Talking needs the person's height in these units, half a tile, to equal the player's.
@@ -469,6 +480,19 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 		return !p.hidden && p.x == px && p.z == pz && p.y / kTalkHeight == state.y / kTalkHeight;
 	});
 	if (at == state.people.end()) {
+		auto signs = source_->signs(state.zone);
+		if (!signs) {
+			return std::unexpected(signs.error());
+		}
+		const auto sign = std::ranges::find_if(*signs, [&](const formats::Sign &s) {
+			return std::cmp_equal(s.x, x) && std::cmp_equal(s.z, z) && readsFacing(s, state.facing);
+		});
+		if (sign != signs->end()) {
+			if (auto ran = run(sign->script, std::format("sign ({}, {})", x, z)); !ran) {
+				return std::unexpected(ran.error());
+			}
+			return true;
+		}
 		const auto number = behaviour ? facingScript(state, *behaviour, party) : std::nullopt;
 		if (!number) {
 			return false;

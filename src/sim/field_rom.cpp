@@ -93,6 +93,14 @@ public:
 		return e->people;
 	}
 
+	Result<std::vector<formats::Sign>> signs(std::uint16_t zone) override {
+		auto e = events(zone);
+		if (!e) {
+			return std::unexpected(e.error());
+		}
+		return e->signs;
+	}
+
 	Result<std::vector<formats::Trigger>> triggers(std::uint16_t zone) override {
 		auto e = events(zone);
 		if (!e) {

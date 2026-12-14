@@ -163,6 +163,12 @@ public:
 			return std::vector<formats::Trigger>{};
 		return std::vector<formats::Trigger>{{6, 3, 5, 2, 1, 2, 0x4010}};
 	}
+	// Zone 0's signs: script 5 on (26, 13), read facing up (word 0); script 8000 on (28, 13), from any side (word 4).
+	Result<std::vector<formats::Sign>> signs(std::uint16_t zone) override {
+		if (zone != 0)
+			return std::vector<formats::Sign>{};
+		return std::vector<formats::Sign>{{5, 0, 26, 13, 0}, {8000, 2, 28, 13, 4}};
+	}
 	Result<formats::ScriptRef> zoneScripts(std::uint16_t zone) override {
 		if (zone > 3)
 			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});

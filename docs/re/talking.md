@@ -30,3 +30,29 @@ flag 32 is set, and a rock of zone 199 (id 1) the same with Rock Smash. Those fl
 
 In the engine: `FieldWorld::talk` sets 0x800D to the person's id once their script has started; `play_test`'s
 `cutAndSmash` cuts the tree and smashes the rock above.
+
+## Signs
+
+`confirmed` by `tools/harness/field_signs.py` (the player warped by command 190 beside a sign, A pressed; a read is
+told by the field's start of a script, 0x0203E880, number in r1): A reads a sign of the zone's event file
+([events.md](events.md), Signs) on the faced tile when the player faces the way its facing word names:
+
+| Word 16 | Reads facing |
+|---|---|
+| 0 | up |
+| 1 | right |
+| 2 | left |
+| 3 | down |
+| 4 | any way |
+
+Checked on Valley Windworks' door (zone 200, script 4, word 0: up only, not from the left, right or above), its
+kind-2 event (script 8000, word 4: all four sides), and signs of zones 10 (word 2), 306 (word 3) and 136 (word 1),
+each from its side and from one or more others. Word 5, on one sign of the ROM (zone 384), was not run; the engine
+reads it from no side (`guess`).
+
+In the ROM, kind 2 (word 2) has 262 events, all with facing word 4 and scripts from 8000 up (`guess`: hidden items);
+kind 1 has two. The kind is not read: the engine treats every kind alike. Which wins when a person and a sign share
+the faced tile is not run; the engine takes the person first, then the sign, then the faced tile's behaviour
+(field-movement.md, Facing furniture) (`guess`).
+
+In the engine, `FieldWorld::talk` does this through `FieldSource::signs` (`readsFacing`).
