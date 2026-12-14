@@ -750,6 +750,7 @@ int main() {
 	minimize();
 	perishFaint();
 	torment();
+	touchAtFaint();
 	wakeUpSlap();
 	metronome();
 	return test::finish("battle_effects_test");

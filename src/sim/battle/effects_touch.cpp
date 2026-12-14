@@ -22,7 +22,7 @@ namespace {
 
 // Static's touch: the toucher is paralysed, unless Limber, or Leaf Guard in sun, keeps it free (the draw is
 // made all the same).
-Result<void> paralysingTouch(Context &c, std::uint8_t target) {
+Result<void> paralysingTouch(Context &c, std::uint8_t) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
 	if (self.status != 0) {
@@ -36,10 +36,6 @@ Result<void> paralysingTouch(Context &c, std::uint8_t target) {
 	}
 	const bool sunGuard = self.ability == raw(Ability::LeafGuard) && weatherAt(s) == Weather::Sun;
 	if (self.ability != raw(Ability::Limber) && !sunGuard) {
-		// the game draws fewer after (static-faint1): what it leaves out is not measured
-		if (s.battlers[target].hp == 0) {
-			return fail("battle: Static's paralysis as its holder faints is not measured");
-		}
 		self.status |= kParalysed;
 	}
 	return {};
@@ -47,7 +43,7 @@ Result<void> paralysingTouch(Context &c, std::uint8_t target) {
 
 // Flame Body's touch: the toucher is burned, unless Water Veil, Leaf Guard in sun, a Fire type or Safeguard
 // on its side keeps it free (the draw is made all the same).
-Result<void> burningTouch(Context &c, std::uint8_t target) {
+Result<void> burningTouch(Context &c, std::uint8_t) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
 	if (self.status != 0) {
@@ -62,9 +58,6 @@ Result<void> burningTouch(Context &c, std::uint8_t target) {
 	const bool sunGuard = self.ability == raw(Ability::LeafGuard) && weatherAt(s) == Weather::Sun;
 	const bool fiery = std::ranges::contains(self.types, raw(Type::Fire));
 	if (self.ability != raw(Ability::WaterVeil) && !sunGuard && !fiery && !guarded(s, c.who)) {
-		if (s.battlers[target].hp == 0) {
-			return fail("battle: Flame Body's burn as its holder faints is not measured");
-		}
 		self.status |= kBurned;
 	}
 	return {};
@@ -72,7 +65,7 @@ Result<void> burningTouch(Context &c, std::uint8_t target) {
 
 // Poison Point's touch: the toucher is poisoned, unless Immunity, Leaf Guard in sun, a Poison or Steel type or
 // Safeguard on its side keeps it free (the draw is made all the same).
-Result<void> poisoningTouch(Context &c, std::uint8_t target) {
+Result<void> poisoningTouch(Context &c, std::uint8_t) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who];
 	if (self.status != 0) {
@@ -88,9 +81,6 @@ Result<void> poisoningTouch(Context &c, std::uint8_t target) {
 	const bool immune =
 		std::ranges::contains(self.types, raw(Type::Poison)) || std::ranges::contains(self.types, raw(Type::Steel));
 	if (self.ability != raw(Ability::Immunity) && !sunGuard && !immune && !guarded(s, c.who)) {
-		if (s.battlers[target].hp == 0) {
-			return fail("battle: Poison Point's poison as its holder faints is not measured");
-		}
 		self.status |= kPoisoned;
 	}
 	return {};

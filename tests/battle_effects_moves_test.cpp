@@ -393,6 +393,29 @@ void torment() {
 	PT_CHECK(step(s, {.player = {Choice{.slot = 1}}, .enemySlot = 0}, d).has_value());
 }
 
+// The touch as its holder faints (battle.md, Abilities): Static, Flame Body and Poison Point give their status
+// all the same, and the battle ends.
+void touchAtFaint() {
+	Data d = data();
+	d.moves[33].flags = kContact;
+	int given = 0;
+	constexpr int kSeeds = 60;
+	for (std::uint32_t seed = 0; seed < kSeeds; ++seed) {
+		for (const Ability holder : {Ability::Static, Ability::FlameBody, Ability::PoisonPoint}) {
+			BattleState s = wild(seed);
+			s.battlers[0].moves = {33, 0, 0, 0};
+			s.battlers[0].pp = {35, 0, 0, 0};
+			s.battlers[1].moves = {45, 0, 0, 0};
+			s.battlers[1].ability = raw(holder);
+			s.battlers[1].hp = 1;
+			PT_CHECK(step(s, {.enemySlot = 0}, d).has_value());
+			PT_CHECK(s.over == (s.battlers[1].hp == 0));  // a miss leaves it standing
+			given += s.battlers[0].status != 0 ? 1 : 0;
+		}
+	}
+	PT_CHECK(given > kSeeds * 3 / 6 && given < kSeeds * 3 / 2);
+}
+
 // Minimize (battle-moves.md, Minimize): evasion one stage up, with no draw, and the user marked even when the
 // stage is at the top already.
 void minimize() {

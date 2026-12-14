@@ -1679,12 +1679,19 @@ toucher. Limber, and Leaf Guard in sun, stop the paralysis after the draw; a tou
 draw; the holder's HP is not read, so a holder the hit knocks out still takes the draw. The draw comes after
 the move's own chance and before the faint (`likely`, from the explainer; there is no Electric-type test in
 this game). `confirmed`: `battle_turns.py`'s static cases, a wild Starly with Static Tackled every turn by the
-player as it is, with Limber, already burned, at 5 HP and with Gust (16, no touch): 40 cases, 200 of 201
-turns the same, the one other refused. With odds of 4 in 10, 141 of 146; with the status test left out, 89
-of 103; with Limber not read, 121 of 128; with Gust touching, 0 of 8. Refused, as not measured: the paralysis
-as the holder faints (in static-faint1 the game paralysed the player and then made 3 draws fewer than the
-engine), Static after a strike of a multi-hit move, fixed damage, Bide, Beat Up or U-turn, a toucher with
-Synchronize. In a double battle: below, the touch abilities in a double battle.
+player as it is, with Limber, already burned, at 5 HP and with Gust (16, no touch): 38 cases, 194 of 194
+turns the same. With odds of 4 in 10, 141 of 146; with the status test left out, 89 of 103; with Limber not
+read, 121 of 128; with Gust touching, 0 of 8. Refused, as not measured: Static after a strike of a multi-hit
+move, fixed damage, Bide, Beat Up or U-turn, a toucher with Synchronize. In a double battle: below, the touch
+abilities in a double battle.
+
+**The touch as the holder faints**: Static, Flame Body and Poison Point give their status when the hit knocks
+the holder out, as at any other hit; the experience and the turn's closing draws then come as after any faint,
+only later, after the status's message. `confirmed`: `battle_turns.py`'s touchfaint cases, a wild Starly at 5
+HP with each of the three, Tackled by the player, recorded as the battle's memory is freed (`closing`): 48
+cases, 51 of 51 turns the same, 15 of them with the status given. With no status as the holder faints, 36 of
+51. An earlier record taken 300 frames after the faint came before the experience and the closing draws, so it
+seemed the game made 2 or 3 draws fewer.
 
 **Cute Charm** (56): after a hit with a move that touches lands on its holder and deals damage, with the
 toucher standing and not already infatuated, one draw: `draw % 10 < 3` infatuates a toucher of the other
@@ -1796,8 +1803,8 @@ draw. It is the third row of the touch table, beside Static and Cute Charm (`lik
 `confirmed`: `battle_turns.py`'s flame cases, a wild Starly with Flame Body Tackled every turn by the player
 as it is, with Water Veil, already paralysed, and with Gust (no touch): 24 cases, 144 of 144 turns the same.
 With no burn, 123 of 128; Water Veil not read, 110 of 116; a draw at a toucher with a status, 93 of 104.
-Refused, as not measured: the paths Static refuses, a toucher with Synchronize, and the burn as the holder
-faints.
+Refused, as not measured: the paths Static refuses and a toucher with Synchronize. As the holder faints: above,
+the touch as the holder faints.
 
 **Poison Point** (38): as Flame Body, the toucher poisoned in place of burned. Immunity, Leaf Guard in sun, a
 Poison or Steel type and Safeguard on its side stop the poison after the draw; a toucher with a status takes no
@@ -1805,7 +1812,8 @@ draw (`likely`, from the explainer). `confirmed`: `battle_turns.py`'s poisonpt c
 Point Tackled every turn by the player as it is, with Immunity, as a Steel type, as a Poison type, already
 paralysed, and with Gust (no touch): 28 cases, 138 of 138 turns the same. With no poison, 103 of 111; Immunity not
 read, 118 of 122; the Steel type not read, 126 of 128; the Poison type not read, 131 of 133. Refused, as not
-measured: the paths Static refuses, a toucher with Synchronize, and the poison as the holder faints.
+measured: the paths Static refuses and a toucher with Synchronize. As the holder faints: above, the touch as
+the holder faints.
 
 **Steadfast** (80): a battler that flinches gains a Speed stage, with no draw, unless at +6 (`likely`, from
 the explainer). `confirmed`: `battle_turns.py`'s steadfast cases, the player with it and a faster wild Starly

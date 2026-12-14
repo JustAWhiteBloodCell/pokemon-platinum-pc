@@ -37,6 +37,7 @@ void aquaRing();
 void minimize();
 void perishFaint();
 void torment();
+void touchAtFaint();
 void roar();
 void batonPass();
 void wakeUpSlap();

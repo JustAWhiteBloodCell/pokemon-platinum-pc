@@ -85,6 +85,7 @@ class Case(NamedTuple):
 	                  # sides' HP are 0 (a fall with no bond waits `settle`)
 	terrain: int | None = None  # the battle's terrain word (battle +0x2400), written over the battle's
 	settle: int = 300   # frames run after a faint with no bond before the record, the experience given by then
+	closing: bool = False  # a wild foe's faint is recorded as the battle's memory is freed (CLOSING_WAIT)
 
 
 def u16(v: int) -> bytes:
@@ -533,7 +534,7 @@ CASES.update({
 STATIC, LIMBER, BURNED, GUST = 9, 7, 0x10, 16
 CASES.update({
 	**{f"static-{name}{k}": Case(WILD, (0x84000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 6,
-	                             {**LONG, **player_move(33, 35), (1, ABILITY): bytes([STATIC]), **extra})
+	                             {**LONG, **player_move(33, 35), (1, ABILITY): bytes([STATIC]), **extra}, closing=True)
 	   for i, (name, extra) in enumerate((("plain", {}), ("limber", {(0, ABILITY): bytes([LIMBER])}),
 	                                      ("burned", {(0, 0x6C): bytes([BURNED])}),
 	                                      ("faint", {(1, HP): u16(5)}),
@@ -777,6 +778,11 @@ CASES.update({
 	                                      ("paralysed", {(0, 0x6C): bytes([0x40])}),
 	                                      ("gust", player_move(16, 35))))
 	   for k in range(6)},
+	# The touch as its holder faints: the wild Starly at 5 HP with Static, Flame Body or Poison Point.
+	**{f"touchfaint-{ability}-{k}": Case(WILD, (0x8D000000 + 0x4D5E6F7 * k + ability * 0x10000) & 0xFFFFFFFF, None,
+	                                     2, {**LONG, **player_move(33, 35), (1, ABILITY): bytes([ability]),
+	                                         (1, HP): u16(5)}, closing=True)
+	   for ability in (STATIC, FLAME_BODY, POISON_POINT) for k in range(16)},
 	**{f"steadfast{k}": Case(WILD, (0x8C800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
 	                         {**LONG, **player_move(33, 35), (0, ABILITY): bytes([STEADFAST]),
 	                          (1, 0x0C): u16(29) + u16(29), (1, 0x2C): bytes([15, 15]), (1, 0x06): u16(300)})
@@ -2598,6 +2604,7 @@ def battler_line(n: Nds, i: int) -> str:
 
 
 STATUS = 0x6C   # the battler's status word: 0x40 paralysed (battle.md, Paralysis)
+CLOSING_WAIT = 3000   # frames a `closing` case waits at most for the battle's memory to be freed
 CONDITION = 0x70   # the condition word: bits 0-2 the confusion counter (battle.md, Confusion)
 DESTINY_BOUND = 0x02000000   # its Destiny Bond bit (battle-moves.md, Destiny Bond)
 HELD = 0x04000000  # in the condition word: held by Mean Look (battle-moves.md, Mean Look)
@@ -2745,6 +2752,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	hp = lambda i: n.u16(BATTLERS + BATTLER_SIZE * i + HP)
 	state["hp_open"] = (hp(0), hp(1))   # the first turn opens with the case's HP
 	ended, bonded = None, False
+	last = ""   # a `closing` case's record of the frame before
 	switched = False
 	coming = [False]
 	lead = n.u16(BATTLERS)
@@ -2869,6 +2877,14 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			turns.append(f"turn {state['rng']:08x} {-1 if held else 2} {state['lines']}")
 			break
 		waited = n.frame - ended if ended is not None else 0
+		if case.closing and ended is not None and hp(0) > 0:
+			# The wild foe fell: the record is the last frame before the battle's memory is freed, the experience
+			# and the closing draws made by then, however long the messages before them (a touch's status).
+			if hp(1) == 0 and waited < case.tail + CLOSING_WAIT:
+				last = f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}"
+				continue
+			turns.append(last)
+			break
 		if ended is not None and (waited >= case.settle if not bonded else (hp(0) == 0 and hp(1) == 0 and waited >= 300)
 		                          or waited >= case.tail) and not (case.switch == "faint" and not switched and hp(0) == 0):
 			turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
