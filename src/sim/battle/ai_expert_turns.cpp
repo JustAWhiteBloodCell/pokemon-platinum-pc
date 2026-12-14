@@ -52,6 +52,9 @@ constexpr std::uint8_t kPaybackOdds = 64;
 // Disable (battle-moves.md, Disable): with the AI first, a draw for -1 at a target whose last move has no power,
 // else +1.
 constexpr std::uint8_t kDisableOdds = 100;
+// Aqua Ring (battle-moves.md, Aqua Ring): at its own HP 30% or more, a draw for +1.
+constexpr std::uint32_t kRingHp = 30;
+constexpr std::uint8_t kRingOdds = 128;
 // Endeavor (battle-moves.md, Endeavor): -1 at a target below 70%; else by the AI's own HP against a line that
 // depends on the order, -1 above it and +1 at or below it.
 constexpr std::uint32_t kEndeavorTargetHp = 70, kEndeavorSecondHp = 50, kEndeavorFirstHp = 40;
@@ -513,6 +516,9 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			const std::uint32_t line = targetFirst(c, 1) ? kPainSecondHp : kPainFirstHp;
 			c.score[s] += own > line ? -1 : 1;
 		}
+	}
+	if (m.effect == Effect::AquaRing && own >= kRingHp) {
+		c.chance(s, kRingOdds, 1);
 	}
 	if (m.effect == Effect::Endeavor) {
 		if (theirs < kEndeavorTargetHp) {

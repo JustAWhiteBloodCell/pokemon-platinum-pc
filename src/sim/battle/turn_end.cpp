@@ -184,6 +184,18 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			                        state.battlers[b].ability));
 		}
 	}
+	// Wish's heal, by place, before the weather's step (battle-moves.md, Wish): the battler there now heals; a
+	// fainted one does not, and the wish ends.
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		if (state.wish[b] == 0 || --state.wish[b] != 0) {
+			continue;
+		}
+		Battler &x = state.battlers[b];
+		if (x.hp > 0) {
+			turn.wished[b] = std::min<std::uint16_t>(std::max<std::uint16_t>(x.maxHp / kWishShare, 1), x.maxHp - x.hp);
+			x.hp = static_cast<std::uint16_t>(x.hp + turn.wished[b]);
+		}
+	}
 	if (auto r = weatherStep(state, turn); !r) {
 		return r;
 	}

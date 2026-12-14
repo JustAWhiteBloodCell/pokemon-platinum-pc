@@ -38,7 +38,7 @@ std::uint32_t aiSpeed(const Battler &b, bool wind) {
 // Double Hit; Magnet Rise; Gyro Ball).
 constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn,
                                      Effect::Foresight,
-                                     Effect::Haze, Effect::CrashOnMiss,
+                                     Effect::Haze,
                                      Effect::MagnetRise, Effect::VitalThrow, Effect::UTurn, Effect::BeatUp};
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Minimize; Wake-Up Slap; Feint; battle-moves.md, Rest; Attract; Destiny Bond).
@@ -70,7 +70,10 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 75> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 77> kMeasuredFlags{{
+	// Wish: no block under flags 0, 1 and 2 (battle-moves.md, Wish).
+	{Effect::Wish, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
+	                   aiFlag::mask(aiFlag::Bit::Expert)},
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -129,7 +132,10 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 75> kMeasuredFlags{{
 	{Effect::Rampage, kSportFlags},  // battle-moves.md, Petal Dance
 	{Effect::RolePlay, kSportFlags},  // battle-moves.md, Role Play
 	{Effect::WeightPower, kSportFlags | aiFlag::mask(aiFlag::Bit::Status)},
-	{Effect::AquaRing, kRingFlags},
+	// Aqua Ring: flag 2 draws for it (battle-moves.md, Aqua Ring); Jump Kick: flag 2 has no block (battle-moves.md,
+	// Jump Kick and Hi Jump Kick).
+	{Effect::AquaRing, kRingFlags | aiFlag::mask(aiFlag::Bit::Expert)},
+	{Effect::CrashOnMiss, kChantExpertFlags},
 	// Ingrain and Double Hit: no flag 2 block (battle-moves.md, Ingrain; Double Hit).
 	{Effect::Ingrain, kRingFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::DoubleHit, kChantExpertFlags},
@@ -159,7 +165,7 @@ constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effe
                                       Effect::Yawn};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
 constexpr std::array kStatusMeasured{Effect::Attract, Effect::DestinyBond, Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
-                                     Effect::Bide, Effect::SuperFang, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
+                                     Effect::Bide, Effect::SuperFang, Effect::Wish, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
                                      Effect::Embargo, Effect::Foresight, Effect::MeanLook, Effect::Haze,
                                      Effect::Imprison,
                                      Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
@@ -193,7 +199,8 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail("battle: the trainer AI beside a substitute is not measured");
 	}
 	// Flag 1 at a target four times weak to the move's type (battle.md: Sandstorm; Sunny Day).
-	const bool typedStatus = weatherSetBy(m.effect) != Weather::None || m.effect == Effect::StealthRock;
+	const bool typedStatus = weatherSetBy(m.effect) != Weather::None || m.effect == Effect::StealthRock ||
+	                         m.effect == Effect::AquaRing;
 	if (typedStatus && aiFlag::has(flags, aiFlag::Bit::Attack) &&
 	    typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore) {
 		return fail("battle: trainer AI flag 1 with a typed status move at a target four times weak to its "

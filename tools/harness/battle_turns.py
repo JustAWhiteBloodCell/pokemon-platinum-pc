@@ -669,6 +669,25 @@ CASES.update({f"spout-{hp}-{k}": Case(WILD, (0x8F700000 + 0x4D5E6F7 * k + hp * 0
                                       {**HUGE, (0, HP): u16(hp), (0, MAX_HP): u16(200),
                                        **player_move(WATER_SPOUT, 5)})
               for hp in (200, 120, 3) for k in range(3)})
+# Wish (273, effect 179): the player's every turn at a wild Pokemon, from 60 or 200 of 200 HP; and a trainer's
+# Pokemon with Wish and Tackle at 60 of 200 HP under flags 0x01 and 0x07.
+WISH = 273
+CASES.update({
+	**{f"wish-wild-{hp}-{k}": Case(WILD, (0x8F900000 + 0x4D5E6F7 * k + hp * 0x100) & 0xFFFFFFFF, None, 6,
+	                               {**LONG, (0, HP): u16(hp), **player_move(WISH, 10)})
+	   for hp in (60, 200) for k in range(3)},
+	**{f"wish-ai{flags}-{k}": Case(TRAINER, (0x8FA00000 + 0x4D5E6F7 * k + flags * 0x100) & 0xFFFFFFFF, None, 6,
+	                               {**LONG, (1, HP): u16(60), (1, 0x0C): u16(WISH) + u16(33),
+	                                (1, 0x2C): bytes([10, 35]), **player_move(33)}, flags=flags)
+	   for flags in (0x01, 0x07) for k in range(4)},
+})
+# Aqua Ring (392) and Jump Kick (26) beside Tackle under flags 0x07: the trainer's Pokemon at 200, 70 or 50 of 200
+# HP (flag 2's Aqua Ring line is 30%).
+CASES.update({f"r221-{name}-{hp}-{k}": Case(
+	TRAINER, (0x8FB00000 + 0x4D5E6F7 * k + move * 0x1000 + hp) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, HP): u16(hp), (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([20, 35]), **player_move(33)},
+	flags=0x07)
+	for name, move in (("aquaring", 392), ("jumpkick", 26)) for hp in (200, 70, 50) for k in range(3)})
 # Technician (101): the player holds it and uses Tackle (33, power 35), Bite (44, 60) or Headbutt (29, 70) at
 # a wild Starly; and a trainer's Pokémon given it, with Bite and Headbutt, chooses under flags 0x01 and 0x03.
 TECHNICIAN = 101

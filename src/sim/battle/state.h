@@ -223,6 +223,8 @@ struct BattleState {
 	std::array<std::uint8_t, 2> mist{};
 	// By battler: its substitute's HP while the condition word has kSubstitute (battle-moves.md, Substitute).
 	std::array<std::uint16_t, 4> substitute{};
+	// By battler place: Wish's turn ends left, 0 for none; at 0 the battler there heals (battle-moves.md, Wish).
+	std::array<std::uint8_t, 4> wish{};
 	bool operator==(const BattleState &) const = default;
 };
 
@@ -300,6 +302,7 @@ struct Turn {
 	// by battler: HP lost to a curse at the turn's end (battle-moves.md, Curse)
 	std::array<std::uint16_t, 4> cursed{};
 	std::array<std::uint16_t, 4> ringed{};    // by battler: HP Aqua Ring gave back at the turn's end
+	std::array<std::uint16_t, 4> wished{};    // by battler: HP a Wish gave at the turn's end
 	std::array<std::uint16_t, 4> sapped{};    // by battler: HP lost to Leech Seed at the turn's end
 	std::array<std::uint16_t, 4> sanded{};    // by battler: HP lost to sand or hail at the turn's end
 	// By battler: the move it chose this turn and has not used yet, 0 for none (battle-moves.md, Sucker

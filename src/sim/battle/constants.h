@@ -125,6 +125,7 @@ enum class Effect : std::uint16_t {
 	Safeguard = 124,  // five turns on the user's side: no status or confusion from moves
 	Flail = 99,       // Flail and Reversal: power from the user's HP left
 	Protect = 111,    // Protect and Detect: moves that respect it miss the user this turn
+	Wish = 179,       // the battler in the user's place heals half its maximum HP at the next turn's end but one
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
 	Splash = 85,      // nothing happens
 	Embargo = 232,    // the target's held and bag items do nothing for five turns
@@ -633,6 +634,9 @@ inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
 enum Screen : std::uint8_t { kReflect = 0, kLightScreen = 1 };
 inline constexpr std::uint8_t kScreenTurns = 5;
 inline constexpr std::uint8_t kSafeguardTurns = 5;  // battle-moves.md, Safeguard
+// Wish: its turn ends to the heal, and the heal's share of the maximum HP (battle-moves.md, Wish).
+inline constexpr std::uint8_t kWishTurns = 2;
+inline constexpr std::uint16_t kWishShare = 2;
 inline constexpr std::uint8_t kMistTurns = 5;       // battle-moves.md, Mist
 // Tailwind's count of turn ends, and what it multiplies its side's speed by in the turn-order compare (battle.md,
 // Tailwind).

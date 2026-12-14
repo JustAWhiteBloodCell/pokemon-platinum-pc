@@ -286,7 +286,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::PriorityDamage, Eff
                                 Effect::Charge, Effect::Endeavor, Effect::Rage, Effect::HiddenPower,
                                 Effect::Encore, Effect::Selfdestruct, Effect::Rollout, Effect::Endure,
                                 Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
-                                Effect::Assist,
+                                Effect::Assist, Effect::Wish,
                                 Effect::FalseSwipe, Effect::Payback, Effect::Assurance, Effect::BrickBreak,
                                 Effect::FuryCutter,
                                 Effect::UTurn, Effect::BeatUp, Effect::Disable, Effect::HelpingHand,

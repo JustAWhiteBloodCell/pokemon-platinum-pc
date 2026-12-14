@@ -243,6 +243,21 @@ Result<void> playSafeguard(Context &c) {
 	return {};
 }
 
+// Wish (battle-moves.md, Wish): no draw; it fails while the user's place has one; a pass if it takes and one at
+// the end, as Safeguard.
+Result<void> playWish(Context &c) {
+	std::uint8_t &left = c.state.wish[c.who];
+	Action a = actionOf(c, c.who);
+	a.hit = left == 0;
+	if (a.hit) {
+		left = kWishTurns;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Mist (battle-moves.md, Mist): as Safeguard, five turns on the user's side; it fails while the side has it.
 Result<void> playMist(Context &c) {
 	std::uint8_t &left = c.state.mist[c.who % kSides];

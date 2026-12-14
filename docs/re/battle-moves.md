@@ -169,7 +169,10 @@ Starly's Growl had lowered the player's attack, which the record shows back at n
 the turn differs.
 
 **Not measured, refused by the engine:** Magic Guard and Reckless on the user, and the trainer's AI with
-effect 45 under flags past 0, 1, 5 and 7.
+effect 45 under flags past 0, 1, 2, 5 and 7.
+
+Flag 2 has no block for effect 45 (`~/pt-explainer/out/route221-251-45-179-wish.txt`): `battle_turns.py`'s
+r221-jumpkick cases, Jump Kick beside Tackle under flags 0x07, with the Aqua Ring cases (Aqua Ring).
 
 ## Pursuit
 
@@ -335,6 +338,12 @@ The explainer reads flag 2 drawing once when the AI's HP is 30% or more (+1 on a
 
 **Not measured, refused by the engine:** the AI under flag 2 or flags past 0, 1, 3 and 7; that the bit goes when its
 user leaves the field.
+
+Flag 2 (`~/pt-explainer/out/route221-251-45-179-wish.txt`, `likely`): at its own HP 30% or more, a draw for +1 at
+128; below, nothing. Flag 0 scores it -10 while its own ring is on. Flag 1 draws only at a target four times weak to
+Water, which the engine refuses. `confirmed` for flag 2: `battle_turns.py`'s r221-aquaring cases, Aqua Ring beside
+Tackle under flags 0x07 at 200, 70 and 50 of 200 HP, with the jumpkick cases: 18 cases, 72 of 72 turns the same;
+without the draw, 46 of 53.
 
 ## Minimize
 
@@ -1348,6 +1357,18 @@ battlers against Tackle and Growl or Leer (Ralts has Synchronize), and for Magne
 12 cases, 72 of 72 turns the same, 11 burns given and 91 losses at the turn's end, with burns passed back by Ralts.
 
 **Not measured:** Flash Fire, Water Veil, Magic Guard and Leaf Guard; flag 1 at a 4 times weakness; flag 7 at an ally.
+
+## Wish
+
+**Wish** (273, effect 179) sets a count of 2 in the user's place, with no draw; it fails while the place has one.
+A pass when it takes and one at the end, as Safeguard. At each turn's end, before the weather's step, the count goes
+down by 1; at 0 the battler in that place now heals half its own maximum HP, at least 1, if it stands, with no draw:
+the heal comes at the end of the turn after the one it was used in (`~/pt-explainer/out/route221-251-45-179-wish.txt`,
+the field phase's step 6, after the side counts and before the weathers). No AI flag 0, 1 or 2 has a block for it; flag
+0 loads the target's ability once, as a status move does. `confirmed`: `battle_turns.py`'s wish cases, the player's
+Wish every turn at a wild Pokemon from 60 and 200 of 200 HP, and a trainer's Pokemon with Wish and Tackle at 60 of 200
+HP under flags 0x01 and 0x07: 14 cases, 84 of 84 turns the same; with a quarter's heal, 36 of 47. Not measured: a
+switch before the heal (the heal goes to the newcomer).
 
 ## Safeguard
 
