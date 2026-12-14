@@ -275,6 +275,32 @@ Result<Flow> onVillaRecord(Machine &m) {
 	return picked ? Result<Flow>(Flow::Continue) : std::unexpected(picked.error());
 }
 
+// 650 (script-commands/600-699.md, Command 650): a variable, which gets 1 when the Poffin case has an empty slot,
+// with the Poffins made since counted, else 0.
+Result<Flow> onPoffinCaseRoom(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.input().poffinsHeld) {
+		return fail("650 asks for the Poffin case, and it is not given here");
+	}
+	const bool room = *m.input().poffinsHeld + m.state().poffinsMade.size() < kPoffinSlots;
+	auto set = setVariable(m.state(), *out, room ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 248 (script-commands/200-299.md, The Contest Hall): a sync number (a value) the game sends to a link contest's
+// players; off-link it does nothing, and the script goes on.
+Result<Flow> onContestSync(Machine &m) {
+	auto number = values<1>(m);
+	return number ? Result<Flow>(Flow::Continue) : std::unexpected(number.error());
+}
+
+// 275, 276, 688 and 689 (script-commands/200-299.md, The Contest Hall): no operands. The game stops or starts the
+// field's raster effect, or shows or removes the wireless icon; nothing the script reads, and the engine draws none.
+Result<Flow> onContestDrawing(Machine &) { return Flow::Continue; }
+
 }  // namespace
 
 void addShopCommands(Commands &c) {
@@ -310,6 +336,13 @@ void addShopCommands(Commands &c) {
 	c.set(Command::CartridgeKind, onCartridgeKind);
 	c.set(Command::DressUp, onDressUp);
 	c.set(Command::TvRecord, onTvRecord);
+	c.set(Command::ContestPhotos, onTvRecord);  // 167 with the save part's other test
+	c.set(Command::PoffinCaseRoom, onPoffinCaseRoom);
+	c.set(Command::ContestSync, onContestSync);
+	c.set(Command::RasterOff, onContestDrawing);
+	c.set(Command::RasterOn, onContestDrawing);
+	c.set(Command::WirelessIconOn, onContestDrawing);
+	c.set(Command::WirelessIconOff, onContestDrawing);
 	c.set(Command::DexDiploma, onDexDiploma);
 	c.set(Command::DexDiplomaToo, onDexDiploma);
 	c.set(Command::RecordLead, onRecordLead);

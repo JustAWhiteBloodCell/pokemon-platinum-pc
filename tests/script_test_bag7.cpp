@@ -345,4 +345,21 @@ void bag7() {
 		script::ScriptState u;
 		PT_CHECK(script::start(u, one(file), {0, 0, 0}) && !script::step(u, commands, one(file), script::Input{}));
 	}
+	// The Contest Hall's first batch (tools/harness/script_contest_hall.py): 650 gives 1 while the Poffin case has
+	// room; 248, 275, 276, 688 and 689 go on at once; 168 gives 1 and goes on a frame later, as 167.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(poffinCaseRoom).u16(0x8000).op(contestSync).u16(3).op(rasterOff).op(rasterOn).op(wirelessIconOn);
+		f.op(wirelessIconOff).op(contestPhotos).u16(2).u16(0x8001).op(cmd::end);
+		const Blob file = f.done();
+		for (const std::uint8_t held : {std::uint8_t{99}, std::uint8_t{100}}) {
+			script::Input in;
+			in.poffinsHeld = held;
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+			PT_CHECK(script::variable(s, 0x8000) == (held < 100 ? 1 : 0) && script::variable(s, 0x8001) == 1);
+			PT_CHECK(!s.contexts.empty() && script::step(s, commands, one(file), in) && s.contexts.empty());
+		}
+	}
 }
