@@ -741,6 +741,18 @@ BIG = {(i, f): u16(999) for i in range(4) for f in (HP, MAX_HP)}
 # The touch abilities in a double battle (battle.md, Abilities): Static, Rough Skin, Effect Spore, Poison Point, Flame
 # Body and Cute Charm on both foes against the player battlers' Tackle, and on both player battlers against the foes'
 # Tackle and Growl or Leer, at 999 HP.
+# Soundproof (43) in a double battle (battle.md, Abilities): on one foe against the player battlers' Hyper Voice (304,
+# at both foes) and Growl, or Supersonic (48) at a foe; and on both player battlers against the foes' Growl and Leer.
+SOUNDPROOF = 43
+CASES.update({
+	**{f"sound-foe{k}": Case((0xB2000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                         {**moves(0, 304, 33), **moves(2, [45, 48][k % 2], 33), **PLAIN_FOES, **BIG,
+	                          ((1, 3)[k // 2 % 2], ABILITY): bytes([SOUNDPROOF])})
+	   for k in range(8)},
+	**{f"sound-mine{k}": Case((0xB2800000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                          {**PLAIN, **BIG, (0, ABILITY): bytes([SOUNDPROOF]), (2, ABILITY): bytes([SOUNDPROOF])})
+	   for k in range(4)},
+})
 TOUCHES = (("static", 9), ("roughskin", 24), ("effectspore", 27), ("poisonpoint", 38), ("flamebody", 49),
            ("cutecharm", 56))
 CASES.update({

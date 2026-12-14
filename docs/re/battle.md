@@ -6,8 +6,8 @@ Counted 2026-12-14 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists eac
 holds up: 834 of the 927 trainers use only played moves, and 805 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
-abilities, for each of its moves), 776 of the 927 have nothing refused up front; of the 530 the story meets,
-431. Of the story's 124 places, 94 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+abilities, for each of its moves), 777 of the 927 have nothing refused up front; of the 530 the story meets,
+433. Of the story's 124 places, 95 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -16,9 +16,9 @@ barred, behaviour 0xFF, is skipped as never read: five, zone 45's sign naming th
 play's answers leave unreached (game-scripts.md, The link desks with no link), and does not follow a script called by
 a variable nor test a command's operands).
 A move or an ability is refused in the battles play measures it in only (`Battles` in `effects_internal.h`; Surf and
-Assurance in singles; Pressure and Soundproof in singles): `pt_story` takes a trainer of battle kind 2, or in a
+Assurance in singles; Pressure in singles): `pt_story` takes a trainer of battle kind 2, or in a
 multi battle, as a double battle, and a place's wild Pokémon as a double battle where the companion walks. Without
-the refusals met only in the zones' scripts, 100.
+the refusals met only in the zones' scripts, 101.
 Singles, trainers' bag items among them, double battles and multi battles with the foes'
 replacements replay the harness's records turn by turn (battle-doubles.md, Multi battles).
 
@@ -1736,8 +1736,12 @@ same, 79 of them blocked; with nothing blocked, 18 of 37; with Mold Breaker bloc
 trainer's Pokémon with Tackle and Growl, or Tackle and Hyper Voice, under flag 0x01 at the player made a
 Whismur (Soundproof alone): 44 of 44 played turns the same; without the -10, 28 of 39; with Hyper Voice on the
 AI's list, 32 of 42. At a Turtwig given Soundproof the AI chose Growl, so the battler's ability is not read.
-Refused, as not measured: the AI at a battler whose ability is not its species' one, where either is
-Soundproof, and Soundproof in a double battle; Heal Bell and Perish Song, which read it too, are not played.
+In a double battle each target is tested after its own accuracy draw: a move at both foes still hits the other,
+and at the same factor of 3/4 (`likely`, `~/pt-explainer/out/battlekind-refusals-b2483408.txt`). `confirmed` by
+`battle_doubles.py`'s sound cases, Soundproof on one foe against the player battlers' Hyper Voice and Growl or
+Supersonic: 8 cases, 48 of 48 turns the same; with Soundproof not acting in doubles, 0 of 48. Refused, as not
+measured: the AI at a battler whose ability is not its species' one, where either is Soundproof (the sound-mine
+cases, Soundproof given to the player battlers); Heal Bell and Perish Song, which read it too, are not played.
 
 **Pressure** (46): as a move's PP is spent, its cost is 1 plus, by its target field: each foe standing with
 Pressure at a move at both foes or the foes' side, or at Imprison; each other battler standing with it at a
