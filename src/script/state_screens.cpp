@@ -80,6 +80,7 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.musicVolume.left, 2);
 	put(out, s.soundTick ? 1 : 0, 1);
 	put(out, s.musicStarts, 1);
+	put(out, s.fieldVolume, 1);
 	put(out, s.specialSlot ? 1 : 0, 1);
 	for (std::size_t i = 0; i < kSpecialSlotSize; ++i) {
 		put(out, s.specialSlot ? (*s.specialSlot)[i] : 0, 1);
@@ -254,6 +255,11 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 	}
 	s.soundTick = tick == 1;
 	s.musicStarts = static_cast<std::uint8_t>(r.get(1));
+	const auto fieldVolume = r.get(1);
+	if (fieldVolume > fullVolume) {
+		return fail("the script state has a bad field music volume");
+	}
+	s.fieldVolume = static_cast<std::uint8_t>(fieldVolume);
 	const auto slotted = r.get(1);
 	std::array<std::uint8_t, kSpecialSlotSize> slot{};
 	for (std::uint8_t &byte : slot) {

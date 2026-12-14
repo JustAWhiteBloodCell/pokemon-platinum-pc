@@ -220,6 +220,19 @@ Result<Flow> onSetVolume(Machine &m) {
 	return Flow::Continue;
 }
 
+// 819 (script-commands/800-899.md, Command 819): a value, sound player 1's volume, in the same frame.
+Result<Flow> onSetFieldVolume(Machine &m) {
+	auto v = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!v) {
+		return std::unexpected(v.error());
+	}
+	if (*v > fullVolume) {
+		return fail(std::format("819 sets volume {}, past {}", *v, fullVolume));
+	}
+	m.state().fieldVolume = static_cast<std::uint8_t>(*v);
+	return Flow::Continue;
+}
+
 // The second operand is unused but looked up, so a bad variable is still an error.
 Result<Flow> onPlayCry(Machine &m) {
 	auto ops = pair(m);
@@ -317,6 +330,7 @@ void addSoundCommands(Commands &c) {
 	c.set(Command::WaitJingle, onWaitJingle);
 	c.set(Command::StopMusic, onStopMusic);
 	c.set(Command::SetVolume, onSetVolume);
+	c.set(Command::SetMusicVolume, onSetFieldVolume);
 	c.set(Command::PlayCry, onPlayCry);
 	c.set(Command::WaitCry, onWaitCry);
 }

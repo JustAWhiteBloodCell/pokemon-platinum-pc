@@ -358,6 +358,9 @@ struct Save {
 	// `frontier`.
 	std::uint8_t factoryBits = 0, hallBits = 0, castleBits = 0, arcadeBits = 0;
 	std::array<std::uint16_t, 8> rivalName{};  // as name
+	// Section 10 + 0x734 (block 0 + 0x27F8): the word 625 writes on Route 224 and 626 reads, letters then 0xFFFF;
+	// zeros on a new game. Written back.
+	std::array<std::uint16_t, 11> stoneWord{};
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;
 	// Section 6's record 2's zone, the zone the last map change left (block 0 + 0x12A8; script-commands/500-599.md,

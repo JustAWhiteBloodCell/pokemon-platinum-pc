@@ -497,6 +497,7 @@ void playersRom() {
 	oreburghTrade(*image, options);
 	oreburghTradeSaved(*image, options);
 	namesMember(*image, options);
+	namesStoneWord(*image, options);
 	phraseServed(*image, options);
 	autographServed(*image, options);
 	moveLearnClosed(*image, options);

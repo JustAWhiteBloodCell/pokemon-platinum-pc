@@ -21,6 +21,8 @@ namespace pt::apps {
 // The prompts: bank 422, entry 0 for the player, 3 for the rival, 1 for a Pokémon's nickname (its buffer 0 the species'
 // name; script-commands/100-199.md, Command 187).
 inline constexpr std::uint16_t kNamingBank = 422, kPlayerPrompt = 0, kPokemonPrompt = 1, kRivalPrompt = 3;
+// 625's prompt, for the naming kind 6 (likely: the game's screen for 625, looked at once, shows this entry's text).
+inline constexpr std::uint16_t kStonePrompt = 6;
 inline constexpr std::size_t kNameLength = 7;
 // The three pages' key rows, by offset in the ARM9 code, five rows of 13 character codes each (intro.md, Keys).
 inline constexpr std::size_t kNamingPages = 3, kKeyRows = 5, kKeyColumns = 13;
@@ -70,7 +72,7 @@ struct NamingArt {
 	MessageArt box;
 	formats::Font font;
 	NamingKeys keys{};
-	formats::Message playerPrompt, rivalPrompt, pokemonPrompt;
+	formats::Message playerPrompt, rivalPrompt, pokemonPrompt, stonePrompt;
 };
 
 [[nodiscard]] rom::Result<NamingArt> readNamingArt(const fs::Tree &tree);

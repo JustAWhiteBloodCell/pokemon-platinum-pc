@@ -33,6 +33,14 @@ Commands::Meaning bufferName(Text text) {
 	};
 }
 
+// 626 (script-commands/600-699.md, Command 626): a buffer, a byte, gets the stone's word, empty if none was given.
+Result<Flow> onBufferStoneWord(Machine &m) {
+	if (!m.state().stoneWord) {
+		return fail("626 with no save given for the stone's word");
+	}
+	return bufferName(Text::StoneWordText)(m);
+}
+
 // 209-211, 213 and 828 (script-commands/200-299.md, Commands 209 and 828, Command 210, Command 211, Command 213): a
 // buffer (a byte, never a variable) and an item, a pocket or a number (a value).
 Commands::Meaning bufferValue(Text text) {
@@ -367,6 +375,7 @@ void addBufferCommands(Commands &c) {
 	c.set(Command::TeachTrendyWord, onTeachTrendyWord);
 	c.set(Command::AllTrendyWords, onAllTrendyWords);
 	c.set(Command::BufferPlayerName, bufferName(Text::PlayerName));
+	c.set(Command::BufferStoneWord, onBufferStoneWord);
 	c.set(Command::BufferRivalName, bufferName(Text::RivalName));
 	c.set(Command::BufferItem, bufferValue(Text::ItemName));
 	c.set(Command::BufferMoveName, bufferValue(Text::MoveName));

@@ -553,8 +553,9 @@ enum class Text : std::uint8_t {
 	DayCareTrainer = 39,  // 365: its original trainer's name
 	ContestWord = 40,  // 258 and 259: a contest's rank or category name, message bank 204, entry the buffer's value
 	ContestName = 41,  // 253 and 254: a computer entrant's or its Pokémon's name, message bank 205, entry the value
+	StoneWordText = 42,  // 626: the stone's word (ScriptState::stoneWord)
 };
-inline constexpr Text kLastText = Text::ContestName;
+inline constexpr Text kLastText = Text::StoneWordText;
 inline constexpr std::uint16_t kTrainerNames = 928;  // bank 618's entries
 inline constexpr std::uint16_t kBank624Entries = 18;
 inline constexpr std::uint16_t kNoPhraseWord = 0xFFFF;  // 581's empty word

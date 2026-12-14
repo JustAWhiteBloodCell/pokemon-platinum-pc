@@ -119,11 +119,18 @@ void FieldMenus::openScreens(const Game &game) {
 	}
 	if ((!asked || asked->closed) && !hatchNaming_) {
 		naming_.reset();  // a state loaded without 187's screen closes it
+	} else if (!naming_ && !named_ && asked->stoneWord) {
+		// 625 opens it for the stone's word (script-commands/600-699.md, Command 625), with no starting word.
+		naming_ = NamingScreen{.length = script::kStoneWordLength, .emptyKeeps = true};
+		namingFrames_ = 0;
+		namingStone_ = true;
+		namingBuffers_ = {};
 	} else if (!naming_ && !named_ && asked->slot < party.size()) {
 		// 187 opens the naming screen over the field, the script waiting for its name (script-commands/100-199.md,
 		// Command 187).
 		naming_ = NamingScreen{.length = script::kNicknameLength, .emptyKeeps = true};
 		namingFrames_ = 0;
+		namingStone_ = false;
 		const std::uint16_t species = party[asked->slot].species;
 		namingSpecies_ = species;
 		namingFemale_ = asked->slot < members_.size() && members_[asked->slot] ? members_[asked->slot]->female
@@ -303,6 +310,7 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 				// YES: 187's naming screen for the hatched Pokémon (field-menus.md, The hatch scene).
 				naming_ = NamingScreen{.length = script::kNicknameLength, .emptyKeeps = true};
 				namingFrames_ = 0;
+				namingStone_ = false;
 				namingSpecies_ = hatchSpecies_;
 				namingFemale_.reset();
 				namingBuffers_ = {};

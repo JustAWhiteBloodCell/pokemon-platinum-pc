@@ -268,11 +268,11 @@ Result<Next> answerWhenDone(ScriptState &state, Context &c, bool waiting, bool r
 	}
 	return Next::Go;
 }
-// 187 waits for its screen to close, gives the variable its answer, then goes on after the screen's way back: this
-// poll is the frame after the one that closed it.
+// 187 and 625 wait for their screen to close, give the variable its answer, then go on after the screen's way back:
+// this poll is the frame after the one that closed it (625's frames are taken as 187's: guess).
 Result<Next> afterNaming(ScriptState &state, Context &c, const Input &) {
 	if (!state.naming) {
-		return fail("187 waits for a naming screen that is gone");
+		return fail("187 or 625 waits for a naming screen that is gone");
 	}
 	if (!state.naming->closed) {
 		return Next::Hold;

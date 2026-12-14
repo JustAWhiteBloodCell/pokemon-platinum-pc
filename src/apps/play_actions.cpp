@@ -261,6 +261,9 @@ rom::Result<void> Game::closeMoveLearn(std::optional<MoveLearnt> learnt) {
 
 rom::Result<void> Game::nameMember(std::vector<std::uint16_t> name) {
 	const std::optional<script::Naming> &asked = scripts_.naming;
+	if (asked && !asked->closed && asked->stoneWord) {
+		return nameStoneWord(std::move(name));
+	}
 	if (!asked || asked->closed || asked->slot >= wild_.party.size()) {
 		return std::unexpected(Error{"no naming screen is open for a party member"});
 	}
@@ -274,6 +277,23 @@ rom::Result<void> Game::nameMember(std::vector<std::uint16_t> name) {
 		std::ranges::copy(name, nickname.begin());
 		nickname[name.size()] = script::kNameEnd;
 		wild_.party[asked->slot].nickname = nickname;
+	}
+	if (auto chosen = script::nameChosen(scripts_, written); !chosen) {
+		return std::unexpected(Error{"the naming screen: " + chosen.error().message});
+	}
+	return {};
+}
+
+// 625's word (script-commands/600-699.md, Command 625): one with a letter that is not a space goes into the stone's
+// word, its end mark after it and the rest kept; another leaves the word as it was.
+rom::Result<void> Game::nameStoneWord(std::vector<std::uint16_t> word) {
+	if (word.size() > script::kStoneWordLength) {
+		return std::unexpected(Error{std::format("a stone word of {} letters", word.size())});
+	}
+	const bool written = std::ranges::any_of(word, [](std::uint16_t c) { return c != formats::text::space; });
+	if (written && scripts_.stoneWord) {
+		std::ranges::copy(word, scripts_.stoneWord->begin());
+		(*scripts_.stoneWord)[word.size()] = script::kNameEnd;
 	}
 	if (auto chosen = script::nameChosen(scripts_, written); !chosen) {
 		return std::unexpected(Error{"the naming screen: " + chosen.error().message});

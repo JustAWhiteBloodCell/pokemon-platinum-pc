@@ -206,7 +206,7 @@ rom::Result<NamingArt> readNamingArt(const fs::Tree &tree) {
 	}
 	auto bankFile = tree.member(kBankArchive, kNamingBank);
 	auto prompts = bankFile ? formats::readBank(*bankFile, font->glyphs.size()) : std::unexpected(Error{bankFile.error().message});
-	if (!prompts || prompts->size() <= std::max(kRivalPrompt, kPokemonPrompt)) {
+	if (!prompts || prompts->size() <= std::max({kRivalPrompt, kPokemonPrompt, kStonePrompt})) {
 		return std::unexpected(Error{"bank " + std::to_string(kNamingBank) + ": " +
 									 (prompts ? std::string("too few entries") : prompts.error().message)});
 	}
@@ -220,7 +220,7 @@ rom::Result<NamingArt> readNamingArt(const fs::Tree &tree) {
 		return std::unexpected(keys.error());
 	}
 	return NamingArt{std::move(*menu), std::move(*box), std::move(*font), *keys, (*prompts)[kPlayerPrompt],
-					 (*prompts)[kRivalPrompt], (*prompts)[kPokemonPrompt]};
+					 (*prompts)[kRivalPrompt], (*prompts)[kPokemonPrompt], (*prompts)[kStonePrompt]};
 }
 
 NamingWindow namingNameWindow(std::size_t length) {

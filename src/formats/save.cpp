@@ -60,6 +60,8 @@ constexpr std::size_t photosInUseAt = recordsInUseAt + 0x4FC, photoInUseBytes = 
 constexpr std::uint32_t inUseMark = 0x2345;
 constexpr std::size_t specialSlotAt = 0x27C4;
 constexpr std::size_t partyCountAt = 0x9C, partyAt = 0xA0, rivalNameAt = 0x27E8;
+// The stone's word, section 10 + 0x734 (script-commands/600-699.md, Commands 625 and 626).
+constexpr std::size_t stoneWordAt = 0x27F8;
 constexpr std::size_t variablesAt = 0xDAC, flagsAt = variablesAt + 2 * savedVariableCount;
 // The zone the game continues in, and the player's record: its facing byte and its tile (docs/re/saves.md).
 constexpr std::size_t previousZoneAt = 0x12A8, bikeGearAt = 0x130C, registeredAt = 0xDA0, zoneByteAt = 0x12EA;
@@ -223,6 +225,8 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.arcadeBits = b[arcadeBitsAt];
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		s.rivalName[i] = le16(b, rivalNameAt + 2 * i);
+	for (std::size_t i = 0; i < s.stoneWord.size(); ++i)
+		s.stoneWord[i] = le16(b, stoneWordAt + 2 * i);
 	std::uint32_t count = le32(b, partyCountAt);
 	if (count > partyMax)
 		return fail(std::format("save: a party of {}", count));
@@ -691,6 +695,8 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[profileFlagsAt] = static_cast<std::uint8_t>((b[profileFlagsAt] & ~clearMarkBit) | (s.clearMark ? clearMarkBit : 0));
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		put16(b + rivalNameAt + 2 * i, s.rivalName[i]);
+	for (std::size_t i = 0; i < s.stoneWord.size(); ++i)
+		put16(b + stoneWordAt + 2 * i, s.stoneWord[i]);
 	put32(b + partyCountAt, static_cast<std::uint32_t>(s.party.size()));
 	// An empty slot holds an all-zero entry, encrypted (saves.md, Empty slots).
 	for (std::size_t i = 0; i < partyMax; ++i) {

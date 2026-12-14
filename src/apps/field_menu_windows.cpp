@@ -528,6 +528,13 @@ render::Picture fadePicture(bool white, std::uint8_t level) {
 	return out;
 }
 
+render::Picture stoneWordPicture(const NamingArt &art, const NamingScreen &screen, NamingFadeOut levels) {
+	render::Picture out = namingPicture(art, screen, art.stonePrompt, {});
+	darkenRows(out, levels.rest, 0, kPromptTop);
+	darkenRows(out, levels.prompt, kPromptTop, out.extent.height);
+	return out;
+}
+
 render::Picture namedMemberPicture(const NamingArt &art, const PartyArt &party, const NamingScreen &screen,
 								   const MessageBuffers &buffers, const PartyIcon *icon, std::optional<bool> female,
 								   NamingFadeOut levels) {

@@ -431,6 +431,8 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	// or a new game's none.
 	game->scripts_.phraseWallpapers = options.startSave ? options.startSave->phraseWallpapers : 0;
 	game->scripts_.giftPhrase = options.startSave && options.startSave->giftPhrase != 0;
+	// The stone's word (script-commands/600-699.md, Commands 625 and 626): the save's, or a new game's zeros.
+	game->scripts_.stoneWord = options.startSave ? options.startSave->stoneWord : script::StoneWord{};
 	// 541's group records (script-commands/500-599.md, Command 541): the save's, or a new game's none in use.
 	game->scripts_.groups = options.startSave ? groupsFrom(*options.startSave) : script::newGroupRecords();
 	game->groupId_ = sim::Twister(options.trainerId).next();

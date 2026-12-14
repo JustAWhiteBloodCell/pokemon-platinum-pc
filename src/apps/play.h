@@ -134,7 +134,8 @@ public:
 	// chosen, which 405 gives; refused without a slot or outside 404's screen.
 	[[nodiscard]] rom::Result<void> choosePartyMember(std::optional<std::uint8_t> slot, bool summary = false);
 	// 187's naming screen closes with `name` (character codes): none, or only spaces, keeps the member's nickname;
-	// another becomes it (script::nameChosen; script-commands/100-199.md, Command 187).
+	// another becomes it (script::nameChosen; script-commands/100-199.md, Command 187). 625's screen closes the same
+	// way, the stone's word in place of a nickname (script-commands/600-699.md, Command 625).
 	[[nodiscard]] rom::Result<void> nameMember(std::vector<std::uint16_t> name);
 	// Starts script `number` (the field menu's Save runs a common one; one below 2000 is the zone's own), from the next
 	// step, with `reply` for its 399 to write (game-scripts.md, The SAVE script). Refused while a script runs or a
@@ -261,6 +262,7 @@ public:
 	[[nodiscard]] formats::Save liveSave() const;
 
 private:
+	rom::Result<void> nameStoneWord(std::vector<std::uint16_t> word);
 	// Game record `record` counts one more, up to its cap. Refused without the caps.
 	[[nodiscard]] rom::Result<void> countRecord(script::ScriptState &scripts, std::size_t record) const;
 	// Score event `event`'s points go to the trainer score, capped. Refused without the points.

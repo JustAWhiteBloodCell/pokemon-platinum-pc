@@ -265,6 +265,9 @@ struct ScriptState {
 	std::uint8_t musicStarts = 0;
 	// Set by 84 and 85, for whoever plays the music.
 	VolumeFade musicVolume;
+	// Set by 819 (script-commands/800-899.md, Command 819): sound player 1's volume byte, for whoever plays the field's
+	// music, which it scales on top of `musicVolume` (guess: player 1 is the field's music).
+	std::uint8_t fieldVolume = fullVolume;
 	// This step is a sound tick, which lowers `musicVolume.left`; ticks come on every other step.
 	bool soundTick = false;
 	// Save section 10's special slot (script-commands/700-799.md, Command 754): play gives the save's; none until 754
@@ -425,8 +428,10 @@ struct ScriptState {
 	bool partyScreen = false;
 	std::optional<std::uint8_t> partyPick;
 	std::optional<ContestPick> contestPick;  // from 404 until 405
-	// 187's naming screen, for a party member.
+	// 187's naming screen, for a party member, or 625's, for the stone's word.
 	std::optional<Naming> naming;
+	// The stone's word (save section 10 + 0x734) that 625 writes and 626 buffers; none where no save is given.
+	std::optional<StoneWord> stoneWord;
 	// From 553 until kTradeFrames after it (tradeMade, then tradeFrame).
 	std::optional<TradeDemo> tradeDemo;
 	// Asked by 714: the Eterna Gym's turn to this count (1 to kGymTurns), for the field to show and clear
@@ -531,7 +536,8 @@ Result<void> phraseWordsChosen(ScriptState &s, std::optional<std::array<std::uin
 // Closes 579's screen (script-commands/500-599.md, Command 579) as phraseWordsChosen closes 580's, with one word.
 Result<void> phraseWordChosen(ScriptState &s, std::optional<std::uint16_t> word);
 
-// Closes 187's naming screen: `written` when a new nickname went into the member, else it was kept.
+// Closes 187's or 625's naming screen: `written` when a new nickname went into the member, or a word into
+// `stoneWord`, else it was kept.
 Result<void> nameChosen(ScriptState &s, bool written);
 
 // Closes 541's name entry (script-commands/500-599.md, Command 541): a name that a record's group name already is gives

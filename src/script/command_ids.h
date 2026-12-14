@@ -36,6 +36,7 @@ enum class Command : std::uint16_t {
 	DrawPicks = 756,
 	WifiApp = 758,
 	RandomAccessory = 620,
+	NameStoneWord = 625,
 	DressUp = 166,
 	TvRecord = 167,
 	WifiTerminal = 178,
@@ -95,6 +96,7 @@ enum class Command : std::uint16_t {
 	TransferFull = 596,
 	SetEscapePoint = 693,
 	BufferBackdrop = 627,
+	BufferStoneWord = 626,
 	DailyNumber = 631,
 	MemberLevel = 632,
 	PercentRoll = 658,
@@ -404,6 +406,7 @@ enum class Command : std::uint16_t {
 	Hour = 616,
 	HasRegis = 619,
 	SetVolume = 643,
+	SetMusicVolume = 819,
 	StoreVisits = 638,
 	PickWarps = 645,
 	// Four Underground counts (script-commands/600-699.md, Commands 659, 646, 647, 648 and 638); what each counts is

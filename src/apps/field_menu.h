@@ -210,6 +210,9 @@ inline constexpr std::uint32_t kMemberMenuColumns = 9;
 [[nodiscard]] render::Picture namedMemberPicture(const NamingArt &art, const PartyArt &party, const NamingScreen &screen,
 												 const MessageBuffers &buffers, const PartyIcon *icon,
 												 std::optional<bool> female, NamingFadeOut levels);
+// 625's screen for the stone's word (script-commands/600-699.md, Command 625): the naming screen with its own prompt,
+// darkened by `levels`. The game's stone picture left of the name's window is not drawn (O235).
+[[nodiscard]] render::Picture stoneWordPicture(const NamingArt &art, const NamingScreen &screen, NamingFadeOut levels);
 
 class FieldMenus {
 public:
@@ -318,8 +321,8 @@ public:
 	[[nodiscard]] bool takeFieldBack() { return std::exchange(fieldBack_, false); }
 	// Whether the field menu opened for 60's ask (Command 60), for stepMenusInPlay to clear it.
 	[[nodiscard]] bool takeMenuAfter() { return std::exchange(menuAfter_, false); }
-	// 187's naming screen while it is open (script-commands/100-199.md, Command 187), and the name it closed with,
-	// once: the caller answers the script (Game::nameMember).
+	// 187's or 625's naming screen while it is open (script-commands/100-199.md, Command 187), and the name it closed
+	// with, once: the caller answers the script (Game::nameMember).
 	[[nodiscard]] const std::optional<NamingScreen> &naming() const { return naming_; }
 	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeName() { return std::exchange(named_, std::nullopt); }
 	// 782's phrase screen while it is open (field-menus.md, The phrase screen), and how it closed, once: CONFIRM's two
@@ -573,6 +576,7 @@ private:
 	std::optional<NamingScreen> namingClosing_;
 	std::uint32_t closingFrames_ = 0;
 	std::uint16_t namingSpecies_ = 0;     // the member's, for its icon
+	bool namingStone_ = false;            // 625's screen, for the stone's word, not a member's
 	std::optional<bool> namingFemale_;    // the member's gender sign; none: no sign
 	std::optional<std::tuple<NamingScreen, NamingFadeOut>> namingDrawn_;  // the screen and its two levels
 	MessageBuffers namingBuffers_;  // buffer 0: the member's species name, for the prompt

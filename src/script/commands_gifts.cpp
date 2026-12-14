@@ -107,6 +107,22 @@ Result<Flow> onNameMember(Machine &m) {
 	return Flow::Yield;
 }
 
+// 625 (script-commands/600-699.md, Command 625): the naming screen for the stone's word, then the variable that gets
+// kNameWritten for a word with a letter that is not a space, or kNameKept, once the screen has closed.
+Result<Flow> onNameStoneWord(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.state().stoneWord) {
+		return fail("625 with no save given for the stone's word");
+	}
+	m.state().naming = Naming{.stoneWord = true};
+	m.context().until = Until::Naming;
+	m.context().answer = *out;
+	return Flow::Yield;
+}
+
 // 550-554, 677 and 403 (script-commands/500-599.md, Commands 550-554): an in-game trade. 550 loads a record by its
 // number (a byte), 552 gives the species its trainer wants, 553 trades a party member (a value) for it, 554 lets the
 // record go.
@@ -310,6 +326,7 @@ void addGiftCommands(Commands &c) {
 	c.set(Command::GivePokemon, onGivePokemon);
 	c.set(Command::GiveEgg, onGiveEgg);
 	c.set(Command::NameMember, onNameMember);
+	c.set(Command::NameStoneWord, onNameStoneWord);
 	c.set(Command::ReadStarter, onReadStarter);
 	c.set(Command::CountFitBut, onCountFitBut);
 	c.set(Command::LoadTrade, onLoadTrade);

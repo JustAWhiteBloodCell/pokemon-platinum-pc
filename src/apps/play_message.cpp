@@ -545,9 +545,12 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 			: kind == script::Text::DayCareTrainer ? std::span<const std::uint16_t>(dayCareTrainerName)
 			: kind == script::Text::GroupName     ? std::span<const std::uint16_t>((*scripts.groups)[slot].group)
 			: kind == script::Text::GroupLeader   ? std::span<const std::uint16_t>((*scripts.groups)[slot].leader)
+			: kind == script::Text::StoneWordText && scripts.stoneWord ? std::span<const std::uint16_t>(*scripts.stoneWord)
 												  : std::span<const std::uint16_t>();
+		// A new game's stone word is all 0, shown as nothing (guess).
+		const bool zeroEnds = kind == script::Text::StoneWordText;
 		for (const std::uint16_t code : name) {
-			if (code == 0xFFFF) {
+			if (code == 0xFFFF || (zeroEnds && code == 0)) {
 				break;
 			}
 			out[n].push_back(code);

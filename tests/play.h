@@ -99,6 +99,7 @@ void starterPick(const rom::Image &image, apps::PlayOptions options);
 void tradeFromPlay(const rom::Image &image, apps::PlayOptions options);
 void oreburghTrade(const rom::Image &image, apps::PlayOptions options);
 void namesMember(const rom::Image &image, const apps::PlayOptions &base);
+void namesStoneWord(const rom::Image &image, const apps::PlayOptions &base);
 void phraseServed(const rom::Image &image, const apps::PlayOptions &base);
 void autographServed(const rom::Image &image, const apps::PlayOptions &base);
 void moveLearnClosed(const rom::Image &image, const apps::PlayOptions &base);

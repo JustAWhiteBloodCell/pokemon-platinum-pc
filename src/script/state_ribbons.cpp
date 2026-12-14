@@ -9,6 +9,11 @@
 
 namespace pt::script::state_parts {
 
+namespace {
+// The naming screen's byte in the saved state: none, 187's for a member, or 625's for the stone's word.
+constexpr std::uint8_t kNoNaming = 0, kMemberNaming = 1, kWordNaming = 2;
+}  // namespace
+
 void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.ribbonsGiven.size(), 1);
 	for (const RibbonGiven &g : s.ribbonsGiven) {
@@ -132,10 +137,14 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.gymTurn ? 1 : 0, 1);
 	put(out, s.gymTurn.value_or(0), 1);
 	const Naming naming = s.naming.value_or(Naming{});
-	put(out, s.naming ? 1 : 0, 1);
+	put(out, !s.naming ? kNoNaming : naming.stoneWord ? kWordNaming : kMemberNaming, 1);
 	put(out, naming.slot, 1);
 	put(out, naming.closed ? 1 : 0, 1);
 	put(out, naming.written ? 1 : 0, 1);
+	put(out, s.stoneWord ? 1 : 0, 1);
+	for (const std::uint16_t code : s.stoneWord.value_or(StoneWord{})) {
+		put(out, code, 2);
+	}
 	put(out, s.liftUp ? 1 : 0, 1);
 	put(out, s.mapBlockBits ? 1 : 0, 1);
 	put(out, s.mapBlockBits.value_or(0), 4);
@@ -417,12 +426,23 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 		s.gymTurn = static_cast<std::uint8_t>(gymTurn);
 	}
 	const auto naming = r.get(1), namedSlot = r.get(1), closed = r.get(1), written = r.get(1);
-	if (naming > 1 || namedSlot >= kPartySize || closed > 1 || written > 1 || (closed == 0 && written == 1) ||
-		(naming == 0 && (namedSlot | closed | written) != 0)) {
+	if (naming > kWordNaming || namedSlot >= kPartySize || closed > 1 || written > 1 || (closed == 0 && written == 1) ||
+		(naming == kNoNaming && (namedSlot | closed | written) != 0) || (naming == kWordNaming && namedSlot != 0)) {
 		return fail("the script state has a bad naming screen");
 	}
-	if (naming == 1) {
-		s.naming = Naming{static_cast<std::uint8_t>(namedSlot), closed == 1, written == 1};
+	if (naming != kNoNaming) {
+		s.naming = Naming{static_cast<std::uint8_t>(namedSlot), closed == 1, written == 1, naming == kWordNaming};
+	}
+	const auto hasWord = r.get(1);
+	StoneWord word{};
+	for (std::uint16_t &code : word) {
+		code = static_cast<std::uint16_t>(r.get(2));
+	}
+	if (hasWord > 1 || (hasWord == 0 && word != StoneWord{})) {
+		return fail("the script state has a bad stone word");
+	}
+	if (hasWord == 1) {
+		s.stoneWord = word;
 	}
 	const auto liftUp = r.get(1);
 	if (liftUp > 1) {

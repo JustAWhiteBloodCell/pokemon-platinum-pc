@@ -271,6 +271,9 @@ const PartyIcon *FieldMenus::iconOf(std::uint16_t species) {
 }
 
 render::Picture FieldMenus::namingShown(const NamingScreen &screen, NamingFadeOut levels) {
+	if (namingStone_) {
+		return stoneWordPicture(namingArt_, screen, levels);
+	}
 	return namedMemberPicture(namingArt_, partyArt_, screen, namingBuffers_, iconOf(namingSpecies_), namingFemale_,
 							  levels);
 }

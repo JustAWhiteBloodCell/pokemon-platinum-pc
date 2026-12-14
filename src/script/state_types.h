@@ -487,8 +487,14 @@ inline constexpr std::uint16_t kNameWrittenFrames = 128, kNameKeptFrames = 127;
 struct Naming {
 	std::uint8_t slot = 0;
 	bool closed = false, written = false;
+	// 625's screen (script-commands/600-699.md, Command 625): the stone's word, for the save, not a member's nickname.
+	bool stoneWord = false;
 	bool operator==(const Naming &) const = default;
 };
+// The word 625 keeps in save section 10 + 0x734 (script-commands/600-699.md, Commands 625 and 626): at most
+// kStoneWordLength letters, then kNameEnd, in kStoneWordSlots codes.
+inline constexpr std::size_t kStoneWordLength = 10, kStoneWordSlots = 11;
+using StoneWord = std::array<std::uint16_t, kStoneWordSlots>;
 inline constexpr std::uint16_t kTradeFrames = 30 + 2825 + 74;
 inline constexpr std::size_t kTradeNameLength = 11;  // the longest name the demo is given, nickname or trainer's
 

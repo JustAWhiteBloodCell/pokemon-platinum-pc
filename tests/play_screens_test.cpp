@@ -370,6 +370,62 @@ void namesMember(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
+// 625's screen in play: the field menus open the naming screen for the stone's word, with no letters; OK with letters
+// writes them, the end mark after them, into section 10 + 0x734, and with none leaves the save's word
+// (script-commands/600-699.md, Command 625).
+void namesStoneWord(const rom::Image &image, const apps::PlayOptions &base) {
+	auto blank = formats::readSave(blankChip());
+	PT_CHECK(blank.has_value());
+	if (!blank)
+		return;
+	formats::Save s = *blank;
+	s.zone = 342;
+	s.x = 115;
+	s.y = 854;
+	s.stoneWord = {0x130, 0x131, 0x132, 0xFFFF};
+	auto file = formats::writeSave(blankChip(), s);
+	auto save = file ? formats::readSave(*file) : blank;
+	const fs::Tree tree(image);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(file && save && menus);
+	if (!file || !save || !menus)
+		return;
+	const auto named = [&](const std::vector<std::uint16_t> &letters) -> std::optional<script::StoneWord> {
+		apps::PlayOptions o = base;
+		PT_CHECK(apps::startFromSave(*save, o).has_value());
+		o.saveFile = *file;
+		o.scripts.naming = script::Naming{.stoneWord = true};
+		auto game = apps::Game::create(image, o);
+		PT_CHECK(game.has_value());
+		if (!game)
+			return std::nullopt;
+		PT_CHECK(menus->step(**game, {}) && menus->naming());
+		PT_CHECK(menus->naming() && menus->naming()->length == script::kStoneWordLength && menus->naming()->emptyKeeps);
+		for (std::uint32_t f = 1; f <= apps::kNamingKeysFrom; ++f)
+			PT_CHECK(menus->step(**game, {}));
+		for (const std::uint16_t c : letters)
+			menus->type(c);
+		input::Actions start, ok;
+		start.set(static_cast<std::size_t>(input::Action::Menu));
+		ok.set(static_cast<std::size_t>(input::Action::Confirm));
+		PT_CHECK(menus->step(**game, start) && menus->step(**game, start) && menus->step(**game, ok) && !menus->naming());
+		auto name = menus->takeName();
+		PT_CHECK(name && (*game)->nameMember(*name).has_value() && !(*game)->nameMember({}));
+		const auto &n = (*game)->scripts().naming;
+		PT_CHECK(n && n->closed && n->written == !letters.empty());
+		auto out = (*game)->saveBytes();
+		auto back = out ? formats::readSave(*out) : std::unexpected(out.error());
+		PT_CHECK(back.has_value());
+		return back ? std::optional(back->stoneWord) : std::nullopt;
+	};
+	if (auto kept = named({})) {
+		PT_CHECK(*kept == s.stoneWord);
+	}
+	if (auto given = named({0x12B})) {  // a synthetic code
+		PT_CHECK((*given)[0] == 0x12B && (*given)[1] == script::kNameEnd && (*given)[2] == 0x132);
+	}
+}
+
 // 782's phrase screen in play: the field menus open it with the save's phrase and its unlocked words; quitting
 // leaves 782's variable 0 and the phrase as it was, CONFIRM writes 1 and keeps the words, saved back with section 34
 // (field-menus.md, The phrase screen).

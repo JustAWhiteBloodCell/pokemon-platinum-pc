@@ -561,4 +561,45 @@ void bag7() {
 		before.contest = script::ScriptState::Contest{};
 		PT_CHECK(script::start(before, one(file), {0, 0, 0}) && !script::step(before, commands, one(file), in));
 	}
+	// 625 opens the naming screen for the stone's word and holds until it closes, its variable then 0 for a word
+	// written or 1 for none; 626 buffers the word; 819 sets the field's music volume (tools/harness/script_stone_word.py).
+	// Without a save's word both stop the script; a volume past 127 is refused.
+	for (const bool written : {true, false}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(nameStoneWord).u16(0x800C).op(bufferStoneWord).u8(1).op(setMusicVolume).u16(0x8004).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		s.stoneWord = script::StoneWord{};
+		PT_CHECK(script::setVariable(s, 0x8004, 40) && script::setVariable(s, 0x800C, 7));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		PT_CHECK((s.naming == script::Naming{.stoneWord = true}) && s.contexts.size() == 1);
+		PT_CHECK(script::load(script::save(s)) == s);
+		PT_CHECK(script::nameChosen(s, written).has_value());
+		s.stoneWord->front() = 0x12B;
+		PT_CHECK(script::load(script::save(s)) == s);
+		int frames = 0;
+		while (frames < 400 && !s.contexts.empty()) {
+			PT_CHECK(script::step(s, commands, one(file)));
+			++frames;
+		}
+		PT_CHECK(frames == (written ? script::kNameWrittenFrames : script::kNameKeptFrames) && !s.naming);
+		PT_CHECK(script::variable(s, 0x800C) == (written ? script::kNameWritten : script::kNameKept));
+		PT_CHECK(s.buffers[1] == script::Text::StoneWordText && s.fieldVolume == 40);
+		PT_CHECK(script::load(script::save(s)) == s);
+
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file)));
+	}
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(setMusicVolume).u16(128).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && !script::step(s, commands, one(file)));
+		script::ScriptState loud;
+		loud.fieldVolume = 128;
+		PT_CHECK(!script::load(script::save(loud)));
+	}
 }

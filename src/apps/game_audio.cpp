@@ -115,7 +115,8 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 	cue.sounds.insert(cue.sounds.end(), more.begin(), more.end());
 	cue.paused = game.scripts().musicPaused;
 	cue.mono = sim::options::fromWord(game.scripts().options).at(sim::options::Row::Sound) == kSoundMono;
-	cue.volume = script::volumeNow(game.scripts().musicVolume);
+	cue.volume = static_cast<std::uint8_t>(script::volumeNow(game.scripts().musicVolume) * game.scripts().fieldVolume /
+											script::fullVolume);
 	if (game.scripts().sequenceVolume != sequenceVolume_) {
 		sequenceVolume_ = game.scripts().sequenceVolume;
 		cue.sequenceVolume = sequenceVolume_;
