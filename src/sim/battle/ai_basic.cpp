@@ -300,7 +300,8 @@ constexpr std::array kGuessBranches{Effect::LowerAttack, Effect::HarshlyLowerAtt
                                     Effect::LowerAccuracy, Effect::LowerEvasion, Effect::Confuse, Effect::Swagger,
                                     Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic,
                                     Effect::WillOWisp, Effect::SunnyDay, Effect::RainDance, Effect::Hail,
-                                    Effect::Curse, Effect::LeechSeed, Effect::Bide, Effect::Minimize,
+                                    Effect::Curse, Effect::LeechSeed, Effect::Bide, Effect::SuperFang,
+                                    Effect::Minimize,
                                     Effect::WeightPower, Effect::Return, Effect::Frustration, Effect::Selfdestruct,
                                     Effect::WorrySeed, Effect::Tickle, Effect::Memento, Effect::Magnitude};
 // The abilities the AI always knows: a load reads them with no draw.
@@ -399,7 +400,7 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		if (!seedless(target)) {
 			loads[count++] = &kCurseLoad;
 		}
-	} else if (m.effect == Effect::Bide) {
+	} else if (m.effect == Effect::Bide || m.effect == Effect::SuperFang) {
 		// Bide's block (Sonic Boom's) loads the target's again for Wonder Guard, past the immune test (battle.md,
 		// The AI's ability guess).
 		if (!untouched(m, target, c.data.types)) {

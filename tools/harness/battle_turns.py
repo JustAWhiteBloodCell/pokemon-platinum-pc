@@ -651,6 +651,24 @@ CASES.update({f"forewarn-{name}-{k}": Case(
 	 (0, 0x0C): b"".join(u16(m) for m in moves), (0, 0x2C): bytes([20] * len(moves))},
 	switch="enemy", reserves=((19, (33,), FOREWARN),))
 	for i, (name, moves) in enumerate(FOREWARN_MOVES.items()) for k in range(4)})
+# Super Fang (162, effect 40): the player's every turn at a wild Pokemon at 200, 51 or 1 HP; and a trainer's
+# Pokemon with Super Fang and Tackle under flags 0x01, the player at 200 or 3 HP.
+SUPER_FANG = 162
+CASES.update({
+	**{f"fang-wild-{hp}-{k}": Case(WILD, (0x8F400000 + 0x4D5E6F7 * k + hp * 0x100) & 0xFFFFFFFF, None, 4,
+	                               {**LONG, (1, HP): u16(hp), **player_move(SUPER_FANG, 10)})
+	   for hp in (200, 51, 1) for k in range(3)},
+	**{f"fang-ai-{hp}-{k}": Case(TRAINER, (0x8F600000 + 0x4D5E6F7 * k + hp * 0x100) & 0xFFFFFFFF, None, 4,
+	                             {**LONG, (0, HP): u16(hp), (1, 0x0C): u16(SUPER_FANG) + u16(33),
+	                              (1, 0x2C): bytes([10, 35]), **player_move(33)}, flags=0x01)
+	   for hp in (200, 3) for k in range(4)},
+})
+# Water Spout (323, effect 190): the player's every turn at a wild Pokemon, at 200, 120 or 3 of 200 HP.
+WATER_SPOUT = 323
+CASES.update({f"spout-{hp}-{k}": Case(WILD, (0x8F700000 + 0x4D5E6F7 * k + hp * 0x100) & 0xFFFFFFFF, None, 4,
+                                      {**HUGE, (0, HP): u16(hp), (0, MAX_HP): u16(200),
+                                       **player_move(WATER_SPOUT, 5)})
+              for hp in (200, 120, 3) for k in range(3)})
 # Technician (101): the player holds it and uses Tackle (33, power 35), Bite (44, 60) or Headbutt (29, 70) at
 # a wild Starly; and a trainer's Pokémon given it, with Bite and Headbutt, chooses under flags 0x01 and 0x03.
 TECHNICIAN = 101

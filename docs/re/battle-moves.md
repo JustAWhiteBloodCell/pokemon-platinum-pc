@@ -1593,6 +1593,27 @@ not read, 56 of 87; with the order lines swapped, 111 of 117; with the target's 
 
 **Not measured, refused by the engine:** Pain Split in a double battle or at a substitute; flag 3.
 
+## Super Fang
+
+**Super Fang** (162, effect 40) takes half the target's HP, rounded down, at least 1, as the fixed-damage moves do:
+one accuracy draw, no critical-hit or damage draws, and a pass after a hit
+(`~/pt-explainer/out/draws-208-215-sunyshore-tower.txt`). Flag 0 scores it with Bide's block, 0x450: the immune test,
+then the target's ability loaded for Wonder Guard (`~/pt-explainer/out/ai-flag2-part1.txt`, point 3). The engine
+refuses it at a type it cannot touch or at Wonder Guard, and under any flag past 0. `confirmed`:
+`battle_turns.py`'s fang cases, the player's Super Fang at a wild Pokemon at 200, 51 and 1 HP, and a trainer's
+Pokemon with Super Fang and Tackle under flags 0x01 against the player at 200 or 3 HP: 150 of 150 turns the same
+(with the cases the prefix also picks); a third of the HP instead, 119 of 127.
+
+## Eruption and Water Spout
+
+**Eruption** (284) and **Water Spout** (323), effect 190: before the damage, command 136 sets the power to the move's
+times the user's HP over its maximum, rounded down, at least 1. Then a plain hit: a critical-hit draw and the damage
+draws. No draw of their own (`~/pt-explainer/out/frontier-moves-2.txt`, point 2). Flag 2's block, 0x1914, reads the
+effectiveness, the order and the target's HP with no draw (`~/pt-explainer/out/frontier-refusals-batch3.txt`); the
+engine refuses the trainer AI with either, since its estimate's power is not walked. `confirmed`: `battle_turns.py`'s
+spout cases, the player's Water Spout at a wild Pokemon at 200, 120 and 3 of 200 HP: 7 cases, 25 of 25 turns the
+same; at the move's full power, 11 of 16.
+
 ## Endeavor
 
 **Effect 189** (Endeavor 283, Normal, physical, power 1, at one chosen battler) leaves the target with the user's HP:

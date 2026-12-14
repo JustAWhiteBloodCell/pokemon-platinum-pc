@@ -122,9 +122,20 @@ Result<std::uint16_t> friendshipPower(const Context &c, const Move &m, std::uint
 	return friendPower(c.state.battlers[c.who], m);
 }
 
+// Eruption's and Water Spout's power: the move's times the user's HP over its maximum, rounded down, at least 1
+// (battle-moves.md, Eruption and Water Spout).
+Result<std::uint16_t> spoutPower(const Context &c, const Move &m, std::uint8_t) {
+	const Battler &self = c.state.battlers[c.who];
+	if (self.maxHp == 0) {
+		return fail("battle: Water Spout by a battler with no maximum HP");
+	}
+	return static_cast<std::uint16_t>(std::max<std::uint32_t>(1, std::uint32_t{m.power} * self.hp / self.maxHp));
+}
+
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 15> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 16> kPowerHooks{{
+	{Effect::Spout, spoutPower},
 	{Effect::Gust, aloftPower},
 	{Effect::Twister, aloftPower},
 	{Effect::Earthquake, undergroundPower},

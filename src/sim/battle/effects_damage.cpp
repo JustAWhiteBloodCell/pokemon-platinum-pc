@@ -303,7 +303,7 @@ Result<void> playBeatUp(Context &c) {
 // Each fixed-damage effect's amount at `target` (battle.md, Fixed damage; battle-moves.md, Endeavor, Psywave);
 // 0: the move fails. `drawn` is the draw made before the accuracy test, Psywave's only.
 using FixedAmount = std::uint16_t (*)(const Context &, std::uint8_t target, std::uint16_t drawn);
-constexpr std::array<std::pair<Effect, FixedAmount>, 5> kFixedAmounts{{
+constexpr std::array<std::pair<Effect, FixedAmount>, 6> kFixedAmounts{{
 	{Effect::Psywave,
 	 [](const Context &c, std::uint8_t, std::uint16_t drawn) {
 		 const std::uint32_t tenths = drawn % kPsywaveSpan + kPsywaveLeast;
@@ -311,6 +311,10 @@ constexpr std::array<std::pair<Effect, FixedAmount>, 5> kFixedAmounts{{
 	 }},
 	{Effect::SonicBoom, [](const Context &, std::uint8_t, std::uint16_t) { return kSonicBoomDamage; }},
 	{Effect::DragonRage, [](const Context &, std::uint8_t, std::uint16_t) { return kDragonRageDamage; }},
+	{Effect::SuperFang,
+	 [](const Context &c, std::uint8_t target, std::uint16_t) {
+		 return static_cast<std::uint16_t>(std::max(1, c.state.battlers[target].hp / 2));
+	 }},
 	{Effect::LevelDamage, [](const Context &c, std::uint8_t, std::uint16_t) { return std::uint16_t{c.state.battlers[c.who].level}; }},
 	{Effect::Endeavor,
 	 [](const Context &c, std::uint8_t target, std::uint16_t) {

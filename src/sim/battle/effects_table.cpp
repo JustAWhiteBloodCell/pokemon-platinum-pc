@@ -108,7 +108,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 187> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 189> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -157,6 +157,7 @@ const std::array<std::pair<Effect, const Family *>, 187> kFamilies{{
 	{Effect::Psywave, &kFixedFamily},
 	{Effect::SonicBoom, &kFixedFamily},
 	{Effect::DragonRage, &kFixedFamily},
+	{Effect::SuperFang, &kFixedFamily},  // battle-moves.md, Super Fang
 	{Effect::Endeavor, &kFixedFamily},
 	{Effect::Counter, &kCounterFamily},
 	{Effect::MirrorCoat, &kCounterFamily},
@@ -227,6 +228,7 @@ const std::array<std::pair<Effect, const Family *>, 187> kFamilies{{
 	{Effect::UTurn, &kUTurnFamily},
 	{Effect::Assurance, &kDamageFamily},
 	{Effect::Brine, &kDamageFamily},  // battle-moves.md, Brine
+	{Effect::Spout, &kDamageFamily},  // battle-moves.md, Eruption and Water Spout
 	{Effect::BugBite, &kDamageFamily},  // battle-moves.md, Bug Bite and Pluck
 	{Effect::KnockOff, &kDamageFamily},  // battle-moves.md, Knock Off
 	{Effect::Chatter, &kChatterFamily},

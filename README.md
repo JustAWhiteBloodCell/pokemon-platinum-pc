@@ -10,7 +10,7 @@ trainer battles, catch Pokémon, shop and save. In play, A starts Surf, Rock
 Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), Flash, Defog, Teleport, Dig and Sweet Scent. The Pokédex, the trainer card and the options open from the menu, drawn as the game's; the bag registers items for Y,
 gives them to the party, uses medicine, repels and the Escape Rope, and throws them away. Move tutors teach on the game's screen. Last updated 2026-12-13.
 
-**Overall: 86 of 124 places in story order (69%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
+**Overall: 87 of 124 places in story order (70%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
 the commands of their zones' script files, counted by `pt_story`; [story](docs/re/battle.md#coverage)). A scripted walk from a new game has played
 9 of them through, to the Pokétch Co., and on past Route 203's rival to Roark's badge in Oreburgh.
 
@@ -29,7 +29,7 @@ the commands of their zones' script files, counted by `pt_story`; [story](docs/r
 |---|---|---|---|
 | 🟡 | Overworld | 20 of 21 [movement kinds](docs/re/movement-kinds.md) | Walking, running, the Bicycle, ice, deep snow, warps, doors with their walk out, lifts, step triggers and egg cycles with the game's timings; reflections and outlines ([view](docs/design/overworld-view.md), [play](docs/design/play.md), [bike](docs/re/field-movement.md), [ice](docs/re/ice-and-snow.md), [reflection](docs/design/field-moves.md)) |
 | 🟡 | People and scripts | 609 of 720 commands; 3,474 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
-| 🟡 | Battles | 723 of 926 trainers | Trainer battles, singles and multi, match the game turn by turn; what is played is counted in [battle](docs/re/battle.md#coverage) |
+| 🟡 | Battles | 724 of 926 trainers | Trainer battles, singles and multi, match the game turn by turn; what is played is counted in [battle](docs/re/battle.md#coverage) |
 | ✅ | Trades | 4 of 4 trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | 8 of 19 screens scripts open | Field, list and choice menus; the party, bag, mart, save and naming screens; egg hatch, move tutors, Hall of Fame and credits ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | 6 of 7 screens | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |

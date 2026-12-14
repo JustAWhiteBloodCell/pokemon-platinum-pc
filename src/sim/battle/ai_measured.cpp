@@ -159,7 +159,7 @@ constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effe
                                       Effect::Yawn};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
 constexpr std::array kStatusMeasured{Effect::Attract, Effect::DestinyBond, Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
-                                     Effect::Bide, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
+                                     Effect::Bide, Effect::SuperFang, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
                                      Effect::Embargo, Effect::Foresight, Effect::MeanLook, Effect::Haze,
                                      Effect::Imprison,
                                      Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
@@ -287,6 +287,11 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	    typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore) {
 		return fail("battle: the trainer AI with Reversal or Detect at a target 4 times weak to it is not measured");
 	}
+	// The estimate's power for Eruption and Water Spout, and flag 2's block for them, are not walked
+	// (battle-moves.md, Eruption and Water Spout).
+	if (e == Effect::Spout) {
+		return fail("battle: the trainer AI with Eruption or Water Spout is not measured");
+	}
 	if (e == Effect::Psywave) {
 		return fail("battle: the trainer AI with Psywave is not measured");
 	}
@@ -314,6 +319,12 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	const bool answers = e == raw(Effect::Counter) || e == raw(Effect::MirrorCoat);
 	if (answers && (untouched(m, target, data.types) || target.ability == Ability::WonderGuard)) {
 		return fail("battle: the trainer AI with Counter or Mirror Coat at a type it cannot touch, or at "
+		            "Wonder Guard, is not measured");
+	}
+	// Super Fang has Bide's flag 0 block; its other flags are not read (battle-moves.md, Super Fang).
+	if (e == Effect::SuperFang && ((flags & ~aiFlag::mask(aiFlag::Bit::Basic)) != 0 ||
+	                               untouched(m, target, data.types) || target.ability == Ability::WonderGuard)) {
+		return fail("battle: the trainer AI with Super Fang under flags past 0, or at a type it cannot touch or "
 		            "Wonder Guard, is not measured");
 	}
 	if (e == Effect::Bide && ((flags & ~aiFlag::kBideFlags) != 0 || target.types[0] == Type::Ghost ||

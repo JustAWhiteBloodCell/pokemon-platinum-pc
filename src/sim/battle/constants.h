@@ -81,12 +81,14 @@ enum class Effect : std::uint16_t {
 	Minimize = 108,  // evasion one stage up, and the user marked
 	Foresight = 113,
 	FollowMe = 172,  // the other side's single-target moves go to the user this turn
+	Spout = 190,     // Eruption and Water Spout: the power scaled by the user's HP share
 	Imprison = 192,  // the user's moves blocked for its foes while it stays in
 	Pursuit = 128,  // double power at a battler switching out
 	FutureSight = 148,  // damage worked out now, dealt to the slot two turns' ends later
 	PriorityDamage = 103,  // Quick Attack: plain damage at the record's priority
 	BurnAndThaw = 125,     // Flame Wheel, Sacred Fire
 	SonicBoom = 130,
+	SuperFang = 40,    // half the target's HP, at least 1
 	DragonRage = 41,   // 40 damage
 	Recover = 32,      // half the maximum HP back
 	Rest = 37,         // the user's other status cleared, asleep for three turns' tries, healed in full
