@@ -7,7 +7,7 @@ only, for the `ui` module when it starts.
 ## Actions
 
 The player does **actions**, not DS buttons. The game's: `up`, `down`, `left`, `right`, `confirm` (the DS's A),
-`cancel` (B), `run` (B held while walking on the DS; a separate action here), `menu` (X), `item` (Y, the registered
+`cancel` (B), `run` (B held while walking on the DS; a separate action here, and `cancel` held runs too), `menu` (X), `item` (Y, the registered
 item). The engine's: `faster`, `slower` (speed 1x to 10x, R1), `screens` (one screen or both), `mode` (Accurate or
 Enhanced), `drain` (the HP bar's drain), `save` and `load` (the engine's state), `quit`, `fullscreen`, `controls`
 (the controls screen, below). More come with the interface below (for example the

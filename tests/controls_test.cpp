@@ -220,6 +220,9 @@ void field() {
 	check(f.dx == 1 && f.dz == -1 && f.run, "up is -z, right is +x, run");
 	held.set(static_cast<std::size_t>(Action::Left));
 	check(input::fieldInput(held).dx == 0, "left and right cancel");
+	input::Actions cancel;
+	cancel.set(static_cast<std::size_t>(Action::Cancel));
+	check(input::fieldInput(cancel).run, "cancel held runs, as the DS's B held does");
 }
 
 void platformChanges() {
