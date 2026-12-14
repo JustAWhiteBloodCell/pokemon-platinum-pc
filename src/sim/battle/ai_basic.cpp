@@ -26,7 +26,7 @@ constexpr std::uint8_t kSimpleLimit = kNeutralStage + 3;
 // The stages flag 0's Psych Up test reads, and those flag 2's reads (battle-moves.md, Psych Up).
 constexpr std::array kPsychStages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion};
 
-const std::array<Useless, 71> kUselessWhen{{
+const std::array<Useless, 72> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -87,6 +87,8 @@ const std::array<Useless, 71> kUselessWhen{{
 	 }},
 	{Effect::Foresight, [](const Scoring &c, const Move &) { return (c.target.condition & kIdentified) != 0; }},
 	{Effect::MeanLook, [](const Scoring &c, const Move &) { return (c.target.condition & kHeld) != 0; }},
+	// Perish Song at a target with a count (battle-moves.md, Perish Song).
+	{Effect::PerishSong, [](const Scoring &c, const Move &) { return (c.target.moveEffects & kPerishing) != 0; }},
 	{Effect::Haze, [](const Scoring &c, const Move &) { return hazeChangesNothing(c); }},
 	// Fling with nothing to throw (battle-moves.md, Fling).
 	{Effect::Fling, [](const Scoring &c, const Move &) { return c.self.item == 0; }},

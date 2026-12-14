@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 59;
+constexpr std::uint32_t kVersion = 60;
 
 }  // namespace
 
@@ -65,7 +65,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
                               1 + 2 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
-                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1) + 1;
+                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1) + 1 + 4;
 
 }  // namespace
 
@@ -282,6 +282,9 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	}
 	for (std::uint8_t cuts : s.furyCuts) {
 		put(out, cuts, 1);
+	}
+	for (std::uint8_t left : s.perish) {
+		put(out, left, 1);
 	}
 	for (std::uint8_t left : s.tailwind) {
 		put(out, left, 1);
@@ -521,6 +524,12 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		cuts = static_cast<std::uint8_t>(get(bytes, at, 1));
 		if (cuts > kFuryMost) {
 			return fail("the battle state has Fury Cutter's count past 4");
+		}
+	}
+	for (std::uint8_t &left : s.perish) {
+		left = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (left > kPerishStart) {
+			return fail("the battle state has Perish Song's count past 3");
 		}
 	}
 	for (std::uint8_t &left : s.tailwind) {

@@ -174,7 +174,7 @@ constexpr std::array kStatusMeasured{Effect::Attract, Effect::DestinyBond, Effec
                                      Effect::Imprison,
                                      Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
                                      Effect::MudSport, Effect::WaterSport, Effect::AquaRing, Effect::FollowMe,
-                                     Effect::Ingrain, Effect::Yawn, Effect::PsychUp, Effect::Fling,
+                                     Effect::Ingrain, Effect::Yawn, Effect::PsychUp, Effect::Fling, Effect::PerishSong,
                                      Effect::Recycle, Effect::Memento,
                                      Effect::Metronome, Effect::Reflect, Effect::LightScreen,
                                      Effect::MorningSun, Effect::Recover, Effect::Roost, Effect::Refresh,

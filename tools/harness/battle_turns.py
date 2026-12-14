@@ -1359,6 +1359,25 @@ CASES.update({
 		flags=0x07)
 	   for w, used in (("rain", RAIN_DANCE), ("none", 33)) for k in range(4)},
 })
+# Perish Song (195, effect 114; battle-moves.md, Perish Song): the wild Starly's beside Tackle, against the player's
+# Tackle, and with the player's Soundproof (43); the player's own at the Starly's Tackle; and the trainer's beside
+# Tackle under flags 0x01 and 0x05. Four turns: a count from turn 1 ends at the fourth turn's end.
+PERISH_SONG, SOUNDPROOF_ABILITY = 195, 43
+CASES.update({
+	**{f"perish-{name}-{k}": Case(
+		WILD, (0xC2000000 + 0x1D2E3F5 * k + i * 0x100000) & 0xFFFFFFFF, None, 4,
+		{**LONG, (1, 0x0C): u16(PERISH_SONG) + u16(33), (1, 0x2C): bytes([5, 35]), **extra})
+	   for i, (name, extra) in enumerate((("wild", {}), ("sound", {(0, ABILITY): bytes([SOUNDPROOF_ABILITY])})))
+	   for k in range(5)},
+	**{f"perish-player-{k}": Case(
+		WILD, (0xC2800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
+		{**LONG, **player_move(PERISH_SONG, 5), (1, 0x0C): u16(33), (1, 0x2C): bytes([35])})
+	   for k in range(5)},
+	**{f"perish-trainer-{flags:x}-{k}": Case(
+		TRAINER, (0xC3000000 + 0x1D2E3F5 * k + flags * 0x100) & 0xFFFFFFFF, None, 4,
+		{**LONG, (1, 0x0C): u16(PERISH_SONG) + u16(33), (1, 0x2C): bytes([5, 35])}, flags=flags)
+	   for flags in (0x01, 0x05) for k in range(5)},
+})
 # Thief (168) and Covet (343), effect 105 (battle-moves.md, Thief and Covet): the wild Starly's Covet beside Tackle and
 # the trainer's Thief beside Tackle under flag 0x01, the player holding Soothe Bell (218, at +0x78) or nothing; and the
 # player's Thief while holding Soothe Bell, which takes nothing.

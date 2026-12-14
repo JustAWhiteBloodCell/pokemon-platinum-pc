@@ -92,6 +92,7 @@ const Family kBatonFamily{.handler = playBatonPass, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kYawnFamily{.handler = playYawn, .chosen = true};
+const Family kPerishFamily{.handler = playPerishSong, .field = true, .battles = Battles::Singles};
 const Family kPsychUpFamily{.handler = playPsychUp, .chosen = true};
 const Family kFlingFamily{.handler = playFling, .chosen = true};
 const Family kRecycleFamily{.handler = playRecycle, .user = true};
@@ -111,7 +112,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 198> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 199> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::Thief, &kThiefFamily},  // battle-moves.md, Thief and Covet
 	{Effect::PriorityDamage, &kDamageFamily},
@@ -218,6 +219,7 @@ const std::array<std::pair<Effect, const Family *>, 198> kFamilies{{
 	{Effect::Foresight, &kForesightFamily},
 	{Effect::MeanLook, &kMeanLookFamily},
 	{Effect::Yawn, &kYawnFamily},
+	{Effect::PerishSong, &kPerishFamily},  // battle-moves.md, Perish Song
 	{Effect::PsychUp, &kPsychUpFamily},
 	{Effect::Fling, &kFlingFamily},
 	{Effect::Recycle, &kRecycleFamily},

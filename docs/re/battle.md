@@ -6,8 +6,8 @@ Counted 2026-12-14 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists eac
 holds up: 834 of the 927 trainers use only played moves, and 805 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
-abilities, for each of its moves), 785 of the 927 have nothing refused up front; of the 530 the story meets,
-440. Of the story's 124 places, 98 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+abilities, for each of its moves), 790 of the 927 have nothing refused up front; of the 530 the story meets,
+440. Of the story's 124 places, 99 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -18,7 +18,7 @@ a variable nor test a command's operands).
 A move or an ability is refused in the battles play measures it in only (`Battles` in `effects_internal.h`; Surf and
 Assurance in singles; Pressure in singles): `pt_story` takes a trainer of battle kind 2, or in a
 multi battle, as a double battle, and a place's wild Pokémon as a double battle where the companion walks. Without
-the refusals met only in the zones' scripts, 104.
+the refusals met only in the zones' scripts, 105.
 Singles, trainers' bag items among them, double battles and multi battles with the foes'
 replacements replay the harness's records turn by turn (battle-doubles.md, Multi battles).
 
@@ -1288,15 +1288,15 @@ party entry (a Rattata, Ground's neutral target, and a Gastly), and the same Rat
 the player's Mud-Slap: 18 cases, 108 of 108 turns the same; with Levitate not read, 48 of 60. Before these
 cases a reserve copied the lead's entry, ability included, so earlier records' Gastlys did not have Levitate.
 
-**In the engine.** `battle::step` plays the chain for a trainer before its move choice, and a switch out it
-decides, with `BattleState` holding the reserves (battlers with their HP and PP, and their places in the
-trainer's party) and the last move; `battle::chooseEnemy` alone refuses a switch. Tests 2, 3 and 6 cannot
-apply: Perish Song, sleep and Wonder Guard's battles are not played. It refuses what is not measured: test c's
-draws, a switch at equal speeds or with a forced enemy move, the opponent's Shadow Tag, Arena Trap, Wonder
+**In the engine.** `battle::step` plays the chain for a trainer before its move choice, and a switch out it decides,
+with `BattleState` holding the reserves (battlers with their HP and PP, and their places in the trainer's party) and
+the last move; `battle::chooseEnemy` alone refuses a switch. Tests 2, 3 and 6 cannot apply: sleep and Wonder Guard's
+battles are not played, and a switch from Perish Song about to end is refused. It refuses what is not measured: test
+c's draws, a switch at equal speeds or with a forced enemy move, the opponent's Shadow Tag, Arena Trap, Wonder
 Guard, Levitate, Normalize or Magnet Pull against Steel, a reserve holding an item or with Wonder Guard or
 Normalize, and the last move after the player's own switch, when a test would read it. After a faint,
-`battle::sendInNext` picks the next one with `battle::nextMember` from the reserves, with the player's Pokémon
-as the experience left it (The trainer's next Pokémon).
+`battle::sendInNext` picks the next one with `battle::nextMember` from the reserves, with the player's Pokémon as
+the experience left it (The trainer's next Pokémon).
 
 **Recorded cases.** `tools/harness/battle_turns.py` counts the chain's draws with the choice they come before. Three
 cases have a lead with Peck and one reserve (trainer-lead-peck0 to 2), and twelve a lead with Scratch and Leer and one

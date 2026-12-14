@@ -121,11 +121,14 @@ Result<std::size_t> passedTo(Context &c, const Bench &bench) {
 	BattleState &s = c.state;
 	const std::span<const Battler> members(bench.member.data(), bench.count);
 	if (c.who % kSides == 1) {
-		// `likely`: in a double battle the picker draws once, its low bit the foe it weighs the members against
-		// (battle-moves.md, Baton Pass)
+		// In a double battle the picker draws once, its low bit the foe it weighs the members against: battler 2,
+		// else 0; a fainted one gives the other, with no new draw (battle-moves.md, Baton Pass).
 		std::uint8_t opponent = 0;
 		if (s.count == kDoubleCount) {
-			opponent = (s.rng.next() & 1) != 0 ? kSides : 0;  // battler 2, else 0
+			opponent = (s.rng.next() & 1) != 0 ? kSides : 0;
+			if (s.battlers[opponent].hp == 0) {
+				opponent = static_cast<std::uint8_t>(kSides - opponent);
+			}
 		}
 		return bench.count == 1 ? Result<std::size_t>{0} :
 		                          nextMember(members, s.battlers[c.who], s.battlers[opponent], c.data);
@@ -167,12 +170,14 @@ Result<void> playBatonPass(Context &c) {
 		return std::unexpected(picked.error());
 	}
 	const Battler leaving = s.battlers[side];
+	const std::uint8_t perish = s.perish[side];
 	c.turn.actions.push_back(a);
 	swapIn(s, side, *picked, c.data);
 	Battler &in = s.battlers[side];
 	in.stages = leaving.stages;
 	in.condition = leaving.condition & kPassedCondition;
 	in.moveEffects = leaving.moveEffects & kPassedMoveEffects;
+	s.perish[side] = perish;  // with its mark, Perish Song's count (battle-moves.md, Perish Song)
 	pass(s);  // the newcomer's ability pass
 	(side == 1 ? c.turn.forcedIn : c.turn.playerForcedIn) = bench.out;
 	pass(s);

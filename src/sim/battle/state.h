@@ -198,6 +198,9 @@ struct BattleState {
 	// By battler: Fury Cutter's hits in a row, up to kFuryMost (battle-moves.md, Fury Cutter); none as it
 	// comes in.
 	std::array<std::uint8_t, 4> furyCuts{};
+	// By battler: Perish Song's count, read with kPerishing in the move-effect word; at the turn's end 1 off, and at
+	// 0 the battler faints (battle-moves.md, Perish Song)
+	std::array<std::uint8_t, 4> perish{};
 	// Tailwind's turn ends left by side, 0 for none (battle-moves.md, Tailwind)
 	std::array<std::uint8_t, 2> tailwind{};
 	// the field's weather, and its turn ends left (battle-moves.md, Sandstorm)

@@ -180,6 +180,7 @@ enum class Effect : std::uint16_t {
 	Assurance = 231,  // double power at a target that has lost HP this turn
 	Brine = 221,      // double power at a target at half its maximum HP or less
 	Yawn = 187,       // the target falls asleep at the end of the next turn
+	PerishSong = 114,  // every battler without a count or Soundproof faints at the fourth turn's end
 	PsychUp = 143,    // the user takes the target's stages and Focus Energy
 	MirrorCoat = 144,  // Counter for special hits
 	Fling = 233,      // throws the held item; with none it fails
@@ -504,6 +505,9 @@ inline constexpr std::uint32_t kTypeChanged = 0x10000000;
 // The move-effect word's marks between a two-turn move's turns: in the air (Bounce), underground (Dig)
 // (battle-moves.md, Bounce; Dig).
 inline constexpr std::uint32_t kInAir = 0x40, kUnderground = 0x80;
+// Perish Song's mark in the move-effect word, and its count's start (battle-moves.md, Perish Song).
+inline constexpr std::uint32_t kPerishing = 0x20;
+inline constexpr std::uint8_t kPerishStart = 3;
 // The move-effect word's drowsy count from Yawn: set to 2 at the move, 1 off at each turn's end, asleep at 0
 // (battle-moves.md, Yawn).
 inline constexpr std::uint32_t kDrowsy = 0x1800, kDrowsyStart = 0x1000, kDrowsyTurn = 0x0800;

@@ -228,6 +228,32 @@ Result<void> playYawn(Context &c) {
 	return {};
 }
 
+// Perish Song (battle-moves.md, Perish Song): no draw. Every standing battler, the user too, without a count or
+// Soundproof gets one of 3 and the mark; with none, it fails. Then the pass when it takes and one at the end, as
+// Yawn. The user with Mold Breaker beside Soundproof is refused.
+Result<void> playPerishSong(Context &c) {
+	BattleState &s = c.state;
+	Action a = actionOf(c, c.who);
+	for (std::size_t b = 0; b < std::min<std::size_t>(s.count, s.perish.size()); ++b) {
+		Battler &x = s.battlers[b];
+		if (x.ability == Ability::Soundproof && s.battlers[c.who].ability == Ability::MoldBreaker) {
+			return fail("battle: Perish Song by Mold Breaker at Soundproof is not measured");
+		}
+		if (x.hp == 0 || (x.moveEffects & kPerishing) != 0 || x.ability == Ability::Soundproof) {
+			continue;
+		}
+		x.moveEffects |= kPerishing;
+		s.perish[b] = kPerishStart;
+		a.hit = true;
+	}
+	if (a.hit) {
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Mean Look: no draw; the target is held, so it cannot run or switch; it fails at a target already held (battle.md,
 // Mean Look).
 Result<void> playMeanLook(Context &c) {

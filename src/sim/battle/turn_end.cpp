@@ -175,6 +175,22 @@ Result<void> drowsyStep(BattleState &state, const Data &data) {
 	return {};
 }
 
+// Perish Song's count at the turn's end, with no draw (battle-moves.md, Perish Song): 1 off while above 0; at 0
+// the battler faints, which is refused.
+Result<void> perishStep(BattleState &state) {
+	for (std::size_t b = 0; b < std::min<std::size_t>(state.count, state.perish.size()); ++b) {
+		Battler &x = state.battlers[b];
+		if ((x.moveEffects & kPerishing) == 0 || x.hp == 0) {
+			continue;
+		}
+		if (state.perish[b] == 0) {
+			return fail(std::format("battle: battler {} fainting from Perish Song is not measured", b));
+		}
+		--state.perish[b];
+	}
+	return {};
+}
+
 // Leech Seed's loss at the turn's end, after the held items and before poison: an eighth of the maximum HP,
 // at least 1, to the battler in the seeder's slot while it stands; none with Magic Guard (battle-moves.md,
 // Leech Seed).
@@ -290,6 +306,10 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 	}
 	// Yawn's sleep comes after the losses and before Future Sight's landing (battle-moves.md, Yawn).
 	if (auto r = drowsyStep(state, data); !r) {
+		return r;
+	}
+	// Perish Song's count: its place among the steps is not measured, as nothing draws or faints there.
+	if (auto r = perishStep(state); !r) {
 		return r;
 	}
 	if (auto r = foreseenLanding(state, data, turn); !r) {

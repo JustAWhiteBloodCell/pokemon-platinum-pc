@@ -148,6 +148,7 @@ Result<void> playBide(Context &c);
 Result<void> playLock(Context &c);
 Result<void> playForesight(Context &c);
 Result<void> playYawn(Context &c);
+Result<void> playPerishSong(Context &c);
 Result<void> playMeanLook(Context &c);
 Result<void> playFutureSight(Context &c);
 Result<void> playImprison(Context &c);

@@ -820,6 +820,26 @@ brine-x cases, the trainer's Brine beside Tackle under flags 0x01, 0x03, 0x04 an
 100, 101, 102 and 200 of 200 and a Water player: 50 cases, 200 of 200 turns the same. With no draw, 74 of 97;
 with the test below 50%, 96 of 111; with no +1, 132 of 140; with no -1, 146 of 149.
 
+## Perish Song
+
+**Effect 114** (Perish Song 195, accuracy 0) has no draw of its own. Every standing battler, the user too, gets the
+mark 0x20 in its move-effect word and a count of 3 (battler +0x88 bits 13-14), unless it has a count already or
+Soundproof; when none gets one, the move fails. Then the pass when it takes and one at the end, as Yawn. At each
+turn's end a battler with a count above 0 loses 1, with no draw; one at 0 faints, at the fourth turn's end from the
+use. A switch ends the count; Baton Pass hands on the mark and the count (`likely`; the explainer:
+`~/pt-explainer/out/perish-song-114.txt`, `open-guesses-ranked.txt` A2). The AI: flag 0 gives -10 at a target with
+a count, with no draw; no other flag reads it, so flag 5's status rule applies.
+
+`confirmed` by `battle_turns.py`'s perish cases: the wild Starly's beside Tackle at the player's Tackle, and with the
+player's Soundproof; the player's own at the Starly's Tackle; the trainer's beside Tackle under flags 0x01 and 0x05:
+25 cases, 87 of 87 turns played the same, and the 13 fourth turns refused, where the game's records show the faint:
+the player's Pokémon, or the Starly beside the player's Soundproof. Without the pass when it takes, 17 of 42;
+without flag 0's -10, 77 of 83.
+
+**Not measured:** the faint at 0 (refused); the trainer AI's switch from Perish Song about to end (battle.md, The
+enemy's switch; refused); Perish Song in a double battle (refused); the user's Mold Breaker beside Soundproof
+(refused); where among the turn's end steps the count falls (nothing draws or faints there).
+
 ## Yawn
 
 **Effect 187** (Yawn 281) makes no draw. It fails at a target with a status or already drowsy; else the
@@ -2598,7 +2618,9 @@ its draw's low bit the opponent it weighs the members against, `likely`: `~/pt-e
 2); then the same passes, each of a double battle's size. `confirmed` for the draw: `battle_doubles.py`'s
 forest-baton cases, Eterna Forest's multi battle with foe 1 (trainer 201) using Baton Pass alone, plain and at
 Attack +2, against the player's Tackle: 6 cases, 24 of 24 turns the same; without the draw, 18 of 24; without the
-stages passed, 21 of 24. Which opponent the low bit picks is a `guess`: either way, 24 of 24.
+stages passed, 21 of 24. Which opponent the low bit picks is `likely`: 0 the player's battler 0, 1 its battler 2,
+and a fainted pick gives the other with no new draw (`~/pt-explainer/out/open-guesses-ranked.txt` A1); the cases
+match either way (O237).
 
 **Not measured:** the bits passed other than the stages, Focus Energy and the confusion count (`likely`:
 Substitute, Leech Seed, Ingrain, Curse and others not named); which member the trainer's pick brings in when

@@ -187,6 +187,10 @@ Result<Decision> switchTest(BattleState &state, const Data &data) {
 	if (auto r = switchMeasured(self, target, reserves, data); !r) {
 		return std::unexpected(r.error());
 	}
+	// Test 2, the switch from Perish Song about to end (battle.md, The enemy's switch), is not measured.
+	if ((self.moveEffects & kPerishing) != 0 && state.perish[1] == 0) {
+		return fail("battle: the trainer AI's switch with Perish Song about to end is not measured");
+	}
 	auto effective = effectiveMoves(self, target, data);
 	if (!effective) {
 		return std::unexpected(effective.error());
