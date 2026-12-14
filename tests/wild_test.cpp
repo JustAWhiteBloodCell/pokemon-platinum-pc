@@ -256,6 +256,7 @@ void turnsAndReturn() {
 	// A weak fighter loses: alone, the battle ends lost with its HP at 0.
 	wild::State weak = walker(seedWhere(true));
 	weak.party = {member(1, 1)};
+	weak.party[0].friendship = 150;
 	weak.money = 3500;
 	weak.badges = 0x03;
 	PT_CHECK(wild::arrive(weak, w, 0, grass, 12));
@@ -269,6 +270,7 @@ void turnsAndReturn() {
 		paid = t->moneyLost;
 	}
 	PT_CHECK(!lost.battle && lost.last == wild::Outcome::Lost && lost.party[0].hp == 0);
+	PT_CHECK(lost.party[0].friendship == 149);  // a faint costs one (battle.md, Friendship)
 	PT_CHECK(paid == 6u * 4 * 20 && lost.money == 3500 - paid);  // two badges' rate, level 20
 	weak.money = 100;
 	fight(weak, w);

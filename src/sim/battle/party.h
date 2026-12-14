@@ -66,8 +66,11 @@ inline constexpr std::uint16_t kSafariBall = 5;  // the Great Marsh's (battle.md
 // catch value. A Master Ball's is 0x4103 whatever the value.
 [[nodiscard]] std::uint16_t shakeThreshold(std::uint32_t value);
 
-// Friendship's steps for a level-up in battle by band: below 100, 100 to 199, 200 and up (battle.md, Friendship).
-inline constexpr std::array<int, 3> kLevelUpFriendship{5, 3, 2};
+// Friendship's steps by band, below 100, 100 to 199, 200 and up (battle.md, Friendship): a level-up in battle; a
+// faint; a faint with the foe at least kFaintGap levels above.
+inline constexpr std::array<int, 3> kLevelUpFriendship{5, 3, 2}, kFaintFriendship{-1, -1, -1},
+	kFaintAboveFriendship{-5, -5, -10};
+inline constexpr unsigned kFaintGap = 30;
 // Friendship after a change of `steps` by its band, within 0 and 255.
 [[nodiscard]] std::uint8_t befriended(std::uint8_t friendship, const std::array<int, 3> &steps);
 

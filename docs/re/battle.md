@@ -1076,11 +1076,22 @@ set to 0, 99, 100, 199, 200, 254 and 255 before a level-up, read after it: 5, 10
 records rose 76 → 81 → 86 over two levels). `battle::gain` plays it. `battle_doubles_test` on the 14 cases: **28 of 28
 turns the same**; with the rise taken out, 17 of 28, and Barry's at Spear Pillar 38 of 48 against 48.
 
-`likely` (the explainer's reading, not run here): the step gains +1 for a Pokémon in a Luxury Ball and +1 when the
-battle is at its met location, then × 3 / 2, rounded down, with a Soothe Bell held. The engine keeps no ball or met
-location, so neither +1 is played (O44); a held Soothe Bell is refused as a hold effect not played. Also `likely` and
-not played: −1 when a player's Pokémon faints (−5, or −10 from 200, against a foe 30 or more levels above), and a rise
-for every member of both parties at the end of a battle against some trainers (perhaps gym leaders and the League).
+**A faint.** When the player's Pokémon faints, its party entry loses 1; when the foe is 30 or more levels above it,
+5, or 10 from 200, and never below 0. The battler's own copy keeps its value. The foe measured is a fixed one: in a
+single battle the opponent, in a double battle battler 3 when its level is higher than battler 1's, else battler 1,
+fallen or not (`confirmed` for single battles: `tools/harness/battle_friendship.py`, the player's Pokémon at 1 HP and
+friendship 0, 99, 100, 199, 200 and 255 against a wild one at level 2, 35 and 36 beside its 6: −1 at 2 and 35, −5,
+−5, −5, −5, −10 and −10 at 36, 0 staying 0; a hook on the game's friendship change saw event 6 and no other. The double
+battle's choice of foe is `likely`, the explainer's reading). `battle::Turn::faintFriendship` gives the value and
+`sim::wild` writes it into the entry; `tests/wild_test.cpp` checks a lost wild battle.
+
+`likely` (the explainer's reading, not run here): the step of a rise gains +1 for a Pokémon in a Luxury Ball and +1
+when the battle's place is the one it hatched at, then × 3 / 2, rounded down, with a Soothe Bell held; losses take
+none of these. The engine keeps no ball or hatch place in a battler, so neither +1 is played (O44); a held Soothe Bell
+is refused as a hold effect not played. Also not played: the rise the explainer reads at the end of a battle against
+trainers of classes 62, 64 to 69 and 74 to 79 (perhaps the gym leaders and the League), +3, +2 or +1 by band for
+every member of the party. Beating a trainer of class 62 or 65 (written over the battle's class byte) gave nothing of
+it in the harness, and the game's routine never ran, so where it applies is not known (O44).
 
 ## Switching
 

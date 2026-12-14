@@ -131,6 +131,13 @@ Result<void> knockedOut(BattleState &s, std::uint8_t target, const Data &data, T
 	if (foe.ability == raw(Ability::Aftermath)) {
 		return fail("battle: a faint with Aftermath is not played");  // battle.md, Abilities
 	}
+	if (target % 2 == 0 && !(s.multi && target == 2)) {
+		// The foe measured is a fixed one: battler 1, or in a double battle battler 3 when its level is higher;
+		// one already fallen counts too (battle.md, Friendship).
+		const std::uint8_t above = s.count == 4 && s.battlers[3].level > s.battlers[1].level ? 3 : 1;
+		const bool far = s.battlers[above].level >= foe.level + kFaintGap;
+		turn.faintFriendship[target] = befriended(foe.friendship, far ? kFaintAboveFriendship : kFaintFriendship);
+	}
 	foe.stages.fill(kNeutralStage);
 	foe.condition = 0;
 	foe.moveEffects = 0;

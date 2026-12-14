@@ -140,6 +140,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		next.fighting = choice.member;
 		next.participants = static_cast<std::uint8_t>(next.participants | 1u << choice.member);
 	}
+	if (const auto after = turn->faintFriendship[0]; after) {
+		next.party[next.fighting].friendship = *after;
+	}
 	if (turn->playerForcedIn) {
 		// Roar or Baton Pass sent the player's member out: it keeps what it had, back on the bench.
 		for (std::size_t i = 0; i < b.playerReserves; ++i) {
@@ -310,6 +313,10 @@ void giveBack(battle::Battler &entry, const battle::Battler &out) {
 	entry.item = out.item;
 	entry.experience = out.experience;
 	entry.effort = out.effort;
+	// A fallen member's entry already took its faint's friendship (battle.md, Friendship).
+	if (out.hp > 0) {
+		entry.friendship = out.friendship;
+	}
 }
 
 Result<void> replaceDouble(State &state, const World &world, std::uint8_t member) {
@@ -358,6 +365,11 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	auto turn = battle::step(d, {.player = choices}, world.battle);
 	if (!turn) {
 		return std::unexpected(turn.error());
+	}
+	for (std::size_t k = 0; k < players; ++k) {
+		if (const auto after = turn->faintFriendship[2 * k]; after) {
+			next.party[next.doublesMembers[k]].friendship = *after;
+		}
 	}
 	// A foe sent in at the turn's end is seen (battle-doubles.md, Multi battles: a foe's replacement).
 	for (const std::uint8_t foe : {std::uint8_t{1}, std::uint8_t{3}}) {
