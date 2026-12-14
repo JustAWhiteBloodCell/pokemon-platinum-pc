@@ -343,6 +343,9 @@ struct ScriptState {
 	std::vector<RotomForm> rotomForms;
 	// The gains 442 asked, in order; whoever keeps the party adds each with its bonuses and clears these.
 	std::vector<FriendshipGain> friendshipGains;
+	// The moves 457 forgot, in order; whoever keeps the party removes each, moving the later moves up, and clears these. 456
+	// and 458 read them over the party's.
+	std::vector<MoveForgot> movesForgotten;
 	// 748's window of a tutor move's costs, at its tile, until 749 closes it (script-commands/700-799.md, Commands
 	// 742, 748 and 749).
 	struct TutorCosts {

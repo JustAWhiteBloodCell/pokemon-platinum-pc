@@ -14,6 +14,7 @@
 
 #include "apps/pt_zone_draw.h"
 #include "assets/zone_people.h"
+#include "formats/dex.h"
 #include "formats/gamescript.h"
 #include "formats/sound.h"
 #include "formats/species.h"
@@ -38,6 +39,27 @@ using rom::Result;
 using namespace parts;
 
 namespace {
+
+// Each species' height in decimetres, from the Pokédex's lists (pokedex.md), for 449, 451 and 452.
+Result<std::vector<std::uint32_t>> readHeights(const fs::Tree &tree) {
+	auto archive = tree.archive("application/zukanlist/zkn_data/zukan_data.narc");
+	if (!archive) {
+		return std::unexpected(Error{"the Pokédex's lists: " + archive.error().message});
+	}
+	std::vector<rom::Bytes> members;
+	for (std::size_t i = 0; i < archive->size(); ++i) {
+		auto member = archive->member(i);
+		if (!member) {
+			return std::unexpected(Error{"the Pokédex's lists: " + member.error().message});
+		}
+		members.push_back(*member);
+	}
+	auto lists = formats::dex::readLists(members);
+	if (!lists) {
+		return std::unexpected(Error{"the Pokédex's lists: " + lists.error().message});
+	}
+	return std::move(lists->height);
+}
 
 // 682's phrase from message bank 372 and the phrase words' banks (fixedPhraseWords).
 Result<std::array<std::vector<std::uint16_t>, 4>> readFixedPhrase(const fs::Tree &tree, std::size_t glyphs) {
@@ -173,6 +195,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"the regional Pokédex: " + regional.error().message});
 	}
 	game->regionalDex_ = std::move(*regional);
+	auto heights = readHeights(tree);
+	if (!heights) {
+		return std::unexpected(heights.error());
+	}
+	game->heights_ = std::move(*heights);
 	game->cryOf_ = std::move(sounds->cries);
 	auto wild = sim::wild::readWorld(image);
 	if (!wild) {

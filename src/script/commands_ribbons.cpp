@@ -244,7 +244,6 @@ Result<Flow> onFootprint(Machine &m) {
 // (values); a Rotom takes the form, another species does not change. The engine refuses a form past 5 and a move slot
 // past 3. Whoever keeps the party changes its moves (sim::form::setRotomForm).
 Result<Flow> onSetRotomForm(Machine &m) {
-	constexpr std::uint16_t kMoveSlots = 4;
 	auto asked = values<4>(m);
 	if (!asked) {
 		return std::unexpected(asked.error());

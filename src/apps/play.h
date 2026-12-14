@@ -379,6 +379,7 @@ private:
 	std::vector<std::uint16_t> tradeWanted_;      // each trade's wanted species, for 550 and 552
 	sim::form::Records formRecords_;  // the forms' own personal records (saves.md, Forms)
 	std::vector<std::uint16_t> regionalDex_;  // each species' regional Pokédex number, from pl_pokezukan.narc
+	std::vector<std::uint32_t> heights_;      // each species' height in decimetres, from zukan_data.narc
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::vector<std::uint16_t> prices_;  // by item, from wildWorld_
 	sim::mart::GoodsData goods_;         // the shops of goods', from the ARM9 code and overlay 7

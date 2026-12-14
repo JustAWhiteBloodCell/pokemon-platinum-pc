@@ -393,6 +393,11 @@ struct Input {
 	// Each species' regional Pokédex number, 0 for none (formats::readRegionalDex), asked by 536; empty where no ROM is
 	// given, and 536 then fails.
 	std::span<const std::uint16_t> regionalNumbers = {};
+	// Each species' height in decimetres, by species, asked by 449, 451 and 452 (zukan_data.narc member 0); empty
+	// where none is given.
+	std::span<const std::uint32_t> speciesHeights = {};
+	// Each party member's size key (sizeKey), in party order, asked by 449-451; none where no party is given.
+	std::optional<std::vector<std::uint16_t>> partySizeKeys = {};
 };
 
 // What a command leaves its script to do next.

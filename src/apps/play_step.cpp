@@ -332,6 +332,17 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 		sim::form::setRotomForm(b, change, *record,
 								[&moves](std::uint16_t id) -> std::uint8_t { return id < moves.size() ? moves[id].pp : 0; });
 	}
+	// 457's forgetting (script-commands/400-499.md, Commands 454-459).
+	for (const script::MoveForgot &f : std::exchange(scripts.movesForgotten, {})) {
+		if (f.slot >= wild.party.size() || f.moveSlot >= script::kMoveSlots) {
+			return std::unexpected(Error{std::format("457: move slot {} of party slot {}", f.moveSlot, f.slot)});
+		}
+		sim::battle::Battler &b = wild.party[f.slot];
+		std::shift_left(b.moves.begin() + f.moveSlot, b.moves.end(), 1);
+		std::shift_left(b.pp.begin() + f.moveSlot, b.pp.end(), 1);
+		b.moves.back() = 0;
+		b.pp.back() = 0;
+	}
 	// 442's gains (script-commands/400-499.md, Command 442).
 	const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
 								  : std::span<const formats::PartyMember>{};

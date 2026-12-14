@@ -2,6 +2,7 @@
 // docs/design/script-runner.md).
 
 #include "formats/species.h"
+#include "script/sizes.h"
 #include "script_test_parts.h"
 
 void bag7() {
@@ -190,6 +191,63 @@ void bag7() {
 		PT_CHECK(script::variable(s, 0x8002) == 6 && script::variable(s, 0x8003) == 2);
 		// Types play does not read stop 584.
 		in.partyTypes = std::vector<std::array<std::uint8_t, 2>>{{1, 1}, {2, 2}, {script::kTypesNotRead, script::kTypesNotRead}};
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), in));
+	}
+	// The move deleter (tools/harness/script_move_deleter.py): 456 counts the moves, 458 reads one, 457 forgets one and
+	// the later ones move up, read at once by 456 and 458 and left for play; 459 buffers a move's name; 454 goes on
+	// and 455 gives 0xFF, as backed out of.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(knownMoveCount).u16(0x8000).u16(1).op(forgetMove).u16(1).u16(1).op(knownMoveCount).u16(0x8001).u16(1);
+		f.op(moveAt).u16(0x8002).u16(1).u16(1).op(bufferMemberMove).u8(2).u16(1).u16(2);
+		f.op(pickMoveToForget).u16(1).op(movePickedToForget).u16(0x8003).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.partySpecies = std::vector<std::uint16_t>{0, 101};
+		in.partyMoves = std::vector<std::array<std::uint16_t, 4>>{{1, 2, 3, 4}, {11, 12, 13, 14}};
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 4 && script::variable(s, 0x8001) == 3);
+		PT_CHECK(script::variable(s, 0x8002) == 13 && script::variable(s, 0x8003) == 0xFF);
+		PT_CHECK(s.buffers[2] == script::Text::MoveName && s.bufferValues[2] == 14);
+		PT_CHECK((s.movesForgotten == std::vector<script::MoveForgot>{{1, 1}}));
+		// An egg knows none; a move slot past 3 stops.
+		Builder g(1);
+		g.entry(0);
+		g.op(knownMoveCount).u16(0x8000).u16(0).op(moveAt).u16(0x8001).u16(1).u16(4).op(cmd::end);
+		const Blob bad = g.done();
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(bad), {0, 0, 0}) && !script::step(t, commands, one(bad), in));
+		PT_CHECK(script::variable(t, 0x8000) == 0);
+	}
+	// Route 222's size record (tools/harness/script_size_record.py): keys from made-up personalities and IVs; 449
+	// compares lengths at a tenth of an inch, 450 records the member's key, 451 and 452 buffer a length.
+	{
+		PT_CHECK(script::sizeKey(0x12345678, 0) == 0x7856);  // IVs of 0: the personality's low bytes swapped
+		PT_CHECK(script::sizeKey(0, 0x3FFFFFFF) == 0);       // all 31: each pair's XOR is 0
+		PT_CHECK(script::sizeTenths(0, 10) == 114);          // 10 dm × 290 / 10 = 290 mm, 11.4 inches
+		PT_CHECK(script::sizeTenths(0xFFFF, 10) == 679);     // the last row: 1700 + 25
+		PT_CHECK(script::sizeTenths(65300, 10) == 608);      // past row 13's: the last row, a negative step
+		const std::vector<std::uint32_t> heights{0, 10};
+		Builder f(1);
+		f.entry(0);
+		f.op(compareSize).u16(0x8000).u16(0).op(recordSize).u16(0).op(compareSize).u16(0x8001).u16(0);
+		f.op(bufferMemberSize).u8(0).u8(1).u16(0).op(bufferRecordSize).u8(2).u8(3).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.partySpecies = std::vector<std::uint16_t>{1};
+		in.partySizeKeys = std::vector<std::uint16_t>{0xFFFF};
+		in.speciesHeights = heights;
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 2 && script::variable(s, 0x8001) == 1);  // larger than 0, then equal
+		PT_CHECK(script::variable(s, script::kSizeRecordVariable) == 0xFFFF);
+		PT_CHECK(s.buffers[0] == script::Text::PaddedNumber && s.bufferNumbers[0].value == 67);
+		PT_CHECK(s.bufferNumbers[1].value == 9 && s.bufferNumbers[1].digits == 1 && s.bufferNumbers[3].value == 9);
+		// No height for the species stops.
+		in.speciesHeights = {};
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), in));
 	}
