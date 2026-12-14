@@ -318,6 +318,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{stroll.error().message});
 	}
 	game->strollTable_ = std::move(*stroll);
+	auto blockBits = script::mapBlockBits(code);
+	if (!blockBits) {
+		return std::unexpected(Error{blockBits.error().message});
+	}
+	game->mapBlockBits_ = *blockBits;
 	auto listBytes = tree.member(script::kPhraseWordListPath, 0);
 	auto list = listBytes ? script::readPhraseWordList(*listBytes) : std::unexpected(script::Error{listBytes.error().message});
 	if (!list) {

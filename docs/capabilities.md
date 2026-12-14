@@ -67,4 +67,5 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | packaging | release build, flatpak, bundle, steam deck | packaging/* tools/package.py tools/packaging/* .github/workflows/* docs/design/release.md src/apps/rom_pick* tests/rom_pick_test.cpp |
 | frontier | battle frontier, frontier script, frontier facility | docs/re/frontier* docs/design/frontier* src/formats/frontier* src/frontier/* tests/frontier* tools/re/check_frontier* tools/harness/frontier_* |
 | distortion-world | distortion world, torn world, plane change | docs/re/distortion-world* docs/design/distortion-world* src/formats/tornworld* src/sim/distortion* tests/distortion* tests/tornworld* tools/re/check_tornworld* tools/harness/distortion_* |
+| map-blocks | map-block kind, gym puzzle, Canalave lifts, Hearthome dark rooms, Veilstone bags | docs/re/map-blocks* docs/design/map-blocks* src/sim/map_block* tests/map_block* tools/harness/map_block_* |
 | story-report | story order, refusal report by place | src/apps/pt_story* docs/re/story-order.md tools/harness/story_* |

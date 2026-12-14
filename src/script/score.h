@@ -109,4 +109,11 @@ inline constexpr std::size_t kStrollEntries = 12;
 // The table's entries, in order. Refused: a table outside the code.
 [[nodiscard]] Result<std::vector<std::uint16_t>> strollTable(rom::Bytes arm9);
 
+// 371's table (script-commands/300-399.md, Command 371): 24 bytes, read as bits.
+inline constexpr rom::CodeTable kMapBlockTable{std::nullopt, 0xF04CC};
+inline constexpr std::size_t kMapBlockTableBytes = 24;
+
+// The word 371 writes: bit i set where byte i is not 0 (Input::mapBlockBits). Refused: a table outside the code.
+[[nodiscard]] Result<std::uint32_t> mapBlockBits(rom::Bytes arm9);
+
 }  // namespace pt::script

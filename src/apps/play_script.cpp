@@ -434,6 +434,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.contestEntrants = contestEntrants_;
 	told.ribbonFields = ribbonFields_;
 	told.rematchRows = rematchRows_;
+	told.mapBlockBits = mapBlockBits_;
 	told.strollTable = strollTable_;
 	told.dexSeen = wild_.dexSeen;
 	told.tutorMoves = tutorMoves_;

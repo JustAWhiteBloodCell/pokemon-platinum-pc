@@ -140,6 +140,19 @@ Result<std::vector<std::uint16_t>> strollTable(rom::Bytes arm9) {
 	return out;
 }
 
+Result<std::uint32_t> mapBlockBits(rom::Bytes arm9) {
+	if (!rom::fits(arm9, kMapBlockTable.offset, kMapBlockTableBytes)) {
+		return std::unexpected(Error{"371's table lies outside the ARM9 code"});
+	}
+	std::uint32_t bits = 0;
+	for (std::size_t i = 0; i < kMapBlockTableBytes; ++i) {
+		if (arm9[kMapBlockTable.offset + i] != 0) {
+			bits |= 1u << i;
+		}
+	}
+	return bits;
+}
+
 Result<std::vector<std::uint16_t>> ribbonFields(rom::Bytes arm9) {
 	if (!rom::fits(arm9, kRibbonTable.offset, kRibbonCount * kRibbonRowBytes)) {
 		return std::unexpected(Error{"the ribbon table lies outside the ARM9 code"});

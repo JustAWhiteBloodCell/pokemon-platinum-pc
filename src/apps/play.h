@@ -402,6 +402,7 @@ private:
 	std::vector<script::RematchRow> rematchRows_;  // 155's table, from overlay 5
 	std::vector<std::uint16_t> ribbonNames_;  // 562's: each ribbon's entry in bank 535, from the same table
 	std::vector<std::uint16_t> strollTable_;  // 737's table, from the ARM9 code
+	std::uint32_t mapBlockBits_ = 0;          // 371's table as bits, from the ARM9 code
 	std::vector<std::uint16_t> phraseWordList_;  // 585's list (script::readPhraseWordList)
 	// 541's mode 6 id: the game draws it from its MT, which play does not keep; play draws from one seeded with the
 	// trainer id (O191).

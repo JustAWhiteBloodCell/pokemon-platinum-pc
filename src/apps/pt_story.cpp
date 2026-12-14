@@ -234,8 +234,8 @@ class ScriptScan {
 		std::uint16_t command;
 		const char *input;
 	};
-	static constexpr std::array kEmptyInputs{Needs{371, "mapBlockBits"}, Needs{522, "seekerTrainers"},
-	                                         Needs{596, "transferFull"}, Needs{805, "hallSpecies"}};
+	static constexpr std::array kEmptyInputs{Needs{522, "seekerTrainers"}, Needs{596, "transferFull"},
+	                                         Needs{805, "hallSpecies"}};
 	// Commands that give the map block a kind the field does not make (script-commands/300-399.md, Commands 369,
 	// 371 and 372; 700-799.md, Command 754): each is named "map-block kind K, not made".
 	struct Kind {

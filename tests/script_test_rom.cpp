@@ -72,6 +72,13 @@ void playersRom() {
 			PT_CHECK(strollTable[0] == 176 && strollTable[1] == 175 && strollTable[8] == 183 && strollTable[11] == 10);
 		}
 	}
+	// 371's table as bits: 0xAD0DC0, as the table in RAM reads (the house state).
+	{
+		const auto &arm9 = image->header().arm9;
+		auto bits = script::mapBlockBits(image->bytes().subspan(arm9.romOffset, arm9.size));
+		PT_CHECK(bits && *bits == 0xAD0DC0);
+		PT_CHECK(!script::mapBlockBits(image->bytes().subspan(arm9.romOffset, script::kMapBlockTable.offset)));
+	}
 	// 560's table (tools/harness/script_ribbon_give.py): ribbon 0 is field 98, 24 field 102, 32 field 25, 79 field 52.
 	std::vector<std::uint16_t> ribbonTable;
 	{
