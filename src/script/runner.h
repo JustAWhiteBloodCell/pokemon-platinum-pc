@@ -398,6 +398,9 @@ struct Input {
 	std::span<const std::uint32_t> speciesHeights = {};
 	// Each party member's size key (sizeKey), in party order, asked by 449-451; none where no party is given.
 	std::optional<std::vector<std::uint16_t>> partySizeKeys = {};
+	// Each party member's row of the tutor's species table (tutorSpecies, tutorRowOf), all 0 for an egg, in party
+	// order, asked by 741 and 742; none where no party is given.
+	std::optional<std::vector<TutorBits>> partyTutorBits = {};
 };
 
 // What a command leaves its script to do next.

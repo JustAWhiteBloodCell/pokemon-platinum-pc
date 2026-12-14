@@ -82,8 +82,8 @@ Commands::Meaning show(Command command, bool list) {
 
 // 742 (script-commands/700-799.md, Commands 742, 748 and 749): a party slot and a group (values), then a variable;
 // shows the tutor's moves of that group as a list at (20, 1), in the table's order, then bank 361's entry 5 (value
-// kMenuCancelled), and waits as 71 does: A gives the move, B kMenuCancelled. With a slot the game keeps only the
-// moves the member can learn and does not know, which the engine does not know, and refuses.
+// kMenuCancelled), and waits as 71 does: A gives the move, B kMenuCancelled. With a slot it keeps only the moves the
+// member can learn and does not know (tutorMovesFor).
 Result<Flow> onTutorList(Machine &m) {
 	constexpr std::uint16_t kNoSlot = 0xFF, kChoiceTexts = 361, kQuitEntry = 5;
 	constexpr std::uint8_t kX = 20, kY = 1;
@@ -96,9 +96,6 @@ Result<Flow> onTutorList(Machine &m) {
 		return std::unexpected(answer.error());
 	}
 	const auto [slot, group] = *asked;
-	if (slot != kNoSlot) {
-		return fail(std::format("742 for party slot {}: which moves a member can learn is not known", slot));
-	}
 	const std::span<const TutorMove> table = m.input().tutorMoves;
 	if (table.size() != kTutorRows) {
 		return fail("742 needs the move tutor's table from overlay 5");
@@ -109,11 +106,23 @@ Result<Flow> onTutorList(Machine &m) {
 	if (auto set = setVariable(m.state(), *answer, kMenuAsking); !set) {
 		return std::unexpected(set.error());
 	}
-	Menu menu{kX, kY, 0, true, *answer, kChoiceTexts, {}, false, 0};
-	for (const TutorMove &row : table) {
-		if (row.group == group) {
-			menu.options.push_back(MenuOption{row.move, row.move});
+	std::vector<std::uint16_t> offered;
+	if (slot != kNoSlot) {
+		auto learnable = tutorMovesFor(m, slot, group, 742);
+		if (!learnable) {
+			return std::unexpected(learnable.error());
 		}
+		offered = std::move(*learnable);
+	} else {
+		for (const TutorMove &row : table) {
+			if (row.group == group) {
+				offered.push_back(row.move);
+			}
+		}
+	}
+	Menu menu{kX, kY, 0, true, *answer, kChoiceTexts, {}, false, 0};
+	for (const std::uint16_t move : offered) {
+		menu.options.push_back(MenuOption{move, move});
 	}
 	menu.options.push_back(MenuOption{kQuitEntry, kMenuCancelled});
 	menu.list = true;

@@ -84,6 +84,10 @@ void addGroupCommands(Commands &c);
 void addLinkCommands(Commands &c);
 void addDexCommands(Commands &c);
 void addTutorCommands(Commands &c);
+// The tutor's moves of `group` that party member `slot` can learn and does not know, in the table's order
+// (script-commands/700-799.md, Commands 741 and 743-747), or a failure naming `command`.
+Result<std::vector<std::uint16_t>> tutorMovesFor(Machine &m, std::uint16_t slot, std::uint16_t group,
+												 std::uint16_t command);
 void addPartyCommands(Commands &c);
 void addRibbonCommands(Commands &c);
 void addGiftCommands(Commands &c);

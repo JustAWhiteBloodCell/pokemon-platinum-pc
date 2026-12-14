@@ -332,12 +332,21 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 		sim::form::setRotomForm(b, change, *record,
 								[&moves](std::uint16_t id) -> std::uint8_t { return id < moves.size() ? moves[id].pp : 0; });
 	}
-	// 457's forgetting (script-commands/400-499.md, Commands 454-459).
-	for (const script::MoveForgot &f : std::exchange(scripts.movesForgotten, {})) {
-		if (f.slot >= wild.party.size() || f.moveSlot >= script::kMoveSlots) {
-			return std::unexpected(Error{std::format("457: move slot {} of party slot {}", f.moveSlot, f.slot)});
+	// 457's forgetting and 745's teaching (script-commands/400-499.md, Commands 454-459; 700-799.md, Commands 741 and
+	// 743-747).
+	for (const script::MoveChange &f : std::exchange(scripts.moveChanges, {})) {
+		const auto &moves = wildWorld_->battle.moves;
+		if (f.slot >= wild.party.size() || f.moveSlot >= script::kMoveSlots ||
+			(f.move != script::kForgetMove && f.move >= moves.size())) {
+			return std::unexpected(
+				Error{std::format("457 or 745: move {} in move slot {} of party slot {}", f.move, f.moveSlot, f.slot)});
 		}
 		sim::battle::Battler &b = wild.party[f.slot];
+		if (f.move != script::kForgetMove) {
+			b.moves[f.moveSlot] = f.move;
+			b.pp[f.moveSlot] = moves[f.move].pp;
+			continue;
+		}
 		std::shift_left(b.moves.begin() + f.moveSlot, b.moves.end(), 1);
 		std::shift_left(b.pp.begin() + f.moveSlot, b.pp.end(), 1);
 		b.moves.back() = 0;

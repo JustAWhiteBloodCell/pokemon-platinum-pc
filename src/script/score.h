@@ -48,6 +48,17 @@ inline constexpr std::uint8_t kTutorGroups = 3;
 // The rows, in order. Refused: a short table, a group past 2.
 [[nodiscard]] Result<std::vector<TutorMove>> tutorMoves(rom::Bytes table);
 
+// Which tutor rows each species can learn (script-commands/700-799.md, Commands 741 and 743-747): overlay 5's row for
+// each species from 1, then rows for some forms (tutorRowOf); bit i of byte g allows the tutor's row 8g + i.
+using TutorBits = std::array<std::uint8_t, 5>;
+inline constexpr rom::CodeTable kTutorSpeciesTable{5, 0x3012C};  // 0x02200EAC in RAM
+inline constexpr std::size_t kTutorSpeciesRows = 505;
+// The rows, in order. Refused: a short table.
+[[nodiscard]] Result<std::vector<TutorBits>> tutorSpecies(rom::Bytes table);
+// The row of tutorSpecies for a species and form: species - 1, or past the species for the forms of Deoxys,
+// Wormadam, Giratina, Shaymin and Rotom that have one; none for species 0 or past the table.
+[[nodiscard]] std::optional<std::size_t> tutorRowOf(std::uint16_t species, std::uint8_t form);
+
 // The Footstep House's table (script-commands/500-599.md, Command 570): overlay 5's row for each species from 0, a
 // u16 kind of footprint (0 to kFootprintKinds - 1) and a u16 that is 1 when the species leaves a footprint.
 struct Footprint {

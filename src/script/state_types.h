@@ -274,12 +274,15 @@ struct FriendshipGain {
 	std::uint8_t slot = 0, amount = 0;
 	bool operator==(const FriendshipGain &) const = default;
 };
-// 457's forgetting (script-commands/400-499.md, Commands 454-459): the party slot and its move slot, whose move goes;
-// the moves after it move up with their PP, and the last slot is left empty.
+// 457's forgetting or 745's teaching (script-commands/400-499.md, Commands 454-459; 700-799.md, Commands 741 and
+// 743-747): the party slot and its move slot. kForgetMove: that move goes, the moves after it move up with their PP
+// and the last slot is left empty; another move is written there with its base PP and no PP Ups.
 inline constexpr std::uint8_t kMoveSlots = 4;  // the moves a party member knows at most
-struct MoveForgot {
+inline constexpr std::uint16_t kForgetMove = 0xFFFF;
+struct MoveChange {
 	std::uint8_t slot = 0, moveSlot = 0;
-	bool operator==(const MoveForgot &) const = default;
+	std::uint16_t move = kForgetMove;
+	bool operator==(const MoveChange &) const = default;
 };
 inline constexpr std::uint16_t kRotom = 479;
 inline constexpr std::uint16_t kDeoxys = 386;

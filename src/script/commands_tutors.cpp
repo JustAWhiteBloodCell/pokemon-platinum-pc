@@ -1,5 +1,5 @@
 // The party reads of the move tutors, the move deleter, Route 222's size record and the places that look for a kind of
-// member, commands 449-452, 454-459, 531 and 584: what the engine does for each (docs/design/script-runner.md). What each command does, with its evidence, is in
+// member, commands 449-452, 454-459, 531, 584, 741 and 743-747: what the engine does for each (docs/design/script-runner.md). What each command does, with its evidence, is in
 // docs/re/game-scripts.md.
 
 #include <algorithm>
@@ -64,7 +64,7 @@ Result<Flow> onMemberTypes(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// The moves of party member `slot`, with the forgetting 457 asked this far (state.h, movesForgotten); an egg's are
+// The moves of party member `slot`, with the forgetting 457 asked this far (state.h, moveChanges); an egg's are
 // none. A failure names `command` where no party is given or the slot is past it.
 Result<std::array<std::uint16_t, kMoveSlots>> movesOf(Machine &m, std::uint16_t slot, std::uint16_t command) {
 	const auto &moves = m.input().partyMoves;
@@ -76,8 +76,10 @@ Result<std::array<std::uint16_t, kMoveSlots>> movesOf(Machine &m, std::uint16_t 
 		return fail(std::format("{} asks for party slot {}, past the {} in the party", command, slot, moves->size()));
 	}
 	std::array<std::uint16_t, kMoveSlots> known = (*species)[slot] != 0 ? (*moves)[slot] : std::array<std::uint16_t, kMoveSlots>{};
-	for (const MoveForgot &f : m.state().movesForgotten) {
-		if (f.slot == slot) {
+	for (const MoveChange &f : m.state().moveChanges) {
+		if (f.slot == slot && f.move != kForgetMove) {
+			known[f.moveSlot] = f.move;
+		} else if (f.slot == slot) {
 			std::shift_left(known.begin() + f.moveSlot, known.end(), 1);
 			known.back() = 0;
 		}
@@ -124,15 +126,15 @@ Result<Flow> onKnownMoveCount(Machine &m) {
 }
 
 // 457 (script-commands/400-499.md, Commands 454-459): a party slot and a move slot (values). The member forgets that
-// move; whoever keeps the party moves the later ones up with their PP (state.h, movesForgotten).
+// move; whoever keeps the party moves the later ones up with their PP (state.h, moveChanges).
 Result<Flow> onForgetMove(Machine &m) {
 	auto read = slotAndMoveSlot(m, 457);
 	auto known = read.and_then([&](const std::array<std::uint16_t, 2> &r) { return movesOf(m, r[0], 457); });
 	if (!known) {
 		return std::unexpected(known.error());
 	}
-	m.state().movesForgotten.push_back(
-		MoveForgot{static_cast<std::uint8_t>((*read)[0]), static_cast<std::uint8_t>((*read)[1])});
+	m.state().moveChanges.push_back(
+		MoveChange{static_cast<std::uint8_t>((*read)[0]), static_cast<std::uint8_t>((*read)[1])});
 	return Flow::Continue;
 }
 
@@ -262,7 +264,137 @@ Result<Flow> onBufferRecordSize(Machine &m) {
 	return bufferLength(m, *whole, *tenth, sizeTenths(*record, *height));
 }
 
+// The tutor's row for `move`, or a failure naming `command`.
+Result<TutorMove> tutorRow(Machine &m, std::uint16_t move, std::uint16_t command) {
+	const std::span<const TutorMove> table = m.input().tutorMoves;
+	if (table.size() != kTutorRows) {
+		return fail(std::format("{} needs the move tutor's table from overlay 5", command));
+	}
+	const auto found = std::ranges::find(table, move, &TutorMove::move);
+	if (found == table.end()) {
+		return fail(std::format("{}: move {} is not in the move tutor's table", command, move));
+	}
+	return *found;
+}
+
+// 741 (script-commands/700-799.md, Commands 741 and 743-747): a party slot and a group (values), then a variable, which
+// gets 1 when the member can learn a move of that group it does not know (tutorMovesFor), else 0.
+Result<Flow> onCanLearnFromTutor(Machine &m) {
+	auto asked = values<2>(m);
+	auto out = asked.and_then([&](const std::array<std::uint16_t, 2> &) { return m.u16(); });
+	auto offered = out.and_then([&](std::uint16_t) { return tutorMovesFor(m, (*asked)[0], (*asked)[1], 741); });
+	if (!offered) {
+		return std::unexpected(offered.error());
+	}
+	auto set = setVariable(m.state(), *out, offered->empty() ? 0 : 1);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 743 (script-commands/700-799.md, Commands 741 and 743-747): a party slot and a move (values). The game opens the
+// member's summary to pick a move to forget for the new one and waits; play has none yet (O226) and goes on at once,
+// as if backed out of, so 744 gives kSummaryBack.
+Result<Flow> onPickMoveToReplace(Machine &m) {
+	auto asked = values<2>(m);
+	return asked ? Result<Flow>(Flow::Continue) : std::unexpected(asked.error());
+}
+
+// 744 (script-commands/700-799.md, Commands 741 and 743-747): a variable, which gets the move slot 743's summary
+// picked, or kSummaryBack when it was backed out of, as play's always is.
+Result<Flow> onMovePickedToReplace(Machine &m) {
+	constexpr std::uint16_t kSummaryBack = 4;
+	auto out = m.u16();
+	auto set = out.and_then([&](std::uint16_t var) { return setVariable(m.state(), var, kSummaryBack); });
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 745 (script-commands/700-799.md, Commands 741 and 743-747): a party slot, a move slot and a move (values). The move
+// goes into that slot with its base PP; whoever keeps the party writes it (state.h, moveChanges).
+Result<Flow> onTeachTutorMove(Machine &m) {
+	auto read = slotAndMoveSlot(m, 745);
+	auto move = read.and_then([&](const std::array<std::uint16_t, 2> &) { return values<1>(m); });
+	auto known = move.and_then([&](const std::array<std::uint16_t, 1> &) { return movesOf(m, (*read)[0], 745); });
+	if (!known) {
+		return std::unexpected(known.error());
+	}
+	if ((*move)[0] == 0 || (*move)[0] == kForgetMove) {
+		return fail(std::format("745: move {:#x}", (*move)[0]));
+	}
+	m.state().moveChanges.push_back(
+		MoveChange{static_cast<std::uint8_t>((*read)[0]), static_cast<std::uint8_t>((*read)[1]), (*move)[0]});
+	return Flow::Continue;
+}
+
+// The shards a tutor row costs, item kFirstShard + n for cost n (script-commands/700-799.md, Commands 741 and 743-747).
+constexpr std::uint16_t kFirstShard = 72;
+
+// 746 (script-commands/700-799.md, Commands 741 and 743-747): a move (a value), then a variable, which gets 1 when the
+// bag holds each shard the move costs, else 0. A move not in the table is refused (the game asserts).
+Result<Flow> onAffordTutorMove(Machine &m) {
+	auto move = values<1>(m);
+	auto out = move.and_then([&](const std::array<std::uint16_t, 1> &) { return m.u16(); });
+	auto row = out.and_then([&](std::uint16_t) { return tutorRow(m, (*move)[0], 746); });
+	if (!row) {
+		return std::unexpected(row.error());
+	}
+	if (!m.input().itemCount) {
+		return fail("746 asks for the bag, and no bag is given here");
+	}
+	bool afford = true;
+	for (std::size_t n = 0; n < row->costs.size(); ++n) {
+		if (row->costs[n] == 0) {
+			continue;
+		}
+		auto held = m.input().itemCount(static_cast<std::uint16_t>(kFirstShard + n), m.state().items);
+		if (!held) {
+			return fail(std::format("746: {}", held.error().message));
+		}
+		afford = afford && *held && **held >= row->costs[n];
+	}
+	auto set = setVariable(m.state(), *out, afford ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 747 (script-commands/700-799.md, Commands 741 and 743-747): a move (a value); the shards it costs leave the bag.
+Result<Flow> onPayTutorMove(Machine &m) {
+	auto move = values<1>(m);
+	auto row = move.and_then([&](const std::array<std::uint16_t, 1> &mv) { return tutorRow(m, mv[0], 747); });
+	if (!row) {
+		return std::unexpected(row.error());
+	}
+	for (std::size_t n = 0; n < row->costs.size(); ++n) {
+		if (row->costs[n] != 0) {
+			m.state().items.push_back({static_cast<std::uint16_t>(kFirstShard + n), row->costs[n], true});
+		}
+	}
+	return Flow::Continue;
+}
+
 }  // namespace
+
+Result<std::vector<std::uint16_t>> tutorMovesFor(Machine &m, std::uint16_t slot, std::uint16_t group,
+												 std::uint16_t command) {
+	const std::span<const TutorMove> table = m.input().tutorMoves;
+	const auto &bits = m.input().partyTutorBits;
+	if (table.size() != kTutorRows) {
+		return fail(std::format("{} needs the move tutor's table from overlay 5", command));
+	}
+	if (!bits || slot >= bits->size()) {
+		return fail(std::format("{} asks for party slot {}, and the party gives no tutor row for it", command, slot));
+	}
+	auto known = movesOf(m, slot, command);
+	if (!known) {
+		return std::unexpected(known.error());
+	}
+	constexpr std::size_t kRowsPerByte = 8;
+	std::vector<std::uint16_t> out;
+	for (std::size_t i = 0; i < table.size(); ++i) {
+		const bool allowed = ((*bits)[slot][i / kRowsPerByte] >> (i % kRowsPerByte) & 1) != 0;
+		if (allowed && table[i].group == group && !std::ranges::contains(*known, table[i].move)) {
+			out.push_back(table[i].move);
+		}
+	}
+	return out;
+}
 
 void addTutorCommands(Commands &c) {
 	c.set(Command::FindNature, onFindNature);
@@ -277,6 +409,12 @@ void addTutorCommands(Commands &c) {
 	c.set(Command::ForgetMove, onForgetMove);
 	c.set(Command::MoveAt, onMoveAt);
 	c.set(Command::BufferMemberMove, onBufferMemberMove);
+	c.set(Command::CanLearnFromTutor, onCanLearnFromTutor);
+	c.set(Command::PickMoveToReplace, onPickMoveToReplace);
+	c.set(Command::MovePickedToReplace, onMovePickedToReplace);
+	c.set(Command::TeachTutorMove, onTeachTutorMove);
+	c.set(Command::AffordTutorMove, onAffordTutorMove);
+	c.set(Command::PayTutorMove, onPayTutorMove);
 }
 
 }  // namespace pt::script

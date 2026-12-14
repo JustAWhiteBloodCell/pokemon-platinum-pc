@@ -28,7 +28,7 @@ the commands of their zones' script files, counted by `pt_story`; [story](docs/r
 | | Part | Progress | Now |
 |---|---|---|---|
 | 🟡 | Overworld | 20 of 21 [movement kinds](docs/re/movement-kinds.md) | Walking, running, the Bicycle, ice, deep snow, warps, doors with their walk out, lifts, step triggers and egg cycles with the game's timings; reflections and outlines ([view](docs/design/overworld-view.md), [play](docs/design/play.md), [bike](docs/re/field-movement.md), [ice](docs/re/ice-and-snow.md), [reflection](docs/design/field-moves.md)) |
-| 🟡 | People and scripts | 570 of 720 commands; 3,474 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
+| 🟡 | People and scripts | 576 of 720 commands; 3,474 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | 714 of 926 trainers | Trainer battles, singles and multi, match the game turn by turn; what is played is counted in [battle](docs/re/battle.md#coverage) |
 | ✅ | Trades | 4 of 4 trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | 8 of 19 screens scripts open | Field, list and choice menus; the party, bag, mart, save and naming screens; egg hatch, move tutors, Hall of Fame and credits ([field menus](docs/design/field-menus.md)) |

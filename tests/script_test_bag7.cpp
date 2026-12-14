@@ -212,7 +212,7 @@ void bag7() {
 		PT_CHECK(script::variable(s, 0x8000) == 4 && script::variable(s, 0x8001) == 3);
 		PT_CHECK(script::variable(s, 0x8002) == 13 && script::variable(s, 0x8003) == 0xFF);
 		PT_CHECK(s.buffers[2] == script::Text::MoveName && s.bufferValues[2] == 14);
-		PT_CHECK((s.movesForgotten == std::vector<script::MoveForgot>{{1, 1}}));
+		PT_CHECK((s.moveChanges == std::vector<script::MoveChange>{{1, 1}}));
 		// An egg knows none; a move slot past 3 stops.
 		Builder g(1);
 		g.entry(0);
@@ -250,5 +250,49 @@ void bag7() {
 		in.speciesHeights = {};
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), in));
+	}
+	// The shard tutor (tools/harness/script_shard_tutor.py): 741 asks whether a member's row allows a move of the group
+	// it does not know; 742 with a slot lists those; 746 whether the bag holds a move's shards, 747 takes them; 745
+	// writes a move, read at once by 741; 743 goes on and 744 gives 4, as backed out of.
+	{
+		std::vector<script::TutorMove> table(script::kTutorRows, script::TutorMove{1, {}, 2});
+		table[0] = script::TutorMove{291, {2, 0, 1, 0}, 0};
+		table[9] = script::TutorMove{210, {1, 1, 1, 1}, 0};
+		std::vector<std::uint16_t> held{2, 0, 1, 0};  // items 72-75
+		Builder f(1);
+		f.entry(0);
+		f.op(canLearnFromTutor).u16(0).u16(0).u16(0x8000).op(affordTutorMove).u16(291).u16(0x8001);
+		f.op(affordTutorMove).u16(210).u16(0x8002).op(payTutorMove).u16(291).op(affordTutorMove).u16(291).u16(0x8003);
+		f.op(teachTutorMove).u16(0).u16(3).u16(291).op(canLearnFromTutor).u16(0).u16(0).u16(0x8004);
+		f.op(pickMoveToReplace).u16(0).u16(291).op(movePickedToReplace).u16(0x8005).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.tutorMoves = table;
+		in.partySpecies = std::vector<std::uint16_t>{101};
+		in.partyMoves = std::vector<std::array<std::uint16_t, 4>>{{210, 0, 0, 0}};
+		in.partyTutorBits = std::vector<script::TutorBits>{{0x01, 0x02, 0, 0, 0}};  // rows 0 (291) and 9 (210)
+		in.itemCount = [&](std::uint16_t item, std::span<const script::ItemChange> pending) -> rom::Result<std::optional<std::uint16_t>> {
+			std::int32_t n = held.at(static_cast<std::size_t>(item - 72));
+			for (const script::ItemChange &c : pending) {
+				n += c.item == item ? (c.take ? -c.n : c.n) : 0;
+			}
+			return std::optional(static_cast<std::uint16_t>(n));
+		};
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 1 && script::variable(s, 0x8001) == 1 && script::variable(s, 0x8002) == 0);
+		PT_CHECK(script::variable(s, 0x8003) == 0 && script::variable(s, 0x8004) == 0 && script::variable(s, 0x8005) == 4);
+		PT_CHECK((s.moveChanges == std::vector<script::MoveChange>{{0, 3, 291}}));
+		PT_CHECK(script::load(script::save(s)) == s);
+		// A move not in the table stops 746.
+		Builder g(1);
+		g.entry(0);
+		g.op(affordTutorMove).u16(7).u16(0x8000).op(cmd::end);
+		const Blob bad = g.done();
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(bad), {0, 0, 0}) && !script::step(t, commands, one(bad), in));
+		// The table's form rows.
+		PT_CHECK(script::tutorRowOf(1, 0) == 0 && script::tutorRowOf(386, 1) == 493 && script::tutorRowOf(479, 5) == 504);
+		PT_CHECK(script::tutorRowOf(386, 4) == 385 && !script::tutorRowOf(0, 0));
 	}
 }

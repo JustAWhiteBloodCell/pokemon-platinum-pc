@@ -31,10 +31,11 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, g.slot, 1);
 		put(out, g.amount, 1);
 	}
-	put(out, s.movesForgotten.size(), 1);
-	for (const MoveForgot &f : s.movesForgotten) {
+	put(out, s.moveChanges.size(), 1);
+	for (const MoveChange &f : s.moveChanges) {
 		put(out, f.slot, 1);
 		put(out, f.moveSlot, 1);
+		put(out, f.move, 2);
 	}
 	put(out, s.tutorCosts ? 1 : 0, 1);
 	const ScriptState::TutorCosts costs = s.tutorCosts.value_or(ScriptState::TutorCosts{});
@@ -197,10 +198,11 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 		s.friendshipGains.push_back(g);
 	}
 	for (std::uint64_t n = r.get(1), i = 0; i < n && !r.past; ++i) {
-		MoveForgot f;
+		MoveChange f;
 		f.slot = static_cast<std::uint8_t>(r.get(1));
 		f.moveSlot = static_cast<std::uint8_t>(r.get(1));
-		s.movesForgotten.push_back(f);
+		f.move = static_cast<std::uint16_t>(r.get(2));
+		s.moveChanges.push_back(f);
 	}
 	{
 		const auto hasCosts = r.get(1);

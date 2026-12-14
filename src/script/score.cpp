@@ -80,6 +80,38 @@ Result<std::vector<TutorMove>> tutorMoves(rom::Bytes table) {
 	return out;
 }
 
+Result<std::vector<TutorBits>> tutorSpecies(rom::Bytes table) {
+	if (table.size() < kTutorSpeciesRows * std::tuple_size_v<TutorBits>) {
+		return std::unexpected(Error{"the move tutor's species table is cut short"});
+	}
+	std::vector<TutorBits> out(kTutorSpeciesRows);
+	for (std::size_t i = 0; i < kTutorSpeciesRows; ++i) {
+		std::copy_n(table.begin() + static_cast<std::ptrdiff_t>(i * out[i].size()), out[i].size(), out[i].begin());
+	}
+	return out;
+}
+
+std::optional<std::size_t> tutorRowOf(std::uint16_t species, std::uint8_t form) {
+	// A form's row: the first form's row, counted from kFormRowsFrom, for that species's forms 1 to `forms`.
+	struct FormRows {
+		std::uint16_t species;
+		std::uint8_t forms;
+		std::uint16_t first;
+	};
+	constexpr std::uint16_t kFormRowsFrom = 479;
+	constexpr std::array<FormRows, 5> kFormRows{{{386, 3, 0xF}, {413, 2, 0x12}, {487, 1, 0x14}, {492, 1, 0x15}, {479, 5, 0x16}}};
+	std::size_t number = species;
+	for (const FormRows &f : kFormRows) {
+		if (f.species == species && form >= 1 && form <= f.forms) {
+			number = static_cast<std::size_t>(kFormRowsFrom + f.first + form - 1);
+		}
+	}
+	if (number == 0 || number > kTutorSpeciesRows) {
+		return std::nullopt;
+	}
+	return number - 1;
+}
+
 Result<std::vector<Footprint>> footprints(rom::Bytes table) {
 	constexpr std::size_t kLeavesAt = 2;
 	if (!rom::fits(table, 0, kFootprintRows * kFootprintRowBytes)) {

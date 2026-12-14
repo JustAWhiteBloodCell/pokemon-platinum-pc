@@ -313,6 +313,13 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{tutor.error().message});
 	}
 	game->tutorMoves_ = std::move(*tutor);
+	auto bitsBytes = rom::codeAt(image, script::kTutorSpeciesTable,
+								 script::kTutorSpeciesRows * std::tuple_size_v<script::TutorBits>);
+	auto bits = bitsBytes ? script::tutorSpecies(*bitsBytes) : std::unexpected(script::Error{bitsBytes.error().message});
+	if (!bits) {
+		return std::unexpected(Error{bits.error().message});
+	}
+	game->tutorSpecies_ = std::move(*bits);
 	auto stepBytes = rom::codeAt(image, script::kFootprintTable, script::kFootprintRows * script::kFootprintRowBytes);
 	auto steps = stepBytes ? script::footprints(*stepBytes) : std::unexpected(script::Error{stepBytes.error().message});
 	if (!steps) {
