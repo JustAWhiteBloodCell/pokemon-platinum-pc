@@ -74,11 +74,18 @@ void totalsAndPlaces() {
 	s[static_cast<std::size_t>(sc::Round::Dance)] = {99, 0, 0, 0};  // not in mode 0
 	// Visual is 115 points and Acting 77: 115 + 38, 57 + 77, 28 + 19.
 	PT_CHECK((sc::totals(0, s) == std::array<int, sc::kEntrants>{153, 134, 47, 0}));
-	// A third each is 64 points: Visual 64, 32, 16; Dance 64; Acting 32, 64, 16.
-	PT_CHECK((sc::totals(2, s) == std::array<int, sc::kEntrants>{160, 96, 32, 0}));
+	// A third each: Visual's points 33, 17, 8 are 100%, 51% and 24% of 64; Dance's 33 is 64; Acting's 17, 33, 8.
+	PT_CHECK((sc::totals(2, s) == std::array<int, sc::kEntrants>{160, 96, 30, 0}));
 	PT_CHECK((sc::totals(3, s) == std::array<int, sc::kEntrants>{192, 96, 48, 0}));
 	s[static_cast<std::size_t>(sc::Round::Dance)] = {0, 0, 0, 0};
 	PT_CHECK((sc::totals(5, s) == std::array<int, sc::kEntrants>{0, 0, 0, 0}));
+	// tools/harness/contest_stage.py's contest: Acting 210, 220, 150, 190 are 38, 40, 27, 34 points (4000 / 220 =
+	// 18), so 95%, 100%, 67% and 85%, not 100 × s / best.
+	s[static_cast<std::size_t>(sc::Round::Visual)] = {0, 4, 4, 4};
+	s[static_cast<std::size_t>(sc::Round::Acting)] = {210, 220, 150, 190};
+	PT_CHECK((sc::totals(0, s) == std::array<int, sc::kEntrants>{73, 192, 166, 180}));
+	s[static_cast<std::size_t>(sc::Round::Acting)] = {210, 230, 150, 190};
+	PT_CHECK((sc::totals(0, s) == std::array<int, sc::kEntrants>{70, 192, 165, 178}));
 
 	PT_CHECK((sc::places({153, 134, 47, 0}, {0, 0, 0, 0}) == std::array<std::uint8_t, sc::kEntrants>{0, 1, 2, 3}));
 	PT_CHECK((sc::places({10, 20, 20, 5}, {0, 1, 9, 0}) == std::array<std::uint8_t, sc::kEntrants>{2, 1, 0, 3}));

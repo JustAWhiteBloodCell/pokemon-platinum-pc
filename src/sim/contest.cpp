@@ -111,10 +111,19 @@ std::array<int, kEntrants> totals(std::uint8_t mode, const Scores &scores) {
 		if (weight == 0) {
 			continue;
 		}
+		// A round where the best is 0 gives every entrant 0 (a guess: the game divides by it).
 		const int best = *std::ranges::max_element(scores[r]);
+		if (best <= 0) {
+			continue;
+		}
+		const int factor = weight / best;
+		std::array<int, kEntrants> roundPoints{};
 		for (std::size_t k = 0; k < kEntrants; ++k) {
-			// A round where the best is 0 gives every entrant 0 (a guess: the game divides by it).
-			const int percent = best > 0 ? kPercent * scores[r][k] / best : 0;
+			roundPoints[k] = (scores[r][k] * factor + kPercent / 2) / kPercent;
+		}
+		const int bestPoints = *std::ranges::max_element(roundPoints);
+		for (std::size_t k = 0; k < kEntrants; ++k) {
+			const int percent = bestPoints > 0 ? kPercent * roundPoints[k] / bestPoints : 0;
 			out[k] += percent * points(weight) / kPercent;
 		}
 	}

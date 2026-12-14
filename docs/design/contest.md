@@ -12,7 +12,8 @@ each rule below is `likely` until its harness record (`tools/harness/contest_*.p
 
 `src/sim/contest` holds the Visual round's values and score (`conditionValue`, `dressUpValue`, `visualScore`), the
 results (`totals`, `places`), the rounds by mode (`hasRound`) and the draws' sequence (`Draws`, the ties so far);
-`tests/contest_test.cpp` checks each against numbers worked from the rules. Still to come: the stage's state, Dance,
+`tests/contest_test.cpp` checks each against numbers worked from the rules and against `tools/harness/contest_stage.py`'s
+contest ([re/contest.md](../re/contest.md), C1-C3). Still to come: the stage's state, Dance,
 Acting, 257 and the screens.
 
 ## What the script gives and takes
@@ -126,10 +127,12 @@ third judge from; in the rules only the special judge's place matters.
 
 ## Results
 
-Each round's scores become percentages of the round's best (100 × score / best). Each round's weight by mode (0:
-Visual 60%, Acting 40%; 1: Visual 70%, Dance 30%; 2: a third each) becomes points (w × 192 + 5000) / 10000, so 115
-and 77, 134 and 58, or 64 each. The total is the sum of percentage × points / 100. The entrants are sorted by total,
-highest first; equal totals go by the larger of the tie draws. Place p goes to the entrant's record.
+Each round the mode has, with weight w by mode in hundredths of a percent (0: Visual 6000, Acting 4000; 1: Visual
+7000, Dance 3000; 2: 3333 each; practice 10000), turns each score s into points (s × (w / best) + 50) / 100, all in
+whole numbers; then each entrant's points into a whole percentage of the best points; then that percentage into its
+share of (w × 192 + 5000) / 10000 (115 and 77, 134 and 58, or 64 each), over 100. The total is the sum of the shares.
+The entrants are sorted by total, highest first; equal totals go by the larger of the tie draws. Place p goes to the
+entrant's record. `docs/re/contest.md` has what the harness confirms.
 
 ## Checking the rules
 

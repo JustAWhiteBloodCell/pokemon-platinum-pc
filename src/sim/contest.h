@@ -54,8 +54,9 @@ inline constexpr std::size_t kWornAtMost = 20;
 // Each entrant's score in each round, by Round; rounds the mode does not have are not read.
 using Scores = std::array<std::array<std::int16_t, kEntrants>, kRounds>;
 
-// Each entrant's total: per round the mode has, the score as a percentage of the round's best, times the round's
-// points out of 100 (its weight by mode, as (weight × 192 + 5000) / 10000 points), summed.
+// Each entrant's total, summed over the rounds the mode has. A round's weight w by mode (in hundredths of a percent)
+// gives each score s the points (s × (w / best) + 50) / 100; those as a whole percentage of the best points, times
+// the round's share (w × 192 + 5000) / 10000, over 100.
 [[nodiscard]] std::array<int, kEntrants> totals(std::uint8_t mode, const Scores &scores);
 
 // Each entrant's place, 0 for first: by total, highest first; equal totals by the larger tie draw.
