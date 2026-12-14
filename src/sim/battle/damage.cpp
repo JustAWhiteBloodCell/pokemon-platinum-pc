@@ -292,12 +292,37 @@ Result<std::uint64_t> thickFatPower(const Battler &attacker, const Battler &defe
 	return techniquePower(attacker, move) / kHalvedPowerShare;
 }
 
-// The power after Thick Fat and then the attacker's Rivalry (battle.md, Abilities): 125/100 at a defender of
+// Dry Skin: a Fire move's power × 125 / 100 at its holder, truncated to 16 bits, after the Sports' halving and
+// before the attacker's next ability; Mold Breaker ignores it (battle.md, Abilities). Beside a pinch boost or
+// Technician, whose order with it is not measured, it is refused, and so is a Water move, which Dry Skin takes as
+// Water Absorb does (not played yet).
+constexpr std::uint64_t kDrySkinFirePercent = 125;
+Result<std::uint64_t> drySkinPower(const Battler &attacker, const Battler &defender, const Move &move) {
+	auto power = thickFatPower(attacker, defender, move);
+	if (!power || defender.ability != Ability::DrySkin || attacker.ability == Ability::MoldBreaker) {
+		return power;
+	}
+	if (attacker.ability == Ability::Normalize) {
+		return fail("battle: a Normalize move at Dry Skin is not measured");
+	}
+	if (move.type == Type::Water) {
+		return fail("battle: a Water move at Dry Skin is not played");
+	}
+	if (move.type != Type::Fire) {
+		return power;
+	}
+	if (pinchPower(attacker, move) != move.power) {
+		return fail("battle: a pinch boost or Technician at Dry Skin is not measured");
+	}
+	return (*power * kDrySkinFirePercent / kPercent) & UINT16_MAX;
+}
+
+// The power after Thick Fat and Dry Skin, then the attacker's Rivalry (battle.md, Abilities): 125/100 at a defender of
 // its own gender, 75/100 at the other, truncated; nothing when either is genderless. Without the genders, or
 // beside a pinch boost, it is refused.
 Result<std::uint64_t> rivalryPower(const Battler &attacker, const Battler &defender, const Move &move,
                                    const std::optional<Genders> &genders) {
-	auto power = thickFatPower(attacker, defender, move);
+	auto power = drySkinPower(attacker, defender, move);
 	if (!power || attacker.ability != Ability::Rivalry) {
 		return power;
 	}

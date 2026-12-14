@@ -81,6 +81,36 @@ void damageAndStages() {
 	PT_CHECK(!damage(a, t, d.moves[33], d.types, false, 84));
 }
 
+// Dry Skin (battle.md, Abilities): a Fire move's power × 125 / 100 at its holder, as a move of that power would be;
+// Mold Breaker ignores it; a Water move at it, and Technician beside it, are refused.
+void drySkin() {
+	const Data d = data();
+	Battler a = measured(), t = measured();
+	t.types = {0, 0};
+	Move fire = d.moves[52];
+	fire.type = raw(Type::Fire);
+	fire.power = 40;
+	Move stronger = fire;
+	stronger.power = 50;
+	Battler dry = t;
+	dry.ability = raw(Ability::DrySkin);
+	auto hit = damage(a, dry, fire, d.types, false, 100);
+	auto plain = damage(a, t, fire, d.types, false, 100);
+	auto fifty = damage(a, t, stronger, d.types, false, 100);
+	PT_CHECK(hit && fifty && plain && *hit == *fifty && *hit > *plain);
+	Battler breaker = a;
+	breaker.ability = raw(Ability::MoldBreaker);
+	auto broken = damage(breaker, dry, fire, d.types, false, 100);
+	auto unbroken = damage(breaker, t, fire, d.types, false, 100);
+	PT_CHECK(broken && unbroken && *broken == *unbroken);
+	Move water = fire;
+	water.type = raw(Type::Water);
+	PT_CHECK(!damage(a, dry, water, d.types, false, 100) && damage(breaker, dry, water, d.types, false, 100));
+	Battler technician = a;
+	technician.ability = raw(Ability::Technician);
+	PT_CHECK(!damage(technician, dry, fire, d.types, false, 100));
+}
+
 }  // namespace
 
 // Technician, Simple and Unaware (battle.md, Abilities), on synthetic moves.
@@ -152,6 +182,7 @@ void compoundEyes() {
 int main() {
 	damageAndStages();
 	compoundEyes();
+	drySkin();
 	abilityStages();
 	weights();
 	return test::finish("battle_damage_test");
