@@ -19,8 +19,9 @@ using input::Action;
 using input::Control;
 
 constexpr std::array<std::string_view, input::kActions> kActionWords{
-	"Up",     "Down",  "Left",    "Right", "Confirm", "Cancel",     "Run",       "Menu",       "Item",    "Faster",
-	"Slower", "Screens", "Mode", "HP drain", "Save state", "Load state", "Quit", "Fullscreen", "Controls"};
+	"Up",     "Down",    "Left", "Right",    "Confirm",    "Cancel",     "Run",  "Menu",       "Item",     "L",
+	"R",      "Select",  "Start", "Faster",  "Slower",     "Screens",    "Mode", "HP drain",   "Save state", "Load state",
+	"Quit",   "Fullscreen", "Controls"};
 
 // The pad's buttons by their place, as an Xbox pad and the Steam Deck print them.
 constexpr std::array<std::pair<std::string_view, std::string_view>, 15> kPadWords{{{"south", "A"},
@@ -380,7 +381,7 @@ render::Picture controlsPicture(const formats::Font &font, const ControlsScreen 
 	write(out, font, "Cancel or View close", 16, 364, kDim);
 
 	// The list: an action, its first key and its first pad control.
-	constexpr int kListX = 256, kListTop = 22, kKeyX = 352, kPadX = 432, kRowH = 16;
+	constexpr int kListX = 256, kListTop = 8, kKeyX = 352, kPadX = 432, kRowH = 15;
 	for (std::size_t row = 0; row < kControlsRows; ++row) {
 		const int y = kListTop + kRowH * static_cast<int>(row);
 		if (row == s.row) {

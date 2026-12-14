@@ -31,6 +31,10 @@ enum class Action : std::uint8_t {
 	Run,      // held while moving
 	Menu,     // the field menu, the DS's X
 	Item,     // the registered item, the DS's Y
+	L,        // the DS's L: page through lists, the PC's boxes
+	R,        // the DS's R
+	Select,   // the DS's Select: move or register in the party and the bag
+	Start,    // the DS's Start, which the field leaves alone unless the game's option START = X is on
 	// The engine's: what the PC version adds (pc.md R1, R2, R5).
 	Faster,
 	Slower,
@@ -43,7 +47,7 @@ enum class Action : std::uint8_t {
 	Fullscreen,  // the window fills the display, or not
 	Controls,    // the controls screen: every action's controls, and rebinding them
 };
-inline constexpr std::size_t kActions = 19;
+inline constexpr std::size_t kActions = 23;
 
 // The name used in the bindings file: "up", "confirm", "faster".
 std::string_view nameOf(Action action);

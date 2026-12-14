@@ -11,7 +11,8 @@ namespace pt::input {
 namespace {
 
 constexpr std::array<std::string_view, kActions> kNames{"up",     "down", "left", "right", "confirm", "cancel",
-														"run",    "menu", "item", "faster", "slower", "screens",
+														"run",    "menu", "item", "l",      "r",      "select",
+														"start",  "faster", "slower", "screens",
 														"mode",   "drain", "save", "load", "quit",
 														"fullscreen", "controls"};
 
@@ -118,11 +119,16 @@ Bindings Bindings::defaults() {
 	set(Action::Right, {keyControl("Right"), keyControl("D"), padControl("dpright"), axisControl("leftx", 1)});
 	set(Action::Confirm, {keyControl("Z"), keyControl("Space"), keyControl("Return"), padControl("south")});
 	set(Action::Cancel, {keyControl("X"), keyControl("Backspace"), padControl("east")});
-	set(Action::Run, {keyControl("Left Shift"), padControl("west")});
-	set(Action::Menu, {keyControl("Tab"), padControl("start")});
+	// The pad runs with east held, as the DS runs with B held (field_input.h), so west is free for the menu, the DS's X.
+	set(Action::Run, {keyControl("Left Shift")});
+	set(Action::Menu, {keyControl("Tab"), padControl("west")});
 	set(Action::Item, {keyControl("Q"), padControl("north")});
-	set(Action::Faster, {keyControl("]"), padControl("rightshoulder")});
-	set(Action::Slower, {keyControl("["), padControl("leftshoulder")});
+	set(Action::L, {keyControl("E"), padControl("leftshoulder")});
+	set(Action::R, {keyControl("R"), padControl("rightshoulder")});
+	set(Action::Select, {keyControl("Right Shift"), padControl("leftstick")});
+	set(Action::Start, {keyControl("C"), padControl("start")});
+	set(Action::Faster, {keyControl("]"), axisControl("righttrigger", 1)});
+	set(Action::Slower, {keyControl("["), axisControl("lefttrigger", 1)});
 	// The engine's: the F row, a key outside it for keyboards that need Fn there, and back with a pad button.
 	const auto chord = [](std::string_view button) {
 		return padControl(std::string(Controls::kModifier) + "+" + std::string(button));

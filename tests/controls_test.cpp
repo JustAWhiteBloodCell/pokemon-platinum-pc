@@ -48,8 +48,14 @@ void defaults() {
 		}
 	}
 	check(b.actionOf(key("Z")) == Action::Confirm, "Z confirms");
-	// Every action from a pad alone, and the engine's from a keyboard without its F row.
+	// Every action from a pad alone (run as cancel held, as the DS's B held), and the engine's from a keyboard without
+	// its F row.
+	check(b.controls(Action::Run).size() == 1 && b.actionOf({Device::Pad, "west", 0}) == Action::Menu,
+		  "the pad runs with cancel held, and west is the menu");
 	for (std::size_t i = 0; i < input::kActions; ++i) {
+		if (static_cast<Action>(i) == Action::Run) {
+			continue;
+		}
 		const auto &cs = b.controls(static_cast<Action>(i));
 		check(std::ranges::any_of(cs, [](const Control &c) { return c.device != Device::Key && c.device != Device::Mouse; }),
 		      "every action has a gamepad control");
@@ -168,20 +174,20 @@ void heldAndPressed() {
 	c.apply(press({Device::Mouse, "x1", 0}));
 	check(c.held().none(), "an unbound control does nothing");
 
-	// Back is the pad's modifier: start with it held quits, start alone opens the menu.
+	// Back is the pad's modifier: start with it held quits, start alone is the DS's Start.
 	c.releaseAll();
 	(void)c.takePressed();
 	c.apply(press({Device::Pad, "back", 0}));
 	c.apply(press({Device::Pad, "start", 0}));
 	auto chord = c.takePressed();
-	check(input::has(chord, Action::Quit) && !input::has(chord, Action::Menu), "back and start quit");
+	check(input::has(chord, Action::Quit) && !input::has(chord, Action::Start), "back and start quit");
 	c.apply(press({Device::Pad, "back", 0}, 0));
 	check(input::has(c.held(), Action::Quit), "the chord is held until its button is let go");
 	c.apply(press({Device::Pad, "start", 0}, 0));
 	check(c.held().none(), "and then let go");
 	c.apply(press({Device::Pad, "start", 0}));
 	chord = c.takePressed();
-	check(input::has(chord, Action::Menu) && !input::has(chord, Action::Quit), "start alone is the menu");
+	check(input::has(chord, Action::Start) && !input::has(chord, Action::Quit), "start alone is start");
 	c.apply(press({Device::Pad, "back", 0}));
 	c.apply(press({Device::Pad, "start", 0}, 0));
 	check(c.held().none(), "start pressed before back is let go as itself");

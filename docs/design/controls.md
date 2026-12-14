@@ -8,7 +8,8 @@ only, for the `ui` module when it starts.
 
 The player does **actions**, not DS buttons. The game's: `up`, `down`, `left`, `right`, `confirm` (the DS's A),
 `cancel` (B), `run` (B held while walking on the DS; a separate action here, and `cancel` held runs too), `menu` (X), `item` (Y, the registered
-item). The engine's: `faster`, `slower` (speed 1x to 10x, R1), `screens` (one screen or both), `mode` (Accurate or
+item), `l`, `r`, `select` and `start` (the DS's buttons of those names; the field reads none of them, and screens
+take them as they come). The engine's: `faster`, `slower` (speed 1x to 10x, R1), `screens` (one screen or both), `mode` (Accurate or
 Enhanced), `drain` (the HP bar's drain), `save` and `load` (the engine's state), `quit`, `fullscreen`, `controls`
 (the controls screen, below). More come with the interface below (for example the
 Pokétch panel); a new action lands with its default controls, its name in the file and a test.
@@ -42,10 +43,17 @@ A control does one action at most, so no press means two things; an action may h
 | up, down, left, right | arrows, W A S D | the pad, the left stick |
 | confirm | Z, Space, Return | south |
 | cancel | X, Backspace | east |
-| run | Left Shift | west |
-| menu | Tab | start |
+| run | Left Shift | east held (cancel held runs, as the DS's B held does) |
+| menu | Tab | west |
 | item | Q | north |
-| faster, slower | ], [ | right and left shoulder |
+| l, r | E, R | left and right shoulder |
+| select | Right Shift | left stick pressed |
+| start | C | start |
+| faster, slower | ], [ | right and left trigger |
+
+The pad follows the explainer's reading of what the game reads (`likely`, `~/pt-explainer/out/steam-deck-controls.txt`):
+the game opens the field menu with X, not Start, and running is B held, so the menu is on west, start and the
+shoulders are the DS's own Start, L and R, and the speed controls move to the triggers.
 | screens | F2, V | back + left on the pad |
 | mode | F3, M | back + right on the pad |
 | drain | F4, H | back + north |
@@ -56,7 +64,7 @@ A control does one action at most, so no press means two things; an action may h
 
 Checked with a gamepad alone: `pt_play --pad` holds a virtual gamepad's buttons (SDL announces it as any other), so its
 input goes the way a real pad's does. With the defaults and a save on Route 201 it took the title and CONTINUE with
-south, opened and closed the field menu with start and east, walked into a wild battle with the pad's left and right,
+south, opened and closed the field menu with start (the menu's pad button then) and east, walked into a wild battle with the pad's left and right,
 and quit with back + start; run with SDL's offscreen video. Not checked on a Steam Deck.
 
 With `--pad`, `pt_play` writes its lines as they come (the title, CONTINUE or NEW GAME, the field, the credits' end,
