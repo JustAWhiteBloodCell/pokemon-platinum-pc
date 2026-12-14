@@ -1237,6 +1237,16 @@ CASES.update({f"spit2-{flags:x}-{k}": Case(
 	TRAINER, (0xCD000000 + 0x1D2E3F5 * k + flags * 0x100) & 0xFFFFFFFF, None, 6,
 	{**LONG, (1, 0x0C): u16(254) + u16(255) + u16(33), (1, 0x2C): bytes([20, 10, 35])}, flags=flags)
 	for flags in (0x07, 0x05) for k in range(6)})
+# Flag 2's Swallow (256) and Spite (180) beside Stockpile or Tackle under flags 0x07: Stockpile, Swallow and Tackle at
+# 100% or 50% of the trainer's Pokémon's HP, by the order; Spite and Tackle.
+CASES.update({f"swallow2-{order}-{hp}-{k}": Case(
+	TRAINER, (0xCE000000 + 0x1D2E3F5 * k + i * 0x10000 + hp) & 0xFFFFFFFF, None, 6,
+	{**LONG, (1, HP): u16(hp * 2), (1, 0x0C): u16(254) + u16(256) + u16(33), (1, 0x2C): bytes([20, 10, 35]),
+	 **extra}, flags=0x07)
+	for i, (order, extra) in enumerate(list(ORDER.items())[:2]) for hp in (100, 50) for k in range(3)})
+CASES.update({f"spite2-{k}": Case(
+	TRAINER, (0xCE800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(180) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x07) for k in range(8)})
 # Focus Energy (116) beside Tackle under flags 0x07 (battle-moves.md, Focus Energy, Poison Gas and Fake Out): flag 2
 # has no block for it; three turns, so it is used and then refused as already set.
 CASES.update({f"focus2-{k}": Case(

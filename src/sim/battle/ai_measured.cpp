@@ -45,9 +45,9 @@ constexpr std::array kChantFlagsOnly{Effect::LuckyChant, Effect::LockOn,
 constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
                                      Effect::WakeUpSlap, Effect::Roost, Effect::Rest, Effect::Acupressure,
                                      Effect::Flail,
-                                     Effect::Spite, Effect::Splash, Effect::Charge, Effect::Encore,
+                                     Effect::Splash, Effect::Charge, Effect::Encore,
                                      Effect::Rollout, Effect::Endure, Effect::Copycat,
-                                     Effect::Swallow, Effect::Assist, Effect::MirrorMove,
+                                     Effect::Assist, Effect::MirrorMove,
                                      Effect::Return, Effect::Frustration, Effect::FalseSwipe,
                                      Effect::Assurance, Effect::BugBite, Effect::KnockOff,
                                      Effect::Chatter, Effect::FuryCutter, Effect::WorrySeed,
@@ -70,7 +70,7 @@ constexpr std::uint32_t kGravityFlags =
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 69> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 71> kMeasuredFlags{{
 	// These five: battle-moves.md, Flag 2's simple blocks.
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
@@ -101,6 +101,8 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 69> kMeasuredFlags{{
 	{Effect::Curse, kMagnitudeFlags},         // battle-moves.md, Curse
 	{Effect::SpitUp, kMagnitudeFlags},        // battle-moves.md, Stockpile, Spit Up and Swallow
 	{Effect::Stockpile, kMagnitudeFlags},     // the same: no flag 2 block
+	{Effect::Swallow, kMagnitudeFlags},       // the same: flag 2 as Recover
+	{Effect::Spite, kMagnitudeFlags},         // battle-moves.md, Spite: no flag 2 block
 	{Effect::Dig, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},     // battle-moves.md, Dig
 	{Effect::Bounce, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // the same
 	{Effect::Toxic, kMagnitudeFlags},      // battle-moves.md, Toxic

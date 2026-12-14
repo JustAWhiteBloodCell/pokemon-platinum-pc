@@ -1483,8 +1483,11 @@ against Tackle and Growl or Leer, and for Magnemite and Ralts with the same agai
 at 300 HP: 12 cases, 93 of 93 turns played the same, 3 refused where a move ran out of PP (Struggle is not played).
 With 3 PP taken, 52 of them differ; without the pass when it takes, 50.
 
+Flag 2 has no block for it (`~/pt-explainer/out/effect-100.txt`). `confirmed`: `battle_turns.py`'s spite2 cases,
+Spite beside Tackle under flags 0x07, four turns: 7 cases, 28 of 28 turns the same.
+
 **Not measured:** the last move after an action that ran no move; a single battle, which plays it the same way
-(`likely`); the AI under flags past 0, 1 and 7 (refused).
+(`likely`); the AI under flag 3 and past flags 0, 1, 2 and 7 (refused).
 
 ## Taunt
 
@@ -1701,10 +1704,13 @@ estimated, all 64; without flag 0's -10 at a count of 0, 8 of the 108, and at 3,
 
 Flag 2 (`~/pt-explainer/out/effect-160-161-162.txt`): Spit Up at a count of 2 or more, a draw at 80 for +2, else
 nothing; Stockpile has no block. `confirmed`: `battle_turns.py`'s spit2 cases, Stockpile, Spit Up and Tackle under
-flags 0x07 and 0x05, six turns: 12 cases, 72 of 72 turns the same; with Spit Up's draw not made, 55 of 60.
+flags 0x07 and 0x05, six turns: 12 cases, 72 of 72 turns the same; with Spit Up's draw not made, 55 of 60. Swallow
+goes to Recover's block (Recover), the count not read. `confirmed`: `battle_turns.py`'s swallow2 cases, Stockpile,
+Swallow and Tackle under flags 0x07 at 100% or 50% of the trainer's Pokémon's HP, slower or faster, six turns: 11
+cases, 66 of 66 turns the same; with Swallow not scored as Recover, 21 of 31.
 
 **Not measured:** Swallow's heal at a count above 1 (`likely`: no record heals past it); Spit Up or Swallow at a Ghost;
-Stockpile at +6; Baton Pass; Swallow under flag 2 (refused).
+Stockpile at +6; Baton Pass; Swallow under flag 2 at equal speeds (refused, as Recover).
 
 ## Frustration and Return
 
