@@ -848,7 +848,9 @@ the rows in the menu frame's window at the screen's top right instead, as the co
 
 Once the answer is printed, A or B goes back to the bag. Sounds: the pick and YES/NO play 0x5DC, a page 1500.
 
-Evidence: `likely`, from the explainer's reading of the bag and the party screen (`bag-tm-teach.txt`,
+Evidence: the friendship rise is `confirmed` by `tools/harness/bag_tm_friendship.py` (TM06 from the bag on member
+0 at friendship 50, 99, 150, 199, 200, 254 and 255: one change of event 4 a teach, 1 below 200 and 0 from 200).
+The rest is `likely`, from the explainer's reading of the bag and the party screen (`bag-tm-teach.txt`,
 `bag-tm-forget.txt`), not yet run
 in the harness: the entries, the labels' order, the use-up test on the move, the friendship event and that no RNG is
 drawn. Our harness has not checked the frames (the letters' timing is GIVE's), the sounds, or whether the game goes
