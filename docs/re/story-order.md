@@ -36,6 +36,15 @@ the player beside the companion (a place whose script sets it, 353) fight a mult
 together (battle-doubles.md, Command 229 under the companion); the companion's places are counted whole, before it
 joins as well.
 
+**Pal Park.** Commands 597 and 598 (moving the six Pokémon into the boxes, and the catching game's score) are in the
+lobby's script 3 alone (zone 393, file 479), which its level script runs when variable 0x40F3 is 1. Only the catching
+game's zone (251, file 273) sets 0x40F3 to 1 or 2, and the desk sends the player there only when 596 answers 1: six
+Pokémon waiting in save section 32, which only a move from another game fills (script-commands/500-599.md, Command
+596). So with nothing moved they are never reached, and `pt_story` does not count them. `confirmed` by
+`tools/harness/story_palpark.py`: the house state warped into the lobby with 0x40F3 = 1 runs 598 six times and 597
+once and leaves 0x40F3 at 0; with 0 or 2, neither runs; and the scan of every script file finds `40 0x40F3 1` in file
+273 alone, zone 251's script file as the zone table reads in RAM. A save that holds six moved Pokémon is not played.
+
 The trainer AI's refusals are counted too, as `AI flags F: ...`: for each party member, the trainer's choice under
 its flags against a plain target (a Turtwig with the member's level and stats but half its speed, so they never tie,
 and Tackle; one ability, so no guess draws), the first refusal it meets. A refusal only some targets bring (a two-ability species, Wonder Guard, a type four times weak) is

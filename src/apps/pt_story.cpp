@@ -206,8 +206,9 @@ rom::Result<bool> readable(sim::FieldWorld &field, std::uint16_t zone, std::int3
 // such. The commands play's answers leave unreached are not counted.
 class ScriptScan {
 	// Reached only past a link, which play's answers to 242, 243, 569 and 675 never give (game-scripts.md, The link
-	// desks with no link): 515, the walk to the Colosseum, and 163, a Wi-Fi friend's.
-	static constexpr std::array<std::uint16_t, 2> kUnreached{515, 163};
+	// desks with no link): 515, the walk to the Colosseum, and 163, a Wi-Fi friend's. Reached only after Pal Park's
+	// catching game, which needs six Pokémon moved from another game (story-order.md, Pal Park): 597 and 598.
+	static constexpr std::array<std::uint16_t, 4> kUnreached{515, 163, 597, 598};
 
 public:
 	using Member = std::function<std::optional<std::vector<std::uint8_t>>(std::uint16_t file)>;

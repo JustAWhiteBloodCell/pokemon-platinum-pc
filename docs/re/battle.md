@@ -7,7 +7,7 @@ holds up: 828 of the 926 trainers use only played moves, and 799 single battles 
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
 abilities, for each of its moves), 752 of the 926 have nothing refused up front; of the 530 the story meets,
-426. Of the story's 124 places, 92 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+426. Of the story's 124 places, 94 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
