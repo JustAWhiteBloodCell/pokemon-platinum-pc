@@ -40,6 +40,17 @@ struct Chooser {
 	std::uint8_t playerJudge = 0;  // the judge the player chose this turn
 };
 
+// Each move's points from the rules: its total and what each judge gets (before the avoidance draw). Fails on a rule's
+// condition past 28.
+struct MoveScore {
+	int total = 0;
+	std::array<int, kJudges> judges{};
+	bool operator==(const MoveScore &) const = default;
+};
+[[nodiscard]] rom::Result<std::array<MoveScore, 4>> scoreMoves(const Round &round, const Chooser &who,
+															   const std::array<Known, 4> &moves,
+															   std::span<const Rule> rules, const BasePoints &base);
+
 // The computer's move and judge. Fails on a rule's condition past 28, or with no move it may show.
 [[nodiscard]] rom::Result<Choice> computerChoice(const Round &round, const Chooser &who,
 												 const std::array<Known, 4> &moves, std::span<const Rule> rules,

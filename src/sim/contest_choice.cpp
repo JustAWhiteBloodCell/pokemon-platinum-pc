@@ -10,7 +10,9 @@ namespace pt::sim::contest::acting {
 namespace {
 
 constexpr std::size_t kMoves = 4;
-constexpr std::uint8_t kLastTurn = kTurns - 1;
+// Conditions 1 and 13 compare the turns played with 4, which in a round of four turns never holds: in
+// tools/harness/contest_choice.py's last turn (3 played) no computer took their -1000.
+constexpr std::uint8_t kLastTurn = kTurns;
 constexpr std::int8_t kHigh = 40, kMid = 30, kLowish = 20, kLow = 10;
 // The low byte under which a computer whose move pleases no judge turns from the player's judge, by rank.
 constexpr std::array<std::uint8_t, 4> kAvoidOdds{230, 128, 51, 0};
@@ -90,11 +92,6 @@ constexpr std::array<Condition, 29> kConditions{
 	oneAtMost,         twoHigh,           ownKindAndJudgeAt<kHigh>, oneEmpty,
 };
 
-struct Scored {
-	int total = 0;
-	std::array<int, kJudges> judges{};
-};
-
 bool targets(const Rule &r, const Known &m, const Round &round, const BasePoints &base) {
 	if (r.target == kOwnKindMoves) {
 		return m.kind == round.category;
@@ -140,14 +137,15 @@ rom::Result<std::vector<Rule>> readRules(rom::Bytes table) {
 	return out;
 }
 
-rom::Result<Choice> computerChoice(const Round &round, const Chooser &who, const std::array<Known, 4> &moves,
-								   std::span<const Rule> rules, const BasePoints &base, Draws &draws) {
+rom::Result<std::array<MoveScore, 4>> scoreMoves(const Round &round, const Chooser &who,
+												 const std::array<Known, 4> &moves, std::span<const Rule> rules,
+												 const BasePoints &base) {
 	if (who.entrant >= kEntrants) {
 		return std::unexpected(rom::Error{std::format("entrant {} past the four", who.entrant)});
 	}
 	const auto place = std::ranges::find(round.order, who.entrant) - round.order.begin();
 	const Facts facts{round, who, moves, static_cast<std::uint8_t>(place + 1)};
-	std::array<Scored, kMoves> scored{};
+	std::array<MoveScore, kMoves> scored{};
 	for (const Rule &r : rules) {
 		if (r.position != facts.position) {
 			continue;
@@ -177,6 +175,16 @@ rom::Result<Choice> computerChoice(const Round &round, const Chooser &who, const
 			}
 		}
 	}
+	return scored;
+}
+
+rom::Result<Choice> computerChoice(const Round &round, const Chooser &who, const std::array<Known, 4> &moves,
+								   std::span<const Rule> rules, const BasePoints &base, Draws &draws) {
+	auto scoredOr = scoreMoves(round, who, moves, rules, base);
+	if (!scoredOr) {
+		return std::unexpected(scoredOr.error());
+	}
+	const auto &scored = *scoredOr;
 	const auto drawn = draws.choice();
 	std::array<int, kMoves> totals{};
 	std::array<bool, kMoves> open{};

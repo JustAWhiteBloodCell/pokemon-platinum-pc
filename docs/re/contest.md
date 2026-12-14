@@ -12,6 +12,7 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
 | C2 | A Visual score is the condition thresholds reached at the rank (Normal: 10, 20, … 80), plus 0 for no dress-up, else 1 and the dress-up thresholds passed (Normal: 3, 5, 8). | `confirmed` for Normal rank, values 0/0, 15/6 and 19/6; `likely` for the other ranks |
 | C3 | The results turn each round's scores s, with the round's weight w by mode (mode 0: Visual 6000, Acting 4000), into points (s × (w / best) + 50) / 100, then 100 × points / best points, then × (w × 192 + 5000) / 10000 / 100; the total is the sum. Places go by total, highest first. | `confirmed` for mode 0; `likely` for the other modes' weights |
 | C4 | An Acting turn: each appeal is the effect's base points and what the effect adds, doubled after effect 11; the judge's voltage moves 10 up for the category's kind and down for the two after the next, and a judge at 50 stays full to the turn's end (+50 to the one who fills it), then 0; the share bonus is 30, 20, 10, 0 for 0-3 others on the judge; the next order is the lowest appeal first, effect 1's users first, and among equal keys the later performer earlier. | `confirmed` for effects 1, 5, 11, 13 and 17 in C4's run; `likely` for the other effects and the special judge's 80 |
+| C5 | A computer's Acting choice: the rules (overlay 17 + 0x18AF0) for its position score its moves by condition and target, skill 3 adding the fourth points; a move shown last turn is skipped; four move draws and three judge draws break ties, and when the chosen move pleases no judge one more draw's low byte under 230 (Normal) takes 100 from the player's judge. Conditions 1 and 13 never hold in four turns. | `confirmed` for 12 choices at Normal rank, skill 3; `likely` for the other ranks, skills and conditions not met |
 
 ### C1-C3: a real contest
 
@@ -35,3 +36,13 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
   in the reverse order (one key for all), and in turn 4 a cute move after judge 0 filled left it full.
 - **Not seen**: the special judge's 80, effects other than 1, 5, 11, 13 and 17, and the computers' choices against
   the rules (their moves and draws are not yet logged).
+
+### C5: the computers' choices
+
+- **Run**: `tools/harness/contest_choice.py`, from contest_acting.py's state, reads the field generator's word as
+  each of the 12 choices starts and returns, and the move records the choice fills (move, total, judge points).
+- **Seen**: `tests/contest_choice_test.cpp` replays each with the ROM's rules: every open move's total, the move,
+  the judge and the word after (7 or 8 draws) are the game's. The last turn's totals hold no condition-1 penalty
+  (-1000 on effects 1, 2, 11 and 14), and one -1000 for the entrant that effect 11 doubled (condition 2); so
+  conditions 1 and 13 compare the turns played (0-3) with 4, a `likely` reading until the explainer confirms it.
+- **Not seen**: ranks above Normal, skills other than 3, and the conditions on judges' voltage at 40.
