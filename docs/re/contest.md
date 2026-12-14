@@ -18,6 +18,9 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
 | C8 | A computer lead's steps, from its own generator: slots drawn % (beats / 4), redrawn on 0 or a used one (at Ultra and Master % (beats / 2) of half slots, none next to another, and an odd slot keeps only when one more draw's low byte is ≥ 0x80); in ascending slot order each step's frame is (slot × slot length + 5000) / 10000 plus one draw % (j + 2) − (j / 2 + 1), with j the skill's reach (overlay 17 + 0x19940: 1-4) ×2 Normal, ×1 Great, ÷2 Ultra, ÷3 Master; a step early or W frames late lands W − 1 frames late (W a quarter slot, a sixth for kind 1); the first direction is a draw % 4, each middle one copies the last when a draw % 100 is under the rank's chance (+ 0x19944: 90, 40, 0, 0) else draws % 4, and the last always draws. | `confirmed` at Normal for four plans; `likely` above Normal |
 | C9 | A computer backup answers each lead step from its own generator: planned = (beat × slot / 2 + 5000) / 10000 + draw % (j + 2) − (j / 2 + 1), at least 0, with j the skill's reach ×2 Normal and Great, ×1.5 Ultra, ×1 Master; then a draw % 100 under j + m is a mistake, and draws % 4 + 1 until the direction differs from the lead's; else the lead's direction. m: +3 when the lead's direction (1-4) is the skill's awkward one (1, 2, 4, 3 for skills 0-3), +8 for a change of direction, +2 for a change of beat parity, +5 for 8 beats or more since the last, scaled as j. It steps half a round after the plan, but never within a slot less 2 frames (13 at 120 BPM) of its last step. | `confirmed` for the first two passes of a Normal contest; the rest `likely` |
 | C10 | A whole Dance: four turns, each lead once in the stage's order, each turn two passes; at a turn's start one field draw per computer (entrants 1-3) seeds its generator, which runs on through both passes; a lead, like a backup, steps no sooner than a slot less 2 frames after its last step. Every step judged, lead's and backups', adds its points to the dancer's score. | `confirmed` for a Normal cool contest: 96 steps and the four scores |
+| C11 | 250's first field draw r gives the theme (work +0x122): at Master r % 12, else {2, 3, 4, 0, 1, 5, 6, 7, 8}[r % 3(rank + 1)]. Its second draw picks the third judge (work +0xE0) from contest_data member 1 (not built: the judges' identity is not used by the rules). | `confirmed` for the theme (C11-C13's run, every rank); `likely` for the judge |
+| C12 | A computer's dress-up: entrant row k's 12 bytes at +0x22 (contest_data member 0, copied whole to work +0x10 + 0x30k) give a design per theme, of member 2's 0x54-byte designs (up to 20 accessories of 4 bytes, the count at +0x50, a backdrop at +0x52); its dress-up value is the sum of the theme's points (member 3 + theme) over the design's accessories. | `confirmed` (C11-C13's run) |
+| C13 | Acting's first order (work +0x172) is 0, 1, 2, 3 from 250, and after a Dance the entrants by Visual points + Dance score, highest first, the earlier on a tie. The Dance's leads go 3, 2, 1, 0, not by score. | `confirmed` for the order after the Dance (one contest, no tie); `likely` for the tie rule and the fixed leads |
 
 ### C1-C3: a real contest
 
@@ -103,3 +106,18 @@ ROM `CPUE` rev 0. What the stage that command 257 runs does, as the harness conf
   wait after a step holds for leads too); and backups in the wrong direction at grade 1 are misses.
 - **Not seen**: the copy of the scores into the work's records (+0x12C, by the explainer's reading), a human lead
   pressing more than the song's step count, ranks above Normal.
+
+### C11-C13: the theme, the computers' dress-up and Acting's order
+
+- **Run**: `tools/harness/contest_theme.py` runs `250 R 0 0 0` then 272 from the house state for each rank (and with
+  the generator's word poked), logging 250's first draw and reading the work at 272: the theme, the entrant rows and
+  each computer's dress-up record (the pointer at work +0xF8 + 4k). Then from contest-dance.dst (C10's contest) it
+  finds the work by its rows in memory, reads the dress-up values (+0x12A + 12k) and Acting's order (+0x172), plays
+  the Dance and reads the order again.
+- **Seen**: the theme predicted in six set-ups (ranks 0-3, themes 1, 3, 5 and 11); every computer's record holds its
+  design's accessories (id, x, y) with one mask bit each and the design's backdrop; the fourth (signed) byte is
+  not always the design's (a value far below the one before is kept as that one, seen but not worked out: the stage
+  does not use it); the dress-up values 6, 6, 6 at theme 3; the order 0, 1, 2, 3 as the Dance
+  starts and 1, 2, 3, 0 after it, from Visual 0, 4, 4, 4 and Dance 8, 32, 28, 20.
+- **Not seen**: a tie in Visual + Dance, a mode-2 Acting run from that order, a Dance whose scores would reorder the
+  leads.

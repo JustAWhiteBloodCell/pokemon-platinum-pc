@@ -21,7 +21,9 @@ a computer backup's answers (`planBackup`), and plays a whole pass (`playPass`, 
 `tests/contest_dance_test.cpp`, which replays a real contest's whole Dance. `src/sim/contest_stage` plays a whole
 stage (`playStage`): the mode's rounds from each entrant's condition, dress-up, moves and skill and the player's play,
 then the totals and places, with `tests/contest_stage_test.cpp`. The Dance's lead order and Acting's first order are
-given to it (`StageOrders`; how the game sets them is being read). 257 opens `Screen::ContestStage`; until the
+given to it (`StageOrders`); after a Dance, Acting starts from the Visual + Dance order (`afterDance`, C13). The theme
+comes from 250's first draw (`themeOf`, C11), and a computer's dress-up value from its design for the theme
+(`readDesigns`, `dressUpValue`, C12). 257 opens `Screen::ContestStage`; until the
 screens exist, play (`src/apps/play_contest.cpp`) plays it at once with a default play (O231), so the Contest Hall's
 script runs through. Still to come: the screens.
 
@@ -29,7 +31,7 @@ script runs through. Still to come: the screens.
 
 250 sets up `script::ScriptState::Contest`: rank, category, mode, the party slot, the three computer entrants' rows
 and the field generator's word as 250 found it. 257 runs the stage and waits for it (a new wait, until the stage is
-over). 250 also keeps its first two draws, from which the stage set and the third judge come (how is being read).
+over). 250 also keeps its first two draws, from which the theme (C11) and the third judge come.
 The stage writes each entrant's place into `Contest::places`; the reads after it (260-277) take those, and 251
 puts the generator back. So nothing the stage draws outlives the contest, except through the places and what 251
 records from them (O228).
@@ -133,7 +135,7 @@ sets it (first, last, or effect 14's shuffle, four field draws); on a tie the la
 A computer chooses by a table of 165 rules (ARM9 0x02253C30) matched by turn and by conditions on its moves, points
 and the judges' voltage; each rule adds points to moves and judges, then four field draws per move and three per
 judge break ties, and one more in some cases. The judges' pool (contest_data member 1) is only where 250 draws the
-third judge from; in the rules only the special judge's place matters.
+third judge from (C11); in the rules only the special judge's place matters.
 
 ## Results
 

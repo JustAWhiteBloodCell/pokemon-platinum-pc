@@ -10,8 +10,9 @@
 // pictures and its benchmark, so that R1 measures what is played.
 namespace pt::apps {
 
-// The contest stage's tables (Dance, Acting's rules and the effects' base points), from overlay 17 and ARM9.
-[[nodiscard]] rom::Result<sim::contest::StageRules> readContestRules(const rom::Image &image);
+// The contest stage's tables (Dance, Acting's rules and the effects' base points, from overlay 17 and ARM9; the
+// computers' dress-up designs and the accessories' points, from contest_data.narc).
+[[nodiscard]] rom::Result<sim::contest::StageRules> readContestRules(const rom::Image &image, const fs::Tree &tree);
 // The player's play until the stage's screens exist (O231): no Dance presses, and in each Acting turn the first of the
 // contest Pokémon's moves to judge 0 (the stage shows the next one it may when that one was last turn's).
 [[nodiscard]] sim::contest::PlayerPlay defaultContestPlay(const sim::wild::State &wild, const script::ScriptState &scripts);

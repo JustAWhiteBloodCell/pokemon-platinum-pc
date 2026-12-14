@@ -16,6 +16,31 @@
 
 namespace pt::sim::contest {
 
+inline constexpr std::uint16_t kDesignMember = 2;  // contest_data.narc's
+inline constexpr std::size_t kDesignBytes = 0x54;
+
+// The theme (the stage set, 0-11) from 250's first draw r: at Master r % 12, below it a list that grows with the rank.
+[[nodiscard]] std::uint8_t themeOf(std::uint8_t rank, std::uint16_t r);
+
+// One accessory a computer entrant's design places.
+struct Accessory {
+	std::uint8_t id = 0, x = 0, y = 0;
+	std::int8_t layer = 0;
+	bool operator==(const Accessory &) const = default;
+};
+// A computer entrant's dress-up design (contest_data member 2): its accessories, a Pokémon look and a backdrop.
+struct Design {
+	std::vector<Accessory> accessories;
+	std::int8_t look = 0;
+	std::uint8_t backdrop = 0;
+	bool operator==(const Design &) const = default;
+};
+// Fails on a size that is not whole designs, or a design with more than kWornAtMost accessories or an id past the
+// points' tables.
+[[nodiscard]] rom::Result<std::vector<Design>> readDesigns(rom::Bytes member);
+// The dress-up value of a design: its accessories' points for the theme.
+[[nodiscard]] rom::Result<int> dressUpValue(const Design &design, const ThemePoints &theme);
+
 // What the stage knows of an entrant.
 struct StageEntrant {
 	Condition condition;
@@ -29,9 +54,12 @@ struct StageEntrant {
 struct StageRules {
 	std::uint8_t rank = 0, category = 0, mode = 0;
 	std::uint8_t specialJudge = 0;
+	std::uint8_t theme = 0;
 	dance::Tables dance;
 	std::vector<acting::Rule> rules;
 	acting::BasePoints base{};
+	std::vector<Design> designs;                         // the computers' dress-up designs
+	std::array<ThemePoints, kThemes> themes{};
 };
 
 // The player's play: the presses of each Dance pass (8: two per lead's turn), and the move and judge of each Acting
@@ -41,11 +69,14 @@ struct PlayerPlay {
 	std::array<acting::Choice, acting::kTurns> acting{};
 };
 
-// The orders the rounds start from: the Dance's leads, Acting's first turn.
+// The orders the rounds start from: the Dance's leads (fixed), Acting's first turn (250's; after a Dance, the Visual
+// and Dance scores' sum, highest first, an earlier entrant first on a tie).
 struct StageOrders {
 	std::array<std::uint8_t, kEntrants> danceLeads{3, 2, 1, 0};
 	std::array<std::uint8_t, kEntrants> actingFirst{0, 1, 2, 3};
 };
+[[nodiscard]] std::array<std::uint8_t, kEntrants> afterDance(const std::array<std::int16_t, kEntrants> &visual,
+															 const std::array<std::int16_t, kEntrants> &dance);
 
 struct StageResult {
 	Scores scores{};

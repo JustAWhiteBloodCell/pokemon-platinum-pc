@@ -57,7 +57,7 @@ Result<Flow> putWord(Machine &m, std::uint16_t command, std::uint16_t at, Text t
 }
 
 // 250: the rank, category, mode and party slot (values). The game puts the field generator aside for 251 and reseeds
-// it from the clock's seconds of the day, (seconds × (word + 10)) & 0xFFFF; then it draws the stage set, the third
+// it from the clock's seconds of the day, (seconds × (word + 10)) & 0xFFFF; then it draws the theme, the third
 // judge and the three computer entrants (pickEntrants), and each one's Pokémon. The script goes on.
 Result<Flow> onSetUpContest(Machine &m) {
 	auto given = values<4>(m);

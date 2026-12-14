@@ -1,12 +1,13 @@
 #include "sim/contest_stage.h"
 
+#include <algorithm>
 #include <format>
 
 namespace pt::sim::contest {
 
 namespace {
 
-constexpr std::uint8_t kPlayer = 0, kHumans = 1, kPasses = 2;
+constexpr std::uint8_t kPlayer = 0, kHumans = 1, kPasses = 2, kMasterRank = 3;
 
 std::size_t index(Round r) { return static_cast<std::size_t>(r); }
 
@@ -55,9 +56,9 @@ acting::Choice playerChoice(const acting::Round &round, const StageEntrant &e, a
 
 rom::Result<std::array<std::int16_t, kEntrants>> actingScores(const StageRules &rules,
 															  const std::array<StageEntrant, kEntrants> &entrants,
-															  const PlayerPlay &player, const StageOrders &orders,
-															  Draws &draws) {
-	acting::Round round{.category = rules.category, .specialJudge = rules.specialJudge, .order = orders.actingFirst};
+															  const PlayerPlay &player,
+															  const std::array<std::uint8_t, kEntrants> &first, Draws &draws) {
+	acting::Round round{.category = rules.category, .specialJudge = rules.specialJudge, .order = first};
 	for (std::size_t turn = 0; turn < acting::kTurns; ++turn) {
 		std::array<acting::Choice, kEntrants> choices{};
 		choices[kPlayer] = playerChoice(round, entrants[kPlayer], player.acting[turn]);
@@ -83,6 +84,58 @@ rom::Result<std::array<std::int16_t, kEntrants>> actingScores(const StageRules &
 
 }  // namespace
 
+std::uint8_t themeOf(std::uint8_t rank, std::uint16_t r) {
+	// Normal's sets, then those Great adds, then Ultra's; Master draws from all twelve.
+	constexpr std::array<std::uint8_t, 9> kSets{2, 3, 4, 0, 1, 5, 6, 7, 8};
+	constexpr std::uint8_t kSetsPerRank = 3;
+	if (rank >= kMasterRank) {
+		return static_cast<std::uint8_t>(r % kThemes);
+	}
+	return kSets[r % (kSetsPerRank * (rank + 1u))];
+}
+
+rom::Result<std::vector<Design>> readDesigns(rom::Bytes member) {
+	constexpr std::size_t kCountAt = 0x50, kLookAt = 0x51, kBackdropAt = 0x52, kEntryBytes = 4;
+	if (member.size() % kDesignBytes != 0) {
+		return std::unexpected(rom::Error{std::format("the dress-up designs: {} bytes is not whole designs", member.size())});
+	}
+	std::vector<Design> out;
+	for (std::size_t at = 0; at < member.size(); at += kDesignBytes) {
+		const std::uint8_t count = member[at + kCountAt];
+		if (count > kWornAtMost) {
+			return std::unexpected(rom::Error{std::format("dress-up design {}: {} accessories", out.size(), count)});
+		}
+		Design d{.accessories = {},
+				 .look = static_cast<std::int8_t>(member[at + kLookAt]),
+				 .backdrop = member[at + kBackdropAt]};
+		for (std::size_t i = 0; i < count; ++i) {
+			const std::size_t e = at + kEntryBytes * i;
+			if (member[e] >= kAccessories) {
+				return std::unexpected(rom::Error{std::format("dress-up design {}: accessory {}", out.size(), member[e])});
+			}
+			d.accessories.push_back({.id = member[e], .x = member[e + 1], .y = member[e + 2],
+									 .layer = static_cast<std::int8_t>(member[e + 3])});
+		}
+		out.push_back(std::move(d));
+	}
+	return out;
+}
+
+rom::Result<int> dressUpValue(const Design &design, const ThemePoints &theme) {
+	std::vector<std::uint8_t> worn;
+	for (const Accessory &a : design.accessories) {
+		worn.push_back(a.id);
+	}
+	return dressUpValue(theme, worn);
+}
+
+std::array<std::uint8_t, kEntrants> afterDance(const std::array<std::int16_t, kEntrants> &visual,
+											   const std::array<std::int16_t, kEntrants> &dance) {
+	std::array<std::uint8_t, kEntrants> order{0, 1, 2, 3};
+	std::ranges::stable_sort(order, std::ranges::greater{}, [&](std::uint8_t k) { return visual[k] + dance[k]; });
+	return order;
+}
+
 rom::Result<StageResult> playStage(const StageRules &rules, const std::array<StageEntrant, kEntrants> &entrants,
 								   const PlayerPlay &player, const StageOrders &orders, Draws &draws) {
 	if (rules.mode > 2 || rules.rank > kLinkRank || rules.category >= kCategories) {
@@ -103,7 +156,10 @@ rom::Result<StageResult> playStage(const StageRules &rules, const std::array<Sta
 		out.scores[index(Round::Dance)] = *d;
 	}
 	if (hasRound(rules.mode, Round::Acting)) {
-		auto a = actingScores(rules, entrants, player, orders, draws);
+		const auto first = hasRound(rules.mode, Round::Dance)
+							   ? afterDance(out.scores[index(Round::Visual)], out.scores[index(Round::Dance)])
+							   : orders.actingFirst;
+		auto a = actingScores(rules, entrants, player, first, draws);
 		if (!a) {
 			return std::unexpected(a.error());
 		}

@@ -72,9 +72,37 @@ void stage(const sc::StageRules &base) {
 	PT_CHECK(!sc::playStage(practice, entrants(), play, {}, d));
 }
 
+// The theme from 250's first draw, the designs' layout and Acting's order after a Dance, on synthetic input.
+void rules() {
+	PT_CHECK(sc::themeOf(0, 0) == 2 && sc::themeOf(0, 5) == 4 && sc::themeOf(1, 4) == 1 && sc::themeOf(2, 8) == 8);
+	PT_CHECK(sc::themeOf(3, 23) == 11 && sc::themeOf(3, 12) == 0);
+	std::vector<std::uint8_t> designs(2 * sc::kDesignBytes, 0);
+	designs[0] = 7, designs[1] = 10, designs[2] = 20, designs[3] = 0xFF;
+	designs[4] = 99;
+	designs[0x50] = 2, designs[0x51] = 0xFE, designs[0x52] = 4;
+	auto read = sc::readDesigns(designs);
+	PT_CHECK(read && read->size() == 2 && (*read)[1].accessories.empty());
+	if (read && read->size() == 2) {
+		const sc::Design &d = (*read)[0];
+		PT_CHECK(d.accessories.size() == 2 && (d.accessories[0] == sc::Accessory{7, 10, 20, -1}) && d.look == -2 &&
+				 d.backdrop == 4);
+		sc::ThemePoints points{};
+		points[7] = 3, points[99] = 2;
+		PT_CHECK(sc::dressUpValue(d, points) == 5);
+	}
+	designs[0x50] = 21;
+	PT_CHECK(!sc::readDesigns(designs));
+	designs[0x50] = 2, designs[4] = 100;
+	PT_CHECK(!sc::readDesigns(designs));
+	PT_CHECK(!sc::readDesigns(std::span(designs).first(sc::kDesignBytes - 1)));
+	// Visual + Dance 5, 9, 9, 2: entrant 1 before 2 on the tie.
+	PT_CHECK((sc::afterDance({1, 3, 4, 2}, {4, 6, 5, 0}) == std::array<std::uint8_t, sc::kEntrants>{1, 2, 0, 3}));
+}
+
 }  // namespace
 
 int main() {
+	rules();
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
 		std::printf("contest_stage_test: PT_ROM not set, the player's ROM not read\n");

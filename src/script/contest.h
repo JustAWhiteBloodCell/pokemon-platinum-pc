@@ -23,6 +23,7 @@ struct ComputerEntrant {
 	std::array<std::uint16_t, 4> moves{};  // its Pokémon's, for Acting
 	std::array<std::uint8_t, 5> stats{};  // cool, beauty, cute, smart, tough, for Visual
 	std::uint8_t sheen = 0;
+	std::array<std::uint8_t, 12> designs{};  // +0x22: by stage set, its dress-up design (member 2's record)
 	bool operator==(const ComputerEntrant &) const = default;
 };
 inline constexpr std::size_t kComputerEntrantBytes = 0x30;

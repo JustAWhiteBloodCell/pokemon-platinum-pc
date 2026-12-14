@@ -4,6 +4,7 @@
 #include <format>
 
 #include "apps/play.h"
+#include "fs/tree.h"
 #include "script/contest.h"
 
 namespace pt::apps {
@@ -17,13 +18,19 @@ constexpr std::uint8_t kPlayerRecord = 0;
 
 // The entrant record r (1-3) is 250's computer entrants[r - 1].
 rom::Result<sc::StageEntrant> computerEntrant(const std::vector<script::ComputerEntrant> &table, std::uint16_t row,
-											  const sim::battle::Data &data) {
+											  const sim::battle::Data &data, const sc::StageRules &rules) {
 	if (row >= table.size()) {
 		return std::unexpected(Error{std::format("the contest entrants' table has no row {}", row)});
 	}
 	const script::ComputerEntrant &e = table[row];
+	const std::uint8_t design = e.designs[rules.theme];
+	auto dressUp = design < rules.designs.size() ? sc::dressUpValue(rules.designs[design], rules.themes[rules.theme])
+												 : std::unexpected(Error{std::format("no dress-up design {}", design)});
+	if (!dressUp) {
+		return std::unexpected(Error{std::format("contest entrant row {}: {}", row, dressUp.error().message)});
+	}
 	sc::StageEntrant out{.condition = {.stats = e.stats, .sheen = e.sheen, .heldItem = 0},
-						 .dressUp = 0,
+						 .dressUp = *dressUp,
 						 .skill = script::skillOf(e),
 						 .computer = true};
 	for (std::size_t m = 0; m < e.moves.size(); ++m) {
@@ -38,7 +45,7 @@ rom::Result<sc::StageEntrant> computerEntrant(const std::vector<script::Computer
 
 }  // namespace
 
-rom::Result<sc::StageRules> readContestRules(const rom::Image &image) {
+rom::Result<sc::StageRules> readContestRules(const rom::Image &image, const fs::Tree &tree) {
 	namespace sd = sc::dance;
 	namespace sa = sc::acting;
 	auto songs = rom::codeAt(image, sd::kSongTable, sd::kSongs * sd::kSongRecord);
@@ -55,7 +62,21 @@ rom::Result<sc::StageRules> readContestRules(const rom::Image &image) {
 		return std::unexpected(Error{"the contest's stage tables: " +
 									 (!tables ? tables.error() : !rules ? rules.error() : base.error()).message});
 	}
-	return sc::StageRules{.dance = *tables, .rules = std::move(*rules), .base = *base};
+	constexpr std::string_view kData = "contest/data/contest_data.narc";
+	auto designs = tree.member(kData, sc::kDesignMember).and_then(sc::readDesigns);
+	if (!designs) {
+		return std::unexpected(Error{"the computers' dress-up designs: " + designs.error().message});
+	}
+	sc::StageRules out{.dance = *tables, .rules = std::move(*rules), .base = *base, .designs = std::move(*designs)};
+	for (std::uint8_t theme = 0; theme < sc::kThemes; ++theme) {
+		auto points = tree.member(kData, static_cast<std::uint16_t>(sc::kFirstThemeMember + theme))
+						  .and_then(sc::readThemePoints);
+		if (!points) {
+			return std::unexpected(Error{std::format("theme {}'s dress-up points: {}", theme, points.error().message)});
+		}
+		out.themes[theme] = *points;
+	}
+	return out;
 }
 
 sc::PlayerPlay defaultContestPlay(const sim::wild::State &wild, const script::ScriptState &scripts) {
@@ -91,17 +112,18 @@ rom::Result<void> Game::playContestStage(script::ScriptState &scripts, const sc:
 												.kind = data.moves[move].contestKind};
 		}
 	}
+	sc::StageRules rules = contestRules_;
+	rules.rank = contest.rank;
+	rules.category = contest.category;
+	rules.mode = contest.mode;
+	rules.theme = sc::themeOf(contest.rank, contest.stageDraw);
 	for (std::size_t r = 1; r < sc::kEntrants; ++r) {
-		auto e = computerEntrant(contestEntrants_, contest.entrants[r - 1], data);
+		auto e = computerEntrant(contestEntrants_, contest.entrants[r - 1], data, rules);
 		if (!e) {
 			return std::unexpected(e.error());
 		}
 		entrants[r] = *e;
 	}
-	sc::StageRules rules = contestRules_;
-	rules.rank = contest.rank;
-	rules.category = contest.category;
-	rules.mode = contest.mode;
 	sc::Draws draws{scripts.fieldSeed.value_or(0)};
 	auto played = sc::playStage(rules, entrants, play, {}, draws);
 	if (!played) {

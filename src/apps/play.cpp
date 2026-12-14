@@ -207,7 +207,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(entrants.error());
 	}
 	game->contestEntrants_ = std::move(*entrants);
-	auto contestRules = readContestRules(image);
+	auto contestRules = readContestRules(image, tree);
 	if (!contestRules) {
 		return std::unexpected(contestRules.error());
 	}
