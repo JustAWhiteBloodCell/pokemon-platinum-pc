@@ -99,6 +99,7 @@ bool foresees(const Move &m);
 bool aiDamaging(const Move &m);
 bool fixedAmount(const Move &m);
 std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data);
+std::uint32_t boostedScore(const Battler &self, const Move &m, const Battler &target, const Data &data);
 bool seedless(const Battler &b);
 bool unestimated(const Move &m);
 Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m,

@@ -201,9 +201,10 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (((self.condition | target.condition) & kSubstitute) != 0) {
 		return fail("battle: the trainer AI beside a substitute is not measured");
 	}
-	// Flag 1 with Adaptability draws once more than the engine (battle.md, Abilities; O236).
-	if (self.ability == Ability::Adaptability && aiFlag::has(flags, aiFlag::Bit::Attack)) {
-		return fail("battle: trainer AI flag 1 with Adaptability is not measured");
+	// Flags past 0 and 1 with Adaptability: their type readings are not measured with it (battle.md, Flag 1; O236).
+	if (self.ability == Ability::Adaptability && (flags & ~aiFlag::mask(aiFlag::Bit::Basic) &
+	                                              ~aiFlag::mask(aiFlag::Bit::Attack)) != 0) {
+		return fail("battle: the trainer AI with Adaptability under flags past 0 and 1 is not measured");
 	}
 	// Flag 1 at a target four times weak to the move's type (battle.md: Sandstorm; Sunny Day).
 	const bool typedStatus = weatherSetBy(m.effect) != Weather::None || m.effect == Effect::StealthRock ||

@@ -1284,6 +1284,23 @@ CASES.update({
 	                           {**LONG, (1, 0x0C): u16(52) + u16(33), (1, 0x2C): bytes([25, 35])}, flags=0x03)
 	   for k in range(6)},
 })
+# The AI's type reading with the same-type boost (battle.md, The AI's type reading): the trainer's Ember beside Tackle
+# under flags 0x03 at a Grass and Bug player (four times; the strongest short of a knock-out draws), and with
+# Adaptability at a Normal player (read as twice, no draw); its Slash (163) beside Tackle under flags 0x07 made Normal
+# (a same-type neutral move reads 60: no draw) or not.
+CASES.update({
+	**{f"read-four-{k}": Case(TRAINER, (0xB9B00000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 3,
+	                          {**LONG, (0, TYPES): bytes([12, 6]), (1, 0x0C): u16(52) + u16(33),
+	                           (1, 0x2C): bytes([25, 35])}, flags=0x03) for k in range(6)},
+	**{f"read-adapt-normal-{k}": Case(TRAINER, (0xB9C00000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 3,
+	                                  {**LONG, (0, TYPES): bytes([0, 0]), (1, ABILITY): bytes([91]),
+	                                   (1, 0x0C): u16(52) + u16(33), (1, 0x2C): bytes([25, 35])}, flags=0x03)
+	   for k in range(4)},
+	**{f"read-slash-{name}-{k}": Case(TRAINER, (0xB9D00000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 3,
+	                                  {**LONG, (1, 0x0C): u16(163) + u16(33), (1, 0x2C): bytes([20, 35]), **extra},
+	                                  flags=0x07)
+	   for i, (name, extra) in enumerate((("fire", {}), ("normal", {(1, TYPES): bytes([0, 0])}))) for k in range(5)},
+})
 # Flag 2's Cosmic Power (battle-moves.md, Cosmic Power): Cosmic Power (322) beside Tackle under flags 0x07, at full HP,
 # at 60% and at 30%, with its Sp. Def at +0 or +2.
 CASES.update({f"cosmic2-{hp}-{sd}-{k}": Case(

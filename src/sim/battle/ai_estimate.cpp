@@ -58,6 +58,23 @@ std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data) 
 	return lifted(m, target) ? 0 : typeScore(m.type, target.types, data.types, kNeutralScore);
 }
 
+// Flag 1's reading of a move's effect: 40 times the same-type boost (double with Adaptability) times the chart; a
+// reading the half-again boost moved off a step is folded back onto it (battle.md, Flag 1).
+constexpr std::array<std::pair<std::uint32_t, std::uint32_t>, 4> kBoostFolds{
+	{{120, kDoubleScore}, {240, kFourTimesScore}, {30, kHalfScore}, {15, kQuarterScore}}};
+std::uint32_t boostedScore(const Battler &self, const Move &m, const Battler &target, const Data &data) {
+	if (lifted(m, target)) {
+		return 0;
+	}
+	std::uint32_t start = kNeutralScore;
+	if (m.type == self.types[0] || m.type == self.types[1]) {
+		start = self.ability == Ability::Adaptability ? start * kAdaptabilityFactor : start * kBoostTenths / kFactorUnit;
+	}
+	const std::uint32_t score = typeScore(m.type, target.types, data.types, start);
+	const auto *fold = std::ranges::find(kBoostFolds, score, &std::pair<std::uint32_t, std::uint32_t>::first);
+	return fold != kBoostFolds.end() ? fold->second : score;
+}
+
 // A target Leech Seed cannot take: already seeded, or Grass (battle-moves.md, Leech Seed).
 bool seedless(const Battler &b) {
 	return (b.moveEffects & kSeeded) != 0 || b.types[0] == Type::Grass || b.types[1] == Type::Grass;

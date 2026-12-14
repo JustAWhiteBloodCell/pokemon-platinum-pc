@@ -152,12 +152,15 @@ constexpr std::array kRoarStages{Attack, Defence, SpAttack, SpDefence, Evasion};
 constexpr std::array kPsychExpertStages{Attack, Defence, SpAttack, SpDefence};
 
 constexpr std::uint8_t kSuckerOdds = 51, kSuckerStrongOdds = 80;
+// Flag 1's strongest move short of a knock-out at a four-times reading (battle.md, Flag 1): a draw for +2.
+constexpr std::uint8_t kStrongestFourTimesOdds = 80;
+constexpr int kFourTimesWorth = 2;
 constexpr int kSuckerChange = -2;
 
 // Flag 1: a knock-out gains, a weaker move loses (battle.md, Flag 1).
 Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	if (!aiDamaging(m)) {
-		if (moveScore(m, c.target, c.data) == kFourTimesScore) {
+		if (boostedScore(c.self, m, c.target, c.data) == kFourTimesScore) {
 			return fail("battle: trainer AI flag 1 with a status move of a four-times effective type is not measured");
 		}
 		return {};
@@ -166,7 +169,7 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	// for +2 (battle-moves.md: Sucker Punch; Self-Destruct).
 	if (m.effect == Effect::SuckerPunch || m.effect == Effect::Selfdestruct) {
 		c.chance(s, kSuckerOdds, kSuckerChange);
-		if (moveScore(m, c.target, c.data) == kFourTimesScore) {
+		if (boostedScore(c.self, m, c.target, c.data) == kFourTimesScore) {
 			c.chance(s, kSuckerStrongOdds, -kSuckerChange);
 		}
 		return {};
@@ -176,8 +179,9 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	} else if (c.estimated[s] != 0 && c.estimated[s] < c.best) {
 		// -1 for a weaker move, not for one estimated at 0 (battle-moves.md, Magnitude).
 		c.score[s] += score::kWeaker;
-	} else if (moveScore(m, c.target, c.data) == kFourTimesScore) {
-		return fail("battle: trainer AI flag 1 with a four-times effective move short of a knock-out is not measured");
+	} else if (boostedScore(c.self, m, c.target, c.data) == kFourTimesScore) {
+		// The strongest move short of a knock-out, read as four times: a draw for +2 (battle.md, Flag 1).
+		c.chance(s, kStrongestFourTimesOdds, kFourTimesWorth);
 	}
 	return {};
 }

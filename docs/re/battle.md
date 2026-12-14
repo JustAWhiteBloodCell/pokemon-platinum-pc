@@ -780,9 +780,19 @@ branch without a knock-out: a weaker move that also knocks the target out keeps 
 With the −1 taken on a knock-out too, fx-shade-low2's second turn differs: Tackle (estimated 4) and Night Shade (5) both
 knock out the player at 4 HP, and the game used Tackle. The fx cases never chose Fury Attack (Tackle's estimate is
 higher); the doubles other-foes-b cases did, under flags 0 and 7 (battle-doubles.md, Double battles: other moves at one
-foe). A multi-hit move at a target it cannot touch, a multi-hit or level-damage move at Wonder Guard, effect 87 on other
-move ids, and flag 1's four-times-effective draw (N = 80, +2, read by the explainer for any damaging move short of a
-knock-out) are refused.
+foe). A multi-hit move at a target it cannot touch, a multi-hit or level-damage move at Wonder Guard and effect 87 on
+other move ids are refused.
+
+**Flag 1's type reading.** Flag 1 reads a move's type as 40 times the same-type boost times the chart: half again, or
+double with Adaptability, folded back onto the chart's steps (120 to 80, 240 to 160, 30 to 20, 15 to 10), so a same-type
+neutral move reads 60, and Adaptability lifts a same-type move one step (`~/pt-explainer/out/ai-flag1-adaptability.txt`).
+The strongest move short of a knock-out that reads four times (160) takes a draw, +2 at 80 or more. `confirmed` by
+`battle_turns.py`'s read and adapt cases, the trainer's Ember beside Tackle under flags 0x03 at a Grass and Bug player,
+and with Adaptability at the Turtwig (Ember reads four times) and at a Normal player (twice); Slash beside Tackle under
+flags 0x07, Fire and made Normal: 111 of 111 turns the same; without the draw, 75 of 87; without the boost in the
+reading, 90 of 99. Flag 2's high-critical block reads the chart alone: with the boosted reading, the same-type neutral
+Slash differs (the game drew as for 40). Which other blocks of flags 0, 2 and 7 read the boost is not measured, so a
+trainer AI with Adaptability under them is refused (O236).
 
 ## A whole turn
 
@@ -1561,7 +1571,8 @@ one.
 **Adaptability** (91): a move of one of its holder's types does double damage in place of half again
 (`~/pt-explainer/out/story-batch3-victory-road.txt`). `confirmed` by `battle_turns.py`'s adapt cases, the player's
 given it using Tackle and Razor Leaf, and the trainer's using Ember beside Tackle under flags 0 and 0x01: 36 of 36
-turns the same; with half again in place of double, 12 of 20. A trainer AI with it under flag 1 makes one draw more than the engine, not read: refused (O236).
+turns the same; with half again in place of double, 12 of 20. The AI reads it in flag 1's type reading (Flag 1's type
+reading).
 
 **Marvel Scale** (63): a holder with a status (sleep, poison, burn, freeze or paralysis) takes physical hits on its
 Defence × 150 / 100, rounded down, before the stage; Mold Breaker ignores it. Special hits and the AI are untouched
