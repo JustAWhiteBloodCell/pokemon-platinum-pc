@@ -725,7 +725,7 @@ Result<void> playHelpingHand(Context &c) {
 	return {};
 }
 
-// Worry Seed (battle-moves.md, Worry Seed): after the accuracy draw it fails at Truant, Multitype or a
+// Worry Seed (battle-moves-2.md, Worry Seed): after the accuracy draw it fails at Truant, Multitype or a
 // Griseous Orb; else the target's ability becomes Insomnia, with a pass. A pass at the end. A sleeping target
 // is refused: its waking is not measured.
 Result<void> playWorrySeed(Context &c) {

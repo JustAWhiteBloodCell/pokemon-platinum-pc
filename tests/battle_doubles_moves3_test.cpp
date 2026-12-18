@@ -268,7 +268,7 @@ void disable() {
 	PT_CHECK(!step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
 }
 
-// Worry Seed (battle-moves.md, Worry Seed): the target's ability becomes Insomnia; at Multitype it fails.
+// Worry Seed (battle-moves-2.md, Worry Seed): the target's ability becomes Insomnia; at Multitype it fails.
 void worrySeed() {
 	Data d = data();
 	constexpr std::uint16_t kSeedMove = 84;  // not the ROM's number

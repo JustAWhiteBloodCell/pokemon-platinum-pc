@@ -49,7 +49,7 @@ constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
                                      Effect::Assist, Effect::MirrorMove,
                                      Effect::Return,
                                      Effect::KnockOff,
-                                     Effect::Chatter, Effect::FuryCutter, Effect::WorrySeed,
+                                     Effect::Chatter, Effect::FuryCutter,
                                      Effect::Tailwind};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7
 // (battle-moves.md, Mud Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
@@ -73,7 +73,7 @@ constexpr std::uint32_t kKnockOutFlags = aiFlag::kChantFlags | aiFlag::mask(aiFl
                                          aiFlag::mask(aiFlag::Bit::Flag4);
 constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 92> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 93> kMeasuredFlags{{
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
 	{Effect::Endure, kChantExpertFlags},  // battle-moves.md, Endure
@@ -162,6 +162,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 92> kMeasuredFlags{{
 	{Effect::FalseSwipe, kChantExpertFlags},  // battle-moves.md, False Swipe: flag 2's general terms
 	{Effect::LuckyChant, kChantExpertFlags},  // battle.md, Lucky Chant: flag 2's block
 	{Effect::MiracleEye, kChantExpertFlags},  // battle-moves-2.md, Miracle Eye
+	{Effect::WorrySeed, kChantExpertFlags},   // battle-moves-2.md, Worry Seed
 	{Effect::Magnitude, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	{Effect::Mimic, kSportFlags},
 	{Effect::Sandstorm, kSportFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Sandstorm

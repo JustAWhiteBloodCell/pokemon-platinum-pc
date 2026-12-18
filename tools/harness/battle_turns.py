@@ -2843,6 +2843,12 @@ CASES.update({
 	                                   **edit}, flags=flags)
 	   for flags in (0x01, 0x05, 0x07) for i, (at, edit) in enumerate(EYE_AT.items()) for k in range(4)},
 })
+# Worry Seed (388, effect 247; battle-moves-2.md, Worry Seed) beside Tackle for the trainer's Pokémon under flags 0x05
+# and 0x07, the trainer's Pokémon at 200, 100 and 40 of 200 HP.
+CASES.update({f"worry{flags:x}-{hp}-{k}": Case(TRAINER, (0xE4000000 + 0x4D5E6F7 * k + hp * 0x1000 + flags) & 0xFFFFFFFF,
+                                               None, 6, {**LONG, (1, 0x0C): u16(33) + u16(388),
+                                                         (1, 0x2C): bytes([30, 10]), (1, HP): u16(hp)}, flags=flags)
+              for flags in (0x05, 0x07) for hp in (200, 100, 40) for k in range(4)})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

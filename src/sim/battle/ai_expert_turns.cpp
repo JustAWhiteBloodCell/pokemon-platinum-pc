@@ -634,7 +634,9 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			return r;
 		}
 	}
-	scoreMarks(c, s, m);
+	if (auto r = scoreMarks(c, s, m); !r) {
+		return r;
+	}
 	if (m.effect == Effect::Endure) {  // battle-moves.md, Endure: a draw for +1 only between 4% and 35%
 		if (own >= kEndureLowHp && own < kEndureHighHp) {
 			c.chance(s, kEndureOdds, kEndureWorth);

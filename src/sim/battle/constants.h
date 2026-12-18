@@ -721,7 +721,7 @@ inline constexpr std::uint32_t kInfatuatedBy = 0x10000, kInfatuation = 0xF0000, 
 inline constexpr std::uint16_t kCurseCostShare = 2, kCurseLossShare = 4;
 inline constexpr std::uint8_t kSpitePp = 4;  // the PP Spite takes, at most (battle-moves.md, Spite)
 // Taunt's turns: the least, and the draw's spread above it, so 3 to 5; the turn's end of the use counts (battle.md,
-// Taunt). The item Worry Seed fails at (battle-moves.md, Worry Seed).
+// Taunt). The item Worry Seed fails at (battle-moves-2.md, Worry Seed).
 inline constexpr std::uint16_t kGriseousOrb = 112;
 // Disable's count: 3 to 6 (battle-moves.md, Disable).
 inline constexpr std::uint8_t kDisableLeast = 3, kDisableSpread = 4,

@@ -127,8 +127,8 @@ void see(BattleState &state, std::uint8_t target);
 MoveKind lastKind(const Scoring &c);
 // Flag 2's blocks of ai_expert_turns.cpp.
 Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m);
-// Flag 2's blocks of ai_expert_marks.cpp: Lucky Chant and Miracle Eye.
-void scoreMarks(Scoring &c, std::size_t s, const Move &m);
+// Flag 2's blocks of ai_expert_marks.cpp: Lucky Chant, Miracle Eye and Worry Seed.
+Result<void> scoreMarks(Scoring &c, std::size_t s, const Move &m);
 std::uint32_t matchupEstimate(const Battler &attacker, const Battler &defender, const Move &move,
                               const TypeTable &types);
 std::optional<std::size_t> bestMatchup(std::span<const Battler> party, const std::vector<std::size_t> &left,

@@ -45,7 +45,7 @@ const std::array<Useless, 79> kUselessWhen{{
 	// Helping Hand with no partner standing (battle-moves.md, Helping Hand; `guess`).
 	{Effect::HelpingHand, [](const Scoring &c, const Move &) { return c.partner == nullptr; }},
 	// Worry Seed at an ability it cannot change or that already keeps sleep off, or at a sleeping target not seen
-	// using a move to use asleep (battle-moves.md, Worry Seed).
+	// using a move to use asleep (battle-moves-2.md, Worry Seed).
 	{Effect::WorrySeed, [](const Scoring &c, const Move &) {
 		 constexpr std::array kKept{Ability::Truant, Ability::Insomnia, Ability::VitalSpirit,
 		                            Ability::Multitype};
@@ -283,7 +283,7 @@ constexpr AbilityLoad kCurseLoad{{Ability::MagicGuard}, 1};
 constexpr AbilityLoad kNoGuardLoad{{Ability::NoGuard}, 1};
 constexpr AbilityLoad kWonderGuardLoad{{Ability::WonderGuard}, 1};
 constexpr AbilityLoad kDampLoad{{Ability::Damp}, 1};  // Self-Destruct's (battle-moves.md, Self-Destruct)
-// Worry Seed's (battle-moves.md, Worry Seed).
+// Worry Seed's (battle-moves-2.md, Worry Seed).
 constexpr AbilityLoad kWorryLoad{
 	{Ability::Truant, Ability::Insomnia, Ability::VitalSpirit, Ability::Multitype}, 4};
 // Magnitude's: a Mold Breaker test on the load before, then Levitate's load (battle-moves.md, Magnitude).
