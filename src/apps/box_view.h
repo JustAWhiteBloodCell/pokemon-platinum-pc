@@ -16,7 +16,11 @@ namespace pt::apps {
 inline constexpr std::size_t kBoxNameLabel = 6, kMoveLabel = 58, kPlaceLabel = 59, kShiftLabel = 60,
 							 kGiveLabel = 70, kTakeLabel = 71, kSwitchLabel = 73, kBagLabel = 74,
 							 kWithdrawLabel = 62, kStoreLabel = 63, kReleaseLabel = 66, kCancelLabel = 67,
-							 kYesLabel = 78, kNoLabel = 79;
+							 kYesLabel = 78, kNoLabel = 79, kSetLeftLabel = 76, kSetRightLabel = 77;
+// Compare's labels: its stats page's rows (NATURE, Lv., then the six stats) and its moves page's header; and the
+// message an egg's side shows.
+inline constexpr std::size_t kCompareRowsLabel = 35, kCompareRows = 8, kCompareMovesLabel = 43;
+inline constexpr std::uint8_t kCompareEggMessage = 44;
 
 struct BoxLook {
 	const MenuArt *art = nullptr;
@@ -24,6 +28,8 @@ struct BoxLook {
 	const std::vector<formats::Message> *species = nullptr;   // bank 412
 	const std::vector<formats::Message> *labels = nullptr;    // bank 18
 	const std::vector<formats::Message> *messages = nullptr;  // bank 19
+	const std::vector<formats::Message> *moves = nullptr;     // move names, bank 648; compare's moves page
+	const std::vector<formats::Message> *natures = nullptr;   // nature names, by nature; none drawn when null
 };
 
 [[nodiscard]] render::Picture boxPicture(const BoxLook &look, const BoxScreen &screen);

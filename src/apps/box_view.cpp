@@ -25,6 +25,10 @@ constexpr std::int64_t kMessageX = 0, kMessageY = 128, kLineH = 16;
 // cursor's framed again; what is held is a filled square at the top right.
 constexpr std::int64_t kButtonY = 160, kButtonW = 64, kButtonH = 16, kPartyButtonX = 48, kCloseButtonX = 144,
 					   kExitButtonX = 96, kHeldX = 216, kHeldY = 8, kMoveNameX = 96;
+// Compare's panel, while the cursor is on it: a window over the grid, the row labels left, then each side's column;
+// the moves page lists each side's four moves under its name.
+constexpr std::int64_t kPanelY = 24, kPanelRowsY = 24, kPanelLeftX = 80, kPanelSideW = 72, kMovesSideW = 112;
+constexpr std::uint32_t kPanelRows = 20;
 // The window's colours: 1 the ink, 2 its shadow, 15 the window.
 constexpr std::size_t kInk = 1, kShadow = 2;
 
@@ -87,7 +91,7 @@ void drawBox(const Pen &pen, const BoxScreen &s) {
 	if (s.cursor() < kBoxSlots) {
 		if (const auto &under = s.shown().slots[first + s.cursor()]) {
 			// In move mode the buttons take the name's place under the grid; it goes right of the title.
-			const bool move = s.mode() == BoxMode::Move || s.mode() == BoxMode::Items;
+			const bool move = s.mode() >= BoxMode::Move;
 			pen.name(*under, move ? kMoveNameX : kTitleX, move ? kTitleY : kNameY);
 		}
 	}
@@ -115,13 +119,74 @@ void drawButtons(const Pen &pen, const BoxScreen &s) {
 	}
 }
 
+void writeMessageLine(const Pen &pen, std::uint8_t message, std::int64_t x, std::int64_t y) {
+	if (message >= pen.look.messages->size()) {
+		return;
+	}
+	std::vector<std::uint16_t> line;
+	for (const formats::Token &t : (*pen.look.messages)[message].tokens) {
+		if (t.kind == formats::Token::Kind::Layout) {
+			break;
+		}
+		if (t.kind == formats::Token::Kind::Character) {
+			line.push_back(t.code);
+		}
+	}
+	pen.write(line, x, y);
+}
+
+void drawCompare(render::Picture &out, const Pen &pen, const BoxScreen &s) {
+	render::Picture window = menuWindow(*pen.look.art, kWindowColumns - 2, kPanelRows);
+	const Pen in{window, pen.look};
+	const bool stats = s.page() == ComparePage::Stats;
+	const std::int64_t sideW = stats ? kPanelSideW : kMovesSideW, firstX = stats ? kPanelLeftX : kTileSize;
+	if (stats) {
+		for (std::size_t r = 0; r < kCompareRows; ++r) {
+			in.label(kCompareRowsLabel + r, kTileSize, kPanelRowsY + kRowH * static_cast<std::int64_t>(r));
+		}
+	} else {
+		in.label(kCompareMovesLabel, kTileSize, kTileSize);
+	}
+	for (std::size_t side = 0; side < s.compared().size(); ++side) {
+		const auto &shown = s.compared()[side];
+		const std::int64_t x = firstX + sideW * static_cast<std::int64_t>(side);
+		if (!shown) {
+			continue;
+		}
+		in.name(*shown, x, stats ? kTileSize : kPanelRowsY - kTileSize);
+		if (shown->egg) {
+			writeMessageLine(in, kCompareEggMessage, x, kPanelRowsY);
+			continue;
+		}
+		const Compared &c = shown->compared;
+		const auto row = [&](std::size_t r) { return kPanelRowsY + kRowH * static_cast<std::int64_t>(r); };
+		if (!stats) {
+			for (std::size_t m = 0; m < c.moves.size(); ++m) {
+				if (pen.look.moves && c.moves[m] != 0 && c.moves[m] < pen.look.moves->size()) {
+					in.write(characters((*pen.look.moves)[c.moves[m]]), x, row(m + 1));
+				}
+			}
+			continue;
+		}
+		if (pen.look.natures && c.nature < pen.look.natures->size()) {
+			in.write(characters((*pen.look.natures)[c.nature]), x, row(0));
+		}
+		in.write(numberCodes(c.level), x, row(1));
+		for (std::size_t k = 0; k < c.stats.size(); ++k) {
+			in.write(numberCodes(c.stats[k]), x, row(2 + k));
+		}
+	}
+	pasteOpaque(out, window, kTileSize, kPanelY);
+}
+
 void drawMenu(render::Picture &out, const Pen &pen, const BoxScreen &s) {
 	render::Picture window = menuWindow(*pen.look.art, kMenuColumns, static_cast<std::uint32_t>(2 * s.menu().size()));
 	const Pen in{window, pen.look};
 	for (std::size_t i = 0; i < s.menu().size(); ++i) {
 		static constexpr std::size_t kLabels[] = {kStoreLabel, kWithdrawLabel, kReleaseLabel, kCancelLabel,
 												  kMoveLabel,  kPlaceLabel,	   kShiftLabel,	  kGiveLabel,
-												  kTakeLabel,  kSwitchLabel,   kBagLabel};
+												  kTakeLabel,  kSwitchLabel,   kBagLabel,	  kSetLeftLabel,
+												  kSetRightLabel};
 		const auto y = kTileSize + kRowH * static_cast<std::int64_t>(i);
 		in.label(kLabels[static_cast<std::size_t>(s.menu()[i])], kTileSize + kWordsX, y);
 	}
@@ -176,8 +241,11 @@ render::Picture boxPicture(const BoxLook &look, const BoxScreen &s) {
 	} else {
 		drawBox(pen, s);
 	}
-	if (s.mode() == BoxMode::Move || s.mode() == BoxMode::Items) {
+	if (s.mode() >= BoxMode::Move) {
 		drawButtons(pen, s);
+	}
+	if (s.button() == BoxButton::Panel) {
+		drawCompare(out, pen, s);
 	}
 	if (!s.menu().empty()) {
 		drawMenu(out, pen, s);

@@ -14,6 +14,14 @@ using rom::Error;
 namespace {
 
 constexpr std::uint16_t kShaymin = 492;
+constexpr std::uint32_t kNatures = 25;
+
+// What a Pokémon shows on 171's screen, compare's values among it.
+Shown shownOf(const sim::battle::Battler &b) {
+	Compared c{b.level, static_cast<std::uint8_t>(b.personality % kNatures),
+			   {b.maxHp, b.attack, b.defence, b.spAttack, b.spDefence, b.speed}, b.moves};
+	return Shown{b.species, b.form, b.egg, b.item, c};
+}
 constexpr std::size_t kPpUpsAt = 0x0C;  // section B: two bits a move (saves.md, Party entry)
 constexpr unsigned kPpUpBits = 2, kPpUpMask = 3, kPpUpFifths = 5;
 
@@ -88,15 +96,17 @@ BoxesShown Game::boxesShown() const {
 	for (std::size_t i = 0; i < out.slots.size(); ++i) {
 		const sim::boxes::Slot &slot = wild_.boxes.slots[i];
 		if (const auto *b = std::get_if<sim::battle::Battler>(&slot)) {
-			out.slots[i] = Shown{b->species, b->form, b->egg, b->item};
+			out.slots[i] = shownOf(*b);
 		} else if (const auto *saved = std::get_if<sim::boxes::Saved>(&slot);
 				   saved && startSave_ && saved->slot < startSave_->boxes.size() && startSave_->boxes[saved->slot]) {
+			// Opened for compare's values; an entry that does not open shows its species with none.
 			const formats::PartyMember &m = *startSave_->boxes[saved->slot];
-			out.slots[i] = Shown{m.species(), m.form(), m.egg(), m.item()};
+			const auto opened = data.open(*saved);
+			out.slots[i] = opened ? shownOf(*opened) : Shown{m.species(), m.form(), m.egg(), m.item()};
 		}
 	}
 	for (const sim::battle::Battler &b : wild_.party) {
-		out.party.push_back(Shown{b.species, b.form, b.egg, b.item});
+		out.party.push_back(shownOf(b));
 	}
 	out.hand = boxHand_;
 	return out;

@@ -2,8 +2,7 @@
 
 What the game does is in [boxes](../re/boxes.md); this page is how our code does it. Made: the boxes in the saved
 state, their rules, command 171, writing them back to the save, and the box screen in play for depositing,
-withdrawing and moving Pokémon and moving items, on a picture of our own. Not made: the game's picture, and 171's
-mode 4 (compare), which play closes in the frame it opens.
+withdrawing, moving Pokémon, moving items and comparing, on a picture of our own. Not made: the game's picture.
 
 ## State
 
@@ -77,6 +76,11 @@ game. It takes a `BoxesShown` (each slot's and member's species, form and egg) a
   "Continue Box operations?" can be asked.
 - The item in hand is `BoxesShown::hand`; play keeps it (`Game::boxHand_`) while the screen is open, as the game
   keeps it in the app's context, not the save. The screen cannot close with one, and `closeBoxes` refuses it.
+- Compare opens on its panel, under PARTY POKéMON and CLOSE (Up leaves it, Down from them returns). It has two sides,
+  left and right; the cursor's Pokémon fills the side `side()` names as the cursor moves. The menu is SET ON LEFT (or
+  RIGHT, by the side), STORE in the party or WITHDRAW in the box, and CANCEL; SET turns the side, and the new side
+  takes the cursor's Pokémon. The game turns the panel's page by touch only; here A on the panel turns it, between
+  the stats and the moves (the conditions' graph is not made).
 
 `box_screen_test` checks it on a synthetic party and box.
 
@@ -85,9 +89,11 @@ game. It takes a `BoxesShown` (each slot's and member's species, form and egg) a
 `boxPicture` (`box_view.h`) is a stand-in, not the game's: one menu window over the screen, in the game's font, with
 bank 18's labels ("BOX n", the menu's words, Yes and No) and bank 19's messages. The party is its names in two
 columns; the box is six by five cells, a filled square for a Pokémon and an outline for an empty slot, the cursor's
-cell framed and its name below (in move mode, right of the title). The menu and the box chooser are a window at the
-bottom right, the message a window left of it, YES/NO where the field's YES/NO menu stands. It is not compared with
-the game's.
+cell framed and its name below (in move mode, right of the title). With the cursor on compare's panel, a window over
+the grid shows both sides: the stats page's labels (bank 18's 35-42) and each side's name, level and stats, or the
+moves page's header (43) and each side's moves; an egg's side shows message 44. The menu and the box chooser are a
+window at the bottom right, the message a window left of it, YES/NO where the field's YES/NO menu stands. It is not
+compared with the game's.
 
 ## Play
 
@@ -103,16 +109,19 @@ the game's.
 
 `Game::closeBoxes` closes the screen, and the script goes on.
 
-The field menus serve `Screen::Boxes` for modes 0 to 3 (`FieldMenus::openBoxes`): they hand each request to
+The field menus serve `Screen::Boxes` for all five modes (`FieldMenus::openBoxes`): they hand each request to
 `Game::boxAsk` and the boxes after it back to the screen, and call `closeBoxes` when NO ends it; play closes the other
 modes at once (`serveAtOnce`). `play_test` (`boxesServed`) deposits a member, is refused the last one, closes, saves,
 and withdraws it again from that save; then, in mode 2, moves a member into box 1 by the harness's keys; then, in
-mode 3, takes a member's Potion and puts it in the Bag, and the save has it there.
+mode 3, takes a member's Potion and puts it in the Bag, and the save has it there; then, in mode 4, compare's left
+side shows Turtwig's level, stats and moves. `Game::boxesShown` opens each save entry of the boxes for compare's
+values.
 
 ## Not made
 
 - The game's picture (graphic/box.narc, the Pokémon icons), sounds and the app's timings.
-- 171's mode 4, comparing; SUMMARY, ITEM and MARK in the menu; the box title's arrows.
+- SUMMARY, ITEM and MARK in the menu; the box title's arrows.
+- Compare: the nature's name (its bank is not known yet), the conditions' graph, the game's panel.
 - Move items: GIVE from the Bag (the game opens the Bag there) and INFO; Arceus' form by its plate. The item menu's
   CANCEL uses the pick menu's label.
 - Move mode's buttons are framed boxes without their pictures' words; a held Pokémon is a square at the top right.

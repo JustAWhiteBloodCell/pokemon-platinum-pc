@@ -586,10 +586,10 @@ rom::Result<void> FieldMenus::openMoveLearn(const Game &game) {
 }
 
 // 171's screen (docs/design/boxes.md, Play): its mode from the script's screen word 0, banks 18 and 19, and the party
-// and boxes. Play closes the modes past move items before they get here (serveAtOnce).
+// and boxes. Play closes the modes past compare before they get here (serveAtOnce).
 rom::Result<void> FieldMenus::openBoxes(const Game &game) {
 	const std::uint16_t mode = game.scripts().screenWords[0];
-	if (mode > static_cast<std::uint16_t>(BoxMode::Items)) {
+	if (mode > static_cast<std::uint16_t>(BoxMode::Compare)) {
 		return std::unexpected(rom::Error{std::format("171's screen: mode {} is not made", mode)});
 	}
 	if (boxLabels_.empty()) {

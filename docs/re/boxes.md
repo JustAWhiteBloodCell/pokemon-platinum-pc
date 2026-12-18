@@ -12,7 +12,7 @@ party's refusal in the game; the other checks to run are at the end.
 
 | What | Value | Confidence |
 |---|---|---|
-| Operand | One byte, the app's mode, kept at the app's context + 0x48. The PC's script passes 0-4 from its list: 0 deposit, 1 withdraw, 2 move Pokémon, 3 move items, 4 compare | `confirmed` for 0 and 1 by `box_deposit.py` (the context's + 0x48 reads them, and each opens as below); `likely` for 2-4 |
+| Operand | One byte, the app's mode, kept at the app's context + 0x48. The PC's script passes 0-4 from its list: 0 deposit, 1 withdraw, 2 move Pokémon, 3 move items, 4 compare | `confirmed` for each by `box_deposit.py`, `box_move.py`, `box_items.py` and `box_compare.py` (each opens as below) |
 | The wait | The script holds until the app has closed | `likely` |
 | Written back | Nothing to a script variable. When the app reports that something moved, game record 11 counts one more (`guess`: what the result means) | `likely` |
 | After | The PC's script runs 161 (the field starts again) and 779 | `likely` |
@@ -91,6 +91,23 @@ The rest is the explainer's reading (`likely`):
   runs the same, before message 11 or 12.
 - Every change is written at once; the item in hand is only in the app's context. Giving or taking sets Giratina's
   form by the Griseous Orb and Arceus' by its plate.
+
+### Compare
+
+Mode 4 (`confirmed` by `tools/harness/box_compare.py`, from box_deposit.py's start with `171 4`, 60 frames after each
+key; the context's area (+ 0xC), side (+ 0xA4) and the two records' species (+ 0xAC + 0x30 × side + 4) read): the app
+opens on the compare panel (area 2) with both records empty, and Up reaches PARTY POKéMON (area 3); A opens the party,
+and side 0's record takes member 0 at once; A, A (the menu's first entry) turn the side to 1, whose record takes
+member 0; Right to member 1 refills side 1, side 0 kept; A, A turn the side back to 0, which takes member 1. So the
+side the context names follows the cursor, and SET turns it. Not explained: A on the panel leaves the keys without
+effect (area, side and page stay) until something not yet found ends it.
+
+The rest is the explainer's reading (`likely`): the menu is SET ON LEFT (label 76) while the side is 0, else SET ON
+RIGHT (77), then WITHDRAW or STORE, MARK and CANCEL. A record holds the species, egg flag, level, the six stats, five
+fields (a `guess`: the contest conditions), the four moves, the name and the nature's name. The panel has three pages
+(+ 0xA5): labels 35-42 with each side's nature, level and stats; a graph (a `guess`: the conditions); label 43 and
+each side's moves. An egg's side shows message 44. The panel's three buttons are touched (a `guess`): the left and
+right sides and the page. Nothing is written but by MARK, WITHDRAW and STORE.
 
 ## The rules
 

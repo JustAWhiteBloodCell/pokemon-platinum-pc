@@ -22,8 +22,19 @@ inline constexpr std::uint8_t kReleaseAskMessage = 2, kPickMessage = 0, kContinu
 inline constexpr std::uint8_t kItemMessage = 25, kNoItemMessage = 28, kEggItemMessage = 34, kStowAskMessage = 26,
 							  kStowedMessage = 27;
 
-// The modes 171 opens it in (docs/re/boxes.md, Command 171); compare (4) is not made.
-enum class BoxMode : std::uint8_t { Deposit = 0, Withdraw = 1, Move = 2, Items = 3 };
+// The modes 171 opens it in (docs/re/boxes.md, Command 171).
+enum class BoxMode : std::uint8_t { Deposit = 0, Withdraw = 1, Move = 2, Items = 3, Compare = 4 };
+
+// What compare shows of a Pokémon (docs/re/boxes.md, Compare): its level, nature (personality mod 25), stats (HP,
+// Attack, Defense, Sp. Atk, Sp. Def, Speed, as the page lists them) and moves.
+inline constexpr std::size_t kComparedStats = 6;
+struct Compared {
+	std::uint8_t level = 0;
+	std::uint8_t nature = 0;
+	std::array<std::uint16_t, kComparedStats> stats{};
+	std::array<std::uint16_t, 4> moves{};
+	bool operator==(const Compared &) const = default;
+};
 
 // What a slot or a party member shows: none for an empty one.
 struct Shown {
@@ -31,6 +42,7 @@ struct Shown {
 	std::uint8_t form = 0;
 	bool egg = false;
 	std::uint16_t item = 0;  // held
+	Compared compared{};
 	bool operator==(const Shown &) const = default;
 };
 struct BoxesShown {
@@ -56,9 +68,14 @@ struct BoxRequest {
 
 // The menu's entries (labels of bank 18, docs/re/boxes.md); SUMMARY, ITEM, MARK and INFO are not made, nor GIVE
 // from the Bag.
-enum class BoxEntry : std::uint8_t { Store, Withdraw, Release, Cancel, Move, Place, Shift, Give, Take, Switch, Bag };
-// Move and move items' buttons: under the box, PARTY POKéMON and CLOSE; under the party, EXIT.
-enum class BoxButton : std::uint8_t { Party, Close, Exit };
+enum class BoxEntry : std::uint8_t {
+	Store, Withdraw, Release, Cancel, Move, Place, Shift, Give, Take, Switch, Bag, SetLeft, SetRight
+};
+// Move, move items and compare's buttons: under the box, PARTY POKéMON and CLOSE; under the party, EXIT; compare's
+// panel under them all.
+enum class BoxButton : std::uint8_t { Party, Close, Exit, Panel };
+// Compare's pages: stats and moves (the conditions' graph between them is not made).
+enum class ComparePage : std::uint8_t { Stats, Moves };
 // The Pokémon move mode holds: a party member or a slot.
 struct BoxHeld {
 	std::uint16_t index = 0;
@@ -94,6 +111,10 @@ public:
 	[[nodiscard]] std::optional<std::uint8_t> message() const { return message_; }
 	[[nodiscard]] std::optional<std::uint8_t> answerCursor() const { return answerCursor_; }
 	[[nodiscard]] bool ended() const { return ended_; }
+	// Compare's two sides (left, right), the side the cursor's Pokémon fills, and the page.
+	[[nodiscard]] const std::array<std::optional<Shown>, 2> &compared() const { return compared_; }
+	[[nodiscard]] std::uint8_t side() const { return side_; }
+	[[nodiscard]] ComparePage page() const { return page_; }
 
 private:
 	enum class Question : std::uint8_t { Continue, Release, Stow, StowHand };
@@ -116,7 +137,9 @@ private:
 	void swap();
 	void stow();
 	void askItem(sim::boxes::ItemAsk a);
-	[[nodiscard]] bool buttons() const { return mode_ == BoxMode::Move || mode_ == BoxMode::Items; }
+	void set();     // compare's SET: the side turns, and the new side takes the cursor's Pokémon
+	void follow();  // compare: the side takes the cursor's Pokémon, if any
+	[[nodiscard]] bool buttons() const { return mode_ >= BoxMode::Move; }
 	[[nodiscard]] const Shown *pokemon() const;  // the cursor's Pokémon, if any
 	void moveOnButtons(const input::Actions &pressed);
 	void stepMenu(const input::Actions &pressed);
@@ -138,6 +161,9 @@ private:
 	Question question_ = Question::Continue;
 	std::optional<BoxRequest> request_, asked_;
 	bool waiting_ = false, ended_ = false;
+	std::array<std::optional<Shown>, 2> compared_{};
+	std::uint8_t side_ = 0;
+	ComparePage page_ = ComparePage::Stats;
 };
 
 }  // namespace pt::apps

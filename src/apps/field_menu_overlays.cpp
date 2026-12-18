@@ -187,7 +187,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		return drawn ? Result<void>{} : std::unexpected(drawn.error());
 	}
 	if (boxes_) {
-		const BoxLook look{&menu_, &font_, &species_, &boxLabels_, &boxMessages_};
+		const BoxLook look{&menu_, &font_, &species_, &boxLabels_, &boxMessages_, &moveNames_, nullptr};
 		if (auto kept = keep(renderer, boxTexture_, boxPicture(look, *boxes_)); !kept) {
 			return std::unexpected(kept.error());
 		}

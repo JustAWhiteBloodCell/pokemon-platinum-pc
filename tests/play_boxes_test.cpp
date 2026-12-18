@@ -165,13 +165,18 @@ void boxesServed(const rom::Image &image, const apps::PlayOptions &base) {
 	auto itemsOut = (*game)->saveBytes();
 	auto itemsBack = itemsOut ? formats::readSave(*itemsOut) : std::unexpected(itemsOut.error());
 	PT_CHECK(itemsBack && itemsBack->party[0].item() == 0 && itemsBack->itemCount(kPotion) == potions + 1);
-	// A mode not made (4, compare) closes in the frame it opens.
+	// Compare: Up, A opens the party and side 0 shows Turtwig's level, stats and moves.
 	game = open(4, *save, *file);
 	PT_CHECK(game.has_value());
 	if (!game)
 		return;
-	(void)(*game)->step(sim::FieldInput{});
-	PT_CHECK(!(*game)->scripts().screen);
+	(void)apps::stepMenusInPlay(*menus, **game, {}, {}, errors);
+	press(Action::Up);
+	press(Action::Confirm);
+	const sim::battle::Battler &turtwig = (*game)->wild().party[0];
+	const auto &left = menus->boxes() ? menus->boxes()->compared()[0] : std::nullopt;
+	PT_CHECK(errors.empty() && left && left->species == kTurtwig && left->compared.level == turtwig.level);
+	PT_CHECK(left && left->compared.stats[0] == turtwig.maxHp && left->compared.moves == turtwig.moves);
 }
 
 }  // namespace pt::play_test
