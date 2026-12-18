@@ -22,7 +22,7 @@ constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7 + 6;  // plane, region, tu
 // The Canalave Gym's lift ride (map_block::Ride): a flag, the lift and the frame.
 constexpr std::size_t kLiftRideSize = 1 + 1 + 2;
 constexpr std::uint64_t kMostRegion = 15;  // the game saves the region in 4 bits
-constexpr std::uint32_t kVersion = 41;
+constexpr std::uint32_t kVersion = 42;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize =
 	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3 + 1 + kDistortionSize + kLiftRideSize;
@@ -95,6 +95,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, d.ride ? d.ride->zone : 0, 2);
 	put(out, d.ride ? d.ride->lift : 0, 1);
 	put(out, d.ride ? d.ride->frame : 0, 2);
+	put(out, d.liftBits, 2);
 	put(out, s.liftRide ? 1 : 0, 1);
 	put(out, s.liftRide ? s.liftRide->lift : 0, 1);
 	put(out, s.liftRide ? s.liftRide->frame : 0, 2);
@@ -315,6 +316,11 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		d.ride = distortion::Ride{static_cast<std::uint16_t>(rideZone), static_cast<std::uint8_t>(rideLift),
 								  static_cast<std::uint16_t>(tornFrame)};
 	}
+	const auto liftBits = get(bytes, at, 2);
+	if (liftBits >= 1u << distortion::kLiftBits) {
+		return fail("the field state has Distortion World lift bits past the last");
+	}
+	d.liftBits = static_cast<std::uint16_t>(liftBits);
 	const auto riding = get(bytes, at, 1), lift = get(bytes, at, 1), rideFrame = get(bytes, at, 2);
 	if (riding > 1 || (riding == 1 && lift >= map_block::kLifts) || (riding == 0 && (lift != 0 || rideFrame != 0))) {
 		return fail("the field state has a damaged lift ride");

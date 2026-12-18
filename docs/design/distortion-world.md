@@ -3,9 +3,8 @@
 How the engine plays the Distortion World's field (zones 573-583), which the game runs in its own map code, overlay 9.
 What the game does, with evidence, is in [docs/re/distortion-world.md](../re/distortion-world.md); this page is how
 our code does it. Status: the data is read (`src/formats/tornworld.*`); the walk on the planes, the transitions, the
-step triggers with every op but 4 and 10, the fixed spots, the lifts between zones and op 10's wall walk are built and
-tested on synthetic zones, and play calls them. Not built: op 4's closing actions (the walk up from 579 fails there),
-and the view. Op 2 names a zone, this one or the next, whose records the field holds (574's only op 2 puts up 575's
+step triggers with every op, the fixed spots, the lifts between zones with their bits and the wall walks are built and
+tested on synthetic zones, and play calls them. Not built: the view. Op 2 names a zone, this one or the next, whose records the field holds (574's only op 2 puts up 575's
 0x80); another zone fails. The listed people's records hold shared-space tiles, which the field places as zone-grid
 tiles, so they stand off by the zone's origin (asked of engine-core, whose `FieldWorld::listed` places them). The
 harness checks the way in and the first lift (`tools/harness/distortion_lift.py`). 190's tile into these zones and 516's
@@ -51,6 +50,7 @@ it:
 | `turn` | a plane transition being played: its record and the frame |
 | `sequence` | a sequence being played: where it came from (zone and row), the op, the step routine within the op and that routine's counter |
 | `ride` | a lift's ride: the zone it started in, the lift's index in that zone's list, and the frames since the step onto it ended |
+| `liftBits` | the lifts' 11 bits; play starts them clear, as the game's save is not read for them (a `guess` for a new game) |
 
 `plane` and `region` are what the game saves in its kind-9 data (region in bits 25-28). A zone change clears them all,
 but for a ride, which goes on into the zone its lift leads to. Op 8 and condition kind 7 use event flags 0x9AE and up,
@@ -94,7 +94,7 @@ next routine in this frame), later (the next routine next frame) or done (the ne
 | 11 | puts up 582's 0x80, then waits 297 frames | as a wait |
 | 12-14 | puts up the person, waits 118 frames, takes it away, sets the two bits, puts up 580's person; 14 faces left | as a wait |
 | 15, 16 | waits 181 or 168 frames | as a wait |
-| 4, 10 | the wall walks, started by `wallPress`: the frames, the zone on the frame after the mid target, the tile move and plane at the end, then the actions as a movement list for the field (op 4's are not known and fail) | op 10; op 4 to its actions |
+| 4, 10 | the wall walks, started by `wallPress`: the frames, the zone on the frame after the mid target, the tile move and plane at the end; then op 10's walks as a movement list for the field, and op 4's three slides played in the op (`wallSlides`: a tile toward -x at frames 0, 2 and 6, facing right; the field's lists have no slide) | both |
 
 An op not built fails with its number, so play stops plainly rather than going on wrong. Every frame count is the
 explainer's reading, not measured; ops 13's and 14's are taken as op 12's (a guess), and the hop's as the walk's 23.
@@ -103,11 +103,11 @@ explainer's reading, not measured; ops 13's and 14's are taken as op 12's (a gue
 
 `parseLifts` reads overlay 9's lift lists and ride rows (`src/sim/distortion_rom.cpp`); `src/sim/distortion_lift.cpp`
 plays them. After a step, `rideLift` starts the ride of a lift on the player's x and z that rides (kind 0 or 1) and
-whose condition holds (kind 0xB always, 0-8 as a trigger's; 9 and 10, whose tests are not read, never), and puts the
+that is placed (`placed`: condition 0xB always, k of 0-10 while bit k of `liftBits` is set), and puts the
 player at the lift's height, as the map has no ground under it. `rideFrame` then moves the height a step of the row's
 speed every 2 frames from frame 53, for the move over the speed (128 steps for 32 tiles); on the frame after the step
 past half the move the zone becomes the one the other end (the lift with the same link) is in, the field's tile taken
-to its grid; after the last step the ride ends. The game's two late steps as the zone loads are not kept. The riders
+to its grid, and a row with word 22 sets and clears its bits; after the last step the ride ends. The game's two late steps as the zone loads are not kept. The riders
 (Giratina's shadow in 573) and the ride's sound are not made.
 
 ## Hooks in play's step

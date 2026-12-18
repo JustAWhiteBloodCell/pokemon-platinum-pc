@@ -40,6 +40,9 @@ struct Ride {
 	bool operator==(const Ride &) const = default;
 };
 
+// The lifts' bits (distortion-world.md, Lifts): bit k puts up the lifts of condition k; rides set and clear them.
+inline constexpr std::uint16_t kLiftBits = 11, kNoLiftBit = 11;
+
 // The Distortion World's part of the field state: saved with it.
 struct State {
 	Plane plane = Plane::Normal;
@@ -47,6 +50,7 @@ struct State {
 	std::optional<Turn> turn;
 	std::optional<Running> sequence;
 	std::optional<Ride> ride;
+	std::uint16_t liftBits = 0;  // the game keeps them in its save; play starts them clear (a guess)
 	bool operator==(const State &) const = default;
 };
 

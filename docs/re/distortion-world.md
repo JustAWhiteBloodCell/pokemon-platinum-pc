@@ -152,9 +152,12 @@ records from the ROM (`confirmed` for the values).
 speed (32 frames for op 10, 4 for op 4); then full speed until a tile is left (632 and 79 frames); then the last tile
 (16 and 2). Then the tile moves by the record all at once, the region is picked at the new tile, the plane is set (1
 after op 10, 5 after op 4), and the player is free. On the frame after the move reaches the mid target the zone
-becomes the one below (577 to 579) or above: frame 354 of op 10, 44 of op 4. Then the player's actions: 0x0A and
-0x06 after op 10 (walks left), 0x97, 0x93 and 0x73 after op 4 (not known). The drawn position moves every frame; the
-camera turns and op 10's 70-frame drift are drawing only.
+becomes the one below (577 to 579) or above: frame 354 of op 10, 44 of op 4. Then the player's actions, the usual
+action codes given one after the other: 0x0A and 0x06 after op 10, walks left of 32 and 64 frames, so the player ends
+at x 0x66 facing left; 0x97, 0x93 and 0x73 after op 4, slides. A slide faces the player right and moves the tile a
+tile toward -x as it starts, with no plane table, while the drawn position follows over 2, 4 and 8 frames; the plane
+stays 5. The drawn position moves every frame; the camera turns and op 10's 70-frame drift are drawing only. The
+actions are the explainer's reading (`likely`); a frame or two between them as the next is given is a `guess`.
 
 ## Lifts
 
@@ -166,16 +169,23 @@ Each zone's lifts are listed at 0x02252C38: 8 rows of a u32 zone and a u32 point
 ending with 0 (`likely`, the explainer; `distortion_test` reads every list and row of the ROM, and 573's lift 0
 matches the harness's object). A record is 0x18 bytes: u16 id, s16 x, y and z in the shared space, u16 the
 ride's row, u16 kind (0 up, 1 down, 2 a platform that does not ride), u32 an argument, u32 a link (the same at both
-ends) and u32 a condition kind (0xB always). The rows at 0x02253830 are 0x20 bytes: u16 key, u16 a word, s16 move x,
-y and z in tiles, then at + 0x10, + 0x14 and + 0x18 an s32 speed per step for each axis in 1/16 tiles as 20.12. Row
-0's move is (0, -32, 0) and its speed (0, -0x4000, 0).
+ends) and u32 a condition (0xB always). The rows at 0x02253830 are 0x20 bytes: u16 key, u16 a word, s16 move x,
+y and z in tiles, then at + 0x10, + 0x14 and + 0x18 an s32 speed per step for each axis in 1/16 tiles as 20.12, and
+u16 bits at + 0x1C and + 0x1E. Row 0's move is (0, -32, 0) and its speed (0, -0x4000, 0).
+
+**The conditions** (`likely`, the explainer; `distortion_test` finds them in the ROM's lists). A condition k of 0-10
+is bit k of an 11-bit word the overlay keeps in the game's save (+0xA of its data): the lift is placed only while the
+bit is set, and one not placed is not there to step on or ride. The rides change the bits: at the zone change, when
+the row's word is 22, the ride sets bit (+0x1C) and clears bit (+0x1E), 11 for none. 579's down lift sets bit 9 and
+580's up lift (condition 9) clears it; 580's down lift sets bit 10 and 581's up lift (condition 10) clears it; keys
+0-5 do the same for bits 0-2. So an up lift is there only after the player came down by its down lift. That a lift
+placed stays until its zone's objects go, even when its bit is cleared meanwhile, is a `guess`.
 
 A ride (`confirmed` by `tools/harness/distortion_lift.py`, from 221's own way into 573, then a step down onto lift 0 at
 (40, 289, 54)): the step ends on the lift's tile; 69 frames after the press (the walk takes 16) the height starts to
 drop by 0.25 tile on every other frame, 128 times, to 257. The current zone is 574 from the frame after the 65th drop,
 when the height is below 273; the 66th and 71st drops come a frame late as 574 loads. The record's y word stays 289
-until the last drop. That the riders, the sound 0x5C9 and the conditions other than 0xB are as the explainer reads
-them is `likely`.
+until the last drop. That the riders and the sound 0x5C9 are as the explainer reads them is `likely`.
 
 ## Fixed spots
 

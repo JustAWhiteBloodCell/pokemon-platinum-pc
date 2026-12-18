@@ -61,7 +61,8 @@ struct Zone {
 };
 
 // A lift of a zone's list (distortion-world.md, Lifts): its id, its tile in the shared space, its ride's row, its
-// kind, the link both its ends share, and the condition that puts it up (kind kLiftAlways, or a listed person's).
+// kind, the link both its ends share, and the condition that puts it up: kLiftAlways, or bit `when` of
+// State::liftBits set.
 enum class LiftKind : std::uint16_t { Up = 0, Down = 1, Platform = 2 };
 inline constexpr std::uint32_t kLiftAlways = 0xB;
 struct Lift {
@@ -74,9 +75,14 @@ struct Lift {
 	std::uint32_t when = kLiftAlways;
 };
 // A ride's row: the move in tiles and the speed per step in 1/16 tiles as 20.12, for x, y and z.
+// A ride's row: its move and speed, and, when its word is kBitsWord, the lift bit its ride sets and the one it clears
+// as the zone changes (kNoLiftBit for none).
+inline constexpr std::uint16_t kBitsWord = 22;
 struct RideRow {
 	Tile move{};
 	std::array<std::int32_t, 3> speed{};
+	std::uint16_t word = 0;
+	std::uint16_t sets = kNoLiftBit, clears = kNoLiftBit;
 };
 
 // The wall walks' press spots (distortion-world.md, Wall walks): in the zone, holding right on x, y and z from `at.z`
@@ -211,6 +217,9 @@ inline constexpr std::uint16_t kTurnSound = 0x647;
 // the move comes kRideStart frames later and one every kRideEvery frames after; the zone changes the frame after the
 // step that takes the player past half the move.
 inline constexpr std::uint16_t kRideStart = 53, kRideEvery = 2;
+
+// Whether a lift is placed: always, or by its bit (Lift::when). One not placed is not there to ride.
+[[nodiscard]] bool placed(const Lift &lift, const State &state);
 
 // After a walk ends on a tile: a lift of the zone that rides (up or down) on the player's x and z, whose condition
 // holds, starts its ride, the player at the lift's height (the map has no ground under a lift). Returns whether one

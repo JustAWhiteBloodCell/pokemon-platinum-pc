@@ -240,7 +240,9 @@ Result<Step> lightOff(Context &c) { return wait(c, kLightOffFrames); }
 constexpr std::int64_t kTileFx = kUnitsPerTile * kFxOne;
 constexpr Plane kBelowPlane = Plane::Normal, kAbovePlane = Plane::Ceiling;
 constexpr std::array<std::uint16_t, 2> kDownActions{0x0A, 0x06};
-constexpr std::array<std::uint16_t, 3> kUpActions{0x97, 0x93, 0x73};  // not known yet
+// Op 4's actions 0x97, 0x93 and 0x73 are slides: each moves the player a tile toward -x as it starts, facing right,
+// then takes its frames; the plane stays.
+constexpr std::array<std::uint16_t, 3> kUpSlideFrames{2, 4, 8};
 
 std::uint16_t framesFor(std::int64_t fx, const Op &op) {
 	return static_cast<std::uint16_t>(fx / std::abs(std::int64_t{op.speed[op.axis]}));
@@ -291,15 +293,13 @@ Result<Step> wallLast(Context &c) {
 	c.state.plane = c.op.down ? kBelowPlane : kAbovePlane;
 	return Step::Later;
 }
-// The player's actions, on the normal map: given to the field as a movement list, as command 94 gives one; the op
-// ends when the field has played it. Only actions with a known meaning are given.
+// Op 10's actions, on the normal map: given to the field as a movement list, as command 94 gives one; the op ends
+// when the field has played it.
 Result<Step> wallActions(Context &c) {
 	const auto mine = [](const auto &m) { return m.object == script::kPlayerObject; };
 	if (c.counter == 0) {
-		const std::span<const std::uint16_t> list = c.op.down ? std::span<const std::uint16_t>{kDownActions}
-															  : std::span<const std::uint16_t>{kUpActions};
 		script::MoveRequest request{script::kPlayerObject, {}};
-		for (const std::uint16_t code : list) {
+		for (const std::uint16_t code : kDownActions) {
 			if (!script::action(code)) {
 				return fail(std::format("distortion op {}: action {:#x} is not built", c.op.number, code));
 			}
@@ -314,6 +314,20 @@ Result<Step> wallActions(Context &c) {
 	return playing ? Step::Stay : Step::Done;
 }
 
+// Op 4's slides (kUpSlideFrames), played here: the field's movement lists have no slide. The frame or two the game may
+// take between them is not made.
+Result<Step> wallSlides(Context &c) {
+	std::uint16_t start = 0;
+	for (const std::uint16_t frames : kUpSlideFrames) {
+		if (c.counter == start) {
+			--c.field.x;
+			c.field.facing = Facing::Right;
+		}
+		start = static_cast<std::uint16_t>(start + frames);
+	}
+	return ++c.counter >= start ? Step::Done : Step::Stay;
+}
+
 // Each op's step routines, by op number.
 const std::array<std::vector<Routine>, kOpCount> &routines() {
 	static const std::array<std::vector<Routine>, kOpCount> table = [] {
@@ -322,7 +336,8 @@ const std::array<std::vector<Routine>, kOpCount> &routines() {
 		t[1] = {startPlatform, judder, travel};
 		t[2] = {putUp};
 		t[3] = {takeAway};
-		t[4] = t[10] = {wallStart, wallFirst, wallLong, wallLast, wallActions};
+		t[4] = {wallStart, wallFirst, wallLong, wallLast, wallSlides};
+		t[10] = {wallStart, wallFirst, wallLong, wallLast, wallActions};
 		t[5] = {startScript, waitScript};
 		t[6] = {setProgress};
 		t[7] = {startEffect, effectLife};

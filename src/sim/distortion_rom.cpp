@@ -215,6 +215,9 @@ Result<Lifts> parseLifts(std::span<const std::uint8_t> code, std::uint32_t base)
 			if (kind >= kKinds) {
 				return fail(std::format("distortion lifts: kind {}", kind));
 			}
+			if (const std::uint32_t when = le32(code, *r + 0x14); when >= kLiftBits && when != kLiftAlways) {
+				return fail(std::format("distortion lifts: condition {}", when));
+			}
 			lifts.push_back({le16(code, *r), {s16(*r + 2), s16(*r + 4), s16(*r + 6)}, le16(code, *r + 8),
 							 static_cast<LiftKind>(kind), le32(code, *r + 0xC), le32(code, *r + 0x10),
 							 le32(code, *r + 0x14)});
@@ -229,9 +232,14 @@ Result<Lifts> parseLifts(std::span<const std::uint8_t> code, std::uint32_t base)
 		if (le32(code, r + 0x10) != 0 || le32(code, r + 0x18) != 0) {
 			return fail(std::format("distortion lifts: ride row {} moves other than up or down", k));
 		}
+		const std::uint16_t sets = le16(code, r + 0x1C), clears = le16(code, r + 0x1E);
+		if (sets > kNoLiftBit || clears > kNoLiftBit) {
+			return fail(std::format("distortion lifts: ride row {} changes bit {} or {}", k, sets, clears));
+		}
 		out.rides.push_back({{s16(r + 4), s16(r + 6), s16(r + 8)},
 							 {static_cast<std::int32_t>(le32(code, r + 0x10)), static_cast<std::int32_t>(le32(code, r + 0x14)),
-							  static_cast<std::int32_t>(le32(code, r + 0x18))}});
+							  static_cast<std::int32_t>(le32(code, r + 0x18))},
+							 le16(code, r + 2), sets, clears});
 	}
 	return out;
 }

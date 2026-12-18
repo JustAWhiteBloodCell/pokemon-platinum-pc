@@ -40,8 +40,12 @@ std::uint16_t stepsOf(const RideRow &row) {
 
 }  // namespace
 
+bool placed(const Lift &lift, const State &state) {
+	return lift.when == kLiftAlways || (lift.when < kLiftBits && (state.liftBits >> lift.when & 1u) != 0);
+}
+
 Result<bool> rideLift(const Tables &tables, std::uint16_t number, const Zone &zone, FieldState &field, State &state,
-					  const script::ScriptState &scripts) {
+					  const script::ScriptState &) {
 	const auto list = tables.lifts.find(number);
 	if (list == tables.lifts.end()) {
 		return false;
@@ -52,16 +56,7 @@ Result<bool> rideLift(const Tables &tables, std::uint16_t number, const Zone &zo
 		if (l.kind == LiftKind::Platform || l.at.x != at.x || l.at.z != at.z) {
 			continue;
 		}
-		// Kinds 9 and 10 the overlay tests too; what they test is not read (distortion-world.md, Lifts).
-		bool up = l.when == kLiftAlways;
-		if (l.when < kListedKinds) {
-			auto held = holds(static_cast<ListedWhen>(l.when), static_cast<std::uint16_t>(l.value), field, scripts);
-			if (!held) {
-				return std::unexpected(held.error());
-			}
-			up = *held;
-		}
-		if (up) {
+		if (placed(l, state)) {
 			state.ride = Ride{number, static_cast<std::uint8_t>(i), 0};
 			field.y = (l.at.y - zone.origin.y) * FieldWorld::kTileUnits;
 			return true;
@@ -94,6 +89,10 @@ Result<void> rideFrame(const Tables &tables, FieldState &field, State &state) {
 				return fail(std::format("distortion: lift {} of zone {} leads nowhere", r.lift, r.zone));
 			}
 			field.zone = end->first;
+			if (row.word == kBitsWord) {
+				const auto bit = [](std::uint16_t b) { return b < kLiftBits ? 1u << b : 0u; };
+				state.liftBits = static_cast<std::uint16_t>((state.liftBits | bit(row.sets)) & ~bit(row.clears));
+			}
 			field.x += from->second.origin.x - to->second.origin.x;
 			field.z += from->second.origin.z - to->second.origin.z;
 			field.y += (from->second.origin.y - to->second.origin.y) * FieldWorld::kTileUnits;

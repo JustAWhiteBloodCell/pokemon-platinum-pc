@@ -391,22 +391,24 @@ void saved() {
 }
 
 // Two zones, a lift between them: zone 1 (origin (10, 100, 20)) has a down lift at (15, 100, 25), linked to zone 2's
-// up lift at (15, 68, 25) (origin (0, 60, 5)); row 0 moves 32 tiles down, 0.25 a step.
+// up lift at (15, 68, 25) (origin (0, 60, 5)); row 0 moves 32 tiles down, 0.25 a step, setting lift bit 3 and clearing
+// bit 4. Zone 1's lift 2 is placed by bit 9.
 Tables lifted() {
 	Tables t;
 	t.zones[1].origin = {10, 100, 20};
 	t.zones[2].origin = {0, 60, 5};
 	t.lifts[1] = {Lift{0, {15, 100, 25}, 0, LiftKind::Down, 0, 2, kLiftAlways},
 				  Lift{1, {16, 100, 25}, 0, LiftKind::Platform, 0, 3, kLiftAlways},
-				  Lift{2, {17, 100, 25}, 0, LiftKind::Down, 1, 4, static_cast<std::uint32_t>(ListedWhen::BitSet)}};
+				  Lift{2, {17, 100, 25}, 0, LiftKind::Down, 1, 4, 9}};
 	t.lifts[2] = {Lift{0, {15, 68, 25}, 0, LiftKind::Up, 0, 2, kLiftAlways}};
-	t.rides = {RideRow{{0, -32, 0}, {0, -0x4000, 0}}};
+	t.rides = {RideRow{{0, -32, 0}, {0, -0x4000, 0}, kBitsWord, 3, 4}};
 	return t;
 }
 
-// The step onto a lift starts its ride at the lift's height (not a platform's, nor one whose condition fails); the
-// move starts kRideStart frames on, a quarter tile every other frame; the zone is the other end's from the frame after
-// the 65th step, the shared tile kept; the ride ends on the other end's tile after the 128th.
+// The step onto a lift starts its ride at the lift's height (not a platform's, nor one whose bit is clear); the move
+// starts kRideStart frames on, a quarter tile every other frame; the zone is the other end's from the frame after the
+// 65th step, the shared tile kept, and the row's bits change then; the ride ends on the other end's tile after the
+// 128th.
 void lifts() {
 	const Tables t = lifted();
 	script::ScriptState scripts;
@@ -414,14 +416,17 @@ void lifts() {
 	f.zone = 1;
 	f.x = 5, f.z = 5, f.y = 3 * FieldWorld::kTileUnits;  // the map's ground; the lift puts the player at its height
 	State s;
+	s.liftBits = 1u << 4;
 	PT_CHECK(rideLift(t, 1, t.zones.at(1), f, s, scripts) == true && (s.ride == distortion::Ride{1, 0, 0}) && f.y == 0);
 	State none;
 	FieldState platform = f, closed = f;
 	platform.x = 6;
 	closed.x = 7;
-	closed.distortion = 0;
 	PT_CHECK(rideLift(t, 1, t.zones.at(1), platform, none, scripts) == false && !none.ride);
 	PT_CHECK(rideLift(t, 1, t.zones.at(1), closed, none, scripts) == false && !none.ride);
+	State open;
+	open.liftBits = 1u << 9;
+	PT_CHECK(rideLift(t, 1, t.zones.at(1), closed, open, scripts) == true && open.ride);
 	PT_CHECK(rideLift(t, 3, t.zones.at(1), f, none, scripts) == false);
 	int first = -1, switched = -1, ended = -1;
 	for (int frame = 1; frame <= 400 && ended < 0; ++frame) {
@@ -439,6 +444,7 @@ void lifts() {
 		}
 	}
 	PT_CHECK(first == kRideStart && switched == kRideStart + 2 * 64 + 1 && ended == kRideStart + 2 * 127);
+	PT_CHECK(s.liftBits == 1u << 3);
 	PT_CHECK(f.zone == 2 && tileOf(t.zones.at(2), f) == (Tile{15, 68, 25}));
 }
 
@@ -487,7 +493,8 @@ void walls() {
 	PT_CHECK(distortion::frame(t, t.zones.at(f.zone), f, s, scripts, {}) && s.sequence);  // not yet played
 	scripts.moves.clear();
 	PT_CHECK(distortion::frame(t, t.zones.at(f.zone), f, s, scripts, {}) && !s.sequence);
-	// Op 4's actions have no known meaning yet: the walk up fails at them.
+	// Op 4's walk up to 577's ceiling ends with three slides toward -x, facing right, at its frames 0, 2 and 6, the
+	// plane staying 5.
 	Op up = down;
 	up.number = 4;
 	up.down = false;
@@ -499,11 +506,18 @@ void walls() {
 	State u;
 	u.sequence = Running{0};
 	FieldState g = f;
+	std::vector<std::int32_t> xs;
 	bool failed = false;
 	for (int frame = 1; frame <= 200 && !failed && u.sequence; ++frame) {
 		failed = !distortion::frame(t, t.zones.at(g.zone), g, u, scripts, {}).has_value();
+		if (u.plane == Plane::Ceiling) {
+			xs.push_back(g.x);
+		}
 	}
-	PT_CHECK(failed && g.zone == 577 && u.plane == Plane::Ceiling);
+	const std::int32_t landed = 0x68 - 57;
+	PT_CHECK(!failed && !u.sequence && g.zone == 577 && u.plane == Plane::Ceiling && g.facing == Facing::Right);
+	PT_CHECK(xs.size() >= 14 && g.x == landed - 3 && scripts.moves.empty());
+	PT_CHECK(std::ranges::count(xs, landed - 1) == 2 && std::ranges::count(xs, landed - 2) == 4);
 }
 
 void playersRom() {
@@ -554,6 +568,14 @@ void playersRom() {
 	PT_CHECK(down.at == (Tile{40, 289, 54}) && down.kind == LiftKind::Down && down.when == kLiftAlways && down.row == 0);
 	PT_CHECK(tables->lifts.at(574)[0].link == down.link && tables->lifts.at(574)[0].kind == LiftKind::Up);
 	PT_CHECK(tables->rides.at(0).move == (Tile{0, -32, 0}) && tables->rides.at(0).speed[1] == -0x4000);
+	// 580's up lift has condition 9, which 579's down lift's ride sets, and 581's condition 10.
+	const auto hasWhen = [&](std::uint16_t zone, std::uint32_t when) {
+		return std::ranges::any_of(tables->lifts.at(zone), [&](const Lift &l) { return l.when == when; });
+	};
+	PT_CHECK(hasWhen(580, 9) && hasWhen(581, 10));
+	PT_CHECK(std::ranges::any_of(tables->lifts.at(579), [&](const Lift &l) {
+		return l.kind == LiftKind::Down && tables->rides.at(l.row).word == kBitsWord && tables->rides.at(l.row).sets == 9;
+	}));
 	// The wall walks (distortion-world.md, Wall walks): 577's op 10 down 42 at 1 unit a frame, 579's op 4 up.
 	PT_CHECK(tables->walls.size() == 2);
 	if (tables->walls.size() == 2) {
