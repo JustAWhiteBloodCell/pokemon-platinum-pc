@@ -1,8 +1,9 @@
 # The PC's boxes
 
 What the game does is in [boxes](../re/boxes.md); this page is how our code does it. Made: the boxes in the saved
-state, their rules, command 171 and writing them back to the save. Not made: the box screen, so play closes 171's
-screen in the frame it opens and nothing moves.
+state, their rules, command 171, writing them back to the save, and the box screen's state machine with the Game
+actions it calls. Not made: the screen's picture, and its entry in play's field menus, so play still closes 171's
+screen in the frame it opens and nothing moves in play.
 
 ## State
 
@@ -40,8 +41,35 @@ the Day Care's or a box's, the same personality, trainer id and species), else f
 battle values cleared. `Game::savedEntry` also looks in the save's boxes, so a Pokémon withdrawn in play is written
 into the party from its box entry.
 
+## The screen
+
+`apps::BoxScreen` (`box_screen.h`) is the state machine, with the keys `tools/harness/box_deposit.py` presses in the
+game. It takes a `BoxesShown` (each slot's and member's species, form and egg) and the mode, and changes no Pokémon:
+
+- Deposit's cursor is in the party's two columns, Withdraw's in the box's six; L and R change the box shown.
+- A on a Pokémon opens the menu (STORE or WITHDRAW, RELEASE, CANCEL) with message 7; B closes it.
+- STORE opens the box chooser on the box shown, Left and Right change it, A asks for the deposit.
+- WITHDRAW asks at once; RELEASE asks YES/NO (message 2) first.
+- A request waits for `answer(refusal, shown)`: a refusal shows its message (the `Refusal`'s number; the release's
+  move search shows 3, a `guess`), and the shown boxes become the ones given.
+- B outside a menu asks "Continue Box operations?"; NO ends the screen.
+
+`box_screen_test` checks it on a synthetic party and box.
+
+## Play
+
+`Game::boxesShown` gives the screen the party and the boxes, a `Saved` slot by its save entry.
+`Game::boxAsk` runs the request through `sim::boxes`' rules with `Game::boxData`:
+
+- `mail`: the item's pocket is the mail pocket.
+- `box`: each move's PP to its most (the move's, and a fifth more for each PP Up in the saved entry), Shaymin to
+  form 0, HP full and no status.
+- `open`: the save's entry as a battler, its level from its experience and its stats from that, HP full.
+
+`Game::closeBoxes` closes the screen, and the script goes on.
+
 ## Not made
 
-- The box screen, and the Game actions it would call with the `Data` above.
+- The screen's picture, and serving `Screen::Boxes` through the field menus (waiting on their share).
 - Game record 11 when something moved (a `guess` of when it counts).
 - Moving items (mode 3), comparing (mode 4), box names and wallpapers.

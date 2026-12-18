@@ -1,5 +1,6 @@
 #pragma once
 
+#include "apps/box_screen.h"
 #include "apps/play_drawing.h"
 #include "apps/play_message.h"
 #include "apps/play_types.h"
@@ -111,6 +112,12 @@ public:
 	[[nodiscard]] rom::Result<void> closeContestStage(const sim::contest::PlayerPlay &play);
 	// 257's stage as it starts, for its screen to play a step at a time. Refused with no stage open.
 	[[nodiscard]] rom::Result<sim::contest::Stage> contestStage() const;
+	// 171's box screen (docs/design/boxes.md, Play): what it shows; a deposit, withdrawal or release it asks for, by
+	// sim::boxes' rules, with the refusal if any; and its close, after which the script goes on. Refused with no box
+	// screen open.
+	[[nodiscard]] BoxesShown boxesShown() const;
+	[[nodiscard]] rom::Result<std::optional<sim::boxes::Refusal>> boxAsk(const BoxRequest &request);
+	[[nodiscard]] rom::Result<void> closeBoxes();
 	// 548's move-learning screen closes (script-commands/500-599.md, Command 548): with a slot, the member's move
 	// there becomes 548's, with the move's PP, and 549 then gives 0; with none, nothing changes. Refused with no such
 	// screen open, or a member or slot past the party's.
@@ -400,6 +407,8 @@ private:
 	[[nodiscard]] rom::Result<void> orbReturned(sim::battle::Battler &b) const;
 	// The save's entry of `b` (the same personality, trainer id and species) in its Day Care, boxes or party, or none.
 	[[nodiscard]] const formats::PartyMember *savedEntry(const sim::battle::Battler &b) const;
+	// What sim::boxes' rules ask of the data (play_boxes.cpp).
+	[[nodiscard]] sim::boxes::Data boxData() const;
 	[[nodiscard]] rom::Result<void> dayCareEntries(formats::Save &s) const;
 	std::vector<std::uint16_t> scorePoints_;  // 608's points by event, from the ARM9 code
 	std::vector<std::uint32_t> recordCaps_;   // 485's cap for each game record, from the ARM9 code

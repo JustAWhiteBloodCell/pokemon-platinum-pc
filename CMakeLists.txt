@@ -416,7 +416,8 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
 	src/apps/play_save.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp
-	src/apps/play_day_care.cpp src/apps/play_distortion.cpp src/apps/play_map_block.cpp)
+	src/apps/play_day_care.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
+	src/apps/play_distortion.cpp src/apps/play_map_block.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_contest pt_berries pt_sim pt_wild pt_eggs pt_day_care pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
 add_executable(pt_play src/apps/pt_play.cpp src/apps/pt_play_args.cpp src/apps/pt_play_still.cpp src/apps/pt_play_title.cpp
 	src/apps/pt_play_window.cpp src/apps/rom_pick.cpp)
@@ -562,6 +563,10 @@ add_executable(autograph_screen_test tests/autograph_screen_test.cpp)
 target_link_libraries(autograph_screen_test PRIVATE pt_autograph_screen)
 add_test(NAME autograph_screen COMMAND autograph_screen_test)
 # Command 800's swirl (docs/design/field-menus.md, The swirl).
+# The PC's box screen (docs/design/boxes.md).
+add_executable(box_screen_test tests/box_screen_test.cpp)
+target_link_libraries(box_screen_test PRIVATE pt_play_core)
+add_test(NAME box_screen COMMAND box_screen_test)
 add_executable(hatch_screen_test tests/hatch_screen_test.cpp)
 target_link_libraries(hatch_screen_test PRIVATE pt_field_menu)
 add_test(NAME hatch_screen COMMAND hatch_screen_test)
