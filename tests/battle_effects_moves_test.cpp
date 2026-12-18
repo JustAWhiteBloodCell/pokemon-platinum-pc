@@ -1,6 +1,7 @@
 // Move effects on synthetic moves (docs/re/battle.md; battle-moves.md): Magnet Rise to Wrap and Bind,
 // among them freeze, Haze, Jump Kick and Pursuit.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -721,4 +722,26 @@ void bellyDrum() {
 		PT_CHECK(t && s.battlers[0].hp == hpAfter);
 		PT_CHECK(s.battlers[0].stages[Attack] == stageAfter || s.battlers[0].stages[Attack] == stageAfter - 1);
 	}
+}
+
+// Natural Gift (battle-moves.md, Natural Gift): a berry gives its power and type and is used up by the hit; with none
+// the move fails and the foe keeps its HP.
+void naturalGift() {
+	Data d = data();
+	constexpr std::uint16_t kGift = 118, kBerry = 168;  // Close Combat's place in the fixture; Razz Berry
+	d.moves[kGift] = mv(Effect::NaturalGift, 0, 1, 0, 100);
+	d.gifts.assign(kBerry + 1, {});
+	d.gifts[kBerry] = {60, 8};  // power 60, Steel
+	d.holds.resize(std::max<std::size_t>(d.holds.size(), kBerry + 1));  // no hold effect
+	BattleState s = wild(4);
+	s.battlers[0].moves = {kGift, 0, 0, 0};
+	s.battlers[0].item = kBerry;
+	s.battlers[0].speed = 999;
+	s.battlers[1].moves = {45, 0, 0, 0};  // Growl: no HP lost to the wild one
+	s.battlers[1].hp = s.battlers[1].maxHp = 300;
+	PT_CHECK(step(s, {.enemySlot = 0}, d).has_value());
+	PT_CHECK(s.battlers[1].hp < 300 && s.battlers[0].item == 0 && s.usedItem[0] == kBerry);
+	const std::uint16_t left = s.battlers[1].hp;
+	PT_CHECK(step(s, {.enemySlot = 0}, d).has_value());
+	PT_CHECK(s.battlers[1].hp == left);
 }

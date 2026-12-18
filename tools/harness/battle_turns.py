@@ -2741,6 +2741,31 @@ CASES.update({
 	   for flags in (0x01, 0x07) for hp in (200, 160, 120, 100) for k in range(3)},
 })
 
+# Natural Gift (363, effect 222; battle-moves.md, Natural Gift): the player's at the wild Starly holding Razz (168),
+# Tamato (174) or Pomeg (169) Berry or nothing, and holding Tamato at a Ghost Starly (types 7); the trainer's beside
+# Tackle under flags 0x07 holding Razz Berry or nothing, at a Normal or a Ghost player, and holding a berry whose
+# type cannot touch the player: Rabuta (177, Ghost) at a Normal player, Hondew (172, Ground) at a Flying one (2).
+NATURAL_GIFT, GHOST = 363, 7
+GIFT_ITEMS = (168, 174, 169, 0)
+CASES.update({
+	**{f"ngift-player-{item}-{k}": Case(WILD, (0xDA000000 + 0x4D5E6F7 * k + item * 0x1000) & 0xFFFFFFFF, None, 3,
+	                                    {**LONG, **player_move(NATURAL_GIFT, 15), (0, HELD_ITEM): u16(item)})
+	   for item in GIFT_ITEMS for k in range(3)},
+	**{f"ngift-ghost-{k}": Case(WILD, (0xDA800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 2,
+	                            {**LONG, **player_move(NATURAL_GIFT, 15), (0, HELD_ITEM): u16(174),
+	                             (1, TYPES): bytes([GHOST, GHOST])}) for k in range(3)},
+	**{f"ngift-ai-{item}-{kind}-{k}": Case(
+		TRAINER, (0xDB000000 + 0x4D5E6F7 * k + item * 0x1000 + kind * 0x10) & 0xFFFFFFFF, None, 4,
+		{**LONG, (0, TYPES): bytes([kind, kind]), (1, HELD_ITEM): u16(item),
+		 (1, 0x0C): u16(NATURAL_GIFT) + u16(33), (1, 0x2C): bytes([15, 35])}, flags=0x07)
+	   for item in (168, 0) for kind in (0, GHOST) for k in range(3)},
+	**{f"ngift-immune-{item}-{kind}-{k}": Case(
+		TRAINER, (0xDB800000 + 0x4D5E6F7 * k + item * 0x1000 + kind * 0x10) & 0xFFFFFFFF, None, 3,
+		{**LONG, (0, TYPES): bytes([kind, kind]), (1, HELD_ITEM): u16(item),
+		 (1, 0x0C): u16(NATURAL_GIFT) + u16(33), (1, 0x2C): bytes([15, 35])}, flags=0x07)
+	   for item, kind in ((177, 0), (172, 2)) for k in range(3)},
+})
+
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
@@ -2782,6 +2807,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	lines.append(f"terrain {n.u32(TERRAIN)}")
 	if case.compared:
 		lines.append("compared " + " ".join(str(n.u32(COMPARED + 4 * i)) for i in (0, 1)))
+	if any(offset == HELD_ITEM for _, offset in case.edits):
+		lines.append("held " + " ".join(str(n.u16(BATTLERS + BATTLER_SIZE * i + HELD_ITEM)) for i in (0, 1)))
 	if case.items:
 		lines.append("items " + " ".join(str(n.u16(bag + 2 * k)) for k in range(4)) + f" {n.read(size_at, 1)[0]}")
 	if case.switch:

@@ -120,7 +120,7 @@ constexpr std::string_view kFormat = "format battle_turns 4", kFormatThree = "fo
                            kFormatTwo = "format battle_turns 2";
 std::map<std::string, std::size_t> lineWords(std::size_t battlerWords) {
 	return {{"battler", 2 + battlerWords}, {"member", 1 + battlerWords}, {"turn", 3 + 2 * battlerWords}, {"items", 6},
-	        {"compared", 3}};
+	        {"compared", 3}, {"held", 3}};
 }
 
 std::vector<Recorded> readTurns(const char *path) {
@@ -194,6 +194,13 @@ std::vector<Recorded> readTurns(const char *path) {
 			// Gyro Ball)
 			for (std::uint32_t &speed : out.back().start.compared | std::views::take(2)) {
 				in >> speed;
+			}
+		} else if (word == "held" && !out.empty()) {
+			// each battler's held item, for a case that sets one (battle_turns.py; battle-moves.md, Natural Gift)
+			for (Battler &b : out.back().start.battlers | std::views::take(2)) {
+				unsigned item = 0;
+				in >> item;
+				b.item = std::uint16_t(item);
 			}
 		} else if (word == "items" && !out.empty()) {
 			// the trainer's four bag items and its party's size at the start (battle.md, The trainer's items)
@@ -408,6 +415,11 @@ void gamesTurns() {
 			std::array<Battler, 2> got{s.battlers[0], s.battlers[1]};
 			for (std::size_t b = 0; b < got.size() && r.growth; ++b) {
 				got[b].moveEffects |= std::uint32_t{s.locked[b]} << kLockMarkShift;
+			}
+			// A turn line carries no held item: a berry Natural Gift used up shows only in the turns after it
+			// (battle-moves.md, Natural Gift).
+			for (std::size_t b = 0; b < got.size(); ++b) {
+				got[b].item = want.battlers[b].item;
 			}
 			// A faint that leaves its side a member to send in: the record may come before the game's closing draws.
 			const bool goesOn = (s.battlers[0].hp == 0 && s.playerReserves > 0) ||

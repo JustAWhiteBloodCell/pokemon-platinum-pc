@@ -20,6 +20,10 @@ namespace pt::sim::battle {
 // and a Fire move's under Water Sport.
 // Hidden Power's type and power from `user`'s IVs; any other move as it is (battle-moves.md, Hidden Power).
 [[nodiscard]] formats::move::Move hidden(const formats::move::Move &move, const Battler &user);
+// Natural Gift's power and type from the berry `user` holds, by `gifts` (Data::gifts); without one, or any other
+// move, as it is (battle-moves.md, Natural Gift).
+[[nodiscard]] formats::move::Move gifted(const formats::move::Move &move, const Battler &user,
+                                         std::span<const std::array<std::uint8_t, 2>> gifts);
 // The move with an Electric move's power doubled while `user` carries Charge's mark, before the Sports (battle.md,
 // Charge).
 [[nodiscard]] formats::move::Move charged(const formats::move::Move &move, const Battler &user);

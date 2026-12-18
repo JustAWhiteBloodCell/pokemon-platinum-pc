@@ -188,7 +188,7 @@ constexpr std::array kDamagingEffects{
     Effect::KnockOff, Effect::UTurn, Effect::BeatUp,
     Effect::Chatter, Effect::Uproar, Effect::Rampage, Effect::Brine, Effect::Spout, Effect::Punishment, Effect::RaiseDefenceChance,
     Effect::Whirlpool, Effect::SpAttackFall, Effect::WringOut, Effect::SolarBeam, Effect::LastResort,
-    Effect::RaiseSpAttackChance,
+    Effect::RaiseSpAttackChance, Effect::NaturalGift,
 };
 
 std::uint8_t genderOf(const Battler &b, const Data &data) {
@@ -414,6 +414,7 @@ Result<void> readHolds(const rom::Image &image, const fs::Tree &tree, Data &data
 			return fail(std::format("battle: item record {}: {}", record, item.error().message));
 		}
 		data.holds.push_back({item->holdEffect, item->holdParameter});
+		data.gifts.push_back({item->naturalPower, item->naturalType.value_or(0)});
 		data.partyUse.push_back(item->partyUse ? item->partyParameters : std::array<std::uint8_t, 18>{});
 	}
 	return {};

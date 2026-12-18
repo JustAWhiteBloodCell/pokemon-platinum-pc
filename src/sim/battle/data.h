@@ -35,6 +35,9 @@ struct Data {
 	// By item: its hold effect and parameter, bytes 2 and 3 of its record (items.md; battle-moves.md, Held
 	// items).
 	std::vector<std::array<std::uint8_t, 2>> holds;
+	// By item: Natural Gift's power and type with it, bytes 7 and 8 bits 0-4 of its record; power 0 for an item that
+	// is not a berry (items.md; battle-moves.md, Natural Gift).
+	std::vector<std::array<std::uint8_t, 2>> gifts;
 	// By item: its 18 party-use bytes, all 0 for an item not used on a party member (items.md, Party use; battle.md,
 	// The trainer's items).
 	std::vector<std::array<std::uint8_t, 18>> partyUse;

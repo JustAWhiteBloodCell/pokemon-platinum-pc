@@ -210,6 +210,15 @@ Move hidden(const Move &move, const Battler &user) {
 	return used;
 }
 
+Move gifted(const Move &move, const Battler &user, std::span<const std::array<std::uint8_t, 2>> gifts) {
+	Move used = move;
+	if (used.effect == Effect::NaturalGift && user.item < gifts.size() && gifts[user.item][0] != 0) {
+		used.power = gifts[user.item][0];
+		used.type = gifts[user.item][1];
+	}
+	return used;
+}
+
 Move charged(const Move &move, const Battler &user) {
 	Move used = move;
 	if ((user.moveEffects & kCharged) != 0 && used.type == Type::Electric) {

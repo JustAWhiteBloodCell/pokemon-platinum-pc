@@ -399,7 +399,7 @@ Result<std::uint16_t> bestEstimate(const Scoring &c, const Battler &b, std::uint
 		if (!aiDamaging(**m) || unestimated(**m)) {
 			continue;
 		}
-		const Move used = sported(charged(hidden(**m, b), b), c.sports);
+		const Move used = sported(charged(hidden(gifted(**m, b, c.data.gifts), b), b), c.sports);
 		auto d = aiEstimate(b, c.target, used, c.data, speed, c.targetSpeed, c.targetScreens, false);
 		if (!d) {
 			return std::unexpected(d.error());

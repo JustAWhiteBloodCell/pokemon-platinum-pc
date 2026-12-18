@@ -69,7 +69,7 @@ constexpr std::uint32_t kGravityFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFla
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 86> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 87> kMeasuredFlags{{
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
 	{Effect::Endure, kChantExpertFlags},  // battle-moves.md, Endure
@@ -119,6 +119,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 86> kMeasuredFlags{{
 	{Effect::PowerSwap, kMagnitudeFlags},  // battle-moves.md, Power Swap and Guard Swap
 	{Effect::GuardSwap, kMagnitudeFlags},
 	{Effect::BellyDrum, kMagnitudeFlags},  // battle-moves.md, Belly Drum
+	{Effect::NaturalGift, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Natural Gift
 	{Effect::Pursuit, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Pursuit
 	{Effect::Swagger, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Swagger
 	{Effect::Recharge, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Hyper Beam

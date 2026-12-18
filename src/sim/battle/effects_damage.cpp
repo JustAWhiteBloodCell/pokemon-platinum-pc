@@ -69,6 +69,41 @@ Result<void> playDamage(Context &c) {
 	return {};
 }
 
+// Natural Gift (battle-moves.md, Natural Gift): with no berry held it fails with a pass and no draw; with one it
+// strikes as a damaging move of the berry's power and type, and a hit uses the berry up.
+Result<void> playNaturalGift(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	if (self.ability == Ability::Klutz || (self.moveEffects & kEmbargoed) != 0) {
+		return fail("battle: Natural Gift with Klutz or under Embargo is not measured");
+	}
+	const Move m = gifted(c.move, self, c.data.gifts);
+	if (m.power == c.move.power && m.type == c.move.type) {
+		const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+		Action a = actionOf(c, target);
+		if (auto hit = aimHits(c, target, c.move); !hit) {
+			return std::unexpected(hit.error());
+		}
+		a.hit = false;
+		c.turn.actions.push_back(a);
+		pass(c.state);
+		return {};
+	}
+	if (((self.moveEffects & kCharged) != 0 && m.type == Type::Electric) || sportsOn(c.state.battlers) != 0) {
+		return fail("battle: Natural Gift beside Charge or a Sport is not measured");
+	}
+	Context g{.state = c.state, .who = c.who, .choice = c.choice, .move = m, .data = c.data,
+	          .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id, .previous = c.previous};
+	const std::size_t before = c.turn.actions.size();
+	auto r = playDamage(g);
+	const bool hit = std::ranges::any_of(c.turn.actions.begin() + static_cast<std::ptrdiff_t>(before),
+	                                     c.turn.actions.end(), [](const Action &a) { return a.hit; });
+	if (r && hit) {
+		c.state.usedItem[c.who] = self.item;
+		self.item = 0;
+	}
+	return r;
+}
+
 // Magnitude (battle-moves.md, Magnitude): one draw picks the power for every target, then the move plays as
 // Earthquake.
 Result<void> playMagnitude(Context &c) {

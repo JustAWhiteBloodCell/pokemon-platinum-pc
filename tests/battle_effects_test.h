@@ -41,6 +41,7 @@ void touchAtFaint();
 void hammerArm();
 void swaps();
 void bellyDrum();
+void naturalGift();
 void chlorophyll();
 void roar();
 void batonPass();

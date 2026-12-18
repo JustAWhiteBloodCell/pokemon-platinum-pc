@@ -24,6 +24,7 @@ constexpr std::uint8_t kSimpleLimit = kNeutralStage + 3;
 // Haze changes nothing when none of the user's stages is below neutral and none of the target's above it (battle.md,
 // Haze).
 // The stages flag 0's Psych Up test reads, and those flag 2's reads (battle-moves.md, Psych Up).
+constexpr std::uint16_t kFirstBerry = 149, kLastBerry = 212;     // the items Natural Gift's AI counts
 constexpr std::uint32_t kDrumHealthy = 51;                       // Belly Drum's HP percent
 constexpr std::uint8_t kSimpleDrumTop = kNeutralStage + 3;         // its stage at -10 with Simple
 constexpr std::array kPsychStages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion};
@@ -34,7 +35,7 @@ bool swapGains(const Scoring &c, std::array<Stage, 2> stages) {
 	return std::ranges::any_of(stages, [&](Stage k) { return c.target.stages[k] > c.self.stages[k]; });
 }
 
-const std::array<Useless, 76> kUselessWhen{{
+const std::array<Useless, 77> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -113,6 +114,11 @@ const std::array<Useless, 76> kUselessWhen{{
 	// Power Swap and Guard Swap unless the target is ahead in one of the two stages (battle-moves.md, Power Swap
 	// and Guard Swap).
 	{Effect::PowerSwap, [](const Scoring &c, const Move &) { return !swapGains(c, {Attack, SpAttack}); }},
+	// Natural Gift without a berry held, the raw item read, or at a target its own type cannot touch (battle-moves.md,
+	// Natural Gift).
+	{Effect::NaturalGift, [](const Scoring &c, const Move &m) {
+		 return c.self.item < kFirstBerry || c.self.item > kLastBerry || untouched(m, c.target, c.data.types);
+	 }},
 	// Belly Drum below 51% of its HP, at Attack +6, or with Simple at +3 or more (battle-moves.md, Belly Drum).
 	{Effect::BellyDrum, [](const Scoring &c, const Move &) {
 		 const std::uint8_t top = c.self.ability == Ability::Simple ? kSimpleDrumTop : kMaxStage;
@@ -319,7 +325,8 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::PriorityDamage, Eff
                                 // no block of their own (~/pt-explainer/out/ability-guess-effects-2.txt)
                                 Effect::BurnAndThaw, Effect::Pursuit, Effect::Stomp, Effect::NeverMiss,
                                 Effect::LowerOwnDefences, Effect::Recoil, Effect::HammerArm,
-                                Effect::PowerSwap, Effect::GuardSwap, Effect::BellyDrum};
+                                Effect::PowerSwap, Effect::GuardSwap, Effect::BellyDrum,
+                                Effect::NaturalGift};
 // The effects with a branch of their own in guessAbilities.
 constexpr std::array kGuessBranches{Effect::LowerAttack, Effect::HarshlyLowerAttack, Effect::LowerSpeed,
                                     Effect::LowerAccuracy, Effect::LowerEvasion, Effect::Confuse, Effect::Swagger,
@@ -497,8 +504,9 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	    target.status != 0) {
 		c.score[s] += score::kUseless;
 	}
-	// A damaging move the chart gives no effect against the target (battle.md, The enemy's choice: flag 0).
-	if (aiDamaging(m) && untouched(m, target, c.data.types)) {
+	// A damaging move the chart gives no effect against the target (battle.md, The enemy's choice: flag 0); Natural
+	// Gift's own block reads it (battle-moves.md, Natural Gift).
+	if (aiDamaging(m) && m.effect != Effect::NaturalGift && untouched(m, target, c.data.types)) {
 		c.score[s] += score::kUseless;
 	}
 	// A move on the AI's sound list at Soundproof, unless the AI has Mold Breaker (battle.md, Abilities).

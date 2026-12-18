@@ -113,6 +113,28 @@ the explainer's reading (`likely`): either gives 124 of 124.
 
 **Not measured, refused by the engine:** Simple on the user.
 
+## Natural Gift
+
+**Effect 222** (Natural Gift 363) strikes as a damaging move with the power and type of the user's held berry, item
+record bytes 7 and 8 bits 0-4 (items.md), and a hit uses the berry up (Recycle gives it back; a miss keeping it is a
+`guess`). With no berry held it
+makes its accuracy draw and fails, with a pass. The trainer's AI reads the move with the berry's power and type, both
+for its damage estimates and for flag 0's chart test. Flag 0 gives -10 when the user's raw held item is not one of
+items 149-212 (the berries), or when the berry's type has no effect on the target; the general -10 for a damaging
+move without effect is not added to it. No other flag reads it (the explainer:
+`~/pt-explainer/out/shared-effects-218-243-244-222-142.txt`, which guessed the AI judged the move's own Normal type).
+
+`confirmed` by `battle_turns.py`'s ngift cases, which record each battler's held item on a `held` line: the
+player's at the wild Starly holding Razz, Tamato or Pomeg Berry or nothing, and holding Tamato at a Ghost Starly; the
+trainer's beside Tackle under flags 0x07 holding Razz Berry or nothing at a Normal or a Ghost player, and holding a
+berry whose type cannot touch the player (Rabuta at a Normal player, Hondew at a Flying one): 27 cases, 89 of 89
+turns the same. With the berry kept, 59 of 73; failing before the accuracy draw, 50 of 67; the AI reading power 1
+Normal, 73 of 77; without flag 0's -10, 75 of 82; with the general -10 added, 74 of 79. The turn lines carry no held
+item, so the use-up shows in the next turn's failure.
+
+**Not measured, refused by the engine:** Klutz or Embargo on the user (the explainer reads both as hiding the
+berry, `guess`), Natural Gift beside Charge or a Sport, and in a double battle.
+
 ## Belly Drum
 
 **Effect 142** (Belly Drum 187) makes no draw. It fails when the user's Attack is at +6 or its HP is half its maximum
