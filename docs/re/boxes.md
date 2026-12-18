@@ -4,14 +4,15 @@ What the game keeps in the boxes and what its box app (command 171, overlay 19) 
 [saves.md](saves.md#boxes); this page adds the app's rules. How our code makes them:
 [design/boxes.md](../design/boxes.md).
 
-Evidence: everything here is the explainer's reading of the game's code (2026-12-14), `likely`, unless a row says
-otherwise. No harness run checks the rules yet; the checks to run are at the end.
+Evidence: the explainer's reading of the game's code (2026-12-14 and 2026-12-18), `likely`, unless a row says
+otherwise. `tools/harness/box_deposit.py` confirms a deposit, the last member's refusal, a withdrawal and the full
+party's refusal in the game; the other checks to run are at the end.
 
 ## Command 171
 
 | What | Value | Confidence |
 |---|---|---|
-| Operand | One byte, the app's mode. The PC's script passes 0-4 from its list; 0 deposit, 1 withdraw, 2 move Pokémon, 3 move items, 4 compare are a `guess` | `likely` for the byte |
+| Operand | One byte, the app's mode, kept at the app's context + 0x48. The PC's script passes 0-4 from its list: 0 deposit, 1 withdraw, 2 move Pokémon, 3 move items, 4 compare | `confirmed` for 0 and 1 by `box_deposit.py` (the context's + 0x48 reads them, and each opens as below); `likely` for 2-4 |
 | The wait | The script holds until the app has closed | `likely` |
 | Written back | Nothing to a script variable. When the app reports that something moved, game record 11 counts one more (`guess`: what the result means) | `likely` |
 | After | The PC's script runs 161 (the field starts again) and 779 | `likely` |
@@ -35,16 +36,36 @@ A Pokémon put into a box:
 - if it is Shaymin (492), goes in as its Land Forme (form 0), its stats worked out again;
 - keeps no HP or status, as the box form has neither; withdrawn, it has full HP and no status (`guess`).
 
+## The app
+
+What the app shows and how it is played (the explainer's reading, `likely`, but where marked):
+
+- Its graphics are in `graphic/box.narc` (145 members: the screen's pieces, then 33 wallpapers of three members each
+  from 0x1D), the Pokémon icons in `poketool/icongra/pl_poke_icon.narc`, held items' icons in
+  `itemtool/itemdata/item_icon.narc`, the message window in `graphic/pl_winframe.narc`. Its text is message bank 19
+  (46 messages) and bank 18 (80 labels).
+- The box is 6 columns by 5 rows of 24 × 24 cells, the first icon's centre at (112, 40). The party panel has two
+  columns: from slot 0, Right goes to slot 1 and Down to slot 2 (`confirmed` by `box_deposit.py`).
+- The cursor opens on party slot 0 in mode 0 and on box slot 0 in mode 1 (`confirmed`), on the compare panel in mode 4,
+  else in the box.
+- A on a Pokémon shows message 7 and a menu by mode: deposit STORE, SUMMARY, MARK, RELEASE, CANCEL; withdraw
+  WITHDRAW, SUMMARY, MARK, RELEASE, CANCEL; move MOVE (or PLACE, SHIFT when holding one), SUMMARY, ITEM (not for an
+  egg), WITHDRAW or STORE, MARK, RELEASE, CANCEL. STORE asks the box (message 19, a chooser starting at the current
+  box). The first entry is the first in the menu (`confirmed` for STORE and WITHDRAW).
+- B asks "Continue Box operations?" with Yes and No; No closes the app (`confirmed`).
+- The store and the withdrawal write the box block at once, not when the app closes (`confirmed`: box 1 slot 0
+  holds the Pokémon on the frame after the store's A).
+
 ## The rules
 
 The app's messages are its own numbers, not message ids.
 
 | Action | Refused when, in this order | Message |
 |---|---|---|
-| Deposit | The party's last able member: fewer than two members that are not eggs and have HP, and the one taken has HP (an egg or a fainted one goes) | 6 |
+| Deposit | The party's last able member: fewer than two members that are not eggs and have HP, and the one taken has HP (an egg or a fainted one goes) | 6, "That's your last Pokémon!" (`confirmed` for a lone member by `box_deposit.py`; the egg and fainted cases `likely`) |
 | | It holds Mail (an item in the game's Mail list) | 0x1E |
 | | The box chosen is full; nothing moves | 0xD |
-| Withdraw | Six in the party | 5 |
+| Withdraw | Six in the party | 5 (`confirmed` by `box_deposit.py`: both stay) |
 | Release | An egg | 0x1F |
 | | It holds Mail | 0x1E |
 | | A party field (+0xA2) is not 0; what that field is was not read (`guess`) | 0x1D |
@@ -56,9 +77,8 @@ no rule beyond the party's last able member when it leaves the party.
 
 ## Checks to run
 
-- 171 with mode m: break where it starts the app and read the mode m in its block.
 - A deposit with one able member and an egg: refused (6). The able one fainted, with two others able: allowed.
 - Mail held: deposit refused (0x1E); another item: allowed.
-- A full current box: deposit refused (0xD); another box: allowed. Withdraw with six: refused.
+- A full current box: deposit refused (0xD); another box: allowed.
 - Box a Pokémon with spent PP: the slot's PP is the most. Box a Sky Forme Shaymin: form 0.
 - Release the only Pokémon knowing Surf: refused; teach Surf to another: allowed.
