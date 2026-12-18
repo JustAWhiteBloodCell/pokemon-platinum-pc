@@ -32,7 +32,7 @@ the commands of their zones' script files, counted by `pt_story`; [story](docs/r
 | 🟡 | People and scripts | 625 of 720 commands; 3,474 of 4,079 scripts run to their end | Scripts and level scripts run as the game runs them; trainers see the player, show the "!" and walk up, hidden ones pop out ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | 821 of 927 trainers | Trainer battles, singles and multi, match the game turn by turn; what is played is counted in [battle](docs/re/battle.md#coverage) |
 | ✅ | Trades | 4 of 4 trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
-| 🟡 | Menus | 8 of 19 screens scripts open | Field, list and choice menus; the party, bag, mart, save and naming screens; egg hatch, move tutors, Hall of Fame and credits ([field menus](docs/design/field-menus.md)) |
+| 🟡 | Menus | 9 of 19 screens scripts open | Field, list and choice menus; the party, bag, mart, save and naming screens; egg hatch, move tutors, Hall of Fame and credits ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | 6 of 7 screens | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | 23 of 38 sections | Read and written as the game does, records, score and Fashion Case included; a new game's save loads in the game ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | 17 of 27 kinds of sound | Music, sound effects and cries in the field, Rowan's talk, the starter choice and battles, moves' sounds included ([play audio](docs/design/play-audio.md)) |
