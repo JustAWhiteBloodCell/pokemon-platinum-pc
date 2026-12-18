@@ -2820,6 +2820,16 @@ CASES.update({f"fswipe{flags:x}-{hp}-{k}": Case(TRAINER, (0xE1000000 + 0x4D5E6F7
                                                 & 0xFFFFFFFF,
                                                 None, 5, {**SWIPE_EDITS, (0, HP): u16(hp)}, flags=flags)
               for flags in (0x05, 0x07) for hp in (200, 12, 6) for k in range(4)})
+# Lucky Chant beside Tackle for the trainer's Pokémon under flags 0x05 and 0x07, its HP at 200, 100 and 40 of 200.
+CASES.update({f"chant{flags:x}-{hp}-{k}": Case(TRAINER, (0xE2000000 + 0x4D5E6F7 * k + hp * 0x1000 + flags) & 0xFFFFFFFF,
+                                               None, 8, {**LONG, (1, 0x0C): u16(33) + u16(LUCKY_CHANT),
+                                                         (1, 0x2C): bytes([30, 30]), (1, HP): u16(hp)}, flags=flags)
+              for flags in (0x05, 0x07) for hp in (200, 100, 40) for k in range(4)})
+# The same at full HP against the player's Slash (163), a move with a high critical-hit chance, after its first use.
+CASES.update({f"chantslash{flags:x}-{k}": Case(TRAINER, (0xE3000000 + 0x4D5E6F7 * k + flags) & 0xFFFFFFFF, None, 8,
+                                               {**LONG, (1, 0x0C): u16(33) + u16(LUCKY_CHANT),
+                                                (1, 0x2C): bytes([30, 30]), **player_move(163, 20)}, flags=flags)
+              for flags in (0x05, 0x07) for k in range(6)})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

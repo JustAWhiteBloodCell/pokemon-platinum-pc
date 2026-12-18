@@ -3253,8 +3253,21 @@ counter, so it covers the turn it is used and four more. Used again while the co
 counter is not renewed. While it lasts, a hit on that side still takes its critical-hit draw, but is never critical.
 After the move, a single battle draws as after a stat move: 4 values, or a miss's 2 when it fails. A double battle
 makes a pass, then one at the end; a failed one makes only the pass at the end. In the trainer's scoring, flag 0 takes
-10 off with Lucky Chant already on the trainer's side (the explainer's reading). Flags other than 0, 1, 5 and 7 are
+10 off with Lucky Chant already on the trainer's side (the explainer's reading). Flags other than 0, 1, 2, 5 and 7 are
 refused with it.
+
+**Flag 2** has a block of its own for it and no general part for status moves
+(`~/pt-explainer/out/luckychant-flag2.txt`). Each path ends the block:
+
+- below 70% of its own HP: -1, no draw;
+- else, when the target has been seen using a move of effect 43, 200 or 209 (a high critical-hit chance: Slash,
+  Blaze Kick, Cross Poison and the others): +1, no draw;
+- else one draw: +1 when its low byte is below 64.
+
+`confirmed`: `battle_turns.py`'s chant cases under flags 0x05 and 0x07, Lucky Chant beside Tackle with the trainer's
+Pokémon at 200, 100 and 40 of 200 HP, eight turns: 24 cases, 192 of 192 turns the same; and the chantslash cases, the
+same at full HP against the player's Slash: 12 cases, 96 of 96. With no block, 16 of 40; with +1 at 64 or more, 149
+of 155; without the seen-move test, 12 of 24 of the Slash cases.
 
 `confirmed`: `battle_turns.py`'s chant cases: the player's Lucky Chant every turn and the trainer's Pokémon's beside
 Tackle (flags 0x23), 12 cases, 120 of 120 turns; in the wild battle, where critical hits are drawn, the player's
