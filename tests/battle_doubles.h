@@ -33,6 +33,7 @@ void multis();
 void sorting();
 void passes();
 void followMe();
+void lightningRod();
 void metronome();
 void sideAndSelf();
 void gravityAndMimic();

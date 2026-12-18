@@ -227,6 +227,31 @@ Result<unsigned> pressured(const BattleState &state, std::uint8_t who, const Mov
 	return holds(static_cast<std::uint8_t>(who ^ 1)) ? 1u : 0u;
 }
 
+// Lightning Rod in a double battle (battle-doubles.md, Lightning Rod): an Electric move aimed at one battler goes to
+// the first in turn order, other than its user, that stands with the ability, unless the user has Normalize or Mold
+// Breaker. No draw. Beside Follow Me on the other side it is not measured.
+Result<void> drawnToRod(const BattleState &s, std::uint8_t who, const Move &m, const std::array<std::uint8_t, 4> &order,
+                        Choice &choice) {
+	const std::uint8_t self = s.battlers[who].ability;
+	const std::uint8_t follow = s.followed[(who + 1u) % kSides];
+	if (s.count < kDoubleCount || m.type != Type::Electric || self == Ability::Normalize ||
+	    self == Ability::MoldBreaker || (m.target != Target::Chosen && m.target != Target::RandomFoe)) {
+		return {};
+	}
+	const auto *holder = std::ranges::find_if(order, [&](std::uint8_t b) {
+		return b != who && b < s.count && standing(s, b) && s.battlers[b].ability == Ability::LightningRod;
+	});
+	if (holder == order.end()) {
+		return {};
+	}
+	if (m.target == Target::RandomFoe || !standing(s, choice.target) || (follow != kNoBattler && standing(s, follow))) {
+		return fail("battle: Lightning Rod beside a move at a random foe or a fallen target, or Follow Me, is not "
+		            "measured");
+	}
+	choice.target = *holder;
+	return {};
+}
+
 }  // namespace
 
 Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data &data,
@@ -303,6 +328,9 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	const std::uint16_t previous = state.used[who];
 	state.used[who] = id;
 	const Move used = sported(charged(hidden(m, self), self), sportsOn(std::span(state.battlers).first(state.count)));
+	if (auto r = drawnToRod(state, who, used, speedOrder, choice); !r) {
+		return r;
+	}
 	Context c{.state = state, .who = who, .choice = choice, .move = used, .data = data, .speedOrder = speedOrder,
 	          .turn = turn, .biding = biding, .id = id,
 	          .previous = previous};

@@ -460,3 +460,24 @@ void earthquake() {
 	l.battlers[2].ability = raw(Ability::Levitate);
 	PT_CHECK(!step(l, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 }
+
+// Lightning Rod (battle-doubles.md, Lightning Rod): an Electric move at one foe goes to the battler with the ability,
+// the user's own partner too; with Mold Breaker it does not.
+void lightningRod() {
+	Data d = data();
+	constexpr std::uint16_t kShock = 91;  // not the ROM's number
+	d.moves[kShock] = d.moves[33];
+	d.moves[kShock].type = raw(Type::Electric);
+	for (const std::uint8_t holder : {std::uint8_t{3}, std::uint8_t{2}}) {
+		for (const bool breaks : {false, true}) {
+			BattleState s = four(20, 10, 19, 9, 0x10D0);
+			s.battlers[0].moves = {kShock, 0, 0, 0};
+			s.battlers[2].moves = s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+			s.battlers[holder].ability = raw(Ability::LightningRod);
+			s.battlers[0].ability = breaks ? raw(Ability::MoldBreaker) : 0;
+			auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+			const std::uint8_t struck = breaks ? 1 : holder;
+			PT_CHECK(t && s.battlers[struck].hp < s.battlers[struck].maxHp);
+		}
+	}
+}

@@ -705,6 +705,21 @@ CASES.update({
 	                             {**moves(0, 33, 33), **moves(2, TORMENT, 33), **PLAIN_FOES, **SOLID}, multi=True)
 	   for k in range(6)},
 })
+# Lightning Rod (31; battle-doubles.md, Lightning Rod): Thunder Shock (84) beside Tackle for player battler 0 with the
+# ability on Magnemite, on Ralts or on player battler 2 (its own partner); and for Magnemite with Thunder Shock beside
+# Tackle, Ralts with Tackle and Growl, the ability on player battler 2 or on Ralts (Magnemite's partner). Six turns at
+# 300 HP.
+LIGHTNING_ROD, THUNDER_SHOCK = 31, 84
+ROD_AT = {"magnemite": {(1, ABILITY): bytes([LIGHTNING_ROD])}, "ralts": {(3, ABILITY): bytes([LIGHTNING_ROD])},
+          "ally": {(2, ABILITY): bytes([LIGHTNING_ROD])}}
+CASES.update({
+	**{f"rod-player-{at}{k}": Case((0xBD000000 + 0x2F4051F * k + i * 0x100000) & 0xFFFFFFFF, 6,
+	                               {**moves(0, THUNDER_SHOCK, 33), **moves(2, 33, 33), **PLAIN_FOES, **SOLID, **edit})
+	   for i, (at, edit) in enumerate(ROD_AT.items()) for k in range(4)},
+	**{f"rod-foes-{at}{k}": Case((0xBE000000 + 0x30516A1 * k + i * 0x100000) & 0xFFFFFFFF, 6,
+	                             {**PLAYER, **moves(1, THUNDER_SHOCK, 33), **moves(3, 33, 45), **SOLID, **edit})
+	   for i, (at, edit) in enumerate(ROD_AT.items()) if at != "magnemite" for k in range(4)},
+})
 # Curse (174, effect 109): a Ghost user pays half its maximum HP to curse a foe, which then loses a quarter of its
 # maximum HP at each turn's end; any other user's Speed falls and its Attack and Defence rise. For the player battlers
 # (Curse beside Tackle; and a Ghost, by its type bytes, at 999 HP with Curse beside Tackle) against Growl and Leer

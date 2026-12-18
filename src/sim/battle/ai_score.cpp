@@ -39,9 +39,17 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 		return c.partner != nullptr &&
 		       std::ranges::find(c.partner->moves, raw(MoveId::HelpingHand)) != c.partner->moves.end();
 	};
+	// An Electric move but Discharge: -10 when the AI's own partner has Lightning Rod; none for the target's partner
+	// with it, unless that partner is Ground, which is not measured (battle-doubles.md, Lightning Rod).
 	const auto rod = [](const Battler *b) { return b != nullptr && b->ability == Ability::LightningRod; };
-	if (m.kind == MoveKind::Status && m.type == Type::Electric && (rod(c.partner) || rod(c.targetPartner))) {
-		return fail("battle: trainer AI flag 7 with an Electric status move beside Lightning Rod is not measured");
+	const auto grounded = [](const Battler *b) { return b->types[0] == Type::Ground || b->types[1] == Type::Ground; };
+	if (m.type == Type::Electric && c.self.moves[s] != raw(MoveId::Discharge)) {
+		if (rod(c.targetPartner) && grounded(c.targetPartner)) {
+			return fail("battle: trainer AI flag 7 with an Electric move beside a Ground Lightning Rod is not measured");
+		}
+		if (rod(c.partner)) {
+			c.score[s] += score::kUseless;
+		}
 	}
 	if (const auto *t = std::ranges::find_if(kStatusTerms, [&](const auto &row) { return m.effect == row.first; });
 	    t != kStatusTerms.end()) {

@@ -213,6 +213,23 @@ standing (the replay's 4 retargets); (e) the per-target order, `confirmed` for G
 rule, `confirmed` for these moves; (a) positions, (b) send-outs with a fainted member, (d) the 3/4 damage and the
 trainer's replacements in (h) (trainer 368 has none) are not run; the player's are, above.
 
+**Lightning Rod.** In a double battle an Electric move aimed at one battler (target kind 0) goes to the first
+battler in turn order, other than its user, that stands with Lightning Rod, the user's own partner too; the user's
+Normalize or Mold Breaker stops it, and so does Follow Me up on the other side. No draw. In a single battle the only
+other battler is the target, so the ability does nothing (no immunity, no raise in this game). The trainer's AI,
+flag 7, gives an Electric move but Discharge -10 when its own partner has Lightning Rod; it gives nothing for the
+target's partner with it (the explainer read -1 there, and -8 more for a Ground partner). The explainer:
+`~/pt-explainer/out/lightningrod-stormdrain-single.txt`, `doubles-ai-2.txt`.
+
+`confirmed` by `battle_doubles.py`'s rod cases: player battler 0's Thunder Shock beside Tackle with Lightning Rod on
+Magnemite, on Ralts and on player battler 2, and Magnemite's Thunder Shock beside Tackle with it on player battler 2
+and on Ralts: 20 cases, 120 of 120 turns the same, the foes' choices included. With no redirect, 70 of 120; with
+only foes drawing the move, 96 of 120; without the -10, 115 of 120; with the -1 at the target's partner, 119 of 120.
+
+**Not measured, refused by the engine:** Lightning Rod beside Follow Me, beside an Electric move at a random foe
+(target kind 2) or at a fallen target, and the AI's Electric move beside a Ground target's partner with it. Storm
+Drain, its Water twin by the explainer's reading, is refused in a double battle.
+
 ## Multi battles
 
 Command 672 (Jubilife's script 4) starts a battle of type 0x4B: the player and a partner trainer against two

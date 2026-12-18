@@ -554,6 +554,7 @@ int main() {
 	battleKinds();
 	passes();
 	followMe();
+	lightningRod();
 	metronome();
 	sideAndSelf();
 	gravityAndMimic();

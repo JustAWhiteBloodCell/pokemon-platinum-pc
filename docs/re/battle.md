@@ -7,7 +7,7 @@ holds up: 834 of the 927 trainers use only played moves, and 805 single battles 
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
 abilities, for each of its moves), 819 of the 927 have nothing refused up front; of the 530 the story meets,
-462. Of the story's 124 places, 97 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+465. Of the story's 124 places, 97 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -1599,8 +1599,8 @@ knowledge, a `guess` for each until a harness run plays it.
 
 Refused always: Color Change, Wonder Guard, Poison Point, Forecast, Tangled Feet, Download, Iron Fist, Poison Heal,
 Stall, Tinted Lens, Slow Start and Bad Dreams. Played below: Adaptability, Marvel Scale, Dry Skin, Filter and Solid Rock, Rough Skin, Speed Boost, Anger Point, Scrappy, Forewarn; Huge Power with Pure Power. Played in their own sections: Skill Link (Multi-hit
-moves), Compound Eyes and Truant (above). Refused only where they act: Lightning Rod, Plus, Minus and Storm Drain in
-a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status;
+moves), Compound Eyes and Truant (above); Lightning Rod in battle-doubles.md, Lightning Rod. Refused only where they
+act: Plus, Minus and Storm Drain in a double battle; Sticky Hold, Gluttony and Unburden with a held item; Shed Skin and Early Bird with a status;
 Aftermath as its battler faints; Shadow Tag, Arena Trap and Magnet Pull at a run or a switch. Played or refused
 where they act, by the code that reads them: the rest, among them the pinch abilities, Levitate, Synchronize and the
 weather abilities. Stench, Illuminate, Pickup, Honey Gather, Anticipation and Frisk do nothing the battle reads

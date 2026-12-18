@@ -556,7 +556,7 @@ risen target gets flag 0's -10 for a move that cannot touch. This is the explain
 choices in the cases agree with it.
 
 **Not measured, refused by the engine:** Magnet Rise by a battler rooted by Ingrain (the explainer says it
-fails), flag 7 with an Electric status move beside Lightning Rod, and the trainer's AI with effect 252 under
+fails), and the trainer's AI with effect 252 under
 flags past 0, 1, 5 and 7. A switch or a faint clears both words (`guess`: no case switched). Gravity and Iron
 Ball are not played.
 
@@ -1844,7 +1844,7 @@ down by 1, and at 0 the bit goes, so the boost lasts the rest of the turn of the
 switch clears both, Baton Pass too (`likely`, from the explainer: `~/pt-explainer/out/effect-174.txt`).
 
 The AI scores Charge as a status move: the sound load under flag 0, flag 1's draw at a target 4 times weak to
-Electric (refused), and flag 7's Electric block (Lightning Rod beside, refused). Its damage estimate for a charged
+Electric (refused), and flag 7's Electric block (battle-doubles.md, Lightning Rod). Its damage estimate for a charged
 battler's Electric moves takes the double power, as the battle's routine reads the bit.
 
 `confirmed`: `battle_doubles.py`'s charge cases, Charge beside ThunderShock and ThunderShock beside Charge for the
