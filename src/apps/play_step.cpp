@@ -90,6 +90,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	if (!*torn && !battling) {
 		*torn = liftStep(state, scripts, sounds);
 	}
+	// So does a push of the Veilstone Gym's bags, and its slide.
+	if (!*torn && !battling) {
+		*torn = bagStep(state, scripts, pad);
+	}
 	auto next = *torn ? rom::Result<sim::FieldState>(std::move(**torn))
 			  : battling ? rom::Result<sim::FieldState>(state)
 						 : field_->step(state, pad, scripts);

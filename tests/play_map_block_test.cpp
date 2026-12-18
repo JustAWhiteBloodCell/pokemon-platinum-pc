@@ -1,8 +1,10 @@
 // The map block's kinds in play (docs/design/map-blocks.md).
 
+#include <algorithm>
 #include <cstdio>
 
 #include "apps/play.h"
+#include "sim/map_block.h"
 #include "play.h"
 #include "rom_fixture.h"
 
@@ -45,6 +47,51 @@ void darkRooms(const rom::Image &image, const apps::PlayOptions &base) {
 												 s.direction == static_cast<std::uint8_t>(sim::Facing::Down)
 										   : seen < 0);
 	}
+}
+
+// Kind 4's push (tools/harness/map_block_bags.py): in Veilstone Gym zone 133 the bag at (16, 10) slides right 2 tiles
+// to the wall at 19 when the player at (15, 10), facing it, holds the pad right. It is on (18, 10) 93 frames after the
+// push's first frame, and the player is held 104 frames more.
+void bagPush(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kGym = 133;
+	apps::PlayOptions options = base;
+	options.zone = kGym;
+	options.at = std::array<std::int32_t, 2>{15, 10};
+	options.facing = sim::Facing::Right;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		std::printf("play_test: zone 133: %s\n", game.error().message.c_str());
+		return;
+	}
+	apps::Game &g = **game;
+	for (int k = 0; k < 10; ++k) {
+		PT_CHECK(g.step({}).has_value());
+	}
+	const auto bagAt = [&](std::int32_t x) {
+		return std::ranges::any_of(g.state().people, [&](const sim::Person &p) {
+			return p.id == sim::map_block::kBagId && p.x == x && p.z == 10;
+		});
+	};
+	PT_CHECK(g.scripts().veilstoneBlock && bagAt(16) && !g.state().bagSlide);
+	int on = -1, freed = -1;
+	for (int k = 0; k < 300 && freed < 0; ++k) {
+		auto stepped = g.step(sim::FieldInput{1, 0, false, false});
+		PT_CHECK(stepped.has_value());
+		if (!stepped) {
+			std::printf("play_test: zone 133: %s\n", stepped.error().message.c_str());
+			return;
+		}
+		if (on < 0 && bagAt(18)) {
+			on = k;
+		}
+		if (on >= 0 && !g.state().bagSlide && freed < 0) {
+			freed = k;
+		}
+	}
+	std::printf("play_test: zone 133: bag on (18, 10) at %d, player free at %d, at (%d, %d)\n", on, freed,
+				g.state().x, g.state().z);
+	PT_CHECK(on == sim::map_block::slideEnds(2) && freed == on + sim::map_block::kSlideAfter && g.state().x == 15);
 }
 
 }  // namespace pt::play_test

@@ -111,4 +111,80 @@ std::uint8_t slideLength(const Veilstone &gym, BagTile from, Facing way) {
 	}
 }
 
+namespace {
+
+std::array<int, 2> step(Facing way) {
+	return {way == Facing::Left ? -1 : way == Facing::Right ? 1 : 0, way == Facing::Up ? -1 : way == Facing::Down ? 1 : 0};
+}
+
+}  // namespace
+
+void placeBags(const Veilstone &gym, FieldState &field, bool block) {
+	const auto isBag = [](const Person &p) { return p.id == kBagId && p.index >= kBagFirstIndex; };
+	if (!block) {
+		std::erase_if(field.people, isBag);
+		return;
+	}
+	if (std::ranges::any_of(field.people, isBag)) {
+		return;
+	}
+	std::uint16_t index = kBagFirstIndex;
+	const auto place = [&](BagTile t) {
+		Person p;
+		p.index = index++;
+		p.id = kBagId;
+		p.look = kBagLook;
+		p.x = t.x, p.z = t.z, p.y = field.y;
+		p.facing = Facing::Up;
+		p.scriptless = true;
+		field.people.push_back(p);
+	};
+	std::ranges::for_each(gym.fixed, place);
+	std::ranges::for_each(gym.pushable, place);
+}
+
+std::optional<BagSlide> bagPush(const Veilstone &gym, const FieldState &field, Facing way) {
+	if (field.motion != Motion::Stand || field.facing != way || field.bagSlide) {
+		return std::nullopt;
+	}
+	const auto [dx, dz] = step(way);
+	const std::int32_t x = field.x + dx, z = field.z + dz;
+	if (x < 0 || z < 0 || x >= static_cast<std::int32_t>(kGridSide) || z >= static_cast<std::int32_t>(kGridSide)) {
+		return std::nullopt;
+	}
+	const BagTile tile{static_cast<std::uint8_t>(x), static_cast<std::uint8_t>(z)};
+	const auto bag = std::ranges::find_if(field.people, [&](const Person &p) {
+		return p.id == kBagId && !p.hidden && p.x == x && p.z == z;
+	});
+	if (bag == field.people.end() || std::ranges::contains(gym.fixed, tile)) {
+		return std::nullopt;
+	}
+	const std::uint8_t tiles = slideLength(gym, tile, way);
+	if (tiles == 0) {
+		return std::nullopt;
+	}
+	return BagSlide{bag->index, static_cast<std::uint8_t>(way), tiles, 0};
+}
+
+bool slideFrame(FieldState &field) {
+	if (!field.bagSlide) {
+		return false;
+	}
+	BagSlide &slide = *field.bagSlide;
+	++slide.frame;
+	if (slide.frame == slideEnds(slide.tiles)) {
+		const auto [dx, dz] = step(static_cast<Facing>(slide.way));
+		const auto bag = std::ranges::find(field.people, slide.person, &Person::index);
+		if (bag != field.people.end()) {
+			bag->x += dx * slide.tiles;
+			bag->z += dz * slide.tiles;
+		}
+	}
+	if (slide.frame >= slideEnds(slide.tiles) + kSlideAfter) {
+		field.bagSlide.reset();
+		return false;
+	}
+	return true;
+}
+
 }  // namespace pt::sim::map_block

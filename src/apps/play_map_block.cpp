@@ -1,4 +1,5 @@
-// The map block's kinds in play's step (docs/design/map-blocks.md, Hooks in play's step): the Canalave Gym's lifts.
+// The map block's kinds in play's step (docs/design/map-blocks.md, Hooks in play's step): the Canalave Gym's lifts and
+// the Veilstone Gym's bags.
 
 #include "apps/play.h"
 
@@ -26,10 +27,41 @@ std::optional<sim::FieldState> Game::liftStep(const sim::FieldState &state, scri
 	return next;
 }
 
+std::optional<sim::FieldState> Game::bagStep(const sim::FieldState &state, const script::ScriptState &scripts,
+											 const sim::FieldInput &pad) const {
+	if (state.bagSlide) {
+		sim::FieldState next = state;
+		++next.frames;
+		map_block::slideFrame(next);
+		return next;
+	}
+	// Kind 4's push (map-blocks.md, Kind 4): standing still, no script running, the pad held the way the player faces.
+	if (!scripts.veilstoneBlock || !veilstone_ || !scripts.contexts.empty() || (pad.dx == 0 && pad.dz == 0)) {
+		return std::nullopt;
+	}
+	// Only one axis counts, z first (sim::FieldInput).
+	const sim::Facing way = pad.dz < 0   ? sim::Facing::Up
+							: pad.dz > 0 ? sim::Facing::Down
+							: pad.dx < 0 ? sim::Facing::Left
+										 : sim::Facing::Right;
+	const auto slide = map_block::bagPush(*veilstone_, state, way);
+	if (!slide) {
+		return std::nullopt;
+	}
+	sim::FieldState next = state;
+	++next.frames;
+	next.bagSlide = slide;
+	return next;
+}
+
 void Game::liftAfter(const sim::FieldState &state, sim::FieldState &next, script::ScriptState &scripts,
 					 std::vector<std::uint16_t> &sounds) const {
+	if (veilstone_) {
+		map_block::placeBags(*veilstone_, next, scripts.veilstoneBlock);  // kind 4's bags (map-blocks.md, Kind 4)
+	}
 	if (next.zone != state.zone) {
 		next.liftRide.reset();
+		next.bagSlide.reset();
 		return;
 	}
 	// Kind 3's step hook (map-blocks.md, Kind 3): a walk that ends on a lift's tile, at its height, rides it.

@@ -586,7 +586,7 @@ enum class Command : std::uint16_t {
 	SetUpLift = 603,
 	RideLift = 604,
 	LiftMovable = 605,
-	ClearMapBlock = 372,
+	SetBagsBlock = 372,
 	Hatch = 428,
 	ShowSaveInfo = 705,
 	HideSaveInfo = 706,

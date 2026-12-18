@@ -233,6 +233,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{canalave.error().message});
 	}
 	game->canalave_ = std::move(*canalave);
+	auto veilstone = sim::map_block::readVeilstone(image);
+	if (!veilstone) {
+		return std::unexpected(Error{veilstone.error().message});
+	}
+	game->veilstone_ = std::move(*veilstone);
 	for (const formats::item::Item &item : game->wildWorld_->items) {
 		game->prices_.push_back(item.price);
 	}

@@ -172,6 +172,41 @@ void bags() {
 	PT_CHECK(!parseVeilstone(table, Blob(kFixed * kBagBytes, 0), Blob(kGridSide * kGridSide, 0)));
 }
 
+// The push: standing at (3, 5) facing right with a bag at (4, 5), the bag slides 4 tiles; it is on (8, 5) from frame
+// 125 and the slide ends kSlideAfter later. A fixed bag, a bag that would not move, a walk or another way pushes none.
+void bagPushes() {
+	const Veilstone gym = veilstone();
+	FieldState f;
+	f.x = 3, f.z = 5, f.facing = Facing::Right;
+	Person bag;
+	bag.index = 7, bag.id = kBagId, bag.x = 4, bag.z = 5;
+	f.people = {bag};
+	const auto slide = bagPush(gym, f, Facing::Right);
+	PT_CHECK((slide == BagSlide{7, static_cast<std::uint8_t>(Facing::Right), 4, 0}));
+	PT_CHECK(!bagPush(gym, f, Facing::Left));
+	FieldState walking = f;
+	walking.motion = Motion::Walk;
+	PT_CHECK(!bagPush(gym, walking, Facing::Right));
+	FieldState stuck = f;
+	stuck.x = 5, stuck.people[0].x = 6;  // (6, 5) lets a bag go only up or down
+	PT_CHECK(!bagPush(gym, stuck, Facing::Right));
+	FieldState fixedBag = f;
+	fixedBag.x = 5, fixedBag.z = 7, fixedBag.facing = Facing::Down, fixedBag.people[0].x = 5, fixedBag.people[0].z = 8;
+	PT_CHECK(!bagPush(gym, fixedBag, Facing::Down));
+	f.bagSlide = slide;
+	int on = -1, frames = 0;
+	while (slideFrame(f)) {
+		++frames;
+		if (on < 0 && f.people[0].x == 8) {
+			on = frames;
+		}
+	}
+	PT_CHECK(on == slideEnds(4) && frames + 1 == slideEnds(4) + kSlideAfter && !f.bagSlide && f.people[0].z == 5);
+	f.bagSlide = BagSlide{7, 3, 4, 20};
+	auto back = load(save(f));
+	PT_CHECK(back && back->bagSlide == f.bagSlide);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -219,6 +254,7 @@ int main() {
 	rides();
 	saved();
 	bags();
+	bagPushes();
 	playersRom();
 	return test::finish("map_block_test");
 }

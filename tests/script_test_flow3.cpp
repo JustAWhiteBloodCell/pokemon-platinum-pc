@@ -404,7 +404,8 @@ void flow3() {
 		Builder zf(1);
 		zf.entry(0);
 		zf.op(clearMapBlock).op(cmd::end);
-		PT_CHECK(runAll(ws, zf.done()) && !ws.waterLevel);
+		PT_CHECK(runAll(ws, zf.done()) && !ws.waterLevel && ws.veilstoneBlock);  // kind 4, the bags' push
+		PT_CHECK(script::load(script::save(ws)) == ws);
 		// 752 gives the block kind 10 and empties it (script_hearthome_lift.py).
 		ws.liftUp = true;
 		Builder tf(1);

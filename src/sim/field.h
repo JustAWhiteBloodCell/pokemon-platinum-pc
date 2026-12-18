@@ -457,6 +457,7 @@ struct FieldState {
 	distortion::State distortionField{};
 	// A ride of the Canalave Gym's lifts, the map block's kind 3 (docs/design/map-blocks.md, State).
 	std::optional<map_block::Ride> liftRide{};
+	std::optional<map_block::BagSlide> bagSlide{};  // the Veilstone Gym's bag being pushed
 	// A filled hole's zone script to start (Fall), set by the step and started by play in the same step.
 	std::optional<std::uint16_t> holeScript{};
 	// The lift of 603 and 604 under the player, as the script set it up and rode it (field-movement.md, Lifts).

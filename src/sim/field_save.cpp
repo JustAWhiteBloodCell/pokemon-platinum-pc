@@ -9,6 +9,7 @@
 #include "fs/tree.h"
 #include "script/movement.h"
 #include "sim/field_parts.h"
+#include "sim/map_block.h"
 
 namespace pt::sim {
 
@@ -22,7 +23,7 @@ constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7 + 6;  // plane, region, tu
 // The Canalave Gym's lift ride (map_block::Ride): a flag, the lift and the frame.
 constexpr std::size_t kLiftRideSize = 1 + 1 + 2;
 constexpr std::uint64_t kMostRegion = 15;  // the game saves the region in 4 bits
-constexpr std::uint32_t kVersion = 42;
+constexpr std::uint32_t kVersion = 43;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize =
 	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3 + 1 + kDistortionSize + kLiftRideSize;
@@ -99,6 +100,12 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.liftRide ? 1 : 0, 1);
 	put(out, s.liftRide ? s.liftRide->lift : 0, 1);
 	put(out, s.liftRide ? s.liftRide->frame : 0, 2);
+	const map_block::BagSlide slide = s.bagSlide.value_or(map_block::BagSlide{});
+	put(out, s.bagSlide ? 1 : 0, 1);
+	put(out, slide.person, 2);
+	put(out, slide.way, 1);
+	put(out, slide.tiles, 1);
+	put(out, slide.frame, 2);
 	put(out, s.arrived ? 1 : 0, 1);
 	put(out, s.previousZone, 2);
 	for (const std::uint32_t word : {s.returnPoint.zone, s.returnPoint.warp, s.returnPoint.x, s.returnPoint.z,
@@ -327,6 +334,19 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (riding == 1) {
 		s.liftRide = map_block::Ride{static_cast<std::uint8_t>(lift), static_cast<std::uint16_t>(rideFrame)};
+	}
+	const auto bagSliding = get(bytes, at, 1), bag = get(bytes, at, 2), way = get(bytes, at, 1);
+	const auto tiles = get(bytes, at, 1), slideFrame = get(bytes, at, 2);
+	const map_block::BagSlide slide{static_cast<std::uint16_t>(bag), static_cast<std::uint8_t>(way),
+									static_cast<std::uint8_t>(tiles), static_cast<std::uint16_t>(slideFrame)};
+	const bool slideBad = bagSliding == 1 ? way > value(Facing::Right) || tiles == 0 || tiles >= map_block::kGridSide ||
+											 slideFrame > std::uint64_t{map_block::slideEnds(slide.tiles)} + map_block::kSlideAfter
+									   : bagSliding != 0 || slide != map_block::BagSlide{};
+	if (slideBad) {
+		return fail("the field state has a damaged bag slide");
+	}
+	if (bagSliding == 1) {
+		s.bagSlide = slide;
 	}
 	const auto arrived = get(bytes, at, 1);
 	if (pushing > 1 || arrived > 1 || (pushing == 1 && pushElapsed >= kBoulderFrames) ||

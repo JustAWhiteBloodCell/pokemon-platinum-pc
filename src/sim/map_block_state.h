@@ -15,4 +15,13 @@ struct Ride {
 	bool operator==(const Ride &) const = default;
 };
 
+// A bag of the Veilstone Gym sliding (kind 4): the person by event index, its way (a Facing), the tiles it slides,
+// and the frames since the push.
+struct BagSlide {
+	std::uint16_t person = 0;
+	std::uint8_t way = 0, tiles = 0;
+	std::uint16_t frame = 0;
+	bool operator==(const BagSlide &) const = default;
+};
+
 }  // namespace pt::sim::map_block

@@ -448,6 +448,8 @@ struct ScriptState {
 	bool liftUp = false;
 	// The map block has kind 2 (369), which turns on the dark rooms' sight (map-blocks.md, Kind 2).
 	bool hearthomeBlock = false;
+	// The map block has kind 4 (372), which lets the player push the Veilstone Gym's bags (map-blocks.md, Kind 4).
+	bool veilstoneBlock = false;
 	// Data word 0 of save section 10's map block when 371 gave it kind 3: 24 bits from a table of the ROM
 	// (script-commands/300-399.md, Command 371). What reads them is not known (O160).
 	std::optional<std::uint32_t> mapBlockBits;

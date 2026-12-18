@@ -111,6 +111,23 @@ inline constexpr std::uint16_t kSlideBase = 61, kSlideTile = 16, kSlideAfter = 1
 	return static_cast<std::uint16_t>(kSlideBase + kSlideTile * tiles);
 }
 
+// The bags are objects of this id and look, facing up (tools/harness/map_block_bags.py: the 11 fixed ones, then the 9
+// that move, on the tables' tiles); one on a fixed bag's tile never moves. Their event indices are the engine's own,
+// from kBagFirstIndex in that order.
+inline constexpr std::uint16_t kBagId = 0xFD, kBagLook = 0x2000, kBagFirstIndex = 0x8000;
+
+// The bags while kind 4 is set (`block`): placed as people at the player's height when the field has none, and taken
+// away when it is not set.
+void placeBags(const Veilstone &gym, FieldState &field, bool block);
+
+// A push (map-blocks.md, Kind 4): the player stands still facing `way`, the way the pad is held, and a bag that moves
+// is on the tile ahead. None when there is no such bag, or it would not move.
+[[nodiscard]] std::optional<BagSlide> bagPush(const Veilstone &gym, const FieldState &field, Facing way);
+
+// A frame of `field.bagSlide`: the bag is on its new tile from slideEnds(tiles), and the slide, holding the player,
+// ends kSlideAfter frames later. Returns whether it goes on; at its end `field.bagSlide` is cleared.
+bool slideFrame(FieldState &field);
+
 // Kind 2, the Hearthome Gym's dark rooms (map-blocks.md, Kind 2): once the ordinary sight finds no one, a trainer
 // (sight kind 1 or 2, not beaten) is seen when it stands 1 to kDarkRange tiles ahead of the player, the way the player
 // faces, with nothing between; it looks back the other way. The first such person in order, if any.

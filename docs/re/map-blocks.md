@@ -87,7 +87,10 @@ checked).
 ## Kind 4: the Veilstone Gym
 
 `confirmed` by `tools/harness/map_block_bags.py`, from the test-bed script with a warp (190) into zone 133 beside a
-bag, the pad held toward it; the explainer named the tables and the rule (`veilstone-kind4-bags.txt`).
+bag, the pad held toward it; the explainer named the tables and the rule (`veilstone-kind4-bags.txt`). The bags are
+objects the kind makes, not the zone's events: a dump of zone 133's records after the warp shows 20 of id 0xFD, look
+0x2000, facing up (word 0), the 11 fixed ones first and then the 9 that move, each on its table's tile
+(`confirmed`).
 
 **The bags.** Overlay 8 lists the 9 bags that move at 0x0224C90C and the 11 that do not at 0x0224C99C, each a pair
 of u32: x, then z + 2. In the harness the 20 bags are objects of id 0xFD whose records hold (x, z), 2 tiles above the

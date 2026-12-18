@@ -3,18 +3,20 @@
 What the game does is in [map-blocks](../re/map-blocks.md); this page is how our code does it. Kinds 1, 5 and 7 are
 made in the field's rules ([field-movement](../re/field-movement.md)) and 9 is the Distortion World's
 ([distortion-world](distortion-world.md)). This page covers the gyms' kinds as they are made: so far kinds 2, 3 and 4.
+Kind 4 plays in play; kind 3's lifts wait for the field's rules (Not made).
 
 ## State
 
 The block's kind and data are the scripts' state, as the commands set them (`ScriptState::hearthomeBlock` for kind 2,
-from 369; `ScriptState::mapBlockBits` for kind 3, from 371). The field adds what a ride under way needs, in
-`FieldState`, saved with it:
+from 369; `ScriptState::mapBlockBits` for kind 3, from 371; `ScriptState::veilstoneBlock` for kind 4, from 372). The
+field adds what a ride or a slide under way needs, in `FieldState`, saved with it:
 
 | Field | Meaning |
 |---|---|
 | `liftRide` | the Canalave Gym's lift being ridden, and the frames since it started |
+| `bagSlide` | the Veilstone Gym's bag being pushed: the person, the way, the tiles, and the frames since the push |
 
-A zone change ends a ride.
+A zone change ends a ride and a slide.
 
 ## Kind 2: the Hearthome Gym
 
@@ -45,12 +47,25 @@ grid from overlay 8 (`src/sim/map_block_bags.cpp`).
 - `slideLength(gym, from, way)`: the tiles a bag slides: none when its rail tile keeps it; then on until a wall, the
   grid's edge or a fixed bag is next, or it reaches a Stop tile.
 - `slideEnds(tiles)`: the frames from the push to the bag's new tile; the player is held `kSlideAfter` more.
+- `placeBags(gym, field, block)`: while kind 4 is set, the 20 bags are people of id 0xFD and look 0x2000, facing up,
+  the fixed ones first, at the tables' tiles and the player's height, as the game makes them (`confirmed` by a
+  harness dump of zone 133's records); their event indices are ours, from 0x8000. They block the player as people do.
+  Taken away when the kind is not set.
+- `bagPush(gym, field, way)`: the slide a push starts: the player stands still facing `way`, the pad held that way,
+  a bag that moves ahead (not on a fixed bag's tile), and `slideLength` more than 0.
+- `slideFrame(field)`: one frame of the slide: the bag's person moves to its new tile at `slideEnds`, and the slide
+  ends `kSlideAfter` later.
 
 ## Hooks in play's step
 
 `Game::liftStep` runs in place of the field's step while `liftRide` runs (the pad is not read), and asks for sound
 0x61A at its end. `Game::liftAfter`, after a walk or run ends on a new tile with no script running, starts the ride
 of a lift there and asks for sound 0x611. Both act only while the scripts' state holds kind 3's bits.
+
+`Game::bagStep` runs in place of the field's step while `bagSlide` runs, and starts it when `bagPush` finds a push
+with no script running. `Game::liftAfter` places or takes away the bags after each step. `play_test` (`bagPush`)
+pushes the bag at (16, 10) right from (15, 10) in zone 133: it is on (18, 10) 93 frames after the push's first frame,
+and the player is free 104 frames later, on its own tile, as `map_block_bags.py` measured.
 
 ## Not made
 
@@ -60,6 +75,7 @@ of a lift there and asks for sound 0x611. Both act only while the scripts' state
 - The height: the field's step puts the player back on the map's ground after a step; in the gym the floors are not
   the map's, and the player keeps the height a lift gives.
 - The floors' and lifts' drawing (the floors above the player hidden).
-- Kind 4 in play: the push (a step toward a bag that moves), the bag's object moved, and the player held. They need
-  the field's rules, as the boulders' push has them.
+- Kind 4's drawing: look 0x2000 is not in the look table, so the bags are not drawn; the slide is not drawn (the bag
+  moves at its end); the shake of a bag that cannot move, the player's push action and the sounds (0x557, 0x54C,
+  0x54D) are not made.
 - The 0x59 refusal, which the gym's walk never reaches (re, Kind 3).
