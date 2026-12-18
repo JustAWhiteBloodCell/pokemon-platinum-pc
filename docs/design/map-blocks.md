@@ -3,7 +3,7 @@
 What the game does is in [map-blocks](../re/map-blocks.md); this page is how our code does it. Kinds 1, 5 and 7 are
 made in the field's rules ([field-movement](../re/field-movement.md)) and 9 is the Distortion World's
 ([distortion-world](distortion-world.md)). This page covers the gyms' kinds as they are made: so far kinds 2, 3 and 4.
-Kind 4 plays in play; kind 3's lifts wait for the field's rules (Not made).
+Kinds 3 and 4 play in play.
 
 ## State
 
@@ -39,6 +39,14 @@ lifts (their way, both ends and floors) and the four floors' wall grids.
 - `blocks(gym, y, x, z)`: the wall grid of the floor `y` is on (tiles / 10), in place of the map's collision; off the
   grid or past floor 3 blocks.
 
+The field's rules take the walls as the walkways are taken: play gives `FieldWorld::useCanalaveWalls` the gym's
+`blocks`, and the rules' input `canalave` is 1 in zone 35 (`kCanalaveGym`) while 371's bits are set. Then
+`blocked` in `scripts/field/step.lua` asks the host function `canalave_blocks(x, z, y)` at the player's height in
+place of the map's collision, and `ground` keeps the player's height. The zone test stands in for the block being
+the zone's: the engine keeps 371's bits after the player leaves until another kind is set (a `guess` of where the
+game clears them). `play_test` (`canalaveLift`) walks from (11, 14) up onto lift 1, rides to 10 tiles, steps left
+to (10, 13) and is refused (9, 13), as `map_block_canalave.py` saw.
+
 ## Kind 4: the Veilstone Gym
 
 `readVeilstone` reads the 9 bags that move, the 11 that do not (their z less 2, as the objects hold it) and the rail
@@ -69,11 +77,6 @@ and the player is free 104 frames later, on its own tile, as `map_block_bags.py`
 
 ## Not made
 
-- The walls in the field's rules: the step still asks the map's collision, which refuses the step onto lift 1 at
-  (11, 13) that the gym's grid allows, so play cannot reach a lift yet. They wait for the field's rules to take the
-  grid (a host function and an input, as the walkways have).
-- The height: the field's step puts the player back on the map's ground after a step; in the gym the floors are not
-  the map's, and the player keeps the height a lift gives.
 - The floors' and lifts' drawing (the floors above the player hidden).
 - Kind 4's drawing: look 0x2000 is not in the look table, so the bags are not drawn; the slide is not drawn (the bag
   moves at its end); the shake of a bag that cannot move, the player's push action and the sounds (0x557, 0x54C,

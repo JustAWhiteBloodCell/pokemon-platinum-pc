@@ -108,6 +108,11 @@ std::vector<lua::HostFunction> FieldWorld::hostFunctions() {
 			 }
 			 return *blocks ? 1 : 0;
 		 }},
+		{"canalave_blocks", 3,
+		 [=, this](Args a) -> std::expected<std::int64_t, lua::Error> {
+			 const auto &walls = canalaveWalls();
+			 return walls && walls(tileArg(a[2]), tileArg(a[0]), tileArg(a[1])) ? 1 : 0;
+		 }},
 		{"zone_at", 3, [=, this](Args a) { return toLua(zoneAt(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]))); }},
 		{"warp_at", 3, [=, this](Args a) { return toLua(warpAt(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]))); }},
 		{"warp_zone", 2, [=](Args a) { return warpField(a, WarpZone); }},
@@ -165,14 +170,17 @@ std::optional<std::uint16_t> flagOf(const FieldState &state, std::uint16_t id) {
 namespace {
 
 // The rules' inputs beside the pad's (field-movement.md): dx, dz, run, shift, the warps 645 sent and 394 moved,
-// Strength, 201's bit (the Cycling Road's slope), the gym's count, the water's level, the walkways, who stands beside
+// Strength, 201's bit (the Cycling Road's slope), the gym's count, the water's level, the walkways, the Canalave
+// Gym's walls (1 in its zone while 371's bits are set and the world has them), who stands beside
 // the player and the tiles beside whose step trigger would run.
-constexpr std::size_t kPlainInputs = 9;  // dx, dz, run, shift, strength, 201's bit, the gym's count, the water, walkways
+// dx, dz, run, shift, strength, 201's bit, the gym's count, the water, walkways, the Canalave Gym's walls
+constexpr std::size_t kPlainInputs = 10;
 constexpr std::int64_t kNone = -1;       // the rules' NONE
 using RulesInputs = std::array<lua::Field, kPlainInputs + script::kWarpsChanged + kMovableWarps + 2 * script::kFacings>;
 
 Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input, const script::ScriptState &scripts,
 								FieldWorld &world) {
+	const bool canalave = scripts.mapBlockBits && state.zone == map_block::kCanalaveGym && static_cast<bool>(world.canalaveWalls());
 	// A warp 645 sent elsewhere leads to its new zone, `none` for one as the event file has it.
 	std::array<std::int64_t, script::kWarpsChanged> sent{};
 	sent.fill(kNone);
@@ -262,6 +270,7 @@ Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input
 		 {"gym", *turns, 0, kMostU16},
 		 {"water", scripts.waterLevel ? std::int64_t{*scripts.waterLevel} : kNone, kNone, script::kWaterLevels - 1},
 		 {"walkways", walkwaysInput(scripts), kNoWalkways, std::int64_t{script::kWalkwayRooms} * script::kRotations - 1},
+		 {"canalave", canalave ? 1 : 0, 0, 1},
 		 {"beside0", beside[0], kNobody, kPushable},
 		 {"beside1", beside[1], kNobody, kPushable},
 		 {"beside2", beside[2], kNobody, kPushable},

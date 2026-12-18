@@ -49,6 +49,46 @@ void darkRooms(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
+// Kind 3's walls and lifts in play (tools/harness/map_block_canalave.py): in Canalave Gym zone 35, from (11, 14)
+// facing up, a step up onto lift 1 at (11, 13) is taken (the map's collision would refuse it) and rides it up to 10
+// tiles; there a step left onto (10, 13) is taken, floor 1's grid freeing it, and the next, onto (9, 13), refused.
+void canalaveLift(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kGym = 35;
+	constexpr std::int32_t kTenTiles = 10 * sim::FieldWorld::kTileUnits;
+	apps::PlayOptions options = base;
+	options.zone = kGym;
+	options.at = std::array<std::int32_t, 2>{11, 14};
+	options.facing = sim::Facing::Up;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		std::printf("play_test: zone 35: %s\n", game.error().message.c_str());
+		return;
+	}
+	apps::Game &g = **game;
+	const auto hold = [&](sim::FieldInput pad, int frames) {
+		for (int k = 0; k < frames; ++k) {
+			if (auto stepped = g.step(pad); !stepped) {
+				std::printf("play_test: zone 35: %s\n", stepped.error().message.c_str());
+				PT_CHECK(false);
+				return;
+			}
+		}
+	};
+	hold({}, 10);
+	PT_CHECK(g.scripts().mapBlockBits.has_value());
+	hold(sim::FieldInput{0, -1, false, false}, 4);
+	hold({}, 80);
+	const sim::FieldState &s = g.state();
+	std::printf("play_test: zone 35: at (%d, %d), height %d, riding %d\n", s.x, s.z, s.y / sim::FieldWorld::kTileUnits,
+				s.liftRide.has_value());
+	PT_CHECK(s.x == 11 && s.z == 13 && s.y == kTenTiles && !s.liftRide);
+	hold(sim::FieldInput{-1, 0, false, false}, 40);
+	std::printf("play_test: zone 35: left to (%d, %d), height %d\n", g.state().x, g.state().z,
+				g.state().y / sim::FieldWorld::kTileUnits);
+	PT_CHECK(g.state().x == 10 && g.state().z == 13 && g.state().y == kTenTiles);
+}
+
 // Kind 4's push (tools/harness/map_block_bags.py): in Veilstone Gym zone 133 the bag at (16, 10) slides right 2 tiles
 // to the wall at 19 when the player at (15, 10), facing it, holds the pad right. It is on (18, 10) 93 frames after the
 // push's first frame, and the player is held 104 frames more.

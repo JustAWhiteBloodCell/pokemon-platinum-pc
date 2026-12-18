@@ -235,13 +235,13 @@ class ScriptScan {
 		const char *input;
 	};
 	static constexpr std::array kEmptyInputs{Needs{522, "seekerTrainers"}, Needs{596, "transferFull"}};
-	// Commands that give the map block a kind the field does not make (script-commands/300-399.md, Commands 369 and
-	// 371; 700-799.md, Command 754): each is named "map-block kind K, not made".
+	// Commands that give the map block a kind the field does not make (700-799.md, Command 754): each is named
+	// "map-block kind K, not made".
 	struct Kind {
 		std::uint16_t command;
 		std::uint8_t kind;
 	};
-	static constexpr std::array kUnmadeKinds{Kind{371, 3}, Kind{754, 9}};
+	static constexpr std::array kUnmadeKinds{Kind{754, 9}};
 
 public:
 	using Member = std::function<std::optional<std::vector<std::uint8_t>>(std::uint16_t file)>;

@@ -4,7 +4,7 @@
 --
 -- The world answers through host functions (src/sim/field.cpp): permission(zone, x, z), height(zone, x, z, y),
 -- zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp), is_water(behaviour),
--- gym_blocks(zone, x, z, count), walkway_blocks(x, z, walkways).
+-- gym_blocks(zone, x, z, count), walkway_blocks(x, z, walkways), canalave_blocks(x, z, y).
 
 local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE, ICE = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 local ON_FOOT, BIKE, SURFING = 0, 1, 2
@@ -86,8 +86,10 @@ end
 -- tiles, doors among them); a warp a script moved away no longer opens its old tile (`confirmed` for Valley
 -- Windworks' door, zone 200, before it opens: field-movement.md, Warps).
 -- In the Eterna Gym, its grid for the input's count of turns blocks tiles as well (script-commands/700-799.md, Commands 713 and
--- 714), and in the Sunyshore Gym the walkways' rectangles for their rotation (field-movement.md, Walkways).
-local function blocked(zone, x, z, input)
+-- 714), and in the Sunyshore Gym the walkways' rectangles for their rotation (field-movement.md, Walkways). In the
+-- Canalave Gym the walls of the floor at height `y` take the place of the map's collision (map-blocks.md, Kind 3).
+local function blocked(zone, x, z, input, y)
+	if input.canalave == 1 then return canalave_blocks(x, z, y) == 1 end
 	local p = permission(zone, x, z)
 	if p == NONE or gym_blocks(zone, x, z, input.gym) == 1 then return true end
 	if walkway_blocks(x, z, input.walkways) == 1 then return true end
@@ -114,6 +116,8 @@ local function water_level(state, input)
 end
 
 local function ground(state, input)
+	-- In the Canalave Gym the player keeps the height a lift gives (map-blocks.md, Kind 3).
+	if input.canalave == 1 then return state.y end
 	local y = height(state.zone, state.x, state.z, state.y)
 	local level = water_level(state, input)
 	if level == nil or state.x < PLANE_X0 or state.x > PLANE_X1 or state.z < PLANE_Z0 or state.z > PLANE_Z1 then
@@ -142,7 +146,7 @@ end
 local function barred(state, x, z, input)
 	local b = behaviour(state.zone, x, z)
 	local level = LEVEL_OF[b]
-	return blocked(state.zone, x, z, input) or water(state.zone, x, z)
+	return blocked(state.zone, x, z, input, state.y) or water(state.zone, x, z)
 		or state.ride == BIKE and NO_BIKE[b] == true or state.ride ~= BIKE and BRIDGES[b] ~= nil
 		or level ~= nil and water_level(state, input) ~= nil and state.y ~= level * LEVEL_HEIGHT
 end
@@ -431,7 +435,7 @@ function step(state, input)
 	end
 	if state.ride == SURFING then
 		-- Surfing ignores the running shoes; a step onto land is the hop back to the bank.
-		if blocked(state.zone, tx, tz, input) then
+		if blocked(state.zone, tx, tz, input, state.y) then
 			begin(state, BUMP, FRAMES.bump)
 		elseif water(state.zone, tx, tz) then
 			begin(state, WALK, FRAMES.surf)

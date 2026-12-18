@@ -233,6 +233,9 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{canalave.error().message});
 	}
 	game->canalave_ = std::move(*canalave);
+	game->world_->useCanalaveWalls([gym = &*game->canalave_](std::int32_t height, std::int32_t x, std::int32_t z) {
+		return sim::map_block::blocks(*gym, height, x, z);
+	});
 	auto veilstone = sim::map_block::readVeilstone(image);
 	if (!veilstone) {
 		return std::unexpected(Error{veilstone.error().message});

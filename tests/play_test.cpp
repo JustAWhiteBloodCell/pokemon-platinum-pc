@@ -462,6 +462,7 @@ void playersRom() {
 	distortionLift(*image, options);
 	darkRooms(*image, options);
 	bagPush(*image, options);
+	canalaveLift(*image, options);
 	trainerSees(*image, options);
 	cutAndSmash(*image, options);
 	companionPair(*image, options);

@@ -634,6 +634,8 @@ public:
 												std::span<const std::uint32_t> doors);
 	// The door models doorAt looks for on arriving on a door (the ROM's table; play.h kDoorModelTable); none until set.
 	void useDoors(std::vector<std::uint32_t> models) { doors_ = std::move(models); }
+	void useCanalaveWalls(map_block::GymWalls walls) { canalaveWalls_ = std::move(walls); }
+	[[nodiscard]] const map_block::GymWalls &canalaveWalls() const { return canalaveWalls_; }
 	// The zone header's map type and flags (FieldSource::zoneFlags).
 	Result<std::uint16_t> zoneFlags(std::uint16_t zone) { return source_->zoneFlags(zone); }
 	[[nodiscard]] std::span<const std::uint32_t> doors() const { return doors_; }
@@ -760,6 +762,7 @@ private:
 	std::map<std::uint16_t, std::uint16_t> gridOf_;
 	std::optional<GymGrid> gym_;
 	std::optional<WalkwayRooms> walkways_;
+	map_block::GymWalls canalaveWalls_;  // the Canalave Gym's walls; without them its map collision stands
 	std::map<std::uint16_t, FieldGrid> grids_;
 	std::map<std::uint16_t, std::vector<formats::Warp>> warps_;
 	std::map<std::uint16_t, formats::LevelScripts> levels_;
