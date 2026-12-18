@@ -707,6 +707,9 @@ measured.
   Immunity, Magic Guard, Poison Heal and Leaf Guard and once for Hydration, unless the target is Poison or Steel
   (battle.md, The AI's ability guess).
 - Flags 1 and 7 score Fake Out as any damaging move.
+- Flag 5 makes no draw for Fake Out, as for any damaging move with a damage estimate. `confirmed`: `battle_turns.py`'s
+  fakeout21 cases, Fake Out beside Tackle under flags 0x21, five turns: 35 of 35 turns the same; with flag 5's draw
+  for it, 0 of 7.
 
 The engine refuses these three effects under any other flag (flag 3 draws for them, the explainer reads), and Poison
 Gas at a target with any ability flag 0 tests.
@@ -2342,6 +2345,10 @@ The AI (`~/pt-explainer/out/flag7-helpinghand.txt`):
 the player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns: 72 of 72
 turns the same. Without the boost, 23 of them are the same; without the pass on success, 13; without flag 7's +1, 53;
 with Helping Hand at the partner always below 100, 42; without its draw, 37.
+
+Under flag 5 (flags 0x21) Helping Hand is a status move: flag 5's draw for it, as for any status move. In a single
+battle it fails. `confirmed`: `battle_turns.py`'s hhand21 cases, Helping Hand beside Tackle for the trainer's
+Pokémon, five turns: 35 of 35 turns the same; without flag 5's draw for it, 0 of 7.
 
 **Not measured:** a partner at half its HP or less (refused: AI command 95 is not known), or at 0; flags past 0 and 7
 at the partner (refused); a move with its own flag 7 block, or of type Electric, Fire or Water, beside a partner that

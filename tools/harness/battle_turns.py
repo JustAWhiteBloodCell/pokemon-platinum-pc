@@ -2803,6 +2803,16 @@ CASES.update({f"adapt-drain-{name}-{k}": Case(
 	for i, (name, kinds) in enumerate((("normal", (0, 0)), ("fire", (10, 10)), ("fireflying", (10, 2))))
 	for k in range(5)})
 
+# Helping Hand (270, effect 176; battle-moves.md, Helping Hand) beside Tackle for the trainer's Pokémon under flags
+# 0x21: in a single battle it fails, and flag 5 makes its draw for it.
+CASES.update({f"hhand21-{k}": Case(TRAINER, (0xDF000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
+                                   {**LONG, (1, 0x0C): u16(270) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=0x21)
+              for k in range(8)})
+# Fake Out (252, effect 158; battle-moves.md, Fake Out) beside Tackle for the trainer's Pokémon under flags 0x21.
+CASES.update({f"fakeout21-{k}": Case(TRAINER, (0xE0000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
+                                     {**LONG, (1, 0x0C): u16(252) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x21)
+              for k in range(8)})
+
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

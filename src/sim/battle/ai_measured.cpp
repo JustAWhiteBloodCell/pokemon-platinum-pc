@@ -50,7 +50,7 @@ constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
                                      Effect::Return, Effect::FalseSwipe,
                                      Effect::KnockOff,
                                      Effect::Chatter, Effect::FuryCutter, Effect::WorrySeed,
-                                     Effect::HelpingHand, Effect::Tailwind};
+                                     Effect::Tailwind};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7
 // (battle-moves.md, Mud Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -73,7 +73,7 @@ constexpr std::uint32_t kKnockOutFlags = aiFlag::kChantFlags | aiFlag::mask(aiFl
                                          aiFlag::mask(aiFlag::Bit::Flag4);
 constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 88> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 89> kMeasuredFlags{{
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
 	{Effect::Endure, kChantExpertFlags},  // battle-moves.md, Endure
@@ -85,7 +85,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 88> kMeasuredFlags{{
 	{Effect::Teleport, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Imprison, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},
 	{Effect::Poison, kMagnitudeFlags},
-	{Effect::FakeOut, kMagnitudeFlags},
+	{Effect::FakeOut, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	{Effect::Safeguard, kMagnitudeFlags},
 	// battle-moves.md, Flag 2's raises; battle.md, Flag 3
 	{Effect::Reflect, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Setup)},
@@ -158,6 +158,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 88> kMeasuredFlags{{
 	{Effect::Rollout, kChantExpertFlags},  // battle-moves.md, Rollout: no block under flags 2 and 5
 	{Effect::Gravity, kGravityFlags},
 	{Effect::WakeUpSlap, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Wake-Up Slap
+	{Effect::HelpingHand, kBasicFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Helping Hand
 	{Effect::Magnitude, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	{Effect::Mimic, kSportFlags},
 	{Effect::Sandstorm, kSportFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Sandstorm
