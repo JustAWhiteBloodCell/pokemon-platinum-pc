@@ -439,7 +439,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.swarmsStarted = scripts_.swarmsStarted ? 1 : 0;
 	s.gardenPicks = scripts_.gardenPicks;
 	s.pockets = wild_.bag;
-	s.currentBox = wild_.currentBox;
+	s.currentBox = wild_.boxes.current;
 	s.dexCaught = wild_.dexCaught;
 	s.dexSeen = wild_.dexSeen;
 	s.coins = scripts_.coins.value_or(s.coins);  // 680's (script-commands/600-699.md, Commands 678, 681, 680 and 640)
@@ -538,17 +538,36 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	if (auto left = dayCareEntries(s); !left) {
 		return std::unexpected(left.error());
 	}
-	for (const sim::wild::Boxed &boxed : wild_.boxed) {
-		const sim::wild::Catch *k = caughtOf(boxed.pokemon.personality);
-		if (!k || boxed.slot >= s.boxes.size()) {
-			return fail(std::format("the Pokémon in box slot {} is not a catch", boxed.slot));
+	// The boxes (docs/design/boxes.md): a save's entry as it was; a Pokémon put there in play from its saved entry, its
+	// catch or its trade, without the battle values.
+	for (std::size_t i = 0; i < s.boxes.size() && i < wild_.boxes.slots.size(); ++i) {
+		const sim::boxes::Slot &slot = wild_.boxes.slots[i];
+		s.boxes[i].reset();
+		if (const auto *saved = std::get_if<sim::boxes::Saved>(&slot)) {
+			if (saved->slot >= startSave_->boxes.size() || !startSave_->boxes[saved->slot]) {
+				return fail(std::format("box slot {} holds the save's empty slot {}", i, saved->slot));
+			}
+			s.boxes[i] = startSave_->boxes[saved->slot];
+			continue;
 		}
-		auto m = caughtEntry(boxed.pokemon, *k);
+		const auto *b = std::get_if<sim::battle::Battler>(&slot);
+		if (!b) {
+			continue;
+		}
+		const sim::wild::Catch *k = caughtOf(b->personality);
+		const auto traded = std::ranges::find(wild_.traded, b->personality, &sim::trade::Traded::personality);
+		const formats::PartyMember *was = savedEntry(*b);
+		if (!was && !k && traded == wild_.traded.end()) {
+			return fail(std::format("species {} in box slot {} is in neither the save, the catches nor the trades",
+									b->species, i));
+		}
+		auto m = was ? rom::Result<formats::PartyMember>(*was) : k ? caughtEntry(*b, *k) : tradedEntry(*b, *traded);
 		if (!m) {
 			return std::unexpected(m.error());
 		}
+		update(*m, *b);
 		m->battle = {};
-		s.boxes[boxed.slot] = *m;
+		s.boxes[i] = *m;
 	}
 	auto out = formats::writeSave(saveFile_, s);
 	// The game clear's save (script-commands/100-199.md, Command 176) adds the party to the Hall of Fame; the year is

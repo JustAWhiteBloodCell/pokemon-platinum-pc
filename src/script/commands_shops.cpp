@@ -71,6 +71,20 @@ Commands::Meaning openScreen(Screen screen) {
 	};
 }
 
+// 171 (script-commands/100-199.md, Command 171): a byte, the box app's mode. Opens the boxes and waits until they
+// are left; nothing is written to a variable.
+Result<Flow> onBoxes(Machine &m) {
+	auto mode = m.u8();
+	if (!mode) {
+		return std::unexpected(mode.error());
+	}
+	m.state().screenWords[0] = *mode;
+	m.state().screenFrames = 0;
+	m.state().screen = Screen::Boxes;
+	m.context().until = Until::Screen;
+	return Flow::Yield;
+}
+
 // 782 (script-commands/700-799.md, Command 782): a variable. Opens the phrase screen and waits until it is left; the
 // variable gets 0 now, as quitting leaves it, and whoever runs the screen writes 1 there on CONFIRM.
 Result<Flow> onPhraseScreen(Machine &m) {
@@ -312,6 +326,7 @@ void addShopCommands(Commands &c) {
 	c.set(Command::ShowRecords, onShowRecords);
 	c.set(Command::BallCapsules, openScreen(Screen::BallCapsules));
 	c.set(Command::TownMapView, openScreen(Screen::TownMapView));
+	c.set(Command::Boxes, onBoxes);
 	c.set(Command::Overlay121, openScreen(Screen::Overlay121));
 	c.set(Command::CardPick, openScreen(Screen::CardPick));
 	c.set(Command::PhraseScreen, onPhraseScreen);

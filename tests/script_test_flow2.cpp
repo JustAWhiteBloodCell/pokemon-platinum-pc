@@ -47,6 +47,18 @@ void flow2() {
 		ss.screen.reset();
 		PT_CHECK(script::step(ss, commands, one(screenFile), {}) && ss.contexts.empty());
 	}
+	// 171 keeps its mode in the screen's first word and opens the boxes (script-commands/100-199.md, Command 171).
+	{
+		Builder bb(1);
+		bb.entry(0);
+		bb.op(openBoxes).u8(2).op(cmd::end);
+		const Blob boxFile = bb.done();
+		script::ScriptState bs;
+		PT_CHECK(script::start(bs, one(boxFile), {0, 0, 0}) && script::step(bs, commands, one(boxFile), {}));
+		PT_CHECK(bs.screen == script::Screen::Boxes && bs.screenWords[0] == 2 && script::load(script::save(bs)) == bs);
+		bs.screen.reset();
+		PT_CHECK(script::step(bs, commands, one(boxFile), {}) && bs.contexts.empty());
+	}
 	// 176 keeps whether flag 0x964 was clear, sets 0x964 and 0x966, counts record 0x49 and opens the game clear, which
 	// the script never leaves (script-commands/100-199.md, Command 176). It sets the profile's mark, the return and
 	// escape points, and gives ribbon field 25 to each member that is not an egg. With no records' caps it fails.

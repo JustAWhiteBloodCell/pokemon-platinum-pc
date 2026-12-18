@@ -259,7 +259,7 @@ Result<void> usable(const State &state, const World &world, std::uint16_t item, 
 		if (state.battle->kind == battle::Kind::Trainer) {
 			return fail("wild: a ball cannot be thrown at a trainer's Pokémon");
 		}
-		if (state.party.size() >= partyLimit && std::ranges::all_of(state.boxFilled, std::identity{})) {
+		if (state.party.size() >= partyLimit && !boxes::firstEmptyFrom(state.boxes)) {
 			return fail("wild: the party and every box are full: no room for a catch");
 		}
 		return {};
@@ -281,14 +281,9 @@ Result<void> usable(const State &state, const World &world, std::uint16_t item, 
 }
 
 Result<void> catchInto(State &state, const World &world, const battle::Battler &foe, std::uint16_t ball) {
-	std::optional<std::size_t> slot;
+	std::optional<std::uint16_t> slot;
 	if (state.party.size() >= partyLimit) {
-		for (std::size_t i = 0; i < boxSlotCount && !slot; ++i) {
-			const std::size_t at = (state.currentBox * boxSlots + i) % boxSlotCount;
-			if (!state.boxFilled[at]) {
-				slot = at;
-			}
-		}
+		slot = boxes::firstEmptyFrom(state.boxes);
 		if (!slot) {
 			return fail("wild: the party and every box are full");
 		}
@@ -314,9 +309,8 @@ Result<void> catchInto(State &state, const World &world, const battle::Battler &
 		state.party.push_back(member);
 		return {};
 	}
-	state.boxFilled[*slot] = true;
-	state.boxed.push_back({static_cast<std::uint16_t>(*slot), member});
-	state.currentBox = static_cast<std::uint8_t>(*slot / boxSlots);
+	state.boxes.slots[*slot] = member;
+	state.boxes.current = static_cast<std::uint8_t>(*slot / boxes::kBoxSlots);
 	return {};
 }
 

@@ -569,6 +569,7 @@ enum class Command : std::uint16_t {
 	ShowRecords = 437,
 	BallCapsules = 169,
 	TownMapView = 170,
+	Boxes = 171,
 	ContestRecord = 278,
 	Autograph = 299,
 	Overlay121 = 800,

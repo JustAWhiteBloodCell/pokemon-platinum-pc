@@ -221,6 +221,11 @@ const formats::PartyMember *Game::savedEntry(const sim::battle::Battler &b) cons
 			return &*s.pokemon;
 		}
 	}
+	for (const std::optional<formats::PartyMember> &m : startSave_->boxes) {
+		if (m && same(*m)) {
+			return &*m;
+		}
+	}
 	const auto m = std::ranges::find_if(startSave_->party, same);
 	return m == startSave_->party.end() ? nullptr : &*m;
 }

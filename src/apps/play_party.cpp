@@ -252,7 +252,7 @@ bool serveAtOnce(script::ScriptState &scripts) {
 }
 
 std::uint16_t filledBoxSlots(const sim::wild::State &wild) {
-	return static_cast<std::uint16_t>(std::ranges::count(wild.boxFilled, true));
+	return static_cast<std::uint16_t>(std::ranges::count_if(wild.boxes.slots, sim::boxes::filled));
 }
 
 std::vector<std::array<std::uint8_t, script::kConditions>> partyConditions(const sim::wild::State &wild) {

@@ -18,7 +18,7 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 32;
+constexpr std::uint32_t kVersion = 33;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -53,6 +53,54 @@ struct Reader {
 		return v;
 	}
 };
+
+namespace {
+
+// The boxes: the current box, then each slot's kind (SlotKind) and what it holds.
+enum class SlotKind : std::uint8_t { Empty, Saved, Pokemon };
+
+void saveBoxes(std::vector<std::uint8_t> &out, const boxes::Boxes &b) {
+	put(out, b.current, 1);
+	for (const boxes::Slot &slot : b.slots) {
+		if (const auto *saved = std::get_if<boxes::Saved>(&slot)) {
+			put(out, static_cast<std::uint8_t>(SlotKind::Saved), 1);
+			put(out, saved->slot, 2);
+		} else if (const auto *pokemon = std::get_if<battle::Battler>(&slot)) {
+			put(out, static_cast<std::uint8_t>(SlotKind::Pokemon), 1);
+			battle::saveBattler(out, *pokemon);
+		} else {
+			put(out, static_cast<std::uint8_t>(SlotKind::Empty), 1);
+		}
+	}
+}
+
+// Refused: a slot of another kind, a save's slot past the boxes or held twice.
+Result<void> loadBoxes(Reader &r, boxes::Boxes &b) {
+	b.current = static_cast<std::uint8_t>(r.get(1));
+	std::array<bool, boxes::kSlotCount> held{};
+	for (std::size_t i = 0; i < boxes::kSlotCount && !r.cut; ++i) {
+		const auto kind = r.get(1);
+		if (kind == static_cast<std::uint8_t>(SlotKind::Saved)) {
+			const auto from = static_cast<std::uint16_t>(r.get(2));
+			if (from >= boxes::kSlotCount || held[from]) {
+				return fail("the wild state's boxes hold a save's slot twice or past the last");
+			}
+			held[from] = true;
+			b.slots[i] = boxes::Saved{from};
+		} else if (kind == static_cast<std::uint8_t>(SlotKind::Pokemon) && !r.cut) {
+			auto pokemon = battle::loadBattler(r.in, r.at);
+			if (!pokemon) {
+				return std::unexpected(pokemon.error());
+			}
+			b.slots[i] = *pokemon;
+		} else if (kind != static_cast<std::uint8_t>(SlotKind::Empty)) {
+			return fail("the wild state has a box slot of another kind");
+		}
+	}
+	return {};
+}
+
+}  // namespace
 
 std::vector<std::uint8_t> save(const State &s) {
 	std::vector<std::uint8_t> out(kMagic.begin(), kMagic.end());
@@ -91,19 +139,7 @@ std::vector<std::uint8_t> save(const State &s) {
 			put(out, slot.count, 2);
 		}
 	}
-	put(out, s.currentBox, 1);
-	for (std::size_t i = 0; i < boxSlotCount; i += 8) {
-		std::uint8_t bits = 0;
-		for (std::size_t k = 0; k < 8 && i + k < boxSlotCount; ++k) {
-			bits = static_cast<std::uint8_t>(bits | (s.boxFilled[i + k] ? 1u << k : 0u));
-		}
-		put(out, bits, 1);
-	}
-	put(out, s.boxed.size(), 2);
-	for (const Boxed &b : s.boxed) {
-		put(out, b.slot, 2);
-		battle::saveBattler(out, b.pokemon);
-	}
+	saveBoxes(out, s.boxes);
 	put(out, s.caught.size(), 2);
 	for (const Catch &k : s.caught) {
 		put(out, k.personality, 4);
@@ -214,34 +250,11 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 			s.bag[p].push_back({item, static_cast<std::uint16_t>(r.get(2))});
 		}
 	}
-	s.currentBox = static_cast<std::uint8_t>(r.get(1));
-	for (std::size_t i = 0; i < boxSlotCount && !r.cut; i += 8) {
-		const auto bits = r.get(1);
-		for (std::size_t k = 0; k < 8 && i + k < boxSlotCount; ++k) {
-			s.boxFilled[i + k] = (bits >> k & 1u) != 0;
-		}
-	}
-	const auto boxed = r.get(2);
-	if (boxed > boxSlotCount) {
-		return fail("the wild state has more boxed catches than slots");
-	}
-	for (std::uint64_t i = 0; i < boxed && !r.cut; ++i) {
-		const auto slot = static_cast<std::uint16_t>(r.get(2));
-		if (r.cut) {
-			break;
-		}
-		auto b = battle::loadBattler(r.in, r.at);
-		if (!b) {
-			return std::unexpected(b.error());
-		}
-		if (slot >= boxSlotCount || !s.boxFilled[slot] ||
-		    std::ranges::any_of(s.boxed, [slot](const Boxed &o) { return o.slot == slot; })) {
-			return fail("the wild state has a boxed catch in a slot it does not fill, or two in one");
-		}
-		s.boxed.push_back({slot, *b});
+	if (auto boxed = loadBoxes(r, s.boxes); !boxed) {
+		return std::unexpected(boxed.error());
 	}
 	const auto catches = r.get(2);
-	if (catches > partyLimit + boxSlotCount) {
+	if (catches > partyLimit + boxes::kSlotCount) {
 		return fail("the wild state has more catches than room");
 	}
 	bool badCatch = false;
@@ -322,7 +335,8 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	if (pinned > 1 || (last != 0 && last != 1 && last != 2 && last != 4 && last != 8) || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle && !s.doubles) || ((s.secondTrainer != 0 || s.partner != 0) && !s.doubles) ||
 	    (s.battle && s.doubles) ||
 	    (s.doubles && (s.doublesMembers[0] >= s.party.size() || s.doublesMembers[1] >= s.party.size())) ||
-	    s.currentBox >= boxCount || style > (kShiftBit | kOfferedBit) || (s.switchOffered && (!s.shift || !s.battle))) {
+	    s.boxes.current >= boxes::kBoxCount || style > (kShiftBit | kOfferedBit) ||
+	    (s.switchOffered && (!s.shift || !s.battle))) {
 		return fail("the wild state has a damaged field");
 	}
 	if (pinned == 1) {

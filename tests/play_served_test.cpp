@@ -165,11 +165,14 @@ void boxMembersGiven() {
 	m.section(0)[4] = kId & 0xFF;
 	m.section(0)[5] = kId >> 8;
 	save.boxes[kSaved] = m;
-	sim::wild::Boxed caught{kCaught, {}};
-	caught.pokemon.trainerId = 0x10000u + kId;
-	caught.pokemon.egg = true;
+	sim::battle::Battler caught;
+	caught.trainerId = 0x10000u + kId;
+	caught.egg = true;
+	sim::boxes::Boxes boxes;
+	boxes.slots[kSaved] = sim::boxes::Saved{kSaved};
+	boxes.slots[kCaught] = caught;
 	script::Input input;
-	apps::giveBoxMembers(input, &save, std::span(&caught, 1));
+	apps::giveBoxMembers(input, &save, boxes);
 	const auto &b = *input.boxMembers;
 	PT_CHECK(b.size() == script::kBoxSlots && std::ranges::count_if(b, [](const auto &o) { return !o; }) == script::kBoxSlots - 2);
 	PT_CHECK(b[kSaved] && b[kSaved]->trainerId == kId && !b[kSaved]->egg);
@@ -346,7 +349,7 @@ void boxSlotsCounted() {
 	sim::wild::State wild;
 	PT_CHECK(apps::filledBoxSlots(wild) == 0);
 	for (const std::size_t slot : {0u, 31u, 539u}) {
-		wild.boxFilled[slot] = true;
+		wild.boxes.slots[slot] = sim::boxes::Saved{static_cast<std::uint16_t>(slot)};
 	}
 	PT_CHECK(apps::filledBoxSlots(wild) == 3);
 }

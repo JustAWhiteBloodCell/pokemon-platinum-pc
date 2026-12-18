@@ -302,6 +302,7 @@ and runs none of the others, clearing each in the frame it opens, none drawn (O1
 |---|---|---|---|
 | 169 | `BallCapsules` | The Ball Capsule editor; B | `script_screens.py` |
 | 170 | `TownMapView` | The Town Map to look at; B | `script_screens.py` |
+| 171 | `Boxes` | The PC's boxes in a mode, its byte operand ([boxes.md](boxes.md)) | none: the explainer's reading, `likely` |
 | 800 | `Overlay121` | Not named, a swirl that play draws; it ends by itself after 266 frames, which the runner counts | `script_screens.py` |
 | 738 | `CardPick` | Three cards to pick from; not with A or B | `script_screens.py` |
 | 782 | `Phrase` | A phrase of words; CONFIRM writes 1 to its variable, a quit leaves 0 | `script_phrase_screen.py` |

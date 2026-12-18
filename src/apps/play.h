@@ -398,7 +398,7 @@ private:
 	// 797's and 798's return of a member's Griseous Orb: the held Orb cleared, and Rotom, Giratina and Shaymin back to
 	// form 0 (the explainer's reading; Rotom's form move goes as 772's form 0 takes it).
 	[[nodiscard]] rom::Result<void> orbReturned(sim::battle::Battler &b) const;
-	// The save's entry of `b` (the same personality, trainer id and species) in its Day Care or party, or none.
+	// The save's entry of `b` (the same personality, trainer id and species) in its Day Care, boxes or party, or none.
 	[[nodiscard]] const formats::PartyMember *savedEntry(const sim::battle::Battler &b) const;
 	[[nodiscard]] rom::Result<void> dayCareEntries(formats::Save &s) const;
 	std::vector<std::uint16_t> scorePoints_;  // 608's points by event, from the ARM9 code

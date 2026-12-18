@@ -1,0 +1,91 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <span>
+#include <variant>
+#include <vector>
+
+#include "rom/rom.h"
+#include "sim/battle/state.h"
+
+// The PC's boxes (docs/design/boxes.md): what each of the 540 slots holds, and the box app's rules for depositing,
+// withdrawing, moving and releasing a Pokémon (docs/re/boxes.md).
+namespace pt::sim::boxes {
+
+using rom::Result;
+using battle::Battler;
+
+inline constexpr std::size_t kBoxCount = 18, kBoxSlots = 30, kSlotCount = kBoxCount * kBoxSlots;
+inline constexpr std::size_t kPartyLimit = 6;
+
+// A slot holding the save's entry from its slot `slot`, not yet taken out in play: its bytes stay the save's.
+struct Saved {
+	std::uint16_t slot = 0;
+	bool operator==(const Saved &) const = default;
+};
+// A slot: empty, the save's entry, or a Pokémon put there in play.
+using Slot = std::variant<std::monostate, Saved, Battler>;
+
+struct Boxes {
+	std::uint8_t current = 0;  // the box shown first (saves.md, Boxes)
+	std::array<Slot, kSlotCount> slots{};
+	bool operator==(const Boxes &) const = default;
+};
+
+[[nodiscard]] inline bool filled(const Slot &s) { return !std::holds_alternative<std::monostate>(s); }
+// The first empty slot of `box`, if any.
+[[nodiscard]] std::optional<std::uint16_t> firstEmpty(const Boxes &boxes, std::uint8_t box);
+// The first empty slot from the current box on, wrapping after the last; the current box is not changed (command
+// 597's store). None when all are full.
+[[nodiscard]] std::optional<std::uint16_t> firstEmptyFrom(const Boxes &boxes);
+
+// Why the box app refuses, as its own message number (docs/re/boxes.md, The rules).
+enum class Refusal : std::uint8_t {
+	PartyFull = 5,   // a withdrawal with six in the party
+	LastAble = 6,    // the party's last able member
+	BoxFull = 0xD,   // a deposit into a full box
+	Mail = 0x1E,     // a Pokémon holding Mail, deposited or released
+	Egg = 0x1F,      // an egg released
+	OnlyMove = 0xFF  // a release that takes away the last Pokémon knowing Surf, Rock Climb or Waterfall (a guess)
+};
+
+// What the rules ask of the data, from whoever holds it:
+// - `mail`: whether an item is Mail;
+// - `box`: a Pokémon as a box holds it: its PP at their most, a Sky Forme Shaymin as Land Forme with its stats again,
+//   and, as the box form keeps neither, full HP and no status;
+// - `open`: the save's entry in a slot as a Pokémon, as withdrawn.
+struct Data {
+	std::function<bool(std::uint16_t item)> mail;
+	std::function<Result<Battler>(const Battler &)> box;
+	std::function<Result<Battler>(Saved)> open;
+};
+// The moves a release looks for in the others (docs/re/boxes.md, Release): Surf, Rock Climb, Waterfall.
+inline constexpr std::array<std::uint16_t, 3> kKeptMoves{57, 431, 127};
+
+// Whether taking `member` out of the party leaves it without an able member: fewer than two able, and the member able.
+[[nodiscard]] bool lastAble(std::span<const Battler> party, std::size_t member);
+
+// Party member `member` into the first empty slot of `box`: refused for the last able member, Mail, or a full box.
+// Returns the refusal, if any; refused, nothing changes. A member past the party is an error.
+[[nodiscard]] Result<std::optional<Refusal>> deposit(std::vector<Battler> &party, Boxes &boxes, std::size_t member,
+													 std::uint8_t box, const Data &data);
+// Slot `slot` into the party's end: refused with six in the party. An empty slot is an error.
+[[nodiscard]] Result<std::optional<Refusal>> withdraw(std::vector<Battler> &party, Boxes &boxes, std::uint16_t slot,
+													  const Data &data);
+// Slot `from` to slot `to`, swapping what they hold. A slot past the boxes is an error.
+[[nodiscard]] Result<void> move(Boxes &boxes, std::uint16_t from, std::uint16_t to);
+
+// Where a Pokémon to release is: a party member or a slot.
+struct Member {
+	std::size_t index = 0;
+};
+using Place = std::variant<Member, std::uint16_t>;
+// The Pokémon at `place` released: refused for an egg, Mail, the party's last able member, or (a guess) the last
+// Pokémon in the party and the boxes knowing Surf, Rock Climb or Waterfall that it knows.
+[[nodiscard]] Result<std::optional<Refusal>> release(std::vector<Battler> &party, Boxes &boxes, Place place,
+													 const Data &data);
+
+}  // namespace pt::sim::boxes

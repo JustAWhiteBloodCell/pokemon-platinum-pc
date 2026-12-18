@@ -167,18 +167,18 @@ std::optional<script::MysteryGift> mysteryGiftOf(const formats::Save *save, cons
 	return script::MysteryGift{kItemGift, *fits, kLinesBank, kReceivedEntry, kLinesBank, kFailedEntry};
 }
 
-void giveBoxMembers(script::Input &input, const formats::Save *save, std::span<const sim::wild::Boxed> boxed) {
+void giveBoxMembers(script::Input &input, const formats::Save *save, const sim::boxes::Boxes &boxes) {
 	std::vector<std::optional<script::BoxMember>> members(script::kBoxSlots);
-	for (std::size_t i = 0; save && i < save->boxes.size() && i < members.size(); ++i) {
-		if (const auto &m = save->boxes[i]) {
-			members[i] = script::BoxMember{static_cast<std::uint16_t>(m->trainerId()), m->egg(), m->nickname(), m->species(),
-											m->form()};
-		}
-	}
-	for (const sim::wild::Boxed &b : boxed) {
-		if (b.slot < members.size()) {
-			members[b.slot] = script::BoxMember{static_cast<std::uint16_t>(b.pokemon.trainerId), b.pokemon.egg,
-												b.pokemon.nickname, b.pokemon.species, b.pokemon.form};
+	for (std::size_t i = 0; i < boxes.slots.size() && i < members.size(); ++i) {
+		const sim::boxes::Slot &slot = boxes.slots[i];
+		if (const auto *saved = std::get_if<sim::boxes::Saved>(&slot);
+			saved && save && saved->slot < save->boxes.size() && save->boxes[saved->slot]) {
+			const formats::PartyMember &m = *save->boxes[saved->slot];
+			members[i] = script::BoxMember{static_cast<std::uint16_t>(m.trainerId()), m.egg(), m.nickname(), m.species(),
+											m.form()};
+		} else if (const auto *b = std::get_if<sim::battle::Battler>(&slot)) {
+			members[i] = script::BoxMember{static_cast<std::uint16_t>(b->trainerId), b->egg, b->nickname, b->species,
+											b->form};
 		}
 	}
 	input.boxMembers = std::move(members);
@@ -502,7 +502,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	giveDayCare(told);  // 447's egg and the Day Care's slots
 	giveUsedRecords(told, startSave_ ? &*startSave_ : nullptr);
 	giveFameEntries(told, startSave_ ? &*startSave_ : nullptr);
-	giveBoxMembers(told, startSave_ ? &*startSave_ : nullptr, wild_.boxed);
+	giveBoxMembers(told, startSave_ ? &*startSave_ : nullptr, wild_.boxes);
 	const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
 								  : std::span<const formats::PartyMember>{};
 	told.partyEventSlots = partyEventSlots(wild_.party, saved);

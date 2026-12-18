@@ -71,8 +71,7 @@ struct PlayOptions {
 	std::uint8_t repel = 0;                                 // a repel's steps left
 	std::uint8_t eggSteps = 0;                              // the egg cycle's steps (sim::eggs::step)
 	std::array<std::vector<formats::ItemSlot>, formats::pocketCount> bag{};
-	std::uint8_t currentBox = 0;                            // the PC's, from the save
-	std::array<bool, sim::wild::boxSlotCount> boxFilled{};  // the PC's slots that hold a Pokémon, from the save
+	sim::boxes::Boxes boxes{};  // the PC's, from the save: each filled slot holds the save's entry
 	// The battery save play started from, as read and as its file's bytes, which Game::saveBytes saves into. None
 	// for a new game.
 	sim::wild::DexBits dexCaught{}, dexSeen{};  // the Pokédex's bits, from the save
@@ -329,7 +328,7 @@ void giveFameEntries(script::Input &input, const formats::Save *save);
 // Save section 17's group records (script-commands/500-599.md, Command 541), from and to the save.
 script::GroupRecords groupsFrom(const formats::Save &save);
 void putGroups(formats::Save &save, const script::GroupRecords &groups);
-void giveBoxMembers(script::Input &input, const formats::Save *save, std::span<const sim::wild::Boxed> boxed);
+void giveBoxMembers(script::Input &input, const formats::Save *save, const sim::boxes::Boxes &boxes);
 // 682's phrase (script-commands/600-699.md, Command 682): `slots` (message bank 372's entry 1) is four slot commands,
 // in order, with characters after each; for each slot, the word ids whose text fills it so that the whole reads as
 // `phrase` (entry 0). `wordText` gives word id n's text, null past the last id. None where `phrase` does not split so.

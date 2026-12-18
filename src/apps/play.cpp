@@ -397,8 +397,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->wild_.repel = options.repel;
 	game->eggSteps_ = options.eggSteps;
 	game->wild_.bag = options.bag;
-	game->wild_.currentBox = options.currentBox;
-	game->wild_.boxFilled = options.boxFilled;
+	game->wild_.boxes = options.boxes;
 	game->startSave_ = options.startSave;
 	if (auto loaded = game->loadDayCare(); !loaded) {
 		return std::unexpected(loaded.error());
@@ -537,9 +536,11 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	}
 	options.scripts.backdrops = save.backdrops;
 	options.playTime = {.hours = save.playHours, .minutes = save.playMinutes, .seconds = save.playSeconds};
-	options.currentBox = static_cast<std::uint8_t>(save.currentBox);
-	for (std::size_t i = 0; i < save.boxes.size() && i < options.boxFilled.size(); ++i) {
-		options.boxFilled[i] = save.boxes[i].has_value();
+	options.boxes.current = static_cast<std::uint8_t>(save.currentBox);
+	for (std::size_t i = 0; i < save.boxes.size() && i < options.boxes.slots.size(); ++i) {
+		if (save.boxes[i]) {
+			options.boxes.slots[i] = sim::boxes::Saved{static_cast<std::uint16_t>(i)};
+		}
 	}
 	for (const formats::PartyMember &m : save.party) {
 		auto b = savedBattler(m);

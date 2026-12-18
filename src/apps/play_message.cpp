@@ -530,7 +530,7 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 			kind == script::Text::DayCareTrainer ? dayCareTrainer(slot) : std::vector<std::uint16_t>{};
 		if (kind == script::Text::BoxMemberName) {
 			script::Input boxes;
-			giveBoxMembers(boxes, startSave_ ? &*startSave_ : nullptr, wild_.boxed);
+			giveBoxMembers(boxes, startSave_ ? &*startSave_ : nullptr, wild_.boxes);
 			if (slot >= boxes.boxMembers->size() || !(*boxes.boxMembers)[slot]) {
 				return std::unexpected(Error{std::format("message buffer {}: no Pokémon in box slot {}", n, slot)});
 			}

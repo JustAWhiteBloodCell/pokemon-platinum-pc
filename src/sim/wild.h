@@ -13,7 +13,7 @@
 #include "rom/rom.h"
 #include "sim/bag.h"
 #include "sim/battle.h"
-#include "sim/battle.h"
+#include "sim/boxes.h"
 #include "sim/encounter.h"
 #include "sim/rng.h"
 #include "sim/traded.h"
@@ -65,16 +65,6 @@ struct World {
 [[nodiscard]] std::optional<std::uint8_t> terrainOf(const World &world, std::uint8_t behaviour, std::uint8_t background);
 
 enum class Outcome : std::uint8_t { Won = 1, Lost = 2, Ran = 4, Caught = 8 };
-
-// The PC's boxes (saves.md, Boxes): 18 boxes of 30 slots, numbered box by box.
-inline constexpr std::size_t boxSlots = 30, boxCount = 18, boxSlotCount = boxSlots * boxCount;
-
-// A catch the full party sent to a box: its slot and the Pokémon, until the game is saved.
-struct Boxed {
-	std::uint16_t slot = 0;
-	battle::Battler pokemon{};
-	bool operator==(const Boxed &) const = default;
-};
 
 // Where and how a Pokémon was caught, for its saved entry (saves.md, A caught Pokémon's entry).
 struct Catch {
@@ -132,9 +122,7 @@ struct State {
 	std::uint8_t badges = 0;                  // a bit per badge (saves.md)
 	std::uint16_t respawn = homeRespawn;      // where a loss wakes the player (battle.md, Losing)
 	bag::Bag bag{};
-	std::uint8_t currentBox = 0;                 // the PC's box shown first
-	std::array<bool, boxSlotCount> boxFilled{};  // the slots that hold a Pokémon, the save's and `boxed`
-	std::vector<Boxed> boxed;                    // in the order caught
+	boxes::Boxes boxes{};  // the PC's (docs/design/boxes.md)
 	std::vector<Catch> caught;                   // every catch since the start, in the party or a box
 	// Every Pokémon received in an in-game trade, in the party or a box: what its saved entry keeps beyond the battler,
 	// found by personality (trade.md, The swap).
