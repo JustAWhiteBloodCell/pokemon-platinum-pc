@@ -35,7 +35,7 @@ bool swapGains(const Scoring &c, std::array<Stage, 2> stages) {
 	return std::ranges::any_of(stages, [&](Stage k) { return c.target.stages[k] > c.self.stages[k]; });
 }
 
-const std::array<Useless, 79> kUselessWhen{{
+const std::array<Useless, 80> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -66,6 +66,9 @@ const std::array<Useless, 79> kUselessWhen{{
 	{Effect::Swallow, [](const Scoring &c, const Move &) { return c.stockpile == 0; }},
 	{Effect::Swallow, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; }, score::kFullHp},
 	// Copycat before any move, when the AI moves first (battle-moves.md, Copycat).
+	// Metal Burst when the AI moves first (battle-moves-2.md, Metal Burst).
+	{Effect::MetalBurst,
+	 [](const Scoring &c, const Move &) { return aiSpeed(c.self, c.winds[0]) > aiSpeed(c.target, c.winds[1]); }},
 	{Effect::Copycat,
 	 [](const Scoring &c, const Move &) {
 		 return c.nothingUsed && aiSpeed(c.self, c.winds[0]) > aiSpeed(c.target, c.winds[1]);

@@ -72,7 +72,7 @@ constexpr std::uint32_t kKnockOutFlags = aiFlag::kChantFlags | aiFlag::mask(aiFl
                                          aiFlag::mask(aiFlag::Bit::Flag4);
 constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 97> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 98> kMeasuredFlags{{
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
 	{Effect::Endure, kChantExpertFlags},  // battle-moves.md, Endure
@@ -166,6 +166,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 97> kMeasuredFlags{{
 	{Effect::FuryCutter, kMagnitudeFlags},    // battle-moves-2.md, Fury Cutter: no block under flag 2
 	{Effect::Flail, kChantExpertFlags},       // battle-moves.md, Flail and Reversal: flag 2's block
 	{Effect::Copycat, kBasicFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Copycat: flag 5's draw
+	{Effect::MetalBurst, kMagnitudeFlags},  // battle-moves-2.md, Metal Burst
 	{Effect::Magnitude, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	{Effect::Mimic, kSportFlags},
 	{Effect::Sandstorm, kSportFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Sandstorm
@@ -361,10 +362,17 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	}
 	// Counter and Mirror Coat: flag 0's immunity and Wonder Guard tests (battle-moves.md, Counter and Mirror
 	// Coat)
-	const bool answers = e == raw(Effect::Counter) || e == raw(Effect::MirrorCoat);
+	const bool answers = e == raw(Effect::Counter) || e == raw(Effect::MirrorCoat) || e == raw(Effect::MetalBurst);
 	if (answers && (untouched(m, target, data.types) || target.ability == Ability::WonderGuard)) {
 		return fail("battle: the trainer AI with Counter or Mirror Coat at a type it cannot touch, or at "
 		            "Wonder Guard, is not measured");
+	}
+	// Metal Burst: flag 0's speed compare draws at a tie, and it reads hold effect 107 (battle-moves-2.md, Metal
+	// Burst).
+	constexpr std::uint8_t kSlowHold = 107;
+	const auto slow = [&](const Battler &b) { return b.item < data.holds.size() && data.holds[b.item][0] == kSlowHold; };
+	if (e == Effect::MetalBurst && (orderSpeed(self) == orderSpeed(target) || slow(self) || slow(target))) {
+		return fail("battle: the trainer AI with Metal Burst at equal speeds or beside hold effect 107 is not measured");
 	}
 	// Super Fang has Bide's flag 0 block and a flag 2 block; its other flags are not read (battle-moves.md, Super
 	// Fang).

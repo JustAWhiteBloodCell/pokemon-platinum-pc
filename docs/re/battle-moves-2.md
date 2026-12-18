@@ -93,6 +93,15 @@ story-batch2-c.txt`). `confirmed`: `battle_turns.py`'s burst cases, the player's
 wild Starly's Tackle and Growl, slower than it or faster: 15 cases, 75 of 75 turns the same. At twice the hit, 46 of
 53.
 
+The trainer's AI (`~/pt-explainer/out/metal-burst-ai.txt`) estimates it at 0, as Counter. Flag 0 gives −10 when the
+AI's battler is faster. Flag 2: −1 at a target asleep, infatuated, confused, or seen using a move of effect 185, 170
+or 78 (moves that go last); else at its own HP of 30% or less a draw at 10 for −1, at 50% or less a draw at 100 for
+−1; then a draw at 192 for +1. `confirmed`: `battle_turns.py`'s burst7 cases, the trainer's Metal Burst beside
+Tackle under flags 0x07, faster, slower, slower at 50 and 20 of 200 HP, and slower at a sleeping player: 24 cases, 96
+of 96 turns the same. Without the draw at 192, 15 of 39; without either HP draw, 56 of 66; without flag 0's −10, 82
+of 86.
+
 **Not measured, refused by the engine:** the battler that hit it down; a type it cannot touch or Wonder Guard; a
-double battle; the trainer AI with it (its flag 2 block is not read in full).
+double battle. For the AI: equal speeds (flag 0's compare draws there), hold effect 107 on either battler, and flag
+2's draws at a Taunted target (one at 100 for +1, and another when its last move had power, `likely`).
 

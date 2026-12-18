@@ -2898,6 +2898,14 @@ CASES.update({f"burst-{pace}-{k}": Case(WILD, (0xED000000 + 0x4D5E6F7 * k + i * 
                                         {**LONG, **player_move(368, 40), (0, SPEED): speed,
                                          (1, 0x0C): u16(33) + u16(45), (1, 0x2C): bytes([35, 40])})
               for i, (pace, speed) in enumerate(BURST_PACE.items()) for k in range(8)})
+# The trainer's Metal Burst beside Tackle under flags 0x07: faster, slower (speed 1), slower at 50 and 20 of its 200
+# HP, and slower at a sleeping player.
+BURST_AI = {"fast": {}, "slow": {(1, SPEED): u16(1)}, "half": {(1, SPEED): u16(1), (1, HP): u16(50)},
+            "low": {(1, SPEED): u16(1), (1, HP): u16(20)}, "asleep": {(1, SPEED): u16(1), (0, STATUS): bytes([3])}}
+CASES.update({f"burst7-{at}-{k}": Case(TRAINER, (0xEE000000 + 0x4D5E6F7 * k + i * 0x10000) & 0xFFFFFFFF, None, 4,
+                                       {**LONG, (1, 0x0C): u16(33) + u16(368), (1, 0x2C): bytes([35, 10]), **edit},
+                                       flags=0x07)
+              for i, (at, edit) in enumerate(BURST_AI.items()) for k in range(5)})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

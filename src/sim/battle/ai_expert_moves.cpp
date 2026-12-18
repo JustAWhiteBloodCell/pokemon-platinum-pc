@@ -99,6 +99,36 @@ void scoreFlail(Scoring &c, std::size_t s) {
 	c.chance(s, kFlailOdds, 1);
 }
 
+// Flag 2's Metal Burst (battle-moves-2.md, Metal Burst): -1 at a target asleep, infatuated, confused or seen using a
+// move that goes last; else at its own HP of 30% or less a draw at 10 for -1, at 50% or less one at 100 for -1; a draw
+// at 192 for +1. Its draws at a Taunted target are not measured.
+constexpr std::array<std::uint16_t, 3> kGoesLast{raw(Effect::Revenge), 170,  // 170: Focus Punch's
+                                                 raw(Effect::VitalThrow)};
+constexpr std::uint32_t kBurstLow = 30, kBurstHurt = 50;
+constexpr std::uint8_t kBurstLowOdds = 10, kBurstOdds = 100, kBurstTry = 192;
+Result<void> scoreMetalBurst(Scoring &c, std::size_t s) {
+	const Battler &t = c.target;
+	const bool late = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
+		return id != 0 && id < c.data.moves.size() && std::ranges::contains(kGoesLast, c.data.moves[id].effect);
+	});
+	if ((t.status & kSleepBits) != 0 || (t.condition & (kInfatuation | kConfusionTurns)) != 0 || late) {
+		c.score[s] -= 1;
+		return {};
+	}
+	if (c.targetTaunted) {
+		return std::unexpected(Error{"battle: trainer AI flag 2 with Metal Burst at a Taunted target is not measured"});
+	}
+	const std::uint32_t own = hpPercent(c.self);
+	if (own <= kBurstLow) {
+		c.chance(s, kBurstLowOdds, -1);
+	}
+	if (own <= kBurstHurt) {
+		c.chance(s, kBurstOdds, -1);
+	}
+	c.chance(s, kBurstTry, 1);
+	return {};
+}
+
 }  // namespace
 
 Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
@@ -107,6 +137,9 @@ Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::MiracleEye) {
 		scoreMiracleEye(c, s);
+	}
+	if (m.effect == Effect::MetalBurst) {
+		return scoreMetalBurst(c, s);
 	}
 	if (m.effect == Effect::Flail) {
 		scoreFlail(c, s);
