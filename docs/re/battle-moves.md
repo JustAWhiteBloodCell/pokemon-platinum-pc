@@ -481,7 +481,11 @@ at 300 HP: 12 cases, 72 of 72 turns the same, foes' choices included.
 awake, asleep, a Ghost type and a Psychic type: 22 cases, 110 of 110 turns the same, the AI's choices included; no
 choice turns on flag 2's term (with it left out, 110 of 110 too).
 
-**Not measured, refused by the engine:** the AI with Wake-Up Slap under flags past 0, 1, 2 and 7.
+Flag 5 (status moves) makes no draw for it: the AI estimates its damage, also at a Ghost (the explainer:
+`~/pt-explainer/out/ai-flag5-and-232.txt`). `confirmed` by `battle_turns.py`'s slap21 cases, the slap7 set under
+flags 0x21: 19 cases, 95 of 95 turns the same; with flag 5's draw made for it, 0 of 19.
+
+**Not measured, refused by the engine:** the AI with Wake-Up Slap under flags past 0, 1, 2, 5 and 7.
 
 ## Follow Me
 

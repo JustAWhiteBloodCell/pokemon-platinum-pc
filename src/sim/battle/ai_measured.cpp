@@ -152,7 +152,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 87> kMeasuredFlags{{
 	{Effect::BugBite, kMagnitudeFlags},    // battle-moves.md, Bug Bite and Pluck
 	{Effect::Rollout, kChantExpertFlags},  // battle-moves.md, Rollout: no block under flags 2 and 5
 	{Effect::Gravity, kGravityFlags},
-	{Effect::WakeUpSlap, kMagnitudeFlags},  // battle-moves.md, Wake-Up Slap
+	{Effect::WakeUpSlap, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Wake-Up Slap
 	{Effect::Magnitude, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	{Effect::Mimic, kSportFlags},
 	{Effect::Sandstorm, kSportFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Sandstorm

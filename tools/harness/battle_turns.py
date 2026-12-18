@@ -961,6 +961,14 @@ CASES.update({f"slap7-{name}-{k}": Case(
 	for i, (name, extra) in enumerate((("awake", {}), ("asleep", {(0, 0x6C): bytes([0x03])}),
 	                                   ("ghost", {(0, TYPES): bytes([8, 8])}), ("psychic", {(0, TYPES): bytes([14, 14])})))
 	for k in range(6)})
+# The same under flags 0x21, flag 5's (battle-moves.md, Wake-Up Slap).
+CASES.update({f"slap21-{name}-{k}": Case(
+	TRAINER, (0xDC000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
+	{**LONG, **player_move(33, 35), (1, 0x0C): u16(WAKE_UP_SLAP) + u16(33), (1, 0x2C): bytes([10, 35]), **extra},
+	flags=0x21)
+	for i, (name, extra) in enumerate((("awake", {}), ("asleep", {(0, 0x6C): bytes([0x03])}),
+	                                   ("ghost", {(0, TYPES): bytes([8, 8])}), ("psychic", {(0, TYPES): bytes([14, 14])})))
+	for k in range(5)})
 # Morning Sun (234, effect 132) under flag 2 (0x07): the trainer's Pokémon with it and Tackle at 50%, 75% or 95%,
 # slower than the player, the player using Rain Dance (240), Sandstorm (201), Hail (258), Sunny Day (241) or Tackle.
 SUN_WEATHER = {"rain": 240, "sand": 201, "hail": 258, "sun": 241, "none": 33}
