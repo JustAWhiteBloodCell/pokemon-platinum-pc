@@ -227,8 +227,12 @@ and on Ralts: 20 cases, 120 of 120 turns the same, the foes' choices included. W
 only foes drawing the move, 96 of 120; without the -10, 115 of 120; with the -1 at the target's partner, 119 of 120.
 
 **Not measured, refused by the engine:** Lightning Rod beside Follow Me, beside an Electric move at a random foe
-(target kind 2) or at a fallen target, and the AI's Electric move beside a Ground target's partner with it. Storm
-Drain, its Water twin by the explainer's reading, is refused in a double battle.
+(target kind 2) or at a fallen target, and the AI's Electric move beside a Ground target's partner with it.
+
+**Storm Drain** (114) draws a Water move the same way. `confirmed` by `battle_doubles.py`'s drain-player cases,
+player battler 0's Water Gun beside Tackle with Storm Drain on Magnemite, on Ralts and on player battler 2: 12 cases,
+72 of 72 turns the same; with no redirect, 24 of them. Flag 7 with a Water move beside a Storm Drain holder on
+either side is refused: no record measures its terms.
 
 **Bounce and Dig.** In a double battle each plays as in a single battle (battle-moves.md, Bounce; Dig), and:
 

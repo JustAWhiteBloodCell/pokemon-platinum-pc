@@ -720,6 +720,14 @@ CASES.update({
 	                             {**PLAYER, **moves(1, THUNDER_SHOCK, 33), **moves(3, 33, 45), **SOLID, **edit})
 	   for i, (at, edit) in enumerate(ROD_AT.items()) if at != "magnemite" for k in range(4)},
 })
+# Storm Drain (114; battle-doubles.md, Lightning Rod): Water Gun (55) beside Tackle for player battler 0 with the
+# ability on Magnemite, on Ralts or on player battler 2. Six turns at 300 HP.
+STORM_DRAIN, WATER_GUN = 114, 55
+DRAIN_AT = {at: {key: bytes([STORM_DRAIN]) for key in edit} for at, edit in ROD_AT.items()}
+CASES.update({f"drain-player-{at}{k}": Case((0xBF800000 + 0x2F4051F * k + i * 0x100000) & 0xFFFFFFFF, 6,
+                                            {**moves(0, WATER_GUN, 33), **moves(2, 33, 33), **PLAIN_FOES, **SOLID,
+                                             **edit})
+              for i, (at, edit) in enumerate(DRAIN_AT.items()) for k in range(4)})
 # Dig (91, effect 256) and Bounce (340, effect 263; battle-moves.md, Bounce; Dig) in a double battle: for player
 # battler 0 beside Tackle, and for Magnemite beside Tackle with Ralts' Tackle and Growl. Six turns at 300 HP.
 DIG, BOUNCE = 91, 340

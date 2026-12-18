@@ -230,24 +230,27 @@ Result<unsigned> pressured(const BattleState &state, std::uint8_t who, const Mov
 
 // Lightning Rod in a double battle (battle-doubles.md, Lightning Rod): an Electric move aimed at one battler goes to
 // the first in turn order, other than its user, that stands with the ability, unless the user has Normalize or Mold
-// Breaker. No draw. Beside Follow Me on the other side it is not measured.
+// Breaker. Storm Drain does the same with a Water move. No draw. Beside Follow Me on the other side it is not measured.
 Result<void> drawnToRod(const BattleState &s, std::uint8_t who, const Move &m, const std::array<std::uint8_t, 4> &order,
                         Choice &choice) {
 	const std::uint8_t self = s.battlers[who].ability;
 	const std::uint8_t follow = s.followed[(who + 1u) % kSides];
-	if (s.count < kDoubleCount || m.type != Type::Electric || self == Ability::Normalize ||
-	    self == Ability::MoldBreaker || (m.target != Target::Chosen && m.target != Target::RandomFoe)) {
+	const std::uint8_t rod = m.type == Type::Electric ? raw(Ability::LightningRod)
+	                         : m.type == Type::Water  ? raw(Ability::StormDrain)
+	                                                  : 0;
+	if (s.count < kDoubleCount || rod == 0 || self == Ability::Normalize || self == Ability::MoldBreaker ||
+	    (m.target != Target::Chosen && m.target != Target::RandomFoe)) {
 		return {};
 	}
 	const auto *holder = std::ranges::find_if(order, [&](std::uint8_t b) {
-		return b != who && b < s.count && standing(s, b) && s.battlers[b].ability == Ability::LightningRod;
+		return b != who && b < s.count && standing(s, b) && s.battlers[b].ability == rod;
 	});
 	if (holder == order.end()) {
 		return {};
 	}
 	if (m.target == Target::RandomFoe || !standing(s, choice.target) || (follow != kNoBattler && standing(s, follow))) {
-		return fail("battle: Lightning Rod beside a move at a random foe or a fallen target, or Follow Me, is not "
-		            "measured");
+		return fail("battle: Lightning Rod or Storm Drain beside a move at a random foe or a fallen target, or Follow "
+		            "Me, is not measured");
 	}
 	choice.target = *holder;
 	return {};

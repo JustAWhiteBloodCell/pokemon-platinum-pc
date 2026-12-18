@@ -43,6 +43,11 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 	// with it, unless that partner is Ground, which is not measured (battle-doubles.md, Lightning Rod).
 	const auto rod = [](const Battler *b) { return b != nullptr && b->ability == Ability::LightningRod; };
 	const auto grounded = [](const Battler *b) { return b->types[0] == Type::Ground || b->types[1] == Type::Ground; };
+	// Storm Drain's terms for a Water move are not measured (battle-doubles.md, Lightning Rod).
+	const auto drain = [](const Battler *b) { return b != nullptr && b->ability == Ability::StormDrain; };
+	if (m.type == Type::Water && (drain(c.partner) || drain(c.targetPartner))) {
+		return fail("battle: trainer AI flag 7 with a Water move beside Storm Drain is not measured");
+	}
 	if (m.type == Type::Electric && c.self.moves[s] != raw(MoveId::Discharge)) {
 		if (rod(c.targetPartner) && grounded(c.targetPartner)) {
 			return fail("battle: trainer AI flag 7 with an Electric move beside a Ground Lightning Rod is not measured");

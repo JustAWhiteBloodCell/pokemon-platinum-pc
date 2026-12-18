@@ -90,7 +90,7 @@ constexpr std::array kUnplayedAbilities{
 	Ability::Download, Ability::IronFist, Ability::PoisonHeal,
 	Ability::Stall,
 	Ability::TintedLens, Ability::SlowStart, Ability::BadDreams};
-constexpr std::array kPartnerAbilities{Ability::Plus, Ability::Minus, Ability::StormDrain};
+constexpr std::array kPartnerAbilities{Ability::Plus, Ability::Minus};
 constexpr std::array kHeldItemAbilities{Ability::StickyHold, Ability::Gluttony, Ability::Unburden};
 constexpr std::array kStatusAbilities{Ability::ShedSkin, Ability::EarlyBird};
 
