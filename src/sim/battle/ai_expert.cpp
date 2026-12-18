@@ -149,6 +149,7 @@ constexpr std::uint16_t kPsychUpMove = 244;
 // Close Combat (battle-moves.md, Close Combat): the HP the AI keeps it at, by the order.
 constexpr std::uint32_t kCombatFirstHp = 80, kCombatSecondHp = 60;
 constexpr int kCombatChange = -1;
+constexpr int kHammerResisted = -1, kHammerSlower = 1;  // Hammer Arm
 // Pursuit (battle-moves.md, Pursuit): the draw's odds and change, and the move a target may flee with.
 constexpr std::uint8_t kPursuitOdds = 128;
 constexpr int kPursuitFavour = 1;
@@ -488,6 +489,21 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			}
 			if (own <= (targetSpeed > selfSpeed ? kCombatFirstHp : kCombatSecondHp)) {
 				c.score[s] += kCombatChange;
+			}
+		}
+	}
+	// Hammer Arm: -1 at a target that resists it; else +1 when the target moves first. At equal speeds the order
+	// test draws once and reads the AI first (battle-moves.md, Hammer Arm).
+	if (m.effect == Effect::HammerArm) {
+		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
+		if (moveScore(m, target, c.data) <= kHalfScore) {
+			c.score[s] += kHammerResisted;
+		} else {
+			if (targetSpeed == selfSpeed) {
+				c.rng.next();
+			}
+			if (targetSpeed > selfSpeed) {
+				c.score[s] += kHammerSlower;
 			}
 		}
 	}

@@ -192,6 +192,7 @@ enum class Effect : std::uint16_t {
 	Memento = 168,    // the user faints, then the target's Attack and Special Attack fall by two
 	Whirlpool = 261,  // Wrap's hold, which also reaches a target under water
 	SpAttackFall = 204,  // Leaf Storm: a hit, then the user's Special Attack falls by two
+	HammerArm = 218,     // a hit, then the user's Speed falls by one with no draw
 	WringOut = 237,   // power from the target's share of its HP, 1 to 121
 	SolarBeam = 151,  // charges a turn, then strikes; at once in sun
 	LastResort = 246,  // fails until the user has used each of its other moves
@@ -445,8 +446,7 @@ inline constexpr std::uint32_t kSleepBits = kSleepTurns, kOtherStatusBits = 0xD8
 inline constexpr std::uint8_t kToxicSpikesMost = 2;  // Toxic Spikes' layers: one poisons, two badly
 inline constexpr std::uint32_t kRestSleep = 3;  // Rest's sleep counter: asleep two tries, awake at the third
 // Badly poisoned (battle-moves.md, Toxic): the bit, and the counter in bits 8-11 that rises by 1 to 15 at
-// each turn's end.
-// A switch-out or the battle's end keeps the bit and clears the counter.
+// each turn's end. A switch-out or the battle's end keeps the bit and clears the counter.
 inline constexpr std::uint32_t kBadlyPoisoned = 0x80, kToxicCounter = 0x0F00, kToxicStep = 0x100, kToxicMost = 15;
 inline constexpr std::uint32_t kToxicShift = 8;
 // The condition word, battler +0x70 (battle.md, Battlers): confusion's turns, Bide's turns and lock, a hold's turns,

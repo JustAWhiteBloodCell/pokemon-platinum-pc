@@ -97,6 +97,22 @@ Head Smash estimated as Flare Blitz (Tackle at -1), 4 of 4 first turns differed.
 
 **Not measured, refused by the engine:** Reckless on the user.
 
+## Hammer Arm
+
+**Effect 218** (Hammer Arm 359) deals damage as plain damage, with the same draws. After a hit the user's speed falls
+one stage with no draw, also when the target faints; at -6 it stays (the explainer:
+`~/pt-explainer/out/shared-effects-218-243-244-222-142.txt`). The trainer's AI: no flag 0 or flag 1 block; flag 0's
+ability guess loads as for any damaging move. Flag 2: -1 at a target that resists it (half or less, or immune); else
++1 when the target moves first. At equal speeds the order test draws once and reads the AI first (as for Close Combat).
+`confirmed` by `battle_turns.py`'s harm cases: the player's Hammer Arm at the wild Starly (6 cases) and at a Starly of
+6 HP, so the hit knocks it out (5 cases, recorded as the battle closes); the trainer's beside Tackle under flags 0x07,
+slower, as fast as and faster than the player, and faster at a Psychic player: 20 cases. 31 cases, 124 of 124 turns
+the same. With no fall, 24 of 50; with no fall as the target faints, 119 of 124; without flag 2's terms, 106 of 111;
+without the draw at equal speeds, 104 of 109. That the +1 goes to a target moving first, not to the AI moving first, is
+the explainer's reading (`likely`): either gives 124 of 124.
+
+**Not measured, refused by the engine:** Simple on the user.
+
 ## Close Combat
 
 **Effect 229** (Close Combat) deals damage as plain damage, with the same draws. After a hit the user's defence, then

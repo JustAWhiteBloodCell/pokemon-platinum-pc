@@ -291,6 +291,19 @@ Result<void> lowerOwnDefences(Context &c, std::uint8_t, Action &) {
 	return {};
 }
 
+// Hammer Arm: the user's speed one stage down with no draw, also when the target faints; at its floor it stays
+// (battle-moves.md, Hammer Arm).
+Result<void> lowerOwnSpeed(Context &c, std::uint8_t, Action &) {
+	Battler &self = c.state.battlers[c.who];
+	if (self.ability == Ability::Simple) {
+		return fail("battle: Hammer Arm with Simple is not measured");
+	}
+	if (self.stages[Speed] > kMinStage) {
+		self.stages[Speed] -= 1;
+	}
+	return {};
+}
+
 // Rapid Spin: after the hit, the user's bind and Leech Seed end. Its side's Stealth Rock and Toxic Spikes are
 // refused: whether it clears them is a `guess` (battle-moves.md, Rapid Spin).
 Result<void> spinAfter(Context &c, std::uint8_t, Action &) {
@@ -316,7 +329,7 @@ Result<void> wakeAfter(Context &c, std::uint8_t target, Action &) {
 	return {};
 }
 
-const std::array<std::pair<Effect, AfterHit>, 8> kAfterHits{{
+const std::array<std::pair<Effect, AfterHit>, 9> kAfterHits{{
 	{Effect::RapidSpin, spinAfter},
 	{Effect::WakeUpSlap, wakeAfter},
 	{Effect::Drain, drainAfter},
@@ -325,6 +338,7 @@ const std::array<std::pair<Effect, AfterHit>, 8> kAfterHits{{
 	{Effect::FlareBlitz, thirdRecoil},  // battle-moves.md, Flare Blitz and Head Smash
 	{Effect::HeadSmash, halfRecoil},
 	{Effect::LowerOwnDefences, lowerOwnDefences},
+	{Effect::HammerArm, lowerOwnSpeed},
 }};
 
 Result<void> afterHit(Context &c, std::uint8_t target, Action &a) {

@@ -2686,6 +2686,23 @@ CASES.update({f"pass2-{stage}-{hp}-{speed}-{k}": Case(
 	switch="enemy", reserves=PHAZED, player_hp=(200, 200), flags=0x07)
 	for stage in (9, 8, 6) for hp in (100, 65, 50) for speed in (5, 300) for k in range(2)})
 
+# Hammer Arm (359, effect 218; battle-moves.md, Hammer Arm): the player's at the wild Starly's Tackle, and at a Starly
+# of 6 HP so the hit knocks it out; the trainer's beside Tackle under flags 0x07 against the player at speed 100, the
+# trainer's Pokémon slower (5), as fast (100) and faster (300), and faster against a Psychic player (14), which
+# resists it.
+HAMMER_ARM, PSYCHIC = 359, 14
+CASES.update({
+	**{f"harm-player{k}": Case(WILD, (0xD1000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                           {**LONG, **player_move(HAMMER_ARM, 10)}) for k in range(6)},
+	**{f"harm-ko{k}": Case(WILD, (0xD2000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 3,
+	                       {**player_move(HAMMER_ARM, 10), (1, HP): u16(6)}, closing=True) for k in range(6)},
+	**{f"harm-ai-{kind}-{speed}-{k}": Case(
+		TRAINER, (0xD3000000 + 0x1B2C3D5 * k + kind * 0x10000 + speed) & 0xFFFFFFFF, None, 4,
+		{**LONG, (0, 0x06): u16(100), (0, TYPES): bytes([kind, kind]), (1, 0x06): u16(speed),
+		 (1, 0x0C): u16(HAMMER_ARM) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x07)
+	   for kind, speed in ((12, 5), (12, 100), (12, 300), (PSYCHIC, 300)) for k in range(5)},
+})
+
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
