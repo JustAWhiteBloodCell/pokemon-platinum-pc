@@ -2786,6 +2786,23 @@ CASES.update({f"ohko-ai{flags:x}-{name}-{k}": Case(
 	                                          ("ghost", 15, {(0, TYPES): bytes([GHOST, GHOST])})))
 	for k in range(3)})
 
+# Adaptability (91; battle.md, Flag 1's type reading): the trainer's Chimchar with it, Ember (52) and Flare Blitz (394)
+# of its own type beside Tackle, under flags 0x07, at a Normal, Grass, Water, Rock and Steel player.
+ADAPTABILITY = 91
+CASES.update({f"adapt-{kind}-{k}": Case(
+	TRAINER, (0xDE000000 + 0x4D5E6F7 * k + kind * 0x10000) & 0xFFFFFFFF, None, 4,
+	{**LONG, (0, TYPES): bytes([kind, kind]), (1, ABILITY): bytes([ADAPTABILITY]),
+	 (1, 0x0C): u16(52) + u16(394) + u16(33), (1, 0x2C): bytes([25, 15, 35])}, flags=0x07)
+	for kind in (0, 12, 11, 5, 8) for k in range(4)})
+# The same Chimchar made Grass, Absorb (71, a drain) beside Tackle at a Normal, a Fire and a Fire and Flying player:
+# flag 2's draw for a resisted drain reads the doubled boost (battle-moves.md, Giga Drain).
+CASES.update({f"adapt-drain-{name}-{k}": Case(
+	TRAINER, (0xDE800000 + 0x4D5E6F7 * k + i * 0x10000) & 0xFFFFFFFF, None, 4,
+	{**LONG, (0, TYPES): bytes(kinds), (1, TYPES): bytes([12, 12]), (1, ABILITY): bytes([ADAPTABILITY]),
+	 (1, 0x0C): u16(71) + u16(33), (1, 0x2C): bytes([25, 35])}, flags=0x07)
+	for i, (name, kinds) in enumerate((("normal", (0, 0)), ("fire", (10, 10)), ("fireflying", (10, 2))))
+	for k in range(5)})
+
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

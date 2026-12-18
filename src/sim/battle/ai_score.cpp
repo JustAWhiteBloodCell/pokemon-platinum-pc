@@ -64,7 +64,7 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 		}
 		c.score[s] += c.estimated[s] != 0 && !fixedAmount(m) ? score::kHelpedAttack : 0;
 	}
-	const std::uint32_t factor = moveScore(m, c.target, c.data);
+	const std::uint32_t factor = boostedScore(c.self, m, c.target, c.data);
 	const bool chart = !fixedAmount(m);
 	if (factor == kQuarterScore && chart) {
 		return fail(std::format("battle: trainer AI flag 7 with a move of effectiveness {}/40 is not measured", factor));

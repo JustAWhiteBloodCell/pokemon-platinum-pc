@@ -171,7 +171,7 @@ Result<void> scoreCharge(Scoring &c, std::size_t s, const Move &m) {
 		c.score[s] -= 1;
 		return {};
 	}
-	if (moveScore(m, c.target, c.data) <= kHalfScore) {
+	if (boostedScore(c.self, m, c.target, c.data) <= kHalfScore) {
 		c.score[s] += 1;
 		return {};
 	}
@@ -433,7 +433,7 @@ Result<void> scoreUTurn(Scoring &c, std::size_t s, const Move &m) {
 	if (c.targetPartner != nullptr) {
 		return fail("battle: trainer AI flag 2's U-turn in a double battle is not measured");
 	}
-	if (moveScore(m, c.target, c.data) <= kHalfScore) {
+	if (boostedScore(c.self, m, c.target, c.data) <= kHalfScore) {
 		c.score[s] -= 1;
 		return {};
 	}
@@ -652,14 +652,14 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 		}
 	}
 	if (m.effect == Effect::Payback) {
-		if (moveScore(m, target, c.data) <= kHalfScore) {
+		if (boostedScore(c.self, m, target, c.data) <= kHalfScore) {
 			c.score[s] -= 1;
 		} else if (targetFirst(c, 0) && own >= kPaybackLowHp) {
 			c.chance(s, kPaybackOdds, 1);
 		}
 	}
 	if (m.effect == Effect::Assurance) {
-		if (moveScore(m, target, c.data) <= kHalfScore) {
+		if (boostedScore(c.self, m, target, c.data) <= kHalfScore) {
 			c.score[s] -= 1;
 		} else if (targetFirst(c, 0)) {
 			if (self.item != 0) {
@@ -679,7 +679,7 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 		}
 	}
 	if (m.effect == Effect::BugBite) {
-		if (moveScore(m, target, c.data) <= kHalfScore) {
+		if (boostedScore(c.self, m, target, c.data) <= kHalfScore) {
 			c.score[s] -= 1;
 		} else {
 			if (!c.settled) {
@@ -701,7 +701,7 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 	}
 	// Punishment (battle-moves.md, Punishment): nothing at a target it is half effective at or less; else by the
 	// target's raised stages, a draw at 128 for each step from the most the sum reaches down to +1.
-	if (m.effect == Effect::Punishment && moveScore(m, target, c.data) > kHalfScore) {
+	if (m.effect == Effect::Punishment && boostedScore(c.self, m, target, c.data) > kHalfScore) {
 		const auto *band = std::ranges::find_if(kPunishBands, [&](const auto &b) { return raisedStages(target) >= b.first; });
 		for (int step = band == kPunishBands.end() ? 0 : band->second; step > 0; --step) {
 			c.chance(s, kHalfOdds, step);
@@ -729,16 +729,17 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 	}
 	// The recoil moves: +1 with an ability that keeps the user from the recoil, unless the move hurts the target half
 	// or less (battle-moves.md, Flare Blitz and Head Smash).
-	if (std::ranges::contains(kRecoilEffects, static_cast<Effect>(m.effect)) && moveScore(m, target, c.data) > kHalfScore &&
+	if (std::ranges::contains(kRecoilEffects, static_cast<Effect>(m.effect)) &&
+	    boostedScore(c.self, m, target, c.data) > kHalfScore &&
 	    (self.ability == raw(Ability::RockHead) || self.ability == raw(Ability::MagicGuard))) {
 		c.score[s] += 1;
 	}
-	if (m.effect == Effect::SuckerPunch && moveScore(m, target, c.data) > kHalfScore) {
+	if (m.effect == Effect::SuckerPunch && boostedScore(c.self, m, target, c.data) > kHalfScore) {
 		c.chance(s, kSuckerFavourOdds, 1);
 	} else if (m.effect == Effect::SuckerPunch) {
 		c.score[s] -= 1;
 	}
-	if (m.effect == Effect::LowerSpeedChance && moveScore(m, target, c.data) > kHalfScore &&
+	if (m.effect == Effect::LowerSpeedChance && boostedScore(c.self, m, target, c.data) > kHalfScore &&
 	    std::ranges::contains(kSlowingMoves, self.moves[s])) {
 		if (targetFirst(c, 1)) {
 			c.chance(s, kSlowingOdds, kSlowingFavour);

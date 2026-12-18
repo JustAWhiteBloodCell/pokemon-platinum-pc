@@ -240,7 +240,7 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 // at full HP are refused: the game's turn-order test draws on a tie.
 Result<void> scoreWringOut(Scoring &c, std::size_t s, const Move &m) {
 	const std::uint32_t theirs = hpPercent(c.target);
-	if (moveScore(m, c.target, c.data) <= kHalfScore || theirs < kWringLow) {
+	if (boostedScore(c.self, m, c.target, c.data) <= kHalfScore || theirs < kWringLow) {
 		c.score[s] -= kWringChange;
 	} else if (c.target.hp == c.target.maxHp) {
 		const auto targetSpeed = aiSpeed(c.target, c.winds[1]), selfSpeed = aiSpeed(c.self, c.winds[0]);
@@ -351,16 +351,16 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	// A high critical-hit ratio (battle-moves.md, Slash): nothing at a target that resists it or is immune; a draw for
 	// +1 when it is super effective; when neutral, a first draw that must pass before that one.
 	if (m.effect == Effect::HighCritical) {
-		const std::uint32_t factor = moveScore(m, target, c.data);
+		const std::uint32_t factor = moveScore(m, target, c.data);  // the chart alone (battle.md, Flag 1's type reading)
 		if (factor >= kDoubleScore || (factor == kNeutralScore && c.chance(s, kHalfOdds, 0))) {
 			c.chance(s, kHalfOdds, 1);
 		}
 	}
-	if (m.effect == Effect::Drain && moveScore(m, target, c.data) <= kHalfScore) {
+	if (m.effect == Effect::Drain && boostedScore(c.self, m, target, c.data) <= kHalfScore) {
 		c.chance(s, kFlag2Odds, kResistedDrain);
 	}
 	if (m.effect == Effect::Blizzard) {
-		if (moveScore(m, target, c.data) <= kHalfScore) {
+		if (boostedScore(c.self, m, target, c.data) <= kHalfScore) {
 			c.chance(s, kFlag2Odds, kResistedBlizzard);
 		} else if (c.weather == Weather::Hail) {
 			c.score[s] += kBlizzardInHail;
@@ -402,7 +402,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	// Recycle (battle-moves.md, Recycle): a draw for +1 with one of three items used up, else -2.
 	// Wake-Up Slap: -1 at a target it does not hurt fully, else +1 at a sleeping one; no draw.
 	if (m.effect == Effect::WakeUpSlap) {
-		if (moveScore(m, target, c.data) <= kHalfScore) {
+		if (boostedScore(c.self, m, target, c.data) <= kHalfScore) {
 			c.score[s] += kSlapResisted;
 		} else if ((target.status & kSleepTurns) != 0) {
 			c.score[s] += kSlapAsleep;
@@ -424,7 +424,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	// HP is above 80% with the target moving first, or above 60% with it not. No draw.
 	if (m.effect == Effect::SpAttackFall) {
 		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
-		if (moveScore(m, target, c.data) <= kHalfScore) {
+		if (boostedScore(c.self, m, target, c.data) <= kHalfScore) {
 			c.score[s] += kFallChange;
 		} else if (targetSpeed == selfSpeed) {
 			return fail("battle: trainer AI flag 2 with Leaf Storm at equal speeds is not measured");
@@ -472,7 +472,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	// at 60% of its own HP or more when the target moves first, or above 40% when the AI does.
 	if (m.effect == Effect::Recharge) {
 		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
-		if (moveScore(m, target, c.data) <= kHalfScore) {
+		if (boostedScore(c.self, m, target, c.data) <= kHalfScore) {
 			c.score[s] += kRechargeChange;
 		} else if (self.ability == raw(Ability::Truant)) {
 			c.chance(s, kRechargeTruantOdds, kRechargeTruant);
@@ -506,7 +506,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	// first, or 60% or less when the AI does. At equal speeds the order test draws once and reads the AI first.
 	if (m.effect == Effect::LowerOwnDefences) {
 		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
-		if (moveScore(m, target, c.data) <= kHalfScore) {
+		if (boostedScore(c.self, m, target, c.data) <= kHalfScore) {
 			c.score[s] += kCombatChange;
 		} else {
 			if (targetSpeed == selfSpeed) {
@@ -525,7 +525,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	// test draws once and reads the AI first (battle-moves.md, Hammer Arm).
 	if (m.effect == Effect::HammerArm) {
 		const auto targetSpeed = aiSpeed(target, c.winds[1]), selfSpeed = aiSpeed(self, c.winds[0]);
-		if (moveScore(m, target, c.data) <= kHalfScore) {
+		if (boostedScore(c.self, m, target, c.data) <= kHalfScore) {
 			c.score[s] += kHammerResisted;
 		} else {
 			if (targetSpeed == selfSpeed) {
@@ -587,7 +587,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		const bool guarding = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
 			return id != 0 && id < c.data.moves.size() && c.data.moves[id].effect == raw(Effect::Protect);
 		});
-		if (moveScore(m, target, c.data) <= kHalfScore) {
+		if (boostedScore(c.self, m, target, c.data) <= kHalfScore) {
 			c.score[s] -= kBeamChange;
 		} else if (c.weather == Weather::Sun || self.item == kPowerHerb) {
 			c.score[s] += kBeamChange;
@@ -601,7 +601,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	// Last Resort (battle-moves.md, Last Resort): -1 at a target it does not hurt fully, else +1 when it
 	// would work. No draw.
 	if (m.effect == Effect::LastResort) {
-		if (moveScore(m, target, c.data) <= kHalfScore) {
+		if (boostedScore(c.self, m, target, c.data) <= kHalfScore) {
 			c.score[s] -= kResortChange;
 		} else if (lastResortReady(self, c.usedMoves)) {
 			c.score[s] += kResortChange;
@@ -639,10 +639,10 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		}
 	}
 	if (m.effect == Effect::Fling) {
-		c.score[s] += moveScore(m, target, c.data) <= kHalfScore ? kFlingResisted : kDisfavour;
+		c.score[s] += boostedScore(c.self, m, target, c.data) <= kHalfScore ? kFlingResisted : kDisfavour;
 	}
 	if (m.effect == Effect::Brine) {
-		if (moveScore(m, target, c.data) <= kHalfScore) {
+		if (boostedScore(c.self, m, target, c.data) <= kHalfScore) {
 			c.score[s] -= kBrineChange;
 		} else if (theirs <= kBrineLowHp) {
 			c.score[s] += kBrineChange;

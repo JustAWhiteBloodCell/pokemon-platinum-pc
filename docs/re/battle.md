@@ -6,8 +6,8 @@ Counted 2026-12-14 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists eac
 holds up: 834 of the 927 trainers use only played moves, and 805 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
-abilities, for each of its moves), 817 of the 927 have nothing refused up front; of the 530 the story meets,
-460. Of the story's 124 places, 97 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+abilities, for each of its moves), 819 of the 927 have nothing refused up front; of the 530 the story meets,
+462. Of the story's 124 places, 97 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -826,8 +826,15 @@ The strongest move short of a knock-out that reads four times (160) takes a draw
 and with Adaptability at the Turtwig (Ember reads four times) and at a Normal player (twice); Slash beside Tackle under
 flags 0x07, Fire and made Normal: 111 of 111 turns the same; without the draw, 75 of 87; without the boost in the
 reading, 90 of 99. Flag 2's high-critical block reads the chart alone: with the boosted reading, the same-type neutral
-Slash differs (the game drew as for 40). Which other blocks of flags 0, 2 and 7 read the boost is not measured, so a
-trainer AI with Adaptability under them is refused (O236).
+Slash differs (the game drew as for 40).
+
+The other blocks that test a move's type (flag 2's "half or less" and "more than half" tests, and flag 7's steps)
+read it the same way, with the boost (the explainer, same file: they share command 43); for a user without
+Adaptability this gives the chart's step in every test the engine makes, so only Adaptability changes them.
+`confirmed` for flag 2's resisted-drain draw by `battle_turns.py`'s adapt-drain cases, a Grass Chimchar with
+Adaptability using Absorb beside Tackle under flags 0x07 at a Normal, a Fire and a Fire and Flying player: 13
+cases, 52 of 52 turns the same; with the chart alone there, 40 of 43. The adapt cases with Ember and Flare Blitz at
+five player types, 20 cases, are the same either way. The other blocks are the explainer's reading (`likely`).
 
 ## A whole turn
 
