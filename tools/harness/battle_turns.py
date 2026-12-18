@@ -2721,6 +2721,26 @@ CASES.update({
 	   for i, (kind, move, raises) in enumerate(SWAPS) for flags in (0x01, 0x05, 0x07) for k in range(5)},
 })
 
+# Belly Drum (187, effect 142; battle-moves.md, Belly Drum): the player's at the wild Starly at 200, 101 and 100 of
+# 200 HP, and with its Attack at +6; the Starly's beside Tackle; and the trainer's beside Tackle under flags 0x01 and
+# 0x07 at 200, 160, 120 and 100 of 200 HP.
+BELLY_DRUM = 187
+CASES.update({
+	**{f"bdrum-player-{hp}-{k}": Case(WILD, (0xD7000000 + 0x4D5E6F7 * k + hp * 0x1000) & 0xFFFFFFFF, None, 3,
+	                                  {**LONG, **player_move(BELLY_DRUM, 10), (0, HP): u16(hp)})
+	   for hp in (200, 101, 100) for k in range(3)},
+	**{f"bdrum-top-{k}": Case(WILD, (0xD7800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 2,
+	                          {**LONG, **player_move(BELLY_DRUM, 10), (0, 0x19): bytes([12])}) for k in range(3)},
+	**{f"bdrum-wild-{k}": Case(WILD, (0xD8000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
+	                           {**LONG, (1, 0x0C): u16(BELLY_DRUM) + u16(33), (1, 0x2C): bytes([10, 35])})
+	   for k in range(4)},
+	**{f"bdrum-ai{flags}-{hp}-{k}": Case(TRAINER, (0xD9000000 + 0x4D5E6F7 * k + flags * 0x100000 + hp * 0x100)
+	                                     & 0xFFFFFFFF, None, 4,
+	                                     {**LONG, (1, HP): u16(hp), (1, 0x0C): u16(33) + u16(BELLY_DRUM),
+	                                      (1, 0x2C): bytes([35, 10])}, flags=flags)
+	   for flags in (0x01, 0x07) for hp in (200, 160, 120, 100) for k in range(3)},
+})
+
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

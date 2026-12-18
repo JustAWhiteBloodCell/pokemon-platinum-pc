@@ -659,3 +659,66 @@ void wrapAndBind() {
 	big.ability = 98;  // Magic Guard
 	PT_CHECK(!squeeze(big));
 }
+
+// Hammer Arm (battle-moves.md, Hammer Arm): the user's speed one stage down, no draw, also as the target faints; at
+// its floor it stays.
+void hammerArm() {
+	Data d = data();
+	constexpr std::uint16_t kHammerArm = 118;  // Close Combat's place in the fixture, as Normal
+	d.moves[kHammerArm] = mv(Effect::HammerArm, 0, 100, 0, 100);
+	using Row = std::array<std::uint16_t, 3>;  // the user's speed stage, the foe's HP, the stage after
+	for (const auto &[speed, foeHp, want] : std::array<Row, 3>{{{6, 300, 5}, {6, 1, 5}, {0, 300, 0}}}) {
+		BattleState s = wild(4);
+		s.battlers[0].moves = {kHammerArm, 0, 0, 0};
+		s.battlers[0].stages[Speed] = static_cast<std::uint8_t>(speed);
+		s.battlers[1].hp = s.battlers[1].maxHp = foeHp;
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t && s.battlers[0].stages[Speed] == want && s.battlers[0].stages[Defence] == kNeutralStage);
+	}
+}
+
+// Power Swap and Guard Swap (battle-moves.md, Power Swap and Guard Swap): the user and the target swap two stages.
+void swaps() {
+	Data d = data();
+	constexpr std::uint16_t kSwapMove = 118;  // Close Combat's place in the fixture
+	for (const Effect e : {Effect::PowerSwap, Effect::GuardSwap}) {
+		d.moves[kSwapMove] = mv(e, 2, 0, 0, 0);
+		const bool power = e == Effect::PowerSwap;
+		const Stage first = power ? Attack : Defence, second = power ? SpAttack : SpDefence;
+		const Stage other = power ? Defence : Attack;
+		BattleState s = wild(4);
+		s.battlers[0].moves = {kSwapMove, 0, 0, 0};
+		s.battlers[1].stages[first] = 8;
+		s.battlers[1].stages[second] = 4;
+		s.battlers[1].stages[other] = 9;
+		s.battlers[1].hp = s.battlers[1].maxHp = 300;
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t.has_value());
+		PT_CHECK(s.battlers[0].stages[first] == 8 && s.battlers[0].stages[second] == 4);
+		PT_CHECK(s.battlers[1].stages[first] == kNeutralStage && s.battlers[1].stages[second] == kNeutralStage);
+		PT_CHECK(s.battlers[0].stages[other] == kNeutralStage && s.battlers[1].stages[other] == 9);
+	}
+}
+
+// Belly Drum (battle-moves.md, Belly Drum): above half its maximum HP the user loses half for Attack +6; at half or
+// at +6 it fails.
+void bellyDrum() {
+	Data d = data();
+	constexpr std::uint16_t kDrum = 118;  // Close Combat's place in the fixture
+	d.moves[kDrum] = mv(Effect::BellyDrum, 2, 0, 0, 0);
+	d.moves[kDrum].target = raw(Target::User);
+	using Row = std::array<std::uint16_t, 4>;  // HP, Attack stage before; HP, Attack stage after
+	for (const auto &[hp, stage, hpAfter, stageAfter] : std::array<Row, 3>{{{101, 6, 1, 12}, {100, 6, 100, 6},
+	                                                                         {200, 12, 200, 12}}}) {
+		BattleState s = wild(4);
+		s.battlers[0].moves = {kDrum, 0, 0, 0};
+		s.battlers[0].maxHp = 200;
+		s.battlers[0].hp = hp;
+		s.battlers[0].stages[Attack] = static_cast<std::uint8_t>(stage);
+		s.battlers[0].speed = 999;
+		s.battlers[1].moves = {45, 0, 0, 0};  // Growl: no HP lost to the wild one
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t && s.battlers[0].hp == hpAfter);
+		PT_CHECK(s.battlers[0].stages[Attack] == stageAfter || s.battlers[0].stages[Attack] == stageAfter - 1);
+	}
+}

@@ -497,46 +497,6 @@ void closeCombat() {
 	}
 }
 
-// Hammer Arm (battle-moves.md, Hammer Arm): the user's speed one stage down, no draw, also as the target faints; at
-// its floor it stays.
-void hammerArm() {
-	Data d = data();
-	constexpr std::uint16_t kHammerArm = 118;  // Close Combat's place in the fixture, as Normal
-	d.moves[kHammerArm] = mv(Effect::HammerArm, 0, 100, 0, 100);
-	using Row = std::array<std::uint16_t, 3>;  // the user's speed stage, the foe's HP, the stage after
-	for (const auto &[speed, foeHp, want] : std::array<Row, 3>{{{6, 300, 5}, {6, 1, 5}, {0, 300, 0}}}) {
-		BattleState s = wild(4);
-		s.battlers[0].moves = {kHammerArm, 0, 0, 0};
-		s.battlers[0].stages[Speed] = static_cast<std::uint8_t>(speed);
-		s.battlers[1].hp = s.battlers[1].maxHp = foeHp;
-		auto t = step(s, {.enemySlot = 0}, d);
-		PT_CHECK(t && s.battlers[0].stages[Speed] == want && s.battlers[0].stages[Defence] == kNeutralStage);
-	}
-}
-
-// Power Swap and Guard Swap (battle-moves.md, Power Swap and Guard Swap): the user and the target swap two stages.
-void swaps() {
-	Data d = data();
-	constexpr std::uint16_t kSwapMove = 118;  // Close Combat's place in the fixture
-	for (const Effect e : {Effect::PowerSwap, Effect::GuardSwap}) {
-		d.moves[kSwapMove] = mv(e, 2, 0, 0, 0);
-		const bool power = e == Effect::PowerSwap;
-		const Stage first = power ? Attack : Defence, second = power ? SpAttack : SpDefence;
-		const Stage other = power ? Defence : Attack;
-		BattleState s = wild(4);
-		s.battlers[0].moves = {kSwapMove, 0, 0, 0};
-		s.battlers[1].stages[first] = 8;
-		s.battlers[1].stages[second] = 4;
-		s.battlers[1].stages[other] = 9;
-		s.battlers[1].hp = s.battlers[1].maxHp = 300;
-		auto t = step(s, {.enemySlot = 0}, d);
-		PT_CHECK(t.has_value());
-		PT_CHECK(s.battlers[0].stages[first] == 8 && s.battlers[0].stages[second] == 4);
-		PT_CHECK(s.battlers[1].stages[first] == kNeutralStage && s.battlers[1].stages[second] == kNeutralStage);
-		PT_CHECK(s.battlers[0].stages[other] == kNeutralStage && s.battlers[1].stages[other] == 9);
-	}
-}
-
 // Double Hit (battle-moves.md, Double Hit): two strikes with no count draw; a knock-out at the first ends it.
 void doubleHit() {
 	const Data d = data();
@@ -764,8 +724,6 @@ int main() {
 	lockOnTurns();
 	braveBird();
 	closeCombat();
-	hammerArm();
-	swaps();
 	doubleHit();
 	skillLink();
 	attract();
@@ -793,6 +751,9 @@ int main() {
 	perishFaint();
 	torment();
 	touchAtFaint();
+	hammerArm();
+	swaps();
+	bellyDrum();
 	chlorophyll();
 	wakeUpSlap();
 	metronome();

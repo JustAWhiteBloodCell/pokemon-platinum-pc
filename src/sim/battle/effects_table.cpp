@@ -96,6 +96,7 @@ const Family kYawnFamily{.handler = playYawn, .chosen = true};
 const Family kPerishFamily{.handler = playPerishSong, .field = true, .battles = Battles::Singles};
 const Family kPsychUpFamily{.handler = playPsychUp, .chosen = true};
 const Family kSwapFamily{.handler = playSwap, .chosen = true, .battles = Battles::Singles};
+const Family kBellyDrumFamily{.handler = playBellyDrum, .user = true, .battles = Battles::Singles};
 const Family kFlingFamily{.handler = playFling, .chosen = true};
 const Family kRecycleFamily{.handler = playRecycle, .user = true};
 const Family kHazeFamily{.handler = playHaze, .field = true};
@@ -114,7 +115,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 203> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 204> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::Thief, &kThiefFamily},  // battle-moves.md, Thief and Covet
 	{Effect::PriorityDamage, &kDamageFamily},
@@ -226,6 +227,7 @@ const std::array<std::pair<Effect, const Family *>, 203> kFamilies{{
 	{Effect::PsychUp, &kPsychUpFamily},
 	{Effect::PowerSwap, &kSwapFamily},  // battle-moves.md, Power Swap and Guard Swap
 	{Effect::GuardSwap, &kSwapFamily},
+	{Effect::BellyDrum, &kBellyDrumFamily},  // battle-moves.md, Belly Drum
 	{Effect::Fling, &kFlingFamily},
 	{Effect::Recycle, &kRecycleFamily},
 	{Effect::Haze, &kHazeFamily},

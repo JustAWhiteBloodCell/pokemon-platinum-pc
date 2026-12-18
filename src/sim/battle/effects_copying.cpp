@@ -247,6 +247,26 @@ Result<void> playSwap(Context &c) {
 	return {};
 }
 
+// Belly Drum: no draw; it fails at Attack +6 or at half the maximum HP or less, else the user's Attack goes to +6 and
+// it loses half its maximum HP. A pass if it takes and one at the end (battle-moves.md, Belly Drum).
+Result<void> playBellyDrum(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	if (self.ability == Ability::MagicGuard) {
+		return fail("battle: Belly Drum with Magic Guard is not measured");
+	}
+	const auto half = static_cast<std::uint16_t>(self.maxHp / 2);
+	Action a = actionOf(c, c.who);
+	a.hit = self.stages[Attack] != kMaxStage && self.hp > half;
+	if (a.hit) {
+		self.stages[Attack] = kMaxStage;
+		self.hp = static_cast<std::uint16_t>(self.hp - half);
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Focus Energy: no draw, a pass if it takes and one at the end; it fails while the user has it
 // (battle-moves.md, Focus Energy).
 Result<void> playFocus(Context &c) {

@@ -195,6 +195,7 @@ enum class Effect : std::uint16_t {
 	HammerArm = 218,     // a hit, then the user's Speed falls by one with no draw
 	PowerSwap = 243,     // the user and target swap their Attack and Special Attack stages
 	GuardSwap = 244,     // the same with Defence and Special Defence
+	BellyDrum = 142,     // half the user's maximum HP for its Attack at +6
 	WringOut = 237,   // power from the target's share of its HP, 1 to 121
 	SolarBeam = 151,  // charges a turn, then strikes; at once in sun
 	LastResort = 246,  // fails until the user has used each of its other moves
@@ -455,8 +456,7 @@ inline constexpr std::uint32_t kToxicShift = 8;
 // Defense Curl.
 inline constexpr std::uint32_t kConfusionTurns = 0x7, kBideTurn = 0x100, kBideTurns = 0x300, kBideLock = 0x1000;
 inline constexpr std::uint32_t kTrapTurn = 0x2000, kTrapTurns = 0xE000, kCurled = 0x40000000;
-// The mark a recharge move's hit leaves on its user: its next action is spent recharging (battle-moves.md,
-// Recharge).
+// The mark a recharge move's hit leaves on its user: its next action is spent recharging (battle-moves.md, Recharge).
 inline constexpr std::uint32_t kRecharging = 0x00400000;
 // Uproar's turns in the condition word, bits 4-6, which also lock its user; set after its first hit to a draw
 // % 4 + 3, and lowered by 1 at each turn's end (battle-moves.md, Uproar).

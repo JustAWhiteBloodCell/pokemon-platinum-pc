@@ -150,6 +150,8 @@ constexpr std::uint16_t kPsychUpMove = 244;
 constexpr std::uint32_t kCombatFirstHp = 80, kCombatSecondHp = 60;
 constexpr int kCombatChange = -1;
 constexpr int kHammerResisted = -1, kHammerSlower = 1;  // Hammer Arm
+constexpr std::uint32_t kDrumFull = 90;                  // Belly Drum's HP percent
+constexpr int kDrumHurt = -2;
 // Pursuit (battle-moves.md, Pursuit): the draw's odds and change, and the move a target may flee with.
 constexpr std::uint8_t kPursuitOdds = 128;
 constexpr int kPursuitFavour = 1;
@@ -377,6 +379,10 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		} else {
 			c.chance(s, kFlag2Odds, kDisfavour);
 		}
+	}
+	// Belly Drum: -2 below 90% of its HP; no draw (battle-moves.md, Belly Drum).
+	if (m.effect == Effect::BellyDrum && own < kDrumFull) {
+		c.score[s] += kDrumHurt;
 	}
 	if (m.effect == Effect::PowerSwap || m.effect == Effect::GuardSwap) {
 		const bool power = m.effect == Effect::PowerSwap;

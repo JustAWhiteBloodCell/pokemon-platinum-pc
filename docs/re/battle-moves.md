@@ -113,6 +113,21 @@ the explainer's reading (`likely`): either gives 124 of 124.
 
 **Not measured, refused by the engine:** Simple on the user.
 
+## Belly Drum
+
+**Effect 142** (Belly Drum 187) makes no draw. It fails when the user's Attack is at +6 or its HP is half its maximum
+HP (rounded down) or less; else its Attack goes to +6 and it loses half its maximum HP, with a pass, then the pass at
+the end. The trainer's AI under flag 0 gives -10 below 51% of its own HP, at Attack +6, or with Simple at +3 or more
+(the Simple row is the explainer's reading, `likely`); flag 2 gives -2 below 90%; no draws
+(`~/pt-explainer/out/present-conversion2-miracleeye.txt` corrects the Simple rows of
+`~/pt-explainer/out/shared-effects-218-243-244-222-142.txt`). `confirmed` by `battle_turns.py`'s bdrum cases: the
+player's at the wild Starly at 200, 101 and 100 of 200 HP and at Attack +6, the Starly's beside Tackle, and the
+trainer's beside Tackle under flags 0x01 and 0x07 at 200, 160, 120 and 100 of 200 HP: 40 cases, 142 of 142 turns the
+same. Taking it at exactly half, 131 of 135; with no pass when it takes, 71 of 94; without flag 0's -10, 122 of 131;
+without flag 2's -2, 121 of 127.
+
+**Not measured, refused by the engine:** Magic Guard on the user, and Belly Drum in a double battle.
+
 ## Power Swap and Guard Swap
 
 **Effects 243 and 244** (Power Swap 384, Guard Swap 385) make no draw and never fail: the user and the target swap
