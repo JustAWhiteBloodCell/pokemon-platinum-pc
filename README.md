@@ -12,7 +12,7 @@ gives them to the party, uses medicine, repels, the Escape Rope, TMs and HMs, an
 
 **Overall: 97 of 124 places in story order (78%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
 the commands of their zones' script files, counted by `pt_story`; [story](docs/re/battle.md#coverage)). A scripted walk from a new game has played
-20 of them through, to Roark's badge, the double battle beside Dawn in Jubilife, Rock Smash through Ravaged Path and Floaroma's Flower Shop; Floaroma Meadow's second grunt battle is refused.
+24 of them through, to Roark's badge, the double battle beside Dawn in Jubilife, Rock Smash through Ravaged Path, Mars in Valley Windworks and Eterna Forest beside Cheryl, to Eterna City.
 
 | | |
 |---|---|
