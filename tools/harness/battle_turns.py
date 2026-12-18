@@ -2774,6 +2774,18 @@ CASES.update({
 	   for item, kind in ((177, 0), (172, 2)) for k in range(3)},
 })
 
+# The trainer AI with Horn Drill (32, effect 38; battle-moves.md, Horn Drill) beside Tackle under flags 0x01, 0x07,
+# 0x11 and 0x21, the player at level 10 and the trainer's Pokémon at 15, 10 or 5, and at 15 against a Ghost player.
+HORN_DRILL = 32
+CASES.update({f"ohko-ai{flags:x}-{name}-{k}": Case(
+	TRAINER, (0xDD000000 + 0x4D5E6F7 * k + flags * 0x100000 + i * 0x1000) & 0xFFFFFFFF, None, 4,
+	{**LONG, (0, LEVEL): bytes([10]), (1, LEVEL): bytes([level]), (1, 0x0C): u16(HORN_DRILL) + u16(33),
+	 (1, 0x2C): bytes([5, 35]), **extra}, flags=flags, settle=450)
+	for flags in (0x01, 0x07, 0x11, 0x21)
+	for i, (name, level, extra) in enumerate((("above", 15, {}), ("equal", 10, {}), ("below", 5, {}),
+	                                          ("ghost", 15, {(0, TYPES): bytes([GHOST, GHOST])})))
+	for k in range(3)})
+
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

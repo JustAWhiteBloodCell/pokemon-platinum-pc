@@ -35,7 +35,7 @@ bool swapGains(const Scoring &c, std::array<Stage, 2> stages) {
 	return std::ranges::any_of(stages, [&](Stage k) { return c.target.stages[k] > c.self.stages[k]; });
 }
 
-const std::array<Useless, 77> kUselessWhen{{
+const std::array<Useless, 78> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -114,6 +114,13 @@ const std::array<Useless, 77> kUselessWhen{{
 	// Power Swap and Guard Swap unless the target is ahead in one of the two stages (battle-moves.md, Power Swap
 	// and Guard Swap).
 	{Effect::PowerSwap, [](const Scoring &c, const Move &) { return !swapGains(c, {Attack, SpAttack}); }},
+	// A one-hit knock-out at a type it cannot touch, at Sturdy unless the AI has Mold Breaker, or from a lower level
+	// (battle-moves.md, Horn Drill).
+	{Effect::OneHitKnockOut, [](const Scoring &c, const Move &m) {
+		 return untouched(m, c.target, c.data.types) ||
+		        (c.target.ability == Ability::Sturdy && c.self.ability != Ability::MoldBreaker) ||
+		        c.self.level < c.target.level;
+	 }},
 	// Natural Gift without a berry held, the raw item read, or at a target its own type cannot touch (battle-moves.md,
 	// Natural Gift).
 	{Effect::NaturalGift, [](const Scoring &c, const Move &m) {
@@ -505,8 +512,9 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 		c.score[s] += score::kUseless;
 	}
 	// A damaging move the chart gives no effect against the target (battle.md, The enemy's choice: flag 0); Natural
-	// Gift's own block reads it (battle-moves.md, Natural Gift).
-	if (aiDamaging(m) && m.effect != Effect::NaturalGift && untouched(m, target, c.data.types)) {
+	// Gift's and the one-hit knock-outs' own blocks read it (battle-moves.md, Natural Gift; Horn Drill).
+	if (aiDamaging(m) && m.effect != Effect::NaturalGift && m.effect != Effect::OneHitKnockOut &&
+	    untouched(m, target, c.data.types)) {
 		c.score[s] += score::kUseless;
 	}
 	// A move on the AI's sound list at Soundproof, unless the AI has Mold Breaker (battle.md, Abilities).

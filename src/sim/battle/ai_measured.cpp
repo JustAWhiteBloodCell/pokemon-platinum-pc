@@ -68,8 +68,12 @@ constexpr std::uint32_t kGravityFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFla
 // Magnitude, Yawn, Psych Up, Fling and Recycle are measured under flags 0, 1, 2 and 7 (battle-moves.md,
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
+// The one-hit knock-outs are measured under flags 0, 1, 2, 4, 5 and 7 (battle-moves.md, Horn Drill).
+constexpr std::uint32_t kKnockOutFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert) |
+                                         aiFlag::mask(aiFlag::Bit::Flag4);
+constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 87> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 88> kMeasuredFlags{{
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
 	{Effect::Endure, kChantExpertFlags},  // battle-moves.md, Endure
@@ -119,6 +123,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 87> kMeasuredFlags{{
 	{Effect::PowerSwap, kMagnitudeFlags},  // battle-moves.md, Power Swap and Guard Swap
 	{Effect::GuardSwap, kMagnitudeFlags},
 	{Effect::BellyDrum, kMagnitudeFlags},  // battle-moves.md, Belly Drum
+	{Effect::OneHitKnockOut, kKnockOutFlags},  // battle-moves.md, Horn Drill
 	{Effect::NaturalGift, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Natural Gift
 	{Effect::Pursuit, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Pursuit
 	{Effect::Swagger, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Swagger
@@ -234,11 +239,9 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (targetGuarded && std::ranges::find(kGuardUnmeasured, static_cast<Effect>(e)) != kGuardUnmeasured.end()) {
 		return fail(std::format("battle: the trainer AI with effect {} at a side under Safeguard is not measured", e));
 	}
-	// The one-hit knock-outs: flag 0 tests the immunity past the power, flag 1 reads Sturdy and the levels, and flag 2
-	// draws (battle-moves.md, Horn Drill): not measured.
 	const bool unmeasuredStatus = !aiDamaging(m) && !statChange(m) &&
 	                              std::ranges::find(kStatusMeasured, static_cast<Effect>(e)) == kStatusMeasured.end();
-	if (unmeasuredStatus || e == raw(Effect::OneHitKnockOut)) {
+	if (unmeasuredStatus) {
 		return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", e));
 	}
 	if (m.type == Type::Electric && aiDamaging(m) &&
@@ -261,6 +264,10 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	// Flag 3 neither scores nor draws for an effect outside its list (battle.md, Flag 3).
 	if (!setupListed(e)) {
 		flags &= ~aiFlag::mask(aiFlag::Bit::Setup);
+	}
+	// Nor flag 4 for an effect outside its list (battle.md, Flag 4).
+	if (!riskyListed(e)) {
+		flags &= ~aiFlag::mask(aiFlag::Bit::Flag4);
 	}
 	if (std::ranges::any_of(kChantFlagsOnly, [&](Effect only) { return e == only; }) &&
 	    (flags & ~aiFlag::kChantFlags) != 0) {
@@ -318,6 +325,11 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	// (battle-moves.md, Eruption and Water Spout).
 	if (e == Effect::Spout) {
 		return fail("battle: the trainer AI with Eruption or Water Spout is not measured");
+	}
+	// Flag 0 tests the immunity for Horn Drill and Fissure only: Guillotine's at a type it cannot touch is not
+	// measured (battle-moves.md, Horn Drill).
+	if (e == Effect::OneHitKnockOut && id == kGuillotine && untouched(m, target, data.types)) {
+		return fail("battle: the trainer AI with Guillotine at a type it cannot touch is not measured");
 	}
 	if (e == Effect::Psywave) {
 		return fail("battle: the trainer AI with Psywave is not measured");

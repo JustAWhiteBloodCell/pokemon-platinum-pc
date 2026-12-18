@@ -6,8 +6,8 @@ Counted 2026-12-14 with `PT_RANK_MOVES=1 battle_turn_test`, which also lists eac
 holds up: 834 of the 927 trainers use only played moves, and 805 single battles have nothing refused up front (moves,
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
-abilities, for each of its moves), 807 of the 927 have nothing refused up front; of the 530 the story meets,
-456. Of the story's 124 places, 97 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+abilities, for each of its moves), 817 of the 927 have nothing refused up front; of the 530 the story meets,
+460. Of the story's 124 places, 97 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -743,6 +743,12 @@ turns the same; with the draw given to the unlisted moves in place of these four
 same: the setup3 cases, Calm Mind (211, listed) and Dragon Dance (212, not) beside Tackle under flags 0x0F at full and
 half HP, 24 cases, 72 of 72 turns the same; with 212 listed in place of 211, 0 of 24. Flag 10 adds draw 128, +2 for the effects of
 its list: 1, 18, 19, 23, 24, 49, 58, 59, 60, 62, 66 and 67, not String Shot's 20.
+
+Flag 4 adds draw 128, +2 for the effects of its list at 0x2149: 1, 7, 9, 38, 43, 49, 83, 88, 89, 98, 118, 120, 122,
+140, 142, 144, 170, 185, 199, 219, 226, 227, 230, 241 and 248; for any other effect it neither scores nor draws, so
+the engine counts flag 4 as measured for those (`~/pt-explainer/out/ai-flags-4-5-sweep.txt`). `confirmed` by the
+ohko-ai cases under flags 0x11 (battle-moves.md, Horn Drill): Horn Drill (38, listed) draws and Tackle does not;
+without the draw, 115 of 126. Each listed effect is measured under flag 4 only where its own section says so.
 
 `confirmed`: `battle_turns.py`'s f2, f3 and f10 cases, the flags written over the trainer's at every choice (`Case`'s
 `flags`), the trainer's Pokémon with Tackle beside Growl, Leer, Charm, String Shot or Sand Attack under flags 0 and 2,

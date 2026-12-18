@@ -94,6 +94,20 @@ Result<void> scoreFlag9(Scoring &c, std::size_t s, const Move &) {
 	return {};
 }
 
+// Flag 4: the effects of its list, raw (battle.md, Flag 4).
+constexpr std::array<std::uint16_t, 25> kRiskyListed{1,   7,   9,   38,  43,  49,  83,  88,  89,  98,  118, 120, 122,
+                                                     140, 142, 144, 170, 185, 199, 219, 226, 227, 230, 241, 248};
+bool riskyListed(std::uint16_t effect) {
+	return std::ranges::contains(kRiskyListed, effect);
+}
+
+Result<void> scoreRisky(Scoring &c, std::size_t s, const Move &m) {
+	if (riskyListed(m.effect)) {
+		c.chance(s, kHalfOdds, kFavour);
+	}
+	return {};
+}
+
 // Flag 10: the effects of its list (battle.md, Flag 10).
 Result<void> scoreSetupList(Scoring &c, std::size_t s, const Move &m) {
 	if (std::ranges::any_of(kSetupListed, [&](Effect e) { return m.effect == e; })) {
@@ -102,14 +116,14 @@ Result<void> scoreSetupList(Scoring &c, std::size_t s, const Move &m) {
 	return {};
 }
 
-// Flags 4, 6 and 8 score none of the moves the engine plays.
+// Flags 6 and 8 score none of the moves the engine plays.
 Result<void> scoreNothing(Scoring &, std::size_t, const Move &) {
 	return {};
 }
 
 // The flags' units, by bit, lowest scored first; a set flag without one is refused (battle.md, The flags).
 constexpr std::array<FlagUnit, 11> kFlagUnits{scoreBasic,   scoreAttack,  scoreExpert,  scoreSetup,
-                                             scoreNothing, scoreStatus,  scoreNothing, scoreStrongest,
+                                             scoreRisky,   scoreStatus,  scoreNothing, scoreStrongest,
                                              scoreNothing, scoreFlag9,   scoreSetupList};
 
 // A special move's estimate at a Rock target in sand is refused, as is a Fire or Water move's in sun or rain:

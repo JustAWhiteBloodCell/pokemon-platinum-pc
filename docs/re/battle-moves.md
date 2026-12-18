@@ -630,9 +630,20 @@ above, equal to and below the player's; the player's at the Starly, at a Ghost-t
 Tackle at the Starly at 1 HP: 48 cases, 150 of 150 turns the same. Without the level bonus to the chance, 146
 of 150; without the level test, 132 of 139; without the faint handled as a damaging move's, 147 of 150.
 
-**Not measured:** Sturdy, No Guard, Lock-On and Mind Reader; double battles; the trainer AI with these moves
-(flag 0 tests the immunity past the power, flag 1 reads Sturdy and the levels, flag 2 draws). The engine
-refuses them.
+The trainer's AI (the explainer, same file, 3, and `ai-flags-4-5-sweep.txt`) does not estimate these moves (power
+1, outside the always-estimated list), so flag 1 gives no -1 and no knock-out term, flag 7 sends them the status
+moves' way and flag 5 makes its draw. Flag 0 gives -10 at a type the move cannot touch (for Horn Drill and Fissure;
+the general -10 is not added to it), at Sturdy unless the AI has Mold Breaker, and when the AI's level is below the
+target's. Flag 2 draws at 192 and gives +1 when the draw fails. Flag 4 draws at 128 for +2.
+
+`confirmed` by `battle_turns.py`'s ohko-ai cases, the trainer's Horn Drill beside Tackle under flags 0x01, 0x07, 0x11
+and 0x21, the player at level 10 and the trainer's Pokémon at 15, 10 and 5, and at 15 against a Ghost player: 46
+cases, 151 of 151 turns the same. Without flag 4's draw, 115 of 126; without flag 2's, 111 of 123; without the level
+test, 113 of 124; with the general -10 added at the Ghost, 110 of 121; with the move estimated, 98 of 115. The Sturdy
+term is the explainer's reading (`likely`).
+
+**Not measured:** Sturdy, No Guard, Lock-On and Mind Reader; double battles; the trainer AI with Guillotine at a
+type it cannot touch (flag 0 skips the immunity test for it, the explainer reads). The engine refuses them.
 
 ## Psywave
 

@@ -150,6 +150,7 @@ constexpr std::uint16_t kPsychUpMove = 244;
 constexpr std::uint32_t kCombatFirstHp = 80, kCombatSecondHp = 60;
 constexpr int kCombatChange = -1;
 constexpr int kHammerResisted = -1, kHammerSlower = 1;  // Hammer Arm
+constexpr std::uint8_t kKnockOutOdds = 192;              // a one-hit knock-out's draw
 constexpr std::uint32_t kDrumFull = 90;                  // Belly Drum's HP percent
 constexpr int kDrumHurt = -2;
 // Pursuit (battle-moves.md, Pursuit): the draw's odds and change, and the move a target may flee with.
@@ -515,6 +516,10 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 				c.score[s] += kCombatChange;
 			}
 		}
+	}
+	// A one-hit knock-out: +1 when a draw at 192 fails (battle-moves.md, Horn Drill).
+	if (m.effect == Effect::OneHitKnockOut) {
+		c.chance(s, kKnockOutOdds, 1);
 	}
 	// Hammer Arm: -1 at a target that resists it; else +1 when the target moves first. At equal speeds the order
 	// test draws once and reads the AI first (battle-moves.md, Hammer Arm).
