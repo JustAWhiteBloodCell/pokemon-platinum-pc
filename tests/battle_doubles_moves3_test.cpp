@@ -542,3 +542,15 @@ void rampageDoubles() {
 	auto second = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(second && s.battlers[0].pp[0] == 19);
 }
+
+// Pressure in a double battle (battle-doubles.md, Pressure): one more PP at the foe with it, none at the other.
+void pressureDoubles() {
+	const Data d = data();
+	for (const std::uint8_t target : {std::uint8_t{1}, std::uint8_t{3}}) {
+		BattleState s = four(20, 10, 19, 9, 0x9E55);
+		s.battlers[1].ability = raw(Ability::Pressure);
+		s.battlers[0].pp = {30, 0, 0, 0};
+		auto t = step(s, {.player = {Choice{0, target}, Choice{0, 1}}}, d);
+		PT_CHECK(t && s.battlers[0].pp[0] == (target == 1 ? 28 : 29));
+	}
+}

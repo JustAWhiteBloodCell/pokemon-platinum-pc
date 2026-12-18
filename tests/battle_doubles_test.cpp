@@ -558,6 +558,7 @@ int main() {
 	digDoubles();
 	uTurnDoubles();
 	rampageDoubles();
+	pressureDoubles();
 	metronome();
 	sideAndSelf();
 	gravityAndMimic();

@@ -7,7 +7,7 @@ holds up: 834 of the 927 trainers use only played moves, and 805 single battles 
 held items, abilities). With the trainer's items and its AI under its flags too (`pt_story`'s last lines; the AI
 against a plain target, story-order.md, and a partner's or companion's ability guess, whose targets are foes with two
 abilities, for each of its moves), 823 of the 927 have nothing refused up front; of the 530 the story meets,
-473. Of the story's 124 places, 97 have nothing refused: no trainer, wild Pokémon or script command its zones reach
+474. Of the story's 124 places, 97 have nothing refused: no trainer, wild Pokémon or script command its zones reach
 that play does not play, and every trainer a variable may name, as Dawn's beside the player is (story-order.md) (`pt_story` walks each zone's script file from every entry through every jump and call, the
 scripts its people, signs, triggers and level scripts name, and each script of another file a reached 20 calls by
 number, from its entry; a sign with no tile beside it on the grid that is neither blocked, permission bit 15, nor
@@ -18,7 +18,7 @@ play leaves empty (371, 522, 596 and 805), and a command giving the map block a 
 371, 372 and 754: kinds 2, 3, 4 and 9); it does not follow a script called by a variable nor test a command's
 operands).
 A move or an ability is refused in the battles play measures it in only (`Battles` in `effects_internal.h`; Surf and
-Assurance in singles; Pressure in singles): `pt_story` takes a trainer of battle kind 2, or in a
+Assurance in singles): `pt_story` takes a trainer of battle kind 2, or in a
 multi battle, as a double battle, and a place's wild Pokémon as a double battle where the companion walks. Without
 the refusals met only in the zones' scripts, 105.
 Singles, trainers' bag items among them, double battles and multi battles with the foes'
@@ -1792,16 +1792,16 @@ Supersonic: 8 cases, 48 of 48 turns the same; with Soundproof not acting in doub
 measured: the AI at a battler whose ability is not its species' one, where either is Soundproof (the sound-mine
 cases, Soundproof given to the player battlers); Heal Bell and Perish Song, which read it too, are not played.
 
-**Pressure** (46): as a move's PP is spent, its cost is 1 plus, by its target field: each foe standing with
-Pressure at a move at both foes or the foes' side, or at Imprison; each other battler standing with it at a
-move at all others or the field; none at the user, its side or partner; else one when the foe it aims at has
-it. PP stops at 0. A move stopped before it runs spends nothing, Struggle nothing, and the switch-in message
-makes no draw (`likely`, from the explainer). `confirmed`: `battle_turns.py`'s pressure cases, a wild Starly
-with Pressure taking the player's Tackle (2 PP), Growl (2) and Withdraw (1), Tackle from 3 PP (3, 1, 0), and
-the player with it against the Starly's Tackle and Growl: 20 cases, 72 of 72 turns the same. With Pressure not
-read, 16 of 32; with one more at Growl, 47 of 54; with a cost of 1 always, 16 of 32. Refused, as not measured:
-a move that picks its own target (Counter, Mirror Coat, Metronome) beside Pressure, Pressure in a double
-battle, and Pursuit at a switch from a holder; the AI's read of it for Trump Card, which is not played.
+**Pressure** (46): as a move's PP is spent, its cost is 1 plus, by its target field: each foe standing with Pressure at
+a move at both foes or the foes' side, or at Imprison; each other battler standing with it at a move at all others or
+the field; none at the user, its side or partner; else one when the foe it aims at has it. PP stops at 0. A move stopped
+before it runs spends nothing, Struggle nothing, and the switch-in message makes no draw (`likely`, from the explainer).
+`confirmed`: `battle_turns.py`'s pressure cases, a wild Starly with Pressure taking the player's Tackle (2 PP), Growl
+(2) and Withdraw (1), Tackle from 3 PP (3, 1, 0), and the player with it against the Starly's Tackle and Growl: 20
+cases, 72 of 72 turns the same. With Pressure not read, 16 of 32; with one more at Growl, 47 of 54; with a cost of 1
+always, 16 of 32. Refused, as not measured: a move that picks its own target (Counter, Mirror Coat, Metronome) beside
+Pressure, two holders in a double battle (battle-doubles.md, Pressure), and Pursuit at a switch from a holder; the AI's
+read of it for Trump Card, which is not played.
 
 **Hustle** (55), **Pure Power** (74) and **Huge Power** (37): the attacker's Attack stat, before its stage, is
 multiplied by 150/100 with Hustle and by 2 with Pure Power or Huge Power, one branch for both

@@ -1117,6 +1117,17 @@ CASES.update({
 	                           {**PLAYER, **moves(1, UPROAR, 33), **moves(3, 33, 45), **BIG})
 	   for k in range(6)},
 })
+# Pressure (46; battle-doubles.md, Pressure): a move's PP cost by its target. The ability on Magnemite, on Ralts, or on
+# player battler 2; player battler 0 with Tackle or Growl (both foes) first, beside Tackle; the foes with Tackle and
+# Growl. Six turns at 300 HP.
+PRESSURE = 46
+PRESSURE_AT = {"magnemite": 1, "ralts": 3, "ally": 2}
+CASES.update({f"pressure-{at}-{name}{k}": Case((0xC5000000 + 0x2F4051F * k + i * 0x100000 + j * 0x1000000) & 0xFFFFFFFF,
+                                               6, {**moves(0, first, 33), **moves(2, 33, 33), **moves(1, 33, 45),
+                                                   **moves(3, 33, 45), **SOLID, (b, ABILITY): bytes([PRESSURE])})
+              for i, (at, b) in enumerate(PRESSURE_AT.items()) for j, (name, first) in enumerate((("tackle", 33),
+                                                                                                    ("growl", 45)))
+              for k in range(3)})
 # Outrage (200, effect 27; battle-moves.md, Petal Dance): as the uproar cases, a random foe each turn and locked for 2
 # to 3 turns, then confused. Every battler at 999 HP, eight turns.
 OUTRAGE = 200

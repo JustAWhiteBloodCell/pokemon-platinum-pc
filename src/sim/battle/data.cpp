@@ -101,7 +101,7 @@ std::uint32_t statusKept(const Battler &b) {
 }
 
 bool abilityActsInDoubles(std::uint8_t ability) {
-	constexpr std::array kSinglesOnly{Ability::Pressure};
+	constexpr std::array<Ability, 0> kSinglesOnly{};  // none now: Pressure is played in both (battle-doubles.md)
 	return !std::ranges::contains(kSinglesOnly, static_cast<Ability>(ability));
 }
 

@@ -248,6 +248,15 @@ after full paralysis, 118 of 120.
 
 **Not measured, refused by the engine:** as in a single battle; and the second turn's target down before it strikes.
 
+**Pressure.** In a double battle Pressure's PP cost (battle.md, Pressure) reads the battler a move aims at: a move
+at one battler costs one more when its target, a foe, has Pressure, and nothing more at the user's partner; a move
+at both foes costs one more for a foe with it. `confirmed` by `battle_doubles.py`'s pressure cases, Pressure on
+Magnemite, on Ralts or on player battler 2, player battler 0 with Tackle or Growl first beside Tackle, the foes with
+Tackle and Growl, six turns: 18 cases, 108 of 108 turns the same, PP included. With Pressure not read in a double
+battle, 27 of 108; with the battler across read in place of the target, 45 of 108.
+
+**Not measured, refused by the engine:** two battlers with Pressure in a double battle.
+
 ## Multi battles
 
 Command 672 (Jubilife's script 4) starts a battle of type 0x4B: the player and a partner trainer against two

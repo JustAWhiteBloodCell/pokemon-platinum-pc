@@ -194,9 +194,9 @@ namespace {
 // Pressure's extra PP for `who`'s move (battle.md, Abilities): by the move's target field, one for each foe
 // standing with Pressure at a move at both foes or the foes' side, or at Imprison; one for each other battler
 // standing with it at a move at all others or the field; none at the user, its side or partner; else one when
-// the foe it aims at has it. A move that picks its own target beside Pressure, and Pressure in a double
-// battle, are refused.
-Result<unsigned> pressured(const BattleState &state, std::uint8_t who, const Move &m) {
+// the foe it aims at (`target`) has it. A move that picks its own target beside Pressure, and two battlers with it,
+// are refused.
+Result<unsigned> pressured(const BattleState &state, std::uint8_t who, const Move &m, std::uint8_t target) {
 	const auto holds = [&](std::uint8_t b) {
 		return b != who && standing(state, b) && state.battlers[b].ability == Ability::Pressure;
 	};
@@ -208,8 +208,8 @@ Result<unsigned> pressured(const BattleState &state, std::uint8_t who, const Mov
 	if (others == 0) {
 		return 0u;
 	}
-	if (state.count == kDoubleCount) {
-		return fail("battle: Pressure in a double battle is not measured");
+	if (others > 1) {
+		return fail("battle: two battlers with Pressure in a double battle is not measured");
 	}
 	const auto t = static_cast<Target>(m.target);
 	if (m.effect == Effect::Imprison || t == Target::BothFoes || t == Target::FoeSide) {
@@ -224,7 +224,8 @@ Result<unsigned> pressured(const BattleState &state, std::uint8_t who, const Mov
 	if (t == Target::Varies) {
 		return fail("battle: a move that picks its own target beside Pressure is not measured");
 	}
-	return holds(static_cast<std::uint8_t>(who ^ 1)) ? 1u : 0u;
+	const std::uint8_t aimed = state.count == kDoubleCount ? target : static_cast<std::uint8_t>(who ^ 1);
+	return aimed % kSides != who % kSides && holds(aimed) ? 1u : 0u;
 }
 
 // Lightning Rod in a double battle (battle-doubles.md, Lightning Rod): an Electric move aimed at one battler goes to
@@ -329,7 +330,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 			return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not "
 			                        "measured", id, choice.slot, spent));
 		}
-		auto extra = pressured(state, who, m);
+		auto extra = pressured(state, who, m, choice.target);
 		if (!extra) {
 			return std::unexpected(extra.error());
 		}
