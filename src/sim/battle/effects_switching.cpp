@@ -230,6 +230,9 @@ Result<void> playUTurn(Context &c) {
 	if (hazardous(s, c.who)) {
 		return fail("battle: U-turn onto Stealth Rock or Toxic Spikes is not measured");
 	}
+	if (s.count == kDoubleCount && c.who != 1) {
+		return fail("battle: U-turn in a double battle by a battler but the first foe is not measured");
+	}
 	auto picked = passedTo(c, bench);
 	if (!picked) {
 		return std::unexpected(picked.error());

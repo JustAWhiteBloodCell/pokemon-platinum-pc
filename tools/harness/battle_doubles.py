@@ -1284,6 +1284,11 @@ CASES.update({
 CASES.update({f"forest-baton{k}": Case((0xB3000000 + 0x2F4051F * k) & 0xFFFFFFFF, 4,
                                        {**FOREST_BASE, **moves(1, 226), **({(1, 0x19): bytes([8])} if k % 2 else {})},
                                        multi=True, forest=True) for k in range(6)})
+# U-turn (369) in a double battle (battle-moves.md, U-turn): Eterna Forest's foe 1 (trainer 201, three Pokemon) with
+# U-turn alone, or beside Tackle, against the player's Tackle.
+CASES.update({f"forest-uturn{k}": Case((0xC2000000 + 0x2F4051F * k) & 0xFFFFFFFF, 4,
+                                       {**FOREST_BASE, **(moves(1, 369) if k % 2 else moves(1, 369, 33))},
+                                       multi=True, forest=True) for k in range(8)})
 # The partner's replacement (battle-doubles.md, Multi battles: the partner's replacement): beside Barry (607), the
 # partner at 1 HP so it falls on turn 1 and his next comes in, Tackle alone each side; and with the foes hitting hard,
 # so the partner and a foe may fall together; and every battler's own moves.

@@ -59,7 +59,7 @@ const Family kRestFamily{.handler = playRest, .user = true};
 const Family kBounceFamily{.handler = playBounce, .chosen = true, .aimed = true};
 const Family kSolarBeamFamily{.handler = playSolarBeam, .chosen = true, .aimed = true, .battles = Battles::Singles};
 const Family kLastResortFamily{.handler = playLastResort, .chosen = true, .aimed = true};
-const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true, .battles = Battles::Singles};
+const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kTormentFamily{.handler = playTorment, .chosen = true, .aimed = true};
 const Family kAttractFamily{.handler = playAttract, .chosen = true, .aimed = true};

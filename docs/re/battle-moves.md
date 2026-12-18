@@ -799,9 +799,15 @@ Growl: 26 cases, 156 of 156 turns the same, with 36 switches; and the uturn-mine
 a Chimchar with Tackle against the trainer's lead at 200 HP under flags 0 and 0x03: 12 cases, 60 of 60. With
 the first member always sent, 117 of 124; with a pass for the newcomer, 78 of 92.
 
-**Not measured, refused by the engine:** a U-turn that knocks its target out with a member to send (the
-explainer reads both the replacement and the switch as coming, in an order not traced); U-turn onto Stealth
-Rock, in a double battle, flag 2's block in a double battle, and flag 2 beside Psywave or Magnitude, or with a
+In a double battle the first foe's U-turn sends it back for the member its trainer picks as after Baton Pass in a
+double battle: one draw for the player battler it weighs the members against (Baton Pass). `confirmed`:
+`battle_doubles.py`'s forest-uturn cases, Eterna Forest's foe 1 (trainer 201, three Pokémon) with U-turn alone or
+beside Tackle against the player's Tackle, four turns: 8 cases, 32 of 32 turns the same, with 7 switches. With no
+switch in a double battle, 24 of 32.
+
+**Not measured, refused by the engine:** a U-turn that knocks its target out with a member to send (the explainer reads
+both the replacement and the switch as coming, in an order not traced); U-turn onto Stealth Rock, in a double battle by
+a battler but the first foe, flag 2's block in a double battle, and flag 2 beside Psywave or Magnitude, or with a
 reserve's Gyro Ball (their estimates draw or read speeds not compared). In the cases, a trainer's Pokémon that comes
 back keeps the HP of its party entry: a case's edit to the battler's HP is not kept when it goes back.
 

@@ -499,3 +499,30 @@ void digDoubles() {
 	auto second = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(second && s.battlers[3].hp < before && (s.battlers[0].moveEffects & kUnderground) == 0);
 }
+
+// U-turn in a double battle (battle-moves.md, U-turn): the first foe's hit sends it back for its trainer's next
+// member; the second foe's is refused.
+void uTurnDoubles() {
+	Data d = data();
+	constexpr std::uint16_t kUTurn = 88;  // not the ROM's number
+	constexpr std::uint16_t kNext = 7;    // the reserve's species
+	d.moves[kUTurn] = mv(raw(Effect::UTurn), raw(MoveKind::Physical), 100, raw(Target::Chosen));
+	d.moves[kUTurn].power = 70;
+	bool switched = false, refused = false;
+	for (std::uint32_t seed = 0; seed < 32; ++seed) {
+		for (const std::uint8_t user : {std::uint8_t{1}, std::uint8_t{3}}) {
+			BattleState s = four(9, 10, 9, 9, 0x07A0 + seed);
+			s.battlers[user].moves = {kUTurn, 0, 0, 0};
+			s.battlers[user].pp = {20, 0, 0, 0};
+			Battler next = s.battlers[user];
+			next.species = kNext;
+			s.reserve[0] = next;
+			s.reserveMember[0] = 1;
+			s.reserves = 1;
+			auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+			switched = switched || (user == 1 && t && s.battlers[1].species == kNext);
+			refused = refused || (user == 3 && !t);
+		}
+	}
+	PT_CHECK(switched && refused);
+}
