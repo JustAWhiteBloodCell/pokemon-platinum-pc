@@ -1117,6 +1117,18 @@ CASES.update({
 	                           {**PLAYER, **moves(1, UPROAR, 33), **moves(3, 33, 45), **BIG})
 	   for k in range(6)},
 })
+# Natural Gift (363, effect 222; battle-moves.md, Natural Gift) in a double battle beside Tackle, holding berry
+# 168, 172 or 177 (berries that do nothing held): for player battler 0, and for Magnemite with Ralts on Tackle and
+# Growl. Six turns at 300 HP.
+NATURAL_GIFT, GIFT_BERRIES = 363, (168, 172, 177)
+CASES.update({
+	**{f"gift-player{k}": Case((0xC6000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                           {**moves(0, NATURAL_GIFT, 33), **moves(2, 33, 33), **PLAIN_FOES, **SOLID,
+	                            (0, ITEM): u16(GIFT_BERRIES[k % 3])}) for k in range(6)},
+	**{f"gift-foes{k}": Case((0xC7000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                         {**PLAYER, **moves(1, NATURAL_GIFT, 33), **moves(3, 33, 45), **SOLID,
+	                          (1, ITEM): u16(GIFT_BERRIES[k % 3])}) for k in range(6)},
+})
 # Pressure (46; battle-doubles.md, Pressure): a move's PP cost by its target. The ability on Magnemite, on Ralts, or on
 # player battler 2; player battler 0 with Tackle or Growl (both foes) first, beside Tackle; the foes with Tackle and
 # Growl. Six turns at 300 HP.

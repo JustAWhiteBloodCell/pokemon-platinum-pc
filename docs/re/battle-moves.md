@@ -133,7 +133,13 @@ Normal, 73 of 77; without flag 0's -10, 75 of 82; with the general -10 added, 74
 item, so the use-up shows in the next turn's failure.
 
 **Not measured, refused by the engine:** Klutz or Embargo on the user (the explainer reads both as hiding the
-berry, `guess`), Natural Gift beside Charge or a Sport, and in a double battle.
+berry, `guess`), and Natural Gift beside Charge or a Sport.
+
+**In a double battle** it plays as in a single battle at its chosen target, and the AI's partner reads it at its
+berry's power and type too: flag 7's estimate of the partner's strongest move uses them. `confirmed`:
+`battle_doubles.py`'s gift cases, Natural Gift beside Tackle holding berry 168, 172 or 177, for player battler 0 and
+for Magnemite beside Ralts' Tackle and Growl, six turns: 12 cases, 72 of 72 turns the same. With the partner's move
+read as Normal at power 1, 68 of 72.
 
 ## Belly Drum
 

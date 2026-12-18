@@ -182,7 +182,8 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 			return fail(std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id));
 		}
 		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
-			const Move used = sported(charged(hidden(**m, *partner), *partner), c.sports);
+			// Natural Gift at its berry's power and type, as for the AI's own moves (battle-moves.md, Natural Gift).
+			const Move used = sported(charged(hidden(gifted(**m, *partner, c.data.gifts), *partner), *partner), c.sports);
 			if (auto r = weatherEstimated(c, used); !r) {
 				return r;
 			}
