@@ -195,7 +195,7 @@ struct BattleState {
 	// Disable); none as it comes in.
 	std::array<std::uint16_t, 4> disabled{};
 	std::array<std::uint8_t, 4> disableLeft{};
-	// By battler: Fury Cutter's hits in a row, up to kFuryMost (battle-moves.md, Fury Cutter); none as it
+	// By battler: Fury Cutter's hits in a row, up to kFuryMost (battle-moves-2.md, Fury Cutter); none as it
 	// comes in.
 	std::array<std::uint8_t, 4> furyCuts{};
 	// By battler: Perish Song's count, read with kPerishing in the move-effect word; at the turn's end 1 off, and at

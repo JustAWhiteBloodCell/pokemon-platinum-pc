@@ -44,6 +44,20 @@ void scoreMiracleEye(Scoring &c, std::size_t s) {
 	}
 }
 
+// Flag 2's Foresight (battle-moves-2.md, Foresight): with the AI's own battler a Ghost type a draw, and past it a
+// second for +2; else at a target with its evasion at +3 or more one draw for +2; else -2. Miracle Eye's odds.
+void scoreForesight(Scoring &c, std::size_t s) {
+	if (c.self.types[0] == Type::Ghost || c.self.types[1] == Type::Ghost) {
+		if (c.chance(s, kEyeOdds, 0)) {
+			c.chance(s, kEyeOdds, kEyeWorth);
+		}
+	} else if (c.target.stages[Evasion] > kEyeEvasion) {
+		c.chance(s, kEyeOdds, kEyeWorth);
+	} else {
+		c.score[s] -= kEyeWorth;
+	}
+}
+
 // Flag 2's Worry Seed (battle-moves-2.md, Worry Seed): at its own HP of 50% or more a draw for +1; then a draw for
 // +1. Its +1 at a target seen using Rest is not measured: Rest leaves the target asleep, where Worry Seed is refused.
 constexpr std::uint16_t kRest = 156;
@@ -69,6 +83,9 @@ Result<void> scoreMarks(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::MiracleEye) {
 		scoreMiracleEye(c, s);
+	}
+	if (m.effect == Effect::Foresight) {
+		scoreForesight(c, s);
 	}
 	if (m.effect == Effect::WorrySeed) {
 		return scoreWorrySeed(c, s);

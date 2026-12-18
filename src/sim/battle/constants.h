@@ -532,8 +532,8 @@ inline constexpr std::uint16_t kAloftTenths = 20;
 inline constexpr std::uint16_t kHelpedTenths = 15;   // battle-moves.md, Helping Hand
 // Acupressure's raise (battle-moves.md, Acupressure).
 inline constexpr std::uint8_t kAcupressureRise = 2;
-// Fury Cutter's count of hits in a row: the power doubles for each, up to this (battle-moves.md, Fury
-// Cutter).
+// Fury Cutter's count of hits in a row: the power doubles for each, up to this (battle-moves-2.md,
+// Fury Cutter).
 inline constexpr std::uint8_t kFuryMost = 4;
 // Low Kick and Grass Knot's power by the target's weight in hectograms: the first row whose limit is at least the weight,
 // else kHeaviestPower (battle-moves.md, Low Kick and Grass Knot).

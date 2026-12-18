@@ -104,7 +104,7 @@ Result<std::uint16_t> undergroundPower(const Context &c, const Move &m, std::uin
 	return static_cast<std::uint16_t>(down ? m.power * kAloftTenths / kTenths : m.power);
 }
 
-// Fury Cutter's power: doubled for each hit in a row before it (battle-moves.md, Fury Cutter).
+// Fury Cutter's power: doubled for each hit in a row before it (battle-moves-2.md, Fury Cutter).
 Result<std::uint16_t> furyPower(const Context &c, const Move &m, std::uint8_t) {
 	return static_cast<std::uint16_t>(m.power << c.state.furyCuts[c.who]);
 }

@@ -308,7 +308,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	}
 	if (!*moves) {
 		state.used[who] = 0;  // no move ran: the last move is cleared (battle-moves.md, Spite)
-		state.furyCuts[who] = 0;  // and Fury Cutter's count (battle-moves.md, Fury Cutter)
+		state.furyCuts[who] = 0;  // and Fury Cutter's count (battle-moves-2.md, Fury Cutter)
 		pass(state);  // the move's end still passes
 		return {};
 	}
@@ -351,13 +351,15 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	auto r = struggling ? playStruggle(c) : play(c, m);
 	noteMirrored(state, turn, before, data);
 	state.battleLast = id;  // after the move: Copycat reads the one before it (battle-moves.md, Copycat)
-	// Fury Cutter's count: one more after a hit, 0 after a miss; another move leaves it (battle-moves.md,
-	// Fury Cutter).
+	// Fury Cutter's count: one more after a hit, 0 after a miss, its own or another damaging move's; another move's
+	// hit leaves it (battle-moves-2.md, Fury Cutter).
+	const auto mine = std::span(turn.actions).subspan(std::min(before, turn.actions.size()));
+	const bool hit = std::ranges::any_of(mine, [&](const Action &a) { return a.battler == who && a.hit; });
 	if (m.effect == Effect::FuryCutter) {
-		const bool cut =
-			std::ranges::any_of(turn.actions, [&](const Action &a) { return a.battler == who && a.hit; });
-		const int cuts = cut ? std::min(state.furyCuts[who] + 1, int{kFuryMost}) : 0;
+		const int cuts = hit ? std::min(state.furyCuts[who] + 1, int{kFuryMost}) : 0;
 		state.furyCuts[who] = static_cast<std::uint8_t>(cuts);
+	} else if (m.power > 0 && !hit && std::ranges::any_of(mine, [&](const Action &a) { return a.battler == who; })) {
+		state.furyCuts[who] = 0;
 	}
 	return r;
 }

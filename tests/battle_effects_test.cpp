@@ -588,7 +588,7 @@ void truant() {
 	}
 }
 
-// Foresight (battle-moves.md, Foresight): no draw; once identified, a Ghost type takes a Normal move whose
+// Foresight (battle-moves-2.md, Foresight): no draw; once identified, a Ghost type takes a Normal move whose
 // row follows the chart's mark.
 void foresight() {
 	Data d = data();

@@ -207,15 +207,6 @@ Flag 2 names no block for effect 44 (`~/pt-explainer/out/effects-198-229-44-113-
 **Not measured, refused by the engine:** a target the move's type cannot touch, a faint in a double battle, and the
 trainer's AI with effect 44 under flags past 0, 1, 2, 5 and 7.
 
-## Foresight
-
-**Effect 113** (Foresight, Odor Sleuth) makes no draw and never fails: it sets bit 0x20000000 of the target's condition
-word, and from then on the type chart's rows after its mark are skipped against that target, so Normal and Fighting
-moves hit a Ghost type. It passes for its message and at its end, as Lucky Chant. `confirmed`: `battle_turns.py`'s
-foresight cases, the player's Foresight against the wild Starly, the trainer's Pokémon's beside Tackle, and the
-Starly's Foresight beside Tackle against a Ghost-type player, whose Tackle then hits: 18 cases, 144 of 144 turns the
-same. That it ignores raised evasion is a `guess` (the explainer); no case raised it.
-
 ## Mean Look
 
 **Effect 106** (Mean Look, Spider Web, Block) makes no draw. It sets bit 0x04000000 of the target's condition word,
@@ -2377,20 +2368,6 @@ than the player, and at 50%, 65%, 75% and 95% slower: 38 cases, 152 of 152 turns
 that knows an effect-195 move.
 
 **Not measured:** Heal Block.
-
-## Fury Cutter
-
-**Effect 119** (Fury Cutter 210, Bug, physical, power 10, accuracy 95) strikes as plain damage at its power doubled
-for each hit in a row before it, up to 16 times (160). The game keeps a count of 1 to 5 in battler +0x88 bits 18-20
-(the engine keeps the hits before, 0 to 4, in `BattleState::furyCuts`). A miss clears it, and so does a turn the
-battler does not move; the game clears it in the same routine as Rollout's lock
-(`~/pt-explainer/out/effects-41-32-119-193-225.txt`). The AI estimates it at its base power (`likely`).
-
-`confirmed`: `battle_doubles.py`'s furycutter cases, the same shape as Dragon Rage's: 72 of 72 turns the same.
-Without the doubling, 21 of them are the same; with the power at most 40, 39; with a miss keeping the count, 60.
-
-**Not measured:** Fury Cutter after another move: the explainer found nothing that clears the count then, and the
-engine keeps it (`likely`); the records fit either way. A switch (`guess`: the count goes).
 
 ## Heal Bell
 

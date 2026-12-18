@@ -80,7 +80,7 @@ using Screens = std::array<Screened, 2>;  // by kReflect and kLightScreen
 [[nodiscard]] std::uint32_t staged(std::uint32_t stat, std::uint8_t stage);
 // The game's effectiveness flags for a move of type `attack` against `defender` (battle.md, The trainer's switch-out
 // test), built row by row in the chart's order. An identified defender (Foresight) skips the rows after the chart's
-// mark, where Normal and Fighting do not touch a Ghost type (battle-moves.md, Foresight).
+// mark, where Normal and Fighting do not touch a Ghost type (battle-moves-2.md, Foresight).
 enum EffectivenessFlag : std::uint8_t { superFlag = 2, weakFlag = 4, noneFlag = 8 };
 [[nodiscard]] std::uint8_t effectFlags(std::uint8_t attack, const std::array<std::uint8_t, 2> &defender,
                                        const formats::move::TypeTable &types, bool identified = false);

@@ -2849,6 +2849,20 @@ CASES.update({f"worry{flags:x}-{hp}-{k}": Case(TRAINER, (0xE4000000 + 0x4D5E6F7 
                                                None, 6, {**LONG, (1, 0x0C): u16(33) + u16(388),
                                                          (1, 0x2C): bytes([30, 10]), (1, HP): u16(hp)}, flags=flags)
               for flags in (0x05, 0x07) for hp in (200, 100, 40) for k in range(4)})
+# Foresight (193, effect 113; battle-moves-2.md, Foresight) beside Tackle for the trainer's Pokémon under flags 0x05
+# and 0x07: as it is, made a Ghost (7) itself, at a Ghost-type player, or at the player with its evasion at +3.
+GHOST = 7
+SIGHT_AT = {"plain": {}, "ghost": {(1, TYPES): bytes([GHOST, GHOST])}, "atghost": {(0, TYPES): bytes([GHOST, GHOST])},
+            "evasive": {(0, 0x1F): bytes([9])}}
+CASES.update({f"sight{flags:x}-{at}-{k}": Case(TRAINER, (0xE7000000 + 0x4D5E6F7 * k + i * 0x10000 + flags) & 0xFFFFFFFF,
+                                               None, 5, {**LONG, (1, 0x0C): u16(33) + u16(193),
+                                                         (1, 0x2C): bytes([30, 40]), **edit}, flags=flags)
+              for flags in (0x05, 0x07) for i, (at, edit) in enumerate(SIGHT_AT.items()) for k in range(4)})
+# Fury Cutter (210, effect 119; battle-moves-2.md, Fury Cutter) beside Tackle for the trainer's Pokémon under flags
+# 0x07.
+CASES.update({f"cutter7-{k}": Case(TRAINER, (0xE8000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+                                   {**LONG, (1, 0x0C): u16(33) + u16(210), (1, 0x2C): bytes([30, 20])}, flags=0x07)
+              for k in range(10)})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

@@ -199,7 +199,7 @@ Result<void> playLock(Context &c) {
 }
 
 // Foresight: no draw and no failure; the target is identified, so the chart's rows after its mark are skipped
-// against it. A pass for its message and one at the end (battle-moves.md, Foresight).
+// against it. A pass for its message and one at the end (battle-moves-2.md, Foresight).
 Result<void> playForesight(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
 	Action a = actionOf(c, target);

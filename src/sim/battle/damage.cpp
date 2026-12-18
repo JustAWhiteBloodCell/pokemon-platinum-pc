@@ -76,6 +76,11 @@ std::pair<std::uint8_t, std::uint8_t> awareStages(const Battler &attacker, const
 	return {a, d};
 }
 
+// Identified by Foresight (battle-moves-2.md, Foresight).
+bool isIdentified(const Battler &b) {
+	return (b.condition & kIdentified) != 0;
+}
+
 }  // namespace
 
 Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &move, std::uint16_t draw,
@@ -90,8 +95,9 @@ Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &
 	    (attacker.stages[Accuracy] != kNeutralStage || defender.stages[Evasion] != kNeutralStage)) {
 		return fail("battle: Mold Breaker's accuracy at Simple or Unaware is not measured");
 	}
-	// Miracle Eye's mark reads a raised evasion as neutral; a lowered one still counts (battle-moves-2.md, Miracle Eye).
-	const bool eyed = (defender.moveEffects & kMiracleEyed) != 0;
+	// Miracle Eye's and Foresight's marks read a raised evasion as neutral; a lowered one still counts
+	// (battle-moves-2.md: Miracle Eye; Foresight).
+	const bool eyed = (defender.moveEffects & kMiracleEyed) != 0 || isIdentified(defender);
 	const std::uint8_t evaded = eyed ? std::min(defender.stages[Evasion], kNeutralStage) : defender.stages[Evasion];
 	const auto [accuracy, evasion] = awareStages(attacker, defender, attacker.stages[Accuracy], evaded);
 	const int combined = accuracy - evasion + kNeutralStage;
@@ -136,10 +142,6 @@ namespace {
 std::span<const formats::move::TypeRow> rowsFor(const TypeTable &types, bool identified) {
 	const std::span<const formats::move::TypeRow> rows(types.rows);
 	return identified ? rows.first(std::min(types.split, rows.size())) : rows;
-}
-
-bool isIdentified(const Battler &b) {
-	return (b.condition & kIdentified) != 0;
 }
 
 }  // namespace

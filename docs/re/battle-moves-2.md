@@ -36,3 +36,37 @@ under flags 0x05 and 0x07 at 200, 100 and 40 of its 200 HP: 23 cases, 138 of 138
 target seen using Rest is refused: Rest leaves the target asleep, where Worry Seed itself is refused.
 
 **Not measured:** a sleeping target (refused: whether and when it wakes); a substitute.
+
+## Foresight
+
+**Effect 113** (Foresight, Odor Sleuth) makes no draw and never fails: it sets bit 0x20000000 of the target's condition
+word, and from then on the type chart's rows after its mark are skipped against that target, so Normal and Fighting
+moves hit a Ghost type. It passes for its message and at its end, as Lucky Chant. `confirmed`: `battle_turns.py`'s
+foresight cases, the player's Foresight against the wild Starly, the trainer's Pokémon's beside Tackle, and the
+Starly's Foresight beside Tackle against a Ghost-type player, whose Tackle then hits: 18 cases, 144 of 144 turns the
+same.
+
+Against an identified target a raised evasion counts as neutral in the accuracy draw, as against one Miracle Eye
+marked. Flag 2 (`~/pt-explainer/out/flag2-batch-247.txt`): with the AI's own battler a Ghost type, a draw at 80 and
+past it a second at 80 for +2; else at a target with its evasion at +3 or more one draw at 80 for +2; else −2.
+`confirmed`: `battle_turns.py`'s sight cases, the trainer's Foresight beside Tackle under flags 0x05 and 0x07, as it
+is, made a Ghost itself, at a Ghost-type player, or at the player with its evasion at +3: 31 cases, 155 of 155 turns
+the same. Without flag 2's block, 39 of 63; with the Ghost test on the target's types, 80 of 95; with the evasion
+counted, 137 of 143.
+
+## Fury Cutter
+
+**Effect 119** (Fury Cutter 210, Bug, physical, power 10, accuracy 95) strikes as plain damage at its power doubled
+for each hit in a row before it, up to 16 times (160). The game keeps a count of 1 to 5 in battler +0x88 bits 18-20
+(the engine keeps the hits before, 0 to 4, in `BattleState::furyCuts`). A miss clears it, and so does a turn the
+battler does not move; the game clears it in the same routine as Rollout's lock
+(`~/pt-explainer/out/effects-41-32-119-193-225.txt`). A miss by another damaging move clears it too; another
+move's hit leaves it. The AI estimates it at its base power (`likely`); flag 2 has no block for it.
+
+`confirmed`: `battle_doubles.py`'s furycutter cases, the same shape as Dragon Rage's: 72 of 72 turns the same.
+Without the doubling, 21 of them are the same; with the power at most 40, 39; with a miss keeping the count, 60.
+And `battle_turns.py`'s cutter7 cases, the trainer's Fury Cutter beside Tackle under flags 0x07: 10 cases, 60 of 60
+turns the same; with a missed Tackle keeping the count, 58 of 59.
+
+**Not measured:** a failed status move between two Fury Cutters (the engine keeps the count). A switch (`guess`: the
+count goes).

@@ -211,7 +211,7 @@ void let(BattleState &state, std::uint8_t battler) {
 	state.stockpile[battler] = state.piledDefence[battler] = state.piledSpDefence[battler] = 0;  // and Stockpile's
 	// `guess`: and Disable's (battle-moves.md, Disable)
 	state.disabled[battler] = state.disableLeft[battler] = 0;
-	state.furyCuts[battler] = 0;  // `guess`: and Fury Cutter's count (battle-moves.md, Fury Cutter)
+	state.furyCuts[battler] = 0;  // `guess`: and Fury Cutter's count (battle-moves-2.md, Fury Cutter)
 	state.perish[battler] = 0;    // and Perish Song's, with its mark (battle-moves.md, Perish Song)
 	state.usedMoves[battler] = {};  // and the moves it has used (battle-moves.md, Last Resort)
 	for (Battler &b : state.battlers) {
