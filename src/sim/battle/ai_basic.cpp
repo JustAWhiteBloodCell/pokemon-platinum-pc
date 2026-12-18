@@ -66,7 +66,10 @@ const std::array<Useless, 79> kUselessWhen{{
 	{Effect::Swallow, [](const Scoring &c, const Move &) { return c.stockpile == 0; }},
 	{Effect::Swallow, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; }, score::kFullHp},
 	// Copycat before any move, when the AI moves first (battle-moves.md, Copycat).
-	{Effect::Copycat, [](const Scoring &c, const Move &) { return c.nothingUsed && c.selfSpeed > c.targetSpeed; }},
+	{Effect::Copycat,
+	 [](const Scoring &c, const Move &) {
+		 return c.nothingUsed && aiSpeed(c.self, c.winds[0]) > aiSpeed(c.target, c.winds[1]);
+	 }},
 	// Self-Destruct: at a type it cannot touch; by the AI's last member against a side with more, or with none
 	// (battle-moves.md, Self-Destruct).
 	{Effect::Selfdestruct, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},

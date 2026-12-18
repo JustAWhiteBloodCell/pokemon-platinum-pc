@@ -2149,8 +2149,11 @@ with no draw and a pass. Else the move plays as if chosen, Copycat's PP spent, t
 chosen battler takes a foe drawn then (LR 0x02253BC5), as Metronome's pick does, and the game writes that target into
 the user's chosen-target slot (`~/pt-explainer/out/effect-242.txt`).
 
-The AI's flag 0 gives -10 when no move has been used yet and the AI moves first (`likely`: the records cannot tell it
-apart, the AI's battler never wanting Copycat on the first turn either way).
+The AI's flag 0 gives -10 when no move has been used yet and the AI's battler is faster by its own compare of speeds
+(not the last turn order's, which is not there on the first turn). Flag 5 draws for it as for a status move.
+`confirmed`: `battle_turns.py`'s copycat cases, the trainer's Copycat beside Tackle under flags 0x21 and 0x23, faster,
+and under 0x21 slower: 22 cases, 110 of 110 turns the same. With the last turn order's speeds, 50 of 62; without flag
+5's draw, 0 of 22.
 
 `confirmed`: `battle_doubles.py`'s copycat cases, Copycat beside Tackle and Tackle beside Copycat for the player
 battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns at 999 HP: 72 of 72

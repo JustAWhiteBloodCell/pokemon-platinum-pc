@@ -2871,6 +2871,15 @@ CASES.update({f"flail7-{pace}-{hp}-{k}": Case(TRAINER, (0xE9000000 + 0x4D5E6F7 *
                                                         (1, SPEED): u16(speed)}, flags=0x07)
               for i, (pace, speed) in enumerate((("fast", 200), ("slow", 1)))
               for hp in (200, 130, 110, 70, 50, 30, 10) for k in range(3)})
+# Copycat (383, effect 242; battle-moves.md, Copycat) beside Tackle for the trainer's Pokémon under flags 0x21 and 0x23.
+CASES.update({f"copycat{flags:x}-{k}": Case(TRAINER, (0xEA000000 + 0x4D5E6F7 * k + flags) & 0xFFFFFFFF, None, 5,
+                                            {**LONG, (1, 0x0C): u16(33) + u16(383), (1, 0x2C): bytes([30, 20])},
+                                            flags=flags)
+              for flags in (0x21, 0x23) for k in range(8)})
+# The same under flags 0x21 with the trainer's Pokémon slower (speed 1), where flag 0's -10 at the first turn is not.
+CASES.update({f"copycat-slow{k}": Case(TRAINER, (0xEA800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
+                                       {**LONG, (1, 0x0C): u16(33) + u16(383), (1, 0x2C): bytes([30, 20]),
+                                        (1, SPEED): u16(1)}, flags=0x21) for k in range(8)})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
