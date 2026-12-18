@@ -84,3 +84,15 @@ goes back at its user as a new use, `likely`); the failure as the last to act (n
 a double battle. Flag 2's block is read (`likely`): at a target at 30% or less a draw at 100, then −1; on the first
 turn +1. Its AI under flag 2 is refused with the other status moves not measured.
 
+## Metal Burst
+
+**Effect 227** (Metal Burst 368, Steel, physical, power 1, target field 0x01) plays as Counter: 15/10 of the last hit
+of either class the user took this turn, at the foe that dealt it, with no critical or random factor. One accuracy
+draw; with no such hit it fails as a miss; a pass after a hit, and one at the end (`~/pt-explainer/out/
+story-batch2-c.txt`). `confirmed`: `battle_turns.py`'s burst cases, the player's Metal Burst every turn against the
+wild Starly's Tackle and Growl, slower than it or faster: 15 cases, 75 of 75 turns the same. At twice the hit, 46 of
+53.
+
+**Not measured, refused by the engine:** the battler that hit it down; a type it cannot touch or Wonder Guard; a
+double battle; the trainer AI with it (its flag 2 block is not read in full).
+

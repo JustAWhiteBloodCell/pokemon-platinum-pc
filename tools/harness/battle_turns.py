@@ -2891,6 +2891,13 @@ CASES.update({f"swim-plain-{k}": Case(TRAINER, (0xEB000000 + 0x4D5E6F7 * k) & 0x
 CASES.update({f"coat-wild{k}": Case(WILD, (0xEC000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
                                     {**LONG, (1, 0x0C): u16(277) + u16(33), (1, 0x2C): bytes([15, 35])})
               for k in range(10)})
+# Metal Burst (368, effect 227; battle-moves-2.md, Metal Burst) for the player every turn against the wild Starly's
+# Tackle and Growl (45): slower than it (speed 1), so hit first, or faster (speed 200), so it fails.
+BURST_PACE = {"slow": u16(1), "fast": u16(200)}
+CASES.update({f"burst-{pace}-{k}": Case(WILD, (0xED000000 + 0x4D5E6F7 * k + i * 0x10000) & 0xFFFFFFFF, None, 5,
+                                        {**LONG, **player_move(368, 40), (0, SPEED): speed,
+                                         (1, 0x0C): u16(33) + u16(45), (1, 0x2C): bytes([35, 40])})
+              for i, (pace, speed) in enumerate(BURST_PACE.items()) for k in range(8)})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

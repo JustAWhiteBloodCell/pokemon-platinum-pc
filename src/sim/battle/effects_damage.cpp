@@ -435,19 +435,25 @@ Result<void> playOneHit(Context &c) {
 
 // Counter and Mirror Coat (battle-moves.md, Counter and Mirror Coat): twice the last physical (special) hit
 // the user took this turn, at the foe that dealt it, with no critical or random factor. One accuracy draw;
-// with no such hit or with its dealer down it fails as a miss; a pass after a hit.
+// with no such hit or with its dealer down it fails as a miss; a pass after a hit. Metal Burst answers the last
+// hit of either class at 15/10 (battle-moves-2.md, Metal Burst).
+constexpr std::uint32_t kBurstTop = 15, kBurstShare = 10;
 Result<void> playCounter(Context &c) {
 	BattleState &s = c.state;
+	const bool burst = c.move.effect == Effect::MetalBurst;
 	const MoveKind answers = c.move.effect == Effect::Counter ? MoveKind::Physical : MoveKind::Special;
-	const Turn::Struck hit = c.turn.struck[c.who][raw(answers)];
+	const Turn::Struck hit = burst ? c.turn.lastStruck[c.who] : c.turn.struck[c.who][raw(answers)];
+	if (burst && hit.damage != 0 && hit.from != kNoBattler && s.battlers[hit.from].hp == 0) {
+		return fail("battle: Metal Burst with the battler that hit it down is not measured");
+	}
 	const bool dealt = hit.damage != 0 && hit.from != kNoBattler && hit.from % 2 != c.who % 2 &&
 	                   s.battlers[hit.from].hp != 0;
 	const std::uint8_t target = dealt ? hit.from : aimAt(s, c.who, c.choice.target);
 	Action a = actionOf(c, target);
 	Battler &foe = s.battlers[target];
 	if (unhurt(c.move, foe, c.data.types) || foe.ability == Ability::WonderGuard) {
-		return fail("battle: Counter or Mirror Coat at a type it cannot touch, or at Wonder Guard, is not "
-		            "measured");
+		return fail("battle: Counter, Mirror Coat or Metal Burst at a type it cannot touch, or at Wonder Guard, is "
+		            "not measured");
 	}
 	auto aimed = aimHits(c, target, c.move);
 	if (!aimed) {
@@ -458,7 +464,7 @@ Result<void> playCounter(Context &c) {
 		if (auto r = touchUnmeasured(c, target); !r) {
 			return r;
 		}
-		a.damage = taken(c, target, 2u * hit.damage);
+		a.damage = taken(c, target, burst ? hit.damage * kBurstTop / kBurstShare : 2u * hit.damage);
 		strike(c, target, a.damage);
 		pass(s);
 	}

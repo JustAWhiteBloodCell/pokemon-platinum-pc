@@ -364,6 +364,8 @@ struct Turn {
 		bool operator==(const Struck &) const = default;
 	};
 	std::array<std::array<Struck, 2>, 4> struck{};
+	// By battler: the last hit of either class it took this turn (battle-moves-2.md, Metal Burst).
+	std::array<Struck, 4> lastStruck{};
 	// by battler: HP a held item gave back (battle-moves.md, Held items)
 	std::array<std::uint16_t, 4> berried{};
 	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins a single battle: the fighter's

@@ -218,7 +218,7 @@ enum class Effect : std::uint16_t {
 	HeadSmash = 269,   // half of the HP lost back
 	Surf = 257,        // every other battler, the partner too; double power at a diver (Dive is not played)
 	RecoilThird = 198,       // Brave Bird: a third of the HP lost back
-	MetalBurst = 227,  // not played; named for Forewarn's scores
+	MetalBurst = 227,  // 15/10 of the last hit the user took this turn, at its dealer
 	LowerOwnDefences = 229,  // Close Combat: the user's defence, then special defence, one stage down
 	FireFang = 273,
 	IceFang = 274,
