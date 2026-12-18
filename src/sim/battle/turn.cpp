@@ -133,8 +133,8 @@ std::uint8_t lockedTarget(const BattleState &s, std::uint8_t who) {
 		return s.aimedAt[who];
 	}
 	if ((b.condition & kRampageTurns) != 0) {
-		// the one foe of a single battle (battle-moves.md, Petal Dance)
-		return static_cast<std::uint8_t>(who ^ 1);
+		// the one foe of a single battle, or a double battle's last choice (battle-moves.md, Petal Dance)
+		return s.count == kDoubleCount ? s.aimedAt[who] : static_cast<std::uint8_t>(who ^ 1);
 	}
 	return (b.condition & kRecharging) != 0 ? static_cast<std::uint8_t>(who ^ 1) : who;
 }

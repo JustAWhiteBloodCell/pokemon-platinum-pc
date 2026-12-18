@@ -36,6 +36,7 @@ void followMe();
 void lightningRod();
 void digDoubles();
 void uTurnDoubles();
+void rampageDoubles();
 void metronome();
 void sideAndSelf();
 void gravityAndMimic();

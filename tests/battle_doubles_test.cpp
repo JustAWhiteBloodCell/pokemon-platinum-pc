@@ -557,6 +557,7 @@ int main() {
 	lightningRod();
 	digDoubles();
 	uTurnDoubles();
+	rampageDoubles();
 	metronome();
 	sideAndSelf();
 	gravityAndMimic();

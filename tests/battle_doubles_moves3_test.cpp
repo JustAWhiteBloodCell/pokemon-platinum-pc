@@ -526,3 +526,19 @@ void uTurnDoubles() {
 	}
 	PT_CHECK(switched && refused);
 }
+
+// Petal Dance in a double battle (battle-moves.md, Petal Dance): a foe drawn each turn, the user locked with no PP
+// spent on its later turns.
+void rampageDoubles() {
+	Data d = data();
+	constexpr std::uint16_t kPetal = 87;  // not the ROM's number
+	d.moves[kPetal] = mv(raw(Effect::Rampage), raw(MoveKind::Special), 100, raw(Target::RandomFoe));
+	d.moves[kPetal].power = 70;
+	BattleState s = four(20, 10, 19, 9, 0x9E7A);
+	s.battlers[0].moves = {kPetal, 0, 0, 0};
+	s.battlers[0].pp = {20, 0, 0, 0};
+	auto first = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(first && (s.battlers[0].condition & kRampageTurns) != 0 && s.battlers[0].pp[0] == 19);
+	auto second = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(second && s.battlers[0].pp[0] == 19);
+}

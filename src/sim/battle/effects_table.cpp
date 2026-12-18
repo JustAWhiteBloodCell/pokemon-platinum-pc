@@ -21,7 +21,7 @@ std::unexpected<Error> fail(std::string message) {
 const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = true, .allOthers = true, .aimed = true};
 const Family kChatterFamily{.handler = playChatter, .chosen = true, .aimed = true};
 const Family kUproarFamily{.handler = playUproar, .randomFoe = true, .aimed = true};
-const Family kRampageFamily{.handler = playRampage, .randomFoe = true, .aimed = true, .battles = Battles::Singles};
+const Family kRampageFamily{.handler = playRampage, .randomFoe = true, .aimed = true};
 const Family kMementoFamily{.handler = playMemento, .chosen = true, .aimed = true};
 const Family kMultiHitFamily{.handler = playMultiHit, .chosen = true, .aimed = true};
 const Family kBeatUpFamily{.handler = playBeatUp, .chosen = true, .aimed = true, .battles = Battles::Singles};

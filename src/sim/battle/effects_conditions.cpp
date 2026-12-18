@@ -356,7 +356,7 @@ Result<void> playUproar(Context &c) {
 	if (s.followed[(c.who + 1u) % kSides] != kNoBattler) {
 		return fail("battle: Uproar beside Follow Me is not measured");
 	}
-	const std::uint8_t foe = pickFoe(s, c.who);
+	const std::uint8_t foe = s.count == kDoubleCount ? c.choice.target : pickFoe(s, c.who);  // drawn in `act`
 	const bool started = (s.battlers[c.who].condition & kUproarTurns) != 0;
 	Move aimedMove = c.move;
 	aimedMove.target = raw(Target::Chosen);
@@ -372,12 +372,16 @@ Result<void> playUproar(Context &c) {
 	return {};
 }
 
-// Petal Dance (battle-moves.md, Petal Dance): plain damage at the one foe of a single battle; its first hit's
-// chance sets the turns (`secondary`). In a double battle it is refused: the foe each turn is not measured.
+// Petal Dance (battle-moves.md, Petal Dance): plain damage at the one foe of a single battle, or in a double battle at
+// a foe drawn each turn as Uproar's is; its first hit's chance sets the turns (`secondary`).
 Result<void> playRampage(Context &c) {
+	BattleState &s = c.state;
+	if (s.count == kDoubleCount && s.followed[(c.who + 1u) % kSides] != kNoBattler) {
+		return fail("battle: Petal Dance beside Follow Me is not measured");
+	}
 	Move aimedMove = c.move;
 	aimedMove.target = raw(Target::Chosen);
-	const auto foe = static_cast<std::uint8_t>(c.who ^ 1);
+	const auto foe = s.count == kDoubleCount ? c.choice.target : static_cast<std::uint8_t>(c.who ^ 1);  // `act` drew it
 	Context aimed{.state = c.state, .who = c.who, .choice = {c.choice.slot, foe}, .move = aimedMove,
 	              .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
 	              .previous = c.previous};

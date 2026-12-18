@@ -1117,6 +1117,17 @@ CASES.update({
 	                           {**PLAYER, **moves(1, UPROAR, 33), **moves(3, 33, 45), **BIG})
 	   for k in range(6)},
 })
+# Outrage (200, effect 27; battle-moves.md, Petal Dance): as the uproar cases, a random foe each turn and locked for 2
+# to 3 turns, then confused. Every battler at 999 HP, eight turns.
+OUTRAGE = 200
+CASES.update({
+	**{f"outrage-player{k}": Case((0xC3000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                              {**moves(0, OUTRAGE, 33), **moves(2, 33, 33), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"outrage-foes{k}": Case((0xC4000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                            {**PLAYER, **moves(1, OUTRAGE, 33), **moves(3, 33, 45), **BIG})
+	   for k in range(6)},
+})
 # Roar (46) and Whirlwind (18), effect 28, in trainer 368's double, where neither side has a member to come
 # in, so each fails: for the player battlers beside Tackle against Tackle and Growl or Leer; for Magnemite
 # beside Growl (flag 0's -10 with no reserve), with Ralts on Tackle and Growl; and with the player's third

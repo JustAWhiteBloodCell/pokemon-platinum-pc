@@ -2994,7 +2994,14 @@ spent each turn, 53 of 86; with no confusion draw, 107 of 134; with Own Tempo no
 A user kept from moving on a turn of the lock (asleep, frozen, fully paralysed, hurting itself, flinching,
 barred) ends the lock at that turn's end with no confusion: the explainer's reading (`likely`), no case
 reaches it. A miss does not end it (`guess`). A user asleep at a turn's end in the lock, two users locked at
-once, and Petal Dance in a double battle are refused. The AI scores it as a plain damaging move under flags 0,
+once, and Petal Dance beside Follow Me are refused.
+
+**In a double battle** Petal Dance and Outrage (200, the same effect) aim at a foe drawn each turn as Uproar's is
+(target 0x02): one draw whose low bit picks the foe when both stand. The draw comes as the action starts, before the
+checks that may stop the move (confusion, paralysis), and so for Uproar too. A locked user's choice keeps its last
+target. `confirmed`: `battle_doubles.py`'s outrage cases, as the uproar cases with Outrage: 12 cases, 96 of 96 turns
+the same, confused users among them. With the foe drawn after the checks, 66 of 96; with the locked choice's target
+the battler across, 80 of 96. The AI scores it as a plain damaging move under flags 0,
 1, 2, 3 and 7 and is not asked while its Pokémon is locked.
 
 **The first mover in a record.** The recorder takes the first mover as the first side whose PP falls;

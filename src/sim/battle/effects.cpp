@@ -279,6 +279,11 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	if (auto g = underGravity(state, who, id, m); !g) {
 		return g;
 	}
+	// A move at a random foe draws it as the action starts, before the checks that may stop the move (battle-moves.md,
+	// Petal Dance).
+	if (state.count == kDoubleCount && m.target == Target::RandomFoe) {
+		choice.target = pickFoe(state, who);
+	}
 	const bool away = hiddenAway(self, data);
 	auto moves = beforeMove(state, who, id, data, turn);
 	if (!moves) {
