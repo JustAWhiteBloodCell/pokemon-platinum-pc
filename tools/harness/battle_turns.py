@@ -2813,6 +2813,13 @@ CASES.update({f"fakeout21-{k}": Case(TRAINER, (0xE0000000 + 0x4D5E6F7 * k) & 0xF
                                      {**LONG, (1, 0x0C): u16(252) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x21)
               for k in range(8)})
 
+# False Swipe (206, effect 101; battle-moves.md, False Swipe) beside Tackle for the trainer's Pokémon under flags 0x05
+# and 0x07, the player's battler at 200 HP, and at 12 and 6 HP, where a hit's estimate knocks it out.
+SWIPE_EDITS = {**LONG, (1, 0x0C): u16(206) + u16(33), (1, 0x2C): bytes([40, 35])}
+CASES.update({f"fswipe{flags:x}-{hp}-{k}": Case(TRAINER, (0xE1000000 + 0x4D5E6F7 * k + hp * 0x1000 + flags)
+                                                & 0xFFFFFFFF,
+                                                None, 5, {**SWIPE_EDITS, (0, HP): u16(hp)}, flags=flags)
+              for flags in (0x05, 0x07) for hp in (200, 12, 6) for k in range(4)})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

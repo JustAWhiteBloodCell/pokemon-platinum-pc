@@ -3042,7 +3042,12 @@ cases, the strong player's False Swipe every turn at a wild Starly of 30 HP, and
 Tackle and False Swipe choosing under flags 0x01 and 0x03: 18 cases, 72 of 72 turns the same; with the target
 not spared, 24 of 35 (with refused turns left out).
 
-**Not measured, refused by the engine:** the trainer AI with it under flags past 0, 1 and 7.
+Flag 2 has no block of its own for it: its general terms score it as any damaging move, the knock-out estimate
+included, although the hit cannot knock out (`~/pt-explainer/out/effects-177-46-38-101-260-253.txt`, 4).
+`confirmed`: `battle_turns.py`'s fswipe cases, False Swipe beside Tackle under flags 0x05 and 0x07, the player's
+battler at 200, 12 and 6 HP, five turns: 22 cases, 91 of 91 turns the same; with no damage estimate for it, 83 of 87.
+
+**Not measured, refused by the engine:** the trainer AI with it under flags past 0, 1, 2 and 7.
 
 ## Endure
 
