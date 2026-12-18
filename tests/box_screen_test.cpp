@@ -105,8 +105,65 @@ void withdraws() {
 
 }  // namespace
 
+// Move (the keys of the harness's move walk, docs/re/boxes.md, Move): five Downs from slot 0 reach PARTY POKéMON,
+// Right CLOSE and Left back; A opens the party; A on member 0 and A on MOVE hold it; three Downs reach EXIT and A
+// leaves to the box's slot 0; A there opens PLACE (slot 0 of box 1 is empty here), A asks for the place.
+void moves() {
+	apps::BoxesShown start = shown(2);
+	start.slots[0].reset();
+	BoxScreen s(apps::BoxMode::Move, start);
+	PT_CHECK(!s.inParty() && s.cursor() == 0 && !s.button());
+	for (int i = 0; i < 5; ++i) {
+		press(s, Action::Down);
+	}
+	PT_CHECK(s.button() == apps::BoxButton::Party);
+	press(s, Action::Right);
+	PT_CHECK(s.button() == apps::BoxButton::Close);
+	press(s, Action::Left);
+	press(s, Action::Confirm);
+	PT_CHECK(s.inParty() && s.cursor() == 0);
+	press(s, Action::Confirm);
+	PT_CHECK(s.menu().size() == 3 && s.menu()[0] == apps::BoxEntry::Move);
+	press(s, Action::Confirm);
+	PT_CHECK((s.held() == apps::BoxHeld{0, true}) && s.menu().empty());
+	for (int i = 0; i < 3; ++i) {
+		press(s, Action::Down);
+	}
+	PT_CHECK(s.button() == apps::BoxButton::Exit);
+	press(s, Action::Confirm);
+	PT_CHECK(!s.inParty() && s.cursor() == 0);
+	press(s, Action::Confirm);
+	PT_CHECK(s.menu().size() == 2 && s.menu()[0] == apps::BoxEntry::Place);
+	press(s, Action::Confirm);
+	PT_CHECK(s.request() == (BoxRequest{BoxAsk::Place, 0, 0, true, 0, false}));
+	apps::BoxesShown after = shown(1);
+	s.answer(std::nullopt, after);
+	PT_CHECK(!s.held() && s.shown() == after);
+	// On a full slot the menu offers SHIFT; B puts back what is held; CLOSE asks to continue, and NO closes.
+	press(s, Action::Confirm);
+	press(s, Action::Confirm);
+	PT_CHECK((s.held() == apps::BoxHeld{0, false}));
+	press(s, Action::Right);
+	press(s, Action::Left);
+	press(s, Action::Confirm);
+	PT_CHECK(s.menu()[0] == apps::BoxEntry::Shift);
+	press(s, Action::Cancel);
+	press(s, Action::Cancel);
+	PT_CHECK(!s.held() && !s.message());
+	for (int i = 0; i < 5; ++i) {
+		press(s, Action::Down);
+	}
+	press(s, Action::Right);
+	press(s, Action::Confirm);
+	PT_CHECK(s.message() == apps::kContinueMessage);
+	press(s, Action::Down);
+	press(s, Action::Confirm);
+	PT_CHECK(s.ended());
+}
+
 int main() {
 	deposits();
 	withdraws();
+	moves();
 	return test::finish("box_screen_test");
 }

@@ -1,5 +1,6 @@
 #include "apps/box_screen.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace pt::apps {
@@ -8,6 +9,7 @@ namespace {
 using input::Action;
 using sim::boxes::kBoxCount;
 using sim::boxes::kBoxSlots;
+using sim::boxes::kPartyLimit;
 
 constexpr std::uint8_t kPartyColumns = 2, kBoxColumns = 6, kYes = 0, kNo = 1;
 
@@ -23,19 +25,51 @@ std::optional<std::uint8_t> messageOf(sim::boxes::Refusal r) {
 
 }  // namespace
 
-BoxScreen::BoxScreen(BoxMode mode, BoxesShown shown) : mode_(mode), shown_(std::move(shown)) {}
+BoxScreen::BoxScreen(BoxMode mode, BoxesShown shown)
+	: mode_(mode), shown_(std::move(shown)), inParty_(mode == BoxMode::Deposit) {}
 
 std::vector<BoxScreen::Entry> BoxScreen::entries() const {
-	const Entry first = mode_ == BoxMode::Deposit ? Entry{BoxEntry::Store, &BoxScreen::store}
-												  : Entry{BoxEntry::Withdraw, &BoxScreen::withdraw};
-	return {first, {BoxEntry::Release, &BoxScreen::release}, {BoxEntry::Cancel, &BoxScreen::cancel}};
+	const Entry cancelling{BoxEntry::Cancel, &BoxScreen::cancel};
+	if (held_) {
+		return {{picked() ? BoxEntry::Shift : BoxEntry::Place, &BoxScreen::place}, cancelling};
+	}
+	const Entry release{BoxEntry::Release, &BoxScreen::release};
+	switch (mode_) {
+	case BoxMode::Deposit:
+		return {{BoxEntry::Store, &BoxScreen::store}, release, cancelling};
+	case BoxMode::Withdraw:
+		return {{BoxEntry::Withdraw, &BoxScreen::withdraw}, release, cancelling};
+	case BoxMode::Move:
+		return {{BoxEntry::Move, &BoxScreen::hold}, release, cancelling};
+	}
+	return {cancelling};
+}
+
+std::optional<BoxButton> BoxScreen::button() const {
+	if (mode_ != BoxMode::Move) {
+		return std::nullopt;
+	}
+	if (inParty_) {
+		return cursor_ == kPartyLimit ? std::optional{BoxButton::Exit} : std::nullopt;
+	}
+	if (cursor_ < kBoxSlots) {
+		return std::nullopt;
+	}
+	return cursor_ == kBoxSlots ? BoxButton::Party : BoxButton::Close;
+}
+
+std::uint16_t BoxScreen::index() const {
+	return static_cast<std::uint16_t>(inParty_ ? cursor_ : shown_.box * kBoxSlots + cursor_);
 }
 
 bool BoxScreen::picked() const {
+	if (button()) {
+		return false;
+	}
 	if (inParty()) {
 		return cursor_ < shown_.party.size();
 	}
-	return shown_.slots[shown_.box * kBoxSlots + cursor_].has_value();
+	return shown_.slots[index()].has_value();
 }
 
 void BoxScreen::step(const input::Actions &p) {
@@ -53,10 +87,16 @@ void BoxScreen::step(const input::Actions &p) {
 		if (pressed(p, Action::Confirm) || pressed(p, Action::Cancel)) {
 			message_.reset();
 		}
-	} else if (pressed(p, Action::Confirm) && picked()) {
+	} else if (pressed(p, Action::Confirm) && button()) {
+		press(*button());
+	} else if (pressed(p, Action::Confirm) && (picked() || held_)) {
 		openMenu();
+	} else if (pressed(p, Action::Cancel) && held_) {
+		held_.reset();  // a guess: B puts back what is held (docs/design/boxes.md, Move)
 	} else if (pressed(p, Action::Cancel)) {
 		ask(kContinueMessage, Question::Continue);
+	} else if (button()) {
+		moveOnButtons(p);
 	} else {
 		moveCursor(p);
 	}
@@ -74,10 +114,50 @@ void BoxScreen::moveCursor(const input::Actions &p) {
 		cursor_ = static_cast<std::uint8_t>(cursor_ - columns);
 	} else if (pressed(p, Action::Down) && cursor_ + columns < count) {
 		cursor_ = static_cast<std::uint8_t>(cursor_ + columns);
+	} else if (pressed(p, Action::Down) && mode_ == BoxMode::Move) {
+		// Under the last row: EXIT under the party; PARTY POKéMON under the box's left half, CLOSE under its right.
+		cursor_ = inParty() ? static_cast<std::uint8_t>(kPartyLimit)
+							: static_cast<std::uint8_t>(col < kBoxColumns / 2 ? kBoxSlots : kBoxSlots + 1);
 	} else if (!inParty() && (pressed(p, Action::L) || pressed(p, Action::R))) {
 		const std::size_t by = pressed(p, Action::R) ? 1 : kBoxCount - 1;
 		shown_.box = static_cast<std::uint8_t>((shown_.box + by) % kBoxCount);
 	}
+}
+
+void BoxScreen::moveOnButtons(const input::Actions &p) {
+	const BoxButton b = *button();
+	if (pressed(p, Action::Up)) {
+		cursor_ = static_cast<std::uint8_t>(b == BoxButton::Exit	? kPartyLimit - kPartyColumns
+											: b == BoxButton::Party ? kBoxSlots - kBoxColumns
+																	: kBoxSlots - 1);
+	} else if (b != BoxButton::Exit && (pressed(p, Action::Left) || pressed(p, Action::Right))) {
+		cursor_ = static_cast<std::uint8_t>(b == BoxButton::Party ? kBoxSlots + 1 : kBoxSlots);
+	}
+}
+
+void BoxScreen::press(BoxButton b) {
+	switch (b) {
+	case BoxButton::Party:
+		inParty_ = true;
+		cursor_ = 0;
+		break;
+	case BoxButton::Exit:
+		inParty_ = false;
+		cursor_ = 0;
+		break;
+	case BoxButton::Close:
+		ask(kContinueMessage, Question::Continue);
+		break;
+	}
+}
+
+void BoxScreen::hold() { held_ = BoxHeld{index(), inParty_}; }
+
+void BoxScreen::place() {
+	const std::uint16_t to =
+		inParty_ ? static_cast<std::uint16_t>(std::min<std::size_t>(cursor_, shown_.party.size())) : index();
+	request_ = BoxRequest{BoxAsk::Place, held_->index, 0, held_->fromParty, to, inParty_};
+	waiting_ = true;
 }
 
 void BoxScreen::openMenu() {
@@ -156,8 +236,7 @@ void BoxScreen::stepAsking(const input::Actions &p) {
 	if (question_ == Question::Continue) {
 		ended_ = no;  // YES goes on, NO closes the app
 	} else if (!no) {
-		const auto index = static_cast<std::uint16_t>(inParty() ? cursor_ : shown_.box * kBoxSlots + cursor_);
-		request_ = BoxRequest{BoxAsk::Release, index, 0, inParty()};
+		request_ = BoxRequest{BoxAsk::Release, index(), 0, inParty()};
 		waiting_ = true;
 	}
 }
@@ -166,13 +245,14 @@ std::optional<BoxRequest> BoxScreen::request() { return std::exchange(request_, 
 
 void BoxScreen::answer(std::optional<sim::boxes::Refusal> refused, BoxesShown now) {
 	waiting_ = false;
+	held_.reset();  // placed, or refused and put back
 	const std::uint8_t box = shown_.box;
 	shown_ = std::move(now);
 	shown_.box = box;
 	if (refused) {
 		message_ = messageOf(*refused);
 	}
-	if (inParty() && cursor_ >= shown_.party.size()) {
+	if (inParty() && !button() && cursor_ >= shown_.party.size() && mode_ != BoxMode::Move) {
 		cursor_ = static_cast<std::uint8_t>(shown_.party.empty() ? 0 : shown_.party.size() - 1);
 	}
 }

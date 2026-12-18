@@ -57,6 +57,18 @@ What the app shows and how it is played (the explainer's reading, `likely`, but 
 - The store and the withdrawal write the box block at once, not when the app closes (`confirmed`: box 1 slot 0
   holds the Pokémon on the frame after the store's A).
 
+### Move
+
+Mode 2 (`confirmed` by `tools/harness/box_move.py`, from box_deposit.py's start with `171 2`): the app opens on box 1
+slot 0. Down from the last row goes to two buttons under the box, PARTY POKéMON and then (Right) CLOSE; their words
+are pictures, not bank 18's. A on PARTY POKéMON opens the party panel, with EXIT under it (three Downs from member
+0); A on EXIT goes back to the box's slot 0. A on a Pokémon and A on MOVE take it up: a party member leaves the
+party at once (its count goes from 2 to 1) and the context's hold byte (+ 0x13) goes from 1 to 2. A on an empty slot
+then opens the menu with PLACE first, and A on PLACE puts it there and the hold byte goes back to 1. Not run: SHIFT
+on a full slot (a `guess`: the two change places and the other is held), B while holding, CLOSE (a `guess`: it asks
+message 12, as B does), and the refusals when taking up the party's last able member or one holding Mail (a
+`guess`: messages 6 and 30, as the deposit's).
+
 ## The rules
 
 The app's messages are its own numbers, not message ids.

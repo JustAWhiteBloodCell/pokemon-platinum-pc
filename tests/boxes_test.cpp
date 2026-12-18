@@ -97,6 +97,38 @@ void withdrawAndMove() {
 	PT_CHECK(!boxes::move(b, 3, 540));
 }
 
+// Move mode's place: party to an empty slot or a full one (a swap), slot to the party's end or onto a member, within
+// the boxes and within the party; the last able member stays unless an able one comes back; Mail stays; a full party
+// takes no one more.
+void places() {
+	using boxes::Member;
+	std::vector<Battler> party{pokemon(1, 10), pokemon(2, 10)};
+	boxes::Boxes b;
+	auto r = boxes::place(party, b, Member{0}, std::uint16_t{4}, data());
+	PT_CHECK(r && !*r && party.size() == 1 && party[0].species == 2 && std::get<Battler>(b.slots[4]).hp == kBoxedHp);
+	r = boxes::place(party, b, Member{0}, std::uint16_t{5}, data());
+	PT_CHECK(r && *r == Refusal::LastAble && party.size() == 1);
+	r = boxes::place(party, b, Member{0}, std::uint16_t{4}, data());  // a swap with an able one: allowed
+	PT_CHECK(r && !*r && party.size() == 1 && party[0].species == 1 && std::get<Battler>(b.slots[4]).species == 2);
+	b.slots[9] = boxes::Saved{9};
+	r = boxes::place(party, b, std::uint16_t{9}, Member{1}, data());  // to the party's end
+	PT_CHECK(r && !*r && party.size() == 2 && party[1].species == 409 && !boxes::filled(b.slots[9]));
+	r = boxes::place(party, b, std::uint16_t{4}, Member{0}, data());  // onto a member: a swap
+	PT_CHECK(r && !*r && party[0].species == 2 && std::get<Battler>(b.slots[4]).species == 1);
+	r = boxes::place(party, b, std::uint16_t{4}, std::uint16_t{539}, data());
+	PT_CHECK(r && !*r && boxes::filled(b.slots[539]) && !boxes::filled(b.slots[4]));
+	r = boxes::place(party, b, Member{0}, Member{2}, data());  // to the party's end
+	PT_CHECK(r && !*r && party[0].species == 409 && party[1].species == 2);
+	party[1].item = kMail;
+	r = boxes::place(party, b, Member{1}, std::uint16_t{0}, data());
+	PT_CHECK(r && *r == Refusal::Mail && party.size() == 2);
+	party.assign(6, pokemon(1, 10));
+	r = boxes::place(party, b, std::uint16_t{539}, Member{6}, data());
+	PT_CHECK(r && *r == Refusal::PartyFull);
+	PT_CHECK(!boxes::place(party, b, std::uint16_t{4}, Member{0}, data()));  // an empty slot
+	PT_CHECK(!boxes::place(party, b, Member{0}, Member{7}, data()));
+}
+
 void releases() {
 	std::vector<Battler> party{pokemon(1, 10, kSurf), egg(), pokemon(2, 10)};
 	boxes::Boxes b;
@@ -130,5 +162,6 @@ int main() {
 	mailAndFull();
 	withdrawAndMove();
 	releases();
+	places();
 	return test::finish("boxes_test");
 }

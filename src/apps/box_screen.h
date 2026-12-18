@@ -19,8 +19,8 @@ inline constexpr std::uint16_t kBoxMessageBank = 19, kBoxLabelBank = 18;
 inline constexpr std::size_t kBoxMessages = 46, kBoxLabels = 80;
 inline constexpr std::uint8_t kReleaseAskMessage = 2, kPickMessage = 7, kContinueMessage = 12, kChooseBoxMessage = 19;
 
-// The modes 171 opens it in (docs/re/boxes.md, Command 171); only these two are made.
-enum class BoxMode : std::uint8_t { Deposit = 0, Withdraw = 1 };
+// The modes 171 opens it in (docs/re/boxes.md, Command 171); only these three are made.
+enum class BoxMode : std::uint8_t { Deposit = 0, Withdraw = 1, Move = 2 };
 
 // What a slot or a party member shows: none for an empty one.
 struct Shown {
@@ -37,23 +37,34 @@ struct BoxesShown {
 };
 
 // What the screen asks of whoever runs it.
-enum class BoxAsk : std::uint8_t { Deposit, Withdraw, Release };
+enum class BoxAsk : std::uint8_t { Deposit, Withdraw, Release, Place };
 struct BoxRequest {
 	BoxAsk ask = BoxAsk::Deposit;
 	std::uint16_t index = 0;  // a party member for Deposit and a release from the party; a slot otherwise
 	std::uint8_t box = 0;     // Deposit's box
-	bool fromParty = false;   // a release's
+	bool fromParty = false;   // a release's and a place's
+	std::uint16_t to = 0;     // a place's: a party member (the party's size for its end) or a slot
+	bool toParty = false;
 	bool operator==(const BoxRequest &) const = default;
 };
 
-// The menu's entries (labels of bank 18, docs/re/boxes.md); SUMMARY and MARK are not made.
-enum class BoxEntry : std::uint8_t { Store, Withdraw, Release, Cancel };
+// The menu's entries (labels of bank 18, docs/re/boxes.md); SUMMARY, ITEM and MARK are not made.
+enum class BoxEntry : std::uint8_t { Store, Withdraw, Release, Cancel, Move, Place, Shift };
+// Move mode's buttons: under the box, PARTY POKéMON and CLOSE; under the party, EXIT.
+enum class BoxButton : std::uint8_t { Party, Close, Exit };
+// The Pokémon move mode holds: a party member or a slot.
+struct BoxHeld {
+	std::uint16_t index = 0;
+	bool fromParty = false;
+	bool operator==(const BoxHeld &) const = default;
+};
 
 class BoxScreen {
 public:
 	BoxScreen(BoxMode mode, BoxesShown shown);
-	// One frame: the arrows move the cursor (the party's two columns, the box's six), L and R change the box,
-	// Confirm opens the menu or picks, Cancel backs out or asks to continue.
+	// One frame: the arrows move the cursor (the party's two columns, the box's six, move mode's buttons), L and R
+	// change the box, Confirm opens the menu, picks or presses a button, Cancel puts back what is held, backs out or
+	// asks to continue.
 	void step(const input::Actions &pressed);
 	// The request, once, after a pick asked for it; then the screen waits for answer().
 	[[nodiscard]] std::optional<BoxRequest> request();
@@ -63,7 +74,10 @@ public:
 	[[nodiscard]] BoxMode mode() const { return mode_; }
 	[[nodiscard]] const BoxesShown &shown() const { return shown_; }
 	[[nodiscard]] std::uint8_t cursor() const { return cursor_; }  // a party slot or a slot of the box on screen
-	[[nodiscard]] bool inParty() const { return mode_ == BoxMode::Deposit; }
+	[[nodiscard]] bool inParty() const { return inParty_; }
+	// The button the cursor is on, if any, and what move mode holds.
+	[[nodiscard]] std::optional<BoxButton> button() const;
+	[[nodiscard]] std::optional<BoxHeld> held() const { return held_; }
 	// The menu while open, and its cursor.
 	[[nodiscard]] const std::vector<BoxEntry> &menu() const { return menu_; }
 	[[nodiscard]] std::uint8_t menuCursor() const { return menuCursor_; }
@@ -86,16 +100,23 @@ private:
 	void withdraw();
 	void release();
 	void cancel();
+	void hold();
+	void place();
+	void press(BoxButton b);
+	void moveOnButtons(const input::Actions &pressed);
 	void stepMenu(const input::Actions &pressed);
 	void stepChooser(const input::Actions &pressed);
 	void stepAsking(const input::Actions &pressed);
 	void ask(std::uint8_t message, Question q);
 	[[nodiscard]] bool picked() const;  // whether the cursor is on a Pokémon
+	[[nodiscard]] std::uint16_t index() const;  // the cursor's party member or slot
 	[[nodiscard]] std::vector<Entry> entries() const;
 
 	BoxMode mode_;
 	BoxesShown shown_;
+	bool inParty_;
 	std::uint8_t cursor_ = 0;
+	std::optional<BoxHeld> held_;
 	std::vector<BoxEntry> menu_;
 	std::uint8_t menuCursor_ = 0;
 	std::optional<std::uint8_t> choosing_, message_, answerCursor_;

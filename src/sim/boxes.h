@@ -88,4 +88,11 @@ using Place = std::variant<Member, std::uint16_t>;
 [[nodiscard]] Result<std::optional<Refusal>> release(std::vector<Battler> &party, Boxes &boxes, Place place,
 													 const Data &data);
 
+// Move mode (docs/re/boxes.md, Move): the Pokémon at `from` put at `to`, swapping with what is there; a member past
+// the party's last is its end. Refused when the party member leaving for a box holds Mail or is the party's last able
+// member (unless an able one comes back in its place), or when a Pokémon joins a full party. `from` holding none, or
+// `to` past the party's end or the boxes, is an error.
+[[nodiscard]] Result<std::optional<Refusal>> place(std::vector<Battler> &party, Boxes &boxes, Place from, Place to,
+												   const Data &data);
+
 }  // namespace pt::sim::boxes

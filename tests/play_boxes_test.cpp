@@ -105,8 +105,29 @@ void boxesServed(const rom::Image &image, const apps::PlayOptions &base) {
 	const auto &party = (*game)->wild().party;
 	PT_CHECK(errors.empty() && party.size() == 2 && party[1].species == kTurtwig && party[1].hp == party[1].maxHp);
 	PT_CHECK(party[1].level > 0 && party[1].maxHp > 0);
-	// A mode not made (2, moving) closes in the frame it opens.
+	press(input::Action::Cancel);
+	press(input::Action::Down);
+	press(input::Action::Confirm);
+	(void)apps::stepMenusInPlay(*menus, **game, {}, {}, errors);
+	PT_CHECK(!menus->boxes());
+	// Move, from the first save: PARTY POKéMON, member 1, MOVE, EXIT, box 1's first slot, PLACE.
 	game = open(2, *save, *file);
+	PT_CHECK(game.has_value());
+	if (!game)
+		return;
+	(void)apps::stepMenusInPlay(*menus, **game, {}, {}, errors);
+	for (const input::Action a : {input::Action::Down, input::Action::Down, input::Action::Down, input::Action::Down,
+								  input::Action::Down, input::Action::Confirm, input::Action::Right,
+								  input::Action::Confirm, input::Action::Confirm, input::Action::Down,
+								  input::Action::Down, input::Action::Down, input::Action::Confirm,
+								  input::Action::Confirm, input::Action::Confirm}) {
+		press(a);
+	}
+	const auto &moved = (*game)->wild();
+	PT_CHECK(errors.empty() && moved.party.size() == 1 && moved.party[0].species == kTurtwig);
+	PT_CHECK(sim::boxes::filled(moved.boxes.slots[0]) && menus->boxes() && menus->boxes()->shown().slots[0]);
+	// A mode not made (3, moving items) closes in the frame it opens.
+	game = open(3, *save, *file);
 	PT_CHECK(game.has_value());
 	if (!game)
 		return;

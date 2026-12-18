@@ -163,4 +163,79 @@ Result<std::optional<Refusal>> release(std::vector<Battler> &party, Boxes &boxes
 	return std::nullopt;
 }
 
+namespace {
+
+// Party member `member` leaving for slot `slot`, `in` coming back in its place if the slot held one.
+Result<std::optional<Refusal>> swapOut(std::vector<Battler> &party, Boxes &boxes, std::size_t member,
+									   std::uint16_t slot, const Data &data) {
+	std::optional<Battler> in;
+	if (filled(boxes.slots[slot])) {
+		auto b = pokemonIn(boxes.slots[slot], data);
+		if (!b) {
+			return std::unexpected(b.error());
+		}
+		in = *b;
+	}
+	if (data.mail(party[member].item)) {
+		return Refusal::Mail;
+	}
+	if (lastAble(party, member) && !(in && battle::able(*in))) {
+		return Refusal::LastAble;
+	}
+	auto boxed = data.box(party[member]);
+	if (!boxed) {
+		return std::unexpected(boxed.error());
+	}
+	boxes.slots[slot] = *boxed;
+	if (in) {
+		party[member] = *in;
+	} else {
+		party.erase(party.begin() + static_cast<std::ptrdiff_t>(member));
+	}
+	return std::nullopt;
+}
+
+}  // namespace
+
+Result<std::optional<Refusal>> place(std::vector<Battler> &party, Boxes &boxes, Place from, Place to,
+									 const Data &data) {
+	const Member *fromMember = std::get_if<Member>(&from), *toMember = std::get_if<Member>(&to);
+	const std::uint16_t *fromSlot = std::get_if<std::uint16_t>(&from), *toSlot = std::get_if<std::uint16_t>(&to);
+	if ((fromMember && fromMember->index >= party.size()) ||
+		(fromSlot && (*fromSlot >= kSlotCount || !filled(boxes.slots[*fromSlot]))) ||
+		(toMember && toMember->index > party.size()) || (toSlot && *toSlot >= kSlotCount)) {
+		return std::unexpected(error("no Pokémon to move, or no place to put it"));
+	}
+	if (fromSlot && toSlot) {
+		std::swap(boxes.slots[*fromSlot], boxes.slots[*toSlot]);
+		return std::nullopt;
+	}
+	if (fromMember && toSlot) {
+		return swapOut(party, boxes, fromMember->index, *toSlot, data);
+	}
+	if (fromSlot && toMember->index < party.size()) {
+		return swapOut(party, boxes, toMember->index, *fromSlot, data);
+	}
+	if (fromSlot) {
+		if (party.size() >= kPartyLimit) {
+			return Refusal::PartyFull;
+		}
+		auto b = pokemonIn(boxes.slots[*fromSlot], data);
+		if (!b) {
+			return std::unexpected(b.error());
+		}
+		party.push_back(*b);
+		boxes.slots[*fromSlot] = std::monostate{};
+		return std::nullopt;
+	}
+	// Within the party: a swap, or to its end.
+	const auto m = static_cast<std::ptrdiff_t>(fromMember->index);
+	if (toMember->index < party.size()) {
+		std::swap(party[fromMember->index], party[toMember->index]);
+	} else {
+		std::rotate(party.begin() + m, party.begin() + m + 1, party.end());
+	}
+	return std::nullopt;
+}
+
 }  // namespace pt::sim::boxes

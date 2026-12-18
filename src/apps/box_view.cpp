@@ -21,6 +21,10 @@ constexpr unsigned kGridColumns = 6;
 constexpr std::int64_t kMenuX = 176, kMenuY = 104, kRowH = 16, kWordsX = 16;
 constexpr std::uint32_t kMenuColumns = 8, kMessageColumns = 20, kMessageRows = 4;
 constexpr std::int64_t kMessageX = 0, kMessageY = 128, kLineH = 16;
+// Move mode: its buttons as framed boxes under the grid or the party (their words are pictures, not text), the
+// cursor's framed again; what is held is a filled square at the top right.
+constexpr std::int64_t kButtonY = 160, kButtonW = 64, kButtonH = 16, kPartyButtonX = 48, kCloseButtonX = 144,
+					   kExitButtonX = 96, kHeldX = 216, kHeldY = 8, kMoveNameX = 96;
 // The window's colours: 1 the ink, 2 its shadow, 15 the window.
 constexpr std::size_t kInk = 1, kShadow = 2;
 
@@ -59,6 +63,9 @@ void drawParty(const Pen &pen, const BoxScreen &s) {
 		const std::int64_t y = kPartyY + kPartyRowH * static_cast<std::int64_t>(i / kPartyColumns);
 		pen.name(s.shown().party[i], x, y);
 	}
+	if (s.button()) {
+		return;
+	}
 	const std::int64_t at = s.cursor();
 	const std::int64_t col = at % kPartyColumns, row = at / kPartyColumns;
 	pen.cursor(kPartyX - kWordsX / 2 + kPartyColumnW * col, kPartyY + kPartyRowH * row);
@@ -77,8 +84,34 @@ void drawBox(const Pen &pen, const BoxScreen &s) {
 			pen.box(x, y, kCell, false);
 		}
 	}
-	if (const auto &under = s.shown().slots[first + s.cursor()]) {
-		pen.name(*under, kTitleX, kNameY);
+	if (s.cursor() < kBoxSlots) {
+		if (const auto &under = s.shown().slots[first + s.cursor()]) {
+			// In move mode the buttons take the name's place under the grid; it goes right of the title.
+			const bool move = s.mode() == BoxMode::Move;
+			pen.name(*under, move ? kMoveNameX : kTitleX, move ? kTitleY : kNameY);
+		}
+	}
+}
+
+void drawButtons(const Pen &pen, const BoxScreen &s) {
+	const auto frame = [&](std::int64_t x, BoxButton b) {
+		for (std::int64_t dx = 0; dx < kButtonW; ++dx) {
+			for (const std::int64_t y : {kButtonY, kButtonY + kButtonH - 1}) {
+				putPixel15(pen.out, x + dx, y, pen.look.art->windowColors[kInk]);
+			}
+		}
+		if (s.button() == b) {
+			pen.cursor(x - kWordsX / 2, kButtonY);
+		}
+	};
+	if (s.inParty()) {
+		frame(kExitButtonX, BoxButton::Exit);
+	} else {
+		frame(kPartyButtonX, BoxButton::Party);
+		frame(kCloseButtonX, BoxButton::Close);
+	}
+	if (s.held()) {
+		pen.box(kHeldX, kHeldY, kMark, true);
 	}
 }
 
@@ -86,7 +119,8 @@ void drawMenu(render::Picture &out, const Pen &pen, const BoxScreen &s) {
 	render::Picture window = menuWindow(*pen.look.art, kMenuColumns, static_cast<std::uint32_t>(2 * s.menu().size()));
 	const Pen in{window, pen.look};
 	for (std::size_t i = 0; i < s.menu().size(); ++i) {
-		static constexpr std::size_t kLabels[] = {kStoreLabel, kWithdrawLabel, kReleaseLabel, kCancelLabel};
+		static constexpr std::size_t kLabels[] = {kStoreLabel, kWithdrawLabel, kReleaseLabel, kCancelLabel,
+												  kMoveLabel,  kPlaceLabel,	   kShiftLabel};
 		const auto y = kTileSize + kRowH * static_cast<std::int64_t>(i);
 		in.label(kLabels[static_cast<std::size_t>(s.menu()[i])], kTileSize + kWordsX, y);
 	}
@@ -140,6 +174,9 @@ render::Picture boxPicture(const BoxLook &look, const BoxScreen &s) {
 		drawParty(pen, s);
 	} else {
 		drawBox(pen, s);
+	}
+	if (s.mode() == BoxMode::Move) {
+		drawButtons(pen, s);
 	}
 	if (!s.menu().empty()) {
 		drawMenu(out, pen, s);

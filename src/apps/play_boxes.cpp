@@ -107,6 +107,12 @@ rom::Result<std::optional<sim::boxes::Refusal>> Game::boxAsk(const BoxRequest &r
 		return sim::boxes::release(wild_.party, wild_.boxes,
 								   r.fromParty ? sim::boxes::Place{sim::boxes::Member{r.index}} : sim::boxes::Place{r.index},
 								   data);
+	case BoxAsk::Place: {
+		using sim::boxes::Place, sim::boxes::Member;
+		const Place from = r.fromParty ? Place{Member{r.index}} : Place{r.index};
+		const Place to = r.toParty ? Place{Member{r.to}} : Place{r.to};
+		return sim::boxes::place(wild_.party, wild_.boxes, from, to, data);
+	}
 	}
 	return std::unexpected(Error{"an unknown box request"});
 }

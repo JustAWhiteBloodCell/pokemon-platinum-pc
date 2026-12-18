@@ -13,8 +13,9 @@
 namespace pt::apps {
 
 // The labels of bank 18 it shows (read from the bank: "BOX 1" to "BOX 18", then the menu's words).
-inline constexpr std::size_t kBoxNameLabel = 6, kWithdrawLabel = 62, kStoreLabel = 63, kReleaseLabel = 66,
-							 kCancelLabel = 67, kYesLabel = 78, kNoLabel = 79;
+inline constexpr std::size_t kBoxNameLabel = 6, kMoveLabel = 58, kPlaceLabel = 59, kShiftLabel = 60,
+							 kWithdrawLabel = 62, kStoreLabel = 63, kReleaseLabel = 66, kCancelLabel = 67,
+							 kYesLabel = 78, kNoLabel = 79;
 
 struct BoxLook {
 	const MenuArt *art = nullptr;
