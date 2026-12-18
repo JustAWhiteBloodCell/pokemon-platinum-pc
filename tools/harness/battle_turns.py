@@ -2863,6 +2863,14 @@ CASES.update({f"sight{flags:x}-{at}-{k}": Case(TRAINER, (0xE7000000 + 0x4D5E6F7 
 CASES.update({f"cutter7-{k}": Case(TRAINER, (0xE8000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
                                    {**LONG, (1, 0x0C): u16(33) + u16(210), (1, 0x2C): bytes([30, 20])}, flags=0x07)
               for k in range(10)})
+# Flail (175, effect 99; battle-moves.md, Flail and Reversal) beside Tackle for the trainer's Pokémon under flags 0x07,
+# faster (speed 200) or slower (speed 1) than the player, at 200, 130, 110, 70, 50, 30 and 10 of its 200 HP.
+CASES.update({f"flail7-{pace}-{hp}-{k}": Case(TRAINER, (0xE9000000 + 0x4D5E6F7 * k + hp * 0x1000 + i) & 0xFFFFFFFF,
+                                              None, 4, {**LONG, (1, 0x0C): u16(33) + u16(175),
+                                                        (1, 0x2C): bytes([30, 15]), (1, HP): u16(hp),
+                                                        (1, SPEED): u16(speed)}, flags=0x07)
+              for i, (pace, speed) in enumerate((("fast", 200), ("slow", 1)))
+              for hp in (200, 130, 110, 70, 50, 30, 10) for k in range(3)})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

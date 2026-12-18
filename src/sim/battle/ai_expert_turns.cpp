@@ -143,17 +143,6 @@ constexpr std::uint32_t kDanceHp = 50;
 // hits evenly, a draw that leads to a second for +1; else nothing.
 constexpr std::uint8_t kCrossOdds = 128;
 
-// The order test (command 36) with operand `first`: 1 asks whether the target moves first, 0 whether it does not
-// come second. At equal speeds it draws once, and the draw's bit 0 set reads as the target first for 0, never for
-// 1 (battle-moves.md, Payback).
-bool targetFirst(Scoring &c, std::uint8_t first) {
-	const auto targetSpeed = aiSpeed(c.target, c.winds[1]), selfSpeed = aiSpeed(c.self, c.winds[0]);
-	if (targetSpeed != selfSpeed) {
-		return targetSpeed > selfSpeed;
-	}
-	return (c.rng.next() & 1u) != 0 && first == 0;
-}
-
 // Flag 2's Dig and Bounce (battle-moves.md, Dig).
 Result<void> scoreCharge(Scoring &c, std::size_t s, const Move &m) {
 	if (c.self.item == kPowerHerb) {
@@ -363,6 +352,17 @@ void scoreGuard(Scoring &c, std::size_t s, std::uint32_t own, Stage stage) {
 
 
 }  // namespace
+
+// The order test (command 36) with operand `first`: 1 asks whether the target moves first, 0 whether it does not
+// come second. At equal speeds it draws once, and the draw's bit 0 set reads as the target first for 0, never for
+// 1 (battle-moves.md, Payback).
+bool targetFirst(Scoring &c, std::uint8_t first) {
+	const auto targetSpeed = aiSpeed(c.target, c.winds[1]), selfSpeed = aiSpeed(c.self, c.winds[0]);
+	if (targetSpeed != selfSpeed) {
+		return targetSpeed > selfSpeed;
+	}
+	return (c.rng.next() & 1u) != 0 && first == 0;
+}
 
 // The class of the target's last used move; move 0's record, for none, reads as physical (battle.md, The last
 // move's class).
@@ -634,7 +634,7 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			return r;
 		}
 	}
-	if (auto r = scoreMarks(c, s, m); !r) {
+	if (auto r = scoreMoveBlocks(c, s, m); !r) {
 		return r;
 	}
 	if (m.effect == Effect::Endure) {  // battle-moves.md, Endure: a draw for +1 only between 4% and 35%

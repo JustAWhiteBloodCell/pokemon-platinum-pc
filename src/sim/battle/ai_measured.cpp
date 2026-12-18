@@ -36,7 +36,7 @@ std::uint32_t aiSpeed(const Battler &b, bool wind) {
 
 // The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Lucky Chant; Lock-On; Brave Bird;
 // Double Hit; Magnet Rise; Gyro Ball; battle-moves.md, Flail and Reversal).
-constexpr std::array kChantFlagsOnly{Effect::LockOn, Effect::Flail,
+constexpr std::array kChantFlagsOnly{Effect::LockOn,
                                      Effect::Haze,
                                      Effect::MagnetRise, Effect::VitalThrow, Effect::BeatUp};
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
@@ -72,7 +72,7 @@ constexpr std::uint32_t kKnockOutFlags = aiFlag::kChantFlags | aiFlag::mask(aiFl
                                          aiFlag::mask(aiFlag::Bit::Flag4);
 constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 95> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 96> kMeasuredFlags{{
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
 	{Effect::Endure, kChantExpertFlags},  // battle-moves.md, Endure
@@ -164,6 +164,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 95> kMeasuredFlags{{
 	{Effect::WorrySeed, kChantExpertFlags},   // battle-moves-2.md, Worry Seed
 	{Effect::Foresight, kChantExpertFlags},   // battle-moves-2.md, Foresight: flag 2's block
 	{Effect::FuryCutter, kMagnitudeFlags},    // battle-moves-2.md, Fury Cutter: no block under flag 2
+	{Effect::Flail, kChantExpertFlags},       // battle-moves.md, Flail and Reversal: flag 2's block
 	{Effect::Magnitude, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	{Effect::Mimic, kSportFlags},
 	{Effect::Sandstorm, kSportFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Sandstorm

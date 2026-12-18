@@ -1,5 +1,5 @@
-// Trainer AI: flag 2's blocks for the moves that mark a side or a target (battle-moves.md, Lucky Chant;
-// battle-moves-2.md: Miracle Eye; Worry Seed).
+// Trainer AI: flag 2's blocks for single moves (battle-moves.md: Lucky Chant; Flail and Reversal; battle-moves-2.md:
+// Miracle Eye; Foresight; Worry Seed).
 
 #include "sim/battle/ai_internal.h"
 
@@ -75,14 +75,41 @@ Result<void> scoreWorrySeed(Scoring &c, std::size_t s) {
 	return {};
 }
 
+// Flag 2's Flail and Reversal (battle-moves.md, Flail and Reversal), by its own HP's whole percent: with the target
+// first, above 60% -1, above 40% nothing, else a draw for +1; else above 33% -1, above 20% nothing, else that draw,
+// with +1 before it below 8%.
+struct FlailBands {
+	std::uint32_t worse, even, sure;  // -1 above `worse`; nothing above `even`; +1 below `sure`, then the draw
+};
+constexpr FlailBands kFlailFirst{60, 40, 0}, kFlailSecond{33, 20, 8};
+constexpr std::uint8_t kFlailOdds = 100;
+void scoreFlail(Scoring &c, std::size_t s) {
+	const FlailBands &bands = targetFirst(c, 1) ? kFlailFirst : kFlailSecond;
+	const std::uint32_t own = hpPercent(c.self);
+	if (own > bands.worse) {
+		c.score[s] -= 1;
+		return;
+	}
+	if (own > bands.even) {
+		return;
+	}
+	if (own < bands.sure) {
+		c.score[s] += 1;
+	}
+	c.chance(s, kFlailOdds, 1);
+}
+
 }  // namespace
 
-Result<void> scoreMarks(Scoring &c, std::size_t s, const Move &m) {
+Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
 	if (m.effect == Effect::LuckyChant) {
 		scoreLuckyChant(c, s);
 	}
 	if (m.effect == Effect::MiracleEye) {
 		scoreMiracleEye(c, s);
+	}
+	if (m.effect == Effect::Flail) {
+		scoreFlail(c, s);
 	}
 	if (m.effect == Effect::Foresight) {
 		scoreForesight(c, s);

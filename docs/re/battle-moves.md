@@ -1664,8 +1664,15 @@ plain damage's: accuracy, critical, random factor (`~/pt-explainer/out/effect-99
 The AI: its damage estimate is 0, as for Sucker Punch, so flags 0, 1 and 7 score it as a status move: no strongest
 bonus, no knock-out gain, and flag 7's effectiveness draws do not come. This also holds for Sucker Punch and the
 recharge moves (`likely`: the records hold no resisted or super-effective case for those). Flag 0 still takes -10 at
-a type it cannot touch. Flag 1's draw for Reversal at a target 4 times weak to it and flag 2's HP-based block are
-refused.
+a type it cannot touch. Flag 1's draw for Reversal at a target 4 times weak to it is refused.
+
+Flag 2, by the user's HP as a whole percent: with the target moving first (the order test of Payback), above 60% −1,
+above 40% nothing, else a draw at 100 for +1; with the user first, above 33% −1, above 20% nothing, else that draw,
+with +1 before it below 8%. The explainer read a +1 before the draw in the first case too
+(`~/pt-explainer/out/flag2-batch-247.txt`); the records say no. `confirmed`: `battle_turns.py`'s flail7 cases, the
+trainer's Flail beside Tackle under flags 0x07, faster or slower than the player, at 200 to 10 of its 200 HP: 42
+cases, 156 of 156 turns the same. Without the block, 33 of 71; with the +1 before the draw when the target is first,
+142 of 148; with the two orders swapped, 77 of 102; without the +1 below 8%, 155 of 156.
 
 `confirmed`: `battle_doubles.py`'s flail cases, Flail beside Tackle and Tackle beside Reversal for the player
 battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Growl, with the user's HP from 300 of
