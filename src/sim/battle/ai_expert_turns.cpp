@@ -154,24 +154,6 @@ bool targetFirst(Scoring &c, std::uint8_t first) {
 	return (c.rng.next() & 1u) != 0 && first == 0;
 }
 
-// Flag 2's Lucky Chant (battle.md, Lucky Chant): below 70% of its HP -1; else +1 when the target has been seen using
-// a move with a high critical-hit chance; else one draw, +1 below 64. Each path ends the block.
-constexpr std::uint32_t kChantLowHp = 70;
-constexpr std::uint8_t kChantOdds = 64;
-constexpr std::array<std::uint16_t, 3> kHighCriticalEffects{raw(Effect::HighCritical), 200,  // 200: Blaze Kick's
-                                                            raw(Effect::CrossPoison)};
-void scoreLuckyChant(Scoring &c, std::size_t s) {
-	const bool seenCritical = std::ranges::any_of(c.targetSeen, [&](std::uint16_t id) {
-		return id != 0 && id < c.data.moves.size() &&
-		       std::ranges::contains(kHighCriticalEffects, c.data.moves[id].effect);
-	});
-	if (hpPercent(c.self) < kChantLowHp) {
-		c.score[s] -= 1;
-	} else if (seenCritical || !c.chance(s, kChantOdds, 0)) {
-		c.score[s] += 1;
-	}
-}
-
 // Flag 2's Dig and Bounce (battle-moves.md, Dig).
 Result<void> scoreCharge(Scoring &c, std::size_t s, const Move &m) {
 	if (c.self.item == kPowerHerb) {
@@ -652,9 +634,7 @@ Result<void> scoreExpertTurns(Scoring &c, std::size_t s, const Move &m) {
 			return r;
 		}
 	}
-	if (m.effect == Effect::LuckyChant) {
-		scoreLuckyChant(c, s);
-	}
+	scoreMarks(c, s, m);
 	if (m.effect == Effect::Endure) {  // battle-moves.md, Endure: a draw for +1 only between 4% and 35%
 		if (own >= kEndureLowHp && own < kEndureHighHp) {
 			c.chance(s, kEndureOdds, kEndureWorth);

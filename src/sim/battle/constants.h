@@ -197,6 +197,7 @@ enum class Effect : std::uint16_t {
 	GuardSwap = 244,     // the same with Defence and Special Defence
 	BellyDrum = 142,     // half the user's maximum HP for its Attack at +6
 	NaturalGift = 222,   // the held berry's power and type, the berry used up
+	MiracleEye = 216,    // the target marked: Psychic moves reach it if Dark, its raised evasion not read
 	WringOut = 237,   // power from the target's share of its HP, 1 to 121
 	SolarBeam = 151,  // charges a turn, then strikes; at once in sun
 	LastResort = 246,  // fails until the user has used each of its other moves
@@ -498,16 +499,15 @@ inline constexpr std::uint32_t kGyroScale = 25, kGyroCap = 150;
 // The move-effect word, battler +0x80 (battle.md, Battlers): Imprison's mark on its user, and the mark every use of it
 // leaves on both foes (battle-moves.md, Imprison).
 inline constexpr std::uint32_t kImprisoning = 0x2000, kImprisonSeen = 0x40000000;
-// Magnet Rise's bit in the move-effect word; Ingrain's roots, 0x0400, keep a battler on the ground
-// (battle-moves.md, Magnet Rise; Ingrain).
+// Magnet Rise's move-effect bit; Ingrain's roots keep a battler on the ground (battle-moves.md, Magnet Rise; Ingrain).
 inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
 // Embargo's bit in the move-effect word, and its turns in the counter word, bits 19-21 (battle-moves.md, Embargo).
 inline constexpr std::uint32_t kEmbargoed = 0x04000000;
-// Camouflage's bit in the move-effect word, set as it changes the user's types; what reads it is not known
-// (battle-moves.md, Camouflage).
+// Camouflage's bit in the move-effect word, set with the user's new types; read by nothing known (battle-moves.md).
 inline constexpr std::uint32_t kTypeChanged = 0x10000000;
-// The move-effect word's marks between a two-turn move's turns: in the air (Bounce), underground (Dig)
-// (battle-moves.md, Bounce; Dig).
+// Miracle Eye's mark in the move-effect word (battle-moves-2.md, Miracle Eye).
+inline constexpr std::uint32_t kMiracleEyed = 0x00400000;
+// The move-effect word's marks between a two-turn move's turns: in the air, underground (battle-moves.md, Bounce; Dig).
 inline constexpr std::uint32_t kInAir = 0x40, kUnderground = 0x80;
 // Perish Song's mark in the move-effect word, and its count's start (battle-moves.md, Perish Song).
 inline constexpr std::uint32_t kPerishing = 0x20;

@@ -90,8 +90,10 @@ Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &
 	    (attacker.stages[Accuracy] != kNeutralStage || defender.stages[Evasion] != kNeutralStage)) {
 		return fail("battle: Mold Breaker's accuracy at Simple or Unaware is not measured");
 	}
-	const auto [accuracy, evasion] =
-		awareStages(attacker, defender, attacker.stages[Accuracy], defender.stages[Evasion]);
+	// Miracle Eye's mark reads a raised evasion as neutral; a lowered one still counts (battle-moves-2.md, Miracle Eye).
+	const bool eyed = (defender.moveEffects & kMiracleEyed) != 0;
+	const std::uint8_t evaded = eyed ? std::min(defender.stages[Evasion], kNeutralStage) : defender.stages[Evasion];
+	const auto [accuracy, evasion] = awareStages(attacker, defender, attacker.stages[Accuracy], evaded);
 	const int combined = accuracy - evasion + kNeutralStage;
 	const int stage = std::clamp(combined, int{kMinStage}, int{kMaxStage});
 	std::uint32_t chance = move.accuracy * std::uint32_t{kAccuracyRatio[static_cast<std::size_t>(stage)]} / kPercent;

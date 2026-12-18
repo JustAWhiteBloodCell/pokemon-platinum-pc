@@ -211,6 +211,19 @@ Result<void> playForesight(Context &c) {
 	return {};
 }
 
+// Miracle Eye: no draw and no failure, a second use too; the target's move-effect word is marked. A pass for its
+// message and one at the end, as Foresight's (battle-moves-2.md, Miracle Eye).
+Result<void> playMiracleEye(Context &c) {
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	Action a = actionOf(c, target);
+	a.hit = true;
+	c.state.battlers[target].moveEffects |= kMiracleEyed;
+	pass(c.state);
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Yawn (battle-moves.md, Yawn): no draw; it fails at a target with a status or already drowsy, else the target
 // is drowsy, with a pass, and falls asleep at the end of the next turn. A pass at the end. Insomnia, Vital Spirit,
 // Leaf Guard, Safeguard and an uproar are refused.

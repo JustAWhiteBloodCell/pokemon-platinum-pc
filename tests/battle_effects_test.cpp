@@ -754,6 +754,7 @@ int main() {
 	hammerArm();
 	swaps();
 	bellyDrum();
+	miracleEye();
 	naturalGift();
 	chlorophyll();
 	wakeUpSlap();

@@ -745,3 +745,26 @@ void naturalGift() {
 	PT_CHECK(step(s, {.enemySlot = 0}, d).has_value());
 	PT_CHECK(s.battlers[1].hp == left);
 }
+
+// Miracle Eye (battle-moves-2.md, Miracle Eye): the user's move marks its target, with no draw of its own, and the mark
+// reads a raised evasion as neutral.
+void miracleEye() {
+	Data d = data();
+	constexpr std::uint16_t kEye = 118;  // Close Combat's place in the fixture
+	d.moves[kEye] = mv(Effect::MiracleEye, 2, 0, 0, 0);
+	BattleState s = wild(4);
+	s.battlers[0].moves = {kEye, 0, 0, 0};
+	s.battlers[0].speed = 999;
+	s.battlers[1].moves = {45, 0, 0, 0};
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && (s.battlers[1].moveEffects & kMiracleEyed) != 0);
+	Battler evasive = s.battlers[1];
+	evasive.stages[Evasion] = kMaxStage;
+	Move tackle = d.moves[33];
+	tackle.accuracy = 100;
+	constexpr std::uint16_t kDraw = 90;  // a hit at a neutral stage, a miss at evasion +6
+	auto marked = hits(s.battlers[0], evasive, tackle, kDraw, false, false);
+	evasive.moveEffects &= ~kMiracleEyed;
+	auto plain = hits(s.battlers[0], evasive, tackle, kDraw, false, false);
+	PT_CHECK(marked && plain && *marked && !*plain);
+}

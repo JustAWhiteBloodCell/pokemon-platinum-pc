@@ -35,7 +35,7 @@ bool swapGains(const Scoring &c, std::array<Stage, 2> stages) {
 	return std::ranges::any_of(stages, [&](Stage k) { return c.target.stages[k] > c.self.stages[k]; });
 }
 
-const std::array<Useless, 78> kUselessWhen{{
+const std::array<Useless, 79> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -95,6 +95,7 @@ const std::array<Useless, 78> kUselessWhen{{
 		 return c.targetLocked || c.self.ability == Ability::NoGuard || c.target.ability == Ability::NoGuard;
 	 }},
 	{Effect::Foresight, [](const Scoring &c, const Move &) { return (c.target.condition & kIdentified) != 0; }},
+	{Effect::MiracleEye, [](const Scoring &c, const Move &) { return (c.target.moveEffects & kMiracleEyed) != 0; }},
 	{Effect::MeanLook, [](const Scoring &c, const Move &) { return (c.target.condition & kHeld) != 0; }},
 	// Perish Song at a target with a count (battle-moves.md, Perish Song).
 	{Effect::PerishSong, [](const Scoring &c, const Move &) { return (c.target.moveEffects & kPerishing) != 0; }},

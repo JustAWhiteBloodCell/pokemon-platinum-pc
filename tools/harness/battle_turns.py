@@ -2830,6 +2830,19 @@ CASES.update({f"chantslash{flags:x}-{k}": Case(TRAINER, (0xE3000000 + 0x4D5E6F7 
                                                {**LONG, (1, 0x0C): u16(33) + u16(LUCKY_CHANT),
                                                 (1, 0x2C): bytes([30, 30]), **player_move(163, 20)}, flags=flags)
               for flags in (0x05, 0x07) for k in range(6)})
+# Miracle Eye (357, effect 216; battle-moves-2.md, Miracle Eye): the player's every turn against the trainer's Tackle;
+# and the trainer's beside Tackle under flags 0x01, 0x05 and 0x07 at the player's battler as it is, made Dark (17), or
+# with its evasion at +3 (stage byte 0x1F).
+MIRACLE_EYE, DARK = 357, 17
+EYE_AT = {"plain": {}, "dark": {(0, TYPES): bytes([DARK, DARK])}, "evasive": {(0, 0x1F): bytes([9])}}
+CASES.update({
+	**{f"eye-player{k}": Case(TRAINER, (0xE5000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
+	                          {**LONG, **player_move(MIRACLE_EYE, 40)}) for k in range(4)},
+	**{f"eye{flags:x}-{at}-{k}": Case(TRAINER, (0xE6000000 + 0x4D5E6F7 * k + i * 0x10000 + flags) & 0xFFFFFFFF, None, 5,
+	                                  {**LONG, (1, 0x0C): u16(33) + u16(MIRACLE_EYE), (1, 0x2C): bytes([30, 40]),
+	                                   **edit}, flags=flags)
+	   for flags in (0x01, 0x05, 0x07) for i, (at, edit) in enumerate(EYE_AT.items()) for k in range(4)},
+})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

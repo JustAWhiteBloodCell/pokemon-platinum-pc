@@ -1,7 +1,8 @@
 # Battles: move effects
 
 Each move effect the engine plays, as measured. The battle states, the battler layout, the generator and the
-terms are in [battle.md](battle.md); double battles are in [battle-doubles.md](battle-doubles.md).
+terms are in [battle.md](battle.md); double battles are in [battle-doubles.md](battle-doubles.md); more move effects
+are in [battle-moves-2.md](battle-moves-2.md).
 
 ## The refused moves by use
 
