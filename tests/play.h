@@ -51,6 +51,7 @@ void triggerRunAndBike(const rom::Image &image, const apps::PlayOptions &base);
 void warpUnderTrigger(const rom::Image &image, const apps::PlayOptions &base);
 void distortionTrigger(const rom::Image &image, const apps::PlayOptions &base);
 void distortionLift(const rom::Image &image, const apps::PlayOptions &base);
+void distortionHop(const rom::Image &image, const apps::PlayOptions &base);
 void darkRooms(const rom::Image &image, const apps::PlayOptions &base);
 void bagPush(const rom::Image &image, const apps::PlayOptions &base);
 void canalaveLift(const rom::Image &image, const apps::PlayOptions &base);

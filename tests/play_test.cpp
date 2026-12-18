@@ -460,6 +460,7 @@ void playersRom() {
 	warpUnderTrigger(*image, options);
 	distortionTrigger(*image, options);
 	distortionLift(*image, options);
+	distortionHop(*image, options);
 	darkRooms(*image, options);
 	bagPush(*image, options);
 	canalaveLift(*image, options);

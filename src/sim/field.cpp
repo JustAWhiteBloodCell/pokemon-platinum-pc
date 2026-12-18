@@ -8,6 +8,7 @@
 #include "formats/encounters.h"
 #include "fs/tree.h"
 #include "script/movement.h"
+#include "sim/distortion_state.h"
 #include "sim/field_parts.h"
 
 namespace pt::sim {
@@ -22,10 +23,13 @@ std::array<std::int32_t, 3> drawnAt(std::int32_t x, std::int32_t z, std::int32_t
 	std::int32_t px = x * kTile + kTile / 2, pz = z * kTile + kTile / 2;
 	const bool moves = motion == Motion::Walk || motion == Motion::Run || motion == Motion::Hop ||
 					   motion == Motion::Jump || motion == Motion::Slide || motion == Motion::Slope ||
-					   motion == Motion::Ice;
+					   motion == Motion::Ice || motion == Motion::Leap;
 	if (moves && length > 0) {
 		const auto [dx, dz] = ahead(facing);
-		const std::int64_t tiles = motion == Motion::Jump ? kLedgeTiles : motion == Motion::Slide ? -1 : 1;
+		const std::int64_t tiles = motion == Motion::Jump	 ? kLedgeTiles
+								   : motion == Motion::Leap	 ? kLeapTiles
+								   : motion == Motion::Slide ? -1
+															 : 1;
 		const std::int32_t along = static_cast<std::int32_t>(tiles * kTile * frame / length);
 		px += dx * along;
 		pz += dz * along;
@@ -171,16 +175,17 @@ namespace {
 
 // The rules' inputs beside the pad's (field-movement.md): dx, dz, run, shift, the warps 645 sent and 394 moved,
 // Strength, 201's bit (the Cycling Road's slope), the gym's count, the water's level, the walkways, the Canalave
-// Gym's walls (1 in its zone while 371's bits are set and the world has them), who stands beside
-// the player and the tiles beside whose step trigger would run.
-// dx, dz, run, shift, strength, 201's bit, the gym's count, the water, walkways, the Canalave Gym's walls
-constexpr std::size_t kPlainInputs = 10;
+// Gym's walls (1 in its zone while 371's bits are set and the world has them), the Distortion World's hop (1 in its
+// zones), who stands beside the player and the tiles beside whose step trigger would run.
+constexpr std::size_t kPlainInputs = 11;
 constexpr std::int64_t kNone = -1;       // the rules' NONE
 using RulesInputs = std::array<lua::Field, kPlainInputs + script::kWarpsChanged + kMovableWarps + 2 * script::kFacings>;
 
 Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input, const script::ScriptState &scripts,
 								FieldWorld &world) {
-	const bool canalave = scripts.mapBlockBits && state.zone == map_block::kCanalaveGym && static_cast<bool>(world.canalaveWalls());
+	const bool canalave =
+		scripts.mapBlockBits && state.zone == map_block::kCanalaveGym && static_cast<bool>(world.canalaveWalls());
+	const bool distortion = state.zone >= distortion::kFirstZone && state.zone <= distortion::kLastZone;
 	// A warp 645 sent elsewhere leads to its new zone, `none` for one as the event file has it.
 	std::array<std::int64_t, script::kWarpsChanged> sent{};
 	sent.fill(kNone);
@@ -271,6 +276,7 @@ Result<RulesInputs> rulesInputs(const FieldState &state, const FieldInput &input
 		 {"water", scripts.waterLevel ? std::int64_t{*scripts.waterLevel} : kNone, kNone, script::kWaterLevels - 1},
 		 {"walkways", walkwaysInput(scripts), kNoWalkways, std::int64_t{script::kWalkwayRooms} * script::kRotations - 1},
 		 {"canalave", canalave ? 1 : 0, 0, 1},
+		 {"distortion", distortion ? 1 : 0, 0, 1},
 		 {"beside0", beside[0], kNobody, kPushable},
 		 {"beside1", beside[1], kNobody, kPushable},
 		 {"beside2", beside[2], kNobody, kPushable},

@@ -99,4 +99,47 @@ void distortionLift(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(f.zone == kBelow && at == (std::array<std::int32_t, 3>{40, 257, 54}));
 }
 
+// Zone 573's hop (distortion-world.md, The hop on 0x5A-0x5D): facing down at grid (19, 39), a press hops over the
+// 0x5B tiles (19, 40) and (19, 41) to (19, 42), the zone's first trigger, which while 0x4055 is 1 starts a scene.
+void distortionHop(const rom::Image &image, const apps::PlayOptions &base) {
+	constexpr std::uint16_t kZone = 573, kProgress = 0x4055, kBefore = 1;
+	constexpr std::int32_t kX = 19, kFromZ = 39, kTriggerZ = 42;
+	apps::PlayOptions options = base;
+	options.zone = kZone;
+	options.at = std::array<std::int32_t, 2>{kX, kFromZ};
+	options.facing = sim::Facing::Down;
+	PT_CHECK(script::setVariable(options.scripts, kProgress, kBefore).has_value());
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		std::printf("play_test: zone 573's hop: %s\n", game.error().message.c_str());
+		return;
+	}
+	apps::Game &g = **game;
+	for (int k = 0; k < 20; ++k) {
+		PT_CHECK(g.step({}).has_value());
+	}
+	int leapt = -1, landed = -1, scene = -1;
+	for (int k = 0; k < 600 && scene < 0; ++k) {
+		auto stepped = g.step(k < 2 ? sim::FieldInput{.dz = 1} : sim::FieldInput{});
+		PT_CHECK(stepped.has_value());
+		if (!stepped) {
+			std::printf("play_test: zone 573's hop: %s\n", stepped.error().message.c_str());
+			return;
+		}
+		if (leapt < 0 && g.state().motion == sim::Motion::Leap) {
+			leapt = k;
+		}
+		if (landed < 0 && g.state().z == kTriggerZ) {
+			landed = k;
+		}
+		if (landed >= 0 && !g.scripts().contexts.empty()) {
+			scene = k;
+		}
+	}
+	std::printf("play_test: zone 573's hop: leapt at %d, on (%d, %d) at %d, a script at %d, 0x4055 = %d\n", leapt,
+				g.state().x, g.state().z, landed, scene, script::variable(g.scripts(), kProgress).value_or(0));
+	PT_CHECK(leapt >= 0 && landed - leapt == 23 && g.state().x == kX && scene >= landed);
+}
+
 }  // namespace pt::play_test

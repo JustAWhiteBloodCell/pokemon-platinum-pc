@@ -10,6 +10,8 @@ namespace pt::sim::distortion {
 // The surface the player walks on (distortion-world.md, Planes): a region's face f gives plane f + kFirstRegionPlane.
 enum class Plane : std::uint8_t { Normal = 1, Floor = 2, WallA = 3, WallB = 4, Ceiling = 5 };
 inline constexpr std::uint8_t kFirstRegionPlane = 2;
+// The Distortion World's zones (distortion-world.md), where plane 1's walk hops over 0x5A-0x5D.
+inline constexpr std::uint16_t kFirstZone = 573, kLastZone = 583;
 
 // The ops of a sequence (distortion-world.md, Step triggers and sequences): op kOpEnd ends one.
 inline constexpr std::uint8_t kOpCount = 18, kOpEnd = 18;

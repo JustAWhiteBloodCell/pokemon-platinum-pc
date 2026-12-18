@@ -100,7 +100,7 @@ inline std::array<lua::Field, FieldCount> fieldsOf(const FieldState &s) {
 			 {"z", s.z, INT32_MIN, INT32_MAX},
 			 {"y", s.y, INT32_MIN, INT32_MAX},
 			 {"facing", value(s.facing), 0, value(Facing::Right)},
-			 {"motion", value(s.motion), 0, value(Motion::Ice)},
+			 {"motion", value(s.motion), 0, value(Motion::Leap)},
 			 {"frame", s.frame, 0, kMostU16},
 			 {"length", s.length, 0, kMostU16},
 			 {"frames", static_cast<std::int64_t>(s.frames), 0, INT64_MAX},

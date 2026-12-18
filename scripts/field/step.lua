@@ -6,7 +6,7 @@
 -- zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp), is_water(behaviour),
 -- gym_blocks(zone, x, z, count), walkway_blocks(x, z, walkways), canalave_blocks(x, z, y).
 
-local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE, ICE = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE, ICE, LEAP = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 local ON_FOOT, BIKE, SURFING = 0, 1, 2
 local STEADY, SPEEDING = 0, 1  -- the bike's gears
 local MOVING = 2  -- the steady gear's speed level while it moves, as the game keeps it
@@ -34,6 +34,10 @@ local PLAIN = 0
 -- (field-movement.md, Ledges: confirmed for 0x3B down; the other three are the explainer's reading).
 local LEDGES = { [0x3A] = UP, [0x3B] = DOWN, [0x39] = LEFT, [0x38] = RIGHT }  -- behaviour -> the way it is jumped
 local LEDGE_TILES = 2  -- tiles a jump moves
+-- The Distortion World's hop (distortion-world.md, The hop on 0x5A-0x5D; input distortion): facing such a tile the
+-- way it names, the player leaps 3 tiles over it, blocked or not, in 24 frames (sim::distortion's kHopFrames).
+local HOPS = { [0x5A] = UP, [0x5B] = DOWN, [0x5C] = LEFT, [0x5D] = RIGHT }
+local HOP_TILES, HOP_FRAMES = 3, 23
 -- Tiles a walker enters and the bike bumps into: deep grass (3) and the mud of 0xA4-0xA7 (field-movement.md, The
 -- bicycle: confirmed for 3 and 0xA4, the rest the explainer's reading).
 local NO_BIKE = { [0x03] = true, [0xA4] = true, [0xA5] = true, [0xA6] = true, [0xA7] = true }
@@ -366,7 +370,8 @@ function step(state, input)
 		if state.frame < state.length then return end
 		local tiles = (state.motion == WALK or state.motion == RUN or state.motion == HOP or state.motion == SLOPE
 			or state.motion == ICE) and 1
-			or state.motion == JUMP and LEDGE_TILES or state.motion == SLIDE and -1 or 0
+			or state.motion == JUMP and LEDGE_TILES or state.motion == LEAP and HOP_TILES or state.motion == SLIDE and -1
+			or 0
 		begin(state, STAND, 0)
 		if tiles ~= 0 then
 			state.x = state.x + DX[state.facing] * tiles
@@ -442,6 +447,8 @@ function step(state, input)
 		else
 			begin(state, HOP, FRAMES.hop)
 		end
+	elseif input.distortion == 1 and HOPS[behaviour(state.zone, tx, tz)] == dir then
+		begin(state, LEAP, HOP_FRAMES)
 	elseif LEDGES[behaviour(state.zone, tx, tz)] == dir then
 		-- On the bike the level changes as over open ground (pedal).
 		if state.ride == BIKE then

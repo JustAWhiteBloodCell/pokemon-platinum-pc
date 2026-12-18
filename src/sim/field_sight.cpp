@@ -64,6 +64,9 @@ std::array<std::int32_t, 2> playerTile(const FieldState &s) {
 		case Motion::Jump:
 			tiles = kLedgeTiles;
 			break;
+		case Motion::Leap:
+			tiles = kLeapTiles;
+			break;
 		case Motion::Slide:
 			tiles = -1;
 			break;
