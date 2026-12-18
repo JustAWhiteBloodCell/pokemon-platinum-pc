@@ -211,7 +211,7 @@ const std::array<Useless, 79> kUselessWhen{{
 	// target with Ice Body (battle-moves.md, Rain Dance and Hail).
 	{Effect::RainDance,
 	 [](const Scoring &c, const Move &) {
-		 return c.target.ability == Ability::Hydration && c.target.status != 0;
+		 return !rainAbility(c.self) && c.target.ability == Ability::Hydration && c.target.status != 0;
 	 },
 	 score::kWeatherUp},
 	{Effect::RainDance, [](const Scoring &c, const Move &) { return c.weather == Weather::Rain; },
@@ -425,7 +425,7 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		loads[count++] = &kRainLoad;
 	} else if (m.effect == Effect::WillOWisp) {
 		loads[count++] = &kWispLoad;
-	} else if (m.effect == Effect::SunnyDay || m.effect == Effect::RainDance) {
+	} else if (m.effect == Effect::SunnyDay || (m.effect == Effect::RainDance && !rainAbility(c.self))) {
 		loads[count++] = &kRainLoad;
 	} else if (m.effect == Effect::Hail) {
 		// Only past the test for hail already up (battle-moves.md, Rain Dance and Hail).

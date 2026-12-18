@@ -222,11 +222,15 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	          .usedItem = lasting.usedItem, .usedMoves = lasting.usedMoves,
 	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfBench = lasting.selfBench, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
-	// Flag 2 compares speeds; with Chlorophyll in sun that is not measured (battle-moves.md, Sunny Day).
-	const auto sunSped = [&](const Battler *b) { return b != nullptr && b->ability == Ability::Chlorophyll; };
-	if (aiFlag::has(flags, aiFlag::Bit::Expert) && lasting.weather == Weather::Sun &&
+	// Flag 2 compares speeds; with Chlorophyll in sun or Swift Swim in rain that is not measured (battle-moves.md,
+	// Sunny Day; Rain Dance and Hail).
+	const auto sunSped = [&](const Battler *b) {
+		return b != nullptr && ((b->ability == Ability::Chlorophyll && lasting.weather == Weather::Sun) ||
+		                        (b->ability == Ability::SwiftSwim && lasting.weather == Weather::Rain));
+	};
+	if (aiFlag::has(flags, aiFlag::Bit::Expert) &&
 	    (sunSped(&self) || sunSped(&target) || sunSped(partner) || sunSped(targetPartner))) {
-		return fail("battle: trainer AI flag 2 beside Chlorophyll in sun is not measured");
+		return fail("battle: trainer AI flag 2 beside Chlorophyll in sun or Swift Swim in rain is not measured");
 	}
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
 		if (self.moves[s] == 0) {

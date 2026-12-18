@@ -232,7 +232,10 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	}
 	// The weather moves' flags have terms for the AI's own abilities that work in the weather; flag 0 skips
 	// its tests for some (battle-moves.md, Sunny Day; Rain Dance and Hail).
-	if (const Weather w = weatherSetBy(m.effect); w != Weather::None && weatherAbility(w, self.ability)) {
+	// Flag 0 alone with Rain Dance by a Swift Swim holder is measured (battle-moves.md, Rain Dance and Hail).
+	const bool rainSkip = m.effect == Effect::RainDance && self.ability == Ability::SwiftSwim &&
+	                      (flags & ~aiFlag::mask(aiFlag::Bit::Basic)) == 0;
+	if (const Weather w = weatherSetBy(m.effect); w != Weather::None && weatherAbility(w, self.ability) && !rainSkip) {
 		return fail(std::format("battle: the trainer AI's move of effect {} with ability {} is not measured",
 		                        m.effect, self.ability));
 	}

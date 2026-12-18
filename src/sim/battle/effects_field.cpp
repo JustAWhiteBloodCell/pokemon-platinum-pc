@@ -129,13 +129,16 @@ Result<void> spikesIn(BattleState &state, std::uint8_t battler) {
 	return {};
 }
 
-// Chlorophyll doubles its holder's speed while sun is up (battle-moves.md, Sunny Day).
+// Chlorophyll doubles its holder's speed while sun is up, Swift Swim while rain is (battle-moves.md, Sunny Day; Rain
+// Dance and Hail).
 constexpr std::uint32_t kChlorophyllFactor = 2;
 
 std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler) {
 	const Battler &b = state.battlers[battler];
-	const bool sunned = b.ability == Ability::Chlorophyll && weatherAt(state) == Weather::Sun;
-	const std::uint32_t speed = sunned ? orderSpeed(b) * kChlorophyllFactor : orderSpeed(b);
+	const Weather w = weatherAt(state);
+	const bool sped = (b.ability == Ability::Chlorophyll && w == Weather::Sun) ||
+	                  (b.ability == Ability::SwiftSwim && w == Weather::Rain);
+	const std::uint32_t speed = sped ? orderSpeed(b) * kChlorophyllFactor : orderSpeed(b);
 	return state.tailwind[battler % kSides] != 0 ? speed * kTailwindFactor : speed;
 }
 

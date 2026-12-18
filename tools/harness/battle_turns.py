@@ -2880,6 +2880,12 @@ CASES.update({f"copycat{flags:x}-{k}": Case(TRAINER, (0xEA000000 + 0x4D5E6F7 * k
 CASES.update({f"copycat-slow{k}": Case(TRAINER, (0xEA800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
                                        {**LONG, (1, 0x0C): u16(33) + u16(383), (1, 0x2C): bytes([30, 20]),
                                         (1, SPEED): u16(1)}, flags=0x21) for k in range(8)})
+# Rain Dance (240, effect 136; battle-moves.md, Rain Dance and Hail) beside Tackle for the trainer's Pokémon with Swift
+# Swim (33) under flags 0x01, faster in rain than the player and slower out of it.
+CASES.update({f"swim-plain-{k}": Case(TRAINER, (0xEB000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
+                                      {**LONG, (1, ABILITY): bytes([33]), (1, 0x0C): u16(33) + u16(240),
+                                       (1, 0x2C): bytes([30, 5]), (1, SPEED): u16(6)}, flags=0x01)
+              for k in range(12)})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

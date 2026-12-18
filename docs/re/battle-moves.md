@@ -2611,16 +2611,19 @@ While rain is up and no standing battler has Cloud Nine or Air Lock:
 - Morning Sun, Synthesis and Moonlight heal a quarter of the maximum HP, at least 1, as in sand; so they do in
   hail.
 
-Hail does nothing else to damage. The engine refuses, while the weather is up, the abilities that work in it
-(`likely`): in rain Swift Swim (speed x 2), Rain Dish (+ max/16), Dry Skin (+ max/8) and Hydration (a status
-cured); in hail Ice Body (+ max/16) and Snow Cloak (accuracy x 80 / 100 at it, no loss). Thunder in rain and
+Hail does nothing else to damage. Swift Swim doubles its holder's speed in the turn order while rain is up, as
+Chlorophyll in sun. The engine refuses, while the weather is up, the other abilities that work in it (`likely`): in
+rain Rain Dish (+ max/16), Dry Skin (+ max/8) and Hydration (a status cured); in hail Ice Body (+ max/16) and Snow
+Cloak (accuracy x 80 / 100 at it, no loss). Thunder in rain and
 Blizzard in hail always hit; the engine does not play either move.
 
 The AI (`likely` where marked):
 - flag 0: Rain Dance gives -8 at a target with Hydration and a status (`likely`: no record has Hydration),
   else -8 with rain up. Hail gives -8 with hail up, else -8 at a target with Ice Body (0 when the AI has it
-  too; `likely`). With the AI's own ability one that works in the weather the move is refused. Rain Dance
-  loads Hydration; Hail loads Ice Body when hail is not up;
+  too; `likely`). With the AI's own Swift Swim or Hydration, Rain Dance skips to the rain test: no Hydration
+  test and no load of the target's ability (`~/pt-explainer/out/flag2-batch-247.txt`). With another of the AI's
+  own abilities that work in the weather the move is refused, as is Swift Swim's under other flags. Rain Dance
+  otherwise loads Hydration; Hail loads Ice Body when hail is not up;
 - flag 1: no change; at a target four times weak to Water or Ice it is refused (a draw there is a `guess`);
 - flag 2: -1 below 40% HP, else +1 with another weather up, Hail +2 more when the AI knows Blizzard; else 0.
   No draw (`likely`);
@@ -2629,6 +2632,10 @@ The AI (`likely` where marked):
   and +2 for its partner that knows Blizzard (`likely`). With no partner standing it is refused, as
   Sandstorm's;
 - a Fire or Water move's estimate in rain is refused, as in sun.
+
+`confirmed` for Swift Swim: `battle_turns.py`'s swim cases, the trainer's Pokémon with Swift Swim at speed 6,
+Rain Dance beside Tackle under flags 0x01: 12 cases, 60 of 60 turns the same, the order turning with the rain.
+Without the doubling, 25 of 37. Its skipped load is `likely`: keeping it changes no turn there.
 
 `confirmed`: `battle_doubles.py`'s rain and hail cases, every battler at 999 HP for eight turns, so the
 weather runs out and comes again. For the player battlers against Tackle and Growl or Leer: Rain Dance beside

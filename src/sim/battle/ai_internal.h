@@ -138,6 +138,10 @@ std::optional<std::size_t> bestMatchup(std::span<const Battler> party, const std
 std::size_t mostDamage(std::span<const Battler> party, const std::vector<std::size_t> &left,
                        const Battler &fainted, const Battler &opponent, const Data &data);
 std::uint32_t hpPercent(const Battler &b);
+// Swift Swim or Hydration: flag 0's Rain Dance goes straight to its rain test (battle-moves.md, Rain Dance and Hail).
+inline bool rainAbility(const Battler &b) {
+	return b.ability == Ability::SwiftSwim || b.ability == Ability::Hydration;
+}
 std::uint32_t aiSpeed(const Battler &b, bool wind);
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m,
                       std::uint32_t flags, const Data &data, const Lasting &lasting);
