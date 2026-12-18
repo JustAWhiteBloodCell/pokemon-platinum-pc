@@ -224,6 +224,29 @@ Result<void> playPsychUp(Context &c) {
 	return {};
 }
 
+// Power Swap and Guard Swap: no draw and no failure; the user and the target swap their Attack and Special Attack
+// stages, or their Defence and Special Defence. A pass for its message and one at the end (battle-moves.md, Power
+// Swap and Guard Swap).
+Result<void> playSwap(Context &c) {
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	Battler &self = c.state.battlers[c.who];
+	Battler &foe = c.state.battlers[target];
+	if ((foe.condition & kSubstitute) != 0) {
+		return fail("battle: Power Swap or Guard Swap at a substitute is not measured");
+	}
+	const auto stages =
+	    c.move.effect == raw(Effect::PowerSwap) ? std::array{Attack, SpAttack} : std::array{Defence, SpDefence};
+	for (const Stage k : stages) {
+		std::swap(self.stages[k], foe.stages[k]);
+	}
+	Action a = actionOf(c, target);
+	a.hit = true;
+	pass(c.state);
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Focus Energy: no draw, a pass if it takes and one at the end; it fails while the user has it
 // (battle-moves.md, Focus Energy).
 Result<void> playFocus(Context &c) {

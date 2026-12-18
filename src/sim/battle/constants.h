@@ -193,6 +193,8 @@ enum class Effect : std::uint16_t {
 	Whirlpool = 261,  // Wrap's hold, which also reaches a target under water
 	SpAttackFall = 204,  // Leaf Storm: a hit, then the user's Special Attack falls by two
 	HammerArm = 218,     // a hit, then the user's Speed falls by one with no draw
+	PowerSwap = 243,     // the user and target swap their Attack and Special Attack stages
+	GuardSwap = 244,     // the same with Defence and Special Defence
 	WringOut = 237,   // power from the target's share of its HP, 1 to 121
 	SolarBeam = 151,  // charges a turn, then strikes; at once in sun
 	LastResort = 246,  // fails until the user has used each of its other moves
@@ -647,8 +649,7 @@ inline constexpr unsigned kPursuitFactor = 2;  // Pursuit's power at a battler s
 // Lasting effects' turns (battle-moves.md, Lucky Chant; Lock-On).
 inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
 // Reflect's and Light Screen's places in BattleState::screens, and their turns (battle-moves.md, Reflect and
-// Light Screen).
-// Light Clay (item 269) adds 3 turns; the engine refuses it.
+// Light Screen). Light Clay (item 269) adds 3 turns; the engine refuses it.
 enum Screen : std::uint8_t { kReflect = 0, kLightScreen = 1 };
 inline constexpr std::uint8_t kScreenTurns = 5;
 inline constexpr std::uint8_t kSafeguardTurns = 5;  // battle-moves.md, Safeguard
@@ -720,8 +721,7 @@ inline constexpr std::uint32_t kInfatuatedBy = 0x10000, kInfatuation = 0xF0000, 
 inline constexpr std::uint16_t kCurseCostShare = 2, kCurseLossShare = 4;
 inline constexpr std::uint8_t kSpitePp = 4;  // the PP Spite takes, at most (battle-moves.md, Spite)
 // Taunt's turns: the least, and the draw's spread above it, so 3 to 5; the turn's end of the use counts (battle.md,
-// Taunt).
-// The item Worry Seed fails at (battle-moves.md, Worry Seed).
+// Taunt). The item Worry Seed fails at (battle-moves.md, Worry Seed).
 inline constexpr std::uint16_t kGriseousOrb = 112;
 // Disable's count: 3 to 6 (battle-moves.md, Disable).
 inline constexpr std::uint8_t kDisableLeast = 3, kDisableSpread = 4,

@@ -168,6 +168,7 @@ Result<void> playMark(Context &c);
 Result<void> playMagnetRise(Context &c);
 Result<void> playHaze(Context &c);
 Result<void> playPsychUp(Context &c);
+Result<void> playSwap(Context &c);
 Result<void> playFocus(Context &c);
 Result<void> playSafeguard(Context &c);
 Result<void> playWish(Context &c);

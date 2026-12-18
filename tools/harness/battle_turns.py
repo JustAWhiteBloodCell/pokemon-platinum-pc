@@ -2703,6 +2703,24 @@ CASES.update({
 	   for kind, speed in ((12, 5), (12, 100), (12, 300), (PSYCHIC, 300)) for k in range(5)},
 })
 
+# Power Swap (384, effect 243) and Guard Swap (385, effect 244; battle-moves.md, Power Swap and Guard Swap): the
+# player's at the wild Starly raising its own stages beside Tackle (Swords Dance 14 or Nasty Plot 417 for Power Swap,
+# Harden 106 or Amnesia 133 for Guard Swap); the trainer's beside Tackle at the player raising Attack (Swords Dance)
+# or Defence (Harden), under flags 0x01, 0x05 and 0x07.
+POWER_SWAP, GUARD_SWAP = 384, 385
+SWAPS = (("power", POWER_SWAP, ((("sd", 14), ("np", 417)))), ("guard", GUARD_SWAP, (("harden", 106), ("amnesia", 133))))
+CASES.update({
+	**{f"swap-{kind}-{name}{k}": Case(WILD, (0xD5000000 + 0x4D5E6F7 * k + i * 0x100000 + j * 0x10000) & 0xFFFFFFFF,
+	                                  None, 6, {**LONG, **player_move(move, 10),
+	                                            (1, 0x0C): u16(raise_move) + u16(33), (1, 0x2C): bytes([20, 35])})
+	   for i, (kind, move, raises) in enumerate(SWAPS) for j, (name, raise_move) in enumerate(raises) for k in range(4)},
+	**{f"swap-ai{flags}-{kind}-{k}": Case(TRAINER, (0xD6000000 + 0x4D5E6F7 * k + flags * 0x100000 + i * 0x10000)
+	                                      & 0xFFFFFFFF, None, 6,
+	                                      {**LONG, **player_move(raises[0][1], 30),
+	                                       (1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 10])}, flags=flags)
+	   for i, (kind, move, raises) in enumerate(SWAPS) for flags in (0x01, 0x05, 0x07) for k in range(5)},
+})
+
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

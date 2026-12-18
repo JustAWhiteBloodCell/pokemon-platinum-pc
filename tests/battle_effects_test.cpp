@@ -514,6 +514,29 @@ void hammerArm() {
 	}
 }
 
+// Power Swap and Guard Swap (battle-moves.md, Power Swap and Guard Swap): the user and the target swap two stages.
+void swaps() {
+	Data d = data();
+	constexpr std::uint16_t kSwapMove = 118;  // Close Combat's place in the fixture
+	for (const Effect e : {Effect::PowerSwap, Effect::GuardSwap}) {
+		d.moves[kSwapMove] = mv(e, 2, 0, 0, 0);
+		const bool power = e == Effect::PowerSwap;
+		const Stage first = power ? Attack : Defence, second = power ? SpAttack : SpDefence;
+		const Stage other = power ? Defence : Attack;
+		BattleState s = wild(4);
+		s.battlers[0].moves = {kSwapMove, 0, 0, 0};
+		s.battlers[1].stages[first] = 8;
+		s.battlers[1].stages[second] = 4;
+		s.battlers[1].stages[other] = 9;
+		s.battlers[1].hp = s.battlers[1].maxHp = 300;
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t.has_value());
+		PT_CHECK(s.battlers[0].stages[first] == 8 && s.battlers[0].stages[second] == 4);
+		PT_CHECK(s.battlers[1].stages[first] == kNeutralStage && s.battlers[1].stages[second] == kNeutralStage);
+		PT_CHECK(s.battlers[0].stages[other] == kNeutralStage && s.battlers[1].stages[other] == 9);
+	}
+}
+
 // Double Hit (battle-moves.md, Double Hit): two strikes with no count draw; a knock-out at the first ends it.
 void doubleHit() {
 	const Data d = data();
@@ -742,6 +765,7 @@ int main() {
 	braveBird();
 	closeCombat();
 	hammerArm();
+	swaps();
 	doubleHit();
 	skillLink();
 	attract();

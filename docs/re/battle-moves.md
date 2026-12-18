@@ -113,6 +113,26 @@ the explainer's reading (`likely`): either gives 124 of 124.
 
 **Not measured, refused by the engine:** Simple on the user.
 
+## Power Swap and Guard Swap
+
+**Effects 243 and 244** (Power Swap 384, Guard Swap 385) make no draw and never fail: the user and the target swap
+their Attack and Special Attack stages (Power Swap) or their Defence and Special Defence (Guard Swap), with a pass for
+the message and one at the end, as Psych Up. The trainer's AI under flag 0 gives -10 unless the target is ahead of the
+user in at least one of the two stages. Flag 2 starts from a level set by the target's lead in the first stage (a) and
+the second (s): a of 4 or more gives 5, 4 and 3 for s of 4 or more, 2 or 3, and 0; a of 2 or 3 gives 4, 3 and 2; a of
+1 gives 3, 2 and 1; a of 0 gives 3, 2 and 1 for s of 4 or more, 2 or 3, and 1; any other pair, and any a below 0, gives
+none. From the level down, a draw at 128 that passes adds the level and ends; one that fails goes a level down. No
+other flag reads them (the explainer: `~/pt-explainer/out/shared-effects-218-243-244-222-142.txt`).
+
+`confirmed` by `battle_turns.py`'s swap cases: the player's at the wild Starly raising its own stages beside Tackle
+(Swords Dance or Nasty Plot for Power Swap, Harden or Amnesia for Guard Swap), and the trainer's beside Tackle at the
+player's Swords Dance or Harden under flags 0x01, 0x05 and 0x07: 45 cases, 270 of 270 turns the same. With no swap,
+73 of 117; with one pass, 41 of 85; without flag 0's -10, 149 of 175; without flag 2's draws, 170 of 190; with each
+level one higher, 220 of 236. The rows the cases never reach are the explainer's reading (`likely`).
+
+**Not measured, refused by the engine:** either at a substitute (the explainer reads it as swapping anyway, `guess`),
+and either in a double battle.
+
 ## Close Combat
 
 **Effect 229** (Close Combat) deals damage as plain damage, with the same draws. After a hit the user's defence, then

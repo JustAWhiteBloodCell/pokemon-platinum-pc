@@ -191,6 +191,11 @@ constexpr int kRoarFavour = 2, kRoarDisfavour = -3;
 constexpr std::uint8_t kRoarRaisedStage = kNeutralStage + 2;
 constexpr std::array kRoarStages{Attack, Defence, SpAttack, SpDefence, Evasion};
 constexpr std::array kPsychExpertStages{Attack, Defence, SpAttack, SpDefence};
+// Flag 2's Power Swap and Guard Swap (battle-moves.md, Power Swap and Guard Swap): a start level by the target's
+// lead in the first stage (rows: 4 or more, 2 or 3, 1, 0) and in the second (columns: 4 or more, 2 or 3, 1, 0,
+// below 0); a lead below 0 in the first gives none. From the level down, a draw at 128 that passes gives +level.
+constexpr std::array<std::array<int, 5>, 4> kSwapLevels{{{5, 4, 0, 3, 0}, {4, 3, 0, 2, 0}, {3, 2, 0, 1, 0},
+                                                         {3, 2, 1, 0, 0}}};
 
 constexpr std::uint8_t kSuckerOdds = 51, kSuckerStrongOdds = 80;
 // Flag 1's strongest move short of a knock-out at a four-times reading (battle.md, Flag 1): a draw for +2.
@@ -371,6 +376,19 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			c.score[s] += kPsychOwnEvasionLow;
 		} else {
 			c.chance(s, kFlag2Odds, kDisfavour);
+		}
+	}
+	if (m.effect == Effect::PowerSwap || m.effect == Effect::GuardSwap) {
+		const bool power = m.effect == Effect::PowerSwap;
+		const auto lead = [&](Stage k) { return int{target.stages[k]} - int{self.stages[k]}; };
+		const int first = lead(power ? Attack : Defence), second = lead(power ? SpAttack : SpDefence);
+		const auto band = [](int d) { return d >= 4 ? 0 : d >= 2 ? 1 : d == 1 ? 2 : d == 0 ? 3 : 4; };
+		const auto row = static_cast<std::size_t>(band(first)), column = static_cast<std::size_t>(band(second));
+		int level = first < 0 ? 0 : kSwapLevels[row][column];
+		for (; level > 0; --level) {
+			if (c.chance(s, kHalfOdds, level)) {
+				break;
+			}
 		}
 	}
 	// Fling with nothing to throw (battle-moves.md, Fling): -1 at a target it does not hurt fully, else -2.

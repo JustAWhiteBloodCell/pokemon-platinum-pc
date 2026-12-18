@@ -69,7 +69,7 @@ constexpr std::uint32_t kGravityFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFla
 // Magnitude; Yawn; Psych Up; Fling; Recycle).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 83> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 85> kMeasuredFlags{{
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
 	{Effect::Endure, kChantExpertFlags},  // battle-moves.md, Endure
@@ -116,6 +116,8 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 83> kMeasuredFlags{{
 	{Effect::LeechSeed, kMagnitudeFlags},  // battle-moves.md, Leech Seed
 	{Effect::LowerOwnDefences, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // Close Combat
 	{Effect::HammerArm, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Hammer Arm
+	{Effect::PowerSwap, kMagnitudeFlags},  // battle-moves.md, Power Swap and Guard Swap
+	{Effect::GuardSwap, kMagnitudeFlags},
 	{Effect::Pursuit, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Pursuit
 	{Effect::Swagger, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Swagger
 	{Effect::Recharge, aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert)},  // battle-moves.md, Hyper Beam
@@ -177,6 +179,7 @@ constexpr std::array kStatusMeasured{Effect::Attract, Effect::DestinyBond, Effec
                                      Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
                                      Effect::MudSport, Effect::WaterSport, Effect::AquaRing, Effect::FollowMe,
                                      Effect::Ingrain, Effect::Yawn, Effect::PsychUp, Effect::Fling, Effect::PerishSong,
+                                     Effect::PowerSwap, Effect::GuardSwap,
                                      Effect::Torment, Effect::Recycle, Effect::Memento,
                                      Effect::Metronome, Effect::Reflect, Effect::LightScreen,
                                      Effect::MorningSun, Effect::Recover, Effect::Roost, Effect::Refresh,

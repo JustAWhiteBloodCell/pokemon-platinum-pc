@@ -26,7 +26,13 @@ constexpr std::uint8_t kSimpleLimit = kNeutralStage + 3;
 // The stages flag 0's Psych Up test reads, and those flag 2's reads (battle-moves.md, Psych Up).
 constexpr std::array kPsychStages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion};
 
-const std::array<Useless, 73> kUselessWhen{{
+// Whether the target is ahead of the AI's battler in either of two stages (battle-moves.md, Power Swap and Guard
+// Swap).
+bool swapGains(const Scoring &c, std::array<Stage, 2> stages) {
+	return std::ranges::any_of(stages, [&](Stage k) { return c.target.stages[k] > c.self.stages[k]; });
+}
+
+const std::array<Useless, 75> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -102,6 +108,10 @@ const std::array<Useless, 73> kUselessWhen{{
 			 return c.self.stages[k] < kNeutralStage || c.target.stages[k] > kNeutralStage;
 		 });
 	 }},
+	// Power Swap and Guard Swap unless the target is ahead in one of the two stages (battle-moves.md, Power Swap
+	// and Guard Swap).
+	{Effect::PowerSwap, [](const Scoring &c, const Move &) { return !swapGains(c, {Attack, SpAttack}); }},
+	{Effect::GuardSwap, [](const Scoring &c, const Move &) { return !swapGains(c, {Defence, SpDefence}); }},
 	{Effect::FutureSight,
 	 [](const Scoring &c, const Move &m) { return c.foreseeing && !untouched(m, c.target, c.data.types); },
 	 score::kForeseen},
@@ -301,7 +311,8 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::PriorityDamage, Eff
                                 Effect::BatonPass, Effect::RolePlay, Effect::MultiHit,
                                 // no block of their own (~/pt-explainer/out/ability-guess-effects-2.txt)
                                 Effect::BurnAndThaw, Effect::Pursuit, Effect::Stomp, Effect::NeverMiss,
-                                Effect::LowerOwnDefences, Effect::Recoil, Effect::HammerArm};
+                                Effect::LowerOwnDefences, Effect::Recoil, Effect::HammerArm,
+                                Effect::PowerSwap, Effect::GuardSwap};
 // The effects with a branch of their own in guessAbilities.
 constexpr std::array kGuessBranches{Effect::LowerAttack, Effect::HarshlyLowerAttack, Effect::LowerSpeed,
                                     Effect::LowerAccuracy, Effect::LowerEvasion, Effect::Confuse, Effect::Swagger,
