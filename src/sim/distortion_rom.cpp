@@ -23,14 +23,20 @@ constexpr std::size_t kMostTriggerZones = 16, kMostRows = 64, kMostOps = 32;
 constexpr std::size_t kZoneRow = 8, kTriggerRow = 16, kOpBytes = 8;
 // The ops whose argument points to a word: the word is the op's value (distortion-world.md, the ops' table).
 constexpr std::array<std::uint8_t, 6> kWordOps{3, 5, 6, 8, 9, 17};
-constexpr std::uint8_t kActionOp = 0, kPlatformOp = 1, kPersonOp = 2, kEffectOp = 7;
+constexpr std::uint8_t kActionOp = 0, kPlatformOp = 1, kPersonOp = 2, kEffectOp = 7, kWallUpOp = 4, kWallDownOp = 10;
 // The records ops point to.
 constexpr std::size_t kActionBytes = 8, kPersonBytes = 4, kEffectBytes = 0x24, kEffectLife = 0x20;
 constexpr std::size_t kPlatformBytes = 0x18, kPlatformMove = 6, kPlatformSpeed = 0xC;
+// A wall walk's record: the axis bits, the zone flag, the move in tiles, the target in units, the mid target in tiles,
+// the speed (distortion-world.md, Wall walks).
+constexpr std::size_t kWallBytes = 0x24, kWallFlag = 4, kWallMove = 6, kWallTarget = 0xC, kWallMid = 0x12,
+					  kWallSpeed = 0x18;
+constexpr std::uint32_t kAxisMask = 3, kAxes = 3, kUnitFx = 0x1000, kTileFx = 0x10000;
 
 }  // namespace
 
-Result<Triggers> parseTriggers(std::span<const std::uint8_t> code, std::uint32_t base) {
+Result<Triggers> parseTriggers(std::span<const std::uint8_t> code, std::uint32_t base,
+							   std::span<const WallSpot> walls) {
 	// The offset in `code` of a pointer that must hold `size` bytes.
 	auto at = [&](std::uint32_t pointer, std::size_t size) -> Result<std::size_t> {
 		if (pointer < base || !rom::fits(code, pointer - base, size)) {
@@ -47,6 +53,7 @@ Result<Triggers> parseTriggers(std::span<const std::uint8_t> code, std::uint32_t
 								 : op.number == kPersonOp	  ? kPersonBytes
 								 : op.number == kEffectOp	  ? kEffectBytes
 								 : op.number == kPlatformOp ? kPlatformBytes
+								 : op.number == kWallUpOp || op.number == kWallDownOp ? kWallBytes
 															  : 0;
 		if (size == 0) {
 			return {};
@@ -65,6 +72,22 @@ Result<Triggers> parseTriggers(std::span<const std::uint8_t> code, std::uint32_t
 			op.value = le16(code, *o + 2);
 		} else if (op.number == kEffectOp) {
 			op.frames = le32(code, *o + kEffectLife);
+		} else if (op.number == kWallUpOp || op.number == kWallDownOp) {
+			const std::uint32_t axis = le32(code, *o) & kAxisMask;
+			if (axis >= kAxes) {
+				return fail(std::format("distortion triggers: a wall walk on axis {}", axis));
+			}
+			op.axis = static_cast<std::uint8_t>(axis);
+			op.down = le16(code, *o + kWallFlag) == 1;
+			op.move = {s16(*o + kWallMove), s16(*o + kWallMove + 2), s16(*o + kWallMove + 4)};
+			op.target = s16(*o + kWallTarget + 2 * axis) * static_cast<std::int32_t>(kUnitFx);
+			op.mid = s16(*o + kWallMid + 2 * axis) * static_cast<std::int32_t>(kTileFx);
+			for (std::size_t k = 0; k < op.speed.size(); ++k) {
+				op.speed[k] = static_cast<std::int32_t>(le32(code, *o + kWallSpeed + 4 * k));
+			}
+			if (op.speed[axis] == 0) {
+				return fail("distortion triggers: a wall walk with no speed");
+			}
 		} else {
 			op.object = le16(code, *o);
 			op.carry = le16(code, *o + 2) == 1;
@@ -116,6 +139,13 @@ Result<Triggers> parseTriggers(std::span<const std::uint8_t> code, std::uint32_t
 		}
 		const std::uint32_t zone = le32(code, *row), list = le32(code, *row + 4);
 		if (list == 0) {
+			for (const WallSpot &w : walls) {
+				auto s = sequence(w.pointer);
+				if (!s) {
+					return std::unexpected(s.error());
+				}
+				out.walls.push_back({w, *s});
+			}
 			return out;
 		}
 		std::vector<Trigger> &triggers = out.zones[static_cast<std::uint16_t>(zone)];
@@ -215,7 +245,7 @@ Result<Tables> readTables(const rom::Image &image) {
 	if (!code) {
 		return fail("the Distortion World's overlay: " + code.error().message);
 	}
-	auto triggers = parseTriggers(*code, ov->ramAddress);
+	auto triggers = parseTriggers(*code, ov->ramAddress, kWallSpots);
 	if (!triggers) {
 		return std::unexpected(triggers.error());
 	}
@@ -235,6 +265,7 @@ Result<Tables> readTables(const rom::Image &image) {
 		return std::unexpected(lifts.error());
 	}
 	Tables tables;
+	tables.walls = std::move(triggers->walls);
 	tables.sequences = std::move(triggers->sequences);
 	tables.lifts = std::move(lifts->zones);
 	tables.rides = std::move(lifts->rides);

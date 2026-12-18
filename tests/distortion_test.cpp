@@ -442,6 +442,70 @@ void lifts() {
 	PT_CHECK(f.zone == 2 && tileOf(t.zones.at(2), f) == (Tile{15, 68, 25}));
 }
 
+// Zone 577's wall walk down to 579 (op 10; distortion-world.md, Wall walks): only holding right on the spot starts it;
+// the zone is 579 from frame 354, the tile moves 42 down at frame 681 with plane 1, then the player's two walks left
+// go to the field as a movement list, and the op ends when the field has played it.
+void walls() {
+	Tables t;
+	t.zones[577].origin = {57, 160, 34};
+	t.zones[579].origin = {57, 128, 34};
+	Op down = op(10);
+	down.axis = 1;
+	down.down = true;
+	down.move = {0, -42, 0};
+	down.target = -664 << 12;
+	down.mid = -21 << 16;
+	down.speed = {0, -0x1000, 0};
+	t.sequences = {{down, kEnd}};
+	t.walls = {{kWallSpots[0], 0}};
+	script::ScriptState scripts;
+	FieldState f;
+	f.zone = 577;
+	f.x = 0x68 - 57, f.z = 0x4D - 34, f.y = (0xAA - 160) * FieldWorld::kTileUnits;
+	State s;
+	PT_CHECK(!wallPress(t, 579, t.zones.at(577), f, s, Facing::Right) && !s.sequence);
+	PT_CHECK(!wallPress(t, 577, t.zones.at(577), f, s, Facing::Left) && !s.sequence);
+	PT_CHECK(wallPress(t, 577, t.zones.at(577), f, s, Facing::Right) && s.sequence && carries(t, s));
+	int zoned = -1, moved = -1, asked = -1;
+	const std::int32_t y = f.y;
+	for (int frame = 1; frame <= 800 && asked < 0; ++frame) {
+		const std::uint16_t zone = f.zone;
+		PT_CHECK(distortion::frame(t, t.zones.at(f.zone), f, s, scripts, {}).has_value());
+		if (zoned < 0 && f.zone != zone) {
+			zoned = frame;
+		}
+		if (moved < 0 && f.zone == 579 && f.y != y + 32 * FieldWorld::kTileUnits) {
+			moved = frame;
+		}
+		if (!scripts.moves.empty()) {
+			asked = frame;
+		}
+	}
+	PT_CHECK(zoned == 354 && moved == 681 && asked == 682 && s.sequence && scripts.moving == 1);
+	PT_CHECK((scripts.moves == std::vector<script::MoveRequest>{{script::kPlayerObject, {{0x0A, 1}, {0x06, 1}}}}));
+	PT_CHECK(f.zone == 579 && s.plane == Plane::Normal && tileOf(t.zones.at(579), f) == (Tile{0x68, 0x80, 0x4D}));
+	PT_CHECK(distortion::frame(t, t.zones.at(f.zone), f, s, scripts, {}) && s.sequence);  // not yet played
+	scripts.moves.clear();
+	PT_CHECK(distortion::frame(t, t.zones.at(f.zone), f, s, scripts, {}) && !s.sequence);
+	// Op 4's actions have no known meaning yet: the walk up fails at them.
+	Op up = down;
+	up.number = 4;
+	up.down = false;
+	up.move = {0, 42, 0};
+	up.target = 664 << 12;
+	up.mid = 20 << 16;
+	up.speed = {0, 0x8000, 0};
+	t.sequences = {{up, kEnd}};
+	State u;
+	u.sequence = Running{0};
+	FieldState g = f;
+	bool failed = false;
+	for (int frame = 1; frame <= 200 && !failed && u.sequence; ++frame) {
+		failed = !distortion::frame(t, t.zones.at(g.zone), g, u, scripts, {}).has_value();
+	}
+	PT_CHECK(failed && g.zone == 577 && u.plane == Plane::Ceiling);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -490,6 +554,16 @@ void playersRom() {
 	PT_CHECK(down.at == (Tile{40, 289, 54}) && down.kind == LiftKind::Down && down.when == kLiftAlways && down.row == 0);
 	PT_CHECK(tables->lifts.at(574)[0].link == down.link && tables->lifts.at(574)[0].kind == LiftKind::Up);
 	PT_CHECK(tables->rides.at(0).move == (Tile{0, -32, 0}) && tables->rides.at(0).speed[1] == -0x4000);
+	// The wall walks (distortion-world.md, Wall walks): 577's op 10 down 42 at 1 unit a frame, 579's op 4 up.
+	PT_CHECK(tables->walls.size() == 2);
+	if (tables->walls.size() == 2) {
+		const Op &w10 = tables->sequences.at(tables->walls[0].sequence).at(0);
+		const Op &w4 = tables->sequences.at(tables->walls[1].sequence).at(0);
+		PT_CHECK(w10.number == 10 && w10.down && w10.axis == 1 && w10.move == (Tile{0, -42, 0}) &&
+				 w10.target == -664 << 12 && w10.mid == -21 << 16 && w10.speed[1] == -0x1000);
+		PT_CHECK(w4.number == 4 && !w4.down && w4.move == (Tile{0, 42, 0}) && w4.mid == 20 << 16 &&
+				 w4.speed[1] == 0x8000);
+	}
 	std::printf("distortion_test: player's ROM: %zu zones, %zu sequences\n", tables->zones.size(),
 				tables->sequences.size());
 }
@@ -509,6 +583,7 @@ int main() {
 	parses();
 	saved();
 	lifts();
+	walls();
 	playersRom();
 	return test::finish("distortion_test");
 }

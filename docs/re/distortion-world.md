@@ -113,7 +113,7 @@ frame. The ops, as the explainer read them (all `likely`, nothing run):
 | 1 | a 0x18-byte record: object, carry (1), unused, s16 move in tiles, fx32 speed per frame | a platform judders, then moves; carrying, the player's tile moves with it and the region is picked again | 1 + 12 + tiles × 16 ÷ speed |
 | 2 | u16 zone, u16 person | puts up the zone's listed person | none |
 | 3 | u32 person | takes the person away | none |
-| 4, 10 | a camera record | the wall walks of 577 and 579, started by a press, not a trigger | about 100 (`guess`) |
+| 4, 10 | a 0x24-byte walk record | the wall walks of 577 and 579, started by a press, not a trigger ([Wall walks](#wall-walks)) | op 10 681, op 4 86, then the actions |
 | 5 | u32 n | starts the zone's script n and waits for it to end | 1, then the script |
 | 6 | u32 n | sets variable 0x4055 to n | none |
 | 7 | a 0x24-byte effect record, life at +0x20 | drawing and sound only | 1 + life |
@@ -131,6 +131,30 @@ op 0 for the player with an action 0x75-0x78, and op 1 (`distortion_test` on the
 sets 9; 582 (15, 1, 24) at 10 sets 11, (15, 1, 17) at 11 sets 12, and (15, 1, 14) at 12 sets 13. Zone 575's 24 rows
 have condition 0 and run ops 1, 0, 1 (`guess`: the moves between its floating floors). Zone 579's six rows run ops 12,
 13 and 14 while bits 10, 11 and 12 are clear.
+
+## Wall walks
+
+`likely`, the explainer's reading (`distortion-wall-walks.txt`); not run. A warp (190) to 577's spot puts the player
+on the ground at y 161, and writing the record's height to 170 there did not start the walk on holding right, so the
+overlay keeps the position it tests elsewhere. The harness needs the story's way to the spot.
+
+**The press.** On a direction press, after the transitions: holding right (the key, not the facing) in zone 577 on
+x 0x68, y 0xAA, z 0x4C-0x4F starts the sequence at 0x02251438 (op 10, then op 18); in 579 on x 0x68, y 0x80, the same
+z, the sequence at 0x022513D8 (op 4). Nothing else is tested. The press is used up.
+
+**The record** (0x24 bytes): +0 the axis of the move in its low 2 bits (1, y, in both); +4 a flag, 1 for the zone
+below (op 10) and 0 for the zone above (op 4); s16 +6, +8, +0xA the tile move at the end ((0, -42, 0), (0, 42, 0));
+s16 +0xC-+0x10 the target in units (-664, 664 on y); s16 +0x12-+0x16 the mid target in tiles (-21, 20); fx32
++0x18-+0x20 the speed a frame (1 unit for op 10, 8 for op 4; a unit is 1/16 tile). `distortion_test` reads both
+records from the ROM (`confirmed` for the values).
+
+**The walk.** The player is held. Frame 1 starts it (a camera turn and sound 0x5D0 for op 10); a tile follows at half
+speed (32 frames for op 10, 4 for op 4); then full speed until a tile is left (632 and 79 frames); then the last tile
+(16 and 2). Then the tile moves by the record all at once, the region is picked at the new tile, the plane is set (1
+after op 10, 5 after op 4), and the player is free. On the frame after the move reaches the mid target the zone
+becomes the one below (577 to 579) or above: frame 354 of op 10, 44 of op 4. Then the player's actions: 0x0A and
+0x06 after op 10 (walks left), 0x97, 0x93 and 0x73 after op 4 (not known). The drawn position moves every frame; the
+camera turns and op 10's 70-frame drift are drawing only.
 
 ## Lifts
 

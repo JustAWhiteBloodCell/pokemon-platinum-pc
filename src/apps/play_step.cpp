@@ -557,9 +557,11 @@ rom::Result<void> Game::enterFrom(const sim::FieldState &state, sim::FieldState 
 		if (auto entered = enterZone(next, scripts); !entered) {
 			return entered;
 		}
-		// A walk across the border, or a lift's ride in the Distortion World into the zone below or above.
+		// A walk across the border, or a lift's ride or a wall walk in the Distortion World into the zone below or
+		// above.
 		const bool walked = std::abs(next.x - state.x) + std::abs(next.z - state.z) == 1 ||
-							(state.distortionField.ride && next.distortionField.ride);
+							(distortion_ && sim::distortion::carries(*distortion_, state.distortionField) &&
+							 sim::distortion::carries(*distortion_, next.distortionField));
 		if (!walked) {
 			if (auto started = startField(next, scripts); !started) {
 				return started;

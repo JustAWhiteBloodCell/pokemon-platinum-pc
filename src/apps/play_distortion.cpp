@@ -45,7 +45,7 @@ rom::Result<std::optional<sim::FieldState>> Game::distortionStep(const sim::Fiel
 	// The field decides on even frames (field-movement.md, Timings): a press on a transition's tile is seen then.
 	const auto way = distortion::wayOf(held);
 	if (way && state.motion == sim::Motion::Stand && (state.frames + 1) % 2 == 0 &&
-		distortion::press(*zone, next, d, *way)) {
+		(distortion::press(*zone, next, d, *way) || distortion::wallPress(*distortion_, next.zone, *zone, next, d, *way))) {
 		++next.frames;
 		return next;
 	}
@@ -60,8 +60,8 @@ rom::Result<void> Game::distortionAfter(const sim::FieldState &state, sim::Field
 										script::ScriptState &scripts) {
 	if (next.zone != state.zone) {
 		// Another zone: what the last one played ends, and the player is on its normal map (distortion-world.md,
-		// State); but a lift's ride goes on into the zone it leads to (Lifts).
-		if (!next.distortionField.ride) {
+		// State); but a lift's ride or a wall walk goes on into the zone it leads to (Lifts, Wall walks).
+		if (!distortion::carries(*distortion_, next.distortionField)) {
 			next.distortionField = {};
 		}
 		return {};

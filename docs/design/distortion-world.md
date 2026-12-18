@@ -3,14 +3,14 @@
 How the engine plays the Distortion World's field (zones 573-583), which the game runs in its own map code, overlay 9.
 What the game does, with evidence, is in [docs/re/distortion-world.md](../re/distortion-world.md); this page is how
 our code does it. Status: the data is read (`src/formats/tornworld.*`); the walk on the planes, the transitions, the
-step triggers with every op but 4 and 10, the fixed spots and the lifts between zones are built and tested on synthetic
-zones, and play calls them. Not built: the press sequences of zones 577 and 579 (ops 4 and 10), and the view. Op 2 names
-a zone, this one or the next, whose records the field holds (574's only op 2 puts up 575's 0x80); another zone fails.
-The listed people's records hold shared-space tiles, which the field places as zone-grid tiles, so they stand off by the
-zone's origin (asked of engine-core, whose `FieldWorld::listed` places them). The harness checks the way in and the
-first lift (`tools/harness/distortion_lift.py`). 190's tile into these zones and 516's return point are the shared
-space's: the script runner takes off the zone's origin (`script::Input::originOf`, which play fills from the zones'
-data), as the field keeps the zone grid's tile.
+step triggers with every op but 4 and 10, the fixed spots, the lifts between zones and op 10's wall walk are built and
+tested on synthetic zones, and play calls them. Not built: op 4's closing actions (the walk up from 579 fails there),
+and the view. Op 2 names a zone, this one or the next, whose records the field holds (574's only op 2 puts up 575's
+0x80); another zone fails. The listed people's records hold shared-space tiles, which the field places as zone-grid
+tiles, so they stand off by the zone's origin (asked of engine-core, whose `FieldWorld::listed` places them). The
+harness checks the way in and the first lift (`tools/harness/distortion_lift.py`). 190's tile into these zones and 516's
+return point are the shared space's: the script runner takes off the zone's origin (`script::Input::originOf`, which
+play fills from the zones' data), as the field keeps the zone grid's tile.
 
 ## What play lacks today
 
@@ -94,7 +94,7 @@ next routine in this frame), later (the next routine next frame) or done (the ne
 | 11 | puts up 582's 0x80, then waits 297 frames | as a wait |
 | 12-14 | puts up the person, waits 118 frames, takes it away, sets the two bits, puts up 580's person; 14 faces left | as a wait |
 | 15, 16 | waits 181 or 168 frames | as a wait |
-| 4, 10 | the press sequences | no |
+| 4, 10 | the wall walks, started by `wallPress`: the frames, the zone on the frame after the mid target, the tile move and plane at the end, then the actions as a movement list for the field (op 4's are not known and fail) | op 10; op 4 to its actions |
 
 An op not built fails with its number, so play stops plainly rather than going on wrong. Every frame count is the
 explainer's reading, not measured; ops 13's and 14's are taken as op 12's (a guess), and the hop's as the walk's 23.
@@ -115,12 +115,14 @@ to its grid; after the last step the ride ends. The game's two late steps as the
 In a zone of tw_arc's index, `Game::distortionStep` runs in place of the field's step when:
 
 1. a transition, a sequence or a ride runs: `frame`, and the pad is not read;
-2. no script runs, the player stands on a decision frame and a direction is held: `press`, which may use the frame;
+2. no script runs, the player stands on a decision frame and a direction is held: `press`, then `wallPress`, which may
+   use the frame;
 3. the plane is 2-5: `walk`.
 
-Otherwise the field's step runs as anywhere else. After `endStep`, `Game::distortionAfter` clears the Distortion
-World's state on a zone change but for a ride, and after a step to a new tile starts a lift's ride, or else runs
-`afterStep` and the fixed spots. `enterFrom` takes a ride's zone change as a walk across the border, not a warp.
+Otherwise the field's step runs as anywhere else. After `endStep`, `Game::distortionAfter` clears the Distortion World's
+state on a zone change but for a ride or a wall walk, and after a step to a new tile starts a lift's ride, or else runs
+`afterStep` and the fixed spots. `enterFrom` takes a ride's or a wall walk's zone change as a walk across the border,
+not a warp.
 
 The hop on 0x5A-0x5D in plane 1 belongs in the walk's rules (`scripts/field/step.lua`): in zones 573-583 a walker
 facing such a tile the way it names leaps 3 tiles over it, blocked or not. It is not made yet (the rules' state does

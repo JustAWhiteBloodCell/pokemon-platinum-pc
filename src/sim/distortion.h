@@ -31,10 +31,16 @@ struct Op {
 	std::uint16_t zone = 0;    // 2: the listed person's zone
 	std::uint32_t frames = 0;  // 7: the effect's life
 	// 1: the platform's object, whether it carries the player, its move in tiles and its speed per frame (fx32 units).
+	// 4, 10: the wall walk's move in tiles at the end and its speed per frame too.
 	std::uint16_t object = 0;
 	bool carry = false;
 	Tile move{};
 	std::array<std::int32_t, 3> speed{};
+	// 4, 10: the axis the walk moves on (0 x, 1 y, 2 z), whether it leads to the zone below, and on that axis the
+	// target and the mid target where the zone changes, in 1/16 tiles as 20.12.
+	std::uint8_t axis = 0;
+	bool down = false;
+	std::int32_t target = 0, mid = 0;
 };
 inline constexpr std::uint32_t kPlayerPerson = 0xFF;
 
@@ -73,12 +79,27 @@ struct RideRow {
 	std::array<std::int32_t, 3> speed{};
 };
 
+// The wall walks' press spots (distortion-world.md, Wall walks): in the zone, holding right on x, y and z from `at.z`
+// to `lastZ` starts the sequence at `pointer`.
+struct WallSpot {
+	std::uint16_t zone = 0;
+	Tile at{};
+	std::int16_t lastZ = 0;
+	std::uint32_t pointer = 0;
+};
+inline constexpr std::array<WallSpot, 2> kWallSpots{{{577, {0x68, 0xAA, 0x4C}, 0x4F, 0x02251438},
+													 {579, {0x68, 0x80, 0x4C}, 0x4F, 0x022513D8}}};
+struct Wall {
+	WallSpot spot;
+	std::uint16_t sequence = 0;  // into the sequences
+};
 // Overlay 9's tables and tw_arc's zones, by zone.
 struct Tables {
 	std::map<std::uint16_t, Zone> zones;
 	std::vector<std::vector<Op>> sequences;
 	std::map<std::uint16_t, std::vector<Lift>> lifts;
 	std::vector<RideRow> rides;  // by row
+	std::vector<Wall> walls;
 };
 
 // Overlay 9's lift lists and ride rows (distortion-world.md, Lifts), read from the overlay's bytes loaded at `base`.
@@ -98,8 +119,11 @@ inline constexpr std::size_t kTriggerTable = 0x93D8;  // RAM 0x02252D38
 struct Triggers {
 	std::map<std::uint16_t, std::vector<Trigger>> zones;
 	std::vector<std::vector<Op>> sequences;
+	std::vector<Wall> walls;
 };
-[[nodiscard]] Result<Triggers> parseTriggers(std::span<const std::uint8_t> code, std::uint32_t base);
+// The wall walks' sequences at `walls`' pointers are read too.
+[[nodiscard]] Result<Triggers> parseTriggers(std::span<const std::uint8_t> code, std::uint32_t base,
+										   std::span<const WallSpot> walls = {});
 
 // Reads tw_arc, tw_arc_attr and overlay 9's tables from the ROM.
 [[nodiscard]] Result<Tables> readTables(const rom::Image &image);
@@ -171,6 +195,14 @@ inline constexpr std::uint16_t kTurnSound = 0x647;
 
 // The direction the pad holds, z first (FieldInput), none for none.
 [[nodiscard]] std::optional<Facing> wayOf(const FieldInput &input);
+
+// On a direction press, after `press`: holding right on a wall walk's spot starts its sequence. Returns whether one
+// did.
+[[nodiscard]] bool wallPress(const Tables &tables, std::uint16_t number, const Zone &zone, const FieldState &field,
+							 State &state, Facing way);
+
+// Whether what is being played takes the player into another zone and goes on there: a lift's ride or a wall walk.
+[[nodiscard]] bool carries(const Tables &tables, const State &state);
 
 // Whether a transition, a sequence or a lift's ride is being played: then the pad is not read.
 [[nodiscard]] inline bool busy(const State &state) { return state.turn || state.sequence || state.ride; }

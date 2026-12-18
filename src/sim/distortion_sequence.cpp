@@ -2,10 +2,12 @@
 #include <array>
 #include <cstdlib>
 #include <format>
+#include <iterator>
 #include <span>
 #include <string>
 #include <utility>
 
+#include "script/movement.h"
 #include "sim/distortion.h"
 
 // Step triggers, transitions being played, and the sequence runner (docs/design/distortion-world.md, Sequences).
@@ -21,6 +23,7 @@ std::unexpected<rom::Error> fail(std::string message) {
 enum class Step : std::uint8_t { Stay, Next, Later, Done };
 
 struct Context {
+	const Tables &tables;
 	const Zone &zone;
 	FieldState &field;
 	State &state;
@@ -230,7 +233,88 @@ constexpr std::uint32_t kLightOnFrames = 1 + 36 + 3 * 48, kLightOffFrames = 16 +
 Result<Step> lightOn(Context &c) { return wait(c, kLightOnFrames); }
 Result<Step> lightOff(Context &c) { return wait(c, kLightOffFrames); }
 
-// Each op's step routines, by op number; an empty list for an op not built (ops 4 and 10, the press sequences).
+// Ops 10 and 4: the wall walks between 577 and 579, started by a press (distortion-world.md, Wall walks). The player
+// is held while the move runs at the record's speed on its axis: a frame to start; a tile at half speed; on at full
+// speed until a tile is left, the zone changing on the frame after the mid target; the last tile, then the tile move
+// all at once and the plane (1 going down, 5 going up); then the player's actions.
+constexpr std::int64_t kTileFx = kUnitsPerTile * kFxOne;
+constexpr Plane kBelowPlane = Plane::Normal, kAbovePlane = Plane::Ceiling;
+constexpr std::array<std::uint16_t, 2> kDownActions{0x0A, 0x06};
+constexpr std::array<std::uint16_t, 3> kUpActions{0x97, 0x93, 0x73};  // not known yet
+
+std::uint16_t framesFor(std::int64_t fx, const Op &op) {
+	return static_cast<std::uint16_t>(fx / std::abs(std::int64_t{op.speed[op.axis]}));
+}
+
+Result<Step> wallStart(Context &c) {
+	if (c.op.axis >= c.op.speed.size() || c.op.speed[c.op.axis] == 0) {
+		return fail(std::format("distortion op {}: no speed on its axis", c.op.number));
+	}
+	return Step::Later;
+}
+// A wait that goes on to the next routine in the next frame.
+Step waitThen(Context &c, std::uint32_t frames) { return wait(c, frames) == Step::Stay ? Step::Stay : Step::Later; }
+Result<Step> wallFirst(Context &c) { return waitThen(c, framesFor(2 * kTileFx, c.op)); }
+Result<Step> wallLong(Context &c) {
+	// The mid target is reached this many frames in; the zone changes on the next.
+	const std::uint16_t mid = framesFor(std::abs(std::int64_t{c.op.mid}) - kTileFx, c.op);
+	if (c.counter == mid) {
+		const auto here = c.tables.zones.find(c.field.zone);
+		if (here == c.tables.zones.end()) {
+			return fail(std::format("distortion op {}: zone {} has no data", c.op.number, c.field.zone));
+		}
+		const auto there = c.op.down ? std::next(here) : here == c.tables.zones.begin() ? c.tables.zones.end()
+																						 : std::prev(here);
+		if (there == c.tables.zones.end()) {
+			return fail(std::format("distortion op {}: no zone {} zone {}", c.op.number, c.op.down ? "below" : "above",
+									c.field.zone));
+		}
+		c.field.zone = there->first;
+		c.field.x += here->second.origin.x - there->second.origin.x;
+		c.field.z += here->second.origin.z - there->second.origin.z;
+		c.field.y += (here->second.origin.y - there->second.origin.y) * FieldWorld::kTileUnits;
+	}
+	return waitThen(c, framesFor(std::abs(std::int64_t{c.op.target}) - 2 * kTileFx, c.op));
+}
+Result<Step> wallLast(Context &c) {
+	if (wait(c, framesFor(kTileFx, c.op)) == Step::Stay) {
+		return Step::Stay;
+	}
+	c.field.x += c.op.move.x;
+	c.field.z += c.op.move.z;
+	c.field.y += c.op.move.y * FieldWorld::kTileUnits;
+	const auto zone = c.tables.zones.find(c.field.zone);
+	if (zone == c.tables.zones.end()) {
+		return fail(std::format("distortion op {}: zone {} has no data", c.op.number, c.field.zone));
+	}
+	c.state.region = regionAt(zone->second, tileOf(zone->second, c.field));
+	c.state.plane = c.op.down ? kBelowPlane : kAbovePlane;
+	return Step::Later;
+}
+// The player's actions, on the normal map: given to the field as a movement list, as command 94 gives one; the op
+// ends when the field has played it. Only actions with a known meaning are given.
+Result<Step> wallActions(Context &c) {
+	const auto mine = [](const auto &m) { return m.object == script::kPlayerObject; };
+	if (c.counter == 0) {
+		const std::span<const std::uint16_t> list = c.op.down ? std::span<const std::uint16_t>{kDownActions}
+															  : std::span<const std::uint16_t>{kUpActions};
+		script::MoveRequest request{script::kPlayerObject, {}};
+		for (const std::uint16_t code : list) {
+			if (!script::action(code)) {
+				return fail(std::format("distortion op {}: action {:#x} is not built", c.op.number, code));
+			}
+			request.steps.push_back({code, 1});
+		}
+		c.scripts.moves.push_back(std::move(request));
+		++c.scripts.moving;
+		c.counter = 1;
+		return Step::Stay;
+	}
+	const bool playing = std::ranges::any_of(c.scripts.moves, mine) || std::ranges::any_of(c.field.scripted, mine);
+	return playing ? Step::Stay : Step::Done;
+}
+
+// Each op's step routines, by op number.
 const std::array<std::vector<Routine>, kOpCount> &routines() {
 	static const std::array<std::vector<Routine>, kOpCount> table = [] {
 		std::array<std::vector<Routine>, kOpCount> t{};
@@ -238,6 +322,7 @@ const std::array<std::vector<Routine>, kOpCount> &routines() {
 		t[1] = {startPlatform, judder, travel};
 		t[2] = {putUp};
 		t[3] = {takeAway};
+		t[4] = t[10] = {wallStart, wallFirst, wallLong, wallLast, wallActions};
 		t[5] = {startScript, waitScript};
 		t[6] = {setProgress};
 		t[7] = {startEffect, effectLife};
@@ -310,6 +395,34 @@ Result<bool> holds(ListedWhen when, std::uint16_t value, const FieldState &field
 	default:
 		return listedUp(ListedRecord{when, value, {}}, scripts, false, field.distortion);
 	}
+}
+
+bool wallPress(const Tables &tables, std::uint16_t number, const Zone &zone, const FieldState &field, State &state,
+			   Facing way) {
+	if (busy(state) || way != Facing::Right) {
+		return false;
+	}
+	const Tile at = tileOf(zone, field);
+	for (const Wall &w : tables.walls) {
+		if (w.spot.zone == number && at.x == w.spot.at.x && at.y == w.spot.at.y && at.z >= w.spot.at.z &&
+			at.z <= w.spot.lastZ) {
+			state.sequence = Running{w.sequence};
+			return true;
+		}
+	}
+	return false;
+}
+
+bool carries(const Tables &tables, const State &state) {
+	if (state.ride) {
+		return true;
+	}
+	if (!state.sequence || state.sequence->sequence >= tables.sequences.size()) {
+		return false;
+	}
+	const std::vector<Op> &ops = tables.sequences[state.sequence->sequence];
+	const std::uint8_t n = state.sequence->op < ops.size() ? ops[state.sequence->op].number : kOpEnd;
+	return n == 4 || n == 10;
 }
 
 std::optional<Facing> wayOf(const FieldInput &input) {
@@ -387,7 +500,7 @@ Result<Asked> frame(const Tables &tables, const Zone &zone, FieldState &field, S
 			return fail(std::format("distortion op {} is not built", op.number));
 		}
 		const std::vector<Routine> &list = routines()[op.number];
-		Context c{zone, field, state, scripts, op, r.counter, start};
+		Context c{tables, zone, field, state, scripts, op, r.counter, start};
 		auto step = list.at(r.routine)(c);
 		if (!step) {
 			return std::unexpected(step.error());
