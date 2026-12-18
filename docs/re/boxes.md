@@ -52,7 +52,8 @@ What the app shows and how it is played (the explainer's reading, `likely`, but 
   WITHDRAW, SUMMARY, MARK, RELEASE, CANCEL; move MOVE (or PLACE, SHIFT when holding one), SUMMARY, ITEM (not for an
   egg), WITHDRAW or STORE, MARK, RELEASE, CANCEL. STORE asks the box (message 19, a chooser starting at the current
   box). The first entry is the first in the menu (`confirmed` for STORE and WITHDRAW).
-- B asks "Continue Box operations?" with Yes and No; No closes the app (`confirmed`).
+- B asks "Continue Box operations?" (bank 19 message 12, read from the bank) with Yes and No; No closes the app
+  (`confirmed`).
 - The store and the withdrawal write the box block at once, not when the app closes (`confirmed`: box 1 slot 0
   holds the Pokémon on the frame after the store's A).
 

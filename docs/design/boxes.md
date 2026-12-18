@@ -1,9 +1,9 @@
 # The PC's boxes
 
 What the game does is in [boxes](../re/boxes.md); this page is how our code does it. Made: the boxes in the saved
-state, their rules, command 171, writing them back to the save, and the box screen's state machine with the Game
-actions it calls. Not made: the screen's picture, and its entry in play's field menus, so play still closes 171's
-screen in the frame it opens and nothing moves in play.
+state, their rules, command 171, writing them back to the save, and the box screen in play for depositing and
+withdrawing, on a picture of our own. Not made: the game's picture, and 171's other modes, which play closes in the
+frame they open.
 
 ## State
 
@@ -32,7 +32,7 @@ no other in the party or the boxes does. The +0xA2 refusal is not made.
 ## Command 171
 
 171 keeps its mode in `ScriptState::screenWords[0]` and opens `Screen::Boxes`; nothing is written back
-(`script_test`). Play does not serve that screen yet and clears it at once.
+(`script_test`). Play serves modes 0 and 1 (Play, below).
 
 ## Saving
 
@@ -51,10 +51,18 @@ game. It takes a `BoxesShown` (each slot's and member's species, form and egg) a
 - STORE opens the box chooser on the box shown, Left and Right change it, A asks for the deposit.
 - WITHDRAW asks at once; RELEASE asks YES/NO (message 2) first.
 - A request waits for `answer(refusal, shown)`: a refusal shows its message (the `Refusal`'s number; the release's
-  move search shows 3, a `guess`), and the shown boxes become the ones given.
-- B outside a menu asks "Continue Box operations?"; NO ends the screen.
+  move search shows none: its message was not read), and the shown boxes become the ones given.
+- B outside a menu asks "Continue Box operations?" (message 12, read from the bank); NO ends the screen.
 
 `box_screen_test` checks it on a synthetic party and box.
+
+## The picture
+
+`boxPicture` (`box_view.h`) is a stand-in, not the game's: one menu window over the screen, in the game's font, with
+bank 18's labels ("BOX n", the menu's words, Yes and No) and bank 19's messages. The party is its names in two
+columns; the box is six by five cells, a filled square for a Pokémon and an outline for an empty slot, the cursor's
+cell framed and its name below. The menu and the box chooser are a window at the bottom right, the message a window
+left of it, YES/NO where the field's YES/NO menu stands. It is not compared with the game's.
 
 ## Play
 
@@ -68,8 +76,14 @@ game. It takes a `BoxesShown` (each slot's and member's species, form and egg) a
 
 `Game::closeBoxes` closes the screen, and the script goes on.
 
+The field menus serve `Screen::Boxes` for modes 0 and 1 (`FieldMenus::openBoxes`): they hand each request to
+`Game::boxAsk` and the boxes after it back to the screen, and call `closeBoxes` when NO ends it; play closes the other
+modes at once (`serveAtOnce`). `play_test` (`boxesServed`) deposits a member, is refused the last one, closes, saves,
+and withdraws it again from that save.
+
 ## Not made
 
-- The screen's picture, and serving `Screen::Boxes` through the field menus (waiting on their share).
+- The game's picture (graphic/box.narc, the Pokémon icons), sounds and the app's timings.
+- 171's modes 2 to 4: moving Pokémon, moving items and comparing; SUMMARY and MARK in the menu.
 - Game record 11 when something moved (a `guess` of when it counts).
-- Moving items (mode 3), comparing (mode 4), box names and wallpapers.
+- Box names and wallpapers.

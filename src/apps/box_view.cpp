@@ -1,0 +1,155 @@
+#include "apps/box_view.h"
+
+#include "apps/menu_draw.h"
+
+namespace pt::apps {
+namespace {
+
+using sim::boxes::kBoxSlots;
+
+// The whole screen is one window of 30 x 22 tiles in its frame.
+constexpr std::uint32_t kWindowColumns = 30, kWindowRows = 22;
+constexpr std::int64_t kTitleX = 16, kTitleY = 8;
+// The party: two columns of three names, the cursor's arrow before the name.
+constexpr std::int64_t kPartyX = 24, kPartyY = 32, kPartyColumnW = 112, kPartyRowH = 24;
+constexpr unsigned kPartyColumns = 2;
+// The box: six columns of five cells, a filled square for a Pokémon and an outline in the shadow's colour for an
+// empty slot, the cursor's cell framed; the name under it.
+constexpr std::int64_t kGridX = 40, kGridY = 28, kCell = 26, kMark = 16, kNameY = 164;
+constexpr unsigned kGridColumns = 6;
+// The menu's and the chooser's windows at the bottom right, below the party; the message's left of them.
+constexpr std::int64_t kMenuX = 176, kMenuY = 104, kRowH = 16, kWordsX = 16;
+constexpr std::uint32_t kMenuColumns = 8, kMessageColumns = 20, kMessageRows = 4;
+constexpr std::int64_t kMessageX = 0, kMessageY = 128, kLineH = 16;
+// The window's colours: 1 the ink, 2 its shadow, 15 the window.
+constexpr std::size_t kInk = 1, kShadow = 2;
+
+struct Pen {
+	render::Picture &out;
+	const BoxLook &look;
+	void write(std::span<const std::uint16_t> codes, std::int64_t x, std::int64_t y) const {
+		writeLetters(out, *look.font, codes, x, y, look.art->windowColors[kInk], look.art->windowColors[kShadow]);
+	}
+	void label(std::size_t n, std::int64_t x, std::int64_t y) const {
+		if (n < look.labels->size()) {
+			write(characters((*look.labels)[n]), x, y);
+		}
+	}
+	void name(const Shown &s, std::int64_t x, std::int64_t y) const {
+		if (s.species < look.species->size()) {
+			write(characters((*look.species)[s.species]), x, y);
+		}
+	}
+	void cursor(std::int64_t x, std::int64_t y) const { write(std::vector<std::uint16_t>{kMenuCursor}, x, y); }
+	void box(std::int64_t x, std::int64_t y, std::int64_t side, bool filled, std::size_t color = kInk) const {
+		for (std::int64_t dy = 0; dy < side; ++dy) {
+			for (std::int64_t dx = 0; dx < side; ++dx) {
+				const bool edge = dx == 0 || dy == 0 || dx == side - 1 || dy == side - 1;
+				if (filled || edge) {
+					putPixel15(out, x + dx, y + dy, look.art->windowColors[color]);
+				}
+			}
+		}
+	}
+};
+
+void drawParty(const Pen &pen, const BoxScreen &s) {
+	for (std::size_t i = 0; i < s.shown().party.size(); ++i) {
+		const std::int64_t x = kPartyX + kPartyColumnW * static_cast<std::int64_t>(i % kPartyColumns);
+		const std::int64_t y = kPartyY + kPartyRowH * static_cast<std::int64_t>(i / kPartyColumns);
+		pen.name(s.shown().party[i], x, y);
+	}
+	const std::int64_t at = s.cursor();
+	const std::int64_t col = at % kPartyColumns, row = at / kPartyColumns;
+	pen.cursor(kPartyX - kWordsX / 2 + kPartyColumnW * col, kPartyY + kPartyRowH * row);
+}
+
+void drawBox(const Pen &pen, const BoxScreen &s) {
+	const std::size_t first = std::size_t{s.shown().box} * kBoxSlots;
+	pen.label(kBoxNameLabel + s.shown().box, kTitleX, kTitleY);
+	for (std::size_t i = 0; i < kBoxSlots; ++i) {
+		const std::int64_t x = kGridX + kCell * static_cast<std::int64_t>(i % kGridColumns);
+		const std::int64_t y = kGridY + kCell * static_cast<std::int64_t>(i / kGridColumns);
+		const std::int64_t in = (kCell - kMark) / 2;
+		const bool filled = s.shown().slots[first + i].has_value();
+		pen.box(x + in, y + in, kMark, filled, filled ? kInk : kShadow);
+		if (i == s.cursor()) {
+			pen.box(x, y, kCell, false);
+		}
+	}
+	if (const auto &under = s.shown().slots[first + s.cursor()]) {
+		pen.name(*under, kTitleX, kNameY);
+	}
+}
+
+void drawMenu(render::Picture &out, const Pen &pen, const BoxScreen &s) {
+	render::Picture window = menuWindow(*pen.look.art, kMenuColumns, static_cast<std::uint32_t>(2 * s.menu().size()));
+	const Pen in{window, pen.look};
+	for (std::size_t i = 0; i < s.menu().size(); ++i) {
+		static constexpr std::size_t kLabels[] = {kStoreLabel, kWithdrawLabel, kReleaseLabel, kCancelLabel};
+		const auto y = kTileSize + kRowH * static_cast<std::int64_t>(i);
+		in.label(kLabels[static_cast<std::size_t>(s.menu()[i])], kTileSize + kWordsX, y);
+	}
+	in.cursor(kTileSize, kTileSize + kRowH * s.menuCursor());
+	pasteOpaque(out, window, kMenuX, kMenuY);
+}
+
+void drawChooser(render::Picture &out, const Pen &pen, std::uint8_t box) {
+	render::Picture window = menuWindow(*pen.look.art, kMenuColumns, 2);
+	Pen{window, pen.look}.label(kBoxNameLabel + box, kTileSize + kWordsX, kTileSize);
+	pasteOpaque(out, window, kMenuX, kMenuY);
+}
+
+void drawMessage(render::Picture &out, const Pen &pen, const BoxScreen &s) {
+	render::Picture window = menuWindow(*pen.look.art, kMessageColumns, kMessageRows);
+	if (*s.message() < pen.look.messages->size()) {
+		// The message's lines; its buffers (a name) are left out.
+		std::int64_t y = kTileSize;
+		std::vector<std::uint16_t> line;
+		const Pen in{window, pen.look};
+		for (const formats::Token &t : (*pen.look.messages)[*s.message()].tokens) {
+			if (t.kind == formats::Token::Kind::Layout) {
+				in.write(line, kTileSize, y);
+				line.clear();
+				y += kLineH;
+			} else if (t.kind == formats::Token::Kind::Character) {
+				line.push_back(t.code);
+			}
+		}
+		in.write(line, kTileSize, y);
+	}
+	pasteOpaque(out, window, kMessageX, kMessageY);
+	if (s.answerCursor()) {
+		const auto &l = *pen.look.labels;
+		const auto yes = kYesLabel < l.size() ? characters(l[kYesLabel]) : std::vector<std::uint16_t>{};
+		const auto no = kNoLabel < l.size() ? characters(l[kNoLabel]) : std::vector<std::uint16_t>{};
+		const render::Picture menu = yesNoPicture(*pen.look.art, *pen.look.font, yes, no, *s.answerCursor());
+		pasteOpaque(out, menu, kYesNoAt[0], kYesNoAt[1]);
+	}
+}
+
+}  // namespace
+
+render::Picture boxPicture(const BoxLook &look, const BoxScreen &s) {
+	render::Picture out = menuWindow(*look.art, kWindowColumns, kWindowRows);
+	if (look.art->windowColors.size() <= kShadow || !look.font || !look.species || !look.labels || !look.messages) {
+		return out;
+	}
+	const Pen pen{out, look};
+	if (s.inParty()) {
+		drawParty(pen, s);
+	} else {
+		drawBox(pen, s);
+	}
+	if (!s.menu().empty()) {
+		drawMenu(out, pen, s);
+	} else if (s.choosing()) {
+		drawChooser(out, pen, *s.choosing());
+	}
+	if (s.message()) {
+		drawMessage(out, pen, s);
+	}
+	return out;
+}
+
+}  // namespace pt::apps

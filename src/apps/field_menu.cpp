@@ -383,6 +383,14 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	if (const auto learnt = menus.takeMoveLearn()) {
 		failed(game.closeMoveLearn(*learnt));  // the move and slot written, or none
 	}
+	if (const auto asked = menus.takeBoxRequest()) {
+		const auto refused = game.boxAsk(*asked);
+		failed(refused.transform([](const auto &) {}));
+		menus.answerBoxes(refused.value_or(std::nullopt), game.boxesShown());
+	}
+	if (menus.takeBoxesEnded()) {
+		failed(game.closeBoxes());
+	}
 	if (const auto flight = menus.takeFly()) {
 		failed(game.use(sim::PartyUse::Fly, flight->first, flight->second));
 	}

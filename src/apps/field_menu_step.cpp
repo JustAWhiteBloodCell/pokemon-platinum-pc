@@ -117,6 +117,14 @@ void FieldMenus::openScreens(const Game &game) {
 			learnEnded_ = std::optional<MoveLearnt>{};  // the move is given up
 		}
 	}
+	if (game.scripts().screen != script::Screen::Boxes) {
+		boxes_.reset();  // a state loaded without 171's screen closes it
+	} else if (!boxes_ && !boxesEnded_) {
+		if (auto opened = openBoxes(game); !opened) {
+			boxError_ = opened.error();
+			boxesEnded_ = true;
+		}
+	}
 	if ((!asked || asked->closed) && !hatchNaming_) {
 		naming_.reset();  // a state loaded without 187's screen closes it
 	} else if (!naming_ && !named_ && asked->stoneWord) {
@@ -282,6 +290,14 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 		return true;  // the black screen after the scene takes the keys
 	}
 	if (stepContest(pressed)) {
+		return true;
+	}
+	if (boxes_) {
+		boxes_->step(pressed);
+		if (boxes_->ended()) {
+			boxesEnded_ = true;
+			boxes_.reset();
+		}
 		return true;
 	}
 	if (learn_) {
@@ -566,6 +582,35 @@ rom::Result<void> FieldMenus::openMoveLearn(const Game &game) {
 	setup.letterFrames = letterFrames_;
 	learnMoves_ = game.moveData();
 	learn_.emplace(std::move(setup));
+	return {};
+}
+
+// 171's screen (docs/design/boxes.md, Play): its mode from the script's screen word 0, banks 18 and 19, and the party
+// and boxes. Play closes the modes past withdraw before they get here (serveAtOnce).
+rom::Result<void> FieldMenus::openBoxes(const Game &game) {
+	const std::uint16_t mode = game.scripts().screenWords[0];
+	if (mode > static_cast<std::uint16_t>(BoxMode::Withdraw)) {
+		return std::unexpected(rom::Error{std::format("171's screen: mode {} is not made", mode)});
+	}
+	if (boxLabels_.empty()) {
+		const auto read = [&](std::uint16_t n, std::size_t needed) -> rom::Result<std::vector<formats::Message>> {
+			auto file = tree_->member(kBankArchive, n);
+			auto out = file ? formats::readBank(*file, font_.glyphs.size())
+							: std::unexpected(rom::Error{file.error().message});
+			if (out && out->size() < needed) {
+				return std::unexpected(rom::Error{std::format("171's screen: bank {} is short", n)});
+			}
+			return out;
+		};
+		auto labels = read(kBoxLabelBank, kBoxLabels);
+		auto messages = labels ? read(kBoxMessageBank, kBoxMessages) : std::unexpected(labels.error());
+		if (!messages) {
+			return std::unexpected(messages.error());
+		}
+		boxLabels_ = std::move(*labels);
+		boxMessages_ = std::move(*messages);
+	}
+	boxes_.emplace(static_cast<BoxMode>(mode), game.boxesShown());
 	return {};
 }
 

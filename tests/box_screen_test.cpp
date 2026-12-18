@@ -95,7 +95,7 @@ void withdraws() {
 	press(s, Action::Confirm);
 	PT_CHECK((s.request() == BoxRequest{BoxAsk::Release, 0, 0, false}));
 	s.answer(sim::boxes::Refusal::OnlyMove, shown(2));
-	PT_CHECK(s.message() == apps::kOnlyMoveMessage);
+	PT_CHECK(!s.message() && s.shown().party.size() == 2);
 	// B in the menu closes it.
 	press(s, Action::Confirm);
 	press(s, Action::Confirm);

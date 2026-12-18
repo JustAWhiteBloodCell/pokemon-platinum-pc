@@ -14,11 +14,10 @@
 namespace pt::apps {
 
 // The app's message bank and the messages it shows by their number in it (docs/re/boxes.md, The app); a refusal's
-// is its sim::boxes::Refusal, but the release's move search's, which is a guess. "Continue Box operations?", which B
-// asks, is 11 or 12 (`confirmed` as the text B shows; which number was not read).
+// is its sim::boxes::Refusal's, but the release's move search, whose message was not read: it shows none.
 inline constexpr std::uint16_t kBoxMessageBank = 19, kBoxLabelBank = 18;
-inline constexpr std::uint8_t kReleaseAskMessage = 2, kOnlyMoveMessage = 3, kPickMessage = 7, kChooseBoxMessage = 19,
-							  kContinueMessage = 12;
+inline constexpr std::size_t kBoxMessages = 46, kBoxLabels = 80;
+inline constexpr std::uint8_t kReleaseAskMessage = 2, kPickMessage = 7, kContinueMessage = 12, kChooseBoxMessage = 19;
 
 // The modes 171 opens it in (docs/re/boxes.md, Command 171); only these two are made.
 enum class BoxMode : std::uint8_t { Deposit = 0, Withdraw = 1 };

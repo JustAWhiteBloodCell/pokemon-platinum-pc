@@ -428,7 +428,7 @@ target_link_libraries(pt_new_save PRIVATE pt_play_core pt_new_game pt_rom)
 add_executable(play_test tests/play_test.cpp tests/play_battle_test.cpp tests/play_berries_test.cpp tests/play_field_test.cpp tests/play_companion_test.cpp
 	tests/play_saves_test.cpp
 	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp
-	tests/play_map_block_test.cpp)
+	tests/play_map_block_test.cpp tests/play_boxes_test.cpp)
 target_link_libraries(play_test PRIVATE pt_play_core pt_field_menu pt_swirl_screen)
 target_compile_definitions(play_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME play COMMAND play_test)
@@ -459,7 +459,7 @@ target_link_libraries(town_map_test PRIVATE pt_town_map)
 add_test(NAME town_map COMMAND town_map_test)
 add_library(pt_field_menu STATIC src/apps/field_menu.cpp src/apps/field_menu_items.cpp src/apps/field_menu_overlays.cpp src/apps/field_menu_step.cpp
 	src/apps/field_menu_windows.cpp src/apps/hatch_screen.cpp src/apps/move_learn_screen.cpp src/apps/move_learn_view.cpp src/apps/contest_screen.cpp src/apps/contest_view.cpp src/apps/field_menu_contest.cpp src/apps/fame_screen.cpp src/apps/fame_screen_save.cpp src/apps/credits_screen.cpp src/apps/party_screen.cpp src/apps/party_screen_contest.cpp src/apps/party_give.cpp
-						  src/apps/party_medicine.cpp src/apps/party_machine.cpp)
+						  src/apps/party_medicine.cpp src/apps/party_machine.cpp src/apps/box_view.cpp)
 target_link_libraries(pt_field_menu PUBLIC pt_town_map pt_menu_draw pt_naming_screen pt_phrase_screen pt_autograph_screen pt_pocket_screen pt_dex_screen pt_card_screen pt_options_screen pt_play_core pt_battle_screen pt_battle_view_core pt_input)
 add_library(pt_game_audio STATIC src/apps/game_audio.cpp src/apps/game_audio_speaker.cpp)
 target_link_libraries(pt_game_audio PUBLIC pt_play_core pt_audio SDL3::SDL3)

@@ -18,6 +18,7 @@
 #include "apps/party_screen.h"
 #include "apps/play.h"
 #include "apps/autograph_view.h"
+#include "apps/box_view.h"
 #include "apps/credits_screen.h"
 #include "apps/fame_screen.h"
 #include "apps/fame_screen_save.h"
@@ -362,6 +363,17 @@ public:
 	[[nodiscard]] std::optional<std::optional<MoveLearnt>> takeMoveLearn() {
 		return std::exchange(learnEnded_, std::nullopt);
 	}
+	// 171's box screen while it is open (docs/design/boxes.md, Play), what it asks, once, and whether it has closed,
+	// once. The caller runs the request and answers it with what the boxes then hold, and closes the script's screen
+	// (Game::boxAsk, Game::closeBoxes).
+	[[nodiscard]] const std::optional<BoxScreen> &boxes() const { return boxes_; }
+	[[nodiscard]] std::optional<BoxRequest> takeBoxRequest() { return boxes_ ? boxes_->request() : std::nullopt; }
+	void answerBoxes(std::optional<sim::boxes::Refusal> refused, BoxesShown now) {
+		if (boxes_) {
+			boxes_->answer(refused, std::move(now));
+		}
+	}
+	[[nodiscard]] bool takeBoxesEnded() { return std::exchange(boxesEnded_, false); }
 	// 176's Hall of Fame scene while the game clear shows it (field-menus.md, The Hall of Fame), the cry its last step
 	// started, and whether it has ended. The credits follow it (The credits), and after them the game resets to the
 	// title.
@@ -541,6 +553,7 @@ private:
 	bool stepFieldMenuOpen(const Game &game, const input::Actions &pressed);
 	rom::Result<void> openHatch(const Game &game);
 	rom::Result<void> openMoveLearn(const Game &game);
+	rom::Result<void> openBoxes(const Game &game);
 	void openContest(const Game &game);
 	bool stepContest(const input::Actions &pressed);
 	rom::Result<bool> contestOverlay(render::Renderer &renderer);
@@ -582,6 +595,11 @@ private:
 	std::optional<std::optional<MoveLearnt>> learnEnded_;
 	std::shared_ptr<const render::Texture> learnTexture_;
 	std::optional<rom::Error> learnError_;
+	std::optional<BoxScreen> boxes_;
+	std::vector<formats::Message> boxLabels_, boxMessages_;  // banks 18 and 19, read as the screen first opens
+	std::shared_ptr<const render::Texture> boxTexture_;
+	bool boxesEnded_ = false;
+	std::optional<rom::Error> boxError_;
 	// The species' party icon, read once; none for eggs and forms (O49).
 	const PartyIcon *iconOf(std::uint16_t species);
 	// 187's screen with the member's icon and gender sign, faded (naming_screen.h).

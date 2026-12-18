@@ -13,9 +13,12 @@ constexpr std::uint8_t kPartyColumns = 2, kBoxColumns = 6, kYes = 0, kNo = 1;
 
 bool pressed(const input::Actions &p, Action a) { return input::has(p, a); }
 
-// The message a refusal shows.
-std::uint8_t messageOf(sim::boxes::Refusal r) {
-	return r == sim::boxes::Refusal::OnlyMove ? kOnlyMoveMessage : static_cast<std::uint8_t>(r);
+// The message a refusal shows, if any.
+std::optional<std::uint8_t> messageOf(sim::boxes::Refusal r) {
+	if (r == sim::boxes::Refusal::OnlyMove) {
+		return std::nullopt;
+	}
+	return static_cast<std::uint8_t>(r);
 }
 
 }  // namespace

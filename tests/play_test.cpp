@@ -504,6 +504,7 @@ void playersRom() {
 	phraseServed(*image, options);
 	autographServed(*image, options);
 	moveLearnClosed(*image, options);
+	boxesServed(*image, options);
 	dayCareServed(*image, options);
 	orbReturned(*image, options);
 	eggHatched(*image);
