@@ -16,15 +16,8 @@ play fills from the zones' data), as the field keeps the zone grid's tile.
 ## What play lacks today
 
 The scripts of these zones play: every command they use has a meaning (script-commands/700-799.md and 800-899.md).
-What stops the story is the field side the overlay adds to the walk:
-
-- **Step triggers and sequences.** Most of the story's counter, variable 0x4055, is set by sequences that a step on a
-  trigger tile starts, not by the zones' scripts. `FieldWorld::trigger` reads only event files, and only zone 573 has
-  one, so play stops at 0x4055 = 1.
-- **Planes.** In zones 574-577 and 583 the player walks on walls and a ceiling. Where the player may step there comes
-  from the regions' grids, not the map.
-- **Plane transitions, the hop on 0x5A-0x5D, the lifts between zones, and the fixed spots** in 581 and 582 that are
-  the only ways between those zones.
+The field side the overlay adds (planes, transitions, step triggers and sequences, lifts, wall walks, fixed spots and
+the hop) is built; how far play gets with it is in The walk. Not built: the view.
 
 ## Parts
 
@@ -34,7 +27,8 @@ What stops the story is the field side the overlay adds to the walk:
 | Overlay tables | `src/sim/distortion_rom.cpp` | the trigger lists and their sequences, read from overlay 9, with tw_arc's zones |
 | Simulation | `src/sim/distortion.cpp`, `distortion_sequence.cpp`; state in `distortion_state.h` | `distortion::State` and the rules below; no rendering, input or platform |
 | Field hooks | `src/apps/play_distortion.cpp`, called from `play_step.cpp` | the simulation at the points listed below |
-| The hop in plane 1 | `scripts/field/step.lua` | not yet: `Motion::Leap` on 0x5A-0x5D in zones 573-583 |
+| The hop in plane 1 | `scripts/field/step.lua` | `Motion::Leap` on 0x5A-0x5D in zones 573-583 (input `distortion`) |
+| The walk | `src/apps/pt_walk_distortion.cpp` | play walked from the way in towards Giratina (The walk) |
 | View | later | the planes' camera turns, the player drawn on a wall, 801's effect, the floating scenery |
 
 ## State
@@ -138,6 +132,29 @@ there, which the triggers compare, is also open (asked of the explainer).
 it ends, sets 0x4055 to 9. It checks 573's lift too: a step down from grid (19, 43) rides into 574, the zone changing
 182 frames after the step ends and the ride ending 307 frames after, on (40, 257, 54) of the shared space, as the
 harness measured.
+
+## The walk
+
+`pt_walk_distortion ROM` walks the zones in play from 221's way in (573's grid (19, 43), 0x4055 at 1), without a window
+and without a route: from each place play stands still in it tries the four directions, a direction held until the
+place changes and then A held and tapped until play stands still again (scenes, sequences, rides). A place where the
+story moves on (0x4055, then the progress bits, then a zone further down the chain) is a milestone the search starts
+again from; a milestone it cannot leave is banned and the search goes back to the one before. `--from ZONE,X,Z,V`
+starts elsewhere with 0x4055 at V. It takes tens of minutes, so it is not a ctest.
+
+On the US ROM (2026-12-18) it reaches, in play: 573's scene (0x4055 2), the lift into 574 and 574's scenes (3, 4), 575's
+platforms and lift, 576's scene at grid (18, 20) after the hop (6), 579 through 576's lift at (49, 22), two of 579's
+three boulders (bits 10, 12, 13, 15), and 580. It does not reach Giratina: in 580, person 134 at (29, 42) stands before
+the lift down at (29, 48), and file 387's entry 2, which moves 134 away and sets 0x4055 to 7, never starts. What starts
+it is not known (`guess`: all three boulders, or 577's wall walk, which the walk never reached). From 576's scene the
+walk finds no way to 577's lifts; it stops at 576's (13, 46), a tile of behaviour 0x08 before two blocked tiles, whose
+meaning is asked of the explainer. So the Distortion World stays refused in `pt_story` (map-block kind 9). None of
+this route has been compared with the game in the harness.
+
+The walk found and fixed two faults of the simulation, which `distortion_test` (`platformRegions`) now checks:
+a hop in plane 1 (575's op 0) gave the player region 0, which the saved state then refused to load; and a platform's
+carry (op 1) kept the old region and plane when the new tile is in no region's box (575's platforms down to height
+1, now the normal map) or on a blocked cell of one (now that region).
 
 ## Checks
 

@@ -116,10 +116,15 @@ Result<Step> travel(Context &c) {
 		c.field.x += c.op.move.x;
 		c.field.z += c.op.move.z;
 		c.field.y += c.op.move.y * FieldWorld::kTileUnits;
-		if (const auto r = regionAt(c.zone, to)) {
-			c.state.region = *r;
-			c.state.plane = planeOf(c.zone.data.regions[*r].face);
+		// The region is picked again: one open at the tile, else one whose box holds it (a platform over a gap); a tile
+		// in no region's box is the normal map's (575's platforms down to height 1).
+		c.state.region = regionAt(c.zone, to);
+		for (std::size_t k = 0; !c.state.region && k < c.zone.data.regions.size(); ++k) {
+			if (cell(c.zone, k, to)) {
+				c.state.region = static_cast<std::uint8_t>(k);
+			}
 		}
+		c.state.plane = c.state.region ? planeOf(c.zone.data.regions[*c.state.region].face) : Plane::Normal;
 	}
 	return Step::Done;
 }

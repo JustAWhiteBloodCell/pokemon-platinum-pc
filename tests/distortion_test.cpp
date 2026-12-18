@@ -268,6 +268,36 @@ void platforms() {
 	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == -1);  // a person's action is not built
 }
 
+// The region a carry picks (575's platforms, found by distortion_walk_test): onto a blocked cell of a floor, that
+// floor's region; down out of every region's box, the normal map with no region; and a hop there keeps none.
+void platformRegions() {
+	Zone z = zone();
+	Tables tables;
+	Op across = op(1);
+	across.object = 1;
+	across.carry = true;
+	across.move = {0, 0, -1};
+	across.speed = {0, 0, 16 << 12};
+	Op down = across;
+	down.move = {0, -8, 0};
+	down.speed = {0, 16 << 12, 0};
+	Op hop = op(0, kPlayerPerson);
+	hop.action = 0x75;
+	tables.sequences = {{across, kEnd}, {down, kEnd}, {hop, kEnd}};
+	script::ScriptState scripts;
+	FieldState f = at({3, kHeight, 6});
+	State s;
+	s.plane = Plane::Floor;
+	s.region = 1;
+	s.sequence = Running{0};
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) > 0 && f.z == 5 && s.region == 0 && s.plane == Plane::Floor);
+	s.sequence = Running{1};
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) > 0 && f.y == (kHeight - 8) * FieldWorld::kTileUnits);
+	PT_CHECK(!s.region && s.plane == Plane::Normal);
+	s.sequence = Running{2};
+	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) > 0 && f.z == 2 && !s.region && s.plane == Plane::Normal);
+}
+
 // Ops 2 and 3 ask for listed people (op 2's of this zone or the next); 7 waits out its effect; 12 plays a boulder
 // and sets its bits; 11 is Giratina.
 void people() {
@@ -611,6 +641,7 @@ int main() {
 	conditions();
 	spots();
 	platforms();
+	platformRegions();
 	people();
 	parses();
 	saved();

@@ -163,7 +163,10 @@ void move(const Zone &zone, FieldState &field, State &state) {
 			at = next(state.plane, at, field.facing);
 		}
 		if (tiles != 0) {
-			state.region = regionFor(zone, state, at).value_or(state.region.value_or(0));
+			// The normal map has no region (distortion-world.md, State): a hop there (575's op 0) keeps none.
+			if (state.plane != Plane::Normal) {
+				state.region = regionFor(zone, state, at).value_or(state.region.value_or(0));
+			}
 			place(zone, field, at);
 		}
 	}

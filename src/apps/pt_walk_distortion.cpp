@@ -1,0 +1,226 @@
+// Walks the Distortion World in play, from the way in to Giratina, without a window (docs/design/distortion-world.md,
+// The walk): a search over the places play stands still in, trying each direction from each with A held for the
+// scenes. Each place where the story moves on (0x4055, the progress bits, a zone further down) is a milestone the
+// search starts again from; a milestone it cannot leave is banned and the search goes back to the one before. It holds
+// no route: play's own rules find the way each run. It ends at 0 once 0x4055 reaches the value 582's last trigger
+// sets, else at 1 with where it stopped. Long: tens of minutes; not a ctest.
+//
+// usage: pt_walk_distortion ROM [--rules DIR] [--from ZONE,X,Z,PROGRESS] [--most PLACES] [--seen]
+//   --from   start there with 0x4055 at PROGRESS (default 221's way in: 573, (19, 43), 1)
+//   --most   places tried before it gives up (default 60000)
+//   --seen   list the places of the last milestone's search at the end
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cstdio>
+#include <cstdlib>
+#include <deque>
+#include <set>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <vector>
+
+#include "apps/play.h"
+#include "script/state.h"
+#include "sim/distortion.h"
+
+using namespace pt;
+
+namespace {
+
+// The story's counter and its value once 582's last trigger has played (distortion-world.md, The story's chain), and
+// the way in: 221's warp puts the player in 573 on its grid's (19, 43), facing down, with the counter at 1.
+constexpr std::uint16_t kProgress = 0x4055, kStart = 1, kGoal = 13, kZone = 573;
+constexpr std::int32_t kStartX = 19, kStartZ = 43;
+// Frames a direction is held at most, and frames a step's aftermath (a script, a sequence, a ride) may take, A held
+// and tapped every kTap frames for the scenes' messages.
+constexpr int kHold = 40, kSettle = 20000, kTap = 8;
+constexpr std::size_t kMostPlaces = 60000;
+constexpr std::uint8_t kNoRegion = 0xFF;
+// The zones in the order the story goes down them (distortion-world.md, Lifts).
+constexpr std::array<std::uint16_t, 9> kChain{573, 574, 575, 576, 577, 579, 580, 581, 582};
+
+struct Place {
+	std::uint16_t zone;
+	std::int32_t x, y, z;
+	std::uint8_t plane, region;
+	std::uint32_t bits;
+	std::uint16_t lifts, progress;
+	auto operator<=>(const Place &) const = default;
+};
+
+std::uint16_t progressOf(const apps::Game &g) { return script::variable(g.scripts(), kProgress).value_or(0); }
+
+Place placeOf(const apps::Game &g) {
+	const sim::FieldState &s = g.state();
+	return {s.zone,
+			s.x,
+			s.y,
+			s.z,
+			static_cast<std::uint8_t>(s.distortionField.plane),
+			s.distortionField.region.value_or(kNoRegion),
+			s.distortion,
+			s.distortionField.liftBits,
+			progressOf(g)};
+}
+
+// How far on the story is: the counter, then the progress bits set, then the zone's place in the chain.
+std::tuple<int, int, int> scoreOf(const Place &p) {
+	const auto at = std::ranges::find(kChain, p.zone);
+	return {p.progress, std::popcount(p.bits), static_cast<int>(at - kChain.begin())};
+}
+
+void say(const char *what, const Place &p) {
+	std::printf("pt_walk_distortion: %s zone %d (%d, %d, %d) plane %d: 0x4055 = %d, bits 0x%x, lifts 0x%x\n", what,
+				p.zone, p.x, p.y / sim::FieldWorld::kTileUnits, p.z, p.plane, p.progress, p.bits, p.lifts);
+}
+
+bool still(const apps::Game &g) {
+	return g.state().motion == sim::Motion::Stand && g.scripts().contexts.empty() &&
+		   !sim::distortion::busy(g.state().distortionField) && !g.wild().battle;
+}
+
+// Steps with no direction, A held and tapped, until play stands still; false on an error, a battle or no end.
+bool settle(apps::Game &g) {
+	for (int k = 0; k < kSettle; ++k) {
+		if (g.wild().battle) {
+			return false;
+		}
+		if (k > 1 && still(g)) {
+			return true;
+		}
+		if (!g.step(sim::FieldInput{}, k % kTap == 0, true)) {
+			return false;
+		}
+	}
+	return false;
+}
+
+// A direction held until the place changes or something starts, then settled.
+bool go(apps::Game &g, std::int8_t dx, std::int8_t dz) {
+	const Place from = placeOf(g);
+	for (int k = 0; k < kHold; ++k) {
+		if (!g.step(sim::FieldInput{.dx = dx, .dz = dz})) {
+			return false;
+		}
+		if (placeOf(g) != from || !g.scripts().contexts.empty() || sim::distortion::busy(g.state().distortionField)) {
+			break;
+		}
+	}
+	return settle(g);
+}
+
+int fail(const std::string &message) {
+	std::fprintf(stderr, "pt_walk_distortion: %s\n", message.c_str());
+	return 2;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+	std::setvbuf(stdout, nullptr, _IOLBF, 0);
+	if (argc < 2) {
+		return fail("usage: pt_walk_distortion ROM [--rules DIR] [--from ZONE,X,Z,PROGRESS] [--most PLACES] [--seen]");
+	}
+	auto image = rom::Image::load(argv[1]);
+	if (!image) {
+		return fail(image.error().message);
+	}
+	apps::PlayOptions options;
+	options.rules = "scripts/field";
+	options.zone = kZone;
+	options.at = std::array<std::int32_t, 2>{kStartX, kStartZ};
+	options.facing = sim::Facing::Down;
+	std::uint16_t progress = kStart;
+	std::size_t most = kMostPlaces;
+	bool listSeen = false;
+	for (int i = 2; i < argc; ++i) {
+		const std::string_view arg = argv[i];
+		const char *value = i + 1 < argc ? argv[i + 1] : "";
+		if (arg == "--rules") {
+			options.rules = value;
+			++i;
+		} else if (arg == "--from") {
+			int zone = 0, x = 0, z = 0, v = 0;
+			if (std::sscanf(value, "%d,%d,%d,%d", &zone, &x, &z, &v) != 4) {
+				return fail("--from wants ZONE,X,Z,PROGRESS");
+			}
+			options.zone = static_cast<std::uint16_t>(zone);
+			options.at = std::array<std::int32_t, 2>{x, z};
+			progress = static_cast<std::uint16_t>(v);
+			++i;
+		} else if (arg == "--most") {
+			most = std::strtoul(value, nullptr, 10);
+			++i;
+		} else if (arg == "--seen") {
+			listSeen = true;
+		} else {
+			return fail("unknown option " + std::string(arg));
+		}
+	}
+	if (auto set = script::setVariable(options.scripts, kProgress, progress); !set) {
+		return fail(set.error().message);
+	}
+	auto game = apps::Game::create(*image, options);
+	if (!game) {
+		return fail(game.error().message);
+	}
+	apps::Game &g = **game;
+	if (!settle(g)) {
+		return fail("play does not stand still at the start");
+	}
+	constexpr std::array<std::array<std::int8_t, 2>, 4> kWays{{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}};
+	std::vector<std::pair<Place, std::vector<std::uint8_t>>> milestones{{placeOf(g), g.save()}};
+	std::set<Place> banned;
+	std::deque<std::vector<std::uint8_t>> queue{milestones.back().second};
+	std::set<Place> seen{milestones.back().first};
+	std::size_t tried = 0;
+	while (progressOf(g) < kGoal && tried < most) {
+		if (queue.empty()) {
+			if (milestones.size() < 2) {
+				break;
+			}
+			banned.insert(milestones.back().first);
+			milestones.pop_back();
+			say("back to", milestones.back().first);
+			queue = {milestones.back().second};
+			seen = {milestones.back().first};
+		}
+		const std::vector<std::uint8_t> here = std::move(queue.front());
+		queue.pop_front();
+		for (const auto &[dx, dz] : kWays) {
+			if (auto loaded = g.load(here); !loaded) {
+				return fail(loaded.error().message);
+			}
+			++tried;
+			if (!go(g, dx, dz)) {
+				continue;
+			}
+			const Place p = placeOf(g);
+			if (banned.contains(p) || !seen.insert(p).second) {
+				continue;
+			}
+			if (scoreOf(p) > scoreOf(milestones.back().first)) {
+				std::printf("pt_walk_distortion: after %zu places:\n", tried);
+				say("on to", p);
+				milestones.emplace_back(p, g.save());
+				queue.clear();
+				seen = {p};
+			}
+			queue.push_back(g.save());
+			if (p.progress >= kGoal) {
+				break;
+			}
+		}
+	}
+	const Place &last = milestones.back().first;
+	say(last.progress >= kGoal ? "reached Giratina in" : "stopped in", last);
+	std::printf("pt_walk_distortion: %zu places tried, %zu milestones\n", tried, milestones.size());
+	if (listSeen) {
+		for (const Place &p : seen) {
+			say("seen", p);
+		}
+	}
+	return last.progress >= kGoal ? 0 : 1;
+}

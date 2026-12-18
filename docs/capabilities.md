@@ -66,7 +66,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | town-map | town map, fly destination | docs/re/town-map.md docs/design/town-map.md src/apps/town_map* src/formats/town_map* tests/town_map_test.cpp tools/harness/town_map_* tools/re/check_town_map.py |
 | packaging | release build, flatpak, bundle, steam deck | packaging/* tools/package.py tools/packaging/* .github/workflows/* docs/design/release.md src/apps/rom_pick* tests/rom_pick_test.cpp |
 | frontier | battle frontier, frontier script, frontier facility | docs/re/frontier* docs/design/frontier* src/formats/frontier* src/frontier/* tests/frontier* tools/re/check_frontier* tools/harness/frontier_* |
-| distortion-world | distortion world, torn world, plane change | docs/re/distortion-world* docs/design/distortion-world* src/formats/tornworld* src/sim/distortion* tests/distortion* tests/tornworld* tools/re/check_tornworld* tools/harness/distortion_* |
+| distortion-world | distortion world, torn world, plane change | docs/re/distortion-world* docs/design/distortion-world* src/formats/tornworld* src/sim/distortion* tests/distortion* tests/tornworld* tools/re/check_tornworld* tools/harness/distortion_* src/apps/pt_walk_distortion* |
 | map-blocks | map-block kind, gym puzzle, Canalave lifts, Hearthome dark rooms, Veilstone bags | docs/re/map-blocks* docs/design/map-blocks* src/sim/map_block* tests/map_block* tools/harness/map_block_* |
 | story-report | story order, refusal report by place | src/apps/pt_story* docs/re/story-order.md tools/harness/story_* |
 | boxes | pc box, box storage, deposit, withdraw, release a Pokémon | docs/re/boxes* docs/design/boxes* src/sim/boxes* src/apps/box_screen* src/apps/box_view* tests/boxes* tests/box_screen* tools/harness/box_* |
