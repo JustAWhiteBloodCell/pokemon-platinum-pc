@@ -105,3 +105,16 @@ of 86.
 double battle. For the AI: equal speeds (flag 0's compare draws there), hold effect 107 on either battler, and flag
 2's draws at a Taunted target (one at 100 for +1, and another when its last move had power, `likely`).
 
+## Present
+
+**Effect 122** (Present 217) makes one draw before the accuracy draw and keeps its low byte: below 102 the move is a
+hit of power 40, below 178 of power 80, below 204 of power 120, and these play as any hit. Otherwise it heals the
+target by a quarter of its maximum HP, at least 1: an accuracy draw, then no critical or damage draws; a pass if
+it heals and one at the end. At full HP it heals nothing. The explainer:
+`~/pt-explainer/out/present-conversion2-miracleeye.txt`.
+`confirmed`: `battle_turns.py`'s present cases, the player's Present against the wild Starly at 200 and at 120 of
+200 HP: 14 cases, 70 of 70 turns the same. With no heal, 44 of 53; with no heal band, 32 of 43; with the 40 and 80
+bands swapped, 7 of 21.
+
+**Not measured, refused by the engine:** a double battle; the trainer AI with it; a target under Heal Block (Heal
+Block is not played).

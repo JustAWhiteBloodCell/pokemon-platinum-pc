@@ -2906,6 +2906,12 @@ CASES.update({f"burst7-{at}-{k}": Case(TRAINER, (0xEE000000 + 0x4D5E6F7 * k + i 
                                        {**LONG, (1, 0x0C): u16(33) + u16(368), (1, 0x2C): bytes([35, 10]), **edit},
                                        flags=0x07)
               for i, (at, edit) in enumerate(BURST_AI.items()) for k in range(5)})
+# Present (217, effect 122; battle-moves-2.md, Present): the player's against the wild Starly at 200 HP, and at 120
+# of 200 so a heal shows.
+PRESENT = 217
+CASES.update({f"present-{at}-{k}": Case(WILD, (0xEF800000 + 0x4D5E6F7 * k + i * 0x10000) & 0xFFFFFFFF, None, 5,
+                                        {**LONG, **player_move(PRESENT, 15), **edit})
+              for i, (at, edit) in enumerate({"full": {}, "hurt": {(1, HP): u16(120)}}.items()) for k in range(8)})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

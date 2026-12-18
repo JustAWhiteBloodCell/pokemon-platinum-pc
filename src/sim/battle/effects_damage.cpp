@@ -117,6 +117,43 @@ Result<void> playMagnitude(Context &c) {
 	return playDamage(rolledContext);
 }
 
+// Present's bands (battle-moves-2.md, Present): a draw's low byte below each bound gives that power; at or past the
+// last, a heal of the target by a quarter of its maximum HP.
+constexpr std::uint32_t kPresentByte = 0xFF;
+constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 3> kPresentBands{{{102, 40}, {178, 80}, {204, 120}}};
+constexpr std::uint32_t kPresentHealShare = 4;
+
+// Present (battle-moves-2.md, Present): one draw before the accuracy draw picks a power, and the move plays as a hit
+// of that power; or it heals the target, after the accuracy draw, with no critical or damage draws.
+Result<void> playPresent(Context &c) {
+	const std::uint32_t roll = c.state.rng.next() & kPresentByte;
+	const auto *band = std::ranges::find_if(kPresentBands, [&](const auto &b) { return roll < b.first; });
+	if (band != kPresentBands.end()) {
+		Move rolled = c.move;
+		rolled.power = band->second;
+		Context rolledContext{.state = c.state, .who = c.who, .choice = c.choice, .move = rolled, .data = c.data,
+		                      .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+		                      .previous = c.previous};
+		return playDamage(rolledContext);
+	}
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	Battler &foe = c.state.battlers[target];
+	Action a = actionOf(c, target);
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	a.hit = *hit;
+	if (a.hit && foe.hp < foe.maxHp) {
+		const std::uint32_t heal = std::max<std::uint32_t>(foe.maxHp / kPresentHealShare, 1);
+		foe.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(foe.hp + heal, foe.maxHp));
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Tri Attack (battle-moves.md, Tri Attack): one draw, before the accuracy draw, picks the chance it carries; then it
 // plays as a hit with that chance.
 constexpr std::array kTriAttackChances{Effect::BurnChance, Effect::FreezeChance, Effect::ParalysisChance};

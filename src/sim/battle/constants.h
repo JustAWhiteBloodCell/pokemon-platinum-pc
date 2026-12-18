@@ -79,7 +79,7 @@ enum class Effect : std::uint16_t {
 	LevelDamage = 87,
 	Psywave = 88,  // the user's level times 5 to 15, over 10, from a draw
 	Counter = 89,  // twice the last physical hit taken this turn, at its dealer
-	LockOn = 94,
+	LockOn = 94, Present = 122,
 	MeanLook = 106,
 	Minimize = 108,  // evasion one stage up, and the user marked
 	Foresight = 113,
