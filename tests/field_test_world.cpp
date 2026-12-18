@@ -244,6 +244,15 @@ void warps() {
 	PT_CHECK(r.state.zone == 1 && r.state.facing == Facing::Down);
 	r.step(down);
 	PT_CHECK(r.state.zone == 0 && r.state.x == 10 && r.state.z == 10);
+	// The side exit (0x62) and the lower exit (0x6F) warp only on their own direction, pressed on the tile.
+	for (const auto &[x, key, facing] : {std::tuple{4, right, Facing::Right}, std::tuple{7, down, Facing::Down}}) {
+		Run e;
+		e.state = {1, x, facing == Facing::Down ? 6 : 7, fx(2), facing, Motion::Stand, 0, 0, 1};
+		e.hold(key);
+		PT_CHECK(e.state.zone == 1 && e.state.x == (facing == Facing::Down ? 7 : 5) && e.state.z == 7);
+		e.step(key);
+		PT_CHECK(e.state.zone == 0 && e.state.x == 10 && e.state.z == 10);
+	}
 
 	// 645: a warp sent elsewhere leads to its new zone's warp of the same arrival; a change for a warp the zone does
 	// not have is dropped; the save holds the changes, and a new zone drops them.

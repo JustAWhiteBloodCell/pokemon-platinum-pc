@@ -105,6 +105,9 @@ public:
 			// The warp back stands on an exit mat with a wall below, as in the game's rooms.
 			auto b = std::make_shared<formats::Block>(*block({{3, 8}}, fx(2), fx(2)));
 			b->permissions[7 * 32 + 3] = 0x0065;
+			// Two more warps back: a side exit taken going right (0x62) at (5, 7), a lower exit (0x6F) at (7, 7).
+			b->permissions[7 * 32 + 5] = 0x0062;
+			b->permissions[7 * 32 + 7] = 0x006F;
 			return sim::FieldGrid{1, 1, {}, {b}};
 		}
 		// For trainer sight: a wall at (5, 28), behaviour 0xFF at (7, 28) and a south wall (0x33) at (9, 28).
@@ -121,7 +124,7 @@ public:
 		if (zone == 0)
 			return std::vector<formats::Warp>{{10, 10, 1, 0}};
 		if (zone == 1)
-			return std::vector<formats::Warp>{{3, 7, 0, 0}};
+			return std::vector<formats::Warp>{{3, 7, 0, 0}, {5, 7, 0, 0}, {7, 7, 0, 0}};
 		if (zone == 3)
 			return std::vector<formats::Warp>{{40, 1, 0, 0}};
 		return std::vector<formats::Warp>{};

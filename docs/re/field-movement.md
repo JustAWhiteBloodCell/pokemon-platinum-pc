@@ -408,14 +408,18 @@ player ends up:
   on the door outside 46 frames later, then steps one tile out of it on their own.
 - **Stairs (0x5E, 0x5F)**: the same, walking off right from 0x5E and left from 0x5F (make_states.py's run: the bedroom
   and the rival's house; `likely` for other stairs, only these three were tried).
+- **Side and lower exits (0x62, 0x6C, 0x63, 0x6D, 0x6F)**: the same, walking off right from 0x62 and 0x6C, left from
+  0x63 and 0x6D, down from 0x6F (`confirmed` by `tools/harness/field_exits.py`: zone 109's (10, 7) and (1, 7), zone
+  33's (63, 754), zone 3's (128, 758), zone 45's (300, 795): a step onto the tile stays in the zone, the press after
+  it changes zone).
 - **Doors outside**: walking into the door tile from below warps (make_states.py's run, both houses).
 - **Plain tiles (behaviour 0)**: a walk onto a warp's tile does not warp: Hearthome's Gym (zone 91), across (3, 17)
   (`tools/harness/field_gym_leftover.py`), and onto (1, 17), zone 21's (15, 3) and zone 559's (60, 62) in scratch
   runs of the same kind. 54 warps of the ROM stand on such tiles; the engine does not take them either.
 
-Of the ROM's 1,213 warps, 389 sit on 0x65, 0x5E or 0x5F tiles. The rest sit on a dozen other behaviours (0x6E 189,
-0x69 177, 0x6F 107, 0x6A, 0x6D, 0x6C 70-odd each, 0x67, 0x62, 0x63, 0x6B, 0x2C, 0x60) and 54 on behaviour 0: the
-engine takes those on the dozen others on stepping onto the tile (`guess`, question 8), and never those on behaviour
+Of the ROM's 1,213 warps, 389 sit on 0x65, 0x5E or 0x5F tiles, and some 330 on the side and lower exits above. The
+rest sit on other behaviours (0x6E 189, 0x69 177, 0x6A, 0x67, 0x6B, 0x2C, 0x60) and 54 on behaviour 0: the engine
+takes those on the others on stepping onto the tile (`guess`, question 8), and never those on behaviour
 0. A warp a script moved (394) follows the same rule at its new tile (`guess`). A blocked tile (bit 15) is entered
 only while a warp stands on it, so a warp moved away closes its old tile: `confirmed` by
 `tools/harness/field_signs.py` at Valley Windworks' door (zone 200, (243, 654), 0x8069), whose level script moves the

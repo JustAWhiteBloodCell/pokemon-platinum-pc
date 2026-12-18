@@ -21,9 +21,13 @@ local BLOCKED = 0x8000  -- bit 15 of the permission word (maps.md: a guess)
 local BEHAVIOUR = 0xFF  -- the permission word's low byte: the tile's behaviour (maps.md)
 local SENT_WARPS = 4  -- the warps command 645 can send elsewhere, the zone's first
 local TILE_Z_SHIFT = 16  -- a moved warp's tile, x | z << 16
--- Tiles whose warp is taken by walking off them in one direction, not by stepping on: the exit mat (down) and the two
--- kinds of stairs (field-movement.md, Warps: confirmed for the mat, likely for the stairs).
-local EXITS = { [0x65] = DOWN, [0x5E] = RIGHT, [0x5F] = LEFT }  -- behaviour -> the direction that takes the warp
+-- Tiles whose warp is taken by walking off them in one direction, not by stepping on: the exit mat (down), the two
+-- kinds of stairs, and the side and lower exits 0x62, 0x6C (right), 0x63, 0x6D (left) and 0x6F (down)
+-- (field-movement.md, Warps: confirmed for the mat and the side and lower exits, likely for the stairs).
+local EXITS = {  -- behaviour -> the direction that takes the warp
+	[0x65] = DOWN, [0x5E] = RIGHT, [0x5F] = LEFT,
+	[0x62] = RIGHT, [0x6C] = RIGHT, [0x63] = LEFT, [0x6D] = LEFT, [0x6F] = DOWN,
+}
 -- A warp on a plain tile is never taken by stepping onto it (field-movement.md, Warps).
 local PLAIN = 0
 -- Ledges: the tile is jumped over, two tiles in all, in the one direction it names, walking or on the bike
