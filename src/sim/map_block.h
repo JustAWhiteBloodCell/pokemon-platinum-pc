@@ -111,4 +111,11 @@ inline constexpr std::uint16_t kSlideBase = 61, kSlideTile = 16, kSlideAfter = 1
 	return static_cast<std::uint16_t>(kSlideBase + kSlideTile * tiles);
 }
 
+// Kind 2, the Hearthome Gym's dark rooms (map-blocks.md, Kind 2): once the ordinary sight finds no one, a trainer
+// (sight kind 1 or 2, not beaten) is seen when it stands 1 to kDarkRange tiles ahead of the player, the way the player
+// faces, with nothing between; it looks back the other way. The first such person in order, if any.
+inline constexpr std::uint8_t kDarkRange = 2;
+[[nodiscard]] Result<std::optional<Seen>> darkSight(FieldWorld &world, const FieldState &state,
+													const script::ScriptState &scripts);
+
 }  // namespace pt::sim::map_block

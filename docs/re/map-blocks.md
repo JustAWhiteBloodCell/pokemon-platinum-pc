@@ -9,12 +9,37 @@ reading (`map-block-kinds.txt`, `canalave-kind3.txt`) says where to look; each c
 | Kind | Where | Set by | Here |
 |---|---|---|---|
 | 1 | the Pastoria Gym's water | 367 | [field-movement](field-movement.md) |
-| 2 | the Hearthome Gym | 369 | not made |
+| 2 | the Hearthome Gym | 369 | below |
 | 3 | the Canalave Gym's lifts | 371 | below |
 | 4 | the Veilstone Gym's bags | 372 | below |
 | 5 | the Sunyshore Gym's walkways | 373 | [field-movement](field-movement.md) |
 | 7 | the lifts of 603 and 604 | 603 | [field-movement](field-movement.md) |
 | 9 | the Distortion World | 754 | [distortion-world](distortion-world.md) |
+
+## Kind 2: the Hearthome Gym
+
+`likely`. The run below agrees with every case the explainer named (`hearthome-kind2-sight.txt`), but only one trainer
+was run. The harness is `tools/harness/map_block_dark.py`, from the test-bed script with a warp (190) into zone 89 near
+its trainer (event 0) with the player facing a set way and then standing still. A sighting is seen as the sight
+script's command 184 running. Zones 89, 90, 93 and 95 run 369 as they load.
+
+**The dark rooms' sight.** On an idle frame, once the ordinary sight (trainer-sight.md) has found no one, a trainer
+(sight kind 1 or 2, not beaten) is also seen when it stands 1 or 2 tiles ahead of the player, the way the player
+faces, with nothing between; script 3928 starts as for any sighting. The trainer's own facing does not matter. Seen
+with the trainer at (12, 7) facing left:
+
+| Player | Facing | Trainer | Seen at frame | By |
+|---|---|---|---|---|
+| (12, 8) | up | (12, 7), 1 ahead | 129, the first idle frame | the dark rooms' sight |
+| (11, 7) | up | (12, 7), to the right | 129 | the ordinary sight (it faces left) |
+| (12, 8) | left | (12, 7), above | 155, 5 frames after it turned down | the ordinary sight |
+| (10, 8) | right | (12, 8), 2 ahead after a step | 167, 17 frames after the step began | the dark rooms' sight |
+| (11, 9) | down | (12, 7), then (12, 8) | none in 540 frames | — |
+| (11, 9) | up | (11, 8), 1 ahead after a step | 311 | the dark rooms' sight |
+
+The trainers walk at random (movement code 3 after a walk-up, the field's random draws, the explainer). So the frames
+of a sighting depend on the seed (`likely`), and the harness reads them only from the trainer's steps. Whether a
+double trainer is seen this way, and how, is not run; the engine takes it as one trainer (`guess`).
 
 ## Kind 3: the Canalave Gym
 

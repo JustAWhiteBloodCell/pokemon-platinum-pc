@@ -389,7 +389,8 @@ void flow3() {
 		ls.liftUp = true;
 		PT_CHECK(script::load(script::save(ls)) == ls);
 		PT_CHECK(script::start(ls, one(liftf), {0, 0, 0}) && script::step(ls, commands, one(liftf)));
-		PT_CHECK(!ls.liftUp && ls.contexts.empty());
+		PT_CHECK(!ls.liftUp && ls.hearthomeBlock && ls.contexts.empty());
+		PT_CHECK(script::load(script::save(ls)) == ls);
 		// 367 sets the Pastoria Gym's water to level 1; 372 and 369 leave no water.
 		Builder wf(1);
 		wf.entry(0);
@@ -397,7 +398,8 @@ void flow3() {
 		const Blob waterf = wf.done();
 		script::ScriptState ws;
 		ws.liftUp = true;
-		PT_CHECK(runAll(ws, waterf) && !ws.liftUp && ws.waterLevel == script::kStartingWaterLevel);
+		ws.hearthomeBlock = true;
+		PT_CHECK(runAll(ws, waterf) && !ws.liftUp && !ws.hearthomeBlock && ws.waterLevel == script::kStartingWaterLevel);
 		PT_CHECK(script::load(script::save(ws)) == ws);
 		Builder zf(1);
 		zf.entry(0);

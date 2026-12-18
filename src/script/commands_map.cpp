@@ -16,10 +16,11 @@ namespace pt::script {
 namespace {
 
 // 369, 372 and 367 (script-commands/300-399.md, Commands 369, 367 and 372): the map block is zeroed and given a kind.
-// 369's is the lift's and 372's kind 4, which nothing here reads: no lift is up and there is no water. 367's is the
-// Pastoria Gym's, with the water at kStartingWaterLevel. Save section 10's map block, emptied: no kind holds it.
+// 369's is kind 2, kept as `hearthomeBlock` for the dark rooms' sight, its lift down; 372's kind 4, which nothing here
+// reads: there is no water. 367's is the Pastoria Gym's, with the water at kStartingWaterLevel. Save section 10's map block, emptied: no kind holds it.
 void emptyMapBlock(ScriptState &s) {
 	s.liftUp = false;
+	s.hearthomeBlock = false;
 	s.waterLevel.reset();
 	s.rideLift.reset();
 	s.tramStop.reset();
@@ -30,6 +31,12 @@ void emptyMapBlock(ScriptState &s) {
 
 Result<Flow> onZeroMapBlock(Machine &m) {
 	emptyMapBlock(m.state());
+	return Flow::Continue;
+}
+
+Result<Flow> onSetHearthomeBlock(Machine &m) {
+	emptyMapBlock(m.state());
+	m.state().hearthomeBlock = true;
 	return Flow::Continue;
 }
 
@@ -503,7 +510,7 @@ void addMapCommands(Commands &c) {
 	c.set(Command::SetUpWalkways, onSetUpWalkways);
 	c.set(Command::TurnWalkways, onTurnWalkways);
 	c.set(Command::ResetGym, onResetGym);
-	c.set(Command::ResetLift, onZeroMapBlock);
+	c.set(Command::ResetLift, onSetHearthomeBlock);
 	c.set(Command::RideHearthomeLift, onRideLift370);
 	c.set(Command::SetMapKindTen, onZeroMapBlock);  // kind 10 holds no state the engine keeps
 	c.set(Command::TurnGym, onTurnGym);

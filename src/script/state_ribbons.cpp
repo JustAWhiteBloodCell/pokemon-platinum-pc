@@ -146,6 +146,7 @@ void saveRibbons(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, code, 2);
 	}
 	put(out, s.liftUp ? 1 : 0, 1);
+	put(out, s.hearthomeBlock ? 1 : 0, 1);
 	put(out, s.mapBlockBits ? 1 : 0, 1);
 	put(out, s.mapBlockBits.value_or(0), 4);
 	put(out, s.screenEffect ? 1 : 0, 1);
@@ -449,6 +450,11 @@ Result<void> loadRibbons(Reader &r, ScriptState &s) {
 		return fail("the script state has a bad lift");
 	}
 	s.liftUp = liftUp == 1;
+	const auto hearthome = r.get(1);
+	if (hearthome > 1) {
+		return fail("the script state has a bad map block kind");
+	}
+	s.hearthomeBlock = hearthome == 1;
 	const auto hasBits = r.get(1), bits = r.get(4);
 	if (hasBits > 1 || (hasBits == 0 && bits != 0)) {
 		return fail("the script state has bad map block bits");

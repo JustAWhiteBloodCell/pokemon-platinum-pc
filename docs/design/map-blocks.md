@@ -2,18 +2,28 @@
 
 What the game does is in [map-blocks](../re/map-blocks.md); this page is how our code does it. Kinds 1, 5 and 7 are
 made in the field's rules ([field-movement](../re/field-movement.md)) and 9 is the Distortion World's
-([distortion-world](distortion-world.md)). This page covers the gyms' kinds as they are made: so far kinds 3 and 4.
+([distortion-world](distortion-world.md)). This page covers the gyms' kinds as they are made: so far kinds 2, 3 and 4.
 
 ## State
 
-The block's kind and data are the scripts' state, as the commands set them (`ScriptState::mapBlockBits` for kind 3,
-from 371). The field adds what a ride under way needs, in `FieldState`, saved with it:
+The block's kind and data are the scripts' state, as the commands set them (`ScriptState::hearthomeBlock` for kind 2,
+from 369; `ScriptState::mapBlockBits` for kind 3, from 371). The field adds what a ride under way needs, in
+`FieldState`, saved with it:
 
 | Field | Meaning |
 |---|---|
 | `liftRide` | the Canalave Gym's lift being ridden, and the frames since it started |
 
 A zone change ends a ride.
+
+## Kind 2: the Hearthome Gym
+
+`darkSight(world, field, scripts)` (`src/sim/map_block_dark.cpp`): the first person in order with sight kind 1 or 2,
+1 or 2 tiles ahead of the player the way the player faces, with the line back to the player open (`FieldWorld::stops`,
+as the ordinary sight tests it), and its trainer not beaten. It looks back the player's way. `Game::trainerSight`
+asks it only when the ordinary sight finds no one and the block has kind 2; a sighting is taken as one trainer's.
+`play_test` checks zone 89: the trainer at (12, 7) sees the player below it facing up, and does not see them facing
+down. The lift (370's ride) is not made (O110).
 
 ## Kind 3: the Canalave Gym
 

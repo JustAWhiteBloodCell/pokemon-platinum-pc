@@ -446,6 +446,8 @@ struct ScriptState {
 	// (script-commands/300-399.md, Command 369). 369 puts it down; 370 sets it by the player's height, and its ride is
 	// not made yet (O110).
 	bool liftUp = false;
+	// The map block has kind 2 (369), which turns on the dark rooms' sight (map-blocks.md, Kind 2).
+	bool hearthomeBlock = false;
 	// Data word 0 of save section 10's map block when 371 gave it kind 3: 24 bits from a table of the ROM
 	// (script-commands/300-399.md, Command 371). What reads them is not known (O160).
 	std::optional<std::uint32_t> mapBlockBits;

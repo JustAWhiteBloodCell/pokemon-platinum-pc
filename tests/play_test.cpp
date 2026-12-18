@@ -460,6 +460,7 @@ void playersRom() {
 	warpUnderTrigger(*image, options);
 	distortionTrigger(*image, options);
 	distortionLift(*image, options);
+	darkRooms(*image, options);
 	trainerSees(*image, options);
 	cutAndSmash(*image, options);
 	companionPair(*image, options);

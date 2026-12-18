@@ -241,7 +241,7 @@ class ScriptScan {
 		std::uint16_t command;
 		std::uint8_t kind;
 	};
-	static constexpr std::array kUnmadeKinds{Kind{369, 2}, Kind{371, 3}, Kind{372, 4}, Kind{754, 9}};
+	static constexpr std::array kUnmadeKinds{Kind{371, 3}, Kind{372, 4}, Kind{754, 9}};
 
 public:
 	using Member = std::function<std::optional<std::vector<std::uint8_t>>(std::uint16_t file)>;

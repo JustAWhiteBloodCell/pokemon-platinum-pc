@@ -25,6 +25,7 @@
 #include "script/score.h"
 #include "script/shop.h"
 #include "sim/eggs.h"
+#include "sim/map_block.h"
 #include "sim/mart.h"
 #include "sim/medicine.h"
 #include "sim/new_game.h"
@@ -229,6 +230,16 @@ rom::Result<bool> Game::trainerSight(const sim::FieldState &state, script::Scrip
 	auto sight = world_->sight(state, scripts, twoAble, doubled);
 	if (!sight) {
 		return std::unexpected(sight.error());
+	}
+	// Kind 2's dark rooms: a trainer the player faces (map-blocks.md, Kind 2).
+	if (!*sight && scripts.hearthomeBlock) {
+		auto dark = sim::map_block::darkSight(*world_, state, scripts);
+		if (!dark) {
+			return std::unexpected(dark.error());
+		}
+		if (*dark) {
+			*sight = sim::Sight{sim::SightKind::One, {**dark}};
+		}
 	}
 	if (!*sight) {
 		return false;
