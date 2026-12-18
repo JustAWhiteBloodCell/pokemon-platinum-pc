@@ -14,6 +14,7 @@
 #include "formats/gamescript.h"
 #include "formats/map.h"
 #include "formats/save.h"
+#include "formats/tornworld.h"
 #include "lua/rules.h"
 #include "rom/rom.h"
 #include "script/runner.h"
@@ -592,6 +593,11 @@ public:
 	virtual Result<std::vector<HiddenItem>> hiddenItems() { return std::vector<HiddenItem>{}; }
 	// The zone's boulder holes (`parseHoles`); none by default.
 	virtual Result<std::vector<Hole>> holes(std::uint16_t /*zone*/) { return std::vector<Hole>{}; }
+	// A Distortion World zone's origin in the shared space (distortion-world.md, tw_arc); none for other zones and by
+	// default.
+	virtual Result<std::optional<formats::tornworld::Tile>> origin(std::uint16_t /*zone*/) {
+		return std::optional<formats::tornworld::Tile>{};
+	}
 };
 
 // The ROM's zone table, grids, blocks and event files.
@@ -648,7 +654,8 @@ public:
 	// The value of the boulder hole on the tile, if one is there.
 	Result<std::optional<std::uint32_t>> holeAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
 	// The listed records a zone puts up: its own, then the next zone's, as the game loads both (field-movement.md,
-	// Listed people). Index i of these is person kFirstListedIndex + i.
+	// Listed people). Index i of these is person kFirstListedIndex + i. In a Distortion World zone the records hold the
+	// shared space's tiles (distortion-world.md, tw_arc); listedPerson takes the zone's origin off them.
 	Result<std::vector<ListedRecord>> listed(std::uint16_t zone);
 	// Fills `state.people` and `state.weather` for its zone: for a state made by hand, as a game's start. `carried`
 	// are people 108 kept, walked in from the zone before; they follow the zone's own.
@@ -737,9 +744,10 @@ private:
 	// What entering a zone does to the flags: Strength's ends, and the first town whose outside zone it is, if entering
 	// opens it, is opened.
 	Result<void> entered(std::uint16_t zone, script::ScriptState &scripts);
-	// The person template `index` of the zone places, none if its flag is set.
+	// The person template `index` of the zone places, none if its flag is set; `origin` is taken off its tile and
+	// height (a Distortion World zone's, for its listed people).
 	Result<std::optional<Person>> personOf(std::uint16_t zone, std::size_t index, const formats::Person &e,
-										   const script::ScriptState &scripts);
+										   const script::ScriptState &scripts, formats::tornworld::Tile origin = {});
 	// The script number of person `index` of the zone: its event's, or its listed record's.
 	Result<std::uint16_t> talkScript(std::uint16_t zone, std::uint16_t index);
 	// The person of listed record `index` (`listed`), none if its condition (with 785 when `added`) or flag says so.

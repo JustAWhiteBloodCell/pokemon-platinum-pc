@@ -700,7 +700,9 @@ frame before a new person is drawn, and 785's status 0x40000 in zone 580 for 135
 In the engine (`sim::parseListed`, `FieldWorld::listed`): the zone's records then the next zone's are placed with the
 event file's people, the progress word taken as bits 0-2 set (`kDistortionBits`); 785 and 786 change them in
 `FieldWorld::place`. A listed person's index is `kFirstListedIndex` plus its place in those records, and talking to one
-runs its record's script.
+runs its record's script. The records' tiles are the Distortion World's shared space, so the zone's origin is taken off
+them for its grid (distortion-world.md, tw_arc; `confirmed` for 579's 0x80 by `tools/harness/field_listed_people.py`);
+that the height word is the shared space's too is `likely`, as the objects' y is.
 
 ## Hidden people
 

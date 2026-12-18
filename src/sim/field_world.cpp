@@ -271,7 +271,7 @@ Result<formats::Warp> FieldWorld::warp(std::uint16_t zone, std::int64_t index) {
 constexpr std::uint16_t kFirstVariableLook = 101, kLastVariableLook = 116, kFirstLookVariable = 0x4020;
 
 Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size_t index, const formats::Person &e,
-												   const script::ScriptState &scripts) {
+												   const script::ScriptState &scripts, formats::tornworld::Tile origin) {
 	auto flagged = script::flag(scripts, e.flag);
 	if (!flagged) {
 		return fail(std::format("zone {} person {}: {}", zone, index, flagged.error().message));
@@ -296,11 +296,12 @@ Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size
 		}
 		p.look = *look;
 	}
-	p.x = e.x;
-	p.z = e.z;
+	p.x = e.x - origin.x;
+	p.z = e.z - origin.z;
 	p.facing = e.facing <= value(Facing::Right) ? static_cast<Facing>(e.facing) : Facing::Down;
 	// The event's height word as the high half of a 16.16 value (events.md), then the ground nearest it.
-	const std::int32_t given = static_cast<std::int32_t>(static_cast<std::int16_t>(e.height)) * static_cast<std::int32_t>(kOneUnit);
+	const std::int32_t given = (static_cast<std::int16_t>(e.height) - origin.y * static_cast<std::int32_t>(kTileSize)) *
+							   static_cast<std::int32_t>(kOneUnit);
 	auto ground = height(zone, p.x, p.z, given);
 	if (!ground) {
 		return std::unexpected(ground.error());
@@ -387,15 +388,24 @@ Result<std::optional<Person>> FieldWorld::listedPerson(std::uint16_t zone, std::
 	if (!*up) {
 		return std::nullopt;
 	}
-	return personOf(zone, kFirstListedIndex + index, r.person, scripts);
+	auto origin = source_->origin(zone);
+	if (!origin) {
+		return std::unexpected(origin.error());
+	}
+	return personOf(zone, kFirstListedIndex + index, r.person, scripts, origin->value_or(formats::tornworld::Tile{}));
 }
 
 Result<std::optional<std::uint32_t>> FieldWorld::holeAt(std::uint16_t zone, std::int32_t x, std::int32_t z) {
 	auto holes = source_->holes(zone);
-	if (!holes) {
-		return std::unexpected(holes.error());
+	auto origin = source_->origin(zone);
+	if (!holes || !origin) {
+		return std::unexpected(holes ? origin.error() : holes.error());
 	}
-	const auto h = std::ranges::find_if(*holes, [&](const Hole &o) { return o.zone == zone && o.x == x && o.z == z; });
+	// The holes' tiles are the shared space's (distortion-world.md, tw_arc).
+	const formats::tornworld::Tile o = origin->value_or(formats::tornworld::Tile{});
+	const auto h = std::ranges::find_if(*holes, [&](const Hole &k) {
+		return k.zone == zone && k.x == x + o.x && k.z == z + o.z;
+	});
 	return h == holes->end() ? std::nullopt : std::optional{h->value};
 }
 

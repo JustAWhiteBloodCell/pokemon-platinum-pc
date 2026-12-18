@@ -4,9 +4,11 @@ How the engine plays the Distortion World's field (zones 573-583), which the gam
 What the game does, with evidence, is in [docs/re/distortion-world.md](../re/distortion-world.md); this page is how
 our code does it. Status: the data is read (`src/formats/tornworld.*`); the walk on the planes, the transitions, the
 step triggers with every op, the fixed spots, the lifts between zones with their bits and the wall walks are built and
-tested on synthetic zones, and play calls them. Not built: the view. Op 2 names a zone, this one or the next, whose records the field holds (574's only op 2 puts up 575's
-0x80); another zone fails. The listed people's records hold shared-space tiles, which the field places as zone-grid
-tiles, so they stand off by the zone's origin (asked of engine-core, whose `FieldWorld::listed` places them). The
+tested on synthetic zones, and play calls them. Not built: the view. Op 2 names a zone, this one or the next, whose
+records the field holds (574's only op 2 puts up 575's 0x80); another zone fails. The listed people's records and the
+boulder holes hold shared-space tiles: `FieldWorld::listedPerson` takes the zone's origin (`FieldSource::origin`, from
+tw_arc's index) off a person's tile and height, and `holeAt` adds it to the tile asked, so the next zone's people
+stand off this zone's grid (`distortion_test` checks 579's 0x80 at (18, 34) and the pit beside it). The
 harness checks the way in and the first lift (`tools/harness/distortion_lift.py`). 190's tile into these zones and 516's
 return point are the shared space's: the script runner takes off the zone's origin (`script::Input::originOf`, which
 play fills from the zones' data), as the field keeps the zone grid's tile.

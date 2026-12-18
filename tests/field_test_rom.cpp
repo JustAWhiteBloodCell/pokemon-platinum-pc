@@ -90,10 +90,13 @@ void playersRom() {
 			ids.push_back(q.id);
 		PT_CHECK((ids == std::vector<std::uint16_t>{128, 129, 130, 135, 136, 137, 138, 139, 140, 141, 142, 143}));
 		const sim::Person &first = distortion->front();
-		PT_CHECK(first.x == 75 && first.z == 68 && first.facing == Facing::Up);
+		// Its record's (75, 68) of the shared space, less 579's origin (57, 34) (distortion-world.md, tw_arc).
+		PT_CHECK(first.x == 75 - 57 && first.z == 68 - 34 && first.facing == Facing::Up);
 	}
 	// Overlay 9's holes: three pits in zone 579 and eleven holes in zone 580, the first a fill hole of bit 6.
-	auto pit = world.holeAt(579, 76, 68), fill = world.holeAt(580, 68, 67), plain = world.holeAt(579, 75, 68);
+	// The table's tiles are the shared space's; holeAt takes the zone grid's (origins (57, 34) and (56, 38)).
+	auto pit = world.holeAt(579, 76 - 57, 68 - 34), fill = world.holeAt(580, 68 - 56, 67 - 38),
+		 plain = world.holeAt(579, 75 - 57, 68 - 34);
 	PT_CHECK(pit && *pit == sim::kPitValue && fill && *fill == 6 && plain && !*plain);
 	// Talking to the rival's mother (zone 412, at (4, 6)) from below starts script file 1053, entry 0, as the
 	// harness shows (game-scripts.md).

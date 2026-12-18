@@ -20,10 +20,16 @@ namespace {
 class RomSource final : public FieldSource {
 public:
 	RomSource(const rom::Image &image, std::vector<formats::Zone> zones, std::vector<Town> towns, GymGrid gym,
-			  WalkwayRooms walkways, ListedRecords listed, std::vector<Hole> holes, std::vector<HiddenItem> hidden)
+			  WalkwayRooms walkways, ListedRecords listed, std::vector<Hole> holes, std::vector<HiddenItem> hidden,
+			  std::vector<formats::tornworld::ZoneRow> torn)
 		: tree_(image), zones_(std::move(zones)), towns_(std::move(towns)), gym_(std::move(gym)),
 		  walkways_(std::move(walkways)), listed_(std::move(listed)), holes_(std::move(holes)),
-		  hidden_(std::move(hidden)) {}
+		  hidden_(std::move(hidden)), torn_(std::move(torn)) {}
+
+	Result<std::optional<formats::tornworld::Tile>> origin(std::uint16_t zone) override {
+		const auto row = std::ranges::find(torn_, std::uint32_t{zone}, &formats::tornworld::ZoneRow::zone);
+		return row == torn_.end() ? std::nullopt : std::optional{row->origin};
+	}
 
 	Result<std::vector<Town>> towns() override { return towns_; }
 	Result<GymGrid> gymGrid() override { return gym_; }
@@ -175,6 +181,7 @@ private:
 	ListedRecords listed_;
 	std::vector<Hole> holes_;
 	std::vector<HiddenItem> hidden_;
+	std::vector<formats::tornworld::ZoneRow> torn_;
 };
 
 // Overlay 9's listed records (`parseListed`).
@@ -279,8 +286,14 @@ Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
 	if (!hidden) {
 		return fail("the hidden items: " + hidden.error().message);
 	}
+	// The Distortion World's zones and origins: tw_arc's member 0.
+	auto torn = tree.member("fielddata/tornworld/tw_arc.narc", 0);
+	auto rows = torn ? formats::tornworld::readIndex(*torn) : std::unexpected(torn.error());
+	if (!rows) {
+		return fail("the Distortion World's zone index: " + rows.error().message);
+	}
 	return std::make_unique<RomSource>(image, std::move(*zones), std::move(towns), std::move(gym), std::move(*walkways),
-									   std::move(*listed), std::move(*holes), std::move(*hidden));
+									   std::move(*listed), std::move(*holes), std::move(*hidden), std::move(*rows));
 }
 
 Result<std::vector<HiddenItem>> parseHiddenItems(std::span<const std::uint8_t> code) {

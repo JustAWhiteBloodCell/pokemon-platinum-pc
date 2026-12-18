@@ -560,6 +560,16 @@ void playersRom() {
 		const Tile t = last.triggers.at(0).at;
 		auto y = world.height(574, t.x - last.origin.x, t.z - last.origin.z, 0);
 		PT_CHECK(y && *y == (t.y - last.origin.y) * FieldWorld::kTileUnits);
+		// 579's listed person 0x80 stands on its record's (75, 68) of the shared space, (18, 34) of 579's grid
+		// (tools/harness/field_listed_people.py); the pit beside it, (76, 68) in the hole table, is (19, 34).
+		auto people = world.people(579, script::ScriptState{});
+		PT_CHECK(people.has_value());
+		if (people) {
+			const auto p = std::ranges::find(*people, std::uint16_t{0x80}, &Person::id);
+			PT_CHECK(p != people->end() && p->x == 75 - 57 && p->z == 68 - 34);
+		}
+		auto pit = world.holeAt(579, 76 - 57, 68 - 34);
+		PT_CHECK(pit && *pit == kPitValue);
 	}
 	// The lifts (distortion-world.md, Lifts): 573's down lift 0 at (40, 289, 54), linked to 574's up lift 0; row 0's
 	// move (tools/harness/distortion_lift.py).
