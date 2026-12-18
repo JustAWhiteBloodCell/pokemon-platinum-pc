@@ -235,6 +235,7 @@ void gamesTurns() {
 			s.weather = carried.weather;
 			s.weatherLeft = carried.weatherLeft;
 			s.rocks = carried.rocks;
+			s.toxicSpikes = carried.toxicSpikes;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;

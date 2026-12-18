@@ -41,7 +41,7 @@ const Family kMistFamily{.handler = playMist, .userSide = true};
 const Family kTailwindFamily{.handler = playTailwind, .userSide = true};
 const Family kWeatherFamily{.handler = playWeather, .field = true};
 const Family kStealthRockFamily{.handler = playStealthRock, .foeSide = true};
-const Family kToxicSpikesFamily{.handler = playToxicSpikes, .foeSide = true, .battles = Battles::Singles};
+const Family kToxicSpikesFamily{.handler = playToxicSpikes, .foeSide = true};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kRefreshFamily{.handler = playRefresh, .user = true};

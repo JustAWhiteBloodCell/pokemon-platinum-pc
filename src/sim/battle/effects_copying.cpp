@@ -395,10 +395,13 @@ Result<void> playStealthRock(Context &c) {
 	return {};
 }
 
-// Toxic Spikes (battle-moves.md, Toxic Spikes): no draw; a layer on the foes' side, a pass if it takes and
-// one at the end, as Stealth Rock; it fails at two layers.
+// Toxic Spikes (battle-moves.md, Toxic Spikes): in a double battle the foe pick's draw, as Stealth Rock; a layer
+// on the foes' side, a pass if it takes and one at the end; it fails at two layers.
 Result<void> playToxicSpikes(Context &c) {
 	std::uint8_t &layers = c.state.toxicSpikes[(c.who + 1u) % kSides];
+	if (c.state.count == kDoubleCount) {
+		c.state.rng.next();  // the foe it is aimed at, which changes nothing it does
+	}
 	Action a = actionOf(c, c.who);
 	a.hit = layers < kToxicSpikesMost;
 	if (a.hit) {

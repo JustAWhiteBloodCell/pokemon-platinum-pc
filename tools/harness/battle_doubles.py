@@ -720,6 +720,12 @@ CASES.update({
 	                             {**PLAYER, **moves(1, THUNDER_SHOCK, 33), **moves(3, 33, 45), **SOLID, **edit})
 	   for i, (at, edit) in enumerate(ROD_AT.items()) if at != "magnemite" for k in range(4)},
 })
+# Toxic Spikes (390, effect 249; battle-moves.md, Toxic Spikes) in a double battle: for player battler 0 beside
+# Tackle, so the third use fails. Six turns at 300 HP.
+TOXIC_SPIKES = 390
+CASES.update({f"tspikes-player{k}": Case((0xBF400000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+                                         {**moves(0, TOXIC_SPIKES, 33), **moves(2, 33, 33), **PLAIN_FOES, **SOLID})
+              for k in range(6)})
 # Storm Drain (114; battle-doubles.md, Lightning Rod): Water Gun (55) beside Tackle for player battler 0 with the
 # ability on Magnemite, on Ralts or on player battler 2. Six turns at 300 HP.
 STORM_DRAIN, WATER_GUN = 114, 55

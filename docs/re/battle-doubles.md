@@ -229,6 +229,12 @@ only foes drawing the move, 96 of 120; without the -10, 115 of 120; with the -1 
 **Not measured, refused by the engine:** Lightning Rod beside Follow Me, beside an Electric move at a random foe
 (target kind 2) or at a fallen target, and the AI's Electric move beside a Ground target's partner with it.
 
+**Toxic Spikes** (390, effect 249) in a double battle makes one draw first, the foe it is aimed at, as Stealth
+Rock; then it lays its layer as in a single battle. `confirmed` by `battle_doubles.py`'s tspikes-player cases,
+player battler 0's Toxic Spikes beside Tackle, so the third use fails: 6 cases, 36 of 36 turns the same; without
+the draw, 4 of 36. A member sent in onto the layers in a double battle is refused, and the trainer AI's use in a
+double battle has no record.
+
 **Storm Drain** (114) draws a Water move the same way. `confirmed` by `battle_doubles.py`'s drain-player cases,
 player battler 0's Water Gun beside Tackle with Storm Drain on Magnemite, on Ralts and on player battler 2: 12 cases,
 72 of 72 turns the same; with no redirect, 24 of them. Flag 7 with a Water move beside a Storm Drain holder on
