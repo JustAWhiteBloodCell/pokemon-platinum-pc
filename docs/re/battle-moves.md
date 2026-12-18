@@ -1727,16 +1727,23 @@ it sets the target's bit 0x80000000 in the condition word (+0x70), with no draw 
 one at the end, as Taunt. A tormented battler cannot choose the move it used last (`BattleState::used`); a switch ends
 the mark, and Baton Pass does not hand it on (the bit is not in the passed condition word). The AI: flag 0 gives -10
 at a target already tormented, with no draw; no other flag reads it, so flag 5's status rule applies; flag 7 at its own
-partner gives -30 (the explainer: `~/pt-explainer/out/torment-partner-guess.txt`, story-batch2-c, `likely`).
+partner gives -30 (the explainer: `~/pt-explainer/out/torment-partner-guess.txt`, story-batch2-c, `likely`). The
+AI scores the barred move as any, with its draws, and leaves it out after, as for Disable. Flag 0's ability guess
+loads the target's ability once for Torment, at the Soundproof test, as for a status move with no block of its own.
+In a double battle nothing changes but the target: each foe's mark is its own, and the AI scores Torment at each
+foe apart (`~/pt-explainer/out/torment-doubles.txt`).
 
 `confirmed` by `battle_turns.py`'s torment cases: the player's Torment at the trainer's Tackle and Growl under flags
 0x01 and 0x07, and at the wild Starly's Tackle: 15 cases, 63 of 63 turns the same, the trainer kept each turn from the
 move it used last. Without the pass when it takes, 0 of 15; with the trainer free to choose its last move, 23 of 35.
+In a double battle, `battle_doubles.py`'s torment-player cases (the player battlers' Torment at Magnemite and Ralts,
+each with Tackle beside Growl or Leer) and multi-torment cases (the partner's Torment beside Tackle, under its own AI,
+at two foes with two abilities): 12 cases, 96 of 96 turns the same. With the barred move left out before scoring,
+68 of 96; without the guess's load for Torment, the partner's choice is refused.
 
-**Not measured:** where the trainer AI leaves the barred move out, before scoring as for Taunt (the engine) or after
-it as for Disable: both give 63 of 63 (`guess`). Flag 0's -10, as no case has the trainer use Torment. A tormented
-wild Pokémon's choice (refused); a tormented battler with no other move (Struggle, refused as it chooses); Torment in
-a double battle (refused).
+**Not measured:** flag 0's -10: without it the cases give 96 of 96 too. A foe's Torment at the player in a double
+battle: the recorder's A keeps picking the barred move. A tormented wild Pokémon's choice (refused); a tormented
+battler with no other move (Struggle, refused as it chooses).
 
 ## Charge
 

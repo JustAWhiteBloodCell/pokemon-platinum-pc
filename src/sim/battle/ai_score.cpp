@@ -222,10 +222,6 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			c.score[s] = score::kBarred;
 			continue;
 		}
-		if ((self.condition & kTormented) != 0 && lasting.selfUsed != 0 && self.moves[s] == lasting.selfUsed) {
-			c.score[s] = score::kBarred;  // battle-moves.md, Torment
-			continue;
-		}
 		c.own[s] = hidden(**m, self);
 		if (auto r = measured(self, target, self.moves[s], c.own[s], flags, data, lasting); !r) {
 			return std::unexpected(r.error());
@@ -251,9 +247,12 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			}
 		}
 	}
-	// A disabled move is scored as any, and left out after (battle-moves.md, Disable).
+	// A disabled move, or the last move of a tormented battler, is scored as any, and left out after
+	// (battle-moves.md, Disable; Torment).
+	const bool tormented = (self.condition & kTormented) != 0 && lasting.selfUsed != 0;
 	for (std::size_t s = 0; s < c.moves.size(); ++s) {
-		if (lasting.disabled != 0 && self.moves[s] == lasting.disabled) {
+		if ((lasting.disabled != 0 && self.moves[s] == lasting.disabled) ||
+		    (tormented && self.moves[s] == lasting.selfUsed)) {
 			c.score[s] = score::kBarred;
 		}
 	}

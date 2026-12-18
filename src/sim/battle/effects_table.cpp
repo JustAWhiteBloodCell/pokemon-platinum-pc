@@ -61,7 +61,7 @@ const Family kSolarBeamFamily{.handler = playSolarBeam, .chosen = true, .aimed =
 const Family kLastResortFamily{.handler = playLastResort, .chosen = true, .aimed = true};
 const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true, .battles = Battles::Singles};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
-const Family kTormentFamily{.handler = playTorment, .chosen = true, .aimed = true, .battles = Battles::Singles};
+const Family kTormentFamily{.handler = playTorment, .chosen = true, .aimed = true};
 const Family kAttractFamily{.handler = playAttract, .chosen = true, .aimed = true};
 const Family kDestinyBondFamily{.handler = playDestinyBond, .user = true, .battles = Battles::Singles};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};

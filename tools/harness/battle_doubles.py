@@ -693,6 +693,18 @@ CASES.update({
 	                           **SOLID})
 	   for k in range(6)},
 })
+# Torment (259, effect 165; battle-moves.md, Torment): the player battlers' (Torment beside Tackle, Tackle beside
+# Torment) against Tackle and Growl or Leer, so a tormented foe alternates; and the partner's in a multi battle (Torment
+# beside Tackle). Not the foes': A keeps picking a tormented player battler's barred move. Eight turns at 300 HP.
+TORMENT = 259
+CASES.update({
+	**{f"torment-player{k}": Case((0xBA000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                              {**moves(0, TORMENT, 33), **moves(2, 33, TORMENT), **PLAIN_FOES, **SOLID})
+	   for k in range(6)},
+	**{f"multi-torment{k}": Case((0xBC000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 8,
+	                             {**moves(0, 33, 33), **moves(2, TORMENT, 33), **PLAIN_FOES, **SOLID}, multi=True)
+	   for k in range(6)},
+})
 # Curse (174, effect 109): a Ghost user pays half its maximum HP to curse a foe, which then loses a quarter of its
 # maximum HP at each turn's end; any other user's Speed falls and its Attack and Defence rise. For the player battlers
 # (Curse beside Tackle; and a Ghost, by its type bytes, at 999 HP with Curse beside Tackle) against Growl and Leer

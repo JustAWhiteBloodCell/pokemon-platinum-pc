@@ -152,6 +152,27 @@ void gravityAi() {
 	PT_CHECK(draws([](BattleState &t) { t.battlers[2].hp = 0; }) == -1);
 }
 
+// A tormented AI battler's last move is scored as any, with its draws, and left out after (battle-moves.md, Torment).
+void tormentAi() {
+	const Data d = data();
+	for (std::uint32_t seed = 0; seed < 16; ++seed) {
+		const auto choose = [&](bool tormented) {
+			BattleState t = four(9, 10, 9, 9, 0xD00D0000 + seed);
+			t.battlers[1].moves = {33, 45, 0, 0};
+			t.battlers[1].pp = {35, 40, 0, 0};
+			t.used[1] = 33;
+			if (tormented) {
+				t.battlers[1].condition |= kTormented;
+			}
+			const sim::Lcg before = t.rng;
+			auto c = chooseEnemy(t, 1, d);
+			return std::pair{c ? static_cast<int>(c->slot) : -1, drawsBetween(before, t.rng)};
+		};
+		const auto [slot, draws] = choose(true);
+		PT_CHECK(slot == 1 && draws == choose(false).second);
+	}
+}
+
 void ai() {
 	const Data d = data();
 	BattleState s = four(9, 10, 9, 9, 0x12345678);
@@ -537,6 +558,7 @@ int main() {
 	sideAndSelf();
 	gravityAndMimic();
 	gravityAi();
+	tormentAi();
 	earthquake();
 	heldItems();
 	toxic();
