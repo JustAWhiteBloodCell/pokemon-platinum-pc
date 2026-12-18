@@ -44,17 +44,28 @@ told by the field's start of a script, 0x0203E880, number in r1): A reads a sign
 | 2 | left |
 | 3 | down |
 | 4 | any way |
+| 5 | left or right |
+| 6 | up or down (`likely`: the explainer's reading; no sign of the ROM has it) |
 
-Checked on Valley Windworks' door (zone 200, script 4, word 0: up only, not from the left, right or above), its
-kind-2 event (script 8000, word 4: all four sides), and signs of zones 10 (word 2), 306 (word 3) and 136 (word 1),
-each from its side and from one or more others. Word 5, on one sign of the ROM (zone 384), was not run; the engine
-reads it from no side (`guess`).
+Checked on Valley Windworks' door (zone 200, script 4, word 0: up only, not from the left, right or above), and signs
+of zones 10 (word 2), 306 (word 3), 136 (word 1) and 384 (word 5, from both sides), each from its side and from one
+or more others.
 
-In the ROM, kind 2 (word 2) has 262 events, all with facing word 4 and scripts from 8000 up (`guess`: hidden items);
-kind 1 has two. The kind is not read: the engine treats every kind alike. Which wins when a person and a sign share
-the faced tile is not run; the engine takes the person first, then the sign, then the faced tile's behaviour
-(field-movement.md, Facing furniture) (`guess`).
+**Hidden items (kind 2).** All 262 kind-2 events have facing word 4 and scripts from 8000 up. Zone 200's (script
+8000, (236, 651)) reads from all four sides; its script then sets flag 730, the script less 7270; with flag 730 set
+first, A starts nothing (`confirmed`, the same run). By the explainer's reading (`likely`), a script from 8000 to 8799
+starts with 0x8000 = the item, 0x8001 = the count and 0x8002 = that flag, from ARM9's table at 0x020EA378: 8-byte
+entries, a u16 item, a u8 count, a byte (0-2, not read), a zero u16 and the u16 index, the script less 8000. Its 257
+entries are keyed by that index (0-283), not by position (read from the ROM).
+
+**Order and the rest** (the explainer's reading, `likely`, not run): a person on the faced tile (or across a counter)
+wins over a sign, a sign over the faced tile's behaviour (field-movement.md, Facing furniture); the first sign in file
+order that reads wins; signs read only on planes 0 and 1 (all of the field outside the Distortion World); no height,
+bike or surf test; a sign leaves 0x800D as it was. Kind 1 (two signs: zone 84's script 5 and zone 415's script 4)
+also starts without A, facing up at a step's end or while pushing the way the player faces; the engine reads them
+only on A.
 
 A sign that command 395 moved reads on its new tile only ([script-commands/300-399.md](script-commands/300-399.md),
-Command 395; `likely`: the game reads the loaded copy it writes). In the engine, `FieldWorld::talk` does this through
-`FieldSource::signs` (`readsFacing`) and the field state's moved signs.
+Command 395; `likely`: the game reads the loaded copy it writes). In the engine, `FieldWorld::talk` does all of this
+except kind 1's start without A and the plane test, through `FieldSource::signs` and `hiddenItems`, `readsFacing` and
+the field state's moved signs.

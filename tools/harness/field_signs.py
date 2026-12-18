@@ -14,11 +14,16 @@ from script_commands import words  # noqa: E402
 
 START = 0x0203E880  # the field's start of a script (talking.md)
 TILE_X, TILE_Z = 0x58, 0x60  # the player's record: its tile
+ITEM_SCRIPT, FOUND, MESSAGES = 8000, 730, 8  # zone 200's hidden item, its flag (the script less 7270), A presses
 UP, DOWN, LEFT, RIGHT = 0, 1, 2, 3
 
 
-def started(nds: Nds, warp: tuple, key: str = "a") -> list:
-    """The scripts `key` starts; for a walk key, the player's tile after it is held."""
+def flag_at(n: int) -> tuple[int, int]:
+    return sc.BLOCK + 0x240 + n // 8, 1 << n % 8
+
+
+def started(nds: Nds, warp: tuple, key: str = "a", flag: int | None = None) -> list:
+    """The scripts `key` starts, with `flag` set first; for a walk key, the player's tile after it is held."""
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
     rewritten, starts, pressed = [], [], []
@@ -39,6 +44,9 @@ def started(nds: Nds, warp: tuple, key: str = "a") -> list:
     nds.run(4)
     nds.hold()
     nds.run(296)
+    if flag is not None:
+        at, bit = flag_at(flag)
+        nds.write(at, bytes([nds.u8(at) | bit]))
     pressed.append(1)
     nds.hold(key)
     nds.run(4 if key == "a" else 60)
@@ -48,6 +56,16 @@ def started(nds: Nds, warp: tuple, key: str = "a") -> list:
         nds.hook("exec", a, None)
     if key != "a":
         return [nds.u32(sc.PLAYER_RECORD + TILE_X), nds.u32(sc.PLAYER_RECORD + TILE_Z)]
+    if key == "a" and flag == FOUND:
+        return starts
+    if starts == [ITEM_SCRIPT]:  # through the item's messages, then whether its flag is set
+        for _ in range(MESSAGES):
+            nds.hold("a")
+            nds.run(4)
+            nds.hold()
+            nds.run(60)
+        at, bit = flag_at(FOUND)
+        return starts + [bool(nds.u8(at) & bit)]
     return starts
 
 
@@ -60,10 +78,12 @@ CASES = [
     # walking up does not enter it (field-movement.md, Warps).
     ("locked door: up does not enter", (200, 0, 243, 655, UP), [243, 655], "up"),
     # Its kind-2 event, script 8000, facing word 4, on (236, 651).
-    ("kind 2 from below", (200, 0, 236, 652, UP), [8000]),
-    ("kind 2 from the left", (200, 0, 235, 651, RIGHT), [8000]),
-    ("kind 2 from the right", (200, 0, 237, 651, LEFT), [8000]),
-    ("kind 2 from above", (200, 0, 236, 650, DOWN), [8000]),
+    # Its script sets its flag 730 (0x8002 = the script less 7270); with the flag set it is not read.
+    ("kind 2 from below, flag set after", (200, 0, 236, 652, UP), [8000, True]),
+    ("kind 2 with flag 730 set", (200, 0, 236, 652, UP), [], "a", FOUND),
+    ("kind 2 from the left", (200, 0, 235, 651, RIGHT), [8000, True]),
+    ("kind 2 from the right", (200, 0, 237, 651, LEFT), [8000, True]),
+    ("kind 2 from above", (200, 0, 236, 650, DOWN), [8000, True]),
     ("door sign from the right", (200, 0, 244, 654, LEFT), []),
     ("door sign from above", (200, 0, 243, 653, DOWN), []),
     # Zone 10's sign, script 7, facing word 2, on (1, 4); zone 306's, script 1, facing word 3, on (40, 5).
@@ -75,14 +95,17 @@ CASES = [
     ("word 3 facing left", (306, 0, 41, 5, LEFT), []),
     # Zone 136's sign, script 1, facing word 1, on (12, 6).
     ("word 1 facing right", (136, 0, 11, 6, RIGHT), [1]),
+    # Zone 384's sign, script 3, facing word 5, on (8, 6): from either side.
+    ("word 5 facing right", (384, 0, 7, 6, RIGHT), [3]),
+    ("word 5 facing left", (384, 0, 9, 6, LEFT), [3]),
 ]
 
 
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
     results = []
-    for name, warp, want, *key in CASES:
-        got = started(nds, warp, *key)
+    for name, warp, want, *more in CASES:
+        got = started(nds, warp, *more)
         results.append(got == want)
         print(f"{'ok  ' if got == want else 'FAIL'} {name}: {got}", flush=True)
     return 0 if all(results) else 1

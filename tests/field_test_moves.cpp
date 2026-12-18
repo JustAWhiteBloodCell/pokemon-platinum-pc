@@ -454,6 +454,30 @@ void facingFurniture() {
 	PT_CHECK(started(26, 11, Facing::Up) == 5);
 	PT_CHECK(started(26, 14, Facing::Up) == 0);
 	r.state.movedSigns.clear();
+	// Facing word 5: the two sides only.
+	PT_CHECK(started(29, 13, Facing::Right) == 5);
+	PT_CHECK(started(30, 14, Facing::Up) == 0);
+	// A hidden item puts its item, count and flag in 0x8000-0x8002; with its flag set it is not read.
+	script::ScriptState scripts;
+	r.state.x = 28, r.state.z = 14, r.state.facing = Facing::Up;
+	auto talked = r.world.talk(r.state, scripts, files, {});
+	PT_CHECK(talked && *talked);
+	PT_CHECK(script::variable(scripts, 0x8000) == 41 && script::variable(scripts, 0x8001) == 3);
+	PT_CHECK(script::variable(scripts, 0x8002) == 730);
+	script::ScriptState found;
+	PT_CHECK(script::setFlag(found, 730, true).has_value());
+	auto again = r.world.talk(r.state, found, files, {});
+	PT_CHECK(again && !*again);
+
+	// The table: every entry read; too short, or a non-zero word at +4, refused.
+	std::vector<std::uint8_t> table(sim::kHiddenItemCount * sim::kHiddenItemSize);
+	table[0] = 41, table[2] = 3, table[sim::kHiddenItemSize + 6] = 1;
+	auto read = sim::parseHiddenItems(table);
+	PT_CHECK(read && read->size() == sim::kHiddenItemCount && read->front() == (sim::HiddenItem{41, 3, 0}));
+	PT_CHECK(read && (*read)[1].index == 1);
+	PT_CHECK(!sim::parseHiddenItems(std::span(table).first(table.size() - 1)).has_value());
+	table[4] = 1;
+	PT_CHECK(!sim::parseHiddenItems(table).has_value());
 }
 
 // 193's ask puts the player two tiles ahead, past the waterfall, on the ground there (script-commands/100-199.md,

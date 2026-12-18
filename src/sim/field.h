@@ -283,6 +283,21 @@ struct GymGrid {
 	std::uint16_t zone = kGymZone;
 	std::vector<std::uint8_t> cells;  // kGymGrids grids of kGymGridCells, by count
 };
+// The hidden items (talking.md, Signs): ARM9's table of kHiddenItemCount entries of kHiddenItemSize bytes, a u16 item,
+// a u8 count, a byte not read, a zero u16, then the u16 index: the item script's number less kItemScripts. A sign
+// whose script is an item script starts it with the entry's item in 0x8000, its count in 0x8001 and its flag (the
+// script less kHiddenItemFlags) in 0x8002.
+inline constexpr rom::CodeTable kHiddenItemTable{std::nullopt, 0xEA378};
+inline constexpr std::size_t kHiddenItemCount = 257, kHiddenItemSize = 8;
+inline constexpr std::uint16_t kItemScripts = 8000, kItemScriptsEnd = 8800, kHiddenItemFlags = 7270;
+struct HiddenItem {
+	std::uint16_t item = 0;
+	std::uint8_t count = 0;
+	std::uint16_t index = 0;
+	bool operator==(const HiddenItem &) const = default;
+};
+// The table from its bytes; too few bytes, or a word that should be zero and is not, are errors.
+[[nodiscard]] Result<std::vector<HiddenItem>> parseHiddenItems(std::span<const std::uint8_t> code);
 // Every map load clears flags 0-63 and variables 0x4000-0x401F, by a warp or across a zone's edge (map-load.md).
 void clearMapLoadFlags(script::ScriptState &scripts);
 
@@ -573,6 +588,8 @@ public:
 	virtual Result<std::vector<ListedRecord>> listedPeople(std::uint16_t zone) = 0;
 	// The zone's signs and other background events (events.md, Signs); none by default.
 	virtual Result<std::vector<formats::Sign>> signs(std::uint16_t /*zone*/) { return std::vector<formats::Sign>{}; }
+	// The hidden items' table (`parseHiddenItems`); none by default.
+	virtual Result<std::vector<HiddenItem>> hiddenItems() { return std::vector<HiddenItem>{}; }
 	// The zone's boulder holes (`parseHoles`); none by default.
 	virtual Result<std::vector<Hole>> holes(std::uint16_t /*zone*/) { return std::vector<Hole>{}; }
 };

@@ -20,12 +20,14 @@ namespace {
 class RomSource final : public FieldSource {
 public:
 	RomSource(const rom::Image &image, std::vector<formats::Zone> zones, std::vector<Town> towns, GymGrid gym,
-			  WalkwayRooms walkways, ListedRecords listed, std::vector<Hole> holes)
+			  WalkwayRooms walkways, ListedRecords listed, std::vector<Hole> holes, std::vector<HiddenItem> hidden)
 		: tree_(image), zones_(std::move(zones)), towns_(std::move(towns)), gym_(std::move(gym)),
-		  walkways_(std::move(walkways)), listed_(std::move(listed)), holes_(std::move(holes)) {}
+		  walkways_(std::move(walkways)), listed_(std::move(listed)), holes_(std::move(holes)),
+		  hidden_(std::move(hidden)) {}
 
 	Result<std::vector<Town>> towns() override { return towns_; }
 	Result<GymGrid> gymGrid() override { return gym_; }
+	Result<std::vector<HiddenItem>> hiddenItems() override { return hidden_; }
 	Result<WalkwayRooms> walkways() override { return walkways_; }
 	Result<std::vector<ListedRecord>> listedPeople(std::uint16_t zone) override {
 		const auto found = listed_.find(zone);
@@ -172,6 +174,7 @@ private:
 	WalkwayRooms walkways_;
 	ListedRecords listed_;
 	std::vector<Hole> holes_;
+	std::vector<HiddenItem> hidden_;
 };
 
 // Overlay 9's listed records (`parseListed`).
@@ -271,8 +274,29 @@ Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
 	if (!holes) {
 		return std::unexpected(holes.error());
 	}
+	auto table = rom::codeAt(image, kHiddenItemTable, kHiddenItemCount * kHiddenItemSize);
+	auto hidden = table ? parseHiddenItems(*table) : Result<std::vector<HiddenItem>>(std::unexpected(table.error()));
+	if (!hidden) {
+		return fail("the hidden items: " + hidden.error().message);
+	}
 	return std::make_unique<RomSource>(image, std::move(*zones), std::move(towns), std::move(gym), std::move(*walkways),
-									   std::move(*listed), std::move(*holes));
+									   std::move(*listed), std::move(*holes), std::move(*hidden));
+}
+
+Result<std::vector<HiddenItem>> parseHiddenItems(std::span<const std::uint8_t> code) {
+	constexpr std::size_t kCount = 2, kZero = 4, kIndex = 6;
+	std::vector<HiddenItem> out;
+	for (std::size_t i = 0; i < kHiddenItemCount; ++i) {
+		const std::size_t at = i * kHiddenItemSize;
+		if (!rom::fits(code, at, kHiddenItemSize)) {
+			return fail(std::format("the table ends before entry {}", i));
+		}
+		if (rom::le16(code, at + kZero) != 0) {
+			return fail(std::format("entry {}'s word at +4 is not zero", i));
+		}
+		out.push_back({rom::le16(code, at), code[at + kCount], rom::le16(code, at + kIndex)});
+	}
+	return out;
 }
 
 Result<ListedRecords> parseListed(std::span<const std::uint8_t> code, std::uint32_t base) {

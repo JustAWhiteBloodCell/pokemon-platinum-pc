@@ -435,15 +435,24 @@ std::optional<std::uint16_t> facingScript(const FieldState &state, std::uint8_t 
 }
 
 // Whether a sign reads with the player facing that way (talking.md, Signs): its facing word names the one facing that
-// reads it, in its own order, or any; word 5, on one sign of the ROM, was not run and reads from no side (a guess).
+// reads it, in its own order, any, the two sides or up and down.
 bool readsFacing(const formats::Sign &sign, Facing facing) {
 	constexpr std::array kWordFacings{Facing::Up, Facing::Right, Facing::Left, Facing::Down};
-	constexpr std::uint16_t kAnySide = 4;
-	if (sign.facing == kAnySide) {
+	constexpr std::uint16_t kAnySide = 4, kSides = 5, kUpDown = 6;
+	switch (sign.facing) {
+	case kAnySide:
 		return true;
+	case kSides:
+		return facing == Facing::Left || facing == Facing::Right;
+	case kUpDown:
+		return facing == Facing::Up || facing == Facing::Down;
+	default:
+		return sign.facing < kWordFacings.size() && kWordFacings[sign.facing] == facing;
 	}
-	return sign.facing < kWordFacings.size() && kWordFacings[sign.facing] == facing;
 }
+
+constexpr std::uint16_t kHiddenItemKind = 2;
+constexpr std::uint16_t kItemVariable = 0x8000, kCountVariable = 0x8001, kFlagVariable = 0x8002;
 
 // A counter's behaviour: talking reaches across it to the tile beyond (talking.md).
 constexpr std::uint8_t kCounter = 0x80;
@@ -491,12 +500,59 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 				(*signs)[m.index].z = m.z;
 			}
 		}
-		const auto sign = std::ranges::find_if(*signs, [&](const formats::Sign &s) {
-			return std::cmp_equal(s.x, x) && std::cmp_equal(s.z, z) && readsFacing(s, state.facing);
-		});
-		if (sign != signs->end()) {
-			if (auto ran = run(sign->script, std::format("sign ({}, {})", x, z)); !ran) {
+		// A hidden item (kind 2) reads from any side while its flag is clear; the first sign that reads wins.
+		const auto reads = [&](const formats::Sign &s) -> Result<bool> {
+			if (!std::cmp_equal(s.x, x) || !std::cmp_equal(s.z, z)) {
+				return false;
+			}
+			if (s.kind != kHiddenItemKind) {
+				return readsFacing(s, state.facing);
+			}
+			if (s.script < kHiddenItemFlags) {
+				return fail(std::format("zone {}'s hidden item names script {}", state.zone, s.script));
+			}
+			auto found = script::flag(scripts, static_cast<std::uint16_t>(s.script - kHiddenItemFlags));
+			if (!found) {
+				return fail(std::format("zone {}'s hidden item: {}", state.zone, found.error().message));
+			}
+			return !*found;
+		};
+		// An item script gets its item, count and flag from the hidden items' table (field.h, kHiddenItemTable).
+		const auto itemScript = [&](std::uint16_t number) -> Result<void> {
+			if (number < kItemScripts || number >= kItemScriptsEnd) {
+				return {};
+			}
+			auto table = source_->hiddenItems();
+			if (!table) {
+				return std::unexpected(table.error());
+			}
+			const auto entry = std::ranges::find(*table, number - kItemScripts, &HiddenItem::index);
+			if (entry == table->end()) {
+				return fail(std::format("no hidden item for script {}", number));
+			}
+			const std::uint16_t flagNumber = number - kHiddenItemFlags;
+			for (const auto &[variable, value] : {std::pair{kItemVariable, entry->item},
+												  std::pair{kCountVariable, std::uint16_t{entry->count}},
+												  std::pair{kFlagVariable, flagNumber}}) {
+				if (auto set = script::setVariable(scripts, variable, value); !set) {
+					return fail(std::format("script {}: {}", number, set.error().message));
+				}
+			}
+			return {};
+		};
+		for (const formats::Sign &s : *signs) {
+			auto read = reads(s);
+			if (!read) {
+				return std::unexpected(read.error());
+			}
+			if (!*read) {
+				continue;
+			}
+			if (auto ran = run(s.script, std::format("sign ({}, {})", x, z)); !ran) {
 				return std::unexpected(ran.error());
+			}
+			if (auto items = itemScript(s.script); !items) {
+				return std::unexpected(items.error());
 			}
 			return true;
 		}
