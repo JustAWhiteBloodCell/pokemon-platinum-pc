@@ -268,7 +268,8 @@ void platforms() {
 	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == -1);  // a person's action is not built
 }
 
-// Ops 2 and 3 ask for listed people; 7 waits out its effect; 12 plays a boulder and sets its bits; 11 is Giratina.
+// Ops 2 and 3 ask for listed people (op 2's of this zone or the next); 7 waits out its effect; 12 plays a boulder
+// and sets its bits; 11 is Giratina.
 void people() {
 	Zone z = zone();
 	Tables tables;
@@ -279,11 +280,18 @@ void people() {
 	tables.sequences = {{shown, op(3, 0x81), kEnd}, {effect, kEnd}, {op(12), kEnd}, {op(11), kEnd}};
 	script::ScriptState scripts;
 	FieldState f = at({4, kHeight, 4});
+	f.zone = 574;
 	State s;
 	s.sequence = Running{0};
 	PT_CHECK(framesOf(tables, z, f, s, scripts, 10) == 1);
 	PT_CHECK((scripts.listedPeople == std::vector<script::ListedPerson>{{0x80, false}, {0x81, true}}));
 	scripts.listedPeople.clear();
+	// A person of a zone the field does not hold: neither this zone nor the next.
+	FieldState far = f;
+	far.zone = 573;
+	State g;
+	g.sequence = Running{0};
+	PT_CHECK(!frame(tables, z, far, g, scripts, {}));
 	s.sequence = Running{1};
 	PT_CHECK(framesOf(tables, z, f, s, scripts, 100) == 1 + 48);
 	s.sequence = Running{2};

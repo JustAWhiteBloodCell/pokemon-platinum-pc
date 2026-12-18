@@ -160,6 +160,18 @@ void bag2() {
 		PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty());
 		script::ScriptState none;
 		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file), {}));
+		// Into the Distortion World, the shared space's tile less the zone's origin, as 190's.
+		script::Input torn;
+		torn.returnPoint = script::WarpTo{573, 55, 40, 1};
+		torn.originOf = [](std::uint16_t zone) {
+			return zone == 573 ? std::optional(script::Origin{21, 10}) : std::nullopt;
+		};
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && script::step(t, commands, one(file), torn));
+		PT_CHECK((t.warpTo == script::WarpTo{573, 34, 30, 1}));
+		torn.returnPoint = script::WarpTo{573, 20, 40, 1};
+		script::ScriptState off;
+		PT_CHECK(script::start(off, one(file), {0, 0, 0}) && !script::step(off, commands, one(file), torn));
 	}
 	// 328 opens shop list L (a value) and waits until whoever runs the shop clears it; L past 19 stops. 327 opens the
 	// badge mart, its operand unused.

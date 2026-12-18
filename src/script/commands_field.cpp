@@ -243,6 +243,19 @@ Result<Flow> onPickWarps(Machine &m) {
 	return Flow::Continue;
 }
 
+// Into the Distortion World a warp's tile is the shared space's, the field's the zone grid's (distortion-world.md,
+// Coordinates): the zone's origin is taken off. A tile before the origin is not in the zone.
+Result<WarpTo> onZoneGrid(const Machine &m, WarpTo to, std::uint16_t command) {
+	if (const auto origin = m.input().originOf ? m.input().originOf(to.zone) : std::nullopt) {
+		if (to.x < origin->x || to.z < origin->z) {
+			return fail(std::format("{}: ({}, {}) is not in zone {}'s grid", command, to.x, to.z, to.zone));
+		}
+		to.x = static_cast<std::uint16_t>(to.x - origin->x);
+		to.z = static_cast<std::uint16_t>(to.z - origin->z);
+	}
+	return to;
+}
+
 // 190 (script-commands/100-199.md, Command 190): zone, an unused value, x, z and facing; waits until the field has
 // warped.
 Result<Flow> onWarpPlayer(Machine &m) {
@@ -254,27 +267,25 @@ Result<Flow> onWarpPlayer(Machine &m) {
 	if (v[4] >= kFacings) {
 		return fail(std::format("190: facing {} is not one of the four", v[4]));
 	}
-	WarpTo to{v[0], v[2], v[3], static_cast<std::uint8_t>(v[4])};
-	// Into the Distortion World the tile is the shared space's, the field's the zone grid's (distortion-world.md,
-	// Coordinates).
-	if (const auto origin = m.input().originOf ? m.input().originOf(to.zone) : std::nullopt) {
-		if (to.x < origin->x || to.z < origin->z) {
-			return fail(std::format("190: ({}, {}) is not in zone {}'s grid", to.x, to.z, to.zone));
-		}
-		to.x = static_cast<std::uint16_t>(to.x - origin->x);
-		to.z = static_cast<std::uint16_t>(to.z - origin->z);
+	auto to = onZoneGrid(m, WarpTo{v[0], v[2], v[3], static_cast<std::uint8_t>(v[4])}, 190);
+	if (!to) {
+		return std::unexpected(to.error());
 	}
-	m.state().warpTo = to;
+	m.state().warpTo = *to;
 	m.context().until = Until::Warp;
 	return Flow::Yield;
 }
 
-// 516 (script-commands/500-599.md, Command 516): no operands; a warp to the return point (Input::returnPoint), waiting
-// as 190 does until the field has made it.
+// 516 (script-commands/500-599.md, Command 516): no operands; a warp to the return point (Input::returnPoint), the
+// game's tile as the save keeps it, taken to the zone's grid as 190's; waits as 190 does until the field has made it.
 Result<Flow> onWarpBack(Machine &m) {
-	const std::optional<WarpTo> &to = m.input().returnPoint;
-	if (!to) {
+	const std::optional<WarpTo> &back = m.input().returnPoint;
+	if (!back) {
 		return fail("516 warps to the return point, and none is given here");
+	}
+	auto to = onZoneGrid(m, *back, 516);
+	if (!to) {
+		return std::unexpected(to.error());
 	}
 	m.state().warpTo = *to;
 	m.context().until = Until::Warp;

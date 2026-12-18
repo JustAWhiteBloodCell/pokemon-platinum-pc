@@ -16,12 +16,13 @@ explainer's reading of overlay 9 (2026-12-14), `likely` unless marked `guess`, a
 
 Member 0 is the zone index: a u32 count (10), then 12-byte rows of a u32 zone, a u16 member - 1, and an s16 x, y and z,
 the zone's origin in the shared space, in tiles (`confirmed` for the layout; zones 573-583 without 578, row k naming
-member k + 1). The zones stack downward in y: 573 at y 288, 582 at 0. A tile of the shared space is the zone grid's
-tile and its ground height in tiles, plus the origin (`likely`: zone 574's trigger tile, (15, 257, 58), is its grid's
-(15, 23), whose ground is 1 tile high with origin (0, 256, 35); `distortion_test` reads it). The player's record, the
-objects' records and 190's x and z hold the shared space's tiles (`confirmed` by `tools/harness/distortion_lift.py`:
-190 to 573 at (40, 53) puts the player's record on (40, 53), the lift object holds (40, 289, 54), and a step down onto
-it rides).
+member k + 1). The zones stack downward in y: 573 at y 288, 582 at 0. A tile of the shared space is the zone grid's tile
+and its ground height in tiles, plus the origin (`likely`: zone 574's trigger tile, (15, 257, 58), is its grid's (15,
+23), whose ground is 1 tile high with origin (0, 256, 35); `distortion_test` reads it). The player's record, the
+objects' records and 190's x and z hold the shared space's tiles (`confirmed` by `tools/harness/distortion_lift.py`: 190
+to 573 at (40, 53) puts the player's record on (40, 53), the lift object holds (40, 289, 54), and a step down onto it
+rides). So do the listed people's records: `tools/harness/field_listed_people.py` saw 579's 0x80 put up on its record's
+(75, 68), with 579's origin at (57, 128, 34) (`confirmed`).
 
 Members 1-10, one a zone, are a zero word, four u32 section sizes, then sections A, B, C and D, which fill the member
 (`confirmed`). A, B and C each start with a u32 count, then records:

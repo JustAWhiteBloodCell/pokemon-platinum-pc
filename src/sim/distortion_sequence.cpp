@@ -121,8 +121,12 @@ Result<Step> travel(Context &c) {
 	return Step::Done;
 }
 
-// Op 2 and 3: a listed person put up, or taken away.
+// Op 2 and 3: a listed person put up, or taken away. Op 2 names the person's zone: the field holds the records of the
+// zone and the next (field-movement.md, Listed people), and another zone fails.
 Result<Step> putUp(Context &c) {
+	if (c.op.zone != c.field.zone && c.op.zone != c.field.zone + 1) {
+		return fail(std::format("distortion op 2: a person of zone {} in zone {}", c.op.zone, c.field.zone));
+	}
 	listed(c, static_cast<std::uint16_t>(c.op.value), false);
 	return Step::Done;
 }
