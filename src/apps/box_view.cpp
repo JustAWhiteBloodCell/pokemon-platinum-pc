@@ -87,7 +87,7 @@ void drawBox(const Pen &pen, const BoxScreen &s) {
 	if (s.cursor() < kBoxSlots) {
 		if (const auto &under = s.shown().slots[first + s.cursor()]) {
 			// In move mode the buttons take the name's place under the grid; it goes right of the title.
-			const bool move = s.mode() == BoxMode::Move;
+			const bool move = s.mode() == BoxMode::Move || s.mode() == BoxMode::Items;
 			pen.name(*under, move ? kMoveNameX : kTitleX, move ? kTitleY : kNameY);
 		}
 	}
@@ -110,7 +110,7 @@ void drawButtons(const Pen &pen, const BoxScreen &s) {
 		frame(kPartyButtonX, BoxButton::Party);
 		frame(kCloseButtonX, BoxButton::Close);
 	}
-	if (s.held()) {
+	if (s.held() || s.shown().hand != 0) {
 		pen.box(kHeldX, kHeldY, kMark, true);
 	}
 }
@@ -120,7 +120,8 @@ void drawMenu(render::Picture &out, const Pen &pen, const BoxScreen &s) {
 	const Pen in{window, pen.look};
 	for (std::size_t i = 0; i < s.menu().size(); ++i) {
 		static constexpr std::size_t kLabels[] = {kStoreLabel, kWithdrawLabel, kReleaseLabel, kCancelLabel,
-												  kMoveLabel,  kPlaceLabel,	   kShiftLabel};
+												  kMoveLabel,  kPlaceLabel,	   kShiftLabel,	  kGiveLabel,
+												  kTakeLabel,  kSwitchLabel,   kBagLabel};
 		const auto y = kTileSize + kRowH * static_cast<std::int64_t>(i);
 		in.label(kLabels[static_cast<std::size_t>(s.menu()[i])], kTileSize + kWordsX, y);
 	}
@@ -175,7 +176,7 @@ render::Picture boxPicture(const BoxLook &look, const BoxScreen &s) {
 	} else {
 		drawBox(pen, s);
 	}
-	if (s.mode() == BoxMode::Move) {
+	if (s.mode() == BoxMode::Move || s.mode() == BoxMode::Items) {
 		drawButtons(pen, s);
 	}
 	if (!s.menu().empty()) {

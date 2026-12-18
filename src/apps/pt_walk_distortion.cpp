@@ -8,7 +8,7 @@
 // usage: pt_walk_distortion ROM [--rules DIR] [--from ZONE,X,Z,PROGRESS] [--most PLACES] [--seen]
 //   --from   start there with 0x4055 at PROGRESS (default 221's way in: 573, (19, 43), 1)
 //   --most   places tried before it gives up (default 60000)
-//   --seen   list the places of the last milestone's search at the end
+//   --seen   list the places of each milestone's search as it is left, and of the last at the end
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -180,6 +180,11 @@ int main(int argc, char **argv) {
 		if (queue.empty()) {
 			if (milestones.size() < 2) {
 				break;
+			}
+			if (listSeen) {
+				for (const Place &p : seen) {
+					say("seen", p);
+				}
 			}
 			banned.insert(milestones.back().first);
 			milestones.pop_back();

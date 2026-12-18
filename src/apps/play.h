@@ -434,6 +434,7 @@ private:
 	sim::day_care::EggData eggData_;  // what 425's egg is built from
 	std::vector<formats::trade::Record> trades_;  // fld_trade.narc's records, by trade
 	std::vector<std::uint16_t> tradeWanted_;      // each trade's wanted species, for 550 and 552
+	std::uint16_t boxHand_ = 0;  // move items' item in hand while 171's screen is open (docs/design/boxes.md)
 	sim::form::Records formRecords_;  // the forms' own personal records (saves.md, Forms)
 	std::vector<std::uint16_t> regionalDex_;  // each species' regional Pokédex number, from pl_pokezukan.narc
 	std::vector<std::uint32_t> heights_;      // each species' height in decimetres, from zukan_data.narc

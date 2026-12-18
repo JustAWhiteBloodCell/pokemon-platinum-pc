@@ -161,9 +161,61 @@ void moves() {
 	PT_CHECK(s.ended());
 }
 
+// Move items, as tools/harness/box_items.py presses: PARTY POKéMON, A on member 0 holding a Potion shows the item
+// and TAKE; A asks to take it. With it in hand, EXIT and B ask to put it away; YES asks, and put away the message says
+// so. With an item in hand on a Pokémon holding none, GIVE; an egg shows its message and no menu.
+void items() {
+	constexpr std::uint16_t kPotion = 17;
+	using sim::boxes::ItemAsk;
+	apps::BoxesShown start = shown(2);
+	start.party[0].item = kPotion;
+	start.slots[1] = apps::Shown{175, 0, true};
+	BoxScreen s(apps::BoxMode::Items, start);
+	PT_CHECK(!s.inParty() && s.cursor() == 0);
+	for (int i = 0; i < 5; ++i) {
+		press(s, Action::Down);
+	}
+	press(s, Action::Confirm);
+	press(s, Action::Confirm);
+	PT_CHECK(s.message() == apps::kItemMessage && s.menu().size() == 3 && s.menu()[0] == apps::BoxEntry::Take &&
+			 s.menu()[1] == apps::BoxEntry::Bag);
+	press(s, Action::Confirm);
+	PT_CHECK(s.request() == (BoxRequest{.ask = BoxAsk::Item, .index = 0, .fromParty = true, .item = ItemAsk::Take}));
+	apps::BoxesShown taken = shown(2);
+	taken.slots[1] = start.slots[1];
+	taken.hand = kPotion;
+	s.answer(std::nullopt, taken);
+	PT_CHECK(!s.message() && s.shown().hand == kPotion);
+	press(s, Action::Right);
+	press(s, Action::Confirm);
+	PT_CHECK(s.message() == apps::kItemMessage && s.menu()[0] == apps::BoxEntry::Give);
+	press(s, Action::Cancel);
+	for (int i = 0; i < 3; ++i) {
+		press(s, Action::Down);
+	}
+	press(s, Action::Confirm);
+	PT_CHECK(!s.inParty() && s.cursor() == 0);
+	press(s, Action::Right);
+	press(s, Action::Confirm);
+	PT_CHECK(s.message() == apps::kEggItemMessage && s.menu().empty());
+	press(s, Action::Confirm);
+	press(s, Action::Cancel);
+	PT_CHECK(s.message() == apps::kStowAskMessage && s.answerCursor() == 0);
+	press(s, Action::Confirm);
+	PT_CHECK(s.request() == (BoxRequest{.ask = BoxAsk::StowHand}));
+	apps::BoxesShown stowed = taken;
+	stowed.hand = 0;
+	s.answer(std::nullopt, stowed);
+	PT_CHECK(s.message() == apps::kStowedMessage && !s.ended());
+	press(s, Action::Confirm);
+	press(s, Action::Cancel);
+	PT_CHECK(s.message() == apps::kContinueMessage);
+}
+
 int main() {
 	deposits();
 	withdraws();
 	moves();
+	items();
 	return test::finish("box_screen_test");
 }

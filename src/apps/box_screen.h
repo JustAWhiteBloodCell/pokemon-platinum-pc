@@ -17,40 +17,47 @@ namespace pt::apps {
 // is its sim::boxes::Refusal's, but the release's move search, whose message was not read: it shows none.
 inline constexpr std::uint16_t kBoxMessageBank = 19, kBoxLabelBank = 18;
 inline constexpr std::size_t kBoxMessages = 46, kBoxLabels = 80;
-inline constexpr std::uint8_t kReleaseAskMessage = 2, kPickMessage = 7, kContinueMessage = 12, kChooseBoxMessage = 19;
+inline constexpr std::uint8_t kReleaseAskMessage = 2, kPickMessage = 0, kContinueMessage = 12, kChooseBoxMessage = 19;
+// Move items' messages: the item (in hand, else held), no item, an egg's, "put it in the Bag?", and put there.
+inline constexpr std::uint8_t kItemMessage = 25, kNoItemMessage = 28, kEggItemMessage = 34, kStowAskMessage = 26,
+							  kStowedMessage = 27;
 
-// The modes 171 opens it in (docs/re/boxes.md, Command 171); only these three are made.
-enum class BoxMode : std::uint8_t { Deposit = 0, Withdraw = 1, Move = 2 };
+// The modes 171 opens it in (docs/re/boxes.md, Command 171); compare (4) is not made.
+enum class BoxMode : std::uint8_t { Deposit = 0, Withdraw = 1, Move = 2, Items = 3 };
 
 // What a slot or a party member shows: none for an empty one.
 struct Shown {
 	std::uint16_t species = 0;
 	std::uint8_t form = 0;
 	bool egg = false;
+	std::uint16_t item = 0;  // held
 	bool operator==(const Shown &) const = default;
 };
 struct BoxesShown {
-	std::uint8_t box = 0;  // the box on screen
+	std::uint8_t box = 0;    // the box on screen
+	std::uint16_t hand = 0;  // move items' item in hand, which play keeps while the screen is open
 	std::array<std::optional<Shown>, sim::boxes::kSlotCount> slots{};
 	std::vector<Shown> party;
 	bool operator==(const BoxesShown &) const = default;
 };
 
 // What the screen asks of whoever runs it.
-enum class BoxAsk : std::uint8_t { Deposit, Withdraw, Release, Place };
+enum class BoxAsk : std::uint8_t { Deposit, Withdraw, Release, Place, Item, StowHand };
 struct BoxRequest {
 	BoxAsk ask = BoxAsk::Deposit;
 	std::uint16_t index = 0;  // a party member for Deposit and a release from the party; a slot otherwise
 	std::uint8_t box = 0;     // Deposit's box
-	bool fromParty = false;   // a release's and a place's
+	bool fromParty = false;   // a release's, a place's and an item's
 	std::uint16_t to = 0;     // a place's: a party member (the party's size for its end) or a slot
 	bool toParty = false;
+	sim::boxes::ItemAsk item = sim::boxes::ItemAsk::Take;  // an item's
 	bool operator==(const BoxRequest &) const = default;
 };
 
-// The menu's entries (labels of bank 18, docs/re/boxes.md); SUMMARY, ITEM and MARK are not made.
-enum class BoxEntry : std::uint8_t { Store, Withdraw, Release, Cancel, Move, Place, Shift };
-// Move mode's buttons: under the box, PARTY POKéMON and CLOSE; under the party, EXIT.
+// The menu's entries (labels of bank 18, docs/re/boxes.md); SUMMARY, ITEM, MARK and INFO are not made, nor GIVE
+// from the Bag.
+enum class BoxEntry : std::uint8_t { Store, Withdraw, Release, Cancel, Move, Place, Shift, Give, Take, Switch, Bag };
+// Move and move items' buttons: under the box, PARTY POKéMON and CLOSE; under the party, EXIT.
 enum class BoxButton : std::uint8_t { Party, Close, Exit };
 // The Pokémon move mode holds: a party member or a slot.
 struct BoxHeld {
@@ -89,7 +96,7 @@ public:
 	[[nodiscard]] bool ended() const { return ended_; }
 
 private:
-	enum class Question : std::uint8_t { Continue, Release };
+	enum class Question : std::uint8_t { Continue, Release, Stow, StowHand };
 	struct Entry {
 		BoxEntry entry;
 		void (BoxScreen::*pick)();
@@ -103,6 +110,14 @@ private:
 	void hold();
 	void place();
 	void press(BoxButton b);
+	void leave();  // CLOSE or B on the grid: put away the hand's item, else ask to continue
+	void take();
+	void give();
+	void swap();
+	void stow();
+	void askItem(sim::boxes::ItemAsk a);
+	[[nodiscard]] bool buttons() const { return mode_ == BoxMode::Move || mode_ == BoxMode::Items; }
+	[[nodiscard]] const Shown *pokemon() const;  // the cursor's Pokémon, if any
 	void moveOnButtons(const input::Actions &pressed);
 	void stepMenu(const input::Actions &pressed);
 	void stepChooser(const input::Actions &pressed);
@@ -121,7 +136,7 @@ private:
 	std::uint8_t menuCursor_ = 0;
 	std::optional<std::uint8_t> choosing_, message_, answerCursor_;
 	Question question_ = Question::Continue;
-	std::optional<BoxRequest> request_;
+	std::optional<BoxRequest> request_, asked_;
 	bool waiting_ = false, ended_ = false;
 };
 

@@ -90,6 +90,7 @@ struct PartyMember {
 		return const_cast<std::array<std::uint8_t, 32> &>(std::as_const(*this).section(which));
 	}
 	std::uint16_t species() const { return word(section(0), 0); }
+	std::uint16_t item() const { return word(section(0), 2); }  // held, 0 for none (A + 0x02)
 	// Total experience (A +0x08) and effort values (A +0x10, six bytes in the IVs' stat order): saves.md.
 	std::uint32_t experience() const {
 		return static_cast<std::uint32_t>(word(section(0), 8)) | static_cast<std::uint32_t>(word(section(0), 10)) << 16;

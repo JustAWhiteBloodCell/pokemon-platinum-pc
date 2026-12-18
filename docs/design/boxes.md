@@ -2,8 +2,8 @@
 
 What the game does is in [boxes](../re/boxes.md); this page is how our code does it. Made: the boxes in the saved
 state, their rules, command 171, writing them back to the save, and the box screen in play for depositing,
-withdrawing and moving Pokémon, on a picture of our own. Not made: the game's picture, and 171's modes 3 and 4, which
-play closes in the frame they open.
+withdrawing and moving Pokémon and moving items, on a picture of our own. Not made: the game's picture, and 171's
+mode 4 (compare), which play closes in the frame it opens.
 
 ## State
 
@@ -31,6 +31,11 @@ there; a member past the party's last is its end. A member leaving for a box is 
 member (unless an able one comes back in its place); a Pokémon joining a full party is refused. These are the
 deposit's and withdrawal's rules, a `guess` for move mode (re, Move).
 
+`moveItem` and `stowHand` (`src/sim/boxes_items.cpp`) are move items': TAKE, GIVE, SWITCH and BAG on a Pokémon of
+the party or a box and the item in hand, with the RE page's refusals (Mail, an egg, the Griseous Orb on another
+species than Giratina, a full pocket). `Data` adds `stow`, one item into the Bag, and `formed`, the form again after
+the item changed. A save's entry given or taken from is opened and kept as a `Battler`.
+
 The release's move search is the `guess` of the RE page: refused when the Pokémon knows one of the three moves and
 no other in the party or the boxes does. The +0xA2 refusal is not made.
 
@@ -52,7 +57,8 @@ into the party from its box entry.
 game. It takes a `BoxesShown` (each slot's and member's species, form and egg) and the mode, and changes no Pokémon:
 
 - Deposit's cursor is in the party's two columns, Withdraw's in the box's six; L and R change the box shown.
-- A on a Pokémon opens the menu (STORE or WITHDRAW, RELEASE, CANCEL) with message 7; B closes it.
+- A on a Pokémon opens the menu (STORE or WITHDRAW, RELEASE, CANCEL) with message 0 (its species name left out); B
+  closes it.
 - STORE opens the box chooser on the box shown, Left and Right change it, A asks for the deposit.
 - WITHDRAW asks at once; RELEASE asks YES/NO (message 2) first.
 - A request waits for `answer(refusal, shown)`: a refusal shows its message (the `Refusal`'s number; the release's
@@ -64,6 +70,13 @@ game. It takes a `BoxesShown` (each slot's and member's species, form and egg) a
   full one) and CANCEL; either asks for a place, from the held to the cursor's place, and the hold ends with the
   answer. B while holding puts it back (a `guess`).
 - Unlike the game, a Pokémon held stays where it was until it is placed; SHIFT swaps the two and holds neither.
+- Move items has move's cursor and buttons. A on a Pokémon shows message 25 (an item in hand or held) or 28 and the
+  item menu: with an item in hand SWITCH (it holds one) or GIVE, then BAG; with none, TAKE and BAG when it holds one;
+  then CANCEL. An egg shows message 34 and no menu. TAKE, GIVE and SWITCH ask at once; BAG asks YES/NO (message 26)
+  first, and message 27 says it is done. With an item in hand, B and CLOSE ask message 26 to put it away before
+  "Continue Box operations?" can be asked.
+- The item in hand is `BoxesShown::hand`; play keeps it (`Game::boxHand_`) while the screen is open, as the game
+  keeps it in the app's context, not the save. The screen cannot close with one, and `closeBoxes` refuses it.
 
 `box_screen_test` checks it on a synthetic party and box.
 
@@ -85,18 +98,23 @@ the game's.
 - `box`: each move's PP to its most (the move's, and a fifth more for each PP Up in the saved entry), Shaymin to
   form 0, HP full and no status.
 - `open`: the save's entry as a battler, its level from its experience and its stats from that, HP full.
+- `stow` (for move items' requests): the item into the Bag when its pocket has room.
+- `formed`: Giratina's form by its item, 808's ByItem rule (Origin with the Griseous Orb).
 
 `Game::closeBoxes` closes the screen, and the script goes on.
 
-The field menus serve `Screen::Boxes` for modes 0 to 2 (`FieldMenus::openBoxes`): they hand each request to
+The field menus serve `Screen::Boxes` for modes 0 to 3 (`FieldMenus::openBoxes`): they hand each request to
 `Game::boxAsk` and the boxes after it back to the screen, and call `closeBoxes` when NO ends it; play closes the other
 modes at once (`serveAtOnce`). `play_test` (`boxesServed`) deposits a member, is refused the last one, closes, saves,
-and withdraws it again from that save; then, in mode 2, moves a member into box 1 by the harness's keys.
+and withdraws it again from that save; then, in mode 2, moves a member into box 1 by the harness's keys; then, in
+mode 3, takes a member's Potion and puts it in the Bag, and the save has it there.
 
 ## Not made
 
 - The game's picture (graphic/box.narc, the Pokémon icons), sounds and the app's timings.
-- 171's modes 3 and 4: moving items and comparing; SUMMARY, ITEM and MARK in the menu; the box title's arrows.
+- 171's mode 4, comparing; SUMMARY, ITEM and MARK in the menu; the box title's arrows.
+- Move items: GIVE from the Bag (the game opens the Bag there) and INFO; Arceus' form by its plate. The item menu's
+  CANCEL uses the pick menu's label.
 - Move mode's buttons are framed boxes without their pictures' words; a held Pokémon is a square at the top right.
 - Game record 11 when something moved (a `guess` of when it counts).
 - Box names and wallpapers.

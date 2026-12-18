@@ -151,7 +151,7 @@ target_link_libraries(battledata_test PRIVATE pt_battledata pt_fs)
 add_test(NAME battledata COMMAND battledata_test)
 # The in-game trades' records and swap (docs/re/trade.md).
 # The PC's boxes and the box app's rules (docs/re/boxes.md).
-add_library(pt_boxes STATIC src/sim/boxes.cpp)
+add_library(pt_boxes STATIC src/sim/boxes.cpp src/sim/boxes_items.cpp)
 target_link_libraries(pt_boxes PUBLIC pt_battle)
 add_executable(boxes_test tests/boxes_test.cpp)
 target_link_libraries(boxes_test PRIVATE pt_boxes)

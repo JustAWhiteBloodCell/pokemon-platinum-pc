@@ -126,8 +126,47 @@ void boxesServed(const rom::Image &image, const apps::PlayOptions &base) {
 	const auto &moved = (*game)->wild();
 	PT_CHECK(errors.empty() && moved.party.size() == 1 && moved.party[0].species == kTurtwig);
 	PT_CHECK(sim::boxes::filled(moved.boxes.slots[0]) && menus->boxes() && menus->boxes()->shown().slots[0]);
-	// A mode not made (3, moving items) closes in the frame it opens.
-	game = open(3, *save, *file);
+	press(input::Action::Cancel);
+	press(input::Action::Down);
+	press(input::Action::Confirm);
+	(void)apps::stepMenusInPlay(*menus, **game, {}, {}, errors);
+	PT_CHECK(!menus->boxes());
+	// Move items, as tools/harness/box_items.py presses, Turtwig holding a Potion: PARTY POKéMON, member 0, TAKE; EXIT,
+	// B, YES puts it in the Bag; A, B, NO closes. The save then has Turtwig holding none and one more Potion.
+	constexpr std::uint16_t kPotion = 17;
+	formats::Save held = *save;
+	held.party[0].section(0)[2] = kPotion;
+	auto heldFile = formats::writeSave(blankChip(), held);
+	auto heldSave = heldFile ? formats::readSave(*heldFile) : std::unexpected(heldFile.error());
+	PT_CHECK(heldSave && heldSave->party[0].item() == kPotion);
+	if (!heldSave)
+		return;
+	const std::uint32_t potions = heldSave->itemCount(kPotion);
+	game = open(3, *heldSave, *heldFile);
+	PT_CHECK(game.has_value());
+	if (!game)
+		return;
+	(void)apps::stepMenusInPlay(*menus, **game, {}, {}, errors);
+	using input::Action;
+	for (const Action a : {Action::Down, Action::Down, Action::Down, Action::Down, Action::Down, Action::Confirm,
+						   Action::Confirm, Action::Confirm}) {
+		press(a);
+	}
+	PT_CHECK(errors.empty() && (*game)->wild().party[0].item == 0 && menus->boxes()->shown().hand == kPotion);
+	for (const Action a : {Action::Down, Action::Down, Action::Down, Action::Confirm, Action::Cancel, Action::Confirm}) {
+		press(a);
+	}
+	PT_CHECK(errors.empty() && menus->boxes() && menus->boxes()->message() == apps::kStowedMessage);
+	for (const Action a : {Action::Confirm, Action::Cancel, Action::Down, Action::Confirm}) {
+		press(a);
+	}
+	(void)apps::stepMenusInPlay(*menus, **game, {}, {}, errors);
+	PT_CHECK(errors.empty() && !menus->boxes() && !(*game)->scripts().screen);
+	auto itemsOut = (*game)->saveBytes();
+	auto itemsBack = itemsOut ? formats::readSave(*itemsOut) : std::unexpected(itemsOut.error());
+	PT_CHECK(itemsBack && itemsBack->party[0].item() == 0 && itemsBack->itemCount(kPotion) == potions + 1);
+	// A mode not made (4, compare) closes in the frame it opens.
+	game = open(4, *save, *file);
 	PT_CHECK(game.has_value());
 	if (!game)
 		return;

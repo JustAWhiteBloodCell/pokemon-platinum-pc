@@ -49,6 +49,14 @@ sim::boxes::Data Game::boxData() const {
 		out.status = 0;
 		return out;
 	};
+	// Giratina's form by its item (808's rule ByItem: Origin with the Griseous Orb).
+	d.formed = [this](sim::battle::Battler &b) -> rom::Result<void> {
+		std::span<sim::battle::Battler> one(&b, 1);
+		if (!sim::form::setGiratinaForms(one, script::GiratinaForms::ByItem, wildWorld_->battle.species, formRecords_)) {
+			return std::unexpected(Error{"Giratina has no form record"});
+		}
+		return {};
+	};
 	d.open = [this](sim::boxes::Saved s) -> rom::Result<sim::battle::Battler> {
 		if (!startSave_ || s.slot >= startSave_->boxes.size() || !startSave_->boxes[s.slot]) {
 			return std::unexpected(Error{std::format("the save's box slot {} is empty", s.slot)});
@@ -80,16 +88,17 @@ BoxesShown Game::boxesShown() const {
 	for (std::size_t i = 0; i < out.slots.size(); ++i) {
 		const sim::boxes::Slot &slot = wild_.boxes.slots[i];
 		if (const auto *b = std::get_if<sim::battle::Battler>(&slot)) {
-			out.slots[i] = Shown{b->species, b->form, b->egg};
+			out.slots[i] = Shown{b->species, b->form, b->egg, b->item};
 		} else if (const auto *saved = std::get_if<sim::boxes::Saved>(&slot);
 				   saved && startSave_ && saved->slot < startSave_->boxes.size() && startSave_->boxes[saved->slot]) {
 			const formats::PartyMember &m = *startSave_->boxes[saved->slot];
-			out.slots[i] = Shown{m.species(), m.form(), m.egg()};
+			out.slots[i] = Shown{m.species(), m.form(), m.egg(), m.item()};
 		}
 	}
 	for (const sim::battle::Battler &b : wild_.party) {
-		out.party.push_back(Shown{b.species, b.form, b.egg});
+		out.party.push_back(Shown{b.species, b.form, b.egg, b.item});
 	}
+	out.hand = boxHand_;
 	return out;
 }
 
@@ -97,7 +106,18 @@ rom::Result<std::optional<sim::boxes::Refusal>> Game::boxAsk(const BoxRequest &r
 	if (scripts_.screen != script::Screen::Boxes) {
 		return std::unexpected(Error{"no box screen is open"});
 	}
-	const sim::boxes::Data data = boxData();
+	sim::boxes::Data data = boxData();
+	// One of an item into the Bag, false when its pocket takes no more.
+	data.stow = [this](std::uint16_t item) -> rom::Result<bool> {
+		auto room = sim::bag::room(wild_.bag, itemPockets(), item, 1);
+		if (!room || !*room) {
+			return room;
+		}
+		if (auto added = sim::bag::add(wild_.bag, itemPockets(), item, 1); !added) {
+			return std::unexpected(added.error());
+		}
+		return true;
+	};
 	switch (r.ask) {
 	case BoxAsk::Deposit:
 		return sim::boxes::deposit(wild_.party, wild_.boxes, r.index, r.box, data);
@@ -113,6 +133,13 @@ rom::Result<std::optional<sim::boxes::Refusal>> Game::boxAsk(const BoxRequest &r
 		const Place to = r.toParty ? Place{Member{r.to}} : Place{r.to};
 		return sim::boxes::place(wild_.party, wild_.boxes, from, to, data);
 	}
+	case BoxAsk::Item: {
+		using sim::boxes::Place, sim::boxes::Member;
+		const Place at = r.fromParty ? Place{Member{r.index}} : Place{r.index};
+		return sim::boxes::moveItem(wild_.party, wild_.boxes, at, r.item, boxHand_, data);
+	}
+	case BoxAsk::StowHand:
+		return sim::boxes::stowHand(boxHand_, data);
 	}
 	return std::unexpected(Error{"an unknown box request"});
 }
@@ -120,6 +147,9 @@ rom::Result<std::optional<sim::boxes::Refusal>> Game::boxAsk(const BoxRequest &r
 rom::Result<void> Game::closeBoxes() {
 	if (scripts_.screen != script::Screen::Boxes) {
 		return std::unexpected(Error{"no box screen is open"});
+	}
+	if (boxHand_ != 0) {
+		return std::unexpected(Error{"the box screen closes with an item in hand"});
 	}
 	scripts_.screen.reset();
 	return {};

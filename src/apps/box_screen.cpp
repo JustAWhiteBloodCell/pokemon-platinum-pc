@@ -41,12 +41,26 @@ std::vector<BoxScreen::Entry> BoxScreen::entries() const {
 		return {{BoxEntry::Withdraw, &BoxScreen::withdraw}, release, cancelling};
 	case BoxMode::Move:
 		return {{BoxEntry::Move, &BoxScreen::hold}, release, cancelling};
+	case BoxMode::Items: {
+		// docs/re/boxes.md, Move items: with an item in hand SWITCH or GIVE, then BAG; with none TAKE and BAG for a
+		// Pokémon holding one (GIVE from the Bag is not made).
+		const Entry bag{BoxEntry::Bag, &BoxScreen::stow};
+		const bool holds = pokemon() != nullptr && pokemon()->item != 0;
+		if (shown_.hand != 0) {
+			return {holds ? Entry{BoxEntry::Switch, &BoxScreen::swap} : Entry{BoxEntry::Give, &BoxScreen::give}, bag,
+					cancelling};
+		}
+		if (holds) {
+			return {{BoxEntry::Take, &BoxScreen::take}, bag, cancelling};
+		}
+		return {cancelling};
+	}
 	}
 	return {cancelling};
 }
 
 std::optional<BoxButton> BoxScreen::button() const {
-	if (mode_ != BoxMode::Move) {
+	if (!buttons()) {
 		return std::nullopt;
 	}
 	if (inParty_) {
@@ -62,14 +76,17 @@ std::uint16_t BoxScreen::index() const {
 	return static_cast<std::uint16_t>(inParty_ ? cursor_ : shown_.box * kBoxSlots + cursor_);
 }
 
-bool BoxScreen::picked() const {
+bool BoxScreen::picked() const { return pokemon() != nullptr; }
+
+const Shown *BoxScreen::pokemon() const {
 	if (button()) {
-		return false;
+		return nullptr;
 	}
 	if (inParty()) {
-		return cursor_ < shown_.party.size();
+		return cursor_ < shown_.party.size() ? &shown_.party[cursor_] : nullptr;
 	}
-	return shown_.slots[index()].has_value();
+	const auto &slot = shown_.slots[index()];
+	return slot ? &*slot : nullptr;
 }
 
 void BoxScreen::step(const input::Actions &p) {
@@ -89,12 +106,14 @@ void BoxScreen::step(const input::Actions &p) {
 		}
 	} else if (pressed(p, Action::Confirm) && button()) {
 		press(*button());
+	} else if (pressed(p, Action::Confirm) && mode_ == BoxMode::Items && picked() && pokemon()->egg) {
+		message_ = kEggItemMessage;
 	} else if (pressed(p, Action::Confirm) && (picked() || held_)) {
 		openMenu();
 	} else if (pressed(p, Action::Cancel) && held_) {
 		held_.reset();  // a guess: B puts back what is held (docs/design/boxes.md, Move)
 	} else if (pressed(p, Action::Cancel)) {
-		ask(kContinueMessage, Question::Continue);
+		leave();
 	} else if (button()) {
 		moveOnButtons(p);
 	} else {
@@ -114,7 +133,7 @@ void BoxScreen::moveCursor(const input::Actions &p) {
 		cursor_ = static_cast<std::uint8_t>(cursor_ - columns);
 	} else if (pressed(p, Action::Down) && cursor_ + columns < count) {
 		cursor_ = static_cast<std::uint8_t>(cursor_ + columns);
-	} else if (pressed(p, Action::Down) && mode_ == BoxMode::Move) {
+	} else if (pressed(p, Action::Down) && buttons()) {
 		// Under the last row: EXIT under the party; PARTY POKéMON under the box's left half, CLOSE under its right.
 		cursor_ = inParty() ? static_cast<std::uint8_t>(kPartyLimit)
 							: static_cast<std::uint8_t>(col < kBoxColumns / 2 ? kBoxSlots : kBoxSlots + 1);
@@ -146,10 +165,28 @@ void BoxScreen::press(BoxButton b) {
 		cursor_ = 0;
 		break;
 	case BoxButton::Close:
-		ask(kContinueMessage, Question::Continue);
+		leave();
 		break;
 	}
 }
+
+void BoxScreen::leave() {
+	if (shown_.hand != 0) {
+		ask(kStowAskMessage, Question::StowHand);
+	} else {
+		ask(kContinueMessage, Question::Continue);
+	}
+}
+
+void BoxScreen::askItem(sim::boxes::ItemAsk a) {
+	request_ = BoxRequest{.ask = BoxAsk::Item, .index = index(), .fromParty = inParty_, .item = a};
+	waiting_ = true;
+}
+
+void BoxScreen::take() { askItem(sim::boxes::ItemAsk::Take); }
+void BoxScreen::give() { askItem(sim::boxes::ItemAsk::Give); }
+void BoxScreen::swap() { askItem(sim::boxes::ItemAsk::Switch); }
+void BoxScreen::stow() { ask(kStowAskMessage, Question::Stow); }
 
 void BoxScreen::hold() { held_ = BoxHeld{index(), inParty_}; }
 
@@ -166,7 +203,11 @@ void BoxScreen::openMenu() {
 		menu_.push_back(e.entry);
 	}
 	menuCursor_ = 0;
-	message_ = kPickMessage;
+	if (mode_ != BoxMode::Items) {
+		message_ = kPickMessage;
+	} else {
+		message_ = shown_.hand != 0 || pokemon()->item != 0 ? kItemMessage : kNoItemMessage;
+	}
 }
 
 void BoxScreen::stepMenu(const input::Actions &p) {
@@ -235,13 +276,23 @@ void BoxScreen::stepAsking(const input::Actions &p) {
 	message_.reset();
 	if (question_ == Question::Continue) {
 		ended_ = no;  // YES goes on, NO closes the app
-	} else if (!no) {
+	} else if (no) {
+		return;
+	} else if (question_ == Question::Release) {
 		request_ = BoxRequest{BoxAsk::Release, index(), 0, inParty()};
+		waiting_ = true;
+	} else if (question_ == Question::Stow) {
+		askItem(sim::boxes::ItemAsk::Stow);
+	} else {
+		request_ = BoxRequest{.ask = BoxAsk::StowHand};
 		waiting_ = true;
 	}
 }
 
-std::optional<BoxRequest> BoxScreen::request() { return std::exchange(request_, std::nullopt); }
+std::optional<BoxRequest> BoxScreen::request() {
+	asked_ = request_;
+	return std::exchange(request_, std::nullopt);
+}
 
 void BoxScreen::answer(std::optional<sim::boxes::Refusal> refused, BoxesShown now) {
 	waiting_ = false;
@@ -249,10 +300,14 @@ void BoxScreen::answer(std::optional<sim::boxes::Refusal> refused, BoxesShown no
 	const std::uint8_t box = shown_.box;
 	shown_ = std::move(now);
 	shown_.box = box;
+	const bool stowed = asked_ && (asked_->ask == BoxAsk::StowHand ||
+								   (asked_->ask == BoxAsk::Item && asked_->item == sim::boxes::ItemAsk::Stow));
 	if (refused) {
 		message_ = messageOf(*refused);
+	} else if (stowed) {
+		message_ = kStowedMessage;
 	}
-	if (inParty() && !button() && cursor_ >= shown_.party.size() && mode_ != BoxMode::Move) {
+	if (inParty() && !button() && cursor_ >= shown_.party.size() && !buttons()) {
 		cursor_ = static_cast<std::uint8_t>(shown_.party.empty() ? 0 : shown_.party.size() - 1);
 	}
 }

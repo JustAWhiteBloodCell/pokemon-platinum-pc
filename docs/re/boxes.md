@@ -48,7 +48,8 @@ What the app shows and how it is played (the explainer's reading, `likely`, but 
   columns: from slot 0, Right goes to slot 1 and Down to slot 2 (`confirmed` by `box_deposit.py`).
 - The cursor opens on party slot 0 in mode 0 and on box slot 0 in mode 1 (`confirmed`), on the compare panel in mode 4,
   else in the box.
-- A on a Pokémon shows message 7 and a menu by mode: deposit STORE, SUMMARY, MARK, RELEASE, CANCEL; withdraw
+- A on a Pokémon shows a menu by mode, with message 0 and the species' name (the explainer's correction, `likely`:
+  not message 7, as first read): deposit STORE, SUMMARY, MARK, RELEASE, CANCEL; withdraw
   WITHDRAW, SUMMARY, MARK, RELEASE, CANCEL; move MOVE (or PLACE, SHIFT when holding one), SUMMARY, ITEM (not for an
   egg), WITHDRAW or STORE, MARK, RELEASE, CANCEL. STORE asks the box (message 19, a chooser starting at the current
   box). The first entry is the first in the menu (`confirmed` for STORE and WITHDRAW).
@@ -68,6 +69,28 @@ then opens the menu with PLACE first, and A on PLACE puts it there and the hold 
 on a full slot (a `guess`: the two change places and the other is held), B while holding, CLOSE (a `guess`: it asks
 message 12, as B does), and the refusals when taking up the party's last able member or one holding Mail (a
 `guess`: messages 6 and 30, as the deposit's).
+
+### Move items
+
+Mode 3 (`confirmed` by `tools/harness/box_items.py`, from box_deposit.py's start with Turtwig given holding a Potion
+and `171 3`, the item in hand read at the app's context + 0x112): the app opens on the box, with move's buttons;
+PARTY POKéMON, A on Turtwig and A on the first entry (TAKE) put the Potion in the hand and change Turtwig's party
+entry at once; EXIT and B ask to put it away, and A (Yes) adds it to the Bag (one Potion became two) and empties the
+hand; the hand set to the Griseous Orb, GIVE to Turtwig is refused, the hand and the entry unchanged.
+
+The rest is the explainer's reading (`likely`):
+- A on a Pokémon shows message 25 with the item in hand, else the one held, or 28 with neither, then the item menu
+  (bank 18 labels: GIVE 70, TAKE 71, INFO 72, SWITCH 73, BAG 74, CANCEL 75). With an item in hand: SWITCH if it holds
+  one, else GIVE; then BAG and INFO. With none: TAKE, BAG and INFO if it holds one, else GIVE; then CANCEL. An egg
+  shows message 34 and no menu.
+- TAKE refuses Mail (24). GIVE and SWITCH refuse the Griseous Orb (112) on a species other than Giratina (487) with
+  message 45. SWITCH also refuses Mail held (24). GIVE with nothing in hand opens the Bag (pockets 0-4, 6 and 7);
+  the item picked leaves the Bag and is given, message 16.
+- BAG puts away the item in hand, else the held one: Mail is refused (24); message 26 asks Yes/No; Yes adds it to the
+  Bag, message 27, or message 14 when the pocket takes no more and nothing changes. B or CLOSE with an item in hand
+  runs the same, before message 11 or 12.
+- Every change is written at once; the item in hand is only in the app's context. Giving or taking sets Giratina's
+  form by the Griseous Orb and Arceus' by its plate.
 
 ## The rules
 

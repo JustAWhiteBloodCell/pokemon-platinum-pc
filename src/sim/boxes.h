@@ -49,6 +49,11 @@ enum class Refusal : std::uint8_t {
 	BoxFull = 0xD,   // a deposit into a full box
 	Mail = 0x1E,     // a Pokémon holding Mail, deposited or released
 	Egg = 0x1F,      // an egg released
+	// Move items (docs/re/boxes.md, Move items):
+	BagFull = 14,           // the Bag's pocket takes no more of the item
+	HeldMail = 24,          // Mail taken, switched or put away
+	EggItem = 34,           // an egg's item
+	OrbNotGiratina = 45,    // the Griseous Orb given to another species than Giratina
 	OnlyMove = 0xFF  // a release that takes away the last Pokémon knowing Surf, Rock Climb or Waterfall (a guess)
 };
 
@@ -56,11 +61,15 @@ enum class Refusal : std::uint8_t {
 // - `mail`: whether an item is Mail;
 // - `box`: a Pokémon as a box holds it: its PP at their most, a Sky Forme Shaymin as Land Forme with its stats again,
 //   and, as the box form keeps neither, full HP and no status;
-// - `open`: the save's entry in a slot as a Pokémon, as withdrawn.
+// - `open`: the save's entry in a slot as a Pokémon, as withdrawn;
+// - `stow`: one of an item into the Bag, false when its pocket takes no more;
+// - `formed`: the Pokémon's form again after its item changed (Giratina's by the Griseous Orb).
 struct Data {
 	std::function<bool(std::uint16_t item)> mail;
 	std::function<Result<Battler>(const Battler &)> box;
 	std::function<Result<Battler>(Saved)> open;
+	std::function<Result<bool>(std::uint16_t item)> stow;
+	std::function<Result<void>(Battler &)> formed;
 };
 // The moves a release looks for in the others (docs/re/boxes.md, Release): Surf, Rock Climb, Waterfall.
 inline constexpr std::array<std::uint16_t, 3> kKeptMoves{57, 431, 127};
@@ -94,5 +103,20 @@ using Place = std::variant<Member, std::uint16_t>;
 // `to` past the party's end or the boxes, is an error.
 [[nodiscard]] Result<std::optional<Refusal>> place(std::vector<Battler> &party, Boxes &boxes, Place from, Place to,
 												   const Data &data);
+
+// Move items (docs/re/boxes.md, Move items): what the item menu does to the Pokémon at `place` and the item in hand
+// (0 for none), which the app keeps until it closes.
+// - Take: its item into the hand; refused for Mail.
+// - Give: the hand's item to it, the hand left empty; refused for the Griseous Orb on another species than Giratina.
+// - Switch: its item and the hand's change places; refused for Mail held, then as Give.
+// - Stow: the hand's item, else its own, into the Bag; refused for Mail, then for a full pocket.
+// Every one is refused for an egg. Refused, nothing changes. Take with none held, Give with none in hand or one held,
+// Switch with either missing, or no Pokémon at `place`, is an error.
+inline constexpr std::uint16_t kGiratina = 487, kGriseousOrb = 112;
+enum class ItemAsk : std::uint8_t { Take, Give, Switch, Stow };
+[[nodiscard]] Result<std::optional<Refusal>> moveItem(std::vector<Battler> &party, Boxes &boxes, Place place,
+													  ItemAsk ask, std::uint16_t &hand, const Data &data);
+// The hand's item into the Bag as the app closes: refused for a full pocket. An empty hand is an error.
+[[nodiscard]] Result<std::optional<Refusal>> stowHand(std::uint16_t &hand, const Data &data);
 
 }  // namespace pt::sim::boxes

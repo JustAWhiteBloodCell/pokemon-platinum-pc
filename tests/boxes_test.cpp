@@ -31,7 +31,9 @@ Battler egg() {
 	return b;
 }
 
-// The save's entry in slot s opens as species 400 + s, knowing Surf from slot 100 on.
+// The save's entry in slot s opens as species 400 + s, knowing Surf from slot 100 on. The Bag takes items while
+// `bagRoom` is above 0, each one put there counted down; the form marks a Giratina holding the Griseous Orb as 1.
+int bagRoom = 0;
 boxes::Data data() {
 	return {[](std::uint16_t item) { return item == kMail; },
 			[](const Battler &b) -> rom::Result<Battler> {
@@ -41,6 +43,11 @@ boxes::Data data() {
 			},
 			[](boxes::Saved s) -> rom::Result<Battler> {
 				return pokemon(static_cast<std::uint16_t>(400 + s.slot), 1, s.slot >= 100 ? kSurf : kTackle);
+			},
+			[](std::uint16_t) -> rom::Result<bool> { return bagRoom > 0 && bagRoom-- > 0; },
+			[](Battler &b) -> rom::Result<void> {
+				b.form = b.species == boxes::kGiratina && b.item == boxes::kGriseousOrb ? 1 : 0;
+				return {};
 			}};
 }
 
@@ -157,11 +164,62 @@ void releases() {
 
 }  // namespace
 
+// Move items (docs/re/boxes.md, Move items): take, give, switch and put away, from the party and a box, and the
+// refusals.
+void items() {
+	using boxes::ItemAsk;
+	Battler holding = pokemon(1, 10), mailed = pokemon(3, 10);
+	holding.item = kPotion;
+	mailed.item = kMail;
+	std::vector<Battler> party{holding, pokemon(2, 10), mailed, egg(), pokemon(boxes::kGiratina, 10)};
+	boxes::Boxes b;
+	b.slots[5] = boxes::Saved{5};
+	std::uint16_t hand = 0;
+	auto r = boxes::moveItem(party, b, boxes::Member{0}, ItemAsk::Take, hand, data());
+	PT_CHECK(r && !*r && hand == kPotion && party[0].item == 0);
+	r = boxes::moveItem(party, b, boxes::Member{2}, ItemAsk::Switch, hand, data());
+	PT_CHECK(r && *r == Refusal::HeldMail && hand == kPotion && party[2].item == kMail);
+	r = boxes::moveItem(party, b, boxes::Member{3}, ItemAsk::Give, hand, data());
+	PT_CHECK(r && *r == Refusal::EggItem && hand == kPotion);
+	// Given to the save's entry in slot 5, which is opened and kept as a Pokémon.
+	r = boxes::moveItem(party, b, std::uint16_t{5}, ItemAsk::Give, hand, data());
+	PT_CHECK(r && !*r && hand == 0 && std::get<Battler>(b.slots[5]).item == kPotion);
+	PT_CHECK(!boxes::moveItem(party, b, boxes::Member{1}, ItemAsk::Give, hand, data()));  // nothing in hand
+	// The Griseous Orb: refused to species 2; Giratina takes it and its form.
+	hand = boxes::kGriseousOrb;
+	r = boxes::moveItem(party, b, boxes::Member{1}, ItemAsk::Give, hand, data());
+	PT_CHECK(r && *r == Refusal::OrbNotGiratina && hand == boxes::kGriseousOrb && party[1].item == 0);
+	r = boxes::moveItem(party, b, boxes::Member{4}, ItemAsk::Give, hand, data());
+	PT_CHECK(r && !*r && hand == 0 && party[4].form == 1);
+	r = boxes::moveItem(party, b, boxes::Member{4}, ItemAsk::Take, hand, data());
+	PT_CHECK(r && !*r && hand == boxes::kGriseousOrb && party[4].form == 0);
+	// Put away: the hand's item first, then a held one; a full pocket refuses.
+	bagRoom = 1;
+	r = boxes::moveItem(party, b, std::uint16_t{5}, ItemAsk::Stow, hand, data());
+	PT_CHECK(r && !*r && hand == 0 && std::get<Battler>(b.slots[5]).item == kPotion);
+	r = boxes::moveItem(party, b, std::uint16_t{5}, ItemAsk::Stow, hand, data());
+	PT_CHECK(r && *r == Refusal::BagFull && std::get<Battler>(b.slots[5]).item == kPotion);
+	bagRoom = 1;
+	r = boxes::moveItem(party, b, std::uint16_t{5}, ItemAsk::Stow, hand, data());
+	PT_CHECK(r && !*r && std::get<Battler>(b.slots[5]).item == 0);
+	r = boxes::moveItem(party, b, boxes::Member{2}, ItemAsk::Stow, hand, data());
+	PT_CHECK(r && *r == Refusal::HeldMail && party[2].item == kMail);
+	hand = kPotion;
+	r = boxes::stowHand(hand, data());
+	PT_CHECK(r && *r == Refusal::BagFull && hand == kPotion);
+	bagRoom = 1;
+	r = boxes::stowHand(hand, data());
+	PT_CHECK(r && !*r && hand == 0);
+	PT_CHECK(!boxes::stowHand(hand, data()));
+	PT_CHECK(!boxes::moveItem(party, b, std::uint16_t{6}, ItemAsk::Take, hand, data()));
+}
+
 int main() {
 	lastAble();
 	mailAndFull();
 	withdrawAndMove();
 	releases();
+	items();
 	places();
 	return test::finish("boxes_test");
 }
