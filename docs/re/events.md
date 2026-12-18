@@ -33,11 +33,11 @@ are 32 tiles per block of the grid ([maps.md](maps.md)). `confirmed`. Little-end
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 2 | Script number |
-| 2 | 2 | 0-2; guess: how it is read (a sign, a hidden item, something seen from one side) |
+| 2 | 2 | 0-2; guess: how it is read (kind 2: 262 events, all facing word 4, scripts from 8000 up; hidden items) |
 | 4 | 4 | x |
 | 8 | 4 | z |
 | 12 | 4 | Zero (guess: height) |
-| 16 | 2 | 0-5; guess: which way the player must face |
+| 16 | 2 | 0-5: which way the player must face to read it ([talking.md](talking.md), Signs; 0-4 `confirmed`, 5 `guess`) |
 | 18 | 2 | Zero |
 
 ### People (32 bytes)
@@ -105,7 +105,7 @@ at (256, 808) is walkable (collision bit 15 clear, behaviour not 0xFF), as `pt_s
 
 1. People: which fields are sprite, movement, facing, flag and wander range. Change one in memory and watch the
    person. Word 8 as a flag: set it and see the person go.
-2. Signs: what word 2 and word 16 change (facing needed to read; hidden items).
+2. Signs: what word 2 changes (guess: kind 2 marks hidden items). Word 16 is answered in talking.md, Signs.
 3. Warps: that word 6 picks the arrival warp, and where target 0xFFF leads.
 4. Triggers: that the script runs only while the variable equals the value.
 5. Heights: what people word 30 changes.
