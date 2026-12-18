@@ -2886,6 +2886,11 @@ CASES.update({f"swim-plain-{k}": Case(TRAINER, (0xEB000000 + 0x4D5E6F7 * k) & 0x
                                       {**LONG, (1, ABILITY): bytes([33]), (1, 0x0C): u16(33) + u16(240),
                                        (1, 0x2C): bytes([30, 5]), (1, SPEED): u16(6)}, flags=0x01)
               for k in range(12)})
+# Magic Coat (277, effect 183; battle-moves-2.md, Magic Coat) beside Tackle for the wild Starly, against the player's
+# Tackle, which it does not bounce.
+CASES.update({f"coat-wild{k}": Case(WILD, (0xEC000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+                                    {**LONG, (1, 0x0C): u16(277) + u16(33), (1, 0x2C): bytes([15, 35])})
+              for k in range(10)})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

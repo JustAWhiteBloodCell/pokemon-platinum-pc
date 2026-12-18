@@ -11,7 +11,7 @@ Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), 
 gives them to the party, uses medicine, repels, the Escape Rope, TMs and HMs, and throws them away. Move tutors teach on the game's screen, a contest plays with the keys, and
 the PC's boxes take, give back and move Pokémon on a first screen of our own. Last updated 2026-12-18.
 
-**Overall: 99 of 124 places in story order (80%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
+**Overall: 100 of 124 places in story order (81%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
 the commands of their zones' script files, counted by `pt_story`; [story](docs/re/battle.md#coverage)). A scripted walk from a new game has played
 24 of them through, to Roark's badge, the double battle beside Dawn in Jubilife, Rock Smash through Ravaged Path, Mars in Valley Windworks and Eterna Forest beside Cheryl, to Eterna City.
 

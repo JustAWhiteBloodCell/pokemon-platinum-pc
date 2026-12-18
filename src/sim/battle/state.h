@@ -344,6 +344,8 @@ struct Turn {
 	// By battler: protected this turn by Protect or Detect, until Feint lifts it (battle-moves.md, Protect
 	// and Detect).
 	std::array<bool, 4> shielded{};
+	// By battler: Magic Coat took this turn and has bounced nothing yet (battle-moves-2.md, Magic Coat).
+	std::array<bool, 4> coated{};
 	// By battler: a partner's Helping Hand took on it this turn (battle-moves.md, Helping Hand).
 	std::array<bool, 4> helped{};
 	// by battler: Endure took this turn, so a hit leaves it 1 HP (battle-moves.md, Endure)

@@ -91,6 +91,7 @@ const Family kRoarFamily{.handler = playRoar, .chosen = true, .aimed = true};
 const Family kThiefFamily{.handler = playThief, .chosen = true, .aimed = true};
 const Family kBatonFamily{.handler = playBatonPass, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
+const Family kMagicCoatFamily{.handler = playMagicCoat, .varies = true, .battles = Battles::Singles};
 const Family kMiracleEyeFamily{.handler = playMiracleEye, .chosen = true, .battles = Battles::Singles};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kYawnFamily{.handler = playYawn, .chosen = true};
@@ -117,7 +118,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 206> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 207> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::Thief, &kThiefFamily},  // battle-moves.md, Thief and Covet
 	{Effect::PriorityDamage, &kDamageFamily},
@@ -224,6 +225,7 @@ const std::array<std::pair<Effect, const Family *>, 206> kFamilies{{
 	{Effect::WillOWisp, &kStatusFamily},
 	{Effect::Foresight, &kForesightFamily},
 	{Effect::MiracleEye, &kMiracleEyeFamily},  // battle-moves-2.md, Miracle Eye
+	{Effect::MagicCoat, &kMagicCoatFamily},    // battle-moves-2.md, Magic Coat
 	{Effect::MeanLook, &kMeanLookFamily},
 	{Effect::Yawn, &kYawnFamily},
 	{Effect::PerishSong, &kPerishFamily},  // battle-moves.md, Perish Song
@@ -386,6 +388,12 @@ Result<void> play(Context &c, const Move &m) {
 	    std::ranges::contains(kAtFoes, static_cast<Target>(m.target))) {
 		return fail(std::format("battle: move of effect {} at a battler in the air or underground is not measured",
 		                        m.effect));
+	}
+	// Magic Coat's bounce is not measured (battle-moves-2.md, Magic Coat).
+	for (std::uint8_t b = 0; b < c.state.count; ++b) {
+		if (b != c.who && c.turn.coated[b] && (m.flags & kBounceable) != 0) {
+			return fail("battle: a move Magic Coat bounces is not measured");
+		}
 	}
 	// Miracle Eye's mark lets a Psychic move reach a Dark type: not measured (battle-moves-2.md, Miracle Eye).
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {

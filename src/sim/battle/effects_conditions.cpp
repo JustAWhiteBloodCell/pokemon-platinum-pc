@@ -224,6 +224,23 @@ Result<void> playMiracleEye(Context &c) {
 	return {};
 }
 
+// Magic Coat: no draw; it fails when its user is the last to act this turn, else marks the user for the rest of the
+// turn, with a pass. A pass at the end (battle-moves-2.md, Magic Coat).
+Result<void> playMagicCoat(Context &c) {
+	if (c.turn.left[c.who] == 0) {
+		return fail("battle: Magic Coat outside a turn of moves is not measured");
+	}
+	Action a = actionOf(c, c.who);
+	a.hit = c.turn.left[c.who] > 1;
+	if (a.hit) {
+		c.turn.coated[c.who] = true;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Yawn (battle-moves.md, Yawn): no draw; it fails at a target with a status or already drowsy, else the target
 // is drowsy, with a pass, and falls asleep at the end of the next turn. A pass at the end. Insomnia, Vital Spirit,
 // Leaf Guard, Safeguard and an uproar are refused.

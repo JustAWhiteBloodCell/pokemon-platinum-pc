@@ -128,6 +128,7 @@ enum class Effect : std::uint16_t {
 	Safeguard = 124,  // five turns on the user's side: no status or confusion from moves
 	Flail = 99,       // Flail and Reversal: power from the user's HP left
 	Protect = 111,    // Protect and Detect: moves that respect it miss the user this turn
+	MagicCoat = 183,  // the next bounceable move at the user this turn goes back
 	Camouflage = 213,  // the user takes the type the battle's terrain gives
 	Punishment = 245,  // power from the target's raised stages
 	Wish = 179,       // the battler in the user's place heals half its maximum HP at the next turn's end but one
@@ -454,8 +455,7 @@ inline constexpr std::uint32_t kRestSleep = 3;  // Rest's sleep counter: asleep 
 // each turn's end. A switch-out or the battle's end keeps the bit and clears the counter.
 inline constexpr std::uint32_t kBadlyPoisoned = 0x80, kToxicCounter = 0x0F00, kToxicStep = 0x100, kToxicMost = 15;
 inline constexpr std::uint32_t kToxicShift = 8;
-// The condition word, battler +0x70 (battle.md, Battlers): confusion's turns, Bide's turns and lock, a hold's turns,
-// Defense Curl.
+// The condition word, battler +0x70 (battle.md, Battlers): confusion, Bide's turns and lock, a hold, Defense Curl.
 inline constexpr std::uint32_t kConfusionTurns = 0x7, kBideTurn = 0x100, kBideTurns = 0x300, kBideLock = 0x1000;
 inline constexpr std::uint32_t kTrapTurn = 0x2000, kTrapTurns = 0xE000, kCurled = 0x40000000;
 // The mark a recharge move's hit leaves on its user: its next action is spent recharging (battle-moves.md, Recharge).
@@ -691,9 +691,9 @@ inline constexpr std::uint32_t kSunHealTop = 20, kSunHealShare = 30;
 inline constexpr std::uint32_t kFlailScale = 64;
 inline constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 6> kFlailBands{
 	{{1, 200}, {5, 150}, {12, 100}, {21, 80}, {42, 40}, {64, 20}}};
-// Protect and Detect (battle-moves.md, Protect and Detect): the move flag of the moves a protection stops,
-// and the 16-bit draw's top for each use in a row, the counter's 2 bits; the counter stops at the last.
-inline constexpr std::uint8_t kProtectable = 0x02;
+// The move flags of the moves a protection stops and of those Magic Coat bounces; Protect's 16-bit draw's top for each
+// use in a row, stopping at the last (battle-moves.md, Protect and Detect; battle-moves-2.md, Magic Coat).
+inline constexpr std::uint8_t kProtectable = 0x02, kBounceable = 0x04;
 inline constexpr std::array<std::uint16_t, 4> kProtectOdds{0xFFFF, 0x7FFF, 0x3FFF, 0x1FFF};
 // Static and Cute Charm (battle.md, Abilities): the move flag of a move that touches its target, and the draw
 // % kTouchRoll below kTouchOdds that paralyses or infatuates the toucher.

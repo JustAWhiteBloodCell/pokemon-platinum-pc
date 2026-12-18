@@ -70,3 +70,17 @@ turns the same; with a missed Tackle keeping the count, 58 of 59.
 
 **Not measured:** a failed status move between two Fury Cutters (the engine keeps the count). A switch (`guess`: the
 count goes).
+
+## Magic Coat
+
+**Effect 183** (Magic Coat 277, priority +4, target field 0x01) makes no draw. It fails when its user is the last to
+act this turn; otherwise it marks the user for the rest of the turn, with a pass, and passes at its end
+(`~/pt-explainer/out/magic-coat-183.txt`). `confirmed`: `battle_turns.py`'s coat-wild cases, the wild Starly's Magic
+Coat beside Tackle against the player's Tackle, which it does not bounce: 8 cases, 48 of 48 turns the same. Without
+the pass as it takes, 7 of 15.
+
+**Not measured, refused by the engine:** the bounce of a move whose flags byte has 0x04 (the explainer reads that it
+goes back at its user as a new use, `likely`); the failure as the last to act (no single battle reaches it at +4);
+a double battle. Flag 2's block is read (`likely`): at a target at 30% or less a draw at 100, then −1; on the first
+turn +1. Its AI under flag 2 is refused with the other status moves not measured.
+
