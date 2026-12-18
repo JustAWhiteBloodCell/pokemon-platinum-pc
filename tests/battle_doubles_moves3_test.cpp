@@ -481,3 +481,21 @@ void lightningRod() {
 		}
 	}
 }
+
+// Dig in a double battle (battle-doubles.md, Bounce and Dig): the second turn strikes the target chosen on the
+// first; a foe's Growl at the battler underground misses it.
+void digDoubles() {
+	Data d = data();
+	constexpr std::uint16_t kDig = 89;  // not the ROM's number
+	d.moves[kDig] = mv(raw(Effect::Dig), raw(MoveKind::Physical), 100, raw(Target::Chosen));
+	d.moves[kDig].power = 80;
+	BattleState s = four(20, 10, 19, 9, 0xD16);
+	s.battlers[0].moves = {kDig, 0, 0, 0};
+	s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+	auto first = step(s, {.player = {Choice{0, 3}, Choice{0, 1}}}, d);
+	PT_CHECK(first && (s.battlers[0].moveEffects & kUnderground) != 0);
+	PT_CHECK(s.battlers[0].stages[Attack] == kNeutralStage && s.battlers[2].stages[Attack] < kNeutralStage);
+	const std::uint16_t before = s.battlers[3].hp;
+	auto second = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(second && s.battlers[3].hp < before && (s.battlers[0].moveEffects & kUnderground) == 0);
+}

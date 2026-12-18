@@ -52,6 +52,9 @@ Result<void> playBounce(Context &c) {
 		pass(c.state);
 		return {};
 	}
+	if (c.state.count == kDoubleCount && !standing(c.state, c.choice.target)) {
+		return fail("battle: Bounce or Dig coming back at a fallen target in a double battle is not measured");
+	}
 	self.condition &= ~kChargeLock;
 	self.moveEffects &= ~row->mark;
 	Move strike = c.move;

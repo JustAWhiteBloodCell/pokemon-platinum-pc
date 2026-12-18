@@ -80,7 +80,13 @@ Result<void> changeStats(Context &c, const StatChange change) {
 		a.hit = true;
 		bool kept = false;  // by the target's ability: the move still lands, with the same draws after
 		bool gated = false;  // the move's own test at the foe failed (Captivate)
-		if (!change.self) {
+		if (!change.self && aloft(c, targets[i], c.move)) {
+			if (unguarded(c, targets[i])) {
+				return fail("battle: No Guard at a battler in the air or underground is not measured");
+			}
+			s.rng.next();  // in the air or underground: the accuracy draw, then a miss (battle-moves.md, Bounce)
+			a.hit = false;
+		} else if (!change.self) {
 			auto hit = aimHits(c, targets[i], c.move);
 			if (!hit) {
 				return std::unexpected(hit.error());

@@ -279,6 +279,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	if (auto g = underGravity(state, who, id, m); !g) {
 		return g;
 	}
+	const bool away = hiddenAway(self, data);
 	auto moves = beforeMove(state, who, id, data, turn);
 	if (!moves) {
 		return std::unexpected(moves.error());
@@ -290,8 +291,14 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	if (!*moves && rolling && m.effect != Effect::Rampage) {
 		return fail(std::format("battle: battler {} kept from moving in Rollout's chain is not measured", who));
 	}
-	if (!*moves && hiddenAway(self, data)) {
+	// Full paralysis brings a battler in the air or underground back, with one more pass, its lock gone with Bide's bit
+	// (battle-doubles.md, Bounce and Dig); any other stop is not measured.
+	if (!*moves && away && !turn.fullyParalysed[who]) {
 		return fail(std::format("battle: battler {} kept from coming back from Bounce or Dig is not measured", who));
+	}
+	if (!*moves && away) {
+		self.moveEffects &= ~(kInAir | kUnderground);
+		pass(state);  // its coming back
 	}
 	if (!*moves) {
 		state.used[who] = 0;  // no move ran: the last move is cleared (battle-moves.md, Spite)

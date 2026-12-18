@@ -720,6 +720,17 @@ CASES.update({
 	                             {**PLAYER, **moves(1, THUNDER_SHOCK, 33), **moves(3, 33, 45), **SOLID, **edit})
 	   for i, (at, edit) in enumerate(ROD_AT.items()) if at != "magnemite" for k in range(4)},
 })
+# Dig (91, effect 256) and Bounce (340, effect 263; battle-moves.md, Bounce; Dig) in a double battle: for player
+# battler 0 beside Tackle, and for Magnemite beside Tackle with Ralts' Tackle and Growl. Six turns at 300 HP.
+DIG, BOUNCE = 91, 340
+CASES.update({
+	**{f"hide-player-{name}{k}": Case((0xC0000000 + 0x2F4051F * k + i * 0x100000) & 0xFFFFFFFF, 6,
+	                                  {**moves(0, move, 33), **moves(2, 33, 33), **PLAIN_FOES, **SOLID})
+	   for i, (name, move) in enumerate((("dig", DIG), ("bounce", BOUNCE))) for k in range(5)},
+	**{f"hide-foes-{name}{k}": Case((0xC1000000 + 0x30516A1 * k + i * 0x100000) & 0xFFFFFFFF, 6,
+	                                {**PLAYER, **moves(1, move, 33), **moves(3, 33, 45), **SOLID})
+	   for i, (name, move) in enumerate((("dig", DIG), ("bounce", BOUNCE))) for k in range(5)},
+})
 # Curse (174, effect 109): a Ghost user pays half its maximum HP to curse a foe, which then loses a quarter of its
 # maximum HP at each turn's end; any other user's Speed falls and its Attack and Defence rise. For the player battlers
 # (Curse beside Tackle; and a Ghost, by its type bytes, at 999 HP with Curse beside Tackle) against Growl and Leer

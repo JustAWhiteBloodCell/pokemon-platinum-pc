@@ -555,6 +555,7 @@ int main() {
 	passes();
 	followMe();
 	lightningRod();
+	digDoubles();
 	metronome();
 	sideAndSelf();
 	gravityAndMimic();

@@ -230,6 +230,24 @@ only foes drawing the move, 96 of 120; without the -10, 115 of 120; with the -1 
 (target kind 2) or at a fallen target, and the AI's Electric move beside a Ground target's partner with it. Storm
 Drain, its Water twin by the explainer's reading, is refused in a double battle.
 
+**Bounce and Dig.** In a double battle each plays as in a single battle (battle-moves.md, Bounce; Dig), and:
+
+- the second turn strikes the target chosen on the first; the AI is not asked for a battler between the turns, so it
+  makes no draw for it;
+- a move at both foes or at every other battler reaches a battler up or underground only if it is on the side the
+  move aims at: a foe's Growl does not test the user's own partner;
+- a stat-lowering move (Growl, Leer) at a battler up or underground makes its accuracy draw and misses it, as a
+  damaging move does;
+- full paralysis between the turns brings the battler back: the lock goes with Bide's bit, the move-effect word's
+  0x40 or 0x80 is cleared, and there is one more pass.
+
+`confirmed` by `battle_doubles.py`'s hide cases: Dig and Bounce beside Tackle for player battler 0 against Tackle and
+Growl or Leer, and for Magnemite beside Ralts' Tackle and Growl, six turns: 20 cases, 120 of 120 turns the same. With
+the second turn aimed anew, 75 of 120; with Growl hitting the battler underground, 112 of 120; without the pass
+after full paralysis, 118 of 120.
+
+**Not measured, refused by the engine:** as in a single battle; and the second turn's target down before it strikes.
+
 ## Multi battles
 
 Command 672 (Jubilife's script 4) starts a battle of type 0x4B: the player and a partner trainer against two

@@ -34,6 +34,7 @@ void sorting();
 void passes();
 void followMe();
 void lightningRod();
+void digDoubles();
 void metronome();
 void sideAndSelf();
 void gravityAndMimic();

@@ -863,10 +863,12 @@ not hold the word, so 0x40 is `likely`, and Dig's 0x80 `confirmed` below). The t
 and 0x03 scores it as a damaging move, and is not asked while the lock holds. Power Herb, which the explainer
 reads as striking on the first turn, is a held item the engine does not play, so a holder is refused.
 
-**Not measured, refused by the engine:** Bounce in a double battle; a status move, or a move of another
-handler (multi-hit, Selfdestruct), at a battler up; a battler up kept from coming down (asleep, flinched,
-fully paralysed, confused); Gravity beside a battler up; the AI's flag 2 rules holding a Power Herb, in sand or hail,
-and at equal speeds (Dig, The trainer's AI).
+In a double battle (battle-doubles.md, Bounce and Dig) the second turn strikes the target chosen on the first, a
+stat-lowering move misses a battler up, and full paralysis brings it down.
+
+**Not measured, refused by the engine:** another status move, or a move of another handler (multi-hit, Selfdestruct), at
+a battler up; a battler up kept from coming down (asleep, flinched, confused); Gravity beside a battler up; the AI's
+flag 2 rules holding a Power Herb, in sand or hail, and at equal speeds (Dig, The trainer's AI).
 
 ## Dig
 

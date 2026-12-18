@@ -125,10 +125,11 @@ Result<void> playable(const Battler &b, const Data &data, bool doubles) {
 
 // The target of a battler that is not asked: itself in Bide's turns; while recharging, the foe across, as the
 // recharge move takes a foe and the turn is spent before it aims (battle-moves.md, Recharge); in Rollout's
-// chain and an uproar, its last choice's (battle-moves.md, Rollout; Uproar).
+// chain, an uproar and the second turn of Bounce or Dig, its last choice's (battle-moves.md, Rollout; Uproar;
+// Bounce).
 std::uint8_t lockedTarget(const BattleState &s, std::uint8_t who) {
 	const Battler &b = s.battlers[who];
-	if (s.rolls[who] != 0 || (b.condition & kUproarTurns) != 0) {
+	if (s.rolls[who] != 0 || (b.condition & (kUproarTurns | kChargeLock)) != 0) {
 		return s.aimedAt[who];
 	}
 	if ((b.condition & kRampageTurns) != 0) {

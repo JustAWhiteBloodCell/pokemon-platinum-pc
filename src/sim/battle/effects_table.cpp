@@ -56,7 +56,7 @@ const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
 const Family kRoostFamily{.handler = playRoost, .user = true, .battles = Battles::Singles};
 const Family kRestFamily{.handler = playRest, .user = true};
-const Family kBounceFamily{.handler = playBounce, .chosen = true, .aimed = true, .battles = Battles::Singles};
+const Family kBounceFamily{.handler = playBounce, .chosen = true, .aimed = true};
 const Family kSolarBeamFamily{.handler = playSolarBeam, .chosen = true, .aimed = true, .battles = Battles::Singles};
 const Family kLastResortFamily{.handler = playLastResort, .chosen = true, .aimed = true};
 const Family kUTurnFamily{.handler = playUTurn, .chosen = true, .aimed = true, .battles = Battles::Singles};
@@ -371,11 +371,17 @@ Result<void> play(Context &c, const Move &m) {
 	// Only a plain hit's miss at a battler in the air or underground is measured (battle-moves.md, Bounce; Dig).
 	constexpr std::array kAtFoes{Target::Chosen, Target::Varies, Target::RandomFoe, Target::BothFoes,
 	                             Target::AllOthers};
+	// The user's partner only where the move can reach it: chosen as the target, or a move at every other battler.
+	const auto reaches = [&](std::uint8_t b) {
+		const auto t = static_cast<Target>(m.target);
+		return b != c.who && (b % kSides != c.who % kSides || t == Target::AllOthers ||
+		                      (t == Target::Chosen && b == c.choice.target));
+	};
 	bool foeAloft = false;
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {
-		foeAloft = foeAloft || (b != c.who && hiddenAway(c.state.battlers[b], c.data));
+		foeAloft = foeAloft || (reaches(b) && hiddenAway(c.state.battlers[b], c.data));
 	}
-	if (foeAloft && family != &kDamageFamily && family != &kBounceFamily &&
+	if (foeAloft && family != &kDamageFamily && family != &kBounceFamily && family != &kStatFamily &&
 	    std::ranges::contains(kAtFoes, static_cast<Target>(m.target))) {
 		return fail(std::format("battle: move of effect {} at a battler in the air or underground is not measured",
 		                        m.effect));
