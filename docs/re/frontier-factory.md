@@ -11,6 +11,25 @@ Command 92 runs the work set-up (0x022339B4), 93 with 0 runs the new set (0x0223
 sub-functions (0x02233510). `confirmed` by an exec hook on each routine while the scene ran from the house state of
 `script_commands.py` (the trace logged 108, 92, the set-up, 103, 103, 93, the new set, in that order).
 
+## The work block
+
+File 1's entry 0 copies the field variables 0x40B8, 0x40B9 and 0x4003 into its locals and gives them to 92 as
+(0x4003, 0x40B8, 0x40B9). 92 makes the block W: with 0x40B8 at 1 the byte W + 4 was 1, with 0x40B9 at 1 the byte
+W + 5 was 1, the others 0 (`confirmed` by a scratch exec hook on the new set, reading W + 0 to W + 0x17 there). With
+0x4003 at 1 the new set did not run (`likely` a challenge resumed from the save, which the engine refuses for now).
+
+| At | Size | What | Confidence |
+|---|---|---|---|
+| 4 | 1 | The mode, 0x40B8: 0 singles, 1 doubles, 2 and 3 multi | `confirmed` for the place; the meanings `guess` |
+| 5 | 1 | The level, 0x40B9: 0 Level 50, 1 the Open Level | `confirmed` for the place; the meanings `likely` |
+| 6 | 1 | The battle in the set, from 0 | `likely` (the explainer) |
+| 8 | 2 | Trades made, for the rentals' promotion | `likely` (the explainer) |
+| 0xC | 2 | The streak | `likely` (the explainer) |
+| 0xE | 2 | Sets cleared, the round every table below is read by | `likely` (the explainer) |
+
+The engine keeps the block as `frontier::FactoryWork` (src/frontier/state.h), with the scene, and saves it with the
+script state.
+
 ## A new set
 
 What 93 0 writes to the work block W (its first argument), with every draw `rand` the field LCG's high half
@@ -30,6 +49,28 @@ The personality at record + 0x10 matched for every slot. The OT at record + 0xC 
 first pick, in each case moved by the step 5 swaps (`guess`: the swap does not move all of the record); it is not
 checked.
 
-The ranges for later rounds and for the Open Level, and the promotion of the last picks by the trade count, are the
-explainer's reading and not run (factory-battle-setup.txt part 2): with no set cleared and no trade, every pick here
-comes from the first row.
+The rest is the explainer's reading and not run (`likely`, factory-battle-setup.txt part 2 and frontier-factory.txt
+part 2): with no set cleared and no trade, every pick above comes from the first row. `src/frontier/factory.cpp`
+holds these tables:
+- the trainers' ranges by round (capped at 7), normal and last battle: (0, 99) and (100, 119), then (80, 119) and
+  (120, 139), each round 20 higher, up to (180, 219) and (220, 239) at round 6; round 7 on, (200, 299) for both;
+- Thorton, the leader, at battle 7 × round + position + 1 = 21 (trainer 309) and 49 (310), unless the mode is multi
+  (whether his place still takes a draw is a `guess`);
+- the rentals' row by round, capped at 7; the foes' row is the first whose key is above the trainer:
+
+| Key | Level 50 | Open, rentals | Open, foes |
+|---|---|---|---|
+| 100 | 1-150, IV 0 | 351-486, IV 0 | as rentals |
+| 120 | 151-250, 4 | 487-622, 4 | as rentals |
+| 140 | 251-350, 8 | 623-758, 8 | as rentals |
+| 160 | 351-486, 12 | 759-894, 12 | as rentals |
+| 180 | 487-622, 16 | 623-950, 16 | 351-950, 16 |
+| 200 | 623-758, 20 | 623-950, 20 | 351-950, 20 |
+| 220 | 759-894, 24 | 623-950, 24 | 351-950, 24 |
+| 300 | 351-950, 31 | 351-950, 31 | 351-950, 31 |
+| 310 | 351-486, 12 | | 759-950, 12 |
+| 311 | 351-486, 31 | | 759-950, 31 |
+
+- the promotion: with trades c, the last k rentals come from the next row (range and IV), k 0 for c ≤ 6, 1 for ≤ 13,
+  2 for ≤ 20, 3 for ≤ 27, 4 for ≤ 34, else 5; the row of key 300 and those after it never promote. The foes never
+  promote.

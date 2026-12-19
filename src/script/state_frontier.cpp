@@ -55,23 +55,43 @@ Result<void> loadHub(Reader &r, ScriptState &s) {
 
 // The Battle Tower's work block and challenge record (script-commands/400-499.md, Commands 474-478).
 // One Tower team entry: the trainer, its class and four Pokémon.
+void putMon(std::vector<std::uint8_t> &out, const TowerFoeMon &p) {
+	put(out, p.species, 2);
+	put(out, p.form, 1);
+	put(out, p.item, 2);
+	for (const std::uint16_t move : p.moves) {
+		put(out, move, 2);
+	}
+	put(out, p.trainerId, 4);
+	put(out, p.personality, 4);
+	put(out, p.ivs, 1);
+	for (const std::uint8_t e : p.effort) {
+		put(out, e, 1);
+	}
+	put(out, p.friendship, 1);
+}
+
+void getMon(Reader &r, TowerFoeMon &p) {
+	p.species = static_cast<std::uint16_t>(r.get(2));
+	p.form = static_cast<std::uint8_t>(r.get(1));
+	p.item = static_cast<std::uint16_t>(r.get(2));
+	for (std::uint16_t &move : p.moves) {
+		move = static_cast<std::uint16_t>(r.get(2));
+	}
+	p.trainerId = static_cast<std::uint32_t>(r.get(4));
+	p.personality = static_cast<std::uint32_t>(r.get(4));
+	p.ivs = static_cast<std::uint8_t>(r.get(1));
+	for (std::uint8_t &e : p.effort) {
+		e = static_cast<std::uint8_t>(r.get(1));
+	}
+	p.friendship = static_cast<std::uint8_t>(r.get(1));
+}
+
 void putFoe(std::vector<std::uint8_t> &out, const TowerFoe &f) {
 	put(out, f.trainer, 2);
 	put(out, f.trainerClass, 2);
 	for (const TowerFoeMon &p : f.team) {
-		put(out, p.species, 2);
-		put(out, p.form, 1);
-		put(out, p.item, 2);
-		for (const std::uint16_t move : p.moves) {
-			put(out, move, 2);
-		}
-		put(out, p.trainerId, 4);
-		put(out, p.personality, 4);
-		put(out, p.ivs, 1);
-		for (const std::uint8_t e : p.effort) {
-			put(out, e, 1);
-		}
-		put(out, p.friendship, 1);
+		putMon(out, p);
 	}
 }
 
@@ -79,20 +99,62 @@ void getFoe(Reader &r, TowerFoe &f) {
 	f.trainer = static_cast<std::uint16_t>(r.get(2));
 	f.trainerClass = static_cast<std::uint16_t>(r.get(2));
 	for (TowerFoeMon &p : f.team) {
-		p.species = static_cast<std::uint16_t>(r.get(2));
-		p.form = static_cast<std::uint8_t>(r.get(1));
-		p.item = static_cast<std::uint16_t>(r.get(2));
-		for (std::uint16_t &move : p.moves) {
-			move = static_cast<std::uint16_t>(r.get(2));
-		}
-		p.trainerId = static_cast<std::uint32_t>(r.get(4));
-		p.personality = static_cast<std::uint32_t>(r.get(4));
-		p.ivs = static_cast<std::uint8_t>(r.get(1));
-		for (std::uint8_t &e : p.effort) {
-			e = static_cast<std::uint8_t>(r.get(1));
-		}
-		p.friendship = static_cast<std::uint8_t>(r.get(1));
+		getMon(r, p);
 	}
+}
+
+// The Battle Factory's work block (frontier-factory.md).
+void putFactory(std::vector<std::uint8_t> &out, const std::optional<frontier::FactoryWork> &factory) {
+	put(out, factory ? 1 : 0, 1);
+	const frontier::FactoryWork w = factory.value_or(frontier::FactoryWork{});
+	put(out, w.mode, 1);
+	put(out, w.level, 1);
+	put(out, w.battle, 1);
+	for (const std::uint16_t v : {w.trades, w.streak, w.setsCleared}) {
+		put(out, v, 2);
+	}
+	for (const auto ids : {std::span<const std::uint16_t>(w.trainers), std::span<const std::uint16_t>(w.rentals),
+							std::span<const std::uint16_t>(w.foes)}) {
+		for (const std::uint16_t v : ids) {
+			put(out, v, 2);
+		}
+	}
+	for (const TowerFoeMon &p : w.rentalMons) {
+		putMon(out, p);
+	}
+	for (const TowerFoeMon &p : w.foeMons) {
+		putMon(out, p);
+	}
+}
+
+Result<void> getFactory(Reader &r, std::optional<frontier::FactoryWork> &factory) {
+	const auto has = r.get(1);
+	frontier::FactoryWork w;
+	w.mode = static_cast<std::uint8_t>(r.get(1));
+	w.level = static_cast<std::uint8_t>(r.get(1));
+	w.battle = static_cast<std::uint8_t>(r.get(1));
+	for (std::uint16_t *v : {&w.trades, &w.streak, &w.setsCleared}) {
+		*v = static_cast<std::uint16_t>(r.get(2));
+	}
+	for (const auto ids : {std::span<std::uint16_t>(w.trainers), std::span<std::uint16_t>(w.rentals),
+						   std::span<std::uint16_t>(w.foes)}) {
+		for (std::uint16_t &v : ids) {
+			v = static_cast<std::uint16_t>(r.get(2));
+		}
+	}
+	for (TowerFoeMon &p : w.rentalMons) {
+		getMon(r, p);
+	}
+	for (TowerFoeMon &p : w.foeMons) {
+		getMon(r, p);
+	}
+	if (has > 1 || (has == 0 && w != frontier::FactoryWork{}) || w.battle >= frontier::kFactoryTrainers) {
+		return fail("the script state has a bad Battle Factory block");
+	}
+	if (has == 1) {
+		factory = w;
+	}
+	return {};
 }
 
 void saveTower(std::vector<std::uint8_t> &out, const ScriptState &s) {
@@ -360,6 +422,7 @@ void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, c.ended ? 1 : 0, 1);
 	}
 	saveScene(out, f);
+	putFactory(out, f.factory);
 }
 
 Result<void> loadFrontier(Reader &r, ScriptState &s) {
@@ -421,6 +484,9 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 	}
 	if (auto scene = loadScene(r, f); !scene) {
 		return scene;
+	}
+	if (auto factory = getFactory(r, f.factory); !factory) {
+		return factory;
 	}
 	s.frontier = std::move(f);
 	return {};

@@ -5,6 +5,8 @@
 #include <optional>
 #include <vector>
 
+#include "script/tower.h"
+
 // The Battle Frontier engine's state (docs/re/frontier-scripts.md, The engine): the scene 708 started, its running
 // scripts, and the variables they share. Plain data, saved with the script state (ScriptState::frontier).
 namespace pt::frontier {
@@ -108,6 +110,26 @@ struct Context {
 	bool operator==(const Context &) const = default;
 };
 
+// The Battle Factory's work block (docs/re/frontier-factory.md): what Frontier commands 92 and 93 make and the
+// Factory's other commands read. Each field names its place in the game's block W.
+inline constexpr std::size_t kFactoryTrainers = 14, kFactoryRentals = 6, kFactoryTeam = 3;
+
+struct FactoryWork {
+	std::uint8_t mode = 0;          // + 4: the field's variable 0x40B8, given to 92
+	std::uint8_t level = 0;         // + 5: 0 Level 50, 1 the Open Level (0x40B9)
+	std::uint8_t battle = 0;        // + 6: the battle in the set, from 0
+	std::uint16_t trades = 0;       // + 8: swaps made, for the rentals' promotion
+	std::uint16_t streak = 0;       // + 0xC
+	std::uint16_t setsCleared = 0;  // + 0xE: the round the tables are read by
+	std::array<std::uint16_t, kFactoryTrainers> trainers{};       // + 0x18
+	std::array<std::uint16_t, kFactoryRentals> rentals{};         // + 0x254: set ids
+	std::array<script::TowerFoeMon, kFactoryRentals> rentalMons{};  // + 0x280, their IVs at + 0x260
+	std::array<std::uint16_t, kFactoryTeam> foes{};               // + 0x3D2: the next foe's set ids
+	std::array<script::TowerFoeMon, kFactoryTeam> foeMons{};       // + 0x3E0
+
+	bool operator==(const FactoryWork &) const = default;
+};
+
 struct State {
 	std::uint8_t scene = 0;      // K, the row of the scene table
 	std::uint16_t file = 0;      // its member of fr_script.narc
@@ -128,6 +150,7 @@ struct State {
 	std::uint8_t movedThen = 0;
 	std::optional<SceneRequest> request;  // 4's, for whoever runs the engine to make
 	std::vector<std::uint16_t> sounds;  // the sound effects 85 started, for whoever plays them to take
+	std::optional<FactoryWork> factory;  // 92 made it
 
 	bool operator==(const State &) const = default;
 };

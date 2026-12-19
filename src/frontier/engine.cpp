@@ -124,6 +124,7 @@ Commands Commands::engine() {
 	addFlow(c);
 	addScene(c);
 	addTower(c);
+	addFactory(c);
 	return c;
 }
 

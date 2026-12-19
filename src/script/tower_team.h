@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string_view>
 
@@ -18,6 +19,12 @@ namespace pt::script {
 // two a try each member's personality, until its nature is the set's and it is not shiny. IVs go by the trainer,
 // effort values split 510 over the set's flagged stats (at most 255 each), and a member knowing Frustration has
 // friendship 0. `who` names the asker in a failure.
+// One member from `set`, as the Frontier builds every facility's (frontier-common's builder): the trainer id given,
+// two draws a try for the personality until its nature is the set's and it is not shiny, all IVs `ivs`, effort
+// values split 510 over the set's flagged stats (at most 255 each), friendship 0 when it knows Frustration.
+TowerFoeMon facilityMember(const formats::frontier::FacilitySet &set, std::uint32_t trainerId, std::uint8_t ivs,
+						   const std::function<std::uint16_t()> &draw);
+
 Result<TowerFoe> buildTowerTeam(std::uint32_t &random, const Input::FacilitySets &data, std::uint16_t trainer,
 								std::uint8_t size, std::span<const std::uint16_t> takenSpecies,
 								std::span<const std::uint16_t> takenItems, std::string_view who);

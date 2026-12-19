@@ -20,6 +20,7 @@ void addFlow(Commands &c);
 // The scene's people, looks, objects, fades, sounds and random draws (commands_scene.cpp).
 void addScene(Commands &c);
 void addTower(Commands &c);
+void addFactory(Commands &c);
 
 // The Battle Tower's 132 0x28: the foe team of battle W + 0xC's trainer into w.foes, drawn from the Tower's sets with
 // its generator (frontier-scripts.md, The Battle Tower's 132). Modes 0 and 1 only.
