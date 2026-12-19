@@ -34,6 +34,7 @@ constexpr std::size_t birthdayAt = 0xE, clockAt = 0x10, clockReadingAt = 0x14, c
 constexpr std::size_t poffinCaseAt = 0x52E8;
 constexpr std::size_t capsulesAt = 0x6374, sealCountsAt = capsulesAt + kCapsuleBytes, battlePointsAt = 0x7234;
 // Section 23 starts at starValuesAt (script-commands/400-499.md, Commands 480, 484, 709 and 721).
+constexpr std::size_t towerChallengeAt = starValuesAt + 0x8E0, towerPointsAt = starValuesAt + 0x954;
 constexpr std::size_t frontierMarksAt = starValuesAt + 0x95C, frontierByteAt = starValuesAt + 0xBDB,
 					  factoryBitsAt = starValuesAt + 0x1618, hallBitsAt = starValuesAt + 0x161C,
 					  castleBitsAt = starValuesAt + 0x1620, arcadeBitsAt = starValuesAt + 0x1624;
@@ -220,6 +221,8 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.battlePoints = le16(b, battlePointsAt);
 	s.frontierMarks = le16(b, frontierMarksAt);
 	s.frontierByte = b[frontierByteAt];
+	std::copy_n(b.begin() + towerChallengeAt, s.towerChallenge.size(), s.towerChallenge.begin());
+	std::copy_n(b.begin() + towerPointsAt, s.towerPoints.size(), s.towerPoints.begin());
 	s.linkKind = b[linkKindAt];
 	s.factoryBits = b[factoryBitsAt];
 	s.hallBits = b[hallBitsAt];
@@ -647,6 +650,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	put32(b + phraseUnlocksAt + 4, s.trendyUnlocked);
 	b[dexNationalAt] = s.dexNational;
 	std::ranges::copy(s.records, b + recordsAt);
+	std::ranges::copy(s.towerChallenge, b + towerChallengeAt);
 	std::ranges::copy(s.cardCase, b + cardCaseAt);
 	for (std::size_t id = 0; id < kCountedAccessories; ++id) {
 		const std::size_t at = fashionAt + 4 * (id / accessoriesPerWord);

@@ -12,6 +12,7 @@
 #include "script/watch.h"
 #include "frontier/state.h"
 #include "script/state_requests.h"
+#include "script/tower.h"
 
 // What the game's running scripts read and change (docs/design/script-runner.md): one context per running script, the
 // variables and the flags. Sizes are the bounds the game's own lookups check (docs/re/game-scripts.md).
@@ -305,6 +306,10 @@ struct ScriptState {
 	// What 709, 721, 725 and 732 wrote in save section 23 since the save was read, for whoever keeps the save; play
 	// writes them into its save.
 	FrontierClears frontierClears;
+	// The Battle Tower's work block, from 475 to 476 (script-commands/400-499.md, Commands 474-478).
+	std::optional<TowerWork> tower;
+	// Save section 23 + 0x8E0, the Tower's challenge record, as the save holds it; 475 writes it and play keeps it.
+	std::array<std::uint8_t, kTowerChallengeBytes> towerChallenge{};
 	// The list 461 writes once flag `kJournalFlag` is set (script-commands/400-499.md, Command 461): up to four words,
 	// kind | parameter << 16, oldest first.
 	std::array<std::uint32_t, 4> journal{};

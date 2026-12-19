@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 // The Battle Tower's field command 477's cases (script-commands/400-499.md, Command 477): which the engine plays, so
@@ -11,8 +12,17 @@ namespace pt::script {
 enum class TowerCase : std::uint16_t {
 	SaveReturn = 5,   // the return point into save section 6's record 3, and flag 0x966
 	ClearReturn = 6,  // flag 0x966 cleared
+	Mode = 43,        // the block's mode
+	Print = 45,       // bits 1-2 of its flags
+	SetPartner = 50,  // bits 5-7 of its flags = V
+	Partner = 51,     // those bits
+	Slot = 53,        // party slot V
+	ClearLink = 58,   // the link message's 0x46 bytes cleared (the engine keeps none)
 	NoBlock = 100,    // 1 when there is no work block
 };
+inline constexpr std::array<TowerCase, 9> kMadeTowerCases{TowerCase::SaveReturn, TowerCase::ClearReturn, TowerCase::Mode,
+														   TowerCase::Print,      TowerCase::SetPartner,  TowerCase::Partner,
+														   TowerCase::Slot,       TowerCase::ClearLink,   TowerCase::NoBlock};
 
 // The cases the game's switch leaves empty, and its last case: these and any case past it give 0.
 inline constexpr std::array<std::uint16_t, 23> kEmptyTowerCases{0,    7,    13,   17,   18,   19,   20,   21,
@@ -25,10 +35,36 @@ constexpr bool towerCaseEmpty(std::uint16_t s) {
 		   std::ranges::contains(kEmptyTowerCases, s);
 }
 
+// The Battle Tower's work block, which 475 makes and 476 frees (script-commands/400-499.md, Commands 474-478): the
+// game keeps it in memory while the player is in the Tower; its offsets are the game's.
+inline constexpr std::size_t kTowerTrainers = 14, kTowerSlots = 4;
+inline constexpr std::uint8_t kNoTowerSlot = 0xFF;
+inline constexpr std::uint16_t kNoTowerTrainer = 0xFFFF;
+inline constexpr std::size_t kTowerChallengeBytes = 0x3C, kTowerPointsBytes = 0x18, kFrontierRecordCount = 100;
+struct TowerWork {
+	std::uint32_t random = 0;      // + 8, the Tower's own generator
+	std::uint8_t battle = 1;       // + 0xC, the battle in the set, from 1
+	std::uint8_t won = 0;          // + 0xD
+	std::uint8_t partySize = 0;    // + 0xE
+	std::uint8_t mode = 0;         // + 0xF: 0 single, 1 double, 2 multi with a partner the game gives (`guess`)
+	std::uint8_t flags = 0;        // + 0x10: bit 0 set over, bits 1-2 Palmer's print, bit 3, bit 4, bits 5-7 partner
+	std::uint8_t gender = 0;       // + 0x11, the player's
+	std::uint16_t streak = 0;      // + 0x1A, the mode's current streak when one runs
+	std::uint16_t setsPlayed = 0;  // + 0x1C, the mode's counter in the points record
+	std::array<std::uint8_t, kTowerSlots> slots{kNoTowerSlot, kNoTowerSlot, kNoTowerSlot, kNoTowerSlot};  // + 0x2A
+	std::array<std::uint16_t, kTowerTrainers> trainers{};  // + 0x3E, the set's trainers, kNoTowerTrainer not drawn
+	bool operator==(const TowerWork &) const = default;
+};
+
+// The party size of each mode (475): 3 for 0, 4 and 5, 4 for 1, 2 for 2, 3 and 6, else 0.
+constexpr std::uint8_t towerPartySize(std::uint8_t mode) {
+	constexpr std::array<std::uint8_t, 7> kSizes{3, 4, 2, 2, 3, 3, 2};
+	return mode < kSizes.size() ? kSizes[mode] : 0;
+}
+
 // Whether the engine plays case `s`.
 constexpr bool towerCaseMade(std::uint16_t s) {
-	return towerCaseEmpty(s) || s == static_cast<std::uint16_t>(TowerCase::SaveReturn) ||
-		   s == static_cast<std::uint16_t>(TowerCase::ClearReturn) || s == static_cast<std::uint16_t>(TowerCase::NoBlock);
+	return towerCaseEmpty(s) || std::ranges::contains(kMadeTowerCases, static_cast<TowerCase>(s));
 }
 
 }  // namespace pt::script

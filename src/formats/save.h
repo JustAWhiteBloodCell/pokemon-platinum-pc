@@ -386,6 +386,10 @@ struct Save {
 	// Commands 480 and 484); read only.
 	std::uint16_t frontierMarks = 0;
 	std::uint8_t frontierByte = 0;
+	// Section 23 + 0x8E0, the Battle Tower's challenge record, written back; and + 0x954, its points record, read only
+	// (script-commands/400-499.md, Command 475).
+	std::array<std::uint8_t, 0x3C> towerChallenge{};
+	std::array<std::uint8_t, 0x18> towerPoints{};
 	// Section 27's byte at + 0xBA7, which 809 reads (script-commands/800-899.md, Command 809); read only.
 	std::uint8_t linkKind = 0;
 	// Section 23's bytes at + 0x1618, + 0x161C, + 0x1620 and + 0x1624, whose bits 709, 721, 725 and 732 clear

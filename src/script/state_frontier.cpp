@@ -53,6 +53,54 @@ Result<void> loadHub(Reader &r, ScriptState &s) {
 	return {};
 }
 
+// The Battle Tower's work block and challenge record (script-commands/400-499.md, Commands 474-478).
+void saveTower(std::vector<std::uint8_t> &out, const ScriptState &s) {
+	const TowerWork w = s.tower.value_or(TowerWork{});
+	put(out, s.tower ? 1 : 0, 1);
+	put(out, w.random, 4);
+	for (const std::uint8_t v : {w.battle, w.won, w.partySize, w.mode, w.flags, w.gender}) {
+		put(out, v, 1);
+	}
+	put(out, w.streak, 2);
+	put(out, w.setsPlayed, 2);
+	for (const std::uint8_t v : w.slots) {
+		put(out, v, 1);
+	}
+	for (const std::uint16_t v : w.trainers) {
+		put(out, v, 2);
+	}
+	for (const std::uint8_t v : s.towerChallenge) {
+		put(out, v, 1);
+	}
+}
+
+Result<void> loadTower(Reader &r, ScriptState &s) {
+	const auto made = r.get(1);
+	TowerWork w;
+	w.random = static_cast<std::uint32_t>(r.get(4));
+	for (std::uint8_t *v : {&w.battle, &w.won, &w.partySize, &w.mode, &w.flags, &w.gender}) {
+		*v = static_cast<std::uint8_t>(r.get(1));
+	}
+	w.streak = static_cast<std::uint16_t>(r.get(2));
+	w.setsPlayed = static_cast<std::uint16_t>(r.get(2));
+	for (std::uint8_t &v : w.slots) {
+		v = static_cast<std::uint8_t>(r.get(1));
+	}
+	for (std::uint16_t &v : w.trainers) {
+		v = static_cast<std::uint16_t>(r.get(2));
+	}
+	for (std::uint8_t &v : s.towerChallenge) {
+		v = static_cast<std::uint8_t>(r.get(1));
+	}
+	if (made > 1) {
+		return fail("the script state has a bad Battle Tower part");
+	}
+	if (made == 1) {
+		s.tower = w;
+	}
+	return {};
+}
+
 // The scene's people, looks, objects, fade, request and sounds (frontier-scripts.md, Scene commands).
 void saveScene(std::vector<std::uint8_t> &out, const frontier::State &f) {
 	put(out, f.looks.size(), 1);
@@ -202,6 +250,7 @@ Result<void> loadScene(Reader &r, frontier::State &f) {
 
 void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	saveHub(out, s);
+	saveTower(out, s);
 	put(out, s.frontier ? 1 : 0, 1);
 	if (!s.frontier) {
 		return;
@@ -239,6 +288,9 @@ void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
 Result<void> loadFrontier(Reader &r, ScriptState &s) {
 	if (auto hub = loadHub(r, s); !hub) {
 		return hub;
+	}
+	if (auto tower = loadTower(r, s); !tower) {
+		return tower;
 	}
 	const auto has = r.get(1);
 	if (has > 1) {

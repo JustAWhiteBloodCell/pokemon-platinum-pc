@@ -397,6 +397,10 @@ struct Input {
 	// Save section 23's u16 at + 0 (record 0, the Battle Tower's best streak by rule 0) and its u16 at + 0x95C, which
 	// 480 reads (script-commands/400-499.md, Command 480); none where no save is given, and 480 then fails.
 	std::optional<std::uint16_t> towerBest = {};
+	// Save section 23's Tower points record (+ 0x954) and its u16 records (record n at + 2n), which 475 reads
+	// (script-commands/400-499.md, Command 475); none where no save is given, and 475 then fails.
+	std::optional<std::array<std::uint8_t, kTowerPointsBytes>> towerPoints = {};
+	std::optional<std::array<std::uint16_t, kFrontierRecordCount>> frontierRecords = {};
 	std::optional<std::uint16_t> frontierMarks = {};
 	// The game clock in seconds since 1 January 2000, as the save's clock fields count, asked by 803; none where no
 	// clock is given.

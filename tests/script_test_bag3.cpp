@@ -584,6 +584,57 @@ void bag3() {
 		script::ScriptState nowhere;
 		PT_CHECK(script::start(nowhere, one(file), {0, 0, 0}) && !script::step(nowhere, commands, one(file), {}));
 	}
+	// 475-477's work block (tools/harness/script_tower_work.py): 475 0 1 makes a double challenge's block and clears
+	// the record to its mode; 477 reads and sets the block; 475 1 takes a saved challenge back, with the streak when
+	// one runs in its mode; 476 frees the block.
+	{
+		constexpr std::uint16_t kTower = 477, kMake = 475, kFree = 476, kMode = 43, kSetPartner = 50, kPartner = 51,
+								kSlot = 53, kNoBlock = 100;
+		script::Input in;
+		std::array<std::uint8_t, script::kTowerPointsBytes> points{};
+		points[9] = 1;   // + 8 bit 8: a streak runs in mode 0
+		points[0xA] = 6;  // mode 0's counter
+		in.towerPoints = points;
+		std::array<std::uint16_t, script::kFrontierRecordCount> records{};
+		records[1] = 12;
+		in.frontierRecords = records;
+		Builder f(1);
+		f.entry(0);
+		f.op(kMake).u16(0).u16(1).op(kTower).u16(kMode).u16(0).u16(0x8004).op(kTower).u16(kNoBlock).u16(0).u16(0x8005);
+		f.op(kTower).u16(kSetPartner).u16(3).u16(0x8006).op(kTower).u16(kPartner).u16(0).u16(0x8006);
+		f.op(kTower).u16(kSlot).u16(1).u16(0x8007).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		s.gender = 1;
+		s.towerChallenge.fill(0x55);
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8004) == 1 && script::variable(s, 0x8005) == 0);
+		PT_CHECK(script::variable(s, 0x8006) == 3 && script::variable(s, 0x8007) == 0xFF);
+		PT_CHECK(s.tower && s.tower->partySize == 4 && s.tower->battle == 1 && s.tower->gender == 1);
+		PT_CHECK(s.tower && s.tower->streak == 0 && s.tower->trainers[13] == script::kNoTowerTrainer);
+		PT_CHECK(s.towerChallenge[0] == 4 && std::ranges::count(s.towerChallenge, 0) == script::kTowerChallengeBytes - 1);
+		PT_CHECK(script::load(script::save(s)) == s);
+		s.towerChallenge = {};
+		s.towerChallenge[0] = 0x02;  // mode 0, saved
+		s.towerChallenge[2] = 3;
+		s.towerChallenge[8] = 2;
+		s.towerChallenge[0xC] = 0x34;
+		s.towerChallenge[0x28] = 0x78;
+		Builder g(1);
+		g.entry(0);
+		g.op(kMake).u16(1).u16(0).op(cmd::end);
+		PT_CHECK(script::start(s, one(g.done()), {0, 0, 0}) && script::step(s, commands, one(g.done()), in));
+		PT_CHECK(s.tower && s.tower->battle == 3 && s.tower->won == 2 && s.tower->slots[0] == 2);
+		PT_CHECK(s.tower && s.tower->trainers[0] == 0x34 && s.tower->random == 0x78 && s.towerChallenge[0] == 0);
+		PT_CHECK(s.tower && s.tower->streak == 12 && s.tower->setsPlayed == 6 && s.tower->partySize == 3);
+		Builder h(1);
+		h.entry(0);
+		h.op(kFree).op(kTower).u16(kNoBlock).u16(0).u16(0x8004).op(kTower).u16(kMode).u16(0).u16(0x8004).op(cmd::end);
+		PT_CHECK(script::start(s, one(h.done()), {0, 0, 0}) && !script::step(s, commands, one(h.done()), in));
+		PT_CHECK(!s.tower && script::variable(s, 0x8004) == 1);
+		script::ScriptState bare;
+		PT_CHECK(script::start(bare, one(file), {0, 0, 0}) && !script::step(bare, commands, one(file), {}));
+	}
 	// 738 opens the scratch cards with no prizes; 740 reads a card's item and count and fails past the third or with
 	// none; 739 frees them and the script goes on in the next frame (the explainer's reading, likely).
 	{
