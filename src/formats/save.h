@@ -229,6 +229,9 @@ void writeDaily(std::uint8_t *block0, const Save &s);
 // Save section 5, the Pokétch, at block 0 + watchAt (script-commands/300-399.md, Commands 305-308): copied as it is;
 // script::watch reads and writes its fields.
 inline constexpr std::size_t watchAt = 0x1160, watchBytes = 0x118;
+// Save section 30, Geonet (saves.md): its place in block 0 and its length, to section 31; its fields.
+inline constexpr std::size_t geonetAt = 0xA4C0, geonetBytes = 0x1000;
+inline constexpr std::size_t geonetCountryAt = 5, geonetRegionAt = 6, geonetMarksAt = 7, geonetCountryMarks = 16;
 Result<void> readWatch(Bytes block0, Save &s);
 void writeWatch(std::uint8_t *block0, const Save &s);
 
@@ -402,6 +405,10 @@ struct Save {
 	// Section 10 + 0x734 (block 0 + 0x27F8): the word 625 writes on Route 224 and 626 reads, letters then 0xFFFF;
 	// zeros on a new game. Written back.
 	std::array<std::uint16_t, 11> stoneWord{};
+	// Section 30 (block 0 + 0xA4C0), Geonet's (saves.md): + geonetCountryAt the player's country, 0 for none, then its
+	// region, then from geonetMarksAt geonetCountryMarks bytes a country from country 1, a 2-bit mark a region, low
+	// bits first. Written back.
+	std::array<std::uint8_t, geonetBytes> geonet{};
 	// Section 5, the Pokétch, as stored (readWatch); written back.
 	std::array<std::uint8_t, watchBytes> watch{};
 	std::vector<PartyMember> party;
