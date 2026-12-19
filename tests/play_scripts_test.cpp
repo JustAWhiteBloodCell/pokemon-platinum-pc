@@ -478,6 +478,14 @@ void textSpeed(const rom::Image &image, const apps::PlayOptions &options) {
 	PT_CHECK(first(letterFramesOf(image, options, 1, 1, {150, 150}, 170), 3) == (F{153, 157, 161}));
 	PT_CHECK(first(letterFramesOf(image, options, 1, 1, {150, 155}, 170), 5) == (F{153, 154, 155, 156, 160}));
 	PT_CHECK(first(letterFramesOf(image, options, 2, 1, {150, 150}, 160), 2) == (F{152, 153}));
+	// The keys are read once a pass of two frames: held to 151 is as held to 150, to 153 as to 152 (O101).
+	for (const std::uint32_t last : {150u, 151u}) {
+		PT_CHECK(first(letterFramesOf(image, options, 1, 1, {150, last}, 170), 3) == (F{153, 157, 161}));
+	}
+	for (const std::uint32_t last : {152u, 153u}) {
+		PT_CHECK(first(letterFramesOf(image, options, 1, 1, {150, last}, 170), 3) == (F{153, 154, 158}));
+	}
+	PT_CHECK(first(letterFramesOf(image, options, 1, 1, {150, 157}, 170), 7) == (F{153, 154, 155, 156, 157, 158, 162}));
 	PT_CHECK(first(letterFramesOf(image, options, 0, 1, {300, 300}, 320), 2) == (F{303, 311}));
 	std::printf("play_test: text speed: letters at slow, mid and fast, a press's speed-up and a page turn\n");
 }

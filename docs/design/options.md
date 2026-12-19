@@ -52,5 +52,5 @@ intended behaviour on a PC.
 
 ## Not done
 
-See O101: the settings play does not use, a held page-turn press one frame short, the live sound and button changes on the screen itself, and the frame of
+See O101: the settings play does not use, the pass's phase after a long load, the live sound and button changes on the screen itself, and the frame of
 the field's box checked against the game only through the options screen's help line.

@@ -89,7 +89,8 @@ by those runs unless said.
   reads the pad once at a pass's start (held, new and repeat at 0x021BF67C + 0x44, + 0x48, + 0x4C), and steps the
   text printers on both frames of a pass, so both see the same keys. No counter keeps the phase: it is the loop's
   rhythm, and shifts only when a pass runs long (a load). The script runner, menus and the field's process step once
-  a pass. The engine reads the keys every frame; modelling the pass is not done (O101).
+  a pass. Play's printer takes A and B held from a pass's first frame (`apps::Game`, `passHeld_`); the five holds
+  above are in `tests/play_scripts_test.cpp` (O101).
 
 ## The screen
 

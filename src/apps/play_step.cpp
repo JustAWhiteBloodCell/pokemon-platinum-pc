@@ -46,6 +46,9 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		return std::unexpected(Error{"no rules loaded"});
 	}
 	const sim::FieldInput before = std::exchange(held_, input);
+	if (!std::exchange(passSecond_, !passSecond_)) {
+		passHeld_ = held || input.run;
+	}
 	if (wild_.battle || wild_.doubles) {
 		heard_ = {};
 		return {};
@@ -55,7 +58,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	MessageBox box = box_;
 	std::vector<std::uint16_t> sounds;
 	const bool noted = scripts.fieldNote;
-	auto press = stepMessage(box, scripts, input, before, confirm, held, sounds);
+	auto press = stepMessage(box, scripts, input, before, confirm, passHeld_, sounds);
 	if (!press) {
 		return std::unexpected(press.error());
 	}
@@ -160,13 +163,13 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 }
 
 // The message box's frame: its letters printed, a page turned with A (the field's own message also with B), and the
-// field's message closed. Whether A is left for the scripts and the field.
+// field's message closed. Whether A is left for the scripts and the field. keyHeld: A or B as the pass read them.
 rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &scripts, const sim::FieldInput &input,
-									const sim::FieldInput &before, bool confirm, bool held,
+									const sim::FieldInput &before, bool confirm, bool keyHeld,
 									std::vector<std::uint16_t> &sounds) {
 	bool press = confirm;
 	const std::uint8_t each = sim::options::letterFrames(sim::options::fromWord(scripts.options).at(sim::options::Row::TextSpeed));
-	const bool keyHeld = held || input.run, fresh = confirm || (input.run && !before.run);
+	const bool fresh = confirm || (input.run && !before.run);
 	// The field's own message (Y's) turns its pages with B too (field-movement.md, The bicycle).
 	const bool noted = scripts.fieldNote;
 	if (noted) {

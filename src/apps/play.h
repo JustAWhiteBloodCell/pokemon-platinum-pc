@@ -365,7 +365,7 @@ private:
 	// step's phases, in order (play_step.cpp).
 	[[nodiscard]] rom::Result<bool> stepMessage(MessageBox &box, script::ScriptState &scripts,
 												const sim::FieldInput &input, const sim::FieldInput &before, bool confirm,
-												bool held, std::vector<std::uint16_t> &sounds);
+												bool keyHeld, std::vector<std::uint16_t> &sounds);
 	[[nodiscard]] rom::Result<void> runScripts(sim::FieldState &state, script::ScriptState &scripts,
 											   const MessageBox &box, bool press, const sim::FieldInput &input,
 											   const sim::FieldInput &before);
@@ -485,6 +485,10 @@ private:
 	std::uint8_t hour_ = 12;
 	bool infected_ = false;
 	sim::FieldInput held_{};  // the input of the frame before, for newly pressed keys
+	// The DS reads its keys once a pass of two frames, and its text printer steps on both with what the pass's first
+	// frame read (re/options.md, Text speed in the field): whether this frame is a pass's second, and A or B held then.
+	bool passSecond_ = false;
+	bool passHeld_ = false;
 	std::size_t glyphs_ = 0;  // of the font, which every character code must be within
 	sim::FieldState state_;
 	script::ScriptState scripts_;
