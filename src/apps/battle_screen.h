@@ -48,6 +48,7 @@ struct Pacing {
 	std::uint32_t hold = 50;     // a message stays once it is out
 	std::uint32_t move = 125;    // a move's message and its animation
 	std::uint32_t moveNoScene = 51;  // the same with the battle scene OFF: no animation (battle-view.md, Battle scene)
+	std::uint32_t statusNoScene = 4;  // a status move's with the scene OFF: no target's flash either (the same)
 	std::uint32_t drainStep = 2; // the HP bar moves one step
 	std::uint32_t afterDrain = 24;
 	std::uint32_t waited = 150;  // a line that ends in the wait for the player stays this long unless pressed

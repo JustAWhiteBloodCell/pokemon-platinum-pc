@@ -74,6 +74,20 @@ void moveSounds() {
 	quiet.beats.clear();
 	apps::playTurn(quiet, turn, battle(sim::battle::Kind::Wild), std::nullopt, data(), text(), off, &sounds);
 	PT_CHECK(quiet.beats.size() == 2 && quiet.beats[0].frames == quiet.beats[0].out);
+	// With the scene OFF a hit's line stays moveNoScene after its letters, a status move's (Growl) statusNoScene.
+	const auto usedFrames = [&](std::uint16_t move, const apps::Pacing &p) {
+		sim::battle::Turn used;
+		used.actions = {{.battler = 0, .move = move, .hit = true}};
+		quiet.beats.clear();
+		apps::playTurn(quiet, used, battle(sim::battle::Kind::Wild), std::nullopt, data(), text(), p, &sounds);
+		return quiet.beats.empty() ? 0u : quiet.beats[0].frames;
+	};
+	apps::Pacing longer = off;
+	longer.statusNoScene += 10;
+	PT_CHECK(usedFrames(45, longer) == usedFrames(45, off) + 10 && usedFrames(33, longer) == usedFrames(33, off));
+	longer = off;
+	longer.moveNoScene = longer.move = off.moveNoScene + 10;
+	PT_CHECK(usedFrames(33, longer) == usedFrames(33, off) + 10 && usedFrames(45, longer) == usedFrames(45, off));
 }
 
 void menu() {

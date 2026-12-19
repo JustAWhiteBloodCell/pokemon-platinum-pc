@@ -281,7 +281,8 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		// A move that hits both foes is one Action a target, under one message.
 		if (lastUser != self) {
 			Beat used = doubleLine(screen, text, pacing, kMoveUseMessages,
-								   static_cast<std::uint16_t>(3 * action.move + doubleForm(self)), self, pacing.move);
+								   static_cast<std::uint16_t>(3 * action.move + doubleForm(self)), self,
+								   usedHold(pacing, data, action.move));
 			// The animations' scripts are by the attacker's side, the player's or the foe's.
 			const std::uint8_t side = self & 1;
 			const bool animated = sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < (*sounds)[side].size();

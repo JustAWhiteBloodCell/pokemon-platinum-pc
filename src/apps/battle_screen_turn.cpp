@@ -125,7 +125,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		const std::uint8_t self = action.battler & 1, other = self ^ 1;
 		const std::uint16_t form = formOf(self, screen.shown);
 		Beat used = line(screen, text, pacing, kMoveUseMessages, static_cast<std::uint16_t>(3 * action.move + form), self,
-						 pacing.move);
+						 usedHold(pacing, data, action.move));
 		const bool animated = sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < (*sounds)[self].size();
 		playUsed(screen.beats, used, animated ? (*sounds)[self][action.move] : std::vector<formats::move_animation::Sound>{},
 				 screen.shown.battlers[self].species, self);

@@ -173,6 +173,14 @@ inline Beat line(const BattleText &text, const Pacing &pacing, std::uint16_t ban
 	return {Beat::Kind::Line, bank, entry, side, 0, out + (waits ? pacing.waited : after), out};
 }
 
+// How long a move's line stays after its letters: its animation's, or with the scene OFF a status move's (kind 2)
+// shorter than another's.
+inline std::uint32_t usedHold(const Pacing &pacing, const sim::battle::Data &data, std::uint16_t move) {
+	constexpr std::uint8_t kStatusKind = 2;
+	const bool status = move < data.moves.size() && data.moves[move].kind == kStatusKind;
+	return pacing.move == pacing.moveNoScene && status ? pacing.statusNoScene : pacing.move;
+}
+
 inline Beat line(const BattleScreen &screen, const BattleText &text, const Pacing &pacing, std::uint16_t bank,
 		  std::uint16_t entry, std::uint8_t side, std::uint32_t after) {
 	return line(text, pacing, bank, entry, side, after, battlerName(screen.shown.battlers[side], text).size());

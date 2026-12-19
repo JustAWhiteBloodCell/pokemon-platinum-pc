@@ -161,10 +161,14 @@ menu is its own, and it wins (`batonPassBattle`).
 frames after its letters, not 125: the game plays no animation. `tools/harness/view_battle_scene.py` (trainer 195,
 the player's Tackle, the generator pinned) logs the frames: with the scene ON, the foe's HP drops 212 frames after the
 move's line is fetched and the next line comes at 231; with it OFF, at 138 and 157, both 74 sooner (`confirmed` for one
-damaging move). The foe's status move there (Mud Sport, entry 902) is 316 frames shorter OFF, but the engine does not
-time status moves apart from damaging ones (`Pacing::move` for both), so the 74 applies to every move. `BattlePlay`
-reads the scene as a battle begins (`Pacing::moveNoScene`); `battle_screen_test` checks that a move's beat is 74 frames
-shorter with the scene OFF. Not measured OFF: the stat change's and the status's own animations, which the engine does
+damaging move). The foe's status move there (Mud Sport, entry 902, 32 letters with the foe's name) is fetched at 418
+ON and 344 OFF, and the next line comes 459 and 143 frames after it. Taking the 11 frames from a fetch to its first
+letter that Tackle's line gives OFF (138 to the HP's drop, less its 19 letters at 4 and 51), Mud Sport's line stays 4
+frames after its letters OFF, not 51: a status move (kind 2) has no target's flash. With the scene OFF the engine
+holds a status move's line `Pacing::statusNoScene` (4) after its letters and another's `Pacing::moveNoScene` (51)
+(`likely`: one status move measured); with it ON both take `Pacing::move`, the animations not timed by move.
+`BattlePlay` reads the scene as a battle begins; `battle_screen_test` checks that a move's beat is 74 frames shorter
+with the scene OFF, and which hold a hit and a status move take. Not measured OFF: the stat change's and the status's own animations, which the engine does
 not play.
 
 **Battle style** ([battle.md](../re/battle.md), Battle style). Play passes the options' style to the trainer battle

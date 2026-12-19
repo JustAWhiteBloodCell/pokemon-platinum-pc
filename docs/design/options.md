@@ -39,7 +39,8 @@ keeps and drops a frame change.
 - **Battle style**: under SHIFT, play's battle screen asks whether to switch when a trainer sends in its next
   Pokémon (battle-view.md, Battle style); under SET it does not.
 - **Button mode** does nothing on a PC (pc.md, R3): the controls are rebindable. The screen keeps it in the save.
-- **Battle scene**: OFF shortens each move by its animation in play's battles (battle-view.md, Battle scene).
+- **Battle scene**: OFF shortens each move by its animation in play's battles, a status move's further (battle-view.md,
+  Battle scene).
 - **Sound**: MONO puts every voice at the centre (play-audio.md, Mono).
 
 The README's Options row counts the six settings above as done, button mode among them, since doing nothing is its

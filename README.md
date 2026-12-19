@@ -41,7 +41,7 @@ the commands of their zones' script files, counted by `pt_story`; [story](docs/r
 | 🟡 | Pokédex | 3 of 6 pages | What it lists and records, and its unlocks, as the game does; list, entry and area pages with pictures drawn as the game's, in play too ([screen](docs/design/pokedex-screen.md)) |
 | 🟡 | Contests | 4 of 5 parts played with the keys | Visual, Dance, Acting and the results score as the game's, on a first screen of our own; no dressing yet ([contest](docs/design/contest.md)) |
 | 🟡 | Trainer card | 3 of 3 views | Front and back from the player entry, built from the save, turned with A; Down shows the badge case ([card](docs/design/trainer-card.md)) |
-| 🟡 | Options | 6 of 6 settings | The options screen as the game's, kept in the save; play uses every setting; left: scene OFF for status moves (O101) ([options](docs/design/options.md)) |
+| ✅ | Options | 6 of 6 settings | The options screen as the game's, kept in the save; play uses every setting, timed as the game's ([options](docs/design/options.md)) |
 | ✅ | Controls | 7 of 7 lower-screen parts | Keyboard, gamepad and mouse in battle, the field's screens, its prompts and the Pokétch's 23 apps; F1 or View rebinds ([controls](docs/design/controls.md), [Pokétch](docs/design/poketch.md)) |
 | 🟡 | Release | 6 of 11 checks | A Flatpak bundle for Linux and the Steam Deck; it finds your ROM, or asks for it once ([release](docs/design/release.md)) |
 
