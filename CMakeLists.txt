@@ -161,6 +161,11 @@ target_link_libraries(pt_eggs PUBLIC pt_wild)
 add_executable(eggs_test tests/eggs_test.cpp)
 target_link_libraries(eggs_test PRIVATE pt_eggs)
 add_test(NAME eggs COMMAND eggs_test)
+add_library(pt_watch STATIC src/sim/watch.cpp)
+target_include_directories(pt_watch PUBLIC src)
+add_executable(watch_test tests/watch_test.cpp)
+target_link_libraries(watch_test PRIVATE pt_watch)
+add_test(NAME watch COMMAND watch_test)
 
 # The contest's stage (docs/design/contest.md).
 add_library(pt_contest STATIC src/sim/contest.cpp src/sim/contest_acting.cpp src/sim/contest_choice.cpp

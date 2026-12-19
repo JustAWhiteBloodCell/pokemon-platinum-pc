@@ -1,0 +1,89 @@
+#pragma once
+
+// The Pokétch as the game keeps it, save section 5 (docs/design/poketch.md, What the game keeps): which apps are
+// held, the app on screen, and what the apps save; and what the field and the player do to it.
+
+#include <array>
+#include <cstdint>
+
+namespace pt::sim::watch {
+
+// The apps by their number in the section (bank 457 names them by the same number).
+enum class App : std::uint8_t {
+	DigitalWatch,
+	Calculator,
+	MemoPad,
+	Pedometer,
+	PokemonList,
+	FriendshipChecker,
+	DowsingMachine,
+	BerrySearcher,
+	DayCareChecker,
+	PokemonHistory,
+	Counter,
+	AnalogWatch,
+	MarkingMap,
+	LinkSearcher,
+	CoinToss,
+	MoveTester,
+	Calendar,
+	DotArtist,
+	Roulette,
+	TrainerCounter,
+	KitchenTimer,
+	ColorChanger,
+	MatchupChecker,
+	Stopwatch,
+	AlarmClock,
+};
+inline constexpr std::uint8_t kApps = 25;
+
+// The pedometer goes back to 0 at kPedometerWrap steps (the explainer's reading, `likely`).
+inline constexpr std::uint32_t kPedometerWrap = 100'000;
+inline constexpr std::size_t kDotBytes = 120, kMarks = 6, kHistoryRecords = 12;
+// A new game's marks on the marking map: a row at y kMarkRow, from x kFirstMarkX, kMarkSpacing apart (`likely`).
+inline constexpr std::uint8_t kMarkRow = 152, kFirstMarkX = 104, kMarkSpacing = 16;
+
+// A Pokémon history record: a Pokémon the game noted, with the icon value and form it was shown with.
+struct HistoryRecord {
+	std::uint16_t species = 0;
+	std::uint16_t icon = 0;
+	std::uint32_t form = 0;
+	bool operator==(const HistoryRecord &) const = default;
+};
+
+struct Watch {
+	bool given = false;      // 305
+	bool counting = false;   // the pedometer counts: set when it is added
+	bool picture = false;    // the dot artist's picture is kept
+	std::uint8_t colour = 0; // the color changer's, 0-7
+	std::uint32_t apps = 1u << static_cast<unsigned>(App::DigitalWatch);  // bit N: app N is held; a new game has 0
+	App shown = App::DigitalWatch;  // the app on screen, as it reopens
+	std::uint32_t steps = 0;        // the pedometer's
+	std::uint16_t alarm = 0;        // bit 0 on, bits 1-5 the hour, 6-11 the minute
+	std::array<std::uint8_t, kDotBytes> dots{};
+	std::uint32_t days = 0;   // the calendar's marked days: bit day - 1
+	std::uint8_t month = 0;   // the month they are in
+	std::array<std::array<std::uint8_t, 2>, kMarks> marks = newGameMarks();  // the marking map's, (x, y)
+	std::array<HistoryRecord, kHistoryRecords> history{};
+
+	bool operator==(const Watch &) const = default;
+	[[nodiscard]] static constexpr std::array<std::array<std::uint8_t, 2>, kMarks> newGameMarks() {
+		std::array<std::array<std::uint8_t, 2>, kMarks> out{};
+		for (std::size_t k = 0; k < kMarks; ++k) {
+			out[k] = {static_cast<std::uint8_t>(kFirstMarkX + kMarkSpacing * k), kMarkRow};
+		}
+		return out;
+	}
+};
+
+[[nodiscard]] bool holds(const Watch &watch, App app);
+// 307: the app is held; the pedometer starts counting when it is added. Adding one held already changes nothing.
+void add(Watch &watch, App app);
+// The side buttons: the next held app above the one shown (past the last, the first), or below it.
+void page(Watch &watch, bool next);
+// A walking step that starts no trigger's script: the pedometer counts it, once the Pokétch is given and the
+// pedometer added.
+void countStep(Watch &watch);
+
+}  // namespace pt::sim::watch
