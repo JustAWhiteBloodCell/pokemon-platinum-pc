@@ -6,6 +6,7 @@
 #include <tuple>
 
 #include "apps/menu_draw.h"
+#include "apps/pointing.h"
 #include "apps/pocket_screen.h"
 
 namespace pt::apps {
@@ -146,6 +147,59 @@ std::vector<ItemChoice> itemChoices(const formats::item::Item &record, formats::
 	}
 	out.push_back(ItemChoice::Cancel);
 	return out;
+}
+
+input::Actions pointedItemMenu(ItemMenu &menu, input::Actions pressed, const input::Pointer &pointer) {
+	// The entries as drawItemMenu draws them: 16 apart from the frame's 8 under the window's top, which is a tile above
+	// its 2n rows ending at tile row 22; the window's columns from 23 (Berries') to the picture's right edge.
+	constexpr int kLeft = (kItemMenuColumn - 2) * 8, kRight = pointing::kWidth, kLine = 16;
+	const auto n = static_cast<int>(menu.choices.size());
+	const int top = (static_cast<int>(kItemMenuEnd) - 2 * n) * 8;
+	for (int k = 0; k < n; ++k) {
+		if (pointing::clickedIn({kLeft, top + kLine * k, kRight - kLeft, kLine}, pointer)) {
+			menu.cursor = static_cast<std::uint8_t>(k);
+			return pointing::with(pressed, input::Action::Confirm);
+		}
+	}
+	return pressed;
+}
+
+input::Actions pointedTrash(Trash &trash, input::Actions pressed, const input::Pointer &pointer) {
+	using input::Action;
+	if (!pointer.clicked || !pointing::pixel(pointer)) {
+		return pressed;
+	}
+	constexpr int kArrowHalf = 8, kLine = 16, kFrame = 8;
+	const auto arrow = [&](std::array<std::int32_t, 2> at) {
+		return pointing::Spot{at[0] - kArrowHalf, at[1] - kArrowHalf, 2 * kArrowHalf, 2 * kArrowHalf};
+	};
+	switch (trash.stage) {
+	case TrashStage::Opening:
+		return pressed;
+	case TrashStage::Counting:
+		if (pointing::clickedIn(arrow(kUpArrowAt), pointer)) {
+			return pointing::with(pressed, Action::Up);
+		}
+		if (pointing::clickedIn(arrow(kDownArrowAt), pointer)) {
+			return pointing::with(pressed, Action::Down);
+		}
+		return pointing::with(pressed, Action::Confirm);
+	case TrashStage::Choosing: {
+		constexpr int kLeft = (kTrashYesNoColumn - 1) * 8, kTop = (kTrashYesNoRow - 1) * 8 + kFrame;
+		constexpr int kWidth = (kTrashYesNoWidth + 2) * 8;
+		for (std::uint8_t k = 0; k < 2; ++k) {
+			if (pointing::clickedIn({kLeft, kTop + kLine * k, kWidth, kLine}, pointer)) {
+				trash.cursor = k;
+				return pointing::with(pressed, Action::Confirm);
+			}
+		}
+		return pressed;
+	}
+	case TrashStage::Asking:
+	case TrashStage::Thrown:
+		return pointing::with(pressed, Action::Confirm);
+	}
+	return pressed;
 }
 
 std::optional<ItemChoice> stepItemMenu(ItemMenu &menu, const input::Actions &pressed) {

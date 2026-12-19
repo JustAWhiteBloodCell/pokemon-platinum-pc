@@ -59,6 +59,11 @@ struct PocketScreen {
 // BAG, closes it. Returns the item Confirm chose.
 [[nodiscard]] std::optional<std::uint16_t> stepPocketScreen(PocketScreen &screen, const sim::bag::Bag &bag,
 															const input::Actions &pressed);
+// The mouse on it (controls.md, Party, bag, Pokédex, boxes, the trainer card): a click on a row of the list walks the
+// cursor there by the screen's own steps, its scrolling included, or on the cursor's row presses Confirm; a click on a
+// pocket's icon walks to that pocket, one on an arrow presses Left or Right. Returns the presses left for the step.
+[[nodiscard]] input::Actions pointedPocket(PocketScreen &screen, const sim::bag::Bag &bag, input::Actions pressed,
+										   const input::Pointer &pointer);
 
 // The screen's art (pocket-screen.md, The picture): graphic/pl_bag_gra.narc member 11's tiles in member 12's colours,
 // with member 22's 16 as row 13; member 13's screen (BG layer 3) and member 14's (BG layer 1). The words: pl_font.narc

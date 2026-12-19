@@ -251,8 +251,46 @@ void playersRom() {
 
 }  // namespace
 
+// The mouse: a click on a row walks the cursor to that item by the screen's steps, with their sounds; on the cursor's
+// row it is Confirm; an icon walks to its pocket; an arrow is Left; rows past CLOSE BAG and clicks off the list do
+// nothing.
+void pointing() {
+	using input::Action;
+	const auto click = [](int x, int y) {
+		return input::Pointer{std::array<float, 2>{(static_cast<float>(x) + 0.5f) / 256.0f,
+												   (static_cast<float>(y) + 0.5f) / 192.0f},
+							  true, true, true};
+	};
+	const sim::bag::Bag bag = twelve();
+	apps::PocketScreen s = apps::openPocketScreen({}, bag);
+	PT_CHECK(apps::pointedPocket(s, bag, {}, click(150, 8 * 16 + 8)) == input::Actions{});
+	PT_CHECK(apps::pocketIndex(s.at.places[0]) == 8 && s.sounds.size() == 7);
+	const std::uint8_t row = s.at.places[0].row;
+	PT_CHECK(apps::pointedPocket(s, bag, {}, click(150, row * 16 + 2)) == press(Action::Confirm) && s.sounds.empty());
+	PT_CHECK(apps::pointedPocket(s, bag, {}, click(60, 20)) == input::Actions{} && apps::pocketIndex(s.at.places[0]) == 8);
+	PT_CHECK(apps::pointedPocket(s, bag, {}, click(2, 96)) == press(Action::Left));
+	PT_CHECK(apps::pointedPocket(s, bag, {}, click(7 + 33 + 5, 96)) == input::Actions{} && s.at.pocket == 3);
+	PT_CHECK(apps::pointedPocket(s, bag, {}, click(150, 40)) == input::Actions{} && apps::pocketIndex(s.at.places[3]) == 1);
+
+	// The item menu of three entries: rows 17-22 in tiles, from y 136; a click on the last is it and Confirm.
+	apps::ItemMenu menu;
+	menu.choices = {apps::ItemChoice::Use, apps::ItemChoice::Give, apps::ItemChoice::Cancel};
+	PT_CHECK(apps::pointedItemMenu(menu, {}, click(200, 136 + 32 + 4)) == press(Action::Confirm) && menu.cursor == 2);
+	PT_CHECK(apps::pointedItemMenu(menu, {}, click(200, 120)) == input::Actions{} && menu.cursor == 2);
+	// TRASH: the counter's arrows, then YES/NO's window at tile (23, 13).
+	apps::Trash trash;
+	trash.stage = apps::TrashStage::Counting;
+	PT_CHECK(apps::pointedTrash(trash, {}, click(220, 156)) == press(Action::Up));
+	PT_CHECK(apps::pointedTrash(trash, {}, click(220, 180)) == press(Action::Down));
+	PT_CHECK(apps::pointedTrash(trash, {}, click(196, 168)) == press(Action::Confirm));
+	trash.stage = apps::TrashStage::Choosing;
+	PT_CHECK(apps::pointedTrash(trash, {}, click(190, 96 + 8 + 16 + 4)) == press(Action::Confirm) && trash.cursor == 1);
+	PT_CHECK(apps::pointedTrash(trash, {}, click(20, 20)) == input::Actions{} && trash.cursor == 1);
+}
+
 int main() {
 	list();
+	pointing();
 	pockets();
 	memory();
 	itemMenu();

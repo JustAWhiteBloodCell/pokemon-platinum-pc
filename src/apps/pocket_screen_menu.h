@@ -45,6 +45,8 @@ inline constexpr std::uint8_t kItemMenuWrapsFrom = 4;
 // One frame: Up and Down move the cursor (kItemMenuWrapsFrom); Confirm returns the cursor's entry and
 // Cancel returns Cancel. Each, and a move, plays the bag's choice sound.
 [[nodiscard]] std::optional<ItemChoice> stepItemMenu(ItemMenu &menu, const input::Actions &pressed);
+// The mouse on it (controls.md): a click on an entry puts the cursor there and presses Confirm.
+[[nodiscard]] input::Actions pointedItemMenu(ItemMenu &menu, input::Actions pressed, const input::Pointer &pointer);
 
 // The records of every item, by item number, from pl_item_data.narc through the ARM9's item table (items.md).
 [[nodiscard]] rom::Result<std::vector<formats::item::Item>> readItemRecords(const fs::Tree &tree);
@@ -147,6 +149,9 @@ enum class TrashEnd : std::uint8_t { Back, Throw };
 // thrown away, Confirm or Cancel goes back, without a sound.
 [[nodiscard]] std::optional<TrashEnd> stepTrash(Trash &trash, const ItemMenuArt &art, const input::Actions &pressed,
 												std::uint8_t each);
+// The mouse on it (controls.md): Counting, a click on an arrow presses Up or Down and one elsewhere Confirm; Choosing,
+// a click on YES or NO puts the cursor there and presses Confirm; Asking and Thrown, a click presses Confirm.
+[[nodiscard]] input::Actions pointedTrash(Trash &trash, input::Actions pressed, const input::Pointer &pointer);
 
 // TRASH's picture over the bag's (drawn with an item chosen). Counting: bank 7's entry 52 in the description box, the
 // counter's window at tile (24, 19), 7 x 4, in the menu frame, the sign and the count's 3 digits at the window's

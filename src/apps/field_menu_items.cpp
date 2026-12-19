@@ -59,7 +59,7 @@ void FieldMenus::openItemMenu(const Game &game, std::uint16_t item) {
 }
 
 void FieldMenus::stepItemMenuInBag(const input::Actions &pressed) {
-	const std::optional<ItemChoice> chosen = stepItemMenu(*itemMenu_, pressed);
+	const std::optional<ItemChoice> chosen = stepItemMenu(*itemMenu_, pointedItemMenu(*itemMenu_, pressed, pointer_));
 	sounds_.insert(sounds_.end(), itemMenu_->sounds.begin(), itemMenu_->sounds.end());
 	if (!chosen) {
 		return;
@@ -261,7 +261,8 @@ void FieldMenus::stepGiveInParty(const std::vector<sim::battle::Battler> &party,
 }
 
 void FieldMenus::stepTrashInBag(const input::Actions &pressed) {
-	const std::optional<TrashEnd> end = stepTrash(*trash_, *itemMenuArt_, pressed, letterFrames_);
+	const std::optional<TrashEnd> end =
+		stepTrash(*trash_, *itemMenuArt_, pointedTrash(*trash_, pressed, pointer_), letterFrames_);
 	sounds_.insert(sounds_.end(), trash_->sounds.begin(), trash_->sounds.end());
 	if (trash_->stage != TrashStage::Opening) {
 		itemMenu_.reset();
@@ -385,7 +386,8 @@ void FieldMenus::takeParty(const Game &game) {
 bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed) {
 	const auto &party = game.wild().party;
 	if (pockets_ && bagMessage_) {
-		if (input::has(pressed, input::Action::Confirm) || input::has(pressed, input::Action::Cancel)) {
+		if (input::has(pressed, input::Action::Confirm) || input::has(pressed, input::Action::Cancel) ||
+			(pointer_.clicked && pointer_.at)) {
 			if (!bagMessage_->quiet) {
 				sounds_.push_back(kPocketChoiceSound);
 			}
@@ -415,7 +417,9 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 		return true;
 	}
 	if (pockets_) {
-		const std::optional<std::uint16_t> item = stepPocketScreen(*pockets_, bag_, pressed);
+		const input::Actions keys = pointedPocket(*pockets_, bag_, pressed, pointer_);
+		sounds_.insert(sounds_.end(), pockets_->sounds.begin(), pockets_->sounds.end());  // the mouse's walk
+		const std::optional<std::uint16_t> item = stepPocketScreen(*pockets_, bag_, keys);
 		sounds_.insert(sounds_.end(), pockets_->sounds.begin(), pockets_->sounds.end());
 		if (item) {
 			openItemMenu(game, *item);

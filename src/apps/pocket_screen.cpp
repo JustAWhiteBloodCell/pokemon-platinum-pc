@@ -1,9 +1,11 @@
 #include "apps/pocket_screen.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 
 #include "apps/menu_draw.h"
+#include "apps/pointing.h"
 
 namespace pt::apps {
 
@@ -69,6 +71,59 @@ PocketScreen openPocketScreen(const PocketMemory &memory, const sim::bag::Bag &b
 		out.at.places[p] = fit(memory.places[p], pocketListLength(bag[p].size()));
 	}
 	return out;
+}
+
+input::Actions pointedPocket(PocketScreen &screen, const sim::bag::Bag &bag, input::Actions pressed,
+							 const input::Pointer &pointer) {
+	using input::Action;
+	using pointing::Spot;
+	screen.sounds.clear();
+	const auto at = pointing::pixel(pointer);
+	if (!pointer.clicked || !at) {
+		return pressed;
+	}
+	// Where the screen draws them (pocket-screen.md, The picture): the list's window at tile (14, 0), rows 16 apart;
+	// pocket k's 10 x 10 icon at (7 + 11k, 91); the arrows' cells centred on (1, 96) and (99, 96).
+	constexpr int kListLeft = 112, kListWidth = 136, kRowHeight = 16;
+	constexpr int kIconLeft = 7, kIconStep = 11, kIconTop = 91, kIconSize = 10, kArrowHalf = 8;
+	constexpr Spot kLeftArrow{1 - kArrowHalf, 96 - kArrowHalf, 2 * kArrowHalf, 2 * kArrowHalf};
+	constexpr Spot kRightArrow{99 - kArrowHalf, 96 - kArrowHalf, 2 * kArrowHalf, 2 * kArrowHalf};
+	const auto walk = [&](Action a, int times) {
+		std::vector<std::uint16_t> heard;
+		for (int k = 0; k < times; ++k) {
+			(void)stepPocketScreen(screen, bag, pointing::with({}, a));
+			heard.insert(heard.end(), screen.sounds.begin(), screen.sounds.end());
+		}
+		screen.sounds = std::move(heard);
+	};
+	if (kLeftArrow.has(*at)) {
+		return pointing::with(pressed, Action::Left);
+	}
+	if (kRightArrow.has(*at)) {
+		return pointing::with(pressed, Action::Right);
+	}
+	for (int k = 0; k < kPocketCount; ++k) {
+		if (Spot{kIconLeft + kIconStep * k, kIconTop, kIconSize, kIconSize}.has(*at)) {
+			walk(Action::Right, (k - screen.at.pocket + kPocketCount) % kPocketCount);
+			return pressed;
+		}
+	}
+	if ((*at)[0] < kListLeft || (*at)[0] >= kListLeft + kListWidth) {
+		return pressed;
+	}
+	const PocketPlace &place = screen.at.places[screen.at.pocket];
+	const int row = (*at)[1] / kRowHeight;
+	const int index = place.scroll + row;
+	const int last = pocketListLength(bag[screen.at.pocket].size()) - 2;  // CLOSE BAG
+	if (row >= kPocketRowsShown || index < 1 || index > last) {
+		return pressed;
+	}
+	if (row == place.row) {
+		return pointing::with(pressed, Action::Confirm);
+	}
+	const int from = pocketIndex(place);
+	walk(index > from ? Action::Down : Action::Up, std::abs(index - from));
+	return pressed;
 }
 
 std::optional<std::uint16_t> stepPocketScreen(PocketScreen &screen, const sim::bag::Bag &bag, const input::Actions &pressed) {

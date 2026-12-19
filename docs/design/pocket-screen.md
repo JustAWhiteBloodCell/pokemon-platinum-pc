@@ -217,6 +217,17 @@ Where to look came from the explainer (the entries, the windows, the arrows' arc
 `field_menu_test` checks that play takes the items out. Not run: the stack of 1 (whether the question also waits 10
 frames), the counter's keys held down (the game repeats them), A or B held to print faster.
 
+## The mouse
+
+Our own, as the game touches only its lower screen (controls.md, Party, bag, Pokédex, boxes, the trainer card), hit
+by the places the picture draws things at; the right button is Cancel. Tested in `pocket_screen_test` (`pointing`).
+- The list (`pointedPocket`): a click on a row of an item or CLOSE BAG walks the cursor to it by the screen's own
+  Up and Down steps, so the list scrolls and sounds as with keys; on the cursor's row it presses Confirm. A click on
+  a pocket's icon walks Right to that pocket; one on an arrow presses Left or Right.
+- The item menu (`pointedItemMenu`): a click on an entry puts the cursor there and presses Confirm.
+- TRASH (`pointedTrash`): counting, the arrows press Up and Down and a click elsewhere Confirm; YES/NO takes a click
+  on either; the messages go on at a click, as the bag's own message does.
+
 ## Not done
 
 The item menu's CHECK TAG, CHECK, OPEN, PLANT, held keys in TRASH's counter, and USE of items other than the Bicycle;
