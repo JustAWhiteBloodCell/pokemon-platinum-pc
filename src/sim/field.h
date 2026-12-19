@@ -471,9 +471,9 @@ struct FieldState {
 	// Sweet Scent's wait ended this step: whoever holds the wild state draws the encounter (sim::scentDraw) on an
 	// encounter tile, and otherwise starts `scentNothingScript`.
 	bool scented = false;
-	// The camera follows the stand-in (102) rather than the player, until it is deleted (script-commands/700-799.md,
-	// Commands 102 and 103).
+	// The camera follows the stand-in (102) rather than the player until it is deleted (700-799.md, 102 and 103).
 	bool focusStandIn = false;
+	std::array<std::int32_t, 3> drawShift{}, cameraShift{};  // 107's (100-199.md), 20.12; a zone entry drops them
 	std::vector<Person> people{};  // the zone's, rebuilt when the zone changes
 	// The person the player is talking to (their event index), from the talk's start until no script runs.
 	std::optional<std::uint16_t> talking{};

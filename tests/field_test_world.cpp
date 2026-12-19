@@ -270,6 +270,30 @@ void warps() {
 	s.hold(down);
 	PT_CHECK(s.state.zone == 3 && s.state.x == 40 && s.state.z == 1 && s.state.warps.empty());
 
+	// 107 (tools/harness/script_player_shift.py): the player drawn shifted by the last asked, the camera moved by
+	// each, read without a sign; the save holds both, and a warp drops them.
+	{
+		Run h;
+		h.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+		PT_CHECK(h.world.enter(h.state).has_value());
+		const auto at = sim::cameraPosition(h.state);
+		script::ScriptState asked;
+		constexpr std::int32_t kSixteenth = 1 << 12;
+		for (const std::array<std::uint16_t, 3> shift : {std::array<std::uint16_t, 3>{8, 2, 3}, {1, 0, 0}}) {
+			asked.playerShift = shift;
+			PT_CHECK(h.world.place(h.state, asked).has_value() && !asked.playerShift);
+		}
+		PT_CHECK((h.state.drawShift == std::array<std::int32_t, 3>{kSixteenth, 0, 0}));
+		PT_CHECK((sim::cameraPosition(h.state) ==
+				  std::array<std::int32_t, 3>{at[0] + 9 * kSixteenth, at[1] + 2 * kSixteenth, at[2] + 3 * kSixteenth}));
+		asked.playerShift = std::array<std::uint16_t, 3>{0xFFF8, 0, 0};
+		PT_CHECK(h.world.place(h.state, asked).has_value() && h.state.drawShift[0] == 0xFFF8 * kSixteenth);
+		PT_CHECK(sim::load(sim::save(h.state)) == h.state);
+		h.hold(down);
+		constexpr std::array<std::int32_t, 3> kNone{};
+		PT_CHECK(h.state.zone != 0 && h.state.drawShift == kNone && h.state.cameraShift == kNone);
+	}
+
 	// 394: a moved warp is taken on its new tile and not on its old one; a move of a warp the zone does not have is
 	// dropped, a later move of the same warp wins; the save holds the moves, and a new zone drops them.
 	Run t;

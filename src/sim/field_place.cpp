@@ -301,6 +301,16 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		state.motion = Motion::Stand;
 		state.frame = state.length = 0;
 	}
+	// 107 (script-commands/100-199.md, Command 107): the player drawn shifted by the last asked, the camera moved by
+	// each, in sixteenths of a tile (20.12 fixed point).
+	if (const auto shift = std::exchange(scripts.playerShift, std::nullopt)) {
+		constexpr std::uint32_t kSixteenth = 1u << 12;
+		for (std::size_t k = 0; k < shift->size(); ++k) {
+			const std::uint32_t moved = (*shift)[k] * kSixteenth;
+			state.drawShift[k] = static_cast<std::int32_t>(moved);
+			state.cameraShift[k] = static_cast<std::int32_t>(static_cast<std::uint32_t>(state.cameraShift[k]) + moved);
+		}
+	}
 	// 190 (script-commands/100-199.md, Command 190): at once, as a walked warp; the game's fade and load are not made
 	// (O70).
 	if (const auto to = std::exchange(scripts.warpTo, std::nullopt)) {

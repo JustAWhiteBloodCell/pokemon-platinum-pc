@@ -66,7 +66,7 @@ inline constexpr std::uint8_t kReflectionShade = 25, kShadeFull = 31;
 // second frame; 1 for a kind that does not wobble.
 [[nodiscard]] float reflectionWidth(Reflection kind, std::uint64_t frames);
 
-// The player's place in model units (a tile is 16), from sim::position.
+// The player's place in model units (a tile is 16), from sim::position, drawn shifted by 107's `drawShift`.
 std::array<float, 3> focusOf(const sim::FieldState &state);
 std::array<float, 3> focusOf(const sim::Person &person);
 

@@ -584,4 +584,17 @@ void bag5() {
 		}
 		PT_CHECK(s.screen == script::Screen::Reset && script::variable(s, 0x8000) == 0);
 	}
+	// 107 (tools/harness/script_player_shift.py): three values, kept for the field to shift the player and the camera,
+	// and kept by a saved state.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(40).u16(0x8004).u16(0xFFF8).op(107).u16(8).u16(0x8004).u16(3).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), script::Input{}));
+		PT_CHECK((s.playerShift == std::array<std::uint16_t, 3>{8, 0xFFF8, 3}));
+		auto again = script::load(script::save(s));
+		PT_CHECK(again && again->playerShift == s.playerShift);
+	}
 }

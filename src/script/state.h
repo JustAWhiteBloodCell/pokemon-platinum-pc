@@ -142,6 +142,9 @@ struct ScriptState {
 	bool climbAsked = false;
 	// Asked by 195 and 196: the field sets the zone's weather to 0 and clears this.
 	bool clearWeather = false;
+	// Asked by 107 (script-commands/100-199.md, Command 107), in sixteenths of a tile: the field shifts the player's
+	// drawing by this, moves the camera by as much more, and clears this.
+	std::optional<std::array<std::uint16_t, 3>> playerShift;
 	// The break 670 started, for whoever draws it, until it is over.
 	std::optional<Break> breakEffect;
 	// The shake 617 started, for whoever draws the person, until it is over.

@@ -177,6 +177,7 @@ enum class Command : std::uint16_t {
 	DropFocus = 103,
 	FacePlayer = 104,
 	PlayerTile = 105,
+	ShiftPlayer = 107,
 	KeepPerson = 108,
 	SetMovement = 109,
 	TakeMoneyRaw = 112,

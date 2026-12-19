@@ -67,6 +67,21 @@ Commands::Meaning animate(Command command, std::uint8_t animation) {
 	};
 }
 
+// 107 (script-commands/100-199.md, Command 107): three values, x, y and z in sixteenths of a tile, read without a
+// sign; the field shifts the player's drawing and the camera by them.
+Result<Flow> onShiftPlayer(Machine &m) {
+	std::array<std::uint16_t, 3> shift{};
+	for (std::uint16_t &v : shift) {
+		auto read = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		v = *read;
+	}
+	m.state().playerShift = shift;
+	return Flow::Continue;
+}
+
 Result<Flow> onCountDown(Machine &m) {
 	auto ops = pair(m);
 	if (!ops) {
@@ -664,6 +679,7 @@ Result<Flow> onGardenSpecies(Machine &m) {
 }  // namespace
 
 void addFieldCommands(Commands &c) {
+	c.set(Command::ShiftPlayer, onShiftPlayer);
 	c.set(Command::CountDown, onCountDown);
 	c.set(Command::LibraryFilm, onLibraryFilm);
 	c.set(Command::WaitFrame, onWaitFrame);

@@ -49,7 +49,11 @@ constexpr auto unused = [](const auto &entry) { return entry.second.use_count() 
 }  // namespace
 
 std::array<float, 3> focusOf(const sim::FieldState &state) {
-	return units(sim::position(state));
+	std::array<std::int32_t, 3> at = sim::position(state);
+	for (std::size_t k = 0; k < at.size(); ++k) {
+		at[k] += state.drawShift[k];
+	}
+	return units(at);
 }
 
 std::array<float, 3> focusOf(const sim::Person &person) {

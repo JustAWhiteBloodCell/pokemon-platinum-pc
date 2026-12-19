@@ -443,6 +443,9 @@ Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scr
 		return std::unexpected(weather.error());
 	}
 	state.weather = *weather;
+	// A warp drops 107's shifts (tools/harness/script_player_shift.py).
+	state.drawShift = {};
+	state.cameraShift = {};
 	state.templates.clear();
 	state.warps.clear();
 	state.movedWarps.clear();

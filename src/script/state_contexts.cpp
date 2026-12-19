@@ -74,6 +74,10 @@ void saveContexts(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.waterfallAsked ? 1 : 0, 1);
 	put(out, s.climbAsked ? 1 : 0, 1);
 	put(out, s.clearWeather ? 1 : 0, 1);
+	put(out, s.playerShift ? 1 : 0, 1);
+	for (const std::uint16_t v : s.playerShift.value_or(std::array<std::uint16_t, 3>{})) {
+		put(out, v, 2);
+	}
 	put(out, s.breakEffect ? 1 : 0, 1);
 	put(out, s.breakEffect ? s.breakEffect->kind : 0, 1);
 	put(out, s.breakEffect ? s.breakEffect->variable : 0, 2);
@@ -262,6 +266,17 @@ Result<void> loadContexts(Reader &r, ScriptState &s) {
 	s.waterfallAsked = waterfallAsked == 1;
 	s.climbAsked = climbAsked == 1;
 	s.clearWeather = clearWeather == 1;
+	const auto shifted = r.get(1);
+	std::array<std::uint16_t, 3> shift{};
+	for (std::uint16_t &v : shift) {
+		v = static_cast<std::uint16_t>(r.get(2));
+	}
+	if (shifted > 1 || (shifted == 0 && shift != std::array<std::uint16_t, 3>{})) {
+		return fail("the script state has a bad shift of the player");
+	}
+	if (shifted == 1) {
+		s.playerShift = shift;
+	}
 	const auto hasBreak = r.get(1);
 	const auto breakKind = r.get(1);
 	const auto breakVariable = r.get(2);

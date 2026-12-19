@@ -40,13 +40,17 @@ std::array<std::int32_t, 3> drawnAt(std::int32_t x, std::int32_t z, std::int32_t
 }  // namespace
 
 std::array<std::int32_t, 3> cameraPosition(const FieldState &state) {
+	std::array<std::int32_t, 3> at = position(state);
 	if (state.focusStandIn) {
 		const auto standIn = std::ranges::find(state.people, kStandInIndex, &Person::index);
 		if (standIn != state.people.end()) {
-			return position(*standIn);
+			at = position(*standIn);
 		}
 	}
-	return position(state);
+	for (std::size_t k = 0; k < at.size(); ++k) {
+		at[k] += state.cameraShift[k];
+	}
+	return at;
 }
 
 std::array<std::int32_t, 3> position(const FieldState &s) {

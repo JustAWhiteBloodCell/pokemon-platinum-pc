@@ -23,10 +23,13 @@ constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7 + 8;  // plane, region, tu
 // The Canalave Gym's lift ride (map_block::Ride): a flag, the lift and the frame.
 constexpr std::size_t kLiftRideSize = 1 + 1 + 2;
 constexpr std::uint64_t kMostRegion = 15;  // the game saves the region in 4 bits
-constexpr std::uint32_t kVersion = 44;
+constexpr std::uint32_t kVersion = 45;
+// 107's two shifts: three words each.
+constexpr std::size_t kShiftsSize = 2 * 3 * 4;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize =
-	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3 + 1 + kDistortionSize + kLiftRideSize;
+	4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1 + 13 + 7 + 4 + 3 + 1 + kDistortionSize + kLiftRideSize +
+	kShiftsSize;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 2 + 2;
 // More people than this in a save is damage: an event file holds at most a few dozen.
 constexpr std::size_t kMostPeople = 1024;
@@ -134,6 +137,11 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, static_cast<std::uint32_t>(s.doorExit ? s.doorExit->z : 0), 4);
 	put(out, s.doorExit ? s.doorExit->model : 0, 2);
 	put(out, s.doorExit ? s.doorExit->elapsed : 0, 2);
+	for (const auto &shift : {s.drawShift, s.cameraShift}) {
+		for (const std::int32_t v : shift) {
+			put(out, static_cast<std::uint32_t>(v), 4);
+		}
+	}
 	put(out, s.people.size(), 2);
 	for (const Person &p : s.people) {
 		put(out, p.index, 2);
@@ -414,6 +422,11 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	if (exiting == 1) {
 		s.doorExit = DoorExit{static_cast<std::int32_t>(exitX), static_cast<std::int32_t>(exitZ),
 							  static_cast<std::uint16_t>(exitModel), static_cast<std::uint16_t>(exitElapsed)};
+	}
+	for (auto *shift : {&s.drawShift, &s.cameraShift}) {
+		for (std::int32_t &v : *shift) {
+			v = static_cast<std::int32_t>(get(bytes, at, 4));
+		}
 	}
 	const auto count = static_cast<std::size_t>(get(bytes, at, 2));
 	if (count > kMostPeople || bytes.size() < kSize + 2 + kPersonSize * count + 2 + 4) {
