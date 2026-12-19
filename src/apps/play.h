@@ -153,6 +153,10 @@ public:
 	// 376's bag closes with `item`, 0 for none, for 377 (script-commands/300-399.md, Commands 376 and 377). Refused
 	// with no such screen open.
 	[[nodiscard]] rom::Result<void> closeBagPick(std::uint16_t item);
+	// 541's name entry closes with `name` (character codes): none, only spaces, or record 0's group name as it started,
+	// leaves the script's 1; another is
+	// checked against the group records (script::groupNamed). Refused with no such screen open or a name too long.
+	[[nodiscard]] rom::Result<void> nameGroup(const std::vector<std::uint16_t> &name);
 	// The species the Battle Frontier does not take (ARM9's list, field-menus.md, The Tower's team pick).
 	std::span<const std::uint16_t> frontierBanned() const { return frontierBanned_; }
 	// 187's naming screen closes with `name` (character codes): none, or only spaces, keeps the member's nickname;

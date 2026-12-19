@@ -152,8 +152,11 @@ void FieldMenus::openScreens(const Game &game) {
 			boxesEnded_ = true;
 		}
 	}
-	if ((!asked || asked->closed) && !hatchNaming_) {
+	if (game.scripts().screen == script::Screen::GroupName) {
+		openGroupName(game);
+	} else if ((!asked || asked->closed) && !hatchNaming_) {
 		naming_.reset();  // a state loaded without 187's screen closes it
+		namingGroup_ = false;
 	} else if (!naming_ && !named_ && asked->stoneWord) {
 		// 625 opens it for the stone's word (script-commands/600-699.md, Command 625), with no starting word.
 		naming_ = NamingScreen{.length = script::kStoneWordLength, .emptyKeeps = true};
@@ -280,8 +283,8 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 		if (naming_->done) {
 			namingClosing_ = *naming_;
 			closingFrames_ = 0;
-			(hatchNaming_ ? hatchEnded_ : named_) = std::move(naming_->name);
-			hatchNaming_ = false;
+			(hatchNaming_ ? hatchEnded_ : namingGroup_ ? groupNamed_ : named_) = std::move(naming_->name);
+			hatchNaming_ = namingGroup_ = false;
 			naming_.reset();
 		}
 		return true;

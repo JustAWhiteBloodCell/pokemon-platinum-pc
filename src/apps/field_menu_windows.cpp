@@ -528,6 +528,17 @@ render::Picture fadePicture(bool white, std::uint8_t level) {
 	return out;
 }
 
+render::Picture groupNamePicture(const NamingArt &art, const NamingScreen &screen, const formats::Message &prompt,
+								 const formats::Message &word, NamingFadeOut levels) {
+	render::Picture out = namingPicture(art, screen, prompt, {});
+	const NamingWindow window = namingNameWindow(screen.length);
+	writeLetters(out, art.font, characters(word), window.x + window.width + kNamingGap, kNamingSignTop,
+				 art.menu.windowColors[1], art.menu.windowColors[2]);
+	darkenRows(out, levels.rest, 0, kPromptTop);
+	darkenRows(out, levels.prompt, kPromptTop, out.extent.height);
+	return out;
+}
+
 render::Picture stoneWordPicture(const NamingArt &art, const NamingScreen &screen, NamingFadeOut levels) {
 	render::Picture out = namingPicture(art, screen, art.stonePrompt, {});
 	darkenRows(out, levels.rest, 0, kPromptTop);

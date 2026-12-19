@@ -253,6 +253,7 @@ void playersRom() {
 	flyByMap(*image);
 	townMapView(*image);
 	bagPick(*image);
+	groupName(*image);
 	hatchInPlay(*image, false);
 	hatchInPlay(*image, true);
 	contestInPlay(*image);

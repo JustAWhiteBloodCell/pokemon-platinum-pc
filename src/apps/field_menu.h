@@ -217,6 +217,15 @@ inline constexpr std::uint32_t kMemberMenuColumns = 9;
 [[nodiscard]] render::Picture namedMemberPicture(const NamingArt &art, const PartyArt &party, const NamingScreen &screen,
 												 const MessageBuffers &buffers, const PartyIcon *icon,
 												 std::optional<bool> female, NamingFadeOut levels);
+// 541's group name has at most this many letters, its end mark after them (script::kGroupNameLength).
+inline constexpr std::size_t kGroupNameLetters = script::kGroupNameLength - 1;
+// 541's screen for the group's name (field-menus.md, The group name): the naming screen with bank 422's entry 5 as
+// its prompt and entry 7 ("Group") right of the name's window, darkened by `levels`. The game's icon of two people
+// left of the name is not drawn (O235).
+inline constexpr std::uint16_t kGroupPrompt = 5, kGroupWord = 7;
+[[nodiscard]] render::Picture groupNamePicture(const NamingArt &art, const NamingScreen &screen,
+											   const formats::Message &prompt, const formats::Message &word,
+											   NamingFadeOut levels);
 // 625's screen for the stone's word (script-commands/600-699.md, Command 625): the naming screen with its own prompt,
 // darkened by `levels`. The game's stone picture left of the name's window is not drawn (O235).
 [[nodiscard]] render::Picture stoneWordPicture(const NamingArt &art, const NamingScreen &screen, NamingFadeOut levels);
@@ -366,6 +375,11 @@ public:
 	// with, once: the caller answers the script (Game::nameMember).
 	[[nodiscard]] const std::optional<NamingScreen> &naming() const { return naming_; }
 	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeName() { return std::exchange(named_, std::nullopt); }
+	// 541's group name, once its naming screen closed (field-menus.md, The group name): the caller answers the script
+	// (Game::nameGroup).
+	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeGroupName() {
+		return std::exchange(groupNamed_, std::nullopt);
+	}
 	// 782's phrase screen while it is open (field-menus.md, The phrase screen), and how it closed, once: CONFIRM's two
 	// words, or none for a quit. The caller answers the script (Game::closePhrase).
 	[[nodiscard]] const std::optional<PhraseScreen> &phrase() const { return phrase_; }
@@ -674,6 +688,9 @@ private:
 	std::optional<std::tuple<NamingScreen, NamingFadeOut>> namingDrawn_;  // the screen and its two levels
 	MessageBuffers namingBuffers_;  // buffer 0: the member's species name, for the prompt
 	std::optional<std::vector<std::uint16_t>> named_;
+	bool namingGroup_ = false;  // the open naming screen is 541's, for the group's name
+	void openGroupName(const Game &game);
+	std::optional<std::vector<std::uint16_t>> groupNamed_;
 	std::shared_ptr<const render::Texture> namingTexture_;
 	std::optional<std::uint16_t> optionsChosen_;  // the word YES kept, until stepMenusInPlay takes it
 	bool fieldBack_ = false;  // a screen that closed the field closed, until stepMenusInPlay takes it

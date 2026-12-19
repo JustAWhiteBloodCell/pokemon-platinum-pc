@@ -308,9 +308,31 @@ const PartyIcon *FieldMenus::iconOf(std::uint16_t species) {
 	return icon->second ? &*icon->second : nullptr;
 }
 
+// 541's mode 4 (field-menus.md, The group name): the naming screen starts with record 0's group name; nothing typed
+// closes it.
+void FieldMenus::openGroupName(const Game &game) {
+	if (naming_ || groupNamed_) {
+		return;
+	}
+	naming_ = NamingScreen{.length = kGroupNameLetters, .emptyKeeps = true};
+	if (const auto &groups = game.scripts().groups) {
+		const auto &group = (*groups)[0].group;
+		naming_->name.assign(group.begin(), std::ranges::find(group, script::kGroupNameEnd));
+		naming_->name.resize(std::min(naming_->name.size(), kGroupNameLetters));
+	}
+	namingFrames_ = 0;
+	namingStone_ = false;
+	namingGroup_ = true;
+}
+
 render::Picture FieldMenus::namingShown(const NamingScreen &screen, NamingFadeOut levels) {
 	if (namingStone_) {
 		return stoneWordPicture(namingArt_, screen, levels);
+	}
+	if (namingGroup_) {
+		const auto prompt = messageOf({kNamingBank, kGroupPrompt}), word = messageOf({kNamingBank, kGroupWord});
+		return groupNamePicture(namingArt_, screen, prompt.value_or(formats::Message{}), word.value_or(formats::Message{}),
+								levels);
 	}
 	return namedMemberPicture(namingArt_, partyArt_, screen, namingBuffers_, iconOf(namingSpecies_), namingFemale_,
 							  levels);
@@ -408,6 +430,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	}
 	if (auto name = menus.takeName()) {
 		failed(game.nameMember(std::move(*name)));
+	}
+	if (auto group = menus.takeGroupName()) {
+		failed(game.nameGroup(std::move(*group)));
 	}
 	if (const auto phrase = menus.takePhrase()) {
 		failed(game.closePhrase(*phrase));

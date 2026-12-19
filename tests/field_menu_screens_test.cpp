@@ -296,6 +296,55 @@ void bagPick(const rom::Image &image) {
 	std::printf("field_menu_test: 376's bag opens on one pocket and gives the script its pick\n");
 }
 
+// 541's group name in play (field-menus.md, The group name): the naming screen opens; OK with nothing typed closes it
+// and keeps record 0; a letter typed then OK makes it record 0's group name.
+void groupName(const rom::Image &image) {
+	const fs::Tree tree(image);
+	for (const bool typed : {false, true}) {
+		apps::PlayOptions options;
+		options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+		options.zone = 342;
+		options.at = std::array<std::int32_t, 2>{115, 854};
+		options.scripts.screen = script::Screen::GroupName;
+		options.scripts.screenVariable = 0x8004;
+		auto game = apps::Game::create(image, options);
+		auto menus = apps::FieldMenus::create(tree);
+		PT_CHECK(game && menus);
+		if (!game || !menus) {
+			return;
+		}
+		std::vector<std::string> errors;
+		const auto press = [&](std::optional<input::Action> a) {
+			input::Actions pressed;
+			if (a) {
+				pressed.set(static_cast<std::size_t>(*a));
+			}
+			return apps::stepMenusInPlay(*menus, **game, pressed, {}, errors);
+		};
+		using input::Action;
+		PT_CHECK((*game)->step({}).has_value() && (*game)->scripts().screen);  // served
+		PT_CHECK(press(std::nullopt) && menus->naming() && menus->naming()->name.empty());
+		for (std::uint32_t f = 0; f < apps::kNamingKeysFrom; ++f) {
+			press(std::nullopt);
+		}
+		std::uint16_t letter = 0;
+		PT_CHECK(press(Action::Confirm) && menus->naming() && menus->naming()->cursorShown);  // the first press
+		if (typed) {
+			PT_CHECK(press(Action::Confirm) && menus->naming());  // types the first key
+			letter = menus->naming() && menus->naming()->name.size() == 1 ? menus->naming()->name[0] : 0;
+			PT_CHECK(letter != 0);
+		}
+		PT_CHECK(press(Action::Menu) && press(Action::Confirm) && !menus->naming());
+		PT_CHECK(!(*game)->scripts().screen && (*game)->scripts().groups);
+		if ((*game)->scripts().groups) {
+			const auto &group = (*(*game)->scripts().groups)[0].group;
+			PT_CHECK(typed ? group[0] == letter && group[1] == script::kGroupNameEnd : group[0] == script::kGroupNameEnd);
+		}
+		PT_CHECK(errors.empty());
+	}
+	std::printf("field_menu_test: 541's group name is named on the naming screen\n");
+}
+
 // The Pokédex in play (pokedex-screen.md): given, it is the menu's first entry; Confirm opens the list page over the
 // whole screen, Confirm on Turtwig its entry page, Right its area page, Right again its size page, Left back each time,
 // Cancel goes back to the list and then to the menu. Each page is drawn as dexListPicture, dexEntryPicture,

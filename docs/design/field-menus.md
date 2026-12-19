@@ -13,7 +13,7 @@ The README counts the screens `script::Screen` names (19) that play draws and se
 579's word and 580's two words (the same screen), 299's autograph, 428's hatch, 176's game clear, 548's
 move-learning screen, 171's boxes in modes 0 and 1 ([boxes](boxes.md)), 170's Town Map to look at
 ([town-map](town-map.md), In play) and 376's two bags, for a mulch and for a berry ([pocket-screen](pocket-screen.md),
-Picking for a script), 12. `apps::serveAtOnce` closes the others
+Picking for a script) and 541's group name (The group name), 13. `apps::serveAtOnce` closes the others
 in the frame they open.
 
 Positions are on the DS's upper screen, in 8-pixel tiles of BG layer 3. Where a claim says `likely`, it is the explainer
@@ -965,6 +965,18 @@ of the name's window and its gender sign right of it, in the party screen's blue
 key timing, the closing frames, and that the icon, the sign and the fades are drawn; `menu_naming_fade.py` is the
 harness's side. Ours, not measured: whether the game's icon moves, and where the game's screen comes from before
 frame 25 (its display shows no picture; ours is black).
+
+### The group name
+
+Command 541's mode 4 (script-commands/500-599.md, Command 541), from a person in Jubilife City (script 9300, file 406),
+opens the same naming screen for record 0's group name, starting with that name: seven letters, the prompt bank 422
+entry 5 ("Group name?"), and bank 422 entry 7 ("Group") right of the name's window (`groupNamePicture`). OK with nothing
+typed, only spaces, or the name as it started closes it and the script's variable keeps 1; another name goes to
+`Game::nameGroup`, which answers the script by `script::groupNamed`. The game's kind, length, prompt, word and its
+behaviour with nothing typed are the explainer's reading of the code (naming kind 5, `likely`); the harness showed
+the prompt, the word and the two-person icon on the game's screen once (`group541.py`, in `.harness/scratch`). The icon
+(sequence 54 of the naming graphics archive 159) is not drawn (O235). `field_menu_test` names a group and closes the
+screen with nothing typed.
 
 ## Signboard
 

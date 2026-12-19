@@ -717,6 +717,25 @@ rom::Result<void> Game::chooseTeam(std::optional<std::vector<std::uint8_t>> slot
 	return {};
 }
 
+rom::Result<void> Game::nameGroup(const std::vector<std::uint16_t> &name) {
+	if (name.size() >= script::kGroupNameLength) {
+		return std::unexpected(Error{std::format("a group name of {} letters", name.size())});
+	}
+	std::optional<script::GroupText> text;
+	if (std::ranges::any_of(name, [](std::uint16_t c) { return c != formats::text::space; })) {
+		text = script::GroupText{};  // the letters, the end mark, then 0
+		std::ranges::copy(name, text->begin());
+		(*text)[name.size()] = script::kGroupNameEnd;
+		if (scripts_.groups && (*scripts_.groups)[0].group == *text) {
+			text.reset();  // the starting name kept is not taken
+		}
+	}
+	if (auto named = script::groupNamed(scripts_, text); !named) {
+		return std::unexpected(Error{"the group's name: " + named.error().message});
+	}
+	return {};
+}
+
 rom::Result<void> Game::closeBagPick(std::uint16_t item) {
 	if (scripts_.screen != script::Screen::MulchBag && scripts_.screen != script::Screen::BerryBag) {
 		return std::unexpected(Error{"no bag for a mulch or a berry is open"});
