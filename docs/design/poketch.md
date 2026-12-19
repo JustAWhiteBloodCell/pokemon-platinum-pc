@@ -79,8 +79,8 @@ does not play. No app is ever taken away.
 
 Not built yet: the dowsing machine (6) and the berry searcher (7), which read the field's hidden items and berry
 plots; the marking map (12), which draws the map from `poketch.narc` (members 115, 117, 118-120) with the marks, the
-roamers and the player's place; and the color changer (21), whose eight colours are `poketch.narc` member 0. They come
-with the play wiring, which reads them.
+roamers and the player's place; and the color changer (21), whose eight colour sets are `poketch.narc` member 0. They come
+with the play wiring. `apps::readPoketchArt` already reads those pictures ([poketch-art.md](../re/poketch-art.md)).
 
 Random numbers: on the DS the coin toss draws once from the shared generator per toss (heads or tails from bit 0),
 and the friendship checker draws a pair per member when it opens, one when a touched picture is let go and one when a
