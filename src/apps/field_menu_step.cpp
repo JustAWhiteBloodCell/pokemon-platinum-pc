@@ -46,8 +46,10 @@ PhraseLocks phraseLocksOf(const Game &game) {
 
 }  // namespace
 
-bool FieldMenus::step(const Game &game, const input::Actions &pressed, const input::Actions &held) {
+bool FieldMenus::step(const Game &game, const input::Actions &pressed, const input::Actions &held,
+					  const input::Pointer &pointer) {
 	sounds_.clear();
+	pointer_ = pointer;
 	if (townMap_) {
 		return stepTownMapOpen(pressed, held);
 	}
@@ -374,7 +376,7 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 		const bool turning = card_->flip != 0, lidStill = card_->lidMoving == 0;
 		card_->card.hours = game.wild().playTime.hours;
 		card_->card.minutes = game.wild().playTime.minutes;
-		stepCardScreen(*card_, pressed);
+		stepCardScreen(*card_, pointedCard(*card_, pressed, pointer_));
 		if (card_->flip != 0 && !turning) {
 			sounds_.push_back(kCardTurnSound);
 		}

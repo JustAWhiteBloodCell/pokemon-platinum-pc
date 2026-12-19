@@ -229,6 +229,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	}
 	menus->setControlsHint(apps::controlsHint(controls->bindings()));
 	bool broken = false;  // the rules failed: the field waits until they are fixed
+	bool fieldHadStep = true;  // the field had the last step: no screen covers it, so the Pokétch may step
 	bool confirm = false;  // pressed, for the next step: a picture with no step keeps it
 	std::string scriptError;
 	std::vector<std::string> menuErrors;
@@ -353,8 +354,8 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		for (std::uint64_t i = 0; i < due && running; ++i) {
 			game.countFrame();
 			// The Pokétch's panel steps with the field, and has the presses while it has focus: the field then stands
-			// (docs/design/poketch.md, The panel).
-			const bool panelFocused = !starter && !battle->active(game) &&
+			// (docs/design/poketch.md, The panel). Not while a screen over the field had the last step.
+			const bool panelFocused = fieldHadStep && !starter && !battle->active(game) &&
 									  poketch->step(game, i == 0 ? pressed : input::Actions{},
 													i == 0 ? pointer : input::Pointer{});
 			if (panelFocused) {
@@ -408,7 +409,8 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				battlePressed = {};
 				confirm = false;
 				recordsStepped = true;
-			} else if (apps::stepMenusInPlay(*menus, game, std::exchange(battlePressed, {}), controls->held(), menuErrors)) {
+			} else if (apps::stepMenusInPlay(*menus, game, std::exchange(battlePressed, {}), controls->held(), menuErrors,
+												  std::exchange(pointer, {}))) {
 				// The field menu has the frame: the field waits.
 				confirm = false;
 				menuStepped = true;
@@ -442,6 +444,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 					game.saveFinished(written ? std::optional(std::move(*bytes)) : std::nullopt);
 				}
 			}
+			fieldHadStep = fieldStepped;
 			// 553's demo follows the request the step left (trade.md, In play).
 			auto traded = trade->step(game);
 			if (!traded) {

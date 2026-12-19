@@ -51,6 +51,10 @@ The DS shows the badge case on the lower screen; play shows one screen, so the c
 - **Confirm** on the case presses the lid's button, as a touch there does: sound 0x699, then the lid opens or shuts
   in 14 steps, 2 frames apart, from 7 frames after the card's next tick.
 - **Cancel** closes the card, from either. No key is read while the lid moves.
+- **The mouse** (`pointedCard`, controls.md): a click on the card turns it, one on the 24-pixel band at its foot shows
+  the case; on the case a click on the lid's button (80 by 48 from the button's place, holding where the harness
+  tap pressed it) presses it, one on the band at the top shows the card; the right button is Cancel. The bands are
+  our own. Tested in `card_screen_test` (`pointing`).
 
 `badgeCasePicture` draws the lower screen: the case, the badges owned in their polish's colours with their shines,
 and the lid squeezed toward the top (re/trainer-card.md, The badge case). The shines' clock starts at 8 as the card

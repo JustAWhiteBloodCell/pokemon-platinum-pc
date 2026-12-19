@@ -4,6 +4,7 @@
 #include <string>
 
 #include "apps/menu_draw.h"
+#include "apps/pointing.h"
 
 namespace pt::apps {
 
@@ -369,6 +370,32 @@ std::int32_t cardFlipScale(std::uint8_t flip) {
 		scale += 2048 >> (f - kCardTurnTick - kHold);
 	}
 	return std::min(scale, kScaleOne);
+}
+
+input::Actions pointedCard(const CardScreen &screen, input::Actions pressed, const input::Pointer &pointer) {
+	using input::Action;
+	using pointing::Spot;
+	// The bands are our own; the button's spot holds the place a harness tap pressed it (trainer-card.md, The lid).
+	constexpr int kBand = 24;
+	constexpr Spot kFoot{0, pointing::kHeight - kBand, pointing::kWidth, kBand}, kTop{0, 0, pointing::kWidth, kBand};
+	constexpr Spot kCardSpot{0, kBand, pointing::kWidth, pointing::kHeight - kBand};
+	constexpr Spot kButtonSpot{kButtonAt[0], kButtonAt[1], 80, 48};
+	if (!screen.showCase) {
+		if (pointing::clickedIn(kFoot, pointer)) {
+			return pointing::with(pressed, Action::Down);
+		}
+		if (pointing::clickedIn(kCardSpot, pointer)) {
+			return pointing::with(pressed, Action::Confirm);
+		}
+		return pressed;
+	}
+	if (pointing::clickedIn(kTop, pointer)) {
+		return pointing::with(pressed, Action::Up);
+	}
+	if (pointing::clickedIn(kButtonSpot, pointer)) {
+		return pointing::with(pressed, Action::Confirm);
+	}
+	return pressed;
 }
 
 void stepCardScreen(CardScreen &screen, const input::Actions &pressed) {

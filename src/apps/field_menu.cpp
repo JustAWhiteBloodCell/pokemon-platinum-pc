@@ -327,8 +327,8 @@ void FieldMenus::forget() {
 }
 
 bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &pressed, const input::Actions &held,
-					 std::vector<std::string> &errors) {
-	if (!menus.step(game, pressed, held)) {
+					 std::vector<std::string> &errors, const input::Pointer &pointer) {
+	if (!menus.step(game, pressed, held, pointer)) {
 		return false;
 	}
 	const auto failed = [&](const rom::Result<void> &r) {

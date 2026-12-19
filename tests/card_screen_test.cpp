@@ -99,6 +99,25 @@ void lid() {
 }
 
 // With PT_ROM: the art reads, and the front, the back and a turn's frame differ.
+// The mouse: a click on the card turns it, one at its foot shows the case; on the case the lid's button is pressed
+// where the harness tapped it, and the band at the top shows the card. A pointer that does not click presses nothing.
+void pointing() {
+	using input::Action;
+	const auto click = [](int x, int y, bool clicked = true) {
+		return input::Pointer{std::array<float, 2>{(static_cast<float>(x) + 0.5f) / 256.0f,
+												   (static_cast<float>(y) + 0.5f) / 192.0f},
+							  true, clicked, clicked};
+	};
+	apps::CardScreen s;
+	PT_CHECK(apps::pointedCard(s, {}, click(128, 96)) == press(Action::Confirm));
+	PT_CHECK(apps::pointedCard(s, {}, click(128, 96, false)) == input::Actions{});
+	PT_CHECK(apps::pointedCard(s, {}, click(128, 180)) == press(Action::Down));
+	s.showCase = true;
+	PT_CHECK(apps::pointedCard(s, {}, click(135, 165)) == press(Action::Confirm));
+	PT_CHECK(apps::pointedCard(s, {}, click(20, 100)) == input::Actions{});
+	PT_CHECK(apps::pointedCard(s, {}, click(20, 10)) == press(Action::Up));
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -145,6 +164,7 @@ void playersRom() {
 }  // namespace
 
 int main() {
+	pointing();
 	scales();
 	turn();
 	colon();

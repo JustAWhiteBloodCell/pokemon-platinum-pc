@@ -118,7 +118,8 @@ Bindings Bindings::defaults() {
 	set(Action::Left, {keyControl("Left"), keyControl("A"), padControl("dpleft"), axisControl("leftx", -1)});
 	set(Action::Right, {keyControl("Right"), keyControl("D"), padControl("dpright"), axisControl("leftx", 1)});
 	set(Action::Confirm, {keyControl("Z"), keyControl("Space"), keyControl("Return"), padControl("south")});
-	set(Action::Cancel, {keyControl("X"), keyControl("Backspace"), padControl("east")});
+	// The right mouse button backs out of the screens the mouse works (controls.md, The PC interface).
+	set(Action::Cancel, {keyControl("X"), keyControl("Backspace"), padControl("east"), {Control::Device::Mouse, "right", 0}});
 	// The pad runs with east held, as the DS runs with B held (field_input.h), so west is free for the menu, the DS's X.
 	set(Action::Run, {keyControl("Left Shift")});
 	set(Action::Menu, {keyControl("Tab"), padControl("west")});

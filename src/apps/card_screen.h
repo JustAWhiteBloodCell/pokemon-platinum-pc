@@ -76,6 +76,10 @@ inline constexpr std::uint16_t kCardOpenSound = 0x695, kCardTurnSound = 0x696, k
 // One frame. On the card, Confirm turns it over and Down shows the badge case; on the case, Confirm presses the lid's
 // button and Up shows the card. Cancel closes either. No key is read while the card turns or the lid moves.
 void stepCardScreen(CardScreen &screen, const input::Actions &pressed);
+// The mouse on it, as presses (controls.md, Party, bag, Pokédex, boxes, the trainer card): on the card a click turns it,
+// one on the band at its foot shows the case; on the case a click on the lid's button presses it, one on the band at
+// its top shows the card.
+[[nodiscard]] input::Actions pointedCard(const CardScreen &screen, input::Actions pressed, const input::Pointer &pointer);
 
 // The horizontal scale of the card's face at tick `flip` of a turn, 0x1000 for 1.
 [[nodiscard]] std::int32_t cardFlipScale(std::uint8_t flip);

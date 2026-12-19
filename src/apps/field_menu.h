@@ -235,7 +235,10 @@ public:
 	// battle, script, message or motion), on the entry chosen last. Returns whether the menu has the frame, the field
 	// then waiting. Pokémon opens the party screen; entries other than Exit say they are not there yet.
 	// `held` moves the town map's cursor.
-	bool step(const Game &game, const input::Actions &pressed, const input::Actions &held = {});
+	// `pointer`: the mouse, which the open screen turns into presses (controls.md, Party, bag, Pokédex, boxes, the
+	// trainer card).
+	bool step(const Game &game, const input::Actions &pressed, const input::Actions &held = {},
+			  const input::Pointer &pointer = {});
 	[[nodiscard]] const std::optional<FieldMenu> &menu() const { return open_; }
 	// The sounds the last step asked for (play-audio.md, Menus): the menu opening, its cursor moving, an entry chosen.
 	[[nodiscard]] const std::vector<std::uint16_t> &sounds() const { return sounds_; }
@@ -618,6 +621,7 @@ private:
 	std::shared_ptr<const render::Texture> namingTexture_;
 	std::optional<std::uint16_t> optionsChosen_;  // the word YES kept, until stepMenusInPlay takes it
 	bool fieldBack_ = false;  // a screen that closed the field closed, until stepMenusInPlay takes it
+	input::Pointer pointer_;  // this step's mouse
 	bool menuAfter_ = false;  // the field menu opened for 60's ask, until stepMenusInPlay takes it
 	std::optional<OptionsScreen> optionsDrawn_;
 	std::shared_ptr<const render::Texture> optionsTexture_;
@@ -683,6 +687,6 @@ private:
 // a field move after the game's check (Fly through the town map), and Fly's chosen town. Returns whether the menus
 // had the frame; what failed is in `errors`, the frame going on.
 bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &pressed, const input::Actions &held,
-					 std::vector<std::string> &errors);
+					 std::vector<std::string> &errors, const input::Pointer &pointer = {});
 
 }  // namespace pt::apps
