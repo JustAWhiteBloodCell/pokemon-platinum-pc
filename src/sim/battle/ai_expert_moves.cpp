@@ -9,8 +9,8 @@
 namespace pt::sim::battle {
 namespace {
 
-// Flag 2's Lucky Chant (battle-moves.md, Lucky Chant): below 70% of its HP -1; else +1 when the target has been seen using
-// a move with a high critical-hit chance; else one draw, +1 below 64. Each path ends the block.
+// Flag 2's Lucky Chant (battle-moves.md, Lucky Chant): below 70% of its HP -1; else +1 when the target has been seen
+// using a move with a high critical-hit chance; else one draw, +1 below 64. Each path ends the block.
 constexpr std::uint32_t kChantLowHp = 70;
 constexpr std::uint8_t kChantOdds = 64;
 constexpr std::array<std::uint16_t, 3> kHighCriticalEffects{raw(Effect::HighCritical), 200,  // 200: Blaze Kick's
