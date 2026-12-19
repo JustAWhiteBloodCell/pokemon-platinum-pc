@@ -72,7 +72,9 @@ The README's Release row counts these checks, done when they were seen to pass. 
 7. The CI workflow passes on GitHub and uploads the bundle. Runs up to 2026-12-19 failed: the Release build (`-O3`)
    stopped on GCC's array-bounds warning in `tests/zone_test.cpp`, from the test blocks of `tests/model_fixture.h`,
    which `tools/check.py`'s unoptimised build does not give. The fixture now reserves the block's size first; the
-   Release build and its tests pass in the SDK locally, but no run on GitHub has passed yet.
+   Release build and its tests pass in the SDK locally. The run for that change passed the build and tests and then
+   failed in the Bundle step; its log needs a sign-in, so the cause is not known. `tools/package.py` now builds without
+   rofiles-fuse, which needs FUSE that a CI runner may not have (a `guess`); the bundle still builds so locally.
 8. On a Steam Deck in Desktop Mode, the bundle installs and runs to the title.
 9. In Game Mode, as a non-Steam game, it starts at the title.
 10. Under gamescope, the file dialog shows and a pick goes through.

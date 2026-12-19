@@ -52,7 +52,8 @@ def main() -> int:
 	sources = fetch.fetch()
 	deps = ["--install-deps-from=flathub"] if "--install-deps" in sys.argv[1:] else []
 	OUT.mkdir(parents=True, exist_ok=True)
-	subprocess.run([*builder(), "--user", "--force-clean", *deps, f"--extra-sources={sources}",
+	# Without rofiles-fuse: a CI runner has no FUSE for it, and the build is the same without.
+	subprocess.run([*builder(), "--user", "--force-clean", "--disable-rofiles-fuse", *deps, f"--extra-sources={sources}",
 	                f"--state-dir={OUT / 'state'}", f"--repo={OUT / 'repo'}", str(OUT / "app"), str(MANIFEST)],
 	               check=True)
 	subprocess.run(["flatpak", "build-bundle", f"--runtime-repo={FLATHUB}", str(OUT / "repo"), str(BUNDLE), APP_ID],
