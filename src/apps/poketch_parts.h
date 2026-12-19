@@ -63,6 +63,12 @@ struct AppPanel {
 PoketchAsk stepButtons(PoketchScreen &screen, const AppPanel &app, const input::Actions &pressed, const Mouse &mouse);
 // The focus cursor moved by the directions over `b`, kept on its buttons.
 void steer(std::uint8_t &cursor, const Buttons &b, const input::Actions &pressed);
+// The apps in poketch_tools.cpp, for appPanel's table.
+[[nodiscard]] AppPanel kitchenTimerPanel();
+[[nodiscard]] AppPanel dotArtistPanel();
+// One step of the kitchen timer's count, while it is the app shown.
+void countDown(KitchenTimer &timer);
+
 // By app number (poketch_faces.cpp).
 [[nodiscard]] const AppPanel &appPanel(sim::watch::App app);
 

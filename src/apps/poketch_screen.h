@@ -67,6 +67,16 @@ struct Roulette {
 	std::uint8_t delay = 0;   // steps left before it brakes
 };
 
+// The kitchen timer (app 20): four digits, minutes and seconds, each set by its own up and down button and wrapping
+// alone (the seconds' tens 0-5), so at most 99:59; started, it counts down kStepsPerSecond steps a second and rings at
+// 0 (the explainer's reading, `likely`; the DS counts real time, and the panel counts steps).
+inline constexpr std::uint32_t kStepsPerSecond = 60;
+struct KitchenTimer {
+	std::array<std::uint8_t, 4> digits{};  // minutes' tens and ones, seconds' tens and ones
+	bool running = false, rang = false;
+	std::uint32_t left = 0;  // steps
+};
+
 struct PoketchScreen {
 	bool shown = false;
 	bool focused = false;     // the field takes no input while the panel has it
@@ -78,6 +88,8 @@ struct PoketchScreen {
 	std::optional<std::uint8_t> mood;   // the friendship checker: the party member whose mood shows
 	sim::clock::Moment today;           // the game's clock at the last step, for the calendar's days
 	Roulette roulette;
+	KitchenTimer timer;
+	std::optional<std::uint16_t> lastDot;  // the dot artist's dot the mouse changed while its button stays down
 };
 
 // The calendar (app 16): the month of the game's clock in weeks from Sunday, kCalendarColumns days a row. A press on a
@@ -100,6 +112,7 @@ struct PoketchAsk {
 	std::uint8_t draws = 0;
 	std::uint8_t markDay = 0;  // 1-31: mark or unmark this day of the clock's month; 0 none
 	bool stopSpin = false;     // the roulette's stop: one draw, whose low three bits are its delay (stopped)
+	std::uint16_t dot = 0;     // 1 + n: the dot artist's dot n goes to its next shade; 0 none
 	bool operator==(const PoketchAsk &) const = default;
 };
 

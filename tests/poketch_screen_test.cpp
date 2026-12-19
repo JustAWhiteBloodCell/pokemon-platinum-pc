@@ -308,6 +308,55 @@ void roulette() {
 	PT_CHECK(s.roulette.angle == rest);
 }
 
+// The kitchen timer: each digit wraps alone; GO at 00:00 does nothing; it counts 60 steps a second and rings at 0.
+void kitchenTimer() {
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::KitchenTimer;
+	apps::PoketchScreen s = shownScreen(true);
+	const auto pressButton = [&](std::uint8_t button) {
+		s.button = button;
+		(void)apps::stepPoketch(s, press(Action::Confirm), w);
+	};
+	pressButton(8);
+	PT_CHECK(!s.timer.running);  // 00:00
+	pressButton(6);              // the seconds' tens down: 0 to 5
+	pressButton(2);              // and up: 5 to 0
+	pressButton(2);
+	pressButton(7);              // the seconds' ones down: 0 to 9
+	PT_CHECK((s.timer.digits == std::array<std::uint8_t, 4>{0, 0, 1, 9}));
+	pressButton(8);
+	PT_CHECK(s.timer.running && s.timer.left == 19 * apps::kStepsPerSecond);  // it counts from the next step
+	for (std::uint32_t k = 0; k < 19 * apps::kStepsPerSecond; ++k) {
+		(void)apps::stepPoketch(s, {}, w);
+	}
+	PT_CHECK(!s.timer.running && s.timer.rang && s.timer.left == 0);
+	pressButton(0);
+	PT_CHECK(!s.timer.rang && s.timer.digits[0] == 1);
+}
+
+// The dot artist: a click asks for that dot's next shade; held, each dot once as the pen comes onto it; the shades.
+void dotArtist() {
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::DotArtist;
+	apps::PoketchScreen s = shownScreen(false);
+	// Dot n at the panel's (12 + 3 (n mod 24), 26 + 3 (n / 24)); the panel from DS (160, 24).
+	const auto at = [](int x, int y, bool clicked, bool held) {
+		return input::Pointer{std::array<float, 2>{(160.5f + static_cast<float>(x)) / 256.0f, (24.5f + static_cast<float>(y)) / 192.0f}, true, clicked, held};
+	};
+	PT_CHECK((apps::stepPoketch(s, {}, w, at(12, 26, true, true)) == apps::PoketchAsk{.dot = 1}));
+	PT_CHECK((apps::stepPoketch(s, {}, w, at(13, 27, false, true)) == apps::PoketchAsk{}));  // the same dot, held
+	PT_CHECK((apps::stepPoketch(s, {}, w, at(15, 26, false, true)) == apps::PoketchAsk{.dot = 2}));
+	PT_CHECK((apps::stepPoketch(s, {}, w, at(15, 26, true, true)) == apps::PoketchAsk{.dot = 2}));  // a fresh press
+	(void)apps::stepPoketch(s, {}, w, at(15, 26, false, false));
+	PT_CHECK(!s.lastDot);
+	const formats::Font font;
+	w.dots[0] = 0b1100'0000;  // dot 3 darkest
+	const render::Picture p = apps::poketchPicture(font, s, w, {});
+	PT_CHECK(pixel(p, 12 + 9, 26) != pixel(p, 12, 26) && pixel(p, 12 + 3, 26) == pixel(p, 12, 26));
+}
+
 // The memo pad: the keys move the pen and draw, Down past the bottom goes back to the buttons; the mouse draws while
 // held; the eraser and CLEAR.
 void memoPad() {
@@ -387,6 +436,8 @@ int main() {
 	memoPad();
 	calendar();
 	roulette();
+	kitchenTimer();
+	dotArtist();
 	dayCareChecker();
 	pokemonHistory();
 	friendshipChecker();

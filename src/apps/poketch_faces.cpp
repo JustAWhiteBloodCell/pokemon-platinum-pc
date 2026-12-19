@@ -581,6 +581,8 @@ const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
 	out[static_cast<std::size_t>(App::CoinToss)] = {coinToss, kTossKey, coinPress, stepButtons};
 	out[static_cast<std::size_t>(App::Calendar)] = {calendar, kCalendarDays, calendarPress, stepButtons};
 	out[static_cast<std::size_t>(App::Roulette)] = {roulette, kSpinKey, roulettePress, stepButtons};
+	out[static_cast<std::size_t>(App::KitchenTimer)] = kitchenTimerPanel();
+	out[static_cast<std::size_t>(App::DotArtist)] = dotArtistPanel();
 	return out;
 }();
 

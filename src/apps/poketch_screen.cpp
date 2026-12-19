@@ -50,6 +50,9 @@ PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, con
 	if (watch.shown == sim::watch::App::Roulette) {
 		turn(screen.roulette);
 	}
+	if (watch.shown == sim::watch::App::KitchenTimer) {
+		countDown(screen.timer);
+	}
 	if (!watch.given) {
 		screen = {};
 		screen.today = now;

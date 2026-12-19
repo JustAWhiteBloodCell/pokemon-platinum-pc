@@ -1,0 +1,145 @@
+// The Pokétch's kitchen timer and dot artist (docs/design/poketch.md, The panel).
+
+#include "apps/poketch_parts.h"
+
+#include "apps/menu_draw.h"
+
+namespace pt::apps::poketch_parts {
+
+namespace {
+
+using input::Action;
+
+// The timer: an up button over each digit, a down button under it, and GO (start or stop) and RESET below.
+constexpr int kTimerDigitLeft = 11, kTimerDigitGap = 6, kTimerDigitTop = 34;
+constexpr Buttons kTimerKeys{4, 3, kTimerDigitLeft, 22, kDigitWidth, 10, 30};
+constexpr int kGo = 8, kReset = 9;  // the third row's first two
+constexpr std::array<std::uint8_t, 4> kDigitTops{9, 9, 5, 9};
+
+std::uint32_t timerSeconds(const KitchenTimer &t) {
+	constexpr std::uint32_t kMinute = 60;
+	return (t.digits[0] * 10u + t.digits[1]) * kMinute + t.digits[2] * 10u + t.digits[3];
+}
+
+void kitchenTimer(render::Picture &out, const formats::Font &font, const PoketchScreen &screen,
+				  const sim::watch::Watch &, const PoketchText &) {
+	const KitchenTimer &t = screen.timer;
+	std::array<std::uint8_t, 4> shown = t.digits;
+	if (t.running || t.left > 0) {
+		constexpr std::uint32_t kMinute = 60;
+		const std::uint32_t seconds = (t.left + kStepsPerSecond - 1) / kStepsPerSecond;
+		shown = {static_cast<std::uint8_t>(seconds / kMinute / 10 % 10), static_cast<std::uint8_t>(seconds / kMinute % 10),
+				 static_cast<std::uint8_t>(seconds % kMinute / 10), static_cast<std::uint8_t>(seconds % 10)};
+	}
+	for (int k = 0; k < 4; ++k) {
+		digit(out, kTimerKeys.x(k), kTimerDigitTop, shown[static_cast<std::size_t>(k)]);
+	}
+	const int colon = kTimerKeys.x(2) - kTimerDigitGap / 2 - 1;
+	fill(out, colon, kTimerDigitTop + kDigitHeight / 3, 2, 2, kMark);
+	fill(out, colon, kTimerDigitTop + 2 * kDigitHeight / 3, 2, 2, kMark);
+	for (int k = 0; k <= kReset; ++k) {
+		const int x = kTimerKeys.x(k), y = kTimerKeys.y(k);
+		if (screen.focused && k == screen.button) {
+			fill(out, x - 1, y - 1, kTimerKeys.width + 2, kTimerKeys.height + 2, kFocusEdge);
+		}
+		fill(out, x, y, kTimerKeys.width, kTimerKeys.height, t.rang ? kHpLow : kKey);
+		// An up button's mark points up, a down button's down; GO and RESET are plain.
+		if (k < kGo) {
+			const int tip = k < 4 ? y + 2 : y + kTimerKeys.height - 3;
+			fill(out, x + kTimerKeys.width / 2 - 1, tip, 2, 2, kMark);
+		}
+	}
+	writeLetters(out, font, plain(t.running ? "STOP" : "GO"), kTimerKeys.x(kGo), kTimerKeys.y(kGo) + kTimerKeys.height,
+				 kMark, kFace);
+}
+
+PoketchAsk timerPress(PoketchScreen &screen, int button) {
+	KitchenTimer &t = screen.timer;
+	t.rang = false;
+	if (button == kGo) {
+		if (t.running) {
+			t.running = false;
+		} else if (t.left > 0) {
+			t.running = true;
+		} else if (timerSeconds(t) > 0) {
+			t.left = timerSeconds(t) * kStepsPerSecond;
+			t.running = true;
+		}
+	} else if (button == kReset) {
+		t.running = false;
+		t.left = 0;
+	} else if (button < kGo && !t.running && t.left == 0) {
+		const auto d = static_cast<std::size_t>(button % 4);
+		const std::uint8_t top = kDigitTops[d];
+		if (button < 4) {
+			t.digits[d] = t.digits[d] >= top ? std::uint8_t{0} : static_cast<std::uint8_t>(t.digits[d] + 1);
+		} else {
+			t.digits[d] = t.digits[d] == 0 ? top : static_cast<std::uint8_t>(t.digits[d] - 1);
+		}
+	}
+	return {};
+}
+
+// The dot artist: kDotColumns by kDotRows dots of kDotSize pixels, in four shades, lightest first.
+constexpr int kDotColumns = 24, kDotRows = 20, kDotSize = 3, kDotLeft = 12, kDotTop = 26;
+constexpr Buttons kDots{kDotColumns, kDotRows, kDotLeft, kDotTop, kDotSize, kDotSize, 0};
+constexpr std::array<std::uint16_t, 4> kShades{kFace, rgb15(15, 18, 14), rgb15(9, 11, 8), kMark};
+constexpr int kBitsPerDot = 2, kDotsPerByte = 4;
+
+std::uint8_t shadeAt(const sim::watch::Watch &watch, int n) {
+	const auto byte = static_cast<std::size_t>(n / kDotsPerByte);
+	return byte < watch.dots.size()
+			   ? static_cast<std::uint8_t>((watch.dots[byte] >> (kBitsPerDot * (n % kDotsPerByte))) & 3)
+			   : std::uint8_t{0};
+}
+
+void dotArtist(render::Picture &out, const formats::Font &, const PoketchScreen &screen, const sim::watch::Watch &watch,
+			   const PoketchText &) {
+	for (int n = 0; n < kDots.count(); ++n) {
+		fill(out, kDots.x(n), kDots.y(n), kDotSize, kDotSize, kShades[shadeAt(watch, n)]);
+	}
+	if (screen.focused) {
+		const int n = screen.button;
+		fill(out, kDots.x(n), kDots.y(n), kDotSize, 1, kFocusEdge);
+		fill(out, kDots.x(n), kDots.y(n) + kDotSize - 1, kDotSize, 1, kFocusEdge);
+	}
+}
+
+PoketchAsk dotPress(PoketchScreen &, int n) { return {.dot = static_cast<std::uint16_t>(n + 1)}; }
+
+// A dot changes once as the held pen comes onto it, and again only on a fresh press (the explainer's reading).
+PoketchAsk stepDots(PoketchScreen &screen, const AppPanel &app, const input::Actions &pressed, const Mouse &mouse) {
+	const std::optional<int> at = mouse.at ? app.buttons.at((*mouse.at)[0], (*mouse.at)[1]) : std::nullopt;
+	if (!mouse.held && !mouse.clicked) {
+		screen.lastDot.reset();
+	} else if (at && (mouse.clicked || screen.lastDot != *at)) {
+		screen.lastDot = static_cast<std::uint16_t>(*at);
+		screen.button = static_cast<std::uint8_t>(*at);
+		return dotPress(screen, *at);
+	}
+	steer(screen.button, app.buttons, pressed);
+	if (input::has(pressed, Action::Confirm)) {
+		return dotPress(screen, screen.button);
+	}
+	return {};
+}
+
+}  // namespace
+
+void countDown(KitchenTimer &t) {
+	if (!t.running) {
+		return;
+	}
+	if (t.left > 0) {
+		--t.left;
+	}
+	if (t.left == 0) {
+		t.running = false;
+		t.rang = true;
+	}
+}
+
+AppPanel kitchenTimerPanel() { return {kitchenTimer, kTimerKeys, timerPress, stepButtons}; }
+AppPanel dotArtistPanel() { return {dotArtist, kDots, dotPress, stepDots}; }
+
+}  // namespace pt::apps::poketch_parts

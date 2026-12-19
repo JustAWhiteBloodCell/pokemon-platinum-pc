@@ -2,7 +2,7 @@
 
 The Pokétch on the PC (pc.md R2, controls.md, The PC interface): what the game keeps, what the simulation does with it,
 and the panel that shows it on the one picture. In part built: `sim::watch` (apps, paging, the pedometer;
-`watch_test`) and the panel's screen and picture with the faces of apps 0-5, 8-11, 13, 14, 16 and 18 (`apps::stepPoketch`,
+`watch_test`) and the panel's screen and picture with the faces of apps 0-5, 8-11, 13, 14, 16-18 and 20 (`apps::stepPoketch`,
 `apps::poketchPicture`; `poketch_screen_test`), not yet reachable in play: the state, the save and play's step do not hold them yet. The Controls row counts the Pokétch as one of its
 seven parts; it is done when the panel and the 23 apps a game without gifts can hold (0-22) work with the keyboard, the
 mouse and the pad, each with a test.
@@ -62,6 +62,14 @@ does not play. No app is ever taken away.
   arrow: started, it speeds up by 0x150 a step to 0x3000 (of 0x10000 a turn); stopped, it asks the game for its one
   draw (`PoketchAsk::stopSpin`), holds at most 0x1A00 for the draw's low three bits in steps, then slows by 0x50 a
   step to rest (`likely`). It turns while it is the app shown, as on the DS.
+- The dot artist (17) is 24 by 20 dots in four shades, kept in the section at two bits a dot, dot n = row x 24 + column
+  in byte n / 4 from the lowest bits (`likely`, `~/pt-explainer/out/poketch-apps-3.txt`). A press asks the game to
+  take a dot to its next shade (`PoketchAsk::dot`); held, the mouse changes each dot once as it comes onto it, and
+  again only on a fresh press. Until the game keeps a picture it starts from one of its own (overlay 31), which the
+  panel does not draw yet.
+- The kitchen timer (20) sets each of its four digits with its own up and down button, each wrapping alone (so at
+  most 99:59); GO starts and stops it, RESET clears what is left. It counts 60 steps a second, where the DS counts
+  real time, and rings at 0; its sounds (start, ring) are not played yet.
 
 Random numbers: on the DS the coin toss draws once from the shared generator per toss (heads or tails from bit 0),
 and the friendship checker draws a pair per member when it opens, one when a touched picture is let go and one when a
