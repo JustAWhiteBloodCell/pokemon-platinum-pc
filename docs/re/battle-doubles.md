@@ -229,6 +229,15 @@ only foes drawing the move, 96 of 120; without the -10, 115 of 120; with the -1 
 **Not measured, refused by the engine:** Lightning Rod beside Follow Me, beside an Electric move at a random foe
 (target kind 2) or at a fallen target, and the AI's Electric move beside a Ground target's partner with it.
 
+**Beat Up** (251, effect 154) in a multi battle strikes with the user's own trainer's party only: its lead at
+place 0, then its members in reserve that stand with no status, in party order. The other trainer's battler on the
+field never strikes. The strikes and draws are as in a single battle, and the target is not chosen again when it
+falls. The explainer: `~/pt-explainer/out/beatup-doubles.txt`. `confirmed` by `battle_doubles.py`'s forest-beatup
+cases: in Eterna Forest's multi, foe 1 (trainer 201, three Pokémon) and foe 3 (trainer 204, one), each with Beat
+Up beside Tackle: 10 cases, 60 of 60 turns the same. With foe 1 striking alone, 46 of 60; with foe 3 striking with
+foe 1's party, 57 of 60. Refused: Beat Up by the player's side, in a double battle that is not a multi battle (a
+side's shared party, `likely`), and by a foe sent in after a faint, whose place in its party is not kept.
+
 **Toxic Spikes** (390, effect 249) in a double battle makes one draw first, the foe it is aimed at, as Stealth
 Rock; then it lays its layer as in a single battle. `confirmed` by `battle_doubles.py`'s tspikes-player cases,
 player battler 0's Toxic Spikes beside Tackle, so the third use fails: 6 cases, 36 of 36 turns the same; without

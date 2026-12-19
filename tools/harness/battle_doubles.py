@@ -1327,6 +1327,15 @@ CASES.update({
 	**{f"forest-own{k}": Case((0x76000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
 	                          {**moves(0, 33, 33), **SOLID}, multi=True, forest=True) for k in range(8)},
 })
+# Beat Up (251, effect 154; battle-doubles.md, Beat Up) in a multi battle: Eterna Forest's foe 1 (trainer 201, three
+# Pokémon) beside Tackle, so its own party strikes; and foe 3 (trainer 204, one) beside Tackle, so it strikes alone.
+BEAT_UP = 251
+CASES.update({
+	**{f"forest-beatup{k}": Case((0x77800000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**FOREST_BASE, **moves(1, BEAT_UP, 33)}, multi=True, forest=True) for k in range(6)},
+	**{f"forest-beatup3-{k}": Case((0x77900000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**FOREST_BASE, **moves(3, BEAT_UP, 33)}, multi=True, forest=True) for k in range(4)},
+})
 # Baton Pass (226) in a double battle (battle-moves.md, Baton Pass): Eterna Forest's foe 1 (trainer 201, three
 # Pokemon) with Baton Pass alone, plain and with its Attack at +2 (stage byte 0x19), against the player's Tackle.
 CASES.update({f"forest-baton{k}": Case((0xB3000000 + 0x2F4051F * k) & 0xFFFFFFFF, 4,

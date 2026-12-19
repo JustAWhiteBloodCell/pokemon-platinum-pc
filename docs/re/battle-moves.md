@@ -2825,7 +2825,8 @@ the move. A strike's damage is the striker's species' base Attack × 10 × (its 
 species' base Defence, over 50, plus 2; doubled on a critical hit, then times the random factor over 100, at least 1.
 No stages, type chart, STAB, items or abilities count. A pass follows each strike while the target stands, and one
 ends the move, as a multi-hit move's. The trainer's AI estimates it as a plain hit of power 10 with the user's own
-stats and scores it under flags 0, 1, 5 and 7 as other damaging moves. A double battle is refused. `confirmed`:
+stats and scores it under flags 0, 1, 5 and 7 as other damaging moves. A multi battle's foes play it
+([battle-doubles.md](battle-doubles.md), Beat Up); other double battles are refused. `confirmed`:
 `battle_turns.py`'s beatup cases, the player's Beat Up against the wild Starly at 200 HP, alone and with a Chimchar
 and a Piplup behind, and the trainer's beside Tackle with a Chimchar and a Turtwig behind under flags 0x01 and 0x03:
 24 cases, 138 of 138 turns the same. With the user striking alone, 74 of 86; with an accuracy draw at every strike, 74
