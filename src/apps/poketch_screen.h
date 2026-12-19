@@ -104,6 +104,7 @@ struct PoketchScreen {
 	std::optional<std::uint16_t> lastDot;  // the dot artist's dot the mouse changed while its button stays down
 	MoveTester tester;
 	std::array<std::optional<std::uint8_t>, 2> pair;  // the matchup checker's two places: party members
+	std::optional<std::uint8_t> dowsed;  // the dowsing machine's last touch: a tile of its grid
 };
 
 // The calendar (app 16): the month of the game's clock in weeks from Sunday, kCalendarColumns days a row. A press on a
@@ -166,6 +167,17 @@ struct PoketchBoarder {
 	std::uint8_t level = 0;
 };
 
+// A hidden item the dowsing machine finds: its tile from the player's, and its size, which sets how near a touch
+// must be: kDowseReach pixels at kDowsePixelsPerTile a tile, as the DS draws the grid (the explainer's reading,
+// `likely`).
+struct HiddenItem {
+	std::int8_t dx = 0, dz = 0;
+	std::uint8_t size = 0;  // 0-2
+};
+inline constexpr std::array<int, 3> kDowseReach{8, 24, 48};
+inline constexpr int kDowsePixelsPerTile = 11, kDowseLeft = -7, kDowseRight = 7, kDowseTop = -7, kDowseBottom = 6;
+inline constexpr std::size_t kDowseShown = 8, kRipeShown = 64;
+
 // What the panel shows besides the watch: the apps' names (bank 457 by app number, as character codes), the time,
 // the party, the Day Care's Pokémon and whether it has an egg, and the species' names by number (for the history).
 struct PoketchText {
@@ -185,6 +197,11 @@ struct PoketchText {
 	std::array<std::array<std::uint16_t, 2>, 3> bestChains{};
 	// The matchup checker's: the Day Care's rule for party members a and b, 0-3 by party order (none: fewer than two).
 	std::vector<std::vector<std::uint8_t>> matchups;
+	// The dowsing machine's: the hidden items not yet taken, from the player's tile, x -7 to 7 and z -7 to 6.
+	std::vector<HiddenItem> hiddenItems;
+	// The berry searcher's: the points of the plots with a ripe berry, and the player's, on the DS's lower screen.
+	std::vector<std::array<std::uint8_t, 2>> ripePlots;
+	std::optional<std::array<std::uint8_t, 2>> playerPoint;
 };
 // The matchup checker's four levels as percentages, from level 0.
 inline constexpr std::array<std::uint8_t, 4> kMatchupPercents{0, 20, 50, 70};

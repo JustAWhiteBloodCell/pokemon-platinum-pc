@@ -414,6 +414,41 @@ void counters() {
 	PT_CHECK(s.pair[0] == 1 && !s.pair[1]);
 }
 
+// The dowsing machine marks the items within reach of the touched tile, by each item's size; the berry searcher draws
+// the ripe plots' points.
+void finders() {
+	const formats::Font font = blockFont();
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::DowsingMachine;
+	apps::PoketchText text;
+	// Reach 8 pixels: only the tile itself; 24: a diagonal neighbour (15.6 pixels); 48 but far off.
+	text.hiddenItems = {{2, 0, 0}, {3, 1, 1}, {-5, 5, 2}, {4, 0, 0}};
+	apps::PoketchScreen s = shownScreen(true);
+	// The grid: 15 by 14 tiles of 5 pixels from (10, 28); the player's tile x 7 and row 7.
+	const auto tileAt = [](int dx, int dz, int ox = 2, int oy = 2) {
+		return std::array<int, 2>{10 + (dx + 7) * 5 + ox, 28 + (dz + 7) * 5 + oy};
+	};
+	s.button = static_cast<std::uint8_t>(7 * 15 + 9);  // the tile 2 east of the player
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);
+	PT_CHECK(s.dowsed == 7 * 15 + 9);
+	s.focused = false;
+	const render::Picture p = apps::poketchPicture(font, s, w, text);
+	const auto at = [&](std::array<int, 2> xy) {
+		return pixel(p, static_cast<std::size_t>(xy[0]), static_cast<std::size_t>(xy[1]));
+	};
+	const auto mark = at(tileAt(2, 0, 0, 0));
+	PT_CHECK(at(tileAt(3, 1, 0, 0)) == mark && at(tileAt(-5, 5, 0, 0)) != mark && at(tileAt(4, 0, 0, 0)) != mark);
+	PT_CHECK(at(tileAt(1, 0, 0, 0)) != mark);
+
+	w.shown = sim::watch::App::BerrySearcher;
+	text.ripePlots = {{128, 96}, {128, 96}};
+	text.playerPoint = std::array<std::uint8_t, 2>{0, 0};
+	const render::Picture b = apps::poketchPicture(font, shownScreen(false), w, text);
+	// (128, 96) of 256 by 192 is the face's middle: (6 + 42, 20 + 47).
+	PT_CHECK(pixel(b, 48, 67) != pixel(b, 30, 40) && pixel(b, 6, 20) != pixel(b, 30, 40));
+}
+
 // The memo pad: the keys move the pen and draw, Down past the bottom goes back to the buttons; the mouse draws while
 // held; the eraser and CLEAR.
 void memoPad() {
@@ -497,6 +532,7 @@ int main() {
 	dotArtist();
 	moveTester();
 	counters();
+	finders();
 	dayCareChecker();
 	pokemonHistory();
 	friendshipChecker();

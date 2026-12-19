@@ -585,6 +585,8 @@ const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
 	out[static_cast<std::size_t>(App::MoveTester)] = moveTesterPanel();
 	out[static_cast<std::size_t>(App::TrainerCounter)] = trainerCounterPanel();
 	out[static_cast<std::size_t>(App::MatchupChecker)] = matchupCheckerPanel();
+	out[static_cast<std::size_t>(App::DowsingMachine)] = dowsingPanel();
+	out[static_cast<std::size_t>(App::BerrySearcher)] = berrySearcherPanel();
 	return out;
 }();
 

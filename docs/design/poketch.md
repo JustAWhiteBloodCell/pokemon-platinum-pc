@@ -2,7 +2,7 @@
 
 The Pokétch on the PC (pc.md R2, controls.md, The PC interface): what the game keeps, what the simulation does with it,
 and the panel that shows it on the one picture. In part built: `sim::watch` (apps, paging, the pedometer;
-`watch_test`) and the panel's screen and picture with the faces of all apps but 6, 7, 12 and 21 (`apps::stepPoketch`,
+`watch_test`) and the panel's screen and picture with the faces of all apps but 12 and 21 (`apps::stepPoketch`,
 `apps::poketchPicture`; `poketch_screen_test`), not yet reachable in play: the state, the save and play's step do not hold them yet. The Controls row counts the Pokétch as one of its
 seven parts; it is done when the panel and the 23 apps a game without gifts can hold (0-22) work with the keyboard, the
 mouse and the pad, each with a test.
@@ -79,10 +79,17 @@ does not play. No app is ever taken away.
   best chains (species and length) from save section 25. The matchup checker (22) takes two party members and shows
   the Day Care's rule for them as 70, 50, 20 or 0 percent, which the game works out.
 
-Not built yet: the dowsing machine (6) and the berry searcher (7), which read the field's hidden items and berry
-plots; the marking map (12), which draws the map from `poketch.narc` (members 115, 117, 118-120) with the marks, the
-roamers and the player's place; and the color changer (21), whose eight colour sets are `poketch.narc` member 0. They come
-with the play wiring. `apps::readPoketchArt` already reads those pictures ([poketch-art.md](../re/poketch-art.md)).
+- The dowsing machine (6) draws the tiles round the player, x -7 to 7 and z -7 to 6. A touch on a tile (a click, or
+  Confirm at the cursor) marks the hidden items not yet taken within reach of it, at most 8: 8, 24 or 48 pixels at 11
+  a tile, by the item's size (`likely`, `~/pt-explainer/out/poketch-apps-2.txt`). The field gives the items. The
+  berry searcher (7) draws the plots with a ripe berry and the player as points, scaled from the DS's lower screen,
+  each point once and at most 64; the field gives the points (the plots' table is in overlay 48). Neither keeps
+  anything.
+
+Not built yet: the marking map (12), which draws the map from `poketch.narc` (members 115, 117, 118-120) with the
+marks, the roamers and the player's place; and the color changer (21), whose eight colour sets are `poketch.narc`
+member 0. They come with the play wiring. `apps::readPoketchArt` already reads those pictures
+([poketch-art.md](../re/poketch-art.md)).
 
 Random numbers: on the DS the coin toss draws once from the shared generator per toss (heads or tails from bit 0),
 and the friendship checker draws a pair per member when it opens, one when a touched picture is let go and one when a
