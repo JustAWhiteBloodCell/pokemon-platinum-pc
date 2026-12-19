@@ -702,7 +702,11 @@ event file's people, the progress word taken as bits 0-2 set (`kDistortionBits`)
 `FieldWorld::place`. A listed person's index is `kFirstListedIndex` plus its place in those records, and talking to one
 runs its record's script. The records' tiles are the Distortion World's shared space, so the zone's origin is taken off
 them for its grid (distortion-world.md, tw_arc; `confirmed` for 579's 0x80 by `tools/harness/field_listed_people.py`);
-that the height word is the shared space's too is `likely`, as the objects' y is.
+that the height word is the shared space's too is `likely`, as the objects' y is. Its high half is in tiles, as x and
+z (0x81 for 579's 129, a tile over the zone's 128); the engine took it as 16ths of a tile until 2026-12-19, which put
+the people 60 to 110 tiles down and kept them only where a floor near that was found. 581's Cyrus at (85, 70) found
+none near and stood far below the player, so after his walk down to (85, 74) he could not be talked to; the game
+starts his battle there (`tools/harness/distortion_581.py`).
 
 ## Hidden people
 

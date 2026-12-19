@@ -299,8 +299,13 @@ Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size
 	p.x = e.x - origin.x;
 	p.z = e.z - origin.z;
 	p.facing = e.facing <= value(Facing::Right) ? static_cast<Facing>(e.facing) : Facing::Down;
-	// The event's height word as the high half of a 16.16 value (events.md), then the ground nearest it.
-	const std::int32_t given = (static_cast<std::int16_t>(e.height) - origin.y * static_cast<std::int32_t>(kTileSize)) *
+	// The event's height word as the high half of a 16.16 value (events.md), then the ground nearest it. A Distortion
+	// World listed person's is in tiles of the shared space, as its x and z (581's Cyrus: 65, a tile over the zone's
+	// 64).
+	const bool listed = index >= kFirstListedIndex;
+	const std::int32_t word = static_cast<std::int16_t>(e.height);
+	const std::int32_t given = (listed ? (word - origin.y) * static_cast<std::int32_t>(kTileSize)
+									   : word - origin.y * static_cast<std::int32_t>(kTileSize)) *
 							   static_cast<std::int32_t>(kOneUnit);
 	auto ground = height(zone, p.x, p.z, given);
 	if (!ground) {
@@ -308,7 +313,7 @@ Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size
 	}
 	// The Distortion World's listed people have their heights fixed (status 0x00800000) and never count as without
 	// ground (tools/harness/field_no_ground.py); they stand at the event's height where no floor is found.
-	p.grounded = *ground != noHeight || index >= kFirstListedIndex;
+	p.grounded = *ground != noHeight || listed;
 	p.y = *ground != noHeight ? static_cast<std::int32_t>(*ground) : given;
 	return p;
 }

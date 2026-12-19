@@ -146,19 +146,22 @@ story moves on (0x4055, then the progress bits, then a zone further down the cha
 again from; a milestone it cannot leave is banned and the search goes back to the one before. `--from ZONE,X,Z,V`
 starts elsewhere with 0x4055 at V. It takes tens of minutes, so it is not a ctest.
 
-The party is one member that knows Strength, so A on a boulder turns it on, and a place includes where the zone's
-boulders stand; the progress bits count by how far on they are (a boulder sunk in 579 or a hole filled in 580 adds
-one).
+The party is one member that knows Strength, so A on a boulder turns it on, with stats of 999 so that Strength wins
+581's battle with Cyrus, which the walk fights; a place includes where the zone's boulders stand, and the progress
+bits count by how far on they are (a boulder sunk in 579 or a hole filled in 580 adds one).
 
-On the US ROM (2026-12-18), before the boulders, it reached in play: 573's scene (0x4055 2), the lift into 574 and
-574's scenes (3, 4), 575's platforms and lift, 576's scene at grid (18, 20) after the hop (6), 579 through 576's lift
-at (49, 22), two of 579's three scenes (bits 10, 12, 13, 15), and 580. In 580, person 134 at (29, 42) stands before
-the lift down at (29, 48); talking to it moves it away and sets 0x4055 to 7 only with flag 0x9AD, which the last of
-580's three holes sets as it fills (re, 580: 6 to 7 by talking, `confirmed` in the harness). So the way on is the
-boulder puzzle. 579's third scene (43, 33) is on the far side of boulder 129, which play reaches by 577's wall walk
-(a `guess`); the way back up to 576 needed lift bit 5, which a chained ride did not set until the bits were taken
-from its first row. Until the walk reaches Giratina, the Distortion World stays refused in `pt_story` (map-block kind
-9). None of this route has been compared with the game in the harness but the 580 talk.
+On the US ROM (2026-12-19), from the start in one run of 31,349 places and 28 milestones, it reaches Giratina (0x4055 13 in 582) in play: 573's scene (2), the lift into 574 and its
+scenes (3, 4), 575's platforms and lift, 576's scene after the hop (6), 579 through 576's lift at (49, 22); there the
+three boulders, the loop the first lift bits open (579's lift up to 577, 577's up to 576's lower-right part, its lift
+down to 577's right side, across 577's void floor, the wall walk down into 579's right side) for the third scene and
+boulder; 580's three holes, 134 talked to (7), the lift into 581 (8, 9), Cyrus, and 582's triggers (10-13). Five
+faults of the simulation stood in the way, each found by the walk and checked by the harness or the explainer: a
+chained ride (576's key 8 to 579), the bits a chained ride sets, the lift bits' first value (0x88), the void (0x15)
+of the normal map, which play took for water (the game's test of its ground plates is not made), and the listed
+people's height word, which play read in 16ths of a tile, so 581's Cyrus stood far below the player and could not be
+talked to (`tools/harness/distortion_581.py`). The run also had the wild check of a step moved after the zone's "no
+encounters" test (src/sim/wild_begin.cpp, not yet landed: without it a step onto the void fails as "meets Pokémon on
+water"). The route was not played in the harness end to end; the 580 talk, the first bits and Cyrus's battle were.
 
 The walk found and fixed two faults of the simulation, which `distortion_test` (`platformRegions`) now checks:
 a hop in plane 1 (575's op 0) gave the player region 0, which the saved state then refused to load; and a platform's

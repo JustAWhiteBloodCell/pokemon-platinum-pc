@@ -646,6 +646,16 @@ void playersRom() {
 			const auto p = std::ranges::find(*people, std::uint16_t{0x80}, &Person::id);
 			PT_CHECK(p != people->end() && p->x == 75 - 57 && p->z == 68 - 34);
 		}
+		// 581's Cyrus (0x81 while 0x4055 is at most 8) at (85, 70), height 65 of the shared space: a tile over the
+		// zone's 64, as the player's ground (tools/harness/distortion_581.py talks to him there).
+		script::ScriptState eight;
+		PT_CHECK(script::setVariable(eight, 0x4055, 8).has_value());
+		auto cyrus = world.people(581, eight);
+		PT_CHECK(cyrus.has_value());
+		if (cyrus) {
+			const auto p = std::ranges::find(*cyrus, std::uint16_t{0x81}, &Person::id);
+			PT_CHECK(p != cyrus->end() && p->x == 85 - 74 && p->z == 70 - 32 && p->y == FieldWorld::kTileUnits);
+		}
 		auto pit = world.holeAt(579, 76 - 57, 68 - 34);
 		PT_CHECK(pit && *pit == kPitValue);
 	}

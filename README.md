@@ -10,9 +10,9 @@ trainer battles, catch Pokémon, shop and save. In play, A starts Surf, Rock
 Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), Flash, Defog, Teleport, Dig and Sweet Scent. The Pokédex, the trainer card and the options open from the menu, drawn as the game's; the bag registers items for Y,
 gives them to the party, uses medicine, repels, the Escape Rope, TMs and HMs, and throws them away. Move tutors teach on the game's screen, a contest plays with the keys, and
 the PC's boxes take, give back, move and compare Pokémon and move their held items on a first screen of our own. Last
-updated 2026-12-18.
+updated 2026-12-19.
 
-**Overall: 105 of 124 places in story order (85%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
+**Overall: 106 of 124 places in story order (85%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
 the commands of their zones' script files, counted by `pt_story`; [story](docs/re/battle.md#coverage)). A scripted walk from a new game has played
 24 of them through, to Roark's badge, the double battle beside Dawn in Jubilife, Rock Smash through Ravaged Path, Mars in Valley Windworks and Eterna Forest beside Cheryl, to Eterna City.
 

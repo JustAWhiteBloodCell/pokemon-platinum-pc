@@ -45,6 +45,13 @@ permission words, bit 15 blocks and the low byte is the behaviour. Only three gr
 grid 7 six 0x5A and six 0x5B (zone 575's region at (47, 233, 0)), grid 8 two 0x08, grid 10 fifty 0x15 (zone 577's
 ceiling).
 
+**The normal map's 0x15** (`likely`, the explainer, 2026-12-18; seen in the walk, not run in the harness). The zones'
+own maps have 0x15 (water elsewhere) without the block bit, such as 577's (33-37, 20-25). On the normal map (plane 1)
+a step stops only on the block bit or a height step of 0x14000 or more to the ground plate at the tile; 0x15 is tested
+only on planes 2-5. 577's map has a flat plate over those tiles, so they are floor: the way from 577's right side to
+its wall walk into 579. In the engine the rules do not take water's behaviours as stopping in the Distortion World;
+the plates' test is not made.
+
 ## Planes
 
 The player's plane is bits 8-12 of a word of the player's record: 0 and 1 the normal map, 2 a region's floor, 3 and 4

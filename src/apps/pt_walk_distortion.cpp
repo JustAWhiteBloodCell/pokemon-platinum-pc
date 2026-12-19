@@ -39,8 +39,10 @@ constexpr std::int32_t kStartX = 19, kStartZ = 43;
 constexpr int kHold = 40, kSettle = 20000, kTap = 8;
 constexpr std::size_t kMostPlaces = 60000;
 constexpr std::uint8_t kNoRegion = 0xFF;
-// The party's one member: a Pokémon that knows Strength, as the player's must to move the boulders.
-constexpr std::uint16_t kMemberSpecies = 387, kMemberLevel = 50, kMemberHp = 120, kTackle = 33, kStrength = 70;
+// The party's one member: a Pokémon that knows Strength, as the player's must to move the boulders, strong enough
+// that Strength wins 581's battle with Cyrus.
+constexpr std::uint16_t kMemberSpecies = 387, kMemberLevel = 100, kMemberStat = 999, kTackle = 33, kStrength = 70;
+constexpr std::uint8_t kStrengthSlot = 1, kTacklePp = 35, kStrengthPp = 15;
 constexpr std::uint8_t kAllBadges = 0xFF;
 // The progress word's bits by how far on they are (boulder-holes.md): 579's scenes set bits 10-12 (and 13-15, which
 // a filled hole clears again); a boulder sunk in 579 moves from bit k to 3 + k; a filled hole sets 6-8 and clears
@@ -99,11 +101,15 @@ bool still(const apps::Game &g) {
 		   !sim::distortion::busy(g.state().distortionField) && !g.wild().battle;
 }
 
-// Steps with no direction, A held and tapped, until play stands still; false on an error, a battle or no end.
+// Steps with no direction, A held and tapped, until play stands still; a battle is fought with Strength. False on an
+// error or no end.
 bool settle(apps::Game &g) {
 	for (int k = 0; k < kSettle; ++k) {
 		if (g.wild().battle) {
-			return false;
+			if (!g.choose(sim::wild::Choice{.slot = kStrengthSlot})) {
+				return false;
+			}
+			continue;
 		}
 		if (k > 1 && still(g)) {
 			return true;
@@ -154,8 +160,10 @@ int main(int argc, char **argv) {
 	sim::battle::Battler member;
 	member.species = kMemberSpecies;
 	member.level = kMemberLevel;
-	member.hp = member.maxHp = kMemberHp;
+	member.hp = member.maxHp = kMemberStat;
+	member.attack = member.defence = member.speed = member.spAttack = member.spDefence = kMemberStat;
 	member.moves = {kTackle, kStrength, 0, 0};
+	member.pp = {kTacklePp, kStrengthPp, 0, 0};
 	options.party = {member};
 	std::uint16_t progress = kStart;
 	std::size_t most = kMostPlaces;

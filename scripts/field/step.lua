@@ -146,11 +146,12 @@ local function behaviour(zone, x, z)
 end
 
 -- A tile the player cannot enter as they go: a walker's blocks, and the bike's tiles above; a narrow bridge only
--- the bike enters.
+-- the bike enters. In the Distortion World's normal map water's behaviours do not stop a step: its void (0x15) is
+-- floor (distortion-world.md, Planes; the game's test of its ground plates there is not made).
 local function barred(state, x, z, input)
 	local b = behaviour(state.zone, x, z)
 	local level = LEVEL_OF[b]
-	return blocked(state.zone, x, z, input, state.y) or water(state.zone, x, z)
+	return blocked(state.zone, x, z, input, state.y) or input.distortion ~= 1 and water(state.zone, x, z)
 		or state.ride == BIKE and NO_BIKE[b] == true or state.ride ~= BIKE and BRIDGES[b] ~= nil
 		or level ~= nil and water_level(state, input) ~= nil and state.y ~= level * LEVEL_HEIGHT
 end
