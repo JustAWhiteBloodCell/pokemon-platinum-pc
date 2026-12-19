@@ -203,6 +203,7 @@ copies each result into a field variable with 61, in modes 0, 1 and 2:
 | 0x22 | W + 0xD gains 1, the Tower's generator W + 8 steps once (x · 0x02E90EDD + 1; 0 became 1), W + 0xC gains 1; R = the new battle |
 | 0x23 | R = 1 when bit 0 of W + 0x10 (the set over) is set, or when W + 0xC is past 7, which sets it; else 0 (as 477 35) |
 | 0x24 | R = the streak W + 0x1A plus W + 0xD, at most 0xFFFF |
+| 0x28 | The battle's foe team, below |
 | 0x2B | R = the mode, W + 0xF |
 | 0x2C | bits 1-2 of W + 0x10 = V |
 | 0x37 | a person's look: V 0, 0x61 for a girl (W + 0x11), else 0; V 1, in mode 2 the partner's, row (bits 5-7 of W + 0x10) of overlay 104's table at file offset 0x11FB4 (8 u16), else 0; V 2, those bits |
@@ -210,5 +211,23 @@ copies each result into a field variable with 61, in modes 0, 1 and 2:
 
 The explainer's reading only (`likely`): 2 is 477 5 (the return point and flag 0x966); 0x3A clears W + 0x884 and
 0x3B sets W + 0x8D6, both link state the engine does not keep; 0x37 1 outside mode 2 reads W + 0x12 (`guess`: a link
-friend's gender), which play has none of. Not played yet, and refused by `pt_story` by case: 0x25-0x29 (the records
-after a lost and a won set, the save, the foe team and a foe's look) and 0x2E (the set's BP).
+friend's gender), which play has none of. Not played yet, and refused by `pt_story` by case: 0x25-0x27 and 0x29
+(the records after a lost and a won set, the save, a foe's look) and 0x2E (the set's BP).
+
+The foe team, 0x28, in modes 0 and 1 (`confirmed` by `tools/harness/frontier_tower_team.py`, which ran 475, 477 57
+and 477 52 with a pinned day seed, then the case, and compared the work block with a prediction from the ROM's sets,
+[frontier-sets.md](frontier-sets.md): every field below, for three teams of 3, 3 and 4 members). The trainer is
+W + 0x3E's entry for battle W + 0xC. The team's sets are drawn from the trainer's list with the Tower's generator
+(set id = list[draw % n]) until it has W + 0xE members. A set whose species is already in the team draws again; a set
+whose held item (not 0) is already held draws again too, until 50 such redraws. After 50, the item rule stops and
+every member holds the slot's replacement instead: 213, 157, 234, 217 (the explainer's reading, `likely`). Then two
+draws make the team's trainer id (low half, then high half). Each member in turn takes two draws a try for its
+personality (low half, then high half), until the personality's nature (personality % 25) is the set's and it is not
+shiny for the trainer id. The IVs are all six the same, by the trainer: 3 below 100, 6 below 120, 9 below 140, 12
+below 160, 15 below 180, 18 below 200, 21 below 220, else 31. Each stat the set flags gets 510 / the flagged count
+effort values, at most 255. A member that knows Frustration (218) has friendship 0, any other 255. Its ability is
+the species' second ability when it has one and the personality is odd, else its first. The foe entry is at
+W + 0x78 (0x110 bytes: the trainer at + 0, its class at + 4, its name at + 8; the members from + 0x30, 0x38 bytes
+each: species + 0, item + 2, moves + 4, trainer id + 0xC, personality + 0x10, IVs + 0x14, effort values + 0x18,
+ability + 0x20, friendship + 0x21, name + 0x22). Play keeps the trainer, class and each member's fields except the
+ability and the names, which follow from them. It refuses 0x28 in modes 2, 3 and 6 (two foes a battle).

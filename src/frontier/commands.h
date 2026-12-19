@@ -21,4 +21,8 @@ void addFlow(Commands &c);
 void addScene(Commands &c);
 void addTower(Commands &c);
 
+// The Battle Tower's 132 0x28: the foe team of battle W + 0xC's trainer into w.foes, drawn from the Tower's sets with
+// its generator (frontier-scripts.md, The Battle Tower's 132). Modes 0 and 1 only.
+Result<void> buildTowerFoeTeam(script::TowerWork &w, const script::Input::FacilitySets &data);
+
 }  // namespace pt::frontier

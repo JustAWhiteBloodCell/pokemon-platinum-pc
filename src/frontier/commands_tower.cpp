@@ -2,7 +2,9 @@
 // on the work block field command 475 made (script::TowerWork).
 
 #include <algorithm>
+#include <bit>
 #include <format>
+#include <vector>
 
 #include "frontier/commands.h"
 #include "script/tower.h"
@@ -103,6 +105,16 @@ Result<Flow> onTowerScene(Machine &m) {
 		}
 		break;
 	}
+	case TowerSceneCase::FoeTeam: {
+		if (m.input() == nullptr || !m.input()->towerSets) {
+			return fail("132 0x28 needs the Tower's trainers and sets");
+		}
+		auto built = buildTowerFoeTeam(w, *m.input()->towerSets);
+		if (!built) {
+			return std::unexpected(built.error());
+		}
+		break;
+	}
 	default:
 		break;  // 0x3A and 0x3B change link state the engine does not keep
 	}
@@ -110,6 +122,87 @@ Result<Flow> onTowerScene(Machine &m) {
 }
 
 }  // namespace
+
+// 132 0x28, in modes 0 and 1: the foe team of the battle's trainer (tools/harness/frontier_tower_team.py). Sets are
+// drawn from the trainer's list until the party size is reached: a species already taken draws again, and so does a
+// held item already taken until 50 such; past that every member holds the slot's replacement item. Then two draws
+// give the team's trainer id, and two a try each member's personality, until its nature is the set's and it is not
+// shiny. IVs go by the trainer, effort values split 510 over the set's flagged stats (at most 255 each), and a
+// member knowing Frustration has friendship 0.
+Result<void> buildTowerFoeTeam(script::TowerWork &w, const script::Input::FacilitySets &data) {
+	struct IvStep {
+		std::uint16_t below;
+		std::uint8_t ivs;
+	};
+	constexpr std::array<IvStep, 7> kIvs{{{100, 3}, {120, 6}, {140, 9}, {160, 12}, {180, 15}, {200, 18}, {220, 21}}};
+	constexpr std::uint8_t kTopIvs = 31, kFullFriendship = 255;
+	constexpr std::array<std::uint16_t, script::kTowerTeam> kReplacedItems{213, 157, 234, 217};
+	constexpr unsigned kItemTries = 50, kEffortTotal = 510, kEffortMost = 255, kNatures = 25, kShinyBelow = 8,
+					   kHalf = 16;
+	constexpr std::uint16_t kFrustration = 218;
+	constexpr std::uint8_t kSingle = 0, kDouble = 1;
+	if (w.mode != kSingle && w.mode != kDouble) {
+		return fail(std::format("132 0x28 in mode {} (two foes a battle) is not played", w.mode));
+	}
+	if (w.battle == 0 || w.battle > kSetBattles || w.partySize > script::kTowerTeam) {
+		return fail(std::format("132 0x28 at battle {} with {} members", w.battle, w.partySize));
+	}
+	const std::uint16_t id = w.trainers[w.battle - 1u];
+	if (id >= data.trainers.size() || data.trainers[id].sets.empty()) {
+		return fail(std::format("132 0x28: trainer {} has no sets", id));
+	}
+	const formats::frontier::FacilityTrainer &trainer = data.trainers[id];
+	std::vector<const formats::frontier::FacilitySet *> picked;
+	unsigned itemTries = 0;
+	while (picked.size() < w.partySize) {
+		const std::uint16_t s = trainer.sets[script::towerDraw(w.random) % trainer.sets.size()];
+		if (s >= data.sets.size()) {
+			return fail(std::format("132 0x28: trainer {} names set {}, past the sets", id, s));
+		}
+		const formats::frontier::FacilitySet &set = data.sets[s];
+		const auto has = [&](auto field) {
+			return std::ranges::any_of(picked, [&](const auto *p) { return field(*p) == field(set); });
+		};
+		if (has([](const auto &p) { return p.species; })) {
+			continue;
+		}
+		if (itemTries < kItemTries && set.item != 0 && has([](const auto &p) { return p.item; })) {
+			++itemTries;
+			continue;
+		}
+		picked.push_back(&set);
+	}
+	script::TowerFoe foe{id, trainer.trainerClass, {}};
+	const std::uint32_t low = script::towerDraw(w.random);
+	const std::uint32_t trainerId = low | std::uint32_t{script::towerDraw(w.random)} << kHalf;
+	const auto ivStep = std::ranges::find_if(kIvs, [&](const IvStep &v) { return id < v.below; });
+	const std::uint8_t ivs = ivStep == kIvs.end() ? kTopIvs : ivStep->ivs;
+	for (std::size_t k = 0; k < picked.size(); ++k) {
+		const formats::frontier::FacilitySet &set = *picked[k];
+		script::TowerFoeMon &p = foe.team[k];
+		p.species = set.species;
+		p.form = set.form;
+		p.item = itemTries >= kItemTries ? kReplacedItems[k] : set.item;
+		p.moves = set.moves;
+		p.trainerId = trainerId;
+		const auto shiny = [&](std::uint32_t pid) {
+			return ((trainerId >> kHalf ^ (trainerId & 0xFFFF) ^ pid >> kHalf ^ (pid & 0xFFFF)) & 0xFFFF) < kShinyBelow;
+		};
+		do {
+			const std::uint32_t lo = script::towerDraw(w.random);
+			p.personality = lo | std::uint32_t{script::towerDraw(w.random)} << kHalf;
+		} while (p.personality % kNatures != set.nature || shiny(p.personality));
+		p.ivs = ivs;
+		const unsigned flagged = static_cast<unsigned>(std::popcount(set.effortStats));
+		for (std::size_t stat = 0; stat < script::kTowerStats; ++stat) {
+			p.effort[stat] = static_cast<std::uint8_t>(
+				(set.effortStats >> stat & 1) != 0 ? std::min(kEffortTotal / flagged, kEffortMost) : 0);
+		}
+		p.friendship = std::ranges::contains(set.moves, kFrustration) ? 0 : kFullFriendship;
+	}
+	w.foes = {foe, script::TowerFoe{}};
+	return {};
+}
 
 void addTower(Commands &c) {
 	c.set(kTowerScene, onTowerScene);

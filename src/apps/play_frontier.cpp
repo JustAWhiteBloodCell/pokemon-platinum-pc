@@ -9,6 +9,26 @@ namespace {
 constexpr rom::CodeTable kSceneTable{104, 0x116B4};  // frontier-scripts.md, Scenes
 constexpr const char *kScriptArchive = "frontier/script/fr_script.narc";
 constexpr rom::CodeTable kPartnerLooks{104, 0x11FB4};  // frontier-scripts.md, The Battle Tower's 132
+constexpr const char *kTowerTrainers = "battle/b_pl_tower/pl_btdtr.narc", *kTowerSets = "battle/b_pl_tower/pl_btdpm.narc";
+
+// Every member of `archive`, read by `read`.
+template <typename T, typename Read>
+rom::Result<std::vector<T>> readAll(const fs::Tree &tree, const char *archive, Read read) {
+	auto members = tree.archive(archive);
+	if (!members) {
+		return std::unexpected(members.error());
+	}
+	std::vector<T> out;
+	for (std::size_t i = 0; i < members->size(); ++i) {
+		auto bytes = tree.member(archive, i);
+		auto item = bytes ? read(*bytes) : std::unexpected(bytes.error());
+		if (!item) {
+			return std::unexpected(rom::Error{std::format("{} member {}: {}", archive, i, item.error().message)});
+		}
+		out.push_back(std::move(*item));
+	}
+	return out;
+}
 
 script::Result<rom::Bytes> fileOf(const FrontierData &data, std::uint16_t file) {
 	if (file >= data.files.size()) {
@@ -50,6 +70,15 @@ rom::Result<FrontierData> readFrontierData(const rom::Image &image, const fs::Tr
 	for (std::size_t i = 0; i < out.partnerLooks.size(); ++i) {
 		out.partnerLooks[i] = rom::le16(*looks, 2 * i);
 	}
+	auto trainers = readAll<formats::frontier::FacilityTrainer>(tree, kTowerTrainers,
+																 formats::frontier::readFacilityTrainer);
+	auto sets = trainers ? readAll<formats::frontier::FacilitySet>(tree, kTowerSets, formats::frontier::readFacilitySet)
+						 : std::unexpected(trainers.error());
+	if (!sets) {
+		return std::unexpected(sets.error());
+	}
+	out.towerTrainers = std::move(*trainers);
+	out.towerSets = std::move(*sets);
 	auto animations = frontier::readSceneAnimations(image, tree);
 	if (!animations) {
 		return std::unexpected(animations.error());

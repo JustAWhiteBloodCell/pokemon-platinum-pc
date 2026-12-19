@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "formats/frontier_script.h"
+#include "formats/frontier_sets.h"
 #include "formats/gamescript.h"
 #include "rom/bytes.h"
 #include "rom/rom.h"
@@ -407,6 +408,12 @@ struct Input {
 	// The Tower partners' looks, overlay 104's table at file offset 0x11FB4 (8 u16), which the Frontier's 132 0x37 1
 	// reads in mode 2; empty where no ROM gives it, and that case then fails.
 	std::optional<std::array<std::uint16_t, kTowerPartners>> towerPartnerLooks = {};
+	// The Tower's trainers and sets (frontier-sets.md), which the Frontier's 132 0x28 builds foe teams from.
+	struct FacilitySets {
+		std::span<const formats::frontier::FacilityTrainer> trainers;
+		std::span<const formats::frontier::FacilitySet> sets;
+	};
+	std::optional<FacilitySets> towerSets = {};
 	std::optional<std::uint16_t> frontierMarks = {};
 	// The game clock in seconds since 1 January 2000, as the save's clock fields count, asked by 803; none where no
 	// clock is given.

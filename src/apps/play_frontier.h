@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "formats/frontier_script.h"
+#include "formats/frontier_sets.h"
 #include "frontier/animations.h"
 #include "frontier/engine.h"
 #include "fs/tree.h"
@@ -18,6 +19,8 @@ struct FrontierData {
 	std::vector<std::vector<std::uint8_t>> files;      // fr_script.narc's members
 	frontier::SceneAnimations animations;
 	std::array<std::uint16_t, script::kTowerPartners> partnerLooks{};  // 132 0x37 1's
+	std::vector<formats::frontier::FacilityTrainer> towerTrainers;     // 132 0x28's
+	std::vector<formats::frontier::FacilitySet> towerSets;
 	frontier::Commands commands = frontier::Commands::engine();
 };
 

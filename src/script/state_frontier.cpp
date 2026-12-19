@@ -76,6 +76,25 @@ void saveTower(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.towerFlags.value_or(0), 2);
 	put(out, s.towerDaySeed ? 1 : 0, 1);
 	put(out, s.towerDaySeed.value_or(0), 4);
+	for (const TowerFoe &f : w.foes) {
+		put(out, f.trainer, 2);
+		put(out, f.trainerClass, 2);
+		for (const TowerFoeMon &p : f.team) {
+			put(out, p.species, 2);
+			put(out, p.form, 1);
+			put(out, p.item, 2);
+			for (const std::uint16_t move : p.moves) {
+				put(out, move, 2);
+			}
+			put(out, p.trainerId, 4);
+			put(out, p.personality, 4);
+			put(out, p.ivs, 1);
+			for (const std::uint8_t e : p.effort) {
+				put(out, e, 1);
+			}
+			put(out, p.friendship, 1);
+		}
+	}
 }
 
 Result<void> loadTower(Reader &r, ScriptState &s) {
@@ -103,6 +122,25 @@ Result<void> loadTower(Reader &r, ScriptState &s) {
 	const auto seeded = r.get(1), seed = r.get(4);
 	if (seeded == 1) {
 		s.towerDaySeed = static_cast<std::uint32_t>(seed);
+	}
+	for (TowerFoe &f : w.foes) {
+		f.trainer = static_cast<std::uint16_t>(r.get(2));
+		f.trainerClass = static_cast<std::uint16_t>(r.get(2));
+		for (TowerFoeMon &p : f.team) {
+			p.species = static_cast<std::uint16_t>(r.get(2));
+			p.form = static_cast<std::uint8_t>(r.get(1));
+			p.item = static_cast<std::uint16_t>(r.get(2));
+			for (std::uint16_t &move : p.moves) {
+				move = static_cast<std::uint16_t>(r.get(2));
+			}
+			p.trainerId = static_cast<std::uint32_t>(r.get(4));
+			p.personality = static_cast<std::uint32_t>(r.get(4));
+			p.ivs = static_cast<std::uint8_t>(r.get(1));
+			for (std::uint8_t &e : p.effort) {
+				e = static_cast<std::uint8_t>(r.get(1));
+			}
+			p.friendship = static_cast<std::uint8_t>(r.get(1));
+		}
 	}
 	if (made > 1 || flagged > 1 || seeded > 1) {
 		return fail("the script state has a bad Battle Tower part");

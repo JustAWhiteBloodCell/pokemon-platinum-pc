@@ -115,6 +115,9 @@ add_test(NAME frontier_script COMMAND frontier_script_test)
 add_executable(frontier_sets_test tests/frontier_sets_test.cpp)
 target_link_libraries(frontier_sets_test PRIVATE pt_frontier_formats pt_fs)
 add_test(NAME frontier_sets COMMAND frontier_sets_test)
+add_executable(frontier_tower_test tests/frontier_tower_test.cpp)
+target_link_libraries(frontier_tower_test PRIVATE pt_frontier)
+add_test(NAME frontier_tower COMMAND frontier_tower_test)
 # Running the game's scripts: contexts, variables, flags and command meanings (docs/design/script-runner.md).
 add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp src/script/state_frontier.cpp src/script/state_items.cpp
 	src/script/state_screens.cpp src/script/state_ribbons.cpp src/script/state_records.cpp src/script/runner.cpp src/script/command_parts.cpp

@@ -41,9 +41,31 @@ constexpr bool towerCaseEmpty(std::uint16_t s) {
 // The Battle Tower's work block, which 475 makes and 476 frees (script-commands/400-499.md, Commands 474-478): the
 // game keeps it in memory while the player is in the Tower; its offsets are the game's.
 inline constexpr std::size_t kTowerTrainers = 14, kTowerSlots = 4, kTowerPartners = 8;
-inline constexpr std::uint8_t kNoTowerSlot = 0xFF;
 inline constexpr std::uint16_t kNoTowerTrainer = 0xFFFF;
+inline constexpr std::uint8_t kNoTowerSlot = 0xFF;
 inline constexpr std::size_t kTowerChallengeBytes = 0x3C, kTowerPointsBytes = 0x18, kFrontierRecordCount = 100;
+// A foe's Pokémon as the Frontier's 132 0x28 makes it (frontier-scripts.md, The Battle Tower's 132): its ability is
+// the species' second when it has one and the personality is odd, else its first; its level is 50 in battle.
+inline constexpr std::size_t kTowerFoes = 2, kTowerTeam = 4, kTowerStats = 6, kTowerMoves = 4;
+struct TowerFoeMon {
+	std::uint16_t species = 0;
+	std::uint8_t form = 0;
+	std::uint16_t item = 0;
+	std::array<std::uint16_t, kTowerMoves> moves{};
+	std::uint32_t trainerId = 0;    // the team's, two draws: low half, then high half
+	std::uint32_t personality = 0;  // its nature the set's, and not shiny for trainerId
+	std::uint8_t ivs = 0;           // all six
+	std::array<std::uint8_t, kTowerStats> effort{};
+	std::uint8_t friendship = 0;
+	bool operator==(const TowerFoeMon &) const = default;
+};
+struct TowerFoe {
+	std::uint16_t trainer = kNoTowerTrainer;
+	std::uint16_t trainerClass = 0;
+	std::array<TowerFoeMon, kTowerTeam> team{};  // the first partySize
+	bool operator==(const TowerFoe &) const = default;
+};
+
 struct TowerWork {
 	std::uint32_t random = 0;      // + 8, the Tower's own generator
 	std::uint8_t battle = 1;       // + 0xC, the battle in the set, from 1
@@ -56,6 +78,7 @@ struct TowerWork {
 	std::uint16_t setsPlayed = 0;  // + 0x1C, the mode's counter in the points record
 	std::array<std::uint8_t, kTowerSlots> slots{kNoTowerSlot, kNoTowerSlot, kNoTowerSlot, kNoTowerSlot};  // + 0x2A
 	std::array<std::uint16_t, kTowerTrainers> trainers{};  // + 0x3E, the set's trainers, kNoTowerTrainer not drawn
+	std::array<TowerFoe, kTowerFoes> foes{};               // + 0x78, the battle's foes, 0x110 bytes each in the game
 	bool operator==(const TowerWork &) const = default;
 };
 
@@ -96,14 +119,15 @@ enum class TowerSceneCase : std::uint16_t {
 	Mode = 0x2B,       // W + 0xF
 	SetPrint = 0x2C,   // bits 1-2 of W + 0x10 = V
 	Look = 0x37,       // a person's look by V
+	FoeTeam = 0x28,    // the battle's foe team, from the Tower's sets
 	ClearLink = 0x3A,  // the link message cleared (not kept)
 	LinkReady = 0x3B,  // a link state marked (not kept)
 	NoBlock = 0x64,    // 1 with no work block
 };
-inline constexpr std::array<TowerSceneCase, 11> kMadeTowerSceneCases{
-	TowerSceneCase::SaveReturn, TowerSceneCase::Battle,   TowerSceneCase::Won,       TowerSceneCase::SetOver,
-	TowerSceneCase::Streak,     TowerSceneCase::Mode,     TowerSceneCase::SetPrint,  TowerSceneCase::Look,
-	TowerSceneCase::ClearLink,  TowerSceneCase::LinkReady, TowerSceneCase::NoBlock};
+inline constexpr std::array<TowerSceneCase, 12> kMadeTowerSceneCases{
+	TowerSceneCase::SaveReturn, TowerSceneCase::Battle,    TowerSceneCase::Won,      TowerSceneCase::SetOver,
+	TowerSceneCase::Streak,     TowerSceneCase::FoeTeam,   TowerSceneCase::Mode,     TowerSceneCase::SetPrint,
+	TowerSceneCase::Look,       TowerSceneCase::ClearLink, TowerSceneCase::LinkReady, TowerSceneCase::NoBlock};
 
 constexpr bool towerSceneCaseMade(std::uint16_t s) {
 	return std::ranges::contains(kMadeTowerSceneCases, static_cast<TowerSceneCase>(s));
