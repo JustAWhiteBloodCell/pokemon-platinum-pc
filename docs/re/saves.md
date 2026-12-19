@@ -380,7 +380,8 @@ the two blocks follow each other in a half. Offsets are from the block's start.
 | 0x121C6 | 1 | The wallpapers command 585's phrases unlocked, a bit each (script-commands/500-599.md, Command 585) | `confirmed` in RAM (block 1 at 0x0228B0DC) by `tools/harness/script_tv_phrases.py`; not changed in a save file and loaded |
 
 The 18 × 0xFF0 bytes leave 0x1C after each box's 30 entries (their meaning is not read); a new game's block 1 is in
-[new-game.md](new-game.md).
+[new-game.md](new-game.md). `formats::Save` reads the names and wallpapers (`boxNames`, `wallpapers`) and writes them
+back (`save_test`, `boxes`; src/formats/save_boxes.cpp); play does not change them yet.
 
 **Empty slots** (`confirmed`). An empty slot, in a box or in the party past its count, holds an all-zero entry with
 personality 0 and checksum 0, encrypted as any entry is: its sections are the generator's stream from seed 0. All 6

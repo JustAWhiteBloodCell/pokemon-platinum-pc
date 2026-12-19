@@ -191,6 +191,9 @@ struct ItemSlot {
 // a party entry without its battle values, from +4, a box every 0xFF0 bytes.
 inline constexpr std::size_t boxCount = 18, boxSlots = 30, boxEntrySize = 0x88;
 inline constexpr std::size_t currentBoxAt = 0, boxesAt = 4, boxStride = 0xFF0;
+// Then each box's name, 20 character codes (0xFFFF ends it, zeros after), and each box's wallpaper, a byte.
+inline constexpr std::size_t boxNamesAt = 0x11EE4, boxNameLength = 20, boxWallpapersAt = 0x121B4;
+using BoxName = std::array<std::uint16_t, boxNameLength>;
 
 // One 136-byte box entry, as readPartyMember with its battle values all 0. Refuses as readPartyMember does.
 Result<PartyMember> readBoxMember(Bytes entry);
@@ -209,6 +212,9 @@ struct DayCareSlot {
 struct Save;
 // The slots and the waiting egg from block 0's bytes, and into them. Reading refuses a damaged entry.
 Result<void> readDayCare(Bytes block0, Save &s);
+// Block 1's current box, slots, names and wallpapers (save_boxes.cpp); the block without its footer.
+Result<void> readBoxBlock(Bytes storage, Save &s);
+void writeBoxBlock(std::uint8_t *storage, const Save &s);
 void writeDayCare(std::uint8_t *block0, const Save &s);
 
 // Save section 0x19, at block 0 + 0x7F24 (saves.md, Block 0): the swarm word, the Mansion garden's picks, 539's mark
@@ -408,6 +414,8 @@ struct Save {
 	// The PC's current box and every box slot, box by box; an all-zero slot, or one whose species is 0, is empty.
 	std::uint32_t currentBox = 0;
 	std::vector<std::optional<PartyMember>> boxes = std::vector<std::optional<PartyMember>>(boxCount * boxSlots);
+	std::array<BoxName, boxCount> boxNames{};
+	std::array<std::uint8_t, boxCount> wallpapers{};
 
 	const std::vector<ItemSlot> &pocket(Pocket p) const { return pockets[static_cast<std::size_t>(p)]; }
 	// How many of `item` the bag holds, over every pocket.

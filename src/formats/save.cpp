@@ -15,8 +15,6 @@ using rom::le16, rom::le32;
 constexpr std::size_t coinsAt = 0x88;  // section 1 + 0x24 (section 1 starts at block 0 + 0x64)
 // Section 0 + 0x48, the byte 684 sets (script-commands/600-699.md, Command 684).
 constexpr std::size_t giftPhraseAt = 0x48;
-// Block 1's byte of the wallpapers 585's phrases unlocked, a bit each (script-commands/500-599.md, Command 585).
-constexpr std::size_t phraseWallpapersAt = 0x121C6;
 // Section 17's records: the names at + 0 and + 0x10, the gender at + 0x20, the byte at + 0x21, the id at + 0x24 and
 // the word at + 0x28.
 constexpr std::size_t groupsAt = 0x5610, groupRecordBytes = 0x2C, groupLeaderAt = 0x10, groupGenderAt = 0x20,
@@ -525,24 +523,6 @@ std::array<std::uint8_t, partyEntrySize> writePartyMember(const PartyMember &m) 
 	return e;
 }
 
-Result<PartyMember> readBoxMember(Bytes entry) {
-	if (entry.size() != boxEntrySize)
-		return fail(std::format("save: a box entry of {} bytes, not {}", entry.size(), boxEntrySize));
-	std::array<std::uint8_t, partyEntrySize> whole{};
-	std::copy(entry.begin(), entry.end(), whole.begin());
-	auto m = readPartyMember(whole);
-	if (m)
-		m->battle.fill(0);
-	return m;
-}
-
-std::array<std::uint8_t, boxEntrySize> writeBoxMember(const PartyMember &m) {
-	const auto whole = writePartyMember(m);
-	std::array<std::uint8_t, boxEntrySize> e{};
-	std::copy_n(whole.begin(), boxEntrySize, e.begin());
-	return e;
-}
-
 Result<Save> readSave(Bytes file) {
 	if (file.size() != saveChipSize && file.size() != saveChipSize + desmumeFooterSize)
 		return fail(std::format("save: {} bytes, not a chip of {:#x} (or that and DeSmuME's {} more)", file.size(),
@@ -568,25 +548,8 @@ Result<Save> readSave(Bytes file) {
 	if (auto read = readBlockInto(b, s); !read)
 		return std::unexpected(read.error());
 	Bytes storage = chip.subspan(s.half * saveHalfSize + saveBlockOffset[1], saveBlockSize[1] - saveFooterSize);
-	s.currentBox = le32(storage, currentBoxAt);
-	if (!fits(storage, phraseWallpapersAt, 1))
-		return fail("save: block 1 ends before its wallpapers' byte");
-	s.phraseWallpapers = storage[phraseWallpapersAt];
-	if (s.currentBox >= boxCount)
-		return fail(std::format("save: the current box is {}, past the last", s.currentBox));
-	for (std::size_t i = 0; i < s.boxes.size(); ++i) {
-		const std::size_t at = boxesAt + boxStride * (i / boxSlots) + boxEntrySize * (i % boxSlots);
-		if (!fits(storage, at, boxEntrySize))
-			return fail("save: the boxes run past block 1");
-		const Bytes e = storage.subspan(at, boxEntrySize);
-		if (std::all_of(e.begin(), e.end(), [](std::uint8_t v) { return v == 0; }))
-			continue;
-		auto m = readBoxMember(e);
-		if (!m)
-			return fail(std::format("box {} slot {}: {}", i / boxSlots, i % boxSlots, m.error().message));
-		if (m->species() != 0)
-			s.boxes[i] = *m;
-	}
+	if (auto read = readBoxBlock(storage, s); !read)
+		return std::unexpected(read.error());
 	return s;
 }
 
@@ -745,13 +708,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	std::copy(s.flags.begin(), s.flags.end(), b + flagsAt);
 
 	std::uint8_t *storage = b + saveBlockOffset[1];
-	put32(storage + currentBoxAt, s.currentBox);
-	storage[phraseWallpapersAt] = s.phraseWallpapers;
-	for (std::size_t i = 0; i < s.boxes.size(); ++i) {
-		std::uint8_t *at = storage + boxesAt + boxStride * (i / boxSlots) + boxEntrySize * (i % boxSlots);
-		const auto e = writeBoxMember(s.boxes[i] ? *s.boxes[i] : PartyMember{});
-		std::copy(e.begin(), e.end(), at);
-	}
+	writeBoxBlock(storage, s);
 	for (std::size_t id = 0; id < 2; ++id) {
 		std::uint8_t *block = b + saveBlockOffset[id];
 		const std::size_t at = saveBlockSize[id] - saveFooterSize;

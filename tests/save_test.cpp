@@ -431,11 +431,18 @@ void boxes() {
 	s->boxes[formats::boxCount * formats::boxSlots - 1] = boxed;
 	s->boxes[3 * formats::boxSlots + 2].reset();
 	s->currentBox = 17;
+	// Box 2's name and wallpaper, read from block 1 + 0x11EE4 + 2 × 0x28 and + 0x121B4 + 2, written back.
+	s->boxNames[2] = {0x12B, 0x12C, 0xFFFF};
+	s->wallpapers[2] = 7;
 	auto out = formats::writeSave(c, *s);
 	PT_CHECK(out.has_value());
 	if (!out)
 		return;
 	auto r = formats::readSave(*out);
+	PT_CHECK(r && r->boxNames[2][1] == 0x12C && r->boxNames[2][2] == 0xFFFF && r->wallpapers[2] == 7 &&
+	         r->wallpapers[3] == 0);
+	PT_CHECK(out->at(saveBlockOffset[1] + formats::boxNamesAt + 2 * 0x28) == 0x2B &&
+	         out->at(saveBlockOffset[1] + formats::boxWallpapersAt + 2) == 7);
 	PT_CHECK(r && r->half == 0 && r->currentBox == 17 && !r->boxes[3 * formats::boxSlots + 2] &&
 	         r->boxes.back() && r->boxes.back()->personality == 0x01020304);
 	// A vacated slot holds the blank entry, as the game's empty slots do; so do the party's past its count.
