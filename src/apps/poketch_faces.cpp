@@ -2,7 +2,9 @@
 
 #include "apps/poketch_parts.h"
 
+#include <cmath>
 #include <cstdlib>
+#include <numbers>
 #include <string>
 
 #include "apps/menu_draw.h"
@@ -343,6 +345,39 @@ void pokemonList(render::Picture &out, const formats::Font &font, const PoketchS
 	}
 }
 
+// 11, the analog watch: a dial with twelve marks, the hour hand and the minute hand, from the face's middle.
+constexpr int kDialX = kFaceLeft + kFaceWidth / 2, kDialY = kFaceTop + kFaceHeight / 2, kDialRadius = 38;
+constexpr int kMinuteHand = 30, kHourHand = 18, kHourMark = 3;
+constexpr int kMinutesAround = 60, kHoursAround = 12;
+
+// The point `length` from the dial's middle at `turns` of a full turn clockwise from twelve.
+std::array<int, 2> onDial(double turns, int length) {
+	const double angle = turns * 2 * std::numbers::pi;
+	return {kDialX + static_cast<int>(std::lround(std::sin(angle) * length)),
+			kDialY - static_cast<int>(std::lround(std::cos(angle) * length))};
+}
+
+// A line two pixels wide from the dial's middle to `to`.
+void hand(render::Picture &out, std::array<int, 2> to) {
+	const int dx = to[0] - kDialX, dy = to[1] - kDialY;
+	const int steps = std::max(std::abs(dx), std::abs(dy));
+	for (int k = 0; k <= steps; ++k) {
+		const int x = kDialX + (steps == 0 ? 0 : dx * k / steps), y = kDialY + (steps == 0 ? 0 : dy * k / steps);
+		fill(out, x, y, 2, 2, kMark);
+	}
+}
+
+void analogWatch(render::Picture &out, const formats::Font &, const PoketchScreen &, const sim::watch::Watch &,
+				 const PoketchText &text) {
+	for (int h = 0; h < kHoursAround; ++h) {
+		const auto at = onDial(static_cast<double>(h) / kHoursAround, kDialRadius - kHourMark);
+		fill(out, at[0] - 1, at[1] - 1, kHourMark, kHourMark, kMark);
+	}
+	const int minute = text.now.minute % kMinutesAround;
+	hand(out, onDial(static_cast<double>(minute) / kMinutesAround, kMinuteHand));
+	hand(out, onDial((text.now.hour % kHoursAround + static_cast<double>(minute) / kMinutesAround) / kHoursAround, kHourHand));
+}
+
 // By app number; the others are not built yet (poketch.md, Order of work).
 const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
 	std::array<AppPanel, sim::watch::kApps> out{};
@@ -352,6 +387,7 @@ const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
 	out[static_cast<std::size_t>(App::MemoPad)] = {memoPad, kMemoKeys, memoPress, stepMemo};
 	out[static_cast<std::size_t>(App::Pedometer)] = {pedometer, kPedometerKeys, pedometerPress, stepButtons};
 	out[static_cast<std::size_t>(App::PokemonList)] = {pokemonList, {}, nullptr, nullptr};
+	out[static_cast<std::size_t>(App::AnalogWatch)] = {analogWatch, {}, nullptr, nullptr};
 	return out;
 }();
 

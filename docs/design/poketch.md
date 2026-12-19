@@ -2,7 +2,7 @@
 
 The Pokétch on the PC (pc.md R2, controls.md, The PC interface): what the game keeps, what the simulation does with it,
 and the panel that shows it on the one picture. In part built: `sim::watch` (apps, paging, the pedometer;
-`watch_test`) and the panel's screen and picture with the faces of apps 0-4 (`apps::stepPoketch`,
+`watch_test`) and the panel's screen and picture with the faces of apps 0-4 and 11 (`apps::stepPoketch`,
 `apps::poketchPicture`; `poketch_screen_test`), not yet reachable in play: the state, the save and play's step do not hold them yet. The Controls row counts the Pokétch as one of its
 seven parts; it is done when the panel and the 23 apps a game without gifts can hold (0-22) work with the keyboard, the
 mouse and the pad, each with a test.
@@ -49,7 +49,8 @@ does not play. No app is ever taken away.
 - The calculator (1) adds, takes away, multiplies and divides whole numbers of up to ten digits, left to right, and
   shows E past that or on dividing by 0 until C; this is our own, not compared with the game's. The memo pad (2) is a
   40 by 32 dot drawing with a pen, an eraser and CLEAR: the mouse draws while its button is held over it; with focus,
-  Up from the buttons puts the keys on the drawing, where the directions move the pen and Confirm draws. The pedometer (3)
+  Up from the buttons puts the keys on the drawing, where the directions move the pen and Confirm draws. The analog
+  watch (11) is a dial with twelve marks and its hour and minute hands. The pedometer (3)
   shows the steps in five digits over RESET, which asks the game to set them to 0. The Pokémon list (4) shows each
   member's name (EGG for an egg), an HP bar coloured by what is left (half or less, a fifth or less: our own
   thresholds) and a mark for a held item. Each app's face, buttons and press are one entry of a table by app number

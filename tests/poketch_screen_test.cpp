@@ -126,6 +126,22 @@ void buttons() {
 	PT_CHECK(s.button == 0);
 }
 
+// The analog watch at 3:00: the minute hand up, the hour hand right, nothing left of the middle.
+void analogWatch() {
+	const formats::Font font;
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::AnalogWatch;
+	apps::PoketchText text;
+	text.now.hour = 15;
+	text.now.minute = 0;
+	const render::Picture p = apps::poketchPicture(font, shownScreen(false), w, text);
+	const auto face = pixel(p, 7, 21);
+	// The dial's middle is the face's: (48, 67).
+	PT_CHECK(pixel(p, 48, 67 - 20) != face && pixel(p, 48 + 12, 67) != face);
+	PT_CHECK(pixel(p, 48 - 12, 67) == face && pixel(p, 48, 67 + 12) == face);
+}
+
 // The memo pad: the keys move the pen and draw, Down past the bottom goes back to the buttons; the mouse draws while
 // held; the eraser and CLEAR.
 void memoPad() {
@@ -203,6 +219,7 @@ int main() {
 	calculator();
 	buttons();
 	memoPad();
+	analogWatch();
 	pedometer();
 	pokemonList();
 	return test::finish("poketch_screen_test");
