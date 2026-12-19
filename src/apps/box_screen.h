@@ -82,6 +82,14 @@ enum class BoxEntry : std::uint8_t {
 enum class BoxButton : std::uint8_t { Party, Close, Exit, Title };
 // Compare's pages: stats and moves (the conditions' graph between them is not made).
 enum class ComparePage : std::uint8_t { Stats, Moves };
+// What the mouse is over (controls.md, Party, bag, Pokédex, boxes, the trainer card; boxSpotAt): a place of the
+// cursor (a party member, a box slot or a button, by the cursor's own numbering), a row of the menu, YES (0) or NO
+// (1), or the box chooser's left part, middle or right part.
+struct BoxSpot {
+	enum class Kind : std::uint8_t { Cursor, MenuRow, Answer, ChooserLeft, ChooserMiddle, ChooserRight } kind;
+	std::uint8_t at = 0;
+};
+
 // The Pokémon move mode holds: a party member or a slot.
 struct BoxHeld {
 	std::uint16_t index = 0;
@@ -97,6 +105,11 @@ public:
 	// asks to continue. In compare, Menu (the DS's touch panel, docs/design/pc.md) shows the panel and turns its
 	// page, then hides it.
 	void step(const input::Actions &pressed);
+	// The mouse, as presses for the next step (controls.md): moving over a place, a menu row or YES/NO puts the
+	// cursor there; a click there also presses Confirm. The chooser's parts press Left, Confirm and Right; a click on
+	// a message waiting alone presses Confirm. `spot`: what the pointer is over, from boxSpotAt.
+	[[nodiscard]] input::Actions pointed(input::Actions pressed, const std::optional<BoxSpot> &spot,
+										 const input::Pointer &pointer);
 	// The request, once, after a pick asked for it; then the screen waits for answer().
 	[[nodiscard]] std::optional<BoxRequest> request();
 	// The request's outcome: refused, the refusal's message is shown; done, `now` is shown.

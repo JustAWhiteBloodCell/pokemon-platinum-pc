@@ -37,10 +37,25 @@ void party() {
 	PT_CHECK(apps::pointedParty(cursor, 3, {}, at(16 * 8 + 40, 7 * 8 + 20, true)) == input::Actions{} && cursor == 3);
 }
 
+// A menu window's rows from 8 under its top, 16 high; moving over one puts the cursor there, a click confirms; a
+// click while a message waits goes on.
+void rows() {
+	PT_CHECK(apps::pointing::rowAt(at(50, 8 + 16 + 3, false), 40, 0, 80, 3) == 1u);
+	PT_CHECK(!apps::pointing::rowAt(at(50, 4, false), 40, 0, 80, 3) && !apps::pointing::rowAt(at(20, 12, false), 40, 0, 80, 3));
+	std::uint8_t cursor = 0;
+	PT_CHECK(apps::pointing::pickRow(cursor, std::optional<std::size_t>{2}, {}, at(0, 0, false, true)) ==
+				 input::Actions{} && cursor == 2);
+	PT_CHECK(apps::pointing::pickRow(cursor, std::optional<std::size_t>{1}, {}, at(0, 0, true)) ==
+				 press(input::Action::Confirm) && cursor == 1);
+	PT_CHECK(apps::pointing::goesOn({}, at(5, 5, true)) == press(input::Action::Confirm));
+	PT_CHECK(apps::pointing::goesOn({}, at(5, 5, false)) == input::Actions{});
+}
+
 }  // namespace
 
 int main() {
 	spots();
+	rows();
 	party();
 	return test::finish("pointing_test");
 }

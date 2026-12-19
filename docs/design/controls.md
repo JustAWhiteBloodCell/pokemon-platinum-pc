@@ -145,15 +145,10 @@ keyboard, mouse and gamepad; touch-only things of the game get an action or a cl
 from the game's state, never from the lower screen's picture.
 
 The README's Controls row counts the seven parts below, each done when it works as its paragraph says, with the
-keyboard, the mouse and the pad. 5 of 7 are done: the engine's controls screen, names, the touches the game asks
-for, battle commands, and the Pokétch: its panel in play and its 23 apps, each with a test (`poketch_screen_test`,
+keyboard, the mouse and the pad. 6 of 7 are done: the engine's controls screen, names, the touches the game asks
+for, battle commands, the party, bag, Pokédex, boxes and trainer card (below), and the Pokétch: its panel in play and its 23 apps, each with a test (`poketch_screen_test`,
 `watch_test`, `play_saves_test`), paging and the pedometer checked on the DS ([poketch.md](poketch.md), Harness
 checks); its panel keeps the engine's colours whatever the color changer keeps (O91). Not done:
-- party, bag, Pokédex, boxes and the trainer card: each is a screen of its own on the one picture (field-menus.md,
-  pocket-screen.md, pokedex-screen.md, boxes.md, trainer-card.md), worked with keys and the pad; the mouse works the
-  trainer card, the Pokédex, the bag and the party's picks (`apps::pointing`, trainer-card.md,
-  pokedex-screen.md, pocket-screen.md, field-menus.md); not yet the boxes, the party's moves' lists or its contest
-  menu;
 - text and choices: the field's yes/no and choice menus are drawn beside the box on the main picture
   (field-menus.md), but which prompts the game puts on its lower screen is not surveyed.
 
@@ -180,8 +175,19 @@ checks); its panel keeps the engine's colours whatever the color changer keeps (
 - **The Pokétch.** A panel at the side, shown and hidden with its own action, its apps paged with two more; the
   apps that are touched (counter, memo, dowsing) get clicks and keys. The field goes on while it is open, as on the DS.
 - **Party, bag, Pokédex, boxes, the trainer card.** Windows over the field, one at a time, keyboard first: lists move
-  with directions, tabs (bag pockets, box pages) with left and right, sorting and moving by drag with
-  the mouse. The game's rules for what can be done where stay the game's; the window only lays them out.
+  with directions, tabs (bag pockets, box pages) with left and right. The game's rules for what can be done where
+  stay the game's; the window only lays them out.
+
+  How (built): `FieldMenus` takes the step's pointer and gives it to the open screen, which turns it into the presses
+  a touch there stands for, by the places it draws things at (`apps::pointing`: spots, a menu window's rows, a click
+  that goes on past a message); the simulation sees only the presses. Moving over an entry moves the cursor, a click
+  also presses Confirm, and the right mouse button is `cancel` by default. Each screen's own page says what its
+  clicks do: the trainer card (trainer-card.md), the Pokédex (pokedex-screen.md), the bag (pocket-screen.md), the
+  party (field-menus.md). The boxes (171's screen): `boxSpotAt` finds the member, slot, button, menu row, YES or NO
+  under the pointer, or the chooser's left quarter, middle or right quarter, and `BoxScreen::pointed` moves the
+  cursor there and presses Confirm on a click (Left and Right on the chooser's ends); tested in `box_screen_test`
+  (`points`). Not built: moving Pokémon by drag; a held mark or item moves by clicks as by keys. Each is tested on
+  synthetic input, and in play by `field_menu_test` (`teachByMouse`); not yet with a real mouse in a window.
 - **Text and choices.** Dialogue stays in the game's box on the main picture; yes/no and multiple choice prompts that
   the game puts on the lower screen move beside the box.
 - **Engine.** Speed, render mode, screens and saves in a small overlay; the controls screen (above) rebinds by

@@ -23,6 +23,17 @@ namespace pt::apps {
 
 namespace {
 
+// A menu window at the picture's right, `columns` wide inside its frame: its width.
+constexpr int kTilePixels = 8;
+constexpr int rightWindowWidth(std::uint32_t columns) { return static_cast<int>(columns + 2) * kTilePixels; }
+
+// The bag's and the party screen's YES/NO window, at tile (23, 13) (pocket_screen_menu.h): its row under the mouse.
+std::optional<std::size_t> yesNoRow(const input::Pointer &pointer) {
+	return pointing::rowAt(pointer, (kTrashYesNoColumn - 1) * kTilePixels, (kTrashYesNoRow - 1) * kTilePixels,
+						   (kTrashYesNoWidth + 2) * kTilePixels, 2);
+}
+
+
 // The repels' messages in bank 7 (field-menus.md, Repel): used, and refused while one works.
 constexpr std::uint16_t kFieldItemBank = 7, kRepelUsedEntry = 61, kRepelWorksEntry = 62;
 
@@ -172,7 +183,17 @@ void FieldMenus::stepTeachInMenus(const std::vector<sim::battle::Battler> &party
 		if (teach_->stage > TeachStage::Choosing) {
 			++partyFrames_;
 		}
-		end = stepTeach(*teach_, *machineArt_, pressed, letterFrames_);
+		// The mouse: YES/NO while it is open, the moves' list at the top right while picking, else a click goes on.
+		const int listWidth = rightWindowWidth(kContestMenuColumns);
+		const input::Actions keys =
+			teach_->stage == TeachStage::Asking || teach_->asking
+				? pointing::pickRow(teach_->cursor, yesNoRow(pointer_), pressed, pointer_)
+			: teach_->stage == TeachStage::Picking
+				? pointing::pickRow(teach_->row,
+									pointing::rowAt(pointer_, pointing::kWidth - listWidth, 0, listWidth, kForgetRows),
+									pressed, pointer_)
+				: pointing::goesOn(pressed, pointer_);
+		end = stepTeach(*teach_, *machineArt_, keys, letterFrames_);
 	}
 	sounds_.insert(sounds_.end(), teach_->sounds.begin(), teach_->sounds.end());
 	teach_->sounds.clear();
@@ -203,7 +224,7 @@ void FieldMenus::stepMedicineInParty(const std::vector<sim::battle::Battler> &pa
 							shown ? members_[member]->name : std::vector<std::uint16_t>{}, letterFrames_);
 		}
 	} else {
-		end = stepMedicine(*medicine_, *medicineArt_, pressed, letterFrames_);
+		end = stepMedicine(*medicine_, *medicineArt_, pointing::goesOn(pressed, pointer_), letterFrames_);
 	}
 	sounds_.insert(sounds_.end(), medicine_->sounds.begin(), medicine_->sounds.end());
 	medicine_->sounds.clear();
@@ -251,7 +272,10 @@ void FieldMenus::stepGiveInParty(const std::vector<sim::battle::Battler> &party,
 							  shown ? members_[member]->name : std::vector<std::uint16_t>{}, letterFrames_);
 		}
 	} else {
-		end = stepGive(*give_, *giveArt_, *itemMenuArt_, pressed, letterFrames_);
+		const input::Actions keys = give_->stage == GiveStage::Switching
+										? pointing::pickRow(give_->cursor, yesNoRow(pointer_), pressed, pointer_)
+										: pointing::goesOn(pressed, pointer_);
+		end = stepGive(*give_, *giveArt_, *itemMenuArt_, keys, letterFrames_);
 	}
 	sounds_.insert(sounds_.end(), give_->sounds.begin(), give_->sounds.end());
 	give_->sounds.clear();
@@ -470,7 +494,15 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 	if (contestMenu_) {
 		++partyFrames_;
 		bool moved = false;
-		const std::optional<ContestItem> item = stepContestMenu(*contestMenu_, pressed, moved);
+		// The mouse: the menu's window at the picture's bottom right.
+		const std::size_t rows = contestItems(contestMenu_->able).size();
+		const int width = rightWindowWidth(kContestMenuColumns), height = static_cast<int>(2 * rows + 2) * kTilePixels;
+		const std::uint8_t before = contestMenu_->cursor;
+		const input::Actions keys = pointing::pickRow(
+			contestMenu_->cursor,
+			pointing::rowAt(pointer_, pointing::kWidth - width, pointing::kHeight - height, width, rows), pressed, pointer_);
+		const std::optional<ContestItem> item = stepContestMenu(*contestMenu_, keys, moved);
+		moved = moved || contestMenu_->cursor != before;
 		if (moved || item) {
 			sounds_.push_back(kChoiceSound);
 		}

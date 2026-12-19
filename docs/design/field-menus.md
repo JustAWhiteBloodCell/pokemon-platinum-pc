@@ -698,8 +698,9 @@ Our own (controls.md, Party, bag, Pokédex, boxes, the trainer card), hit by whe
 button is Cancel. Moving over a member's panel (16 x 6 tiles at `kPartyPanels`) puts the cursor there; a click on one,
 or on CANCEL's box (48 x 24 round (232, 176)), puts it there and presses Confirm (`pointedParty`, in every pick that
 moves the members' cursor: the menu's, GIVE's, medicine's, TMs'). A click on a row of a member's menu chooses it.
-Tested in `pointing_test`. Not yet by mouse: the contest's and Day Care's menu, and the moves' list of medicine and
-TMs.
+The contest's and Day Care's menu and a TM's moves' list (at the top right) take a row the same way; YES/NO
+(GIVE's switch, a TM's questions) takes a click on either; a message waiting for A goes on at a click. Tested in
+`pointing_test`, and in play by `field_menu_test` (`teachByMouse`: HM06 from the bag to Bidoof by clicks alone).
 
 ### A member's menu
 

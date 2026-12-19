@@ -90,6 +90,7 @@ void giveTiming(const fs::Tree &tree);
 void medicineTiming(const fs::Tree &tree);
 void giveInPlay(const rom::Image &image);
 void teachInPlay(const rom::Image &image);
+void teachByMouse(const rom::Image &image);
 void forgetInPlay(const rom::Image &image);
 
 }  // namespace pt::field_menu_test

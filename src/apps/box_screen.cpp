@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "apps/pointing.h"
+
 namespace pt::apps {
 namespace {
 
@@ -97,6 +99,46 @@ const Shown *BoxScreen::pokemon() const {
 	}
 	const auto &slot = shown_.slots[index()];
 	return slot ? &*slot : nullptr;
+}
+
+input::Actions BoxScreen::pointed(input::Actions p, const std::optional<BoxSpot> &spot, const input::Pointer &pointer) {
+	if (ended_ || waiting_) {
+		return p;
+	}
+	const auto confirmed = [&](input::Actions keys) { return pointer.clicked ? pointing::with(keys, Action::Confirm) : keys; };
+	const bool over = pointer.moved || pointer.clicked;
+	using Kind = BoxSpot::Kind;
+	if (answerCursor_) {
+		if (spot && spot->kind == Kind::Answer) {
+			answerCursor_ = over ? spot->at : *answerCursor_;
+			return confirmed(p);
+		}
+		return p;
+	}
+	if (choosing_) {
+		if (!pointer.clicked || !spot) {
+			return p;
+		}
+		return spot->kind == Kind::ChooserLeft	   ? pointing::with(p, Action::Left)
+			   : spot->kind == Kind::ChooserRight  ? pointing::with(p, Action::Right)
+			   : spot->kind == Kind::ChooserMiddle ? pointing::with(p, Action::Confirm)
+												   : p;
+	}
+	if (!menu_.empty()) {
+		if (spot && spot->kind == Kind::MenuRow && spot->at < menu_.size()) {
+			menuCursor_ = over ? spot->at : menuCursor_;
+			return confirmed(p);
+		}
+		return p;
+	}
+	if (message_) {
+		return pointer.clicked && pointer.at ? pointing::with(p, Action::Confirm) : p;
+	}
+	if (spot && spot->kind == Kind::Cursor) {
+		cursor_ = over ? spot->at : cursor_;
+		return confirmed(p);
+	}
+	return p;
 }
 
 void BoxScreen::step(const input::Actions &p) {

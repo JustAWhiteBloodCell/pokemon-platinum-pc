@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "apps/box_screen.h"
+#include "apps/box_view.h"
 #include "rom_fixture.h"
 
 using namespace pt;
@@ -291,7 +292,42 @@ void jumps() {
 	PT_CHECK(shows(s, 2, start));
 }
 
+// The mouse, as boxSpotAt finds it on the picture and the screen turns it into presses: deposit by clicks on party
+// member 1 (column 2), STORE, the chooser's right part and its middle; withdraw by moving over slot 0 and clicking
+// it, then WITHDRAW. Moving over the menu moves its cursor without choosing.
+void points() {
+	const auto at = [](int x, int y, bool clicked) {
+		return input::Pointer{std::array<float, 2>{(static_cast<float>(x) + 0.5f) / 256.0f,
+												   (static_cast<float>(y) + 0.5f) / 192.0f},
+							  true, clicked, clicked};
+	};
+	const auto mouse = [&](BoxScreen &s, int x, int y, bool clicked = true) {
+		const input::Pointer p = at(x, y, clicked);
+		s.step(s.pointed({}, apps::boxSpotAt(s, p), p));
+	};
+	BoxScreen s(apps::BoxMode::Deposit, shown(2));
+	mouse(s, 24 + 112 + 10, 32 + 8);  // member 1
+	PT_CHECK(s.cursor() == 1 && s.menu().size() == 3);
+	mouse(s, 200, 104 + 8 + 16 + 4, false);  // over WITHDRAW's row: the cursor only
+	PT_CHECK(s.menuCursor() == 1 && s.menu().size() == 3);
+	mouse(s, 200, 104 + 8 + 4);  // STORE
+	PT_CHECK(s.choosing() == 0);
+	mouse(s, 176 + 75, 110);  // the chooser's right part
+	PT_CHECK(s.choosing() == 1);
+	mouse(s, 176 + 40, 110);
+	PT_CHECK((s.request() == BoxRequest{BoxAsk::Deposit, 1, 1, true}));
+
+	BoxScreen w(apps::BoxMode::Withdraw, shown(1));
+	mouse(w, 40 + 26 + 5, 28 + 5, false);
+	PT_CHECK(w.cursor() == 1 && w.menu().empty());
+	mouse(w, 40 + 5, 28 + 5);
+	PT_CHECK(w.cursor() == 0 && w.menu()[0] == apps::BoxEntry::Withdraw);
+	mouse(w, 200, 104 + 8 + 4);
+	PT_CHECK((w.request() == BoxRequest{BoxAsk::Withdraw, 0, 0, false}));
+}
+
 int main() {
+	points();
 	deposits();
 	withdraws();
 	moves();

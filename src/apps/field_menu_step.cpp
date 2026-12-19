@@ -295,7 +295,7 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 		return true;
 	}
 	if (boxes_) {
-		boxes_->step(pressed);
+		boxes_->step(boxes_->pointed(pressed, boxSpotAt(*boxes_, pointer_), pointer_));
 		if (boxes_->ended()) {
 			boxesEnded_ = true;
 			boxes_.reset();

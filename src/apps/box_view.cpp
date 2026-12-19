@@ -1,6 +1,7 @@
 #include "apps/box_view.h"
 
 #include "apps/menu_draw.h"
+#include "apps/pointing.h"
 
 namespace pt::apps {
 namespace {
@@ -256,6 +257,75 @@ render::Picture boxPicture(const BoxLook &look, const BoxScreen &s) {
 		drawMessage(out, pen, s);
 	}
 	return out;
+}
+
+std::optional<BoxSpot> boxSpotAt(const BoxScreen &s, const input::Pointer &pointer) {
+	using Kind = BoxSpot::Kind;
+	using pointing::Spot;
+	const auto p = pointing::pixel(pointer);
+	if (!p) {
+		return std::nullopt;
+	}
+	const auto in = [&](std::int64_t x, std::int64_t y, std::int64_t w, std::int64_t h) {
+		return Spot{static_cast<int>(x), static_cast<int>(y), static_cast<int>(w), static_cast<int>(h)}.has(*p);
+	};
+	const auto at = [](std::size_t k) { return static_cast<std::uint8_t>(k); };
+	if (s.answerCursor()) {
+		// YES/NO's window: its rows 16 high from the frame's tile under its top.
+		for (std::uint8_t k = 0; k < 2; ++k) {
+			if (in(kYesNoAt[0], kYesNoAt[1] + std::int64_t{kTileSize} + kRowH * k, pointing::kWidth - kYesNoAt[0], kRowH)) {
+				return BoxSpot{Kind::Answer, k};
+			}
+		}
+		return std::nullopt;
+	}
+	const std::int64_t windowW = (kMenuColumns + 2) * kTileSize;
+	if (s.choosing()) {
+		// The chooser's window, two rows of tiles inside its frame, in quarters: left, the middle half, right.
+		if (!in(kMenuX, kMenuY, windowW, 4 * kTileSize)) {
+			return std::nullopt;
+		}
+		const std::int64_t x = (*p)[0] - kMenuX;
+		return BoxSpot{x < windowW / 4 ? Kind::ChooserLeft : x >= 3 * windowW / 4 ? Kind::ChooserRight : Kind::ChooserMiddle};
+	}
+	if (!s.menu().empty()) {
+		for (std::size_t k = 0; k < s.menu().size(); ++k) {
+			if (in(kMenuX, kMenuY + kTileSize + kRowH * static_cast<std::int64_t>(k), windowW, kRowH)) {
+				return BoxSpot{Kind::MenuRow, at(k)};
+			}
+		}
+		return std::nullopt;
+	}
+	const bool buttons = s.mode() >= BoxMode::Move;
+	if (s.inParty()) {
+		for (std::size_t k = 0; k < sim::boxes::kPartyLimit; ++k) {
+			const std::int64_t x = kPartyX - kWordsX / 2 + kPartyColumnW * static_cast<std::int64_t>(k % kPartyColumns);
+			if (in(x, kPartyY + kPartyRowH * static_cast<std::int64_t>(k / kPartyColumns), kPartyColumnW, kPartyRowH)) {
+				return BoxSpot{Kind::Cursor, at(k)};
+			}
+		}
+		if (buttons && in(kExitButtonX, kButtonY, kButtonW, kButtonH)) {
+			return BoxSpot{Kind::Cursor, at(sim::boxes::kPartyLimit)};  // EXIT
+		}
+		return std::nullopt;
+	}
+	for (std::size_t k = 0; k < kBoxSlots; ++k) {
+		if (in(kGridX + kCell * static_cast<std::int64_t>(k % kGridColumns),
+			   kGridY + kCell * static_cast<std::int64_t>(k / kGridColumns), kCell, kCell)) {
+			return BoxSpot{Kind::Cursor, at(k)};
+		}
+	}
+	// The buttons, by the cursor's numbering after the slots: PARTY POKéMON, CLOSE, and compare's title.
+	if (buttons && in(kPartyButtonX, kButtonY, kButtonW, kButtonH)) {
+		return BoxSpot{Kind::Cursor, at(kBoxSlots)};
+	}
+	if (buttons && in(kCloseButtonX, kButtonY, kButtonW, kButtonH)) {
+		return BoxSpot{Kind::Cursor, at(kBoxSlots + 1)};
+	}
+	if (s.mode() == BoxMode::Compare && in(kTitleX, 0, kGridX + kGridColumns * kCell - kTitleX, kGridY)) {
+		return BoxSpot{Kind::Cursor, at(kBoxSlots + 2)};
+	}
+	return std::nullopt;
 }
 
 }  // namespace pt::apps

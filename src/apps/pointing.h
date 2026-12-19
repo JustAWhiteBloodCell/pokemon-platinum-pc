@@ -56,6 +56,39 @@ struct Spot {
 	return pressed;
 }
 
+// The row of a menu window's list under the pointer: the window's top left at (x, y), `width` wide, its `rows` rows
+// `line` high from the frame's tile under its top (menuWindow); none off them.
+[[nodiscard]] inline std::optional<std::size_t> rowAt(const input::Pointer &pointer, int x, int y, int width,
+													 std::size_t rows, int line = 16) {
+	constexpr int kFrame = 8;
+	if (const auto p = pixel(pointer)) {
+		for (std::size_t k = 0; k < rows; ++k) {
+			if (Spot{x, y + kFrame + line * static_cast<int>(k), width, line}.has(*p)) {
+				return k;
+			}
+		}
+	}
+	return std::nullopt;
+}
+
+// A menu's cursor under the mouse (rowAt's row): moving over a row puts the cursor there, a click also presses Confirm.
+template <typename Cursor>
+[[nodiscard]] input::Actions pickRow(Cursor &cursor, std::optional<std::size_t> row, input::Actions pressed,
+									 const input::Pointer &pointer) {
+	if (!row) {
+		return pressed;
+	}
+	if (pointer.moved || pointer.clicked) {
+		cursor = static_cast<Cursor>(*row);
+	}
+	return pointer.clicked ? with(pressed, input::Action::Confirm) : pressed;
+}
+
+// A click while a message waits for A: Confirm.
+[[nodiscard]] inline input::Actions goesOn(input::Actions pressed, const input::Pointer &pointer) {
+	return pointer.clicked && pointer.at ? with(pressed, input::Action::Confirm) : pressed;
+}
+
 // The presses that move a cursor in a list from `from` to `to`, one direction pressed per step: the screen's own
 // step moves it, with its sounds and scrolling, as keys would.
 [[nodiscard]] inline input::Actions toward(input::Actions pressed, std::size_t from, std::size_t to,

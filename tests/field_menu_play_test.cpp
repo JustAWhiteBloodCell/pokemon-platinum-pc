@@ -478,6 +478,52 @@ void teachInPlay(const rom::Image &image) {
 	}
 }
 
+// The same by mouse (controls.md, Party, bag, Pokédex, boxes, the trainer card): a click on the machines pocket's icon,
+// two on HM06's row (the cursor, then A), one on USE, clicks through the messages and YES, one on Bidoof's panel; it
+// learns Rock Smash, and clicks go on to the bag.
+void teachByMouse(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	constexpr std::uint16_t kHm06 = 425, kTm10 = 337, kRockSmash = 249, kTackle = 33, kBidoof = 399;
+	options.bag[static_cast<std::size_t>(formats::Pocket::machines)] = {{kTm10, 1}, {kHm06, 1}};
+	options.party = {sim::battle::Battler{.species = kBidoof, .level = 5, .hp = 20, .maxHp = 20, .moves = {kTackle},
+										  .pp = {35}}};
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	using input::Action;
+	std::vector<std::string> errors;
+	const auto click = [&](int x, int y) {
+		const input::Pointer p{std::array<float, 2>{(static_cast<float>(x) + 0.5f) / 256.0f,
+													(static_cast<float>(y) + 0.5f) / 192.0f},
+							   true, true, true};
+		return apps::stepMenusInPlay(*menus, **game, {}, {}, errors, p);
+	};
+	PT_CHECK(apps::stepMenusInPlay(*menus, **game, press(Action::Menu), {}, errors) &&
+			 apps::stepMenusInPlay(*menus, **game, press(Action::Down), {}, errors) &&
+			 apps::stepMenusInPlay(*menus, **game, press(Action::Confirm), {}, errors) && menus->pockets());
+	const int pocket = static_cast<int>(formats::Pocket::machines);
+	PT_CHECK(click(7 + 11 * pocket + 5, 96) && menus->pockets()->at.pocket == pocket);
+	PT_CHECK(click(150, 2 * 16 + 8) && click(150, 2 * 16 + 8) && menus->itemMenu());
+	const auto rows = static_cast<int>(menus->itemMenu()->choices.size());
+	PT_CHECK(click(200, (23 - 2 * rows) * 8 + 4) && menus->teach());
+	for (int i = 0; i < 1000 && menus->teach() && menus->teach()->stage != apps::TeachStage::Choosing; ++i) {
+		(void)click(200, 96 + 8 + 4);  // through the messages, and YES
+	}
+	PT_CHECK(menus->teach() && menus->teach()->stage == apps::TeachStage::Choosing);
+	PT_CHECK(click(40, 20) && (*game)->wild().party[0].moves[1] == kRockSmash);
+	for (int i = 0; i < 1000 && menus->teach(); ++i) {
+		(void)click(40, 20);
+	}
+	PT_CHECK(!menus->teach() && menus->pockets() && errors.empty());
+}
+
 // The forget step (field-menus.md, TMs and HMs): Turtwig knows four moves, Rock Smash among them. NO and NO again ask
 // once more; in the list an HM's move is refused, the new move asks to stop, and YES there leaves all as it was. A
 // known move picked is replaced by the TM's, which is used up.

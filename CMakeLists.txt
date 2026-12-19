@@ -594,7 +594,7 @@ add_test(NAME autograph_screen COMMAND autograph_screen_test)
 # Command 800's swirl (docs/design/field-menus.md, The swirl).
 # The PC's box screen (docs/design/boxes.md).
 add_executable(box_screen_test tests/box_screen_test.cpp)
-target_link_libraries(box_screen_test PRIVATE pt_play_core)
+target_link_libraries(box_screen_test PRIVATE pt_play_core pt_field_menu)
 add_test(NAME box_screen COMMAND box_screen_test)
 add_executable(hatch_screen_test tests/hatch_screen_test.cpp)
 target_link_libraries(hatch_screen_test PRIVATE pt_field_menu)

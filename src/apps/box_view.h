@@ -34,5 +34,7 @@ struct BoxLook {
 };
 
 [[nodiscard]] render::Picture boxPicture(const BoxLook &look, const BoxScreen &screen);
+// What the pointer is over on that picture, by the places it draws things at (BoxScreen::pointed); none.
+[[nodiscard]] std::optional<BoxSpot> boxSpotAt(const BoxScreen &screen, const input::Pointer &pointer);
 
 }  // namespace pt::apps
