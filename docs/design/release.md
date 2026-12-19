@@ -77,7 +77,9 @@ The README's Release row counts these checks, done when they were seen to pass. 
    (ebf18b19) did not change it. The workflow now uses Flathub's `org.flatpak.Builder`, as a desktop does and as the
    local build that passes does, in place of the distribution's older flatpak-builder. The runs with it, up to
    87d2cde0, still failed in the Bundle step with exit code 1. The step now gives its last 30 lines as the check's
-   annotations, which anyone can read, so the next run shows the cause.
+   annotations, which anyone can read. They showed the cause (run 50466135529): the sandboxed builder said "Unable
+   to find sdk org.freedesktop.Sdk version 26.08", which the workflow had installed with `--user`. `tools/package.py`
+   now gives the builder the host's user installation (`FLATPAK_USER_DIR`).
 8. On a Steam Deck in Desktop Mode, the bundle installs and runs to the title.
 9. In Game Mode, as a non-Steam game, it starts at the title.
 10. Under gamescope, the file dialog shows and a pick goes through.

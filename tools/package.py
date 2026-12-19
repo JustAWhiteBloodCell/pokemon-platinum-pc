@@ -41,7 +41,11 @@ def pin_problems(manifest: str, sources: str) -> list:
 def builder() -> list:
 	if shutil.which("flatpak-builder"):
 		return ["flatpak-builder"]
-	return ["flatpak", "run", "--filesystem=" + str(ROOT), "org.flatpak.Builder"]
+	# The sandboxed builder looks for the SDK in its own user installation unless told the host's: a CI runner's
+	# `flatpak install --user` puts it there (release.md, check 7).
+	user_dir = pathlib.Path.home() / ".local" / "share" / "flatpak"
+	return ["flatpak", "run", "--filesystem=" + str(ROOT), f"--filesystem={user_dir}", f"--env=FLATPAK_USER_DIR={user_dir}",
+	        "org.flatpak.Builder"]
 
 
 def main() -> int:
