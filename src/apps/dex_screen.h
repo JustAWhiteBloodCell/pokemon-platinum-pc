@@ -54,6 +54,9 @@ struct DexScreen {
 	bool size = false;   // and its size page over that
 	bool weight = false;  // the size page showing its weight check
 	std::uint32_t weightFrames = 0;  // since the weight check opened, for its seesaw
+	bool formsGiven = false;  // the forms page given (the record's +0x318, which script command 556 sets)
+	bool forms = false;       // the forms page over the weight check
+	std::size_t form = 0;     // the forms page's form, counted from its first and wrapping
 	std::uint32_t areaFrames = 0;  // since the area page opened, for its blink
 	bool closed = false;
 };
@@ -69,12 +72,12 @@ struct DexScreen {
 // page, and Cancel closes the screen; on the entry page, Right opens the area page and Cancel goes back to the list; on
 // the area page, Left goes back to the entry page, Right opens the cry page and Cancel goes to the list; on the cry
 // page, Left goes back and Right opens the size page; on the size page's height check, Left goes back to the cry page
-// and Right opens its weight check, where Left goes back; Cancel
-// goes to the list.
+// and Right opens its weight check, where Left goes back and, once formsGiven, Right opens the forms page; there Right
+// or Confirm shows the next form (wrapping) and Left goes back. Cancel goes to the list.
 void stepDexScreen(DexScreen &screen, const input::Actions &pressed);
 // The mouse on it, as presses (controls.md, Party, bag, Pokédex, boxes, the trainer card): on the list a click on a
-// row moves the cursor to it, a click on the cursor's row presses Confirm; on the entry, area, cry and size pages a click
-// on the right half presses Right (the next page), on the left half Left (the page before).
+// row moves the cursor to it, a click on the cursor's row presses Confirm; on the other pages a click on the right half
+// presses Right (the next page or form), on the left half Left (the page before).
 [[nodiscard]] input::Actions pointedDex(DexScreen &screen, input::Actions pressed, const input::Pointer &pointer);
 
 // Where the Pokémon's picture's 80 x 80 sheet stands, its top left, on the list page; the entry page's is
@@ -213,6 +216,43 @@ inline constexpr std::int32_t kDexCryPictureX = 8, kDexCryPictureY = 25;
 // The cry page, 256 x 192, opaque, with the Pokémon's picture if given.
 [[nodiscard]] render::Picture dexCryPicture(const DexArt &art, const DexEntryArt &page, const DexCryArt &cry,
 											const formats::Image *picture);
+
+// The forms page's own art (pokedex-screen.md, The forms page): the panels' and the arrow's tiles 122 and cells 123 in
+// colours 22; its background is the entry page's screen 50 under the frame.
+struct DexFormsArt {
+	formats::g2d::Tiles tiles;
+	formats::g2d::Cells cells;
+	formats::g2d::Palettes colors;
+};
+[[nodiscard]] rom::Result<DexFormsArt> readDexFormsArt(const fs::Tree &tree);
+// One form the forms page shows: the form (Unown's letter), the gender (0 male, 1 female, 2 none) and its word in bank
+// 697.
+struct DexForm {
+	std::uint8_t form = 0, gender = 0;
+	std::uint16_t word = 0;
+};
+// A species' forms, in the order the record saw them.
+struct DexForms {
+	std::uint16_t species = 0;
+	std::vector<DexForm> forms;
+};
+// From the Pokédex's record: the nine form species' forms, else the genders seen, or the one gender
+// `genderRatio` (personal data) allows. Refused: a species outside 1-493.
+[[nodiscard]] rom::Result<DexForms> dexForms(const formats::dex::Record &record, std::uint16_t species,
+											 std::uint8_t genderRatio);
+// The form's two pictures, each 80 x 80 or absent: the front one, and the back one with its drop (poke_height.narc's
+// value for the back picture, as the battle's sprite has it).
+struct DexFormPictures {
+	const formats::Image *front = nullptr, *back = nullptr;
+	std::int32_t backDrop = 0;
+};
+// Each picture's top left is its panel's centre less half its size, plus this, plus the back one's drop; both are cut
+// off below kDexFormsPictureEnd (fitted to the game's frames for Turtwig and Grotle).
+inline constexpr std::array<std::int32_t, 2> kDexFormsPictureShift{0, -7};
+inline constexpr std::int32_t kDexFormsPictureEnd = 129;
+// The forms page, 256 x 192, opaque: form `index` (wrapping) of `shown` and its pictures.
+[[nodiscard]] render::Picture dexFormsPicture(const DexArt &art, const DexEntryArt &page, const DexFormsArt &forms,
+											  const DexForms &shown, std::size_t index, const DexFormPictures &pictures);
 
 // The size page's weight check (pokedex-screen.md, The weight check): its own art, screen 73 under the frame (57),
 // tiles 33 in the entry page's colours; the seesaw's sprites, zukan.narc tiles 93 and cells 91 in colours 14; the

@@ -13,6 +13,8 @@
 //   --weight   the size page of that species instead, its weight check --frames N after it opens (300 by default);
 //              --mass HG weighs the Pokémon at HG hectograms in place of the ROM's
 //   --cry      the cry page of that species instead
+//   --forms    the forms page of that species instead, its form --form N (0 by default) of those a record holds:
+//              --shellos B (the record's byte for Shellos), --gender G and --other-gender G (0 male, 1 female)
 //   --area     the area page of that species instead, at day, its lit areas at --blend sixteenths (16 by default), or
 //              with --marks 1 its markers at that blend; at --time T (0 morning, 1 day, 2 night)
 #include <algorithm>
@@ -69,7 +71,10 @@ int main(int argc, char **argv) {
 	sim::dex::Bits seen{}, caught{};
 	std::uint16_t cursor = 0;
 	bool national = false;
-	std::uint16_t entry = 0, areaOf = 0, sizeOf = 0, weightOf = 0, cryOf = 0;
+	std::uint16_t entry = 0, areaOf = 0, sizeOf = 0, weightOf = 0, cryOf = 0, formsOf = 0;
+	std::size_t formShown = 0;
+	formats::dex::Record record;
+	std::optional<int> gender, otherGender;
 	std::uint32_t frames = 300;
 	std::optional<std::uint32_t> mass;
 	std::optional<std::uint16_t> scale, trainerScale;
@@ -116,6 +121,16 @@ int main(int argc, char **argv) {
 			scale = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--offset") {
 			offset = static_cast<std::int16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--forms") {
+			formsOf = static_cast<std::uint16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--form") {
+			formShown = static_cast<std::size_t>(std::atoi(value.c_str()));
+		} else if (arg == "--shellos") {
+			record.shellos = static_cast<std::uint8_t>(std::stoi(value, nullptr, 0));
+		} else if (arg == "--gender") {
+			gender = std::atoi(value.c_str());
+		} else if (arg == "--other-gender") {
+			otherGender = std::atoi(value.c_str());
 		} else if (arg == "--cry") {
 			cryOf = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--weight") {
@@ -156,6 +171,35 @@ int main(int argc, char **argv) {
 		auto sprite = assets::pokemonSprite(tree, assets::SpriteChoice{species});
 		return sprite ? std::optional(sprite->picture) : std::nullopt;
 	};
+	if (formsOf != 0) {
+		auto page = apps::readDexEntryArt(tree);
+		auto forms = page ? apps::readDexFormsArt(tree) : std::unexpected(page.error());
+		auto personal = forms ? tree.archive("poketool/personal/pl_personal.narc") : std::unexpected(forms.error());
+		auto items = personal ? tree.archive("itemtool/itemdata/pl_item_data.narc") : std::unexpected(personal.error());
+		auto bytes = items ? personal->member(formsOf) : std::unexpected(items.error());
+		auto species = bytes ? formats::readSpecies(*bytes, items->size()) : std::unexpected(bytes.error());
+		if (!species) {
+			return fail(species.error().message);
+		}
+		sim::dex::mark(record.gender, formsOf, gender.value_or(0) == 1);
+		sim::dex::mark(record.otherGender, formsOf, otherGender.value_or(gender.value_or(0)) == 1);
+		auto shown = apps::dexForms(record, formsOf, species->genderRatio);
+		if (!shown) {
+			return fail(shown.error().message);
+		}
+		const apps::DexForm form = shown->forms.empty() ? apps::DexForm{} : shown->forms[formShown % shown->forms.size()];
+		const auto side = [&](bool back) -> std::optional<assets::PokemonSprite> {
+			if (form.form != 0) {
+				return std::nullopt;  // forms' pictures are not read (O41)
+			}
+			auto sprite = assets::pokemonSprite(tree, assets::SpriteChoice{formsOf, back, form.gender == 1});
+			return sprite ? std::optional(std::move(*sprite)) : std::nullopt;
+		};
+		const auto front = side(false), back = side(true);
+		const apps::DexFormPictures pictures{front ? &front->picture : nullptr, back ? &back->picture : nullptr,
+											 back ? std::int32_t{back->height} : 0};
+		return write(apps::dexFormsPicture(*art, *page, *forms, *shown, formShown, pictures), picture);
+	}
 	if (cryOf != 0) {
 		auto page = apps::readDexEntryArt(tree);
 		auto cry = page ? apps::readDexCryArt(tree) : std::unexpected(page.error());

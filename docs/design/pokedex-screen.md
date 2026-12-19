@@ -4,12 +4,13 @@ The Pokédex's list page and entry page: what the game draws on the upper screen
 the engine does of it: `src/apps/dex_screen.*`, tested by `tests/dex_screen_test.cpp`. What the list holds and in what
 order is [pokedex.md](../re/pokedex.md), The list, and the entry page's text banks are its The text; this page is only
 their pictures. The field menu opens it in play ([field-menus.md](field-menus.md)), with the pictures, the area page,
-the cry page and the size page. The lower screen is not done.
+the cry page, the size page and the forms page. The lower screen is not done.
 
-**Pages: 5 of 6.** The game's Pokédex has six pages: the list, and an entry's info, area, cry, size and forms pages.
-The harness opens the area, cry and size pages with touches on the lower screen's tabs at (69, 22), (106, 22) and
-(145, 22) (`confirmed` for Turtwig, which shows no forms tab; the info tab is at about (25, 22), not touched). The engine draws the list, the entry (info) page, the
-area page, the cry page at rest and the size page, its height and weight checks; the forms page is not built.
+**Pages: 6 of 6.** The game's Pokédex has six pages: the list, and an entry's info, area, cry, size and forms pages.
+The harness opens the area, cry, size and forms pages with touches on the lower screen's tabs at (69, 22), (106, 22),
+(145, 22) and (188, 22) (`confirmed` for Turtwig; the forms tab shows only once the record's +0x318 is 1, which script
+command 556 sets; the info tab is at about (25, 22), not touched). The engine draws all six: the list, the entry (info)
+page, the area page, the cry page at rest, the size page (its height and weight checks) and the forms page.
 
 ## The list page
 
@@ -273,6 +274,43 @@ as shown, counted from the frame the scene appears. Settled, the whole picture i
 differ, inside the bar, where the 3D layer's texture stepping is not modelled. `dex_screen_test` (`balances`) checks the steps of a tilt, a wobble, a hop and a shake, and the table's
 rows from the ROM.
 
+## The forms page
+
+Every species has it once the record's +0x318 is 1 (script command 556; with 0 the tab does not show: `confirmed`, as
+Shellos's entry showed no forms tab in `grass-jit.dst` until the byte was set). `dexForms` lists what it shows, from
+the record ([pokedex.md](../re/pokedex.md), The save), in the order the record saw them (the explainer's reading,
+`likely`; the order `confirmed` for Shellos only):
+
+| Species | Forms | Word (bank 697) |
+|---|---|---|
+| Shellos, Gastrodon | +0x108, +0x109: bit 0 the first seen, bit 1 another if it differs | 15 + form |
+| Burmy, Wormadam | +0x10A, +0x10B: three slots of 2 bits, 3 none | 17 + form |
+| Unown | +0x10C: the letters, 0xFF none | 20 |
+| Deoxys | the top bytes of +0x40 and +0x80: four slots of 4 bits, 0xF none | 111 + form |
+| Shaymin, Giratina | +0x320, +0x321, as Shellos | 115 + form, 117 + form |
+| Rotom | +0x31C: six slots of 3 bits, 7 none | 119 + form |
+| any other | the gender first seen (+0x84), then another (+0xC4) if it differs; a species of one gender (personal data's ratio 0 or 0xFE) that gender; a genderless one (0xFF) one entry | 13 male, 14 female, 21 genderless |
+
+`dexFormsPicture` draws one form; `dex_screen_view --forms SPECIES [--form N] [--shellos B] [--gender G]
+[--other-gender G]` writes it. **Layers.** The entry page's background (screen 50) and frame; two panels and an arrow
+are sprites from zukan.narc tiles 122, cells 123 (0 the front panel, 2 the back panel, 1 the arrow) in colours 22,
+the panels centred at (76, 96) and (180, 96) and the arrow at (248, 96), shown only with more than one form. The form's
+word is in the outlined font in colours 22 row 0, centred in the 128 pixels from x 64, its top at y 136; the title is
+bank 697 message 106 at (16, 0). **Pictures.** The front picture's top left is (36, 49) and the back picture's
+(140, 49) lowered by poke_height.narc's value for the back picture (as in battle); both are cut off below y 129.
+The female pictures show for a female entry. The pictures of forms other than 0 are not read (O41).
+
+**Changing forms.** In the game A or a touch on the lower screen's button shows the next form, wrapping, with a
+256-pixel slide over 16 steps and sound 0x68B (the explainer's reading, `likely`, not run); the engine shows the next
+form at once, on Right or Confirm, and plays no sound (O99).
+
+Evidence, `confirmed` by `tools/harness/dexscreen_picture.py ... ENTRY FORMS` from `grass-jit.dst`: 0 of 49152 pixels
+differ for Turtwig (male) and Grotle (`SEEN=388`, row 1); for Shellos (`SEEN=422 RECORD=108:02` and `108:01`, row 59)
+0 pixels differ outside the pictures (`SKIP=36,40,220,129`), the West then the East sea first and the arrow shown. The
+pictures' places were fitted on Turtwig (back drop 8) and Grotle (13): the front one a pixel below the panel's centre
+less 40, the back one lower by its drop. `dex_screen_test` (`forms`) checks the lists from records; the field menu
+test checks the page in play.
+
 ## Keys
 
 On the list, Up and Down move the cursor one row, Confirm on a species opens its entry page, and Cancel closes the
@@ -280,11 +318,12 @@ screen; on the entry page, Cancel goes back to the list. The game opens the area
 screen's AREA tab; with one screen, Right opens it from the entry page and Left goes back, Right on the area page
 opens the cry page and Left goes back, Right on the cry page opens the size page and Left goes back, Right on the size
 page's height check opens its weight check and Left goes
-back, and Cancel goes to the list from any of them, as B does in the game. The engine's cursor stops at the list's ends, and Confirm on a number not
+back, Right on the weight check opens the forms page once it is given and Left goes back, Right or Confirm there shows
+the next form, and Cancel goes to the list from any of them, as B does in the game. The engine's cursor stops at the list's ends, and Confirm on a number not
 seen does nothing; the game's behaviour there is not run.
 
 The mouse (`pointedDex`, controls.md): on the list a click on a row, right of x 108 and taken by the nearest row
 centre's height, moves the cursor to it within the list, and a click on the cursor's row opens its entry; on the
-entry, area, cry and size pages a click on the right half (x 128 or more) pages on, as Right, and on the left half back, as
+entry, area, cry, size and forms pages a click on the right half (x 128 or more) pages on, as Right, and on the left half back, as
 Left; the right button is Cancel. Our
 own, as the game touches only its lower screen. Tested in `dex_screen_test` (`pointing`).

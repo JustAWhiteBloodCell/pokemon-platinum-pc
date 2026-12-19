@@ -8,12 +8,13 @@ opens the size page's height check, and the screen is taken 130 frames after; SC
 Pokémon's scale and y offset and the trainer's (zukan_data.narc members 6, 10, 5 and 9 as the entry page has loaded
 them for a boy) in place of species S's own, for dex_screen_view --size with --scale A --offset B --trainer-scale C --trainer-offset D.
 With CRY (after ENTRY), a touch on (106, 22) opens the cry page, and the screen is taken 150 frames after, for
-dex_screen_view --cry. With WEIGHT (after SIZE), a touch on (190, 120) opens the weight check, and the screen is taken 200 frames after, the
+dex_screen_view --cry. With FORMS (after ENTRY), the record's forms page byte (+0x318) is set, a touch on (188, 22)
+opens the forms page, and the screen is taken 150 frames after, for dex_screen_view --forms. With WEIGHT (after SIZE), a touch on (190, 120) opens the weight check, and the screen is taken 200 frames after, the
 seesaw settled; MASS=S:HG first weighs species S at HG hectograms (zukan_data.narc member 1 as the page has loaded
 it), for dex_screen_view --weight with --mass HG.
 DIFF.ppm, if given, shows the game's screen with
 differing pixels in magenta; GAME=PATH.ppm, the game's screen as it is. SEEN=A,B,... and CAUGHT=A,B,... mark more species before;
-NATIONAL sets the national flag (+0x31B). With AREA (after ENTRY), a touch on (69, 22) opens the area page, and the
+NATIONAL sets the national flag (+0x31B); RECORD=OFF:V puts byte V at the record's OFF (both hex). With AREA (after ENTRY), a touch on (69, 22) opens the area page, and the
 screen is taken on the first frame from 150 frames after on which the lit areas' layer (BG1) shows at BLEND=N
 sixteenths (BLDALPHA's EVA; without BLEND, the first frame); the engine's picture is dex_screen_view --area with
 --blend N. With MARKS, the frame is one where BG1 is off and EVA is N (2 or more: the markers' turn), and the engine's
@@ -24,8 +25,8 @@ DISPCNT's BG1 bit, BLDALPHA's EVA and whether a semi-transparent sprite shows mu
 caught and seen species for dex_screen_view and stops.
 
 Prints the count and exits 1 if any differs. About 20 s, without the JIT.
-usage: run.sh tools/harness/dexscreen_picture.py ROM STATE.dst (--lists | PICTURE.ppm DOWNS [ENTRY [AREA [BLEND=N] [MARKS] [BLINK] | SIZE [SCALE=S:A,B,C,D] [WEIGHT [MASS=S:HG]] | CRY]] [DIFF.ppm] [GAME=...] [SKIP=...] [NATIONAL])
-       [SEEN=...] [CAUGHT=...] [HOUR=N]
+usage: run.sh tools/harness/dexscreen_picture.py ROM STATE.dst (--lists | PICTURE.ppm DOWNS [ENTRY [AREA [BLEND=N] [MARKS] [BLINK] | SIZE [SCALE=S:A,B,C,D] [WEIGHT [MASS=S:HG]] | CRY | FORMS]] [DIFF.ppm] [GAME=...] [SKIP=...] [NATIONAL])
+       [SEEN=...] [CAUGHT=...] [HOUR=N] [RECORD=OFF:V]
 """
 import sys
 from pathlib import Path
@@ -36,7 +37,7 @@ from menu_yesno import read_ppm  # noqa: E402
 
 DEX = 0x0227F4D8  # the Pokédex's section in block 0
 SAVE = 0x0227E1B0 - 0x14  # as script_period.py finds section 0
-CAUGHT, SEEN, GIVEN, NATIONAL = 0x04, 0x44, 0x31A, 0x31B
+CAUGHT, SEEN, FORMS_PAGE, GIVEN, NATIONAL = 0x04, 0x44, 0x318, 0x31A, 0x31B
 # Where the entry page has loaded zukan_data.narc members 6, 10, 5 and 9 for a boy (a u16 a species), found by
 # searching RAM.
 SIZE_VALUES = (0x022C4924, 0x022C412C, 0x022C4528, 0x022C3D30)
@@ -62,7 +63,7 @@ def main() -> int:
                         nds.write(a, bytes([nds.u8(a) | 1 << (s - 1) % 8]))
         if arg.startswith("HOUR="):
             nds.w32(SAVE + 0x14 + nds.u32(SAVE + 0x2002C) + 0x24, int(arg[5:]))
-    options = [a for a in sys.argv[3:] if not a.startswith(("SEEN=", "CAUGHT=", "HOUR=")) and a != "NATIONAL"]
+    options = [a for a in sys.argv[3:] if not a.startswith(("SEEN=", "CAUGHT=", "HOUR=", "RECORD=")) and a != "NATIONAL"]
     if "NATIONAL" in sys.argv[3:]:
         nds.write(DEX + NATIONAL, b"\x01")
     if options[0] == "--lists":
@@ -81,14 +82,21 @@ def main() -> int:
     scale = next((a[6:] for a in options[2:] if a.startswith("SCALE=")), None)
     weight = "WEIGHT" in options[2:]
     cry = "CRY" in options[2:]
+    forms = "FORMS" in options[2:]
     mass = next((a[5:] for a in options[2:] if a.startswith("MASS=")), None)
     marks = "MARKS" in options[2:]
     blend = next((int(a[6:]) for a in options[2:] if a.startswith("BLEND=")), None)
     game = next((a[5:] for a in options[2:] if a.startswith("GAME=")), None)
     diff = next((a for a in options[2:] if not a.startswith(("SKIP=", "GAME=", "BLEND=", "SCALE=", "MASS="))
-                 and a not in ("ENTRY", "AREA", "MARKS", "BLINK", "SIZE", "WEIGHT", "CRY")), None)
+                 and a not in ("ENTRY", "AREA", "MARKS", "BLINK", "SIZE", "WEIGHT", "CRY", "FORMS")), None)
     skips = [tuple(int(v) for v in a[5:].split(",")) for a in options[2:] if a.startswith("SKIP=")]
     nds.write(DEX + GIVEN, b"\x01")
+    for a in sys.argv[3:]:
+        if a.startswith("RECORD="):
+            at, value = (int(v, 16) for v in a[7:].split(":"))
+            nds.write(DEX + at, bytes([value]))
+    if forms:
+        nds.write(DEX + FORMS_PAGE, b"\x01")
     nds.press("x", frames=4, release=40)
     nds.press("a", frames=4, release=200)
     for _ in range(downs):
@@ -113,8 +121,8 @@ def main() -> int:
             nds.touch(None)
             nds.run(200)
         nds.run(2, render=2)  # every frame drawn, so the 3D layer (the two pictures) shows
-    elif cry:
-        nds.touch(106, 22)
+    elif cry or forms:
+        nds.touch(188 if forms else 106, 22)
         nds.run(4)
         nds.touch(None)
         nds.run(150)
@@ -135,7 +143,7 @@ def main() -> int:
         else:
             print("the", "markers" if marks else "lit areas", "never showed at", blend)
             return 1
-    elif not size and not cry:
+    elif not size and not cry and not forms:
         nds.run(30, render=2)  # two frames: the 3D layer (the Pokémon's picture) shows a frame late
     top = bytearray(nds.screens()[:256 * 192 * 3])
     if game:
@@ -150,7 +158,7 @@ def main() -> int:
             if any(a >> 3 != b >> 3 for a, b in zip(ours, top[o:o + 3])):
                 differ += 1
                 top[o:o + 3] = b"\xff\x00\xff"
-    page = 'cry' if cry else 'weight' if weight else 'size' if size else 'area' if area else 'entry' if entry else 'list'
+    page = 'forms' if forms else 'cry' if cry else 'weight' if weight else 'size' if size else 'area' if area else 'entry' if entry else 'list'
     print(f"pokedex {page} page: {differ} of {shown} pixels differ")
     if diff:
         Path(diff).write_bytes(b"P6\n256 192\n255\n" + bytes(top))

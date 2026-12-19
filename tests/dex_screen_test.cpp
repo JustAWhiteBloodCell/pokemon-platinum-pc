@@ -57,7 +57,15 @@ void cursor() {
 	apps::stepDexScreen(s, press(input::Action::Right));
 	PT_CHECK(s.size && s.weight && s.weightFrames == 0);  // its weight check
 	apps::stepDexScreen(s, press(input::Action::Right));
-	PT_CHECK(s.weight && s.weightFrames == 1);
+	PT_CHECK(s.weight && !s.forms && s.weightFrames == 1);  // the forms page not given
+	s.formsGiven = true;
+	apps::stepDexScreen(s, press(input::Action::Right));
+	PT_CHECK(s.weight && s.forms && s.form == 0);  // the forms page
+	apps::stepDexScreen(s, press(input::Action::Right));
+	apps::stepDexScreen(s, press(input::Action::Confirm));
+	PT_CHECK(s.forms && s.form == 2);  // the next form, twice
+	apps::stepDexScreen(s, press(input::Action::Left));
+	PT_CHECK(s.weight && !s.forms);
 	apps::stepDexScreen(s, press(input::Action::Left));
 	PT_CHECK(s.size && !s.weight);
 	apps::stepDexScreen(s, press(input::Action::Left));
@@ -69,7 +77,7 @@ void cursor() {
 		apps::stepDexScreen(s, press(input::Action::Right));
 	}
 	apps::stepDexScreen(s, press(input::Action::Cancel));
-	PT_CHECK(!s.entry && !s.area && !s.cry && !s.size && !s.weight && !s.closed);
+	PT_CHECK(!s.entry && !s.area && !s.cry && !s.size && !s.weight && !s.forms && !s.closed);
 	apps::stepDexScreen(s, press(input::Action::Confirm));
 	apps::stepDexScreen(s, press(input::Action::Cancel));
 	PT_CHECK(!s.entry && !s.closed);
@@ -376,6 +384,42 @@ void times() {
 
 // The mouse: a click on a row brings it to the cursor, kept in the list; on the cursor's row it opens the entry; on
 // the entry and area pages a click on the right half pages on, on the left half back. Without a click nothing changes.
+// The forms page's list (pokedex-screen.md, The forms page): the form species' forms from the record in the order
+// seen, else the genders seen, or the one gender a species has.
+void forms() {
+	formats::dex::Record r;
+	const auto words = [&](std::uint16_t species, std::uint8_t ratio = 31) {
+		std::vector<std::uint16_t> out;
+		auto shown = apps::dexForms(r, species, ratio);
+		for (const apps::DexForm &f : shown ? shown->forms : std::vector<apps::DexForm>{}) {
+			out.push_back(f.word);
+		}
+		return out;
+	};
+	PT_CHECK(words(422).empty());  // Shellos, no form seen
+	r.shellos = 0x02;              // the West first, then the East
+	PT_CHECK(words(422) == std::vector<std::uint16_t>({15, 16}));
+	r.shellos = 0x03;  // the East alone
+	PT_CHECK(words(422) == std::vector<std::uint16_t>({16}));
+	r.burmy = 0xFF ^ 0x3F ^ (2 | 0 << 2 | 1 << 4);  // the Trash Cloak, the Plant, the Sandy
+	PT_CHECK(words(412) == std::vector<std::uint16_t>({19, 17, 18}));
+	r.rotom = 0xFFFFFFF8 | 5u;  // the fifth form, then none
+	PT_CHECK(words(479) == std::vector<std::uint16_t>({124}));
+	r.caught.back() = 0xF1;  // Deoxys: the Attack form in its first slot
+	PT_CHECK(words(386) == std::vector<std::uint16_t>({112}));
+	r.unown.fill(0xFF);
+	r.unown[0] = 7;
+	r.unown[1] = 0;
+	auto unown = apps::dexForms(r, 201, 0);
+	PT_CHECK(unown && unown->forms.size() == 2 && unown->forms[0].form == 7 && unown->forms[1].word == 20);
+	PT_CHECK(words(396) == std::vector<std::uint16_t>({13}));  // Starly: one gender, male
+	sim::dex::mark(r.gender, 396);
+	PT_CHECK(words(396) == std::vector<std::uint16_t>({14, 13}));  // female first, then male
+	PT_CHECK(words(29, 0xFE) == std::vector<std::uint16_t>({14}) && words(32, 0) == std::vector<std::uint16_t>({13}));
+	PT_CHECK(words(81, 0xFF) == std::vector<std::uint16_t>({21}));  // genderless
+	PT_CHECK(!apps::dexForms(r, 0, 31) && !apps::dexForms(r, 494, 31));
+}
+
 void pointing() {
 	using input::Action;
 	const auto click = [](int x, int y, bool clicked = true) {
@@ -397,11 +441,14 @@ void pointing() {
 	PT_CHECK(apps::pointedDex(s, {}, click(128, 100)) == press(Action::Right));
 	s.size = s.weight = true;
 	PT_CHECK(apps::pointedDex(s, {}, click(10, 10)) == press(Action::Left));
+	s.forms = true;
+	PT_CHECK(apps::pointedDex(s, {}, click(200, 100)) == press(Action::Right));  // the next form
 }
 
 int main() {
 	cursor();
 	pointing();
+	forms();
 	numbers();
 	areas();
 	markers();

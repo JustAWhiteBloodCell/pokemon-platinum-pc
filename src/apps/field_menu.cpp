@@ -111,8 +111,9 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	auto sizeArt = areaArt ? readDexSizeArt(tree) : std::unexpected(areaArt.error());
 	auto weightArt = sizeArt ? readDexWeightArt(tree) : std::unexpected(sizeArt.error());
 	auto cryArt = weightArt ? readDexCryArt(tree) : std::unexpected(weightArt.error());
-	if (!cryArt) {
-		return std::unexpected(rom::Error{"the Pokédex's screen: " + cryArt.error().message});
+	auto formsArt = cryArt ? readDexFormsArt(tree) : std::unexpected(cryArt.error());
+	if (!formsArt) {
+		return std::unexpected(rom::Error{"the Pokédex's screen: " + formsArt.error().message});
 	}
 	for (std::uint16_t girl = 0; girl < out.dexTrainers_.size(); ++girl) {
 		if (auto front = trainerFront(tree, girl)) {
@@ -145,6 +146,7 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	out.dexSizeArt_ = std::move(*sizeArt);
 	out.dexWeightArt_ = std::move(*weightArt);
 	out.dexCryArt_ = std::move(*cryArt);
+	out.dexFormsArt_ = std::move(*formsArt);
 	out.saveInfoBank_ = std::move(*info);
 	out.moneyBank_ = std::move(*money);
 	out.placeNames_ = std::move(*placeNames);
@@ -226,21 +228,23 @@ rom::Result<render::Picture> FieldMenus::boardOf(const script::Board &board, con
 	return boardPicture(board_, picture ? &*picture : nullptr, board.style, text, text_);
 }
 
+rom::Result<formats::SpeciesRecord> FieldMenus::speciesOf(std::uint16_t species) const {
+	if (data_ != nullptr && species < data_->species.size()) {
+		return data_->species[species];
+	}
+	auto personal = tree_->archive("poketool/personal/pl_personal.narc");
+	auto items = personal ? tree_->archive("itemtool/itemdata/pl_item_data.narc") : std::unexpected(personal.error());
+	auto bytes = items ? personal->member(species) : std::unexpected(items.error());
+	return bytes ? formats::readSpecies(*bytes, items->size()) : std::unexpected(bytes.error());
+}
+
 rom::Result<DexEntry> FieldMenus::dexEntryOf(const DexScreen &screen) const {
 	const sim::dex::Entry &shown = screen.listing.entries.at(screen.listing.rows.at(screen.cursor).value());
-	std::array<std::uint8_t, 2> types{};
-	if (data_ != nullptr && shown.species < data_->species.size()) {
-		types = data_->species[shown.species].types;
-	} else {
-		auto personal = tree_->archive("poketool/personal/pl_personal.narc");
-		auto items = personal ? tree_->archive("itemtool/itemdata/pl_item_data.narc") : std::unexpected(personal.error());
-		auto bytes = items ? personal->member(shown.species) : std::unexpected(items.error());
-		auto record = bytes ? formats::readSpecies(*bytes, items->size()) : std::unexpected(bytes.error());
-		if (!record) {
-			return std::unexpected(rom::Error{"the Pokédex's entry page: " + record.error().message});
-		}
-		types = record->types;
+	auto record = speciesOf(shown.species);
+	if (!record) {
+		return std::unexpected(rom::Error{"the Pokédex's entry page: " + record.error().message});
 	}
+	const std::array<std::uint8_t, 2> types = record->types;
 	// Play keeps no whole Pokédex record, so the text is the game's own language's and Giratina's first form (O78).
 	auto banks = sim::dex::entryText(formats::dex::Record(), 2);
 	if (!banks) {
@@ -248,6 +252,29 @@ rom::Result<DexEntry> FieldMenus::dexEntryOf(const DexScreen &screen) const {
 	}
 	return readDexEntry(*tree_, dexArt_, shown.species, dexRowNumber(dexArt_, screen, screen.cursor), shown.caught,
 						screen.national, types, *banks);
+}
+
+rom::Result<DexForms> FieldMenus::dexFormsOf(std::uint16_t species) const {
+	auto record = speciesOf(species);
+	if (!record) {
+		return std::unexpected(rom::Error{"the Pokédex's forms page: " + record.error().message});
+	}
+	// Play keeps no whole Pokédex record (O78): no form species' forms, and the genders as if male.
+	return apps::dexForms(formats::dex::Record(), species, record->genderRatio);
+}
+
+const assets::PokemonSprite *FieldMenus::dexBack(std::uint16_t species) {
+	if (species == 0) {
+		return nullptr;
+	}
+	auto [at, added] = dexBacks_.try_emplace(species);
+	if (added) {
+		auto sprite = assets::pokemonSprite(*tree_, {species, true});
+		if (sprite) {
+			at->second = std::move(*sprite);
+		}
+	}
+	return at->second ? &*at->second : nullptr;
 }
 
 const formats::Image *FieldMenus::dexSprite(std::uint16_t species) {

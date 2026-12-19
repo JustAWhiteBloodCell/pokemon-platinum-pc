@@ -277,6 +277,8 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 						   dex_->cry,
 						   dex_->size,
 						   dex_->weight,
+						   dex_->forms,
+						   dex_->form,
 						   dexArea_ ? dexArea_->blend : std::uint8_t{0},
 						   dexArea_ && dexArea_->lit,
 						   dexArea_ && dexArea_->marked,
@@ -292,8 +294,12 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			const auto shownIcon = icon != nullptr
 									   ? std::optional(dexIcon(partyArt_.iconCells, icon->tiles, partyArt_.iconColors, icon->row))
 									   : std::nullopt;
+			const assets::PokemonSprite *back = dexForms_ ? dexBack(species) : nullptr;
 			const render::Picture picture =
-				dexWeight_ && dexEntry_ ? dexWeightPicture(dexArt_, dexPage_, dexWeightArt_, *dexWeight_, dex_->weightFrames,
+				dexForms_ && dexEntry_ ? dexFormsPicture(dexArt_, dexPage_, dexFormsArt_, *dexForms_, dex_->form,
+														 {sheet, back ? &back->picture : nullptr,
+														  back ? std::int32_t{back->height} : 0})
+				: dexWeight_ && dexEntry_ ? dexWeightPicture(dexArt_, dexPage_, dexWeightArt_, *dexWeight_, dex_->weightFrames,
 														   shownIcon ? &*shownIcon : nullptr)
 				: dexSize_ && dexEntry_ ? dexSizePicture(dexArt_, dexPage_, dexSizeArt_, *dexSize_, sheet,
 													   trainer ? &*trainer : nullptr)

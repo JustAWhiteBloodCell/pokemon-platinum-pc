@@ -257,6 +257,14 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 		} else if (!dex_->weight) {
 			dexWeight_.reset();
 		}
+		if (dex_->forms && !dexForms_ && dexEntry_) {
+			auto forms = dexFormsOf(dexEntry_->species);
+			dexForms_ = forms ? std::optional(std::move(*forms)) : std::nullopt;
+			dexError_ = forms ? dexError_ : std::optional(forms.error());
+			dex_->forms = forms.has_value();
+		} else if (!dex_->forms) {
+			dexForms_.reset();
+		}
 		if (dex_->closed) {
 			dex_.reset();
 			fieldBack_ = true;
@@ -493,6 +501,7 @@ bool FieldMenus::stepFieldMenuOpen(const Game &game, const input::Actions &press
 			auto opened = openDexScreen(dexArt_, game.wild().dexSeen, game.wild().dexCaught, game.scripts().section7Mark == 1);
 			if (opened) {
 				dex_ = std::move(*opened);
+				dex_->formsGiven = game.scripts().dexGenders;
 			} else {
 				dexError_ = opened.error();
 			}

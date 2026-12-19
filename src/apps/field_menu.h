@@ -339,6 +339,7 @@ public:
 	[[nodiscard]] const std::optional<DexArea> &dexArea() const { return dexArea_; }
 	[[nodiscard]] const std::optional<DexSize> &dexSize() const { return dexSize_; }
 	[[nodiscard]] const std::optional<DexWeight> &dexWeight() const { return dexWeight_; }
+	[[nodiscard]] const std::optional<DexForms> &dexForms() const { return dexForms_; }
 	// The trainer card while it is open (trainer-card.md).
 	[[nodiscard]] const std::optional<CardScreen> &card() const { return card_; }
 	// The options screen while it is open (options.md), and the word it closed with, once.
@@ -547,13 +548,20 @@ private:
 	DexWeightArt dexWeightArt_;
 	DexCryArt dexCryArt_;
 	std::optional<DexWeight> dexWeight_;
+	DexFormsArt dexFormsArt_;
+	std::optional<DexForms> dexForms_;
+	rom::Result<formats::SpeciesRecord> speciesOf(std::uint16_t species) const;
+	rom::Result<DexForms> dexFormsOf(std::uint16_t species) const;
+	std::map<std::uint16_t, std::optional<assets::PokemonSprite>> dexBacks_;  // by species, as dexSprites_
+	const assets::PokemonSprite *dexBack(std::uint16_t species);
 	std::array<std::optional<formats::Image>, 2> dexTrainers_;  // the boy's and the girl's front pictures
 	std::map<std::uint16_t, std::optional<formats::Image>> dexSprites_;  // by species; none where the ROM gives none
 	const formats::Image *dexSprite(std::uint16_t species);
 	// What the Pokédex's drawn picture shows: the row, the page and the area page's blink.
 	struct DexShown {
 		std::uint16_t cursor = 0;
-		bool entry = false, area = false, cry = false, size = false, weight = false;
+		bool entry = false, area = false, cry = false, size = false, weight = false, forms = false;
+		std::size_t form = 0;
 		std::uint8_t blend = 0;
 		bool lit = false, marked = false;
 		DexBalance balance;

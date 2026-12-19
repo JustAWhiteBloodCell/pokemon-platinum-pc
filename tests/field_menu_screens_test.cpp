@@ -223,6 +223,7 @@ void dexInPlay(const rom::Image &image) {
 	sim::dex::mark(options.dexSeen, 390);
 	sim::dex::mark(options.dexCaught, 387);
 	options.hour = 21;
+	options.scripts.dexGenders = true;  // the forms page given
 	auto game = apps::Game::create(image, options);
 	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
 	auto menus = apps::FieldMenus::create(tree);
@@ -289,6 +290,18 @@ void dexInPlay(const rom::Image &image) {
 	PT_CHECK(menus->step(**game, press(Action::Right)) && menus->dex()->weight && menus->dexWeight() &&
 			 menus->dexWeight()->trainerWeight == 380 && turtwig &&
 			 menus->dexWeight()->weight == art->lists.weight[387]);
+	// Right: the forms page, Turtwig's one form seen (play keeps no genders: male), its front and back pictures;
+	// Right shows the next form, the same one; Left back to the weight check.
+	PT_CHECK(menus->step(**game, press(Action::Right)) && menus->dex()->forms && menus->dexForms() &&
+			 menus->dexForms()->forms.size() == 1 && menus->dexForms()->forms[0].word == 13);
+	auto formsArt = apps::readDexFormsArt(tree);
+	auto back = assets::pokemonSprite(tree, {387, true});
+	PT_CHECK(formsArt && back && menus->dexForms() &&
+			 shownIs(apps::dexFormsPicture(*art, *page, *formsArt, *menus->dexForms(), 0,
+										   {sheet, &back->picture, std::int32_t{back->height}})));
+	PT_CHECK(menus->step(**game, press(Action::Right)) && menus->dex()->forms && menus->dex()->form == 1);
+	PT_CHECK(menus->step(**game, press(Action::Left)) && !menus->dex()->forms && !menus->dexForms() &&
+			 menus->dex()->weight);
 	PT_CHECK(menus->step(**game, press(Action::Left)) && !menus->dex()->weight && !menus->dexWeight() && menus->dexSize());
 	PT_CHECK(menus->step(**game, press(Action::Left)) && menus->dex()->cry && !menus->dexSize());
 	PT_CHECK(menus->step(**game, press(Action::Left)) && menus->dex()->area && !menus->dex()->cry && menus->dexArea());
