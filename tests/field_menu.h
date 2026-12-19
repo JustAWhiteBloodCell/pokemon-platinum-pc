@@ -76,6 +76,7 @@ void hatchInPlay(const rom::Image &image, bool yes);
 void contestInPlay(const rom::Image &image);
 void fameInPlay(const rom::Image &image);
 void flyByMap(const rom::Image &image);
+void townMapView(const rom::Image &image);
 void dexInPlay(const rom::Image &image);
 void cardInPlay(const rom::Image &image);
 void optionsInPlay(const rom::Image &image);

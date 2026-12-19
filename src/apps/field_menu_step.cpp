@@ -50,6 +50,7 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 					  const input::Pointer &pointer) {
 	sounds_.clear();
 	pointer_ = pointer;
+	openTownMapView(game);
 	if (townMap_) {
 		return stepTownMapOpen(pressed, held);
 	}
@@ -65,7 +66,8 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 // The town map open to fly: its choice lands the flight; it covers the field until it closes.
 bool FieldMenus::stepTownMapOpen(const input::Actions &pressed, const input::Actions &held) {
 	if (stepTownMap(*townMap_, mapData_, held, pressed) == TownMapEnd::Chosen) {
-		if (const auto landing = townMapLanding(*townMap_, mapData_, flyTowns_)) {
+		const auto landing = viewing_ ? std::nullopt : townMapLanding(*townMap_, mapData_, flyTowns_);
+		if (landing) {
 			flight_ = {flier_, *landing};
 			open_.reset();
 			partyCursor_.reset();
@@ -78,8 +80,30 @@ bool FieldMenus::stepTownMapOpen(const input::Actions &pressed, const input::Act
 	const bool flying = townMap_->ending == TownMapEnd::Chosen;
 	if (townMapDone(*townMap_)) {
 		townMap_.reset();
+		townMapViewed_ = std::exchange(viewing_, false);
 	}
 	return !flying;
+}
+
+// 170 opens the map to look at over the field (town-map.md, In play); B closes it and then the script's screen.
+void FieldMenus::openTownMapView(const Game &game) {
+	if (game.scripts().screen != script::Screen::TownMapView) {
+		if (viewing_) {
+			townMap_.reset();  // a state loaded without 170's screen closes it
+			viewing_ = false;
+		}
+		return;
+	}
+	if (townMap_ || townMapViewed_) {
+		return;
+	}
+	auto map = openTownMap(mapData_, game.state(), game.scripts());
+	if (!map) {
+		townMapViewed_ = true;  // unreadable: closed at once, so the script goes on
+		return;
+	}
+	townMap_ = *map;
+	viewing_ = true;
 }
 
 // The screens the scripts open over the field, and those a loaded state closes.
@@ -215,56 +239,33 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 		} else if (!dex_->entry) {
 			dexEntry_.reset();
 		}
-		if (dex_->area && !dexArea_ && dexEntry_) {
-			auto time = dexAreaTime(game.hour());
-			auto area = time ? apps::dexArea(dexAreaArt_, dexEntry_->species, *time, dex_->national)
-							 : std::unexpected(time.error());
-			if (area) {
-				dexArea_ = std::move(*area);
-			} else {
-				dexError_ = area.error();
-				dex_->area = false;
+		// Each page over the entry is made as it opens and dropped as it closes; a page that fails stays closed.
+		const auto follow = [&](bool &open, auto &kept, auto make) {
+			if (open && !kept && dexEntry_) {
+				auto made = make();
+				kept = made ? std::optional(std::move(*made)) : std::nullopt;
+				dexError_ = made ? dexError_ : std::optional(made.error());
+				open = made.has_value();
+			} else if (!open) {
+				kept.reset();
 			}
-		} else if (!dex_->area) {
-			dexArea_.reset();
-		}
+		};
+		follow(dex_->area, dexArea_, [&]() -> rom::Result<DexArea> {
+			auto time = dexAreaTime(game.hour());
+			return time ? apps::dexArea(dexAreaArt_, dexEntry_->species, *time, dex_->national) : std::unexpected(time.error());
+		});
 		if (dexArea_) {
 			blinkDexArea(*dexArea_, dex_->areaFrames);
 		}
-		// The size page's height check: the entry's height, and the player's name and gender.
-		if (dex_->size && !dexSize_ && dexEntry_) {
-			auto size = apps::dexSize(dexArt_.lists, dexEntry_->species, dexEntry_->height, playerName_,
-									  game.scripts().gender == 1);
-			if (size) {
-				dexSize_ = std::move(*size);
-			} else {
-				dexError_ = size.error();
-				dex_->size = false;
-			}
-		} else if (!dex_->size) {
-			dexSize_.reset();
-		}
-		// Its weight check: the entry's weight, and the player's name and gender.
-		if (dex_->weight && !dexWeight_ && dexEntry_) {
-			auto weight = apps::dexWeight(dexArt_.lists, dexEntry_->species, dexEntry_->weight, playerName_,
-										  game.scripts().gender == 1);
-			if (weight) {
-				dexWeight_ = std::move(*weight);
-			} else {
-				dexError_ = weight.error();
-				dex_->weight = false;
-			}
-		} else if (!dex_->weight) {
-			dexWeight_.reset();
-		}
-		if (dex_->forms && !dexForms_ && dexEntry_) {
-			auto forms = dexFormsOf(dexEntry_->species);
-			dexForms_ = forms ? std::optional(std::move(*forms)) : std::nullopt;
-			dexError_ = forms ? dexError_ : std::optional(forms.error());
-			dex_->forms = forms.has_value();
-		} else if (!dex_->forms) {
-			dexForms_.reset();
-		}
+		// The size page's height and weight checks: the entry's height and weight, and the player's name and gender.
+		const bool girl = game.scripts().gender == 1;
+		follow(dex_->size, dexSize_, [&] {
+			return apps::dexSize(dexArt_.lists, dexEntry_->species, dexEntry_->height, playerName_, girl);
+		});
+		follow(dex_->weight, dexWeight_, [&] {
+			return apps::dexWeight(dexArt_.lists, dexEntry_->species, dexEntry_->weight, playerName_, girl);
+		});
+		follow(dex_->forms, dexForms_, [&] { return dexFormsOf(dexEntry_->species); });
 		if (dex_->closed) {
 			dex_.reset();
 			fieldBack_ = true;

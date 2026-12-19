@@ -148,6 +148,8 @@ public:
 	// 477's team pick closes with `slots`, the party members in the order picked, or none when it was left
 	// (script::teamPicked). Refused with no pick open, a slot past the party, or not the team's size of slots.
 	[[nodiscard]] rom::Result<void> chooseTeam(std::optional<std::vector<std::uint8_t>> slots);
+	// 170's Town Map to look at closes; its script goes on. Refused with no such screen open.
+	[[nodiscard]] rom::Result<void> closeTownMapView();
 	// The species the Battle Frontier does not take (ARM9's list, field-menus.md, The Tower's team pick).
 	std::span<const std::uint16_t> frontierBanned() const { return frontierBanned_; }
 	// 187's naming screen closes with `name` (character codes): none, or only spaces, keeps the member's nickname;

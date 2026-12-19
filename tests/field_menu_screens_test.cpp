@@ -199,6 +199,55 @@ void flyByMap(const rom::Image &image) {
 	PT_CHECK((*game)->state().zone == 411 && (*game)->state().x == 116 && (*game)->state().z == 886);
 }
 
+// 170's Town Map to look at (town-map.md, In play): it opens over the field as the script asks, A on a town does
+// nothing, and B's way out closes the script's screen when the cover is gone.
+void townMapView(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	PT_CHECK(script::setFlag(options.scripts, sim::firstTownFlag, true).has_value());  // Twinleaf open
+	options.scripts.screen = script::Screen::TownMapView;
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	std::vector<std::string> errors;
+	const auto press = [&](std::optional<input::Action> a, const input::Actions &held = {}) {
+		input::Actions pressed;
+		if (a) {
+			pressed.set(static_cast<std::size_t>(*a));
+		}
+		return apps::stepMenusInPlay(*menus, **game, pressed, held, errors);
+	};
+	using input::Action;
+	PT_CHECK((*game)->step({}).has_value() && (*game)->scripts().screen == script::Screen::TownMapView);  // served
+	PT_CHECK(press(std::nullopt) && menus->townMap() && !menus->party() && !menus->menu());
+	for (std::uint16_t age = 2; age < apps::kMapInput; ++age) {
+		PT_CHECK(press(std::nullopt));
+	}
+	input::Actions down;
+	down.set(static_cast<std::size_t>(Action::Down));
+	PT_CHECK(press(std::nullopt, down));
+	for (int f = 0; f < 10; ++f) {
+		PT_CHECK(press(std::nullopt));
+	}
+	PT_CHECK(menus->townMap() && menus->townMap()->selected == 0u);
+	PT_CHECK(press(Action::Confirm) && menus->townMap() && menus->townMap()->ending == apps::TownMapEnd::None);
+	PT_CHECK(!menus->takeFly() && (*game)->scripts().screen == script::Screen::TownMapView);
+	PT_CHECK(press(Action::Cancel) && menus->townMap()->ending == apps::TownMapEnd::Closed);
+	for (int f = 0; f < 200 && menus->townMap(); ++f) {
+		PT_CHECK((*game)->scripts().screen == script::Screen::TownMapView);
+		(void)press(std::nullopt);
+	}
+	PT_CHECK(!menus->townMap() && !(*game)->scripts().screen && errors.empty());
+	PT_CHECK(!press(std::nullopt) && !menus->townMap());  // the field has the frame again
+	std::printf("field_menu_test: 170's Town Map opens over the field and B closes its screen\n");
+}
+
 // The Pokédex in play (pokedex-screen.md): given, it is the menu's first entry; Confirm opens the list page over the
 // whole screen, Confirm on Turtwig its entry page, Right its area page, Right again its size page, Left back each time,
 // Cancel goes back to the list and then to the menu. Each page is drawn as dexListPicture, dexEntryPicture,

@@ -29,7 +29,7 @@ using namespace pt;
 
 namespace pt::play_test {
 
-// 527's ride, 573's trip, 473's list of leaders, the screens of 169, 170 and 738 and 726's extra save are served
+// 527's ride, 573's trip, 473's list of leaders, the screens of 169 and 738 and 726's extra save are served
 // in the frame they are asked (O128, O137, O142, O153, O133); 437's, 712's and 782's screens and 800's swirl stay.
 void servedAtOnce() {
 	script::ScriptState scripts;
@@ -39,7 +39,7 @@ void servedAtOnce() {
 	scripts.recordsScreen = std::uint8_t{1};
 	scripts.frontierRecord = script::FrontierRecord{};
 	scripts.towerRecord = script::TowerRecord{1, 2};
-	scripts.screen = script::Screen::TownMapView;
+	scripts.screen = script::Screen::BallCapsules;
 	PT_CHECK(apps::serveAtOnce(scripts));
 	PT_CHECK(!scripts.tramRide && !scripts.sail && !scripts.extraSaveAsked && scripts.recordsScreen == 1);
 	PT_CHECK(scripts.frontierRecord && !scripts.towerRecord && !scripts.screen);
@@ -63,10 +63,10 @@ void servedAtOnce() {
 	PT_CHECK(scripts.screen == script::Screen::GameClear && !scripts.heal && !scripts.saveAsked);
 	scripts.screenFrames = 0;
 	scripts.screen.reset();
-	// A script that opens 170's screen goes on once play serves it: one entry (its offset 2, past the 0xFD13 that ends
-	// the table), then 170 and 2 (end).
-	constexpr std::uint16_t kTownMapView = 170, kEnd = 2, kTableEnd = 0xFD13;
-	const std::vector<std::uint8_t> file{2, 0, 0, 0, kTableEnd & 0xFF, kTableEnd >> 8, kTownMapView & 0xFF, kTownMapView >> 8,
+	// A script that opens 169's screen goes on once play serves it: one entry (its offset 2, past the 0xFD13 that ends
+	// the table), then 169 and 2 (end).
+	constexpr std::uint16_t kBallCapsules = 169, kEnd = 2, kTableEnd = 0xFD13;
+	const std::vector<std::uint8_t> file{2, 0, 0, 0, kTableEnd & 0xFF, kTableEnd >> 8, kBallCapsules & 0xFF, kBallCapsules >> 8,
 										 kEnd, 0};
 	const script::Files files = [&file](std::uint16_t n) -> rom::Result<rom::Bytes> {
 		return n == 0 ? rom::Result<rom::Bytes>(rom::Bytes(file)) : std::unexpected(rom::Error{"no such file"});

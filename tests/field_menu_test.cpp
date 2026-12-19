@@ -251,6 +251,7 @@ void playersRom() {
 	drawnInPlay(*image);
 	partyUses(*image);
 	flyByMap(*image);
+	townMapView(*image);
 	hatchInPlay(*image, false);
 	hatchInPlay(*image, true);
 	contestInPlay(*image);

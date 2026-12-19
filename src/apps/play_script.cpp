@@ -717,4 +717,12 @@ rom::Result<void> Game::chooseTeam(std::optional<std::vector<std::uint8_t>> slot
 	return {};
 }
 
+rom::Result<void> Game::closeTownMapView() {
+	if (scripts_.screen != script::Screen::TownMapView) {
+		return std::unexpected(Error{"no Town Map to look at is open"});
+	}
+	scripts_.screen.reset();
+	return {};
+}
+
 }  // namespace pt::apps

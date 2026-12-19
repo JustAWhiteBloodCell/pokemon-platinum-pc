@@ -42,6 +42,14 @@ drives the whole of it through `apps::stepMenusInPlay`, as pt_play does. It flie
 reaches it on frame 346, and checks the frames on which B's way out gives the party screen back. None of it has been
 seen in a window.
 
+Command 170 opens the same map to look at (script-commands/100-199.md, Commands 169, 170, 800 and 738): play keeps
+its screen open (`apps::serveAtOnce`), and `FieldMenus::step` opens the map over the field as `ScriptState::screen`
+names it, the cursor on the player's block. A on a town chooses nothing; B's way out runs as Fly's, and when it ends
+`stepMenusInPlay` closes the script's screen (`Game::closeTownMapView`) and the script goes on. A state loaded without
+the screen closes the map. `field_menu_test` (`townMapView`) checks that A does nothing, that the screen stays open
+until the way out ends, and that the field has the frame back after. Whether the game's way in and out for 170 are
+Fly's is not run.
+
 ## Not done
 
 O98: the footprints, the bottom screen, the sounds, OAM 6's moving sprite, row 0 keeping the circle's frame before,

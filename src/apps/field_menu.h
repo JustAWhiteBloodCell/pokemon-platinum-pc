@@ -286,6 +286,9 @@ public:
 	[[nodiscard]] rom::Result<void> flyFrom(const Game &game, std::uint8_t slot);
 	// The town Fly chose on the map since the last call, and the member: the caller makes the use (Game::use).
 	[[nodiscard]] std::optional<std::pair<std::uint8_t, sim::Location>> takeFly() { return std::exchange(flight_, std::nullopt); }
+	// 170's Town Map to look at closed since the last call (town-map.md, In play): the caller closes the script's
+	// screen (Game::closeTownMapView).
+	[[nodiscard]] bool takeTownMapViewed() { return std::exchange(townMapViewed_, false); }
 	[[nodiscard]] const std::optional<TownMap> &townMap() const { return townMap_; }
 	// Save was chosen since the last call: the caller starts kSaveScript, and the menu has closed.
 	[[nodiscard]] bool takeSave() { return std::exchange(saveChosen_, false); }
@@ -590,6 +593,8 @@ private:
 	// screen for it.
 	// step's phases, in order.
 	bool stepTownMapOpen(const input::Actions &pressed, const input::Actions &held);
+	// 170's map, opened over the field as the script asks.
+	void openTownMapView(const Game &game);
 	void takeParty(const Game &game);
 	void openScreens(const Game &game);
 	bool stepScreens(const Game &game, const input::Actions &pressed, const input::Actions &held);
@@ -695,6 +700,8 @@ private:
 	std::vector<std::uint16_t> flyQuestion_;
 	std::optional<TownMap> townMap_;
 	std::uint8_t flier_ = 0;
+	bool viewing_ = false;        // the open map is 170's, to look at: A chooses nothing
+	bool townMapViewed_ = false;  // 170's map closed, until stepMenusInPlay takes it
 	std::vector<sim::Location> flyTowns_;
 	std::optional<std::pair<std::uint8_t, sim::Location>> flight_;
 	std::optional<std::tuple<std::uint8_t, std::uint8_t, std::optional<std::uint8_t>, bool, std::size_t>> mapDrawn_;
