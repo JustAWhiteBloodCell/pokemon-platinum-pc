@@ -112,7 +112,35 @@ void section() {
 	}
 }
 
+// The panel's changes: paging, the pedometer's reset, a day marked and unmarked, a month's marks cleared, a dot's
+// shade going round.
+void changes() {
+	watch::Watch w;
+	watch::add(w, App::Pedometer);
+	w.steps = 50;
+	watch::apply(w, {.page = true, .next = true, .resetSteps = true}, 1);
+	PT_CHECK(w.shown == App::Pedometer && w.steps == 0);
+	watch::apply(w, {.markDay = 31}, 3);
+	watch::apply(w, {.markDay = 2}, 3);
+	PT_CHECK(w.month == 3 && w.days == (1u << 30 | 1u << 1));
+	watch::apply(w, {.markDay = 2}, 3);
+	PT_CHECK(w.days == 1u << 30);
+	watch::apply(w, {.markDay = 5}, 4);
+	PT_CHECK(w.month == 4 && w.days == 1u << 4);
+	watch::apply(w, {.markDay = 32}, 4);
+	PT_CHECK(w.days == 1u << 4);
+	for (int k = 0; k < 3; ++k) {
+		watch::apply(w, {.dot = 6}, 4);  // dot 5: byte 1, bits 2-3
+	}
+	PT_CHECK(w.picture && w.dots[1] == 3 << 2);
+	watch::apply(w, {.dot = 6}, 4);
+	PT_CHECK(w.dots[1] == 0);
+	watch::apply(w, {.dot = 481}, 4);  // past the picture: nothing
+	PT_CHECK(w.dots[1] == 0);
+}
+
 int main() {
+	changes();
 	newGame();
 	paging();
 	pedometer();

@@ -4,8 +4,9 @@ The Pokétch on the PC (pc.md R2, controls.md, The PC interface): what the game 
 and the panel that shows it on the one picture. In part built: `script::watch` (apps, paging, the pedometer;
 `watch_test`) and the panel's screen and picture with the faces of all apps but 12 and 21 (`apps::stepPoketch`,
 `apps::poketchPicture`; `poketch_screen_test`). Play keeps the Pokétch in its state and save section 5, and the
-pedometer counts its steps (`play_saves_test`); play does not draw the panel yet. The Controls row counts the Pokétch as one of its
-seven parts; it is done when the panel and the 23 apps a game without gifts can hold (0-22) work with the keyboard, the
+pedometer counts its steps; play steps the panel with the player's presses and the mouse, and draws it over the field
+(`apps::PoketchView`; `play_saves_test` steps it in play, not yet seen in a live window). The Controls row counts
+the Pokétch as one of its seven parts; it is done when the panel and the 23 apps a game without gifts can hold (0-22) work with the keyboard, the
 mouse and the pad, each with a test.
 
 ## What the game keeps
@@ -47,6 +48,10 @@ does not play. No app is ever taken away.
 
 ## The panel
 
+- In play (`apps::PoketchView`, `pt_play_window.cpp`): once 305 has given it, Watch shows the panel, then gives it
+  focus, then hides it; the panel steps with each field frame, and while it has focus the presses are its own and
+  the player stands. What the game keeps changes through `Game::changeWatch`; the coin toss, the friendship checker
+  and the roulette draw through `Game::watchDraw`, from play's twister, which play saves.
 - A panel at the picture's right side over the field, `kPoketchWidth` by `kPoketchHeight` DS pixels from
   `kPoketchTop` down, in the engine's own style; the app names from bank 457 at run time. The digital watch shows the
   hour and minute in seven-segment digits of our own.

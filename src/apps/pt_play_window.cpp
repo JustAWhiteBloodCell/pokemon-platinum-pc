@@ -9,6 +9,7 @@
 #include "apps/cut_in.h"
 #include "apps/field_menu.h"
 #include "apps/naming_screen.h"
+#include "apps/poketch_view.h"
 #include "apps/pt_play_parts.h"
 #include "apps/records_screen.h"
 #include "apps/records_screen_frontier.h"
@@ -87,6 +88,10 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	if (!cutIn) {
 		return failed(cutIn.error().message);
 	}
+	auto poketch = apps::PoketchView::create(tree);
+	if (!poketch) {
+		return failed(poketch.error().message);
+	}
 	const auto makeDrawing = [&]() -> rom::Result<void> {
 		battle->forget();
 		menus->forget();
@@ -96,6 +101,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		frontierRecord->forget();
 		trade->forget();
 		cutIn->forget();
+		poketch->forget();
 		drawing.reset();
 		starterDrawing.reset();
 		swirlDrawing.reset();
@@ -194,6 +200,13 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			all.push_back(**band);
 		}
 		all.insert(all.end(), overlays->begin(), overlays->end());
+		auto panel = poketch->overlay(*renderer, g);
+		if (!panel) {
+			return std::unexpected(panel.error());
+		}
+		if (*panel) {
+			all.push_back(**panel);
+		}
 		return drawing->at(g.state(), kAspect, apps::FieldMenus::boardShown(g.scripts(), g.box()) ? apps::MessageBox{} : g.box(),
 						   all);
 	};
@@ -339,6 +352,15 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		input::Actions battlePressed = pressed;  // the menu takes a press once, on the picture's first step
 		for (std::uint64_t i = 0; i < due && running; ++i) {
 			game.countFrame();
+			// The Pokétch's panel steps with the field, and has the presses while it has focus: the field then stands
+			// (docs/design/poketch.md, The panel).
+			const bool panelFocused = !starter && !battle->active(game) &&
+									  poketch->step(game, i == 0 ? pressed : input::Actions{},
+													i == 0 ? pointer : input::Pointer{});
+			if (panelFocused) {
+				battlePressed = {};
+				confirm = false;
+			}
 			bool fieldStepped = false, menuStepped = false, battleStepped = false, shopStepped = false;
 			bool recordsStepped = false, towerStepped = false, frontierStepped = false;
 			// Opened by 180; a state loaded without it closes it.
@@ -395,13 +417,14 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				}
 			} else if (auto stepped = [&] {
 						   // Y uses the registered item before the field's step, on the picture's first step.
-						   if (i == 0 && !touring && input::has(pressed, Action::Item)) {
+						   if (i == 0 && !touring && !panelFocused && input::has(pressed, Action::Item)) {
 							   if (auto used = game.pressItem(); !used) {
 								   std::fprintf(stderr, "pt_play: Y: %s\n", used.error().message.c_str());
 							   }
 						   }
-						   return game.step(touring ? tour.next(game.state()) : input, std::exchange(confirm, false),
-												input::has(controls->held(), Action::Confirm));
+						   return game.step(touring ? tour.next(game.state()) : panelFocused ? sim::FieldInput{} : input,
+											std::exchange(confirm, false),
+											!panelFocused && input::has(controls->held(), Action::Confirm));
 					   }();
 					   !stepped) {
 				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
@@ -507,6 +530,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		}
 		drawing->pictureEnded();
 		starterDrawing->pictureEnded();
+		poketch->pictureEnded();
 		battle->pictureEnded();
 		menus->pictureEnded();
 		shop->pictureEnded();

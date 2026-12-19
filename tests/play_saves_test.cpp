@@ -15,6 +15,7 @@
 
 #include "apps/field_menu.h"
 #include "apps/play.h"
+#include "apps/poketch_view.h"
 #include "apps/pocket_screen_menu.h"
 #include "apps/swirl_screen.h"
 #include "assets/zone_people.h"
@@ -341,6 +342,28 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		auto kept = formats::readRecords(back->records);
 		PT_CHECK(kept && (*kept)[script::kScoreRecord] == 41 && (*kept)[5] == 8 && (*kept)[0x50] == 9);
 		PT_CHECK(back->accessories[3] == 3 && back->backdrops[0] == 1 && back->backdrops[4] == 0);
+	}
+	// The Pokétch's panel in play (docs/design/poketch.md, The panel): Watch shows it, then gives it focus, the field
+	// then standing; Next pages to the pedometer in the game's state; it shows the party by name; each coin toss
+	// draws from the game's twister, which play saves.
+	{
+		const fs::Tree tree(image);
+		auto view = apps::PoketchView::create(tree);
+		PT_CHECK(view.has_value());
+		if (view) {
+			const auto press = [](input::Action a) { return input::Actions{}.set(static_cast<std::size_t>(a)); };
+			PT_CHECK(!view->step(**game, press(input::Action::Watch), {}) && view->screen().shown);
+			PT_CHECK(view->step(**game, press(input::Action::Watch), {}));
+			PT_CHECK(view->step(**game, press(input::Action::WatchNext), {}));
+			PT_CHECK((*game)->scripts().watch.shown == script::watch::App::Pedometer);
+			const apps::PoketchText text = view->text(**game);
+			PT_CHECK(text.party.size() == 1 && !text.party[0].name.empty() && text.appNames.size() >= script::watch::kApps);
+			const std::vector<std::uint8_t> before = (*game)->save();
+			(void)(*game)->watchDraw();
+			PT_CHECK((*game)->save() != before);
+			(*game)->changeWatch({.resetSteps = true});
+			PT_CHECK((*game)->scripts().watch.steps == 0);
+		}
 	}
 	PT_CHECK(back && back->fameEntries == 0);
 	// 561's ribbon (script-commands/500-599.md, Commands 560, 561 and 563): kept by member at the next step, given to

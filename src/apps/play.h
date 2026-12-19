@@ -230,6 +230,10 @@ public:
 	[[nodiscard]] sim::clock::Moment now() const {
 		return sim::clock::after(clockStart_, sim::clock::frameSeconds(clockFrames_));
 	}
+	// The Pokétch's panel (play_watch.cpp; docs/design/poketch.md): a change the player made that the game keeps, and a
+	// draw from the game's twister for the coin toss, the roulette and the friendship checker.
+	void changeWatch(const script::watch::Change &change);
+	[[nodiscard]] std::uint32_t watchDraw();
 	// The patch of the person talked to: a person of sim::berries::kPatchLook, by its parameter; none for another.
 	[[nodiscard]] std::optional<std::uint16_t> talkedPatch(const sim::FieldState &state) const;
 	// Where 516 warps to from the return point `point` (script::Input::returnPoint): its warp's tile, or its own with no

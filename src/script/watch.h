@@ -94,6 +94,17 @@ inline constexpr std::size_t kSectionBytes = 0x118;
 // The Watch over section 5's bytes; the count of apps is worked out, and the bytes it does not know are kept.
 void writeSection(const Watch &watch, std::span<std::uint8_t, kSectionBytes> bytes);
 
+// What the player does on the panel that the game keeps (docs/design/poketch.md, The simulation).
+struct Change {
+	bool page = false, next = false;  // the side buttons: page to the next held app, or the one before
+	bool resetSteps = false;          // the pedometer's reset
+	std::uint8_t markDay = 0;         // 1-31: mark or unmark the calendar's day of `month`; 0 none
+	std::uint16_t dot = 0;            // 1 + n: the dot artist's dot n to its next shade, 4 back to 1; 0 none
+	bool operator==(const Change &) const = default;
+};
+// The change made. Marking a day of another month than the one kept clears the marks first.
+void apply(Watch &watch, const Change &change, std::uint8_t month);
+
 // A walking step that starts no trigger's script: the pedometer counts it, once the Pokétch is given and the
 // pedometer added.
 void countStep(Watch &watch);

@@ -22,6 +22,33 @@ void page(Watch &watch, bool next) {
 	}
 }
 
+void apply(Watch &watch, const Change &change, std::uint8_t month) {
+	constexpr std::uint32_t kLastDay = 31;
+	constexpr unsigned kBitsPerDot = 2, kDotsPerByte = 4, kShades = 4;
+	if (change.page) {
+		page(watch, change.next);
+	}
+	if (change.resetSteps) {
+		watch.steps = 0;
+	}
+	if (change.markDay >= 1 && change.markDay <= kLastDay) {
+		if (watch.month != month) {
+			watch.days = 0;
+			watch.month = month;
+		}
+		watch.days ^= 1u << (change.markDay - 1);
+	}
+	if (change.dot != 0) {
+		const unsigned n = change.dot - 1u, byte = n / kDotsPerByte, shift = kBitsPerDot * (n % kDotsPerByte);
+		if (byte < watch.dots.size()) {
+			const unsigned shade = (watch.dots[byte] >> shift) & (kShades - 1);
+			const unsigned next = (shade + 1) % kShades;
+			watch.dots[byte] = static_cast<std::uint8_t>((watch.dots[byte] & ~((kShades - 1) << shift)) | next << shift);
+			watch.picture = true;
+		}
+	}
+}
+
 void countStep(Watch &watch) {
 	if (watch.given && watch.counting) {
 		watch.steps = watch.steps + 1 >= kPedometerWrap ? 0 : watch.steps + 1;

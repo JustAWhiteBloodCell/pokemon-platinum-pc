@@ -425,13 +425,13 @@ add_test(NAME day_care COMMAND day_care_test)
 add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp src/apps/play_actions.cpp src/apps/play_battle.cpp
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
-	src/apps/play_save.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp
+	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp
 	src/apps/play_day_care.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
 	src/apps/play_distortion.cpp src/apps/play_map_block.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_contest pt_berries pt_sim pt_wild pt_eggs pt_day_care pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
 add_executable(pt_play src/apps/pt_play.cpp src/apps/pt_play_args.cpp src/apps/pt_play_still.cpp src/apps/pt_play_title.cpp
 	src/apps/pt_play_window.cpp src/apps/rom_pick.cpp)
-target_link_libraries(pt_play PRIVATE pt_new_game pt_cut_in pt_intro_screen pt_naming_screen pt_title_screen pt_starter_screen pt_swirl_screen pt_battle_screen pt_field_menu pt_shop_screen pt_records_screen pt_trade_play pt_game_audio pt_play_core pt_controls_screen pt_input pt_user pt_platform pt_rom)
+target_link_libraries(pt_play PRIVATE pt_new_game pt_poketch_view pt_cut_in pt_intro_screen pt_naming_screen pt_title_screen pt_starter_screen pt_swirl_screen pt_battle_screen pt_field_menu pt_shop_screen pt_records_screen pt_trade_play pt_game_audio pt_play_core pt_controls_screen pt_input pt_user pt_platform pt_rom)
 # A new game's save as play writes it, for tools/harness/save_new_game_load.py (docs/re/new-game.md).
 add_executable(pt_new_save src/apps/pt_new_save.cpp)
 target_link_libraries(pt_new_save PRIVATE pt_play_core pt_new_game pt_rom)
@@ -442,7 +442,7 @@ add_executable(play_test tests/play_test.cpp tests/play_battle_test.cpp tests/pl
 	tests/play_saves_test.cpp
 	tests/play_screens_test.cpp tests/play_day_care_test.cpp tests/play_scripts_test.cpp tests/play_served_test.cpp tests/play_talk_test.cpp tests/play_distortion_test.cpp
 	tests/play_map_block_test.cpp tests/play_boxes_test.cpp)
-target_link_libraries(play_test PRIVATE pt_play_core pt_field_menu pt_swirl_screen)
+target_link_libraries(play_test PRIVATE pt_play_core pt_field_menu pt_swirl_screen pt_poketch_view)
 target_compile_definitions(play_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME play COMMAND play_test)
 # play_test draws on a software device too.
@@ -548,6 +548,8 @@ add_executable(controls_screen_test tests/controls_screen_test.cpp)
 target_link_libraries(controls_screen_test PRIVATE pt_controls_screen)
 add_library(pt_poketch_screen STATIC src/apps/poketch_screen.cpp src/apps/poketch_faces.cpp src/apps/poketch_tools.cpp src/apps/poketch_finders.cpp)
 target_link_libraries(pt_poketch_screen PUBLIC pt_naming_screen pt_input pt_watch)
+add_library(pt_poketch_view STATIC src/apps/poketch_view.cpp)
+target_link_libraries(pt_poketch_view PUBLIC pt_poketch_screen pt_play_core)
 add_library(pt_poketch_art STATIC src/apps/poketch_art.cpp)
 target_link_libraries(pt_poketch_art PUBLIC pt_formats pt_fs)
 add_executable(poketch_art_test tests/poketch_art_test.cpp)
