@@ -18,6 +18,7 @@ enum class TowerCase : std::uint16_t {
 	Flag5 = 12,       // flag bit 5
 	Unsaved = 14,     // a set left unsaved: its streak lost
 	Stored = 15,      // whether a downloaded Tower record is kept (section 23 + 0xBDA)
+	WifiRecords = 16,  // the Wi-Fi records app; with no Wi-Fi, 1
 	SaveReturn = 5,   // the return point into save section 6's record 3, and flag 0x966
 	ClearReturn = 6,  // flag 0x966 cleared
 	Mode = 43,        // the block's mode
@@ -35,12 +36,15 @@ enum class TowerCase : std::uint16_t {
 	Trainers = 52,    // the set's seven trainers, drawn by the Tower's generator
 	Slot = 53,        // party slot V
 	RankUp = 54,      // a won link-room set: the rank up, W + 0x10 bit 4 from rank 5
+	Looks = 55,       // V 2 the partner, V 1 the partner's look, V 0 the player's
+	PrintRibbon = 48,  // a print's ribbon to the team (mode 0)
+	StreakRibbon = 49,  // a streak's ribbon to the team (modes 1-4, W + 0x10 bit 4)
 	Seed = 57,        // the generator from the day's seed
 	ClearLink = 58,   // the link message's 0x46 bytes cleared (the engine keeps none)
 	NoBlock = 100,    // 1 when there is no work block
 };
-inline constexpr std::array<TowerCase, 28> kMadeTowerCases{
-	TowerCase::ClearChallenge, TowerCase::ChallengeSaved, TowerCase::RankLoss, TowerCase::Rank,
+inline constexpr std::array<TowerCase, 32> kMadeTowerCases{
+	TowerCase::PrintRibbon, TowerCase::StreakRibbon, TowerCase::WifiRecords, TowerCase::Looks, TowerCase::ClearChallenge, TowerCase::ChallengeSaved, TowerCase::RankLoss, TowerCase::Rank,
 	TowerCase::SetFlag5, TowerCase::Flag5, TowerCase::Stored, TowerCase::RankUp,
 	TowerCase::Unsaved, TowerCase::PickTeam, TowerCase::TakeTeam, TowerCase::CheckTeam, TowerCase::SaveReturn,
 	TowerCase::ClearReturn, TowerCase::SetOver, TowerCase::SetLost, TowerCase::SetWon, TowerCase::KeepChallenge,
@@ -70,6 +74,9 @@ constexpr bool towerCaseEmpty(std::uint16_t s) {
 // The Battle Tower's work block, which 475 makes and 476 frees (script-commands/400-499.md, Commands 474-478): the
 // game keeps it in memory while the player is in the Tower; its offsets are the game's.
 inline constexpr std::size_t kTowerTrainers = 14, kTowerSlots = 4, kTowerPartners = 8;
+// The partners the game gives in mode 2, whose looks the ARM9's table (0x020EBC78) and overlay 104's agree on
+// (tools/harness/script_tower_looks.py).
+inline constexpr std::size_t kTowerGivenPartners = 5;
 inline constexpr std::uint16_t kNoTowerTrainer = 0xFFFF;
 inline constexpr std::uint8_t kNoTowerSlot = 0xFF;
 inline constexpr std::size_t kTowerChallengeBytes = 0x3C, kTowerPointsBytes = 0x18, kFrontierRecordCount = 100;

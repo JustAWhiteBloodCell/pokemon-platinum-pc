@@ -490,4 +490,40 @@ void bag5() {
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), {}));
 	}
+	// 477 48 and 49 (tools/harness/script_tower_ribbons.py): the Tower's ribbons to the team, a holder skipped.
+	{
+		struct Case {
+			std::uint16_t which;
+			std::uint8_t mode, flags;
+			std::uint16_t field, first;
+		};
+		constexpr std::array<Case, 4> kCases{
+			{{48, 0, 0x04, 0x1B, 1}, {48, 0, 0x00, 0, 0}, {49, 2, 0x10, 0x1D, 1}, {49, 2, 0x00, 0, 0}}};
+		for (const Case &k : kCases) {
+			Builder f(1);
+			f.entry(0);
+			f.op(477).u16(k.which).u16(0).u16(0x8000).op(477).u16(k.which).u16(0).u16(0x8001).op(cmd::end);
+			const Blob file = f.done();
+			script::Input in;
+			std::vector<std::array<std::uint32_t, 3>> party(4);
+			party[2][0] = 1u << (0x1B - 25);  // member 2 holds field 0x1B already
+			in.partyRibbons = party;
+			script::ScriptState s;
+			script::TowerWork w;
+			w.mode = k.mode;
+			w.flags = k.flags;
+			w.partySize = script::towerPartySize(k.mode);
+			w.slots = {0, 2, 3, script::kNoTowerSlot};
+			s.tower = w;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+			PT_CHECK(script::variable(s, 0x8000) == k.first && script::variable(s, 0x8001) == 0);
+			std::vector<script::RibbonGiven> want;
+			for (std::size_t i = 0; k.field != 0 && i < w.partySize; ++i) {
+				if (!(w.slots[i] == 2 && k.field == 0x1B)) {
+					want.push_back({w.slots[i], k.field});
+				}
+			}
+			PT_CHECK(s.ribbonsGiven == want);
+		}
+	}
 }

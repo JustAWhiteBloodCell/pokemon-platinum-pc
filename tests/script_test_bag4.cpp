@@ -718,4 +718,22 @@ void bag4() {
 				 script::variable(s, 0x8004) == 1);
 		PT_CHECK(std::ranges::all_of(s.towerChallenge, [](std::uint8_t b) { return b == 0; }));
 	}
+	// 477 55 and 16 (tools/harness/script_tower_looks.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(475).u16(0).u16(2).op(477).u16(50).u16(3).u16(0);
+		f.op(477).u16(55).u16(2).u16(0x8000).op(477).u16(55).u16(1).u16(0x8001).op(477).u16(55).u16(0).u16(0x8002);
+		f.op(477).u16(16).u16(0).u16(0x8003).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.towerPoints = std::array<std::uint8_t, script::kTowerPointsBytes>{};
+		in.frontierRecords = std::array<std::uint16_t, script::kFrontierRecordCount>{};
+		in.towerPartnerLooks = std::array<std::uint16_t, script::kTowerPartners>{141, 145, 142, 143, 144, 0, 256, 1026};
+		script::ScriptState s;
+		s.gender = 1;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 3 && script::variable(s, 0x8001) == 143 &&
+				 script::variable(s, 0x8002) == 0x61 && script::variable(s, 0x8003) == 1);
+	}
 }

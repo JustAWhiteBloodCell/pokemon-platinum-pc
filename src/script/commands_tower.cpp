@@ -343,6 +343,52 @@ std::uint16_t checkTeam(const TowerWork &w) {
 // 477 (raw u16 S, value V, variable R): case S of the Tower's command on the work block 475 makes. Case 100 gives 1
 // when there is none; the cases the game leaves empty give 0 (the game's link-error check does nothing outside a
 // link); a case that needs the work block fails without one.
+// 477 48 and 49: ribbon `field` to each team member (W + 0x2A) without it; true when one got it. The game's record of a
+// 15th to 40th ribbon is not kept, as 561's.
+Result<bool> giveTeamRibbon(Machine &m, const TowerWork &w, std::uint16_t field) {
+	const auto &party = m.input().partyRibbons;
+	const auto bit = ribbonBit(field);
+	if (!party || !bit) {
+		return fail(std::format("477's ribbon {} needs the party's ribbons", field));
+	}
+	bool any = false;
+	for (std::size_t i = 0; i < std::min<std::size_t>(w.partySize, kTowerSlots); ++i) {
+		const std::uint8_t slot = w.slots[i];
+		if (slot >= party->size()) {
+			return fail(std::format("477's ribbon: team slot {} is past the party", slot));
+		}
+		const RibbonGiven given{slot, field};
+		const bool held = ((*party)[slot][bit->run] >> bit->bit & 1) != 0 ||
+						  std::ranges::find(m.state().ribbonsGiven, given) != m.state().ribbonsGiven.end();
+		if (!held) {
+			m.state().ribbonsGiven.push_back(given);
+			any = true;
+		}
+	}
+	return any;
+}
+
+// The ribbon 48 or 49 gives the team, or none (tools/harness/script_tower_ribbons.py): 48 in mode 0 the print's
+// (field 0x1A for a print of 1, 0x1B for 2); 49 with W + 0x10 bit 4 in modes 1-4 field 0x1B + mode.
+Result<std::optional<std::uint16_t>> towerRibbon(TowerCase c, const TowerWork &w) {
+	constexpr std::uint16_t kPrintRibbons = 0x19, kStreakRibbons = 0x1B;
+	constexpr std::uint8_t kPrintShift = 1, kPrintBits = 3, kStreakBit = 0x10, kFirstStreakMode = 1, kLastStreakMode = 4;
+	if (c == TowerCase::PrintRibbon) {
+		const unsigned print = w.flags >> kPrintShift & kPrintBits;
+		if (w.mode != 0 || print == 0 || print > 2) {
+			return std::nullopt;
+		}
+		return static_cast<std::uint16_t>(kPrintRibbons + print);
+	}
+	if ((w.flags & kStreakBit) == 0 || w.mode > kLastStreakMode) {
+		return std::nullopt;
+	}
+	if (w.mode < kFirstStreakMode) {
+		return fail("477 49 in mode 0 reads a field the game never sets");
+	}
+	return static_cast<std::uint16_t>(kStreakRibbons + w.mode);
+}
+
 Result<Flow> onTower(Machine &m) {
 	auto which = m.u16();
 	auto given = which ? values<1>(m) : std::unexpected(which.error());
@@ -401,6 +447,9 @@ Result<Flow> onTower(Machine &m) {
 		low = static_cast<std::uint8_t>(value == 0 ? low & ~kFlag5Bit : low | kFlag5Bit);
 		return Flow::Continue;
 	}
+	case TowerCase::WifiRecords:
+		// The game opens its Wi-Fi app only when the save holds Wi-Fi data; the engine has no Wi-Fi.
+		return setOut(1);
 	case TowerCase::Stored:
 		if (!m.input().towerStored) {
 			return fail("477 15 needs the save's downloaded Tower record");
@@ -444,6 +493,39 @@ Result<Flow> onTower(Machine &m) {
 		return takeTeam(m, *tower) ? setOut(1) : setOut(0);
 	case TowerCase::CheckTeam:
 		return setOut(checkTeam(*tower));
+	case TowerCase::PrintRibbon:
+	case TowerCase::StreakRibbon: {
+		auto field = towerRibbon(static_cast<TowerCase>(*which), *tower);
+		if (!field) {
+			return std::unexpected(field.error());
+		}
+		if (!*field) {
+			return setOut(0);
+		}
+		auto any = giveTeamRibbon(m, *tower, **field);
+		return any ? setOut(*any ? 1 : 0) : std::unexpected(any.error());
+	}
+	case TowerCase::Looks: {
+		// The female look (0x61) for a player of gender 1, else 0; the partner's look from the table in mode 2. The
+		// link friend's look (W + 0x12) is not kept: outside a link it is 0.
+		constexpr std::uint16_t kFemaleLook = 0x61;
+		constexpr std::uint8_t kPartnerWanted = 2, kPartnerLook = 1;
+		const auto partner = static_cast<std::uint8_t>(tower->flags >> kPartnerShift & kPartnerBits);
+		if (value == kPartnerWanted) {
+			return setOut(partner);
+		}
+		if (value != kPartnerLook) {
+			return setOut(tower->gender != 0 ? kFemaleLook : 0);
+		}
+		if (tower->mode != kPartnerMode) {
+			return setOut(0);
+		}
+		const auto &looks = m.input().towerPartnerLooks;
+		if (!looks || partner >= kTowerGivenPartners) {
+			return fail(std::format("477 55 1 needs partner {}'s look", partner));
+		}
+		return setOut((*looks)[partner]);
+	}
 	case TowerCase::RankUp: {
 		auto up = winTowerRank(m.state(), m.input(), *tower, "477 54");
 		return up ? setOut(*up) : std::unexpected(up.error());
