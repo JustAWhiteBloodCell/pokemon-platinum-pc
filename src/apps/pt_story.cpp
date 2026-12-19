@@ -235,7 +235,7 @@ class ScriptScan {
 		std::uint16_t command;
 		const char *input;
 	};
-	static constexpr std::array kEmptyInputs{Needs{522, "seekerTrainers"}, Needs{596, "transferFull"}};
+	static constexpr std::array kEmptyInputs{Needs{522, "seekerTrainers"}};
 
 public:
 	using Member = std::function<std::optional<std::vector<std::uint8_t>>(std::uint16_t file)>;

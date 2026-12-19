@@ -8,6 +8,7 @@
 
 #include "formats/save.h"
 #include "rom_fixture.h"
+#include "save_fixture.h"
 
 using namespace pt;
 using formats::saveBlockOffset;
@@ -15,109 +16,11 @@ using formats::saveBlockSize;
 using formats::saveFooterSize;
 using formats::saveHalfSize;
 using test::Blob;
+using namespace test::save;
 
 namespace {
 
-constexpr std::size_t entrySize = formats::partyEntrySize;
 constexpr std::uint16_t kBicycle = 450;  // the item id the Y button rides with
-
-// Encrypts `size` bytes at `at` in place with the game's LCG from `seed`; the same XOR decrypts.
-void crypt(Blob &b, std::size_t at, std::size_t size, std::uint32_t seed) {
-	std::uint32_t x = seed;
-	for (std::size_t i = 0; i < size; i += 2) {
-		x = x * 0x41C64E6Du + 0x6073u;
-		std::uint32_t v = (b[at + i] | static_cast<std::uint32_t>(b[at + i + 1]) << 8) ^ (x >> 16);
-		test::put16(b, at + i, v & 0xFFFF);
-	}
-}
-
-// A party entry: sections filled with a pattern, battle values level, HP, max HP and stats.
-Blob entry(std::uint32_t personality, std::uint8_t level) {
-	Blob e(entrySize, 0);
-	test::put32(e, 0, personality);
-	std::uint32_t sum = 0;
-	for (std::size_t i = 0; i < 0x80; i += 2) {
-		std::uint32_t v = (i * 37 + level) & 0xFFFF;
-		test::put16(e, 8 + i, v);
-		sum += v;
-	}
-	test::put16(e, 6, sum & 0xFFFF);
-	e[0x88 + 4] = level;
-	test::put16(e, 0x88 + 6, 20);
-	test::put16(e, 0x88 + 8, 23);
-	for (std::size_t k = 0; k < 5; ++k)
-		test::put16(e, 0x88 + 0x0A + 2 * k, static_cast<std::uint32_t>(10 + k));
-	crypt(e, 8, 0x80, sum & 0xFFFF);
-	crypt(e, 0x88, 0x64, personality);
-	return e;
-}
-
-// Writes block `id` of `half`'s footer and CRC, with `first` as the footer's first word.
-void seal(Blob &chip, std::size_t half, std::size_t id, std::uint32_t first) {
-	std::size_t base = half * saveHalfSize + saveBlockOffset[id], at = base + saveBlockSize[id] - saveFooterSize;
-	test::put32(chip, at, first);
-	test::put32(chip, at + 4, 1);
-	test::put32(chip, at + 8, static_cast<std::uint32_t>(saveBlockSize[id]));
-	test::put32(chip, at + 12, formats::saveFooterMagic);
-	test::put16(chip, at + 16, static_cast<std::uint32_t>(id));
-	auto data = rom::Bytes(chip).subspan(base, saveBlockSize[id] - saveFooterSize);
-	test::put16(chip, at + 18, formats::saveCrc16(data));
-}
-
-void fillHalf(Blob &chip, std::size_t half, std::uint32_t money, std::uint32_t first) {
-	std::size_t b = half * saveHalfSize;
-	std::fill(chip.begin() + static_cast<std::ptrdiff_t>(b), chip.begin() + static_cast<std::ptrdiff_t>(b + saveHalfSize),
-	          0);
-	for (std::size_t i = 0; i < 7; ++i)
-		test::put16(chip, b + 0x68 + 2 * i, static_cast<std::uint32_t>(0x120 + i));
-	test::put16(chip, b + 0x68 + 14, 0xFFFF);
-	test::put32(chip, b + 0x78, 0x12345678);
-	test::put32(chip, b + 0x7C, money);
-	test::put16(chip, b + 0x8A, 12);  // play time 12:34:56
-	chip[b + 0x8C] = 34;
-	chip[b + 0x8D] = 56;
-	chip[b + 0x132C + 49] = 0x08;  // species 396 caught
-	chip[b + 0x136C + 49] = 0x0C;  // 396 and 395 seen
-	chip[b + 0x136C] = 0x01;       // and 1
-	chip[b + 0x80] = 1;
-	chip[b + 0x82] = 0x05;
-	test::put16(chip, b + 0x12E8, 2);
-	chip[b + 0x8073] = 77;  // a repel's steps left
-	chip[b + 0x2811] = 0xFE;  // 727's byte, bit 0 clear
-	for (std::size_t i = 0; i < 3; ++i)
-		test::put16(chip, b + 0x27E8 + 2 * i, static_cast<std::uint32_t>(0x12C + i));
-	test::put16(chip, b + 0x27E8 + 6, 0xFFFF);
-	test::put32(chip, b + 0x9C, 2);
-	Blob e0 = entry(0x8F5A81AF, 6), e1 = entry(0x00000001, 40);
-	std::copy(e0.begin(), e0.end(), chip.begin() + static_cast<std::ptrdiff_t>(b + 0xA0));
-	std::copy(e1.begin(), e1.end(), chip.begin() + static_cast<std::ptrdiff_t>(b + 0xA0 + entrySize));
-	test::put32(chip, b + 0x1280, 342);
-	test::put32(chip, b + 0x1290, 1);  // the location record's facing: not what the game continues with
-	chip[b + 0x2865] = 3;
-	test::put16(chip, b + 0x287E, 118);
-	test::put16(chip, b + 0x2882, 854);
-	test::put16(chip, b + 0xDAC, 0x1111);          // variable 0x4000
-	test::put16(chip, b + 0xDAC + 0x23E, 0xBEEF);  // variable 0x411F
-	chip[b + 0xFEC] = 0x03;                          // flags 0 and 1: flag 0 still reads clear
-	chip[b + 0xFEC + 363] = 0x80;                    // flag 2911
-	test::put32(chip, b + 0x630, 17 | 21u << 16);            // Items: 21 of item 17
-	test::put32(chip, b + 0x630 + 8, 17 | 4u << 16);         // a gap at slot 1, then 4 more
-	test::put32(chip, b + 0x630 + 0x51C, 17 | 3u << 16);     // Medicine
-	test::put32(chip, b + 0x630 + 0x294, 428 | 1u << 16);    // Key Items
-	test::put32(chip, b + 0x630 + 0x6F8 + 4 * 29, 55 | 9u << 16);  // Battle Items' last slot
-	test::put32(chip, b + 0x9C38, 0x800);                // friend entry 0 in use
-	test::put32(chip, b + 0x9C38 + 12 * 31, 0xFFFFE7FF);  // entry 31 not: bits 11 and 12 clear
-	test::put32(chip, b + 0x9C38 + 12 * 5, 0x1000);      // entry 5 in use
-	seal(chip, half, 0, first);
-	seal(chip, half, 1, first);
-}
-
-// The game's first save: the upper half written, the lower all 0xFF.
-Blob chip() {
-	Blob c(formats::saveChipSize, 0xFF);
-	fillHalf(c, 1, 3500, 1);
-	return c;
-}
 
 void crc() {
 	// The check value of CRC-16/CCITT with start 0xFFFF ("CCITT-FALSE").
@@ -405,69 +308,6 @@ void writes() {
 	big.pockets[2].assign(16, {4, 1});
 	PT_CHECK(!formats::writeSave(base, big));
 	PT_CHECK(!formats::writeSave(Blob(formats::saveChipSize, 0xFF), *s));
-}
-
-// Block 1's boxes: the current box and slots read, written back, and refused when broken.
-void boxes() {
-	using formats::boxStride, formats::boxEntrySize, formats::boxesAt;
-	Blob c = chip();
-	std::size_t block1 = saveHalfSize + saveBlockOffset[1];
-	auto slotAt = [&](std::size_t box, std::size_t slot) { return block1 + boxesAt + box * boxStride + slot * boxEntrySize; };
-	Blob e = entry(0x01020304, 12);
-	std::copy_n(e.begin(), boxEntrySize, c.begin() + static_cast<std::ptrdiff_t>(slotAt(3, 2)));
-	test::put32(c, block1, 3);
-	seal(c, 1, 1, 1);
-	auto s = formats::readSave(c);
-	PT_CHECK(s.has_value());
-	if (!s)
-		return;
-	PT_CHECK(s->currentBox == 3 && s->boxes.size() == formats::boxCount * formats::boxSlots);
-	PT_CHECK(std::ranges::count_if(s->boxes, [](const auto &m) { return m.has_value(); }) == 1);
-	const auto &boxed = s->boxes[3 * formats::boxSlots + 2];
-	PT_CHECK(boxed && boxed->personality == 0x01020304 && boxed->sections == formats::readPartyMember(e)->sections);
-	PT_CHECK(boxed && std::ranges::equal(formats::writeBoxMember(*boxed), std::span(e).first(boxEntrySize)));
-
-	// Written: a slot moved to box 17's last and the current box 17.
-	s->boxes[formats::boxCount * formats::boxSlots - 1] = boxed;
-	s->boxes[3 * formats::boxSlots + 2].reset();
-	s->currentBox = 17;
-	// Box 2's name and wallpaper, read from block 1 + 0x11EE4 + 2 × 0x28 and + 0x121B4 + 2, written back.
-	s->boxNames[2] = {0x12B, 0x12C, 0xFFFF};
-	s->wallpapers[2] = 7;
-	auto out = formats::writeSave(c, *s);
-	PT_CHECK(out.has_value());
-	if (!out)
-		return;
-	auto r = formats::readSave(*out);
-	PT_CHECK(r && r->boxNames[2][1] == 0x12C && r->boxNames[2][2] == 0xFFFF && r->wallpapers[2] == 7 &&
-	         r->wallpapers[3] == 0);
-	PT_CHECK(out->at(saveBlockOffset[1] + formats::boxNamesAt + 2 * 0x28) == 0x2B &&
-	         out->at(saveBlockOffset[1] + formats::boxWallpapersAt + 2) == 7);
-	PT_CHECK(r && r->half == 0 && r->currentBox == 17 && !r->boxes[3 * formats::boxSlots + 2] &&
-	         r->boxes.back() && r->boxes.back()->personality == 0x01020304);
-	// A vacated slot holds the blank entry, as the game's empty slots do; so do the party's past its count.
-	const auto blank = formats::writeBoxMember(formats::PartyMember{});
-	PT_CHECK(std::ranges::equal(std::span(*out).subspan(saveBlockOffset[1] + boxesAt + 3 * boxStride + 2 * boxEntrySize, boxEntrySize), blank));
-	PT_CHECK(blank[0] == 0 && blank[6] == 0 && blank[0x0A] != 0);
-	const auto blankParty = formats::writePartyMember(formats::PartyMember{});
-	PT_CHECK(std::ranges::equal(std::span(*out).subspan(0xA0 + 2 * formats::partyEntrySize, formats::partyEntrySize), blankParty));
-	formats::Save bad = *s;
-	bad.currentBox = formats::boxCount;
-	PT_CHECK(!formats::writeSave(c, bad));
-	bad = *s;
-	bad.boxes.pop_back();
-	PT_CHECK(!formats::writeSave(c, bad));
-
-	// A current box past the last, or a slot with a bad checksum, refuses the half.
-	Blob far = c;
-	test::put32(far, block1, formats::boxCount);
-	seal(far, 1, 1, 1);
-	PT_CHECK(!formats::readSave(far));
-	Blob broken = c;
-	broken[slotAt(3, 2) + 6] ^= 1;
-	seal(broken, 1, 1, 1);
-	auto b = formats::readSave(broken);
-	PT_CHECK(!b && b.error().message.find("box 3") != std::string::npos);
 }
 
 void refuses() {
@@ -792,7 +632,6 @@ int main() {
 	unownList();
 	memberForm();
 	writes();
-	boxes();
 	refuses();
 	playersSave();
 	blockZero();

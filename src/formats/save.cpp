@@ -547,6 +547,10 @@ Result<Save> readSave(Bytes file) {
 	s.hallSpecies = readHallSpecies(chip, b).value_or(0);
 	if (auto read = readBlockInto(b, s); !read)
 		return std::unexpected(read.error());
+	auto transfer = readTransferFull(b);
+	if (!transfer)
+		return std::unexpected(transfer.error());
+	s.transferFull = *transfer;
 	Bytes storage = chip.subspan(s.half * saveHalfSize + saveBlockOffset[1], saveBlockSize[1] - saveFooterSize);
 	if (auto read = readBoxBlock(storage, s); !read)
 		return std::unexpected(read.error());

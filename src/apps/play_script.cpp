@@ -499,6 +499,8 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.extraSaveMade = startSave_ && startSave_->extraSaveMade;
 	// 805's count of extra block 1 as saved; a new game's, and 726's new block, have none.
 	told.hallSpecies = startSave_ ? startSave_->hallSpecies : std::uint16_t{0};
+	// 596's answer from section 32 as saved (script-commands/500-599.md, Command 596); a new game's is empty.
+	told.transferFull = startSave_ && startSave_->transferFull;
 	giveDayCare(told);  // 447's egg and the Day Care's slots
 	giveUsedRecords(told, startSave_ ? &*startSave_ : nullptr);
 	giveFameEntries(told, startSave_ ? &*startSave_ : nullptr);

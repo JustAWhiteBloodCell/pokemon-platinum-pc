@@ -194,6 +194,9 @@ inline constexpr std::size_t currentBoxAt = 0, boxesAt = 4, boxStride = 0xFF0;
 // Then each box's name, 20 character codes (0xFFFF ends it, zeros after), and each box's wallpaper, a byte.
 inline constexpr std::size_t boxNamesAt = 0x11EE4, boxNameLength = 20, boxWallpapersAt = 0x121B4;
 using BoxName = std::array<std::uint16_t, boxNameLength>;
+// Section 32 (block 0 + 0xC7F0, by the section table in RAM): six party entries, which 596 counts
+// (script-commands/500-599.md, Command 596; the Pal Park transfer, by the explainer's guess).
+inline constexpr std::size_t transferAt = 0xC7F0, transferEntries = 6;
 
 // One 136-byte box entry, as readPartyMember with its battle values all 0. Refuses as readPartyMember does.
 Result<PartyMember> readBoxMember(Bytes entry);
@@ -215,6 +218,8 @@ Result<void> readDayCare(Bytes block0, Save &s);
 // Block 1's current box, slots, names and wallpapers (save_boxes.cpp); the block without its footer.
 Result<void> readBoxBlock(Bytes storage, Save &s);
 void writeBoxBlock(std::uint8_t *storage, const Save &s);
+// Whether every entry of section 32 holds a Pokémon: not all zeros and a species read; a damaged entry is refused.
+Result<bool> readTransferFull(Bytes block0);
 void writeDayCare(std::uint8_t *block0, const Save &s);
 
 // Save section 0x19, at block 0 + 0x7F24 (saves.md, Block 0): the swarm word, the Mansion garden's picks, 539's mark
@@ -326,6 +331,8 @@ struct Save {
 	std::optional<std::uint32_t> fameEntries = 0;
 	// What 805 counts in the extra save block 1 (readHallSpecies). Read only.
 	std::uint16_t hallSpecies = 0;
+	// Whether all of section 32's entries hold a Pokémon (readTransferFull). Read only.
+	bool transferFull = false;
 	bool profileMark = false;
 	// Bit 0 of the profile's byte + 0x1D (block 0 + 0x85), which 176 sets (script-commands/100-199.md, Command 176).
 	bool clearMark = false;

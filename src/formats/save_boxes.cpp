@@ -3,7 +3,8 @@
 
 #include "formats/save.h"
 
-// Block 1, the PC's boxes (docs/re/saves.md, Boxes): the current box, the slots, the boxes' names and wallpapers.
+// Block 1, the PC's boxes (docs/re/saves.md, Boxes): the current box, the slots, the boxes' names and wallpapers; and
+// block 0's section 32, the six Pokémon of the Pal Park transfer.
 namespace pt::formats {
 namespace {
 
@@ -74,6 +75,22 @@ Result<void> readBoxBlock(Bytes storage, Save &s) {
 			s.boxes[i] = *m;
 	}
 	return {};
+}
+
+Result<bool> readTransferFull(Bytes block0) {
+	if (!fits(block0, transferAt, transferEntries * partyEntrySize))
+		return fail("save: block 0 ends before section 32");
+	for (std::size_t i = 0; i < transferEntries; ++i) {
+		const Bytes e = block0.subspan(transferAt + i * partyEntrySize, partyEntrySize);
+		if (std::ranges::all_of(e, [](std::uint8_t v) { return v == 0; }))
+			return false;
+		auto m = readPartyMember(e);
+		if (!m)
+			return fail(std::format("save: section 32's entry {}: {}", i, m.error().message));
+		if (m->species() == 0)
+			return false;
+	}
+	return true;
 }
 
 void writeBoxBlock(std::uint8_t *storage, const Save &s) {
