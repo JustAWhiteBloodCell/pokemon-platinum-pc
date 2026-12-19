@@ -782,6 +782,7 @@ Commands Commands::engine() {
 	addSaveCommands(c);
 	addFrontierCommands(c);
 	addPointsCommands(c);
+	addTowerCommands(c);
 	addRecordCommands(c);
 	addBattleCommands(c);
 	addBerryCommands(c);

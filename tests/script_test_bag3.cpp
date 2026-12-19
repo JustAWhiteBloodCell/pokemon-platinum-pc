@@ -552,6 +552,38 @@ void bag3() {
 		PT_CHECK(placed(4) == Place({37, 61, 1, 15}) && placed(5) == Place({25, 36, 0, 14}));
 		PT_CHECK(placed(6) == Place({59, 61, 1, 15}) && placed(7) == Place({47, 21, 0, 14}) && !placed(std::nullopt));
 	}
+	// 477 (tools/harness/script_tower_block.py): 100 gives 1 with no work block, an empty case gives 0, 5 keeps the
+	// zone and tile as the return point and sets flag 0x966, 6 clears it; a case that needs the work block fails.
+	{
+		constexpr std::uint16_t kTower = 477, kNoBlock = 100, kEmpty = 0x21, kSaveReturn = 5, kClearReturn = 6;
+		constexpr std::uint16_t kReturnFlag = 0x966, kNeedsBlock = 0x2B;
+		script::Input in;
+		in.zone = 326;
+		in.playerAt = std::array<std::uint16_t, 2>{4, 7};
+		Builder f(1);
+		f.entry(0);
+		f.op(kTower).u16(kNoBlock).u16(0).u16(0x8004).op(kTower).u16(kEmpty).u16(0).u16(0x8005);
+		f.op(kTower).u16(kSaveReturn).u16(0).u16(0x8006).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x8005, 9).has_value());
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8004) == 1 && script::variable(s, 0x8005) == 0);
+		PT_CHECK((s.returnPoint == script::ReturnPoint{326, script::kNoReturnWarp, 4, 7, 0}));
+		PT_CHECK(script::flag(s, kReturnFlag) == true);
+		Builder g(1);
+		g.entry(0);
+		g.op(kTower).u16(kClearReturn).u16(0).u16(0x8004).op(cmd::end);
+		PT_CHECK(script::start(s, one(g.done()), {0, 0, 0}) && script::step(s, commands, one(g.done()), in));
+		PT_CHECK(script::flag(s, kReturnFlag) == false);
+		Builder h(1);
+		h.entry(0);
+		h.op(kTower).u16(kNeedsBlock).u16(0).u16(0x8004).op(cmd::end);
+		script::ScriptState blocked;
+		PT_CHECK(script::start(blocked, one(h.done()), {0, 0, 0}) && !script::step(blocked, commands, one(h.done()), in));
+		script::ScriptState nowhere;
+		PT_CHECK(script::start(nowhere, one(file), {0, 0, 0}) && !script::step(nowhere, commands, one(file), {}));
+	}
 	// 738 opens the scratch cards with no prizes; 740 reads a card's item and count and fails past the third or with
 	// none; 739 frees them and the script goes on in the next frame (the explainer's reading, likely).
 	{

@@ -29,6 +29,7 @@
 #include "formats/frontier_script.h"
 #include "formats/gamescript.h"
 #include "frontier/engine.h"
+#include "script/tower.h"
 #include "fs/tree.h"
 #include "rom/rom.h"
 #include "script/command_ids.h"
@@ -278,6 +279,11 @@ public:
 			for (const formats::Command &c : reached(*w, w->script.entries[ref.entry])) {
 				if (commands_.find(c.id) == nullptr && !std::ranges::contains(kUnreached, c.id)) {
 					out.insert(std::format("script command {}", c.id));
+				}
+				// 477's cases the engine does not play yet, by its first operand (script-commands/400-499.md).
+				if (c.id == std::to_underlying(script::Command::Tower) && c.length >= 2 &&
+					!script::towerCaseMade(rom::le16(w->bytes, c.offset + 2))) {
+					out.insert(std::format("script command 477 case {:#x}", rom::le16(w->bytes, c.offset + 2)));
 				}
 				if (auto n = std::ranges::find(kEmptyInputs, c.id, &Needs::command); n != kEmptyInputs.end()) {
 					out.insert(std::format("script command {} needs Input::{}", c.id, n->input));

@@ -574,6 +574,7 @@ enum class Command : std::uint16_t {
 	Autograph = 299,
 	Overlay121 = 800,
 	CardPick = 738,
+	Tower = 477,
 	FreeCardPrizes = 739,
 	CardPrize = 740,
 	OpenPointsBox = 660,

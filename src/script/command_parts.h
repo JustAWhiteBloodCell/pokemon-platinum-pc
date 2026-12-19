@@ -97,6 +97,7 @@ void addKeyCommands(Commands &c);
 void addSaveCommands(Commands &c);
 void addFrontierCommands(Commands &c);
 void addPointsCommands(Commands &c);
+void addTowerCommands(Commands &c);
 void addRecordCommands(Commands &c);
 void addBattleCommands(Commands &c);
 void addBerryCommands(Commands &c);
