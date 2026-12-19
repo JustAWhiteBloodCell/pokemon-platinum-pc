@@ -493,6 +493,11 @@ Result<void> playCounter(Context &c) {
 	if (burst && hit.damage != 0 && hit.from != kNoBattler && s.battlers[hit.from].hp == 0) {
 		return fail("battle: Metal Burst with the battler that hit it down is not measured");
 	}
+	// In a double battle the hitter is the target (battle-doubles.md, Counter and Mirror Coat).
+	if (s.count == kDoubleCount && (burst || s.followed[0] != kNoBattler || s.followed[1] != kNoBattler)) {
+		return fail("battle: Metal Burst, or Counter or Mirror Coat beside Follow Me, in a double battle is not "
+		            "measured");
+	}
 	const bool dealt = hit.damage != 0 && hit.from != kNoBattler && hit.from % 2 != c.who % 2 &&
 	                   s.battlers[hit.from].hp != 0;
 	const std::uint8_t target = dealt ? hit.from : aimAt(s, c.who, c.choice.target);

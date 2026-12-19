@@ -295,6 +295,16 @@ Growl, six turns: 8 cases, 48 of 48 turns the same, Heal Bell chosen 10 times. W
 **Not measured, refused by the engine:** the player's side, a multi battle, a Soundproof user or partner, and the AI
 under flag 2.
 
+**Counter and Mirror Coat.** In a double battle Counter and Mirror Coat (battle-moves.md, Counter and Mirror Coat)
+strike the last foe that hit the user this turn with a move of their class, for twice that hit's damage, whatever
+target was chosen. A hit from the partner does not count (`likely`; the explainer:
+`~/pt-explainer/out/vr-doubles-items.txt`). `confirmed` by `battle_doubles.py`'s mcoat and counter cases: Ralts'
+Mirror Coat beside Tackle against the player battlers' Ember and Confusion, its Counter against Tackle, and player
+battler 0's Counter or Mirror Coat beside Tackle against Magnemite's Thunder Shock and Ralts' Confusion, six turns:
+16 cases, 96 of 96 turns the same. With the damage not doubled, 68 of 96.
+
+**Not measured, refused by the engine:** Metal Burst in a double battle, and either move beside Follow Me.
+
 ## Multi battles
 
 Command 672 (Jubilife's script 4) starts a battle of type 0x4B: the player and a partner trainer against two
