@@ -2925,6 +2925,22 @@ CASES.update({f"conv2-{at}-{k}": Case(state, (0xEF000000 + 0x4D5E6F7 * k + i * 0
                                        **(edit or {})},
                                       flags=0x07 if edit is None else None)
               for i, (at, (state, edit)) in enumerate(CONVERSION.items()) for k in range(6)})
+# Dive (291, effect 255; battle-moves-2.md, Dive): the player's against the wild Starly's Tackle and against its Surf;
+# the wild Starly's beside Tackle against the player's Tackle; the trainer's beside Tackle under flags 0x01 and 0x03.
+DIVE, SURF = 291, 57
+CASES.update({
+	**{f"dive-{name}{k}": Case(WILD, (0xF0000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 8,
+	                           {**LONG, **extra})
+	   for i, (name, extra) in enumerate((
+	       ("player", {**player_move(DIVE, 10), (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0])}),
+	       ("surf", {**player_move(DIVE, 10), (1, 0x0C): u16(SURF) + u16(0), (1, 0x2C): bytes([15, 0])}),
+	       ("wild", {(1, 0x0C): u16(DIVE) + u16(33), (1, 0x2C): bytes([10, 35])})))
+	   for k in range(6)},
+	**{f"dive-ai{flags}-{k}": Case(TRAINER, (0xF0800000 + 0x4D5E6F7 * k + flags * 0x100000) & 0xFFFFFFFF,
+	                               None, 8, {**LONG, (1, 0x0C): u16(33) + u16(DIVE), (1, 0x2C): bytes([30, 10])},
+	                               flags=flags)
+	   for flags in (0x01, 0x03) for k in range(6)},
+})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

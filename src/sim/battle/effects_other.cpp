@@ -26,12 +26,13 @@ struct TwoTurn {
 	Effect effect, strike;
 	std::uint32_t mark;  // in the move-effect word between the turns
 };
-constexpr std::array<TwoTurn, 2> kTwoTurnStrikes{{{Effect::Bounce, Effect::ParalysisChance, kInAir},
-                                                 {Effect::Dig, Effect::PlainDamage, kUnderground}}};
+constexpr std::array<TwoTurn, 3> kTwoTurnStrikes{{{Effect::Bounce, Effect::ParalysisChance, kInAir},
+                                                 {Effect::Dig, Effect::PlainDamage, kUnderground},
+                                                 {Effect::Dive, Effect::PlainDamage, kUnderwater}}};
 
 // Whether `b` is between the turns of Bounce or Dig.
 bool hiddenAway(const Battler &b, const Data &data) {
-	return airborne(b, data) || underground(b, data);
+	return airborne(b, data) || underground(b, data) || underwater(b, data);
 }
 
 // Bounce and Dig (battle-moves.md, Bounce; Dig): on the first turn the user goes up or underground, with two

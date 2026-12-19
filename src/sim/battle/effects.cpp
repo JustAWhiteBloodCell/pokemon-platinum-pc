@@ -322,10 +322,10 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	// Full paralysis brings a battler in the air or underground back, with one more pass, its lock gone with Bide's bit
 	// (battle-doubles.md, Bounce and Dig); any other stop is not measured.
 	if (!*moves && away && !turn.fullyParalysed[who]) {
-		return fail(std::format("battle: battler {} kept from coming back from Bounce or Dig is not measured", who));
+		return fail(std::format("battle: battler {} kept from coming back from Bounce, Dig or Dive is not measured", who));
 	}
 	if (!*moves && away) {
-		self.moveEffects &= ~(kInAir | kUnderground);
+		self.moveEffects &= ~(kInAir | kUnderground | kUnderwater);
 		pass(state);  // its coming back
 	}
 	if (!*moves) {
@@ -342,8 +342,9 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	const auto spent = static_cast<std::size_t>(std::find(self.moves.begin(), self.moves.end(), id) - self.moves.begin());
 	// No PP on Bide's later turns or in Rollout's chain (battle-moves.md, Bide; Rollout).
 	const bool biding = m.effect == Effect::Bide && (self.condition & kBideTurns) != 0;
-	// No PP as Bounce comes down or Dig comes up (battle-moves.md, Bounce; Dig).
-	const bool comingBack = (m.effect == Effect::Bounce || m.effect == Effect::Dig) && hiddenAway(self, data);
+	// No PP as Bounce comes down, or Dig or Dive comes up (battle-moves.md, Bounce; Dig).
+	const bool comingBack =
+		(m.effect == Effect::Bounce || m.effect == Effect::Dig || m.effect == Effect::Dive) && hiddenAway(self, data);
 	const bool landing = comingBack || (m.effect == Effect::SolarBeam && (self.condition & kChargeLock) != 0);
 	// A wild foe's Teleport ends the battle with its PP shown unspent (battle.md, Teleport).
 	const bool fleeing = m.effect == Effect::Teleport && state.kind == Kind::Wild && who == 1;

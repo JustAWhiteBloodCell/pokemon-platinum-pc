@@ -78,10 +78,11 @@ Result<std::uint16_t> brinePower(const Context &c, const Move &m, std::uint8_t t
 	return static_cast<std::uint16_t>(low ? m.power * kBrineTenths / kTenths : m.power);
 }
 
-// Surf's power: its own in a single battle, where nothing dives (battle-moves.md, Surf); in a double battle it hits
-// every other battler, not measured.
-Result<std::uint16_t> surfPower(const Context &, const Move &m, std::uint8_t) {
-	return m.power;
+// Surf's and Whirlpool's power: doubled at a battler under water (battle-moves-2.md, Dive). Surf in a double battle
+// hits every other battler, not measured (battle-moves.md, Surf).
+Result<std::uint16_t> surfPower(const Context &c, const Move &m, std::uint8_t target) {
+	const bool down = underwater(c.state.battlers[target], c.data);
+	return static_cast<std::uint16_t>(down ? m.power * kAloftTenths / kTenths : m.power);
 }
 
 // Assurance's power: doubled at a target that has lost HP this turn. In a single battle the target's HP can
@@ -145,13 +146,14 @@ Result<std::uint16_t> punishmentPower(const Context &c, const Move &, std::uint8
 
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 18> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 19> kPowerHooks{{
 	{Effect::Surf, surfPower},
 	{Effect::Spout, spoutPower},
 	{Effect::Punishment, punishmentPower},
 	{Effect::Gust, aloftPower},
 	{Effect::Twister, aloftPower},
 	{Effect::Earthquake, undergroundPower},
+	{Effect::Whirlpool, surfPower},
 	{Effect::FuryCutter, furyPower},
 	{Effect::Payback, paybackPower},
 	{Effect::Assurance, assurancePower},

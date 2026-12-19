@@ -113,7 +113,7 @@ Result<void> playable(const Battler &b, const Data &data, bool doubles) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
 	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kWaterSport | kAquaRing |
-	                       kRooted | kMinimized | kCharged | kSeeded | kSeeder | kInAir | kUnderground |
+	                       kRooted | kMinimized | kCharged | kSeeded | kSeeder | kInAir | kUnderground | kUnderwater |
 	                       kDrowsy | kEmbargoed | kTypeChanged | kPerishing | kMiracleEyed)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
 	}

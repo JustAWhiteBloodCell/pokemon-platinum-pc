@@ -138,3 +138,16 @@ by a status move, 55 of 65.
 **Not measured, refused by the engine:** a double battle; a record of a two-turn move (the game fails while that
 move's user still charges), and of Struggle, Weather Ball, Judgment or Natural Gift, whose recorded type the engine
 does not keep. The 1000-draw limit and the scan after it, `likely`: no record reaches them.
+
+## Dive
+
+**Effect 255** (Dive 291) is Dig's two turns with the user under water: the same lock, passes and PP (none on the
+second turn). The move-effect word has bit 0x40000 from the first turn to the strike, and the second turn is a plain
+hit. While the user is under water a foe's move misses after its accuracy draw, except Surf and Whirlpool, which strike
+it at double power. The trainer's AI scores it under flags 0 and 1 as a plain damaging move. `confirmed`:
+`battle_turns.py`'s dive cases. They are the player's Dive against the wild Starly's Tackle and against its Surf, the
+Starly's beside Tackle against the player's Tackle, and the trainer's beside Tackle under flags 0x01 and 0x03: 28
+cases, 224 of 224 turns the same. With Tackle reaching under water, 111 of 128; with Surf not doubled, 184 of 189.
+
+**Not measured, refused by the engine:** as for Dig; and the trainer AI with it under flag 2, whose block for it is
+not read.

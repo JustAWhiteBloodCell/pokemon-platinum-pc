@@ -445,13 +445,15 @@ bool unhurt(const Move &m, const Battler &target, const formats::move::TypeTable
 // The moves that reach a battler in the air, and underground (battle-moves.md, Bounce; Dig).
 constexpr std::array kReachAloft{Effect::Gust, Effect::Twister, Effect::Thunder};
 constexpr std::array kReachUnderground{Effect::Earthquake, Effect::Magnitude};
+constexpr std::array kReachUnderwater{Effect::Surf, Effect::Whirlpool};  // battle-moves-2.md, Dive
 
 // Whether `target` is in the air from Bounce or underground from Dig, out of the move's reach.
 bool aloft(const Context &c, std::uint8_t target, const Move &m) {
 	const Battler &b = c.state.battlers[target];
 	const auto e = static_cast<Effect>(m.effect);
 	return (airborne(b, c.data) && !std::ranges::contains(kReachAloft, e)) ||
-	       (underground(b, c.data) && !std::ranges::contains(kReachUnderground, e));
+	       (underground(b, c.data) && !std::ranges::contains(kReachUnderground, e)) ||
+	       (underwater(b, c.data) && !std::ranges::contains(kReachUnderwater, e));
 }
 
 // The screen a move meets at `target`: its side's Reflect for a physical move, Light Screen for a special one.

@@ -116,6 +116,8 @@ using Genders = std::array<std::uint8_t, 2>;
 [[nodiscard]] bool airborne(const Battler &battler, const Data &data);
 // Whether `battler` is underground between Dig's two turns (battle-moves.md, Dig).
 [[nodiscard]] bool underground(const Battler &battler, const Data &data);
+// Whether `battler` is under water between Dive's two turns (battle-moves-2.md, Dive).
+[[nodiscard]] bool underwater(const Battler &battler, const Data &data);
 
 // The move in `data` with id `id`. Refused: 0 or an id past the data's.
 [[nodiscard]] Result<const formats::move::Move *> moveOf(const Data &data, std::uint16_t id);

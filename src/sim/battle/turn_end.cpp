@@ -38,8 +38,7 @@ constexpr std::array<WeatherLoss, 2> kWeatherLosses{{
 // other abilities that work in a weather are refused while it is up.
 // Dry Skin at the turn's end (battle.md, Abilities): in sun a standing holder not underground or under water loses an
 // eighth of its maximum HP, at least 1; in rain a holder below its maximum heals an eighth, at least 1. A faint from
-// it is refused. The game's dive mark in the move-effect word is beside Dig's (kUnderground).
-constexpr std::uint32_t kUnderwater = 0x40000;
+// it is refused.
 constexpr int kDrySkinShare = 8;
 Result<void> drySkinStep(BattleState &state, Weather w, Turn &turn) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
@@ -166,7 +165,7 @@ Result<void> drowsyStep(BattleState &state, const Data &data) {
 		if ((x.moveEffects & kDrowsy) != 0 || x.status != 0) {
 			continue;
 		}
-		if (++asleep > 1 || airborne(x, data) || underground(x, data) ||
+		if (++asleep > 1 || airborne(x, data) || underground(x, data) || underwater(x, data) ||
 		    std::ranges::any_of(state.battlers, [](const Battler &y) { return (y.condition & kUproarTurns) != 0; })) {
 			return fail(std::format("battle: battler {} falling asleep from Yawn beside another, in an uproar or in "
 			                        "Bounce or Dig is not measured", b));
