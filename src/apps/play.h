@@ -150,6 +150,9 @@ public:
 	[[nodiscard]] rom::Result<void> chooseTeam(std::optional<std::vector<std::uint8_t>> slots);
 	// 170's Town Map to look at closes; its script goes on. Refused with no such screen open.
 	[[nodiscard]] rom::Result<void> closeTownMapView();
+	// 376's bag closes with `item`, 0 for none, for 377 (script-commands/300-399.md, Commands 376 and 377). Refused
+	// with no such screen open.
+	[[nodiscard]] rom::Result<void> closeBagPick(std::uint16_t item);
 	// The species the Battle Frontier does not take (ARM9's list, field-menus.md, The Tower's team pick).
 	std::span<const std::uint16_t> frontierBanned() const { return frontierBanned_; }
 	// 187's naming screen closes with `name` (character codes): none, or only spaces, keeps the member's nickname;

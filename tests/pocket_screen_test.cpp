@@ -68,6 +68,12 @@ void pockets() {
 	PT_CHECK(!apps::stepPocketScreen(s, bag, press(input::Action::Right)) && s.at.pocket == 1);
 	PT_CHECK(!apps::stepPocketScreen(s, bag, press(input::Action::Cancel)) && s.closed &&
 			 s.sounds == std::vector<std::uint16_t>{apps::kPocketChoiceSound});
+	// 376's bag: one pocket, which Left and Right do not change.
+	apps::PocketScreen one = apps::openPocketScreen({}, bag);
+	one.at.pocket = 4;
+	one.onePocket = true;
+	PT_CHECK(!apps::stepPocketScreen(one, bag, press(input::Action::Left)) && one.at.pocket == 4 && one.sounds.empty());
+	PT_CHECK(!apps::stepPocketScreen(one, bag, press(input::Action::Right)) && one.at.pocket == 4);
 }
 
 // The place kept between openings is fitted to the list now: a scroll of 2 and row 4 stay with twelve items; with
@@ -247,6 +253,19 @@ void playersRom() {
 										 p.rgba.begin() + static_cast<std::ptrdiff_t>((y * 256 + x) * 4 + 4));
 	};
 	PT_CHECK(pixel(first, 180, 16) != pixel(second, 180, 16) && pixel(first, 180, 46) != pixel(second, 180, 46));
+	// The Berries pocket: a row starts with the berry's number (No.03 for the Pecha Berry), its name 35 pixels on; the
+	// one-pocket bag of 376 shows its icon alone, at kOnePocketIconX.
+	sim::bag::Bag berries;
+	berries[4] = {{151, 3}};
+	apps::PocketScreen b = apps::openPocketScreen({}, berries);
+	b.at.pocket = 4;
+	const render::Picture numbered = apps::pocketPicture(*art, berries, b);
+	render::Picture plain = numbered;
+	apps::drawBerryNumber(plain, *art, 3, 112, 16, 0x7FFF, 0x7FFF);  // the mark and digits over in white
+	PT_CHECK(plain.rgba != numbered.rgba);
+	b.onePocket = true;
+	const render::Picture one = apps::pocketPicture(*art, berries, b);
+	PT_CHECK(pixel(one, 9, 95) != pixel(numbered, 9, 95));  // the first pocket's icon is gone
 }
 
 }  // namespace

@@ -289,6 +289,9 @@ public:
 	// 170's Town Map to look at closed since the last call (town-map.md, In play): the caller closes the script's
 	// screen (Game::closeTownMapView).
 	[[nodiscard]] bool takeTownMapViewed() { return std::exchange(townMapViewed_, false); }
+	// 376's bag closed since the last call, with the item picked or 0 for none (pocket-screen.md, Picking for a
+	// script): the caller closes the script's screen (Game::closeBagPick).
+	[[nodiscard]] std::optional<std::uint16_t> takeBagPick() { return std::exchange(bagPicked_, std::nullopt); }
 	[[nodiscard]] const std::optional<TownMap> &townMap() const { return townMap_; }
 	// Save was chosen since the last call: the caller starts kSaveScript, and the menu has closed.
 	[[nodiscard]] bool takeSave() { return std::exchange(saveChosen_, false); }
@@ -595,6 +598,9 @@ private:
 	bool stepTownMapOpen(const input::Actions &pressed, const input::Actions &held);
 	// 170's map, opened over the field as the script asks.
 	void openTownMapView(const Game &game);
+	// 376's bag, opened over the field on one pocket as the script asks; and a pick in it.
+	void openBagPick(const Game &game);
+	void pickInBag(std::uint16_t item);
 	void takeParty(const Game &game);
 	void openScreens(const Game &game);
 	bool stepScreens(const Game &game, const input::Actions &pressed, const input::Actions &held);
@@ -702,6 +708,8 @@ private:
 	std::uint8_t flier_ = 0;
 	bool viewing_ = false;        // the open map is 170's, to look at: A chooses nothing
 	bool townMapViewed_ = false;  // 170's map closed, until stepMenusInPlay takes it
+	std::optional<script::Screen> bagPick_;     // the open bag is 376's, for this screen
+	std::optional<std::uint16_t> bagPicked_;    // 376's bag closed with this item, until stepMenusInPlay takes it
 	std::vector<sim::Location> flyTowns_;
 	std::optional<std::pair<std::uint8_t, sim::Location>> flight_;
 	std::optional<std::tuple<std::uint8_t, std::uint8_t, std::optional<std::uint8_t>, bool, std::size_t>> mapDrawn_;

@@ -46,7 +46,11 @@ struct PocketScreen {
 	std::uint8_t turn = 0;  // the next cursor sound
 	std::vector<std::uint16_t> sounds;  // asked for by the last step
 	bool closed = false;
+	// Script command 376's bag (pocket-screen.md, Picking for a script): only `at.pocket` shows, its icon alone at
+	// kOnePocketIconX, with no arrows, and the pocket does not change.
+	bool onePocket = false;
 };
+inline constexpr std::int64_t kOnePocketIconX = 46;
 
 // Opens the screen where `memory` left it, each place fitted to the pocket's list now.
 [[nodiscard]] PocketScreen openPocketScreen(const PocketMemory &memory, const sim::bag::Bag &bag);
@@ -93,8 +97,18 @@ struct PocketArt {
 	// in the ARM9 table kItemIconTable (8 bytes an item: +2 tiles, +4 colours), and 709 and 710 for CLOSE BAG.
 	formats::g2d::Cells itemCells;
 	std::vector<std::array<std::uint16_t, 2>> itemIcons;
+	// The berries' numbers (pocket-screen.md, The list): graphic/pl_font.narc member 4's tiles, digits 0-9 at tiles
+	// 0-9 and the "No." mark at tiles 13 and 14.
+	formats::g2d::Tiles numbers;
 };
 inline constexpr std::array<std::uint16_t, 2> kCloseIcon{709, 710};
+// A berry's number is its item less kBerryNumberBase (Cheri, 149, is No.01), two digits: the mark at a row's x 0,
+// the digits from kBerryDigitsX, the name kBerryNameShift on; all kBerryNumberDrop below the row's text.
+inline constexpr std::uint16_t kBerryNumberBase = 148;
+inline constexpr std::size_t kNumberMark = 13;
+inline constexpr std::int64_t kBerryDigitsX = 16, kBerryNameShift = 35, kBerryNumberDrop = 5;
+void drawBerryNumber(render::Picture &out, const PocketArt &art, unsigned number, std::int64_t x, std::int64_t y,
+					 std::uint16_t ink, std::uint16_t shadow);
 // An item's icon: its tiles and colours.
 struct ItemIcon {
 	formats::g2d::Tiles tiles;

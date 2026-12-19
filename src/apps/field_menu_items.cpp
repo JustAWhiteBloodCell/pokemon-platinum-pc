@@ -32,6 +32,8 @@ std::optional<std::size_t> yesNoRow(const input::Pointer &pointer) {
 
 // The repels' messages in bank 7 (field-menus.md, Repel): used, and refused while one works.
 constexpr std::uint16_t kFieldItemBank = 7, kRepelUsedEntry = 61, kRepelWorksEntry = 62;
+// The professor's "not now" (bank 213 entry 36), as play's field items give it.
+constexpr std::uint16_t kNotNowBank = 213, kNotNowEntry = 36;
 
 using rom::Error;
 using rom::Result;
@@ -341,6 +343,43 @@ void FieldMenus::answerRepel(bool used) {
 	}
 }
 
+// 376 opens the bag on its Items pocket (MulchBag) or its Berries pocket (BerryBag) alone; B or CLOSE BAG closes it
+// with 0 (pocket-screen.md, Picking for a script).
+void FieldMenus::openBagPick(const Game &game) {
+	using script::Screen;
+	const auto screen = game.scripts().screen;
+	const bool asked = screen == Screen::MulchBag || screen == Screen::BerryBag;
+	if (!asked) {
+		if (bagPick_) {
+			pockets_.reset();  // a state loaded without 376's screen closes it
+			bagPick_.reset();
+		}
+		return;
+	}
+	if (bagPick_ || bagPicked_ || pockets_) {
+		return;
+	}
+	PocketScreen opened = openPocketScreen(pocketMemory_, bag_);
+	opened.at.pocket = static_cast<std::uint8_t>(screen == Screen::MulchBag ? formats::Pocket::items : formats::Pocket::berries);
+	opened.onePocket = true;
+	pockets_ = std::move(opened);
+	bagPick_ = screen;
+}
+
+// A mulch (items 95-98) is taken from the Items pocket, any berry from the Berries pocket; another item shows the
+// field's "not now" message and the bag stays open.
+void FieldMenus::pickInBag(std::uint16_t item) {
+	constexpr std::uint16_t kFirstMulch = 95, kLastMulch = 98;
+	if (bagPick_ == script::Screen::MulchBag && (item < kFirstMulch || item > kLastMulch)) {
+		if (auto message = messageOf({kNotNowBank, kNotNowEntry})) {
+			bagMessage_ = BagMessage{std::move(*message), {}, false, std::nullopt};
+		}
+		return;
+	}
+	bagPicked_ = item;
+	pockets_->closed = true;
+}
+
 rom::Result<void> FieldMenus::flyFrom(const Game &game, std::uint8_t slot) {
 	auto map = openTownMap(mapData_, game.state(), game.scripts());
 	auto towns = map ? game.flyTowns() : std::unexpected(map.error());
@@ -452,13 +491,17 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 		sounds_.insert(sounds_.end(), pockets_->sounds.begin(), pockets_->sounds.end());  // the mouse's walk
 		const std::optional<std::uint16_t> item = stepPocketScreen(*pockets_, bag_, keys);
 		sounds_.insert(sounds_.end(), pockets_->sounds.begin(), pockets_->sounds.end());
-		if (item) {
+		if (item && bagPick_) {
+			pickInBag(*item);
+		} else if (item) {
 			openItemMenu(game, *item);
 		}
-		if (pockets_->closed) {
+		if (pockets_ && pockets_->closed) {
 			pocketMemory_ = pockets_->at;
 			pockets_.reset();
-			fieldBack_ = true;
+			fieldBack_ = !bagPick_;
+			bagPicked_ = bagPick_ ? std::optional(bagPicked_.value_or(0)) : std::nullopt;
+			bagPick_.reset();
 		}
 		return true;
 	}

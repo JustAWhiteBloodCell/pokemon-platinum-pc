@@ -51,6 +51,7 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	sounds_.clear();
 	pointer_ = pointer;
 	openTownMapView(game);
+	openBagPick(game);
 	if (townMap_) {
 		return stepTownMapOpen(pressed, held);
 	}

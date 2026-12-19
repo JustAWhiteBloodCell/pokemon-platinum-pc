@@ -228,8 +228,36 @@ by the places the picture draws things at; the right button is Cancel. Tested in
 - TRASH (`pointedTrash`): counting, the arrows press Up and Down and a click elsewhere Confirm; YES/NO takes a click
   on either; the messages go on at a click, as the bag's own message does.
 
+## Berries' numbers
+
+In the Berries pocket each row starts with the berry's number, its item less 148 (Cheri, 149, is No.01), in two
+digits: the "No." mark (graphic/pl_font.narc member 4, tiles 13 and 14) at the row's x 0, the digits (tiles 0-9) at
+16 and 24, all 5 pixels below the row's text, the tiles' values 1 and 2 in the list's letter colour and shadow; the
+name starts 35 on (`drawBerryNumber`). Sources the explainer's reading; `confirmed` by the picture below (0 pixels
+differ for the Pecha and the Oran Berry).
+
+## Picking for a script
+
+Script command 376 opens the bag for a berry patch (script-commands/300-399.md, Commands 376 and 377): with 0 on the
+Items pocket to pick a mulch, with another byte on the Berries pocket to pick a berry. The screen shows that pocket
+alone: its icon by itself at x 46 (`kOnePocketIconX`), the mark around it, and no arrows; Left and Right do nothing.
+A on a mulch (Damp Mulch) or a berry closes the bag and 377 gives that item; B or CLOSE BAG gives 0. A on another item
+in the Items pocket (a Potion) shows the professor's "not now" (bank 213 entry 36, as the field's USE) in the bag's
+message box, and the bag stays open after it. In play, `FieldMenus::openBagPick` opens it on the place the bag keeps,
+and `Game::closeBagPick` gives the item to the script.
+
+Evidence, `confirmed` by a harness run from `script_commands.py`'s house state, 376 written after the test-bed
+script's 73 as `script_berry_patch.py` does, with a Potion, a Damp Mulch, a Growth Mulch and a Repel in the Items
+pocket and a Pecha and an Oran Berry in the Berries pocket: Right left the pocket as it was; A on the Damp Mulch gave
+96, A on the Oran Berry 155, A on the Potion the message and no pick; the upper screen on opening and `pt_menu --bag
+0,0,1 --slots 17:2,96:2,95:1,79:3 --one-pocket 1` agree in all 49,152 pixels at 5 bits a colour, and on the Berries pocket (`--bag 4,0,1 --slots 151:3,155:1
+--one-pocket 1`) too, the berries' numbers drawn. Which items count as a mulch (items 95-98) is a `guess` beyond the Potion and the Damp Mulch; where the
+cursor starts (the place the bag keeps) is a `guess`. Tested in `field_menu_test` (`bagPick`) and
+`pocket_screen_test`.
+
 ## Not done
 
-The item menu's CHECK TAG, CHECK, OPEN, PLANT, held keys in TRASH's counter, and USE of items other than the Bicycle;
+The TMs' and HMs' numbers in their pocket's list (the same mark with item − 327, the explainer's reading); the item
+menu's CHECK TAG, CHECK, OPEN, PLANT, held keys in TRASH's counter, and USE of items other than the Bicycle;
 the fades, the movements above, and the game's own battle bag, a touch screen on the lower screen, which is not drawn
 (O66).

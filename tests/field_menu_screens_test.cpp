@@ -248,6 +248,54 @@ void townMapView(const rom::Image &image) {
 	std::printf("field_menu_test: 170's Town Map opens over the field and B closes its screen\n");
 }
 
+// 376's bag (pocket-screen.md, Picking for a script): it opens over the field on the Items pocket alone; a Potion is
+// refused with a message and the bag stays, Left does not change the pocket, Confirm on a Damp Mulch closes the
+// script's screen with it; on the Berries pocket B closes it with 0.
+void bagPick(const rom::Image &image) {
+	const fs::Tree tree(image);
+	for (const bool berries : {false, true}) {
+		apps::PlayOptions options;
+		options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+		options.zone = 342;
+		options.at = std::array<std::int32_t, 2>{115, 854};
+		constexpr std::uint16_t kPotion = 17, kDampMulch = 96, kPecha = 151;
+		options.bag[static_cast<std::size_t>(formats::Pocket::items)] = {{kPotion, 2}, {kDampMulch, 2}};
+		options.bag[static_cast<std::size_t>(formats::Pocket::berries)] = {{kPecha, 3}};
+		options.scripts.screen = berries ? script::Screen::BerryBag : script::Screen::MulchBag;
+		options.scripts.screenWords[0] = 0x1234;
+		auto game = apps::Game::create(image, options);
+		auto menus = apps::FieldMenus::create(tree);
+		PT_CHECK(game && menus);
+		if (!game || !menus) {
+			return;
+		}
+		std::vector<std::string> errors;
+		const auto press = [&](std::optional<input::Action> a) {
+			input::Actions pressed;
+			if (a) {
+				pressed.set(static_cast<std::size_t>(*a));
+			}
+			return apps::stepMenusInPlay(*menus, **game, pressed, {}, errors);
+		};
+		using input::Action;
+		PT_CHECK((*game)->step({}).has_value() && (*game)->scripts().screen);  // served
+		PT_CHECK(press(std::nullopt) && menus->pockets() && menus->pockets()->onePocket);
+		PT_CHECK(menus->pockets() && menus->pockets()->at.pocket == (berries ? 4 : 0));
+		PT_CHECK(press(Action::Left) && menus->pockets() && menus->pockets()->at.pocket == (berries ? 4 : 0));
+		if (berries) {
+			PT_CHECK(press(Action::Cancel) && !menus->pockets());
+			PT_CHECK(!(*game)->scripts().screen && (*game)->scripts().screenWords[0] == 0);
+		} else {
+			PT_CHECK(press(Action::Confirm) && menus->pockets() && (*game)->scripts().screen);  // the Potion: not now
+			PT_CHECK(press(Action::Confirm) && menus->pockets());  // the message closes
+			PT_CHECK(press(Action::Down) && press(Action::Confirm) && !menus->pockets());
+			PT_CHECK(!(*game)->scripts().screen && (*game)->scripts().screenWords[0] == kDampMulch);
+		}
+		PT_CHECK(errors.empty() && !press(std::nullopt) && !menus->pockets());  // the field has the frame again
+	}
+	std::printf("field_menu_test: 376's bag opens on one pocket and gives the script its pick\n");
+}
+
 // The Pokédex in play (pokedex-screen.md): given, it is the menu's first entry; Confirm opens the list page over the
 // whole screen, Confirm on Turtwig its entry page, Right its area page, Right again its size page, Left back each time,
 // Cancel goes back to the list and then to the menu. Each page is drawn as dexListPicture, dexEntryPicture,

@@ -717,6 +717,15 @@ rom::Result<void> Game::chooseTeam(std::optional<std::vector<std::uint8_t>> slot
 	return {};
 }
 
+rom::Result<void> Game::closeBagPick(std::uint16_t item) {
+	if (scripts_.screen != script::Screen::MulchBag && scripts_.screen != script::Screen::BerryBag) {
+		return std::unexpected(Error{"no bag for a mulch or a berry is open"});
+	}
+	scripts_.screenWords[0] = item;
+	scripts_.screen.reset();
+	return {};
+}
+
 rom::Result<void> Game::closeTownMapView() {
 	if (scripts_.screen != script::Screen::TownMapView) {
 		return std::unexpected(Error{"no Town Map to look at is open"});

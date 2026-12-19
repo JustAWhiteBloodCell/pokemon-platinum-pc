@@ -435,6 +435,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	if (menus.takeTownMapViewed()) {
 		failed(game.closeTownMapView());
 	}
+	if (const auto picked = menus.takeBagPick()) {
+		failed(game.closeBagPick(*picked));
+	}
 	if (const auto flight = menus.takeFly()) {
 		failed(game.use(sim::PartyUse::Fly, flight->first, flight->second));
 	}

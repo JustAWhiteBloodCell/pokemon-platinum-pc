@@ -11,8 +11,9 @@ repels and the Escape Rope ([pocket-screen.md](pocket-screen.md)); the mart and 
 
 The README counts the screens `script::Screen` names (19) that play draws and serves: 800's swirl, 782's phrases,
 579's word and 580's two words (the same screen), 299's autograph, 428's hatch, 176's game clear, 548's
-move-learning screen, 171's boxes in modes 0 and 1 ([boxes](boxes.md)) and 170's Town Map to look at
-([town-map](town-map.md), In play), 10. `apps::serveAtOnce` closes the others
+move-learning screen, 171's boxes in modes 0 and 1 ([boxes](boxes.md)), 170's Town Map to look at
+([town-map](town-map.md), In play) and 376's two bags, for a mulch and for a berry ([pocket-screen](pocket-screen.md),
+Picking for a script), 12. `apps::serveAtOnce` closes the others
 in the frame they open.
 
 Positions are on the DS's upper screen, in 8-pixel tiles of BG layer 3. Where a claim says `likely`, it is the explainer

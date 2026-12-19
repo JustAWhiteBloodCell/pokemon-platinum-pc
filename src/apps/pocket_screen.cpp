@@ -96,13 +96,13 @@ input::Actions pointedPocket(PocketScreen &screen, const sim::bag::Bag &bag, inp
 		}
 		screen.sounds = std::move(heard);
 	};
-	if (kLeftArrow.has(*at)) {
+	if (kLeftArrow.has(*at) && !screen.onePocket) {
 		return pointing::with(pressed, Action::Left);
 	}
-	if (kRightArrow.has(*at)) {
+	if (kRightArrow.has(*at) && !screen.onePocket) {
 		return pointing::with(pressed, Action::Right);
 	}
-	for (int k = 0; k < kPocketCount; ++k) {
+	for (int k = 0; k < kPocketCount && !screen.onePocket; ++k) {
 		if (Spot{kIconLeft + kIconStep * k, kIconTop, kIconSize, kIconSize}.has(*at)) {
 			walk(Action::Right, (k - screen.at.pocket + kPocketCount) % kPocketCount);
 			return pressed;
@@ -171,7 +171,7 @@ std::optional<std::uint16_t> stepPocketScreen(PocketScreen &screen, const sim::b
 		return std::nullopt;
 	}
 	const bool left = input::has(pressed, Action::Left), right = input::has(pressed, Action::Right);
-	if (left != right) {
+	if (left != right && !screen.onePocket) {
 		screen.at.pocket = static_cast<std::uint8_t>((pocket + (right ? 1 : kPocketCount - 1)) % kPocketCount);
 		screen.sounds.push_back(kPocketSound);
 	}
@@ -220,6 +220,14 @@ Result<PocketArt> readPocketArt(const fs::Tree &tree) {
 	if (!icons) {
 		return std::unexpected(icons.error());
 	}
+	auto numbersFile = tree.member("graphic/pl_font.narc", 4);
+	auto numbers = numbersFile ? formats::g2d::readTiles(*numbersFile) : std::unexpected(Error{numbersFile.error().message});
+	if (numbers && numbers->count() < kNumberMark + 2) {
+		numbers = std::unexpected(Error{"graphic/pl_font.narc member 4: too few tiles"});
+	}
+	if (!numbers) {
+		return std::unexpected(Error{"the bag's berry numbers: " + numbers.error().message});
+	}
 	auto cellsFile = tree.member(kItemIcons, 1);
 	auto itemCells = cellsFile ? formats::g2d::readCells(*cellsFile) : std::unexpected(Error{cellsFile.error().message});
 	if (!itemCells || itemCells->cells.empty()) {
@@ -246,7 +254,8 @@ Result<PocketArt> readPocketArt(const fs::Tree &tree) {
 	return PocketArt{std::move(*tiles), std::move(all), std::move(*back), std::move(*front), std::move(*font),
 					 characters((*words)[kTimesEntry]), characters((*words)[kCloseEntry]), (*words)[kCloseTextEntry], std::move(*pockets), std::move(*names),
 					 std::move(*descriptions), {std::move(*boy), std::move(*girl)}, {std::move(*boyColors), std::move(*girlColors)},
-					 std::move(*arrows), std::move(*mark), std::move(*bar), std::move(*spriteColors), std::move(*icons), std::move(*itemCells), std::move(itemIcons)};
+					 std::move(*arrows), std::move(*mark), std::move(*bar), std::move(*spriteColors), std::move(*icons), std::move(*itemCells), std::move(itemIcons),
+					 std::move(*numbers)};
 }
 
 Result<ItemIcon> readItemIcon(const fs::Tree &tree, const PocketArt &art, std::optional<std::uint16_t> item) {
@@ -263,6 +272,33 @@ Result<ItemIcon> readItemIcon(const fs::Tree &tree, const PocketArt &art, std::o
 									std::to_string(members[1]) + ": " + (!tiles ? tiles.error() : colors.error()).message});
 	}
 	return ItemIcon{std::move(*tiles), std::move(*colors)};
+}
+
+namespace {
+
+// One 8 x 8 tile of the numbers' sheet at (x, y), its values 1 and 2 in `ink` and `shadow`.
+void drawNumberTile(render::Picture &out, const formats::g2d::Tiles &tiles, std::size_t tile, std::int64_t x,
+					std::int64_t y, std::uint16_t ink, std::uint16_t shadow) {
+	for (unsigned ty = 0; ty < kTileSize; ++ty) {
+		for (unsigned tx = 0; tx < kTileSize; ++tx) {
+			const std::uint8_t v = tiles.pixel(tile, tx, ty);
+			if (v == 1 || v == 2) {
+				putPixel15(out, x + tx, y + ty, v == 1 ? ink : shadow);
+			}
+		}
+	}
+}
+
+}  // namespace
+
+void drawBerryNumber(render::Picture &out, const PocketArt &art, unsigned number, std::int64_t x, std::int64_t y,
+					 std::uint16_t ink, std::uint16_t shadow) {
+	constexpr unsigned kBase = 10;
+	const std::int64_t top = y + kBerryNumberDrop;
+	drawNumberTile(out, art.numbers, kNumberMark, x, top, ink, shadow);
+	drawNumberTile(out, art.numbers, kNumberMark + 1, x + kTileSize, top, ink, shadow);
+	drawNumberTile(out, art.numbers, number / kBase % kBase, x + kBerryDigitsX, top, ink, shadow);
+	drawNumberTile(out, art.numbers, number % kBase, x + kBerryDigitsX + kTileSize, top, ink, shadow);
 }
 
 std::optional<std::uint16_t> shownItem(const sim::bag::Bag &bag, const PocketScreen &screen) {
@@ -292,8 +328,13 @@ render::Picture pocketPicture(const PocketArt &art, const sim::bag::Bag &bag, co
 		const std::int64_t y = wy + 16 * r;
 		if (index >= 1 && index <= items.size()) {
 			const formats::ItemSlot &slot = items[index - 1];
+			std::int64_t nameX = wx;
+			if (pocket == static_cast<std::uint8_t>(formats::Pocket::berries) && slot.item > kBerryNumberBase) {
+				drawBerryNumber(out, art, slot.item - kBerryNumberBase, wx, y, color(3, 1), color(3, 2));
+				nameX += kBerryNameShift;
+			}
 			if (slot.item < art.names.size()) {
-				writeLetters(out, art.font, characters(art.names[slot.item]), wx, y, color(3, 1), color(3, 2));
+				writeLetters(out, art.font, characters(art.names[slot.item]), nameX, y, color(3, 1), color(3, 2));
 			}
 			if (pocket != static_cast<std::uint8_t>(formats::Pocket::key)) {  // key items show no count
 				writeLetters(out, art.font, art.times, wx + 109, y, color(3, 1), color(3, 2));
@@ -308,14 +349,18 @@ render::Picture pocketPicture(const PocketArt &art, const sim::bag::Bag &bag, co
 		}
 	}
 	drawLayer(out, art.front, art.tiles, art.colors);
+	const auto iconX = [&](std::uint8_t k) { return screen.onePocket ? kOnePocketIconX : std::int64_t{7} + 11 * k; };
 	for (std::uint8_t k = 0; k < kPocketCount; ++k) {
+		if (screen.onePocket && k != pocket) {
+			continue;
+		}
 		const unsigned sx = 32u * k + (k == pocket ? 16u : 0u);
 		for (unsigned y = 0; y < 10; ++y) {
 			for (unsigned x = 0; x < 10; ++x) {
 				const unsigned px = sx + x;
 				const std::uint8_t v = art.icons.pixel((y / 8) * 32 + px / 8, px % 8, y % 8);
 				if (v != 0) {
-					putPixel15(out, std::int64_t{7} + 11 * k + x, std::int64_t{91} + y, color(13, v));
+					putPixel15(out, iconX(k) + x, std::int64_t{91} + y, color(13, v));
 				}
 			}
 		}
@@ -352,9 +397,11 @@ render::Picture pocketPicture(const PocketArt &art, const sim::bag::Bag &bag, co
 		marked.colors.erase(marked.colors.begin(), marked.colors.begin() + kColorRow);
 	}
 	drawCellAt(out, art.bar.cells, 0, art.bar.tiles, marked, 177, 16 * place.row + 8);
-	drawCellAt(out, art.arrows.cells, 1, art.arrows.tiles, art.spriteColors, 1, 96);
-	drawCellAt(out, art.arrows.cells, 0, art.arrows.tiles, art.spriteColors, 99, 96);
-	drawCellAt(out, art.mark.cells, 0, art.mark.tiles, marked, 13 + 11 * pocket, 97);
+	if (!screen.onePocket) {
+		drawCellAt(out, art.arrows.cells, 1, art.arrows.tiles, art.spriteColors, 1, 96);
+		drawCellAt(out, art.arrows.cells, 0, art.arrows.tiles, art.spriteColors, 99, 96);
+	}
+	drawCellAt(out, art.mark.cells, 0, art.mark.tiles, marked, static_cast<std::int32_t>(iconX(pocket) + 6), 97);
 	if (icon != nullptr) {
 		drawCellAt(out, art.itemCells, 0, icon->tiles, icon->colors, 22, 172);
 	}

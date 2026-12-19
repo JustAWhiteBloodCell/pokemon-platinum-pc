@@ -53,6 +53,7 @@
 //              medicine with the first member's HP shown as HP, and bank 453's ENTRY printed whole for POINTS restored
 //              (ENTRY 0: the prompt) (field-menus.md, Medicine)
 //   --bag      the bag's screen on pocket P, its list scrolled by S with the cursor on row R (pocket-screen.md), with
+//              --slots I:C,I:C,... the pocket's items and counts, with --one-pocket 1 as script command 376 shows it, or
 //              COUNT items in pocket P: items 17 on, counts 1, 10, 19, ... as tools/harness/pockets_list.py gives them:
 //              256 x 192 at (0, 0); with --item, the pocket holds 5 of ITEM alone, and with --menu its item menu is open
 //              (pocket-screen.md, The item menu), the cursor on that entry, or with --trash TRASH at N of a stack of 15:
@@ -191,6 +192,8 @@ int main(int argc, char **argv) {
 	std::optional<std::array<std::uint16_t, 2>> board, message;
 	std::optional<std::array<std::uint8_t, 3>> bag;
 	std::optional<std::uint16_t> bagItem;
+	std::vector<formats::ItemSlot> slots;
+	bool onePocket = false;
 	std::optional<std::uint8_t> menuCursor;
 	std::optional<std::array<std::uint8_t, 2>> trashAt;
 	std::uint16_t items = 0;
@@ -273,6 +276,15 @@ int main(int argc, char **argv) {
 				from = comma == std::string::npos ? value.size() : comma + 1;
 			}
 			bag = v;
+		} else if (arg == "--slots") {
+			for (std::size_t from = 0; from < value.size();) {
+				const std::size_t comma = value.find(',', from), colon = value.find(':', from);
+				slots.push_back({static_cast<std::uint16_t>(std::atoi(value.substr(from, colon - from).c_str())),
+								 static_cast<std::uint16_t>(std::atoi(value.substr(colon + 1, comma - colon - 1).c_str()))});
+				from = comma == std::string::npos ? value.size() : comma + 1;
+			}
+		} else if (arg == "--one-pocket") {
+			onePocket = value == "1";
 		} else if (arg == "--item") {
 			bagItem = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--trash") {
@@ -461,7 +473,11 @@ int main(int argc, char **argv) {
 			constexpr std::uint16_t kCount = 5;
 			shown[pocket].push_back({*bagItem, kCount});
 		}
+		if (!slots.empty()) {
+			shown[pocket] = slots;
+		}
 		apps::PocketScreen screen;
+		screen.onePocket = onePocket;
 		screen.at.pocket = pocket;
 		screen.at.places[pocket] = {(*bag)[1], (*bag)[2]};
 		auto icon = apps::readItemIcon(tree, *art, apps::shownItem(shown, screen));
