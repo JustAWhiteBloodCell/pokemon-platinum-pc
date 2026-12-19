@@ -1,4 +1,5 @@
-// The script state's sixth part: the Battle Frontier scene 708 started (frontier-scripts.md, The engine).
+// The script state's sixth part: the Battle Frontier hub's points box, points and card prizes, and the scene 708
+// started (frontier-scripts.md, The engine).
 
 #include "script/state_parts.h"
 
@@ -7,7 +8,55 @@
 
 namespace pt::script::state_parts {
 
+namespace {
+
+// The hub's part (script-commands/600-699.md, Commands 660-666; 700-799.md, Commands 738-740): the points box, the
+// points kept, and the cards' prizes.
+void saveHub(std::vector<std::uint8_t> &out, const ScriptState &s) {
+	const ScriptState::MoneyBox box = s.pointsBox.value_or(ScriptState::MoneyBox{});
+	put(out, s.pointsBox ? 1 : 0, 1);
+	put(out, box.x, 1);
+	put(out, box.y, 1);
+	put(out, box.redraws, 1);
+	put(out, s.pointsNow ? 1 : 0, 1);
+	put(out, s.pointsNow.value_or(0), 2);
+	const ScriptState::CardPrizes prizes = s.cardPrizes.value_or(ScriptState::CardPrizes{});
+	put(out, s.cardPrizes ? 1 : 0, 1);
+	for (std::size_t i = 0; i < kCards; ++i) {
+		put(out, prizes.items[i], 2);
+		put(out, prizes.counts[i], 2);
+	}
+}
+
+Result<void> loadHub(Reader &r, ScriptState &s) {
+	const auto boxOpen = r.get(1), x = r.get(1), y = r.get(1), redraws = r.get(1);
+	const auto kept = r.get(1), points = r.get(2);
+	const auto carded = r.get(1);
+	ScriptState::CardPrizes prizes;
+	for (std::size_t i = 0; i < kCards; ++i) {
+		prizes.items[i] = static_cast<std::uint16_t>(r.get(2));
+		prizes.counts[i] = static_cast<std::uint16_t>(r.get(2));
+	}
+	if (boxOpen > 1 || kept > 1 || carded > 1) {
+		return fail("the script state has a bad Battle Frontier hub part");
+	}
+	if (boxOpen == 1) {
+		s.pointsBox = ScriptState::MoneyBox{static_cast<std::uint8_t>(x), static_cast<std::uint8_t>(y),
+											static_cast<std::uint8_t>(redraws)};
+	}
+	if (kept == 1) {
+		s.pointsNow = static_cast<std::uint16_t>(points);
+	}
+	if (carded == 1) {
+		s.cardPrizes = prizes;
+	}
+	return {};
+}
+
+}  // namespace
+
 void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
+	saveHub(out, s);
 	put(out, s.frontier ? 1 : 0, 1);
 	if (!s.frontier) {
 		return;
@@ -41,6 +90,9 @@ void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
 }
 
 Result<void> loadFrontier(Reader &r, ScriptState &s) {
+	if (auto hub = loadHub(r, s); !hub) {
+		return hub;
+	}
 	const auto has = r.get(1);
 	if (has > 1) {
 		return fail("the script state has a bad Frontier mark");

@@ -105,6 +105,7 @@ void giveFrontier(script::Input &input, const formats::Save *save) {
 	input.towerBest = s.frontier[0];
 	input.frontierMarks = s.frontierMarks;
 	input.frontierByte = s.frontierByte;
+	input.linkKind = s.linkKind;
 }
 
 void giveUsedRecords(script::Input &input, const formats::Save *save) {
@@ -485,6 +486,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	}
 	told.partyHeldItems = std::move(items);  // 797's and 798's
 	// Section 12's store as held (goods bought go in it), and its count as saved or a new game's 0.
+	told.battlePoints = goodsHeld_.points;  // 663-666's
 	told.storeFree = static_cast<std::uint8_t>(std::ranges::count(goodsHeld_.store, std::uint8_t{0}));
 	told.friendCount = startSave_ ? startSave_->friends : 0;  // read only: a new game has none
 	told.storeListsFree = std::array<std::uint8_t, 2>{

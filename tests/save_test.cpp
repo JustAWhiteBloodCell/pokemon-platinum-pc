@@ -462,6 +462,7 @@ void blockZero() {
 		b[0x52E8 + 8 * i] = i < 97 ? 0x1E : 0x01;  // the Poffin case: 3 slots in use
 	}
 	b[0x20C4 + 14 * 2] = 9;  // berry patch 2's berry
+	b[0x8180 + 0xBA7] = 6;  // section 27's byte 809 reads
 	auto s = formats::readBlockZero(b);
 	PT_CHECK(s && s->money == 3500 && s->region == 2 && s->started == 820584273);
 	PT_CHECK(s && s->fameEntered == (std::uint64_t{1} << 32 | 1005167133));
@@ -470,7 +471,7 @@ void blockZero() {
 	PT_CHECK(s && s->frontier[4] == 100 && s->frontier[0x63] == 777);
 	PT_CHECK(s && s->store.front() == 9 && s->store.back() == 4 && s->store[1] == 0);
 	PT_CHECK(s && s->capsules[0] == 5 && s->sealCounts[4] == 7 && s->sealCounts[3] == 0 && s->battlePoints == 1234);
-	PT_CHECK(s && s->frontierMarks == 0x2001 && s->frontierByte == 9 && s->hallBits == 3);
+	PT_CHECK(s && s->frontierMarks == 0x2001 && s->frontierByte == 9 && s->hallBits == 3 && s->linkKind == 6);
 	PT_CHECK(s && s->accessories[0] == 3 && s->accessories[7] == 9 && s->accessories[1] == 0);
 	PT_CHECK(s && s->accessories[70] == 1 && s->accessories[69] == 0 && s->accessories[99] == 0);
 	PT_CHECK(s && s->backdrops[0] == 0x12 && s->backdrops[17] == 1);

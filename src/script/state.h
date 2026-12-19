@@ -18,6 +18,8 @@
 namespace pt::script {
 
 inline constexpr std::uint16_t kNoGardenPick = 0xFFFF;
+// The scratch cards 738's screen plays, one after another (script-commands/700-799.md, Command 738).
+inline constexpr std::size_t kCards = 3;
 
 struct ScriptState {
 	std::array<std::uint16_t, savedCount> saved{};
@@ -466,6 +468,18 @@ struct ScriptState {
 	// The coins box (script-commands/100-199.md, Commands 117, 118 and 119), kept as the money box is, from 117 until
 	// 118. Nothing draws it yet (O117).
 	std::optional<MoneyBox> coinBox;
+	// The battle points box (script-commands/600-699.md, Commands 660, 661 and 662), kept as the money box is, from 660
+	// until 661. Nothing draws it yet (O117).
+	std::optional<MoneyBox> pointsBox;
+	// The battle points after this step's 664 and 665, for whoever keeps them to take; none where neither ran.
+	std::optional<std::uint16_t> pointsNow;
+	// The scratch cards' prizes (script-commands/700-799.md, Commands 738, 739 and 740), from 738 until 739: each
+	// card's item and count, 0 where it did not win, for whoever runs 738's screen to write.
+	struct CardPrizes {
+		std::array<std::uint16_t, kCards> items{}, counts{};
+		bool operator==(const CardPrizes &) const = default;
+	};
+	std::optional<CardPrizes> cardPrizes;
 	// The lift of Iron Island or the Pokémon League (script-commands/600-699.md, Commands 603 and 604): save section
 	// 10's map block with kind 7, its row of the game's lift table (kLiftRows) and the floor it stands at, 0 below and
 	// 1 above; none while the block holds another kind. The field rides it (sim::FieldState::lift; field-movement.md,

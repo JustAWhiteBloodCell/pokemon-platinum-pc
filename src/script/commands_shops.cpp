@@ -328,7 +328,6 @@ void addShopCommands(Commands &c) {
 	c.set(Command::TownMapView, openScreen(Screen::TownMapView));
 	c.set(Command::Boxes, onBoxes);
 	c.set(Command::Overlay121, openScreen(Screen::Overlay121));
-	c.set(Command::CardPick, openScreen(Screen::CardPick));
 	c.set(Command::PhraseScreen, onPhraseScreen);
 	c.set(Command::ContestRecord, openScreen(Screen::ContestRecord));
 	c.set(Command::Unnamed634, openScreen(Screen::Unnamed634));

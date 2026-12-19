@@ -386,6 +386,8 @@ struct Save {
 	// Commands 480 and 484); read only.
 	std::uint16_t frontierMarks = 0;
 	std::uint8_t frontierByte = 0;
+	// Section 27's byte at + 0xBA7, which 809 reads (script-commands/800-899.md, Command 809); read only.
+	std::uint8_t linkKind = 0;
 	// Section 23's bytes at + 0x1618, + 0x161C, + 0x1620 and + 0x1624, whose bits 709, 721, 725 and 732 clear
 	// (script-commands/700-799.md, Commands 709 and 721, Commands 725 and 732); written back, with the records in
 	// `frontier`.

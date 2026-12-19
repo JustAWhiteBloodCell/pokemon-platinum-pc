@@ -449,6 +449,10 @@ rom::Result<void> Game::takeScriptChanges(sim::FieldState &state, script::Script
 	wild.badges = static_cast<std::uint8_t>(wild.badges | std::exchange(scripts.badgesGiven, 0));
 	// 419's money leaves the player's, which stops at 0 (script-commands/400-499.md, Commands 419 and 427).
 	wild.money -= std::min(wild.money, std::exchange(scripts.moneyTaken, 0u));
+	// The battle points 664 and 665 left (script-commands/600-699.md, Commands 663-666).
+	if (const auto points = std::exchange(scripts.pointsNow, std::nullopt)) {
+		goodsHeld_.points = *points;
+	}
 	// The ribbons 561 gave, kept by member for the save (script-commands/500-599.md, Commands 560, 561 and 563).
 	for (const script::RibbonGiven &given : std::exchange(scripts.ribbonsGiven, {})) {
 		if (given.slot < wild.party.size()) {

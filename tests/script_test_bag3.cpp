@@ -494,4 +494,89 @@ void bag3() {
 		PT_CHECK((glyphs.message == script::Message{0, 0x105, true}) && script::load(script::save(glyphs)) == glyphs);
 		PT_CHECK(glyphs.contexts.size() == 1 && glyphs.contexts[0].until == script::Until::MessageOut);
 	}
+	// The Battle Frontier hub (tools/harness/script_frontier_points.py): 666 compares, 665 takes down to 0 and counts
+	// record 0x45, 664 adds up to 9,999 and counts record 0x44, 663 reads the points this step left; 660-662 open,
+	// redraw and close the points box; 809 gives the stand-in's place by the save's byte, row 0 past the table.
+	{
+		constexpr std::uint16_t kOpenBox = 660, kCloseBox = 661, kRedrawBox = 662, kRead = 663, kAdd = 664, kTake = 665,
+								kHas = 666, kPlace = 809;
+		const std::vector<std::uint32_t> caps(script::kRecordCount, script::kWideCap);
+		script::Input in;
+		in.recordCaps = caps;
+		in.battlePoints = 5;
+		Builder f(1);
+		f.entry(0);
+		f.op(kOpenBox).u8(21).u8(1).op(kHas).u16(5).u16(0x8004).op(kHas).u16(6).u16(0x8005).op(kTake).u16(2);
+		f.op(kRedrawBox).op(kRead).u16(0x8006).op(kTake).u16(9).op(kRead).u16(0x8007).op(kAdd).u16(0x8004);
+		f.op(kCloseBox).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(s.contexts.empty() && script::variable(s, 0x8004) == 1 && script::variable(s, 0x8005) == 0);
+		PT_CHECK(script::variable(s, 0x8006) == 3 && script::variable(s, 0x8007) == 0 && s.pointsNow == 1);
+		PT_CHECK(s.records[0x45] == 11 && s.records[0x44] == 1 && !s.pointsBox);
+		in.battlePoints = 9995;
+		Builder g(1);
+		g.entry(0);
+		g.op(kOpenBox).u8(21).u8(1).op(kAdd).u16(7).op(kRedrawBox).op(cmd::end);
+		const Blob gf = g.done();
+		script::ScriptState added;
+		PT_CHECK(script::start(added, one(gf), {0, 0, 0}) && script::step(added, commands, one(gf), in));
+		PT_CHECK(added.pointsNow == 9999 && (added.pointsBox == script::ScriptState::MoneyBox{21, 1, 1}));
+		PT_CHECK(script::load(script::save(added)) == added);
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file), {}));
+		Builder h(1);
+		h.entry(0);
+		h.op(kOpenBox).u8(22).u8(1).op(cmd::end);
+		script::ScriptState wide;
+		PT_CHECK(script::start(wide, one(h.done()), {0, 0, 0}) && !script::step(wide, commands, one(h.done()), in));
+		Builder p(1);
+		p.entry(0);
+		p.op(kPlace).u16(0x4001).u16(0x4002).u16(0x4003).u16(0x4004).op(cmd::end);
+		const Blob pf = p.done();
+		const auto placed = [&](std::optional<std::uint8_t> kind) -> std::optional<std::array<std::uint16_t, 4>> {
+			script::Input given;
+			given.linkKind = kind;
+			script::ScriptState ps;
+			if (!script::start(ps, one(pf), {0, 0, 0}) || !script::step(ps, commands, one(pf), given)) {
+				return std::nullopt;
+			}
+			return std::array<std::uint16_t, 4>{script::variable(ps, 0x4001).value_or(0xFFFF),
+												script::variable(ps, 0x4002).value_or(0xFFFF),
+												script::variable(ps, 0x4003).value_or(0xFFFF),
+												script::variable(ps, 0x4004).value_or(0xFFFF)};
+		};
+		using Place = std::array<std::uint16_t, 4>;
+		PT_CHECK(placed(0) == Place({47, 21, 0, 14}) && placed(3) == Place({72, 36, 0, 14}));
+		PT_CHECK(placed(4) == Place({37, 61, 1, 15}) && placed(5) == Place({25, 36, 0, 14}));
+		PT_CHECK(placed(6) == Place({59, 61, 1, 15}) && placed(7) == Place({47, 21, 0, 14}) && !placed(std::nullopt));
+	}
+	// 738 opens the scratch cards with no prizes; 740 reads a card's item and count and fails past the third or with
+	// none; 739 frees them and the script goes on in the next frame (the explainer's reading, likely).
+	{
+		constexpr std::uint16_t kCards = 738, kFree = 739, kPrize = 740;
+		Builder f(1);
+		f.entry(0);
+		f.op(kCards).op(kPrize).u16(1).u16(0x8004).u16(0x8005).op(kFree).op(kPrize).u16(0).u16(0x8004).u16(0x8005);
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		PT_CHECK(s.screen == script::Screen::CardPick && (s.cardPrizes == script::ScriptState::CardPrizes{}));
+		s.cardPrizes->items[1] = 92;
+		s.cardPrizes->counts[1] = 1;
+		s.screen.reset();
+		PT_CHECK(script::load(script::save(s)) == s);
+		PT_CHECK(script::step(s, commands, one(file), {}) && !s.cardPrizes && s.contexts.size() == 1);
+		PT_CHECK(script::variable(s, 0x8004) == 92 && script::variable(s, 0x8005) == 1);
+		PT_CHECK(!script::step(s, commands, one(file), {}));
+		Builder g(1);
+		g.entry(0);
+		g.op(kCards).op(kPrize).u16(3).u16(0x8004).u16(0x8005).op(cmd::end);
+		script::ScriptState past;
+		PT_CHECK(script::start(past, one(g.done()), {0, 0, 0}) && script::step(past, commands, one(g.done()), {}));
+		past.screen.reset();
+		PT_CHECK(!script::step(past, commands, one(g.done()), {}));
+	}
 }

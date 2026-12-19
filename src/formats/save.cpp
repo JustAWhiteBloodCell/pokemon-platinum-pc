@@ -37,6 +37,9 @@ constexpr std::size_t capsulesAt = 0x6374, sealCountsAt = capsulesAt + kCapsuleB
 constexpr std::size_t frontierMarksAt = starValuesAt + 0x95C, frontierByteAt = starValuesAt + 0xBDB,
 					  factoryBitsAt = starValuesAt + 0x1618, hallBitsAt = starValuesAt + 0x161C,
 					  castleBitsAt = starValuesAt + 0x1620, arcadeBitsAt = starValuesAt + 0x1624;
+// Section 27 (block 0 + 0x8180) + 0xBA7: byte 1 of the record the Frontier's link play leaves, which 809 reads
+// (script-commands/800-899.md, Command 809).
+constexpr std::size_t linkKindAt = 0x8180 + 0xBA7;
 constexpr std::size_t fashionAt = 0x4E38, backdropsAt = fashionAt + 0x28;
 constexpr std::size_t accessoriesPerWord = 8, accessoryBits = 4, ownedAccessoriesAt = fashionAt + 0x20;
 constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
@@ -217,6 +220,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.battlePoints = le16(b, battlePointsAt);
 	s.frontierMarks = le16(b, frontierMarksAt);
 	s.frontierByte = b[frontierByteAt];
+	s.linkKind = b[linkKindAt];
 	s.factoryBits = b[factoryBitsAt];
 	s.hallBits = b[hallBitsAt];
 	s.castleBits = b[castleBitsAt];

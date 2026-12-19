@@ -376,6 +376,12 @@ struct Input {
 	// The byte at save section 23 + 0xBDB, which 484 gives (script-commands/400-499.md, Command 484); none where no
 	// save is given, and 484 then fails.
 	std::optional<std::uint8_t> frontierByte = {};
+	// The battle points (save section 23 + 0x954), which 663-666 read (script-commands/600-699.md, Commands 663-666);
+	// none where no save is given, and those commands then fail.
+	std::optional<std::uint16_t> battlePoints = {};
+	// The byte at save section 27 + 0xBA7, which 809 reads (script-commands/800-899.md, Command 809); none where no
+	// save is given, and 809 then fails.
+	std::optional<std::uint8_t> linkKind = {};
 	// Row K of the Battle Frontier's scene table (frontier-scripts.md, Scenes), asked by 708; empty where no ROM gives
 	// it, and 708 then fails.
 	FrontierSceneOf frontierScene = {};
