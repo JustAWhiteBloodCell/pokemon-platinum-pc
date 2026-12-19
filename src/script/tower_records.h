@@ -36,6 +36,12 @@ void keepTowerChallenge(ScriptState &s, const TowerWork &w);
 // 477 14: a set left unsaved. R gets the challenge record's mode; outside mode 5 the mode's streak ends (its bit,
 // counter and current streak cleared), and outside modes 4-6 the day's seed steps and the record's generator follows.
 Result<std::uint16_t> forfeitTowerSet(ScriptState &s, const Input &in, std::string_view who);
+// 477 9: a lost link-room set. With flag bit 4 the counter (+ 2) gains 1, else it is 1 and the bit set; then above
+// rank 1, a counter at the rank's limit takes the rank down 1 and clears the counter and the bit. Gives 1 when it did.
+Result<std::uint16_t> loseTowerRank(ScriptState &s, const Input &in, std::string_view who);
+// 477 54: a won link-room set. Clears flag bit 4; below rank 10 the rank gains 1. W + 0x10 gets bit 4 at rank 10 or
+// from rank 5. Gives 1 when the rank went up.
+Result<std::uint16_t> winTowerRank(ScriptState &s, const Input &in, TowerWork &w, std::string_view who);
 // 132 0x2E: the set's battle points, added to the player's; gives them.
 Result<std::uint16_t> giveSetPoints(ScriptState &s, const Input &in, const TowerWork &w, std::string_view who);
 

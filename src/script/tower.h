@@ -10,7 +10,14 @@
 namespace pt::script {
 
 enum class TowerCase : std::uint16_t {
+	ClearChallenge = 3,  // the challenge record (section 23 + 0x8E0) cleared
+	ChallengeSaved = 4,  // its saved bit (bit 1 of its first byte)
+	RankLoss = 9,     // a lost link-room set: the counter, and the rank down after enough of them
+	Rank = 10,        // the link room's rank, the points record's + 3
+	SetFlag5 = 11,    // flag bit 5 of the points record: cleared for V 0, else set
+	Flag5 = 12,       // flag bit 5
 	Unsaved = 14,     // a set left unsaved: its streak lost
+	Stored = 15,      // whether a downloaded Tower record is kept (section 23 + 0xBDA)
 	SaveReturn = 5,   // the return point into save section 6's record 3, and flag 0x966
 	ClearReturn = 6,  // flag 0x966 cleared
 	Mode = 43,        // the block's mode
@@ -27,11 +34,14 @@ enum class TowerCase : std::uint16_t {
 	CheckTeam = 32,   // R 1 when two picks share a species, else 2 when two hold the same item, else 0
 	Trainers = 52,    // the set's seven trainers, drawn by the Tower's generator
 	Slot = 53,        // party slot V
+	RankUp = 54,      // a won link-room set: the rank up, W + 0x10 bit 4 from rank 5
 	Seed = 57,        // the generator from the day's seed
 	ClearLink = 58,   // the link message's 0x46 bytes cleared (the engine keeps none)
 	NoBlock = 100,    // 1 when there is no work block
 };
-inline constexpr std::array<TowerCase, 20> kMadeTowerCases{
+inline constexpr std::array<TowerCase, 28> kMadeTowerCases{
+	TowerCase::ClearChallenge, TowerCase::ChallengeSaved, TowerCase::RankLoss, TowerCase::Rank,
+	TowerCase::SetFlag5, TowerCase::Flag5, TowerCase::Stored, TowerCase::RankUp,
 	TowerCase::Unsaved, TowerCase::PickTeam, TowerCase::TakeTeam, TowerCase::CheckTeam, TowerCase::SaveReturn,
 	TowerCase::ClearReturn, TowerCase::SetOver, TowerCase::SetLost, TowerCase::SetWon, TowerCase::KeepChallenge,
 	TowerCase::FoeLook, TowerCase::Mode, TowerCase::Print, TowerCase::SetPartner, TowerCase::Partner,

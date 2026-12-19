@@ -372,6 +372,40 @@ Result<Flow> onTower(Machine &m) {
 		auto set = setFlag(m.state(), kTowerReturnFlag, false);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	}
+	case TowerCase::ClearChallenge:
+		m.state().towerChallenge.fill(0);
+		return Flow::Continue;
+	case TowerCase::ChallengeSaved:
+		return setOut(m.state().towerChallenge[0] >> 1 & 1);
+	case TowerCase::RankLoss: {
+		auto down = loseTowerRank(m.state(), m.input(), "477 9");
+		return down ? setOut(*down) : std::unexpected(down.error());
+	}
+	case TowerCase::Rank:
+	case TowerCase::Flag5: {
+		constexpr unsigned kFlag5 = 5;
+		auto points = towerPointsOf(m.state(), m.input(), std::format("477 {}", *which));
+		if (!points) {
+			return std::unexpected(points.error());
+		}
+		return setOut(static_cast<TowerCase>(*which) == TowerCase::Rank ? (*points)[kPointsRank]
+																		 : rom::le16(*points, kPointsFlags) >> kFlag5 & 1);
+	}
+	case TowerCase::SetFlag5: {
+		constexpr std::uint8_t kFlag5Bit = 0x20;
+		auto points = towerPointsToWrite(m.state(), m.input(), "477 11");
+		if (!points) {
+			return std::unexpected(points.error());
+		}
+		std::uint8_t &low = (**points)[kPointsFlags];
+		low = static_cast<std::uint8_t>(value == 0 ? low & ~kFlag5Bit : low | kFlag5Bit);
+		return Flow::Continue;
+	}
+	case TowerCase::Stored:
+		if (!m.input().towerStored) {
+			return fail("477 15 needs the save's downloaded Tower record");
+		}
+		return setOut(*m.input().towerStored);
 	case TowerCase::Unsaved: {
 		auto mode = forfeitTowerSet(m.state(), m.input(), "477 14");
 		return mode ? setOut(*mode) : std::unexpected(mode.error());
@@ -410,6 +444,10 @@ Result<Flow> onTower(Machine &m) {
 		return takeTeam(m, *tower) ? setOut(1) : setOut(0);
 	case TowerCase::CheckTeam:
 		return setOut(checkTeam(*tower));
+	case TowerCase::RankUp: {
+		auto up = winTowerRank(m.state(), m.input(), *tower, "477 54");
+		return up ? setOut(*up) : std::unexpected(up.error());
+	}
 	case TowerCase::Slot:
 		if (value >= kTowerSlots) {
 			return fail(std::format("477 53: no party slot {}", value));

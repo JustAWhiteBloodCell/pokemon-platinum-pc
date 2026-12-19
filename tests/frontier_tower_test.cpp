@@ -161,6 +161,55 @@ void setEnd() {
 			 s.towerChallenge[0x28] == 4 && s.towerChallenge[0x2B] == 1);
 }
 
+// The link room's rank (tools/harness/script_tower_rank.py): 477 9 after a lost set and 54 after a won one.
+void ranks() {
+	struct Loss {
+		std::uint8_t counter, rank;
+		bool running;
+		std::uint16_t down;
+		std::uint8_t counterAfter, rankAfter;
+	};
+	constexpr std::array<Loss, 5> kLosses{{{3, 3, true, 1, 0, 2},
+										   {2, 3, true, 0, 3, 3},
+										   {9, 3, false, 0, 1, 3},
+										   {30, 1, true, 0, 31, 1},
+										   {0, 10, true, 1, 0, 9}}};
+	for (const Loss &k : kLosses) {
+		script::Input in;
+		script::TowerPoints p{};
+		p[2] = k.counter;
+		p[3] = k.rank;
+		p[8] = k.running ? 0x10 : 0;
+		p[9] = 1;
+		in.towerPoints = p;
+		script::ScriptState s;
+		PT_CHECK(script::loseTowerRank(s, in, "test") == k.down);
+		PT_CHECK(s.towerPoints && (*s.towerPoints)[2] == k.counterAfter && (*s.towerPoints)[3] == k.rankAfter &&
+				 rom::le16(*s.towerPoints, 8) == (k.down != 0 ? 0x100 : 0x110));
+	}
+	struct Win {
+		std::uint8_t rank;
+		std::uint16_t up;
+		std::uint8_t rankAfter;
+		bool ribbon;
+	};
+	constexpr std::array<Win, 3> kWins{{{4, 1, 5, true}, {10, 0, 10, true}, {2, 1, 3, false}}};
+	for (const Win &k : kWins) {
+		script::Input in;
+		script::TowerPoints p{};
+		p[2] = 7;
+		p[3] = k.rank;
+		p[8] = 0x10;
+		p[9] = 1;
+		in.towerPoints = p;
+		script::ScriptState s;
+		script::TowerWork w;
+		PT_CHECK(script::winTowerRank(s, in, w, "test") == k.up);
+		PT_CHECK(s.towerPoints && (*s.towerPoints)[2] == 7 && (*s.towerPoints)[3] == k.rankAfter &&
+				 rom::le16(*s.towerPoints, 8) == 0x100 && ((w.flags & 0x10) != 0) == k.ribbon);
+	}
+}
+
 void refuses() {
 	std::vector<FacilityTrainer> trainers(2, FacilityTrainer{1, {1}});
 	trainers[1].sets.clear();
@@ -264,6 +313,7 @@ int main() {
 	refuses();
 	looks();
 	setEnd();
+	ranks();
 	playersRom();
 	return test::finish("frontier_tower_test");
 }

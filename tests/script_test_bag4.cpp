@@ -698,4 +698,24 @@ void bag4() {
 			PT_CHECK(script::load(script::save(s)) == s);
 		}
 	}
+	// 477 4, 3, 11, 12 and 15 (tools/harness/script_tower_rank.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(477).u16(4).u16(0).u16(0x8000).op(477).u16(3).u16(0).u16(0).op(477).u16(4).u16(0).u16(0x8001);
+		f.op(477).u16(11).u16(1).u16(0).op(477).u16(12).u16(0).u16(0x8002);
+		f.op(477).u16(11).u16(0).u16(0).op(477).u16(12).u16(0).u16(0x8003);
+		f.op(477).u16(15).u16(0).u16(0x8004).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		in.towerPoints = std::array<std::uint8_t, script::kTowerPointsBytes>{};
+		in.towerStored = 1;
+		script::ScriptState s;
+		s.towerChallenge.fill(0xFF);
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8000) == 1 && script::variable(s, 0x8001) == 0 &&
+				 script::variable(s, 0x8002) == 1 && script::variable(s, 0x8003) == 0 &&
+				 script::variable(s, 0x8004) == 1);
+		PT_CHECK(std::ranges::all_of(s.towerChallenge, [](std::uint8_t b) { return b == 0; }));
+	}
 }

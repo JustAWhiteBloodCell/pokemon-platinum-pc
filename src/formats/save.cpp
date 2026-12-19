@@ -35,7 +35,7 @@ constexpr std::size_t poffinCaseAt = 0x52E8;
 constexpr std::size_t capsulesAt = 0x6374, sealCountsAt = capsulesAt + kCapsuleBytes, battlePointsAt = 0x7234;
 // Section 23 starts at starValuesAt (script-commands/400-499.md, Commands 480, 484, 709 and 721).
 constexpr std::size_t towerChallengeAt = starValuesAt + 0x8E0, towerPointsAt = starValuesAt + 0x954,
-                      towerRoomAt = starValuesAt + 0xBDE;
+                      towerRoomAt = starValuesAt + 0xBDE, towerStoredAt = starValuesAt + 0xBDA;
 constexpr std::size_t frontierMarksAt = starValuesAt + 0x95C, frontierByteAt = starValuesAt + 0xBDB,
 					  factoryBitsAt = starValuesAt + 0x1618, hallBitsAt = starValuesAt + 0x161C,
 					  castleBitsAt = starValuesAt + 0x1620, arcadeBitsAt = starValuesAt + 0x1624;
@@ -225,6 +225,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	std::copy_n(b.begin() + towerChallengeAt, s.towerChallenge.size(), s.towerChallenge.begin());
 	std::copy_n(b.begin() + towerPointsAt, s.towerPoints.size(), s.towerPoints.begin());
 	s.towerRoom = {b[towerRoomAt + 1], b[towerRoomAt]};
+	s.towerStored = b[towerStoredAt];
 	s.linkKind = b[linkKindAt];
 	s.factoryBits = b[factoryBitsAt];
 	s.hallBits = b[hallBitsAt];

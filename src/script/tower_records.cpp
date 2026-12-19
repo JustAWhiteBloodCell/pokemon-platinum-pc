@@ -165,6 +165,56 @@ Result<std::uint16_t> forfeitTowerSet(ScriptState &s, const Input &in, std::stri
 	return mode;
 }
 
+namespace {
+constexpr std::size_t kPointsCounter = 2;
+constexpr std::uint16_t kRankRunBit = 0x10;
+constexpr std::uint8_t kTopRank = 10, kRibbonRank = 5, kRibbonBit = 0x10;
+}  // namespace
+
+Result<std::uint16_t> loseTowerRank(ScriptState &s, const Input &in, std::string_view who) {
+	// The ARM9's table at 0x020EBD38 (tools/harness/script_tower_rank.py): the losses a rank takes, rank 1 first.
+	constexpr std::array<std::uint8_t, kTopRank> kLosses{0, 5, 4, 4, 3, 3, 2, 2, 1, 1};
+	auto points = towerPointsToWrite(s, in, who);
+	if (!points) {
+		return std::unexpected(points.error());
+	}
+	TowerPoints &p = **points;
+	std::uint16_t flags = rom::le16(p, kPointsFlags);
+	if ((flags & kRankRunBit) != 0) {
+		p[kPointsCounter] = static_cast<std::uint8_t>(p[kPointsCounter] + 1);
+	} else {
+		p[kPointsCounter] = 1;
+		flags = static_cast<std::uint16_t>(flags | kRankRunBit);
+	}
+	const std::uint8_t rank = p[kPointsRank];
+	bool down = false;
+	if (rank > 1 && p[kPointsCounter] >= kLosses[std::min<std::size_t>(rank, kTopRank) - 1]) {
+		p[kPointsRank] = static_cast<std::uint8_t>(rank - 1);
+		p[kPointsCounter] = 0;
+		flags = static_cast<std::uint16_t>(flags & ~kRankRunBit);
+		down = true;
+	}
+	put16(p, kPointsFlags, flags);
+	return down ? 1 : 0;
+}
+
+Result<std::uint16_t> winTowerRank(ScriptState &s, const Input &in, TowerWork &w, std::string_view who) {
+	auto points = towerPointsToWrite(s, in, who);
+	if (!points) {
+		return std::unexpected(points.error());
+	}
+	TowerPoints &p = **points;
+	put16(p, kPointsFlags, static_cast<std::uint16_t>(rom::le16(p, kPointsFlags) & ~kRankRunBit));
+	const bool up = p[kPointsRank] < kTopRank;
+	if (up) {
+		++p[kPointsRank];
+	}
+	if (!up || p[kPointsRank] >= kRibbonRank) {
+		w.flags = static_cast<std::uint8_t>(w.flags | kRibbonBit);
+	}
+	return up ? 1 : 0;
+}
+
 Result<std::uint16_t> giveSetPoints(ScriptState &s, const Input &in, const TowerWork &w, std::string_view who) {
 	// The game's tables (ARM9 0x020EBD30, 0x020EBD28 and 0x020EBD44): by sets played, then past them a set's flat
 	// points, and by rank in the link room.

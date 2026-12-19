@@ -405,6 +405,9 @@ struct Input {
 	// Save section 23's bytes at + 0xBDF and + 0xBDE (the downloaded Tower record's + 0x103 and + 0x102), which 483
 	// reads; none where no save is given, and 483 then fails.
 	std::optional<std::array<std::uint8_t, 2>> towerRoom = {};
+	// Save section 23's byte at + 0xBDA (the downloaded Tower record's + 0xFE: 1 when one is kept), which 477 15
+	// reads; none where no save is given, and 477 15 then fails.
+	std::optional<std::uint8_t> towerStored = {};
 	// The Tower partners' looks, overlay 104's table at file offset 0x11FB4 (8 u16), which the Frontier's 132 0x37 1
 	// reads in mode 2; empty where no ROM gives it, and that case then fails.
 	std::optional<std::array<std::uint16_t, kTowerPartners>> towerPartnerLooks = {};
