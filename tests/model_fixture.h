@@ -53,7 +53,9 @@ inline Blob word(std::uint32_t v) {
 
 // A tagged block: tag, size, payload.
 inline Blob block(std::string_view tag, const Blob &payload) {
-	Blob b = text(tag);
+	Blob b;
+	b.reserve(tag.size() + 4 + payload.size());
+	b.assign(tag.begin(), tag.end());
 	append32(b, static_cast<std::uint32_t>(8 + payload.size()));
 	append(b, payload);
 	return b;
@@ -61,7 +63,12 @@ inline Blob block(std::string_view tag, const Blob &payload) {
 
 // The container: header and blocks.
 inline Blob container(std::string_view tag, std::uint16_t version, const std::vector<Blob> &blocks) {
-	Blob b = text(tag);
+	std::size_t total = 16 + 4 * blocks.size();
+	for (const Blob &x : blocks)
+		total += x.size();
+	Blob b;
+	b.reserve(total);
+	b.assign(tag.begin(), tag.end());
 	b.push_back(0xFF);
 	b.push_back(0xFE);
 	append16(b, version);
