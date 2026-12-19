@@ -2,6 +2,7 @@
 
 #include "apps/box_screen.h"
 #include "apps/play_drawing.h"
+#include "apps/play_frontier.h"
 #include "apps/play_message.h"
 #include "apps/play_types.h"
 #include "sim/contest_stage.h"
@@ -440,6 +441,7 @@ private:
 	std::vector<std::uint16_t> tradeWanted_;      // each trade's wanted species, for 550 and 552
 	std::uint16_t boxHand_ = 0;  // move items' item in hand while 171's screen is open (docs/design/boxes.md)
 	sim::form::Records formRecords_;  // the forms' own personal records (saves.md, Forms)
+	FrontierData frontierData_;  // the Battle Frontier's scenes, for 708
 	std::vector<std::uint16_t> regionalDex_;  // each species' regional Pokédex number, from pl_pokezukan.narc
 	std::vector<std::uint32_t> heights_;      // each species' height in decimetres, from zukan_data.narc
 	std::vector<script::TutorBits> tutorSpecies_;  // 741's and 742's species table, from overlay 5

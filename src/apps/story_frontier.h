@@ -12,8 +12,8 @@
 namespace pt::story {
 
 // Every command of scene K's file, walked from each entry, that the Frontier engine has no meaning for, and the same
-// for each scene its 4s go on to. Play does not change scenes yet, so each 4 is listed too. `scenes` is the scene
-// table, or why it could not be read.
+// for each scene its 4s go on to (play changes scenes: apps/play_frontier.h). `scenes` is the scene table, or why it
+// could not be read.
 std::set<std::string> frontierRefusals(std::uint8_t scene, const rom::Result<rom::Bytes> &scenes, const fs::Tree &tree,
 									   const frontier::Commands &commands);
 

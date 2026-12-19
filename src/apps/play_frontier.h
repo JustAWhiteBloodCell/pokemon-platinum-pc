@@ -1,0 +1,30 @@
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "formats/frontier_script.h"
+#include "frontier/animations.h"
+#include "frontier/engine.h"
+#include "fs/tree.h"
+#include "rom/rom.h"
+#include "script/state.h"
+
+// What play needs from the ROM to run the Battle Frontier's scenes 708 asks for (frontier-scripts.md).
+namespace pt::apps {
+
+struct FrontierData {
+	std::vector<formats::frontier::Scene> scenes;      // the scene table's rows
+	std::vector<std::vector<std::uint8_t>> files;      // fr_script.narc's members
+	frontier::SceneAnimations animations;
+	frontier::Commands commands = frontier::Commands::engine();
+};
+
+[[nodiscard]] rom::Result<FrontierData> readFrontierData(const rom::Image &image, const fs::Tree &tree);
+
+// One frame of the scene in `field.frontier`, if there is one: a change of scene 4 asked for starts the scene it
+// names at its entry first (a `guess`: nothing but the field's variables goes over).
+[[nodiscard]] script::Result<void> stepFrontier(const FrontierData &data, script::ScriptState &field,
+												const script::Input &input);
+
+}  // namespace pt::apps

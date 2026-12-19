@@ -371,6 +371,12 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 		}
 	}
 	told.fieldSeed = wild_.field.state;
+	told.frontierScene = [this](std::uint8_t k) -> std::optional<formats::frontier::Scene> {
+		return k < frontierData_.scenes.size() ? std::optional(frontierData_.scenes[k]) : std::nullopt;
+	};
+	told.sceneAnimation = [this](std::uint16_t set, std::uint16_t sequence) {
+		return frontierData_.animations.of(set, sequence);
+	};
 	told.weather = state.weather;  // 789's
 	told.hour = hour_;
 	// The zone's music by the hour, night from 20:00 to 3:59 (script-commands/700-799.md, The Villa), or 80's.

@@ -538,6 +538,7 @@ int main() {
 	focus();
 	tour();
 	messageBox();
+	frontierSceneChange();
 	playersRom();
 	return test::finish("play_test");
 }

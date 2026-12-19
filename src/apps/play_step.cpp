@@ -311,6 +311,14 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 		scripts.turnToPlayer = false;
 		scripts.message.reset();
 	}
+	// 708's scene, a frame of it each frame the field's scripts wait on it (frontier-scripts.md, The engine).
+	if (auto ran = stepFrontier(frontierData_, scripts, told); !ran) {
+		const script::Error &e = ran.error();
+		scriptError_ = "frontier command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " +
+					   e.message;
+		scripts.frontier.reset();
+		scripts.contexts.clear();
+	}
 	if (serveAtOnce(scripts) && startSave_ && !startSave_->extraSaveMade) {
 		startSave_->extraSaveMade = true;
 		startSave_->hallSpecies = 0;  // 726's new extra block 1 is all 0 (saves.md, Extra block 1)

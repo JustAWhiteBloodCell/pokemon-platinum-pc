@@ -207,6 +207,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(entrants.error());
 	}
 	game->contestEntrants_ = std::move(*entrants);
+	auto frontierData = readFrontierData(image, tree);
+	if (!frontierData) {
+		return std::unexpected(frontierData.error());
+	}
+	game->frontierData_ = std::move(*frontierData);
 	auto contestRules = readContestRules(image, tree);
 	if (!contestRules) {
 		return std::unexpected(contestRules.error());

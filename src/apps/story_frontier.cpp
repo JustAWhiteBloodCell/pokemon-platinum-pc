@@ -34,7 +34,6 @@ void walk(std::uint8_t k, const rom::Result<rom::Bytes> &scenes, const fs::Tree 
 			out.insert(std::format("frontier scene {} going on to a scene it names by a variable", k));
 			continue;
 		}
-		out.insert(std::format("frontier scene change (4) from scene {} to {}", k, next));
 		walk(static_cast<std::uint8_t>(next), scenes, tree, commands, walked, out);
 	}
 }

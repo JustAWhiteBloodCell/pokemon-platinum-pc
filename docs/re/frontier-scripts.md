@@ -163,8 +163,10 @@ The engine keeps what each command sets in `frontier::State` and draws none of i
 | 85 | x | a sound effect starts; the script goes on | `likely` |
 
 The game asserts on a full table of looks (24), people (32) or objects (8), a slot taken or empty, and a look or set
-not loaded; the engine fails there. Not played yet: 87 (the wait for a sound) and the change of scene 4 asks for
-(`pt_story` follows each 4 into the scene it names and lists both). 56 going on two frames later while 34 goes on
+not loaded; the engine fails there. Not played yet: 87 (the wait for a sound). Play runs 708's scene a frame each
+frame (`apps/play_frontier.h`); when a scene's scripts have all ended on 4's request, it starts the scene 4 names at
+its entry, carrying nothing over but the field's variables (a `guess`; `play_frontier_test` checks the change).
+`pt_story` follows each 4 into the scene it names. 56 going on two frames later while 34 goes on
 in one is measured, not explained.
 
 **Objects' animations.** The graphics sets 42 loads are the four rows of overlay 104's table at file offset 0x13AF8

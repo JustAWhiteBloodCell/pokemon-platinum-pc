@@ -1,0 +1,83 @@
+#include "apps/play_frontier.h"
+
+#include <format>
+
+namespace pt::apps {
+
+namespace {
+
+constexpr rom::CodeTable kSceneTable{104, 0x116B4};  // frontier-scripts.md, Scenes
+constexpr const char *kScriptArchive = "frontier/script/fr_script.narc";
+
+script::Result<rom::Bytes> fileOf(const FrontierData &data, std::uint16_t file) {
+	if (file >= data.files.size()) {
+		return std::unexpected(script::Error{std::format("no Battle Frontier script file {}", file)});
+	}
+	return rom::Bytes(data.files[file]);
+}
+
+}  // namespace
+
+rom::Result<FrontierData> readFrontierData(const rom::Image &image, const fs::Tree &tree) {
+	FrontierData out;
+	auto table = rom::codeAt(image, kSceneTable, formats::frontier::kSceneCount * formats::frontier::kSceneStride);
+	if (!table) {
+		return std::unexpected(rom::Error{"the Battle Frontier's scene table: " + table.error().message});
+	}
+	for (std::size_t k = 0; k < formats::frontier::kSceneCount; ++k) {
+		auto row = formats::frontier::sceneAt(*table, static_cast<std::uint8_t>(k));
+		if (!row) {
+			return std::unexpected(row.error());
+		}
+		out.scenes.push_back(*row);
+	}
+	auto archive = tree.archive(kScriptArchive);
+	if (!archive) {
+		return std::unexpected(archive.error());
+	}
+	for (std::size_t i = 0; i < archive->size(); ++i) {
+		auto file = tree.member(kScriptArchive, i);
+		if (!file) {
+			return std::unexpected(file.error());
+		}
+		out.files.push_back(std::move(*file));
+	}
+	auto animations = frontier::readSceneAnimations(image, tree);
+	if (!animations) {
+		return std::unexpected(animations.error());
+	}
+	out.animations = std::move(*animations);
+	return out;
+}
+
+script::Result<void> stepFrontier(const FrontierData &data, script::ScriptState &field, const script::Input &input) {
+	if (!field.frontier) {
+		return {};
+	}
+	if (const auto request = field.frontier->request; request && field.frontier->contexts.empty()) {
+		if (request->scene >= data.scenes.size()) {
+			return std::unexpected(script::Error{std::format("no Battle Frontier scene {}", request->scene)});
+		}
+		const formats::frontier::Scene &row = data.scenes[request->scene];
+		auto file = fileOf(data, row.file);
+		if (!file) {
+			return std::unexpected(file.error());
+		}
+		frontier::State next;
+		next.scene = request->scene;
+		next.file = row.file;
+		next.messages = row.messages;
+		if (auto started = frontier::start(next, *file, request->entry); !started) {
+			return started;
+		}
+		next.started = true;
+		field.frontier = std::move(next);
+	}
+	auto file = fileOf(data, field.frontier->file);
+	if (!file) {
+		return std::unexpected(file.error());
+	}
+	return frontier::stepScene(field, data.commands, *file, frontier::kCommandsPerFrame, &input);
+}
+
+}  // namespace pt::apps
