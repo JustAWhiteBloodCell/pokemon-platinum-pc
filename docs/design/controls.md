@@ -148,8 +148,8 @@ The README's Controls row counts the seven parts below, each done when it works 
 keyboard, the mouse and the pad. All 7 are done: the engine's controls screen, names, the touches the game asks
 for, battle commands, the party, bag, Pokédex, boxes and trainer card, text and choices (below), and the Pokétch:
 its panel in play and its 23 apps, each with a test (`poketch_screen_test`, `watch_test`, `play_saves_test`),
-paging and the pedometer checked on the DS ([poketch.md](poketch.md), Harness checks); its panel keeps the engine's
-colours whatever the color changer keeps (O91). None is yet checked with a real mouse in a window.
+paging and the pedometer checked on the DS ([poketch.md](poketch.md), Harness checks); its face takes the color changer's
+colours, and the marking map shows the player (O91 has what is left). None is yet checked with a real mouse in a window.
 
 - **Battle commands.** Fight, Bag, Pokémon and Run as a menu in a corner over the battle; moves as a list with type,
   PP and the game's effectiveness text where the game shows it. Directions move the choice, `confirm` and `cancel`

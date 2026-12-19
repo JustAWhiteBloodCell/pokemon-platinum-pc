@@ -55,6 +55,11 @@ Result<PoketchView> PoketchView::create(const fs::Tree &tree) {
 		return std::unexpected(art.error());
 	}
 	view.art_ = std::move(*art);
+	auto places = readMapPlaces(tree.image());
+	if (!places) {
+		return std::unexpected(places.error());
+	}
+	view.places_ = *places;
 	view.appNames_ = std::move(*apps);
 	view.speciesNames_ = std::move(*species);
 	return view;
@@ -83,6 +88,15 @@ PoketchText PoketchView::text(const Game &game) const {
 	out.speciesNames = speciesNames_;
 	out.now = game.now();
 	out.art = &art_;
+	out.places = &places_;
+	if (const auto tile = game.overworldTile(); tile && (*tile)[0] >= 0 && (*tile)[1] >= 0) {
+		out.playerBlock = std::array{(*tile)[0] / kBlockTiles, (*tile)[1] / kBlockTiles};
+	}
+	// Fixed marker n shows while variable 0x4036 + n is not 0 (the explainer's reading, `likely`).
+	for (std::size_t n = 0; n < kFixedMarkers; ++n) {
+		const auto value = script::variable(game.scripts(), static_cast<std::uint16_t>(kFixedMarkerVariable + n));
+		out.markers[n] = value && *value != 0;
+	}
 	for (const sim::battle::Battler &b : game.wild().party) {
 		PoketchMember m{{}, b.hp, b.maxHp, b.item != 0, b.egg, b.friendship};
 		if (b.nickname[0] != 0) {

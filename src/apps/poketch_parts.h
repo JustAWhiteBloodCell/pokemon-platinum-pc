@@ -17,7 +17,7 @@ constexpr std::uint16_t rgb15(int r, int g, int b) { return static_cast<std::uin
 constexpr std::uint16_t kCase = rgb15(6, 7, 10), kEdge = rgb15(11, 12, 15), kFocusEdge = rgb15(31, 17, 2),
 						kFace = rgb15(22, 26, 20), kMark = rgb15(4, 6, 4), kKey = rgb15(16, 20, 15),
 						kInk = rgb15(31, 31, 31), kShadow = rgb15(10, 10, 12), kDim = rgb15(19, 20, 23),
-						kHpHigh = rgb15(4, 22, 8), kHpMid = rgb15(28, 22, 2), kHpLow = rgb15(28, 6, 4);
+						kShadeLight = rgb15(15, 18, 14), kShadeDark = rgb15(9, 11, 8), kHpHigh = rgb15(4, 22, 8), kHpMid = rgb15(28, 22, 2), kHpLow = rgb15(28, 6, 4);
 constexpr int kBorder = 2, kTitleTop = 2, kFaceLeft = 6, kFaceTop = 20;
 constexpr int kFaceWidth = static_cast<int>(kPoketchWidth) - 2 * kFaceLeft;
 constexpr int kFaceHeight = static_cast<int>(kPoketchHeight) - kFaceTop - kFaceLeft;

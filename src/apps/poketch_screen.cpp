@@ -1,6 +1,10 @@
 #include "apps/poketch_screen.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <utility>
+#include <vector>
 
 #include "apps/menu_draw.h"
 #include "apps/poketch_parts.h"
@@ -148,6 +152,48 @@ std::uint8_t firstWeekday(const sim::clock::Moment &now) {
 	return static_cast<std::uint8_t>(((now.weekday - (now.day - 1)) % kWeek + kWeek) % kWeek);
 }
 
+namespace {
+
+// The face in the color changer's kept set (docs/re/poketch-art.md, The colours): the DS loads the set's first row
+// into the lower screen's palette row 0, and the clock paints its face in entry 4 and its digits in entry 1
+// (`confirmed` by tools/harness/poketch_colours.py). The face's two middle shades take entries 15 and 8, the lighter
+// and the darker of the row's other greys (`guess`).
+constexpr std::size_t kFaceEntry = 4, kInkEntry = 1, kLightEntry = 15, kDarkEntry = 8;
+
+std::array<std::uint8_t, render::kRgbaBytes> rgbaOf(std::uint16_t c) {
+	render::Picture one{{1, 1}, std::vector<std::uint8_t>(render::kRgbaBytes)};
+	putPixel15(one, 0, 0, c);
+	std::array<std::uint8_t, render::kRgbaBytes> out{};
+	std::copy(one.rgba.begin(), one.rgba.end(), out.begin());
+	return out;
+}
+
+void tintFace(render::Picture &out, const std::array<std::uint16_t, kSetColors> &set) {
+	const std::array<std::pair<std::uint16_t, std::size_t>, 5> kTints{{{kFace, kFaceEntry},
+																		 {kMark, kInkEntry},
+																		 {kKey, kLightEntry},
+																		 {kShadeLight, kLightEntry},
+																		 {kShadeDark, kDarkEntry}}};
+	std::array<std::pair<std::array<std::uint8_t, render::kRgbaBytes>, std::uint16_t>, kTints.size()> swaps{};
+	for (std::size_t k = 0; k < kTints.size(); ++k) {
+		swaps[k] = {rgbaOf(kTints[k].first), set[kTints[k].second]};
+	}
+	for (int y = kFaceTop; y < kFaceTop + kFaceHeight; ++y) {
+		for (int x = kFaceLeft; x < kFaceLeft + kFaceWidth; ++x) {
+			const std::size_t at = (static_cast<std::size_t>(y) * kPoketchWidth + static_cast<std::size_t>(x)) *
+								   render::kRgbaBytes;
+			for (const auto &[from, to] : swaps) {
+				if (std::equal(from.begin(), from.end(), out.rgba.begin() + static_cast<std::ptrdiff_t>(at))) {
+					putPixel15(out, x, y, to);
+					break;
+				}
+			}
+		}
+	}
+}
+
+}  // namespace
+
 render::Picture poketchPicture(const formats::Font &font, const PoketchScreen &screen, const script::watch::Watch &watch,
 							   const PoketchText &text) {
 	render::Picture out{{kPoketchWidth, kPoketchHeight},
@@ -164,6 +210,9 @@ render::Picture poketchPicture(const formats::Font &font, const PoketchScreen &s
 		app.face(out, font, screen, watch, text);
 	} else {
 		writeLetters(out, font, plain("NOT THERE YET"), kFaceLeft + 4, kFaceTop + 4, kDim, kShadow);
+	}
+	if (text.art != nullptr) {
+		tintFace(out, text.art->colorSets[std::min<std::size_t>(watch.colour, kColorSets - 1)]);
 	}
 	return out;
 }

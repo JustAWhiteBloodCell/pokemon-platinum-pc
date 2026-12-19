@@ -554,7 +554,7 @@ add_library(pt_poketch_screen STATIC src/apps/poketch_screen.cpp src/apps/poketc
 target_link_libraries(pt_poketch_screen PUBLIC pt_naming_screen pt_input pt_watch pt_poketch_art)
 add_library(pt_poketch_view STATIC src/apps/poketch_view.cpp)
 target_link_libraries(pt_poketch_view PUBLIC pt_poketch_screen pt_play_core)
-add_library(pt_poketch_art STATIC src/apps/poketch_art.cpp)
+add_library(pt_poketch_art STATIC src/apps/poketch_art.cpp src/apps/poketch_places.cpp)
 target_link_libraries(pt_poketch_art PUBLIC pt_formats pt_fs)
 add_executable(poketch_art_test tests/poketch_art_test.cpp)
 target_link_libraries(poketch_art_test PRIVATE pt_poketch_art)

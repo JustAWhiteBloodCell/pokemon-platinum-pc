@@ -36,6 +36,7 @@ public:
 private:
 	formats::Font font_;
 	PoketchArt art_;
+	MapPlaces places_;
 	std::vector<std::vector<std::uint16_t>> appNames_, speciesNames_;
 	PoketchScreen screen_;
 	std::shared_ptr<const render::Texture> texture_;

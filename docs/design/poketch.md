@@ -96,15 +96,20 @@ does not play. No app is ever taken away.
 
 - The color changer (21) shows the eight colour sets of `poketch.narc` member 0 as swatches, each its set's first
   row's colours 1-4, and frames the one kept; a press asks the game to keep that one (`Change::colour`, bits 3-5 of
-  the section's first byte). The panel itself is drawn in the engine's own colours: which of the set's colours the DS
-  puts where is a harness look not yet made ([poketch-art.md](../re/poketch-art.md)).
+  the section's first byte). The panel's face takes the kept set, as the DS's does: its face colour is the set's entry 4
+  and its ink entry 1 (both seen on the DS), its two middle shades entries 15 and 8 (a `guess`); the case keeps the
+  engine's colours ([poketch-art.md](../re/poketch-art.md), The colours).
 
 - The marking map (12) draws the ROM's map (`poketch.narc` members 115 and 117, every entry in palette row 0) at a
   third of the DS's size in the kept colour set, with the six marks over it. The mouse picks up the mark within 3
   pixels of a click and carries it while held; with focus, Left and Right choose a mark, Confirm picks it up, the
   directions move it 6 DS pixels and Confirm drops it. A drop asks the game to keep the place (`Change::mark`); the
-  DS writes the marks when the app closes. Not drawn yet: the roamers and the player's map square, which the field
-  would give, and the marks' own sprites (members 118-120), drawn as squares of our own.
+  DS writes the marks when the app closes. The player's block shows as a red square, at overlay 25's place for it
+  (outdoors the player's, elsewhere the escape point's: `Game::overworldTile`), and each fixed marker shown by its
+  variable as a grey one ([poketch-art.md](../re/poketch-art.md), The marking map's places). The roaming Pokémon's
+  dots are drawn at their zones' places from `PoketchText::roamerZones`, which play does not fill yet: play makes no
+  roamers (O148) and does not yet read a loaded save's records. The marks', markers' and dots' own sprites (members
+  118-120) are drawn as squares of our own, and the player's square does not blink.
 
 Random numbers: on the DS the coin toss draws once from the shared generator per toss (heads or tails from bit 0),
 and the friendship checker draws a pair per member when it opens, one when a touched picture is let go and one when a

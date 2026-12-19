@@ -1,13 +1,16 @@
 // The Pokétch's pictures read from a synthetic graphic/poketch.narc built here: good input, and corrupt and short
 // members, each refused with an error. With PT_ROM set, the player's archive reads; tools/re/check_poketch.py checks it.
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "apps/poketch_art.h"
+#include "apps/poketch_places.h"
 #include "rom/rom.h"
 #include "rom_fixture.h"
 
@@ -174,6 +177,42 @@ void playerRom() {
 		return;
 	const auto art = apps::readPoketchArt(fs::Tree(*image));
 	PT_CHECK(art.has_value());
+	const auto places = apps::readMapPlaces(*image);
+	PT_CHECK(places.has_value());
+	if (places) {  // a block further right or down is no further left or up on the map
+		PT_CHECK(std::ranges::is_sorted(places->columns) && std::ranges::is_sorted(places->rows));
+	}
+}
+
+// Overlay 25's tables (poketch_places.h): read from a synthetic overlay; a short one and a place off the screen are
+// refused.
+void places() {
+	std::vector<std::uint8_t> overlay(0x24C2, 0);
+	const auto put16 = [&](std::size_t at, std::uint16_t v) {
+		overlay[at] = static_cast<std::uint8_t>(v);
+		overlay[at + 1] = static_cast<std::uint8_t>(v >> 8);
+	};
+	put16(0x23D0 + 2 * 3, 44);          // column 3
+	put16(0x240C + 2 * 27, 156);        // row 27
+	put16(0x244E + 4 * 2, 600);         // roamer place 2: zone 600 at (47, 150)
+	overlay[0x244E + 4 * 2 + 2] = 47;
+	overlay[0x244E + 4 * 2 + 3] = 150;
+	overlay[0x23B0 + 8 * 1] = 50;       // fixed marker 1 at (50, 42)
+	overlay[0x23B0 + 8 * 1 + 4] = 42;
+	const auto read = apps::parseMapPlaces(overlay);
+	PT_CHECK(read.has_value());
+	if (read) {
+		PT_CHECK(read->columns[3] == 44 && read->rows[27] == 156);
+		PT_CHECK(read->roamers[2].zone == 600 && read->roamers[2].at == (std::array<std::uint8_t, 2>{47, 150}));
+		PT_CHECK(read->markers[1] == (std::array<std::uint8_t, 2>{50, 42}));
+	}
+	PT_CHECK(!apps::parseMapPlaces(std::span(overlay).first(overlay.size() - 1)));
+	std::vector<std::uint8_t> off = overlay;
+	off[0x240C] = 0xC0;  // row 0 at y 192
+	PT_CHECK(!apps::parseMapPlaces(off));
+	off = overlay;
+	off[0x23B0 + 4] = 200;  // marker 0 at y 200
+	PT_CHECK(!apps::parseMapPlaces(off));
 }
 
 }  // namespace
@@ -182,5 +221,6 @@ int main() {
 	good();
 	refused();
 	playerRom();
+	places();
 	return test::finish("poketch_art_test");
 }

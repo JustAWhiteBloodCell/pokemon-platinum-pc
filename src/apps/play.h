@@ -235,6 +235,9 @@ public:
 	// draw from the game's twister for the coin toss, the roulette and the friendship checker.
 	void changeWatch(const script::watch::Change &change);
 	[[nodiscard]] std::uint32_t watchDraw();
+	// The marking map's player (poketch.md, The panel): the overworld tile the player stands on outdoors, else the
+	// escape point (the last outdoor tile a warp left); none indoors before any such warp.
+	[[nodiscard]] std::optional<std::array<std::int32_t, 2>> overworldTile() const;
 	// The patch of the person talked to: a person of sim::berries::kPatchLook, by its parameter; none for another.
 	[[nodiscard]] std::optional<std::uint16_t> talkedPatch(const sim::FieldState &state) const;
 	// Where 516 warps to from the return point `point` (script::Input::returnPoint): its warp's tile, or its own with no

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "apps/poketch_art.h"
+#include "apps/poketch_places.h"
 #include "formats/text.h"
 #include "input/controls.h"
 #include "render/types.h"
@@ -213,6 +214,12 @@ struct PoketchText {
 	std::optional<std::array<std::uint8_t, 2>> playerPoint;
 	// The Pokétch's pictures from the ROM, for the color changer and the marking map; none draws them plain.
 	const PoketchArt *art = nullptr;
+	// The marking map's (poketch_places.h): its places from the ROM, the player's map block (column, row), the zones
+	// of the roaming Pokémon that are active, and which of the four fixed markers show.
+	const MapPlaces *places = nullptr;
+	std::optional<std::array<std::int32_t, 2>> playerBlock;
+	std::vector<std::uint32_t> roamerZones;
+	std::array<bool, kFixedMarkers> markers{};
 };
 // The matchup checker's four levels as percentages, from level 0.
 inline constexpr std::array<std::uint8_t, 4> kMatchupPercents{0, 20, 50, 70};

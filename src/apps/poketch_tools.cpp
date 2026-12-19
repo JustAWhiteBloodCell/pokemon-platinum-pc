@@ -85,7 +85,7 @@ PoketchAsk timerPress(PoketchScreen &screen, int button) {
 // The dot artist: kDotColumns by kDotRows dots of kDotSize pixels, in four shades, lightest first.
 constexpr int kDotColumns = 24, kDotRows = 20, kDotSize = 3, kDotLeft = 12, kDotTop = 26;
 constexpr Buttons kDots{kDotColumns, kDotRows, kDotLeft, kDotTop, kDotSize, kDotSize, 0};
-constexpr std::array<std::uint16_t, 4> kShades{kFace, rgb15(15, 18, 14), rgb15(9, 11, 8), kMark};
+constexpr std::array<std::uint16_t, 4> kShades{kFace, kShadeLight, kShadeDark, kMark};
 constexpr int kBitsPerDot = 2, kDotsPerByte = 4;
 
 std::uint8_t shadeAt(const script::watch::Watch &watch, int n) {

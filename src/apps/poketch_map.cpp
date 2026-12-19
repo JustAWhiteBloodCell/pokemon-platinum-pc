@@ -18,7 +18,7 @@ constexpr int kShrink = 3, kDsWidth = 256, kDsHeight = 192;
 constexpr int kMapLeft = kFaceLeft, kMapTop = kFaceTop + (kFaceHeight - kDsHeight / kShrink) / 2;
 constexpr int kMapWidth = std::min(kFaceWidth, kDsWidth / kShrink), kMapHeight = kDsHeight / kShrink;
 // A mark's size on the face, how near the mouse must be to pick one up, and a key's move in DS pixels.
-constexpr int kMarkSize = 3, kPickReach = 3, kKeyMove = 6;
+constexpr int kMarkSize = 3, kPlayerSize = 5, kPickReach = 3, kKeyMove = 6;
 constexpr int kMarks = static_cast<int>(script::watch::kMarks);
 
 std::array<int, 2> onFace(std::array<std::uint8_t, 2> p) { return {kMapLeft + p[0] / kShrink, kMapTop + p[1] / kShrink}; }
@@ -31,6 +31,32 @@ std::array<std::uint8_t, 2> onScreen(int fx, int fy) {
 std::array<std::uint8_t, 2> moved(std::array<std::uint8_t, 2> p, int dx, int dy) {
 	return {static_cast<std::uint8_t>(std::clamp(p[0] + dx, 0, kDsWidth - 1)),
 			static_cast<std::uint8_t>(std::clamp(p[1] + dy, 0, kDsHeight - 1))};
+}
+
+// The field's things on the map, in our own looks (the DS's sprites, members 118-120, are not drawn): the fixed
+// markers shown, the active roamers whose zone has a place, and the player's block, last and on top.
+void placed(render::Picture &out, const MapPlaces &places, const PoketchText &text) {
+	for (std::size_t n = 0; n < kFixedMarkers; ++n) {
+		if (text.markers[n]) {
+			const auto [x, y] = onFace(places.markers[n]);
+			fill(out, x - 1, y - 1, kMarkSize, kMarkSize, kShadow);
+		}
+	}
+	for (const std::uint32_t zone : text.roamerZones) {
+		const auto place = std::ranges::find(places.roamers, zone, &RoamerPlace::zone);
+		if (place != places.roamers.end()) {
+			const auto [x, y] = onFace(place->at);
+			fill(out, x - 1, y - 1, kMarkSize, kMarkSize, kHpMid);
+		}
+	}
+	if (text.playerBlock) {
+		const auto [column, row] = *text.playerBlock;
+		if (column < static_cast<std::int32_t>(kBlockColumns) && row < static_cast<std::int32_t>(kBlockRows)) {
+			const auto [x, y] = onFace({static_cast<std::uint8_t>(places.columns[static_cast<std::size_t>(column)]),
+										static_cast<std::uint8_t>(places.rows[static_cast<std::size_t>(row)])});
+			fill(out, x - 2, y - 2, kPlayerSize, kPlayerSize, kHpLow);
+		}
+	}
 }
 
 void markingMap(render::Picture &out, const formats::Font &, const PoketchScreen &screen,
@@ -48,6 +74,9 @@ void markingMap(render::Picture &out, const formats::Font &, const PoketchScreen
 		}
 	} else {
 		fill(out, kMapLeft, kMapTop, kMapWidth, kMapHeight, kKey);
+	}
+	if (text.places != nullptr) {
+		placed(out, *text.places, text);
 	}
 	for (int m = 0; m < kMarks; ++m) {
 		const bool held = screen.markHeld == m;

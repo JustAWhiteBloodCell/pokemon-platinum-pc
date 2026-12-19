@@ -73,6 +73,25 @@ void digitalWatch() {
 }
 
 // The calculator's sums, its limit and its errors.
+// The face in the kept colour set: entry 4 the face, entry 1 the digits; without the ROM's art, the engine's colours.
+void keptColours() {
+	const formats::Font font;
+	script::watch::Watch w;
+	w.given = true;
+	w.colour = 2;
+	apps::PoketchArt art;
+	art.colorSets[2][4] = 0x1F;          // pure red, 15-bit
+	art.colorSets[2][1] = 0x1F << 10;    // pure blue
+	apps::PoketchText text;
+	text.now.hour = 12;
+	const render::Picture plain = apps::poketchPicture(font, shownScreen(false), w, text);
+	text.art = &art;
+	const render::Picture p = apps::poketchPicture(font, shownScreen(false), w, text);
+	PT_CHECK(pixel(p, 7, 21) == (std::array<std::uint8_t, 4>{255, 0, 0, 255}));
+	PT_CHECK(pixel(p, 11 + 13, 54 + 5) == (std::array<std::uint8_t, 4>{0, 0, 255, 255}));  // a lit stroke
+	PT_CHECK(pixel(plain, 7, 21) != pixel(p, 7, 21) && pixel(plain, 2, 2) == pixel(p, 2, 2));  // the case is kept
+}
+
 void calculator() {
 	apps::Calculator c;
 	for (const char b : {'1', '2', '+', '3', '0', '='}) {
@@ -496,6 +515,33 @@ void markingMap() {
 	PT_CHECK(pixel(p, 40, 85) != pixel(p, 30, 70) && pixel(p, 30, 70) != pixel(p, 8, 22));
 }
 
+// The field's things on the marking map: the player's block, by the places' columns and rows, and a fixed marker
+// shown; none without the places, and a marker not shown is not drawn.
+void markingMapPlaces() {
+	script::watch::Watch w;
+	w.given = true;
+	w.shown = script::watch::App::MarkingMap;
+	apps::MapPlaces places;
+	for (std::size_t k = 0; k < apps::kBlockColumns; ++k) {
+		places.columns[k] = static_cast<std::uint16_t>(30 + 6 * k);
+	}
+	for (std::size_t k = 0; k < apps::kBlockRows; ++k) {
+		places.rows[k] = static_cast<std::uint16_t>(6 * k);
+	}
+	places.markers[0] = {150, 30};
+	places.markers[1] = {210, 90};
+	apps::PoketchText text;
+	const render::Picture bare = apps::poketchPicture(blockFont(), shownScreen(false), w, text);
+	text.places = &places;
+	text.playerBlock = std::array<std::int32_t, 2>{5, 10};  // DS (60, 60): face (6 + 20, 35 + 20)
+	text.markers[0] = true;                                  // DS (150, 30): face (56, 45)
+	const render::Picture p = apps::poketchPicture(blockFont(), shownScreen(false), w, text);
+	PT_CHECK(pixel(p, 26, 55) != pixel(bare, 26, 55) && pixel(p, 56, 45) != pixel(bare, 56, 45));
+	PT_CHECK(pixel(p, 76, 65) == pixel(bare, 76, 65));  // marker 1, not shown
+	text.playerBlock = std::array<std::int32_t, 2>{40, 10};  // past the columns: not drawn
+	PT_CHECK(pixel(apps::poketchPicture(blockFont(), shownScreen(false), w, text), 26, 55) == pixel(bare, 26, 55));
+}
+
 // The memo pad: the keys move the pen and draw, Down past the bottom goes back to the buttons; the mouse draws while
 // held; the eraser and CLEAR.
 void memoPad() {
@@ -570,6 +616,7 @@ void pokemonList() {
 int main() {
 	showing();
 	digitalWatch();
+	keptColours();
 	calculator();
 	buttons();
 	memoPad();
@@ -582,6 +629,7 @@ int main() {
 	finders();
 	colorChanger();
 	markingMap();
+	markingMapPlaces();
 	dayCareChecker();
 	pokemonHistory();
 	friendshipChecker();
