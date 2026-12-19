@@ -470,6 +470,7 @@ void playersRom() {
 	servedAtOnce();
 	swirlServed();
 	frontierGiven();
+	towerRest();
 	usedRecordsGiven();
 	fameEntriesGiven();
 	boxMembersGiven();

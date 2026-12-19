@@ -225,6 +225,8 @@ std::vector<std::uint16_t> paddedDigits(const script::BufferNumber &number) {
 	return out;
 }
 
+bool resetToTitle(const script::ScriptState &scripts) { return scripts.screen == script::Screen::Reset; }
+
 bool serveAtOnce(script::ScriptState &scripts) {
 	scripts.tramRide.reset();
 	if (scripts.towerRecord && scripts.towerRecord->a != 0) {

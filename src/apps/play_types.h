@@ -132,6 +132,9 @@ struct GoodsStock {
 // FrontierRecordPlay), which close them.
 // Returns whether 726 asked for the extra save data, which then counts as made, nothing written (O133).
 [[nodiscard]] bool serveAtOnce(script::ScriptState &scripts);
+// Whether the game resets to the title: 477 2 opened its screen, after the Battle Tower's rest save
+// (script-commands/400-499.md, Command 477). The window then goes to the title, as after the credits.
+[[nodiscard]] bool resetToTitle(const script::ScriptState &scripts);
 // A saved party or box entry as a battler, its battle values as saved (a box entry's are 0). Refused: HP above its
 // maximum.
 [[nodiscard]] rom::Result<sim::battle::Battler> savedBattler(const formats::PartyMember &m);

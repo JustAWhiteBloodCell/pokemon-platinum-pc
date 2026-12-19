@@ -65,6 +65,7 @@ void trainerSees(const rom::Image &image, const apps::PlayOptions &base);
 void cutAndSmash(const rom::Image &image, const apps::PlayOptions &base);
 void companionPair(const rom::Image &image, const apps::PlayOptions &base);
 void servedAtOnce();
+void towerRest();
 void frontierGiven();
 void usedRecordsGiven();
 void fameEntriesGiven();

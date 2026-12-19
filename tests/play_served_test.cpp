@@ -81,6 +81,46 @@ void servedAtOnce() {
 	PT_CHECK(opened.contexts.empty() && !opened.screen);
 }
 
+// The Battle Tower's rest, as zones 330 and 331 run it after the player chooses to rest (script-commands/400-499.md,
+// Command 477): the challenge kept (477 39), the block freed (476), the save (301), then 477 2. Play writes the save,
+// then the reset's screen stays, the script never goes on, and the window goes to the title.
+void towerRest() {
+	constexpr std::uint16_t kMake = 475, kTower = 477, kKeep = 39, kFree = 476, kSave = 301, kReset = 2, kSet = 40,
+							kEnd = 2, kTableEnd = 0xFD13, kAnswer = 0x800C, kAfter = 0x8000;
+	std::vector<std::uint8_t> file{2, 0, 0, 0, kTableEnd & 0xFF, kTableEnd >> 8};
+	for (const std::uint16_t h : {kMake, std::uint16_t{0}, std::uint16_t{0}, kTower, kKeep, std::uint16_t{0},
+								  std::uint16_t{0}, kFree, kSave, kAnswer, kTower, kReset, std::uint16_t{0},
+								  std::uint16_t{0}, kSet, kAfter, std::uint16_t{1}, kEnd}) {
+		file.push_back(static_cast<std::uint8_t>(h & 0xFF));
+		file.push_back(static_cast<std::uint8_t>(h >> 8));
+	}
+	const script::Files files = [&file](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		return n == 0 ? rom::Result<rom::Bytes>(rom::Bytes(file)) : std::unexpected(rom::Error{"no such file"});
+	};
+	const script::Commands commands = script::Commands::engine();
+	script::Input input;
+	apps::giveFrontier(input, nullptr);  // a new game's records, as play gives them
+	script::ScriptState s;
+	PT_CHECK(script::start(s, files, {0, 0, 0}).has_value());
+	bool saved = false;
+	constexpr int kFrames = 60;
+	for (int frame = 0; frame < kFrames; ++frame) {
+		auto stepped = script::step(s, commands, files, input);
+		PT_CHECK(stepped.has_value());
+		if (!stepped) {
+			std::fprintf(stderr, "towerRest frame %d: %s\n", frame, stepped.error().message.c_str());
+			return;
+		}
+		(void)apps::serveAtOnce(s);
+		if (s.saveAsked) {  // as Game writes it (Game::saveFinished)
+			PT_CHECK(!apps::resetToTitle(s));
+			s.saveAsked = false;
+			s.saveWritten = saved = true;
+		}
+	}
+	PT_CHECK(saved && apps::resetToTitle(s) && !s.contexts.empty() && script::variable(s, kAfter) == 0);
+}
+
 // 480 and 484 in play read section 23 of the save play started from, a new game's zeros without one
 // (apps::giveFrontier; script-commands/400-499.md, Commands 480 and 484).
 void frontierGiven() {
