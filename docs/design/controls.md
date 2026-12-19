@@ -145,7 +145,7 @@ from the game's state, never from the lower screen's picture.
 The README's Controls row counts the seven parts below, each done when it works as its paragraph says, with the
 keyboard, the mouse and the pad. 4 of 7 are done: the engine's controls screen, names, the touches the game asks
 for, and battle commands. Not done:
-- the Pokétch: not built;
+- the Pokétch: not built; design in [poketch.md](poketch.md);
 - party, bag, Pokédex, boxes and the trainer card: each is a screen of its own on the one picture (field-menus.md,
   pocket-screen.md, pokedex-screen.md, boxes.md, trainer-card.md), worked with keys and the pad, without the mouse;
 - text and choices: the field's yes/no and choice menus are drawn beside the box on the main picture
