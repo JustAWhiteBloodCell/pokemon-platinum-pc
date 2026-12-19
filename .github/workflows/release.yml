@@ -13,13 +13,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      # flatpak-builder from Flathub, as a desktop uses it: the distribution's older one failed in the Bundle step.
       - name: Install Flatpak and flatpak-builder
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder
+          sudo apt-get install -y flatpak
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive flathub org.freedesktop.Sdk//26.08 org.freedesktop.Platform//26.08 \
-            org.freedesktop.Platform.GL.default//26.08
+            org.freedesktop.Platform.GL.default//26.08 org.flatpak.Builder
       - name: Tools' tests
         run: |
           python3 -m unittest discover -s tools -p 'test_*.py'
