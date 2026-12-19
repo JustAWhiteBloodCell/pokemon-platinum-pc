@@ -72,7 +72,8 @@ constexpr std::uint32_t kKnockOutFlags = aiFlag::kChantFlags | aiFlag::mask(aiFl
                                          aiFlag::mask(aiFlag::Bit::Flag4);
 constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 101> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 102> kMeasuredFlags{{
+	{Effect::DreamEater, kMagnitudeFlags},  // battle-moves-2.md, Dream Eater
 	{Effect::HealBell, kBasicFlags},  // battle-doubles.md, Heal Bell: no block under flags 0, 1 and 7
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
@@ -340,6 +341,9 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	// measured (battle-moves.md, Horn Drill).
 	if (e == Effect::OneHitKnockOut && id == kGuillotine && untouched(m, target, data.types)) {
 		return fail("battle: the trainer AI with Guillotine at a type it cannot touch is not measured");
+	}
+	if (e == Effect::DreamEater && untouched(m, target, data.types)) {
+		return fail("battle: the trainer AI with Dream Eater at a type it cannot touch is not measured");
 	}
 	if (e == Effect::Psywave) {
 		return fail("battle: the trainer AI with Psywave is not measured");

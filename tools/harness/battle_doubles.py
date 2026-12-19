@@ -770,6 +770,20 @@ CASES.update({
 	                           **SOLID})
 	   for k in range(14)},
 })
+# Dream Eater (138, effect 8; battle-moves-2.md, Dream Eater): for Magnemite beside Tackle with player battler 0
+# asleep, Ralts with Tackle and Growl; and for player battler 0 at 200 of 300 HP beside Tackle, with Ralts asleep, or
+# Magnemite asleep and Ralts awake. Six turns at 300 HP.
+DREAM_EATER, SLEEPING = 138, bytes([7, 0, 0, 0])
+CASES.update({
+	**{f"dream-foes{k}": Case((0xC2800000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                          {**PLAYER, **moves(1, DREAM_EATER, 33), **moves(3, 33, 45), **SOLID,
+	                           (0, STATUS): SLEEPING})
+	   for k in range(6)},
+	**{f"dream-player{k}": Case((0xC2900000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                            {**moves(0, DREAM_EATER, 33), **moves(2, 33, 33), **PLAIN_FOES, **SOLID,
+	                             (0, HP): u16(200), ((1 if k % 2 else 3), STATUS): SLEEPING})
+	   for k in range(6)},
+})
 # Power Swap (384, effect 243) and Guard Swap (385, effect 244; battle-moves.md, Power Swap and Guard Swap): for player
 # battler 0 beside Tackle against the foes' Growl and Leer; and for Magnemite, with the player battlers' Growl and Leer
 # beside Tackle, Ralts with Tackle and Growl. Six turns at 300 HP.

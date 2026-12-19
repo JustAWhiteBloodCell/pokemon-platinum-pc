@@ -209,6 +209,7 @@ Result<void> playSketch(Context &c);
 Result<void> playFling(Context &c);
 Result<void> playRecycle(Context &c);
 Result<void> playFailed(Context &c);
+Result<void> playDreamEater(Context &c);
 Result<void> playFeint(Context &c);
 Result<void> playProtect(Context &c);
 Result<void> playCurse(Context &c);

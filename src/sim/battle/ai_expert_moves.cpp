@@ -129,9 +129,27 @@ Result<void> scoreMetalBurst(Scoring &c, std::size_t s) {
 	return {};
 }
 
+// Flag 2's Dream Eater (battle-moves-2.md, Dream Eater): nothing at a target that resists it; -1 at a target that is
+// awake (`guess`); else a draw for +3.
+constexpr std::uint8_t kDreamOdds = 51;
+constexpr int kDreamFavour = 3;
+void scoreDreamEater(Scoring &c, std::size_t s, const Move &m) {
+	if (boostedScore(c.self, m, c.target, c.data) <= kHalfScore) {
+		return;
+	}
+	if ((c.target.status & kSleepBits) == 0) {
+		c.score[s] -= 1;
+	} else {
+		c.chance(s, kDreamOdds, kDreamFavour);
+	}
+}
+
 }  // namespace
 
 Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
+	if (m.effect == Effect::DreamEater) {
+		scoreDreamEater(c, s, m);
+	}
 	if (m.effect == Effect::LuckyChant) {
 		scoreLuckyChant(c, s);
 	}

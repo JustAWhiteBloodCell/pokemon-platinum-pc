@@ -83,6 +83,7 @@ const Family kChargeFamily{.handler = playCharge, .user = true};
 const Family kSpiteFamily{.handler = playSpite, .chosen = true, .aimed = true};
 const Family kDisableFamily{.handler = playDisable, .chosen = true, .aimed = true};
 const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true, .aimed = true};
+const Family kDreamFamily{.handler = playDreamEater, .chosen = true, .aimed = true};
 const Family kSwaggerFamily{.handler = playSwagger, .chosen = true, .aimed = true};
 const Family kRechargeFamily{.handler = playRecharge, .chosen = true, .aimed = true};
 const Family kGravityFamily{.handler = playGravity, .field = true};
@@ -120,7 +121,7 @@ const Family kMirrorMoveFamily{.handler = playMirrorMove, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 211> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 212> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::Thief, &kThiefFamily},  // battle-moves.md, Thief and Covet
 	{Effect::PriorityDamage, &kDamageFamily},
@@ -308,6 +309,7 @@ const std::array<std::pair<Effect, const Family *>, 211> kFamilies{{
 	{Effect::Encore, &kEncoreFamily},
 	{Effect::Selfdestruct, &kSelfdestructFamily},
 	{Effect::SuckerPunch, &kSuckerFamily},
+	{Effect::DreamEater, &kDreamFamily},  // battle-moves-2.md, Dream Eater
 	{Effect::Swagger, &kSwaggerFamily},
 	{Effect::Recharge, &kRechargeFamily},
 	{Effect::Gravity, &kGravityFamily},

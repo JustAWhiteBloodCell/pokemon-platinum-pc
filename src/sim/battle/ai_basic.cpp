@@ -35,7 +35,7 @@ bool swapGains(const Scoring &c, std::array<Stage, 2> stages) {
 	return std::ranges::any_of(stages, [&](Stage k) { return c.target.stages[k] > c.self.stages[k]; });
 }
 
-const std::array<Useless, 80> kUselessWhen{{
+const std::array<Useless, 81> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle-moves.md, Endeavor); Hidden Power again (battle-moves.md,
 	// Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -66,6 +66,8 @@ const std::array<Useless, 80> kUselessWhen{{
 	{Effect::Swallow, [](const Scoring &c, const Move &) { return c.stockpile == 0; }},
 	{Effect::Swallow, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; }, score::kFullHp},
 	// Copycat before any move, when the AI moves first (battle-moves.md, Copycat).
+	// Dream Eater at a target awake (battle-moves-2.md, Dream Eater).
+	{Effect::DreamEater, [](const Scoring &c, const Move &) { return (c.target.status & kSleepBits) == 0; }},
 	// Metal Burst when the AI moves first (battle-moves-2.md, Metal Burst).
 	{Effect::MetalBurst,
 	 [](const Scoring &c, const Move &) { return aiSpeed(c.self, c.winds[0]) > aiSpeed(c.target, c.winds[1]); }},

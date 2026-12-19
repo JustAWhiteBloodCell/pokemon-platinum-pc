@@ -151,3 +151,29 @@ cases, 224 of 224 turns the same. With Tackle reaching under water, 111 of 128; 
 
 **Not measured, refused by the engine:** as for Dig; and the trainer AI with it under flag 2, whose block for it is
 not read.
+
+## Dream Eater
+
+**Effect 8** (Dream Eater 138, Psychic, special, power 100, accuracy 100) at a sleeping target is Absorb's hit and
+drain (battle.md, Drain): plain damage, then the user regains half the HP the target lost. At a target that is awake
+it fails after the accuracy draw, as Feint does. In a double battle it acts the same at the chosen target.
+
+The trainer AI does not estimate its damage, as for Counter (battle.md, The enemy's choice). Flag 0 gives -10 at a
+target that is awake. Flag 2 does nothing at a target that resists it. At a target that is awake it makes no draw
+(its -1 there is the explainer's reading and is `guess`: flag 0's -10 always comes with it). At a sleeping target it
+makes a draw: +3 when the draw's low byte is 51 or more, nothing otherwise. The explainer read the test as the AI's own
+status with -1 on a failed draw (`~/pt-explainer/out/story-batch3-victory-road.txt`); the harness shows the target's
+sleep and no change.
+
+`confirmed`:
+- `battle_turns.py`'s dream cases: the player's at 100 of 200 HP against the wild Starly's Tackle, the Starly asleep
+  or awake, and the trainer's beside Tackle under flags 0x01, 0x05 and 0x07, the player asleep or awake and the
+  trainer's battler burned or well: 44 cases, 185 of 185 turns the same. With the AI's own status read and -1 on a
+  failed draw, 115 of 134; with no flag 2 draw, 121 of 137; with no drain, 130 of 146; hitting a target that is
+  awake, 160 of 165.
+- `battle_doubles.py`'s dream cases: Magnemite's beside Tackle with player battler 0 asleep, and player battler 0's
+  beside Tackle at Ralts asleep, or at Ralts awake beside a sleeping Magnemite: 12 cases, 72 of 72 turns the same.
+  With no drain, 54 of 72; hitting a target that is awake, 54 of 72.
+
+**Not measured, refused by the engine:** a substitute; Liquid Ooze, as for Absorb; the AI at a type it cannot touch,
+and under flags past 0, 1, 2 and 7.

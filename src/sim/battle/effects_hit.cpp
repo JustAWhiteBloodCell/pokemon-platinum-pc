@@ -330,10 +330,11 @@ Result<void> wakeAfter(Context &c, std::uint8_t target, Action &) {
 	return {};
 }
 
-const std::array<std::pair<Effect, AfterHit>, 9> kAfterHits{{
+const std::array<std::pair<Effect, AfterHit>, 10> kAfterHits{{
 	{Effect::RapidSpin, spinAfter},
 	{Effect::WakeUpSlap, wakeAfter},
 	{Effect::Drain, drainAfter},
+	{Effect::DreamEater, drainAfter},  // battle-moves-2.md, Dream Eater
 	{Effect::Recoil, quarterRecoil},
 	{Effect::RecoilThird, thirdRecoil},
 	{Effect::FlareBlitz, thirdRecoil},  // battle-moves.md, Flare Blitz and Head Smash

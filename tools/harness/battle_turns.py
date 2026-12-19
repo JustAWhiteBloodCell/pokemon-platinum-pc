@@ -2941,6 +2941,26 @@ CASES.update({
 	                               flags=flags)
 	   for flags in (0x01, 0x03) for k in range(6)},
 })
+# Dream Eater (138, effect 8; battle-moves-2.md, Dream Eater): the player's at 100 of 200 HP against the wild Starly's
+# Tackle, the Starly asleep or awake; the trainer's beside Tackle under flags 0x01, 0x05 and 0x07, the player asleep
+# or awake, the trainer's battler burned or well.
+DREAM_EATER = 138
+CASES.update({
+	**{f"dream-{name}{k}": Case(WILD, (0xF3000000 + 0x4D5E6F7 * k + i * 0x100000) & 0xFFFFFFFF, None, 5,
+	                            {**LONG, **player_move(DREAM_EATER, 15), (0, HP): u16(100),
+	                             (1, 0x0C): u16(33) + u16(0), (1, 0x2C): bytes([35, 0]), **extra})
+	   for i, (name, extra) in enumerate((("asleep", {(1, 0x6C): struct.pack("<I", 7)}), ("awake", {})))
+	   for k in range(6)},
+	**{f"dream-ai{flags}-{name}{k}": Case(TRAINER, (0xF3800000 + 0x4D5E6F7 * k + flags * 0x100000 + i * 0x10000)
+	                                      & 0xFFFFFFFF, None, 4,
+	                                      {**LONG, (1, 0x0C): u16(33) + u16(DREAM_EATER), (1, 0x2C): bytes([35, 15]),
+	                                       **player_move(33), **extra}, flags=flags)
+	   for flags in (0x01, 0x05, 0x07)
+	   for i, (name, extra) in enumerate((("asleep", {(0, 0x6C): struct.pack("<I", 7)}),
+	                                      ("burned", {(0, 0x6C): struct.pack("<I", 7), (1, 0x6C): struct.pack("<I", 0x10)}),
+	                                      ("awake", {})))
+	   for k in range(4)},
+})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

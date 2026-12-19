@@ -571,4 +571,14 @@ Result<void> playStatus(Context &c) {
 	return {};
 }
 
+// Dream Eater (battle-moves-2.md, Dream Eater): Absorb's hit and drain at a sleeping target; at one awake it fails
+// after the accuracy draw, as Feint does. A substitute is refused.
+Result<void> playDreamEater(Context &c) {
+	const Battler &foe = c.state.battlers[aimAt(c.state, c.who, c.choice.target)];
+	if ((foe.condition & kSubstitute) != 0) {
+		return fail("battle: Dream Eater at a substitute is not measured");
+	}
+	return (foe.status & kSleepBits) != 0 ? playDamage(c) : playFailed(c);
+}
+
 }  // namespace pt::sim::battle

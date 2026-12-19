@@ -86,7 +86,7 @@ bool seedless(const Battler &b) {
 constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail, Effect::Magnitude,
                                   Effect::Selfdestruct, Effect::SpitUp, Effect::WringOut, Effect::SolarBeam,
                                   Effect::Counter, Effect::MirrorCoat, Effect::Punishment, Effect::HeadSmash,
-                                  Effect::OneHitKnockOut, Effect::MetalBurst};
+                                  Effect::OneHitKnockOut, Effect::MetalBurst, Effect::DreamEater};
 bool unestimated(const Move &m) {
 	return std::ranges::find(kUnestimated, static_cast<Effect>(m.effect)) != kUnestimated.end();
 }
