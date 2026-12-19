@@ -202,7 +202,7 @@ void FieldMenus::openScreens(const Game &game) {
 // autograph, phrase, options and trainer card screens.
 bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, const input::Actions &held) {
 	if (dex_) {
-		stepDexScreen(*dex_, pressed);
+		stepDexScreen(*dex_, pointedDex(*dex_, pressed, pointer_));
 		if (dex_->entry && !dexEntry_) {
 			auto entry = dexEntryOf(*dex_);
 			if (entry) {

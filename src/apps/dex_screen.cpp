@@ -1,10 +1,12 @@
 #include "apps/dex_screen.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 
 #include "apps/dex_screen_parts.h"
 #include "apps/menu_draw.h"
+#include "apps/pointing.h"
 #include "formats/species.h"
 
 namespace pt::apps {
@@ -96,6 +98,35 @@ std::uint16_t dexRowNumber(const DexArt &art, const DexScreen &screen, std::size
 		return species;
 	}
 	return species < art.regional.size() ? art.regional[species] : 0;
+}
+
+input::Actions pointedDex(DexScreen &screen, input::Actions pressed, const input::Pointer &pointer) {
+	using input::Action;
+	const auto at = pointing::pixel(pointer);
+	if (!pointer.clicked || !at) {
+		return pressed;
+	}
+	if (screen.entry) {
+		return pointing::with(pressed, screen.area ? Action::Left : Action::Right);
+	}
+	// The rows lie right of the picture: the row whose centre is nearest the click, by height (kDexRowY).
+	constexpr int kRowsLeft = 108;
+	if ((*at)[0] < kRowsLeft) {
+		return pressed;
+	}
+	std::uint8_t nearest = 0;
+	for (std::uint8_t r = 1; r < kDexRowsShown; ++r) {
+		if (std::abs((*at)[1] - kDexRowY[r + 1u]) < std::abs((*at)[1] - kDexRowY[nearest + 1u])) {
+			nearest = r;
+		}
+	}
+	if (nearest == kDexCentre) {
+		return pointing::with(pressed, Action::Confirm);
+	}
+	const auto count = static_cast<int>(screen.listing.rows.size());
+	const int to = std::clamp(static_cast<int>(screen.cursor) + nearest - kDexCentre, 0, std::max(count - 1, 0));
+	screen.cursor = static_cast<std::uint16_t>(to);
+	return pressed;
 }
 
 void stepDexScreen(DexScreen &screen, const input::Actions &pressed) {

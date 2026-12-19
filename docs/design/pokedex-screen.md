@@ -169,3 +169,8 @@ screen; on the entry page, Cancel goes back to the list. The game opens the area
 screen's AREA tab; with one screen, Right opens it from the entry page and Left goes back, and Cancel goes to the list
 from either, as B does in the game. The engine's cursor stops at the list's ends, and Confirm on a number not
 seen does nothing; the game's behaviour there is not run.
+
+The mouse (`pointedDex`, controls.md): on the list a click on a row, right of x 108 and taken by the nearest row
+centre's height, moves the cursor to it within the list, and a click on the cursor's row opens its entry; on the
+entry page a click opens the area page, and on the area page a click goes back; the right button is Cancel. Our
+own, as the game touches only its lower screen. Tested in `dex_screen_test` (`pointing`).

@@ -252,8 +252,30 @@ void times() {
 
 }  // namespace
 
+// The mouse: a click on a row brings it to the cursor, kept in the list; on the cursor's row it opens the entry; on
+// the entry page a click opens the area page and on the area page goes back. Without a click nothing changes.
+void pointing() {
+	using input::Action;
+	const auto click = [](int x, int y, bool clicked = true) {
+		return input::Pointer{std::array<float, 2>{(static_cast<float>(x) + 0.5f) / 256.0f,
+												   (static_cast<float>(y) + 0.5f) / 192.0f},
+							  true, clicked, clicked};
+	};
+	apps::DexScreen s = three();
+	PT_CHECK(apps::pointedDex(s, {}, click(180, 106, false)) == input::Actions{} && s.cursor == 0);
+	PT_CHECK(apps::pointedDex(s, {}, click(180, 106)) == input::Actions{} && s.cursor == 1);  // a row below
+	PT_CHECK(apps::pointedDex(s, {}, click(180, 142)) == input::Actions{} && s.cursor == 2);  // four below: the last
+	PT_CHECK(apps::pointedDex(s, {}, click(20, 26)) == input::Actions{} && s.cursor == 2);    // the picture's side
+	PT_CHECK(apps::pointedDex(s, {}, click(180, 84)) == press(Action::Confirm));
+	apps::stepDexScreen(s, press(Action::Confirm));
+	PT_CHECK(s.entry && apps::pointedDex(s, {}, click(10, 10)) == press(Action::Right));
+	s.area = true;
+	PT_CHECK(apps::pointedDex(s, {}, click(10, 10)) == press(Action::Left));
+}
+
 int main() {
 	cursor();
+	pointing();
 	numbers();
 	areas();
 	markers();

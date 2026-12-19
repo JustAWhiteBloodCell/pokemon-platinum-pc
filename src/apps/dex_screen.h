@@ -65,6 +65,10 @@ struct DexScreen {
 // page, and Cancel closes the screen; on the entry page, Right opens the area page and Cancel goes back to the list; on
 // the area page, Left goes back to the entry page and Cancel to the list.
 void stepDexScreen(DexScreen &screen, const input::Actions &pressed);
+// The mouse on it, as presses (controls.md, Party, bag, Pokédex, boxes, the trainer card): on the list a click on a
+// row moves the cursor to it, a click on the cursor's row presses Confirm; on the entry page a click opens the area
+// page, and on the area page a click goes back to the entry page.
+[[nodiscard]] input::Actions pointedDex(DexScreen &screen, input::Actions pressed, const input::Pointer &pointer);
 
 // Where the Pokémon's picture's 80 x 80 sheet stands, its top left, on the list page; the entry page's is
 // kDexEntryShift further on each axis (pokedex-screen.md, The Pokémon's picture).
