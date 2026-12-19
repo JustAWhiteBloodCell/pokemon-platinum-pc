@@ -181,6 +181,13 @@ the row's word is 22, the ride sets bit (+0x1C) and clears bit (+0x1E), 11 for n
 0-5 do the same for bits 0-2. So an up lift is there only after the player came down by its down lift. That a lift
 placed stays until its zone's objects go, even when its bit is cleared meanwhile, is a `guess`.
 
+**Rows in a chain** (`likely`, the explainer, 2026-12-18; not run in the harness). A row's word (+2) names the next
+row, and 22 marks the last. At a row's end, when the word is not 22, the player is set to the row's end tile, the
+lift's key becomes the word, and the ride runs again with that row; only the last row places the new zone's objects
+and changes the bits. 576's lift at (49, 22) (key 8, word 9) rides row 8 then row 9, 32 tiles each, past 577 into 579
+at world (96, 129, 43); 579's up lift (key 15, word 16) rides back the same way. Our walk agrees: 577's map is blocked
+around that tile, and 579's floor at height 1 holds it.
+
 A ride (`confirmed` by `tools/harness/distortion_lift.py`, from 221's own way into 573, then a step down onto lift 0 at
 (40, 289, 54)): the step ends on the lift's tile; 69 frames after the press (the walk takes 16) the height starts to
 drop by 0.25 tile on every other frame, 128 times, to 257. The current zone is 574 from the frame after the 65th drop,

@@ -75,8 +75,8 @@ struct Lift {
 	std::uint32_t when = kLiftAlways;
 };
 // A ride's row: the move in tiles and the speed per step in 1/16 tiles as 20.12, for x, y and z.
-// A ride's row: its move and speed, and, when its word is kBitsWord, the lift bit its ride sets and the one it clears
-// as the zone changes (kNoLiftBit for none).
+// A ride's row: its move and speed, and its word: the next row the ride goes on with, or kBitsWord for the last row,
+// whose ride sets the lift bit `sets` and clears `clears` as the zone changes (kNoLiftBit for none).
 inline constexpr std::uint16_t kBitsWord = 22;
 struct RideRow {
 	Tile move{};
@@ -215,7 +215,8 @@ inline constexpr std::uint16_t kTurnSound = 0x647;
 
 // A ride's frames (tools/harness/distortion_lift.py): from the frame the step onto the lift ends, the first step of
 // the move comes kRideStart frames later and one every kRideEvery frames after; the zone changes the frame after the
-// step that takes the player past half the move.
+// step that takes the player past half the move. A row followed by another (576's lift through 577 to 579) changes
+// no zone; the next row's move starts at once (a `guess`), and the last row's changes the zone to the other end's.
 inline constexpr std::uint16_t kRideStart = 53, kRideEvery = 2;
 
 // Whether a lift is placed: always, or by its bit (Lift::when). One not placed is not there to ride.

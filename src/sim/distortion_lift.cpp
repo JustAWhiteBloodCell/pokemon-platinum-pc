@@ -57,7 +57,7 @@ Result<bool> rideLift(const Tables &tables, std::uint16_t number, const Zone &zo
 			continue;
 		}
 		if (placed(l, state)) {
-			state.ride = Ride{number, static_cast<std::uint8_t>(i), 0};
+			state.ride = Ride{number, static_cast<std::uint8_t>(i), 0, l.row};
 			field.y = (l.at.y - zone.origin.y) * FieldWorld::kTileUnits;
 			return true;
 		}
@@ -72,16 +72,20 @@ Result<void> rideFrame(const Tables &tables, FieldState &field, State &state) {
 		return fail(std::format("distortion: no lift {} in zone {}", r.lift, r.zone));
 	}
 	const Lift &lift = list->second[r.lift];
-	if (lift.row >= tables.rides.size()) {
-		return fail(std::format("distortion: no ride row {}", lift.row));
+	if (r.row >= tables.rides.size()) {
+		return fail(std::format("distortion: no ride row {}", r.row));
 	}
-	const RideRow &row = tables.rides[lift.row];
+	const RideRow &row = tables.rides[r.row];
+	const bool last = row.word == kBitsWord;
+	if (!last && row.word >= tables.rides.size()) {
+		return fail(std::format("distortion: ride row {} goes on with no row {}", r.row, row.word));
+	}
 	const std::uint16_t steps = stepsOf(row);
 	++r.frame;
 	if (r.frame < kRideStart || (r.frame - kRideStart) % kRideEvery != 0) {
-		// The zone changes on the frame after the step past half the move.
+		// The zone changes on the frame after the step past half the last row's move.
 		const auto done = r.frame < kRideStart ? 0 : (r.frame - kRideStart) / kRideEvery + 1;
-		if (r.frame > kRideStart && done == steps / 2 + 1 && field.zone == r.zone) {
+		if (last && r.frame > kRideStart && done == steps / 2 + 1 && field.zone == r.zone) {
 			const auto end = otherEnd(tables, r.zone, lift);
 			const auto from = tables.zones.find(r.zone);
 			const auto to = end ? tables.zones.find(end->first) : tables.zones.end();
@@ -89,10 +93,8 @@ Result<void> rideFrame(const Tables &tables, FieldState &field, State &state) {
 				return fail(std::format("distortion: lift {} of zone {} leads nowhere", r.lift, r.zone));
 			}
 			field.zone = end->first;
-			if (row.word == kBitsWord) {
-				const auto bit = [](std::uint16_t b) { return b < kLiftBits ? 1u << b : 0u; };
-				state.liftBits = static_cast<std::uint16_t>((state.liftBits | bit(row.sets)) & ~bit(row.clears));
-			}
+			const auto bit = [](std::uint16_t b) { return b < kLiftBits ? 1u << b : 0u; };
+			state.liftBits = static_cast<std::uint16_t>((state.liftBits | bit(row.sets)) & ~bit(row.clears));
 			field.x += from->second.origin.x - to->second.origin.x;
 			field.z += from->second.origin.z - to->second.origin.z;
 			field.y += (from->second.origin.y - to->second.origin.y) * FieldWorld::kTileUnits;
@@ -101,8 +103,11 @@ Result<void> rideFrame(const Tables &tables, FieldState &field, State &state) {
 	}
 	const std::uint16_t step = static_cast<std::uint16_t>((r.frame - kRideStart) / kRideEvery + 1);
 	field.y += row.speed[1];  // 1/16 tiles as 20.12, the field's own units
-	if (step >= steps) {
+	if (step >= steps && last) {
 		state.ride.reset();
+	} else if (step >= steps) {
+		r.row = row.word;
+		r.frame = kRideStart - 1;
 	}
 	return {};
 }

@@ -103,7 +103,10 @@ that is placed (`placed`: condition 0xB always, k of 0-10 while bit k of `liftBi
 player at the lift's height, as the map has no ground under it. `rideFrame` then moves the height a step of the row's
 speed every 2 frames from frame 53, for the move over the speed (128 steps for 32 tiles); on the frame after the step
 past half the move the zone becomes the one the other end (the lift with the same link) is in, the field's tile taken
-to its grid, and a row with word 22 sets and clears its bits; after the last step the ride ends. The game's two late steps as the zone loads are not kept. The riders
+to its grid, and the row sets and clears its bits; after the last step the ride ends. A row whose word is not 22 goes
+on with the row its word names (`Ride::row`), changing no zone: 576's key 8 rides rows 8 and 9, 64 tiles through 577
+to 579. That the next row's move starts on the next frame is a `guess`. The game's two late steps as the zone loads
+are not kept. The riders
 (Giratina's shadow in 573) and the ride's sound are not made.
 
 ## Hooks in play's step

@@ -33,12 +33,14 @@ struct Running {
 	bool operator==(const Running &) const = default;
 };
 
-// A lift's ride (distortion-world.md, Lifts): the zone it started in, the lift's index in that zone's list, and the
-// frames since the step onto it ended.
+// A lift's ride (distortion-world.md, Lifts): the zone it started in, the lift's index in that zone's list, the
+// frames since the step onto it ended or since its row started again, and the ride row it is on: the lift's, then
+// each row's next until the last (RideRow::word).
 struct Ride {
 	std::uint16_t zone = 0;
 	std::uint8_t lift = 0;
 	std::uint16_t frame = 0;
+	std::uint16_t row = 0;
 	bool operator==(const Ride &) const = default;
 };
 
