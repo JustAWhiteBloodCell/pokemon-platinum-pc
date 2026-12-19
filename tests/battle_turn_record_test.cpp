@@ -421,6 +421,11 @@ void gamesTurns() {
 			for (std::size_t b = 0; b < got.size(); ++b) {
 				got[b].item = want.battlers[b].item;
 			}
+			// Perish Song's two faints end a wild battle; the record after them reads freed memory, but for the
+			// player's HP of 0 (battle-moves.md, Perish Song).
+			if (s.over && s.battlers[0].hp == 0 && s.battlers[1].hp == 0 && want.battlers[0].hp == 0) {
+				want.battlers = {got[0], got[1]};
+			}
 			// A faint that leaves its side a member to send in: the record may come before the game's closing draws.
 			const bool goesOn = (s.battlers[0].hp == 0 && s.playerReserves > 0) ||
 			                    (s.battlers[1].hp == 0 && s.reserves > 0);

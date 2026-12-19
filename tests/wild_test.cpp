@@ -323,6 +323,20 @@ void turnsAndReturn() {
 	PT_CHECK(!pair.battle && pair.last == wild::Outcome::Won && gains.size() == 2);
 	const std::uint32_t half = 50u * foeLevel / 7 / 2;
 	PT_CHECK(pair.party[0].experience == half && pair.party[1].experience == half);
+
+	// Perish Song's counts at 0 for both: both faint at the turn's end and the battle is won, with no wait for the
+	// member left and no experience for the fallen fighter (battle-moves.md, Perish Song).
+	wild::State doomed = walker(seedWhere(true));
+	doomed.party = {member(1, 200), member(200, 60)};
+	PT_CHECK(wild::arrive(doomed, w, 0, grass, 12));
+	for (Battler &b : doomed.battle->battlers) {
+		b.moveEffects |= battle::kPerishing;
+	}
+	doomed.battle->perish = {};
+	const wild::State unsung = doomed;
+	PT_CHECK(wild::choose(doomed, w, {}));
+	PT_CHECK(!doomed.battle && doomed.last == wild::Outcome::Won && doomed.party[0].hp == 0);
+	PT_CHECK(doomed.party[0].experience == unsung.party[0].experience && doomed.party[1] == unsung.party[1]);
 }
 
 void trainers() {

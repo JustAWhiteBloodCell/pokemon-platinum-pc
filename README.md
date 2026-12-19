@@ -12,7 +12,7 @@ gives them to the party, uses medicine, repels, the Escape Rope, TMs and HMs, an
 the PC's boxes take, give back, move and compare Pokémon and move their held items on a first screen of our own. Last
 updated 2026-12-18.
 
-**Overall: 104 of 124 places in story order (84%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
+**Overall: 105 of 124 places in story order (85%) have nothing that play refuses** (trainers, their AI, wild Pokémon and
 the commands of their zones' script files, counted by `pt_story`; [story](docs/re/battle.md#coverage)). A scripted walk from a new game has played
 24 of them through, to Roark's badge, the double battle beside Dawn in Jubilife, Rock Smash through Ravaged Path, Mars in Valley Windworks and Eterna Forest beside Cheryl, to Eterna City.
 

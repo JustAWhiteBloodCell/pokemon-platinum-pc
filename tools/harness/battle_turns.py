@@ -1430,10 +1430,11 @@ CASES.update({
 		TRAINER, (0xC3000000 + 0x1D2E3F5 * k + flags * 0x100) & 0xFFFFFFFF, None, 4,
 		{**LONG, (1, 0x0C): u16(PERISH_SONG) + u16(33), (1, 0x2C): bytes([5, 35])}, flags=flags)
 	   for flags in (0x01, 0x05) for k in range(5)},
-	# A faint from the count with a member left: the player's second member sent in, or the trainer's copy.
+	# A faint from the count with a member left: the player's second member sent in, or the trainer's copy. Both faint
+	# together in perish-two, the second 700 to 800 frames after the first, so its record waits 1200.
 	**{f"perish-two-{k}": Case(
 		TWO, (0xC5000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 6,
-		{**LONG, (1, 0x0C): u16(PERISH_SONG) + u16(33), (1, 0x2C): bytes([5, 35])}, switch="faint")
+		{**LONG, (1, 0x0C): u16(PERISH_SONG) + u16(33), (1, 0x2C): bytes([5, 35])}, switch="faint", settle=1200)
 	   for k in range(5)},
 	**{f"perish-reserve-{k}": Case(
 		TRAINER, (0xC5800000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 6,

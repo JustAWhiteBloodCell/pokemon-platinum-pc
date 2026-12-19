@@ -177,8 +177,10 @@ Result<void> drowsyStep(BattleState &state, const Data &data) {
 
 // Perish Song's count at the turn's end, in the turn's order, with no draw (battle-moves.md, Perish Song): 1 off
 // while above 0; at 0 the mark goes and the battler faints, the experience as after a hit. In a single battle a
-// faint ends the battle, unless the player has a member left, which is then waited for. Both battlers at 0 together
-// (both faint, one after the other), and a trainer's Pokémon with a member left, are refused.
+// faint ends the battle, unless the player has a member left, which is then waited for. Both battlers at 0 together in
+// a wild battle both faint, one after the other, and the battle ends with no replacement and no experience for the
+// fallen fighter. Both at 0 in a trainer battle or with the player's last member, and a trainer's Pokémon with a
+// member left, are refused.
 Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order) {
 	const auto due = [&](std::uint8_t b) {
 		return b < state.perish.size() && (state.battlers[b].moveEffects & kPerishing) != 0 &&
@@ -186,8 +188,10 @@ Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const 
 	};
 	const std::size_t last = std::min<std::size_t>(state.count, order.size());
 	const auto fainting = std::count_if(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(last), due);
-	if (state.count == kSides && fainting > 1) {
-		return fail("battle: both battlers fainting from Perish Song is not measured");
+	const bool together = state.count == kSides && fainting > 1;
+	if (together && (state.kind != Kind::Wild || state.playerReserves == 0)) {
+		return fail("battle: both battlers fainting from Perish Song in a trainer battle or with the player's last "
+		            "member is not measured");
 	}
 	for (std::size_t i = 0; i < last; ++i) {
 		const std::uint8_t b = order[i];
@@ -210,7 +214,7 @@ Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const 
 		}
 		if (state.count == kSides) {
 			// With a member left the player's replacement follows, as after any faint at the turn's end.
-			state.over = b == 1 || state.playerReserves == 0;
+			state.over = b == 1 || state.playerReserves == 0 || together;
 		}
 	}
 	return {};

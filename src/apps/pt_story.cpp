@@ -87,16 +87,17 @@ std::vector<Place> readOrder(std::istream &in) {
 // A trainer's battle kind for a double battle (formats/trainer.h).
 constexpr std::uint8_t kDoubleKind = 2;
 
-// Effects play refuses as they act in nearly every battle with them, counted as refused up front: Perish Song's
-// faint of both battlers at once (open-items.md O238).
+// Effects play refuses as they act in nearly every trainer battle with them, counted as refused up front there:
+// Perish Song's faint of both battlers at once (open-items.md O238). A wild battle's is played.
 constexpr std::array kRefusedAsTheyAct{sim::battle::raw(sim::battle::Effect::PerishSong)};
 
-std::set<std::string> refusals(const sim::battle::Battler &b, const sim::battle::Data &data, bool doubles) {
+std::set<std::string> refusals(const sim::battle::Battler &b, const sim::battle::Data &data, bool doubles,
+                               bool wild = false) {
 	using namespace sim::battle;
 	std::set<std::string> out;
 	const char *battle = doubles ? "a double" : "a single";
 	for (const std::uint16_t m : b.moves) {
-		if (m != 0 && (!played(m, data) || std::ranges::contains(kRefusedAsTheyAct, data.moves[m].effect))) {
+		if (m != 0 && (!played(m, data) || (!wild && std::ranges::contains(kRefusedAsTheyAct, data.moves[m].effect)))) {
 			out.insert(std::format("move {} (effect {})", m, data.moves[m].effect));
 		} else if (m != 0 && !playedIn(m, data, doubles)) {
 			out.insert(std::format("move {} (effect {}) in {} battle", m, data.moves[m].effect, battle));
@@ -693,7 +694,7 @@ int main(int argc, char **argv) {
 			for (const std::uint32_t personality : {0u, 1u}) {  // the first ability, then the second
 				auto b = sim::battle::fixedPokemon(species, met.level, personality, 0, data);
 				const std::set<std::string> keys =
-					b ? refusals(*b, data, companion) : std::set<std::string>{"no Pokémon"};
+					b ? refusals(*b, data, companion, true) : std::set<std::string>{"no Pokémon"};
 				const char *way = kWayNames[static_cast<std::size_t>(met.way)];
 				for (const std::string &k : keys) {
 					found[k].insert(std::format("wild {} ({})", species, way));

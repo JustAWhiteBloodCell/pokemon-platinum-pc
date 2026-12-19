@@ -177,3 +177,17 @@ sleep and no change.
 
 **Not measured, refused by the engine:** a substitute; Liquid Ooze, as for Absorb; the AI at a type it cannot touch,
 and under flags past 0, 1, 2 and 7.
+
+## Perish Song: both faint
+
+When both battlers of a wild single battle reach 0 at one turn's end (battle-moves.md, Perish Song) and the player
+has a member left, both faint, one after the other, and the battle ends as won. The player's member left is not
+sent in, and the fallen fighter gets no experience. `confirmed` by `battle_turns.py`'s perish-two cases: the wild
+Starly's Perish Song beside Tackle against a party of two, its record taken 1200 frames after the faint, past the
+second faint (700 to 800 frames after the first), when the battle has ended: 5 cases, 23 of 23 turns the same. The
+record then reads freed memory but for the player's HP of 0, so the replay compares that HP and the battle's end.
+With the double faint refused as before, 18 of 23 and 5 refused. `tests/wild_test.cpp` shows the win: no wait, the
+fighter's experience unchanged; with the member left waited for, it fails.
+
+**Not measured, refused by the engine:** both at 0 together in a trainer battle or with the player's last member
+(O238); and Perish Song in a double battle.

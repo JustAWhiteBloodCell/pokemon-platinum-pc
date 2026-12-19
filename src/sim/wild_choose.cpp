@@ -190,7 +190,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			return std::unexpected(r.error());
 		}
 		next.last = Outcome::Caught;
-	} else if (out.hp == 0) {
+	} else if (out.hp == 0 && b.battlers[1].hp != 0) {  // both down: Perish Song's (battle-moves.md, Perish Song)
 		if (lead(next)) {
 			next.battle = std::move(b);  // waiting for the player to send another in
 			state = std::move(next);

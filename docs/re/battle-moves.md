@@ -944,12 +944,13 @@ and perish-two cases run with exec watches on the game's faint and experience st
 the other; the experience step runs once each, and for the first finds no living member to pay. The records are
 taken between the two faints, so they show the second battler standing.
 
-**Not measured:** both battlers at 0 together in a single battle (O238): which side wins, and what follows; refused.
+**Not measured:** both at 0 together in a trainer battle or with the player's last member (O238; a wild battle's is
+in battle-moves-2.md, Perish Song: both faint); refused.
 The player's lone faint with a member left waits for it, as after a poison faint (battle.md, A faint at the turn's
 end; `likely`, no case). A faint from the count with a member left on the trainer's side: the perish-reserve cases
 show the trainer switching out first, which play refuses. The trainer AI's switch from Perish Song about to end
 (battle.md, The enemy's switch; refused). As these come up in nearly every trainer battle with the move, pt_story
-counts Perish Song as refused up front until they play. Perish Song in a double battle (refused); the user's Mold
+counts a trainer's Perish Song as refused up front until they play. Perish Song in a double battle (refused); the user's Mold
 Breaker beside Soundproof (refused); where among the turn's end steps the count falls (nothing draws or faints
 there).
 
