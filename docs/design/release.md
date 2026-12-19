@@ -82,7 +82,10 @@ The README's Release row counts these checks, done when they were seen to pass. 
    now gives the builder the host's user installation (`FLATPAK_USER_DIR`). The run for that (cf50bf41) failed the
    same way, though locally the sandboxed builder lists the user SDK with or without it; so the cause is still not
    known. The Bundle step now has the builder install what it needs from Flathub itself (`--install-deps`), and a
-   failure adds to the annotations what the sandboxed flatpak sees of the user installation.
+   failure adds to the annotations what the sandboxed flatpak sees of the user installation. Its run (11520d0d)
+   showed the cause: installing the SDK, the sandboxed builder's flatpak said "Cannot autolaunch D-Bus without X11
+   $DISPLAY". The sandboxed builder reaches the host's flatpak over the session bus, which a runner has none of (a
+   desktop has one, so the local build passes). The step now runs under `dbus-run-session`.
 8. On a Steam Deck in Desktop Mode, the bundle installs and runs to the title.
 9. In Game Mode, as a non-Steam game, it starts at the title.
 10. Under gamescope, the file dialog shows and a pick goes through.

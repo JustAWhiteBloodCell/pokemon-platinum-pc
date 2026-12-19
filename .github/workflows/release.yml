@@ -17,7 +17,7 @@ jobs:
       - name: Install Flatpak and flatpak-builder
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak
+          sudo apt-get install -y flatpak dbus
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive flathub org.freedesktop.Sdk//26.08 org.freedesktop.Platform//26.08 \
             org.freedesktop.Platform.GL.default//26.08 org.flatpak.Builder
@@ -32,13 +32,14 @@ jobs:
             --command=sh org.freedesktop.Sdk//26.08 -c \
             'cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build/ci && ctest --test-dir build/ci --output-on-failure -j4'
       # The log needs a sign-in to read, a check's annotations do not: a failure's last lines go out as annotations,
-      # with what the sandboxed builder's flatpak sees of the user installation (release.md, check 7).
+      # with what the sandboxed builder's flatpak sees of the user installation (release.md, check 7). The sandboxed
+      # builder reaches the host's flatpak over the session bus, which a runner has none of: dbus-run-session makes one.
       - name: Bundle
         run: |
           set -o pipefail
-          python3 tools/package.py --install-deps 2>&1 | tee build/bundle.log || {
+          dbus-run-session -- python3 tools/package.py --install-deps 2>&1 | tee build/bundle.log || {
             user=$HOME/.local/share/flatpak
-            flatpak run --filesystem=$user --env=FLATPAK_USER_DIR=$user --command=sh org.flatpak.Builder -c \
+            dbus-run-session -- flatpak run --filesystem=$user --env=FLATPAK_USER_DIR=$user --command=sh org.flatpak.Builder -c \
               'id; echo "HOME=$HOME FLATPAK_USER_DIR=$FLATPAK_USER_DIR"; ls -la "$FLATPAK_USER_DIR/runtime"; flatpak --user list --runtime; flatpak --installations' \
               >> build/bundle.log 2>&1
             tail -n 45 build/bundle.log | sed 's/^/::error title=Bundle::/'
