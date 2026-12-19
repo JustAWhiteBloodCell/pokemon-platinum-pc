@@ -132,6 +132,15 @@ sets 9; 582 (15, 1, 24) at 10 sets 11, (15, 1, 17) at 11 sets 12, and (15, 1, 14
 have condition 0 and run ops 1, 0, 1 (`guess`: the moves between its floating floors). Zone 579's six rows run ops 12,
 13 and 14 while bits 10, 11 and 12 are clear.
 
+**580: 6 to 7 by talking** (`confirmed` by `tools/harness/distortion_580.py`, 2026-12-18). No trigger or level script
+moves 0x4055 from 6 to 7: zone 580's level script file has only a type 2 entry, and its event file only a type 1
+trigger on variable 0x400F. Person 134, on 580's grid (29, 42) above the lift down, does it when the player talks to
+it with flag 0x9AD set, which the last of the three holes sets as it fills ([boulder-holes.md](boulder-holes.md)):
+from (85, 79) facing down, with A tapped through its messages, 134 walks down and off the column to world (84, 84),
+then 0x4055 is 7. With the progress word at bits 5-7 (the holes' bits) but flag 0x9AD clear, the same taps change
+neither 134 nor 0x4055. So the way on from 580 is the boulder puzzle: three boulders sunk in 579, then pushed into
+580's three holes. That 134's own script tests the flag is the reading of these runs, not seen in the script.
+
 ## Wall walks
 
 `likely`, the explainer's reading (`distortion-wall-walks.txt`); not run. A warp (190) to 577's spot puts the player
@@ -184,7 +193,8 @@ placed stays until its zone's objects go, even when its bit is cleared meanwhile
 **Rows in a chain** (`likely`, the explainer, 2026-12-18; not run in the harness). A row's word (+2) names the next
 row, and 22 marks the last. At a row's end, when the word is not 22, the player is set to the row's end tile, the
 lift's key becomes the word, and the ride runs again with that row; only the last row places the new zone's objects
-and changes the bits. 576's lift at (49, 22) (key 8, word 9) rides row 8 then row 9, 32 tiles each, past 577 into 579
+and changes the bits, and those are the first row's (`guess`, from the ROM's rows: row 9 and row 16, the second rows of
+the two chains, name no bit, while rows 8 and 15 set 5 and clear 5, the condition of 579's lift back to 576). 576's lift at (49, 22) (key 8, word 9) rides row 8 then row 9, 32 tiles each, past 577 into 579
 at world (96, 129, 43); 579's up lift (key 15, word 16) rides back the same way. Our walk agrees: 577's map is blocked
 around that tile, and 579's floor at height 1 holds it.
 

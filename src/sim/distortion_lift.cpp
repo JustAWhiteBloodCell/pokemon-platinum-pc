@@ -75,6 +75,9 @@ Result<void> rideFrame(const Tables &tables, FieldState &field, State &state) {
 	if (r.row >= tables.rides.size()) {
 		return fail(std::format("distortion: no ride row {}", r.row));
 	}
+	if (lift.row >= tables.rides.size()) {
+		return fail(std::format("distortion: lift {} of zone {} has no ride row {}", r.lift, r.zone, lift.row));
+	}
 	const RideRow &row = tables.rides[r.row];
 	const bool last = row.word == kBitsWord;
 	if (!last && row.word >= tables.rides.size()) {
@@ -93,8 +96,10 @@ Result<void> rideFrame(const Tables &tables, FieldState &field, State &state) {
 				return fail(std::format("distortion: lift {} of zone {} leads nowhere", r.lift, r.zone));
 			}
 			field.zone = end->first;
+			// The bits are the lift's own row's, the first of a chain (576's row 8 sets 5; row 9 names none).
+			const RideRow &first = tables.rides.at(lift.row);
 			const auto bit = [](std::uint16_t b) { return b < kLiftBits ? 1u << b : 0u; };
-			state.liftBits = static_cast<std::uint16_t>((state.liftBits | bit(row.sets)) & ~bit(row.clears));
+			state.liftBits = static_cast<std::uint16_t>((state.liftBits | bit(first.sets)) & ~bit(first.clears));
 			field.x += from->second.origin.x - to->second.origin.x;
 			field.z += from->second.origin.z - to->second.origin.z;
 			field.y += (from->second.origin.y - to->second.origin.y) * FieldWorld::kTileUnits;

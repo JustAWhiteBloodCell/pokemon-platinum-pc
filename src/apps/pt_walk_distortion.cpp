@@ -1,6 +1,7 @@
 // Walks the Distortion World in play, from the way in to Giratina, without a window (docs/design/distortion-world.md,
 // The walk): a search over the places play stands still in, trying each direction from each with A held for the
-// scenes. Each place where the story moves on (0x4055, the progress bits, a zone further down) is a milestone the
+// scenes. A place includes where the boulders stand; the party is one member that knows Strength, which A on a boulder
+// turns on. Each place where the story moves on (0x4055, the progress bits, a zone further down) is a milestone the
 // search starts again from; a milestone it cannot leave is banned and the search goes back to the one before. It holds
 // no route: play's own rules find the way each run. It ends at 0 once 0x4055 reaches the value 582's last trigger
 // sets, else at 1 with where it stopped. Long: tens of minutes; not a ctest.
@@ -38,6 +39,13 @@ constexpr std::int32_t kStartX = 19, kStartZ = 43;
 constexpr int kHold = 40, kSettle = 20000, kTap = 8;
 constexpr std::size_t kMostPlaces = 60000;
 constexpr std::uint8_t kNoRegion = 0xFF;
+// The party's one member: a Pokémon that knows Strength, as the player's must to move the boulders.
+constexpr std::uint16_t kMemberSpecies = 387, kMemberLevel = 50, kMemberHp = 120, kTackle = 33, kStrength = 70;
+constexpr std::uint8_t kAllBadges = 0xFF;
+// The progress word's bits by how far on they are (boulder-holes.md): 579's scenes set bits 10-12 (and 13-15, which
+// a filled hole clears again); a boulder sunk in 579 moves from bit k to 3 + k; a filled hole sets 6-8 and clears
+// 3 + k. Weighted so each of those adds one, and a boulder lost through a hole (back to bit k) takes one away.
+constexpr std::uint32_t kSceneBits = 0x1C00, kSunkBits = 0x38, kFilledBits = 0x1C0;
 // The zones in the order the story goes down them (distortion-world.md, Lifts).
 constexpr std::array<std::uint16_t, 9> kChain{573, 574, 575, 576, 577, 579, 580, 581, 582};
 
@@ -47,6 +55,7 @@ struct Place {
 	std::uint8_t plane, region;
 	std::uint32_t bits;
 	std::uint16_t lifts, progress;
+	std::vector<std::array<std::int32_t, 2>> boulders;  // the tiles of the zone's boulders, in the people's order
 	auto operator<=>(const Place &) const = default;
 };
 
@@ -54,7 +63,7 @@ std::uint16_t progressOf(const apps::Game &g) { return script::variable(g.script
 
 Place placeOf(const apps::Game &g) {
 	const sim::FieldState &s = g.state();
-	return {s.zone,
+	Place p{s.zone,
 			s.x,
 			s.y,
 			s.z,
@@ -62,13 +71,22 @@ Place placeOf(const apps::Game &g) {
 			s.distortionField.region.value_or(kNoRegion),
 			s.distortion,
 			s.distortionField.liftBits,
-			progressOf(g)};
+			progressOf(g),
+			{}};
+	for (const sim::Person &person : s.people) {
+		if (person.look == sim::boulderLook) {
+			p.boulders.push_back({person.x, person.z});
+		}
+	}
+	return p;
 }
 
 // How far on the story is: the counter, then the progress bits set, then the zone's place in the chain.
 std::tuple<int, int, int> scoreOf(const Place &p) {
 	const auto at = std::ranges::find(kChain, p.zone);
-	return {p.progress, std::popcount(p.bits), static_cast<int>(at - kChain.begin())};
+	const int puzzle = std::popcount(p.bits & kSceneBits) + std::popcount(p.bits & kSunkBits) +
+					   2 * std::popcount(p.bits & kFilledBits);
+	return {p.progress, puzzle, static_cast<int>(at - kChain.begin())};
 }
 
 void say(const char *what, const Place &p) {
@@ -132,6 +150,13 @@ int main(int argc, char **argv) {
 	options.zone = kZone;
 	options.at = std::array<std::int32_t, 2>{kStartX, kStartZ};
 	options.facing = sim::Facing::Down;
+	options.badges = kAllBadges;
+	sim::battle::Battler member;
+	member.species = kMemberSpecies;
+	member.level = kMemberLevel;
+	member.hp = member.maxHp = kMemberHp;
+	member.moves = {kTackle, kStrength, 0, 0};
+	options.party = {member};
 	std::uint16_t progress = kStart;
 	std::size_t most = kMostPlaces;
 	bool listSeen = false;

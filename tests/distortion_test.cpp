@@ -481,14 +481,14 @@ void lifts() {
 
 // A lift whose row goes on with another (576's key 8: row 8, then row 9, through 577 to 579): zone 1's lift rides row
 // 1, 32 down with word 2, then row 2, 32 more and the last; the zone changes once, past half of row 2, to zone 2 64
-// tiles below, and only row 2's bit is set.
+// tiles below, and the bit set is row 1's, the lift's own: the last row's is not used.
 void chainedLift() {
 	Tables t = lifted();
 	t.zones[2].origin = {0, 36, 5};
 	t.lifts[1][0].row = 1;
 	t.lifts[2][0].at = {15, 36, 25};
 	t.rides = {t.rides[0], RideRow{{0, -32, 0}, {0, -0x4000, 0}, 2, 6, kNoLiftBit},
-			   RideRow{{0, -32, 0}, {0, -0x4000, 0}, kBitsWord, 5, kNoLiftBit}};
+			   RideRow{{0, -32, 0}, {0, -0x4000, 0}, kBitsWord, 5, kNoLiftBit}};  // 576's row 9 names none
 	script::ScriptState scripts;
 	FieldState f;
 	f.zone = 1;
@@ -504,7 +504,7 @@ void chainedLift() {
 			ended = frame;
 		}
 	}
-	PT_CHECK(ended > 0 && switches == 1 && s.liftBits == 1u << 5);
+	PT_CHECK(ended > 0 && switches == 1 && s.liftBits == 1u << 6);
 	PT_CHECK(f.zone == 2 && tileOf(t.zones.at(2), f) == (Tile{15, 36, 25}));
 }
 

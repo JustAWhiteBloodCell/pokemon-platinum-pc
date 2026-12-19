@@ -105,7 +105,8 @@ speed every 2 frames from frame 53, for the move over the speed (128 steps for 3
 past half the move the zone becomes the one the other end (the lift with the same link) is in, the field's tile taken
 to its grid, and the row sets and clears its bits; after the last step the ride ends. A row whose word is not 22 goes
 on with the row its word names (`Ride::row`), changing no zone: 576's key 8 rides rows 8 and 9, 64 tiles through 577
-to 579. That the next row's move starts on the next frame is a `guess`. The game's two late steps as the zone loads
+to 579. The bits a chain sets and clears are its first row's, the lift's own (row 8 sets 5, which puts up 579's lift
+back; row 9 names none, as row 16 does after 579's row 15). That the next row's move starts on the next frame is a `guess`. The game's two late steps as the zone loads
 are not kept. The riders
 (Giratina's shadow in 573) and the ride's sound are not made.
 
@@ -145,14 +146,19 @@ story moves on (0x4055, then the progress bits, then a zone further down the cha
 again from; a milestone it cannot leave is banned and the search goes back to the one before. `--from ZONE,X,Z,V`
 starts elsewhere with 0x4055 at V. It takes tens of minutes, so it is not a ctest.
 
-On the US ROM (2026-12-18) it reaches, in play: 573's scene (0x4055 2), the lift into 574 and 574's scenes (3, 4), 575's
-platforms and lift, 576's scene at grid (18, 20) after the hop (6), 579 through 576's lift at (49, 22), two of 579's
-three boulders (bits 10, 12, 13, 15), and 580. It does not reach Giratina: in 580, person 134 at (29, 42) stands before
-the lift down at (29, 48), and file 387's entry 2, which moves 134 away and sets 0x4055 to 7, never starts. What starts
-it is not known (`guess`: all three boulders, or 577's wall walk, which the walk never reached). From 576's scene the
-walk finds no way to 577's lifts; it stops at 576's (13, 46), a tile of behaviour 0x08 before two blocked tiles, whose
-meaning is asked of the explainer. So the Distortion World stays refused in `pt_story` (map-block kind 9). None of
-this route has been compared with the game in the harness.
+The party is one member that knows Strength, so A on a boulder turns it on, and a place includes where the zone's
+boulders stand; the progress bits count by how far on they are (a boulder sunk in 579 or a hole filled in 580 adds
+one).
+
+On the US ROM (2026-12-18), before the boulders, it reached in play: 573's scene (0x4055 2), the lift into 574 and
+574's scenes (3, 4), 575's platforms and lift, 576's scene at grid (18, 20) after the hop (6), 579 through 576's lift
+at (49, 22), two of 579's three scenes (bits 10, 12, 13, 15), and 580. In 580, person 134 at (29, 42) stands before
+the lift down at (29, 48); talking to it moves it away and sets 0x4055 to 7 only with flag 0x9AD, which the last of
+580's three holes sets as it fills (re, 580: 6 to 7 by talking, `confirmed` in the harness). So the way on is the
+boulder puzzle. 579's third scene (43, 33) is on the far side of boulder 129, which play reaches by 577's wall walk
+(a `guess`); the way back up to 576 needed lift bit 5, which a chained ride did not set until the bits were taken
+from its first row. Until the walk reaches Giratina, the Distortion World stays refused in `pt_story` (map-block kind
+9). None of this route has been compared with the game in the harness but the 580 talk.
 
 The walk found and fixed two faults of the simulation, which `distortion_test` (`platformRegions`) now checks:
 a hop in plane 1 (575's op 0) gave the player region 0, which the saved state then refused to load; and a platform's
