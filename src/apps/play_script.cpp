@@ -278,6 +278,21 @@ void putGroups(formats::Save &save, const script::GroupRecords &groups) {
 	}
 }
 
+script::GeonetRecord geonetFrom(const formats::Save &save) {
+	static_assert(formats::geonetBytes - formats::geonetMarksAt == script::kGeonetMarkBytes);
+	script::GeonetRecord out;
+	out.country = save.geonet[formats::geonetCountryAt];
+	out.region = save.geonet[formats::geonetRegionAt];
+	std::copy_n(save.geonet.begin() + formats::geonetMarksAt, script::kGeonetMarkBytes, out.marks.begin());
+	return out;
+}
+
+void putGeonet(formats::Save &save, const script::GeonetRecord &geonet) {
+	save.geonet[formats::geonetCountryAt] = geonet.country;
+	save.geonet[formats::geonetRegionAt] = geonet.region;
+	std::ranges::copy(geonet.marks, save.geonet.begin() + formats::geonetMarksAt);
+}
+
 script::Input Game::scriptInput(const sim::FieldState &state, const script::ScriptState &scripts, bool out, bool press,
 							   std::uint16_t pad) const {
 	const auto fighters = static_cast<std::uint8_t>(std::count_if(
@@ -715,6 +730,13 @@ rom::Result<void> Game::chooseTeam(std::optional<std::vector<std::uint8_t>> slot
 	}
 	if (auto chosen = script::teamPicked(scripts_, std::move(slots)); !chosen) {
 		return std::unexpected(Error{"the team pick: " + chosen.error().message});
+	}
+	return {};
+}
+
+rom::Result<void> Game::closeGeonet(std::optional<std::pair<std::uint8_t, std::uint8_t>> registered) {
+	if (auto closed = script::geonetClosed(scripts_, registered); !closed) {
+		return std::unexpected(Error{"Geonet: " + closed.error().message});
 	}
 	return {};
 }

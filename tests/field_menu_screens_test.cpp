@@ -345,6 +345,64 @@ void groupName(const rom::Image &image) {
 	std::printf("field_menu_test: 541's group name is named on the naming screen\n");
 }
 
+// 517's Geonet in play (field-menus.md, Geonet): with no place saved, the greeting, then the menu; REGISTER, YES,
+// the first country and YES register it and open the globe; B there closes the screen and the script's record has
+// the place, marked 3. Opened again, it goes straight to the globe.
+void geonet(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.scripts.screen = script::Screen::Geonet;
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	std::vector<std::string> errors;
+	using input::Action;
+	const auto press = [&](std::optional<Action> a) {
+		input::Actions pressed;
+		if (a) {
+			pressed.set(static_cast<std::size_t>(*a));
+		}
+		return apps::stepMenusInPlay(*menus, **game, pressed, {}, errors);
+	};
+	PT_CHECK((*game)->step({}).has_value() && (*game)->scripts().screen);  // served
+	PT_CHECK(press(std::nullopt) && menus->geonet());
+	std::vector<apps::GeonetPhase> seen;
+	bool down = false;
+	for (int frame = 0; frame < 4000 && menus->geonet(); ++frame) {
+		const apps::GeonetPhase phase = menus->geonet()->phase();
+		if (seen.empty() || seen.back() != phase) {
+			seen.push_back(phase);
+		}
+		std::optional<Action> key;
+		if (frame % 2 == 0) {
+			// Every other frame, so a press is fresh.
+		} else if (phase == apps::GeonetPhase::Menu && !down) {
+			key = Action::Down;
+			down = true;
+		} else {
+			key = phase == apps::GeonetPhase::Globe ? Action::Cancel : Action::Confirm;
+		}
+		press(key);
+	}
+	using P = apps::GeonetPhase;
+	PT_CHECK(!menus->geonet() && !(*game)->scripts().screen);
+	PT_CHECK((seen == std::vector<P>{P::Printing, P::Menu, P::Printing, P::YesNo, P::Printing, P::Countries,
+									 P::Printing, P::YesNo, P::Globe}));
+	const auto &record = (*game)->scripts().geonet;
+	PT_CHECK(record && record->country == 1 && record->region == 0 && (record->marks[0] & 3) == 3);
+	PT_CHECK(script::load(script::save((*game)->scripts())) == (*game)->scripts());
+	const formats::Save saved = (*game)->liveSave();
+	PT_CHECK(saved.geonet[formats::geonetCountryAt] == 1 && (saved.geonet[formats::geonetMarksAt] & 3) == 3);
+	PT_CHECK(errors.empty());
+	std::printf("field_menu_test: 517's Geonet registers a place and closes from the globe\n");
+}
+
 // The Pokédex in play (pokedex-screen.md): given, it is the menu's first entry; Confirm opens the list page over the
 // whole screen, Confirm on Turtwig its entry page, Right its area page, Right again its size page, Left back each time,
 // Cancel goes back to the list and then to the menu. Each page is drawn as dexListPicture, dexEntryPicture,

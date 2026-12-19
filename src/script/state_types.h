@@ -529,6 +529,17 @@ constexpr GroupRecords newGroupRecords() {
 	return out;
 }
 
+// Save section 30, Geonet's (saves.md; script-commands/500-599.md, Command 517): the player's country (0 for none)
+// and region, and the section's marks from + 7, kGeonetCountryMarks bytes a country from country 1, a 2-bit mark a
+// region, four a byte, low bits first. Registering a place marks it kGeonetRegistered.
+inline constexpr std::size_t kGeonetMarkBytes = 0x1000 - 7, kGeonetCountryMarks = 16, kGeonetMarksPerByte = 4;
+inline constexpr std::uint8_t kGeonetRegistered = 3, kGeonetMarkBits = 2, kGeonetMarkMask = 3;
+struct GeonetRecord {
+	std::uint8_t country = 0, region = 0;
+	std::vector<std::uint8_t> marks = std::vector<std::uint8_t>(kGeonetMarkBytes);
+	bool operator==(const GeonetRecord &) const = default;
+};
+
 // 404's pick (script-commands/400-499.md, Commands 404 and 405): the slot the cursor starts on, the contest category
 // (0-4) and the rank (0-4) a member needs in it, each the byte the game keeps. Members that are eggs, have no HP,
 // know fewer than kContestMoves moves or hold fewer than `rank` of the category's ribbons may not enter.

@@ -472,6 +472,8 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->scripts_.stoneWord = options.startSave ? options.startSave->stoneWord : script::StoneWord{};
 	// 541's group records (script-commands/500-599.md, Command 541): the save's, or a new game's none in use.
 	game->scripts_.groups = options.startSave ? groupsFrom(*options.startSave) : script::newGroupRecords();
+	// Geonet's place (script-commands/500-599.md, Command 517): the save's, or none on a new game.
+	game->scripts_.geonet = options.startSave ? geonetFrom(*options.startSave) : script::GeonetRecord{};
 	game->groupId_ = sim::Twister(options.trainerId).next();
 	game->box_.frame = frameOf(options.scripts.options);
 	if (auto loaded = game->reload(); !loaded) {

@@ -55,6 +55,7 @@ struct ScriptMenuLook {
 	bool list = false;
 	std::size_t top = 0;
 	std::uint32_t wide = 0;  // the window's width in tiles; 0 for the widest option's
+	std::size_t rows = kListRows;  // a list's rows shown at once
 };
 // 742's list (script-commands/700-799.md, Commands 742, 748 and 749): 11 tiles wide, and it scrolls to keep the
 // cursor `kTutorListMargin` rows from its top and bottom rows, but at the list's ends.

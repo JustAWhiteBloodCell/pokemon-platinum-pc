@@ -254,6 +254,7 @@ void playersRom() {
 	townMapView(*image);
 	bagPick(*image);
 	groupName(*image);
+	geonet(*image);
 	hatchInPlay(*image, false);
 	hatchInPlay(*image, true);
 	contestInPlay(*image);

@@ -157,6 +157,8 @@ public:
 	// leaves the script's 1; another is
 	// checked against the group records (script::groupNamed). Refused with no such screen open or a name too long.
 	[[nodiscard]] rom::Result<void> nameGroup(const std::vector<std::uint16_t> &name);
+	// 517's Geonet closes, with the place registered on it if one was (script::geonetClosed).
+	[[nodiscard]] rom::Result<void> closeGeonet(std::optional<std::pair<std::uint8_t, std::uint8_t>> registered);
 	// The species the Battle Frontier does not take (ARM9's list, field-menus.md, The Tower's team pick).
 	std::span<const std::uint16_t> frontierBanned() const { return frontierBanned_; }
 	// 187's naming screen closes with `name` (character codes): none, or only spaces, keeps the member's nickname;

@@ -13,7 +13,7 @@ The README counts the screens `script::Screen` names (19) that play draws and se
 579's word and 580's two words (the same screen), 299's autograph, 428's hatch, 176's game clear, 548's
 move-learning screen, 171's boxes in modes 0 and 1 ([boxes](boxes.md)), 170's Town Map to look at
 ([town-map](town-map.md), In play) and 376's two bags, for a mulch and for a berry ([pocket-screen](pocket-screen.md),
-Picking for a script) and 541's group name (The group name), 13. `apps::serveAtOnce` closes the others
+Picking for a script), 541's group name (The group name) and 517's Geonet (Geonet), 14. `apps::serveAtOnce` closes the others
 in the frame they open.
 
 Positions are on the DS's upper screen, in 8-pixel tiles of BG layer 3. Where a claim says `likely`, it is the explainer
@@ -977,6 +977,25 @@ behaviour with nothing typed are the explainer's reading of the code (naming kin
 the prompt, the word and the two-person icon on the game's screen once (`group541.py`, in `.harness/scratch`). The icon
 (sequence 54 of the naming graphics archive 159) is not drawn (O235). `field_menu_test` names a group and closes the
 screen with nothing typed.
+
+### Geonet
+
+Command 517 (script-commands/500-599.md, Command 517) opens `GeonetScreen` (`field_menu_geonet.cpp`) over the field.
+It follows the steps the harness walked (`tools/harness/menu_geonet_register.py`): the greeting (bank 356 entry 0),
+then with no place saved entry 1 and the menu SEE LIST, REGISTER, EXIT (entries 10-12; B leaves); REGISTER asks
+entry 2 on YES/NO, lists the countries (entry 3; bank 694's names in the order the ARM9 table at 0x020F6FB0 gives,
+`readGeonetPlaces`), then a region list for the 18 countries that have one (entry 4), shows the place in a window
+at the top and asks entry 5. YES writes the place into the script's `GeonetRecord` (save section 30, saves.md),
+marked 3, and opens the globe; NO or B goes back to the menu, B on a region list to the countries. On the globe the
+help line (entry 14) shows first and Confirm, Cancel or Menu (the DS's X) hide it; then Cancel leaves when a place is
+saved (back to the menu when not), Menu shows the help again and Confirm toggles the zoom. With a place saved, 517
+opens on the globe. Each text prints at the player's speed and its waits take a press.
+
+Our one screen keeps the game's upper screen: the grid (members 5-7 of wifi_earth.narc), the windows at the game's
+tiles (the place window at (2, 1), the menu at (19, 11), the lists at (3, 2) with seven rows, YES/NO at (25, 13)),
+the message box, and on the globe the place line (entry 13, then the country and region). The globe the game shows
+on its lower screen is not drawn (O242). `field_menu_test` registers the first country in play and checks the record
+and the screen closing.
 
 ## Signboard
 

@@ -331,6 +331,9 @@ void giveFameEntries(script::Input &input, const formats::Save *save);
 // Save section 17's group records (script-commands/500-599.md, Command 541), from and to the save.
 script::GroupRecords groupsFrom(const formats::Save &save);
 void putGroups(formats::Save &save, const script::GroupRecords &groups);
+// Save section 30, Geonet's (saves.md): the player's place and the marks, and back.
+script::GeonetRecord geonetFrom(const formats::Save &save);
+void putGeonet(formats::Save &save, const script::GeonetRecord &geonet);
 void giveBoxMembers(script::Input &input, const formats::Save *save, const sim::boxes::Boxes &boxes);
 // 682's phrase (script-commands/600-699.md, Command 682): `slots` (message bank 372's entry 1) is four slot commands,
 // in order, with characters after each; for each slot, the word ids whose text fills it so that the whole reads as

@@ -203,6 +203,14 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		overlays_.push_back({{0, 0}, {kScreenWidth, kScreenHeight}, learnTexture_.get()});
 		return {};
 	}
+	if (geonet_ && geonetArt_) {
+		const GeonetLook look{&*geonetArt_, &menu_, &text_, &font_, yes_, no_};
+		if (auto kept = keep(renderer, geonetTexture_, geonetPicture(look, *geonet_)); !kept) {
+			return std::unexpected(kept.error());
+		}
+		overlays_.push_back({{0, 0}, {kScreenWidth, kScreenHeight}, geonetTexture_.get()});
+		return {};
+	}
 	if (hatch_ && hatchArt_) {
 		// Its picture changes most frames: drawn each one.
 		const HatchLook look{&*hatchArt_, hatchSprite_ ? &*hatchSprite_ : nullptr, &font_, &text_, &menu_};

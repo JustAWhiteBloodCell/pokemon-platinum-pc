@@ -407,6 +407,8 @@ struct ScriptState {
 	bool giftPhrase = false;
 	// Save section 17's group records (541), play's from the save; none where play gives none, and 541 then fails.
 	std::optional<GroupRecords> groups;
+	// Save section 30, Geonet's (517), play's from the save; written back.
+	std::optional<GeonetRecord> geonet;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (script-commands/200-299.md, Command 235).
 	bool whiteOut = false;
@@ -583,6 +585,11 @@ Result<void> nameChosen(ScriptState &s, bool written);
 // Closes 541's name entry (script-commands/500-599.md, Command 541): a name that a record's group name already is gives
 // 2; another becomes record 0's group name and gives 0; none, or an empty one, leaves `screenVariable`'s 1.
 Result<void> groupNamed(ScriptState &s, std::optional<GroupText> name);
+
+// Closes 517's Geonet (script-commands/500-599.md, Command 517): with a place registered, it becomes the player's and
+// is marked kGeonetRegistered. Refused with no Geonet open, a country 0 or past the marks, or a region past 4 x
+// kGeonetCountryMarks.
+Result<void> geonetClosed(ScriptState &s, std::optional<std::pair<std::uint8_t, std::uint8_t>> registered);
 
 // Answers 553: the trade is made, the party member given was `given` and `received` took its place; the names are the
 // received Pokémon's nickname and its trainer's, character codes without their end.

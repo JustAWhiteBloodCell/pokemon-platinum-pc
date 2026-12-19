@@ -362,6 +362,9 @@ formats::Save Game::liveSave() const {
 	if (scripts_.groups) {
 		putGroups(s, *scripts_.groups);
 	}
+	if (scripts_.geonet) {
+		putGeonet(s, *scripts_.geonet);
+	}
 	if (signature_) {
 		std::ranges::copy(*signature_, s.cardCase.begin() + formats::signatureAt);
 	}
@@ -431,6 +434,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	script::watch::writeSection(scripts_.watch, s.watch);
 	if (scripts_.groups) {
 		putGroups(s, *scripts_.groups);
+	}
+	if (scripts_.geonet) {
+		putGeonet(s, *scripts_.geonet);
 	}
 	if (signature_) {
 		std::ranges::copy(*signature_, s.cardCase.begin() + formats::signatureAt);

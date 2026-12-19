@@ -141,6 +141,14 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const std::uint8_t slot : s.teamPick.value_or(std::vector<std::uint8_t>{})) {
 		put(out, slot, 1);
 	}
+	put(out, s.geonet ? 1 : 0, 1);
+	if (s.geonet) {
+		put(out, s.geonet->country, 1);
+		put(out, s.geonet->region, 1);
+		for (const std::uint8_t b : s.geonet->marks) {
+			put(out, b, 1);
+		}
+	}
 }
 
 Result<void> loadScreens(Reader &r, ScriptState &s) {
@@ -412,12 +420,46 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 	if (teamPicked == 1) {
 		s.teamPick = std::move(slots);
 	}
+	const auto geonet = r.get(1);
+	if (geonet > 1) {
+		return fail("the script state has a bad Geonet record");
+	}
+	if (geonet == 1) {
+		GeonetRecord g;
+		g.country = static_cast<std::uint8_t>(r.get(1));
+		g.region = static_cast<std::uint8_t>(r.get(1));
+		for (std::uint8_t &b : g.marks) {
+			b = static_cast<std::uint8_t>(r.get(1));
+		}
+		s.geonet = std::move(g);
+	}
 	return {};
 }
 
 }  // namespace pt::script::state_parts
 
 namespace pt::script {
+
+Result<void> geonetClosed(ScriptState &s, std::optional<std::pair<std::uint8_t, std::uint8_t>> registered) {
+	if (s.screen != Screen::Geonet) {
+		return state_parts::fail("517's Geonet is not open");
+	}
+	if (registered) {
+		const auto [country, region] = *registered;
+		const std::size_t at = (std::size_t{country} - 1) * kGeonetCountryMarks + region / kGeonetMarksPerByte;
+		if (!s.geonet || country == 0 || region >= kGeonetCountryMarks * kGeonetMarksPerByte ||
+			at >= s.geonet->marks.size()) {
+			return state_parts::fail(std::format("Geonet registers no country {}, region {}", country, region));
+		}
+		s.geonet->country = country;
+		s.geonet->region = region;
+		const auto shift = static_cast<unsigned>(region % kGeonetMarksPerByte * kGeonetMarkBits);
+		std::uint8_t &mark = s.geonet->marks[at];
+		mark = static_cast<std::uint8_t>((mark & ~(kGeonetMarkMask << shift)) | (kGeonetRegistered << shift));
+	}
+	s.screen.reset();
+	return {};
+}
 
 Result<void> teamPicked(ScriptState &s, std::optional<std::vector<std::uint8_t>> slots) {
 	if (!s.teamPickScreen) {

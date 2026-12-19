@@ -105,7 +105,7 @@ render::Picture scriptMenuPicture(const MenuArt &art, const formats::Font &font,
 								  const std::vector<std::vector<std::uint16_t>> &texts, ScriptMenuLook look) {
 	const MenuPlaces places = look.list ? kListPlaces : kChoicePlaces;
 	const std::size_t columns = std::max<std::size_t>(look.columns, 1);
-	const std::size_t perColumn = look.list ? std::min(texts.size(), kListRows) : (texts.size() + columns - 1) / columns;
+	const std::size_t perColumn = look.list ? std::min(texts.size(), look.rows) : (texts.size() + columns - 1) / columns;
 	std::int64_t widest = 0;
 	for (const auto &t : texts) {
 		widest = std::max(widest, lettersWidth(font, t));

@@ -31,6 +31,7 @@
 #include "apps/card_screen.h"
 #include "apps/dex_screen.h"
 #include "apps/menu_window.h"
+#include "apps/field_menu_geonet.h"
 #include "apps/naming_screen.h"
 #include "apps/options_screen.h"
 #include "apps/phrase_screen.h"
@@ -298,6 +299,11 @@ public:
 	// 170's Town Map to look at closed since the last call (town-map.md, In play): the caller closes the script's
 	// screen (Game::closeTownMapView).
 	[[nodiscard]] bool takeTownMapViewed() { return std::exchange(townMapViewed_, false); }
+	// 517's Geonet while it is open, and once it closed the place registered on it, if any (Game::closeGeonet).
+	[[nodiscard]] const std::optional<GeonetScreen> &geonet() const { return geonet_; }
+	[[nodiscard]] std::optional<std::optional<std::pair<std::uint8_t, std::uint8_t>>> takeGeonetEnded() {
+		return std::exchange(geonetEnded_, std::nullopt);
+	}
 	// 376's bag closed since the last call, with the item picked or 0 for none (pocket-screen.md, Picking for a
 	// script): the caller closes the script's screen (Game::closeBagPick).
 	[[nodiscard]] std::optional<std::uint16_t> takeBagPick() { return std::exchange(bagPicked_, std::nullopt); }
@@ -612,6 +618,10 @@ private:
 	bool stepTownMapOpen(const input::Actions &pressed, const input::Actions &held);
 	// 170's map, opened over the field as the script asks.
 	void openTownMapView(const Game &game);
+	// 517's Geonet (field_menu_geonet.cpp): opened when the script's screen is, stepped while it is open.
+	void openGeonet(const Game &game);
+	rom::Result<GeonetScreen> readGeonet(const Game &game);
+	bool stepGeonet(const input::Actions &pressed, const input::Actions &held);
 	// 376's bag, opened over the field on one pocket as the script asks; and a pick in it.
 	void openBagPick(const Game &game);
 	void pickInBag(std::uint16_t item);
@@ -725,6 +735,11 @@ private:
 	std::uint8_t flier_ = 0;
 	bool viewing_ = false;        // the open map is 170's, to look at: A chooses nothing
 	bool townMapViewed_ = false;  // 170's map closed, until stepMenusInPlay takes it
+	std::optional<GeonetArt> geonetArt_;
+	std::optional<GeonetScreen> geonet_;
+	std::optional<std::pair<std::uint8_t, std::uint8_t>> geonetRegistered_;
+	std::optional<std::optional<std::pair<std::uint8_t, std::uint8_t>>> geonetEnded_;  // until stepMenusInPlay takes it
+	std::shared_ptr<const render::Texture> geonetTexture_;
 	std::optional<script::Screen> bagPick_;     // the open bag is 376's, for this screen
 	std::optional<std::uint16_t> bagPicked_;    // 376's bag closed with this item, until stepMenusInPlay takes it
 	std::vector<sim::Location> flyTowns_;
