@@ -74,3 +74,34 @@ holds these tables:
 - the promotion: with trades c, the last k rentals come from the next row (range and IV), k 0 for c ≤ 6, 1 for ≤ 13,
   2 for ≤ 20, 3 for ≤ 27, 4 for ≤ 34, else 5; the row of key 300 and those after it never promote. The foes never
   promote.
+
+## 103's cases
+
+103 (b S, b A, b B, v R) runs case S on the work block; A and B are read only where named, and R is written only
+where a result is named. The explainer's reading (`~/pt-explainer/out/factory-cmds.txt` part 1), `confirmed` where
+marked by `tools/harness/frontier_factory_cases.py` (modes 0 and 1, the LCG pinned at the new set, 7 ok): it runs
+each case in place of the scene's first 103 and copies R to a field variable.
+
+| S | What | Confidence |
+|---|---|---|
+| 0 | W + 7 := A (its meaning unknown) | `confirmed` |
+| 4, 5 | R := the streak (W + 0xC); 5 adds 1, at most 9999 | `confirmed` |
+| 7 | the game resets, as field command 477 2 | `likely` |
+| 10, 21, 22 | save the challenge, kinds 2, 1 and 0; 22 first marks a set won (W + 0xA := 1, sets cleared + 1 up to 8, battle 0) | `likely`; not played yet |
+| 14, 23 | 14: the battle (W + 6) + 1, R := it; 23: R := the battle | `confirmed` |
+| 15, 16 | R := foe A's species; foe A's move B | `confirmed` |
+| 18 | R := the type most of the foes' types are, a foe with one type counted once, the first in type order on a tie; 0xFF when none is twice (pl_personal bytes 6 and 7) | `confirmed` for one team (11) |
+| 19 | R := sets cleared | `confirmed` (0) |
+| 20 | R := the look of trainer W + 0x18[battle + 7 A] by its class (overlay 104 + 0x115B8, 3 when absent) | `confirmed` |
+| 24, 26, 27, 38 | link and multi | `likely`; not played |
+| 28, 29 | R := 1 in modes 2 and 3, else 0; R := the mode | `confirmed` |
+| 30, 31, 32 | a BG3 rectangle in palette A; a BG2 task until 32 (`guess`: a tint and a light) | `likely` |
+| 33 | loads the battle's trainers (the engine reads them when needed) | `likely` |
+| 34 | the player's three's names into word slots 0-2 | `likely`; not played yet |
+| 35 | R := the set's battle points: byte (sets cleared) of overlay 104 + 0x11D54, 9 from 8 sets; 20 in mode 0 at a streak of 21 or 49 | `confirmed` (round 0, streaks 20, 21, 48) |
+| 36 | trades + 1, at most 9999 | `confirmed` |
+| 37 | R := 1 in mode 0 at a streak of 20, 2 at 48, else 0 (the leader is next) | `confirmed` |
+| 39, 40 | rebuild the foes' and the rentals' records (`guess`: after a resume) | `likely`; not played |
+| 41 | R := W + 0xB, then W + 0xB := 1 | `confirmed` |
+
+The engine plays modes 0 and 1 only: 92 refuses modes 2 and 3, which have a partner and four foes.

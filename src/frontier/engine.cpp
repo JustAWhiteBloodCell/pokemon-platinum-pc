@@ -205,6 +205,8 @@ Result<Flow> run(State &state, script::ScriptState &field, const Commands &comma
 // over, the script runs in that frame (a `guess`).
 Result<bool> waitOver(State &state, Context &c, const script::Input *input) {
 	switch (c.until) {
+	case Until::Never:
+		return false;
 	case Until::Printed:
 		return input != nullptr && input->messageOut;
 	case Until::Menu:

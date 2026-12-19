@@ -48,4 +48,49 @@ void frontierSceneChange() {
 	PT_CHECK(!apps::stepFrontier(data, field, input));
 }
 
+// The Factory's 103 cases on the player's ROM, as tools/harness/frontier_factory_cases.py saw the game give them in
+// mode 0 with the field generator at 0x12345678 as the new set starts: foe 1's species, foe 2's move 3, the foes' type,
+// the look of the battle's trainer after 14, and the points.
+void frontierFactoryRom(const rom::Image &image, const fs::Tree &tree) {
+	auto data = apps::readFrontierData(image, tree);
+	PT_CHECK(data.has_value());
+	if (!data) {
+		return;
+	}
+	script::Input input;
+	input.towerSets = script::Input::FacilitySets{data->towerTrainers, data->towerSets};
+	input.classLooks = data->classLooks;
+	input.speciesTypes = data->speciesTypes;
+	input.factoryPoints = data->factoryPoints;
+	input.fieldSeed = 0x12345678u;
+	// 92 0 0 0, 93 0, then each case (S, A, B) into 0x8000 + its index, and a wait.
+	struct Case {
+		std::uint8_t s, a, b;
+		std::uint16_t want;
+	};
+	constexpr std::array<Case, 6> kCases{{{15, 1, 0, 184}, {16, 2, 3, 112}, {18, 0, 0, 11}, {14, 0, 0, 1},
+										 {20, 0, 0, 12}, {35, 0, 0, 0}}};
+	std::vector<std::uint8_t> file = sceneFile({92, 0, 0, 0, 93, 0});
+	for (std::size_t i = 0; i < kCases.size(); ++i) {
+		test::append16(file, 103);
+		file.insert(file.end(), {kCases[i].s, kCases[i].a, kCases[i].b});
+		test::append16(file, static_cast<std::uint32_t>(0x8000 + i));
+	}
+	for (const std::uint16_t h : {frontier::command::kRandom, std::uint16_t{0x8007}, std::uint16_t{2},
+								  frontier::command::kEnd}) {
+		test::append16(file, h);
+	}
+	data->files = {file};
+	data->scenes = {{0, 0}};
+	script::ScriptState field;
+	field.frontier = frontier::State{};
+	PT_CHECK(apps::stepFrontier(*data, field, input).has_value());
+	PT_CHECK(field.frontier && !field.frontier->contexts.empty());
+	if (field.frontier && !field.frontier->contexts.empty()) {
+		for (std::size_t i = 0; i < kCases.size(); ++i) {
+			PT_CHECK(field.frontier->contexts[0].locals[i] == kCases[i].want);
+		}
+	}
+}
+
 }  // namespace pt::play_test

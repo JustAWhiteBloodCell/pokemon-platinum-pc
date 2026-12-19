@@ -54,6 +54,7 @@ void distortionLift(const rom::Image &image, const apps::PlayOptions &base);
 void distortionHop(const rom::Image &image, const apps::PlayOptions &base);
 void darkRooms(const rom::Image &image, const apps::PlayOptions &base);
 void frontierSceneChange();
+void frontierFactoryRom(const rom::Image &image, const fs::Tree &tree);
 void bagPush(const rom::Image &image, const apps::PlayOptions &base);
 void canalaveLift(const rom::Image &image, const apps::PlayOptions &base);
 void liftRidesInPlay(const rom::Image &image, const apps::PlayOptions &base);

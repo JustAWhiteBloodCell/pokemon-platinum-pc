@@ -417,7 +417,13 @@ struct Input {
 		std::span<const formats::frontier::FacilitySet> sets;
 	};
 	std::optional<FacilitySets> towerSets = {};
-	std::optional<ClassLooks> classLooks = {};  // the Tower's 132 0x29 and 477 41
+	std::optional<ClassLooks> classLooks = {};  // the Tower's 132 0x29 and 477 41, the Factory's 103 20
+	// Each species' two types by species id (pl_personal), asked by the Battle Factory's 103 18; empty where none
+	// are given, and 103 18 then fails.
+	std::span<const std::array<std::uint8_t, 2>> speciesTypes = {};
+	// The Battle Factory's battle points for a set by sets cleared, 0-7, in modes 0 and 1 (overlay 104 + 0x11D54),
+	// asked by 103 35; none where not given.
+	std::optional<std::array<std::uint8_t, 8>> factoryPoints = {};
 	std::optional<std::uint16_t> frontierMarks = {};
 	// The game clock in seconds since 1 January 2000, as the save's clock fields count, asked by 803; none where no
 	// clock is given.

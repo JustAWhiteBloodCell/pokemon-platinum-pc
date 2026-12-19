@@ -22,6 +22,8 @@ struct FrontierData {
 	std::vector<formats::frontier::FacilityTrainer> towerTrainers;     // 132 0x28's
 	std::vector<formats::frontier::FacilitySet> towerSets;
 	script::ClassLooks classLooks{};  // 132 0x29's and 477 41's
+	std::array<std::uint8_t, 8> factoryPoints{};  // 103 35's (frontier-factory.md, 103's cases)
+	std::vector<std::array<std::uint8_t, 2>> speciesTypes;  // 103 18's, by species id
 	frontier::Commands commands = frontier::Commands::engine();
 };
 

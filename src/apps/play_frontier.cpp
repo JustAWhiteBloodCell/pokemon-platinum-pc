@@ -2,6 +2,8 @@
 
 #include <format>
 
+#include "formats/species.h"
+
 namespace pt::apps {
 
 namespace {
@@ -10,6 +12,8 @@ constexpr rom::CodeTable kSceneTable{104, 0x116B4};  // frontier-scripts.md, Sce
 constexpr const char *kScriptArchive = "frontier/script/fr_script.narc";
 constexpr rom::CodeTable kPartnerLooks{104, 0x11FB4};  // frontier-scripts.md, The Battle Tower's 132
 constexpr rom::CodeTable kClassLooks{104, 0x115B8};
+constexpr rom::CodeTable kFactoryPoints{104, 0x11D54};  // frontier-factory.md, 103's cases
+constexpr const char *kPersonal = "poketool/personal/pl_personal.narc", *kItems = "itemtool/itemdata/pl_item_data.narc";
 constexpr const char *kTowerTrainers = "battle/b_pl_tower/pl_btdtr.narc", *kTowerSets = "battle/b_pl_tower/pl_btdpm.narc";
 
 // Every member of `archive`, read by `read`.
@@ -84,6 +88,24 @@ rom::Result<FrontierData> readFrontierData(const rom::Image &image, const fs::Tr
 						 : std::unexpected(trainers.error());
 	if (!sets) {
 		return std::unexpected(sets.error());
+	}
+	auto points = rom::codeAt(image, kFactoryPoints, out.factoryPoints.size());
+	if (!points) {
+		return std::unexpected(rom::Error{"the Factory's battle points: " + points.error().message});
+	}
+	std::ranges::copy(*points, out.factoryPoints.begin());
+	auto items = tree.archive(kItems);
+	if (!items) {
+		return std::unexpected(items.error());
+	}
+	auto species = readAll<formats::SpeciesRecord>(tree, kPersonal, [&items](rom::Bytes b) {
+		return formats::readSpecies(b, items->size());
+	});
+	if (!species) {
+		return std::unexpected(species.error());
+	}
+	for (const formats::SpeciesRecord &r : *species) {
+		out.speciesTypes.push_back(r.types);
 	}
 	out.towerTrainers = std::move(*trainers);
 	out.towerSets = std::move(*sets);

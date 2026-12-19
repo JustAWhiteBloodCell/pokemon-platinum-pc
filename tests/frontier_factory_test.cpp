@@ -114,6 +114,101 @@ void commands() {
 	}
 }
 
+// A scene's script running 92 0 0 0, 93 0 and then `cases` (S, A, B, at most 6), each into variable 0x8000 + its
+// index, after a wait (56) for the streak to be set; then 0x8007 := kDone and a wait. The variables then.
+struct Ran {
+	std::optional<script::ScriptState> field;
+	std::array<std::uint16_t, 8> out{};
+};
+Ran runCases(const std::vector<std::array<std::uint8_t, 3>> &cases, const script::Input &input,
+			 std::uint16_t streak = 0) {
+	test::Blob b;
+	test::append32(b, 4);
+	test::append16(b, 0xFD13);
+	test::append16(b, 0);
+	constexpr std::uint16_t kDone = 0xD0, kWaited = 0x8006;
+	for (const int v : {92, 0, 0, 0, 93, 0}) {
+		test::append16(b, static_cast<std::uint32_t>(v));
+	}
+	for (const std::uint16_t v : {frontier::command::kRandom, kWaited, std::uint16_t{2}}) {
+		test::append16(b, v);  // a frame for the streak to be set
+	}
+	for (std::size_t i = 0; i < cases.size(); ++i) {
+		test::append16(b, 103);
+		b.insert(b.end(), cases[i].begin(), cases[i].end());
+		test::append16(b, static_cast<std::uint16_t>(0x8000 + i));
+	}
+	for (const std::uint16_t v : {frontier::command::kSet, std::uint16_t{0x8007}, kDone, frontier::command::kRandom,
+								  kWaited, std::uint16_t{2}, frontier::command::kEnd}) {
+		test::append16(b, v);
+	}
+	Ran out;
+	script::ScriptState field;
+	field.frontier = frontier::State{};
+	const frontier::Commands commands = frontier::Commands::engine();
+	auto first = frontier::stepScene(field, commands, b, frontier::kCommandsPerFrame, &input);
+	if (!first || !field.frontier || !field.frontier->factory) {
+		return out;
+	}
+	field.frontier->factory->streak = streak;
+	for (int frame = 0; frame < 4 && field.frontier && field.frontier->contexts[0].locals[7] != kDone; ++frame) {
+		if (!frontier::stepScene(field, commands, b, frontier::kCommandsPerFrame, &input)) {
+			return out;
+		}
+	}
+	if (!field.frontier || field.frontier->contexts[0].locals[7] != kDone) {
+		return out;
+	}
+	std::copy_n(field.frontier->contexts[0].locals.begin(), 8, out.out.begin());
+	out.field = field;
+	return out;
+}
+
+// 103's cases on a new set of the crowded sets (tools/harness/frontier_factory_cases.py for the game's): the battle,
+// the streak, a foe's species and move, the foes' type, the trainer's look, the mode, the points and the leader.
+void cases() {
+	const std::vector<FacilitySet> sets = crowdedSets();
+	std::vector<FacilityTrainer> trainers(300);
+	for (std::size_t t = 0; t < trainers.size(); ++t) {
+		trainers[t].trainerClass = static_cast<std::uint16_t>(t % 5);
+	}
+	std::vector<std::array<std::uint8_t, 2>> types(21, std::array<std::uint8_t, 2>{3, 3});
+	script::Input input;
+	input.towerSets = script::Input::FacilitySets{trainers, sets};
+	input.fieldSeed = kSeed;
+	input.speciesTypes = types;
+	input.factoryPoints = std::array<std::uint8_t, 8>{7, 3, 3, 3, 4, 4, 5, 5};
+	script::ClassLooks looks{};
+	looks[0] = {kTrainers[1] % 5, 77};
+	input.classLooks = looks;
+	Ran r = runCases({{0, 9, 0}, {14, 0, 0}, {23, 0, 0}, {15, 1, 0}, {16, 2, 0}, {18, 0, 0}}, input);
+	PT_CHECK(r.field.has_value());
+	if (r.field) {
+		const frontier::FactoryWork &w = *r.field->frontier->factory;
+		PT_CHECK(w.kept7 == 9 && r.out[1] == 1 && r.out[2] == 1);
+		PT_CHECK(r.out[3] == w.foeMons[1].species && r.out[4] == w.foeMons[2].moves[0] && r.out[5] == 3);
+	}
+	// After 14, trainer 1's look; the points at no set cleared.
+	r = runCases({{14, 0, 0}, {20, 0, 0}, {35, 0, 0}}, input);
+	PT_CHECK(r.out[1] == 77 && r.out[2] == 7);
+	// Each foe a different type: none is common.
+	for (std::size_t s = 0; s < types.size(); ++s) {
+		types[s] = {static_cast<std::uint8_t>(s), static_cast<std::uint8_t>(s)};
+	}
+	PT_CHECK(runCases({{18, 0, 0}}, input).out[0] == 0xFF);
+	// The leader: next at streak 20 and 48, 20 points at 21.
+	using Leader = std::array<std::uint16_t, 3>;  // streak, 37's answer, 35's
+	for (const auto &[streak, leader, points] : {Leader{20, 1, 7}, Leader{21, 0, 20}}) {
+		r = runCases({{37, 0, 0}, {35, 0, 0}}, input, streak);
+		PT_CHECK(r.field && r.out[0] == leader && r.out[1] == points);
+	}
+	PT_CHECK(runCases({{37, 0, 0}}, input, 48).out[0] == 2);
+	// A save (22) is not played yet; 41 gives 0, then 1.
+	PT_CHECK(!runCases({{22, 0, 0}}, input).field);
+	r = runCases({{41, 0, 0}, {41, 0, 0}}, input);
+	PT_CHECK(r.field && r.out[0] == 0 && r.out[1] == 1);
+}
+
 // The ROM's sets with the three LCG states the harness pinned: rentals, their personalities and the first foes.
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
@@ -167,6 +262,7 @@ void playersRom() {
 int main() {
 	rules();
 	commands();
+	cases();
 	playersRom();
 	return test::finish("frontier_factory_test");
 }

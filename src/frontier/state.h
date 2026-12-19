@@ -37,6 +37,7 @@ enum class Until : std::uint8_t {
 	Printed = 5,   // 16, 17: the box's text to be all out (script::Input::messageOut)
 	Menu = 6,      // 29: the menu to be answered
 	YesNo = 7,     // 31: the YES/NO box to be answered
+	Never = 8,     // the game resets (103 7): the script never goes on
 };
 
 // The scene's people, looks and objects (frontier-scripts.md, Scene commands): the bounds the game asserts on.
@@ -177,7 +178,10 @@ struct FactoryWork {
 	std::uint8_t mode = 0;          // + 4: the field's variable 0x40B8, given to 92
 	std::uint8_t level = 0;         // + 5: 0 Level 50, 1 the Open Level (0x40B9)
 	std::uint8_t battle = 0;        // + 6: the battle in the set, from 0
+	std::uint8_t kept7 = 0;         // + 7: 103 0's A, meaning unknown
 	std::uint16_t trades = 0;       // + 8: swaps made, for the rentals' promotion
+	bool setWon = false;            // + 0xA: 103 22 sets it
+	bool visited = false;           // + 0xB: 103 41 gives it, then sets it (a `guess`: "been here before")
 	std::uint16_t streak = 0;       // + 0xC
 	std::uint16_t setsCleared = 0;  // + 0xE: the round the tables are read by
 	std::array<std::uint16_t, kFactoryTrainers> trainers{};       // + 0x18
@@ -215,6 +219,8 @@ struct State {
 	std::array<Word, kWordSlots> words{};
 	std::optional<Menu> menu;
 	std::optional<YesNo> yesNo;
+	std::optional<std::uint8_t> tint;  // 103 30's palette for its BG3 rectangle (a `guess`: a tint)
+	bool lights = false;               // 103 31's BG2 task, until 32 (a `guess`: a light effect)
 
 	bool operator==(const State &) const = default;
 };

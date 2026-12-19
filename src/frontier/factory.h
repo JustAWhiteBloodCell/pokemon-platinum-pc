@@ -9,6 +9,41 @@
 // The Battle Factory's rules (docs/re/frontier-factory.md) on its work block, frontier::FactoryWork.
 namespace pt::frontier {
 
+// Frontier command 103's cases (frontier-factory.md, 103's cases).
+enum class FactoryCase : std::uint8_t {
+	Keep7 = 0,
+	Streak = 4,
+	RaiseStreak = 5,
+	Reset = 7,
+	SaveKind2 = 10,
+	NextBattle = 14,
+	FoeSpecies = 15,
+	FoeMove = 16,
+	FoesType = 18,
+	SetsCleared = 19,
+	FoeLook = 20,
+	SaveKind1 = 21,
+	SetWon = 22,
+	Battle = 23,
+	LinkFlag = 24,
+	LinkFlag2 = 26,
+	LinkSend = 27,
+	Multi = 28,
+	Mode = 29,
+	Tint = 30,
+	LightsOn = 31,
+	LightsOff = 32,
+	LoadFoes = 33,
+	PartyNames = 34,
+	SetPoints = 35,
+	Traded = 36,
+	LeaderNext = 37,
+	MultiParty = 38,
+	RebuildFoes = 39,
+	RebuildRentals = 40,
+	Visited = 41,
+};
+
 // 93 0's new set on `work` (frontier-factory.md, A new set), every draw from the field generator `seed`: the 14
 // trainers, the six rentals with their records and the shuffle of slots 4 and 5, then the first foe's three.
 // Refused: a set id past `data`'s sets.

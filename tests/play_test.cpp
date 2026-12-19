@@ -350,6 +350,7 @@ void playersRom() {
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 3;
 	const fs::Tree tree(*image);
+	frontierFactoryRom(*image, tree);
 	// The house door Twinleaf's script names for 360 (script-commands/300-399.md, Commands 360-364) is one of the door
 	// models.
 	auto doors = apps::doorModels(*image);

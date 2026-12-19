@@ -110,6 +110,9 @@ void putFactory(std::vector<std::uint8_t> &out, const std::optional<frontier::Fa
 	put(out, w.mode, 1);
 	put(out, w.level, 1);
 	put(out, w.battle, 1);
+	put(out, w.kept7, 1);
+	put(out, w.setWon ? 1 : 0, 1);
+	put(out, w.visited ? 1 : 0, 1);
 	for (const std::uint16_t v : {w.trades, w.streak, w.setsCleared}) {
 		put(out, v, 2);
 	}
@@ -159,6 +162,9 @@ void putText(std::vector<std::uint8_t> &out, const frontier::State &f) {
 	const frontier::YesNo box = f.yesNo.value_or(frontier::YesNo{});
 	put(out, box.variable, 2);
 	put(out, box.cursor, 1);
+	put(out, f.tint ? 1 : 0, 1);
+	put(out, f.tint.value_or(0), 1);
+	put(out, f.lights ? 1 : 0, 1);
 }
 
 Result<void> getText(Reader &r, frontier::State &f) {
@@ -200,7 +206,8 @@ Result<void> getText(Reader &r, frontier::State &f) {
 	frontier::YesNo box;
 	box.variable = static_cast<std::uint16_t>(r.get(2));
 	box.cursor = static_cast<std::uint8_t>(r.get(1));
-	if (bad || hasBox > 1 || box.cursor > 1) {
+	const auto hasTint = r.get(1), tint = r.get(1), lights = r.get(1);
+	if (bad || hasBox > 1 || box.cursor > 1 || hasTint > 1 || lights > 1) {
 		return fail("the script state has a bad Frontier box or menu");
 	}
 	f.boxOpen = open == 1;
@@ -213,6 +220,10 @@ Result<void> getText(Reader &r, frontier::State &f) {
 	if (hasBox == 1) {
 		f.yesNo = box;
 	}
+	if (hasTint == 1) {
+		f.tint = static_cast<std::uint8_t>(tint);
+	}
+	f.lights = lights == 1;
 	return {};
 }
 
@@ -222,6 +233,10 @@ Result<void> getFactory(Reader &r, std::optional<frontier::FactoryWork> &factory
 	w.mode = static_cast<std::uint8_t>(r.get(1));
 	w.level = static_cast<std::uint8_t>(r.get(1));
 	w.battle = static_cast<std::uint8_t>(r.get(1));
+	w.kept7 = static_cast<std::uint8_t>(r.get(1));
+	const auto setWon = r.get(1), visited = r.get(1);
+	w.setWon = setWon == 1;
+	w.visited = visited == 1;
 	for (std::uint16_t *v : {&w.trades, &w.streak, &w.setsCleared}) {
 		*v = static_cast<std::uint16_t>(r.get(2));
 	}
@@ -237,7 +252,8 @@ Result<void> getFactory(Reader &r, std::optional<frontier::FactoryWork> &factory
 	for (TowerFoeMon &p : w.foeMons) {
 		getMon(r, p);
 	}
-	if (has > 1 || (has == 0 && w != frontier::FactoryWork{}) || w.battle >= frontier::kFactoryTrainers) {
+	if (has > 1 || setWon > 1 || visited > 1 || (has == 0 && w != frontier::FactoryWork{}) ||
+		w.battle >= frontier::kFactoryTrainers) {
 		return fail("the script state has a bad Battle Factory block");
 	}
 	if (has == 1) {
@@ -562,7 +578,7 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 		}
 		const auto compared = r.get(1), until = r.get(1), slot = r.get(1), ended = r.get(1);
 		if (compared > static_cast<std::uint8_t>(frontier::Compared::Greater) ||
-			until > static_cast<std::uint8_t>(frontier::Until::YesNo) || slot >= frontier::kObjectSlots ||
+			until > static_cast<std::uint8_t>(frontier::Until::Never) || slot >= frontier::kObjectSlots ||
 			ended > 1) {
 			return fail("the script state has a bad Frontier script");
 		}
