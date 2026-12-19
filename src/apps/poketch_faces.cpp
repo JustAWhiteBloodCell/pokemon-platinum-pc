@@ -345,6 +345,82 @@ void pokemonList(render::Picture &out, const formats::Font &font, const PoketchS
 	}
 }
 
+// 5, the friendship checker: each member's name; a press on one shows its mood beside it, as marks: one to three in
+// the happy colour, one to three in the unhappy colour, or one plain mark for neutral. Letting go of a touched picture
+// makes the DS draw a pair of random numbers, which the game makes.
+constexpr Buttons kFriendshipRows{1, 6, kFaceLeft, kRowTop - 1, kFaceWidth, kRowHeight - 2, 2};
+constexpr int kMoodLeft = 60, kMoodMark = 4, kMoodGap = 2;
+constexpr std::uint8_t kDriftDraws = 2;
+
+void friendshipChecker(render::Picture &out, const formats::Font &font, const PoketchScreen &screen,
+					   const sim::watch::Watch &, const PoketchText &text) {
+	for (std::size_t k = 0; k < text.party.size() && k < 6; ++k) {
+		const PoketchMember &m = text.party[k];
+		const int y = kRowTop + kRowHeight * static_cast<int>(k);
+		if (screen.focused && static_cast<int>(k) == screen.button) {
+			fill(out, kFaceLeft, y - 1, 2, kRowHeight - 2, kFocusEdge);
+		}
+		writeLetters(out, font, m.egg ? plain("EGG") : m.name, kFaceLeft + 4, y - 2, kMark, kFace);
+		if (screen.mood != k || m.egg) {
+			continue;
+		}
+		const std::uint8_t mood = moodOf(m.friendship);
+		const int marks = mood == kNeutralMood ? 1 : std::abs(mood - kNeutralMood);
+		const std::uint16_t colour = mood > kNeutralMood ? kHpHigh : mood < kNeutralMood ? kHpLow : kKey;
+		for (int n = 0; n < marks; ++n) {
+			fill(out, kMoodLeft + n * (kMoodMark + kMoodGap), y + 4, kMoodMark, kMoodMark, colour);
+		}
+	}
+}
+
+PoketchAsk friendshipPress(PoketchScreen &screen, int member) {
+	screen.mood = static_cast<std::uint8_t>(member);
+	return {.draws = kDriftDraws};
+}
+
+// 10, the counter: four digits over the button that counts one.
+constexpr Buttons kCountKey{1, 1, 28, 92, 40, 14, 0};
+constexpr int kCounterDigits = 4;
+
+void counter(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &,
+			 const PoketchText &) {
+	digits(out, screen.counter, kCounterDigits, kDigitGap, kFaceTop + 24);
+	static constexpr std::array<std::string_view, 1> kLabels{"COUNT"};
+	drawButtons(out, font, kCountKey, screen, kLabels);
+}
+
+PoketchAsk counterPress(PoketchScreen &screen, int) {
+	screen.counter = screen.counter >= kCounterLimit ? 0 : static_cast<std::uint16_t>(screen.counter + 1);
+	return {};
+}
+
+// 14, the coin toss: the coin, filled for heads and a ring for tails, over the button that asks the game to toss.
+constexpr Buttons kTossKey{1, 1, 28, 92, 40, 14, 0};
+constexpr int kCoinRadius = 22, kCoinRing = 3, kCoinY = kFaceTop + 38;
+
+void disc(render::Picture &out, int cx, int cy, int r, std::uint16_t c) {
+	for (int y = -r; y <= r; ++y) {
+		for (int x = -r; x <= r; ++x) {
+			if (x * x + y * y <= r * r) {
+				fill(out, cx + x, cy + y, 1, 1, c);
+			}
+		}
+	}
+}
+
+void coinToss(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &,
+			  const PoketchText &) {
+	const int cx = kFaceLeft + kFaceWidth / 2;
+	disc(out, cx, kCoinY, kCoinRadius, kMark);
+	if (!screen.heads.value_or(true)) {
+		disc(out, cx, kCoinY, kCoinRadius - kCoinRing, kFace);
+	}
+	static constexpr std::array<std::string_view, 1> kLabels{"TOSS"};
+	drawButtons(out, font, kTossKey, screen, kLabels);
+}
+
+PoketchAsk coinPress(PoketchScreen &, int) { return {.toss = true}; }
+
 // 11, the analog watch: a dial with twelve marks, the hour hand and the minute hand, from the face's middle.
 constexpr int kDialX = kFaceLeft + kFaceWidth / 2, kDialY = kFaceTop + kFaceHeight / 2, kDialRadius = 38;
 constexpr int kMinuteHand = 30, kHourHand = 18, kHourMark = 3;
@@ -387,7 +463,10 @@ const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
 	out[static_cast<std::size_t>(App::MemoPad)] = {memoPad, kMemoKeys, memoPress, stepMemo};
 	out[static_cast<std::size_t>(App::Pedometer)] = {pedometer, kPedometerKeys, pedometerPress, stepButtons};
 	out[static_cast<std::size_t>(App::PokemonList)] = {pokemonList, {}, nullptr, nullptr};
+	out[static_cast<std::size_t>(App::FriendshipChecker)] = {friendshipChecker, kFriendshipRows, friendshipPress, stepButtons};
+	out[static_cast<std::size_t>(App::Counter)] = {counter, kCountKey, counterPress, stepButtons};
 	out[static_cast<std::size_t>(App::AnalogWatch)] = {analogWatch, {}, nullptr, nullptr};
+	out[static_cast<std::size_t>(App::CoinToss)] = {coinToss, kTossKey, coinPress, stepButtons};
 	return out;
 }();
 

@@ -36,6 +36,9 @@ PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, con
 	}
 	if (input::has(pressed, Action::WatchNext) || input::has(pressed, Action::WatchBack)) {
 		screen.button = 0;
+		screen.counter = 0;
+		screen.heads.reset();
+		screen.mood.reset();
 		return {.page = true, .next = input::has(pressed, Action::WatchNext)};
 	}
 	if (screen.focused && input::has(pressed, Action::Cancel)) {
@@ -53,6 +56,16 @@ PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, con
 	}
 	return app.step(screen, app, screen.focused ? pressed : input::Actions{}, mouse);
 }
+
+std::uint8_t moodOf(std::uint8_t friendship) {
+	std::uint8_t mood = 0;
+	for (const std::uint8_t edge : kMoodEdges) {
+		mood = static_cast<std::uint8_t>(mood + (friendship >= edge ? 1 : 0));
+	}
+	return mood;
+}
+
+void tossed(PoketchScreen &screen, bool heads) { screen.heads = heads; }
 
 render::Picture poketchPicture(const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &watch,
 							   const PoketchText &text) {

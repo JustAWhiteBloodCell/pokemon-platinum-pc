@@ -8,6 +8,7 @@
 #include <array>
 #include <bitset>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -48,19 +49,31 @@ struct Memo {
 	[[nodiscard]] bool dot(std::size_t x, std::size_t y) const { return dots.test(y * kMemoColumns + x); }
 };
 
+// The counter (app 10) goes back to 0 past kCounterLimit, and starts at 0 each time it is paged to (the explainer's
+// reading, `likely`).
+inline constexpr std::uint16_t kCounterLimit = 9'999;
+
 struct PoketchScreen {
 	bool shown = false;
 	bool focused = false;     // the field takes no input while the panel has it
 	std::uint8_t button = 0;  // the focus cursor on the shown app's buttons
 	Calculator calculator;
 	Memo memo;
+	std::uint16_t counter = 0;
+	std::optional<bool> heads;          // the coin toss's last result, from the game (tossed)
+	std::optional<std::uint8_t> mood;   // the friendship checker: the party member whose mood shows
 };
 
 // What a step asks of the game, which keeps it in the saved state: to page, which way, and to set the pedometer to 0.
+// The coin toss and the friendship checker draw from the shared random numbers, so the game makes those draws: a
+// toss's one, kept as the result (tossed), and the checker's pairs, which only move its pictures on the DS and are
+// made and dropped (poketch.md, The simulation).
 struct PoketchAsk {
 	bool page = false;
 	bool next = false;
 	bool resetSteps = false;
+	bool toss = false;
+	std::uint8_t draws = 0;
 	bool operator==(const PoketchAsk &) const = default;
 };
 
@@ -74,13 +87,23 @@ inline constexpr std::uint32_t kPoketchWidth = 96, kPoketchHeight = 120, kPoketc
 [[nodiscard]] PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, const sim::watch::Watch &watch,
 									 const input::Pointer &pointer = {});
 
-// A party member as the Pokémon list (app 4) shows it.
+// A party member as the Pokémon list (app 4) and the friendship checker (5) show it.
 struct PoketchMember {
 	std::vector<std::uint16_t> name;  // character codes
 	std::uint16_t hp = 0, maxHp = 0;
 	bool item = false;  // holds one
 	bool egg = false;
+	std::uint8_t friendship = 0;
 };
+
+// The friendship checker's moods, from very unhappy to very happy, by friendship: the first band is 0 alone, then each
+// band starts at its edge, the last at 255 alone (the explainer's reading, `likely`).
+inline constexpr std::array<std::uint8_t, 6> kMoodEdges{1, 35, 70, 150, 200, 255};
+inline constexpr std::uint8_t kNeutralMood = 3;
+[[nodiscard]] std::uint8_t moodOf(std::uint8_t friendship);
+
+// The game's toss for the coin toss's ask: heads or tails.
+void tossed(PoketchScreen &screen, bool heads);
 
 // What the panel shows besides the watch: the apps' names (bank 457 by app number, as character codes), the time and
 // the party.

@@ -142,6 +142,61 @@ void analogWatch() {
 	PT_CHECK(pixel(p, 48 - 12, 67) == face && pixel(p, 48, 67 + 12) == face);
 }
 
+// The friendship checker's bands; a press shows the member's mood and asks the game for a pair of draws.
+void friendshipChecker() {
+	PT_CHECK(apps::moodOf(0) == 0 && apps::moodOf(1) == 1 && apps::moodOf(34) == 1 && apps::moodOf(35) == 2);
+	PT_CHECK(apps::moodOf(70) == 3 && apps::moodOf(149) == 3 && apps::moodOf(150) == 4 && apps::moodOf(254) == 5);
+	PT_CHECK(apps::moodOf(255) == 6);
+	const formats::Font font;
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::FriendshipChecker;
+	apps::PoketchText text;
+	text.party = {{{}, 1, 1, false, false, 255}, {{}, 1, 1, false, false, 0}};
+	apps::PoketchScreen s = shownScreen(true);
+	(void)apps::stepPoketch(s, press(Action::Down), w);
+	PT_CHECK((apps::stepPoketch(s, press(Action::Confirm), w) == apps::PoketchAsk{.draws = 2}) && s.mood == 1);
+	const render::Picture unhappy = apps::poketchPicture(font, s, w, text);
+	s.mood = 0;
+	const render::Picture happy = apps::poketchPicture(font, s, w, text);
+	const auto face = pixel(happy, 7, 21);
+	// Mood marks from x 60, row k's at y 26 + 15 k: three for each.
+	PT_CHECK(pixel(happy, 61, 27) != face && pixel(happy, 73, 27) != face && pixel(happy, 61, 42) == face);
+	PT_CHECK(pixel(unhappy, 61, 42) != face && pixel(unhappy, 61, 42) != pixel(happy, 61, 27));
+}
+
+// The counter counts one a press, past 9,999 back to 0, and starts again at 0 when paged.
+void counter() {
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::Counter;
+	apps::PoketchScreen s = shownScreen(true);
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);
+	PT_CHECK(s.counter == 2);
+	s.counter = apps::kCounterLimit;
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);
+	PT_CHECK(s.counter == 0);
+	s.counter = 5;
+	(void)apps::stepPoketch(s, press(Action::WatchBack), w);
+	PT_CHECK(s.counter == 0);
+}
+
+// The coin toss asks the game, and shows heads filled and tails as a ring.
+void coinToss() {
+	const formats::Font font;
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::CoinToss;
+	apps::PoketchScreen s = shownScreen(true);
+	PT_CHECK((apps::stepPoketch(s, press(Action::Confirm), w) == apps::PoketchAsk{.toss = true}));
+	apps::tossed(s, true);
+	const auto heads = pixel(apps::poketchPicture(font, s, w, {}), 48, 58);
+	apps::tossed(s, false);
+	const render::Picture tails = apps::poketchPicture(font, s, w, {});
+	PT_CHECK(heads != pixel(tails, 48, 58) && pixel(tails, 48 - 21, 58) == heads);  // the ring's edge
+}
+
 // The memo pad: the keys move the pen and draw, Down past the bottom goes back to the buttons; the mouse draws while
 // held; the eraser and CLEAR.
 void memoPad() {
@@ -219,6 +274,9 @@ int main() {
 	calculator();
 	buttons();
 	memoPad();
+	friendshipChecker();
+	counter();
+	coinToss();
 	analogWatch();
 	pedometer();
 	pokemonList();
