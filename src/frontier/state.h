@@ -34,6 +34,9 @@ enum class Until : std::uint8_t {
 	Frame = 2,  // one frame more than a yield (56)
 	Moved = 3,  // 41: every movement 40 started to be over
 	Animated = 4,  // 51: the animation of object slot `Context::slot` to be over
+	Printed = 5,   // 16, 17: the box's text to be all out (script::Input::messageOut)
+	Menu = 6,      // 29: the menu to be answered
+	YesNo = 7,     // 31: the YES/NO box to be answered
 };
 
 // The scene's people, looks and objects (frontier-scripts.md, Scene commands): the bounds the game asserts on.
@@ -88,6 +91,62 @@ struct Move {
 	std::uint16_t person = 0;
 	std::uint32_t left = 0;
 	bool operator==(const Move &) const = default;
+};
+
+// The text commands (frontier-scripts.md, Text): the box's message, the word slots that fill it, a menu and a YES/NO
+// box. Whoever draws the scene shows them.
+inline constexpr std::size_t kWordSlots = 8;  // a `guess`: the scripts use slots 0-5
+inline constexpr std::size_t kMenuRows = 28;
+
+// What a word slot holds (122-127).
+enum class WordKind : std::uint8_t {
+	None = 0,
+	Number = 1,       // 122: `value` in as many digits as it has
+	PlayerName = 2,   // 123
+	PartnerName = 3,  // 124: the link partner's
+	MoveName = 4,     // 125: message bank 647, entry `value`
+	SpeciesName = 5,  // 126: message bank 412, entry `value`, with `form` and `count` (a `guess`: gender and number)
+	Bank624Entry = 6, // 127: message bank 624, entry `value`
+};
+struct Word {
+	WordKind kind = WordKind::None;
+	std::uint16_t value = 0, form = 0;
+	std::uint8_t count = 0;
+	bool operator==(const Word &) const = default;
+};
+
+// How the box's message prints: 15 all at once, 16 at the player's text speed, 17 the same with the printer's flag 1
+// (a `guess`: A hurries it).
+enum class Printing : std::uint8_t { AtOnce = 0, AtSpeed = 1, Hurried = 2 };
+struct BoxText {
+	std::uint16_t entry = 0;  // of the scene's message bank
+	Printing printing = Printing::AtOnce;
+	bool operator==(const BoxText &) const = default;
+};
+
+// A row 28 added: its label, the second operand (a `guess`: a help line, 0xFF for none) and the value it gives.
+struct MenuRow {
+	std::uint16_t label = 0, help = 0, value = 0;
+	bool operator==(const MenuRow &) const = default;
+};
+// The menu 26 or 27 made, until 29's answer.
+struct Menu {
+	std::uint8_t x = 0, y = 0;  // tiles: the top left, or with `rightEdge` the top right
+	std::uint8_t cursor = 0;
+	bool cancels = false;     // B answers kMenuCancelled
+	bool sharedBank = false;  // 26: labels from message bank 361; 27: the scene's bank
+	bool rightEdge = false;   // 202 1
+	bool shown = false;       // 29 ran
+	std::uint16_t variable = 0;  // the answer's variable, of the script that waits
+	std::vector<MenuRow> rows;   // at most kMenuRows
+	bool operator==(const Menu &) const = default;
+};
+inline constexpr std::uint16_t kMenuOpen = 0xEEEE, kMenuCancelled = 0xFFFE;
+// The YES/NO box 31 opened: 0 for YES, 1 for NO or B.
+struct YesNo {
+	std::uint16_t variable = 0;
+	std::uint8_t cursor = 0;
+	bool operator==(const YesNo &) const = default;
 };
 
 // The scene 4 asked to go to, and its operand B (a `guess`: the entry of the new file to start).
@@ -151,6 +210,11 @@ struct State {
 	std::optional<SceneRequest> request;  // 4's, for whoever runs the engine to make
 	std::vector<std::uint16_t> sounds;  // the sound effects 85 started, for whoever plays them to take
 	std::optional<FactoryWork> factory;  // 92 made it
+	bool boxOpen = false;  // a message opened the box; 18 closes it
+	std::optional<BoxText> text;  // the box's message
+	std::array<Word, kWordSlots> words{};
+	std::optional<Menu> menu;
+	std::optional<YesNo> yesNo;
 
 	bool operator==(const State &) const = default;
 };

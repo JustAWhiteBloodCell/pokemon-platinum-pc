@@ -21,6 +21,11 @@ void addFlow(Commands &c);
 void addScene(Commands &c);
 void addTower(Commands &c);
 void addFactory(Commands &c);
+// The message box, menus, the YES/NO box and word slots (commands_text.cpp).
+void addText(Commands &c);
+// Whether the menu (Until::Menu) or YES/NO box (Until::YesNo) context `c` waits on is answered by this frame's
+// keys: up and down move the cursor, A answers, B answers when it may. The answer goes to the box's variable.
+Result<bool> answered(State &state, Context &c, const script::Input *input);
 
 // The Battle Tower's 132 0x28: the foe team of battle W + 0xC's trainer into w.foes, drawn from the Tower's sets with
 // its generator (frontier-scripts.md, The Battle Tower's 132). Modes 0 and 1 only.

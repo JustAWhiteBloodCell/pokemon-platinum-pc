@@ -125,6 +125,7 @@ Commands Commands::engine() {
 	addScene(c);
 	addTower(c);
 	addFactory(c);
+	addText(c);
 	return c;
 }
 
@@ -202,8 +203,13 @@ Result<Flow> run(State &state, script::ScriptState &field, const Commands &comma
 
 // Whether context `c`'s wait is over (frontier-scripts.md, The engine): checked each frame before it runs; once
 // over, the script runs in that frame (a `guess`).
-Result<bool> waitOver(const State &state, const Context &c) {
+Result<bool> waitOver(State &state, Context &c, const script::Input *input) {
 	switch (c.until) {
+	case Until::Printed:
+		return input != nullptr && input->messageOut;
+	case Until::Menu:
+	case Until::YesNo:
+		return answered(state, c, input);
 	case Until::Nothing:
 		return true;
 	case Until::Fade:
@@ -243,7 +249,7 @@ Result<void> step(State &state, script::ScriptState &field, const Commands &comm
 		if (c.ended) {
 			continue;
 		}
-		if (auto waited = waitOver(state, c); !waited) {
+		if (auto waited = waitOver(state, c, input); !waited) {
 			return std::unexpected(waited.error());
 		} else if (!*waited) {
 			c.until = c.until == Until::Frame ? Until::Nothing : c.until;

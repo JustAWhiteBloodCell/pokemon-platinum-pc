@@ -93,8 +93,8 @@ row 3 names file 1. What each scene is comes from the explainer's reading of eac
 
 `likely`, from the explainer's reading (`~/pt-explainer/out/frontier-a1-a2.txt`, A1), except where marked. The
 engine is `src/frontier/`. Its state is `frontier::State`, saved as `ScriptState::frontier`. Command 708 asks for a
-scene, and `frontier::stepScene` starts its entry 0, runs it each frame, and clears it when it is over. Play does not
-step it yet.
+scene, and `frontier::stepScene` starts its entry 0, runs it each frame, and clears it when it is over. Play steps
+it but draws nothing of it yet (O241).
 - **Scripts.** Up to 8 scripts run at once. Entry 0 of the scene's file starts the first. Each frame, each script
   in order runs commands until one yields or ends. A yield with nothing to wait for runs again the next frame. A
   script may call 20 deep.
@@ -188,6 +188,35 @@ show and hide the person, a `guess`). The list's end takes 2 ticks. The engine a
 for 41 to let the script go on: with these, `frontier_engine_test` runs file 6 and its first walk, its second and the
 pair after them end in the frames `tools/harness/frontier_tower_scene.py` logs (116, 154 and 276 from the scene's
 first frame). Those three extras are fitted to the harness, not read (`guess`). Codes past 0x28 fail.
+
+## Text
+
+The text commands use the field's kind of message box, in the scene's own message bank, and fill its words from the
+scene's own word slots, not the field scripts' buffers. `likely`, from the explainer's reading
+(`~/pt-explainer/out/factory-cmds.txt`, part 3); none of it is run in the harness yet. The engine keeps them in
+`frontier::State` (`boxOpen`, `text`, `words`, `menu`, `yesNo`) for whoever draws the scene; play draws none yet
+(O241).
+
+| Command | Operands | What |
+|---|---|---|
+| 15 | h M | message M in the box (opened if shut) at once; runs on |
+| 16 | h M | message M at the player's text speed; waits until it is all out, not for a key |
+| 17 | h M | as 16, with the printer's flag 1 (`guess`: A hurries it) |
+| 18 | - | the box closes; the game asserts when none is open |
+| 26, 27 | b X, b Y, b R, b B, h V | a menu at tile (X, Y), cursor on row R, B allowed when B is 1; V := 0xEEEE; yields a frame. 26's labels are message bank 361's, 27's the scene's |
+| 28 | h L, h H, h V | a row: label L, H kept (`guess`: a help line), giving V (0xFA kept as -3, 0xFFFD); at most 28 rows |
+| 202 | b E | with 1, the menu's X is its right edge (each menu in file 1 has 202 1) |
+| 29 | - | the menu shows; waits until V is not 0xEEEE: A gives the row's value (sound 0x5DC), B gives 0xFFFE when allowed |
+| 31 | h V, b C | the YES/NO box, cursor on C; waits: V := 0 for YES, 1 for NO or B |
+| 122 | b S, x N | word slot S: N in as many digits as it has |
+| 123, 124 | b S | the player's name; the link partner's |
+| 125 | b S, x M | move M's name (bank 647) |
+| 126 | b S, x P, h F, b C | species P's name (bank 412), with F and C (`guess`: gender and count) |
+| 127 | b S, x E | entry E of bank 624 |
+
+How keys move the cursor (up and down, one row, stopping at the ends; either flips the YES/NO box), that A or B
+answers in the frame it is pressed and the script runs on in that frame, and the number of word slots (8; file 1
+uses 0-5) are `guess`es of the engine's.
 
 ## The Battle Tower's 132
 

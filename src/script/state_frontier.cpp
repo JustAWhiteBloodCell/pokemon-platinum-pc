@@ -127,6 +127,95 @@ void putFactory(std::vector<std::uint8_t> &out, const std::optional<frontier::Fa
 	}
 }
 
+// The box, its word slots, the menu and the YES/NO box (frontier-scripts.md, Text).
+void putText(std::vector<std::uint8_t> &out, const frontier::State &f) {
+	put(out, f.boxOpen ? 1 : 0, 1);
+	put(out, f.text ? 1 : 0, 1);
+	const frontier::BoxText text = f.text.value_or(frontier::BoxText{});
+	put(out, text.entry, 2);
+	put(out, static_cast<std::uint8_t>(text.printing), 1);
+	for (const frontier::Word &w : f.words) {
+		put(out, static_cast<std::uint8_t>(w.kind), 1);
+		put(out, w.value, 2);
+		put(out, w.form, 2);
+		put(out, w.count, 1);
+	}
+	put(out, f.menu ? 1 : 0, 1);
+	const frontier::Menu menu = f.menu.value_or(frontier::Menu{});
+	for (const std::uint8_t v : {menu.x, menu.y, menu.cursor}) {
+		put(out, v, 1);
+	}
+	for (const bool v : {menu.cancels, menu.sharedBank, menu.rightEdge, menu.shown}) {
+		put(out, v ? 1 : 0, 1);
+	}
+	put(out, menu.variable, 2);
+	put(out, menu.rows.size(), 1);
+	for (const frontier::MenuRow &row : menu.rows) {
+		for (const std::uint16_t v : {row.label, row.help, row.value}) {
+			put(out, v, 2);
+		}
+	}
+	put(out, f.yesNo ? 1 : 0, 1);
+	const frontier::YesNo box = f.yesNo.value_or(frontier::YesNo{});
+	put(out, box.variable, 2);
+	put(out, box.cursor, 1);
+}
+
+Result<void> getText(Reader &r, frontier::State &f) {
+	const auto open = r.get(1), hasText = r.get(1);
+	frontier::BoxText text;
+	text.entry = static_cast<std::uint16_t>(r.get(2));
+	const auto printing = r.get(1);
+	bool bad = open > 1 || hasText > 1 || printing > static_cast<std::uint8_t>(frontier::Printing::Hurried);
+	text.printing = static_cast<frontier::Printing>(printing);
+	for (frontier::Word &w : f.words) {
+		const auto kind = r.get(1);
+		bad = bad || kind > static_cast<std::uint8_t>(frontier::WordKind::Bank624Entry);
+		w.kind = static_cast<frontier::WordKind>(kind);
+		w.value = static_cast<std::uint16_t>(r.get(2));
+		w.form = static_cast<std::uint16_t>(r.get(2));
+		w.count = static_cast<std::uint8_t>(r.get(1));
+	}
+	const auto hasMenu = r.get(1);
+	frontier::Menu menu;
+	for (std::uint8_t *v : {&menu.x, &menu.y, &menu.cursor}) {
+		*v = static_cast<std::uint8_t>(r.get(1));
+	}
+	for (bool *v : {&menu.cancels, &menu.sharedBank, &menu.rightEdge, &menu.shown}) {
+		const auto b = r.get(1);
+		bad = bad || b > 1;
+		*v = b == 1;
+	}
+	menu.variable = static_cast<std::uint16_t>(r.get(2));
+	const auto rows = r.get(1);
+	bad = bad || hasMenu > 1 || rows > frontier::kMenuRows;
+	for (std::uint64_t i = 0; i < rows && !bad && !r.past; ++i) {
+		frontier::MenuRow row;
+		for (std::uint16_t *v : {&row.label, &row.help, &row.value}) {
+			*v = static_cast<std::uint16_t>(r.get(2));
+		}
+		menu.rows.push_back(row);
+	}
+	const auto hasBox = r.get(1);
+	frontier::YesNo box;
+	box.variable = static_cast<std::uint16_t>(r.get(2));
+	box.cursor = static_cast<std::uint8_t>(r.get(1));
+	if (bad || hasBox > 1 || box.cursor > 1) {
+		return fail("the script state has a bad Frontier box or menu");
+	}
+	f.boxOpen = open == 1;
+	if (hasText == 1) {
+		f.text = text;
+	}
+	if (hasMenu == 1) {
+		f.menu = std::move(menu);
+	}
+	if (hasBox == 1) {
+		f.yesNo = box;
+	}
+	return {};
+}
+
 Result<void> getFactory(Reader &r, std::optional<frontier::FactoryWork> &factory) {
 	const auto has = r.get(1);
 	frontier::FactoryWork w;
@@ -423,6 +512,7 @@ void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	}
 	saveScene(out, f);
 	putFactory(out, f.factory);
+	putText(out, f);
 }
 
 Result<void> loadFrontier(Reader &r, ScriptState &s) {
@@ -472,7 +562,7 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 		}
 		const auto compared = r.get(1), until = r.get(1), slot = r.get(1), ended = r.get(1);
 		if (compared > static_cast<std::uint8_t>(frontier::Compared::Greater) ||
-			until > static_cast<std::uint8_t>(frontier::Until::Animated) || slot >= frontier::kObjectSlots ||
+			until > static_cast<std::uint8_t>(frontier::Until::YesNo) || slot >= frontier::kObjectSlots ||
 			ended > 1) {
 			return fail("the script state has a bad Frontier script");
 		}
@@ -487,6 +577,9 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 	}
 	if (auto factory = getFactory(r, f.factory); !factory) {
 		return factory;
+	}
+	if (auto text = getText(r, f); !text) {
+		return text;
 	}
 	s.frontier = std::move(f);
 	return {};
