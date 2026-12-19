@@ -604,11 +604,13 @@ rom::Result<void> FieldMenus::openBoxes(const Game &game) {
 		};
 		auto labels = read(kBoxLabelBank, kBoxLabels);
 		auto messages = labels ? read(kBoxMessageBank, kBoxMessages) : std::unexpected(labels.error());
-		if (!messages) {
-			return std::unexpected(messages.error());
+		auto natures = messages ? read(kNatureBank, kNatureNames) : std::unexpected(messages.error());
+		if (!natures) {
+			return std::unexpected(natures.error());
 		}
 		boxLabels_ = std::move(*labels);
 		boxMessages_ = std::move(*messages);
+		boxNatures_ = std::move(*natures);
 	}
 	boxes_.emplace(static_cast<BoxMode>(mode), game.boxesShown());
 	return {};

@@ -96,15 +96,17 @@ The rest is the explainer's reading (`likely`):
 
 Mode 4 (`confirmed` by `tools/harness/box_compare.py`, from box_deposit.py's start with `171 4`, 60 frames after each
 key; the context's area (+ 0xC), side (+ 0xA4) and the two records' species (+ 0xAC + 0x30 × side + 4) read): the app
-opens on the compare panel (area 2) with both records empty, and Up reaches PARTY POKéMON (area 3); A opens the party,
+opens on area 2 with both records empty, and Up reaches PARTY POKéMON (area 3); A opens the party,
 and side 0's record takes member 0 at once; A, A (the menu's first entry) turn the side to 1, whose record takes
 member 0; Right to member 1 refills side 1, side 0 kept; A, A turn the side back to 0, which takes member 1. So the
-side the context names follows the cursor, and SET turns it. Not explained: A on the panel leaves the keys without
-effect (area, side and page stay) until something not yet found ends it.
+side the context names follows the cursor, and SET turns it. Area 2 is the box's title (the explainer, `likely`): A
+there opens its menu (JUMP, WALLPAPER, NAME, CANCEL, message 7), which takes the keys, so the area, side and page
+stayed as A was pressed there in the harness; L, R, Left and Right on it change the box.
 
 The rest is the explainer's reading (`likely`): the menu is SET ON LEFT (label 76) while the side is 0, else SET ON
 RIGHT (77), then WITHDRAW or STORE, MARK and CANCEL. A record holds the species, egg flag, level, the six stats, five
-fields (a `guess`: the contest conditions), the four moves, the name and the nature's name. The panel has three pages
+fields (a `guess`: the contest conditions), the four moves, the name and the nature's name (bank 202, by personality
+mod 25). The panel has three pages
 (+ 0xA5): labels 35-42 with each side's nature, level and stats; a graph (a `guess`: the conditions); label 43 and
 each side's moves. An egg's side shows message 44. The panel's three buttons are touched (a `guess`): the left and
 right sides and the page. Nothing is written but by MARK, WITHDRAW and STORE.

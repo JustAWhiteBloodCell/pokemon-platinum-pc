@@ -17,6 +17,9 @@ namespace pt::apps {
 // is its sim::boxes::Refusal's, but the release's move search, whose message was not read: it shows none.
 inline constexpr std::uint16_t kBoxMessageBank = 19, kBoxLabelBank = 18;
 inline constexpr std::size_t kBoxMessages = 46, kBoxLabels = 80;
+// The nature names compare shows, by nature (personality mod 25).
+inline constexpr std::uint16_t kNatureBank = 202;
+inline constexpr std::size_t kNatureNames = 25;
 inline constexpr std::uint8_t kReleaseAskMessage = 2, kPickMessage = 0, kContinueMessage = 12, kChooseBoxMessage = 19;
 // Move items' messages: the item (in hand, else held), no item, an egg's, "put it in the Bag?", and put there.
 inline constexpr std::uint8_t kItemMessage = 25, kNoItemMessage = 28, kEggItemMessage = 34, kStowAskMessage = 26,
@@ -71,9 +74,9 @@ struct BoxRequest {
 enum class BoxEntry : std::uint8_t {
 	Store, Withdraw, Release, Cancel, Move, Place, Shift, Give, Take, Switch, Bag, SetLeft, SetRight
 };
-// Move, move items and compare's buttons: under the box, PARTY POKéMON and CLOSE; under the party, EXIT; compare's
-// panel under them all.
-enum class BoxButton : std::uint8_t { Party, Close, Exit, Panel };
+// Move, move items and compare's buttons: under the box, PARTY POKéMON and CLOSE; under the party, EXIT; and, in
+// compare, the box's title, where compare opens.
+enum class BoxButton : std::uint8_t { Party, Close, Exit, Title };
 // Compare's pages: stats and moves (the conditions' graph between them is not made).
 enum class ComparePage : std::uint8_t { Stats, Moves };
 // The Pokémon move mode holds: a party member or a slot.
@@ -88,7 +91,8 @@ public:
 	BoxScreen(BoxMode mode, BoxesShown shown);
 	// One frame: the arrows move the cursor (the party's two columns, the box's six, move mode's buttons), L and R
 	// change the box, Confirm opens the menu, picks or presses a button, Cancel puts back what is held, backs out or
-	// asks to continue.
+	// asks to continue. In compare, Menu (the DS's touch panel, docs/design/pc.md) shows the panel and turns its
+	// page, then hides it.
 	void step(const input::Actions &pressed);
 	// The request, once, after a pick asked for it; then the screen waits for answer().
 	[[nodiscard]] std::optional<BoxRequest> request();
@@ -111,10 +115,10 @@ public:
 	[[nodiscard]] std::optional<std::uint8_t> message() const { return message_; }
 	[[nodiscard]] std::optional<std::uint8_t> answerCursor() const { return answerCursor_; }
 	[[nodiscard]] bool ended() const { return ended_; }
-	// Compare's two sides (left, right), the side the cursor's Pokémon fills, and the page.
+	// Compare's two sides (left, right), the side the cursor's Pokémon fills, and the panel's page while it is shown.
 	[[nodiscard]] const std::array<std::optional<Shown>, 2> &compared() const { return compared_; }
 	[[nodiscard]] std::uint8_t side() const { return side_; }
-	[[nodiscard]] ComparePage page() const { return page_; }
+	[[nodiscard]] std::optional<ComparePage> page() const { return page_; }
 
 private:
 	enum class Question : std::uint8_t { Continue, Release, Stow, StowHand };
@@ -163,7 +167,7 @@ private:
 	bool waiting_ = false, ended_ = false;
 	std::array<std::optional<Shown>, 2> compared_{};
 	std::uint8_t side_ = 0;
-	ComparePage page_ = ComparePage::Stats;
+	std::optional<ComparePage> page_;
 };
 
 }  // namespace pt::apps

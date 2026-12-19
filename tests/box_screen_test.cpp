@@ -212,15 +212,17 @@ void items() {
 	PT_CHECK(s.message() == apps::kContinueMessage);
 }
 
-// Compare, as tools/harness/box_compare.py presses: it opens on the panel; Up, A opens the party and side 0 takes
-// member 0; A, A (SET ON LEFT) turns to side 1, which takes member 0 and then follows the cursor to member 1; A, A
-// (SET ON RIGHT) turns back to side 0, which takes member 1. EXIT, five Downs and Down reach the panel, where A turns
-// the page.
+// Compare, as tools/harness/box_compare.py presses: it opens on the box's title; Up, A opens the party and side 0
+// takes member 0; A, A (SET ON LEFT) turns to side 1, which takes member 0 and then follows the cursor to member 1; A,
+// A (SET ON RIGHT) turns back to side 0, which takes member 1. Menu shows the panel, turns its page and hides it; on
+// the title Right changes the box.
 void compares() {
 	const apps::BoxesShown start = shown(2);
 	const apps::Shown first = start.party[0], second = start.party[1];
 	BoxScreen s(apps::BoxMode::Compare, start);
-	PT_CHECK(s.button() == apps::BoxButton::Panel && !s.compared()[0] && !s.compared()[1]);
+	PT_CHECK(s.button() == apps::BoxButton::Title && !s.compared()[0] && !s.compared()[1] && !s.page());
+	press(s, Action::Right);
+	PT_CHECK(s.shown().box == 1 && s.button() == apps::BoxButton::Title);
 	press(s, Action::Up);
 	PT_CHECK(s.button() == apps::BoxButton::Party);
 	press(s, Action::Confirm);
@@ -235,17 +237,12 @@ void compares() {
 	PT_CHECK(s.menu()[0] == apps::BoxEntry::SetRight);
 	press(s, Action::Confirm);
 	PT_CHECK(s.side() == 0 && s.compared()[0] == second && s.compared()[1] == second);
-	for (int i = 0; i < 3; ++i) {
-		press(s, Action::Down);
-	}
-	press(s, Action::Confirm);
-	PT_CHECK(!s.inParty());
-	for (int i = 0; i < 6; ++i) {
-		press(s, Action::Down);
-	}
-	PT_CHECK(s.button() == apps::BoxButton::Panel && s.page() == apps::ComparePage::Stats);
-	press(s, Action::Confirm);
+	press(s, Action::Menu);
+	PT_CHECK(s.page() == apps::ComparePage::Stats);
+	press(s, Action::Menu);
 	PT_CHECK(s.page() == apps::ComparePage::Moves);
+	press(s, Action::Menu);
+	PT_CHECK(!s.page());
 }
 
 int main() {

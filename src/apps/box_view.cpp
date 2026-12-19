@@ -25,7 +25,7 @@ constexpr std::int64_t kMessageX = 0, kMessageY = 128, kLineH = 16;
 // cursor's framed again; what is held is a filled square at the top right.
 constexpr std::int64_t kButtonY = 160, kButtonW = 64, kButtonH = 16, kPartyButtonX = 48, kCloseButtonX = 144,
 					   kExitButtonX = 96, kHeldX = 216, kHeldY = 8, kMoveNameX = 96;
-// Compare's panel, while the cursor is on it: a window over the grid, the row labels left, then each side's column;
+// Compare's panel, while it is shown: a window over the grid, the row labels left, then each side's column;
 // the moves page lists each side's four moves under its name.
 constexpr std::int64_t kPanelY = 24, kPanelRowsY = 24, kPanelLeftX = 80, kPanelSideW = 72, kMovesSideW = 112;
 constexpr std::uint32_t kPanelRows = 20;
@@ -138,7 +138,7 @@ void writeMessageLine(const Pen &pen, std::uint8_t message, std::int64_t x, std:
 void drawCompare(render::Picture &out, const Pen &pen, const BoxScreen &s) {
 	render::Picture window = menuWindow(*pen.look.art, kWindowColumns - 2, kPanelRows);
 	const Pen in{window, pen.look};
-	const bool stats = s.page() == ComparePage::Stats;
+	const bool stats = s.page() == ComparePage::Stats;  // else the moves
 	const std::int64_t sideW = stats ? kPanelSideW : kMovesSideW, firstX = stats ? kPanelLeftX : kTileSize;
 	if (stats) {
 		for (std::size_t r = 0; r < kCompareRows; ++r) {
@@ -244,7 +244,7 @@ render::Picture boxPicture(const BoxLook &look, const BoxScreen &s) {
 	if (s.mode() >= BoxMode::Move) {
 		drawButtons(pen, s);
 	}
-	if (s.button() == BoxButton::Panel) {
+	if (s.page()) {
 		drawCompare(out, pen, s);
 	}
 	if (!s.menu().empty()) {

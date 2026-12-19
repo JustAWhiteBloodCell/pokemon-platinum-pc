@@ -12,8 +12,8 @@ using sim::boxes::kBoxSlots;
 using sim::boxes::kPartyLimit;
 
 constexpr std::uint8_t kPartyColumns = 2, kBoxColumns = 6, kYes = 0, kNo = 1;
-// The cursor on the buttons under the box: PARTY POKéMON, CLOSE and compare's panel.
-constexpr std::uint8_t kPartyButton = kBoxSlots, kCloseButton = kBoxSlots + 1, kPanel = kBoxSlots + 2;
+// The cursor on the buttons under the box, PARTY POKéMON and CLOSE, and on compare's box title.
+constexpr std::uint8_t kPartyButton = kBoxSlots, kCloseButton = kBoxSlots + 1, kTitle = kBoxSlots + 2;
 
 bool pressed(const input::Actions &p, Action a) { return input::has(p, a); }
 
@@ -29,7 +29,7 @@ std::optional<std::uint8_t> messageOf(sim::boxes::Refusal r) {
 
 BoxScreen::BoxScreen(BoxMode mode, BoxesShown shown)
 	: mode_(mode), shown_(std::move(shown)), inParty_(mode == BoxMode::Deposit),
-	  cursor_(mode == BoxMode::Compare ? kPanel : 0) {}
+	  cursor_(mode == BoxMode::Compare ? kTitle : 0) {}
 
 std::vector<BoxScreen::Entry> BoxScreen::entries() const {
 	const Entry cancelling{BoxEntry::Cancel, &BoxScreen::cancel};
@@ -76,7 +76,7 @@ std::optional<BoxButton> BoxScreen::button() const {
 	if (cursor_ < kBoxSlots) {
 		return std::nullopt;
 	}
-	return cursor_ == kPartyButton ? BoxButton::Party : cursor_ == kCloseButton ? BoxButton::Close : BoxButton::Panel;
+	return cursor_ == kPartyButton ? BoxButton::Party : cursor_ == kCloseButton ? BoxButton::Close : BoxButton::Title;
 }
 
 std::uint16_t BoxScreen::index() const {
@@ -98,6 +98,11 @@ const Shown *BoxScreen::pokemon() const {
 
 void BoxScreen::step(const input::Actions &p) {
 	if (ended_ || waiting_) {
+		return;
+	}
+	if (mode_ == BoxMode::Compare && pressed(p, Action::Menu)) {
+		page_ = !page_ ? std::optional{ComparePage::Stats}
+					   : *page_ == ComparePage::Stats ? std::optional{ComparePage::Moves} : std::nullopt;
 		return;
 	}
 	// The menu and the chooser show their message beside them; any other message waits for A or B.
@@ -164,14 +169,18 @@ void BoxScreen::moveCursor(const input::Actions &p) {
 
 void BoxScreen::moveOnButtons(const input::Actions &p) {
 	const BoxButton b = *button();
-	if (pressed(p, Action::Up) && b == BoxButton::Panel) {
+	if (pressed(p, Action::Up) && b == BoxButton::Title) {
 		cursor_ = kPartyButton;
 	} else if (pressed(p, Action::Up)) {
 		cursor_ = static_cast<std::uint8_t>(b == BoxButton::Exit	? kPartyLimit - kPartyColumns
 											: b == BoxButton::Party ? kBoxSlots - kBoxColumns
 																	: kBoxSlots - 1);
 	} else if (pressed(p, Action::Down) && mode_ == BoxMode::Compare && b != BoxButton::Exit) {
-		cursor_ = kPanel;
+		cursor_ = kTitle;
+	} else if (b == BoxButton::Title && (pressed(p, Action::Left) || pressed(p, Action::Right) ||
+										  pressed(p, Action::L) || pressed(p, Action::R))) {
+		const bool on = pressed(p, Action::Right) || pressed(p, Action::R);
+		shown_.box = static_cast<std::uint8_t>((shown_.box + (on ? 1 : kBoxCount - 1)) % kBoxCount);
 	} else if ((b == BoxButton::Party || b == BoxButton::Close) &&
 			   (pressed(p, Action::Left) || pressed(p, Action::Right))) {
 		cursor_ = b == BoxButton::Party ? kCloseButton : kPartyButton;
@@ -191,10 +200,8 @@ void BoxScreen::press(BoxButton b) {
 	case BoxButton::Close:
 		leave();
 		break;
-	case BoxButton::Panel:
-		// The game turns the page by touch only (re, Compare); A on the panel does it here.
-		page_ = page_ == ComparePage::Stats ? ComparePage::Moves : ComparePage::Stats;
-		break;
+	case BoxButton::Title:
+		break;  // the title's menu (JUMP, WALLPAPER, NAME) is not made
 	}
 }
 

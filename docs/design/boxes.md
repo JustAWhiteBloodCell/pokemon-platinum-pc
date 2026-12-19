@@ -76,11 +76,13 @@ game. It takes a `BoxesShown` (each slot's and member's species, form and egg) a
   "Continue Box operations?" can be asked.
 - The item in hand is `BoxesShown::hand`; play keeps it (`Game::boxHand_`) while the screen is open, as the game
   keeps it in the app's context, not the save. The screen cannot close with one, and `closeBoxes` refuses it.
-- Compare opens on its panel, under PARTY POKéMON and CLOSE (Up leaves it, Down from them returns). It has two sides,
-  left and right; the cursor's Pokémon fills the side `side()` names as the cursor moves. The menu is SET ON LEFT (or
-  RIGHT, by the side), STORE in the party or WITHDRAW in the box, and CANCEL; SET turns the side, and the new side
-  takes the cursor's Pokémon. The game turns the panel's page by touch only; here A on the panel turns it, between
-  the stats and the moves (the conditions' graph is not made).
+- Compare opens on the box's title (L, R, Left and Right change the box; its menu, JUMP, WALLPAPER and NAME, is not
+  made), Up from it reaches PARTY POKéMON and Down from the buttons returns. It has two sides, left and right; the
+  cursor's Pokémon fills the side `side()` names as the cursor moves. The menu is SET ON LEFT (or RIGHT, by the side),
+  STORE in the party or WITHDRAW in the box, and CANCEL; SET turns the side, and the new side takes the cursor's
+  Pokémon. The game shows the sides on the touch screen, its page turned by touch only; here Menu (the DS's X) shows
+  the panel, turns it to the moves and hides it again (docs/design/pc.md: every touch-only action gets a key). The
+  conditions' graph between the pages is not made.
 
 `box_screen_test` checks it on a synthetic party and box.
 
@@ -89,11 +91,11 @@ game. It takes a `BoxesShown` (each slot's and member's species, form and egg) a
 `boxPicture` (`box_view.h`) is a stand-in, not the game's: one menu window over the screen, in the game's font, with
 bank 18's labels ("BOX n", the menu's words, Yes and No) and bank 19's messages. The party is its names in two
 columns; the box is six by five cells, a filled square for a Pokémon and an outline for an empty slot, the cursor's
-cell framed and its name below (in move mode, right of the title). With the cursor on compare's panel, a window over
-the grid shows both sides: the stats page's labels (bank 18's 35-42) and each side's name, level and stats, or the
-moves page's header (43) and each side's moves; an egg's side shows message 44. The menu and the box chooser are a
-window at the bottom right, the message a window left of it, YES/NO where the field's YES/NO menu stands. It is not
-compared with the game's.
+cell framed and its name below (in move mode, right of the title). While compare's panel is shown, a window over the
+grid shows both sides: the stats page's labels (bank 18's 35-42) and each side's name, nature (bank 202), level and
+stats, or the moves page's header (43) and each side's moves; an egg's side shows message 44. The menu and the box
+chooser are a window at the bottom right, the message a window left of it, YES/NO where the field's YES/NO menu
+stands. It is not compared with the game's.
 
 ## Play
 
@@ -121,7 +123,7 @@ values.
 
 - The game's picture (graphic/box.narc, the Pokémon icons), sounds and the app's timings.
 - SUMMARY, ITEM and MARK in the menu; the box title's arrows.
-- Compare: the nature's name (its bank is not known yet), the conditions' graph, the game's panel.
+- Compare: the conditions' graph, the game's panel, the box title's menu.
 - Move items: GIVE from the Bag (the game opens the Bag there) and INFO; Arceus' form by its plate. The item menu's
   CANCEL uses the pick menu's label.
 - Move mode's buttons are framed boxes without their pictures' words; a held Pokémon is a square at the top right.

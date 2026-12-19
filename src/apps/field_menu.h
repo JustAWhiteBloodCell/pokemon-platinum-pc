@@ -596,7 +596,7 @@ private:
 	std::shared_ptr<const render::Texture> learnTexture_;
 	std::optional<rom::Error> learnError_;
 	std::optional<BoxScreen> boxes_;
-	std::vector<formats::Message> boxLabels_, boxMessages_;  // banks 18 and 19, read as the screen first opens
+	std::vector<formats::Message> boxLabels_, boxMessages_, boxNatures_;  // banks 18, 19 and 202, read on first open
 	std::shared_ptr<const render::Texture> boxTexture_;
 	bool boxesEnded_ = false;
 	std::optional<rom::Error> boxError_;
