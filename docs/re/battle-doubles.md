@@ -276,6 +276,12 @@ battle, 27 of 108; with the battler across read in place of the target, 45 of 10
 
 **Not measured, refused by the engine:** two battlers with Pressure in a double battle.
 
+**Blizzard.** In a double battle Blizzard (battle-moves.md, Thunder and Blizzard) strikes both foes as a spread
+move: for each foe the draws of a single battle (accuracy, critical hit, roll, the freeze chance), and in hail it hits
+both whatever the accuracy draw gave. `confirmed` by `battle_doubles.py`'s blizz cases: player battler 0's beside
+Tackle with player battler 2 using Hail or Tackle, and Magnemite's beside Tackle with Ralts' Tackle and Growl, six
+turns: 10 cases, 60 of 60 turns the same. Without the sure hit in hail, 50 of 60.
+
 ## Multi battles
 
 Command 672 (Jubilife's script 4) starts a battle of type 0x4B: the player and a partner trainer against two

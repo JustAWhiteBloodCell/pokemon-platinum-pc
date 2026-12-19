@@ -726,6 +726,18 @@ TOXIC_SPIKES = 390
 CASES.update({f"tspikes-player{k}": Case((0xBF400000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
                                          {**moves(0, TOXIC_SPIKES, 33), **moves(2, 33, 33), **PLAIN_FOES, **SOLID})
               for k in range(6)})
+# Blizzard (59, effect 260; battle-moves.md, Thunder and Blizzard) at both foes: for player battler 0 beside Tackle,
+# with player battler 2's Hail or Tackle; and for Magnemite beside Tackle with Ralts' Tackle and Growl. Six turns at
+# 300 HP.
+BLIZZARD, HAIL = 59, 258
+CASES.update({
+	**{f"blizz-player{k}": Case((0xC1000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                            {**moves(0, BLIZZARD, 33), **moves(2, HAIL if k % 2 else 33, 33), **PLAIN_FOES, **SOLID})
+	   for k in range(6)},
+	**{f"blizz-foes{k}": Case((0xC1100000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                          {**PLAYER, **moves(1, BLIZZARD, 33), **moves(3, 33, 45), **SOLID})
+	   for k in range(4)},
+})
 # Storm Drain (114; battle-doubles.md, Lightning Rod): Water Gun (55) beside Tackle for player battler 0 with the
 # ability on Magnemite, on Ralts or on player battler 2. Six turns at 300 HP.
 STORM_DRAIN, WATER_GUN = 114, 55

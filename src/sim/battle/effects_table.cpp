@@ -334,8 +334,8 @@ const std::array<std::pair<Effect, const Family *>, 211> kFamilies{{
 	{Effect::BatonPass, &kBatonFamily},
 }};
 
-// Damage-family effects played in a single battle only (battle-moves.md: Surf; Assurance; Thunder and Blizzard).
-constexpr std::array kSinglesDamage{Effect::Surf, Effect::Assurance, Effect::Blizzard};
+// Damage-family effects played in a single battle only (battle-moves.md: Surf; Assurance).
+constexpr std::array kSinglesDamage{Effect::Surf, Effect::Assurance};
 
 Battles battlesOf(const Move &m) {
 	const Family *f = familyOf(m);
