@@ -92,6 +92,14 @@ void saveScene(std::vector<std::uint8_t> &out, const frontier::State &f) {
 	put(out, fade.steps, 2);
 	put(out, fade.stepFrames, 2);
 	put(out, fade.elapsed, 4);
+	put(out, f.moves.size(), 1);
+	for (const frontier::Move &move : f.moves) {
+		put(out, move.person, 2);
+		put(out, move.left, 4);
+	}
+	put(out, f.frame, 8);
+	put(out, f.movedOn, 8);
+	put(out, f.movedThen, 1);
 	put(out, f.request ? 1 : 0, 1);
 	put(out, f.request ? f.request->scene : 0, 1);
 	put(out, f.request ? f.request->entry : 0, 2);
@@ -160,6 +168,17 @@ Result<void> loadScene(Reader &r, frontier::State &f) {
 	if (faded == 1) {
 		f.fade = fade;
 	}
+	const auto moves = r.get(1);
+	if (moves > frontier::kPersonSlots) {
+		return fail("the script state has too many Frontier movements");
+	}
+	for (std::uint64_t i = 0; i < moves && !r.past; ++i) {
+		const auto person = static_cast<std::uint16_t>(r.get(2));
+		f.moves.push_back(frontier::Move{person, static_cast<std::uint32_t>(r.get(4))});
+	}
+	f.frame = r.get(8);
+	f.movedOn = r.get(8);
+	f.movedThen = static_cast<std::uint8_t>(r.get(1));
 	const auto requested = r.get(1), scene = r.get(1), entry = r.get(2);
 	if (requested > 1 || scene >= frontier::kSceneCount) {
 		return fail("the script state has a bad Frontier scene request");
@@ -255,7 +274,7 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 		}
 		const auto compared = r.get(1), until = r.get(1), ended = r.get(1);
 		if (compared > static_cast<std::uint8_t>(frontier::Compared::Greater) ||
-			until > static_cast<std::uint8_t>(frontier::Until::Frame) || ended > 1) {
+			until > static_cast<std::uint8_t>(frontier::Until::Moved) || ended > 1) {
 			return fail("the script state has a bad Frontier script");
 		}
 		c.compared = static_cast<frontier::Compared>(compared);

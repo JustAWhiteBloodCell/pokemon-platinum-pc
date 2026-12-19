@@ -30,6 +30,7 @@ enum class Until : std::uint8_t {
 	Nothing = 0,
 	Fade = 1,  // 20: the scene's fade to be over
 	Frame = 2,  // one frame more than a yield (56)
+	Moved = 3,  // 41: every movement 40 started to be over
 };
 
 // The scene's people, looks and objects (frontier-scripts.md, Scene commands): the bounds the game asserts on.
@@ -75,6 +76,13 @@ struct Fade {
 inline constexpr std::uint32_t kFadeTail = 3;
 constexpr std::uint32_t fadeFrames(const Fade &f) { return 2u * f.steps * f.stepFrames + kFadeTail; }
 
+// A movement 40 started: the person and the frames until 41 may let the script go on.
+struct Move {
+	std::uint16_t person = 0;
+	std::uint32_t left = 0;
+	bool operator==(const Move &) const = default;
+};
+
 // The scene 4 asked to go to, and its operand B (a `guess`: the entry of the new file to start).
 struct SceneRequest {
 	std::uint8_t scene = 0;
@@ -108,6 +116,10 @@ struct State {
 	std::array<std::optional<SceneObject>, kObjectSlots> objects{};
 	std::uint8_t animating = 0;  // bit S: 51 waits on slot S's animation
 	std::optional<Fade> fade;
+	std::vector<Move> moves;  // at most one per person
+	std::uint64_t frame = 0;  // frames the scene has stepped, so 40 knows which movements started in the same frame
+	std::uint64_t movedOn = 0;  // the frame of the last 40, and how many 40s ran in it
+	std::uint8_t movedThen = 0;
 	std::optional<SceneRequest> request;  // 4's, for whoever runs the engine to make
 	std::vector<std::uint16_t> sounds;  // the sound effects 85 started, for whoever plays them to take
 

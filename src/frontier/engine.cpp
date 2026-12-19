@@ -208,6 +208,8 @@ Result<bool> waitOver(const State &state, const Context &c) {
 		return !state.fade || state.fade->elapsed >= fadeFrames(*state.fade);
 	case Until::Frame:
 		return false;
+	case Until::Moved:
+		return state.moves.empty();
 	}
 	return fail(std::format("frontier script file {}: a wait of kind {} is not played", state.file,
 							static_cast<int>(c.until)));
@@ -220,6 +222,11 @@ Result<void> step(State &state, script::ScriptState &field, const Commands &comm
 	if (state.fade && state.fade->elapsed < fadeFrames(*state.fade)) {
 		++state.fade->elapsed;
 	}
+	++state.frame;
+	for (Move &move : state.moves) {
+		--move.left;
+	}
+	std::erase_if(state.moves, [](const Move &move) { return move.left == 0; });
 	for (std::size_t i = 0; i < state.contexts.size() && !state.closed && !state.request; ++i) {
 		Context &c = state.contexts[i];
 		if (c.ended) {

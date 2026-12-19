@@ -324,9 +324,83 @@ void scene() {
 	PT_CHECK(refused);
 }
 
+// The Battle Tower's first scene (708 5, file 6) with the field's 0x40DC at 1, run in the engine: its first walk,
+// its second, and the pair that follows (the explainer's movement ticks) let the script go on in the frames
+// tools/harness/frontier_tower_scene.py logs, counted from the scene's first frame. 132 and 51 are not played yet:
+// 132 gives 0 and 51 holds the 42 frames the harness saw.
+void towerWalks() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		return;
+	}
+	auto image = rom::Image::load(path);
+	if (!image) {
+		return;
+	}
+	fs::Tree tree(*image);
+	auto table = rom::codeAt(*image, kScenes, formats::frontier::kSceneCount * formats::frontier::kSceneStride);
+	auto row = table ? formats::frontier::sceneAt(*table, 5) : std::unexpected(table.error());
+	auto file = row ? tree.member("frontier/script/fr_script.narc", row->file) : std::unexpected(row.error());
+	PT_CHECK(file.has_value());
+	if (!file) {
+		return;
+	}
+	constexpr std::uint16_t kTowerOperation = 132, kWaitAnimation = 51, kSlotOperand = 2;
+	constexpr int kAnimationFrames = 42;
+	std::vector<std::pair<int, std::uint16_t>> ran;
+	int frame = 0, held = 0;
+	Commands commands = Commands::engine();
+	for (std::uint16_t id = 0; id < formats::frontier::kCommandCount; ++id) {
+		const Commands::Meaning *meaning = commands.find(id);
+		Commands::Meaning logged = [&, id, played = meaning ? *meaning : Commands::Meaning{}](Machine &m) {
+			ran.emplace_back(frame, id);
+			if (id == kTowerOperation) {
+				auto skip = m.u16().and_then([&](std::uint16_t) { return m.value(); });
+				auto out = skip ? m.variable() : std::unexpected(skip.error());
+				return out ? (**out = 0, Result<Flow>(Flow::Continue)) : Result<Flow>(std::unexpected(out.error()));
+			}
+			if (id == kWaitAnimation) {
+				if (++held <= kAnimationFrames) {
+					m.context().pc -= kSlotOperand + 2;
+					return Result<Flow>(Flow::Yield);
+				}
+				held = 0;
+				return m.value() ? Result<Flow>(Flow::Continue) : Result<Flow>(std::unexpected(Error{"51"}));
+			}
+			return played ? played(m) : Result<Flow>{std::unexpected(Error{"no meaning", id, true})};
+		};
+		commands.set(id, logged);
+	}
+	script::ScriptState field;
+	PT_CHECK(script::setVariable(field, 0x40DC, 1).has_value());
+	script::Input input;
+	input.fieldSeed = 0;
+	auto state = begin(5, *row, *file);
+	for (; state && frame < 300; ++frame) {
+		if (!step(*state, field, commands, *file, kCommandsPerFrame, &input)) {
+			break;
+		}
+	}
+	// The frame of the first command run after each 41, and of the first 40.
+	std::vector<int> after41;
+	for (std::size_t i = 1; i < ran.size(); ++i) {
+		if (ran[i - 1].second == command::kWaitMoves) {
+			after41.push_back(ran[i].first);
+		}
+	}
+	const auto first40 = std::ranges::find(ran, command::kMove, &std::pair<int, std::uint16_t>::second);
+	PT_CHECK(first40 != ran.end() && first40->first == 58);
+	PT_CHECK(after41.size() >= 3 && after41[0] == 116 && after41[1] == 154 && after41[2] == 276);
+	if (after41.size() >= 3) {
+		std::printf("frontier_engine_test: the Tower's walks end at %d, %d, %d (harness 116, 154, 276)\n", after41[0],
+					after41[1], after41[2]);
+	}
+}
+
 }  // namespace
 
 int main() {
+	towerWalks();
 	scene();
 	flow();
 	refusals();

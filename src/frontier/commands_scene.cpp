@@ -2,6 +2,7 @@
 // scene (frontier-scripts.md, Scene commands).
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <string>
 #include <utility>
@@ -207,8 +208,84 @@ Result<Flow> onRemovePerson(Machine &m) {
 	if (at == people.end()) {
 		return fail(std::format("no person {:#x}", *id));
 	}
+	if (std::ranges::find(m.state().moves, *id, &Move::person) != m.state().moves.end()) {
+		return fail(std::format("person {:#x} is still moving", *id));
+	}
 	at->reset();
 	return Flow::Continue;
+}
+
+// The movement lists' timing (frontier-scripts.md, Movement): the scene's people step every second frame (a tick),
+// and each code takes its family's ticks per repeat. The waits take their ticks once, whatever the count; 0x27 and
+// 0x28 take none. Faces take 2 ticks, which fits the harness's walks (a `guess`).
+constexpr std::uint32_t kTickFrames = 2, kEndTicks = 2, kFaceTicks = 2, kResumeFrames = 2;
+constexpr std::uint16_t kFaceLast = 0x03, kWaitFirst = 0x20, kWaitLast = 0x26, kShowCode = 0x27, kHideCode = 0x28;
+constexpr std::array<std::uint8_t, 7> kFamilyTicks{8, 16, 4, 8, 16, 2, 4};  // codes 0x04-0x1F, four to a family
+constexpr std::array<std::uint8_t, 7> kWaitTicks{1, 2, 4, 8, 15, 16, 32};   // codes 0x20-0x26
+
+Result<std::uint32_t> movementTicks(std::uint16_t code, std::uint16_t count) {
+	constexpr std::uint16_t kFamilyCodes = 4, kFirstFamily = 0x04;
+	if (code <= kFaceLast) {
+		return std::uint32_t{kFaceTicks} * count;
+	}
+	if (code < kWaitFirst) {
+		return std::uint32_t{kFamilyTicks[static_cast<std::size_t>((code - kFirstFamily) / kFamilyCodes)]} * count;
+	}
+	if (code <= kWaitLast) {
+		return kWaitTicks[static_cast<std::size_t>(code - kWaitFirst)];
+	}
+	if (code == kShowCode || code == kHideCode) {
+		return 0u;
+	}
+	return fail(std::format("movement code {:#x} the engine does not time", code));
+}
+
+// 40 (x id, w): the person starts the movement list at the end of the command plus w; the script goes on. Each 40
+// after the first in one frame starts a tick later (a `guess` that fits the harness).
+Result<Flow> onMove(Machine &m) {
+	auto id = m.value();
+	auto relative = id ? m.s32() : std::unexpected(id.error());
+	if (!relative) {
+		return std::unexpected(relative.error());
+	}
+	State &s = m.state();
+	const auto &people = s.people;
+	if (std::ranges::none_of(people, [&](const std::optional<Person> &p) { return p && p->id == *id; })) {
+		return fail(std::format("no person {:#x} to move", *id));
+	}
+	if (std::ranges::find(s.moves, *id, &Move::person) != s.moves.end()) {
+		return fail(std::format("person {:#x} is already moving", *id));
+	}
+	std::int64_t at = std::int64_t{m.context().pc} + *relative;
+	std::uint32_t ticks = kEndTicks;
+	for (;;) {
+		if (at < 0 || !rom::fits(m.file(), static_cast<std::size_t>(at), 2)) {
+			return fail("a movement list outside the file");
+		}
+		const std::uint16_t code = rom::le16(m.file(), static_cast<std::size_t>(at));
+		if (code == kListEnd) {
+			break;
+		}
+		if (!rom::fits(m.file(), static_cast<std::size_t>(at), 4)) {
+			return fail("a movement list outside the file");
+		}
+		auto add = movementTicks(code, rom::le16(m.file(), static_cast<std::size_t>(at) + 2));
+		if (!add) {
+			return std::unexpected(add.error());
+		}
+		ticks += *add;
+		at += 4;
+	}
+	s.movedThen = s.movedOn == s.frame ? static_cast<std::uint8_t>(s.movedThen + 1) : 0;
+	s.movedOn = s.frame;
+	s.moves.push_back(Move{*id, kTickFrames * (ticks + s.movedThen) + kResumeFrames});
+	return Flow::Continue;
+}
+
+// 41: the script waits until every movement is over.
+Result<Flow> onWaitMoves(Machine &m) {
+	m.context().until = Until::Moved;
+	return Flow::Yield;
 }
 
 // 42 (W): each record, a graphics set of frontier_obj.narc (x), is loaded.
@@ -380,6 +457,8 @@ void addScene(Commands &c) {
 	c.set(command::kDropLook, onDropLook);
 	c.set(command::kAddPeople, onAddPeople);
 	c.set(command::kRemovePerson, onRemovePerson);
+	c.set(command::kMove, onMove);
+	c.set(command::kWaitMoves, onWaitMoves);
 	c.set(command::kLoadSets, onLoadSets);
 	c.set(command::kDropSet, onDropSet);
 	c.set(command::kAddObjects, onAddObjects);

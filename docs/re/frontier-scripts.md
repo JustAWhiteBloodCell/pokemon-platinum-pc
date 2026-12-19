@@ -149,7 +149,9 @@ The engine keeps what each command sets in `frontier::State` and draws none of i
 | 34 | W | loads each listed look (x) with a variant (b), unless loaded; 0xEEEE the player's, 0xEEEF a link player's. The next command runs one frame later | order and frame `confirmed` |
 | 35 | x | drops a look | `likely` |
 | 36 | W | puts each listed person in the scene: id (x), look (x, loaded by 34), a byte, x (h), y (h), a pose byte and a kept byte, one more byte for a 0xEEEF look; the player takes slot 31 of 32 | `likely` |
-| 37 | x | removes the person with that id | `likely` |
+| 37 | x | removes the person with that id; the game asserts if it is moving | `likely` |
+| 40 | x id, w | the person starts the movement list at the end of the command plus w; the script goes on | `likely` |
+| 41 | - | the script waits until every movement is over (timing below) | timing `confirmed` |
 | 42 | W | loads each listed graphics set of frontier_obj.narc (x) | `likely` |
 | 43 | x | drops a set | `likely` |
 | 44 | W | makes each listed object: set, x, y, sequence (x each), then T and slot S (b); 51 waits on S when T is 1 | `likely` |
@@ -160,7 +162,16 @@ The engine keeps what each command sets in `frontier::State` and draws none of i
 | 85 | x | a sound effect starts; the script goes on | `likely` |
 
 The game asserts on a full table of looks (24), people (32) or objects (8), a slot taken or empty, and a look or set
-not loaded; the engine fails there. Not played yet: 40 and 41 (a person's movement list, and the wait for every
-movement to end: 41 held 58 frames in the harness's first walk), 51 (the wait for a slot's animation: 42 frames for
-file 6's first), 87 (the wait for a sound), and the change of scene 4 asks for. 56 going on two frames later while
-34 goes on in one is measured, not explained.
+not loaded; the engine fails there. Not played yet: 51 (the wait for a slot's animation: 42 frames for file 6's
+first), 87 (the wait for a sound), and the change of scene 4 asks for. 56 going on two frames later while 34 goes on
+in one is measured, not explained.
+
+**Movement.** The scene's people step every second frame, a tick (the explainer's reading of overlay 63 and the
+action table at overlay 104 + 0x022419A0, `~/pt-explainer/out/frontier-movement-timing.txt`). Ticks per repeat, by
+code: 0x04-0x07 a walk of 8, 0x08-0x0B 16, 0x0C-0x0F 4; 0x10-0x13 a step in place of 8, 0x14-0x17 16, 0x18-0x1B 2,
+0x1C-0x1F 4; 0x20-0x26 waits of 1, 2, 4, 8, 15, 16 and 32 ticks, once whatever the count; 0x27 and 0x28 none (they
+show and hide the person, a `guess`). The list's end takes 2 ticks. The engine also counts 2 ticks for a face (codes
+0-3; the explainer reads them as instant), one more tick for each 40 after the first in the same frame, and 2 frames
+for 41 to let the script go on: with these, `frontier_engine_test` runs file 6 and its first walk, its second and the
+pair after them end in the frames `tools/harness/frontier_tower_scene.py` logs (116, 154 and 276 from the scene's
+first frame). Those three extras are fitted to the harness, not read (`guess`). Codes past 0x28 fail.
