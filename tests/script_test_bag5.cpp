@@ -569,4 +569,19 @@ void bag5() {
 			PT_CHECK(script::variable(s, 0x8000) == k.answer);
 		}
 	}
+	// 477 2 (tools/harness/script_tower_reset.py): the game resets, so the script waits on the reset screen for good.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(477).u16(2).u16(0).u16(0).op(40).u16(0x8000).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(s.screen == script::Screen::Reset);
+		for (int frame = 0; frame < 3; ++frame) {
+			PT_CHECK(script::step(s, commands, one(file), in));
+		}
+		PT_CHECK(s.screen == script::Screen::Reset && script::variable(s, 0x8000) == 0);
+	}
 }

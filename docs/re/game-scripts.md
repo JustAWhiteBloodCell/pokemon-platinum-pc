@@ -345,6 +345,8 @@ with neither would see it, so the desks end their talk and the commands past the
 With those answers 515 (9001's walk to the Colosseum, only after 242 or 243 gives 2) and 163 (9202, only with Wi-Fi
 friends; 676 gives 0 on any save play makes) are not reached; `pt_story` counts them as unreachable, not refused.
 339 (9003's warp to the Union Room) is reached after a save with no link test; play stays at the desk instead.
+The Battle Tower's link messages, 481 and 482, are reached only past 242 or 243 giving 2 too, and `pt_story` counts
+them the same way ([400-499.md](script-commands/400-499.md), Commands 481 and 482).
 
 ## The queue, read statically
 

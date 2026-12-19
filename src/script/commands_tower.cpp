@@ -467,6 +467,12 @@ Result<Flow> onTower(Machine &m) {
 		auto set = setFlag(m.state(), kTowerReturnFlag, false);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	}
+	case TowerCase::Reset:
+		// The game resets (tools/harness/script_tower_reset.py): the script never goes on, and play goes to the title.
+		m.state().screenFrames = 0;
+		m.state().screen = Screen::Reset;
+		m.context().until = Until::Screen;
+		return Flow::Yield;
 	case TowerCase::PartyMakesTeam: {
 		if (value == 0 && !tower) {
 			return fail("477 1 0 asks for the team's size, and there is no work block");

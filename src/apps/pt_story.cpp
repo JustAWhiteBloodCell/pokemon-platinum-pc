@@ -229,8 +229,10 @@ constexpr rom::CodeTable kFrontierScenes{104, 0x116B4};
 class ScriptScan {
 	// Reached only past a link, which play's answers to 242, 243, 569 and 675 never give (game-scripts.md, The link
 	// desks with no link): 515, the walk to the Colosseum, and 163, a Wi-Fi friend's. Reached only after Pal Park's
-	// catching game, which needs six Pokémon moved from another game (story-order.md, Pal Park): 597 and 598.
-	static constexpr std::array<std::uint16_t, 4> kUnreached{515, 163, 597, 598};
+	// catching game, which needs six Pokémon moved from another game (story-order.md, Pal Park): 597 and 598. The
+	// Battle Tower's link messages, 481 and 482, reached only past 242 or 243 giving 2 or in mode 3, which follows
+	// them (script-commands/400-499.md, Commands 481 and 482).
+	static constexpr std::array<std::uint16_t, 6> kUnreached{515, 163, 597, 598, 481, 482};
 	// Commands whose handler fails for want of an input play's scriptInput leaves empty (script/runner.h, Input):
 	// each is named "script command N needs Input::X".
 	struct Needs {

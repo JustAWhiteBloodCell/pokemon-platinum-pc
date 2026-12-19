@@ -233,14 +233,15 @@ bool serveAtOnce(script::ScriptState &scripts) {
 	using script::Screen;
 	constexpr std::array kServed{Screen::Overlay121, Screen::Phrase,	Screen::PhraseWord, Screen::PhraseWords,
 								 Screen::Autograph,	 Screen::GameClear, Screen::Hatch,		Screen::MoveLearn,
-								 Screen::ContestStage, Screen::Boxes};
+								 Screen::ContestStage, Screen::Boxes,	   Screen::Reset};
 	// 171's screen is made for its five modes (docs/design/boxes.md); a mode past them closes at once.
 	const bool boxesNotMade = scripts.screen == Screen::Boxes &&
 							  scripts.screenWords[0] > static_cast<std::uint16_t>(apps::BoxMode::Compare);
 	if (scripts.screen && (!std::ranges::contains(kServed, *scripts.screen) || boxesNotMade)) {
 		// 800's swirl is drawn and the runner ends it; 782's, 579's, 580's, 299's, 428's and 548's are served
 		// (closePhrase, closeAutograph, closeHatch, closeMoveLearn), and 171's (closeBoxes);
-		// 257's is played at once (Game::runScripts); 176's game clear is never left (Game::step).
+		// 257's is played at once (Game::runScripts); 176's game clear and 477 2's reset are never left (Game::step;
+		// the window goes to the title).
 		scripts.screen.reset();
 	}
 	// 176's game clear (script-commands/100-199.md, Command 176): as its screen opens, the party is healed and the game
