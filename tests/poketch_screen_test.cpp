@@ -40,6 +40,13 @@ void showing() {
 	PT_CHECK(!apps::stepPoketch(s, press(Action::WatchNext), w).page);  // hidden: no paging
 }
 
+apps::PoketchScreen shownScreen(bool focused) {
+	apps::PoketchScreen out;
+	out.shown = true;
+	out.focused = focused;
+	return out;
+}
+
 std::array<std::uint8_t, 4> pixel(const render::Picture &p, std::size_t x, std::size_t y) {
 	const std::size_t at = (y * p.extent.width + x) * render::kRgbaBytes;
 	return {p.rgba[at], p.rgba[at + 1], p.rgba[at + 2], p.rgba[at + 3]};
@@ -53,16 +60,104 @@ void digitalWatch() {
 	apps::PoketchText text;
 	text.now.hour = 12;
 	text.now.minute = 34;
-	const render::Picture p = apps::poketchPicture(font, {.shown = true}, w, text);
+	const render::Picture p = apps::poketchPicture(font, shownScreen(false), w, text);
 	PT_CHECK(p.extent.width == apps::kPoketchWidth && p.extent.height == apps::kPoketchHeight);
-	// The face is 84 wide from x 6, the four digits and colon 74, so the first digit starts at x 11, y 51.
+	// The face is 84 by 94 from (6, 20), the four digits and colon 74 by 26, so the first digit starts at (11, 54).
 	const auto face = pixel(p, 7, 21);
-	PT_CHECK(pixel(p, 11 + 13, 51 + 5) != face);  // the upper right stroke
-	PT_CHECK(pixel(p, 11, 51 + 5) == face);       // no upper left stroke
-	PT_CHECK(pixel(p, 11 + 7, 51 + 1) == face);   // no top stroke
+	PT_CHECK(pixel(p, 11 + 13, 54 + 5) != face);  // the upper right stroke
+	PT_CHECK(pixel(p, 11, 54 + 5) == face);       // no upper left stroke
+	PT_CHECK(pixel(p, 11 + 7, 54 + 1) == face);   // no top stroke
 	// An app with no face yet is not drawn as the watch.
+	w.shown = sim::watch::App::Roulette;
+	PT_CHECK(pixel(apps::poketchPicture(font, shownScreen(false), w, text), 11 + 13, 54 + 5) == face);
+}
+
+// The calculator's sums, its limit and its errors.
+void calculator() {
+	apps::Calculator c;
+	for (const char b : {'1', '2', '+', '3', '0', '='}) {
+		apps::press(c, b);
+	}
+	PT_CHECK(c.shown == 42 && !c.error);
+	for (const char b : {'*', '2', '-', '4', '='}) {
+		apps::press(c, b);  // left to right: 42 x 2, then - 4
+	}
+	PT_CHECK(c.shown == 80);
+	apps::press(c, '/');
+	apps::press(c, '0');
+	apps::press(c, '=');
+	PT_CHECK(c.error);
+	apps::press(c, '5');
+	PT_CHECK(c.error);  // until cleared
+	apps::press(c, 'C');
+	PT_CHECK(!c.error && c.shown == 0);
+	for (int k = 0; k < 12; ++k) {
+		apps::press(c, '9');
+	}
+	PT_CHECK(c.shown == 9'999'999'999);  // ten digits at most
+	apps::press(c, '*');
+	apps::press(c, '9');
+	apps::press(c, '=');
+	PT_CHECK(c.error);
+}
+
+// With focus, the directions move over the calculator's buttons and Confirm presses; the mouse points and clicks.
+void buttons() {
+	sim::watch::Watch w;
+	w.given = true;
 	w.shown = sim::watch::App::Calculator;
-	PT_CHECK(pixel(apps::poketchPicture(font, {.shown = true}, w, text), 11 + 13, 51 + 5) == face);
+	apps::PoketchScreen s = shownScreen(true);
+	(void)apps::stepPoketch(s, press(Action::Down), w);
+	(void)apps::stepPoketch(s, press(Action::Right), w);
+	PT_CHECK(s.button == 5);  // 5
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);
+	PT_CHECK(s.calculator.shown == 5);
+	(void)apps::stepPoketch(s, press(Action::Up), w);
+	(void)apps::stepPoketch(s, press(Action::Up), w);
+	PT_CHECK(s.button == 1);  // the top row stops it
+	// The 7 at the panel's (7, 42), the panel's left edge at x 160 and its top at y 24.
+	const input::Pointer seven{std::array<float, 2>{(160 + 12) / 256.0f, (24 + 48) / 192.0f}, true, true};
+	apps::PoketchScreen unfocused = shownScreen(false);
+	(void)apps::stepPoketch(unfocused, {}, w, seven);
+	PT_CHECK(unfocused.button == 0 && unfocused.calculator.shown == 7);
+	(void)apps::stepPoketch(unfocused, press(Action::Confirm), w);
+	PT_CHECK(unfocused.calculator.shown == 7);  // without focus the keys go to the field
+	(void)apps::stepPoketch(s, press(Action::WatchNext), w);
+	PT_CHECK(s.button == 0);
+}
+
+// The pedometer shows the steps and its button asks for 0.
+void pedometer() {
+	const formats::Font font;
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::Pedometer;
+	w.steps = 12345;
+	apps::PoketchScreen s = shownScreen(true);
+	PT_CHECK((apps::stepPoketch(s, press(Action::Confirm), w) == apps::PoketchAsk{.resetSteps = true}));
+	// Five digits 78 wide from x 9, at y 44: the first, 1, has its upper right stroke and not its top.
+	const render::Picture p = apps::poketchPicture(font, s, w, {});
+	const auto face = pixel(p, 7, 21);
+	PT_CHECK(pixel(p, 9 + 13, 44 + 5) != face && pixel(p, 9 + 7, 44 + 1) == face);
+}
+
+// The Pokémon list's HP bars: three colours by what is left; an egg has none.
+void pokemonList() {
+	const formats::Font font;
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::PokemonList;
+	apps::PoketchText text;
+	text.party = {{{}, 40, 40, false, false}, {{}, 10, 40, true, false}, {{}, 5, 40, false, false}, {{}, 0, 0, false, true}};
+	const render::Picture p = apps::poketchPicture(font, shownScreen(false), w, text);
+	const auto face = pixel(p, 7, 21);
+	// Row k's bar from (50, 28 + 15 k).
+	const auto high = pixel(p, 51, 29), mid = pixel(p, 51, 44), low = pixel(p, 51, 59);
+	PT_CHECK(high != mid && mid != low && high != low && high != face);
+	PT_CHECK(pixel(p, 51, 74) == face);              // the egg
+	PT_CHECK(pixel(p, 50 + 33, 44) != face);         // the held item's mark
+	PT_CHECK(pixel(p, 50 + 33, 29) == face);
+	PT_CHECK(pixel(p, 50 + 20, 44) != mid);          // a quarter left: the bar is not full
 }
 
 }  // namespace
@@ -70,5 +165,9 @@ void digitalWatch() {
 int main() {
 	showing();
 	digitalWatch();
+	calculator();
+	buttons();
+	pedometer();
+	pokemonList();
 	return test::finish("poketch_screen_test");
 }

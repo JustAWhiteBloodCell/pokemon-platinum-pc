@@ -1,0 +1,249 @@
+// The Pokétch apps' faces and buttons (docs/design/poketch.md, The panel), one entry per app in appPanel's table.
+
+#include "apps/poketch_parts.h"
+
+#include <cstdlib>
+#include <string>
+
+#include "apps/menu_draw.h"
+#include "apps/naming_screen.h"
+
+namespace pt::apps {
+
+namespace {
+
+constexpr std::int64_t kCalculatorLimit = 10'000'000'000;  // 10^kCalculatorDigits
+
+void work(Calculator &c) {
+	const std::int64_t a = c.held, b = c.shown;
+	std::int64_t r = b;
+	switch (c.op) {
+	case '+': r = a + b; break;
+	case '-': r = a - b; break;
+	case '*': r = (a != 0 && std::llabs(b) >= kCalculatorLimit / std::llabs(a) + 1) ? kCalculatorLimit : a * b; break;
+	case '/':
+		if (b == 0) {
+			c.error = true;
+			return;
+		}
+		r = a / b;
+		break;
+	default: break;
+	}
+	if (std::llabs(r) >= kCalculatorLimit) {
+		c.error = true;
+		return;
+	}
+	c.shown = r;
+}
+
+}  // namespace
+
+void press(Calculator &c, char button) {
+	if (button == 'C') {
+		c = {};
+		return;
+	}
+	if (c.error) {
+		return;
+	}
+	if (button >= '0' && button <= '9') {
+		const std::int64_t d = button - '0';
+		if (c.fresh) {
+			c.shown = d;
+			c.fresh = false;
+		} else if (std::llabs(c.shown) * 10 < kCalculatorLimit) {
+			c.shown = c.shown < 0 ? c.shown * 10 - d : c.shown * 10 + d;
+		}
+		return;
+	}
+	if (c.op != 0 && !c.fresh) {
+		work(c);
+	}
+	if (button == '=') {
+		c.op = 0;
+	} else {
+		c.held = c.shown;
+		c.op = button;
+	}
+	c.fresh = true;
+}
+
+namespace poketch_parts {
+
+void fill(render::Picture &out, int x0, int y0, int w, int h, std::uint16_t c) {
+	for (int y = y0; y < y0 + h; ++y) {
+		for (int x = x0; x < x0 + w; ++x) {
+			putPixel15(out, x, y, c);
+		}
+	}
+}
+
+// Segments a-g as usual: top, upper right, lower right, bottom, lower left, upper left, middle.
+constexpr std::array<std::uint8_t, 10> kSegments{0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+
+void digit(render::Picture &out, int x, int y, std::uint8_t value, int scale) {
+	const std::uint8_t on = kSegments[value % kSegments.size()];
+	const int w = kDigitWidth * scale / 2, h = kDigitHeight * scale / 2, s = std::max(1, kStroke * scale / 2);
+	const int half = h / 2;
+	const auto lit = [&](int bit) { return (on >> bit & 1) != 0; };
+	if (lit(0)) fill(out, x, y, w, s, kMark);
+	if (lit(1)) fill(out, x + w - s, y, s, half, kMark);
+	if (lit(2)) fill(out, x + w - s, y + half, s, h - half, kMark);
+	if (lit(3)) fill(out, x, y + h - s, w, s, kMark);
+	if (lit(4)) fill(out, x, y + half, s, h - half, kMark);
+	if (lit(5)) fill(out, x, y, s, half, kMark);
+	if (lit(6)) fill(out, x, y + half - s / 2, w, s, kMark);
+}
+
+std::vector<std::uint16_t> plain(std::string_view words) {
+	std::vector<std::uint16_t> out;
+	for (const char c : words) {
+		if (const auto code = typedCode(static_cast<unsigned char>(c))) {
+			out.push_back(*code);
+		}
+	}
+	return out;
+}
+
+std::optional<int> Buttons::at(int px, int py) const {
+	for (int k = 0; k < count(); ++k) {
+		if (px >= x(k) && px < x(k) + width && py >= y(k) && py < y(k) + height) {
+			return k;
+		}
+	}
+	return std::nullopt;
+}
+
+namespace {
+
+// The buttons, the focus cursor's one outlined when the panel has focus.
+void drawButtons(render::Picture &out, const formats::Font &font, const Buttons &b, const PoketchScreen &screen,
+				 std::span<const std::string_view> labels) {
+	for (int k = 0; k < b.count(); ++k) {
+		if (screen.focused && k == screen.button) {
+			fill(out, b.x(k) - 1, b.y(k) - 1, b.width + 2, b.height + 2, kFocusEdge);
+		}
+		fill(out, b.x(k), b.y(k), b.width, b.height, kKey);
+		if (static_cast<std::size_t>(k) < labels.size()) {
+			const auto codes = plain(labels[static_cast<std::size_t>(k)]);
+			const int x = b.x(k) + (b.width - static_cast<int>(lettersWidth(font, codes))) / 2;
+			writeLetters(out, font, codes, x, b.y(k) - 1, kMark, kKey);
+		}
+	}
+}
+
+// Seven-segment digits of `value`, `count` of them with leading zeros, centred across the face at `y`.
+void digits(render::Picture &out, std::uint32_t value, int count, int gap, int y) {
+	const int width = count * kDigitWidth + (count - 1) * gap;
+	int x = kFaceLeft + (kFaceWidth - width) / 2;
+	for (int k = count - 1; k >= 0; --k) {
+		std::uint32_t place = 1;
+		for (int p = 0; p < k; ++p) {
+			place *= 10;
+		}
+		digit(out, x, y, static_cast<std::uint8_t>(value / place % 10));
+		x += kDigitWidth + gap;
+	}
+}
+
+// 0, the digital watch: the hour and minute, HH:MM, in the middle of the face.
+void digitalWatch(render::Picture &out, const formats::Font &, const PoketchScreen &, const sim::watch::Watch &,
+				  const PoketchText &text) {
+	constexpr int kColon = 6;
+	const int width = 4 * kDigitWidth + 3 * kDigitGap + kColon;
+	int x = kFaceLeft + (kFaceWidth - width) / 2;
+	const int y = kFaceTop + (kFaceHeight - kDigitHeight) / 2;
+	const std::array<std::uint8_t, 4> values{static_cast<std::uint8_t>(text.now.hour / 10),
+											 static_cast<std::uint8_t>(text.now.hour % 10),
+											 static_cast<std::uint8_t>(text.now.minute / 10),
+											 static_cast<std::uint8_t>(text.now.minute % 10)};
+	for (std::size_t k = 0; k < values.size(); ++k) {
+		digit(out, x, y, values[k]);
+		x += kDigitWidth + kDigitGap;
+		if (k == 1) {
+			fill(out, x, y + kDigitHeight / 3 - 1, kStroke, kStroke, kMark);
+			fill(out, x, y + 2 * kDigitHeight / 3 - 1, kStroke, kStroke, kMark);
+			x += kColon;
+		}
+	}
+}
+
+// 1, the calculator: the display over its sixteen buttons.
+constexpr Buttons kCalculatorKeys{4, 4, 7, 42, 18, 14, 3};
+constexpr int kDisplayTop = 23, kDisplayHeight = 15;
+
+void calculator(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &,
+				const PoketchText &) {
+	fill(out, kFaceLeft + 2, kDisplayTop, kFaceWidth - 4, kDisplayHeight, kKey);
+	const std::string shown = screen.calculator.error ? "E" : std::to_string(screen.calculator.shown);
+	const auto codes = plain(shown);
+	writeLetters(out, font, codes, kFaceLeft + kFaceWidth - 4 - lettersWidth(font, codes), kDisplayTop - 1, kMark, kKey);
+	static constexpr std::array<std::string_view, 16> kLabels{"7", "8", "9", "/", "4", "5", "6", "x",
+															  "1", "2", "3", "-", "0", "C", "=", "+"};
+	drawButtons(out, font, kCalculatorKeys, screen, kLabels);
+}
+
+PoketchAsk calculatorPress(PoketchScreen &screen, int button) {
+	press(screen.calculator, kCalculatorButtons[static_cast<std::size_t>(button) % kCalculatorButtons.size()]);
+	return {};
+}
+
+// 3, the pedometer: the steps in five digits, over the button that sets them to 0.
+constexpr Buttons kPedometerKeys{1, 1, 28, 92, 40, 14, 0};
+constexpr int kPedometerDigits = 5, kPedometerGap = 2;
+
+void pedometer(render::Picture &out, const formats::Font &font, const PoketchScreen &screen,
+			   const sim::watch::Watch &watch, const PoketchText &) {
+	digits(out, watch.steps, kPedometerDigits, kPedometerGap, kFaceTop + 24);
+	static constexpr std::array<std::string_view, 1> kLabels{"RESET"};
+	drawButtons(out, font, kPedometerKeys, screen, kLabels);
+}
+
+PoketchAsk pedometerPress(PoketchScreen &, int) { return {.resetSteps = true}; }
+
+// 4, the Pokémon list: each member's name, an HP bar coloured by what is left, and a mark for a held item.
+constexpr int kRowTop = 22, kRowHeight = 15, kBarLeft = 50, kBarWidth = 30, kBarHeight = 4, kItemMark = 3;
+// The bar is kHpMid at or below half, kHpLow at or below a fifth (our own thresholds).
+constexpr std::uint32_t kMidParts = 2, kLowParts = 5;
+
+void pokemonList(render::Picture &out, const formats::Font &font, const PoketchScreen &, const sim::watch::Watch &,
+				 const PoketchText &text) {
+	for (std::size_t k = 0; k < text.party.size() && k < 6; ++k) {
+		const PoketchMember &m = text.party[k];
+		const int y = kRowTop + kRowHeight * static_cast<int>(k);
+		writeLetters(out, font, m.egg ? plain("EGG") : m.name, kFaceLeft + 2, y - 2, kMark, kFace);
+		if (!m.egg && m.maxHp > 0) {
+			const int filled = kBarWidth * m.hp / m.maxHp;
+			const std::uint16_t colour = m.hp * kLowParts <= m.maxHp   ? kHpLow
+										 : m.hp * kMidParts <= m.maxHp ? kHpMid
+																	   : kHpHigh;
+			fill(out, kBarLeft, y + 6, kBarWidth, kBarHeight, kKey);
+			fill(out, kBarLeft, y + 6, filled, kBarHeight, colour);
+		}
+		if (m.item) {
+			fill(out, kBarLeft + kBarWidth + 3, y + 6, kItemMark, kItemMark, kMark);
+		}
+	}
+}
+
+// By app number; the others are not built yet (poketch.md, Order of work).
+const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
+	std::array<AppPanel, sim::watch::kApps> out{};
+	using App = sim::watch::App;
+	out[static_cast<std::size_t>(App::DigitalWatch)] = {digitalWatch, {}, nullptr};
+	out[static_cast<std::size_t>(App::Calculator)] = {calculator, kCalculatorKeys, calculatorPress};
+	out[static_cast<std::size_t>(App::Pedometer)] = {pedometer, kPedometerKeys, pedometerPress};
+	out[static_cast<std::size_t>(App::PokemonList)] = {pokemonList, {}, nullptr};
+	return out;
+}();
+
+}  // namespace
+
+const AppPanel &appPanel(sim::watch::App app) {
+	return kPanels[static_cast<std::size_t>(app) % kPanels.size()];
+}
+
+}  // namespace poketch_parts
+
+}  // namespace pt::apps

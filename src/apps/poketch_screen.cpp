@@ -1,15 +1,40 @@
 #include "apps/poketch_screen.h"
 
-#include <string_view>
-
 #include "apps/menu_draw.h"
-#include "apps/naming_screen.h"
+#include "apps/poketch_parts.h"
 
 namespace pt::apps {
 
 using input::Action;
+using namespace poketch_parts;
 
-PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, const sim::watch::Watch &watch) {
+namespace {
+
+// The panel's left edge on the DS screen's picture.
+constexpr int kPanelLeft = static_cast<int>(kScreenWidth - kPoketchWidth);
+
+// The focus cursor moved by the directions over `b`, kept on its buttons.
+void steer(std::uint8_t &cursor, const Buttons &b, const input::Actions &pressed) {
+	int k = cursor;
+	if (input::has(pressed, Action::Left) && k % b.columns > 0) {
+		--k;
+	}
+	if (input::has(pressed, Action::Right) && k % b.columns + 1 < b.columns) {
+		++k;
+	}
+	if (input::has(pressed, Action::Up) && k >= b.columns) {
+		k -= b.columns;
+	}
+	if (input::has(pressed, Action::Down) && k + b.columns < b.count()) {
+		k += b.columns;
+	}
+	cursor = static_cast<std::uint8_t>(k);
+}
+
+}  // namespace
+
+PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, const sim::watch::Watch &watch,
+					   const input::Pointer &pointer) {
 	if (!watch.given) {
 		screen = {};
 		return {};
@@ -20,93 +45,46 @@ PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, con
 		} else if (!screen.focused) {
 			screen.focused = true;
 		} else {
-			screen = {};
+			screen.shown = screen.focused = false;
 		}
 		return {};
 	}
-	if (screen.focused && input::has(pressed, Action::Cancel)) {
+	if (!screen.shown) {
+		return {};
+	}
+	if (input::has(pressed, Action::WatchNext) || input::has(pressed, Action::WatchBack)) {
+		screen.button = 0;
+		return {.page = true, .next = input::has(pressed, Action::WatchNext)};
+	}
+	const AppPanel &app = appPanel(watch.shown);
+	if (app.press != nullptr && pointer.at) {
+		const int x = static_cast<int>((*pointer.at)[0] * kScreenWidth) - kPanelLeft;
+		const int y = static_cast<int>((*pointer.at)[1] * kScreenHeight) - static_cast<int>(kPoketchTop);
+		if (const auto button = app.buttons.at(x, y)) {
+			if (pointer.moved || pointer.clicked) {
+				screen.button = static_cast<std::uint8_t>(*button);
+			}
+			if (pointer.clicked) {
+				return app.press(screen, *button);
+			}
+		}
+	}
+	if (!screen.focused) {
+		return {};
+	}
+	if (input::has(pressed, Action::Cancel)) {
 		screen.focused = false;
 		return {};
 	}
-	if (screen.shown && (input::has(pressed, Action::WatchNext) || input::has(pressed, Action::WatchBack))) {
-		return {.page = true, .next = input::has(pressed, Action::WatchNext)};
+	if (app.press == nullptr) {
+		return {};
+	}
+	steer(screen.button, app.buttons, pressed);
+	if (input::has(pressed, Action::Confirm)) {
+		return app.press(screen, screen.button);
 	}
 	return {};
 }
-
-namespace {
-
-constexpr std::uint16_t rgb15(int r, int g, int b) { return static_cast<std::uint16_t>(r | g << 5 | b << 10); }
-// The engine's own look (controls.md, The PC interface): a dark case, a pale face, dark segments.
-constexpr std::uint16_t kCase = rgb15(6, 7, 10), kEdge = rgb15(11, 12, 15), kFocusEdge = rgb15(31, 17, 2),
-						kFace = rgb15(22, 26, 20), kSegment = rgb15(4, 6, 4), kInk = rgb15(31, 31, 31),
-						kShadow = rgb15(10, 10, 12), kDim = rgb15(19, 20, 23);
-constexpr int kBorder = 2, kTitleTop = 2, kFaceLeft = 6, kFaceTop = 20;
-constexpr int kFaceWidth = static_cast<int>(kPoketchWidth) - 2 * kFaceLeft;
-constexpr int kFaceHeight = static_cast<int>(kPoketchHeight) - kFaceTop - kFaceLeft;
-
-void fill(render::Picture &out, int x0, int y0, int w, int h, std::uint16_t c) {
-	for (int y = y0; y < y0 + h; ++y) {
-		for (int x = x0; x < x0 + w; ++x) {
-			putPixel15(out, x, y, c);
-		}
-	}
-}
-
-// A seven-segment digit, kDigitWidth by kDigitHeight, its top left at (x, y). Segments a-g as usual: top, upper
-// right, lower right, bottom, lower left, upper left, middle.
-constexpr int kDigitWidth = 14, kDigitHeight = 26, kStroke = 3, kDigitGap = 4;
-constexpr std::array<std::uint8_t, 10> kSegments{0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
-
-void digit(render::Picture &out, int x, int y, std::uint8_t value) {
-	const std::uint8_t on = kSegments[value % kSegments.size()];
-	const int half = kDigitHeight / 2;
-	const auto lit = [&](int bit) { return (on >> bit & 1) != 0; };
-	if (lit(0)) fill(out, x, y, kDigitWidth, kStroke, kSegment);
-	if (lit(1)) fill(out, x + kDigitWidth - kStroke, y, kStroke, half, kSegment);
-	if (lit(2)) fill(out, x + kDigitWidth - kStroke, y + half, kStroke, half, kSegment);
-	if (lit(3)) fill(out, x, y + kDigitHeight - kStroke, kDigitWidth, kStroke, kSegment);
-	if (lit(4)) fill(out, x, y + half, kStroke, half, kSegment);
-	if (lit(5)) fill(out, x, y, kStroke, half, kSegment);
-	if (lit(6)) fill(out, x, y + half - kStroke / 2, kDigitWidth, kStroke, kSegment);
-}
-
-std::vector<std::uint16_t> plain(std::string_view words) {
-	std::vector<std::uint16_t> out;
-	for (const char c : words) {
-		if (const auto code = typedCode(static_cast<unsigned char>(c))) {
-			out.push_back(*code);
-		}
-	}
-	return out;
-}
-
-// The digital watch (app 0): the hour and minute, HH:MM, in the middle of the face.
-void digitalWatch(render::Picture &out, const formats::Font &, const sim::watch::Watch &, const PoketchText &text) {
-	constexpr int kColon = 6;
-	const int width = 4 * kDigitWidth + 3 * kDigitGap + kColon;
-	int x = kFaceLeft + (kFaceWidth - width) / 2;
-	const int y = kFaceTop + (kFaceHeight - kDigitHeight) / 2;
-	const std::array<std::uint8_t, 4> digits{static_cast<std::uint8_t>(text.now.hour / 10),
-											 static_cast<std::uint8_t>(text.now.hour % 10),
-											 static_cast<std::uint8_t>(text.now.minute / 10),
-											 static_cast<std::uint8_t>(text.now.minute % 10)};
-	for (std::size_t k = 0; k < digits.size(); ++k) {
-		digit(out, x, y, digits[k]);
-		x += kDigitWidth + kDigitGap;
-		if (k == 1) {
-			fill(out, x, y + kDigitHeight / 3 - 1, kStroke, kStroke, kSegment);
-			fill(out, x, y + 2 * kDigitHeight / 3 - 1, kStroke, kStroke, kSegment);
-			x += kColon;
-		}
-	}
-}
-
-// Each app's face, by app number; none: not built yet (poketch.md, Order of work).
-using Face = void (*)(render::Picture &, const formats::Font &, const sim::watch::Watch &, const PoketchText &);
-constexpr std::array<Face, sim::watch::kApps> kFaces{digitalWatch};
-
-}  // namespace
 
 render::Picture poketchPicture(const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &watch,
 							   const PoketchText &text) {
@@ -115,13 +93,13 @@ render::Picture poketchPicture(const formats::Font &font, const PoketchScreen &s
 	const int w = static_cast<int>(kPoketchWidth), h = static_cast<int>(kPoketchHeight);
 	fill(out, 0, 0, w, h, screen.focused ? kFocusEdge : kEdge);
 	fill(out, kBorder, kBorder, w - 2 * kBorder, h - 2 * kBorder, kCase);
-	const auto app = static_cast<std::size_t>(watch.shown);
-	if (app < text.appNames.size()) {
-		writeLetters(out, font, text.appNames[app], kFaceLeft, kTitleTop, kInk, kShadow);
+	const auto number = static_cast<std::size_t>(watch.shown);
+	if (number < text.appNames.size()) {
+		writeLetters(out, font, text.appNames[number], kFaceLeft, kTitleTop, kInk, kShadow);
 	}
 	fill(out, kFaceLeft, kFaceTop, kFaceWidth, kFaceHeight, kFace);
-	if (app < kFaces.size() && kFaces[app] != nullptr) {
-		kFaces[app](out, font, watch, text);
+	if (const AppPanel &app = appPanel(watch.shown); app.face != nullptr) {
+		app.face(out, font, screen, watch, text);
 	} else {
 		writeLetters(out, font, plain("NOT THERE YET"), kFaceLeft + 4, kFaceTop + 4, kDim, kShadow);
 	}
