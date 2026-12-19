@@ -544,4 +544,29 @@ void bag5() {
 		script::ScriptState t;
 		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), {}));
 	}
+	// 477 1 (tools/harness/script_tower_party.py): whether the party can make a team of N.
+	{
+		struct Case {
+			std::vector<std::uint16_t> species, items;
+			std::uint16_t n, answer;
+		};
+		const std::array<Case, 6> kCases{{{{387, 390, 393}, {17, 17, 0}, 2, 1},
+										   {{387, 390, 393}, {17, 17, 0}, 3, 0},
+										   {{387, 387, 390}, {17, 0, 17}, 2, 1},
+										   {{150, 387}, {0, 0}, 2, 0},
+										   {{150, 387}, {0, 0}, 1, 0},
+										   {{0, 387}, {0, 0}, 2, 0}}};
+		for (const Case &k : kCases) {
+			Builder f(1);
+			f.entry(0);
+			f.op(477).u16(1).u16(k.n).u16(0x8000).op(cmd::end);
+			const Blob file = f.done();
+			script::Input in;
+			in.partySpecies = k.species;
+			in.partyHeldItems = k.items;
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+			PT_CHECK(script::variable(s, 0x8000) == k.answer);
+		}
+	}
 }

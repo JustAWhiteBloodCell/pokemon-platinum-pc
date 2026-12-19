@@ -10,6 +10,7 @@
 namespace pt::script {
 
 enum class TowerCase : std::uint16_t {
+	PartyMakesTeam = 1,  // 1 when V (W + 0xE for 0) party members may make a team
 	ClearChallenge = 3,  // the challenge record (section 23 + 0x8E0) cleared
 	ChallengeSaved = 4,  // its saved bit (bit 1 of its first byte)
 	RankLoss = 9,     // a lost link-room set: the counter, and the rank down after enough of them
@@ -44,8 +45,8 @@ enum class TowerCase : std::uint16_t {
 	ClearLink = 58,   // the link message's 0x46 bytes cleared (the engine keeps none)
 	NoBlock = 100,    // 1 when there is no work block
 };
-inline constexpr std::array<TowerCase, 33> kMadeTowerCases{
-	TowerCase::Partners, TowerCase::PrintRibbon, TowerCase::StreakRibbon, TowerCase::WifiRecords, TowerCase::Looks,
+inline constexpr std::array<TowerCase, 34> kMadeTowerCases{
+	TowerCase::PartyMakesTeam, TowerCase::Partners, TowerCase::PrintRibbon, TowerCase::StreakRibbon, TowerCase::WifiRecords, TowerCase::Looks,
 	TowerCase::ClearChallenge, TowerCase::ChallengeSaved, TowerCase::RankLoss, TowerCase::Rank, TowerCase::SetFlag5,
 	TowerCase::Flag5, TowerCase::Stored, TowerCase::RankUp, TowerCase::Unsaved, TowerCase::PickTeam,
 	TowerCase::TakeTeam, TowerCase::CheckTeam, TowerCase::SaveReturn, TowerCase::ClearReturn, TowerCase::SetOver,

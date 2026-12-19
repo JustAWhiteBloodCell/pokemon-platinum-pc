@@ -3,7 +3,10 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <format>
+#include <utility>
+#include <vector>
 
 #include "script/command_parts.h"
 #include "script/tower.h"
@@ -13,6 +16,10 @@
 namespace pt::script {
 
 namespace {
+
+// The ARM9's list at 0x020F05BE: the species 511 names and the Frontier bars (477 1).
+constexpr std::array<std::uint16_t, kOwnSpeciesWords> kLegends{150, 151, 249, 250, 251, 382, 383, 384, 385,
+															   386, 483, 484, 487, 489, 490, 491, 492, 493};
 
 // Flag 0x966: set with the return point case 5 writes, cleared by case 6.
 constexpr std::uint16_t kTowerReturnFlag = 0x966;
@@ -142,8 +149,6 @@ Result<Flow> onStreakGift(Machine &m) {
 // names of the n species of kLegends the Pokédex has seen, in that order. The u16 and byte go with each name as the
 // game's forms of it (`guess`), which the engine does not keep. The script waits for the message, as after 44.
 Result<Flow> onSeenLegendsMessage(Machine &m) {
-	constexpr std::array<std::uint16_t, kOwnSpeciesWords> kLegends{150, 151, 249, 250, 251, 382, 383, 384, 385,
-																	386, 483, 484, 487, 489, 490, 491, 492, 493};
 	auto first = m.u8();
 	auto number = first ? m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); })
 						: std::unexpected(first.error());
@@ -390,6 +395,49 @@ Result<std::optional<std::uint16_t>> towerRibbon(TowerCase c, const TowerWork &w
 	return static_cast<std::uint16_t>(kStreakRibbons + w.mode);
 }
 
+// 477 1: whether `n` party members may make a team (tools/harness/script_tower_party.py). Eggs and the barred species
+// may not enter, and a member with the species and item of an earlier one is dropped; then some `n` of the rest must
+// have different species and different held items, none not counted. The game looks for teams of 2, 3 and 4 only.
+Result<bool> partyMakesTeam(Machine &m, std::uint8_t n) {
+	constexpr std::uint8_t kSmallest = 2, kLargest = 4;
+	const auto &species = m.input().partySpecies;
+	const auto &items = m.input().partyHeldItems;
+	if (!species || !items || species->size() != items->size()) {
+		return fail("477 1 needs the party's species and items");
+	}
+	std::vector<std::pair<std::uint16_t, std::uint16_t>> able;
+	for (std::size_t i = 0; i < species->size(); ++i) {
+		const std::pair member{(*species)[i], (*items)[i]};
+		if (member.first != 0 && !std::ranges::contains(kLegends, member.first) && !std::ranges::contains(able, member)) {
+			able.push_back(member);
+		}
+	}
+	if (n < kSmallest || n > kLargest || able.size() < n) {
+		return false;
+	}
+	// Every choice of n of them, as a bit mask, until one has no species and no item twice.
+	for (unsigned mask = 0; mask < 1u << able.size(); ++mask) {
+		if (std::popcount(mask) != n) {
+			continue;
+		}
+		std::vector<std::uint16_t> seenSpecies, seenItems;
+		bool fine = true;
+		for (std::size_t i = 0; i < able.size() && fine; ++i) {
+			if ((mask >> i & 1) == 0) {
+				continue;
+			}
+			const auto [s, item] = able[i];
+			fine = !std::ranges::contains(seenSpecies, s) && (item == 0 || !std::ranges::contains(seenItems, item));
+			seenSpecies.push_back(s);
+			seenItems.push_back(item);
+		}
+		if (fine) {
+			return true;
+		}
+	}
+	return false;
+}
+
 Result<Flow> onTower(Machine &m) {
 	auto which = m.u16();
 	auto given = which ? values<1>(m) : std::unexpected(which.error());
@@ -418,6 +466,14 @@ Result<Flow> onTower(Machine &m) {
 	case TowerCase::ClearReturn: {
 		auto set = setFlag(m.state(), kTowerReturnFlag, false);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	}
+	case TowerCase::PartyMakesTeam: {
+		if (value == 0 && !tower) {
+			return fail("477 1 0 asks for the team's size, and there is no work block");
+		}
+		const auto n = value == 0 ? tower->partySize : static_cast<std::uint8_t>(std::min<unsigned>(value, 0xFF));
+		auto makes = partyMakesTeam(m, n);
+		return makes ? setOut(*makes ? 1 : 0) : std::unexpected(makes.error());
 	}
 	case TowerCase::ClearChallenge:
 		m.state().towerChallenge.fill(0);
