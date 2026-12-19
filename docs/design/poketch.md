@@ -2,7 +2,7 @@
 
 The Pokétch on the PC (pc.md R2, controls.md, The PC interface): what the game keeps, what the simulation does with it,
 and the panel that shows it on the one picture. In part built: `script::watch` (apps, paging, the pedometer;
-`watch_test`) and the panel's screen and picture with the faces of all apps but 12 (`apps::stepPoketch`,
+`watch_test`) and the panel's screen and picture with the faces of all 23 apps (`apps::stepPoketch`,
 `apps::poketchPicture`; `poketch_screen_test`). Play keeps the Pokétch in its state and save section 5, and the
 pedometer counts its steps; play steps the panel with the player's presses and the mouse, and draws it over the field
 (`apps::PoketchView`; `play_saves_test` steps it in play, not yet seen in a live window). The Controls row counts
@@ -98,8 +98,12 @@ does not play. No app is ever taken away.
   the section's first byte). The panel itself is drawn in the engine's own colours: which of the set's colours the DS
   puts where is a harness look not yet made ([poketch-art.md](../re/poketch-art.md)).
 
-Not built yet: the marking map (12), which draws the map from `poketch.narc` (members 115, 117, 118-120) with the
-marks, the roamers and the player's place; `apps::readPoketchArt` reads those pictures.
+- The marking map (12) draws the ROM's map (`poketch.narc` members 115 and 117, every entry in palette row 0) at a
+  third of the DS's size in the kept colour set, with the six marks over it. The mouse picks up the mark within 3
+  pixels of a click and carries it while held; with focus, Left and Right choose a mark, Confirm picks it up, the
+  directions move it 6 DS pixels and Confirm drops it. A drop asks the game to keep the place (`Change::mark`); the
+  DS writes the marks when the app closes. Not drawn yet: the roamers and the player's map square, which the field
+  would give, and the marks' own sprites (members 118-120), drawn as squares of our own.
 
 Random numbers: on the DS the coin toss draws once from the shared generator per toss (heads or tails from bit 0),
 and the friendship checker draws a pair per member when it opens, one when a touched picture is let go and one when a

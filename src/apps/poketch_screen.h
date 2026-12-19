@@ -106,6 +106,11 @@ struct PoketchScreen {
 	MoveTester tester;
 	std::array<std::optional<std::uint8_t>, 2> pair;  // the matchup checker's two places: party members
 	std::optional<std::uint8_t> dowsed;  // the dowsing machine's last touch: a tile of its grid
+	// The marking map's: the game's marks at the last step, and the mark picked up and where it is now.
+	std::array<std::array<std::uint8_t, 2>, script::watch::kMarks> marks{};
+	std::optional<std::uint8_t> markHeld;
+	bool markDragged = false;  // picked up by the mouse, so letting its button go drops it
+	std::array<std::uint8_t, 2> markAt{};
 };
 
 // The calendar (app 16): the month of the game's clock in weeks from Sunday, kCalendarColumns days a row. A press on a
@@ -130,6 +135,8 @@ struct PoketchAsk {
 	bool stopSpin = false;     // the roulette's stop: one draw, whose low three bits are its delay (stopped)
 	std::uint16_t dot = 0;     // 1 + n: the dot artist's dot n goes to its next shade; 0 none
 	std::uint8_t colour = 0;   // 1 + c: the color changer's colour c; 0 none
+	std::uint8_t mark = 0;     // 1 + m: the marking map's mark m dropped at `markAt`, DS screen pixels; 0 none
+	std::array<std::uint8_t, 2> markAt{};
 	bool operator==(const PoketchAsk &) const = default;
 };
 

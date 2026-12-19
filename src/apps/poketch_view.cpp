@@ -63,7 +63,8 @@ Result<PoketchView> PoketchView::create(const fs::Tree &tree) {
 bool PoketchView::step(Game &game, const input::Actions &pressed, const input::Pointer &pointer) {
 	const PoketchAsk ask = stepPoketch(screen_, pressed, game.scripts().watch, pointer, game.now());
 	game.changeWatch({.page = ask.page, .next = ask.next, .resetSteps = ask.resetSteps, .markDay = ask.markDay,
-					  .dot = ask.dot, .colour = ask.colour});
+					  .dot = ask.dot, .colour = ask.colour, .mark = ask.mark,
+					  .markAt = ask.markAt});
 	if (ask.toss) {
 		tossed(screen_, (game.watchDraw() & 1u) != 0);
 	}

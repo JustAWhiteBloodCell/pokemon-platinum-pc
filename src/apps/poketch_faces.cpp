@@ -588,6 +588,7 @@ const std::array<AppPanel, script::watch::kApps> kPanels = [] {
 	out[static_cast<std::size_t>(App::DowsingMachine)] = dowsingPanel();
 	out[static_cast<std::size_t>(App::BerrySearcher)] = berrySearcherPanel();
 	out[static_cast<std::size_t>(App::ColorChanger)] = colorChangerPanel();
+	out[static_cast<std::size_t>(App::MarkingMap)] = markingMapPanel();
 	return out;
 }();
 

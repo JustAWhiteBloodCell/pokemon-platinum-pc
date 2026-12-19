@@ -47,6 +47,7 @@ constexpr int kPanelLeft = static_cast<int>(kScreenWidth - kPoketchWidth);
 PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, const script::watch::Watch &watch,
 					   const input::Pointer &pointer, const sim::clock::Moment &now) {
 	screen.today = now;
+	screen.marks = watch.marks;
 	if (watch.shown == script::watch::App::Roulette) {
 		turn(screen.roulette);
 	}

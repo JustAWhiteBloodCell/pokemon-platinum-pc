@@ -141,6 +141,9 @@ void changes() {
 	PT_CHECK(w.colour == 7);
 	watch::apply(w, {.colour = 9}, 4);  // past the eight: nothing
 	PT_CHECK(w.colour == 7);
+	watch::apply(w, {.mark = 6, .markAt = {12, 34}}, 4);
+	watch::apply(w, {.mark = 7, .markAt = {1, 1}}, 4);  // past the six: nothing
+	PT_CHECK((w.marks[5] == std::array<std::uint8_t, 2>{12, 34}) && w.marks[0] == watch::Watch::newGameMarks()[0]);
 }
 
 int main() {

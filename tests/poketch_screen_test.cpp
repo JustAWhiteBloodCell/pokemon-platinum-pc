@@ -469,6 +469,33 @@ void colorChanger() {
 	PT_CHECK(pixel(p, 48, 42) != pixel(p, 8, 22) && pixel(p, 8, 42) == pixel(p, 8, 22));
 }
 
+// The marking map: the keys pick a mark up, move it and drop it; the mouse carries one and lets it go; each drop asks
+// the game to keep the place, in DS screen pixels.
+void markingMap() {
+	script::watch::Watch w;
+	w.given = true;
+	w.shown = script::watch::App::MarkingMap;
+	apps::PoketchScreen s = shownScreen(true);
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);  // mark 0, at (104, 152)
+	(void)apps::stepPoketch(s, press(Action::Right), w);
+	PT_CHECK((apps::stepPoketch(s, press(Action::Confirm), w) ==
+			  apps::PoketchAsk{.mark = 1, .markAt = std::array<std::uint8_t, 2>{110, 152}}));
+	PT_CHECK(!s.markHeld);
+	// The map from face (6, 35) at a third of the DS's size: mark 1 at (120, 152) is at face (46, 85).
+	const auto at = [](int x, int y, bool clicked, bool held) {
+		return input::Pointer{std::array<float, 2>{(160.5f + static_cast<float>(x)) / 256.0f,
+												   (24.5f + static_cast<float>(y)) / 192.0f},
+							  true, clicked, held};
+	};
+	s.focused = false;
+	PT_CHECK((apps::stepPoketch(s, {}, w, at(46, 85, true, true)) == apps::PoketchAsk{}) && s.markHeld == 1);
+	(void)apps::stepPoketch(s, {}, w, at(50, 85, false, true));
+	PT_CHECK((apps::stepPoketch(s, {}, w, at(50, 85, false, false)) ==
+			  apps::PoketchAsk{.mark = 2, .markAt = std::array<std::uint8_t, 2>{132, 150}}));
+	const render::Picture p = apps::poketchPicture(blockFont(), s, w, {});
+	PT_CHECK(pixel(p, 40, 85) != pixel(p, 30, 70) && pixel(p, 30, 70) != pixel(p, 8, 22));
+}
+
 // The memo pad: the keys move the pen and draw, Down past the bottom goes back to the buttons; the mouse draws while
 // held; the eraser and CLEAR.
 void memoPad() {
@@ -554,6 +581,7 @@ int main() {
 	counters();
 	finders();
 	colorChanger();
+	markingMap();
 	dayCareChecker();
 	pokemonHistory();
 	friendshipChecker();
