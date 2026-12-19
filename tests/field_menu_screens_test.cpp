@@ -274,7 +274,11 @@ void dexInPlay(const rom::Image &image) {
 		apps::blinkDexArea(*area, 40);
 	}
 	PT_CHECK(area && menus->dexArea() && menus->dexArea()->blend == 12 && shownIs(apps::dexAreaPicture(*art, *page, *areaArt, *area, sheet)));
-	// Right: the size page's height check, the boy's picture beside Turtwig's; Left back to the area page.
+	// Right: the cry page, Turtwig's picture at rest; Right again: the size page's height check, the boy's picture
+	// beside Turtwig's.
+	PT_CHECK(menus->step(**game, press(Action::Right)) && menus->dex()->cry && !menus->dex()->size);
+	auto cryArt = apps::readDexCryArt(tree);
+	PT_CHECK(cryArt && shownIs(apps::dexCryPicture(*art, *page, *cryArt, sheet)));
 	PT_CHECK(menus->step(**game, press(Action::Right)) && menus->dex()->size && menus->dexSize());
 	auto sizeArt = apps::readDexSizeArt(tree);
 	auto size = turtwig ? apps::dexSize(art->lists, 387, turtwig->height, {}, false) : std::unexpected(turtwig.error());
@@ -286,7 +290,8 @@ void dexInPlay(const rom::Image &image) {
 			 menus->dexWeight()->trainerWeight == 380 && turtwig &&
 			 menus->dexWeight()->weight == art->lists.weight[387]);
 	PT_CHECK(menus->step(**game, press(Action::Left)) && !menus->dex()->weight && !menus->dexWeight() && menus->dexSize());
-	PT_CHECK(menus->step(**game, press(Action::Left)) && menus->dex()->area && !menus->dexSize() && menus->dexArea());
+	PT_CHECK(menus->step(**game, press(Action::Left)) && menus->dex()->cry && !menus->dexSize());
+	PT_CHECK(menus->step(**game, press(Action::Left)) && menus->dex()->area && !menus->dex()->cry && menus->dexArea());
 	PT_CHECK(menus->step(**game, press(Action::Left)) && !menus->dex()->area && !menus->dexArea() && menus->dexEntry());
 	PT_CHECK(turtwig && shownIs(apps::dexEntryPicture(*art, *page, *turtwig, sheet)));
 	PT_CHECK(menus->step(**game, press(Action::Cancel)) && menus->dex() && !menus->dex()->entry && !menus->dexEntry());

@@ -3,13 +3,13 @@
 The Pokédex's list page and entry page: what the game draws on the upper screen, as the harness showed it, and what
 the engine does of it: `src/apps/dex_screen.*`, tested by `tests/dex_screen_test.cpp`. What the list holds and in what
 order is [pokedex.md](../re/pokedex.md), The list, and the entry page's text banks are its The text; this page is only
-their pictures. The field menu opens it in play ([field-menus.md](field-menus.md)), with the pictures, the area page
-and the size page. The lower screen is not done.
+their pictures. The field menu opens it in play ([field-menus.md](field-menus.md)), with the pictures, the area page,
+the cry page and the size page. The lower screen is not done.
 
-**Pages: 4 of 6.** The game's Pokédex has six pages: the list, and an entry's info, area, cry, size and forms pages.
+**Pages: 5 of 6.** The game's Pokédex has six pages: the list, and an entry's info, area, cry, size and forms pages.
 The harness opens the area, cry and size pages with touches on the lower screen's tabs at (69, 22), (106, 22) and
 (145, 22) (`confirmed` for Turtwig, which shows no forms tab; the info tab is at about (25, 22), not touched). The engine draws the list, the entry (info) page, the
-area page and the size page, its height and weight checks; the cry and forms pages are not built.
+area page, the cry page at rest and the size page, its height and weight checks; the forms page is not built.
 
 ## The list page
 
@@ -203,6 +203,25 @@ checks a pixel's place and colour at 1x for both pictures, a 2x picture's 2 x 2 
 Not done (O99): the lower screen, the edge rows at other scales, Giratina's values (487's differ
 from member 6's in RAM), and a girl's page, not run.
 
+## The cry page
+
+The CRY tab opens it. `dexCryPicture` draws its upper screen at rest; `dex_screen_view --cry SPECIES` writes it.
+
+**Layers.** As the area page's: the page's colours (member 6) and tiles 33; BG3 is screen 70 (the picture's box, the
+meter's box and the band), BG2 screen 57 (the frame); the title is bank 697 message 104 at (16, 0) in the outlined
+font. The Pokémon's picture (BG0, the 3D layer) has its top left at (8, 25). BG1 holds one line across the band, row
+151, in the page's colours row 9, colour 6.
+
+**While a cry plays** (the explainer's reading, `likely`, not run): the lower screen's play button plays the cry, and
+a 9-band meter of sprites (zukan.narc tiles 116, colours 19, cells 117, animations 115) shows in the meter's box,
+each band's level counted from the cry's own samples (runs between crossings of the middle value, binned by a
+9-byte table in the ARM9 code at 0x020E4D0C), with a hold of 2 x (cell + 1) frames a cell and a peak marker that
+holds 16 frames. Not built: the engine plays no cry on this page and draws no meter (O99).
+
+Evidence, `confirmed` by `tools/harness/dexscreen_picture.py ... ENTRY CRY` from `grass-jit.dst`: 0 of 49152 pixels
+differ for Turtwig at rest (the screen from frame 32 after the touch on is unchanged). The picture's place was fitted:
+at (8, 24) every picture pixel differed, at (8, 25) none. `dex_screen_test` checks the picture's place and the line.
+
 ## The weight check
 
 The size page's other view: a seesaw that weighs the Pokémon (zukan_data.narc member 1, in hectograms) against the
@@ -259,12 +278,13 @@ rows from the ROM.
 On the list, Up and Down move the cursor one row, Confirm on a species opens its entry page, and Cancel closes the
 screen; on the entry page, Cancel goes back to the list. The game opens the area page with a touch on the lower
 screen's AREA tab; with one screen, Right opens it from the entry page and Left goes back, Right on the area page
-opens the size page and Left goes back, Right on the size page's height check opens its weight check and Left goes
+opens the cry page and Left goes back, Right on the cry page opens the size page and Left goes back, Right on the size
+page's height check opens its weight check and Left goes
 back, and Cancel goes to the list from any of them, as B does in the game. The engine's cursor stops at the list's ends, and Confirm on a number not
 seen does nothing; the game's behaviour there is not run.
 
 The mouse (`pointedDex`, controls.md): on the list a click on a row, right of x 108 and taken by the nearest row
 centre's height, moves the cursor to it within the list, and a click on the cursor's row opens its entry; on the
-entry, area and size pages a click on the right half (x 128 or more) pages on, as Right, and on the left half back, as
+entry, area, cry and size pages a click on the right half (x 128 or more) pages on, as Right, and on the left half back, as
 Left; the right button is Cancel. Our
 own, as the game touches only its lower screen. Tested in `dex_screen_test` (`pointing`).

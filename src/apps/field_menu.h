@@ -545,6 +545,7 @@ private:
 	DexSizeArt dexSizeArt_;
 	std::optional<DexSize> dexSize_;
 	DexWeightArt dexWeightArt_;
+	DexCryArt dexCryArt_;
 	std::optional<DexWeight> dexWeight_;
 	std::array<std::optional<formats::Image>, 2> dexTrainers_;  // the boy's and the girl's front pictures
 	std::map<std::uint16_t, std::optional<formats::Image>> dexSprites_;  // by species; none where the ROM gives none
@@ -552,7 +553,7 @@ private:
 	// What the Pokédex's drawn picture shows: the row, the page and the area page's blink.
 	struct DexShown {
 		std::uint16_t cursor = 0;
-		bool entry = false, area = false, size = false, weight = false;
+		bool entry = false, area = false, cry = false, size = false, weight = false;
 		std::uint8_t blend = 0;
 		bool lit = false, marked = false;
 		DexBalance balance;

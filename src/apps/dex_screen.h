@@ -50,6 +50,7 @@ struct DexScreen {
 	std::uint16_t cursor = 0;
 	bool entry = false;  // the cursor's species' entry page is open
 	bool area = false;   // and its area page over it
+	bool cry = false;    // and its cry page over that
 	bool size = false;   // and its size page over that
 	bool weight = false;  // the size page showing its weight check
 	std::uint32_t weightFrames = 0;  // since the weight check opened, for its seesaw
@@ -66,12 +67,13 @@ struct DexScreen {
 
 // One frame. On the list, Up and Down move the cursor a row within the list, Confirm on a species opens its entry
 // page, and Cancel closes the screen; on the entry page, Right opens the area page and Cancel goes back to the list; on
-// the area page, Left goes back to the entry page, Right opens the size page and Cancel goes to the list; on the size
-// page's height check, Left goes back to the area page and Right opens its weight check, where Left goes back; Cancel
+// the area page, Left goes back to the entry page, Right opens the cry page and Cancel goes to the list; on the cry
+// page, Left goes back and Right opens the size page; on the size page's height check, Left goes back to the cry page
+// and Right opens its weight check, where Left goes back; Cancel
 // goes to the list.
 void stepDexScreen(DexScreen &screen, const input::Actions &pressed);
 // The mouse on it, as presses (controls.md, Party, bag, Pokédex, boxes, the trainer card): on the list a click on a
-// row moves the cursor to it, a click on the cursor's row presses Confirm; on the entry, area and size pages a click
+// row moves the cursor to it, a click on the cursor's row presses Confirm; on the entry, area, cry and size pages a click
 // on the right half presses Right (the next page), on the left half Left (the page before).
 [[nodiscard]] input::Actions pointedDex(DexScreen &screen, input::Actions pressed, const input::Pointer &pointer);
 
@@ -199,6 +201,18 @@ struct DexSize {
 [[nodiscard]] render::Picture dexSizePicture(const DexArt &art, const DexEntryArt &page, const DexSizeArt &size,
 											 const DexSize &shown, const formats::Image *picture,
 											 const formats::Image *trainer);
+
+// The cry page's own art (pokedex-screen.md, The cry page): screen 70 under the entry page's frame (57), tiles 33 in
+// the entry page's colours.
+struct DexCryArt {
+	formats::g2d::Screen back;
+};
+[[nodiscard]] rom::Result<DexCryArt> readDexCryArt(const fs::Tree &tree);
+// The cry page's picture's top left.
+inline constexpr std::int32_t kDexCryPictureX = 8, kDexCryPictureY = 25;
+// The cry page, 256 x 192, opaque, with the Pokémon's picture if given.
+[[nodiscard]] render::Picture dexCryPicture(const DexArt &art, const DexEntryArt &page, const DexCryArt &cry,
+											const formats::Image *picture);
 
 // The size page's weight check (pokedex-screen.md, The weight check): its own art, screen 73 under the frame (57),
 // tiles 33 in the entry page's colours; the seesaw's sprites, zukan.narc tiles 93 and cells 91 in colours 14; the

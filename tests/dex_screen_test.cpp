@@ -48,7 +48,12 @@ void cursor() {
 	apps::stepDexScreen(s, press(input::Action::Right));
 	PT_CHECK(s.entry && s.area);
 	apps::stepDexScreen(s, press(input::Action::Right));
-	PT_CHECK(s.entry && s.area && s.size);  // the size page
+	PT_CHECK(s.entry && s.area && s.cry && !s.size);  // the cry page
+	apps::stepDexScreen(s, press(input::Action::Left));
+	PT_CHECK(s.area && !s.cry);
+	apps::stepDexScreen(s, press(input::Action::Right));
+	apps::stepDexScreen(s, press(input::Action::Right));
+	PT_CHECK(s.entry && s.area && s.cry && s.size);  // the size page
 	apps::stepDexScreen(s, press(input::Action::Right));
 	PT_CHECK(s.size && s.weight && s.weightFrames == 0);  // its weight check
 	apps::stepDexScreen(s, press(input::Action::Right));
@@ -56,14 +61,15 @@ void cursor() {
 	apps::stepDexScreen(s, press(input::Action::Left));
 	PT_CHECK(s.size && !s.weight);
 	apps::stepDexScreen(s, press(input::Action::Left));
-	PT_CHECK(s.entry && s.area && !s.size);
+	PT_CHECK(s.entry && s.area && s.cry && !s.size);
+	apps::stepDexScreen(s, press(input::Action::Left));
 	apps::stepDexScreen(s, press(input::Action::Left));
 	PT_CHECK(s.entry && !s.area);
-	for (int i = 0; i < 3; ++i) {
+	for (int i = 0; i < 4; ++i) {
 		apps::stepDexScreen(s, press(input::Action::Right));
 	}
 	apps::stepDexScreen(s, press(input::Action::Cancel));
-	PT_CHECK(!s.entry && !s.area && !s.size && !s.weight && !s.closed);
+	PT_CHECK(!s.entry && !s.area && !s.cry && !s.size && !s.weight && !s.closed);
 	apps::stepDexScreen(s, press(input::Action::Confirm));
 	apps::stepDexScreen(s, press(input::Action::Cancel));
 	PT_CHECK(!s.entry && !s.closed);
@@ -249,6 +255,17 @@ void playersRom() {
 	PT_CHECK(changed <= 3);
 
 	sizePage(tree, *art, *page);
+	// The cry page at rest: the band's line across row 151 in the page's colour 9:6, and the picture at (8, 25).
+	auto cry = apps::readDexCryArt(tree);
+	PT_CHECK(cry.has_value());
+	if (cry) {
+		formats::Image corner{80, 80, std::vector<std::uint8_t>(80 * 80 * 4, 0)};
+		corner.rgba[0] = corner.rgba[3] = 255;
+		const render::Picture cryShown = apps::dexCryPicture(*art, *page, *cry, &corner);
+		const auto at = [&](std::size_t x, std::size_t y) { return std::span(cryShown.rgba).subspan((y * 256 + x) * 4, 3); };
+		PT_CHECK(at(8, 25)[0] == 255 && at(8, 25)[1] == 0 && at(0, 151)[0] == at(255, 151)[0] &&
+				 at(0, 151)[1] != at(0, 150)[1]);
+	}
 	// The weight check's balances, overlay 21's table: the harness's tilts (pokedex-screen.md, The weight check).
 	auto weight = apps::readDexWeightArt(tree);
 	PT_CHECK(weight && weight->rows.size() == 17 && weight->rows[1].most == 10 && weight->rows[1].wobble &&

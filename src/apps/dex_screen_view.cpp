@@ -12,6 +12,7 @@
 //              player's name in the font's codes
 //   --weight   the size page of that species instead, its weight check --frames N after it opens (300 by default);
 //              --mass HG weighs the Pokémon at HG hectograms in place of the ROM's
+//   --cry      the cry page of that species instead
 //   --area     the area page of that species instead, at day, its lit areas at --blend sixteenths (16 by default), or
 //              with --marks 1 its markers at that blend; at --time T (0 morning, 1 day, 2 night)
 #include <algorithm>
@@ -68,7 +69,7 @@ int main(int argc, char **argv) {
 	sim::dex::Bits seen{}, caught{};
 	std::uint16_t cursor = 0;
 	bool national = false;
-	std::uint16_t entry = 0, areaOf = 0, sizeOf = 0, weightOf = 0;
+	std::uint16_t entry = 0, areaOf = 0, sizeOf = 0, weightOf = 0, cryOf = 0;
 	std::uint32_t frames = 300;
 	std::optional<std::uint32_t> mass;
 	std::optional<std::uint16_t> scale, trainerScale;
@@ -115,6 +116,8 @@ int main(int argc, char **argv) {
 			scale = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--offset") {
 			offset = static_cast<std::int16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--cry") {
+			cryOf = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--weight") {
 			weightOf = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--frames") {
@@ -153,6 +156,15 @@ int main(int argc, char **argv) {
 		auto sprite = assets::pokemonSprite(tree, assets::SpriteChoice{species});
 		return sprite ? std::optional(sprite->picture) : std::nullopt;
 	};
+	if (cryOf != 0) {
+		auto page = apps::readDexEntryArt(tree);
+		auto cry = page ? apps::readDexCryArt(tree) : std::unexpected(page.error());
+		if (!cry) {
+			return fail(cry.error().message);
+		}
+		const auto shownSheet = sheet(cryOf);
+		return write(apps::dexCryPicture(*art, *page, *cry, shownSheet ? &*shownSheet : nullptr), picture);
+	}
 	if (weightOf != 0) {
 		auto page = apps::readDexEntryArt(tree);
 		auto weight = page ? apps::readDexWeightArt(tree) : std::unexpected(page.error());

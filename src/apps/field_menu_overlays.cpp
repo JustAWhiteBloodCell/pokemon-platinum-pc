@@ -274,6 +274,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		const DexShown key{dex_->cursor,
 						   dex_->entry,
 						   dex_->area,
+						   dex_->cry,
 						   dex_->size,
 						   dex_->weight,
 						   dexArea_ ? dexArea_->blend : std::uint8_t{0},
@@ -296,6 +297,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 														   shownIcon ? &*shownIcon : nullptr)
 				: dexSize_ && dexEntry_ ? dexSizePicture(dexArt_, dexPage_, dexSizeArt_, *dexSize_, sheet,
 													   trainer ? &*trainer : nullptr)
+				: dex_->cry && dexEntry_ ? dexCryPicture(dexArt_, dexPage_, dexCryArt_, sheet)
 				: dexArea_ && dexEntry_ ? dexAreaPicture(dexArt_, dexPage_, dexAreaArt_, *dexArea_, sheet)
 				: dexEntry_			  ? dexEntryPicture(dexArt_, dexPage_, *dexEntry_, sheet)
 									  : dexListPicture(dexArt_, *dex_, sheet);

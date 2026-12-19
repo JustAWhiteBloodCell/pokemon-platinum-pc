@@ -134,7 +134,7 @@ void stepDexScreen(DexScreen &screen, const input::Actions &pressed) {
 	using input::Action;
 	if (screen.entry) {
 		if (input::has(pressed, Action::Cancel)) {
-			screen.entry = screen.area = screen.size = screen.weight = false;
+			screen.entry = screen.area = screen.cry = screen.size = screen.weight = false;
 		} else if (screen.weight) {
 			screen.weight = !input::has(pressed, Action::Left);
 			++screen.weightFrames;
@@ -142,8 +142,11 @@ void stepDexScreen(DexScreen &screen, const input::Actions &pressed) {
 			screen.size = !input::has(pressed, Action::Left);
 			screen.weight = input::has(pressed, Action::Right);
 			screen.weightFrames = 0;
-		} else if (screen.area) {
+		} else if (screen.cry) {
+			screen.cry = !input::has(pressed, Action::Left);
 			screen.size = input::has(pressed, Action::Right);
+		} else if (screen.area) {
+			screen.cry = input::has(pressed, Action::Right);
 			screen.area = !input::has(pressed, Action::Left);
 			++screen.areaFrames;
 		} else {
