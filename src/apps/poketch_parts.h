@@ -76,6 +76,7 @@ void steer(std::uint8_t &cursor, const Buttons &b, const input::Actions &pressed
 [[nodiscard]] AppPanel matchupCheckerPanel();
 [[nodiscard]] AppPanel dowsingPanel();
 [[nodiscard]] AppPanel berrySearcherPanel();
+[[nodiscard]] AppPanel colorChangerPanel();
 // One step of the kitchen timer's count, while it is the app shown.
 void countDown(KitchenTimer &timer);
 

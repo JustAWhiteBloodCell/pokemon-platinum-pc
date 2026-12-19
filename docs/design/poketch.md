@@ -2,7 +2,7 @@
 
 The Pokétch on the PC (pc.md R2, controls.md, The PC interface): what the game keeps, what the simulation does with it,
 and the panel that shows it on the one picture. In part built: `script::watch` (apps, paging, the pedometer;
-`watch_test`) and the panel's screen and picture with the faces of all apps but 12 and 21 (`apps::stepPoketch`,
+`watch_test`) and the panel's screen and picture with the faces of all apps but 12 (`apps::stepPoketch`,
 `apps::poketchPicture`; `poketch_screen_test`). Play keeps the Pokétch in its state and save section 5, and the
 pedometer counts its steps; play steps the panel with the player's presses and the mouse, and draws it over the field
 (`apps::PoketchView`; `play_saves_test` steps it in play, not yet seen in a live window). The Controls row counts
@@ -93,10 +93,13 @@ does not play. No app is ever taken away.
   each point once and at most 64; the field gives the points (the plots' table is in overlay 48). Neither keeps
   anything.
 
+- The color changer (21) shows the eight colour sets of `poketch.narc` member 0 as swatches, each its set's first
+  row's colours 1-4, and frames the one kept; a press asks the game to keep that one (`Change::colour`, bits 3-5 of
+  the section's first byte). The panel itself is drawn in the engine's own colours: which of the set's colours the DS
+  puts where is a harness look not yet made ([poketch-art.md](../re/poketch-art.md)).
+
 Not built yet: the marking map (12), which draws the map from `poketch.narc` (members 115, 117, 118-120) with the
-marks, the roamers and the player's place; and the color changer (21), whose eight colour sets are `poketch.narc`
-member 0. They come with the play wiring. `apps::readPoketchArt` already reads those pictures
-([poketch-art.md](../re/poketch-art.md)).
+marks, the roamers and the player's place; `apps::readPoketchArt` reads those pictures.
 
 Random numbers: on the DS the coin toss draws once from the shared generator per toss (heads or tails from bit 0),
 and the friendship checker draws a pair per member when it opens, one when a touched picture is let go and one when a

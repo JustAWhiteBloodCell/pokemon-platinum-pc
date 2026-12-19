@@ -137,6 +137,10 @@ void changes() {
 	PT_CHECK(w.dots[1] == 0);
 	watch::apply(w, {.dot = 481}, 4);  // past the picture: nothing
 	PT_CHECK(w.dots[1] == 0);
+	watch::apply(w, {.colour = 8}, 4);
+	PT_CHECK(w.colour == 7);
+	watch::apply(w, {.colour = 9}, 4);  // past the eight: nothing
+	PT_CHECK(w.colour == 7);
 }
 
 int main() {

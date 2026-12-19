@@ -14,7 +14,7 @@ namespace pt::apps {
 
 inline constexpr std::string_view kPoketchArchive = "graphic/poketch.narc";
 // Eight colour sets, each two rows of 16 colours: the app's palette and a second one.
-inline constexpr std::size_t kColorSets = 8, kRowColors = 16, kSetColors = 2 * kRowColors;
+inline constexpr std::size_t kColorSets = 8, kSetColors = 32;  // two rows of 16
 // The marking map's background covers the whole lower screen.
 inline constexpr unsigned kMapWidth = 256, kMapHeight = 192;
 

@@ -100,6 +100,7 @@ struct Change {
 	bool resetSteps = false;          // the pedometer's reset
 	std::uint8_t markDay = 0;         // 1-31: mark or unmark the calendar's day of `month`; 0 none
 	std::uint16_t dot = 0;            // 1 + n: the dot artist's dot n to its next shade, 4 back to 1; 0 none
+	std::uint8_t colour = 0;          // 1 + c: the color changer's colour c, 0-7; 0 none
 	bool operator==(const Change &) const = default;
 };
 // The change made. Marking a day of another month than the one kept clears the marks first.

@@ -38,6 +38,10 @@ void apply(Watch &watch, const Change &change, std::uint8_t month) {
 		}
 		watch.days ^= 1u << (change.markDay - 1);
 	}
+	constexpr std::uint8_t kColours = 8;
+	if (change.colour != 0 && change.colour <= kColours) {
+		watch.colour = static_cast<std::uint8_t>(change.colour - 1);
+	}
 	if (change.dot != 0) {
 		const unsigned n = change.dot - 1u, byte = n / kDotsPerByte, shift = kBitsPerDot * (n % kDotsPerByte);
 		if (byte < watch.dots.size()) {

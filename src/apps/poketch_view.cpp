@@ -50,6 +50,11 @@ Result<PoketchView> PoketchView::create(const fs::Tree &tree) {
 	if (!species) {
 		return std::unexpected(species.error());
 	}
+	auto art = readPoketchArt(tree);
+	if (!art) {
+		return std::unexpected(art.error());
+	}
+	view.art_ = std::move(*art);
 	view.appNames_ = std::move(*apps);
 	view.speciesNames_ = std::move(*species);
 	return view;
@@ -58,7 +63,7 @@ Result<PoketchView> PoketchView::create(const fs::Tree &tree) {
 bool PoketchView::step(Game &game, const input::Actions &pressed, const input::Pointer &pointer) {
 	const PoketchAsk ask = stepPoketch(screen_, pressed, game.scripts().watch, pointer, game.now());
 	game.changeWatch({.page = ask.page, .next = ask.next, .resetSteps = ask.resetSteps, .markDay = ask.markDay,
-					  .dot = ask.dot});
+					  .dot = ask.dot, .colour = ask.colour});
 	if (ask.toss) {
 		tossed(screen_, (game.watchDraw() & 1u) != 0);
 	}
@@ -76,6 +81,7 @@ PoketchText PoketchView::text(const Game &game) const {
 	out.appNames = appNames_;
 	out.speciesNames = speciesNames_;
 	out.now = game.now();
+	out.art = &art_;
 	for (const sim::battle::Battler &b : game.wild().party) {
 		PoketchMember m{{}, b.hp, b.maxHp, b.item != 0, b.egg, b.friendship};
 		if (b.nickname[0] != 0) {

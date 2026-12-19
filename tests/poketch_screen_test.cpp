@@ -449,6 +449,26 @@ void finders() {
 	PT_CHECK(pixel(b, 48, 67) != pixel(b, 30, 40) && pixel(b, 6, 20) != pixel(b, 30, 40));
 }
 
+// The color changer: a press asks for that colour; each swatch shows its set's colours 1-4; the kept one is framed.
+void colorChanger() {
+	script::watch::Watch w;
+	w.given = true;
+	w.shown = script::watch::App::ColorChanger;
+	w.colour = 2;
+	apps::PoketchScreen s = shownScreen(true);
+	s.button = 5;
+	PT_CHECK((apps::stepPoketch(s, press(Action::Confirm), w) == apps::PoketchAsk{.colour = 6}));
+	apps::PoketchArt art;
+	art.colorSets[2][1] = 0x001F;
+	art.colorSets[2][2] = 0x7C00;
+	apps::PoketchText text;
+	text.art = &art;
+	const render::Picture p = apps::poketchPicture(blockFont(), shownScreen(false), w, text);
+	// Swatch 2 at (50, 44), 16 square in quarters of 8; its frame from (48, 42).
+	PT_CHECK(pixel(p, 50, 44) != pixel(p, 58, 44) && pixel(p, 58, 44) != pixel(p, 50, 52));
+	PT_CHECK(pixel(p, 48, 42) != pixel(p, 8, 22) && pixel(p, 8, 42) == pixel(p, 8, 22));
+}
+
 // The memo pad: the keys move the pen and draw, Down past the bottom goes back to the buttons; the mouse draws while
 // held; the eraser and CLEAR.
 void memoPad() {
@@ -533,6 +553,7 @@ int main() {
 	moveTester();
 	counters();
 	finders();
+	colorChanger();
 	dayCareChecker();
 	pokemonHistory();
 	friendshipChecker();

@@ -12,6 +12,7 @@
 #include <span>
 #include <vector>
 
+#include "apps/poketch_art.h"
 #include "formats/text.h"
 #include "input/controls.h"
 #include "render/types.h"
@@ -128,6 +129,7 @@ struct PoketchAsk {
 	std::uint8_t markDay = 0;  // 1-31: mark or unmark this day of the clock's month; 0 none
 	bool stopSpin = false;     // the roulette's stop: one draw, whose low three bits are its delay (stopped)
 	std::uint16_t dot = 0;     // 1 + n: the dot artist's dot n goes to its next shade; 0 none
+	std::uint8_t colour = 0;   // 1 + c: the color changer's colour c; 0 none
 	bool operator==(const PoketchAsk &) const = default;
 };
 
@@ -202,6 +204,8 @@ struct PoketchText {
 	// The berry searcher's: the points of the plots with a ripe berry, and the player's, on the DS's lower screen.
 	std::vector<std::array<std::uint8_t, 2>> ripePlots;
 	std::optional<std::array<std::uint8_t, 2>> playerPoint;
+	// The Pokétch's pictures from the ROM, for the color changer and the marking map; none draws them plain.
+	const PoketchArt *art = nullptr;
 };
 // The matchup checker's four levels as percentages, from level 0.
 inline constexpr std::array<std::uint8_t, 4> kMatchupPercents{0, 20, 50, 70};

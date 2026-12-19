@@ -1,8 +1,9 @@
-// The Pokétch's dowsing machine and berry searcher (docs/design/poketch.md, The panel): they show what the field
-// gives them and keep nothing.
+// The Pokétch's dowsing machine and berry searcher, which show what the field gives them and keep nothing, and the
+// color changer (docs/design/poketch.md, The panel).
 
 #include <algorithm>
 
+#include "apps/menu_draw.h"
 #include "apps/poketch_parts.h"
 
 namespace pt::apps::poketch_parts {
@@ -76,8 +77,40 @@ void berrySearcher(render::Picture &out, const formats::Font &, const PoketchScr
 	}
 }
 
+// The color changer: the eight colour sets as swatches, two rows of four, each its set's first row's colours 1-4 in
+// quarters; the one kept is framed. A press asks the game to keep that one.
+constexpr int kSwatch = 16, kSwatchGap = 4;
+constexpr Buttons kSwatches{4, 2, kFaceLeft + (kFaceWidth - 4 * kSwatch - 3 * kSwatchGap) / 2, kFaceTop + 24, kSwatch,
+							kSwatch, kSwatchGap};
+
+void colorChanger(render::Picture &out, const formats::Font &font, const PoketchScreen &screen,
+				  const script::watch::Watch &watch, const PoketchText &text) {
+	constexpr int kHalf = kSwatch / 2, kFrame = 2;
+	for (int k = 0; k < kSwatches.count(); ++k) {
+		const int x = kSwatches.x(k), y = kSwatches.y(k);
+		if (k == watch.colour) {
+			fill(out, x - kFrame, y - kFrame, kSwatch + 2 * kFrame, kSwatch + 2 * kFrame, kMark);
+		}
+		if (screen.focused && k == screen.button) {
+			fill(out, x - 1, y - 1, kSwatch + 2, kSwatch + 2, kFocusEdge);
+		}
+		if (text.art == nullptr) {
+			fill(out, x, y, kSwatch, kSwatch, kKey);
+			writeLetters(out, font, numberCodes(static_cast<std::uint32_t>(k + 1)), x + 4, y, kMark, kKey);
+			continue;
+		}
+		const auto &set = text.art->colorSets[static_cast<std::size_t>(k)];
+		for (int q = 0; q < 4; ++q) {
+			fill(out, x + q % 2 * kHalf, y + q / 2 * kHalf, kHalf, kHalf, set[static_cast<std::size_t>(q + 1)]);
+		}
+	}
+}
+
+PoketchAsk colourPress(PoketchScreen &, int k) { return {.colour = static_cast<std::uint8_t>(k + 1)}; }
+
 }  // namespace
 
+AppPanel colorChangerPanel() { return {colorChanger, kSwatches, colourPress, stepButtons}; }
 AppPanel dowsingPanel() { return {dowsing, kDowseGrid, dowsingPress, stepButtons}; }
 AppPanel berrySearcherPanel() { return {berrySearcher, {}, nullptr, nullptr}; }
 
