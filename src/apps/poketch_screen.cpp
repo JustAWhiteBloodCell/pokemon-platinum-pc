@@ -104,6 +104,28 @@ std::uint8_t moodOf(std::uint8_t friendship) {
 
 void tossed(PoketchScreen &screen, bool heads) { screen.heads = heads; }
 
+std::uint8_t effectiveness(std::span<const std::int8_t> chart, std::uint8_t move, std::uint8_t first,
+						   std::uint8_t second) {
+	constexpr std::uint8_t kNormal = 3, kMost = 5, kLeast = 1;
+	const auto cell = [&](std::uint8_t target) {
+		const std::size_t at = std::size_t{move} * kTypes + target;
+		return move < kTypes && target < kTypes && at < chart.size() ? chart[at] : std::int8_t{0};
+	};
+	const std::int8_t one = cell(first);
+	if (one == kImmune) {
+		return 0;
+	}
+	int result = kNormal + one;
+	if (second != kNoType && second != first) {
+		const std::int8_t two = cell(second);
+		if (two == kImmune) {
+			return 0;
+		}
+		result += two;
+	}
+	return static_cast<std::uint8_t>(std::clamp<int>(result, kLeast, kMost));
+}
+
 void stopped(PoketchScreen &screen, std::uint32_t draw) {
 	constexpr std::uint32_t kDelayBits = 7;
 	if (screen.roulette.phase == Roulette::Phase::Spinning) {

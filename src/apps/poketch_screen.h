@@ -77,6 +77,18 @@ struct KitchenTimer {
 	std::uint32_t left = 0;  // steps
 };
 
+// The move tester (app 15): a move's type against one or two target types, each stepped through the game's list of
+// types; kNoType is no second type. Its chart is its own, kTypes by kTypes signed steps, kImmune for no effect
+// (the explainer's reading, `likely`).
+inline constexpr std::uint8_t kTypes = 18, kNoType = 18;
+inline constexpr std::int8_t kImmune = -10;
+struct MoveTester {
+	std::array<std::uint8_t, 3> at{};  // in the game's list: the move's type, the target's first and second
+};
+// The result for the types shown: 0 no effect, 1 a quarter, 2 a half, 3 normal, 4 double, 5 four times.
+[[nodiscard]] std::uint8_t effectiveness(std::span<const std::int8_t> chart, std::uint8_t move, std::uint8_t first,
+										 std::uint8_t second);
+
 struct PoketchScreen {
 	bool shown = false;
 	bool focused = false;     // the field takes no input while the panel has it
@@ -90,6 +102,8 @@ struct PoketchScreen {
 	Roulette roulette;
 	KitchenTimer timer;
 	std::optional<std::uint16_t> lastDot;  // the dot artist's dot the mouse changed while its button stays down
+	MoveTester tester;
+	std::array<std::optional<std::uint8_t>, 2> pair;  // the matchup checker's two places: party members
 };
 
 // The calendar (app 16): the month of the game's clock in weeks from Sunday, kCalendarColumns days a row. A press on a
@@ -161,7 +175,19 @@ struct PoketchText {
 	std::vector<PoketchBoarder> dayCare;
 	bool dayCareEgg = false;
 	std::vector<std::vector<std::uint16_t>> speciesNames;
+	// The move tester's: the types in its list's order (type numbers, kNoType last), their names by type number, and
+	// its chart by type number, move type first (kTypes x kTypes).
+	std::vector<std::uint8_t> typeList;
+	std::vector<std::vector<std::uint16_t>> typeNames;
+	std::vector<std::int8_t> typeChart;
+	// The trainer counter's: the Poké Radar's chain now, and its three best (species, length), longest first.
+	std::uint16_t chain = 0;
+	std::array<std::array<std::uint16_t, 2>, 3> bestChains{};
+	// The matchup checker's: the Day Care's rule for party members a and b, 0-3 by party order (none: fewer than two).
+	std::vector<std::vector<std::uint8_t>> matchups;
 };
+// The matchup checker's four levels as percentages, from level 0.
+inline constexpr std::array<std::uint8_t, 4> kMatchupPercents{0, 20, 50, 70};
 
 // The panel: a frame with the shown app's name over the app's face. An app with no face yet says so.
 [[nodiscard]] render::Picture poketchPicture(const formats::Font &font, const PoketchScreen &screen,

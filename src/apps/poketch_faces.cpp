@@ -144,6 +144,13 @@ PoketchAsk stepButtons(PoketchScreen &screen, const AppPanel &app, const input::
 	return {};
 }
 
+std::vector<std::uint16_t> clipped(const formats::Font &font, std::vector<std::uint16_t> codes, int width) {
+	while (!codes.empty() && lettersWidth(font, codes) > width) {
+		codes.pop_back();
+	}
+	return codes;
+}
+
 std::optional<int> Buttons::at(int px, int py) const {
 	for (int k = 0; k < count(); ++k) {
 		if (px >= x(k) && px < x(k) + width && py >= y(k) && py < y(k) + height) {
@@ -321,7 +328,7 @@ void pedometer(render::Picture &out, const formats::Font &font, const PoketchScr
 PoketchAsk pedometerPress(PoketchScreen &, int) { return {.resetSteps = true}; }
 
 // 4, the Pokémon list: each member's name, an HP bar coloured by what is left, and a mark for a held item.
-constexpr int kRowTop = 22, kRowHeight = 15, kBarLeft = 50, kBarWidth = 30, kBarHeight = 4, kItemMark = 3;
+constexpr int kBarLeft = 50, kBarWidth = 30, kBarHeight = 4, kItemMark = 3;
 // The bar is kHpMid at or below half, kHpLow at or below a fifth (our own thresholds).
 constexpr std::uint32_t kMidParts = 2, kLowParts = 5;
 
@@ -376,14 +383,6 @@ void friendshipChecker(render::Picture &out, const formats::Font &font, const Po
 PoketchAsk friendshipPress(PoketchScreen &screen, int member) {
 	screen.mood = static_cast<std::uint8_t>(member);
 	return {.draws = kDriftDraws};
-}
-
-// The letters that fit in `width` pixels, from the first.
-std::vector<std::uint16_t> clipped(const formats::Font &font, std::vector<std::uint16_t> codes, int width) {
-	while (!codes.empty() && lettersWidth(font, codes) > width) {
-		codes.pop_back();
-	}
-	return codes;
 }
 
 // 8, the Day-Care checker: each Pokémon in the Day Care with its level, and EGG when one waits.
@@ -583,6 +582,9 @@ const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
 	out[static_cast<std::size_t>(App::Roulette)] = {roulette, kSpinKey, roulettePress, stepButtons};
 	out[static_cast<std::size_t>(App::KitchenTimer)] = kitchenTimerPanel();
 	out[static_cast<std::size_t>(App::DotArtist)] = dotArtistPanel();
+	out[static_cast<std::size_t>(App::MoveTester)] = moveTesterPanel();
+	out[static_cast<std::size_t>(App::TrainerCounter)] = trainerCounterPanel();
+	out[static_cast<std::size_t>(App::MatchupChecker)] = matchupCheckerPanel();
 	return out;
 }();
 

@@ -357,6 +357,63 @@ void dotArtist() {
 	PT_CHECK(pixel(p, 12 + 9, 26) != pixel(p, 12, 26) && pixel(p, 12 + 3, 26) == pixel(p, 12, 26));
 }
 
+// The move tester's sum on a synthetic chart, and its arrows stepping through the list, the second type through none.
+void moveTester() {
+	std::vector<std::int8_t> chart(std::size_t{apps::kTypes} * apps::kTypes, 0);
+	const auto set = [&](int move, int target, std::int8_t v) { chart[static_cast<std::size_t>(move * apps::kTypes + target)] = v; };
+	set(1, 2, 1);                // super effective
+	set(1, 3, -1);               // not very
+	set(1, 4, apps::kImmune);
+	PT_CHECK(apps::effectiveness(chart, 1, 0, apps::kNoType) == 3);
+	PT_CHECK(apps::effectiveness(chart, 1, 2, apps::kNoType) == 4 && apps::effectiveness(chart, 1, 2, 2) == 4);
+	PT_CHECK(apps::effectiveness(chart, 1, 2, 3) == 3 && apps::effectiveness(chart, 1, 3, 3) == 2);
+	set(1, 5, 1);
+	PT_CHECK(apps::effectiveness(chart, 1, 2, 5) == 5 && apps::effectiveness(chart, 1, 2, 4) == 0);
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::MoveTester;
+	apps::PoketchScreen s = shownScreen(true);
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);  // the move's type back: 0 to 17
+	PT_CHECK(s.tester.at[0] == apps::kTypes - 1);
+	s.button = 5;
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);
+	PT_CHECK(s.tester.at[2] == 1);
+	s.button = 4;
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);
+	PT_CHECK(s.tester.at[2] == apps::kTypes);  // none, the list's last
+}
+
+// The trainer counter shows the chain; the matchup checker fills its two places and shows the rule's percentage.
+void counters() {
+	const formats::Font font = blockFont();
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::TrainerCounter;
+	apps::PoketchText text;
+	text.chain = 40;
+	text.speciesNames = {{}, {0x12B}};
+	text.bestChains = {{{1, 40}, {}, {}}};
+	const render::Picture p = apps::poketchPicture(font, shownScreen(false), w, text);
+	const auto face = pixel(p, 7, 21);
+	// The digits 0040 from x 14 at y 26: the first two show 0 (an upper left stroke), the best chain's row at y 62.
+	PT_CHECK(pixel(p, 14, 26 + 5) != face && pixel(p, 9, 67) != face && pixel(p, 65, 67) != face && pixel(p, 9, 82) == face);
+
+	w.shown = sim::watch::App::MatchupChecker;
+	text.party = {{{0x12B}, 1, 1, false, false, 0}, {{0x12C}, 1, 1, false, false, 0}};
+	text.matchups = {{0, 3}, {3, 0}};
+	apps::PoketchScreen s = shownScreen(true);
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);  // the same member again: still one place
+	PT_CHECK(s.pair[0] == 0 && !s.pair[1]);
+	(void)apps::stepPoketch(s, press(Action::Down), w);
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);
+	PT_CHECK(s.pair[0] == 0 && s.pair[1] == 1);
+	PT_CHECK(pixel(apps::poketchPicture(font, s, w, text), 11, 111) != face);  // 70%
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);
+	PT_CHECK(s.pair[0] == 1 && !s.pair[1]);
+}
+
 // The memo pad: the keys move the pen and draw, Down past the bottom goes back to the buttons; the mouse draws while
 // held; the eraser and CLEAR.
 void memoPad() {
@@ -438,6 +495,8 @@ int main() {
 	roulette();
 	kitchenTimer();
 	dotArtist();
+	moveTester();
+	counters();
 	dayCareChecker();
 	pokemonHistory();
 	friendshipChecker();

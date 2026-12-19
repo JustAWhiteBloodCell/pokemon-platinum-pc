@@ -2,7 +2,7 @@
 
 The Pokétch on the PC (pc.md R2, controls.md, The PC interface): what the game keeps, what the simulation does with it,
 and the panel that shows it on the one picture. In part built: `sim::watch` (apps, paging, the pedometer;
-`watch_test`) and the panel's screen and picture with the faces of apps 0-5, 8-11, 13, 14, 16-18 and 20 (`apps::stepPoketch`,
+`watch_test`) and the panel's screen and picture with the faces of all apps but 6, 7, 12 and 21 (`apps::stepPoketch`,
 `apps::poketchPicture`; `poketch_screen_test`), not yet reachable in play: the state, the save and play's step do not hold them yet. The Controls row counts the Pokétch as one of its
 seven parts; it is done when the panel and the 23 apps a game without gifts can hold (0-22) work with the keyboard, the
 mouse and the pad, each with a test.
@@ -70,6 +70,17 @@ does not play. No app is ever taken away.
 - The kitchen timer (20) sets each of its four digits with its own up and down button, each wrapping alone (so at
   most 99:59); GO starts and stops it, RESET clears what is left. It counts 60 steps a second, where the DS counts
   real time, and rings at 0; its sounds (start, ring) are not played yet.
+- The move tester (15) steps a move's type and a target's two types (the second may be none) through the game's list
+  of types, with arrows, and shows the result from its own chart: no effect if either type is immune, else normal
+  moved by each type's step (a quarter to four times). The list and the chart are in overlay 43 (`likely`); the game
+  gives them to the panel. The trainer counter (19) is the Poké Radar's chain counter: the chain now and the three
+  best chains (species and length) from save section 25. The matchup checker (22) takes two party members and shows
+  the Day Care's rule for them as 70, 50, 20 or 0 percent, which the game works out.
+
+Not built yet: the dowsing machine (6) and the berry searcher (7), which read the field's hidden items and berry
+plots; the marking map (12), which draws the map from `poketch.narc` (members 115, 117, 118-120) with the marks, the
+roamers and the player's place; and the color changer (21), whose eight colours are `poketch.narc` member 0. They come
+with the play wiring, which reads them.
 
 Random numbers: on the DS the coin toss draws once from the shared generator per toss (heads or tails from bit 0),
 and the friendship checker draws a pair per member when it opens, one when a touched picture is let go and one when a

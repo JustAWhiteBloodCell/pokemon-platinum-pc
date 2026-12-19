@@ -22,6 +22,9 @@ constexpr int kBorder = 2, kTitleTop = 2, kFaceLeft = 6, kFaceTop = 20;
 constexpr int kFaceWidth = static_cast<int>(kPoketchWidth) - 2 * kFaceLeft;
 constexpr int kFaceHeight = static_cast<int>(kPoketchHeight) - kFaceTop - kFaceLeft;
 
+// A list's rows on the face: the first's top and each one's height.
+constexpr int kRowTop = 22, kRowHeight = 15;
+
 // A seven-segment digit's size, and the gap between two.
 constexpr int kDigitWidth = 14, kDigitHeight = 26, kStroke = 3, kDigitGap = 4;
 
@@ -30,6 +33,8 @@ void fill(render::Picture &out, int x0, int y0, int w, int h, std::uint16_t c);
 void digit(render::Picture &out, int x, int y, std::uint8_t value, int scale = 2);
 // Plain words as character codes.
 [[nodiscard]] std::vector<std::uint16_t> plain(std::string_view words);
+// The letters that fit in `width` pixels, from the first.
+[[nodiscard]] std::vector<std::uint16_t> clipped(const formats::Font &font, std::vector<std::uint16_t> codes, int width);
 
 // A grid of buttons on an app's face: `columns` across and `rows` down, each `width` by `height` with `gap` between,
 // the first's top left at (left, top), in panel pixels.
@@ -66,6 +71,9 @@ void steer(std::uint8_t &cursor, const Buttons &b, const input::Actions &pressed
 // The apps in poketch_tools.cpp, for appPanel's table.
 [[nodiscard]] AppPanel kitchenTimerPanel();
 [[nodiscard]] AppPanel dotArtistPanel();
+[[nodiscard]] AppPanel moveTesterPanel();
+[[nodiscard]] AppPanel trainerCounterPanel();
+[[nodiscard]] AppPanel matchupCheckerPanel();
 // One step of the kitchen timer's count, while it is the app shown.
 void countDown(KitchenTimer &timer);
 
