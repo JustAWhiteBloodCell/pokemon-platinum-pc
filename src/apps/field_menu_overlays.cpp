@@ -271,7 +271,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		return {};
 	}
 	if (dex_) {
-		const DexShown key{dex_->cursor, dex_->entry, dex_->area, dexArea_ ? dexArea_->blend : std::uint8_t{0},
+		const DexShown key{dex_->cursor, dex_->entry, dex_->area, dex_->size, dexArea_ ? dexArea_->blend : std::uint8_t{0},
 						   dexArea_ && dexArea_->lit, dexArea_ && dexArea_->marked};
 		if (dexDrawn_ != key || !dexTexture_) {
 			const auto &rows = dex_->listing.rows;
@@ -279,8 +279,11 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 											  ? dex_->listing.entries.at(*rows[dex_->cursor]).species
 											  : 0;
 			const formats::Image *sheet = dexSprite(species);
+			const auto &trainer = dexTrainers_[dexSize_ && dexSize_->girl ? 1 : 0];
 			const render::Picture picture =
-				dexArea_ && dexEntry_ ? dexAreaPicture(dexArt_, dexPage_, dexAreaArt_, *dexArea_, sheet)
+				dexSize_ && dexEntry_ ? dexSizePicture(dexArt_, dexPage_, dexSizeArt_, *dexSize_, sheet,
+													   trainer ? &*trainer : nullptr)
+				: dexArea_ && dexEntry_ ? dexAreaPicture(dexArt_, dexPage_, dexAreaArt_, *dexArea_, sheet)
 				: dexEntry_			  ? dexEntryPicture(dexArt_, dexPage_, *dexEntry_, sheet)
 									  : dexListPicture(dexArt_, *dex_, sheet);
 			if (auto kept = keep(renderer, dexTexture_, picture); !kept) {

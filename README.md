@@ -38,7 +38,7 @@ the commands of their zones' script files, counted by `pt_story`; [story](docs/r
 | 🟡 | Saves | 23 of 38 sections | Read and written as the game does, records, score and Fashion Case included; a new game's save loads in the game ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | 17 of 27 kinds of sound | Music, sound effects and cries in the field, Rowan's talk, the starter choice and battles, moves' sounds included ([play audio](docs/design/play-audio.md)) |
 | 🟡 | Field moves | 12 of 12 moves | Surf, Rock Climb, Waterfall, Strength, Cut and Rock Smash, every party screen move with its spins and fades, Fly by the town map ([field moves](docs/design/field-moves.md), [town map](docs/design/town-map.md)) |
-| 🟡 | Pokédex | 3 of 6 pages | What it lists and records, and its unlocks, as the game does; list, entry and area pages with pictures drawn as the game's, in play too ([screen](docs/design/pokedex-screen.md)) |
+| 🟡 | Pokédex | 3 of 6 pages | What it lists and records, and its unlocks, as the game does; list, entry and area pages and the size page's height check drawn as the game's, in play too ([screen](docs/design/pokedex-screen.md)) |
 | 🟡 | Contests | 4 of 5 parts played with the keys | Visual, Dance, Acting and the results score as the game's, on a first screen of our own; no dressing yet ([contest](docs/design/contest.md)) |
 | 🟡 | Trainer card | 3 of 3 views | Front and back from the player entry, built from the save, turned with A; Down shows the badge case ([card](docs/design/trainer-card.md)) |
 | ✅ | Options | 6 of 6 settings | The options screen as the game's, kept in the save; play uses every setting, timed as the game's ([options](docs/design/options.md)) |

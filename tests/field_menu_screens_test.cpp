@@ -200,8 +200,9 @@ void flyByMap(const rom::Image &image) {
 }
 
 // The Pokédex in play (pokedex-screen.md): given, it is the menu's first entry; Confirm opens the list page over the
-// whole screen, Confirm on Turtwig its entry page, Right its area page and Left back, Cancel goes back to the list and
-// then to the menu. Each page is drawn as dexListPicture, dexEntryPicture and dexAreaPicture draw it, with Turtwig's
+// whole screen, Confirm on Turtwig its entry page, Right its area page, Right again its size page, Left back each time,
+// Cancel goes back to the list and then to the menu. Each page is drawn as dexListPicture, dexEntryPicture,
+// dexAreaPicture and dexSizePicture draw it, with Turtwig's
 // front sprite, the area page at night for the clock's 21:00.
 void dexInPlay(const rom::Image &image) {
 	const fs::Tree tree(image);
@@ -273,6 +274,14 @@ void dexInPlay(const rom::Image &image) {
 		apps::blinkDexArea(*area, 40);
 	}
 	PT_CHECK(area && menus->dexArea() && menus->dexArea()->blend == 12 && shownIs(apps::dexAreaPicture(*art, *page, *areaArt, *area, sheet)));
+	// Right: the size page's height check, the boy's picture beside Turtwig's; Left back to the area page.
+	PT_CHECK(menus->step(**game, press(Action::Right)) && menus->dex()->size && menus->dexSize());
+	auto sizeArt = apps::readDexSizeArt(tree);
+	auto size = turtwig ? apps::dexSize(art->lists, 387, turtwig->height, {}, false) : std::unexpected(turtwig.error());
+	auto boy = apps::trainerFront(tree, 0);
+	PT_CHECK(sizeArt && size && boy && menus->dexSize()->scale == size->scale &&
+			 shownIs(apps::dexSizePicture(*art, *page, *sizeArt, *size, sheet, &*boy)));
+	PT_CHECK(menus->step(**game, press(Action::Left)) && menus->dex()->area && !menus->dexSize() && menus->dexArea());
 	PT_CHECK(menus->step(**game, press(Action::Left)) && !menus->dex()->area && !menus->dexArea() && menus->dexEntry());
 	PT_CHECK(turtwig && shownIs(apps::dexEntryPicture(*art, *page, *turtwig, sheet)));
 	PT_CHECK(menus->step(**game, press(Action::Cancel)) && menus->dex() && !menus->dex()->entry && !menus->dexEntry());

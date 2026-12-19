@@ -23,6 +23,9 @@ using Species = std::vector<std::uint16_t>;
 struct Lists {
 	std::vector<std::uint32_t> height, weight;  // by species 0-493: decimetres and hectograms
 	std::vector<std::uint8_t> shape;            // by species, 0-13
+	// Members 3-10, a u16 by species: the size page's pictures (pokedex-screen.md, The size page). Member 4 the
+	// Pokémon's scale and 5 the trainer's on the height check (256 / value), 8 and 9 their y offsets in pixels.
+	std::array<std::vector<std::uint16_t>, 8> sizes;
 	Species national, regional, byName, heaviest, lightest, tallest, shortest;
 	std::array<Species, initialGroups> initials;  // member 13 split by the names' first letters
 	std::array<Species, typeGroups> types;        // types 0-17 but 9, each in national order

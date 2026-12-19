@@ -23,18 +23,20 @@ Blob words(const std::vector<std::uint16_t> &v) {
 	return b;
 }
 
-// 58 members that read: species s 10 + s tall and 20 + s heavy, shape s % 14; every list the national order but the
-// groups, which share it out.
+// 58 members that read: species s 10 + s tall and 20 + s heavy, shape s % 14, size value k (member 3 + k) 100 k + s;
+// every list the national order but the groups, which share it out.
 std::vector<Blob> members() {
 	std::vector<Blob> m(dex::listMembers);
 	for (std::uint32_t s = 0; s <= dex::speciesCount; ++s) {
 		test::append32(m[0], 10 + s);
 		test::append32(m[1], 20 + s);
 		m[2].push_back(static_cast<std::uint8_t>(s % dex::shapeCount));
+		for (std::size_t k = 0; k < dex::Lists{}.sizes.size(); ++k)
+			test::append16(m[3 + k], static_cast<std::uint16_t>(100 * k + s));
 	}
 	std::vector<std::uint16_t> all(dex::speciesCount);
 	std::iota(all.begin(), all.end(), std::uint16_t{1});
-	for (std::size_t i = 3; i <= 17; ++i)
+	for (std::size_t i = 11; i <= 17; ++i)
 		m[i] = words(all);
 	for (std::size_t g = 18; g < dex::listMembers; ++g)
 		m[g] = words({static_cast<std::uint16_t>(g)});
@@ -53,6 +55,7 @@ void lists() {
 	if (!l)
 		return;
 	PT_CHECK(l->height[5] == 15 && l->weight[493] == 513 && l->shape[15] == 1 && l->national.size() == 493);
+	PT_CHECK(l->sizes[0][387] == 387 && l->sizes[7][1] == 701 && l->sizes[1].size() == 494);
 	PT_CHECK(l->initials[0] == dex::Species{18} && l->types[16] == dex::Species{43} && l->shapes[13] == dex::Species{57});
 
 	auto fewer = m;
@@ -61,6 +64,9 @@ void lists() {
 	auto shortHeight = m;
 	shortHeight[0].pop_back();
 	PT_CHECK(!read(shortHeight));
+	auto shortSize = m;
+	shortSize[9].pop_back();
+	PT_CHECK(!read(shortSize));
 	auto shape = m;
 	shape[2][7] = 14;
 	PT_CHECK(!read(shape));

@@ -50,6 +50,7 @@ struct DexScreen {
 	std::uint16_t cursor = 0;
 	bool entry = false;  // the cursor's species' entry page is open
 	bool area = false;   // and its area page over it
+	bool size = false;   // and its size page over that
 	std::uint32_t areaFrames = 0;  // since the area page opened, for its blink
 	bool closed = false;
 };
@@ -63,11 +64,12 @@ struct DexScreen {
 
 // One frame. On the list, Up and Down move the cursor a row within the list, Confirm on a species opens its entry
 // page, and Cancel closes the screen; on the entry page, Right opens the area page and Cancel goes back to the list; on
-// the area page, Left goes back to the entry page and Cancel to the list.
+// the area page, Left goes back to the entry page, Right opens the size page and Cancel goes to the list; on the size
+// page, Left goes back to the area page and Cancel to the list.
 void stepDexScreen(DexScreen &screen, const input::Actions &pressed);
 // The mouse on it, as presses (controls.md, Party, bag, Pokédex, boxes, the trainer card): on the list a click on a
-// row moves the cursor to it, a click on the cursor's row presses Confirm; on the entry page a click opens the area
-// page, and on the area page a click goes back to the entry page.
+// row moves the cursor to it, a click on the cursor's row presses Confirm; on the entry, area and size pages a click
+// on the right half presses Right (the next page), on the left half Left (the page before).
 [[nodiscard]] input::Actions pointedDex(DexScreen &screen, input::Actions pressed, const input::Pointer &pointer);
 
 // Where the Pokémon's picture's 80 x 80 sheet stands, its top left, on the list page; the entry page's is
@@ -167,6 +169,34 @@ inline constexpr std::int32_t kDexAreaPictureX = 0, kDexAreaPictureY = 81;
 
 // The area page, 256 x 192, opaque, with the Pokémon's picture if given: the map, the frame, the page's title, the
 // time's word, the lit areas or the markers as the blink shows them and, with no area known, the "Area Unknown" banner.
+// The size page's own art (pokedex-screen.md, The size page): screen 74 under the entry page's frame (57), tiles 33 in
+// the entry page's colours.
+struct DexSizeArt {
+	formats::g2d::Screen back;
+};
+[[nodiscard]] rom::Result<DexSizeArt> readDexSizeArt(const fs::Tree &tree);
+
+// What the size page's height check shows of one species: its picture's and the trainer's scale (256 / value) and y
+// offset, zukan_data.narc members 4, 5, 8 and 9; under them each one's name and height: the species' (its entry's
+// height, DexEntry::height) and the player's (bank 697 message 95, or 96 for a girl).
+struct DexSize {
+	std::uint16_t species = 0;
+	std::uint16_t scale = 0, trainerScale = 0;
+	std::int16_t y = 0, trainerY = 0;
+	formats::Message height;
+	std::vector<std::uint16_t> player;
+	bool girl = false;
+};
+// Refused: a species outside 1-493, a scale of 0.
+[[nodiscard]] rom::Result<DexSize> dexSize(const formats::dex::Lists &lists, std::uint16_t species,
+										   formats::Message height, std::vector<std::uint16_t> player, bool girl);
+
+// The size page, 256 x 192, opaque: the Pokémon's picture and the trainer's (the player's front picture,
+// apps::trainerFront) as near-black silhouettes, each if given.
+[[nodiscard]] render::Picture dexSizePicture(const DexArt &art, const DexEntryArt &page, const DexSizeArt &size,
+											 const DexSize &shown, const formats::Image *picture,
+											 const formats::Image *trainer);
+
 [[nodiscard]] render::Picture dexAreaPicture(const DexArt &art, const DexEntryArt &page, const DexAreaArt &area,
 											 const DexArea &shown, const formats::Image *picture = nullptr);
 

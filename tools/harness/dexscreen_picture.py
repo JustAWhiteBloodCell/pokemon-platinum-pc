@@ -3,7 +3,11 @@
 game's. From a save state, the Pokédex is given (block 0 + 0x1328 + 0x31A); X and A open it, Down is pressed DOWNS
 times, with ENTRY A opens that row's entry page, and the upper screen is taken 30 frames after. Every pixel of the engine's picture (dex_screen_view with the state's seen and caught
 species and --cursor DOWNS) must equal the game's at 5 bits a colour, but for the boxes SKIP=X0,Y0,X1,Y1 (repeatable).
-Two frames are rendered, so the game's 3D layer (the Pokémon's picture) shows. DIFF.ppm, if given, shows the game's screen with
+Two frames are rendered, so the game's 3D layer (the Pokémon's picture) shows. With SIZE (after ENTRY), a touch on (145, 22)
+opens the size page's height check, and the screen is taken 130 frames after; SCALE=S:A,B,C,D first puts the
+Pokémon's scale and y offset and the trainer's (zukan_data.narc members 4, 8, 5 and 9 as the entry page has loaded
+them) in place of species S's own, for dex_screen_view --size with --scale A --offset B --trainer-scale C --trainer-offset D.
+DIFF.ppm, if given, shows the game's screen with
 differing pixels in magenta; GAME=PATH.ppm, the game's screen as it is. SEEN=A,B,... and CAUGHT=A,B,... mark more species before;
 NATIONAL sets the national flag (+0x31B). With AREA (after ENTRY), a touch on (69, 22) opens the area page, and the
 screen is taken on the first frame from 150 frames after on which the lit areas' layer (BG1) shows at BLEND=N
@@ -16,7 +20,7 @@ DISPCNT's BG1 bit, BLDALPHA's EVA and whether a semi-transparent sprite shows mu
 caught and seen species for dex_screen_view and stops.
 
 Prints the count and exits 1 if any differs. About 20 s, without the JIT.
-usage: run.sh tools/harness/dexscreen_picture.py ROM STATE.dst (--lists | PICTURE.ppm DOWNS [ENTRY [AREA [BLEND=N] [MARKS] [BLINK]]] [DIFF.ppm] [GAME=...] [SKIP=...] [NATIONAL])
+usage: run.sh tools/harness/dexscreen_picture.py ROM STATE.dst (--lists | PICTURE.ppm DOWNS [ENTRY [AREA [BLEND=N] [MARKS] [BLINK] | SIZE [SCALE=S:A,B,C,D]]] [DIFF.ppm] [GAME=...] [SKIP=...] [NATIONAL])
        [SEEN=...] [CAUGHT=...] [HOUR=N]
 """
 import sys
@@ -29,6 +33,8 @@ from menu_yesno import read_ppm  # noqa: E402
 DEX = 0x0227F4D8  # the Pokédex's section in block 0
 SAVE = 0x0227E1B0 - 0x14  # as script_period.py finds section 0
 CAUGHT, SEEN, GIVEN, NATIONAL = 0x04, 0x44, 0x31A, 0x31B
+# Where the entry page has loaded zukan_data.narc members 4, 8, 5 and 9 (a u16 a species), found by searching RAM.
+SIZE_VALUES = (0x022C4924, 0x022C412C, 0x022C4528, 0x022C3D30)
 
 
 def species(record: bytes, at: int) -> list[int]:
@@ -64,10 +70,13 @@ def main() -> int:
     downs = int(options[1])
     entry = "ENTRY" in options[2:]
     area = "AREA" in options[2:]
+    size = "SIZE" in options[2:]
+    scale = next((a[6:] for a in options[2:] if a.startswith("SCALE=")), None)
     marks = "MARKS" in options[2:]
     blend = next((int(a[6:]) for a in options[2:] if a.startswith("BLEND=")), None)
     game = next((a[5:] for a in options[2:] if a.startswith("GAME=")), None)
-    diff = next((a for a in options[2:] if not a.startswith(("SKIP=", "GAME=", "BLEND=")) and a not in ("ENTRY", "AREA", "MARKS", "BLINK")), None)
+    diff = next((a for a in options[2:] if not a.startswith(("SKIP=", "GAME=", "BLEND=", "SCALE="))
+                 and a not in ("ENTRY", "AREA", "MARKS", "BLINK", "SIZE")), None)
     skips = [tuple(int(v) for v in a[5:].split(",")) for a in options[2:] if a.startswith("SKIP=")]
     nds.write(DEX + GIVEN, b"\x01")
     nds.press("x", frames=4, release=40)
@@ -76,7 +85,17 @@ def main() -> int:
         nds.press("down", frames=4, release=40)
     if entry:
         nds.press("a", frames=4, release=200)
-    if area:
+    if size:
+        if scale:
+            number, values = scale.split(":")
+            for at, value in zip(SIZE_VALUES, map(int, values.split(","))):
+                nds.w16(at + 2 * int(number), value & 0xFFFF)
+        nds.touch(145, 22)
+        nds.run(4)
+        nds.touch(None)
+        nds.run(130)
+        nds.run(2, render=2)  # every frame drawn, so the 3D layer (the two pictures) shows
+    elif area:
         nds.touch(69, 22)
         nds.run(6)
         nds.touch(None)
@@ -92,7 +111,7 @@ def main() -> int:
         else:
             print("the", "markers" if marks else "lit areas", "never showed at", blend)
             return 1
-    else:
+    elif not size:
         nds.run(30, render=2)  # two frames: the 3D layer (the Pokémon's picture) shows a frame late
     top = bytearray(nds.screens()[:256 * 192 * 3])
     if game:
@@ -107,7 +126,8 @@ def main() -> int:
             if any(a >> 3 != b >> 3 for a, b in zip(ours, top[o:o + 3])):
                 differ += 1
                 top[o:o + 3] = b"\xff\x00\xff"
-    print(f"pokedex {'area' if area else 'entry' if entry else 'list'} page: {differ} of {shown} pixels differ")
+    page = 'size' if size else 'area' if area else 'entry' if entry else 'list'
+    print(f"pokedex {page} page: {differ} of {shown} pixels differ")
     if diff:
         Path(diff).write_bytes(b"P6\n256 192\n255\n" + bytes(top))
     nds.close()

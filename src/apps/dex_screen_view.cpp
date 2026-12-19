@@ -6,6 +6,10 @@
 //   --cursor   the row the cursor is on; 0 by default
 //   --national the national order; the regional one by default
 //   --entry    the entry page of that species instead, caught if it is in --caught
+//   --size     the size page of that species instead, its height check; --scale N and --offset N put the
+//              Pokémon's scale and y offset in place of the ROM's (as tools/harness/dexscreen_picture.py's SCALE=);
+//              --trainer-scale and --trainer-offset the trainer's; --girl 1 the player is a girl; --player C,C,... the
+//              player's name in the font's codes
 //   --area     the area page of that species instead, at day, its lit areas at --blend sixteenths (16 by default), or
 //              with --marks 1 its markers at that blend; at --time T (0 morning, 1 day, 2 night)
 #include <algorithm>
@@ -15,8 +19,10 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "apps/dex_screen.h"
+#include "apps/fame_screen.h"
 #include "apps/menu_draw.h"
 #include "assets/battle_art.h"
 #include "formats/species.h"
@@ -59,7 +65,12 @@ int main(int argc, char **argv) {
 	sim::dex::Bits seen{}, caught{};
 	std::uint16_t cursor = 0;
 	bool national = false;
-	std::uint16_t entry = 0, areaOf = 0;
+	std::uint16_t entry = 0, areaOf = 0, sizeOf = 0;
+	std::optional<std::uint16_t> scale, trainerScale;
+	std::optional<std::int16_t> trainerOffset;
+	bool girl = false;
+	std::vector<std::uint16_t> player;
+	std::optional<std::int16_t> offset;
 	std::uint8_t blend = apps::kBlendFull;
 	bool marks = false;
 	std::uint8_t time = apps::kDexDay;
@@ -83,6 +94,24 @@ int main(int argc, char **argv) {
 			marks = value == "1";
 		} else if (arg == "--blend") {
 			blend = static_cast<std::uint8_t>(std::atoi(value.c_str()));
+		} else if (arg == "--player") {
+			for (std::size_t at = 0; at < value.size();) {
+				const std::size_t comma = std::min(value.find(',', at), value.size());
+				player.push_back(static_cast<std::uint16_t>(std::stoi(value.substr(at, comma - at), nullptr, 0)));
+				at = comma + 1;
+			}
+		} else if (arg == "--girl") {
+			girl = value == "1";
+		} else if (arg == "--trainer-scale") {
+			trainerScale = static_cast<std::uint16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--trainer-offset") {
+			trainerOffset = static_cast<std::int16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--scale") {
+			scale = static_cast<std::uint16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--offset") {
+			offset = static_cast<std::int16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--size") {
+			sizeOf = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--area") {
 			areaOf = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--entry") {
@@ -113,6 +142,27 @@ int main(int argc, char **argv) {
 		auto sprite = assets::pokemonSprite(tree, assets::SpriteChoice{species});
 		return sprite ? std::optional(sprite->picture) : std::nullopt;
 	};
+	if (sizeOf != 0) {
+		auto page = apps::readDexEntryArt(tree);
+		auto size = page ? apps::readDexSizeArt(tree) : std::unexpected(page.error());
+		auto banks = sim::dex::entryText(formats::dex::Record(), kGameLanguage);
+		auto entryShown = size && banks ? apps::readDexEntry(tree, *art, sizeOf, sizeOf, true, national, {}, *banks)
+										: std::unexpected(size ? banks.error() : size.error());
+		auto shown = entryShown ? apps::dexSize(art->lists, sizeOf, entryShown->height, player, girl)
+								: std::unexpected(entryShown.error());
+		if (!shown) {
+			return fail(shown.error().message);
+		}
+		shown->scale = scale.value_or(shown->scale);
+		shown->y = offset.value_or(shown->y);
+		shown->trainerScale = trainerScale.value_or(shown->trainerScale);
+		shown->trainerY = trainerOffset.value_or(shown->trainerY);
+		const auto shownSheet = sheet(sizeOf);
+		const auto trainer = apps::trainerFront(tree, girl ? 1 : 0);
+		return write(apps::dexSizePicture(*art, *page, *size, *shown, shownSheet ? &*shownSheet : nullptr,
+										  trainer ? &*trainer : nullptr),
+					 picture);
+	}
 	if (areaOf != 0) {
 		auto page = apps::readDexEntryArt(tree);
 		auto area = page ? apps::readDexAreaArt(tree, *page) : std::unexpected(page.error());

@@ -337,6 +337,7 @@ public:
 	[[nodiscard]] const std::optional<DexScreen> &dex() const { return dex_; }
 	[[nodiscard]] const std::optional<DexEntry> &dexEntry() const { return dexEntry_; }
 	[[nodiscard]] const std::optional<DexArea> &dexArea() const { return dexArea_; }
+	[[nodiscard]] const std::optional<DexSize> &dexSize() const { return dexSize_; }
 	// The trainer card while it is open (trainer-card.md).
 	[[nodiscard]] const std::optional<CardScreen> &card() const { return card_; }
 	// The options screen while it is open (options.md), and the word it closed with, once.
@@ -540,12 +541,15 @@ private:
 	rom::Result<DexEntry> dexEntryOf(const DexScreen &screen) const;
 	DexAreaArt dexAreaArt_;
 	std::optional<DexArea> dexArea_;
+	DexSizeArt dexSizeArt_;
+	std::optional<DexSize> dexSize_;
+	std::array<std::optional<formats::Image>, 2> dexTrainers_;  // the boy's and the girl's front pictures
 	std::map<std::uint16_t, std::optional<formats::Image>> dexSprites_;  // by species; none where the ROM gives none
 	const formats::Image *dexSprite(std::uint16_t species);
 	// What the Pokédex's drawn picture shows: the row, the page and the area page's blink.
 	struct DexShown {
 		std::uint16_t cursor = 0;
-		bool entry = false, area = false;
+		bool entry = false, area = false, size = false;
 		std::uint8_t blend = 0;
 		bool lit = false, marked = false;
 		bool operator==(const DexShown &) const = default;

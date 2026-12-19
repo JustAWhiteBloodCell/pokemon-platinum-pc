@@ -3,12 +3,14 @@
 The Pokédex's list page and entry page: what the game draws on the upper screen, as the harness showed it, and what
 the engine does of it: `src/apps/dex_screen.*`, tested by `tests/dex_screen_test.cpp`. What the list holds and in what
 order is [pokedex.md](../re/pokedex.md), The list, and the entry page's text banks are its The text; this page is only
-their pictures. The field menu opens it in play ([field-menus.md](field-menus.md)), with the pictures and the area page. The lower
-screen and the area page's markers are not done.
+their pictures. The field menu opens it in play ([field-menus.md](field-menus.md)), with the pictures, the area page
+and the size page's height check. The lower screen is not done.
 
 **Pages: 3 of 6.** The game's Pokédex has six pages: the list, and an entry's info, area, cry, size and forms pages.
-That list is public community knowledge, a `guess` until our harness opens each. The engine draws the list, the entry
-(info) page and the area page; the cry, size and forms pages are not built.
+The harness opens the area, cry and size pages with touches on the lower screen's tabs at (69, 22), (106, 22) and
+(145, 22) (`confirmed` for Turtwig, which shows no forms tab; the info tab is at about (25, 22), not touched). The engine draws the list, the entry (info) page and the
+area page, and of the size page its height check; the size page counts once its weight check is drawn too, and the cry
+and forms pages are not built.
 
 ## The list page
 
@@ -162,15 +164,50 @@ order and cells, the blink's steps, the refusals, and the ROM's Turtwig, Starly,
 Not done: the bottom screen's time dial and its keys, the map's four extra pieces (screens 65-68, opened by flags the
 dex is given), the national order, and the fades in and out.
 
+## The size page
+
+The SIZE tab opens it on its height check; the lower screen's two buttons choose the view, and a touch at (190, 120),
+on Weight Check, opens the weight check: a seesaw scene, not built. `dexSizePicture` draws the height check; `dex_screen_view --size SPECIES`
+writes it.
+
+**Layers.** As the area page's: the page's colours (member 6) and tiles 33. BG3 (priority 3): screen 74. BG0 is the 3D
+layer (DISPCNT bit 3), priority 2: the two pictures. BG2 (priority 1): screen 57, the frame. The title is bank 697
+message 105 at (16, 0) in the outlined font, as the area page's. BG1 (priority 0), the entry page's font and colours:
+message 43 centred at y 24; in the left box the species' name (bank 412) at (26, 152), message 9 at (32, 168) and the
+entry's height (DexEntry::height) ending at x 110; in the right box the player's name at (146, 152), message 9 at
+(152, 168) and message 95 (96 for a girl), the player's height, ending at x 230.
+
+**The pictures.** The Pokémon's front picture (80 x 80, as the entry page's) and the player's front picture
+(`trfgra.narc`, class 0, or 1 for a girl: `apps::trainerFront`), each scaled by 256 / value: zukan_data.narc member 4
+for the Pokémon, 5 for the trainer (pokedex.md, The lists). Screen pixel x shows the picture's column
+floor((x - pivot) x value / 256) from its pivot's, and rows alike. At 1x the Pokémon's centre is at (88, 88.25) and
+the trainer's at (167, 79.25), each moved down by its y offset in pixels (member 8 for the Pokémon, 9 for the trainer),
+not scaled. The Pokémon scales about its centre, the trainer about the point 1 right of and 8.75 below its centre.
+The Pokémon's colours are kept as a trace, each 5-bit channel divided by 16 (0 or 1 of 31); the trainer is black.
+
+Evidence, `confirmed` by `tools/harness/dexscreen_picture.py ... ENTRY SIZE [SCALE=387:A,B,C,D]` from `grass-jit.dst`
+(the player's name seven 0x12B, given to `dex_screen_view --player`): 0 pixels differ with the Pokémon at 512 and the
+trainer at 256 (offset 9), and with the Pokémon at 256 (offset 10) and the trainer at 512 (offset 0); for Turtwig's
+own values (503, 28; 256, 9) 28 pixels differ, all at the Pokémon's silhouette's edge. Writing members 4, 5, 8 and 9
+where the entry page has loaded them (found by searching RAM for the members) moved and scaled the pictures as above;
+the scale's rule and the pivots were fitted to frames at Pokémon scales 256, 300, 503, 512, 640, 768 and 1024 and
+trainer scales 128-512: exact at 256 and 512, and at 300 (16 pixels) and 503 the edge rows differ, as at trainer scales
+384 (42 pixels) and 200 (55): how the 3D engine steps through the texture is not modelled. The colours: at 1x every
+channel value 0-31 of Turtwig's picture showed as value / 16, every one of the trainer's as 0. `dex_screen_test`
+checks a pixel's place and colour at 1x for both pictures, a 2x picture's 2 x 2 block, and the values' refusals.
+
+Not done (O99): the weight check, the lower screen, and the 3D engine's edge rows at other scales.
+
 ## Keys
 
 On the list, Up and Down move the cursor one row, Confirm on a species opens its entry page, and Cancel closes the
 screen; on the entry page, Cancel goes back to the list. The game opens the area page with a touch on the lower
-screen's AREA tab; with one screen, Right opens it from the entry page and Left goes back, and Cancel goes to the list
-from either, as B does in the game. The engine's cursor stops at the list's ends, and Confirm on a number not
+screen's AREA tab; with one screen, Right opens it from the entry page and Left goes back, Right on the area page
+opens the size page and Left goes back, and Cancel goes to the list from any of them, as B does in the game. The engine's cursor stops at the list's ends, and Confirm on a number not
 seen does nothing; the game's behaviour there is not run.
 
 The mouse (`pointedDex`, controls.md): on the list a click on a row, right of x 108 and taken by the nearest row
 centre's height, moves the cursor to it within the list, and a click on the cursor's row opens its entry; on the
-entry page a click opens the area page, and on the area page a click goes back; the right button is Cancel. Our
+entry, area and size pages a click on the right half (x 128 or more) pages on, as Right, and on the left half back, as
+Left; the right button is Cancel. Our
 own, as the game touches only its lower screen. Tested in `dex_screen_test` (`pointing`).

@@ -231,6 +231,19 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 		if (dexArea_) {
 			blinkDexArea(*dexArea_, dex_->areaFrames);
 		}
+		// The size page's height check: the entry's height, and the player's name and gender.
+		if (dex_->size && !dexSize_ && dexEntry_) {
+			auto size = apps::dexSize(dexArt_.lists, dexEntry_->species, dexEntry_->height, playerName_,
+									  game.scripts().gender == 1);
+			if (size) {
+				dexSize_ = std::move(*size);
+			} else {
+				dexError_ = size.error();
+				dex_->size = false;
+			}
+		} else if (!dex_->size) {
+			dexSize_.reset();
+		}
 		if (dex_->closed) {
 			dex_.reset();
 			fieldBack_ = true;

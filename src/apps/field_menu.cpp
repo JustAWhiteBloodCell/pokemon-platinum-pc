@@ -108,8 +108,14 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	auto dexArt = readDexArt(tree);
 	auto dexPage = dexArt ? readDexEntryArt(tree) : std::unexpected(dexArt.error());
 	auto areaArt = dexPage ? readDexAreaArt(tree, *dexPage) : std::unexpected(dexPage.error());
-	if (!areaArt) {
-		return std::unexpected(rom::Error{"the Pokédex's screen: " + areaArt.error().message});
+	auto sizeArt = areaArt ? readDexSizeArt(tree) : std::unexpected(areaArt.error());
+	if (!sizeArt) {
+		return std::unexpected(rom::Error{"the Pokédex's screen: " + sizeArt.error().message});
+	}
+	for (std::uint16_t girl = 0; girl < out.dexTrainers_.size(); ++girl) {
+		if (auto front = trainerFront(tree, girl)) {
+			out.dexTrainers_[girl] = std::move(*front);
+		}
 	}
 	auto cardArt = readCardArt(tree);
 	if (!cardArt) {
@@ -134,6 +140,7 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	out.dexArt_ = std::move(*dexArt);
 	out.dexPage_ = std::move(*dexPage);
 	out.dexAreaArt_ = std::move(*areaArt);
+	out.dexSizeArt_ = std::move(*sizeArt);
 	out.saveInfoBank_ = std::move(*info);
 	out.moneyBank_ = std::move(*money);
 	out.placeNames_ = std::move(*placeNames);

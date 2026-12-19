@@ -47,7 +47,7 @@ inline constexpr unsigned kOutlineFlip = 4;
 // and name from these x in it.
 inline constexpr std::int32_t kRowWordsLeft = 64, kRowWordsUp = 8, kRowNumberX = 22, kRowNameX = 49;
 
-inline constexpr std::size_t kWordsNeeded = 104;  // bank 697 to the area page's title, message 103
+inline constexpr std::size_t kWordsNeeded = 106;  // bank 697 to the size page's title, message 105
 inline constexpr std::int32_t kMarkLeft = 54, kKnobX = 248, kKnobTop = 58, kKnobTravel = 54;
 
 inline constexpr std::size_t kPlateCell = 0, kMarkCell = 1, kKnobCell = 2;

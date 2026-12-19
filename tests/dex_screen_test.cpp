@@ -48,12 +48,17 @@ void cursor() {
 	apps::stepDexScreen(s, press(input::Action::Right));
 	PT_CHECK(s.entry && s.area);
 	apps::stepDexScreen(s, press(input::Action::Right));
-	PT_CHECK(s.entry && s.area);
+	PT_CHECK(s.entry && s.area && s.size);  // the size page
+	apps::stepDexScreen(s, press(input::Action::Right));
+	PT_CHECK(s.size);
+	apps::stepDexScreen(s, press(input::Action::Left));
+	PT_CHECK(s.entry && s.area && !s.size);
 	apps::stepDexScreen(s, press(input::Action::Left));
 	PT_CHECK(s.entry && !s.area);
 	apps::stepDexScreen(s, press(input::Action::Right));
+	apps::stepDexScreen(s, press(input::Action::Right));
 	apps::stepDexScreen(s, press(input::Action::Cancel));
-	PT_CHECK(!s.entry && !s.area && !s.closed);
+	PT_CHECK(!s.entry && !s.area && !s.size && !s.closed);
 	apps::stepDexScreen(s, press(input::Action::Confirm));
 	apps::stepDexScreen(s, press(input::Action::Cancel));
 	PT_CHECK(!s.entry && !s.closed);
@@ -72,6 +77,61 @@ void numbers() {
 }
 
 // With PT_ROM: the art reads; the picture is opaque and changes when the cursor moves.
+// The size page's values (pokedex-screen.md, The size page): members 4, 5, 8 and 9 by species; refused for no
+// species and for a scale of 0.
+void sizes() {
+	formats::dex::Lists lists;
+	for (std::size_t k = 0; k < lists.sizes.size(); ++k) {
+		lists.sizes[k].assign(formats::dex::speciesCount + 1, static_cast<std::uint16_t>(256 + k));
+	}
+	lists.sizes[5][387] = 28;
+	lists.sizes[6][387] = 0xFFFB;  // -5
+	auto shown = apps::dexSize(lists, 387, {}, {}, false);
+	PT_CHECK(shown && shown->scale == 257 && shown->trainerScale == 258 && shown->y == 28 && shown->trainerY == -5);
+	PT_CHECK(!apps::dexSize(lists, 0, {}, {}, false) && !apps::dexSize(lists, 494, {}, {}, false));
+	lists.sizes[1][387] = 0;
+	PT_CHECK(!apps::dexSize(lists, 387, {}, {}, false));
+}
+
+// The size page from the ROM: at scale 256 a picture's pixel lands at its place, the Pokémon's at (88, 89) less 40 a
+// side and its colour a sixteenth, the trainer's at (167, 80) less 40 and black; at 512 a 2 x 2 block shows as 1.
+void sizePage(const fs::Tree &tree, const apps::DexArt &art, const apps::DexEntryArt &page) {
+	auto size = apps::readDexSizeArt(tree);
+	PT_CHECK(size.has_value());
+	if (!size) {
+		return;
+	}
+	formats::Image sheet{80, 80, std::vector<std::uint8_t>(80 * 80 * 4, 0)};
+	const std::size_t dot = (std::size_t{50} * 80 + 30) * 4;
+	sheet.rgba[dot] = 255, sheet.rgba[dot + 3] = 255;
+	const auto at = [](const render::Picture &p, std::int32_t x, std::int32_t y) {
+		const std::size_t i = (static_cast<std::size_t>(y) * 256 + static_cast<std::size_t>(x)) * 4;
+		return std::array<std::uint8_t, 3>{p.rgba[i], p.rgba[i + 1], p.rgba[i + 2]};
+	};
+	apps::DexSize shown;
+	shown.species = 387;
+	shown.scale = shown.trainerScale = 256;
+	const render::Picture bare = apps::dexSizePicture(art, page, *size, shown, nullptr, nullptr);
+	const render::Picture both = apps::dexSizePicture(art, page, *size, shown, &sheet, &sheet);
+	PT_CHECK((at(both, 78, 99) == std::array<std::uint8_t, 3>{8, 0, 0}));
+	PT_CHECK((at(both, 157, 90) == std::array<std::uint8_t, 3>{0, 0, 0}));
+	std::size_t changed = 0;
+	for (std::size_t i = 0; i < bare.rgba.size(); i += 4) {
+		changed += bare.rgba[i] != both.rgba[i] || bare.rgba[i + 1] != both.rgba[i + 1];
+	}
+	PT_CHECK(changed == 2);
+	shown.y = 10;
+	shown.scale = 128;  // twice the size: 2 x 2 pixels, 10 lower
+	const render::Picture big = apps::dexSizePicture(art, page, *size, shown, &sheet, nullptr);
+	std::size_t dark = 0;
+	for (std::int32_t y = 60; y < 140; ++y) {
+		for (std::int32_t x = 40; x < 140; ++x) {
+			dark += at(big, x, y) == std::array<std::uint8_t, 3>{8, 0, 0};
+		}
+	}
+	PT_CHECK(dark == 4 && at(big, 68, 119) == (std::array<std::uint8_t, 3>{8, 0, 0}));
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -149,6 +209,8 @@ void playersRom() {
 		changed += bare.rgba[i] != list.rgba[i];
 	}
 	PT_CHECK(changed <= 3);
+
+	sizePage(tree, *art, *page);
 
 	// The area page: Turtwig has no area, so the banner shows; Starly's routes light cells and their edges.
 	auto area = apps::readDexAreaArt(tree, *page);
@@ -253,7 +315,7 @@ void times() {
 }  // namespace
 
 // The mouse: a click on a row brings it to the cursor, kept in the list; on the cursor's row it opens the entry; on
-// the entry page a click opens the area page and on the area page goes back. Without a click nothing changes.
+// the entry and area pages a click on the right half pages on, on the left half back. Without a click nothing changes.
 void pointing() {
 	using input::Action;
 	const auto click = [](int x, int y, bool clicked = true) {
@@ -268,9 +330,11 @@ void pointing() {
 	PT_CHECK(apps::pointedDex(s, {}, click(20, 26)) == input::Actions{} && s.cursor == 2);    // the picture's side
 	PT_CHECK(apps::pointedDex(s, {}, click(180, 84)) == press(Action::Confirm));
 	apps::stepDexScreen(s, press(Action::Confirm));
-	PT_CHECK(s.entry && apps::pointedDex(s, {}, click(10, 10)) == press(Action::Right));
+	PT_CHECK(s.entry && apps::pointedDex(s, {}, click(200, 10)) == press(Action::Right));
+	PT_CHECK(apps::pointedDex(s, {}, click(10, 10)) == press(Action::Left));
 	s.area = true;
 	PT_CHECK(apps::pointedDex(s, {}, click(10, 10)) == press(Action::Left));
+	PT_CHECK(apps::pointedDex(s, {}, click(128, 100)) == press(Action::Right));
 }
 
 int main() {
@@ -281,6 +345,7 @@ int main() {
 	markers();
 	blink();
 	times();
+	sizes();
 	playersRom();
 	return test::finish("dex_screen_test");
 }

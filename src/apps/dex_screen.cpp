@@ -107,7 +107,8 @@ input::Actions pointedDex(DexScreen &screen, input::Actions pressed, const input
 		return pressed;
 	}
 	if (screen.entry) {
-		return pointing::with(pressed, screen.area ? Action::Left : Action::Right);
+		constexpr int kHalf = 128;  // the right half pages on, the left half back
+		return pointing::with(pressed, (*at)[0] >= kHalf ? Action::Right : Action::Left);
 	}
 	// The rows lie right of the picture: the row whose centre is nearest the click, by height (kDexRowY).
 	constexpr int kRowsLeft = 108;
@@ -133,8 +134,11 @@ void stepDexScreen(DexScreen &screen, const input::Actions &pressed) {
 	using input::Action;
 	if (screen.entry) {
 		if (input::has(pressed, Action::Cancel)) {
-			screen.entry = screen.area = false;
+			screen.entry = screen.area = screen.size = false;
+		} else if (screen.size) {
+			screen.size = !input::has(pressed, Action::Left);
 		} else if (screen.area) {
+			screen.size = input::has(pressed, Action::Right);
 			screen.area = !input::has(pressed, Action::Left);
 			++screen.areaFrames;
 		} else {

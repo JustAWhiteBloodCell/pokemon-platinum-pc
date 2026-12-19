@@ -43,6 +43,12 @@ Result<Lists> readLists(std::span<const Bytes> m) {
 	if (m[2].size() != bySpecies) {
 		return fail("member 2 is not a byte a species");
 	}
+	constexpr std::size_t kFirstSize = 3;
+	for (std::size_t i = kFirstSize; i < kFirstSize + Lists{}.sizes.size(); ++i) {
+		if (m[i].size() != 2 * bySpecies) {
+			return fail(std::format("member {} is not a u16 a species", i));
+		}
+	}
 	Lists l;
 	for (std::size_t s = 0; s < bySpecies; ++s) {
 		l.height.push_back(rom::le32(m[0], 4 * s));
@@ -51,6 +57,9 @@ Result<Lists> readLists(std::span<const Bytes> m) {
 			return fail(std::format("species {} has shape {}", s, m[2][s]));
 		}
 		l.shape.push_back(m[2][s]);
+		for (std::size_t k = 0; k < l.sizes.size(); ++k) {
+			l.sizes[k].push_back(rom::le16(m[kFirstSize + k], 2 * s));
+		}
 	}
 	const auto list = [&](std::size_t i, Species &into) -> Result<void> {
 		auto r = speciesList(m[i], std::format("member {}", i));
