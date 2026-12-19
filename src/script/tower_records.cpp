@@ -138,6 +138,33 @@ void keepTowerChallenge(ScriptState &s, const TowerWork &w) {
 	}
 }
 
+Result<std::uint16_t> forfeitTowerSet(ScriptState &s, const Input &in, std::string_view who) {
+	constexpr std::uint8_t kModeShift = 2, kModeBits = 7;
+	constexpr std::size_t kRandom = 0x28;
+	const auto mode = static_cast<std::uint8_t>(s.towerChallenge[0] >> kModeShift & kModeBits);
+	if (mode == kNoCounterMode) {
+		return mode;
+	}
+	auto current = bestRecord(mode, who);
+	auto points = current ? towerPointsToWrite(s, in, who) : std::unexpected(current.error());
+	if (!points) {
+		return std::unexpected(points.error());
+	}
+	TowerPoints &p = **points;
+	put16(p, kPointsFlags, static_cast<std::uint16_t>(rom::le16(p, kPointsFlags) & ~(1u << (kStreakRunsBit + mode))));
+	put16(p, counterAt(mode), 0);
+	s.frontierClears.values[*current + 1u] = 0;
+	if (mode != kLinkRoomMode) {
+		const std::uint32_t seed = towerDayStep(rom::le32(p, kPointsDaySeed));
+		const std::uint32_t random = towerRandomStep(seed);
+		for (std::size_t i = 0; i < 4; ++i) {
+			p[kPointsDaySeed + i] = static_cast<std::uint8_t>(seed >> (8 * i));
+			s.towerChallenge[kRandom + i] = static_cast<std::uint8_t>(random >> (8 * i));
+		}
+	}
+	return mode;
+}
+
 Result<std::uint16_t> giveSetPoints(ScriptState &s, const Input &in, const TowerWork &w, std::string_view who) {
 	// The game's tables (ARM9 0x020EBD30, 0x020EBD28 and 0x020EBD44): by sets played, then past them a set's flat
 	// points, and by rank in the link room.

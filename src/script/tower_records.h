@@ -33,6 +33,9 @@ Result<std::uint16_t> frontierRecordOf(const ScriptState &s, const Input &in, st
 Result<void> endTowerSet(ScriptState &s, const Input &in, TowerWork &w, bool won, std::string_view who);
 // 477 39 and 132 0x27: the challenge record kept from W, marked saved.
 void keepTowerChallenge(ScriptState &s, const TowerWork &w);
+// 477 14: a set left unsaved. R gets the challenge record's mode; outside mode 5 the mode's streak ends (its bit,
+// counter and current streak cleared), and outside modes 4-6 the day's seed steps and the record's generator follows.
+Result<std::uint16_t> forfeitTowerSet(ScriptState &s, const Input &in, std::string_view who);
 // 132 0x2E: the set's battle points, added to the player's; gives them.
 Result<std::uint16_t> giveSetPoints(ScriptState &s, const Input &in, const TowerWork &w, std::string_view who);
 

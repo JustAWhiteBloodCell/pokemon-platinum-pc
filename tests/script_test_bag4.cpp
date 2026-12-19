@@ -623,4 +623,40 @@ void bag4() {
 			PT_CHECK(script::load(script::save(s)) == s);
 		}
 	}
+	// 477 14 (tools/harness/script_tower_unsaved.py): a set left unsaved in modes 0, 4 and 5.
+	{
+		struct Case {
+			std::uint8_t mode;
+			std::uint32_t seed, seedAfter, random;
+			std::uint16_t current;
+		};
+		constexpr std::array<Case, 3> kCases{{{0, 0x12345678, 0xEAD94559, 1868348374, 0},
+											  {4, 0x11111111, 0x11111111, 0, 0},
+											  {5, 0x22222222, 0x22222222, 0, 9}}};
+		Builder f(1);
+		f.entry(0);
+		f.op(477).u16(14).u16(0).u16(0x8000).op(cmd::end);
+		const Blob file = f.done();
+		for (const Case &k : kCases) {
+			script::Input in;
+			std::array<std::uint8_t, script::kTowerPointsBytes> points{};
+			for (std::size_t i = 0; i < 4; ++i) {
+				points[4 + i] = static_cast<std::uint8_t>(k.seed >> (8 * i));
+			}
+			points[9] = static_cast<std::uint8_t>(1u << k.mode);
+			points[0xAu + 2u * std::min<unsigned>(k.mode, 5)] = 3;
+			in.towerPoints = points;
+			std::array<std::uint16_t, script::kFrontierRecordCount> records{};
+			records[2u * k.mode + 1] = 9;
+			in.frontierRecords = records;
+			script::ScriptState s;
+			s.towerChallenge[0] = static_cast<std::uint8_t>(k.mode << 2);
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+			PT_CHECK(script::variable(s, 0x8000) == k.mode && rom::le32(s.towerChallenge, 0x28) == k.random);
+			const auto p = s.towerPoints.value_or(points);
+			PT_CHECK(rom::le32(p, 4) == k.seedAfter && (rom::le16(p, 8) == 0) == (k.mode != 5));
+			PT_CHECK(s.frontierClears.values[2u * k.mode + 1].value_or(9) == k.current);
+			PT_CHECK(script::load(script::save(s)) == s);
+		}
+	}
 }

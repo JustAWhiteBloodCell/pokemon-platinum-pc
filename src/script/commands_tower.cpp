@@ -332,6 +332,10 @@ Result<Flow> onTower(Machine &m) {
 		auto set = setFlag(m.state(), kTowerReturnFlag, false);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	}
+	case TowerCase::Unsaved: {
+		auto mode = forfeitTowerSet(m.state(), m.input(), "477 14");
+		return mode ? setOut(*mode) : std::unexpected(mode.error());
+	}
 	default:
 		break;
 	}

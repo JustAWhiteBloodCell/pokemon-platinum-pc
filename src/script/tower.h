@@ -10,6 +10,7 @@
 namespace pt::script {
 
 enum class TowerCase : std::uint16_t {
+	Unsaved = 14,     // a set left unsaved: its streak lost
 	SaveReturn = 5,   // the return point into save section 6's record 3, and flag 0x966
 	ClearReturn = 6,  // flag 0x966 cleared
 	Mode = 43,        // the block's mode
@@ -27,8 +28,8 @@ enum class TowerCase : std::uint16_t {
 	ClearLink = 58,   // the link message's 0x46 bytes cleared (the engine keeps none)
 	NoBlock = 100,    // 1 when there is no work block
 };
-inline constexpr std::array<TowerCase, 16> kMadeTowerCases{
-	TowerCase::SaveReturn, TowerCase::ClearReturn, TowerCase::SetOver,  TowerCase::SetLost,    TowerCase::SetWon,
+inline constexpr std::array<TowerCase, 17> kMadeTowerCases{
+	TowerCase::Unsaved,    TowerCase::SaveReturn, TowerCase::ClearReturn, TowerCase::SetOver,  TowerCase::SetLost,    TowerCase::SetWon,
 	TowerCase::KeepChallenge, TowerCase::FoeLook,  TowerCase::Mode,     TowerCase::Print,      TowerCase::SetPartner,
 	TowerCase::Partner,    TowerCase::Trainers,    TowerCase::Slot,     TowerCase::Seed,       TowerCase::ClearLink,
 	TowerCase::NoBlock};
