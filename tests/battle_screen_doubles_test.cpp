@@ -53,7 +53,7 @@ void doubles() {
 	// 2, Growl, at both foes, chooses for battler 2 at once.
 	apps::DoubleScreen p = apps::openDouble(state, d);
 	PT_CHECK(!step(p, {}) && !step(p, {Action::Move1}) && p.menu == apps::BattleMenu::Targets);
-	const input::Pointer rightFoe{std::array<float, 2>{150 / 256.0f, 160 / 192.0f}, true, true};
+	const input::Pointer rightFoe{std::array<float, 2>{150 / 256.0f, 160 / 192.0f}, true, true, false};
 	PT_CHECK(!apps::stepDoubleScreen(p, {}, d, pacing, {}, rightFoe) && p.asking == 2 && p.chosen[0] == (sim::battle::Choice{0, 1}));
 	auto keyed = step(p, {Action::Move2});
 	PT_CHECK(keyed && (*keyed)[1].slot == 1 && p.menu == apps::BattleMenu::None);

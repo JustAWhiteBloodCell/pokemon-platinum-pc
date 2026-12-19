@@ -13,24 +13,6 @@ namespace {
 // The panel's left edge on the DS screen's picture.
 constexpr int kPanelLeft = static_cast<int>(kScreenWidth - kPoketchWidth);
 
-// The focus cursor moved by the directions over `b`, kept on its buttons.
-void steer(std::uint8_t &cursor, const Buttons &b, const input::Actions &pressed) {
-	int k = cursor;
-	if (input::has(pressed, Action::Left) && k % b.columns > 0) {
-		--k;
-	}
-	if (input::has(pressed, Action::Right) && k % b.columns + 1 < b.columns) {
-		++k;
-	}
-	if (input::has(pressed, Action::Up) && k >= b.columns) {
-		k -= b.columns;
-	}
-	if (input::has(pressed, Action::Down) && k + b.columns < b.count()) {
-		k += b.columns;
-	}
-	cursor = static_cast<std::uint8_t>(k);
-}
-
 }  // namespace
 
 PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, const sim::watch::Watch &watch,
@@ -56,34 +38,20 @@ PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, con
 		screen.button = 0;
 		return {.page = true, .next = input::has(pressed, Action::WatchNext)};
 	}
-	const AppPanel &app = appPanel(watch.shown);
-	if (app.press != nullptr && pointer.at) {
-		const int x = static_cast<int>((*pointer.at)[0] * kScreenWidth) - kPanelLeft;
-		const int y = static_cast<int>((*pointer.at)[1] * kScreenHeight) - static_cast<int>(kPoketchTop);
-		if (const auto button = app.buttons.at(x, y)) {
-			if (pointer.moved || pointer.clicked) {
-				screen.button = static_cast<std::uint8_t>(*button);
-			}
-			if (pointer.clicked) {
-				return app.press(screen, *button);
-			}
-		}
-	}
-	if (!screen.focused) {
-		return {};
-	}
-	if (input::has(pressed, Action::Cancel)) {
+	if (screen.focused && input::has(pressed, Action::Cancel)) {
 		screen.focused = false;
 		return {};
 	}
-	if (app.press == nullptr) {
+	const AppPanel &app = appPanel(watch.shown);
+	if (app.step == nullptr) {
 		return {};
 	}
-	steer(screen.button, app.buttons, pressed);
-	if (input::has(pressed, Action::Confirm)) {
-		return app.press(screen, screen.button);
+	Mouse mouse{std::nullopt, pointer.moved, pointer.clicked, pointer.held};
+	if (pointer.at) {
+		mouse.at = std::array<int, 2>{static_cast<int>((*pointer.at)[0] * kScreenWidth) - kPanelLeft,
+									  static_cast<int>((*pointer.at)[1] * kScreenHeight) - static_cast<int>(kPoketchTop)};
 	}
-	return {};
+	return app.step(screen, app, screen.focused ? pressed : input::Actions{}, mouse);
 }
 
 render::Picture poketchPicture(const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &watch,

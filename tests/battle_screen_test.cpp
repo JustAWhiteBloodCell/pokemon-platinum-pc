@@ -111,7 +111,7 @@ void menu() {
 
 // The pointer at DS-screen pixel (x, y) of the battle's picture.
 input::Pointer at(float x, float y, bool clicked) {
-	return {std::array<float, 2>{x / 256.0f, y / 192.0f}, true, clicked};
+	return {std::array<float, 2>{x / 256.0f, y / 192.0f}, true, clicked, false};
 }
 
 // controls.md, The PC interface: the mouse points and clicks, and a move key picks a move from the commands.

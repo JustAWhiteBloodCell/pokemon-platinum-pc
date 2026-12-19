@@ -89,6 +89,7 @@ input::Pointer Window::pointer() {
 		return out;
 	}
 	out.at = std::array<float, 2>{across, down};
+	out.held = held_;
 	return out;
 }
 
@@ -179,6 +180,7 @@ std::vector<Event> Window::events() {
 			break;
 		case SDL_EVENT_WINDOW_FOCUS_LOST:
 			mouse_.reset();
+			held_ = false;
 			out.push_back({Event::Kind::FocusLost, {}, false});
 			break;
 		case SDL_EVENT_WINDOW_MOUSE_LEAVE:
@@ -200,8 +202,9 @@ std::vector<Event> Window::events() {
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
 		case SDL_EVENT_MOUSE_BUTTON_UP:
 			mouse_ = std::array<float, 2>{event.button.x, event.button.y};
-			if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
-				clicked_ = true;
+			if (event.button.button == SDL_BUTTON_LEFT) {
+				clicked_ = clicked_ || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+				held_ = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
 			}
 			if (const char *name = named(kMouseButtons, event.button.button - SDL_BUTTON_LEFT)) {
 				out.push_back({event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? Event::Kind::MouseDown : Event::Kind::MouseUp, name});

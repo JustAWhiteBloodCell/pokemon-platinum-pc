@@ -42,15 +42,27 @@ struct Buttons {
 	[[nodiscard]] std::optional<int> at(int px, int py) const;
 };
 
-// An app as the panel works it: its face, its buttons, and what a press of button k does.
+// An app as the panel works it: its face, its buttons, what a press of button k does, and its step: the presses
+// (none without focus) and where the mouse is in panel pixels.
+struct Mouse {
+	std::optional<std::array<int, 2>> at;  // none: not over the picture
+	bool moved = false, clicked = false, held = false;
+};
 using Face = void (*)(render::Picture &, const formats::Font &, const PoketchScreen &, const sim::watch::Watch &,
 					  const PoketchText &);
 using Press = PoketchAsk (*)(PoketchScreen &, int button);
+struct AppPanel;
+using Step = PoketchAsk (*)(PoketchScreen &, const AppPanel &, const input::Actions &, const Mouse &);
 struct AppPanel {
 	Face face = nullptr;  // none: not built yet
 	Buttons buttons{};
 	Press press = nullptr;
+	Step step = nullptr;  // none: nothing to work
 };
+// The step of an app worked by its buttons alone: the mouse points and clicks; the directions and Confirm.
+PoketchAsk stepButtons(PoketchScreen &screen, const AppPanel &app, const input::Actions &pressed, const Mouse &mouse);
+// The focus cursor moved by the directions over `b`, kept on its buttons.
+void steer(std::uint8_t &cursor, const Buttons &b, const input::Actions &pressed);
 // By app number (poketch_faces.cpp).
 [[nodiscard]] const AppPanel &appPanel(sim::watch::App app);
 

@@ -106,6 +106,42 @@ std::vector<std::uint16_t> plain(std::string_view words) {
 	return out;
 }
 
+void steer(std::uint8_t &cursor, const Buttons &b, const input::Actions &pressed) {
+	using input::Action;
+	int k = cursor;
+	if (input::has(pressed, Action::Left) && k % b.columns > 0) {
+		--k;
+	}
+	if (input::has(pressed, Action::Right) && k % b.columns + 1 < b.columns) {
+		++k;
+	}
+	if (input::has(pressed, Action::Up) && k >= b.columns) {
+		k -= b.columns;
+	}
+	if (input::has(pressed, Action::Down) && k + b.columns < b.count()) {
+		k += b.columns;
+	}
+	cursor = static_cast<std::uint8_t>(k);
+}
+
+PoketchAsk stepButtons(PoketchScreen &screen, const AppPanel &app, const input::Actions &pressed, const Mouse &mouse) {
+	if (mouse.at) {
+		if (const auto button = app.buttons.at((*mouse.at)[0], (*mouse.at)[1])) {
+			if (mouse.moved || mouse.clicked) {
+				screen.button = static_cast<std::uint8_t>(*button);
+			}
+			if (mouse.clicked) {
+				return app.press(screen, *button);
+			}
+		}
+	}
+	steer(screen.button, app.buttons, pressed);
+	if (input::has(pressed, input::Action::Confirm)) {
+		return app.press(screen, screen.button);
+	}
+	return {};
+}
+
 std::optional<int> Buttons::at(int px, int py) const {
 	for (int k = 0; k < count(); ++k) {
 		if (px >= x(k) && px < x(k) + width && py >= y(k) && py < y(k) + height) {
@@ -189,6 +225,86 @@ PoketchAsk calculatorPress(PoketchScreen &screen, int button) {
 	return {};
 }
 
+// 2, the memo pad: the drawing, each dot kMemoDot pixels, over PEN, ERASER and CLEAR.
+constexpr int kMemoDot = 2, kMemoLeft = 8, kMemoTop = 22;
+constexpr int kMemoWidth = static_cast<int>(kMemoColumns) * kMemoDot, kMemoHeight = static_cast<int>(kMemoRows) * kMemoDot;
+constexpr Buttons kMemoKeys{3, 1, 8, 92, 24, 14, 4};
+enum MemoButton : std::uint8_t { kPen, kEraser, kClear };
+
+void memoPad(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &,
+			 const PoketchText &) {
+	const Memo &memo = screen.memo;
+	fill(out, kMemoLeft - 1, kMemoTop - 1, kMemoWidth + 2, kMemoHeight + 2, screen.focused && memo.onDrawing ? kFocusEdge : kKey);
+	fill(out, kMemoLeft, kMemoTop, kMemoWidth, kMemoHeight, kFace);
+	for (std::size_t y = 0; y < kMemoRows; ++y) {
+		for (std::size_t x = 0; x < kMemoColumns; ++x) {
+			if (memo.dot(x, y)) {
+				fill(out, kMemoLeft + kMemoDot * static_cast<int>(x), kMemoTop + kMemoDot * static_cast<int>(y), kMemoDot,
+					 kMemoDot, kMark);
+			}
+		}
+	}
+	if (screen.focused && memo.onDrawing) {
+		fill(out, kMemoLeft + kMemoDot * memo.penX, kMemoTop + kMemoDot * memo.penY, kMemoDot, kMemoDot, kFocusEdge);
+	}
+	static constexpr std::array<std::string_view, 3> kLabels{"PEN", "ERASE", "CLEAR"};
+	drawButtons(out, font, kMemoKeys, screen, kLabels);
+	// The tool in use is marked under its button.
+	const int tool = memo.eraser ? kEraser : kPen;
+	fill(out, kMemoKeys.x(tool), kMemoKeys.y(tool) + kMemoKeys.height + 1, kMemoKeys.width, 1, kMark);
+}
+
+void mark(Memo &memo, std::size_t x, std::size_t y) { memo.dots.set(y * kMemoColumns + x, !memo.eraser); }
+
+PoketchAsk memoPress(PoketchScreen &screen, int button) {
+	Memo &memo = screen.memo;
+	if (button == kClear) {
+		memo.dots.reset();
+	} else {
+		memo.eraser = button == kEraser;
+	}
+	return {};
+}
+
+PoketchAsk stepMemo(PoketchScreen &screen, const AppPanel &app, const input::Actions &pressed, const Mouse &mouse) {
+	using input::Action;
+	Memo &memo = screen.memo;
+	if (mouse.at && (mouse.held || mouse.clicked)) {
+		const int x = (*mouse.at)[0] - kMemoLeft, y = (*mouse.at)[1] - kMemoTop;
+		if (x >= 0 && y >= 0 && x < kMemoWidth && y < kMemoHeight) {
+			mark(memo, static_cast<std::size_t>(x / kMemoDot), static_cast<std::size_t>(y / kMemoDot));
+			return {};
+		}
+	}
+	if (!memo.onDrawing) {
+		if (input::has(pressed, Action::Up)) {
+			memo.onDrawing = true;
+			return {};
+		}
+		return stepButtons(screen, app, pressed, mouse);
+	}
+	if (input::has(pressed, Action::Left) && memo.penX > 0) {
+		--memo.penX;
+	}
+	if (input::has(pressed, Action::Right) && memo.penX + 1u < kMemoColumns) {
+		++memo.penX;
+	}
+	if (input::has(pressed, Action::Up) && memo.penY > 0) {
+		--memo.penY;
+	}
+	if (input::has(pressed, Action::Down)) {
+		if (memo.penY + 1u < kMemoRows) {
+			++memo.penY;
+		} else {
+			memo.onDrawing = false;
+		}
+	}
+	if (input::has(pressed, Action::Confirm)) {
+		mark(memo, memo.penX, memo.penY);
+	}
+	return {};
+}
+
 // 3, the pedometer: the steps in five digits, over the button that sets them to 0.
 constexpr Buttons kPedometerKeys{1, 1, 28, 92, 40, 14, 0};
 constexpr int kPedometerDigits = 5, kPedometerGap = 2;
@@ -231,10 +347,11 @@ void pokemonList(render::Picture &out, const formats::Font &font, const PoketchS
 const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
 	std::array<AppPanel, sim::watch::kApps> out{};
 	using App = sim::watch::App;
-	out[static_cast<std::size_t>(App::DigitalWatch)] = {digitalWatch, {}, nullptr};
-	out[static_cast<std::size_t>(App::Calculator)] = {calculator, kCalculatorKeys, calculatorPress};
-	out[static_cast<std::size_t>(App::Pedometer)] = {pedometer, kPedometerKeys, pedometerPress};
-	out[static_cast<std::size_t>(App::PokemonList)] = {pokemonList, {}, nullptr};
+	out[static_cast<std::size_t>(App::DigitalWatch)] = {digitalWatch, {}, nullptr, nullptr};
+	out[static_cast<std::size_t>(App::Calculator)] = {calculator, kCalculatorKeys, calculatorPress, stepButtons};
+	out[static_cast<std::size_t>(App::MemoPad)] = {memoPad, kMemoKeys, memoPress, stepMemo};
+	out[static_cast<std::size_t>(App::Pedometer)] = {pedometer, kPedometerKeys, pedometerPress, stepButtons};
+	out[static_cast<std::size_t>(App::PokemonList)] = {pokemonList, {}, nullptr, nullptr};
 	return out;
 }();
 

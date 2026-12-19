@@ -116,7 +116,7 @@ void buttons() {
 	(void)apps::stepPoketch(s, press(Action::Up), w);
 	PT_CHECK(s.button == 1);  // the top row stops it
 	// The 7 at the panel's (7, 42), the panel's left edge at x 160 and its top at y 24.
-	const input::Pointer seven{std::array<float, 2>{(160 + 12) / 256.0f, (24 + 48) / 192.0f}, true, true};
+	const input::Pointer seven{std::array<float, 2>{(160 + 12) / 256.0f, (24 + 48) / 192.0f}, true, true, false};
 	apps::PoketchScreen unfocused = shownScreen(false);
 	(void)apps::stepPoketch(unfocused, {}, w, seven);
 	PT_CHECK(unfocused.button == 0 && unfocused.calculator.shown == 7);
@@ -124,6 +124,41 @@ void buttons() {
 	PT_CHECK(unfocused.calculator.shown == 7);  // without focus the keys go to the field
 	(void)apps::stepPoketch(s, press(Action::WatchNext), w);
 	PT_CHECK(s.button == 0);
+}
+
+// The memo pad: the keys move the pen and draw, Down past the bottom goes back to the buttons; the mouse draws while
+// held; the eraser and CLEAR.
+void memoPad() {
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::MemoPad;
+	apps::PoketchScreen s = shownScreen(true);
+	const auto step = [&](Action a) { (void)apps::stepPoketch(s, press(a), w); };
+	step(Action::Up);
+	step(Action::Confirm);
+	step(Action::Right);
+	step(Action::Confirm);
+	PT_CHECK(s.memo.onDrawing && s.memo.dot(20, 16) && s.memo.dot(21, 16) && s.memo.dots.count() == 2);
+	for (int k = 0; k < 16; ++k) {
+		step(Action::Down);
+	}
+	PT_CHECK(!s.memo.onDrawing && s.memo.penY == 31);
+	step(Action::Right);
+	step(Action::Confirm);
+	PT_CHECK(s.memo.eraser);
+	// The mouse held over the drawing's first dot, at the panel's (8, 22): DS (168, 46). Unfocused, it still draws.
+	s.focused = false;
+	const input::Pointer first{std::array<float, 2>{168.5f / 256.0f, 46.5f / 192.0f}, false, false, true};
+	s.memo.eraser = false;
+	(void)apps::stepPoketch(s, {}, w, first);
+	PT_CHECK(s.memo.dot(0, 0));
+	s.memo.eraser = true;
+	(void)apps::stepPoketch(s, {}, w, first);
+	PT_CHECK(!s.memo.dot(0, 0));
+	s.focused = true;
+	s.button = 2;
+	step(Action::Confirm);
+	PT_CHECK(s.memo.dots.none());
 }
 
 // The pedometer shows the steps and its button asks for 0.
@@ -167,6 +202,7 @@ int main() {
 	digitalWatch();
 	calculator();
 	buttons();
+	memoPad();
 	pedometer();
 	pokemonList();
 	return test::finish("poketch_screen_test");

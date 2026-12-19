@@ -123,6 +123,7 @@ struct Pointer {
 	std::optional<std::array<float, 2>> at;
 	bool moved = false;    // the mouse moved since the last step
 	bool clicked = false;  // over the picture
+	bool held = false;     // the left button is down, over the picture
 };
 
 // What the platform says happened to a control: a button pressed (1) or let go (0), or an axis's new position, -1 to 1.

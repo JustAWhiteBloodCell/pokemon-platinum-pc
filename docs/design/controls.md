@@ -158,7 +158,7 @@ for, and battle commands. Not done:
 
   How (built): the window gives each step a **pointer** beside the actions (`input::Pointer`): where the mouse is
   over the picture, as a fraction of the letterboxed picture's width and height (none outside it or in another
-  window), whether it moved and whether its left button went down in the step. With both screens shown (pc.md, the
+  window), whether it moved, whether its left button went down in the step and whether it is held. With both screens shown (pc.md, the
   dual-screen setting) the pointer is not taken. A screen that takes the mouse turns the fraction into
   its own picture's pixels and hit-tests the entries it draws, by the same named rectangles its view draws them at.
   The pointer is not an action and is not rebound; the left button keeps its bindings too, so a click over nothing

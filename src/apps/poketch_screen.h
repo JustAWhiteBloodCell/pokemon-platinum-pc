@@ -6,6 +6,7 @@
 // change.
 
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -34,11 +35,25 @@ inline constexpr std::array<char, 16> kCalculatorButtons{'7', '8', '9', '/', '4'
 // One button pressed.
 void press(Calculator &calculator, char button);
 
+// The memo pad (app 2): a drawing of kMemoColumns by kMemoRows dots, with a pen and an eraser. With focus the keys
+// work the pen: Up from the buttons goes onto the drawing, where the directions move the pen, Confirm draws or erases
+// under it, and Down past the bottom row goes back to the buttons. The mouse draws or erases while its button is held
+// over the drawing. Kept nowhere: our own, as the game keeps none (poketch.md).
+inline constexpr std::size_t kMemoColumns = 40, kMemoRows = 32;
+struct Memo {
+	std::bitset<kMemoColumns * kMemoRows> dots;
+	bool eraser = false;
+	bool onDrawing = false;  // the keys work the pen, not the buttons
+	std::uint8_t penX = kMemoColumns / 2, penY = kMemoRows / 2;
+	[[nodiscard]] bool dot(std::size_t x, std::size_t y) const { return dots.test(y * kMemoColumns + x); }
+};
+
 struct PoketchScreen {
 	bool shown = false;
 	bool focused = false;     // the field takes no input while the panel has it
 	std::uint8_t button = 0;  // the focus cursor on the shown app's buttons
 	Calculator calculator;
+	Memo memo;
 };
 
 // What a step asks of the game, which keeps it in the saved state: to page, which way, and to set the pedometer to 0.

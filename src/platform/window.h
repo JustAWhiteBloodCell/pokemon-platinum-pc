@@ -93,6 +93,7 @@ private:
 	std::optional<std::array<float, 2>> mouse_;  // in the window's coordinates, while it is over the window
 	bool moved_ = false;    // the mouse moved since the last pointer()
 	bool clicked_ = false;  // the left button went down since the last pointer()
+	bool held_ = false;     // the left button is down
 };
 
 // The largest centered rectangle with the picture's shape that fits in outer.
