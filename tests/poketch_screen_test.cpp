@@ -197,6 +197,58 @@ void coinToss() {
 	PT_CHECK(heads != pixel(tails, 48, 58) && pixel(tails, 48 - 21, 58) == heads);  // the ring's edge
 }
 
+// A font whose every letter is a solid 6 by 8 block, so that text shows in the pictures.
+formats::Font blockFont() {
+	formats::Font font;
+	std::array<std::uint8_t, formats::Font::cell * formats::Font::cell> glyph{};
+	for (int y = 4; y < 12; ++y) {
+		for (int x = 0; x < 6; ++x) {
+			glyph[static_cast<std::size_t>(y * formats::Font::cell + x)] = 1;
+		}
+	}
+	font.glyphs.assign(0x200, glyph);
+	font.widths.assign(0x200, 7);
+	return font;
+}
+
+// The Day-Care checker: each boarder's row, and EGG only when one waits.
+void dayCareChecker() {
+	const formats::Font font = blockFont();
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::DayCareChecker;
+	apps::PoketchText text;
+	text.dayCare = {{{0x12B, 0x12C}, 10}};
+	const render::Picture one = apps::poketchPicture(font, shownScreen(false), w, text);
+	const auto face = pixel(one, 7, 21);
+	// Rows at y 22 and 52, text 4 down; the level at x 64; the egg at y 84.
+	PT_CHECK(pixel(one, 9, 27) != face && pixel(one, 65, 27) != face && pixel(one, 9, 57) == face);
+	PT_CHECK(pixel(one, 9, 89) == face);
+	text.dayCareEgg = true;
+	PT_CHECK(pixel(apps::poketchPicture(font, shownScreen(false), w, text), 9, 89) != face);
+}
+
+// The history: a name in its record's place, none for an empty record or a number past the names.
+void pokemonHistory() {
+	const formats::Font font = blockFont();
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::PokemonHistory;
+	w.history[0].species = 1;
+	w.history[7].species = 2;  // the second column's second row
+	w.history[3].species = 999;
+	apps::PoketchText text;
+	text.speciesNames = {{}, {0x12B}, {0x12C}};
+	const render::Picture p = apps::poketchPicture(font, shownScreen(false), w, text);
+	const auto face = pixel(p, 7, 21);
+	// Columns at x 8 and 50, rows from y 20 15 apart, text 4 down.
+	PT_CHECK(pixel(p, 9, 25) != face && pixel(p, 51, 40) != face && pixel(p, 51, 25) == face && pixel(p, 9, 70) == face);
+	// The link searcher says it finds no one, at the face's middle (y 59, text 4 down), not where "not there yet" is.
+	w.shown = sim::watch::App::LinkSearcher;
+	const render::Picture link = apps::poketchPicture(font, shownScreen(false), w, text);
+	PT_CHECK(pixel(link, 11, 64) != face && pixel(link, 11, 29) == face);
+}
+
 // The memo pad: the keys move the pen and draw, Down past the bottom goes back to the buttons; the mouse draws while
 // held; the eraser and CLEAR.
 void memoPad() {
@@ -274,6 +326,8 @@ int main() {
 	calculator();
 	buttons();
 	memoPad();
+	dayCareChecker();
+	pokemonHistory();
 	friendshipChecker();
 	counter();
 	coinToss();

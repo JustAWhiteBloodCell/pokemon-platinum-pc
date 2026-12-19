@@ -105,12 +105,21 @@ inline constexpr std::uint8_t kNeutralMood = 3;
 // The game's toss for the coin toss's ask: heads or tails.
 void tossed(PoketchScreen &screen, bool heads);
 
-// What the panel shows besides the watch: the apps' names (bank 457 by app number, as character codes), the time and
-// the party.
+// A Pokémon in the Day Care as the Day-Care checker (app 8) shows it.
+struct PoketchBoarder {
+	std::vector<std::uint16_t> name;  // character codes
+	std::uint8_t level = 0;
+};
+
+// What the panel shows besides the watch: the apps' names (bank 457 by app number, as character codes), the time,
+// the party, the Day Care's Pokémon and whether it has an egg, and the species' names by number (for the history).
 struct PoketchText {
 	std::vector<std::vector<std::uint16_t>> appNames;
 	sim::clock::Moment now;
 	std::vector<PoketchMember> party;
+	std::vector<PoketchBoarder> dayCare;
+	bool dayCareEgg = false;
+	std::vector<std::vector<std::uint16_t>> speciesNames;
 };
 
 // The panel: a frame with the shown app's name over the app's face. An app with no face yet says so.

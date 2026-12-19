@@ -378,6 +378,56 @@ PoketchAsk friendshipPress(PoketchScreen &screen, int member) {
 	return {.draws = kDriftDraws};
 }
 
+// The letters that fit in `width` pixels, from the first.
+std::vector<std::uint16_t> clipped(const formats::Font &font, std::vector<std::uint16_t> codes, int width) {
+	while (!codes.empty() && lettersWidth(font, codes) > width) {
+		codes.pop_back();
+	}
+	return codes;
+}
+
+// 8, the Day-Care checker: each Pokémon in the Day Care with its level, and EGG when one waits.
+constexpr int kLevelLeft = 64, kEggTop = kFaceTop + 64;
+
+void dayCareChecker(render::Picture &out, const formats::Font &font, const PoketchScreen &, const sim::watch::Watch &,
+					const PoketchText &text) {
+	for (std::size_t k = 0; k < text.dayCare.size() && k < 2; ++k) {
+		const PoketchBoarder &b = text.dayCare[k];
+		const int y = kRowTop + 2 * kRowHeight * static_cast<int>(k);
+		writeLetters(out, font, clipped(font, b.name, kLevelLeft - kFaceLeft - 6), kFaceLeft + 2, y, kMark, kFace);
+		auto level = plain("L");
+		const auto number = numberCodes(b.level);
+		level.insert(level.end(), number.begin(), number.end());
+		writeLetters(out, font, level, kLevelLeft, y, kMark, kFace);
+	}
+	if (text.dayCareEgg) {
+		writeLetters(out, font, plain("EGG"), kFaceLeft + 2, kEggTop, kMark, kFace);
+	}
+}
+
+// 9, the Pokémon history: the twelve records' species, newest first as kept, in two columns of six.
+constexpr int kHistoryColumn = kFaceWidth / 2;
+constexpr std::size_t kHistoryRows = sim::watch::kHistoryRecords / 2;
+
+void pokemonHistory(render::Picture &out, const formats::Font &font, const PoketchScreen &,
+					const sim::watch::Watch &watch, const PoketchText &text) {
+	for (std::size_t k = 0; k < watch.history.size(); ++k) {
+		const std::uint16_t species = watch.history[k].species;
+		if (species == 0 || species >= text.speciesNames.size()) {
+			continue;
+		}
+		const int x = kFaceLeft + 2 + kHistoryColumn * static_cast<int>(k / kHistoryRows);
+		const int y = kRowTop + kRowHeight * static_cast<int>(k % kHistoryRows);
+		writeLetters(out, font, clipped(font, text.speciesNames[species], kHistoryColumn - 4), x, y - 2, kMark, kFace);
+	}
+}
+
+// 13, the link searcher: it looks for other players by wireless, which this engine does not have, so it finds none.
+void linkSearcher(render::Picture &out, const formats::Font &font, const PoketchScreen &, const sim::watch::Watch &,
+				  const PoketchText &) {
+	writeLetters(out, font, plain("NO ONE NEARBY"), kFaceLeft + 4, kFaceTop + kFaceHeight / 2 - 8, kMark, kFace);
+}
+
 // 10, the counter: four digits over the button that counts one.
 constexpr Buttons kCountKey{1, 1, 28, 92, 40, 14, 0};
 constexpr int kCounterDigits = 4;
@@ -464,6 +514,9 @@ const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
 	out[static_cast<std::size_t>(App::Pedometer)] = {pedometer, kPedometerKeys, pedometerPress, stepButtons};
 	out[static_cast<std::size_t>(App::PokemonList)] = {pokemonList, {}, nullptr, nullptr};
 	out[static_cast<std::size_t>(App::FriendshipChecker)] = {friendshipChecker, kFriendshipRows, friendshipPress, stepButtons};
+	out[static_cast<std::size_t>(App::DayCareChecker)] = {dayCareChecker, {}, nullptr, nullptr};
+	out[static_cast<std::size_t>(App::PokemonHistory)] = {pokemonHistory, {}, nullptr, nullptr};
+	out[static_cast<std::size_t>(App::LinkSearcher)] = {linkSearcher, {}, nullptr, nullptr};
 	out[static_cast<std::size_t>(App::Counter)] = {counter, kCountKey, counterPress, stepButtons};
 	out[static_cast<std::size_t>(App::AnalogWatch)] = {analogWatch, {}, nullptr, nullptr};
 	out[static_cast<std::size_t>(App::CoinToss)] = {coinToss, kTossKey, coinPress, stepButtons};
