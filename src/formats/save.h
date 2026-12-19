@@ -390,6 +390,7 @@ struct Save {
 	// (script-commands/400-499.md, Command 475).
 	std::array<std::uint8_t, 0x3C> towerChallenge{};
 	std::array<std::uint8_t, 0x18> towerPoints{};
+	std::array<std::uint8_t, 2> towerRoom{};  // + 0xBDF and + 0xBDE, which 483 reads; read only
 	// Section 27's byte at + 0xBA7, which 809 reads (script-commands/800-899.md, Command 809); read only.
 	std::uint8_t linkKind = 0;
 	// Section 23's bytes at + 0x1618, + 0x161C, + 0x1620 and + 0x1624, whose bits 709, 721, 725 and 732 clear

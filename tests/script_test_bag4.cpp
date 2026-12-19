@@ -480,4 +480,47 @@ void bag4() {
 		PT_CHECK((script::readPhraseWordList(two) == std::vector<std::uint16_t>{964, 1439}));
 		PT_CHECK(!script::readPhraseWordList(std::span(two).first(7)) && !script::readPhraseWordList({}));
 	}
+	// 750, 483 and 816 (tools/harness/script_tower_judge.py): the IVs' sum, the highest and its stat's message, a tie
+	// kept or taken by an even field draw; 483 the two bytes; 816 goes on in the next frame.
+	{
+		constexpr std::uint16_t kJudge = 750, kRoom = 483, kMeet = 816;
+		const auto judged = [&](std::array<std::uint32_t, 6> ivs, std::uint32_t seed) {
+			std::uint32_t word = 0;
+			for (std::size_t i = 0; i < ivs.size(); ++i) {
+				word |= ivs[i] << (5 * i);
+			}
+			script::Input in;
+			in.fieldSeed = seed;
+			in.memberGenes = [word](std::uint16_t slot) {
+				return slot == 0 ? std::optional(script::MemberGenes{387, word}) : std::nullopt;
+			};
+			Builder f(1);
+			f.entry(0);
+			f.op(kJudge).u16(0).u16(0x8000).u16(0x8001).u16(0x8002).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+			return std::array<std::uint16_t, 3>{script::variable(s, 0x8000).value_or(0),
+												script::variable(s, 0x8001).value_or(0),
+												script::variable(s, 0x8002).value_or(0)};
+		};
+		using Judged = std::array<std::uint16_t, 3>;
+		PT_CHECK(judged({1, 2, 3, 31, 4, 5}, 0) == Judged({46, 127, 31}));
+		PT_CHECK(judged({30, 2, 3, 4, 5, 6}, 0) == Judged({50, 122, 30}));
+		// Seed 0's draw is 0, even: Sp. Atk takes Attack's place; seed 0x10000's is 0x4E6D, odd: Attack stays.
+		PT_CHECK(judged({3, 25, 1, 2, 25, 4}, 0) == Judged({60, 125, 25}));
+		PT_CHECK(judged({3, 25, 1, 2, 25, 4}, 0x10000) == Judged({60, 123, 25}));
+		Builder r(1);
+		r.entry(0);
+		r.op(kRoom).u16(0x8000).u16(0x8001).op(kMeet).op(cmd::end);
+		const Blob rf = r.done();
+		script::Input in;
+		in.towerRoom = std::array<std::uint8_t, 2>{9, 7};
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(rf), {0, 0, 0}) && script::step(s, commands, one(rf), in));
+		PT_CHECK(script::variable(s, 0x8000) == 9 && script::variable(s, 0x8001) == 7 && !s.contexts.empty());
+		PT_CHECK(script::step(s, commands, one(rf), in) && s.contexts.empty());
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(rf), {0, 0, 0}) && !script::step(none, commands, one(rf), {}));
+	}
 }

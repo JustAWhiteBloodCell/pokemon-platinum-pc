@@ -2,6 +2,7 @@
 // What each case does, with its evidence, is in script-commands/400-499.md (Command 477).
 
 #include <algorithm>
+#include <array>
 #include <format>
 
 #include "script/command_parts.h"
@@ -85,6 +86,68 @@ Result<Flow> onMakeTower(Machine &m) {
 	return Flow::Continue;
 }
 
+// 483 (variables A, B): A and B get the downloaded record's bytes + 0x103 and + 0x102 (`guess`: a rank and a room).
+Result<Flow> onTowerRoom(Machine &m) {
+	auto a = m.u16();
+	auto b = a ? m.u16() : std::unexpected(a.error());
+	if (!b) {
+		return std::unexpected(b.error());
+	}
+	if (!m.input().towerRoom) {
+		return fail("483 needs the save's downloaded Tower record");
+	}
+	auto set = setVariable(m.state(), *a, (*m.input().towerRoom)[0]);
+	set = set ? setVariable(m.state(), *b, (*m.input().towerRoom)[1]) : set;
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 750 (value P, variables T, S, M): T gets the sum of party member P's six IVs, M the highest, and S that stat's
+// message (the game's table at overlay 5 0x02200C84); a later stat as high replaces it when a field draw is even.
+Result<Flow> onJudgeGenes(Machine &m) {
+	constexpr unsigned kIvBits = 5, kIvMask = 31;
+	constexpr std::array<std::uint16_t, 6> kStatMessages{122, 123, 124, 127, 125, 126};  // HP, Atk, Def, Spe, SpA, SpD
+	auto slot = values<1>(m);
+	auto total = slot ? m.u16() : std::unexpected(slot.error());
+	auto stat = total ? m.u16() : std::unexpected(total.error());
+	auto best = stat ? m.u16() : std::unexpected(stat.error());
+	if (!best) {
+		return std::unexpected(best.error());
+	}
+	if (!m.input().memberGenes) {
+		return fail("750 asks for the party, and no party is given here");
+	}
+	const auto genes = m.input().memberGenes((*slot)[0]);
+	if (!genes) {
+		return fail(std::format("750 asks for party slot {}, past the party", (*slot)[0]));
+	}
+	unsigned sum = 0, top = 0;
+	std::size_t at = 0;
+	for (std::size_t i = 0; i < kStatMessages.size(); ++i) {
+		const unsigned iv = genes->ivs >> (kIvBits * i) & kIvMask;
+		sum += iv;
+		if (i == 0 || iv > top) {
+			top = iv;
+			at = i;
+		} else if (iv == top) {
+			auto draw = fieldDraw(m, "750");
+			if (!draw) {
+				return std::unexpected(draw.error());
+			}
+			at = *draw % 2 == 0 ? i : at;
+		}
+	}
+	auto set = setVariable(m.state(), *total, static_cast<std::uint16_t>(sum));
+	set = set ? setVariable(m.state(), *stat, kStatMessages[at]) : set;
+	set = set ? setVariable(m.state(), *best, static_cast<std::uint16_t>(top)) : set;
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 816: the linked players this DS has not met are kept as met (`guess`); with no link nothing changes, and the
+// script goes on in the next frame.
+Result<Flow> onMeetLinked(Machine &) {
+	return Flow::Yield;
+}
+
 // 476: the work block is freed.
 Result<Flow> onFreeTower(Machine &m) {
 	m.state().tower.reset();
@@ -163,6 +226,9 @@ void addTowerCommands(Commands &c) {
 	c.set(Command::ForgetTower, onForgetTower);
 	c.set(Command::MakeTower, onMakeTower);
 	c.set(Command::FreeTower, onFreeTower);
+	c.set(Command::TowerRoom, onTowerRoom);
+	c.set(Command::JudgeGenes, onJudgeGenes);
+	c.set(Command::MeetLinked, onMeetLinked);
 }
 
 }  // namespace pt::script

@@ -401,6 +401,9 @@ struct Input {
 	// (script-commands/400-499.md, Command 475); none where no save is given, and 475 then fails.
 	std::optional<std::array<std::uint8_t, kTowerPointsBytes>> towerPoints = {};
 	std::optional<std::array<std::uint16_t, kFrontierRecordCount>> frontierRecords = {};
+	// Save section 23's bytes at + 0xBDF and + 0xBDE (the downloaded Tower record's + 0x103 and + 0x102), which 483
+	// reads; none where no save is given, and 483 then fails.
+	std::optional<std::array<std::uint8_t, 2>> towerRoom = {};
 	std::optional<std::uint16_t> frontierMarks = {};
 	// The game clock in seconds since 1 January 2000, as the save's clock fields count, asked by 803; none where no
 	// clock is given.

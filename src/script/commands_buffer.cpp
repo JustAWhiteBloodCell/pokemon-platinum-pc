@@ -62,8 +62,8 @@ Commands::Meaning bufferValue(Text text) {
 	};
 }
 
-// 218 (script-commands/200-299.md, Command 218): as 220's buffer of a species's name, then a u16 and a byte the game
-// reads and passes over.
+// 218 and 833 (script-commands/200-299.md, Command 218; 800-899.md, Command 833): as 220's buffer of a species's name,
+// then a u16 and a byte the game reads and passes over.
 Result<Flow> onBufferSpeciesWith(Machine &m) {
 	auto filled = bufferValue(Text::SpeciesName)(m);
 	auto passed = filled.and_then([&](Flow) { return m.u16(); }).and_then([&](std::uint16_t) { return m.u8(); });
@@ -380,6 +380,7 @@ void addBufferCommands(Commands &c) {
 	c.set(Command::BufferItem, bufferValue(Text::ItemName));
 	c.set(Command::BufferMoveName, bufferValue(Text::MoveName));
 	c.set(Command::BufferSpeciesWith, onBufferSpeciesWith);
+	c.set(Command::BufferSpeciesWithToo, onBufferSpeciesWith);
 	c.set(Command::BufferLook, onBufferLook);
 	c.set(Command::BufferLooks, onBufferLooks);
 	c.set(Command::LookClass, lookOfRow(Command::LookClass, true));

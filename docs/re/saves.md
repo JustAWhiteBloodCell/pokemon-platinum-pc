@@ -135,6 +135,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x8D27 | 1 | Section 27 (block 0 + 0x8180) + 0xBA7: byte 1 of the record the Frontier's link play leaves, which 809 reads (script-commands/800-899.md, Command 809); read only | `confirmed` for 809's answers (`tools/harness/script_frontier_points.py`); the record's meaning `likely` |
 | 0x723C | 2 | Section 23 + 0x95C: the bits 480 tests (script-commands/400-499.md, Command 480); read only | `confirmed` (`tools/harness/script_frontier_prize.py`) |
 | 0x74BB | 1 | Section 23 + 0xBDB: the byte 484 gives (script-commands/400-499.md, Command 484); read only | `confirmed` (`tools/harness/script_frontier_byte.py`) |
+| 0x74BE | 2 | Section 23 + 0xBDE and + 0xBDF: the bytes 483 gives (script-commands/400-499.md, Command 483); read only | `confirmed` (`tools/harness/script_tower_judge.py`) |
 | 0x7EF8 | 1 | Section 23 + 0x1618: bit A + 4B cleared by 709 (script-commands/700-799.md, Commands 709 and 721); written back | `confirmed` (`tools/harness/script_frontier_clear.py`) |
 | 0x7EFC | 1 | Section 23 + 0x161C: bit A cleared by 721; written back | `confirmed` (`tools/harness/script_frontier_clear.py`) |
 | 0x7F00 | 1 | Section 23 + 0x1620: bit A cleared by 725 (script-commands/700-799.md, Commands 725 and 732); written back | `confirmed` (`tools/harness/script_frontier_clear.py`) |
