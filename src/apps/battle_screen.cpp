@@ -159,8 +159,8 @@ void showDrain(BattleScreen &screen, const DrainClock &clock) {
 	}
 }
 
-std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const input::Actions &pressed, const Pacing &pacing,
-												  const DrainClock &clock) {
+std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::Actions pressed, const Pacing &pacing,
+												  const DrainClock &clock, const input::Pointer &pointer) {
 	screen.sounds.clear();
 	screen.cries.clear();
 	screen.panned.clear();
@@ -210,6 +210,19 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 		return std::nullopt;
 	}
 	if (screen.menu != BattleMenu::None) {
+		// A move key picks the move as Fight then the move would; the mouse moves the cursor and clicks
+		// (controls.md, The PC interface). The Great Marsh's menu has no moves.
+		const Battler &fighter = screen.shown.battlers[0];
+		const std::optional<std::uint8_t> slot = screen.shown.marsh ? std::nullopt : moveKey(pressed);
+		if (slot && fighter.moves[*slot] != 0 && fighter.pp[*slot] > 0) {
+			screen.menu = BattleMenu::Moves;
+			screen.move = *slot;
+			pressed = confirmOnly();
+		} else if (screen.menu == BattleMenu::Commands) {
+			pressed = pointAt(kCommandGrid, screen.command, pressed, pointer);
+		} else {
+			pressed = pointAt(kMoveGrid, screen.move, pressed, pointer);
+		}
 		const bool any = pressed.any();
 		std::uint8_t &cursor = screen.menu == BattleMenu::Commands ? screen.command : screen.move;
 		if (input::has(pressed, Action::Up) || input::has(pressed, Action::Down)) {

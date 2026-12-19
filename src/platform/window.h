@@ -61,6 +61,9 @@ public:
 	void setTextInput(bool on);
 	// What happened since the last call.
 	[[nodiscard]] std::vector<Event> events();
+	// Where the mouse is over the picture shown last, and whether its left button went down since the last call
+	// (input::Pointer; controls.md, The PC interface). Call after events().
+	[[nodiscard]] input::Pointer pointer();
 	// For checking a gamepad alone (pt_play --pad): a virtual gamepad that SDL announces as any other, whose button
 	// `button` (input::Control's name, "south") is held from the `first`th call of events() to the `last`th. Refused
 	// without the gamepad subsystem or a button of that name.
@@ -86,6 +89,10 @@ private:
 	std::unique_ptr<SDL_Joystick, CloseJoystick> virtualPad_;  // playPad's
 	std::vector<std::pair<PadPress, int>> padPresses_;  // with each one's SDL button
 	std::uint64_t polls_ = 0;  // calls of events()
+	Extent shown_{};  // the picture presented last
+	std::optional<std::array<float, 2>> mouse_;  // in the window's coordinates, while it is over the window
+	bool moved_ = false;    // the mouse moved since the last pointer()
+	bool clicked_ = false;  // the left button went down since the last pointer()
 };
 
 // The largest centered rectangle with the picture's shape that fits in outer.

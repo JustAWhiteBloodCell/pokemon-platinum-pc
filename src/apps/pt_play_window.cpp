@@ -260,6 +260,12 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 			}
 		}
 		input::Actions pressed = controls->takePressed();
+		// The mouse over the picture, for the battle's menus; with both screens shown it is not taken (controls.md,
+		// The PC interface).
+		input::Pointer pointer = window->pointer();
+		if (settings.layout != render::Layout::One) {
+			pointer = {};
+		}
 		// The controls screen has the presses while it is open, and the game waits (controls.md); quit still quits.
 		const bool controlsWere = controlsView->open();
 		if (menus->takeControlsAsked()) {
@@ -353,7 +359,8 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				// The battle has the frame: the field waits (pc.md R2, R3).
 				confirm = false;
 				battleStepped = true;
-				if (auto stepped = battle->step(game, std::exchange(battlePressed, {}), platform::Window::now()); !stepped) {
+				if (auto stepped = battle->step(game, std::exchange(battlePressed, {}), platform::Window::now(),
+											  std::exchange(pointer, {})); !stepped) {
 					std::fprintf(stderr, "pt_play: %s\n", stepped.error().message.c_str());
 				}
 			} else if (auto shopped = shop->step(game, battlePressed); !shopped || *shopped) {

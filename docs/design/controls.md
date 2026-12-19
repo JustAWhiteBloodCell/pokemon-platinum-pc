@@ -61,6 +61,7 @@ shoulders are the DS's own Start, L and R, and the speed controls move to the tr
 | fullscreen | F11 | back + south |
 | quit | Escape | back + start |
 | controls | F1 | back alone |
+| move1 to move4 | 1 to 4 | none |
 
 Checked with a gamepad alone: `pt_play --pad` holds a virtual gamepad's buttons (SDL announces it as any other), so its
 input goes the way a real pad's does. With the defaults and a save on Route 201 it took the title and CONTINUE with
@@ -142,10 +143,8 @@ keyboard, mouse and gamepad; touch-only things of the game get an action or a cl
 from the game's state, never from the lower screen's picture.
 
 The README's Controls row counts the seven parts below, each done when it works as its paragraph says, with the
-keyboard, the mouse and the pad. 3 of 7 are done: the engine's controls screen, names, and the touches the game asks
-for. Not done:
-- battle commands: the menu and the moves are on the one picture (battle-view.md), but no mouse click picks an entry
-  and no number key picks a move;
+keyboard, the mouse and the pad. 4 of 7 are done: the engine's controls screen, names, the touches the game asks
+for, and battle commands. Not done:
 - the Pokétch: not built;
 - party, bag, Pokédex, boxes and the trainer card: each is a screen of its own on the one picture (field-menus.md,
   pocket-screen.md, pokedex-screen.md, boxes.md, trainer-card.md), worked with keys and the pad, without the mouse;
@@ -155,6 +154,23 @@ for. Not done:
 - **Battle commands.** Fight, Bag, Pokémon and Run as a menu in a corner over the battle; moves as a list with type,
   PP and the game's effectiveness text where the game shows it. Directions move the choice, `confirm` and `cancel`
   as on the DS; the mouse clicks an entry; number keys pick a move directly.
+
+  How (built): the window gives each step a **pointer** beside the actions (`input::Pointer`): where the mouse is
+  over the picture, as a fraction of the letterboxed picture's width and height (none outside it or in another
+  window), whether it moved and whether its left button went down in the step. With both screens shown (pc.md, the
+  dual-screen setting) the pointer is not taken. A screen that takes the mouse turns the fraction into
+  its own picture's pixels and hit-tests the entries it draws, by the same named rectangles its view draws them at.
+  The pointer is not an action and is not rebound; the left button keeps its bindings too, so a click over nothing
+  does what `confirm` would only if the player bound it. Four actions, `move1` to `move4`, bound by default to the
+  keys 1 to 4 and to no pad control, pick a move. In the battle menus, a click on a command or a move puts the cursor
+  there and confirms it, as moving there and pressing `confirm` would; a number key on the commands or the moves picks
+  that move as Fight then the move would, and does nothing where the move is empty or has no PP (a move the double
+  battle does not play opens the moves and stops there, as `confirm` on it would). The Great Marsh's commands take
+  no move key. Moving the mouse over an entry moves the cursor there; a mouse that stays still leaves the cursor to
+  the keys. The entries are hit by the rectangles the view draws them in (`battle_parts::EntryGrid`). The simulation sees only the choice the menu makes, as with
+  keys, so a battle played by mouse and one played by keys to the same choices give the same state. Single and double
+  battles both take it; the target grid takes clicks too. Checked by `battle_screen_test` (`pointing`, and the double
+  battle's in `doubles`) on synthetic data; not checked with a real mouse in a window.
 - **The Pokétch.** A panel at the side, shown and hidden with its own action, its apps paged with two more; the
   apps that are touched (counter, memo, dowsing) get clicks and keys. The field goes on while it is open, as on the DS.
 - **Party, bag, Pokédex, boxes, the trainer card.** Windows over the field, one at a time, keyboard first: lists move

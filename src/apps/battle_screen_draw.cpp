@@ -104,7 +104,7 @@ void drawCommands(render::Picture &out, const Pen &pen, const BattleText &text, 
 				  bool cancel = false, bool marsh = false) {
 	panel(out, text.box, 18, 18, 14, 6);
 	for (std::uint8_t k = 0; k < 4; ++k) {
-		const std::int64_t x = k % 2 == 0 ? 160 : 208, y = k < 2 ? 156 : 172;
+		const std::int64_t x = kCommandGrid.x(k), y = kCommandGrid.y(k);
 		const std::size_t word = marsh                ? std::size_t{kMarshWords[k]}
 								 : k == 3 && cancel ? kCancelWord
 													: std::size_t{kCommandWords} + k;
@@ -112,7 +112,7 @@ void drawCommands(render::Picture &out, const Pen &pen, const BattleText &text, 
 			pen.write(characters(text.battle[word]), x, y);
 		}
 		if (k == cursor) {
-			pen.cursor(x - 8, y + 4);
+			pen.cursor(x - kCursorLead, y + 4);
 		}
 	}
 }
@@ -123,12 +123,12 @@ void drawMoves(render::Picture &out, const Pen &pen, const BattleText &text, con
 	panel(out, text.box, 0, 18, 22, 6);
 	panel(out, text.box, 22, 18, 10, 6);
 	for (std::uint8_t k = 0; k < 4; ++k) {
-		const std::int64_t x = k % 2 == 0 ? 24 : 96, y = k < 2 ? 156 : 172;
+		const std::int64_t x = kMoveGrid.x(k), y = kMoveGrid.y(k);
 		if (self.moves[k] != 0 && self.moves[k] < text.moves.size()) {
 			pen.write(characters(text.moves[self.moves[k]]), x, y);
 		}
 		if (k == cursor) {
-			pen.cursor(x - 8, y + 4);
+			pen.cursor(x - kCursorLead, y + 4);
 		}
 	}
 	const std::uint16_t move = self.moves[cursor & 3];
@@ -298,12 +298,12 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 		panel(out, text.box, 0, 18, 32, 6);
 		for (std::uint8_t at = 0; at < 4; ++at) {
 			const std::uint8_t b = kDoubleTargets[at];
-			const std::int64_t x = at % 2 == 0 ? 24 : 152, y = at < 2 ? 156 : 172;
+			const std::int64_t x = kTargetGrid.x(at), y = kTargetGrid.y(at);
 			if (b != screen.asking && screen.shown.battlers[b].hp > 0) {
 				pen.write(battlerName(screen.shown.battlers[b], text), x, y);
 			}
 			if (at == screen.target) {
-				pen.cursor(x - 8, y + 4);
+				pen.cursor(x - kCursorLead, y + 4);
 			}
 		}
 	}

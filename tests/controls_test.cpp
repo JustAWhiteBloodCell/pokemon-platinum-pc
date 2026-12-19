@@ -53,7 +53,10 @@ void defaults() {
 	check(b.controls(Action::Run).size() == 1 && b.actionOf({Device::Pad, "west", 0}) == Action::Menu,
 		  "the pad runs with cancel held, and west is the menu");
 	for (std::size_t i = 0; i < input::kActions; ++i) {
-		if (static_cast<Action>(i) == Action::Run) {
+		// Run is cancel held on the pad; the move keys are the keyboard's way to what the pad does in the menu
+		// (controls.md, The PC interface).
+		const auto action = static_cast<Action>(i);
+		if (action == Action::Run || (action >= Action::Move1 && action <= Action::Move4)) {
 			continue;
 		}
 		const auto &cs = b.controls(static_cast<Action>(i));

@@ -46,8 +46,13 @@ enum class Action : std::uint8_t {
 	Quit,
 	Fullscreen,  // the window fills the display, or not
 	Controls,    // the controls screen: every action's controls, and rebinding them
+	// The PC interface's (controls.md, The PC interface): a battle's first to fourth move, at once.
+	Move1,
+	Move2,
+	Move3,
+	Move4,
 };
-inline constexpr std::size_t kActions = 23;
+inline constexpr std::size_t kActions = 27;
 
 // The name used in the bindings file: "up", "confirm", "faster".
 std::string_view nameOf(Action action);
@@ -107,6 +112,15 @@ Result<void> storeBindings(const std::filesystem::path &path, const Bindings &bi
 
 using Actions = std::bitset<kActions>;
 inline bool has(const Actions &actions, Action action) { return actions.test(static_cast<std::size_t>(action)); }
+
+// Where the mouse is over the picture shown, and whether its left button went down since the last step
+// (controls.md, The PC interface). Not an action: it is not bound, and the left button keeps its own bindings.
+struct Pointer {
+	// Across the letterboxed picture and down it, each from 0 to 1; none outside it or with the window not focused.
+	std::optional<std::array<float, 2>> at;
+	bool moved = false;    // the mouse moved since the last step
+	bool clicked = false;  // over the picture
+};
 
 // What the platform says happened to a control: a button pressed (1) or let go (0), or an axis's new position, -1 to 1.
 struct Change {

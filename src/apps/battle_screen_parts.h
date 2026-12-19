@@ -34,6 +34,69 @@ constexpr std::uint16_t kWildAppeared = 965, kGo = 979, kWhatWill = 921, kComman
 						kNotVery = 779, kSuper = 780, kGotAway = 781, kNoRunning = 793, kGained = 1,
 						kBoosted = 2, kGrew = 3, kComeBack = 985, kSwitchQuestion = 835, kSwitchWords = 1215, kCancelWord = 928, kThrew = 857, kBrokeFree = 863, kCaught = 867;
 
+// Where a menu's four entries are drawn, in rows of two (Fight and Bag over Pokémon and Run; the moves; the double
+// battle's targets): each column's and row's text, its left edge and top. The cursor is drawn kCursorLead to the left
+// of the text. An entry takes the mouse from its cursor across `width` and kEntryHeight down (controls.md, The PC
+// interface).
+struct EntryGrid {
+	std::array<std::int64_t, 2> columns, rows;
+	std::int64_t width;
+	[[nodiscard]] constexpr std::int64_t x(std::uint8_t entry) const { return columns[entry % 2]; }
+	[[nodiscard]] constexpr std::int64_t y(std::uint8_t entry) const { return rows[(entry / 2) % 2]; }
+};
+constexpr std::int64_t kCursorLead = 8, kEntryHeight = 16;
+constexpr EntryGrid kCommandGrid{{160, 208}, {156, 172}, 48}, kMoveGrid{{24, 96}, {156, 172}, 72},
+					kTargetGrid{{24, 152}, {156, 172}, 128};
+
+// The entry of `grid` under the pointer, over a picture of one DS screen; none off them.
+[[nodiscard]] inline std::optional<std::uint8_t> entryAt(const EntryGrid &grid, const input::Pointer &pointer) {
+	if (!pointer.at) {
+		return std::nullopt;
+	}
+	const double x = static_cast<double>((*pointer.at)[0]) * kScreenWidth;
+	const double y = static_cast<double>((*pointer.at)[1]) * kScreenHeight;
+	for (std::uint8_t entry = 0; entry < 4; ++entry) {
+		const auto left = static_cast<double>(grid.x(entry) - kCursorLead), top = static_cast<double>(grid.y(entry));
+		if (x >= left && x < left + static_cast<double>(grid.width) && y >= top && y < top + kEntryHeight) {
+			return entry;
+		}
+	}
+	return std::nullopt;
+}
+
+// The pointer on a menu of four entries as the presses it stands for (controls.md, The PC interface): the mouse moved
+// over an entry puts the cursor there; a click on one puts it there and confirms, and nothing else is pressed.
+[[nodiscard]] inline input::Actions pointAt(const EntryGrid &grid, std::uint8_t &cursor, input::Actions pressed,
+											const input::Pointer &pointer) {
+	const std::optional<std::uint8_t> entry = entryAt(grid, pointer);
+	if (entry && (pointer.moved || pointer.clicked)) {
+		cursor = *entry;
+	}
+	if (entry && pointer.clicked) {
+		pressed.reset();
+		pressed.set(static_cast<std::size_t>(Action::Confirm));
+	}
+	return pressed;
+}
+
+// The move key pressed, Move1 to Move4 as slot 0 to 3; none without one.
+[[nodiscard]] inline std::optional<std::uint8_t> moveKey(const input::Actions &pressed) {
+	constexpr std::array kMoveKeys{Action::Move1, Action::Move2, Action::Move3, Action::Move4};
+	for (std::uint8_t slot = 0; slot < kMoveKeys.size(); ++slot) {
+		if (input::has(pressed, kMoveKeys[slot])) {
+			return slot;
+		}
+	}
+	return std::nullopt;
+}
+
+// Confirm alone: what a move key presses on the moves it opens.
+[[nodiscard]] inline input::Actions confirmOnly() {
+	input::Actions out;
+	out.set(static_cast<std::size_t>(Action::Confirm));
+	return out;
+}
+
 // The throw's sounds and its frames from the throw's sound (battle-view.md, Catching).
 constexpr std::uint16_t kThrowSound = 0x70A, kOpenSound = 0x708, kShakeSound = 0x5FE, kBreakSound = 0x706,
 						kClickSound = 0x709;

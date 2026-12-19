@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 
 namespace pt::platform {
 
@@ -62,7 +63,34 @@ Window::~Window() {
 
 const render::Device &Window::device() const { return presenter_->device(); }
 
-std::expected<void, Error> Window::present(render::Renderer &renderer) { return presenter_->present(renderer); }
+std::expected<void, Error> Window::present(render::Renderer &renderer) {
+	shown_ = renderer.extent();
+	return presenter_->present(renderer);
+}
+
+input::Pointer Window::pointer() {
+	input::Pointer out;
+	out.clicked = std::exchange(clicked_, false) && mouse_.has_value();
+	out.moved = std::exchange(moved_, false);
+	int width = 0, height = 0;
+	if (!mouse_ || !SDL_GetWindowSize(presenter_->window(), &width, &height) || width <= 0 || height <= 0) {
+		out.clicked = out.moved = false;
+		return out;
+	}
+	const Rect box = letterbox({static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height)}, shown_);
+	if (box.width <= 0 || box.height <= 0) {
+		out.clicked = out.moved = false;
+		return out;
+	}
+	const float across = ((*mouse_)[0] - static_cast<float>(box.x)) / static_cast<float>(box.width);
+	const float down = ((*mouse_)[1] - static_cast<float>(box.y)) / static_cast<float>(box.height);
+	if (across < 0 || across >= 1 || down < 0 || down >= 1) {
+		out.clicked = out.moved = false;
+		return out;
+	}
+	out.at = std::array<float, 2>{across, down};
+	return out;
+}
 
 void Window::setTitle(const std::string &title) { SDL_SetWindowTitle(presenter_->window(), title.c_str()); }
 
@@ -150,7 +178,15 @@ std::vector<Event> Window::events() {
 			out.push_back({Event::Kind::Quit, {}, false});
 			break;
 		case SDL_EVENT_WINDOW_FOCUS_LOST:
+			mouse_.reset();
 			out.push_back({Event::Kind::FocusLost, {}, false});
+			break;
+		case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+			mouse_.reset();
+			break;
+		case SDL_EVENT_MOUSE_MOTION:
+			mouse_ = std::array<float, 2>{event.motion.x, event.motion.y};
+			moved_ = true;
 			break;
 		case SDL_EVENT_KEY_DOWN:
 		case SDL_EVENT_KEY_UP:
@@ -163,6 +199,10 @@ std::vector<Event> Window::events() {
 			break;
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
 		case SDL_EVENT_MOUSE_BUTTON_UP:
+			mouse_ = std::array<float, 2>{event.button.x, event.button.y};
+			if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
+				clicked_ = true;
+			}
 			if (const char *name = named(kMouseButtons, event.button.button - SDL_BUTTON_LEFT)) {
 				out.push_back({event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? Event::Kind::MouseDown : Event::Kind::MouseUp, name});
 			}

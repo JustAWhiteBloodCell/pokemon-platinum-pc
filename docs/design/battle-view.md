@@ -132,7 +132,8 @@ rows over the message box's right part; the first opens the four moves over the 
 (938 and 937) and its type's name (bank 624); Cancel goes back. The panels use the message box's frame tiles; the
 DS's lower-screen art is not used. The second command opens the bag (Catching, below). Running from a trainer shows the line
 that refuses it (793). A move with no PP cannot be chosen. The menu takes Up, Down, Left, Right,
-Confirm and Cancel from the player's bindings, keyboard or pad.
+Confirm and Cancel from the player's bindings, keyboard or pad; the mouse points and clicks on the commands, the moves
+and the double battle's targets, and the keys 1 to 4 pick a move ([controls.md](controls.md), The PC interface).
 
 **Switching** (`sim::wild`'s Switch, [battle.md](../re/battle.md), Switching). In a wild battle the third command
 opens the party's members over the message box and the field above it, two to a row: each one's name and its HP over

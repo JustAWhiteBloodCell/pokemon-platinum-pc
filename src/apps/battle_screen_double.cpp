@@ -88,9 +88,9 @@ void showDrain(DoubleScreen &screen, const DrainClock &clock) {
 	}
 }
 
-std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen &screen, const input::Actions &pressed,
+std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen &screen, input::Actions pressed,
 																			const sim::battle::Data &data, const Pacing &pacing,
-																			const DrainClock &clock) {
+																			const DrainClock &clock, const input::Pointer &pointer) {
 	screen.sounds.clear();
 	screen.cries.clear();
 	screen.panned.clear();
@@ -98,10 +98,24 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		return std::nullopt;
 	}
 	if (screen.menu != BattleMenu::None) {
+		const Battler &self = screen.shown.battlers[screen.asking];
+		// As stepBattleScreen: a move key picks the move, the mouse points and clicks (controls.md, The PC interface).
+		const std::optional<std::uint8_t> slot = moveKey(pressed);
+		const bool asked = screen.menu == BattleMenu::Commands || screen.menu == BattleMenu::Moves;
+		if (asked && slot && self.moves[*slot] != 0 && self.pp[*slot] > 0) {
+			screen.menu = BattleMenu::Moves;
+			screen.move = *slot;
+			pressed = confirmOnly();
+		} else if (screen.menu == BattleMenu::Commands) {
+			pressed = pointAt(kCommandGrid, screen.command, pressed, pointer);
+		} else if (screen.menu == BattleMenu::Moves) {
+			pressed = pointAt(kMoveGrid, screen.move, pressed, pointer);
+		} else if (screen.menu == BattleMenu::Targets) {
+			pressed = pointAt(kTargetGrid, screen.target, pressed, pointer);
+		}
 		if (pressed.any()) {
 			screen.notice = false;
 		}
-		const Battler &self = screen.shown.battlers[screen.asking];
 		const bool confirm = input::has(pressed, Action::Confirm), cancel = input::has(pressed, Action::Cancel);
 		if (screen.menu == BattleMenu::Members) {
 			const std::size_t count = std::min<std::size_t>(screen.party.size(), 6);

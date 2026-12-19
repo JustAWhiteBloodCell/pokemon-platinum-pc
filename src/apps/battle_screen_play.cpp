@@ -50,7 +50,7 @@ std::optional<sim::wild::Choice> BattlePlay::stepPockets(const Game &game, const
 	return std::nullopt;
 }
 
-Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed) {
+Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, const input::Pointer &pointer) {
 	if (!doubleScreen_) {
 		const sim::battle::BattleState &state = *game.doubles();
 		DoubleScreen opened = openDouble(state, data_);
@@ -85,7 +85,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed) {
 	cries_.clear();
 	doubleScreen_->party = game.wild().party;
 	doubleScreen_->out = game.wild().doublesMembers;
-	const auto choices = stepDoubleScreen(*doubleScreen_, pressed, data_, pacing_, drain_);
+	const auto choices = stepDoubleScreen(*doubleScreen_, pressed, data_, pacing_, drain_, pointer);
 	sounds_ = doubleScreen_->sounds;
 	cries_ = doubleScreen_->cries;
 	panned_ = doubleScreen_->panned;
@@ -123,7 +123,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed) {
 	return {};
 }
 
-Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::uint64_t now) {
+Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::uint64_t now, const input::Pointer &pointer) {
 	drain_.now = now;
 	if (!screen_ && !doubleScreen_) {
 		// The scene as the battle begins; the options cannot change during it.
@@ -131,7 +131,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		pacing_.move = off ? Pacing{}.moveNoScene : Pacing{}.move;
 	}
 	if (doubleScreen_ || (!screen_ && game.doubles())) {
-		return stepDouble(game, pressed);
+		return stepDouble(game, pressed, pointer);
 	}
 	if (!screen_) {
 		if (!game.battle()) {
@@ -172,7 +172,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 	screen_->panned.clear();
 	std::optional<sim::wild::Choice> choice = screen_->menu == BattleMenu::Pockets
 												  ? stepPockets(game, pressed)
-												  : stepBattleScreen(*screen_, pressed, pacing_, drain_);
+												  : stepBattleScreen(*screen_, pressed, pacing_, drain_, pointer);
 	sounds_.insert(sounds_.end(), screen_->sounds.begin(), screen_->sounds.end());
 	cries_ = screen_->cries;
 	panned_ = screen_->panned;

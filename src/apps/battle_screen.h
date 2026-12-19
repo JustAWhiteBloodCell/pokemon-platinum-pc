@@ -160,9 +160,12 @@ struct BattleScreen {
 void askSwitch(BattleScreen &screen, std::uint16_t trainer, const sim::battle::Data &data, const BattleText &text,
 			   const Pacing &pacing);
 // One frame. Returns the player's choice when the menu takes one; the caller plays it and calls playTurn. Bag puts
-// the menu at Pockets, which the caller steps (BattlePlay).
-[[nodiscard]] std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const input::Actions &pressed,
-																const Pacing &pacing, const DrainClock &clock = {});
+// the menu at Pockets, which the caller steps (BattlePlay). On the commands and the moves, a move key (Move1 to
+// Move4) picks that move, and `pointer`, over the picture of one DS screen, points and clicks (controls.md, The PC
+// interface).
+[[nodiscard]] std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::Actions pressed,
+																const Pacing &pacing, const DrainClock &clock = {},
+																const input::Pointer &pointer = {});
 // A Fast drain's bar as at `clock.now`, for a picture between steps; the drain still ends in a step.
 void showDrain(BattleScreen &screen, const DrainClock &clock);
 // A switch to party member `member`, before the turn it takes is played: unless the fighter fainted, the fighter is
@@ -238,9 +241,10 @@ void cryFoes(DoubleScreen &screen);
 // left at its default. A move the double battle does not play, or with no PP, is not taken. When the beats end with a
 // battler waiting for a member (shown.replacing), the members show, with no way back, and Confirm on one that stands
 // and is not out puts it in `sending`.
+// The move keys and the pointer work as stepBattleScreen's, and the pointer on the targets too.
 [[nodiscard]] std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(
-	DoubleScreen &screen, const input::Actions &pressed, const sim::battle::Data &data, const Pacing &pacing,
-	const DrainClock &clock = {});
+	DoubleScreen &screen, input::Actions pressed, const sim::battle::Data &data, const Pacing &pacing,
+	const DrainClock &clock = {}, const input::Pointer &pointer = {});
 void showDrain(DoubleScreen &screen, const DrainClock &clock);
 // The turn just played, as beats: each move's message once, then for each target it reached its drain, a critical
 // hit, its effectiveness or a miss, and a faint; then each experience gain and level reached, by battler. `after` is
@@ -272,7 +276,9 @@ public:
 	}
 	// One frame: opens the screen if a battle began, steps it, and plays a choice. When Game refuses a choice, the menu
 	// stays up and the error is returned.
-	[[nodiscard]] rom::Result<void> step(Game &game, const input::Actions &pressed, std::uint64_t now = 0);
+	// `pointer` is over the battle's picture (stepBattleScreen).
+	[[nodiscard]] rom::Result<void> step(Game &game, const input::Actions &pressed, std::uint64_t now = 0,
+										 const input::Pointer &pointer = {});
 	// Whether scene() has a picture: the screen is open. A battle that began on this frame's field step has none
 	// until its first step().
 	[[nodiscard]] bool drawable() const { return screen_.has_value() || doubleScreen_.has_value(); }
@@ -307,7 +313,7 @@ private:
 	// The pocket screen's frame: Confirm on an item is the choice, which Game may refuse (sim::wild::usable).
 	[[nodiscard]] std::optional<sim::wild::Choice> stepPockets(const Game &game, const input::Actions &pressed);
 	// step for a double battle: opens its screen and art, steps it, and plays both choices through Game::chooseDouble.
-	[[nodiscard]] rom::Result<void> stepDouble(Game &game, const input::Actions &pressed);
+	[[nodiscard]] rom::Result<void> stepDouble(Game &game, const input::Actions &pressed, const input::Pointer &pointer);
 
 	const fs::Tree *tree_;
 	sim::battle::Data data_;

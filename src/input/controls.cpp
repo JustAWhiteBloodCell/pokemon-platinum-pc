@@ -14,7 +14,7 @@ constexpr std::array<std::string_view, kActions> kNames{"up",     "down", "left"
 														"run",    "menu", "item", "l",      "r",      "select",
 														"start",  "faster", "slower", "screens",
 														"mode",   "drain", "save", "load", "quit",
-														"fullscreen", "controls"};
+														"fullscreen", "controls", "move1", "move2", "move3", "move4"};
 
 constexpr std::array<std::pair<Control::Device, std::string_view>, 4> kDevices{
 	{{Control::Device::Key, "key"}, {Control::Device::Mouse, "mouse"}, {Control::Device::Pad, "pad"}, {Control::Device::Axis, "axis"}}};
@@ -141,6 +141,10 @@ Bindings Bindings::defaults() {
 	set(Action::Quit, {keyControl("Escape"), chord("start")});
 	set(Action::Fullscreen, {keyControl("F11"), chord("south")});
 	set(Action::Controls, {keyControl("F1"), padControl(std::string(Controls::kModifier))});
+	set(Action::Move1, {keyControl("1")});
+	set(Action::Move2, {keyControl("2")});
+	set(Action::Move3, {keyControl("3")});
+	set(Action::Move4, {keyControl("4")});
 	return b;
 }
 

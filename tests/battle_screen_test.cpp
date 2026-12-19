@@ -109,6 +109,39 @@ void menu() {
 	PT_CHECK(tackle && tackle->kind == sim::wild::Choice::Kind::Move && tackle->slot == 0);
 }
 
+// The pointer at DS-screen pixel (x, y) of the battle's picture.
+input::Pointer at(float x, float y, bool clicked) {
+	return {std::array<float, 2>{x / 256.0f, y / 192.0f}, true, clicked};
+}
+
+// controls.md, The PC interface: the mouse points and clicks, and a move key picks a move from the commands.
+void pointing() {
+	const apps::Pacing pacing;
+	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
+	(void)runBeats(s, pacing);
+	// Over Run (the second row's second entry): the cursor goes there, and nothing is chosen.
+	PT_CHECK(!apps::stepBattleScreen(s, {}, pacing, {}, at(210, 175, false)) && s.command == 3);
+	// Still, the mouse leaves the cursor to the keys.
+	input::Pointer still = at(210, 175, false);
+	still.moved = false;
+	(void)apps::stepBattleScreen(s, press({Action::Left}), pacing, {}, still);
+	PT_CHECK(s.command == 2);
+	// Off the entries, a click is nothing.
+	PT_CHECK(!apps::stepBattleScreen(s, {}, pacing, {}, at(10, 10, true)) && s.menu == apps::BattleMenu::Commands);
+	// A click on Fight opens the moves; one on the first move chooses it.
+	PT_CHECK(!apps::stepBattleScreen(s, {}, pacing, {}, at(160, 160, true)) && s.menu == apps::BattleMenu::Moves);
+	auto clicked = apps::stepBattleScreen(s, {}, pacing, {}, at(20, 160, true));
+	PT_CHECK(clicked && clicked->kind == sim::wild::Choice::Kind::Move && clicked->slot == 0);
+
+	apps::BattleScreen k = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
+	(void)runBeats(k, pacing);
+	// Move 2 has no PP and move 4 is empty: the keys do nothing. Move 1 from the commands chooses it at once.
+	PT_CHECK(!apps::stepBattleScreen(k, press({Action::Move2}), pacing) && k.menu == apps::BattleMenu::Commands);
+	PT_CHECK(!apps::stepBattleScreen(k, press({Action::Move4}), pacing) && k.menu == apps::BattleMenu::Commands);
+	auto keyed = apps::stepBattleScreen(k, press({Action::Move1}), pacing);
+	PT_CHECK(keyed && keyed->kind == sim::wild::Choice::Kind::Move && keyed->slot == 0);
+}
+
 void turn() {
 	const apps::Pacing pacing;
 	const auto d = data();
@@ -232,6 +265,7 @@ int main() {
 	opening();
 	moveSounds();
 	menu();
+	pointing();
 	turn();
 	berry();
 	throwing();

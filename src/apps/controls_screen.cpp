@@ -21,7 +21,7 @@ using input::Control;
 constexpr std::array<std::string_view, input::kActions> kActionWords{
 	"Up",     "Down",    "Left", "Right",    "Confirm",    "Cancel",     "Run",  "Menu",       "Item",     "L",
 	"R",      "Select",  "Start", "Faster",  "Slower",     "Screens",    "Mode", "HP drain",   "Save state", "Load state",
-	"Quit",   "Fullscreen", "Controls"};
+	"Quit",   "Fullscreen", "Controls", "Move 1", "Move 2", "Move 3", "Move 4"};
 
 // The pad's buttons by their place, as an Xbox pad and the Steam Deck print them.
 constexpr std::array<std::pair<std::string_view, std::string_view>, 15> kPadWords{{{"south", "A"},
@@ -380,10 +380,12 @@ render::Picture controlsPicture(const formats::Font &font, const ControlsScreen 
 	write(out, font, "Confirm change  Item clear", 16, 348, kDim);
 	write(out, font, "Cancel or View close", 16, 364, kDim);
 
-	// The list: an action, its first key and its first pad control.
+	// The list: an action, its first key and its first pad control. It scrolls to keep the cursor's row shown.
 	constexpr int kListX = 256, kListTop = 8, kKeyX = 352, kPadX = 432, kRowH = 15;
-	for (std::size_t row = 0; row < kControlsRows; ++row) {
-		const int y = kListTop + kRowH * static_cast<int>(row);
+	constexpr std::size_t kRowsShown = (kControlsHeight - kListTop) / kRowH;
+	const std::size_t first = s.row < kRowsShown ? 0 : s.row + 1 - kRowsShown;
+	for (std::size_t row = first; row < std::min(kControlsRows, first + kRowsShown); ++row) {
+		const int y = kListTop + kRowH * static_cast<int>(row - first);
 		if (row == s.row) {
 			fill(out, kListX - 4, y, 256, kRowH, s.waiting ? kLit : kBar);
 		}
