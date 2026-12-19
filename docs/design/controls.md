@@ -134,12 +134,23 @@ or a real gamepad ([O28](../open-items.md)).
 screen's own control and quit's while waiting, the refusals, clearing, reset and closing, the words, and the pad's
 buttons lit for the chosen action.
 
-## The PC interface (design, not built)
+## The PC interface (in part built)
 
 The DS's lower screen is not shown (R2). What it carried becomes interface over the one picture, drawn by `ui` in the
 engine's own style, at the window's resolution, never stretched DS pixels. Everything is reachable three ways:
 keyboard, mouse and gamepad; touch-only things of the game get an action or a click. What each screen shows is read
 from the game's state, never from the lower screen's picture.
+
+The README's Controls row counts the seven parts below, each done when it works as its paragraph says, with the
+keyboard, the mouse and the pad. 3 of 7 are done: the engine's controls screen, names, and the touches the game asks
+for. Not done:
+- battle commands: the menu and the moves are on the one picture (battle-view.md), but no mouse click picks an entry
+  and no number key picks a move;
+- the Pokétch: not built;
+- party, bag, Pokédex, boxes and the trainer card: each is a screen of its own on the one picture (field-menus.md,
+  pocket-screen.md, pokedex-screen.md, boxes.md, trainer-card.md), worked with keys and the pad, without the mouse;
+- text and choices: the field's yes/no and choice menus are drawn beside the box on the main picture
+  (field-menus.md), but which prompts the game puts on its lower screen is not surveyed.
 
 - **Battle commands.** Fight, Bag, Pokémon and Run as a menu in a corner over the battle; moves as a list with type,
   PP and the game's effectiveness text where the game shows it. Directions move the choice, `confirm` and `cancel`
