@@ -97,6 +97,10 @@ void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
 	save.facing = 0;
 	save.zone = 0x10000;
 	PT_CHECK(!apps::startFromSave(save, options));
+	save.zone = 0;
+	save.watch[1] = 1;  // the Pokétch's section with an app byte the game never writes
+	save.watch[3 + 5] = 2;
+	PT_CHECK(!apps::startFromSave(save, options));
 }
 
 // Game::saveBytes: play's place, flags and party saved into the file play started from, read back as the game would.
@@ -142,6 +146,11 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	s.phraseWallpapers = 0x05;  // 585's wallpapers, kept for the scripts and written back
 	s.giftPhrase = 1;  // 684's mark
 	s.stoneWord = {0x12B, 0xFFFF};  // 625's word, kept for the scripts and written back
+	script::watch::Watch watch;  // the Pokétch, section 5: kept for the scripts and written back
+	watch.given = true;
+	script::watch::add(watch, script::watch::App::Pedometer);
+	watch.steps = 1234;
+	script::watch::writeSection(watch, s.watch);
 	s.groups[3].group = {0x12C, 0xFFFF};  // 541's records, kept for the scripts and written back
 	s.dexNational = 1;
 	s.profileMark = true;
@@ -321,6 +330,10 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK((*game)->scripts().phraseWallpapers == std::optional<std::uint8_t>(0x05) && (*game)->scripts().giftPhrase);
 	PT_CHECK(back && back->phraseWallpapers == 0x05 && back->giftPhrase == 1);
 	PT_CHECK((*game)->scripts().stoneWord == std::optional(s.stoneWord) && back && back->stoneWord == s.stoneWord);
+	// The pedometer counted each step walked: west from x 115 (docs/design/poketch.md, The simulation).
+	watch.steps += 115 - static_cast<std::uint32_t>(field.x);
+	PT_CHECK(watch.steps > 1234);
+	PT_CHECK((*game)->scripts().watch == watch && back && script::watch::readSection(back->watch) == watch);
 	PT_CHECK((*game)->scripts().groups && (*(*game)->scripts().groups)[3].group[0] == 0x12C);
 	PT_CHECK(back && back->groups[3].group[0] == 0x12C && back->groups == s.groups);
 	PT_CHECK(back && (*game)->scripts().coins == back->coins);

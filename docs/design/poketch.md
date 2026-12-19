@@ -1,9 +1,10 @@
 # The Pokétch
 
 The Pokétch on the PC (pc.md R2, controls.md, The PC interface): what the game keeps, what the simulation does with it,
-and the panel that shows it on the one picture. In part built: `sim::watch` (apps, paging, the pedometer;
+and the panel that shows it on the one picture. In part built: `script::watch` (apps, paging, the pedometer;
 `watch_test`) and the panel's screen and picture with the faces of all apps but 12 and 21 (`apps::stepPoketch`,
-`apps::poketchPicture`; `poketch_screen_test`), not yet reachable in play: the state, the save and play's step do not hold them yet. The Controls row counts the Pokétch as one of its
+`apps::poketchPicture`; `poketch_screen_test`). Play keeps the Pokétch in its state and save section 5, and the
+pedometer counts its steps (`play_saves_test`); play does not draw the panel yet. The Controls row counts the Pokétch as one of its
 seven parts; it is done when the panel and the 23 apps a game without gifts can hold (0-22) work with the keyboard, the
 mouse and the pad, each with a test.
 
@@ -31,9 +32,10 @@ does not play. No app is ever taken away.
 
 ## The simulation
 
-- The section's data is one struct in the saved state (`sim::Watch`), read from and written to the save with the
-  rest (closes O91). `ScriptState::watch` and `watchApps` move into it. The save keeps the section's bytes as they
-  are (`formats::Save::watch`, block 0 + 0x1160); `sim::watch::readSection` reads them, refusing bytes the game never
+- The section's data is one struct in the saved state (`script::watch::Watch`), read from and written to the save with the
+  rest. It is `ScriptState::watch`, in `src/script/watch.h`: the scripts change it (305-308), and the
+  script layer sits below the simulation. The save keeps the section's bytes as they
+  are (`formats::Save::watch`, block 0 + 0x1160); `script::watch::readSection` reads them, refusing bytes the game never
   writes, and `writeSection` writes the fields back over them, keeping the bytes it does not know.
 - The pedometer counts in the field's step: each step that starts no trigger's script, while bit 1 is set
   (`likely`; harness check below).
@@ -111,7 +113,7 @@ item once it is in play). The pedometer (3)
 
 ## Order of work
 
-1. `sim::Watch` in the state and the save, the pedometer, paging by request; harness checks a and c below.
+1. `script::watch::Watch` in the state and the save, the pedometer, paging by request; harness checks a and c below.
 2. The panel with the digital watch (0), and its actions.
 3. The Jubilife apps: calculator (1), pedometer (3), Pokémon list (4); then the others by the story's order.
 

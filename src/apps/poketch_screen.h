@@ -16,7 +16,7 @@
 #include "input/controls.h"
 #include "render/types.h"
 #include "sim/clock.h"
-#include "sim/watch.h"
+#include "script/watch.h"
 
 namespace pt::apps {
 
@@ -138,7 +138,7 @@ inline constexpr std::uint32_t kPoketchWidth = 96, kPoketchHeight = 120, kPoketc
 // next and previous app actions page while it is shown. With focus, directions move the cursor over the shown app's
 // buttons and Confirm presses one; the mouse over the panel (`pointer`, over a picture of one DS screen) points and a
 // click presses. Paging leaves the cursor on the first button. Nothing happens before the Pokétch is given.
-[[nodiscard]] PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, const sim::watch::Watch &watch,
+[[nodiscard]] PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, const script::watch::Watch &watch,
 									 const input::Pointer &pointer = {}, const sim::clock::Moment &now = {});
 
 // A party member as the Pokémon list (app 4) and the friendship checker (5) show it.
@@ -208,6 +208,6 @@ inline constexpr std::array<std::uint8_t, 4> kMatchupPercents{0, 20, 50, 70};
 
 // The panel: a frame with the shown app's name over the app's face. An app with no face yet says so.
 [[nodiscard]] render::Picture poketchPicture(const formats::Font &font, const PoketchScreen &screen,
-											 const sim::watch::Watch &watch, const PoketchText &text);
+											 const script::watch::Watch &watch, const PoketchText &text);
 
 }  // namespace pt::apps

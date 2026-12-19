@@ -193,7 +193,7 @@ void digits(render::Picture &out, std::uint32_t value, int count, int gap, int y
 }
 
 // 0, the digital watch: the hour and minute, HH:MM, in the middle of the face.
-void digitalWatch(render::Picture &out, const formats::Font &, const PoketchScreen &, const sim::watch::Watch &,
+void digitalWatch(render::Picture &out, const formats::Font &, const PoketchScreen &, const script::watch::Watch &,
 				  const PoketchText &text) {
 	constexpr int kColon = 6;
 	const int width = 4 * kDigitWidth + 3 * kDigitGap + kColon;
@@ -218,7 +218,7 @@ void digitalWatch(render::Picture &out, const formats::Font &, const PoketchScre
 constexpr Buttons kCalculatorKeys{4, 4, 7, 42, 18, 14, 3};
 constexpr int kDisplayTop = 23, kDisplayHeight = 15;
 
-void calculator(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &,
+void calculator(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const script::watch::Watch &,
 				const PoketchText &) {
 	fill(out, kFaceLeft + 2, kDisplayTop, kFaceWidth - 4, kDisplayHeight, kKey);
 	const std::string shown = screen.calculator.error ? "E" : std::to_string(screen.calculator.shown);
@@ -240,7 +240,7 @@ constexpr int kMemoWidth = static_cast<int>(kMemoColumns) * kMemoDot, kMemoHeigh
 constexpr Buttons kMemoKeys{3, 1, 8, 92, 24, 14, 4};
 enum MemoButton : std::uint8_t { kPen, kEraser, kClear };
 
-void memoPad(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &,
+void memoPad(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const script::watch::Watch &,
 			 const PoketchText &) {
 	const Memo &memo = screen.memo;
 	fill(out, kMemoLeft - 1, kMemoTop - 1, kMemoWidth + 2, kMemoHeight + 2, screen.focused && memo.onDrawing ? kFocusEdge : kKey);
@@ -319,7 +319,7 @@ constexpr Buttons kPedometerKeys{1, 1, 28, 92, 40, 14, 0};
 constexpr int kPedometerDigits = 5, kPedometerGap = 2;
 
 void pedometer(render::Picture &out, const formats::Font &font, const PoketchScreen &screen,
-			   const sim::watch::Watch &watch, const PoketchText &) {
+			   const script::watch::Watch &watch, const PoketchText &) {
 	digits(out, watch.steps, kPedometerDigits, kPedometerGap, kFaceTop + 24);
 	static constexpr std::array<std::string_view, 1> kLabels{"RESET"};
 	drawButtons(out, font, kPedometerKeys, screen, kLabels);
@@ -332,7 +332,7 @@ constexpr int kBarLeft = 50, kBarWidth = 30, kBarHeight = 4, kItemMark = 3;
 // The bar is kHpMid at or below half, kHpLow at or below a fifth (our own thresholds).
 constexpr std::uint32_t kMidParts = 2, kLowParts = 5;
 
-void pokemonList(render::Picture &out, const formats::Font &font, const PoketchScreen &, const sim::watch::Watch &,
+void pokemonList(render::Picture &out, const formats::Font &font, const PoketchScreen &, const script::watch::Watch &,
 				 const PoketchText &text) {
 	for (std::size_t k = 0; k < text.party.size() && k < 6; ++k) {
 		const PoketchMember &m = text.party[k];
@@ -360,7 +360,7 @@ constexpr int kMoodLeft = 60, kMoodMark = 4, kMoodGap = 2;
 constexpr std::uint8_t kDriftDraws = 2;
 
 void friendshipChecker(render::Picture &out, const formats::Font &font, const PoketchScreen &screen,
-					   const sim::watch::Watch &, const PoketchText &text) {
+					   const script::watch::Watch &, const PoketchText &text) {
 	for (std::size_t k = 0; k < text.party.size() && k < 6; ++k) {
 		const PoketchMember &m = text.party[k];
 		const int y = kRowTop + kRowHeight * static_cast<int>(k);
@@ -388,7 +388,7 @@ PoketchAsk friendshipPress(PoketchScreen &screen, int member) {
 // 8, the Day-Care checker: each Pokémon in the Day Care with its level, and EGG when one waits.
 constexpr int kLevelLeft = 64, kEggTop = kFaceTop + 64;
 
-void dayCareChecker(render::Picture &out, const formats::Font &font, const PoketchScreen &, const sim::watch::Watch &,
+void dayCareChecker(render::Picture &out, const formats::Font &font, const PoketchScreen &, const script::watch::Watch &,
 					const PoketchText &text) {
 	for (std::size_t k = 0; k < text.dayCare.size() && k < 2; ++k) {
 		const PoketchBoarder &b = text.dayCare[k];
@@ -406,10 +406,10 @@ void dayCareChecker(render::Picture &out, const formats::Font &font, const Poket
 
 // 9, the Pokémon history: the twelve records' species, newest first as kept, in two columns of six.
 constexpr int kHistoryColumn = kFaceWidth / 2;
-constexpr std::size_t kHistoryRows = sim::watch::kHistoryRecords / 2;
+constexpr std::size_t kHistoryRows = script::watch::kHistoryRecords / 2;
 
 void pokemonHistory(render::Picture &out, const formats::Font &font, const PoketchScreen &,
-					const sim::watch::Watch &watch, const PoketchText &text) {
+					const script::watch::Watch &watch, const PoketchText &text) {
 	for (std::size_t k = 0; k < watch.history.size(); ++k) {
 		const std::uint16_t species = watch.history[k].species;
 		if (species == 0 || species >= text.speciesNames.size()) {
@@ -422,7 +422,7 @@ void pokemonHistory(render::Picture &out, const formats::Font &font, const Poket
 }
 
 // 13, the link searcher: it looks for other players by wireless, which this engine does not have, so it finds none.
-void linkSearcher(render::Picture &out, const formats::Font &font, const PoketchScreen &, const sim::watch::Watch &,
+void linkSearcher(render::Picture &out, const formats::Font &font, const PoketchScreen &, const script::watch::Watch &,
 				  const PoketchText &) {
 	writeLetters(out, font, plain("NO ONE NEARBY"), kFaceLeft + 4, kFaceTop + kFaceHeight / 2 - 8, kMark, kFace);
 }
@@ -437,7 +437,7 @@ std::uint8_t dayAt(const sim::clock::Moment &now, int cell) {
 }
 
 void calendar(render::Picture &out, const formats::Font &font, const PoketchScreen &screen,
-			  const sim::watch::Watch &watch, const PoketchText &text) {
+			  const script::watch::Watch &watch, const PoketchText &text) {
 	const bool thisMonth = watch.month == text.now.month;
 	for (int cell = 0; cell < kCalendarDays.count(); ++cell) {
 		const std::uint8_t day = dayAt(text.now, cell);
@@ -461,7 +461,7 @@ PoketchAsk calendarPress(PoketchScreen &screen, int cell) { return {.markDay = d
 constexpr Buttons kCountKey{1, 1, 28, 92, 40, 14, 0};
 constexpr int kCounterDigits = 4;
 
-void counter(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &,
+void counter(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const script::watch::Watch &,
 			 const PoketchText &) {
 	digits(out, screen.counter, kCounterDigits, kDigitGap, kFaceTop + 24);
 	static constexpr std::array<std::string_view, 1> kLabels{"COUNT"};
@@ -487,7 +487,7 @@ void disc(render::Picture &out, int cx, int cy, int r, std::uint16_t c) {
 	}
 }
 
-void coinToss(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &,
+void coinToss(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const script::watch::Watch &,
 			  const PoketchText &) {
 	const int cx = kFaceLeft + kFaceWidth / 2;
 	disc(out, cx, kCoinY, kCoinRadius, kMark);
@@ -522,7 +522,7 @@ void hand(render::Picture &out, std::array<int, 2> to) {
 	}
 }
 
-void analogWatch(render::Picture &out, const formats::Font &, const PoketchScreen &, const sim::watch::Watch &,
+void analogWatch(render::Picture &out, const formats::Font &, const PoketchScreen &, const script::watch::Watch &,
 				 const PoketchText &text) {
 	for (int h = 0; h < kHoursAround; ++h) {
 		const auto at = onDial(static_cast<double>(h) / kHoursAround, kDialRadius - kHourMark);
@@ -537,7 +537,7 @@ void analogWatch(render::Picture &out, const formats::Font &, const PoketchScree
 constexpr Buttons kSpinKey{1, 1, 28, 92, 40, 14, 0};
 constexpr int kRouletteY = kFaceTop + 36, kRouletteRadius = 30, kArrow = 26;
 
-void roulette(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &,
+void roulette(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const script::watch::Watch &,
 			  const PoketchText &) {
 	const int cx = kFaceLeft + kFaceWidth / 2;
 	disc(out, cx, kRouletteY, kRouletteRadius, kKey);
@@ -563,9 +563,9 @@ PoketchAsk roulettePress(PoketchScreen &screen, int) {
 }
 
 // By app number; the others are not built yet (poketch.md, Order of work).
-const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
-	std::array<AppPanel, sim::watch::kApps> out{};
-	using App = sim::watch::App;
+const std::array<AppPanel, script::watch::kApps> kPanels = [] {
+	std::array<AppPanel, script::watch::kApps> out{};
+	using App = script::watch::App;
 	out[static_cast<std::size_t>(App::DigitalWatch)] = {digitalWatch, {}, nullptr, nullptr};
 	out[static_cast<std::size_t>(App::Calculator)] = {calculator, kCalculatorKeys, calculatorPress, stepButtons};
 	out[static_cast<std::size_t>(App::MemoPad)] = {memoPad, kMemoKeys, memoPress, stepMemo};
@@ -592,7 +592,7 @@ const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
 
 }  // namespace
 
-const AppPanel &appPanel(sim::watch::App app) {
+const AppPanel &appPanel(script::watch::App app) {
 	return kPanels[static_cast<std::size_t>(app) % kPanels.size()];
 }
 

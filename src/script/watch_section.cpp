@@ -3,9 +3,9 @@
 #include <algorithm>
 #include <bit>
 
-#include "sim/watch.h"
+#include "script/watch.h"
 
-namespace pt::sim::watch {
+namespace pt::script::watch {
 
 namespace {
 
@@ -109,4 +109,4 @@ void writeSection(const Watch &w, std::span<std::uint8_t, kSectionBytes> b) {
 	}
 }
 
-}  // namespace pt::sim::watch
+}  // namespace pt::script::watch

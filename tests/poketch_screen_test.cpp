@@ -20,7 +20,7 @@ input::Actions press(Action action) {
 
 // Before 305 nothing shows; then watch shows, focuses and hides; Cancel gives focus back; paging asks the game.
 void showing() {
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	apps::PoketchScreen s;
 	(void)apps::stepPoketch(s, press(Action::Watch), w);
 	PT_CHECK(!s.shown);
@@ -55,7 +55,7 @@ std::array<std::uint8_t, 4> pixel(const render::Picture &p, std::size_t x, std::
 // 12:34 on the digital watch: the first digit, 1, has its right strokes and not its left.
 void digitalWatch() {
 	const formats::Font font;
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
 	apps::PoketchText text;
 	text.now.hour = 12;
@@ -68,7 +68,7 @@ void digitalWatch() {
 	PT_CHECK(pixel(p, 11, 54 + 5) == face);       // no upper left stroke
 	PT_CHECK(pixel(p, 11 + 7, 54 + 1) == face);   // no top stroke
 	// An app with no face yet is not drawn as the watch.
-	w.shown = sim::watch::App::TrainerCounter;
+	w.shown = script::watch::App::TrainerCounter;
 	PT_CHECK(pixel(apps::poketchPicture(font, shownScreen(false), w, text), 11 + 13, 54 + 5) == face);
 }
 
@@ -103,9 +103,9 @@ void calculator() {
 
 // With focus, the directions move over the calculator's buttons and Confirm presses; the mouse points and clicks.
 void buttons() {
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::Calculator;
+	w.shown = script::watch::App::Calculator;
 	apps::PoketchScreen s = shownScreen(true);
 	(void)apps::stepPoketch(s, press(Action::Down), w);
 	(void)apps::stepPoketch(s, press(Action::Right), w);
@@ -129,9 +129,9 @@ void buttons() {
 // The analog watch at 3:00: the minute hand up, the hour hand right, nothing left of the middle.
 void analogWatch() {
 	const formats::Font font;
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::AnalogWatch;
+	w.shown = script::watch::App::AnalogWatch;
 	apps::PoketchText text;
 	text.now.hour = 15;
 	text.now.minute = 0;
@@ -148,9 +148,9 @@ void friendshipChecker() {
 	PT_CHECK(apps::moodOf(70) == 3 && apps::moodOf(149) == 3 && apps::moodOf(150) == 4 && apps::moodOf(254) == 5);
 	PT_CHECK(apps::moodOf(255) == 6);
 	const formats::Font font;
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::FriendshipChecker;
+	w.shown = script::watch::App::FriendshipChecker;
 	apps::PoketchText text;
 	text.party = {{{}, 1, 1, false, false, 255}, {{}, 1, 1, false, false, 0}};
 	apps::PoketchScreen s = shownScreen(true);
@@ -167,9 +167,9 @@ void friendshipChecker() {
 
 // The counter counts one a press, past 9,999 back to 0, and starts again at 0 when paged.
 void counter() {
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::Counter;
+	w.shown = script::watch::App::Counter;
 	apps::PoketchScreen s = shownScreen(true);
 	(void)apps::stepPoketch(s, press(Action::Confirm), w);
 	(void)apps::stepPoketch(s, press(Action::Confirm), w);
@@ -185,9 +185,9 @@ void counter() {
 // The coin toss asks the game, and shows heads filled and tails as a ring.
 void coinToss() {
 	const formats::Font font;
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::CoinToss;
+	w.shown = script::watch::App::CoinToss;
 	apps::PoketchScreen s = shownScreen(true);
 	PT_CHECK((apps::stepPoketch(s, press(Action::Confirm), w) == apps::PoketchAsk{.toss = true}));
 	apps::tossed(s, true);
@@ -214,9 +214,9 @@ formats::Font blockFont() {
 // The Day-Care checker: each boarder's row, and EGG only when one waits.
 void dayCareChecker() {
 	const formats::Font font = blockFont();
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::DayCareChecker;
+	w.shown = script::watch::App::DayCareChecker;
 	apps::PoketchText text;
 	text.dayCare = {{{0x12B, 0x12C}, 10}};
 	const render::Picture one = apps::poketchPicture(font, shownScreen(false), w, text);
@@ -231,9 +231,9 @@ void dayCareChecker() {
 // The history: a name in its record's place, none for an empty record or a number past the names.
 void pokemonHistory() {
 	const formats::Font font = blockFont();
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::PokemonHistory;
+	w.shown = script::watch::App::PokemonHistory;
 	w.history[0].species = 1;
 	w.history[7].species = 2;  // the second column's second row
 	w.history[3].species = 999;
@@ -244,7 +244,7 @@ void pokemonHistory() {
 	// Columns at x 8 and 50, rows from y 20 15 apart, text 4 down.
 	PT_CHECK(pixel(p, 9, 25) != face && pixel(p, 51, 40) != face && pixel(p, 51, 25) == face && pixel(p, 9, 70) == face);
 	// The link searcher says it finds no one, at the face's middle (y 59, text 4 down), not where "not there yet" is.
-	w.shown = sim::watch::App::LinkSearcher;
+	w.shown = script::watch::App::LinkSearcher;
 	const render::Picture link = apps::poketchPicture(font, shownScreen(false), w, text);
 	PT_CHECK(pixel(link, 11, 64) != face && pixel(link, 11, 29) == face);
 }
@@ -261,9 +261,9 @@ void calendar() {
 	february.month = 2;
 	february.year = 28;
 	PT_CHECK(apps::daysIn(february) == 29);
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::Calendar;
+	w.shown = script::watch::App::Calendar;
 	apps::PoketchScreen s = shownScreen(true);
 	s.button = 1;
 	PT_CHECK(apps::stepPoketch(s, press(Action::Confirm), w, {}, now) == apps::PoketchAsk{});  // before the 1st
@@ -283,9 +283,9 @@ void calendar() {
 
 // The roulette speeds up to its top speed; the stop asks for a draw, whose low bits hold it; then it brakes to rest.
 void roulette() {
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::Roulette;
+	w.shown = script::watch::App::Roulette;
 	apps::PoketchScreen s = shownScreen(true);
 	(void)apps::stepPoketch(s, press(Action::Confirm), w);
 	(void)apps::stepPoketch(s, {}, w);  // it turns from the step after the press
@@ -310,9 +310,9 @@ void roulette() {
 
 // The kitchen timer: each digit wraps alone; GO at 00:00 does nothing; it counts 60 steps a second and rings at 0.
 void kitchenTimer() {
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::KitchenTimer;
+	w.shown = script::watch::App::KitchenTimer;
 	apps::PoketchScreen s = shownScreen(true);
 	const auto pressButton = [&](std::uint8_t button) {
 		s.button = button;
@@ -337,9 +337,9 @@ void kitchenTimer() {
 
 // The dot artist: a click asks for that dot's next shade; held, each dot once as the pen comes onto it; the shades.
 void dotArtist() {
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::DotArtist;
+	w.shown = script::watch::App::DotArtist;
 	apps::PoketchScreen s = shownScreen(false);
 	// Dot n at the panel's (12 + 3 (n mod 24), 26 + 3 (n / 24)); the panel from DS (160, 24).
 	const auto at = [](int x, int y, bool clicked, bool held) {
@@ -369,9 +369,9 @@ void moveTester() {
 	PT_CHECK(apps::effectiveness(chart, 1, 2, 3) == 3 && apps::effectiveness(chart, 1, 3, 3) == 2);
 	set(1, 5, 1);
 	PT_CHECK(apps::effectiveness(chart, 1, 2, 5) == 5 && apps::effectiveness(chart, 1, 2, 4) == 0);
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::MoveTester;
+	w.shown = script::watch::App::MoveTester;
 	apps::PoketchScreen s = shownScreen(true);
 	(void)apps::stepPoketch(s, press(Action::Confirm), w);  // the move's type back: 0 to 17
 	PT_CHECK(s.tester.at[0] == apps::kTypes - 1);
@@ -387,9 +387,9 @@ void moveTester() {
 // The trainer counter shows the chain; the matchup checker fills its two places and shows the rule's percentage.
 void counters() {
 	const formats::Font font = blockFont();
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::TrainerCounter;
+	w.shown = script::watch::App::TrainerCounter;
 	apps::PoketchText text;
 	text.chain = 40;
 	text.speciesNames = {{}, {0x12B}};
@@ -399,7 +399,7 @@ void counters() {
 	// The digits 0040 from x 14 at y 26: the first two show 0 (an upper left stroke), the best chain's row at y 62.
 	PT_CHECK(pixel(p, 14, 26 + 5) != face && pixel(p, 9, 67) != face && pixel(p, 65, 67) != face && pixel(p, 9, 82) == face);
 
-	w.shown = sim::watch::App::MatchupChecker;
+	w.shown = script::watch::App::MatchupChecker;
 	text.party = {{{0x12B}, 1, 1, false, false, 0}, {{0x12C}, 1, 1, false, false, 0}};
 	text.matchups = {{0, 3}, {3, 0}};
 	apps::PoketchScreen s = shownScreen(true);
@@ -418,9 +418,9 @@ void counters() {
 // the ripe plots' points.
 void finders() {
 	const formats::Font font = blockFont();
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::DowsingMachine;
+	w.shown = script::watch::App::DowsingMachine;
 	apps::PoketchText text;
 	// Reach 8 pixels: only the tile itself; 24: a diagonal neighbour (15.6 pixels); 48 but far off.
 	text.hiddenItems = {{2, 0, 0}, {3, 1, 1}, {-5, 5, 2}, {4, 0, 0}};
@@ -441,7 +441,7 @@ void finders() {
 	PT_CHECK(at(tileAt(3, 1, 0, 0)) == mark && at(tileAt(-5, 5, 0, 0)) != mark && at(tileAt(4, 0, 0, 0)) != mark);
 	PT_CHECK(at(tileAt(1, 0, 0, 0)) != mark);
 
-	w.shown = sim::watch::App::BerrySearcher;
+	w.shown = script::watch::App::BerrySearcher;
 	text.ripePlots = {{128, 96}, {128, 96}};
 	text.playerPoint = std::array<std::uint8_t, 2>{0, 0};
 	const render::Picture b = apps::poketchPicture(font, shownScreen(false), w, text);
@@ -452,9 +452,9 @@ void finders() {
 // The memo pad: the keys move the pen and draw, Down past the bottom goes back to the buttons; the mouse draws while
 // held; the eraser and CLEAR.
 void memoPad() {
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::MemoPad;
+	w.shown = script::watch::App::MemoPad;
 	apps::PoketchScreen s = shownScreen(true);
 	const auto step = [&](Action a) { (void)apps::stepPoketch(s, press(a), w); };
 	step(Action::Up);
@@ -487,9 +487,9 @@ void memoPad() {
 // The pedometer shows the steps and its button asks for 0.
 void pedometer() {
 	const formats::Font font;
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::Pedometer;
+	w.shown = script::watch::App::Pedometer;
 	w.steps = 12345;
 	apps::PoketchScreen s = shownScreen(true);
 	PT_CHECK((apps::stepPoketch(s, press(Action::Confirm), w) == apps::PoketchAsk{.resetSteps = true}));
@@ -502,9 +502,9 @@ void pedometer() {
 // The Pokémon list's HP bars: three colours by what is left; an egg has none.
 void pokemonList() {
 	const formats::Font font;
-	sim::watch::Watch w;
+	script::watch::Watch w;
 	w.given = true;
-	w.shown = sim::watch::App::PokemonList;
+	w.shown = script::watch::App::PokemonList;
 	apps::PoketchText text;
 	text.party = {{{}, 40, 40, false, false}, {{}, 10, 40, true, false}, {{}, 5, 40, false, false}, {{}, 0, 0, false, true}};
 	const render::Picture p = apps::poketchPicture(font, shownScreen(false), w, text);

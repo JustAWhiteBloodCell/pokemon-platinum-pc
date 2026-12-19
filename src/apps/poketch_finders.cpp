@@ -30,7 +30,7 @@ std::vector<HiddenItem> reached(const std::vector<HiddenItem> &items, int touche
 	return out;
 }
 
-void dowsing(render::Picture &out, const formats::Font &, const PoketchScreen &screen, const sim::watch::Watch &,
+void dowsing(render::Picture &out, const formats::Font &, const PoketchScreen &screen, const script::watch::Watch &,
 			 const PoketchText &text) {
 	fill(out, kDowseGrid.left, kDowseGrid.top, kDowseColumns * kTileSize, kDowseRows * kTileSize, kKey);
 	const auto tile = [&](int k, std::uint16_t colour, int inset) {
@@ -58,7 +58,7 @@ PoketchAsk dowsingPress(PoketchScreen &screen, int k) {
 // screen; points that land together are drawn once, at most kRipeShown.
 constexpr int kDsWidth = 256, kDsHeight = 192, kDot = 3;
 
-void berrySearcher(render::Picture &out, const formats::Font &, const PoketchScreen &, const sim::watch::Watch &,
+void berrySearcher(render::Picture &out, const formats::Font &, const PoketchScreen &, const script::watch::Watch &,
 				   const PoketchText &text) {
 	const auto dot = [&](std::array<std::uint8_t, 2> p, std::uint16_t colour) {
 		fill(out, kFaceLeft + p[0] * kFaceWidth / kDsWidth - 1, kFaceTop + p[1] * kFaceHeight / kDsHeight - 1, kDot,

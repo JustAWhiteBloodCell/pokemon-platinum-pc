@@ -342,7 +342,7 @@ void soundWaits() {
 		b.op(cmd::end);
 		const Blob f = b.done();
 		script::ScriptState s;
-		PT_CHECK(s.watch == 0 && s.watchApps == 1);
+		PT_CHECK(s.watch == script::watch::Watch{});
 		PT_CHECK(script::start(s, one(f), {0, 0, 0}));
 		int frames = 0;
 		while (!s.contexts.empty() && frames < 40 && script::step(s, commands, one(f), input)) {
@@ -351,7 +351,7 @@ void soundWaits() {
 		PT_CHECK(frames == 1 + script::kWatchFrames && s.contexts.empty());
 		PT_CHECK(*script::variable(s, 0x8000) == 0 && *script::variable(s, 0x8001) == 1);
 		PT_CHECK(*script::variable(s, 0x8002) == 1 && *script::variable(s, 0x8003) == 1 && *script::variable(s, 0x8005) == 0);
-		PT_CHECK(s.watch == 3 && s.watchApps == 0b11001);
+		PT_CHECK(s.watch.given && s.watch.counting && s.watch.apps == 0b11001);
 		PT_CHECK(script::load(script::save(s)) == s);
 		const auto fails = [&](std::uint16_t command, std::uint16_t operand) {
 			Builder e(1);
@@ -365,7 +365,7 @@ void soundWaits() {
 			e.op(cmd::end);
 			const Blob g = e.done();
 			script::ScriptState t;
-			t.watch = 1;
+			t.watch.given = true;
 			return script::start(t, one(g), {0, 0, 0}) && !script::step(t, commands, one(g), input);
 		};
 		PT_CHECK(fails(addWatchApp, 25) && fails(hasWatchApp, 25) && fails(giveWatch, 0) && !fails(addWatchApp, 24));

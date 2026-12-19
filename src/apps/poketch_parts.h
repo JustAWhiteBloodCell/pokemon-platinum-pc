@@ -53,7 +53,7 @@ struct Mouse {
 	std::optional<std::array<int, 2>> at;  // none: not over the picture
 	bool moved = false, clicked = false, held = false;
 };
-using Face = void (*)(render::Picture &, const formats::Font &, const PoketchScreen &, const sim::watch::Watch &,
+using Face = void (*)(render::Picture &, const formats::Font &, const PoketchScreen &, const script::watch::Watch &,
 					  const PoketchText &);
 using Press = PoketchAsk (*)(PoketchScreen &, int button);
 struct AppPanel;
@@ -80,6 +80,6 @@ void steer(std::uint8_t &cursor, const Buttons &b, const input::Actions &pressed
 void countDown(KitchenTimer &timer);
 
 // By app number (poketch_faces.cpp).
-[[nodiscard]] const AppPanel &appPanel(sim::watch::App app);
+[[nodiscard]] const AppPanel &appPanel(script::watch::App app);
 
 }  // namespace pt::apps::poketch_parts

@@ -3,14 +3,14 @@
 #include <vector>
 
 #include "rom_fixture.h"
-#include "sim/watch.h"
+#include "script/watch.h"
 
 using namespace pt;
 using test::failures;
 
 namespace {
 
-namespace watch = sim::watch;
+namespace watch = script::watch;
 using watch::App;
 
 // A new game holds the digital watch alone, on screen, and the marks in their row.

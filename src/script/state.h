@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "script/watch.h"
 #include "frontier/state.h"
 #include "script/state_requests.h"
 
@@ -119,10 +120,8 @@ struct ScriptState {
 	// 776's and 777's changes, in order, until the field takes them; and whether a stand-in is made, for 94 and 777.
 	std::vector<StandInChange> standIns;
 	bool standIn = false;
-	// The Pokétch, save section 5's first bytes (script-commands/300-399.md, Commands 305-308): `watch` holds
-	// `kWatchGiven` (305) and `kWatchAppMarkedBit`; bit N of `watchApps` app N is added (307). A new game has app 0.
-	std::uint8_t watch = 0;
-	std::uint32_t watchApps = 1;
+	// The Pokétch, save section 5 (script-commands/300-399.md, Commands 305-308; docs/design/poketch.md).
+	script::watch::Watch watch;
 	// The cut-in 197 started, for whoever draws it, until it is over.
 	std::optional<CutIn> cutIn;
 	// 198's spin, for the field, until its last turn.

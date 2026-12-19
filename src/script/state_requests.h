@@ -64,9 +64,6 @@ inline constexpr std::uint8_t kWarpsChanged = 4;
 inline constexpr std::uint16_t kWatchAppCount = 25, kWatchFrames = 18;
 // 309 with no link goes on this many frames after it runs (script-commands/300-399.md, Commands 309 and 310).
 inline constexpr std::uint16_t kLinkSyncFrames = 3;
-// `ScriptState::watch`'s bits: the Pokétch is given; app `kWatchAppMarked` is added.
-inline constexpr std::uint8_t kWatchGiven = 1, kWatchAppMarkedBit = 2;
-inline constexpr std::uint16_t kWatchAppMarked = 3;
 // 154's answer when no party member knows the move (script-commands/100-199.md, Commands 154, 214 and 197).
 inline constexpr std::uint16_t kNoMember = 6;
 // The field-move cut-in 197 starts: the party slot shown and its species (0 for an egg), and frames since it started.

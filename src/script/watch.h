@@ -9,7 +9,7 @@
 #include <optional>
 #include <span>
 
-namespace pt::sim::watch {
+namespace pt::script::watch {
 
 // The apps by their number in the section (bank 457 names them by the same number).
 enum class App : std::uint8_t {
@@ -98,4 +98,4 @@ void writeSection(const Watch &watch, std::span<std::uint8_t, kSectionBytes> byt
 // pedometer added.
 void countStep(Watch &watch);
 
-}  // namespace pt::sim::watch
+}  // namespace pt::script::watch

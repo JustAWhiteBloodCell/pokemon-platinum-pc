@@ -227,7 +227,7 @@ void writeDayCare(std::uint8_t *block0, const Save &s);
 Result<void> readDaily(Bytes block0, Save &s);
 void writeDaily(std::uint8_t *block0, const Save &s);
 // Save section 5, the Pokétch, at block 0 + watchAt (script-commands/300-399.md, Commands 305-308): copied as it is;
-// sim::watch reads and writes its fields.
+// script::watch reads and writes its fields.
 inline constexpr std::size_t watchAt = 0x1160, watchBytes = 0x118;
 Result<void> readWatch(Bytes block0, Save &s);
 void writeWatch(std::uint8_t *block0, const Save &s);

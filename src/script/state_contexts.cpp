@@ -53,8 +53,11 @@ void saveContexts(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, c.camera ? 1 : 0, 1);
 	}
 	put(out, s.standIn ? 1 : 0, 1);
-	put(out, s.watch, 1);
-	put(out, s.watchApps, 4);
+	std::array<std::uint8_t, script::watch::kSectionBytes> watch{};
+	script::watch::writeSection(s.watch, watch);
+	for (const std::uint8_t b : watch) {
+		put(out, b, 1);
+	}
 	put(out, s.cutIn ? 1 : 0, 1);
 	put(out, s.cutIn ? s.cutIn->slot : 0, 1);
 	put(out, s.cutIn ? s.cutIn->species : 0, 2);
@@ -207,13 +210,15 @@ Result<void> loadContexts(Reader &r, ScriptState &s) {
 		return fail("the script state has a bad stand-in mark");
 	}
 	s.standIn = standIn == 1;
-	const auto watch = r.get(1);
-	const auto watchApps = r.get(4);
-	if (watch > (kWatchGiven | kWatchAppMarkedBit) || watchApps >> kWatchAppCount != 0) {
+	std::array<std::uint8_t, script::watch::kSectionBytes> watchBytes{};
+	for (std::uint8_t &b : watchBytes) {
+		b = static_cast<std::uint8_t>(r.get(1));
+	}
+	auto watch = script::watch::readSection(watchBytes);
+	if (!watch) {
 		return fail("the script state has a bad Pokétch");
 	}
-	s.watch = static_cast<std::uint8_t>(watch);
-	s.watchApps = static_cast<std::uint32_t>(watchApps);
+	s.watch = *watch;
 	const auto hasCutIn = r.get(1);
 	const auto cutInSlot = r.get(1);
 	const auto cutInSpecies = r.get(2);

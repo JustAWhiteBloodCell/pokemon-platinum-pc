@@ -44,13 +44,13 @@ constexpr int kPanelLeft = static_cast<int>(kScreenWidth - kPoketchWidth);
 
 }  // namespace
 
-PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, const sim::watch::Watch &watch,
+PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, const script::watch::Watch &watch,
 					   const input::Pointer &pointer, const sim::clock::Moment &now) {
 	screen.today = now;
-	if (watch.shown == sim::watch::App::Roulette) {
+	if (watch.shown == script::watch::App::Roulette) {
 		turn(screen.roulette);
 	}
-	if (watch.shown == sim::watch::App::KitchenTimer) {
+	if (watch.shown == script::watch::App::KitchenTimer) {
 		countDown(screen.timer);
 	}
 	if (!watch.given) {
@@ -147,7 +147,7 @@ std::uint8_t firstWeekday(const sim::clock::Moment &now) {
 	return static_cast<std::uint8_t>(((now.weekday - (now.day - 1)) % kWeek + kWeek) % kWeek);
 }
 
-render::Picture poketchPicture(const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &watch,
+render::Picture poketchPicture(const formats::Font &font, const PoketchScreen &screen, const script::watch::Watch &watch,
 							   const PoketchText &text) {
 	render::Picture out{{kPoketchWidth, kPoketchHeight},
 						std::vector<std::uint8_t>(std::size_t{kPoketchWidth} * kPoketchHeight * render::kRgbaBytes)};

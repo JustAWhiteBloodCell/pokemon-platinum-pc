@@ -81,7 +81,7 @@ Result<Flow> onRecordRoom(Machine &m) {
 		// Kind 6 answers whether the Pokétch is given; kind 9 whether section 14's record 0 is in use (as 302 asks).
 		constexpr std::uint16_t kWatchKind = 6, kRecordKind = 9;
 		if (*kind == kWatchKind) {
-			answer = (m.state().watch & kWatchGiven) != 0 ? 1 : 0;
+			answer = m.state().watch.given ? 1 : 0;
 		} else if (*kind == kRecordKind) {
 			const auto &used = m.input().usedRecords;
 			if (!used) {

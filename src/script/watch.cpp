@@ -1,6 +1,6 @@
-#include "sim/watch.h"
+#include "script/watch.h"
 
-namespace pt::sim::watch {
+namespace pt::script::watch {
 
 bool holds(const Watch &watch, App app) { return ((watch.apps >> static_cast<unsigned>(app)) & 1u) != 0; }
 
@@ -28,4 +28,4 @@ void countStep(Watch &watch) {
 	}
 }
 
-}  // namespace pt::sim::watch
+}  // namespace pt::script::watch

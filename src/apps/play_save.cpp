@@ -357,6 +357,7 @@ formats::Save Game::liveSave() const {
 	s.phraseWallpapers = scripts_.phraseWallpapers.value_or(s.phraseWallpapers);
 	s.giftPhrase = scripts_.giftPhrase ? 1 : s.giftPhrase;
 	s.stoneWord = scripts_.stoneWord.value_or(s.stoneWord);
+	script::watch::writeSection(scripts_.watch, s.watch);
 	if (scripts_.groups) {
 		putGroups(s, *scripts_.groups);
 	}
@@ -426,6 +427,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.phraseWallpapers = scripts_.phraseWallpapers.value_or(s.phraseWallpapers);
 	s.giftPhrase = scripts_.giftPhrase ? 1 : s.giftPhrase;
 	s.stoneWord = scripts_.stoneWord.value_or(s.stoneWord);
+	script::watch::writeSection(scripts_.watch, s.watch);
 	if (scripts_.groups) {
 		putGroups(s, *scripts_.groups);
 	}

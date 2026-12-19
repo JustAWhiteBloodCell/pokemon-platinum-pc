@@ -142,10 +142,10 @@ Result<Flow> onSpeciesCount(Machine &m) {
 
 // 305-308 (script-commands/300-399.md, Commands 305-308).
 Result<Flow> onGiveWatch(Machine &m) {
-	if ((m.state().watch & kWatchGiven) != 0) {
+	if (m.state().watch.given) {
 		return fail("305 with the Pokétch given already, which held the game's script past 240 frames");
 	}
-	m.state().watch |= kWatchGiven;
+	m.state().watch.given = true;
 	m.context().until = Until::Frames;
 	m.context().wait = kWatchFrames - 1;
 	return Flow::Yield;
@@ -159,10 +159,7 @@ Result<Flow> onAddWatchApp(Machine &m) {
 	if (*app >= kWatchAppCount) {
 		return fail(std::format("307 adds Pokétch app {}, past the {} the game keeps", *app, kWatchAppCount));
 	}
-	m.state().watchApps |= 1u << *app;
-	if (*app == kWatchAppMarked) {
-		m.state().watch |= kWatchAppMarkedBit;
-	}
+	script::watch::add(m.state().watch, static_cast<script::watch::App>(*app));
 	return Flow::Continue;
 }
 

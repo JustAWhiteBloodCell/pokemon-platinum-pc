@@ -677,6 +677,8 @@ rom::Result<void> Game::endStep(const sim::FieldState &state, const sim::FieldSt
 	}
 	std::optional<std::uint16_t> marshEnd;
 	if (stepped && !triggered) {
+		// The Pokétch's pedometer counts a step that starts no trigger's script (docs/design/poketch.md).
+		script::watch::countStep(scripts.watch);
 		auto ended = marshStep(scripts);
 		if (!ended) {
 			return std::unexpected(ended.error());

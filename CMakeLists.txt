@@ -124,7 +124,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 	src/script/commands_tv.cpp src/script/commands_groups.cpp src/script/commands_link.cpp src/script/commands_dex.cpp src/script/phrase_words.cpp
 	src/script/commands_battle.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp
 	src/script/contest.cpp src/script/commands_contest.cpp)
-target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata pt_frontier_formats)
+target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata pt_frontier_formats pt_watch)
 # The Battle Frontier's script engine (docs/re/frontier-scripts.md).
 add_library(pt_frontier STATIC src/frontier/engine.cpp src/frontier/commands_flow.cpp)
 target_link_libraries(pt_frontier PUBLIC pt_script pt_frontier_formats)
@@ -161,7 +161,7 @@ target_link_libraries(pt_eggs PUBLIC pt_wild)
 add_executable(eggs_test tests/eggs_test.cpp)
 target_link_libraries(eggs_test PRIVATE pt_eggs)
 add_test(NAME eggs COMMAND eggs_test)
-add_library(pt_watch STATIC src/sim/watch.cpp src/sim/watch_section.cpp)
+add_library(pt_watch STATIC src/script/watch.cpp src/script/watch_section.cpp)
 target_include_directories(pt_watch PUBLIC src)
 add_executable(watch_test tests/watch_test.cpp)
 target_link_libraries(watch_test PRIVATE pt_watch)

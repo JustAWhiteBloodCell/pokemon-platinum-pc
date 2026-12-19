@@ -24,7 +24,7 @@ std::uint32_t timerSeconds(const KitchenTimer &t) {
 }
 
 void kitchenTimer(render::Picture &out, const formats::Font &font, const PoketchScreen &screen,
-				  const sim::watch::Watch &, const PoketchText &) {
+				  const script::watch::Watch &, const PoketchText &) {
 	const KitchenTimer &t = screen.timer;
 	std::array<std::uint8_t, 4> shown = t.digits;
 	if (t.running || t.left > 0) {
@@ -88,14 +88,14 @@ constexpr Buttons kDots{kDotColumns, kDotRows, kDotLeft, kDotTop, kDotSize, kDot
 constexpr std::array<std::uint16_t, 4> kShades{kFace, rgb15(15, 18, 14), rgb15(9, 11, 8), kMark};
 constexpr int kBitsPerDot = 2, kDotsPerByte = 4;
 
-std::uint8_t shadeAt(const sim::watch::Watch &watch, int n) {
+std::uint8_t shadeAt(const script::watch::Watch &watch, int n) {
 	const auto byte = static_cast<std::size_t>(n / kDotsPerByte);
 	return byte < watch.dots.size()
 			   ? static_cast<std::uint8_t>((watch.dots[byte] >> (kBitsPerDot * (n % kDotsPerByte))) & 3)
 			   : std::uint8_t{0};
 }
 
-void dotArtist(render::Picture &out, const formats::Font &, const PoketchScreen &screen, const sim::watch::Watch &watch,
+void dotArtist(render::Picture &out, const formats::Font &, const PoketchScreen &screen, const script::watch::Watch &watch,
 			   const PoketchText &) {
 	for (int n = 0; n < kDots.count(); ++n) {
 		fill(out, kDots.x(n), kDots.y(n), kDotSize, kDotSize, kShades[shadeAt(watch, n)]);
@@ -137,7 +137,7 @@ std::uint8_t listed(const PoketchText &text, std::uint8_t at) {
 	return at < text.typeList.size() ? text.typeList[at] : kNoType;
 }
 
-void moveTester(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &,
+void moveTester(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const script::watch::Watch &,
 				const PoketchText &text) {
 	static constexpr std::array<std::string_view, 6> kLabels{"<", ">", "<", ">", "<", ">"};
 	for (int k = 0; k < kTesterArrows.count(); ++k) {
@@ -180,7 +180,7 @@ PoketchAsk testerPress(PoketchScreen &screen, int button) {
 constexpr int kChainDigits = 4, kChainTop = 26, kBestTop = 62, kLengthLeft = 64;
 constexpr std::uint16_t kChainShown = 9'999;
 
-void trainerCounter(render::Picture &out, const formats::Font &font, const PoketchScreen &, const sim::watch::Watch &,
+void trainerCounter(render::Picture &out, const formats::Font &font, const PoketchScreen &, const script::watch::Watch &,
 					const PoketchText &text) {
 	const std::uint16_t chain = std::min(text.chain, kChainShown);
 	const int width = kChainDigits * kDigitWidth + (kChainDigits - 1) * kDigitGap;
@@ -209,7 +209,7 @@ constexpr Buttons kMatchupRows{1, 6, kFaceLeft, kRowTop - 1, kFaceWidth, kRowHei
 constexpr int kPlaceMark = 4, kPercentTop = 106;
 
 void matchupChecker(render::Picture &out, const formats::Font &font, const PoketchScreen &screen,
-					const sim::watch::Watch &, const PoketchText &text) {
+					const script::watch::Watch &, const PoketchText &text) {
 	for (std::size_t k = 0; k < text.party.size() && k < 6; ++k) {
 		const int y = kRowTop + kRowHeight * static_cast<int>(k);
 		if (screen.focused && static_cast<int>(k) == screen.button) {

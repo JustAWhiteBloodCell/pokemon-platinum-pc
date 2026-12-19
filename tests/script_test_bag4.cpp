@@ -287,7 +287,7 @@ void bag4() {
 			const Blob file = f.done();
 			script::ScriptState s;
 			s.kindBytes.fill(kindByte);
-			s.watch = watch;
+			s.watch.given = watch != 0;
 			script::Input given;
 			given.usedRecords = used;
 			for (std::size_t i = 0; i < entries.size(); ++i) {
@@ -309,8 +309,8 @@ void bag4() {
 			PT_CHECK(room(k, {}, 0) == 0u && room(k, {}, 5) == 5u && room(k, {{static_cast<std::uint8_t>(k), 1}}, 5) == 0u);
 		}
 		// Kind 6 gives the Pokétch's bit; kind 9 record 0 of section 14 in use, and fails with no save to ask.
-		PT_CHECK(room(6, {}, 0, script::kWatchGiven) == 1u && room(6, {}, 0, 0) == 0u);
-		PT_CHECK(room(6, {{6, 0}}, 0, script::kWatchGiven) == 0u);
+		PT_CHECK(room(6, {}, 0, 1) == 1u && room(6, {}, 0, 0) == 0u);
+		PT_CHECK(room(6, {{6, 0}}, 0, 1) == 0u);
 		PT_CHECK(room(9, {}, 0, 0, 0b101) == 1u && room(9, {}, 0, 0, 0b110) == 0u && room(9, {{9, 0}}, 0, 0, 1) == 0u);
 		PT_CHECK(!room(9, {}) && room(9, {{9, 0}}) == 0u && !room(0, {}) && !room(20, {}));
 	}

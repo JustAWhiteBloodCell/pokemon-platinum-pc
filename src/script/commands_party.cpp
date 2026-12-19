@@ -524,7 +524,7 @@ Result<std::uint16_t> firstNotEggAnswer(Machine &m) {
 }
 
 Result<std::uint16_t> hasWatchAnswer(Machine &m) {
-	return static_cast<std::uint16_t>((m.state().watch & kWatchGiven) != 0);
+	return static_cast<std::uint16_t>(m.state().watch.given);
 }
 
 Result<std::uint16_t> hasWatchAppAnswer(Machine &m) {
@@ -535,7 +535,7 @@ Result<std::uint16_t> hasWatchAppAnswer(Machine &m) {
 	if (*app >= kWatchAppCount) {
 		return fail(std::format("308 reads Pokétch app {}, past the {} the game keeps", *app, kWatchAppCount));
 	}
-	return static_cast<std::uint16_t>((m.state().watchApps >> *app) & 1);
+	return static_cast<std::uint16_t>(script::watch::holds(m.state().watch, static_cast<script::watch::App>(*app)));
 }
 
 Result<std::uint16_t> regionalSeenCountAnswer(Machine &m) {
