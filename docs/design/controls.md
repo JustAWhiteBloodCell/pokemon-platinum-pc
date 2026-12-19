@@ -144,9 +144,10 @@ keyboard, mouse and gamepad; touch-only things of the game get an action or a cl
 from the game's state, never from the lower screen's picture.
 
 The README's Controls row counts the seven parts below, each done when it works as its paragraph says, with the
-keyboard, the mouse and the pad. 4 of 7 are done: the engine's controls screen, names, the touches the game asks
-for, and battle commands. Not done:
-- the Pokétch: the panel works in play with the keys, the pad and the mouse, and its 23 apps; left: harness checks a and c, and the colours the color changer puts on the panel ([poketch.md](poketch.md));
+keyboard, the mouse and the pad. 5 of 7 are done: the engine's controls screen, names, the touches the game asks
+for, battle commands, and the Pokétch: its panel in play and its 23 apps, each with a test (`poketch_screen_test`,
+`watch_test`, `play_saves_test`), paging and the pedometer checked on the DS ([poketch.md](poketch.md), Harness
+checks); its panel keeps the engine's colours whatever the color changer keeps (O91). Not done:
 - party, bag, Pokédex, boxes and the trainer card: each is a screen of its own on the one picture (field-menus.md,
   pocket-screen.md, pokedex-screen.md, boxes.md, trainer-card.md), worked with keys and the pad, without the mouse;
 - text and choices: the field's yes/no and choice menus are drawn beside the box on the main picture

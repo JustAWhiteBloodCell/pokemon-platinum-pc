@@ -39,12 +39,13 @@ does not play. No app is ever taken away.
   are (`formats::Save::watch`, block 0 + 0x1160); `script::watch::readSection` reads them, refusing bytes the game never
   writes, and `writeSection` writes the fields back over them, keeping the bytes it does not know.
 - The pedometer counts in the field's step: each step that starts no trigger's script, while bit 1 is set
-  (`likely`; harness check below).
+  (`confirmed`, harness check c below).
 - What the player does on the Pokétch that the game saves (paging, the pedometer's reset, the alarm, the dot artist,
   the calendar, the marks, the colour) and what draws from the shared random numbers (coin toss, roulette, the
   friendship checker) reaches the simulation as a request through `Game`, as the menus' choices do, so a run replays.
   What keeps nothing (the calculator's sum, the counter, the timers) is the panel's own and never in the state.
-- Paging goes to the next held app above (24 wraps to 0) or below (0 wraps to 24); with one app it stays.
+- Paging goes to the next held app above (24 wraps to 0) or below (0 wraps to 24); with one app it stays. The DS's
+  lower side button is next and the upper previous (`confirmed`, harness check a below).
 
 ## The panel
 
@@ -131,8 +132,11 @@ item once it is in play). The pedometer (3)
 
 Each step lands with its tests and the README count (apps working, of 23).
 
-## Harness checks to run
+## Harness checks
 
-- a. With apps 0, 1, 3 and 4 held, each side button logs +2 going 0, 1, 3, 4, 0 one way and back the other; which
-  button is next is a `guess` until then.
-- c. With app 3 held, a step that starts a coordinate trigger leaves +0x24 as it was.
+Both run by `tools/harness/poketch_checks.py` (about 1 min), which gives the Pokétch by 305 and 307 in the test-bed
+script and reads section 5 at RAM 0x0227F310:
+- a. With apps 0, 1, 3 and 4 held, touching the lower side button five times shows 1, 3, 4, 0, 1 at +2, and the upper
+  one 4, 3, 1, 0, 4: `confirmed`.
+- c. With app 3 held, one step down onto Iron Island's lift trigger (zone 291, (11, 23)) counts 1 at +0x24 while its
+  variable keeps it off and 0 while it runs its script; three plain steps count 3: `confirmed`.
