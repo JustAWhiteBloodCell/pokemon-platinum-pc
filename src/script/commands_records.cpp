@@ -250,32 +250,42 @@ Result<Flow> onCountRecord(Machine &m) {
 
 }  // namespace
 
-// Game record `id` gains `amount`, the sum taken in 32 bits, up to its cap; `command` names the asker.
-Result<Flow> addToRecord(Machine &m, std::uint16_t command, std::uint16_t id, std::uint32_t amount) {
+// Game record `id` gains `amount`, the sum taken in 32 bits, up to its cap; `who` names the asker.
+Result<void> addToRecord(ScriptState &s, const Input &in, std::string_view who, std::uint16_t id, std::uint32_t amount) {
 	if (id >= kRecordCount) {
-		return fail(std::format("{} adds to record {:#x}, past the {:#x} records", command, id, kRecordCount));
+		return fail(std::format("{} adds to record {:#x}, past the {:#x} records", who, id, kRecordCount));
 	}
-	const std::span<const std::uint32_t> caps = m.input().recordCaps;
+	const std::span<const std::uint32_t> caps = in.recordCaps;
 	if (caps.size() != kRecordCount) {
-		return fail(std::format("{} needs the records' caps from the ARM9 code", command));
+		return fail(std::format("{} needs the records' caps from the ARM9 code", who));
 	}
-	std::uint32_t &record = m.state().records[id];
+	std::uint32_t &record = s.records[id];
 	const auto sum = static_cast<std::uint32_t>(record + amount);
 	record = sum < caps[id] ? sum : caps[id];
-	return Flow::Continue;
+	return {};
+}
+
+Result<Flow> addToRecord(Machine &m, std::uint16_t command, std::uint16_t id, std::uint32_t amount) {
+	auto added = addToRecord(m.state(), m.input(), std::to_string(command), id, amount);
+	return added ? Result<Flow>(Flow::Continue) : std::unexpected(added.error());
+}
+
+// Score event `event`'s points join the trainer score, up to kScoreMax.
+Result<void> addScoreEvent(ScriptState &s, const Input &in, std::string_view who, std::uint16_t event) {
+	const auto &points = in.scorePoints;
+	if (points.empty()) {
+		return fail(std::format("{} asks for the score's points, and no code is given here", who));
+	}
+	if (event >= points.size()) {
+		return fail(std::format("{} with event {}: past the points table", who, event));
+	}
+	s.score = std::min(s.score + std::uint32_t{points[event]}, kScoreMax);
+	return {};
 }
 
 Result<Flow> addScoreEvent(Machine &m, std::uint16_t command, std::uint16_t event) {
-	const auto &points = m.input().scorePoints;
-	if (points.empty()) {
-		return fail(std::format("{} asks for the score's points, and no code is given here", command));
-	}
-	if (event >= points.size()) {
-		return fail(std::format("{} with event {}: past the points table", command, event));
-	}
-	std::uint32_t &score = m.state().score;
-	score = std::min(score + std::uint32_t{points[event]}, kScoreMax);
-	return Flow::Continue;
+	auto added = addScoreEvent(m.state(), m.input(), std::to_string(command), event);
+	return added ? Result<Flow>(Flow::Continue) : std::unexpected(added.error());
 }
 
 namespace {

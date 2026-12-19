@@ -315,6 +315,7 @@ void clearFrontier(formats::Save &s, const script::FrontierClears &clears) {
 		} else if ((clears.ones[id / 8] >> id % 8 & 1) != 0) {
 			s.frontier[id] = 1;
 		}
+		s.frontier[id] = clears.values[id].value_or(s.frontier[id]);
 	}
 	s.factoryBits = static_cast<std::uint8_t>(s.factoryBits & ~clears.factory);
 	s.hallBits = static_cast<std::uint8_t>(s.hallBits & ~clears.hall);
@@ -455,16 +456,10 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.profileMark = scripts_.profileMark;
 	s.clearMark = scripts_.clearMark;
 	s.towerChallenge = scripts_.towerChallenge;
-	if (scripts_.towerFlags) {
-		constexpr std::size_t kFlags = 8;  // section 23 + 0x954 + 8
-		s.towerPoints[kFlags] = static_cast<std::uint8_t>(*scripts_.towerFlags);
-		s.towerPoints[kFlags + 1] = static_cast<std::uint8_t>(*scripts_.towerFlags >> 8);
-	}
-	if (scripts_.towerDaySeed) {
-		constexpr std::size_t kDaySeed = 4;  // section 23 + 0x954 + 4
-		for (std::size_t i = 0; i < 4; ++i) {
-			s.towerPoints[kDaySeed + i] = static_cast<std::uint8_t>(*scripts_.towerDaySeed >> (8 * i));
-		}
+	if (scripts_.towerPoints) {
+		constexpr std::size_t kPastPoints = 2;  // the battle points at + 0 are s.battlePoints
+		std::copy(scripts_.towerPoints->begin() + kPastPoints, scripts_.towerPoints->end(),
+				  s.towerPoints.begin() + kPastPoints);
 	}
 	std::array<std::uint32_t, formats::recordCount> records = scripts_.records;
 	records[script::kScoreRecord] = scripts_.score;

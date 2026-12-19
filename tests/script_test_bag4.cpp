@@ -573,7 +573,7 @@ void bag4() {
 			in.storeFree = k.full ? 0 : 3;
 			script::ScriptState s;
 			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
-			PT_CHECK(script::variable(s, 0x8000) == k.answer && s.towerFlags.value_or(k.flags) == k.after);
+			PT_CHECK(script::variable(s, 0x8000) == k.answer && (s.towerPoints ? rom::le16(*s.towerPoints, 8) : k.flags) == k.after);
 			PT_CHECK(script::load(script::save(s)) == s);
 		}
 	}
@@ -617,7 +617,7 @@ void bag4() {
 				continue;
 			}
 			PT_CHECK(script::variable(s, 0x8000) == k.answer && s.tower->random == k.after);
-			PT_CHECK(s.towerDaySeed.value_or(k.seed) == k.kept);
+			PT_CHECK(s.towerPoints && rom::le32(*s.towerPoints, 4) == k.kept);
 			PT_CHECK(std::equal(k.trainers.begin(), k.trainers.end(), s.tower->trainers.begin()) &&
 					 s.tower->trainers[7] == script::kNoTowerTrainer);
 			PT_CHECK(script::load(script::save(s)) == s);

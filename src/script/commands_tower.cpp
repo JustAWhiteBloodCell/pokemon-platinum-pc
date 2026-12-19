@@ -7,6 +7,7 @@
 
 #include "script/command_parts.h"
 #include "script/tower.h"
+#include "script/tower_records.h"
 
 namespace pt::script {
 
@@ -17,9 +18,6 @@ constexpr std::uint16_t kTowerReturnFlag = 0x966;
 // The challenge record (save section 23 + 0x8E0): its first byte's bits, and where the rest is.
 constexpr std::uint8_t kSavedBit = 0x02, kModeShift = 2, kModeBits = 7, kPartnerShift = 5, kPartnerBits = 7;
 constexpr std::size_t kRecordBattle = 2, kRecordSlots = 8, kRecordTrainers = 0xC, kRecordRandom = 0x28;
-// The points record (+ 0x954): the flags at + 8 (bit 8 + mode: a streak runs) and the modes' counters at + 0xA.
-constexpr std::size_t kPointsFlags = 8, kPointsCounters = 0xA;
-constexpr unsigned kStreakRunsBit = 8;
 // The modes 475 plays: 5 has no counter and 6 (Wi-Fi, `guess`) keeps its streak in a record past the hundred.
 constexpr std::uint8_t kNoCounterMode = 5, kWifiMode = 6;
 constexpr std::uint8_t kPartnerMode = 2;
@@ -72,15 +70,17 @@ Result<Flow> onMakeTower(Machine &m) {
 	record[0] = static_cast<std::uint8_t>(record[0] & ~kSavedBit);
 	w.gender = s.gender;
 	if (w.mode != kNoCounterMode) {
-		const auto &points = m.input().towerPoints;
-		const auto &records = m.input().frontierRecords;
-		if (!points || !records) {
-			return fail("475 needs the Tower's points record and the Frontier's records");
+		auto points = towerPointsOf(s, m.input(), "475");
+		if (!points) {
+			return std::unexpected(points.error());
 		}
-		const std::uint16_t flags = s.towerFlags.value_or(rom::le16(*points, kPointsFlags));
-		if ((flags >> (kStreakRunsBit + w.mode) & 1) != 0) {
-			w.streak = (*records)[2 * std::size_t{w.mode} + 1];
-			w.setsPlayed = rom::le16(*points, kPointsCounters + 2 * std::size_t{w.mode});
+		if (streakRuns(*points, w.mode)) {
+			auto streak = frontierRecordOf(s, m.input(), static_cast<std::uint8_t>(2 * w.mode + 1), "475");
+			if (!streak) {
+				return std::unexpected(streak.error());
+			}
+			w.streak = *streak;
+			w.setsPlayed = setsPlayedOf(*points, w.mode);
 		}
 	}
 	s.tower = w;
@@ -102,13 +102,13 @@ Result<Flow> onStreakGift(Machine &m) {
 	if (!out) {
 		return std::unexpected(out.error());
 	}
-	const auto &points = m.input().towerPoints;
-	const auto &records = m.input().frontierRecords;
-	if (!points || !records) {
-		return fail("479 needs the Tower's points record and the Frontier's records");
+	auto points = towerPointsOf(m.state(), m.input(), "479");
+	auto best = points ? frontierRecordOf(m.state(), m.input(), 0, "479") : std::unexpected(points.error());
+	if (!best) {
+		return std::unexpected(best.error());
 	}
-	const std::uint16_t streak = (*records)[0];
-	std::uint16_t flags = m.state().towerFlags.value_or(rom::le16(*points, kPointsFlags));
+	const std::uint16_t streak = *best;
+	std::uint16_t flags = rom::le16(*points, kPointsFlags);
 	const auto has = [&](unsigned bit) { return (flags >> bit & 1) != 0; };
 	std::uint16_t answer = kNone;
 	if (streak >= kGifts[0].wins && !std::ranges::all_of(kGifts, [&](const Gift &g) { return has(g.given); })) {
@@ -123,7 +123,12 @@ Result<Flow> onStreakGift(Machine &m) {
 			if (!has(g.given)) {
 				flags = static_cast<std::uint16_t>(flags | 1u << (*room ? g.given : g.noRoom));
 				answer = *room ? g.answer : kNoRoom;
-				m.state().towerFlags = flags;
+				auto kept = towerPointsToWrite(m.state(), m.input(), "479");
+				if (!kept) {
+					return std::unexpected(kept.error());
+				}
+				(**kept)[kPointsFlags] = static_cast<std::uint8_t>(flags);
+				(**kept)[kPointsFlags + 1] = static_cast<std::uint8_t>(flags >> 8);
 				break;
 			}
 		}
@@ -229,19 +234,20 @@ Result<Flow> onMeetLinked(Machine &) {
 // kept, and the generator is S stepped; with one, S stays, and the generator is S stepped once and then 24 times per
 // set played. R gets the state / 0xFFFF (tools/harness/script_tower_set.py).
 Result<std::uint16_t> seedTower(Machine &m, TowerWork &w) {
-	constexpr std::size_t kDaySeed = 4;
 	constexpr unsigned kStepsPerSet = 24;
 	constexpr std::uint32_t kDrawDivisor = 0xFFFF;
-	const auto &points = m.input().towerPoints;
+	auto points = towerPointsToWrite(m.state(), m.input(), "477 57");
 	if (!points) {
-		return fail("477 57 needs the Tower's points record");
+		return std::unexpected(points.error());
 	}
-	ScriptState &s = m.state();
-	const std::uint16_t flags = s.towerFlags.value_or(rom::le16(*points, kPointsFlags));
-	const std::uint32_t seed = s.towerDaySeed.value_or(rom::le32(*points, kDaySeed));
-	if ((flags >> (kStreakRunsBit + w.mode) & 1) == 0) {
-		s.towerDaySeed = towerDayStep(seed);
-		w.random = towerRandomStep(*s.towerDaySeed);
+	TowerPoints &p = **points;
+	const std::uint32_t seed = rom::le32(p, kPointsDaySeed);
+	if (!streakRuns(p, w.mode)) {
+		const std::uint32_t next = towerDayStep(seed);
+		for (std::size_t i = 0; i < 4; ++i) {
+			p[kPointsDaySeed + i] = static_cast<std::uint8_t>(next >> (8 * i));
+		}
+		w.random = towerRandomStep(next);
 	} else {
 		w.random = towerRandomStep(seed);
 		for (unsigned i = 0; i < kStepsPerSet * unsigned{w.setsPlayed}; ++i) {
@@ -352,6 +358,17 @@ Result<Flow> onTower(Machine &m) {
 		}
 		return setOut(tower->slots[value]);
 	case TowerCase::ClearLink:
+		return Flow::Continue;
+	case TowerCase::SetOver:
+		return setOut(towerSetOver(tower->flags, tower->battle) ? 1 : 0);
+	case TowerCase::SetLost:
+	case TowerCase::SetWon: {
+		auto ended = endTowerSet(m.state(), m.input(), *tower, static_cast<TowerCase>(*which) == TowerCase::SetWon,
+								 std::format("477 {}", *which));
+		return ended ? Result<Flow>(Flow::Continue) : std::unexpected(ended.error());
+	}
+	case TowerCase::KeepChallenge:
+		keepTowerChallenge(m.state(), *tower);
 		return Flow::Continue;
 	case TowerCase::FoeLook:
 		if (!m.input().classLooks || value >= tower->foes.size()) {

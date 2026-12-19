@@ -44,6 +44,10 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 									s.frontierClears.arcade}) {
 		put(out, bits, 1);
 	}
+	for (const std::optional<std::uint16_t> &v : s.frontierClears.values) {
+		put(out, v ? 1 : 0, 1);
+		put(out, v.value_or(0), 2);
+	}
 	put(out, s.lift ? 1 : 0, 1);
 	put(out, s.raise ? 1 : 0, 1);
 	put(out, s.groundShows.size(), 1);
@@ -205,6 +209,13 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 	for (std::uint8_t *bits : {&s.frontierClears.factory, &s.frontierClears.hall, &s.frontierClears.castle,
 							   &s.frontierClears.arcade}) {
 		*bits = static_cast<std::uint8_t>(r.get(1));
+	}
+	for (std::optional<std::uint16_t> &v : s.frontierClears.values) {
+		const auto kept = r.get(1), value = r.get(2);
+		if (kept > 1) {
+			return fail("the script state has a bad Battle Frontier record");
+		}
+		v = kept == 1 ? std::optional<std::uint16_t>(static_cast<std::uint16_t>(value)) : std::nullopt;
 	}
 	if (s.frontierClears.records.back() >> (kFrontierRecordIds % 8) != 0 ||
 		s.frontierClears.ones.back() >> (kFrontierRecordIds % 8) != 0) {

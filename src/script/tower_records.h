@@ -1,0 +1,39 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+#include "script/runner.h"
+#include "script/tower.h"
+
+// The Battle Tower's records, which field command 477 and the Frontier's 132 share (script-commands/400-499.md,
+// Command 477; frontier-scripts.md, The Battle Tower's 132): the points record of save section 23 + 0x954, the
+// Frontier records of section 23, and the set's end.
+namespace pt::script {
+
+using TowerPoints = std::array<std::uint8_t, kTowerPointsBytes>;
+// The points record's fields: the run counter, the rank, the day's seed, the flags (bit 8 + mode: a streak runs) and
+// one counter of sets played a mode (mode 6 shares mode 5's).
+inline constexpr std::size_t kPointsRank = 3, kPointsDaySeed = 4, kPointsFlags = 8, kPointsCounters = 0xA;
+inline constexpr unsigned kStreakRunsBit = 8;
+
+// The points record as this step left it; `who` names the asker when no save gives it.
+Result<TowerPoints> towerPointsOf(const ScriptState &s, const Input &in, std::string_view who);
+// The same, made the state's to change.
+Result<TowerPoints *> towerPointsToWrite(ScriptState &s, const Input &in, std::string_view who);
+// The mode's counter of sets played, and whether a streak runs in it.
+std::uint16_t setsPlayedOf(const TowerPoints &p, std::uint8_t mode);
+bool streakRuns(const TowerPoints &p, std::uint8_t mode);
+
+// Frontier record `id` (below 100) as this step left it.
+Result<std::uint16_t> frontierRecordOf(const ScriptState &s, const Input &in, std::uint8_t id, std::string_view who);
+
+// The set's end: lost (477 37, 132 0x25) or won (477 38, 132 0x26).
+Result<void> endTowerSet(ScriptState &s, const Input &in, TowerWork &w, bool won, std::string_view who);
+// 477 39 and 132 0x27: the challenge record kept from W, marked saved.
+void keepTowerChallenge(ScriptState &s, const TowerWork &w);
+// 132 0x2E: the set's battle points, added to the player's; gives them.
+Result<std::uint16_t> giveSetPoints(ScriptState &s, const Input &in, const TowerWork &w, std::string_view who);
+
+}  // namespace pt::script

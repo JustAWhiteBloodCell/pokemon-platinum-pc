@@ -8,6 +8,7 @@
 
 #include "frontier/commands.h"
 #include "script/tower.h"
+#include "script/tower_records.h"
 
 namespace pt::frontier {
 
@@ -19,7 +20,7 @@ std::unexpected<Error> fail(std::string message) {
 
 constexpr std::uint16_t kTowerScene = 132;
 constexpr std::uint16_t kReturnFlag = 0x966;  // as field command 477 5
-constexpr std::uint8_t kSetBattles = 7, kOverBit = 0x01, kPrintShift = 1, kPrintBits = 3, kPartnerShift = 5,
+constexpr std::uint8_t kSetBattles = 7, kPrintShift = 1, kPrintBits = 3, kPartnerShift = 5,
 					   kPartnerBits = 7, kPartnerMode = 2;
 constexpr std::uint16_t kGirlLook = 0x61;
 enum class LookOf : std::uint16_t { Player = 0, Partner = 1, PartnerRow = 2 };
@@ -67,11 +68,34 @@ Result<Flow> onTowerScene(Machine &m) {
 		**out = w.battle;
 		break;
 	case TowerSceneCase::SetOver:
-		if ((w.flags & kOverBit) == 0 && w.battle > kSetBattles) {
-			w.flags = static_cast<std::uint8_t>(w.flags | kOverBit);
-		}
-		**out = (w.flags & kOverBit) != 0 ? 1 : 0;
+		**out = script::towerSetOver(w.flags, w.battle) ? 1 : 0;
 		break;
+	case TowerSceneCase::SetLost:
+	case TowerSceneCase::SetWon: {
+		if (m.input() == nullptr) {
+			return fail("132's set end needs the save's records");
+		}
+		auto ended = script::endTowerSet(m.field(), *m.input(), w, s == TowerSceneCase::SetWon,
+										 std::format("132 {:#x}", *which));
+		if (!ended) {
+			return std::unexpected(ended.error());
+		}
+		break;
+	}
+	case TowerSceneCase::KeepChallenge:
+		script::keepTowerChallenge(m.field(), w);
+		break;
+	case TowerSceneCase::SetPoints: {
+		if (m.input() == nullptr) {
+			return fail("132 0x2e needs the save's points");
+		}
+		auto b = script::giveSetPoints(m.field(), *m.input(), w, "132 0x2e");
+		if (!b) {
+			return std::unexpected(b.error());
+		}
+		**out = *b;
+		break;
+	}
 	case TowerSceneCase::Streak:
 		**out = static_cast<std::uint16_t>(std::min<unsigned>(w.streak + w.won, 0xFFFF));
 		break;

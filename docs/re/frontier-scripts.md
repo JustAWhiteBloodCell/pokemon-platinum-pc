@@ -203,18 +203,37 @@ copies each result into a field variable with 61, in modes 0, 1 and 2:
 | 0x22 | W + 0xD gains 1, the Tower's generator W + 8 steps once (x · 0x02E90EDD + 1; 0 became 1), W + 0xC gains 1; R = the new battle |
 | 0x23 | R = 1 when bit 0 of W + 0x10 (the set over) is set, or when W + 0xC is past 7, which sets it; else 0 (as 477 35) |
 | 0x24 | R = the streak W + 0x1A plus W + 0xD, at most 0xFFFF |
+| 0x25 | The set's end, lost; below |
+| 0x26 | The set's end, won; below |
+| 0x27 | The challenge record (section 23 + 0x8E0) from W: its first byte gets bit 1 (saved) over the mode in bits 2-4, + 2 the battle W + 0xC, + 8 the four party slots, + 0xC the fourteen trainers, + 0x28 the generator |
 | 0x28 | The battle's foe team, below |
 | 0x29 | R = foe V's look (V 0 or 1): its class (+ 4 of the foe entry) found in overlay 104's table at file offset 0x115B8, 63 (class, look) u16 pairs; a class not in it, such as the empty second entry's 0, gives 3 |
 | 0x2B | R = the mode, W + 0xF |
 | 0x2C | bits 1-2 of W + 0x10 = V |
+| 0x2E | The set's battle points, below; R gets them |
 | 0x37 | a person's look: V 0, 0x61 for a girl (W + 0x11), else 0; V 1, in mode 2 the partner's, row (bits 5-7 of W + 0x10) of overlay 104's table at file offset 0x11FB4 (8 u16), else 0; V 2, those bits |
 | 0x64 | R = 1 with no work block, else 0 |
 
 The explainer's reading only (`likely`): 2 is 477 5 (the return point and flag 0x966); 0x3A clears W + 0x884 and
 0x3B sets W + 0x8D6, both link state the engine does not keep; 0x37 1 outside mode 2 reads W + 0x12 (`guess`: a link
-friend's gender), which play has none of. Not played yet, and refused by `pt_story` by case: 0x25-0x27
-(the records after a lost and a won set and the save) and 0x2E (the set's BP). The ARM9's copy of the class table
+friend's gender), which play has none of. Every case files 6-9 use is played in
+modes 0 and 1. The ARM9's copy of the class table
 (0x020EBD98) holds the same bytes in RAM; field command 477 41 reads it.
+
+The set's end and its points, 0x25, 0x26 and 0x2E (`confirmed` by `tools/harness/frontier_tower_records.py`, which
+set the mode's records (Frontier records 2 × mode, the best streak, and 2 × mode + 1, the current one), the points
+record (section 23 + 0x954: battle points, the "streak runs" flags at + 8, the mode's counter of sets played at
++ 0xA + 2 × mode) and W + 0xD, then ran the cases, in five cases in modes 0 and 1). With s = the streak W + 0x1A plus
+the set's wins W + 0xD: the best streak becomes the larger of it and s, the current streak s. Lost (0x25): the mode's
+"streak runs" bit and counter are cleared, and game record 0x1D gains W + 0xD. Won (0x26): the bit is set, the
+counter gains 1 (at most 0xFFFE), game record 0x1D gains 7 and the trainer score gains score event 0xE's points.
+Either way game record 0xF gains 1, and in modes 1-3 an s of 50 or more sets bit 4 of W + 0x10 (`guess`: a ribbon,
+477 49). The points, 0x2E, go by the counter after the end: 0, 3, 3, 4, 4, 5, 5 for 0-6 sets and 7 past them (the
+ARM9's table at 0x020EBD30); 20 when a print is won (bits 1-2 of W + 0x10). They join the battle points, at most
+9,999, and game record 0x44 gains all of them. The explainer's reading (`likely`): in modes 3 and 6 the points are
+0, 8, 9, 11, 12, 14, 15 and then 18 (0x020EBD28), in mode 4 by the rank at + 3 of the points record (0x020EBD44),
+in mode 5 none, and the set's end does nothing in mode 5. Not kept: the teams the game copies to section 23
++ 0xA14 in mode 0 (bytes written there, `confirmed`, layout not read), the TV records and mode 4's journal entry.
 
 The foe team, 0x28, in modes 0 and 1 (`confirmed` by `tools/harness/frontier_tower_team.py`, which ran 475, 477 57
 and 477 52 with a pinned day seed, then the case, and compared the work block with a prediction from the ROM's sets,

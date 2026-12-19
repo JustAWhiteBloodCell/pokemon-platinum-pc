@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "frontier/commands.h"
+#include "script/tower_records.h"
 #include "fs/tree.h"
 #include "rom/rom.h"
 #include "rom_fixture.h"
@@ -91,6 +92,73 @@ void looks() {
 	table[0] = {5, 40};
 	table[62] = {9, 41};
 	PT_CHECK(script::classLook(table, 5) == 40 && script::classLook(table, 9) == 41 && script::classLook(table, 7) == 3);
+}
+
+// The set's end, its record and its points (tools/harness/frontier_tower_records.py): the harness's five cases.
+void setEnd() {
+	struct Case {
+		std::uint8_t mode;
+		std::uint16_t best, current, points, sets;
+		std::uint8_t won, print;
+		bool setWon;
+		std::uint16_t bestAfter, currentAfter, pointsAfter, setsAfter, given;
+		bool ribbon;
+	};
+	constexpr std::array<Case, 5> kCases{{
+		{0, 30, 10, 100, 2, 3, 0, false, 30, 13, 100, 0, 0, false},
+		{0, 30, 10, 100, 2, 7, 0, true, 30, 17, 104, 3, 4, false},
+		{0, 5, 14, 9990, 0, 7, 1, true, 21, 21, 9999, 1, 20, false},
+		{1, 40, 49, 0, 7, 7, 0, true, 56, 56, 7, 8, 7, true},
+		{1, 40, 49, 0, 7, 3, 0, false, 52, 52, 0, 0, 0, true},
+	}};
+	const std::vector<std::uint32_t> caps(script::kRecordCount, 999'999);
+	std::vector<std::uint16_t> score(51, 0);
+	score[0xE] = 7;
+	for (const Case &k : kCases) {
+		script::Input in;
+		in.recordCaps = caps;
+		in.scorePoints = score;
+		in.battlePoints = k.points;
+		std::array<std::uint16_t, script::kFrontierRecordCount> records{};
+		records[2 * k.mode] = k.best;
+		records[2 * k.mode + 1u] = k.current;
+		in.frontierRecords = records;
+		script::TowerPoints p{};
+		p[3] = 1;
+		p[9] = static_cast<std::uint8_t>(1u << k.mode);  // flags + 8: bit 8 + mode
+		p[0xA + 2u * k.mode] = static_cast<std::uint8_t>(k.sets);
+		in.towerPoints = p;
+		script::ScriptState s;
+		script::TowerWork w;
+		w.mode = k.mode;
+		w.streak = k.current;
+		w.won = k.won;
+		w.setsPlayed = k.sets;
+		w.flags = static_cast<std::uint8_t>(k.print << 1);
+		PT_CHECK(script::endTowerSet(s, in, w, k.setWon, "test").has_value());
+		auto given = script::giveSetPoints(s, in, w, "test");
+		PT_CHECK(given && *given == k.given && s.pointsNow == k.pointsAfter);
+		PT_CHECK(script::frontierRecordOf(s, in, static_cast<std::uint8_t>(2 * k.mode), "test") == k.bestAfter &&
+				 script::frontierRecordOf(s, in, static_cast<std::uint8_t>(2 * k.mode + 1), "test") == k.currentAfter);
+		PT_CHECK(s.towerPoints && script::setsPlayedOf(*s.towerPoints, k.mode) == k.setsAfter &&
+				 script::streakRuns(*s.towerPoints, k.mode) == k.setWon);
+		PT_CHECK(s.records[0xF] == 1 && s.records[0x1D] == (k.setWon ? 7u : k.won) && s.records[0x44] == k.given &&
+				 s.score == (k.setWon ? 7u : 0u));
+		PT_CHECK(((w.flags >> 4 & 1) != 0) == k.ribbon);
+		PT_CHECK(script::load(script::save(s)) == s);
+	}
+	// The challenge record from the block, marked saved.
+	script::ScriptState s;
+	script::TowerWork w;
+	w.mode = 1;
+	w.battle = 3;
+	w.random = 0x01020304;
+	w.slots = {2, 0, 5, 0xFF};
+	w.trainers[0] = 0x0102;
+	script::keepTowerChallenge(s, w);
+	PT_CHECK(s.towerChallenge[0] == (1 << 2 | 2) && s.towerChallenge[2] == 3 && s.towerChallenge[8] == 2 &&
+			 s.towerChallenge[10] == 5 && s.towerChallenge[0xC] == 2 && s.towerChallenge[0xD] == 1 &&
+			 s.towerChallenge[0x28] == 4 && s.towerChallenge[0x2B] == 1);
 }
 
 void refuses() {
@@ -195,6 +263,7 @@ int main() {
 	replacedItems();
 	refuses();
 	looks();
+	setEnd();
 	playersRom();
 	return test::finish("frontier_tower_test");
 }

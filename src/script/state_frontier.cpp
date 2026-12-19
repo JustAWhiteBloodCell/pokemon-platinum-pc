@@ -72,10 +72,10 @@ void saveTower(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const std::uint8_t v : s.towerChallenge) {
 		put(out, v, 1);
 	}
-	put(out, s.towerFlags ? 1 : 0, 1);
-	put(out, s.towerFlags.value_or(0), 2);
-	put(out, s.towerDaySeed ? 1 : 0, 1);
-	put(out, s.towerDaySeed.value_or(0), 4);
+	put(out, s.towerPoints ? 1 : 0, 1);
+	for (const std::uint8_t v : s.towerPoints.value_or(std::array<std::uint8_t, kTowerPointsBytes>{})) {
+		put(out, v, 1);
+	}
 	for (const TowerFoe &f : w.foes) {
 		put(out, f.trainer, 2);
 		put(out, f.trainerClass, 2);
@@ -115,13 +115,13 @@ Result<void> loadTower(Reader &r, ScriptState &s) {
 	for (std::uint8_t &v : s.towerChallenge) {
 		v = static_cast<std::uint8_t>(r.get(1));
 	}
-	const auto flagged = r.get(1), flags = r.get(2);
-	if (flagged == 1) {
-		s.towerFlags = static_cast<std::uint16_t>(flags);
+	const auto pointed = r.get(1);
+	std::array<std::uint8_t, kTowerPointsBytes> points{};
+	for (std::uint8_t &v : points) {
+		v = static_cast<std::uint8_t>(r.get(1));
 	}
-	const auto seeded = r.get(1), seed = r.get(4);
-	if (seeded == 1) {
-		s.towerDaySeed = static_cast<std::uint32_t>(seed);
+	if (pointed == 1) {
+		s.towerPoints = points;
 	}
 	for (TowerFoe &f : w.foes) {
 		f.trainer = static_cast<std::uint16_t>(r.get(2));
@@ -142,7 +142,7 @@ Result<void> loadTower(Reader &r, ScriptState &s) {
 			p.friendship = static_cast<std::uint8_t>(r.get(1));
 		}
 	}
-	if (made > 1 || flagged > 1 || seeded > 1) {
+	if (made > 1 || pointed > 1) {
 		return fail("the script state has a bad Battle Tower part");
 	}
 	if (made == 1) {

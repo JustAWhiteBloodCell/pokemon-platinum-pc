@@ -52,6 +52,7 @@ void writeRecord(FrontierClears &clears, std::uint16_t id, bool one = false) {
 	auto &other = one ? clears.records : clears.ones;
 	set[id / 8] = static_cast<std::uint8_t>(set[id / 8] | bit);
 	other[id / 8] = static_cast<std::uint8_t>(other[id / 8] & ~bit);
+	clears.values[id].reset();
 }
 void clearRecord(FrontierClears &clears, std::uint16_t id) { writeRecord(clears, id); }
 
