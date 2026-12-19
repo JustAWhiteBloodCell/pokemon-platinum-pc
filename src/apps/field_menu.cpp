@@ -362,6 +362,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 			}
 		}
 	}
+	if (auto team = menus.takeTeamPick()) {
+		failed(game.chooseTeam(std::move(*team)));
+	}
 	if (const auto pick = menus.takePartyPick()) {
 		failed(game.choosePartyMember(*pick, menus.takePartySummary()));
 	}

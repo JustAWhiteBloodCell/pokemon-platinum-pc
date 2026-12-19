@@ -104,6 +104,112 @@ void contestPickInPlay(const rom::Image &image) {
 	std::printf("field_menu_test: 404's party screen opens a member's menu, enters it and picks SUMMARY\n");
 }
 
+// 477's team pick in play (field-menus.md, The Tower's team pick): A on a member opens ENTER (NO ENTRY once picked),
+// SUMMARY and CANCEL, an egg's only SUMMARY and CANCEL; CONFIRM refuses two of a species and too few, the refusal
+// staying until a key; then a click on CONFIRM answers the script with the picks in order, and B leaves with none.
+void teamPickInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	for (const bool leave : {false, true}) {
+		apps::PlayOptions options;
+		options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+		options.zone = 342;
+		options.at = std::array<std::int32_t, 2>{115, 854};
+		const sim::battle::Battler turtwig{.species = 387, .level = 50, .hp = 20, .maxHp = 20};
+		options.party = {turtwig, sim::battle::Battler{.species = 390, .level = 50, .hp = 19, .maxHp = 19},
+						 sim::battle::Battler{.species = 393, .level = 1, .hp = 0, .maxHp = 0}, turtwig,
+						 sim::battle::Battler{.species = 399, .level = 30, .hp = 30, .maxHp = 30}};
+		options.party[2].egg = true;
+		options.scripts.teamPickScreen = script::TeamPickAsk{3};
+		auto game = apps::Game::create(image, options);
+		auto menus = apps::FieldMenus::create(tree);
+		PT_CHECK(game && menus);
+		if (!game || !menus) {
+			return;
+		}
+		std::vector<std::string> errors;
+		const auto press = [&](std::optional<input::Action> a, const input::Pointer &pointer = {}) {
+			input::Actions pressed;
+			if (a) {
+				pressed.set(static_cast<std::size_t>(*a));
+			}
+			return apps::stepMenusInPlay(*menus, **game, pressed, {}, errors, pointer);
+		};
+		using input::Action;
+		using apps::TeamItem;
+		using Items = std::vector<TeamItem>;
+		const auto items = [&] { return menus->team() && menus->team()->menu ? menus->team()->menu->items : Items{}; };
+		const auto picks = [&] { return menus->team() ? menus->team()->picks : std::vector<std::uint8_t>{}; };
+		const auto to = [&](std::uint8_t stop) {
+			while (menus->party() && *menus->party() != stop) {
+				PT_CHECK(press(Action::Down));
+			}
+		};
+		const auto take = [&](std::uint8_t member, std::uint8_t row) {
+			to(member);
+			PT_CHECK(press(Action::Confirm) && menus->team()->menu);
+			for (std::uint8_t r = 0; r < row; ++r) {
+				PT_CHECK(press(Action::Down));
+			}
+			PT_CHECK(press(Action::Confirm) && !menus->team()->menu);
+		};
+		PT_CHECK(press(std::nullopt) && menus->team() && menus->party() == 0u);
+		if (leave) {
+			take(0, 0);
+			PT_CHECK(press(Action::Cancel) && !menus->team() && !menus->party());
+			PT_CHECK((*game)->scripts().teamPick && (*game)->scripts().teamPick->empty() && errors.empty());
+			continue;
+		}
+		PT_CHECK(press(Action::Confirm) && (items() == Items{TeamItem::Enter, TeamItem::Summary, TeamItem::Cancel}));
+		PT_CHECK(press(Action::Confirm) && (picks() == std::vector<std::uint8_t>{0}));
+		PT_CHECK(press(Action::Confirm) && (items() == Items{TeamItem::Remove, TeamItem::Summary, TeamItem::Cancel}));
+		PT_CHECK(press(Action::Cancel) && !menus->team()->menu && menus->party() == 0u);
+		to(2);
+		PT_CHECK(press(Action::Confirm) && (items() == Items{TeamItem::Summary, TeamItem::Cancel}) && press(Action::Cancel));
+		take(3, 0);
+		take(1, 0);
+		PT_CHECK((picks() == std::vector<std::uint8_t>{0, 3, 1}));
+		to(5);  // CONFIRM, the stop after the five members
+		PT_CHECK(press(Action::Confirm) && menus->team()->refusal == apps::TeamRefusal::SameSpecies);
+		PT_CHECK(std::ranges::count(menus->sounds(), apps::kBuzzerSound) == 1);
+		PT_CHECK(press(Action::Down) && !menus->team()->refusal && menus->party() == 5u);
+		take(3, 0);  // NO ENTRY: the later picks move up
+		PT_CHECK((picks() == std::vector<std::uint8_t>{0, 1}));
+		to(5);
+		PT_CHECK(press(Action::Confirm) && menus->team()->refusal == apps::TeamRefusal::TooFew && press(Action::Confirm));
+		take(4, 0);
+		const input::Pointer onConfirm{std::array<float, 2>{232.0F / 256.0F, 152.0F / 192.0F}, true, true, false};
+		PT_CHECK(press(std::nullopt, onConfirm) && !menus->team() && !menus->party() && errors.empty());
+		const auto &s = (*game)->scripts();
+		PT_CHECK(!s.teamPickScreen && (s.teamPick == std::vector<std::uint8_t>{0, 1, 4}));
+	}
+	// The picture: CONFIRM's box lit on its stop and CANCEL's not; the labels where the HP is, the order for a pick.
+	auto partyArt = apps::readPartyArt(tree);
+	auto teamArt = partyArt ? apps::readTeamArt(tree, partyArt->font, 3) : std::unexpected(partyArt.error());
+	PT_CHECK(teamArt && !teamArt->orders[0].empty() && !teamArt->confirm.empty());
+	if (teamArt) {
+		const apps::PartyMemberShown shown{{}, std::nullopt, 50, 20, 20, 387, apps::HeldMark::None, true};
+		const std::vector<std::optional<apps::PartyMemberShown>> members{shown, shown};
+		const auto picture = [&](std::uint8_t cursor, std::vector<std::uint8_t> picked) {
+			render::Picture out = apps::partyPicture(*partyArt, members, cursor, {}, {}, nullptr, false, false, true);
+			apps::drawTeamLabels(out, *partyArt, *teamArt, members, picked);
+			apps::drawConfirmBox(out, *partyArt, *teamArt, cursor == members.size());
+			return out;
+		};
+		const auto boxes = [](const render::Picture &p) {
+			std::vector<std::uint8_t> out;  // the right column's two boxes, CONFIRM's over CANCEL's
+			for (std::uint32_t y = 140; y < 188; ++y) {
+				const std::size_t at = (std::size_t{y} * 256 + 208) * 4;
+				out.insert(out.end(), p.rgba.begin() + static_cast<std::ptrdiff_t>(at), p.rgba.begin() + static_cast<std::ptrdiff_t>(at + 48 * 4));
+			}
+			return out;
+		};
+		const render::Picture onConfirm = picture(2, {}), onCancel = picture(3, {}), onMember = picture(0, {});
+		PT_CHECK(boxes(onConfirm) != boxes(onCancel) && boxes(onConfirm) != boxes(onMember) && boxes(onCancel) != boxes(onMember));
+		PT_CHECK(onMember.rgba != picture(0, {1}).rgba && picture(0, {1}).rgba != picture(0, {0}).rgba);
+	}
+	std::printf("field_menu_test: 477's team pick enters, removes, refuses and confirms by key and mouse\n");
+}
+
 // 656's Day Care pick in play (party screen mode 18): the cursor starts on 656's slot; A on a member opens the menu
 // with the pick's word first, an egg's without it; the pick answers 657 with the member, B on the list with none.
 void dayCarePickInPlay(const rom::Image &image) {

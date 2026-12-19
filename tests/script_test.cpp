@@ -537,6 +537,22 @@ void pcScreen() {
 	PT_CHECK(script::start(u, one(file), {0, 0, 0}) && !script::step(u, commands, one(file), {}));
 }
 
+// 477's team pick: the screen closes with its size of distinct slots or with none; both kept by the save.
+void teamPick() {
+	script::ScriptState s;
+	PT_CHECK(!script::teamPicked(s, std::nullopt));
+	s.teamPickScreen = script::TeamPickAsk{3};
+	PT_CHECK(script::load(script::save(s)) == s);
+	PT_CHECK(!script::teamPicked(s, std::vector<std::uint8_t>{0, 2}) && s.teamPickScreen);
+	PT_CHECK(!script::teamPicked(s, std::vector<std::uint8_t>{0, 2, 2}) && s.teamPickScreen);
+	PT_CHECK(!script::teamPicked(s, std::vector<std::uint8_t>{0, 2, 6}) && s.teamPickScreen);
+	PT_CHECK(script::teamPicked(s, std::vector<std::uint8_t>{4, 0, 2}) && !s.teamPickScreen);
+	PT_CHECK((s.teamPick == std::vector<std::uint8_t>{4, 0, 2}) && script::load(script::save(s)) == s);
+	s.teamPickScreen = script::TeamPickAsk{2};
+	PT_CHECK(script::teamPicked(s, std::nullopt) && s.teamPick && s.teamPick->empty());
+	std::printf("script_test: the team pick's close and save\n");
+}
+
 int main() {
 	variablesAndFlags();
 	saveAndLoad();
@@ -549,6 +565,7 @@ int main() {
 	deterministic();
 	bagTests();
 	pcScreen();
+	teamPick();
 	playersRom();
 	return test::finish("script_test");
 }

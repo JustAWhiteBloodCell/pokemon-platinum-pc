@@ -344,7 +344,15 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			shown[medicine_->member]->hp = medicineHpShown(*medicine_);
 		}
 		const bool labelled = std::ranges::any_of(shown, [](const auto &m) { return m && m->able; });
-		const bool contest = labelled || (contestMenu_ && contestMenu_->dayCare);
+		const bool contest = (labelled && !team_) || (contestMenu_ && contestMenu_->dayCare);
+		if (team_ && (!teamArt_ || !teamDrawn_ || teamDrawn_->ask != team_->ask)) {
+			// The too-few message is by the team's size: read again for another size.
+			auto art = readTeamArt(*tree_, partyArt_.font, team_->ask.size);
+			if (!art) {
+				return std::unexpected(art.error());
+			}
+			teamArt_ = std::move(*art);
+		}
 		if (contest && !contestArt_) {
 			auto art = readContestArt(*tree_, partyArt_.font);
 			if (!art) {
@@ -355,16 +363,25 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		if (!partyDrawn_ || std::get<0>(*partyDrawn_) != *partyCursor_ || std::get<1>(*partyDrawn_) != shown ||
 			std::get<2>(*partyDrawn_) != frames || std::get<3>(*partyDrawn_) != give_ ||
 			std::get<4>(*partyDrawn_) != medicine_ || std::get<5>(*partyDrawn_) != teach_ || contestDrawn_ != contestMenu_ ||
-			!partyTexture_) {
+			teamDrawn_ != team_ || !partyTexture_) {
 			const std::vector<std::uint16_t> *prompt = give_ && giveArt_			   ? &giveArt_->prompt
 													   : medicine_ && medicineArt_ ? &medicineArt_->prompt
 													   : teach_ && machineArt_	   ? &machineArt_->prompt
 																				   : nullptr;
 			const bool picked = (give_ && give_->stage != GiveStage::Choosing) ||
 								(medicine_ && medicine_->stage != MedicineStage::Choosing) ||
-								(teach_ && teach_->stage > TeachStage::Choosing) || contestMenu_;
+								(teach_ && teach_->stage > TeachStage::Choosing) || contestMenu_ ||
+								(team_ && team_->menu);
 			render::Picture picture = partyPicture(partyArt_, shown, *partyCursor_, icons, frames, prompt, picked,
-												   contestMenu_.has_value());
+												   contestMenu_.has_value(), team_.has_value());
+			if (team_ && teamArt_) {
+				const std::size_t members = std::min<std::size_t>(shown.size(), kPartyPanels.size());
+				drawTeamLabels(picture, partyArt_, *teamArt_, shown, team_->picks);
+				drawConfirmBox(picture, partyArt_, *teamArt_, *partyCursor_ == members);
+				if (team_->refusal) {
+					drawTeamRefusal(picture, partyArt_, *teamArt_, *team_->refusal);
+				}
+			}
 			if (give_ && giveArt_ && itemMenuArt_) {
 				drawGive(picture, *giveArt_, *itemMenuArt_, partyArt_.font, partyArt_.box, *give_);
 			}
@@ -383,6 +400,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 				}
 			}
 			contestDrawn_ = contestMenu_;
+			teamDrawn_ = team_;
 			if (auto kept = keep(renderer, partyTexture_, picture); !kept) {
 				return std::unexpected(kept.error());
 			}
@@ -405,6 +423,22 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			const auto w = static_cast<float>((kMemberMenuColumns + 2) * 8), h = static_cast<float>((2 * rows.size() + 2) * 8);
 			overlays_.push_back({{256 - w, 192 - h}, {w, h}, memberTexture_.get()});
 		}
+		if (team_ && team_->menu && teamArt_) {
+			const auto rows = teamRows(*teamArt_, team_->menu->items);
+			if (teamWindowDrawn_ != team_->menu || !memberTexture_) {
+				// The member menu's texture: the menus are never open together.
+				render::Picture menu = contestMenuPicture(menu_, partyArt_, rows, team_->menu->cursor);
+				if (auto kept = keep(renderer, memberTexture_, menu); !kept) {
+					return std::unexpected(kept.error());
+				}
+				teamWindowDrawn_ = team_->menu;
+				contestWindowDrawn_.reset();
+				memberDrawn_.reset();
+			}
+			const auto w = static_cast<float>((kContestMenuColumns + 2) * 8);
+			const auto h = static_cast<float>((2 * rows.size() + 2) * 8);
+			overlays_.push_back({{256 - w, 192 - h}, {w, h}, memberTexture_.get()});
+		}
 		if (contestMenu_ && contestArt_) {
 			const auto rows = contestRows(*contestArt_, contestMenu_->able, contestMenu_->dayCare);
 			if (contestWindowDrawn_ != contestMenu_ || !memberTexture_) {
@@ -414,6 +448,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 					return std::unexpected(kept.error());
 				}
 				contestWindowDrawn_ = contestMenu_;
+				teamWindowDrawn_.reset();
 				memberDrawn_.reset();
 			}
 			const auto w = static_cast<float>((kContestMenuColumns + 2) * 8);

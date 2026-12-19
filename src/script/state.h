@@ -443,6 +443,10 @@ struct ScriptState {
 	bool partyScreen = false;
 	std::optional<std::uint8_t> partyPick;
 	std::optional<ContestPick> contestPick;  // from 404 until 405
+	// From 477's case 30 until whoever runs the party screen calls teamPicked, which sets the picks that 31 reads: the
+	// party slots in the order picked, or none when the screen was left.
+	std::optional<TeamPickAsk> teamPickScreen;
+	std::optional<std::vector<std::uint8_t>> teamPick;
 	// 187's naming screen, for a party member, or 625's, for the stone's word.
 	std::optional<Naming> naming;
 	// The stone's word (save section 10 + 0x734) that 625 writes and 626 buffers; none where no save is given.
@@ -556,6 +560,9 @@ Result<void> giftTaken(ScriptState &s, bool added);
 
 // Closes the starter screen 180 opened with the starter at `cursor` (0-2) picked.
 Result<void> chooseStarter(ScriptState &s, std::uint8_t cursor);
+
+// Closes 477's team pick with `slots` (ask.size distinct party slots, in the order picked), or none when it was left.
+Result<void> teamPicked(ScriptState &s, std::optional<std::vector<std::uint8_t>> slots);
 
 // Closes the party screen 677 opened with member `slot` picked, or none (403 then gives kNoPartyPick). With `summary`,
 // for 404's pick only and with a slot, the member was picked to see its summary (405's second variable 1).

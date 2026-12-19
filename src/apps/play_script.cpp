@@ -705,4 +705,14 @@ void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std
 	};
 }
 
+rom::Result<void> Game::chooseTeam(std::optional<std::vector<std::uint8_t>> slots) {
+	if (slots && std::ranges::any_of(*slots, [&](std::uint8_t slot) { return slot >= wild_.party.size(); })) {
+		return std::unexpected(Error{"the team pick: a slot past the party"});
+	}
+	if (auto chosen = script::teamPicked(scripts_, std::move(slots)); !chosen) {
+		return std::unexpected(Error{"the team pick: " + chosen.error().message});
+	}
+	return {};
+}
+
 }  // namespace pt::apps

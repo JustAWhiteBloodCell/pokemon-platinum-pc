@@ -537,6 +537,13 @@ struct ContestPick {
 	bool operator==(const ContestPick &) const = default;
 };
 inline constexpr std::size_t kContestMoves = 2;
+// 477's case 30 (the Battle Tower's team pick, party screen mode 0x11): `size` members to pick, none above
+// `levelCap`. Picks are party slots in the order picked; the screen's own SUMMARY stays inside it.
+struct TeamPickAsk {
+	std::uint8_t size = 0;
+	std::uint8_t levelCap = 100;
+	bool operator==(const TeamPickAsk &) const = default;
+};
 // What 404's screen checks of a member: whether it can fight (not an egg, HP not 0), its moves, and its ribbon word of
 // fields 123-154 (section C + 0x18, kRibbonRuns' third), where category c's four ribbons are bits 4c to 4c + 3.
 struct ContestEntrant {

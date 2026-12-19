@@ -268,7 +268,7 @@ void drawGenderSign(render::Picture &out, const PartyArt &art, bool female, std:
 render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<PartyMemberShown>> members,
 							 std::uint8_t cursor, std::span<const PartyIcon *const> icons,
 							 std::array<std::uint8_t, 6> frames, const std::vector<std::uint16_t> *prompt, bool picked,
-							 bool noPrompt) {
+							 bool noPrompt, bool confirmRow) {
 	std::array<PartyPanel, 6> panels{};
 	for (std::size_t n = 0; n < std::min<std::size_t>(members.size(), 6); ++n) {
 		if (const auto &m = members[n]) {
@@ -286,7 +286,8 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 		shown = members[n] ? n + 1 : shown;
 	}
 	// CANCEL's box, lit while the cursor is past the members.
-	drawCellAt(out, art.cancelBox.cells, cursor >= shown ? 1 : 0, art.cancelBox.tiles, art.spriteColors, kCancelBoxAt[0],
+	const std::size_t cancelStop = shown + (confirmRow ? 1 : 0);
+	drawCellAt(out, art.cancelBox.cells, cursor >= cancelStop ? 1 : 0, art.cancelBox.tiles, art.spriteColors, kCancelBoxAt[0],
 			 kCancelBoxAt[1]);
 	// CANCEL, centred in its window of 5 x 2 tiles at tile (26, 21).
 	std::int64_t width = 0;
@@ -389,7 +390,7 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 }
 
 input::Actions pointedParty(std::uint8_t &cursor, std::size_t members, input::Actions pressed,
-							 const input::Pointer &pointer) {
+							 const input::Pointer &pointer, bool confirmRow) {
 	// The panels are 16 x 6 tiles at kPartyPanels; CANCEL's box is centred on kCancelBoxAt, 48 x 24.
 	constexpr int kTile = 8, kPanelWidth = 16 * kTile, kPanelHeight = 6 * kTile, kBoxWidth = 48, kBoxHeight = 24;
 	const std::size_t shown = std::min<std::size_t>(members, kPartyPanels.size());
@@ -402,6 +403,10 @@ input::Actions pointedParty(std::uint8_t &cursor, std::size_t members, input::Ac
 	}
 	const pointing::Spot cancel{kCancelBoxAt[0] - kBoxWidth / 2, kCancelBoxAt[1] - kBoxHeight / 2, kBoxWidth, kBoxHeight};
 	if (!under && pointing::clickedIn(cancel, pointer)) {
+		under = shown + (confirmRow ? 1 : 0);
+	}
+	const pointing::Spot confirm{kConfirmBoxAt[0] - kBoxWidth / 2, kConfirmBoxAt[1] - kBoxHeight / 2, kBoxWidth, kBoxHeight};
+	if (!under && confirmRow && pointing::clickedIn(confirm, pointer)) {
 		under = shown;
 	}
 	if (under && (pointer.moved || pointer.clicked)) {

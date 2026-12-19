@@ -24,6 +24,7 @@
 #include "apps/fame_screen.h"
 #include "apps/fame_screen_save.h"
 #include "apps/party_screen_contest.h"
+#include "apps/party_screen_team.h"
 #include "apps/contest_view.h"
 #include "apps/hatch_screen.h"
 #include "apps/move_learn_view.h"
@@ -152,6 +153,9 @@ struct BoardArt {
 // The menus' sounds (play-audio.md, Menus): the field menu opening, its cursor moving, and an entry chosen or the
 // party screen's cursor moving or going back.
 inline constexpr std::uint16_t kOpenSound = 1533, kCursorSound = 1504, kChoiceSound = 1500;
+// A menu window at the picture's right, `columns` wide inside its frame: its width.
+inline constexpr int kTilePixels = 8;
+constexpr int rightWindowWidth(std::uint32_t columns) { return static_cast<int>(columns + 2) * kTilePixels; }
 
 // The menus over play's field (field-menus.md, In play): the YES/NO menu while the scripts wait for its answer, and the
 // signboard in the message box's place while one is built and a message is shown, and a script's fade over all of
@@ -250,6 +254,20 @@ public:
 	// 677's screen closed since the last call: the member picked, or none for CANCEL or B. The caller answers the
 	// script (Game::choosePartyMember).
 	[[nodiscard]] std::optional<std::optional<std::uint8_t>> takePartyPick() { return std::exchange(partyPick_, std::nullopt); }
+	// 477's team pick closed since the last call: the members in the order picked, or none for CANCEL or B. The
+	// caller answers the script (Game::chooseTeam).
+	[[nodiscard]] std::optional<std::optional<std::vector<std::uint8_t>>> takeTeamPick() {
+		return std::exchange(teamPick_, std::nullopt);
+	}
+	// The open team pick (field-menus.md, The Tower's team pick).
+	struct TeamOpen {
+		script::TeamPickAsk ask;
+		std::vector<std::uint8_t> picks;
+		std::optional<TeamMenu> menu;
+		std::optional<TeamRefusal> refusal;  // shown until the next press
+		bool operator==(const TeamOpen &) const = default;
+	};
+	[[nodiscard]] const std::optional<TeamOpen> &team() const { return team_; }
 	// Whether that pick was SUMMARY on 404's menu (field-menus.md, The contest's pick); false after the call.
 	[[nodiscard]] bool takePartySummary() { return std::exchange(partySummary_, false); }
 	// The member menu while it is open over the party screen.
@@ -463,6 +481,10 @@ private:
 	std::optional<ContestMenu> contestMenu_;
 	std::optional<std::optional<ContestMenu>> contestDrawn_;  // the menu the party's picture was drawn with
 	std::optional<ContestMenu> contestWindowDrawn_;           // the menu in memberTexture_
+	std::optional<TeamOpen> team_, teamDrawn_;  // teamDrawn_: as the party's picture was drawn
+	std::optional<TeamMenu> teamWindowDrawn_;   // the menu in memberTexture_
+	std::optional<TeamArt> teamArt_;            // read as 477's screen is first drawn
+	std::optional<std::optional<std::vector<std::uint8_t>>> teamPick_;  // its answer, until stepMenusInPlay takes it
 	std::optional<std::pair<sim::PartyUse, std::uint8_t>> picked_;
 	std::vector<formats::Message> moveNames_;  // bank 648
 	std::shared_ptr<const render::Texture> memberTexture_;
@@ -555,6 +577,9 @@ private:
 	void openScreens(const Game &game);
 	bool stepScreens(const Game &game, const input::Actions &pressed, const input::Actions &held);
 	bool stepPartyAndBag(const Game &game, const input::Actions &pressed);
+	// 477's team pick (field_menu_team.cpp): opened as the script asks, then a frame of it while it is open.
+	void openTeam(const Game &game);
+	bool stepTeam(const Game &game, const input::Actions &pressed);
 	void takeBoxes(const Game &game);
 	bool stepFieldMenuOpen(const Game &game, const input::Actions &pressed);
 	rom::Result<void> openHatch(const Game &game);

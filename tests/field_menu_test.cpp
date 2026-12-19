@@ -260,6 +260,7 @@ void playersRom() {
 	optionsInPlay(*image);
 	partyPickInPlay(*image);
 	contestPickInPlay(*image);
+	teamPickInPlay(*image);
 	dayCarePickInPlay(*image);
 	namingInPlay(*image);
 	itemMenuInPlay(*image);

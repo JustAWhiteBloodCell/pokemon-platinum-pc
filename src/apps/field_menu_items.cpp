@@ -23,10 +23,6 @@ namespace pt::apps {
 
 namespace {
 
-// A menu window at the picture's right, `columns` wide inside its frame: its width.
-constexpr int kTilePixels = 8;
-constexpr int rightWindowWidth(std::uint32_t columns) { return static_cast<int>(columns + 2) * kTilePixels; }
-
 // The bag's and the party screen's YES/NO window, at tile (23, 13) (pocket_screen_menu.h): its row under the mouse.
 std::optional<std::size_t> yesNoRow(const input::Pointer &pointer) {
 	return pointing::rowAt(pointer, (kTrashYesNoColumn - 1) * kTilePixels, (kTrashYesNoRow - 1) * kTilePixels,
@@ -401,6 +397,11 @@ void FieldMenus::takeParty(const Game &game) {
 		teachFits_[n] = game.machineFit(static_cast<std::uint8_t>(n), teach_->item);
 	}
 	letterFrames_ = sim::options::letterFrames(sim::options::fromWord(game.scripts().options).at(sim::options::Row::TextSpeed));
+	for (std::size_t n = 0; team_ && n < std::min<std::size_t>(party.size(), members_.size()); ++n) {
+		if (members_[n]) {
+			members_[n]->able = teamPickable(party[n], team_->ask, game.frontierBanned());
+		}
+	}
 	if (picking_ && !game.scripts().partyScreen) {
 		// A state loaded without 677's screen closes it.
 		partyCursor_.reset();
@@ -412,6 +413,9 @@ void FieldMenus::takeParty(const Game &game) {
 // The bag and its messages and windows, then the party's menus, take the frame while open.
 bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed) {
 	const auto &party = game.wild().party;
+	if (stepTeam(game, pressed)) {
+		return true;
+	}
 	if (pockets_ && bagMessage_) {
 		if (input::has(pressed, input::Action::Confirm) || input::has(pressed, input::Action::Cancel) ||
 			(pointer_.clicked && pointer_.at)) {

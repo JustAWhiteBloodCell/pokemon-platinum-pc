@@ -187,6 +187,7 @@ void FieldMenus::openScreens(const Game &game) {
 			autographError_ = art.error();
 		}
 	}
+	openTeam(game);
 	if (game.scripts().partyScreen && !partyCursor_ && !partyPick_) {
 		// 677 opens the party screen over the field, the script waiting for its pick (field-menus.md, Picking a member);
 		// 656's starts on its slot.

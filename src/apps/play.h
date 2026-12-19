@@ -145,6 +145,11 @@ public:
 	// goes on at the next step. Refused with no screen open or a slot past the party. `summary`: 404's SUMMARY was
 	// chosen, which 405 gives; refused without a slot or outside 404's screen.
 	[[nodiscard]] rom::Result<void> choosePartyMember(std::optional<std::uint8_t> slot, bool summary = false);
+	// 477's team pick closes with `slots`, the party members in the order picked, or none when it was left
+	// (script::teamPicked). Refused with no pick open, a slot past the party, or not the team's size of slots.
+	[[nodiscard]] rom::Result<void> chooseTeam(std::optional<std::vector<std::uint8_t>> slots);
+	// The species the Battle Frontier does not take (ARM9's list, field-menus.md, The Tower's team pick).
+	std::span<const std::uint16_t> frontierBanned() const { return frontierBanned_; }
 	// 187's naming screen closes with `name` (character codes): none, or only spaces, keeps the member's nickname;
 	// another becomes it (script::nameChosen; script-commands/100-199.md, Command 187). 625's screen closes the same
 	// way, the stone's word in place of a nickname (script-commands/600-699.md, Command 625).
@@ -426,6 +431,7 @@ private:
 	std::vector<std::uint32_t> recordCaps_;   // 485's cap for each game record, from the ARM9 code
 	std::vector<std::uint16_t> prizes_;       // 678's prize table, from the ARM9 code
 	std::vector<std::uint16_t> accessoryFinds_;  // 535's table, from the ARM9 code
+	std::vector<std::uint16_t> frontierBanned_;
 	std::array<std::uint16_t, formats::kGardenSpecies> gardenSpecies_{};  // 492's and 493's (arc/encdata_ex.narc)
 	std::vector<std::uint16_t> ribbonFields_; // 560's and 561's ribbon table, from the ARM9 code
 	std::vector<script::RematchRow> rematchRows_;  // 155's table, from overlay 5

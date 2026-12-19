@@ -65,8 +65,13 @@ inline constexpr std::array<std::array<std::uint8_t, 2>, 6> kPartyPanels{{{0, 0}
 // The mouse on the members (controls.md, Party, bag, Pokédex, boxes, the trainer card): moving over a member's panel
 // puts the cursor there; a click on one, or on CANCEL's box (the stop after the members), puts it there and presses
 // Confirm. `members`: how many panels hold one.
+// 477's CONFIRM box (party_screen_team.h): CANCEL's sprite a box higher, its centre here (a `guess`: the explainer did
+// not find where the game draws it).
+inline constexpr std::array<std::int32_t, 2> kConfirmBoxAt{232, 152};
+// With `confirmRow` (477's team pick), CONFIRM's box (party_screen_team.h) is the stop after the members and
+// CANCEL's the one after it.
 [[nodiscard]] input::Actions pointedParty(std::uint8_t &cursor, std::size_t members, input::Actions pressed,
-										  const input::Pointer &pointer);
+										  const input::Pointer &pointer, bool confirmRow = false);
 
 // The mark of a member's held item: the mark's cell 0 for an item, 1 for Mail.
 enum class HeldMark : std::uint8_t { None, Item, Mail };
@@ -118,11 +123,12 @@ void drawGenderSign(render::Picture &out, const PartyArt &art, bool female, std:
 // (open on the cursor) and their icons (`icons[n]`, in frame `frames[n]`) over it, then the held-item marks with
 // their top left 8 below each icon's centre, where it sits unchosen. `prompt`, the box's words when not the art's;
 // `picked`, the member at the cursor is picked: the cursor's frame takes the next colour row (grey for orange).
-// `noPrompt`: the box is not drawn (404's question replaces it, field-menus.md, The contest's pick).
+// `noPrompt`: the box is not drawn (404's question replaces it, field-menus.md, The contest's pick). `confirmRow`: the
+// stop past the members is CONFIRM's (drawConfirmBox), CANCEL's box lit only on the stop after it.
 [[nodiscard]] render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<PartyMemberShown>> members,
 										   std::uint8_t cursor, std::span<const PartyIcon *const> icons = {},
 										   std::array<std::uint8_t, 6> frames = {},
 										   const std::vector<std::uint16_t> *prompt = nullptr, bool picked = false,
-										   bool noPrompt = false);
+										   bool noPrompt = false, bool confirmRow = false);
 
 }  // namespace pt::apps

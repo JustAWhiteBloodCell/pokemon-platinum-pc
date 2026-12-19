@@ -759,6 +759,33 @@ with bank 453's entry 0x97 in place of ENTER; an egg's menu has only SUMMARY and
 screen with the member, B on the list with none; 657 tells them apart. `tools/harness/day_care_pick.py` confirms the
 answers. The game asks before it picks a member that holds a Ball Capsule; the engine does not (O214).
 
+### The Tower's team pick
+
+Command 477's case 30 (the Battle Tower) opens the screen in the game's mode 0x11 with `ScriptState::teamPickScreen`:
+the team's size and a level cap of 100 (`script::TeamPickAsk`). `apps::FieldMenus` steps it in `field_menu_team.cpp`;
+its parts are `src/apps/party_screen_team.*`. All of it is the explainer's reading of the game's code (`likely`), not
+yet compared with the game in the harness; the words are bank 453's.
+
+- A member may be picked unless it is an egg, its level is over the cap, or its species is one of the 18 in ARM9's
+  list at offset 0xF05BE (`Game::frontierBanned`). Each panel shows, where the HP is, its order in the team (entries
+  0xA9 to 0xAE), else 0xA7 for one that may be picked and 0xA8 for one that may not.
+- A on a member plays 0x614 and opens the contest pick's menu: ENTER (0x9A), SUMMARY (0x92) and CANCEL (0x98); NO
+  ENTRY (0x9B) in place of ENTER for a picked member; SUMMARY and CANCEL only for one that may not be picked. ENTER
+  puts the member last in the team; NO ENTRY takes it out and the later ones move up (a `guess`: the game's order
+  of its pick bytes is not traced). SUMMARY only closes the menu: play has no summary screen (O190).
+- The cursor's stops past the members are CONFIRM (entry 0) and CANCEL. CONFIRM's box is CANCEL's sprite a box higher,
+  at (232, 152) (a `guess`: where the game draws it is not read). A on CONFIRM checks the team: too few picks gives
+  the message by the size (0x6B for 2, 0x77 to 0x7A for 3 to 6, 0x1D else), then two of a species 0xB6, then two
+  holding the same item 0xB7, each with the buzzer (0x5F2); the screen stays, the message until the next key or
+  click. A team that passes plays 0x614 and closes the screen with the picks (`Game::chooseTeam`,
+  `script::teamPicked`). B, or A on CANCEL, closes it with none at once, the picks dropped.
+- The mouse: a panel, CONFIRM's box or CANCEL's puts the cursor there and a click presses A on it; the menu's rows
+  as the contest pick's. The refusal's window is ours, 22 tiles wide from tile column 2, its frame touching the boxes.
+
+Not done (O240): the game's prompt for the mode, the pictures compared with the game's, and the harness runs the
+explainer named (the labels' window over the HP, the menu's words, too few picks, B, SUMMARY's return to the screen
+with the cursor and picks kept).
+
 ### Giving an item
 
 GIVE in the field bag's item menu opens the party screen in its give mode over the bag (`apps::Give`,

@@ -271,6 +271,16 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"the Pokémon Mansion's garden: " + mansion.error().message});
 	}
 	game->gardenSpecies_ = *mansion;
+	// The Frontier's banned species: 18 u16 in ARM9 (the explainer's reading, `likely`).
+	constexpr rom::CodeTable kFrontierBanned{std::nullopt, 0xF05BE};
+	constexpr std::size_t kFrontierBannedCount = 18;
+	auto banned = rom::codeAt(image, kFrontierBanned, kFrontierBannedCount * sizeof(std::uint16_t));
+	if (!banned) {
+		return std::unexpected(Error{"the Frontier's banned species: " + banned.error().message});
+	}
+	for (std::size_t k = 0; k < kFrontierBannedCount; ++k) {
+		game->frontierBanned_.push_back(rom::le16(*banned, 2 * k));  // codeAt gave all of them
+	}
 	auto zoneBytes = formats::readZoneBytes(image);
 	if (!zoneBytes) {
 		return std::unexpected(Error{"the zones' header bytes: " + zoneBytes.error().message});
