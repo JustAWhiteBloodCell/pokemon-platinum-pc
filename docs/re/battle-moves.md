@@ -2392,8 +2392,8 @@ cures. The AI has no flag 0 block for it; flag 2 gives -5 when neither the AI's 
 poisoned, burned, paralysed or well, against the player's Tackle: 14 cases, 56 of 56 turns the same. With one pass,
 11 of 24; with the status kept, 19 of 29.
 
-**Not measured:** the player's Heal Bell (refused: the battle does not hold the player's bench); a trainer's (its AI
-is refused); a double battle; Soundproof; Nightmare (refused); a benched Soundproof member (`guess`: cured).
+**Not measured:** the player's Heal Bell (refused: the battle does not hold the player's bench); a trainer's under
+flag 2 (battle-doubles.md, Heal Bell); Soundproof; Nightmare (refused); a benched Soundproof member (`guess`: cured).
 
 ## Embargo
 

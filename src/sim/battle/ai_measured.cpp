@@ -72,7 +72,8 @@ constexpr std::uint32_t kKnockOutFlags = aiFlag::kChantFlags | aiFlag::mask(aiFl
                                          aiFlag::mask(aiFlag::Bit::Flag4);
 constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 100> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 101> kMeasuredFlags{{
+	{Effect::HealBell, kBasicFlags},  // battle-doubles.md, Heal Bell: no block under flags 0, 1 and 7
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
 	{Effect::Endure, kChantExpertFlags},  // battle-moves.md, Endure
@@ -190,7 +191,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 100> kMeasuredFlags{{
 constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic,
                                       Effect::Yawn};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
-constexpr std::array kStatusMeasured{Effect::Attract, Effect::DestinyBond, Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
+constexpr std::array kStatusMeasured{Effect::HealBell, Effect::Attract, Effect::DestinyBond, Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
                                      Effect::Bide, Effect::SuperFang, Effect::Wish, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
                                      Effect::Embargo, Effect::Foresight, Effect::MeanLook, Effect::Haze,
                                      Effect::Imprison, Effect::MiracleEye, Effect::Conversion2,

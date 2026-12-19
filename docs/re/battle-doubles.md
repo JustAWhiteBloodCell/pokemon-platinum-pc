@@ -287,6 +287,14 @@ Guard Swap) on the battler chosen as the target. `confirmed` by `battle_doubles.
 beside Tackle against the foes' Growl and Leer, and Magnemite's with the player battlers' Growl and Leer, six turns: 12
 cases, 72 of 72 turns the same, Magnemite choosing each move 18 times. With the stages not swapped, 26 of 72.
 
+**Heal Bell.** In a double battle Heal Bell (battle-moves.md, Heal Bell) clears the partner's status word too, if
+the partner is on the field. The trainer AI has no block for it under flags 0, 1 and 7. `confirmed` by
+`battle_doubles.py`'s healbell cases: Magnemite's beside Tackle, burned or well, with Ralts poisoned beside Tackle and
+Growl, six turns: 8 cases, 48 of 48 turns the same, Heal Bell chosen 10 times. With the partner not cured, 42 of 48.
+
+**Not measured, refused by the engine:** the player's side, a multi battle, a Soundproof user or partner, and the AI
+under flag 2.
+
 ## Multi battles
 
 Command 672 (Jubilife's script 4) starts a battle of type 0x4B: the player and a partner trainer against two

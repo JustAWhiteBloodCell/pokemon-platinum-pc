@@ -355,4 +355,33 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 	return true;
 }
 
+// Heal Bell (battle-moves.md, Heal Bell): no test that it fails; the user's status word is cleared, in a double
+// battle the partner's too (battle-doubles.md, Heal Bell), then each member of its party off the field; two passes,
+// as Refresh when it cures. Not the player's side, whose bench the battle does not hold, nor a multi battle's.
+Result<void> playHealBell(Context &c) {
+	BattleState &s = c.state;
+	if (c.who % kSides == 0 || s.multi) {
+		return fail("battle: Heal Bell by the player's side or in a multi battle is not measured");
+	}
+	const auto partner = static_cast<std::uint8_t>(c.who ^ kSides);
+	const bool beside = s.count == kDoubleCount && s.battlers[partner].hp != 0;
+	if (s.battlers[c.who].ability == Ability::Soundproof ||
+	    (beside && s.battlers[partner].ability == Ability::Soundproof)) {
+		return fail("battle: Heal Bell with Soundproof is not measured");
+	}
+	s.battlers[c.who].status = 0;
+	if (beside) {
+		s.battlers[partner].status = 0;
+	}
+	for (std::uint8_t i = 0; i < s.reserves; ++i) {
+		s.reserve[i].status = 0;
+	}
+	pass(s);  // its message, with a status to cure or none
+	Action a = actionOf(c, c.who);
+	a.hit = true;
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 }  // namespace pt::sim::battle

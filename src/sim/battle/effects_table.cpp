@@ -47,7 +47,7 @@ const Family kToxicSpikesFamily{.handler = playToxicSpikes, .foeSide = true};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kRefreshFamily{.handler = playRefresh, .user = true};
-const Family kHealBellFamily{.handler = playHealBell, .userSide = true, .battles = Battles::Singles};
+const Family kHealBellFamily{.handler = playHealBell, .userSide = true};
 const Family kEmbargoFamily{.handler = playEmbargo, .chosen = true, .aimed = true};
 const Family kSubstituteFamily{.handler = playSubstitute, .user = true};
 const Family kSketchFamily{.handler = playSketch, .chosen = true, .aimed = true};

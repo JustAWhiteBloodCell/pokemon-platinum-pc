@@ -1004,6 +1004,15 @@ CASES.update({
 # player battlers start burned and its foes poisoned.
 DRAGON_RAGE, SOFT_BOILED, FURY_CUTTER, REFRESH, ACUPRESSURE = 82, 135, 210, 287, 367
 BURNED, POISONED = bytes([0x10, 0, 0, 0]), bytes([0x08, 0, 0, 0])
+# Heal Bell (215, effect 102; battle-doubles.md, Heal Bell) for Magnemite beside Tackle, burned, with Ralts poisoned
+# beside Tackle and Growl, or Ralts alone poisoned. Six turns at 300 HP.
+HEAL_BELL = 215
+CASES.update({
+	**{f"healbell-foes{k}": Case((0xC2200000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                             {**PLAYER, **moves(1, HEAL_BELL, 33), **moves(3, 33, 45), **SOLID,
+	                              **({} if k % 2 else {(1, STATUS): BURNED}), (3, STATUS): POISONED})
+	   for k in range(8)},
+})
 HALF = {(i, HP): u16(500) for i in range(4)}
 SURVEY2_EXTRA = {"softboiled": HALF, "refresh": {(0, STATUS): BURNED, (2, STATUS): BURNED,
                                                  (1, STATUS): POISONED, (3, STATUS): POISONED}}

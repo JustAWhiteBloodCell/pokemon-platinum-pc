@@ -184,29 +184,6 @@ Result<void> playRefresh(Context &c) {
 	return {};
 }
 
-// Heal Bell (battle-moves.md, Heal Bell): no test that it fails; the user's status word is cleared, then
-// each member of its party off the field; two passes, as Refresh when it cures. A single battle only, and
-// not the player's, whose bench the battle does not hold.
-Result<void> playHealBell(Context &c) {
-	BattleState &s = c.state;
-	if (c.who % kSides == 0) {
-		return fail("battle: Heal Bell by the player's side is not measured");
-	}
-	if (c.state.battlers[c.who].ability == Ability::Soundproof) {
-		return fail("battle: Heal Bell with Soundproof is not measured");
-	}
-	s.battlers[c.who].status = 0;
-	for (std::uint8_t i = 0; i < s.reserves; ++i) {
-		s.reserve[i].status = 0;
-	}
-	pass(s);  // its message, with a status to cure or none
-	Action a = actionOf(c, c.who);
-	a.hit = true;
-	c.turn.actions.push_back(a);
-	pass(s);
-	return {};
-}
-
 // Embargo (battle-moves.md, Embargo): the accuracy draw; it fails at a target already under it or with
 // Multitype; else five turns. No draw of its own.
 Result<void> playEmbargo(Context &c) {
