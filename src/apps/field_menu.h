@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "apps/pointing_script.h"
 #include "apps/party_give.h"
 #include "apps/party_machine.h"
 #include "apps/party_medicine.h"
@@ -326,6 +327,8 @@ public:
 	void setControlsHint(std::string_view hint);
 	// Whether the Options screen asked for the controls screen since the last call.
 	[[nodiscard]] bool takeControlsAsked();
+	// Where a script's menu was last drawn, for the mouse (pointing_script.h).
+	[[nodiscard]] ScriptMenuPlace scriptMenuPlace() const { return {scriptMenuAt_, scriptMenuExtent_, listTop_}; }
 	[[nodiscard]] std::optional<std::uint16_t> takeOptions() { return std::exchange(optionsChosen_, std::nullopt); }
 	// Whether a screen that closed the field (the bag, the party, the Pokédex, the trainer card, the options) closed
 	// since the last call: the field starts again (Game::fieldStarted).

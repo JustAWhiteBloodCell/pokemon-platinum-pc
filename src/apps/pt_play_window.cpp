@@ -231,6 +231,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	bool broken = false;  // the rules failed: the field waits until they are fixed
 	bool fieldHadStep = true;  // the field had the last step: no screen covers it, so the Pokétch may step
 	bool confirm = false;  // pressed, for the next step: a picture with no step keeps it
+	apps::ScriptPointer scriptPointer;
 	std::string scriptError;
 	std::vector<std::string> menuErrors;
 	using input::Action;
@@ -424,8 +425,13 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 								   std::fprintf(stderr, "pt_play: Y: %s\n", used.error().message.c_str());
 							   }
 						   }
-						   return game.step(touring ? tour.next(game.state()) : panelFocused ? sim::FieldInput{} : input,
-											std::exchange(confirm, false),
+						   sim::FieldInput told = touring ? tour.next(game.state()) : panelFocused ? sim::FieldInput{} : input;
+						   if (!touring && !panelFocused) {
+							   // The mouse on the script's prompts, as the keys they take (controls.md, Text and choices).
+							   scriptPointer.point(game.scripts(), menus->scriptMenuPlace(), std::exchange(pointer, {}));
+							   scriptPointer.step(game.scripts(), told, confirm);
+						   }
+						   return game.step(told, std::exchange(confirm, false),
 											!panelFocused && input::has(controls->held(), Action::Confirm));
 					   }();
 					   !stepped) {

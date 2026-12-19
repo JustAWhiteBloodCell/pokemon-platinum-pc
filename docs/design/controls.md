@@ -145,12 +145,11 @@ keyboard, mouse and gamepad; touch-only things of the game get an action or a cl
 from the game's state, never from the lower screen's picture.
 
 The README's Controls row counts the seven parts below, each done when it works as its paragraph says, with the
-keyboard, the mouse and the pad. 6 of 7 are done: the engine's controls screen, names, the touches the game asks
-for, battle commands, the party, bag, Pokédex, boxes and trainer card (below), and the Pokétch: its panel in play and its 23 apps, each with a test (`poketch_screen_test`,
-`watch_test`, `play_saves_test`), paging and the pedometer checked on the DS ([poketch.md](poketch.md), Harness
-checks); its panel keeps the engine's colours whatever the color changer keeps (O91). Not done:
-- text and choices: the field's yes/no and choice menus are drawn beside the box on the main picture
-  (field-menus.md), but which prompts the game puts on its lower screen is not surveyed.
+keyboard, the mouse and the pad. All 7 are done: the engine's controls screen, names, the touches the game asks
+for, battle commands, the party, bag, Pokédex, boxes and trainer card, text and choices (below), and the Pokétch:
+its panel in play and its 23 apps, each with a test (`poketch_screen_test`, `watch_test`, `play_saves_test`),
+paging and the pedometer checked on the DS ([poketch.md](poketch.md), Harness checks); its panel keeps the engine's
+colours whatever the color changer keeps (O91). None is yet checked with a real mouse in a window.
 
 - **Battle commands.** Fight, Bag, Pokémon and Run as a menu in a corner over the battle; moves as a list with type,
   PP and the game's effectiveness text where the game shows it. Directions move the choice, `confirm` and `cancel`
@@ -190,6 +189,22 @@ checks); its panel keeps the engine's colours whatever the color changer keeps (
   synthetic input, and in play by `field_menu_test` (`teachByMouse`); not yet with a real mouse in a window.
 - **Text and choices.** Dialogue stays in the game's box on the main picture; yes/no and multiple choice prompts that
   the game puts on the lower screen move beside the box.
+
+  Surveyed: the field puts none of its prompts on the lower screen. `tools/harness/lower_screen_prompts.py`
+  (`confirmed`) runs a script's message, 62's YES/NO and a choice menu of 64, 66 and 67 from the house state: every
+  window the game adds goes through its window adder (0x0201A7E8) on layer 3, the main engine's, and POWCNT1's bit 15
+  stays 1, the main engine on the upper screen (GBATEK). The explainer's reading (`likely`): all the field's message,
+  sign, YES/NO, choice and list windows (the PC's menus and the tutors' lists among them) are on layer 3; the only
+  field window on the lower screen is the Underground radar's message box, which asks nothing. Screens of their own
+  (the Wi-Fi Club, the globe, trades, battle videos) are not the field's prompts and are not counted here.
+
+  How (built): the prompts are drawn beside the box as the game draws them on the upper screen
+  ([field-menus.md](field-menus.md), Script menus), and the mouse works on them there (`apps::ScriptPointer`,
+  src/apps/pointing_script.h). A script's cursor moves only on a direction pressed, so the pointer gives the field's
+  step what the keys would: moving over a row of the YES/NO or of a menu (72's columns and 68's list included) aims
+  the cursor there, and the step presses a direction toward it every other step; a click also presses A once the
+  cursor is there. While a message is open with no menu, a click presses A. A direction from the keys drops the aim.
+  Tested in `pointing_test` (`scriptPrompts`) on synthetic script states.
 - **Engine.** Speed, render mode, screens and saves in a small overlay; the controls screen (above) rebinds by
   pressing the new control.
 - **Names.** Built: the naming screen ([intro.md](intro.md)) takes letters, digits and space typed on the keyboard,
