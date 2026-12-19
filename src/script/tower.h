@@ -22,17 +22,20 @@ enum class TowerCase : std::uint16_t {
 	KeepChallenge = 39,  // the challenge record from the block: as 132 0x27
 	FoeLook = 41,     // foe V's look, as the Frontier's 132 0x29
 	Partner = 51,     // those bits
+	PickTeam = 30,    // the party screen's team pick, waited on
+	TakeTeam = 31,    // the picks into W: R 1, or 0 when the screen was left
+	CheckTeam = 32,   // R 1 when two picks share a species, else 2 when two hold the same item, else 0
 	Trainers = 52,    // the set's seven trainers, drawn by the Tower's generator
 	Slot = 53,        // party slot V
 	Seed = 57,        // the generator from the day's seed
 	ClearLink = 58,   // the link message's 0x46 bytes cleared (the engine keeps none)
 	NoBlock = 100,    // 1 when there is no work block
 };
-inline constexpr std::array<TowerCase, 17> kMadeTowerCases{
-	TowerCase::Unsaved,    TowerCase::SaveReturn, TowerCase::ClearReturn, TowerCase::SetOver,  TowerCase::SetLost,    TowerCase::SetWon,
-	TowerCase::KeepChallenge, TowerCase::FoeLook,  TowerCase::Mode,     TowerCase::Print,      TowerCase::SetPartner,
-	TowerCase::Partner,    TowerCase::Trainers,    TowerCase::Slot,     TowerCase::Seed,       TowerCase::ClearLink,
-	TowerCase::NoBlock};
+inline constexpr std::array<TowerCase, 20> kMadeTowerCases{
+	TowerCase::Unsaved, TowerCase::PickTeam, TowerCase::TakeTeam, TowerCase::CheckTeam, TowerCase::SaveReturn,
+	TowerCase::ClearReturn, TowerCase::SetOver, TowerCase::SetLost, TowerCase::SetWon, TowerCase::KeepChallenge,
+	TowerCase::FoeLook, TowerCase::Mode, TowerCase::Print, TowerCase::SetPartner, TowerCase::Partner,
+	TowerCase::Trainers, TowerCase::Slot, TowerCase::Seed, TowerCase::ClearLink, TowerCase::NoBlock};
 
 // The set is over (bit 0 of W + 0x10) once past its seventh battle; 477 35 and 132 0x23 set the bit and give it.
 constexpr bool towerSetOver(std::uint8_t &flags, std::uint8_t battle) {
@@ -93,6 +96,8 @@ struct TowerWork {
 	std::uint16_t streak = 0;      // + 0x1A, the mode's current streak when one runs
 	std::uint16_t setsPlayed = 0;  // + 0x1C, the mode's counter in the points record
 	std::array<std::uint8_t, kTowerSlots> slots{kNoTowerSlot, kNoTowerSlot, kNoTowerSlot, kNoTowerSlot};  // + 0x2A
+	std::array<std::uint16_t, kTowerSlots> species{};  // + 0x2E, the picked members' (477 31)
+	std::array<std::uint16_t, kTowerSlots> items{};    // + 0x36, their held items
 	std::array<std::uint16_t, kTowerTrainers> trainers{};  // + 0x3E, the set's trainers, kNoTowerTrainer not drawn
 	std::array<TowerFoe, kTowerFoes> foes{};               // + 0x78, the battle's foes, 0x110 bytes each in the game
 	bool operator==(const TowerWork &) const = default;

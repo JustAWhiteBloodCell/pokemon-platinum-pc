@@ -66,6 +66,12 @@ void saveTower(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const std::uint8_t v : w.slots) {
 		put(out, v, 1);
 	}
+	for (const std::uint16_t v : w.species) {
+		put(out, v, 2);
+	}
+	for (const std::uint16_t v : w.items) {
+		put(out, v, 2);
+	}
 	for (const std::uint16_t v : w.trainers) {
 		put(out, v, 2);
 	}
@@ -108,6 +114,12 @@ Result<void> loadTower(Reader &r, ScriptState &s) {
 	w.setsPlayed = static_cast<std::uint16_t>(r.get(2));
 	for (std::uint8_t &v : w.slots) {
 		v = static_cast<std::uint8_t>(r.get(1));
+	}
+	for (std::uint16_t &v : w.species) {
+		v = static_cast<std::uint16_t>(r.get(2));
+	}
+	for (std::uint16_t &v : w.items) {
+		v = static_cast<std::uint16_t>(r.get(2));
 	}
 	for (std::uint16_t &v : w.trainers) {
 		v = static_cast<std::uint16_t>(r.get(2));

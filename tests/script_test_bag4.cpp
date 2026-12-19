@@ -659,4 +659,43 @@ void bag4() {
 			PT_CHECK(script::load(script::save(s)) == s);
 		}
 	}
+	// 477 30, 31 and 32 (tools/harness/script_tower_team.py): the team pick waited on, then taken into W and checked;
+	// the party is 387 and 390 holding item 17, then 387 and 393 holding none.
+	{
+		struct Case {
+			std::optional<std::vector<std::uint8_t>> picks;
+			std::uint16_t taken, checked;
+		};
+		const std::array<Case, 4> kCases{{{std::nullopt, 0, 1},
+										   {std::vector<std::uint8_t>{1, 0, 3}, 1, 2},
+										   {std::vector<std::uint8_t>{0, 2, 3}, 1, 1},
+										   {std::vector<std::uint8_t>{3, 1, 2}, 1, 0}}};
+		Builder f(1);
+		f.entry(0);
+		f.op(475).u16(0).u16(0).op(477).u16(30).u16(0).u16(0x8000);
+		f.op(477).u16(31).u16(0).u16(0x8001).op(477).u16(32).u16(0).u16(0x8002).op(cmd::end);
+		const Blob file = f.done();
+		for (const Case &k : kCases) {
+			script::Input in;
+			in.towerPoints = std::array<std::uint8_t, script::kTowerPointsBytes>{};
+			in.frontierRecords = std::array<std::uint16_t, script::kFrontierRecordCount>{};
+			in.partyHeldSpecies = std::vector<std::uint16_t>{387, 390, 387, 393};
+			in.partyHeldItems = std::vector<std::uint16_t>{17, 17, 0, 0};
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+			PT_CHECK(s.teamPickScreen && s.teamPickScreen->size == 3 && script::variable(s, 0x8001) == 0);
+			PT_CHECK(script::step(s, commands, one(file), in) && s.teamPickScreen);
+			PT_CHECK(script::teamPicked(s, k.picks).has_value());
+			PT_CHECK(script::step(s, commands, one(file), in) && s.tower && !s.teamPick);
+			PT_CHECK(script::variable(s, 0x8001) == k.taken && script::variable(s, 0x8002) == k.checked);
+			if (k.picks && s.tower) {
+				for (std::size_t i = 0; i < k.picks->size(); ++i) {
+					const std::uint8_t slot = (*k.picks)[i];
+					PT_CHECK(s.tower->slots[i] == slot && s.tower->species[i] == (*in.partyHeldSpecies)[slot] &&
+							 s.tower->items[i] == (*in.partyHeldItems)[slot]);
+				}
+			}
+			PT_CHECK(script::load(script::save(s)) == s);
+		}
+	}
 }

@@ -300,9 +300,49 @@ Result<Flow> onFreeTower(Machine &m) {
 	return Flow::Continue;
 }
 
-// 477 (raw u16 S, value V, variable R): case S of the Tower's command. The engine keeps no work block yet, so case 100
-// gives 1; the cases the game leaves empty give 0 (the game's link-error check does nothing outside a link); a
-// case that needs the work block fails.
+// 477 31: the team picked at 30 into W (+ 0x2A slots, + 0x2E species, + 0x36 items); false when the screen was left.
+// The picks are dropped either way.
+bool takeTeam(Machine &m, TowerWork &w) {
+	std::optional<std::vector<std::uint8_t>> picks = std::move(m.state().teamPick);
+	m.state().teamPick.reset();
+	const auto &species = m.input().partyHeldSpecies;
+	const auto &items = m.input().partyHeldItems;
+	if (!picks || picks->size() != w.partySize || !species || !items) {
+		return false;
+	}
+	for (std::size_t i = 0; i < picks->size(); ++i) {
+		const std::uint8_t slot = (*picks)[i];
+		w.slots[i] = slot;
+		w.species[i] = slot < species->size() ? (*species)[slot] : 0;
+		w.items[i] = slot < items->size() ? (*items)[slot] : 0;
+	}
+	return true;
+}
+
+// 477 32: 1 when two picked members share a species, else 2 when two hold the same item (none not counted), else 0.
+std::uint16_t checkTeam(const TowerWork &w) {
+	constexpr std::uint16_t kSameSpecies = 1, kSameItem = 2;
+	const std::size_t n = std::min<std::size_t>(w.partySize, kTowerSlots);
+	for (std::size_t i = 0; i < n; ++i) {
+		for (std::size_t j = i + 1; j < n; ++j) {
+			if (w.species[i] == w.species[j]) {
+				return kSameSpecies;
+			}
+		}
+	}
+	for (std::size_t i = 0; i < n; ++i) {
+		for (std::size_t j = i + 1; j < n; ++j) {
+			if (w.items[i] != 0 && w.items[i] == w.items[j]) {
+				return kSameItem;
+			}
+		}
+	}
+	return 0;
+}
+
+// 477 (raw u16 S, value V, variable R): case S of the Tower's command on the work block 475 makes. Case 100 gives 1
+// when there is none; the cases the game leaves empty give 0 (the game's link-error check does nothing outside a
+// link); a case that needs the work block fails without one.
 Result<Flow> onTower(Machine &m) {
 	auto which = m.u16();
 	auto given = which ? values<1>(m) : std::unexpected(which.error());
@@ -356,6 +396,20 @@ Result<Flow> onTower(Machine &m) {
 		return Flow::Continue;
 	case TowerCase::Partner:
 		return setOut(tower->flags >> kPartnerShift & kPartnerBits);
+	case TowerCase::PickTeam: {
+		constexpr std::uint8_t kLevelCap = 100;
+		if (tower->partySize == 0 || tower->partySize > kTowerSlots) {
+			return fail(std::format("477 30: a team of {}", tower->partySize));
+		}
+		m.state().teamPickScreen = TeamPickAsk{tower->partySize, kLevelCap};
+		m.state().teamPick.reset();
+		m.context().until = Until::TeamPick;
+		return Flow::Yield;
+	}
+	case TowerCase::TakeTeam:
+		return takeTeam(m, *tower) ? setOut(1) : setOut(0);
+	case TowerCase::CheckTeam:
+		return setOut(checkTeam(*tower));
 	case TowerCase::Slot:
 		if (value >= kTowerSlots) {
 			return fail(std::format("477 53: no party slot {}", value));

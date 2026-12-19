@@ -298,6 +298,9 @@ Result<Next> afterTowerRecord(ScriptState &state, Context &, const Input &) {
 }
 Result<Next> afterScreen(ScriptState &state, Context &, const Input &) { return holdIf(state.screen.has_value()); }
 Result<Next> afterFrontier(ScriptState &state, Context &, const Input &) { return holdIf(state.frontier.has_value()); }
+Result<Next> afterTeamPick(ScriptState &state, Context &, const Input &) {
+	return holdIf(state.teamPickScreen.has_value());
+}
 Result<Next> afterExtraSave(ScriptState &state, Context &, const Input &) { return holdIf(state.extraSaveAsked); }
 Result<Next> afterSave(ScriptState &state, Context &c, const Input &) {
 	return answerWhenDone(state, c, state.saveAsked, state.saveWritten);
@@ -414,6 +417,7 @@ constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = []
 	at(Until::TowerRecord, afterTowerRecord);
 	at(Until::Screen, afterScreen);
 	at(Until::Frontier, afterFrontier);
+	at(Until::TeamPick, afterTeamPick);
 	at(Until::Door, afterDoor);
 	at(Until::Blink, afterBlink);
 	at(Until::Flashes, afterFlashes);
