@@ -14,8 +14,6 @@ std::unexpected<Error> fail(std::string message) {
 	return std::unexpected(Error{std::move(message)});
 }
 
-// Ids that name no variable and read as themselves (frontier-scripts.md, Variables).
-constexpr std::uint16_t kListEnd = 0xFD13, kPlayerMark = 0xEEEE, kPartnerMark = 0xEEEF;
 constexpr std::size_t kCommandBytes = 2;
 
 }  // namespace
@@ -124,6 +122,7 @@ Result<void> Machine::back() {
 Commands Commands::engine() {
 	Commands c;
 	addFlow(c);
+	addScene(c);
 	return c;
 }
 
@@ -169,7 +168,7 @@ namespace {
 
 // Runs script `index` until it yields, ends or fails.
 Result<Flow> run(State &state, script::ScriptState &field, const Commands &commands, rom::Bytes file,
-				 std::size_t index, std::size_t limit) {
+				 std::size_t index, std::size_t limit, const script::Input *input) {
 	for (std::size_t n = 0; n < limit; ++n) {
 		const std::uint32_t at = state.contexts[index].pc;
 		const auto where = [&] { return std::format("frontier script file {} at {:#x}", state.file, at); };
@@ -183,7 +182,7 @@ Result<Flow> run(State &state, script::ScriptState &field, const Commands &comma
 				Error{std::format("{}: frontier command {} has no known meaning", where(), id), id, true});
 		}
 		state.contexts[index].pc = at + kCommandBytes;
-		Machine m(state, field, file, index, id);
+		Machine m(state, field, file, index, id, input);
 		auto flow = (*meaning)(m);
 		if (!flow) {
 			state.contexts[index].pc = at;
@@ -199,20 +198,41 @@ Result<Flow> run(State &state, script::ScriptState &field, const Commands &comma
 	return fail(std::format("frontier script file {}: more than {} commands without yielding", state.file, limit));
 }
 
+// Whether context `c`'s wait is over (frontier-scripts.md, The engine): checked each frame before it runs; once
+// over, the script runs in that frame (a `guess`).
+Result<bool> waitOver(const State &state, const Context &c) {
+	switch (c.until) {
+	case Until::Nothing:
+		return true;
+	case Until::Fade:
+		return !state.fade || state.fade->elapsed >= fadeFrames(*state.fade);
+	case Until::Frame:
+		return false;
+	}
+	return fail(std::format("frontier script file {}: a wait of kind {} is not played", state.file,
+							static_cast<int>(c.until)));
+}
+
 }  // namespace
 
 Result<void> step(State &state, script::ScriptState &field, const Commands &commands, rom::Bytes file,
-				  std::size_t limit) {
-	for (std::size_t i = 0; i < state.contexts.size() && !state.closed; ++i) {
+				  std::size_t limit, const script::Input *input) {
+	if (state.fade && state.fade->elapsed < fadeFrames(*state.fade)) {
+		++state.fade->elapsed;
+	}
+	for (std::size_t i = 0; i < state.contexts.size() && !state.closed && !state.request; ++i) {
 		Context &c = state.contexts[i];
 		if (c.ended) {
 			continue;
 		}
-		if (c.until != Until::Nothing) {
-			return fail(std::format("frontier script file {}: a wait of kind {} is not played", state.file,
-			                        static_cast<int>(c.until)));
+		if (auto waited = waitOver(state, c); !waited) {
+			return std::unexpected(waited.error());
+		} else if (!*waited) {
+			c.until = c.until == Until::Frame ? Until::Nothing : c.until;
+			continue;
 		}
-		auto flow = run(state, field, commands, file, i, limit);
+		c.until = Until::Nothing;
+		auto flow = run(state, field, commands, file, i, limit, input);
 		if (!flow) {
 			return std::unexpected(flow.error());
 		}
@@ -223,10 +243,11 @@ Result<void> step(State &state, script::ScriptState &field, const Commands &comm
 }
 
 bool over(const State &state) {
-	return state.closed || state.contexts.empty();
+	return state.closed || (state.contexts.empty() && !state.request);
 }
 
-Result<void> stepScene(script::ScriptState &field, const Commands &commands, rom::Bytes file, std::size_t limit) {
+Result<void> stepScene(script::ScriptState &field, const Commands &commands, rom::Bytes file, std::size_t limit,
+					   const script::Input *input) {
 	if (!field.frontier) {
 		return {};
 	}
@@ -237,7 +258,7 @@ Result<void> stepScene(script::ScriptState &field, const Commands &commands, rom
 		}
 		scene.started = true;
 	}
-	if (auto stepped = step(scene, field, commands, file, limit); !stepped) {
+	if (auto stepped = step(scene, field, commands, file, limit, input); !stepped) {
 		return stepped;
 	}
 	if (over(scene)) {

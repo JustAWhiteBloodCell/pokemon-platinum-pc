@@ -53,6 +53,127 @@ Result<void> loadHub(Reader &r, ScriptState &s) {
 	return {};
 }
 
+// The scene's people, looks, objects, fade, request and sounds (frontier-scripts.md, Scene commands).
+void saveScene(std::vector<std::uint8_t> &out, const frontier::State &f) {
+	put(out, f.looks.size(), 1);
+	for (const frontier::Look &l : f.looks) {
+		put(out, l.look, 2);
+		put(out, l.variant, 1);
+	}
+	for (const std::optional<frontier::Person> &p : f.people) {
+		put(out, p ? 1 : 0, 1);
+		const frontier::Person q = p.value_or(frontier::Person{});
+		put(out, q.id, 2);
+		put(out, q.look, 2);
+		put(out, q.kind, 1);
+		put(out, q.x, 2);
+		put(out, q.y, 2);
+		put(out, q.pose, 1);
+		put(out, q.kept, 1);
+	}
+	put(out, f.objectSets.size(), 1);
+	for (const std::uint16_t set : f.objectSets) {
+		put(out, set, 2);
+	}
+	for (const std::optional<frontier::SceneObject> &o : f.objects) {
+		put(out, o ? 1 : 0, 1);
+		const frontier::SceneObject q = o.value_or(frontier::SceneObject{});
+		put(out, q.set, 2);
+		put(out, static_cast<std::uint16_t>(q.x), 2);
+		put(out, static_cast<std::uint16_t>(q.y), 2);
+		put(out, q.sequence, 2);
+		put(out, q.shown ? 1 : 0, 1);
+	}
+	put(out, f.animating, 1);
+	const frontier::Fade fade = f.fade.value_or(frontier::Fade{});
+	put(out, f.fade ? 1 : 0, 1);
+	put(out, fade.in ? 1 : 0, 1);
+	put(out, fade.white ? 1 : 0, 1);
+	put(out, fade.steps, 2);
+	put(out, fade.stepFrames, 2);
+	put(out, fade.elapsed, 4);
+	put(out, f.request ? 1 : 0, 1);
+	put(out, f.request ? f.request->scene : 0, 1);
+	put(out, f.request ? f.request->entry : 0, 2);
+	put(out, f.sounds.size(), 1);
+	for (const std::uint16_t sound : f.sounds) {
+		put(out, sound, 2);
+	}
+}
+
+// The most sounds one scene's frame may leave for whoever plays them: past this the state is bad.
+constexpr std::size_t kMostSounds = 255;
+
+Result<void> loadScene(Reader &r, frontier::State &f) {
+	const auto looks = r.get(1);
+	if (looks > frontier::kLookCount) {
+		return fail("the script state has too many Frontier looks");
+	}
+	for (std::uint64_t i = 0; i < looks && !r.past; ++i) {
+		const auto look = static_cast<std::uint16_t>(r.get(2));
+		f.looks.push_back(frontier::Look{look, static_cast<std::uint8_t>(r.get(1))});
+	}
+	for (std::optional<frontier::Person> &p : f.people) {
+		const auto there = r.get(1);
+		frontier::Person q;
+		q.id = static_cast<std::uint16_t>(r.get(2));
+		q.look = static_cast<std::uint16_t>(r.get(2));
+		q.kind = static_cast<std::uint8_t>(r.get(1));
+		q.x = static_cast<std::uint16_t>(r.get(2));
+		q.y = static_cast<std::uint16_t>(r.get(2));
+		q.pose = static_cast<std::uint8_t>(r.get(1));
+		q.kept = static_cast<std::uint8_t>(r.get(1));
+		if (there > 1) {
+			return fail("the script state has a bad Frontier person");
+		}
+		if (there == 1) {
+			p = q;
+		}
+	}
+	const auto sets = r.get(1);
+	for (std::uint64_t i = 0; i < sets && !r.past; ++i) {
+		f.objectSets.push_back(static_cast<std::uint16_t>(r.get(2)));
+	}
+	for (std::optional<frontier::SceneObject> &o : f.objects) {
+		const auto there = r.get(1);
+		frontier::SceneObject q;
+		q.set = static_cast<std::uint16_t>(r.get(2));
+		q.x = static_cast<std::int16_t>(static_cast<std::uint16_t>(r.get(2)));
+		q.y = static_cast<std::int16_t>(static_cast<std::uint16_t>(r.get(2)));
+		q.sequence = static_cast<std::uint16_t>(r.get(2));
+		const auto shown = r.get(1);
+		if (there > 1 || shown > 1) {
+			return fail("the script state has a bad Frontier object");
+		}
+		q.shown = shown == 1;
+		if (there == 1) {
+			o = q;
+		}
+	}
+	f.animating = static_cast<std::uint8_t>(r.get(1));
+	const auto faded = r.get(1), in = r.get(1), white = r.get(1);
+	frontier::Fade fade{in == 1, white == 1, static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint16_t>(r.get(2)),
+						static_cast<std::uint32_t>(r.get(4))};
+	if (faded > 1 || in > 1 || white > 1 || (faded == 1 && fade.elapsed > frontier::fadeFrames(fade))) {
+		return fail("the script state has a bad Frontier fade");
+	}
+	if (faded == 1) {
+		f.fade = fade;
+	}
+	const auto requested = r.get(1), scene = r.get(1), entry = r.get(2);
+	if (requested > 1 || scene >= frontier::kSceneCount) {
+		return fail("the script state has a bad Frontier scene request");
+	}
+	if (requested == 1) {
+		f.request = frontier::SceneRequest{static_cast<std::uint8_t>(scene), static_cast<std::uint16_t>(entry)};
+	}
+	const auto sounds = r.get(1);
+	for (std::uint64_t i = 0; i < sounds && i < kMostSounds && !r.past; ++i) {
+		f.sounds.push_back(static_cast<std::uint16_t>(r.get(2)));
+	}
+	return {};
+}
+
 }  // namespace
 
 void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
@@ -87,6 +208,7 @@ void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, static_cast<std::uint8_t>(c.until), 1);
 		put(out, c.ended ? 1 : 0, 1);
 	}
+	saveScene(out, f);
 }
 
 Result<void> loadFrontier(Reader &r, ScriptState &s) {
@@ -133,13 +255,16 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 		}
 		const auto compared = r.get(1), until = r.get(1), ended = r.get(1);
 		if (compared > static_cast<std::uint8_t>(frontier::Compared::Greater) ||
-			until != static_cast<std::uint8_t>(frontier::Until::Nothing) || ended > 1) {
+			until > static_cast<std::uint8_t>(frontier::Until::Frame) || ended > 1) {
 			return fail("the script state has a bad Frontier script");
 		}
 		c.compared = static_cast<frontier::Compared>(compared);
 		c.until = static_cast<frontier::Until>(until);
 		c.ended = ended == 1;
 		f.contexts.push_back(std::move(c));
+	}
+	if (auto scene = loadScene(r, f); !scene) {
+		return scene;
 	}
 	s.frontier = std::move(f);
 	return {};

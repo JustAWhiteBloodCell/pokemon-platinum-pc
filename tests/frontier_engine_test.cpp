@@ -245,7 +245,8 @@ void factoryOpening() {
 		std::vector<std::uint16_t> ran;
 		Commands commands = Commands::engine();
 		for (std::uint16_t id = 0; id < formats::frontier::kCommandCount; ++id) {
-			const Commands::Meaning *meaning = commands.find(id);
+			// The harness's run stops at 34, so the test stops there too.
+			const Commands::Meaning *meaning = id == command::kLoadLooks ? nullptr : commands.find(id);
 			Commands::Meaning logged = [&ran, id, played = meaning ? *meaning : Commands::Meaning{}](Machine &m) {
 				ran.push_back(id);
 				return played ? played(m) : Result<Flow>{std::unexpected(Error{"no meaning", id, true})};
@@ -265,9 +266,68 @@ void factoryOpening() {
 	}
 }
 
+// The scene commands (frontier-scripts.md, Scene commands): looks, people and objects from lists, 34 going on in the
+// next frame; 20 holds the script 2 × 6 × 1 + 3 frames after 19 6 1 1 0; 56 draws from the field generator and goes
+// on two frames later (tools/harness/frontier_tower_scene.py); 4 asks for scene 7 and the scene is not over.
+void scene() {
+	constexpr std::uint16_t kLook = 5, kSet = 7, kSound = 0x608, kShared0 = 0x8008;
+	Asm a;
+	a.op(command::kLoadLooks).to("looks").op(command::kAddPeople).to("people").op(command::kLoadSets).to("sets");
+	a.op(command::kAddObjects).to("objects").op(command::kShowObject).h(2).op(command::kAnimate).h(2).h(4);
+	a.op(command::kStopWaiting).h(2).op(command::kFade).h(6).h(1).h(1).h(0).op(command::kWaitFade);
+	a.op(command::kSound).h(kSound).op(command::kRandom).h(kShared0).h(4);
+	a.op(command::kRemovePerson).h(2).op(command::kDropLook).h(kLook).op(command::kRemoveObject).h(2);
+	a.op(command::kDropSet).h(kSet).op(command::kChangeScene).h(7).h(0);
+	a.at("looks").h(kPlayerMark).u8(0).h(kLook).u8(1).h(kLook).u8(1).h(kPartnerMark).u8(0).h(kListEnd).u8(0).u8(0);
+	a.at("people").h(1).h(kPlayerMark).u8(0).h(24).h(40).u8(1).u8(0);
+	a.h(2).h(kLook).u8(3).h(56).h(40).u8(2).u8(0).h(kListEnd).u8(0);
+	a.at("sets").h(kSet).h(kListEnd);
+	a.at("objects").h(kSet).h(10).h(20).h(3).u8(1).u8(2).h(kListEnd);
+	const Blob file = a.done();
+	const Commands commands = Commands::engine();
+	auto state = begin(5, {6, 304}, file);
+	script::ScriptState field;
+	script::Input input;
+	input.fieldSeed = 1;
+	PT_CHECK(state && step(*state, field, commands, file, kCommandsPerFrame, &input));
+	if (!state) {
+		return;
+	}
+	PT_CHECK(state->looks.size() == 2 && !state->people[0]);  // 34 yields
+	PT_CHECK(step(*state, field, commands, file, kCommandsPerFrame, &input).has_value());
+	PT_CHECK((state->looks == std::vector<Look>{{kPlayerMark, 0}, {kLook, 1}}));
+	PT_CHECK(state->people[kPlayerSlot] && state->people[kPlayerSlot]->id == 1 && state->people[0]);
+	PT_CHECK((state->people[0] == Person{2, kLook, 3, 56, 40, 2, 0}));
+	PT_CHECK((state->objects[2] == SceneObject{kSet, 10, 20, 4, true}) && state->animating == 0);
+	PT_CHECK(state->fade && state->fade->in && !state->fade->white && state->contexts[0].until == Until::Fade);
+	script::ScriptState saved;
+	saved.frontier = *state;
+	saved.frontier->started = true;
+	PT_CHECK(script::load(script::save(saved)) == saved);
+	int frames = 0;
+	while (state->sounds.empty() && frames < 40 && step(*state, field, commands, file, kCommandsPerFrame, &input)) {
+		++frames;
+	}
+	PT_CHECK(frames == 15 && state->sounds == std::vector<std::uint16_t>{kSound});
+	const std::uint32_t drawn = 1u * 0x41C64E6Du + 0x6073u;
+	PT_CHECK(field.fieldSeed == drawn && state->shared[0] == (drawn >> 16) % 4);
+	PT_CHECK(step(*state, field, commands, file, kCommandsPerFrame, &input) && state->people[0]);
+	PT_CHECK(step(*state, field, commands, file, kCommandsPerFrame, &input).has_value());  // 56: two frames
+	PT_CHECK(state->request == (SceneRequest{7, 0}) && !over(*state) && state->contexts.empty());
+	PT_CHECK(!state->people[0] && state->people[kPlayerSlot] && !state->objects[2] && state->objectSets.empty());
+	auto unloaded = begin(5, {6, 304}, file);
+	script::ScriptState bare;
+	bool refused = false;
+	for (int f = 0; unloaded && f < 20 && !refused; ++f) {
+		refused = !step(*unloaded, bare, commands, file);  // 56 needs the field generator
+	}
+	PT_CHECK(refused);
+}
+
 }  // namespace
 
 int main() {
+	scene();
 	flow();
 	refusals();
 	variables();

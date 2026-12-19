@@ -5,6 +5,7 @@
 
 #include "formats/frontier_script.h"
 #include "frontier/state.h"
+#include "script/runner.h"
 #include "script/state.h"
 
 // The Battle Frontier's script engine (docs/re/frontier-scripts.md, The engine): scene K's file runs in up to eight
@@ -24,14 +25,19 @@ enum class Flow : std::uint8_t {
 // One command being run: its operands, read in order, and the state it may change.
 class Machine {
 public:
-	Machine(State &state, script::ScriptState &field, rom::Bytes file, std::size_t context, std::uint16_t command)
-		: state_(state), field_(field), file_(file), context_(context), command_(command) {}
+	Machine(State &state, script::ScriptState &field, rom::Bytes file, std::size_t context, std::uint16_t command,
+			const script::Input *input = nullptr)
+		: state_(state), field_(field), file_(file), context_(context), command_(command), input_(input) {}
 
 	State &state() { return state_; }
 	// The field scripts' state: the event variables and flags commands 61 and 62 read and write.
 	script::ScriptState &field() { return field_; }
 	Context &context() { return state_.contexts[context_]; }
 	std::uint16_t command() const { return command_; }
+	// The file being run, for the commands that read a list in it.
+	rom::Bytes file() const { return file_; }
+	// What the field gives the scene (the field generator's state, the sounds' lengths); none in a bare run.
+	const script::Input *input() const { return input_; }
 
 	Result<std::uint8_t> u8();
 	Result<std::uint16_t> u16();
@@ -54,6 +60,7 @@ private:
 	rom::Bytes file_;
 	std::size_t context_;
 	std::uint16_t command_;
+	const script::Input *input_;
 };
 
 // What each command does.
@@ -87,7 +94,7 @@ inline constexpr std::size_t kCommandsPerFrame = 4096;
 // One frame: every script in order waits or runs until it yields or ends; ended ones are removed. The first failure
 // stops the frame and is returned; its script stays, at the command that failed.
 Result<void> step(State &state, script::ScriptState &field, const Commands &commands, rom::Bytes file,
-				  std::size_t limit = kCommandsPerFrame);
+				  std::size_t limit = kCommandsPerFrame, const script::Input *input = nullptr);
 
 // Whether the scene is over: closed by command 2, or no script left.
 [[nodiscard]] bool over(const State &state);
@@ -96,6 +103,6 @@ Result<void> step(State &state, script::ScriptState &field, const Commands &comm
 // the first frame; when the scene is over, `field.frontier` is cleared and 708's script goes on. Nothing without a
 // scene.
 Result<void> stepScene(script::ScriptState &field, const Commands &commands, rom::Bytes file,
-					   std::size_t limit = kCommandsPerFrame);
+					   std::size_t limit = kCommandsPerFrame, const script::Input *input = nullptr);
 
 }  // namespace pt::frontier

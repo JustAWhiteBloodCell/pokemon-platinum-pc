@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 // The Battle Frontier engine's state (docs/re/frontier-scripts.md, The engine): the scene 708 started, its running
@@ -16,6 +17,9 @@ inline constexpr std::size_t kSharedCount = 8;    // variables 0x8008-0x800F, sh
 inline constexpr std::size_t kExtraCount = 4;     // variables 0x8010-0x8013, a script's own
 inline constexpr std::uint16_t kFirstLocal = 0x8000, kFirstShared = 0x8008, kFirstExtra = 0x8010;
 inline constexpr std::uint16_t kLastVariable = 0x8013;
+// Ids that name no variable and read as themselves (frontier-scripts.md, Variables): a list's end, the player's look,
+// and a link player's look.
+inline constexpr std::uint16_t kListEnd = 0xFD13, kPlayerMark = 0xEEEE, kPartnerMark = 0xEEEF;
 
 // The last comparison's result (commands 32 and 33), which 11 and 14 test.
 enum class Compared : std::uint8_t { Less = 0, Equal = 1, Greater = 2 };
@@ -24,6 +28,58 @@ enum class Compared : std::uint8_t { Less = 0, Equal = 1, Greater = 2 };
 // the next frame.
 enum class Until : std::uint8_t {
 	Nothing = 0,
+	Fade = 1,  // 20: the scene's fade to be over
+	Frame = 2,  // one frame more than a yield (56)
+};
+
+// The scene's people, looks and objects (frontier-scripts.md, Scene commands): the bounds the game asserts on.
+inline constexpr std::size_t kLookCount = 24, kPersonSlots = 32, kObjectSlots = 8;
+inline constexpr std::size_t kPlayerSlot = kPersonSlots - 1;  // the player's person always takes the last slot
+
+// A look 34 loaded, and the variant K it was loaded with.
+struct Look {
+	std::uint16_t look = 0;
+	std::uint8_t variant = 0;
+	bool operator==(const Look &) const = default;
+};
+
+// A person 36 put in the scene: its id (for 37 and 40), look, the record's bytes, and its place.
+struct Person {
+	std::uint16_t id = 0, look = 0;
+	std::uint8_t kind = 0;    // the record's third field, kept as the person's +0x0A
+	std::uint16_t x = 0, y = 0;  // the record's x and y as written (the game draws at x - 8, y - 16)
+	std::uint8_t pose = 0;    // the record's fifth field, given to the sprite (a `guess`: its facing)
+	std::uint8_t kept = 0;    // the record's sixth field, kept unused
+	bool operator==(const Person &) const = default;
+};
+
+// An animated object 44 made: its graphics set, place and sequence.
+struct SceneObject {
+	std::uint16_t set = 0;
+	std::int16_t x = 0, y = 0;
+	std::uint16_t sequence = 0;
+	bool shown = false;  // 47 ran on it
+	bool operator==(const SceneObject &) const = default;
+};
+
+// The scene's fade (19, 20): to or from black or white over `steps` steps of `stepFrames` frames, as field script
+// command 188's (script-commands/100-199.md, Command 188).
+struct Fade {
+	bool in = false;
+	bool white = false;
+	std::uint16_t steps = 0, stepFrames = 0;
+	std::uint32_t elapsed = 0;
+	bool operator==(const Fade &) const = default;
+};
+// 20 lets the script go on this many frames after 19, as 189 does after 188.
+inline constexpr std::uint32_t kFadeTail = 3;
+constexpr std::uint32_t fadeFrames(const Fade &f) { return 2u * f.steps * f.stepFrames + kFadeTail; }
+
+// The scene 4 asked to go to, and its operand B (a `guess`: the entry of the new file to start).
+struct SceneRequest {
+	std::uint8_t scene = 0;
+	std::uint16_t entry = 0;
+	bool operator==(const SceneRequest &) const = default;
 };
 
 struct Context {
@@ -46,6 +102,14 @@ struct State {
 	std::array<std::uint16_t, kSharedCount> shared{};
 	bool started = false;  // its first script is running: command 708 asks, whoever runs the engine starts it
 	bool closed = false;   // command 2 closed the Frontier screen
+	std::vector<Look> looks;  // at most kLookCount
+	std::array<std::optional<Person>, kPersonSlots> people{};
+	std::vector<std::uint16_t> objectSets;  // the graphics sets 42 loaded, in order
+	std::array<std::optional<SceneObject>, kObjectSlots> objects{};
+	std::uint8_t animating = 0;  // bit S: 51 waits on slot S's animation
+	std::optional<Fade> fade;
+	std::optional<SceneRequest> request;  // 4's, for whoever runs the engine to make
+	std::vector<std::uint16_t> sounds;  // the sound effects 85 started, for whoever plays them to take
 
 	bool operator==(const State &) const = default;
 };

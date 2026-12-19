@@ -10,8 +10,14 @@ inline constexpr std::uint16_t kNothing = 0, kEnd = 1, kClose = 2, kSet = 6, kCo
 							   kJump = 10, kJumpIf = 11, kCall = 12, kBack = 13, kCallIf = 14, kCompare = 32,
 							   kCompareValues = 33, kSetEventVariable = 61, kGetEventVariable = 62,
 							   kPlayerObject = 64;
+inline constexpr std::uint16_t kChangeScene = 4, kFade = 19, kWaitFade = 20, kLoadLooks = 34, kDropLook = 35,
+							   kAddPeople = 36, kRemovePerson = 37, kLoadSets = 42, kDropSet = 43, kAddObjects = 44,
+							   kRemoveObject = 45, kShowObject = 47, kAnimate = 49, kStopWaiting = 50, kRandom = 56,
+							   kSound = 85;
 }  // namespace command
 
 void addFlow(Commands &c);
+// The scene's people, looks, objects, fades, sounds and random draws (commands_scene.cpp).
+void addScene(Commands &c);
 
 }  // namespace pt::frontier

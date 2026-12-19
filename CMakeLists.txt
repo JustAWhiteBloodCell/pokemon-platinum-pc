@@ -126,7 +126,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 	src/script/contest.cpp src/script/commands_contest.cpp)
 target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata pt_frontier_formats pt_watch)
 # The Battle Frontier's script engine (docs/re/frontier-scripts.md).
-add_library(pt_frontier STATIC src/frontier/engine.cpp src/frontier/commands_flow.cpp)
+add_library(pt_frontier STATIC src/frontier/engine.cpp src/frontier/commands_flow.cpp src/frontier/commands_scene.cpp)
 target_link_libraries(pt_frontier PUBLIC pt_script pt_frontier_formats)
 add_executable(frontier_engine_test tests/frontier_engine_test.cpp)
 target_link_libraries(frontier_engine_test PRIVATE pt_frontier pt_fs)

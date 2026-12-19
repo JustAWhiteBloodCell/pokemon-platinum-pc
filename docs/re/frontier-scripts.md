@@ -106,7 +106,7 @@ step it yet.
 
 ## Commands
 
-The engine plays these. Any other command stops the scene with an error that names it.
+The engine plays these and the scene commands below. Any other command stops the scene with an error that names it.
 
 | Command | Operands | What | Confidence |
 |---|---|---|---|
@@ -132,3 +132,35 @@ runs in file 1, up to its first list command, are the engine's in all 4 cases:
 
 `frontier_engine_test` runs the engine on the same file with the same variables and gets the same commands, up to
 the first command it does not play yet (74 or 34).
+
+## Scene commands
+
+The commands that set up and run a scene's picture, shared by every facility. The meanings are the explainer's
+reading (`~/pt-explainer/out/frontier-tower-scene-cmds.txt`, 2026-12-19, `likely`), with the timing that
+`tools/harness/frontier_tower_scene.py` measured (`confirmed`). That check runs the Battle Tower's first scene (708 5,
+file 6) from the test bed with the field's 0x40DC set to 1, and logs each Frontier command the game runs, by frame.
+The engine keeps what each command sets in `frontier::State` and draws none of it: play does not step a scene yet.
+
+| Command | Operands | What | Confidence |
+|---|---|---|---|
+| 4 | x A, x B | the scene asks for scene A, and the script ends; B is a `guess`: the entry of A's file | `likely` |
+| 19 | h A, h B, h C, h D | both screens fade over A steps of B frames: in for C 1, out for C 0; D 0 black | `likely` |
+| 20 | - | the script waits for the fade: 15 frames after 19 6 1 1 0, which is 2AB + 3 as field command 189 | `confirmed` |
+| 34 | W | loads each listed look (x) with a variant (b), unless loaded; 0xEEEE the player's, 0xEEEF a link player's. The next command runs one frame later | order and frame `confirmed` |
+| 35 | x | drops a look | `likely` |
+| 36 | W | puts each listed person in the scene: id (x), look (x, loaded by 34), a byte, x (h), y (h), a pose byte and a kept byte, one more byte for a 0xEEEF look; the player takes slot 31 of 32 | `likely` |
+| 37 | x | removes the person with that id | `likely` |
+| 42 | W | loads each listed graphics set of frontier_obj.narc (x) | `likely` |
+| 43 | x | drops a set | `likely` |
+| 44 | W | makes each listed object: set, x, y, sequence (x each), then T and slot S (b); 51 waits on S when T is 1 | `likely` |
+| 45, 47 | x S | removes the object in slot S; shows it (`guess`) | `likely` |
+| 49 | x S, x Q | slot S plays sequence Q, and 51 waits on it | `likely` |
+| 50 | x S | 51 no longer waits on slot S | `likely` |
+| 56 | v, x N | v gets the field generator's next draw mod N. The next command runs two frames later | frames `confirmed` |
+| 85 | x | a sound effect starts; the script goes on | `likely` |
+
+The game asserts on a full table of looks (24), people (32) or objects (8), a slot taken or empty, and a look or set
+not loaded; the engine fails there. Not played yet: 40 and 41 (a person's movement list, and the wait for every
+movement to end: 41 held 58 frames in the harness's first walk), 51 (the wait for a slot's animation: 42 frames for
+file 6's first), 87 (the wait for a sound), and the change of scene 4 asks for. 56 going on two frames later while
+34 goes on in one is measured, not explained.
