@@ -37,7 +37,7 @@ constexpr bool towerCaseEmpty(std::uint16_t s) {
 
 // The Battle Tower's work block, which 475 makes and 476 frees (script-commands/400-499.md, Commands 474-478): the
 // game keeps it in memory while the player is in the Tower; its offsets are the game's.
-inline constexpr std::size_t kTowerTrainers = 14, kTowerSlots = 4;
+inline constexpr std::size_t kTowerTrainers = 14, kTowerSlots = 4, kTowerPartners = 8;
 inline constexpr std::uint8_t kNoTowerSlot = 0xFF;
 inline constexpr std::uint16_t kNoTowerTrainer = 0xFFFF;
 inline constexpr std::size_t kTowerChallengeBytes = 0x3C, kTowerPointsBytes = 0x18, kFrontierRecordCount = 100;
@@ -60,6 +60,36 @@ struct TowerWork {
 constexpr std::uint8_t towerPartySize(std::uint8_t mode) {
 	constexpr std::array<std::uint8_t, 7> kSizes{3, 4, 2, 2, 3, 3, 2};
 	return mode < kSizes.size() ? kSizes[mode] : 0;
+}
+
+// The Tower's generator (frontier-tower.txt, `likely`; one step per won battle `confirmed` by
+// tools/harness/frontier_tower_cases.py): x' = x * 0x02E90EDD + 1.
+constexpr std::uint32_t towerRandomStep(std::uint32_t x) {
+	constexpr std::uint32_t kTowerMultiplier = 0x02E90EDD;
+	return x * kTowerMultiplier + 1;
+}
+
+// The Battle Tower's Frontier command 132's cases (frontier-scripts.md, The Battle Tower's 132) the engine plays.
+enum class TowerSceneCase : std::uint16_t {
+	SaveReturn = 2,    // as 477 5
+	Battle = 0x21,     // W + 0xC
+	Won = 0x22,        // W + 0xD + 1, the generator stepped, W + 0xC + 1, which it gives
+	SetOver = 0x23,    // as 477 35
+	Streak = 0x24,     // W + 0x1A + W + 0xD
+	Mode = 0x2B,       // W + 0xF
+	SetPrint = 0x2C,   // bits 1-2 of W + 0x10 = V
+	Look = 0x37,       // a person's look by V
+	ClearLink = 0x3A,  // the link message cleared (not kept)
+	LinkReady = 0x3B,  // a link state marked (not kept)
+	NoBlock = 0x64,    // 1 with no work block
+};
+inline constexpr std::array<TowerSceneCase, 11> kMadeTowerSceneCases{
+	TowerSceneCase::SaveReturn, TowerSceneCase::Battle,   TowerSceneCase::Won,       TowerSceneCase::SetOver,
+	TowerSceneCase::Streak,     TowerSceneCase::Mode,     TowerSceneCase::SetPrint,  TowerSceneCase::Look,
+	TowerSceneCase::ClearLink,  TowerSceneCase::LinkReady, TowerSceneCase::NoBlock};
+
+constexpr bool towerSceneCaseMade(std::uint16_t s) {
+	return std::ranges::contains(kMadeTowerSceneCases, static_cast<TowerSceneCase>(s));
 }
 
 // Whether the engine plays case `s`.

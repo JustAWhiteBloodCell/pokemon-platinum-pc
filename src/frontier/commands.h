@@ -19,5 +19,6 @@ inline constexpr std::uint16_t kChangeScene = 4, kFade = 19, kWaitFade = 20, kLo
 void addFlow(Commands &c);
 // The scene's people, looks, objects, fades, sounds and random draws (commands_scene.cpp).
 void addScene(Commands &c);
+void addTower(Commands &c);
 
 }  // namespace pt::frontier

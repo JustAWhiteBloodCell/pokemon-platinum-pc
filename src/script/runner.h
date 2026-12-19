@@ -404,6 +404,9 @@ struct Input {
 	// Save section 23's bytes at + 0xBDF and + 0xBDE (the downloaded Tower record's + 0x103 and + 0x102), which 483
 	// reads; none where no save is given, and 483 then fails.
 	std::optional<std::array<std::uint8_t, 2>> towerRoom = {};
+	// The Tower partners' looks, overlay 104's table at file offset 0x11FB4 (8 u16), which the Frontier's 132 0x37 1
+	// reads in mode 2; empty where no ROM gives it, and that case then fails.
+	std::optional<std::array<std::uint16_t, kTowerPartners>> towerPartnerLooks = {};
 	std::optional<std::uint16_t> frontierMarks = {};
 	// The game clock in seconds since 1 January 2000, as the save's clock fields count, asked by 803; none where no
 	// clock is given.

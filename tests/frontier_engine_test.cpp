@@ -267,6 +267,57 @@ void factoryOpening() {
 	}
 }
 
+// 132's cases on the field's work block (tools/harness/frontier_tower_cases.py): the battle, a won battle stepping the
+// Tower generator, the streak, the mode, the print bits, the looks, the set over at battle 8; without a block 0x64
+// gives 1 and another case fails.
+void towerCases() {
+	constexpr std::uint16_t kCase = 132;
+	Asm a;
+	for (const auto [s, v, r] : std::initializer_list<std::array<std::uint16_t, 3>>{
+			 {0x21, 0, 0x8000}, {0x22, 0, 0x8001}, {0x24, 0, 0x8002}, {0x2B, 0, 0x8003}, {0x2C, 2, 0x8003},
+			 {0x37, 0, 0x8004}, {0x37, 1, 0x8005}, {0x37, 2, 0x8006}, {0x23, 0, 0x8007}}) {
+		a.op(kCase).h(s).h(v).h(r);
+	}
+	a.op(command::kEnd);
+	const Blob file = a.done();
+	const Commands commands = Commands::engine();
+	script::ScriptState field;
+	script::TowerWork w;
+	w.mode = 2;
+	w.gender = 1;
+	w.streak = 10;
+	w.flags = 2 << 5;
+	field.tower = w;
+	script::Input input;
+	input.towerPartnerLooks = std::array<std::uint16_t, 8>{141, 145, 142, 143, 144, 0, 256, 1026};
+	auto state = begin(5, {6, 304}, file);
+	PT_CHECK(state && step(*state, field, commands, file, kCommandsPerFrame, &input));
+	if (!state) {
+		return;
+	}
+	PT_CHECK(state->contexts.empty());
+	PT_CHECK(field.tower->battle == 2 && field.tower->won == 1 && field.tower->random == 1);
+	PT_CHECK(field.tower->flags == (2 << 5 | 2 << 1));
+	Asm b;
+	b.op(kCase).h(0x21).h(0).h(0x8008).op(kCase).h(0x22).h(0).h(0x8009).op(kCase).h(0x24).h(0).h(0x800A);
+	b.op(kCase).h(0x37).h(0).h(0x800B).op(kCase).h(0x37).h(1).h(0x800C).op(kCase).h(0x37).h(2).h(0x800D);
+	b.op(kCase).h(0x23).h(0).h(0x800E).op(kCase).h(0x2B).h(0).h(0x800F).op(command::kEnd);
+	const Blob shared = b.done();
+	field.tower = w;
+	field.tower->battle = 7;
+	auto t = begin(5, {6, 304}, shared);
+	PT_CHECK(t && step(*t, field, commands, shared, kCommandsPerFrame, &input));
+	if (t) {
+		PT_CHECK((t->shared == std::array<std::uint16_t, 8>{7, 8, 11, 0x61, 142, 2, 1, 2}));
+	}
+	field.tower.reset();
+	Asm c;
+	c.op(kCase).h(0x64).h(0).h(0x8008).op(kCase).h(0x21).h(0).h(0x8009).op(command::kEnd);
+	const Blob bare = c.done();
+	auto u = begin(5, {6, 304}, bare);
+	PT_CHECK(u && !step(*u, field, commands, bare, kCommandsPerFrame, &input) && u->shared[0] == 1);
+}
+
 // 51 holds the script until the object's sequence is over: a tick of 2 frames for each unit of its length and one
 // more (the explainer's reading; the Tower's first scene in towerWalks checks it against the harness). A looping
 // sequence holds it until 50, and with no animations given 44 fails.
@@ -446,6 +497,7 @@ void towerWalks() {
 
 int main() {
 	towerWalks();
+	towerCases();
 	animationWait();
 	scene();
 	flow();

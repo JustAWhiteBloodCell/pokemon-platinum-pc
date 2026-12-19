@@ -123,6 +123,7 @@ Commands Commands::engine() {
 	Commands c;
 	addFlow(c);
 	addScene(c);
+	addTower(c);
 	return c;
 }
 

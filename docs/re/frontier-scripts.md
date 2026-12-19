@@ -188,3 +188,27 @@ show and hide the person, a `guess`). The list's end takes 2 ticks. The engine a
 for 41 to let the script go on: with these, `frontier_engine_test` runs file 6 and its first walk, its second and the
 pair after them end in the frames `tools/harness/frontier_tower_scene.py` logs (116, 154 and 276 from the scene's
 first frame). Those three extras are fitted to the harness, not read (`guess`). Codes past 0x28 fail.
+
+## The Battle Tower's 132
+
+132 (h S, x V, v R) works on the Tower's work block W, which field command 475 makes (script-commands/400-499.md,
+Commands 474-476). The cases files 6-9 use are 2, 0x21-0x29, 0x2B, 0x2C, 0x2E, 0x37 (V 0 and 1), 0x3A, 0x3B and
+0x64 (the explainer's reading, `~/pt-explainer/out/tower-work-cases.txt`). `confirmed` by
+`tools/harness/frontier_tower_cases.py`, which overwrites the scene's first command in RAM with a list of cases and
+copies each result into a field variable with 61, in modes 0, 1 and 2:
+
+| S | What it does |
+|---|---|
+| 0x21 | R = the battle, W + 0xC |
+| 0x22 | W + 0xD gains 1, the Tower's generator W + 8 steps once (x · 0x02E90EDD + 1; 0 became 1), W + 0xC gains 1; R = the new battle |
+| 0x23 | R = 1 when bit 0 of W + 0x10 (the set over) is set, or when W + 0xC is past 7, which sets it; else 0 (as 477 35) |
+| 0x24 | R = the streak W + 0x1A plus W + 0xD, at most 0xFFFF |
+| 0x2B | R = the mode, W + 0xF |
+| 0x2C | bits 1-2 of W + 0x10 = V |
+| 0x37 | a person's look: V 0, 0x61 for a girl (W + 0x11), else 0; V 1, in mode 2 the partner's, row (bits 5-7 of W + 0x10) of overlay 104's table at file offset 0x11FB4 (8 u16), else 0; V 2, those bits |
+| 0x64 | R = 1 with no work block, else 0 |
+
+The explainer's reading only (`likely`): 2 is 477 5 (the return point and flag 0x966); 0x3A clears W + 0x884 and
+0x3B sets W + 0x8D6, both link state the engine does not keep; 0x37 1 outside mode 2 reads W + 0x12 (`guess`: a link
+friend's gender), which play has none of. Not played yet, and refused by `pt_story` by case: 0x25-0x29 (the records
+after a lost and a won set, the save, the foe team and a foe's look) and 0x2E (the set's BP).

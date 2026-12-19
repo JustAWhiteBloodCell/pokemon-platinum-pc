@@ -5,6 +5,7 @@
 #include "formats/frontier_script.h"
 #include "frontier/commands.h"
 #include "frontier/state.h"
+#include "script/tower.h"
 
 namespace pt::story {
 
@@ -25,6 +26,10 @@ void walk(std::uint8_t k, const rom::Result<rom::Bytes> &scenes, const fs::Tree 
 	for (const auto &[at, c] : file->commands) {
 		if (commands.find(c.id) == nullptr) {
 			out.insert(std::format("frontier command {}", c.id));
+		}
+		constexpr std::uint16_t kTowerScene = 132;
+		if (c.id == kTowerScene && c.length >= 2 && !script::towerSceneCaseMade(rom::le16(*bytes, at + 2))) {
+			out.insert(std::format("frontier command 132 case {:#x}", rom::le16(*bytes, at + 2)));
 		}
 		if (c.id != frontier::command::kChangeScene || c.length < 2) {
 			continue;

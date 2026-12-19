@@ -17,6 +17,7 @@ struct FrontierData {
 	std::vector<formats::frontier::Scene> scenes;      // the scene table's rows
 	std::vector<std::vector<std::uint8_t>> files;      // fr_script.narc's members
 	frontier::SceneAnimations animations;
+	std::array<std::uint16_t, script::kTowerPartners> partnerLooks{};  // 132 0x37 1's
 	frontier::Commands commands = frontier::Commands::engine();
 };
 

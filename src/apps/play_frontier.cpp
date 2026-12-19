@@ -8,6 +8,7 @@ namespace {
 
 constexpr rom::CodeTable kSceneTable{104, 0x116B4};  // frontier-scripts.md, Scenes
 constexpr const char *kScriptArchive = "frontier/script/fr_script.narc";
+constexpr rom::CodeTable kPartnerLooks{104, 0x11FB4};  // frontier-scripts.md, The Battle Tower's 132
 
 script::Result<rom::Bytes> fileOf(const FrontierData &data, std::uint16_t file) {
 	if (file >= data.files.size()) {
@@ -41,6 +42,13 @@ rom::Result<FrontierData> readFrontierData(const rom::Image &image, const fs::Tr
 			return std::unexpected(file.error());
 		}
 		out.files.push_back(std::move(*file));
+	}
+	auto looks = rom::codeAt(image, kPartnerLooks, 2 * out.partnerLooks.size());
+	if (!looks) {
+		return std::unexpected(rom::Error{"the Tower partners' looks: " + looks.error().message});
+	}
+	for (std::size_t i = 0; i < out.partnerLooks.size(); ++i) {
+		out.partnerLooks[i] = rom::le16(*looks, 2 * i);
 	}
 	auto animations = frontier::readSceneAnimations(image, tree);
 	if (!animations) {
