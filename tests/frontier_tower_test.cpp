@@ -86,6 +86,13 @@ void replacedItems() {
 	PT_CHECK(w.foes[0].team[0].ivs == 3);
 }
 
+void looks() {
+	script::ClassLooks table{};
+	table[0] = {5, 40};
+	table[62] = {9, 41};
+	PT_CHECK(script::classLook(table, 5) == 40 && script::classLook(table, 9) == 41 && script::classLook(table, 7) == 3);
+}
+
 void refuses() {
 	std::vector<FacilityTrainer> trainers(2, FacilityTrainer{1, {1}});
 	trainers[1].sets.clear();
@@ -167,6 +174,17 @@ void playersRom() {
 					 w.foes[0].team[i].trainerId == k.trainerId);
 		}
 	}
+	// Their classes' looks, as 132 0x29 gave them; an empty foe entry (class 0) looks like 3.
+	auto table = rom::codeAt(*image, rom::CodeTable{104, 0x115B8}, 4 * script::kClassLooks);
+	PT_CHECK(table.has_value());
+	if (table) {
+		script::ClassLooks looks{};
+		for (std::size_t i = 0; i < looks.size(); ++i) {
+			looks[i] = {rom::le16(*table, 4 * i), rom::le16(*table, 4 * i + 2)};
+		}
+		PT_CHECK(script::classLook(looks, 36) == 13 && script::classLook(looks, 30) == 14 &&
+				 script::classLook(looks, 32) == 62 && script::classLook(looks, 0) == 3);
+	}
 	std::printf("frontier_tower_test: three of the game's foe teams made again from the ROM\n");
 }
 
@@ -176,6 +194,7 @@ int main() {
 	rules();
 	replacedItems();
 	refuses();
+	looks();
 	playersRom();
 	return test::finish("frontier_tower_test");
 }

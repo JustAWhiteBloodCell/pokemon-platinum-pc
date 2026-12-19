@@ -15,6 +15,7 @@ enum class TowerCase : std::uint16_t {
 	Mode = 43,        // the block's mode
 	Print = 45,       // bits 1-2 of its flags
 	SetPartner = 50,  // bits 5-7 of its flags = V
+	FoeLook = 41,     // foe V's look, as the Frontier's 132 0x29
 	Partner = 51,     // those bits
 	Trainers = 52,    // the set's seven trainers, drawn by the Tower's generator
 	Slot = 53,        // party slot V
@@ -22,10 +23,10 @@ enum class TowerCase : std::uint16_t {
 	ClearLink = 58,   // the link message's 0x46 bytes cleared (the engine keeps none)
 	NoBlock = 100,    // 1 when there is no work block
 };
-inline constexpr std::array<TowerCase, 11> kMadeTowerCases{
-	TowerCase::SaveReturn, TowerCase::ClearReturn, TowerCase::Mode, TowerCase::Print,     TowerCase::SetPartner,
-	TowerCase::Partner,    TowerCase::Trainers,    TowerCase::Slot, TowerCase::Seed,      TowerCase::ClearLink,
-	TowerCase::NoBlock};
+inline constexpr std::array<TowerCase, 12> kMadeTowerCases{
+	TowerCase::SaveReturn, TowerCase::ClearReturn, TowerCase::FoeLook, TowerCase::Mode,      TowerCase::Print,
+	TowerCase::SetPartner, TowerCase::Partner,     TowerCase::Trainers, TowerCase::Slot,     TowerCase::Seed,
+	TowerCase::ClearLink,  TowerCase::NoBlock};
 
 // The cases the game's switch leaves empty, and its last case: these and any case past it give 0.
 inline constexpr std::array<std::uint16_t, 23> kEmptyTowerCases{0,    7,    13,   17,   18,   19,   20,   21,
@@ -120,14 +121,26 @@ enum class TowerSceneCase : std::uint16_t {
 	SetPrint = 0x2C,   // bits 1-2 of W + 0x10 = V
 	Look = 0x37,       // a person's look by V
 	FoeTeam = 0x28,    // the battle's foe team, from the Tower's sets
+	FoeLook = 0x29,    // foe V's look, by its class
 	ClearLink = 0x3A,  // the link message cleared (not kept)
 	LinkReady = 0x3B,  // a link state marked (not kept)
 	NoBlock = 0x64,    // 1 with no work block
 };
-inline constexpr std::array<TowerSceneCase, 12> kMadeTowerSceneCases{
-	TowerSceneCase::SaveReturn, TowerSceneCase::Battle,    TowerSceneCase::Won,      TowerSceneCase::SetOver,
-	TowerSceneCase::Streak,     TowerSceneCase::FoeTeam,   TowerSceneCase::Mode,     TowerSceneCase::SetPrint,
-	TowerSceneCase::Look,       TowerSceneCase::ClearLink, TowerSceneCase::LinkReady, TowerSceneCase::NoBlock};
+inline constexpr std::array<TowerSceneCase, 13> kMadeTowerSceneCases{
+	TowerSceneCase::SaveReturn, TowerSceneCase::Battle,   TowerSceneCase::Won,       TowerSceneCase::SetOver,
+	TowerSceneCase::Streak,     TowerSceneCase::FoeTeam,  TowerSceneCase::FoeLook,   TowerSceneCase::Mode,
+	TowerSceneCase::SetPrint,   TowerSceneCase::Look,     TowerSceneCase::ClearLink, TowerSceneCase::LinkReady,
+	TowerSceneCase::NoBlock};
+
+// The trainer classes' overworld looks, overlay 104's table at file offset 0x115B8 (63 class, look pairs; the ARM9's
+// copy is the same); a class not in it looks like 3 (tools/harness/frontier_tower_team.py).
+inline constexpr std::size_t kClassLooks = 63;
+inline constexpr std::uint16_t kNoClassLook = 3;
+using ClassLooks = std::array<std::array<std::uint16_t, 2>, kClassLooks>;
+constexpr std::uint16_t classLook(const ClassLooks &looks, std::uint16_t trainerClass) {
+	const auto at = std::ranges::find_if(looks, [&](const auto &pair) { return pair[0] == trainerClass; });
+	return at == looks.end() ? kNoClassLook : (*at)[1];
+}
 
 constexpr bool towerSceneCaseMade(std::uint16_t s) {
 	return std::ranges::contains(kMadeTowerSceneCases, static_cast<TowerSceneCase>(s));

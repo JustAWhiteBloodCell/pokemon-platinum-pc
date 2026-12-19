@@ -204,6 +204,7 @@ copies each result into a field variable with 61, in modes 0, 1 and 2:
 | 0x23 | R = 1 when bit 0 of W + 0x10 (the set over) is set, or when W + 0xC is past 7, which sets it; else 0 (as 477 35) |
 | 0x24 | R = the streak W + 0x1A plus W + 0xD, at most 0xFFFF |
 | 0x28 | The battle's foe team, below |
+| 0x29 | R = foe V's look (V 0 or 1): its class (+ 4 of the foe entry) found in overlay 104's table at file offset 0x115B8, 63 (class, look) u16 pairs; a class not in it, such as the empty second entry's 0, gives 3 |
 | 0x2B | R = the mode, W + 0xF |
 | 0x2C | bits 1-2 of W + 0x10 = V |
 | 0x37 | a person's look: V 0, 0x61 for a girl (W + 0x11), else 0; V 1, in mode 2 the partner's, row (bits 5-7 of W + 0x10) of overlay 104's table at file offset 0x11FB4 (8 u16), else 0; V 2, those bits |
@@ -211,8 +212,9 @@ copies each result into a field variable with 61, in modes 0, 1 and 2:
 
 The explainer's reading only (`likely`): 2 is 477 5 (the return point and flag 0x966); 0x3A clears W + 0x884 and
 0x3B sets W + 0x8D6, both link state the engine does not keep; 0x37 1 outside mode 2 reads W + 0x12 (`guess`: a link
-friend's gender), which play has none of. Not played yet, and refused by `pt_story` by case: 0x25-0x27 and 0x29
-(the records after a lost and a won set, the save, a foe's look) and 0x2E (the set's BP).
+friend's gender), which play has none of. Not played yet, and refused by `pt_story` by case: 0x25-0x27
+(the records after a lost and a won set and the save) and 0x2E (the set's BP). The ARM9's copy of the class table
+(0x020EBD98) holds the same bytes in RAM; field command 477 41 reads it.
 
 The foe team, 0x28, in modes 0 and 1 (`confirmed` by `tools/harness/frontier_tower_team.py`, which ran 475, 477 57
 and 477 52 with a pinned day seed, then the case, and compared the work block with a prediction from the ROM's sets,

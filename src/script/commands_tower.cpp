@@ -353,6 +353,11 @@ Result<Flow> onTower(Machine &m) {
 		return setOut(tower->slots[value]);
 	case TowerCase::ClearLink:
 		return Flow::Continue;
+	case TowerCase::FoeLook:
+		if (!m.input().classLooks || value >= tower->foes.size()) {
+			return fail(std::format("477 41 {} needs the classes' looks and a foe 0 or 1", value));
+		}
+		return setOut(classLook(*m.input().classLooks, tower->foes[value].trainerClass));
 	case TowerCase::Seed: {
 		auto r = seedTower(m, *tower);
 		return r ? setOut(*r) : std::unexpected(r.error());

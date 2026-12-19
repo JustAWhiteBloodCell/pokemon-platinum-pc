@@ -9,6 +9,7 @@ namespace {
 constexpr rom::CodeTable kSceneTable{104, 0x116B4};  // frontier-scripts.md, Scenes
 constexpr const char *kScriptArchive = "frontier/script/fr_script.narc";
 constexpr rom::CodeTable kPartnerLooks{104, 0x11FB4};  // frontier-scripts.md, The Battle Tower's 132
+constexpr rom::CodeTable kClassLooks{104, 0x115B8};
 constexpr const char *kTowerTrainers = "battle/b_pl_tower/pl_btdtr.narc", *kTowerSets = "battle/b_pl_tower/pl_btdpm.narc";
 
 // Every member of `archive`, read by `read`.
@@ -69,6 +70,13 @@ rom::Result<FrontierData> readFrontierData(const rom::Image &image, const fs::Tr
 	}
 	for (std::size_t i = 0; i < out.partnerLooks.size(); ++i) {
 		out.partnerLooks[i] = rom::le16(*looks, 2 * i);
+	}
+	auto classes = rom::codeAt(image, kClassLooks, 4 * out.classLooks.size());
+	if (!classes) {
+		return std::unexpected(rom::Error{"the trainer classes' looks: " + classes.error().message});
+	}
+	for (std::size_t i = 0; i < out.classLooks.size(); ++i) {
+		out.classLooks[i] = {rom::le16(*classes, 4 * i), rom::le16(*classes, 4 * i + 2)};
 	}
 	auto trainers = readAll<formats::frontier::FacilityTrainer>(tree, kTowerTrainers,
 																 formats::frontier::readFacilityTrainer);

@@ -21,6 +21,7 @@ struct FrontierData {
 	std::array<std::uint16_t, script::kTowerPartners> partnerLooks{};  // 132 0x37 1's
 	std::vector<formats::frontier::FacilityTrainer> towerTrainers;     // 132 0x28's
 	std::vector<formats::frontier::FacilitySet> towerSets;
+	script::ClassLooks classLooks{};  // 132 0x29's and 477 41's
 	frontier::Commands commands = frontier::Commands::engine();
 };
 

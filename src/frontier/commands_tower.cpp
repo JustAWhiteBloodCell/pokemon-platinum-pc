@@ -105,6 +105,12 @@ Result<Flow> onTowerScene(Machine &m) {
 		}
 		break;
 	}
+	case TowerSceneCase::FoeLook:
+		if (m.input() == nullptr || !m.input()->classLooks || *given >= w.foes.size()) {
+			return fail(std::format("132 0x29 {} needs the classes' looks and a foe 0 or 1", *given));
+		}
+		**out = script::classLook(*m.input()->classLooks, w.foes[*given].trainerClass);
+		break;
 	case TowerSceneCase::FoeTeam: {
 		if (m.input() == nullptr || !m.input()->towerSets) {
 			return fail("132 0x28 needs the Tower's trainers and sets");

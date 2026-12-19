@@ -414,6 +414,7 @@ struct Input {
 		std::span<const formats::frontier::FacilitySet> sets;
 	};
 	std::optional<FacilitySets> towerSets = {};
+	std::optional<ClassLooks> classLooks = {};  // the Tower's 132 0x29 and 477 41
 	std::optional<std::uint16_t> frontierMarks = {};
 	// The game clock in seconds since 1 January 2000, as the save's clock fields count, asked by 803; none where no
 	// clock is given.

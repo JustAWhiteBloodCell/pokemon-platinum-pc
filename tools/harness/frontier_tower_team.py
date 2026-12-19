@@ -22,7 +22,9 @@ from ndsfs import Narc, Rom  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
 from script_commands import words  # noqa: E402
 
-TOWER_SCENE, CASE, FOE_TEAM, END = 5, 132, 0x28, 1
+TOWER_SCENE, CASE, FOE_TEAM, LOOK, COPY, END = 5, 132, 0x28, 0x29, 61, 1
+OUT = 0x4050
+LOOKS_ARM9, LOOKS_OV104, LOOK_PAIRS, NO_LOOK = 0x020EBD98, 0x0223F298, 63, 3
 ENTRY, ENTRY_BYTES, MONS, MON_BYTES = 0x78, 0x110, 0x30, 0x38
 IV_STEPS = [(100, 3), (120, 6), (140, 9), (160, 12), (180, 15), (200, 18), (220, 21)]
 REPLACED = [213, 157, 234, 217]
@@ -119,7 +121,8 @@ def ran(nds: Nds, by: dict, mode: int, seed: int) -> dict:
         ctx = nds.register("r0")
         pc = next(a for a in (nds.u32(ctx + 4 * k) for k in range(16))
                   if 0x02000000 <= a < 0x02400000 and nds.u16(a - 2) == CASE)
-        nds.write(pc - 2, words(CASE, FOE_TEAM, 0, 0x8000, END))
+        nds.write(pc - 2, words(CASE, FOE_TEAM, 0, 0x8000, CASE, LOOK, 0, 0x8001, COPY, OUT, 0x8001,
+                                CASE, LOOK, 1, 0x8002, COPY, OUT + 1, 0x8002, END))
 
     at132 = next(a for a, k in by.items() if k == CASE)
     nds.load(str(sc.HOUSE))
@@ -142,7 +145,9 @@ def ran(nds: Nds, by: dict, mode: int, seed: int) -> dict:
                      "ot": nds.u32(a + 0xC), "pid": nds.u32(a + 0x10), "ivword": nds.u32(a + 0x14),
                      "evs": list(nds.read(a + 0x18, 6)), "ability": nds.u8(a + 0x20), "friendship": nds.u8(a + 0x21),
                      "raw": nds.read(a, MON_BYTES).hex()})
-    return {"before": got["before"], "trainer": nds.u16(e), "class": nds.u8(e + 4), "random": nds.u32(w + 8),
+    looks = [nds.read(LOOKS_ARM9, 4 * LOOK_PAIRS), nds.read(LOOKS_OV104, 4 * LOOK_PAIRS)]
+    return {"looks": looks, "got_looks": [nds.u16(sc.variable(OUT)), nds.u16(sc.variable(OUT + 1))],
+            "class1": nds.u8(e + ENTRY_BYTES + 4), "before": got["before"], "trainer": nds.u16(e), "class": nds.u8(e + 4), "random": nds.u32(w + 8),
             "mons": mons, "raw": nds.read(e, 0x30).hex()}
 
 
@@ -170,6 +175,12 @@ def main() -> int:
         name = f"mode {mode}, S {seed:#x}"
         check(f"{name}: the trainer and class", (got["trainer"], got["class"]), (trainer, data.trainers[trainer][0]))
         check(f"{name}: the generator after", got["random"], after)
+        pairs = {struct.unpack_from("<H", got["looks"][1], 4 * i)[0]: struct.unpack_from("<H", got["looks"][1], 4 * i + 2)[0]
+                 for i in range(LOOK_PAIRS)}
+        check(f"{name}: the two copies of the class-look table", got["looks"][0] == got["looks"][1], True)
+        check(f"{name}: 0x29 0 and 1, the foes' looks", got["got_looks"],
+              [pairs.get(got["class"], NO_LOOK), pairs.get(got["class1"], NO_LOOK)])
+        print("class table", sorted(pairs.items())[:5], "class1", got["class1"])
         for k, (g, w) in enumerate(zip(got["mons"], want)):
             check(f"{name} #{k}: species, item, moves", (g["species"], g["item"], g["moves"]),
                   (w["species"], w["item"], w["moves"]))

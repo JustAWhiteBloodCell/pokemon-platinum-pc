@@ -379,6 +379,7 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	};
 	told.towerPartnerLooks = frontierData_.partnerLooks;
 	told.towerSets = script::Input::FacilitySets{frontierData_.towerTrainers, frontierData_.towerSets};
+	told.classLooks = frontierData_.classLooks;
 	told.sceneAnimation = [this](std::uint16_t set, std::uint16_t sequence) {
 		return frontierData_.animations.of(set, sequence);
 	};
