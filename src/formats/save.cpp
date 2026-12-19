@@ -653,6 +653,8 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[dexNationalAt] = s.dexNational;
 	std::ranges::copy(s.records, b + recordsAt);
 	std::ranges::copy(s.towerChallenge, b + towerChallengeAt);
+	constexpr std::size_t towerFlags = 8;  // the points record's flags, which 479 writes; the rest is read only
+	std::copy_n(s.towerPoints.begin() + towerFlags, 2, b + towerPointsAt + towerFlags);
 	std::ranges::copy(s.cardCase, b + cardCaseAt);
 	for (std::size_t id = 0; id < kCountedAccessories; ++id) {
 		const std::size_t at = fashionAt + 4 * (id / accessoriesPerWord);

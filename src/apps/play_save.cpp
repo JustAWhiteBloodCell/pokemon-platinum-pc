@@ -455,6 +455,11 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.profileMark = scripts_.profileMark;
 	s.clearMark = scripts_.clearMark;
 	s.towerChallenge = scripts_.towerChallenge;
+	if (scripts_.towerFlags) {
+		constexpr std::size_t kFlags = 8;  // section 23 + 0x954 + 8
+		s.towerPoints[kFlags] = static_cast<std::uint8_t>(*scripts_.towerFlags);
+		s.towerPoints[kFlags + 1] = static_cast<std::uint8_t>(*scripts_.towerFlags >> 8);
+	}
 	std::array<std::uint32_t, formats::recordCount> records = scripts_.records;
 	records[script::kScoreRecord] = scripts_.score;
 	auto sealed = formats::writeRecords(startSave_->records, records);

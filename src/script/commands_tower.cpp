@@ -77,13 +77,59 @@ Result<Flow> onMakeTower(Machine &m) {
 		if (!points || !records) {
 			return fail("475 needs the Tower's points record and the Frontier's records");
 		}
-		if ((rom::le16(*points, kPointsFlags) >> (kStreakRunsBit + w.mode) & 1) != 0) {
+		const std::uint16_t flags = s.towerFlags.value_or(rom::le16(*points, kPointsFlags));
+		if ((flags >> (kStreakRunsBit + w.mode) & 1) != 0) {
 			w.streak = (*records)[2 * std::size_t{w.mode} + 1];
 		}
 		w.setsPlayed = rom::le16(*points, kPointsCounters + 2 * std::size_t{w.mode});
 	}
 	s.tower = w;
 	return Flow::Continue;
+}
+
+// 479 (variable R): the streak gifts (record 0, the single best streak, at 20, 50 and 100 wins). R gets 1, 2 or 3 for
+// the first gift due and not given, with its flag set, when the Underground store has room; 4 when it has none, with
+// that gift's "no room" flag set; else 0.
+Result<Flow> onStreakGift(Machine &m) {
+	struct Gift {
+		std::uint16_t wins;
+		unsigned given, noRoom;
+		std::uint16_t answer;
+	};
+	constexpr std::array<Gift, 3> kGifts{{{20, 0xD, 0xE, 1}, {50, 0, 2, 2}, {100, 1, 3, 3}}};
+	constexpr std::uint16_t kNoRoom = 4, kNone = 0;
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto &points = m.input().towerPoints;
+	const auto &records = m.input().frontierRecords;
+	if (!points || !records) {
+		return fail("479 needs the Tower's points record and the Frontier's records");
+	}
+	const std::uint16_t streak = (*records)[0];
+	std::uint16_t flags = m.state().towerFlags.value_or(rom::le16(*points, kPointsFlags));
+	const auto has = [&](unsigned bit) { return (flags >> bit & 1) != 0; };
+	std::uint16_t answer = kNone;
+	if (streak >= kGifts[0].wins && !std::ranges::all_of(kGifts, [&](const Gift &g) { return has(g.given); })) {
+		auto room = storeHasRoom(m, Command::StreakGift);
+		if (!room) {
+			return std::unexpected(room.error());
+		}
+		for (const Gift &g : kGifts) {
+			if (streak < g.wins) {
+				break;
+			}
+			if (!has(g.given)) {
+				flags = static_cast<std::uint16_t>(flags | 1u << (*room ? g.given : g.noRoom));
+				answer = *room ? g.answer : kNoRoom;
+				m.state().towerFlags = flags;
+				break;
+			}
+		}
+	}
+	auto set = setVariable(m.state(), *out, answer);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
 // 483 (variables A, B): A and B get the downloaded record's bytes + 0x103 and + 0x102 (`guess`: a rank and a room).
@@ -227,6 +273,7 @@ void addTowerCommands(Commands &c) {
 	c.set(Command::MakeTower, onMakeTower);
 	c.set(Command::FreeTower, onFreeTower);
 	c.set(Command::TowerRoom, onTowerRoom);
+	c.set(Command::StreakGift, onStreakGift);
 	c.set(Command::JudgeGenes, onJudgeGenes);
 	c.set(Command::MeetLinked, onMeetLinked);
 }

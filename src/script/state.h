@@ -310,6 +310,8 @@ struct ScriptState {
 	std::optional<TowerWork> tower;
 	// Save section 23 + 0x8E0, the Tower's challenge record, as the save holds it; 475 writes it and play keeps it.
 	std::array<std::uint8_t, kTowerChallengeBytes> towerChallenge{};
+	// The Tower points record's flags (section 23 + 0x954 + 8) once a command changed them (479), over the save's.
+	std::optional<std::uint16_t> towerFlags;
 	// The list 461 writes once flag `kJournalFlag` is set (script-commands/400-499.md, Command 461): up to four words,
 	// kind | parameter << 16, oldest first.
 	std::array<std::uint32_t, 4> journal{};

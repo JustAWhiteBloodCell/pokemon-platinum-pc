@@ -613,14 +613,6 @@ Result<std::uint16_t> saveStatusAnswer(Machine &m) {
 	return std::uint16_t{*m.input().saveStatus};
 }
 
-// Whether section 12's store has a byte at 0 after the bytes 131 put there this step.
-Result<bool> storeHasRoom(Machine &m, Command command) {
-	if (!m.input().storeFree) {
-		return fail(std::format("{} asks for save section 12, and no save is given here", static_cast<int>(command)));
-	}
-	return *m.input().storeFree > m.state().storeAdds.size();
-}
-
 // 133 (script-commands/100-199.md, Command 133): 1 with a free byte in section 12's store. Its two values change
 // nothing.
 Result<std::uint16_t> storeRoomAnswer(Machine &m) {

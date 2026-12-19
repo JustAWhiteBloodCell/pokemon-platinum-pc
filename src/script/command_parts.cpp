@@ -33,6 +33,14 @@ Result<std::uint16_t> fieldDraw(Machine &m, std::string_view command) {
 
 // Asks for sound effect `n` as the game's sound routine does (73, 812), starting it on its player when its length is
 // known.
+// Whether section 12's store has a byte at 0 after the bytes 131 put there this step.
+Result<bool> storeHasRoom(Machine &m, Command command) {
+	if (!m.input().storeFree) {
+		return fail(std::format("{} asks for save section 12, and no save is given here", static_cast<int>(command)));
+	}
+	return *m.input().storeFree > m.state().storeAdds.size();
+}
+
 Result<void> askSound(Machine &m, std::uint16_t n) {
 	m.state().sounds.push_back(n);
 	if (!m.input().soundOf) {

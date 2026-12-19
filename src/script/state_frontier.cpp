@@ -72,6 +72,8 @@ void saveTower(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const std::uint8_t v : s.towerChallenge) {
 		put(out, v, 1);
 	}
+	put(out, s.towerFlags ? 1 : 0, 1);
+	put(out, s.towerFlags.value_or(0), 2);
 }
 
 Result<void> loadTower(Reader &r, ScriptState &s) {
@@ -92,7 +94,11 @@ Result<void> loadTower(Reader &r, ScriptState &s) {
 	for (std::uint8_t &v : s.towerChallenge) {
 		v = static_cast<std::uint8_t>(r.get(1));
 	}
-	if (made > 1) {
+	const auto flagged = r.get(1), flags = r.get(2);
+	if (flagged == 1) {
+		s.towerFlags = static_cast<std::uint16_t>(flags);
+	}
+	if (made > 1 || flagged > 1) {
 		return fail("the script state has a bad Battle Tower part");
 	}
 	if (made == 1) {

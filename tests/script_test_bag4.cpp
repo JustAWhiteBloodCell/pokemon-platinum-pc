@@ -523,4 +523,36 @@ void bag4() {
 		script::ScriptState none;
 		PT_CHECK(script::start(none, one(rf), {0, 0, 0}) && !script::step(none, commands, one(rf), {}));
 	}
+	// 479's streak gifts (tools/harness/script_tower_gift.py): the same nine cases.
+	{
+		constexpr std::uint16_t kGift = 479, kD = 1u << 0xD, kE = 1u << 0xE;
+		struct Case {
+			std::uint16_t wins, flags;
+			bool full;
+			std::uint16_t answer, after;
+		};
+		constexpr std::array<Case, 9> kCases{{{19, 0, false, 0, 0}, {20, 0, false, 1, kD}, {20, 0, true, 4, kE},
+											  {60, kD, false, 2, kD | 1}, {60, kD | 1, false, 0, kD | 1},
+											  {100, kD | 1, false, 3, kD | 3}, {100, kD | 3, false, 0, kD | 3},
+											  {100, kD, true, 4, kD | 4}, {49, kD, false, 0, kD}}};
+		Builder f(1);
+		f.entry(0);
+		f.op(kGift).u16(0x8000).op(cmd::end);
+		const Blob file = f.done();
+		for (const Case &k : kCases) {
+			script::Input in;
+			std::array<std::uint8_t, script::kTowerPointsBytes> points{};
+			points[8] = static_cast<std::uint8_t>(k.flags);
+			points[9] = static_cast<std::uint8_t>(k.flags >> 8);
+			in.towerPoints = points;
+			std::array<std::uint16_t, script::kFrontierRecordCount> records{};
+			records[0] = k.wins;
+			in.frontierRecords = records;
+			in.storeFree = k.full ? 0 : 3;
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+			PT_CHECK(script::variable(s, 0x8000) == k.answer && s.towerFlags.value_or(k.flags) == k.after);
+			PT_CHECK(script::load(script::save(s)) == s);
+		}
+	}
 }

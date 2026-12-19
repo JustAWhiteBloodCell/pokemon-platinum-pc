@@ -28,6 +28,9 @@ Result<std::pair<std::uint16_t, std::uint16_t>> pair(Machine &m);
 // the step, and leaves the state in `fieldSeed` for whoever keeps the generator.
 Result<std::uint16_t> fieldDraw(Machine &m, std::string_view command);
 
+// Whether section 12's store (the Underground goods) has a byte at 0 after the bytes 131 put there this step.
+Result<bool> storeHasRoom(Machine &m, Command command);
+
 // Asks for sound effect `n` as the game's sound routine does (73, 812), starting it on its player when its length is
 // known.
 Result<void> askSound(Machine &m, std::uint16_t n);
