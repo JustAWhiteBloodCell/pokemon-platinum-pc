@@ -54,6 +54,47 @@ Result<void> loadHub(Reader &r, ScriptState &s) {
 }
 
 // The Battle Tower's work block and challenge record (script-commands/400-499.md, Commands 474-478).
+// One Tower team entry: the trainer, its class and four Pokémon.
+void putFoe(std::vector<std::uint8_t> &out, const TowerFoe &f) {
+	put(out, f.trainer, 2);
+	put(out, f.trainerClass, 2);
+	for (const TowerFoeMon &p : f.team) {
+		put(out, p.species, 2);
+		put(out, p.form, 1);
+		put(out, p.item, 2);
+		for (const std::uint16_t move : p.moves) {
+			put(out, move, 2);
+		}
+		put(out, p.trainerId, 4);
+		put(out, p.personality, 4);
+		put(out, p.ivs, 1);
+		for (const std::uint8_t e : p.effort) {
+			put(out, e, 1);
+		}
+		put(out, p.friendship, 1);
+	}
+}
+
+void getFoe(Reader &r, TowerFoe &f) {
+	f.trainer = static_cast<std::uint16_t>(r.get(2));
+	f.trainerClass = static_cast<std::uint16_t>(r.get(2));
+	for (TowerFoeMon &p : f.team) {
+		p.species = static_cast<std::uint16_t>(r.get(2));
+		p.form = static_cast<std::uint8_t>(r.get(1));
+		p.item = static_cast<std::uint16_t>(r.get(2));
+		for (std::uint16_t &move : p.moves) {
+			move = static_cast<std::uint16_t>(r.get(2));
+		}
+		p.trainerId = static_cast<std::uint32_t>(r.get(4));
+		p.personality = static_cast<std::uint32_t>(r.get(4));
+		p.ivs = static_cast<std::uint8_t>(r.get(1));
+		for (std::uint8_t &e : p.effort) {
+			e = static_cast<std::uint8_t>(r.get(1));
+		}
+		p.friendship = static_cast<std::uint8_t>(r.get(1));
+	}
+}
+
 void saveTower(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	const TowerWork w = s.tower.value_or(TowerWork{});
 	put(out, s.tower ? 1 : 0, 1);
@@ -83,23 +124,10 @@ void saveTower(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, v, 1);
 	}
 	for (const TowerFoe &f : w.foes) {
-		put(out, f.trainer, 2);
-		put(out, f.trainerClass, 2);
-		for (const TowerFoeMon &p : f.team) {
-			put(out, p.species, 2);
-			put(out, p.form, 1);
-			put(out, p.item, 2);
-			for (const std::uint16_t move : p.moves) {
-				put(out, move, 2);
-			}
-			put(out, p.trainerId, 4);
-			put(out, p.personality, 4);
-			put(out, p.ivs, 1);
-			for (const std::uint8_t e : p.effort) {
-				put(out, e, 1);
-			}
-			put(out, p.friendship, 1);
-		}
+		putFoe(out, f);
+	}
+	for (const TowerFoe &f : w.partners) {
+		putFoe(out, f);
 	}
 }
 
@@ -136,23 +164,10 @@ Result<void> loadTower(Reader &r, ScriptState &s) {
 		s.towerPoints = points;
 	}
 	for (TowerFoe &f : w.foes) {
-		f.trainer = static_cast<std::uint16_t>(r.get(2));
-		f.trainerClass = static_cast<std::uint16_t>(r.get(2));
-		for (TowerFoeMon &p : f.team) {
-			p.species = static_cast<std::uint16_t>(r.get(2));
-			p.form = static_cast<std::uint8_t>(r.get(1));
-			p.item = static_cast<std::uint16_t>(r.get(2));
-			for (std::uint16_t &move : p.moves) {
-				move = static_cast<std::uint16_t>(r.get(2));
-			}
-			p.trainerId = static_cast<std::uint32_t>(r.get(4));
-			p.personality = static_cast<std::uint32_t>(r.get(4));
-			p.ivs = static_cast<std::uint8_t>(r.get(1));
-			for (std::uint8_t &e : p.effort) {
-				e = static_cast<std::uint8_t>(r.get(1));
-			}
-			p.friendship = static_cast<std::uint8_t>(r.get(1));
-		}
+		getFoe(r, f);
+	}
+	for (TowerFoe &f : w.partners) {
+		getFoe(r, f);
 	}
 	if (made > 1 || pointed > 1) {
 		return fail("the script state has a bad Battle Tower part");

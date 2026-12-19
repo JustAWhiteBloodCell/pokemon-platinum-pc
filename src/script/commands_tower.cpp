@@ -8,6 +8,7 @@
 #include "script/command_parts.h"
 #include "script/tower.h"
 #include "script/tower_records.h"
+#include "script/tower_team.h"
 
 namespace pt::script {
 
@@ -526,6 +527,21 @@ Result<Flow> onTower(Machine &m) {
 		}
 		return setOut((*looks)[partner]);
 	}
+	case TowerCase::Partners: {
+		// The five partners' teams in turn, the player's species and items taken (tools/harness/script_tower_partners.py).
+		if (!m.input().towerSets) {
+			return fail("477 56 needs the Tower's trainers and sets");
+		}
+		for (std::size_t i = 0; i < kTowerPartnerChoices; ++i) {
+			auto team = buildTowerTeam(tower->random, *m.input().towerSets, static_cast<std::uint16_t>(kFirstTowerPartner + i),
+									   tower->partySize, tower->species, tower->items, "477 56");
+			if (!team) {
+				return std::unexpected(team.error());
+			}
+			tower->partners[i] = *team;
+		}
+		return Flow::Continue;
+	}
 	case TowerCase::RankUp: {
 		auto up = winTowerRank(m.state(), m.input(), *tower, "477 54");
 		return up ? setOut(*up) : std::unexpected(up.error());
@@ -569,6 +585,47 @@ Result<Flow> onTower(Machine &m) {
 
 }  // namespace
 
+// 478 (values X and Y, variables S and I): member Y of partner X's team (477 56): S its species, I its first move
+// (tools/harness/script_tower_partners.py). With no work block it fails.
+Result<Flow> onTowerPartnerMember(Machine &m) {
+	auto given = values<2>(m);
+	auto s = given ? m.u16() : std::unexpected(given.error());
+	auto i = s ? m.u16() : std::unexpected(s.error());
+	if (!i) {
+		return std::unexpected(i.error());
+	}
+	const auto [x, y] = *given;
+	if (!m.state().tower || x >= kTowerPartnerChoices || y >= kTowerTeam) {
+		return fail(std::format("478 asks for partner {}'s member {}", x, y));
+	}
+	const TowerFoeMon &member = m.state().tower->partners[x].team[y];
+	auto set = setVariable(m.state(), *s, member.species);
+	set = set ? setVariable(m.state(), *i, member.moves[0]) : set;
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 510 (byte X): foe X's intro, message 3 × its trainer of bank 613, waited out as 44's (the explainer's reading; the
+// entry the game builds holds that number, tools/harness/script_tower_partners.py). A link or Wi-Fi foe's phrase is
+// not played. With no work block nothing happens.
+Result<Flow> onTowerIntro(Machine &m) {
+	constexpr std::uint16_t kTowerIntros = 613, kMessagesATrainer = 3;
+	auto x = m.u8();
+	if (!x) {
+		return std::unexpected(x.error());
+	}
+	if (!m.state().tower) {
+		return Flow::Continue;
+	}
+	if (*x >= kTowerFoes || m.state().tower->foes[*x].trainer == kNoTowerTrainer) {
+		return fail(std::format("510: no foe {}", *x));
+	}
+	const auto index = static_cast<std::uint16_t>(kMessagesATrainer * m.state().tower->foes[*x].trainer);
+	m.state().message = Message{.bank = kTowerIntros, .index = index};
+	m.state().windowOpen = true;
+	m.context().until = Until::MessageOut;
+	return Flow::Yield;
+}
+
 void addTowerCommands(Commands &c) {
 	c.set(Command::Tower, onTower);
 	c.set(Command::ForgetTower, onForgetTower);
@@ -577,6 +634,8 @@ void addTowerCommands(Commands &c) {
 	c.set(Command::TowerRoom, onTowerRoom);
 	c.set(Command::StreakGift, onStreakGift);
 	c.set(Command::SeenLegendsMessage, onSeenLegendsMessage);
+	c.set(Command::TowerPartnerMember, onTowerPartnerMember);
+	c.set(Command::TowerIntro, onTowerIntro);
 	c.set(Command::JudgeGenes, onJudgeGenes);
 	c.set(Command::MeetLinked, onMeetLinked);
 }

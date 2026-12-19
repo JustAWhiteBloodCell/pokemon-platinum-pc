@@ -526,4 +526,22 @@ void bag5() {
 			PT_CHECK(s.ribbonsGiven == want);
 		}
 	}
+	// 478 and 510 on the work block: partner 1's member 1, and foe 0's intro (bank 613, 3 × trainer).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(478).u16(1).u16(1).u16(0x8000).u16(0x8001).op(510).u8(0).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		script::TowerWork w;
+		w.partners[1].team[1].species = 467;
+		w.partners[1].team[1].moves = {315, 1, 2, 3};
+		w.foes[0].trainer = 66;
+		s.tower = w;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		PT_CHECK(script::variable(s, 0x8000) == 467 && script::variable(s, 0x8001) == 315);
+		PT_CHECK(s.message && s.message->bank == 613 && s.message->index == 198);
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), {}));
+	}
 }

@@ -7,6 +7,7 @@
 
 #include "frontier/commands.h"
 #include "script/tower_records.h"
+#include "script/tower_team.h"
 #include "fs/tree.h"
 #include "rom/rom.h"
 #include "rom_fixture.h"
@@ -290,6 +291,31 @@ void playersRom() {
 			PT_CHECK(w.foes[0].team[i].species == k.species[i] && w.foes[0].team[i].personality == k.personality[i] &&
 					 w.foes[0].team[i].trainerId == k.trainerId);
 		}
+	}
+	// 477 56's five partners in mode 2 (tools/harness/script_tower_partners.py): partner 0's team, and the generator
+	// after all five, with and without the player's species and item taken.
+	struct Partners {
+		std::uint32_t before;
+		std::array<std::uint16_t, 2> taken;
+		std::array<std::uint16_t, 2> species;
+		std::uint32_t personality, after;
+	};
+	constexpr std::array<Partners, 2> kPartners{{{1868348374u, {0, 0}, {488, 350}, 4083221515u, 2810962271u},
+												  {390802779u, {423, 275}, {474, 196}, 992629265u, 3079957786u}}};
+	for (const Partners &k : kPartners) {
+		std::uint32_t random = k.before;
+		const std::array<std::uint16_t, 1> species{k.taken[0]}, items{k.taken[1]};
+		std::optional<script::TowerFoe> first;
+		for (std::uint16_t i = 0; i < script::kTowerPartnerChoices; ++i) {
+			auto team = script::buildTowerTeam(random, {trainers, sets}, static_cast<std::uint16_t>(300 + i), 2,
+											   species, items, "test");
+			PT_CHECK(team.has_value());
+			if (team && i == 0) {
+				first = *team;
+			}
+		}
+		PT_CHECK(first && first->team[0].species == k.species[0] && first->team[1].species == k.species[1] &&
+				 first->team[0].personality == k.personality && random == k.after);
 	}
 	// Their classes' looks, as 132 0x29 gave them; an empty foe entry (class 0) looks like 3.
 	auto table = rom::codeAt(*image, rom::CodeTable{104, 0x115B8}, 4 * script::kClassLooks);
