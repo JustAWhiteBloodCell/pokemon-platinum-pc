@@ -1,5 +1,7 @@
 #include "apps/poketch_screen.h"
 
+#include <algorithm>
+
 #include "apps/menu_draw.h"
 #include "apps/poketch_parts.h"
 
@@ -16,9 +18,11 @@ constexpr int kPanelLeft = static_cast<int>(kScreenWidth - kPoketchWidth);
 }  // namespace
 
 PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, const sim::watch::Watch &watch,
-					   const input::Pointer &pointer) {
+					   const input::Pointer &pointer, const sim::clock::Moment &now) {
+	screen.today = now;
 	if (!watch.given) {
 		screen = {};
+		screen.today = now;
 		return {};
 	}
 	if (input::has(pressed, Action::Watch)) {
@@ -66,6 +70,19 @@ std::uint8_t moodOf(std::uint8_t friendship) {
 }
 
 void tossed(PoketchScreen &screen, bool heads) { screen.heads = heads; }
+
+std::uint8_t daysIn(const sim::clock::Moment &now) {
+	constexpr std::array<std::uint8_t, 12> kDays{31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+	constexpr std::uint8_t kFebruary = 2, kLeapYears = 4;
+	const std::uint8_t month = static_cast<std::uint8_t>(std::clamp<int>(now.month, 1, 12));
+	// The clock's years are 2000-2099, where every fourth is a leap year.
+	return static_cast<std::uint8_t>(kDays[month - 1u] + (month == kFebruary && now.year % kLeapYears == 0 ? 1 : 0));
+}
+
+std::uint8_t firstWeekday(const sim::clock::Moment &now) {
+	constexpr int kWeek = 7;
+	return static_cast<std::uint8_t>(((now.weekday - (now.day - 1)) % kWeek + kWeek) % kWeek);
+}
 
 render::Picture poketchPicture(const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &watch,
 							   const PoketchText &text) {

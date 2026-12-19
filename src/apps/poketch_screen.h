@@ -62,7 +62,16 @@ struct PoketchScreen {
 	std::uint16_t counter = 0;
 	std::optional<bool> heads;          // the coin toss's last result, from the game (tossed)
 	std::optional<std::uint8_t> mood;   // the friendship checker: the party member whose mood shows
+	sim::clock::Moment today;           // the game's clock at the last step, for the calendar's days
 };
+
+// The calendar (app 16): the month of the game's clock in weeks from Sunday, kCalendarColumns days a row. A press on a
+// day asks the game to mark or unmark it, which it keeps; the game first clears the marks of another month
+// (the explainer's reading, `likely`).
+inline constexpr int kCalendarColumns = 7, kCalendarRows = 6;
+[[nodiscard]] std::uint8_t daysIn(const sim::clock::Moment &now);
+// The weekday (0 Sunday) of the first of now's month.
+[[nodiscard]] std::uint8_t firstWeekday(const sim::clock::Moment &now);
 
 // What a step asks of the game, which keeps it in the saved state: to page, which way, and to set the pedometer to 0.
 // The coin toss and the friendship checker draw from the shared random numbers, so the game makes those draws: a
@@ -74,6 +83,7 @@ struct PoketchAsk {
 	bool resetSteps = false;
 	bool toss = false;
 	std::uint8_t draws = 0;
+	std::uint8_t markDay = 0;  // 1-31: mark or unmark this day of the clock's month; 0 none
 	bool operator==(const PoketchAsk &) const = default;
 };
 
@@ -85,7 +95,7 @@ inline constexpr std::uint32_t kPoketchWidth = 96, kPoketchHeight = 120, kPoketc
 // buttons and Confirm presses one; the mouse over the panel (`pointer`, over a picture of one DS screen) points and a
 // click presses. Paging leaves the cursor on the first button. Nothing happens before the Pokétch is given.
 [[nodiscard]] PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, const sim::watch::Watch &watch,
-									 const input::Pointer &pointer = {});
+									 const input::Pointer &pointer = {}, const sim::clock::Moment &now = {});
 
 // A party member as the Pokémon list (app 4) and the friendship checker (5) show it.
 struct PoketchMember {

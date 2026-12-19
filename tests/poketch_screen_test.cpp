@@ -249,6 +249,38 @@ void pokemonHistory() {
 	PT_CHECK(pixel(link, 11, 64) != face && pixel(link, 11, 29) == face);
 }
 
+// The calendar for 19 December 2026, a Saturday: the 1st is a Tuesday, cell 2; a press asks to mark that cell's day.
+void calendar() {
+	sim::clock::Moment now;
+	now.year = 26;
+	now.month = 12;
+	now.day = 19;
+	now.weekday = 6;
+	PT_CHECK(apps::firstWeekday(now) == 2 && apps::daysIn(now) == 31);
+	sim::clock::Moment february = now;
+	february.month = 2;
+	february.year = 28;
+	PT_CHECK(apps::daysIn(february) == 29);
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::Calendar;
+	apps::PoketchScreen s = shownScreen(true);
+	s.button = 1;
+	PT_CHECK(apps::stepPoketch(s, press(Action::Confirm), w, {}, now) == apps::PoketchAsk{});  // before the 1st
+	PT_CHECK((apps::stepPoketch(s, press(Action::Right), w, {}, now) == apps::PoketchAsk{}) && s.button == 2);
+	PT_CHECK((apps::stepPoketch(s, press(Action::Confirm), w, {}, now) == apps::PoketchAsk{.markDay = 1}));
+	// The 1st marked fills its cell, at (7 + 2 x 12, 24); a mark of another month does not.
+	const formats::Font font;
+	apps::PoketchText text;
+	text.now = now;
+	s.focused = false;
+	w.days = 1;
+	w.month = 11;
+	const auto other = pixel(apps::poketchPicture(font, s, w, text), 33, 33);
+	w.month = 12;
+	PT_CHECK(pixel(apps::poketchPicture(font, s, w, text), 33, 33) != other);
+}
+
 // The memo pad: the keys move the pen and draw, Down past the bottom goes back to the buttons; the mouse draws while
 // held; the eraser and CLEAR.
 void memoPad() {
@@ -326,6 +358,7 @@ int main() {
 	calculator();
 	buttons();
 	memoPad();
+	calendar();
 	dayCareChecker();
 	pokemonHistory();
 	friendshipChecker();

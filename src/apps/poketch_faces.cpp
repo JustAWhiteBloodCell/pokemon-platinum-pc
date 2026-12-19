@@ -428,6 +428,36 @@ void linkSearcher(render::Picture &out, const formats::Font &font, const Poketch
 	writeLetters(out, font, plain("NO ONE NEARBY"), kFaceLeft + 4, kFaceTop + kFaceHeight / 2 - 8, kMark, kFace);
 }
 
+// 16, the calendar: the month's days in weeks from Sunday; a marked day filled, today outlined.
+constexpr Buttons kCalendarDays{kCalendarColumns, kCalendarRows, 7, 24, 11, 11, 1};
+
+// The day in calendar cell `cell` of now's month, or 0 outside it.
+std::uint8_t dayAt(const sim::clock::Moment &now, int cell) {
+	const int day = cell - firstWeekday(now) + 1;
+	return day >= 1 && day <= daysIn(now) ? static_cast<std::uint8_t>(day) : 0;
+}
+
+void calendar(render::Picture &out, const formats::Font &font, const PoketchScreen &screen,
+			  const sim::watch::Watch &watch, const PoketchText &text) {
+	const bool thisMonth = watch.month == text.now.month;
+	for (int cell = 0; cell < kCalendarDays.count(); ++cell) {
+		const std::uint8_t day = dayAt(text.now, cell);
+		if (day == 0) {
+			continue;
+		}
+		const int x = kCalendarDays.x(cell), y = kCalendarDays.y(cell);
+		const bool marked = thisMonth && ((watch.days >> (day - 1u)) & 1u) != 0;
+		if (day == text.now.day || (screen.focused && cell == screen.button)) {
+			fill(out, x - 1, y - 1, kCalendarDays.width + 2, kCalendarDays.height + 2,
+				 screen.focused && cell == screen.button ? kFocusEdge : kHpHigh);
+		}
+		fill(out, x, y, kCalendarDays.width, kCalendarDays.height, marked ? kMark : kKey);
+		writeLetters(out, font, numberCodes(day), x, y - 3, marked ? kFace : kMark, marked ? kMark : kKey);
+	}
+}
+
+PoketchAsk calendarPress(PoketchScreen &screen, int cell) { return {.markDay = dayAt(screen.today, cell)}; }
+
 // 10, the counter: four digits over the button that counts one.
 constexpr Buttons kCountKey{1, 1, 28, 92, 40, 14, 0};
 constexpr int kCounterDigits = 4;
@@ -520,6 +550,7 @@ const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
 	out[static_cast<std::size_t>(App::Counter)] = {counter, kCountKey, counterPress, stepButtons};
 	out[static_cast<std::size_t>(App::AnalogWatch)] = {analogWatch, {}, nullptr, nullptr};
 	out[static_cast<std::size_t>(App::CoinToss)] = {coinToss, kTossKey, coinPress, stepButtons};
+	out[static_cast<std::size_t>(App::Calendar)] = {calendar, kCalendarDays, calendarPress, stepButtons};
 	return out;
 }();
 
