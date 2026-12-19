@@ -76,8 +76,11 @@ game. It takes a `BoxesShown` (each slot's and member's species, form and egg) a
   "Continue Box operations?" can be asked.
 - The item in hand is `BoxesShown::hand`; play keeps it (`Game::boxHand_`) while the screen is open, as the game
   keeps it in the app's context, not the save. The screen cannot close with one, and `closeBoxes` refuses it.
-- Compare opens on the box's title (L, R, Left and Right change the box; its menu, JUMP, WALLPAPER and NAME, is not
-  made), Up from it reaches PARTY POKéMON and Down from the buttons returns. It has two sides, left and right; the
+- Compare opens on the box's title (L, R, Left and Right change the box). A there opens its menu, JUMP and CANCEL
+  (WALLPAPER and NAME are not made), with message 7; JUMP opens the chooser on the box shown, with message 8, where
+  Left, Right, L and R change the box, A shows it and B keeps the old one. Whenever the box shown changes (the
+  title, JUMP, the grid's L and R) the screen asks `Show`, and play makes it the current box (`sim::boxes::show`):
+  `confirmed` for the title and JUMP by `tools/harness/box_title.py`, `likely` for the grid's L and R. Up from it reaches PARTY POKéMON and Down from the buttons returns. It has two sides, left and right; the
   cursor's Pokémon fills the side `side()` names as the cursor moves. The menu is SET ON LEFT (or RIGHT, by the side),
   STORE in the party or WITHDRAW in the box, and CANCEL; SET turns the side, and the new side takes the cursor's
   Pokémon. The game shows the sides on the touch screen, its page turned by touch only; here Menu (the DS's X) shows
@@ -123,9 +126,10 @@ values.
 
 - The game's picture (graphic/box.narc, the Pokémon icons), sounds and the app's timings.
 - SUMMARY, ITEM and MARK in the menu; the box title's arrows.
-- Compare: the conditions' graph, the game's panel, the box title's menu.
+- Compare: the conditions' graph and the game's panel.
 - Move items: GIVE from the Bag (the game opens the Bag there) and INFO; Arceus' form by its plate. The item menu's
   CANCEL uses the pick menu's label.
 - Move mode's buttons are framed boxes without their pictures' words; a held Pokémon is a square at the top right.
 - Game record 11 when something moved (a `guess` of when it counts).
-- Box names and wallpapers.
+- WALLPAPER and NAME in the title's menu, and the title's menu in the other modes: the box names and wallpapers are
+  read and written by the save (`formats::Save::boxNames`, `wallpapers`) but not kept in the state yet.

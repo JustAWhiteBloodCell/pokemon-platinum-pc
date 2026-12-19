@@ -116,6 +116,14 @@ Result<std::optional<Refusal>> withdraw(std::vector<Battler> &party, Boxes &boxe
 	return std::nullopt;
 }
 
+Result<void> show(Boxes &boxes, std::uint8_t box) {
+	if (box >= kBoxCount) {
+		return std::unexpected(error(std::format("box {} is past the last", box)));
+	}
+	boxes.current = box;
+	return {};
+}
+
 Result<void> move(Boxes &boxes, std::uint16_t from, std::uint16_t to) {
 	if (from >= kSlotCount || to >= kSlotCount) {
 		return std::unexpected(error(std::format("slot {} to slot {}", from, to)));

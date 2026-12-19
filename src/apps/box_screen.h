@@ -21,6 +21,8 @@ inline constexpr std::size_t kBoxMessages = 46, kBoxLabels = 80;
 inline constexpr std::uint16_t kNatureBank = 202;
 inline constexpr std::size_t kNatureNames = 25;
 inline constexpr std::uint8_t kReleaseAskMessage = 2, kPickMessage = 0, kContinueMessage = 12, kChooseBoxMessage = 19;
+// The title's menu's message, and JUMP's chooser's (docs/re/boxes.md, The title).
+inline constexpr std::uint8_t kTitleMessage = 7, kJumpMessage = 8;
 // Move items' messages: the item (in hand, else held), no item, an egg's, "put it in the Bag?", and put there.
 inline constexpr std::uint8_t kItemMessage = 25, kNoItemMessage = 28, kEggItemMessage = 34, kStowAskMessage = 26,
 							  kStowedMessage = 27;
@@ -57,11 +59,12 @@ struct BoxesShown {
 };
 
 // What the screen asks of whoever runs it.
-enum class BoxAsk : std::uint8_t { Deposit, Withdraw, Release, Place, Item, StowHand };
+// Show: the box on screen changed (the title's L and R, JUMP, the grid's L and R), so it becomes the current box.
+enum class BoxAsk : std::uint8_t { Deposit, Withdraw, Release, Place, Item, StowHand, Show };
 struct BoxRequest {
 	BoxAsk ask = BoxAsk::Deposit;
 	std::uint16_t index = 0;  // a party member for Deposit and a release from the party; a slot otherwise
-	std::uint8_t box = 0;     // Deposit's box
+	std::uint8_t box = 0;     // Deposit's box, Show's
 	bool fromParty = false;   // a release's, a place's and an item's
 	std::uint16_t to = 0;     // a place's: a party member (the party's size for its end) or a slot
 	bool toParty = false;
@@ -70,9 +73,9 @@ struct BoxRequest {
 };
 
 // The menu's entries (labels of bank 18, docs/re/boxes.md); SUMMARY, ITEM, MARK and INFO are not made, nor GIVE
-// from the Bag.
+// from the Bag. The title's menu: JUMP and its own CANCEL (WALLPAPER and NAME are not made).
 enum class BoxEntry : std::uint8_t {
-	Store, Withdraw, Release, Cancel, Move, Place, Shift, Give, Take, Switch, Bag, SetLeft, SetRight
+	Store, Withdraw, Release, Cancel, Move, Place, Shift, Give, Take, Switch, Bag, SetLeft, SetRight, Jump, TitleCancel
 };
 // Move, move items and compare's buttons: under the box, PARTY POKéMON and CLOSE; under the party, EXIT; and, in
 // compare, the box's title, where compare opens.
@@ -109,8 +112,9 @@ public:
 	// The menu while open, and its cursor.
 	[[nodiscard]] const std::vector<BoxEntry> &menu() const { return menu_; }
 	[[nodiscard]] std::uint8_t menuCursor() const { return menuCursor_; }
-	// The box chooser's box while it is open.
+	// The box chooser's box while it is open: deposit's, or JUMP's (jumping()).
 	[[nodiscard]] std::optional<std::uint8_t> choosing() const { return choosing_; }
+	[[nodiscard]] bool jumping() const { return jumping_; }
 	// The message shown, if any, and YES/NO's cursor while a question is open (0 YES).
 	[[nodiscard]] std::optional<std::uint8_t> message() const { return message_; }
 	[[nodiscard]] std::optional<std::uint8_t> answerCursor() const { return answerCursor_; }
@@ -141,6 +145,8 @@ private:
 	void swap();
 	void stow();
 	void askItem(sim::boxes::ItemAsk a);
+	void jump();                      // the title's JUMP: the chooser, from the box shown
+	void showBox(std::uint8_t box);  // the box on screen changes, and play is asked to make it current
 	void set();     // compare's SET: the side turns, and the new side takes the cursor's Pokémon
 	void follow();  // compare: the side takes the cursor's Pokémon, if any
 	[[nodiscard]] bool buttons() const { return mode_ >= BoxMode::Move; }
@@ -164,7 +170,7 @@ private:
 	std::optional<std::uint8_t> choosing_, message_, answerCursor_;
 	Question question_ = Question::Continue;
 	std::optional<BoxRequest> request_, asked_;
-	bool waiting_ = false, ended_ = false;
+	bool waiting_ = false, ended_ = false, jumping_ = false;
 	std::array<std::optional<Shown>, 2> compared_{};
 	std::uint8_t side_ = 0;
 	std::optional<ComparePage> page_;

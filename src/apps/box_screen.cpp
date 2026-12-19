@@ -33,6 +33,9 @@ BoxScreen::BoxScreen(BoxMode mode, BoxesShown shown)
 
 std::vector<BoxScreen::Entry> BoxScreen::entries() const {
 	const Entry cancelling{BoxEntry::Cancel, &BoxScreen::cancel};
+	if (button() == BoxButton::Title) {
+		return {{BoxEntry::Jump, &BoxScreen::jump}, {BoxEntry::TitleCancel, &BoxScreen::cancel}};
+	}
 	if (held_) {
 		return {{picked() ? BoxEntry::Shift : BoxEntry::Place, &BoxScreen::place}, cancelling};
 	}
@@ -163,7 +166,7 @@ void BoxScreen::moveCursor(const input::Actions &p) {
 							: static_cast<std::uint8_t>(col < kBoxColumns / 2 ? kPartyButton : kCloseButton);
 	} else if (!inParty() && (pressed(p, Action::L) || pressed(p, Action::R))) {
 		const std::size_t by = pressed(p, Action::R) ? 1 : kBoxCount - 1;
-		shown_.box = static_cast<std::uint8_t>((shown_.box + by) % kBoxCount);
+		showBox(static_cast<std::uint8_t>((shown_.box + by) % kBoxCount));
 	}
 }
 
@@ -180,7 +183,7 @@ void BoxScreen::moveOnButtons(const input::Actions &p) {
 	} else if (b == BoxButton::Title && (pressed(p, Action::Left) || pressed(p, Action::Right) ||
 										  pressed(p, Action::L) || pressed(p, Action::R))) {
 		const bool on = pressed(p, Action::Right) || pressed(p, Action::R);
-		shown_.box = static_cast<std::uint8_t>((shown_.box + (on ? 1 : kBoxCount - 1)) % kBoxCount);
+		showBox(static_cast<std::uint8_t>((shown_.box + (on ? 1 : kBoxCount - 1)) % kBoxCount));
 	} else if ((b == BoxButton::Party || b == BoxButton::Close) &&
 			   (pressed(p, Action::Left) || pressed(p, Action::Right))) {
 		cursor_ = b == BoxButton::Party ? kCloseButton : kPartyButton;
@@ -201,7 +204,8 @@ void BoxScreen::press(BoxButton b) {
 		leave();
 		break;
 	case BoxButton::Title:
-		break;  // the title's menu (JUMP, WALLPAPER, NAME) is not made
+		openMenu();
+		break;
 	}
 }
 
@@ -238,7 +242,9 @@ void BoxScreen::openMenu() {
 		menu_.push_back(e.entry);
 	}
 	menuCursor_ = 0;
-	if (mode_ != BoxMode::Items) {
+	if (button() == BoxButton::Title) {
+		message_ = kTitleMessage;
+	} else if (mode_ != BoxMode::Items) {
 		message_ = kPickMessage;
 	} else {
 		message_ = shown_.hand != 0 || pokemon()->item != 0 ? kItemMessage : kNoItemMessage;
@@ -265,13 +271,37 @@ void BoxScreen::store() {
 	message_ = kChooseBoxMessage;
 }
 
+void BoxScreen::jump() {
+	jumping_ = true;
+	choosing_ = shown_.box;
+	message_ = kJumpMessage;
+}
+
+void BoxScreen::showBox(std::uint8_t box) {
+	shown_.box = box;
+	request_ = BoxRequest{.ask = BoxAsk::Show, .box = box};
+	waiting_ = true;
+}
+
 void BoxScreen::stepChooser(const input::Actions &p) {
-	if (pressed(p, Action::Left) || pressed(p, Action::Right)) {
-		const std::size_t by = pressed(p, Action::Right) ? 1 : kBoxCount - 1;
+	// JUMP's chooser also takes L and R (tools/harness/box_title.py, the explainer's reading of the pad).
+	const bool right = pressed(p, Action::Right) || (jumping_ && pressed(p, Action::R));
+	const bool left = pressed(p, Action::Left) || (jumping_ && pressed(p, Action::L));
+	if (left || right) {
+		const std::size_t by = right ? 1 : kBoxCount - 1;
 		choosing_ = static_cast<std::uint8_t>((*choosing_ + by) % kBoxCount);
 	} else if (pressed(p, Action::Cancel)) {
 		choosing_.reset();
 		message_.reset();
+		jumping_ = false;
+	} else if (jumping_ && pressed(p, Action::Confirm)) {
+		const std::uint8_t box = *choosing_;
+		choosing_.reset();
+		message_.reset();
+		jumping_ = false;
+		if (box != shown_.box) {
+			showBox(box);  // the box already shown only closes the chooser
+		}
 	} else if (pressed(p, Action::Confirm)) {
 		request_ = BoxRequest{BoxAsk::Deposit, cursor_, *choosing_, true};
 		choosing_.reset();

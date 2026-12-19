@@ -111,6 +111,24 @@ mod 25). The panel has three pages
 each side's moves. An egg's side shows message 44. The panel's three buttons are touched (a `guess`): the left and
 right sides and the page. Nothing is written but by MARK, WITHDRAW and STORE.
 
+### The title
+
+`confirmed` by `tools/harness/box_title.py` (from box_compare.py's start, which opens on the title; the box shown,
+context + 0x40, and block 1's current box read after each key): R on the title shows box 1 and makes it the current
+box; A, A (the title's menu, then JUMP) opens a chooser, where Right twice and A show box 3 and make it current; in it
+Left four times and B keep box 3; L shows box 2, current. So the current box follows the box shown, and JUMP sets it.
+
+The rest is the explainer's reading (`likely`, 2026-12-19). The title's menu is JUMP, WALLPAPER, NAME and CANCEL
+(bank 18 labels 24-27), with message 7; B or CANCEL closes it. JUMP's chooser shows one box at a time with message 8:
+Left or L one box down (0 wraps to 17), Right or R one up, A keeps the box, B gives none; the box already shown only
+closes it. The setter of the current box is also called by the L and R scroll elsewhere in the app, so the current box
+always follows the box shown. WALLPAPER lists themes (labels 28-33): SCENERY 1-3 and ETCETERA always, FRIENDS 1 with
+at least one bit of block 1 + 0x121C6 set, FRIENDS 2 with more than four; each theme four wallpapers (labels 34 on),
+a FRIENDS list the set bits in order, so it can be shorter. A choice writes the current box's wallpaper at block 1 +
+0x121B4 + box (16-23 kept as 24-31). NAME runs the naming screen (kind 2, at most 8 characters) from the box's name
+and writes the result to block 1 + 0x11EE4 + box × 0x28; an empty or unchanged name leaves the old one. None counts a
+game record or refuses; each change marks the save to be written, but does not save.
+
 ## The rules
 
 The app's messages are its own numbers, not message ids.

@@ -150,6 +150,8 @@ rom::Result<std::optional<sim::boxes::Refusal>> Game::boxAsk(const BoxRequest &r
 	}
 	case BoxAsk::StowHand:
 		return sim::boxes::stowHand(boxHand_, data);
+	case BoxAsk::Show:
+		return sim::boxes::show(wild_.boxes, r.box).transform([] { return std::optional<sim::boxes::Refusal>{}; });
 	}
 	return std::unexpected(Error{"an unknown box request"});
 }

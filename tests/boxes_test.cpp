@@ -214,7 +214,15 @@ void items() {
 	PT_CHECK(!boxes::moveItem(party, b, std::uint16_t{6}, ItemAsk::Take, hand, data()));
 }
 
+// The box shown becomes the current box (tools/harness/box_title.py); a box past the last is an error.
+void shows() {
+	boxes::Boxes b;
+	PT_CHECK(boxes::show(b, 17) && b.current == 17);
+	PT_CHECK(!boxes::show(b, boxes::kBoxCount) && b.current == 17);
+}
+
 int main() {
+	shows();
 	lastAble();
 	mailAndFull();
 	withdrawAndMove();

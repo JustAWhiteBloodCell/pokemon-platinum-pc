@@ -186,7 +186,7 @@ void drawMenu(render::Picture &out, const Pen &pen, const BoxScreen &s) {
 		static constexpr std::size_t kLabels[] = {kStoreLabel, kWithdrawLabel, kReleaseLabel, kCancelLabel,
 												  kMoveLabel,  kPlaceLabel,	   kShiftLabel,	  kGiveLabel,
 												  kTakeLabel,  kSwitchLabel,   kBagLabel,	  kSetLeftLabel,
-												  kSetRightLabel};
+												  kSetRightLabel, kJumpLabel, kTitleCancelLabel};
 		const auto y = kTileSize + kRowH * static_cast<std::int64_t>(i);
 		in.label(kLabels[static_cast<std::size_t>(s.menu()[i])], kTileSize + kWordsX, y);
 	}

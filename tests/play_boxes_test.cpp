@@ -165,12 +165,20 @@ void boxesServed(const rom::Image &image, const apps::PlayOptions &base) {
 	auto itemsOut = (*game)->saveBytes();
 	auto itemsBack = itemsOut ? formats::readSave(*itemsOut) : std::unexpected(itemsOut.error());
 	PT_CHECK(itemsBack && itemsBack->party[0].item() == 0 && itemsBack->itemCount(kPotion) == potions + 1);
-	// Compare: Up, A opens the party and side 0 shows Turtwig's level, stats and moves.
+	// Compare: on the title JUMP to three boxes on makes that box current, in the state and the save; then Up, A opens
+	// the party and side 0 shows Turtwig's level, stats and moves.
 	game = open(4, *save, *file);
 	PT_CHECK(game.has_value());
 	if (!game)
 		return;
 	(void)apps::stepMenusInPlay(*menus, **game, {}, {}, errors);
+	const auto jumped = static_cast<std::uint8_t>(((*game)->wild().boxes.current + 3) % sim::boxes::kBoxCount);
+	for (const Action a : {Action::Confirm, Action::Confirm, Action::Right, Action::Right, Action::Right, Action::Confirm}) {
+		press(a);
+	}
+	auto jumpedOut = (*game)->saveBytes();
+	auto jumpedBack = jumpedOut ? formats::readSave(*jumpedOut) : std::unexpected(jumpedOut.error());
+	PT_CHECK(errors.empty() && (*game)->wild().boxes.current == jumped && jumpedBack && jumpedBack->currentBox == jumped);
 	press(Action::Up);
 	press(Action::Confirm);
 	const sim::battle::Battler &turtwig = (*game)->wild().party[0];

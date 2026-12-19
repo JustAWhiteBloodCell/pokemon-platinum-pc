@@ -86,6 +86,9 @@ inline constexpr std::array<std::uint16_t, 3> kKeptMoves{57, 431, 127};
 													  const Data &data);
 // Slot `from` to slot `to`, swapping what they hold. A slot past the boxes is an error.
 [[nodiscard]] Result<void> move(Boxes &boxes, std::uint16_t from, std::uint16_t to);
+// The box shown becomes the current box: the title's L and R and its menu's JUMP (tools/harness/box_title.py); a box
+// past the last is an error.
+[[nodiscard]] Result<void> show(Boxes &boxes, std::uint8_t box);
 
 // Where a Pokémon to release is: a party member or a slot.
 struct Member {

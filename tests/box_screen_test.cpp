@@ -23,6 +23,13 @@ input::Actions key(Action a) {
 
 void press(BoxScreen &s, Action a) { s.step(key(a)); }
 
+// The box on screen became `box`: the screen asks play to make it current, and waits for the answer.
+bool shows(BoxScreen &s, std::uint8_t box, const apps::BoxesShown &now) {
+	const bool asked = s.request() == BoxRequest{.ask = BoxAsk::Show, .box = box} && s.shown().box == box;
+	s.answer(std::nullopt, now);
+	return asked && s.shown().box == box;
+}
+
 apps::BoxesShown shown(std::size_t party) {
 	apps::BoxesShown out;
 	for (std::size_t i = 0; i < party; ++i) {
@@ -86,8 +93,9 @@ void withdraws() {
 	PT_CHECK((s.request() == BoxRequest{BoxAsk::Withdraw, 0, 0, false}));
 	s.answer(std::nullopt, shown(2));
 	press(s, Action::L);
-	PT_CHECK(s.shown().box == 17);
+	PT_CHECK(shows(s, 17, shown(2)));
 	press(s, Action::R);
+	PT_CHECK(shows(s, 0, shown(2)));
 	press(s, Action::Confirm);
 	press(s, Action::Down);
 	press(s, Action::Confirm);
@@ -222,7 +230,7 @@ void compares() {
 	BoxScreen s(apps::BoxMode::Compare, start);
 	PT_CHECK(s.button() == apps::BoxButton::Title && !s.compared()[0] && !s.compared()[1] && !s.page());
 	press(s, Action::Right);
-	PT_CHECK(s.shown().box == 1 && s.button() == apps::BoxButton::Title);
+	PT_CHECK(shows(s, 1, start) && s.button() == apps::BoxButton::Title);
 	press(s, Action::Up);
 	PT_CHECK(s.button() == apps::BoxButton::Party);
 	press(s, Action::Confirm);
@@ -245,11 +253,50 @@ void compares() {
 	PT_CHECK(!s.page());
 }
 
+// The title's menu, as tools/harness/box_title.py presses in compare: R shows box 1; A opens JUMP and CANCEL with
+// message 7; A on JUMP opens the chooser (message 8) on the box shown; Right twice and A show box 3. JUMP again, Left
+// four times wraps past box 0, and B keeps box 3; A on the box already shown asks nothing. L shows box 2.
+void jumps() {
+	const apps::BoxesShown start = shown(1);
+	BoxScreen s(apps::BoxMode::Compare, start);
+	press(s, Action::R);
+	PT_CHECK(shows(s, 1, start));
+	press(s, Action::Confirm);
+	PT_CHECK((s.menu() == std::vector{apps::BoxEntry::Jump, apps::BoxEntry::TitleCancel}) &&
+			 s.message() == apps::kTitleMessage);
+	press(s, Action::Confirm);
+	PT_CHECK(s.jumping() && s.choosing() == 1 && s.message() == apps::kJumpMessage);
+	press(s, Action::Right);
+	press(s, Action::R);
+	PT_CHECK(s.choosing() == 3 && !s.request());
+	press(s, Action::Confirm);
+	PT_CHECK(!s.jumping() && !s.choosing() && !s.message() && shows(s, 3, start));
+	press(s, Action::Confirm);
+	press(s, Action::Confirm);
+	for (int i = 0; i < 4; ++i) {
+		press(s, Action::Left);
+	}
+	PT_CHECK(s.choosing() == 17);
+	press(s, Action::Cancel);
+	PT_CHECK(!s.jumping() && !s.choosing() && s.shown().box == 3 && !s.request());
+	press(s, Action::Confirm);
+	press(s, Action::Confirm);
+	press(s, Action::Confirm);
+	PT_CHECK(!s.choosing() && !s.request() && s.shown().box == 3);
+	press(s, Action::Confirm);  // CANCEL closes the title's menu
+	press(s, Action::Down);
+	press(s, Action::Confirm);
+	PT_CHECK(s.menu().empty() && !s.message());
+	press(s, Action::L);
+	PT_CHECK(shows(s, 2, start));
+}
+
 int main() {
 	deposits();
 	withdraws();
 	moves();
 	items();
 	compares();
+	jumps();
 	return test::finish("box_screen_test");
 }
