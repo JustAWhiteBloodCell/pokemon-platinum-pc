@@ -80,8 +80,16 @@ by those runs unless said.
 - The press that turns the page: the new page's first letter 3 frames later (2 at FAST), then as after a fresh
   press. A tap at 150 gives 153, 157, 161; held 150-155 gives 153, 154, 155, 156 (a space), 160. FAST: 152, 153.
   SLOW, a tap at 300: 303, 311.
-- Not explained: held over 150-152 the game gives 153, 154, 158, a letter at 154 though the key was up at 153
-  (`likely` a key read one frame late; O101).
+- Held over 150-152 the game gives 153, 154, 158, a letter at 154 though the key was up at 153. Holding A from the
+  page turn's press at 150 to each frame h from 150 to 160 (`speed.py ROM 1 a 150 h+1`), the letters after 153 come
+  in pairs of h: 150 and 151 give the same, so do 152 and 153, 154 and 155, 156 and 157, 158 and 159 (`confirmed`,
+  eleven runs). "A letter at f when the key was held at f−1" fits all of them when "held" is the key as it was on the
+  last of every second frame (150, 152, ...): the printer sees a held key only every second frame. What sets the
+  parity is the main loop's: by the explainer's reading (`likely`), the game runs a 30 Hz loop of two frames a pass,
+  reads the pad once at a pass's start (held, new and repeat at 0x021BF67C + 0x44, + 0x48, + 0x4C), and steps the
+  text printers on both frames of a pass, so both see the same keys. No counter keeps the phase: it is the loop's
+  rhythm, and shifts only when a pass runs long (a load). The script runner, menus and the field's process step once
+  a pass. The engine reads the keys every frame; modelling the pass is not done (O101).
 
 ## The screen
 
