@@ -4,6 +4,7 @@
 
 #include "apps/battle_view.h"
 #include "apps/menu_draw.h"
+#include "apps/pointing.h"
 #include "convert/g2d.h"
 #include <string>
 
@@ -385,6 +386,28 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 	}
 	writeLetters(out, art.font, prompt != nullptr ? *prompt : art.prompt, 16, 168, art.box.windowColors[1], art.box.windowColors[2]);
 	return out;
+}
+
+input::Actions pointedParty(std::uint8_t &cursor, std::size_t members, input::Actions pressed,
+							 const input::Pointer &pointer) {
+	// The panels are 16 x 6 tiles at kPartyPanels; CANCEL's box is centred on kCancelBoxAt, 48 x 24.
+	constexpr int kTile = 8, kPanelWidth = 16 * kTile, kPanelHeight = 6 * kTile, kBoxWidth = 48, kBoxHeight = 24;
+	const std::size_t shown = std::min<std::size_t>(members, kPartyPanels.size());
+	std::optional<std::size_t> under;
+	for (std::size_t k = 0; k < shown; ++k) {
+		const pointing::Spot panel{kPartyPanels[k][0] * kTile, kPartyPanels[k][1] * kTile, kPanelWidth, kPanelHeight};
+		if (const auto p = pointing::pixel(pointer); p && panel.has(*p)) {
+			under = k;
+		}
+	}
+	const pointing::Spot cancel{kCancelBoxAt[0] - kBoxWidth / 2, kCancelBoxAt[1] - kBoxHeight / 2, kBoxWidth, kBoxHeight};
+	if (!under && pointing::clickedIn(cancel, pointer)) {
+		under = shown;
+	}
+	if (under && (pointer.moved || pointer.clicked)) {
+		cursor = static_cast<std::uint8_t>(*under);
+	}
+	return under && pointer.clicked ? pointing::with(pressed, input::Action::Confirm) : pressed;
 }
 
 }  // namespace pt::apps

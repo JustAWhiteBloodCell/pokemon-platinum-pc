@@ -692,6 +692,15 @@ In play, its keys are ours (the game's cursor is not read): Up and Left go back 
 and Right on; B, or A on CANCEL, goes back to the field menu. `field_menu_test` opens it
 from the field menu over Route 201 and finds the picture in place on a software device.
 
+### The mouse
+
+Our own (controls.md, Party, bag, Pokédex, boxes, the trainer card), hit by where the screen draws things; the right
+button is Cancel. Moving over a member's panel (16 x 6 tiles at `kPartyPanels`) puts the cursor there; a click on one,
+or on CANCEL's box (48 x 24 round (232, 176)), puts it there and presses Confirm (`pointedParty`, in every pick that
+moves the members' cursor: the menu's, GIVE's, medicine's, TMs'). A click on a row of a member's menu chooses it.
+Tested in `pointing_test`. Not yet by mouse: the contest's and Day Care's menu, and the moves' list of medicine and
+TMs.
+
 ### A member's menu
 
 A on a member opens our own menu for it (`apps::MemberMenu`), not the game's, whose picture and entries were not read:

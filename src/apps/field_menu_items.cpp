@@ -4,6 +4,8 @@
 
 #include "apps/battle_screen.h"
 #include "apps/menu_draw.h"
+#include "apps/party_screen.h"
+#include "apps/pointing.h"
 #include "sim/eggs.h"
 #include "assets/battle_art.h"
 #include "formats/encounters.h"
@@ -213,11 +215,12 @@ void FieldMenus::stepMedicineInParty(const std::vector<sim::battle::Battler> &pa
 	}
 }
 
-std::pair<bool, bool> FieldMenus::stepPartyCursor(std::size_t members, const input::Actions &pressed) {
+std::pair<bool, bool> FieldMenus::stepPartyCursor(std::size_t members, const input::Actions &given) {
 	using input::Action;
 	const auto stops = static_cast<std::uint8_t>(std::min<std::size_t>(members, 6) + 1);
 	std::uint8_t &cursor = *partyCursor_;
 	const std::uint8_t before = cursor;
+	const input::Actions pressed = pointedParty(cursor, members, given, pointer_);
 	if (input::has(pressed, Action::Up) || input::has(pressed, Action::Left)) {
 		cursor = static_cast<std::uint8_t>((cursor + stops - 1) % stops);
 	}
@@ -437,17 +440,27 @@ bool FieldMenus::stepPartyAndBag(const Game &game, const input::Actions &pressed
 		++partyFrames_;
 		const auto rows = static_cast<std::uint8_t>(m.uses.size() + 1);
 		const std::uint8_t before = m.cursor;
-		if (input::has(pressed, Action::Up)) {
+		// The mouse: the menu's window at the picture's bottom right, a row 16 high from 8 under its top.
+		const int top = pointing::kHeight - static_cast<int>(2 * rows + 2) * 8 + 8;
+		const int left = pointing::kWidth - static_cast<int>(kMemberMenuColumns + 2) * 8;
+		input::Actions keys = pressed;
+		for (std::uint8_t k = 0; k < rows; ++k) {
+			if (pointing::clickedIn({left, top + 16 * k, pointing::kWidth - left, 16}, pointer_)) {
+				m.cursor = k;
+				keys = pointing::with(keys, Action::Confirm);
+			}
+		}
+		if (input::has(keys, Action::Up)) {
 			m.cursor = static_cast<std::uint8_t>((m.cursor + rows - 1) % rows);
 		}
-		if (input::has(pressed, Action::Down)) {
+		if (input::has(keys, Action::Down)) {
 			m.cursor = static_cast<std::uint8_t>((m.cursor + 1) % rows);
 		}
-		const bool confirm = input::has(pressed, Action::Confirm);
-		if (m.cursor != before || input::has(pressed, Action::Cancel) || confirm) {
+		const bool confirm = input::has(keys, Action::Confirm);
+		if (m.cursor != before || input::has(keys, Action::Cancel) || confirm) {
 			sounds_.push_back(kChoiceSound);
 		}
-		if (input::has(pressed, Action::Cancel) || (confirm && m.cursor + 1 == rows)) {
+		if (input::has(keys, Action::Cancel) || (confirm && m.cursor + 1 == rows)) {
 			memberMenu_.reset();
 		} else if (confirm) {
 			picked_ = {m.uses[m.cursor].first, m.member};

@@ -10,6 +10,7 @@
 #include "formats/g2d.h"
 #include "formats/text.h"
 #include "fs/tree.h"
+#include "input/controls.h"
 #include "render/types.h"
 
 // The party screen of the field menu (docs/design/field-menus.md, Party screen), on the one screen: the DS's upper
@@ -60,6 +61,12 @@ struct PartyIcon {
 
 // The six panels' places, in tiles: two columns, the right one a tile lower, six tiles apart; each 16 x 6.
 inline constexpr std::array<std::array<std::uint8_t, 2>, 6> kPartyPanels{{{0, 0}, {16, 1}, {0, 6}, {16, 7}, {0, 12}, {16, 13}}};
+
+// The mouse on the members (controls.md, Party, bag, Pokédex, boxes, the trainer card): moving over a member's panel
+// puts the cursor there; a click on one, or on CANCEL's box (the stop after the members), puts it there and presses
+// Confirm. `members`: how many panels hold one.
+[[nodiscard]] input::Actions pointedParty(std::uint8_t &cursor, std::size_t members, input::Actions pressed,
+										  const input::Pointer &pointer);
 
 // The mark of a member's held item: the mark's cell 0 for an item, 1 for Mail.
 enum class HeldMark : std::uint8_t { None, Item, Mail };

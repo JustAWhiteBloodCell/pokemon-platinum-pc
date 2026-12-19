@@ -151,8 +151,9 @@ for, battle commands, and the Pokétch: its panel in play and its 23 apps, each 
 checks); its panel keeps the engine's colours whatever the color changer keeps (O91). Not done:
 - party, bag, Pokédex, boxes and the trainer card: each is a screen of its own on the one picture (field-menus.md,
   pocket-screen.md, pokedex-screen.md, boxes.md, trainer-card.md), worked with keys and the pad; the mouse works the
-  trainer card, the Pokédex and the bag (`apps::pointing`, trainer-card.md, pokedex-screen.md,
-  pocket-screen.md), not yet the party or the boxes;
+  trainer card, the Pokédex, the bag and the party's picks (`apps::pointing`, trainer-card.md,
+  pokedex-screen.md, pocket-screen.md, field-menus.md); not yet the boxes, the party's moves' lists or its contest
+  menu;
 - text and choices: the field's yes/no and choice menus are drawn beside the box on the main picture
   (field-menus.md), but which prompts the game puts on its lower screen is not surveyed.
 
