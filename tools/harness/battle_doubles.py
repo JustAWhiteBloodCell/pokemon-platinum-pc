@@ -738,6 +738,20 @@ CASES.update({
 	                          {**PLAYER, **moves(1, BLIZZARD, 33), **moves(3, 33, 45), **SOLID})
 	   for k in range(4)},
 })
+# Power Swap (384, effect 243) and Guard Swap (385, effect 244; battle-moves.md, Power Swap and Guard Swap): for player
+# battler 0 beside Tackle against the foes' Growl and Leer; and for Magnemite, with the player battlers' Growl and Leer
+# beside Tackle, Ralts with Tackle and Growl. Six turns at 300 HP.
+POWER_SWAP, GUARD_SWAP = 384, 385
+CASES.update({
+	**{f"swap-player{k}": Case((0xC2000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                           {**moves(0, GUARD_SWAP if k % 2 else POWER_SWAP, 33), **moves(2, 33, 33), **PLAIN_FOES,
+	                            **SOLID})
+	   for k in range(6)},
+	**{f"swap-foes{k}": Case((0xC2100000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                         {**moves(0, 45, 33), **moves(2, 43, 33), **moves(1, POWER_SWAP, GUARD_SWAP),
+	                          **moves(3, 33, 45), **SOLID})
+	   for k in range(6)},
+})
 # Storm Drain (114; battle-doubles.md, Lightning Rod): Water Gun (55) beside Tackle for player battler 0 with the
 # ability on Magnemite, on Ralts or on player battler 2. Six turns at 300 HP.
 STORM_DRAIN, WATER_GUN = 114, 55

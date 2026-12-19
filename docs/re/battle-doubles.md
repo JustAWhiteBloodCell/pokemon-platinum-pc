@@ -282,6 +282,11 @@ both whatever the accuracy draw gave. `confirmed` by `battle_doubles.py`'s blizz
 Tackle with player battler 2 using Hail or Tackle, and Magnemite's beside Tackle with Ralts' Tackle and Growl, six
 turns: 10 cases, 60 of 60 turns the same. Without the sure hit in hail, 50 of 60.
 
+**Power Swap and Guard Swap.** In a double battle they act as in a single battle (battle-moves.md, Power Swap and
+Guard Swap) on the battler chosen as the target. `confirmed` by `battle_doubles.py`'s swap cases: player battler 0's
+beside Tackle against the foes' Growl and Leer, and Magnemite's with the player battlers' Growl and Leer, six turns: 12
+cases, 72 of 72 turns the same, Magnemite choosing each move 18 times. With the stages not swapped, 26 of 72.
+
 ## Multi battles
 
 Command 672 (Jubilife's script 4) starts a battle of type 0x4B: the player and a partner trainer against two

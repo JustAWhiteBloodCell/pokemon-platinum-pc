@@ -99,7 +99,7 @@ const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kYawnFamily{.handler = playYawn, .chosen = true};
 const Family kPerishFamily{.handler = playPerishSong, .field = true, .battles = Battles::Singles};
 const Family kPsychUpFamily{.handler = playPsychUp, .chosen = true};
-const Family kSwapFamily{.handler = playSwap, .chosen = true, .battles = Battles::Singles};
+const Family kSwapFamily{.handler = playSwap, .chosen = true};
 const Family kNaturalGiftFamily{.handler = playNaturalGift, .chosen = true, .aimed = true};
 const Family kBellyDrumFamily{.handler = playBellyDrum, .user = true, .battles = Battles::Singles};
 const Family kFlingFamily{.handler = playFling, .chosen = true};
