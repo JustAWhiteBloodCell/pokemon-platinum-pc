@@ -23,6 +23,12 @@ void addTower(Commands &c);
 void addFactory(Commands &c);
 // The message box, menus, the YES/NO box and word slots (commands_text.cpp).
 void addText(Commands &c);
+// Waits, effects, records and sounds (commands_effects.cpp).
+void addEffects(Commands &c);
+// Whether context `c`'s wait for one of addEffects' commands (Until::Count to Until::Music) is over.
+Result<bool> effectsWaitOver(State &state, Context &c, script::ScriptState &field, const script::Input *input);
+// One frame of 76's shake.
+void stepShake(State &state);
 // Whether the menu (Until::Menu) or YES/NO box (Until::YesNo) context `c` waits on is answered by this frame's
 // keys: up and down move the cursor, A answers, B answers when it may. The answer goes to the box's variable.
 Result<bool> answered(State &state, Context &c, const script::Input *input);

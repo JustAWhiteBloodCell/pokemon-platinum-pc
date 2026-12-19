@@ -30,7 +30,8 @@ struct FrontierData {
 [[nodiscard]] rom::Result<FrontierData> readFrontierData(const rom::Image &image, const fs::Tree &tree);
 
 // One frame of the scene in `field.frontier`, if there is one: a change of scene 4 asked for starts the scene it
-// names at its entry first (a `guess`: nothing but the field's variables goes over).
+// names at its entry first (a `guess`: nothing but the field's variables and the Factory's work block goes over).
+// The scene's effects, particles and music changes are over at once, as play draws none of them (O241).
 [[nodiscard]] script::Result<void> stepFrontier(const FrontierData &data, script::ScriptState &field,
 												const script::Input &input);
 

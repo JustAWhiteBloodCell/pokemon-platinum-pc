@@ -234,6 +234,80 @@ Result<void> getText(Reader &r, frontier::State &f) {
 	return {};
 }
 
+// The scene's effect, particle systems, shake, music and flags (frontier-scripts.md, Effects).
+void putEffects(std::vector<std::uint8_t> &out, const frontier::State &f) {
+	put(out, f.effect ? 1 + static_cast<unsigned>(f.effect->kind) : 0, 1);
+	put(out, f.effect ? f.effect->id : 0, 2);
+	for (const std::optional<frontier::Particles> &p : f.particles) {
+		put(out, p ? 1 : 0, 1);
+		const frontier::Particles q = p.value_or(frontier::Particles{});
+		put(out, q.resource, 2);
+		put(out, q.setting, 1);
+		put(out, q.emitters.size(), 1);
+		for (const std::uint16_t e : q.emitters) {
+			put(out, e, 2);
+		}
+	}
+	put(out, f.shake ? 1 : 0, 1);
+	const frontier::Shake shake = f.shake.value_or(frontier::Shake{});
+	put(out, static_cast<std::uint16_t>(shake.x), 2);
+	put(out, static_cast<std::uint16_t>(shake.y), 2);
+	put(out, shake.stepFrames, 1);
+	put(out, static_cast<std::uint16_t>(shake.count), 2);
+	put(out, shake.elapsed, 1);
+	put(out, f.music ? 1 : 0, 1);
+	put(out, f.music.value_or(0), 2);
+	for (const bool b : {f.musicChanging, f.waitIcon, f.videoWork}) {
+		put(out, b ? 1 : 0, 1);
+	}
+}
+
+Result<void> getEffects(Reader &r, frontier::State &f) {
+	constexpr std::uint64_t kKinds = 1 + static_cast<std::uint64_t>(frontier::EffectKind::BattleStart);
+	constexpr std::uint64_t kMostEmitters = 0xFF;
+	const auto effect = r.get(1), effectId = r.get(2);
+	bool bad = effect > kKinds;
+	if (effect != 0 && !bad) {
+		f.effect = frontier::SceneEffect{static_cast<frontier::EffectKind>(effect - 1),
+										 static_cast<std::uint16_t>(effectId)};
+	}
+	for (std::optional<frontier::Particles> &p : f.particles) {
+		const auto has = r.get(1);
+		frontier::Particles q;
+		q.resource = static_cast<std::uint16_t>(r.get(2));
+		q.setting = static_cast<std::uint8_t>(r.get(1));
+		const auto emitters = r.get(1);
+		for (std::uint64_t k = 0; k < emitters && k < kMostEmitters && !r.past; ++k) {
+			q.emitters.push_back(static_cast<std::uint16_t>(r.get(2)));
+		}
+		bad = bad || has > 1 || (has == 0 && q != frontier::Particles{});
+		if (has == 1) {
+			p = std::move(q);
+		}
+	}
+	const auto hasShake = r.get(1);
+	frontier::Shake shake;
+	shake.x = static_cast<std::int16_t>(static_cast<std::uint16_t>(r.get(2)));
+	shake.y = static_cast<std::int16_t>(static_cast<std::uint16_t>(r.get(2)));
+	shake.stepFrames = static_cast<std::uint8_t>(r.get(1));
+	shake.count = static_cast<std::int16_t>(static_cast<std::uint16_t>(r.get(2)));
+	shake.elapsed = static_cast<std::uint8_t>(r.get(1));
+	const auto hasMusic = r.get(1), music = r.get(2), changing = r.get(1), icon = r.get(1), video = r.get(1);
+	if (bad || hasShake > 1 || hasMusic > 1 || changing > 1 || icon > 1 || video > 1) {
+		return fail("the script state has a bad Frontier effect");
+	}
+	if (hasShake == 1) {
+		f.shake = shake;
+	}
+	if (hasMusic == 1) {
+		f.music = static_cast<std::uint16_t>(music);
+	}
+	f.musicChanging = changing == 1;
+	f.waitIcon = icon == 1;
+	f.videoWork = video == 1;
+	return {};
+}
+
 Result<void> getFactory(Reader &r, std::optional<frontier::FactoryWork> &factory) {
 	const auto has = r.get(1);
 	frontier::FactoryWork w;
@@ -533,11 +607,14 @@ void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, static_cast<std::uint8_t>(c.compared), 1);
 		put(out, static_cast<std::uint8_t>(c.until), 1);
 		put(out, c.slot, 1);
+		put(out, c.waitOn, 2);
+		put(out, c.halfStep ? 1 : 0, 1);
 		put(out, c.ended ? 1 : 0, 1);
 	}
 	saveScene(out, f);
 	putFactory(out, f.factory);
 	putText(out, f);
+	putEffects(out, f);
 }
 
 Result<void> loadFrontier(Reader &r, ScriptState &s) {
@@ -585,15 +662,18 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 		for (std::uint16_t &v : c.extras) {
 			v = static_cast<std::uint16_t>(r.get(2));
 		}
-		const auto compared = r.get(1), until = r.get(1), slot = r.get(1), ended = r.get(1);
+		const auto compared = r.get(1), until = r.get(1), slot = r.get(1), waitOn = r.get(2), half = r.get(1),
+				   ended = r.get(1);
 		if (compared > static_cast<std::uint8_t>(frontier::Compared::Greater) ||
-			until > static_cast<std::uint8_t>(frontier::Until::Screen) || slot >= frontier::kObjectSlots ||
-			ended > 1) {
+			until > static_cast<std::uint8_t>(frontier::Until::Music) || slot >= frontier::kObjectSlots ||
+			half > 1 || ended > 1) {
 			return fail("the script state has a bad Frontier script");
 		}
 		c.compared = static_cast<frontier::Compared>(compared);
 		c.until = static_cast<frontier::Until>(until);
 		c.slot = static_cast<std::uint8_t>(slot);
+		c.waitOn = static_cast<std::uint16_t>(waitOn);
+		c.halfStep = half == 1;
 		c.ended = ended == 1;
 		f.contexts.push_back(std::move(c));
 	}
@@ -605,6 +685,9 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 	}
 	if (auto text = getText(r, f); !text) {
 		return text;
+	}
+	if (auto effects = getEffects(r, f); !effects) {
+		return effects;
 	}
 	s.frontier = std::move(f);
 	return {};

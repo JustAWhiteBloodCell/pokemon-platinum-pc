@@ -138,12 +138,23 @@ script::Result<void> stepFrontier(const FrontierData &data, script::ScriptState 
 			return started;
 		}
 		next.started = true;
+		// The Factory's work block is the Frontier's, not the scene's (frontier-factory.md, The work block).
+		next.factory = std::move(field.frontier->factory);
 		field.frontier = std::move(next);
 	}
 	auto file = fileOf(data, field.frontier->file);
 	if (!file) {
 		return std::unexpected(file.error());
 	}
+	// Play draws nothing of the scene yet (O241): its effects, particles and music changes are over at once.
+	frontier::State &scene = *field.frontier;
+	scene.effect.reset();
+	for (std::optional<frontier::Particles> &p : scene.particles) {
+		if (p) {
+			p->emitters.clear();
+		}
+	}
+	scene.musicChanging = false;
 	return frontier::stepScene(field, data.commands, *file, frontier::kCommandsPerFrame, &input);
 }
 

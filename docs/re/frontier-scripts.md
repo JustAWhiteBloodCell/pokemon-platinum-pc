@@ -218,6 +218,29 @@ How keys move the cursor (up and down, one row, stopping at the ends; either fli
 answers in the frame it is pressed and the script runs on in that frame, and the number of word slots (8; file 1
 uses 0-5) are `guess`es of the engine's.
 
+## Effects
+
+Waits, effects, records and sounds. `likely`, from the explainer's reading (`~/pt-explainer/out/factory-cmds-2.txt`),
+except where marked. The engine keeps the effects and particles in `frontier::State` for whoever draws the scene;
+play draws none and lets each be over at once (O241).
+
+| Command | Operands | What |
+|---|---|---|
+| 3 | x K | the scene changes to K (a `guess`: at entry 0, the game's 0xFFFF being the default); the script ends, as 4's |
+| 5 | h N, h V | V := N; V drops by 1 every second frame and the script goes on when it is 0, 2 N frames on (`confirmed` by `tools/harness/frontier_wait.py`, N = 1, 2, 30; the explainer read one drop a pass) |
+| 53, 54 | x N; - | the link's sync N and its reset: with no link, 53 yields a frame and 54 does nothing |
+| 58 | - | waits for a new press of A or B |
+| 63 | x E | room effect E (0-5, overlay 104's table) with sound 0x45F; waits until it is over (`guess`: the walks between the Factory's rooms) |
+| 65, 66 | x S, x R, x C; x S | a particle system in slot S (0-7) from frontier_particle.narc member R, setting C's low byte; 66 frees it. The game asserts on a slot in use or empty |
+| 67, 68 | x S, x E; - | emitter E of slot S starts; 68 waits until no emitter runs |
+| 71 | h E | battle-start effect E of field_encounteffect.narc with sound 0x4B2; waits until it is over |
+| 72, 74 | h R; h K | game record R + 1; score event K's points join the trainer score |
+| 76 | x X, x Y, x F, x N | a shake by (X, Y), the offsets negated every F + 1 frames, N + 1 times (F and N bytes); runs on |
+| 87 | x N | waits until sound N's player is quiet |
+| 88, 89 | h M; - | the music changes to M (`guess`: or fades); 89 waits until it has |
+| 108, 111 | - | the battle video's work is made and freed; the engine keeps no video |
+| 119, 120 | - | the box's waiting icon shows and goes |
+
 ## The Battle Tower's 132
 
 132 (h S, x V, v R) works on the Tower's work block W, which field command 475 makes (script-commands/400-499.md,

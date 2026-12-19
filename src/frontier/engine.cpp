@@ -126,6 +126,7 @@ Commands Commands::engine() {
 	addTower(c);
 	addFactory(c);
 	addText(c);
+	addEffects(c);
 	return c;
 }
 
@@ -203,8 +204,15 @@ Result<Flow> run(State &state, script::ScriptState &field, const Commands &comma
 
 // Whether context `c`'s wait is over (frontier-scripts.md, The engine): checked each frame before it runs; once
 // over, the script runs in that frame (a `guess`).
-Result<bool> waitOver(State &state, Context &c, const script::Input *input) {
+Result<bool> waitOver(State &state, Context &c, script::ScriptState &field, const script::Input *input) {
 	switch (c.until) {
+	case Until::Count:
+	case Until::Key:
+	case Until::Effect:
+	case Until::Particles:
+	case Until::Sound:
+	case Until::Music:
+		return effectsWaitOver(state, c, field, input);
 	case Until::Never:
 		return false;
 	case Until::Screen:
@@ -237,6 +245,7 @@ Result<void> step(State &state, script::ScriptState &field, const Commands &comm
 		++state.fade->elapsed;
 	}
 	++state.frame;
+	stepShake(state);
 	for (Move &move : state.moves) {
 		--move.left;
 	}
@@ -253,7 +262,7 @@ Result<void> step(State &state, script::ScriptState &field, const Commands &comm
 		if (c.ended) {
 			continue;
 		}
-		if (auto waited = waitOver(state, c, input); !waited) {
+		if (auto waited = waitOver(state, c, field, input); !waited) {
 			return std::unexpected(waited.error());
 		} else if (!*waited) {
 			c.until = c.until == Until::Frame ? Until::Nothing : c.until;

@@ -59,6 +59,7 @@ struct Asm {
 	}
 };
 
+constexpr std::uint16_t kUnplayed = 90;  // a command (h) the engine does not play yet
 constexpr std::uint16_t kLocal0 = 0x8000, kShared1 = 0x8009, kExtra0 = 0x8010, kEventVariable = 0x4050;
 
 Blob flowFile() {
@@ -151,8 +152,8 @@ void variables() {
 // starts the scene's entry 0 on its first frame, plays it, and clears the scene when it is over, and the field script
 // goes on. The script state saves and loads the scene mid-way.
 void fromTheField() {
-	Asm scene;  // a variable set, then a command the engine does not play yet (3), for the second part below
-	scene.op(command::kSet).h(kLocal0).h(1).op(3).h(0).op(command::kEnd);
+	Asm scene;  // a variable set, then a command the engine does not play yet (90), for the second part below
+	scene.op(command::kSet).h(kLocal0).h(1).op(kUnplayed).h(0).op(command::kEnd);
 	const Blob unplayed = scene.done();
 	Asm closes;  // the field's variable 0x4060 := 1, and the screen closes
 	closes.op(command::kSetEventVariable).h(0x4060).h(1).op(command::kClose);
@@ -192,7 +193,7 @@ void fromTheField() {
 	t.frontier = State{};
 	t.frontier->file = 6;
 	auto stopped = stepScene(t, commands, unplayed);
-	PT_CHECK(!stopped && stopped.error().command == 3 && t.frontier && t.frontier->started &&
+	PT_CHECK(!stopped && stopped.error().command == kUnplayed && t.frontier && t.frontier->started &&
 	         t.frontier->contexts.size() == 1 && t.frontier->contexts[0].locals[0] == 1);
 	auto again = script::load(script::save(t));
 	PT_CHECK(again && *again == t);
@@ -246,8 +247,9 @@ void factoryOpening() {
 		std::vector<std::uint16_t> ran;
 		Commands commands = Commands::engine();
 		for (std::uint16_t id = 0; id < formats::frontier::kCommandCount; ++id) {
-			// The harness's run stops at 34, so the test stops there too.
-			const Commands::Meaning *meaning = id == command::kLoadLooks ? nullptr : commands.find(id);
+			// The harness's runs stop at 34, or at 74 in modes 2 and 3, so the test stops there too.
+			constexpr std::uint16_t kScore = 74;
+			const Commands::Meaning *meaning = id == command::kLoadLooks || id == kScore ? nullptr : commands.find(id);
 			Commands::Meaning logged = [&ran, id, played = meaning ? *meaning : Commands::Meaning{}](Machine &m) {
 				ran.push_back(id);
 				return played ? played(m) : Result<Flow>{std::unexpected(Error{"no meaning", id, true})};

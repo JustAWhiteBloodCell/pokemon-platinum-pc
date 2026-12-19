@@ -39,6 +39,12 @@ enum class Until : std::uint8_t {
 	YesNo = 7,     // 31: the YES/NO box to be answered
 	Never = 8,     // the game resets (103 7): the script never goes on
 	Screen = 9,    // 95, 98: the Factory's screen to close (State::factoryScreen)
+	Count = 10,    // 5: variable `Context::waitOn`, lowered every second frame, to reach 0
+	Key = 11,      // 58: a new press of A or B
+	Effect = 12,   // 63, 71: the scene's effect to be over (State::effect)
+	Particles = 13,  // 68: no particle emitter to be running
+	Sound = 14,    // 87: the sound player `Context::waitOn` to be quiet
+	Music = 15,    // 89: the music's change to be over (State::musicChanging)
 };
 
 // The scene's people, looks and objects (frontier-scripts.md, Scene commands): the bounds the game asserts on.
@@ -157,6 +163,32 @@ struct YesNo {
 enum class FactoryScreen : std::uint8_t { Rental = 0, Swap = 1 };
 inline constexpr std::uint16_t kNoSwap = 0xFF;
 
+// An effect the scene waits on, for whoever draws it to play and clear (frontier-scripts.md, Effects): 63's room
+// change, effect `id` of overlay 104's table, and 71's battle start, effect `id` of field_encounteffect.narc.
+enum class EffectKind : std::uint8_t { Room = 0, BattleStart = 1 };
+struct SceneEffect {
+	EffectKind kind = EffectKind::Room;
+	std::uint16_t id = 0;
+	bool operator==(const SceneEffect &) const = default;
+};
+// A particle system 65 made in a slot: member `resource` of frontier_particle.narc, its setting, and the emitters 67
+// started that whoever draws it has not seen end.
+inline constexpr std::size_t kParticleSlots = 8;
+struct Particles {
+	std::uint16_t resource = 0;
+	std::uint8_t setting = 0;
+	std::vector<std::uint16_t> emitters;
+	bool operator==(const Particles &) const = default;
+};
+// 76's shake: offsets (x, y), negated every `stepFrames` + 1 frames, `count` + 1 times.
+struct Shake {
+	std::int16_t x = 0, y = 0;
+	std::uint8_t stepFrames = 0;
+	std::int16_t count = 0;
+	std::uint8_t elapsed = 0;
+	bool operator==(const Shake &) const = default;
+};
+
 // The scene 4 asked to go to, and its operand B (a `guess`: the entry of the new file to start).
 struct SceneRequest {
 	std::uint8_t scene = 0;
@@ -172,6 +204,8 @@ struct Context {
 	Compared compared = Compared::Equal;
 	Until until = Until::Nothing;
 	std::uint8_t slot = 0;  // the object slot 51 waits on
+	std::uint16_t waitOn = 0;  // 5's variable, 87's sound player
+	bool halfStep = false;     // 5: a frame has passed since its variable was last lowered
 	bool ended = false;
 
 	bool operator==(const Context &) const = default;
@@ -234,6 +268,13 @@ struct State {
 	std::optional<std::uint8_t> tint;  // 103 30's palette for its BG3 rectangle (a `guess`: a tint)
 	bool lights = false;               // 103 31's BG2 task, until 32 (a `guess`: a light effect)
 	std::optional<FactoryScreen> factoryScreen;  // for whoever runs it to answer in FactoryWork::picks and clear
+	std::optional<SceneEffect> effect;
+	std::array<std::optional<Particles>, kParticleSlots> particles{};
+	std::optional<Shake> shake;
+	std::optional<std::uint16_t> music;  // 88's, for whoever plays music to take
+	bool musicChanging = false;          // until whoever plays music has made 88's change
+	bool waitIcon = false;               // 119 until 120: the box's waiting icon
+	bool videoWork = false;              // 108 until 111: the battle video's work (no video is kept)
 
 	bool operator==(const State &) const = default;
 };
