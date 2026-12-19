@@ -51,8 +51,11 @@ enum class Action : std::uint8_t {
 	Move2,
 	Move3,
 	Move4,
+	Watch,      // the Pokétch's panel: shown, given focus, hidden (poketch.md, The panel)
+	WatchNext,  // its next app
+	WatchBack,  // its previous app
 };
-inline constexpr std::size_t kActions = 27;
+inline constexpr std::size_t kActions = 30;
 
 // The name used in the bindings file: "up", "confirm", "faster".
 std::string_view nameOf(Action action);

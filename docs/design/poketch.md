@@ -1,7 +1,9 @@
 # The Pokétch
 
 The Pokétch on the PC (pc.md R2, controls.md, The PC interface): what the game keeps, what the simulation does with it,
-and the panel that shows it on the one picture. Design, not built. The Controls row counts the Pokétch as one of its
+and the panel that shows it on the one picture. In part built: `sim::watch` (apps, paging, the pedometer;
+`watch_test`) and the panel's screen and picture with the digital watch (`apps::stepPoketch`, `apps::poketchPicture`;
+`poketch_screen_test`), not yet reachable in play: the state, the save and play's step do not hold them yet. The Controls row counts the Pokétch as one of its
 seven parts; it is done when the panel and the 23 apps a game without gifts can hold (0-22) work with the keyboard, the
 mouse and the pad, each with a test.
 
@@ -41,10 +43,11 @@ does not play. No app is ever taken away.
 
 ## The panel
 
-- A panel at the picture's right side over the field, in the engine's own style, at the window's resolution; the app
-  names from bank 457 at run time. The field goes on while it is open, as on the DS.
-- New actions: `watch` (P; back + west) shows and hides it; `watchnext` and `watchback` (period and comma;
-  back + right and left shoulder) page. The panel is not open in battles, menus or the controls screen.
+- A panel at the picture's right side over the field, `kPoketchWidth` by `kPoketchHeight` DS pixels from
+  `kPoketchTop` down, in the engine's own style; the app names from bank 457 at run time. The digital watch shows the
+  hour and minute in seven-segment digits of our own. The field goes on while it is open, as on the DS.
+- New actions: `watch` (P; back + west) shows it, gives it focus and hides it; `watchnext` and `watchback`
+  (period and comma; back + right and left shoulder) page. The panel is not open in battles, menus or the controls screen.
 - An app that is touched on the DS is worked by the mouse over its buttons, and by keys and the pad through focus:
   `watch` while it is shown gives it focus (directions move a cursor over its buttons, `confirm` presses, `cancel`
   gives focus back to the field, where the field takes no input while the panel has it); `watch` with focus hides it.

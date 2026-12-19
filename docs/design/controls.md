@@ -62,6 +62,7 @@ shoulders are the DS's own Start, L and R, and the speed controls move to the tr
 | quit | Escape | back + start |
 | controls | F1 | back alone |
 | move1 to move4 | 1 to 4 | none |
+| watch, watchnext, watchback | P, period, comma | back + west, back + right and left shoulder |
 
 Checked with a gamepad alone: `pt_play --pad` holds a virtual gamepad's buttons (SDL announces it as any other), so its
 input goes the way a real pad's does. With the defaults and a save on Route 201 it took the title and CONTINUE with
