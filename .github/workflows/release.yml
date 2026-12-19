@@ -31,8 +31,14 @@ jobs:
           flatpak run --filesystem=$PWD --filesystem=$sources:ro --env=PT_SOURCES=$sources --env=LIBGL_ALWAYS_SOFTWARE=1 \
             --command=sh org.freedesktop.Sdk//26.08 -c \
             'cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build/ci && ctest --test-dir build/ci --output-on-failure -j4'
+      # The log needs a sign-in to read, a check's annotations do not: a failure's last lines go out as annotations.
       - name: Bundle
-        run: python3 tools/package.py
+        run: |
+          set -o pipefail
+          python3 tools/package.py 2>&1 | tee build/bundle.log || {
+            tail -n 30 build/bundle.log | sed 's/^/::error title=Bundle::/'
+            exit 1
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: flatpak
