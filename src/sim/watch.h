@@ -4,7 +4,10 @@
 // held, the app on screen, and what the apps save; and what the field and the player do to it.
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <span>
 
 namespace pt::sim::watch {
 
@@ -82,6 +85,15 @@ struct Watch {
 void add(Watch &watch, App app);
 // The side buttons: the next held app above the one shown (past the last, the first), or below it.
 void page(Watch &watch, bool next);
+// Save section 5's size, at block 0 + 0x1160 (docs/design/poketch.md, What the game keeps).
+inline constexpr std::size_t kSectionBytes = 0x118;
+// Section 5's bytes as a Watch, or none for bytes the game never writes: a flag past bit 5, an app byte past 1, the
+// app shown past 24 or not held, the steps past the wrap, a history form past 0xFF. A section with no app counted is
+// one the game has not formatted yet, read as a new game's Watch.
+[[nodiscard]] std::optional<Watch> readSection(std::span<const std::uint8_t> bytes);
+// The Watch over section 5's bytes; the count of apps is worked out, and the bytes it does not know are kept.
+void writeSection(const Watch &watch, std::span<std::uint8_t, kSectionBytes> bytes);
+
 // A walking step that starts no trigger's script: the pedometer counts it, once the Pokétch is given and the
 // pedometer added.
 void countStep(Watch &watch);

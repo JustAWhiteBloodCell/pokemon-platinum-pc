@@ -134,7 +134,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.eggSteps = b[eggStepsAt];
 	if (auto read = readDayCare(b, s); !read)
 		return std::unexpected(read.error());
-	if (auto read = readDaily(b, s); !read)
+	if (auto read = readDaily(b, s).and_then([&] { return readWatch(b, s); }); !read)
 		return std::unexpected(read.error());
 	s.giftType = le16(b, giftTypeAt);
 	s.giftItem = le16(b, giftDataAt);
@@ -645,6 +645,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	put16(b + respawnAt, s.respawn);
 	b[eggStepsAt] = s.eggSteps;
 	writeDaily(b, s);
+	writeWatch(b, s);
 	put16(b + playTimeAt, s.playHours);
 	put16(b + optionsAt, s.options);
 	b[playTimeAt + 2] = s.playMinutes;

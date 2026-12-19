@@ -215,6 +215,11 @@ void writeDayCare(std::uint8_t *block0, const Save &s);
 // and the repel's steps.
 Result<void> readDaily(Bytes block0, Save &s);
 void writeDaily(std::uint8_t *block0, const Save &s);
+// Save section 5, the Pokétch, at block 0 + watchAt (script-commands/300-399.md, Commands 305-308): copied as it is;
+// sim::watch reads and writes its fields.
+inline constexpr std::size_t watchAt = 0x1160, watchBytes = 0x118;
+Result<void> readWatch(Bytes block0, Save &s);
+void writeWatch(std::uint8_t *block0, const Save &s);
 
 // One 236-byte party entry. Refuses an entry whose decrypted sections do not sum to its checksum.
 Result<PartyMember> readPartyMember(Bytes entry);
@@ -376,6 +381,8 @@ struct Save {
 	// Section 10 + 0x734 (block 0 + 0x27F8): the word 625 writes on Route 224 and 626 reads, letters then 0xFFFF;
 	// zeros on a new game. Written back.
 	std::array<std::uint16_t, 11> stoneWord{};
+	// Section 5, the Pokétch, as stored (readWatch); written back.
+	std::array<std::uint8_t, watchBytes> watch{};
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;
 	// Section 6's record 2's zone, the zone the last map change left (block 0 + 0x12A8; script-commands/500-599.md,

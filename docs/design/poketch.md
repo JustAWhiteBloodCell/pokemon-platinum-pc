@@ -32,7 +32,9 @@ does not play. No app is ever taken away.
 ## The simulation
 
 - The section's data is one struct in the saved state (`sim::Watch`), read from and written to the save with the
-  rest (closes O91). `ScriptState::watch` and `watchApps` move into it.
+  rest (closes O91). `ScriptState::watch` and `watchApps` move into it. The save keeps the section's bytes as they
+  are (`formats::Save::watch`, block 0 + 0x1160); `sim::watch::readSection` reads them, refusing bytes the game never
+  writes, and `writeSection` writes the fields back over them, keeping the bytes it does not know.
 - The pedometer counts in the field's step: each step that starts no trigger's script, while bit 1 is set
   (`likely`; harness check below).
 - What the player does on the Pokétch that the game saves (paging, the pedometer's reset, the alarm, the dot artist,

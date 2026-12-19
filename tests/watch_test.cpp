@@ -67,9 +67,55 @@ void pedometer() {
 
 }  // namespace
 
+// Section 5: a round trip keeps every field and the bytes it does not know; zeros read as a new game; each kind of
+// byte the game never writes is refused, and a short section.
+void section() {
+	watch::Watch w;
+	w.given = w.counting = w.picture = true;
+	w.colour = 5;
+	watch::add(w, App::Calculator);
+	watch::add(w, App::AlarmClock);
+	w.shown = App::AlarmClock;
+	w.steps = 99'999;
+	w.alarm = 0x0ABC;
+	w.dots[0] = 0x1B;
+	w.dots[119] = 0xE4;
+	w.days = 0x8000'0001;
+	w.month = 12;
+	w.marks[5] = {7, 9};
+	w.history[11] = {493, 0x1234, 0xFF};
+	std::array<std::uint8_t, watch::kSectionBytes> b{};
+	b[0x22] = 0x5A;  // a byte between the apps and the steps
+	b[0xB6] = 0xA5;  // and one between the marks and the history
+	watch::writeSection(w, b);
+	PT_CHECK(b[0] == (1 | 2 | 4 | 5 << 3) && b[1] == 3 && b[2] == 24 && b[3] == 1 && b[4] == 1 && b[5] == 0 && b[27] == 1);
+	PT_CHECK(b[0x24] == 0x9F && b[0x25] == 0x86 && b[0x26] == 0x01 && b[0x2A] == 0x1B && b[0xA8] == 12 && b[0xB3] == 7);
+	PT_CHECK(b[0x22] == 0x5A && b[0xB6] == 0xA5 && b[0x110] == 0xED && b[0x111] == 0x01);
+	const auto back = watch::readSection(b);
+	PT_CHECK(back.has_value() && *back == w);
+
+	const std::array<std::uint8_t, watch::kSectionBytes> zeros{};
+	PT_CHECK(watch::readSection(zeros) == watch::Watch{});
+	PT_CHECK(!watch::readSection(std::span(b).first(watch::kSectionBytes - 1)));
+	const std::vector<std::pair<std::size_t, std::uint8_t>> bad{
+		{0, 0x40},   // a flag past bit 5
+		{4, 2},      // an app byte past 1
+		{2, 25},     // the app shown past 24
+		{2, 2},      // the app shown not held
+		{0x26, 2},   // steps past 99,999
+		{0x117, 1},  // a history form past 0xFF
+	};
+	for (const auto &[at, v] : bad) {
+		auto c = b;
+		c[at] = v;
+		PT_CHECK(!watch::readSection(c));
+	}
+}
+
 int main() {
 	newGame();
 	paging();
 	pedometer();
+	section();
 	return test::finish("watch_test");
 }

@@ -275,6 +275,8 @@ void writes() {
 	s->giftPhrase = 1;
 	s->phraseWallpapers = 0x81;
 	s->stoneWord = {0x12B, 0x12C, 0xFFFF};
+	s->watch.front() = 0x03;  // the Pokétch's section 5, as stored
+	s->watch.back() = 0xA5;
 	s->groups[5] = formats::GroupRecord{{0x12C, 0xFFFF}, {0x130, 0xFFFF}, 1, 2, 0x12345678, 0x9ABCDEF0};
 	s->specialSlot.fill(0x5A);
 	s->phrase = {4, 0, 1105, 0xFFFF};
@@ -353,6 +355,7 @@ void writes() {
 	PT_CHECK(r->phraseWallpapers == 0x81 && rom::Bytes(*out)[saveBlockOffset[1] + 0x121C6] == 0x81);
 	PT_CHECK(r->stoneWord == s->stoneWord && rom::le16(rom::Bytes(*out), 0x27F8) == 0x12B &&
 			 rom::le16(rom::Bytes(*out), 0x27FA) == 0x12C);
+	PT_CHECK(r->watch == s->watch && rom::Bytes(*out)[0x1160] == 0x03 && rom::Bytes(*out)[0x1160 + 0x117] == 0xA5);
 	PT_CHECK(r->specialSlot.back() == 0x5A && rom::Bytes(*out)[0x27C4] == 0x5A && rom::Bytes(*out)[0x27C4 + 0x24] != 0x5A);
 	PT_CHECK(r->phrase == s->phrase && rom::le16(rom::Bytes(*out), 0x281C) == 1105);
 	PT_CHECK(r->greetingsUnlocked == 0x3F && rom::le32(rom::Bytes(*out), 0xCEB4) == 0x80000001);
