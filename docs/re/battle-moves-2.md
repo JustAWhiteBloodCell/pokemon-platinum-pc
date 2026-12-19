@@ -118,3 +118,23 @@ bands swapped, 7 of 21.
 
 **Not measured, refused by the engine:** a double battle; the trainer AI with it; a target under Heal Block (Heal
 Block is not played).
+
+## Conversion 2
+
+**Effect 93** (Conversion 2, 176) reads a record each battler keeps: the last move aimed at it and that move's type
+(Normal under its user's Normalize). A move at one battler or at the foes writes the record as it lands, status moves
+too, and clears it when it misses, has no effect (a damaging move at a type it cannot touch) or fails. A move at its
+user, a side or the field clears the record of the battler its action names. Nothing else clears it. Conversion 2
+fails with Multitype or with no record. Otherwise it makes up to 1000 draws, each modulo 112, a raw row of the type
+table, its two marks counted. The first row of the recorded type with a factor of 5 or less, at a type the user does
+not have, gives the user that type for both of its types. After 1000 misses it takes the first such row in table
+order, with no draw. A pass if it takes and one at the end. The trainer's AI has no block for it. The explainer:
+`~/pt-explainer/out/present-conversion2-miracleeye.txt`, `conversion2-record.txt`. `confirmed`:
+`battle_turns.py`'s conv2 cases. They are the player's Conversion 2 against the wild Starly's Tackle and Growl, against
+Ember, and slower at +6 evasion so the foe misses; and the trainer's beside Tackle under flags 0x07: 23 cases, 115 of
+115 turns the same. With no clear on a move of no effect, 79 of 82; with a write on a miss, 93 of 99; with no write
+by a status move, 55 of 65.
+
+**Not measured, refused by the engine:** a double battle; a record of a two-turn move (the game fails while that
+move's user still charges), and of Struggle, Weather Ball, Judgment or Natural Gift, whose recorded type the engine
+does not keep. The 1000-draw limit and the scan after it, `likely`: no record reaches them.

@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 60;
+constexpr std::uint32_t kVersion = 61;
 
 }  // namespace
 
@@ -65,7 +65,8 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
                               4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2 +
                               1 + 2 + 1 + 1 + 1 + 4 * 2 + 1 + 5 * (kBattlerBytes + 1) + 1 + 1 + 1 + 2 +
-                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1) + 1 + 4;
+                              4 * 2 + 4 * 4 * 2 + 4 * 2 + 1 + 1 + 5 * (kBattlerBytes + 1) + 4 * 2 + 4 * 4 * 2 + 2 + 4 * 2 + 4 + 1 + 1 + 5 * (kBattlerBytes + 1) + 1 + 4 +
+                              4 * 3;
 
 }  // namespace
 
@@ -329,6 +330,10 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	}
 	for (std::uint16_t m : s.hitBy) {
 		put(out, m, 2);
+	}
+	for (std::size_t b = 0; b < s.aimedBy.size(); ++b) {
+		put(out, s.aimedBy[b], 2);
+		put(out, s.aimedType[b], 1);
 	}
 	for (const auto &moves : s.seen) {
 		for (std::uint16_t move : moves) {
@@ -611,6 +616,10 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 	}
 	for (std::uint16_t &m : s.hitBy) {
 		m = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
+	for (std::size_t b = 0; b < s.aimedBy.size(); ++b) {
+		s.aimedBy[b] = static_cast<std::uint16_t>(get(bytes, at, 2));
+		s.aimedType[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
 	}
 	for (auto &moves : s.seen) {
 		for (std::uint16_t &move : moves) {

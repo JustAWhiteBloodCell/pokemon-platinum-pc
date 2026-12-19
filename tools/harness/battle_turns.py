@@ -2912,6 +2912,18 @@ PRESENT = 217
 CASES.update({f"present-{at}-{k}": Case(WILD, (0xEF800000 + 0x4D5E6F7 * k + i * 0x10000) & 0xFFFFFFFF, None, 5,
                                         {**LONG, **player_move(PRESENT, 15), **edit})
               for i, (at, edit) in enumerate({"full": {}, "hurt": {(1, HP): u16(120)}}.items()) for k in range(8)})
+# Conversion 2 (176, effect 93; battle-moves-2.md, Conversion 2): the player's against the wild Starly's Tackle and
+# Growl, against Ember in their place, and slower at +6 evasion so the foe's moves miss; and the trainer's beside
+# Tackle under flags 0x07.
+CONVERSION_2, EMBER = 176, 52
+CONVERSION = {"tackle": (WILD, {}), "ember": (WILD, {(1, 0x0C): u16(EMBER), (1, 0x2C): bytes([25])}),
+              "trainer": (TRAINER, None), "evade": (WILD, {(0, 0x1F): bytes([12]), (0, SPEED): u16(1)})}
+CASES.update({f"conv2-{at}-{k}": Case(state, (0xEF000000 + 0x4D5E6F7 * k + i * 0x10000) & 0xFFFFFFFF, None, 5,
+                                      {**LONG, **(player_move(CONVERSION_2, 30) if edit is not None else
+                                                  {(1, 0x0C): u16(33) + u16(CONVERSION_2), (1, 0x2C): bytes([35, 30])}),
+                                       **(edit or {})},
+                                      flags=0x07 if edit is None else None)
+              for i, (at, (state, edit)) in enumerate(CONVERSION.items()) for k in range(6)})
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]

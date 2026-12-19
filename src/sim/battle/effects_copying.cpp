@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <optional>
 #include <span>
 #include <utility>
 
@@ -369,6 +370,74 @@ Result<void> playWeather(Context &c) {
 	if (a.hit) {
 		s.weather = set;
 		s.weatherLeft = kWeatherTurns;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+namespace {
+
+// Conversion 2's tries at the type table, each a draw modulo the table's raw rows, its two marks counted
+// (battle-moves-2.md, Conversion 2).
+constexpr std::uint32_t kConversionTries = 1000;
+constexpr std::uint32_t kConversionRows = 112;
+constexpr std::uint8_t kResistedMost = 5;  // a factor in tenths: resisted or no effect
+// The effects of the two-turn moves, whose user still charging fails Conversion 2; and the moves whose type the
+// engine does not keep as they are recorded (Struggle, Weather Ball, Judgment). Both are refused.
+constexpr std::array<std::uint16_t, 10> kTwoTurnEffects{26, 39, 75, 145, 151, 155, 255, 256, 263, 272};
+constexpr std::array<std::uint16_t, 3> kRetypedMoves{165, 311, 449};
+
+// The type table's row at raw index `i`: the rows before the split mark, the mark, the rows after it, then the end
+// mark. The marks' attacking types match no type.
+std::optional<formats::move::TypeRow> rawRow(const formats::move::TypeTable &t, std::uint32_t i) {
+	if (i < t.split) {
+		return t.rows[i];
+	}
+	if (i > t.split && i - 1 < t.rows.size()) {
+		return t.rows[i - 1];
+	}
+	return std::nullopt;
+}
+
+}  // namespace
+
+// Conversion 2 (battle-moves-2.md, Conversion 2): it fails with Multitype or with no move aimed at the user on
+// record. Else up to 1000 draws, each a row of the type table: the first row of the recorded type that it resists
+// or is immune to, at a type the user does not have, gives the user that type. After 1000 misses, the first such row
+// in table order, with no draw. A pass if it takes and one at the end.
+Result<void> playConversion2(Context &c) {
+	BattleState &s = c.state;
+	Battler &user = s.battlers[c.who];
+	const std::uint16_t last = s.aimedBy[c.who];
+	if (last >= c.data.moves.size()) {
+		return fail("battle: Conversion 2 after a hit by an unknown move");
+	}
+	const Move &by = c.data.moves[last];
+	if (last != 0 && (std::ranges::contains(kTwoTurnEffects, by.effect) || std::ranges::contains(kRetypedMoves, last) ||
+	                  by.effect == Effect::NaturalGift)) {
+		return fail("battle: Conversion 2 after a two-turn move or a move of a changed type is not measured");
+	}
+	const auto fits = [&](const std::optional<formats::move::TypeRow> &row) {
+		return row && row->attacker == s.aimedType[c.who] && row->factor <= kResistedMost && row->defender != user.types[0] &&
+		       row->defender != user.types[1];
+	};
+	Action a = actionOf(c, c.who);
+	std::optional<std::uint8_t> type;
+	if (user.ability != Ability::Multitype && last != 0) {
+		for (std::uint32_t i = 0; i < kConversionTries && !type; ++i) {
+			const auto row = rawRow(c.data.types, s.rng.next() % kConversionRows);
+			type = fits(row) ? std::optional(row->defender) : std::nullopt;
+		}
+		for (std::uint32_t i = 0; i < kConversionRows && !type; ++i) {
+			const auto row = rawRow(c.data.types, i);
+			type = fits(row) ? std::optional(row->defender) : std::nullopt;
+		}
+	}
+	a.hit = type.has_value();
+	if (a.hit) {
+		user.types = {*type, *type};
 		pass(s);
 	}
 	c.turn.actions.push_back(a);

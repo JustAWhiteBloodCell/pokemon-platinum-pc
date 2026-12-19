@@ -228,6 +228,25 @@ Result<unsigned> pressured(const BattleState &state, std::uint8_t who, const Mov
 	return aimed % kSides != who % kSides && holds(aimed) ? 1u : 0u;
 }
 
+// The record of the last move aimed at each target of the move (battle-moves-2.md, Conversion 2): written as the
+// move lands, with its type (Normal under Normalize), and cleared as it misses, has no effect (a damaging move at a
+// type it cannot touch) or fails; a move at
+// its user, a side or the field clears the record of the battler its action names.
+void noteAimed(BattleState &s, std::uint8_t who, const Move &used, std::uint16_t id, std::span<const Action> actions,
+               const Data &data) {
+	const bool aimed = used.target < raw(Target::User);
+	for (const Action &a : actions) {
+		if (a.battler != who || a.target >= s.battlers.size()) {
+			continue;
+		}
+		const bool none = used.kind != raw(MoveKind::Status) && unhurt(used, s.battlers[a.target], data.types);
+		const bool write = aimed && a.hit && !none;
+		s.aimedBy[a.target] = write ? id : std::uint16_t{0};
+		s.aimedType[a.target] =
+			!write ? std::uint8_t{0} : s.battlers[who].ability == Ability::Normalize ? raw(Type::Normal) : used.type;
+	}
+}
+
 // Lightning Rod in a double battle (battle-doubles.md, Lightning Rod): an Electric move aimed at one battler goes to
 // the first in turn order, other than its user, that stands with the ability, unless the user has Normalize or Mold
 // Breaker. Storm Drain does the same with a Water move. No draw. Beside Follow Me on the other side it is not measured.
@@ -353,6 +372,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	const std::size_t before = turn.actions.size();
 	auto r = struggling ? playStruggle(c) : play(c, m);
 	noteMirrored(state, turn, before, data);
+	noteAimed(state, who, used, id, std::span(turn.actions).subspan(std::min(before, turn.actions.size())), data);
 	state.battleLast = id;  // after the move: Copycat reads the one before it (battle-moves.md, Copycat)
 	// Fury Cutter's count: one more after a hit, 0 after a miss, its own or another damaging move's; another move's
 	// hit leaves it (battle-moves-2.md, Fury Cutter).

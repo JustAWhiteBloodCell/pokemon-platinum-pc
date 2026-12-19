@@ -180,6 +180,7 @@ Result<void> playSafeguard(Context &c);
 Result<void> playWish(Context &c);
 Result<void> playCamouflage(Context &c);
 Result<void> playPresent(Context &c);
+Result<void> playConversion2(Context &c);
 Result<void> playMist(Context &c);
 Result<void> playChatter(Context &c);
 Result<void> playWeather(Context &c);
