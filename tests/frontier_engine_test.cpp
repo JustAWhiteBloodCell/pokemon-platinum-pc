@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "frontier/animations.h"
 #include "frontier/commands.h"
 #include "script/runner.h"
 #include "fs/tree.h"
@@ -266,6 +267,50 @@ void factoryOpening() {
 	}
 }
 
+// 51 holds the script until the object's sequence is over: a tick of 2 frames for each unit of its length and one
+// more (the explainer's reading; the Tower's first scene in towerWalks checks it against the harness). A looping
+// sequence holds it until 50, and with no animations given 44 fails.
+void animationWait() {
+	constexpr std::uint16_t kSet = 1, kTicks = 20, kLooping = 1;
+	Asm a;
+	a.op(command::kLoadSets).to("sets").op(command::kAddObjects).to("objects").op(command::kWaitAnimation).h(0);
+	a.op(command::kAnimate).h(0).h(kLooping).op(command::kWaitAnimation).h(0).op(command::kEnd);
+	a.at("sets").h(kSet).h(kListEnd);
+	a.at("objects").h(kSet).h(0).h(0).h(0).u8(1).u8(0).h(kListEnd);
+	const Blob file = a.done();
+	const Commands commands = Commands::engine();
+	script::Input input;
+	input.sceneAnimation = [](std::uint16_t set, std::uint16_t sequence) -> std::optional<script::SceneAnimation> {
+		if (set != kSet || sequence > kLooping) {
+			return std::nullopt;
+		}
+		return script::SceneAnimation{kTicks, sequence == kLooping};
+	};
+	auto state = begin(5, {6, 304}, file);
+	script::ScriptState field;
+	PT_CHECK(state && step(*state, field, commands, file, kCommandsPerFrame, &input));
+	if (!state) {
+		return;
+	}
+	int frames = 0;
+	while (state->contexts[0].until == Until::Animated && frames < 100) {
+		PT_CHECK(step(*state, field, commands, file, kCommandsPerFrame, &input).has_value());
+		++frames;
+		if (state->objects[0]->sequence == kLooping) {
+			break;
+		}
+	}
+	PT_CHECK(frames == 2 * (kTicks + 1));
+	for (int i = 0; i < 100; ++i) {
+		PT_CHECK(step(*state, field, commands, file, kCommandsPerFrame, &input).has_value());
+	}
+	PT_CHECK(!state->contexts.empty() && state->contexts[0].until == Until::Animated);
+	state->animating = 0;  // as 50 does
+	PT_CHECK(step(*state, field, commands, file, kCommandsPerFrame, &input) && state->contexts.empty());
+	auto bare = begin(5, {6, 304}, file);
+	PT_CHECK(bare && !step(*bare, field, commands, file));
+}
+
 // The scene commands (frontier-scripts.md, Scene commands): looks, people and objects from lists, 34 going on in the
 // next frame; 20 holds the script 2 × 6 × 1 + 3 frames after 19 6 1 1 0; 56 draws from the field generator and goes
 // on two frames later (tools/harness/frontier_tower_scene.py); 4 asks for scene 7 and the scene is not over.
@@ -289,6 +334,9 @@ void scene() {
 	script::ScriptState field;
 	script::Input input;
 	input.fieldSeed = 1;
+	input.sceneAnimation = [](std::uint16_t set, std::uint16_t sequence) {
+		return set == kSet ? std::optional(script::SceneAnimation{sequence * 5u, false}) : std::nullopt;
+	};
 	PT_CHECK(state && step(*state, field, commands, file, kCommandsPerFrame, &input));
 	if (!state) {
 		return;
@@ -298,7 +346,7 @@ void scene() {
 	PT_CHECK((state->looks == std::vector<Look>{{kPlayerMark, 0}, {kLook, 1}}));
 	PT_CHECK(state->people[kPlayerSlot] && state->people[kPlayerSlot]->id == 1 && state->people[0]);
 	PT_CHECK((state->people[0] == Person{2, kLook, 3, 56, 40, 2, 0}));
-	PT_CHECK((state->objects[2] == SceneObject{kSet, 10, 20, 4, true}) && state->animating == 0);
+	PT_CHECK((state->objects[2] == SceneObject{kSet, 10, 20, 4, true, 2 * (20 + 1), false}) && state->animating == 0);
 	PT_CHECK(state->fade && state->fade->in && !state->fade->white && state->contexts[0].until == Until::Fade);
 	script::ScriptState saved;
 	saved.frontier = *state;
@@ -326,8 +374,8 @@ void scene() {
 
 // The Battle Tower's first scene (708 5, file 6) with the field's 0x40DC at 1, run in the engine: its first walk,
 // its second, and the pair that follows (the explainer's movement ticks) let the script go on in the frames
-// tools/harness/frontier_tower_scene.py logs, counted from the scene's first frame. 132 and 51 are not played yet:
-// 132 gives 0 and 51 holds the 42 frames the harness saw.
+// tools/harness/frontier_tower_scene.py logs, counted from the scene's first frame. 132 is not played yet and gives 0;
+// 51 waits on the ROM's animation (42 frames, as the harness saw).
 void towerWalks() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -345,10 +393,14 @@ void towerWalks() {
 	if (!file) {
 		return;
 	}
-	constexpr std::uint16_t kTowerOperation = 132, kWaitAnimation = 51, kSlotOperand = 2;
-	constexpr int kAnimationFrames = 42;
+	constexpr std::uint16_t kTowerOperation = 132;
+	auto animations = readSceneAnimations(*image, tree);
+	PT_CHECK(animations.has_value());
+	if (!animations) {
+		return;
+	}
 	std::vector<std::pair<int, std::uint16_t>> ran;
-	int frame = 0, held = 0;
+	int frame = 0;
 	Commands commands = Commands::engine();
 	for (std::uint16_t id = 0; id < formats::frontier::kCommandCount; ++id) {
 		const Commands::Meaning *meaning = commands.find(id);
@@ -359,14 +411,6 @@ void towerWalks() {
 				auto out = skip ? m.variable() : std::unexpected(skip.error());
 				return out ? (**out = 0, Result<Flow>(Flow::Continue)) : Result<Flow>(std::unexpected(out.error()));
 			}
-			if (id == kWaitAnimation) {
-				if (++held <= kAnimationFrames) {
-					m.context().pc -= kSlotOperand + 2;
-					return Result<Flow>(Flow::Yield);
-				}
-				held = 0;
-				return m.value() ? Result<Flow>(Flow::Continue) : Result<Flow>(std::unexpected(Error{"51"}));
-			}
 			return played ? played(m) : Result<Flow>{std::unexpected(Error{"no meaning", id, true})};
 		};
 		commands.set(id, logged);
@@ -375,6 +419,7 @@ void towerWalks() {
 	PT_CHECK(script::setVariable(field, 0x40DC, 1).has_value());
 	script::Input input;
 	input.fieldSeed = 0;
+	input.sceneAnimation = [&](std::uint16_t set, std::uint16_t sequence) { return animations->of(set, sequence); };
 	auto state = begin(5, *row, *file);
 	for (; state && frame < 300; ++frame) {
 		if (!step(*state, field, commands, *file, kCommandsPerFrame, &input)) {
@@ -401,6 +446,7 @@ void towerWalks() {
 
 int main() {
 	towerWalks();
+	animationWait();
 	scene();
 	flow();
 	refusals();

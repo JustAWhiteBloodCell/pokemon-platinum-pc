@@ -13,7 +13,7 @@ inline constexpr std::uint16_t kNothing = 0, kEnd = 1, kClose = 2, kSet = 6, kCo
 inline constexpr std::uint16_t kChangeScene = 4, kFade = 19, kWaitFade = 20, kLoadLooks = 34, kDropLook = 35,
 							   kAddPeople = 36, kRemovePerson = 37, kLoadSets = 42, kDropSet = 43, kAddObjects = 44,
 							   kRemoveObject = 45, kShowObject = 47, kAnimate = 49, kStopWaiting = 50, kRandom = 56,
-							   kSound = 85, kMove = 40, kWaitMoves = 41;
+							   kSound = 85, kMove = 40, kWaitMoves = 41, kWaitAnimation = 51;
 }  // namespace command
 
 void addFlow(Commands &c);

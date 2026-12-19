@@ -50,6 +50,13 @@ using OriginOf = std::function<std::optional<Origin>(std::uint16_t zone)>;
 using TrainerText = std::function<std::optional<std::uint16_t>(std::uint16_t trainer, std::uint16_t kind)>;
 // The battle kind word (+0x10) of trainer `index` of the trainer archive, none past its end (command 233).
 using TrainerKind = std::function<std::optional<std::uint32_t>(std::uint16_t index)>;
+// The length of sequence `sequence` of a Battle Frontier graphics set's animations (frontier-scripts.md, Scene
+// commands), in ticks of 2 frames; whether it loops. None for a set or sequence the ROM does not have.
+struct SceneAnimation {
+	std::uint32_t ticks = 0;
+	bool loops = false;
+};
+using SceneAnimationOf = std::function<std::optional<SceneAnimation>(std::uint16_t set, std::uint16_t sequence)>;
 // Row K of the Battle Frontier's scene table, or none past it.
 using FrontierSceneOf = std::function<std::optional<formats::frontier::Scene>(std::uint8_t scene)>;
 
@@ -385,6 +392,8 @@ struct Input {
 	// Row K of the Battle Frontier's scene table (frontier-scripts.md, Scenes), asked by 708; empty where no ROM gives
 	// it, and 708 then fails.
 	FrontierSceneOf frontierScene = {};
+	// Asked by the Battle Frontier's 44 and 49 for what 51 waits on; empty where no ROM gives it, and those then fail.
+	SceneAnimationOf sceneAnimation = {};
 	// Save section 23's u16 at + 0 (record 0, the Battle Tower's best streak by rule 0) and its u16 at + 0x95C, which
 	// 480 reads (script-commands/400-499.md, Command 480); none where no save is given, and 480 then fails.
 	std::optional<std::uint16_t> towerBest = {};

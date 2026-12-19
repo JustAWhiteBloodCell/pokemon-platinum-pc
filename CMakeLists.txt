@@ -126,8 +126,9 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 	src/script/contest.cpp src/script/commands_contest.cpp)
 target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata pt_frontier_formats pt_watch)
 # The Battle Frontier's script engine (docs/re/frontier-scripts.md).
-add_library(pt_frontier STATIC src/frontier/engine.cpp src/frontier/commands_flow.cpp src/frontier/commands_scene.cpp)
-target_link_libraries(pt_frontier PUBLIC pt_script pt_frontier_formats)
+add_library(pt_frontier STATIC src/frontier/engine.cpp src/frontier/commands_flow.cpp src/frontier/commands_scene.cpp
+	src/frontier/animations.cpp)
+target_link_libraries(pt_frontier PUBLIC pt_script pt_frontier_formats pt_formats pt_fs)
 add_executable(frontier_engine_test tests/frontier_engine_test.cpp)
 target_link_libraries(frontier_engine_test PRIVATE pt_frontier pt_fs)
 add_test(NAME frontier_engine COMMAND frontier_engine_test)
@@ -395,7 +396,7 @@ add_executable(wild_test tests/wild_test.cpp tests/wild_items_test.cpp tests/wil
 target_link_libraries(wild_test PRIVATE pt_wild)
 add_test(NAME wild COMMAND wild_test)
 # What play refuses, place by place in the story's order (docs/re/story-order.md).
-add_executable(pt_story src/apps/pt_story.cpp)
+add_executable(pt_story src/apps/pt_story.cpp src/apps/story_frontier.cpp)
 target_link_libraries(pt_story PRIVATE pt_wild pt_events pt_script pt_sim pt_frontier)
 add_executable(bag_test tests/bag_test.cpp)
 target_link_libraries(bag_test PRIVATE pt_wild)

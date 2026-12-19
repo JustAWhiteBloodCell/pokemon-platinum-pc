@@ -156,15 +156,26 @@ The engine keeps what each command sets in `frontier::State` and draws none of i
 | 43 | x | drops a set | `likely` |
 | 44 | W | makes each listed object: set, x, y, sequence (x each), then T and slot S (b); 51 waits on S when T is 1 | `likely` |
 | 45, 47 | x S | removes the object in slot S; shows it (`guess`) | `likely` |
-| 49 | x S, x Q | slot S plays sequence Q, and 51 waits on it | `likely` |
-| 50 | x S | 51 no longer waits on slot S | `likely` |
+| 49 | x S, x Q | slot S plays sequence Q from its start, and 51 waits on it | `likely` |
+| 50 | x S | slot S stops, and 51 no longer waits on it | `likely` |
+| 51 | x S | the script waits until slot S's sequence is over (timing below) | timing `confirmed` |
 | 56 | v, x N | v gets the field generator's next draw mod N. The next command runs two frames later | frames `confirmed` |
 | 85 | x | a sound effect starts; the script goes on | `likely` |
 
 The game asserts on a full table of looks (24), people (32) or objects (8), a slot taken or empty, and a look or set
-not loaded; the engine fails there. Not played yet: 51 (the wait for a slot's animation: 42 frames for file 6's
-first), 87 (the wait for a sound), and the change of scene 4 asks for. 56 going on two frames later while 34 goes on
+not loaded; the engine fails there. Not played yet: 87 (the wait for a sound) and the change of scene 4 asks for
+(`pt_story` follows each 4 into the scene it names and lists both). 56 going on two frames later while 34 goes on
 in one is measured, not explained.
+
+**Objects' animations.** The graphics sets 42 loads are the four rows of overlay 104's table at file offset 0x13AF8
+(0x34 bytes each; at + 0x14, + 0x18, + 0x1C and + 0x20 the u32 members of
+`resource/eng/frontier_graphic/frontier_obj.narc` for characters, palette, cells and animations): sets 0 and 1 use
+animation member 34, set 2 member 25, set 3 member 28 (the explainer's reading,
+`~/pt-explainer/out/frontier-obj-sets.txt`, `likely`; `frontier::readSceneAnimations` reads them). A playing object
+advances one unit of its sequence's frame lengths each tick (2 frames); 44 with T 0 leaves it still. 51 goes on one
+tick after a sequence that plays once is over; a looping one (play modes 2 and 4) holds it until 50. File 6's 49 0 0
+plays member 34's sequence 0, 20 units: 51 held 42 frames in `tools/harness/frontier_tower_scene.py`, and
+`frontier_engine_test` gets the same from the ROM (`confirmed` for that sequence).
 
 **Movement.** The scene's people step every second frame, a tick (the explainer's reading of overlay 63 and the
 action table at overlay 104 + 0x022419A0, `~/pt-explainer/out/frontier-movement-timing.txt`). Ticks per repeat, by

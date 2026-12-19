@@ -83,6 +83,8 @@ void saveScene(std::vector<std::uint8_t> &out, const frontier::State &f) {
 		put(out, static_cast<std::uint16_t>(q.y), 2);
 		put(out, q.sequence, 2);
 		put(out, q.shown ? 1 : 0, 1);
+		put(out, q.left, 4);
+		put(out, q.loops ? 1 : 0, 1);
 	}
 	put(out, f.animating, 1);
 	const frontier::Fade fade = f.fade.value_or(frontier::Fade{});
@@ -150,7 +152,10 @@ Result<void> loadScene(Reader &r, frontier::State &f) {
 		q.y = static_cast<std::int16_t>(static_cast<std::uint16_t>(r.get(2)));
 		q.sequence = static_cast<std::uint16_t>(r.get(2));
 		const auto shown = r.get(1);
-		if (there > 1 || shown > 1) {
+		q.left = static_cast<std::uint32_t>(r.get(4));
+		const auto loops = r.get(1);
+		q.loops = loops == 1;
+		if (there > 1 || shown > 1 || loops > 1) {
 			return fail("the script state has a bad Frontier object");
 		}
 		q.shown = shown == 1;
@@ -225,6 +230,7 @@ void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		}
 		put(out, static_cast<std::uint8_t>(c.compared), 1);
 		put(out, static_cast<std::uint8_t>(c.until), 1);
+		put(out, c.slot, 1);
 		put(out, c.ended ? 1 : 0, 1);
 	}
 	saveScene(out, f);
@@ -272,13 +278,15 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 		for (std::uint16_t &v : c.extras) {
 			v = static_cast<std::uint16_t>(r.get(2));
 		}
-		const auto compared = r.get(1), until = r.get(1), ended = r.get(1);
+		const auto compared = r.get(1), until = r.get(1), slot = r.get(1), ended = r.get(1);
 		if (compared > static_cast<std::uint8_t>(frontier::Compared::Greater) ||
-			until > static_cast<std::uint8_t>(frontier::Until::Moved) || ended > 1) {
+			until > static_cast<std::uint8_t>(frontier::Until::Animated) || slot >= frontier::kObjectSlots ||
+			ended > 1) {
 			return fail("the script state has a bad Frontier script");
 		}
 		c.compared = static_cast<frontier::Compared>(compared);
 		c.until = static_cast<frontier::Until>(until);
+		c.slot = static_cast<std::uint8_t>(slot);
 		c.ended = ended == 1;
 		f.contexts.push_back(std::move(c));
 	}

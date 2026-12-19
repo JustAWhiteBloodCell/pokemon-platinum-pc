@@ -28,6 +28,7 @@
 #include "formats/event.h"
 #include "formats/frontier_script.h"
 #include "formats/gamescript.h"
+#include "apps/story_frontier.h"
 #include "frontier/engine.h"
 #include "script/tower.h"
 #include "fs/tree.h"
@@ -573,22 +574,7 @@ int main(int argc, char **argv) {
 	const script::Commands commands = script::Commands::engine();
 	const frontier::Commands frontierCommands = frontier::Commands::engine();
 	const auto scenes = rom::codeAt(*image, kFrontierScenes, formats::frontier::kSceneCount * formats::frontier::kSceneStride);
-	// Every command of scene K's file, walked from each entry, that the Frontier engine has no meaning for.
-	auto frontierScene = [&](std::uint8_t k) -> std::set<std::string> {
-		auto row = scenes ? formats::frontier::sceneAt(*scenes, k) : std::unexpected(scenes.error());
-		auto bytes = row ? tree.member("frontier/script/fr_script.narc", row->file) : std::unexpected(row.error());
-		auto file = bytes ? formats::frontier::readScriptFile(*bytes) : std::unexpected(bytes.error());
-		if (!file) {
-			return {std::format("Battle Frontier scene {} that does not read", k)};
-		}
-		std::set<std::string> out;
-		for (const auto &[at, c] : file->commands) {
-			if (frontierCommands.find(c.id) == nullptr) {
-				out.insert(std::format("frontier command {}", c.id));
-			}
-		}
-		return out;
-	};
+	auto frontierScene = [&](std::uint8_t k) { return story::frontierRefusals(k, scenes, tree, frontierCommands); };
 	ScriptScan scan(
 		commands,
 		[&](std::uint16_t f) -> std::optional<std::vector<std::uint8_t>> {

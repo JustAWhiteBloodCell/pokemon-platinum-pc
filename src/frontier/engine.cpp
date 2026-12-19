@@ -210,6 +210,8 @@ Result<bool> waitOver(const State &state, const Context &c) {
 		return false;
 	case Until::Moved:
 		return state.moves.empty();
+	case Until::Animated:
+		return (state.animating & (1u << c.slot)) == 0;
 	}
 	return fail(std::format("frontier script file {}: a wait of kind {} is not played", state.file,
 							static_cast<int>(c.until)));
@@ -227,6 +229,13 @@ Result<void> step(State &state, script::ScriptState &field, const Commands &comm
 		--move.left;
 	}
 	std::erase_if(state.moves, [](const Move &move) { return move.left == 0; });
+	for (std::size_t slot = 0; slot < kObjectSlots; ++slot) {
+		const auto bit = static_cast<std::uint8_t>(1u << slot);
+		std::optional<SceneObject> &o = state.objects[slot];
+		if ((state.animating & bit) != 0 && o && !o->loops && o->left > 0 && --o->left == 0) {
+			state.animating = static_cast<std::uint8_t>(state.animating & ~bit);
+		}
+	}
 	for (std::size_t i = 0; i < state.contexts.size() && !state.closed && !state.request; ++i) {
 		Context &c = state.contexts[i];
 		if (c.ended) {

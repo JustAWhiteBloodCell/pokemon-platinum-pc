@@ -336,6 +336,27 @@ void markAnimating(State &s, std::size_t slot, bool on) {
 	s.animating = static_cast<std::uint8_t>(on ? s.animating | bit : s.animating & ~bit);
 }
 
+// The object in `slot` plays `sequence` from its start: a tick (2 frames) for each unit of the animation's frame
+// lengths, and one tick more for 51 to see the end (the explainer's reading, frontier-scripts.md; it fits the
+// harness's 42 frames for file 6's first).
+Result<void> play(Machine &m, std::size_t slot, std::uint16_t sequence) {
+	constexpr std::uint32_t kSeenTicks = 1;
+	const script::Input *input = m.input();
+	if (input == nullptr || !input->sceneAnimation) {
+		return fail("a scene animation needs the graphics sets' animations");
+	}
+	SceneObject &o = *m.state().objects[slot];
+	const auto length = input->sceneAnimation(o.set, sequence);
+	if (!length) {
+		return fail(std::format("graphics set {} has no sequence {}", o.set, sequence));
+	}
+	o.sequence = sequence;
+	o.loops = length->loops;
+	o.left = kTickFrames * (length->ticks + kSeenTicks);
+	markAnimating(m.state(), slot, true);
+	return {};
+}
+
 // 44 (W): each record, a set (x), x, y and a sequence (x), then T and S (b), makes an object in slot S, which 51
 // waits on when T is 1.
 Result<Flow> onAddObjects(Machine &m) {
@@ -364,7 +385,13 @@ Result<Flow> onAddObjects(Machine &m) {
 		}
 		m.state().objects[*slot] = SceneObject{*set, static_cast<std::int16_t>(*x), static_cast<std::int16_t>(*y),
 											   *sequence, false};
-		markAnimating(m.state(), *slot, *waited != 0);
+		if (*waited != 0) {
+			if (auto played = play(m, *slot, *sequence); !played) {
+				return std::unexpected(played.error());
+			}
+		} else {
+			markAnimating(m.state(), *slot, false);
+		}
 	}
 }
 
@@ -396,12 +423,25 @@ Result<Flow> onAnimate(Machine &m) {
 	if (!sequence) {
 		return std::unexpected(sequence.error());
 	}
-	m.state().objects[*slot]->sequence = *sequence;
-	markAnimating(m.state(), *slot, true);
-	return Flow::Continue;
+	auto played = play(m, *slot, *sequence);
+	return played ? Result<Flow>(Flow::Continue) : std::unexpected(played.error());
 }
 
-// 50 (x S): 51 no longer waits on the object.
+// 51 (x S): the script waits until the object's animation is over, at once if it does not play.
+Result<Flow> onWaitAnimation(Machine &m) {
+	auto slot = m.value();
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	if (*slot >= kObjectSlots) {
+		return fail(std::format("object slot {} past the 8", *slot));
+	}
+	m.context().slot = static_cast<std::uint8_t>(*slot);
+	m.context().until = Until::Animated;
+	return Flow::Yield;
+}
+
+// 50 (x S): the object stops, and 51 no longer waits on it.
 Result<Flow> onStopWaiting(Machine &m) {
 	auto slot = m.value();
 	if (!slot) {
@@ -466,6 +506,7 @@ void addScene(Commands &c) {
 	c.set(command::kShowObject, onShowObject);
 	c.set(command::kAnimate, onAnimate);
 	c.set(command::kStopWaiting, onStopWaiting);
+	c.set(command::kWaitAnimation, onWaitAnimation);
 	c.set(command::kRandom, onRandom);
 	c.set(command::kSound, onSound);
 }

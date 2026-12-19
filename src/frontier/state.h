@@ -31,6 +31,7 @@ enum class Until : std::uint8_t {
 	Fade = 1,  // 20: the scene's fade to be over
 	Frame = 2,  // one frame more than a yield (56)
 	Moved = 3,  // 41: every movement 40 started to be over
+	Animated = 4,  // 51: the animation of object slot `Context::slot` to be over
 };
 
 // The scene's people, looks and objects (frontier-scripts.md, Scene commands): the bounds the game asserts on.
@@ -60,6 +61,10 @@ struct SceneObject {
 	std::int16_t x = 0, y = 0;
 	std::uint16_t sequence = 0;
 	bool shown = false;  // 47 ran on it
+	// While its bit of `State::animating` is set: frames until a sequence that plays once is over and the bit clears;
+	// a looping one never ends.
+	std::uint32_t left = 0;
+	bool loops = false;
 	bool operator==(const SceneObject &) const = default;
 };
 
@@ -97,6 +102,7 @@ struct Context {
 	std::array<std::uint16_t, kExtraCount> extras{};
 	Compared compared = Compared::Equal;
 	Until until = Until::Nothing;
+	std::uint8_t slot = 0;  // the object slot 51 waits on
 	bool ended = false;
 
 	bool operator==(const Context &) const = default;
@@ -114,7 +120,7 @@ struct State {
 	std::array<std::optional<Person>, kPersonSlots> people{};
 	std::vector<std::uint16_t> objectSets;  // the graphics sets 42 loaded, in order
 	std::array<std::optional<SceneObject>, kObjectSlots> objects{};
-	std::uint8_t animating = 0;  // bit S: 51 waits on slot S's animation
+	std::uint8_t animating = 0;  // bit S: slot S's animation plays, and 51 waits on it
 	std::optional<Fade> fade;
 	std::vector<Move> moves;  // at most one per person
 	std::uint64_t frame = 0;  // frames the scene has stepped, so 40 knows which movements started in the same frame
