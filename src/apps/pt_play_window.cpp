@@ -548,8 +548,9 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		frontierRecord->pictureEnded();
 		trade->pictureEnded();
 		cutIn->pictureEnded();
-		if (menus->creditsEnded()) {
-			// The credits ended: the game resets to the title (field-menus.md, The credits).
+		if (menus->creditsEnded() || game.scripts().screen == script::Screen::Reset) {
+			// The credits ended, or 477 2 reset the game after the Battle Tower's rest save: the game resets to the
+			// title (field-menus.md, The credits; script-commands/400-499.md, Command 477).
 			return Ended::Title;
 		}
 		const sim::FieldState &s = game.state();
