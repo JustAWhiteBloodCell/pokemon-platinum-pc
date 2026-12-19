@@ -39,6 +39,7 @@ private:
 	MapPlaces places_;
 	std::vector<std::vector<std::uint16_t>> appNames_, speciesNames_;
 	PoketchScreen screen_;
+	PoketchFade fade_;
 	std::shared_ptr<const render::Texture> texture_;
 	std::vector<std::shared_ptr<const render::Texture>> leaving_, gone_;
 };

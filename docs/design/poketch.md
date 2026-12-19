@@ -53,6 +53,12 @@ does not play. No app is ever taken away.
   focus, then hides it; the panel steps with each field frame, and while it has focus the presses are its own and
   the player stands. What the game keeps changes through `Game::changeWatch`; the coin toss, the friendship checker
   and the roulette draw through `Game::watchDraw`, from play's twister, which play saves.
+- 305's change (`apps::PoketchFade`): on the DS, while 305 holds its script, the lower screen darkens by a brightness
+  decrease, in 16ths by the frame from 305's: 0, 0, 0, 8, 8, 16 for seven frames, 12, 12, 8, 8, 4, 4, then none; the
+  Pokétch's layers come on at frames 8 and 13 (`confirmed` by `tools/harness/poketch_given.py`). A panel given in
+  play is hidden for the first five field steps, then shows whole and darkened by the same steps; one the game
+  started with shows at once. The DS's old lower screen is not drawn, and the panel shows only when Watch has shown
+  it.
 - A panel at the picture's right side over the field, `kPoketchWidth` by `kPoketchHeight` DS pixels from
   `kPoketchTop` down, in the engine's own style; the app names from bank 457 at run time. The digital watch shows the
   hour and minute in seven-segment digits of our own.

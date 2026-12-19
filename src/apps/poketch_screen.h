@@ -224,6 +224,22 @@ struct PoketchText {
 // The matchup checker's four levels as percentages, from level 0.
 inline constexpr std::array<std::uint8_t, 4> kMatchupPercents{0, 20, 50, 70};
 
+// 305's change (docs/design/poketch.md, The panel): as the DS's lower screen fades to black and back while 305 holds
+// its script, the panel, given in play, shows from black and comes up; a Pokétch the game started with shows at once.
+class PoketchFade {
+public:
+	// A field step, with whether the Pokétch is given now.
+	void step(bool given);
+	// The panel's darkness in 16ths (0 none, 16 black), or none while the DS still shows its old lower screen.
+	[[nodiscard]] std::optional<std::uint8_t> darkness() const;
+
+private:
+	std::optional<bool> wasGiven_;             // at the last step; none before the first
+	std::optional<std::uint32_t> sinceGiven_;  // steps since it was given in play
+};
+// The DS's brightness decrease: each colour moves toward black by darkness / 16.
+void darkenPicture(render::Picture &picture, std::uint8_t darkness);
+
 // The panel: a frame with the shown app's name over the app's face. An app with no face yet says so.
 [[nodiscard]] render::Picture poketchPicture(const formats::Font &font, const PoketchScreen &screen,
 											 const script::watch::Watch &watch, const PoketchText &text);

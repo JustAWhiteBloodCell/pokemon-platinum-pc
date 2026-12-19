@@ -2,6 +2,9 @@
 
 #include "apps/poketch_view.h"
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <string>
 
 #include "apps/menu_draw.h"
@@ -66,6 +69,7 @@ Result<PoketchView> PoketchView::create(const fs::Tree &tree) {
 }
 
 bool PoketchView::step(Game &game, const input::Actions &pressed, const input::Pointer &pointer) {
+	fade_.step(game.scripts().watch.given);
 	const PoketchAsk ask = stepPoketch(screen_, pressed, game.scripts().watch, pointer, game.now());
 	game.changeWatch({.page = ask.page, .next = ask.next, .resetSteps = ask.resetSteps, .markDay = ask.markDay,
 					  .dot = ask.dot, .colour = ask.colour, .mark = ask.mark,
@@ -115,11 +119,13 @@ PoketchText PoketchView::text(const Game &game) const {
 }
 
 Result<std::optional<PlayDrawing::Overlay>> PoketchView::overlay(render::Renderer &renderer, const Game &game) {
-	if (!screen_.shown || !game.scripts().watch.given) {
+	const std::optional<std::uint8_t> darkness = fade_.darkness();
+	if (!screen_.shown || !game.scripts().watch.given || !darkness) {
 		return std::nullopt;
 	}
-	auto made = renderer.makeTexture(poketchPicture(font_, screen_, game.scripts().watch, text(game)),
-									 {render::Filter::Nearest, true});
+	render::Picture picture = poketchPicture(font_, screen_, game.scripts().watch, text(game));
+	darkenPicture(picture, *darkness);
+	auto made = renderer.makeTexture(std::move(picture), {render::Filter::Nearest, true});
 	if (!made) {
 		return std::unexpected(Error{"the Pokétch's picture: " + made.error().message});
 	}

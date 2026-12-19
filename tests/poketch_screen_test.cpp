@@ -92,6 +92,27 @@ void keptColours() {
 	PT_CHECK(pixel(plain, 7, 21) != pixel(p, 7, 21) && pixel(plain, 2, 2) == pixel(p, 2, 2));  // the case is kept
 }
 
+// 305's change: given in play, the panel is hidden for 5 steps, then black, then comes up by 4 sixteenths every 2
+// steps to none at 18; a Pokétch held from the start shows at once.
+void givenFade() {
+	apps::PoketchFade fade;
+	fade.step(false);
+	fade.step(true);  // given: step 0
+	std::vector<std::optional<std::uint8_t>> seen{fade.darkness()};
+	for (int k = 1; k < 20; ++k) {
+		fade.step(true);
+		seen.push_back(fade.darkness());
+	}
+	PT_CHECK(!seen[0] && !seen[4] && seen[5] == std::uint8_t{16} && seen[11] == std::uint8_t{16});
+	PT_CHECK(seen[12] == std::uint8_t{12} && seen[16] == std::uint8_t{4} && seen[18] == std::uint8_t{0});
+	apps::PoketchFade held;
+	held.step(true);
+	PT_CHECK(held.darkness() == std::uint8_t{0});
+	render::Picture p{{1, 1}, {200, 100, 40, 255}};
+	apps::darkenPicture(p, 8);
+	PT_CHECK((p.rgba == std::vector<std::uint8_t>{100, 50, 20, 255}));
+}
+
 void calculator() {
 	apps::Calculator c;
 	for (const char b : {'1', '2', '+', '3', '0', '='}) {
@@ -617,6 +638,7 @@ int main() {
 	showing();
 	digitalWatch();
 	keptColours();
+	givenFade();
 	calculator();
 	buttons();
 	memoPad();

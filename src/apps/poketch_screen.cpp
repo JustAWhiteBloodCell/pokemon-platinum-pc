@@ -194,6 +194,41 @@ void tintFace(render::Picture &out, const std::array<std::uint16_t, kSetColors> 
 
 }  // namespace
 
+namespace {
+
+constexpr std::uint8_t kBlack = 16;  // the darkness of black
+// 305's fade of the DS's lower screen (`confirmed` by tools/harness/poketch_given.py): a brightness decrease on every
+// layer, its darkness in 16ths by the frame from 305's; the Pokétch's layers come on at frames 8 and 13, while it is
+// dark. The panel shows whole from the first black frame.
+constexpr std::array<std::uint8_t, 18> kGivenDarkness{0, 0, 0, 8, 8, 16, 16, 16, 16, 16, 16, 16, 12, 12, 8, 8, 4, 4};
+
+}  // namespace
+
+void PoketchFade::step(bool given) {
+	if (given && wasGiven_ == false) {
+		sinceGiven_ = 0;
+	} else if (sinceGiven_ && *sinceGiven_ < kGivenDarkness.size()) {
+		++*sinceGiven_;
+	}
+	wasGiven_ = given;
+}
+
+std::optional<std::uint8_t> PoketchFade::darkness() const {
+	if (!sinceGiven_ || *sinceGiven_ >= kGivenDarkness.size()) {
+		return 0;
+	}
+	const auto firstBlack = static_cast<std::size_t>(std::ranges::find(kGivenDarkness, kBlack) - kGivenDarkness.begin());
+	return *sinceGiven_ < firstBlack ? std::nullopt : std::optional(kGivenDarkness[*sinceGiven_]);
+}
+
+void darkenPicture(render::Picture &picture, std::uint8_t darkness) {
+	for (std::size_t i = 0; darkness != 0 && i < picture.rgba.size(); ++i) {
+		if (i % render::kRgbaBytes != render::kRgbaBytes - 1) {
+			picture.rgba[i] = static_cast<std::uint8_t>(picture.rgba[i] - picture.rgba[i] * darkness / kBlack);
+		}
+	}
+}
+
 render::Picture poketchPicture(const formats::Font &font, const PoketchScreen &screen, const script::watch::Watch &watch,
 							   const PoketchText &text) {
 	render::Picture out{{kPoketchWidth, kPoketchHeight},
