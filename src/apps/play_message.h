@@ -14,7 +14,9 @@ namespace pt::apps {
 // reaches the scripts.
 // What each message buffer holds as the message is shown, in the game's character codes: a buffer command (group
 // 0x01) in the text draws buffer n, its first parameter.
-using MessageBuffers = std::array<std::vector<std::uint16_t>, script::bufferCount>;
+// The words a message may name: the script's buffers, or a message's own set (script::OwnWords), which is larger.
+inline constexpr std::size_t kMessageWords = std::max(script::bufferCount, 1 + script::kOwnSpeciesWords);
+using MessageBuffers = std::array<std::vector<std::uint16_t>, kMessageWords>;
 
 struct MessageBox {
 	std::optional<script::Message> shown;

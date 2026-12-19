@@ -132,6 +132,37 @@ Result<Flow> onStreakGift(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 511 (byte A, value V, u16, byte): message A + n of the script's bank, with its own words: V as a number, then the
+// names of the n species of kLegends the Pokédex has seen, in that order. The u16 and byte go with each name as the
+// game's forms of it (`guess`), which the engine does not keep. The script waits for the message, as after 44.
+Result<Flow> onSeenLegendsMessage(Machine &m) {
+	constexpr std::array<std::uint16_t, kOwnSpeciesWords> kLegends{150, 151, 249, 250, 251, 382, 383, 384, 385,
+																	386, 483, 484, 487, 489, 490, 491, 492, 493};
+	auto first = m.u8();
+	auto number = first ? m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); })
+						: std::unexpected(first.error());
+	auto passed = number ? m.u16().and_then([&](std::uint16_t) { return m.u8(); }) : std::unexpected(number.error());
+	if (!passed) {
+		return std::unexpected(passed.error());
+	}
+	const auto &seen = m.input().dexSeen;
+	if (!seen) {
+		return fail("511 asks for the Pokédex, and none is given here");
+	}
+	OwnWords words{*number, {}};
+	for (const std::uint16_t species : kLegends) {
+		const std::size_t bit = species - 1u;
+		if (((*seen)[bit / 8] >> (bit % 8) & 1) != 0) {
+			words.species.push_back(species);
+		}
+	}
+	const auto index = static_cast<std::uint16_t>(*first + words.species.size());
+	m.state().message = Message{.bank = m.context().messages, .index = index, .ownWords = std::move(words)};
+	m.state().windowOpen = true;
+	m.context().until = Until::MessageOut;
+	return Flow::Yield;
+}
+
 // 483 (variables A, B): A and B get the downloaded record's bytes + 0x103 and + 0x102 (`guess`: a rank and a room).
 Result<Flow> onTowerRoom(Machine &m) {
 	auto a = m.u16();
@@ -274,6 +305,7 @@ void addTowerCommands(Commands &c) {
 	c.set(Command::FreeTower, onFreeTower);
 	c.set(Command::TowerRoom, onTowerRoom);
 	c.set(Command::StreakGift, onStreakGift);
+	c.set(Command::SeenLegendsMessage, onSeenLegendsMessage);
 	c.set(Command::JudgeGenes, onJudgeGenes);
 	c.set(Command::MeetLinked, onMeetLinked);
 }

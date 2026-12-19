@@ -46,6 +46,13 @@ void saveItems(std::vector<std::uint8_t> &out, const ScriptState &s) {
 						(s.message->unhurried ? kUnhurriedBit : 0)
 				  : 0,
 		1);
+	const OwnWords own = s.message && s.message->ownWords ? *s.message->ownWords : OwnWords{};
+	put(out, s.message && s.message->ownWords ? 1 : 0, 1);
+	put(out, own.number, 2);
+	put(out, own.species.size(), 1);
+	for (const std::uint16_t species : own.species) {
+		put(out, species, 2);
+	}
 	put(out, s.held ? 1 : 0, 1);
 	put(out, s.turnToPlayer ? 1 : 0, 1);
 	for (const Text t : s.buffers) {
@@ -200,8 +207,20 @@ Result<void> loadItems(Reader &r, ScriptState &s) {
 	const auto bank = static_cast<std::uint16_t>(r.get(2));
 	const auto index = static_cast<std::uint16_t>(r.get(2));
 	const auto messageMarks = r.get(1);
-	const Message message{bank, index, (messageMarks & kOtherGlyphsBit) != 0, (messageMarks & kAtOnceBit) != 0,
-						  (messageMarks & kUnhurriedBit) != 0};
+	Message message{bank, index, (messageMarks & kOtherGlyphsBit) != 0, (messageMarks & kAtOnceBit) != 0,
+					(messageMarks & kUnhurriedBit) != 0};
+	const auto owned = r.get(1);
+	OwnWords own{static_cast<std::uint16_t>(r.get(2)), {}};
+	const auto ownCount = r.get(1);
+	for (std::uint64_t i = 0; i < ownCount && i < kOwnSpeciesWords && !r.past; ++i) {
+		own.species.push_back(static_cast<std::uint16_t>(r.get(2)));
+	}
+	if (owned > 1 || ownCount > kOwnSpeciesWords) {
+		return fail("the script state has a damaged message");
+	}
+	if (owned == 1) {
+		message.ownWords = std::move(own);
+	}
 	if (shown > 1 || messageMarks > (kOtherGlyphsBit | kAtOnceBit | kUnhurriedBit) || (shown == 0 && message != Message{})) {
 		return fail("the script state has a damaged message");
 	}

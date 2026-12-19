@@ -537,6 +537,15 @@ struct BattleRequest {
 // The bank of pl_msg.narc that holds the trainers' lines (command 230).
 inline constexpr std::uint16_t kTrainerBank = 0x269;
 
+// A message's own word set, in place of the script's buffers (script-commands/500-599.md, Command 511): word 0 a
+// number, then a species's name in each word after it.
+inline constexpr std::size_t kOwnSpeciesWords = 18;
+struct OwnWords {
+	std::uint16_t number = 0;
+	std::vector<std::uint16_t> species;  // at most kOwnSpeciesWords
+	bool operator==(const OwnWords &) const = default;
+};
+
 struct Message {
 	std::uint16_t bank = 0;
 	std::uint16_t index = 0;
@@ -547,6 +556,7 @@ struct Message {
 	// 46's: a press does not hurry its printing, though it still turns its pages (script-commands/000-099.md,
 	// Command 46).
 	bool unhurried = false;
+	std::optional<OwnWords> ownWords = {};
 	bool operator==(const Message &) const = default;
 };
 

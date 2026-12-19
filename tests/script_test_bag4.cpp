@@ -523,6 +523,28 @@ void bag4() {
 		script::ScriptState none;
 		PT_CHECK(script::start(none, one(rf), {0, 0, 0}) && !script::step(none, commands, one(rf), {}));
 	}
+	// 511 (tools/harness/script_seen_legends.py): message A + n with its own words, the number and the n seen ones'
+	// species in the game's order; the script waits for it.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(511).u8(4).u16(0x8004).u16(0).u8(0).op(cmd::end);
+		const Blob file = f.done();
+		script::Input in;
+		std::array<std::uint8_t, script::kDexBytes> seen{};
+		for (const unsigned species : {493u, 151u, 1u, 384u}) {
+			seen[(species - 1u) / 8] = static_cast<std::uint8_t>(seen[(species - 1u) / 8] | 1u << (species - 1u) % 8);
+		}
+		in.dexSeen = seen;
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x8004, 7) && script::start(s, one(file), {0, 0, 0}) &&
+				 script::step(s, commands, one(file), in));
+		PT_CHECK(s.message && s.message->index == 4 + 3 && !s.contexts.empty() &&
+				 s.message->ownWords == (script::OwnWords{7, {151, 384, 493}}));
+		PT_CHECK(script::load(script::save(s)) == s);
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(file), {0, 0, 0}) && !script::step(none, commands, one(file), {}));
+	}
 	// 479's streak gifts (tools/harness/script_tower_gift.py): the same nine cases.
 	{
 		constexpr std::uint16_t kGift = 479, kD = 1u << 0xD, kE = 1u << 0xE;

@@ -440,6 +440,32 @@ rom::Result<std::vector<bool>> Game::breaksOf(const MessageBox &box) const {
 rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) const {
 	constexpr std::uint16_t kDigitZero = 0x121;  // the font's '0' (text.md, Characters)
 	MessageBuffers out;
+	const auto digits = [&](std::uint32_t value) {
+		std::vector<std::uint16_t> d;
+		do {
+			d.insert(d.begin(), static_cast<std::uint16_t>(kDigitZero + value % 10));
+			value /= 10;
+		} while (value != 0);
+		return d;
+	};
+	if (scripts.message && scripts.message->ownWords) {
+		// 511's own words (script-commands/500-599.md, Command 511): a number, then species names.
+		const script::OwnWords &own = *scripts.message->ownWords;
+		out[0] = digits(own.number);
+		auto bytes = banks_(*script::textBank(script::Text::SpeciesName));
+		auto bank = bytes ? formats::readBank(*bytes, glyphs_) : std::unexpected(Error{bytes.error().message});
+		for (std::size_t i = 0; i < own.species.size() && i + 1 < out.size(); ++i) {
+			if (!bank || own.species[i] >= bank->size()) {
+				return std::unexpected(Error{std::format("511's word {}: no species {}", i + 1, own.species[i])});
+			}
+			for (const formats::Token &t : (*bank)[own.species[i]].tokens) {
+				if (t.kind == formats::Token::Kind::Character) {
+					out[i + 1].push_back(t.code);
+				}
+			}
+		}
+		return out;
+	}
 	for (std::size_t n = 0; n < scripts.buffers.size(); ++n) {
 		const script::Text kind = scripts.buffers[n];
 		if (kind == script::Text::PaddedNumber) {
@@ -447,11 +473,7 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 			continue;
 		}
 		if (kind == script::Text::Number) {
-			std::uint32_t value = scripts.bufferValues[n];
-			do {
-				out[n].insert(out[n].begin(), static_cast<std::uint16_t>(kDigitZero + value % 10));
-				value /= 10;
-			} while (value != 0);
+			out[n] = digits(scripts.bufferValues[n]);
 			continue;
 		}
 		if (kind == script::Text::PhraseWord) {

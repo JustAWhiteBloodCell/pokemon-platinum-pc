@@ -581,6 +581,7 @@ enum class Command : std::uint16_t {
 	FreeTower = 476,
 	TowerRoom = 483,
 	StreakGift = 479,
+	SeenLegendsMessage = 511,
 	JudgeGenes = 750,
 	MeetLinked = 816,
 	FreeCardPrizes = 739,
