@@ -445,7 +445,8 @@ Result<void> playFixed(Context &c) {
 
 // Horn Drill and the one-hit knock-outs (battle-moves.md, Horn Drill): one draw, a hit when it is below the move's
 // accuracy plus the user's level less the target's and the user is at least the target's level; a hit takes all
-// the target's HP. No critical hit or random factor. Sturdy, No Guard, Lock-On and a double battle are refused.
+// the target's HP. No critical hit or random factor. In a double battle the same at the chosen target
+// (battle-doubles.md, Horn Drill). A pass after a hit and one at the end. Sturdy, No Guard and Lock-On are refused.
 Result<void> playOneHit(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
@@ -474,6 +475,7 @@ Result<void> playOneHit(Context &c) {
 		if (auto r = fainted(c, target); !r) {
 			return r;
 		}
+		pass(s);  // the hit's, as for any damaging move
 	}
 	c.turn.actions.push_back(a);
 	pass(s);

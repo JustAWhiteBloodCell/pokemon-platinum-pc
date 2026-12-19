@@ -305,6 +305,16 @@ battler 0's Counter or Mirror Coat beside Tackle against Magnemite's Thunder Sho
 
 **Not measured, refused by the engine:** Metal Burst in a double battle, and either move beside Follow Me.
 
+**Horn Drill.** In a double battle the one-hit knock-outs (battle-moves.md, Horn Drill) act as in a single battle at
+the chosen target, its level included. A hit makes two passes, as any damaging move's hit: the hit's and the one at
+the end; a miss makes the one. A single battle never showed the hit's pass, as the knock-out ended it. `confirmed` by
+`battle_doubles.py`'s drill cases: player battler 0's beside Tackle at foes of level 10, and Magnemite's beside
+Tackle, or Ralts' too, against the player battlers' Tackle, six turns: 20 cases, 112 of 112 turns the same, with 9
+faints. Without the level test, 103 of 112; without the hit's pass, 107 of 112.
+
+A knock-out by the player gives a level, and the battler's HP then comes from its stats, not the case's 300: those
+turns cannot be compared, so the player's cases are at higher foes.
+
 ## Multi battles
 
 Command 672 (Jubilife's script 4) starts a battle of type 0x4B: the player and a partner trainer against two

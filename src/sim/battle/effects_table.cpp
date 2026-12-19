@@ -26,7 +26,7 @@ const Family kMementoFamily{.handler = playMemento, .chosen = true, .aimed = tru
 const Family kMultiHitFamily{.handler = playMultiHit, .chosen = true, .aimed = true};
 const Family kBeatUpFamily{.handler = playBeatUp, .chosen = true, .aimed = true};
 const Family kFixedFamily{.handler = playFixed, .chosen = true, .aimed = true};
-const Family kOneHitFamily{.handler = playOneHit, .chosen = true, .aimed = true, .battles = Battles::Singles};
+const Family kOneHitFamily{.handler = playOneHit, .chosen = true, .aimed = true};
 // Counter and Mirror Coat pick their own target (battle-moves.md, Counter and Mirror Coat).
 const Family kCounterFamily{.handler = playCounter, .varies = true, .aimed = true};
 const Family kStatusFamily{.handler = playStatus, .chosen = true, .aimed = true};

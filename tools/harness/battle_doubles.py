@@ -756,6 +756,20 @@ CASES.update({
 	                             **moves(1, SHOCK, 33), **moves(3, CONFUSION, 33), **SOLID})
 	   for k in range(6)},
 })
+# Horn Drill (32, effect 38; battle-doubles.md, Horn Drill): for player battler 0 beside Tackle against Tackle and
+# Growl or Leer, the foes at level 10, so it fails (a knock-out would give the player a level, its HP from its
+# stats); and for Magnemite beside Tackle with Ralts' Tackle and Growl, or Ralts' Horn Drill too. Six turns at 300 HP.
+HORN_DRILL = 32
+CASES.update({
+	**{f"drill-player{k}": Case((0xC2600000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                            {**moves(0, HORN_DRILL, 33), **moves(2, 33, 33), **PLAIN_FOES, **SOLID,
+	                             (1, LEVEL): bytes([10]), (3, LEVEL): bytes([10])})
+	   for k in range(6)},
+	**{f"drill-foes{k}": Case((0xC2700000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                          {**PLAYER, **moves(1, HORN_DRILL, 33), **moves(3, HORN_DRILL if k >= 6 else 33, 45),
+	                           **SOLID})
+	   for k in range(14)},
+})
 # Power Swap (384, effect 243) and Guard Swap (385, effect 244; battle-moves.md, Power Swap and Guard Swap): for player
 # battler 0 beside Tackle against the foes' Growl and Leer; and for Magnemite, with the player battlers' Growl and Leer
 # beside Tackle, Ralts with Tackle and Growl. Six turns at 300 HP.
