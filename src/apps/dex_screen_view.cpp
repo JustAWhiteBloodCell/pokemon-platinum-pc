@@ -10,6 +10,8 @@
 //              Pokémon's scale and y offset in place of the ROM's (as tools/harness/dexscreen_picture.py's SCALE=);
 //              --trainer-scale and --trainer-offset the trainer's; --girl 1 the player is a girl; --player C,C,... the
 //              player's name in the font's codes
+//   --weight   the size page of that species instead, its weight check --frames N after it opens (300 by default);
+//              --mass HG weighs the Pokémon at HG hectograms in place of the ROM's
 //   --area     the area page of that species instead, at day, its lit areas at --blend sixteenths (16 by default), or
 //              with --marks 1 its markers at that blend; at --time T (0 morning, 1 day, 2 night)
 #include <algorithm>
@@ -24,6 +26,7 @@
 #include "apps/dex_screen.h"
 #include "apps/fame_screen.h"
 #include "apps/menu_draw.h"
+#include "apps/party_screen.h"
 #include "assets/battle_art.h"
 #include "formats/species.h"
 #include "rom/rom.h"
@@ -65,7 +68,9 @@ int main(int argc, char **argv) {
 	sim::dex::Bits seen{}, caught{};
 	std::uint16_t cursor = 0;
 	bool national = false;
-	std::uint16_t entry = 0, areaOf = 0, sizeOf = 0;
+	std::uint16_t entry = 0, areaOf = 0, sizeOf = 0, weightOf = 0;
+	std::uint32_t frames = 300;
+	std::optional<std::uint32_t> mass;
 	std::optional<std::uint16_t> scale, trainerScale;
 	std::optional<std::int16_t> trainerOffset;
 	bool girl = false;
@@ -110,6 +115,12 @@ int main(int argc, char **argv) {
 			scale = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--offset") {
 			offset = static_cast<std::int16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--weight") {
+			weightOf = static_cast<std::uint16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--frames") {
+			frames = static_cast<std::uint32_t>(std::atoi(value.c_str()));
+		} else if (arg == "--mass") {
+			mass = static_cast<std::uint32_t>(std::atoi(value.c_str()));
 		} else if (arg == "--size") {
 			sizeOf = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--area") {
@@ -142,6 +153,24 @@ int main(int argc, char **argv) {
 		auto sprite = assets::pokemonSprite(tree, assets::SpriteChoice{species});
 		return sprite ? std::optional(sprite->picture) : std::nullopt;
 	};
+	if (weightOf != 0) {
+		auto page = apps::readDexEntryArt(tree);
+		auto weight = page ? apps::readDexWeightArt(tree) : std::unexpected(page.error());
+		auto party = weight ? apps::readPartyArt(tree) : std::unexpected(weight.error());
+		auto banks = sim::dex::entryText(formats::dex::Record(), kGameLanguage);
+		auto entryShown = party && banks ? apps::readDexEntry(tree, *art, weightOf, weightOf, true, national, {}, *banks)
+										 : std::unexpected(party ? banks.error() : party.error());
+		auto shown = entryShown ? apps::dexWeight(art->lists, weightOf, entryShown->weight, player, girl)
+								: std::unexpected(entryShown.error());
+		if (!shown) {
+			return fail(shown.error().message);
+		}
+		shown->weight = mass.value_or(shown->weight);
+		const auto icon = apps::readPartyIcon(tree, *party, weightOf);
+		const auto dexIcon = icon ? std::optional(apps::dexIcon(party->iconCells, icon->tiles, party->iconColors, icon->row))
+								  : std::nullopt;
+		return write(apps::dexWeightPicture(*art, *page, *weight, *shown, frames, dexIcon ? &*dexIcon : nullptr), picture);
+	}
 	if (sizeOf != 0) {
 		auto page = apps::readDexEntryArt(tree);
 		auto size = page ? apps::readDexSizeArt(tree) : std::unexpected(page.error());

@@ -108,25 +108,36 @@ render::Picture dexSizePicture(const DexArt &art, const DexEntryArt &page, const
 		drawSilhouette(out, *trainer, shown.trainerScale, kTrainerPlace, shown.trainerY);
 	}
 	drawPart(out, page.bars, page.tiles, page.colors, 0, kScreenRows, 0, 0);
+	drawSizeWords(out, art, page,
+				  {kHeightCheckWord, kHeightWord, shown.girl ? kGirlHeightWord : kBoyHeightWord, shown.species},
+				  shown.height, shown.player);
+	return out;
+}
+
+namespace dex_parts {
+
+void drawSizeWords(render::Picture &out, const DexArt &art, const DexEntryArt &page, const SizeWords &words,
+				   const formats::Message &value, std::span<const std::uint16_t> player) {
 	// Layer 1's words, as the entry page's.
 	const std::uint16_t ink = color(page.colors, kInkColor), shadow = color(page.colors, kShadowColor);
-	const std::vector<std::uint16_t> heading = characters(art.words[kHeightCheckWord]);
+	const std::vector<std::uint16_t> heading = characters(art.words[words.heading]);
 	writeLetters(out, art.font, heading, (std::int64_t{kScreenWidth} - lettersWidth(art.font, heading)) / 2, kHeadingY, ink,
 				 shadow);
-	const std::vector<std::uint16_t> label = characters(art.words[kHeightWord]);
+	const std::vector<std::uint16_t> label = characters(art.words[words.label]);
 	const std::array<std::vector<std::uint16_t>, 2> names{
-		shown.species < art.names.size() ? characters(art.names[shown.species]) : std::vector<std::uint16_t>{}, shown.player};
-	const std::array<std::vector<std::uint16_t>, 2> heights{
-		characters(shown.height), characters(art.words[shown.girl ? kGirlHeightWord : kBoyHeightWord])};
+		words.species < art.names.size() ? characters(art.names[words.species]) : std::vector<std::uint16_t>{},
+		std::vector<std::uint16_t>(player.begin(), player.end())};
+	const std::array<std::vector<std::uint16_t>, 2> values{characters(value), characters(art.words[words.player])};
 	for (std::size_t b = 0; b < names.size(); ++b) {
 		writeLetters(out, art.font, names[b], kBoxNameX[b], kBoxNameY, ink, shadow);
 		writeLetters(out, art.font, label, kBoxLabelX[b], kBoxHeightY, ink, shadow);
-		writeLetters(out, art.font, heights[b], kBoxValueRight[b] - lettersWidth(art.font, heights[b]), kBoxHeightY, ink,
+		writeLetters(out, art.font, values[b], kBoxValueRight[b] - lettersWidth(art.font, values[b]), kBoxHeightY, ink,
 					 shadow);
 	}
 	writeOutlined(out, art.rowFont, characters(art.words[kSizeTitleWord]), kTitleX, 0,
 				  std::span(page.spriteColors.colors).subspan(kTitleRow * kRowColors, kRowColors));
-	return out;
 }
+
+}  // namespace dex_parts
 
 }  // namespace pt::apps

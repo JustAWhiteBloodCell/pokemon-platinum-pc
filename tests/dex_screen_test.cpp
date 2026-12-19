@@ -50,15 +50,20 @@ void cursor() {
 	apps::stepDexScreen(s, press(input::Action::Right));
 	PT_CHECK(s.entry && s.area && s.size);  // the size page
 	apps::stepDexScreen(s, press(input::Action::Right));
-	PT_CHECK(s.size);
+	PT_CHECK(s.size && s.weight && s.weightFrames == 0);  // its weight check
+	apps::stepDexScreen(s, press(input::Action::Right));
+	PT_CHECK(s.weight && s.weightFrames == 1);
+	apps::stepDexScreen(s, press(input::Action::Left));
+	PT_CHECK(s.size && !s.weight);
 	apps::stepDexScreen(s, press(input::Action::Left));
 	PT_CHECK(s.entry && s.area && !s.size);
 	apps::stepDexScreen(s, press(input::Action::Left));
 	PT_CHECK(s.entry && !s.area);
-	apps::stepDexScreen(s, press(input::Action::Right));
-	apps::stepDexScreen(s, press(input::Action::Right));
+	for (int i = 0; i < 3; ++i) {
+		apps::stepDexScreen(s, press(input::Action::Right));
+	}
 	apps::stepDexScreen(s, press(input::Action::Cancel));
-	PT_CHECK(!s.entry && !s.area && !s.size && !s.closed);
+	PT_CHECK(!s.entry && !s.area && !s.size && !s.weight && !s.closed);
 	apps::stepDexScreen(s, press(input::Action::Confirm));
 	apps::stepDexScreen(s, press(input::Action::Cancel));
 	PT_CHECK(!s.entry && !s.closed);
@@ -93,6 +98,37 @@ void sizes() {
 	PT_CHECK(!apps::dexSize(lists, 0, {}, {}, false) && !apps::dexSize(lists, 494, {}, {}, false));
 	lists.sizes[3][387] = 0;
 	PT_CHECK(!apps::dexSize(lists, 387, {}, {}, false) && apps::dexSize(lists, 387, {}, {}, true));
+}
+
+// The weight check's seesaw (pokedex-screen.md, The weight check), from balance rows like the ROM's: a tilt alone
+// starts 6 steps (12 frames) in; a wobble first swings toward the lighter side's rise for 33 steps; a hop lifts the
+// lighter side's icon by speed * t + t * t / 2, then shakes it 2 pixels right and left. Refused: no species.
+void balances() {
+	apps::DexWeightArt art;
+	art.rows = {{0, true, 128, 0, false, 0},
+				{10, true, 128, 728, false, 0},
+				{300, false, 256, 2730, false, 0},
+				{1550, false, 768, 2730, true, -2}};
+	apps::DexWeight shown{387, 101, 380, {}, {}, false};
+	const auto angle = [&](std::uint32_t frames) { return apps::dexBalanceAt(art, shown, frames).angle; };
+	PT_CHECK(angle(11) == 0 && angle(12) == 256 && angle(30) == 2560 && angle(32) == 2730 && angle(400) == 2730);
+	shown.weight = 375;  // 5 lighter: a wobble, then 728
+	PT_CHECK(angle(12) == 0 && angle(14) == 182 && angle(18) == 546 && angle(20) == 546 && angle(28) == -182);
+	PT_CHECK(angle(76) == 0 && angle(78) == 128 && angle(400) == 728);
+	shown.weight = 380;  // level: the wobble starts down on the Pokémon's side
+	PT_CHECK(angle(14) == -182 && angle(400) == 0);
+	shown.weight = 1500;  // 1120 heavier: the player's side rises, and the player's icon hops
+	const auto at = [&](std::uint32_t step) { return apps::dexBalanceAt(art, shown, 2 * step); };
+	PT_CHECK(at(9).angle == -2730 && at(10).hopY == 0 && at(11).hopY == -2 && at(11).trainerHops);
+	PT_CHECK(at(12).hopY == -2 && at(14).hopY == 0 && at(14).shakeX == 0);
+	PT_CHECK(at(15).shakeX == 2 && at(16).shakeX == 2 && at(17).shakeX == -2 && at(19).shakeX == 0 && at(19).hopY == 0);
+	shown.weight = 100000;  // past every row: level
+	PT_CHECK(apps::dexBalanceAt(art, shown, 400) == apps::DexBalance{});
+	formats::dex::Lists lists;
+	lists.weight.assign(formats::dex::speciesCount + 1, 7);
+	auto girl = apps::dexWeight(lists, 387, {}, {}, true);
+	PT_CHECK(girl && girl->weight == 7 && girl->trainerWeight == 340);
+	PT_CHECK(!apps::dexWeight(lists, 0, {}, {}, false) && !apps::dexWeight(lists, 494, {}, {}, false));
 }
 
 // The size page from the ROM: at scale 256 a picture's pixel lands at its place, the Pokémon's at (88, 89) less 40 a
@@ -213,6 +249,11 @@ void playersRom() {
 	PT_CHECK(changed <= 3);
 
 	sizePage(tree, *art, *page);
+	// The weight check's balances, overlay 21's table: the harness's tilts (pokedex-screen.md, The weight check).
+	auto weight = apps::readDexWeightArt(tree);
+	PT_CHECK(weight && weight->rows.size() == 17 && weight->rows[1].most == 10 && weight->rows[1].wobble &&
+			 weight->rows[1].angle == 728 && weight->rows[9].most == 300 && weight->rows[9].step == 256 &&
+			 weight->rows[13].hop && weight->rows[13].hopSpeed == -2 && weight->rows[16].angle == 2730);
 
 	// The area page: Turtwig has no area, so the banner shows; Starly's routes light cells and their edges.
 	auto area = apps::readDexAreaArt(tree, *page);
@@ -337,6 +378,8 @@ void pointing() {
 	s.area = true;
 	PT_CHECK(apps::pointedDex(s, {}, click(10, 10)) == press(Action::Left));
 	PT_CHECK(apps::pointedDex(s, {}, click(128, 100)) == press(Action::Right));
+	s.size = s.weight = true;
+	PT_CHECK(apps::pointedDex(s, {}, click(10, 10)) == press(Action::Left));
 }
 
 int main() {
@@ -348,6 +391,7 @@ int main() {
 	blink();
 	times();
 	sizes();
+	balances();
 	playersRom();
 	return test::finish("dex_screen_test");
 }

@@ -244,6 +244,19 @@ bool FieldMenus::stepScreens(const Game &game, const input::Actions &pressed, co
 		} else if (!dex_->size) {
 			dexSize_.reset();
 		}
+		// Its weight check: the entry's weight, and the player's name and gender.
+		if (dex_->weight && !dexWeight_ && dexEntry_) {
+			auto weight = apps::dexWeight(dexArt_.lists, dexEntry_->species, dexEntry_->weight, playerName_,
+										  game.scripts().gender == 1);
+			if (weight) {
+				dexWeight_ = std::move(*weight);
+			} else {
+				dexError_ = weight.error();
+				dex_->weight = false;
+			}
+		} else if (!dex_->weight) {
+			dexWeight_.reset();
+		}
 		if (dex_->closed) {
 			dex_.reset();
 			fieldBack_ = true;

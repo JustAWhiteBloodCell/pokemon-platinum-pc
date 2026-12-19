@@ -4,13 +4,12 @@ The Pokédex's list page and entry page: what the game draws on the upper screen
 the engine does of it: `src/apps/dex_screen.*`, tested by `tests/dex_screen_test.cpp`. What the list holds and in what
 order is [pokedex.md](../re/pokedex.md), The list, and the entry page's text banks are its The text; this page is only
 their pictures. The field menu opens it in play ([field-menus.md](field-menus.md)), with the pictures, the area page
-and the size page's height check. The lower screen is not done.
+and the size page. The lower screen is not done.
 
-**Pages: 3 of 6.** The game's Pokédex has six pages: the list, and an entry's info, area, cry, size and forms pages.
+**Pages: 4 of 6.** The game's Pokédex has six pages: the list, and an entry's info, area, cry, size and forms pages.
 The harness opens the area, cry and size pages with touches on the lower screen's tabs at (69, 22), (106, 22) and
-(145, 22) (`confirmed` for Turtwig, which shows no forms tab; the info tab is at about (25, 22), not touched). The engine draws the list, the entry (info) page and the
-area page, and of the size page its height check; the size page counts once its weight check is drawn too, and the cry
-and forms pages are not built.
+(145, 22) (`confirmed` for Turtwig, which shows no forms tab; the info tab is at about (25, 22), not touched). The engine draws the list, the entry (info) page, the
+area page and the size page, its height and weight checks; the cry and forms pages are not built.
 
 ## The list page
 
@@ -201,19 +200,67 @@ trainer scales 128-512: exact at 256 and 512, and at 300 (16 pixels) and 503 the
 channel value 0-31 of Turtwig's picture showed as value / 16, every one of the trainer's as 0. `dex_screen_test`
 checks a pixel's place and colour at 1x for both pictures, a 2x picture's 2 x 2 block, and the values' refusals.
 
-Not done (O99): the weight check, the lower screen, the edge rows at other scales, Giratina's values (487's differ
+Not done (O99): the lower screen, the edge rows at other scales, Giratina's values (487's differ
 from member 6's in RAM), and a girl's page, not run.
 
-The weight check, by the explainer's reading (`likely`, not run): a page of its own that reads only member 1 (the
-weight) and compares it with 380 hectograms for a boy or 340 for a girl, keeping the difference and which side is
-heavier for its seesaw.
+## The weight check
+
+The size page's other view: a seesaw that weighs the Pokémon (zukan_data.narc member 1, in hectograms) against the
+player (380 hectograms, 340 for a girl: the explainer's reading, `likely`; 380 `confirmed` for a boy, as the seesaw
+stays level at 380). `dexWeightPicture` draws it `frames` after it opens; `dex_screen_view --weight SPECIES [--frames
+N] [--mass HG]` writes it. With one screen, Right on the height check opens it and Left goes back.
+
+**Layers.** As the height check's, with screen 73 in place of 74, message 44 for the heading, message 10 for the
+label and message 97 (98 for a girl) for the player's weight; the Pokémon's is the entry's (DexEntry::weight). The
+sprites are zukan.narc tiles 93 and cells 91 in colours 14 (cell palette p is colours 14's row p, loaded at hardware
+rows 5-9): cell 0 a pan, cell 1 the fulcrum, at (128, 106), priority 1, over the frame; cell 3 the player's icon
+(cell 4 a girl's, the explainer's reading, not run). The Pokémon's icon is the party screen's (pl_poke_icon), frame 0.
+The icons and pans are priority 3, under the beam (BG0, the 3D layer, priority 2), the Pokémon's icon under the pans
+and the player's over them.
+
+**The balance.** Overlay 21's table at offset 0x19030 (`rom::CodeTable{21, 0x19030}`): 17 rows of 20 bytes, +0 the
+most difference the row is for (u32), +4 whether the beam wobbles first (u32), +8 the tilt's step (u16), +0xA the
+tilt's end angle (u16, 0x10000 a turn), +0xC whether the lighter side's icon hops (u16), +0x10 the hop's speed (s32).
+The first row whose most is at least |Pokémon - player| is used. Positive angles lower the player's side, used when
+the Pokémon is the lighter; at equal weights the sign is the Pokémon's side. The scene steps once every two frames;
+on step 6 after it opens it starts:
+
+- The wobble, if the row has one: two swings of 15 steps, 0, 1, 2, 3, 3, 2, 1, 0, -1, -2, -3, -3, -2, -1, 0 units of
+  0xB6, times the sign, then 3 steps level.
+- The tilt: step n shows min((n + 1) x step, end), times the sign.
+- The hop, if the row has one: from the second step after the tilt's end, step t (from 1) lifts the lighter side's icon
+  (its pan stays) by floor(speed x t + t x t / 2) pixels, for max(-2 x speed, 1) steps; then the icon moves 2 pixels
+  right for two steps, 2 left for two, and back.
+
+**The beam** is a quad on the 3D layer (the explainer's reading, `likely`; its picture and place `confirmed` below):
+zukan.narc member 36, a 128 x 16 image stored row by row, in colours 6's first row (the entry page's), colour 0
+clear; its top left at (64, 88) when level, turned about its centre by the same angle as the sprites, and drawn a
+pixel lower. The engine draws it as the 3D layer was fitted to: each corner turned in the 1/4096 fixed point, its x
+rounded up and its y down; each row filled between the edges' crossings at the row's middle, the texture's place
+interpolated along the edges and then the row and taken at each pixel's left side.
+
+The beam's ends are the icons' centres, (128 + C, 64 + S) for the player and (128 - C, 64 - S) for the Pokémon, with
+C = 56 cos(angle) and S = 56 sin(angle) in the game's 1/4096 fixed point, rounded down; each pan's centre is 24 pixels
+below its icon's.
+
+Evidence: the table's angles, steps and hops are the explainer's reading (`likely`), and every one of them was
+`confirmed` by `tools/harness/dexscreen_picture.py ... ENTRY SIZE WEIGHT MASS=387:HG` and a trace of OAM and the beam's
+angle (RAM 0x022E20A0) from `grass-jit.dst`, weighing Turtwig at 0-4000 hectograms: the tilts settle where the table
+says (101: 2730, 375: 728 after the wobble, 380: level after the wobble), the wobble's steps are 182 apart, the hop
+at 1500 (speed -2) lifts the player's icon 2 pixels for three steps and at 4000 (speed -16) to -23 and back in 32
+steps, and the shake is the same at speeds 0, -2 and -16. OAM shows an angle two steps after it is set; the steps above are
+as shown, counted from the frame the scene appears. Settled, the whole picture is the game's at 380 hectograms (level: 0 pixels differ); at
+101, 375 and 1500 the sprites, words and background equal the game's and 86, 86 and 117 pixels of the turned beam
+differ, inside the bar, where the 3D layer's texture stepping is not modelled. `dex_screen_test` (`balances`) checks the steps of a tilt, a wobble, a hop and a shake, and the table's
+rows from the ROM.
 
 ## Keys
 
 On the list, Up and Down move the cursor one row, Confirm on a species opens its entry page, and Cancel closes the
 screen; on the entry page, Cancel goes back to the list. The game opens the area page with a touch on the lower
 screen's AREA tab; with one screen, Right opens it from the entry page and Left goes back, Right on the area page
-opens the size page and Left goes back, and Cancel goes to the list from any of them, as B does in the game. The engine's cursor stops at the list's ends, and Confirm on a number not
+opens the size page and Left goes back, Right on the size page's height check opens its weight check and Left goes
+back, and Cancel goes to the list from any of them, as B does in the game. The engine's cursor stops at the list's ends, and Confirm on a number not
 seen does nothing; the game's behaviour there is not run.
 
 The mouse (`pointedDex`, controls.md): on the list a click on a row, right of x 108 and taken by the nearest row

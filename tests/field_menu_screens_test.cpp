@@ -281,6 +281,11 @@ void dexInPlay(const rom::Image &image) {
 	auto boy = apps::trainerFront(tree, 0);
 	PT_CHECK(sizeArt && size && boy && menus->dexSize()->scale == size->scale &&
 			 shownIs(apps::dexSizePicture(*art, *page, *sizeArt, *size, sheet, &*boy)));
+	// Right: its weight check, Turtwig against the boy; Left back to the height check.
+	PT_CHECK(menus->step(**game, press(Action::Right)) && menus->dex()->weight && menus->dexWeight() &&
+			 menus->dexWeight()->trainerWeight == 380 && turtwig &&
+			 menus->dexWeight()->weight == art->lists.weight[387]);
+	PT_CHECK(menus->step(**game, press(Action::Left)) && !menus->dex()->weight && !menus->dexWeight() && menus->dexSize());
 	PT_CHECK(menus->step(**game, press(Action::Left)) && menus->dex()->area && !menus->dexSize() && menus->dexArea());
 	PT_CHECK(menus->step(**game, press(Action::Left)) && !menus->dex()->area && !menus->dexArea() && menus->dexEntry());
 	PT_CHECK(turtwig && shownIs(apps::dexEntryPicture(*art, *page, *turtwig, sheet)));

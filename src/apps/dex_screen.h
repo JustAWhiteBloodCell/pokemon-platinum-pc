@@ -51,6 +51,8 @@ struct DexScreen {
 	bool entry = false;  // the cursor's species' entry page is open
 	bool area = false;   // and its area page over it
 	bool size = false;   // and its size page over that
+	bool weight = false;  // the size page showing its weight check
+	std::uint32_t weightFrames = 0;  // since the weight check opened, for its seesaw
 	std::uint32_t areaFrames = 0;  // since the area page opened, for its blink
 	bool closed = false;
 };
@@ -65,7 +67,8 @@ struct DexScreen {
 // One frame. On the list, Up and Down move the cursor a row within the list, Confirm on a species opens its entry
 // page, and Cancel closes the screen; on the entry page, Right opens the area page and Cancel goes back to the list; on
 // the area page, Left goes back to the entry page, Right opens the size page and Cancel goes to the list; on the size
-// page, Left goes back to the area page and Cancel to the list.
+// page's height check, Left goes back to the area page and Right opens its weight check, where Left goes back; Cancel
+// goes to the list.
 void stepDexScreen(DexScreen &screen, const input::Actions &pressed);
 // The mouse on it, as presses (controls.md, Party, bag, Pokédex, boxes, the trainer card): on the list a click on a
 // row moves the cursor to it, a click on the cursor's row presses Confirm; on the entry, area and size pages a click
@@ -196,6 +199,62 @@ struct DexSize {
 [[nodiscard]] render::Picture dexSizePicture(const DexArt &art, const DexEntryArt &page, const DexSizeArt &size,
 											 const DexSize &shown, const formats::Image *picture,
 											 const formats::Image *trainer);
+
+// The size page's weight check (pokedex-screen.md, The weight check): its own art, screen 73 under the frame (57),
+// tiles 33 in the entry page's colours; the seesaw's sprites, zukan.narc tiles 93 and cells 91 in colours 14; the
+// beam's texture, tiles 36 (a 128 x 16 image) in colours 6's first row; and the balances' table in overlay 21.
+struct DexBalanceRow {
+	std::uint32_t most = 0;  // the row is for a difference up to this, in hectograms
+	bool wobble = false;     // the beam wobbles before it tilts
+	std::int32_t step = 0, angle = 0;  // the tilt's step a frame pair and its end, 0x10000 a turn
+	bool hop = false;       // the lighter side's icon hops at the end
+	std::int32_t hopSpeed = 0;
+};
+struct DexWeightArt {
+	formats::g2d::Screen back;
+	formats::g2d::Tiles tiles;
+	formats::g2d::Cells cells;
+	formats::g2d::Palettes colors;
+	formats::g2d::Tiles beam;
+	std::vector<DexBalanceRow> rows;
+};
+[[nodiscard]] rom::Result<DexWeightArt> readDexWeightArt(const fs::Tree &tree);
+
+// What the weight check weighs: the species' weight (zukan_data.narc member 1) against the player's (380 hectograms,
+// 340 for a girl); under them each one's name and weight (DexEntry::weight; bank 697 message 97, or 98 for a girl).
+struct DexWeight {
+	std::uint16_t species = 0;
+	std::uint32_t weight = 0, trainerWeight = 0;
+	formats::Message shown;
+	std::vector<std::uint16_t> player;
+	bool girl = false;
+};
+// Refused: a species outside 1-493.
+[[nodiscard]] rom::Result<DexWeight> dexWeight(const formats::dex::Lists &lists, std::uint16_t species,
+											   formats::Message shown, std::vector<std::uint16_t> player, bool girl);
+
+// The seesaw `frames` after the weight check opens: the beam's angle (0x10000 a turn, positive lowers the player's
+// side), and the lighter side's icon's hop up and shake across, in pixels.
+struct DexBalance {
+	std::int32_t angle = 0, hopY = 0, shakeX = 0;
+	bool trainerHops = false;
+	friend bool operator==(const DexBalance &, const DexBalance &) = default;
+};
+[[nodiscard]] DexBalance dexBalanceAt(const DexWeightArt &art, const DexWeight &shown, std::uint32_t frames);
+
+// A species' icon (pl_poke_icon, as the party screen's): its cells, its tiles and its colours, its row in every row.
+struct DexIcon {
+	const formats::g2d::Cells *cells = nullptr;
+	const formats::g2d::Tiles *tiles = nullptr;
+	formats::g2d::Palettes colors;
+};
+// The icon with every row of `colors` given row `row`'s colours.
+[[nodiscard]] DexIcon dexIcon(const formats::g2d::Cells &cells, const formats::g2d::Tiles &tiles,
+							  const formats::g2d::Palettes &colors, std::uint8_t row);
+// The weight check, 256 x 192, opaque, `frames` after it opens: the seesaw with the species' icon, if given, and the
+// player's.
+[[nodiscard]] render::Picture dexWeightPicture(const DexArt &art, const DexEntryArt &page, const DexWeightArt &weight,
+											   const DexWeight &shown, std::uint32_t frames, const DexIcon *icon);
 
 [[nodiscard]] render::Picture dexAreaPicture(const DexArt &art, const DexEntryArt &page, const DexAreaArt &area,
 											 const DexArea &shown, const formats::Image *picture = nullptr);

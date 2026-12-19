@@ -206,4 +206,13 @@ inline constexpr std::size_t kTitleRow = 1, kTypeRows = 2, kFootRow = 7;
 // The type icon's cell for each type; type 9 has none.
 inline constexpr std::array<std::int8_t, 18> kTypeCell{0, 6, 14, 10, 8, 5, 11, 7, 9, -1, 1, 3, 2, 4, 15, 13, 16, 12};
 
+// The size page's words on layer 1 (pokedex-screen.md, The size page), its height and weight checks alike: the
+// heading (bank 697), centred; in the left box the species' name, the label and `value`, in the right box the player's
+// name, the label and the player's own word; and the page's title.
+struct SizeWords {
+	std::uint16_t heading, label, player, species;
+};
+void drawSizeWords(render::Picture &out, const DexArt &art, const DexEntryArt &page, const SizeWords &words,
+				   const formats::Message &value, std::span<const std::uint16_t> player);
+
 }  // namespace pt::apps::dex_parts

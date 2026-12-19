@@ -271,8 +271,15 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		return {};
 	}
 	if (dex_) {
-		const DexShown key{dex_->cursor, dex_->entry, dex_->area, dex_->size, dexArea_ ? dexArea_->blend : std::uint8_t{0},
-						   dexArea_ && dexArea_->lit, dexArea_ && dexArea_->marked};
+		const DexShown key{dex_->cursor,
+						   dex_->entry,
+						   dex_->area,
+						   dex_->size,
+						   dex_->weight,
+						   dexArea_ ? dexArea_->blend : std::uint8_t{0},
+						   dexArea_ && dexArea_->lit,
+						   dexArea_ && dexArea_->marked,
+						   dexWeight_ ? dexBalanceAt(dexWeightArt_, *dexWeight_, dex_->weightFrames) : DexBalance{}};
 		if (dexDrawn_ != key || !dexTexture_) {
 			const auto &rows = dex_->listing.rows;
 			const std::uint16_t species = dex_->cursor < rows.size() && rows[dex_->cursor]
@@ -280,8 +287,14 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 											  : 0;
 			const formats::Image *sheet = dexSprite(species);
 			const auto &trainer = dexTrainers_[dexSize_ && dexSize_->girl ? 1 : 0];
+			const PartyIcon *icon = dexWeight_ ? iconOf(dexWeight_->species) : nullptr;
+			const auto shownIcon = icon != nullptr
+									   ? std::optional(dexIcon(partyArt_.iconCells, icon->tiles, partyArt_.iconColors, icon->row))
+									   : std::nullopt;
 			const render::Picture picture =
-				dexSize_ && dexEntry_ ? dexSizePicture(dexArt_, dexPage_, dexSizeArt_, *dexSize_, sheet,
+				dexWeight_ && dexEntry_ ? dexWeightPicture(dexArt_, dexPage_, dexWeightArt_, *dexWeight_, dex_->weightFrames,
+														   shownIcon ? &*shownIcon : nullptr)
+				: dexSize_ && dexEntry_ ? dexSizePicture(dexArt_, dexPage_, dexSizeArt_, *dexSize_, sheet,
 													   trainer ? &*trainer : nullptr)
 				: dexArea_ && dexEntry_ ? dexAreaPicture(dexArt_, dexPage_, dexAreaArt_, *dexArea_, sheet)
 				: dexEntry_			  ? dexEntryPicture(dexArt_, dexPage_, *dexEntry_, sheet)
