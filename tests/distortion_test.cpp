@@ -485,16 +485,18 @@ void lifts() {
 void chainedLift() {
 	Tables t = lifted();
 	t.zones[2].origin = {0, 36, 5};
-	t.lifts[1][0].row = 1;
+	t.lifts[1][0].row = kLoopRow - 1;
 	t.lifts[2][0].at = {15, 36, 25};
-	t.rides = {t.rides[0], RideRow{{0, -32, 0}, {0, -0x4000, 0}, 2, 6, kNoLiftBit},
-			   RideRow{{0, -32, 0}, {0, -0x4000, 0}, kBitsWord, 5, kNoLiftBit}};  // 576's row 9 names none
+	t.rides.resize(kLoopRow + 1, t.rides[0]);
+	t.rides[kLoopRow - 1] = RideRow{{0, -32, 0}, {0, -0x4000, 0}, kLoopRow, 6, kNoLiftBit};
+	t.rides[kLoopRow] = RideRow{{0, -32, 0}, {0, -0x4000, 0}, kBitsWord, 5, kNoLiftBit};  // 576's row 9 names none
 	script::ScriptState scripts;
 	FieldState f;
 	f.zone = 1;
 	f.x = 5, f.z = 5;
 	State s;
-	PT_CHECK(rideLift(t, 1, t.zones.at(1), f, s, scripts) == true && s.ride && s.ride->row == 1);
+	s.liftBits = 0;
+	PT_CHECK(rideLift(t, 1, t.zones.at(1), f, s, scripts) == true && s.ride && s.ride->row == kLoopRow - 1);
 	int switches = 0, ended = -1;
 	for (int frame = 1; frame <= 800 && ended < 0; ++frame) {
 		const std::uint16_t zone = f.zone;
@@ -504,8 +506,24 @@ void chainedLift() {
 			ended = frame;
 		}
 	}
-	PT_CHECK(ended > 0 && switches == 1 && s.liftBits == 1u << 6);
+	PT_CHECK(ended > 0 && switches == 1 && s.liftBits == (1u << 6 | 1u << kLoopBit));
 	PT_CHECK(f.zone == 2 && tileOf(t.zones.at(2), f) == (Tile{15, 36, 25}));
+}
+
+// A lift of key 13 (579's up to 577) sets bit 3 and clears bit 4 as its ride starts, over its row's own bits; the
+// world starts at kFirstLiftBits.
+void keyedLift() {
+	Tables t = lifted();
+	t.lifts[1][0].row = 13;
+	t.rides.resize(14, t.rides[0]);
+	script::ScriptState scripts;
+	FieldState f;
+	f.zone = 1;
+	f.x = 5, f.z = 5;
+	State s;
+	PT_CHECK(s.liftBits == kFirstLiftBits);
+	s.liftBits = 1u << 4 | 1u << 9;
+	PT_CHECK(rideLift(t, 1, t.zones.at(1), f, s, scripts) == true && s.liftBits == (1u << 3 | 1u << 9));
 }
 
 // Zone 577's wall walk down to 579 (op 10; distortion-world.md, Wall walks): only holding right on the spot starts it;
@@ -677,6 +695,7 @@ int main() {
 	saved();
 	lifts();
 	chainedLift();
+	keyedLift();
 	walls();
 	playersRom();
 	return test::finish("distortion_test");

@@ -46,6 +46,9 @@ struct Ride {
 
 // The lifts' bits (distortion-world.md, Lifts): bit k puts up the lifts of condition k; rides set and clear them.
 inline constexpr std::uint16_t kLiftBits = 11, kNoLiftBit = 11;
+// The word as overlay 9's first setup writes it, on 221's way into 573: bits 3 and 7 (`confirmed` by
+// tools/harness/distortion_lift_bits.py). The game writes 0x69F instead when that setup is in 581; not made.
+inline constexpr std::uint16_t kFirstLiftBits = 0x88;
 
 // The Distortion World's part of the field state: saved with it.
 struct State {
@@ -54,7 +57,7 @@ struct State {
 	std::optional<Turn> turn;
 	std::optional<Running> sequence;
 	std::optional<Ride> ride;
-	std::uint16_t liftBits = 0;  // the game keeps them in its save; play starts them clear (a guess)
+	std::uint16_t liftBits = kFirstLiftBits;  // the game keeps them in its save
 	bool operator==(const State &) const = default;
 };
 

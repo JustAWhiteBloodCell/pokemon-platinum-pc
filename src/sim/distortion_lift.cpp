@@ -58,6 +58,10 @@ Result<bool> rideLift(const Tables &tables, std::uint16_t number, const Zone &zo
 		}
 		if (placed(l, state)) {
 			state.ride = Ride{number, static_cast<std::uint8_t>(i), 0, l.row};
+			const auto keyed = std::ranges::find(kKeyBits, l.row, &KeyBits::key);
+			if (keyed != kKeyBits.end()) {
+				state.liftBits = static_cast<std::uint16_t>((state.liftBits | keyed->sets) & ~keyed->clears);
+			}
 			field.y = (l.at.y - zone.origin.y) * FieldWorld::kTileUnits;
 			return true;
 		}
@@ -109,6 +113,9 @@ Result<void> rideFrame(const Tables &tables, FieldState &field, State &state) {
 	const std::uint16_t step = static_cast<std::uint16_t>((r.frame - kRideStart) / kRideEvery + 1);
 	field.y += row.speed[1];  // 1/16 tiles as 20.12, the field's own units
 	if (step >= steps && last) {
+		if (r.row == kLoopRow) {
+			state.liftBits = static_cast<std::uint16_t>(state.liftBits | 1u << kLoopBit);
+		}
 		state.ride.reset();
 	} else if (step >= steps) {
 		r.row = row.word;

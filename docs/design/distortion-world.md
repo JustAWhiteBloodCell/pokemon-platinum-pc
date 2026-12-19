@@ -46,7 +46,7 @@ it:
 | `turn` | a plane transition being played: its record and the frame |
 | `sequence` | a sequence being played: where it came from (zone and row), the op, the step routine within the op and that routine's counter |
 | `ride` | a lift's ride: the zone it started in, the lift's index in that zone's list, and the frames since the step onto it ended |
-| `liftBits` | the lifts' 11 bits; play starts them clear, as the game's save is not read for them (a `guess` for a new game) |
+| `liftBits` | the lifts' 11 bits; they start at 0x88 (bits 3 and 7), as overlay 9's first setup writes them on 221's way in (`kFirstLiftBits`) |
 
 `plane` and `region` are what the game saves in its kind-9 data (region in bits 25-28). A zone change clears them all,
 but for a ride, which goes on into the zone its lift leads to. Op 8 and condition kind 7 use event flags 0x9AE and up,

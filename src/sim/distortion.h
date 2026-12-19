@@ -78,6 +78,17 @@ struct Lift {
 // A ride's row: its move and speed, and its word: the next row the ride goes on with, or kBitsWord for the last row,
 // whose ride sets the lift bit `sets` and clears `clears` as the zone changes (kNoLiftBit for none).
 inline constexpr std::uint16_t kBitsWord = 22;
+// Bits a ride changes by the lift's key as it starts (the explainer, `likely`; the moment is a `guess`), and the bit
+// that the end of a ride of row 9 (576's key 8 through 577) and op 10's wall walk down into 579 set, which puts up
+// 579's lift up to 577 (distortion-world.md, Lifts).
+struct KeyBits {
+	std::uint16_t key = 0;
+	std::uint16_t sets = 0, clears = 0;  // masks
+};
+inline constexpr std::array<KeyBits, 3> kKeyBits{
+	{{10, 0, 1u << 5}, {11, 1u << 6, 1u << 3 | 1u << 5}, {13, 1u << 3, 1u << 4}}};
+inline constexpr std::uint16_t kLoopRow = 9, kLoopBit = 7;
+
 struct RideRow {
 	Tile move{};
 	std::array<std::int32_t, 3> speed{};

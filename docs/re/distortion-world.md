@@ -190,6 +190,17 @@ the row's word is 22, the ride sets bit (+0x1C) and clears bit (+0x1E), 11 for n
 0-5 do the same for bits 0-2. So an up lift is there only after the player came down by its down lift. That a lift
 placed stays until its zone's objects go, even when its bit is cleared meanwhile, is a `guess`.
 
+**The first bits** (`confirmed` by `tools/harness/distortion_lift_bits.py`, 2026-12-18: 221's own tail into 573, as
+`distortion_lift.py` runs it). Overlay 9's first setup (0x02249CC4) runs once, in 573, and calls the routine that writes
+the whole word (0x02249D68) with 0x88: bits 3 and 7. By the explainer's reading (`likely`) it runs while bit 0 of the
+data's +0 is clear, and writes 0x69F instead when the zone is 581. So 579's lift up to 577 (condition 7) and 577's
+lift up to 576 (condition 3) are there from the start, and the loop 579, 577, 576's lower-right part, 577's right part
+is open: the way to 577's wall walk into 579's right side, where the third scene and boulder 129 are.
+
+**Other changes** (`likely`, the explainer; not run). As a ride starts (the moment is a `guess`), by the lift's key:
+key 10 clears bit 5; key 11 sets 6 and clears 3 and 5; key 13 sets 3 and clears 4. The end of a ride of row 9 (the
+second leg of 576's key 8) and op 10's wall walk down into 579 set bit 7 and put up 579's objects again.
+
 **Rows in a chain** (`likely`, the explainer, 2026-12-18; not run in the harness). A row's word (+2) names the next
 row, and 22 marks the last. At a row's end, when the word is not 22, the player is set to the row's end tile, the
 lift's key becomes the word, and the ride runs again with that row; only the last row places the new zone's objects

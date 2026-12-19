@@ -277,6 +277,9 @@ Result<Step> wallLong(Context &c) {
 									c.field.zone));
 		}
 		c.field.zone = there->first;
+		if (c.op.down) {  // op 10 puts up 579's lift up to 577 (kLoopBit; the moment is a guess)
+			c.state.liftBits = static_cast<std::uint16_t>(c.state.liftBits | 1u << kLoopBit);
+		}
 		c.field.x += here->second.origin.x - there->second.origin.x;
 		c.field.z += here->second.origin.z - there->second.origin.z;
 		c.field.y += (here->second.origin.y - there->second.origin.y) * FieldWorld::kTileUnits;
