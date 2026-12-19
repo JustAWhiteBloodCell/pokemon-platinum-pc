@@ -160,8 +160,11 @@ chained ride (576's key 8 to 579), the bits a chained ride sets, the lift bits' 
 of the normal map, which play took for water (the game's test of its ground plates is not made), and the listed
 people's height word, which play read in 16ths of a tile, so 581's Cyrus stood far below the player and could not be
 talked to (`tools/harness/distortion_581.py`). The run also had the wild check of a step moved after the zone's "no
-encounters" test (src/sim/wild_begin.cpp, not yet landed: without it a step onto the void fails as "meets Pokémon on
-water"). The route was not played in the harness end to end; the 580 talk, the first bits and Cyrus's battle were.
+encounters" test (src/sim/wild_begin.cpp, not yet landed). Without it play refuses the first step onto 577's void:
+`--from 577,35,22,6` and a step in any direction fail with "wild: behaviour 0x15 meets Pokémon on water" (2026-12-19).
+So the README's overall count keeps the Distortion World out (105 of 124) though `pt_story` reports it as "nothing
+refused" (106): `pt_story` reads trainers, wild tables and script commands, not which tiles the field lets the player
+walk on, so it cannot see this refusal. The count goes to 106 when the reorder lands. The route was not played in the harness end to end; the 580 talk, the first bits and Cyrus's battle were.
 
 The walk found and fixed two faults of the simulation, which `distortion_test` (`platformRegions`) now checks:
 a hop in plane 1 (575's op 0) gave the player region 0, which the saved state then refused to load; and a platform's
