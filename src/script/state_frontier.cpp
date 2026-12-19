@@ -116,17 +116,19 @@ void putFactory(std::vector<std::uint8_t> &out, const std::optional<frontier::Fa
 	for (const std::uint16_t v : {w.trades, w.streak, w.setsCleared}) {
 		put(out, v, 2);
 	}
+	put(out, w.result, 2);
 	for (const auto ids : {std::span<const std::uint16_t>(w.trainers), std::span<const std::uint16_t>(w.rentals),
-							std::span<const std::uint16_t>(w.foes)}) {
+						   std::span<const std::uint16_t>(w.foes), std::span<const std::uint16_t>(w.picks),
+						   std::span<const std::uint16_t>(w.partySets)}) {
 		for (const std::uint16_t v : ids) {
 			put(out, v, 2);
 		}
 	}
-	for (const TowerFoeMon &p : w.rentalMons) {
-		putMon(out, p);
-	}
-	for (const TowerFoeMon &p : w.foeMons) {
-		putMon(out, p);
+	for (const auto team : {std::span<const TowerFoeMon>(w.rentalMons), std::span<const TowerFoeMon>(w.foeMons),
+							std::span<const TowerFoeMon>(w.party), std::span<const TowerFoeMon>(w.foeParty)}) {
+		for (const TowerFoeMon &p : team) {
+			putMon(out, p);
+		}
 	}
 }
 
@@ -165,6 +167,7 @@ void putText(std::vector<std::uint8_t> &out, const frontier::State &f) {
 	put(out, f.tint ? 1 : 0, 1);
 	put(out, f.tint.value_or(0), 1);
 	put(out, f.lights ? 1 : 0, 1);
+	put(out, f.factoryScreen ? 1 + static_cast<unsigned>(*f.factoryScreen) : 0, 1);
 }
 
 Result<void> getText(Reader &r, frontier::State &f) {
@@ -206,8 +209,9 @@ Result<void> getText(Reader &r, frontier::State &f) {
 	frontier::YesNo box;
 	box.variable = static_cast<std::uint16_t>(r.get(2));
 	box.cursor = static_cast<std::uint8_t>(r.get(1));
-	const auto hasTint = r.get(1), tint = r.get(1), lights = r.get(1);
-	if (bad || hasBox > 1 || box.cursor > 1 || hasTint > 1 || lights > 1) {
+	const auto hasTint = r.get(1), tint = r.get(1), lights = r.get(1), screen = r.get(1);
+	constexpr std::uint64_t kScreens = 1 + static_cast<std::uint64_t>(frontier::FactoryScreen::Swap);
+	if (bad || hasBox > 1 || box.cursor > 1 || hasTint > 1 || lights > 1 || screen > kScreens) {
 		return fail("the script state has a bad Frontier box or menu");
 	}
 	f.boxOpen = open == 1;
@@ -224,6 +228,9 @@ Result<void> getText(Reader &r, frontier::State &f) {
 		f.tint = static_cast<std::uint8_t>(tint);
 	}
 	f.lights = lights == 1;
+	if (screen != 0) {
+		f.factoryScreen = static_cast<frontier::FactoryScreen>(screen - 1);
+	}
 	return {};
 }
 
@@ -240,17 +247,19 @@ Result<void> getFactory(Reader &r, std::optional<frontier::FactoryWork> &factory
 	for (std::uint16_t *v : {&w.trades, &w.streak, &w.setsCleared}) {
 		*v = static_cast<std::uint16_t>(r.get(2));
 	}
+	w.result = static_cast<std::uint16_t>(r.get(2));
 	for (const auto ids : {std::span<std::uint16_t>(w.trainers), std::span<std::uint16_t>(w.rentals),
-						   std::span<std::uint16_t>(w.foes)}) {
+						   std::span<std::uint16_t>(w.foes), std::span<std::uint16_t>(w.picks),
+						   std::span<std::uint16_t>(w.partySets)}) {
 		for (std::uint16_t &v : ids) {
 			v = static_cast<std::uint16_t>(r.get(2));
 		}
 	}
-	for (TowerFoeMon &p : w.rentalMons) {
-		getMon(r, p);
-	}
-	for (TowerFoeMon &p : w.foeMons) {
-		getMon(r, p);
+	for (const auto team : {std::span<TowerFoeMon>(w.rentalMons), std::span<TowerFoeMon>(w.foeMons),
+							std::span<TowerFoeMon>(w.party), std::span<TowerFoeMon>(w.foeParty)}) {
+		for (TowerFoeMon &p : team) {
+			getMon(r, p);
+		}
 	}
 	if (has > 1 || setWon > 1 || visited > 1 || (has == 0 && w != frontier::FactoryWork{}) ||
 		w.battle >= frontier::kFactoryTrainers) {
@@ -578,7 +587,7 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 		}
 		const auto compared = r.get(1), until = r.get(1), slot = r.get(1), ended = r.get(1);
 		if (compared > static_cast<std::uint8_t>(frontier::Compared::Greater) ||
-			until > static_cast<std::uint8_t>(frontier::Until::Never) || slot >= frontier::kObjectSlots ||
+			until > static_cast<std::uint8_t>(frontier::Until::Screen) || slot >= frontier::kObjectSlots ||
 			ended > 1) {
 			return fail("the script state has a bad Frontier script");
 		}

@@ -97,7 +97,7 @@ each case in place of the scene's first 103 and copies R to a field variable.
 | 28, 29 | R := 1 in modes 2 and 3, else 0; R := the mode | `confirmed` |
 | 30, 31, 32 | a BG3 rectangle in palette A; a BG2 task until 32 (`guess`: a tint and a light) | `likely` |
 | 33 | loads the battle's trainers (the engine reads them when needed) | `likely` |
-| 34 | the player's three's names into word slots 0-2 | `likely`; not played yet |
+| 34 | the player's three's names into word slots 0-2 (Between battles) | `likely` |
 | 35 | R := the set's battle points: byte (sets cleared) of overlay 104 + 0x11D54, 9 from 8 sets; 20 in mode 0 at a streak of 21 or 49 | `confirmed` (round 0, streaks 20, 21, 48) |
 | 36 | trades + 1, at most 9999 | `confirmed` |
 | 37 | R := 1 in mode 0 at a streak of 20, 2 at 48, else 0 (the leader is next) | `confirmed` |
@@ -105,3 +105,25 @@ each case in place of the scene's first 103 and copies R to a field variable.
 | 41 | R := W + 0xB, then W + 0xB := 1 | `confirmed` |
 
 The engine plays modes 0 and 1 only: 92 refuses modes 2 and 3, which have a partner and four foes.
+
+## Between battles
+
+The order file 1 runs them in: 95 (the rental screen), 99, then for each battle 97 (the battle), 96 and 104, then
+100, 98 (the swap screen), 101 and 102; 94 frees the block at the end. `confirmed` by
+`tools/harness/frontier_factory_swap.py` (4 ok), which runs 93 0, 99, 102, 103 14, 100, 101 and 102 with the LCG
+pinned and the screens' answers written in their place:
+
+| Command | What | Confidence |
+|---|---|---|
+| 95 | the rental screen; its answers go to W + 0x4DC (u16 each), the first three the rentals taken | `likely`; the screen is not made |
+| 99 | the player's three (W + 0x4D4) are those rentals; their set ids go to W + 0x4E8 | `confirmed` for the set ids |
+| 100 | the beaten foe's set ids (W + 0x3D2) become W + 0x254's first three, the swap's offer; three new foe sets are drawn for trainer W + 0x18[battle] as a new set's, also again on a species or item of the player's three or of the beaten three | `confirmed` |
+| 98 | W + 0x4DC-0x4E6 := 0-5, then the swap screen: the player's slot given at W + 0x4DC (0xFF none), the foe's taken at W + 0x4DE | `likely`; the screen is not made |
+| 101 | with a swap, the beaten foe's Pokémon takes the player's slot, with its set id (the offer's); trades + 1 (at most 9999) and game record 0x40 + 1 | `confirmed` for the set id and the trades; the record is not kept |
+| 102 | the foe's three (W + 0x4D8) are made from its records | `likely` |
+| 96, 97, 104 | 97 the battle, 96 its result to W + 0x14, 104 R := it | `likely`; 96 and 97 wait on the battle |
+| 94 | the block is freed | `likely` |
+
+The engine keeps the screens as `frontier::State::factoryScreen`, for whoever runs them to answer in
+`FactoryWork::picks` and clear, and 103 34 puts the three's species' names in word slots 0-2 (`guess`: the game's
+nicknames, which a rental's are).

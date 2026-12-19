@@ -207,6 +207,8 @@ Result<bool> waitOver(State &state, Context &c, const script::Input *input) {
 	switch (c.until) {
 	case Until::Never:
 		return false;
+	case Until::Screen:
+		return !state.factoryScreen;
 	case Until::Printed:
 		return input != nullptr && input->messageOut;
 	case Until::Menu:

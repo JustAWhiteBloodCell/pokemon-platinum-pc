@@ -16,7 +16,30 @@ std::unexpected<Error> fail(std::string message) {
 	return std::unexpected(Error{std::move(message)});
 }
 
-constexpr std::uint16_t kSetUp = 92, kNewSet = 93, kCases = 103;
+constexpr std::uint16_t kSetUp = 92, kNewSet = 93, kCases = 103, kFree = 94, kRentalScreen = 95, kSwapScreen = 98,
+						kTakeRentals = 99, kNextFoe = 100, kSwap = 101, kFoeParty = 102, kResult = 104;
+
+Result<FactoryWork *> work(Machine &m) {
+	if (!m.state().factory) {
+		return fail(std::format("{}: there is no Factory work block (92 makes it)", m.command()));
+	}
+	return &*m.state().factory;
+}
+
+// The field generator's state, kept in the field's script state from the first draw, and the Frontier's sets.
+Result<std::uint32_t *> fieldSeed(Machine &m) {
+	if (!m.input() || !m.input()->towerSets) {
+		return fail(std::format("{} needs the Frontier's sets", m.command()));
+	}
+	std::optional<std::uint32_t> &kept = m.field().fieldSeed;
+	if (!kept && m.input()->fieldSeed) {
+		kept = m.input()->fieldSeed;
+	}
+	if (!kept) {
+		return fail(std::format("{} needs the field generator's state", m.command()));
+	}
+	return &*kept;
+}
 
 // 92 (x resume, x mode, x level): the work block, for the mode and level given (frontier-factory.md, The work
 // block). A resumed challenge, rebuilt from the save, is not made.
@@ -51,22 +74,112 @@ Result<Flow> onNewSet(Machine &m) {
 	if (*b != 0) {
 		return fail("93: a Factory set rebuilt from the save is not made");
 	}
-	if (!m.state().factory) {
-		return fail("93: there is no Factory work block (92 makes it)");
+	auto w = work(m);
+	auto seed = w ? fieldSeed(m) : std::unexpected(w.error());
+	if (!seed) {
+		return std::unexpected(seed.error());
 	}
-	if (!m.input() || !m.input()->towerSets) {
-		return fail("93 needs the Frontier's sets");
-	}
-	std::optional<std::uint32_t> &kept = m.field().fieldSeed;
-	if (!kept && m.input()->fieldSeed) {
-		kept = m.input()->fieldSeed;
-	}
-	if (!kept) {
-		return fail("93 needs the field generator's state");
-	}
-	if (auto made = newFactorySet(*m.state().factory, *kept, *m.input()->towerSets); !made) {
+	if (auto made = newFactorySet(**w, **seed, *m.input()->towerSets); !made) {
 		return std::unexpected(made.error());
 	}
+	return Flow::Continue;
+}
+
+// 94: the work block is freed.
+Result<Flow> onFree(Machine &m) {
+	if (!m.state().factory) {
+		return fail("94 frees a Factory work block that is not there");
+	}
+	m.state().factory.reset();
+	return Flow::Continue;
+}
+
+// 95 and 98: the rental screen and the swap screen, which the script waits on. 98 first puts 0-5 in the answers.
+Result<Flow> onScreen(Machine &m) {
+	auto w = work(m);
+	if (!w) {
+		return std::unexpected(w.error());
+	}
+	if (m.command() == kSwapScreen) {
+		for (std::size_t k = 0; k < (*w)->picks.size(); ++k) {
+			(*w)->picks[k] = static_cast<std::uint16_t>(k);
+		}
+	}
+	m.state().factoryScreen = m.command() == kRentalScreen ? FactoryScreen::Rental : FactoryScreen::Swap;
+	m.context().until = Until::Screen;
+	return Flow::Yield;
+}
+
+// 99: the player's three are the rentals the rental screen's first three answers name.
+Result<Flow> onTakeRentals(Machine &m) {
+	auto w = work(m);
+	if (!w) {
+		return std::unexpected(w.error());
+	}
+	FactoryWork &f = **w;
+	for (std::size_t k = 0; k < kFactoryTeam; ++k) {
+		if (f.picks[k] >= kFactoryRentals) {
+			return fail(std::format("99: rental {} is not one of the six", f.picks[k]));
+		}
+		f.party[k] = f.rentalMons[f.picks[k]];
+		f.partySets[k] = f.rentals[f.picks[k]];
+	}
+	return Flow::Continue;
+}
+
+// 100: the next foe, drawn with the field generator.
+Result<Flow> onNextFoe(Machine &m) {
+	auto w = work(m);
+	auto seed = w ? fieldSeed(m) : std::unexpected(w.error());
+	if (!seed) {
+		return std::unexpected(seed.error());
+	}
+	if (auto drawn = nextFactoryFoe(**w, **seed, *m.input()->towerSets); !drawn) {
+		return std::unexpected(drawn.error());
+	}
+	return Flow::Continue;
+}
+
+// 101: with the swap screen's first answer not kNoSwap, the beaten foe's Pokémon its second answer names takes that
+// slot of the player's three, with its set id, and the trades go up by 1 (at most 9999).
+Result<Flow> onSwap(Machine &m) {
+	auto w = work(m);
+	if (!w) {
+		return std::unexpected(w.error());
+	}
+	FactoryWork &f = **w;
+	const auto [given, taken] = std::pair{f.picks[0], f.picks[1]};
+	if (given == kNoSwap) {
+		return Flow::Continue;
+	}
+	if (given >= kFactoryTeam || taken >= kFactoryTeam) {
+		return fail(std::format("101: a swap of slot {} for the foe's {}", given, taken));
+	}
+	constexpr std::uint16_t kMost = 9999;
+	f.party[given] = f.foeParty[taken];
+	f.partySets[given] = f.rentals[taken];
+	f.trades = std::min<std::uint16_t>(static_cast<std::uint16_t>(f.trades + 1), kMost);
+	return Flow::Continue;
+}
+
+// 102: the foe's three are its members drawn last.
+Result<Flow> onFoeParty(Machine &m) {
+	auto w = work(m);
+	if (!w) {
+		return std::unexpected(w.error());
+	}
+	(*w)->foeParty = (*w)->foeMons;
+	return Flow::Continue;
+}
+
+// 104 (v R): R := the last battle's result.
+Result<Flow> onResult(Machine &m) {
+	auto out = m.variable();
+	auto w = out ? work(m) : std::unexpected(out.error());
+	if (!w) {
+		return std::unexpected(w.error());
+	}
+	**out = (*w)->result;
 	return Flow::Continue;
 }
 
@@ -192,6 +305,11 @@ Result<Flow> onCase(Machine &m) {
 	case FactoryCase::LeaderNext:
 		**out = w.mode != 0 ? 0 : w.streak == kSilverStreak ? 1 : w.streak == kGoldStreak ? 2 : 0;
 		break;
+	case FactoryCase::PartyNames:
+		for (std::size_t k = 0; k < kFactoryTeam; ++k) {
+			m.state().words[k] = Word{WordKind::SpeciesName, w.party[k].species, 0, 0};
+		}
+		break;
 	case FactoryCase::Visited:
 		**out = w.visited ? 1 : 0;
 		w.visited = true;
@@ -208,6 +326,14 @@ void addFactory(Commands &c) {
 	c.set(kSetUp, onSetUp);
 	c.set(kNewSet, onNewSet);
 	c.set(kCases, onCase);
+	c.set(kFree, onFree);
+	c.set(kRentalScreen, onScreen);
+	c.set(kSwapScreen, onScreen);
+	c.set(kTakeRentals, onTakeRentals);
+	c.set(kNextFoe, onNextFoe);
+	c.set(kSwap, onSwap);
+	c.set(kFoeParty, onFoeParty);
+	c.set(kResult, onResult);
 }
 
 }  // namespace pt::frontier

@@ -49,4 +49,9 @@ enum class FactoryCase : std::uint8_t {
 // Refused: a set id past `data`'s sets.
 script::Result<void> newFactorySet(FactoryWork &work, std::uint32_t &seed, const script::Input::FacilitySets &data);
 
+// 100's next foe (frontier-factory.md, Between battles): the beaten foe's set ids become the first three of
+// `work.rentals`, the swap's offer; then three picks for the trainer of `work.battle` as a new set's foes, also
+// avoiding the species and items of the player's party and of the beaten foe's.
+script::Result<void> nextFactoryFoe(FactoryWork &work, std::uint32_t &seed, const script::Input::FacilitySets &data);
+
 }  // namespace pt::frontier

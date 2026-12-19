@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <utility>
 
 #include "frontier/commands.h"
 #include "frontier/factory.h"
@@ -209,6 +210,68 @@ void cases() {
 	PT_CHECK(r.field && r.out[0] == 0 && r.out[1] == 1);
 }
 
+// Between battles (frontier-factory.md): 95's rental screen, answered with rentals 5, 0 and 2, and 99 takes them;
+// 102 makes the foe's party; 14, 100 draws the next foe, offering the beaten one; 98's swap screen gives slot 1 for
+// the foe's 2, and 101 makes the swap; 104 gives the result; then 94 frees the block. Saved and loaded at a screen.
+void betweenBattles() {
+	const std::vector<FacilitySet> sets = crowdedSets();
+	script::Input input;
+	input.towerSets = script::Input::FacilitySets{{}, sets};
+	input.fieldSeed = kSeed;
+	test::Blob b;
+	test::append32(b, 4);
+	test::append16(b, 0xFD13);
+	test::append16(b, 0);
+	for (const int v : {92, 0, 0, 0, 93, 0, 95, 99, 102, 103}) {
+		test::append16(b, static_cast<std::uint32_t>(v));
+	}
+	b.insert(b.end(), {14, 0, 0});
+	for (const int v : {0x8000, 100, 98, 101, 102, 104, 0x8001, 56, 0x8007, 2, 94, 56, 0x8007, 2, 1}) {
+		test::append16(b, static_cast<std::uint32_t>(v));
+	}
+	const frontier::Commands commands = frontier::Commands::engine();
+	script::ScriptState field;
+	field.frontier = frontier::State{};
+	const auto frame = [&] { PT_CHECK(frontier::stepScene(field, commands, b, frontier::kCommandsPerFrame, &input)); };
+	frame();
+	PT_CHECK(field.frontier && field.frontier->factoryScreen == frontier::FactoryScreen::Rental);
+	if (!field.frontier || !field.frontier->factory) {
+		return;
+	}
+	auto reloaded = script::load(script::save(field));
+	PT_CHECK(reloaded && *reloaded == field);
+	frontier::FactoryWork &w = *field.frontier->factory;
+	const frontier::FactoryWork set = w;
+	w.picks = {5, 0, 2, 0, 0, 0};
+	field.frontier->factoryScreen.reset();
+	frame();
+	PT_CHECK(w.party[0] == set.rentalMons[5] && w.party[1] == set.rentalMons[0] && w.party[2] == set.rentalMons[2]);
+	PT_CHECK(w.partySets == (std::array<std::uint16_t, 3>{set.rentals[5], set.rentals[0], set.rentals[2]}));
+	PT_CHECK(w.battle == 1 && field.frontier->factoryScreen == frontier::FactoryScreen::Swap);
+	PT_CHECK(w.rentals[0] == set.foes[0] && w.rentals[2] == set.foes[2] && w.foes != set.foes);
+	PT_CHECK(w.picks == (std::array<std::uint16_t, 6>{0, 1, 2, 3, 4, 5}));
+	for (const script::TowerFoeMon &foe : w.foeMons) {
+		for (const auto *team : {&std::as_const(w.party), &set.foeMons}) {
+			for (const script::TowerFoeMon &p : *team) {
+				PT_CHECK(foe.species != p.species && foe.item != p.item);
+			}
+		}
+	}
+	const frontier::FactoryWork before = w;
+	w.picks[0] = 1;
+	w.picks[1] = 2;
+	w.result = 3;
+	field.frontier->factoryScreen.reset();
+	frame();
+	PT_CHECK(before.foeParty == set.foeMons && w.party[1] == set.foeMons[2] && w.partySets[1] == set.foes[2]);
+	PT_CHECK(w.party[0] == before.party[0] && w.trades == 1 && w.foeParty == w.foeMons);
+	PT_CHECK(field.frontier->contexts[0].locals[1] == 3);
+	for (int k = 0; k < 3; ++k) {
+		frame();
+	}
+	PT_CHECK(field.frontier && !field.frontier->factory);
+}
+
 // The ROM's sets with the three LCG states the harness pinned: rentals, their personalities and the first foes.
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
@@ -254,6 +317,18 @@ void playersRom() {
 			PT_CHECK(w.rentalMons[r].personality == k.personality[r]);
 		}
 	}
+	// tools/harness/frontier_factory_swap.py: after seed 0x12345678's set, rentals 5, 0 and 2 taken, the beaten foe's
+	// party, battle 1 and the generator at 0x0BADF00D, the next foe's sets.
+	frontier::FactoryWork w;
+	std::uint32_t seed = kCases[0].seed;
+	PT_CHECK(frontier::newFactorySet(w, seed, {{}, sets}).has_value());
+	w.party = {w.rentalMons[5], w.rentalMons[0], w.rentalMons[2]};
+	w.foeParty = w.foeMons;
+	w.battle = 1;
+	seed = 0x0BADF00Du;
+	PT_CHECK(frontier::nextFactoryFoe(w, seed, {{}, sets}).has_value());
+	PT_CHECK(w.foes == (std::array<std::uint16_t, 3>{37, 144, 100}) &&
+			 w.rentals[0] == 129 && w.rentals[1] == 150 && w.rentals[2] == 115);
 	std::printf("frontier_factory_test: three of the game's Factory sets made again from the ROM\n");
 }
 
@@ -263,6 +338,7 @@ int main() {
 	rules();
 	commands();
 	cases();
+	betweenBattles();
 	playersRom();
 	return test::finish("frontier_factory_test");
 }

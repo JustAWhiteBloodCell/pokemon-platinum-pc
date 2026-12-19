@@ -38,6 +38,7 @@ enum class Until : std::uint8_t {
 	Menu = 6,      // 29: the menu to be answered
 	YesNo = 7,     // 31: the YES/NO box to be answered
 	Never = 8,     // the game resets (103 7): the script never goes on
+	Screen = 9,    // 95, 98: the Factory's screen to close (State::factoryScreen)
 };
 
 // The scene's people, looks and objects (frontier-scripts.md, Scene commands): the bounds the game asserts on.
@@ -150,6 +151,12 @@ struct YesNo {
 	bool operator==(const YesNo &) const = default;
 };
 
+// The Factory's screens (frontier-factory.md, Between battles): 95's rental screen, whose first three answers in
+// FactoryWork::picks are the rentals taken, and 98's swap screen, whose first answer is the player's slot given
+// (kNoSwap for none) and second the foe's slot taken.
+enum class FactoryScreen : std::uint8_t { Rental = 0, Swap = 1 };
+inline constexpr std::uint16_t kNoSwap = 0xFF;
+
 // The scene 4 asked to go to, and its operand B (a `guess`: the entry of the new file to start).
 struct SceneRequest {
 	std::uint8_t scene = 0;
@@ -189,6 +196,11 @@ struct FactoryWork {
 	std::array<script::TowerFoeMon, kFactoryRentals> rentalMons{};  // + 0x280, their IVs at + 0x260
 	std::array<std::uint16_t, kFactoryTeam> foes{};               // + 0x3D2: the next foe's set ids
 	std::array<script::TowerFoeMon, kFactoryTeam> foeMons{};       // + 0x3E0
+	std::array<script::TowerFoeMon, kFactoryTeam> party{};         // + 0x4D4: the player's three, 99 and 101
+	std::array<script::TowerFoeMon, kFactoryTeam> foeParty{};      // + 0x4D8: the foe's three, 102
+	std::array<std::uint16_t, kFactoryRentals> picks{};           // + 0x4DC: the screens' answers (95, 98)
+	std::array<std::uint16_t, kFactoryTeam> partySets{};          // + 0x4E8: the player's three's set ids
+	std::uint16_t result = 0;                                      // + 0x14: the battle's, from 96
 
 	bool operator==(const FactoryWork &) const = default;
 };
@@ -221,6 +233,7 @@ struct State {
 	std::optional<YesNo> yesNo;
 	std::optional<std::uint8_t> tint;  // 103 30's palette for its BG3 rectangle (a `guess`: a tint)
 	bool lights = false;               // 103 31's BG2 task, until 32 (a `guess`: a light effect)
+	std::optional<FactoryScreen> factoryScreen;  // for whoever runs it to answer in FactoryWork::picks and clear
 
 	bool operator==(const State &) const = default;
 };

@@ -133,7 +133,42 @@ script::TowerFoeMon memberOf(std::uint16_t s, std::uint8_t ivs, std::uint32_t &s
 	return script::facilityMember(data.sets[s], trainerId, ivs, [&seed] { return fieldDraw(seed); });
 }
 
+// The foe's three for the battle's trainer (frontier-factory.md, A new set, step 6): its row by its trainer, three
+// picks that also avoid the species and items in `taken`, and their members.
+Result<void> drawFoes(FactoryWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data,
+					  std::vector<std::pair<std::uint16_t, std::uint16_t>> &taken) {
+	const std::span<const Row> foeRows = w.level == 0 ? std::span<const Row>(kLevel50) : kOpenFoes;
+	const std::uint16_t trainer = w.trainers[w.battle];
+	const auto foeRow = std::ranges::find_if(foeRows, [&](const Row &r) { return r.key > trainer; });
+	if (foeRow == foeRows.end()) {
+		return fail(std::format("trainer {} has no row of Factory sets", trainer));
+	}
+	auto foes = pickSets(kFactoryTeam, [&](std::size_t) -> const Row & { return *foeRow; }, seed, data, taken);
+	if (!foes) {
+		return std::unexpected(foes.error());
+	}
+	for (std::size_t k = 0; k < kFactoryTeam; ++k) {
+		w.foes[k] = (*foes)[k];
+		w.foeMons[k] = memberOf(w.foes[k], foeRow->ivs, seed, data);
+	}
+	return {};
+}
+
 }  // namespace
+
+Result<void> nextFactoryFoe(FactoryWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data) {
+	if (w.battle >= w.trainers.size()) {
+		return fail(std::format("100: battle {} is past the set", w.battle));
+	}
+	std::vector<std::pair<std::uint16_t, std::uint16_t>> taken;
+	for (const auto *team : {&w.party, &w.foeParty}) {
+		for (const script::TowerFoeMon &p : *team) {
+			taken.emplace_back(p.species, p.item);
+		}
+	}
+	std::copy_n(w.foes.begin(), kFactoryTeam, w.rentals.begin());
+	return drawFoes(w, seed, data, taken);
+}
 
 Result<void> newFactorySet(FactoryWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data) {
 	for (std::size_t p = 0; p < w.trainers.size(); ++p) {
@@ -164,22 +199,7 @@ Result<void> newFactorySet(FactoryWork &w, std::uint32_t &seed, const script::In
 		std::swap(w.rentals[slot], w.rentals[r]);
 		std::swap(w.rentalMons[slot], w.rentalMons[r]);
 	}
-	// The first foe: its row by its trainer, three picks that also avoid the rentals' species and items.
-	const std::span<const Row> foeRows = w.level == 0 ? std::span<const Row>(kLevel50) : kOpenFoes;
-	const std::uint16_t trainer = w.trainers[w.battle];
-	const auto foeRow = std::ranges::find_if(foeRows, [&](const Row &r) { return r.key > trainer; });
-	if (foeRow == foeRows.end()) {
-		return fail(std::format("93: trainer {} has no row of sets", trainer));
-	}
-	auto foes = pickSets(kFactoryTeam, [&](std::size_t) -> const Row & { return *foeRow; }, seed, data, taken);
-	if (!foes) {
-		return std::unexpected(foes.error());
-	}
-	for (std::size_t k = 0; k < kFactoryTeam; ++k) {
-		w.foes[k] = (*foes)[k];
-		w.foeMons[k] = memberOf(w.foes[k], foeRow->ivs, seed, data);
-	}
-	return {};
+	return drawFoes(w, seed, data, taken);
 }
 
 }  // namespace pt::frontier
