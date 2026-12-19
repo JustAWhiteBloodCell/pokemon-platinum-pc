@@ -12,6 +12,33 @@ using namespace poketch_parts;
 
 namespace {
 
+// One step of the roulette's turning.
+void turn(Roulette &r) {
+	using Phase = Roulette::Phase;
+	switch (r.phase) {
+	case Phase::Resting:
+		return;
+	case Phase::Spinning:
+		r.speed = std::min(r.speed + kRouletteSpeedUp, kRouletteTopSpeed);
+		break;
+	case Phase::Stopping:
+		r.speed = std::min(r.speed, kRouletteStopSpeed);
+		if (r.delay == 0) {
+			r.phase = Phase::Braking;
+		} else {
+			--r.delay;
+		}
+		break;
+	case Phase::Braking:
+		r.speed = r.speed > kRouletteBrake ? r.speed - kRouletteBrake : 0;
+		if (r.speed == 0) {
+			r.phase = Phase::Resting;
+		}
+		break;
+	}
+	r.angle = (r.angle + r.speed) % kRouletteTurn;
+}
+
 // The panel's left edge on the DS screen's picture.
 constexpr int kPanelLeft = static_cast<int>(kScreenWidth - kPoketchWidth);
 
@@ -20,6 +47,9 @@ constexpr int kPanelLeft = static_cast<int>(kScreenWidth - kPoketchWidth);
 PoketchAsk stepPoketch(PoketchScreen &screen, const input::Actions &pressed, const sim::watch::Watch &watch,
 					   const input::Pointer &pointer, const sim::clock::Moment &now) {
 	screen.today = now;
+	if (watch.shown == sim::watch::App::Roulette) {
+		turn(screen.roulette);
+	}
 	if (!watch.given) {
 		screen = {};
 		screen.today = now;
@@ -70,6 +100,14 @@ std::uint8_t moodOf(std::uint8_t friendship) {
 }
 
 void tossed(PoketchScreen &screen, bool heads) { screen.heads = heads; }
+
+void stopped(PoketchScreen &screen, std::uint32_t draw) {
+	constexpr std::uint32_t kDelayBits = 7;
+	if (screen.roulette.phase == Roulette::Phase::Spinning) {
+		screen.roulette.phase = Roulette::Phase::Stopping;
+		screen.roulette.delay = static_cast<std::uint8_t>(draw & kDelayBits);
+	}
+}
 
 std::uint8_t daysIn(const sim::clock::Moment &now) {
 	constexpr std::array<std::uint8_t, 12> kDays{31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};

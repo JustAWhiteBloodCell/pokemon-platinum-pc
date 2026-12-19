@@ -68,7 +68,7 @@ void digitalWatch() {
 	PT_CHECK(pixel(p, 11, 54 + 5) == face);       // no upper left stroke
 	PT_CHECK(pixel(p, 11 + 7, 54 + 1) == face);   // no top stroke
 	// An app with no face yet is not drawn as the watch.
-	w.shown = sim::watch::App::Roulette;
+	w.shown = sim::watch::App::TrainerCounter;
 	PT_CHECK(pixel(apps::poketchPicture(font, shownScreen(false), w, text), 11 + 13, 54 + 5) == face);
 }
 
@@ -281,6 +281,33 @@ void calendar() {
 	PT_CHECK(pixel(apps::poketchPicture(font, s, w, text), 33, 33) != other);
 }
 
+// The roulette speeds up to its top speed; the stop asks for a draw, whose low bits hold it; then it brakes to rest.
+void roulette() {
+	sim::watch::Watch w;
+	w.given = true;
+	w.shown = sim::watch::App::Roulette;
+	apps::PoketchScreen s = shownScreen(true);
+	(void)apps::stepPoketch(s, press(Action::Confirm), w);
+	(void)apps::stepPoketch(s, {}, w);  // it turns from the step after the press
+	PT_CHECK(s.roulette.phase == apps::Roulette::Phase::Spinning && s.roulette.speed == apps::kRouletteSpeedUp);
+	for (int k = 0; k < 60; ++k) {
+		(void)apps::stepPoketch(s, {}, w);
+	}
+	PT_CHECK(s.roulette.speed == apps::kRouletteTopSpeed);
+	PT_CHECK((apps::stepPoketch(s, press(Action::Confirm), w) == apps::PoketchAsk{.stopSpin = true}));
+	apps::stopped(s, 0xFB);  // a delay of 3
+	int steps = 0;
+	while (s.roulette.phase != apps::Roulette::Phase::Resting && steps < 1000) {
+		(void)apps::stepPoketch(s, {}, w);
+		++steps;
+	}
+	// 4 steps held at the stop speed (the 4th turns to braking), then 0x1A00 / 0x50 = 83.2, so 84 braking.
+	PT_CHECK(steps == 4 + 84 && s.roulette.speed == 0);
+	const std::uint32_t rest = s.roulette.angle;
+	(void)apps::stepPoketch(s, {}, w);
+	PT_CHECK(s.roulette.angle == rest);
+}
+
 // The memo pad: the keys move the pen and draw, Down past the bottom goes back to the buttons; the mouse draws while
 // held; the eraser and CLEAR.
 void memoPad() {
@@ -359,6 +386,7 @@ int main() {
 	buttons();
 	memoPad();
 	calendar();
+	roulette();
 	dayCareChecker();
 	pokemonHistory();
 	friendshipChecker();

@@ -534,6 +534,35 @@ void analogWatch(render::Picture &out, const formats::Font &, const PoketchScree
 	hand(out, onDial((text.now.hour % kHoursAround + static_cast<double>(minute) / kMinutesAround) / kHoursAround, kHourHand));
 }
 
+// 18, the roulette: a dial with an arrow at its angle, over the button that starts it and asks to stop it.
+constexpr Buttons kSpinKey{1, 1, 28, 92, 40, 14, 0};
+constexpr int kRouletteY = kFaceTop + 36, kRouletteRadius = 30, kArrow = 26;
+
+void roulette(render::Picture &out, const formats::Font &font, const PoketchScreen &screen, const sim::watch::Watch &,
+			  const PoketchText &) {
+	const int cx = kFaceLeft + kFaceWidth / 2;
+	disc(out, cx, kRouletteY, kRouletteRadius, kKey);
+	const double angle = static_cast<double>(screen.roulette.angle) / kRouletteTurn * 2 * std::numbers::pi;
+	const int dx = static_cast<int>(std::lround(std::sin(angle) * kArrow));
+	const int dy = -static_cast<int>(std::lround(std::cos(angle) * kArrow));
+	const int steps = std::max({std::abs(dx), std::abs(dy), 1});
+	for (int k = 0; k <= steps; ++k) {
+		fill(out, cx + dx * k / steps - 1, kRouletteY + dy * k / steps - 1, 3, 3, kMark);
+	}
+	const bool resting = screen.roulette.phase == Roulette::Phase::Resting;
+	const std::array<std::string_view, 1> labels{resting ? "SPIN" : "STOP"};
+	drawButtons(out, font, kSpinKey, screen, labels);
+}
+
+PoketchAsk roulettePress(PoketchScreen &screen, int) {
+	Roulette &r = screen.roulette;
+	if (r.phase == Roulette::Phase::Resting) {
+		r.phase = Roulette::Phase::Spinning;
+		return {};
+	}
+	return r.phase == Roulette::Phase::Spinning ? PoketchAsk{.stopSpin = true} : PoketchAsk{};
+}
+
 // By app number; the others are not built yet (poketch.md, Order of work).
 const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
 	std::array<AppPanel, sim::watch::kApps> out{};
@@ -551,6 +580,7 @@ const std::array<AppPanel, sim::watch::kApps> kPanels = [] {
 	out[static_cast<std::size_t>(App::AnalogWatch)] = {analogWatch, {}, nullptr, nullptr};
 	out[static_cast<std::size_t>(App::CoinToss)] = {coinToss, kTossKey, coinPress, stepButtons};
 	out[static_cast<std::size_t>(App::Calendar)] = {calendar, kCalendarDays, calendarPress, stepButtons};
+	out[static_cast<std::size_t>(App::Roulette)] = {roulette, kSpinKey, roulettePress, stepButtons};
 	return out;
 }();
 

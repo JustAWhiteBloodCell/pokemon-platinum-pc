@@ -53,6 +53,20 @@ struct Memo {
 // reading, `likely`).
 inline constexpr std::uint16_t kCounterLimit = 9'999;
 
+// The roulette (app 18): an arrow that turns kRouletteTurn a full turn. Started, it speeds up by kRouletteSpeedUp a step
+// to kRouletteTopSpeed. Stopped, the game draws a delay (stopped), the speed is held at most kRouletteStopSpeed for
+// that many steps, then it slows by kRouletteBrake a step to rest (the explainer's reading, `likely`). It runs while it
+// is the app shown, as the DS's lower screen always shows it.
+inline constexpr std::uint32_t kRouletteTurn = 0x10000, kRouletteSpeedUp = 0x150, kRouletteTopSpeed = 0x3000,
+							   kRouletteStopSpeed = 0x1A00, kRouletteBrake = 0x50;
+struct Roulette {
+	enum class Phase : std::uint8_t { Resting, Spinning, Stopping, Braking };
+	Phase phase = Phase::Resting;
+	std::uint32_t angle = 0;  // in kRouletteTurn parts, clockwise from up
+	std::uint32_t speed = 0;
+	std::uint8_t delay = 0;   // steps left before it brakes
+};
+
 struct PoketchScreen {
 	bool shown = false;
 	bool focused = false;     // the field takes no input while the panel has it
@@ -63,6 +77,7 @@ struct PoketchScreen {
 	std::optional<bool> heads;          // the coin toss's last result, from the game (tossed)
 	std::optional<std::uint8_t> mood;   // the friendship checker: the party member whose mood shows
 	sim::clock::Moment today;           // the game's clock at the last step, for the calendar's days
+	Roulette roulette;
 };
 
 // The calendar (app 16): the month of the game's clock in weeks from Sunday, kCalendarColumns days a row. A press on a
@@ -84,6 +99,7 @@ struct PoketchAsk {
 	bool toss = false;
 	std::uint8_t draws = 0;
 	std::uint8_t markDay = 0;  // 1-31: mark or unmark this day of the clock's month; 0 none
+	bool stopSpin = false;     // the roulette's stop: one draw, whose low three bits are its delay (stopped)
 	bool operator==(const PoketchAsk &) const = default;
 };
 
@@ -114,6 +130,8 @@ inline constexpr std::uint8_t kNeutralMood = 3;
 
 // The game's toss for the coin toss's ask: heads or tails.
 void tossed(PoketchScreen &screen, bool heads);
+// The game's draw for the roulette's stop.
+void stopped(PoketchScreen &screen, std::uint32_t draw);
 
 // A Pokémon in the Day Care as the Day-Care checker (app 8) shows it.
 struct PoketchBoarder {

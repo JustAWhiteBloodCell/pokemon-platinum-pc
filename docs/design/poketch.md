@@ -2,7 +2,7 @@
 
 The Pokétch on the PC (pc.md R2, controls.md, The PC interface): what the game keeps, what the simulation does with it,
 and the panel that shows it on the one picture. In part built: `sim::watch` (apps, paging, the pedometer;
-`watch_test`) and the panel's screen and picture with the faces of apps 0-5, 8-11, 13, 14 and 16 (`apps::stepPoketch`,
+`watch_test`) and the panel's screen and picture with the faces of apps 0-5, 8-11, 13, 14, 16 and 18 (`apps::stepPoketch`,
 `apps::poketchPicture`; `poketch_screen_test`), not yet reachable in play: the state, the save and play's step do not hold them yet. The Controls row counts the Pokétch as one of its
 seven parts; it is done when the panel and the 23 apps a game without gifts can hold (0-22) work with the keyboard, the
 mouse and the pad, each with a test.
@@ -58,7 +58,10 @@ does not play. No app is ever taken away.
   (9) shows its twelve records' species in two columns. The link searcher (13) looks for players by wireless, which
   the engine does not have, so it says no one is nearby. The calendar (16) shows the clock's month in weeks from
   Sunday, today outlined and the marked days filled; a press on a day asks the game to mark or unmark it
-  (`PoketchAsk::markDay`), which keeps the marks and clears them first for another month.
+  (`PoketchAsk::markDay`), which keeps the marks and clears them first for another month. The roulette (18) turns an
+  arrow: started, it speeds up by 0x150 a step to 0x3000 (of 0x10000 a turn); stopped, it asks the game for its one
+  draw (`PoketchAsk::stopSpin`), holds at most 0x1A00 for the draw's low three bits in steps, then slows by 0x50 a
+  step to rest (`likely`). It turns while it is the app shown, as on the DS.
 
 Random numbers: on the DS the coin toss draws once from the shared generator per toss (heads or tails from bit 0),
 and the friendship checker draws a pair per member when it opens, one when a touched picture is let go and one when a
