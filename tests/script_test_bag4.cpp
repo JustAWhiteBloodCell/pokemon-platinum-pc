@@ -577,4 +577,50 @@ void bag4() {
 			PT_CHECK(script::load(script::save(s)) == s);
 		}
 	}
+	// 477 57 and 52 (tools/harness/script_tower_set.py): the day's seed, the generator and the set's seven trainers,
+	// as the game made them for a new run and for streaks run in sets 6 and 9.
+	{
+		constexpr std::uint16_t kMake = 475, kTower = 477, kSeed = 57, kTrainers = 52;
+		struct Case {
+			std::uint8_t mode;
+			std::uint32_t seed;
+			bool running;
+			std::uint16_t sets, answer;
+			std::array<std::uint16_t, 7> trainers;
+			std::uint32_t kept, after;
+		};
+		const std::array<Case, 3> kCases{{
+			{0, 0x12345678, false, 2, 28509, {66, 70, 78, 43, 57, 38, 103}, 3940107609u, 0xF49E3711},
+			{0, 0x0BADF00D, true, 6, 48171, {206, 204, 183, 199, 201, 190, 306}, 0x0BADF00D, 0xD641D2C4},
+			{1, 0x01020304, true, 9, 6309, {222, 201, 230, 293, 276, 218, 283}, 0x01020304, 0x1F9399A4},
+		}};
+		for (const Case &k : kCases) {
+			Builder f(1);
+			f.entry(0);
+			f.op(kMake).u16(0).u16(k.mode).op(kTower).u16(kSeed).u16(0).u16(0x8000);
+			f.op(kTower).u16(kTrainers).u16(0).u16(0x8001).op(cmd::end);
+			const Blob file = f.done();
+			script::Input in;
+			std::array<std::uint8_t, script::kTowerPointsBytes> points{};
+			for (std::size_t i = 0; i < 4; ++i) {
+				points[4 + i] = static_cast<std::uint8_t>(k.seed >> (8 * i));
+			}
+			const unsigned runs = k.running ? 1u << (8 + k.mode) : 0;
+			points[8] = static_cast<std::uint8_t>(runs);
+			points[9] = static_cast<std::uint8_t>(runs >> 8);
+			points[0xAu + 2u * k.mode] = static_cast<std::uint8_t>(k.sets);
+			in.towerPoints = points;
+			in.frontierRecords = std::array<std::uint16_t, script::kFrontierRecordCount>{};
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in) && s.tower);
+			if (!s.tower) {
+				continue;
+			}
+			PT_CHECK(script::variable(s, 0x8000) == k.answer && s.tower->random == k.after);
+			PT_CHECK(s.towerDaySeed.value_or(k.seed) == k.kept);
+			PT_CHECK(std::equal(k.trainers.begin(), k.trainers.end(), s.tower->trainers.begin()) &&
+					 s.tower->trainers[7] == script::kNoTowerTrainer);
+			PT_CHECK(script::load(script::save(s)) == s);
+		}
+	}
 }

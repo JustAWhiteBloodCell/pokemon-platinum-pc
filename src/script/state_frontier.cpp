@@ -74,6 +74,8 @@ void saveTower(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	}
 	put(out, s.towerFlags ? 1 : 0, 1);
 	put(out, s.towerFlags.value_or(0), 2);
+	put(out, s.towerDaySeed ? 1 : 0, 1);
+	put(out, s.towerDaySeed.value_or(0), 4);
 }
 
 Result<void> loadTower(Reader &r, ScriptState &s) {
@@ -98,7 +100,11 @@ Result<void> loadTower(Reader &r, ScriptState &s) {
 	if (flagged == 1) {
 		s.towerFlags = static_cast<std::uint16_t>(flags);
 	}
-	if (made > 1 || flagged > 1) {
+	const auto seeded = r.get(1), seed = r.get(4);
+	if (seeded == 1) {
+		s.towerDaySeed = static_cast<std::uint32_t>(seed);
+	}
+	if (made > 1 || flagged > 1 || seeded > 1) {
 		return fail("the script state has a bad Battle Tower part");
 	}
 	if (made == 1) {

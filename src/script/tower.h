@@ -16,13 +16,16 @@ enum class TowerCase : std::uint16_t {
 	Print = 45,       // bits 1-2 of its flags
 	SetPartner = 50,  // bits 5-7 of its flags = V
 	Partner = 51,     // those bits
+	Trainers = 52,    // the set's seven trainers, drawn by the Tower's generator
 	Slot = 53,        // party slot V
+	Seed = 57,        // the generator from the day's seed
 	ClearLink = 58,   // the link message's 0x46 bytes cleared (the engine keeps none)
 	NoBlock = 100,    // 1 when there is no work block
 };
-inline constexpr std::array<TowerCase, 9> kMadeTowerCases{TowerCase::SaveReturn, TowerCase::ClearReturn, TowerCase::Mode,
-														   TowerCase::Print,      TowerCase::SetPartner,  TowerCase::Partner,
-														   TowerCase::Slot,       TowerCase::ClearLink,   TowerCase::NoBlock};
+inline constexpr std::array<TowerCase, 11> kMadeTowerCases{
+	TowerCase::SaveReturn, TowerCase::ClearReturn, TowerCase::Mode, TowerCase::Print,     TowerCase::SetPartner,
+	TowerCase::Partner,    TowerCase::Trainers,    TowerCase::Slot, TowerCase::Seed,      TowerCase::ClearLink,
+	TowerCase::NoBlock};
 
 // The cases the game's switch leaves empty, and its last case: these and any case past it give 0.
 inline constexpr std::array<std::uint16_t, 23> kEmptyTowerCases{0,    7,    13,   17,   18,   19,   20,   21,
@@ -67,6 +70,20 @@ constexpr std::uint8_t towerPartySize(std::uint8_t mode) {
 constexpr std::uint32_t towerRandomStep(std::uint32_t x) {
 	constexpr std::uint32_t kTowerMultiplier = 0x02E90EDD;
 	return x * kTowerMultiplier + 1;
+}
+
+// A draw: the generator steps, and the draw is its state / 0xFFFF, as 16 bits (tools/harness/script_tower_set.py).
+constexpr std::uint16_t towerDraw(std::uint32_t &x) {
+	constexpr std::uint32_t kDrawDivisor = 0xFFFF;
+	x = towerRandomStep(x);
+	return static_cast<std::uint16_t>(x / kDrawDivisor);
+}
+
+// The day's seed steps once a day and once a new run starts (frontier-tower.txt, `likely`; a new run's step
+// `confirmed` by tools/harness/script_tower_set.py).
+constexpr std::uint32_t towerDayStep(std::uint32_t s) {
+	constexpr std::uint32_t kDayMultiplier = 0x5D588B65;
+	return s * kDayMultiplier + 1;
 }
 
 // The Battle Tower's Frontier command 132's cases (frontier-scripts.md, The Battle Tower's 132) the engine plays.

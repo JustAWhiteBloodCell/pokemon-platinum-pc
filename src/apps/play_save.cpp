@@ -460,6 +460,12 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 		s.towerPoints[kFlags] = static_cast<std::uint8_t>(*scripts_.towerFlags);
 		s.towerPoints[kFlags + 1] = static_cast<std::uint8_t>(*scripts_.towerFlags >> 8);
 	}
+	if (scripts_.towerDaySeed) {
+		constexpr std::size_t kDaySeed = 4;  // section 23 + 0x954 + 4
+		for (std::size_t i = 0; i < 4; ++i) {
+			s.towerPoints[kDaySeed + i] = static_cast<std::uint8_t>(*scripts_.towerDaySeed >> (8 * i));
+		}
+	}
 	std::array<std::uint32_t, formats::recordCount> records = scripts_.records;
 	records[script::kScoreRecord] = scripts_.score;
 	auto sealed = formats::writeRecords(startSave_->records, records);

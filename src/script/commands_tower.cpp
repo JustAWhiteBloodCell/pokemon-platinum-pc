@@ -80,8 +80,8 @@ Result<Flow> onMakeTower(Machine &m) {
 		const std::uint16_t flags = s.towerFlags.value_or(rom::le16(*points, kPointsFlags));
 		if ((flags >> (kStreakRunsBit + w.mode) & 1) != 0) {
 			w.streak = (*records)[2 * std::size_t{w.mode} + 1];
+			w.setsPlayed = rom::le16(*points, kPointsCounters + 2 * std::size_t{w.mode});
 		}
-		w.setsPlayed = rom::le16(*points, kPointsCounters + 2 * std::size_t{w.mode});
 	}
 	s.tower = w;
 	return Flow::Continue;
@@ -225,6 +225,69 @@ Result<Flow> onMeetLinked(Machine &) {
 	return Flow::Yield;
 }
 
+// 477 57: the generator from the points record's day seed S. With no streak running in the mode, S steps once and is
+// kept, and the generator is S stepped; with one, S stays, and the generator is S stepped once and then 24 times per
+// set played. R gets the state / 0xFFFF (tools/harness/script_tower_set.py).
+Result<std::uint16_t> seedTower(Machine &m, TowerWork &w) {
+	constexpr std::size_t kDaySeed = 4;
+	constexpr unsigned kStepsPerSet = 24;
+	constexpr std::uint32_t kDrawDivisor = 0xFFFF;
+	const auto &points = m.input().towerPoints;
+	if (!points) {
+		return fail("477 57 needs the Tower's points record");
+	}
+	ScriptState &s = m.state();
+	const std::uint16_t flags = s.towerFlags.value_or(rom::le16(*points, kPointsFlags));
+	const std::uint32_t seed = s.towerDaySeed.value_or(rom::le32(*points, kDaySeed));
+	if ((flags >> (kStreakRunsBit + w.mode) & 1) == 0) {
+		s.towerDaySeed = towerDayStep(seed);
+		w.random = towerRandomStep(*s.towerDaySeed);
+	} else {
+		w.random = towerRandomStep(seed);
+		for (unsigned i = 0; i < kStepsPerSet * unsigned{w.setsPlayed}; ++i) {
+			w.random = towerRandomStep(w.random);
+		}
+	}
+	return static_cast<std::uint16_t>(w.random / kDrawDivisor);
+}
+
+// 477 52, in modes 0 and 1: battle b of set s (the sets played, at most 7) gets Palmer at the last battle of sets 2
+// and 6, any of 200-299 from set 7, else one of the set's range; a trainer already in the list draws again
+// (tools/harness/script_tower_set.py; the ranges are the game's tables, frontier-tower.txt).
+Result<void> drawTowerTrainers(TowerWork &w) {
+	struct Range {
+		std::uint16_t low, high;
+	};
+	constexpr std::array<Range, 7> kOtherBattles{{{0, 99}, {80, 119}, {100, 139}, {120, 159}, {140, 179}, {160, 199},
+												  {180, 219}}};
+	constexpr std::array<Range, 7> kLastBattles{{{100, 119}, {120, 139}, {140, 159}, {160, 179}, {180, 199},
+												 {200, 219}, {220, 239}}};
+	constexpr std::uint16_t kSilverPalmer = 305, kGoldPalmer = 306, kSilverSet = 2, kGoldSet = 6, kTopSet = 7,
+							kTopFirst = 200, kTopCount = 100;
+	constexpr std::uint8_t kSingle = 0, kDouble = 1;
+	constexpr std::size_t kSetBattles = 7, kLast = kSetBattles - 1;
+	if (w.mode != kSingle && w.mode != kDouble) {
+		return fail(std::format("477 52 in mode {} (two trainers a battle) is not played", w.mode));
+	}
+	const auto set = std::min<std::uint16_t>(w.setsPlayed, kTopSet);
+	for (std::size_t b = 0; b < kSetBattles; ++b) {
+		std::uint16_t trainer = 0;
+		do {
+			if (b == kLast && (set == kSilverSet || set == kGoldSet)) {
+				trainer = set == kSilverSet ? kSilverPalmer : kGoldPalmer;
+			} else if (set >= kTopSet) {
+				trainer = static_cast<std::uint16_t>(kTopFirst + towerDraw(w.random) % kTopCount);
+			} else {
+				const Range r = (b == kLast ? kLastBattles : kOtherBattles)[set];
+				trainer = static_cast<std::uint16_t>(r.low + towerDraw(w.random) % (r.high - r.low + 1));
+			}
+		} while (std::find(w.trainers.begin(), w.trainers.begin() + static_cast<std::ptrdiff_t>(b), trainer) !=
+				 w.trainers.begin() + static_cast<std::ptrdiff_t>(b));
+		w.trainers[b] = trainer;
+	}
+	return {};
+}
+
 // 476: the work block is freed.
 Result<Flow> onFreeTower(Machine &m) {
 	m.state().tower.reset();
@@ -290,6 +353,14 @@ Result<Flow> onTower(Machine &m) {
 		return setOut(tower->slots[value]);
 	case TowerCase::ClearLink:
 		return Flow::Continue;
+	case TowerCase::Seed: {
+		auto r = seedTower(m, *tower);
+		return r ? setOut(*r) : std::unexpected(r.error());
+	}
+	case TowerCase::Trainers: {
+		auto made = drawTowerTrainers(*tower);
+		return made ? Result<Flow>(Flow::Continue) : std::unexpected(made.error());
+	}
 	default:
 		break;
 	}

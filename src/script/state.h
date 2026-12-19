@@ -312,6 +312,8 @@ struct ScriptState {
 	std::array<std::uint8_t, kTowerChallengeBytes> towerChallenge{};
 	// The Tower points record's flags (section 23 + 0x954 + 8) once a command changed them (479), over the save's.
 	std::optional<std::uint16_t> towerFlags;
+	// Its day seed (+ 4) once 477 57 stepped it for a new run, over the save's.
+	std::optional<std::uint32_t> towerDaySeed;
 	// The list 461 writes once flag `kJournalFlag` is set (script-commands/400-499.md, Command 461): up to four words,
 	// kind | parameter << 16, oldest first.
 	std::array<std::uint32_t, 4> journal{};
