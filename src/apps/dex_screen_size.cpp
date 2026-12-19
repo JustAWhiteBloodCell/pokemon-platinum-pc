@@ -20,8 +20,12 @@ constexpr std::uint16_t kSizeTitleWord = 105, kHeightCheckWord = 43, kBoyHeightW
 constexpr std::int64_t kHeadingY = 24, kBoxNameY = 152, kBoxHeightY = 168;
 constexpr std::array<std::int64_t, 2> kBoxNameX{26, 146}, kBoxLabelX{32, 152}, kBoxValueRight{110, 230};
 
-// zukan_data.narc's size values by their place in Lists::sizes (member 3 + place).
-constexpr std::size_t kScaleAt = 1, kTrainerScaleAt = 2, kYAt = 5, kTrainerYAt = 6;
+// zukan_data.narc's size values by their place in Lists::sizes (member 3 + place), for the boy and the girl: the
+// Pokémon's scale, the trainer's, the Pokémon's y offset, the trainer's (members 6, 5, 10, 9; and 4, 3, 8, 7).
+struct SizeMembers {
+	std::size_t scale, trainerScale, y, trainerY;
+};
+constexpr std::array<SizeMembers, 2> kSizeMembers{{{3, 2, 7, 6}, {1, 0, 5, 4}}};
 
 // A scale value of kUnitScale draws a picture at its own size.
 constexpr std::int32_t kUnitScale = 256;
@@ -84,8 +88,9 @@ Result<DexSize> dexSize(const formats::dex::Lists &lists, std::uint16_t species,
 		return std::unexpected(Error{std::format("species {} has no size page", species)});
 	}
 	const auto at = [&](std::size_t k) { return species < lists.sizes[k].size() ? lists.sizes[k][species] : std::uint16_t{0}; };
-	DexSize out{species, at(kScaleAt), at(kTrainerScaleAt), static_cast<std::int16_t>(at(kYAt)),
-				static_cast<std::int16_t>(at(kTrainerYAt)), std::move(height), std::move(player), girl};
+	const SizeMembers &k = kSizeMembers[girl ? 1 : 0];
+	DexSize out{species, at(k.scale), at(k.trainerScale), static_cast<std::int16_t>(at(k.y)),
+				static_cast<std::int16_t>(at(k.trainerY)), std::move(height), std::move(player), girl};
 	if (out.scale == 0 || out.trainerScale == 0) {
 		return std::unexpected(Error{std::format("species {}: a size page scale of 0", species)});
 	}

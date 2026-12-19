@@ -77,20 +77,22 @@ void numbers() {
 }
 
 // With PT_ROM: the art reads; the picture is opaque and changes when the cursor moves.
-// The size page's values (pokedex-screen.md, The size page): members 4, 5, 8 and 9 by species; refused for no
-// species and for a scale of 0.
+// The size page's values (pokedex-screen.md, The size page): members 6, 5, 10 and 9 by species for a boy, 4, 3, 8
+// and 7 for a girl; refused for no species and for a scale of 0.
 void sizes() {
 	formats::dex::Lists lists;
 	for (std::size_t k = 0; k < lists.sizes.size(); ++k) {
 		lists.sizes[k].assign(formats::dex::speciesCount + 1, static_cast<std::uint16_t>(256 + k));
 	}
-	lists.sizes[5][387] = 28;
+	lists.sizes[7][387] = 28;
 	lists.sizes[6][387] = 0xFFFB;  // -5
 	auto shown = apps::dexSize(lists, 387, {}, {}, false);
-	PT_CHECK(shown && shown->scale == 257 && shown->trainerScale == 258 && shown->y == 28 && shown->trainerY == -5);
+	PT_CHECK(shown && shown->scale == 259 && shown->trainerScale == 258 && shown->y == 28 && shown->trainerY == -5);
+	auto girl = apps::dexSize(lists, 387, {}, {}, true);
+	PT_CHECK(girl && girl->scale == 257 && girl->trainerScale == 256 && girl->y == 261 && girl->trainerY == 260);
 	PT_CHECK(!apps::dexSize(lists, 0, {}, {}, false) && !apps::dexSize(lists, 494, {}, {}, false));
-	lists.sizes[1][387] = 0;
-	PT_CHECK(!apps::dexSize(lists, 387, {}, {}, false));
+	lists.sizes[3][387] = 0;
+	PT_CHECK(!apps::dexSize(lists, 387, {}, {}, false) && apps::dexSize(lists, 387, {}, {}, true));
 }
 
 // The size page from the ROM: at scale 256 a picture's pixel lands at its place, the Pokémon's at (88, 89) less 40 a

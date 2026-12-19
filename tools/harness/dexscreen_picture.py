@@ -5,8 +5,8 @@ times, with ENTRY A opens that row's entry page, and the upper screen is taken 3
 species and --cursor DOWNS) must equal the game's at 5 bits a colour, but for the boxes SKIP=X0,Y0,X1,Y1 (repeatable).
 Two frames are rendered, so the game's 3D layer (the Pokémon's picture) shows. With SIZE (after ENTRY), a touch on (145, 22)
 opens the size page's height check, and the screen is taken 130 frames after; SCALE=S:A,B,C,D first puts the
-Pokémon's scale and y offset and the trainer's (zukan_data.narc members 4, 8, 5 and 9 as the entry page has loaded
-them) in place of species S's own, for dex_screen_view --size with --scale A --offset B --trainer-scale C --trainer-offset D.
+Pokémon's scale and y offset and the trainer's (zukan_data.narc members 6, 10, 5 and 9 as the entry page has loaded
+them for a boy) in place of species S's own, for dex_screen_view --size with --scale A --offset B --trainer-scale C --trainer-offset D.
 DIFF.ppm, if given, shows the game's screen with
 differing pixels in magenta; GAME=PATH.ppm, the game's screen as it is. SEEN=A,B,... and CAUGHT=A,B,... mark more species before;
 NATIONAL sets the national flag (+0x31B). With AREA (after ENTRY), a touch on (69, 22) opens the area page, and the
@@ -33,7 +33,8 @@ from menu_yesno import read_ppm  # noqa: E402
 DEX = 0x0227F4D8  # the Pokédex's section in block 0
 SAVE = 0x0227E1B0 - 0x14  # as script_period.py finds section 0
 CAUGHT, SEEN, GIVEN, NATIONAL = 0x04, 0x44, 0x31A, 0x31B
-# Where the entry page has loaded zukan_data.narc members 4, 8, 5 and 9 (a u16 a species), found by searching RAM.
+# Where the entry page has loaded zukan_data.narc members 6, 10, 5 and 9 for a boy (a u16 a species), found by
+# searching RAM.
 SIZE_VALUES = (0x022C4924, 0x022C412C, 0x022C4528, 0x022C3D30)
 
 

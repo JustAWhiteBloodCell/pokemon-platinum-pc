@@ -177,7 +177,7 @@ struct DexSizeArt {
 [[nodiscard]] rom::Result<DexSizeArt> readDexSizeArt(const fs::Tree &tree);
 
 // What the size page's height check shows of one species: its picture's and the trainer's scale (256 / value) and y
-// offset, zukan_data.narc members 4, 5, 8 and 9; under them each one's name and height: the species' (its entry's
+// offset, zukan_data.narc members 6, 5, 10 and 9 for a boy, 4, 3, 8 and 7 for a girl; under them each one's name and height: the species' (its entry's
 // height, DexEntry::height) and the player's (bank 697 message 95, or 96 for a girl).
 struct DexSize {
 	std::uint16_t species = 0;

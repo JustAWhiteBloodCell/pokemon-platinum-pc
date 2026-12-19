@@ -20,7 +20,7 @@ differing (`guess`: the older games' regional dex, unused here).
 | 0 | u32 a species | Height, in decimetres (`likely`: 7 for Bulbasaur) |
 | 1 | u32 a species | Weight, in hectograms (`likely`: 69 for Bulbasaur) |
 | 2 | u8 a species | The shape, 0-13 |
-| 3-10 | u16 a species | The size page's pictures (pokedex-screen.md, The size page): 4 and 5 the Pokémon's and the trainer's scale on the height check (drawn at 256 / value), 8 and 9 their y offsets in pixels, `confirmed` by changing them in RAM; 3, 6, 7 and 10 `guess`: the weight check's. Turtwig's are 272, 503, 256, 503, 8, 28, 9, 28 |
+| 3-10 | u16 a species | The size page's height check (pokedex-screen.md, The size page): for a boy 6 and 5 the Pokémon's and the trainer's scale (drawn at 256 / value), 10 and 9 their y offsets in pixels; for a girl 4, 3, 8 and 7. `confirmed` for a boy: the page's four arrays in RAM equal members 6, 10, 5 and 9 for every species but 487, and changing them moves and scales the pictures; the girl's set is the explainer's reading, `likely`. Turtwig's are 272, 503, 256, 503, 8, 28, 9, 28 |
 
 Then lists of species, u16 each, every species 1-493 at most once in a list:
 

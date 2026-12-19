@@ -177,26 +177,36 @@ message 43 centred at y 24; in the left box the species' name (bank 412) at (26,
 entry's height (DexEntry::height) ending at x 110; in the right box the player's name at (146, 152), message 9 at
 (152, 168) and message 95 (96 for a girl), the player's height, ending at x 230.
 
-**The pictures.** The Pokémon's front picture (80 x 80, as the entry page's) and the player's front picture
-(`trfgra.narc`, class 0, or 1 for a girl: `apps::trainerFront`), each scaled by 256 / value: zukan_data.narc member 4
-for the Pokémon, 5 for the trainer (pokedex.md, The lists). Screen pixel x shows the picture's column
-floor((x - pivot) x value / 256) from its pivot's, and rows alike. At 1x the Pokémon's centre is at (88, 88.25) and
-the trainer's at (167, 79.25), each moved down by its y offset in pixels (member 8 for the Pokémon, 9 for the trainer),
-not scaled. The Pokémon scales about its centre, the trainer about the point 1 right of and 8.75 below its centre.
-The Pokémon's colours are kept as a trace, each 5-bit channel divided by 16 (0 or 1 of 31); the trainer is black.
+**The pictures.** The Pokémon's front picture (80 x 80, as the entry page's) and the trainer's, each scaled by
+256 / value: for a boy zukan_data.narc member 6 for the Pokémon and 5 for the trainer, for a girl 4 and 3 (pokedex.md,
+The lists). Screen pixel x shows the picture's column floor((x - pivot) x value / 256) from its pivot's, and rows
+alike. At 1x the Pokémon's centre is at (88, 88.25) and the trainer's at (167, 79.25), each moved down by its y offset
+in pixels (members 10 and 9 for a boy, 8 and 7 for a girl), not scaled. The Pokémon scales about its centre, the
+trainer about (168, 88) plus its offset. The Pokémon's colours are kept as a trace, each 5-bit channel divided by 16
+(0 or 1 of 31); the trainer is black. By the explainer's reading (`likely`) the trainer is a sprite of zukan.narc's
+own (tiles 0x5D, colours 0x0E, cells 0x5B, animations 0x5C, animation 5 or 6 by the player's gender) placed at
+(168, 88 + offset) with a double-size affine scale; the engine draws the player's front picture (`trfgra.narc`, class 0,
+or 1 for a girl: `apps::trainerFront`), whose shape is the same at 1x (0 pixels differ), and the sprite's cells
+scaling apart is likely what leaves the trainer's edge rows different at other scales.
 
-Evidence, `confirmed` by `tools/harness/dexscreen_picture.py ... ENTRY SIZE [SCALE=387:A,B,C,D]` from `grass-jit.dst`
-(the player's name seven 0x12B, given to `dex_screen_view --player`): 0 pixels differ with the Pokémon at 512 and the
+Evidence, `confirmed` for a boy by `tools/harness/dexscreen_picture.py ... ENTRY SIZE [SCALE=387:A,B,C,D]` from
+`grass-jit.dst` (the player's name seven 0x12B, given to `dex_screen_view --player`): 0 pixels differ with the Pokémon at 512 and the
 trainer at 256 (offset 9), and with the Pokémon at 256 (offset 10) and the trainer at 512 (offset 0); for Turtwig's
-own values (503, 28; 256, 9) 28 pixels differ, all at the Pokémon's silhouette's edge. Writing members 4, 5, 8 and 9
-where the entry page has loaded them (found by searching RAM for the members) moved and scaled the pictures as above;
+own values (503, 28; 256, 9) 28 pixels differ, all at the Pokémon's silhouette's edge. Writing the four arrays where the
+entry page has loaded them (members 6, 10, 5 and 9, found by comparing RAM with every member) moved and scaled the
+pictures as above;
 the scale's rule and the pivots were fitted to frames at Pokémon scales 256, 300, 503, 512, 640, 768 and 1024 and
 trainer scales 128-512: exact at 256 and 512, and at 300 (16 pixels) and 503 the edge rows differ, as at trainer scales
 384 (42 pixels) and 200 (55): how the 3D engine steps through the texture is not modelled. The colours: at 1x every
 channel value 0-31 of Turtwig's picture showed as value / 16, every one of the trainer's as 0. `dex_screen_test`
 checks a pixel's place and colour at 1x for both pictures, a 2x picture's 2 x 2 block, and the values' refusals.
 
-Not done (O99): the weight check, the lower screen, and the 3D engine's edge rows at other scales.
+Not done (O99): the weight check, the lower screen, the edge rows at other scales, Giratina's values (487's differ
+from member 6's in RAM), and a girl's page, not run.
+
+The weight check, by the explainer's reading (`likely`, not run): a page of its own that reads only member 1 (the
+weight) and compares it with 380 hectograms for a boy or 340 for a girl, keeping the difference and which side is
+heavier for its seesaw.
 
 ## Keys
 
