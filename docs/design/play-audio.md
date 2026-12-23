@@ -4,6 +4,40 @@
 ([sound.md](../re/sound.md)), on the default audio device (SDL3). `--mute` plays none. The module is
 `src/apps/game_audio.*`; like drawing, it reads what the simulation leaves and changes nothing in it.
 
+## The kinds of sound
+
+The README counts these 27 kinds of sound the game plays: 18 are played, 9 are not (2026-12-23).
+
+| | Kind | Where |
+|---|---|---|
+| 1 | The zones' music by day | Cues |
+| 2 | Its fades between zones | Cues |
+| 3 | A wild battle's music | What the game plays |
+| 4 | A trainer battle's music, by class | What the game plays |
+| 5 | The victories' music | What the game plays |
+| 6 | The scripts' sound effects | Cues |
+| 7 | The scripts' jingles | Cues |
+| 8 | The scripts' cries | Cries |
+| 9 | A bump, and its repeats | What the game plays |
+| 10 | Ledges and slopes | re/field-movement.md |
+| 11 | The menus' and screens' sounds | What the game plays |
+| 12 | The opening's talk | intro.md |
+| 13 | The starter screen | starter-screen.md |
+| 14 | Battle cries, by mode and side | Cries |
+| 15 | The hits | Hits |
+| 16 | The ball's throw, shakes and catch | battle-view.md |
+| 17 | The moves' sounds | Move sounds |
+| 18 | The options' MONO | Mono |
+| 19 | Missing: the scripts' menus (YES/NO, choices, lists; O50) | |
+| 20 | Missing: a trainer's music as they see the player (command 234) | |
+| 21 | Missing: the zones' music by night (O55) | |
+| 22 | Missing: the bicycle's music across zones | |
+| 23 | Missing: the surfing music | |
+| 24 | Missing: the special battles' music (legendary Pokémon) | |
+| 25 | Missing: a move's stopped and replayed sounds | |
+| 26 | Missing: the forms' cries | |
+| 27 | Missing: Chatot's recorded cry | |
+
 ## Cues
 
 After each step, `apps::AudioCues::next` reads the game and what it showed the step before:
@@ -14,8 +48,8 @@ After each step, `apps::AudioCues::next` reads the game and what it showed the s
 - the battle's music while a battle is on: a wild battle's 1116; a trainer battle's by the trainer's class
   (`apps::trainerBattleMusic`); once the enemy has fainted, the victory: 1127 for a wild battle, by class for a
   trainer (`apps::trainerVictory`);
-- the sounds of the step: those the game asked for (`Game::heard`: the scripts' command 73, the page sound), 1537 when
-  the player starts to bump into something, and the menus' (`FieldMenus::sounds`);
+- the sounds of the step: those the game asked for (`Game::heard`: the scripts' command 73, the page sound), 1537 as
+  each bump begins, and the menus' (`FieldMenus::sounds`);
 - the cries of the step (`Game::heard().cries`: the scripts' cry commands), each `audio::loadCry`: sequence 2 with the
   species' bank, on that sequence's player ([sound.md](../re/sound.md), Cries). A note of length 0 on a wave that
   plays once holds its track until the wave ends, so a cry plays out whole.
@@ -65,8 +99,9 @@ each run below, and the field's music matches the zone's record).
 - Battles: stepping into Route 201's grass starts 1116 while 1021 stays in its player (held); the first trainer
   battle's states play 1124, which the class table gives the rival's class. The other classes' music and every
   victory are the explainer's reading of the game's tables (`likely`, not run).
-- Field: walking into a wall plays 1537, again every 33 or 34 frames while the player keeps pushing (the engine plays
-  it when a bump starts).
+- Field: a bump plays 1537 as it begins, so a player who keeps pushing hears it again after 33 frames, then every 34
+  (`confirmed` by `tools/harness/audio_bump.py`, two walls, 400 frames each). The engine's bumps begin every 34 frames,
+  the first gap too, and each plays it (`game_audio_play_test`).
 - Menus: X opens the field menu with 1533; moving its cursor plays 1504; choosing an entry (Exit too) plays 1500; in
   the party screen, moving the cursor and going back play 1500; B closing the field menu plays none.
 
@@ -109,8 +144,7 @@ own timing against the game's. A double battle's moves ask for theirs the same w
 side. `battle_screen_test` checks the split on a synthetic script, and in play that Tackle's
 line asks for its sound with the scene on and none with it off.
 
-Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, bumps repeating while the player
-pushes, special battles' music (legendary Pokémon), surfing and cycling music, the scripts' own music commands.
+Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, special battles' music (legendary Pokémon), surfing and cycling music, the scripts' own music commands.
 
 ### Hits
 
@@ -174,4 +208,4 @@ music renders sound; asking for it again gives the same samples as never asking 
 own player (4, the music's is 1), ends, and the music goes on; a border's fade keeps the old music for half a second
 and then plays the new; a battle, and a jingle with the cue's pause, hold the field's music, which then goes on as if there had been none; an
 unknown sequence is an error; the speaker quits SDL's audio as it goes, and a muted one starts none (SDL's dummy
-driver). `field_menu_test` checks the menus' sounds. Not heard by a person.
+driver). `tests/game_audio_play_test.cpp` steps a game from the ROM and checks the cues it gives. `field_menu_test` checks the menus' sounds. Not heard by a person.
