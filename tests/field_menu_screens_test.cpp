@@ -450,7 +450,8 @@ void contestRecord(const rom::Image &image) {
 	std::printf("field_menu_test: 278's contest record shows over the field until A\n");
 }
 
-// 763's Spear Pillar scene in play (field-menus.md, The Spear Pillar scene): it covers the field, darkening it over
+// 763's Spear Pillar scene's start in the field menus (field-menus.md, The Spear Pillar scene; play does not serve it
+// yet, so the game is not stepped): it covers the field, darkening it over
 // kFieldDark frames; bank 234's two messages start at kFirstMessage, printing in the box and waiting for Confirm at
 // each page; kAfterMessage frames after the last key the scene runs kRunning frames and closes the script's screen.
 void legendScene(const rom::Image &image) {
@@ -481,7 +482,6 @@ void legendScene(const rom::Image &image) {
 	const auto alphaAt = [](const render::Picture &p, std::size_t x, std::size_t y) {
 		return p.rgba[(y * p.extent.width + x) * render::kRgbaBytes + render::kAlpha];
 	};
-	PT_CHECK((*game)->step({}).has_value() && (*game)->scripts().screen);  // served
 	PT_CHECK(frame(std::nullopt) && menus->legend() && menus->legend()->phase() == apps::LegendPhase::Opening);
 	PT_CHECK(alphaAt(picture(), 0, 0) < render::kOpaque);  // the field shows through as it darkens
 	PT_CHECK(menus->legend()->sceneDarkness() == apps::kLegendBlack);

@@ -11,13 +11,13 @@
 #include "render/types.h"
 
 // Command 763's Spear Pillar scene (docs/design/field-menus.md, The Spear Pillar scene; script-commands/700-799.md,
-// Command 763): the field fades to black, the scene fades in, two of bank 234's messages print in the field's message
-// box, waiting for A or B at each page, then the scene runs on a fixed time until the script goes on. The scene's 3D view is
-// not drawn yet (O245): black stands for it.
+// Command 763): its start. The field fades to black, the scene fades in, and bank 234's entries 14 and 16 print in the
+// field's message box, waiting for A or B at each page. What follows them in the game (about 10,000 more frames) is not
+// made: the scene ends kRunning frames after entry 16, and its 3D view is black (O245). Play does not serve it yet.
 namespace pt::apps {
 
-// The messages, in order (`confirmed`: the scene's print routine logged in tools/harness/menu_legend_scene.py; the
-// explainer read 18 and 19 there too, which did not print).
+// The messages made, in order (`confirmed`: the scene's print routine logged in tools/harness/menu_legend_scene.py; the
+// game prints 18-26 after them, not made).
 inline constexpr std::uint16_t kLegendBank = 234;
 inline constexpr std::array<std::uint16_t, 2> kLegendEntries{14, 16};
 inline constexpr std::size_t kLegendMessages = kLegendEntries.size();
@@ -25,7 +25,8 @@ inline constexpr std::size_t kLegendMessages = kLegendEntries.size();
 // The timeline in frames from 763 (script-commands/700-799.md, Command 763; master brightness and the display
 // registers traced every frame): the field darkens to black by kFieldDark; the scene is black until kSceneFrom (14
 // of 16 from frame 26, drawn as 16) and lit by kSceneLit; the first message starts at kFirstMessage; a message's box stays kAfterMessage frames after its
-// last key, then the next starts; after the last one's box the scene runs kRunning frames, and the script goes on.
+// last key, then the next starts; the game's first cry comes kRunning frames after the last one's box, where this
+// scene ends.
 inline constexpr std::uint32_t kFieldDark = 10, kSceneFrom = 51, kSceneLit = 73, kFirstMessage = 193,
 							   kAfterMessage = 24, kRunning = 1215;
 inline constexpr std::uint8_t kLegendBlack = 16;  // the darkest brightness step, as the DS counts it
