@@ -1,7 +1,9 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <string_view>
 #include <vector>
@@ -73,10 +75,21 @@ struct ScriptFile {
 // bytes, and a movement list without its end.
 Result<ScriptFile> readScriptFile(Bytes data);
 
+// A background layer of a scene's room: its screen, tiles and colours, members of frontier_bg.narc.
+struct SceneLayer {
+	std::uint16_t screen = 0, tiles = 0, colors = 0;
+	bool operator==(const SceneLayer &) const = default;
+};
+inline constexpr std::size_t kSceneLayers = 2;
+
 // One row of the scene table (frontier-scripts.md, Scenes): the script file (member of fr_script.narc) and the message
-// bank (member of pl_msg.narc) of scene K, which 708 names.
+// bank (member of pl_msg.narc) of scene K, which 708 names, and its room's layers; a second layer is absent when its
+// screen is 0xFFFF.
 struct Scene {
 	std::uint16_t file = 0, messages = 0;
+	std::array<std::optional<SceneLayer>, kSceneLayers> layers{};
+	bool cameraScrolls = false;  // +0x22 1: the first layer's scroll is the camera's point
+	bool backFollows = false;    // +0x23 1: the second layer's too
 };
 
 inline constexpr std::size_t kSceneCount = 17;

@@ -452,7 +452,7 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 target_link_libraries(pt_play_core PUBLIC pt_frontier pt_contest pt_berries pt_sim pt_wild pt_eggs pt_day_care pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
 add_executable(pt_play src/apps/pt_play.cpp src/apps/pt_play_args.cpp src/apps/pt_play_still.cpp src/apps/pt_play_title.cpp
 	src/apps/pt_play_window.cpp src/apps/rom_pick.cpp)
-target_link_libraries(pt_play PRIVATE pt_new_game pt_poketch_view pt_cut_in pt_intro_screen pt_naming_screen pt_title_screen pt_starter_screen pt_swirl_screen pt_battle_screen pt_field_menu pt_shop_screen pt_records_screen pt_trade_play pt_game_audio pt_play_core pt_controls_screen pt_input pt_user pt_platform pt_rom)
+target_link_libraries(pt_play PRIVATE pt_new_game pt_poketch_view pt_cut_in pt_intro_screen pt_naming_screen pt_title_screen pt_starter_screen pt_swirl_screen pt_battle_screen pt_field_menu pt_shop_screen pt_records_screen pt_frontier_view pt_trade_play pt_game_audio pt_play_core pt_controls_screen pt_input pt_user pt_platform pt_rom)
 # A new game's save as play writes it, for tools/harness/save_new_game_load.py (docs/re/new-game.md).
 add_executable(pt_new_save src/apps/pt_new_save.cpp)
 target_link_libraries(pt_new_save PRIVATE pt_play_core pt_new_game pt_rom)
@@ -500,6 +500,13 @@ target_link_libraries(pt_game_audio PUBLIC pt_play_core pt_audio SDL3::SDL3)
 add_executable(game_audio_test tests/game_audio_test.cpp)
 target_link_libraries(game_audio_test PRIVATE pt_game_audio)
 add_test(NAME game_audio COMMAND game_audio_test)
+add_library(pt_frontier_view STATIC src/apps/play_frontier_view.cpp)
+target_link_libraries(pt_frontier_view PUBLIC pt_menu_draw pt_play_core)
+add_executable(pt_frontier_room src/apps/pt_frontier_room.cpp)
+target_link_libraries(pt_frontier_room PRIVATE pt_frontier_view)
+add_executable(frontier_view_test tests/frontier_view_test.cpp)
+target_link_libraries(frontier_view_test PRIVATE pt_frontier_view)
+add_test(NAME frontier_view COMMAND frontier_view_test)
 add_executable(pt_menu src/apps/pt_menu.cpp src/apps/pt_menu_scenes.cpp src/apps/pt_menu_stage.cpp)
 target_link_libraries(pt_menu PRIVATE pt_field_menu pt_pocket_screen pt_shop_screen pt_records_screen pt_swirl_screen)
 add_executable(field_menu_test tests/field_menu_test.cpp tests/field_menu_items_test.cpp tests/field_menu_play_test.cpp

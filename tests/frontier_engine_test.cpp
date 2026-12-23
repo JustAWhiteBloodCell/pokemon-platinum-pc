@@ -478,6 +478,11 @@ void towerWalks() {
 		if (!step(*state, field, commands, *file, kCommandsPerFrame, &input)) {
 			break;
 		}
+		// The camera's point stands where the game's does before the first walk (frontier_scene_rooms.py, scene 5).
+		constexpr int kPlaced = 40;
+		if (frame == kPlaced) {
+			PT_CHECK(state->cameraX == -64 && state->cameraY == -80);
+		}
 	}
 	// The frame of the first command run after each 41, and of the first 40.
 	std::vector<int> after41;

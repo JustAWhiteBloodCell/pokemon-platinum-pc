@@ -48,6 +48,39 @@ void frontierSceneChange() {
 	PT_CHECK(!apps::stepFrontier(data, field, input));
 }
 
+// A scene's 16 shows its bank's message as the field's, with its word slots as the buffers; the scene waits until the
+// box says it is out, then 18 closes the box and takes the message away. The field's own message stays while the
+// scene shows none.
+void frontierSceneText() {
+	constexpr std::uint16_t kBank = 365, kEntry = 3, kAtSpeed = 16, kCloseBox = 18;
+	apps::FrontierData data;
+	data.scenes = {{0, kBank}};
+	data.files = {sceneFile({kAtSpeed, kEntry, kCloseBox, frontier::command::kEnd})};
+	script::ScriptState field;
+	const script::Message own{.bank = 9, .index = 9};
+	field.message = own;
+	auto first = frontier::begin(0, data.scenes[0], data.files[0]);
+	PT_CHECK(first.has_value());
+	if (!first) {
+		return;
+	}
+	field.frontier = std::move(*first);
+	field.frontier->started = true;
+	field.frontier->words[1] = frontier::Word{frontier::WordKind::Number, 42, 0, 0};
+	script::Input input;
+	PT_CHECK(apps::stepFrontier(data, field, input).has_value());
+	PT_CHECK(field.message == (script::Message{.bank = kBank, .index = kEntry}));
+	const auto words = apps::sceneWords(field);
+	PT_CHECK(words && words->kinds[1] == script::Text::Number && words->values[1] == 42 &&
+			 words->kinds[0] == script::Text::None);
+	PT_CHECK(apps::stepFrontier(data, field, input).has_value() && field.message && field.frontier &&
+			 !field.frontier->contexts.empty());
+	input.messageOut = true;
+	PT_CHECK(apps::stepFrontier(data, field, input).has_value() && !field.message && !apps::sceneWords(field));
+	field.message = own;
+	PT_CHECK(apps::stepFrontier(data, field, input).has_value() && field.message == own);
+}
+
 // The Factory's 103 cases on the player's ROM, as tools/harness/frontier_factory_cases.py saw the game give them in
 // mode 0 with the field generator at 0x12345678 as the new set starts: foe 1's species, foe 2's move 3, the foes' type,
 // the look of the battle's trainer after 14, and the points.

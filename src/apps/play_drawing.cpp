@@ -511,10 +511,15 @@ rom::Result<std::optional<std::tuple<std::uint16_t, std::uint16_t, std::array<fl
 }
 
 rom::Result<render::Scene> PlayDrawing::at(const sim::FieldState &state, float aspect, const MessageBox &box,
-										   std::span<const Overlay> overlays) {
+										   std::span<const Overlay> overlays, std::span<const Overlay> under) {
 	const auto began = std::chrono::steady_clock::now();
 	auto made = scene(state, aspect);
 	if (made) {
+		for (const Overlay &o : under) {
+			if (auto drawn = drawQuad(*made, o.at[0], o.at[1], o.size[0], o.size[1], o.texture); !drawn) {
+				return std::unexpected(drawn.error());
+			}
+		}
 		if (auto drawn = drawBox(box, *made); !drawn) {
 			return std::unexpected(drawn.error());
 		}

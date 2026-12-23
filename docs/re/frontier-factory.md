@@ -95,7 +95,8 @@ each case in place of the scene's first 103 and copies R to a field variable.
 | 20 | R := the look of trainer W + 0x18[battle + 7 A] by its class (overlay 104 + 0x115B8, 3 when absent) | `confirmed` |
 | 24, 26, 27, 38 | link and multi | `likely`; not played |
 | 28, 29 | R := 1 in modes 2 and 3, else 0; R := the mode | `confirmed` |
-| 30, 31, 32 | a BG3 rectangle in palette A; a BG2 task until 32 (`guess`: a tint and a light) | `likely` |
+| 30 | a BG3 rectangle in palette A (frontier-scripts.md, The pictures) | `likely` |
+| 31, 32 | BG2 moves down one pixel a pass; 32 stops it | `confirmed` (31) |
 | 33 | loads the battle's trainers (the engine reads them when needed) | `likely` |
 | 34 | the player's three's names into word slots 0-2 (Between battles) | `likely` |
 | 35 | R := the set's battle points: byte (sets cleared) of overlay 104 + 0x11D54, 9 from 8 sets; 20 in mode 0 at a streak of 21 or 49 | `confirmed` (round 0, streaks 20, 21, 48) |

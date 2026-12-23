@@ -155,7 +155,65 @@ script::Result<void> stepFrontier(const FrontierData &data, script::ScriptState 
 		}
 	}
 	scene.musicChanging = false;
-	return frontier::stepScene(field, data.commands, *file, frontier::kCommandsPerFrame, &input);
+	const std::optional<script::Message> before = sceneMessage(scene);
+	if (auto stepped = frontier::stepScene(field, data.commands, *file, frontier::kCommandsPerFrame, &input); !stepped) {
+		return stepped;
+	}
+	showSceneText(field, before);
+	return {};
+}
+
+std::optional<script::Message> sceneMessage(const frontier::State &scene) {
+	if (!scene.boxOpen || !scene.text) {
+		return std::nullopt;
+	}
+	script::Message out;
+	out.bank = scene.messages;
+	out.index = scene.text->entry;
+	out.atOnce = scene.text->printing == frontier::Printing::AtOnce;
+	return out;
+}
+
+void showSceneText(script::ScriptState &field, std::optional<script::Message> before) {
+	std::optional<script::Message> now = field.frontier ? sceneMessage(*field.frontier) : std::nullopt;
+	if (now) {
+		field.message = std::move(now);
+	} else if (before && field.message == before) {
+		field.message.reset();  // the scene closed its box or ended: the field's own message, if any, stays
+	}
+}
+
+std::optional<SceneWords> sceneWords(const script::ScriptState &field) {
+	if (!field.frontier || !field.message || field.message != sceneMessage(*field.frontier)) {
+		return std::nullopt;
+	}
+	SceneWords out;
+	for (std::size_t n = 0; n < out.kinds.size() && n < field.frontier->words.size(); ++n) {
+		const frontier::Word &w = field.frontier->words[n];
+		using enum frontier::WordKind;
+		switch (w.kind) {
+		case None:
+		case PartnerName:
+			break;
+		case Number:
+			out.kinds[n] = script::Text::Number;
+			break;
+		case PlayerName:
+			out.kinds[n] = script::Text::PlayerName;
+			break;
+		case MoveName:
+			out.kinds[n] = script::Text::MoveName;
+			break;
+		case SpeciesName:
+			out.kinds[n] = script::Text::SpeciesName;
+			break;
+		case Bank624Entry:
+			out.kinds[n] = script::Text::Bank624Entry;
+			break;
+		}
+		out.values[n] = w.value;
+	}
+	return out;
 }
 
 }  // namespace pt::apps

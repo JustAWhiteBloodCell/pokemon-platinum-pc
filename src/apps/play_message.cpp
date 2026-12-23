@@ -448,6 +448,13 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 		} while (value != 0);
 		return d;
 	};
+	if (const std::optional<SceneWords> words = sceneWords(scripts)) {
+		// A Battle Frontier scene's text, its word slots in the buffers (frontier-scripts.md, Text).
+		script::ScriptState slots;
+		slots.buffers = words->kinds;
+		slots.bufferValues = words->values;
+		return buffersOf(slots);
+	}
 	if (scripts.message && scripts.message->ownWords) {
 		// 511's own words (script-commands/500-599.md, Command 511): a number, then species names.
 		const script::OwnWords &own = *scripts.message->ownWords;

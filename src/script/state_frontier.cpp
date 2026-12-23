@@ -167,6 +167,10 @@ void putText(std::vector<std::uint8_t> &out, const frontier::State &f) {
 	put(out, f.tint ? 1 : 0, 1);
 	put(out, f.tint.value_or(0), 1);
 	put(out, f.lights ? 1 : 0, 1);
+	put(out, f.backY, 1);
+	put(out, f.backTicks ? 1 : 0, 1);
+	put(out, static_cast<std::uint16_t>(f.cameraX), 2);
+	put(out, static_cast<std::uint16_t>(f.cameraY), 2);
 	put(out, f.factoryScreen ? 1 : 0, 1);
 	const frontier::FactoryScreenState screen = f.factoryScreen.value_or(frontier::FactoryScreenState{});
 	for (const unsigned v : {static_cast<unsigned>(screen.kind), static_cast<unsigned>(screen.step),
@@ -216,7 +220,8 @@ Result<void> getText(Reader &r, frontier::State &f) {
 	frontier::YesNo box;
 	box.variable = static_cast<std::uint16_t>(r.get(2));
 	box.cursor = static_cast<std::uint8_t>(r.get(1));
-	const auto hasTint = r.get(1), tint = r.get(1), lights = r.get(1), hasScreen = r.get(1);
+	const auto hasTint = r.get(1), tint = r.get(1), lights = r.get(1), backY = r.get(1),
+			   backTicks = r.get(1), cameraX = r.get(2), cameraY = r.get(2), hasScreen = r.get(1);
 	const auto kind = r.get(1), step = r.get(1), cancelFrom = r.get(1);
 	frontier::FactoryScreenState screen;
 	for (std::uint8_t *v : {&screen.cursor, &screen.row, &screen.taken, &screen.picks[0], &screen.picks[1],
@@ -229,7 +234,7 @@ Result<void> getText(Reader &r, frontier::State &f) {
 	screen.kind = static_cast<frontier::FactoryScreen>(kind);
 	screen.step = static_cast<frontier::ScreenStep>(step);
 	screen.cancelFrom = static_cast<frontier::ScreenStep>(cancelFrom);
-	if (bad || hasBox > 1 || box.cursor > 1 || hasTint > 1 || lights > 1) {
+	if (bad || hasBox > 1 || box.cursor > 1 || hasTint > 1 || lights > 1 || backTicks > 1) {
 		return fail("the script state has a bad Frontier box or menu");
 	}
 	f.boxOpen = open == 1;
@@ -246,6 +251,10 @@ Result<void> getText(Reader &r, frontier::State &f) {
 		f.tint = static_cast<std::uint8_t>(tint);
 	}
 	f.lights = lights == 1;
+	f.backY = static_cast<std::uint8_t>(backY);
+	f.backTicks = backTicks == 1;
+	f.cameraX = static_cast<std::int16_t>(cameraX);
+	f.cameraY = static_cast<std::int16_t>(cameraY);
 	if (hasScreen == 1) {
 		f.factoryScreen = screen;
 	}

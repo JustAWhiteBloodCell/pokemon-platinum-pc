@@ -35,4 +35,18 @@ struct FrontierData {
 [[nodiscard]] script::Result<void> stepFrontier(const FrontierData &data, script::ScriptState &field,
 												const script::Input &input);
 
+// The scene's box text (frontier::State::text) as the field's message, which play's box prints: its pages turn on a
+// press, and its end (script::Input::messageOut) lets the scene go on. Kept in the field's message from the frame the
+// scene shows it until the scene closes its box or ends; none when no box text is shown.
+[[nodiscard]] std::optional<script::Message> sceneMessage(const frontier::State &scene);
+void showSceneText(script::ScriptState &field, std::optional<script::Message> before);
+
+// While the field's message is the scene's text: its word slots (122-127) as the field's buffer kinds and values, which
+// the box puts into the text. A link partner's name is empty, as no link is played.
+struct SceneWords {
+	std::array<script::Text, script::bufferCount> kinds{};
+	std::array<std::uint16_t, script::bufferCount> values{};
+};
+[[nodiscard]] std::optional<SceneWords> sceneWords(const script::ScriptState &field);
+
 }  // namespace pt::apps

@@ -25,6 +25,9 @@ constexpr std::uint16_t kMovementEnd = 0xFD13;
 constexpr std::size_t kEntryBytes = 4, kCommandBytes = 2, kStepBytes = 4;
 // Scene row fields (frontier-scripts.md, Scenes).
 constexpr std::size_t kSceneFile = 0x0C, kSceneMessages = 0x0E;
+constexpr std::array<std::size_t, kSceneLayers> kSceneLayerAt{0x16, 0x1C};  // screen, tiles, colours: u16 each
+constexpr std::uint16_t kNoLayer = 0xFFFF;
+constexpr std::size_t kSceneCameraScrolls = 0x22, kSceneBackFollows = 0x23;
 
 // Each command's operands (frontier-scripts.md, Operands), from the explainer's reading of the 204 handlers and
 // confirmed by tools/re/check_frontier_scripts.py's walk of every file.
@@ -220,7 +223,16 @@ Result<Scene> sceneAt(Bytes table, std::uint8_t scene) {
 	if (!fits(table, row, kSceneStride)) {
 		return fail(std::format("frontier scene {}: the table is short", scene));
 	}
-	return Scene{le16(table, row + kSceneFile), le16(table, row + kSceneMessages)};
+	Scene out{le16(table, row + kSceneFile), le16(table, row + kSceneMessages)};
+	for (std::size_t n = 0; n < kSceneLayers; ++n) {
+		const std::size_t at = row + kSceneLayerAt[n];
+		if (le16(table, at) != kNoLayer) {
+			out.layers[n] = SceneLayer{le16(table, at), le16(table, at + 2), le16(table, at + 4)};
+		}
+	}
+	out.cameraScrolls = table[row + kSceneCameraScrolls] == 1;
+	out.backFollows = table[row + kSceneBackFollows] == 1;
+	return out;
 }
 
 }  // namespace pt::formats::frontier

@@ -76,7 +76,7 @@ command 708 names.
 - +0x0C: the script file (u16, a member of fr_script.narc).
 - +0x0E: the message bank (u16, a member of pl_msg.narc).
 
-The other fields are not read yet. `confirmed`: every row names a file of the archive and a bank that exists, and
+The fields that place the room are in The pictures; the rest are not read. `confirmed`: every row names a file of the archive and a bank that exists, and
 row 3 names file 1. What each scene is comes from the explainer's reading of each bank's text (`likely`):
 
 | K | File | Bank | Scene |
@@ -94,7 +94,7 @@ row 3 names file 1. What each scene is comes from the explainer's reading of eac
 `likely`, from the explainer's reading (`~/pt-explainer/out/frontier-a1-a2.txt`, A1), except where marked. The
 engine is `src/frontier/`. Its state is `frontier::State`, saved as `ScriptState::frontier`. Command 708 asks for a
 scene, and `frontier::stepScene` starts its entry 0, runs it each frame, and clears it when it is over. Play steps
-it but draws nothing of it yet (O241).
+it and draws its room and its text; the rest is not drawn (O241).
 - **Scripts.** Up to 8 scripts run at once. Entry 0 of the scene's file starts the first. Each frame, each script
   in order runs commands until one yields or ends. A yield with nothing to wait for runs again the next frame. A
   script may call 20 deep.
@@ -194,8 +194,8 @@ first frame). Those three extras are fitted to the harness, not read (`guess`). 
 The text commands use the field's kind of message box, in the scene's own message bank, and fill its words from the
 scene's own word slots, not the field scripts' buffers. `likely`, from the explainer's reading
 (`~/pt-explainer/out/factory-cmds.txt`, part 3), except the keys below. The engine keeps them in
-`frontier::State` (`boxOpen`, `text`, `words`, `menu`, `yesNo`) for whoever draws the scene; play draws none yet
-(O241).
+`frontier::State` (`boxOpen`, `text`, `words`, `menu`, `yesNo`) for whoever draws the scene; play shows the
+text in the field's box, and draws neither menu yet (O241).
 
 | Command | Operands | What |
 |---|---|---|
@@ -226,6 +226,44 @@ drops, is answered. The other waits already count in frames as the harness measu
 A message can itself wait for A (file 1's 0x10 does); the printing's pace is play's field printer's, not checked
 against the game for the Frontier. How the cursor moves (up and down, one row, stopping at the ends; either flips
 the YES/NO box) and the number of word slots (8; file 1 uses 0-5) are `guess`es of the engine's.
+
+## The pictures
+
+The facility scenes run the upper screen in BG mode 5: BG2 and BG3 are extended affine layers of 8-bit tiles, whose
+map entries pick one of 16 palettes of 256 colours. The room is drawn by `src/apps/play_frontier_view.cpp`. More row
+fields, from the explainer's reading (`~/pt-explainer/out/frontier-draw.txt`, `frontier-camera.txt`) and
+`confirmed` by `tools/harness/frontier_scene_rooms.py` where the table below says 0 px:
+- +0x16, +0x18, +0x1A: BG3's screen, tiles and palettes, members of `resource/eng/frontier_graphic/frontier_bg.narc`.
+- +0x1C, +0x1E, +0x20: BG2's, or 0xFFFF for no BG2.
+- +0x22: 1 when BG3's scroll is the camera's point; +0x23: 1 when BG2's is too.
+
+**Layers.** BG2 has priority 1 and BG3 3, but the start hooks of some scenes change them: scene 3 gives BG2 3 and BG3 2,
+and scenes 10, 12 and 16 give BG2 2 and BG3 3. Scenes 10 and 16 also hide BG2. The layers do not wrap, and the
+backdrop is black.
+
+**The camera.** Each pass the camera's point becomes the record point (36's x and y) of the person in slot 31 less
+(120, 112), with no clamp; with no person there it keeps its value. 76's shake is added to it (`likely`), so it moves only what
+follows the camera. In scene 5 that gives (-64, -80), as the game's
+registers and `frontier_engine_test` show. The game follows the person along its walk; the engine does not move
+people yet, so its camera stays where 36 put the player (O241).
+
+**The Factory.** 103 31 starts a task that moves BG2 down one pixel a pass, wrapping at 256, until 103 32: one every
+second frame in the harness (`confirmed`). 103 30 A puts BG3's tiles 3-28 across and 10-20 down in palette A
+(`likely`; no compared frame shows it).
+
+The check compares the engine's room (`pt_frontier_room`) with the game's upper screen 300 frames after 708, outside
+the sprites and above the message box:
+
+| Scenes | Pixels that differ | Why |
+|---|---|---|
+| 4-9, 11-13 | 0 | `confirmed`: the room is the game's, its camera, layers and priorities included |
+| 3 (Factory) | 24 of 35,312, in the middle of the floor | not known; 103 30's tint is not on at that frame |
+| 10 (Hall) | most | the room matches by eye; the game lights the player with the hook's helper object and blends it over BG0 (not drawn) |
+| 15, 16 (Arcade) | most | the room matches by eye at half the game's brightness in 15 (a fade) and under 16's BG0 blend (not drawn) |
+| 0-2, 14 | all | not facility rooms: rows 0-2 stream their pictures and 14 makes its own object (not drawn) |
+
+At frame 600 the Arcade's 15 has gone on to 16 and the Hall's camera has followed the player to (0, 208), so one frame
+of each is not a check of every scene's room.
 
 ## Effects
 

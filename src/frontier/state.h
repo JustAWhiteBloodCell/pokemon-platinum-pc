@@ -52,6 +52,8 @@ enum class Until : std::uint8_t {
 // The scene's people, looks and objects (frontier-scripts.md, Scene commands): the bounds the game asserts on.
 inline constexpr std::size_t kLookCount = 24, kPersonSlots = 32, kObjectSlots = 8;
 inline constexpr std::size_t kPlayerSlot = kPersonSlots - 1;  // the player's person always takes the last slot
+// The camera's point is the player's record point less these (tools/harness/frontier_scene_rooms.py).
+inline constexpr std::int16_t kCameraLeft = 120, kCameraUp = 112;
 
 // A look 34 loaded, and the variant K it was loaded with.
 struct Look {
@@ -282,8 +284,13 @@ struct State {
 	std::array<Word, kWordSlots> words{};
 	std::optional<Menu> menu;
 	std::optional<YesNo> yesNo;
-	std::optional<std::uint8_t> tint;  // 103 30's palette for its BG3 rectangle (a `guess`: a tint)
-	bool lights = false;               // 103 31's BG2 task, until 32 (a `guess`: a light effect)
+	std::optional<std::uint8_t> tint;  // 103 30's palette for its rectangle of the room's front layer
+	bool lights = false;               // 103 31's task on the back layer, until 32
+	std::uint8_t backY = 0;            // the back layer's y, one down each tick of the task, wrapping at 256
+	bool backTicks = false;            // the task ticks in this frame: every second frame
+	// The camera's point: the room's pixel at the screen's top left, which follows the player's person; it keeps its
+	// last place while slot kPlayerSlot is empty (frontier-scripts.md, The pictures).
+	std::int16_t cameraX = 0, cameraY = 0;
 	std::optional<FactoryScreenState> factoryScreen;  // 95's or 98's, stepped by the keys while 95 or 98 waits
 	std::optional<SceneEffect> effect;
 	std::array<std::optional<Particles>, kParticleSlots> particles{};

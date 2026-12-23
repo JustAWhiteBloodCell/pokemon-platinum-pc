@@ -110,8 +110,15 @@ void scenes() {
 	table[3 * kSceneStride + 0x0C] = 1;
 	table[3 * kSceneStride + 0x0E] = 0x6D;
 	table[3 * kSceneStride + 0x0F] = 0x01;
+	table[3 * kSceneStride + 0x16] = 2;  // the first layer: screen 2, tiles 0, colours 0x81
+	table[3 * kSceneStride + 0x1A] = 0x81;
+	for (std::size_t at = 0x1C; at < 0x22; ++at) {
+		table[3 * kSceneStride + at] = 0xFF;  // no second layer
+	}
+	table[3 * kSceneStride + 0x22] = 1;
 	auto s = sceneAt(table, 3);
-	PT_CHECK(s && s->file == 1 && s->messages == 0x16D);
+	PT_CHECK(s && s->file == 1 && s->messages == 0x16D && s->layers[0] == (SceneLayer{2, 0, 0x81}) && !s->layers[1]);
+	PT_CHECK(s && s->cameraScrolls && !s->backFollows);
 	PT_CHECK(!sceneAt(table, kSceneCount));
 	PT_CHECK(!sceneAt(Blob(kSceneStride * 3, 0), 3));
 }
@@ -151,7 +158,8 @@ void playersRom() {
 	PT_CHECK(table.has_value());
 	if (table) {
 		auto factory = sceneAt(*table, 3);
-		PT_CHECK(factory && factory->file == 1);
+		PT_CHECK(factory && factory->file == 1 && factory->layers[0] == (SceneLayer{2, 0, 129}) &&
+				 factory->layers[1] == (SceneLayer{3, 0, 129}) && factory->cameraScrolls && !factory->backFollows);
 		for (std::uint8_t k = 0; k < kSceneCount; ++k) {
 			auto s = sceneAt(*table, k);
 			PT_CHECK(s && s->file < scripts->size());

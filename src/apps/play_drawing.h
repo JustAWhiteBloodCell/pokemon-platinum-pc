@@ -96,10 +96,11 @@ public:
 		std::array<float, 2> at{}, size{};
 		const render::Texture *texture = nullptr;
 	};
-	// The state's picture with the player, the state's people, the message box and the overlays in order. It views this
-	// object until the next call.
+	// The state's picture with the player, the state's people, the pictures `under`, the message box and the overlays in
+	// order. It views this object until the next call.
 	[[nodiscard]] rom::Result<render::Scene> at(const sim::FieldState &state, float aspect, const MessageBox &box = {},
-												std::span<const Overlay> overlays = {});
+												std::span<const Overlay> overlays = {},
+												std::span<const Overlay> under = {});
 
 	std::size_t triangles() const { return zoneIndices_ / 3; }
 	std::size_t loads() const { return loads_; }

@@ -9,6 +9,7 @@
 #include "apps/cut_in.h"
 #include "apps/field_menu.h"
 #include "apps/naming_screen.h"
+#include "apps/play_frontier_view.h"
 #include "apps/poketch_view.h"
 #include "apps/pt_play_parts.h"
 #include "apps/records_screen.h"
@@ -92,6 +93,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	if (!poketch) {
 		return failed(poketch.error().message);
 	}
+	apps::FrontierScenePlay frontierScene(tree);
 	const auto makeDrawing = [&]() -> rom::Result<void> {
 		battle->forget();
 		menus->forget();
@@ -99,6 +101,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		records->forget();
 		tower->forget();
 		frontierRecord->forget();
+		frontierScene.forget();
 		trade->forget();
 		cutIn->forget();
 		poketch->forget();
@@ -207,8 +210,17 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		if (*panel) {
 			all.push_back(**panel);
 		}
+		// A Battle Frontier scene covers the field, under the message box (frontier-scripts.md, The pictures).
+		auto scene = frontierScene.overlay(*renderer, g);
+		if (!scene) {
+			return std::unexpected(scene.error());
+		}
+		std::vector<apps::PlayDrawing::Overlay> under;
+		if (*scene) {
+			under.push_back(**scene);
+		}
 		return drawing->at(g.state(), kAspect, apps::FieldMenus::boardShown(g.scripts(), g.box()) ? apps::MessageBox{} : g.box(),
-						   all);
+						   all, under);
 	};
 	// The field's cues: the zones' music, and the trainers' classes for battles.
 	std::optional<apps::AudioCues> cues;
@@ -546,6 +558,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		records->pictureEnded();
 		tower->pictureEnded();
 		frontierRecord->pictureEnded();
+		frontierScene.pictureEnded();
 		trade->pictureEnded();
 		cutIn->pictureEnded();
 		if (menus->creditsEnded() || apps::resetToTitle(game.scripts())) {

@@ -164,6 +164,7 @@ public:
 	[[nodiscard]] rom::Result<void> closeGeonet(std::optional<std::pair<std::uint8_t, std::uint8_t>> registered);
 	// The species the Battle Frontier does not take (ARM9's list, field-menus.md, The Tower's team pick).
 	std::span<const std::uint16_t> frontierBanned() const { return frontierBanned_; }
+	const FrontierData &frontierData() const { return frontierData_; }
 	// 187's naming screen closes with `name` (character codes): none, or only spaces, keeps the member's nickname;
 	// another becomes it (script::nameChosen; script-commands/100-199.md, Command 187). 625's screen closes the same
 	// way, the stone's word in place of a nickname (script-commands/600-699.md, Command 625).

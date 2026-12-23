@@ -251,6 +251,15 @@ Result<void> step(State &state, script::ScriptState &field, const Commands &comm
 	}
 	++state.frame;
 	stepShake(state);
+	if (const std::optional<Person> &player = state.people[kPlayerSlot]) {
+		state.cameraX = static_cast<std::int16_t>(player->x - kCameraLeft);
+		state.cameraY = static_cast<std::int16_t>(player->y - kCameraUp);
+	}
+	if (state.lights) {
+		// 103 31's task: the back layer one pixel down a pass (frontier-factory.md, 103's cases).
+		state.backY = static_cast<std::uint8_t>(state.backY + (state.backTicks ? 1 : 0));
+		state.backTicks = !state.backTicks;
+	}
 	for (Move &move : state.moves) {
 		--move.left;
 	}

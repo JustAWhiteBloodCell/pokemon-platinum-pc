@@ -1,6 +1,7 @@
 // The Frontier's waits, effects, records and sounds (frontier-scripts.md, Effects) on a synthetic script built here:
 // each wait holds the script until what it waits for is over, and the state saves and loads mid-way.
 
+#include <cstdio>
 #include <vector>
 
 #include "frontier/commands.h"
@@ -131,6 +132,31 @@ void refusals() {
 	}
 }
 
+// 103 31's task moves the back layer down one pixel every second frame, wrapping at 256, until 32
+// (tools/harness/frontier_scene_rooms.py); the state saves and loads it.
+void backScroll() {
+	Run r(file({5, 100, kCounter}));
+	r.state.lights = true;
+	r.state.backY = 0xFE;
+	for (int frame = 0; frame < 4; ++frame) {
+		PT_CHECK(r.frame());
+	}
+	PT_CHECK(r.state.backY == 0);
+	auto saved = script::save([&] {
+		script::ScriptState s;
+		s.frontier = r.state;
+		s.frontier->started = true;
+		return s;
+	}());
+	auto loaded = script::load(saved);
+	if (!loaded) {
+		std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
+	}
+	PT_CHECK(loaded && loaded->frontier && loaded->frontier->backY == 0 && !loaded->frontier->backTicks);
+	r.state.lights = false;
+	PT_CHECK(r.frame() && r.frame() && r.state.backY == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -138,5 +164,6 @@ int main() {
 	effects();
 	saves();
 	refusals();
+	backScroll();
 	return test::finish("frontier_effects_test");
 }
