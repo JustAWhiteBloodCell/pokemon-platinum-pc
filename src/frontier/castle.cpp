@@ -157,7 +157,7 @@ void notePp(CastleWork &w) {
 
 Result<std::uint16_t> awardCastlePoints(script::ScriptState &s, const script::Input *in, CastleWork &w) {
 	// Points by HP and status for a copy standing, by the team's PP used, and for a raised foe (frontier-castle.md,
-	// Castle Points; `likely`).
+	// Castle Points; `confirmed`).
 	constexpr unsigned kStanding = 3, kFull = 3, kHalf = 2, kBelowHalf = 1, kNoStatus = 1, kRaised = 7;
 	struct PpStep {
 		int most;
@@ -176,7 +176,7 @@ Result<std::uint16_t> awardCastlePoints(script::ScriptState &s, const script::In
 			continue;
 		}
 		award += kStanding;
-		award += c.hp == c.maxHp ? kFull : 2u * c.hp >= c.maxHp ? kHalf : kBelowHalf;
+		award += c.hp == c.maxHp ? kFull : c.hp >= c.maxHp / 2u ? kHalf : kBelowHalf;
 		award += c.status == 0 ? kNoStatus : 0;
 	}
 	const auto step = std::ranges::find_if(kPpSteps, [&](const PpStep &p) { return used <= p.most; });

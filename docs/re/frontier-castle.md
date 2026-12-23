@@ -54,8 +54,10 @@ not kept.
 151 copies the three slots entered: each copy loses its held item, and one above level 50 is at 50 with that level's
 experience and its stats worked out again. The real party is not changed, and keeps its items. Only HP and PP carry
 from battle to battle: after each battle won or passed (160 28) a fainted copy has 1 HP, no copy has a status, the PP
-are noted again and the foe's screen's marks are cleared. 152 with 0 notes the PP first. `likely` (the explainer's
-reading). In the engine play gives the copies (`facilityParty`): the HP of a copy brought to 50 stays short of its
+are noted again and the foe's screen's marks are cleared. 152 with 0 notes the PP first. `confirmed` by
+`tools/harness/frontier_castle_award.py`: with 150 giving a level-50 Turtwig, a level-60 Chimchar and a level-40
+Piplup holding Leftovers, the copies are at levels 50, 50 and 40 with no items while the party's Piplup keeps its
+item; and after 160 28 in seven cases the HP, status, PP noted and marks are as above. In the engine play gives the copies (`facilityParty`): the HP of a copy brought to 50 stays short of its
 most by as much as before (`guess`), and its most PP are the moves' own, as play keeps no PP Ups.
 
 ## A new set
@@ -100,7 +102,8 @@ the explainer's reading. 159 draws the next foe the same way, with nothing else 
 | 7, 10, 37, 39 | Rest's reset; Rest's store; the trainers' names; Frontier flag 10 | not yet |
 | 9, 18, 24, 26, 29-36, 41, 42, 44 | the link and partner modes, and unused cases | not made |
 
-All `likely`, from the explainer's reading; not run in the harness yet.
+27 and 28 are `confirmed` (Castle Points; The party's copies); the others are `likely`, from the explainer's reading,
+and not run in the harness yet.
 
 ## The records
 
@@ -112,10 +115,13 @@ the best to it and then writes the CP at it, and sets the mode's bit of + 0x1620
 ## Castle Points
 
 The CP for a battle won (160 27), right after the win: for each copy standing 3, and 3 more at full HP, 2 at half or
-more, else 1, and 1 with no status; for the PP the team used since they were noted, 8 for 5 or less, 6 to 10, 4 to
+more (half being the most HP halved and rounded down), else 1, and 1 with no status; for the PP the team used since they were noted, 8 for 5 or less, 6 to 10, 4 to
 15, else nothing; 7 for each foe whose level was raised; at least 1. The CP rise by it, at most 9999, and so does game
-record 0x41, which the engine does not keep. A Pass gives none. `likely`. PP used is counted as a signed total, so
-PP healed after they were noted count less (`guess`).
+record 0x41, which the engine does not keep. A Pass gives none. `confirmed` by
+`tools/harness/frontier_castle_award.py`, which sets the copies' HP and status, the PP noted and the foe levels, then
+runs 160 27: the CP rose as the rule says in seven cases (25, 29, 35, 29 with every foe lowered, 22, 18, and 1 with
+all fainted), and + 0x12 was set when a copy had fainted. The rounding of half was found there (63 of 127 is half).
+PP used is counted as a signed total, so PP healed after they were noted count less (`guess`; not run).
 
 ## The screens
 

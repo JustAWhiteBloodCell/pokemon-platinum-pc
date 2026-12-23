@@ -215,6 +215,14 @@ void battleAndScreens() {
 			 w.looks == frontier::CastleFoeLooks{});
 	auto reloaded = script::load(script::save(s));
 	PT_CHECK(reloaded && *reloaded == s);
+	// Half is the most HP halved and rounded down: 58 of 117 is half (tools/harness/frontier_castle_award.py), so
+	// 3 + 2 + 1 for copy 0, nothing for the fainted, and 8 for no PP used.
+	w.party[0].hp = 58;
+	w.party[0].maxHp = 117;
+	w.party[1].hp = 0;
+	w.party[2].hp = 0;
+	auto half = frontier::awardCastlePoints(s, &input, w);
+	PT_CHECK(half && *half == 14);
 	// With every copy fainted and over 15 PP used the award is still 1.
 	for (auto &c : w.party) {
 		c.hp = 0;

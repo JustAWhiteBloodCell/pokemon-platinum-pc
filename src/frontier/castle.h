@@ -39,7 +39,7 @@ script::Result<void> newCastleSet(CastleWork &w, std::uint32_t &seed, const scri
 void notePp(CastleWork &w);
 
 // 160 27, the CP for a battle won (frontier-castle.md, Castle Points): each copy standing 3, and 3 more at full HP,
-// 2 at half or more, else 1; 1 with no status; 8, 6 or 4 for the team's PP used up to 5, 10 or 15; 7 a foe raised;
+// 2 at half (the most HP halved, rounded down) or more, else 1; 1 with no status; 8, 6 or 4 for the team's PP used up to 5, 10 or 15; 7 a foe raised;
 // at least 1. A fainted copy sets `w.fainted`. The CP rise by it, at most 9999; returns it.
 script::Result<std::uint16_t> awardCastlePoints(script::ScriptState &s, const script::Input *in, CastleWork &w);
 
