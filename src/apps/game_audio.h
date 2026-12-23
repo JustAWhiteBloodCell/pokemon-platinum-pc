@@ -93,8 +93,13 @@ inline constexpr std::uint16_t kSlopeSound = 0x654;
 [[nodiscard]] std::uint16_t trainerVictory(std::uint8_t trainerClass);
 // The options' Sound value for MONO; 0 is STEREO (options.md).
 inline constexpr std::uint8_t kSoundMono = 1;
-// Frames the field's music fades out over before the next zone's: crossing a border, or through a warp.
-inline constexpr std::uint16_t kBorderFade = 60, kWarpFade = 40;
+// Getting on the bicycle (play-audio.md, The bicycle), and the music of surfing (play-audio.md, Surfing).
+inline constexpr std::uint16_t kBikeSound = 0x618, kSurfMusic = 0x47F;
+// Frames the field's music fades out over before the next (play-audio.md, The field's music): across a border; after a
+// warp, whose fade began before the zone changed; and on or off the bicycle or the water.
+inline constexpr std::uint16_t kBorderFade = 122, kWarpFade = 74, kRideFade = 120;
+// The hours the zones' night music is for: from 20:00 to 3:59.
+inline constexpr std::uint8_t kNightFrom = 20, kNightUntil = 4;
 
 
 // Makes each step's cue from the game, remembering what the step before showed.
@@ -108,9 +113,19 @@ public:
 	[[nodiscard]] AudioCue next(const Game &game, bool stepped, std::span<const std::uint16_t> more = {});
 
 private:
-	std::vector<std::array<std::uint16_t, 2>> zones_;
+	void chooseField(const Game &game, AudioCue &cue);
+	void chooseHeld(const Game &game, AudioCue &cue) const;
+	void movedSounds(const sim::FieldState &state, AudioCue &cue) const;
+	[[nodiscard]] std::uint8_t classOf(std::uint16_t trainer) const;
+
+	std::vector<std::array<std::uint16_t, 2>> zones_;  // each zone's music by day and by night
 	const sim::battle::Data *data_;
 	std::optional<std::uint16_t> zone_;
+	bool night_ = false;    // the player entered the zone by night
+	bool onWater_ = false;  // the player surfs, or gets on the Pokémon to
+	bool surfing_ = false;  // they got on in play, with no warp since: its music plays
+	std::optional<std::uint16_t> music_;  // the field's at the last cue
+	sim::Ride ride_ = sim::Ride::Walk;
 	std::optional<std::uint8_t> starts_;  // the scripts' `musicStarts` at the last cue
 	std::optional<script::SequenceVolume> sequenceVolume_;  // the scripts' at the last cue
 	std::int32_t x_ = 0, z_ = 0;

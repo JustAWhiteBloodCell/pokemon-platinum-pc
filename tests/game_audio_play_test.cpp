@@ -1,7 +1,10 @@
 // What play asks to be heard (docs/design/play-audio.md): the cues of a game stepped from the player's ROM (PT_ROM).
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -37,6 +40,96 @@ void bumps(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions opti
 	std::printf("game_audio_play_test: %zu bumps in %d frames\n", at.size(), kFrames);
 }
 
+using Zones = std::vector<std::array<std::uint16_t, 2>>;
+
+constexpr std::uint16_t kRoute = 342, kTown = 411;
+constexpr std::array<std::int32_t, 2> kAboveTown{111, 861}, kAbovePond{108, 890};
+
+// A zone's music is its night's from 20:00 to 3:59 (tools/harness/audio_field_music.py).
+void night(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
+	PT_CHECK(zones[kRoute][0] != zones[kRoute][1]);
+	options.zone = kRoute;
+	options.at = kAboveTown;
+	struct Hour {
+		std::uint8_t hour;
+		bool night;
+	};
+	for (const Hour h : {Hour{3, true}, Hour{4, false}, Hour{19, false}, Hour{20, true}}) {
+		options.hour = h.hour;
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (game) {
+			apps::AudioCues cues(zones, nullptr);
+			PT_CHECK(cues.next(**game, false).music == zones[kRoute][h.night ? 1 : 0]);
+		}
+	}
+}
+
+// Steps `game` with `input` until the field's music is `music`, at most `frames`: that cue, or none.
+std::optional<apps::AudioCue> until(apps::Game &game, apps::AudioCues &cues, sim::FieldInput input, std::uint16_t music,
+									int frames) {
+	for (int k = 0; k < frames; ++k) {
+		PT_CHECK(game.step(input).has_value());
+		if (auto cue = cues.next(game, true); cue.music == music) {
+			return cue;
+		}
+	}
+	return std::nullopt;
+}
+
+// Walking into another zone fades the music over a border's frames.
+void border(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
+	options.zone = kRoute;
+	options.at = kAboveTown;
+	options.facing = sim::Facing::Down;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	apps::AudioCues cues(zones, nullptr);
+	PT_CHECK(cues.next(**game, false).fade == 0);
+	const auto cue = until(**game, cues, {.dz = 1}, zones[kTown][0], 200);
+	PT_CHECK(cue && cue->fade == apps::kBorderFade);
+}
+
+// Surfing from the pond's edge: the hop's two sounds, and the surfing music in place of the zone's, by a fade.
+void surfing(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
+	constexpr int kFrames = 1500, kPressEvery = 40;
+	options.zone = kTown;
+	options.at = kAbovePond;
+	options.facing = sim::Facing::Down;
+	options.badges = 1u << 3;  // Surf's
+	sim::battle::Battler member;
+	member.species = 387;
+	member.level = 30;
+	member.hp = member.maxHp = 80;
+	member.moves = {57, 0, 0, 0};  // Surf
+	options.party = {member};
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	apps::AudioCues cues(zones, nullptr);
+	std::vector<std::uint16_t> sounds;
+	std::optional<std::uint16_t> fade;
+	for (int k = 0; k < kFrames && (sounds.empty() || sounds.back() != apps::kLandingSound); ++k) {
+		PT_CHECK((*game)->step({}, k % kPressEvery == 0).has_value());
+		const auto cue = cues.next(**game, true);
+		if (cue.music == apps::kSurfMusic && !fade) {
+			fade = cue.fade;
+		}
+		std::ranges::copy_if(cue.sounds, std::back_inserter(sounds),
+							 [](std::uint16_t s) { return s == apps::kJumpSound || s == apps::kLandingSound; });
+	}
+	PT_CHECK((*game)->state().ride == sim::Ride::Surf && fade == apps::kRideFade);
+	PT_CHECK(sounds == (std::vector<std::uint16_t>{apps::kJumpSound, apps::kLandingSound}));
+	// Off again at the pond's edge: the zone's music comes back.
+	const auto off = until(**game, cues, {.dz = -1}, zones[kTown][0], 200);
+	PT_CHECK(off && off->fade == apps::kRideFade && (*game)->state().ride == sim::Ride::Walk);
+}
+
 }  // namespace
 
 int main() {
@@ -52,6 +145,13 @@ int main() {
 		apps::PlayOptions options;
 		options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 		bumps(*image, tree, options);
+		const auto zones = apps::zoneMusic(tree);
+		PT_CHECK(zones.has_value());
+		if (zones) {
+			night(*image, *zones, options);
+			border(*image, *zones, options);
+			surfing(*image, *zones, options);
+		}
 	}
 	return test::finish("game_audio_play_test");
 }

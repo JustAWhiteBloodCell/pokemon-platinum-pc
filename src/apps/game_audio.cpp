@@ -6,7 +6,6 @@
 #include <limits>
 #include <string>
 
-#include "formats/encounters.h"
 #include "sim/options.h"
 
 namespace pt::apps {
@@ -73,44 +72,89 @@ std::uint16_t trainerVictory(std::uint8_t c) {
 	return 0x468;
 }
 
+std::uint8_t AudioCues::classOf(std::uint16_t trainer) const {
+	return data_ != nullptr && trainer < data_->trainers.size() ? data_->trainers[trainer].trainerClass : std::uint8_t{0};
+}
+
+// The field's music: chosen as the player enters the zone, and changed there by the scripts, the bicycle and the water
+// (play-audio.md, The field's music).
+void AudioCues::chooseField(const Game &game, AudioCue &cue) {
+	const sim::FieldState &s = game.state();
+	const script::ScriptState &scripts = game.scripts();
+	const bool entered = zone_ != s.zone;
+	const bool warped = std::abs(s.x - x_) + std::abs(s.z - z_) > 1;
+	const bool onWater = s.ride == sim::Ride::Surf || (scripts.mount && scripts.mount->kind == script::MountKind::Surf);
+	if (entered) {
+		night_ = game.hour() >= kNightFrom || game.hour() < kNightUntil;
+	}
+	surfing_ = onWater && (entered ? surfing_ && !warped : surfing_ || !onWater_);
+	onWater_ = onWater;
+	if (s.zone >= zones_.size() || cue.stopped) {
+		music_.reset();
+		return;
+	}
+	const std::uint16_t held = scripts.heldMusic;  // 703's (script-commands/700-799.md, Command 703)
+	const std::uint16_t zones = held != 0 ? held : zones_[s.zone][night_ ? 1 : 0];
+	cue.music = surfing_ ? kSurfMusic : scripts.music.value_or(zones);
+	if (music_ && music_ != cue.music) {
+		const auto rides = [](std::uint16_t m) { return m == script::kBikeMusic || m == kSurfMusic; };
+		if (entered) {
+			cue.fade = warped ? kWarpFade : kBorderFade;
+		} else if (rides(*music_) || rides(*cue.music)) {
+			cue.fade = kRideFade;
+		}
+	}
+	music_ = cue.music;
+}
+
+// The music that holds the field's: a battle's.
+void AudioCues::chooseHeld(const Game &game, AudioCue &cue) const {
+	if (const auto &battle = game.battle()) {
+		const std::uint16_t trainer = game.wild().trainer;
+		const bool won = battle->over && !battle->ran && battle->battlers[1].hp == 0;
+		if (trainer == 0) {
+			cue.battle = won ? kWildVictory : kWildBattleMusic;
+		} else {
+			cue.battle = won ? trainerVictory(classOf(trainer)) : trainerBattleMusic(classOf(trainer));
+		}
+	}
+}
+
+void AudioCues::movedSounds(const sim::FieldState &s, AudioCue &cue) const {
+	using sim::Motion;
+	const auto hops = [](Motion m) { return m == Motion::Jump || m == Motion::Hop; };
+	if (s.motion == Motion::Bump && motion_ != Motion::Bump) {
+		cue.sounds.push_back(kBumpSound);
+	}
+	if ((s.motion == Motion::Slide || s.motion == Motion::Slope) && s.frame == 0) {
+		cue.sounds.push_back(kSlopeSound);
+	}
+	if (hops(s.motion) && s.frame == kJumpSoundFrame) {
+		cue.sounds.push_back(kJumpSound);
+	}
+	if (hops(motion_) && !hops(s.motion)) {
+		cue.sounds.push_back(kLandingSound);
+	}
+	if (zone_ && s.ride == sim::Ride::Bike && ride_ != sim::Ride::Bike) {
+		cue.sounds.push_back(kBikeSound);
+	}
+}
+
 AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::uint16_t> more) {
 	AudioCue cue;
 	const sim::FieldState &s = game.state();
 	cue.stopped = game.scripts().musicStopped;
 	cue.restart = starts_ && *starts_ != game.scripts().musicStarts;
 	starts_ = game.scripts().musicStarts;
-	if (s.zone < zones_.size() && !cue.stopped) {
-		const std::uint16_t held = game.scripts().heldMusic;  // 703's (script-commands/700-799.md, Command 703)
-		cue.music = game.scripts().music.value_or(held != 0 ? held : zones_[s.zone][0]);
-		if (zone_ && *zone_ < zones_.size() && zones_[*zone_][0] != *cue.music) {
-			const bool warped = std::abs(s.x - x_) + std::abs(s.z - z_) > 1;
-			cue.fade = warped ? kWarpFade : kBorderFade;
-		}
-	}
-	if (const auto &battle = game.battle()) {
-		const bool trainer = game.wild().trainer != 0 && data_ != nullptr && game.wild().trainer < data_->trainers.size();
-		const std::uint8_t c = trainer ? data_->trainers[game.wild().trainer].trainerClass : 0;
-		const bool won = battle->over && !battle->ran && battle->battlers[1].hp == 0;
-		cue.battle = won ? (trainer ? trainerVictory(c) : kWildVictory) : (trainer ? trainerBattleMusic(c) : kWildBattleMusic);
-	}
+	chooseField(game, cue);
+	chooseHeld(game, cue);
 	if (stepped) {
 		cue.sounds = game.heard().sounds;
 		cue.stoppedSounds = game.heard().stopped;
 		for (const std::uint16_t species : game.heard().cries) {
 			cue.cries.push_back({species});
 		}
-		if (s.motion == sim::Motion::Bump && motion_ != sim::Motion::Bump) {
-			cue.sounds.push_back(kBumpSound);
-		}
-		if ((s.motion == sim::Motion::Slide || s.motion == sim::Motion::Slope) && s.frame == 0) {
-			cue.sounds.push_back(kSlopeSound);
-		}
-		if (s.motion == sim::Motion::Jump && s.frame == kJumpSoundFrame) {
-			cue.sounds.push_back(kJumpSound);
-		}
-		if (motion_ == sim::Motion::Jump && s.motion != sim::Motion::Jump) {
-			cue.sounds.push_back(kLandingSound);
-		}
+		movedSounds(s, cue);
 	}
 	cue.sounds.insert(cue.sounds.end(), more.begin(), more.end());
 	cue.paused = game.scripts().musicPaused;
@@ -125,6 +169,7 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 	x_ = s.x;
 	z_ = s.z;
 	motion_ = s.motion;
+	ride_ = s.ride;
 	return cue;
 }
 
@@ -203,9 +248,12 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 	}
 	if (cue.music && cue.music != music_) {
 		music_ = cue.music;
-		// The music before fades out, then the new one starts from the render that ends the fade.
-		fadeTotal_ = field_ ? static_cast<std::uint64_t>(cue.fade * audio::kSampleRate / kFramesPerSecond) : 0;
-		fadeLeft_ = fadeTotal_;
+		// The music before fades out, then the new one starts from the render that ends the fade. A change while it
+		// fades goes on with that fade.
+		if (fadeLeft_ == 0 || cue.fade == 0) {
+			fadeTotal_ = field_ ? static_cast<std::uint64_t>(cue.fade * audio::kSampleRate / kFramesPerSecond) : 0;
+			fadeLeft_ = fadeTotal_;
+		}
 		if (fadeTotal_ == 0) {
 			auto made = voice(*cue.music);
 			if (!made) {

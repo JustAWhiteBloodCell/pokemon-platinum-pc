@@ -6,12 +6,12 @@
 
 ## The kinds of sound
 
-The README counts these 27 kinds of sound the game plays: 18 are played, 9 are not (2026-12-23).
+The README counts these 27 kinds of sound the game plays: 20 are played, 7 are not (2026-12-23).
 
 | | Kind | Where |
 |---|---|---|
-| 1 | The zones' music by day | Cues |
-| 2 | Its fades between zones | Cues |
+| 1 | The zones' music by day | The field's music |
+| 2 | Its fades between zones | The field's music |
 | 3 | A wild battle's music | What the game plays |
 | 4 | A trainer battle's music, by class | What the game plays |
 | 5 | The victories' music | What the game plays |
@@ -30,9 +30,9 @@ The README counts these 27 kinds of sound the game plays: 18 are played, 9 are n
 | 18 | The options' MONO | Mono |
 | 19 | Missing: the scripts' menus (YES/NO, choices, lists; O50) | |
 | 20 | Missing: a trainer's music as they see the player (command 234) | |
-| 21 | Missing: the zones' music by night (O55) | |
+| 21 | The zones' music by night | The field's music |
 | 22 | Missing: the bicycle's music across zones | |
-| 23 | Missing: the surfing music | |
+| 23 | The surfing music | The field's music |
 | 24 | Missing: the special battles' music (legendary Pokémon) | |
 | 25 | Missing: a move's stopped and replayed sounds | |
 | 26 | Missing: the forms' cries | |
@@ -42,14 +42,12 @@ The README counts these 27 kinds of sound the game plays: 18 are played, 9 are n
 
 After each step, `apps::AudioCues::next` reads the game and what it showed the step before:
 
-- the field's music: the day music word of the zone's record in the zone table (+0x0A); when it differs from the
-  zone before's, the old music fades out first, over 40 frames after a warp (the player moved more than a tile) and
-  60 after a walk across a border;
+- the field's music and the frames the one before fades out over first (The field's music, below);
 - the battle's music while a battle is on: a wild battle's 1116; a trainer battle's by the trainer's class
   (`apps::trainerBattleMusic`); once the enemy has fainted, the victory: 1127 for a wild battle, by class for a
   trainer (`apps::trainerVictory`);
 - the sounds of the step: those the game asked for (`Game::heard`: the scripts' command 73, the page sound), 1537 as
-  each bump begins, and the menus' (`FieldMenus::sounds`);
+  each bump begins, the hops' and the bicycle's, and the menus' (`FieldMenus::sounds`);
 - the cries of the step (`Game::heard().cries`: the scripts' cry commands), each `audio::loadCry`: sequence 2 with the
   species' bank, on that sequence's player ([sound.md](../re/sound.md), Cries). A note of length 0 on a wave that
   plays once holds its track until the wave ends, so a cry plays out whole.
@@ -91,11 +89,6 @@ repeats the last one asked for, which the cue does not carry again.
 word +0x00 bit 0 set while one plays, +0x0C its sequence number (`confirmed`: the numbers match the sounds started in
 each run below, and the field's music matches the zone's record).
 
-- Field music: on Route 201 (zone 342) 1021 plays, the record's +0x0A word; in the player's house (412, 415) 1004
-  is loaded (`tools/harness/audio_zone.py`), the +0x0A word, not the +0x0C one. `likely`: writing another sequence
-  into zone 334's record before walking into it changed nothing, so what the border walk reads is not proven. The
-  +0x0C word as the night's music (20:00 to 3:59), the fades of 60 and 40 frames, and what plays after a battle are
-  the explainer's reading, not run (`likely`; `guess` for after a battle); the engine's clock stays at noon.
 - Battles: stepping into Route 201's grass starts 1116 while 1021 stays in its player (held); the first trainer
   battle's states play 1124, which the class table gives the rival's class. The other classes' music and every
   victory are the explainer's reading of the game's tables (`likely`, not run).
@@ -104,6 +97,29 @@ each run below, and the field's music matches the zone's record).
   the first gap too, and each plays it (`game_audio_play_test`).
 - Menus: X opens the field menu with 1533; moving its cursor plays 1504; choosing an entry (Exit too) plays 1500; in
   the party screen, moving the cursor and going back play 1500; B closing the field menu plays none.
+
+### The field's music
+
+`confirmed` by `tools/harness/audio_field_music.py`, from the house, by a script of its own for each case. A change
+fades the old music out to its end and then starts the new; the same music goes on.
+
+| What | The music | The old one's end, in frames |
+|---|---|---|
+| Walking into a zone | the zone's | 122 after the zone changes |
+| A warp | the zone's | 68 after the zone changes, the new one 6 later: the fade begins with the warp |
+| 80 (script-commands/000-099.md, Command 80) | its sequence, until the zone changes | at once |
+| Getting on the bicycle, by 200 or Y | 1560 (a sound) at once, then 1152 until the zone changes, though the player rides on | 120 |
+| Surfing (192) | 1151 as the hop begins, across borders too, until a warp or the shore | about 122, from the command |
+| Off the bicycle or the water | the zone's | about 120, off the water from the landing |
+
+- A zone's music is the word at +0x0A of its record, or the one at +0x0C from 20:00 to 3:59. The hour of the entry
+  picks it: 20:00 coming while the player stays in the zone changes nothing. 3:00, 4:00, 19:00 and 20:00 were run into
+  Route 201.
+- The hops on and off the water play 1547 as they begin and 1607 as they land, as a ledge's do.
+- The engine has one length of fade for each: `kBorderFade`, `kWarpFade` (a fade of 74 from the entry, as the warp has
+  none in play: O70) and `kRideFade`.
+- Not run: the music the story gives a zone in place of its own, but 703's.
+- In play 80's music and the bicycle's go on into the next zone (O112).
 
 ### Cries
 
@@ -144,7 +160,7 @@ own timing against the game's. A double battle's moves ask for theirs the same w
 side. `battle_screen_test` checks the split on a synthetic script, and in play that Tackle's
 line asks for its sound with the scene on and none with it off.
 
-Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, special battles' music (legendary Pokémon), surfing and cycling music, the scripts' own music commands.
+Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, special battles' music (legendary Pokémon).
 
 ### Hits
 
@@ -205,7 +221,8 @@ the audio threads from those runs and from every exit.
 
 `tests/game_audio_test.cpp`: the classes' music and victories; with `PT_ROM`, the zones' music read; Route 201's
 music renders sound; asking for it again gives the same samples as never asking again; the page sound plays on its
-own player (4, the music's is 1), ends, and the music goes on; a border's fade keeps the old music for half a second
-and then plays the new; a battle, and a jingle with the cue's pause, hold the field's music, which then goes on as if there had been none; an
+own player (4, the music's is 1), ends, and the music goes on; a border's fade keeps the old music for a second and
+a half and then plays the new; a battle, and a jingle with the cue's pause, hold the field's music, which then goes on as if there had been none; an
 unknown sequence is an error; the speaker quits SDL's audio as it goes, and a muted one starts none (SDL's dummy
-driver). `tests/game_audio_play_test.cpp` steps a game from the ROM and checks the cues it gives. `field_menu_test` checks the menus' sounds. Not heard by a person.
+driver). `tests/game_audio_play_test.cpp` steps a game from the ROM and checks the cues it gives:
+the bumps, the music by the hour, a border's fade, and surfing on and off a pond. `field_menu_test` checks the menus' sounds. Not heard by a person.

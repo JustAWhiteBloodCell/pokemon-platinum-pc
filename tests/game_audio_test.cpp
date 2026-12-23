@@ -42,8 +42,9 @@ void music2(const fs::Tree &tree, std::uint16_t first, std::uint16_t second) {
 	std::vector<std::int16_t> x(second1), y(second1);
 	PT_CHECK(a->hear({first, 0, std::nullopt, {}}) && a->render(x));
 	PT_CHECK(a->hear({second, apps::kBorderFade, std::nullopt, {}}) && a->music() == second && a->playing(1) == first);
-	std::vector<std::int16_t> half(audio::kSampleRate / 2 * 2);  // half a second: the 60 frames are not over
+	std::vector<std::int16_t> half(audio::kSampleRate / 2 * 2);  // half a second: the 122 frames are not over
 	PT_CHECK(a->render(half) && a->playing(1) == first);
+	PT_CHECK(a->hear({second, 0, std::nullopt, {}}) && a->render(x) && a->playing(1) == first);
 	PT_CHECK(a->render(x) && a->playing(1) == second);
 	// A battle holds the field's music: after it, the music goes on as if it had not been.
 	PT_CHECK(b->hear({first, 0, std::nullopt, {}}) && b->render(x));
