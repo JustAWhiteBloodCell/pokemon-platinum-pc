@@ -403,6 +403,53 @@ void geonet(const rom::Image &image) {
 	std::printf("field_menu_test: 517's Geonet registers a place and closes from the globe\n");
 }
 
+// 278's contest record in play (field-menus.md, The contest record): drawn over the field until A closes it and the
+// script's screen; its numbers are the counts given, at most four digits each.
+void contestRecord(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.scripts.screen = script::Screen::ContestRecord;
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	std::vector<std::string> errors;
+	const auto press = [&](std::optional<input::Action> a) {
+		input::Actions pressed;
+		if (a) {
+			pressed.set(static_cast<std::size_t>(*a));
+		}
+		return apps::stepMenusInPlay(*menus, **game, pressed, {}, errors);
+	};
+	PT_CHECK((*game)->step({}).has_value() && (*game)->scripts().screen);  // served
+	PT_CHECK(press(std::nullopt) && menus->contestRecordOpen());
+	PT_CHECK(press(input::Action::Up) && menus->contestRecordOpen());
+	PT_CHECK(press(input::Action::Confirm) && !menus->contestRecordOpen() && !(*game)->scripts().screen);
+	PT_CHECK(errors.empty() && !press(std::nullopt));
+	// The picture: a count changes only its own cell; past 9999 it shows 9999.
+	auto menu = apps::readMenuArt(tree);
+	auto textArt = apps::readMessageArt(tree);
+	auto naming = apps::readNamingArt(tree);
+	auto file = tree.member(apps::kBankArchive, apps::kRecordBank);
+	auto bank = file && naming ? formats::readBank(*file, naming->font.glyphs.size()) : std::unexpected(rom::Error{});
+	PT_CHECK(menu && textArt && naming && bank);
+	if (menu && textArt && naming && bank) {
+		apps::ContestRecordCounts counts{};
+		const auto zero = apps::contestRecordPicture(*menu, *textArt, naming->font, *bank, {}, counts);
+		counts[19] = 60000;
+		const auto most = apps::contestRecordPicture(*menu, *textArt, naming->font, *bank, {}, counts);
+		counts[19] = apps::kRecordMost;
+		PT_CHECK(zero.extent.width == (apps::kRecordColumns + 2) * 8 && zero.rgba != most.rgba);
+		PT_CHECK(apps::contestRecordPicture(*menu, *textArt, naming->font, *bank, {}, counts).rgba == most.rgba);
+	}
+	std::printf("field_menu_test: 278's contest record shows over the field until A\n");
+}
+
 // The Pokédex in play (pokedex-screen.md): given, it is the menu's first entry; Confirm opens the list page over the
 // whole screen, Confirm on Turtwig its entry page, Right its area page, Right again its size page, Left back each time,
 // Cancel goes back to the list and then to the menu. Each page is drawn as dexListPicture, dexEntryPicture,

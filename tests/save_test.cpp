@@ -180,6 +180,7 @@ void writes() {
 	s->stoneWord = {0x12B, 0x12C, 0xFFFF};
 	s->geonet[formats::geonetCountryAt] = 1;
 	s->geonet[formats::geonetMarksAt] = 3;
+	s->contestRecord[19] = 404;
 	s->watch.front() = 0x03;  // the Pokétch's section 5, as stored
 	s->watch.back() = 0xA5;
 	s->groups[5] = formats::GroupRecord{{0x12C, 0xFFFF}, {0x130, 0xFFFF}, 1, 2, 0x12345678, 0x9ABCDEF0};
@@ -258,6 +259,7 @@ void writes() {
 			 rom::Bytes(*out)[kLastGroup + 0x21] == 2 && rom::le32(rom::Bytes(*out), kLastGroup + 0x24) == 0x12345678 &&
 			 rom::le32(rom::Bytes(*out), kLastGroup + 0x28) == 0x9ABCDEF0);
 	PT_CHECK(r->phraseWallpapers == 0x81 && rom::Bytes(*out)[saveBlockOffset[1] + 0x121C6] == 0x81);
+	PT_CHECK(r->contestRecord == s->contestRecord && rom::le16(rom::Bytes(*out), formats::contestRecordAt + 38) == 404);
 	PT_CHECK(r->geonet == s->geonet && rom::Bytes(*out)[formats::geonetAt + formats::geonetCountryAt] == 1);
 	PT_CHECK(r->stoneWord == s->stoneWord && rom::le16(rom::Bytes(*out), 0x27F8) == 0x12B &&
 			 rom::le16(rom::Bytes(*out), 0x27FA) == 0x12C);

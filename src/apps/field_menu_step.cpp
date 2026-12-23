@@ -53,11 +53,15 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	openTownMapView(game);
 	openBagPick(game);
 	openGeonet(game);
+	openContestRecord(game);
 	if (townMap_) {
 		return stepTownMapOpen(pressed, held);
 	}
 	if (geonet_) {
 		return stepGeonet(pressed, held);
+	}
+	if (recordPicture_) {
+		return stepContestRecord(pressed);
 	}
 	takeParty(game);
 	openScreens(game);

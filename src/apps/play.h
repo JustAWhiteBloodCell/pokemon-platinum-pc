@@ -158,6 +158,8 @@ public:
 	// checked against the group records (script::groupNamed). Refused with no such screen open or a name too long.
 	[[nodiscard]] rom::Result<void> nameGroup(const std::vector<std::uint16_t> &name);
 	// 517's Geonet closes, with the place registered on it if one was (script::geonetClosed).
+	// 278's contest record closes (field-menus.md, The contest record).
+	[[nodiscard]] rom::Result<void> closeContestRecord();
 	[[nodiscard]] rom::Result<void> closeGeonet(std::optional<std::pair<std::uint8_t, std::uint8_t>> registered);
 	// The species the Battle Frontier does not take (ARM9's list, field-menus.md, The Tower's team pick).
 	std::span<const std::uint16_t> frontierBanned() const { return frontierBanned_; }

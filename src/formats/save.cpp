@@ -123,6 +123,7 @@ Result<std::array<SaveFooter, 2>> readHalf(Bytes chip, std::size_t half) {
 
 // Block 0's fields, from its bytes without the footer.
 static_assert(geonetAt + geonetBytes <= saveBlockSize[0] - saveFooterSize);
+static_assert(contestRecordAt + 2 * contestRecordCounts <= saveBlockSize[0] - saveFooterSize);
 
 Result<void> readBlockInto(Bytes b, Save &s) {
 	if (b.size() < saveBlockSize[0] - saveFooterSize)
@@ -238,6 +239,8 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	for (std::size_t i = 0; i < s.stoneWord.size(); ++i)
 		s.stoneWord[i] = le16(b, stoneWordAt + 2 * i);
 	std::copy_n(b.begin() + geonetAt, geonetBytes, s.geonet.begin());
+	for (std::size_t i = 0; i < s.contestRecord.size(); ++i)
+		s.contestRecord[i] = le16(b, contestRecordAt + 2 * i);
 	std::uint32_t count = le32(b, partyCountAt);
 	if (count > partyMax)
 		return fail(std::format("save: a party of {}", count));
@@ -681,6 +684,8 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	for (std::size_t i = 0; i < s.stoneWord.size(); ++i)
 		put16(b + stoneWordAt + 2 * i, s.stoneWord[i]);
 	std::ranges::copy(s.geonet, b + geonetAt);
+	for (std::size_t i = 0; i < s.contestRecord.size(); ++i)
+		put16(b + contestRecordAt + 2 * i, s.contestRecord[i]);
 	put32(b + partyCountAt, static_cast<std::uint32_t>(s.party.size()));
 	// An empty slot holds an all-zero entry, encrypted (saves.md, Empty slots).
 	for (std::size_t i = 0; i < partyMax; ++i) {

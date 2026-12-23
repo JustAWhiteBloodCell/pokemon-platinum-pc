@@ -231,6 +231,8 @@ void writeDaily(std::uint8_t *block0, const Save &s);
 inline constexpr std::size_t watchAt = 0x1160, watchBytes = 0x118;
 // Save section 30, Geonet (saves.md): its place in block 0 and its length, to section 31; its fields.
 inline constexpr std::size_t geonetAt = 0xA4C0, geonetBytes = 0x1000;
+// Save section 33 (block 0 + 0xCE80): the link contest record, a u16 by category (5) and place (4), category first.
+inline constexpr std::size_t contestRecordAt = 0xCE80, contestRecordCounts = 20;
 inline constexpr std::size_t geonetCountryAt = 5, geonetRegionAt = 6, geonetMarksAt = 7, geonetCountryMarks = 16;
 Result<void> readWatch(Bytes block0, Save &s);
 void writeWatch(std::uint8_t *block0, const Save &s);
@@ -409,6 +411,8 @@ struct Save {
 	// region, then from geonetMarksAt geonetCountryMarks bytes a country from country 1, a 2-bit mark a region, low
 	// bits first. Written back.
 	std::array<std::uint8_t, geonetBytes> geonet{};
+	// Section 33, the link contest record (saves.md): read by 278, written back.
+	std::array<std::uint16_t, contestRecordCounts> contestRecord{};
 	// Section 5, the Pokétch, as stored (readWatch); written back.
 	std::array<std::uint8_t, watchBytes> watch{};
 	std::vector<PartyMember> party;

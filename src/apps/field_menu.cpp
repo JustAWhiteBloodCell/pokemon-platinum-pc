@@ -457,6 +457,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	if (menus.takeBoxesEnded()) {
 		failed(game.closeBoxes());
 	}
+	if (menus.takeContestRecordClosed()) {
+		failed(game.closeContestRecord());
+	}
 	if (auto geonet = menus.takeGeonetEnded()) {
 		failed(game.closeGeonet(*geonet));
 	}

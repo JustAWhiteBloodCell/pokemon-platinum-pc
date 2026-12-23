@@ -203,6 +203,18 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		overlays_.push_back({{0, 0}, {kScreenWidth, kScreenHeight}, learnTexture_.get()});
 		return {};
 	}
+	if (recordPicture_) {
+		if (!recordTexture_) {
+			if (auto kept = keep(renderer, recordTexture_, *recordPicture_); !kept) {
+				return std::unexpected(kept.error());
+			}
+		}
+		const render::Extent size = recordPicture_->extent;
+		overlays_.push_back({{static_cast<float>(kRecordAt[0]), static_cast<float>(kRecordAt[1])},
+							 {static_cast<float>(size.width), static_cast<float>(size.height)},
+							 recordTexture_.get()});
+		return {};
+	}
 	if (geonet_ && geonetArt_) {
 		const GeonetLook look{&*geonetArt_, &menu_, &text_, &font_, yes_, no_};
 		if (auto kept = keep(renderer, geonetTexture_, geonetPicture(look, *geonet_)); !kept) {

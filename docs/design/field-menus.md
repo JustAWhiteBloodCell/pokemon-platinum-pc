@@ -13,7 +13,7 @@ The README counts the screens `script::Screen` names (19) that play draws and se
 579's word and 580's two words (the same screen), 299's autograph, 428's hatch, 176's game clear, 548's
 move-learning screen, 171's boxes in modes 0 and 1 ([boxes](boxes.md)), 170's Town Map to look at
 ([town-map](town-map.md), In play) and 376's two bags, for a mulch and for a berry ([pocket-screen](pocket-screen.md),
-Picking for a script), 541's group name (The group name) and 517's Geonet (Geonet), 14. `apps::serveAtOnce` closes the others
+Picking for a script), 541's group name (The group name), 517's Geonet (Geonet) and 278's contest record (The contest record), 15. `apps::serveAtOnce` closes the others
 in the frame they open.
 
 Positions are on the DS's upper screen, in 8-pixel tiles of BG layer 3. Where a claim says `likely`, it is the explainer
@@ -996,6 +996,20 @@ tiles (the place window at (2, 1), the menu at (19, 11), the lists at (3, 2) wit
 the message box, and on the globe the place line (entry 13, then the country and region). The globe the game shows
 on its lower screen is not drawn (O242). `field_menu_test` registers the first country in play and checks the record
 and the screen closing.
+
+### The contest record
+
+Command 278 (script-commands/200-299.md, Commands 278 and 634), from the sign in the Contest Hall, shows the player's
+link contest record over the field in one window until A or B (`field_menu_record.cpp`). The window is at tile (1, 3),
+30 x 17, in the menus' frame; the texts are bank 208's in the message font and the message box's letter colours,
+printed whole: the title with the player's name centred at x 120, entry 1 under it, the five categories' names
+(entries 2-6) at x 8 from y 56, 16 apart, the four places' headings (entries 7-10) ending at x 112, 152, 192 and 232
+on y 40, and each count (entry 11 + 4 x category + place, its buffer the number, at most 9999) ending at its column on
+its category's row. The counts are save section 33's (saves.md), read from the save play started from. The explainer
+read the layout from overlay 6's tables (`likely`); the screenshot `tools/harness/menu_contest_record.py` takes of 278
+with counts 1-404 written to section 33 matches `contestRecordPicture` at 0 px inside the frame, compared by hand in
+5-bit colour.
+Nothing is written. `field_menu_test` opens and closes it in play and checks a count's cell.
 
 ## Signboard
 

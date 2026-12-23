@@ -255,6 +255,7 @@ void playersRom() {
 	bagPick(*image);
 	groupName(*image);
 	geonet(*image);
+	contestRecord(*image);
 	hatchInPlay(*image, false);
 	hatchInPlay(*image, true);
 	contestInPlay(*image);

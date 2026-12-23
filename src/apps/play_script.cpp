@@ -769,6 +769,14 @@ rom::Result<void> Game::closeBagPick(std::uint16_t item) {
 	return {};
 }
 
+rom::Result<void> Game::closeContestRecord() {
+	if (scripts_.screen != script::Screen::ContestRecord) {
+		return std::unexpected(Error{"no contest record is open"});
+	}
+	scripts_.screen.reset();
+	return {};
+}
+
 rom::Result<void> Game::closeTownMapView() {
 	if (scripts_.screen != script::Screen::TownMapView) {
 		return std::unexpected(Error{"no Town Map to look at is open"});
