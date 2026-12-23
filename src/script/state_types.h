@@ -313,6 +313,7 @@ struct FrontierClears {
 	std::uint8_t castle = 0;  // bits of section 23 + 0x1620
 	std::uint8_t castleSet = 0;  // bits of + 0x1620 the Castle's store set (frontier-castle.md, The records)
 	std::uint8_t arcade = 0;  // bits of section 23 + 0x1624
+	std::uint8_t arcadeSet = 0;  // bits of + 0x1624 the Arcade's save set (frontier-arcade.md, The records)
 	// Records the Battle Tower's set end wrote (script-commands/400-499.md, Command 477), over the bits above.
 	std::array<std::optional<std::uint16_t>, kFrontierRecordIds> values{};
 	bool operator==(const FrontierClears &) const = default;

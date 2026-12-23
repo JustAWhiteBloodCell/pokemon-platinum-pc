@@ -84,8 +84,14 @@ void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s);
 // A facility's foe member, and the Battle Castle's part of the Frontier's state (state_castle.cpp).
 void putMon(std::vector<std::uint8_t> &out, const TowerFoeMon &p);
 void getMon(Reader &r, TowerFoeMon &p);
+// A copy of a party member (Battle Castle, Arcade); getMember is false for a bad mark.
+void putMember(std::vector<std::uint8_t> &out, const FacilityMember &p);
+bool getMember(Reader &r, FacilityMember &p);
 void putCastle(std::vector<std::uint8_t> &out, const frontier::State &f);
 Result<void> getCastle(Reader &r, frontier::State &f);
+// The Battle Arcade's work block (state_arcade.cpp).
+void putArcade(std::vector<std::uint8_t> &out, const frontier::State &f);
+Result<void> getArcade(Reader &r, frontier::State &f);
 Result<void> loadFrontier(Reader &r, ScriptState &s);
 
 }  // namespace pt::script::state_parts

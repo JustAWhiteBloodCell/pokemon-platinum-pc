@@ -1,8 +1,8 @@
 """A new Battle Castle set (frontier-castle.md, A new set), from the house state of script_commands.py: the test-bed
 script runs 504 and 708 11 (the Castle's scene) with 0x4003 (resume) 0, 0x40BD the mode and the party slots 0, 1, 2
 in 0x4002, 0x4005 and 0x4006. The field generator is pinned as 152 starts its trainers (0x022365A0). After the
-scene's first commands the work block W (its address at 0x02241AC8) is read and checked against the explainer's
-reading (castle-cmds.txt, castle-battle-setup.txt):
+scene's first commands the work block W (its address at 0x02241AC8) is read and checked against the rules of
+frontier-castle.md, A new set:
 - the mode W + 0x10, battle W + 0x11, streak W + 0x14 and sets W + 0x16 are 0, the slots W + 0x24 are 0, 1, 2;
 - the 14 trainers W + 0x30: one draw each in the Factory's ranges (set 0: 0-99, the seventh 100-119), drawn again
   when equal to an earlier one;

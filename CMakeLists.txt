@@ -126,6 +126,9 @@ add_test(NAME frontier_factory COMMAND frontier_factory_test)
 add_executable(frontier_castle_test tests/frontier_castle_test.cpp)
 target_link_libraries(frontier_castle_test PRIVATE pt_frontier pt_fs)
 add_test(NAME frontier_castle COMMAND frontier_castle_test)
+add_executable(frontier_arcade_test tests/frontier_arcade_test.cpp)
+target_link_libraries(frontier_arcade_test PRIVATE pt_frontier pt_fs)
+add_test(NAME frontier_arcade COMMAND frontier_arcade_test)
 add_executable(frontier_text_test tests/frontier_text_test.cpp)
 target_link_libraries(frontier_text_test PRIVATE pt_frontier)
 add_test(NAME frontier_text COMMAND frontier_text_test)
@@ -136,7 +139,7 @@ add_executable(frontier_screen_test tests/frontier_screen_test.cpp)
 target_link_libraries(frontier_screen_test PRIVATE pt_frontier)
 add_test(NAME frontier_screen COMMAND frontier_screen_test)
 # Running the game's scripts: contexts, variables, flags and command meanings (docs/design/script-runner.md).
-add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp src/script/state_frontier.cpp src/script/state_castle.cpp src/script/state_items.cpp
+add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp src/script/state_frontier.cpp src/script/state_castle.cpp src/script/state_arcade.cpp src/script/state_items.cpp
 	src/script/state_screens.cpp src/script/state_ribbons.cpp src/script/state_records.cpp src/script/runner.cpp src/script/command_parts.cpp
 	src/script/commands.cpp src/script/commands_sound.cpp src/script/commands_text.cpp src/script/commands_menu.cpp
 	src/script/commands_buffer.cpp src/script/commands_money.cpp src/script/commands_people.cpp
@@ -150,6 +153,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata pt_frontier_formats pt_watch)
 # The Battle Frontier's script engine (docs/re/frontier-scripts.md).
 add_library(pt_frontier STATIC src/frontier/engine.cpp src/frontier/facility.cpp src/frontier/castle.cpp src/frontier/castle_screens.cpp
+	src/frontier/arcade.cpp src/frontier/commands_arcade.cpp
 	src/frontier/commands_castle.cpp src/frontier/commands_flow.cpp src/frontier/commands_scene.cpp
 	src/frontier/animations.cpp src/frontier/commands_tower.cpp src/frontier/commands_factory.cpp src/frontier/factory.cpp
 	src/frontier/commands_text.cpp src/frontier/commands_effects.cpp

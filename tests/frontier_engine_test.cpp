@@ -106,12 +106,12 @@ void refusals() {
 	script::ScriptState field;
 	// A command with no meaning yet stops the frame there, naming it.
 	Asm unknown;
-	unknown.op(command::kSet).h(kLocal0).h(1).op(57).op(command::kEnd);
+	unknown.op(command::kSet).h(kLocal0).h(1).op(171).op(command::kEnd);
 	const Blob u = unknown.done();
 	auto state = begin(0, {}, u);
 	PT_CHECK(state.has_value());
 	auto ran = step(*state, field, commands, u);
-	PT_CHECK(!ran && ran.error().unknown && ran.error().command == 57 && state->contexts[0].locals[0] == 1);
+	PT_CHECK(!ran && ran.error().unknown && ran.error().command == 171 && state->contexts[0].locals[0] == 1);
 	// A v operand that names no variable, a condition past the table, a return with no call.
 	for (const Blob &bad : {Asm{}.op(command::kSet).h(0x4000).h(1).op(command::kEnd).done(),
 	                        Asm{}.op(command::kJumpIf).u8(6).to("x").at("x").op(command::kEnd).done(),

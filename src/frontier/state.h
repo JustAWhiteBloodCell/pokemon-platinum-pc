@@ -119,6 +119,7 @@ enum class WordKind : std::uint8_t {
 	MoveName = 4,     // 125: message bank 647, entry `value`
 	SpeciesName = 5,  // 126: message bank 412, entry `value`, with `form` and `count` (a `guess`: gender and number)
 	Bank624Entry = 6, // 127: message bank 624, entry `value`
+	ItemName = 7,     // 121: message bank 392, entry `value`
 };
 struct Word {
 	WordKind kind = WordKind::None;
@@ -276,6 +277,33 @@ struct CastleWork {
 	bool operator==(const CastleWork &) const = default;
 };
 
+// The Battle Arcade's work block W (frontier-arcade.md, The work block), from 184 until 186; its offsets in the
+// comments. The board (195) and the panels (197) are not made yet, so `panel` stays kNoPanel.
+inline constexpr std::size_t kArcadeTrainers = 14, kArcadeTeam = 3;
+inline constexpr std::uint8_t kNoPanel = 32;
+struct ArcadeWork {
+	std::uint8_t mode = 0;           // + 0x10: 0 single, 1 double (the field's variable 0x40BE)
+	std::uint8_t battle = 0;         // + 0x11: the battle in the set, from 0
+	bool random = false;             // + 0x12: the next board's cursor jumps at random
+	std::uint8_t panel = kNoPanel;   // + 0x13: the board's landed panel
+	std::uint16_t streak = 0;        // + 0x18
+	std::uint16_t setsCleared = 0;   // + 0x1A: at most 8
+	std::uint8_t speed = 0;          // + 0x1C: the board's cursor speed, 0-7
+	std::uint8_t score = 0;          // + 0x1D: picks the board's row of weights, 0-24
+	bool announced = false;          // + 0x1E: 191 51 gives it, then sets it
+	bool noEffect = false;           // + 0x1F: the landed panel changed nothing
+	bool won = false;                // + 0x28: the last battle's, 1 won
+	bool setWon = false;             // + 0x2F: 191 22 sets it; the save's "the streak goes on" bit
+	std::array<std::uint8_t, kArcadeTeam> slots{};                // the party's slots entered
+	std::array<std::uint16_t, kArcadeTeam> heldBefore{};          // + 0x412: the slots' held items at 184
+	std::array<std::uint16_t, kArcadeTrainers> trainers{};        // + 0x78
+	std::array<std::uint16_t, kArcadeTeam> foes{};                // the next foe's set ids
+	std::array<script::TowerFoeMon, kArcadeTeam> foeMons{};       // + 0x330: the next foe's records
+	std::array<script::FacilityMember, kArcadeTeam> party{};      // + 0x70: the copies, with no held item at first
+
+	bool operator==(const ArcadeWork &) const = default;
+};
+
 // Where a Factory screen is (frontier-factory.md, The screens): choosing on the row of balls, in the small menu of
 // a ball, at the rental's YES/NO, on the swap's foe side, at its "accept?" or at its "cancel the trade?".
 enum class ScreenStep : std::uint8_t { Choose = 0, Menu = 1, Confirm = 2, Foe = 3, Accept = 4, Cancel = 5 };
@@ -313,6 +341,7 @@ struct State {
 	std::optional<FactoryWork> factory;  // 92 made it
 	std::optional<CastleWork> castle;    // 151 made it
 	bool pointsShown = false;            // 80 until 81: the window of the Castle Points
+	std::optional<ArcadeWork> arcade;    // 184 made it
 	bool boxOpen = false;  // a message opened the box; 18 closes it
 	std::optional<BoxText> text;  // the box's message
 	std::array<Word, kWordSlots> words{};

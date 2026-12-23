@@ -3,14 +3,16 @@
 #include <array>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "frontier/engine.h"
 #include "frontier/state.h"
 #include "script/runner.h"
 #include "script/tower.h"
 
-// What the Battle Factory and the Battle Castle draw alike (frontier-factory.md, A new set; frontier-castle.md, A new
-// set): the field generator's draws, a set's 14 trainers and a member built from a set.
+// What the Battle Factory, Castle and Arcade draw alike (frontier-factory.md, A new set; frontier-castle.md, A new
+// set; frontier-arcade.md, A new set): the field generator's draws, a set's 14 trainers, a member built from a set,
+// a trainer's team of three, and the copies of the party's members.
 namespace pt::frontier {
 
 // One draw of the field generator: its high half (docs/re/rng.md).
@@ -40,5 +42,20 @@ Result<std::uint32_t *> fieldSeedOf(Machine &m);
 // script::facilityMember.
 script::TowerFoeMon facilityMember(std::uint16_t s, std::uint8_t ivs, std::uint32_t &seed,
 								   const script::Input::FacilitySets &data);
+
+// A trainer's team's IVs, by the trainer's index (frontier-castle.md, A new set).
+std::uint8_t facilityIvs(std::uint16_t trainer);
+
+// The team of trainer `trainer` into `foes` (set ids) and `mons`, one member for each (frontier-castle.md, A new
+// set): draws over the trainer's list, a set drawn again while its species or item is an earlier pick's, up to 50
+// times; then their members.
+Result<void> drawFacilityTeam(std::uint16_t trainer, std::span<std::uint16_t> foes,
+							  std::span<script::TowerFoeMon> mons, std::uint32_t &seed,
+							  const script::Input::FacilitySets &data);
+
+// The copies of the party's `slots` (Input::facilityParty) into `out`, with no held items (frontier-castle.md, The
+// party's copies). Refused: no party given, a slot past the party, or an egg; `who` names the command.
+Result<void> copyFacilityParty(std::span<script::FacilityMember> out, std::span<const std::uint8_t> slots,
+							   const script::Input &in, std::string_view who);
 
 }  // namespace pt::frontier

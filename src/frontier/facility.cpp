@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <vector>
 
 #include "script/tower_team.h"
 
@@ -37,7 +38,72 @@ std::uint16_t trainerAt(const FacilityRule &rule, std::uint8_t mode, std::uint16
 	return static_cast<std::uint16_t>(r.lo + draw % (r.hi - r.lo));
 }
 
+// The IVs of a trainer's team, by its index (frontier-castle.md, A new set: 3 below 100 `confirmed`, the rest
+// `likely`).
+struct IvStep {
+	std::uint16_t below;
+	std::uint8_t ivs;
+};
+constexpr std::array<IvStep, 7> kIvs{{{100, 3}, {120, 6}, {140, 9}, {160, 12}, {180, 15}, {200, 18}, {220, 21}}};
+constexpr std::uint8_t kTopIvs = 31;
+constexpr unsigned kRejections = 50;
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
 }  // namespace
+
+std::uint8_t facilityIvs(std::uint16_t trainer) {
+	const auto step = std::ranges::find_if(kIvs, [&](const IvStep &v) { return trainer < v.below; });
+	return step == kIvs.end() ? kTopIvs : step->ivs;
+}
+
+Result<void> drawFacilityTeam(std::uint16_t trainer, std::span<std::uint16_t> foes,
+							  std::span<script::TowerFoeMon> mons, std::uint32_t &seed,
+							  const script::Input::FacilitySets &data) {
+	if (trainer >= data.trainers.size() || data.trainers[trainer].sets.empty()) {
+		return fail(std::format("trainer {} has no sets", trainer));
+	}
+	const std::vector<std::uint16_t> &list = data.trainers[trainer].sets;
+	std::vector<std::uint16_t> species, items;
+	unsigned rejected = 0;
+	for (std::size_t k = 0; k < foes.size();) {
+		const std::uint16_t s = list[fieldDraw(seed) % list.size()];
+		if (s >= data.sets.size()) {
+			return fail(std::format("trainer {} names set {}, past the sets", trainer, s));
+		}
+		const formats::frontier::FacilitySet &set = data.sets[s];
+		if (rejected < kRejections &&
+			(std::ranges::contains(species, set.species) || std::ranges::contains(items, set.item))) {
+			++rejected;
+			continue;
+		}
+		foes[k++] = s;
+		species.push_back(set.species);
+		items.push_back(set.item);
+	}
+	for (std::size_t k = 0; k < foes.size() && k < mons.size(); ++k) {
+		mons[k] = facilityMember(foes[k], facilityIvs(trainer), seed, data);
+	}
+	return {};
+}
+
+Result<void> copyFacilityParty(std::span<script::FacilityMember> out, std::span<const std::uint8_t> slots,
+							   const script::Input &in, std::string_view who) {
+	if (!in.facilityParty) {
+		return fail(std::format("{} needs the party", who));
+	}
+	for (std::size_t k = 0; k < out.size() && k < slots.size(); ++k) {
+		const std::uint8_t slot = slots[k];
+		if (slot >= in.facilityParty->size() || (*in.facilityParty)[slot].egg) {
+			return fail(std::format("{}: party slot {} has no Pokémon that can enter", who, slot));
+		}
+		out[k] = (*in.facilityParty)[slot];
+		out[k].item = 0;
+	}
+	return {};
+}
 
 Result<std::uint32_t *> fieldSeedOf(Machine &m) {
 	if (!m.input() || !m.input()->towerSets) {

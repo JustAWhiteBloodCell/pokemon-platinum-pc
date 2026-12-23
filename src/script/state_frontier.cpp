@@ -194,7 +194,7 @@ Result<void> getText(Reader &r, frontier::State &f) {
 	text.printing = static_cast<frontier::Printing>(printing);
 	for (frontier::Word &w : f.words) {
 		const auto kind = r.get(1);
-		bad = bad || kind > static_cast<std::uint8_t>(frontier::WordKind::Bank624Entry);
+		bad = bad || kind > static_cast<std::uint8_t>(frontier::WordKind::ItemName);
 		w.kind = static_cast<frontier::WordKind>(kind);
 		w.value = static_cast<std::uint16_t>(r.get(2));
 		w.form = static_cast<std::uint16_t>(r.get(2));
@@ -646,6 +646,7 @@ void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	saveScene(out, f);
 	putFactory(out, f.factory);
 	putCastle(out, f);
+	putArcade(out, f);
 	putText(out, f);
 	putEffects(out, f);
 }
@@ -719,6 +720,9 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 	}
 	if (auto castle = getCastle(r, f); !castle) {
 		return castle;
+	}
+	if (auto arcade = getArcade(r, f); !arcade) {
+		return arcade;
 	}
 	if (auto text = getText(r, f); !text) {
 		return text;

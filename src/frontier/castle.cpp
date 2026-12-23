@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <format>
-#include <vector>
 
 #include "frontier/facility.h"
 #include "script/tower_records.h"
@@ -23,70 +22,8 @@ constexpr std::array<std::uint8_t, kCastleModes> kRecordBase{0x46, 0x4E};
 constexpr std::uint16_t kMost = 9999, kNewSetPoints = 10, kSetBattles = 7;
 constexpr std::uint16_t kFirstRank = 1;
 
-// The IVs of a trainer's team, by its index (frontier-castle.md, A new set: 3 below 100 `confirmed`, the rest
-// `likely`).
-struct IvStep {
-	std::uint16_t below;
-	std::uint8_t ivs;
-};
-constexpr std::array<IvStep, 7> kIvs{{{100, 3}, {120, 6}, {140, 9}, {160, 12}, {180, 15}, {200, 18}, {220, 21}}};
-constexpr std::uint8_t kTopIvs = 31;
-constexpr unsigned kRejections = 50;
-
-std::uint8_t ivsOf(std::uint16_t trainer) {
-	const auto step = std::ranges::find_if(kIvs, [&](const IvStep &v) { return trainer < v.below; });
-	return step == kIvs.end() ? kTopIvs : step->ivs;
-}
-
 std::uint8_t idOf(std::uint8_t mode, CastleRecord r) {
 	return static_cast<std::uint8_t>(kRecordBase[mode] + static_cast<std::uint8_t>(r));
-}
-
-// The foe's three for trainer `w.trainers[w.battle]` (frontier-castle.md, A new set): draws over the trainer's list,
-// a set drawn again while its species or item is an earlier pick's, up to 50 times; then their members.
-Result<void> drawFoes(CastleWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data) {
-	const std::uint16_t trainer = w.trainers[w.battle];
-	if (trainer >= data.trainers.size() || data.trainers[trainer].sets.empty()) {
-		return fail(std::format("the Castle's trainer {} has no sets", trainer));
-	}
-	const std::vector<std::uint16_t> &list = data.trainers[trainer].sets;
-	std::vector<std::uint16_t> species, items;
-	unsigned rejected = 0;
-	for (std::size_t k = 0; k < kCastleTeam;) {
-		const std::uint16_t s = list[fieldDraw(seed) % list.size()];
-		if (s >= data.sets.size()) {
-			return fail(std::format("the Castle's trainer {} names set {}, past the sets", trainer, s));
-		}
-		const formats::frontier::FacilitySet &set = data.sets[s];
-		if (rejected < kRejections &&
-			(std::ranges::contains(species, set.species) || std::ranges::contains(items, set.item))) {
-			++rejected;
-			continue;
-		}
-		w.foes[k++] = s;
-		species.push_back(set.species);
-		items.push_back(set.item);
-	}
-	for (std::size_t k = 0; k < kCastleTeam; ++k) {
-		w.foeMons[k] = facilityMember(w.foes[k], ivsOf(trainer), seed, data);
-	}
-	return {};
-}
-
-// 151's copies of the party's slots (frontier-castle.md, The party's copies), with no held items.
-Result<void> copyParty(CastleWork &w, const script::Input &in) {
-	if (!in.facilityParty) {
-		return fail("151 needs the party");
-	}
-	for (std::size_t k = 0; k < kCastleTeam; ++k) {
-		const std::uint8_t slot = w.slots[k];
-		if (slot >= in.facilityParty->size() || (*in.facilityParty)[slot].egg) {
-			return fail(std::format("151: party slot {} has no Pokémon that can enter", slot));
-		}
-		w.party[k] = (*in.facilityParty)[slot];
-		w.party[k].item = 0;
-	}
-	return {};
 }
 
 }  // namespace
@@ -122,7 +59,7 @@ Result<CastleWork> newCastle(script::ScriptState &s, const script::Input *in, st
 	const script::FrontierClears &c = s.frontierClears;
 	const bool goesOn = (((*in->castleBits & ~c.castle) | c.castleSet) & bit) != 0;
 	CastleWork w{.mode = mode, .slots = slots};
-	if (auto copied = copyParty(w, *in); !copied) {
+	if (auto copied = copyFacilityParty(w.party, slots, *in, "151"); !copied) {
 		return std::unexpected(copied.error());
 	}
 	if (goesOn) {
@@ -203,14 +140,14 @@ void afterCastleBattle(CastleWork &w) {
 
 Result<void> newCastleSet(CastleWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data) {
 	drawTrainers(w.trainers, kCastleRule, w.mode, w.setsCleared, seed);
-	return drawFoes(w, seed, data);
+	return drawFacilityTeam(w.trainers[w.battle], w.foes, w.foeMons, seed, data);
 }
 
 Result<void> nextCastleFoe(CastleWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data) {
 	if (w.battle >= kSetBattles) {
 		return fail(std::format("159: battle {} is past the set", w.battle));
 	}
-	return drawFoes(w, seed, data);
+	return drawFacilityTeam(w.trainers[w.battle], w.foes, w.foeMons, seed, data);
 }
 
 Result<void> spendCastlePoints(script::ScriptState &s, const script::Input *in, std::uint8_t mode,

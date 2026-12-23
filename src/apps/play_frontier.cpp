@@ -210,6 +210,9 @@ std::optional<SceneWords> sceneWords(const script::ScriptState &field) {
 		case Bank624Entry:
 			out.kinds[n] = script::Text::Bank624Entry;
 			break;
+		case ItemName:
+			out.kinds[n] = script::Text::ItemName;
+			break;
 		}
 		out.values[n] = w.value;
 	}
