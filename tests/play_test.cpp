@@ -446,6 +446,7 @@ void playersRom(Part &part) {
 	options.zone = 3;
 	const fs::Tree tree(*image);
 	part.run(frontierFactoryRom, *image, tree);
+	part.run(legendPlayed, *image, options);
 	part.run(twinleafDoor, *image);
 	part.run(toursAgree, *image, options);
 	part.run(marshBattle, *image, script::kMarshBalls);

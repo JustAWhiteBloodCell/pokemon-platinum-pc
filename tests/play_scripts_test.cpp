@@ -20,6 +20,7 @@
 #include "assets/zone_people.h"
 #include "rom_fixture.h"
 #include "sim/eggs.h"
+#include "sim/legend_scene.h"
 
 using namespace pt;
 #include "play.h"
@@ -561,6 +562,74 @@ void contestStage(const rom::Image &image, apps::PlayOptions options) {
 		apps::Game &g = **stepped;
 		PT_CHECK(g.step({}, false).has_value());
 		PT_CHECK(placed(g) && !g.scripts().screen && g.scriptError().empty());
+	}
+}
+
+namespace {
+
+struct LegendKeys {
+	int every, from;  // A or, with `cancel`, B pressed every so many frames from a frame on
+	bool cancel;
+	std::vector<std::pair<int, std::uint16_t>> prints;  // the frames the game's later messages open on, and their entries
+	int ends;
+	std::optional<std::uint32_t> lcrng;  // the state the game leaves, where a run read it
+};
+
+}  // namespace
+
+// 763's scene (script-commands/700-799.md, Command 763) with the keys of four runs of the game, one of them loaded into
+// a new game over and over: its messages open, it ends and it leaves the LCRNG as in tools/harness/menu_legend_draws.py.
+void legendPlayed(const rom::Image &image, apps::PlayOptions options) {
+	constexpr std::uint32_t kSeed = 0x36EA518D;  // the LCRNG's state in every run as the scene starts
+	constexpr int kLimit = 14000, kKeyHeld = 4, kSaveEvery = 611;
+	const std::array<LegendKeys, 5> runs{{
+		{30, 100, false, {{2252, 18}, {3222, 19}, {5625, 20}, {6273, 21}, {7423, 22}, {8497, 23}, {9611, 24}, {10096, 25}, {10762, 26}}, 11098, 0xAA56728A},
+		{30, 100, true, {{2252, 18}, {3222, 19}, {5625, 20}, {6273, 21}, {7423, 22}, {8497, 23}, {9611, 24}, {10096, 25}, {10762, 26}}, 11098, 0xAA56728A},
+		{47, 113, false, {{2304, 18}, {3406, 19}, {5875, 20}, {6601, 21}, {7823, 22}, {9033, 23}, {10161, 24}, {10698, 25}, {11406, 26}}, 11742, 0x2BDC6D69},
+		{60, 100, false, {{2340, 18}, {3522, 19}, {6107, 20}, {6843, 21}, {8263, 22}, {9485, 23}, {10631, 24}, {11206, 25}, {11902, 26}}, 12238, 0xA41138DD},
+		{11, 101, false, {{2076, 18}, {2690, 19}, {4807, 20}, {5259, 21}, {5977, 22}, {6719, 23}, {7775, 24}, {8190, 25}, {8738, 26}}, 9074, {}},
+	}};
+	options.zone = 220;
+	options.at.reset();
+	options.fieldSeed = kSeed;
+	std::fill_n(options.playerName.begin(), 7, std::uint16_t{0x12B});  // the runs' name has 7 letters
+	options.scripts = {};
+	options.scripts.screen = script::Screen::Legend;
+	for (const LegendKeys &keys : runs) {
+		auto made = apps::Game::create(image, options);
+		PT_CHECK(made.has_value());
+		if (!made) {
+			return;
+		}
+		std::vector<std::pair<int, std::uint16_t>> prints;
+		std::optional<std::uint16_t> entry;
+		int ends = 0;
+		for (int f = 0; f < kLimit && ends == 0; ++f) {
+			if (keys.cancel && f % kSaveEvery == 0) {
+				auto again = apps::Game::create(image, options);
+				PT_CHECK(again && (*again)->load((*made)->save()).has_value());
+				if (!again) {
+					return;
+				}
+				made = std::move(again);
+			}
+			apps::Game &g = **made;
+			const int since = f - keys.from, phase = since % keys.every;
+			const bool held = since >= 0 && phase < kKeyHeld;
+			sim::FieldInput input;
+			input.run = held && keys.cancel;
+			PT_CHECK(g.step(input, held && phase == 0 && !keys.cancel, held && !keys.cancel).has_value());
+			const auto &shown = g.scripts().message;
+			const auto now = shown ? std::optional(shown->index) : std::nullopt;
+			if (now && now != entry && *now >= keys.prints.front().second) {
+				prints.emplace_back(f, *now);
+			}
+			entry = now;
+			ends = g.scripts().screen ? 0 : f;
+		}
+		PT_CHECK(prints == keys.prints);
+		PT_CHECK(ends == keys.ends);
+		PT_CHECK(!keys.lcrng || (*made)->wild().field.state == *keys.lcrng);
 	}
 }
 

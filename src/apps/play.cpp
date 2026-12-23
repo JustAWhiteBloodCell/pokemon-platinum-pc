@@ -233,6 +233,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"the Distortion World: " + distortion.error().message});
 	}
 	game->distortion_ = std::move(*distortion);
+	auto legendTargets = sim::readLegendTargets(image);
+	if (!legendTargets) {
+		return std::unexpected(Error{"763's scene: " + legendTargets.error().message});
+	}
+	game->legendTargets_ = *legendTargets;
 	auto canalave = sim::map_block::readCanalave(image);
 	if (!canalave) {
 		return std::unexpected(Error{canalave.error().message});

@@ -412,6 +412,8 @@ struct ScriptState {
 	std::optional<GeonetRecord> geonet;
 	// 634's trip while its screen is open, for play to run (apps::stepLighthouseView).
 	std::optional<LighthouseView> lighthouseView;
+	// 763's scene while its screen is open, for play to run (sim::stepLegend).
+	std::optional<LegendRun> legend;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (script-commands/200-299.md, Command 235).
 	bool whiteOut = false;

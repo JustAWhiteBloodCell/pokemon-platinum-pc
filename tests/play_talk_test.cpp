@@ -81,6 +81,25 @@ void messageBox() {
 	PT_CHECK(pixel(first, 12, 20) == red(8) && pixel(first, 234, 20) == red(10) && pixel(first, 100, 44) == red(15));
 	PT_CHECK(pixel(first, 16, 39) == paper && pixel(first, 231, 39) == paper);
 
+	// A page after a wait to scroll stands under the line before it, which moves up to the window's top line.
+	const formats::Message moving{{letter1, line, letter2, scroll, letter3, letter3}, false};
+	PT_CHECK(apps::scrollsIn(moving, 1) && !apps::scrollsIn(moving, 0) && !apps::scrollsIn(two, 1));
+	const render::Picture under = apps::messagePicture(moving, 1, font, art, {}, {}, 1);
+	PT_CHECK(pixel(under, 17, 8) == ink && pixel(under, 18, 24) == ink && pixel(under, 28, 24) == paper);
+	const render::Picture still = apps::messagePicture(moving, 1, font, art, {}, {}, 0, apps::kScrollFrames);
+	PT_CHECK(still.rgba == apps::messagePicture(moving, 0, font, art).rgba);
+	const render::Picture half = apps::messagePicture(moving, 1, font, art, {}, {}, 0, apps::kScrollFrames / 2);
+	PT_CHECK(pixel(half, 17, 16) == ink && pixel(half, 16, 8) == paper && pixel(half, 17, 24) == paper);
+	apps::MessageBox box;
+	box.breaks = {false, false};
+	box.scroll = apps::kScrollFrames;
+	int frames = 0;
+	while (box.letters == 0 && frames < 100) {
+		apps::printFrame(box, 4, false);
+		++frames;
+	}
+	PT_CHECK(frames == 9);
+
 	// A buffer command (group 0x01) draws buffer n, its first parameter, where it stands, up to a 0xFFFF; a buffer
 	// past the box's, or another group's command, draws nothing.
 	apps::MessageBuffers buffers;

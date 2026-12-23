@@ -46,8 +46,13 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		return std::unexpected(Error{"no rules loaded"});
 	}
 	const sim::FieldInput before = std::exchange(held_, input);
+	if (scripts_.legend) {
+		passSecond_ = scripts_.legend->frame % 2 != 0;  // 763's scene counts its frames from a pass's first
+	}
 	if (!std::exchange(passSecond_, !passSecond_)) {
-		passHeld_ = held || input.run;
+		const bool down = held || input.run;
+		passNew_ = down && !passHeld_;
+		passHeld_ = down;
 	}
 	if (wild_.battle || wild_.doubles) {
 		heard_ = {};
@@ -127,6 +132,9 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	if (!shown) {
 		return std::unexpected(shown.error());
 	}
+	if (shown->shown != box.shown && !scripts.legend) {
+		passNew_ = false;  // the press that opened a box does not speed it (re/options.md, Text speed in the field)
+	}
 	std::uint8_t eggSteps = eggSteps_;
 	sim::day_care::DayCare dayCare = dayCare_;
 	sim::Twister twister = twister_;
@@ -174,26 +182,34 @@ rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &script
 	const bool noted = scripts.fieldNote;
 	if (noted) {
 		press = fresh;
+	} else if (scripts.legend) {
+		// 763's scene's messages take B as well, as the printer sees it: on the frame after the keys are read, once the
+		// last letter's wait has brought it to the page's end (tools/harness/menu_legend_draws.py).
+		press = box.fresh && box.wait == 0;
 	}
-	if (box.shown && !box.printed()) {
-		if (fresh && !box.sped && !box.shown->unhurried) {
-			box.sped = kSpedAfter + 1;  // counted down from this frame
-		}
-		printFrame(box, each, keyHeld);
+	if (box.shown && (!box.printed() || (scripts.legend && box.wait > 0))) {
+		printFrame(box, each, keyHeld, passNew_ && !box.shown->unhurried);
 		press = false;
 	} else if (press && box.shown && !box.out()) {
 		++box.page;
-		auto breaks = breaksOf(box);
-		if (!breaks) {
-			return std::unexpected(breaks.error());
+		auto page = pageOf(box);
+		if (!page) {
+			return std::unexpected(page.error());
 		}
-		box.breaks = std::move(*breaks);
+		box.breaks = std::move(page->breaks);
+		box.scroll = page->scrolls ? kScrollFrames : 0;
 		box.letters = 0;
 		box.wait = static_cast<std::uint8_t>(each == 1 ? kTurnWait - 1 : kTurnWait);
 		if (!box.shown->unhurried) {
-			box.sped = kSpedAfter;
+			box.sped = page->scrolls ? 0 : kSpedAfter;
+		}
+		if (scripts.legend) {
+			// Its first letter prints on the next frame: the press it turned with was read a frame before.
+			box.wait = 1;
+			box.sped = 0;
 		}
 		box.held = keyHeld;
+		box.fresh = passNew_;
 		press = false;
 		sounds.push_back(kPageSound);
 		// The page sound holds its player like a script's sound, so a 75 after it waits for it.
@@ -208,6 +224,7 @@ rom::Result<bool> Game::stepMessage(MessageBox &box, script::ScriptState &script
 		}
 	} else {
 		box.held = keyHeld;
+		box.fresh = passNew_;
 	}
 	if (noted) {
 		// Out, the field's message closes with A, B or a new direction.
@@ -271,6 +288,7 @@ rom::Result<bool> Game::trainerSight(const sim::FieldState &state, script::Scrip
 // The zone's level scripts, a talk, then the scripts' step, the people they move and a warp they make.
 rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &scripts, const MessageBox &box,
 								   bool press, const sim::FieldInput &input, const sim::FieldInput &before) {
+	const bool taken = press && box.out();  // by 763's scene, whose last page's key this is
 	// On an idle frame the zone's level script rows come first; a script they start is all the frame checks
 	// (field-movement.md, Level scripts). The walk out of a door is not idle: talking waits too.
 	if (state.doorExit) {
@@ -339,6 +357,7 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 		scripts.contexts.clear();
 		scripts.screen.reset();
 	}
+	stepLegendScene(scripts, legendTargets_, wild_.field.state, taken);
 	world_->follow(state, scripts);
 	const std::uint16_t zoneBefore = state.zone;
 	if (auto placed = world_->place(state, scripts); !placed) {

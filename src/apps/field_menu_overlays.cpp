@@ -215,12 +215,8 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 							 recordTexture_.get()});
 		return {};
 	}
-	if (legend_) {
-		if (auto kept = keep(renderer, legendTexture_, legendPicture(*legend_, font_, text_)); !kept) {
-			return std::unexpected(kept.error());
-		}
-		overlays_.push_back({{0, 0}, {kScreenWidth, kScreenHeight}, legendTexture_.get()});
-		return {};
+	if (scripts.legend) {
+		return legendOverlay(renderer, *scripts.legend, box);
 	}
 	if (geonet_ && geonetArt_) {
 		const GeonetLook look{&*geonetArt_, &menu_, &text_, &font_, yes_, no_};

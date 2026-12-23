@@ -53,7 +53,6 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	openBagPick(game);
 	openGeonet(game);
 	openContestRecord(game);
-	openLegend(game);
 	if (townMap_) {
 		return stepTownMapOpen(pressed, held);
 	}
@@ -63,8 +62,8 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	if (recordPicture_) {
 		return stepContestRecord(pressed);
 	}
-	if (legend_) {
-		return stepLegend(pressed, held);
+	if (game.scripts().screen == script::Screen::Legend) {
+		return false;  // the game runs 763's scene
 	}
 	takeParty(game);
 	openScreens(game);

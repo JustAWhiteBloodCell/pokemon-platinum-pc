@@ -86,6 +86,7 @@ void distortionTrigger(const rom::Image &image, const apps::PlayOptions &base);
 void distortionLift(const rom::Image &image, const apps::PlayOptions &base);
 void distortionHop(const rom::Image &image, const apps::PlayOptions &base);
 void darkRooms(const rom::Image &image, const apps::PlayOptions &base);
+void legendPlayed(const rom::Image &image, apps::PlayOptions options);
 void frontierSceneChange();
 void frontierSceneText();
 void frontierFactoryRom(const rom::Image &image, const fs::Tree &tree);

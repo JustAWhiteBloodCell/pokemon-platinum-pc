@@ -29,6 +29,7 @@
 #include "script/looks.h"
 #include "script/runner.h"
 #include "script/state.h"
+#include "sim/legend_scene.h"
 #include "sim/clock.h"
 #include "sim/field.h"
 #include "sim/day_care.h"
@@ -138,6 +139,10 @@ struct GoodsStock {
 // `pressed` the keys newly pressed, as script::pad bits. Refused: the flag cannot be written.
 [[nodiscard]] rom::Result<void> stepLighthouseView(const sim::FieldState &state, script::ScriptState &scripts,
 												   std::uint16_t pressed);
+// 763's Spear Pillar scene, a frame of it while its screen is open (docs/design/field-menus.md, The Spear Pillar scene):
+// its messages, cries and LCRNG draws go to `scripts`, and its end closes the screen. `fieldSeed` is the LCRNG's state
+// when the scripts have not drawn this frame; `taken`: A or B was pressed at the message out, all of it printed.
+void stepLegendScene(script::ScriptState &scripts, const sim::LegendTargets &targets, std::uint32_t fieldSeed, bool taken);
 // Whether the game resets to the title: 477 2 opened its screen, after the Battle Tower's rest save
 // (script-commands/400-499.md, Command 477). The window then goes to the title, as after the credits.
 [[nodiscard]] bool resetToTitle(const script::ScriptState &scripts);

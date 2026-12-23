@@ -9,6 +9,55 @@
 
 namespace pt::script::state_parts {
 
+namespace {
+
+void saveLegend(std::vector<std::uint8_t> &out, const LegendRun &run) {
+	put(out, run.part, 1);
+	put(out, run.frame, 4);
+	put(out, run.taken, 1);
+	put(out, run.over ? 1 : 0, 1);
+	put(out, run.spriteFrame, 4);
+	for (const LegendSprite &s : run.sprites) {
+		put(out, static_cast<std::uint32_t>(s.x), 4);
+		put(out, static_cast<std::uint32_t>(s.y), 4);
+		put(out, static_cast<std::uint8_t>(s.mode), 1);
+		put(out, s.orbit, 2);
+		put(out, s.angle, 2);
+		put(out, s.counter, 1);
+		put(out, s.size[0], 1);
+		put(out, s.size[1], 1);
+		put(out, s.target, 1);
+	}
+}
+
+// Play checks that the scene can be so (sim::legendValid).
+Result<LegendRun> loadLegend(Reader &r) {
+	LegendRun run;
+	run.part = static_cast<std::uint8_t>(r.get(1));
+	run.frame = static_cast<std::uint32_t>(r.get(4));
+	run.taken = static_cast<std::uint8_t>(r.get(1));
+	const auto over = r.get(1);
+	if (over > 1) {
+		return fail("763's scene has a bad mark for its message");
+	}
+	run.over = over == 1;
+	run.spriteFrame = static_cast<std::uint32_t>(r.get(4));
+	for (LegendSprite &s : run.sprites) {
+		s.x = static_cast<std::int32_t>(r.get(4));
+		s.y = static_cast<std::int32_t>(r.get(4));
+		s.mode = static_cast<LegendSpriteMode>(r.get(1));
+		s.orbit = static_cast<std::uint16_t>(r.get(2));
+		s.angle = static_cast<std::uint16_t>(r.get(2));
+		s.counter = static_cast<std::uint8_t>(r.get(1));
+		s.size[0] = static_cast<std::uint8_t>(r.get(1));
+		s.size[1] = static_cast<std::uint8_t>(r.get(1));
+		s.target = static_cast<std::uint8_t>(r.get(1));
+	}
+	return run;
+}
+
+}  // namespace
+
 void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.fade ? 1 : 0, 1);
 	const Fade fade = s.fade.value_or(Fade{});
@@ -154,6 +203,10 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, s.lighthouseView->x, 2);
 		put(out, s.lighthouseView->z, 2);
 		put(out, s.lighthouseView->keyTaken ? 1 : 0, 1);
+	}
+	put(out, s.legend ? 1 : 0, 1);
+	if (s.legend) {
+		saveLegend(out, *s.legend);
 	}
 }
 
@@ -450,6 +503,17 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 		s.lighthouseView = v;
 	} else if (viewing != 0) {
 		return fail("the script state has a bad lighthouse view");
+	}
+	const auto legend = r.get(1);
+	if (legend > 1) {
+		return fail("the script state has a bad mark for 763's scene");
+	}
+	if (legend == 1) {
+		auto run = loadLegend(r);
+		if (!run) {
+			return std::unexpected(run.error());
+		}
+		s.legend = *run;
 	}
 	return {};
 }

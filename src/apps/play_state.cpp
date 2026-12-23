@@ -50,8 +50,11 @@ std::uint32_t get32(std::span<const std::uint8_t> b, std::size_t at) {
 		   static_cast<std::uint32_t>(b[at + 2]) << 16 | static_cast<std::uint32_t>(b[at + 3]) << 24;
 }
 
-// shown, bank, index, page, pages, letters, wait, first, sped (0xFF none), held; then the wild state's length and bytes
+// shown, bank, index, page, pages, letters, wait, first, sped (0xFF none), a byte of marks: held, fresh, scroll (3
+// bits), then the pass's second frame next, its key held and its key new; then the wild state's length and bytes
 constexpr std::size_t kBoxBytes = 15;
+constexpr std::uint8_t kHeldMark = 1, kFreshMark = 2, kScrollShift = 2, kScrollMask = 7, kSecondMark = 0x20,
+					   kPassHeldMark = 0x40, kPassNewMark = 0x80;
 
 // SavedPhrase at the state's end: four u16s, then two u32s; then 299's signature's mark (0 for none) and its bytes,
 // zeros for none; then the egg cycle's steps.
@@ -89,7 +92,9 @@ std::vector<std::uint8_t> Game::save() const {
 	out.push_back(box_.wait);
 	out.push_back(box_.first ? 1 : 0);
 	out.push_back(box_.sped.value_or(0xFF));
-	out.push_back(box_.held ? 1 : 0);
+	out.push_back(static_cast<std::uint8_t>((box_.held ? kHeldMark : 0) | (box_.fresh ? kFreshMark : 0) |
+											box_.scroll << kScrollShift | (passSecond_ ? kSecondMark : 0) |
+											(passHeld_ ? kPassHeldMark : 0) | (passNew_ ? kPassNewMark : 0)));
 	const std::vector<std::uint8_t> wild = sim::wild::save(wild_), held = sim::mart::saveHoldings(goodsHeld_);
 	put32(out, static_cast<std::uint32_t>(wild.size()));
 	out.insert(out.end(), wild.begin(), wild.end());
@@ -204,6 +209,9 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	if (!scripts) {
 		return fail(scripts.error().message);
 	}
+	if (scripts->legend && !sim::legendValid(*scripts->legend)) {
+		return fail("763's scene is in no state it can be in");
+	}
 	const auto b = bytes.subspan(scriptsAt + scriptsLength);
 	const auto u16 = [&](std::size_t at) { return static_cast<std::uint16_t>(b[at] | b[at + 1] << 8); };
 	MessageBox box;
@@ -221,8 +229,11 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	if (b[13] != 0xFF) {
 		box.sped = b[13];
 	}
-	box.held = b[14] != 0;
-	if (b[12] > 1 || b[14] > 1 || (box.sped && *box.sped > kSpedAfter)) {
+	box.held = (b[14] & kHeldMark) != 0;
+	box.fresh = (b[14] & kFreshMark) != 0;
+	box.scroll = static_cast<std::uint8_t>(b[14] >> kScrollShift & kScrollMask);
+	const std::uint8_t marks = b[14];
+	if (b[12] > 1 || (box.sped && *box.sped > kSpedAfter)) {
 		return fail("the message box's printing marks are out of range");
 	}
 	if (box.shown) {
@@ -235,11 +246,14 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	if (box.pages == 0 || box.page >= box.pages || box.shown != scripts->message) {
 		return fail("the message box's page is outside its message, or another message than the scripts'");
 	}
-	auto breaks = breaksOf(box);
-	if (!breaks) {
-		return fail(breaks.error().message);
+	auto page = pageOf(box);
+	if (!page) {
+		return fail(page.error().message);
 	}
-	box.breaks = std::move(*breaks);
+	box.breaks = std::move(page->breaks);
+	if (box.scroll > (page->scrolls && box.letters == 0 ? kScrollFrames : 0)) {
+		return fail("the message box scrolls to a page that does not come in so");
+	}
 	if (box.letters > box.breaks.size()) {
 		return fail("the message box has printed more letters than its page holds");
 	}
@@ -247,6 +261,9 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 		return fail("its party has more than six");
 	}
 	goodsHeld_ = std::move(*held);
+	passSecond_ = (marks & kSecondMark) != 0;
+	passHeld_ = (marks & kPassHeldMark) != 0;
+	passNew_ = (marks & kPassNewMark) != 0;
 	phrase_ = phrase;
 	signature_ = signature;
 	eggSteps_ = eggSteps;

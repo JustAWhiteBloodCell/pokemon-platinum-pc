@@ -531,11 +531,30 @@ constexpr GroupRecords newGroupRecords() {
 	return out;
 }
 
-// Save section 30, Geonet's (saves.md; script-commands/500-599.md, Command 517): the player's country (0 for none)
-// and region, and the section's marks from + 7, kGeonetCountryMarks bytes a country from country 1, a 2-bit mark a
-// region, four a byte, low bits first. Registering a place marks it kGeonetRegistered.
-inline constexpr std::size_t kGeonetMarkBytes = 0x1000 - 7, kGeonetCountryMarks = 16, kGeonetMarksPerByte = 4;
-inline constexpr std::uint8_t kGeonetRegistered = 3, kGeonetMarkBits = 2, kGeonetMarkMask = 3;
+// One of the three sprites whose circles and flights draw the LCRNG in 763's third scene (script-commands/700-799.md,
+// Command 763): its place in 4096ths of a pixel, its angles in degrees, and what it does next.
+enum class LegendSpriteMode : std::uint8_t { Oval = 1, Flight = 2, Circle = 3 };  // the game's numbers
+struct LegendSprite {
+	std::int32_t x = 0, y = 0;
+	LegendSpriteMode mode = LegendSpriteMode::Oval;
+	std::uint16_t orbit = 0, angle = 0;
+	std::uint8_t counter = 0;  // 0-2, what the next sizes are drawn modulo
+	std::array<std::uint8_t, 2> size{1, 1};
+	std::uint8_t target = 0;  // of the ten places
+	bool operator==(const LegendSprite &) const = default;
+};
+// 763's scene while its screen is open, for play to run (sim::stepLegend): the part of its timeline, the frames into
+// it, and once a message's last key is taken the frames since, up to the pass that sees the message over.
+struct LegendRun {
+	std::uint8_t part = 0;
+	std::uint32_t frame = 0;
+	std::uint8_t taken = 0;  // 0 until the key; then 1 on its frame, and up
+	bool over = false;       // the part's message is over, and `frame` counts from then
+	std::uint32_t spriteFrame = 0;  // frames since the sprites were placed; 0 before
+	std::array<LegendSprite, 3> sprites{};
+	bool operator==(const LegendRun &) const = default;
+};
+
 // 634's trip to its view and back (script-commands/200-299.md, Commands 278 and 634): the tile in zone 164 it goes back
 // to, and whether A or B was taken, after which `screenFrames` counts from the key.
 struct LighthouseView {
@@ -544,6 +563,11 @@ struct LighthouseView {
 	bool operator==(const LighthouseView &) const = default;
 };
 
+// Save section 30, Geonet's (saves.md; script-commands/500-599.md, Command 517): the player's country (0 for none)
+// and region, and the section's marks from + 7, kGeonetCountryMarks bytes a country from country 1, a 2-bit mark a
+// region, four a byte, low bits first. Registering a place marks it kGeonetRegistered.
+inline constexpr std::size_t kGeonetMarkBytes = 0x1000 - 7, kGeonetCountryMarks = 16, kGeonetMarksPerByte = 4;
+inline constexpr std::uint8_t kGeonetRegistered = 3, kGeonetMarkBits = 2, kGeonetMarkMask = 3;
 struct GeonetRecord {
 	std::uint8_t country = 0, region = 0;
 	std::vector<std::uint8_t> marks = std::vector<std::uint8_t>(kGeonetMarkBytes);

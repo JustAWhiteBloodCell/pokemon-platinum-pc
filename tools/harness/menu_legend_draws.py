@@ -1,6 +1,6 @@
 """Command 763's LCRNG draws and states (script-commands/700-799.md, Command 763), from the house state of
-script_commands.py: as the test-bed script's 73 starts, the script after 73 becomes 763 and a cry of species 1; A is
-held for 4 frames every EVERY frames from frame FROM. It logs each state of the three scenes as it is first run, each
+script_commands.py: as the test-bed script's 73 starts, the script after 73 becomes 763 and a cry of species 1; KEY (a)
+is held for 4 frames every EVERY frames from frame FROM. It logs each state of the three scenes as it is first run, each
 message printed, each cry, and each LCRNG draw (0x0201D2E8) with its caller; and each pass of scene 2's three sprites
 (their task 0x021D4414, r1 the record) with the record and the sprite's place.
 
@@ -8,7 +8,7 @@ Then it plays the spec's rules on their own from the pass the sprites leave the 
 from overlay 100 and the generator's state at the first draw, and checks that every draw falls on the same frame with
 the same state, that every mode, angle, counter, size and target agrees on every pass, and that no place is more than
 NEAR 4096ths of a pixel off. Exit 0 if all agree. Frames count from the command. About 1 min.
-usage: run.sh menu_legend_draws.py ROM [EVERY FROM]
+usage: run.sh menu_legend_draws.py ROM [EVERY FROM [KEY]]
 """
 import math
 import struct
@@ -114,6 +114,7 @@ def check(passes, targets, draws) -> bool:
 
 def main() -> int:
     every, start = (int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 3 else (30, 100)
+    key = sys.argv[4] if len(sys.argv) > 4 else "a"
     nds = Nds(sys.argv[1], jit=False)
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
@@ -165,7 +166,7 @@ def main() -> int:
     for f in range(FRAMES):
         frame[0] = f
         if f >= start and (f - start) % every == 0:
-            nds.hold("a")
+            nds.hold(key)
         elif f >= start and (f - start) % every == HELD:
             nds.hold()
         nds.run(1, render=0)

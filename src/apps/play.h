@@ -7,6 +7,7 @@
 #include "apps/play_types.h"
 #include "sim/contest_stage.h"
 #include "sim/distortion.h"
+#include "sim/legend_scene.h"
 #include "sim/map_block.h"
 #include "sim/machine.h"
 
@@ -160,7 +161,6 @@ public:
 	// 517's Geonet closes, with the place registered on it if one was (script::geonetClosed).
 	// 278's contest record closes (field-menus.md, The contest record).
 	[[nodiscard]] rom::Result<void> closeContestRecord();
-	[[nodiscard]] rom::Result<void> closeLegend();
 	[[nodiscard]] rom::Result<void> closeGeonet(std::optional<std::pair<std::uint8_t, std::uint8_t>> registered);
 	// The species the Battle Frontier does not take (ARM9's list, field-menus.md, The Tower's team pick).
 	std::span<const std::uint16_t> frontierBanned() const { return frontierBanned_; }
@@ -363,13 +363,14 @@ private:
 	rom::Result<MessageBuffers> buffersOf(const script::ScriptState &scripts) const;
 	// The box for the message the scripts show now: kept if it is the one shown, else from its first page.
 	[[nodiscard]] rom::Result<MessageBox> boxFor(const script::ScriptState &scripts, const MessageBox &box) const;
-	// The box's page's letters, true at each line break (lineBreaksOf).
-	[[nodiscard]] rom::Result<std::vector<bool>> breaksOf(const MessageBox &box) const;
+	// The box's page's letters and how it comes in.
+	[[nodiscard]] rom::Result<BoxPage> pageOf(const MessageBox &box) const;
 
 	std::unique_ptr<sim::FieldWorld> world_;  // before the field, which asks it
 	std::optional<sim::distortion::Tables> distortion_;  // the Distortion World's, from the ROM
 	std::optional<sim::map_block::Canalave> canalave_;    // the Canalave Gym's lifts and walls, from the ROM
 	std::optional<sim::map_block::Veilstone> veilstone_;  // the Veilstone Gym's bags and rails, from the ROM
+	sim::LegendTargets legendTargets_{};  // where 763's sprites fly, from the ROM
 	std::optional<sim::Field> field_;
 	std::filesystem::path rules_;
 	std::array<std::uint16_t, 8> playerName_;
@@ -507,9 +508,11 @@ private:
 	bool infected_ = false;
 	sim::FieldInput held_{};  // the input of the frame before, for newly pressed keys
 	// The DS reads its keys once a pass of two frames, and its text printer steps on both with what the pass's first
-	// frame read (re/options.md, Text speed in the field): whether this frame is a pass's second, and A or B held then.
+	// frame read (re/options.md, Text speed in the field): whether the next frame is a pass's second, and A or B held then.
+	// All three are in the saved state.
 	bool passSecond_ = false;
 	bool passHeld_ = false;
+	bool passNew_ = false;  // held then, and not a pass before
 	std::size_t glyphs_ = 0;  // of the font, which every character code must be within
 	sim::FieldState state_;
 	script::ScriptState scripts_;

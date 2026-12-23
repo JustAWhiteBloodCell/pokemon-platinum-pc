@@ -292,6 +292,35 @@ rom::Result<void> stepLighthouseView(const sim::FieldState &state, script::Scrip
 	return {};
 }
 
+void stepLegendScene(script::ScriptState &scripts, const sim::LegendTargets &targets, std::uint32_t fieldSeed, bool taken) {
+	if (scripts.screen != script::Screen::Legend) {
+		scripts.legend.reset();
+		return;
+	}
+	if (!scripts.legend) {
+		scripts.legend.emplace();
+	}
+	const std::uint32_t before = scripts.fieldSeed.value_or(fieldSeed);
+	sim::Lcg rng{before};
+	sim::LegendFrame now = sim::stepLegend(*scripts.legend, targets, rng, taken);
+	if (rng.state != before) {
+		scripts.fieldSeed = rng.state;
+	}
+	if (now.closes) {
+		scripts.message.reset();
+		scripts.windowOpen = false;
+	}
+	if (now.prints) {
+		scripts.message = script::Message{sim::kLegendBank, *now.prints};
+		scripts.windowOpen = true;
+	}
+	scripts.cries.insert(scripts.cries.end(), now.cries.begin(), now.cries.end());
+	if (now.ended) {
+		scripts.screen.reset();
+		scripts.legend.reset();
+	}
+}
+
 bool resetToTitle(const script::ScriptState &scripts) { return scripts.screen == script::Screen::Reset; }
 
 bool serveAtOnce(script::ScriptState &scripts) {
@@ -304,7 +333,8 @@ bool serveAtOnce(script::ScriptState &scripts) {
 								 Screen::Autograph,	 Screen::GameClear, Screen::Hatch,		Screen::MoveLearn,
 								 Screen::ContestStage, Screen::Boxes,	   Screen::Reset,		Screen::TownMapView,
 								 Screen::MulchBag,	   Screen::BerryBag,	Screen::GroupName,
-								 Screen::Geonet,	   Screen::ContestRecord, Screen::Unnamed634};
+								 Screen::Geonet,	   Screen::ContestRecord, Screen::Unnamed634,
+								 Screen::Legend};
 	// 171's screen is made for its five modes (docs/design/boxes.md); a mode past them closes at once.
 	const bool boxesNotMade = scripts.screen == Screen::Boxes &&
 							  scripts.screenWords[0] > static_cast<std::uint16_t>(apps::BoxMode::Compare);
@@ -312,7 +342,7 @@ bool serveAtOnce(script::ScriptState &scripts) {
 		// 800's swirl is drawn and the runner ends it; 782's, 579's, 580's, 299's, 428's and 548's are served
 		// (closePhrase, closeAutograph, closeHatch, closeMoveLearn), 171's (closeBoxes), 170's (closeTownMapView) and
 		// 376's (closeBagPick), 541's group name (nameGroup), 517's Geonet (closeGeonet) and 278's
-		// contest record (closeContestRecord), 634's view (stepLighthouseView); 763's scene is not served yet (O245);
+		// contest record (closeContestRecord), 634's view (stepLighthouseView) and 763's scene (stepLegendScene);
 		// 257's is played at once (Game::runScripts); 176's game clear and 477 2's reset are never left (Game::step;
 		// the window goes to the title).
 		scripts.screen.reset();

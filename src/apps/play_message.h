@@ -27,12 +27,14 @@ struct MessageBox {
 	MessageBuffers buffers;
 	std::uint8_t frame = 0;  // the frame the player chose (options.md); kept from the scripts' options word
 	// Printing (options.md, Text speed): the page's letters printed, the frames until the next, whether that is the
-	// box's first letter, and a fresh press's speed-up (frames until its letter, then 0 while the key stays held).
+	// box's first letter, and the speed-up, on to the page's end (a turned page's frames until its letter, then 0).
 	std::uint16_t letters = 0;
 	std::uint8_t wait = 1;
 	bool first = true;
 	std::optional<std::uint8_t> sped;
 	bool held = false;          // Confirm or Cancel held the frame before
+	bool fresh = false;         // and pressed anew then
+	std::uint8_t scroll = 0;    // frames left of the text's move up to a page that scrolls in (kScrollFrames)
 	std::vector<bool> breaks;   // the page's letters, true at a line break; not saved: load() takes them again
 	bool operator==(const MessageBox &) const = default;
 	[[nodiscard]] bool printed() const { return letters >= breaks.size(); }
@@ -43,6 +45,10 @@ struct MessageBox {
 // The value of the floor box's variable that closes it (script-commands/200-299.md, Command 285;
 // tools/harness/field_floor_box.py).
 inline constexpr std::uint16_t kFloorBoxClosed = 0xFFFF;
+
+// A page after a wait to scroll (0x25BD): the text moves up a line in this many frames, the last line stays above the
+// page's own, and its first letter comes a letter's wait and a frame later (tools/harness/menu_legend_letters.py).
+inline constexpr std::uint8_t kScrollFrames = 4;
 
 // The sound a press that turns the box's page plays (tools/harness/message_frame.py).
 inline constexpr std::uint16_t kPageSound = 1500;
@@ -74,13 +80,15 @@ inline constexpr std::array<std::uint32_t, 2> kMessageBoxAt{0, 144};  // on the 
 struct MessageWindow {
 	std::uint32_t column = 2, width = 27;
 };
-// Only the page's first `letters` letters are drawn, as lettersOf counts them.
+// Only the page's first `letters` letters are drawn, as lettersOf counts them. A page that scrolls in stands under the
+// line before it; `scroll`, the frames left of its move up.
 render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font,
 							   const MessageArt &art, const MessageBuffers &buffers = {}, MessageWindow window = {},
-							   std::size_t letters = std::numeric_limits<std::size_t>::max());
+							   std::size_t letters = std::numeric_limits<std::size_t>::max(), std::uint8_t scroll = 0);
 // One frame of a box's printing at `each` frames a letter (options.md, Text speed; sim::options::letterFrames);
-// `held`, Confirm held this frame.
-void printFrame(MessageBox &box, std::uint8_t each, bool held);
+// `held`, Confirm or Cancel held this frame; `fresh`, pressed anew: seen while a letter waits, it prints that letter on
+// the next frame, and from then every frame with the key held prints one.
+void printFrame(MessageBox &box, std::uint8_t each, bool held, bool fresh = false);
 
 // How many letters page `page` of `message` prints, one at a time: its characters, a buffer's characters where it
 // stands, and each line break.
@@ -88,5 +96,12 @@ void printFrame(MessageBox &box, std::uint8_t each, bool held);
 // The same letters in order, true for each line break.
 [[nodiscard]] std::vector<bool> lineBreaksOf(const formats::Message &message, std::uint16_t page,
 											 const MessageBuffers &buffers = {});
+// Whether page `page` scrolls in: the wait before it is one to scroll.
+[[nodiscard]] bool scrollsIn(const formats::Message &message, std::uint16_t page);
+// A page as the printer needs it.
+struct BoxPage {
+	std::vector<bool> breaks;  // lineBreaksOf
+	bool scrolls = false;      // scrollsIn
+};
 
 }  // namespace pt::apps

@@ -14,8 +14,8 @@ The README counts the screens `script::Screen` names (19) that play draws and se
 move-learning screen, 171's boxes in modes 0 and 1 ([boxes](boxes.md)), 170's Town Map to look at
 ([town-map](town-map.md), In play) and 376's two bags, for a mulch and for a berry ([pocket-screen](pocket-screen.md),
 Picking for a script), 541's group name (The group name), 517's Geonet (Geonet) and 278's contest record (The contest
-record), 15. `apps::serveAtOnce` closes the others in the frame they open, 763's scene among them until it is whole (The
-Spear Pillar scene).
+record), 15. 763's scene is served over black, so it is not counted yet (The Spear Pillar scene). `apps::serveAtOnce`
+closes the others in the frame they open.
 
 Positions are on the DS's upper screen, in 8-pixel tiles of BG layer 3. Where a claim says `likely`, it is the explainer
 session's reading of the game's code, not run here.
@@ -1025,12 +1025,25 @@ the view shows zone 172 around the player (O246). `play_served_test` runs the tr
 ### The Spear Pillar scene
 
 Command 763 (script-commands/700-799.md, Command 763), at Spear Pillar, covers the field with a scene of about 11,000
-frames: three sub-scenes, bank 234's entries 14, 16 and 18-26, the cries of six species, and LCRNG draws from frame
-4,093. `field_menu_legend.cpp` holds its start: the field darkens to black over 10 frames; the scene stays black to frame
-51 and lightens to frame 73; at frame 193 entry 14 prints in the field's message box at the player's text speed, then
-entry 16; each page waits for A or B, and a message's box stays 24 frames after its last key before the next starts.
-What follows entry 16 is not made, and the 3D view is black (O245), so play does not serve the screen yet:
-`apps::serveAtOnce` closes it (O153). `field_menu_test` runs the start in the field menus alone.
+frames: three sub-scenes, bank 234's entries 14, 16 and 18-26, the cries of six species, and the LCRNG draws of three
+sprites. The simulation runs it (`sim::stepLegend`, called by `apps::stepLegendScene` while the script's screen is
+open), so play goes on frame by frame as in the game and the random numbers after it are the game's:
+
+- `script::LegendRun` in the script state is all it keeps: the part of the timeline, the frames into it, the key that
+  ended the message out, and the sprites. A saved state keeps it.
+- The timeline is one table of parts, each some of the game's states: its frames, whether it waits for the message out,
+  and what it does on which frame (prints, closes, cries, the sprites' changes). A message's end is seen at the first
+  pass, every second frame, at least 2 frames after its last key.
+- The messages print in the field's message box at the player's text speed; A or B turns a page. The words are the
+  player's name, whatever the script's buffers hold.
+- The sprites' ten targets are read from the ROM's overlay 100.
+
+`legend_scene_test` checks the prints, the cries and every draw against two runs of the game with different keys, and
+`play_test` the same in play.
+
+The menus leave every frame to the game and draw black over the field, which darkens over 10 frames, with the message
+box over it (`field_menu_legend.cpp`). The 3D view, the 2D scenes and the sounds but the cries are not made (O245), so
+the README's count of screens leaves 763 out until they are.
 
 ## Signboard
 

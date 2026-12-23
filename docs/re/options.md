@@ -74,9 +74,18 @@ by those runs unless said.
   every L frames. A space takes its L frames like a letter. After a line break the next letter comes L−1 frames
   later, not L. At MID the first page is out at frame 126.
 - A held from the talk's press does not speed the text.
-- A fresh A or B press while a page prints: a letter 3 frames later, whatever the wait. After that, a letter comes
-  on each frame f when the key was held at f−1; else the normal wait from the last letter. A tap at 30 (MID) gives
-  33, then 37; held 30-59 gives a letter every frame from 33.
+- A fresh A or B press while a page prints, seen in a pass's keys on a frame the printer waits for its next letter:
+  that letter prints on the next frame, and from then to the page's end every frame with the key held prints one. The
+  key may be let go and pressed again: held again, it prints at once. A key held since before the page started does
+  nothing. After the box's first letter and after a line break the wait is L−1 frames, begun on the same frame, so
+  with the key held they take no frame of their own. `confirmed` at MID by `tools/harness/menu_legend_letters.py` on
+  763's first message (script-commands/700-799.md, Command 763), whose rule gives every letter's frame in nine runs.
+  In the runs of this section a tap at 30 gives 33, then 37; held 30-59 gives a letter every frame from 33.
+- A page after a wait to scroll (0x25BD): the last line moves up to the box's top line in 4 frames, from the frame a new
+  box's first letter would print on; the page prints under it, its first letter 5 frames after the move ends.
+  `confirmed` at MID in 763's scene (entries 21 and 22: the box's ink read line by line on every frame, two scrolls in
+  a run with A every 30 frames; play then starts every later message on the game's frame). `likely` in the field's
+  other messages, which the same printer prints, and at the other speeds, where L + 1 is taken for the 5.
 - The press that turns the page: the new page's first letter 3 frames later (2 at FAST), then as after a fresh
   press. A tap at 150 gives 153, 157, 161; held 150-155 gives 153, 154, 155, 156 (a space), 160. FAST: 152, 153.
   SLOW, a tap at 300: 303, 311.
