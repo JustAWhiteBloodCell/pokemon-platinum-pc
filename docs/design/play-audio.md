@@ -6,15 +6,15 @@
 
 ## The kinds of sound
 
-The README counts these 27 kinds of sound the game plays: 20 are played, 7 are not (2026-12-23).
+The README counts these 27 kinds of sound the game plays: 21 are played, 6 are not (2026-12-23).
 
 | | Kind | Where |
 |---|---|---|
 | 1 | The zones' music by day | The field's music |
 | 2 | Its fades between zones | The field's music |
-| 3 | A wild battle's music | What the game plays |
-| 4 | A trainer battle's music, by class | What the game plays |
-| 5 | The victories' music | What the game plays |
+| 3 | A wild battle's music | The battles' music |
+| 4 | A trainer battle's music, by class | The battles' music |
+| 5 | The victories' music | The battles' music |
 | 6 | The scripts' sound effects | Cues |
 | 7 | The scripts' jingles | Cues |
 | 8 | The scripts' cries | Cries |
@@ -33,7 +33,7 @@ The README counts these 27 kinds of sound the game plays: 20 are played, 7 are n
 | 21 | The zones' music by night | The field's music |
 | 22 | Missing: the bicycle's music across zones | |
 | 23 | The surfing music | The field's music |
-| 24 | Missing: the special battles' music (legendary Pokémon) | |
+| 24 | The special battles' music (legendary Pokémon) | The battles' music |
 | 25 | Missing: a move's stopped and replayed sounds | |
 | 26 | Missing: the forms' cries | |
 | 27 | Missing: Chatot's recorded cry | |
@@ -43,9 +43,8 @@ The README counts these 27 kinds of sound the game plays: 20 are played, 7 are n
 After each step, `apps::AudioCues::next` reads the game and what it showed the step before:
 
 - the field's music and the frames the one before fades out over first (The field's music, below);
-- the battle's music while a battle is on: a wild battle's 1116; a trainer battle's by the trainer's class
-  (`apps::trainerBattleMusic`); once the enemy has fainted, the victory: 1127 for a wild battle, by class for a
-  trainer (`apps::trainerVictory`);
+- the battle's music while a battle is on, single or double, and the victory's once no foe stands (The battles'
+  music, below);
 - the sounds of the step: those the game asked for (`Game::heard`: the scripts' command 73, the page sound), 1537 as
   each bump begins, the hops' and the bicycle's, and the menus' (`FieldMenus::sounds`);
 - the cries of the step (`Game::heard().cries`: the scripts' cry commands), each `audio::loadCry`: sequence 2 with the
@@ -89,9 +88,8 @@ repeats the last one asked for, which the cue does not carry again.
 word +0x00 bit 0 set while one plays, +0x0C its sequence number (`confirmed`: the numbers match the sounds started in
 each run below, and the field's music matches the zone's record).
 
-- Battles: stepping into Route 201's grass starts 1116 while 1021 stays in its player (held); the first trainer
-  battle's states play 1124, which the class table gives the rival's class. The other classes' music and every
-  victory are the explainer's reading of the game's tables (`likely`, not run).
+- Battles: stepping into Route 201's grass starts 1116 while 1021 stays in its player (held), as in every
+  battle.
 - Field: a bump plays 1537 as it begins, so a player who keeps pushing hears it again after 33 frames, then every 34
   (`confirmed` by `tools/harness/audio_bump.py`, two walls, 400 frames each). The engine's bumps begin every 34 frames,
   the first gap too, and each plays it (`game_audio_play_test`).
@@ -120,6 +118,27 @@ fades the old music out to its end and then starts the new; the same music goes 
   none in play: O70) and `kRideFade`.
 - Not run: the music the story gives a zone in place of its own, but 703's.
 - In play 80's music and the bicycle's go on into the next zone (O112).
+
+### The battles' music
+
+`confirmed` by `tools/harness/audio_battle_music.py`, which starts each battle from a script: every species by 701, and
+the first trainer of each class by 229.
+
+| The foe | Music |
+|---|---|
+| Articuno, Zapdos, Moltres (144-146), Rotom (479), Heatran (485), Regigigas (486), Darkrai (491) | 1126 |
+| Regirock, Regice, Registeel (377-379) | 1204 |
+| Uxie, Mesprit, Azelf (480-482) | 1118 |
+| Dialga, Palkia (483, 484) | 1121 |
+| Giratina (487), 793's Origin form too | 1201 |
+| Arceus (493) | 1125 |
+| Any other wild Pokémon | 1116 |
+| A trainer | by class, `apps::trainerBattleMusic` |
+
+Once the last foe falls the victory's music starts in its place: 1127 for every wild Pokémon, `apps::trainerVictory`
+by class for a trainer; the field's music goes on after it, from where it was held. The run beat a wild Pokémon of each
+music above but 1201's Origin form, and one trainer of each victory. A multi battle's class (the engine takes the first
+enemy's) and the music of a catch are not run.
 
 ### Cries
 
@@ -160,7 +179,7 @@ own timing against the game's. A double battle's moves ask for theirs the same w
 side. `battle_screen_test` checks the split on a synthetic script, and in play that Tackle's
 line asks for its sound with the scene on and none with it off.
 
-Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, special battles' music (legendary Pokémon).
+Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: Chatot's recorded cry and the forms' cries, the YES/NO menu's sound.
 
 ### Hits
 
@@ -225,4 +244,4 @@ own player (4, the music's is 1), ends, and the music goes on; a border's fade k
 a half and then plays the new; a battle, and a jingle with the cue's pause, hold the field's music, which then goes on as if there had been none; an
 unknown sequence is an error; the speaker quits SDL's audio as it goes, and a muted one starts none (SDL's dummy
 driver). `tests/game_audio_play_test.cpp` steps a game from the ROM and checks the cues it gives:
-the bumps, the music by the hour, a border's fade, and surfing on and off a pond. `field_menu_test` checks the menus' sounds. Not heard by a person.
+the bumps, the music by the hour, a border's fade, surfing on and off a pond, and a wild and a double battle's music. `field_menu_test` checks the menus' sounds. Not heard by a person.

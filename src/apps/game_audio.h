@@ -88,7 +88,9 @@ inline constexpr std::uint16_t kWildBattleMusic = 1116, kWildVictory = 1127, kBu
 inline constexpr std::uint16_t kJumpSound = 0x60B, kLandingSound = 0x647, kJumpSoundFrame = 2;
 // A slope's sound, as each step on it begins (field-movement.md, Slopes).
 inline constexpr std::uint16_t kSlopeSound = 0x654;
-// A trainer class's battle music and victory (play-audio.md, What the game plays).
+// A wild battle's music, by the foe's species (play-audio.md, The battles' music).
+[[nodiscard]] std::uint16_t wildBattleMusic(std::uint16_t species);
+// A trainer class's battle music and victory (play-audio.md, The battles' music).
 [[nodiscard]] std::uint16_t trainerBattleMusic(std::uint8_t trainerClass);
 [[nodiscard]] std::uint16_t trainerVictory(std::uint8_t trainerClass);
 // The options' Sound value for MONO; 0 is STEREO (options.md).

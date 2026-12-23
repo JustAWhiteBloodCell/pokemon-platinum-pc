@@ -18,8 +18,11 @@ std::size_t loud(const std::vector<std::int16_t> &samples) {
 	return static_cast<std::size_t>(std::ranges::count_if(samples, [](std::int16_t s) { return s != 0; }));
 }
 
-// The trainer classes' music and victories, as read from the game's tables (play-audio.md, Battles).
+// The wild species' and the trainer classes' music and victories (play-audio.md, The battles' music).
 void classes() {
+	PT_CHECK(apps::wildBattleMusic(144) == 1126 && apps::wildBattleMusic(379) == 1204 && apps::wildBattleMusic(481) == 1118 &&
+			 apps::wildBattleMusic(484) == 1121 && apps::wildBattleMusic(487) == 1201 && apps::wildBattleMusic(493) == 1125 &&
+			 apps::wildBattleMusic(150) == 1116 && apps::wildBattleMusic(492) == 1116);
 	PT_CHECK(apps::trainerBattleMusic(0x3E) == 0x45D && apps::trainerBattleMusic(0x3F) == 0x464 &&
 			 apps::trainerBattleMusic(0x43) == 0x470 && apps::trainerBattleMusic(0x45) == 0x462 &&
 			 apps::trainerBattleMusic(0x58) == 0x46E && apps::trainerBattleMusic(0x59) == 0x463 &&

@@ -22,6 +22,21 @@ constexpr double kFramesPerSecond = 33'513'982.0 / 560'190.0;
 
 }  // namespace
 
+std::uint16_t wildBattleMusic(std::uint16_t species) {
+	struct Special {
+		std::uint16_t species;
+		std::uint16_t music;
+	};
+	constexpr std::array kSpecial{
+		Special{144, 0x466}, Special{145, 0x466}, Special{146, 0x466}, Special{377, 0x4B4}, Special{378, 0x4B4},
+		Special{379, 0x4B4}, Special{479, 0x466}, Special{480, 0x45E}, Special{481, 0x45E}, Special{482, 0x45E},
+		Special{483, 0x461}, Special{484, 0x461}, Special{485, 0x466}, Special{486, 0x466}, Special{487, 0x4B1},
+		Special{491, 0x466}, Special{493, 0x465},
+	};
+	const auto *found = std::ranges::find(kSpecial, species, &Special::species);
+	return found == kSpecial.end() ? kWildBattleMusic : found->music;
+}
+
 std::uint16_t trainerBattleMusic(std::uint8_t c) {
 	if (c == 0x3E || c == 0x40 || in(c, 0x4A, 0x4F)) {
 		return 0x45D;
@@ -107,16 +122,19 @@ void AudioCues::chooseField(const Game &game, AudioCue &cue) {
 	music_ = cue.music;
 }
 
-// The music that holds the field's: a battle's.
+// The music that holds the field's: a battle's, or its victory's once no foe stands.
 void AudioCues::chooseHeld(const Game &game, AudioCue &cue) const {
-	if (const auto &battle = game.battle()) {
-		const std::uint16_t trainer = game.wild().trainer;
-		const bool won = battle->over && !battle->ran && battle->battlers[1].hp == 0;
-		if (trainer == 0) {
-			cue.battle = won ? kWildVictory : kWildBattleMusic;
-		} else {
-			cue.battle = won ? trainerVictory(classOf(trainer)) : trainerBattleMusic(classOf(trainer));
-		}
+	const auto &battle = game.battle() ? game.battle() : game.doubles();
+	if (!battle) {
+		return;
+	}
+	const sim::battle::Battler &foe = battle->battlers[1];
+	const bool won = battle->over && !battle->ran && foe.hp == 0 && (battle->count < 4 || battle->battlers[3].hp == 0);
+	const std::uint16_t trainer = game.wild().trainer;
+	if (trainer == 0) {
+		cue.battle = won ? kWildVictory : wildBattleMusic(foe.species);
+	} else {
+		cue.battle = won ? trainerVictory(classOf(trainer)) : trainerBattleMusic(classOf(trainer));
 	}
 }
 

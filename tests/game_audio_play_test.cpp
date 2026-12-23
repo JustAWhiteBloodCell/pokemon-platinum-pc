@@ -130,6 +130,37 @@ void surfing(const rom::Image &image, const Zones &zones, apps::PlayOptions opti
 	PT_CHECK(off && off->fade == apps::kRideFade && (*game)->state().ride == sim::Ride::Walk);
 }
 
+// A battle plays its foe's music: a wild legendary's, and a trainer's class's in a double battle too.
+void battles(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
+	constexpr std::uint16_t kDialga = 483, kDoubleTrainer = 112;
+	sim::battle::Battler member;
+	member.species = 387;
+	member.level = 30;
+	member.hp = member.maxHp = 80;
+	member.moves = {33, 0, 0, 0};
+	member.pp = {35, 0, 0, 0};
+	options.zone = kRoute;
+	options.at = kAboveTown;
+	options.party = {member, member};
+	const auto data = sim::battle::readData(image);
+	PT_CHECK(data.has_value());
+	const auto music = [&](const script::BattleRequest &asked) -> std::optional<std::uint16_t> {
+		options.scripts = {};
+		options.scripts.battle = asked;
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game || !data) {
+			return std::nullopt;
+		}
+		apps::AudioCues cues(zones, &*data);
+		PT_CHECK(!cues.next(**game, false).battle && (*game)->step({}).has_value());
+		return cues.next(**game, true).battle;
+	};
+	PT_CHECK(music({.wildSpecies = kDialga, .wildLevel = 47}) == apps::wildBattleMusic(kDialga));
+	PT_CHECK(data && music({.enemy1 = kDoubleTrainer}) ==
+						 apps::trainerBattleMusic(data->trainers[kDoubleTrainer].trainerClass));
+}
+
 }  // namespace
 
 int main() {
@@ -151,6 +182,7 @@ int main() {
 			night(*image, *zones, options);
 			border(*image, *zones, options);
 			surfing(*image, *zones, options);
+			battles(*image, *zones, options);
 		}
 	}
 	return test::finish("game_audio_play_test");
