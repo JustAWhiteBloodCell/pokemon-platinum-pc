@@ -1,9 +1,14 @@
 #pragma once
 
 // The play tests' shared helpers and cases, split over play*_test.cpp (one executable): play_test.cpp's main and
-// playersRom run them.
+// playersRom run them, each through a Part.
 
+#include <charconv>
+#include <cstddef>
 #include <cstdint>
+#include <string_view>
+#include <system_error>
+#include <utility>
 #include <vector>
 
 #include "apps/play.h"
@@ -42,6 +47,34 @@ inline std::vector<std::uint8_t> blankChip() {
 	}
 	return chip;
 }
+
+// The share of the cases that one run takes: every `count`th, from `index`. Every case goes through run(), so that the
+// parts together run each case once.
+struct Part {
+	std::size_t index = 0, count = 1;
+	std::size_t seen = 0, taken = 0;
+
+	// "K/N", K below N.
+	bool parse(std::string_view text) {
+		const auto slash = text.find('/');
+		if (slash == std::string_view::npos) {
+			return false;
+		}
+		const auto number = [](std::string_view digits, std::size_t &into) {
+			const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), into);
+			return error == std::errc{} && end == digits.data() + digits.size();
+		};
+		return number(text.substr(0, slash), index) && number(text.substr(slash + 1), count) && index < count;
+	}
+
+	template <typename Case, typename... Args>
+	void run(Case test, Args &&...args) {
+		if (seen++ % count == index) {
+			++taken;
+			test(std::forward<Args>(args)...);
+		}
+	}
+};
 
 // The cases, each described where it is defined.
 void warpsBack(const rom::Image &image, const apps::PlayOptions &base);
@@ -129,6 +162,5 @@ void opening(const rom::Image &image, apps::PlayOptions options);
 void saveScript(const rom::Image &image, apps::PlayOptions options);
 void saveThrough(const rom::Image &image, const apps::PlayOptions &base);
 void textSpeed(const rom::Image &image, const apps::PlayOptions &options);
-void playersRom();
 
 }  // namespace pt::play_test

@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """The gate for every commit: repository rules, build, tests. See AGENTS.md.
 
-usage: check.py [--staged]   --staged (the commit hook): a commit of docs alone skips the build
+usage: check.py [--staged] [--again]   --staged (the commit hook): a commit of docs alone skips the build
+                                       --again: build and test even if this same code passed within a day
 """
 import contextlib
 import fcntl
+import hashlib
 import os
 import pathlib
 import re
 import subprocess
 import sys
+import time
 
 import claim
 import command_refs
@@ -216,9 +219,22 @@ def find_rom():
 		print("the ROM's tests and R1 are skipped: set PT_ROM, or `git config pt.rom /path/to/your.nds`")
 
 
-# Every worktree shares one lock in the common git directory. A sanitized build of every worktree at once ran the machine
-# out of memory, and a build beside the speed gate fails R1, so builds, tests and the gate run one check at a time.
-LOCK_FILE = "check.lock"
+# Every worktree shares these locks, in the common git directory. A sanitized build of every worktree at once ran the
+# machine out of memory, so a check takes one of a few slots: as many as the memory holds.
+SLOT_FILES = ("check.lock", "check-2.lock")
+SLOT_GIB = 14  # a check's own cap is 10 GiB (docs/harness.md, Memory), and the desktop and an emulator run beside it
+SLOT_POLL = 2  # seconds between looks for a free slot
+# A build beside the speed gate fails R1. Builds and tests hold QUIET_FILE together, and the gate holds it alone. It takes
+# TURN_FILE first and builds pass through that, so that new ones wait behind the gate instead of keeping it waiting.
+QUIET_FILE, TURN_FILE = "check-quiet.lock", "check-turn.lock"
+
+
+def slots(memory_bytes):
+	return min(len(SLOT_FILES), max(1, memory_bytes // (SLOT_GIB << 30)))
+
+
+def machine_slots():
+	return slots(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES"))
 
 
 def git_common_dir():
@@ -226,15 +242,116 @@ def git_common_dir():
 	return (ROOT / out.stdout.strip()).resolve()
 
 
+def try_lock(file):
+	try:
+		fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+		return True
+	except BlockingIOError:
+		return False
+
+
 @contextlib.contextmanager
-def one_build_at_a_time(common):
-	with open(common / LOCK_FILE, "w") as lock:
-		try:
-			fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-		except BlockingIOError:
-			print("another check is building: waiting for it", flush=True)
-			fcntl.flock(lock, fcntl.LOCK_EX)
+def build_slot(common, count):
+	with contextlib.ExitStack() as held:
+		files = [held.enter_context(open(common / name, "w")) for name in SLOT_FILES[:count]]
+		if not any(try_lock(f) for f in files):
+			print("other checks are building: waiting for one to end", flush=True)
+			while not any(try_lock(f) for f in files):
+				time.sleep(SLOT_POLL)
 		yield
+
+
+@contextlib.contextmanager
+def beside_others(common):
+	"""A build or the tests: beside another check's, but not beside a speed gate."""
+	with open(common / QUIET_FILE, "w") as quiet:
+		with open(common / TURN_FILE, "w") as turn:
+			fcntl.flock(turn, fcntl.LOCK_EX)
+			fcntl.flock(quiet, fcntl.LOCK_SH)
+		yield
+
+
+@contextlib.contextmanager
+def alone(common):
+	"""The speed gate: no other check builds or tests meanwhile."""
+	with open(common / QUIET_FILE, "w") as quiet, open(common / TURN_FILE, "w") as turn:
+		fcntl.flock(turn, fcntl.LOCK_EX)
+		fcntl.flock(quiet, fcntl.LOCK_EX)
+		yield
+
+
+# Code that passed the build, the tests and the speed gate is noted in the common git directory, so the same code in
+# another worktree (the manager's, before a push) is not built again. The rules and the tools' tests always run.
+PASSED, PASS_LASTS = "check-passed", 24 * 3600  # seconds: the machine's drivers and SDK can change under a note
+NOT_BUILT = re.compile(r"(build|\.harness|\.claude)(/|$)|(.*/)?__pycache__/")
+
+
+def index_entries():
+	"""The index as (mode and blob, path), read without writing it."""
+	out = subprocess.run(["git", "ls-files", "-s", "-z"], cwd=ROOT, check=True, capture_output=True).stdout
+	return [tuple(entry.split("\t", 1)) for entry in out.decode().split("\0") if entry]
+
+
+def built_files_match_index():
+	"""Whether the files on disk are the index's: a check of anything else says nothing about the commit. Files git
+	ignores count too, as a clean checkout would not have them."""
+	if subprocess.run(["git", "diff", "--quiet"], cwd=ROOT).returncode != 0:
+		return False
+	out = subprocess.run(["git", "ls-files", "-z", "--others", "--directory", "--no-empty-directory"],
+	                     cwd=ROOT, check=True, capture_output=True).stdout
+	return not [p for p in out.decode().split("\0") if p and not NOT_BUILT.match(p) and not DOCS_ONLY.fullmatch(p)]
+
+
+def machine():
+	"""What a pass depends on beside the code: the SDK, the ROM, and whether there is a graphics card."""
+	shown = subprocess.run(["flatpak", "info", "--show-commit", "org.freedesktop.Sdk//26.08"], capture_output=True, text=True)
+	rom = os.environ.get("PT_ROM")
+	stat = pathlib.Path(rom).stat() if rom else None
+	return [shown.stdout.strip(), str((stat.st_size, stat.st_mtime_ns) if stat else None),
+	        str(pathlib.Path("/dev/dri").exists())]
+
+
+def code_key(entries, around):
+	"""One name for the code that is built, documents left out, and the machine it is built on."""
+	lines = sorted(f"{blob}\t{path}" for blob, path in entries if not DOCS_ONLY.fullmatch(path))
+	return hashlib.sha256("\0".join([*around, *lines]).encode()).hexdigest()
+
+
+def key_now():
+	return code_key(index_entries(), machine()) if built_files_match_index() else None
+
+
+def passed_before(folder, key, now):
+	note = folder / key if key else None
+	return note is not None and note.is_file() and now - note.stat().st_mtime < PASS_LASTS
+
+
+def note_pass(folder, key, now):
+	folder.mkdir(exist_ok=True)
+	for old in folder.iterdir():
+		if now - old.stat().st_mtime >= PASS_LASTS:
+			old.unlink(missing_ok=True)
+	(folder / key).write_text(f"{ROOT}\n")
+
+
+def build_and_test(common):
+	cores = os.cpu_count() or 4
+	env = sdk()
+	steps = [[*env, "cmake", "-S", ".", "-B", "build/check-sdk", "-G", "Ninja", "-DPT_SANITIZE=ON"],
+	         [*env, "cmake", "--build", "build/check-sdk"],
+	         # The tests share nothing, so they run side by side.
+	         [*env, "ctest", "--test-dir", "build/check-sdk", "--output-on-failure", "-j", str(max(2, cores // 2))]]
+	for step in steps:
+		with beside_others(common):
+			if not run(*step):
+				return False
+	if not speed_gate_runs():
+		return True
+	with beside_others(common):
+		subprocess.run([sys.executable, str(ROOT / "tools" / "bench.py"), "--play", GATE_ZONE, "--build-only"],
+		               cwd=ROOT)  # a build that fails is told by the gate, which builds again
+	with alone(common):
+		return speed_gate()
 
 
 def main():
@@ -255,14 +372,18 @@ def main():
 	if not run(sys.executable, "-m", "unittest", "-q", *tests):
 		return 1
 	fetch.fetch()
-	with one_build_at_a_time(pathlib.Path(git_common_dir())):
-		# The tests share nothing, so they run side by side.
-		jobs = str(max(2, (os.cpu_count() or 4) // 2))
-		env = sdk()
-		ok = (run(*env, "cmake", "-S", ".", "-B", "build/check-sdk", "-G", "Ninja", "-DPT_SANITIZE=ON")
-		      and run(*env, "cmake", "--build", "build/check-sdk")
-		      and run(*env, "ctest", "--test-dir", "build/check-sdk", "--output-on-failure", "-j", jobs))
-		return 0 if ok and speed_gate() else 1
+	common = git_common_dir()
+	with build_slot(common, machine_slots()):
+		key = key_now()
+		if "--again" not in sys.argv[1:] and passed_before(common / PASSED, key, time.time()):
+			print(f"this code passed in {(common / PASSED / key).read_text().strip()}: build and tests skipped")
+			return 0
+		if not build_and_test(common):
+			return 1
+		# Files edited during the check were not what it built: then nothing is noted.
+		if key and key == key_now():
+			note_pass(common / PASSED, key, time.time())
+		return 0
 
 
 # R1 (docs/design/pc.md): 10x with every step drawn, as pt_play steps and draws the field, on the graphics card. It needs
@@ -273,13 +394,17 @@ BENCH_TRIES = 2
 SOFTWARE_DRAWING = re.compile(r"llvmpipe|lavapipe|softpipe|swiftshader", re.I)
 
 
-def speed_gate():
+def speed_gate_runs():
 	if not os.environ.get("PT_ROM"):
 		print("speed gate skipped: PT_ROM not set")
-		return True
+		return False
 	if not pathlib.Path("/dev/dri").exists():
 		print("speed gate skipped: no graphics card")
-		return True
+		return False
+	return True
+
+
+def speed_gate():
 	# A bench that never reached Vulkan (its build or start failed, as under a busy machine's memory) runs once more.
 	for attempt in range(BENCH_TRIES):
 		done = subprocess.run([sys.executable, str(ROOT / "tools" / "bench.py"), "--play", GATE_ZONE, "--require", "10"],

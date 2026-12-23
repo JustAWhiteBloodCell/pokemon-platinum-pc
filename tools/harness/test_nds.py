@@ -59,6 +59,90 @@ class RngTest(unittest.TestCase):
 		self.assertEqual(nds.rng_seed(2031, 3, 7, 7, 5, 9, 0), 0x2307001F)
 
 
+class FakeNds(nds.Nds):
+	"""An Nds without the library: frame n fires the exec hooks named for it in `events`, with r0 set."""
+
+	def __init__(self, events=(), made_from=("rom", nds.DEFAULT_RTC, 1, "jit")):
+		self.events, self.now, self.r0, self.jit = dict(events), 0, 0, False
+		self._hooks, self._made_from, self.loaded = {}, made_from, []
+
+	def hook(self, kind, addr, fn, size=1):
+		if fn:
+			self._hooks[(kind, addr)] = fn
+		else:
+			self._hooks.pop((kind, addr))
+
+	def run(self, frames, render=0, trace=None):
+		for _ in range(frames):
+			addr, self.r0 = self.events.get(self.now, (None, 0))
+			self.now += 1
+			if fn := self._hooks.get(("exec", addr)):
+				fn(addr, 4)
+
+	def register(self, name):
+		return self.r0
+
+	def save(self, path):
+		Path(path).parent.mkdir(parents=True, exist_ok=True)
+		Path(path).write_text(str(self.now))
+
+	def load(self, path):
+		self.loaded.append(Path(path))
+		self.now = int(Path(path).read_text())
+
+
+class RunUntilTest(unittest.TestCase):
+	CRIES = {3: (0x100, 483), 7: (0x100, 484)}
+
+	def test_stops_at_the_event_asked_for(self):
+		self.assertEqual(FakeNds(self.CRIES).run_until("exec", 0x100, 20), 4)
+		second = FakeNds(self.CRIES)
+		self.assertEqual(second.run_until("exec", 0x100, 20, when=lambda n: n.register("r0") == 484), 8)
+		self.assertEqual(second._hooks, {})
+
+	def test_an_event_that_never_comes_is_an_error(self):
+		n = FakeNds(self.CRIES)
+		with self.assertRaisesRegex(RuntimeError, "within 20 frames"):
+			n.run_until("exec", 0x100, 20, when=lambda n: n.register("r0") == 1)
+		self.assertEqual(n._hooks, {})
+
+	def test_keeps_a_hook_already_there(self):
+		n = FakeNds()
+		n.hook("exec", 0x100, print)
+		with self.assertRaisesRegex(RuntimeError, "already"):
+			n.run_until("exec", 0x100, 5)
+		self.assertIn(("exec", 0x100), n._hooks)
+
+
+class CheckpointTest(unittest.TestCase):
+	def setUp(self):
+		folder = tempfile.TemporaryDirectory()
+		self.addCleanup(folder.cleanup)
+		self.addCleanup(setattr, nds, "STATES", nds.STATES)
+		nds.STATES = Path(folder.name)
+		self.made = 0
+
+	def make(self, n):
+		self.made += 1
+		n.run(500)
+
+	def test_made_once_and_loaded_each_time(self):
+		for _ in range(2):
+			n = FakeNds()
+			n.checkpoint("door", self.make)
+			self.assertEqual((n.now, len(n.loaded)), (500, 1))
+		self.assertEqual(self.made, 1)
+
+	def test_made_again_when_what_it_depends_on_changes(self):
+		start = nds.STATES / "start.dst"
+		start.write_text("a")
+		FakeNds().checkpoint("door", self.make, start)
+		start.write_text("b")
+		FakeNds().checkpoint("door", self.make, start)
+		FakeNds(made_from=("rom", nds.DEFAULT_RTC, 1, "interp")).checkpoint("door", self.make, start)
+		self.assertEqual(self.made, 3)
+
+
 class LibraryTest(unittest.TestCase):
 	def test_missing_library_is_named(self):
 		old = nds.LIB

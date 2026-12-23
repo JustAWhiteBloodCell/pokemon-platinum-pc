@@ -9,6 +9,7 @@ from __future__ import annotations
 import atexit
 import ctypes
 import hashlib
+import inspect
 import os
 import struct
 import zlib
@@ -23,6 +24,8 @@ def jobs() -> int:
 	return max(1, int(os.environ.get("PT_HARNESS_JOBS") or os.cpu_count() or 2))
 LIB = ROOT / ".harness/desmume/build/libdesmume.so"
 BATTERY = ROOT / ".harness/battery"
+STATES = ROOT / ".harness/states"
+PIN = ROOT / "tools/harness/pin.env"  # the emulator's revision, which every state depends on
 
 # Bit positions in the keypad word the library takes.
 KEYS = {"a": 0, "b": 1, "select": 2, "start": 3, "right": 4, "left": 5, "up": 6, "down": 7,
@@ -124,6 +127,18 @@ def _load() -> ctypes.CDLL:
 	return lib
 
 
+def _key_part(value) -> str:
+	"""A part of a checkpoint's key: a file by its contents, a function by its source, the rest by repr."""
+	if isinstance(value, Path):
+		return _file_digest(value)
+	return inspect.getsource(value) if inspect.isroutine(value) else repr(value)
+
+
+def _file_digest(path: str | os.PathLike) -> str:
+	with open(path, "rb") as f:
+		return hashlib.file_digest(f, "sha256").hexdigest()
+
+
 class Nds:
 	"""One emulated DS. Only one can exist per process: the library keeps global state."""
 
@@ -158,6 +173,8 @@ class Nds:
 		self._regions: dict[str, memoryview] = {}
 		self._hooks: dict[tuple[str, int], tuple[object, int]] = {}  # keeps callbacks alive while registered
 		self.jit = jit
+
+		self._made_from = (Path(rom), tuple(rtc), language, "jit" if jit else "interp")
 
 	def close(self) -> None:
 		"""Frees the library; also run at exit for an Nds still open. A second call does nothing."""
@@ -277,6 +294,48 @@ class Nds:
 		elif (kind, addr) in self._hooks:
 			# Clear every byte it was set on: a byte left set would call the freed callback.
 			reg(addr, self._hooks.pop((kind, addr))[1], ctypes.cast(None, HOOK))
+
+	def run_until(self, kind: str, addr: int, limit: int, when=None, before_frame=None) -> int:
+		"""Run until the event at `addr` for which `when(self)` is true, and return the frames run, the event's
+		included. Give `when` for code that many callers share: a cry's routine runs for every species, so check
+		the species in its register. `before_frame(n)` runs before frame n, to press keys. Raises after `limit`
+		frames, so a run that never met its event is not taken for one that ended."""
+		if (kind, addr) in self._hooks:
+			raise RuntimeError(f"{kind} {addr:#x} has a hook already; run_until would replace it")
+		met = []
+
+		def on_event(_addr, _size):
+			if not met and (when is None or when(self)):
+				met.append(True)
+
+		self.hook(kind, addr, on_event)
+		try:
+			for n in range(limit):
+				if before_frame:
+					before_frame(n)
+				self.run(1)
+				if met:
+					return n + 1
+		finally:
+			self.hook(kind, addr, None)
+		raise RuntimeError(f"{kind} {addr:#x} did not happen as asked within {limit} frames")
+
+	def checkpoint(self, name: str, make, *key) -> Path:
+		"""Load the state that `make(self)` reaches, making it only the first time. The state is kept in
+		STATES/auto under the name and a hash of the ROM, the emulator's revision, the clock, the CPU mode,
+		`make`'s own source and `key`. Name in `key` whatever else the state depends on: the state
+		file it starts from, helpers it calls, values it closes over. Every use, the first too, continues from
+		the loaded file, so runs repeat."""
+		parts = [_key_part(k) for k in (*self._made_from, PIN, make, *key)]
+		digest = hashlib.sha256("\0".join(parts).encode()).hexdigest()[:16]
+		path = STATES / "auto" / f"{name}-{digest}-{self._made_from[-1]}.dst"
+		if not path.exists():
+			make(self)
+			part = path.with_name(f"{path.name}.{os.getpid()}")
+			self.save(part)
+			os.replace(part, path)
+		self.load(path)
+		return path
 
 	def register(self, name: str) -> int:
 		return self.lib.desmume_memory_read_register(name.encode())

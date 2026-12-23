@@ -15,3 +15,10 @@ For `tests/` and the checks in `tools/harness/` and `tools/re/`.
 - **A harness check** (`tools/harness/*.py`) states its claims, prints `ok` or the difference for each, and starts
   from a save state so it repeats. Its claims match the doc's.
 - `tools/check.py` runs everything. It must pass before a landing and before a push.
+- Code that passed is not built again for a day: the check notes it in the common git directory, and the same code in any
+  worktree then runs only the rules and the tools' tests. Documents do not count as code. Nothing is noted if files on disk
+  differ from the index. `--again` builds anyway.
+- Two checks run at once where the memory allows it (`SLOT_GIB`), else one. The speed gate waits for a quiet moment and
+  holds the others back while it measures.
+- `play_test` runs as `play_0` to `play_5`, a sixth of its cases each. Call a new case as `part.run(name, arguments...)`: a
+  plain call runs in all six. `play_test` with no argument runs every case, `play_test 2/6` those of `play_2`.

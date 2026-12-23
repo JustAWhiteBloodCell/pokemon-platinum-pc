@@ -16,7 +16,9 @@ add_library(pt_options INTERFACE)
 target_compile_options(pt_options INTERFACE
 	-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wold-style-cast -Werror)
 if(PT_SANITIZE)
-	target_compile_options(pt_options INTERFACE -fsanitize=address,undefined -fno-sanitize-recover=all)
+	# -O1: without it the sanitized programs are nearly three times the size, slow to link, and the tests take about three
+	# times as long. Frame pointers keep the sanitizers' stacks whole.
+	target_compile_options(pt_options INTERFACE -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all)
 	target_link_options(pt_options INTERFACE -fsanitize=address,undefined)
 endif()
 enable_testing()
@@ -465,9 +467,13 @@ add_executable(play_test tests/play_test.cpp tests/play_battle_test.cpp tests/pl
 	tests/play_map_block_test.cpp tests/play_boxes_test.cpp tests/play_frontier_test.cpp)
 target_link_libraries(play_test PRIVATE pt_play_core pt_field_menu pt_swirl_screen pt_poketch_view)
 target_compile_definitions(play_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-add_test(NAME play COMMAND play_test)
-# play_test draws on a software device too.
-set_tests_properties(play PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
+# The longest test by far, so its cases run in parts side by side. It draws on a software device too.
+set(PT_PLAY_PARTS 6)
+math(EXPR last_part "${PT_PLAY_PARTS} - 1")
+foreach(part RANGE ${last_part})
+	add_test(NAME play_${part} COMMAND play_test ${part}/${PT_PLAY_PARTS})
+	set_tests_properties(play_${part} PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
+endforeach()
 # A battle drawn on one screen (docs/design/battle-view.md).
 add_library(pt_battle_view_core STATIC src/apps/battle_view.cpp)
 target_link_libraries(pt_battle_view_core PUBLIC pt_assets pt_render pt_text)

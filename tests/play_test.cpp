@@ -335,26 +335,11 @@ void useFades() {
 	PT_CHECK(apps::useFade(state, std::nullopt) == apps::UseFade{});
 }
 
-void playersRom() {
-	const char *path = std::getenv("PT_ROM");
-	if (path == nullptr) {
-		std::printf("play_test: PT_ROM not set, the player's ROM not read\n");
-		return;
-	}
-	auto image = rom::Image::load(path);
-	PT_CHECK(image.has_value());
-	if (!image) {
-		return;
-	}
-	apps::PlayOptions options;
-	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
-	options.zone = 3;
-	const fs::Tree tree(*image);
-	frontierFactoryRom(*image, tree);
+void twinleafDoor(const rom::Image &image) {
 	// The house door Twinleaf's script names for 360 (script-commands/300-399.md, Commands 360-364) is one of the door
 	// models.
-	auto doors = apps::doorModels(*image);
-	auto source = sim::romFieldSource(*image);
+	auto doors = apps::doorModels(image);
+	auto source = sim::romFieldSource(image);
 	PT_CHECK(doors && doors->size() == 20 && source);
 	if (doors && source) {
 		sim::FieldWorld world(std::move(*source));
@@ -363,8 +348,11 @@ void playersRom() {
 		PT_CHECK(door && !*world.doorAt(411, 105, 865, *doors));
 		std::printf("play_test: the door at Twinleaf's house is model %d\n", door && *door ? **door : -1);
 	}
+}
+
+void toursAgree(const rom::Image &image, const apps::PlayOptions &options) {
 	const auto walk = [&]() -> std::optional<sim::FieldState> {
-		auto game = apps::Game::create(*image, options);
+		auto game = apps::Game::create(image, options);
 		PT_CHECK(game.has_value());
 		if (!game) {
 			std::fprintf(stderr, "%s\n", game.error().message.c_str());
@@ -380,15 +368,11 @@ void playersRom() {
 	};
 	const auto one = walk(), two = walk();
 	PT_CHECK(one && two && *one == *two);
-	marshBattle(*image, script::kMarshBalls);
-	marshBattle(*image, 2);
-	grassToBattle(*image);
-	sweetScent(*image);
-	doublesThrough(*image);
-	gamesWalks(*image);
+}
 
+void artAndTables(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
 	options.zone = 1;  // no warp to start on, and no tile given
-	PT_CHECK(!apps::Game::create(*image, options));
+	PT_CHECK(!apps::Game::create(image, options));
 
 	auto character = assets::loadCharacter(tree, nullptr, 90, assets::kBillboardModel);
 	PT_CHECK(character && character->frames.size() == 32);
@@ -399,7 +383,7 @@ void playersRom() {
 	}
 	PT_CHECK(!assets::loadCharacter(tree, nullptr, 445, 421));  // a frame table is not a texture set
 	// The game's board tables (docs/re/looks.md): 91-96 are members 69-74 of fldeff.narc, 2 units north of the tile.
-	auto boards = assets::readBoards(*image, tree);
+	auto boards = assets::readBoards(image, tree);
 	PT_CHECK(boards && boards->size() == assets::kBoardCount);
 	if (boards) {
 		for (const auto &[look, board] : *boards) {
@@ -431,10 +415,10 @@ void playersRom() {
 		PT_CHECK(known && records > 900 && records < 2000 && doubles > 0);
 	}
 
-	auto table = assets::readLooks(*image, tree);
+	auto table = assets::readLooks(image, tree);
 	PT_CHECK(table && table->size() == 440 && table->at(0) == 90 && table->at(263) == 91);
 	options.zone = 3;
-	auto game = apps::Game::create(*image, options);
+	auto game = apps::Game::create(image, options);
 	PT_CHECK(game && !(*game)->state().people.empty());
 	if (game && table) {
 		// Every look of zone 3's people is in the table or a board; variables' looks are resolved when placed.
@@ -444,104 +428,138 @@ void playersRom() {
 	}
 	auto models = assets::characterModels(tree);
 	PT_CHECK(models && models->contains("billboad") && models->at("billboad") == assets::kBillboardModel);
-	drawnTour(*image, tree, options);
-	leagueBalls(*image, tree, options);
-	propAnimated(*image, tree, options);
-	liftDrawn(*image, tree, options);
-	boxSlotsCounted();
-	goodsShopSold(*image, options);
-	storeListsFilled(*image, options);
-	soundsStopped(*image, options);
-	messageAtOnce(*image, options);
-	warpsBack(*image, options);
-	walksOutOfDoor(*image, options);
-	liftsRide(*image, options);
-	liftRidesInPlay(*image, options);
-	triggerRunAndBike(*image, options);
-	warpUnderTrigger(*image, options);
-	distortionTrigger(*image, options);
-	distortionLift(*image, options);
-	distortionHop(*image, options);
-	darkRooms(*image, options);
-	bagPush(*image, options);
-	canalaveLift(*image, options);
-	trainerSees(*image, options);
-	cutAndSmash(*image, options);
-	companionPair(*image, options);
-	servedAtOnce();
-	swirlServed();
-	frontierGiven();
-	towerRest();
-	usedRecordsGiven();
-	fameEntriesGiven();
-	boxMembersGiven();
-	fixedPhraseFound();
-	eventSlots();
-	friendshipGains();
-	gardenKept();
-	starsCounted();
-	paddedNumbers();
-	marshStepped();
-	battleWords();
-	walkwayPlaced();
-	useFades();
-	conditionsGiven();
-	fromSave(*image, options);
-	gardenStarts(*image, options);
-	clockTicks(*image, options);
-	continuesAtReturn(*image, options);
-	savesFromPlay(*image, options);
-	playersSaveCatch(*image, options);
-	talking(*image, options);
-	textSpeed(*image, options);
-	fieldMoveStart(*image, options);
-	strengthPush(*image, options);
-	registeredItem(*image, options);
-	menuAfterScript(*image, options);
-	mart(*image, options);
-	saveScript(*image, options);
-	starterPick(*image, options);
-	tradeFromPlay(*image, options);
-	oreburghTrade(*image, options);
-	oreburghTradeSaved(*image, options);
-	namesMember(*image, options);
-	namesStoneWord(*image, options);
-	phraseServed(*image, options);
-	autographServed(*image, options);
-	moveLearnClosed(*image, options);
-	boxesServed(*image, options);
-	dayCareServed(*image, options);
-	orbReturned(*image, options);
-	eggHatched(*image);
-	windworksDrifloon(*image, options);
-	levelScripts(*image, options);
-	giratinaFormed(*image, options);
-	deoxysFormed(*image, options);
-	rematchTable(*image);
-	giratinaOriginBattle(*image, options);
-	friendshipChecker(*image, options);
-	contestStage(*image, options);
-	opening(*image, options);
-	saveThrough(*image, options);
+}
+
+void playersRom(Part &part) {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		std::printf("play_test: PT_ROM not set, the player's ROM not read\n");
+		return;
+	}
+	auto image = rom::Image::load(path);
+	PT_CHECK(image.has_value());
+	if (!image) {
+		return;
+	}
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 3;
+	const fs::Tree tree(*image);
+	part.run(frontierFactoryRom, *image, tree);
+	part.run(twinleafDoor, *image);
+	part.run(toursAgree, *image, options);
+	part.run(marshBattle, *image, script::kMarshBalls);
+	part.run(marshBattle, *image, std::uint16_t{2});
+	part.run(grassToBattle, *image);
+	part.run(sweetScent, *image);
+	part.run(doublesThrough, *image);
+	part.run(gamesWalks, *image);
+	part.run(artAndTables, *image, tree, options);
+	part.run(drawnTour, *image, tree, options);
+	part.run(leagueBalls, *image, tree, options);
+	part.run(propAnimated, *image, tree, options);
+	part.run(liftDrawn, *image, tree, options);
+	part.run(boxSlotsCounted);
+	part.run(goodsShopSold, *image, options);
+	part.run(storeListsFilled, *image, options);
+	part.run(soundsStopped, *image, options);
+	part.run(messageAtOnce, *image, options);
+	part.run(warpsBack, *image, options);
+	part.run(walksOutOfDoor, *image, options);
+	part.run(liftsRide, *image, options);
+	part.run(liftRidesInPlay, *image, options);
+	part.run(triggerRunAndBike, *image, options);
+	part.run(warpUnderTrigger, *image, options);
+	part.run(distortionTrigger, *image, options);
+	part.run(distortionLift, *image, options);
+	part.run(distortionHop, *image, options);
+	part.run(darkRooms, *image, options);
+	part.run(bagPush, *image, options);
+	part.run(canalaveLift, *image, options);
+	part.run(trainerSees, *image, options);
+	part.run(cutAndSmash, *image, options);
+	part.run(companionPair, *image, options);
+	part.run(servedAtOnce);
+	part.run(swirlServed);
+	part.run(frontierGiven);
+	part.run(towerRest);
+	part.run(usedRecordsGiven);
+	part.run(fameEntriesGiven);
+	part.run(boxMembersGiven);
+	part.run(fixedPhraseFound);
+	part.run(eventSlots);
+	part.run(friendshipGains);
+	part.run(gardenKept);
+	part.run(starsCounted);
+	part.run(paddedNumbers);
+	part.run(marshStepped);
+	part.run(battleWords);
+	part.run(walkwayPlaced);
+	part.run(useFades);
+	part.run(conditionsGiven);
+	part.run(fromSave, *image, options);
+	part.run(gardenStarts, *image, options);
+	part.run(clockTicks, *image, options);
+	part.run(continuesAtReturn, *image, options);
+	part.run(savesFromPlay, *image, options);
+	part.run(playersSaveCatch, *image, options);
+	part.run(talking, *image, options);
+	part.run(textSpeed, *image, options);
+	part.run(fieldMoveStart, *image, options);
+	part.run(strengthPush, *image, options);
+	part.run(registeredItem, *image, options);
+	part.run(menuAfterScript, *image, options);
+	part.run(mart, *image, options);
+	part.run(saveScript, *image, options);
+	part.run(starterPick, *image, options);
+	part.run(tradeFromPlay, *image, options);
+	part.run(oreburghTrade, *image, options);
+	part.run(oreburghTradeSaved, *image, options);
+	part.run(namesMember, *image, options);
+	part.run(namesStoneWord, *image, options);
+	part.run(phraseServed, *image, options);
+	part.run(autographServed, *image, options);
+	part.run(moveLearnClosed, *image, options);
+	part.run(boxesServed, *image, options);
+	part.run(dayCareServed, *image, options);
+	part.run(orbReturned, *image, options);
+	part.run(eggHatched, *image);
+	part.run(windworksDrifloon, *image, options);
+	part.run(levelScripts, *image, options);
+	part.run(giratinaFormed, *image, options);
+	part.run(deoxysFormed, *image, options);
+	part.run(rematchTable, *image);
+	part.run(giratinaOriginBattle, *image, options);
+	part.run(friendshipChecker, *image, options);
+	part.run(contestStage, *image, options);
+	part.run(opening, *image, options);
+	part.run(saveThrough, *image, options);
 }
 
 }  // namespace pt::play_test
 
-int main() {
+// With "K/N", K from 0, only that part of the cases: ctest runs the parts side by side (CMakeLists.txt). Else all of them.
+int main(int argc, char **argv) {
 	// Line-buffered, so a run that dies with no report still prints the step it reached (open-items.md).
 	std::setvbuf(stdout, nullptr, _IOLBF, 0);
 	using namespace play_test;
-	padKeys();
-	frames();
-	smallSets();
-	bagAnswers();
-	looks();
-	boards();
-	focus();
-	tour();
-	messageBox();
-	frontierSceneChange();
-	frontierSceneText();
-	playersRom();
+	Part part;
+	if (argc > 1 && (argc > 2 || !part.parse(argv[1]))) {
+		std::fprintf(stderr, "usage: play_test [K/N], K below N\n");
+		return EXIT_FAILURE;
+	}
+	part.run(padKeys);
+	part.run(frames);
+	part.run(smallSets);
+	part.run(bagAnswers);
+	part.run(looks);
+	part.run(boards);
+	part.run(focus);
+	part.run(tour);
+	part.run(messageBox);
+	part.run(frontierSceneChange);
+	part.run(frontierSceneText);
+	playersRom(part);
+	std::printf("play_test: %zu of %zu cases run\n", part.taken, part.seen);
 	return test::finish("play_test");
 }

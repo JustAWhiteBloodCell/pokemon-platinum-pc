@@ -95,6 +95,11 @@ Check the harness on a ROM (about 15 s):
 
     tools/harness/run.sh tools/harness/smoke.py ROM
 
+For a scene of your own, keep the approach out of every run: `nds.checkpoint("spear-pillar", reach, HOUSE)` runs
+`reach(nds)` once, saves the state in `.harness/states/auto/` and loads it from then on. The file is made again when the
+ROM, the emulator, the clock, the CPU mode, `reach` itself or anything after it in the call changes, so name there the
+state it starts from and the helpers it calls. Save one just before each part under study, not only at the scene's start.
+
 ## What was measured
 
 ROM `CPUE`, rev 0, SHA-1 `ce81046eda7d232513069519cb2085349896dec7`. Harness at DeSmuME `b549f71b`. One machine, 8 threads, 2026-12-06.
@@ -133,8 +138,8 @@ was on the first case only), about 150 emulators and 30 GB, and the machine ran 
 caps each process's data at `PT_HARNESS_MEMORY` MiB (default 4096, `ulimit -d`): a run that grows past it fails
 alone. A systemd scope around `flatpak run` does not cap it, since flatpak moves the sandbox into a scope of its
 own. The backstop for many processes together is a machine setting, not a file here: a systemd drop-in,
-`~/.config/systemd/user/app-flatpak-org.freedesktop.Sdk-.scope.d/memory-cap.conf`, caps each SDK instance at 16 GB
-(`MemoryMax`; `MemoryHigh` 14 GB), so a run past it dies alone. Measure a new script's peak on a short run before a
+`~/.config/systemd/user/app-flatpak-org.freedesktop.Sdk-.scope.d/memory-cap.conf`, caps each SDK instance at 10 GB
+(`MemoryMax`; `MemoryHigh` 9 GB), so a run past it dies alone. Measure a new script's peak on a short run before a
 long one.
 
 ## Rules and footguns
@@ -154,6 +159,10 @@ long one.
   still detecting its type in a fresh game, does not come back from a state as it was. Without input around it the load
   is exact (`smoke.py`). So compare runs that both start from the same state file; `make_states.py` reloads each state
   it saves for that reason ([O23](open-items.md)).
+- **Stop on the exact event.** `nds.run_until("exec", CRY, 12000, when=lambda n: n.register("r0") == 484)` stops at that
+  species' cry and fails if it never comes. A stop on a routine that many callers share is not evidence of an end: a run
+  that stopped at the first cry took frame 1,880 for the end of command 763's scene, which lasts over 11,000. Before
+  writing that a scene ends, run on past the stop and see that the script goes on.
 - **Pin the RNG on the frame before the input under test** (`pin_rng`, [rng.md](re/rng.md)). Pinned earlier, other
   draws in between (people walking about) can change the result.
 - **States belong to one DeSmuME revision.** Changing `DESMUME_REV` invalidates `.harness/states/`.

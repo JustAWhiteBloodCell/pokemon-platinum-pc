@@ -8,12 +8,14 @@ software drivers with --software.
 
 usage: bench.py [--software] [--seconds S] [--scale N] [--layout one|both] [--frame N] [--require SPEED]
                 [--rules FOLDER] [--engine lua54|luajit] [--no-draw] [--zone N [--rom ROM]] [--play N [--rom ROM]]
+                [--build-only]
   --rules FOLDER the step by the Lua rules there (docs/design/scripting.md), not the C++ one; also times reloads
   --frame N      steps drawn for each picture that would be shown (10: 10x on a 60 Hz display)
   --require X    fail unless every interface reaches X times the DS's rate (10: 598 steps a second)
   --zone N       draw zone N of the player's ROM (--rom, or PT_ROM) each step, through the field camera walking across
                  it, instead of the test pattern
   --play N       pt_play from zone N of the player's ROM: R1's benchmark (docs/design/pc.md)
+  --build-only   build what a run needs and stop, so that a run after it only measures
 """
 import argparse
 import json
@@ -74,6 +76,7 @@ def main():
 	parser.add_argument("--no-draw", action="store_true")
 	parser.add_argument("--zone", type=int)
 	parser.add_argument("--play", type=int)
+	parser.add_argument("--build-only", action="store_true")
 	parser.add_argument("--rom", default=os.environ.get("PT_ROM"))
 	args = parser.parse_args()
 	rom = None
@@ -92,6 +95,8 @@ def main():
 		if built.returncode:
 			print(built.stdout[-4000:], built.stderr[-4000:], sep="\n", file=sys.stderr)
 			return 1
+	if args.build_only:
+		return 0
 	failed = False
 	for api in ("vulkan", "opengl"):
 		cmd = [*env, f"build/bench/pt_bench_{args.engine}", "--api", api, "--seconds", str(args.seconds), "--scale", str(args.scale),

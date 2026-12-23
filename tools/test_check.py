@@ -1,5 +1,7 @@
 """Tests of the gate's rules that need no build."""
 import fcntl
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -57,6 +59,62 @@ class SizeLimitTest(unittest.TestCase):
 		self.assertTrue(self.problems({}, "src/gone.cpp 900\n"))
 		self.assertTrue(self.problems({}, "src/a.cpp lots\n"))
 		self.assertEqual(self.problems({}, "# a comment\n\n"), [])
+
+
+class PassedBeforeTest(unittest.TestCase):
+	def setUp(self):
+		folder = tempfile.TemporaryDirectory()
+		self.addCleanup(folder.cleanup)
+		self.addCleanup(setattr, check, "ROOT", check.ROOT)
+		self.root = check.ROOT = Path(folder.name)
+		# A commit hook runs this with git's own variables set, which would name the real repository.
+		for name in [n for n in os.environ if n.startswith("GIT_")]:
+			self.addCleanup(os.environ.__setitem__, name, os.environ.pop(name))
+		self.git("init", "-q")
+		(self.root / ".gitignore").write_text("*.log\nbuild/\n")
+		(self.root / "docs").mkdir()
+		(self.root / "docs/a.md").write_text("one\n")
+		(self.root / "a.cpp").write_text("one\n")
+		self.git("add", ".")
+
+	def git(self, *args):
+		subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True)
+
+	def key(self, around=("sdk",)):
+		return check.code_key(check.index_entries(), around)
+
+	def test_the_key_follows_code_and_machine_not_documents(self):
+		first = self.key()
+		(self.root / "docs/a.md").write_text("two\n")
+		self.git("add", ".")
+		self.assertEqual(self.key(), first)
+		self.assertNotEqual(self.key(("another sdk",)), first)
+		(self.root / "a.cpp").write_text("two\n")
+		self.git("add", ".")
+		self.assertNotEqual(self.key(), first)
+
+	def test_files_that_are_not_in_the_commit_are_seen(self):
+		self.assertTrue(check.built_files_match_index())
+		(self.root / "build").mkdir()
+		(self.root / "build/x.o").write_text("")
+		self.assertTrue(check.built_files_match_index())
+		for stray in ("new.h", "ignored.log"):
+			(self.root / stray).write_text("")
+			self.assertFalse(check.built_files_match_index(), stray)
+			(self.root / stray).unlink()
+		(self.root / "a.cpp").write_text("edited, not staged\n")
+		self.assertFalse(check.built_files_match_index())
+
+	def test_a_note_lasts_a_day(self):
+		notes = self.root / "notes"
+		check.note_pass(notes, "k", 0)
+		written = (notes / "k").stat().st_mtime
+		self.assertTrue(check.passed_before(notes, "k", written + 60))
+		self.assertFalse(check.passed_before(notes, "k", written + check.PASS_LASTS))
+		self.assertFalse(check.passed_before(notes, "other", written))
+		self.assertFalse(check.passed_before(notes, None, written))
+		check.note_pass(notes, "new", written + check.PASS_LASTS)
+		self.assertFalse((notes / "k").exists())
 
 
 class SpeedGateTest(unittest.TestCase):
@@ -209,15 +267,56 @@ class TwoCommentsTest(unittest.TestCase):
 			self.assertEqual(check.two_comments(text), [], text)
 
 
+def free(path, how=fcntl.LOCK_EX):
+	with open(path, "w") as f:
+		try:
+			fcntl.flock(f, how | fcntl.LOCK_NB)
+			return True
+		except BlockingIOError:
+			return False
+
+
 class BuildLockTest(unittest.TestCase):
-	def test_a_second_check_waits_for_the_first(self):
-		with tempfile.TemporaryDirectory() as common:
-			with check.one_build_at_a_time(Path(common)):
-				with open(Path(common) / check.LOCK_FILE, "w") as other:
-					with self.assertRaises(BlockingIOError):
-						fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
-			with open(Path(common) / check.LOCK_FILE, "w") as other:
-				fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+	def setUp(self):
+		folder = tempfile.TemporaryDirectory()
+		self.addCleanup(folder.cleanup)
+		self.common = Path(folder.name)
+
+	def test_slots_follow_the_memory(self):
+		for gib, want in ((8, 1), (15, 1), (27, 1), (31, 2), (128, 2)):
+			self.assertEqual(check.slots(gib << 30), want, gib)
+
+	def test_as_many_checks_as_slots(self):
+		first, second = (self.common / name for name in check.SLOT_FILES)
+		with check.build_slot(self.common, 2):
+			self.assertEqual((free(first), free(second)), (False, True))
+			with check.build_slot(self.common, 2):
+				self.assertEqual((free(first), free(second)), (False, False))
+			self.assertTrue(free(second))
+		self.assertTrue(free(first))
+
+	def test_a_check_past_the_slots_waits(self):
+		script = ("import sys, pathlib; sys.path.insert(0, sys.argv[1]); import check\n"
+		          "with check.build_slot(pathlib.Path(sys.argv[2]), 1): print('in', flush=True)")
+		with check.build_slot(self.common, 1):
+			other = subprocess.Popen([sys.executable, "-c", script, str(Path(check.__file__).parent), str(self.common)],
+			                         stdout=subprocess.PIPE, text=True)
+			self.addCleanup(other.stdout.close)
+			self.assertIn("waiting", other.stdout.readline())
+		self.assertEqual(other.stdout.readline(), "in\n")
+		self.assertEqual(other.wait(), 0)
+
+	def test_builds_run_together_and_the_speed_gate_alone(self):
+		quiet, turn = self.common / check.QUIET_FILE, self.common / check.TURN_FILE
+		with check.beside_others(self.common):
+			with check.beside_others(self.common):
+				self.assertFalse(free(quiet))
+				self.assertTrue(free(quiet, fcntl.LOCK_SH))
+				self.assertTrue(free(turn))
+		with check.alone(self.common):
+			self.assertFalse(free(quiet, fcntl.LOCK_SH))
+			self.assertFalse(free(turn))
+		self.assertTrue(free(quiet))
 
 
 if __name__ == "__main__":
