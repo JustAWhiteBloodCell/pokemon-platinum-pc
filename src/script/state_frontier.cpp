@@ -54,7 +54,8 @@ Result<void> loadHub(Reader &r, ScriptState &s) {
 }
 
 // The Battle Tower's work block and challenge record (script-commands/400-499.md, Commands 474-478).
-// One Tower team entry: the trainer, its class and four Pokémon.
+}  // namespace
+
 void putMon(std::vector<std::uint8_t> &out, const TowerFoeMon &p) {
 	put(out, p.species, 2);
 	put(out, p.form, 1);
@@ -87,6 +88,9 @@ void getMon(Reader &r, TowerFoeMon &p) {
 	p.friendship = static_cast<std::uint8_t>(r.get(1));
 }
 
+namespace {
+
+// One Tower team entry: the trainer, its class and four Pokémon.
 void putFoe(std::vector<std::uint8_t> &out, const TowerFoe &f) {
 	put(out, f.trainer, 2);
 	put(out, f.trainerClass, 2);
@@ -641,6 +645,7 @@ void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	}
 	saveScene(out, f);
 	putFactory(out, f.factory);
+	putCastle(out, f);
 	putText(out, f);
 	putEffects(out, f);
 }
@@ -711,6 +716,9 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 	}
 	if (auto factory = getFactory(r, f.factory); !factory) {
 		return factory;
+	}
+	if (auto castle = getCastle(r, f); !castle) {
+		return castle;
 	}
 	if (auto text = getText(r, f); !text) {
 		return text;

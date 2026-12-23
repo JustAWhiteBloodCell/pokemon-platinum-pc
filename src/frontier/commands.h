@@ -21,6 +21,8 @@ void addFlow(Commands &c);
 void addScene(Commands &c);
 void addTower(Commands &c);
 void addFactory(Commands &c);
+// The Battle Castle (commands_castle.cpp).
+void addCastle(Commands &c);
 // The message box, menus, the YES/NO box and word slots (commands_text.cpp).
 void addText(Commands &c);
 // Waits, effects, records and sounds (commands_effects.cpp).

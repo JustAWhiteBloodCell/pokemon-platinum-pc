@@ -107,6 +107,7 @@ void giveFrontier(script::Input &input, const formats::Save *save) {
 	input.frontierByte = s.frontierByte;
 	input.towerPoints = s.towerPoints;
 	input.frontierRecords = s.frontier;
+	input.castleBits = s.castleBits;
 	input.towerRoom = s.towerRoom;
 	input.towerStored = s.towerStored;
 	input.linkKind = s.linkKind;

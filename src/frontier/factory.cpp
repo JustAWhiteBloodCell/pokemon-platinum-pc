@@ -1,6 +1,7 @@
 #include "frontier/factory.h"
 
 #include "frontier/engine.h"
+#include "frontier/facility.h"
 #include "script/tower_records.h"
 
 #include <algorithm>
@@ -19,33 +20,11 @@ std::unexpected<Error> fail(std::string message) {
 	return std::unexpected(Error{std::move(message)});
 }
 
-// One draw of the field generator: its high half (docs/re/rng.md).
-std::uint16_t fieldDraw(std::uint32_t &seed) {
-	constexpr std::uint32_t kMultiplier = 0x41C64E6Du, kIncrement = 0x6073u, kHighShift = 16;
-	seed = seed * kMultiplier + kIncrement;
-	return static_cast<std::uint16_t>(seed >> kHighShift);
-}
-
-// The trainers' range for a round (frontier-factory.md, A new set): [lo, hi), the last battle's (positions 6 and 13)
-// from its own row. Rounds past the last row use it. Round 0's are `confirmed`; the others are the explainer's
-// reading (factory-battle-setup.txt part 2).
-struct Range {
-	std::uint16_t lo, hi;
-};
-constexpr std::array<Range, 8> kNormalTrainers{
-	{{0, 99}, {80, 119}, {100, 139}, {120, 159}, {140, 179}, {160, 199}, {180, 219}, {200, 299}}};
-constexpr std::array<Range, 8> kLastTrainers{
-	{{100, 119}, {120, 139}, {140, 159}, {160, 179}, {180, 199}, {200, 219}, {220, 239}, {200, 299}}};
-constexpr std::array<std::size_t, 2> kLastPositions{6, 13};
-constexpr std::uint8_t kSetBattles = 7;
-// Thorton, the Factory's leader, by battle number 7 × round + position + 1, in the modes without a partner (the
-// explainer's reading, not run; whether his place still takes a draw is a `guess`).
-struct Leader {
-	unsigned number;
-	std::uint16_t trainer;
-};
+// Thorton, the Factory's leader, in the modes without a partner (the explainer's reading, not run; whether his place
+// still takes a draw is a `guess`).
 constexpr std::array<Leader, 2> kLeaders{{{21, 309}, {49, 310}}};
 constexpr std::uint8_t kFirstPartnerMode = 2;
+constexpr FacilityRule kFactoryRule{kLeaders, kFirstPartnerMode};
 
 // A row of sets: the sets lo-hi at IVs `ivs`; the rentals of a row that `promotes` take their last picks from the
 // next row as the trades grow. A foe's row is the first whose `key` is above its trainer.
@@ -87,18 +66,6 @@ constexpr std::size_t kLastRentalRow = 7;
 // How many of the six rentals come from the next row: the trades made, against these bounds.
 constexpr std::array<std::uint16_t, 5> kPromotions{6, 13, 20, 27, 34};
 
-std::uint16_t trainerAt(const FactoryWork &w, std::size_t position, std::uint16_t draw) {
-	const std::size_t round = std::min<std::size_t>(w.setsCleared, kNormalTrainers.size() - 1);
-	const unsigned number = static_cast<unsigned>(kSetBattles * round + position + 1);
-	if (w.mode < kFirstPartnerMode) {
-		if (const auto leader = std::ranges::find(kLeaders, number, &Leader::number); leader != kLeaders.end()) {
-			return leader->trainer;
-		}
-	}
-	const Range r = std::ranges::contains(kLastPositions, position) ? kLastTrainers[round] : kNormalTrainers[round];
-	return static_cast<std::uint16_t>(r.lo + draw % (r.hi - r.lo));
-}
-
 // One pick from `row`: hi - rand % (hi - lo + 1).
 std::uint16_t setIn(const Row &row, std::uint32_t &seed) {
 	return static_cast<std::uint16_t>(row.hi - fieldDraw(seed) % (row.hi - row.lo + 1));
@@ -126,15 +93,6 @@ Result<std::vector<std::uint16_t>> pickSets(std::size_t count, RowOf rowOf, std:
 	return out;
 }
 
-// The member built from set `s` at `ivs`: its own trainer id (two draws, low half first), then facilityMember.
-script::TowerFoeMon memberOf(std::uint16_t s, std::uint8_t ivs, std::uint32_t &seed,
-							 const script::Input::FacilitySets &data) {
-	constexpr unsigned kHalf = 16;
-	const std::uint32_t low = fieldDraw(seed);
-	const std::uint32_t trainerId = low | std::uint32_t{fieldDraw(seed)} << kHalf;
-	return script::facilityMember(data.sets[s], trainerId, ivs, [&seed] { return fieldDraw(seed); });
-}
-
 // The foe's three for the battle's trainer (frontier-factory.md, A new set, step 6): its row by its trainer, three
 // picks that also avoid the species and items in `taken`, and their members.
 Result<void> drawFoes(FactoryWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data,
@@ -151,7 +109,7 @@ Result<void> drawFoes(FactoryWork &w, std::uint32_t &seed, const script::Input::
 	}
 	for (std::size_t k = 0; k < kFactoryTeam; ++k) {
 		w.foes[k] = (*foes)[k];
-		w.foeMons[k] = memberOf(w.foes[k], foeRow->ivs, seed, data);
+		w.foeMons[k] = facilityMember(w.foes[k], foeRow->ivs, seed, data);
 	}
 	return {};
 }
@@ -173,11 +131,7 @@ Result<void> nextFactoryFoe(FactoryWork &w, std::uint32_t &seed, const script::I
 }
 
 Result<void> newFactorySet(FactoryWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data) {
-	for (std::size_t p = 0; p < w.trainers.size(); ++p) {
-		do {
-			w.trainers[p] = trainerAt(w, p, fieldDraw(seed));
-		} while (std::ranges::contains(std::span(w.trainers).first(p), w.trainers[p]));
-	}
+	drawTrainers(w.trainers, kFactoryRule, w.mode, w.setsCleared, seed);
 	const std::span<const Row> rentalRows = w.level == 0 ? std::span<const Row>(kLevel50) : kOpenRentals;
 	const std::size_t row = std::min<std::size_t>(w.setsCleared, kLastRentalRow);
 	const auto promoted = static_cast<std::size_t>(std::ranges::count_if(kPromotions, [&](std::uint16_t bound) {
@@ -194,7 +148,7 @@ Result<void> newFactorySet(FactoryWork &w, std::uint32_t &seed, const script::In
 	}
 	for (std::size_t k = 0; k < kFactoryRentals; ++k) {
 		w.rentals[k] = (*rentals)[k];
-		w.rentalMons[k] = memberOf(w.rentals[k], rentalRow(k).ivs, seed, data);
+		w.rentalMons[k] = facilityMember(w.rentals[k], rentalRow(k).ivs, seed, data);
 	}
 	for (const std::size_t slot : {std::size_t{4}, std::size_t{5}}) {
 		const std::size_t r = fieldDraw(seed) % kFactoryRentals;

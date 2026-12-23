@@ -1,0 +1,48 @@
+#pragma once
+
+#include <cstdint>
+
+#include "frontier/state.h"
+#include "script/runner.h"
+#include "script/state.h"
+
+// The Battle Castle's rules (docs/re/frontier-castle.md) on its work block, frontier::CastleWork, and its records.
+namespace pt::frontier {
+
+// The Castle's records for a mode, u16 records of save section 23 from its base (frontier-castle.md, The records).
+enum class CastleRecord : std::uint8_t {
+	Best = 0,
+	Streak = 1,
+	Points = 2,
+	PointsUsed = 3,
+	PointsAtBest = 4,
+	HealRank = 5,
+	RentRank = 6,
+	InfoRank = 7,
+};
+inline constexpr std::uint8_t kCastleModes = 2;  // single and double; the modes with a partner are not made
+
+script::Result<std::uint16_t> castleRecord(const script::ScriptState &s, const script::Input *in, std::uint8_t mode,
+										   CastleRecord r);
+script::Result<void> setCastleRecord(script::ScriptState &s, std::uint8_t mode, CastleRecord r, std::uint16_t v);
+
+// 151's new challenge in `mode` with party slots `slots`: the work block, the streak and CP kept when the save's bit
+// says the streak goes on, else both 0 and the ranks 1; then 10 CP.
+script::Result<CastleWork> newCastle(script::ScriptState &s, const script::Input *in, std::uint8_t mode,
+									 const std::array<std::uint8_t, kCastleTeam> &slots);
+
+// 152 0's set: the 14 trainers, then the first foe's three; every draw from the field generator `seed`.
+script::Result<void> newCastleSet(CastleWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data);
+
+// 159's next foe: the three of the trainer of `w.battle`.
+script::Result<void> nextCastleFoe(CastleWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data);
+
+// CP spent (167, 160 33): the CP less `amount`, at least 0; the CP used more, at most 9999.
+script::Result<void> spendCastlePoints(script::ScriptState &s, const script::Input *in, std::uint8_t mode,
+									   std::uint16_t amount);
+
+// The records' store (160 21 and 22): the streak, the best streak and the CP at it, and the save's bit from
+// `w.setWon`.
+script::Result<void> storeCastle(script::ScriptState &s, const script::Input *in, const CastleWork &w);
+
+}  // namespace pt::frontier

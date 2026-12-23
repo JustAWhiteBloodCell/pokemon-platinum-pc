@@ -244,6 +244,27 @@ struct FactoryWork {
 	bool operator==(const FactoryWork &) const = default;
 };
 
+// The Battle Castle's work block W (frontier-castle.md, The work block), from 151 until 153; its offsets in the
+// comments. The player's copies of the party (+ 0x28) and the screens' arrays (+ 0x370) are not kept yet.
+inline constexpr std::size_t kCastleTrainers = 14, kCastleTeam = 3;
+struct CastleWork {
+	std::uint8_t mode = 0;          // + 0x10: 0 single, 1 double (the field's variable 0x40BD)
+	std::uint8_t battle = 0;        // + 0x11: the battle in the set, from 0
+	bool fainted = false;           // + 0x12: a member fainted in the last battle
+	bool announced = false;         // + 0x13: 160 43 gives it, then sets it
+	std::uint16_t streak = 0;       // + 0x14
+	std::uint16_t setsCleared = 0;  // + 0x16: at most 8
+	bool won = false;               // + 0x1C: the last battle's, 1 won
+	std::uint16_t pointsBefore = 0;  // + 0x20: the CP before 151's 10
+	std::array<std::uint8_t, kCastleTeam> slots{};  // + 0x24: the party's slots entered
+	bool setWon = false;            // + 0x27: 160 22 sets it; the save's "the streak goes on" bit
+	std::array<std::uint16_t, kCastleTrainers> trainers{};      // + 0x30
+	std::array<std::uint16_t, kCastleTeam> foes{};              // + 0x26C: the next foe's set ids
+	std::array<script::TowerFoeMon, kCastleTeam> foeMons{};      // + 0x278, their IVs at + 0x274
+
+	bool operator==(const CastleWork &) const = default;
+};
+
 // Where a Factory screen is (frontier-factory.md, The screens): choosing on the row of balls, in the small menu of
 // a ball, at the rental's YES/NO, on the swap's foe side, at its "accept?" or at its "cancel the trade?".
 enum class ScreenStep : std::uint8_t { Choose = 0, Menu = 1, Confirm = 2, Foe = 3, Accept = 4, Cancel = 5 };
@@ -279,6 +300,8 @@ struct State {
 	std::optional<SceneRequest> request;  // 4's, for whoever runs the engine to make
 	std::vector<std::uint16_t> sounds;  // the sound effects 85 started, for whoever plays them to take
 	std::optional<FactoryWork> factory;  // 92 made it
+	std::optional<CastleWork> castle;    // 151 made it
+	bool pointsShown = false;            // 80 until 81: the window of the Castle Points
 	bool boxOpen = false;  // a message opened the box; 18 closes it
 	std::optional<BoxText> text;  // the box's message
 	std::array<Word, kWordSlots> words{};

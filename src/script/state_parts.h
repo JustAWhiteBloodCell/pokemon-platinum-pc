@@ -81,6 +81,11 @@ Result<void> loadRibbons(Reader &r, ScriptState &s);
 void saveRecords(std::vector<std::uint8_t> &out, const ScriptState &s);
 Result<void> loadRecords(Reader &r, ScriptState &s);
 void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s);
+// A facility's foe member, and the Battle Castle's part of the Frontier's state (state_castle.cpp).
+void putMon(std::vector<std::uint8_t> &out, const TowerFoeMon &p);
+void getMon(Reader &r, TowerFoeMon &p);
+void putCastle(std::vector<std::uint8_t> &out, const frontier::State &f);
+Result<void> getCastle(Reader &r, frontier::State &f);
 Result<void> loadFrontier(Reader &r, ScriptState &s);
 
 }  // namespace pt::script::state_parts

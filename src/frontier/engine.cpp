@@ -126,6 +126,7 @@ Commands Commands::engine() {
 	addScene(c);
 	addTower(c);
 	addFactory(c);
+	addCastle(c);
 	addText(c);
 	addEffects(c);
 	addSaves(c);

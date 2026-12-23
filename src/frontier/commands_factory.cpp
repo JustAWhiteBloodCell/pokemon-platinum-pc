@@ -7,6 +7,7 @@
 
 #include "frontier/commands.h"
 #include "script/command_parts.h"
+#include "frontier/facility.h"
 #include "frontier/factory.h"
 
 namespace pt::frontier {
@@ -25,21 +26,6 @@ Result<FactoryWork *> work(Machine &m) {
 		return fail(std::format("{}: there is no Factory work block (92 makes it)", m.command()));
 	}
 	return &*m.state().factory;
-}
-
-// The field generator's state, kept in the field's script state from the first draw, and the Frontier's sets.
-Result<std::uint32_t *> fieldSeed(Machine &m) {
-	if (!m.input() || !m.input()->towerSets) {
-		return fail(std::format("{} needs the Frontier's sets", m.command()));
-	}
-	std::optional<std::uint32_t> &kept = m.field().fieldSeed;
-	if (!kept && m.input()->fieldSeed) {
-		kept = m.input()->fieldSeed;
-	}
-	if (!kept) {
-		return fail(std::format("{} needs the field generator's state", m.command()));
-	}
-	return &*kept;
 }
 
 // 92 (x resume, x mode, x level): the work block, for the mode and level given (frontier-factory.md, The work
@@ -76,7 +62,7 @@ Result<Flow> onNewSet(Machine &m) {
 		return fail("93: a Factory set rebuilt from the save is not made");
 	}
 	auto w = work(m);
-	auto seed = w ? fieldSeed(m) : std::unexpected(w.error());
+	auto seed = w ? fieldSeedOf(m) : std::unexpected(w.error());
 	if (!seed) {
 		return std::unexpected(seed.error());
 	}
@@ -133,7 +119,7 @@ Result<Flow> onTakeRentals(Machine &m) {
 // 100: the next foe, drawn with the field generator.
 Result<Flow> onNextFoe(Machine &m) {
 	auto w = work(m);
-	auto seed = w ? fieldSeed(m) : std::unexpected(w.error());
+	auto seed = w ? fieldSeedOf(m) : std::unexpected(w.error());
 	if (!seed) {
 		return std::unexpected(seed.error());
 	}

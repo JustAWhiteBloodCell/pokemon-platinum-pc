@@ -402,6 +402,9 @@ struct Input {
 	// (script-commands/400-499.md, Command 475); none where no save is given, and 475 then fails.
 	std::optional<std::array<std::uint8_t, kTowerPointsBytes>> towerPoints = {};
 	std::optional<std::array<std::uint16_t, kFrontierRecordCount>> frontierRecords = {};
+	// Save section 23's byte at + 0x1620, the Battle Castle's "the streak goes on" bit by mode, which 151 reads
+	// (frontier-castle.md, A new set); none where no save is given, and 151 then fails.
+	std::optional<std::uint8_t> castleBits = {};
 	// Save section 23's bytes at + 0xBDF and + 0xBDE (the downloaded Tower record's + 0x103 and + 0x102), which 483
 	// reads; none where no save is given, and 483 then fails.
 	std::optional<std::array<std::uint8_t, 2>> towerRoom = {};

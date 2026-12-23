@@ -85,7 +85,7 @@ row 3 names file 1. What each scene is comes from the explainer's reading of eac
 | 3, 4 | 1 | 365 | Battle Factory |
 | 5-8 | 6, 7, 8, 9 | 304, 304, 305, 306 | Battle Tower rooms |
 | 9, 10 | 3 | 549 | Battle Hall |
-| 11-13 | 0 | 200 | Battle Castle |
+| 11-13 | 0 | 200 | Battle Castle ([frontier-castle.md](frontier-castle.md)) |
 | 14 | 10 | 15 | `guess`: the multi or Wi-Fi lobby |
 | 15, 16 | 2 | 537 | Battle Arcade |
 
