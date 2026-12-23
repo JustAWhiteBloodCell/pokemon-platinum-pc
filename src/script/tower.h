@@ -102,6 +102,20 @@ struct TowerFoeMon {
 	std::uint8_t friendship = 0;
 	bool operator==(const TowerFoeMon &) const = default;
 };
+// A party member as the Frontier's facilities copy it (frontier-castle.md, The party's copies): above level 50 brought
+// to 50 with its stats worked out again; its held item as the party's.
+struct FacilityMember {
+	std::uint16_t species = 0;
+	std::uint8_t form = 0;
+	std::uint8_t level = 0;
+	std::uint16_t hp = 0, maxHp = 0;
+	std::array<std::uint16_t, kTowerMoves> moves{};
+	std::array<std::uint8_t, kTowerMoves> pp{}, maxPp{};
+	std::uint32_t status = 0;  // the battler's status bits
+	std::uint16_t item = 0;
+	bool egg = false;
+	bool operator==(const FacilityMember &) const = default;
+};
 struct TowerFoe {
 	std::uint16_t trainer = kNoTowerTrainer;
 	std::uint16_t trainerClass = 0;

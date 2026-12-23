@@ -262,6 +262,12 @@ inline constexpr std::uint16_t kMarshOutOfBallsScript = 8809;
 // nothing in play raises them yet.
 [[nodiscard]] std::vector<std::array<std::uint8_t, script::kConditions>> partyConditions(const sim::wild::State &wild);
 
+// The party as the Frontier's facilities copy it (frontier-castle.md, The party's copies): a member above level 50 at
+// 50 with that level's experience and its stats worked out again, its HP short of the most by as much as before
+// (`guess`). The most PP are the moves' own, as play keeps no PP Ups. Refused: a species or growth rate past the data.
+[[nodiscard]] rom::Result<std::vector<script::FacilityMember>>
+facilityParty(std::span<const sim::battle::Battler> party, const sim::battle::Data &data);
+
 // The door models 360 looks for: the 20 build_model.narc members in a table of overlay 5 (script-commands/300-399.md,
 // Commands 360-364).
 inline constexpr rom::CodeTable kDoorModelTable{5, 0x27D14};

@@ -245,8 +245,16 @@ struct FactoryWork {
 };
 
 // The Battle Castle's work block W (frontier-castle.md, The work block), from 151 until 153; its offsets in the
-// comments. The player's copies of the party (+ 0x28) and the screens' arrays (+ 0x370) are not kept yet.
+// comments.
 inline constexpr std::size_t kCastleTrainers = 14, kCastleTeam = 3;
+// A foe's level as the foe's screen sets it (+ 0x374): 50, 55 or 45.
+enum class FoeLevel : std::uint8_t { Normal = 0, Raised = 1, Lowered = 2 };
+// What the foe's screen has shown of each foe (+ 0x370, + 0x378, + 0x37C) and its level; 160 28 clears them.
+struct CastleFoeLooks {
+	std::array<bool, kCastleTeam> checked{}, summary{}, moves{};
+	std::array<FoeLevel, kCastleTeam> level{};
+	bool operator==(const CastleFoeLooks &) const = default;
+};
 struct CastleWork {
 	std::uint8_t mode = 0;          // + 0x10: 0 single, 1 double (the field's variable 0x40BD)
 	std::uint8_t battle = 0;        // + 0x11: the battle in the set, from 0
@@ -261,6 +269,9 @@ struct CastleWork {
 	std::array<std::uint16_t, kCastleTrainers> trainers{};      // + 0x30
 	std::array<std::uint16_t, kCastleTeam> foes{};              // + 0x26C: the next foe's set ids
 	std::array<script::TowerFoeMon, kCastleTeam> foeMons{};      // + 0x278, their IVs at + 0x274
+	std::array<script::FacilityMember, kCastleTeam> party{};     // + 0x28: the copies, with no held item at first
+	std::array<std::array<std::uint8_t, script::kTowerMoves>, kCastleTeam> ppBefore{};  // + 0x394
+	CastleFoeLooks looks{};
 
 	bool operator==(const CastleWork &) const = default;
 };

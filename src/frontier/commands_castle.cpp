@@ -85,6 +85,7 @@ Result<Flow> onNewSet(Machine &m) {
 	if (auto drawn = newCastleSet(**w, **seed, *m.input()->towerSets); !drawn) {
 		return std::unexpected(drawn.error());
 	}
+	notePp(**w);
 	return Flow::Continue;
 }
 
@@ -270,7 +271,20 @@ Result<void> fainted(CaseArgs &c) {
 	c.out = c.w.fainted ? 1 : 0;
 	return {};
 }
-// The set's battle points, by the sets cleared before it (castle-160.txt, case 38); 20 for Darach's sets.
+Result<void> award(CaseArgs &c) {
+	auto points = awardCastlePoints(c.m.field(), c.m.input(), c.w);
+	if (!points) {
+		return std::unexpected(points.error());
+	}
+	c.out = *points;
+	return {};
+}
+Result<void> afterBattle(CaseArgs &c) {
+	afterCastleBattle(c.w);
+	return {};
+}
+// The set's battle points, by the sets cleared before it (frontier-castle.md, 160's cases; `likely`); 20 for
+// Darach's sets.
 Result<void> setPoints(CaseArgs &c) {
 	constexpr std::array<std::uint16_t, 8> kSetPoints{0, 3, 3, 4, 4, 5, 5, 7};
 	constexpr std::uint16_t kPointsPast = 7, kLeaderPoints = 20, kSilver = 21, kGold = 49;
@@ -296,14 +310,15 @@ struct Case {
 	std::uint8_t id;
 	CaseHandler handler;
 };
-constexpr std::array<Case, 24> kCastleCases{{{0, nothing},       {1, nothing},       {2, setMode},
-											 {3, cursor},        {4, streak},        {5, raiseStreak},
-											 {6, nothing},       {8, nothing},       {11, nothing},
-											 {12, nothing},      {13, nothing},      {14, nextBattle},
-											 {15, foeSpecies},   {16, foeMove},      {17, mode},
-											 {19, setsCleared},  {20, foeLook},      {21, streakLost},
-											 {22, setCleared},   {23, battle},       {25, fainted},
-											 {38, setPoints},    {40, leaderNext},   {43, announced}}};
+constexpr std::array<Case, 26> kCastleCases{{{0, nothing},      {1, nothing},      {2, setMode},
+											 {3, cursor},       {4, streak},       {5, raiseStreak},
+											 {6, nothing},      {8, nothing},      {11, nothing},
+											 {12, nothing},     {13, nothing},     {14, nextBattle},
+											 {15, foeSpecies},  {16, foeMove},     {17, mode},
+											 {19, setsCleared}, {20, foeLook},     {21, streakLost},
+											 {22, setCleared},  {23, battle},      {25, fainted},
+											 {27, award},       {28, afterBattle}, {38, setPoints},
+											 {40, leaderNext},  {43, announced}}};
 
 Result<Flow> onCases(Machine &m) {
 	auto which = m.u8();

@@ -360,6 +360,8 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.ratedCaught = rated;
 	told.zone = state.zone;
 	giveFrontier(told, startSave_ ? &*startSave_ : nullptr);
+	if (auto copies = facilityParty(wild_.party, wildWorld_->battle))  // else 151 refuses: no party given
+		told.facilityParty = std::move(*copies);
 	static_assert(script::kSealKinds == sim::mart::kSealKinds);
 	// The seal case for 148: the shops' holdings, as the save gave them and the shops changed them.
 	told.sealCase.emplace();

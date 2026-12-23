@@ -5,6 +5,7 @@
 #include <cstdlib>
 
 #include "frontier/castle.h"
+#include "frontier/castle_screens.h"
 #include "frontier/commands.h"
 #include "fs/tree.h"
 #include "rom/rom.h"
@@ -47,8 +48,21 @@ const Crowded &crowded() {
 	return kCrowded;
 }
 
+// Four members: a hurt one with an item and used PP, a full one, an egg and a poisoned one.
+std::vector<script::FacilityMember> partyOf() {
+	constexpr std::uint32_t kPoison = 0x08;
+	return {{.species = 1, .level = 50, .hp = 40, .maxHp = 100, .moves = {33, 45, 0, 0}, .pp = {30, 35, 0, 0},
+			 .maxPp = {35, 40, 0, 0}, .item = 234},
+			{.species = 4, .level = 50, .hp = 90, .maxHp = 90, .moves = {10, 0, 0, 0}, .pp = {35, 0, 0, 0},
+			 .maxPp = {35, 0, 0, 0}},
+			{.species = 7, .egg = true},
+			{.species = 25, .level = 50, .hp = 70, .maxHp = 80, .moves = {84, 0, 0, 0}, .pp = {30, 0, 0, 0},
+			 .maxPp = {30, 0, 0, 0}, .status = kPoison}};
+}
+
 script::Input inputWith(std::uint8_t castleBits) {
 	script::Input input;
+	input.facilityParty = partyOf();
 	input.towerSets = script::Input::FacilitySets{crowded().trainers, crowded().sets};
 	input.fieldSeed = kSeed;
 	input.castleBits = castleBits;
@@ -86,14 +100,17 @@ std::optional<script::ScriptState> ran(const test::Blob &f, const script::Input 
 // set the streak and CP are kept (CP + 10) and the sets cleared are the streak / 7. The trainers as the game's, the
 // foe's three from the trainer's list with no species or item twice.
 void newChallenge() {
-	const test::Blob made = file({151, 0, kSingle, 0, 1, 2, 0x8008, 152, 0, kWait, kWaitFrames, kWaitVariable});
+	const test::Blob made = file({151, 0, kSingle, 0, 1, 3, 0x8008, 152, 0, kWait, kWaitFrames, kWaitVariable});
 	auto fresh = ran(made, inputWith(0));
 	PT_CHECK(fresh && fresh->frontier && fresh->frontier->castle);
 	if (fresh && fresh->frontier && fresh->frontier->castle) {
 		const frontier::CastleWork &w = *fresh->frontier->castle;
 		const auto &v = fresh->frontierClears.values;
 		PT_CHECK(w.streak == 0 && w.setsCleared == 0 && w.pointsBefore == 0 && v[kPointsId] == 10 &&
-				 v[kHealRankId] == 1 && w.slots == (std::array<std::uint8_t, 3>{0, 1, 2}));
+				 v[kHealRankId] == 1 && w.slots == (std::array<std::uint8_t, 3>{0, 1, 3}));
+		const auto party = partyOf();
+		PT_CHECK(w.party[0].item == 0 && w.party[0].hp == 40 && w.party[1] == party[1] && w.party[2] == party[3]);
+		PT_CHECK(w.ppBefore[0] == party[0].pp && w.ppBefore[2] == party[3].pp);
 		PT_CHECK(w.trainers == kTrainers);
 		const auto &sets = crowded().sets;
 		for (std::size_t k = 0; k < frontier::kCastleTeam; ++k) {
@@ -111,7 +128,9 @@ void newChallenge() {
 	PT_CHECK(kept && kept->frontier && kept->frontier->castle && kept->frontier->castle->streak == 14 &&
 			 kept->frontier->castle->setsCleared == 2 && kept->frontier->castle->pointsBefore == 30 &&
 			 kept->frontierClears.values[kPointsId] == 40 && !kept->frontierClears.values[kHealRankId]);
-	for (const test::Blob &bad : {file({152, 0}), file({151, 1, 0, 0, 1, 2, 0x8008}), file({151, 0, 2, 0, 1, 2, 0x8008}),
+	for (const test::Blob &bad : {file({152, 0}), file({151, 1, 0, 0, 1, 3, 0x8008}),
+								  file({151, 0, 2, 0, 1, 3, 0x8008}),
+								  file({151, 0, 0, 0, 1, 2, 0x8008}), file({151, 0, 0, 0, 1, 4, 0x8008}),
 								  file({80, 80}), file({81})}) {
 		PT_CHECK(!ran(bad, inputWith(0)));
 	}
@@ -124,7 +143,7 @@ void cases() {
 	const auto c = [](std::uint8_t which, std::uint8_t a, std::uint16_t into) {
 		return std::array<std::uint16_t, 4>{160, static_cast<std::uint16_t>(which | a << 8), 0, into};
 	};
-	test::Blob f = file({151, 0, kSingle, 0, 1, 2, 0x8008, 152, 0, 167, kSingle, 25, 166, kSingle, 0x8000});
+	test::Blob f = file({151, 0, kSingle, 0, 1, 3, 0x8008, 152, 0, 167, kSingle, 25, 166, kSingle, 0x8000});
 	f.resize(f.size() - 2);  // the end
 	for (const auto &words : {c(5, 0, 0x8001), c(4, 0, 0x8001), c(14, 0, 0x8002), c(22, 0, 0x8003),
 							  c(38, 0, 0x8004), c(40, 0, 0x8005), c(43, 0, 0x8006), c(43, 0, 0x8007)}) {
@@ -148,6 +167,61 @@ void cases() {
 	PT_CHECK(l[1] == 1 && l[2] == 1 && l[4] == 3 && l[5] == 0 && l[6] == 0 && l[7] == 1);
 	PT_CHECK(w.setWon && w.setsCleared == 1 && w.battle == 0 && s->frontierClears.values[kStreakId] == 1 &&
 			 s->frontierClears.values[kBestId] == 1 && (s->frontierClears.castleSet & 1) != 0);
+}
+
+// The award, 160 28 and the screens' rules on a made challenge with 100 CP and every rank 1.
+void battleAndScreens() {
+	auto made = ran(file({151, 0, kSingle, 0, 1, 3, 0x8008, 152, 0, 5, 100, 0x8008}), inputWith(0));
+	PT_CHECK(made && made->frontier && made->frontier->castle);
+	if (!made || !made->frontier || !made->frontier->castle) {
+		return;
+	}
+	script::ScriptState &s = *made;
+	frontier::CastleWork &w = *s.frontier->castle;
+	const script::Input input = inputWith(0);
+	const auto cp = [&] { return s.frontierClears.values[kPointsId]; };
+	s.frontierClears.values[kPointsId] = 100;
+	using frontier::Bought;
+	// Healing: the PP need rank 2; a full copy is not changed; HP 10 CP.
+	PT_CHECK(frontier::castleHeal(s, &input, w, 0, frontier::Heal::Pp) == Bought::RankLow);
+	PT_CHECK(frontier::castleHeal(s, &input, w, 1, frontier::Heal::Hp) == Bought::NoEffect && cp() == 100);
+	PT_CHECK(frontier::castleHeal(s, &input, w, 0, frontier::Heal::Hp) == Bought::Done && cp() == 90 &&
+			 w.party[0].hp == 100 && w.party[0].pp[0] == 30);
+	// Ranks: healing 100 from rank 1, short at 90; the foe's moves need information rank 2.
+	PT_CHECK(frontier::castleRankUp(s, &input, kSingle, frontier::CastleRank::Heal) == Bought::PointsShort);
+	PT_CHECK(frontier::castleFoeAction(s, &input, w, 0, frontier::FoeAction::Moves) == Bought::RankLow);
+	PT_CHECK(frontier::castleRankUp(s, &input, kSingle, frontier::CastleRank::Info) == Bought::Done && cp() == 40 &&
+			 s.frontierClears.values[0x46 + 7] == 2);
+	PT_CHECK(frontier::castleRankUp(s, &input, kSingle, frontier::CastleRank::Info) == Bought::AtTop);
+	// The foe: a look once, a level raised (1) and back down (15), then raised again; the summary twice.
+	PT_CHECK(frontier::castleFoeAction(s, &input, w, 0, frontier::FoeAction::Check) == Bought::Done && cp() == 39);
+	PT_CHECK(frontier::castleFoeAction(s, &input, w, 0, frontier::FoeAction::Check) == Bought::Done && cp() == 39);
+	PT_CHECK(frontier::castleFoeAction(s, &input, w, 1, frontier::FoeAction::Raise) == Bought::Done && cp() == 38);
+	PT_CHECK(frontier::castleFoeAction(s, &input, w, 1, frontier::FoeAction::Raise) == Bought::NoEffect);
+	PT_CHECK(frontier::castleFoeAction(s, &input, w, 1, frontier::FoeAction::Lower) == Bought::Done && cp() == 23 &&
+			 w.looks.level[1] == frontier::FoeLevel::Normal);
+	PT_CHECK(frontier::castleFoeAction(s, &input, w, 1, frontier::FoeAction::Raise) == Bought::Done && cp() == 22);
+	PT_CHECK(frontier::castleFoeAction(s, &input, w, 2, frontier::FoeAction::Summary) == Bought::Done && cp() == 20);
+	PT_CHECK(frontier::castleFoeAction(s, &input, w, 2, frontier::FoeAction::Moves) == Bought::Done && cp() == 15);
+	PT_CHECK(s.frontierClears.values[kUsedId] == 85);
+	// After a battle: copy 0 standing at full with 6 PP used, copy 1 fainted, copy 2 poisoned at 70 of 80:
+	// 3 + 3 + 1, 3 + 2, 6 for the PP and 7 for the raised foe.
+	w.party[0].pp = {26, 33, 0, 0};
+	w.party[1].hp = 0;
+	auto award = frontier::awardCastlePoints(s, &input, w);
+	PT_CHECK(award && *award == 25 && cp() == 40 && w.fainted);
+	frontier::afterCastleBattle(w);
+	PT_CHECK(w.party[1].hp == 1 && w.party[2].status == 0 && w.ppBefore[0] == w.party[0].pp &&
+			 w.looks == frontier::CastleFoeLooks{});
+	auto reloaded = script::load(script::save(s));
+	PT_CHECK(reloaded && *reloaded == s);
+	// With every copy fainted and over 15 PP used the award is still 1.
+	for (auto &c : w.party) {
+		c.hp = 0;
+		c.pp = {};
+	}
+	auto least = frontier::awardCastlePoints(s, &input, w);
+	PT_CHECK(least && *least == 1);
 }
 
 void playersRom() {
@@ -207,6 +281,7 @@ void playersRom() {
 int main() {
 	newChallenge();
 	cases();
+	battleAndScreens();
 	playersRom();
 	return test::finish("frontier_castle_test");
 }

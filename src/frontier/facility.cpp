@@ -11,8 +11,8 @@ namespace {
 
 // The trainers' range for a round (frontier-factory.md, A new set): [lo, hi), the last battle's (positions 6 and 13)
 // from its own row. Rounds past the last row use it. Round 0's are `confirmed` for both facilities
-// (tools/harness/frontier_factory_set.py, frontier_castle_set.py); the others are the explainer's reading
-// (factory-battle-setup.txt part 2, castle-battle-setup.txt part 3).
+// (tools/harness/frontier_factory_set.py, frontier_castle_set.py); the others `likely` (frontier-castle.md, A new
+// set).
 struct Range {
 	std::uint16_t lo, hi;
 };

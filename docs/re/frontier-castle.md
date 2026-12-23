@@ -14,7 +14,7 @@ Scenes). Where to look came from the explainer (`~/pt-explainer/out/castle-cmds.
 | 151 | v resume, v mode, v slot × 3, h V | the work block for a new challenge (A new set); V is not written | made, not a resume |
 | 152 | v resume | with 0, the set's 14 trainers and the first foe (A new set) | made, not a resume |
 | 153 | - | the work block is freed | made |
-| 154, 157 | - | the player's and the foe's screens: heal, rent, ranks; check, level, summary, moves | not yet |
+| 154, 157 | - | the player's and the foe's screens: heal, rent, ranks; check, level, summary, moves (The screens) | the rules, not the screens |
 | 155, 156 | - | the battle, and the party taken back from it | not yet |
 | 158 | - | the foe party at level 50 from the foe's records | made: the records are kept as they are |
 | 159 | - | the next foe: the three of the trainer of the battle in the set | made |
@@ -42,9 +42,21 @@ Scenes). Where to look came from the explainer (`~/pt-explainer/out/castle-cmds.
 | + 0x27 | 1 when the set is cleared: the save's "the streak goes on" bit |
 | + 0x30 | the 14 trainers; 7-13 are a partner's foes |
 | + 0x26C, + 0x274, + 0x278 | the foe's set ids, IVs and personalities |
+| + 0x28 | the party's copies (The party's copies) |
+| + 0x370, + 0x374, + 0x378, + 0x37C | by foe: looked at; its level 0 normal, 1 raised, 2 lowered; summary bought; moves bought |
+| + 0x394 | the copies' PP the award counts from |
 
-The player's copies of the party (+ 0x28: no held items, levels above 50 brought to 50) and the screens' arrays
-(+ 0x370) are not kept yet.
+The real party's held items (+ 0x36A), the two trainers' records (+ 0x4C) and the screens' cursor (+ 0x380) are
+not kept.
+
+## The party's copies
+
+151 copies the three slots entered: each copy loses its held item, and one above level 50 is at 50 with that level's
+experience and its stats worked out again. The real party is not changed, and keeps its items. Only HP and PP carry
+from battle to battle: after each battle won or passed (160 28) a fainted copy has 1 HP, no copy has a status, the PP
+are noted again and the foe's screen's marks are cleared. 152 with 0 notes the PP first. `likely` (the explainer's
+reading). In the engine play gives the copies (`facilityParty`): the HP of a copy brought to 50 stays short of its
+most by as much as before (`guess`), and its most PP are the moves' own, as play keeps no PP Ups.
 
 ## A new set
 
@@ -80,7 +92,8 @@ the explainer's reading. 159 draws the next foe the same way, with nothing else 
 | 21 | the streak is lost: the three ranks 1, then the records' store | made |
 | 22 | the set is cleared: + 0x27 := 1, the sets + 1 (at most 8), the battle 0, then the records' store | made |
 | 25 | V := + 0x12 | made |
-| 27, 28 | the CP for a battle won; the party after it (castle-cmds.txt part 4) | not yet: no party copies |
+| 27 | V := the CP for a battle won (Castle Points); a fainted copy sets + 0x12 | made, not game record 0x41 |
+| 28 | after a battle won or passed (The party's copies) | made |
 | 38 | V := the set's battle points: 0, 3, 3, 4, 4, 5, 5, 7 by sets cleared, 7 past; 20 in the single mode at a streak of 21 or 49 | made |
 | 40 | V := 1 when the next battle is the 21st of the streak, 2 the 49th, else 0; single mode only | made |
 | 43 | V := + 0x13, then + 0x13 := 1 | made |
@@ -95,3 +108,35 @@ Save section 23's u16 records (record n at + 2n), from base B = 0x46 for the sin
 B + 0 the best streak, + 1 the streak, + 2 the CP, + 3 the CP used, + 4 the CP at the best streak, + 5, + 6, + 7 the
 healing, rental and information ranks (1-3). All stop at 9999. The store (160 21 and 22) writes the streak, raises
 the best to it and then writes the CP at it, and sets the mode's bit of + 0x1620 from + 0x27. `likely`.
+
+## Castle Points
+
+The CP for a battle won (160 27), right after the win: for each copy standing 3, and 3 more at full HP, 2 at half or
+more, else 1, and 1 with no status; for the PP the team used since they were noted, 8 for 5 or less, 6 to 10, 4 to
+15, else nothing; 7 for each foe whose level was raised; at least 1. The CP rise by it, at most 9999, and so does game
+record 0x41, which the engine does not keep. A Pass gives none. `likely`. PP used is counted as a signed total, so
+PP healed after they were noted count less (`guess`).
+
+## The screens
+
+The screens spend CP from the record, as 167 does (the CP used rise too), and raise ranks in the records. A choice is
+refused, costing nothing, for a rank too low, then for CP short of its cost, then when it would change nothing. All
+`likely`, from the explainer's reading; `frontier_castle_test` checks the engine against these rules.
+
+| Screen | Choice | CP | Needs | What |
+|---|---|---|---|---|
+| 154 | HP | 10 | healing rank 1 | one copy's HP to full |
+| 154 | PP | 8 | healing rank 2 | one copy's moves' PP to full |
+| 154 | HP and PP | 12 | healing rank 3 | both; not the status |
+| 154 | healing rank | 100, then 100 | below 3 | the rank + 1 |
+| 154 | rental rank | 100, then 150 | below 3 | the rank + 1 |
+| 157 | look | 1 | - | the foe shown; once a foe, free after |
+| 157 | level + 5 | 1 | - | 50 to 55, or 45 back to 50 |
+| 157 | level - 5 | 15 | - | 50 to 45, or 55 back to 50 |
+| 157 | summary | 2 | - | item, nature, ability and stats; once a foe |
+| 157 | moves | 5 | information rank 2 | once a foe |
+| 157 | information rank | 50 | below 2 | the rank + 1; the price table has a third 50 the screen does not reach |
+
+Rentals (154): a berry from rental rank 1 and a held item from rank 2, from lists of 8, 8 and 32 berries and none, 12
+and 27 items by rank, at prices in overlay 107's tables; the item goes to the copy, and one held already is lost. Not
+made yet: the engine would read the lists from the overlay.

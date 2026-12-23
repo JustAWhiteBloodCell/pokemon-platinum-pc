@@ -15,7 +15,7 @@ std::unexpected<Error> fail(std::string message) {
 	return std::unexpected(Error{std::move(message)});
 }
 
-// Darach, the Castle's leader, in the single mode only (castle-battle-setup.txt part 3, `likely`).
+// Darach, the Castle's leader, in the single mode only (frontier-castle.md, A new set; `likely`).
 constexpr std::array<Leader, 2> kLeaders{{{21, 313}, {49, 314}}};
 constexpr std::uint8_t kLeaderModes = 1;
 constexpr FacilityRule kCastleRule{kLeaders, kLeaderModes};
@@ -23,8 +23,8 @@ constexpr std::array<std::uint8_t, kCastleModes> kRecordBase{0x46, 0x4E};
 constexpr std::uint16_t kMost = 9999, kNewSetPoints = 10, kSetBattles = 7;
 constexpr std::uint16_t kFirstRank = 1;
 
-// The IVs of a trainer's team, by its index (frontier-common.txt part 3; 3 below 100 `confirmed` by
-// tools/harness/frontier_castle_set.py).
+// The IVs of a trainer's team, by its index (frontier-castle.md, A new set: 3 below 100 `confirmed`, the rest
+// `likely`).
 struct IvStep {
 	std::uint16_t below;
 	std::uint8_t ivs;
@@ -73,6 +73,22 @@ Result<void> drawFoes(CastleWork &w, std::uint32_t &seed, const script::Input::F
 	return {};
 }
 
+// 151's copies of the party's slots (frontier-castle.md, The party's copies), with no held items.
+Result<void> copyParty(CastleWork &w, const script::Input &in) {
+	if (!in.facilityParty) {
+		return fail("151 needs the party");
+	}
+	for (std::size_t k = 0; k < kCastleTeam; ++k) {
+		const std::uint8_t slot = w.slots[k];
+		if (slot >= in.facilityParty->size() || (*in.facilityParty)[slot].egg) {
+			return fail(std::format("151: party slot {} has no Pokémon that can enter", slot));
+		}
+		w.party[k] = (*in.facilityParty)[slot];
+		w.party[k].item = 0;
+	}
+	return {};
+}
+
 }  // namespace
 
 Result<std::uint16_t> castleRecord(const script::ScriptState &s, const script::Input *in, std::uint8_t mode,
@@ -106,6 +122,9 @@ Result<CastleWork> newCastle(script::ScriptState &s, const script::Input *in, st
 	const script::FrontierClears &c = s.frontierClears;
 	const bool goesOn = (((*in->castleBits & ~c.castle) | c.castleSet) & bit) != 0;
 	CastleWork w{.mode = mode, .slots = slots};
+	if (auto copied = copyParty(w, *in); !copied) {
+		return std::unexpected(copied.error());
+	}
 	if (goesOn) {
 		auto streak = castleRecord(s, in, mode, CastleRecord::Streak);
 		if (!streak) {
@@ -128,6 +147,58 @@ Result<CastleWork> newCastle(script::ScriptState &s, const script::Input *in, st
 	w.pointsBefore = *points;
 	(void)setCastleRecord(s, mode, CastleRecord::Points, static_cast<std::uint16_t>(*points + kNewSetPoints));
 	return w;
+}
+
+void notePp(CastleWork &w) {
+	for (std::size_t k = 0; k < kCastleTeam; ++k) {
+		w.ppBefore[k] = w.party[k].pp;
+	}
+}
+
+Result<std::uint16_t> awardCastlePoints(script::ScriptState &s, const script::Input *in, CastleWork &w) {
+	// Points by HP and status for a copy standing, by the team's PP used, and for a raised foe (frontier-castle.md,
+	// Castle Points; `likely`).
+	constexpr unsigned kStanding = 3, kFull = 3, kHalf = 2, kBelowHalf = 1, kNoStatus = 1, kRaised = 7;
+	struct PpStep {
+		int most;
+		unsigned points;
+	};
+	constexpr std::array<PpStep, 3> kPpSteps{{{5, 8}, {10, 6}, {15, 4}}};
+	unsigned award = 0;
+	int used = 0;
+	for (std::size_t k = 0; k < kCastleTeam; ++k) {
+		const script::FacilityMember &c = w.party[k];
+		for (std::size_t m = 0; m < script::kTowerMoves; ++m) {
+			used += w.ppBefore[k][m] - c.pp[m];
+		}
+		if (c.hp == 0) {
+			w.fainted = true;
+			continue;
+		}
+		award += kStanding;
+		award += c.hp == c.maxHp ? kFull : 2u * c.hp >= c.maxHp ? kHalf : kBelowHalf;
+		award += c.status == 0 ? kNoStatus : 0;
+	}
+	const auto step = std::ranges::find_if(kPpSteps, [&](const PpStep &p) { return used <= p.most; });
+	award += step == kPpSteps.end() ? 0 : step->points;
+	award += kRaised * static_cast<unsigned>(std::ranges::count(w.looks.level, FoeLevel::Raised));
+	const auto points = static_cast<std::uint16_t>(std::max(award, 1u));
+	auto now = castleRecord(s, in, w.mode, CastleRecord::Points);
+	if (!now) {
+		return std::unexpected(now.error());
+	}
+	(void)setCastleRecord(s, w.mode, CastleRecord::Points,
+						  static_cast<std::uint16_t>(std::min<unsigned>(*now + points, kMost)));
+	return points;
+}
+
+void afterCastleBattle(CastleWork &w) {
+	for (script::FacilityMember &c : w.party) {
+		c.hp = std::max<std::uint16_t>(c.hp, 1);
+		c.status = 0;
+	}
+	notePp(w);
+	w.looks = {};
 }
 
 Result<void> newCastleSet(CastleWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data) {

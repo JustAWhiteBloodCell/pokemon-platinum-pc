@@ -23,6 +23,7 @@
 #include "script/looks.h"
 #include "script/score.h"
 #include "script/shop.h"
+#include "sim/battle/party.h"
 #include "sim/eggs.h"
 #include "sim/mart.h"
 #include "sim/medicine.h"
@@ -361,6 +362,31 @@ bool serveAtOnce(script::ScriptState &scripts) {
 
 std::uint16_t filledBoxSlots(const sim::wild::State &wild) {
 	return static_cast<std::uint16_t>(std::ranges::count_if(wild.boxes.slots, sim::boxes::filled));
+}
+
+rom::Result<std::vector<script::FacilityMember>> facilityParty(std::span<const sim::battle::Battler> party,
+																 const sim::battle::Data &data) {
+	constexpr std::uint8_t kFacilityLevel = 50;
+	std::vector<script::FacilityMember> out;
+	for (sim::battle::Battler b : party) {
+		if (!b.egg && b.level > kFacilityLevel) {
+			if (b.species >= data.species.size() || data.species[b.species].growthRate >= data.growth.size()) {
+				return std::unexpected(rom::Error{std::format("no species {} or its growth rate", b.species)});
+			}
+			const std::uint16_t hp = b.hp, lost = static_cast<std::uint16_t>(b.maxHp - std::min(b.hp, b.maxHp));
+			b.level = kFacilityLevel;
+			b.experience = data.growth[data.species[b.species].growthRate][kFacilityLevel];
+			sim::battle::setStats(b, data.species[b.species]);
+			b.hp = hp == 0 ? 0 : static_cast<std::uint16_t>(b.maxHp > lost ? b.maxHp - lost : 1);
+		}
+		script::FacilityMember m{.species = b.species, .form = b.form, .level = b.level, .hp = b.hp, .maxHp = b.maxHp,
+								 .moves = b.moves, .pp = b.pp, .status = b.status, .item = b.item, .egg = b.egg};
+		for (std::size_t k = 0; k < m.moves.size(); ++k) {
+			m.maxPp[k] = m.moves[k] != 0 && m.moves[k] < data.moves.size() ? data.moves[m.moves[k]].pp : 0;
+		}
+		out.push_back(m);
+	}
+	return out;
 }
 
 std::vector<std::array<std::uint8_t, script::kConditions>> partyConditions(const sim::wild::State &wild) {

@@ -420,6 +420,9 @@ struct Input {
 		std::span<const formats::frontier::FacilitySet> sets;
 	};
 	std::optional<FacilitySets> towerSets = {};
+	// The party as the Frontier's facilities copy it, in party order, which the Castle's 151 takes; none where no
+	// party is given.
+	std::optional<std::vector<FacilityMember>> facilityParty = {};
 	std::optional<ClassLooks> classLooks = {};  // the Tower's 132 0x29 and 477 41, the Factory's 103 20
 	// Each species' two types by species id (pl_personal), asked by the Battle Factory's 103 18; empty where none
 	// are given, and 103 18 then fails.

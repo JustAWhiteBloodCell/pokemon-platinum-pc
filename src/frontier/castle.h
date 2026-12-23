@@ -27,12 +27,25 @@ script::Result<std::uint16_t> castleRecord(const script::ScriptState &s, const s
 script::Result<void> setCastleRecord(script::ScriptState &s, std::uint8_t mode, CastleRecord r, std::uint16_t v);
 
 // 151's new challenge in `mode` with party slots `slots`: the work block, the streak and CP kept when the save's bit
-// says the streak goes on, else both 0 and the ranks 1; then 10 CP.
+// says the streak goes on, else both 0 and the ranks 1; then 10 CP. The slots' copies (Input::facilityParty) lose
+// their held items. Refused: a slot past the party, an egg, or no party given.
 script::Result<CastleWork> newCastle(script::ScriptState &s, const script::Input *in, std::uint8_t mode,
 									 const std::array<std::uint8_t, kCastleTeam> &slots);
 
 // 152 0's set: the 14 trainers, then the first foe's three; every draw from the field generator `seed`.
 script::Result<void> newCastleSet(CastleWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data);
+
+// The PP the award counts from (152 0, 160 28): the copies' PP now.
+void notePp(CastleWork &w);
+
+// 160 27, the CP for a battle won (frontier-castle.md, Castle Points): each copy standing 3, and 3 more at full HP,
+// 2 at half or more, else 1; 1 with no status; 8, 6 or 4 for the team's PP used up to 5, 10 or 15; 7 a foe raised;
+// at least 1. A fainted copy sets `w.fainted`. The CP rise by it, at most 9999; returns it.
+script::Result<std::uint16_t> awardCastlePoints(script::ScriptState &s, const script::Input *in, CastleWork &w);
+
+// 160 28, after each battle won or passed: a fainted copy at 1 HP, no copy with a status, the PP noted and the
+// foe's screen's marks cleared.
+void afterCastleBattle(CastleWork &w);
 
 // 159's next foe: the three of the trainer of `w.battle`.
 script::Result<void> nextCastleFoe(CastleWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data);
