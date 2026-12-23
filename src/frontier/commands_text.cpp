@@ -204,7 +204,12 @@ Result<bool> answered(State &state, Context &c, const script::Input *input) {
 			return fail(std::format("the answer's variable {:#x} is not the waiting script's", variable));
 		}
 		*out = value;
-		return true;
+		// The game reads the key in one pass and runs the script on in a later one: two frames after a YES/NO's
+		// key, four after a menu's (tools/harness/frontier_text_keys.py).
+		constexpr std::uint8_t kYesNoFrames = 2, kMenuFrames = 4;
+		c.frames = c.until == Until::Menu ? kMenuFrames : kYesNoFrames;
+		c.until = Until::Frames;
+		return false;
 	};
 	if (c.until == Until::Menu) {
 		if (!state.menu || !state.menu->shown) {

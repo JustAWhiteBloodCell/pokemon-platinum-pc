@@ -76,15 +76,26 @@ void textAndMenus() {
 	}()));
 	PT_CHECK(reloaded && reloaded->frontier && reloaded->frontier->menu == state.menu &&
 			 reloaded->frontier->words == state.words && reloaded->frontier->contexts == state.contexts);
-	// Down moves the cursor; A answers its row's value and the script runs on to the YES/NO box.
+	// Down moves the cursor; A answers its row's value, and the script runs on to the YES/NO box four frames later
+	// (tools/harness/frontier_text_keys.py); B answers the box, and the script ends two frames later.
 	frame(script::pad::down, false);
 	PT_CHECK(state.menu && state.menu->cursor == 1);
 	frame(script::pad::a, false);
-	PT_CHECK(!state.menu && state.shared[0] == 0xFFFD && state.yesNo && state.sounds.size() == 1);
+	PT_CHECK(!state.menu && state.shared[0] == 0xFFFD && !state.yesNo && state.sounds.size() == 1);
+	for (int k = 0; k < 3; ++k) {
+		frame(0, false);
+		PT_CHECK(!state.yesNo);
+	}
+	frame(0, false);
+	PT_CHECK(state.yesNo);
 	frame(script::pad::down, false);
 	PT_CHECK(state.yesNo && state.yesNo->cursor == 1);
 	frame(script::pad::b, false);
-	PT_CHECK(!state.yesNo && state.shared[1] == 1 && state.contexts.empty());
+	PT_CHECK(!state.yesNo && state.shared[1] == 1 && !state.contexts.empty());
+	frame(0, false);
+	PT_CHECK(!state.contexts.empty());
+	frame(0, false);
+	PT_CHECK(state.contexts.empty());
 	// 18 with no box, 28 with no menu and a word slot past the last fail.
 	for (const test::Blob &bad : {withCode({18, 0, 1, 0}), withCode({28, 0, 1, 0, 0, 0, 0, 0, 1, 0}),
 								  withCode({123, 0, 8, 1, 0})}) {

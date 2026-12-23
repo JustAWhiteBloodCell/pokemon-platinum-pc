@@ -193,7 +193,7 @@ first frame). Those three extras are fitted to the harness, not read (`guess`). 
 
 The text commands use the field's kind of message box, in the scene's own message bank, and fill its words from the
 scene's own word slots, not the field scripts' buffers. `likely`, from the explainer's reading
-(`~/pt-explainer/out/factory-cmds.txt`, part 3); none of it is run in the harness yet. The engine keeps them in
+(`~/pt-explainer/out/factory-cmds.txt`, part 3), except the keys below. The engine keeps them in
 `frontier::State` (`boxOpen`, `text`, `words`, `menu`, `yesNo`) for whoever draws the scene; play draws none yet
 (O241).
 
@@ -214,9 +214,18 @@ scene's own word slots, not the field scripts' buffers. `likely`, from the expla
 | 126 | b S, x P, h F, b C | species P's name (bank 412), with F and C (`guess`: gender and count) |
 | 127 | b S, x E | entry E of bank 624 |
 
-How keys move the cursor (up and down, one row, stopping at the ends; either flips the YES/NO box), that A or B
-answers in the frame it is pressed and the script runs on in that frame, and the number of word slots (8; file 1
-uses 0-5) are `guess`es of the engine's.
+The game runs the scene once a pass of two frames (the explainer: its main loop waits two vblanks a pass), so it
+reads keys on every second frame. `confirmed` by `tools/harness/frontier_text_keys.py` (8 ok) on 31 and on a 27
+menu: a one-frame A on a pass frame is answered, and one on the other frame is not read; the script runs on two
+frames after the key for the YES/NO box and four for the menu; down then A gives the second row, B gives 1 and
+0xFFFE. Which frames are pass frames shifts when a pass takes longer (the menu's came a frame off the box's), so
+the engine takes a press in any frame and keeps only the delays: a one-frame tap off a pass frame, which the game
+drops, is answered. The other waits already count in frames as the harness measures them, passes included: 20 after
+19, 56 and the walks (`tools/harness/frontier_tower_scene.py`), and 5 (`tools/harness/frontier_wait.py`).
+
+A message can itself wait for A (file 1's 0x10 does); the printing's pace is play's field printer's, not checked
+against the game for the Frontier. How the cursor moves (up and down, one row, stopping at the ends; either flips
+the YES/NO box) and the number of word slots (8; file 1 uses 0-5) are `guess`es of the engine's.
 
 ## Effects
 

@@ -218,6 +218,8 @@ Result<bool> waitOver(State &state, Context &c, script::ScriptState &field, cons
 		return false;
 	case Until::Save:
 		return !field.saveAsked;
+	case Until::Frames:
+		return c.frames == 0 || --c.frames == 0;
 	case Until::Screen:
 		return stepFactoryScreen(state, input != nullptr ? input->pressed : 0);
 	case Until::Printed:
@@ -265,10 +267,11 @@ Result<void> step(State &state, script::ScriptState &field, const Commands &comm
 		if (c.ended) {
 			continue;
 		}
+		const Until before = c.until;
 		if (auto waited = waitOver(state, c, field, input); !waited) {
 			return std::unexpected(waited.error());
 		} else if (!*waited) {
-			c.until = c.until == Until::Frame ? Until::Nothing : c.until;
+			c.until = before == Until::Frame ? Until::Nothing : c.until;
 			continue;
 		}
 		c.until = Until::Nothing;

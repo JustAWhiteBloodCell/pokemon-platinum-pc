@@ -627,6 +627,7 @@ void saveFrontier(std::vector<std::uint8_t> &out, const ScriptState &s) {
 		put(out, c.slot, 1);
 		put(out, c.waitOn, 2);
 		put(out, c.halfStep ? 1 : 0, 1);
+		put(out, c.frames, 1);
 		put(out, c.ended ? 1 : 0, 1);
 	}
 	saveScene(out, f);
@@ -681,9 +682,9 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 			v = static_cast<std::uint16_t>(r.get(2));
 		}
 		const auto compared = r.get(1), until = r.get(1), slot = r.get(1), waitOn = r.get(2), half = r.get(1),
-				   ended = r.get(1);
+				   frames = r.get(1), ended = r.get(1);
 		if (compared > static_cast<std::uint8_t>(frontier::Compared::Greater) ||
-			until > static_cast<std::uint8_t>(frontier::Until::Save) || slot >= frontier::kObjectSlots ||
+			until > static_cast<std::uint8_t>(frontier::Until::Frames) || slot >= frontier::kObjectSlots ||
 			half > 1 || ended > 1) {
 			return fail("the script state has a bad Frontier script");
 		}
@@ -692,6 +693,7 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 		c.slot = static_cast<std::uint8_t>(slot);
 		c.waitOn = static_cast<std::uint16_t>(waitOn);
 		c.halfStep = half == 1;
+		c.frames = static_cast<std::uint8_t>(frames);
 		c.ended = ended == 1;
 		f.contexts.push_back(std::move(c));
 	}

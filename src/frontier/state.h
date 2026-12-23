@@ -46,6 +46,7 @@ enum class Until : std::uint8_t {
 	Sound = 14,    // 87: the sound player `Context::waitOn` to be quiet
 	Music = 15,    // 89: the music's change to be over (State::musicChanging)
 	Save = 16,     // 115: the field's save to be written (script::ScriptState::saveAsked)
+	Frames = 17,   // 29, 31 answered: `Context::frames` more frames, as the game's passes take them
 };
 
 // The scene's people, looks and objects (frontier-scripts.md, Scene commands): the bounds the game asserts on.
@@ -207,6 +208,7 @@ struct Context {
 	std::uint8_t slot = 0;  // the object slot 51 waits on
 	std::uint16_t waitOn = 0;  // 5's variable, 87's sound player
 	bool halfStep = false;     // 5: a frame has passed since its variable was last lowered
+	std::uint8_t frames = 0;   // Until::Frames: the frames left
 	bool ended = false;
 
 	bool operator==(const Context &) const = default;
