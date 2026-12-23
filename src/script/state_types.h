@@ -90,7 +90,7 @@ enum class Screen : std::uint8_t {
 	CardPick = 4,  // 738: three cards to pick from; not left with A or B
 	Phrase = 5,  // 782: a phrase of words to edit; CONFIRM writes 1 to `screenVariable`, quitting leaves its 0
 	ContestRecord = 6,  // 278: the player's link contest record, left with A or B
-	Unnamed634 = 7,  // 634: not named; left with A or B
+	Unnamed634 = 7,  // 634: the Vista Lighthouse's view of zone 172, left with A or B (LighthouseView)
 	Geonet = 8,  // 517: text, then a menu, left with B
 	PhraseInterview = 9,  // 165: questions answered with phrases; left when the player changes their mind with B
 	Hatch = 10,  // 428: the party's first egg whose counter is 0 hatches, and the player may nickname it
@@ -535,6 +535,14 @@ constexpr GroupRecords newGroupRecords() {
 // region, four a byte, low bits first. Registering a place marks it kGeonetRegistered.
 inline constexpr std::size_t kGeonetMarkBytes = 0x1000 - 7, kGeonetCountryMarks = 16, kGeonetMarksPerByte = 4;
 inline constexpr std::uint8_t kGeonetRegistered = 3, kGeonetMarkBits = 2, kGeonetMarkMask = 3;
+// 634's trip to its view and back (script-commands/200-299.md, Commands 278 and 634): the tile in zone 164 it goes back
+// to, and whether A or B was taken, after which `screenFrames` counts from the key.
+struct LighthouseView {
+	std::uint16_t x = 0, z = 0;
+	bool keyTaken = false;
+	bool operator==(const LighthouseView &) const = default;
+};
+
 struct GeonetRecord {
 	std::uint8_t country = 0, region = 0;
 	std::vector<std::uint8_t> marks = std::vector<std::uint8_t>(kGeonetMarkBytes);

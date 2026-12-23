@@ -334,6 +334,11 @@ rom::Result<void> Game::runScripts(sim::FieldState &state, script::ScriptState &
 			scripts.screen.reset();
 		}
 	}
+	if (auto viewed = stepLighthouseView(state, scripts, told.pressed); !viewed) {
+		scriptError_ = "command 634: " + viewed.error().message;
+		scripts.contexts.clear();
+		scripts.screen.reset();
+	}
 	world_->follow(state, scripts);
 	const std::uint16_t zoneBefore = state.zone;
 	if (auto placed = world_->place(state, scripts); !placed) {

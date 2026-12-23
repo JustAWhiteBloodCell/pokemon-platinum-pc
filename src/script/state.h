@@ -410,6 +410,8 @@ struct ScriptState {
 	std::optional<GroupRecords> groups;
 	// Save section 30, Geonet's (517), play's from the save; written back.
 	std::optional<GeonetRecord> geonet;
+	// 634's trip while its screen is open, for play to run (apps::stepLighthouseView).
+	std::optional<LighthouseView> lighthouseView;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (script-commands/200-299.md, Command 235).
 	bool whiteOut = false;

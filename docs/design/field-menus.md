@@ -1012,6 +1012,16 @@ with counts 1-404 written to section 33 matches `contestRecordPicture` at 0 px i
 5-bit colour.
 Nothing is written. `field_menu_test` opens and closes it in play and checks a count's cell.
 
+### The Vista Lighthouse view
+
+Command 634 (script-commands/200-299.md, Command 634), from the sign in zone 164, is no screen of its own: play makes
+the game's trip to zone 172 and back on its frames (`apps::stepLighthouseView`). Both screens fade to black, flag
+0x97C is set and the player warps to (847, 561); the view wipes in with sound 0x679; from frame 98 A or B is taken;
+then the wipe out with the sound again, the flag cleared, the warp back to the tile the player left, facing up, a fade
+in, and the close 104 frames after the key. The tile and whether the key was taken are in the saved state
+(`script::LighthouseView`). The wipes are drawn as fades; the game's fixed camera and hidden player are not made, so
+the view shows zone 172 around the player (O246). `play_served_test` runs the trip a frame at a time.
+
 ### The Spear Pillar scene
 
 Command 763 (script-commands/700-799.md, Command 763), at Spear Pillar, covers the field with a scene of about 11,000

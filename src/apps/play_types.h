@@ -132,6 +132,12 @@ struct GoodsStock {
 // FrontierRecordPlay), which close them.
 // Returns whether 726 asked for the extra save data, which then counts as made, nothing written (O133).
 [[nodiscard]] bool serveAtOnce(script::ScriptState &scripts);
+// 634's trip to the Vista Lighthouse's view and back, a frame of it while its screen is open (script-commands/200-299.md,
+// Commands 278 and 634): a fade to black, flag 0x97C set and a warp to zone 172; A or B is taken once the view is in,
+// then the warp back to `state`'s tile as the screen opened, facing up, the flag cleared, a fade in and the close.
+// `pressed` the keys newly pressed, as script::pad bits. Refused: the flag cannot be written.
+[[nodiscard]] rom::Result<void> stepLighthouseView(const sim::FieldState &state, script::ScriptState &scripts,
+												   std::uint16_t pressed);
 // Whether the game resets to the title: 477 2 opened its screen, after the Battle Tower's rest save
 // (script-commands/400-499.md, Command 477). The window then goes to the title, as after the credits.
 [[nodiscard]] bool resetToTitle(const script::ScriptState &scripts);

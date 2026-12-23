@@ -29,6 +29,63 @@ using namespace pt;
 
 namespace pt::play_test {
 
+namespace {
+
+// 634's trip, a frame at a time as play runs it, the runner's count of `screenFrames` made here (script-commands/200-299.md,
+// Commands 278 and 634): fade, flag 0x97C, the warp to zone 172, the wipe's sound, the key wait, then back to the tile
+// it left, facing up, the flag cleared and the close. The trip's record is in the saved state.
+void lighthouseViewed() {
+	constexpr std::uint16_t kFlag = 0x97C, kWipeSound = 0x679, kKeyAt = 140;
+	sim::FieldState field;
+	field.zone = 164;
+	field.x = 12;
+	field.z = 34;
+	script::ScriptState s;
+	s.screen = script::Screen::Unnamed634;
+	PT_CHECK(!apps::serveAtOnce(s) && s.screen);  // it stays for play's trip
+	std::optional<script::WarpTo> out, back;
+	std::vector<int> wipes;
+	std::optional<int> flagOn, flagOff, taken, closed;
+	for (int frame = 0; frame < 400 && s.screen; ++frame) {
+		const bool key = frame == kKeyAt;
+		const std::uint16_t before = s.screenFrames;
+		PT_CHECK(apps::stepLighthouseView(field, s, key ? script::pad::b : 0).has_value());
+		if (frame == 0) {
+			PT_CHECK(s.lighthouseView == (script::LighthouseView{12, 34, false}) && s.fade && !s.fade->in);
+			PT_CHECK(script::load(script::save(s))->lighthouseView == s.lighthouseView);
+		}
+		if (const auto to = std::exchange(s.warpTo, std::nullopt)) {
+			(out ? back : out) = to;
+		}
+		if (!s.sounds.empty()) {
+			PT_CHECK(s.sounds == std::vector<std::uint16_t>{kWipeSound});
+			wipes.push_back(frame);
+			s.sounds.clear();
+		}
+		const bool on = *script::flag(s, kFlag);
+		if (on && !flagOn) {
+			flagOn = frame;
+		}
+		if (!on && flagOn && !flagOff) {
+			flagOff = frame;
+		}
+		if (s.lighthouseView && s.lighthouseView->keyTaken && !taken) {
+			taken = frame;
+			PT_CHECK(before >= 98 && s.screenFrames == 0);
+		}
+		if (!s.screen) {
+			closed = frame;
+		} else {
+			++s.screenFrames;
+		}
+	}
+	PT_CHECK((out == script::WarpTo{172, 847, 561, 1}) && (back == script::WarpTo{164, 12, 34, 0}));
+	PT_CHECK(flagOn == 20 && taken == kKeyAt && flagOff == kKeyAt + 27 && closed == kKeyAt + 104);
+	PT_CHECK((wipes == std::vector<int>{83, kKeyAt + 3}) && !s.lighthouseView && s.fade && s.fade->in);
+}
+
+}  // namespace
+
 // 527's ride, 573's trip, 473's list of leaders, the screens of 169 and 738 and 726's extra save are served
 // in the frame they are asked (O128, O137, O142, O153, O133); 437's, 712's and 782's screens and 800's swirl stay.
 void servedAtOnce() {
@@ -79,6 +136,7 @@ void servedAtOnce() {
 		(void)apps::serveAtOnce(opened);
 	}
 	PT_CHECK(opened.contexts.empty() && !opened.screen);
+	lighthouseViewed();
 }
 
 // The Battle Tower's rest, as zones 330 and 331 run it after the player chooses to rest (script-commands/400-499.md,

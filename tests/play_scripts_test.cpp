@@ -66,7 +66,39 @@ void friendshipChecker(const rom::Image &image, apps::PlayOptions options) {
 
 // The Valley Windworks' Drifloon (zone 200, person 4, script file 216 entry 6; script-commands/700-799.md, Command
 // 701), end to end: the talk, 701's wild battle with Drifloon at level 15, the run away, then 236 and flag 0xAA8.
+namespace {
+
+// 634's trip in play from the ROM (script-commands/200-299.md, Command 634): the field warps to zone 172 at (847, 561)
+// and, after A, back to zone 164 on the tile it left, facing up, and the screen closes.
+void lighthouseTrip(const rom::Image &image, apps::PlayOptions options) {
+	constexpr int kKeyAt = 120, kFrames = 400;
+	options.zone = 164;
+	options.at.reset();
+	options.scripts = {};
+	options.scripts.screen = script::Screen::Unnamed634;
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	const std::int32_t x = g.state().x, z = g.state().z;
+	bool viewed = false;
+	for (int k = 0; k < kFrames && g.scripts().screen; ++k) {
+		PT_CHECK(g.step({}, k == kKeyAt).has_value());
+		viewed = viewed || (g.state().zone == 172 && g.state().x == 847 && g.state().z == 561);
+	}
+	PT_CHECK(viewed && !g.scripts().screen && g.state().zone == 164 && g.state().x == x && g.state().z == z);
+	PT_CHECK(g.state().facing == sim::Facing::Up && g.scriptError().empty());
+	if (!g.scriptError().empty()) {
+		std::fprintf(stderr, "play_test: %s\n", g.scriptError().c_str());
+	}
+}
+
+}  // namespace
+
 void windworksDrifloon(const rom::Image &image, apps::PlayOptions options) {
+	lighthouseTrip(image, options);
 	constexpr std::uint16_t kDrifloon = 425, kBeaten = 0xAA8;
 	constexpr std::uint8_t kLevel = 15;
 	sim::battle::Battler lead;

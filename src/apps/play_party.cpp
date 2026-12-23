@@ -225,6 +225,73 @@ std::vector<std::uint16_t> paddedDigits(const script::BufferNumber &number) {
 	return out;
 }
 
+namespace {
+
+// 634's trip (script-commands/200-299.md, Commands 278 and 634), as measured in tools/harness/menu_lighthouse_view.py:
+// the view's zone, tile and flag, the lighthouse's zone it goes back to, and the sound of each wipe.
+constexpr std::uint16_t kViewZone = 172, kViewX = 847, kViewZ = 561, kLighthouseZone = 164, kViewFlag = 0x97C;
+constexpr std::uint16_t kWipeSound = 0x679;
+// Frames since the screen opened: the flag set, the warp, the wipe in, and from when A or B is taken.
+constexpr std::uint16_t kViewFlagSet = 20, kViewWarp = 24, kViewWipeIn = 83, kViewKeyFrom = 98;
+// Frames since the key: the wipe out, the flag cleared, the warp back, the fade in and the close.
+constexpr std::uint16_t kViewWipeOut = 3, kViewFlagCleared = 27, kViewWarpBack = 29, kViewFadeIn = 94, kViewEnd = 104;
+// The fades go in 6 steps of 2 frames; the wipes (a pattern, drawn as a fade) take 16 frames.
+constexpr std::uint16_t kViewFadeSteps = 6, kViewWipeSteps = 8, kViewStepFrames = 1;
+
+script::Fade viewFade(bool in, std::uint16_t steps) { return script::Fade{in, false, steps, kViewStepFrames, 0}; }
+
+}  // namespace
+
+rom::Result<void> stepLighthouseView(const sim::FieldState &state, script::ScriptState &scripts, std::uint16_t pressed) {
+	if (scripts.screen != script::Screen::Unnamed634) {
+		scripts.lighthouseView.reset();
+		return {};
+	}
+	if (!scripts.lighthouseView) {
+		scripts.lighthouseView = script::LighthouseView{static_cast<std::uint16_t>(state.x), static_cast<std::uint16_t>(state.z)};
+		scripts.fade = viewFade(false, kViewFadeSteps);
+		return {};
+	}
+	script::LighthouseView &view = *scripts.lighthouseView;
+	const std::uint16_t frame = scripts.screenFrames;
+	auto flag = [&](bool on) -> rom::Result<void> {
+		if (auto set = script::setFlag(scripts, kViewFlag, on); !set) {
+			return std::unexpected(Error{set.error().message});
+		}
+		return {};
+	};
+	if (!view.keyTaken) {
+		if (frame == kViewFlagSet) {
+			return flag(true);
+		}
+		if (frame == kViewWarp) {
+			scripts.warpTo = script::WarpTo{kViewZone, kViewX, kViewZ, static_cast<std::uint8_t>(sim::Facing::Down)};
+		} else if (frame == kViewWipeIn) {
+			scripts.sounds.push_back(kWipeSound);
+			scripts.fade = viewFade(true, kViewWipeSteps);
+		} else if (frame >= kViewKeyFrom) {
+			// From here screenFrames counts from the key; until it, it is held.
+			view.keyTaken = (pressed & (script::pad::a | script::pad::b)) != 0;
+			scripts.screenFrames = view.keyTaken ? 0 : kViewKeyFrom;
+		}
+		return {};
+	}
+	if (frame == kViewWipeOut) {
+		scripts.sounds.push_back(kWipeSound);
+		scripts.fade = viewFade(false, kViewWipeSteps);
+	} else if (frame == kViewFlagCleared) {
+		return flag(false);
+	} else if (frame == kViewWarpBack) {
+		scripts.warpTo = script::WarpTo{kLighthouseZone, view.x, view.z, static_cast<std::uint8_t>(sim::Facing::Up)};
+	} else if (frame == kViewFadeIn) {
+		scripts.fade = viewFade(true, kViewFadeSteps);
+	} else if (frame >= kViewEnd) {
+		scripts.screen.reset();
+		scripts.lighthouseView.reset();
+	}
+	return {};
+}
+
 bool resetToTitle(const script::ScriptState &scripts) { return scripts.screen == script::Screen::Reset; }
 
 bool serveAtOnce(script::ScriptState &scripts) {
@@ -237,7 +304,7 @@ bool serveAtOnce(script::ScriptState &scripts) {
 								 Screen::Autograph,	 Screen::GameClear, Screen::Hatch,		Screen::MoveLearn,
 								 Screen::ContestStage, Screen::Boxes,	   Screen::Reset,		Screen::TownMapView,
 								 Screen::MulchBag,	   Screen::BerryBag,	Screen::GroupName,
-								 Screen::Geonet,	   Screen::ContestRecord};
+								 Screen::Geonet,	   Screen::ContestRecord, Screen::Unnamed634};
 	// 171's screen is made for its five modes (docs/design/boxes.md); a mode past them closes at once.
 	const bool boxesNotMade = scripts.screen == Screen::Boxes &&
 							  scripts.screenWords[0] > static_cast<std::uint16_t>(apps::BoxMode::Compare);
@@ -245,7 +312,7 @@ bool serveAtOnce(script::ScriptState &scripts) {
 		// 800's swirl is drawn and the runner ends it; 782's, 579's, 580's, 299's, 428's and 548's are served
 		// (closePhrase, closeAutograph, closeHatch, closeMoveLearn), 171's (closeBoxes), 170's (closeTownMapView) and
 		// 376's (closeBagPick), 541's group name (nameGroup), 517's Geonet (closeGeonet) and 278's
-		// contest record (closeContestRecord); 763's scene is not served yet (O245);
+		// contest record (closeContestRecord), 634's view (stepLighthouseView); 763's scene is not served yet (O245);
 		// 257's is played at once (Game::runScripts); 176's game clear and 477 2's reset are never left (Game::step;
 		// the window goes to the title).
 		scripts.screen.reset();

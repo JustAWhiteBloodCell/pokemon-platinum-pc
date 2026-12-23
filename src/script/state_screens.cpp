@@ -149,6 +149,12 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 			put(out, b, 1);
 		}
 	}
+	put(out, s.lighthouseView ? 1 : 0, 1);
+	if (s.lighthouseView) {
+		put(out, s.lighthouseView->x, 2);
+		put(out, s.lighthouseView->z, 2);
+		put(out, s.lighthouseView->keyTaken ? 1 : 0, 1);
+	}
 }
 
 Result<void> loadScreens(Reader &r, ScriptState &s) {
@@ -432,6 +438,18 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 			b = static_cast<std::uint8_t>(r.get(1));
 		}
 		s.geonet = std::move(g);
+	}
+	const auto viewing = r.get(1);
+	if (viewing == 1) {
+		LighthouseView v{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint16_t>(r.get(2))};
+		const auto taken = r.get(1);
+		if (taken > 1) {
+			return fail("the script state has a bad lighthouse view");
+		}
+		v.keyTaken = taken == 1;
+		s.lighthouseView = v;
+	} else if (viewing != 0) {
+		return fail("the script state has a bad lighthouse view");
 	}
 	return {};
 }
