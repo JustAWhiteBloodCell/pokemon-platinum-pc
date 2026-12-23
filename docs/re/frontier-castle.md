@@ -126,8 +126,16 @@ PP used is counted as a signed total, so PP healed after they were noted count l
 ## The screens
 
 The screens spend CP from the record, as 167 does (the CP used rise too), and raise ranks in the records. A choice is
-refused, costing nothing, for a rank too low, then for CP short of its cost, then when it would change nothing. All
-`likely`, from the explainer's reading; `frontier_castle_test` checks the engine against these rules.
+refused, costing nothing, for a rank too low, then for CP short of its cost, then when it would change nothing; the
+screen says why and its menu stays open. A choice a rank too low is shown greyed. `confirmed` by
+`tools/harness/frontier_castle_screens.py`, which sets the CP, the ranks and the first copy's HP and status, opens
+154 or 157 and presses keys, then reads the CP, the CP used, the ranks, the copy and + 0x370 to + 0x37F, in 18 cases:
+HP healed (10), refused for CP short and for a full copy; PP refused at rank 1; HP and PP at rank 3 on a poisoned
+copy (12, still poisoned); the healing rank raised (100) and refused at 3; a look (1) and a second one free; level
++ 5 (1), - 5 (15), + 5 then - 5 (16, back to 50); a summary (2) and a second one free; the moves refused at
+information rank 1 and bought at 2 (5); the information rank raised (50) and refused at 2. Not run: the PP healed
+(8), the healing rank from 2 and the rental rank's costs. `frontier_castle_test` checks the engine against the same
+rules.
 
 | Screen | Choice | CP | Needs | What |
 |---|---|---|---|---|

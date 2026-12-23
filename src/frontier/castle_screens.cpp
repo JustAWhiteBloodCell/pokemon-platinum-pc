@@ -18,7 +18,7 @@ struct Price {
 	std::uint16_t cost;
 	std::uint16_t rank;  // the rank it needs
 };
-// By Heal (frontier-castle.md, The screens; `likely`).
+// By Heal (frontier-castle.md, The screens; `confirmed` but for the PP's cost, 8).
 constexpr std::array<Price, 3> kHeals{{{10, 1}, {8, 2}, {12, 3}}};
 // By CastleRank, the cost from rank 1 and from rank 2, and the rank the screen stops at.
 struct RankStep {
