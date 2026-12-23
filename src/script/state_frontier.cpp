@@ -167,7 +167,14 @@ void putText(std::vector<std::uint8_t> &out, const frontier::State &f) {
 	put(out, f.tint ? 1 : 0, 1);
 	put(out, f.tint.value_or(0), 1);
 	put(out, f.lights ? 1 : 0, 1);
-	put(out, f.factoryScreen ? 1 + static_cast<unsigned>(*f.factoryScreen) : 0, 1);
+	put(out, f.factoryScreen ? 1 : 0, 1);
+	const frontier::FactoryScreenState screen = f.factoryScreen.value_or(frontier::FactoryScreenState{});
+	for (const unsigned v : {static_cast<unsigned>(screen.kind), static_cast<unsigned>(screen.step),
+							 static_cast<unsigned>(screen.cancelFrom), unsigned{screen.cursor}, unsigned{screen.row},
+							 unsigned{screen.taken}, unsigned{screen.picks[0]}, unsigned{screen.picks[1]},
+							 unsigned{screen.picks[2]}}) {
+		put(out, v, 1);
+	}
 }
 
 Result<void> getText(Reader &r, frontier::State &f) {
@@ -209,9 +216,20 @@ Result<void> getText(Reader &r, frontier::State &f) {
 	frontier::YesNo box;
 	box.variable = static_cast<std::uint16_t>(r.get(2));
 	box.cursor = static_cast<std::uint8_t>(r.get(1));
-	const auto hasTint = r.get(1), tint = r.get(1), lights = r.get(1), screen = r.get(1);
-	constexpr std::uint64_t kScreens = 1 + static_cast<std::uint64_t>(frontier::FactoryScreen::Swap);
-	if (bad || hasBox > 1 || box.cursor > 1 || hasTint > 1 || lights > 1 || screen > kScreens) {
+	const auto hasTint = r.get(1), tint = r.get(1), lights = r.get(1), hasScreen = r.get(1);
+	const auto kind = r.get(1), step = r.get(1), cancelFrom = r.get(1);
+	frontier::FactoryScreenState screen;
+	for (std::uint8_t *v : {&screen.cursor, &screen.row, &screen.taken, &screen.picks[0], &screen.picks[1],
+							&screen.picks[2]}) {
+		*v = static_cast<std::uint8_t>(r.get(1));
+	}
+	constexpr auto kLastStep = static_cast<std::uint64_t>(frontier::ScreenStep::Cancel);
+	bad = bad || hasScreen > 1 || kind > static_cast<std::uint64_t>(frontier::FactoryScreen::Swap) ||
+		  step > kLastStep || cancelFrom > kLastStep || screen.taken > screen.picks.size();
+	screen.kind = static_cast<frontier::FactoryScreen>(kind);
+	screen.step = static_cast<frontier::ScreenStep>(step);
+	screen.cancelFrom = static_cast<frontier::ScreenStep>(cancelFrom);
+	if (bad || hasBox > 1 || box.cursor > 1 || hasTint > 1 || lights > 1) {
 		return fail("the script state has a bad Frontier box or menu");
 	}
 	f.boxOpen = open == 1;
@@ -228,8 +246,8 @@ Result<void> getText(Reader &r, frontier::State &f) {
 		f.tint = static_cast<std::uint8_t>(tint);
 	}
 	f.lights = lights == 1;
-	if (screen != 0) {
-		f.factoryScreen = static_cast<frontier::FactoryScreen>(screen - 1);
+	if (hasScreen == 1) {
+		f.factoryScreen = screen;
 	}
 	return {};
 }

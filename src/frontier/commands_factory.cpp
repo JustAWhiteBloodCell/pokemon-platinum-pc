@@ -105,7 +105,9 @@ Result<Flow> onScreen(Machine &m) {
 			(*w)->picks[k] = static_cast<std::uint16_t>(k);
 		}
 	}
-	m.state().factoryScreen = m.command() == kRentalScreen ? FactoryScreen::Rental : FactoryScreen::Swap;
+	FactoryScreenState screen;
+	screen.kind = m.command() == kRentalScreen ? FactoryScreen::Rental : FactoryScreen::Swap;
+	m.state().factoryScreen = screen;
 	m.context().until = Until::Screen;
 	return Flow::Yield;
 }

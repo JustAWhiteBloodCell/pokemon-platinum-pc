@@ -115,15 +115,42 @@ pinned and the screens' answers written in their place:
 
 | Command | What | Confidence |
 |---|---|---|
-| 95 | the rental screen; its answers go to W + 0x4DC (u16 each), the first three the rentals taken | `likely`; the screen is not made |
+| 95 | the rental screen (The screens); its answers go to W + 0x4DC (u16 each), the first three the rentals taken | `confirmed` |
 | 99 | the player's three (W + 0x4D4) are those rentals; their set ids go to W + 0x4E8 | `confirmed` for the set ids |
 | 100 | the beaten foe's set ids (W + 0x3D2) become W + 0x254's first three, the swap's offer; three new foe sets are drawn for trainer W + 0x18[battle] as a new set's, also again on a species or item of the player's three or of the beaten three | `confirmed` |
-| 98 | W + 0x4DC-0x4E6 := 0-5, then the swap screen: the player's slot given at W + 0x4DC (0xFF none), the foe's taken at W + 0x4DE | `likely`; the screen is not made |
+| 98 | W + 0x4DC-0x4E6 := 0-5, then the swap screen (The screens): the player's slot given at W + 0x4DC (0xFF none), the foe's taken at W + 0x4DE | `likely` for the 0-5; `confirmed` for the answers |
 | 101 | with a swap, the beaten foe's Pokémon takes the player's slot, with its set id (the offer's); trades + 1 (at most 9999) and game record 0x40 + 1 | `confirmed` for the set id and the trades; the record is not kept |
 | 102 | the foe's three (W + 0x4D8) are made from its records | `likely` |
 | 96, 97, 104 | 97 the battle, 96 its result to W + 0x14, 104 R := it | `likely`; 96 and 97 wait on the battle |
 | 94 | the block is freed | `likely` |
 
-The engine keeps the screens as `frontier::State::factoryScreen`, for whoever runs them to answer in
-`FactoryWork::picks` and clear, and 103 34 puts the three's species' names in word slots 0-2 (`guess`: the game's
-nicknames, which a rental's are).
+The engine keeps the screens as `frontier::State::factoryScreen`, stepped by the keys while 95 or 98 waits, and
+103 34 puts the three's species' names in word slots 0-2 (`guess`: the game's nicknames, which a rental's are).
+
+## The screens
+
+Overlay 105 runs both screens; on close the six u16 answers go to W + 0x4DC. Seen in the harness's pictures while
+pressing keys, and the answers `confirmed` by `tools/harness/frontier_factory_screens.py` (5 ok). The rules the
+pictures showed are `likely`; the explainer's reading
+(`~/pt-explainer/out/factory-screens-hall-castle-arcade.txt`, A) agrees with them.
+
+The rental screen shows the six rentals as balls.
+- Left and right move the cursor over the six, wrapping (left from the first goes to the sixth).
+- A opens the ball's menu: SUMMARY, RENT (REMOVE on a ball taken), CANCEL. B or CANCEL closes the menu.
+- RENT takes the ball. REMOVE gives it back, and the later picks move up.
+- B on the row gives back the last ball taken; with none taken, it does nothing.
+- With three taken (two in modes 2 and 3, the explainer's reading) it asks "Are you OK with the chosen 3
+  Pokémon?". YES closes with the slots in the order taken, so the answers are (0, 2, 3, 0, 0, 0) for slots 0, 2
+  and 3. NO gives back the last ball taken; B does too (a `guess`: the box closed as for NO).
+
+The swap screen shows the player's three, then the beaten foe's three.
+- On the player's side the d-pad moves over the three and a CANCEL box, wrapping (left from the first is
+  CANCEL).
+- A opens the ball's menu: SUMMARY, EXCHANGE, CANCEL. EXCHANGE goes to the foe's side.
+- The foe's side's cursor runs over the three, then BACK and CANCEL. A on a ball asks "Will you accept this
+  Pokémon?"; YES closes with the player's slot and the foe's (2, 2 for the third of each), and NO goes back.
+- BACK returns to the player's side (a `guess`: at the ball given).
+- B on either side, or A on CANCEL, asks "Cancel the Pokémon trade?". YES closes with 0xFF, 0xFF; NO returns.
+
+A key is read once the screen's slides have ended, which in the harness was 60 frames after a side opened. The
+engine reads keys at once and does not make SUMMARY's page, the pictures or the sounds (O243).

@@ -234,7 +234,8 @@ void betweenBattles() {
 	field.frontier = frontier::State{};
 	const auto frame = [&] { PT_CHECK(frontier::stepScene(field, commands, b, frontier::kCommandsPerFrame, &input)); };
 	frame();
-	PT_CHECK(field.frontier && field.frontier->factoryScreen == frontier::FactoryScreen::Rental);
+	PT_CHECK(field.frontier && field.frontier->factoryScreen &&
+			 field.frontier->factoryScreen->kind == frontier::FactoryScreen::Rental);
 	if (!field.frontier || !field.frontier->factory) {
 		return;
 	}
@@ -247,7 +248,8 @@ void betweenBattles() {
 	frame();
 	PT_CHECK(w.party[0] == set.rentalMons[5] && w.party[1] == set.rentalMons[0] && w.party[2] == set.rentalMons[2]);
 	PT_CHECK(w.partySets == (std::array<std::uint16_t, 3>{set.rentals[5], set.rentals[0], set.rentals[2]}));
-	PT_CHECK(w.battle == 1 && field.frontier->factoryScreen == frontier::FactoryScreen::Swap);
+	PT_CHECK(w.battle == 1 && field.frontier->factoryScreen &&
+			 field.frontier->factoryScreen->kind == frontier::FactoryScreen::Swap);
 	PT_CHECK(w.rentals[0] == set.foes[0] && w.rentals[2] == set.foes[2] && w.foes != set.foes);
 	PT_CHECK(w.picks == (std::array<std::uint16_t, 6>{0, 1, 2, 3, 4, 5}));
 	for (const script::TowerFoeMon &foe : w.foeMons) {

@@ -239,6 +239,20 @@ struct FactoryWork {
 	bool operator==(const FactoryWork &) const = default;
 };
 
+// Where a Factory screen is (frontier-factory.md, The screens): choosing on the row of balls, in the small menu of
+// a ball, at the rental's YES/NO, on the swap's foe side, at its "accept?" or at its "cancel the trade?".
+enum class ScreenStep : std::uint8_t { Choose = 0, Menu = 1, Confirm = 2, Foe = 3, Accept = 4, Cancel = 5 };
+struct FactoryScreenState {
+	FactoryScreen kind = FactoryScreen::Rental;
+	ScreenStep step = ScreenStep::Choose;
+	ScreenStep cancelFrom = ScreenStep::Choose;  // the side "cancel the trade?" goes back to on NO
+	std::uint8_t cursor = 0;  // the rental's ball 0-5; the swap's ball 0-2, then its box's rows
+	std::uint8_t row = 0;     // the small menu's or the YES/NO's
+	std::uint8_t taken = 0;   // the rentals taken so far, in `picks`
+	std::array<std::uint8_t, kFactoryTeam> picks{};  // the rental's slots taken, in order; the swap's [0] the given
+	bool operator==(const FactoryScreenState &) const = default;
+};
+
 struct State {
 	std::uint8_t scene = 0;      // K, the row of the scene table
 	std::uint16_t file = 0;      // its member of fr_script.narc
@@ -267,7 +281,7 @@ struct State {
 	std::optional<YesNo> yesNo;
 	std::optional<std::uint8_t> tint;  // 103 30's palette for its BG3 rectangle (a `guess`: a tint)
 	bool lights = false;               // 103 31's BG2 task, until 32 (a `guess`: a light effect)
-	std::optional<FactoryScreen> factoryScreen;  // for whoever runs it to answer in FactoryWork::picks and clear
+	std::optional<FactoryScreenState> factoryScreen;  // 95's or 98's, stepped by the keys while 95 or 98 waits
 	std::optional<SceneEffect> effect;
 	std::array<std::optional<Particles>, kParticleSlots> particles{};
 	std::optional<Shake> shake;

@@ -33,6 +33,10 @@ void stepShake(State &state);
 // keys: up and down move the cursor, A answers, B answers when it may. The answer goes to the box's variable.
 Result<bool> answered(State &state, Context &c, const script::Input *input);
 
+// Steps the Factory's open screen (Until::Screen) by this frame's new presses `keys`; true once it is closed, its
+// answers in FactoryWork::picks (frontier-factory.md, The screens).
+Result<bool> stepFactoryScreen(State &state, std::uint16_t keys);
+
 // The Battle Tower's 132 0x28: the foe team of battle W + 0xC's trainer into w.foes, drawn from the Tower's sets with
 // its generator (frontier-scripts.md, The Battle Tower's 132). Modes 0 and 1 only.
 Result<void> buildTowerFoeTeam(script::TowerWork &w, const script::Input::FacilitySets &data);

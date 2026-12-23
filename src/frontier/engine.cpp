@@ -216,7 +216,7 @@ Result<bool> waitOver(State &state, Context &c, script::ScriptState &field, cons
 	case Until::Never:
 		return false;
 	case Until::Screen:
-		return !state.factoryScreen;
+		return stepFactoryScreen(state, input != nullptr ? input->pressed : 0);
 	case Until::Printed:
 		return input != nullptr && input->messageOut;
 	case Until::Menu:
