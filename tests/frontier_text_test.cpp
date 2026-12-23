@@ -62,7 +62,15 @@ void textAndMenus() {
 	PT_CHECK(state.boxOpen && state.text == (BoxText{5, Printing::AtSpeed}) && state.contexts[0].until == Until::Printed);
 	frame(0, false);
 	PT_CHECK(state.text.has_value());
-	// Out: 18 closes the box, 27 makes the menu and yields; the next frame adds its rows and shows it.
+	// Out: a letter's wait (4 at mid) and the box's 2 frames, and 1 more for an odd count after 16 (frontier-scripts.md,
+	// Text); then 18 closes the box, 27 makes the menu and yields; the next frame adds its rows and shows it.
+	frame(0, true);
+	PT_CHECK(state.text && state.contexts[0].until == Until::Frames);
+	constexpr int kAfterOut = 7;
+	for (int f = 1; f < kAfterOut; ++f) {
+		frame(0, true);
+	}
+	PT_CHECK(state.text.has_value());
 	frame(0, true);
 	PT_CHECK(!state.boxOpen && !state.text && state.menu && state.shared[0] == kMenuOpen);
 	frame(0, false);

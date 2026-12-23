@@ -150,7 +150,7 @@ add_library(pt_frontier STATIC src/frontier/engine.cpp src/frontier/commands_flo
 	src/frontier/animations.cpp src/frontier/commands_tower.cpp src/frontier/commands_factory.cpp src/frontier/factory.cpp
 	src/frontier/commands_text.cpp src/frontier/commands_effects.cpp
 	src/frontier/factory_screen.cpp src/frontier/commands_saves.cpp)
-target_link_libraries(pt_frontier PUBLIC pt_script pt_frontier_formats pt_formats pt_fs)
+target_link_libraries(pt_frontier PUBLIC pt_script pt_frontier_formats pt_formats pt_fs pt_player_options)
 add_executable(frontier_engine_test tests/frontier_engine_test.cpp)
 target_link_libraries(frontier_engine_test PRIVATE pt_frontier pt_fs)
 add_test(NAME frontier_engine COMMAND frontier_engine_test)

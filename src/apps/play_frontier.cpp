@@ -146,7 +146,7 @@ script::Result<void> stepFrontier(const FrontierData &data, script::ScriptState 
 	if (!file) {
 		return std::unexpected(file.error());
 	}
-	// Play draws nothing of the scene yet (O241): its effects, particles and music changes are over at once.
+	// Play draws none of the scene's effects yet (O241): its effects, particles and music changes are over at once.
 	frontier::State &scene = *field.frontier;
 	scene.effect.reset();
 	for (std::optional<frontier::Particles> &p : scene.particles) {

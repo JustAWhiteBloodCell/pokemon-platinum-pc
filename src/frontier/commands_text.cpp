@@ -39,6 +39,7 @@ Result<Flow> onMessage(Machine &m) {
 		return Flow::Continue;
 	}
 	m.context().until = Until::Printed;
+	m.context().waitOn = static_cast<std::uint16_t>(m.state().frame);
 	return Flow::Yield;
 }
 

@@ -22,6 +22,55 @@ std::vector<std::uint8_t> sceneFile(std::initializer_list<std::uint16_t> body) {
 	return b;
 }
 
+// How long the Factory's 16 1 (at 0x721 of file 1) and 16 2 (at 0x812) keep their script, from the frame 16 runs to the
+// frame the next command does, at each text speed, as tools/harness/frontier_text_pace.py saw the game print them: one
+// letter every 8, 4 or 1 frames, as in the field.
+void messagePace(const rom::Image &image) {
+	struct Case {
+		std::uint32_t at;
+		std::uint8_t speed;
+		std::uint32_t frames;
+	};
+	constexpr std::uint8_t kFactory = 3;
+	constexpr std::uint16_t kFactoryFile = 1, kFactoryBank = 365;  // the scene table's row 3
+	constexpr std::array<Case, 6> kCases{
+		{{0x721, 0, 171}, {0x721, 1, 87}, {0x721, 2, 23}, {0x812, 0, 107}, {0x812, 1, 55}, {0x812, 2, 15}}};
+	for (const Case &c : kCases) {
+		apps::PlayOptions options;
+		options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+		options.zone = 3;
+		options.scripts.options = c.speed;
+		frontier::State scene;
+		scene.scene = kFactory;
+		scene.file = kFactoryFile;
+		scene.messages = kFactoryBank;
+		scene.started = true;
+		frontier::Context at;
+		at.pc = c.at;
+		scene.contexts.push_back(at);
+		options.scripts.frontier = scene;
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game) {
+			return;
+		}
+		apps::Game &g = **game;
+		const auto pc = [&]() -> std::uint32_t {
+			const auto &f = g.scripts().frontier;
+			return f && !f->contexts.empty() ? f->contexts[0].pc : 0;
+		};
+		std::uint32_t frames = 0;
+		PT_CHECK(g.step({}, true, true).has_value());
+		const std::uint32_t waiting = pc();
+		while (pc() == waiting && frames < 1000) {
+			PT_CHECK(g.step({}, false, false).has_value());
+			++frames;
+		}
+		std::printf("play_test: 16 at %#x, speed %d: %u frames (game %u)\n", c.at, c.speed, frames, c.frames);
+		PT_CHECK(frames == c.frames);
+	}
+}
+
 }  // namespace
 
 // Scene 0's 4 asks for scene 1 at entry 0 and ends; in the next frame play starts scene 1 there, and its end closes
@@ -49,8 +98,8 @@ void frontierSceneChange() {
 }
 
 // A scene's 16 shows its bank's message as the field's, with its word slots as the buffers; the scene waits until the
-// box says it is out, then 18 closes the box and takes the message away. The field's own message stays while the
-// scene shows none.
+// box says it is out and the game's frames after it, then 18 closes the box and takes the message away. The field's
+// own message stays while the scene shows none.
 void frontierSceneText() {
 	constexpr std::uint16_t kBank = 365, kEntry = 3, kAtSpeed = 16, kCloseBox = 18;
 	apps::FrontierData data;
@@ -76,6 +125,10 @@ void frontierSceneText() {
 	PT_CHECK(apps::stepFrontier(data, field, input).has_value() && field.message && field.frontier &&
 			 !field.frontier->contexts.empty());
 	input.messageOut = true;
+	constexpr int kAfterOut = 7;  // at mid (frontier-scripts.md, Text)
+	for (int f = 0; f < kAfterOut; ++f) {
+		PT_CHECK(apps::stepFrontier(data, field, input).has_value() && field.message);
+	}
 	PT_CHECK(apps::stepFrontier(data, field, input).has_value() && !field.message && !apps::sceneWords(field));
 	field.message = own;
 	PT_CHECK(apps::stepFrontier(data, field, input).has_value() && field.message == own);
@@ -124,6 +177,7 @@ void frontierFactoryRom(const rom::Image &image, const fs::Tree &tree) {
 			PT_CHECK(field.frontier->contexts[0].locals[i] == kCases[i].want);
 		}
 	}
+	messagePace(image);
 }
 
 }  // namespace pt::play_test

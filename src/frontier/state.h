@@ -208,7 +208,7 @@ struct Context {
 	Compared compared = Compared::Equal;
 	Until until = Until::Nothing;
 	std::uint8_t slot = 0;  // the object slot 51 waits on
-	std::uint16_t waitOn = 0;  // 5's variable, 87's sound player
+	std::uint16_t waitOn = 0;  // 5's variable, 87's sound player, the low bits of State::frame as 16 or 17 ran
 	bool halfStep = false;     // 5: a frame has passed since its variable was last lowered
 	std::uint8_t frames = 0;   // Until::Frames: the frames left
 	bool ended = false;

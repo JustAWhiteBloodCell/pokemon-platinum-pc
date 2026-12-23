@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "frontier/commands.h"
+#include "sim/options.h"
 #include "rom/bytes.h"
 
 namespace pt::frontier {
@@ -203,6 +204,23 @@ Result<Flow> run(State &state, script::ScriptState &field, const Commands &comma
 	return fail(std::format("frontier script file {}: more than {} commands without yielding", state.file, limit));
 }
 
+// 16 and 17 (frontier-scripts.md, Text): the field's box has its letter's wait before the first letter too, so the
+// message is all out a letter's wait and 2 frames later than the field's printer says; the script then runs on in a
+// pass, an odd number of frames after 16 ran (tools/harness/frontier_text_pace.py).
+bool printedOver(const State &state, Context &c, const script::ScriptState &field, const script::Input *input) {
+	if (input == nullptr || !input->messageOut) {
+		return false;
+	}
+	constexpr std::uint8_t kBoxFrames = 2;
+	const std::uint8_t speed = sim::options::fromWord(field.options).at(sim::options::Row::TextSpeed);
+	const auto after = static_cast<std::uint16_t>(static_cast<std::uint16_t>(state.frame) - c.waitOn);
+	std::uint8_t more = static_cast<std::uint8_t>(sim::options::letterFrames(speed) + kBoxFrames);
+	more = static_cast<std::uint8_t>(more + ((after + more) % 2 == 0 ? 1 : 0));
+	c.until = Until::Frames;
+	c.frames = more;
+	return false;
+}
+
 // Whether context `c`'s wait is over (frontier-scripts.md, The engine): checked each frame before it runs; once
 // over, the script runs in that frame (a `guess`).
 Result<bool> waitOver(State &state, Context &c, script::ScriptState &field, const script::Input *input) {
@@ -223,7 +241,7 @@ Result<bool> waitOver(State &state, Context &c, script::ScriptState &field, cons
 	case Until::Screen:
 		return stepFactoryScreen(state, input != nullptr ? input->pressed : 0);
 	case Until::Printed:
-		return input != nullptr && input->messageOut;
+		return printedOver(state, c, field, input);
 	case Until::Menu:
 	case Until::YesNo:
 		return answered(state, c, input);

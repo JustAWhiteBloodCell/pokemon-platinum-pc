@@ -223,8 +223,15 @@ the engine takes a press in any frame and keeps only the delays: a one-frame tap
 drops, is answered. The other waits already count in frames as the harness measures them, passes included: 20 after
 19, 56 and the walks (`tools/harness/frontier_tower_scene.py`), and 5 (`tools/harness/frontier_wait.py`).
 
-A message can itself wait for A (file 1's 0x10 does); the printing's pace is play's field printer's, not checked
-against the game for the Frontier. How the cursor moves (up and down, one row, stopping at the ends; either flips
+A message can itself wait for A (file 1's 0x10 does). 16 keeps its script for n L + 2 frames, n the letters and L
+the text speed's wait (8, 4 or 1), rounded up to an odd number of frames after 16: the script goes on in a pass.
+`confirmed` by `tools/harness/frontier_text_pace.py` for messages 1 and 2 of bank 365 at each speed (171, 107; 87,
+55; 23, 15 frames), which `play_test` repeats. That is a letter's wait and 2 frames more than the field's printer
+takes for the same letters (options.md, Text speed in the field). The engine adds them after play's box says the
+message is out, so the box's letters show up to a letter's wait earlier than the game's. Message 3, with a line break,
+took 6 and 2 frames more than this rule at slow and mid, and matched it at fast (`guess`: a line break's own
+wait); 17's hurrying is
+not measured. How the cursor moves (up and down, one row, stopping at the ends; either flips
 the YES/NO box) and the number of word slots (8; file 1 uses 0-5) are `guess`es of the engine's.
 
 ## The pictures
