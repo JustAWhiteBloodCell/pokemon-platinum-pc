@@ -130,8 +130,8 @@ int main(int argc, char **argv) {
 		if (auto why = apply(*s, name, argv[i + 1]); !why.empty())
 			return fail(why);
 	}
-	std::printf("half %zu, save %u, money %u, badges %#x, zone %u, tile (%u, %u), facing %u, party %zu\n", s->half,
-	            s->footers[0].first, s->money, s->badges, s->zone, s->x, s->y, s->facing, s->party.size());
+	std::printf("halves %zu and %zu, save %u, money %u, badges %#x, zone %u, tile (%u, %u), facing %u, party %zu\n", s->halves[0],
+	            s->halves[1], s->footers[0].second, s->money, s->badges, s->zone, s->x, s->y, s->facing, s->party.size());
 	for (const auto &m : s->party)
 		std::printf("  species %u, level %u, moves %u %u %u %u\n", m.species(), m.level(), m.move(0), m.move(1),
 		            m.move(2), m.move(3));

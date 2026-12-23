@@ -23,6 +23,7 @@ from nds import Nds, lcg_draws  # noqa: E402
 from battle_force import BATTLERS, tile  # noqa: E402
 from card_picture import RECORDS, RECORDS_SIZE, crypt  # noqa: E402
 import save_boot as sb  # noqa: E402
+from save_halves import BLOCKS, HALF, footers, pick  # noqa: E402
 import battle_turns as bt  # noqa: E402
 
 FOLDER = Path(__file__).resolve().parents[2] / ".harness" / "battery" / "load"
@@ -34,11 +35,9 @@ FRONTIER, FRONTIER_SIZE = 0x68E0, 0x1630  # section 23 in block 0 (saves.md)
 
 
 def newer(data: bytes) -> bytes:
-	"""The newer half: block 0's footer holds the magic and the larger first word (saves.md, Halves and blocks)."""
-	halves = [data[h * 0x40000:(h + 1) * 0x40000] for h in (0, 1)]
-	first = [struct.unpack_from("<I", h, 0xCF2C - 0x14)[0]
-	         if struct.unpack_from("<I", h, 0xCF2C - 0x08)[0] == 0x20060623 else -1 for h in halves]
-	return halves[0 if first[0] > first[1] else 1]
+	"""The blocks the game loads, one after the other: each from its own half (save_halves.py, `pick`)."""
+	halves, _ = pick(footers(data))
+	return b"".join(data[half * HALF + at:half * HALF + at + size] for half, (at, size) in zip(halves, BLOCKS))
 
 
 def main() -> int:

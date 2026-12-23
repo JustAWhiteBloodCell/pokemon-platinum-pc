@@ -43,11 +43,12 @@ inline Blob entry(std::uint32_t personality, std::uint8_t level) {
 	return e;
 }
 
-// Writes block `id` of `half`'s footer and CRC, with `first` as the footer's first word.
-inline void seal(Blob &chip, std::size_t half, std::size_t id, std::uint32_t first) {
+// Writes block `id` of `half`'s footer and CRC, with `first` and `second` as the footer's first two words.
+inline void seal(Blob &chip, std::size_t half, std::size_t id, std::uint32_t first,
+				 std::uint32_t second = 1) {
 	std::size_t base = half * saveHalfSize + saveBlockOffset[id], at = base + saveBlockSize[id] - saveFooterSize;
 	test::put32(chip, at, first);
-	test::put32(chip, at + 4, 1);
+	test::put32(chip, at + 4, second);
 	test::put32(chip, at + 8, static_cast<std::uint32_t>(saveBlockSize[id]));
 	test::put32(chip, at + 12, formats::saveFooterMagic);
 	test::put16(chip, at + 16, static_cast<std::uint32_t>(id));

@@ -113,6 +113,34 @@ void flow() {
 	PT_CHECK(saved.frames == 5);
 }
 
+// The save's notice: the game's lines for an older save, ours for a damaged one, none for a whole one; it stands
+// between the title and the first menu until A or B, and not again.
+void notice() {
+	using apps::MainMenuChoice;
+	using formats::SaveFallback;
+	using input::Action;
+	using Kind = formats::Token::Kind;
+	constexpr std::uint16_t kLineBreak = 0xE000, kNewBox = 0x25BC;
+	apps::MainMenuArt art;
+	art.olderSave.tokens = {{Kind::Character, 0x12B, {}}, {Kind::Layout, kLineBreak, {}}, {Kind::Character, 0x12C, {}}, {Kind::Character, 0x12D, {}},
+							{Kind::Layout, kNewBox, {}}};
+	PT_CHECK(apps::saveNoticeLines(art, SaveFallback::None).empty());
+	const apps::NoticeLines older = apps::saveNoticeLines(art, SaveFallback::Older);
+	PT_CHECK(older.size() == 2 && older[0].size() == 1 && older[1].size() == 2 && older[1][1] == 0x12D);
+	const apps::NoticeLines damaged = apps::saveNoticeLines(art, SaveFallback::Damaged);
+	PT_CHECK(damaged.size() == 2 && !damaged[0].empty() && !damaged[1].empty());
+	for (const Action key : {Action::Confirm, Action::Cancel}) {
+		apps::TitleFlow flow;
+		flow.menu.save = apps::ContinueInfo{};
+		flow.notice = older;
+		PT_CHECK(apps::stepTitleFlow(flow, press(Action::Confirm)) == MainMenuChoice::None && flow.inMenu);
+		PT_CHECK(apps::stepTitleFlow(flow, press(Action::Down)) == MainMenuChoice::None && !flow.notice.empty());
+		PT_CHECK(flow.menu.cursor == 0 && flow.menu.frame == 0);
+		PT_CHECK(apps::stepTitleFlow(flow, press(key)) == MainMenuChoice::None && flow.inMenu && flow.notice.empty());
+		PT_CHECK(apps::stepTitleFlow(flow, press(Action::Confirm)) == MainMenuChoice::Continue);
+	}
+}
+
 void pulse() {
 	PT_CHECK(apps::cursorRed(0) == 1 && apps::cursorRed(1) == 1 && apps::cursorRed(2) == 3);
 	PT_CHECK(apps::cursorRed(29) == 29 && apps::cursorRed(30) == 31 && apps::cursorRed(32) == 29);
@@ -126,6 +154,7 @@ int main() {
 	layers();
 	menuKeys();
 	flow();
+	notice();
 	pulse();
 	return test::finish("title_screen_test");
 }

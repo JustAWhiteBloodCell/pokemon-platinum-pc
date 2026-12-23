@@ -47,7 +47,8 @@ void boxes() {
 	         r->wallpapers[3] == 0);
 	PT_CHECK(out->at(saveBlockOffset[1] + formats::boxNamesAt + 2 * 0x28) == 0x2B &&
 	         out->at(saveBlockOffset[1] + formats::boxWallpapersAt + 2) == 7);
-	PT_CHECK(r && r->half == 0 && r->currentBox == 17 && !r->boxes[3 * formats::boxSlots + 2] &&
+	PT_CHECK(r && r->halves[0] == 0 && r->halves[1] == 0);
+	PT_CHECK(r && r->currentBox == 17 && !r->boxes[3 * formats::boxSlots + 2] &&
 	         r->boxes.back() && r->boxes.back()->personality == 0x01020304);
 	// A vacated slot holds the blank entry, as the game's empty slots do; so do the party's past its count.
 	const auto blank = formats::writeBoxMember(formats::PartyMember{});

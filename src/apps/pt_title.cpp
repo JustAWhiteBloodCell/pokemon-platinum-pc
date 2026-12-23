@@ -2,10 +2,12 @@
 // with the game's.
 //
 // usage: pt_title [--rom ROM] --picture OUT.ppm [--frame N] [--menu CURSOR [--save NAME,HOURS,MINUTES,BADGES[,girl]]]
+//                 [--notice older|damaged]
 //   --rom      the player's ROM; PT_ROM by default
 //   --frame    frames since the title, or the menu, appeared; 0 by default
 //   --menu     the main menu with its cursor on that row; with --save, CONTINUE shows that player (capitals A-Z),
 //              time and badges, else NEW GAME stands alone
+//   --notice   older or damaged: what a load that does not give the newest save tells the player
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -33,6 +35,7 @@ int main(int argc, char **argv) {
 	std::uint32_t frame = 0;
 	std::optional<std::uint8_t> menuCursor;
 	std::optional<apps::ContinueInfo> save;
+	formats::SaveFallback notice = formats::SaveFallback::None;
 	for (int i = 1; i < argc; ++i) {
 		const std::string_view arg = argv[i];
 		if (i + 1 >= argc) {
@@ -43,6 +46,11 @@ int main(int argc, char **argv) {
 			romPath = value;
 		} else if (arg == "--picture") {
 			picture = value;
+		} else if (arg == "--notice") {
+			if (value != "older" && value != "damaged") {
+				return fail("--notice takes older or damaged");
+			}
+			notice = value == "older" ? formats::SaveFallback::Older : formats::SaveFallback::Damaged;
 		} else if (arg == "--menu") {
 			menuCursor = static_cast<std::uint8_t>(std::strtoul(value.c_str(), nullptr, 10));
 		} else if (arg == "--save") {
@@ -85,12 +93,13 @@ int main(int argc, char **argv) {
 	}
 	const fs::Tree tree(*image);
 	render::Picture drawn;
-	if (menuCursor) {
+	if (menuCursor || notice != formats::SaveFallback::None) {
 		auto art = apps::readMainMenuArt(tree);
 		if (!art) {
 			return fail(art.error().message);
 		}
-		drawn = apps::mainMenuPicture(*art, apps::MainMenu{save, *menuCursor, frame});
+		drawn = notice != formats::SaveFallback::None ? apps::saveNoticePicture(*art, apps::saveNoticeLines(*art, notice))
+													  : apps::mainMenuPicture(*art, apps::MainMenu{save, *menuCursor, frame});
 	} else {
 		auto art = apps::readTitleArt(tree);
 		if (!art) {

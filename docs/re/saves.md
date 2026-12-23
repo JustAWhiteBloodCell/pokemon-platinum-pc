@@ -19,10 +19,7 @@ names; `tools/harness/nds.py` sets that variable to the run's battery folder, so
 
 ## Halves and blocks
 
-The chip is two halves of 0x40000 bytes. Each of the three first saves filled the upper half (0x40000) and left the
-lower half all 0xFF; that the game itself alternates between halves is a `guess` (no second save made in the game yet).
-When both halves are valid, the game loads the one whose footers hold the larger first word: `confirmed`
-([Writing](#writing)).
+The chip is two halves of 0x40000 bytes, and each half has room for one copy of each block.
 
 A half holds two blocks, one after the other:
 
@@ -35,12 +32,64 @@ A half holds two blocks, one after the other:
 
 | Offset | Size | Field | Confidence |
 |---|---|---|---|
-| 0x00 | 4 | 1 in every save the game made; of two valid halves, the game loads the one where this is larger | `confirmed` ([Writing](#writing)); that the game adds one at each save is a `guess` |
-| 0x04 | 4 | 1 in every save seen | `guess` |
+| 0x00 | 4 | A: goes up by one when both blocks are saved. A block 0 and a block 1 with the same A belong together | `confirmed` ([Which copy loads](#which-copy-loads), [Where a save goes](#where-a-save-goes)) |
+| 0x04 | 4 | B: goes up by one at each save of this block | `confirmed` (the same) |
 | 0x08 | 4 | The block's size, footer included | `likely` |
 | 0x0C | 4 | 0x20060623 | `likely` (in all six footers) |
 | 0x10 | 2 | Block number (0 or 1) | `likely` |
 | 0x12 | 2 | CRC-16/CCITT (polynomial 0x1021, start 0xFFFF, no final XOR) of the block without its footer | `confirmed` for block 0: matches all six blocks; an edit with the CRC fixed loads, the same edit without is refused ([proof](#proof-by-the-game)) |
+
+### Which copy loads
+
+The game chooses each block's copy on its own, so the two it loads may lie in different halves. All `confirmed` by
+`tools/harness/save_halves.py rule`, which boots the game on chips with random footers and reads the blocks loaded and
+the load's result from RAM: 14 random chips (seed 33) and the 27 of [Writing](#writing), none against the rule, after
+60 more with the probe it was made from. The explainer's reading
+(`save-halves.txt`) gave the result's values.
+
+A copy is valid when its size, magic, block number and CRC hold. Of two valid copies, the newer has the larger A, then
+the larger B, unsigned; 0 is newer than 0xFFFFFFFF; when both words are equal the lower half's is taken.
+
+| Valid copies | A of the newest block 0 and the newest block 1 | Loaded | Result |
+|---|---|---|---|
+| none of block 0 or none of block 1 | | nothing | lost |
+| two of block 0 | equal | the newest of each | whole |
+| two of block 0 | not equal | the older block 0, the newest block 1 (their A is not compared) | older |
+| one of block 0, two of block 1 | equal | the newest of each | older |
+| one of block 0, two of block 1 | not equal | block 0 and the older block 1 if their A are equal, else nothing | older, or lost |
+| one of each | not compared | both | whole in the same half, older in different halves |
+
+What the player sees before the main menu (`confirmed`, the screens of 28 chips, not kept):
+
+- whole: nothing, even when a newer copy with a wrong CRC was passed over;
+- older: bank 406's entry 0, which says that the save is corrupted and the one before it is loaded;
+- lost: bank 406's entry 1, which says that the save is erased. The chip was not changed up to that message; what the
+  game does with it afterwards was not run.
+
+The result is the word at the save object (0x0227E19C) + 0x10: bit 0 older, bit 1 lost. At + 0xC a 1 makes the next
+save write both blocks; it is 1 after an older or a lost load.
+
+### Where a save goes
+
+`confirmed` from the chips the game wrote with command 301 and with the field menu's SAVE:
+
+- The first save of a game writes both blocks to the upper half, A and B 1.
+- **Boxes unchanged:** block 0 alone is written, over its copy that was not loaded or saved last. A stays, B goes up by
+  one. The next such save goes to the other half again, and block 1 stays where it is.
+- **Boxes changed** (seen with command 585's change to block 1), or an older load before: each
+  block is written over its own other copy. Both get the same A, one up, and each its own B, one up.
+
+So a game saved twice without touching the boxes has its newest block 0 in the lower half and its only block 1 in the
+upper, both with A 1.
+
+### Section CRCs
+
+Seven sections of block 0 end in a CRC of their own, of the same kind as the footer's, then two bytes it does not
+cover: 27 (+ 0x8180, 0xBD0 bytes), 28 (+ 0x8D50, 0xEA8), 30 (+ 0xA4C0, 0x1000), 31 (+ 0xB4C0, 0x1330), 33 (+ 0xCE80,
+0x30), 34 (+ 0xCEB0, 0x10) and 35 (+ 0xCEC0, 0x48). Neither the load nor the save checks or makes them again: a wrong
+one stayed as it was through both (`confirmed`). The routine that changes the section makes its CRC, seen for 27 in the
+frame of the change (`confirmed`); the same for the others is `likely` (the explainer). `writeSave` makes one again when
+the section's bytes differ from the loaded ones (`renewSectionCrcs`).
 
 ## Sections
 
@@ -361,16 +410,16 @@ explainer gave the layout and the routines (`hall-species-block.txt`).
 
 | Offset | Size | Field | Confidence |
 |---|---|---|---|
-| 0x000 | 4 | A key: the copy counts only when it equals the word section 10 keeps for it, + 0x75C for the copy at 0x23000, + 0x770 for the one at 0x63000 | `likely` (explainer); both 0xFFFFFFFF in the new block 726 made, equal to section 10's (save_hall_block.py) |
+| 0x000 | 4 | A key, which section 10 names the copy by: + 0x75C holds the current copy's, + 0x770 the one's before it, and the byte + 0x784 the current copy's half | `confirmed` (chips with the keys and the half changed; probe not kept); both 0xFFFFFFFF in the new block 726 made (save_hall_block.py) |
 | 0x004 + 2n | 2 | Column 0, cell n: species n + 1's | `confirmed` (save_hall_block.py: cell 492 counted, cell 493 not) |
 | 0x3E2 + 2n | 2 | Column 1, cell n | `confirmed` (cell 24 counted) |
 | 0x7C0 + 2n | 2 | Column 2, cell n | `confirmed` (cell 0 counted) |
 | 0xBA0 | 16 | The footer | `confirmed` (save_hall_block.py: magic, counter 1, size, id 1 and a CRC that holds, in both copies) |
 
 726 writes both copies at once: the key 0xFFFFFFFF and every cell 0. 805 counts the species 1 to 493 with a cell not
-0 in any column: three cells set, one in each column, gave 3 (`confirmed`). Which copy loads when both hold (the
-explainer reads a byte of section 10 at + 0x784; the engine takes the higher counter, as for the Hall of Fame) is a
-`guess`; that no valid copy counts as 0 is `likely`. What the cells hold (the explainer's guess: the Battle Hall's
+0 in any column: three cells set, one in each column, gave 3 (`confirmed`). The copy in the current half loads when its
+key is the current one. If not, the other half's loads: with both copies valid its key must be the previous one, and as
+the only valid copy the current one (`confirmed` as above). That no such copy counts as 0 is `likely`. What the cells hold (the explainer's guess: the Battle Hall's
 records, up to 9,999) is a `guess`.
 
 ## Boxes
@@ -444,13 +493,16 @@ r1 is not a save: from `newgame-jit.dst`, three codes and 0xFFFF are written at 
 its RAM copy), then the rival battle is driven; its opening line names the rival with three characters, and with
 seven in the same run without the write. With r2, the field is proven from the save to the name the game shows.
 
-Not proven: the money shown on the trainer card (RAM only), the CRC of block 1, and the other footer words.
+Not proven: the money shown on the trainer card (RAM only).
 
 ## Writing
 
-`formats::writeSave` saves the way the evidence says the game does: it copies the half it reads to the other half,
-writes block 0's fields there from a `Save` (party entries encrypted again, with their checksum made from the
-sections), adds one to both footers' first words and makes both CRCs again. The rest of the bytes stay as they were.
+`formats::writeSave` saves as the game does ([Where a save goes](#where-a-save-goes)): it takes the copies the game would
+load (`chooseSaveCopies`), writes the fields of a `Save` in them (party entries encrypted again, with their checksum
+made from the sections), and puts block 0, or both blocks, over the copies not loaded (`putSaveBlocks`). It writes both
+when the boxes changed, when the load fell back to an older save, and when the loaded blocks' A differ. The loaded copies
+stay whole, so a write cut short still leaves them. Then it chooses again and refuses a result that would not load what it
+wrote. The rest of the bytes stay as they were.
 `pt_save_edit` changes fields of a save and writes it this way; `tools/harness/save_load.py` boots the result and reads
 what the game loaded from RAM, and with `--battle` starts a wild battle and reads the player's battler.
 
@@ -464,9 +516,13 @@ Each run starts from the `grass-jit` save (p0: upper half, first word 1). `confi
 | w1low | w1 with both lower footers' first word set to 0 (still valid) | The upper half: money 3,500 and nothing of w1 |
 | w3 | w1 written again with money 777: the upper half, first word 3 | Money 777 and w1's other fields |
 
-So the game reads the party entry as encrypted by the engine, block 0's CRC as made by it, and block 1 copied whole
-with only its footer word and CRC new. Not proven: what the game does with the location tile apart from the start
-tile when only the tile changes (writeSave sets both, as in t5), and the other footer words.
+These runs were made when the engine still wrote both blocks at each save. So the game reads the party entry as encrypted
+by the engine and both blocks' CRCs as made by it. Saves by
+the rule of today are `confirmed` too: `tools/harness/save_halves.py make` writes nine chips, one of each way the copies can stand
+(saved once, saved again with and without a box change, unmatched, damaged, in different halves, wrapped), `pt_save_edit`
+saved over each and again over the result, and `save_halves.py load` found that the game loads each of the 18 saves
+as whole, with the money just written and the same box block. The boxes changed by the engine: by its tests alone. Not proven: what the game does with the location tile apart from the start
+tile when only the tile changes (writeSave sets both, as in t5).
 
 ## Saving from play
 
@@ -548,7 +604,7 @@ verified: the Pokédex's form record, a held item given or taken setting the for
 
 ## Next
 
-1. A second save of the same game made in the game, to see the halves alternate and the footer's first word grow.
+1. The sections play does not read (Sections, above).
 
 ## The reader
 
@@ -556,7 +612,7 @@ verified: the Pokédex's form record, a held item given or taken setting the for
 0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), the bag's pockets without their empty slots, the play time, the Pokédex's caught and seen bits, its given and national bytes and the profile's bit 0x02 of + 0x1D,
 the trainer card's sources (the two dates, the region byte, sections 19 and 20, the star values at 0x68E0 and 0x3CE8,
 section 12's 200 bytes at 0x4470 for command 133, read only and kept as they are when saving), and party entries decrypted and checked against their checksum; from block 1, the current box and every box slot, checked the same way, and `writeSave` writes them back. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
-It reads the half whose two blocks are valid; when both are, the one with the larger first footer word, which
-assumes that word counts saves (`guess`). `tests/save_test.cpp` runs it on synthetic chips; with `PT_SAVE` set to a
+It reads the copy of each block that the game loads ([Which copy loads](#which-copy-loads)), and says in `Save::fallback`
+whether the save is not the newest (`tests/save_halves_test.cpp`, on synthetic chips). `tests/save_test.cpp` runs it on synthetic chips; with `PT_SAVE` set to a
 `.dsv`, on that too. On the five harness saves: the three first saves and p3e read with the zone and tile RAM shows,
 and p2e is refused for its block 0 CRC, as the game refused it.

@@ -44,8 +44,8 @@ inline constexpr std::uint32_t saveFooterMagic = 0x20060623;
 std::uint16_t saveCrc16(Bytes data);
 
 struct SaveFooter {
-	std::uint32_t first = 0;   // what it counts: saves.md
-	std::uint32_t second = 0;  // 1 in every save seen
+	std::uint32_t first = 0;   // goes up when both blocks are saved: a block 0 and a block 1 with the same one pair
+	std::uint32_t second = 0;  // goes up at each save of its block
 	std::uint32_t size = 0;
 	std::uint32_t magic = 0;
 	std::uint16_t block = 0;
@@ -69,12 +69,34 @@ inline constexpr std::size_t hallBytes = 0xBA0, hallFooterSize = 0x10, hallSpeci
 inline constexpr std::array<std::size_t, 3> hallColumnsAt{0x004, 0x3E2, 0x7C0};
 
 // What 805 counts (script-commands/800-899.md, Command 805): the species with a cell not 0 in the copy of extra block 1
-// whose footer, CRC and key (section 10's for that copy, in `block0`) hold, the newer when both do; 0 when neither
-// does. Refuses a chip too short to hold both copies.
+// that the keys and the half section 10 keeps (in `block0`) name; 0 when they name none that is valid. Refuses a chip
+// too short to hold both copies.
 Result<std::uint16_t> readHallSpecies(Bytes chip, Bytes block0);
+// Block 0's sections with a CRC of their own (saves.md, Section CRCs): makes it again in each one of `state` that
+// differs from `loaded`, as the game does at a change. Both are block 0 without its footer.
+void renewSectionCrcs(std::span<std::uint8_t> state, Bytes loaded);
 
 // Block `id` (0 or 1) whole, footer included. Refuses a block whose footer does not name it, or whose CRC is wrong.
 Result<SaveFooter> readSaveFooter(Bytes block, std::size_t id);
+
+// Why a load does not give the newest save (saves.md, Halves and blocks).
+enum class SaveFallback : std::uint8_t {
+	None,
+	Older,    // the blocks' copies do not make a whole newest save: the game says so, and its next save writes both blocks
+	Damaged,  // a copy saved later than the loaded one is damaged: the game loads the older one and says nothing
+};
+// The copy of each block the game loads: its half and its footer. The two may lie in different halves.
+struct SaveCopies {
+	std::array<std::size_t, 2> halves{};
+	std::array<SaveFooter, 2> footers{};
+	SaveFallback fallback = SaveFallback::None;
+};
+// Refuses a short chip, one where a block has no valid copy, and one whose only block 0 pairs with neither block 1.
+Result<SaveCopies> chooseSaveCopies(Bytes chip);
+// Saves the two blocks' data (without footers) in `chip`, which `from` was chosen in, so that the next load gives them:
+// block 0 goes over the copy that was not loaded, and so does block 1 when it changed or the load fell back to an older save.
+// The loaded copies stay. Refuses data of another size, and counts that would keep an older copy in front.
+Result<void> putSaveBlocks(std::span<std::uint8_t> chip, const SaveCopies &from, Bytes state, Bytes storage);
 
 struct PartyMember {
 	std::uint32_t personality = 0;
@@ -274,8 +296,10 @@ inline constexpr std::uint8_t noUnownForm = 0xFF;
 inline constexpr std::size_t specialSlotBytes = 0x24;  // section 10 + 0x700 to + 0x723 (Save::specialSlot)
 
 struct Save {
-	std::size_t half = 0;  // the half read: 0 or 1
+	// The copies read (SaveCopies), a half and a footer for each block.
+	std::array<std::size_t, 2> halves{};
 	std::array<SaveFooter, 2> footers{};
+	SaveFallback fallback = SaveFallback::None;
 	std::array<std::uint16_t, 8> name{};  // the game's character codes, 0xFFFF after the last
 	std::uint32_t trainerId = 0;
 	std::uint32_t money = 0;
@@ -469,20 +493,18 @@ Result<std::array<std::uint8_t, recordsBytes>> writeRecords(Bytes section, const
 // Sets species `species`' bit in `bits`; species 0 and those past the bits are left alone.
 void setDexBit(std::array<std::uint8_t, dexBytes> &bits, std::uint16_t species);
 
-// A chip image of 0x80000 bytes, or a .dsv file (the same, then DeSmuME's footer). The half read is the one whose
-// two blocks are both valid; when both halves are, the one whose block 0 footer has the larger first word
-// (docs/re/saves.md), and equal words are refused.
+// A chip image of 0x80000 bytes, or a .dsv file (the same, then DeSmuME's footer). Each block is read from the copy
+// the game loads (chooseSaveCopies).
 Result<Save> readSave(Bytes file);
-// Block 0's fields of Save alone, from its bytes without the footer (as in the game's memory); the half, footers and
+// Block 0's fields of Save alone, from its bytes without the footer (as in the game's memory); the halves, footers and
 // block 1's fields stay as a new Save has them.
 Result<Save> readBlockZero(Bytes block);
 
-// `base` (as readSave takes it) with `s` saved in it the way the game alternates: the half readSave reads is copied to
-// the other half, block 0's fields above are written there from `s`, both footers' first words go up by one and both
-// CRCs are made again. Bytes `s` does not hold are kept from `base`, and so is DeSmuME's footer. When the zone or the
-// tile changes, the location tile (0x1288, 0x128C) is set to the tile, so that the map loads around the player.
-// Block 1's current box and box slots are written from `s` too. Refuses a party of more than six, a pocket with more
-// items than its slots, a current box past the last and a box list of another length.
+// `base` (as readSave takes it) with `s` saved in it the way the game alternates (putSaveBlocks): the loaded blocks with
+// the fields above written from `s`. Bytes `s` does not hold are kept from `base`, and so is DeSmuME's footer. When
+// the zone or the tile changes, the location tile (0x1288, 0x128C) is set to the tile, so that the map loads around the
+// player. Refuses a party of more than six, a pocket with more items than its slots, a current box past the last and a
+// box list of another length.
 Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s);
 
 }  // namespace pt::formats

@@ -175,6 +175,7 @@ rom::Result<std::optional<TitleChoice>> runTitle(platform::Window &window, input
 			info.player.push_back(code);
 		}
 		flow.menu.save = std::move(info);
+		flow.notice = apps::saveNoticeLines(*menu, save->fallback);
 	}
 	apps::MainMenuChoice choice{};
 	auto ran = runScreen(

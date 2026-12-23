@@ -6,8 +6,10 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 
 #include "apps/menu_draw.h"
+#include "apps/naming_screen.h"
 
 namespace pt::apps {
 
@@ -71,6 +73,11 @@ constexpr std::size_t kFrameTiles = 0, kCursorFrameTiles = 1, kFrameColors = 24,
 constexpr std::uint16_t kBackdrop = 0x7D8C, kDimFill = 0x6B5A, kCursorGreenBlue = 0x5380;
 // A row's frame spans tiles 2-29; its text starts at the window's inside, 8 pixels further.
 constexpr unsigned kFrameLeft = 2, kFrameColumns = 28;
+// The save's notice: its window's top and rows, in tiles.
+constexpr unsigned kNoticeTop = 18, kNoticeRows = 4;
+constexpr std::array<std::string_view, 2> kDamagedSaveWords{"A newer save in the file is damaged",
+															 "The last good save will be loaded"};
+constexpr std::uint16_t kLineBreak = 0xE000;  // text.md, Characters
 constexpr std::int64_t kLabelX = 32, kValueRight = 176, kLineStep = 16;
 
 template <class T>
@@ -239,10 +246,41 @@ Result<MainMenuArt> readMainMenuArt(const fs::Tree &tree) {
 		return std::unexpected(Error{"bank " + std::to_string(kMainMenuBank) + ": " +
 									 (lines ? std::string("too few lines") : lines.error().message)});
 	}
+	auto noticeFile = tree.member("msgdata/pl_msg.narc", kSaveNoticeBank);
+	auto notices = noticeFile ? formats::readBank(*noticeFile, font->glyphs.size())
+							  : std::unexpected(Error{noticeFile.error().message});
+	if (!notices || notices->size() <= kOlderSaveEntry) {
+		return std::unexpected(Error{"bank " + std::to_string(kSaveNoticeBank) + ": " +
+									 (notices ? std::string("no notice of an older save") : notices.error().message)});
+	}
 	colors->colors.resize(16);
 	text->colors.resize(16);
 	return MainMenuArt{std::move(*frame), std::move(*cursorFrame), std::move(colors->colors), std::move(text->colors),
-					   std::move(*font), std::move(*lines)};
+					   std::move(*font), std::move(*lines), std::move((*notices)[kOlderSaveEntry])};
+}
+
+NoticeLines saveNoticeLines(const MainMenuArt &art, formats::SaveFallback fallback) {
+	NoticeLines lines;
+	if (fallback == formats::SaveFallback::Older) {
+		lines.emplace_back();
+		for (const formats::Token &t : art.olderSave.tokens) {
+			if (t.kind == formats::Token::Kind::Character) {
+				lines.back().push_back(t.code);
+			} else if (t.kind == formats::Token::Kind::Layout && t.code == kLineBreak) {
+				lines.emplace_back();
+			}
+		}
+	} else if (fallback == formats::SaveFallback::Damaged) {
+		for (const std::string_view words : kDamagedSaveWords) {
+			auto &line = lines.emplace_back();
+			for (const char c : words) {
+				if (const auto code = typedCode(static_cast<unsigned char>(c))) {
+					line.push_back(*code);
+				}
+			}
+		}
+	}
+	return lines;
 }
 
 MainMenuChoice stepMainMenu(MainMenu &menu, input::Actions pressed) {
@@ -266,6 +304,20 @@ MainMenuChoice stepMainMenu(MainMenu &menu, input::Actions pressed) {
 std::uint8_t cursorRed(std::uint32_t frame) {
 	const std::uint32_t t = frame % 60;
 	return static_cast<std::uint8_t>(t < 30 ? 1 + t / 2 * 2 : 31 - (t - 30) / 2 * 2);
+}
+
+render::Picture saveNoticePicture(const MainMenuArt &art, const NoticeLines &lines) {
+	render::Picture out{{kWidth, kHeight}, std::vector<std::uint8_t>(std::size_t{kWidth} * kHeight * 4)};
+	fillRect(out, 0, 0, kWidth, kHeight, kBackdrop);
+	rowFrame(out, art.frame, art.frameColors, kNoticeTop, kNoticeRows);
+	const std::int64_t left = (kFrameLeft + 1) * 8, top = std::int64_t{kNoticeTop + 1} * 8;
+	fillRect(out, left, top, (kFrameColumns - 2) * 8, kNoticeRows * 8, art.textColors[15]);
+	std::int64_t y = top;
+	for (const auto &line : lines) {
+		writeLetters(out, art.font, line, left, y, art.textColors[1], art.textColors[2]);
+		y += kLineStep;
+	}
+	return out;
 }
 
 render::Picture mainMenuPicture(const MainMenuArt &art, const MainMenu &menu) {
@@ -323,6 +375,12 @@ MainMenuChoice stepTitleFlow(TitleFlow &flow, input::Actions pressed) {
 		flow.menu.frame = 0;
 		return MainMenuChoice::None;
 	}
+	if (!flow.notice.empty()) {
+		if (input::has(pressed, input::Action::Confirm) || input::has(pressed, input::Action::Cancel)) {
+			flow.notice.clear();
+		}
+		return MainMenuChoice::None;
+	}
 	const MainMenuChoice choice = stepMainMenu(flow.menu, pressed);
 	if (choice == MainMenuChoice::Back) {
 		flow.inMenu = false;
@@ -333,7 +391,10 @@ MainMenuChoice stepTitleFlow(TitleFlow &flow, input::Actions pressed) {
 }
 
 render::Picture titleFlowPicture(const TitleArt &title, const MainMenuArt &menu, const TitleFlow &flow) {
-	return flow.inMenu ? mainMenuPicture(menu, flow.menu) : titlePicture(title, flow.titleFrame);
+	if (!flow.inMenu) {
+		return titlePicture(title, flow.titleFrame);
+	}
+	return flow.notice.empty() ? mainMenuPicture(menu, flow.menu) : saveNoticePicture(menu, flow.notice);
 }
 
 }  // namespace pt::apps

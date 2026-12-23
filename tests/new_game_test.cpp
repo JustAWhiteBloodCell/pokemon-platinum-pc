@@ -124,7 +124,7 @@ void againstTheGame() {
 	auto save = formats::readSave(sim::new_game::firstSaveChip(*blocks));
 	PT_CHECK(save.has_value());
 	if (save) {
-		PT_CHECK(save->half == 1 && save->footers[0].first == 1 && save->footers[1].first == 1);
+		PT_CHECK(save->halves[0] == 1 && save->halves[1] == 1 && save->footers[0].first == 1 && save->footers[1].first == 1);
 		PT_CHECK(save->name == g.name && save->rivalName == g.rivalName && save->trainerId == 0xA6AFAB3Au);
 		PT_CHECK(save->money == 3000 && save->party.empty() && save->currentBox == 0);
 		PT_CHECK(save->playHours == 0 && save->playMinutes == 0 && save->playSeconds == 0);

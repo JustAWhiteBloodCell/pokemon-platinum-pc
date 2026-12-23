@@ -132,6 +132,9 @@ rom::Result<std::optional<std::pair<formats::Save, std::vector<std::uint8_t>>>> 
 	if (!read) {
 		return std::unexpected(rom::Error{path + ": " + read.error().message});
 	}
+	if (read->fallback != formats::SaveFallback::None) {
+		std::fprintf(stderr, "pt_play: %s: the newest save is damaged or not whole; an older one is loaded\n", path.c_str());
+	}
 	return std::pair{std::move(*read), std::move(bytes)};
 }
 

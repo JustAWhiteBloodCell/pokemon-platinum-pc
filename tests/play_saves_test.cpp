@@ -319,7 +319,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	auto out = (*game)->saveBytes();
 	PT_CHECK(out.has_value());
 	auto back = out ? formats::readSave(*out) : save;
-	PT_CHECK(back && back->half != save->half && back->zone == 342 && back->x == field.x && back->y == field.z &&
+	PT_CHECK(back && back->halves[0] != save->halves[0] && back->zone == 342 && back->x == field.x && back->y == field.z &&
 	         back->facing == static_cast<std::uint32_t>(field.facing) && back->flags == (*game)->scripts().flags &&
 	         back->money == 3000 && back->pockets[1] == save->pockets[1] && back->party.size() == 1);
 	PT_CHECK(back && back->playHours == 13 && back->playMinutes == 1 && back->playSeconds == 10);

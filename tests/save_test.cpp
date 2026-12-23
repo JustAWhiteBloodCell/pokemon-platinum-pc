@@ -20,6 +20,9 @@ using namespace test::save;
 
 namespace {
 
+using Halves = std::array<std::size_t, 2>;  // of block 0 and block 1
+constexpr Halves kLower{0, 0}, kUpper{1, 1}, kUpperThenLower{1, 0};
+
 constexpr std::uint16_t kBicycle = 450;  // the item id the Y button rides with
 
 void crc() {
@@ -33,7 +36,7 @@ void readsBack() {
 	PT_CHECK(s.has_value());
 	if (!s)
 		return;
-	PT_CHECK(s->half == 1 && s->footers[0].first == 1 && s->footers[1].size == saveBlockSize[1]);
+	PT_CHECK(s->halves == kUpper && s->footers[0].first == 1 && s->footers[1].size == saveBlockSize[1]);
 	PT_CHECK(s->friends == 2);
 	PT_CHECK(s->name[0] == 0x120 && s->name[6] == 0x126 && s->name[7] == 0xFFFF && s->gender == 1);
 	PT_CHECK(s->rivalName[0] == 0x12C && s->rivalName[2] == 0x12E && s->rivalName[3] == 0xFFFF);
@@ -124,14 +127,11 @@ void picksTheNewerHalf() {
 	Blob c = chip();
 	fillHalf(c, 0, 9999, 2);
 	auto s = formats::readSave(c);
-	PT_CHECK(s && s->half == 0 && s->money == 9999);
-	// A broken newer half falls back to the other.
+	PT_CHECK(s && s->halves == kLower && s->money == 9999);
+	// A broken newest block 0: the older save is read, both blocks of it (save_halves_test.cpp has every case).
 	c[0x7C] ^= 1;
 	s = formats::readSave(c);
-	PT_CHECK(s && s->half == 1 && s->money == 3500);
-	// Two valid halves with the same first word cannot be ordered.
-	fillHalf(c, 0, 9999, 1);
-	PT_CHECK(!formats::readSave(c));
+	PT_CHECK(s && s->halves == kUpper && s->money == 3500 && s->fallback == formats::SaveFallback::Older);
 }
 
 // writeSave: the other half, the footer words one more, the fields read back, the party entries as they were.
@@ -224,7 +224,7 @@ void writes() {
 	PT_CHECK(r.has_value());
 	if (!r)
 		return;
-	PT_CHECK(r->half == 0 && r->footers[0].first == 2 && r->footers[1].first == 2);
+	PT_CHECK(r->halves == kLower && r->footers[0].first == 2 && r->footers[1].first == 2);
 	PT_CHECK(r->money == 123456 && r->badges == 0xFF && r->look == 70 && r->zone == 415 && r->x == 4 && r->y == 6 && r->facing == 2);
 	PT_CHECK(r->previousZone == 412 && r->returnPoint == s->returnPoint && rom::le32(rom::Bytes(*out), 0x12C8) == 0xFFFFFFFF && rom::le32(rom::Bytes(*out), 0x12A8) == 412);
 	PT_CHECK(r->registeredItem == kBicycle && r->coins == 9876 && rom::le16(rom::Bytes(*out), 0x88) == 9876);
@@ -241,7 +241,7 @@ void writes() {
 		formats::Save moved = *r;
 		moved.x = 9;  // the record is kept: its first tile (+ 0x20) stays, its tile (+ 0x26) follows
 		auto again = formats::writeSave(*out, moved);
-		PT_CHECK(again && r->half == 0);
+		PT_CHECK(again.has_value());
 		if (again) {
 			const rom::Bytes upper = rom::Bytes(*again).subspan(saveHalfSize);
 			PT_CHECK(rom::le16(upper, 0x2878) == 4 && rom::le16(upper, 0x287E) == 9);
@@ -260,7 +260,11 @@ void writes() {
 			 rom::le32(rom::Bytes(*out), kLastGroup + 0x28) == 0x9ABCDEF0);
 	PT_CHECK(r->phraseWallpapers == 0x81 && rom::Bytes(*out)[saveBlockOffset[1] + 0x121C6] == 0x81);
 	PT_CHECK(r->contestRecord == s->contestRecord && rom::le16(rom::Bytes(*out), formats::contestRecordAt + 38) == 404);
-	PT_CHECK(r->geonet == s->geonet && rom::Bytes(*out)[formats::geonetAt + formats::geonetCountryAt] == 1);
+	// Section 30 as given but for its CRC, made again (saves.md, Section CRCs).
+	constexpr std::size_t kChecked = formats::geonetBytes - 4;
+	PT_CHECK(std::ranges::equal(rom::Bytes(r->geonet).first(kChecked), rom::Bytes(s->geonet).first(kChecked)) &&
+			 rom::Bytes(*out)[formats::geonetAt + formats::geonetCountryAt] == 1);
+	PT_CHECK(rom::le16(r->geonet, kChecked) == formats::saveCrc16(rom::Bytes(r->geonet).first(kChecked)));
 	PT_CHECK(r->stoneWord == s->stoneWord && rom::le16(rom::Bytes(*out), 0x27F8) == 0x12B &&
 			 rom::le16(rom::Bytes(*out), 0x27FA) == 0x12C);
 	PT_CHECK(r->watch == s->watch && rom::Bytes(*out)[0x1160] == 0x03 && rom::Bytes(*out)[0x1160 + 0x117] == 0xA5);
@@ -291,14 +295,15 @@ void writes() {
 	         r->dexSeenCount() == 4 && r->dexSeen[63] == 0x80 && r->dexCaught == s->dexCaught);
 	PT_CHECK(r->name == s->name && r->rivalName == s->rivalName && r->trainerId == s->trainerId && r->respawn == 2);
 
-	// Written again, it goes back to the upper half; the place unchanged leaves the location tile as it is.
+	// Written again, block 0 goes back to the upper half and block 1, unchanged, stays; the place unchanged leaves the
+	// location tile as it is.
 	test::put32(*out, 0x1288, 77);
 	seal(*out, 0, 0, 2);
 	formats::Save again = *r;
 	auto second = formats::writeSave(*out, again);
 	PT_CHECK(second.has_value());
 	auto r2 = second ? formats::readSave(*second) : r;
-	PT_CHECK(second && r2 && r2->half == 1 && r2->footers[0].first == 3 && rom::le32(rom::Bytes(*second), saveHalfSize + 0x1288) == 77);
+	PT_CHECK(second && r2 && r2->halves == kUpperThenLower && r2->footers[0].first == 2 && r2->footers[0].second == 2 && rom::le32(rom::Bytes(*second), saveHalfSize + 0x1288) == 77);
 
 	// A .dsv keeps DeSmuME's footer.
 	Blob dsv = base;
@@ -375,8 +380,8 @@ void playersSave() {
 	std::size_t set = 0;
 	for (std::uint16_t n = 0; n < 8 * formats::savedFlagBytes; ++n)
 		set += s->flag(n).value_or(false);
-	std::printf("save_test: player's save: half %zu, zone %u, tile (%u, %u), party of %zu, %zu flags set\n", s->half,
-	            s->zone, s->x, s->y, s->party.size(), set);
+	std::printf("save_test: player's save: halves %zu and %zu, zone %u, tile (%u, %u), party of %zu, %zu flags set\n", s->halves[0],
+	            s->halves[1], s->zone, s->x, s->y, s->party.size(), set);
 	for (std::size_t p = 0; p < formats::pocketCount; ++p)
 		for (const auto &slot : s->pockets[p])
 			std::printf("save_test: pocket %zu: item %u x%u\n", p, slot.item, slot.count);
@@ -514,22 +519,27 @@ void putHall(Blob &chip, std::size_t i, std::uint32_t key, std::uint32_t counter
 	test::put16(chip, footer + 14, formats::saveCrc16(rom::Bytes(chip).subspan(at, formats::hallBytes + 14)));
 }
 
-// The species with a cell not 0 in the newer copy whose key is section 10's; 0 with none; a short chip refused.
+// The species with a cell not 0 in the copy section 10's keys and half name; 0 with none; a short chip refused.
 void hallSpecies() {
+	constexpr std::uint32_t kKey = 0x11, kBefore = 0x22, kStrange = 0x33;
 	Blob chip(formats::saveChipSize, 0), block0(0x3000, 0);
-	test::put32(block0, 0x2820, 0x11);
-	test::put32(block0, 0x2834, 0x22);
-	PT_CHECK(formats::readHallSpecies(chip, block0) == 0);
-	putHall(chip, 0, 0x11, 1, {{0, 0}, {1, 0}, {2, 492}, {0, 493}});  // species 1 and 493; cell 493 is no species'
-	PT_CHECK(formats::readHallSpecies(chip, block0) == 2);
-	putHall(chip, 1, 0x22, 2, {{1, 24}});
-	PT_CHECK(formats::readHallSpecies(chip, block0) == 1);
-	putHall(chip, 1, 0x23, 2, {{1, 24}});  // B's key is not section 10's
-	PT_CHECK(formats::readHallSpecies(chip, block0) == 2);
-	chip[formats::hallAt[0] + 8] ^= 1;  // A's CRC no longer holds
-	PT_CHECK(formats::readHallSpecies(chip, block0) == 0);
+	test::put32(block0, 0x2820, kKey);
+	test::put32(block0, 0x2834, kBefore);
+	const auto count = [&] { return formats::readHallSpecies(chip, block0); };
+	PT_CHECK(count() == 0);
+	putHall(chip, 0, kKey, 1, {{0, 0}, {1, 0}, {2, 492}, {0, 493}});  // species 1 and 493; cell 493 is no species'
+	putHall(chip, 1, kBefore, 2, {{1, 24}});
+	PT_CHECK(count() == 2);  // the current copy, though the other's counter is higher
+	putHall(chip, 0, kStrange, 1, {{0, 0}, {1, 1}, {2, 2}});
+	PT_CHECK(count() == 1);  // both whole and the current one strange: the one before it
+	chip[formats::hallAt[0] + 8] ^= 1;
+	PT_CHECK(count() == 0);  // only the one before it is whole: lost
+	putHall(chip, 1, kKey, 2, {{1, 24}});
+	PT_CHECK(count() == 1);  // the current key in the other half, and that copy alone
+	block0[0x2848] = 1;
+	PT_CHECK(count() == 1);  // the current half is the upper one
 	PT_CHECK(!formats::readHallSpecies(Blob(formats::hallAt[1], 0), block0));
-	PT_CHECK(!formats::readHallSpecies(chip, Blob(0x2830, 0)));
+	PT_CHECK(!formats::readHallSpecies(chip, Blob(0x2848, 0)));
 }
 
 // The newer valid copy's count, 0 with none valid; a short chip and a ring past 30 are refused.

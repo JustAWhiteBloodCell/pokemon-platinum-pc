@@ -64,3 +64,11 @@ The game moves Pokémon from a DS game in the second slot into save section 32, 
 game only when six wait there (script-commands/500-599.md, Command 596). A PC has no second slot, so section 32 stays
 empty, the desk ends there, and the park's own commands (597, 598) are never reached ([story order: Pal
 Park](../re/story-order.md)).
+
+## R7: a damaged newest save is told
+
+When the newest copy of a block in the save file is damaged and an older whole save remains, the game loads the older one
+and says nothing ([saves.md](../re/saves.md#which-copy-loads)). The engine loads the same copies, but tells the player
+before the main menu, in our own words. This message is our change; the one for an older save made of unmatched
+copies is the game's own, in its own words ([title screen](title-screen.md#the-saves-notice)). The file is not changed until the
+player saves, and that save goes over the damaged copy, never over the good one.

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "formats/g2d.h"
+#include "formats/save.h"
 #include "formats/text.h"
 #include "fs/tree.h"
 #include "input/controls.h"
@@ -42,15 +43,26 @@ struct TitleArt {
 inline constexpr std::uint16_t kMainMenuBank = 550, kContinueLine = 0, kNewGameLine = 1, kPlayerLabel = 12,
 							   kTimeLabel = 13, kBadgesLabel = 15, kNameValue = 16, kTimeValue = 17, kBadgesValue = 19;
 
+// The game's words when it loads the save before the newest one: bank 406, entry 0.
+inline constexpr std::uint16_t kSaveNoticeBank = 406, kOlderSaveEntry = 0;
+
 struct MainMenuArt {
 	formats::g2d::Tiles frame, cursorFrame;      // a row's frame: nine tiles each, in reading order
 	std::vector<std::uint16_t> frameColors;      // 16
 	std::vector<std::uint16_t> textColors;       // 16: the letters' colours
 	formats::Font font;
 	std::vector<formats::Message> lines;         // bank 550
+	formats::Message olderSave;                  // bank 406's entry
 };
 
 [[nodiscard]] rom::Result<MainMenuArt> readMainMenuArt(const fs::Tree &tree);
+
+// What the player is told before the main menu when a load does not give the newest save (title-screen.md, The save's
+// notice), in lines of character codes: the game's words for Older, ours for Damaged, none for None.
+using NoticeLines = std::vector<std::vector<std::uint16_t>>;
+[[nodiscard]] NoticeLines saveNoticeLines(const MainMenuArt &art, formats::SaveFallback fallback);
+// The notice's screen: the menu's backdrop and one window along its bottom.
+[[nodiscard]] render::Picture saveNoticePicture(const MainMenuArt &art, const NoticeLines &lines);
 
 // What CONTINUE shows of the save.
 struct ContinueInfo {
@@ -80,11 +92,12 @@ struct MainMenu {
 [[nodiscard]] render::Picture mainMenuPicture(const MainMenuArt &art, const MainMenu &menu);
 
 // From the title to the game: the title until A, then the main menu, or with no save straight to NEW GAME
-// (title-screen.md, Flow). B in the menu goes back to the title.
+// (title-screen.md, Flow). B in the menu goes back to the title. A notice stands before the first menu until A or B.
 struct TitleFlow {
 	bool inMenu = false;
 	std::uint32_t titleFrame = 0;  // frames since the title appeared
 	MainMenu menu;                 // its save says whether there is one
+	NoticeLines notice;            // emptied once read
 	std::uint32_t frames = 0;      // frames since the flow began, which the new game's seeds take
 	bool operator==(const TitleFlow &) const = default;
 };

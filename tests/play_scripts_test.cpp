@@ -412,7 +412,7 @@ void saveThrough(const rom::Image &image, const apps::PlayOptions &base) {
 		return;
 	}
 	apps::Game &g = **made;
-	std::size_t half = save->half;
+	std::size_t half = save->halves[0];
 	for (int round = 0; round < 2; ++round) {
 		PT_CHECK(g.startScript(apps::kSaveScript, 0).has_value());
 		bool window = false, asked = false;
@@ -424,9 +424,9 @@ void saveThrough(const rom::Image &image, const apps::PlayOptions &base) {
 				auto bytes = g.saveBytes();
 				PT_CHECK(bytes.has_value());
 				auto back = bytes ? formats::readSave(*bytes) : std::unexpected(rom::Error{"no bytes"});
-				PT_CHECK(back && back->half != half);
+				PT_CHECK(back && back->halves[0] != half);
 				if (back) {
-					half = back->half;
+					half = back->halves[0];
 				}
 				g.saveFinished(bytes ? std::optional(std::move(*bytes)) : std::nullopt);
 			}

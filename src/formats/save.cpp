@@ -109,18 +109,6 @@ void put32(std::uint8_t *at, std::uint32_t v) {
 	put16(at + 2, v >> 16);
 }
 
-// Both blocks of `half` whole, or the reason one is not valid.
-Result<std::array<SaveFooter, 2>> readHalf(Bytes chip, std::size_t half) {
-	std::array<SaveFooter, 2> footers;
-	for (std::size_t id = 0; id < 2; ++id) {
-		auto f = readSaveFooter(chip.subspan(half * saveHalfSize + saveBlockOffset[id], saveBlockSize[id]), id);
-		if (!f)
-			return fail(std::format("half {}: {}", half, f.error().message));
-		footers[id] = *f;
-	}
-	return footers;
-}
-
 // Block 0's fields, from its bytes without the footer.
 static_assert(geonetAt + geonetBytes <= saveBlockSize[0] - saveFooterSize);
 static_assert(contestRecordAt + 2 * contestRecordCounts <= saveBlockSize[0] - saveFooterSize);
@@ -472,23 +460,6 @@ Result<void> addFameEntry(std::span<std::uint8_t> chip, std::span<const PartyMem
 	return {};
 }
 
-Result<SaveFooter> readSaveFooter(Bytes block, std::size_t id) {
-	if (id >= saveBlockSize.size())
-		return fail(std::format("save: there is no block {}", id));
-	if (block.size() != saveBlockSize[id])
-		return fail(std::format("save: block {} of {:#x} bytes, not {:#x}", id, block.size(), saveBlockSize[id]));
-	std::size_t at = block.size() - saveFooterSize;
-	SaveFooter f{le32(block, at), le32(block, at + 4), le32(block, at + 8), le32(block, at + 12),
-	             le16(block, at + 16), le16(block, at + 18)};
-	if (f.magic != saveFooterMagic)
-		return fail(std::format("save: block {}'s footer has {:#x} where {:#x} belongs", id, f.magic, saveFooterMagic));
-	if (f.size != block.size() || f.block != id)
-		return fail(std::format("save: block {}'s footer names block {} of {:#x} bytes", id, f.block, f.size));
-	if (std::uint16_t crc = saveCrc16(block.first(at)); crc != f.crc)
-		return fail(std::format("save: block {}'s CRC is {:#06x}, its footer says {:#06x}", id, crc, f.crc));
-	return f;
-}
-
 const std::array<std::uint8_t, 32> &PartyMember::section(std::size_t which) const {
 	// For each order, where sections A, B, C and D are stored.
 	static constexpr std::array<std::array<std::uint8_t, 4>, 24> where{{
@@ -544,22 +515,16 @@ Result<Save> readSave(Bytes file) {
 		return fail(std::format("save: {} bytes, not a chip of {:#x} (or that and DeSmuME's {} more)", file.size(),
 		                        saveChipSize, desmumeFooterSize));
 	Bytes chip = file.first(saveChipSize);
-	auto lower = readHalf(chip, 0), upper = readHalf(chip, 1);
-	if (!lower && !upper)
-		return fail(std::format("save: no valid half ({}; {})", lower.error().message, upper.error().message));
+	auto copies = chooseSaveCopies(chip);
+	if (!copies)
+		return std::unexpected(copies.error());
 	Save s;
-	if (lower && upper) {
-		if ((*lower)[0].first == (*upper)[0].first)
-			return fail(std::format("save: both halves are valid with the same first footer word {}",
-			                        (*lower)[0].first));
-		s.half = (*upper)[0].first > (*lower)[0].first ? 1 : 0;
-	} else {
-		s.half = upper ? 1 : 0;
-	}
-	s.footers = s.half == 1 ? *upper : *lower;
+	s.halves = copies->halves;
+	s.footers = copies->footers;
+	s.fallback = copies->fallback;
 	const auto fame = readFameEntries(chip);
 	s.fameEntries = fame ? std::optional(*fame) : std::nullopt;
-	Bytes b = chip.subspan(s.half * saveHalfSize, saveBlockSize[0] - saveFooterSize);
+	Bytes b = chip.subspan(s.halves[0] * saveHalfSize, saveBlockSize[0] - saveFooterSize);
 	s.hallSpecies = readHallSpecies(chip, b).value_or(0);
 	if (auto read = readBlockInto(b, s); !read)
 		return std::unexpected(read.error());
@@ -567,7 +532,7 @@ Result<Save> readSave(Bytes file) {
 	if (!transfer)
 		return std::unexpected(transfer.error());
 	s.transferFull = *transfer;
-	Bytes storage = chip.subspan(s.half * saveHalfSize + saveBlockOffset[1], saveBlockSize[1] - saveFooterSize);
+	Bytes storage = chip.subspan(s.halves[1] * saveHalfSize + saveBlockOffset[1], saveBlockSize[1] - saveFooterSize);
 	if (auto read = readBoxBlock(storage, s); !read)
 		return std::unexpected(read.error());
 	return s;
@@ -587,10 +552,13 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 		return fail(std::format("save: current box {} of {} boxes and {} box slots cannot be written", s.currentBox,
 		                        boxCount, s.boxes.size()));
 
-	std::vector<std::uint8_t> out(base.begin(), base.end());
-	const std::size_t from = old->half * saveHalfSize, to = (1 - old->half) * saveHalfSize;
-	std::copy_n(base.begin() + static_cast<std::ptrdiff_t>(from), saveHalfSize, out.begin() + static_cast<std::ptrdiff_t>(to));
-	std::uint8_t *b = out.data() + to;
+	// The loaded copy of each block without its footer, which `s` is written into.
+	const auto loaded = [&](std::size_t id) {
+		const Bytes data = base.subspan(old->halves[id] * saveHalfSize + saveBlockOffset[id], saveBlockSize[id] - saveFooterSize);
+		return std::vector<std::uint8_t>(data.begin(), data.end());
+	};
+	std::vector<std::uint8_t> state = loaded(0), storage = loaded(1);
+	std::uint8_t *b = state.data();
 
 	for (std::size_t i = 0; i < s.name.size(); ++i)
 		put16(b + nameAt + 2 * i, s.name[i]);
@@ -667,7 +635,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	for (std::size_t id = 0; id < kCountedAccessories; ++id) {
 		const std::size_t at = fashionAt + 4 * (id / accessoriesPerWord);
 		const auto shift = static_cast<unsigned>(accessoryBits * (id % accessoriesPerWord));
-		const std::uint32_t word = (le32(Bytes(b, saveBlockSize[0]), at) & ~(0xFu << shift)) | std::uint32_t{s.accessories[id] & 0xFu} << shift;
+		const std::uint32_t word = (le32(state, at) & ~(0xFu << shift)) | std::uint32_t{s.accessories[id] & 0xFu} << shift;
 		put32(b + at, word);
 	}
 	for (std::size_t id = kCountedAccessories; id < kAccessories; ++id) {
@@ -715,7 +683,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	put32(b + registeredAt, s.registeredItem);
 	// A save with no player's record (a new game's: its people are saved from the field at the first save) gets one,
 	// or CONTINUE has no player.
-	if ((le32(Bytes(b, saveBlockSize[0]), peopleAt) & kPersonInUse) == 0) {
+	if ((le32(state, peopleAt) & kPersonInUse) == 0) {
 		std::uint8_t *player = b + peopleAt;
 		put32(player, kPlayerStatus);
 		player[personIdAt] = kPlayerId;
@@ -734,14 +702,11 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 		put16(b + variablesAt + 2 * i, s.variables[i]);
 	std::copy(s.flags.begin(), s.flags.end(), b + flagsAt);
 
-	std::uint8_t *storage = b + saveBlockOffset[1];
-	writeBoxBlock(storage, s);
-	for (std::size_t id = 0; id < 2; ++id) {
-		std::uint8_t *block = b + saveBlockOffset[id];
-		const std::size_t at = saveBlockSize[id] - saveFooterSize;
-		put32(block + at, old->footers[id].first + 1);
-		put16(block + at + 18, saveCrc16(Bytes(block, at)));
-	}
+	renewSectionCrcs(state, base.subspan(old->halves[0] * saveHalfSize, state.size()));
+	writeBoxBlock(storage.data(), s);
+	std::vector<std::uint8_t> out(base.begin(), base.end());
+	if (auto put = putSaveBlocks(out, {old->halves, old->footers, old->fallback}, state, storage); !put)
+		return std::unexpected(put.error());
 	return out;
 }
 

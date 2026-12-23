@@ -58,6 +58,21 @@ after Down, with the cursor on NEW GAME. For a boy's save (0:00, 0 badges) and a
 
 Up and Down move the cursor and stop at the ends. A chooses, and B goes back to the title.
 
+## The save's notice
+
+When a load does not give the newest save, a message stands on the menu's backdrop between the title and the first main
+menu, until A or B. It is shown once a start.
+
+| `SaveFallback` | Words | Whose |
+|---|---|---|
+| `Older` | bank 406 entry 0 | the game's (`confirmed`, [saves.md](../re/saves.md#which-copy-loads)) |
+| `Damaged` | the engine's two lines | ours ([pc.md](pc.md), R7) |
+
+The game prints it in a message box at the player's text speed; the engine draws the lines at once in a menu window at
+the screen's bottom, not compared with the game's picture. `pt_title --notice older|damaged` draws it, and `pt_play` also
+writes a line to the terminal, which is all that `--continue` shows. With no loadable save, `pt_play` stops with the
+reason and leaves the file alone; the game says the save is erased (entry 1).
+
 ## Flow
 
 `pt_play` opens on the title (`apps::TitleFlow`). Confirm (A) on the title opens the main menu, its cursor on the first
