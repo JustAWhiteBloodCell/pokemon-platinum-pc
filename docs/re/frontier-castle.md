@@ -129,13 +129,13 @@ The screens spend CP from the record, as 167 does (the CP used rise too), and ra
 refused, costing nothing, for a rank too low, then for CP short of its cost, then when it would change nothing; the
 screen says why and its menu stays open. A choice a rank too low is shown greyed. `confirmed` by
 `tools/harness/frontier_castle_screens.py`, which sets the CP, the ranks and the first copy's HP and status, opens
-154 or 157 and presses keys, then reads the CP, the CP used, the ranks, the copy and + 0x370 to + 0x37F, in 18 cases:
+154 or 157 and presses keys, then reads the CP, the CP used, the ranks, the copy and + 0x370 to + 0x37F, in 24 cases:
 HP healed (10), refused for CP short and for a full copy; PP refused at rank 1; HP and PP at rank 3 on a poisoned
 copy (12, still poisoned); the healing rank raised (100) and refused at 3; a look (1) and a second one free; level
 + 5 (1), - 5 (15), + 5 then - 5 (16, back to 50); a summary (2) and a second one free; the moves refused at
-information rank 1 and bought at 2 (5); the information rank raised (50) and refused at 2. Not run: the PP healed
-(8), the healing rank from 2 and the rental rank's costs. `frontier_castle_test` checks the engine against the same
-rules.
+information rank 1 and bought at 2 (5); the information rank raised (50) and refused at 2; the rental rank raised
+from 1 (100) and from 2 (150); and the rentals below. Not run: the PP healed (8) and the healing rank from 2.
+`frontier_castle_test` checks the engine against the same rules.
 
 | Screen | Choice | CP | Needs | What |
 |---|---|---|---|---|
@@ -151,6 +151,20 @@ rules.
 | 157 | moves | 5 | information rank 2 | once a foe |
 | 157 | information rank | 50 | below 2 | the rank + 1; the price table has a third 50 the screen does not reach |
 
-Rentals (154): a berry from rental rank 1 and a held item from rank 2, from lists of 8, 8 and 32 berries and none, 12
-and 27 items by rank, at prices in overlay 107's tables; the item goes to the copy, and one held already is lost. Not
-made yet: the engine would read the lists from the overlay.
+## Rentals
+
+154's rental gives a copy a berry from rental rank 1, or a held item from rank 2 (at rank 1 it is refused); the copy
+loses any item it held, with nothing given back. Overlay 107's tables, u16 each, give the lists:
+
+| Offset in overlay 107 | What |
+|---|---|
+| 0x8326 | the items shown at rental rank 1, 2 and 3: 12, 12 and 27 |
+| 0x8332 | the berries shown: 8, 8 and 32 |
+| 0x84A4, 0x84DA | the 27 items' ids, then their CP (5 to 20) |
+| 0x854C, 0x858C | the 32 berries' ids, then their CP (2 or 5) |
+
+The offsets are the explainer's; the tables' values are read by `frontier::readCastleRentals`, which
+`frontier_castle_test` checks on the player's ROM. `confirmed` by `tools/harness/frontier_castle_screens.py`: at
+rental rank 1 the first berry (Cheri Berry, 149) costs 2 and the seventh (157) 5, and the copy holds it; the items
+are refused; at rank 2 the first item (221) costs 10. That a rank shows only the first entries of each list, and
+that a held item is lost, are `likely` (not run).

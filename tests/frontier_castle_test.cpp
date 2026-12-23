@@ -23,7 +23,7 @@ constexpr std::array<std::uint16_t, frontier::kCastleTrainers> kTrainers{58, 69,
 																		 27, 65, 56, 71, 49, 95, 116};
 constexpr std::uint8_t kSingle = 0;
 constexpr std::uint8_t kPointsId = 0x46 + 2, kUsedId = 0x46 + 3, kStreakId = 0x46 + 1, kBestId = 0x46;
-constexpr std::uint8_t kHealRankId = 0x46 + 5;
+constexpr std::uint8_t kHealRankId = 0x46 + 5, kRentRankId = 0x46 + 6;
 // 5 N V: a wait, so the scene and its work block are still there after the frame.
 constexpr std::uint16_t kWait = 5, kWaitFrames = 100, kWaitVariable = 0x8008;
 
@@ -204,6 +204,25 @@ void battleAndScreens() {
 	PT_CHECK(frontier::castleFoeAction(s, &input, w, 2, frontier::FoeAction::Summary) == Bought::Done && cp() == 20);
 	PT_CHECK(frontier::castleFoeAction(s, &input, w, 2, frontier::FoeAction::Moves) == Bought::Done && cp() == 15);
 	PT_CHECK(s.frontierClears.values[kUsedId] == 85);
+	// Rentals: a berry at rank 1 (the list's first 2), a held item refused at rank 1, then at rank 2 the second item
+	// (15) to copy 1, replacing the berry it was given; CP short for it at 14.
+	const frontier::CastleRentals rentals{{{221, 10}, {217, 15}}, {{149, 2}, {157, 5}}, {1, 2, 2}, {2, 2, 2}};
+	using frontier::RentalList;
+	const std::optional<std::uint16_t> kept = cp(), keptUsed = s.frontierClears.values[kUsedId];
+	constexpr std::uint16_t before = 100;
+	s.frontierClears.values[kPointsId] = before;
+	PT_CHECK(frontier::castleRent(s, &input, w, 1, RentalList::Berries, 1, rentals) == Bought::Done &&
+			 w.party[1].item == 157 && cp() == before - 5u);
+	PT_CHECK(frontier::castleRent(s, &input, w, 1, RentalList::Items, 0, rentals) == Bought::RankLow);
+	PT_CHECK(!frontier::castleRent(s, &input, w, 1, RentalList::Berries, 2, rentals));
+	s.frontierClears.values[kRentRankId] = 2;
+	PT_CHECK(frontier::castleRent(s, &input, w, 1, RentalList::Items, 1, rentals) == Bought::Done &&
+			 w.party[1].item == 217 && cp() == before - 20u);
+	s.frontierClears.values[kPointsId] = 14;
+	PT_CHECK(frontier::castleRent(s, &input, w, 1, RentalList::Items, 1, rentals) == Bought::PointsShort);
+	s.frontierClears.values[kPointsId] = kept;
+	s.frontierClears.values[kUsedId] = keptUsed;
+	w.party[1].item = 0;
 	// After a battle: copy 0 standing at full with 6 PP used, copy 1 fainted, copy 2 poisoned at 70 of 80:
 	// 3 + 3 + 1, 3 + 2, 6 for the PP and 7 for the raised foe.
 	w.party[0].pp = {26, 33, 0, 0};
@@ -282,6 +301,12 @@ void playersRom() {
 		}
 	}
 	std::printf("frontier_castle_test: the game's three new sets drawn as the harness saw them\n");
+	// The rentals as overlay 107's tables give them (frontier-castle.md, Rentals).
+	auto rentals = frontier::readCastleRentals(*image);
+	PT_CHECK(rentals && rentals->items.size() == 27 && rentals->berries.size() == 32 &&
+			 rentals->itemsShown == (std::array<std::uint16_t, 3>{12, 12, 27}) &&
+			 rentals->berriesShown == (std::array<std::uint16_t, 3>{8, 8, 32}) &&
+			 rentals->items[0] == (frontier::Rental{221, 10}) && rentals->berries[6] == (frontier::Rental{157, 5}));
 }
 
 }  // namespace

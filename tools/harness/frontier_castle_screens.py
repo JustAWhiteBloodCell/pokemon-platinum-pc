@@ -3,9 +3,9 @@ the set as frontier_castle_award.py makes them, and as the scene's 158 starts th
 three ranks (0x4B-0x4D) and the first copy's HP and status are set, and 154 (the player's screen) or 157 (the foe's)
 is written after 158, then 161. The case's keys are pressed, each held 3 frames and then 40 frames apart, and as 161
 starts (the screen has closed) the state is read and checked against the engine's rules
-(frontier/castle_screens.cpp): the CP and CP used, the ranks, the first copy's HP and status, and W + 0x370 to
+(frontier/castle_screens.cpp): the CP and CP used, the ranks, the first copy's HP, status and item, and W + 0x370 to
 0x37F (by foe: looked at, level, summary, moves). The menus keep their cursors between choices, and a refused
-choice leaves its menu open. About 4 min. With SHOTS, a folder, both screens before each key and at the end of a case
+choice leaves its menu open. About 6 min. With SHOTS, a folder, both screens before each key and at the end of a case
 whose screen did not close; with NAMES, only the cases named, joined by "|".
 usage: run.sh frontier_castle_screens.py ROM [SHOTS [NAMES]]
 """
@@ -27,7 +27,8 @@ LOOKS = 0x370
 HELD, GAP, CLOSE = 3, 40, 200
 
 # name, screen, setup (CP, ranks, the first copy's HP as a part of its most, its status), keys, what changes:
-# CP spent, ranks after, the first copy's HP full (or as set), its status after, the foe bytes changed.
+# CP spent, ranks after, the first copy's HP full (or as set), its status after, the foe bytes changed, and the item
+# it holds (none when not given).
 A, D, R, B = "a", "down", "right", "b"
 EXIT = [B, B, B, A, A]  # back out of a menu, then EXIT and its YES
 CASES = [
@@ -41,6 +42,18 @@ CASES = [
      {}),
     ("healing rank at 3", PLAYER, (100, (3, 1, 1), 1.0, 0), [A, A, D, D, D, A, A, A] + EXIT, 0, (3, 1, 1), True, 0,
      {}),
+    ("rent a berry", PLAYER, (100, (1, 1, 1), 1.0, 0), [A, D, A, A, A, A, A, A] + EXIT, 2, (1, 1, 1), True, 0, {},
+     149),
+    ("rent the seventh berry", PLAYER, (100, (1, 1, 1), 1.0, 0), [A, D, A, A] + [D] * 6 + [A, A, A, A] + EXIT, 5,
+     (1, 1, 1), True, 0, {}, 157),
+    ("items at rental rank 1", PLAYER, (100, (1, 1, 1), 1.0, 0), [A, D, A, D, A, A, B] + EXIT, 0, (1, 1, 1), True, 0,
+     {}),
+    ("rent an item at rank 2", PLAYER, (100, (1, 2, 1), 1.0, 0), [A, D, A, D, A, A, A, A, A] + EXIT, 10, (1, 2, 1),
+     True, 0, {}, 221),
+    ("rental rank up", PLAYER, (100, (1, 1, 1), 1.0, 0), [A, D, A, D, D, A, A, A] + EXIT, 100, (1, 2, 1), True, 0,
+     {}),
+    ("rental rank up from 2", PLAYER, (200, (1, 2, 1), 1.0, 0), [A, D, A, D, D, A, A, A] + EXIT, 150, (1, 3, 1),
+     True, 0, {}),
     ("check", FOE, (100, (1, 1, 1), 1.0, 0), [A, A, A, A] + EXIT, 1, (1, 1, 1), True, 0, {0: 1}),
     ("check twice", FOE, (100, (1, 1, 1), 1.0, 0), [A, A, A, A, A, A, A, A] + EXIT, 1, (1, 1, 1), True, 0, {0: 1}),
     ("level +5", FOE, (100, (1, 1, 1), 1.0, 0), [A, D, A, A, A, A] + EXIT, 1, (1, 1, 1), True, 0, {4: 1}),
@@ -101,7 +114,9 @@ def ran(nds: Nds, at: dict, case: tuple, shots: Path | None) -> dict:
         v = ca.battle_values(nds, ca.entry(nds, w, 0))
         got["read"] = {"cp": nds.u16(s23 + ca.CP), "used": nds.u16(s23 + USED),
                        "ranks": tuple(nds.u16(s23 + RANKS + 2 * k) for k in range(3)),
-                       "hp": v[ca.HP], "status": v[ca.STATUS], "looks": list(nds.read(w + LOOKS, 16))}
+                       "hp": v[ca.HP], "status": v[ca.STATUS], "looks": list(nds.read(w + LOOKS, 16)),
+                       "item": ca.struct.unpack_from("<H", ca.de.sections(nds.read(ca.entry(nds, w, 0), 0x88))["A"],
+                                                     2)[0]}
 
     hooks = {sc.handler(nds, 73): on73, at[ca.FOE_PARTY]: on158, at[ca.RESULT]: on161}
     for a, f in hooks.items():
@@ -140,7 +155,8 @@ def main() -> int:
     nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
     failed = 0
     for case in [c for c in CASES if len(sys.argv) < 4 or c[0] in sys.argv[3].split('|')]:
-        name, _, (cp, *_), _, spent, ranks, healed, status, looks = case
+        name, _, (cp, *_), _, spent, ranks, healed, status, looks = case[:9]
+        item = case[9] if len(case) > 9 else 0
         got = ran(nds, at, case, shots)
         r = got["read"]
         if r is None:
@@ -152,7 +168,7 @@ def main() -> int:
             want_looks[at_byte] = v
         checks = [("CP", r["cp"], cp - spent), ("CP used", r["used"], spent), ("ranks", r["ranks"], ranks),
                   ("HP", r["hp"], got["most"] if healed else got["hp"]), ("status", r["status"], status),
-                  ("foe bytes", r["looks"], want_looks)]
+                  ("foe bytes", r["looks"], want_looks), ("item", r["item"], item)]
         bad = [(n, g, w) for n, g, w in checks if g != w]
         failed += bool(bad)
         print(f"{'FAIL' if bad else 'ok  '} {name}: " + ", ".join(f"{n} {g}" + (f" (predicted {w})" if g != w else "")

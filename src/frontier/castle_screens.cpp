@@ -5,6 +5,7 @@
 #include <format>
 
 #include "frontier/engine.h"
+#include "rom/bytes.h"
 
 namespace pt::frontier {
 
@@ -28,6 +29,45 @@ struct RankStep {
 constexpr std::array<RankStep, 3> kRanks{{{{100, 100}, 3}, {{100, 150}, 3}, {{50, 50}, 2}}};
 // By FoeAction.
 constexpr std::array<Price, 5> kFoe{{{1, 1}, {1, 1}, {15, 1}, {2, 1}, {5, 2}}};
+// Overlay 107's tables (frontier-castle.md, Rentals): the items' ids and CP, the berries', and the lists' lengths by
+// rental rank, u16 each.
+constexpr std::uint32_t kScreensOverlay = 107;
+constexpr rom::CodeTable kItemIds{kScreensOverlay, 0x84A4}, kItemCosts{kScreensOverlay, 0x84DA};
+constexpr rom::CodeTable kBerryIds{kScreensOverlay, 0x854C}, kBerryCosts{kScreensOverlay, 0x858C};
+constexpr rom::CodeTable kItemsShown{kScreensOverlay, 0x8326}, kBerriesShown{kScreensOverlay, 0x8332};
+constexpr std::size_t kRentalItems = 27, kRentalBerries = 32;
+constexpr std::uint16_t kItemRentRank = 2;
+
+rom::Result<std::vector<Rental>> rentalList(const rom::Image &image, rom::CodeTable ids, rom::CodeTable costs,
+											std::size_t count) {
+	auto i = rom::codeAt(image, ids, 2 * count);
+	auto c = i ? rom::codeAt(image, costs, 2 * count) : std::unexpected(i.error());
+	if (!c) {
+		return std::unexpected(c.error());
+	}
+	std::vector<Rental> out;
+	for (std::size_t k = 0; k < count; ++k) {
+		out.push_back({rom::le16(*i, 2 * k), rom::le16(*c, 2 * k)});
+	}
+	return out;
+}
+
+rom::Result<std::array<std::uint16_t, kCastleRanks>> shown(const rom::Image &image, rom::CodeTable at,
+														   std::size_t most) {
+	auto b = rom::codeAt(image, at, 2 * kCastleRanks);
+	if (!b) {
+		return std::unexpected(b.error());
+	}
+	std::array<std::uint16_t, kCastleRanks> out{};
+	for (std::size_t k = 0; k < kCastleRanks; ++k) {
+		out[k] = rom::le16(*b, 2 * k);
+		if (out[k] > most) {
+			return std::unexpected(rom::Error{std::format("the Castle's rentals show {} of {}", out[k], most)});
+		}
+	}
+	return out;
+}
+
 constexpr std::array<CastleRecord, 3> kRankRecord{CastleRecord::HealRank, CastleRecord::RentRank,
 												  CastleRecord::InfoRank};
 
@@ -70,6 +110,43 @@ script::Result<Bought> castleHeal(script::ScriptState &s, const script::Input *i
 	if (paid && *paid == Bought::Done) {
 		c.hp = hp ? c.maxHp : c.hp;
 		c.pp = pp ? c.maxPp : c.pp;
+	}
+	return paid;
+}
+
+rom::Result<CastleRentals> readCastleRentals(const rom::Image &image) {
+	CastleRentals out;
+	auto items = rentalList(image, kItemIds, kItemCosts, kRentalItems);
+	auto berries = items ? rentalList(image, kBerryIds, kBerryCosts, kRentalBerries) : std::unexpected(items.error());
+	auto itemsShown = berries ? shown(image, kItemsShown, kRentalItems) : std::unexpected(berries.error());
+	auto berriesShown = itemsShown ? shown(image, kBerriesShown, kRentalBerries) : std::unexpected(itemsShown.error());
+	if (!berriesShown) {
+		return std::unexpected(rom::Error{"the Castle's rentals: " + berriesShown.error().message});
+	}
+	return CastleRentals{std::move(*items), std::move(*berries), *itemsShown, *berriesShown};
+}
+
+script::Result<Bought> castleRent(script::ScriptState &s, const script::Input *in, CastleWork &w, std::size_t member,
+								  RentalList list, std::size_t entry, const CastleRentals &rentals) {
+	auto rank = castleRecord(s, in, w.mode, CastleRecord::RentRank);
+	if (!rank) {
+		return std::unexpected(rank.error());
+	}
+	if (*rank == 0 || *rank > kCastleRanks || member >= kCastleTeam) {
+		return fail(std::format("the Castle's rental to copy {} at rank {}", member, *rank));
+	}
+	const bool items = list == RentalList::Items;
+	if (items && *rank < kItemRentRank) {
+		return Bought::RankLow;
+	}
+	const std::vector<Rental> &from = items ? rentals.items : rentals.berries;
+	const std::uint16_t count = (items ? rentals.itemsShown : rentals.berriesShown)[*rank - 1u];
+	if (entry >= count || entry >= from.size()) {
+		return fail(std::format("the Castle's rental entry {} of {}", entry, count));
+	}
+	auto paid = pay(s, in, w.mode, from[entry].cost);
+	if (paid && *paid == Bought::Done) {
+		w.party[member].item = from[entry].item;
 	}
 	return paid;
 }
