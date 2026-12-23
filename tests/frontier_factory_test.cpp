@@ -204,10 +204,46 @@ void cases() {
 		PT_CHECK(r.field && r.out[0] == leader && r.out[1] == points);
 	}
 	PT_CHECK(runCases({{37, 0, 0}}, input, 48).out[0] == 2);
-	// A save (22) is not played yet; 41 gives 0, then 1.
+	// The saves (frontier-factory.md, The save) need the Frontier's records; 41 gives 0, then 1.
 	PT_CHECK(!runCases({{22, 0, 0}}, input).field);
 	r = runCases({{41, 0, 0}, {41, 0, 0}}, input);
 	PT_CHECK(r.field && r.out[0] == 0 && r.out[1] == 1);
+}
+
+// The saves (frontier-factory.md, The save) in mode 0 at level 50, with a best streak of 5 saved: 21 keeps the best
+// and the last, 10 only the last; 22 wins the set, ends its battles and sets bit 0 of + 0x1618.
+void saves() {
+	const std::vector<FacilitySet> sets = crowdedSets();
+	script::Input input;
+	input.towerSets = script::Input::FacilitySets{{}, sets};
+	input.fieldSeed = kSeed;
+	std::array<std::uint16_t, script::kFrontierRecordIds> records{};
+	constexpr std::size_t kBestStreak = 10, kLastStreak = 11, kBestTrades = 12, kLastTrades = 13;
+	records[kBestStreak] = 5;
+	records[kBestTrades] = 1;
+	input.frontierRecords = records;
+	Ran r = runCases({{21, 0, 0}}, input, 3);
+	PT_CHECK(r.field);
+	if (r.field) {
+		const script::FrontierClears &c = r.field->frontierClears;
+		PT_CHECK(c.values[kBestStreak] == 5 && c.values[kLastStreak] == 3 && c.values[kBestTrades] == 1 &&
+				 c.values[kLastTrades] == 0);
+		const auto &record = r.field->frontierChallenge;
+		const frontier::FactoryWork &w = *r.field->frontier->factory;
+		PT_CHECK(record[0] == 0x10 && record[1] == 0 && record[4] == (w.trainers[0] & 0xFF) && c.factory == 1);
+		PT_CHECK(record[0x2C] == (w.party[0].personality & 0xFF) && record[0x3C] == (w.foes[0] & 0xFF) &&
+				 record[0x20] == (w.partySets[0] & 0xFF));
+	}
+	r = runCases({{10, 0, 0}}, input, 7);
+	PT_CHECK(r.field && r.field->frontierClears.values[kBestStreak] == std::nullopt &&
+			 r.field->frontierClears.values[kLastStreak] == 7);
+	r = runCases({{14, 0, 0}, {22, 0, 0}}, input, 7);
+	PT_CHECK(r.field && r.field->frontierClears.values[kBestStreak] == 7 && r.field->frontierClears.factorySet == 1 &&
+			 r.field->frontierClears.factory == 0);
+	if (r.field) {
+		const frontier::FactoryWork &w = *r.field->frontier->factory;
+		PT_CHECK(w.setWon && w.setsCleared == 1 && w.battle == 0 && r.field->frontierChallenge[1] == 0);
+	}
 }
 
 // Between battles (frontier-factory.md): 95's rental screen, answered with rentals 5, 0 and 2, and 99 takes them;
@@ -216,6 +252,8 @@ void cases() {
 void betweenBattles() {
 	const std::vector<FacilitySet> sets = crowdedSets();
 	script::Input input;
+	const std::vector<std::uint32_t> caps(script::kRecordCount, 999999);
+	input.recordCaps = caps;
 	input.towerSets = script::Input::FacilitySets{{}, sets};
 	input.fieldSeed = kSeed;
 	test::Blob b;
@@ -266,7 +304,7 @@ void betweenBattles() {
 	field.frontier->factoryScreen.reset();
 	frame();
 	PT_CHECK(before.foeParty == set.foeMons && w.party[1] == set.foeMons[2] && w.partySets[1] == set.foes[2]);
-	PT_CHECK(w.party[0] == before.party[0] && w.trades == 1 && w.foeParty == w.foeMons);
+	PT_CHECK(w.party[0] == before.party[0] && w.trades == 1 && w.foeParty == w.foeMons && field.records[0x40] == 1);
 	PT_CHECK(field.frontier->contexts[0].locals[1] == 3);
 	for (int k = 0; k < 3; ++k) {
 		frame();
@@ -340,6 +378,7 @@ int main() {
 	rules();
 	commands();
 	cases();
+	saves();
 	betweenBattles();
 	playersRom();
 	return test::finish("frontier_factory_test");

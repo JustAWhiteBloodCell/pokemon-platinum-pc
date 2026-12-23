@@ -127,6 +127,7 @@ Commands Commands::engine() {
 	addFactory(c);
 	addText(c);
 	addEffects(c);
+	addSaves(c);
 	return c;
 }
 
@@ -215,6 +216,8 @@ Result<bool> waitOver(State &state, Context &c, script::ScriptState &field, cons
 		return effectsWaitOver(state, c, field, input);
 	case Until::Never:
 		return false;
+	case Until::Save:
+		return !field.saveAsked;
 	case Until::Screen:
 		return stepFactoryScreen(state, input != nullptr ? input->pressed : 0);
 	case Until::Printed:

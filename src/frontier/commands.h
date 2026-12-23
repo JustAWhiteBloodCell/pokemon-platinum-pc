@@ -25,6 +25,7 @@ void addFactory(Commands &c);
 void addText(Commands &c);
 // Waits, effects, records and sounds (commands_effects.cpp).
 void addEffects(Commands &c);
+void addSaves(Commands &c);
 // Whether context `c`'s wait for one of addEffects' commands (Until::Count to Until::Music) is over.
 Result<bool> effectsWaitOver(State &state, Context &c, script::ScriptState &field, const script::Input *input);
 // One frame of 76's shake.

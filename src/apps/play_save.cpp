@@ -305,9 +305,10 @@ rom::Result<formats::PartyMember> Game::tradedEntry(const sim::battle::Battler &
 
 namespace {
 static_assert(formats::kFrontierRecords == script::kFrontierRecordIds);
+static_assert(formats::kFrontierChallengeBytes == script::kChallengeBytes);
 
-// What 709, 721, 725 and 732 wrote (ScriptState::frontierClears) put in a save (script-commands/700-799.md, Commands
-// 709 and 721, Commands 725 and 732).
+// What 709, 721, 725, 732 and the Factory's save wrote (ScriptState::frontierClears) put in a save
+// (script-commands/700-799.md, Commands 709 and 721, Commands 725 and 732; frontier-factory.md, The save).
 void clearFrontier(formats::Save &s, const script::FrontierClears &clears) {
 	for (std::size_t id = 0; id < s.frontier.size(); ++id) {
 		if ((clears.records[id / 8] >> id % 8 & 1) != 0) {
@@ -317,7 +318,7 @@ void clearFrontier(formats::Save &s, const script::FrontierClears &clears) {
 		}
 		s.frontier[id] = clears.values[id].value_or(s.frontier[id]);
 	}
-	s.factoryBits = static_cast<std::uint8_t>(s.factoryBits & ~clears.factory);
+	s.factoryBits = static_cast<std::uint8_t>((s.factoryBits & ~clears.factory) | clears.factorySet);
 	s.hallBits = static_cast<std::uint8_t>(s.hallBits & ~clears.hall);
 	s.castleBits = static_cast<std::uint8_t>(s.castleBits & ~clears.castle);
 	s.arcadeBits = static_cast<std::uint8_t>(s.arcadeBits & ~clears.arcade);
@@ -461,7 +462,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.dexNational = scripts_.section7Mark;
 	s.profileMark = scripts_.profileMark;
 	s.clearMark = scripts_.clearMark;
-	s.towerChallenge = scripts_.towerChallenge;
+	s.frontierChallenge = scripts_.frontierChallenge;
 	if (scripts_.towerPoints) {
 		constexpr std::size_t kPastPoints = 2;  // the battle points at + 0 are s.battlePoints
 		std::copy(scripts_.towerPoints->begin() + kPastPoints, scripts_.towerPoints->end(),

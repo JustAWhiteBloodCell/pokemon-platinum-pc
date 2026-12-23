@@ -34,7 +34,7 @@ constexpr std::size_t birthdayAt = 0xE, clockAt = 0x10, clockReadingAt = 0x14, c
 constexpr std::size_t poffinCaseAt = 0x52E8;
 constexpr std::size_t capsulesAt = 0x6374, sealCountsAt = capsulesAt + kCapsuleBytes, battlePointsAt = 0x7234;
 // Section 23 starts at starValuesAt (script-commands/400-499.md, Commands 480, 484, 709 and 721).
-constexpr std::size_t towerChallengeAt = starValuesAt + 0x8E0, towerPointsAt = starValuesAt + 0x954,
+constexpr std::size_t challengeAt = starValuesAt + 0x8E0, towerPointsAt = starValuesAt + 0x954,
                       towerRoomAt = starValuesAt + 0xBDE, towerStoredAt = starValuesAt + 0xBDA;
 constexpr std::size_t frontierMarksAt = starValuesAt + 0x95C, frontierByteAt = starValuesAt + 0xBDB,
 					  factoryBitsAt = starValuesAt + 0x1618, hallBitsAt = starValuesAt + 0x161C,
@@ -225,7 +225,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.battlePoints = le16(b, battlePointsAt);
 	s.frontierMarks = le16(b, frontierMarksAt);
 	s.frontierByte = b[frontierByteAt];
-	std::copy_n(b.begin() + towerChallengeAt, s.towerChallenge.size(), s.towerChallenge.begin());
+	std::copy_n(b.begin() + challengeAt, s.frontierChallenge.size(), s.frontierChallenge.begin());
 	std::copy_n(b.begin() + towerPointsAt, s.towerPoints.size(), s.towerPoints.begin());
 	s.towerRoom = {b[towerRoomAt + 1], b[towerRoomAt]};
 	s.towerStored = b[towerStoredAt];
@@ -659,7 +659,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	put32(b + phraseUnlocksAt + 4, s.trendyUnlocked);
 	b[dexNationalAt] = s.dexNational;
 	std::ranges::copy(s.records, b + recordsAt);
-	std::ranges::copy(s.towerChallenge, b + towerChallengeAt);
+	std::ranges::copy(s.frontierChallenge, b + challengeAt);
 	// The points record past its battle points (+ 0, battlePoints above), which the Battle Tower's commands write.
 	constexpr std::size_t towerPastPoints = 2;
 	std::copy(s.towerPoints.begin() + towerPastPoints, s.towerPoints.end(), b + towerPointsAt + towerPastPoints);

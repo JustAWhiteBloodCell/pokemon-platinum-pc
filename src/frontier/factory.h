@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "script/runner.h"
+#include "script/state.h"
 #include "frontier/state.h"
 
 // The Battle Factory's rules (docs/re/frontier-factory.md) on its work block, frontier::FactoryWork.
@@ -53,5 +54,12 @@ script::Result<void> newFactorySet(FactoryWork &work, std::uint32_t &seed, const
 // `work.rentals`, the swap's offer; then three picks for the trainer of `work.battle` as a new set's foes, also
 // avoiding the species and items of the player's party and of the beaten foe's.
 script::Result<void> nextFactoryFoe(FactoryWork &work, std::uint32_t &seed, const script::Input::FacilitySets &data);
+
+// The Factory's save (frontier-factory.md, The save), by the kind 103 asks for: 22's after a set won, 21's and 10's.
+// Each writes the last streak and trades records of the work block's rule and the challenge record; a set won and
+// 21 also keep the best of each.
+enum class FactorySave : std::uint8_t { SetWon = 0, Kept = 1, LastOnly = 2 };
+script::Result<void> saveFactory(script::ScriptState &s, const script::Input *in, const FactoryWork &w,
+								 FactorySave kind);
 
 }  // namespace pt::frontier

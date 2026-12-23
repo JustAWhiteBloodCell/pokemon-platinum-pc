@@ -308,6 +308,7 @@ struct FrontierClears {
 	RecordBits records{};
 	RecordBits ones{};
 	std::uint8_t factory = 0;  // bits of section 23 + 0x1618
+	std::uint8_t factorySet = 0;  // bits of + 0x1618 the Factory's save set (frontier-factory.md, The save)
 	std::uint8_t hall = 0;  // bits of section 23 + 0x161C
 	std::uint8_t castle = 0;  // bits of section 23 + 0x1620
 	std::uint8_t arcade = 0;  // bits of section 23 + 0x1624

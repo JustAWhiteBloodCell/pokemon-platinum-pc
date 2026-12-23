@@ -241,6 +241,18 @@ play draws none and lets each be over at once (O241).
 | 108, 111 | - | the battle video's work is made and freed; the engine keeps no video |
 | 119, 120 | - | the box's waiting icon shows and goes |
 
+## Saves
+
+Saving, battle points and battle videos. `likely`, from the explainer's reading
+(`~/pt-explainer/out/factory-cmds.txt`, part 2), and run by `frontier_effects_test`.
+
+| Command | Operands | What |
+|---|---|---|
+| 109 | h K, x A, x B, v R | the battle video of kind K is saved (B at most 9,999); R := 1 when saved, 0 when not. The engine keeps no videos: R := 0 at once (O244) |
+| 112, 113 | v R | R := whether a video is stored, and the video's state; file 1 passes the video offer by on 113's 0. The engine gives 0 for both (O244) |
+| 115 | v R | the field's save is written, as 301's, and the script waits until it is; R is not written |
+| 130 | x N | N battle points to the player's (at most 9,999), and to game record 0x44; the game also adds a journal entry, which the engine does not keep |
+
 ## The Battle Tower's 132
 
 132 (h S, x V, v R) works on the Tower's work block W, which field command 475 makes (script-commands/400-499.md,

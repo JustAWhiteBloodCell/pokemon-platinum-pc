@@ -120,7 +120,7 @@ Result<void> endTowerSet(ScriptState &s, const Input &in, TowerWork &w, bool won
 void keepTowerChallenge(ScriptState &s, const TowerWork &w) {
 	constexpr std::uint8_t kSavedBit = 0x02, kModeShift = 2, kModeBits = 7, kPartnerShift = 5, kPartnerBits = 7;
 	constexpr std::size_t kBattle = 2, kSlots = 8, kTrainers = 0xC, kRandom = 0x28;
-	std::array<std::uint8_t, kTowerChallengeBytes> &r = s.towerChallenge;
+	std::array<std::uint8_t, kChallengeBytes> &r = s.frontierChallenge;
 	std::uint8_t first = static_cast<std::uint8_t>((r[0] & ~(kModeBits << kModeShift)) | (w.mode & kModeBits) << kModeShift);
 	if (w.mode == kPartnerMode) {
 		first = static_cast<std::uint8_t>((first & ~(kPartnerBits << kPartnerShift)) |
@@ -141,7 +141,7 @@ void keepTowerChallenge(ScriptState &s, const TowerWork &w) {
 Result<std::uint16_t> forfeitTowerSet(ScriptState &s, const Input &in, std::string_view who) {
 	constexpr std::uint8_t kModeShift = 2, kModeBits = 7;
 	constexpr std::size_t kRandom = 0x28;
-	const auto mode = static_cast<std::uint8_t>(s.towerChallenge[0] >> kModeShift & kModeBits);
+	const auto mode = static_cast<std::uint8_t>(s.frontierChallenge[0] >> kModeShift & kModeBits);
 	if (mode == kNoCounterMode) {
 		return mode;
 	}
@@ -159,7 +159,7 @@ Result<std::uint16_t> forfeitTowerSet(ScriptState &s, const Input &in, std::stri
 		const std::uint32_t random = towerRandomStep(seed);
 		for (std::size_t i = 0; i < 4; ++i) {
 			p[kPointsDaySeed + i] = static_cast<std::uint8_t>(seed >> (8 * i));
-			s.towerChallenge[kRandom + i] = static_cast<std::uint8_t>(random >> (8 * i));
+			s.frontierChallenge[kRandom + i] = static_cast<std::uint8_t>(random >> (8 * i));
 		}
 	}
 	return mode;
@@ -239,6 +239,13 @@ Result<std::uint16_t> giveSetPoints(ScriptState &s, const Input &in, const Tower
 	} else {
 		b = sets >= kBySets.size() ? kPastSets : kBySets[sets];
 	}
+	if (auto added = addBattlePoints(s, in, b, who); !added) {
+		return std::unexpected(added.error());
+	}
+	return b;
+}
+
+Result<void> addBattlePoints(ScriptState &s, const Input &in, std::uint16_t points, std::string_view who) {
 	std::uint16_t held = 0;
 	if (s.pointsNow) {
 		held = *s.pointsNow;
@@ -247,13 +254,9 @@ Result<std::uint16_t> giveSetPoints(ScriptState &s, const Input &in, const Tower
 	} else {
 		return fail(std::format("{} asks for the battle points, and no save is given", who));
 	}
-	s.pointsNow = static_cast<std::uint16_t>(std::min<unsigned>(held + b, kMostPoints));
+	s.pointsNow = static_cast<std::uint16_t>(std::min<unsigned>(held + points, kMostPoints));
 	constexpr std::uint16_t kPointsGainedRecord = 0x44;  // the whole gain, past the cap too
-	auto added = addToRecord(s, in, who, kPointsGainedRecord, b);
-	if (!added) {
-		return std::unexpected(added.error());
-	}
-	return b;
+	return addToRecord(s, in, who, kPointsGainedRecord, points);
 }
 
 }  // namespace pt::script

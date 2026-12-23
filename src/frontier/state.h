@@ -45,6 +45,7 @@ enum class Until : std::uint8_t {
 	Particles = 13,  // 68: no particle emitter to be running
 	Sound = 14,    // 87: the sound player `Context::waitOn` to be quiet
 	Music = 15,    // 89: the music's change to be over (State::musicChanging)
+	Save = 16,     // 115: the field's save to be written (script::ScriptState::saveAsked)
 };
 
 // The scene's people, looks and objects (frontier-scripts.md, Scene commands): the bounds the game asserts on.

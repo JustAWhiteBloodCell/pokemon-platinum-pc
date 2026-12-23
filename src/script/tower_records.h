@@ -42,6 +42,8 @@ Result<std::uint16_t> loseTowerRank(ScriptState &s, const Input &in, std::string
 // 477 54: a won link-room set. Clears flag bit 4; below rank 10 the rank gains 1. W + 0x10 gets bit 4 at rank 10 or
 // from rank 5. Gives 1 when the rank went up.
 Result<std::uint16_t> winTowerRank(ScriptState &s, const Input &in, TowerWork &w, std::string_view who);
+// `points` battle points added to the player's (at most 9,999), and to game record 0x44, past the cap too.
+Result<void> addBattlePoints(ScriptState &s, const Input &in, std::uint16_t points, std::string_view who);
 // 132 0x2E: the set's battle points, added to the player's; gives them.
 Result<std::uint16_t> giveSetPoints(ScriptState &s, const Input &in, const TowerWork &w, std::string_view who);
 

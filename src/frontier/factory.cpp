@@ -1,8 +1,10 @@
 #include "frontier/factory.h"
 
 #include "frontier/engine.h"
+#include "script/tower_records.h"
 
 #include <algorithm>
+#include <span>
 #include <format>
 #include <utility>
 #include <vector>
@@ -200,6 +202,72 @@ Result<void> newFactorySet(FactoryWork &w, std::uint32_t &seed, const script::In
 		std::swap(w.rentalMons[slot], w.rentalMons[r]);
 	}
 	return drawFoes(w, seed, data, taken);
+}
+
+namespace {
+
+// The challenge record (section 23 + 0x8E0) as the Factory lays it out: the rule, the battle, the 14 trainers, then
+// for each side's members (4 places) their set ids, a byte the explainer calls field 0x47 (0 in every run) and
+// personalities.
+constexpr std::size_t kRule = 0, kBattle = 1, kTrainersAt = 4, kPartyAt = 0x20, kFoesAt = 0x3C;
+constexpr std::size_t kSetAt = 0, kField47At = 8, kPersonalityAt = 0xC, kPlaces = 4;
+constexpr std::uint8_t kRuleKept = 0x10, kModeShift = 1;
+static_assert(kFoesAt + kPersonalityAt + 4 * kPlaces == script::kChallengeBytes);
+constexpr std::uint8_t kFirstRecord = 10, kRecordsPerRule = 4, kLevels = 2, kRulesPerByte = 4;
+
+void put(std::span<std::uint8_t> r, std::size_t at, std::uint32_t v, std::size_t bytes) {
+	for (std::size_t i = 0; i < bytes; ++i) {
+		r[at + i] = static_cast<std::uint8_t>(v >> (8 * i));
+	}
+}
+
+void putSide(std::span<std::uint8_t> r, std::size_t at, const std::array<std::uint16_t, kFactoryTeam> &sets,
+			 const std::array<script::TowerFoeMon, kFactoryTeam> &team) {
+	for (std::size_t k = 0; k < kPlaces; ++k) {
+		const script::TowerFoeMon mon = k < team.size() ? team[k] : script::TowerFoeMon{};
+		put(r, at + kSetAt + 2 * k, k < sets.size() ? sets[k] : 0, 2);
+		r[at + kField47At + k] = 0;
+		put(r, at + kPersonalityAt + 4 * k, mon.personality, 4);
+	}
+}
+
+}  // namespace
+
+script::Result<void> saveFactory(script::ScriptState &s, const script::Input *in, const FactoryWork &w,
+								 FactorySave kind) {
+	const std::size_t best = kFirstRecord + std::size_t{kRecordsPerRule} * (std::size_t{kLevels} * w.mode + w.level);
+	if (best + kRecordsPerRule > script::kFrontierRecordIds || w.level >= kLevels) {
+		return std::unexpected(script::Error{std::format("the Factory's save has no records for mode {}, level {}",
+														 w.mode, w.level)});
+	}
+	const auto id = [&](std::size_t k) { return static_cast<std::uint8_t>(best + k); };
+	if (kind != FactorySave::LastOnly) {
+		if (in == nullptr) {
+			return std::unexpected(script::Error{"the Factory's save needs the Frontier's records"});
+		}
+		for (const auto &[at, value] : {std::pair{id(0), w.streak}, std::pair{id(2), w.trades}}) {
+			auto before = script::frontierRecordOf(s, *in, at, "the Factory's save");
+			if (!before) {
+				return std::unexpected(before.error());
+			}
+			s.frontierClears.values[at] = std::max(*before, value);
+		}
+	}
+	s.frontierClears.values[id(1)] = w.streak;
+	s.frontierClears.values[id(3)] = w.trades;
+	std::span<std::uint8_t> r = s.frontierChallenge;
+	r[kRule] = static_cast<std::uint8_t>(kRuleKept | w.mode << kModeShift | w.level);
+	r[kBattle] = w.battle;
+	for (std::size_t k = 0; k < w.trainers.size(); ++k) {
+		put(r, kTrainersAt + 2 * k, w.trainers[k], 2);
+	}
+	putSide(r, kPartyAt, w.partySets, w.party);
+	putSide(r, kFoesAt, w.foes, w.foeParty);
+	const auto bit = static_cast<std::uint8_t>(1u << (w.mode + kRulesPerByte * w.level));
+	script::FrontierClears &c = s.frontierClears;
+	c.factorySet = static_cast<std::uint8_t>(w.setWon ? c.factorySet | bit : c.factorySet & ~bit);
+	c.factory = static_cast<std::uint8_t>(w.setWon ? c.factory & ~bit : c.factory | bit);
+	return {};
 }
 
 }  // namespace pt::frontier

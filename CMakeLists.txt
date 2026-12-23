@@ -147,7 +147,7 @@ target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata pt_front
 add_library(pt_frontier STATIC src/frontier/engine.cpp src/frontier/commands_flow.cpp src/frontier/commands_scene.cpp
 	src/frontier/animations.cpp src/frontier/commands_tower.cpp src/frontier/commands_factory.cpp src/frontier/factory.cpp
 	src/frontier/commands_text.cpp src/frontier/commands_effects.cpp
-	src/frontier/factory_screen.cpp)
+	src/frontier/factory_screen.cpp src/frontier/commands_saves.cpp)
 target_link_libraries(pt_frontier PUBLIC pt_script pt_frontier_formats pt_formats pt_fs)
 add_executable(frontier_engine_test tests/frontier_engine_test.cpp)
 target_link_libraries(frontier_engine_test PRIVATE pt_frontier pt_fs)

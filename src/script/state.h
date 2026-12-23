@@ -311,8 +311,9 @@ struct ScriptState {
 	FrontierClears frontierClears;
 	// The Battle Tower's work block, from 475 to 476 (script-commands/400-499.md, Commands 474-478).
 	std::optional<TowerWork> tower;
-	// Save section 23 + 0x8E0, the Tower's challenge record, as the save holds it; 475 writes it and play keeps it.
-	std::array<std::uint8_t, kTowerChallengeBytes> towerChallenge{};
+	// Save section 23 + 0x8E0, the Frontier's challenge record, as the save holds it; the Tower's 475 and the
+	// Factory's 103 10, 21 and 22 write it and play keeps it.
+	std::array<std::uint8_t, kChallengeBytes> frontierChallenge{};
 	// The Tower points record (section 23 + 0x954) once a command changed it (477, 479, the Frontier's 132), over the
 	// save's; its battle points (+ 0) are kept as pointsNow instead.
 	std::optional<std::array<std::uint8_t, kTowerPointsBytes>> towerPoints;

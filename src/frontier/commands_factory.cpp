@@ -6,6 +6,7 @@
 #include <map>
 
 #include "frontier/commands.h"
+#include "script/command_parts.h"
 #include "frontier/factory.h"
 
 namespace pt::frontier {
@@ -161,6 +162,13 @@ Result<Flow> onSwap(Machine &m) {
 	f.party[given] = f.foeParty[taken];
 	f.partySets[given] = f.rentals[taken];
 	f.trades = std::min<std::uint16_t>(static_cast<std::uint16_t>(f.trades + 1), kMost);
+	constexpr std::uint16_t kTradesRecord = 0x40;
+	if (m.input() == nullptr) {
+		return fail("101 needs the game records");
+	}
+	if (auto added = script::addToRecord(m.field(), *m.input(), "101", kTradesRecord, 1); !added) {
+		return std::unexpected(Error{added.error().message});
+	}
 	return Flow::Continue;
 }
 
@@ -312,6 +320,24 @@ Result<Flow> onCase(Machine &m) {
 			m.state().words[k] = Word{WordKind::SpeciesName, w.party[k].species, 0, 0};
 		}
 		break;
+	case FactoryCase::SaveKind2:
+	case FactoryCase::SaveKind1:
+	case FactoryCase::SetWon: {
+		const auto kind = static_cast<FactoryCase>(which);
+		if (kind == FactoryCase::SetWon) {
+			constexpr std::uint16_t kMostSets = 8;
+			w.setWon = true;
+			w.setsCleared = std::min<std::uint16_t>(static_cast<std::uint16_t>(w.setsCleared + 1), kMostSets);
+			w.battle = 0;
+		}
+		const FactorySave save = kind == FactoryCase::SetWon	? FactorySave::SetWon
+								 : kind == FactoryCase::SaveKind1 ? FactorySave::Kept
+																  : FactorySave::LastOnly;
+		if (auto saved = saveFactory(m.field(), input, w, save); !saved) {
+			return std::unexpected(Error{std::format("103 {}: {}", which, saved.error().message)});
+		}
+		break;
+	}
 	case FactoryCase::Visited:
 		**out = w.visited ? 1 : 0;
 		w.visited = true;

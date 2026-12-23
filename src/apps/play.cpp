@@ -552,7 +552,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.section7Mark = save.dexNational;
 	options.scripts.profileMark = save.profileMark;
 	options.scripts.clearMark = save.clearMark;
-	options.scripts.towerChallenge = save.towerChallenge;
+	options.scripts.frontierChallenge = save.frontierChallenge;
 	// A new game has no records section yet: every record is 0 (trainer-card.md, Records).
 	if (std::ranges::any_of(save.records, [](std::uint8_t b) { return b != 0; })) {
 		auto records = formats::readRecords(save.records);

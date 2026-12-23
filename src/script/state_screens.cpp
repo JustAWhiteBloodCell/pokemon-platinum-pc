@@ -40,8 +40,8 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 			put(out, cleared, 1);
 		}
 	}
-	for (const std::uint8_t bits : {s.frontierClears.factory, s.frontierClears.hall, s.frontierClears.castle,
-									s.frontierClears.arcade}) {
+	for (const std::uint8_t bits : {s.frontierClears.factory, s.frontierClears.factorySet, s.frontierClears.hall,
+									s.frontierClears.castle, s.frontierClears.arcade}) {
 		put(out, bits, 1);
 	}
 	for (const std::optional<std::uint16_t> &v : s.frontierClears.values) {
@@ -214,8 +214,8 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 			cleared = static_cast<std::uint8_t>(r.get(1));
 		}
 	}
-	for (std::uint8_t *bits : {&s.frontierClears.factory, &s.frontierClears.hall, &s.frontierClears.castle,
-							   &s.frontierClears.arcade}) {
+	for (std::uint8_t *bits : {&s.frontierClears.factory, &s.frontierClears.factorySet, &s.frontierClears.hall,
+							   &s.frontierClears.castle, &s.frontierClears.arcade}) {
 		*bits = static_cast<std::uint8_t>(r.get(1));
 	}
 	for (std::optional<std::uint16_t> &v : s.frontierClears.values) {

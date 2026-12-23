@@ -102,6 +102,27 @@ void effects() {
 	PT_CHECK(r.frame() && r.frame() && !r.state.shake);
 }
 
+// The saves (frontier-scripts.md, Saves): 113, 112 and 109 give 0, as the engine keeps no battle videos; 130 adds
+// battle points; 115 waits until the field's save is written.
+void saves() {
+	const std::uint16_t set = command::kSet;
+	Run r(file({set, kCounter, 9, set, kCounter + 1, 9, set, kCounter + 2, 9, 113, kCounter, 112, kCounter + 1, 109, 2,
+				0, 0, kCounter + 2, 130, 5, 115, kCounter + 3}));
+	r.input.battlePoints = 10;
+	PT_CHECK(r.frame() && r.until() == Until::Save && r.field.saveAsked && !r.field.saveWritten);
+	const auto &locals = r.state.contexts[0].locals;
+	PT_CHECK(locals[0] == 0 && locals[1] == 0 && locals[2] == 0 && r.field.pointsNow == 15 &&
+			 r.field.records[0x44] == 5);
+	PT_CHECK(r.frame() && r.until() == Until::Save);
+	r.field.saveAsked = false;
+	PT_CHECK(r.frame() && r.state.contexts.empty());
+	Run full(file({130, 9999}));
+	full.input.battlePoints = 10;
+	PT_CHECK(full.frame() && full.field.pointsNow == 9999 && full.field.records[0x44] == full.caps[0x44]);
+	Run none(file({130, 1}));
+	PT_CHECK(!none.frame());
+}
+
 void refusals() {
 	for (const test::Blob &bad : {file({66, 0}), file({65, 8, 0, 0}), file({65, 0, 0, 0, 65, 0, 0, 0}), file({63, 6}),
 								  file({5, 1, 0x7000}), file({72, 0x94})}) {
@@ -115,6 +136,7 @@ void refusals() {
 int main() {
 	waits();
 	effects();
+	saves();
 	refusals();
 	return test::finish("frontier_effects_test");
 }

@@ -384,7 +384,7 @@ void saveTower(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const std::uint16_t v : w.trainers) {
 		put(out, v, 2);
 	}
-	for (const std::uint8_t v : s.towerChallenge) {
+	for (const std::uint8_t v : s.frontierChallenge) {
 		put(out, v, 1);
 	}
 	put(out, s.towerPoints ? 1 : 0, 1);
@@ -420,7 +420,7 @@ Result<void> loadTower(Reader &r, ScriptState &s) {
 	for (std::uint16_t &v : w.trainers) {
 		v = static_cast<std::uint16_t>(r.get(2));
 	}
-	for (std::uint8_t &v : s.towerChallenge) {
+	for (std::uint8_t &v : s.frontierChallenge) {
 		v = static_cast<std::uint8_t>(r.get(1));
 	}
 	const auto pointed = r.get(1);
@@ -683,7 +683,7 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 		const auto compared = r.get(1), until = r.get(1), slot = r.get(1), waitOn = r.get(2), half = r.get(1),
 				   ended = r.get(1);
 		if (compared > static_cast<std::uint8_t>(frontier::Compared::Greater) ||
-			until > static_cast<std::uint8_t>(frontier::Until::Music) || slot >= frontier::kObjectSlots ||
+			until > static_cast<std::uint8_t>(frontier::Until::Save) || slot >= frontier::kObjectSlots ||
 			half > 1 || ended > 1) {
 			return fail("the script state has a bad Frontier script");
 		}

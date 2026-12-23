@@ -606,26 +606,26 @@ void bag3() {
 		const Blob file = f.done();
 		script::ScriptState s;
 		s.gender = 1;
-		s.towerChallenge.fill(0x55);
+		s.frontierChallenge.fill(0x55);
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
 		PT_CHECK(script::variable(s, 0x8004) == 1 && script::variable(s, 0x8005) == 0);
 		PT_CHECK(script::variable(s, 0x8006) == 3 && script::variable(s, 0x8007) == 0xFF);
 		PT_CHECK(s.tower && s.tower->partySize == 4 && s.tower->battle == 1 && s.tower->gender == 1);
 		PT_CHECK(s.tower && s.tower->streak == 0 && s.tower->trainers[13] == script::kNoTowerTrainer);
-		PT_CHECK(s.towerChallenge[0] == 4 && std::ranges::count(s.towerChallenge, 0) == script::kTowerChallengeBytes - 1);
+		PT_CHECK(s.frontierChallenge[0] == 4 && std::ranges::count(s.frontierChallenge, 0) == script::kChallengeBytes - 1);
 		PT_CHECK(script::load(script::save(s)) == s);
-		s.towerChallenge = {};
-		s.towerChallenge[0] = 0x02;  // mode 0, saved
-		s.towerChallenge[2] = 3;
-		s.towerChallenge[8] = 2;
-		s.towerChallenge[0xC] = 0x34;
-		s.towerChallenge[0x28] = 0x78;
+		s.frontierChallenge = {};
+		s.frontierChallenge[0] = 0x02;  // mode 0, saved
+		s.frontierChallenge[2] = 3;
+		s.frontierChallenge[8] = 2;
+		s.frontierChallenge[0xC] = 0x34;
+		s.frontierChallenge[0x28] = 0x78;
 		Builder g(1);
 		g.entry(0);
 		g.op(kMake).u16(1).u16(0).op(cmd::end);
 		PT_CHECK(script::start(s, one(g.done()), {0, 0, 0}) && script::step(s, commands, one(g.done()), in));
 		PT_CHECK(s.tower && s.tower->battle == 3 && s.tower->won == 2 && s.tower->slots[0] == 2);
-		PT_CHECK(s.tower && s.tower->trainers[0] == 0x34 && s.tower->random == 0x78 && s.towerChallenge[0] == 0);
+		PT_CHECK(s.tower && s.tower->trainers[0] == 0x34 && s.tower->random == 0x78 && s.frontierChallenge[0] == 0);
 		PT_CHECK(s.tower && s.tower->streak == 12 && s.tower->setsPlayed == 6 && s.tower->partySize == 3);
 		Builder h(1);
 		h.entry(0);

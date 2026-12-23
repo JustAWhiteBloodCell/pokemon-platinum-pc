@@ -87,7 +87,7 @@ each case in place of the scene's first 103 and copies R to a field variable.
 | 0 | W + 7 := A (its meaning unknown) | `confirmed` |
 | 4, 5 | R := the streak (W + 0xC); 5 adds 1, at most 9999 | `confirmed` |
 | 7 | the game resets, as field command 477 2 | `likely` |
-| 10, 21, 22 | save the challenge, kinds 2, 1 and 0; 22 first marks a set won (W + 0xA := 1, sets cleared + 1 up to 8, battle 0) | `likely`; not played yet |
+| 10, 21, 22 | save the challenge (The save), kinds 2, 1 and 0; 22 first marks a set won (W + 0xA := 1, sets cleared + 1 up to 8, battle 0) | `confirmed` (`tools/harness/frontier_factory_save.py`) |
 | 14, 23 | 14: the battle (W + 6) + 1, R := it; 23: R := the battle | `confirmed` |
 | 15, 16 | R := foe A's species; foe A's move B | `confirmed` |
 | 18 | R := the type most of the foes' types are, a foe with one type counted once, the first in type order on a tie; 0xFF when none is twice (pl_personal bytes 6 and 7) | `confirmed` for one team (11) |
@@ -119,7 +119,7 @@ pinned and the screens' answers written in their place:
 | 99 | the player's three (W + 0x4D4) are those rentals; their set ids go to W + 0x4E8 | `confirmed` for the set ids |
 | 100 | the beaten foe's set ids (W + 0x3D2) become W + 0x254's first three, the swap's offer; three new foe sets are drawn for trainer W + 0x18[battle] as a new set's, also again on a species or item of the player's three or of the beaten three | `confirmed` |
 | 98 | W + 0x4DC-0x4E6 := 0-5, then the swap screen (The screens): the player's slot given at W + 0x4DC (0xFF none), the foe's taken at W + 0x4DE | `likely` for the 0-5; `confirmed` for the answers |
-| 101 | with a swap, the beaten foe's Pokémon takes the player's slot, with its set id (the offer's); trades + 1 (at most 9999) and game record 0x40 + 1 | `confirmed` for the set id and the trades; the record is not kept |
+| 101 | with a swap, the beaten foe's Pokémon takes the player's slot, with its set id (the offer's); trades + 1 (at most 9999) and game record 0x40 + 1 | `confirmed` for the set id and the trades; the record `likely` |
 | 102 | the foe's three (W + 0x4D8) are made from its records | `likely` |
 | 96, 97, 104 | 97 the battle, 96 its result to W + 0x14, 104 R := it | `likely`; 96 and 97 wait on the battle |
 | 94 | the block is freed | `likely` |
@@ -154,3 +154,20 @@ The swap screen shows the player's three, then the beaten foe's three.
 
 A key is read once the screen's slides have ended, which in the harness was 60 frames after a side opened. The
 engine reads keys at once and does not make SUMMARY's page, the pictures or the sounds (O243).
+
+## The save
+
+103 10, 21 and 22 save the challenge, through W + 0x4F4, which points at section 23 + 0x8E0, the Frontier's
+challenge record (saves.md). `confirmed` by `tools/harness/frontier_factory_save.py` (26 ok), which runs 21, 22, 10
+and 21 again in modes 0 and 1 at both levels, with streaks that fall from one to the next:
+
+- Records 10 + 4 (2 mode + level) to + 3: the best streak, the last streak, the best trades, the last trades. Each
+  save writes the last two; 21 and 22 also keep the best, the larger of the record and the work block's.
+- The challenge record: + 0 = 0x10 | mode << 1 | level, + 1 the battle (W + 6), + 4 the 14 trainers (W + 0x18),
+  + 0x20 the player's set ids (W + 0x4E8) and + 0x3C the foe's (W + 0x3D2). After each side's ids (4 places), a
+  byte each (0 in every run; the explainer's field 0x47, a `guess`) and the personalities (`likely`).
+- Section 23 + 0x1618: bit mode + 4 level is W + 0xA, set after 22.
+
+The explainer reads mode 3 writing W + 0xA to game record 0x66 or 0x68 as well; 92 makes modes 0 and 1 only, so
+the engine does not. A resumed challenge (0x4003 at 1) is not read back yet.
+

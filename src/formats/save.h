@@ -18,6 +18,7 @@ using rom::Bytes;
 using rom::Error;
 using rom::Result;
 
+inline constexpr std::size_t kFrontierChallengeBytes = 0x58;  // the Factory's, the longest seen (saves.md)
 inline constexpr std::size_t saveChipSize = 0x80000;
 inline constexpr std::size_t saveHalfSize = 0x40000;
 // Section 16's Poffin case (block 0 + 0x52E8): 100 slots of 8 bytes, a slot free when its first byte is kNoPoffin
@@ -391,9 +392,10 @@ struct Save {
 	// Commands 480 and 484); read only.
 	std::uint16_t frontierMarks = 0;
 	std::uint8_t frontierByte = 0;
-	// Section 23 + 0x8E0, the Battle Tower's challenge record, written back; and + 0x954, its points record, of which
-	// only the flags at + 8 are written back (script-commands/400-499.md, Commands 475 and 479).
-	std::array<std::uint8_t, 0x3C> towerChallenge{};
+	// Section 23 + 0x8E0, the Frontier's challenge record, which the Battle Tower and the Battle Factory each lay out
+	// their own way, written back; and + 0x954, the Tower's points record, of which only the flags at + 8 are written
+	// back (script-commands/400-499.md, Commands 475 and 479; frontier-factory.md, The save).
+	std::array<std::uint8_t, kFrontierChallengeBytes> frontierChallenge{};
 	std::array<std::uint8_t, 0x18> towerPoints{};
 	std::array<std::uint8_t, 2> towerRoom{};  // + 0xBDF and + 0xBDE, which 483 reads; read only
 	std::uint8_t towerStored = 0;              // + 0xBDA, 1 when a downloaded Tower record is kept (477 15); read only

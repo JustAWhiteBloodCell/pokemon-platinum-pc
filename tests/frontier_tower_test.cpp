@@ -157,9 +157,9 @@ void setEnd() {
 	w.slots = {2, 0, 5, 0xFF};
 	w.trainers[0] = 0x0102;
 	script::keepTowerChallenge(s, w);
-	PT_CHECK(s.towerChallenge[0] == (1 << 2 | 2) && s.towerChallenge[2] == 3 && s.towerChallenge[8] == 2 &&
-			 s.towerChallenge[10] == 5 && s.towerChallenge[0xC] == 2 && s.towerChallenge[0xD] == 1 &&
-			 s.towerChallenge[0x28] == 4 && s.towerChallenge[0x2B] == 1);
+	PT_CHECK(s.frontierChallenge[0] == (1 << 2 | 2) && s.frontierChallenge[2] == 3 && s.frontierChallenge[8] == 2 &&
+			 s.frontierChallenge[10] == 5 && s.frontierChallenge[0xC] == 2 && s.frontierChallenge[0xD] == 1 &&
+			 s.frontierChallenge[0x28] == 4 && s.frontierChallenge[0x2B] == 1);
 }
 
 // The link room's rank (tools/harness/script_tower_rank.py): 477 9 after a lost set and 54 after a won one.

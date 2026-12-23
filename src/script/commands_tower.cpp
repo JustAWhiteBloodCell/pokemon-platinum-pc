@@ -46,7 +46,7 @@ Result<Flow> onMakeTower(Machine &m) {
 	}
 	const auto [resume, given] = *v;
 	ScriptState &s = m.state();
-	std::array<std::uint8_t, kTowerChallengeBytes> &record = s.towerChallenge;
+	std::array<std::uint8_t, kChallengeBytes> &record = s.frontierChallenge;
 	TowerWork w;
 	if (resume == 0) {
 		w.mode = static_cast<std::uint8_t>(given);
@@ -482,10 +482,10 @@ Result<Flow> onTower(Machine &m) {
 		return makes ? setOut(*makes ? 1 : 0) : std::unexpected(makes.error());
 	}
 	case TowerCase::ClearChallenge:
-		m.state().towerChallenge.fill(0);
+		m.state().frontierChallenge.fill(0);
 		return Flow::Continue;
 	case TowerCase::ChallengeSaved:
-		return setOut(m.state().towerChallenge[0] >> 1 & 1);
+		return setOut(m.state().frontierChallenge[0] >> 1 & 1);
 	case TowerCase::RankLoss: {
 		auto down = loseTowerRank(m.state(), m.input(), "477 9");
 		return down ? setOut(*down) : std::unexpected(down.error());

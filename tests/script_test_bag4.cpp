@@ -650,9 +650,9 @@ void bag4() {
 			records[2u * k.mode + 1] = 9;
 			in.frontierRecords = records;
 			script::ScriptState s;
-			s.towerChallenge[0] = static_cast<std::uint8_t>(k.mode << 2);
+			s.frontierChallenge[0] = static_cast<std::uint8_t>(k.mode << 2);
 			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
-			PT_CHECK(script::variable(s, 0x8000) == k.mode && rom::le32(s.towerChallenge, 0x28) == k.random);
+			PT_CHECK(script::variable(s, 0x8000) == k.mode && rom::le32(s.frontierChallenge, 0x28) == k.random);
 			const auto p = s.towerPoints.value_or(points);
 			PT_CHECK(rom::le32(p, 4) == k.seedAfter && (rom::le16(p, 8) == 0) == (k.mode != 5));
 			PT_CHECK(s.frontierClears.values[2u * k.mode + 1].value_or(9) == k.current);
@@ -711,12 +711,12 @@ void bag4() {
 		in.towerPoints = std::array<std::uint8_t, script::kTowerPointsBytes>{};
 		in.towerStored = 1;
 		script::ScriptState s;
-		s.towerChallenge.fill(0xFF);
+		s.frontierChallenge.fill(0xFF);
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
 		PT_CHECK(script::variable(s, 0x8000) == 1 && script::variable(s, 0x8001) == 0 &&
 				 script::variable(s, 0x8002) == 1 && script::variable(s, 0x8003) == 0 &&
 				 script::variable(s, 0x8004) == 1);
-		PT_CHECK(std::ranges::all_of(s.towerChallenge, [](std::uint8_t b) { return b == 0; }));
+		PT_CHECK(std::ranges::all_of(s.frontierChallenge, [](std::uint8_t b) { return b == 0; }));
 	}
 	// 477 55 and 16 (tools/harness/script_tower_looks.py).
 	{
