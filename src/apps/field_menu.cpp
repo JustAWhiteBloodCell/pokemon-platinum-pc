@@ -460,6 +460,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	if (menus.takeContestRecordClosed()) {
 		failed(game.closeContestRecord());
 	}
+	if (menus.takeLegendEnded()) {
+		failed(game.closeLegend());
+	}
 	if (auto geonet = menus.takeGeonetEnded()) {
 		failed(game.closeGeonet(*geonet));
 	}

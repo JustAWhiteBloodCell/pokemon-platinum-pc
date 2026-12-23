@@ -32,6 +32,7 @@
 #include "apps/dex_screen.h"
 #include "apps/menu_window.h"
 #include "apps/field_menu_geonet.h"
+#include "apps/field_menu_legend.h"
 #include "apps/field_menu_record.h"
 #include "apps/naming_screen.h"
 #include "apps/options_screen.h"
@@ -302,9 +303,11 @@ public:
 	[[nodiscard]] bool takeTownMapViewed() { return std::exchange(townMapViewed_, false); }
 	// 517's Geonet while it is open, and once it closed the place registered on it, if any (Game::closeGeonet).
 	[[nodiscard]] const std::optional<GeonetScreen> &geonet() const { return geonet_; }
-	// 278's contest record while it is open, and once it closed (Game::closeContestRecord).
+	// 278's contest record and 763's scene while open, and once closed (Game::closeContestRecord, closeLegend).
 	[[nodiscard]] bool contestRecordOpen() const { return recordPicture_.has_value(); }
 	[[nodiscard]] bool takeContestRecordClosed() { return std::exchange(recordClosed_, false); }
+	[[nodiscard]] const std::optional<LegendScene> &legend() const { return legend_; }
+	[[nodiscard]] bool takeLegendEnded() { return std::exchange(legendEnded_, false); }
 	[[nodiscard]] std::optional<std::optional<std::pair<std::uint8_t, std::uint8_t>>> takeGeonetEnded() {
 		return std::exchange(geonetEnded_, std::nullopt);
 	}
@@ -626,9 +629,11 @@ private:
 	void openGeonet(const Game &game);
 	rom::Result<GeonetScreen> readGeonet(const Game &game);
 	bool stepGeonet(const input::Actions &pressed, const input::Actions &held);
-	// 278's contest record (field_menu_record.cpp): drawn when the script's screen opens, closed by A or B.
+	// 278's contest record (field_menu_record.cpp), closed by A or B, and 763's scene (field_menu_legend.cpp).
 	void openContestRecord(const Game &game);
 	bool stepContestRecord(const input::Actions &pressed);
+	void openLegend(const Game &game);
+	bool stepLegend(const input::Actions &pressed, const input::Actions &held);
 	// 376's bag, opened over the field on one pocket as the script asks; and a pick in it.
 	void openBagPick(const Game &game);
 	void pickInBag(std::uint16_t item);
@@ -748,8 +753,9 @@ private:
 	std::optional<std::optional<std::pair<std::uint8_t, std::uint8_t>>> geonetEnded_;  // until stepMenusInPlay takes it
 	std::shared_ptr<const render::Texture> geonetTexture_;
 	std::optional<render::Picture> recordPicture_;
-	bool recordClosed_ = false;  // until stepMenusInPlay takes it
-	std::shared_ptr<const render::Texture> recordTexture_;
+	bool recordClosed_ = false, legendEnded_ = false;  // until stepMenusInPlay takes them
+	std::shared_ptr<const render::Texture> recordTexture_, legendTexture_;
+	std::optional<LegendScene> legend_;
 	std::optional<script::Screen> bagPick_;     // the open bag is 376's, for this screen
 	std::optional<std::uint16_t> bagPicked_;    // 376's bag closed with this item, until stepMenusInPlay takes it
 	std::vector<sim::Location> flyTowns_;

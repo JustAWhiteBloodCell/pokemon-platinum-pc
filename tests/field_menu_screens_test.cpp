@@ -450,6 +450,75 @@ void contestRecord(const rom::Image &image) {
 	std::printf("field_menu_test: 278's contest record shows over the field until A\n");
 }
 
+// 763's Spear Pillar scene in play (field-menus.md, The Spear Pillar scene): it covers the field, darkening it over
+// kFieldDark frames; bank 234's two messages start at kFirstMessage, printing in the box and waiting for Confirm at
+// each page; kAfterMessage frames after the last key the scene runs kRunning frames and closes the script's screen.
+void legendScene(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.scripts.screen = script::Screen::Legend;
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	auto textArt = apps::readMessageArt(tree);
+	auto naming = apps::readNamingArt(tree);
+	PT_CHECK(game && menus && textArt && naming);
+	if (!game || !menus || !textArt || !naming) {
+		return;
+	}
+	std::vector<std::string> errors;
+	const auto frame = [&](std::optional<input::Action> a, bool hold = false) {
+		input::Actions pressed, held;
+		if (a) {
+			pressed.set(static_cast<std::size_t>(*a));
+			held.set(static_cast<std::size_t>(*a));
+		}
+		return apps::stepMenusInPlay(*menus, **game, hold ? input::Actions{} : pressed, held, errors);
+	};
+	const auto picture = [&] { return apps::legendPicture(*menus->legend(), naming->font, *textArt); };
+	const auto alphaAt = [](const render::Picture &p, std::size_t x, std::size_t y) {
+		return p.rgba[(y * p.extent.width + x) * render::kRgbaBytes + render::kAlpha];
+	};
+	PT_CHECK((*game)->step({}).has_value() && (*game)->scripts().screen);  // served
+	PT_CHECK(frame(std::nullopt) && menus->legend() && menus->legend()->phase() == apps::LegendPhase::Opening);
+	PT_CHECK(alphaAt(picture(), 0, 0) < render::kOpaque);  // the field shows through as it darkens
+	PT_CHECK(menus->legend()->sceneDarkness() == apps::kLegendBlack);
+	while (menus->legend() && menus->legend()->frame() + 1 < apps::kFirstMessage) {
+		PT_CHECK(frame(input::Action::Confirm));  // keys do nothing before the messages
+	}
+	PT_CHECK(menus->legend()->phase() == apps::LegendPhase::Opening && alphaAt(picture(), 0, 0) == render::kOpaque &&
+			 menus->legend()->sceneDarkness() == 0);
+	PT_CHECK(frame(std::nullopt) && menus->legend()->phase() == apps::LegendPhase::Messages);
+	std::size_t keys = 0;
+	while (menus->legend() && menus->legend()->phase() == apps::LegendPhase::Messages && keys < 20) {
+		if (!menus->legend()->box().printed()) {
+			PT_CHECK(frame(input::Action::Confirm, true));
+			continue;
+		}
+		if (!menus->legend()->waiting()) {
+			PT_CHECK(frame(std::nullopt));
+			continue;
+		}
+		const render::Picture shown = picture();
+		PT_CHECK(alphaAt(shown, 0, 0) == render::kOpaque &&
+				 shown.rgba[((apps::kMessageBoxAt[1] + 24) * apps::kScreenWidth + 24) * render::kRgbaBytes] != 0);  // the paper
+		PT_CHECK(frame(std::nullopt) && menus->legend()->waiting());  // a printed page waits
+		PT_CHECK(frame(input::Action::Confirm));
+		++keys;
+	}
+	PT_CHECK(keys == 3);  // entry 14's page and entry 16's two
+	PT_CHECK(menus->legend() && menus->legend()->phase() == apps::LegendPhase::Running);
+	for (std::uint32_t f = 1; f < apps::kRunning; ++f) {
+		frame(input::Action::Confirm);
+	}
+	PT_CHECK(menus->legend() && (*game)->scripts().screen == script::Screen::Legend);
+	PT_CHECK(frame(std::nullopt) && !menus->legend() && !(*game)->scripts().screen);
+	PT_CHECK(errors.empty());
+	std::printf("field_menu_test: 763's scene prints its two messages and closes on its time\n");
+}
+
 // The Pokédex in play (pokedex-screen.md): given, it is the menu's first entry; Confirm opens the list page over the
 // whole screen, Confirm on Turtwig its entry page, Right its area page, Right again its size page, Left back each time,
 // Cancel goes back to the list and then to the menu. Each page is drawn as dexListPicture, dexEntryPicture,

@@ -1,10 +1,13 @@
 """Command 763, Spear Pillar's scene (script-commands/700-799.md, Command 763), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the script after 73 becomes 763 and a cry; A is held for 4
 frames every 30 frames from frame 100. It logs each member read through the open archive's handle (0x0200723C: r1
-the member) and each palette load (0x02003050: r1 the archive, r2 the member) with its frame, prints the frame of
+the member), each palette load (0x02003050: r1 the archive, r2 the member), each message printed (0x021D46C8: r2 the
+entry of bank 234), each close of the window (0x021D4788) and each change of the top engine's display control and
+master brightness with its frame, prints the frame of
 the cry (the script going on), and writes both screens every 40 frames to .harness/scratch/menu_legend/. Frames count
 from the command. About 2 min. usage: run.sh menu_legend_scene.py ROM
 """
+import struct
 import sys
 from pathlib import Path
 
@@ -14,7 +17,8 @@ from nds import ROOT, Nds  # noqa: E402
 from script_commands import words  # noqa: E402
 
 LEGEND, CRY = 763, 76
-MEMBER_READ, PALETTE_LOAD = 0x0200723C, 0x02003050
+MEMBER_READ, PALETTE_LOAD, PRINT, CLOSE = 0x0200723C, 0x02003050, 0x021D46C8, 0x021D4788
+DISPCNT, MASTER_BRIGHT = 0x04000000, 0x0400006C  # the top engine's display control and brightness
 FRAMES, PRESS_FROM, PRESS_EVERY, PRESS_HELD, SHOT_EVERY = 2000, 100, 30, 4, 40
 OUT = ROOT / ".harness/scratch/menu_legend"
 
@@ -36,21 +40,26 @@ def main() -> int:
     nds.hook("exec", MEMBER_READ, lambda a, s: print(f"frame {frame[0]}: member {nds.register('r1')}", flush=True))
     nds.hook("exec", PALETTE_LOAD, lambda a, s: print(
         f"frame {frame[0]}: palette archive {nds.register('r1')} member {nds.register('r2')}", flush=True))
+    nds.hook("exec", PRINT, lambda a, s: print(f"frame {frame[0]}: prints entry {nds.register('r2')}", flush=True))
+    nds.hook("exec", CLOSE, lambda a, s: print(f"frame {frame[0]}: closes the window", flush=True))
     nds.hold("a")
     nds.run(4)
     nds.hold()
+    last = None
     for f in range(FRAMES):
         frame[0] = f
         if f >= PRESS_FROM and f % PRESS_EVERY == 0:
             nds.hold("a")
         elif f >= PRESS_FROM and f % PRESS_EVERY == PRESS_HELD:
             nds.hold()
-        if f % SHOT_EVERY == 0:
-            nds.run(1, render=1)
+        shot = f % SHOT_EVERY == 0
+        regs = struct.unpack("<IH", nds.run(1, render=1 if shot else 0, trace=[(DISPCNT, 4), (MASTER_BRIGHT, 2)])[0])
+        if regs != last:
+            print(f"frame {f}: display control {regs[0]:#x}, master brightness {regs[1]:#x}", flush=True)
+            last = regs
+        if shot:
             nds.screenshot(str(OUT / f"{f:04}_top.png"), "top")
             nds.screenshot(str(OUT / f"{f:04}_bottom.png"), "bottom")
-        else:
-            nds.run(1)
         if cry:
             break
     print(f"the cry at frame {cry[0]}" if cry else f"no cry in {FRAMES} frames")

@@ -256,6 +256,7 @@ void playersRom() {
 	groupName(*image);
 	geonet(*image);
 	contestRecord(*image);
+	legendScene(*image);
 	hatchInPlay(*image, false);
 	hatchInPlay(*image, true);
 	contestInPlay(*image);

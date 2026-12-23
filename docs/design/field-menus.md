@@ -13,8 +13,9 @@ The README counts the screens `script::Screen` names (19) that play draws and se
 579's word and 580's two words (the same screen), 299's autograph, 428's hatch, 176's game clear, 548's
 move-learning screen, 171's boxes in modes 0 and 1 ([boxes](boxes.md)), 170's Town Map to look at
 ([town-map](town-map.md), In play) and 376's two bags, for a mulch and for a berry ([pocket-screen](pocket-screen.md),
-Picking for a script), 541's group name (The group name), 517's Geonet (Geonet) and 278's contest record (The contest record), 15. `apps::serveAtOnce` closes the others
-in the frame they open.
+Picking for a script), 541's group name (The group name), 517's Geonet (Geonet), 278's contest record (The contest
+record) and 763's Spear Pillar scene (The Spear Pillar scene, its 3D view not drawn), 16. `apps::serveAtOnce` closes
+the others in the frame they open.
 
 Positions are on the DS's upper screen, in 8-pixel tiles of BG layer 3. Where a claim says `likely`, it is the explainer
 session's reading of the game's code, not run here.
@@ -1010,6 +1011,18 @@ read the layout from overlay 6's tables (`likely`); the screenshot `tools/harnes
 with counts 1-404 written to section 33 matches `contestRecordPicture` at 0 px inside the frame, compared by hand in
 5-bit colour.
 Nothing is written. `field_menu_test` opens and closes it in play and checks a count's cell.
+
+### The Spear Pillar scene
+
+Command 763 (script-commands/700-799.md, Command 763), at Spear Pillar, covers the field with its scene until it ends
+on its own (`field_menu_legend.cpp`). The field darkens to black over 10 frames; the scene stays black to frame 51 and
+lightens to frame 73; at frame 193 bank 234's entry 14 prints in the field's message box at the player's text speed,
+then entry 16; each page waits for A or B, and a message's box stays 24 frames after its last key before the next
+starts. 1,215 frames after the last box the scene ends and the script goes on. These are the harness's frames
+(`tools/harness/menu_legend_scene.py`: the print routine, the window's close, master brightness and the display
+control logged every frame). The scene's 3D view (the pillars, the player, Dialga's and Palkia's figures and their
+light) is not drawn: black stands for it (O245). Nothing is written, and neither generator moves.
+`field_menu_test` runs it in play from open to close: its fade, its three keys and its time.
 
 ## Signboard
 
