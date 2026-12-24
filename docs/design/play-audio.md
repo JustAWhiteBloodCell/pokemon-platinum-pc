@@ -82,6 +82,24 @@ volume (it squares its volumes); a new voice on the player starts at its own vol
 the scale on Route 201's music. Not checked: the bedroom's TV in play against the game's samples, and a 643 that
 repeats the last one asked for, which the cue does not carry again.
 
+### Command 87
+
+A sequence 87 plays (player 7) becomes the current music while the field's plays on beneath it (`confirmed` by
+`tools/harness/audio_seventh.py`, from the test-bed script: the sequence players, their fade levels and the current
+music, 0x021BEB04, each frame, with 1200 over the house's 1004):
+
+- 84 and 85 fade it and not the field's. The level moves in a straight line: 16, 33, 49, 66, 82 and 100% of full at
+  10 to 60 frames of an 85 whose count is 30.
+- 81 stops it, and the field's plays on. All five in the ROM (file 211) are stopped this way.
+- 80 and 82 start the field's music and leave it playing, no longer the current music; but an 82 after an 81 that
+  stopped the field's, which loads its data again, ends 87's too.
+- 74 stops it, though it stays the current music.
+- A warp to a zone with other music fades it out over about 78 frames and then ends both.
+
+`ScriptState::musicOver` keeps it, and `AudioCue::over` its volume. In play another zone stops it at once, with no
+fade; no script in the ROM leaves the zone while it plays. Not copied: an 84 in the same frame as the 87 silences it at
+once (`confirmed` by the same run), which no script does either.
+
 ## What the game plays
 
 `tools/harness/audio_play.py` logs the game's sequence players frame by frame: 16 of 0x44 bytes from 0x021CAF90,

@@ -348,7 +348,7 @@ inline constexpr std::uint32_t fadeFrames(const Fade &f) { return 2u * f.steps *
 
 // The game's sound players (the archive's players 0-7) and their clock (docs/re/sound.md, Length).
 inline constexpr std::size_t kSoundPlayers = 8;
-inline constexpr std::uint8_t kJinglePlayer = 2, kCryPlayer = 0;
+inline constexpr std::uint8_t kJinglePlayer = 2, kCryPlayer = 0, kMusicOverPlayer = 7;
 // A sequence's first update comes this many updates after the frame that asks for it.
 inline constexpr std::uint32_t kSoundStartUpdates = 2;
 // Updates left for a sequence that never ends.

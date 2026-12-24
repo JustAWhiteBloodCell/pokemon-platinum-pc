@@ -213,8 +213,13 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 	cue.sounds.insert(cue.sounds.end(), more.begin(), more.end());
 	cue.paused = game.scripts().musicPaused;
 	cue.mono = sim::options::fromWord(game.scripts().options).at(sim::options::Row::Sound) == kSoundMono;
-	cue.volume = static_cast<std::uint8_t>(script::volumeNow(game.scripts().musicVolume) * game.scripts().fieldVolume /
-											script::fullVolume);
+	const std::uint8_t faded = script::volumeNow(game.scripts().musicVolume);
+	cue.volume = game.scripts().fieldVolume;
+	if (const auto over = game.scripts().musicOver) {
+		cue.over = script::SequenceVolume{*over, faded};
+	} else {
+		cue.volume = static_cast<std::uint8_t>(faded * cue.volume / script::fullVolume);
+	}
 	if (game.scripts().sequenceVolume != sequenceVolume_) {
 		sequenceVolume_ = game.scripts().sequenceVolume;
 		cue.sequenceVolume = sequenceVolume_;
@@ -317,6 +322,7 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 		}
 	}
 	volume_ = cue.volume;
+	over_ = cue.over;
 	if (cue.stopped || cue.restart) {
 		field_.reset();
 		music_.reset();
@@ -464,7 +470,8 @@ Result<void> GameAudio::render(std::span<std::int16_t> stereo) {
 	}
 	for (auto it = sounds_.begin(); it != sounds_.end() && out;) {
 		Voice &v = *it->second;
-		out = add(v, sum, 1.0);
+		const bool faded = over_ && over_->sequence == v.sequence;
+		out = add(v, sum, faded ? static_cast<double>(over_->volume) / script::fullVolume : 1.0);
 		const std::uint64_t rendered = stereo.size() / 2;
 		movePan(v, rendered);
 		const bool cut = v.cutOff != 0 && v.cutOff <= rendered;

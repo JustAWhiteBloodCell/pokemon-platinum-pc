@@ -73,6 +73,8 @@ struct AudioCue {
 	bool paused = false;                  // a jingle holds the field's music (78 until 79)
 	bool stopped = false;                 // a script stopped the field's music (81); a later `music` starts it anew
 	std::uint8_t volume = script::fullVolume;  // the field music's volume from the scripts (84, 85 and 819), 0-127
+	// The sequence 87 plays as the current music, and the volume 84 and 85 give it (play-audio.md, Command 87)
+	std::optional<script::SequenceVolume> over{};
 	bool restart = false;  // a script starts the field's music again from its beginning (82)
 	std::uint16_t fadeOut = 0;  // frames the field's music fades out over, then stops; 0 for none
 	// A volume 643 asked for since the last cue, for the player of its sequence (play-audio.md, Volume)
@@ -208,6 +210,7 @@ private:
 	bool paused_ = false;
 	bool mono_ = false;
 	std::uint8_t volume_ = script::fullVolume;
+	std::optional<script::SequenceVolume> over_;  // the cue's
 	std::uint64_t fadeLeft_ = 0, fadeTotal_ = 0;  // in samples, while the field's music fades out
 	std::vector<std::int16_t> scratch_;
 };

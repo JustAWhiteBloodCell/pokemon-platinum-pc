@@ -2,7 +2,54 @@
 
 #include "script_test_parts.h"
 
+namespace {
+
+// 87's sequence is the current music: 81 stops it and not the field's, which the next 81 stops; 80 and 82 leave it
+// playing and make the field's current again (tools/harness/audio_seventh.py). One on another player is not played.
+void currentMusic() {
+	const auto commands = script::Commands::engine();
+	constexpr std::uint16_t kPlayOver = 87, kPlayMusic = 80, kEndless = 1200, kEffect = 1155, kMusic = 1098;
+	script::Input in;
+	in.soundOf = [](std::uint16_t n) -> rom::Result<std::optional<script::SoundLength>> {
+		const std::uint8_t player = n == kEndless ? script::kMusicOverPlayer : n == kMusic ? 1 : 2;
+		return script::SoundLength{player, std::nullopt};
+	};
+	const auto ran = [&](auto write) {
+		Builder b(1);
+		b.entry(0);
+		write(b);
+		b.op(cmd::end);
+		const Blob f = b.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(f), {0, 0, 0}) && script::step(s, commands, one(f), in) && s.contexts.empty());
+		return s;
+	};
+	const auto over = ran([&](Builder &b) { b.op(kPlayOver).u16(kEndless); });
+	PT_CHECK(over.musicOver == kEndless && over.sounds.size() == 1 && script::load(script::save(over)) == over);
+	PT_CHECK(!ran([&](Builder &b) { b.op(kPlayOver).u16(kEffect); }).musicOver);
+	const auto stopped = ran([&](Builder &b) { b.op(kPlayOver).u16(kEndless).op(stopMusic).u16(0); });
+	PT_CHECK(!stopped.musicOver && !stopped.musicStopped && stopped.sounds.empty());
+	PT_CHECK(stopped.soundsStopped == std::vector{kEndless} && stopped.playing[script::kMusicOverPlayer] == 0);
+	PT_CHECK(ran([&](Builder &b) { b.op(kPlayOver).u16(kEndless).op(stopMusic).u16(0).op(stopMusic).u16(0); }).musicStopped);
+	const auto reloaded = ran([&](Builder &b) { b.op(stopMusic).u16(0).op(kPlayOver).u16(kEndless).op(restartMusic); });
+	PT_CHECK(!reloaded.musicOver && reloaded.playing[script::kMusicOverPlayer] == 0 && !reloaded.musicStopped);
+	for (const bool set : {false, true}) {
+		const auto left = ran([&](Builder &b) {
+			b.op(kPlayOver).u16(kEndless);
+			if (set) {
+				b.op(kPlayMusic).u16(kMusic);
+			} else {
+				b.op(restartMusic);
+			}
+		});
+		PT_CHECK(!left.musicOver && left.soundsStopped.empty() && left.playing[script::kMusicOverPlayer] != 0);
+	}
+}
+
+}  // namespace
+
 void flow1() {
+	currentMusic();
 	Builder f(2);
 	f.entry(0);
 	f.op(setNumber).u16(0x4000).u16(5);

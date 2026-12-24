@@ -554,6 +554,8 @@ inline constexpr std::size_t kCommandsPerFrame = 4096;
 
 // Sound `length` starts on its player, ending the one there (docs/re/sound.md, Length).
 Result<void> startSound(ScriptState &state, const SoundLength &length);
+// The sequence 87 plays as the current music stops, if there is one (play-audio.md, Command 87).
+void stopMusicOver(ScriptState &state);
 // Sound `n` is heard this frame, and starts on its player when `input` knows its length.
 Result<void> askSound(ScriptState &state, const Input &input, std::uint16_t n);
 

@@ -81,6 +81,8 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.musicStopped ? 1 : 0, 1);
 	put(out, s.music ? 1 : 0, 1);
 	put(out, s.music.value_or(0), 2);
+	put(out, s.musicOver ? 1 : 0, 1);
+	put(out, s.musicOver.value_or(0), 2);
 	put(out, s.heldMusic, 2);
 	put(out, s.slopeRide ? 1 : 0, 1);
 	put(out, s.section12Mark ? 1 : 0, 1);
@@ -257,6 +259,14 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 	}
 	if (ownMusic == 1) {
 		s.music = sequence;
+	}
+	const auto over = r.get(1);
+	const auto overSequence = static_cast<std::uint16_t>(r.get(2));
+	if (over > 1 || (over == 0 && overSequence != 0)) {
+		return fail("the script state has a bad music over the field's");
+	}
+	if (over == 1) {
+		s.musicOver = overSequence;
 	}
 	s.heldMusic = static_cast<std::uint16_t>(r.get(2));
 	if (const auto slope = r.get(1); slope > 1) {

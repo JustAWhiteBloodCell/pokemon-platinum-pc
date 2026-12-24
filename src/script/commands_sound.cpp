@@ -109,7 +109,11 @@ Result<Flow> onUnfadeMusic(Machine &m) {
 // 82 (script-commands/000-099.md, Command 82): full volume, with a running fade's countdown kept.
 Result<Flow> onRestartMusic(Machine &m) {
 	ScriptState &s = m.state();
+	if (s.musicStopped) {
+		stopMusicOver(s);  // the game loads the field music's data again, which ends 87's sequence
+	}
 	s.musicStopped = false;
+	s.musicOver.reset();
 	s.musicVolume.from = s.musicVolume.to = fullVolume;
 	++s.musicStarts;
 	return Flow::Continue;
@@ -117,7 +121,6 @@ Result<Flow> onRestartMusic(Machine &m) {
 
 // 87 (script-commands/000-099.md, Command 87): its number is read as it is, never as a variable.
 Result<Flow> onPlayOnPlayer7(Machine &m) {
-	constexpr std::uint8_t kOnlyPlayer = 7;
 	auto n = m.u16();
 	if (!n) {
 		return std::unexpected(n.error());
@@ -129,10 +132,11 @@ Result<Flow> onPlayOnPlayer7(Machine &m) {
 	if (!length) {
 		return fail(length.error().message);
 	}
-	if (!*length || (*length)->player != kOnlyPlayer) {
+	if (!*length || (*length)->player != kMusicOverPlayer) {
 		return Flow::Continue;
 	}
 	m.state().sounds.push_back(*n);
+	m.state().musicOver = *n;
 	if (auto started = startSound(m.state(), **length); !started) {
 		return std::unexpected(started.error());
 	}
@@ -161,6 +165,7 @@ Result<Flow> onPlayMusic(Machine &m) {
 								(*length)->player));
 	}
 	m.state().music = *n;
+	m.state().musicOver.reset();
 	return Flow::Continue;
 }
 
@@ -199,12 +204,17 @@ Result<Flow> onWaitJingle(Machine &m) {
 	return Flow::Yield;
 }
 
-// 81 (script-commands/000-099.md, Command 81): its operand is read and not used.
+// 81 (script-commands/000-099.md, Command 81): its operand is read and not used. The current music stops: 87's while
+// it is that, and the field's plays on.
 Result<Flow> onStopMusic(Machine &m) {
 	if (auto unused = m.u16(); !unused) {
 		return std::unexpected(unused.error());
 	}
-	m.state().musicStopped = true;
+	if (m.state().musicOver) {
+		stopMusicOver(m.state());
+	} else {
+		m.state().musicStopped = true;
+	}
 	return Flow::Continue;
 }
 
@@ -312,6 +322,15 @@ Result<Flow> onSlopeRide(Machine &m) {
 }
 
 }  // namespace
+
+void stopMusicOver(ScriptState &state) {
+	if (state.musicOver) {
+		std::erase(state.sounds, *state.musicOver);  // started in this very step
+		state.soundsStopped.push_back(*state.musicOver);
+		state.playing[kMusicOverPlayer] = 0;
+		state.musicOver.reset();
+	}
+}
 
 void addSoundCommands(Commands &c) {
 	c.set(Command::Bike, onBike);

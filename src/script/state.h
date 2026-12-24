@@ -264,6 +264,9 @@ struct ScriptState {
 	bool musicStopped = false;
 	// The sequence 80 plays as the field's music, for whoever plays music, until the player is in another zone.
 	std::optional<std::uint16_t> music;
+	// The sequence 87 plays, while it is the current music, which 81 stops and 84 and 85 fade in place of the field's:
+	// until 81, 80, 82 or another zone (play-audio.md, Command 87).
+	std::optional<std::uint16_t> musicOver;
 	// The music 703 holds in place of the zone's (the game keeps it in the location block's + 0x64; script-commands/
 	// 700-799.md, Command 703), 0 for none, until the next zone entry. Not put in the save: the zone's field start
 	// runs 703 again after a Continue.

@@ -45,6 +45,7 @@ namespace {
 void zoneMusicStarts(script::ScriptState &scripts) {
 	scripts.musicStopped = false;
 	scripts.music.reset();
+	script::stopMusicOver(scripts);
 }
 
 }  // namespace

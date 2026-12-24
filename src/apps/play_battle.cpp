@@ -133,6 +133,7 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 	if (state.zone != state_.zone) {
 		scripts.musicStopped = false;  // the new zone's music starts (script-commands/000-099.md, Commands 80 and 81)
 		scripts.music.reset();
+		script::stopMusicOver(scripts);
 	}
 	state_ = std::move(state);
 	scripts_ = std::move(scripts);

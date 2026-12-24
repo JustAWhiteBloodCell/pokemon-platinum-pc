@@ -78,6 +78,20 @@ void music2(const fs::Tree &tree, std::uint16_t first, std::uint16_t second) {
 	silent.volume = 0;
 	PT_CHECK(f && f->hear(silent) && f->render(faded) && std::ranges::all_of(faded, [](std::int16_t v) { return v == 0; }));
 	PT_CHECK(f->hear({first, 0, std::nullopt, {}}) && f->render(back) && fresh->render(along) && back == along);
+	// 87's sequence takes that volume in place of the field's music, which plays on.
+	{
+		constexpr std::uint16_t kOver = 1200;
+		auto both = apps::GameAudio::create(tree), alone = apps::GameAudio::create(tree);
+		std::vector<std::int16_t> mixed(second1), field(second1), louder(second1);
+		apps::AudioCue on{first, 0, std::nullopt, {kOver}};
+		on.over = script::SequenceVolume{kOver, 0};
+		PT_CHECK(both && alone && both->hear(on) && both->render(mixed));
+		PT_CHECK(alone->hear({first, 0, std::nullopt, {}}) && alone->render(field) && mixed == field);
+		on.sounds.clear();
+		on.over->volume = script::fullVolume;
+		PT_CHECK(both->hear(on) && both->render(louder) && alone->render(field) && louder != field);
+		PT_CHECK(both->playing(script::kMusicOverPlayer) == kOver);
+	}
 	// A restart (82) plays the music from its beginning again.
 	apps::AudioCue again{first, 0, std::nullopt, {}};
 	again.restart = true;
