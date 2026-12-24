@@ -267,10 +267,10 @@ inline Blob syntheticModelFile() {
 }
 
 // One joint: translation x a 16-bit track, y and z constant; rotation a track of pivot and matrix indices; no scale.
-// Frame count 3.
-inline Blob syntheticAnimationFile() {
+// Frame count 3. Another `tag` leaves parts out, and the bytes after what it names are not read.
+inline Blob syntheticAnimationFile(std::uint32_t tag = 8u << 1 | 8u << 2 | 0x200) {
 	Blob joint;
-	append32(joint, 0u << 24 | 8u << 1 | 8u << 2 | 0x200);  // y, z constant (bits 4, 5); no scale (bit 9)
+	append32(joint, tag);                                      // by default y, z constant (bits 4, 5); no scale (bit 9)
 	append32(joint, 1u << 29 | 3u << 16);                      // x: a 16-bit track
 	append32(joint, 0);                                        // offset, set below
 	append32(joint, 0x2000);                                   // y

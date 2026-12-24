@@ -431,7 +431,7 @@ Result<std::vector<Matrix>> pose(const Mesh &mesh, const formats::JointAnimation
 	for (const NodeLink &link : mesh.links) {
 		formats::Transform local = mesh.rest[link.node];
 		if (animation != nullptr) {
-			auto sampled = animation->sample(link.node, frame, local);
+			auto sampled = animation->sample(link.node, frame);
 			if (!sampled) {
 				return std::unexpected(sampled.error());
 			}

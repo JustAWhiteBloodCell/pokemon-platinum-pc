@@ -20,9 +20,9 @@ public:
 	const std::string &name() const { return name_; }
 	std::uint16_t frames() const { return frames_; }
 	std::size_t joints() const { return joints_.size(); }
-	// Joint i's transform at a frame (taken modulo the frame count), its parts that the animation leaves alone taken
-	// from `rest`. Nothing if the joint is not animated.
-	[[nodiscard]] Result<std::optional<Transform>> sample(std::size_t joint, std::uint32_t frame, const Transform &rest) const;
+	// Joint i's transform at a frame (taken modulo the frame count), with no translation, no rotation and scale 1
+	// where the animation has no such part (animations-3d.md, Joints). Nothing if the animation has no joint i.
+	[[nodiscard]] Result<std::optional<Transform>> sample(std::size_t joint, std::uint32_t frame) const;
 
 private:
 	// A value for each frame, or one for all.
@@ -35,7 +35,6 @@ private:
 		Bytes values;            // when not: one value (and inverse) a frame
 	};
 	struct Joint {
-		bool animated = false;
 		std::array<Track, 3> translation, scale;
 		Track rotation;
 	};

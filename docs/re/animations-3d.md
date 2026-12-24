@@ -13,7 +13,7 @@ shows it ([field-moves.md](field-moves.md), Break).
 The container is the one in [models.md](models.md#the-container): a `BCA0` file has version 1 and one block, `JNT0`,
 which holds a dictionary of animations (4-byte entries: the animation's offset from the block's start). Always one
 animation. `confirmed`. An animation moves a model's nodes: for each node and each frame, a translation, a rotation and
-a scale that replace the node's own. That they replace rather than add to it is a `guess`.
+a scale that replace the node's own (`confirmed`, Joints).
 
 ## Animation header
 
@@ -33,12 +33,12 @@ table, the matrix table, then track data, which ends the block (or 2 bytes befor
 ## Joints
 
 A joint starts with a 32-bit tag. Its top byte is the joint's own index, so joint i moves node i of the model
-(`confirmed` that it is the index; that it names the node is a `guess`). Bits, `confirmed` that the parts named add
+(`confirmed`). Bits, `confirmed` that the parts named add
 up to exactly the joint's data and that bits 2, 7, 10 and 14-23 are always zero:
 
 | Bit | Meaning |
 |---|---|
-| 0 | No data: the joint is not animated |
+| 0 | No data: none of the three parts |
 | 1 | No translation |
 | 3, 4, 5 | Translation x, y, z is constant: 4 bytes, the value. Else a track: 8 bytes |
 | 6 | No rotation |
@@ -46,7 +46,14 @@ up to exactly the joint's data and that bits 2, 7, 10 and 14-23 are always zero:
 | 9 | No scale |
 | 11, 12, 13 | Scale x, y, z is constant: 8 bytes, the value and its inverse. Else a track: 8 bytes |
 
-A part that is absent keeps the node's own value (`guess`).
+A part that is absent is none: no translation, no rotation, scale 1. The node's own value is not taken. `confirmed`:
+`tools/harness/model_joint_parts.py` takes away one part at a time, in RAM, from a joint of three buildings whose nodes
+have their own (424 the translation, 540 the rotation, 213 the scale). Each picture is the one with the part constant at
+none, pixel for pixel, and differs from the one with the node's own value. Bit 0 does the same for all three.
+
+No model that play draws moves by it (a scan of the ROM on 2026-12-23, not a checker). In each of the 82 pairs of a
+building and a joint animation that bm_anime_list.narc names, a part that is absent is none in the node too, and so in
+the other archives whose joint animations play draws (hiden_effect, ev_pokeselect, titledemo).
 
 ## Tracks
 

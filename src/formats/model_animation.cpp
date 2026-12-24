@@ -305,7 +305,6 @@ Result<JointAnimation> JointAnimation::readFile(Bytes file) {
 		Joint joint;
 		std::size_t p = *offset + 4;
 		if ((*tag & 1) == 0) {
-			joint.animated = true;
 			Result<void> ok;
 			for (std::size_t k = 0; k < 3 && ok && (*tag & 2) == 0; ++k) {
 				ok = track(p, (*tag & 8u << k) != 0, false, joint.translation[k], false);
@@ -369,8 +368,8 @@ Result<std::array<std::int32_t, 9>> JointAnimation::rotation(std::uint16_t index
 	return m;
 }
 
-Result<std::optional<Transform>> JointAnimation::sample(std::size_t index, std::uint32_t frame, const Transform &rest) const {
-	if (index >= joints_.size() || !joints_[index].animated) {
+Result<std::optional<Transform>> JointAnimation::sample(std::size_t index, std::uint32_t frame) const {
+	if (index >= joints_.size()) {
 		return std::optional<Transform>();
 	}
 	const Joint &joint = joints_[index];
@@ -383,7 +382,7 @@ Result<std::optional<Transform>> JointAnimation::sample(std::size_t index, std::
 		const std::size_t o = f * (track.half ? 2u : 4u) * (track.scale ? 2u : 1u);
 		return track.half ? static_cast<std::int16_t>(rom::le16(track.values, o)) : static_cast<std::int32_t>(rom::le32(track.values, o));
 	};
-	Transform t = rest;
+	Transform t;
 	for (std::size_t k = 0; k < 3; ++k) {
 		if (joint.translation[k].present) {
 			t.translation[k] = at(joint.translation[k]);

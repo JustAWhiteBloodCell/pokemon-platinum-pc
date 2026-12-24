@@ -73,20 +73,19 @@ void animation() {
 		return;
 	}
 	PT_CHECK(anim->name() == "walk" && anim->frames() == 3 && anim->joints() == 1);
-	const formats::Transform rest;
 	for (std::uint32_t frame = 0; frame < 4; ++frame) {
-		auto t = anim->sample(0, frame, rest);
+		auto t = anim->sample(0, frame);
 		PT_CHECK(t && t->has_value());
 		if (!t || !*t)
 			continue;
 		const std::int32_t x = 0x100 * static_cast<std::int32_t>(frame % 3 + 1);
 		PT_CHECK(((*t)->translation == std::array<std::int32_t, 3>{x, 0x2000, -0x2000}));
-		PT_CHECK((*t)->scale == rest.scale);
+		PT_CHECK((*t)->scale == formats::Transform().scale);
 		const auto quarter = std::array<std::int32_t, 9>{formats::kOne, 0, 0, 0, 0, formats::kOne, 0, -formats::kOne, 0};
 		const auto nearIdentity = std::array<std::int32_t, 9>{4095, 0, 0, 0, 4095, 0, 0, 0, 4094};  // 4095 * 4095 / 4096
 		PT_CHECK((*t)->rotation == (frame % 3 == 1 ? nearIdentity : quarter));
 	}
-	auto missing = anim->sample(5, 0, rest);
+	auto missing = anim->sample(5, 0);
 	PT_CHECK(missing && !missing->has_value());
 }
 
@@ -161,7 +160,7 @@ void truncatedAndCorrupt() {
 			if (anim)
 				for (std::uint32_t f = 0; f < anim->frames(); ++f)
 					for (std::size_t j = 0; j < anim->joints() + 1; ++j)
-						(void)anim->sample(j, f, {});
+						(void)anim->sample(j, f);
 			return anim.has_value();
 		};
 		PT_CHECK(parse(good));
@@ -209,6 +208,20 @@ void converts() {
 		const auto &m = (*world)[0];
 		PT_CHECK(m[12] == 1 && m[13] == 2 && m[14] == -1 && m[15] == 1);
 		PT_CHECK(m[0] == 0 && m[8] == -1 && m[2] == 1 && m[5] == 1);
+	}
+
+	// An animation's joint without a part has none: it does not keep the node's translation and turn.
+	constexpr std::uint32_t kNoData = 0x1, kNoParts = 0x2 | 0x40 | 0x200;
+	for (const std::uint32_t tag : {kNoData, kNoParts}) {
+		const Blob animationFile = test::syntheticAnimationFile(tag);
+		auto still = formats::JointAnimation::readFile(animationFile);
+		PT_CHECK(still.has_value());
+		if (!still)
+			continue;
+		auto posed = convert::pose(*mesh, &*still, 0);
+		PT_CHECK(posed && posed->size() == 1);
+		if (posed)
+			PT_CHECK(((*posed)[0] == convert::Matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}));
 	}
 
 	// Saved and loaded whole; any cut refused.
@@ -302,7 +315,7 @@ void playersRom() {
 			++animations;
 			for (std::uint32_t f = 0; f < anim->frames(); ++f, ++frames)
 				for (std::size_t j = 0; j < anim->joints(); ++j)
-					if (!anim->sample(j, f, {}))
+					if (!anim->sample(j, f))
 						++failed;
 		} else if (tag == "BMA0") {
 			formats::MaterialAnimation::readFile(d) ? ++materialAnims : ++failed;
