@@ -6,6 +6,7 @@
 #include <limits>
 #include <string>
 
+#include "sim/battle/constants.h"
 #include "sim/options.h"
 
 namespace pt::apps {
@@ -230,6 +231,10 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 		cue.stoppedSounds = game.heard().stopped;
 		for (const std::uint16_t species : game.heard().cries) {
 			cue.cries.push_back({species});
+			if (species == sim::battle::kChatot && !game.scripts().chatter.empty()) {
+				cue.cries.back().recorded = game.scripts().chatterRate;
+				cue.recording = game.scripts().chatter;
+			}
 		}
 		movedSounds(s, cue);
 	}
@@ -254,6 +259,18 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 	ride_ = s.ride;
 	fall_ = s.fall;
 	return cue;
+}
+
+void AudioCues::addBattleCries(const Game &game, std::span<const Cry> cries, AudioCue &cue) {
+	constexpr std::array<std::uint8_t, 5> kRecordedModes{0, 1, 5, 11, 12};
+	for (Cry cry : cries) {
+		if (cry.species == sim::battle::kChatot && cry.pan == kCryPanPlayer && !game.scripts().chatter.empty() &&
+			std::ranges::contains(kRecordedModes, cry.mode)) {
+			cry.recorded = audio::kPlainRate;
+			cue.recording = game.scripts().chatter;
+		}
+		cue.cries.push_back(cry);
+	}
 }
 
 Result<GameAudio> GameAudio::create(const fs::Tree &tree) {
@@ -404,6 +421,12 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 		}
 	}
 	for (const Cry &c : cue.cries) {
+		if (c.recorded != 0) {
+			if (!recorded_) {
+				recorded_.emplace(cue.recording, c.recorded, static_cast<std::int8_t>(c.pan / 2));
+			}
+			continue;
+		}
 		if (auto started = start(cry(c)); !started) {
 			return started;
 		}
@@ -501,6 +524,13 @@ Result<void> GameAudio::render(std::span<std::int16_t> stereo) {
 		const bool cut = v.cutOff != 0 && v.cutOff <= rendered;
 		v.cutOff = v.cutOff == 0 ? 0 : v.cutOff - std::min(v.cutOff, rendered);
 		it = v.sound->finished() || cut || !out ? sounds_.erase(it) : std::next(it);
+	}
+	if (recorded_) {
+		recorded_->setMono(mono_);
+		recorded_->add(sum);
+		if (recorded_->finished()) {
+			recorded_.reset();
+		}
 	}
 	for (std::size_t i = 0; i < sum.size(); ++i) {
 		stereo[i] = static_cast<std::int16_t>(std::clamp<std::int32_t>(sum[i], std::numeric_limits<std::int16_t>::min(),

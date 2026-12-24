@@ -267,7 +267,7 @@ target_link_libraries(pt_save_edit PRIVATE pt_save)
 # The sound archive, and the offline sequence player (docs/re/sound.md). Set PT_ROM to read and play all of it.
 add_library(pt_sound STATIC src/formats/sound.cpp)
 target_link_libraries(pt_sound PUBLIC pt_rom)
-add_library(pt_audio STATIC src/audio/player.cpp)
+add_library(pt_audio STATIC src/audio/player.cpp src/audio/recording.cpp)
 target_link_libraries(pt_audio PUBLIC pt_sound)
 add_executable(sound_test tests/sound_test.cpp)
 target_link_libraries(sound_test PRIVATE pt_sound pt_fs)

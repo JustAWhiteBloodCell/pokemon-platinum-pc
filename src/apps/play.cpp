@@ -544,6 +544,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.coins = save.coins;
 	options.scripts.swarmsStarted = save.swarmsStarted != 0;
 	options.scripts.gardenPicks = save.gardenPicks;
+	options.scripts.chatter = save.chatter;
 	auto watch = script::watch::readSection(save.watch);
 	if (!watch) {
 		return std::unexpected(rom::Error{"the save's Pokétch section has bytes the game never writes"});

@@ -60,6 +60,8 @@ void saveAndLoad() {
 	s.moves = {script::MoveRequest{4, {{12, 2}, {1, 1}}}, script::MoveRequest{255, {}}};
 	s.moving = 3;
 	s.trainerMusic = 300;
+	s.chatter.assign(script::kChatterBytes, 0x7A);
+	s.chatterRate = 0x8123;
 	s.battle = script::BattleRequest{5, 9, 14};
 	s.battleResult = 2;
 	s.windowOpen = true;

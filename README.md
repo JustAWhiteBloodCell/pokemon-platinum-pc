@@ -55,7 +55,7 @@ Most of the others were found by reading the code and wait for a test.
 | 🟡 | Menus | 16 of 19 screens scripts open | Field, list and choice menus; party, bag, mart, save, naming and Town Map screens; scratch cards, hatching, tutors, Hall of Fame, credits ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | 6 of 7 screens | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | 38 of 38 sections | 30 read and written, each block from the copy the game loads; 8 that need link play or Wi-Fi kept as they are; play adds nothing to the journal or TV yet ([saves](docs/re/saves.md)) |
-| 🟡 | Sound | 26 of 27 kinds of sound | Music by place, time and story, trainers' own and victory music, the low HP alarm, cries, field and move sounds ([play audio](docs/design/play-audio.md)) |
+| 🟡 | Sound | 27 of 27 kinds of sound | Music by place, time and story, trainers' own and victory music, the low HP alarm, cries, field and move sounds ([play audio](docs/design/play-audio.md)) |
 | 🟡 | Field moves | 12 of 12 moves | Surf, Rock Climb, Waterfall, Strength, Cut and Rock Smash, every party screen move with its spins and fades, Fly by the town map ([field moves](docs/design/field-moves.md), [town map](docs/design/town-map.md)) |
 | 🟡 | Pokédex | 6 of 6 pages | Lists, records and unlocks as the game's; all six pages drawn, in play too; no lower screen ([screen](docs/design/pokedex-screen.md)) |
 | 🟡 | Contests | 4 of 5 parts played with the keys | Visual, Dance, Acting and the results score as the game's, on a screen of our own; the hall's script stops before the stage ([contest](docs/design/contest.md)) |

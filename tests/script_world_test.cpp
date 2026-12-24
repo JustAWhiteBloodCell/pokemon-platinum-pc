@@ -467,6 +467,15 @@ void soundWaits() {
 	PT_CHECK(!after([](Builder &b) { b.op(playCry).u16(9).u16(0); }, input));
 	PT_CHECK(!after([](Builder &b) { b.op(waitCry); }, script::Input{}));
 	PT_CHECK(after([](Builder &b) { b.op(playCry).u16(25).u16(0); }, script::Input{}) == 0);
+	// With a recording, Chatot's cry is a second long and draws once from the field generator (audio_chatot_cry.py).
+	const auto chatot = [](Builder &b) { b.op(playCry).u16(script::kChatotSpecies).u16(0).op(waitCry); };
+	script::ScriptState recorded;
+	recorded.chatter.assign(script::kChatterBytes, 0xF0);
+	script::Input field = input;
+	field.fieldSeed = 1;
+	PT_CHECK(after(chatot, field, recorded) == 63);
+	PT_CHECK(after(chatot, field) == 15);
+	PT_CHECK(!after(chatot, input, recorded));  // no generator to draw from
 	// Errors: no lengths given, a sequence that cannot be read, a player past the last, a jingle that does not exist.
 	PT_CHECK(!after(playWait(1, 1), script::Input{}));
 	PT_CHECK(after([](Builder &b) { b.op(playSound).u16(1); }, script::Input{}) == 0);

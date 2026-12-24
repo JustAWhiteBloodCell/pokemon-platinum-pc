@@ -19,6 +19,8 @@
 namespace pt::script {
 
 inline constexpr std::uint16_t kNoGardenPick = 0xFFFF;
+inline constexpr std::uint16_t kChatotSpecies = 441;
+inline constexpr std::size_t kChatterBytes = 1000;
 // The scratch cards 738's screen plays, one after another (script-commands/700-799.md, Command 738).
 inline constexpr std::size_t kCards = 3;
 
@@ -35,6 +37,10 @@ struct ScriptState {
 	std::vector<std::uint16_t> soundsStopped;
 	// Cries the scripts asked for (command 76), by species, until whoever plays them takes them.
 	std::vector<std::uint16_t> cries;
+	// Chatot's recorded cry, save section 22's kChatterBytes (sound.md, Chatot's recorded cry), empty for none; and the
+	// rate factor 76 drew for it last.
+	std::vector<std::uint8_t> chatter;
+	std::uint16_t chatterRate = 0;
 	// Asked by 824: person 0xF is lifted to a height set by their tile x; the field makes it and clears this.
 	bool lift = false;
 	// Asked by 817: the people with ids `kRaisedIds` go up to `kRaisedTiles`; the field makes it and clears this.

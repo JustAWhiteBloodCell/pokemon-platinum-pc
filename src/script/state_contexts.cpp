@@ -41,6 +41,9 @@ void saveContexts(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	for (const std::uint16_t v : s.cries) {
 		put(out, v, 2);
 	}
+	put(out, s.chatter.empty() ? 0 : 1, 1);
+	out.insert(out.end(), s.chatter.begin(), s.chatter.end());
+	put(out, s.chatterRate, 2);
 	put(out, s.removed.size(), 4);
 	for (const std::uint16_t id : s.removed) {
 		put(out, id, 2);
@@ -185,6 +188,14 @@ Result<void> loadContexts(Reader &r, ScriptState &s) {
 	for (std::uint64_t i = 0; i < cries && !r.past; ++i) {
 		s.cries.push_back(static_cast<std::uint16_t>(r.get(2)));
 	}
+	const auto recorded = r.get(1);
+	if (recorded > 1) {
+		return fail("the script state has a bad mark of Chatot's recorded cry");
+	}
+	for (std::size_t i = 0; i < recorded * kChatterBytes && !r.past; ++i) {
+		s.chatter.push_back(static_cast<std::uint8_t>(r.get(1)));
+	}
+	s.chatterRate = static_cast<std::uint16_t>(r.get(2));
 	const auto removed = r.get(4);
 	if (removed > kMostSounds) {
 		return fail(std::format("the script state has {} people to remove", removed));

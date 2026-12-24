@@ -216,6 +216,46 @@ void sweptSound(const fs::Tree &tree) {
 	PT_CHECK(leftMinusRight() == 0);
 }
 
+// Chatot's recorded cry (play-audio.md, Cries): a second long, higher and shorter at a higher rate, on the player's side,
+// and not started again while it plays; without a rate the ordinary cry plays.
+void recordedCry(const fs::Tree &tree) {
+	constexpr std::size_t kFrame = audio::kSampleRate / 60;
+	constexpr std::uint16_t kHigher = 0xA000;  // 1.25 times
+	const auto frames = [&](std::uint16_t rate, bool again) {
+		auto a = apps::GameAudio::create(tree);
+		PT_CHECK(a.has_value());
+		std::size_t out = 0;
+		if (!a) {
+			return out;
+		}
+		apps::Cry cry{441, apps::kCryPlain, apps::kCryPanPlayer};
+		cry.recorded = rate;
+		apps::AudioCue cue;
+		cue.cries = {cry};
+		cue.recording.assign(1000, 0xF0);
+		PT_CHECK(a->hear(cue));
+		PT_CHECK(a->recordedCry() && !a->playing(0));
+		std::vector<std::int16_t> samples(2 * kFrame);
+		double left = 0, right = 0;
+		for (; a->recordedCry() && out < 600; ++out) {
+			PT_CHECK(a->render(samples));
+			if (again && out == 10) {
+				PT_CHECK(a->hear(cue));
+			}
+			for (std::size_t i = 0; i < samples.size(); i += 2) {
+				left += std::abs(samples[i]);
+				right += std::abs(samples[i + 1]);
+			}
+		}
+		PT_CHECK(left > 2 * right);
+		return out;
+	};
+	const std::size_t plain = frames(audio::kPlainRate, false);
+	PT_CHECK(plain >= 60 && plain <= 62 && frames(audio::kPlainRate, true) == plain);
+	const std::size_t higher = frames(kHigher, false);
+	PT_CHECK(higher >= 48 && higher <= 50);
+}
+
 // A cry's mode and pan (play-audio.md, Cries): the faint's lower pitch makes it longer, mode 1 cuts it off after 20
 // frames, and the foe's pan puts it to the right, but to the centre in mono. Samples are rendered a frame at a time.
 // The alarm starts again every 32 to 35 frames while it is on, and ends with it (tools/harness/audio_low_hp.py).
@@ -388,6 +428,7 @@ void playersRom() {
 	volume643(tree, music);
 	cries(tree);
 	sweptSound(tree);
+	recordedCry(tree);
 	lowHpAlarm(tree);
 	cryModes(tree);
 	pannedSound(tree);

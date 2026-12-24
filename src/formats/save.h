@@ -248,7 +248,8 @@ Result<bool> readTransferFull(Bytes block0);
 void writeDayCare(std::uint8_t *block0, const Save &s);
 
 // Save section 0x19, at block 0 + 0x7F24 (saves.md, Block 0): the swarm word, the Mansion garden's picks, 539's mark
-// and the repel's steps.
+// and the repel's steps. And section 22, Chatot's recorded cry.
+inline constexpr std::size_t chatterBytes = 1000;
 Result<void> readDaily(Bytes block0, Save &s);
 void writeDaily(std::uint8_t *block0, const Save &s);
 // Save section 5, the Pokétch, at block 0 + watchAt (script-commands/300-399.md, Commands 305-308): copied as it is;
@@ -328,6 +329,7 @@ struct Save {
 	// The Pokémon Mansion garden's picks of its 16 species, today's then the previous (section 0x19 + 0xC;
 	// script-commands/400-499.md, Commands 492 and 493); 0xFFFF for none.
 	std::array<std::uint16_t, 2> gardenPicks{0xFFFF, 0xFFFF};
+	std::vector<std::uint8_t> chatter;  // Chatot's recorded cry, section 22's chatterBytes, empty for none (read only)
 	// The first Mystery Gift slot of save block 0x1F (block 0 + 0xB5C0; script-commands/500-599.md, Command 574): its
 	// type, 0 for none, and its data's first u16, an item gift's item. Read only.
 	std::uint16_t giftType = 0, giftItem = 0;

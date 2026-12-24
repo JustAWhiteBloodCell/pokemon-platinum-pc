@@ -79,6 +79,21 @@ void extraSaveBit() {
 	PT_CHECK(s && s->extraSaveMade);
 }
 
+// Chatot's recorded cry, section 22 (saves.md, Block 0): its samples count only with the flag 1.
+void recordedCry() {
+	Blob c = chip();
+	constexpr std::size_t kAt = saveHalfSize + 0x64EC;
+	c[kAt + 4] = 0x7A;
+	c[kAt + 4 + formats::chatterBytes - 1] = 0x1F;
+	seal(c, 1, 0, 1);
+	auto none = formats::readSave(c);
+	PT_CHECK(none && none->chatter.empty());
+	c[kAt] = 1;
+	seal(c, 1, 0, 1);
+	auto s = formats::readSave(c);
+	PT_CHECK(s && s->chatter.size() == formats::chatterBytes && s->chatter.front() == 0x7A && s->chatter.back() == 0x1F);
+}
+
 // 447's word: the Day Care's waiting egg at block 0 + 0x182C (section 8 + 0x1D8; script-commands/400-499.md, Command 447).
 void eggWaitingWord() {
 	Blob c = chip();
@@ -645,6 +660,7 @@ int main() {
 	picksTheNewerHalf();
 	extraSaveBit();
 	eggWaitingWord();
+	recordedCry();
 	unownList();
 	memberForm();
 	writes();

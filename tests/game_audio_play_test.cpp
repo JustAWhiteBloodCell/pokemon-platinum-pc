@@ -386,6 +386,27 @@ void sameZone(const rom::Image &image, const Zones &zones, apps::PlayOptions opt
 	PT_CHECK(until(**game, cues, {}, zones[kRoute][0], 10).has_value());
 }
 
+// With a recording in the save, the player's Chatot cries as it in the modes the game allows, a foe's never.
+void recordedCries(const rom::Image &image, apps::PlayOptions options) {
+	constexpr std::uint8_t kGrowl = 9;
+	options.zone = kRoute;
+	options.at = kAboveTown;
+	options.scripts.chatter.assign(script::kChatterBytes, 0xF0);
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	const std::array<apps::Cry, 4> cries{{{script::kChatotSpecies, apps::kCryFaint, apps::kCryPanPlayer},
+										  {script::kChatotSpecies, kGrowl, apps::kCryPanPlayer},
+										  {script::kChatotSpecies, apps::kCryPlain, apps::kCryPanFoe},
+										  {396, apps::kCryPlain, apps::kCryPanPlayer}}};
+	apps::AudioCue cue;
+	apps::AudioCues::addBattleCries(**game, cries, cue);
+	PT_CHECK(cue.cries.size() == cries.size() && cue.cries[0].recorded != 0 && cue.recording.size() == script::kChatterBytes);
+	PT_CHECK(std::ranges::count_if(cue.cries, [](const apps::Cry &c) { return c.recorded != 0; }) == 1);
+}
+
 }  // namespace
 
 int main() {
@@ -412,6 +433,7 @@ int main() {
 			boulders(*image, *zones, options);
 			battles(*image, *zones, options);
 			sight(*image, *zones, options);
+			recordedCries(*image, options);
 			bicycleBorder(*image, *zones, options);
 			gettingOff(*image, *zones, options);
 			sameZone(*image, *zones, options);

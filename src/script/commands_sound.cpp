@@ -245,6 +245,20 @@ Result<Flow> onSetFieldVolume(Machine &m) {
 	return Flow::Continue;
 }
 
+// Chatot's recorded cry in place of its own (sound.md, Chatot's recorded cry): one draw for its rate, and the sound it
+// makes 77 wait for.
+Result<Flow> recordedCry(Machine &m) {
+	constexpr std::uint16_t kPlainRate = 0x8000, kRateSpan = 0x2000;
+	constexpr std::uint32_t kUpdates = 192;  // a second, whatever the rate
+	auto draw = fieldDraw(m, "76");
+	if (!draw) {
+		return std::unexpected(draw.error());
+	}
+	m.state().chatterRate = static_cast<std::uint16_t>(kPlainRate + *draw % kRateSpan);
+	auto started = startSound(m.state(), SoundLength{kCryPlayer, kUpdates});
+	return started ? Result<Flow>(Flow::Continue) : std::unexpected(started.error());
+}
+
 // The second operand is unused but looked up, so a bad variable is still an error.
 Result<Flow> onPlayCry(Machine &m) {
 	auto ops = pair(m);
@@ -257,6 +271,9 @@ Result<Flow> onPlayCry(Machine &m) {
 		return std::unexpected(species ? unused.error() : species.error());
 	}
 	m.state().cries.push_back(*species);
+	if (*species == kChatotSpecies && !m.state().chatter.empty()) {
+		return recordedCry(m);
+	}
 	if (!m.input().cryOf) {
 		return Flow::Continue;
 	}

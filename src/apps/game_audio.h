@@ -10,6 +10,7 @@
 
 #include "apps/play.h"
 #include "audio/player.h"
+#include "audio/recording.h"
 #include "formats/move_animation.h"
 #include "formats/sound.h"
 #include "fs/tree.h"
@@ -27,6 +28,8 @@ struct Cry {
 	std::uint16_t species;
 	std::uint8_t mode;
 	std::int8_t pan;
+	// The rate factor a Chatot's cry plays the recording of the cue at (audio::Recording); 0 for the ordinary cry.
+	std::uint16_t recorded = 0;
 	bool operator==(const Cry &) const = default;
 };
 
@@ -84,6 +87,7 @@ struct AudioCue {
 	bool lowHp = false;        // the low HP alarm sounds, again and again
 	bool mono = false;         // the options' sound is MONO: every voice at the centre
 	std::vector<std::uint16_t> stoppedSounds{};  // sequences a script stopped this step (74), before the sounds start
+	std::vector<std::uint8_t> recording{};  // Chatot's recorded cry, for a cry with a `recorded` rate
 	bool operator==(const AudioCue &) const = default;
 };
 
@@ -145,6 +149,8 @@ public:
 	[[nodiscard]] AudioCue next(const Game &game, bool stepped, std::span<const std::uint16_t> more = {},
 								BattleShown shown = BattleShown::None);
 
+	// Adds a battle's cries: the player's Chatot cries as its recording, in the modes the game plays it in.
+	static void addBattleCries(const Game &game, std::span<const Cry> cries, AudioCue &cue);
 
 private:
 	void chooseField(const Game &game, AudioCue &cue);
@@ -184,6 +190,7 @@ public:
 	[[nodiscard]] rom::Result<void> render(std::span<std::int16_t> stereo);
 	// The sequence a player plays, if any; the field's music is reported on its record's player, held or not.
 	[[nodiscard]] std::optional<std::uint16_t> playing(std::uint8_t player) const;
+	[[nodiscard]] bool recordedCry() const { return recorded_.has_value(); }
 	[[nodiscard]] std::optional<std::uint16_t> music() const { return music_; }
 	[[nodiscard]] std::optional<std::uint16_t> battle() const { return battle_ ? std::optional(battle_->sequence) : std::nullopt; }
 
@@ -212,6 +219,7 @@ private:
 	std::map<std::uint16_t, std::unique_ptr<const audio::LoadedSong>> cries_;  // by species, read once
 	std::unique_ptr<Voice> field_, battle_;
 	std::map<std::uint8_t, std::unique_ptr<Voice>> sounds_;  // by player
+	std::optional<audio::Recording> recorded_;  // Chatot's cry, on no player
 	std::optional<std::uint16_t> music_;    // the field's music asked for last
 	std::optional<std::uint8_t> alarmQuiet_;  // steps the low HP alarm has been silent, while it is on
 	bool paused_ = false;
