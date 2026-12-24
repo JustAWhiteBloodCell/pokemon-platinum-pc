@@ -391,7 +391,7 @@ add_executable(map_block_test tests/map_block_test.cpp)
 target_link_libraries(map_block_test PRIVATE pt_sim)
 add_test(NAME map_block COMMAND map_block_test)
 add_executable(field_test tests/field_test.cpp tests/field_test_world.cpp tests/field_test_rom.cpp
-	tests/field_test_moves.cpp tests/field_test_uses.cpp tests/field_test_sight.cpp)
+	tests/field_test_moves.cpp tests/field_test_uses.cpp tests/field_test_sight.cpp tests/field_test_bridges.cpp)
 target_link_libraries(field_test PRIVATE pt_sim)
 target_compile_definitions(field_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME field COMMAND field_test)

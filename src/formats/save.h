@@ -468,6 +468,8 @@ struct Save {
 	// The bike's gear, section 6's u16 at + 0x8C (block 0 + 0x130C): 0 the steady gear, 1 the one that speeds up
 	// (re/field-movement.md, The bicycle).
 	std::uint16_t bikeGear = 0;
+	// The player's record in section 11 has the bit of a person on a bridge (field-movement.md, Bridges).
+	bool onBridge = false;
 	// The item on Y, section 3's word at + 0x770 (block 0 + 0xDA0), 0 for none (re/field-movement.md, The bicycle).
 	std::uint32_t registeredItem = 0;
 	std::uint16_t x = 0, y = 0;  // where the player starts when the save is continued (block 0, 0x287E and 0x2882)

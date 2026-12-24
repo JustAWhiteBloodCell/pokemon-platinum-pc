@@ -411,6 +411,9 @@ struct FieldState {
 	// The last step ended on ice (behaviour 0x20): the next goes on the way the player faces, whatever is held
 	// (ice-and-snow.md).
 	bool sliding = false;
+	// Walking or riding on a bridge, not under it: on from a bridge's end (behaviour 0x70) until a tile that is no
+	// bridge's (field-movement.md, Bridges). The save keeps it.
+	bool onBridge = false;
 	// The item on Y, save section 3's word at + 0x770 (block 0 + 0xDA0), 0 for none: the bag's REGISTER sets it
 	// (field-movement.md, The bicycle).
 	std::uint16_t registered = 0;
@@ -492,7 +495,7 @@ struct Party {
 [[nodiscard]] std::optional<PartyUse> partyUseOf(std::uint16_t move);
 
 // Whether a tile's behaviour (the permission word's low byte) is water (field-movement.md, Surfing).
-[[nodiscard]] bool isWater(std::uint8_t behaviour);
+[[nodiscard]] bool isWater(std::uint8_t behaviour, bool onBridge);
 
 // What the player holds during one step.
 struct FieldInput {

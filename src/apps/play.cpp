@@ -123,6 +123,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	start.previousZone = options.previousZone;
 	start.returnPoint = options.returnPoint;
 	start.fastGear = options.fastGear;
+	start.onBridge = options.onBridge;
 	start.registered = options.registered;
 	start.x = at[0];
 	start.z = at[1];
@@ -535,6 +536,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.previousZone = static_cast<std::uint16_t>(save.previousZone);
 	options.returnPoint = save.returnPoint;
 	options.fastGear = save.bikeGear != 0;
+	options.onBridge = save.onBridge;
 	options.registered = static_cast<std::uint16_t>(save.registeredItem);
 	options.at = std::array<std::int32_t, 2>{save.x, save.y};
 	options.facing = static_cast<sim::Facing>(save.facing);

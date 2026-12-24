@@ -270,6 +270,32 @@ void narrowBridge() {
 	ready();
 	PT_CHECK(r.hold(right) == 6 && r.state.x == 12);
 	PT_CHECK(r.world.bikeCheck(r.state, r.scripts) == sim::BikeCheck::CantGetOff);  // no getting off on a bridge
+	// Under it, not from its end, the plank stops nobody.
+	r.state = {0, 12, 21, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(down) == 16 && r.state.z == 22 && !r.state.onBridge);
+	ready();
+	PT_CHECK(r.hold(down) == 16 && r.state.z == 23);
+}
+
+// A bridge over water (field-movement.md, Bridges): from its end the player walks over it, off it the mark goes; not on
+// the bridge its tiles are water, and Surf is offered only then.
+void bridgeOverWater() {
+	Run r;
+	const auto ready = [&] {
+		if (r.state.frames % 2 == 0)
+			r.step({});
+	};
+	r.state = {0, 2, 23, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	for (const bool on : {true, true, true, true, false}) {
+		ready();
+		PT_CHECK(r.hold(right) == 16 && r.state.onBridge == on);
+	}
+	PT_CHECK(r.state.x == 7);
+	r.state = {0, 4, 22, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(down) == 34 && r.state.z == 22);
+	PT_CHECK(sim::isWater(0x73, false) && !sim::isWater(0x73, true) && sim::isWater(0x10, true) && !sim::isWater(0x76, false));
 }
 
 // The Cycling Road (script-commands/200-299.md, Command 201): with 201's bit, the bike with no direction held is
@@ -289,6 +315,9 @@ void cyclingRoad() {
 	PT_CHECK(r.hold({}) == 1 && r.state.z == 2 && r.state.motion == Motion::Stand);  // no bit: no pull
 	r.scripts.slopeRide = true;
 	PT_CHECK(r.world.bikeCheck(r.state, r.scripts) == sim::BikeCheck::CantGetOff);
+	ready();
+	PT_CHECK(r.hold({}) == 1 && r.state.z == 2);  // put on the road, not ridden on over its end: no pull either
+	r.state.onBridge = true;
 	ready();
 	PT_CHECK(r.hold({}) == 4 && r.state.z == 3 && r.state.facing == Facing::Down);
 	ready();

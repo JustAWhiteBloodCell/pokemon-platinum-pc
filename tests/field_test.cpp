@@ -537,6 +537,7 @@ int main() {
 	ledges();
 	bikeBlocked();
 	narrowBridge();
+	bridgeOverWater();
 	cyclingRoad();
 	snowAndIce();
 	slopes();
@@ -544,6 +545,7 @@ int main() {
 	sideWalls();
 	snowpointGym();
 	raisedPeople();
+	romBridges();
 	doors();
 	saveAndLoad();
 	turnsThenWalks();

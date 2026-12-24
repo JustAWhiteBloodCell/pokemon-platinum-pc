@@ -75,7 +75,7 @@ constexpr std::size_t zoneAt = 0x1280, locationXAt = 0x1288, locationYAt = 0x128
 // Section 11, the map's people (saves.md, The map's people): 64 records of 0x50 from 0x2858, saved from the field;
 // CONTINUE makes the player of the first record of kind 1 and fails with none. Record 0 is the player's.
 constexpr std::size_t peopleAt = 0x2858;
-constexpr std::uint32_t kPersonInUse = 1;  // bit 0 of a record's status word
+constexpr std::uint32_t kPersonInUse = 1, kPersonOnBridge = 0x10000000;  // bits of a record's status word
 // The player's record as the game's first save in the new game's bedroom holds it: its status word, id 0xFF, kind 1,
 // the bytes at + 0x0A and + 0x0B, and the u16s at + 0x10 and + 0x12; its tile at + 0x20 and + 0x24, as at + 0x26 and
 // + 0x2A (tools/harness/save_new_game_load.py).
@@ -261,6 +261,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 		*word = le32(b, returnPointAt + kRecordWord * k++);
 	}
 	s.bikeGear = le16(b, bikeGearAt);
+	s.onBridge = (le32(b, peopleAt) & kPersonOnBridge) != 0;
 	s.registeredItem = le32(b, registeredAt);
 	s.facing = b[facingAt];
 	s.x = le16(b, startXAt);
@@ -702,6 +703,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 		put16(player + personFirstXAt, s.x);
 		put16(player + personFirstZAt, s.y);
 	}
+	put32(b + peopleAt, (le32(state, peopleAt) & ~kPersonOnBridge) | (s.onBridge ? kPersonOnBridge : 0));
 	b[facingAt] = static_cast<std::uint8_t>(s.facing);
 	put16(b + startXAt, s.x);
 	put16(b + startYAt, s.y);

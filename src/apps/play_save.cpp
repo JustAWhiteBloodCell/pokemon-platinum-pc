@@ -408,6 +408,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	}
 	s.returnPoint = state_.returnPoint;
 	s.bikeGear = state_.fastGear ? 1 : 0;
+	s.onBridge = state_.onBridge;
 	s.registeredItem = state_.registered;
 	if (state_.x < 0 || state_.z < 0 || state_.x > 0xFFFF || state_.z > 0xFFFF) {
 		return fail(std::format("the player's tile ({}, {}) cannot be saved", state_.x, state_.z));

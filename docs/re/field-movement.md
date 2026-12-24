@@ -62,7 +62,39 @@ In the engine (`scripts/field/step.lua`, `FieldState::ride`): a walker bumps int
 onto water takes `FRAMES.surf` (8 frames a tile, as a run), and onto a tile a walker could enter is the hop
 (`Motion::Hop`, 16 frames), after which the player walks again the frame after. 192's ask (`surfAsked`) makes the
 player surf at once and hop onto the faced tile, on it 16 frames later, as the harness shows. Bridges (0x73, 0x78 and
-0x7C) count as water everywhere (O94).
+0x7C) count as water only for a player not on the bridge (Bridges, below).
+
+## Bridges
+
+The deck of a bridge has the behaviours 0x71-0x7D and each of its ends 0x70. The game tells a player on a bridge from
+one under it by a bit of the player's object, 0x10000000 of its status word (`confirmed` by
+`tools/harness/field_bridges.py`, Routes 208 and 210, zones 354 and 363):
+
+- stepping onto an end sets it, it stays along the deck, and stepping onto any other tile clears it. That warping onto
+  0x71 does not set it is `confirmed` by `field_slope_pull.py` (The bicycle);
+- with the bit the player walks over the deck's tiles of 0x73; with the bit cleared in memory half way, the player
+  bumps at the first of them, as at water. That 0x78 and 0x7C are the same is the explainer's reading (`likely`);
+- without the bit the narrow planks (0x76-0x7D) stop nobody: on Route 210 the player walks and rides west under the plank
+  at x 501, the only way to Celestic Town. With it, on foot the player bumps at the first plank, and on the bike rides
+  along it.
+
+What lies over what is the ground's height alone (Heights). The explainer reads (`likely`, not run) that the move test
+does not read the bit, that Surf and the rods are refused on a bridge, that every person's object has the bit, and that
+the bit is in the saved status word.
+
+In the engine `FieldState::onBridge` is the player's bit: `arrive` in `scripts/field/step.lua` sets and clears it, `water`,
+`barred`, `across` and the Cycling Road's pull read it, and so does the offer of Surf. The save keeps it in the player's
+record ([saves.md](saves.md)). With the ROM, `field_test` crosses every straight run of deck between two ends in the ROM
+by the rules (the planks on the bike), walks Route 208 from Mt. Coronet's exit to Hearthome City's gate, and passes under
+Route 210's plank.
+
+The bridges, by zone. With an end (0x70), so with the mark: Routes 205 (347), 206 (350), 207 (353), **208 (354)**,
+**210 (363)**, 211 (365), 212 (371), 215 (382), 216 (383), 225 (400), 227 (403) and 228 (406), Sunyshore City (150),
+Victory Road (244), Sendoff Spring (267) and Wayward Cave (285). With plain deck (0x71) and no end, which needs no mark:
+Routes 205 (349), 209 (356) and 218 (388), Canalave City (33), the Fight Area (188), Iron Island (288), Celestic Town
+(442) and the Resort Area (457). `field_test` gets to every tile of each on foot, but for the planks. The two in bold are
+on the story's way: 208's must be walked over to Hearthome City, 210's passed under to Celestic Town. Whether the story
+needs any of the others was not checked.
 
 ## The bicycle
 
@@ -123,13 +155,13 @@ which moves every other frame.
 
 In the engine (`scripts/field/step.lua`, `FieldState::ride`, `fastGear` and `speed`): `Ride::Bike`, the gear and the
 level as above, the lengths in `timing.lua`; a bump stops the bike (level 0), a guess; the bike bumps into 3 and
-0xA4-0xA7 (`NO_BIKE`), rolling or not. A narrow bridge's tile (`BRIDGES`) is a wall to a walker; on the bike a
-direction across the bridge, on it or onto it, counts as none (so a rolling bike rolls on along it), and the check
+0xA4-0xA7 (`NO_BIKE`), rolling or not. On a bridge, a narrow bridge's tile (`BRIDGES`) is a wall to a walker; on the
+bike a direction across it, on it or onto it, counts as none (so a rolling bike rolls on along it), and the check
 gives `CantGetOff` there. `FieldWorld::bikeCheck` gives
 the check's result (`BikeCheck`) from the companion flag, flag 0x996, 201's bit (`ScriptState::slopeRide`), the own
 tile, the zone's bike bit and surfing. With 201's bit, on the bike with no direction held on 0x71-0x7D (`PULLED`), the
-rules pull the player down a tile in `FRAMES.pull`, or only turn them down when the tile below is barred: by the tile
-alone, for the engine keeps no bridge state (a player warped onto the road is pulled, which the game does not do);
+rules pull a player on the bridge (Bridges) down a tile in `FRAMES.pull`, or only turn them down when the tile below is
+barred;
 `FieldWorld::useBike` gets on with the bike's music or off without it. Play draws the bike's look
 (`kBikeLooks`), gives the rules a new B press as `FieldInput::shift`, reads and saves the gear with the save, and plays
 200's music. The registered item is `FieldState::registered`, read from and written to the save (block 0 + 0xDA0).
@@ -225,7 +257,7 @@ behaviour, all three from file 409 ([script-commands/100-199.md](script-commands
 
 Each script then makes its own checks (154, 347) before asking. Which number the game keeps for command 228 in these
 scripts was not read; the engine gives the script's number (`guess`). By the explainer's reading (`likely`), Surf is
-not offered from a bridge over water; the engine has no bridges (O94).
+not offered from a bridge over water, which the engine follows (Bridges).
 
 In the engine, `FieldWorld::talk` makes this check after looking for a person, with the badges and whether a member
 knows Surf given as `sim::Party`; `sim::isWater` holds the water behaviours, for the rules too.

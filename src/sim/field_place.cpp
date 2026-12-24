@@ -395,10 +395,11 @@ std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t i
 	return std::nullopt;
 }
 
-bool isWater(std::uint8_t behaviour) {
-	constexpr std::array<std::uint8_t, 16> kWater{0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x19, 0x22,
-												 0x2A, 0x50, 0x51, 0x52, 0x53, 0x73, 0x78, 0x7C};
-	return std::ranges::contains(kWater, behaviour);
+bool isWater(std::uint8_t behaviour, bool onBridge) {
+	constexpr std::array<std::uint8_t, 13> kWater{0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x19,
+												 0x22, 0x2A, 0x50, 0x51, 0x52, 0x53};
+	constexpr std::array<std::uint8_t, 3> kUnderBridges{0x73, 0x78, 0x7C};
+	return std::ranges::contains(kWater, behaviour) || (!onBridge && std::ranges::contains(kUnderBridges, behaviour));
 }
 
 namespace {
@@ -438,7 +439,8 @@ std::optional<std::uint16_t> facingScript(const FieldState &state, std::uint8_t 
 	if (isClimbWall(behaviour, state.facing)) {
 		return kClimbScript;
 	}
-	if (state.ride != Ride::Surf && isWater(behaviour) && (party.badges >> kSurfBadge & 1) != 0 && party.surfer) {
+	// Surf is not offered from on a bridge (field-movement.md, Bridges).
+	if (state.ride != Ride::Surf && !state.onBridge && isWater(behaviour, false) && (party.badges >> kSurfBadge & 1) != 0 && party.surfer) {
 		return kSurfScript;
 	}
 	return std::nullopt;

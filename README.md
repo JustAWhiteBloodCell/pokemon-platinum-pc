@@ -15,8 +15,6 @@ from a new game has played the first 24 places, to Eterna City.
 
 **Known problems, being fixed.** Where something is not made yet, play drops it, says so and goes on.
 
-- The story stops at Route 208, before Hearthome City: its first bridge counts as water and cannot be crossed. Further on,
-  the plank bridge on Route 210 closes the way to Celestic Town (both seen in play).
 - Where a battle rule is not measured yet, mostly from Hearthome City on, the battle goes on by a simpler one than the
   game's: a move may do only its damage, as Fly does, and a trainer may choose otherwise.
 - Two trainers who battle you at once without a companion come one after the other, not together as in the game.

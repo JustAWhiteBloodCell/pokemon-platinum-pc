@@ -170,6 +170,7 @@ void writes() {
 	s->previousZone = 412;  // block 0 + 0x12A8 and 0x12BC
 	s->zoneByte = 4;  // block 0 + 0x12EA
 	s->returnPoint = {139, 2, 18, 0xFFFFFFFF, 1};
+	s->onBridge = true;  // the player's record's status word, block 0 + 0x2858
 	s->registeredItem = kBicycle;  // block 0 + 0xDA0
 	s->x = 4;
 	s->y = 6;
@@ -242,16 +243,17 @@ void writes() {
 	PT_CHECK(r->halves == kLower && r->footers[0].first == 2 && r->footers[1].first == 2);
 	PT_CHECK(r->money == 123456 && r->badges == 0xFF && r->look == 70 && r->zone == 415 && r->x == 4 && r->y == 6 && r->facing == 2);
 	PT_CHECK(r->previousZone == 412 && r->returnPoint == s->returnPoint && rom::le32(rom::Bytes(*out), 0x12C8) == 0xFFFFFFFF && rom::le32(rom::Bytes(*out), 0x12A8) == 412);
+	PT_CHECK(r->onBridge && (rom::le32(rom::Bytes(*out), 0x2858) & 0x10000000) != 0);
 	PT_CHECK(r->registeredItem == kBicycle && r->coins == 9876 && rom::le16(rom::Bytes(*out), 0x88) == 9876);
 	PT_CHECK(r->swarmsStarted == 1 && (*out)[0x8072] == 1);
 	PT_CHECK(r->gardenPicks == s->gardenPicks && rom::le16(rom::Bytes(*out), 0x7F30) == 14 && rom::le16(rom::Bytes(*out), 0x7F32) == 0);
 	PT_CHECK(r->zoneByte == 4 && (*out)[0x12EA] == 4);
 	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1288) == 4 && rom::le32(rom::Bytes(*out), 0x128C) == 6);
 	// A base with no player's record in section 11 (block 0 + 0x2858) gets one, as the game's first save holds it;
-	// a record already in use is kept (saves.md, Saving from play).
+	// a record already in use is kept (saves.md, Saving from play). Its status word has the bridge's bit set above.
 	{
 		const rom::Bytes o(*out);
-		PT_CHECK(rom::le32(o, 0x2858) == 0x2000E431u && o[0x2860] == 0xFF && o[0x2861] == 1 && rom::le16(o, 0x2868) == 1 &&
+		PT_CHECK(rom::le32(o, 0x2858) == 0x3000E431u && o[0x2860] == 0xFF && o[0x2861] == 1 && rom::le16(o, 0x2868) == 1 &&
 				 rom::le16(o, 0x286A) == 0xC6 && rom::le16(o, 0x2878) == 4 && rom::le16(o, 0x287C) == 6);
 		formats::Save moved = *r;
 		moved.x = 9;  // the record is kept: its first tile (+ 0x20) stays, its tile (+ 0x26) follows

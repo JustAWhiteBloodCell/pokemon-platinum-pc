@@ -27,6 +27,8 @@ void bike();
 void ledges();
 void bikeBlocked();
 void narrowBridge();
+void bridgeOverWater();
+void romBridges();
 void cyclingRoad();
 void snowAndIce();
 void slopes();

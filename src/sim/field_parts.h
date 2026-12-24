@@ -87,6 +87,7 @@ enum FieldAt : std::uint8_t {
 	AtBackX,
 	AtBackZ,
 	AtBackFacing,
+	AtOnBridge,
 	FieldCount
 };
 
@@ -113,7 +114,8 @@ inline std::array<lua::Field, FieldCount> fieldsOf(const FieldState &s) {
 			 {"back_warp", s.returnPoint.warp, 0, UINT32_MAX},
 			 {"back_x", s.returnPoint.x, 0, UINT32_MAX},
 			 {"back_z", s.returnPoint.z, 0, UINT32_MAX},
-			 {"back_facing", s.returnPoint.facing, 0, UINT32_MAX}}};
+			 {"back_facing", s.returnPoint.facing, 0, UINT32_MAX},
+			 {"on_bridge", s.onBridge ? 1 : 0, 0, 1}}};
 }
 
 // The state with the rules' fields put back into it; the rest is as it was.
@@ -132,6 +134,7 @@ inline FieldState stateOf(FieldState s, std::span<const lua::Field> f) {
 	s.fastGear = f[AtGear].value == 1;
 	s.speed = static_cast<std::uint8_t>(f[AtSpeed].value);
 	s.sliding = f[AtSliding].value == 1;
+	s.onBridge = f[AtOnBridge].value == 1;
 	const auto word = [&](FieldAt at) { return static_cast<std::uint32_t>(f[at].value); };
 	s.returnPoint = {word(AtBackZone), word(AtBackWarp), word(AtBackX), word(AtBackZ), word(AtBackFacing)};
 	return s;

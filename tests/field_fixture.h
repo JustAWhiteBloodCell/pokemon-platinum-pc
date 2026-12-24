@@ -80,6 +80,9 @@ public:
 			b->permissions[22 * 32 + 10] = 0x0070;
 			for (std::size_t x = 11; x <= 13; ++x)
 				b->permissions[22 * 32 + x] = 0x007A;
+			// A bridge over water (0x73) at (4, 23) and (5, 23), its ends at (3, 23) and (6, 23).
+			for (std::size_t x = 3; x <= 6; ++x)
+				b->permissions[23 * 32 + x] = x == 3 || x == 6 ? 0x0070 : 0x0073;
 			// Ice (0x20) at (20, 30)-(24, 30), a wall at (25, 30); deep snow 0xA3, 0xA2 and 0xA1 at (2, 30)-(4, 30).
 			for (std::size_t x = 20; x <= 24; ++x)
 				b->permissions[30 * 32 + x] = 0x0020;

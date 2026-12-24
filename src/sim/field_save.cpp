@@ -23,7 +23,7 @@ constexpr std::size_t kDistortionSize = 1 + 2 + 3 + 7 + 8;  // plane, region, tu
 // The Canalave Gym's lift ride (map_block::Ride): a flag, the lift and the frame.
 constexpr std::size_t kLiftRideSize = 1 + 1 + 2;
 constexpr std::uint64_t kMostRegion = 15;  // the game saves the region in 4 bits
-constexpr std::uint32_t kVersion = 46;
+constexpr std::uint32_t kVersion = 47;
 // 107's two shifts: three words each.
 constexpr std::size_t kShiftsSize = 2 * 3 * 4;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
@@ -63,6 +63,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.fastGear ? 1 : 0, 1);
 	put(out, s.speed, 1);
 	put(out, s.sliding ? 1 : 0, 1);
+	put(out, s.onBridge ? 1 : 0, 1);
 	put(out, s.climb ? 1 : 0, 1);
 	put(out, s.climb ? s.climb->elapsed : 0, 2);
 	put(out, s.climb ? s.climb->next : 0, 2);
@@ -257,13 +258,15 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the field state has a ride out of range");
 	}
 	s.ride = static_cast<Ride>(ride);
-	const auto gear = get(bytes, at, 1), speed = get(bytes, at, 1), sliding = get(bytes, at, 1);
-	if (gear > 1 || speed > kBikeTopSpeed || sliding > 1) {
-		return fail("the field state has a bike's gear or speed, or the ice's slide, out of range");
+	const auto gear = get(bytes, at, 1), speed = get(bytes, at, 1), sliding = get(bytes, at, 1),
+			   onBridge = get(bytes, at, 1);
+	if (gear > 1 || speed > kBikeTopSpeed || sliding > 1 || onBridge > 1) {
+		return fail("the field state has a bike's gear or speed, the ice's slide or the bridge's mark out of range");
 	}
 	s.fastGear = gear == 1;
 	s.speed = static_cast<std::uint8_t>(speed);
 	s.sliding = sliding == 1;
+	s.onBridge = onBridge == 1;
 	const auto climbing = get(bytes, at, 1), climbed = get(bytes, at, 2), savedNext = get(bytes, at, 2),
 			   savedLast = get(bytes, at, 1);
 	if (climbing > 1 || savedLast > 1 || (climbing == 1 && climbed >= savedNext) ||

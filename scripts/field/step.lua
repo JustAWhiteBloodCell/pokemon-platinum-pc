@@ -4,7 +4,7 @@
 --
 -- The world answers through host functions (src/sim/field.cpp): permission(zone, x, z), height(zone, x, z, y),
 -- rise(zone, x, z, y, way), zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp),
--- is_water(behaviour),
+-- is_water(behaviour, on_bridge),
 -- gym_blocks(zone, x, z, count), walkway_blocks(x, z, walkways), canalave_blocks(x, z, y).
 
 local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE, ICE, LEAP, ICE_BACK =
@@ -43,8 +43,6 @@ local HOP_TILES, HOP_FRAMES = 3, 23
 -- Tiles a walker enters and the bike bumps into: deep grass (3) and the mud of 0xA4-0xA7 (field-movement.md, The
 -- bicycle: confirmed for 3 and 0xA4, the rest the explainer's reading).
 local NO_BIKE = { [0x03] = true, [0xA4] = true, [0xA5] = true, [0xA6] = true, [0xA7] = true }
--- Narrow bridges, ridden only on the bike and only along them: 0x76-0x79 up and down, 0x7A-0x7D left and right
--- (field-movement.md, The bicycle: confirmed for 0x76 and 0x7A).
 -- Slopes (field-movement.md, Slopes): facing down the player is carried down; facing up only the bike at its top
 -- level with up held climbs, and anyone else slides back down a tile without turning.
 local SLOPES = { [0xD9] = true, [0xDA] = true }
@@ -59,6 +57,10 @@ local MOST_COUNT = 3
 local OPPOSITE = { [UP] = DOWN, [DOWN] = UP, [LEFT] = RIGHT, [RIGHT] = LEFT }
 -- Deep snow (ice-and-snow.md): a step begun on these tiles walks at their pace, running or not.
 local SNOW = { [0xA1] = "walk", [0xA2] = "snow", [0xA3] = "deep_snow" }  -- behaviour -> its FRAMES entry
+-- Bridges (field-movement.md, Bridges): stepping on an end puts the player on the bridge, until a tile that is none of
+-- its deck's. On it the water under it does not count, and its narrow planks are ridden only on the bike and only along
+-- them: 0x76-0x79 up and down, 0x7A-0x7D left and right. Under it the planks stop nobody.
+local BRIDGE_END, FIRST_DECK, LAST_DECK = 0x70, 0x71, 0x7D
 local ALONG_Z, ALONG_X = 1, 2
 local BRIDGES = {}
 for b = 0x76, 0x79 do BRIDGES[b] = ALONG_Z end
@@ -105,9 +107,9 @@ local function blocked(zone, x, z, input, y)
 end
 
 -- Water: tiles a walker cannot enter and a surfer can (field-movement.md, Surfing).
-local function water(zone, x, z)
-	local p = permission(zone, x, z)
-	return p ~= NONE and is_water(p & BEHAVIOUR) == 1
+local function water(state, x, z)
+	local p = permission(state.zone, x, z)
+	return p ~= NONE and is_water(p & BEHAVIOUR, state.on_bridge) == 1
 end
 
 -- The Pastoria Gym's water (field-movement.md, The Pastoria Gym), at the input's level, none where there is none: the
@@ -176,13 +178,14 @@ end
 local function barred(state, x, z, input)
 	local b = behaviour(state.zone, x, z)
 	local level = LEVEL_OF[b]
-	return blocked(state.zone, x, z, input, state.y) or walled(state, x, z, b) or input.distortion ~= 1 and water(state.zone, x, z)
-		or state.ride == BIKE and NO_BIKE[b] == true or state.ride ~= BIKE and BRIDGES[b] ~= nil
+	return blocked(state.zone, x, z, input, state.y) or walled(state, x, z, b) or input.distortion ~= 1 and water(state, x, z)
+		or state.ride == BIKE and NO_BIKE[b] == true or state.ride ~= BIKE and state.on_bridge == 1 and BRIDGES[b] ~= nil
 		or level ~= nil and water_level(state, input) ~= nil and state.y ~= level * LEVEL_HEIGHT
 end
 
 -- A direction across a narrow bridge, on it or onto it: the bike does nothing at all, not even turn.
 local function across(state, dir)
+	if state.on_bridge ~= 1 then return false end
 	local along = (dir == UP or dir == DOWN) and ALONG_Z or ALONG_X
 	local here = BRIDGES[behaviour(state.zone, state.x, state.z)]
 	local there = BRIDGES[behaviour(state.zone, state.x + DX[dir], state.z + DZ[dir])]
@@ -243,6 +246,12 @@ end
 local function arrive(state, input)
 	state.zone = zone_at(state.zone, state.x, state.z)
 	settle(state, input)
+	local on = behaviour(state.zone, state.x, state.z)
+	if on == BRIDGE_END then
+		state.on_bridge = 1
+	elseif on < FIRST_DECK or on > LAST_DECK then
+		state.on_bridge = 0
+	end
 	if triggered(state, input) then return end
 	local w = warp_here(state, input)
 	local b = behaviour(state.zone, state.x, state.z)
@@ -432,7 +441,7 @@ function step(state, input)
 		return
 	end
 	-- Off the water the frame after a hop to the bank ends.
-	if state.ride == SURFING and not water(state.zone, state.x, state.z) then
+	if state.ride == SURFING and not water(state, state.x, state.z) then
 		state.ride = ON_FOOT
 	end
 	-- The field reads the pad every other frame (field-movement.md, Timings): a press held only on an odd frame is not
@@ -447,7 +456,7 @@ function step(state, input)
 		return
 	end
 	if dir ~= nil and state.ride == BIKE and across(state, dir) then dir = nil end
-	if dir == nil and state.ride == BIKE and input.slope_ride == 1 and PULLED[behaviour(state.zone, state.x, state.z)] then
+	if dir == nil and state.ride == BIKE and input.slope_ride == 1 and state.on_bridge == 1 and PULLED[behaviour(state.zone, state.x, state.z)] then
 		pull(state, input)
 		return
 	end
@@ -491,7 +500,7 @@ function step(state, input)
 		-- Surfing ignores the running shoes; a step onto land is the hop back to the bank.
 		if blocked(state.zone, tx, tz, input, state.y) then
 			begin(state, BUMP, FRAMES.bump)
-		elseif water(state.zone, tx, tz) then
+		elseif water(state, tx, tz) then
 			begin(state, WALK, FRAMES.surf)
 		else
 			begin(state, HOP, FRAMES.hop)
