@@ -43,14 +43,14 @@ bool foresees(const Move &m) {
 bool aiDamaging(const Move &m) {
 	return damaging(m) || (foresees(m) && m.power > 0) || m.effect == Effect::Feint || ((m.effect == Effect::MultiHit || m.effect == Effect::DoubleHit) && m.kind != MoveKind::Status && m.power > 1) || m.effect == Effect::LevelDamage ||
 	       m.effect == Effect::SonicBoom || m.effect == Effect::DragonRage || m.effect == Effect::Counter ||
-	       m.effect == Effect::MirrorCoat || m.effect == Effect::MetalBurst;
+	       m.effect == Effect::MirrorCoat || m.effect == Effect::MetalBurst || m.effect == Effect::Psywave;
 }
 
 // The fixed amounts the AI estimates (battle.md, Fixed damage).
 constexpr std::array<std::pair<Effect, std::uint16_t>, 2> kFixedEstimates{
 	{{Effect::SonicBoom, kSonicBoomDamage}, {Effect::DragonRage, kDragonRageDamage}}};
 bool fixedAmount(const Move &m) {
-	return m.effect == Effect::LevelDamage ||
+	return m.effect == Effect::LevelDamage || m.effect == Effect::Psywave ||
 	       std::ranges::any_of(kFixedEstimates, [&](const auto &row) { return m.effect == row.first; });
 }
 
@@ -100,7 +100,8 @@ constexpr std::array kSpeedPowered{Effect::GyroBall};
 Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data,
                                  std::uint32_t attackerSpeed, std::uint32_t defenderSpeed, const Screens &screens,
                                  Weather weather, bool doubles) {
-	if (lifted(m, defender) || unestimated(m)) {
+	// Psywave's estimate is a draw, made where flag 0 scores the move (drawEstimates).
+	if (lifted(m, defender) || unestimated(m) || m.effect == Effect::Psywave) {
 		return 0;
 	}
 	if (std::ranges::find(kSpeedPowered, static_cast<Effect>(m.effect)) != kSpeedPowered.end()) {

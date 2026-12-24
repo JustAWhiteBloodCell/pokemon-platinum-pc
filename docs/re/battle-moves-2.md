@@ -231,3 +231,62 @@ AI has no term for it with Hail under flags 0 to 2; flag 7 gives +2 beside a par
 player's Tackle or Swift; on the player against a trainer's Hail and Tackle; and on the trainer's Pokémon with Hail
 beside Tackle under flags 0x07: 40 cases, 240 of 240 turns the same. With the accuracy kept, 163; with the hail's loss
 taken, 28.
+
+## Mirror Move under flag 2
+
+The rest of Mirror Move is in [battle-moves.md](battle-moves.md). Flag 2 looks for the target's last move in a list of
+47 (`kMirrorWanted`; `~/pt-explainer/out/effects-28-127-181-9.txt`, part 4):
+- in the list, with the AI's battler first: a draw, +2 at 128 or more;
+- in the list, with the target first: nothing, and no draw;
+- not in the list, or no last move: a draw, -1 at 80 or more.
+
+Flags 0 and 1 have no block for it.
+
+`confirmed`: `battle_turns.py`'s mirror-ai7 cases, a trainer's Mirror Move beside Tackle under flags 0x07 against
+ExtremeSpeed (in the list) and Tackle (not in it), the player faster and slower: 20 cases, 120 of 120 turns the same.
+With no +2, 101; with no order test, 100; with no -1, 72. The other 46 entries of the list are `likely`: no record uses
+them.
+
+## Helping Hand in a single battle
+
+It fails, and flag 0 gives it -10; flags 1 and 2 have no term for it. `confirmed`: `battle_turns.py`'s help cases,
+Helping Hand beside Tackle for the wild Starly and for a trainer's Pokémon under flags 0x01 and 0x07, and the player's:
+15 cases, 90 of 90 turns the same; without the -10, 36 of 47.
+
+## Punishment and Petal Dance under flag 5
+
+Flag 5 draws for Punishment, whose table power is 1, as for a status move; for Petal Dance it draws nothing.
+`confirmed`: `battle_turns.py`'s punish-ai21 cases, 33 of 33 turns the same, and its petal-ai21 cases, 40 of 40, each
+beside other moves of a trainer's Pokémon under flags 0x21.
+
+## Sky Uppercut
+
+**Effect 207** (Sky Uppercut 327) is a plain hit that also strikes a target up in the air in Bounce or Fly, with its
+power as it is there. The AI has no block for it under flags 0, 1, 2 and 5.
+
+`confirmed`: `battle_turns.py`'s upper cases, the player's at the wild Starly, also while it is up in Bounce, and a
+trainer's beside Tackle under flags 0x01 and 0x21, against a Normal and a Ghost player: 27 cases, 135 of 135
+turns the same. The strike at a user of Fly is `likely`: no record has one.
+
+## Psywave's estimate
+
+Flag 0's compare (AI command 32) estimates all four of the battler's moves each time, and a Psywave among them makes
+one draw of the battle's generator per estimate (LR 0x022230D5): level x (draw % 11 + 5) / 10. Flag 0 runs the compare
+twice for each damaging move it scores, before its ability loads and again before the Soundproof load, and once when
+the target's type is one the move cannot touch. So Psywave draws while its neighbours are scored too. A status move's
+compare makes no estimate and no draw. Flag 2 has no block for Psywave.
+
+`confirmed`: the calls and draws of one choice, traced in ten cases; and `battle_turns.py`'s psywave-ai cases,
+Psywave beside Tackle for a trainer's Pokémon under flags 0x01 and 0x05, at a player it can touch, a Dark one and one
+of two abilities: 24 cases, 96 of 96 turns the same; its psywave-four cases, beside Double-Edge, Heal Bell and
+Safeguard under flags 0x05: 9 cases, 36 of 36. With one draw a choice, 0 of the first 24 turns; without flag 2's -5 for
+Heal Bell with nothing to cure, 1 of the first 6.
+
+**Not measured, refused by the engine:** Psywave under other flags, with Mold Breaker, and in a double battle.
+
+## Flag 0 at a target of two abilities
+
+Agility, Leaf Storm, Brine, Bounce, Fire Fang, Ice Fang, Helping Hand, Sky Uppercut, Double-Edge and Heal Bell have no
+ability branch of their own in flag 0: a damaging one makes the Soundproof load's draw as Tackle does (battle.md, The
+AI's ability guess). `confirmed`: `battle_turns.py`'s guess3 cases at Geodude, 17 cases, 51 of 51 turns the same, and
+the upper and psywave-four cases.

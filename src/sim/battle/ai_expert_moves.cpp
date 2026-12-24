@@ -1,5 +1,5 @@
-// Trainer AI: flag 2's blocks for single moves (battle-moves.md: Lucky Chant; Flail and Reversal; battle-moves-2.md:
-// Miracle Eye; Foresight; Worry Seed).
+// Trainer AI: flag 2's blocks for single moves (battle-moves.md: Lucky Chant; Flail and Reversal; Heal Bell;
+// battle-moves-2.md: Miracle Eye; Foresight; Worry Seed; Mirror Move).
 
 #include "sim/battle/ai_internal.h"
 
@@ -144,11 +144,47 @@ void scoreDreamEater(Scoring &c, std::size_t s, const Move &m) {
 	}
 }
 
+// Mirror Move (battle-moves.md, Mirror Move): the target's last move in the list, or not.
+constexpr std::array<std::uint16_t, 47> kMirrorWanted{
+	12,  28,  32,  47,  63,  77,  79,  86,  90,  92,  95,  103, 108, 109, 137, 142, 147, 168, 177, 178, 184, 186, 207, 213,
+	223, 238, 245, 247, 259, 260, 271, 276, 285, 313, 319, 320, 325, 329, 343, 375, 384, 385, 389, 391, 415, 445, 464};
+constexpr std::uint8_t kMirrorWantedOdds = 128, kMirrorOtherOdds = 80;
+constexpr int kMirrorFavour = 2;
+void scoreMirrorMove(Scoring &c, std::size_t s) {
+	const bool wanted = std::ranges::contains(kMirrorWanted, c.targetLast);
+	if (wanted && !targetFirst(c, 1)) {
+		c.chance(s, kMirrorWantedOdds, kMirrorFavour);
+	} else if (!wanted) {
+		c.chance(s, kMirrorOtherOdds, -1);
+	}
+}
+
+// Heal Bell (battle-moves.md, Heal Bell): -5 when neither the AI's battler nor its party has a status. No draw.
+constexpr int kHealBellNoneCured = -5;
+Result<void> scoreHealBell(Scoring &c, std::size_t s) {
+	if (c.partner != nullptr || c.targetPartner != nullptr) {
+		return std::unexpected(Error{
+			"battle: the trainer AI with Heal Bell under flag 2 in a double battle is not measured"});
+	}
+	const bool ill = c.self.status != 0 ||
+	                 std::ranges::any_of(c.selfBench, [](const Battler &b) { return b.status != 0; });
+	if (!ill) {
+		c.score[s] += kHealBellNoneCured;
+	}
+	return {};
+}
+
 }  // namespace
 
 Result<void> scoreMoveBlocks(Scoring &c, std::size_t s, const Move &m) {
 	if (m.effect == Effect::DreamEater) {
 		scoreDreamEater(c, s, m);
+	}
+	if (m.effect == Effect::MirrorMove) {
+		scoreMirrorMove(c, s);
+	}
+	if (m.effect == Effect::HealBell) {
+		return scoreHealBell(c, s);
 	}
 	if (m.effect == Effect::LuckyChant) {
 		scoreLuckyChant(c, s);

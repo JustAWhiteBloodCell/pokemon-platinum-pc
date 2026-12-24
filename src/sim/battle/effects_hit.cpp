@@ -444,7 +444,7 @@ bool unhurt(const Move &m, const Battler &target, const formats::move::TypeTable
 }
 
 // The moves that reach a battler in the air, and underground (battle-moves.md, Bounce; Dig).
-constexpr std::array kReachAloft{Effect::Gust, Effect::Twister, Effect::Thunder};
+constexpr std::array kReachAloft{Effect::Gust, Effect::Twister, Effect::Thunder, Effect::SkyUppercut};
 constexpr std::array kReachUnderground{Effect::Earthquake, Effect::Magnitude};
 constexpr std::array kReachUnderwater{Effect::Surf, Effect::Whirlpool};  // battle-moves-2.md, Dive
 

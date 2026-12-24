@@ -651,7 +651,7 @@ type the move cannot touch takes nothing, as other fixed damage (battle.md, Fixe
 before the accuracy draw, and is made when the move misses. (`likely`, from the explainer: the draw at 0x02242C91.)
 `confirmed`: `battle_turns.py`'s psywave cases, the player's Psywave at level 30 against
 the Starly: 8 cases, 40 of 40 turns the same, 5 of them misses; with the Psywave draw after the accuracy draw, 2 of
-7. Refused, as not measured: the trainer AI with Psywave, whose estimate draws at each compare (O233).
+7. The trainer AI's estimate of it draws: [battle-moves-2.md](battle-moves-2.md), Psywave's estimate.
 
 ## Attract
 
@@ -1600,10 +1600,10 @@ The trainer's AI does not estimate it: its table power is 1, so the estimate is 
 strongest. Flag 0 scores it with Super Fang's block (the immune test, then the target's ability loaded for Wonder
 Guard). Flag 2: nothing at a target it is half effective at or less; else, by the target's raise sum, 7 or more gives
 four draws at 128 for +4, +3, +2 and +1, 6 three (+3 to +1), 5 two, 3 or 4 one (+1), and 2 or less none
-(`~/pt-explainer/out/punishment-ai-245.txt`). The engine refuses it at a type it cannot touch or Wonder Guard, and
-under flags past 0, 1, 2 and 7. `confirmed`: the punish cases, the player's Punishment at a wild Pokémon raised by
-0, 3 and 8 in all, and the trainer's beside Tackle under flags 0x07 at the player raised by 0, 2, 3, 5, 6 and 8: 75
-of 75 turns the same; with 10 a stage and no flag 2 draws, 22 of 40.
+(`~/pt-explainer/out/punishment-ai-245.txt`). Flag 5 draws for it as for a status move (battle-moves-2.md). The engine
+refuses it at a type it cannot touch or Wonder Guard, and under flags past 0, 1, 2, 5 and 7.
+`confirmed`: the punish cases, the player's Punishment at a wild Pokémon raised by 0, 3 and 8 in all,
+and the trainer's beside Tackle under flags 0x07 at the player raised by 0, 2, 3, 5, 6 and 8: 75 of 75 turns the same; with 10 a stage and no flag 2 draws, 22 of 40.
 
 ## Camouflage
 
@@ -2211,7 +2211,7 @@ the user, and draws a battler from it until one has a move (LR 0x02242FE7). In t
 two are written together, so the table has a move only when the first does. It could differ for a battler that
 came in during the battle, which the engine refuses.
 
-The AI has terms only under flag 2 (not played).
+The AI has terms only under flag 2: [battle-moves-2.md](battle-moves-2.md), Mirror Move under flag 2.
 
 `confirmed`: `battle_doubles.py`'s mirror cases in trainer 368's double, eight turns at 999 HP: Mirror Move
 beside Tackle for player battler 0 against Tackle and Growl or Leer, and against them at accuracy stage 0, so
@@ -2222,8 +2222,7 @@ the same; without the flag test, 127; without the drawn foe, 83 of the other 128
 Pokémon with Scratch, Leer, Tackle and Growl, and for the wild Starly beside Tackle, eight turns at 200 HP:
 120 of 120 turns the same, and 14 of 29 when it always fails. A single battle has no foe to draw.
 
-**Not measured:** the second table's draws (refused: a battler that came in); a move on Encore's list kept;
-flag 2's terms.
+**Not measured:** the second table's draws (refused: a battler that came in); a move on Encore's list kept.
 
 ## Leech Seed
 
@@ -2340,7 +2339,7 @@ The AI (`~/pt-explainer/out/flag7-helpinghand.txt`):
   partner above half its HP, one draw (0x022201A9's kind, threshold 64): +2 at 64 or more, else -1; every other move
   -30. The partner is then a candidate target if its best is 100 or more, and the move goes to the partner whatever
   target the AI recorded;
-- flag 0: -10 with no partner standing (`guess`).
+- flag 0: -10 in a single battle (`confirmed`, battle-moves-2.md); with the partner down, `guess`.
 
 `confirmed`: `battle_doubles.py`'s helpinghand cases, Helping Hand beside Tackle and Tackle beside Helping Hand for
 the player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns: 72 of 72
@@ -2354,7 +2353,7 @@ Pokémon, five turns: 35 of 35 turns the same; without flag 5's draw for it, 0 o
 **Not measured:** a partner at half its HP or less (refused: AI command 95 is not known), or at 0; flags past 0 and 7
 at the partner (refused); a move with its own flag 7 block, or of type Electric, Fire or Water, beside a partner that
 knows Helping Hand (refused); Future Sight's own boost; Mud Sport or Water Sport with it (the engine halves the power
-before the boost); Helping Hand in a single battle.
+before the boost).
 
 ## Recover
 
@@ -2387,14 +2386,15 @@ fails and makes no draw of its own: the user's status word is cleared (Nightmare
 its party off the field (`~/pt-explainer/out/moves-149-215-322-373-54.txt`). A Soundproof user, or partner, keeps its
 status with a message. In a single battle it makes two passes, with a status to cure or none, as Refresh when it
 cures. The AI has no flag 0 block for it; flag 2 gives -5 when neither the AI's battler nor its party has a status
-(`likely`, not measured).
+(battle-moves-2.md, Psywave's estimate; with a status `likely`, not measured).
 
 `confirmed`: `battle_turns.py`'s healbell cases, the wild Starly with Heal Bell beside Tackle, poisoned, badly
 poisoned, burned, paralysed or well, against the player's Tackle: 14 cases, 56 of 56 turns the same. With one pass,
 11 of 24; with the status kept, 19 of 29.
 
 **Not measured:** the player's Heal Bell (refused: the battle does not hold the player's bench); a trainer's under
-flag 2 (battle-doubles.md, Heal Bell); Soundproof; Nightmare (refused); a benched Soundproof member (`guess`: cured).
+flag 2 in a double battle (battle-doubles.md, Heal Bell); Soundproof; Nightmare (refused); a benched
+Soundproof member (`guess`: cured).
 
 ## Embargo
 

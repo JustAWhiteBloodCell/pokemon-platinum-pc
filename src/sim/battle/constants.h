@@ -168,7 +168,7 @@ enum class Effect : std::uint16_t {
 	Roost = 214,       // half the maximum HP back, and no Flying type for the rest of the turn
 	MudSport = 201,  // while its user carries the mark, Electric moves' power is halved
 	WaterSport = 210,  // while its user carries the mark, Fire moves' power is halved
-	CosmicPower = 206,  // the user's Defence and Sp. Def +1
+	SkyUppercut = 207, CosmicPower = 206,  // the first a hit that reaches a flier; the user's Defence and Sp. Def +1
 	CalmMind = 211,
 	DragonDance = 212,  // the user's Attack and Speed +1
 	Disable = 86,     // the target's last move barred for 3 to 6 turns

@@ -45,7 +45,7 @@ constexpr std::array kBasicFlagsOnly{Effect::Attract, Effect::DestinyBond,
                                      Effect::Roost, Effect::Acupressure,
                                      Effect::Splash, Effect::Charge, Effect::Encore,
                                      Effect::Thief,
-                                     Effect::Assist, Effect::MirrorMove,
+                                     Effect::Assist,
                                      Effect::Return,
                                      Effect::KnockOff,
                                      Effect::Chatter,
@@ -74,7 +74,7 @@ constexpr std::uint16_t kGuillotine = 12;
 constexpr std::uint32_t kChantExpertFlags = aiFlag::kChantFlags | aiFlag::mask(aiFlag::Bit::Expert);
 constexpr std::array<std::pair<Effect, std::uint32_t>, 102> kMeasuredFlags{{
 	{Effect::DreamEater, kMagnitudeFlags},  // battle-moves-2.md, Dream Eater
-	{Effect::HealBell, kBasicFlags},  // battle-doubles.md, Heal Bell: no block under flags 0, 1 and 7
+	{Effect::HealBell, kMagnitudeFlags},  // battle-doubles.md, Heal Bell: no block under flags 0, 1, 2 and 7
 	{Effect::UTurn, kChantExpertFlags},  // battle-moves.md, U-turn
 	{Effect::Rest, kChantExpertFlags},   // battle-moves.md, Rest
 	{Effect::Endure, kChantExpertFlags},  // battle-moves.md, Endure
@@ -145,7 +145,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 102> kMeasuredFlags{{
 	{Effect::RaiseAllChance, kSportFlags},
 	{Effect::RaiseAttackChance, kSportFlags},
 	{Effect::RaiseDefenceChance, kSportFlags},
-	{Effect::Rampage, kSportFlags},  // battle-moves.md, Petal Dance
+	{Effect::Rampage, kSportFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Petal Dance
 	{Effect::RolePlay, kSportFlags},  // battle-moves.md, Role Play
 	{Effect::WeightPower, kSportFlags | aiFlag::mask(aiFlag::Bit::Status)},
 	// Aqua Ring: flag 2 draws for it (battle-moves.md, Aqua Ring); Jump Kick: flag 2 has no block (battle-moves.md,
@@ -160,7 +160,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 102> kMeasuredFlags{{
 	{Effect::Rollout, kChantExpertFlags},  // battle-moves.md, Rollout: no block under flags 2 and 5
 	{Effect::Gravity, kGravityFlags},
 	{Effect::WakeUpSlap, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Wake-Up Slap
-	{Effect::HelpingHand, kBasicFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Helping Hand
+	{Effect::HelpingHand, kMagnitudeFlags | aiFlag::mask(aiFlag::Bit::Status)},  // battle-moves.md, Helping Hand
 	{Effect::FalseSwipe, kChantExpertFlags},  // battle-moves.md, False Swipe: flag 2's general terms
 	{Effect::LuckyChant, kChantExpertFlags},  // battle.md, Lucky Chant: flag 2's block
 	{Effect::MiracleEye, kChantExpertFlags},  // battle-moves-2.md, Miracle Eye
@@ -351,8 +351,10 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (e == Effect::DreamEater && untouched(m, target, data.types)) {
 		return fail("battle: the trainer AI with Dream Eater at a type it cannot touch is not measured");
 	}
-	if (e == Effect::Psywave) {
-		return fail("battle: the trainer AI with Psywave is not measured");
+	constexpr std::uint32_t kPsywaveFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Expert);
+	if (e == Effect::Psywave && ((flags & ~kPsywaveFlags) != 0 || self.ability == Ability::MoldBreaker)) {
+		return fail("battle: the trainer AI with Psywave under flags past 0 and 2, or with Mold Breaker, is not "
+		            "measured");
 	}
 	if (e == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 87 is not measured", id));
@@ -395,11 +397,12 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail("battle: the trainer AI with Super Fang under flags past 0 and 2, or at a type it cannot touch or "
 		            "Wonder Guard, is not measured");
 	}
-	// Punishment: Super Fang's flag 0 block, no estimate under flag 1, and a flag 2 block of its own (battle-moves.md,
-	// Punishment).
-	if (e == Effect::Punishment && ((flags & ~aiFlag::kBideFlags) != 0 || untouched(m, target, data.types) ||
+	// Punishment: Super Fang's flag 0 block, no estimate under flag 1, a flag 2 block of its own, and flag 5's draw as
+	// for a status move (battle-moves.md, Punishment).
+	constexpr std::uint32_t kPunishFlags = aiFlag::kBideFlags | aiFlag::mask(aiFlag::Bit::Status);
+	if (e == Effect::Punishment && ((flags & ~kPunishFlags) != 0 || untouched(m, target, data.types) ||
 	                                target.ability == Ability::WonderGuard)) {
-		return fail("battle: the trainer AI with Punishment under flags past 0, 1, 2 and 7, or at a type it cannot "
+		return fail("battle: the trainer AI with Punishment under flags past 0, 1, 2, 5 and 7, or at a type it cannot "
 		            "touch or Wonder Guard, is not measured");
 	}
 	if (e == Effect::Bide && ((flags & ~aiFlag::kBideFlags) != 0 || target.types[0] == Type::Ghost ||

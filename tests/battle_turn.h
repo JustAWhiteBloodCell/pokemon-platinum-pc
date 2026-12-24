@@ -8,6 +8,7 @@ void turns();
 void running();
 void catching();
 void healing();
+void reachAloft();
 void gamesMarsh();
 void gamesTurns();
 void rankRefusedMoves();

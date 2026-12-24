@@ -161,6 +161,28 @@ void catching() {
 	PT_CHECK(!step(net, {.ball = 6}, d) && net == ready(0x5EED));
 }
 
+// Sky Uppercut (battle-moves-2.md, Sky Uppercut) strikes a target up in Bounce; a plain hit misses it.
+void reachAloft() {
+	Data d = data();
+	constexpr std::uint16_t kUppercut = 327, kBounce = 340;
+	d.moves[kUppercut] = mv(Effect::SkyUppercut, 0, 85, 0, 100);
+	const auto lost = [&](std::uint16_t move) {
+		BattleState s = wild(3);
+		s.battlers[0].moves = {move, 0, 0, 0};
+		s.battlers[0].pp = {15, 0, 0, 0};
+		s.battlers[0].speed = 1;
+		s.battlers[1].moves = {kBounce, 0, 0, 0};
+		s.battlers[1].pp = {5, 0, 0, 0};
+		s.battlers[1].speed = 200;
+		s.battlers[1].maxHp = s.battlers[1].hp = 400;
+		PT_CHECK(step(s, {}, d).has_value());
+		PT_CHECK(airborne(s.battlers[1], d));
+		return 400 - s.battlers[1].hp;
+	};
+	PT_CHECK(lost(kUppercut) > 0);
+	PT_CHECK(lost(10) == 0);
+}
+
 // An item on the fighter (battle.md, Healing items): healed at once within its maximum, then the four opening draws,
 // a pair, the enemy's move and the closing pair (their draws: the replay of the game's turns); 0 for an item used on
 // another member.

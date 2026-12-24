@@ -1164,6 +1164,32 @@ CASES.update({f"guess2-{move}-{k}": Case(
 	{**LONG, (0, 0x00): u16(GEODUDE), (0, TYPES): bytes([ROCK, GROUND_TYPE]), (0, ABILITY): bytes([ROCK_HEAD]),
 	 (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x01)
 	for move in (172, 228, 23, 129, 370, 36) for k in range(3)})
+# The same for Agility (97, effect 52), Leaf Storm (437, 204), Brine (362, 221), Bounce (340, 263), Fire Fang (424,
+# 273), Ice Fang (423, 274) and Helping Hand (270, 176).
+CASES.update({f"guess3-{move}-{k}": Case(
+	TRAINER, (0xA4000000 + 0x1D2E3F5 * k + move * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (0, 0x00): u16(GEODUDE), (0, TYPES): bytes([ROCK, GROUND_TYPE]), (0, ABILITY): bytes([ROCK_HEAD]),
+	 (1, 0x0C): u16(move) + u16(33), (1, 0x2C): bytes([10, 35])}, flags=0x01)
+	for move in (97, 437, 362, 340, 424, 423, 270) for k in range(3)})
+# Psywave (149, effect 88; battle-moves-2.md) beside Tackle for the trainer's Pokémon under flags 0x01 and 0x05,
+# at a player its type can touch, one it cannot (Dark, 17) and Geodude with its two abilities.
+PSYWAVE, DARK_TYPE = 149, 17
+CASES.update({f"psywave-ai{flags}-{name}-{k}": Case(
+	TRAINER, (0xA3000000 + 0x1D2E3F5 * k + flags * 0x10000 + i * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(PSYWAVE) + u16(33), (1, 0x2C): bytes([15, 35]), **edit}, flags=flags)
+	for flags in (0x01, 0x05) for i, (name, edit) in enumerate((
+		("plain", {}), ("dark", {(0, TYPES): bytes([DARK_TYPE, DARK_TYPE])}),
+		("pair", {(0, 0x00): u16(GEODUDE), (0, TYPES): bytes([ROCK, GROUND_TYPE]), (0, ABILITY): bytes([ROCK_HEAD])})))
+	for k in range(4)})
+# Beside Double-Edge (38), Heal Bell (215) and Safeguard (219), as trainer 235's Chimecho has it, plain and at Geodude.
+CASES.update({f"psywave-four-{name}-{k}": Case(
+	TRAINER, (0xA2000000 + 0x1D2E3F5 * k + i * 0x100) & 0xFFFFFFFF, None, 4,
+	{**LONG, (1, 0x0C): u16(PSYWAVE) + u16(38) + u16(215) + u16(219),
+	 (1, 0x2C): bytes([15, 15, 5, 25]), **edit}, flags=0x05)
+	for i, (name, edit) in enumerate((
+		("plain", {}),
+		("pair", {(0, 0x00): u16(GEODUDE), (0, TYPES): bytes([ROCK, GROUND_TYPE]), (0, ABILITY): bytes([ROCK_HEAD])})))
+	for k in range(5)})
 # Flag 3's list (battle.md, Flag 3): under flags 0x0F, beside Tackle, Reflect (115), Light Screen (113), Smokescreen
 # (108) and Confuse Ray (109), in its list, and Mean Look (212) and Swift (129), not in it.
 CASES.update({f"setup-{move}-{k}": Case(
@@ -1189,6 +1215,16 @@ CASES.update({f"punish-ai-{total}-{k}": Case(
 	TRAINER, (0xA6000000 + 0x1D2E3F5 * k + total * 0x100) & 0xFFFFFFFF, None, 3,
 	{**LONG, (1, 0x0C): u16(PUNISHMENT) + u16(33), (1, 0x2C): bytes([5, 35]), **raised(0, total)}, flags=0x07)
 	for total in (0, 2, 3, 5, 6, 8) for k in range(3)})
+# Flag 5 (battle.md, Flag 5) beside flag 0, as trainer 446's 0x21: Punishment at the player raised by 0 or 3, and
+# Petal Dance (effect 27), each beside Tackle.
+CASES.update({f"punish-ai21-{total}-{k}": Case(
+	TRAINER, (0xA6800000 + 0x1D2E3F5 * k + total * 0x100) & 0xFFFFFFFF, None, 3,
+	{**LONG, (1, 0x0C): u16(PUNISHMENT) + u16(33), (1, 0x2C): bytes([5, 35]), **raised(0, total)}, flags=0x21)
+	for total in (0, 3) for k in range(6)})
+CASES.update({f"petal-ai21-{k}": Case(
+	TRAINER, (0xA6C00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	{**LONG, (1, 0x0C): u16(33) + u16(80), (1, 0x2C): bytes([30, 20])}, flags=0x21)
+	for k in range(6)})
 AGILITY_ORDER = {"slower": (100, 50), "faster": (50, 100), "tie": (80, 80)}
 CASES.update({f"guard-agility-{order}-{k}": Case(
 	TRAINER, (0xAF000000 + 0x1D2E3F5 * k + i) & 0xFFFFFFFF, None, 3,
@@ -2519,6 +2555,40 @@ CASES.update({
 	   for k in range(6)},
 	**{f"mirror-trainer{k}": Case(TRAINER, (0x2E000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
 	                              {**FOUR, **LONG, **player_move(MIRROR_MOVE, 20)}) for k in range(4)},
+})
+
+# The trainer's beside Tackle under flags 0x07 (battle-moves.md, Mirror Move): the player's last move in flag 2's list
+# (ExtremeSpeed, 245) or not (Tackle), the player faster or slower.
+CASES.update({f"mirror-ai7-{move}-{speed}-{k}": Case(
+	TRAINER, (0x2E800000 + 0x4D5E6F7 * k + move * 0x100 + speed) & 0xFFFFFFFF, None, 6,
+	{**LONG, **player_move(move, 35), (0, 0x06): u16(speed), (1, 0x06): u16(50),
+	 (1, 0x0C): u16(MIRROR_MOVE) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=0x07)
+	for move in (245, 33) for speed in (5, 200) for k in range(6)})
+# Helping Hand (270, effect 176) beside Tackle for the trainer's Pokemon in a single battle, where it fails.
+CASES.update({f"help-ai{flags}-{k}": Case(
+	TRAINER, (0x2F000000 + 0x4D5E6F7 * k + flags * 0x10000) & 0xFFFFFFFF, None, 6,
+	{**LONG, **player_move(33, 35), (1, 0x0C): u16(270) + u16(33), (1, 0x2C): bytes([20, 35])}, flags=flags)
+	for flags in (0x01, 0x07) for k in range(6)})
+CASES.update({f"help-wild-{k}": Case(
+	WILD, (0x2F800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	{**LONG, **player_move(270, 20), (1, 0x0C): u16(270) + u16(33), (1, 0x2C): bytes([20, 35])})
+	for k in range(4)})
+# Sky Uppercut (327, effect 207; battle-moves-2.md): the player's at the wild Starly, and the trainer's beside Tackle under
+# flags 0x01 and 0x21, the player Normal or Ghost.
+UPPERCUT = 327
+CASES.update({
+	**{f"upper-wild-{k}": Case(WILD, (0x32000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 5,
+	                           {**LONG, **player_move(UPPERCUT, 15)}) for k in range(8)},
+	**{f"upper-ai{flags}-{name}-{k}": Case(
+		TRAINER, (0x32800000 + 0x4D5E6F7 * k + flags * 0x10000 + i) & 0xFFFFFFFF, None, 5,
+		{**LONG, **player_move(33, 35), **edit, (1, 0x0C): u16(UPPERCUT) + u16(33), (1, 0x2C): bytes([15, 35])},
+		flags=flags)
+	   for flags in (0x01, 0x21) for i, (name, edit) in enumerate((("plain", {}), ("ghost", {(0, TYPES): GHOST_TYPES})))
+	   for k in range(5)},
+	# at a Starly up in Bounce (340), which it strikes with no extra power
+	**{f"upper-bounce-{k}": Case(WILD, (0x33000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                             {**LONG, **player_move(UPPERCUT, 15), (0, 0x06): u16(5), (1, 0x06): u16(50),
+	                              (1, 0x0C): u16(340), (1, 0x2C): bytes([5])}) for k in range(5)},
 })
 
 # Roar (46) and Whirlwind (18), effect 28, by the player at the trainer's Pokemon in a single battle, the trainer

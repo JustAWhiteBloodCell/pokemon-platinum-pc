@@ -143,6 +143,9 @@ constexpr std::array<FlagUnit, 11> kFlagUnits{scoreBasic,   scoreAttack,  scoreE
 // (battle.md, Flag 7 and Quick Attack).
 Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags) {
 	for (std::size_t s = 0; s < c.moves.size(); ++s) {
+		if (c.moves[s] != nullptr && c.moves[s]->effect == Effect::Psywave && c.targetPartner != nullptr) {
+			return fail("battle: the trainer AI with Psywave in a double battle is not measured");
+		}
 		if (c.moves[s] != nullptr && aiDamaging(*c.moves[s])) {
 			const Move used = sported(charged(*c.moves[s], c.self), c.sports);
 			auto d = aiEstimate(c.self, c.target, used, c.data, c.selfSpeed, c.targetSpeed, c.targetScreens,
@@ -163,6 +166,9 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 		}
 		if (*m == nullptr) {
 			continue;
+		}
+		if ((*m)->effect == Effect::Psywave) {
+			return fail("battle: the trainer AI beside a partner's Psywave is not measured");
 		}
 		if ((*m)->effect == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
 			return fail(std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id));

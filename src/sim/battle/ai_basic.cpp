@@ -325,6 +325,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::PriorityDamage, Eff
                                 Effect::Mimic, Effect::HighCritical, Effect::Earthquake, Effect::Revenge,
                                 Effect::SuckerPunch, Effect::Recharge, Effect::Safeguard, Effect::Flail,
                                 Effect::Protect, Effect::Taunt, Effect::Torment, Effect::Spite, Effect::Gust,
+                                Effect::SkyUppercut,
                                 Effect::Splash,
                                 Effect::Charge, Effect::Endeavor, Effect::Rage, Effect::HiddenPower,
                                 Effect::Encore, Effect::Selfdestruct, Effect::Rollout, Effect::Endure,
@@ -342,14 +343,16 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::PriorityDamage, Eff
                                 Effect::BurnAndThaw, Effect::Pursuit, Effect::Stomp, Effect::NeverMiss,
                                 Effect::LowerOwnDefences, Effect::Recoil, Effect::HammerArm,
                                 Effect::PowerSwap, Effect::GuardSwap, Effect::BellyDrum,
-                                Effect::NaturalGift};
+                                Effect::NaturalGift, Effect::SharplyRaiseSpeed, Effect::SpAttackFall, Effect::Brine,
+                                Effect::Bounce, Effect::FireFang, Effect::IceFang, Effect::RecoilThird,
+                                Effect::HealBell};
 // The effects with a branch of their own in guessAbilities.
 constexpr std::array kGuessBranches{Effect::LowerAttack, Effect::HarshlyLowerAttack, Effect::LowerSpeed,
                                     Effect::LowerAccuracy, Effect::LowerEvasion, Effect::Confuse, Effect::Swagger,
                                     Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic,
                                     Effect::WillOWisp, Effect::SunnyDay, Effect::RainDance, Effect::Hail,
                                     Effect::Curse, Effect::LeechSeed, Effect::Bide, Effect::SuperFang,
-                                    Effect::Punishment,
+                                    Effect::Punishment, Effect::Psywave,
                                     Effect::Minimize,
                                     Effect::WeightPower, Effect::Return, Effect::Frustration, Effect::Selfdestruct,
                                     Effect::WorrySeed, Effect::Tickle, Effect::Memento, Effect::Magnitude};
@@ -364,6 +367,20 @@ bool abilityGuessWalked(std::uint16_t effect) {
 	       std::ranges::contains(kClearBodyDrops, e, &std::pair<Effect, std::size_t>::first);
 }
 
+// Flag 0 estimates all four moves twice for each damaging move, before the ability loads and again before the sound
+// load; each time a Psywave among them draws, as in the battle (battle-moves-2.md, Psywave's estimate).
+void drawEstimates(Scoring &c, const Move &m) {
+	if (!aiDamaging(m) || unestimated(m)) {
+		return;
+	}
+	for (std::size_t s = 0; s < c.moves.size(); ++s) {
+		if (c.moves[s] != nullptr && c.moves[s]->effect == Effect::Psywave) {
+			const std::uint32_t tenths = c.rng.next() % kPsywaveSpan + kPsywaveLeast;
+			c.estimated[s] = static_cast<std::uint16_t>(c.self.level * tenths / kPsywaveShare);
+		}
+	}
+}
+
 Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	const Battler &target = c.target;
 	if (target.species >= c.data.species.size()) {
@@ -371,7 +388,11 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	}
 	const auto &pair = c.data.species[target.species].abilities;
 	const auto known = static_cast<Ability>(target.ability);
+	const bool reached = !untouched(m, target, c.data.types);
 	if (pair[0] == 0 || pair[1] == 0 || std::ranges::find(kAlwaysKnown, known) != kAlwaysKnown.end()) {
+		if (reached) {
+			drawEstimates(c, m);
+		}
 		return {};
 	}
 	std::array<const AbilityLoad *, 4> loads{};
@@ -449,7 +470,8 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		if (!seedless(target)) {
 			loads[count++] = &kCurseLoad;
 		}
-	} else if (m.effect == Effect::Bide || m.effect == Effect::SuperFang || m.effect == Effect::Punishment) {
+	} else if (m.effect == Effect::Bide || m.effect == Effect::SuperFang || m.effect == Effect::Punishment ||
+	           m.effect == Effect::Psywave) {
 		// Bide's block (Sonic Boom's) loads the target's again for Wonder Guard, past the immune test (battle.md,
 		// The AI's ability guess).
 		if (!untouched(m, target, c.data.types)) {
@@ -478,6 +500,9 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		                        static_cast<int>(m.effect)));
 	}
 	for (std::size_t i = 0; i < count; ++i) {
+		if (loads[i] == &kSoundLoad && reached) {
+			drawEstimates(c, m);
+		}
 		if (loads[i] == &kOwnTempoLoad) {
 			// Its test reads the drawn ability: an odd draw gives the first, an even one the second.
 			const std::uint8_t drawn = (c.rng.next() & 1) != 0 ? pair[0] : pair[1];
@@ -508,6 +533,7 @@ bool ownTempo(const Scoring &c, std::size_t s) {
 }  // namespace
 
 Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
+	drawEstimates(c, m);
 	if (auto r = guessAbilities(c, s, m); !r) {
 		return r;
 	}

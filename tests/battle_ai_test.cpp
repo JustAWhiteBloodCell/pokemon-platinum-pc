@@ -690,6 +690,82 @@ void gravityExpert() {
 	}
 }
 
+// Flag 2's Mirror Move (battle-moves.md, Mirror Move): no draw when the target's last move is on its list and the
+// target moves first; one when the AI's battler does, and one when the move is not on the list.
+void mirrorExpert() {
+	Data d = data();
+	constexpr std::uint16_t kMirrorMove = 119, kListed = 245, kUnlisted = 33;
+	d.moves.resize(std::max<std::size_t>(d.moves.size(), kListed + 1));
+	d.moves[kMirrorMove] = mv(Effect::MirrorMove, 2, 0, 1, 0);
+	d.moves[kListed] = mv(Effect::PriorityDamage, 0, 80, 0, 100, 1);
+	const auto after = [&](std::uint16_t last, std::uint16_t ownSpeed, std::uint32_t seed) {
+		BattleState s = wild(seed);
+		s.kind = Kind::Trainer;
+		s.aiFlags = aiFlag::mask(aiFlag::Bit::Expert);
+		s.battlers[1].moves = {kMirrorMove, 0, 0, 0};
+		s.battlers[1].pp = {20, 0, 0, 0};
+		s.battlers[0].speed = 50;
+		s.battlers[1].speed = ownSpeed;
+		s.used[0] = last;
+		PT_CHECK(chooseEnemy(s, d).has_value());
+		return s.rng.state;
+	};
+	for (std::uint32_t seed = 0; seed < 16; ++seed) {
+		Lcg one{after(kListed, 5, seed)};
+		one.next();
+		PT_CHECK(after(kListed, 200, seed) == one.state);
+		PT_CHECK(after(kUnlisted, 5, seed) == one.state);
+		PT_CHECK(after(kUnlisted, 200, seed) == one.state);
+	}
+}
+
+// Psywave's estimate (battle-moves-2.md, Psywave's estimate): beside another damaging move it draws twice for each of
+// the two under flag 0.
+void psywaveEstimates() {
+	Data d = data();
+	constexpr std::uint16_t kPsywave = 149, kFixed = 49;
+	d.moves[kPsywave] = mv(Effect::Psywave, 1, 1, raw(Type::Psychic), 80);
+	d.moves[kFixed] = mv(Effect::SonicBoom, 1, 1, raw(Type::Psychic), 80);
+	const auto drawn = [&](std::uint16_t move, Type target, std::uint32_t seed) {
+		BattleState s = wild(seed);
+		s.kind = Kind::Trainer;
+		s.aiFlags = aiFlag::mask(aiFlag::Bit::Basic);
+		s.battlers[1].moves = {move, 33, 0, 0};
+		s.battlers[1].pp = {15, 35, 0, 0};
+		s.battlers[0].types = {raw(target), raw(target)};
+		PT_CHECK(chooseEnemy(s, d).has_value());
+		return s.rng.state;
+	};
+	for (std::uint32_t seed = 0; seed < 8; ++seed) {
+		PT_CHECK(drawn(kPsywave, Type::Normal, seed) == after(drawn(kFixed, Type::Normal, seed), 4));
+	}
+}
+
+// Flag 2's Heal Bell (battle-moves.md, Heal Bell): never the choice beside Tackle with no status to cure.
+void healBellExpert() {
+	Data d = data();
+	constexpr std::uint16_t kHealBell = 215;
+	d.moves[kHealBell] = mv(Effect::HealBell, 2, 0, 0, 0);
+	const auto chosen = [&](std::uint32_t status) {
+		int n = 0;
+		for (std::uint32_t seed = 0; seed < 32; ++seed) {
+			BattleState s = wild(seed * 0x10001);
+			s.kind = Kind::Trainer;
+			s.aiFlags = aiFlag::mask(aiFlag::Bit::Expert);
+			s.battlers[1].moves = {kHealBell, 33, 0, 0};
+			s.battlers[1].pp = {5, 35, 0, 0};
+			s.battlers[1].status = status;
+			const auto slot = chooseEnemy(s, d);
+			PT_CHECK(slot.has_value());
+			n += slot && *slot == 0;
+		}
+		return n;
+	};
+	constexpr std::uint32_t kPoisoned = 8;
+	PT_CHECK(chosen(0) == 0);
+	PT_CHECK(chosen(kPoisoned) > 0);
+}
+
 }  // namespace
 
 int main() {
@@ -699,5 +775,8 @@ int main() {
 	gamesNextMembers();
 	choices();
 	gravityExpert();
+	mirrorExpert();
+	psywaveEstimates();
+	healBellExpert();
 	return test::finish("battle_ai_test");
 }

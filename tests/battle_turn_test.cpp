@@ -789,6 +789,7 @@ int main() {
 	running();
 	catching();
 	healing();
+	reachAloft();
 	gamesTurns();
 	gamesMarsh();
 	rankRefusedMoves();
