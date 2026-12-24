@@ -87,6 +87,20 @@ std::uint16_t trainerVictory(std::uint8_t c) {
 	return 0x468;
 }
 
+Result<std::vector<SightMusic>> readSightMusic(const rom::Image &image) {
+	constexpr std::size_t kPairSize = 4, kMusicAt = 2;
+	auto table = rom::codeAt(image, kSightMusicTable, kPairSize * kSightMusicPairs);
+	if (!table) {
+		return std::unexpected(Error{"the trainers' music: " + table.error().message});
+	}
+	std::vector<SightMusic> out;
+	out.reserve(kSightMusicPairs);
+	for (std::size_t i = 0; i < kSightMusicPairs; ++i) {
+		out.push_back({rom::le16(*table, kPairSize * i), rom::le16(*table, kPairSize * i + kMusicAt)});
+	}
+	return out;
+}
+
 std::uint8_t AudioCues::classOf(std::uint16_t trainer) const {
 	return data_ != nullptr && trainer < data_->trainers.size() ? data_->trainers[trainer].trainerClass : std::uint8_t{0};
 }
@@ -122,10 +136,15 @@ void AudioCues::chooseField(const Game &game, AudioCue &cue) {
 	music_ = cue.music;
 }
 
-// The music that holds the field's: a battle's, or its victory's once no foe stands.
+// The music that holds the field's: a trainer's as they see the player (234), then the battle's, or its victory's once
+// no foe stands.
 void AudioCues::chooseHeld(const Game &game, AudioCue &cue) const {
 	const auto &battle = game.battle() ? game.battle() : game.doubles();
 	if (!battle) {
+		if (const auto &seen = game.scripts().trainerMusic) {
+			const auto pair = std::ranges::find(sights_, std::uint16_t{classOf(*seen)}, &SightMusic::trainerClass);
+			cue.battle = pair == sights_.end() ? kOtherSightMusic : pair->music;
+		}
 		return;
 	}
 	const sim::battle::Battler &foe = battle->battlers[1];

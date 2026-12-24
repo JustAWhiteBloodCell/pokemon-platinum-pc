@@ -161,6 +161,56 @@ void battles(const rom::Image &image, const Zones &zones, apps::PlayOptions opti
 						 apps::trainerBattleMusic(data->trainers[kDoubleTrainer].trainerClass));
 }
 
+// A trainer's own music plays from 234 until the battle's, in place of the field's (tools/harness/audio_sight_music.py).
+void sight(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
+	constexpr std::uint16_t kSeen = 14, kSeenMusic = 1104;
+	const auto data = sim::battle::readData(image);
+	auto sights = apps::readSightMusic(image);
+	PT_CHECK(data && sights && sights->size() == apps::kSightMusicPairs);
+	if (!data || !sights) {
+		return;
+	}
+	sim::battle::Battler member;
+	member.species = 387;
+	member.level = 30;
+	member.hp = member.maxHp = 80;
+	member.moves = {33, 0, 0, 0};
+	member.pp = {35, 0, 0, 0};
+	options.party = {member};
+	options.zone = kRoute;
+	options.at = kAboveTown;
+	options.scripts.trainerMusic = kSeen;
+	options.scripts.battle = script::BattleRequest{.enemy1 = kSeen};
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	apps::AudioCues cues(zones, &*data, *sights);
+	PT_CHECK(cues.next(**game, false).battle == kSeenMusic);
+	apps::AudioCues bare(zones, &*data);
+	PT_CHECK(bare.next(**game, false).battle == apps::kOtherSightMusic);
+	PT_CHECK((*game)->step({}).has_value());
+	PT_CHECK(cues.next(**game, true).battle == apps::trainerBattleMusic(data->trainers[kSeen].trainerClass));
+}
+
+// The bicycle's music, as 80's, ends as the player walks into another zone.
+void bicycleBorder(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
+	options.zone = kRoute;
+	options.at = kAboveTown;
+	options.facing = sim::Facing::Down;
+	options.scripts.music = script::kBikeMusic;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	apps::AudioCues cues(zones, nullptr);
+	PT_CHECK(cues.next(**game, false).music == script::kBikeMusic);
+	const auto cue = until(**game, cues, {.dz = 1}, zones[kTown][0], 200);
+	PT_CHECK(cue && cue->fade == apps::kBorderFade && !(*game)->scripts().music);
+}
+
 }  // namespace
 
 int main() {
@@ -183,6 +233,8 @@ int main() {
 			border(*image, *zones, options);
 			surfing(*image, *zones, options);
 			battles(*image, *zones, options);
+			sight(*image, *zones, options);
+			bicycleBorder(*image, *zones, options);
 		}
 	}
 	return test::finish("game_audio_play_test");

@@ -111,6 +111,7 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 		// The script's wait ends, with the result 236, 237 and 700 read (game-scripts.md).
 		scripts.battleResult = battleResult(*wild.last);
 		scripts.battle.reset();
+		scripts.trainerMusic.reset();
 	} else if (!on && wild.last == sim::wild::Outcome::Lost) {
 		if (auto woke = whiteOut(wild, state, scripts); !woke) {
 			return std::unexpected(woke.error());

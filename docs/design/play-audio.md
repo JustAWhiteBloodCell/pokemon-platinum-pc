@@ -6,7 +6,7 @@
 
 ## The kinds of sound
 
-The README counts these 27 kinds of sound the game plays: 23 are played, 4 are not (2026-12-23).
+The README counts these 27 kinds of sound the game plays: 25 are played, 2 are not (2026-12-23).
 
 | | Kind | Where |
 |---|---|---|
@@ -29,9 +29,9 @@ The README counts these 27 kinds of sound the game plays: 23 are played, 4 are n
 | 17 | The moves' sounds | Move sounds |
 | 18 | The options' MONO | Mono |
 | 19 | Missing: the scripts' menus (YES/NO, choices, lists; O50) | |
-| 20 | Missing: a trainer's music as they see the player (command 234) | |
+| 20 | A trainer's music as they see the player (command 234) | The trainers' music |
 | 21 | The zones' music by night | The field's music |
-| 22 | Missing: the bicycle's music across zones | |
+| 22 | The bicycle's music, which ends at a zone | The field's music |
 | 23 | The surfing music | The field's music |
 | 24 | The special battles' music (legendary Pokémon) | The battles' music |
 | 25 | A move's stopped, repeated and delayed sounds, and those whose pan moves | Move sounds |
@@ -117,7 +117,16 @@ fades the old music out to its end and then starts the new; the same music goes 
 - The engine has one length of fade for each: `kBorderFade`, `kWarpFade` (a fade of 74 from the entry, as the warp has
   none in play: O70) and `kRideFade`.
 - Not run: the music the story gives a zone in place of its own, but 703's.
-- In play 80's music and the bicycle's go on into the next zone (O112).
+
+### The trainers' music
+
+234, which a trainer's script runs as they see the player, starts the music of the trainer's class at once: 79 pairs
+of class and music at ARM9 offset 0xEC3E0 (`kSightMusicTable`; RAM 0x020EC3E0), and 1101 for any other class. The
+field's stays held in its player. It ends 10 frames after 229 starts the battle, whose own music starts 6 later.
+`confirmed` by `tools/harness/audio_sight_music.py`: the first trainer of each class, and one battle.
+
+`AudioCues` plays it as a battle's until the battle takes its place, at once, as play has no transition's fade
+(`ScriptState::trainerMusic`, cleared as the battle ends). `game_audio_play_test` checks it.
 
 ### The battles' music
 

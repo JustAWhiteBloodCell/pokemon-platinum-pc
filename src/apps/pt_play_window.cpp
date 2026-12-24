@@ -225,10 +225,12 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	// The field's cues: the zones' music, and the trainers' classes for battles.
 	std::optional<apps::AudioCues> cues;
 	if (speaker.on()) {
-		if (auto tunes = apps::zoneMusic(tree); tunes) {
-			cues.emplace(std::move(*tunes), &battle->data());
+		auto tunes = apps::zoneMusic(tree);
+		auto sights = apps::readSightMusic(tree.image());
+		if (tunes && sights) {
+			cues.emplace(std::move(*tunes), &battle->data(), std::move(*sights));
 		} else {
-			std::fprintf(stderr, "pt_play: no field music: %s\n", tunes.error().message.c_str());
+			std::fprintf(stderr, "pt_play: no field music: %s\n", (tunes ? sights.error() : tunes.error()).message.c_str());
 		}
 	}
 	platform::Pacer pacer(platform::Window::now(), speed);

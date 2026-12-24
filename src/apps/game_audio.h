@@ -106,15 +106,26 @@ inline constexpr std::uint16_t kBorderFade = 122, kWarpFade = 74, kRideFade = 12
 inline constexpr std::uint8_t kNightFrom = 20, kNightUntil = 4;
 
 
+// The music that plays as a trainer sees the player, by the trainer's class (play-audio.md, The trainers' music).
+struct SightMusic {
+	std::uint16_t trainerClass = 0, music = 0;
+};
+inline constexpr rom::CodeTable kSightMusicTable{std::nullopt, 0xEC3E0};
+inline constexpr std::size_t kSightMusicPairs = 79;
+inline constexpr std::uint16_t kOtherSightMusic = 1101;  // of a class the table does not have
+[[nodiscard]] rom::Result<std::vector<SightMusic>> readSightMusic(const rom::Image &image);
+
 // Makes each step's cue from the game, remembering what the step before showed.
 class AudioCues {
 public:
-	// `data` (the trainers' classes) outlives this.
-	AudioCues(std::vector<std::array<std::uint16_t, 2>> zones, const sim::battle::Data *data)
-		: zones_(std::move(zones)), data_(data) {}
+	// `data` (the trainers' classes) outlives this. Without `sights` every trainer's music is kOtherSightMusic.
+	AudioCues(std::vector<std::array<std::uint16_t, 2>> zones, const sim::battle::Data *data,
+			  std::vector<SightMusic> sights = {})
+		: zones_(std::move(zones)), sights_(std::move(sights)), data_(data) {}
 	// The cue after a step of the game. `stepped` says whether the game itself stepped, so its heard sounds are this
 	// step's; `more` are other sounds of the step (the menus').
 	[[nodiscard]] AudioCue next(const Game &game, bool stepped, std::span<const std::uint16_t> more = {});
+
 
 private:
 	void chooseField(const Game &game, AudioCue &cue);
@@ -123,6 +134,7 @@ private:
 	[[nodiscard]] std::uint8_t classOf(std::uint16_t trainer) const;
 
 	std::vector<std::array<std::uint16_t, 2>> zones_;  // each zone's music by day and by night
+	std::vector<SightMusic> sights_;
 	const sim::battle::Data *data_;
 	std::optional<std::uint16_t> zone_;
 	bool night_ = false;    // the player entered the zone by night
