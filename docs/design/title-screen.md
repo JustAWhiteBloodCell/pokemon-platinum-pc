@@ -73,6 +73,21 @@ the screen's bottom, not compared with the game's picture. `pt_title --notice ol
 writes a line to the terminal, which is all that `--continue` shows. With no loadable save, `pt_play` stops with the
 reason and leaves the file alone; the game says the save is erased (entry 1).
 
+## Sounds
+
+`confirmed` by `tools/harness/audio_title.py`, which reads the sequence players each frame from the opening's end:
+
+| When | What |
+|---|---|
+| The title | sequence 1173, on until a key |
+| A at the title | the cry of 487, and a fade of the music with the count 60, which falls every second frame; the title ends the music and the cry 99 frames after A |
+| No key at the title | the same fade begins 1,860 frames after the music, which ends 120 frames later; the opening's music, 1172, starts 37 frames after that. Not made: the title waits for ever (O81) |
+| Up or Down in the menu, where the cursor moves | 1500; at either end the cursor stays and nothing sounds |
+| A or B in the menu | 1500; the menu itself is silent, and after B the title's music starts anew |
+
+`TitleFlow::cue` says what each frame starts, and `pt_play` hears it. The engine shows the menu at once, so the music
+and the cry end over it, the music after the fade's whole 120 frames.
+
 ## Flow
 
 `pt_play` opens on the title (`apps::TitleFlow`). Confirm (A) on the title opens the main menu, its cursor on the first
@@ -86,11 +101,9 @@ window was run with OpenGL, but no key was pressed in it.
 ## Not done
 
 - The bottom screen: the 3D model with its animations, and the GAME FREAK line (O81).
-- The title's music, and the sound when A or Start is pressed.
 - What the title does with no input for a long time, the entry animation that follows, and the key combination that
   deletes the save (O81).
 - The menu's other rows: the game shows NINTENDO WFC SETTINGS and Wii MESSAGE SETTINGS after NEW GAME, and other rows
-  when their conditions hold; the POKéDEX line of CONTINUE; the fade in and out; the sounds; and whether Up and Down
-  stop or wrap (O81).
-- In play: the fades between the title, the menu and the field; the wait of at least ten frames and the cry before
+  when their conditions hold; the POKéDEX line of CONTINUE; and the fade in and out (O81).
+- In play: the fades between the title, the menu and the field; the wait of at least ten frames before
   the title moves on; Rowan's talk between NEW GAME and the naming screens (O82).

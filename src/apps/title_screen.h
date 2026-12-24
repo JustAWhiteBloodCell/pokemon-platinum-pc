@@ -4,6 +4,7 @@
 #include <optional>
 #include <vector>
 
+#include "apps/game_audio.h"
 #include "formats/g2d.h"
 #include "formats/save.h"
 #include "formats/text.h"
@@ -91,6 +92,10 @@ struct MainMenu {
 
 [[nodiscard]] render::Picture mainMenuPicture(const MainMenuArt &art, const MainMenu &menu);
 
+// What the title and the menu play (title-screen.md, Sounds): the title's music, which fades out over kTitleMusicFade
+// frames as A calls out kTitleSpecies, and the menu's sound for a key that does something.
+inline constexpr std::uint16_t kTitleMusic = 1173, kTitleSpecies = 487, kTitleMusicFade = 120, kMainMenuSound = 1500;
+
 // From the title to the game: the title until A, then the main menu, or with no save straight to NEW GAME
 // (title-screen.md, Flow). B in the menu goes back to the title. A notice stands before the first menu until A or B.
 struct TitleFlow {
@@ -99,6 +104,7 @@ struct TitleFlow {
 	MainMenu menu;                 // its save says whether there is one
 	NoticeLines notice;            // emptied once read
 	std::uint32_t frames = 0;      // frames since the flow began, which the new game's seeds take
+	AudioCue cue;                  // what this frame starts, for whoever plays it
 	bool operator==(const TitleFlow &) const = default;
 };
 

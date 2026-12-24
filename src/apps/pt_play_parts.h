@@ -93,7 +93,8 @@ struct TitleChoice {
 
 // The title and the main menu in the window until CONTINUE or NEW GAME; none when the player quits.
 rom::Result<std::optional<TitleChoice>> runTitle(platform::Window &window, input::Controls &controls, const fs::Tree &tree,
-												 const std::optional<formats::Save> &save, const render::Settings &settings);
+												 const std::optional<formats::Save> &save, const render::Settings &settings,
+												 Speaker &speaker);
 
 struct Names {
 	std::vector<std::uint16_t> player, rival;

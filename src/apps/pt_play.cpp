@@ -248,7 +248,7 @@ int main(int argc, char **argv) {
 		if (titled && args.continuing && save) {
 			newGame = false;  // --continue: CONTINUE, as the title and main menu would give it
 		} else if (titled) {
-			auto chosen = runTitle(*window, *controls, tree, save, args.settings);
+			auto chosen = runTitle(*window, *controls, tree, save, args.settings, speaker);
 			if (!chosen) {
 				return fail(chosen.error().message);
 			}

@@ -362,11 +362,15 @@ render::Picture mainMenuPicture(const MainMenuArt &art, const MainMenu &menu) {
 
 MainMenuChoice stepTitleFlow(TitleFlow &flow, input::Actions pressed) {
 	++flow.frames;
+	flow.cue = {};
 	if (!flow.inMenu) {
 		++flow.titleFrame;
 		if (!pressed.test(static_cast<std::size_t>(input::Action::Confirm))) {
+			flow.cue.music = kTitleMusic;
 			return MainMenuChoice::None;
 		}
+		flow.cue.fadeOut = kTitleMusicFade;
+		flow.cue.cries = {kTitleSpecies};
 		if (!flow.menu.save) {
 			return MainMenuChoice::NewGame;
 		}
@@ -381,7 +385,11 @@ MainMenuChoice stepTitleFlow(TitleFlow &flow, input::Actions pressed) {
 		}
 		return MainMenuChoice::None;
 	}
+	const std::uint8_t row = flow.menu.cursor;
 	const MainMenuChoice choice = stepMainMenu(flow.menu, pressed);
+	if (choice != MainMenuChoice::None || flow.menu.cursor != row) {
+		flow.cue.sounds = {kMainMenuSound};
+	}
 	if (choice == MainMenuChoice::Back) {
 		flow.inMenu = false;
 		flow.titleFrame = 0;

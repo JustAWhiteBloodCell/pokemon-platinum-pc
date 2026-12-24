@@ -158,7 +158,8 @@ rom::Result<bool> runScreen(platform::Window &window, input::Controls &controls,
 }  // namespace
 
 rom::Result<std::optional<TitleChoice>> runTitle(platform::Window &window, input::Controls &controls, const fs::Tree &tree,
-												 const std::optional<formats::Save> &save, const render::Settings &settings) {
+												 const std::optional<formats::Save> &save, const render::Settings &settings,
+												 Speaker &speaker) {
 	auto title = apps::readTitleArt(tree);
 	auto menu = apps::readMainMenuArt(tree);
 	if (!title || !menu) {
@@ -182,6 +183,7 @@ rom::Result<std::optional<TitleChoice>> runTitle(platform::Window &window, input
 		window, controls, tree, settings,
 		[&](input::Actions pressed) {
 			choice = apps::stepTitleFlow(flow, pressed);
+			speaker.hear(flow.cue);
 			return choice == apps::MainMenuChoice::Continue || choice == apps::MainMenuChoice::NewGame;
 		},
 		[&] { return apps::titleFlowPicture(*title, *menu, flow); });

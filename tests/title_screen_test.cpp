@@ -113,6 +113,29 @@ void flow() {
 	PT_CHECK(saved.frames == 5);
 }
 
+// What the flow plays, as tools/harness/audio_title.py saw of the game: the title's music, its fade and the cry with
+// A, a sound for each key that does something in the menu, and the music again back at the title.
+void heard() {
+	using input::Action;
+	apps::AudioCue music, leaving, sound;
+	music.music = 1173;
+	leaving.fadeOut = 120;
+	leaving.cries = {487};
+	sound.sounds = {1500};
+	apps::TitleFlow flow;
+	flow.menu.save = apps::ContinueInfo{};
+	const auto after = [&](input::Actions keys) {
+		(void)apps::stepTitleFlow(flow, keys);
+		return flow.cue;
+	};
+	PT_CHECK(after({}) == music && after({}) == music);
+	PT_CHECK(after(press(Action::Confirm)) == leaving);
+	PT_CHECK(after({}) == apps::AudioCue{} && after(press(Action::Up)) == apps::AudioCue{});
+	PT_CHECK(after(press(Action::Down)) == sound && after(press(Action::Down)) == apps::AudioCue{});
+	PT_CHECK(after(press(Action::Cancel)) == sound && after({}) == music);
+	PT_CHECK(after(press(Action::Confirm)) == leaving && after(press(Action::Confirm)) == sound);
+}
+
 // The save's notice: the game's lines for an older save, ours for a damaged one, none for a whole one; it stands
 // between the title and the first menu until A or B, and not again.
 void notice() {
@@ -154,6 +177,7 @@ int main() {
 	layers();
 	menuKeys();
 	flow();
+	heard();
 	notice();
 	pulse();
 	return test::finish("title_screen_test");
