@@ -341,22 +341,15 @@ Result<std::array<std::int32_t, 9>> JointAnimation::rotation(std::uint16_t index
 	if (!rom::fits(matrices_, entry * kMatrix, kMatrix)) {
 		return std::unexpected(Error{"rotation names a matrix past the table"});
 	}
-	std::array<std::uint16_t, 5> h{};
-	std::uint32_t low = 0;
-	for (std::size_t k = 0; k < 5; ++k) {
-		h[k] = rom::le16(matrices_, entry * kMatrix + 2 * k);
-		low = low << 3 | (h[k] & 7u);
-	}
 	std::array<double, 6> v{};
+	std::array<std::uint32_t, 5> low{};
 	for (std::size_t k = 0; k < 5; ++k) {
-		v[k] = signExtend(h[k] >> 3, 13);
+		const std::uint16_t h = rom::le16(matrices_, entry * kMatrix + 2 * k);
+		v[k] = signExtend(h >> 3, 13);
+		low[k] = h & 7u;
 	}
-	// The sixth element's sign: the stored 15 bits cannot hold one of 0.5 or more, so the sign that keeps the first two
-	// rows orthogonal is taken (animations-3d.md).
-	const double magnitude = signExtend(low, 15) / 8.0;
-	const double dot = v[0] * v[3] + v[1] * v[4];
-	const double flipped = (static_cast<double>(low) - (low & 0x4000 ? 0.0 : 32768.0)) / 8.0;
-	v[5] = std::abs(dot + v[2] * magnitude) <= std::abs(dot + v[2] * flipped) ? magnitude : flipped;
+	// The sixth element is in the low bits: the fifth half-word's last bit is its sign, then the first four's.
+	v[5] = signExtend((low[4] & 1) << 12 | low[0] << 9 | low[1] << 6 | low[2] << 3 | low[3], 13);
 	std::array<std::int32_t, 9> m{};
 	for (std::size_t k = 0; k < 6; ++k) {
 		m[k] = static_cast<std::int32_t>(std::lround(v[k]));

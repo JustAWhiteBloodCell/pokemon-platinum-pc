@@ -337,17 +337,15 @@ def animation(d, a, end, claim, model_nodes):
 		claim(abs(x * x + y * y - ONE * ONE) < 8 * ONE, "pivot entry: A and B are a unit pair")
 		claim(round(det(pivot_matrix(info & 15, info >> 4 & 1, info >> 5 & 1, info >> 6 & 1, x, y))) == 1,
 		      "pivot entry: the rotation has determinant 1")
-	exact = 0
 	for i in rotation_used:
 		h = [u16(d, a + rotations + ROTATION_TABLE * i + 2 * k) for k in range(5)]
 		v = [sx(w >> 3, 13) for w in h]
-		low = 0
-		for w in h:
-			low = low << 3 | w & 7
-		r0, r1 = v[0:3], [v[3], v[4], sx(low, 15) / 8]
-		ok = all(abs(sum(x * y for x, y in zip(p, q)) / ONE ** 2 - e) < 0.01 for p, q, e in ((r0, r0, 1), (r1, r1, 1), (r0, r1, 0)))
-		exact += ok
-	return len(rotation_used), exact
+		claim(h[4] & 6 == 0, "matrix entry: bits 1 and 2 of the last half-word are zero")
+		low = (h[4] & 1) << 12 | (h[0] & 7) << 9 | (h[1] & 7) << 6 | (h[2] & 7) << 3 | h[3] & 7
+		r0, r1 = v[0:3], [v[3], v[4], sx(low, 13)]
+		claim(all(abs(sum(x * y for x, y in zip(p, q)) - e * ONE * ONE) <= 2 * ONE
+		          for p, q, e in ((r0, r0, 1), (r1, r1, 1), (r0, r1, 0))), "matrix entry: the first two rows are orthonormal")
+	return len(rotation_used)
 
 
 def one_animation(d, claim, tag, block, magic):
@@ -442,7 +440,7 @@ def main():
 	claim = Claims()
 	counts = collections.Counter()
 	models = embedded = in_box = boxed = anims = 0
-	matrices = matrices_exact = 0
+	matrices = 0
 	nodes_of = {}
 	for place, d, _ in instances(rom, (b"BMD0", "BMD0@")):
 		inside = str(place[-1]).startswith("@")
@@ -473,8 +471,7 @@ def main():
 			entries, _ = dictionary(d, j + 8, claim, 4)
 			claim(len(entries) == 1, "JNT0: one animation a file")
 			for _, e in entries:
-				n, exact = animation(d, j + u32(e, 0), j + u32(d, j + 4), claim, None)
-				matrices, matrices_exact = matrices + n, matrices_exact + exact
+				matrices += animation(d, j + u32(e, 0), j + u32(d, j + 4), claim, None)
 		except Malformed as e:
 			claim(False, f"reads stay inside the file ({e})")
 			continue
@@ -494,7 +491,7 @@ def main():
 	for what, n in sorted(((k, v) for k, v in counts.items() if not isinstance(k, int)), key=str):
 		print(f"  {what}: {n}")
 	print(f"likely: vertices inside the model's box (2 raw units of slack): {in_box} of {boxed} models")
-	print(f"guess: compressed rotation matrices orthonormal with the 15-bit value signed: {matrices_exact} of {matrices}")
+	print(f"matrix table entries used by joint animations: {matrices}")
 	return claim.report()
 
 

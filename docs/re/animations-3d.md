@@ -81,13 +81,11 @@ sign flips of C and D in bits 5 and 6, then A and B. The rotation is built as fo
 24,538 entries used is a rotation of determinant 1.
 
 **Matrix table**, 10 bytes an entry: five half-words. Each holds a matrix element in its top 13 bits (signed, 12
-fraction bits): the first row, then the first two of the second row. The low 3 bits of the five, the first word's
-most significant, make a 15-bit number for the second row's last element, in eighths. The third row is the cross
-product of the first two. `guess`: read as a signed 15-bit number, it makes the first two rows orthonormal in 5,796
-of the 6,876 entries used. In the rest the element is 0.5 or more in size, and the rows are orthonormal only if its
-sign is taken from elsewhere: the format cannot hold such a value as described, so either the description or the
-game's handling is not yet understood. The engine takes the sign that makes the rows orthogonal, and says so; the
-harness should settle it (open-items.md O20).
+fraction bits): the first row, then the first two of the second row. The low 3 bits of the five make the second row's
+last element: 13 bits, signed, 12 fraction bits. From the highest: bit 0 of the fifth half-word (the sign), then the
+low 3 bits of the first, second, third and fourth. Bits 1 and 2 of the fifth are always 0. The third row is the cross
+product of the first two. `confirmed`: read so, the first two rows are orthonormal within 2/4096 in every one of the
+6,876 entries used.
 
 # The other three: shared layout
 
