@@ -69,8 +69,9 @@ struct DrainClock {
 // One thing the screen shows for a while.
 struct Beat {
 	// Sound: asks for sequence `number`; Foe: hides the foe's sprite (number 0) or shows it (1); Cry: asks for species
-	// `number`'s cry in mode `entry`, panned to `side`'s place; Stop: ends sequence `number`. They take no frame.
-	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop };
+	// `number`'s cry in mode `entry`, panned to `side`'s place; Stop: ends sequence `number`; Victory: its music starts.
+	// They take no frame.
+	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry, Stop, Victory };
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
 	std::uint8_t side = 0;              // Line: whose name buffer 0 holds, kPlayerSide the player's; Drain: whose HP
@@ -124,6 +125,7 @@ struct BattleScreen {
 	FighterLooks comingLooks;
 	bool notice = false;                       // the box says a command is not there yet
 	bool ending = false;                       // the battle is over once the beats are shown
+	bool won = false;                          // the victory's music has started
 	bool done = false;                         // and they are
 	// From the ROM's data: the player's moves' types and full PP, each side's gender (none: genderless).
 	std::array<std::uint8_t, 4> moveTypes{};
@@ -229,6 +231,7 @@ struct DoubleScreen {
 	std::vector<std::uint16_t> stopped;  // and its Stop beats
 	bool notice = false;
 	bool ending = false;
+	bool won = false;  // the victory's music has started
 	bool done = false;
 };
 // The target grid by cursor: top left, top right, bottom left, bottom right.
@@ -255,7 +258,8 @@ void showDrain(DoubleScreen &screen, const DrainClock &clock);
 // the battle after the turn, none if it ended.
 void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn,
 					const std::optional<sim::battle::BattleState> &after, const sim::battle::Data &data,
-					const BattleText &text, const Pacing &pacing, const MoveSounds *sounds = nullptr);
+					const BattleText &text, const Pacing &pacing, const MoveSounds *sounds = nullptr,
+					bool won = false);
 // The member sent in for the battler that was waiting, `after` the battle as the replacement left it: the member comes
 // out (a SendIn beat), then its line. `sending` is cleared.
 void playDoubleReplace(DoubleScreen &screen, const sim::battle::BattleState &after, const BattleText &text,
@@ -264,6 +268,10 @@ void playDoubleReplace(DoubleScreen &screen, const sim::battle::BattleState &aft
 // battler's question, and the menu.
 [[nodiscard]] render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt &art,
 												  const assets::HpBoxArt &boxes, const BattleText &text);
+
+// Whether a Pokémon of the player's shows a red HP bar, until the victory's music (play-audio.md, The low HP alarm).
+[[nodiscard]] bool lowHp(const BattleScreen &screen);
+[[nodiscard]] bool lowHp(const DoubleScreen &screen);
 
 // The battle in pt_play's window: opens a BattleScreen when Game's battle begins (a DoubleScreen for a double one), steps it a frame at a time, plays the
 // menu's choices through Game::choose, and draws the screen's picture over the whole screen. The battle's place is not
@@ -299,6 +307,10 @@ public:
 	void setPlayerName(std::vector<std::uint16_t> name) { playerName_ = std::move(name); }
 	// What the last step asked to be heard: the pocket screen's sounds and the throw's.
 	[[nodiscard]] const std::vector<std::uint16_t> &sounds() const { return sounds_; }
+	// Whether the victory's music has started, for the battle shown.
+	[[nodiscard]] bool won() const;
+	// lowHp of the screen that is open.
+	[[nodiscard]] bool lowHp() const;
 	// The cries the last step asked for (play-audio.md, Cries).
 	[[nodiscard]] const std::vector<Cry> &cries() const { return cries_; }
 	// The sounds with a pan the last step asked for: hits and moves' (play-audio.md, Pans).

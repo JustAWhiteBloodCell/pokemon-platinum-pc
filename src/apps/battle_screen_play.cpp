@@ -96,7 +96,8 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed, c
 			(void)ask(*doubleScreen_, 0);
 			return std::unexpected(Error{"the battle refused the choice: " + turn.error().message});
 		}
-		playDoubleTurn(*doubleScreen_, *turn, game.doubles(), data_, text_, pacing_, &moveSounds_);
+		playDoubleTurn(*doubleScreen_, *turn, game.doubles(), data_, text_, pacing_, &moveSounds_,
+					   !game.doubles() && game.wild().last == sim::wild::Outcome::Won);
 	}
 	if (const auto member = doubleScreen_->sending) {
 		if (auto sent = game.replaceDouble(*member); !sent || !game.doubles()) {
@@ -295,6 +296,32 @@ void BattlePlay::forget() {
 	texture_.reset();
 	leaving_.clear();
 	gone_.clear();
+}
+
+namespace {
+
+// Whether the bar drawn at `drawn` (1/256) is red: under a fifth of its pixels, of 48.
+bool redBar(std::uint32_t drawn, std::uint32_t maxHp) {
+	constexpr std::uint32_t kPixels = 48;
+	const std::uint32_t filled = barFill(drawn / 256, maxHp, kPixels);
+	return filled != 0 && filled * 5 < kPixels;
+}
+
+}  // namespace
+
+bool lowHp(const BattleScreen &screen) {
+	return !screen.won && redBar(screen.drainHp[0], screen.shown.battlers[0].maxHp);
+}
+
+bool lowHp(const DoubleScreen &screen) {
+	return !screen.won && (redBar(screen.drainHp[0], screen.shown.battlers[0].maxHp) ||
+							  redBar(screen.drainHp[2], screen.shown.battlers[2].maxHp));
+}
+
+bool BattlePlay::won() const { return doubleScreen_ ? doubleScreen_->won : screen_ && screen_->won; }
+
+bool BattlePlay::lowHp() const {
+	return doubleScreen_ ? apps::lowHp(*doubleScreen_) : screen_ && apps::lowHp(*screen_);
 }
 
 }  // namespace pt::apps

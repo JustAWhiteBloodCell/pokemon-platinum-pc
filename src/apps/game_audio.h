@@ -79,12 +79,15 @@ struct AudioCue {
 	std::optional<script::SequenceVolume> sequenceVolume{};
 	std::vector<Cry> cries{};  // cries started this step, in order, after the sounds
 	std::vector<PannedSound> panned{};  // sequences started this step with a pan, after the cries
+	bool lowHp = false;        // the low HP alarm sounds, again and again
 	bool mono = false;         // the options' sound is MONO: every voice at the centre
 	std::vector<std::uint16_t> stoppedSounds{};  // sequences a script stopped this step (74), before the sounds start
 	bool operator==(const AudioCue &) const = default;
 };
 
 // Sequences of the sound archive (play-audio.md).
+inline constexpr std::uint16_t kLowHpSound = 1796;
+inline constexpr std::uint8_t kLowHpGap = 4;  // steps from the alarm's end to its next start
 inline constexpr std::uint16_t kWildBattleMusic = 1116, kWildVictory = 1127, kBumpSound = 1537;
 // A ledge's jump (field-movement.md, Ledges): its sound on the jump's frame 2, and the landing's as it ends.
 inline constexpr std::uint16_t kJumpSound = 0x60B, kLandingSound = 0x647, kJumpSoundFrame = 2;
@@ -118,6 +121,10 @@ inline constexpr std::size_t kSightMusicPairs = 79;
 inline constexpr std::uint16_t kOtherSightMusic = 1101;  // of a class the table does not have
 [[nodiscard]] rom::Result<std::vector<SightMusic>> readSightMusic(const rom::Image &image);
 
+// What the battle's screen shows as a cue is made: none, a battle, or one with its victory's music on. A battle is over in
+// the game before its last lines are shown, so its screen says when its music changes and ends.
+enum class BattleShown : std::uint8_t { None, Fighting, Won };
+
 // Makes each step's cue from the game, remembering what the step before showed.
 class AudioCues {
 public:
@@ -127,12 +134,13 @@ public:
 		: zones_(std::move(zones)), sights_(std::move(sights)), data_(data) {}
 	// The cue after a step of the game. `stepped` says whether the game itself stepped, so its heard sounds are this
 	// step's; `more` are other sounds of the step (the menus').
-	[[nodiscard]] AudioCue next(const Game &game, bool stepped, std::span<const std::uint16_t> more = {});
+	[[nodiscard]] AudioCue next(const Game &game, bool stepped, std::span<const std::uint16_t> more = {},
+								BattleShown shown = BattleShown::None);
 
 
 private:
 	void chooseField(const Game &game, AudioCue &cue);
-	void chooseHeld(const Game &game, AudioCue &cue) const;
+	void chooseHeld(const Game &game, BattleShown shown, AudioCue &cue);
 	void movedSounds(const sim::FieldState &state, AudioCue &cue) const;
 	[[nodiscard]] std::uint8_t classOf(std::uint16_t trainer) const;
 
@@ -142,6 +150,7 @@ private:
 	std::optional<std::uint16_t> zone_;
 	std::uint16_t zoneMusic_ = 0;  // the zone's, as last chosen
 	bool fought_ = false;          // a battle was on at the last cue
+	std::uint16_t battle_ = 0, victory_ = 0;  // the last battle's music and its victory's
 	bool onWater_ = false;  // the player surfs, or gets on the Pokémon to
 	bool surfing_ = false;  // they got on in play, with no warp since: its music plays
 	std::optional<std::uint16_t> music_;  // the field's at the last cue
@@ -183,6 +192,7 @@ private:
 	};
 	explicit GameAudio(formats::sound::Archive archive) : archive_(std::move(archive)) {}
 	rom::Result<std::unique_ptr<Voice>> voice(std::uint16_t sequence);
+	rom::Result<void> lowHpAlarm(bool on);
 	rom::Result<std::unique_ptr<Voice>> cry(const Cry &cry);
 	std::unique_ptr<Voice> voiceOf(std::uint16_t sequence, const audio::LoadedSong &song) const;
 	static void movePan(Voice &voice, std::uint64_t samples);
@@ -194,6 +204,7 @@ private:
 	std::unique_ptr<Voice> field_, battle_;
 	std::map<std::uint8_t, std::unique_ptr<Voice>> sounds_;  // by player
 	std::optional<std::uint16_t> music_;    // the field's music asked for last
+	std::optional<std::uint8_t> alarmQuiet_;  // steps the low HP alarm has been silent, while it is on
 	bool paused_ = false;
 	bool mono_ = false;
 	std::uint8_t volume_ = script::fullVolume;

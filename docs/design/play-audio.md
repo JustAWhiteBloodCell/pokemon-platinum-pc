@@ -43,8 +43,8 @@ The README counts these 27 kinds of sound the game plays: 25 are played, 2 are n
 After each step, `apps::AudioCues::next` reads the game and what it showed the step before:
 
 - the field's music and the frames the one before fades out over first (The field's music, below);
-- the battle's music while a battle is on, single or double, and the victory's once no foe stands (The battles'
-  music, below);
+- the battle's music while a battle is on or its screen shown, single or double, then the victory's (The battles' music,
+  below);
 - the sounds of the step: those the game asked for (`Game::heard`: the scripts' command 73, the page sound), 1537 as
   each bump begins, the hops' and the bicycle's, and the menus' (`FieldMenus::sounds`);
 - the cries of the step (`Game::heard().cries`: the scripts' cry commands), each `audio::loadCry`: sequence 2 with the
@@ -154,6 +154,19 @@ field's stays held in its player. It ends 10 frames after 229 starts the battle,
 `AudioCues` plays it as a battle's until the battle takes its place, at once, as play has no transition's fade
 (`ScriptState::trainerMusic`, cleared as the battle ends). `game_audio_play_test` checks it.
 
+### The low HP alarm
+
+While a Pokémon on the player's side of a battle shows a red HP bar (1 to 9 of its 48 pixels), sequence 1796 sounds
+again and again: a start every 32 to 35 frames, 6 or 7 after the last frame its player plays. 10 pixels are silent. It
+ends within 10 frames of the victory's music and stays off. `confirmed` by `tools/harness/audio_low_hp.py`, a wild
+battle.
+
+`apps::lowHp` reads the bar as drawn, so the alarm comes as the drain reaches red; `GameAudio` starts the sound again
+`kLowHpGap` steps after it ends. `game_audio_test` holds its starts to the game's, `battle_screen_test` the bar's
+limit. Not run: a double battle, and the alarm's end by healing, a switch or a faint; the explainer reads that it stops
+at once, and that the alarm is off in two kinds of battle, the Great Marsh's maybe (`likely`). Not compared: when in the
+battle's opening it first sounds.
+
 ### The battles' music
 
 `confirmed` by `tools/harness/audio_battle_music.py`, which starts each battle from a script: every species by 701, and
@@ -170,10 +183,14 @@ the first trainer of each class by 229.
 | Any other wild Pokémon | 1116 |
 | A trainer | by class, `apps::trainerBattleMusic` |
 
-Once the last foe falls the victory's music starts in its place: 1127 for every wild Pokémon, `apps::trainerVictory`
-by class for a trainer; the field's music goes on after it, from where it was held. The run beat a wild Pokémon of each
+Once the last foe falls the victory's music starts in its place: 1127 for every wild Pokémon, a caught one too,
+`apps::trainerVictory` by class for a trainer; the field's music goes on after it, from where it was held. It starts as
+the line of the last foe's faint is closed, before the next line, and 3 frames after the catch's line is asked for
+(`confirmed` by `tools/harness/audio_victory.py`: a wild Pokémon, a trainer, a Master Ball's catch). The battle screen's
+Victory beat stands there, for a battle is over in the game before its last lines are shown
+(`apps::BattleShown`). The run of `audio_battle_music.py` beat a wild Pokémon of each
 music above but 1201's Origin form, and one trainer of each victory. A multi battle's class (the engine takes the first
-enemy's) and the music of a catch are not run.
+enemy's) is not run.
 
 ### Cries
 

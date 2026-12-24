@@ -108,6 +108,26 @@ void moveSounds() {
 	PT_CHECK(usedFrames(33, longer) == usedFrames(33, off) + 10 && usedFrames(45, longer) == usedFrames(45, off));
 }
 
+// The low HP alarm's bar: 9 of its 48 pixels and fewer, down to 1 HP (tools/harness/audio_low_hp.py).
+void lowHp() {
+	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), {});
+	const auto at = [&s](std::uint32_t hp) {
+		s.shown.battlers[0].maxHp = 245;
+		s.drainHp[0] = hp * 256;
+		return apps::lowHp(s);
+	};
+	PT_CHECK(!at(245) && !at(52) && at(51) && at(1) && !at(0));
+	s.won = true;
+	PT_CHECK(!at(51));
+
+	apps::DoubleScreen d;
+	d.shown.battlers[0].maxHp = d.shown.battlers[1].maxHp = d.shown.battlers[2].maxHp = 245;
+	d.drainHp = {245 * 256, 256, 245 * 256, 0};
+	PT_CHECK(!apps::lowHp(d));
+	d.drainHp[2] = 256;
+	PT_CHECK(apps::lowHp(d));
+}
+
 void menu() {
 	const apps::Pacing pacing;
 	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
@@ -165,12 +185,12 @@ void pointing() {
 	auto clicked = apps::stepBattleScreen(s, {}, pacing, {}, at(20, 160, true));
 	PT_CHECK(clicked && clicked->kind == sim::wild::Choice::Kind::Move && clicked->slot == 0);
 
-	apps::BattleScreen k = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
-	(void)runBeats(k, pacing);
+	apps::BattleScreen ball = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
+	(void)runBeats(ball, pacing);
 	// Move 2 has no PP and move 4 is empty: the keys do nothing. Move 1 from the commands chooses it at once.
-	PT_CHECK(!apps::stepBattleScreen(k, press({Action::Move2}), pacing) && k.menu == apps::BattleMenu::Commands);
-	PT_CHECK(!apps::stepBattleScreen(k, press({Action::Move4}), pacing) && k.menu == apps::BattleMenu::Commands);
-	auto keyed = apps::stepBattleScreen(k, press({Action::Move1}), pacing);
+	PT_CHECK(!apps::stepBattleScreen(ball, press({Action::Move2}), pacing) && ball.menu == apps::BattleMenu::Commands);
+	PT_CHECK(!apps::stepBattleScreen(ball, press({Action::Move4}), pacing) && ball.menu == apps::BattleMenu::Commands);
+	auto keyed = apps::stepBattleScreen(ball, press({Action::Move1}), pacing);
 	PT_CHECK(keyed && keyed->kind == sim::wild::Choice::Kind::Move && keyed->slot == 0);
 }
 
@@ -199,7 +219,7 @@ void turn() {
 	}
 	PT_CHECK(s.shown.battlers[1].hp == 15 && s.shown.battlers[0].pp[0] == 34);  // HP waits for the drain
 	// The drain: 15 HP, fewer than 48, so one bar pixel (15 x 256 / 48 = 80) every 2 frames: 20 steps to 9 HP.
-	for (std::uint32_t k = 0; k < pacing.move; ++k) {
+	for (std::uint32_t ball = 0; ball < pacing.move; ++ball) {
 		(void)apps::stepBattleScreen(s, {}, pacing);
 	}
 	std::uint32_t frames = 0;
@@ -221,11 +241,22 @@ void turn() {
 	apps::playTurn(w, last, std::nullopt, sim::wild::Outcome::Won, d, text(), pacing);
 	const std::vector<Beat> end(w.beats.begin(), w.beats.end());
 	// The fainting foe's cry in mode 5, before the faint's wait.
-	PT_CHECK(end.size() == 8 && end[1].number == 1788 && end[2].hp == 0 && end[4].entry == 780 &&
+	PT_CHECK(end.size() == 9 && end[1].number == 1788 && end[2].hp == 0 && end[4].entry == 780 &&
 			 end[5].kind == Beat::Kind::Cry && end[5].entry == apps::kCryFaint && end[5].side == 1 &&
 			 end[6].kind == Beat::Kind::Wait && end[6].frames == pacing.faint && end[7].entry == 31 && w.ending);
+	// The victory's music, once that line is closed (tools/harness/audio_victory.py).
+	PT_CHECK(end[8].kind == Beat::Kind::Victory && !w.won);
 	(void)runBeats(w, pacing);
-	PT_CHECK(w.done);
+	PT_CHECK(w.done && w.won);
+	// A catch's comes as its line does.
+	apps::BattleScreen ball = apps::openBattle(water, d, text(), pacing);
+	ball.beats.clear();
+	apps::BattleText named = text();
+	named.items.resize(5);
+	sim::battle::Turn thrown;
+	thrown.thrown = {.ball = 4, .shakes = 3, .caught = true};
+	apps::playTurn(ball, thrown, std::nullopt, sim::wild::Outcome::Caught, d, named, pacing);
+	PT_CHECK(ball.beats.size() > 2 && ball.beats[ball.beats.size() - 2].kind == Beat::Kind::Victory && ball.beats.back().entry == 867);
 
 	// Fast: the bar moves in the clock's time whatever the steps, and ends in a step once the time is out.
 	apps::BattleScreen q = apps::openBattle(battle(sim::battle::Kind::Wild), d, text(), pacing);
@@ -254,7 +285,8 @@ void turn() {
 	sim::battle::Turn won;
 	won.gain = sim::battle::Gain{.experience = 100, .levels = 1, .learnt = {}};
 	apps::playTurn(x, won, std::nullopt, sim::wild::Outcome::Won, g, text(), pacing);
-	const std::vector<Beat> gains(x.beats.begin(), x.beats.end());
+	PT_CHECK(!x.beats.empty() && x.beats.front().kind == Beat::Kind::Victory);
+	const std::vector<Beat> gains(x.beats.begin() + (x.beats.empty() ? 0 : 1), x.beats.end());
 	PT_CHECK(gains.size() == 5 && gains[0].entry == 1 && gains[0].number == 100 && gains[1].kind == Beat::Kind::Exp &&
 			 gains[1].number == 490 && gains[2].kind == Beat::Kind::Level && gains[3].entry == 3 && gains[3].number == 7 &&
 			 gains[4].kind == Beat::Kind::Exp && gains[4].number == 500);
@@ -264,7 +296,7 @@ void turn() {
 	y.beats.clear();
 	y.traded = true;
 	apps::playTurn(y, won, std::nullopt, sim::wild::Outcome::Won, g, text(), pacing);
-	PT_CHECK(!y.beats.empty() && y.beats.front().entry == 2);
+	PT_CHECK(y.beats.size() > 1 && y.beats[1].entry == 2);
 
 	// A line's hold is cut by Confirm once its letters are out; the move's line is not.
 	apps::BattleScreen c = apps::openBattle(battle(sim::battle::Kind::Wild), d, text(), pacing);
@@ -296,6 +328,7 @@ int main() {
 	multi();
 	opening();
 	moveSounds();
+	lowHp();
 	menu();
 	pointing();
 	turn();

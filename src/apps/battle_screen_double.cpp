@@ -253,7 +253,8 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 }
 
 void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const std::optional<BattleState> &after,
-					const sim::battle::Data &data, const BattleText &text, const Pacing &pacing, const MoveSounds *sounds) {
+					const sim::battle::Data &data, const BattleText &text, const Pacing &pacing, const MoveSounds *sounds,
+					bool won) {
 	std::array<std::uint16_t, 4> hp{};
 	for (std::size_t b = 0; b < 4; ++b) {
 		hp[b] = screen.shown.battlers[b].hp;
@@ -320,6 +321,9 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	}
 	for (std::uint8_t b = 0; b < 4; ++b) {
 		eat(b);
+	}
+	if (won) {
+		screen.beats.push_back({Beat::Kind::Victory});
 	}
 	std::array<std::uint8_t, 4> level{};
 	for (std::size_t b = 0; b < 4; ++b) {

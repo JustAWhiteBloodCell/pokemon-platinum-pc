@@ -159,24 +159,18 @@ void AudioCues::chooseField(const Game &game, AudioCue &cue) {
 	music_ = cue.music;
 }
 
-// The music that holds the field's: a trainer's as they see the player (234), then the battle's, or its victory's once
-// no foe stands.
-void AudioCues::chooseHeld(const Game &game, AudioCue &cue) const {
-	const auto &battle = game.battle() ? game.battle() : game.doubles();
-	if (!battle) {
-		if (const auto &seen = game.scripts().trainerMusic) {
-			const auto pair = std::ranges::find(sights_, std::uint16_t{classOf(*seen)}, &SightMusic::trainerClass);
-			cue.battle = pair == sights_.end() ? kOtherSightMusic : pair->music;
-		}
-		return;
-	}
-	const sim::battle::Battler &foe = battle->battlers[1];
-	const bool won = battle->over && !battle->ran && foe.hp == 0 && (battle->count < 4 || battle->battlers[3].hp == 0);
-	const std::uint16_t trainer = game.wild().trainer;
-	if (trainer == 0) {
-		cue.battle = won ? kWildVictory : wildBattleMusic(foe.species);
-	} else {
-		cue.battle = won ? trainerVictory(classOf(trainer)) : trainerBattleMusic(classOf(trainer));
+// The music that holds the field's: a trainer's as they see the player (234), then the battle's, then its victory's.
+void AudioCues::chooseHeld(const Game &game, BattleShown shown, AudioCue &cue) {
+	if (const auto &battle = game.battle() ? game.battle() : game.doubles()) {
+		const std::uint16_t trainer = game.wild().trainer;
+		battle_ = trainer == 0 ? wildBattleMusic(battle->battlers[1].species) : trainerBattleMusic(classOf(trainer));
+		victory_ = trainer == 0 ? kWildVictory : trainerVictory(classOf(trainer));
+		cue.battle = battle_;
+	} else if (shown != BattleShown::None) {
+		cue.battle = shown == BattleShown::Won ? victory_ : battle_;
+	} else if (const auto &seen = game.scripts().trainerMusic) {
+		const auto pair = std::ranges::find(sights_, std::uint16_t{classOf(*seen)}, &SightMusic::trainerClass);
+		cue.battle = pair == sights_.end() ? kOtherSightMusic : pair->music;
 	}
 }
 
@@ -200,14 +194,14 @@ void AudioCues::movedSounds(const sim::FieldState &s, AudioCue &cue) const {
 	}
 }
 
-AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::uint16_t> more) {
+AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::uint16_t> more, BattleShown shown) {
 	AudioCue cue;
 	const sim::FieldState &s = game.state();
 	cue.stopped = game.scripts().musicStopped;
 	cue.restart = starts_ && *starts_ != game.scripts().musicStarts;
 	starts_ = game.scripts().musicStarts;
 	chooseField(game, cue);
-	chooseHeld(game, cue);
+	chooseHeld(game, shown, cue);
 	if (stepped) {
 		cue.sounds = game.heard().sounds;
 		cue.stoppedSounds = game.heard().stopped;
@@ -282,6 +276,33 @@ std::unique_ptr<GameAudio::Voice> GameAudio::voiceOf(std::uint16_t sequence, con
 	return voice;
 }
 
+// While on, the alarm starts again kLowHpGap steps after it ends; off, it stops at once.
+Result<void> GameAudio::lowHpAlarm(bool on) {
+	const auto isAlarm = [](const auto &s) { return s.second->sequence == kLowHpSound; };
+	if (!on) {
+		if (alarmQuiet_) {
+			std::erase_if(sounds_, isAlarm);
+		}
+		alarmQuiet_.reset();
+		return {};
+	}
+	if (std::ranges::any_of(sounds_, isAlarm)) {
+		alarmQuiet_ = 0;
+		return {};
+	}
+	if (alarmQuiet_ && ++*alarmQuiet_ < kLowHpGap) {
+		return {};
+	}
+	auto made = voice(kLowHpSound);
+	if (!made) {
+		return std::unexpected(made.error());
+	}
+	alarmQuiet_ = 0;
+	const std::uint8_t player = (*made)->player;
+	sounds_[player] = std::move(*made);
+	return {};
+}
+
 Result<void> GameAudio::hear(const AudioCue &cue) {
 	paused_ = cue.paused;
 	if (cue.mono != mono_) {
@@ -343,6 +364,9 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 	// 74 stops its sequence wherever it plays (script-commands/000-099.md, Command 74).
 	for (const std::uint16_t s : cue.stoppedSounds) {
 		std::erase_if(sounds_, [s](const auto &on) { return on.second && on.second->sequence == s; });
+	}
+	if (auto alarm = lowHpAlarm(cue.lowHp); !alarm) {
+		return alarm;
 	}
 	for (const std::uint16_t s : cue.sounds) {
 		if (auto started = start(voice(s)); !started) {

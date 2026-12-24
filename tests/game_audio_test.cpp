@@ -202,6 +202,42 @@ void sweptSound(const fs::Tree &tree) {
 
 // A cry's mode and pan (play-audio.md, Cries): the faint's lower pitch makes it longer, mode 1 cuts it off after 20
 // frames, and the foe's pan puts it to the right, but to the centre in mono. Samples are rendered a frame at a time.
+// The alarm starts again every 32 to 35 frames while it is on, and ends with it (tools/harness/audio_low_hp.py).
+void lowHpAlarm(const fs::Tree &tree) {
+	auto a = apps::GameAudio::create(tree);
+	PT_CHECK(a.has_value());
+	if (!a) {
+		return;
+	}
+	const auto plays = [&a] {
+		for (std::uint8_t player = 0; player < 16; ++player) {
+			if (a->playing(player) == apps::kLowHpSound) {
+				return true;
+			}
+		}
+		return false;
+	};
+	std::vector<std::int16_t> frame(2 * (audio::kSampleRate / 60));
+	apps::AudioCue cue;
+	cue.lowHp = true;
+	std::vector<int> starts;
+	bool on = false;
+	for (int k = 0; k < 200; ++k) {
+		PT_CHECK(a->hear(cue));
+		if (plays() && !on) {
+			starts.push_back(k);
+		}
+		PT_CHECK(a->render(frame));
+		on = plays();
+	}
+	PT_CHECK(starts.size() >= 5 && starts[0] == 0);
+	for (std::size_t i = 1; i < starts.size(); ++i) {
+		PT_CHECK(starts[i] - starts[i - 1] >= 31 && starts[i] - starts[i - 1] <= 36);
+	}
+	cue.lowHp = false;
+	PT_CHECK(a->hear(cue) && !plays());
+}
+
 void cryModes(const fs::Tree &tree) {
 	constexpr std::uint16_t starly = 396;
 	constexpr std::size_t frame = audio::kSampleRate / 60;
@@ -326,6 +362,7 @@ void playersRom() {
 	volume643(tree, music);
 	cries(tree);
 	sweptSound(tree);
+	lowHpAlarm(tree);
 	cryModes(tree);
 	pannedSound(tree);
 }

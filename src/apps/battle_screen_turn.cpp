@@ -178,6 +178,9 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 	}
 	eat(0);
 	eat(1);
+	if (outcome == sim::wild::Outcome::Won) {
+		screen.beats.push_back({Beat::Kind::Victory});
+	}
 	if (turn.gain && turn.gain->experience > 0) {
 		std::uint8_t level = screen.shown.battlers[0].level;
 		std::uint32_t total = screen.exp;

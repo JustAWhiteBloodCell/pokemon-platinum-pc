@@ -225,7 +225,7 @@ inline void hear(std::vector<std::uint16_t> &sounds, std::vector<PannedSound> &p
 	}
 }
 
-// Asks for what `beat` starts or stops, if it is a Sound, Cry or Stop beat; whether it is.
+// Asks for what `beat` starts or stops, if it is a Sound, Cry, Stop or Victory beat; whether it is.
 template <typename Screen>
 bool heard(Screen &screen, const Beat &beat) {
 	switch (beat.kind) {
@@ -237,6 +237,9 @@ bool heard(Screen &screen, const Beat &beat) {
 		return true;
 	case Beat::Kind::Stop:
 		screen.stopped.push_back(static_cast<std::uint16_t>(beat.number));
+		return true;
+	case Beat::Kind::Victory:
+		screen.won = true;
 		return true;
 	default:
 		return false;
@@ -291,6 +294,7 @@ inline void playThrow(BattleScreen &screen, const sim::battle::Turn::Throw &thro
 	}
 	screen.beats.push_back(wait(end - now));
 	if (thrown.caught) {
+		screen.beats.push_back({Beat::Kind::Victory});
 		screen.beats.push_back(line(screen, text, pacing, kBattleBank, kCaught, 1, pacing.hold));
 	} else {
 		screen.beats.push_back(line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(kBrokeFree + shakes), 0,

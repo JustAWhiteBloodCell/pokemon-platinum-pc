@@ -486,7 +486,10 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 								  : towerStepped   ? std::span<const std::uint16_t>(tower->sounds())
 								  : frontierStepped ? std::span<const std::uint16_t>(frontierRecord->sounds())
 												  : std::span<const std::uint16_t>();
-				apps::AudioCue cue = cues->next(game, fieldStepped, more);
+				const auto shown = !battleStepped || !battle->active(game) ? apps::BattleShown::None
+								   : battle->won()                         ? apps::BattleShown::Won
+																		   : apps::BattleShown::Fighting;
+				apps::AudioCue cue = cues->next(game, fieldStepped, more, shown);
 				if (starter && starter->cry) {
 					cue.cries.push_back(*starter->cry);
 				}
@@ -513,6 +516,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				}
 				if (battleStepped) {
 					cue.cries.insert(cue.cries.end(), battle->cries().begin(), battle->cries().end());
+					cue.lowHp = battle->lowHp();
 					cue.panned.insert(cue.panned.end(), battle->panned().begin(), battle->panned().end());
 					cue.stoppedSounds.insert(cue.stoppedSounds.end(), battle->stopped().begin(), battle->stopped().end());
 				}

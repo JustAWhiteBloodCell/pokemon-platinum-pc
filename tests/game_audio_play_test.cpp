@@ -188,7 +188,19 @@ void battles(const rom::Image &image, const Zones &zones, apps::PlayOptions opti
 		}
 		apps::AudioCues cues(zones, &*data);
 		PT_CHECK(!cues.next(**game, false).battle && (*game)->step({}).has_value());
-		return cues.next(**game, true).battle;
+		const auto fighting = cues.next(**game, true).battle;
+		// Over in the game, its last lines still shown: its music goes on, then its victory's, then the field's.
+		options.scripts = {};
+		auto after = apps::Game::create(image, options);
+		PT_CHECK(after.has_value());
+		if (after) {
+			const auto shows = [&](apps::BattleShown shown) { return cues.next(**after, false, {}, shown).battle; };
+			const auto cls = data->trainers[asked.enemy1].trainerClass;
+			PT_CHECK(shows(apps::BattleShown::Fighting) == fighting);
+			PT_CHECK(shows(apps::BattleShown::Won) == (asked.enemy1 == 0 ? apps::kWildVictory : apps::trainerVictory(cls)));
+			PT_CHECK(!shows(apps::BattleShown::None));
+		}
+		return fighting;
 	};
 	PT_CHECK(music({.wildSpecies = kDialga, .wildLevel = 47}) == apps::wildBattleMusic(kDialga));
 	PT_CHECK(data && music({.enemy1 = kDoubleTrainer}) ==
