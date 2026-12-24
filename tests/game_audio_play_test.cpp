@@ -307,6 +307,27 @@ void sight(const rom::Image &image, const Zones &zones, apps::PlayOptions option
 	PT_CHECK(cues.next(**game, true).battle == apps::trainerBattleMusic(data->trainers[kSeen].trainerClass));
 }
 
+// In the Snowpoint Gym a slide right from (7, 14) breaks one snowball (tools/harness/field_snowballs.py), with one sound.
+void snowball(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
+	constexpr int kFrames = 400, kHeld = 4;
+	options.zone = 167;
+	options.at = {7, 14};
+	options.facing = sim::Facing::Right;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	const auto people = (*game)->state().people.size();
+	apps::AudioCues cues(zones, nullptr);
+	std::ptrdiff_t sounds = 0;
+	for (int k = 0; k < kFrames; ++k) {
+		PT_CHECK((*game)->step({.dx = static_cast<std::int8_t>(k < kHeld ? 1 : 0)}).has_value());
+		sounds += std::ranges::count(cues.next(**game, true).sounds, apps::kSnowballSound);
+	}
+	PT_CHECK((*game)->state().x == 13 && (*game)->state().people.size() == people - 1 && sounds == 1);
+}
+
 // The bicycle's music, as 80's, ends as the player walks into another zone.
 void bicycleBorder(const rom::Image &image, const Zones &zones, apps::PlayOptions options) {
 	options.zone = kRoute;
@@ -394,6 +415,7 @@ int main() {
 			bicycleBorder(*image, *zones, options);
 			gettingOff(*image, *zones, options);
 			sameZone(*image, *zones, options);
+			snowball(*image, *zones, options);
 		}
 	}
 	return test::finish("game_audio_play_test");

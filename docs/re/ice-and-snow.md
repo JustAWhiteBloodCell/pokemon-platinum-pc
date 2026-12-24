@@ -48,7 +48,8 @@ tile (`Motion::Ice`, `FRAMES.ice` by the count, which is `FieldState::speed`) th
 barred or someone stands there, the pad not read; a slide that cannot go ends it, or on a rise goes back a tile
 (`Motion::IceBack`). The slope of a tile is asked with `rise` (the world's ground at the tile's middle and near its
 edge). A snowball in the way of a slide with a count does not stop it: `Field::step` takes it from the people and
-keeps it in `FieldState::brokenSnowballs` while it is drawn breaking. No stride while sliding is a `guess`.
+keeps it in `FieldState::brokenSnowballs` while `PlayDrawing::drawSnowballs` draws it breaking, from the same model and
+its 11 pictures; `AudioCues` asks for sound 0x65B. No stride while sliding is a `guess`.
 
 ## Deep snow
 

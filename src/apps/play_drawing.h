@@ -40,6 +40,9 @@ inline constexpr std::uint32_t kMarkHopEvery = 2;
 [[nodiscard]] float markHop(std::uint32_t elapsed);
 // A hidden trainer's cover (sim::coverOf): model kFirstCoverModel + its kind of fldeff.narc, on the trainer's tile.
 inline constexpr std::uint32_t kFirstCoverModel = 103;
+// A snowball of the Snowpoint Gym (docs/re/ice-and-snow.md, Snowballs), and the pattern animation it breaks with, of
+// fldeff.narc.
+inline constexpr std::uint32_t kSnowballModel = 78, kSnowballBreaking = 165;
 [[nodiscard]] float hopHeight(std::uint16_t frame);
 // A ledge's jump: the player's height in pixels on frame `frame` of the jump (field-movement.md, Ledges).
 [[nodiscard]] float jumpHeight(std::uint16_t frame);
@@ -201,6 +204,8 @@ private:
 	rom::Result<void> drawMarks(const sim::FieldState &state, const std::array<float, 3> &up);
 	// Draws the cover over each hidden trainer near `focus`, loading each kind the first time.
 	rom::Result<void> drawCovers(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
+	// Draws the snowballs near `focus`, whole and breaking, loading their model the first time.
+	rom::Result<void> drawSnowballs(const sim::FieldState &state, const std::array<float, 3> &focus, float radius);
 	// Draws the walkway props shown, loading their models with the zone's textures the first time.
 	rom::Result<void> drawWalkways(std::uint16_t zone);
 	// Draws 602's balls shown, loading their poses with the zone's textures the first time.
@@ -300,6 +305,7 @@ private:
 	std::optional<std::vector<Frame>> surfRide_;  // loaded when first needed
 	std::optional<std::vector<Frame>> mark_;      // loaded when first needed
 	std::map<std::uint8_t, Frame> covers_;        // by kind, loaded when first needed
+	std::vector<Frame> snowball_;                 // its breaking, the first whole; loaded when first needed
 	// Where the ride is: on the faced water through the hop onto it, under the player while surfing, left behind
 	// through the hop to the bank.
 	std::optional<std::array<float, 3>> rideAt_;

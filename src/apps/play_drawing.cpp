@@ -308,6 +308,10 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 		out.keys.push_back(keyOf(image));
 	}
 	for (const std::uint16_t look : looks) {
+		if (look == sim::kSnowballLook) {
+			out.characters.emplace(look, assets::Character{});  // drawSnowballs draws it
+			continue;
+		}
 		const auto member = looks_.find(look);
 		const auto board = boards_.find(look);
 		if (member == looks_.end() && board == boards_.end()) {

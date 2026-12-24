@@ -201,6 +201,11 @@ void AudioCues::movedSounds(const sim::FieldState &s, AudioCue &cue) const {
 	if (sank || (s.fall && s.fall->kind == sim::FallKind::Fill && s.fall->elapsed == filled)) {
 		cue.sounds.push_back(sim::kFallSound);
 	}
+	for (const sim::BrokenSnowball &ball : s.brokenSnowballs) {
+		if (ball.elapsed == 0) {
+			cue.sounds.push_back(kSnowballSound);
+		}
+	}
 	if (hops(s.motion) && s.frame == kJumpSoundFrame) {
 		cue.sounds.push_back(kJumpSound);
 	}

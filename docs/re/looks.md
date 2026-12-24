@@ -34,7 +34,7 @@ given a character's look, or the reverse, crashes the emulator or draws nothing,
 | 91-96, 183, 209, 262 | a board: a model of `data/mmodel/fldeff.narc` | `confirmed` for 91-96 |
 | 101-116 | replaced on placement by a saved variable's value, then as that look | `confirmed` for 101, 102, 116 |
 | 100 | a berry plant, its look from the save's berry patches | `confirmed` |
-| 118 | something of its own (19 people, all in zone 167) | `likely` |
+| 118 | a snowball, by its own model ([ice-and-snow.md](ice-and-snow.md#snowballs); 19 people, all in zone 167) | `likely` |
 | 117, 119 | nothing: no person of the ROM uses them | `likely` |
 
 ## Boards
@@ -112,7 +112,8 @@ the game moves a patch from state to state is not known.
 ## Looks 117 to 119
 
 - 118: made as an object of its own and drawn as a round white thing on its tile (seen on the ROM copy with person 6
-  given look 118); what it is, is not known. All 19 people with it are in zone 167.
+  given look 118): a snowball of the Snowpoint Gym, zone 167, which a slide breaks
+  ([ice-and-snow.md](ice-and-snow.md#snowballs)). All 19 people with it are there.
 - 117: with person 6 given look 117, the harness run ended (the emulator's process exited) on entering the route:
   the game cannot make one (`likely`). No person of the ROM has 117 or 119.
 
@@ -121,10 +122,10 @@ the game moves a patch from state to state is not known.
 `assets::readBoards` reads both board tables from overlay 5 and the drawing stands each board, a model of
 fldeff.narc, upright on its tile moved by its offset, unturned, never as a billboard even when it is one quad (that the
 game does not turn boards by facing is a `guess`: every board event faces 0). The field resolves looks 101-116 at
-placement from the script state's variables. Look 100 is not drawn: the field keeps no berry patches yet, and 118 is
-not drawn: its model is not known ([O32](../open-items.md)).
+placement from the script state's variables. Look 100 is not drawn: the field keeps no berry patches yet
+([O32](../open-items.md)). A snowball (118) is drawn from its model, whole and breaking.
 
 ## Questions
 
-1. What look 118 draws, and from which archive (zone 167).
+1. ~~What look 118 draws~~: answered in [ice-and-snow.md](ice-and-snow.md#snowballs).
 2. How a berry patch's state and kind change, and where a battery save keeps them (block 0 + 0x20C4 in RAM).

@@ -296,6 +296,53 @@ void leagueBalls(const rom::Image &image, const fs::Tree &tree, apps::PlayOption
 	}
 }
 
+// The Snowpoint Gym's snowballs (ice-and-snow.md): each near one adds the same triangles, whole or in any picture of its
+// breaking, and none once it is gone.
+void snowballs(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
+						   : std::unexpected(render::Error{"no device"});
+	PT_CHECK(renderer.has_value());
+	if (!renderer) {
+		return;
+	}
+	options.zone = 167;
+	options.at = {7, 14};
+	auto game = apps::Game::create(image, options);
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	PT_CHECK(game && drawing);
+	if (!game || !drawing) {
+		return;
+	}
+	const auto triangles = [&](const sim::FieldState &state) {
+		auto scene = (*drawing)->at(state, 4.0f / 3);
+		PT_CHECK(scene.has_value());
+		std::size_t count = 0;
+		for (const auto &batch : scene ? scene->main.batches : std::vector<render::Batch>{}) {
+			count += batch.count / 3;
+		}
+		return count;
+	};
+	sim::FieldState state = (*game)->state();
+	const std::size_t whole = triangles(state);
+	const auto ball = std::ranges::find_if(state.people, [&](const sim::Person &p) {
+		return p.look == sim::kSnowballLook && p.z == state.z && p.x > state.x;
+	});
+	PT_CHECK(ball != state.people.end());
+	if (ball == state.people.end()) {
+		return;
+	}
+	const sim::BrokenSnowball broken{ball->x, ball->z, ball->y, 0};
+	state.people.erase(ball);
+	const std::size_t gone = triangles(state);
+	PT_CHECK(gone < whole);
+	state.brokenSnowballs = {broken};
+	for (std::uint8_t k = 0; k < sim::kSnowballFrames; ++k) {
+		state.brokenSnowballs[0].elapsed = k;
+		PT_CHECK(triangles(state) == whole);
+	}
+}
+
 // The Escape Rope's fades (tools/harness/bag_use_rope.py): black from frame 9 to 19, back 92-102; white from 262 to
 // 272, white through the warp, and back in the same steps after it ends, clear 11 frames on. Dig's
 // (field_move_spin.py): black 7-17, back 89-99; white 379-389, back 547-557 while still in use.
@@ -489,6 +536,7 @@ void playersRom(Part &part) {
 	part.run(gamesWalks, *image);
 	part.run(artAndTables, *image, tree, options);
 	part.run(drawnTour, *image, tree, options);
+	part.run(snowballs, *image, tree, options);
 	part.run(leagueBalls, *image, tree, options);
 	part.run(propAnimated, *image, tree, options);
 	part.run(liftDrawn, *image, tree, options);

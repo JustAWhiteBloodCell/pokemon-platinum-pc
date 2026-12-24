@@ -1,4 +1,5 @@
-// PlayDrawing's trainer marks: the "!" over a trainer that saw the player, and the cover a hidden trainer waits under.
+// PlayDrawing's marks on people's tiles: the "!" over a trainer that saw the player, the cover a hidden trainer waits
+// under, and the snowballs.
 #include <algorithm>
 #include <cmath>
 
@@ -78,6 +79,48 @@ rom::Result<void> PlayDrawing::drawCovers(const sim::FieldState &state, const st
 			}
 			return v;
 		}, batches_);
+	}
+	return {};
+}
+
+rom::Result<void> PlayDrawing::drawSnowballs(const sim::FieldState &state, const std::array<float, 3> &focus,
+											 float radius) {
+	const auto draw = [&](const std::array<float, 3> &at, std::size_t picture) -> rom::Result<void> {
+		if (std::max(std::fabs(at[0] - focus[0]), std::fabs(at[2] - focus[2])) > radius) {
+			return {};
+		}
+		if (snowball_.empty()) {
+			static constexpr std::uint32_t breaking[] = {kSnowballBreaking};
+			auto scene = assets::loadPosedModel(tree_, store_, kSurfArchive, kSnowballModel, breaking);
+			auto frames = scene ? framesOfGroups(*scene) : std::unexpected(scene.error());
+			if (!frames || frames->size() != sim::kSnowballPictures) {
+				return std::unexpected(Error{
+					"the snowball: " + (frames ? std::to_string(frames->size()) + " pictures" : frames.error().message)});
+			}
+			snowball_ = std::move(*frames);
+		}
+		addFrame(snowball_[picture], [&](render::Vertex v) {
+			for (std::size_t k = 0; k < at.size(); ++k) {
+				v.position[k] += at[k];
+			}
+			return v;
+		}, batches_);
+		return {};
+	};
+	for (const sim::Person &person : state.people) {
+		if (person.look != sim::kSnowballLook || !sim::drawn(person)) {
+			continue;
+		}
+		if (auto drawn = draw(focusOf(person), 0); !drawn) {
+			return drawn;
+		}
+	}
+	for (const sim::BrokenSnowball &ball : state.brokenSnowballs) {
+		sim::Person where;
+		where.x = ball.x, where.z = ball.z, where.y = ball.y;
+		if (auto drawn = draw(focusOf(where), ball.elapsed / sim::kSnowballPictureEvery); !drawn) {
+			return drawn;
+		}
 	}
 	return {};
 }

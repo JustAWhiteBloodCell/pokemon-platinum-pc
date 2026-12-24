@@ -97,6 +97,8 @@ inline constexpr std::uint16_t kJumpSound = 0x60B, kLandingSound = 0x647, kJumpS
 inline constexpr std::uint16_t kSlopeSound = 0x654;
 // A boulder's push, as it begins (boulder-holes.md, The push); its landing in a hole is sim::kFallSound.
 inline constexpr std::uint16_t kPushSound = 0x627;
+// A snowball breaking (ice-and-snow.md, Snowballs; tools/harness/field_snowballs.py).
+inline constexpr std::uint16_t kSnowballSound = 0x65B;
 // A wild battle's music, by the foe's species (play-audio.md, The battles' music).
 [[nodiscard]] std::uint16_t wildBattleMusic(std::uint16_t species);
 // A trainer class's battle music and victory (play-audio.md, The battles' music).
