@@ -536,17 +536,25 @@ void putHall(Blob &chip, std::size_t i, std::uint32_t key, std::uint32_t counter
 	test::put16(chip, footer + 14, formats::saveCrc16(rom::Bytes(chip).subspan(at, formats::hallBytes + 14)));
 }
 
-// The species with a cell not 0 in the copy section 10's keys and half name; 0 with none; a short chip refused.
-void hallSpecies() {
+// The cells of the copy section 10's keys and half name, all 0 with none; a short chip refused.
+void hallCells() {
 	constexpr std::uint32_t kKey = 0x11, kBefore = 0x22, kStrange = 0x33;
 	Blob chip(formats::saveChipSize, 0), block0(0x3000, 0);
 	test::put32(block0, 0x2820, kKey);
 	test::put32(block0, 0x2834, kBefore);
-	const auto count = [&] { return formats::readHallSpecies(chip, block0); };
+	const auto count = [&] {
+		const auto cells = formats::readHallCells(chip, block0);
+		std::ptrdiff_t n = cells ? 0 : -1;
+		for (const auto &column : cells.value_or(formats::HallCells{})) {
+			n += std::ranges::count(column, 1);
+		}
+		return n;
+	};
 	PT_CHECK(count() == 0);
-	putHall(chip, 0, kKey, 1, {{0, 0}, {1, 0}, {2, 492}, {0, 493}});  // species 1 and 493; cell 493 is no species'
+	putHall(chip, 0, kKey, 1, {{0, 0}, {2, 493}, {0, 494}});  // cell 494 is no species'
 	putHall(chip, 1, kBefore, 2, {{1, 24}});
 	PT_CHECK(count() == 2);  // the current copy, though the other's counter is higher
+	PT_CHECK(formats::readHallCells(chip, block0).value()[2][493] == 1);
 	putHall(chip, 0, kStrange, 1, {{0, 0}, {1, 1}, {2, 2}});
 	PT_CHECK(count() == 1);  // both whole and the current one strange: the one before it
 	chip[formats::hallAt[0] + 8] ^= 1;
@@ -555,8 +563,8 @@ void hallSpecies() {
 	PT_CHECK(count() == 1);  // the current key in the other half, and that copy alone
 	block0[0x2848] = 1;
 	PT_CHECK(count() == 1);  // the current half is the upper one
-	PT_CHECK(!formats::readHallSpecies(Blob(formats::hallAt[1], 0), block0));
-	PT_CHECK(!formats::readHallSpecies(chip, Blob(0x2848, 0)));
+	PT_CHECK(!formats::readHallCells(Blob(formats::hallAt[1], 0), block0));
+	PT_CHECK(!formats::readHallCells(chip, Blob(0x2848, 0)));
 }
 
 // The newer valid copy's count, 0 with none valid; a short chip and a ring past 30 are refused.
@@ -655,7 +663,7 @@ void fameEntryAdded() {
 int main() {
 	crc();
 	fameEntries();
-	hallSpecies();
+	hallCells();
 	fameEntryAdded();
 	sectionOrders();
 	readsBack();

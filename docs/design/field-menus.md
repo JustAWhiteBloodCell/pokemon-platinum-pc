@@ -790,6 +790,13 @@ yet compared with the game in the harness; the words are bank 453's.
 - The mouse: a panel, CONFIRM's box or CANCEL's puts the cursor there and a click presses A on it; the menu's rows
   as the contest pick's. The refusal's window is ours, 22 tiles wide from tile column 2, its frame touching the boxes.
 
+The Battle Hall's, Castle's and Arcade's counters (commands 716, 722 and 729 in mode 4) open the same screen in the
+game's modes 0x16 and 0x17 (`script::TeamRule`). In the harness (`confirmed` by
+`tools/harness/script_frontier_counters.py`) it has the same six panels, their labels, the prompt and CONFIRM over
+CANCEL. The Hall bars a member below level 30; the others take any level. After the size, the Hall's CONFIRM wants
+every pick of one species (message 0xC9), and the others' wants different species (0xB6) and lets two hold the same
+item. Too few picks says 0x1D for a team of 1, 0x6B for 2 and 0x77 for 3.
+
 Not done (O240): the game's prompt for the mode, the pictures compared with the game's, and the harness runs the
 explainer named (the labels' window over the HP, the menu's words, too few picks, B, SUMMARY's return to the screen
 with the cursor and picks kept).

@@ -24,7 +24,8 @@ namespace pt::apps {
 // Bank 453 (kPartyBank): CONFIRM's word, the menu's NO ENTRY, the panels' labels (not entered, banned, then the
 // order from first to sixth) and the refusals: too few by the team's size, two of a species, two of an item.
 inline constexpr std::uint16_t kConfirmEntry = 0, kNoEntryEntry = 0x9B, kNotEnteredEntry = 0xA7, kBannedEntry = 0xA8,
-							   kFirstEntry = 0xA9, kSameSpeciesEntry = 0xB6, kSameItemEntry = 0xB7;
+							   kFirstEntry = 0xA9, kSameSpeciesEntry = 0xB6, kSameItemEntry = 0xB7,
+							   kOtherSpeciesEntry = 0xC9;
 // Too few picks: the message by the team's size from 2 (0x6B, then 0x77 to 0x7A), another size's 0x1D.
 inline constexpr std::array<std::uint16_t, 5> kTooFewEntries{0x6B, 0x77, 0x78, 0x79, 0x7A};
 inline constexpr std::uint16_t kTooFewOtherEntry = 0x1D;
@@ -35,12 +36,12 @@ inline constexpr std::uint16_t kTeamPickSound = 0x614;
 struct TeamArt {
 	std::vector<std::uint16_t> confirm, enter, noEntry, summary, cancel, notEntered, banned;
 	std::array<std::vector<std::uint16_t>, 6> orders;
-	formats::Message tooFew, sameSpecies, sameItem;
+	formats::Message tooFew, sameSpecies, sameItem, otherSpecies;
 };
 // `size`: the team's, for the too-few message.
 [[nodiscard]] rom::Result<TeamArt> readTeamArt(const fs::Tree &tree, const formats::Font &font, std::uint8_t size);
 
-// Whether a member may be picked: not an egg, its level at most the cap, its species not banned.
+// Whether a member may be picked: not an egg, its level from the floor to the cap, its species not banned.
 [[nodiscard]] bool teamPickable(const sim::battle::Battler &member, const script::TeamPickAsk &ask,
 								std::span<const std::uint16_t> banned);
 
@@ -61,10 +62,11 @@ struct TeamMenu {
 // not traced).
 void changeTeam(std::vector<std::uint8_t> &picks, std::uint8_t member, TeamItem item);
 
-enum class TeamRefusal : std::uint8_t { TooFew, SameSpecies, SameItem };
-// CONFIRM's checks in the game's order: the team's size, then two picks of a species, then two holding the same item.
+enum class TeamRefusal : std::uint8_t { TooFew, SameSpecies, SameItem, OtherSpecies };
+// CONFIRM's checks in the game's order: the team's size, then the rule's (script::TeamRule).
 [[nodiscard]] std::optional<TeamRefusal> refuseTeam(std::span<const sim::battle::Battler> party,
-													std::span<const std::uint8_t> picks, std::uint8_t size);
+													std::span<const std::uint8_t> picks,
+													const script::TeamPickAsk &ask);
 
 // Each panel's label where the HP would be (PartyMemberShown::able set to hide it): its order, or whether it may
 // enter, at the contest labels' place.

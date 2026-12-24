@@ -66,14 +66,13 @@ Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool held) {
 Result<void> Game::wholeStep(const sim::FieldInput &input, bool confirm, bool held, Starts starts) {
 	const auto kept = std::tuple(held_, passSecond_, passHeld_, passNew_, ropeEnded_, goodsHeld_, storeSecond_,
 								 storeThird_, storeThirdPairs_, dayCare_, eggSteps_, scriptError_);
-	const auto keptSave = startSave_ ? std::pair(startSave_->extraSaveMade, startSave_->hallSpecies)
-									 : std::pair(false, std::uint16_t{0});
+	const bool keptSave = startSave_ && startSave_->extraSaveMade;
 	auto done = frame(input, confirm, held, starts);
 	if (!done) {
 		std::tie(held_, passSecond_, passHeld_, passNew_, ropeEnded_, goodsHeld_, storeSecond_, storeThird_,
 				 storeThirdPairs_, dayCare_, eggSteps_, scriptError_) = kept;
 		if (startSave_) {
-			std::tie(startSave_->extraSaveMade, startSave_->hallSpecies) = keptSave;
+			startSave_->extraSaveMade = keptSave;
 		}
 	}
 	return done;

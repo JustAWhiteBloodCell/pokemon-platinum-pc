@@ -82,7 +82,7 @@ bool FieldMenus::stepTeam(const Game &game, const input::Actions &pressed) {
 		sounds_.push_back(kChoiceSound);
 		close(std::nullopt);
 	} else if (confirm && cursor == confirmStop) {
-		team_->refusal = refuseTeam(party, team_->picks, team_->ask.size);
+		team_->refusal = refuseTeam(party, team_->picks, team_->ask);
 		sounds_.push_back(team_->refusal ? kBuzzerSound : kTeamPickSound);
 		if (!team_->refusal) {
 			close(team_->picks);

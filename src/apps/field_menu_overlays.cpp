@@ -573,8 +573,9 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	}
 	if (scripts.menu && scripts.menu->shown) {
 		const script::Menu &menu = *scripts.menu;
-		listTop_ = menu.list ? listTop(listTop_, menu.cursor, menu.options.size(), menu.moveNames ? kTutorListMargin : 0)
-							 : 0;
+		listTop_ = menu.speciesNames ? menu.top
+				   : menu.list		 ? listTop(listTop_, menu.cursor, menu.options.size(), menu.moveNames ? kTutorListMargin : 0)
+									 : 0;
 		script::Menu key = menu;
 		key.age = 0;
 		if (!scriptMenuDrawn_ || *scriptMenuDrawn_ != std::tuple(key, listTop_, box.buffers) || !scriptMenu_) {

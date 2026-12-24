@@ -93,6 +93,11 @@ inline constexpr std::size_t kRibbonCount = 80, kRibbonRowBytes = 12;
 inline constexpr std::size_t kRibbonNameAt = 8;
 [[nodiscard]] Result<std::vector<std::uint16_t>> ribbonNames(rom::Bytes arm9);
 
+// 804's table (script-commands/800-899.md, Command 804): rows of two u32s, the wins and the battle points.
+inline constexpr rom::CodeTable kHallRewardTable{std::nullopt, 0xEC078};
+inline constexpr std::size_t kHallRewardRows = 47, kHallRewardRowBytes = 8;
+[[nodiscard]] Result<std::vector<HallReward>> hallRewards(rom::Bytes table);
+
 // The rematch table (script-commands/100-199.md, Command 155): rows of six u16, a trainer and its five rematch teams,
 // 0xFFFF for none at that level and 0 to end the row.
 inline constexpr rom::CodeTable kRematchTable{5, 0x280C8};

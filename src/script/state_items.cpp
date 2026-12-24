@@ -122,7 +122,8 @@ void saveItems(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, menu.bank, 2);
 	put(out, menu.shown ? 1 : 0, 1);
 	put(out, menu.age, 2);
-	put(out, packed({menu.fromRight, menu.fromBottom, menu.list, menu.own, menu.moveNames}), 1);
+	put(out, packed({menu.fromRight, menu.fromBottom, menu.list, menu.own, menu.moveNames,
+				   menu.speciesNames}), 1);
 	put(out, menu.columns, 1);
 	put(out, menu.top, 1);
 	put(out, menu.keptIn ? 1 : 0, 1);
@@ -376,7 +377,8 @@ Result<void> loadItems(Reader &r, ScriptState &s) {
 	const auto menuShown = r.get(1);
 	menu.age = static_cast<std::uint16_t>(r.get(2));
 	const auto edges = r.get(1);
-	const bool edgesKnown = unpack(edges, {&menu.fromRight, &menu.fromBottom, &menu.list, &menu.own, &menu.moveNames});
+	const bool edgesKnown = unpack(edges, {&menu.fromRight, &menu.fromBottom, &menu.list, &menu.own, &menu.moveNames,
+										  &menu.speciesNames});
 	menu.columns = static_cast<std::uint8_t>(r.get(1));
 	menu.top = static_cast<std::uint8_t>(r.get(1));
 	const auto keptOn = r.get(1);
@@ -388,7 +390,8 @@ Result<void> loadItems(Reader &r, ScriptState &s) {
 	if (keptOn > 1) {
 		return fail("the script state has a bad choice menu");
 	}
-	if (menuOn > 1 || cancel > 1 || menuShown > 1 || !edgesKnown || menu.columns == 0 || options > kMenuMostOptions) {
+	if (menuOn > 1 || cancel > 1 || menuShown > 1 || !edgesKnown || menu.columns == 0 ||
+		options > (menu.speciesNames ? kSpeciesListMost : kMenuMostOptions)) {
 		return fail("the script state has a bad choice menu");
 	}
 	menu.cancel = cancel == 1;

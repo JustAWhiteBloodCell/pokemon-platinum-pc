@@ -306,7 +306,8 @@ void playersRom() {
 			every.partyBadSlots = 0;
 			every.sailProps = 0xFF;  // each trip's prop near the player
 			every.unownSeen = 0;
-			every.hallSpecies = 0;
+			static const script::HallCells kNoWins{};
+			every.hallCells = &kNoWins;
 			every.transferFull = false;
 			every.playerAt = std::array<std::uint16_t, 2>{0, 0};
 			every.playerGridHeight = 0;

@@ -99,21 +99,6 @@ UseFade useFade(const sim::FieldState &state, std::optional<std::uint64_t> ropeE
 	return {0, static_cast<std::uint8_t>(kFadeLevels - level(std::min<std::uint64_t>(since + 1, kFadeLevels)))};
 }
 
-void giveFrontier(script::Input &input, const formats::Save *save) {
-	const formats::Save none;
-	const formats::Save &s = save ? *save : none;
-	input.towerBest = s.frontier[0];
-	input.frontierMarks = s.frontierMarks;
-	input.frontierByte = s.frontierByte;
-	input.towerPoints = s.towerPoints;
-	input.frontierRecords = s.frontier;
-	input.castleBits = s.castleBits;
-	input.arcadeBits = s.arcadeBits;
-	input.towerRoom = s.towerRoom;
-	input.towerStored = s.towerStored;
-	input.linkKind = s.linkKind;
-}
-
 void giveUsedRecords(script::Input &input, const formats::Save *save) {
 	input.usedRecords = save ? save->usedRecords : 0;
 	input.usedPhotos = save ? save->usedPhotos : 0;
@@ -537,8 +522,9 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 								 startSave_ ? startSave_->starWord : 0);
 	// 727's bit as saved, or a new game's 0; 726 played sets it (serveAtOnce), but it is not written (O133).
 	told.extraSaveMade = startSave_ && startSave_->extraSaveMade;
-	// 805's count of extra block 1 as saved; a new game's, and 726's new block, have none.
-	told.hallSpecies = startSave_ ? startSave_->hallSpecies : std::uint16_t{0};
+	told.nameGroups = nameGroups_;
+	told.hallRewards = hallRewards_;
+	told.frontierBanned = frontierBanned_;
 	// 596's answer from section 32 as saved (script-commands/500-599.md, Command 596); a new game's is empty.
 	told.transferFull = startSave_ && startSave_->transferFull;
 	giveDayCare(told);  // 447's egg and the Day Care's slots

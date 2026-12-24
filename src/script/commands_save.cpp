@@ -261,10 +261,17 @@ Result<std::uint16_t> hallSpeciesAnswer(Machine &m) {
 	if (!*m.input().extraSaveMade) {
 		return std::uint16_t{0};
 	}
-	if (!m.input().hallSpecies) {
+	if (m.input().hallCells == nullptr) {
 		return fail("805 counts the extra save data's records, and no save gives them here");
 	}
-	return *m.input().hallSpecies;
+	const HallCells &cells = *m.input().hallCells;
+	std::uint16_t count = 0;
+	for (std::size_t n = 0; n < kHallCounted; ++n) {
+		if (std::ranges::any_of(cells, [n](const auto &kind) { return kind[n] != 0; })) {
+			++count;
+		}
+	}
+	return count;
 }
 
 // 655 (script-commands/600-699.md, Command 655): a variable, which gets the Hall of Fame's entry count: 0 before the

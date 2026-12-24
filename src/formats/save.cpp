@@ -528,9 +528,10 @@ Result<Save> readSave(Bytes file) {
 	const auto fame = readFameEntries(chip);
 	s.fameEntries = fame ? std::optional(*fame) : std::nullopt;
 	Bytes b = chip.subspan(s.halves[0] * saveHalfSize, saveBlockSize[0] - saveFooterSize);
-	s.hallSpecies = readHallSpecies(chip, b).value_or(0);
 	if (auto read = readBlockInto(b, s); !read)
 		return std::unexpected(read.error());
+	if (s.extraSaveMade)
+		s.hallCells = readHallCells(chip, b).value_or(HallCells{});
 	auto transfer = readTransferFull(b);
 	if (!transfer)
 		return std::unexpected(transfer.error());

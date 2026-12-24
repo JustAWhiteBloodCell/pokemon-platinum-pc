@@ -183,6 +183,24 @@ void showSceneText(script::ScriptState &field, std::optional<script::Message> be
 	}
 }
 
+void giveFrontier(script::Input &input, const formats::Save *save) {
+	// A new game's records, and 726's new extra block 1, are all 0 (saves.md, Extra block 1).
+	static const formats::Save none;
+	const formats::Save &s = save ? *save : none;
+	input.towerBest = s.frontier[0];
+	input.frontierMarks = s.frontierMarks;
+	input.frontierByte = s.frontierByte;
+	input.towerPoints = s.towerPoints;
+	input.frontierRecords = s.frontier;
+	input.castleBits = s.castleBits;
+	input.arcadeBits = s.arcadeBits;
+	input.hallBits = s.hallBits;
+	input.hallCells = &s.hallCells;
+	input.towerRoom = s.towerRoom;
+	input.towerStored = s.towerStored;
+	input.linkKind = s.linkKind;
+}
+
 std::optional<SceneWords> sceneWords(const script::ScriptState &field) {
 	if (!field.frontier || !field.message || field.message != sceneMessage(*field.frontier)) {
 		return std::nullopt;

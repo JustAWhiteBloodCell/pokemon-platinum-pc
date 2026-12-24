@@ -209,6 +209,8 @@ struct MenuOption {
 	bool operator==(const MenuOption &) const = default;
 };
 inline constexpr std::size_t kMenuMostOptions = 28;
+// 734's species and its last row: more than the 28 options 66 and 70 may add.
+inline constexpr std::size_t kSpeciesListMost = 100;
 // Frames from 67 before a key counts, and from the answer until the script goes on (game-scripts.md, Choice menus).
 inline constexpr std::uint16_t kMenuDeaf = 5, kMenuAfter = 4;
 inline constexpr std::uint16_t kMenuCancelled = 0xFFFE, kMenuAsking = 0xEEEE;
@@ -232,6 +234,8 @@ struct Menu {
 	bool own = false;
 	// 742's list: its options but the last name moves (moveNameBank), the last an entry of `bank`.
 	bool moveNames = false;
+	// 734's list: the same, with the options species names (speciesNameBank).
+	bool speciesNames = false;
 	// 774's list (script-commands/700-799.md, Command 774): the first row shown, and the variables the first row and
 	// the cursor's row in the window are written back to after each move; none for 71's.
 	std::uint8_t top = 0;
@@ -302,6 +306,15 @@ inline constexpr std::size_t kOwnedRotomForms = kRotomForms - 1;  // 770's varia
 
 // The rows 774's list shows at most (script-commands/700-799.md, Command 774).
 inline constexpr std::uint8_t kListRows = 8;
+
+// The extra save block 1's cells by kind of battle, cell n being species n's (saves.md, Extra block 1). 804-806 go over
+// the first kHallCounted, which leaves out the last species.
+inline constexpr std::size_t kHallKinds = 3, kHallCells = 494, kHallCounted = 493;
+using HallCells = std::array<std::array<std::uint16_t, kHallCells>, kHallKinds>;
+// A row of 804's table: the wins it takes and the battle points it gives.
+struct HallReward {
+	std::uint32_t wins = 0, points = 0;
+};
 
 // Save section 23's Battle Frontier records (u16 record id n at + 2n, saves.md) and bits that 709, 721, 725 and 732
 // write (script-commands/700-799.md, Commands 709 and 721, Commands 725 and 732). A set bit of `records` makes the
@@ -613,11 +626,20 @@ struct ContestPick {
 	bool operator==(const ContestPick &) const = default;
 };
 inline constexpr std::size_t kContestMoves = 2;
-// 477's case 30 (the Battle Tower's team pick, party screen mode 0x11): `size` members to pick, none above
-// `levelCap`. Picks are party slots in the order picked; the screen's own SUMMARY stays inside it.
+// What the team pick's CONFIRM asks of the members picked, by the party screen's mode: 477's (0x11), the Battle Hall's
+// (0x16) and the Castle's and Arcade's (0x17).
+enum class TeamRule : std::uint8_t {
+	Tower = 0,     // different species, and different items held
+	Hall = 1,      // all of one species
+	Facility = 2,  // different species
+};
+// The Frontier's team pick (477's case 30; 716, 722 and 729 in mode 4): `size` members to pick, none below `levelFloor`
+// or above `levelCap`. Picks are party slots in the order picked; the screen's own SUMMARY stays inside it.
 struct TeamPickAsk {
 	std::uint8_t size = 0;
 	std::uint8_t levelCap = 100;
+	std::uint8_t levelFloor = 0;
+	TeamRule rule = TeamRule::Tower;
 	bool operator==(const TeamPickAsk &) const = default;
 };
 // What 404's screen checks of a member: whether it can fight (not an egg, HP not 0), its moves, and its ribbon word of

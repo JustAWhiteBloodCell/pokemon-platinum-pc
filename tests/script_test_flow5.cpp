@@ -72,7 +72,7 @@ void flow5() {
 		script::ScriptState none;
 		PT_CHECK(!runAll(none, uf));
 	}
-	// 805 gives 0 with the extra save data not made, else the count of species with a record in its chunk 0x20; with no
+	// 805 gives 0 with the extra save data not made, else the count of species with a win in its block 1; with no
 	// save given it is refused (tools/harness/script_hall_species.py).
 	{
 		Builder hb(1);
@@ -83,7 +83,12 @@ void flow5() {
 			script::ScriptState hs;
 			script::Input in;
 			in.extraSaveMade = made;
-			in.hallSpecies = species;
+			script::HallCells cells{};
+			for (std::size_t n = 0; n < species.value_or(0); ++n) {
+				cells[n % script::kHallKinds][n] = 1;
+			}
+			cells[0][script::kHallCounted] = 1;  // the last species is not counted
+			in.hallCells = species ? &cells : nullptr;
 			if (!script::start(hs, one(hf), {0, 0, 0}) || !script::step(hs, commands, one(hf), in) ||
 				!hs.contexts.empty()) {
 				return std::nullopt;

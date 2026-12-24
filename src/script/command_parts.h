@@ -104,6 +104,12 @@ void addShopCommands(Commands &c);
 void addKeyCommands(Commands &c);
 void addSaveCommands(Commands &c);
 void addFrontierCommands(Commands &c);
+void addFacilityCommands(Commands &c);
+// The Hall's, Castle's and Arcade's last streak of a kind of battle (0-2) made 0 with its bit, and the Castle's points
+// and ranks: 721, 725 and 732, and 716, 722 and 729 in mode 3 (commands_frontier.cpp).
+void clearHallStreak(FrontierClears &clears, std::uint16_t kind);
+void clearCastleStreak(FrontierClears &clears, std::uint16_t kind);
+void clearArcadeStreak(FrontierClears &clears, std::uint16_t kind);
 void addPointsCommands(Commands &c);
 void addTowerCommands(Commands &c);
 void addRecordCommands(Commands &c);

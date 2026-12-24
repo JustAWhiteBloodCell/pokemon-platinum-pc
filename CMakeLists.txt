@@ -145,7 +145,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/state_contexts.cpp 
 	src/script/commands_buffer.cpp src/script/commands_money.cpp src/script/commands_people.cpp
 	src/script/commands_field.cpp src/script/commands_party.cpp src/script/commands_save.cpp
 	src/script/commands_day_care.cpp
-	src/script/commands_frontier.cpp src/script/commands_points.cpp src/script/commands_tower.cpp src/script/tower_records.cpp src/script/tower_team.cpp src/script/commands_records.cpp src/script/commands_berries.cpp src/script/commands_ribbons.cpp src/script/commands_tutors.cpp src/script/sizes.cpp
+	src/script/commands_frontier.cpp src/script/commands_facilities.cpp src/script/commands_points.cpp src/script/commands_tower.cpp src/script/tower_records.cpp src/script/tower_team.cpp src/script/commands_records.cpp src/script/commands_berries.cpp src/script/commands_ribbons.cpp src/script/commands_tutors.cpp src/script/sizes.cpp
 	src/script/commands_gifts.cpp src/script/commands_shops.cpp src/script/commands_keys.cpp src/script/commands_map.cpp
 	src/script/commands_tv.cpp src/script/commands_groups.cpp src/script/commands_link.cpp src/script/commands_chatot.cpp src/script/commands_underground.cpp src/script/commands_dex.cpp src/script/phrase_words.cpp
 	src/script/commands_battle.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp
@@ -164,7 +164,7 @@ target_link_libraries(frontier_engine_test PRIVATE pt_frontier pt_fs)
 add_test(NAME frontier_engine COMMAND frontier_engine_test)
 add_executable(script_test tests/script_test.cpp tests/script_test_flow1.cpp tests/script_test_flow2.cpp
 	tests/script_test_flow3.cpp tests/script_test_flow4.cpp tests/script_test_flow5.cpp tests/script_test_flow6.cpp tests/script_test_link.cpp
-	tests/script_test_bag1.cpp tests/script_test_bag2.cpp tests/script_test_bag3.cpp tests/script_test_bag4.cpp tests/script_test_bag5.cpp tests/script_test_bag6.cpp tests/script_test_bag7.cpp
+	tests/script_test_bag1.cpp tests/script_test_bag2.cpp tests/script_test_bag3.cpp tests/script_test_bag4.cpp tests/script_test_bag5.cpp tests/script_test_bag6.cpp tests/script_test_bag7.cpp tests/script_test_facilities.cpp
 	tests/script_test_rom.cpp)
 target_link_libraries(script_test PRIVATE pt_script pt_fs pt_trade)
 add_test(NAME script COMMAND script_test)

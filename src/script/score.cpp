@@ -58,6 +58,22 @@ Result<std::vector<std::uint16_t>> accessoryFinds(rom::Bytes arm9) {
 	return out;
 }
 
+Result<std::vector<HallReward>> hallRewards(rom::Bytes table) {
+	constexpr std::size_t kPointsAt = 4;
+	if (table.size() < kHallRewardRows * kHallRewardRowBytes) {
+		return std::unexpected(Error{"the Battle Hall's reward table is cut short"});
+	}
+	std::vector<HallReward> out;
+	for (std::size_t i = 0; i < kHallRewardRows; ++i) {
+		const HallReward row{rom::le32(table, kHallRewardRowBytes * i), rom::le32(table, kHallRewardRowBytes * i + kPointsAt)};
+		if (!out.empty() && row.wins <= out.back().wins) {
+			return std::unexpected(Error{std::format("the Battle Hall's reward row {} is out of order", i)});
+		}
+		out.push_back(row);
+	}
+	return out;
+}
+
 Result<std::vector<TutorMove>> tutorMoves(rom::Bytes table) {
 	constexpr std::size_t kCostsAt = 2, kGroupAt = 8;
 	if (table.size() < kTutorRows * kTutorRowBytes) {

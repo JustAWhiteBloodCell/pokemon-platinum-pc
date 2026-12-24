@@ -42,8 +42,8 @@ using namespace parts;
 
 namespace {
 
-// Each species' height in decimetres, from the Pokédex's lists (pokedex.md), for 449, 451 and 452.
-Result<std::vector<std::uint32_t>> readHeights(const fs::Tree &tree) {
+// The Pokédex's lists (pokedex.md): each species' height for 449, 451 and 452, and the name groups for 734.
+Result<formats::dex::Lists> readDexLists(const fs::Tree &tree) {
 	auto archive = tree.archive("application/zukanlist/zkn_data/zukan_data.narc");
 	if (!archive) {
 		return std::unexpected(Error{"the Pokédex's lists: " + archive.error().message});
@@ -60,7 +60,7 @@ Result<std::vector<std::uint32_t>> readHeights(const fs::Tree &tree) {
 	if (!lists) {
 		return std::unexpected(Error{"the Pokédex's lists: " + lists.error().message});
 	}
-	return std::move(lists->height);
+	return std::move(*lists);
 }
 
 // 682's phrase from message bank 372 and the phrase words' banks (fixedPhraseWords).
@@ -220,11 +220,12 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(contestRules.error());
 	}
 	game->contestRules_ = std::move(*contestRules);
-	auto heights = readHeights(tree);
-	if (!heights) {
-		return std::unexpected(heights.error());
+	auto dexLists = readDexLists(tree);
+	if (!dexLists) {
+		return std::unexpected(dexLists.error());
 	}
-	game->heights_ = std::move(*heights);
+	game->heights_ = std::move(dexLists->height);
+	game->nameGroups_ = std::move(dexLists->initials);
 	game->cryOf_ = std::move(sounds->cries);
 	auto wild = sim::wild::readWorld(image);
 	if (!wild) {
@@ -296,6 +297,13 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	for (std::size_t k = 0; k < kFrontierBannedCount; ++k) {
 		game->frontierBanned_.push_back(rom::le16(*banned, 2 * k));  // codeAt gave all of them
 	}
+	auto rewardBytes = rom::codeAt(image, script::kHallRewardTable, script::kHallRewardRows * script::kHallRewardRowBytes);
+	auto rewards = rewardBytes ? script::hallRewards(*rewardBytes)
+							   : std::unexpected(script::Error{rewardBytes.error().message});
+	if (!rewards) {
+		return std::unexpected(Error{rewards.error().message});
+	}
+	game->hallRewards_ = std::move(*rewards);
 	auto zoneBytes = formats::readZoneBytes(image);
 	if (!zoneBytes) {
 		return std::unexpected(Error{"the zones' header bytes: " + zoneBytes.error().message});

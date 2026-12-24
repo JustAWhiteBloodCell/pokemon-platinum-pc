@@ -526,7 +526,9 @@ Result<Flow> onTower(Machine &m) {
 		break;
 	}
 	if (towerCaseEmpty(*which)) {
-		return setOut(0);
+		// Files 371 and 372 give variable 0. The game then writes its 0 to address 0, which breaks it in the harness
+		// (script-commands/400-499.md, Command 477); the engine only goes on.
+		return *out == 0 ? Result<Flow>(Flow::Continue) : setOut(0);
 	}
 	if (!tower) {
 		return fail(std::format("477 case {:#x} needs the Tower's work block, which 475 makes", *which));

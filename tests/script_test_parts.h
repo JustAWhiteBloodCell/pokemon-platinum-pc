@@ -17,4 +17,5 @@ void bag4();
 void bag5();
 void bag6();
 void bag7();
+void facilities();
 void playersRom();

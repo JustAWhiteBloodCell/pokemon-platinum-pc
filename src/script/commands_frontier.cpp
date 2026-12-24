@@ -97,9 +97,7 @@ Result<Flow> onClearHallStreak(Machine &m) {
 	if (*level >= kFrontierLevels) {
 		return fail(std::format("721 {}: the game goes on only with A 0-2", *level));
 	}
-	FrontierClears &clears = m.state().frontierClears;
-	clearRecord(clears, static_cast<std::uint16_t>(kHallFirst + kHallPerLevel * *level));
-	clears.hall = static_cast<std::uint8_t>(clears.hall | 1 << *level);
+	clearHallStreak(m.state().frontierClears, *level);
 	return Flow::Continue;
 }
 
@@ -154,15 +152,7 @@ Result<Flow> onClearCastleStreak(Machine &m) {
 	if (!level) {
 		return std::unexpected(level.error());
 	}
-	FrontierClears &clears = m.state().frontierClears;
-	const auto first = static_cast<std::uint16_t>(kCastleFirst + kCastlePerLevel * *level);
-	for (const std::uint16_t at : kCastleZeroed) {
-		writeRecord(clears, static_cast<std::uint16_t>(first + at));
-	}
-	for (const std::uint16_t at : kCastleOnes) {
-		writeRecord(clears, static_cast<std::uint16_t>(first + at), true);
-	}
-	clears.castle = static_cast<std::uint8_t>(clears.castle | 1 << *level);
+	clearCastleStreak(m.state().frontierClears, *level);
 	return Flow::Continue;
 }
 
@@ -173,9 +163,7 @@ Result<Flow> onClearArcadeStreak(Machine &m) {
 	if (!level) {
 		return std::unexpected(level.error());
 	}
-	FrontierClears &clears = m.state().frontierClears;
-	writeRecord(clears, static_cast<std::uint16_t>(kArcadeFirst + kArcadePerLevel * *level + kArcadeStreak));
-	clears.arcade = static_cast<std::uint8_t>(clears.arcade | 1 << *level);
+	clearArcadeStreak(m.state().frontierClears, *level);
 	return Flow::Continue;
 }
 
@@ -237,6 +225,29 @@ Result<Flow> onStartFrontier(Machine &m) {
 	m.state().frontier = std::move(f);
 	m.context().until = Until::Frontier;
 	return Flow::Yield;
+}
+
+void clearHallStreak(FrontierClears &clears, std::uint16_t kind) {
+	clearRecord(clears, static_cast<std::uint16_t>(kHallFirst + kHallPerLevel * kind));
+	clears.hall = static_cast<std::uint8_t>(clears.hall | 1 << kind);
+}
+
+void clearCastleStreak(FrontierClears &clears, std::uint16_t kind) {
+	const auto first = static_cast<std::uint16_t>(kCastleFirst + kCastlePerLevel * kind);
+	for (const std::uint16_t at : kCastleZeroed) {
+		writeRecord(clears, static_cast<std::uint16_t>(first + at));
+	}
+	for (const std::uint16_t at : kCastleOnes) {
+		writeRecord(clears, static_cast<std::uint16_t>(first + at), true);
+	}
+	clears.castle = static_cast<std::uint8_t>(clears.castle | 1 << kind);
+	clears.castleSet = static_cast<std::uint8_t>(clears.castleSet & ~(1 << kind));
+}
+
+void clearArcadeStreak(FrontierClears &clears, std::uint16_t kind) {
+	writeRecord(clears, static_cast<std::uint16_t>(kArcadeFirst + kArcadePerLevel * kind + kArcadeStreak));
+	clears.arcade = static_cast<std::uint8_t>(clears.arcade | 1 << kind);
+	clears.arcadeSet = static_cast<std::uint8_t>(clears.arcadeSet & ~(1 << kind));
 }
 
 void addFrontierCommands(Commands &c) {

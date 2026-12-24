@@ -5,6 +5,7 @@
 #include "apps/play_frontier.h"
 #include "apps/play_message.h"
 #include "apps/play_types.h"
+#include "formats/dex.h"
 #include "sim/contest_stage.h"
 #include "sim/distortion.h"
 #include "sim/evolution.h"
@@ -507,6 +508,7 @@ private:
 	std::vector<std::uint16_t> prizes_;       // 678's prize table, from the ARM9 code
 	std::vector<std::uint16_t> accessoryFinds_;  // 535's table, from the ARM9 code
 	std::vector<std::uint16_t> frontierBanned_;
+	std::vector<script::HallReward> hallRewards_;  // 804's table, from the ARM9 code
 	std::array<std::uint16_t, formats::kGardenSpecies> gardenSpecies_{};  // 492's and 493's (arc/encdata_ex.narc)
 	std::vector<std::uint16_t> ribbonFields_; // 560's and 561's ribbon table, from the ARM9 code
 	std::vector<script::RematchRow> rematchRows_;  // 155's table, from overlay 5
@@ -529,6 +531,7 @@ private:
 	sim::form::Records formRecords_;  // the forms' own personal records (saves.md, Forms)
 	FrontierData frontierData_;  // the Battle Frontier's scenes, for 708
 	std::vector<std::uint16_t> regionalDex_;  // each species' regional Pokédex number, from pl_pokezukan.narc
+	std::array<formats::dex::Species, formats::dex::initialGroups> nameGroups_;  // 734's, from zukan_data.narc
 	std::vector<std::uint32_t> heights_;      // each species' height in decimetres, from zukan_data.narc
 	std::vector<script::TutorBits> tutorSpecies_;  // 741's and 742's species table, from overlay 5
 	std::vector<std::array<std::uint16_t, 2>> zoneMusic_;  // 762's: each zone's music by day and by night

@@ -527,22 +527,24 @@ with count 41; count 9,999 added nothing. The counter where no copy loads (the e
 Extra save block 1, which command 805 counts, is kept like the Hall of Fame: two copies of 0xBA0 bytes at 0x23000 and
 0x63000 of the chip, each followed by a 16-byte footer of the same form (magic, counter, size 0xBA0, id 1, CRC).
 `tools/harness/save_hall_block.py` runs 726 and reads the battery the game wrote, then writes cells into the copy 805
-reads as it reads it. `src/formats/save_extra.cpp` gives the count (`readHallSpecies`); save_test covers it. The
+reads as it reads it. `src/formats/save_extra.cpp` gives the cells (`readHallCells`); save_test covers it. The
 explainer gave the layout and the routines (`hall-species-block.txt`).
 
 | Offset | Size | Field | Confidence |
 |---|---|---|---|
 | 0x000 | 4 | A key, which section 10 names the copy by: + 0x75C holds the current copy's, + 0x770 the one's before it, and the byte + 0x784 the current copy's half | `confirmed` (chips with the keys and the half changed; probe not kept); both 0xFFFFFFFF in the new block 726 made (save_hall_block.py) |
-| 0x004 + 2n | 2 | Column 0, cell n: species n + 1's | `confirmed` (save_hall_block.py: cell 492 counted, cell 493 not) |
+| 0x004 + 2n | 2 | Column 0, single battles: cell n is species n's wins | `confirmed` (script_frontier_counters.py: 734 lists species 24, 386, 389 and 392 for cells 24, 386, 389 and 392; 806 adds this column) |
 | 0x3E2 + 2n | 2 | Column 1, cell n | `confirmed` (cell 24 counted) |
 | 0x7C0 + 2n | 2 | Column 2, cell n | `confirmed` (cell 0 counted) |
 | 0xBA0 | 16 | The footer | `confirmed` (save_hall_block.py: magic, counter 1, size, id 1 and a CRC that holds, in both copies) |
 
-726 writes both copies at once: the key 0xFFFFFFFF and every cell 0. 805 counts the species 1 to 493 with a cell not
-0 in any column: three cells set, one in each column, gave 3 (`confirmed`). The copy in the current half loads when its
-key is the current one. If not, the other half's loads: with both copies valid its key must be the previous one, and as
-the only valid copy the current one (`confirmed` as above). That no such copy counts as 0 is `likely`. What the cells hold (the explainer's guess: the Battle Hall's
-records, up to 9,999) is a `guess`.
+726 writes both copies at once: the key 0xFFFFFFFF and every cell 0. 805 counts the cells 0 to 492 not 0 in any column:
+three cells set, one in each column, gave 3 (`confirmed`), and cell 493, the last species', is not counted. The copy in
+the current half loads when its key is the current one. If not, the other half's loads: with both copies valid its key
+must be the previous one, and as the only valid copy the current one (`confirmed` as above). That no such copy counts
+as 0 is `likely`. The cells hold the Battle Hall's wins by kind of battle and species: 734 lists the species by them
+and 804 pays for them (script-commands/700-799.md and 800-899.md; `confirmed` for who reads them). That each is at most
+9,999 and that the Hall's battles write them is the explainer's reading (`likely`); the engine only reads them.
 
 ## Boxes
 

@@ -202,6 +202,8 @@ void saveScreens(std::vector<std::uint8_t> &out, const ScriptState &s) {
 	put(out, s.teamPickScreen ? 1 : 0, 1);
 	put(out, s.teamPickScreen.value_or(TeamPickAsk{}).size, 1);
 	put(out, s.teamPickScreen.value_or(TeamPickAsk{}).levelCap, 1);
+	put(out, s.teamPickScreen.value_or(TeamPickAsk{}).levelFloor, 1);
+	put(out, std::to_underlying(s.teamPickScreen.value_or(TeamPickAsk{}).rule), 1);
 	put(out, s.teamPick ? 1 : 0, 1);
 	put(out, s.teamPick.value_or(std::vector<std::uint8_t>{}).size(), 1);
 	for (const std::uint8_t slot : s.teamPick.value_or(std::vector<std::uint8_t>{})) {
@@ -511,12 +513,14 @@ Result<void> loadScreens(Reader &r, ScriptState &s) {
 	} else if (has == 1) {
 		s.coins = static_cast<std::uint16_t>(coins);
 	}
-	const auto teamAsked = r.get(1), teamSize = r.get(1), cap = r.get(1), teamPicked = r.get(1), count = r.get(1);
-	if (teamAsked > 1 || teamSize > kPartySize || teamPicked > 1 || count > kPartySize) {
+	const auto teamAsked = r.get(1), teamSize = r.get(1), cap = r.get(1), floor = r.get(1), rule = r.get(1);
+	const auto teamPicked = r.get(1), count = r.get(1);
+	if (teamAsked > 1 || rule > std::to_underlying(TeamRule::Facility) || teamSize > kPartySize || teamPicked > 1 || count > kPartySize) {
 		return fail("the script state has a bad team pick");
 	}
 	if (teamAsked == 1) {
-		s.teamPickScreen = TeamPickAsk{static_cast<std::uint8_t>(teamSize), static_cast<std::uint8_t>(cap)};
+		s.teamPickScreen = TeamPickAsk{static_cast<std::uint8_t>(teamSize), static_cast<std::uint8_t>(cap),
+									   static_cast<std::uint8_t>(floor), static_cast<TeamRule>(rule)};
 	}
 	std::vector<std::uint8_t> slots;
 	for (std::uint64_t i = 0; i < count && !r.past; ++i) {

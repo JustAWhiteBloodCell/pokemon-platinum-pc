@@ -783,6 +783,7 @@ Commands Commands::engine() {
 	addKeyCommands(c);
 	addSaveCommands(c);
 	addFrontierCommands(c);
+	addFacilityCommands(c);
 	addPointsCommands(c);
 	addTowerCommands(c);
 	addRecordCommands(c);

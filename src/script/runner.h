@@ -345,10 +345,16 @@ struct Input {
 	// How many Unown forms the Pokédex has seen: the bytes of save section 7 + 0x10C before the first 0xFF, 0 to 28
 	// (script-commands/600-699.md, Command 644), asked by 644; none where no Pokédex is given, and 644 then fails.
 	std::optional<std::uint8_t> unownSeen = {};
-	// How many species 0-492 have a cell not 0 in the extra save data's chunk 0x20 (script-commands/800-899.md, Command
-	// 805; the Battle Hall's records, by the explainer's guess), asked by 805 once the extra save data is made; none
-	// where no save gives it, and 805 then fails.
-	std::optional<std::uint16_t> hallSpecies = {};
+	// The extra save block 1's cells, the Battle Hall's wins by kind of battle and species (saves.md, Extra block 1),
+	// asked by 734 and 804-806 once the extra save data is made; none where no save gives them, and those then fail.
+	const HallCells *hallCells = nullptr;
+	// 734's species by group, the Pokédex's nine name groups (pokedex.md); empty where no ROM gives them, and 734 then
+	// fails.
+	std::span<const std::vector<std::uint16_t>> nameGroups = {};
+	// 804's table (`hallRewards`); empty where no code is given, and 804 then fails.
+	std::span<const HallReward> hallRewards = {};
+	// The species the Battle Frontier bars; empty where no ROM gives them, and 716, 722 and 729 then fail in mode 0.
+	std::span<const std::uint16_t> frontierBanned = {};
 	// The Hall of Fame's entry count (script-commands/600-699.md, Command 655), asked by 655 once the player has
 	// entered it, its low 16 bits; none where nothing gives it, and 655 then fails.
 	std::optional<std::uint16_t> fameEntries = {};
@@ -412,6 +418,8 @@ struct Input {
 	// Save section 23's byte at + 0x1620, the Battle Castle's "the streak goes on" bit by mode, which 151 reads
 	// (frontier-castle.md, A new set); none where no save is given, and 151 then fails.
 	std::optional<std::uint8_t> castleBits = {};
+	// The byte at + 0x161C, the Battle Hall's bits, which 716 reads.
+	std::optional<std::uint8_t> hallBits = {};
 	// The byte at + 0x1624, the Battle Arcade's bits, which 184 reads (frontier-arcade.md, A new challenge).
 	std::optional<std::uint8_t> arcadeBits = {};
 	// Save section 23's bytes at + 0xBDF and + 0xBDE (the downloaded Tower record's + 0x103 and + 0x102), which 483

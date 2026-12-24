@@ -26,7 +26,7 @@ constexpr std::size_t kSectionCrcBytes = 4;  // the CRC, then two bytes it does 
 
 }  // namespace
 
-Result<std::uint16_t> readHallSpecies(Bytes chip, Bytes block0) {
+Result<HallCells> readHallCells(Bytes chip, Bytes block0) {
 	if (chip.size() < hallAt[1] + hallBytes + hallFooterSize)
 		return std::unexpected(Error{std::format("save: {:#x} bytes hold no second extra block 1", chip.size())});
 	if (block0.size() <= kCurrentHalfAt)
@@ -47,18 +47,16 @@ Result<std::uint16_t> readHallSpecies(Bytes chip, Bytes block0) {
 	if (a != currentKey) {
 		// The copy before it stands in only while both copies hold; alone, the other half's must be the current one.
 		if (b != (a ? previousKey : currentKey))
-			return std::uint16_t{0};
+			return HallCells{};
 		half = other;
 	}
 	const Bytes data = chip.subspan(hallAt[half], hallBytes);
-	std::uint16_t count = 0;
-	for (std::size_t cell = 0; cell < hallSpeciesCount; ++cell) {
-		bool any = false;
-		for (const std::size_t column : hallColumnsAt)
-			any = any || le16(data, column + 2 * cell) != 0;
-		count = static_cast<std::uint16_t>(count + (any ? 1 : 0));
+	HallCells cells{};
+	for (std::size_t column = 0; column < cells.size(); ++column) {
+		for (std::size_t cell = 0; cell < hallCellCount; ++cell)
+			cells[column][cell] = le16(data, hallColumnsAt[column] + 2 * cell);
 	}
-	return count;
+	return cells;
 }
 
 void renewSectionCrcs(std::span<std::uint8_t> state, Bytes loaded) {

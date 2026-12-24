@@ -186,9 +186,12 @@ rom::Result<render::Picture> FieldMenus::tutorCostsOf(const std::array<std::uint
 rom::Result<render::Picture> FieldMenus::scriptMenuOf(const script::Menu &menu, const MessageBuffers &buffers) {
 	std::vector<std::vector<std::uint16_t>> texts;
 	for (const script::MenuOption &option : menu.options) {
-		// 742's rows are its moves, named from the move names' bank; its last row (the quit) is the menu's bank's.
-		const std::uint16_t number =
-			menu.moveNames && option.value != script::kMenuCancelled ? script::moveNameBank : menu.bank;
+		// 742's rows are its moves and 734's its species, named from their names' bank; the last row (the quit) is the
+		// menu's bank's.
+		const std::uint16_t number = option.value == script::kMenuCancelled ? menu.bank
+									 : menu.moveNames						? script::moveNameBank
+									 : menu.speciesNames					? script::speciesNameBank
+																			: menu.bank;
 		auto bank = menuBank(number);
 		if (!bank) {
 			return std::unexpected(bank.error());
@@ -200,7 +203,7 @@ rom::Result<render::Picture> FieldMenus::scriptMenuOf(const script::Menu &menu, 
 		texts.push_back(lettersWithBuffers((**bank)[option.entry], buffers));
 	}
 	return scriptMenuPicture(menu_, font_, texts,
-							 {menu.columns, menu.cursor, menu.list, listTop_, menu.moveNames ? kTutorListColumns : 0});
+							 {menu.columns, menu.cursor, menu.list, listTop_, menu.moveNames || menu.speciesNames ? kTutorListColumns : 0});
 }
 
 bool FieldMenus::boardShown(const script::ScriptState &scripts, const MessageBox &box) {

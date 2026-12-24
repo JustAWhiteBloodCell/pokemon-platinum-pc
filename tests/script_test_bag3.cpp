@@ -552,8 +552,9 @@ void bag3() {
 		PT_CHECK(placed(4) == Place({37, 61, 1, 15}) && placed(5) == Place({25, 36, 0, 14}));
 		PT_CHECK(placed(6) == Place({59, 61, 1, 15}) && placed(7) == Place({47, 21, 0, 14}) && !placed(std::nullopt));
 	}
-	// 477 (tools/harness/script_tower_block.py): 100 gives 1 with no work block, an empty case gives 0, 5 keeps the
-	// zone and tile as the return point and sets flag 0x966, 6 clears it; a case that needs the work block fails.
+	// 477 (tools/harness/script_tower_block.py): 100 gives 1 with no work block, an empty case gives 0 (or
+	// nothing with variable 0), 5 keeps the zone and tile as the return point and sets flag 0x966, 6 clears it; a case
+	// that needs the work block fails.
 	{
 		constexpr std::uint16_t kTower = 477, kNoBlock = 100, kEmpty = 0x21, kSaveReturn = 5, kClearReturn = 6;
 		constexpr std::uint16_t kReturnFlag = 0x966, kNeedsBlock = 0x2B;
@@ -563,6 +564,7 @@ void bag3() {
 		Builder f(1);
 		f.entry(0);
 		f.op(kTower).u16(kNoBlock).u16(0).u16(0x8004).op(kTower).u16(kEmpty).u16(0).u16(0x8005);
+		f.op(kTower).u16(0x28).u16(0).u16(0);
 		f.op(kTower).u16(kSaveReturn).u16(0).u16(0x8006).op(cmd::end);
 		const Blob file = f.done();
 		script::ScriptState s;

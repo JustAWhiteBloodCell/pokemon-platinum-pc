@@ -466,7 +466,7 @@ struct ScriptState {
 	bool partyScreen = false;
 	std::optional<std::uint8_t> partyPick;
 	std::optional<ContestPick> contestPick;  // from 404 until 405
-	// From 477's case 30 until whoever runs the party screen calls teamPicked, which sets the picks that 31 reads: the
+	// From 477's case 30, or mode 4 of 716, 722 or 729, until whoever runs the party screen calls teamPicked, which sets the picks that 31, 720, 724 or 731 reads: the
 	// party slots in the order picked, or none when the screen was left.
 	std::optional<TeamPickAsk> teamPickScreen;
 	std::optional<std::vector<std::uint8_t>> teamPick;

@@ -34,14 +34,14 @@ rom::Result<TeamArt> readTeamArt(const fs::Tree &tree, const formats::Font &font
 		return std::unexpected(rom::Error{"477's team pick, bank 453: " + bank.error().message});
 	}
 	const auto &b = *bank;
-	const std::uint16_t last = std::max({kSameItemEntry, kTooFewEntries.back(), static_cast<std::uint16_t>(kFirstEntry + 5)});
+	const std::uint16_t last = std::max({kOtherSpeciesEntry, kTooFewEntries.back(), static_cast<std::uint16_t>(kFirstEntry + 5)});
 	if (b.size() <= last) {
 		return std::unexpected(rom::Error{"477's team pick, bank 453: " + std::to_string(b.size()) + " entries"});
 	}
 	TeamArt art{characters(b[kConfirmEntry]), characters(b[kEnterEntry]),		  characters(b[kNoEntryEntry]),
 				characters(b[kSummaryEntry]), characters(b[kContestCancelEntry]), characters(b[kNotEnteredEntry]),
 				characters(b[kBannedEntry]),  {},									b[tooFewEntry(size)],
-				b[kSameSpeciesEntry],		  b[kSameItemEntry]};
+				b[kSameSpeciesEntry],		  b[kSameItemEntry],					b[kOtherSpeciesEntry]};
 	for (std::size_t i = 0; i < art.orders.size(); ++i) {
 		art.orders[i] = characters(b[kFirstEntry + i]);
 	}
@@ -50,7 +50,8 @@ rom::Result<TeamArt> readTeamArt(const fs::Tree &tree, const formats::Font &font
 
 bool teamPickable(const sim::battle::Battler &member, const script::TeamPickAsk &ask,
 				  std::span<const std::uint16_t> banned) {
-	return !member.egg && member.level <= ask.levelCap && std::ranges::find(banned, member.species) == banned.end();
+	return !member.egg && member.level >= ask.levelFloor && member.level <= ask.levelCap &&
+		   std::ranges::find(banned, member.species) == banned.end();
 }
 
 std::vector<TeamItem> teamItems(bool pickable, bool picked) {
@@ -104,9 +105,13 @@ void changeTeam(std::vector<std::uint8_t> &picks, std::uint8_t member, TeamItem 
 }
 
 std::optional<TeamRefusal> refuseTeam(std::span<const sim::battle::Battler> party, std::span<const std::uint8_t> picks,
-									  std::uint8_t size) {
-	if (picks.size() < size || std::ranges::any_of(picks, [&](std::uint8_t m) { return m >= party.size(); })) {
+									  const script::TeamPickAsk &ask) {
+	if (picks.size() < ask.size || std::ranges::any_of(picks, [&](std::uint8_t m) { return m >= party.size(); })) {
 		return TeamRefusal::TooFew;
+	}
+	if (ask.rule == script::TeamRule::Hall) {
+		const bool one = std::ranges::all_of(picks, [&](auto m) { return party[m].species == party[picks[0]].species; });
+		return one ? std::nullopt : std::optional(TeamRefusal::OtherSpecies);
 	}
 	for (std::size_t i = 0; i < picks.size(); ++i) {
 		for (std::size_t j = i + 1; j < picks.size(); ++j) {
@@ -115,7 +120,7 @@ std::optional<TeamRefusal> refuseTeam(std::span<const sim::battle::Battler> part
 			}
 		}
 	}
-	for (std::size_t i = 0; i < picks.size(); ++i) {
+	for (std::size_t i = 0; ask.rule == script::TeamRule::Tower && i < picks.size(); ++i) {
 		for (std::size_t j = i + 1; j < picks.size(); ++j) {
 			if (party[picks[i]].item != 0 && party[picks[i]].item == party[picks[j]].item) {
 				return TeamRefusal::SameItem;
@@ -155,7 +160,8 @@ void drawConfirmBox(render::Picture &out, const PartyArt &party, const TeamArt &
 void drawTeamRefusal(render::Picture &out, const PartyArt &party, const TeamArt &art, TeamRefusal refusal) {
 	const formats::Message &said = refusal == TeamRefusal::TooFew		 ? art.tooFew
 								   : refusal == TeamRefusal::SameSpecies ? art.sameSpecies
-																		 : art.sameItem;
+								   : refusal == TeamRefusal::SameItem	 ? art.sameItem
+																		 : art.otherSpecies;
 	pasteOpaque(out, messagePicture(said, 0, party.font, party.box, {}, kRefusalWindow), kMessageBoxAt[0],
 				kMessageBoxAt[1]);
 }
