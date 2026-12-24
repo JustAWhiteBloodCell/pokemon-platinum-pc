@@ -12,6 +12,8 @@ at the end of its frame. Checked, each from a fresh load:
 - in 176's frame flags 0x964 and 0x966 are set and record 0x49 counts one more;
 - first clear (flag 0x964 clear), with a copy of count 7 at ring position 3 given: the block was cleared, so entry 0
   holds 387 (level 5) and then 390 (level 7), the egg left out and the other four records 0; position 1, count 1;
+- the entry's date is the clock's, its year from 2000, and a first clear puts the clock's seconds since 2000 in block 0
+  + 0x3C, where a later one leaves the 0 it had;
 - flag 0x964 set, the copy of count 7 at position 3 and counter 4: entry 3 is the party's, position 4, count 8, and
   the footer's counter 5 (the loaded copy's and 1), its magic, size, id 0 and CRC as script_fame_chunk.py makes them;
 - flag 0x964 set, position 29 and count 40: entry 29 is written and position wraps to 0, count 41;
@@ -23,6 +25,7 @@ The explainer named the routines and the layout. About 4 min. usage: run.sh scri
 """
 import struct
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -37,6 +40,7 @@ GAME_CLEAR, FAME_FLAG, CHAMPION_FLAG, SET_FLAG, CLEARS = 176, 0x964, 0x966, 30, 
 WRITE, ADD = 0x02024458, 0x0202DFA8
 ENTRY, RECORD = 0x16C, 0x3C
 BLOCK0 = 0x0227E1B0  # block 0 in RAM, as script_coins.py finds it
+FAME_TIME, DATE_AT, Y2000 = 0x3C, 0x168, 946684800
 PROFILE_FLAGS, RETURN_POINT, ESCAPE_POINT, CLEAR_RIBBON = 0x85, 0x12BC, 0x12D0, 25
 PRESS_FROM, PRESS_EVERY, LONGEST, AFTER = 400, 30, 4000, 60
 
@@ -75,6 +79,7 @@ def ran(nds: Nds, flag: bool, copy: bytes | None) -> dict:
 		if "write" not in got and "buffer" in got:
 			got["write"] = frame[0]
 			got["block"] = nds.read(got["buffer"], fc.SIZE)
+			got["time"] = struct.unpack("<Q", nds.read(BLOCK0 + FAME_TIME, 8))[0]
 			got["profile"] = nds.u8(BLOCK0 + PROFILE_FLAGS)
 			got["points"] = [struct.unpack("<5I", nds.read(BLOCK0 + at, 20)) for at in (RETURN_POINT, ESCAPE_POINT)]
 			got["ribbons"] = [CLEAR_RIBBON in rg.ribbons(rg.sections(nds, slot)) for slot in range(3)]
@@ -138,7 +143,12 @@ def main() -> int:
 	      (g.get("profile", 0) & 1, g.get("points"), g.get("ribbons")) ==
 	      (1, [(415, 0xFFFFFFFF, 4, 6, 0), (411, 0xFFFFFFFF, 116, 886, 1)], [True, False, True]),
 	      (g.get("profile"), g.get("points"), g.get("ribbons")))
+	when = time.gmtime(g.get("time", 0) + Y2000)
+	date = struct.unpack_from("<HBB", b, DATE_AT)
+	check("first clear: the entry's date, and its time in the save", date == (when.tm_year - 2000, when.tm_mon, when.tm_mday)
+	      and g.get("time", 0) > 0, (date, time.strftime("%F %T", when)))
 	g = ran(nds, True, chunk(7, 4, 3))
+	check("a later clear leaves the time", g.get("time") == 0, g.get("time"))
 	b, foot = g.get("block", bytes(fc.SIZE)), g.get("footer", bytes(16))
 	magic, counter, size, block_id, crc = struct.unpack("<IIIHH", foot)
 	whole = b + foot[:14]

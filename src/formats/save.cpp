@@ -565,6 +565,8 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	for (std::size_t i = 0; i < s.name.size(); ++i)
 		put16(b + nameAt + 2 * i, s.name[i]);
 	put32(b + trainerIdAt, s.trainerId);
+	put32(b + fameEnteredAt, static_cast<std::uint32_t>(s.fameEntered));
+	put32(b + fameEnteredAt + 4, static_cast<std::uint32_t>(s.fameEntered >> 32));
 	put32(b + moneyAt, s.money);
 	put16(b + coinsAt, s.coins);
 	writeDayCare(b, s);

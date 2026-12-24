@@ -395,6 +395,15 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		auto bytes = g ? (*g)->saveBytes() : std::unexpected(g.error());
 		auto fame = bytes ? formats::readSave(*bytes) : std::unexpected(bytes.error());
 		PT_CHECK(fame && fame->fameEntries == 1 && fame->party.size() == 1);
+		// The entry's year counts from 2000, and a first clear keeps the clock's time; a later one leaves it.
+		constexpr std::size_t kEntryDate = 0x168;
+		PT_CHECK(g && bytes && rom::le16(*bytes, formats::fameAt[0] + kEntryDate) == cleared.date[0]);
+		PT_CHECK(g && fame && fame->fameEntered == sim::clock::seconds((*g)->now()));
+		cleared.scripts.firstClear = false;
+		auto later = apps::Game::create(image, cleared);
+		auto kept = later ? (*later)->saveBytes() : std::unexpected(later.error());
+		auto second = kept ? formats::readSave(*kept) : std::unexpected(kept.error());
+		PT_CHECK(second && second->fameEntered == cleared.startSave->fameEntered);
 	}
 	// pt_play's order at the game clear (pt_play_window.cpp): the frame 176 opens its screen is the field's step,
 	// which asks for the save (serveAtOnce) and pt_play writes it then; the Hall of Fame and the credits take every

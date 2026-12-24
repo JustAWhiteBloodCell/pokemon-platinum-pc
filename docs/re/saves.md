@@ -117,7 +117,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x0014 | 28 | The game clock's last reading, a u32 each: year − 2000, month, day, weekday (0 Sunday), hour, minute, second | `confirmed` by `tools/harness/berry_clock.py`: the field's tick stores each whole-minute reading here, and an earlier one when the clock goes back ([berries](../design/berries.md#the-state-clock)); play reads and writes it |
 | 0x0030 | 4 | The game clock's day count, days since 2000-01-01 (9497 for 2026-01-01) | `confirmed` by `tools/harness/berry_clock.py`: a day forward moves it and clears flags 0xAA0-0xB5F; play reads and writes it |
 | 0x0034 | 8 | The adventure's start, in seconds from 2000-01-01 | `confirmed`: the trainer card shows it as a date ([trainer-card.md](trainer-card.md), c1) |
-| 0x003C | 8 | The first Hall of Fame entry, as 0x34 | `confirmed` the same way, with flag 0x964 |
+| 0x003C | 8 | The first Hall of Fame entry, as 0x34 | `confirmed` the same way, with flag 0x964; command 176 writes the clock's time on a first clear and leaves it on a later one (script_fame_write.py) |
 | 0x0048 | 1 | Section 0 + 0x48: 1 once command 684 has run; read by the title's app (overlay 97) | `confirmed` set by 684 in RAM (`tools/harness/script_tv_phrases.py`; section 0 at block 0 + 0 by the section table); the reader is the explainer's, `likely`; not changed in a save file and loaded |
 | 0x0064 | 2 | The options word: text speed, sound, battle style and scene, button mode and frame ([options.md](options.md#the-word)) | `confirmed`: 1 in a new game; written before the options screen opens, the screen shows its values; YES writes the screen's values back (o1, o2, o9) |
 | 0x0068 | 16 | Player name, the game's character codes, 0xFFFF after the last | `confirmed`: the same codes as the battler's name in RAM; three codes and 0xFFFF in the save, the field menu's trainer-card entry shows three characters after Continue (n1) |
@@ -512,7 +512,7 @@ with count 41; count 9,999 added nothing. The counter where no copy loads (the e
 |---|---|---|---|
 | 0x0000 + n × 0x16C | 0x16C | Entry n of 30, in a ring: six records of 0x3C, then the date | `confirmed` for the records' species and level (script_fame_write.py) |
 | entry + r × 0x3C | 0x3C | Record r: u16 species, u8 level, u8 form, u32 personality, u32 trainer id, 11 u16 of nickname at +0xC, 8 u16 of the trainer's name at +0x22, 4 u16 moves at +0x32 | `confirmed` species (+0) and level (+2); the others `likely` (explainer); form, which the engine takes from B +0x18 >> 3, `guess` |
-| entry + 0x168 | 4 | The date: u16 year, u8 month, u8 day | `likely` (explainer) |
+| entry + 0x168 | 4 | The date: u16 year from 2000, u8 month, u8 day | `confirmed` (script_fame_write.py: 1A 00 01 01 on 2026-01-01) |
 | 0x2AA8 | 4 | The ring's position, below 30, where the next entry goes; the game stops on a larger one | `confirmed` where it goes and wraps (script_fame_write.py); the stop `likely` |
 | 0x2AAC | 4 | The count of entries ever made, which 655 gives | `confirmed` (script_fame_chunk.py: 7 and 9 given) |
 | 0x2AB0 | 4 | The magic 0x20060623 | `likely` (copies with it are read; others not run) |
