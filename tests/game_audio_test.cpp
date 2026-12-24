@@ -318,7 +318,17 @@ void speakerQuitsAudio(const fs::Tree &tree) {
 	{
 		play::Speaker speaker(tree, false);
 		PT_CHECK(speaker.on() && SDL_WasInit(SDL_INIT_AUDIO) != 0);
-		speaker.feed();
+		// The device takes its samples itself: a sound plays to its end with nothing done here.
+		constexpr std::uint16_t kPage = 1500;
+		constexpr std::uint8_t kPagePlayer = 4;
+		apps::AudioCue cue;
+		cue.sounds = {kPage};
+		speaker.hear(cue);
+		int waited = 0;
+		for (; speaker.playing(kPagePlayer) == kPage && waited < 1000; ++waited) {
+			SDL_Delay(10);
+		}
+		PT_CHECK(waited < 1000 && !speaker.playing(kPagePlayer));
 	}
 	PT_CHECK(SDL_WasInit(SDL_INIT_AUDIO) == 0);
 	std::printf("game_audio_test: the speaker quits SDL's audio as it goes; a muted one starts none\n");

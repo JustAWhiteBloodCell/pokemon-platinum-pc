@@ -5,7 +5,6 @@
 | O2 | melonDS is not built as a second opinion | Timing and 3D disputes have nothing to settle them |
 | O3 | Under the JIT, whether every load and store reaches read and write watches, and whether a hit's `pc` is exact, is unverified | Watches under the JIT may miss accesses or blame the wrong instruction; use the interpreter when it matters |
 | O6 | Widescreen | The game culls and places for 4:3 |
-| O7 | Audio at 2x to 10x: skipped, not pitched ([play-audio.md](design/play-audio.md#speed)); the device's queue is filled after each picture on the main thread, so a slow picture can starve it | A long stall in drawing can make the audio crackle |
 | O8 | Pictures from the harness are both screens or one, as DeSmuME composes them | Fine for looking; not checked against hardware |
 | O9 | The DS's rate of 33,513,982 / 560,190 (about 59.8261) pictures a second is from public hardware documentation, not measured in the harness | Pacing at 1x is that rate; a wrong one drifts against real hardware |
 | O10 | Only Linux is built; Windows and macOS are not tried, and windowless OpenGL needs EGL | Players on other systems |

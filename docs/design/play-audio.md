@@ -294,16 +294,18 @@ the game. `audio_test` checks that a hard-left channel sounds about equally on b
 
 ## Speed
 
-Audio is skipped, not pitched (pc.md R1). The device takes samples at 1x on its own clock: after each picture,
-`pt_play` renders until about three pictures' worth is queued, so music plays at its own pace whatever the speed, and
-the steps only change what should play. At speed N the cues of N steps arrive within one picture: music changes are
+Audio is skipped, not pitched (pc.md R1). The device takes samples at 1x on its own clock, on SDL's audio thread
+(The device), so music plays at its own pace whatever the speed or the pictures take, and the steps only change what
+should play. At speed N the cues of N steps arrive within one picture: music changes are
 taken in order, and each effect starts on its player and cuts the one before, so at high speeds most effects are cut
 short. Pitching was not chosen: music ten times faster is noise, and keeping it in step with the simulation would
 mean rendering ten times as many samples a second. Not a setting yet.
 
 ## The device
 
-`play::Speaker` (`src/apps/game_audio_speaker.*`) opens the default playback device through SDL and feeds it. It
+`play::Speaker` (`src/apps/game_audio_speaker.*`) opens the default playback device through SDL. SDL's audio thread
+calls it for each buffer, which it renders with the stream locked; a step's cue takes the same lock. So a picture that
+takes long does not stop the sound, which goes on as it was. It
 starts SDL's audio subsystem itself and quits it when it goes, which closes the device and joins SDL's audio threads,
 so none runs while the process exits. `pt_play`'s runs without a window (`--bench`, `--picture`) make a muted speaker
 and open no device. Why: a `pt_play --bench` once hung for an hour in the speed gate, its main thread waiting on a
@@ -317,6 +319,6 @@ the audio threads from those runs and from every exit.
 music renders sound; asking for it again gives the same samples as never asking again; the page sound plays on its
 own player (4, the music's is 1), ends, and the music goes on; a border's fade keeps the old music for a second and
 a half and then plays the new; a battle, and a jingle with the cue's pause, hold the field's music, which then goes on as if there had been none; an
-unknown sequence is an error; the speaker quits SDL's audio as it goes, and a muted one starts none (SDL's dummy
-driver). `tests/game_audio_play_test.cpp` steps a game from the ROM and checks the cues it gives:
+unknown sequence is an error; the speaker plays a sound to its end by itself and quits SDL's audio as it goes, and a muted one starts none (SDL's
+dummy driver). `tests/game_audio_play_test.cpp` steps a game from the ROM and checks the cues it gives:
 the bumps, the music by the hour, a border's fade, surfing on and off a pond, and a wild and a double battle's music. `field_menu_test` checks the menus' sounds. Not heard by a person.

@@ -199,9 +199,8 @@ calls, so it repeats for ever); 2 hold a random or variable value, and their len
   - Read and not applied: modulation (`CA`, `CB`, `CD`) and sweep pitch (`E3`). Track priority is stored and unused.
   - Not played, with an error naming the command: everything the ROM's sequences never use, including `A2`. A track
     that runs 4,096 commands without waiting is an error too.
-  - Speed and O7: the player owns no thread and no device, and the simulation never waits on it. In the engine it is
-    meant to run on the audio side, fed what the simulation asked to play; at speeds over 1x it can skip or pitch
-    music without the simulation noticing ([O7](../open-items.md)). That wiring is not built yet.
+  - Speed: the player owns no thread and no device, and the simulation never waits on it. Play's speaker runs it on SDL's
+    audio thread ([play-audio.md](../design/play-audio.md), Speed and The device).
 - `pt_listen` renders a sequence to a WAV file and can play it on the default device (SDL3).
 - `tests/sound_test.cpp` builds archives in the test, truncates and corrupts them, and reads every file of the ROM with
   `PT_ROM` set. It measures synthetic sequences (tempo, lengths, tracks, calls, note wait, loops, errors) and every

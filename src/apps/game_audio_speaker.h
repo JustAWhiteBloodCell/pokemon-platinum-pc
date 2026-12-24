@@ -25,12 +25,14 @@ public:
 	~Speaker();
 	[[nodiscard]] bool on() const { return audio_.has_value(); }
 	void hear(const apps::AudioCue &cue);
-	// Keeps the device about three pictures ahead.
-	void feed();
+	// GameAudio's, as of the device's last call for samples.
+	[[nodiscard]] std::optional<std::uint16_t> playing(std::uint8_t player);
 
 private:
+	// SDL's callback, on its audio thread with the stream locked: renders `bytes` more, rounded up to whole chunks.
+	static void SDLCALL wanted(void *speaker, SDL_AudioStream *out, int bytes, int total);
 	void failed(const rom::Error &e);
-	std::optional<apps::GameAudio> audio_;
+	std::optional<apps::GameAudio> audio_;  // with the stream locked once it plays, as the two below
 	SDL_AudioStream *out_ = nullptr;
 	bool started_ = false;  // SDL's audio subsystem, by this speaker
 	std::vector<std::int16_t> chunk_ = std::vector<std::int16_t>(2 * 512);

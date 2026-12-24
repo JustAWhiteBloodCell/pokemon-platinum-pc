@@ -17,6 +17,7 @@ Speaker::Speaker(const fs::Tree &tree, bool mute) {
 		std::fprintf(stderr, "pt_play: no audio device: %s\n", SDL_GetError());
 	} else {
 		audio_ = std::move(*made);
+		SDL_SetAudioStreamGetCallback(out_, wanted, this);
 		SDL_ResumeAudioStreamDevice(out_);
 	}
 }
@@ -32,19 +33,32 @@ Speaker::~Speaker() {
 
 void Speaker::hear(const apps::AudioCue &cue) {
 	if (audio_) {
+		SDL_LockAudioStream(out_);
 		if (auto heard = audio_->hear(cue); !heard) {
 			failed(heard.error());
 		}
+		SDL_UnlockAudioStream(out_);
 	}
 }
 
-void Speaker::feed() {
-	constexpr int kAhead = static_cast<int>(audio::kSampleRate / 20) * 4;
-	while (audio_ && SDL_GetAudioStreamQueued(out_) < kAhead) {
-		if (auto rendered = audio_->render(chunk_); !rendered) {
-			failed(rendered.error());
+std::optional<std::uint16_t> Speaker::playing(std::uint8_t player) {
+	if (!audio_) {
+		return std::nullopt;
+	}
+	SDL_LockAudioStream(out_);
+	const auto sequence = audio_->playing(player);
+	SDL_UnlockAudioStream(out_);
+	return sequence;
+}
+
+void SDLCALL Speaker::wanted(void *speaker, SDL_AudioStream *out, int bytes, int) {
+	auto &self = *static_cast<Speaker *>(speaker);
+	const int chunkBytes = static_cast<int>(self.chunk_.size() * sizeof(std::int16_t));
+	for (; bytes > 0; bytes -= chunkBytes) {
+		if (auto rendered = self.audio_->render(self.chunk_); !rendered) {
+			self.failed(rendered.error());
 		}
-		SDL_PutAudioStreamData(out_, chunk_.data(), static_cast<int>(chunk_.size() * sizeof(std::int16_t)));
+		SDL_PutAudioStreamData(out, self.chunk_.data(), chunkBytes);
 	}
 }
 

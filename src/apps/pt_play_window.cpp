@@ -549,7 +549,6 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				return failed(drawn.error().message);
 			}
 		}
-		speaker.feed();
 		if (auto shown = window->present(*renderer); !shown) {
 			return failed(shown.error().message);
 		}
