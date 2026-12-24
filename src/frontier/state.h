@@ -47,7 +47,8 @@ enum class Until : std::uint8_t {
 	Music = 15,    // 89: the music's change to be over (State::musicChanging)
 	Save = 16,     // 115: the field's save to be written (script::ScriptState::saveAsked)
 	Frames = 17,   // 29, 31 answered: `Context::frames` more frames, as the game's passes take them
-	Battle = 18,   // 135: the facility's battle to be over (State::battle)
+	Battle = 18,   // 135, 156, 188: the facility's battle to be over (State::battle)
+	Board = 19,    // 195: the Arcade's board to stop (State::arcadeBoard)
 };
 
 // The scene's people, looks and objects (frontier-scripts.md, Scene commands): the bounds the game asserts on.
@@ -121,6 +122,7 @@ enum class WordKind : std::uint8_t {
 	SpeciesName = 5,  // 126: message bank 412, entry `value`, with `form` and `count` (a `guess`: gender and number)
 	Bank624Entry = 6, // 127: message bank 624, entry `value`
 	ItemName = 7,     // 121: message bank 392, entry `value`
+	FacilityTrainer = 8,  // 191 38: a facility's trainer's name, message bank 21, entry `value`
 };
 struct Word {
 	WordKind kind = WordKind::None;
@@ -280,9 +282,38 @@ struct CastleWork {
 };
 
 // The Battle Arcade's work block W (frontier-arcade.md, The work block), from 184 until 186; its offsets in the
-// comments. The board (195) and the panels (197) are not made yet, so `panel` stays kNoPanel.
+// comments.
 inline constexpr std::size_t kArcadeTrainers = 14, kArcadeTeam = 3;
 inline constexpr std::uint8_t kNoPanel = 32;
+// The battle's condition from panels 18-23, as the game's word for it (frontier-arcade.md, The panels).
+enum class BattleCondition : std::uint16_t {
+	None = 0,
+	Rain = 2,
+	Hail = 5,
+	Sand = 0xA,
+	Fog = 0xE,
+	Sun = 0x3E9,
+	TrickRoom = 0x3EA,
+};
+// What a panel did to the foe's three before the battle; 189 and 190 make them clean again.
+struct ArcadeFoeSide {
+	bool cut = false, raised = false;  // HP to about 80 %; three levels up
+	std::array<std::uint32_t, kArcadeTeam> status{};
+	std::array<std::uint16_t, kArcadeTeam> items{};
+	bool operator==(const ArcadeFoeSide &) const = default;
+};
+// 195's board while it is open (frontier-arcade.md, The board).
+inline constexpr std::size_t kBoardCells = 16;
+struct ArcadeBoard {
+	std::array<std::uint8_t, kBoardCells> cells{};  // each one's panel
+	std::uint8_t cursor = 0;
+	std::uint8_t counter = 0;     // frames since the cursor's last step
+	std::uint8_t stepFrames = 0;  // frames a step; 0 and 1 are both every frame
+	bool random = false;          // the cursor jumps, a draw a step
+	std::uint16_t opening = 0;    // frames until the cursor runs
+	std::uint16_t timer = 0;      // frames until the board stops by itself
+	bool operator==(const ArcadeBoard &) const = default;
+};
 struct ArcadeWork {
 	std::uint8_t mode = 0;           // + 0x10: 0 single, 1 double (the field's variable 0x40BE)
 	std::uint8_t battle = 0;         // + 0x11: the battle in the set, from 0
@@ -294,6 +325,10 @@ struct ArcadeWork {
 	std::uint8_t score = 0;          // + 0x1D: picks the board's row of weights, 0-24
 	bool announced = false;          // + 0x1E: 191 51 gives it, then sets it
 	bool noEffect = false;           // + 0x1F: the landed panel changed nothing
+	std::uint16_t condition = 0;     // + 0x14: the next battle's BattleCondition
+	std::uint16_t boardDraw = 0;     // + 0x20: the board's first draw, which picks a member and an item
+	bool playerCut = false, playerRaised = false;  // panels 9 and 17, for the next battle
+	ArcadeFoeSide foeSide{};
 	bool won = false;                // + 0x28: the last battle's, 1 won
 	bool setWon = false;             // + 0x2F: 191 22 sets it; the save's "the streak goes on" bit
 	std::array<std::uint8_t, kArcadeTeam> slots{};                // the party's slots entered
@@ -329,7 +364,19 @@ struct FacilityBattle {
 	std::uint32_t aiFlags = 0;
 	std::vector<script::FacilityMember> copies = {};  // as the members start; empty for the party's own values
 	std::vector<std::uint8_t> foeLevels = {};    // empty for level 50
+	std::vector<std::uint32_t> foeStatus = {};   // empty for none
+	bool membersCut = false, foesCut = false;    // a side starts at about 80 % of its HP
+	std::uint8_t membersRaised = 0;              // levels the members are above their copies'
+	bool swapped = false;                        // the player leads the foes, and the foe trainer the members
+	std::uint16_t condition = 0;                 // a BattleCondition
 	bool operator==(const FacilityBattle &) const = default;
+};
+// What the battle left, for 155 and 187: the side the player fought with, the other side's held items and the turns.
+struct FacilityFought {
+	std::vector<script::FacilityMember> party;
+	std::vector<std::uint16_t> foeItems;
+	std::uint32_t turns = 0;
+	bool operator==(const FacilityFought &) const = default;
 };
 // How the facility's battle ended, as 136 gives it: a loss, a forfeit and a draw are all Lost.
 enum class BattleResult : std::uint8_t { Lost = 0, Won = 1 };
@@ -380,7 +427,8 @@ struct State {
 	bool videoWork = false;              // 108 until 111: the battle video's work (no video is kept)
 	std::optional<FacilityBattle> battle;     // 135's, for whoever runs the engine to make; cleared when it ends
 	std::optional<BattleResult> battleResult;  // set as it ends, for 136 and 155
-	std::vector<script::FacilityMember> fought;  // the battle's copies as it left them, for 155
+	FacilityFought fought;
+	std::optional<ArcadeBoard> arcadeBoard;  // while 195 waits
 
 	bool operator==(const State &) const = default;
 };

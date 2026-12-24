@@ -394,7 +394,7 @@ rom::Result<std::vector<script::FacilityMember>> facilityParty(std::span<const s
 		}
 		script::FacilityMember m{.species = b->species, .form = b->form, .level = b->level, .hp = b->hp,
 								 .maxHp = b->maxHp, .moves = b->moves, .pp = b->pp, .status = b->status,
-								 .item = b->item, .egg = b->egg};
+								 .item = b->item, .ability = b->ability, .egg = b->egg};
 		for (std::size_t k = 0; k < m.moves.size(); ++k) {
 			m.maxPp[k] = m.moves[k] != 0 && m.moves[k] < data.moves.size() ? data.moves[m.moves[k]].pp : 0;
 		}

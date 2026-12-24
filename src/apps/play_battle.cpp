@@ -110,7 +110,10 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 		if (!fought) {
 			return std::unexpected(fought.error());
 		}
-		endFrontierBattle(scripts, *wild.last, std::move(*fought));
+		endFrontierBattle(scripts, *wild.last,
+						  {.party = std::move(*fought),
+						   .foeItems = {wild.foughtFoeItems.begin(), wild.foughtFoeItems.end()},
+						   .turns = wild.foughtTurns});
 		wild.foughtParty.clear();
 	} else if (asked && !on && wild.last) {
 		// The script's wait ends, with the result 236, 237 and 700 read (game-scripts.md).

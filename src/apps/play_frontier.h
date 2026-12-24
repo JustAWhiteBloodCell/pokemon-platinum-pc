@@ -6,6 +6,7 @@
 #include "formats/frontier_script.h"
 #include "formats/frontier_sets.h"
 #include "frontier/animations.h"
+#include "frontier/arcade_board.h"
 #include "frontier/engine.h"
 #include "fs/tree.h"
 #include "rom/rom.h"
@@ -25,6 +26,8 @@ struct FrontierData {
 	script::ClassLooks classLooks{};  // 132 0x29's and 477 41's
 	std::array<std::uint8_t, 8> factoryPoints{};  // 103 35's (frontier-factory.md, 103's cases)
 	std::vector<std::array<std::uint8_t, 2>> speciesTypes;  // 103 18's, by species id
+	std::vector<std::array<std::uint8_t, 2>> speciesAbilities;  // 197's, by species id
+	frontier::ArcadeTables arcadeTables;                        // 195's and 197's
 	frontier::Commands commands = frontier::Commands::engine();
 };
 
@@ -64,8 +67,8 @@ struct SceneWords {
 // (sim::wild::beginFacility).
 [[nodiscard]] rom::Result<void> beginFrontierBattle(sim::wild::State &wild, const sim::wild::World &world,
 													const script::ScriptState &field);
-// The facility's battle ended as `last`, its copies as `fought`: both are kept for the scene, which goes on.
+// The facility's battle ended as `last`, and left `fought`: both are kept for the scene, which goes on.
 void endFrontierBattle(script::ScriptState &field, sim::wild::Outcome last,
-					   std::vector<script::FacilityMember> fought);
+					   frontier::FacilityFought fought);
 
 }  // namespace pt::apps

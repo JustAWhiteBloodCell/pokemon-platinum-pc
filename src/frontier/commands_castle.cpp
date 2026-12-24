@@ -130,11 +130,11 @@ Result<Flow> onBattle(Machine &m) {
 	if (w.battle >= w.trainers.size()) {
 		return fail(std::format("156 at battle {}", w.battle));
 	}
-	FacilityBattle battle{.members = {w.slots.begin(), w.slots.end()},
-						  .foes = {w.foeMons.begin(), w.foeMons.end()},
-						  .aiFlags = facilityAi(w.setsCleared, std::ranges::contains(kLeaders, w.trainers[w.battle])),
-						  .copies = {w.party.begin(), w.party.end()},
-						  .foeLevels = {}};
+	FacilityBattle battle;
+	battle.members = {w.slots.begin(), w.slots.end()};
+	battle.foes = {w.foeMons.begin(), w.foeMons.end()};
+	battle.aiFlags = facilityAi(w.setsCleared, std::ranges::contains(kLeaders, w.trainers[w.battle]));
+	battle.copies = {w.party.begin(), w.party.end()};
 	for (const FoeLevel level : w.looks.level) {
 		battle.foeLevels.push_back(level == FoeLevel::Raised	? kLevel + kLevelChange
 								   : level == FoeLevel::Lowered ? kLevel - kLevelChange
@@ -142,7 +142,7 @@ Result<Flow> onBattle(Machine &m) {
 	}
 	m.state().battle = std::move(battle);
 	m.state().battleResult.reset();
-	m.state().fought.clear();
+	m.state().fought = {};
 	m.context().until = Until::Battle;
 	return Flow::Yield;
 }
@@ -153,12 +153,12 @@ Result<Flow> onTakeBack(Machine &m) {
 	if (!w) {
 		return std::unexpected(w.error());
 	}
-	if (!m.state().battleResult || m.state().fought.size() != kCastleTeam) {
+	if (!m.state().battleResult || m.state().fought.party.size() != kCastleTeam) {
 		return fail("155 with no Castle battle over");
 	}
-	std::ranges::copy(m.state().fought, (*w)->party.begin());
+	std::ranges::copy(m.state().fought.party, (*w)->party.begin());
 	(*w)->won = *m.state().battleResult == BattleResult::Won;
-	m.state().fought.clear();
+	m.state().fought = {};
 	return Flow::Continue;
 }
 
@@ -169,14 +169,7 @@ Result<Flow> onFoeLine(Machine &m) {
 	if (!w) {
 		return std::unexpected(w.error());
 	}
-	const std::size_t at = (*w)->battle + kSetBattles * std::size_t{*k};
-	if (*k > 1 || at >= (*w)->trainers.size()) {
-		return fail(std::format("169: foe {} at battle {}", *k, (*w)->battle));
-	}
-	m.state().boxOpen = true;
-	m.state().text = BoxText{static_cast<std::uint16_t>(kLinesPerTrainer * (*w)->trainers[at]), Printing::AtSpeed,
-							 kTrainerLines};
-	return Flow::Yield;
+	return showFoeLine(m, (*w)->trainers, (*w)->battle, *k);
 }
 
 Result<Flow> onNextFoe(Machine &m) {

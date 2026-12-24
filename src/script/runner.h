@@ -21,6 +21,10 @@
 // Runs the game's scripts over a ScriptState (docs/design/script-runner.md). Commands come from the script files'
 // bytes; what each does comes from a table of meanings. A command with no meaning stops its script with an error that
 // names it.
+namespace pt::frontier {
+struct ArcadeTables;  // frontier/arcade_board.h
+}
+
 namespace pt::script {
 
 // The bytes of member `file` of scr_seq.narc. They must not change while scripts run.
@@ -445,6 +449,9 @@ struct Input {
 	// Each species' two types by species id (pl_personal), asked by the Battle Factory's 103 18; empty where none
 	// are given, and 103 18 then fails.
 	std::span<const std::array<std::uint8_t, 2>> speciesTypes = {};
+	// Each species' two abilities, and the Arcade's tables, asked by its 195 and 197; without them these fail.
+	std::span<const std::array<std::uint8_t, 2>> speciesAbilities = {};
+	const frontier::ArcadeTables *arcadeTables = nullptr;
 	// The Battle Factory's battle points for a set by sets cleared, 0-7, in modes 0 and 1 (overlay 104 + 0x11D54),
 	// asked by 103 35; none where not given.
 	std::optional<std::array<std::uint8_t, 8>> factoryPoints = {};

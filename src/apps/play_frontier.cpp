@@ -94,6 +94,11 @@ rom::Result<FrontierData> readFrontierData(const rom::Image &image, const fs::Tr
 		return std::unexpected(rom::Error{"the Factory's battle points: " + points.error().message});
 	}
 	std::ranges::copy(*points, out.factoryPoints.begin());
+	auto arcade = frontier::readArcadeTables(image);
+	if (!arcade) {
+		return std::unexpected(arcade.error());
+	}
+	out.arcadeTables = std::move(*arcade);
 	auto items = tree.archive(kItems);
 	if (!items) {
 		return std::unexpected(items.error());
@@ -106,6 +111,7 @@ rom::Result<FrontierData> readFrontierData(const rom::Image &image, const fs::Tr
 	}
 	for (const formats::SpeciesRecord &r : *species) {
 		out.speciesTypes.push_back(r.types);
+		out.speciesAbilities.push_back(r.abilities);
 	}
 	out.towerTrainers = std::move(*trainers);
 	out.towerSets = std::move(*sets);
@@ -231,6 +237,9 @@ std::optional<SceneWords> sceneWords(const script::ScriptState &field) {
 			break;
 		case ItemName:
 			out.kinds[n] = script::Text::ItemName;
+			break;
+		case FacilityTrainer:
+			out.kinds[n] = script::Text::FacilityTrainerName;
 			break;
 		}
 		out.values[n] = w.value;

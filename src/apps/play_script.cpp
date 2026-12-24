@@ -391,6 +391,8 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.classLooks = frontierData_.classLooks;
 	told.factoryPoints = frontierData_.factoryPoints;
 	told.speciesTypes = frontierData_.speciesTypes;
+	told.speciesAbilities = frontierData_.speciesAbilities;
+	told.arcadeTables = &frontierData_.arcadeTables;
 	told.sceneAnimation = [this](std::uint16_t set, std::uint16_t sequence) {
 		return frontierData_.animations.of(set, sequence);
 	};

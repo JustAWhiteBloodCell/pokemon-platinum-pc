@@ -3,9 +3,9 @@
 The Battle Arcade's rules as the Frontier engine runs them: its work block, its draws, its records and its
 commands. Its scenes are 15 and 16 (fr_script.narc file 2, message bank 537; [frontier-scripts.md](frontier-scripts.md),
 Scenes). Where to look came from the explainer (`~/pt-explainer/out/arcade-cmds.txt` and `arcade-battle-setup.txt`,
-`likely`); each claim below says how it was checked. The engine is `src/frontier/arcade.cpp` and
-`commands_arcade.cpp`; the modes with a partner (2 and 3) are not made. The Arcade has no points of its own like the
-Castle's CP: its board and panels give the challenge its rules.
+`likely`); each claim below says how it was checked. The engine is `src/frontier/arcade.cpp`,
+`arcade_board.cpp` and `commands_arcade.cpp`; the modes with a partner (2 and 3) are not made. The Arcade has no
+points of its own like the Castle's CP: its board and panels give the challenge its rules.
 
 ## The commands
 
@@ -15,17 +15,17 @@ Castle's CP: its board and panels give the challenge its rules.
 | 73 | h record, x amount | game record `record` gains the amount, up to its cap (here 0x43, for panels 28 and 31) | made |
 | 86 | x sound | the sound stops at once | made: asked of whoever plays sounds |
 | 121 | b slot, x item | the item's name in word slot `slot` | made |
-| 184 | x resume, x mode, x slot × 3, v V | the work block for a new challenge (A new challenge); V is not written | made, not a resume |
-| 185 | x resume | with 0, the set's 14 trainers, the first foe and the board's speed (A new set) | made, not a resume |
+| 184 | x resume, x mode, x slot × 3, v V | the work block for a new challenge (A new challenge); V is not written | made |
+| 185 | x resume | with 0, the set's 14 trainers, the first foe and the board's speed (A new set) | made |
 | 186 | - | the work block is freed | made |
-| 187, 188 | - | the battle, and the copies taken back from it (The battle) | not yet |
+| 187, 188 | - | the battle, and the copies taken back from it (The battle) | made: the single mode |
 | 189 | - | the foe party at level 50 with no held item, from the foe's records | made: the records are kept as they are |
 | 190 | - | the next foe: the three of the trainer of the battle in the set | made |
 | 191 | b case, x A, x B, v V | the Arcade's cases (191's cases) | the cases below |
 | 192 | v V | V := 1 when the last battle was won, else 0 | made |
 | 193, 194, 200 | | the link's packets; the partner's record | not made: no link |
-| 195, 197 | - | the board, and its landed panel applied (The board) | not yet |
-| 196 | b which | the opening line of foe trainer 0 or 1 | not yet |
+| 195, 197 | - | the board, and its landed panel applied (The board; The panels) | made: the rules; no picture yet |
+| 196 | b which | the opening line of foe trainer 0 or 1 | made |
 | 198 | x side, x member, x on | a member's held-item mark shows or goes | made: a picture, not drawn yet |
 | 201 | x on | the link's sharing mode; with no link nothing happens | made (frontier-castle.md) |
 
@@ -53,7 +53,7 @@ The operands' sizes are `confirmed` by `tools/re/check_frontier_scripts.py`'s wa
 | + 0x330 | the foe's three records (0x38 bytes each: species, item, moves, trainer id, personality, IVs) |
 | + 0x412 | the real party's held items of the three slots, at 184 |
 
-The board's saved words (+ 0x418), the trainers' records for their lines (+ 0xF4, + 0x204) and the link's words are
+The board's noted stats (+ 0x94), the trainers' records for their lines (+ 0xF4, + 0x204) and the link's words are
 not kept.
 
 ## A new challenge
@@ -95,7 +95,7 @@ are `likely`.
 | 11, 25, 29-37, 39, 41-44, 46 | pictures: the panel's picture, icons, item marks, palettes, an effect | made: not drawn yet |
 | 12 | V := the BP of the landed panel: 1 for panel 28, else 3 | made |
 | 14, 23 | the battle + 1, V := it; V := the battle | made |
-| 15 | V := the held item of the first member, of the player's (A = 0) or the foe's side | made: the foe holds nothing, as no panel is played |
+| 15 | V := the held item of the first member, of the player's (A = 0) or the foe's side | made |
 | 16 | V := the landed panel | made |
 | 17 | V := the mode | made |
 | 20 | V := the look of trainer + 0x78[battle + 7 A] by its class, as the Castle's 160 20 | made |
@@ -106,8 +106,8 @@ are `likely`.
 | 47 | V := + 0x1F | made |
 | 48 | V := 1 when the next battle is the 21st of the streak, 2 the 49th, else 0; single mode only | made |
 | 51 | V := + 0x1E, then + 0x1E := 1 | made |
-| 7, 10 | a soft reset; the save for Rest | not yet: no resume |
-| 38, 40 | a trainer's name or the player's in a word slot; the trainers' records for 196 | not yet |
+| 7, 10 | a soft reset; the save for Rest (The saved challenge) | made |
+| 38, 40 | who the panel acts on, in word slot A: the foe trainer's name (message bank 21) for panels 0-8, else the player's; the trainers' records for 196 | made |
 | 2, 3, 9, 18, 19, 6, 24, 49, 50, 52 | unused by the scripts, and the link | not made |
 
 All are `likely`, from the explainer's reading; `frontier_arcade_test` checks the engine plays them so.
@@ -117,7 +117,26 @@ All are `likely`, from the explainer's reading; `frontier_arcade_test` checks th
 Save section 23's u16 records (record n at + 2n): the best streak 0x5E and the streak 0x5F for the single mode, 0x60
 and 0x61 for the double. Both stop at 9999. The save (191 21 and 22) writes the streak, raises the best when beaten,
 and sets the mode's bit of + 0x1624 from + 0x2F: so a loss or Retire clears it. Rest's save (191 10) leaves the bit.
-The saved block of a challenge under way (+ 0x8E0) is not kept, as no resume is made. `likely`.
+`likely`.
+
+## The saved challenge
+
+Rest (191 10, and the saves of 21 and 22) keeps the challenge in the challenge record at + 0x8E0, which the Castle
+uses too (frontier-castle.md, The saved challenge), and writes the streak to its record:
+
+| Offset | What |
+|---|---|
+| + 0 | bits 0-2 the mode, bit 3 a challenge is kept, bit 4 the next board is random |
+| + 1, + 2 | the battle in the set, the board's speed |
+| + 3 | the three party slots |
+| + 6 | the copies' held items, four u16 |
+| + 0xE | the 14 trainers, u16 |
+| + 0x2A | the foe's sets, four u16 |
+
+The score, the landed panel and + 0x1E are not kept. 184 with resume 1 reads the mode, battle, speed, random flag and
+slots, takes the streak from its record and copies the party again; 185 with 1 puts back the held items, the trainers
+and the sets. The foe's records stay empty: the scene goes to its menu, whose Continue draws the next foe with 190.
+`likely`, from the explainer; `frontier_arcade_test` (`rests`) checks that the engine plays it so.
 
 ## The battle
 
@@ -125,16 +144,60 @@ The saved block of a challenge under way (+ 0x8E0) is not kept, as no resume is 
 the two sides change places for that battle. 187 takes back only the held items (a berry or item from panels 15 and
 16 that was not used up stays), lowers the levels panel 17 raised, and sets the score from the side the player
 fought with: for 0, 1, 2 or 3 fainted 6, 4, 2 or 0; for 0, 1, 2 or 3 with a status 8, 6, 4 or 0; and by a third
-count (`guess`: turns) below 3, 5, 7 or 9: 10, 6, 4 or 2. The score is not saved. `likely`; not made.
+count (`guess`: turns) below 3, 5, 7 or 9: 10, 6, 4 or 2. The score is not saved. `likely`: no battle of the Arcade
+was compared with the game's.
+
+The engine plays the single mode's battles. It refuses one in fog or Trick Room, which its battles do not have, and
+the modes with more battlers. After panel 27 it takes the foe's items as the held items of the player's copies
+(`guess`: the side the player fought with).
 
 ## The board
 
 The board (195) opens with 34 draws of the field generator: one kept whole at + 0x20, one whose low four bits are the
 start cell, then for each of the 16 cells one draw mod 100 for the class and one for the panel in it. The panels
-0-31 in the pool are those whose bit for the sets cleared is set in a table of overlay 108, and for 24-29 and 31 also
-a bit for the streak mod 7; the classes are panels 0-8, 9-17, 18-26 and 27-31, weighted by a row the score picks.
-An empty class still takes its draw and gives the first panel of the next class. The cursor moves at the speed's
-step and stops on a touch of the centre or after 900 frames; no key stops it. In random mode each step is one more
-draw. 197 then applies the panel: 0-8 to the foe's side and 9-17 to the player's (HP cut, poison, paralysis, burn,
-sleep on one (one more draw), freeze on one, a berry, an item, three levels up), 18-23 the weather or Trick Room,
-24 and 25 the speed, 26 random, 27 the sides swapped, 28 and 31 BP, 29 no battle, 30 nothing. `likely`; not made.
+0-31 in the pool are those whose bit for the sets cleared (6 for more) is set in a table of overlay 108, and for 24-29
+and 31 also a bit for the streak mod 7; the classes are panels 0-8, 9-17, 18-26 and 27-31, weighted by a row the score
+picks. An empty class still takes its draw and gives the first panel of the next class.
+
+| Table (offset in its overlay) | What |
+|---|---|
+| 108 + 0x1B9C | the least score of rows 0-3 of the weights, a byte each; below them all, row 4 |
+| 108 + 0x1BA0 | panels 27, 24, 25, 26, 28, 29 and 31: bit n for a streak mod 7 of n |
+| 108 + 0x1BAF | frames a step of the cursor for speeds 0-7, every second byte |
+| 108 + 0x1BD0 | the weights: five rows of four percentages |
+| 108 + 0x1C38 | panels 0-31: bit n for n sets cleared |
+| 104 + 0x11E28, 0x11EB2, 0x11E58 | the berries of panels 6 and 15 for 0-2, 3-5 and 6 or more sets cleared: 8, 20 and 10 u16 |
+| 104 + 0x11E6C, 0x11E98, 0x11E82 | the items of panels 7 and 16, as the berries: 11, 13 and 11 u16 |
+
+The cursor waits for the opening, 82 frames, then goes to the next cell at each step, or with + 0x12 set to the low
+four bits of one more draw. It stops on a touch of the centre (128, 96), radius 32, or after 900 frames; no key stops
+it, so the engine takes A for the touch (a PC change, as it has one screen). A frame here is two of the emulator's.
+
+`confirmed` by `tools/harness/frontier_arcade_board.py`: nine boards over scores in all five rows, 0-4 and 6 sets cleared
+and speeds 0-7, two of them random, end on the predicted panel with the predicted generator, + 0x20 and + 0x12, and a
+touch stops one early with no draw more. The length of the opening is `likely`.
+
+## The panels
+
+197 applies the landed panel. Panels 0-8 act on the foe's three, 9-17 do the same to the player's:
+
+| Panel | What |
+|---|---|
+| 0, 9 | the HP become the most less (most x 1.2, cut to a whole number, less the most) |
+| 1, 10 | poison; not on types 3 (Poison) and 8 (Steel), nor ability 17 (Immunity) |
+| 2, 11 | paralysis; not on type 4 (Ground), nor ability 7 (Limber) |
+| 3, 12 | a burn; not on type 10 (Fire), nor ability 41 (Water Veil) |
+| 4, 13 | sleep for the low two bits of a draw + 2 turns, for one member; not abilities 15 (Insomnia) and 72 (Vital Spirit) |
+| 5, 14 | one member frozen; not type 15 (Ice), nor ability 40 (Magma Armor) |
+| 6, 15 | a berry for all three, the same: entry + 0x20 mod the length of the list by sets cleared |
+| 7, 16 | an item, in the same way |
+| 8, 17 | three levels more |
+| 18-23 | + 0x14 := 0x3E9 sun, 2 rain, 0xA sandstorm, 5 hail, 0xE fog, 0x3EA Trick Room |
+| 24, 25 | the speed + 1, at most 7; - 1, at least 0 |
+| 26 | + 0x12 := 1: the next board is random |
+| 27-31 | nothing here: 27 swaps the sides in 188, 28 and 31 give BP and 29 skips the battle in the script |
+
+The one member of sleep and freeze is + 0x20 mod 3, or the next one that is not immune. When all are immune + 0x1F
+is set and nothing is drawn. `confirmed` by `frontier_arcade_board.py`, which runs all 32 on two sets with chosen draws
+and reads the six members' HP, status, items and levels and the work block. The rules' immune abilities did not all
+come up there: those are `likely`, as are the words' meanings, which no battle showed.

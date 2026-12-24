@@ -196,7 +196,7 @@ Result<void> getText(Reader &r, frontier::State &f) {
 	text.printing = static_cast<frontier::Printing>(printing);
 	for (frontier::Word &w : f.words) {
 		const auto kind = r.get(1);
-		bad = bad || kind > static_cast<std::uint8_t>(frontier::WordKind::ItemName);
+		bad = bad || kind > static_cast<std::uint8_t>(frontier::WordKind::FacilityTrainer);
 		w.kind = static_cast<frontier::WordKind>(kind);
 		w.value = static_cast<std::uint16_t>(r.get(2));
 		w.form = static_cast<std::uint16_t>(r.get(2));
@@ -702,7 +702,7 @@ Result<void> loadFrontier(Reader &r, ScriptState &s) {
 		const auto compared = r.get(1), until = r.get(1), slot = r.get(1), waitOn = r.get(2), half = r.get(1),
 				   frames = r.get(1), ended = r.get(1);
 		if (compared > static_cast<std::uint8_t>(frontier::Compared::Greater) ||
-			until > static_cast<std::uint8_t>(frontier::Until::Battle) || slot >= frontier::kObjectSlots ||
+			until > static_cast<std::uint8_t>(frontier::Until::Board) || slot >= frontier::kObjectSlots ||
 			half > 1 || ended > 1) {
 			return fail("the script state has a bad Frontier script");
 		}

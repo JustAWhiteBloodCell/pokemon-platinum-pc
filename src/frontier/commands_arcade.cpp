@@ -1,12 +1,13 @@
 // The Battle Arcade's Frontier commands (docs/re/frontier-arcade.md): the ones the engine plays, on the scene's work
-// block (State::arcade). 187 and 188 (the battle), 195 and 197 (the board and its panel), 196 (the foe's opening
-// line), 193, 194 and 200 (the link) are not played yet.
+// block (State::arcade). The board of 195 has its rules but no picture (O249); 193 and 194, the link's packets, are
+// refused.
 
 #include <algorithm>
 #include <array>
 #include <format>
 
 #include "frontier/arcade.h"
+#include "frontier/arcade_board.h"
 #include "frontier/commands.h"
 #include "frontier/facility.h"
 #include "script/command_parts.h"
@@ -20,9 +21,11 @@ std::unexpected<Error> fail(std::string message) {
 }
 
 constexpr std::uint16_t kHeal = 57, kAddRecord = 73, kStopSound = 86, kItemWord = 121, kMake = 184, kNewSet = 185,
-						kFree = 186, kFoeParty = 189, kNextFoe = 190, kCases = 191, kResult = 192, kItemMark = 198;
+						kFree = 186, kFoeParty = 189, kNextFoe = 190, kCases = 191, kResult = 192, kItemMark = 198,
+						kTakeBack = 187, kBattle = 188, kBoard = 195, kFoeLine = 196, kApply = 197;
 constexpr std::uint16_t kMost = 9999, kMostSets = 8, kSetBattles = 7;
 constexpr std::uint8_t kSides = 2;
+constexpr std::array<std::uint16_t, 2> kLeaders{311, 312};  // Dahlia
 
 Result<ArcadeWork *> work(Machine &m) {
 	if (!m.state().arcade) {
@@ -90,7 +93,8 @@ Result<Flow> onItemWord(Machine &m) {
 	return Flow::Continue;
 }
 
-// 184 (x resume, x mode, x slot × 3, h V): the work block for a new challenge; V is the game's and is not written.
+// 184 (x resume, x mode, x slot × 3, h V): the work block for a new challenge, or for the one the save keeps; V is the
+// game's and is not written.
 Result<Flow> onMake(Machine &m) {
 	auto o = values<5>(m);
 	auto v = o ? m.u16() : std::unexpected(o.error());
@@ -99,7 +103,12 @@ Result<Flow> onMake(Machine &m) {
 	}
 	const auto [resume, mode, a, b, c] = *o;
 	if (resume != 0) {
-		return fail("184: a resumed Arcade challenge is not made");
+		auto kept = resumeArcade(m.field(), m.input());
+		if (!kept) {
+			return std::unexpected(kept.error());
+		}
+		m.state().arcade = *kept;
+		return Flow::Continue;
 	}
 	constexpr std::uint16_t kSlots = 6;
 	if (mode >= kArcadeModes || a >= kSlots || b >= kSlots || c >= kSlots) {
@@ -115,16 +124,18 @@ Result<Flow> onMake(Machine &m) {
 	return Flow::Continue;
 }
 
-// 185 (x resume): with 0, the set's trainers, first foe and board speed, drawn with the field generator.
+// 185 (x resume): with 0, the set's trainers, first foe and board speed, drawn with the field generator; else the set
+// as kept.
 Result<Flow> onNewSet(Machine &m) {
 	auto resume = m.value();
 	if (!resume) {
 		return std::unexpected(resume.error());
 	}
-	if (*resume != 0) {
-		return fail("185: an Arcade set rebuilt from the save is not made");
-	}
 	auto w = work(m);
+	if (w && *resume != 0) {
+		resumeArcadeSet(**w, m.field());
+		return Flow::Continue;
+	}
 	auto seed = w ? fieldSeedOf(m) : std::unexpected(w.error());
 	if (!seed) {
 		return std::unexpected(seed.error());
@@ -145,10 +156,105 @@ Result<Flow> onFree(Machine &m) {
 
 // 189: the foe party at level 50 with no held item from the foe's records, which the work block keeps as they are.
 Result<Flow> onFoeParty(Machine &m) {
-	if (auto w = work(m); !w) {
+	auto w = work(m);
+	if (!w) {
 		return std::unexpected(w.error());
 	}
+	(*w)->foeSide = {};
 	return Flow::Continue;
+}
+
+Result<const ArcadeTables *> tables(Machine &m) {
+	if (m.input() == nullptr || m.input()->arcadeTables == nullptr) {
+		return fail(std::format("{} needs the Arcade's tables", m.command()));
+	}
+	return m.input()->arcadeTables;
+}
+
+// 195: the board, which the script waits on until its cursor stops (stepArcadeBoard).
+Result<Flow> onBoard(Machine &m) {
+	auto w = work(m);
+	auto t = w ? tables(m) : std::unexpected(w.error());
+	auto seed = t ? fieldSeedOf(m) : std::unexpected(t.error());
+	if (!seed) {
+		return std::unexpected(seed.error());
+	}
+	m.state().arcadeBoard = openBoard(**w, **seed, **t);
+	m.context().until = Until::Board;
+	return Flow::Yield;
+}
+
+// 197: the landed panel applied.
+Result<Flow> onApply(Machine &m) {
+	auto w = work(m);
+	auto t = w ? tables(m) : std::unexpected(w.error());
+	auto seed = t ? fieldSeedOf(m) : std::unexpected(t.error());
+	if (!seed) {
+		return std::unexpected(seed.error());
+	}
+	auto applied = applyPanel(**w, **seed, **t, *m.input());
+	return applied ? Result<Flow>(Flow::Yield) : std::unexpected(applied.error());
+}
+
+// 188: the battle, in the single mode, with both sides as the panel left them. The script waits until it is over.
+Result<Flow> onBattle(Machine &m) {
+	constexpr std::uint8_t kLevel = 50, kRaise = 3;
+	auto found = work(m);
+	if (!found) {
+		return std::unexpected(found.error());
+	}
+	const ArcadeWork &w = **found;
+	if (w.mode != 0 || w.battle >= kSetBattles) {
+		return fail(std::format("188 in mode {} at battle {}: only the single mode's battles are played",
+								w.mode, w.battle));
+	}
+	if (w.foeMons[0].species == 0) {
+		return fail("188 with no foe drawn");
+	}
+	FacilityBattle battle;
+	battle.members = {w.slots.begin(), w.slots.end()};
+	battle.copies = {w.party.begin(), w.party.end()};
+	battle.foes = {w.foeMons.begin(), w.foeMons.end()};
+	for (std::size_t k = 0; k < kArcadeTeam; ++k) {
+		battle.foes[k].item = w.foeSide.items[k];
+		battle.foeLevels.push_back(w.foeSide.raised ? kLevel + kRaise : kLevel);
+		battle.foeStatus.push_back(w.foeSide.status[k]);
+	}
+	battle.aiFlags = facilityAi(w.setsCleared, std::ranges::contains(kLeaders, w.trainers[w.battle]));
+	battle.membersCut = w.playerCut;
+	battle.foesCut = w.foeSide.cut;
+	battle.membersRaised = w.playerRaised ? kRaise : 0;
+	battle.swapped = w.panel == kSwapPanel;
+	battle.condition = w.condition;
+	m.state().battle = std::move(battle);
+	m.state().battleResult.reset();
+	m.state().fought = {};
+	m.context().until = Until::Battle;
+	return Flow::Yield;
+}
+
+// 187: the battle taken back, with its score.
+Result<Flow> onTakeBack(Machine &m) {
+	auto w = work(m);
+	if (!w) {
+		return std::unexpected(w.error());
+	}
+	if (!m.state().battleResult || m.state().fought.party.size() != kArcadeTeam) {
+		return fail("187 with no Arcade battle over");
+	}
+	takeArcadeBattle(**w, m.state().fought, *m.state().battleResult == BattleResult::Won);
+	m.state().fought = {};
+	return Flow::Continue;
+}
+
+// 196 (b K): the opening line of foe trainer K (0, or 1 with a partner).
+Result<Flow> onFoeLine(Machine &m) {
+	auto k = m.u8();
+	auto w = k ? work(m) : std::unexpected(k.error());
+	if (!w) {
+		return std::unexpected(w.error());
+	}
+	return showFoeLine(m, (*w)->trainers, (*w)->battle, *k);
 }
 
 Result<Flow> onNextFoe(Machine &m) {
@@ -221,8 +327,7 @@ Result<void> nextBattle(CaseArgs &c) {
 	return c.w.battle <= kSetBattles ? Result<void>{} : fail("191 14: past the set's battles");
 }
 Result<void> firstItem(CaseArgs &c) {
-	// The foe's three hold nothing until a panel gives them an item, and no panel is played yet.
-	c.out = c.a == 0 ? c.w.party[0].item : 0;
+	c.out = c.a == 0 ? c.w.party[0].item : c.w.foeSide.items[0];
 	return {};
 }
 Result<void> panel(CaseArgs &c) {
@@ -280,11 +385,37 @@ Result<void> announced(CaseArgs &c) {
 	return {};
 }
 
+// 7: Rest's end, a restart of the game.
+Result<void> restart(CaseArgs &c) {
+	c.m.field().screen = script::Screen::Reset;
+	c.m.context().until = Until::Never;
+	return {};
+}
+Result<void> keep(CaseArgs &c) {
+	keepArcade(c.m.field(), c.w);
+	return {};
+}
+// 38: who the landed panel acts on, in word slot A: the foe trainer for panels 0-8, else the player.
+Result<void> sideName(CaseArgs &c) {
+	constexpr std::uint8_t kFoePanels = 9;
+	if (c.a >= kWordSlots || c.w.battle >= c.w.trainers.size()) {
+		return fail(std::format("191 38: word slot {} at battle {}", c.a, c.w.battle));
+	}
+	c.m.state().words[c.a] = c.w.panel < kFoePanels ? Word{WordKind::FacilityTrainer, c.w.trainers[c.w.battle], 0, 0}
+													: Word{WordKind::PlayerName, 0, 0, 0};
+	return {};
+}
+// 40 loads the trainers' records for 196, which reads the work block here.
+Result<void> foeRecords(CaseArgs &) {
+	return {};
+}
+
 struct Case {
 	std::uint8_t id;
 	CaseHandler handler;
 };
-constexpr std::array<Case, 33> kArcadeCases{{
+constexpr std::array<Case, 37> kArcadeCases{{
+	{7, restart},      {10, keep},        {38, sideName}, {40, foeRecords},
 	{4, streak},       {5, raiseStreak},  {11, picture},  {12, panelPoints}, {14, nextBattle}, {15, firstItem},
 	{16, panel},       {17, mode},        {20, foeLook},  {21, lost},        {22, setCleared}, {23, battle},
 	{25, picture},     {28, linked},      {29, picture},  {30, picture},     {31, picture},    {32, picture},
@@ -310,7 +441,7 @@ Result<Flow> onCases(Machine &m) {
 	if (auto done = found->handler(args); !done) {
 		return std::unexpected(done.error());
 	}
-	return Flow::Continue;
+	return m.context().until == Until::Never ? Flow::Yield : Flow::Continue;
 }
 
 }  // namespace
@@ -327,6 +458,11 @@ void addArcade(Commands &c) {
 	c.set(kNextFoe, onNextFoe);
 	c.set(kCases, onCases);
 	c.set(kResult, onResult);
+	c.set(kBoard, onBoard);
+	c.set(kApply, onApply);
+	c.set(kBattle, onBattle);
+	c.set(kTakeBack, onTakeBack);
+	c.set(kFoeLine, onFoeLine);
 	c.set(kItemMark, onItemMark);
 }
 

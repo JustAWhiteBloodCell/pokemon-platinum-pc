@@ -2,6 +2,7 @@
 // the facility built, as battlers, and 135's battle begun and ended.
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <utility>
 
@@ -20,6 +21,43 @@ rom::Result<const formats::SpeciesRecord *> recordOf(std::uint16_t species, cons
 		return std::unexpected(rom::Error{std::format("no species {} or its growth rate", species)});
 	}
 	return &data.species[species];
+}
+
+// The battle's weather for the Arcade's condition (frontier-arcade.md, The panels); fog and Trick Room are not played.
+struct ConditionWeather {
+	std::uint16_t condition;
+	sim::battle::Weather weather;
+};
+constexpr auto conditionOf(frontier::BattleCondition c) {
+	return static_cast<std::uint16_t>(c);
+}
+constexpr std::array<ConditionWeather, 5> kWeathers{{
+	{conditionOf(frontier::BattleCondition::None), sim::battle::Weather::None},
+	{conditionOf(frontier::BattleCondition::Sun), sim::battle::Weather::Sun},
+	{conditionOf(frontier::BattleCondition::Rain), sim::battle::Weather::Rain},
+	{conditionOf(frontier::BattleCondition::Sand), sim::battle::Weather::Sand},
+	{conditionOf(frontier::BattleCondition::Hail), sim::battle::Weather::Hail},
+}};
+
+// Panels 0 and 9: the HP become the most less a fifth of it, rounded down (frontier-arcade.md, The panels).
+void cutHp(sim::battle::Battler &b) {
+	constexpr std::uint32_t kTwelve = 12, kTen = 10;
+	b.hp = static_cast<std::uint16_t>(b.maxHp - (b.maxHp * kTwelve / kTen - b.maxHp));
+}
+
+// Panel 17: `levels` more, at most 100, the HP lost staying the same.
+rom::Result<void> raise(sim::battle::Battler &b, std::uint8_t levels, const sim::battle::Data &data) {
+	constexpr std::uint8_t kMostLevel = 100;
+	auto record = recordOf(b.species, data);
+	if (!record) {
+		return std::unexpected(record.error());
+	}
+	const int lost = b.maxHp - b.hp;
+	b.level = static_cast<std::uint8_t>(std::min<int>(b.level + levels, kMostLevel));
+	b.experience = data.growth[(*record)->growthRate][b.level];
+	sim::battle::setStats(b, **record);
+	b.hp = static_cast<std::uint16_t>(std::max(b.maxHp - lost, 1));
+	return {};
 }
 
 }  // namespace
@@ -99,6 +137,14 @@ rom::Result<void> beginFrontierBattle(sim::wild::State &wild, const sim::wild::W
 			copy->status = kept.status;
 			copy->item = kept.item;
 		}
+		if (asked.membersRaised != 0) {
+			if (auto raised = raise(*copy, asked.membersRaised, world.battle); !raised) {
+				return raised;
+			}
+		}
+		if (asked.membersCut) {
+			cutHp(*copy);
+		}
 		start.party.push_back(*copy);
 	}
 	for (std::size_t k = 0; k < asked.foes.size(); ++k) {
@@ -107,8 +153,21 @@ rom::Result<void> beginFrontierBattle(sim::wild::State &wild, const sim::wild::W
 		if (!foe) {
 			return std::unexpected(foe.error());
 		}
+		foe->status = k < asked.foeStatus.size() ? asked.foeStatus[k] : 0;
+		if (asked.foesCut) {
+			cutHp(*foe);
+		}
 		start.foes.push_back(*foe);
 	}
+	if (asked.swapped) {
+		std::swap(start.party, start.foes);
+	}
+	const auto weather = std::ranges::find(kWeathers, asked.condition, &ConditionWeather::condition);
+	if (weather == kWeathers.end()) {
+		return std::unexpected(rom::Error{std::format("a Frontier battle in condition {:#x} is not played",
+													  asked.condition)});
+	}
+	start.weather = weather->weather;
 	if (auto begun = sim::wild::beginFacility(wild, world, start); !begun) {
 		return std::unexpected(rom::Error{"135: " + begun.error().message});
 	}
@@ -116,7 +175,7 @@ rom::Result<void> beginFrontierBattle(sim::wild::State &wild, const sim::wild::W
 }
 
 void endFrontierBattle(script::ScriptState &field, sim::wild::Outcome last,
-					   std::vector<script::FacilityMember> fought) {
+					   frontier::FacilityFought fought) {
 	if (!field.frontier || !field.frontier->battle) {
 		return;
 	}

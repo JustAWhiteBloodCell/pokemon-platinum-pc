@@ -418,6 +418,9 @@ Result<void> beginFacility(State &state, const World &world, const FacilityStart
 	}
 	State next = state;
 	next.foughtParty.clear();
+	next.foughtFoeItems = {};
+	std::ranges::transform(start.foes, next.foughtFoeItems.begin(), &battle::Battler::item);
+	next.foughtTurns = 0;
 	next.keptParty = std::move(next.party);
 	next.party = start.party;
 	const auto fighter = lead(next);
@@ -435,6 +438,8 @@ Result<void> beginFacility(State &state, const World &world, const FacilityStart
 	next.battle->trainerItems = {};
 	next.battle->trainerParty = static_cast<std::uint8_t>(start.foes.size());
 	setReserves(*next.battle, start.foes);
+	next.battle->weather = start.weather;
+	next.battle->weatherLeft = start.weather == battle::Weather::None ? 0 : battle::kWeatherEndless;
 	next.fighting = *fighter;
 	next.participants = static_cast<std::uint8_t>(1u << *fighter);
 	next.trainer = kFacilityTrainer;

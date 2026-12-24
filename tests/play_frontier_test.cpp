@@ -243,8 +243,8 @@ void frontierBattle() {
 	PT_CHECK(apps::beginFrontierBattle(wild, world, field).has_value() && wild.party.size() == 1);
 	PT_CHECK(wild.party[0].hp == 9 && wild.party[0].pp[0] == 2 && wild.party[0].status == 8 && wild.battle &&
 			 wild.battle->battlers[1].level == 55);
-	apps::endFrontierBattle(field, sim::wild::Outcome::Won, {keptCopy});
-	PT_CHECK(field.frontier->fought.size() == 1 && field.frontier->fought[0] == keptCopy);
+	apps::endFrontierBattle(field, sim::wild::Outcome::Won, {.party = {keptCopy}, .foeItems = {}, .turns = 0});
+	PT_CHECK(field.frontier->fought.party.size() == 1 && field.frontier->fought.party[0] == keptCopy);
 	field.frontier->battle = frontier::FacilityBattle{
 		.members = {0, 1}, .foes = {foe}, .aiFlags = 0, .copies = {keptCopy}, .foeLevels = {}};
 	wild = before;

@@ -35,6 +35,20 @@ void endBattle(State &next) {
 	}
 }
 
+// The held items of the foe's member in the battle and of those not yet sent out, and the turns so far, for who began a
+// Frontier facility's battle.
+void noteFoeItems(State &next, const battle::BattleState &b) {
+	next.foughtTurns = b.turns;
+	if (next.enemyMember < next.foughtFoeItems.size()) {
+		next.foughtFoeItems[next.enemyMember] = b.battlers[1].item;
+	}
+	for (std::size_t k = 0; k < b.reserves; ++k) {
+		if (b.reserveMember[k] < next.foughtFoeItems.size()) {
+			next.foughtFoeItems[b.reserveMember[k]] = b.reserve[k].item;
+		}
+	}
+}
+
 // The species seen in the Pokédex, but not in a Frontier facility's battle (frontier-scripts.md, The Frontier's
 // battles).
 void seen(State &next, std::uint16_t species) {
@@ -217,6 +231,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		next.battle = std::move(b);
 		state = std::move(next);
 		return turn;
+	}
+	if (next.keptParty) {
+		noteFoeItems(next, b);
 	}
 	const battle::Battler &out = b.battlers[0];
 	battle::Battler &entry = next.party[next.fighting];

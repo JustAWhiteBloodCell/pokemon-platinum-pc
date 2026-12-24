@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <format>
+#include <span>
 
 #include "frontier/facility.h"
+#include "rom/bytes.h"
 #include "script/tower_records.h"
 
 namespace pt::frontier {
@@ -98,7 +100,75 @@ Result<void> nextArcadeFoe(ArcadeWork &w, std::uint32_t &seed, const script::Inp
 	if (w.battle >= kSetBattles) {
 		return fail(std::format("190: battle {} is past the set", w.battle));
 	}
+	w.foeSide = {};
 	return drawFacilityTeam(w.trainers[w.battle], w.foes, w.foeMons, seed, data);
+}
+
+namespace {
+
+// The challenge record (save section 23 + 0x8E0) as the Arcade lays it out (frontier-arcade.md, The saved challenge).
+constexpr std::size_t kKeptBattle = 1, kKeptSpeed = 2, kKeptSlots = 3, kKeptItems = 6, kKeptTrainers = 0xE,
+					  kKeptFoes = 0x2A;
+constexpr std::uint8_t kModeBits = 7, kSavedBit = 8, kRandomBit = 0x10;
+
+void put16(std::span<std::uint8_t> r, std::size_t at, std::uint16_t v) {
+	r[at] = static_cast<std::uint8_t>(v & 0xFF);
+	r[at + 1] = static_cast<std::uint8_t>(v >> 8);
+}
+
+}  // namespace
+
+void keepArcade(script::ScriptState &s, const ArcadeWork &w) {
+	const std::span<std::uint8_t> r = s.frontierChallenge;
+	r[0] = static_cast<std::uint8_t>((r[0] & ~(kModeBits | kSavedBit | kRandomBit)) | w.mode | kSavedBit |
+									 (w.random ? kRandomBit : 0));
+	r[kKeptBattle] = w.battle;
+	r[kKeptSpeed] = w.speed;
+	std::ranges::copy(w.slots, r.begin() + kKeptSlots);
+	for (std::size_t k = 0; k < w.party.size(); ++k) {
+		put16(r, kKeptItems + 2 * k, w.party[k].item);
+		put16(r, kKeptFoes + 2 * k, w.foes[k]);
+	}
+	for (std::size_t k = 0; k < w.trainers.size(); ++k) {
+		put16(r, kKeptTrainers + 2 * k, w.trainers[k]);
+	}
+	(void)setRecord(s, w.mode, ArcadeRecord::Streak, w.streak);
+}
+
+Result<ArcadeWork> resumeArcade(const script::ScriptState &s, const script::Input *in) {
+	constexpr std::uint8_t kMostSpeed = 7;
+	const auto &r = s.frontierChallenge;
+	ArcadeWork w{.mode = static_cast<std::uint8_t>(r[0] & kModeBits), .battle = r[kKeptBattle]};
+	w.random = (r[0] & kRandomBit) != 0;
+	w.speed = r[kKeptSpeed];
+	if (in == nullptr || w.mode >= kArcadeModes || w.battle >= kSetBattles || w.speed > kMostSpeed) {
+		return fail(std::format("184: a challenge kept in mode {} at battle {}, speed {}", w.mode, w.battle, w.speed));
+	}
+	auto streak = arcadeRecord(s, in, w.mode, ArcadeRecord::Streak);
+	if (!streak) {
+		return std::unexpected(streak.error());
+	}
+	w.streak = *streak;
+	w.setsCleared = static_cast<std::uint16_t>(w.streak / kSetBattles);
+	std::copy_n(r.begin() + kKeptSlots, kArcadeTeam, w.slots.begin());
+	if (auto copied = copyFacilityParty(w.party, w.slots, *in, "184"); !copied) {
+		return std::unexpected(copied.error());
+	}
+	for (std::size_t k = 0; k < kArcadeTeam; ++k) {
+		w.heldBefore[k] = (*in->facilityParty)[w.slots[k]].item;
+	}
+	return w;
+}
+
+void resumeArcadeSet(ArcadeWork &w, const script::ScriptState &s) {
+	const std::span<const std::uint8_t> r = s.frontierChallenge;
+	for (std::size_t k = 0; k < kArcadeTeam; ++k) {
+		w.party[k].item = rom::le16(r, kKeptItems + 2 * k);
+		w.foes[k] = rom::le16(r, kKeptFoes + 2 * k);
+	}
+	for (std::size_t k = 0; k < w.trainers.size(); ++k) {
+		w.trainers[k] = rom::le16(r, kKeptTrainers + 2 * k);
+	}
 }
 
 Result<void> storeArcade(script::ScriptState &s, const script::Input *in, const ArcadeWork &w) {
@@ -106,7 +176,7 @@ Result<void> storeArcade(script::ScriptState &s, const script::Input *in, const 
 	if (!best) {
 		return std::unexpected(best.error());
 	}
-	(void)setRecord(s, w.mode, ArcadeRecord::Streak, w.streak);
+	keepArcade(s, w);
 	if (w.streak > *best) {
 		(void)setRecord(s, w.mode, ArcadeRecord::Best, w.streak);
 	}

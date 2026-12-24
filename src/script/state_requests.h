@@ -613,8 +613,9 @@ enum class Text : std::uint8_t {
 	ContestWord = 40,  // 258 and 259: a contest's rank or category name, message bank 204, entry the buffer's value
 	ContestName = 41,  // 253 and 254: a computer entrant's or its Pokémon's name, message bank 205, entry the value
 	StoneWordText = 42,  // 626: the stone's word (ScriptState::stoneWord)
+	FacilityTrainerName = 43,  // a Frontier scene's: a facility's trainer's name, message bank 21, entry the trainer
 };
-inline constexpr Text kLastText = Text::StoneWordText;
+inline constexpr Text kLastText = Text::FacilityTrainerName;
 inline constexpr std::uint16_t kTrainerNames = 928;  // bank 618's entries
 inline constexpr std::uint16_t kBank624Entries = 18;
 inline constexpr std::uint16_t kNoPhraseWord = 0xFFFF;  // 581's empty word
@@ -637,7 +638,7 @@ inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, po
 							   goodsNameBank = 626, itemPluralBank = 394, trapNameBank = 630, treasureNameBank = 628,
 							   bank202 = 202, bank12 = 12, bank13 = 13, placeNameBank = 433, ribbonNameBank = 535,
 							   bank624 = 624, trainerNameBank = 618, berryNameBank = 424,
-							   contestWordBank = 204, contestNameBank = 205;
+							   contestWordBank = 204, contestNameBank = 205, facilityTrainerNameBank = 21;
 // The message bank whose entry, the buffer's value, a buffer of `kind` names; none for the kinds built otherwise.
 [[nodiscard]] constexpr std::optional<std::uint16_t> textBank(Text kind) {
 	switch (kind) {
@@ -667,6 +668,7 @@ inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, po
 	case Text::BerryName: return berryNameBank;
 	case Text::ContestWord: return contestWordBank;
 	case Text::ContestName: return contestNameBank;
+	case Text::FacilityTrainerName: return facilityTrainerNameBank;
 	case Text::PlaceName: return placeNameBank;
 	case Text::RibbonName: return ribbonNameBank;
 	case Text::TreasureName: return treasureNameBank;

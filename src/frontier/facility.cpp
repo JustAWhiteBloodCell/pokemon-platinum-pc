@@ -54,6 +54,18 @@ std::unexpected<Error> fail(std::string message) {
 
 }  // namespace
 
+Result<Flow> showFoeLine(Machine &m, std::span<const std::uint16_t> trainers, std::uint8_t battle, std::uint8_t k) {
+	constexpr std::size_t kSetBattles = 7;
+	const std::size_t at = battle + kSetBattles * k;
+	if (k > 1 || at >= trainers.size()) {
+		return std::unexpected(Error{std::format("{}: foe {} at battle {}", m.command(), k, battle)});
+	}
+	m.state().boxOpen = true;
+	m.state().text = BoxText{static_cast<std::uint16_t>(kLinesPerTrainer * trainers[at]), Printing::AtSpeed,
+							 kTrainerLines};
+	return Flow::Yield;
+}
+
 std::uint32_t facilityAi(std::uint16_t setsCleared, bool leader) {
 	constexpr std::uint16_t kFirstFlag = 2, kEveryFlag = 4;
 	constexpr std::uint32_t kEvery = 7;

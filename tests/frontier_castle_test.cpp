@@ -304,14 +304,14 @@ void fights() {
 	PT_CHECK((asked.members == std::vector<std::uint8_t>{0, 1, 3}) && asked.foes.size() == 3 && asked.aiFlags == 1);
 	PT_CHECK(asked.copies.size() == 3 && asked.copies[1].hp == 7 && asked.copies[1].item == 234);
 	PT_CHECK((asked.foeLevels == std::vector<std::uint8_t>{55, 45, 50}));
-	s.frontier->fought = asked.copies;  // to save both lists
+	s.frontier->fought = {.party = asked.copies, .foeItems = {5, 0}, .turns = 9};  // to save both lists
 	auto back = script::load(script::save(s));
 	PT_CHECK(back && *back == s);
 	s.frontier->battle.reset();
 	s.frontier->battleResult = frontier::BattleResult::Won;
-	s.frontier->fought[0].hp = 0;
-	s.frontier->fought[1].item = 0;
-	PT_CHECK(goesOn(s, f, input) && s.frontier->castle && s.frontier->castle->won && s.frontier->fought.empty() &&
+	s.frontier->fought.party[0].hp = 0;
+	s.frontier->fought.party[1].item = 0;
+	PT_CHECK(goesOn(s, f, input) && s.frontier->castle && s.frontier->castle->won && s.frontier->fought.party.empty() &&
 			 s.frontier->castle->party[0].hp == 0 && s.frontier->castle->party[1].item == 0 &&
 			 s.frontier->castle->party[1].hp == 7 && s.frontier->shared[1] == 1);
 	script::ScriptState early = before;

@@ -46,7 +46,21 @@ void putFacilityBattle(std::vector<std::uint8_t> &out, const frontier::State &f)
 	for (const std::uint8_t v : b.foeLevels) {
 		put(out, v, 1);
 	}
-	putMembers(out, f.fought);
+	put(out, b.foeStatus.size(), 1);
+	for (const std::uint32_t v : b.foeStatus) {
+		put(out, v, 4);
+	}
+	for (const bool v : {b.membersCut, b.foesCut, b.swapped}) {
+		put(out, v ? 1 : 0, 1);
+	}
+	put(out, b.membersRaised, 1);
+	put(out, b.condition, 2);
+	putMembers(out, f.fought.party);
+	put(out, f.fought.foeItems.size(), 1);
+	for (const std::uint16_t v : f.fought.foeItems) {
+		put(out, v, 2);
+	}
+	put(out, f.fought.turns, 4);
 	put(out, f.battleResult ? static_cast<std::uint8_t>(*f.battleResult) : kNoResult, 1);
 }
 
@@ -77,9 +91,30 @@ Result<void> getFacilityBattle(Reader &r, frontier::State &f) {
 	for (std::uint64_t i = 0; i < levels; ++i) {
 		b.foeLevels.push_back(static_cast<std::uint8_t>(r.get(1)));
 	}
-	if (!getMembers(r, f.fought)) {
+	const auto statuses = r.get(1);
+	if (statuses > kMembersLimit) {
+		return fail("the script state has a bad Frontier battle");
+	}
+	for (std::uint64_t i = 0; i < statuses; ++i) {
+		b.foeStatus.push_back(static_cast<std::uint32_t>(r.get(4)));
+	}
+	std::uint64_t flags = 0;
+	for (bool *v : {&b.membersCut, &b.foesCut, &b.swapped}) {
+		const auto flag = r.get(1);
+		flags |= flag;
+		*v = flag == 1;
+	}
+	b.membersRaised = static_cast<std::uint8_t>(r.get(1));
+	b.condition = static_cast<std::uint16_t>(r.get(2));
+	const bool fought = getMembers(r, f.fought.party);
+	const auto items = r.get(1);
+	if (flags > 1 || !fought || items > kMembersLimit) {
 		return fail("the script state has bad copies of a Frontier battle");
 	}
+	for (std::uint64_t i = 0; i < items; ++i) {
+		f.fought.foeItems.push_back(static_cast<std::uint16_t>(r.get(2)));
+	}
+	f.fought.turns = static_cast<std::uint32_t>(r.get(4));
 	const auto result = r.get(1);
 	if (result != kNoResult && result > static_cast<std::uint8_t>(frontier::BattleResult::Won)) {
 		return fail("the script state has a bad Frontier battle result");

@@ -22,6 +22,10 @@ inline constexpr std::uint16_t kTrainerLines = 614, kLinesPerTrainer = 3;
 // sets cleared, or every flag for a leader.
 std::uint32_t facilityAi(std::uint16_t setsCleared, bool leader);
 
+// The opening line of foe trainer `k` of the battle (0, or 1 for a partner's) in the box; the script yields once and
+// waits for the printer itself. Refused: a trainer past the set.
+Result<Flow> showFoeLine(Machine &m, std::span<const std::uint16_t> trainers, std::uint8_t battle, std::uint8_t k);
+
 // One draw of the field generator: its high half (docs/re/rng.md).
 std::uint16_t fieldDraw(std::uint32_t &seed);
 

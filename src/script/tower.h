@@ -113,6 +113,7 @@ struct FacilityMember {
 	std::array<std::uint8_t, kTowerMoves> pp{}, maxPp{};
 	std::uint32_t status = 0;  // the battler's status bits
 	std::uint16_t item = 0;
+	std::uint8_t ability = 0;
 	bool egg = false;
 	bool operator==(const FacilityMember &) const = default;
 };

@@ -4,7 +4,9 @@
 #include <vector>
 
 #include "frontier/arcade.h"
+#include "frontier/arcade_board.h"
 #include "frontier/commands.h"
+#include "frontier/facility.h"
 #include "rom_fixture.h"
 
 using namespace pt;
@@ -63,6 +65,35 @@ const std::vector<std::uint32_t> &caps() {
 	return kCaps;
 }
 
+// Every species is plain, but for species 1, of type 3 (poison) and with ability 15 (Insomnia).
+constexpr auto kTypes = [] {
+	std::array<std::array<std::uint8_t, 2>, 30> t{};
+	t[1] = {3, 3};
+	return t;
+}();
+constexpr auto kAbilities = [] {
+	std::array<std::array<std::uint8_t, 2>, 30> a{};
+	a[1] = {15, 0};
+	return a;
+}();
+
+// Every panel at any time but class 2's, which only come from the second set on; each class is as likely as the next.
+const frontier::ArcadeTables &tables() {
+	static const frontier::ArcadeTables kTables = [] {
+		frontier::ArcadeTables t;
+		t.setBits.fill(0x7F);
+		std::fill(t.setBits.begin() + 18, t.setBits.begin() + 27, std::uint8_t{0x7E});
+		t.battleBits.fill(0x3F);
+		t.weights.fill({25, 25, 25, 25});
+		t.scores = {20, 15, 10, 5};
+		t.stepFrames = {20, 16, 8, 4, 3, 2, 1, 0};
+		t.berries.fill({149, 150});
+		t.items.fill({213, 214, 215});
+		return t;
+	}();
+	return kTables;
+}
+
 script::Input inputWith(std::uint8_t arcadeBits, std::uint16_t streak = 14) {
 	script::Input input;
 	input.facilityParty = partyOf();
@@ -70,6 +101,9 @@ script::Input inputWith(std::uint8_t arcadeBits, std::uint16_t streak = 14) {
 	input.fieldSeed = kSeed;
 	input.arcadeBits = arcadeBits;
 	input.recordCaps = caps();
+	input.speciesTypes = kTypes;
+	input.speciesAbilities = kAbilities;
+	input.arcadeTables = &tables();
 	input.frontierRecords = std::array<std::uint16_t, script::kFrontierRecordCount>{};
 	(*input.frontierRecords)[kStreakId] = streak;
 	(*input.frontierRecords)[kBestId] = 20;
@@ -95,6 +129,10 @@ void appendCase(test::Blob &f, std::uint8_t which, std::uint16_t a, std::uint16_
 	test::append16(f, a);
 	test::append16(f, 0);
 	test::append16(f, into);
+}
+
+bool step(script::ScriptState &s, const test::Blob &f, const script::Input &input) {
+	return frontier::stepScene(s, frontier::Commands::engine(), f, frontier::kCommandsPerFrame, &input).has_value();
 }
 
 std::optional<script::ScriptState> ran(const test::Blob &f, const script::Input &input) {
@@ -148,9 +186,10 @@ void newChallenge() {
 			PT_CHECK(k.sets != 2 || w.trainers[6] == kDahliaSilver);
 		}
 	}
-	for (const test::Blob &bad : {file({185, 0}), file({184, 1, 0, 0, 1, 3, 0x8008}),
+	for (const test::Blob &bad : {file({185, 0}), file({184, 1, 0, 0, 1, 3, 0x8008, 188}),
 								  file({184, 0, 2, 0, 1, 3, 0x8008}), file({184, 0, 0, 0, 1, 2, 0x8008}),
-								  file({184, 0, 0, 0, 1, 4, 0x8008}), file({184, 0, 0, 0, 1, 3, 0x8008, 185, 1}),
+								  file({184, 0, 0, 0, 1, 4, 0x8008}), file({184, 0, 1, 0, 1, 3, 0x8008, 188}),
+								  file({184, 0, 0, 0, 1, 3, 0x8008, 187}), file({184, 0, 0, 0, 1, 3, 0x8008, 197}),
 								  file({184, 0, 0, 0, 1, 3, 0x8008, 198, 2, 0, 1})}) {
 		PT_CHECK(!ran(bad, inputWith(0)));
 	}
@@ -217,11 +256,196 @@ void lost() {
 	PT_CHECK(!frontier::nextArcadeFoe(w, seed, *input.towerSets));
 }
 
+// The board: 34 draws, the first kept and the second the start cell; no class-2 panel in the first set, where panel 27
+// stands for them; the cursor waits for the opening, then goes on a cell every 4 frames at speed 3; it stops by a touch
+// or by itself, with the panel under it.
+void board() {
+	constexpr int kDraws = 34, kOpening = 82, kTimer = 900;
+	frontier::ArcadeWork w;
+	w.speed = 3;
+	w.random = true;
+	w.condition = 2;
+	w.noEffect = true;
+	std::uint32_t seed = kSeed, want = kSeed;
+	const std::uint16_t first = frontier::fieldDraw(want);
+	const std::uint8_t start = frontier::fieldDraw(want) % frontier::kBoardCells;
+	for (int k = 2; k < kDraws; ++k) {
+		(void)frontier::fieldDraw(want);
+	}
+	frontier::ArcadeBoard b = frontier::openBoard(w, seed, tables());
+	PT_CHECK(seed == want && w.boardDraw == first && b.cursor == start && b.random && !w.random && w.condition == 0 &&
+			 !w.noEffect);
+	PT_CHECK(std::ranges::none_of(b.cells, [](std::uint8_t p) { return p >= 18 && p < 27; }) &&
+			 std::ranges::contains(b.cells, 27));
+	b.random = false;
+	const frontier::ArcadeBoard opened = b;
+	for (int k = 0; k < kOpening; ++k) {
+		PT_CHECK(!frontier::stepBoard(b, w, true, seed));
+	}
+	PT_CHECK(b.cursor == start && !frontier::stepBoard(b, w, false, seed) && !frontier::stepBoard(b, w, false, seed) &&
+			 !frontier::stepBoard(b, w, false, seed) && b.cursor == start);
+	PT_CHECK(frontier::stepBoard(b, w, true, seed) && b.cursor == (start + 1) % frontier::kBoardCells &&
+			 w.panel == b.cells[b.cursor] && seed == want);
+	b = opened;
+	b.random = true;
+	int frames = 1;
+	while (!frontier::stepBoard(b, w, false, seed) && frames < 2 * kTimer) {
+		++frames;
+	}
+	for (int k = 0; k < kTimer / 4; ++k) {
+		(void)frontier::fieldDraw(want);
+	}
+	PT_CHECK(frames == kOpening + kTimer && seed == want);
+}
+
+// 197 for each kind of panel, on a foe whose first member is immune to poison and to sleep.
+void panels() {
+	const script::Input input = inputWith(0);
+	frontier::ArcadeWork clean{.speed = 7};
+	const auto party = partyOf();
+	clean.party = {party[0], party[1], party[1]};
+	clean.party[0].status = 0;
+	for (std::size_t k = 0; k < frontier::kArcadeTeam; ++k) {
+		clean.foeMons[k].species = static_cast<std::uint16_t>(k + 1);
+	}
+	const auto with = [&](std::uint8_t panel, std::uint16_t draw) {
+		frontier::ArcadeWork w = clean;
+		w.panel = panel;
+		w.boardDraw = draw;
+		std::uint32_t seed = kSeed;
+		PT_CHECK(frontier::applyPanel(w, seed, tables(), input).has_value());
+		return std::pair{w, seed};
+	};
+	using Statuses = std::array<std::uint32_t, 3>;
+	PT_CHECK(with(0, 0).first.foeSide.cut && with(8, 0).first.foeSide.raised);
+	PT_CHECK(with(1, 0).first.foeSide.status == (Statuses{0, 8, 8}));
+	PT_CHECK(with(2, 0).first.foeSide.status == (Statuses{0x40, 0x40, 0x40}));
+	PT_CHECK(with(3, 0).first.foeSide.status == (Statuses{0x10, 0x10, 0x10}));
+	std::uint32_t slept = kSeed;
+	const std::uint32_t turns = (frontier::fieldDraw(slept) & 3u) + 2;
+	const auto [sleep, after] = with(4, 3);  // the draw picks the first, who is immune: the next one sleeps
+	PT_CHECK(sleep.foeSide.status == (Statuses{0, turns, 0}) && after == slept);
+	PT_CHECK(with(5, 5).first.foeSide.status == (Statuses{0, 0, 0x20}) && with(5, 5).second == kSeed);
+	PT_CHECK(with(6, 3).first.foeSide.items == (std::array<std::uint16_t, 3>{150, 150, 150}));
+	const frontier::ArcadeWork held = with(16, 5).first;
+	PT_CHECK(held.party[0].item == 215 && held.party[2].item == 215 && held.foeSide.items[0] == 0);
+	PT_CHECK(with(9, 0).first.playerCut && with(17, 0).first.playerRaised && with(12, 0).first.party[1].status == 0x10);
+	PT_CHECK(with(18, 0).first.condition == 0x3E9 && with(21, 0).first.condition == 5);
+	PT_CHECK(with(24, 0).first.speed == 7 && with(25, 0).first.speed == 6 && with(26, 0).first.random);
+	std::uint32_t seed = kSeed;
+	frontier::ArcadeWork immune = clean;
+	immune.panel = 13;
+	for (script::FacilityMember &p : immune.party) {
+		p.ability = 15;
+	}
+	PT_CHECK(frontier::applyPanel(immune, seed, tables(), input).has_value() && immune.noEffect && seed == kSeed);
+	immune.panel = frontier::kNoPanel;
+	PT_CHECK(!frontier::applyPanel(immune, seed, tables(), input));
+}
+
+// 187: the held items stay, the rest is healed; the score goes by who fainted, who is ill and the turns. After panel 27
+// the player's copies get the items of the side they were on.
+void takenBack() {
+	frontier::ArcadeWork w;
+	w.party = {partyOf()[0], partyOf()[1], partyOf()[3]};
+	w.playerRaised = true;
+	frontier::FacilityFought fought{.party = {w.party.begin(), w.party.end()}, .foeItems = {7, 8, 9}, .turns = 4};
+	fought.party[0].hp = 0;
+	fought.party[1].item = 150;
+	frontier::takeArcadeBattle(w, fought, true);
+	PT_CHECK(w.won && w.score == 4 + 6 + 6 && !w.playerRaised);  // one fainted, one poisoned, turns below 5
+	PT_CHECK(w.party[0].hp == 100 && w.party[2].status == 0 && w.party[2].item == 0 && w.party[1].item == 150 &&
+			 w.party[0].pp == w.party[0].maxPp);
+	w.panel = frontier::kSwapPanel;
+	fought.turns = 9;
+	frontier::takeArcadeBattle(w, fought, false);
+	PT_CHECK(!w.won && w.score == 4 + 6 && w.party[0].item == 7 && w.party[2].item == 9);
+}
+
+// The room in the scene: 195 waits until A stops the board, 197 applies its panel and 188 asks for the battle with both
+// sides as the panel left them; 187 and 192 take it back.
+void room() {
+	test::Blob f = file({184, 0, kSingle, 0, 1, 3, 0x8008, 185, 0, 195, 197, 188, 187, 192, 0x8001, kWait, kWaitFrames,
+						 kWaitVariable});
+	script::Input input = inputWith(0);
+	auto s = ran(f, input);
+	PT_CHECK(s && s->frontier->arcadeBoard && s->frontier->contexts[0].until == frontier::Until::Board);
+	if (!s || !s->frontier->arcadeBoard) {
+		return;
+	}
+	auto reloaded = script::load(script::save(*s));
+	PT_CHECK(reloaded && *reloaded == *s);
+	input.fieldSeed.reset();
+	s->frontier->arcadeBoard->cells.fill(17);
+	input.pressed = script::pad::a;
+	constexpr int kMost = 200;
+	for (int k = 0; k < kMost && !s->frontier->battle; ++k) {
+		PT_CHECK(step(*s, f, input));
+	}
+	PT_CHECK(s->frontier->battle && !s->frontier->arcadeBoard && s->frontier->arcade->panel == 17);
+	if (!s->frontier->battle) {
+		return;
+	}
+	const frontier::FacilityBattle asked = *s->frontier->battle;
+	PT_CHECK(asked.membersRaised == 3 && asked.members == (std::vector<std::uint8_t>{0, 1, 3}) &&
+			 asked.copies.size() == 3 && asked.foeLevels == (std::vector<std::uint8_t>{50, 50, 50}) && !asked.swapped);
+	reloaded = script::load(script::save(*s));
+	PT_CHECK(reloaded && *reloaded == *s);
+	s->frontier->battle.reset();
+	s->frontier->fought = {.party = asked.copies, .foeItems = {0, 0, 0}, .turns = 2};
+	s->frontier->battleResult = frontier::BattleResult::Won;
+	for (int k = 0; k < 3; ++k) {
+		PT_CHECK(step(*s, f, input));
+	}
+	PT_CHECK(s->frontier->arcade->won && s->frontier->arcade->score == 6 + 6 + 10 &&
+			 s->frontier->contexts[0].locals[1] == 1);
+}
+
+// Rest: 191 10 keeps the challenge, and 184 and 185 with 1 bring it back with the copies' items, but not the panel.
+void rests() {
+	test::Blob f = file({184, 0, kSingle, 0, 1, 3, 0x8008, 185, 0, 57});
+	f.resize(f.size() - 2);
+	appendCase(f, 14, 0, 0x8001);
+	appendCase(f, 5, 0, kUnused);
+	appendCase(f, 10, 0, kUnused);
+	for (const std::uint16_t h : {kWait, kWaitFrames, kWaitVariable, frontier::command::kEnd}) {
+		test::append16(f, h);
+	}
+	const script::Input input = inputWith(1, 29);
+	auto s = ran(f, input);
+	PT_CHECK(s && s->frontier->arcade);
+	if (!s || !s->frontier->arcade) {
+		return;
+	}
+	frontier::ArcadeWork kept = *s->frontier->arcade;
+	kept.party[1].item = 150;
+	kept.random = true;
+	frontier::keepArcade(*s, kept);
+	const test::Blob back = file({184, 1, 0, 0, 0, 0, 0x8008, 185, 1, kWait, kWaitFrames, kWaitVariable});
+	s->frontier = frontier::State{};
+	PT_CHECK(step(*s, back, input));
+	PT_CHECK(s->frontier->arcade.has_value());
+	if (s->frontier->arcade) {
+		const frontier::ArcadeWork &w = *s->frontier->arcade;
+		PT_CHECK(w.battle == 1 && w.streak == 30 && w.setsCleared == 4 && w.speed == 4 && w.random &&
+				 w.slots == kept.slots && w.trainers == kept.trainers && w.foes == kept.foes && w.party[1].item == 150 &&
+				 w.party[0].item == 0 && w.heldBefore == kept.heldBefore && w.panel == frontier::kNoPanel);
+	}
+	s->frontierChallenge[1] = 7;
+	s->frontier = frontier::State{};
+	PT_CHECK(!step(*s, back, input));
+}
+
 }  // namespace
 
 int main() {
 	newChallenge();
 	cases();
 	lost();
+	board();
+	panels();
+	takenBack();
+	room();
+	rests();
 	return test::finish("frontier_arcade_test");
 }

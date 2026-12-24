@@ -18,7 +18,7 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 37;
+constexpr std::uint32_t kVersion = 38;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -258,6 +258,10 @@ std::vector<std::uint8_t> save(const State &s) {
 	for (const battle::Battler &b : s.foughtParty) {
 		battle::saveBattler(out, b);
 	}
+	for (const std::uint16_t item : s.foughtFoeItems) {
+		put(out, item, 2);
+	}
+	put(out, s.foughtTurns, 4);
 	saveEvolutions(out, s);
 	put(out, checksum(out), 4);
 	return out;
@@ -428,6 +432,10 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 		}
 		s.foughtParty.push_back(*b);
 	}
+	for (std::uint16_t &item : s.foughtFoeItems) {
+		item = static_cast<std::uint16_t>(r.get(2));
+	}
+	s.foughtTurns = static_cast<std::uint32_t>(r.get(4));
 	if (auto evolutions = loadEvolutions(r, s); !evolutions) {
 		return std::unexpected(evolutions.error());
 	}

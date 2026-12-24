@@ -10,7 +10,7 @@ void putMember(std::vector<std::uint8_t> &out, const FacilityMember &p) {
 	for (const std::uint16_t v : {p.species, p.hp, p.maxHp, p.item}) {
 		put(out, v, 2);
 	}
-	for (const std::uint8_t v : {p.form, p.level}) {
+	for (const std::uint8_t v : {p.form, p.level, p.ability}) {
 		put(out, v, 1);
 	}
 	put(out, p.status, 4);
@@ -26,7 +26,7 @@ bool getMember(Reader &r, FacilityMember &p) {
 	for (std::uint16_t *v : {&p.species, &p.hp, &p.maxHp, &p.item}) {
 		*v = static_cast<std::uint16_t>(r.get(2));
 	}
-	for (std::uint8_t *v : {&p.form, &p.level}) {
+	for (std::uint8_t *v : {&p.form, &p.level, &p.ability}) {
 		*v = static_cast<std::uint8_t>(r.get(1));
 	}
 	p.status = static_cast<std::uint32_t>(r.get(4));

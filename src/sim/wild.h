@@ -144,6 +144,8 @@ struct State {
 	std::optional<std::vector<battle::Battler>> keptParty;
 	// The copies as such a battle left them, until who began it takes them (frontier-castle.md, The battle).
 	std::vector<battle::Battler> foughtParty;
+	std::array<std::uint16_t, 6> foughtFoeItems{};  // the foe's members' held items, by place, as each left the battle
+	std::uint32_t foughtTurns = 0;
 	// The members that gained a level in the battle and are not yet checked for evolution, a bit each; the one that
 	// evolves; and the evolutions made since the start (evolution.md, sim/evolution.h). A lost battle clears the first.
 	std::uint8_t levelled = 0;
@@ -208,6 +210,7 @@ inline constexpr std::uint16_t kFacilityTrainer = 0xFFFF;
 struct FacilityStart {
 	std::vector<battle::Battler> party, foes;
 	std::uint32_t aiFlags = 0;  // the trainer's AI flags (battle::BattleState::aiFlags)
+	battle::Weather weather = battle::Weather::None;  // from the start, and it does not end by itself
 };
 // Begins it: the player's party is set aside (State::keptParty) and the copies fight in its place, the first able as
 // the fighter, against the foes in order with the trainer's next Pokémon picked as a story trainer's. The foe

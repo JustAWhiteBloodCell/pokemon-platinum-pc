@@ -23,6 +23,18 @@ script::Result<std::uint16_t> arcadeRecord(const script::ScriptState &s, const s
 script::Result<ArcadeWork> newArcade(const script::ScriptState &s, const script::Input *in, std::uint8_t mode,
 									 const std::array<std::uint8_t, kArcadeTeam> &slots);
 
+// 191 10, before the game is saved in a Rest: the streak record and the challenge record (frontier-arcade.md, The saved
+// challenge), marked saved; the saves of 191 21 and 22 keep it too.
+void keepArcade(script::ScriptState &s, const ArcadeWork &w);
+
+// 184's challenge as the challenge record keeps it: the mode, battle, speed, random flag and slots, the streak from its
+// record and the party's copies as a new challenge makes them.
+script::Result<ArcadeWork> resumeArcade(const script::ScriptState &s, const script::Input *in);
+
+// 185's part of a resume: the copies' held items, the trainers and the foe's sets, whose members no battle uses (190
+// draws the next foe).
+void resumeArcadeSet(ArcadeWork &w, const script::ScriptState &s);
+
 // 185 0's set: the 14 trainers, then the first foe's three, every draw from the field generator `seed`; then the
 // board's speed by the sets cleared.
 script::Result<void> newArcadeSet(ArcadeWork &w, std::uint32_t &seed, const script::Input::FacilitySets &data);

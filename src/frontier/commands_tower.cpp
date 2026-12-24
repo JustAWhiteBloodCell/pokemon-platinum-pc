@@ -191,11 +191,10 @@ Result<Flow> onBattle(Machine &m) {
 	if (w.partySize == 0 || w.partySize > w.slots.size()) {
 		return fail(std::format("135 with a party of {}", w.partySize));
 	}
-	FacilityBattle battle{.members = {w.slots.begin(), w.slots.begin() + w.partySize},
-						  .foes = {w.foes[0].team.begin(), w.foes[0].team.begin() + w.partySize},
-						  .aiFlags = kTowerAi,
-													.copies = {},
-													.foeLevels = {}};
+	FacilityBattle battle;
+	battle.members = {w.slots.begin(), w.slots.begin() + w.partySize};
+	battle.foes = {w.foes[0].team.begin(), w.foes[0].team.begin() + w.partySize};
+	battle.aiFlags = kTowerAi;
 	m.state().battle = std::move(battle);
 	m.state().battleResult.reset();
 	m.context().until = Until::Battle;

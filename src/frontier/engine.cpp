@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "frontier/arcade_board.h"
 #include "frontier/commands.h"
 #include "sim/options.h"
 #include "rom/bytes.h"
@@ -242,6 +243,20 @@ Result<bool> waitOver(State &state, Context &c, script::ScriptState &field, cons
 		return c.frames == 0 || --c.frames == 0;
 	case Until::Battle:
 		return !state.battle;
+	case Until::Board: {
+		if (!state.arcadeBoard) {
+			return true;
+		}
+		if (!state.arcade || !field.fieldSeed) {
+			return fail("the Arcade's board is open without its work block or the field generator");
+		}
+		const bool stop = input != nullptr && (input->pressed & script::pad::a) != 0;
+		if (!stepBoard(*state.arcadeBoard, *state.arcade, stop, *field.fieldSeed)) {
+			return false;
+		}
+		state.arcadeBoard.reset();
+		return true;
+	}
 	case Until::Screen:
 		return stepFactoryScreen(state, input != nullptr ? input->pressed : 0);
 	case Until::Printed:
