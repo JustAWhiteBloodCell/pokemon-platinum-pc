@@ -116,6 +116,28 @@ class PassedBeforeTest(unittest.TestCase):
 		check.note_pass(notes, "new", written + check.PASS_LASTS)
 		self.assertFalse((notes / "k").exists())
 
+	def test_a_retry_after_a_failed_speed_gate_runs_only_the_gate(self):
+		runs, fast = [], [False, True, True]
+		stubs = {"key_now": lambda: "k", "build_and_test": lambda _: runs.append("tests") or True,
+		         "fast_enough": lambda _: runs.append("gate") or fast.pop(0)}
+		for name, stub in stubs.items():
+			self.addCleanup(setattr, check, name, getattr(check, name))
+			setattr(check, name, stub)
+		self.assertFalse(check.code_passes(self.root, False))
+		self.assertTrue(check.code_passes(self.root, False))
+		self.assertEqual(runs, ["tests", "gate", "gate"])
+		self.assertTrue(check.code_passes(self.root, False))
+		self.assertEqual(len(runs), 3)
+		self.assertTrue(check.code_passes(self.root, True))
+		self.assertEqual(runs[3:], ["tests", "gate"])
+
+	def test_failed_tests_are_not_noted(self):
+		for name, stub in {"key_now": lambda: "k", "build_and_test": lambda _: False}.items():
+			self.addCleanup(setattr, check, name, getattr(check, name))
+			setattr(check, name, stub)
+		self.assertFalse(check.code_passes(self.root, False))
+		self.assertFalse((self.root / check.TESTED).exists())
+
 
 class SpeedGateTest(unittest.TestCase):
 	def test_software_drawing_names(self):
@@ -295,13 +317,26 @@ class BuildLockTest(unittest.TestCase):
 			self.assertTrue(free(second))
 		self.assertTrue(free(first))
 
-	def test_a_check_past_the_slots_waits(self):
+	def another_check(self):
 		script = ("import sys, pathlib; sys.path.insert(0, sys.argv[1]); import check\n"
 		          "with check.build_slot(pathlib.Path(sys.argv[2]), 1): print('in', flush=True)")
+		other = subprocess.Popen([sys.executable, "-c", script, str(Path(check.__file__).parent), str(self.common)],
+		                         stdout=subprocess.PIPE, text=True)
+		self.addCleanup(other.stdout.close)
+		return other
+
+	def test_a_new_check_waits_behind_the_one_that_is_next(self):
+		with open(self.common / check.SLOT_QUEUE, "w") as queue:
+			fcntl.flock(queue, fcntl.LOCK_EX)
+			other = self.another_check()
+			self.assertIn("waiting", other.stdout.readline())
+			self.assertTrue(free(self.common / check.SLOT_FILES[0]))
+		self.assertEqual(other.stdout.readline(), "in\n")
+		self.assertEqual(other.wait(), 0)
+
+	def test_a_check_past_the_slots_waits(self):
 		with check.build_slot(self.common, 1):
-			other = subprocess.Popen([sys.executable, "-c", script, str(Path(check.__file__).parent), str(self.common)],
-			                         stdout=subprocess.PIPE, text=True)
-			self.addCleanup(other.stdout.close)
+			other = self.another_check()
 			self.assertIn("waiting", other.stdout.readline())
 		self.assertEqual(other.stdout.readline(), "in\n")
 		self.assertEqual(other.wait(), 0)

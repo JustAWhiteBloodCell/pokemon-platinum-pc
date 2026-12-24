@@ -224,6 +224,7 @@ def find_rom():
 SLOT_FILES = ("check.lock", "check-2.lock")
 SLOT_GIB = 14  # a check's own cap is 10 GiB (docs/harness.md, Memory), and the desktop and an emulator run beside it
 SLOT_POLL = 2  # seconds between looks for a free slot
+SLOT_QUEUE = "check-queue.lock"  # held by the check that is next for a slot: the others wait behind it in turn
 # A build beside the speed gate fails R1. Builds and tests hold QUIET_FILE together, and the gate holds it alone. It takes
 # TURN_FILE first and builds pass through that, so that new ones wait behind the gate instead of keeping it waiting.
 QUIET_FILE, TURN_FILE = "check-quiet.lock", "check-turn.lock"
@@ -254,10 +255,12 @@ def try_lock(file):
 def build_slot(common, count):
 	with contextlib.ExitStack() as held:
 		files = [held.enter_context(open(common / name, "w")) for name in SLOT_FILES[:count]]
-		if not any(try_lock(f) for f in files):
-			print("other checks are building: waiting for one to end", flush=True)
-			while not any(try_lock(f) for f in files):
-				time.sleep(SLOT_POLL)
+		with open(common / SLOT_QUEUE, "w") as queue:
+			if not (try_lock(queue) and any(try_lock(f) for f in files)):
+				print("other checks are building: waiting for one to end", flush=True)
+				fcntl.flock(queue, fcntl.LOCK_EX)
+				while not any(try_lock(f) for f in files):
+					time.sleep(SLOT_POLL)
 		yield
 
 
@@ -282,7 +285,9 @@ def alone(common):
 
 # Code that passed the build, the tests and the speed gate is noted in the common git directory, so the same code in
 # another worktree (the manager's, before a push) is not built again. The rules and the tools' tests always run.
+# Code whose build and tests passed is noted on its own too: after a failed speed gate, a retry runs only the gate.
 PASSED, PASS_LASTS = "check-passed", 24 * 3600  # seconds: the machine's drivers and SDK can change under a note
+TESTED = "check-tested"
 NOT_BUILT = re.compile(r"(build|\.harness|\.claude)(/|$)|(.*/)?__pycache__/")
 
 
@@ -335,6 +340,7 @@ def note_pass(folder, key, now):
 
 
 def build_and_test(common):
+	"""The build and the tests, with no speed gate."""
 	cores = os.cpu_count() or 4
 	env = sdk()
 	steps = [[*env, "cmake", "-S", ".", "-B", "build/check-sdk", "-G", "Ninja", "-DPT_SANITIZE=ON"],
@@ -345,6 +351,10 @@ def build_and_test(common):
 		with beside_others(common):
 			if not run(*step):
 				return False
+	return True
+
+
+def fast_enough(common):
 	if not speed_gate_runs():
 		return True
 	with beside_others(common):
@@ -352,6 +362,26 @@ def build_and_test(common):
 		               cwd=ROOT)  # a build that fails is told by the gate, which builds again
 	with alone(common):
 		return speed_gate()
+
+
+def code_passes(common, again):
+	"""The build, the tests and the speed gate, without what this same code passed before unless `again`."""
+	key = key_now()
+	if not again and passed_before(common / PASSED, key, time.time()):
+		print(f"this code passed in {(common / PASSED / key).read_text().strip()}: build and tests skipped")
+		return True
+	# Files edited during a step were not what it checked: then nothing is noted.
+	if not again and passed_before(common / TESTED, key, time.time()):
+		print("this code's build and tests passed before: only the speed gate runs")
+	elif not build_and_test(common):
+		return False
+	elif key and key == key_now():
+		note_pass(common / TESTED, key, time.time())
+	if not fast_enough(common):
+		return False
+	if key and key == key_now():
+		note_pass(common / PASSED, key, time.time())
+	return True
 
 
 def main():
@@ -374,16 +404,7 @@ def main():
 	fetch.fetch()
 	common = git_common_dir()
 	with build_slot(common, machine_slots()):
-		key = key_now()
-		if "--again" not in sys.argv[1:] and passed_before(common / PASSED, key, time.time()):
-			print(f"this code passed in {(common / PASSED / key).read_text().strip()}: build and tests skipped")
-			return 0
-		if not build_and_test(common):
-			return 1
-		# Files edited during the check were not what it built: then nothing is noted.
-		if key and key == key_now():
-			note_pass(common / PASSED, key, time.time())
-		return 0
+		return 0 if code_passes(common, "--again" in sys.argv[1:]) else 1
 
 
 # R1 (docs/design/pc.md): 10x with every step drawn, as pt_play steps and draws the field, on the graphics card. It needs
