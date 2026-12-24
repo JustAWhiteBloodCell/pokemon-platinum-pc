@@ -13,6 +13,7 @@ using formats::move::Move;
 
 // The parts the files share (each is described where it is defined).
 void opening(BattleState &state);
+void openAction(BattleState &state);
 void afterMove(BattleState &state, std::uint8_t who, std::size_t from, const Data &data, Turn &turn);
 bool faintEnds(BattleState &state);
 void moveAtNothing(BattleState &state, std::uint8_t who, const Choice &choice, Turn &turn);
@@ -29,7 +30,7 @@ Result<void> weatherStep(BattleState &state, Turn &turn);
 Result<void> uproarStep(BattleState &state, const Turn &turn);
 Result<void> rampageStep(BattleState &state, const Turn &turn);
 Result<void> drowsyStep(BattleState &state, const Data &data);
-Result<void> sapped(BattleState &state, std::uint8_t b, Turn &turn);
+Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &turn);
 Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order);
 Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn);
 Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, Turn turn);

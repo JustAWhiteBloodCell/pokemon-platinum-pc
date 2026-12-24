@@ -789,6 +789,8 @@ int main() {
 	running();
 	catching();
 	healing();
+	actionsBesideStatus();
+	faintsAtTheEnd();
 	reachAloft();
 	gamesTurns();
 	gamesMarsh();

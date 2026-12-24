@@ -246,7 +246,7 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, input::A
 					screen.menu = BattleMenu::Moves;
 				} else if (screen.command == 1) {
 					screen.menu = BattleMenu::Pockets;
-				} else if (screen.command == 2 && screen.shown.kind == sim::battle::Kind::Wild) {
+				} else if (screen.command == 2) {
 					screen.menu = BattleMenu::Members;
 					screen.member = screen.fighting;
 				} else if (screen.command == 3) {

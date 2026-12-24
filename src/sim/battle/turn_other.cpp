@@ -20,12 +20,6 @@ std::unexpected<Error> fail(std::string message) {
 // The player's run, after the enemy's choice (battle.md, Running).
 Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, Turn turn) {
 	const Battler &self = state.battlers[0], &foe = state.battlers[1];
-	if (self.stages[Speed] != kNeutralStage || foe.stages[Speed] != kNeutralStage) {
-		return fail("battle: running with a speed stage is not measured");
-	}
-	if (self.speed == foe.speed) {
-		return fail("battle: running at equal speeds is not measured");
-	}
 	if ((self.moveEffects & kRooted) != 0) {
 		return fail("battle: running while rooted by Ingrain is not measured");
 	}
@@ -34,8 +28,8 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 		return turn;
 	}
 	BattleState next = state;
-	opening(next);
-	bool away = self.ability == Ability::RunAway || self.speed > foe.speed;
+	openAction(next);
+	bool away = self.ability == Ability::RunAway || self.speed >= foe.speed;
 	if (!away) {
 		const std::uint32_t odds = (self.speed * 128u / foe.speed + 30u * next.escapes) & 0xFF;
 		away = next.rng.next() % 256 < odds;
@@ -69,14 +63,11 @@ Result<Turn> enemyAlone(BattleState &state, BattleState next, std::uint8_t enemy
 
 // A ball's catch value, or why it cannot be thrown; checked before the enemy's choice draws.
 Result<std::uint32_t> throwable(const BattleState &state, std::uint16_t ball, const Data &data) {
-	const Battler &self = state.battlers[0], &foe = state.battlers[1];
-	if (self.speed == foe.speed || self.stages[Speed] != kNeutralStage || foe.stages[Speed] != kNeutralStage) {
-		return fail("battle: a ball at equal speeds or with a speed stage is not measured");
-	}
+	const Battler &foe = state.battlers[1];
 	if (foe.species >= data.species.size()) {
 		return fail(std::format("battle: no species {}", foe.species));
 	}
-	return catchValue(foe, ball, data.species[foe.species].catchRate, 0);
+	return catchValue(foe, ball, data.species[foe.species].catchRate, foe.status);
 }
 
 // The player's ball, after the enemy's choice (battle.md, Catching): the turn's opening draws, a draw a shake until
@@ -84,7 +75,7 @@ Result<std::uint32_t> throwable(const BattleState &state, std::uint16_t ball, co
 Result<Turn> thrown(BattleState &state, std::uint16_t ball, std::uint32_t value, std::uint8_t enemySlot,
                     const Data &data, Turn turn) {
 	BattleState next = state;
-	opening(next);
+	openAction(next);
 	Turn::Throw t{.ball = ball};
 	if (ball != kMasterBall && value >= 255) {
 		t.shakes = 4;
@@ -116,7 +107,7 @@ Result<Turn> healed(BattleState &state, std::uint16_t hp, std::uint8_t enemySlot
 	const std::uint16_t given = std::min<std::uint16_t>(hp, static_cast<std::uint16_t>(self.maxHp - self.hp));
 	self.hp = static_cast<std::uint16_t>(self.hp + given);
 	turn.healed = given;
-	opening(next);
+	openAction(next);
 	return enemyAlone(state, std::move(next), enemySlot, data, std::move(turn));
 }
 
@@ -132,7 +123,7 @@ Result<Turn> trainerUsed(BattleState &state, std::uint16_t item, std::uint8_t pl
 		return std::unexpected(r.error());
 	}
 	turn.trainerItem = item;
-	opening(next);
+	openAction(next);
 	next.rng.next();
 	next.rng.next();
 	if (auto r = alone(next, 0, playerSlot, data, turn); !r) {
@@ -146,7 +137,7 @@ Result<Turn> trainerUsed(BattleState &state, std::uint16_t item, std::uint8_t pl
 Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t enemySlot, const Data &data, Turn turn) {
 	state.lastMoveUnknown = true;
 	BattleState next = state;
-	opening(next);
+	openAction(next);
 	const bool pursued = next.battlers[1].moves[enemySlot] < data.moves.size() &&
 	                     data.moves[next.battlers[1].moves[enemySlot]].effect == Effect::Pursuit;
 	if (pursued) {
@@ -166,9 +157,9 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	next.rng.next();  // the newcomer's ability pass
 	next.rng.next();
 	if (pursued) {
-		next.rng.next();  // the turn's end, as after a move
-		next.rng.next();
-		next.turns += 1;
+		if (auto r = closeTurn(next, data, turn); !r) {
+			return std::unexpected(r.error());
+		}
 	} else if (auto r = alone(next, 1, enemySlot, data, turn); !r) {
 		return std::unexpected(r.error());
 	}

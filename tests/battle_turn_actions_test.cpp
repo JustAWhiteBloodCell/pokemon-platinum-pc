@@ -71,7 +71,10 @@ void running() {
 
 	BattleState tie = slow(0x5EED);
 	tie.battlers[0].speed = 100;
-	PT_CHECK(!step(tie, {.run = true}, d));
+	PT_CHECK(step(tie, {.run = true}, d) && tie.ran && tie.escapes == 0 && tie.rng.state == after(0x5EED, 6));
+	BattleState staged = slow(0x5EED);  // the test compares the speeds with no stage
+	staged.battlers[0].stages[Speed] = 12;
+	PT_CHECK(step(staged, {.run = true}, d) && staged.escapes == 1);
 	BattleState trainer = slow(0x5EED);
 	trainer.kind = Kind::Trainer;
 	PT_CHECK(!step(trainer, {.run = true}, d));
@@ -156,9 +159,67 @@ void catching() {
 	PT_CHECK(!step(both, {.run = true, .ball = kPokeBall}, d));
 	BattleState tie = ready(0x5EED);
 	tie.battlers[0].speed = tie.battlers[1].speed;
-	PT_CHECK(!step(tie, {.ball = kPokeBall}, d));
+	t = step(tie, {.ball = kMasterBall}, d);  // the sort before the ball draws at the tie
+	PT_CHECK(t && t->thrown && tie.rng.state == after(0x5EED, 7 + (t->thrown->shakes < 4 ? t->thrown->shakes : 3)));
 	BattleState net = ready(0x5EED);
 	PT_CHECK(!step(net, {.ball = 6}, d) && net == ready(0x5EED));
+}
+
+// An action that is not a move (battle.md, An action that is not a move): a sleeping player's battler acts with no draw
+// for it, the foe's poison acts at the turn's end, and a battler held by its own move is not asked.
+void actionsBesideStatus() {
+	const Data d = data();
+	const auto ready = [] {
+		BattleState s = wild(0x5EED);
+		s.battlers[0].hp = 10;
+		s.battlers[1].maxHp = s.battlers[1].hp = 80;
+		return s;
+	};
+	BattleState plain = ready(), ailing = ready();
+	ailing.battlers[0].status = 3;
+	ailing.battlers[1].status = kPoisoned;
+	const auto was = step(plain, {.heal = 0}, d), is = step(ailing, {.heal = 0}, d);
+	PT_CHECK(was && is && ailing.rng.state == plain.rng.state && ailing.battlers[0].status == 3);
+	PT_CHECK(is && is->residual[1] == 10 && ailing.battlers[1].hp == 70);
+	BattleState bench = ready();  // a trainer's battle takes the switch too
+	bench.kind = Kind::Trainer;
+	Battler next = bench.battlers[0];
+	next.hp = next.maxHp;
+	PT_CHECK(step(bench, {.switchTo = next}, d).has_value());
+	BattleState held = ready();
+	held.battlers[0].condition = kRampageTurn;
+	held.battlers[0].moves[0] = 80;
+	PT_CHECK(!step(held, {.heal = 0}, d));
+}
+
+// A faint at the turn's end in a single battle (battle.md, A faint at the turn's end): there is no
+// closing pair, and the battle is over or waits for the member with no `replacing`, a double battle's.
+void faintsAtTheEnd() {
+	const Data d = data();
+	for (const std::uint8_t who : {std::uint8_t{0}, std::uint8_t{1}}) {
+		for (const Kind kind : {Kind::Wild, Kind::Trainer}) {
+			BattleState up = wild(0x5EED);
+			up.kind = kind;
+			up.playerReserves = 1;
+			for (Battler &b : up.battlers) {
+				b.maxHp = b.hp = 160;
+			}
+			up.battlers[who].status = kPoisoned;
+			BattleState down = up;
+			down.battlers[who].hp = 20;  // an eighth of 160
+			PT_CHECK(step(up, {}, d) && step(down, {}, d));
+			PT_CHECK(!up.over && down.over && down.battlers[who].hp == 0 && down.replacing == kNoBattler);
+			Lcg closed = down.rng;  // the closing pair is for two that stand
+			closed.next();
+			closed.next();
+			PT_CHECK(closed == up.rng && down.turns == up.turns);
+			if (who == 0) {
+				Battler next = up.battlers[0];
+				next.status = 0;
+				PT_CHECK(sendIn(down, next, d) && !down.over && step(down, {}, d));
+			}
+		}
+	}
 }
 
 // Sky Uppercut (battle-moves-2.md, Sky Uppercut) strikes a target up in Bounce; a plain hit misses it.
@@ -204,7 +265,7 @@ void healing() {
 	BattleState tie = wild(0x5EED);
 	tie.battlers[0].hp = 10;
 	tie.battlers[0].speed = tie.battlers[1].speed;
-	PT_CHECK(!step(tie, {.heal = 20}, d));
+	PT_CHECK(step(tie, {.heal = 20}, d).has_value());
 	BattleState trainer = wild(0x5EED);  // items are played in trainer battles too
 	trainer.kind = Kind::Trainer;
 	trainer.battlers[0].hp = 10;

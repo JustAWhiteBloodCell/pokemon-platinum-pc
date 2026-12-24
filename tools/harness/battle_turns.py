@@ -17,6 +17,7 @@ first 2, or held by Mean Look, -1, or caught it, first 3). Recorded per turn: th
 generator before that draw, both battlers, and who used a move first. Interpreter (exec and write hooks); about a
 minute a case, several at once. Prints numbers and ids only."""
 import argparse
+import multiprocessing
 import os
 import struct
 import subprocess
@@ -32,7 +33,7 @@ from battle_doubles import COUNTERS, IVS, MOVE_EFFECTS, MOVES, PERSONALITY, PP, 
 WORK = ROOT / ".harness" / "work"
 HERE = Path(__file__).resolve().parent
 # The draws that open a choice: a wild one's, a trainer's, and the trainer's switch-out test before it (battle.md).
-CHOICE_LRS = {0x02260E1B, 0x0221FC97, 0x02223CA7, 0x02223BC1, 0x02223DD3, 0x02224023}
+CHOICE_LRS = {0x02260E1B, 0x0221FC97, 0x0221FE13, 0x02223CA7, 0x02223BC1, 0x02223DD3, 0x02224023}
 CRIT_LR = 0x0225AF91
 OPENING_LR = 0x0224C6D5               # the turn's four opening draws return here (battle.md, A whole turn)
 # The speeds the last compare stored, a word per battler (battle-moves.md, Gyro Ball).
@@ -45,6 +46,7 @@ TYPES, ABILITY, LEVEL, HP, MAX_HP = 0x24, 0x27, 0x34, 0x4C, 0x50
 RUN_BUTTON = (128, 178)   # the bottom screen's Run, as touched
 TRAINER, WILD = "ai-trainer-interp.dst", "ai-wild-interp.dst"
 TWO = "two-wild-interp.dst"   # made by `battle_turns.py state ROM`: a wild battle with two party members
+PAIR = "pair-trainer-interp.dst"   # made by it too: a trainer's battle with two party members and the whole menu
 BALLS = "balls-wild-interp.dst"   # the same with 30 each of Poké, Great, Ultra and Master Balls in the bag
 BAG_BALLS = 0x0227E7E0 + 0x6BC    # the bag's ball pocket in RAM (saves.md); the battle copies the bag as it begins
 # The bottom screen's Bag, its ball pocket, each ball's place by item (Master 1 to Poké 4) and Use, as touched.
@@ -85,6 +87,7 @@ class Case(NamedTuple):
 	                  # sides' HP are 0 (a fall with no bond waits `settle`)
 	terrain: int | None = None  # the battle's terrain word (battle +0x2400), written over the battle's
 	settle: int = 300   # frames run after a faint with no bond before the record, the experience given by then
+	send_after: int = 450  # with "faint": frames from the last draw to the touches that send the member in
 	closing: bool = False  # a wild foe's faint is recorded as the battle's memory is freed (CLOSING_WAIT)
 
 
@@ -3155,6 +3158,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		lr = n.register("r14")
 		if lr in CHOICE_LRS and not state["in_choice"]:
 			state["in_choice"] = True
+			if state["first"] is None and state.get("began") and (case.run or case.switch == "turn1"):
+				state["first"] = -1   # a turn in which no side spent PP: the foe slept through the run or switch
+			state["began"] = False
 			if state["first"] is not None:   # the turn before this choice is over
 				turns.append(f"turn {state['rng']:08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
 				state["first"] = None
@@ -3170,6 +3176,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			state["hp_open"] = (hp(0), hp(1))
 		elif lr not in CHOICE_LRS:
 			state["in_choice"] = False
+			state["began"] = state.get("began") or lr == OPENING_LR
 		if lr == CRIT_LR:
 			crits[0] += 1
 		state["rng"] = n.u32(BATTLE_RNG)
@@ -3259,11 +3266,13 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
 				break
 			continue
-		if case.switch == "turn1" and not switched and state["in_choice"] and n.frame - state["drawn"] >= 60:
+		menu = 240 if case.state == PAIR else 60   # frames from the choice's draw until the menu takes a touch
+		if case.switch == "turn1" and not switched and state["in_choice"] and n.frame - state["drawn"] >= menu:
 			before = (pp(0), pp(1))
 			touches(POKEMON_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
 			switched = True
-		if case.switch == "faint" and not switched and ended is not None and hp(0) == 0 and n.frame - state["drawn"] >= 450:
+		waited = n.frame - state["drawn"] >= case.send_after
+		if case.switch == "faint" and not switched and ended is not None and hp(0) == 0 and waited:
 			touches(NEXT_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
 			switched, ended = True, None
 			continue
@@ -3334,7 +3343,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			break
 	n.hold()
 	n.touch(None)
-	kind = "trainer" if case.state == TRAINER else "wild"
+	kind = "trainer" if case.state in (TRAINER, PAIR) else "wild"
 	head = (f"case {name} {kind} {flags[0] if flags else 0:x} {1 if crits[0] else 0} {case.seed:08x} "
 	        f"{'-' if case.forced is None else case.forced} "
 	        f"{'run' if case.run else f'ball{case.ball}' if case.ball else f'heal{case.heal}' if case.heal else case.switch or 'move'}")
@@ -3378,6 +3387,101 @@ def make_two(rom: str, name: str = TWO, balls: bool = False, heals: bool = False
 	n.save(STATES / name)
 	n.close()
 	print(f"wrote {STATES / name}")
+
+PAIR_TRAINER = 2   # a trainer with a single battle, started by command 229 (battle_trainer.py)
+
+
+def lead_entry(rom: str) -> bytes:
+	n = Nds(rom, jit=False)
+	n.load(STATES / "grass-jit.dst")
+	return n.read(PARTY, ENTRY)
+
+
+def make_pair(rom: str) -> None:
+	"""pair-trainer-interp.dst: grass-jit.dst's party entry 0, twice, in script_commands.py's house state, then
+	PAIR_TRAINER's battle, 5 frames before its first choice."""
+	from script_commands import patched, words  # noqa: E402
+	# In a process of its own: the house state does not load after another save's in one process.
+	with multiprocessing.get_context("fork").Pool(1) as pool:
+		entry = pool.apply(lead_entry, (rom,))
+	n = Nds(rom, jit=False, battery=ROOT / ".harness/battery/field_timing")
+
+	def party(m: Nds) -> None:
+		m.write(PARTY, entry * 2)
+		m.write(PARTY - 4, bytes([2]))
+
+	def start() -> None:
+		patched(n, words(229, PAIR_TRAINER, 0, 2), before=party)
+		n.w32(BATTLE_RNG, 0x12345678)
+
+	start()
+	seen: list[int] = []
+	n.hook("write", BATTLE_RNG, lambda a, s: seen.append(n.frame) if n.register("r14") in CHOICE_LRS else None, size=4)
+	first = n.frame
+	while not seen and n.frame < first + 5000:
+		n.run(1)
+	n.hook("write", BATTLE_RNG, None, size=4)
+	if not seen:
+		raise SystemExit("the trainer's battle made no choice")
+	taken = seen[0] - first
+	start()
+	n.run(taken - 5)
+	n.save(STATES / PAIR)
+	n.close()
+	print(f"wrote {STATES / PAIR}")
+
+
+# A run, a ball, a potion or a switch while a battler has a status or is confused (battle.md, An action
+# that is not a move): the action draws as without it, the foe's move and the turn's end as ever.
+AILING = {"sleep": (STATUS, 3), "poison": (STATUS, 0x08), "burn": (STATUS, 0x10), "freeze": (STATUS, 0x20),
+          "paralysis": (STATUS, 0x40), "toxic": (STATUS, 0x80), "confusion": (CONDITION, 4)}
+ACTIONS = {"run": Case(WILD, 0, None, 5, SLOW, True), "ball": Case(BALLS, 0, None, 4, TOUGH, ball=4),
+           "heal": Case(HEALS, 0, 0, 4, HARD, heal=17, player_hp=(10, 250)),
+           "switch": Case(TWO, 0, None, 4, LONG, switch="turn1")}
+CASES.update({f"ailing-{act}-{name}{who}-{k}": case._replace(
+	seed=(0xB7000000 + 0x3D4C5B7 * k + 0x51F2B3 * n + 0x10203 * i + who * 0x777) & 0xFFFFFFFF,
+	edits={**case.edits, (who, at): value.to_bytes(4, "little")})
+	for n, (act, case) in enumerate(ACTIONS.items()) for i, (name, (at, value)) in enumerate(AILING.items())
+	for who in (0, 1) for k in range(2)})
+# The same beside a condition with no counter: cursed, infatuated with the other, focused, identified, raging, bound by
+# Destiny Bond (battle-moves.md).
+BOUND = {"curse": (0x10000000,) * 2, "love": (0x20000, 0x10000), "focus": (0x100000,) * 2,
+         "identified": (0x20000000,) * 2, "rage": (0x800000,) * 2, "bond": (DESTINY_BOUND,) * 2}
+CASES.update({f"bound-{act}-{name}{who}-{k}": case._replace(
+	seed=(0xB8000000 + 0x3D4C5B7 * k + 0x51F2B3 * n + 0x10203 * i + who * 0x777) & 0xFFFFFFFF, turns=3,
+	edits={**case.edits, (who, CONDITION): value[who].to_bytes(4, "little")})
+	for n, (act, case) in enumerate(ACTIONS.items()) for i, (name, value) in enumerate(BOUND.items())
+	for who in (0, 1) for k in range(1)})
+
+# The actions at equal speeds and with speed stages (battle.md, An action that is not a move): the speeds and the stages
+# of the player and the foe; in "tied" the stages make unequal speeds equal, in "raw" a run's test would turn on them.
+SPEED_STAGE = 0x18 + 3
+SPEEDS = {"equal": (100, 100, 6, 6), "tied": (50, 100, 8, 6), "raw": (50, 100, 12, 6), "low": (150, 100, 0, 6),
+          "foe": (90, 100, 6, 0)}
+CASES.update({f"speeds-{act}-{name}-{k}": case._replace(
+	seed=(0xB9000000 + 0x3D4C5B7 * k + 0x51F2B3 * n + 0x10203 * i) & 0xFFFFFFFF,
+	edits={**case.edits, (0, 0x06): u16(mine), (1, 0x06): u16(foe), (0, SPEED_STAGE): bytes([up]),
+	       (1, SPEED_STAGE): bytes([down])})
+	for n, (act, case) in enumerate(ACTIONS.items()) for i, (name, (mine, foe, up, down)) in enumerate(SPEEDS.items())
+	for k in range(4)})
+
+# The player's switch in a trainer battle (battle.md, Switching), on the first turn.
+CASES.update({f"tswitch-{name}-{k}": Case(PAIR, (0xBA000000 + 0x3D4C5B7 * k + 0x51F2B3 * i) & 0xFFFFFFFF, None, 5,
+	{**FOUR, **LONG}, switch="turn1", flags=flags)
+	for i, (name, flags) in enumerate({"none": 0, "basic": 1, "seven": 7}.items()) for k in range(4)})
+
+# A faint at the turn's end by poison, a burn, a curse or Leech Seed (battle.md, A faint at the turn's end): the fighter
+# with a member to send in, in a wild and in a trainer battle, or the wild foe, or the trainer's with a member left.
+LOSSES = {"poison": (STATUS, 0x08), "burn": (STATUS, 0x10), "curse": (CONDITION, 0x10000000), "seed": (0x80, None)}
+FALLS = {"mine-wild": (0, Case(TWO, 0, None, 4, LONG, switch="faint", send_after=1000)),
+         "mine-trainer": (0, Case(PAIR, 0, None, 4, {**FOUR, **LONG}, switch="faint", send_after=1000, flags=1)),
+         "foe-wild": (1, Case(WILD, 0, None, 4, LONG, closing=True)),
+         "foe-trainer": (1, Case(TRAINER, 0, None, 4, {**FOUR, **LONG}, switch="enemy", flags=1, player_hp=(200, 200)))}
+CASES.update({f"endfaint-{who}-{name}-{k}": case._replace(
+	seed=(0xBB000000 + 0x3D4C5B7 * k + 0x51F2B3 * n + 0x10203 * i) & 0xFFFFFFFF,
+	edits={**case.edits, (side, HP): u16(25), (side, at): (value or 0x04 | 1 - side).to_bytes(4, "little")})
+	for n, (who, (side, case)) in enumerate(FALLS.items()) for i, (name, (at, value)) in enumerate(LOSSES.items())
+	for k in range(3) if who != "foe-trainer" or name in ("poison", "burn")})
 
 
 def record(rom: str, out: Path) -> int:
@@ -3435,6 +3539,7 @@ def main() -> int:
 		make_two(a.rom)
 		make_two(a.rom, BALLS, balls=True)
 		make_two(a.rom, HEALS, balls=True, heals=True)
+		make_pair(a.rom)
 		return 0
 	if a.command == "case":
 		run_case(a.rom, a.name, a.out)

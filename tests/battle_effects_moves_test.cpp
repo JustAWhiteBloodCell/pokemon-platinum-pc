@@ -342,7 +342,7 @@ void aquaRing() {
 }
 
 // Perish Song's count at the turn's end (battle-moves.md, Perish Song): 1 off above 0; at 0 the battler faints and
-// a single battle ends, or waits for the player's member. Both at 0 together, and a trainer's Pokémon with a member
+// a single battle's fight ends, whoever comes in next. Both at 0 together, and a trainer's Pokémon with a member
 // left, are refused.
 void perishFaint() {
 	Data d = data();
@@ -365,7 +365,7 @@ void perishFaint() {
 	BattleState kept = marked({0, 0, 0, 0}, true, false);
 	kept.playerReserves = 1;
 	t = step(kept, {.enemySlot = 0}, d);
-	PT_CHECK(t && !kept.over && kept.replacing == 0 && kept.battlers[0].hp == 0);
+	PT_CHECK(t && kept.over && kept.battlers[0].hp == 0);
 	BattleState foe = marked({0, 0, 0, 0}, false, true);
 	foe.kind = Kind::Trainer;
 	t = step(foe, {.enemySlot = 0}, d);

@@ -73,14 +73,14 @@ void paralysis() {
 	fast.speed = 41;
 	fast.status = kParalysed;
 	PT_CHECK(orderSpeed(fast) == 10);
-	// Refused: another status, a run with a status, paralysis through Limber.
+	// Refused: another status, and paralysis through Limber. A run with a status plays.
 	BattleState unplayed = wild(5);
 	constexpr std::uint32_t kUnplayedStatus = 0x1000;  // past the bits the engine plays
 	unplayed.battlers[1].status = kUnplayedStatus;
 	PT_CHECK(!step(unplayed, {}, d));
 	BattleState running = wild(5);
 	running.battlers[0].status = kParalysed;
-	PT_CHECK(!step(running, {.run = true}, d));
+	PT_CHECK(step(running, {.run = true}, d).has_value());
 	int limberRefused = 0;
 	for (std::uint32_t seed = 0; seed < 300; ++seed) {
 		BattleState l = wild(seed);
@@ -172,7 +172,7 @@ void confusion() {
 		failed += t->actions[0].hit;
 	}
 	PT_CHECK(failed > 10);
-	// Refused: another condition bit, a run while confused. Confused and paralysed is played: the paralysis draw
+	// Refused: another condition bit. A run while confused plays. Confused and paralysed is played: the paralysis draw
 	// comes only after the confusion draw (battle.md, Confusion beside a status).
 	BattleState other = wild(5);
 	other.battlers[1].condition = 0x80;
@@ -183,7 +183,7 @@ void confusion() {
 	PT_CHECK(step(both, {}, d).has_value());
 	BattleState running = wild(5);
 	running.battlers[0].condition = 3;
-	PT_CHECK(!step(running, {.run = true}, d));
+	PT_CHECK(step(running, {.run = true}, d).has_value());
 	// The condition word is kept by save and load.
 	BattleState kept = wild(5);
 	kept.battlers[1].condition = 4;

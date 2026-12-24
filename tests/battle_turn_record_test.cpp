@@ -384,6 +384,10 @@ void gamesTurns() {
 				shakes += t->thrown->shakes;
 			// A battle that ends in a faint is compared without the generator (battle.md, Fainting).
 			int first = s.ran ? 2 : s.caught ? 3 : t->actions.empty() ? -1 : t->actions.front().battler;
+			// After a ball or an item the recorder names the foe the first mover, even one that sleeps through it.
+			if (first == -1 && (t->thrown || t->healed)) {
+				first = 1;
+			}
 			// The recorder takes the first mover as the first side whose PP falls (battle_turns.py): in
 			// Petal Dance's and Rollout's later turns, which spend none, the locked battler is passed over when
 			// the other side's PP falls. SolarBeam's strike turn, which spends none either, is recorded by turn order.
@@ -420,6 +424,7 @@ void gamesTurns() {
 			// (battle-moves.md, Natural Gift).
 			for (std::size_t b = 0; b < got.size(); ++b) {
 				got[b].item = want.battlers[b].item;
+				want.battlers[b].friendship = got[b].friendship;  // nor a friendship, which a level gained raises
 			}
 			// Perish Song's two faints end a wild battle; the record after them reads freed memory, but for the
 			// player's HP of 0 (battle-moves.md, Perish Song).

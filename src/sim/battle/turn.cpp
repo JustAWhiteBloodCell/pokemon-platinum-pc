@@ -24,6 +24,13 @@ void opening(BattleState &state) {
 	}
 }
 
+// The opening of a turn whose first action is not a move: the opening draws and the sort before that action, which
+// draws at a speed tie (battle.md, An action that is not a move). The sort after the choices compares no such pair.
+void openAction(BattleState &state) {
+	opening(state);
+	(void)sortBySpeed(state);
+}
+
 // The held items' check after a move (battle-moves.md, Held items): the user's, then each battler the move
 // reached, in the order it reached them.
 void afterMove(BattleState &state, std::uint8_t who, std::size_t from, const Data &data, Turn &turn) {
@@ -70,19 +77,30 @@ void moveAtNothing(BattleState &state, std::uint8_t who, const Choice &choice, T
 	turn.actions.push_back({.battler = who, .slot = choice.slot, .move = moveIn(self, choice.slot)});
 }
 
-// A single battle's one move of the turn, after an action that is not a move: the move, then the turn's closing pair,
-// one draw after a faint.
+// Whether the move in `slot` is Rage, which keeps the user's rage (battle-moves.md, Rage).
+bool usesRage(const Battler &b, std::uint8_t slot, const Data &data) {
+	const std::uint16_t move = moveIn(b, slot);
+	return move < data.moves.size() && data.moves[move].effect == raw(Effect::Rage);
+}
+
+// A single battle's one move of the turn, after an action that is not a move: the move, then the turn's end as after
+// any move (battle.md, An action that is not a move), one draw after a faint.
 Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn) {
 	const std::size_t from = turn.actions.size();
-	if (auto r = act(state, who, {.slot = slot, .target = static_cast<std::uint8_t>(1 - who)}, data, kInOrder, turn); !r) {
+	Battler &self = state.battlers[who];
+	if ((self.condition & kRaging) != 0 && !usesRage(self, slot, data)) {
+		self.condition = 0;  // as in a turn of moves: the choice keeps only the rage bit, and the action drops it
+	}
+	const auto order = sortBySpeed(state);
+	if (auto r = act(state, who, {.slot = slot, .target = static_cast<std::uint8_t>(1 - who)}, data, order, turn); !r) {
 		return r;
 	}
 	afterMove(state, who, from, data, turn);
-	if (!faintEnds(state) || !battleEnds(state)) {
+	if (!faintEnds(state)) {
+		return closeTurn(state, data, turn);
+	}
+	if (!battleEnds(state)) {
 		state.rng.next();
-		if (!state.over) {
-			state.rng.next();
-		}
 	}
 	state.turns += 1;
 	return {};
@@ -234,9 +252,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 		// A raging battler that chose another move keeps only the rage bit of its condition word: the game's AND
 		// wipes the others (battle-moves.md, Rage). The bit itself goes as it acts.
 		Battler &x = state.battlers[b];
-		const std::uint16_t chosen = moveIn(x, choice[b].slot);
-		const bool rage = chosen < data.moves.size() && data.moves[chosen].effect == raw(Effect::Rage);
-		if ((x.condition & kRaging) != 0 && !rage) {
+		if ((x.condition & kRaging) != 0 && !usesRage(x, choice[b].slot, data)) {
 			x.condition &= kRaging;
 		}
 	}
@@ -264,7 +280,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 		}
 		// Rage's mark goes as a battler that chose another move acts (battle-moves.md, Rage).
 		const std::uint16_t chosen = moveIn(state.battlers[who], choice[who].slot);
-		if (chosen >= data.moves.size() || data.moves[chosen].effect != raw(Effect::Rage)) {
+		if (!usesRage(state.battlers[who], choice[who].slot, data)) {
 			state.battlers[who].condition &= ~kRaging;
 		}
 		const std::size_t from = turn.actions.size();
@@ -349,10 +365,7 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 		return fail("battle: a run, a switch, a ball and an item are each a turn's whole action");
 	}
 	if (input.heal) {
-		const Battler &self = state.battlers[0], &foe = state.battlers[1];
-		if (self.speed == foe.speed || self.stages[Speed] != kNeutralStage || foe.stages[Speed] != kNeutralStage) {
-			return fail("battle: an item at equal speeds or with a speed stage is not measured");
-		}
+		const Battler &self = state.battlers[0];
 		if (*input.heal > 0 && (self.hp == 0 || self.hp >= self.maxHp)) {
 			return fail("battle: an item heals only a fighter that is hurt and standing");
 		}
@@ -379,20 +392,21 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 	if ((input.run || input.switchTo) && std::ranges::contains(kTrappers, foeAbility)) {
 		return fail("battle: a run or a switch beside Shadow Tag, Arena Trap or Magnet Pull is not measured");
 	}
-	if (input.switchTo && (input.run || state.kind == Kind::Trainer || input.switchTo->hp == 0)) {
-		return fail("battle: a switch is played only alone, in a wild battle, to a Pokémon able to fight");
+	if (input.switchTo && input.switchTo->hp == 0) {
+		return fail("battle: a switch is played only to a Pokémon able to fight");
 	}
 	if (!input.run && !input.switchTo && !input.ball && !input.heal && !struggles(state.battlers[0]) &&
 	    (input.player[0].slot > 3 || !usable(state.battlers[0], input.player[0].slot))) {
 		return fail(std::format("battle: the player's slot {} has no move with PP", input.player[0].slot));
 	}
+	// A battler in a move's later turns is not asked, so it makes no other action (battle-moves.md, Bide; Recharge).
+	if (actions > 0 && lockedSlot(state.battlers[0], data)) {
+		return fail("battle: a run, a switch, a ball or an item while a move holds the player's battler");
+	}
 	for (std::uint8_t i = 0; i < state.count; ++i) {
 		const Battler &b = state.battlers[i];
 		if (auto r = playable(b, data, false); !r) {
 			return std::unexpected(r.error());
-		}
-		if ((b.status != 0 || (b.condition & ~kHeld) != 0) && actions > 0) {
-			return fail("battle: a run, a switch, a ball or an item with a status condition is not measured");
 		}
 	}
 	return value;

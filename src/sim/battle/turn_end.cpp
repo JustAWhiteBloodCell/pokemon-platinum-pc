@@ -224,7 +224,7 @@ Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const 
 // Leech Seed's loss at the turn's end, after the held items and before poison: an eighth of the maximum HP,
 // at least 1, to the battler in the seeder's slot while it stands; none with Magic Guard (battle-moves.md,
 // Leech Seed).
-Result<void> sapped(BattleState &state, std::uint8_t b, Turn &turn) {
+Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &turn) {
 	Battler &x = state.battlers[b];
 	const auto seeder = static_cast<std::uint8_t>(x.moveEffects & kSeeder);
 	if ((x.moveEffects & kSeeded) == 0 || x.hp == 0 || x.ability == Ability::MagicGuard || !standing(state, seeder)) {
@@ -234,14 +234,14 @@ Result<void> sapped(BattleState &state, std::uint8_t b, Turn &turn) {
 	if (x.ability == Ability::LiquidOoze) {
 		return fail("battle: Leech Seed at Liquid Ooze is not measured");
 	}
-	const auto loss = static_cast<std::uint16_t>(std::max(x.maxHp / kSeedShare, 1));
-	if (loss >= x.hp) {
-		return fail(std::format("battle: battler {} fainting from Leech Seed is not measured", b));
+	const auto loss = static_cast<std::uint16_t>(std::min<int>(std::max(x.maxHp / kSeedShare, 1), x.hp));
+	if (loss == x.hp && state.count != kSides) {
+		return fail(std::format("battle: battler {} fainting from Leech Seed in a double battle is not measured", b));
 	}
 	x.hp = static_cast<std::uint16_t>(x.hp - loss);
 	turn.sapped[b] = loss;
 	gainer.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(gainer.hp + loss, gainer.maxHp));
-	return {};
+	return knockedOut(state, b, data, turn);
 }
 
 // Poison and burn, then a hold, at the turn's end, with no draw (battle.md, Burn and poison; battle-moves.md,
@@ -297,7 +297,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		}
 		// The held items' check comes after Aqua Ring, before the losses (battle-moves.md, Held items).
 		turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + heldHeal(state, b, data));
-		if (auto r = sapped(state, b, turn); !r) {
+		if (auto r = sapped(state, b, data, turn); !r) {
 			return r;
 		}
 		const std::uint16_t lost = residual(x);
@@ -310,12 +310,16 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		}
 		// A curse's loss comes after poison and a burn (battle-moves.md, Curse).
 		if ((x.condition & kCursed) != 0 && x.hp > 0 && x.ability != Ability::MagicGuard) {
-			const auto loss = static_cast<std::uint16_t>(std::max(x.maxHp / kCurseLossShare, 1));
-			if (loss >= x.hp) {
-				return fail(std::format("battle: battler {} fainting from a curse is not measured", b));
+			const auto loss = static_cast<std::uint16_t>(std::min<int>(std::max(x.maxHp / kCurseLossShare, 1), x.hp));
+			if (loss == x.hp && state.count != kSides) {
+				return fail(
+					std::format("battle: battler {} fainting from a curse in a double battle is not measured", b));
 			}
 			x.hp = static_cast<std::uint16_t>(x.hp - loss);
 			turn.cursed[b] = loss;
+			if (auto r = knockedOut(state, b, data, turn); !r) {
+				return r;
+			}
 		}
 		auto squeezed = squeeze(x);
 		if (!squeezed) {
@@ -525,6 +529,13 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 		}
 	}
 	(void)sortBySpeed(state);
+	// A single battle's faint here ends it, or its side sends a member in, with no closing pair (battle.md, A faint at
+	// the turn's end).
+	if (state.count == kSides && (!standing(state, 0) || !standing(state, 1))) {
+		state.over = true;
+		state.turns += 1;
+		return {};
+	}
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
 		// A multi battle's partner has no member to send (battle-doubles.md, Multi battles).
 		const bool replaceable = b == 0 || !state.multi;

@@ -500,9 +500,12 @@ burned Heatproof battler half that, at least 1: Abilities), with no draw, in the
 the speed list, each battler's steps before the next's).
 
 **A faint at the turn's end.** A battler the loss brings to 0 HP faints there, as one knocked out by a hit, in a single
-battle as in a double. `confirmed` up to the faint: the pfang cases (battle-moves.md, Poison Fang) bring 7 battlers to 0
-by a bad poison, 4 of them the player's, and match on every turn; what follows the faint (experience, the battle's end,
-a replacement) is the hit's, `likely`, not compared there.
+battle as in a double. In a single battle nothing more draws, neither the turn's closing pair nor the
+one draw a hit's faint leaves. Then the battle ends, or the player's next Pokémon or the trainer's comes in as after a
+hit (Fainting).
+`confirmed`: `battle_turns.py`'s endfaint cases, a battler at 25 of 200 HP with poison, a burn, a curse or Leech Seed:
+the player's in a wild and in a trainer battle with a member to send in, the wild foe, and the trainer's with a member
+left (poison and burn only): 41 cases, 128 of 128 turns the same.
 
 **Damage.** A burned attacker's physical damage is halved before the 2 is added (the base damage, rounded down, then
 halved, rounded down); special moves are not. The explainer reads Guts (62) raising attack by half with any status
@@ -519,9 +522,7 @@ poisoned, 138 losses. The minimum of 1 and the halving's rounding are `likely` (
 
 **Not measured, refused by the engine:** Water Veil (41), Immunity (17), Leaf Guard (102) and Shield Dust (19) on the
 target, Serene Grace (32) on the user, Guts, Magic Guard and Quick Feet with a status, Synchronize's status on a user
-it cannot reach, a faint at the turn's end in a single battle (a double battle's is in Double battles: The end),
-a frozen Flame Wheel user (freeze is not played), and a run, switch, ball
-or item with a status.
+it cannot reach, and a frozen Flame Wheel user (freeze is not played).
 
 ## Freeze
 
@@ -911,10 +912,10 @@ failed try, the second try's edge is between 0x5D and 0x5E (odds 94), and the by
 the next choices; of main RAM only it and 0x022C2B64 do so, and writing 0x022C2B64 changes nothing. Written: 1 moves the edge to 94, 7 to 18 (64 + 210 = 274 kept to
 a byte). Speed 150 against 100 and 100 against 100 got away with no draw; Run Away (0x32) written at battler +0x27
 got away with no draw at speeds 50 and 100, and ability 0x31 did not. The pair and the enemy's move after a failed try
-are `confirmed` by the turn replay in The engine's turn (31 runs, 19 of them failed). Equal speeds escape with no try draw, but whether a speed tie
-draws on such a turn is not measured: the engine refuses it. A held item that lets the player flee, and battle types
-that do, are where the explainer says to look (`likely`); held items the engine does not play are refused before this rule. A trainer battle
-is not tried.
+are `confirmed` by the turn replay in The engine's turn (31 runs, 19 of them failed). The test reads the
+speeds with no stage and no paralysis (An action that is not a move). A held item that lets the player flee, and
+battle types that do, are where the explainer says to look (`likely`); held items the engine does not play are refused
+before this rule. A trainer battle is not tried.
 
 **Ability.** A Pokémon's ability is its species' second (species.md, +0x16) when it has one and the personality value
 is odd, else the first: `confirmed` for wild Pokémon by the wild record below (battler +0x27 compared in all 300);
@@ -977,9 +978,8 @@ shakes, 29 caught and 35 failed throws after which the wild Pokémon moved (one 
 Master Balls each failed their first shake and caught.
 
 **In the engine.** `battle::step` with `TurnInput::ball` plays steps 1-5 and returns the shakes in `Turn::thrown`;
-`BattleState::caught` ends the battle. The engine does not play statuses, so it throws as at none; the status rule is
-in `battle::catchValue` for when it does. Refused: other balls (their rates are not measured), a ball in a trainer
-battle, equal speeds or a speed stage (the order's draws are not measured, as for Running). `sim::wild::choose` with
+`BattleState::caught` ends the battle. The throw takes the wild Pokémon's status into the catch value. Refused: other
+balls (their rates are not measured), a ball in a trainer battle. `sim::wild::choose` with
 `Choice::Kind::Item` takes the ball from the bag (`wild::usable` says why one cannot be used) and on a catch adds the
 Pokémon to the party: the player's trainer id, the experience of its level, stages neutral, no nickname (the species'
 name stands); the battle ends with `Outcome::Caught`.
@@ -1080,7 +1080,7 @@ fits). Items that cure a status, revive, restore PP, raise stats or change frien
 message's wording.
 
 **In the engine.** `battle::step` with `TurnInput::heal` heals the fighter within its maximum and plays the turn
-(`Turn::healed`); refused at equal speeds or with a speed stage (not measured) and on a fighter that is not hurt.
+(`Turn::healed`); refused on a fighter that is not hurt.
 `sim::wild::choose` with `Choice::Kind::Item` and an HP item heals the fighter through it, or another member in the
 party with a turn that heals no one in the battle (`heal` of 0); `wild::healing` reads an item's amount from its
 record and `wild::usable` refuses what would have no effect.
@@ -1165,7 +1165,37 @@ the enemy has already chosen. The switch comes before any move. The generator dr
 opening draws, one pair from 0x0225B88F (the newcomer's ability pass, as in A whole turn), the enemy's move against the
 newcomer, and the closing pair. The newcomer's stages start at 0. `confirmed` by the turn replay in The engine's turn
 (6 cases, switch0 to switch5: party member 0 copied to entry 1, both at 200 HP, a switch on the first turn, moves
-after). A switch at equal speeds, and an item or ability that stops it, are not tried.
+after). In a trainer battle it is the same: the trainer chose before it, against the Pokémon that leaves, and its move
+plays against the newcomer (`confirmed`: `battle_turns.py`'s tswitch cases, from a trainer battle with two party
+members, under AI flags 0, 1 and 7: 12 cases, 60 of 60 turns the same). An item or ability that stops a switch is not
+tried.
+
+## An action that is not a move
+
+A run, a ball, an item and a switch play the same whatever the two battlers' statuses, conditions, speeds and stages:
+
+- **The action reads no status.** The player's battler makes it asleep, frozen, paralysed, confused or infatuated, with
+  none of a move's draws, and its sleep and confusion counts stay. Only the catch value reads the foe's status
+  (Catching).
+- **The foe's move is as ever**, with its status's draws at their usual place. A foe that raged and chose another move
+  loses its condition word, as in a turn of moves (battle-moves.md, Rage).
+- **The turn's end is as ever**: poison, a burn, a curse and Leech Seed act, and a battler can faint there.
+- **At equal speeds** the sort after the choices compares no such action, so it draws nothing. The later sorts draw at a
+  tie as in a turn of moves: one before the action, one before the foe's move and those of the turn's end. The sorts
+  read the speeds with their stages.
+- **A run's test** compares the speeds without stages or paralysis. At equal speeds the player gets away with no
+  try draw.
+
+`confirmed` by `battle_turns.py`, each action from the start of a wild battle: the ailing cases (sleep, poison, burn,
+freeze, paralysis, bad poison and confusion on either battler, run, ball, Potion and switch), the bound cases (cursed,
+infatuated, focused, identified, raging and Destiny Bond on either) and the speeds cases (equal speeds, speeds made
+equal by a stage, and stages that would turn a run's test). Every turn recorded is the same in the engine: the runs' 76,
+the switches' 112 and every ball's and Potion's with an ailment, 117 of 117 bound and 235 of 235 at the speeds and
+stages. The explainer had read the rules (`~/pt-explainer/out/o44-refusals.txt`, sections 1 to 3).
+
+**Refused by the engine:** any of these while a move holds the player's battler (Bide, a recharge, a rampage), where the
+game does not ask; a run or a switch beside Shadow Tag, Arena Trap or Magnet Pull; a switch rooted by Ingrain or held
+by Mean Look; and any of them in a turn in which the trainer switches or uses an item.
 
 **Experience shared.** A won battle's experience is split equally between the members that were out against the foe
 and can still fight, each share rounded down (`confirmed`, one win: a 16 gain became 8 and 8 after a switch on the

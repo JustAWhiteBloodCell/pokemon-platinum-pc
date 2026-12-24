@@ -23,7 +23,6 @@ from a new game has played the first 24 places, to Eterna City.
 - Fly is refused in any battle (seen in play).
 - A battle with two trainers at once is not made when you have no companion: they let you pass. The story needs the
   one at Spear Pillar.
-- In a trainer battle, if poison makes your Pokémon faint at the end of a turn, the battle hangs (seen in play).
 - Water has no wild Pokémon. In Canalave's gym you cannot talk to Byron, who stands at the wrong height (seen in play).
 - The boat from Canalave City to Iron Island does not leave, so the story stops at the library's door (seen in play).
 - Lake Verity and Lake Acuity cannot be entered when the story sends you there (seen in play).
@@ -33,8 +32,7 @@ from a new game has played the first 24 places, to Eterna City.
 - The script of a Day Care that takes your last party member ends early.
 - A Super Contest does not start: you are put back where you entered it.
 - After the League, the Battle Factory ends when its first battle starts.
-- Pokémon do not evolve after a battle. In a trainer battle you cannot choose to switch, and RUN, balls and items are
-  often refused, for example while a Pokémon has a status.
+- Pokémon do not evolve after a battle. In battle the bag plays only the four common balls and what restores HP.
 - People do not walk or look round by themselves.
 
 Most of the others were found by reading the code and wait for a test.

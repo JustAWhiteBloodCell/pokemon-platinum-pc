@@ -8,6 +8,8 @@ void turns();
 void running();
 void catching();
 void healing();
+void actionsBesideStatus();
+void faintsAtTheEnd();
 void reachAloft();
 void gamesMarsh();
 void gamesTurns();

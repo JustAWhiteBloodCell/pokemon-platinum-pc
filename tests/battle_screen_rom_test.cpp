@@ -402,6 +402,61 @@ void shiftFromScript(const rom::Image &image, const fs::Tree &tree, const render
 	std::printf("battle_screen_test: trainer 4 under SHIFT, asked and switched to the second member\n");
 }
 
+// Trainer 4 from a script: the poisoned lead faints at the turn's end and the second member comes in for it (battle.md,
+// A faint at the turn's end), then the player switches to the third by choice (An action that is not a move), and wins.
+void switchesInTrainerBattle(const rom::Image &image, const fs::Tree &tree) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	const sim::battle::Battler strong{.species = 390, .level = 30, .attack = 80, .defence = 60, .speed = 70,
+	                                  .spAttack = 60, .spDefence = 60, .hp = 90, .maxHp = 90, .moves = {33, 0, 0, 0},
+	                                  .pp = {35, 0, 0, 0}};
+	options.party = {strong, strong, strong};
+	options.party[0].hp = 10;  // poison takes 90 / 8
+	options.party[0].moves[0] = 110;  // Withdraw
+	options.party[0].status = sim::battle::kPoisoned;
+	options.scripts.battle = script::BattleRequest{.enemy1 = 4};
+	auto made = apps::Game::create(image, options);
+	auto play = apps::BattlePlay::create(image, tree);
+	PT_CHECK(made.has_value() && play.has_value());
+	if (!made || !play) {
+		return;
+	}
+	apps::Game &g = **made;
+	g.pin({.battleSeed = 0x310CFF19u});
+	PT_CHECK(g.step({}) && g.battle() && play->active(g));
+	play->setDrain(apps::HpDrain::Game, 0);
+	bool fainted = false, chosen = false;
+	for (int frames = 0; frames < 40000 && play->active(g); ++frames) {
+		const auto &screen = play->screen();
+		input::Actions keys;
+		if (screen && screen->menu == apps::BattleMenu::Members) {
+			fainted = fainted || screen->mustSwitch;
+			const std::uint8_t to = g.wild().party[0].hp == 0 && screen->mustSwitch ? 1 : 2;
+			const Action towards = (screen->member & 1) != (to & 1) ? Action::Right : Action::Down;
+			keys = press({screen->member == to ? Action::Confirm : towards});
+		} else if (screen && screen->menu == apps::BattleMenu::Commands && fainted && !chosen) {
+			chosen = screen->command == 2;
+			keys = press({chosen ? Action::Confirm : (screen->command & 1) != 0 ? Action::Left : Action::Down});
+		} else if (screen && screen->menu == apps::BattleMenu::Question) {
+			keys = press({screen->answerCursor == 0 ? Action::Down : Action::Confirm});
+		} else if (screen && screen->menu != apps::BattleMenu::None) {
+			const bool away = screen->menu == apps::BattleMenu::Commands && screen->command != 0;
+			keys = press({away ? Action::Up : Action::Confirm});
+		}
+		auto stepped = play->step(g, keys);
+		if (!stepped) {
+			std::printf("battle_screen_test: a switch refused: %s\n", stepped.error().message.c_str());
+			PT_CHECK(stepped.has_value());
+			break;
+		}
+	}
+	PT_CHECK(fainted && chosen && !play->active(g) && g.wild().last == sim::wild::Outcome::Won);
+	PT_CHECK(g.wild().fighting == 2 && g.wild().party[0].hp == 0);
+}
+
 // The battle scene (battle-view.md, Battle scene): a move's line stays 125 frames after its letters with the scene ON,
 // 51 with it OFF, from the options word as the battle begins.
 void sceneFromOptions(const rom::Image &image, const fs::Tree &tree) {
@@ -514,6 +569,7 @@ void playersGame() {
 		doubleFromScript(*image, tree, **device);
 		multiFromScript(*image, tree);
 		shiftFromScript(*image, tree, **device);
+		switchesInTrainerBattle(*image, tree);
 		sceneFromOptions(*image, tree);
 	}
 }

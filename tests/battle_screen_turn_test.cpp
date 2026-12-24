@@ -244,12 +244,12 @@ void switching() {
 	apps::playSwitch(s, 0, apps::fighterLooks(s.party[0], d, false), text(), pacing);
 	PT_CHECK(!s.mustSwitch && s.beats.size() == 4 && s.beats[0].kind == Beat::Kind::SendIn);
 
-	// A trainer's battle: no switch from the menu.
+	// A trainer's battle: Pokémon opens the members too.
 	apps::BattleScreen t = apps::openBattle(battle(sim::battle::Kind::Trainer), d, text(), pacing);
 	(void)runBeats(t, pacing);
 	t.command = 2;
 	(void)apps::stepBattleScreen(t, press({Action::Confirm}), pacing);
-	PT_CHECK(t.menu == apps::BattleMenu::Commands && t.notice);
+	PT_CHECK(t.menu == apps::BattleMenu::Members && !t.notice);
 }
 
 // SHIFT's question (battle-view.md, Battle style): after the beats, the foe hidden; Keep battling answers none;
