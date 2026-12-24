@@ -44,6 +44,8 @@ namespace pt::apps {
 
 struct PlayOptions {
 	std::filesystem::path rules = "scripts/field";
+	// Whether a screen plays the evolutions after a battle (EvolutionPlay); without one they are made as it ends.
+	bool evolutionScene = false;
 	std::uint16_t zone = 0;
 	std::uint16_t previousZone = 0;  // as sim::FieldState's, from the save
 	formats::LocationRecord returnPoint{};  // as sim::FieldState's, from the save

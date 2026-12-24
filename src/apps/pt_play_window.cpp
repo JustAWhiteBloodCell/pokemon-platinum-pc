@@ -20,6 +20,7 @@
 #include "apps/starter_screen.h"
 #include "apps/swirl_screen.h"
 #include "apps/trade_screen_play.h"
+#include "apps/evolution_play.h"
 #include "input/field_input.h"
 #include "platform/pacing.h"
 
@@ -82,6 +83,10 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	if (!tower) {
 		return failed(tower.error().message);
 	}
+	auto evolution = apps::EvolutionPlay::create(tree);
+	if (!evolution) {
+		return failed(evolution.error().message);
+	}
 	auto trade = apps::TradePlay::create(tree, cache);
 	if (!trade) {
 		return failed(trade.error().message);
@@ -108,6 +113,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		frontierRecord->forget();
 		frontierScene.forget();
 		trade->forget();
+		evolution->forget();
 		cutIn->forget();
 		notices->forget();
 		poketch->forget();
@@ -147,6 +153,9 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 	// The field with the scripts' menus over it; the board takes the message box's place.
 	const auto fieldScene = [&]() -> rom::Result<render::Scene> {
 		const apps::Game &g = game;
+		if (evolution->screen()) {
+			return evolution->scene(*renderer);  // over whatever the battle left (evolution.md, In play)
+		}
 		// Both screens only the black backdrop (script-commands/300-399.md, Command 337); and the map closed by 504
 		// until 161, where the game would show what the script opens next (O135).
 		if (g.scripts().screensBlank || g.scripts().fieldClosed) {
@@ -456,7 +465,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 				confirm = false;
 			}
 			bool fieldStepped = false, menuStepped = false, battleStepped = false, shopStepped = false;
-			bool recordsStepped = false, towerStepped = false, frontierStepped = false;
+			bool recordsStepped = false, towerStepped = false, frontierStepped = false, evolutionStepped = false;
 			// Opened by 180; a state loaded without it closes it.
 			if (starter.has_value() != game.scripts().starterScreen) {
 				starter = game.scripts().starterScreen ? std::optional<apps::StarterScreen>(apps::StarterScreen{}) : std::nullopt;
@@ -486,6 +495,14 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 						leaveBattle(stepped.error().message);
 					}
 				}
+			} else if (auto evolved = evolution->step(game, battlePressed, controls->held()); !evolved || *evolved) {
+				// A member evolves after the battle: the field waits (evolution.md, In play).
+				if (!evolved) {
+					notices->tell(evolved.error().message, WentOn::Here, platform::Window::now());
+				}
+				battlePressed = {};
+				confirm = false;
+				evolutionStepped = true;
 			} else if (auto shopped = shop->step(game, battlePressed); !shopped || *shopped) {
 				// The mart has the frame: the field waits.
 				if (!shopped) {
@@ -575,6 +592,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 								  : swirlSound    ? std::span<const std::uint16_t>(kSwirl)
 								  : menuStepped   ? std::span<const std::uint16_t>(menus->sounds())
 								  : battleStepped ? std::span<const std::uint16_t>(battle->sounds())
+								  : evolutionStepped ? std::span<const std::uint16_t>(evolution->sounds())
 								  : shopStepped   ? std::span<const std::uint16_t>(shop->sounds())
 								  : recordsStepped ? std::span<const std::uint16_t>(records->sounds())
 								  : towerStepped   ? std::span<const std::uint16_t>(tower->sounds())
@@ -607,6 +625,12 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 					// The demo's music holds the field's, as a battle's does.
 					cue.battle = trade->screen()->music;
 					cue.cries.insert(cue.cries.end(), trade->cries().begin(), trade->cries().end());
+				}
+				if (evolutionStepped && evolution->screen()) {
+					// The scene's music holds the field's; none plays once B has stopped it.
+					cue.battle = evolution->music();
+					cue.paused = cue.paused || !cue.battle;
+					cue.cries.insert(cue.cries.end(), evolution->cries().begin(), evolution->cries().end());
 				}
 				if (battleStepped) {
 					apps::AudioCues::addBattleCries(game, battle->cries(), cue);
@@ -664,6 +688,7 @@ Ended runWindow(InWindow in, const rom::Image &image, const fs::Tree &tree, cach
 		frontierRecord->pictureEnded();
 		frontierScene.pictureEnded();
 		trade->pictureEnded();
+		evolution->pictureEnded();
 		cutIn->pictureEnded();
 		if (menus->creditsEnded() || apps::resetToTitle(game.scripts())) {
 			// The credits ended, or 477 2 reset the game after the Battle Tower's rest save: the game resets to the

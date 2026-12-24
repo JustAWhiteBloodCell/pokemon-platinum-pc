@@ -7,6 +7,7 @@
 #include "apps/play_types.h"
 #include "sim/contest_stage.h"
 #include "sim/distortion.h"
+#include "sim/evolution.h"
 #include "sim/legend_scene.h"
 #include "sim/scratch_cards.h"
 #include "sim/map_block.h"
@@ -131,12 +132,25 @@ public:
 	// there becomes 548's, with the move's PP, and 549 then gives 0; with none, nothing changes. Refused with no such
 	// screen open, or a member or slot past the party's.
 	[[nodiscard]] rom::Result<void> closeMoveLearn(std::optional<MoveLearnt> learnt);
+	// The evolution that is on (docs/re/evolution.md; wild().evolving), with the field held: B stops it; the member
+	// changes; the next move its new species learns at its level, none after the last, one it has no room for asked
+	// about until answered with the slot it takes or none; and its end, after which the next member's begins. Each is
+	// refused out of its turn.
+	void stopEvolution();
+	[[nodiscard]] rom::Result<void> evolve();
+	[[nodiscard]] rom::Result<std::optional<sim::evolution::Offer>> evolutionMove();
+	[[nodiscard]] rom::Result<void> answerEvolutionMove(std::optional<std::uint8_t> slot);
+	[[nodiscard]] rom::Result<void> endEvolution();
+	// Every evolution there is, with no scene: a move with no room for it is given up.
+	[[nodiscard]] rom::Result<void> evolveAtOnce();
 	// The moves `b` can relearn (script-commands/500-599.md, Commands 543, 545 and 547): its species' learnset entries
 	// at or below its level that it does not know, each once, in learnset order; empty for a species the data does not
 	// have. The game reads a form's own learnset; the engine reads the species', as it does for level-ups.
 	[[nodiscard]] std::vector<std::uint16_t> relearnable(const sim::battle::Battler &b) const;
 	// The moves' battle data (sim::battle::Data), which the move-learning screen shows.
 	[[nodiscard]] const std::vector<formats::move::Move> &moveData() const { return wildWorld_->battle.moves; }
+	// The species, moves and items battles read.
+	[[nodiscard]] const sim::battle::Data &battleData() const { return wildWorld_->battle; }
 	[[nodiscard]] const sim::machine::Table &machineMoves() const { return wildWorld_->machineMoves; }
 	// The Day Care's slots and waiting egg (play_day_care.cpp).
 	[[nodiscard]] const sim::day_care::DayCare &dayCare() const { return dayCare_; }
@@ -343,6 +357,10 @@ private:
 	// values, its held item and nickname.
 	[[nodiscard]] rom::Result<formats::PartyMember> tradedEntry(const sim::battle::Battler &b,
 															   const sim::trade::Traded &t) const;
+	// The next evolution of a member of `wild` that levelled in its last battle, if any.
+	void beginEvolution(sim::wild::State &wild) const;
+	// What evolving in play changed in `b`'s entry `m` (evolution.md, The saved entry); nothing if it did not evolve.
+	[[nodiscard]] rom::Result<void> evolvedEntry(formats::PartyMember &m, const sim::battle::Battler &b) const;
 	static constexpr std::uint16_t speciesNameBank = 412;
 	// The white-out, after a lost wild battle (see choose()) or asked by 235, on copies: the player wakes at `wild`'s
 	// respawn and its common script starts in place of any running script.
@@ -495,6 +513,8 @@ private:
 	std::vector<formats::trade::Record> trades_;  // fld_trade.narc's records, by trade
 	std::vector<std::uint16_t> tradeWanted_;      // each trade's wanted species, for 550 and 552
 	std::uint16_t boxHand_ = 0;  // move items' item in hand while 171's screen is open (docs/design/boxes.md)
+	bool evolutionScene_ = false;  // PlayOptions::evolutionScene
+	sim::evolution::Rules evolutions_;  // each species' evolutions and the places of three (evolution.md)
 	sim::form::Records formRecords_;  // the forms' own personal records (saves.md, Forms)
 	FrontierData frontierData_;  // the Battle Frontier's scenes, for 708
 	std::vector<std::uint16_t> regionalDex_;  // each species' regional Pokédex number, from pl_pokezukan.narc

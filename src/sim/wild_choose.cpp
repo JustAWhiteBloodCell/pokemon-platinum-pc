@@ -24,6 +24,9 @@ void endBattle(State &next) {
 	next.enemyMember = 0;
 	next.participants = 0;
 	next.shift = false;
+	if (next.last == Outcome::Lost) {
+		next.levelled = 0;
+	}
 	if (next.keptParty) {
 		next.party = std::move(*next.keptParty);
 		next.keptParty.reset();
@@ -257,6 +260,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			if (m == next.fighting) {
 				turn->gain = *gained;
 			}
+			if (gained->levels > 0) {
+				next.levelled = static_cast<std::uint8_t>(next.levelled | 1u << m);
+			}
 			turn->gains.push_back({.gain = std::move(*gained), .member = static_cast<std::uint8_t>(m)});
 		}
 		if (next.trainer != 0 && b.reserves > 0) {
@@ -408,6 +414,11 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 			next.party[next.doublesMembers[k]].friendship = *after;
 		}
 	}
+	for (const battle::Turn::MemberGain &g : turn->gains) {
+		if (g.gain.levels > 0) {
+			next.levelled = static_cast<std::uint8_t>(next.levelled | 1u << next.doublesMembers[g.battler / 2]);
+		}
+	}
 	// A foe sent in at the turn's end is seen (battle-doubles.md, Multi battles: a foe's replacement).
 	for (const std::uint8_t foe : {std::uint8_t{1}, std::uint8_t{3}}) {
 		if (d.battlers[foe].species != next.doubles->battlers[foe].species) {
@@ -426,6 +437,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 		next.last = Outcome::Lost;
 		const std::uint32_t lost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
 		next.money -= lost;
+		next.levelled = 0;
 	} else {
 		constexpr std::uint32_t moneyLimit = 999999;
 		// A multi battle pays both trainers' prizes (battle-doubles.md, Multi battles).

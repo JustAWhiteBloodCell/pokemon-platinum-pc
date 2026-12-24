@@ -164,6 +164,9 @@ rom::Result<void> Game::dayCareEntries(formats::Save &s) const {
 				}
 				m = *made;
 			}
+			if (auto evolved = evolvedEntry(m, b); !evolved) {
+				return evolved;
+			}
 			m.battle = {};
 			out.pokemon = m;
 			out.gained = slot->gained;
@@ -394,6 +397,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	if (wild_.battle) {
 		return fail("a battle is on: it cannot be saved");
 	}
+	if (wild_.evolving) {
+		return fail("a Pokémon is evolving: it cannot be saved");
+	}
 	formats::Save s = *startSave_;
 	s.zone = state_.zone;
 	s.previousZone = state_.previousZone;
@@ -486,19 +492,22 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 		const auto it = std::ranges::find(wild_.caught, personality, &sim::wild::Catch::personality);
 		return it == wild_.caught.end() ? nullptr : &*it;
 	};
-	// Each battler is the saved entry with the same personality and trainer id, taken once.
+	// Each battler is the saved entry with the same personality, trainer id and first species, taken once, but by a
+	// copy an evolution left (evolution.md, The copy).
 	std::vector<bool> used(startSave_->party.size());
 	s.party.clear();
 	for (const sim::battle::Battler &b : wild_.party) {
+		const std::uint16_t first = sim::evolution::firstSpecies(wild_.evolved, b);
+		const bool copy = sim::evolution::isCopy(wild_.evolved, b);
 		std::optional<std::size_t> found;
 		for (std::size_t i = 0; i < used.size() && !found; ++i) {
 			const formats::PartyMember &m = startSave_->party[i];
-			if (!used[i] && m.personality == b.personality && m.trainerId() == b.trainerId && m.species() == b.species) {
+			if ((copy || !used[i]) && m.personality == b.personality && m.trainerId() == b.trainerId && m.species() == first) {
 				found = i;
 			}
 		}
 		if (found) {
-			used[*found] = true;
+			used[*found] = used[*found] || !copy;
 			formats::PartyMember m = startSave_->party[*found];
 			update(m, b);
 			// A nickname given in play (187) goes in with the bit, which is clear when it is the species' name
@@ -520,6 +529,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 					return std::unexpected(hatched.error());
 				}
 			}
+			if (auto evolved = evolvedEntry(m, b); !evolved) {
+				return std::unexpected(evolved.error());
+			}
 			s.party.push_back(m);
 			continue;
 		}
@@ -528,6 +540,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 			formats::PartyMember m = *left;
 			std::ranges::copy(caughtTail, m.battle.begin() + kTailAt);
 			update(m, b);
+			if (auto evolved = evolvedEntry(m, b); !evolved) {
+				return std::unexpected(evolved.error());
+			}
 			s.party.push_back(m);
 			continue;
 		}
@@ -540,10 +555,17 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 		if (!m) {
 			return std::unexpected(m.error());
 		}
+		if (auto evolved = evolvedEntry(*m, b); !evolved) {
+			return std::unexpected(evolved.error());
+		}
 		s.party.push_back(*m);
 	}
 	// The ribbons 561 gave (script-commands/500-599.md, Commands 560, 561 and 563).
-	for (formats::PartyMember &m : s.party) {
+	for (std::size_t i = 0; i < s.party.size(); ++i) {
+		formats::PartyMember &m = s.party[i];
+		if (sim::evolution::isCopy(wild_.evolved, wild_.party[i])) {
+			continue;  // it has none of the evolved one's (evolution.md, The copy)
+		}
 		for (const script::RibbonKept &k : scripts_.ribbonsKept) {
 			if (const auto bit = script::ribbonBit(k.field); bit && k.personality == m.personality) {
 				const auto [section, at] = kRibbonWords[bit->run];
@@ -583,6 +605,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 			return std::unexpected(m.error());
 		}
 		update(*m, *b);
+		if (auto evolved = evolvedEntry(*m, *b); !evolved) {
+			return std::unexpected(evolved.error());
+		}
 		m->battle = {};
 		s.boxes[i] = *m;
 	}

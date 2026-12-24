@@ -301,6 +301,7 @@ int main(int argc, char **argv) {
 		args.options.newGame = newGame;
 		args.options.playOn = true;  // no battle stops at a rule not measured (sim/battle/play_on.h)
 		args.options.contestScreen = true;  // the field menus open it
+		args.options.evolutionScene = args.picture.empty() && args.benchSeconds == 0;  // the window shows it
 		if (!args.clockGiven && args.picture.empty() && args.keysAt.empty() && args.padPresses.empty() &&
 			args.quitAfter == 0 && args.benchSeconds == 0) {
 			hostClock(args.options);

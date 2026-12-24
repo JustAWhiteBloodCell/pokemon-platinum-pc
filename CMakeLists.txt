@@ -428,7 +428,8 @@ add_executable(rng_test tests/rng_test.cpp)
 target_link_libraries(rng_test PRIVATE pt_encounter pt_fs)
 add_test(NAME rng COMMAND rng_test)
 add_library(pt_wild STATIC src/sim/wild.cpp src/sim/wild_begin.cpp src/sim/wild_choose.cpp src/sim/wild_save.cpp
-	src/sim/bag.cpp src/sim/medicine.cpp src/sim/machine.cpp src/sim/form.cpp)
+	src/sim/bag.cpp src/sim/medicine.cpp src/sim/machine.cpp src/sim/form.cpp
+	src/sim/evolution.cpp)
 target_link_libraries(pt_wild PUBLIC pt_battle pt_boxes pt_encounter pt_fs pt_save)
 add_executable(wild_test tests/wild_test.cpp tests/wild_items_test.cpp tests/wild_kinds_test.cpp)
 target_link_libraries(wild_test PRIVATE pt_wild)
@@ -460,6 +461,10 @@ add_test(NAME machine COMMAND machine_test)
 add_executable(form_test tests/form_test.cpp)
 target_link_libraries(form_test PRIVATE pt_wild)
 add_test(NAME form COMMAND form_test)
+# Evolution after a battle (docs/re/evolution.md).
+add_executable(evolution_test tests/evolution_test.cpp)
+target_link_libraries(evolution_test PRIVATE pt_wild)
+add_test(NAME evolution COMMAND evolution_test)
 # The ROM remembered for a run without --rom (docs/design/release.md, The ROM).
 add_executable(rom_pick_test tests/rom_pick_test.cpp src/apps/rom_pick.cpp)
 target_include_directories(rom_pick_test PRIVATE src)
@@ -477,12 +482,12 @@ add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_zone_music.cpp s
 	src/apps/play_drawing.cpp src/apps/play_drawing_field.cpp src/apps/play_drawing_league.cpp src/apps/play_drawing_marks.cpp src/apps/play_message.cpp
 	src/apps/play_berries.cpp src/apps/play_party.cpp src/apps/play_contest.cpp
 	src/apps/play_save.cpp src/apps/play_watch.cpp src/apps/play_script.cpp src/apps/play_state.cpp src/apps/play_step.cpp src/apps/play_drop.cpp
-	src/apps/play_day_care.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
+	src/apps/play_day_care.cpp src/apps/evolution_game.cpp src/apps/play_boxes.cpp src/apps/box_screen.cpp
 	src/apps/play_distortion.cpp src/apps/play_map_block.cpp src/apps/play_frontier.cpp src/apps/play_facility.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_frontier pt_contest pt_berries pt_sim pt_wild pt_eggs pt_day_care pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
 add_executable(pt_play src/apps/pt_play.cpp src/apps/pt_play_args.cpp src/apps/pt_play_still.cpp src/apps/pt_play_title.cpp
 	src/apps/pt_play_window.cpp src/apps/rom_pick.cpp)
-target_link_libraries(pt_play PRIVATE pt_new_game pt_poketch_view pt_cut_in pt_intro_screen pt_naming_screen pt_title_screen pt_starter_screen pt_swirl_screen pt_battle_screen pt_field_menu pt_shop_screen pt_records_screen pt_frontier_view pt_trade_play pt_game_audio pt_play_core pt_play_notice pt_controls_screen pt_input pt_user pt_platform pt_rom)
+target_link_libraries(pt_play PRIVATE pt_new_game pt_poketch_view pt_cut_in pt_intro_screen pt_naming_screen pt_title_screen pt_starter_screen pt_swirl_screen pt_battle_screen pt_field_menu pt_shop_screen pt_records_screen pt_frontier_view pt_trade_play pt_evolution_play pt_game_audio pt_play_core pt_play_notice pt_controls_screen pt_input pt_user pt_platform pt_rom)
 # A new game's save as play writes it, for tools/harness/save_new_game_load.py (docs/re/new-game.md).
 add_executable(pt_new_save src/apps/pt_new_save.cpp)
 target_link_libraries(pt_new_save PRIVATE pt_play_core pt_new_game pt_rom)
@@ -701,6 +706,12 @@ add_test(NAME starter_screen COMMAND starter_screen_test)
 set_tests_properties(starter_screen PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
 add_library(pt_trade_play STATIC src/apps/trade_screen_play.cpp src/apps/trade_screen_drawing.cpp)
 target_link_libraries(pt_trade_play PUBLIC pt_trade_view pt_play_core)
+add_library(pt_evolution_play STATIC src/apps/evolution_play.cpp src/apps/evolution_screen.cpp src/apps/evolution_view.cpp)
+target_link_libraries(pt_evolution_play PUBLIC pt_play_core pt_battle_screen pt_menu_draw pt_assets)
+add_executable(evolution_play_test tests/evolution_play_test.cpp)
+target_link_libraries(evolution_play_test PRIVATE pt_evolution_play)
+target_compile_definitions(evolution_play_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME evolution_play COMMAND evolution_play_test)
 add_library(pt_shop_screen STATIC src/apps/shop_screen.cpp)
 target_link_libraries(pt_shop_screen PUBLIC pt_pocket_screen pt_mart pt_field_menu pt_menu_draw pt_play_core)
 add_executable(shop_screen_test tests/shop_screen_test.cpp)

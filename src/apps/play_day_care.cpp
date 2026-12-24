@@ -213,8 +213,9 @@ const formats::PartyMember *Game::savedEntry(const sim::battle::Battler &b) cons
 	if (!startSave_) {
 		return nullptr;
 	}
+	const std::uint16_t first = sim::evolution::firstSpecies(wild_.evolved, b);
 	const auto same = [&](const formats::PartyMember &m) {
-		return m.personality == b.personality && m.trainerId() == b.trainerId && m.species() == b.species;
+		return m.personality == b.personality && m.trainerId() == b.trainerId && m.species() == first;
 	};
 	for (const formats::DayCareSlot &s : startSave_->dayCare) {
 		if (s.pokemon && same(*s.pokemon)) {

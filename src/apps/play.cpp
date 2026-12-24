@@ -419,6 +419,12 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"the forms' records: " + forms.error().message});
 	}
 	game->formRecords_ = std::move(*forms);
+	auto evolutions = sim::evolution::readRules(image, game->wildWorld_->battle.species.size());
+	if (!evolutions) {
+		return std::unexpected(Error{"the evolutions: " + evolutions.error().message});
+	}
+	game->evolutions_ = std::move(*evolutions);
+	game->evolutionScene_ = options.evolutionScene;
 	for (std::uint8_t badges = 0; badges <= 8; ++badges) {
 		game->badgeMarts_.push_back(script::shopItems(code, arm9.ramAddress, script::Shop{true, 0},
 													  static_cast<std::uint8_t>((1u << badges) - 1)));

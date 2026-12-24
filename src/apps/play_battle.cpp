@@ -130,13 +130,16 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 			return started;
 		}
 	}
+	if (ended) {
+		beginEvolution(wild);
+	}
 	if (state.zone != state_.zone) {
 		script::zoneMusicStarts(scripts);
 	}
 	state_ = std::move(state);
 	scripts_ = std::move(scripts);
 	wild_ = std::move(wild);
-	return {};
+	return evolutionScene_ ? rom::Result<void>{} : evolveAtOnce();
 }
 
 rom::Result<void> Game::whiteOut(const sim::wild::State &wild, sim::FieldState &state,

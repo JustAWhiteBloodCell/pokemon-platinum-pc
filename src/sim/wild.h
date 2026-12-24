@@ -15,6 +15,7 @@
 #include "sim/battle.h"
 #include "sim/boxes.h"
 #include "sim/encounter.h"
+#include "sim/evolution_state.h"
 #include "sim/rng.h"
 #include "sim/traded.h"
 
@@ -141,6 +142,11 @@ struct State {
 	// While a Battle Frontier facility's battle is on (beginFacility): the player's own party, set aside while its
 	// copies fight in `party`.
 	std::optional<std::vector<battle::Battler>> keptParty;
+	// The members that gained a level in the battle and are not yet checked for evolution, a bit each; the one that
+	// evolves; and the evolutions made since the start (evolution.md, sim/evolution.h). A lost battle clears the first.
+	std::uint8_t levelled = 0;
+	std::optional<evolution::Evolving> evolving;
+	std::vector<evolution::Evolved> evolved;
 	bool operator==(const State &) const = default;
 };
 

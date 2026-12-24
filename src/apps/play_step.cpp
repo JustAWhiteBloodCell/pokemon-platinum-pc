@@ -54,7 +54,7 @@ rom::Result<void> Game::frame(const sim::FieldInput &input, bool confirm, bool h
 		passNew_ = down && !passHeld_;
 		passHeld_ = down;
 	}
-	if (wild_.battle || wild_.doubles) {
+	if (wild_.battle || wild_.doubles || wild_.evolving) {
 		heard_ = {};
 		return {};
 	}

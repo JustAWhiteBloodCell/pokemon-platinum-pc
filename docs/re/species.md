@@ -57,7 +57,8 @@ Levels 0 and 1 are zero; the rest rise strictly (`confirmed`). Records use table
 
 `poketool/personal/evo.narc` (FAT id 417): 508 members of 44 bytes: seven entries of 6 bytes (method, parameter,
 target species), then two zero bytes. Method 0 if and only if target 0; used entries come first; methods 0-26;
-targets are species ids (`confirmed`). What each method and its parameter mean is a `guess` for later.
+targets are species ids (`confirmed`). What each method and its parameter mean, and when a species
+evolves: [evolution.md](evolution.md).
 
 ## Learnsets
 

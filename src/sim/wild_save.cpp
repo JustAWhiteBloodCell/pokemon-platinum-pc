@@ -18,7 +18,7 @@ std::unexpected<Error> fail(std::string message) {
 }  // namespace
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 35;
+constexpr std::uint32_t kVersion = 36;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -96,6 +96,70 @@ Result<void> loadBoxes(Reader &r, boxes::Boxes &b) {
 		} else if (kind != static_cast<std::uint8_t>(SlotKind::Empty)) {
 			return fail("the wild state has a box slot of another kind");
 		}
+	}
+	return {};
+}
+
+// The members to check for evolution, the one that evolves (a byte says whether) and the evolutions made.
+void saveEvolutions(std::vector<std::uint8_t> &out, const State &s) {
+	put(out, s.levelled, 1);
+	const evolution::Evolving e = s.evolving.value_or(evolution::Evolving{});
+	put(out, s.evolving ? 1 : 0, 1);
+	put(out, e.member, 1);
+	put(out, e.from, 2);
+	put(out, e.to, 2);
+	put(out, e.method, 1);
+	put(out, e.changed ? 1 : 0, 1);
+	put(out, e.nextMove, 2);
+	put(out, e.asked ? 1 : 0, 1);
+	put(out, e.asked.value_or(0), 2);
+	put(out, s.evolved.size(), 2);
+	for (const evolution::Evolved &made : s.evolved) {
+		put(out, made.personality, 4);
+		put(out, made.trainerId, 4);
+		put(out, made.from, 2);
+		put(out, made.to, 2);
+		put(out, made.copy ? 1 : 0, 1);
+	}
+}
+
+Result<void> loadEvolutions(Reader &r, State &s) {
+	s.levelled = static_cast<std::uint8_t>(r.get(1));
+	const auto on = r.get(1);
+	evolution::Evolving e;
+	e.member = static_cast<std::uint8_t>(r.get(1));
+	e.from = static_cast<std::uint16_t>(r.get(2));
+	e.to = static_cast<std::uint16_t>(r.get(2));
+	e.method = static_cast<std::uint8_t>(r.get(1));
+	const auto changed = r.get(1);
+	e.nextMove = static_cast<std::uint16_t>(r.get(2));
+	const auto asked = r.get(1);
+	const auto move = static_cast<std::uint16_t>(r.get(2));
+	e.changed = changed == 1;
+	if (asked == 1) {
+		e.asked = move;
+	}
+	if (on > 1 || changed > 1 || asked > 1 || (on == 0 && e != evolution::Evolving{}) ||
+	    (on == 1 && (e.member >= s.party.size() || s.battle || s.doubles || (e.asked && !e.changed))) ||
+	    s.levelled >> partyLimit != 0) {
+		return fail("the wild state has a damaged evolution");
+	}
+	if (on == 1) {
+		s.evolving = e;
+	}
+	const auto made = r.get(2);
+	for (std::uint64_t i = 0; i < made && !r.cut; ++i) {
+		evolution::Evolved v;
+		v.personality = static_cast<std::uint32_t>(r.get(4));
+		v.trainerId = static_cast<std::uint32_t>(r.get(4));
+		v.from = static_cast<std::uint16_t>(r.get(2));
+		v.to = static_cast<std::uint16_t>(r.get(2));
+		const auto copy = r.get(1);
+		if (copy > 1) {
+			return fail("the wild state has a damaged evolution");
+		}
+		v.copy = copy == 1;
+		s.evolved.push_back(v);
 	}
 	return {};
 }
@@ -190,6 +254,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	for (const battle::Battler &b : s.keptParty.value_or(std::vector<battle::Battler>{})) {
 		battle::saveBattler(out, b);
 	}
+	saveEvolutions(out, s);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -347,6 +412,9 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 			}
 			s.keptParty->push_back(*b);
 		}
+	}
+	if (auto evolutions = loadEvolutions(r, s); !evolutions) {
+		return std::unexpected(evolutions.error());
 	}
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
