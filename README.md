@@ -23,7 +23,6 @@ from a new game has played the first 24 places, to Eterna City.
 - In Veilstone's gym the stacks of bags do not break, so you cannot reach the leader (seen in play).
 - Water has no wild Pokémon.
 - The boat from Canalave City to Iron Island does not leave, so the story stops at the library's door (seen in play).
-- Lake Verity and Lake Acuity cannot be entered when the story sends you there (seen in play).
 - After Giratina's battle in the Distortion World, the way out does not appear until you enter the place again (seen in
   play).
 - A battle with one of 13 species whose picture is not drawn, Shellos and Giratina among them, is over as it begins.

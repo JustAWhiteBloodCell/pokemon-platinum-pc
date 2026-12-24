@@ -3,7 +3,7 @@
 -- harness has shown and which are still guesses is in field-movement.md.
 --
 -- The world answers through host functions (src/sim/field.cpp): permission(zone, x, z), height(zone, x, z, y),
--- rise(zone, x, z, y, way), zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp),
+-- rise(zone, x, z, y, way), zone_at(zone, x, z), warp_at(zone, x, z, from), warp_zone/warp_arrival/warp_x/warp_z(zone, warp),
 -- is_water(behaviour, on_bridge),
 -- gym_blocks(zone, x, z, count), walkway_blocks(x, z, walkways), canalave_blocks(x, z, y).
 
@@ -87,8 +87,9 @@ local function warp_on(zone, x, z, input)
 	for w = 0, MOVED - 1 do
 		if input["moved" .. w] == tile then return w end
 	end
-	local w = warp_at(zone, x, z)
-	if w ~= NONE and w < MOVED and input["moved" .. w] ~= NONE then return NONE end
+	-- A warp moved away is passed over: the zone's next one on the tile, if any, is the tile's.
+	local w = warp_at(zone, x, z, 0)
+	while w ~= NONE and w < MOVED and input["moved" .. w] ~= NONE do w = warp_at(zone, x, z, w + 1) end
 	return w
 end
 

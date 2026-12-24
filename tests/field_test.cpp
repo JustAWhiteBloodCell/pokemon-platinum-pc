@@ -545,6 +545,7 @@ int main() {
 	sideWalls();
 	snowpointGym();
 	raisedPeople();
+	sharedWarpTiles();
 	romBridges();
 	doors();
 	saveAndLoad();

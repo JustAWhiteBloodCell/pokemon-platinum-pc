@@ -465,7 +465,10 @@ takes those on the others on stepping onto the tile (`guess`, question 8), and n
 0. A warp a script moved (394) follows the same rule at its new tile (`guess`). A blocked tile (bit 15) is entered
 only while a warp stands on it, so a warp moved away closes its old tile: `confirmed` by
 `tools/harness/field_signs.py` at Valley Windworks' door (zone 200, (243, 654), 0x8069), whose level script moves the
-warp away until the door opens (flag 271): with up held from (243, 655), the player stays there.
+warp away until the door opens (flag 271): with up held from (243, 655), the player stays there. Where several warps
+stand on a tile, one moved away is passed over and the next opens: `confirmed` by `tools/harness/warp_shared_tile.py` at
+Lake Verity's front (zone 334, (80, 843)), which leads to zone 311, and to 312 once the entry script has moved warps 0
+and 1 away (flag 318).
 
 ### Out of a door
 

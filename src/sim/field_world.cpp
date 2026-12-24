@@ -261,12 +261,12 @@ Result<std::int64_t> FieldWorld::zoneAt(std::uint16_t zone, std::int32_t x, std:
 	return (*g)->zones[at->cell];
 }
 
-Result<std::int64_t> FieldWorld::warpAt(std::uint16_t zone, std::int32_t x, std::int32_t z) {
+Result<std::int64_t> FieldWorld::warpAt(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int64_t from) {
 	auto w = warpsOf(zone);
 	if (!w) {
 		return std::unexpected(w.error());
 	}
-	for (std::size_t i = 0; i < (*w)->size(); ++i) {
+	for (std::size_t i = from < 0 ? 0 : static_cast<std::size_t>(from); i < (*w)->size(); ++i) {
 		if ((**w)[i].x == x && (**w)[i].z == z) {
 			return static_cast<std::int64_t>(i);
 		}

@@ -2,6 +2,9 @@
 
 #include "field_test_parts.h"
 
+#include <format>
+#include <map>
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -279,4 +282,95 @@ void raisedPeople() {
 		auto talked = world.talk(s, scripts, *files);
 		PT_CHECK(talked && *talked == (floor == kTop));
 	}
+}
+
+// Tiles with several warps (tools/harness/warp_shared_tile.py: zone 334's (80, 843) leads to zone 311, and to 312 once its
+// entry script has moved warps 0 and 1 away). On every such tile of the ROM that a press from beside it, or off it, takes,
+// the first warp answers, and with the ones before it moved away each later one does.
+void sharedWarpTiles() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr)
+		return;
+	auto image = rom::Image::load(path);
+	auto source = image ? sim::romFieldSource(*image) : std::unexpected(image.error());
+	PT_CHECK(source.has_value());
+	if (!source)
+		return;
+	sim::FieldWorld world(std::move(*source));
+	auto field = sim::Field::load(rulesFolder(), world);
+	PT_CHECK(field.has_value());
+	if (!field)
+		return;
+	struct Way {
+		FieldInput pad;
+		Facing facing;
+		std::int32_t dx, dz;
+	};
+	const std::array ways{Way{up, Facing::Up, 0, -1}, Way{down, Facing::Down, 0, 1}, Way{left, Facing::Left, -1, 0},
+						  Way{right, Facing::Right, 1, 0}};
+	// Where a press `way` from the tile leads with the first `gone` warps of the tile moved away; none if to no other zone.
+	const auto leads = [&](std::uint16_t zone, std::int32_t x, std::int32_t z, const Way &way,
+						   std::span<const std::uint16_t> gone) -> std::optional<std::uint16_t> {
+		constexpr int kWalkFrames = 100;
+		FieldState s{zone, x, z, 0, way.facing, Motion::Stand, 0, 0, 1};
+		if (!world.enter(s)) {
+			return std::nullopt;
+		}
+		s.people.clear();
+		for (const std::uint16_t w : gone) {
+			s.movedWarps.push_back({w, 0, 0});
+		}
+		for (int frame = 0; frame < kWalkFrames; ++frame) {
+			auto next = field->step(s, way.pad);
+			if (!next) {
+				return std::nullopt;
+			}
+			s = *next;
+			if (s.zone != zone) {
+				return s.zone;
+			}
+		}
+		return std::nullopt;
+	};
+	constexpr std::uint16_t kZones = 593;
+	int tiles = 0, taken = 0;
+	for (std::uint16_t zone = 0; zone < kZones; ++zone) {
+		std::map<std::array<std::int32_t, 2>, std::vector<std::uint16_t>> on;
+		for (std::int64_t w = 0; auto warp = world.warp(zone, w); ++w) {
+			on[{warp->x, warp->z}].push_back(static_cast<std::uint16_t>(w));
+		}
+		for (const auto &[at, warps] : on) {
+			if (warps.size() < 2) {
+				continue;
+			}
+			++tiles;
+			std::vector<std::uint16_t> zones;
+			for (const std::uint16_t w : warps) {
+				zones.push_back(world.warp(zone, w)->zone);
+			}
+			std::string line = std::format("zone {} ({}, {})", zone, at[0], at[1]);
+			bool any = false;
+			for (std::size_t w = 0; w < ways.size() * 2 && !any; ++w) {
+				const Way &way = ways[w % ways.size()];
+				const bool onto = w < ways.size();
+				const std::int32_t x = at[0] - (onto ? way.dx : 0), z = at[1] - (onto ? way.dz : 0);
+				if (leads(zone, x, z, way, {}) != zones[0]) {
+					continue;
+				}
+				any = true;
+				for (std::size_t gone = 0; gone < warps.size(); ++gone) {
+					const auto to = leads(zone, x, z, way, std::span(warps).first(gone));
+					line += std::format(" {}", to.value_or(0));
+					PT_CHECK(to == zones[gone]);
+				}
+				PT_CHECK(leads(zone, x, z, way, warps) == std::nullopt);
+			}
+			taken += any;
+			std::printf("field_test: %s%s\n", line.c_str(), any ? "" : ": no press takes it");
+		}
+	}
+	std::printf("field_test: %d tiles with several warps, %d taken\n", tiles, taken);
+	PT_CHECK(taken > 0);
+	const auto lake = leads(334, 80, 844, ways[0], std::array<std::uint16_t, 2>{0, 1});
+	PT_CHECK(lake == 312);
 }

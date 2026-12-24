@@ -126,7 +126,7 @@ std::vector<lua::HostFunction> FieldWorld::hostFunctions() {
 			 return walls && walls(tileArg(a[2]), tileArg(a[0]), tileArg(a[1])) ? 1 : 0;
 		 }},
 		{"zone_at", 3, [=, this](Args a) { return toLua(zoneAt(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]))); }},
-		{"warp_at", 3, [=, this](Args a) { return toLua(warpAt(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]))); }},
+		{"warp_at", 4, [=, this](Args a) { return toLua(warpAt(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]), a[3])); }},
 		{"warp_zone", 2, [=](Args a) { return warpField(a, WarpZone); }},
 		{"warp_arrival", 2, [=](Args a) { return warpField(a, WarpArrival); }},
 		{"warp_x", 2, [=](Args a) { return warpField(a, WarpX); }},

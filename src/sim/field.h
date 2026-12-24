@@ -627,8 +627,8 @@ public:
 	// The first prop of `models` in the blocks around the tile, on any tile, as 587 finds the PC (Commands 587-589).
 	Result<std::optional<script::PropAt>> propNear(std::uint16_t zone, std::int32_t x, std::int32_t z,
 												   std::span<const std::uint32_t> models);
-	// The zone's warp on the tile, or `none`.
-	Result<std::int64_t> warpAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
+	// The zone's first warp on the tile from warp `from` on, or `none`: a tile may have several (field-movement.md, Warps).
+	Result<std::int64_t> warpAt(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int64_t from = 0);
 	Result<formats::Warp> warp(std::uint16_t zone, std::int64_t index);
 	// The zone's people as placed by its event file: standing, facing as the event says, on the ground nearest the
 	// event's height. A person whose event flag is set in `scripts` is not placed; a look that names a saved

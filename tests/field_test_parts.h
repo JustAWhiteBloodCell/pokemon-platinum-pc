@@ -36,6 +36,7 @@ void snowballs();
 void sideWalls();
 void snowpointGym();
 void raisedPeople();
+void sharedWarpTiles();
 void bicycle();
 void facingTiles();
 void facingFurniture();
