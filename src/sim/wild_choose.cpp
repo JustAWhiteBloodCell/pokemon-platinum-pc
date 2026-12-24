@@ -225,7 +225,8 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			return std::unexpected(r.error());
 		}
 		next.last = Outcome::Caught;
-	} else if (out.hp == 0 && b.battlers[1].hp != 0) {  // both down: Perish Song's (battle-moves.md, Perish Song)
+	} else if (out.hp == 0 && (b.battlers[1].hp != 0 || (b.reserves > 0 && !lead(next)))) {
+		// both down: Perish Song's (battle-moves.md, Perish Song)
 		if (lead(next)) {
 			next.battle = std::move(b);  // waiting for the player to send another in
 			state = std::move(next);
@@ -278,7 +279,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			for (std::size_t m = 0; m < next.party.size(); ++m) {
 				another = another || (m != next.fighting && battle::able(next.party[m]));
 			}
-			next.switchOffered = next.shift && another;
+			next.switchOffered = next.shift && another && out.hp > 0;
 			next.battle = std::move(b);
 			state = std::move(next);
 			return turn;

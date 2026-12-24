@@ -2,6 +2,7 @@
 // after a hit, and one target of a damaging move (battle.md, A move's draws).
 
 #include "sim/battle/effects_internal.h"
+#include "sim/battle/play_on.h"
 
 #include <algorithm>
 #include <array>
@@ -142,7 +143,9 @@ Result<void> knockedOut(BattleState &s, std::uint8_t target, const Data &data, T
 		return {};
 	}
 	if (foe.ability == raw(Ability::Aftermath)) {
-		return fail("battle: a faint with Aftermath is not played");  // battle.md, Abilities
+		if (auto r = unmeasured(data, "battle: a faint with Aftermath is not played"); !r) {
+			return r;
+		}  // battle.md, Abilities
 	}
 	if (target % 2 == 0 && !(s.multi && target == 2)) {
 		// The foe measured is a fixed one: battler 1, or in a double battle battler 3 when its level is higher;

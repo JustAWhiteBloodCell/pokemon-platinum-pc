@@ -48,6 +48,9 @@ struct PlayOptions {
 	std::uint16_t previousZone = 0;  // as sim::FieldState's, from the save
 	formats::LocationRecord returnPoint{};  // as sim::FieldState's, from the save
 	bool fastGear = false;
+	// A battle goes on where a rule is not measured (sim/battle/play_on.h): for pt_play only. Tests and tools leave it
+	// off, so that they see each refusal.
+	bool playOn = false;
 	std::uint16_t registered = 0;  // the item on Y, from the save
 	std::optional<std::array<std::int32_t, 2>> at;  // a tile; by default the zone's first warp
 	std::uint16_t look = 0;  // the player's character, by the look table: 0 the boy, 263 the girl

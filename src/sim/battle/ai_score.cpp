@@ -2,6 +2,7 @@
 // (battle.md, The enemy's choice).
 
 #include "sim/battle/ai_internal.h"
+#include "sim/battle/play_on.h"
 
 #include <algorithm>
 #include <array>
@@ -139,22 +140,43 @@ constexpr std::array<FlagUnit, 11> kFlagUnits{scoreBasic,   scoreAttack,  scoreE
                                              scoreRisky,   scoreStatus,  scoreNothing, scoreStrongest,
                                              scoreNothing, scoreFlag9,   scoreSetupList};
 
+// The estimate with playing on where the true one is not measured: no abilities, items or stages; 0 if that is not
+// either.
+std::uint16_t plainEstimate(const Scoring &c, Battler user, const Move &m) {
+	if (!c.data.playOn || !c.data.playOn->plain) {
+		return 0;
+	}
+	Battler target = c.target;
+	for (Battler *b : {&user, &target}) {
+		b->ability = 0;
+		b->item = 0;
+		b->stages.fill(kNeutralStage);
+	}
+	Move plain = m;
+	plain.effect = raw(Effect::PlainDamage);
+	return aiEstimate(user, target, plain, *c.data.playOn->plain, 0, 0, {}, Weather::None, c.targetPartner != nullptr)
+		.value_or(0);
+}
+
 // The damage estimates of the moves, the best of them, and flag 7's strongest, which beats the partner's moves too
 // (battle.md, Flag 7 and Quick Attack).
 Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags) {
 	for (std::size_t s = 0; s < c.moves.size(); ++s) {
 		if (c.moves[s] != nullptr && c.moves[s]->effect == Effect::Psywave && c.targetPartner != nullptr) {
-			return fail("battle: the trainer AI with Psywave in a double battle is not measured");
+			if (auto r = unmeasured(c.data,
+			                         "battle: the trainer AI with Psywave in a double battle is not measured"); !r) {
+				return r;
+			}
 		}
 		if (c.moves[s] != nullptr && aiDamaging(*c.moves[s])) {
 			const Move used = sported(charged(*c.moves[s], c.self), c.sports);
 			auto d = aiEstimate(c.self, c.target, used, c.data, c.selfSpeed, c.targetSpeed, c.targetScreens,
 			                    c.acting, c.targetPartner != nullptr);
-			if (!d) {
+			if (!d && !past(c.data, d.error())) {
 				return std::unexpected(d.error());
 			}
-			c.estimated[s] = *d;
-			c.best = std::max(c.best, *d);
+			c.estimated[s] = d.value_or(plainEstimate(c, c.self, used));
+			c.best = std::max(c.best, c.estimated[s]);
 		}
 	}
 	c.strongest = c.best;
@@ -168,26 +190,34 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 			continue;
 		}
 		if ((*m)->effect == Effect::Psywave) {
-			return fail("battle: the trainer AI beside a partner's Psywave is not measured");
+			if (auto r = unmeasured(c.data, "battle: the trainer AI beside a partner's Psywave is not measured"); !r) {
+				return r;
+			}
 		}
 		if ((*m)->effect == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
-			return fail(std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id));
+			if (auto r = unmeasured(c.data,
+			    std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id)); !r) {
+				return r;
+			}
 		}
 		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
 			// Natural Gift at its berry's power and type, as for the AI's own moves (battle-moves.md, Natural Gift).
 			const Move used = sported(charged(hidden(gifted(**m, *partner, c.data.gifts), *partner), *partner), c.sports);
 			auto d = aiEstimate(*partner, c.target, used, c.data, c.partnerSpeed, c.targetSpeed, c.targetScreens,
 			                    c.acting, c.targetPartner != nullptr);
-			if (!d) {
+			if (!d && !past(c.data, d.error())) {
 				return std::unexpected(d.error());
 			}
-			c.strongest = std::max(c.strongest, *d);
+			c.strongest = std::max(c.strongest, d.value_or(plainEstimate(c, *partner, used)));
 		}
 	}
 	if (aiFlag::has(flags, aiFlag::Bit::Strongest) && c.best == 0) {
 		for (const Move *m : c.moves) {
 			if (m != nullptr && statChange(*m) && !statLowering(*m)) {
-				return fail("battle: trainer AI flag 7 with only status moves is not measured");  // O90
+				if (auto r = unmeasured(c.data,
+				                         "battle: trainer AI flag 7 with only status moves is not measured"); !r) {
+					return r;
+				}  // O90
 			}
 		}
 	}
@@ -220,7 +250,10 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	};
 	if (aiFlag::has(flags, aiFlag::Bit::Expert) &&
 	    (sunSped(&self) || sunSped(&target) || sunSped(partner) || sunSped(targetPartner))) {
-		return fail("battle: trainer AI flag 2 beside Chlorophyll in sun or Swift Swim in rain is not measured");
+		if (auto r = unmeasured(data,
+		    "battle: trainer AI flag 2 beside Chlorophyll in sun or Swift Swim in rain is not measured"); !r) {
+			return std::unexpected(r.error());
+		}
 	}
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
 		if (self.moves[s] == 0) {
@@ -240,7 +273,8 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			continue;
 		}
 		c.own[s] = hidden(gifted(**m, self, data.gifts), self);
-		if (auto r = measured(self, target, self.moves[s], c.own[s], flags, data, lasting); !r) {
+		if (auto r = measured(self, target, self.moves[s], c.own[s], flags, data, lasting);
+		    !r && !past(data, r.error())) {
 			return std::unexpected(r.error());
 		}
 		c.moves[s] = &c.own[s];
@@ -254,12 +288,19 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			continue;
 		}
 		if (flag >= kFlagUnits.size()) {
-			return fail(std::format("battle: trainer AI flag {} is not measured", flag));
+			if (auto r = unmeasured(data, std::format("battle: trainer AI flag {} is not measured", flag)); !r) {
+				return std::unexpected(r.error());
+			}
+			continue;
 		}
 		for (std::size_t s = 0; s < c.moves.size(); ++s) {
 			if (c.moves[s] != nullptr) {
+				const int before = c.score[s];
 				if (auto r = kFlagUnits[flag](c, s, *c.moves[s]); !r) {
-					return std::unexpected(r.error());
+					if (!past(data, r.error())) {
+						return std::unexpected(r.error());
+					}
+					c.score[s] = before;  // with playing on, the flag says nothing of the move
 				}
 			}
 		}

@@ -4,6 +4,7 @@
 #include <bit>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <format>
 #include <map>
@@ -31,6 +32,7 @@
 #include "sim/options.h"
 #include "sim/trade.h"
 #include "apps/play_parts.h"
+#include "sim/battle/play_on.h"
 
 namespace pt::apps {
 
@@ -226,6 +228,13 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	auto wild = sim::wild::readWorld(image);
 	if (!wild) {
 		return std::unexpected(Error{"wild encounters: " + wild.error().message});
+	}
+	if (options.playOn) {
+		sim::battle::playOnIn(wild->battle, [told = std::set<std::string>{}](const std::string &rule) mutable {
+			if (told.insert(rule).second) {
+				std::fprintf(stderr, "pt_play: played on past: %s\n", rule.c_str());
+			}
+		});
 	}
 	game->wildWorld_ = std::make_unique<const sim::wild::World>(std::move(*wild));
 	auto distortion = sim::distortion::readTables(image);

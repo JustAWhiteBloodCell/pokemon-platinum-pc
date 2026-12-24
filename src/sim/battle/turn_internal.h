@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 
+#include "sim/battle/play_on.h"
 #include "sim/battle/turn.h"
 
 namespace pt::sim::battle {
@@ -16,6 +17,12 @@ void opening(BattleState &state);
 void openAction(BattleState &state);
 void afterMove(BattleState &state, std::uint8_t who, std::size_t from, const Data &data, Turn &turn);
 bool faintEnds(BattleState &state);
+Result<void> acts(BattleState &state, std::uint8_t who, const Choice &choice, const Data &data,
+                  const std::array<std::uint8_t, 4> &order, Turn &turn);
+std::uint8_t playerSlot(const BattleState &s, std::uint8_t b, std::uint8_t slot, const Data &data);
+bool sideOut(const BattleState &state);
+bool anyAllowed(const BattleState &s, std::uint8_t b, const Data &data);
+std::uint8_t allowed(const BattleState &s, std::uint8_t b, const Choice &c, const Data &data);
 void moveAtNothing(BattleState &state, std::uint8_t who, const Choice &choice, Turn &turn);
 Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn);
 Result<void> playable(const Battler &b, const Data &data, bool doubles);
@@ -26,9 +33,9 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input, const Data &data);
 Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &data);
 Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &data);
-Result<void> weatherStep(BattleState &state, Turn &turn);
-Result<void> uproarStep(BattleState &state, const Turn &turn);
-Result<void> rampageStep(BattleState &state, const Turn &turn);
+Result<void> weatherStep(BattleState &state, const Data &data, Turn &turn);
+Result<void> uproarStep(BattleState &state, const Data &data, const Turn &turn);
+Result<void> rampageStep(BattleState &state, const Data &data, const Turn &turn);
 Result<void> drowsyStep(BattleState &state, const Data &data);
 Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &turn);
 Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const std::array<std::uint8_t, 4> &order);

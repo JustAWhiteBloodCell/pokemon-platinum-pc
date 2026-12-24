@@ -299,6 +299,7 @@ int main(int argc, char **argv) {
 			args.options.saveFile = saveBytes;
 		}
 		args.options.newGame = newGame;
+		args.options.playOn = true;  // no battle stops at a rule not measured (sim/battle/play_on.h)
 		args.options.contestScreen = true;  // the field menus open it
 		if (!args.clockGiven && args.picture.empty() && args.keysAt.empty() && args.padPresses.empty() &&
 			args.quitAfter == 0 && args.benchSeconds == 0) {

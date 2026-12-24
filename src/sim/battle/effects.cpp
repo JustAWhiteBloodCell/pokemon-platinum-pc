@@ -1,4 +1,5 @@
 #include "sim/battle/effects_internal.h"
+#include "sim/battle/play_on.h"
 
 #include <algorithm>
 #include <array>
@@ -282,9 +283,11 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	Battler &self = state.battlers[who];
 	const bool struggling = choice.slot == kStruggleSlot;
 	if (struggling && (state.encored[who] != 0 || state.count != 2)) {
-		return fail("battle: Struggle under Encore or in a double battle is not measured");
+		if (auto r = unmeasured(data, "battle: Struggle under Encore or in a double battle is not measured"); !r) {
+			return r;
+		}
 	}
-	if (state.encored[who] != 0) {
+	if (state.encored[who] != 0 && !struggling) {
 		choice.slot = state.encoreSlot[who];  // Encore, even one that landed this turn, holds the slot (battle.md)
 	}
 	const std::uint16_t id = moveIn(self, choice.slot);

@@ -2,6 +2,7 @@
 // test; The trainer's next Pokémon).
 
 #include "sim/battle/ai_internal.h"
+#include "sim/battle/play_on.h"
 
 #include <algorithm>
 #include <array>
@@ -372,9 +373,14 @@ Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::op
                                    std::optional<std::uint16_t> *itemUsed) {
 	// `guess`: before the switch and item tests too (battle.md, The AI's seen moves)
 	see(state, 0);
+	const Lcg before = state.rng;
 	auto tested = switchTest(state, data);
 	if (!tested) {
-		return std::unexpected(tested.error());
+		if (!past(data, tested.error())) {
+			return std::unexpected(tested.error());
+		}
+		state.rng = before;
+		tested = Decision{};  // with playing on it stays in
 	}
 	if (*tested) {
 		if (switchTo == nullptr) {
@@ -389,14 +395,18 @@ Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::op
 	}
 	if (bag) {
 		auto item = trainerItem(state, data);
-		if (!item) {
+		if (!item && !past(data, item.error())) {
 			return std::unexpected(item.error());
 		}
-		if (*item) {
+		if (item && *item) {
 			*itemUsed = *item;
 			return 0;  // no move: no draws
 		}
 	}
+	return trainerMove(state, data);
+}
+
+Result<std::uint8_t> trainerMove(BattleState &state, const Data &data) {
 	if (struggles(state.battlers[1])) {
 		return kStruggleSlot;  // no move to score: no draw (battle-moves.md, Struggle)
 	}
@@ -529,7 +539,7 @@ Result<std::size_t> nextMember(std::span<const Battler> party, const Battler &fa
 }
 
 Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
-	if (auto r = unblocked(state, 1); !r) {
+	if (auto r = unblocked(state, 1); !r && !past(data, r.error())) {
 		return std::unexpected(r.error());
 	}
 	if (state.kind == Kind::Trainer) {
@@ -537,7 +547,10 @@ Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
 	}
 	const Battler &self = state.battlers[1];
 	if (state.taunted[1] != 0 || state.disabled[1] != 0 || (self.condition & kTormented) != 0) {
-		return fail("battle: a taunted, disabled or tormented wild Pokémon's choice is not measured");
+		if (auto r = unmeasured(data,
+		    "battle: a taunted, disabled or tormented wild Pokémon's choice is not measured"); !r) {
+			return std::unexpected(r.error());
+		}
 	}
 	std::array<std::uint8_t, 4> slots{};
 	std::uint8_t count = 0;

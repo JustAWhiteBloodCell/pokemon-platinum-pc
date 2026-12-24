@@ -397,6 +397,7 @@ target_compile_definitions(field_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}
 add_test(NAME field COMMAND field_test)
 # The battle engine, by module (docs/design/battle-engine.md; docs/re/battle.md).
 add_library(pt_battle STATIC src/sim/battle/state.cpp src/sim/battle/data.cpp src/sim/battle/damage.cpp
+	src/sim/battle/play_on.cpp
 	src/sim/battle/party.cpp src/sim/battle/effects.cpp src/sim/battle/effects_status.cpp
 	src/sim/battle/effects_field.cpp src/sim/battle/effects_hit.cpp src/sim/battle/effects_touch.cpp src/sim/battle/effects_power.cpp
 	src/sim/battle/effects_damage.cpp src/sim/battle/effects_conditions.cpp src/sim/battle/ai_items.cpp src/sim/battle/effects_copying.cpp
@@ -431,6 +432,9 @@ target_link_libraries(pt_wild PUBLIC pt_battle pt_boxes pt_encounter pt_fs pt_sa
 add_executable(wild_test tests/wild_test.cpp tests/wild_items_test.cpp tests/wild_kinds_test.cpp)
 target_link_libraries(wild_test PRIVATE pt_wild)
 add_test(NAME wild COMMAND wild_test)
+add_executable(battle_play_on_test tests/battle_play_on_test.cpp)
+target_link_libraries(battle_play_on_test PRIVATE pt_wild)
+add_test(NAME battle_play_on COMMAND battle_play_on_test)
 add_executable(frontier_battle_test tests/frontier_battle_test.cpp)
 target_link_libraries(frontier_battle_test PRIVATE pt_wild pt_frontier)
 add_test(NAME frontier_battle COMMAND frontier_battle_test)

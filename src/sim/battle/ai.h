@@ -93,6 +93,8 @@ struct Lasting {
                                                  std::optional<std::size_t> *switchTo,
                                                  std::optional<std::uint16_t> *itemUsed = nullptr);
 
+// The last part of it: the move, with no switch-out test and no item.
+[[nodiscard]] Result<std::uint8_t> trainerMove(BattleState &state, const Data &data);
 // The trainer's bag item for this turn (battle.md, The trainer's items), with no switch: slot k past the first
 // is looked at only once its party's living count is at most its size at the start - k + 1; each slot whose
 // test passes is spent, the last of them used. No draws.

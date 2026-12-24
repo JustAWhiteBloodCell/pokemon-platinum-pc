@@ -17,17 +17,15 @@ from a new game has played the first 24 places, to Eterna City.
 
 - The story stops at Route 208, before Hearthome City: its first bridge counts as water and cannot be crossed. Further on,
   the plank bridge on Route 210 closes the way to Celestic Town (both seen in play).
-- Many trainer battles from Hearthome City on can refuse every choice; the fifth refusal in a row ends the battle, not
-  won. It depends on your party: in 26 battles the story needs, tried 50 times each, one party met it in 66% of the
-  tries and another in 18%. The battles beside a partner, in Veilstone's warehouse and at Spear Pillar, always did.
-- Fly is refused in any battle (seen in play).
+- Where a battle rule is not measured yet, mostly from Hearthome City on, the battle goes on by a simpler one than the
+  game's: a move may do only its damage, as Fly does, and a trainer may choose otherwise.
 - A battle with two trainers at once is not made when you have no companion: they let you pass. The story needs the
   one at Spear Pillar.
 - Water has no wild Pokémon. In Canalave's gym you cannot talk to Byron, who stands at the wrong height (seen in play).
 - The boat from Canalave City to Iron Island does not leave, so the story stops at the library's door (seen in play).
 - Lake Verity and Lake Acuity cannot be entered when the story sends you there (seen in play).
-- Giratina's battle in the Distortion World cannot be finished: its own move has no rule yet. After it, the way out does
-  not appear until you enter the place again (seen in play).
+- After Giratina's battle in the Distortion World, the way out does not appear until you enter the place again (seen in
+  play).
 - A battle with one of 13 species whose picture is not drawn, Shellos and Giratina among them, is over as it begins.
 - The script of a Day Care that takes your last party member ends early.
 - A Super Contest does not start: you are put back where you entered it.

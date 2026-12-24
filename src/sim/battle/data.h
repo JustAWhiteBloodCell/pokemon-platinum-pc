@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -13,6 +14,8 @@
 
 // The ROM data a battle reads, and how the engine sorts move records (docs/design/battle-engine.md).
 namespace pt::sim::battle {
+
+struct PlayOn;  // play_on.h
 
 // The ROM's data a battle reads: move records by id and the type table (moves.md).
 struct Data {
@@ -41,6 +44,8 @@ struct Data {
 	// By item: its 18 party-use bytes, all 0 for an item not used on a party member (items.md, Party use; battle.md,
 	// The trainer's items).
 	std::vector<std::array<std::uint8_t, 18>> partyUse;
+	// Play goes on where a rule is not measured (play_on.h); none: such a turn is refused.
+	std::shared_ptr<const PlayOn> playOn;
 };
 
 // The tables readData takes from the game's code, by their offset there (battle.md, Prize money; Losing; trainers.md,

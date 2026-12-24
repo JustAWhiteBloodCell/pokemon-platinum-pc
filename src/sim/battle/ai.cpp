@@ -1,4 +1,5 @@
 #include "sim/battle/ai_internal.h"
+#include "sim/battle/play_on.h"
 
 #include <algorithm>
 #include <array>
@@ -59,9 +60,11 @@ Result<Aim> bestAgainst(BattleState &state, std::uint8_t battler, std::uint8_t i
 	}
 	if (top < 0) {
 		// The game keeps each target's best as an unsigned byte (battle-doubles.md, Double battles: the AI).
-		return fail("battle: the trainer AI with a best score below 0 is not measured");
+		if (auto r = unmeasured(data, "battle: the trainer AI with a best score below 0 is not measured"); !r) {
+			return std::unexpected(r.error());
+		}
 	}
-	return Aim{.slot = tied[static_cast<std::size_t>(state.rng.next() % count)], .score = top};
+	return Aim{.slot = tied[static_cast<std::size_t>(state.rng.next() % count)], .score = std::max(top, 0)};
 }
 
 // Flag 7's terms at the AI's own partner (battle.md: Helping Hand; Acupressure); any other move takes -30.
@@ -151,7 +154,7 @@ Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data 
 	if (state.count != 4 || (battler % 2 == 0 && !partner) || !standing(state, battler)) {
 		return fail(std::format("battle: battler {} is not a standing AI battler", battler));
 	}
-	if (auto r = unblocked(state, battler); !r) {
+	if (auto r = unblocked(state, battler); !r && !past(data, r.error())) {
 		return std::unexpected(r.error());
 	}
 	state.rng.next();  // the foe pick; the choice does not read it
@@ -169,11 +172,11 @@ Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data 
 		}
 		if (i == (battler ^ 2u)) {
 			auto aim = allyBest(state, battler);
-			if (!aim) {
+			if (!aim && !past(data, aim.error())) {
 				return std::unexpected(aim.error());
 			}
-			bestSlot[i] = aim->slot;
-			best[i] = aim->score;
+			bestSlot[i] = aim ? aim->slot : std::uint8_t{0};
+			best[i] = aim ? aim->score : score::kEmpty;
 			continue;
 		}
 		auto aim = bestAgainst(state, battler, i, data);

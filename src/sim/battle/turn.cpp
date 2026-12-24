@@ -77,6 +77,22 @@ void moveAtNothing(BattleState &state, std::uint8_t who, const Choice &choice, T
 	turn.actions.push_back({.battler = who, .slot = choice.slot, .move = moveIn(self, choice.slot)});
 }
 
+// Battler `who`'s move, or with playing on what is played in its place (play_on.h): at least its PP is spent.
+Result<void> acts(BattleState &state, std::uint8_t who, const Choice &choice, const Data &data,
+                  const std::array<std::uint8_t, 4> &order, Turn &turn) {
+	return orLess(
+		state, turn, data, [&](const Data &by) { return act(state, who, choice, by, order, turn); },
+		[&] {  // a lock of a move over turns ends, as the plain data has no such move
+			state.battlers[who].condition &= ~(kBideLock | kBideTurns | kUproarTurns | kRampageTurns | kRecharging);
+			state.battlers[who].moveEffects &= ~(kInAir | kUnderground | kUnderwater);
+			state.rolls[who] = 0;
+		},
+		[&] {
+			moveAtNothing(state, who, choice, turn);
+			pass(state);
+		});
+}
+
 // Whether the move in `slot` is Rage, which keeps the user's rage (battle-moves.md, Rage).
 bool usesRage(const Battler &b, std::uint8_t slot, const Data &data) {
 	const std::uint16_t move = moveIn(b, slot);
@@ -92,7 +108,8 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 		self.condition = 0;  // as in a turn of moves: the choice keeps only the rage bit, and the action drops it
 	}
 	const auto order = sortBySpeed(state);
-	if (auto r = act(state, who, {.slot = slot, .target = static_cast<std::uint8_t>(1 - who)}, data, order, turn); !r) {
+	const Choice aimed{.slot = slot, .target = static_cast<std::uint8_t>(1 - who)};
+	if (auto r = acts(state, who, aimed, data, order, turn); !r) {
 		return r;
 	}
 	afterMove(state, who, from, data, turn);
@@ -161,14 +178,14 @@ std::uint8_t lockedTarget(const BattleState &s, std::uint8_t who) {
 // at a foe when the move takes one.
 Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice &c, const Data &data) {
 	const Battler &self = s.battlers[b];
-	if (c.slot == kStruggleSlot && struggles(self)) {
+	if (c.slot == kStruggleSlot && (struggles(self) || data.playOn)) {
 		return moveOf(data, raw(MoveId::Struggle));
 	}
 	const bool biding = lockedSlot(self, data) == c.slot;  // Bide's later turns or a recharge: PP not needed
 	if (c.slot >= self.moves.size() || self.moves[c.slot] == 0 || (self.pp[c.slot] == 0 && !biding)) {
 		return fail(std::format("battle: battler {} has no usable move in slot {}", b, c.slot));
 	}
-	if (auto p = played(self.moves[c.slot], data); !p) {
+	if (auto p = played(self.moves[c.slot], data); !p && !past(data, p.error())) {
 		return std::unexpected(p.error());
 	}
 	if (imprisoned(s, b, self.moves[c.slot])) {
@@ -194,6 +211,36 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 		return fail(std::format("battle: battler {} aims at battler {}, not a foe; not measured", b, c.target));
 	}
 	return &move;
+}
+
+// Whether some slot of battler `b` may be chosen: not each is empty, spent or barred.
+bool anyAllowed(const BattleState &s, std::uint8_t b, const Data &data) {
+	for (std::uint8_t slot = 0; slot < s.battlers[b].moves.size(); ++slot) {
+		if (checked(s, b, {.slot = slot, .target = static_cast<std::uint8_t>(b ^ 1)}, data)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// A player's battler's slot: Struggle with no move that has PP, whatever was chosen (battle-moves.md, Struggle), or
+// with playing on when each slot is barred.
+std::uint8_t playerSlot(const BattleState &s, std::uint8_t b, std::uint8_t slot, const Data &data) {
+	return struggles(s.battlers[b]) || (data.playOn && !anyAllowed(s, b, data)) ? kStruggleSlot : slot;
+}
+
+// The slot of an AI battler, or of one held to a move: with playing on, one that is barred gives way to the first that
+// is not, or to Struggle.
+std::uint8_t allowed(const BattleState &s, std::uint8_t b, const Choice &c, const Data &data) {
+	if (!data.playOn || c.slot == kStruggleSlot || checked(s, b, c, data)) {
+		return c.slot;
+	}
+	for (std::uint8_t slot = 0; slot < s.battlers[b].moves.size(); ++slot) {
+		if (checked(s, b, {.slot = slot, .target = c.target}, data)) {
+			return slot;
+		}
+	}
+	return kStruggleSlot;
 }
 
 // The battlers sorted by speed (battle.md, Turn order; battle-doubles.md, Double battles: sorting by speed):
@@ -241,7 +288,9 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			if ((*m)->effect == raw(Effect::Recharge)) {
 				for (std::uint8_t o = 0; o < state.count; ++o) {
 					if (o != b && standing(state, o) && turnSpeed(state, o) == turnSpeed(state, b)) {
-						return fail("battle: a recharge move at a speed tie is not measured");
+						if (auto r = unmeasured(data, "battle: a recharge move at a speed tie is not measured"); !r) {
+							return r;
+						}
 					}
 				}
 			}
@@ -284,7 +333,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			state.battlers[who].condition &= ~kRaging;
 		}
 		const std::size_t from = turn.actions.size();
-		if (auto r = act(state, who, choice[who], data, speedOrder, turn); !r) {
+		if (auto r = acts(state, who, choice[who], data, speedOrder, turn); !r) {
 			return r;
 		}
 		afterMove(state, who, from, data, turn);
@@ -308,7 +357,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 					return fail("battle: Toxic Spikes failing after its target knocked itself out is not "
 					            "measured");
 				}
-				if (auto r = act(state, other, choice[other], data, speedOrder, turn); !r) {
+				if (auto r = acts(state, other, choice[other], data, speedOrder, turn); !r) {
 					return r;
 				}
 			} else if (i == 0 && turn.hurtItself[who]) {
@@ -331,18 +380,13 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			state.turns += 1;
 			return {};
 		}
-		// A multi battle is lost when the player's own battler is down with no member left, the partner's standing or
-		// not (battle-doubles.md, Multi battles).
-		const bool playerDown = state.multi ? !standing(state, 0) && state.playerReserves == 0
-		                                    : !standing(state, 0) && !standing(state, 2);
-		// The foes are out when both are down with no member left (battle-doubles.md, Multi battles: a foe's
-		// replacement).
-		const bool enemyDown = !standing(state, 1) && !standing(state, 3) &&
-		                       (!state.multi || (state.reserves == 0 && state.secondReserves == 0));
-		if (!state.multi && playerDown && state.playerReserves > 0 && !enemyDown) {
-			return fail("battle: both player battlers down with a member left is not measured");
+		const bool ends = sideOut(state);
+		if (!state.multi && !standing(state, 0) && !standing(state, 2) && state.playerReserves > 0 && !ends) {
+			if (auto r = unmeasured(data, "battle: both player battlers down with a member left is not measured"); !r) {
+				return r;
+			}
 		}
-		if (playerDown || enemyDown) {
+		if (ends) {
 			state.over = true;  // what the game draws after the last faint is not known
 			state.turns += 1;
 			return {};
@@ -385,7 +429,9 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 		return fail("battle: a switch while held by Mean Look is not measured");
 	}
 	if (input.switchTo && hazardous(state, 0)) {
-		return fail("battle: a switch onto Stealth Rock or Toxic Spikes is not measured");
+		if (auto r = unmeasured(data, "battle: a switch onto Stealth Rock or Toxic Spikes is not measured"); !r) {
+			return std::unexpected(r.error());
+		}
 	}
 	// Shadow Tag, Arena Trap and Magnet Pull keep a foe from running or switching (battle.md, Abilities)
 	const auto foeAbility = static_cast<Ability>(state.battlers[1].ability);
@@ -396,7 +442,8 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 		return fail("battle: a switch is played only to a Pokémon able to fight");
 	}
 	if (!input.run && !input.switchTo && !input.ball && !input.heal && !struggles(state.battlers[0]) &&
-	    (input.player[0].slot > 3 || !usable(state.battlers[0], input.player[0].slot))) {
+	    (input.player[0].slot > 3 || !usable(state.battlers[0], input.player[0].slot)) &&
+	    playerSlot(state, 0, input.player[0].slot, data) != kStruggleSlot) {
 		return fail(std::format("battle: the player's slot {} has no move with PP", input.player[0].slot));
 	}
 	// A battler in a move's later turns is not asked, so it makes no other action (battle-moves.md, Bide; Recharge).
@@ -405,7 +452,7 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 	}
 	for (std::uint8_t i = 0; i < state.count; ++i) {
 		const Battler &b = state.battlers[i];
-		if (auto r = playable(b, data, false); !r) {
+		if (auto r = playable(b, data, false); !r && !past(data, r.error())) {
 			return std::unexpected(r.error());
 		}
 	}
@@ -430,24 +477,37 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 	if (!chosen) {
 		return std::unexpected(chosen.error());
 	}
+	const bool action = input.run || input.switchTo || input.ball || input.heal;
+	if (action && (enemySwitch || enemyItem)) {
+		// With playing on the trainer makes a move instead.
+		if (auto r = unmeasured(data, "battle: the trainer's switch out or item with the player's run, switch, ball or "
+		                              "item is not measured"); !r) {
+			return std::unexpected(r.error());
+		}
+		enemySwitch.reset();
+		enemyItem.reset();
+		chosen = trainerMove(state, data);
+		if (!chosen) {
+			return std::unexpected(chosen.error());
+		}
+	}
 	if (enemySwitch) {
-		if (input.enemySlot || input.run || input.switchTo || input.ball || input.heal) {
-			return fail("battle: the trainer's switch out with a forced move or the player's run, switch, ball or item "
-			            "is not measured");
+		if (input.enemySlot) {
+			return fail("battle: the trainer's switch out with a forced move is not measured");
 		}
 		return enemySwitched(state, *enemySwitch, input.player[0].slot, data, std::move(turn));
 	}
 	if (enemyItem) {
-		if (input.enemySlot || input.run || input.switchTo || input.ball || input.heal) {
-			return fail("battle: the trainer's item with a forced move or the player's run, switch, ball or item is "
-			            "not measured");
+		if (input.enemySlot) {
+			return fail("battle: the trainer's item with a forced move is not measured");
 		}
-		const std::uint8_t mine = struggles(state.battlers[0]) ? kStruggleSlot : input.player[0].slot;
+		const std::uint8_t mine = playerSlot(state, 0, input.player[0].slot, data);
 		return trainerUsed(state, *enemyItem, lockedSlot(state.battlers[0], data).value_or(mine), data,
 		                   std::move(turn));
 	}
-	turn.enemyChoice = *chosen;
-	std::uint8_t enemySlot = *chosen;
+	const std::uint8_t enemySlotChosen = allowed(state, 1, {.slot = *chosen, .target = 0}, data);
+	turn.enemyChoice = enemySlotChosen;
+	std::uint8_t enemySlot = enemySlotChosen;
 	if (input.enemySlot) {
 		if (*input.enemySlot > 3 || !usable(state.battlers[1], *input.enemySlot)) {
 			return fail(std::format("battle: the enemy has no move with PP in slot {}", *input.enemySlot));
@@ -468,8 +528,9 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 	}
 	std::array<Choice, 4> choice{};
 	// With no move that has PP, the player's battler struggles whatever it chose (battle-moves.md, Struggle).
-	const std::uint8_t playerSlot = struggles(state.battlers[0]) ? kStruggleSlot : input.player[0].slot;
-	choice[0] = {.slot = lockedSlot(state.battlers[0], data).value_or(playerSlot), .target = 1,
+	const std::uint8_t mine = playerSlot(state, 0, input.player[0].slot, data);
+	const auto locked = lockedSlot(state.battlers[0], data);
+	choice[0] = {.slot = locked ? allowed(state, 0, {.slot = *locked, .target = 1}, data) : mine, .target = 1,
 	             .passTo = input.player[0].passTo};
 	choice[1] = {.slot = enemySlot, .target = 0};
 	if (auto r = fight(state, choice, data, turn); !r) {
@@ -490,28 +551,38 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		if (!standing(state, b)) {
 			++down;
-		} else if (auto r = playable(state.battlers[b], data, true); !r) {
+		} else if (auto r = playable(state.battlers[b], data, true); !r && !past(data, r.error())) {
 			return std::unexpected(r.error());
 		}
 	}
 	if (down > 2) {
-		return fail("battle: three battlers down is not measured");
+		if (auto r = unmeasured(data, "battle: three battlers down is not measured"); !r) {
+			return std::unexpected(r.error());
+		}
 	}
 	Turn turn;
 	std::array<Choice, 4> choice{input.player[0], {}, input.player[1], {}};
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
 		if (const auto locked = lockedSlot(state.battlers[b], data)) {
 			choice[b] = {.slot = *locked, .target = lockedTarget(state, b)};
+			choice[b].slot = allowed(state, b, choice[b], data);
 		} else if (state.encored[b] != 0 && standing(state, b)) {
 			choice[b].slot = state.encoreSlot[b];  // Encore holds the slot (battle-moves.md, Encore)
+			choice[b].slot = allowed(state, b, choice[b], data);
+		} else if (standing(state, b)) {
+			choice[b].slot = playerSlot(state, b, choice[b].slot, data);
 		}
 	}
 	// In a multi battle every AI battler's switch-out check comes before the first choice (battle-doubles.md, Multi
 	// battles: the switch-out check).
 	for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{3}}) {
 		if (state.multi && standing(state, e) && !lockedSlot(state.battlers[e], data) && state.encored[e] == 0) {
+			const Lcg before = state.rng;
 			if (auto checked = multiSwitchCheck(state, e, data); !checked) {
-				return std::unexpected(checked.error());
+				if (!past(data, checked.error())) {
+					return std::unexpected(checked.error());
+				}
+				state.rng = before;  // with playing on it stays in
 			}
 		}
 	}
@@ -535,6 +606,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 			}
 			choice[e] = *c;
 		}
+		choice[e].slot = allowed(state, e, choice[e], data);
 		if (partner) {
 			turn.partner = choice[e];
 		} else {
@@ -577,6 +649,9 @@ Result<void> aimed(const BattleState &state, std::uint8_t battler, const Choice 
 		return fail(std::format("battle: no battler {}", battler));
 	}
 	if (auto m = checked(state, battler, choice, data); !m) {
+		if (data.playOn && !anyAllowed(state, battler, data)) {
+			return {};  // it struggles
+		}
 		return std::unexpected(m.error());
 	}
 	const bool aimed = choice.slot != kStruggleSlot &&
@@ -602,13 +677,22 @@ Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &me
 	state.playerReserves -= 1;
 	state.replacing = kNoBattler;
 	if (state.toxicSpikes[battler % kSides] != 0) {
-		return fail("battle: a member sent in onto Toxic Spikes in a double battle is not measured");
+		if (auto r = unmeasured(data,
+		                         "battle: a member sent in onto Toxic Spikes in a double battle is not measured"); !r) {
+			return r;
+		}
 	}
 	auto rocked = rocksIn(state, battler, data);  // battle-moves.md, Stealth Rock
-	if (!rocked) {
+	if (!rocked && !past(data, rocked.error())) {
 		return std::unexpected(rocked.error());
 	}
-	state.battlers[battler].hp = static_cast<std::uint16_t>(state.battlers[battler].hp - *rocked);
+	state.battlers[battler].hp = static_cast<std::uint16_t>(state.battlers[battler].hp - rocked.value_or(0));
+	// Both down at once is not measured: with playing on the second waits after the first.
+	const auto other = static_cast<std::uint8_t>(battler ^ 2);
+	if (data.playOn && !state.multi && !standing(state, other) && state.playerReserves > 0) {
+		state.replacing = other;
+		return {};
+	}
 	pass(state);  // the turn's closing pass
 	(void)sortBySpeed(state);
 	return {};

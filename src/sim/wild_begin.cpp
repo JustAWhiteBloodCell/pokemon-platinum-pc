@@ -1,6 +1,7 @@
 // Battles from the field: meeting a wild Pokémon and beginning wild, scripted, trainer, double and multi
 // battles (battle.md, The wild Pokémon; docs/re/battle-doubles.md).
 
+#include "sim/battle/play_on.h"
 #include "sim/wild_internal.h"
 
 #include <algorithm>
@@ -144,8 +145,11 @@ Result<void> beginScripted(State &state, const World &world, std::uint16_t zone,
 	                                                        battle::Ability::CompoundEyes};
 	const auto ability = static_cast<battle::Ability>(state.party[0].ability);
 	if (std::ranges::find(kLeadAbilities, ability) != kLeadAbilities.end()) {
-		return fail(std::format("wild: a scripted wild battle with a lead of ability {} is not played",
-		                        state.party[0].ability));
+		if (auto r = unmeasured(world.battle,
+		                         std::format("wild: a scripted wild battle with a lead of ability {} is not played",
+		    state.party[0].ability)); !r) {
+			return r;
+		}
 	}
 	State next = state;
 	if (auto r = startWild(next, world, *fighter, species, level, zone, behaviour, form); !r) {
@@ -179,7 +183,10 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 		                        number));
 	}
 	if (hasItems(trainer)) {
-		return fail(std::format("wild: trainer {}'s bag items in a double battle are not played", number));
+		if (auto r = unmeasured(world.battle,
+		    std::format("wild: trainer {}'s bag items in a double battle are not played", number)); !r) {
+			return r;
+		}
 	}
 	auto party = battle::trainerParty(number, world.battle);
 	if (!party) {
@@ -236,7 +243,10 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 			return fail(std::format("wild: no trainer {}", numbers[k]));
 		}
 		if (numbers[k] != start.partner && hasItems(world.battle.trainers[numbers[k]])) {
-			return fail(std::format("wild: trainer {}'s bag items in a multi battle are not played", numbers[k]));
+			if (auto r = unmeasured(world.battle,
+			    std::format("wild: trainer {}'s bag items in a multi battle are not played", numbers[k])); !r) {
+				return r;
+			}
 		}
 		auto party = battle::trainerParty(numbers[k], world.battle);
 		if (!party) {

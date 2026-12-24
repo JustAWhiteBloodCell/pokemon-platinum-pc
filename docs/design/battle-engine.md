@@ -31,6 +31,7 @@ These live under `src/sim/battle/`. Each module depends only on the ones before 
 | `ai_constants.h` | The trainer AI's flags and scores (included by `constants.h`) |
 | `state` | `Battler`, `BattleState`, `Choice`, `TurnInput`, `Turn`, `Action`; save and load |
 | `data` | `Data` and `readData`: move records, the type table, species, trainers, rates |
+| `play_on` | What a turn does in play where a rule is not measured (Playing on, below) |
 | `damage` | Stat stages, type effectiveness, accuracy, the critical-hit draw, the damage formula |
 | `party` | Wild, given and trainer Pokémon; experience and level-ups; prize, loss money, catch value and shakes |
 | `effects` | The before-move hooks, `act`, and one handler for each family of move effects, in a table keyed by `Effect` |
@@ -81,6 +82,31 @@ the draws stay in that order:
 Each hook is one function, called at its point by `act`, a handler or `turn`: `beforeMove`, `aimHits`,
 `criticalHit`, `strike`, `afterHit` (a table keyed by effect) and `fainted`, `secondary`, `endOfTurn`. A new ability or item adds to the
 hook it needs.
+
+## Playing on
+
+A rule that is not measured is an error: the tests, the recorded battles and `pt_story` need it so. In play that would
+leave the player in a battle that cannot go on, so `pt_play` sets `PlayOptions::playOn`, which calls `playOnIn` on the
+battle's data once, before the first step. The policy is in one place, `play_on.h`, and these are the engine's own
+rules, not the game's:
+
+- **A move** that is refused is tried again by the plain data: no move effect (a damaging move only does damage, a
+  status move does nothing) and no held item. Then with no ability either. Then it only spends its PP.
+- **The turn's end** goes the same way. What lasts by an effect the plain data lacks ends with it; poison and burns go
+  on, and a battler at 0 HP faints.
+- **A faint** at the turn's end from weather, a hold, a curse or Leech Seed takes the HP that is left and ends the
+  battler's turn as poison does.
+- **The trainer's AI** ignores a flag it cannot work out for that move, stays in when its switch-out test is refused,
+  and takes its first slot that is not barred. With the player's run, switch, ball or item it makes a move.
+- **The player** always has a choice: with every slot barred, any slot is Struggle, in a double battle too. When both of
+  the player's battlers are down in one, the second member comes in after the first.
+- **At the start**, a lead whose ability is not played in a scripted wild battle has no effect there.
+
+Data that is corrupt is still an error, and so is what the game does not allow (a run or a ball in a trainer battle, a
+barred move while another is free). The policy reads the state, the data and the choices only, so the same ones give
+the same turn. `PlayOn::note` is told of each rule passed over; `pt_play` prints each one once to stderr.
+
+`battle_play_on_test` plays the 26 trainer battles of the story's required path to their end with two parties.
 
 ## Constants
 

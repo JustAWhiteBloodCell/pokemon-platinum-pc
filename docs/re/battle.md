@@ -24,6 +24,14 @@ the refusals met only in the zones' scripts, 105.
 Singles, trainers' bag items among them, double battles and multi battles with the foes'
 replacements replay the harness's records turn by turn (battle-doubles.md, Multi battles).
 
+What is refused up front is not all: a turn is also refused when a rule it meets is not measured.
+`battle_play_on_test` plays the 26 trainer battles on the story's required path with two parties and 50 seeds each, by
+the best move each turn
+(`PT_PLAY_ON_SEEDS=50`, 2026-12-24): by the measured rules alone (`PT_PLAY_ON_STRICT=1`) 1478 of the 2600 battles reach
+their end. In play all 2600 do, by the engine's own fallbacks
+([battle-engine.md](../design/battle-engine.md), Playing on), 67 kinds of rule passed over. The test lists each by how
+often it is met.
+
 ## States
 
 ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock 2026-01-01 12:00:00. Two single battles, both reached

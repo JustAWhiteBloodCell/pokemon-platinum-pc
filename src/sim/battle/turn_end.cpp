@@ -11,14 +11,6 @@
 #include <utility>
 
 namespace pt::sim::battle {
-namespace {
-
-std::unexpected<Error> fail(std::string message) {
-	return std::unexpected(Error{std::move(message)});
-}
-
-}  // namespace
-
 // The weathers that cost HP at each turn's end, and who is spared: a battler of these types, or with this
 // ability (battle-moves.md, Sandstorm; Rain Dance and Hail).
 struct WeatherLoss {
@@ -40,7 +32,7 @@ constexpr std::array<WeatherLoss, 2> kWeatherLosses{{
 // eighth of its maximum HP, at least 1; in rain a holder below its maximum heals an eighth, at least 1. A faint from
 // it is refused.
 constexpr int kDrySkinShare = 8;
-Result<void> drySkinStep(BattleState &state, Weather w, Turn &turn) {
+Result<void> drySkinStep(BattleState &state, Weather w, const Data &data, Turn &turn) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
 		if (x.ability != Ability::DrySkin || x.hp == 0) {
@@ -49,10 +41,16 @@ Result<void> drySkinStep(BattleState &state, Weather w, Turn &turn) {
 		const auto share = static_cast<std::uint16_t>(std::max(x.maxHp / kDrySkinShare, 1));
 		if (w == Weather::Sun && (x.moveEffects & (kUnderground | kUnderwater)) == 0) {
 			if (share >= x.hp) {
-				return fail(std::format("battle: battler {} fainting to Dry Skin in sun is not measured", b));
+				if (auto r = unmeasured(data,
+				    std::format("battle: battler {} fainting to Dry Skin in sun is not measured", b)); !r) {
+					return r;
+				}
 			}
-			x.hp = static_cast<std::uint16_t>(x.hp - share);
-			turn.sanded[b] = share;
+			turn.sanded[b] = std::min(share, x.hp);
+			x.hp = static_cast<std::uint16_t>(x.hp - turn.sanded[b]);
+			if (auto r = knockedOut(state, b, data, turn); !r) {
+				return r;
+			}
 		} else if (w == Weather::Rain && x.hp < x.maxHp) {
 			x.hp = static_cast<std::uint16_t>(std::min<int>(x.hp + share, x.maxHp));
 		}
@@ -60,12 +58,14 @@ Result<void> drySkinStep(BattleState &state, Weather w, Turn &turn) {
 	return {};
 }
 
-Result<void> weatherStep(BattleState &state, Turn &turn) {
+Result<void> weatherStep(BattleState &state, const Data &data, Turn &turn) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		const std::uint8_t ability = state.battlers[b].ability;
 		if (weatherRefused(state.weather, ability, state.count == kDoubleCount)) {
-			return fail(std::format("battle: ability {} in weather {} is not measured",
-			                        state.battlers[b].ability, static_cast<int>(state.weather)));
+			if (auto r = unmeasured(data, std::format("battle: ability {} in weather {} is not measured",
+			    state.battlers[b].ability, static_cast<int>(state.weather))); !r) {
+				return r;
+			}
 		}
 	}
 	if (state.weatherLeft == 0) {
@@ -78,7 +78,7 @@ Result<void> weatherStep(BattleState &state, Turn &turn) {
 	const Weather w = weatherAt(state);
 	const auto *loss = std::ranges::find(kWeatherLosses, w, &WeatherLoss::weather);
 	if (loss == kWeatherLosses.end()) {
-		return drySkinStep(state, w, turn);
+		return drySkinStep(state, w, data, turn);
 	}
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
@@ -90,11 +90,16 @@ Result<void> weatherStep(BattleState &state, Turn &turn) {
 		}
 		const auto lost = static_cast<std::uint16_t>(std::max(x.maxHp / kSandShare, 1));
 		if (lost >= x.hp) {
-			return fail(std::format("battle: battler {} fainting in weather {} is not measured", b,
-			                        static_cast<int>(w)));
+			if (auto r = unmeasured(data, std::format("battle: battler {} fainting in weather {} is not measured", b,
+			    static_cast<int>(w))); !r) {
+				return r;
+			}
 		}
-		x.hp = static_cast<std::uint16_t>(x.hp - lost);
-		turn.sanded[b] = lost;
+		turn.sanded[b] = std::min(lost, x.hp);
+		x.hp = static_cast<std::uint16_t>(x.hp - turn.sanded[b]);
+		if (auto r = knockedOut(state, b, data, turn); !r) {
+			return r;
+		}
 	}
 	return {};
 }
@@ -102,7 +107,7 @@ Result<void> weatherStep(BattleState &state, Turn &turn) {
 // Uproar's step at the turn's end (battle-moves.md, Uproar): its turns fall by 1, and at 0 it ends. A battler
 // asleep while one runs, and an uproar whose user did not hit this turn, are refused: the waking and the
 // early end are not measured.
-Result<void> uproarStep(BattleState &state, const Turn &turn) {
+Result<void> uproarStep(BattleState &state, const Data &data, const Turn &turn) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
 		if ((x.condition & kUproarTurns) == 0) {
@@ -110,11 +115,15 @@ Result<void> uproarStep(BattleState &state, const Turn &turn) {
 		}
 		const auto asleep = [](const Battler &y) { return y.hp > 0 && (y.status & kSleepTurns) != 0; };
 		if (std::ranges::any_of(std::span(state.battlers).first(state.count), asleep)) {
-			return fail("battle: a battler asleep during an uproar is not measured");
+			if (auto r = unmeasured(data, "battle: a battler asleep during an uproar is not measured"); !r) {
+				return r;
+			}
 		}
 		if (!std::ranges::any_of(turn.actions, [b](const Action &a) { return a.battler == b && a.hit; })) {
-			return fail(
-				std::format("battle: battler {}'s uproar without a hit this turn is not measured", b));
+			if (auto r = unmeasured(data,
+			    std::format("battle: battler {}'s uproar without a hit this turn is not measured", b)); !r) {
+				return r;
+			}
 		}
 		x.condition -= kUproarTurn;
 	}
@@ -125,10 +134,12 @@ Result<void> uproarStep(BattleState &state, const Turn &turn) {
 // moving this turn, the lock ends there; at 0 a battler not confused, without Own Tempo, is confused for a
 // draw % 4 + 2 turns. One asleep at the turn's end, and two in its turns at once (the game goes in speed
 // order), are refused.
-Result<void> rampageStep(BattleState &state, const Turn &turn) {
+Result<void> rampageStep(BattleState &state, const Data &data, const Turn &turn) {
 	const auto rampaging = [](const Battler &y) { return (y.condition & kRampageTurns) != 0; };
 	if (std::ranges::count_if(std::span(state.battlers).first(state.count), rampaging) > 1) {
-		return fail("battle: two battlers in Petal Dance's turns at once are not measured");
+		if (auto r = unmeasured(data, "battle: two battlers in Petal Dance's turns at once are not measured"); !r) {
+			return r;
+		}
 	}
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
@@ -136,7 +147,10 @@ Result<void> rampageStep(BattleState &state, const Turn &turn) {
 			continue;
 		}
 		if ((x.status & kSleepTurns) != 0) {
-			return fail(std::format("battle: battler {} asleep in Petal Dance's turns is not measured", b));
+			if (auto r = unmeasured(data,
+			    std::format("battle: battler {} asleep in Petal Dance's turns is not measured", b)); !r) {
+				return r;
+			}
 		}
 		x.condition -= kRampageTurn;
 		if (!std::ranges::any_of(turn.actions, [b](const Action &a) { return a.battler == b; })) {
@@ -167,8 +181,11 @@ Result<void> drowsyStep(BattleState &state, const Data &data) {
 		}
 		if (++asleep > 1 || airborne(x, data) || underground(x, data) || underwater(x, data) ||
 		    std::ranges::any_of(state.battlers, [](const Battler &y) { return (y.condition & kUproarTurns) != 0; })) {
-			return fail(std::format("battle: battler {} falling asleep from Yawn beside another, in an uproar or in "
-			                        "Bounce or Dig is not measured", b));
+			if (auto r = unmeasured(data,
+			    std::format("battle: battler {} falling asleep from Yawn beside another, in an uproar or in "
+			    "Bounce or Dig is not measured", b)); !r) {
+				return r;
+			}
 		}
 		x.status = state.rng.next() % kLengthSpan + kSleepShortest;
 	}
@@ -190,8 +207,11 @@ Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const 
 	const auto fainting = std::count_if(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(last), due);
 	const bool together = state.count == kSides && fainting > 1;
 	if (together && (state.kind != Kind::Wild || state.playerReserves == 0)) {
-		return fail("battle: both battlers fainting from Perish Song in a trainer battle or with the player's last "
-		            "member is not measured");
+		if (auto r = unmeasured(data,
+		    "battle: both battlers fainting from Perish Song in a trainer battle or with the player's last "
+		    "member is not measured"); !r) {
+			return r;
+		}
 	}
 	for (std::size_t i = 0; i < last; ++i) {
 		const std::uint8_t b = order[i];
@@ -207,7 +227,10 @@ Result<void> perishStep(BattleState &state, const Data &data, Turn &turn, const 
 		x.moveEffects &= ~kPerishing;
 		x.hp = 0;
 		if (state.count == kSides && b == 1 && state.reserves > 0) {
-			return fail("battle: a trainer's Pokémon fainting from Perish Song with a member left is not measured");
+			if (auto r = unmeasured(data,
+			    "battle: a trainer's Pokémon fainting from Perish Song with a member left is not measured"); !r) {
+				return r;
+			}
 		}
 		if (auto r = knockedOut(state, b, data, turn); !r) {
 			return r;
@@ -232,11 +255,16 @@ Result<void> sapped(BattleState &state, std::uint8_t b, const Data &data, Turn &
 	}
 	Battler &gainer = state.battlers[seeder];
 	if (x.ability == Ability::LiquidOoze) {
-		return fail("battle: Leech Seed at Liquid Ooze is not measured");
+		if (auto r = unmeasured(data, "battle: Leech Seed at Liquid Ooze is not measured"); !r) {
+			return r;
+		}
 	}
 	const auto loss = static_cast<std::uint16_t>(std::min<int>(std::max(x.maxHp / kSeedShare, 1), x.hp));
 	if (loss == x.hp && state.count != kSides) {
-		return fail(std::format("battle: battler {} fainting from Leech Seed in a double battle is not measured", b));
+		if (auto r = unmeasured(data,
+		    std::format("battle: battler {} fainting from Leech Seed in a double battle is not measured", b)); !r) {
+			return r;
+		}
 	}
 	x.hp = static_cast<std::uint16_t>(x.hp - loss);
 	turn.sapped[b] = loss;
@@ -251,8 +279,10 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 	// An ability that acts with a status gained this turn, as Shed Skin's draw here (battle.md, Abilities).
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		if (standing(state, b) && !abilityPlayed(state.battlers[b], state.count == kDoubleCount)) {
-			return fail(std::format("battle: ability {} with a status is not played",
-			                        state.battlers[b].ability));
+			if (auto r = unmeasured(data, std::format("battle: ability {} with a status is not played",
+			    state.battlers[b].ability)); !r) {
+				return r;
+			}
 		}
 	}
 	// Wish's heal, by place, before the weather's step (battle-moves.md, Wish): the battler there now heals; a
@@ -267,7 +297,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			x.hp = static_cast<std::uint16_t>(x.hp + turn.wished[b]);
 		}
 	}
-	if (auto r = weatherStep(state, turn); !r) {
+	if (auto r = weatherStep(state, data, turn); !r) {
 		return r;
 	}
 	for (std::uint8_t b = 0; b < state.count; ++b) {
@@ -289,7 +319,10 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		// is not measured.
 		if (x.ability == Ability::SpeedBoost && x.hp > 0) {
 			if (state.turns != 0 && state.arrived[b] == state.turns) {
-				return fail("battle: Speed Boost on the turn its holder switched in is not measured");
+				if (auto r = unmeasured(data,
+				    "battle: Speed Boost on the turn its holder switched in is not measured"); !r) {
+					return r;
+				}
 			}
 			if (x.stages[Speed] < kMaxStage && state.arrived[b] != state.turns + 1) {
 				++x.stages[Speed];
@@ -312,8 +345,11 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 		if ((x.condition & kCursed) != 0 && x.hp > 0 && x.ability != Ability::MagicGuard) {
 			const auto loss = static_cast<std::uint16_t>(std::min<int>(std::max(x.maxHp / kCurseLossShare, 1), x.hp));
 			if (loss == x.hp && state.count != kSides) {
-				return fail(
-					std::format("battle: battler {} fainting from a curse in a double battle is not measured", b));
+				if (auto r = unmeasured(data,
+				    std::format("battle: battler {} fainting from a curse in a double battle is not measured",
+				                b)); !r) {
+					return r;
+				}
 			}
 			x.hp = static_cast<std::uint16_t>(x.hp - loss);
 			turn.cursed[b] = loss;
@@ -326,16 +362,24 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			return std::unexpected(squeezed.error());
 		}
 		if (*squeezed >= x.hp && *squeezed > 0) {
-			return fail(std::format("battle: battler {} fainting from a hold is not measured", b));
+			if (auto r = unmeasured(data,
+			                         std::format("battle: battler {} fainting from a hold is not measured", b)); !r) {
+				return r;
+			}
 		}
-		x.hp = static_cast<std::uint16_t>(x.hp - *squeezed);
-		turn.squeezed[b] = *squeezed;
+		turn.squeezed[b] = std::min(*squeezed, x.hp);
+		x.hp = static_cast<std::uint16_t>(x.hp - turn.squeezed[b]);
+		if (turn.squeezed[b] > 0) {
+			if (auto r = knockedOut(state, b, data, turn); !r) {
+				return r;
+			}
+		}
 		if ((x.condition & kTrapTurns) == 0) {
 			state.trapper[b] = kNoBattler;
 		}
 	}
 	// Petal Dance's step comes after the losses and before Yawn's (battle-moves.md, Petal Dance).
-	if (auto r = rampageStep(state, turn); !r) {
+	if (auto r = rampageStep(state, data, turn); !r) {
 		return r;
 	}
 	// Yawn's sleep comes after the losses and before Future Sight's landing (battle-moves.md, Yawn).
@@ -425,7 +469,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn, const s
 			--left;
 		}
 	}
-	if (auto r = uproarStep(state, turn); !r) {
+	if (auto r = uproarStep(state, data, turn); !r) {
 		return r;
 	}
 	for (std::size_t b = 0; b < std::min<std::size_t>(state.count, std::size(state.locked)); ++b) {
@@ -476,7 +520,10 @@ Result<void> replaceFoes(BattleState &state, const Data &data) {
 		}
 		const std::uint8_t side = p.battler % kSides;
 		if (state.rocks[side] || state.toxicSpikes[side] != 0) {
-			return fail("battle: a multi battle's battler sent in onto hazards is not measured");
+			if (auto r = unmeasured(data,
+			                         "battle: a multi battle's battler sent in onto hazards is not measured"); !r) {
+				return r;
+			}
 		}
 		// The opponents are the other side's two battlers: an odd draw takes the lower-numbered (0 for a foe, 1 for
 		// the partner), an even one the other.
@@ -489,10 +536,10 @@ Result<void> replaceFoes(BattleState &state, const Data &data) {
 		auto picked = count == 1 ? Result<std::size_t>{0}
 		                         : nextMember(std::span<const Battler>(members.data(), count), state.battlers[p.battler],
 		                                      state.battlers[opponent], data);
-		if (!picked) {
+		if (!picked && !past(data, picked.error())) {
 			return std::unexpected(picked.error());
 		}
-		const std::size_t at = *picked;
+		const std::size_t at = picked.value_or(0);
 		enter(state, members[at], p.battler, data);
 		// It counts as coming in on the next turn, as a player's member sent in after a faint (battle-doubles.md,
 		// Multi battles: the partner's replacement).
@@ -513,12 +560,34 @@ Result<void> replaceFoes(BattleState &state, const Data &data) {
 // its closing draws: two sorts, a pass, a sort. A single battle ends at a faint (battle.md, Fainting); a
 // double one waits for the player's member when one of its battlers is down with one left (battle-doubles.md,
 // Double battles: a replacement).
+// Whether a double battle's side has nobody left to fight.
+bool sideOut(const BattleState &state) {
+	// A multi battle is lost when the player's own battler is down with no member left, the partner's standing or
+	// not (battle-doubles.md, Multi battles).
+	const bool player = !standing(state, 0) && (state.multi || !standing(state, 2)) && state.playerReserves == 0;
+	// The foes are out when both are down with no member left (battle-doubles.md, Multi battles: a foe's
+	// replacement).
+	const bool foes = !standing(state, 1) && !standing(state, 3) &&
+	                  (!state.multi || (state.reserves == 0 && state.secondReserves == 0));
+	return player || foes;
+}
+
 // The turn's end after every battler acted: end-of-turn effects, the sorts the game makes, and a replacement wait.
 Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 	const auto order = sortBySpeed(state);
 	// The end-of-turn effects come after the first sort: Future Sight's accuracy draw falls between the two
 	// (battle-moves.md, Future Sight).
-	if (auto r = endOfTurn(state, data, turn, order); !r) {
+	const auto ends = [&](const Data &by) { return endOfTurn(state, by, turn, order); };
+	// what lasts by an effect that is not played ends with it; poison, burns and the like go on
+	const auto freed = [&state] {
+		for (Battler &b : state.battlers) {
+			b.condition &= kConfusionTurns | kInfatuation;
+			b.moveEffects = 0;
+		}
+		state.foreseen = {};
+		state.foreseeing = {};
+	};
+	if (auto r = orLess(state, turn, data, ends, freed, [] {}); !r) {
 		return r;
 	}
 	// A multi battle's replacements come before the second sort (battle-doubles.md, Multi battles: the partner's
@@ -532,6 +601,14 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 	// A single battle's faint here ends it, or its side sends a member in, with no closing pair (battle.md, A faint at
 	// the turn's end).
 	if (state.count == kSides && (!standing(state, 0) || !standing(state, 1))) {
+		state.over = true;
+		state.turns += 1;
+		return {};
+	}
+	if (state.count != kSides && sideOut(state)) {
+		if (auto r = unmeasured(data, "battle: a double battle's side out at the turn's end is not measured"); !r) {
+			return r;
+		}
 		state.over = true;
 		state.turns += 1;
 		return {};
