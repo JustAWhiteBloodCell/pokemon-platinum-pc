@@ -563,6 +563,18 @@ void contestStage(const rom::Image &image, apps::PlayOptions options) {
 		PT_CHECK(g.step({}, false).has_value());
 		PT_CHECK(placed(g) && !g.scripts().screen && g.scriptError().empty());
 	}
+	// Practice (design/contest.md, Practice): the stage plays its one round and gives the player's place, 0-3.
+	for (const std::uint8_t mode : {std::uint8_t{3}, std::uint8_t{5}, std::uint8_t{7}}) {
+		options.scripts.contest->mode = mode;
+		auto practice = apps::Game::create(image, options);
+		PT_CHECK(practice.has_value());
+		if (practice) {
+			apps::Game &g = **practice;
+			PT_CHECK(g.step({}, false).has_value());
+			const auto &p = g.scripts().contest->places;
+			PT_CHECK(p && (*p)[0] <= 3 && !g.scripts().screen && g.scriptError().empty());
+		}
+	}
 }
 
 namespace {

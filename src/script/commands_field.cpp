@@ -437,7 +437,7 @@ Result<Flow> onStartFade(Machine &m) {
 	if (steps == 0 || stepFrames == 0) {
 		return fail("188: a fade needs at least one step of at least one frame");
 	}
-	if (kind > kFadeIn) {
+	if (kind != kFadeOut && kind != kFadeIn && kind != kFadeWedgeOut) {
 		return fail(std::format("188: fade kind {} is not run yet", kind));
 	}
 	bool white = m.state().fade && m.state().fade->white;

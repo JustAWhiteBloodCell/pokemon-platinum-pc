@@ -478,6 +478,8 @@ void flow2() {
 	PT_CHECK(faded(2, 3, 1, 0x7FFF, {}) == (std::pair{15, std::optional{script::Fade{true, true, 2, 3, 15}}}));
 	PT_CHECK(faded(1, 1, 0, 0xFFFF, whiteIn).second->white && !faded(1, 1, 0, 0xFFFF, {}).second->white);
 	PT_CHECK(!faded(1, 1, 0, 0x001F, whiteIn).second->white);
+	// Kind 20, the Contest Hall's wedge, is a fade out of the same length (tools/harness/script_contest_words.py).
+	PT_CHECK(faded(6, 1, 20, 0, {}) == (std::pair{15, std::optional{script::Fade{false, false, 6, 1, 15}}}));
 	for (const auto &bad : {std::array<std::uint16_t, 3>{0, 1, 0}, {1, 0, 0}, {1, 1, 2}}) {
 		Builder bf(1);
 		bf.entry(0);

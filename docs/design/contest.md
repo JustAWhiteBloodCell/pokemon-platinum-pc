@@ -70,6 +70,18 @@ Modes 4, 6 and 8 are link or fixed-entrant modes; play refuses them at 250. Prac
 is scored by itself. Each round is a screen of its own over the stage; play's field is left and comes back as for
 other screens.
 
+### Practice
+
+The desk's practice (script file 212 from 0x8C5) stays in zone 117 and runs 257 with mode 3, 5 or 7. The round has the
+real contest's rules and draws, with the practice records' computers (250 picks them), and no results: no weights and
+no tie draws. Acting starts with the player last, order 3, 2, 1, 0. The player's place is how many of the three
+computers scored more in the round, so 0-3 and a tie to the player; the computers' places are not written, and 263
+reads the player's. `confirmed` for Acting by `tools/harness/contest_practice.py` (2026-12-24): the order bytes (work
++0x172) were 3, 2, 1, 0 from the stage's first frame, no results screen ran, and with Acting scores 220, 220, 230 and
+200 263 gave 1. The explainer's reading (`likely`, not run): Visual practice counts both of its parts together; mode 5
+empties the four dress-up records first; 251 records nothing in modes 3-8. `sim::contest::Stage` plays practice this
+way (`isPractice`); play does not empty the dress-up records.
+
 ## State
 
 `sim::contest::Stage`, kept in play's state while the stage runs:

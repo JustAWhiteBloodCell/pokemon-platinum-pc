@@ -8,6 +8,8 @@ namespace pt::sim::contest {
 namespace {
 
 constexpr std::uint8_t kPlayer = 0, kHumans = 1, kPasses = 2, kMasterRank = 3;
+// Acting's first order in practice: the player shows last (design/contest.md, Practice).
+constexpr std::array<std::uint8_t, kEntrants> kPracticeActingFirst{3, 2, 1, 0};
 
 std::size_t index(Round r) { return static_cast<std::size_t>(r); }
 
@@ -84,7 +86,7 @@ Stage::Stage(StageRules rules, const std::array<StageEntrant, kEntrants> &entran
 
 rom::Result<Stage> Stage::start(StageRules rules, const std::array<StageEntrant, kEntrants> &entrants,
 								const StageOrders &orders, std::uint32_t fieldWord) {
-	if (rules.mode > 2 || rules.rank > kLinkRank || rules.category >= kCategories) {
+	if ((rules.mode > 2 && !isPractice(rules.mode)) || rules.rank > kLinkRank || rules.category >= kCategories) {
 		return std::unexpected(rom::Error{std::format("a contest stage of mode {}, rank {}, category {}", rules.mode,
 													  rules.rank, rules.category)});
 	}
@@ -110,14 +112,25 @@ void Stage::next() {
 	if (phase_ == StagePhase::Dance && hasRound(rules_.mode, Round::Acting)) {
 		const auto first = hasRound(rules_.mode, Round::Dance)
 							   ? afterDance(result_.scores[index(Round::Visual)], result_.scores[index(Round::Dance)])
-							   : orders_.actingFirst;
+							   : (isPractice(rules_.mode) ? kPracticeActingFirst : orders_.actingFirst);
 		round_ = acting::Round{.category = rules_.category, .specialJudge = rules_.specialJudge, .order = first};
 		phase_ = StagePhase::Acting;
 		return;
 	}
+	phase_ = StagePhase::Done;
+	if (isPractice(rules_.mode)) {
+		// Only the player's place is written: the computers' stay 0.
+		const Round round = hasRound(rules_.mode, Round::Dance)	   ? Round::Dance
+							: hasRound(rules_.mode, Round::Acting) ? Round::Acting
+																   : Round::Visual;
+		const auto &scores = result_.scores[index(round)];
+		for (std::size_t k = kHumans; k < kEntrants; ++k) {
+			result_.places[kPlayer] = static_cast<std::uint8_t>(result_.places[kPlayer] + (scores[k] > scores[kPlayer]));
+		}
+		return;
+	}
 	result_.totals = totals(rules_.mode, result_.scores);
 	result_.places = places(result_.totals, draws_.ties());
-	phase_ = StagePhase::Done;
 }
 
 rom::Result<std::vector<dance::Step>> Stage::playDancePass(std::span<const dance::Press> presses) {

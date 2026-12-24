@@ -22,7 +22,6 @@ from a new game has played the first 24 places, to Eterna City.
 - In Veilstone's gym the stacks of bags do not break, so you cannot reach the leader (seen in play).
 - Water has no wild Pokémon.
 - The script of a Day Care that takes the Pokémon in your last party slot ends early.
-- A Super Contest does not start: you are put back where you entered it.
 - After the League, the Battle Factory ends when its first battle starts.
 - Pokémon evolve after a battle, but not yet by a stone, a Rare Candy or a trade.
 - People do not walk or look round by themselves.
@@ -52,7 +51,7 @@ Most of the others were found by reading the code and wait for a test.
 | 🟡 | Sound | 27 of 27 kinds of sound | Music by place, time and story, trainers' own and victory music, the low HP alarm, cries, field and move sounds ([play audio](docs/design/play-audio.md)) |
 | 🟡 | Field moves | 12 of 12 moves | Surf, Rock Climb, Waterfall, Strength, Cut and Rock Smash, every party screen move with its spins and fades, Fly by the town map ([field moves](docs/design/field-moves.md), [town map](docs/design/town-map.md)) |
 | 🟡 | Pokédex | 6 of 6 pages | Lists, records and unlocks as the game's; all six pages drawn, in play too; no lower screen ([screen](docs/design/pokedex-screen.md)) |
-| 🟡 | Contests | 4 of 5 parts played with the keys | Visual, Dance, Acting and the results score as the game's, on a screen of our own; the hall's script stops before the stage ([contest](docs/design/contest.md)) |
+| 🟡 | Contests | 4 of 5 parts played with the keys | Visual, Dance, Acting and the results score as the game's, on a screen of our own; the hall's script runs, practice too ([contest](docs/design/contest.md)) |
 | 🟡 | Trainer card | 3 of 3 views | Front and back from the player entry, built from the save, turned with A; Down shows the badge case ([card](docs/design/trainer-card.md)) |
 | ✅ | Options | 6 of 6 settings | The options screen as the game's, kept in the save; play uses every setting, timed as the game's ([options](docs/design/options.md)) |
 | ✅ | Controls | 7 of 7 lower-screen parts | Keyboard, gamepad and mouse in battle, the field's screens, its prompts and the Pokétch's 23 apps; F1 or View rebinds ([controls](docs/design/controls.md), [Pokétch](docs/design/poketch.md)) |

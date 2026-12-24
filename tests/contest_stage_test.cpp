@@ -1,6 +1,6 @@
 // The whole stage (docs/design/contest.md): the rounds a mode has, then the results, from the ROM's tables. The draws
 // are the sim's sequence (O229), so the checks are the rules' shape: places a ranking of the totals, rounds a mode
-// lacks score nothing, the same state and play give the same results, and a refused mode fails.
+// lacks score nothing, the same state and play give the same results, practice's place, and a refused mode fails.
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -83,10 +83,45 @@ void stage(const sc::StageRules &base) {
 		}
 		PT_CHECK(stage && whole && stage->result() == *whole && stage->field() == d.field());
 	}
-	sc::StageRules practice = base;
-	practice.mode = 3;
+	// Practice (design/contest.md, Practice): one round, no results' draws, and the player's place is how many
+	// computers scored more in it; Acting starts with the player last. A link mode is refused.
+	for (const std::uint8_t mode : {std::uint8_t{3}, std::uint8_t{5}, std::uint8_t{7}}) {
+		sc::StageRules practice = base;
+		practice.mode = mode;
+		auto stage = sc::Stage::start(practice, entrants(), {}, kWord);
+		PT_CHECK(stage.has_value());
+		if (!stage) {
+			continue;
+		}
+		PT_CHECK(mode != 7 || (stage->phase() == sc::StagePhase::Acting &&
+							   stage->acting().order == std::array<std::uint8_t, sc::kEntrants>{3, 2, 1, 0}));
+		PT_CHECK(mode != 3 || stage->phase() == sc::StagePhase::Done);
+		sc::Draws d{kWord};
+		auto a = sc::playStage(practice, entrants(), play, {}, d);
+		PT_CHECK(a.has_value());
+		if (!a) {
+			continue;
+		}
+		const std::size_t round = mode == 3 ? 0 : mode == 5 ? 1 : 2;
+		const auto &scores = a->scores[round];
+		const auto above = [&](std::int16_t v) { return v > scores[0]; };
+		const auto higher = std::ranges::count_if(std::span(scores).subspan(1), above);
+		PT_CHECK(a->places[0] == higher && (a->totals == std::array<int, sc::kEntrants>{}));
+		std::printf("practice mode %u: round scores %d %d %d %d, the player's place %u\n", mode, scores[0], scores[1],
+					scores[2], scores[3], a->places[0]);
+	}
+	// A tie goes to the player: in Visual practice the player as entrant 1 scores as 1 and 3, and above 2.
+	sc::StageRules visual = base;
+	visual.mode = 3;
+	auto even = entrants();
+	even[0] = even[1];
+	even[0].computer = false;
+	auto tied = sc::Stage::start(visual, even, {}, kWord);
+	PT_CHECK(tied && tied->result().places[0] == 0);
+	sc::StageRules link = base;
+	link.mode = 4;
 	sc::Draws d{kWord};
-	PT_CHECK(!sc::playStage(practice, entrants(), play, {}, d));
+	PT_CHECK(!sc::playStage(link, entrants(), play, {}, d));
 }
 
 // The theme from 250's first draw, the designs' layout and Acting's order after a Dance, on synthetic input.

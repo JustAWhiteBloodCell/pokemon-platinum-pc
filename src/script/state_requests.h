@@ -328,8 +328,9 @@ struct Record {
 
 // 188's colours: white, and keep the last fade's colour; any other is black (script-commands/100-199.md, Command 188).
 inline constexpr std::uint16_t kFadeWhite = 0x7FFF, kFadeKeepColour = 0xFFFF;
-// 188's kinds: to the colour, and back from it.
-inline constexpr std::uint16_t kFadeOut = 0, kFadeIn = 1;
+// 188's kinds: to the colour, and back from it; the Contest Hall's wedge, which closes over the picture and is played
+// as a fade out (script-commands/100-199.md, Command 188).
+inline constexpr std::uint16_t kFadeOut = 0, kFadeIn = 1, kFadeWedgeOut = 20;
 
 struct Fade {
 	bool in = false;  // from the colour back to the picture; else to the colour

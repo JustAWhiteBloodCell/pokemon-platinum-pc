@@ -24,6 +24,9 @@ inline constexpr std::size_t kRounds = 3;
 // Whether a mode (the contest's mode, 0-8) has a round: 0 Visual and Acting, 1 Visual and Dance, 2 all three; the
 // practice modes one each (3 and 4 Visual, 5 and 6 Dance, 7 and 8 Acting).
 [[nodiscard]] bool hasRound(std::uint8_t mode, Round round);
+// The practice modes the hall's desk offers (3, 5 and 7): their one round has no results' draws; the player's place is
+// how many of the three computers scored more in it, so a tie goes to the player (design/contest.md, Practice).
+[[nodiscard]] constexpr bool isPractice(std::uint8_t mode) { return mode == 3 || mode == 5 || mode == 7; }
 
 // What the Visual round reads of an entrant's Pokémon.
 struct Condition {

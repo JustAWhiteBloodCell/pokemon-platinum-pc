@@ -187,7 +187,7 @@ Result<Flow> onEntrantPokemonName(Machine &m) { return nameWord(m, 254, true); }
 // 255: a word slot and a number (values); the slot gets the number.
 Result<Flow> onContestNumber(Machine &m) {
 	auto given = values<2>(m);
-	return given ? putWord(m, 255, (*given)[0], Text::Number, (*given)[1]) : std::unexpected(given.error());
+	return given ? putWord(m, 255, (*given)[1], Text::Number, (*given)[0]) : std::unexpected(given.error());
 }
 
 // 258 and 259: a word slot (a value), which gets the contest's rank name (practice's in practice) or its category's.

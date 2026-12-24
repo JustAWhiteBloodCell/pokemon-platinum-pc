@@ -93,7 +93,8 @@ enum class StagePhase : std::uint8_t { Dance, Acting, Done };
 // turn with the player's play, then the results. playStage gives the same as these steps.
 class Stage {
 public:
-	// Fails on a mode play refuses (practice and link modes).
+	// Fails on a mode play refuses (the link modes, 4, 6 and 8). In practice the one round is played and only the
+	// player's place is given; Acting starts with the player last.
 	[[nodiscard]] static rom::Result<Stage> start(StageRules rules, const std::array<StageEntrant, kEntrants> &entrants,
 												  const StageOrders &orders, std::uint32_t fieldWord);
 

@@ -381,7 +381,7 @@ void bag7() {
 		}
 		f.op(playerEntrant).u16(0x8004).op(contestKind).u16(0x8005);
 		f.op(contestSettings).u16(0x8006).u16(0x8007).u16(0x8008).u16(0x8009);
-		f.op(entrantName).u16(1).u16(0).op(entrantPokemonName).u16(3).u16(1).op(contestNumber).u16(2).u16(42);
+		f.op(entrantName).u16(1).u16(0).op(entrantPokemonName).u16(3).u16(1).op(contestNumber).u16(42).u16(2);
 		f.op(contestRankWord).u16(3).op(contestCategoryWord).u16(4).op(contestSyncWait).u16(3).op(joinContest);
 		f.op(closeContest).u16(0).op(cmd::end);
 		const Blob file = f.done();
